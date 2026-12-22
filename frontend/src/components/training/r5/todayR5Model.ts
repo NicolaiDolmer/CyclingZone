@@ -46,7 +46,7 @@ const EFFORT_RANK: Readonly<Record<Effort, number>> = Object.freeze({ rest: 0, e
 export function dayEffort(fields: readonly Field[], efforts?: readonly (Effort | null)[]): Effort | null {
   let best: Effort | null = null;
   fields.forEach((f, i) => {
-    if (f === STAGE || f === PENDING) return;
+    if (f === STAGE || f === PENDING || f === INJURED) return;
     const e = efforts ? efforts[i] ?? null : effortOf(f);
     if (e && (best === null || EFFORT_RANK[e] > EFFORT_RANK[best])) best = e;
   });
@@ -159,7 +159,7 @@ export function fieldEfforts(
   levelFor: (slot: number, session: string) => Effort | null,
 ): (Effort | null)[] {
   return fields.map((f, slot) => {
-    if (f === STAGE || f === PENDING || f === null) return null;
+    if (f === STAGE || f === PENDING || f === INJURED || f === null) return null;
     if (isRestSession(f)) return "rest";
     return levelFor(slot, f) ?? effortOf(f);
   });
@@ -268,14 +268,14 @@ export function writeForTraining(choice: string): QuickWrite | { kind: "clear" }
 
 /**
  * Linjen under raekken naar dagen er rytterens egen: hvilken traening og paa hvor
- * mange af dagens ledige sessioner (et loebsfelt er aldrig ledigt). null naar
+ * mange af dagens ledige sessioner (et loebsfelt eller et skadet felt er aldrig ledigt). null naar
  * dagen ikke er hans egen, eller hans program fylder alle felterne.
  */
 export type YourDay = { session: string; count: number; free: number };
 
 export function yourDay(fields: readonly Field[], daySession: string | null | undefined): YourDay | null {
   if (!daySession) return null;
-  const free = fields.filter((f) => f !== STAGE && f !== PENDING).length;
+  const free = fields.filter((f) => f !== STAGE && f !== PENDING && f !== INJURED).length;
   const count = fields.filter((f) => f === daySession).length;
   return count > 0 ? { session: daySession, count, free } : null;
 }
@@ -284,6 +284,8 @@ export function yourDay(fields: readonly Field[], daySession: string | null | un
 
 export const STAGE = "stage" as const;
 export const PENDING = "unknown_pending" as const;
+/** #9339 (ejer 8/12, billede A): et pas, skaden daekker. Rytteren hviler, og passet kan ikke aendres. */
+export const INJURED = "injured" as const;
 export type Field = string | null | typeof STAGE;
 export const SLOTS = 5;
 
@@ -316,7 +318,7 @@ export function dayFields({
  * er koert i dag (`ranSlots`, kvittering efter etapen #7982) kan ikke aendres laengere.
  */
 export function trainsBesideRace(fields: readonly Field[], ranSlots: ReadonlySet<number> = new Set()): boolean {
-  return fields.some((f, slot) => f !== STAGE && f !== PENDING && !ranSlots.has(slot));
+  return fields.some((f, slot) => f !== STAGE && f !== PENDING && f !== INJURED && !ranSlots.has(slot));
 }
 
 /**
@@ -326,9 +328,10 @@ export function trainsBesideRace(fields: readonly Field[], ranSlots: ReadonlySet
  * felter han traener, og saa bevares den gamle laas i stedet for at vise en vaelger der lyver
  * (Opus-review P2-a paa #9157). Viser prognosen intet loebsfelt (STAGE/PENDING) for en rytter
  * der er i loeb, er kilderne uenige, og laasen bevares ogsaa (P3-1).
+ * #9339: daekker skaden alle dagens pas, er der heller intet at saette.
  */
 export function canSetTrainingToday(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots">): boolean {
-  if (!row.racing) return true;
+  if (!row.racing) return !wholeDayInjured(row.fields);
   const showsRace = row.fields.some((f) => f === STAGE || f === PENDING);
   return row.raceFieldsKnown === true && showsRace && trainsBesideRace(row.fields, row.ranSlots);
 }
@@ -437,23 +440,19 @@ const BAND_LOADS: readonly DayLoad[] = Object.freeze(["easy", "light", "normal",
 const LOAD_BANDS: readonly number[] = [2, 5, 8, 11];
 
 /**
- * #9253 (Codex P1 paa #9550): felter rytteren ikke kan traene paa grund af skade. Et afregnet
- * felt laeses fra kvitteringen (`injured`). Et ukoert felt er skadet, naar skaden stadig
- * daekker det: en skade i loebsdage daekker de naeste `count` ukoerte felter (inkl. det
- * naeste), en skade i kalenderdage hele dagen.
+ * #9339: alle de felter, skaden goer til hvile i dag, ogsaa dem spilleren selv havde sat til
+ * hvile eller ladet staa tomme. Et afregnet felt laeses fra kvitteringen (`injured`). Et
+ * ukoert felt er skadet, naar skaden stadig daekker det: en skade i loebsdage daekker de
+ * naeste `count` felter, en skade i kalenderdage hele dagen. Tallet skrives foerst, naar hele
+ * datoen er gjort op, saa et felt skaden ALLEREDE har taget i dag, bruger af det samme tal.
  */
-export function injuredSlots(
+export function injuryCoverage(
   injury: { count: number; unit?: string | null },
   fields: readonly Field[],
   receipt?: SettledRow | null,
   gameDays?: readonly number[] | null,
-  planned: readonly Field[] = fields,
-): Set<number> {
+): { covered: Set<number>; settled: Set<number> } {
   const out = new Set<number>();
-  // Et UKOERT planlagt hvilepas er spillerens eget valg, ogsaa naar skaden kommer (#9550 kontrol 3).
-  // Et AFREGNET pas laeses kun fra kvitteringen (#9550 kontrol 4): planen kan aendres efter afregningen,
-  // og kvitteringen gemmer ikke det planlagte pas, saa samme regel som DailyTrainingReceipt.
-  const chosenRest = (slot: number) => planned[slot] === REST_SESSION;
   const settled = new Set<number>();
   // Motoren saetter ogsaa `injured`, naar skaden kom EFTER et gennemfoert pas (#9550 kontrol 2); kun et pas,
   // skaden gjorde til hvile, er et skadespas (samme regel som DailyTrainingReceipt).
@@ -475,27 +474,60 @@ export function injuredSlots(
     }
   }
   if (injury.count > 0) {
-    let left = injury.unit === "race_day" ? injury.count : fields.length;
+    let left = injury.unit === "race_day" ? injury.count - out.size : fields.length;
     fields.forEach((f, slot) => {
-      if (left <= 0 || settled.has(slot) || f === STAGE || f === PENDING || f === null) return;
+      if (left <= 0 || settled.has(slot) || f === STAGE || f === PENDING) return;
       left -= 1;
-      if (chosenRest(slot)) return;
       out.add(slot);
     });
   }
-  return out;
+  return { covered: out, settled };
+}
+
+/**
+ * #9253 (Codex P1 paa #9550): de skadede felter, der ikke taeller i dagens belastning.
+ * Et UKOERT planlagt hvilepas er spillerens eget valg, ogsaa naar skaden kommer (#9550 kontrol 3).
+ * Et AFREGNET pas laeses kun fra kvitteringen (#9550 kontrol 4): planen kan aendres efter afregningen,
+ * og kvitteringen gemmer ikke det planlagte pas, saa samme regel som DailyTrainingReceipt.
+ */
+export function injuredSlots(
+  injury: { count: number; unit?: string | null },
+  fields: readonly Field[],
+  receipt?: SettledRow | null,
+  gameDays?: readonly number[] | null,
+  planned: readonly Field[] = fields,
+): Set<number> {
+  const { covered, settled } = injuryCoverage(injury, fields, receipt, gameDays);
+  return new Set([...covered].filter((slot) => settled.has(slot) || planned[slot] !== REST_SESSION));
+}
+
+/** Dagens felter, som spilleren ser dem: et pas, skaden daekker, staar som skadet (#9339). */
+export function coverInjured(fields: readonly Field[], covered: ReadonlySet<number>): Field[] {
+  return fields.map((f, slot) => (covered.has(slot) && f !== STAGE && f !== PENDING ? INJURED : f));
+}
+
+/** Daekker skaden hvert eneste af dagens felter? Saa er der intet at vaelge i dag (#9339). */
+export function wholeDayInjured(fields: readonly Field[]): boolean {
+  return fields.length > 0 && fields.every((f) => f === INJURED);
+}
+
+/** 0-baserede felter, der opfylder testen (linjen "Skadet paa pas 1 til 2", #9339). */
+export function slotsWhere(fields: readonly Field[], test: (f: Field) => boolean): number[] {
+  return fields.flatMap((f, slot) => (test(f) ? [slot] : []));
 }
 
 /**
  * Dagens belastning, eller null naar rytteren ingen dag har (aldrig et opdigtet ord).
  * Et skadet felt er hvile, uanset planen (#9253): kun skade giver et tomt felt, skade og
- * hvile giver Hviledag.
+ * hvile giver Hviledag. Et INJURED felt uden for `injured` er et hvilepas, spilleren selv
+ * havde valgt, foer skaden kom (#9339).
  */
 export function dayLoad(
-  fields: readonly Field[],
+  shown: readonly Field[],
   efforts?: readonly (Effort | null)[],
   injured: ReadonlySet<number> = new Set(),
 ): DayLoad | null {
+  const fields = shown.map((f, slot) => (f === INJURED && !injured.has(slot) ? REST_SESSION : f));
   if (fields.every((f) => f === null || f === PENDING)) return null;
   const isInjured = (f: Field, slot: number) => injured.has(slot) && f !== STAGE && f !== PENDING && f !== null;
   if (fields.every((f, slot) => isInjured(f, slot) || f === null || f === PENDING)) return null;

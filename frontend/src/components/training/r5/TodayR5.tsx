@@ -51,9 +51,9 @@ import { ageForSeason, contractExpiringBadgeKey, retirementRiskBadgeKey } from "
 import { groupRidersByType, UNTYPED_KEY } from "../../../lib/trainingRoster.js";
 import { formatDate } from "../../../lib/intl.js";
 import {
-  AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
+  AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING, INJURED,
   bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
-  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, injuredSlots, showsInjuryRisk,
+  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, injuredSlots, injuryCoverage, coverInjured, slotsWhere, wholeDayInjured, showsInjuryRisk,
   canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
@@ -284,7 +284,7 @@ function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; 
         </button>
       )}
     >
-      {!locked && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
+      {!locked && !wholeDayInjured(row.fields) && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
       <MenuItem onClick={() => r5.onOpenPlan(row.id)}>{tR5("program.editPlan")}</MenuItem>
       {row.program.kind === "none" && <MenuItem onClick={r5.onOpenPrograms}>{tR5("program.choose")}</MenuItem>}
       {row.hasOwn && !locked && <MenuItem onClick={() => { void r5.onReset(row.id); }}>{tR5("program.backToTeam")}</MenuItem>}
@@ -343,35 +343,55 @@ function TrainingPicker({ value, onPick, disabled, label, full = false, prefix =
   );
 }
 
+// "paa pas 1 til 2" / "paa pas 3, 5": samlede pas som interval, ellers en liste (#9339).
+function useSlotWords() {
+  const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
+  return (slots: readonly number[]) => {
+    const n = slots.map((slot) => slot + 1);
+    const range = n.length > 1 && n.every((v, i) => i === 0 || v === n[i - 1] + 1);
+    return tR5("yourDay.onSlots", {
+      n: n.length, list: range ? tR5("yourDay.slotRange", { from: n[0], to: n[n.length - 1] }) : n.join(", "),
+    });
+  };
+}
+
 // "Din dag: Sprint, Mellem paa alle 4 pas" (ejer 20/11). Ejer 23/11: linjen er ikke
 // en fast tredje linje i raekken; den vises ved hover, fokus eller tryk paa raekken.
 // Ren tekst: vejen tilbage til programmet bor i raekkens menu.
 function DayLine({ row, r5 }: { row: Row; r5: TodayR5Props }) {
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   const name = useTrainingName();
+  const onSlots = useSlotWords();
   const day = row.yourDay;
+  // #9339 (ejer 8/12, billede A): de pas, skaden daekker, staar foerst.
+  const injured = slotsWhere(row.fields, (f) => f === INJURED);
+  const injuredPart = injured.length > 0
+    ? <><span className="font-semibold text-cz-danger">{tR5("yourDay.injured")}</span> {onSlots(injured)}</> : null;
+  if (injuredPart && wholeDayInjured(row.fields)) return <span data-testid="r5-your-day">{injuredPart}</span>;
   if (r5.trainedToday) {
-    return <span>{tR5("trained")}{row.effective && <> · <EffortWord effort={row.effective} /></>}</span>;
+    return <span>{injuredPart && <>{injuredPart} · </>}{tR5("trained")}{row.effective && <> · <EffortWord effort={row.effective} /></>}</span>;
   }
   if (day) {
     const effort = row.ownEffort;
     const withEffort = day.session !== "rest" && day.session !== RECOVERY_CHOICE && effort;
     return (
       <span data-testid="r5-your-day">
-        {tR5("source.own")}: <span className="font-medium text-cz-1">{name(day.session)}</span>
+        {tR5("source.own")}: {injuredPart && <>{injuredPart}, </>}<span className="font-medium text-cz-1">{name(day.session)}</span>
         {withEffort && <>, <EffortWord effort={effort} /></>}{" "}
-        {day.count === day.free ? tR5("yourDay.onAll", { n: day.count }) : tR5("yourDay.onSome", { n: day.count, total: day.free })}
+        {injuredPart ? onSlots(slotsWhere(row.fields, (f) => f === day.session))
+          : day.count === day.free ? tR5("yourDay.onAll", { n: day.count }) : tR5("yourDay.onSome", { n: day.count, total: day.free })}
       </span>
     );
   }
   if (row.program.kind !== "none") {
     return (
       <span>
+        {injuredPart && <>{injuredPart} · </>}
         {row.program.kind === "own" ? tR5("program.own") : tR5(`source.${row.program.kind}`)}: {row.effective ? <EffortWord effort={row.effective} /> : tR5("source.noDay")}
       </span>
     );
   }
-  return <span>{tR5("source.noDay")}</span>;
+  return <span>{injuredPart && <>{injuredPart} · </>}{tR5("source.noDay")}</span>;
 }
 
 // Det raekken siger ved hover/fokus/tryk: dagen, skaderisikoen paa Haard og assistentens dom.
@@ -548,6 +568,15 @@ function SessionsRow({ row, r5, mobile = false }: { row: Row; r5: TodayR5Props; 
             </span>,
           );
         }
+        if (f === INJURED) {
+          // #9339 (ejer 8/12, billede A): passet staar som Skadet / Hvile og er ikke en knap.
+          return wrap(
+            <span className="flex min-h-9 items-center justify-between gap-1 rounded-cz border border-cz-danger/30 bg-cz-danger-bg px-2 text-xs max-sm:min-h-11" data-testid="r5-session-injured">
+              <span className="font-semibold text-cz-danger">{tR5("yourDay.injured")}</span>
+              <span className="shrink-0 text-2xs text-cz-2">{tR5("effort.rest")}</span>
+            </span>,
+          );
+        }
         const effort = row.efforts[i];
         const name = f ? t([sessionI18nKey("dayPanel.session", f), `dayPanel.dayType_${f}`], { defaultValue: f }) : tR5("source.noDay");
         const body = (
@@ -710,7 +739,10 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       pendingSlots: riderForecast?.pendingSlots,
     });
     // Codex P2 paa #8511: et allerede koert felt viser kvitteringen, ikke den redigerbare plan.
-    const fields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);
+    const planFields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);
+    // #9339: de pas, skaden daekker, staar som skadet og kan ikke aendres.
+    const injury = injuryTimeLeft(cond, r5.today) as { count: number; unit: string };
+    const fields = coverInjured(planFields, injuryCoverage(injury, planFields, r5.settledToday?.[id], r5.settledGameDays).covered);
     // #9157: en loebsrytters frie felter kendes kun, naar prognosen har vist hans loebsfelter;
     // felter med kvittering (#7982) er koert og kan ikke aendres.
     const raceFieldsKnown = hasForecastFields;
@@ -721,7 +753,6 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       ? { kind: "program" as const, name: programName(r5.programCatalog.find((p) => p.key === programKey) ?? null, i18n.language) || null }
       : groupName ? { kind: "group" as const, name: groupName }
         : weekDays != null ? { kind: "own" as const, name: null } : { kind: "none" as const, name: null };
-    const injury = injuryTimeLeft(cond, r5.today) as { count: number; unit: string };
     const injuryMsg = injury.count > 0 ? (injuryBadgeMessage(injury, { compact: true }) as { key: string; days?: number } | null) : null;
     const daysOver70 = daysOverLimit(r5.fatigueDays70, id);
     const age = ageForSeason(rider.birthdate, r5.seasonYear) as number | null;
@@ -774,12 +805,12 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       yourDay: rowYourDay,
       effective: dayEffort(fields, efforts),
       efforts,
-      injuredSlots: injuredSlots(injury, fields, r5.settledToday?.[id], r5.settledGameDays, planned),
+      injuredSlots: injuredSlots(injury, planFields, r5.settledToday?.[id], r5.settledGameDays, planned),
       ownEffort: rowYourDay ? (levelsOn ? ownLevel : effortOf(rowYourDay.session)) : null,
       risk: typeof cond.risk === "number" ? cond.risk : null,
       verdict: assistantVerdict({
         decided,
-        racing,
+        racing: racing || wholeDayInjured(fields), // #9339: intet at foreslaa, naar skaden daekker hele dagen
         recoverySuggested: recoveryIds.has(id),
         noDay: !rowYourDay && program.kind === "none",
         smartFocus: r5.smartDefaultFocus[id] ?? null,

@@ -595,3 +595,74 @@ test("dayLoad: skadede felter er hvile, kun skade giver et tomt felt (#9253, Cod
   const partly = ["tempo", "tempo", "tempo", "tempo", "tempo"];
   assert.equal(dayLoad(partly, undefined, new Set([0, 1, 2])), "light");
 });
+
+// --- #9339 (ejer 8/12, billede A): skadens pas staar som Skadet / Hvile og kan ikke aendres ---
+import {
+  INJURED, canSetTrainingToday as canSet9339, coverInjured, injuryCoverage, slotsWhere, wholeDayInjured, PENDING as PENDING_9339,
+} from "./todayR5Model.ts";
+
+const TEMPO5 = ["tempo", "tempo", "tempo", "tempo", "tempo"];
+const raceDays = (count: number) => ({ count, unit: "race_day" });
+
+test("#9339 skadet paa pas 1-2: de staar som skadet, og kun de tre andre taeller", () => {
+  const fields = coverInjured(TEMPO5, injuryCoverage(raceDays(2), TEMPO5).covered);
+  assert.deepEqual(fields, [INJURED, INJURED, "tempo", "tempo", "tempo"]);
+  assert.deepEqual(slotsWhere(fields, (f) => f === INJURED), [0, 1]);
+  const efforts = fieldEfforts(fields, () => "medium");
+  assert.deepEqual(efforts, [null, null, "medium", "medium", "medium"]);
+  assert.equal(dayEffort(fields, efforts), "medium");
+  assert.deepEqual(yourDay(fields, "tempo"), { session: "tempo", count: 3, free: 3 });
+  // Tre pas paa Mellem er en normal dag (billede A); alle fem ville vaere en haard.
+  assert.equal(dayLoad(fields, efforts, injuredSlots(raceDays(2), TEMPO5)), "normal");
+  assert.equal(dayLoad(TEMPO5, Array(5).fill("medium")), "hard");
+  const r = row({ id: "a", fields });
+  assert.equal(canSet9339(r), true, "de raske pas kan stadig aendres");
+  assert.equal(isTraining(r), true);
+});
+
+test("#9339 skadet hele dagen: intet at saette, ikke med i holdlinjen, ingen belastning", () => {
+  const fields = coverInjured(TEMPO5, injuryCoverage(raceDays(7), TEMPO5).covered);
+  assert.equal(wholeDayInjured(fields), true);
+  const r = row({ id: "a", fields });
+  assert.equal(canSet9339(r), false);
+  assert.equal(isTraining(r), false);
+  assert.deepEqual(teamLine(new Set(), [r, row({ id: "b" })]).ids, ["b"]);
+  assert.equal(yourDay(fields, "tempo"), null);
+  assert.equal(dayLoad(fields, undefined, injuredSlots(raceDays(7), TEMPO5)), null);
+  // Uden en plan er dagen heller ikke en hviledag, spilleren har valgt.
+  const none = [null, null, null, null, null];
+  const covered = coverInjured(none, injuryCoverage(raceDays(7), none).covered);
+  assert.equal(wholeDayInjured(covered), true);
+  assert.equal(dayLoad(covered, undefined, injuredSlots(raceDays(7), none)), null);
+  // Valgt hvile er stadig en hviledag, ogsaa naar skaden daekker den (#9550).
+  const rest = ["rest", "rest", "rest", "rest", "rest"];
+  assert.equal(dayLoad(coverInjured(rest, injuryCoverage(raceDays(7), rest).covered), undefined, injuredSlots(raceDays(7), rest)), "rest");
+});
+
+test("#9339 midt paa datoen: et koert skadespas bruger af tallet, som foerst skrives, naar datoen er gjort op", () => {
+  const gameDays = [41, 42, 43, 44, 45];
+  const at = (acts: SettledActivity[]) => [...injuryCoverage(raceDays(2), TEMPO5, { activities: acts }, gameDays).covered].sort();
+  const lost = (game_day: number) => ({ game_day, focus: "tempo", intensity: "rest", injured: true });
+  assert.deepEqual(at([lost(41)]), [0, 1], "ikke [0, 1, 2]");
+  assert.deepEqual(at([lost(41), lost(42)]), [0, 1]);
+  assert.deepEqual(at([lost(41), lost(42), { game_day: 43, focus: "tempo", intensity: "normal" }]), [0, 1]);
+});
+
+test("#9339 et loebsfelt staar stadig som loeb, og uden skade er alt uaendret", () => {
+  const mixed = [STAGE, PENDING_9339, "tempo", "tempo", "tempo"];
+  const fields = coverInjured(mixed, injuryCoverage({ count: 1, unit: "calendar_day" }, mixed).covered);
+  assert.deepEqual(fields, [STAGE, PENDING_9339, INJURED, INJURED, INJURED]);
+  assert.equal(canSet9339(row({ id: "a", racing: true, raceFieldsKnown: true, fields })), false);
+  assert.deepEqual(coverInjured(TEMPO5, injuryCoverage(raceDays(0), TEMPO5).covered), TEMPO5);
+});
+
+test("#9339 TodayR5: det skadede pas er tekst, ikke en knap, og de tre tekster findes paa fem sprog", () => {
+  const src = readFileSync(join(here, "TodayR5.tsx"), "utf8");
+  const start = src.indexOf("if (f === INJURED) {");
+  const block = src.slice(start, src.indexOf("const effort = row.efforts[i];", start));
+  assert.ok(start > 0 && !/<button|onPickSession|ChevronDownIcon/.test(block));
+  for (const lang of ["en", "da", "es", "fr", "nl"]) {
+    const { yourDay: y } = JSON.parse(readFileSync(join(here, `../../../../public/locales/${lang}/trainingR5.json`), "utf8"));
+    assert.ok(y.injured && y.onSlots.includes("{list}") && y.slotRange.includes("{from}") && y.slotRange.includes("{to}"), lang);
+  }
+});
