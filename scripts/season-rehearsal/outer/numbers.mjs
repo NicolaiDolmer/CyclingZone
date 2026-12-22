@@ -1,7 +1,7 @@
 // Every check number the public log may hold. The list lives here, in the part that comes from
 // main, so the code under test cannot invent one. docs/SEASON_CUTOVER_REHEARSAL.md explains them.
 const RANGES = `A01-A14 C01-C04 D01-D03 E01-E01 F01-F02 G01-G04 H01-H03 H05-H07 I01-I02 I10-I16 J01-J13 K01-K08 K10-K13 K20-K28
-  L01-L05 L11-L22 M01-M12 M20-M22 M30-M33 N01-N11 O01-O22 P01-P01 P10-P22 Q01-Q03 R01-R05 R10-R22 S01-S11 T01-T13 U01-U03 U11-U22
+  L01-L05 L11-L22 M01-M12 M20-M22 M30-M33 N01-N11 O01-O22 P01-P01 P10-P22 Q01-Q03 R01-R05 R10-R22 S01-S12 T01-T13 U01-U03 U11-U22
   V01-V03 V10-V22 X01-X01 X47-X49`;
 
 export const CHECKS = new Set(RANGES.split(/\s+/).flatMap((range) => {

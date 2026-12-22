@@ -11,15 +11,16 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { countPlanted, formatLine, filterStream, isPublicLine, isValidResult } from './outer/report.mjs';
 import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
-import { dockerArguments, dumpArguments, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
+import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
 import { countDifferences } from './inner/digest.mjs';
+import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WORKFLOW = readFileSync(path.join(HERE, '../../.github/workflows/season-cutover-rehearsal.yml'), 'utf8');
+const WORKFLOW = readFileSync(path.join(HERE, '../../.github/workflows/season-cutover-rehearsal.yml'), 'utf8').replaceAll('\r\n', '\n');
 const CODE = WORKFLOW.split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
 const PLAN = JSON.parse(readFileSync(path.join(HERE, 'inner/scenarios.json'), 'utf8'));
 const PLANTED = ['Falsk Rytter', '9302feed-0000-4000-8000-00000009302a', '987654321', 'falsk-noegle-9302'];
@@ -117,6 +118,28 @@ test('the dump reads only, names no address, and leaves private tables empty', (
   // Each table whose rows are changed is rewritten, so the old text is not left in its file.
   const changed = [...readFileSync(path.join(HERE, 'outer/anonymise.sql'), 'utf8').matchAll(/^UPDATE public\.(\w+)/gm)].map(([, table]) => table);
   assert.deepEqual([...new Set(changed)].filter((table) => table !== 'app_config').sort(), [...CHANGED_TABLES].sort());
+});
+
+test('the copy has every schema the migrations make, without its rows', () => {
+  const database = path.join(HERE, '../../database');
+  const made = readdirSync(database).filter((name) => name.endsWith('.sql')).flatMap((name) =>
+    [...readFileSync(path.join(database, name), 'utf8').matchAll(/^\s*CREATE SCHEMA (?:IF NOT EXISTS )?"?(\w+)/gim)].map(([, schema]) => schema));
+  assert.ok(made.includes('cyclingzone_internal'));
+  assert.deepEqual([...new Set(made)].filter((schema) => schema !== 'public').sort(), [...HELPER_SCHEMAS].sort());
+  for (const schema of HELPER_SCHEMAS) {
+    assert.ok(dumpArguments().includes(`--schema=${schema}`));
+    assert.ok(dumpArguments().includes(`--exclude-table-data=${schema}.*`));
+  }
+});
+
+test('an error the game has put in its own words still gets the number of the database error', async () => {
+  const text = 'schema "cyclingzone_internal" does not exist';
+  assert.equal(errorClass(new Error(`Could not consolidate season overflow: ${text}`)), 'S11');
+  const answer = await rememberErrors(async () => Response.json({ code: '3F000', message: text }, { status: 400 }))('http://x');
+  assert.equal((await answer.json()).code, '3F000'); // the game still gets the answer
+  assert.equal(errorClass(new Error(`Could not consolidate season overflow: ${text}`)), 'S06');
+  assert.equal(errorClass(new Error('something else')), 'S11');
+  assert.equal(errorClass(Object.assign(new Error('x'), { code: 'training_calendar_invalid' })), 'S12');
 });
 
 test('every container has no log, and all but the positive control share the closed network', () => {

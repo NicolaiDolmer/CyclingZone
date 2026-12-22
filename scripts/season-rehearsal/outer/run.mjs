@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { formatLine, isValidResult, MAX_COUNT } from './report.mjs';
 import { judge } from './network-proof.mjs';
+import { HELPER_SCHEMAS } from './dump.mjs';
 
 const OUTER = path.dirname(fileURLToPath(import.meta.url));
 const INNER = 'scripts/season-rehearsal/inner';
@@ -96,6 +97,11 @@ const MAIL_LEFT = String.raw`SELECT COALESCE(sum((xpath('/row/n/text()', query_t
     $q$SELECT count(*) AS n FROM public.%I t WHERE position('@' in t::text) > 0
       AND t::text ~ '[A-Za-z0-9._%%+-]@(?!example\.invalid)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'$q$, c.relname), false, true, '')))[1]::text::int), 0)::int
   FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.reltuples < 1000000`;
+// The helper schemas come without rows. This counts any that did come along.
+const HELPER_ROWS = `SELECT COALESCE(sum((xpath('/row/n/text()', query_to_xml(format(
+    'SELECT count(*) AS n FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text::int), 0)::int
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind = 'r' AND n.nspname IN (${HELPER_SCHEMAS.map((schema) => `'${schema}'`).join(', ')})`;
 // The tables anonymise.sql changes. Postgres keeps the old rows in the files until they are rewritten.
 export const CHANGED_TABLES = ['users', 'teams', 'transfer_offers', 'swap_offers', 'rider_watchlist', 'admin_log'];
 
@@ -288,7 +294,8 @@ class Rehearsal {
     const missing = this.number(`SELECT (SELECT (count(*) < 200)::int FROM pg_tables WHERE schemaname = 'public')
       + (SELECT (count(*) < 1000)::int FROM public.riders) + (SELECT (count(*) < 50)::int FROM public.teams)
       + (SELECT (count(*) < 100000)::int FROM public.race_results) + (SELECT (count(*) <> 1)::int FROM public.seasons WHERE status = 'active')
-      + (${LEFT_BEHIND}) + (${MAIL_LEFT})`);
+      + (${LEFT_BEHIND}) + (${MAIL_LEFT}) + (${HELPER_ROWS})
+      + (SELECT ${HELPER_SCHEMAS.length} - count(*)::int FROM pg_namespace WHERE nspname IN (${HELPER_SCHEMAS.map((schema) => `'${schema}'`).join(', ')}))`);
     if (!this.verdict('V03', missing, seconds())) throw new Error('restore');
     // The dump and the write-ahead log still have the names the copy has lost. Both are gone
     // before any branch's code runs.

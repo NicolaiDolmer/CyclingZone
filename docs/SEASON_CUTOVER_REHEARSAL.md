@@ -34,7 +34,7 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 - `SUPABASE_DB_URL` findes kun i dump-trinnet. Det kører kode fra `main` i en skrivebeskyttet forbindelse.
 - Pakkerne installeres i en engangscontainer, for grenenes egne npm-indstillinger kan starte et program.
 - Databasen har intet netkort og ingen log. `N01`-`N11` beviser spærringen, før data læses ind, og igen til sidst.
-- Private beskeder, forum, feedback, sporing, maillog, gamle sikkerhedskopier og alle køer til mail, push og Discord hentes uden indhold (`outer/dump.mjs`). Mailadresser, Discord-navne og brugernavne fjernes lige efter indlæsningen (`outer/anonymise.sql`). `V03` leder efter dem i alle tabeller under en million rækker, også i fritekst og JSON. Før koden fra grenene kører, skrives de ændrede tabeller om, og dump-filen og databasens ændringslog slettes, så de gamle værdier ikke ligger tilbage.
+- Private beskeder, forum, feedback, sporing, maillog, gamle sikkerhedskopier og alle køer til mail, push og Discord hentes uden indhold (`outer/dump.mjs`). Skemaerne ved siden af `public`, som spillets funktioner bruger, hentes også uden rækker (`HELPER_SCHEMAS`). Laver en migration et nyt skema, skal det med på den liste; en prøve bliver rød, hvis det mangler. Mailadresser, Discord-navne og brugernavne fjernes lige efter indlæsningen (`outer/anonymise.sql`). `V03` leder efter dem i alle tabeller under en million rækker, også i fritekst og JSON. Før koden fra grenene kører, skrives de ændrede tabeller om, og dump-filen og databasens ændringslog slettes, så de gamle værdier ikke ligger tilbage.
 - `outer/` styrer maskinen og kommer altid fra `main`, når der er rigtige data. `inner/` og spillets kode kommer fra det flettede træ og kører kun i den lukkede container.
 
 ## Kontrolnumre
@@ -51,7 +51,7 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 | `U02`, `U03` | Databasen kan starte med det flyttede ur; uret følger med. Er begge bestået, men `U01` ikke, er det tidsgrænserne, der ikke virker |
 | `L01`-`L05`, `R01`-`R04` | Kun `P0`. Værktøjet: 1.000 rækker pr. svar, 60 sekunders grænse, net afvist, hårdt stop, frisk kopi. Lækprøven: falske værdier afvist, råbt i den rå log, ikke i den offentlige, ingen databaselog |
 | `R05` | De plantede brud, som kontrollerne ikke opdagede |
-| `S01`-`S11` | Hvad stoppede et trin: net, tidsgrænse, lås, dublet, anden databaseregel, SQL-fejl, bevidst afvisning, API, manglende fil, kodefejl, andet |
+| `S01`-`S12` | Hvad stoppede et trin: net, tidsgrænse, lås, dublet, anden databaseregel, SQL-fejl, bevidst afvisning, API, manglende fil, kodefejl, andet, spillet afviste den nye sæsons kalender |
 | `X01` | Kontroller, der ikke kunne køres |
 | `X47`-`X49` | Selve værktøjet fejlede: ugyldigt resultat, ugyldig linje, stoppet |
 
