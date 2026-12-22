@@ -65,11 +65,16 @@ export async function bindBreakawayHold6912({ supabase, race, v4Engine, rulesRev
  */
 export async function withStanceChoice6912({ supabase, race, v4Engine, teamOrderRows }) {
   if (v4Engine?.breakawayHold6912 !== true || !teamOrderRows?.length) return teamOrderRows;
-  const { data, error } = await supabase
-    .from("race_team_orders")
-    // schema-columns-ok: kolonnen tilfoejes af database/2026-12-22-6912-breakaway-hold.sql.
-    .select("team_id, stage_number, stance_chosen_by_manager")
-    .eq("race_id", race.id);
+  let data = null, error = null;
+  try {
+    ({ data, error } = await supabase
+      .from("race_team_orders")
+      // schema-columns-ok: kolonnen tilfoejes af database/2026-12-22-6912-breakaway-hold.sql.
+      .select("team_id, stage_number, stance_chosen_by_manager")
+      .eq("race_id", race.id)); // pagination-safe: eet loebs ordrer (hold x etaper), samme raekker som loadTeamOrderRows
+  } catch (err) {
+    error = err; // samme udfald som et afvist opslag: logges nedenfor, og de gemte ordrer gaelder
+  }
   if (error) {
     console.error(`  ⚠️  race ${race.id}: stance_chosen_by_manager kunne ikke laeses (${error.message}) - de gemte ordrer gaelder som de staar`);
     return teamOrderRows;
