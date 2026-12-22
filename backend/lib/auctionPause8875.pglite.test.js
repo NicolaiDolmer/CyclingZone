@@ -248,3 +248,26 @@ test("#8875: the wage message is delivered at most once per team and season, and
   await db.exec("DELETE FROM season_wage_warnings_8875; UPDATE app_config SET value='\"off\"' WHERE key='auctions_cross_season_8875'");
   assert.deepEqual([await deliver(), await inbox()], ["switched_off", 0]);
 });
+
+test("#8875 (10): promotions during the change do not take the seat of a bid placed before it; a later bid gets no extra seat", async (t) => {
+  const db = await setup(t);
+  const migration = await readFile(new URL("../../database/2026-11-24-7323-season-squad-promotion.sql", import.meta.url), "utf8");
+  const from = migration.indexOf("CREATE OR REPLACE FUNCTION public.auction_promotion_allowance_7323(");
+  await db.exec(`CREATE TABLE IF NOT EXISTS academy_graduation(rider_id uuid, team_id uuid, to_squad text, status text, automatic boolean, resolved_at timestamptz);
+    ALTER TABLE academy_graduation ADD COLUMN IF NOT EXISTS to_squad text, ADD COLUMN IF NOT EXISTS automatic boolean, ADD COLUMN IF NOT EXISTS resolved_at timestamptz;
+    CREATE TABLE IF NOT EXISTS auction_bids(id uuid DEFAULT gen_random_uuid(), auction_id uuid, team_id uuid, amount bigint, bid_time timestamptz);
+    ALTER TABLE auction_bids ADD COLUMN IF NOT EXISTS bid_time timestamptz;
+    ALTER TABLE riders ADD COLUMN IF NOT EXISTS team_id uuid, ADD COLUMN IF NOT EXISTS pending_team_id uuid, ADD COLUMN IF NOT EXISTS squad text, ADD COLUMN IF NOT EXISTS is_retired boolean;`);
+  await db.exec(migration.slice(from, migration.indexOf("$$;", from) + 3));
+  await db.exec("ALTER TABLE auctions DISABLE TRIGGER USER; ALTER TABLE auction_bids DISABLE TRIGGER USER");
+  const auctionId = await auction(db, OPENED);
+  await db.query("UPDATE auctions SET current_bidder_id=$2 WHERE id=$1", [auctionId, TEAM]);
+  const rider = await one(db, "INSERT INTO riders(id,team_id,squad) VALUES(gen_random_uuid(),$1,'senior') RETURNING id", [TEAM]);
+  await db.query("INSERT INTO academy_graduation(id,rider_id,team_id,to_squad,status,automatic,resolved_at) VALUES(gen_random_uuid(),$1,$2,'senior','promoted',true,'2026-12-26T16:10:00Z')", [rider, TEAM]);
+  const seats = async (bidAt) => {
+    await db.query("DELETE FROM auction_bids WHERE auction_id=$1", [auctionId]);
+    await db.query("INSERT INTO auction_bids(auction_id,team_id,amount,bid_time) VALUES($1,$2,1,$3)", [auctionId, TEAM, bidAt]);
+    return one(db, "SELECT auction_promotion_allowance_7323($1,$2,'senior')", [auctionId, TEAM]);
+  };
+  assert.deepEqual([await seats("2026-12-26T15:59:00Z"), await seats("2026-12-26T16:30:00Z")], [1, 0]);
+});

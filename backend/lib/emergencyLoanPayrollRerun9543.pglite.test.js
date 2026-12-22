@@ -13,6 +13,7 @@ process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
 const { processSeasonStart, processTeamSeasonPayroll } = await import("./economyEngine.js");
 const { expireAndRenewContracts } = await import("./sponsorContractsService.js");
 const { releaseExpiredContractRiders } = await import("./contractExpiryRelease.js");
+const { releaseExpiredAfterAuctions } = await import("./auctionSeasonChange8875.ts");
 const { loadSeasonSwitchState, buildSeasonSwitchSettlement } = await import("./seasonSwitchState.ts");
 
 const PREVIOUS = "00000000-0000-4000-8000-0000000000a5";
@@ -98,6 +99,10 @@ async function fixture(t, { previousLoan = true, previousUncovered = false, atCe
     increment_balance_with_audit: ({ p_team_id, p_delta, p_finance_payload }) => [
       "SELECT increment_balance_with_audit($1, $2, $3) AS result",
       [p_team_id, p_delta, p_finance_payload],
+    ],
+    repay_loan_atomic: (p) => [
+      "SELECT repay_loan_atomic($1, $2, $3, $4) AS result",
+      [p.p_loan_id, p.p_team_id, p.p_amount, p.p_finance_payload],
     ],
   };
   const errors = [];
@@ -255,12 +260,8 @@ test("#9543 genkørsel efter betalt løn tager intet nødlån", async (t) => {
   assert.deepEqual(await fullState(), paid, "ingen ny gæld, tæller og frysning står");
 });
 
-// #8966 · Samme database og rigtige saldo- og lånefunktioner som ovenfor, nu
-// fra prognosen før skiftet til den sidst bogførte driftsudgift efter genstart.
-test("#8966 sæsonstart efter nedbrud stemmer med visningens posteringer og saldo", async (t) => {
-  const { db, client, crashBeforeSalary, errors } = await fixture(t, { previousLoan: false });
-  const now = new Date("2026-12-20T12:00:00Z");
-  const leaving = "00000000-0000-4000-8000-0000000000c1";
+/** Resten af skemaet til en hel sæsonstart. `leaving` er en rytter, hvis kontrakt udløber ved skiftet. */
+async function addSeasonStartWorld(db, leaving) {
   await db.exec(`
     ALTER TABLE seasons ADD status text, ADD race_days_total integer DEFAULT 60, ADD start_date date;
     UPDATE seasons SET status = CASE WHEN number = 5 THEN 'active' ELSE 'upcoming' END;
@@ -317,6 +318,15 @@ test("#8966 sæsonstart efter nedbrud stemmer med visningens posteringer og sald
       ('${TEAM}', 'active', 'A', 5, 5, 2, 80000, '[]'),
       ('${TEAM}', 'pending', 'B', 6, 6, 2, 100000, '[{"type":"signing","amount":10000}]');
   `);
+}
+
+// #8966 · Samme database og rigtige saldo- og lånefunktioner som ovenfor, nu
+// fra prognosen før skiftet til den sidst bogførte driftsudgift efter genstart.
+test("#8966 sæsonstart efter nedbrud stemmer med visningens posteringer og saldo", async (t) => {
+  const { db, client, crashBeforeSalary, errors } = await fixture(t, { previousLoan: false });
+  const now = new Date("2026-12-20T12:00:00Z");
+  const leaving = "00000000-0000-4000-8000-0000000000c1";
+  await addSeasonStartWorld(db, leaving);
   const preview = buildSeasonSwitchSettlement(await loadSeasonSwitchState({ supabase: client(), teamId: TEAM }));
   assert.equal(preview.complete, true);
   const expected = preview.steps.filter((step) => step.amount && step.cash !== false)
@@ -345,4 +355,84 @@ test("#8966 sæsonstart efter nedbrud stemmer med visningens posteringer og sald
   // Ved genoptagelse afviser den unikke nøgle et nyt forsøg på samme sponsorbetaling.
   assert.deepEqual(errors.filter(({ table, message }) =>
     table !== "increment_balance_with_audit" || !message.includes("duplicate key")), []);
+});
+
+// #8875 · Auktioner hen over skiftet (ejer 22/12): prøve 6, 7 og 8 på hele sæsonstarten.
+const ON_AUCTION = "00000000-0000-4000-8000-0000000000c1";
+async function auctionWorld(t, { on = true, ...options } = {}) {
+  const world = await fixture(t, { previousLoan: false, ...options });
+  const { db, client } = world;
+  await addSeasonStartWorld(db, ON_AUCTION);
+  await db.exec(`
+    CREATE TABLE auctions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid, status text, calculated_end timestamptz);
+    INSERT INTO auctions (rider_id, status) VALUES ('${ON_AUCTION}', 'active');
+    ALTER TABLE riders ADD COLUMN IF NOT EXISTS pending_academy_signing boolean DEFAULT false;
+    ${on ? "INSERT INTO app_config VALUES ('auctions_cross_season_8875', '\"on\"');" : ""}`);
+  await db.exec("CREATE ROLE anon");
+  await db.exec(await sql("2026-07-11-repay-loan-interest-split-2326.sql"));
+  const start = async (supabase = client()) => {
+    await expireAndRenewContracts({ supabase, newSeasonNumber: 6, teamIds: [TEAM] });
+    assert.equal((await releaseExpiredContractRiders({ supabase, seasonNumber: 5 })).failed, 0);
+    return processSeasonStart(SEASON, { supabase, developRidersForSeason: async () => null });
+  };
+  const ledger = async () => (await db.query("SELECT type, amount, after_balance FROM finance_transactions ORDER BY id")).rows;
+  const one = async (query, params = []) => (await db.query(query, params)).rows[0];
+  return { ...world, start, ledger, one };
+}
+
+test("#8875 (6, 7): rytteren på auktion får ingen ny løn, holdet går i minus uden nødlån, og visningen siger det samme", async (t) => {
+  const { db, client, start, ledger, one, crashBeforeSalary } = await auctionWorld(t);
+  const view = buildSeasonSwitchSettlement(await loadSeasonSwitchState({ supabase: client(), teamId: TEAM }));
+  const expected = view.steps.filter((step) => step.amount && step.cash !== false)
+    .map(({ key, amount, balance_after }) => ({ type: key === "signing_bonus" ? "sponsor_signing_bonus" : key, amount, after_balance: balance_after }));
+  await assert.rejects(start(crashBeforeSalary()), /simuleret nedbrud før løntrækket/);
+  await start();
+  const booked = await ledger();
+  // 50.000 + 110.000 - 200.000 = -40.000, og 10 % rente af det.
+  assert.deepEqual(booked.filter((row) => ["salary", "interest"].includes(row.type)),
+    [{ type: "salary", amount: -SALARY, after_balance: -40_000 }, { type: "interest", amount: -4_000, after_balance: -44_000 }]);
+  assert.deepEqual(booked.map((row) => [row.amount, row.after_balance]), expected.map((row) => [row.amount, row.after_balance]), "visningen = motoren");
+  assert.equal((await one("SELECT count(*)::int AS n FROM loans")).n, 0, "intet nødlån");
+  // Ejerens regel fra 18/12 (#9543) gælder uændret: løn uden dækning tæller, og to sæsoner i træk fryser.
+  assert.deepEqual(await one("SELECT emergency_loan_streak, transfer_frozen FROM teams WHERE id = $1", [TEAM]), { emergency_loan_streak: 1, transfer_frozen: false });
+  assert.equal((await one("SELECT team_id FROM riders WHERE id = $1", [ON_AUCTION])).team_id, TEAM, "han bliver, til auktionen lukker");
+
+  await start();
+  assert.deepEqual(await ledger(), booked, "en genkørsel bogfører intet");
+
+  await db.exec("UPDATE seasons SET status = CASE WHEN number = 6 THEN 'active' ELSE 'completed' END; UPDATE auctions SET status = 'completed'");
+  await releaseExpiredAfterAuctions(client(), { closed: true });
+  assert.deepEqual(await one("SELECT team_id, salary FROM riders WHERE id = $1", [ON_AUCTION]), { team_id: null, salary: null }, "usolgt: fri efter lukning");
+  assert.deepEqual(await ledger(), booked, "uden løn for den nye sæson");
+});
+
+test("#8875 (19): slukket kontakt giver nødlån og frigivelse ved skiftet som i dag", async (t) => {
+  const { start, ledger, one } = await auctionWorld(t, { on: false });
+  await start();
+  assert.deepEqual((await ledger()).find((row) => row.type === "emergency_loan"), { type: "emergency_loan", amount: 40_000, after_balance: 200_000 });
+  assert.equal((await one("SELECT team_id FROM riders WHERE id = $1", [ON_AUCTION])).team_id, null);
+});
+
+for (const on of [true, false]) {
+  test(`#8875 (8): tvangssalget ${on ? "springer den dyreste over, når han er på auktion" : "tager den dyreste som i dag, når kontakten er slukket"}`, async (t) => {
+    const { db, start } = await auctionWorld(t, { on, atCeiling: true, balance: 1_000_000 });
+    const next = "00000000-0000-4000-8000-0000000000c2";
+    await db.exec(`UPDATE teams SET debt_breach_streak = 1; UPDATE loans SET amount_remaining = 1000000;
+      UPDATE riders SET market_value = 100, firstname = 'A', lastname = 'B';
+      UPDATE riders SET market_value = 500000, contract_end_season = 7 WHERE id = '${ON_AUCTION}';
+      INSERT INTO riders (id, team_id, salary, market_value, firstname, lastname) VALUES ('${next}', '${TEAM}', 1000, 300000, 'C', 'D');
+      INSERT INTO rider_derived_abilities (rider_id, climbing) VALUES ('${next}', 50);`);
+    await start();
+    const { rows } = await db.query("SELECT id FROM riders WHERE team_id IS NULL");
+    assert.deepEqual(rows.map((row) => row.id), [on ? next : ON_AUCTION]);
+    const { rows: sales } = await db.query("SELECT amount FROM finance_transactions WHERE type = 'forced_debt_sale'");
+    assert.deepEqual(sales.map((row) => Number(row.amount)), [on ? 300_000 : 500_000]);
+  });
+}
+
+test("#8875: kan auktionerne ikke læses, stopper sæsonstarten, før lønnen er trukket", async (t) => {
+  const { db, start, ledger } = await auctionWorld(t);
+  await db.exec("ALTER TABLE auctions RENAME TO auctions_gone");
+  await assert.rejects(start());
+  assert.equal((await ledger()).some((row) => row.type === "salary"), false);
 });

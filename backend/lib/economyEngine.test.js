@@ -3789,6 +3789,9 @@ function createSeasonStartSupabase({
         };
       }
 
+      if (table === "app_config") { // #8875: ingen række = kontakten er slukket
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) };
+      }
       if (table === "pending_rider_releases") return noWaitingReleases(); // #9258
       throw new Error(`createSeasonStartSupabase: uventet tabel "${table}"`);
     },
