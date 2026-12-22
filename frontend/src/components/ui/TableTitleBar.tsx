@@ -283,7 +283,7 @@ export default function TableTitleBar({
             <span key={choice.key} className={`${compactChoices
               ? "flex min-w-0 shrink items-center max-sm:shrink-0 max-sm:basis-[min-content]"
               : "flex min-w-0 shrink items-center"
-            } ${choice.Control ? "has-[input:focus]:shrink-0" : ""} ${onlyClass}`}>
+            } ${onlyClass}`}>
               {index > 0 && (dotPhone || dotDesktop) && (
                 <span aria-hidden="true" className={dotClass}>
                   ·

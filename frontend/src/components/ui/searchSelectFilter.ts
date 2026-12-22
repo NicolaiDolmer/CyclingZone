@@ -1,17 +1,19 @@
 // #9447 — ren søgelogik bag SearchSelect, så den kan testes med `node --test`.
 
-// Bogstaver, som Unicode ikke deler i grundbogstav + accent.
+// Bogstaver, som Unicode ikke deler i grundbogstav + accent. ø og å har to
+// skrivemåder uden dansk tastatur: "ostrig" og "oestrig", "aland" og "aaland".
 const PLAIN: Record<string, string> = { æ: "ae", ø: "o", ß: "ss", đ: "d", ł: "l" };
+const SPELLED: Record<string, string> = { ...PLAIN, ø: "oe", å: "aa" };
 
 function lower(text: string, locale?: string): string {
   return text.normalize("NFC").toLocaleLowerCase(locale);
 }
 
-function plain(text: string): string {
+function fold(text: string, letters: Record<string, string>): string {
   return text
+    .replace(/[æøåßđł]/g, (letter) => letters[letter] ?? letter)
     .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[æøßđł]/g, (letter) => PLAIN[letter] ?? letter);
+    .replace(/\p{M}/gu, "");
 }
 
 /**
@@ -26,5 +28,15 @@ export function matchesSearch(label: string, query: string, locale?: string): bo
   if (text.includes(wanted)) return true;
   // eslint-regel no-control-regex: interval fra mellemrum til tilde = almindelige tastaturtegn.
   if (!/^[ -~]+$/.test(wanted)) return false;
-  return plain(text).includes(wanted);
+  return fold(text, PLAIN).includes(wanted) || fold(text, SPELLED).includes(wanted);
+}
+
+/**
+ * Passer et skjult søgeord (`searchTerms`, skrevet uden specialtegn) til det skrevne?
+ * Her foldes også det, spilleren skriver, så "østerrig" og "osterrig" er ens.
+ */
+export function matchesSearchTerm(term: string, query: string, locale?: string): boolean {
+  const wanted = lower(query.trim(), locale);
+  const text = lower(term, locale);
+  return wanted !== "" && [PLAIN, SPELLED].some((letters) => text.includes(fold(wanted, letters)));
 }

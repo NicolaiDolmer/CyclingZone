@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchesSearch } from "./searchSelectFilter.ts";
+import { matchesSearch, matchesSearchTerm } from "./searchSelectFilter.ts";
+import { getCountrySearchTerms } from "../../lib/countryUtils.js";
 
 test("tom søgning viser alt, og store/små bogstaver er ens", () => {
   assert.ok(matchesSearch("Danmark", "", "da"));
@@ -25,11 +26,22 @@ test("skriver man æøå, matches kun det bogstav", () => {
 
 test("uden specialtegn på tastaturet findes navnet stadig", () => {
   assert.ok(matchesSearch("Østrig", "ostrig", "da"));
+  assert.ok(matchesSearch("Østrig", "oestrig", "da"));
   assert.ok(matchesSearch("Færøerne", "faeroerne", "da"));
+  assert.ok(matchesSearch("Åland", "aland", "da"));
+  assert.ok(matchesSearch("Åland", "aaland", "da"));
   assert.ok(matchesSearch("Côte d'Ivoire", "cote", "en"));
   assert.ok(matchesSearch("Türkiye", "turk", "en"));
 });
 
 test("et navn skrevet med sammensatte tegn matcher det færdige tegn", () => {
   assert.ok(matchesSearch("Åland", "å".normalize("NFD"), "da"));
+});
+
+test("skjulte søgeord findes med og uden specialtegn", () => {
+  const terms = getCountrySearchTerms("AT") ?? [];
+  const found = (query: string) => terms.some((term) => matchesSearchTerm(term, query, "da"));
+  for (const query of ["østerrig", "Østerrig", "osterrig", "oesterrig", "øster"]) assert.ok(found(query), query);
+  for (const query of ["", "  ", "norge", "østrup"]) assert.ok(!found(query), query);
+  assert.equal(getCountrySearchTerms("DK"), undefined);
 });

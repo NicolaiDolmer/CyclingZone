@@ -1439,10 +1439,11 @@ function Row({
             <div key={weekday} className={`${base} px-1`}>
               <div className="relative min-w-0 flex-1">
                 {/* Kittets felt-stil (controlClass, som Select) med en smal chevron, saa sessionsnavnet
-                    kan laeses i en syvendedel af ugen; Select's faste pr-9 afkortede det. */}
+                    kan laeses i en syvendedel af ugen; Select's faste pr-9 afkortede det. #9447: skriften
+                    bliver 12 px ogsaa paa beroering; telefonen har sin egen visning (ProgramR5Phone). */}
                 <select value={cell.session ?? ""} onChange={(e) => onEdit(weekday, slot, e.target.value)}
                   aria-label={label} title={cell.session ? sessionLabel(cell.session) : undefined} data-testid="program-r5-cell"
-                  className={`${controlClass({ size: "sm" })} min-h-11 cursor-pointer appearance-none truncate border-transparent bg-transparent pe-5 ps-1.5 hover:border-cz-border ${cell.session ? "text-cz-1" : "text-cz-3"}`}>
+                  className={`${controlClass({ size: "sm" })} pointer-coarse:text-xs! min-h-11 cursor-pointer appearance-none truncate border-transparent bg-transparent pe-5 ps-1.5 hover:border-cz-border ${cell.session ? "text-cz-1" : "text-cz-3"}`}>
                   {!cell.session && <option value="" disabled>–</option>}
                   {sessionOrder.map((s) => <option key={s} value={s}>{sessionLabel(s)}</option>)}
                 </select>

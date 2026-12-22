@@ -170,6 +170,10 @@ function AuctionLeaderLine({ auction, t, className = "" }) {
 // helt fremme ved 1440 px. Førerens navn afkortes (fuldt navn i tooltip).
 const BID_GRID = "grid grid-cols-[9rem_4rem_auto] items-center gap-x-2";
 
+// #9447: på berøringsskærm er skriften 16 px (ellers zoomer iPhone ind), vist i
+// 75 % (= 12 px som på computeren), så rækken og kolonnerne har samme mål som før.
+const TOUCH_BID_FIELD = "pointer-coarse:-my-1 pointer-coarse:origin-left pointer-coarse:scale-75 pointer-coarse:text-base";
+
 function auctionState(auction, ctx) {
   const r = auction.rider;
   const isMyRider = r?.team_id === ctx.myTeamId;
@@ -379,7 +383,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
                 wrapperClassName="contents"
                 feedbackClassName="text-3xs text-cz-danger max-w-[90px] leading-tight"
-                className={`${standard ? "w-18 px-1 pointer-coarse:w-22" : "w-20 px-2 pointer-coarse:w-24"} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs pointer-coarse:text-base text-cz-1 focus:border-cz-accent focus:outline-hidden`}
+                className={`${standard ? "w-18 px-1 pointer-coarse:-me-6 pointer-coarse:w-24" : "w-20 px-2 pointer-coarse:-me-[1.667rem] pointer-coarse:w-[6.667rem]"} ${TOUCH_BID_FIELD} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
               />
               {/* #4628: rækkeknapper er aldrig guld (T2); guld er bundarkets ene Byd. */}
               <button

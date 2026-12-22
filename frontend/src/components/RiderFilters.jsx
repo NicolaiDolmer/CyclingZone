@@ -15,7 +15,7 @@
  */
 import { useMemo, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { getCountryName, sortCountryCodesByName } from "../lib/countryUtils";
+import { getCountryName, getCountrySearchTerms, sortCountryCodesByName } from "../lib/countryUtils";
 import { Flag } from "./Flag";
 import { Card, Checkbox, ChevronRightIcon, FilterBar, Input, Select, TableTitleBar, XIcon } from "./ui";
 import SearchSelect from "./ui/SearchSelect.tsx";
@@ -250,12 +250,13 @@ function DualStatSlider({ statKey, label, filters, onChange, t }) {
   );
 }
 
-// #9447: land i rytterdatabasens titellinje kan søges. Værdien er den samme
-// landekode som før, så adresse og gemte filtre er uændrede.
-function CountrySearch({ choice, onPick }) {
+// #9447: landet kan søges på alle sider med rytterfiltre: som ord i titellinjen
+// og som felt i filterark og panel. Værdien er den samme landekode som før, så
+// adresse og gemte filtre er uændrede.
+function CountrySearch({ choice, onPick, variant = /** @type {"word" | "field"} */ ("word") }) {
   const { t } = useTranslation("riders");
   const { i18n } = useTranslation("riderFilters");
-  const value = String(choice.value);
+  const value = String(choice.value ?? "");
   // En kode fra adressen kan stå her, før landelisten er hentet.
   // En adresse med andre store/små bogstaver må ikke give landet to gange.
   const sameCode = o => o.value.toLowerCase() === value.toLowerCase();
@@ -266,6 +267,7 @@ function CountrySearch({ choice, onPick }) {
       : [...choice.options, { value, label: getCountryName(value, i18n.language) }];
   return (
     <SearchSelect
+      variant={variant}
       value={value}
       options={options}
       onChange={onPick}
@@ -366,7 +368,7 @@ export default function RiderFilters({
   // staar i selve baren (land + ryttertype) er ogsaa de to foerste i panelets grid.
   const countryOptions = [
     { value: "", label: t("fields.countryAll") },
-    ...sortedNationalities.map(code => ({ value: code, label: getCountryName(code, countryLocale) })),
+    ...sortedNationalities.map(code => ({ value: code, label: getCountryName(code, countryLocale), searchTerms: getCountrySearchTerms(code) })),
   ];
   // #5435 (spec §2): typefiltret er anlægget ("Natural role"), og "Best role
   // now" er sit eget felt ved siden af. Baren har ingen
@@ -390,6 +392,7 @@ export default function RiderFilters({
       onChange: e => onChange("nationality_code", e.target.value),
       ariaLabel: t("fields.country"),
       options: countryOptions,
+      Control: CountrySearch,
     },
     {
       key: "rider_type",
@@ -422,10 +425,7 @@ export default function RiderFilters({
   const optionNodes = options => options.map(o => <option key={o.value} value={o.value}>{o.label}</option>);
 
   const countrySelect = (
-    <Select value={filters.nationality_code} onChange={e => onChange("nationality_code", e.target.value)}
-      aria-label={t("fields.country")}>
-      {optionNodes(countryOptions)}
-    </Select>
+    <CountrySearch variant="field" choice={barFilters[0]} onPick={value => onChange("nationality_code", value)} />
   );
 
   const typeSelect = (
@@ -634,13 +634,9 @@ export default function RiderFilters({
       - (bestRoleInLine && filters.best_role ? 1 : 0);
     // #9011: med `bestRoleChoice` står "Bedste rolle nu" som tredje ord på
     // computeren (og tælles så ikke bag filter-ikonet dér).
-    // #9447: kun rytterdatabasen har søgbart land; de andre sider er uændrede.
-    const searchable = f => (titlePage === "rider_database" && f.key === "nationality_code"
-      ? { ...f, Control: CountrySearch }
-      : f);
     const titleChoices = [
       ...leadChoices,
-      ...(barChoices ? barFilters.slice(0, 2).map(searchable).map(f => ({ ...f, value: f.value ?? "", ...(phoneLead ? { only: "desktop" } : {}) })) : []),
+      ...(barChoices ? barFilters.slice(0, 2).map(f => ({ ...f, value: f.value ?? "", ...(phoneLead ? { only: "desktop" } : {}) })) : []),
       ...(barChoices && bestRoleChoice ? [{ ...barFilters[2], value: barFilters[2].value ?? "", only: "desktop" }] : []),
     ];
     const removableChips = activeFilterChips
