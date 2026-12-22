@@ -209,7 +209,7 @@ function verifikationsBlok(tier, verifyCommands, wd) {
   const lock = `pwsh -File "${wd}\\scripts\\verify-lock.ps1" -Max 2 -Timeout 1800 --`;
   const lines = [`# Verifikation, niveau TIER WAVE (${tier})`, ""];
   lines.push(
-    `- **Semafor (bindende):** ENHVER tung koersel wrappes: \`${lock} <kommando>\`. Tung = frontend/backend build, backend-suite, Playwright, \`tsc\` over hele repoet, \`preflight-pr.ps1\`, \`verify-affected.mjs\`, npm-install. Maks 2 saadanne koerer ad gangen paa HELE maskinen; wrapperen venter selv paa en ledig slot. Exit 75 = koe-timeout, ikke en testfejl - proev igen og rapporter det.`,
+    `- **Semafor (bindende):** ENHVER tung koersel wrappes: \`${lock} <kommando>\`. Tung = frontend/backend build, backend-suite, Playwright, \`tsc\` over hele repoet, \`verify-affected.mjs\`, npm-install. Maks 2 saadanne koerer ad gangen paa HELE maskinen; wrapperen venter selv paa en ledig slot. Exit 75 = koe-timeout, ikke en testfejl - proev igen og rapporter det. \`preflight-pr.ps1\` wrappes IKKE: den tager selv sin plads (den lette, naar der er hukommelse).`,
   );
   lines.push(
     "- Lette kommandoer (enkelt `node --test <fil>`, `git`, `gh`, `eslint` paa faa filer) koeres UDEN semafor - ellers bliver koen selv flaskehalsen.",
@@ -239,7 +239,7 @@ function verifikationsBlok(tier, verifyCommands, wd) {
     lines.push("- Derudover, specifikt for denne opgave:");
     for (const cmd of verifyCommands) lines.push(`  - \`${cmd}\``);
   }
-  lines.push(`- \`${lock} pwsh -File scripts/preflight-pr.ps1\` foer push.`);
+  lines.push(`- \`pwsh -File scripts/preflight-pr.ps1\` foer push.`);
   return lines.join("\n");
 }
 

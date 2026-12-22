@@ -322,7 +322,7 @@ import { buildYouthSquadsPayload, YOUTH_SQUAD_ROSTER_COLUMNS } from "../lib/yout
 import { buildTrainingScoreView, TRAINING_SCORE_VIEW } from "../lib/trainingScore.js";
 import { loadRacingTodayByRider } from "../lib/racingTodayLookup.js";
 import { computeRiderValueTrend } from "../lib/riderValueTrend.js";
-import { saveSelection, getSelectionContext, getSelectionContextsForRaces, prepareSelectionChange, saveSelectionBulk, classifyBulkSelectionConflicts, roleFor as selectionRoleFor, raceAllowsCoCaptain, ridersAtOpeningFatigue } from "../lib/raceSelection.js";
+import { saveSelection, getSelectionContext, getSelectionContextsForRaces, unlockLeavingRiders, prepareSelectionChange, saveSelectionBulk, classifyBulkSelectionConflicts, roleFor as selectionRoleFor, raceAllowsCoCaptain, ridersAtOpeningFatigue } from "../lib/raceSelection.js";
 import { pickAutoSelection } from "../lib/selectionAutoFill.js";
 import { validateStageRoleOverrides, getStageRolesContext, saveStageRoleOverrides } from "../lib/raceStageRolesApi.js";
 import { resolveWriteScope } from "../lib/stageRolesWriteScope.ts"; // #6095
@@ -5092,6 +5092,7 @@ router.get("/races/:raceId/selection", requireAuth, async (req, res) => {
     // "ikke dit løb", og auto-udtagelsen kunne ikke ændres). Seniorløb: uændret.
     const eligible = teamInRaceSquadPool({ team: req.team, race });
     const ctx = await getSelectionContext({ supabase, race, teamId: req.team.id });
+    await unlockLeavingRiders({ supabase, race, ctx }); // #9499: låst rytter på vej væk må tages ud
 
     // #5301: har holdet trukket sig? PUT /selection har allerede gaten (409
     // selection_withdrawn, #4306) — men GET fortalte det ikke, så panelet viste en
@@ -5807,6 +5808,7 @@ router.get("/races/distribution", requireAuth, async (req, res) => {
     const columns = [];
     // #7801: alle kolonner i ét kald, saa trætheden lige nu ikke koster en række opslag pr. kolonne.
     const ctxByCol = await getSelectionContextsForRaces({ supabase, races: cols, teamId: req.team.id });
+    await Promise.all(cols.map((race, i) => unlockLeavingRiders({ supabase, race, ctx: ctxByCol[i] }))); // #9499
     for (const [colIndex, race] of cols.entries()) {
       const ctx = ctxByCol[colIndex];
       const profTypes = profTypesByRace.get(race.id) || [];

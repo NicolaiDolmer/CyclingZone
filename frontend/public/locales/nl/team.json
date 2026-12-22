@@ -3,6 +3,7 @@
     "fallbackTitle": "Mijn team",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "De selectielimiet is {cap} seniorenrenners. Academierenners tellen daar niet voor mee.",
+    "clubCount": "{count}/{cap} in de club",
     "ownAuctionsLine": "{count, plural, one {# renner in veiling} other {# renners in veiling}}",
     "stats": {
       "salaryPerSeason": "Salaris/seizoen"
