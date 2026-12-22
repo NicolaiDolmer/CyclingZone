@@ -2,6 +2,8 @@
 
 > **Læs denne FØR du tilføjer, flytter eller ændrer bredden på noget som helst på `/dashboard`.**
 >
+> **Ny forside på vej (22/12-2026):** denne fil beskriver dashboardet, som det er i dag, og gælder, til den nye forside er tændt. Alle aftaler om den nye står i [specen for den tilpasselige forside](superpowers/specs/2026-12-22-tilpasselig-forside-design.md) ([#3513](https://github.com/NicolaiDolmer/CyclingZone/issues/3513)). Designet gøres færdigt efter sæsonskiftet 26/12.
+>
 > Anledningen: 25/8 blev et nyt kort lagt ind i den øvre fuldbredde-stak uden at tjekke, at der allerede fandtes et to-kolonne-grid, og uden at vide at halvdelen af rækkefølgen er afgjort i tidligere issues. Ejer-reaktion: *"Det er da en tudegrim rækkefølge"* og *"lad venligst være med at lave moduler til dashboardet, som kun går fra kant til kant."* Rækkefølgen var ikke dokumenteret noget sted — den lå spredt i kodekommentarer. Denne fil er kilden.
 
 ---
