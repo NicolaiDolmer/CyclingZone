@@ -27,8 +27,7 @@ on:
         default: ''
 
 concurrency:
-  # Én prøve ad gangen: to kopier af produktionen samtidig belaster den dobbelt.
-  group: season-cutover-rehearsal
+  group: season-cutover-rehearsal-${{ inputs.case }}
   cancel-in-progress: false
 
 permissions:
