@@ -117,6 +117,7 @@ function createFinalizeAuctionSupabase({
     // Slice 07c: balance + finance_transactions atomic via RPC.
     rpc(name, params) {
       if (name === "begin_auction_settlement_8875") return Promise.resolve({ data: "off", error: null }); // #8875 slukket
+      if (name === "auction_lead_held_8875") return Promise.resolve({ data: false, error: null }); // #8875 slukket
       if (name === "auction_promotion_allowance_7323") {
         assert.deepEqual(params, { p_auction_id: auction.id, p_team_id: auction.current_bidder_id, p_squad: "senior" });
         return Promise.resolve({ data: promotionAllowance, error: null });
@@ -3203,6 +3204,7 @@ function makeYouthFinalizeSupabase({
     // betinget debit, og returnerer JSONB-resultatet.
     rpc(name, params) {
       if (name === "begin_auction_settlement_8875") return Promise.resolve({ data: "off", error: null }); // #8875 slukket
+      if (name === "auction_lead_held_8875") return Promise.resolve({ data: false, error: null }); // #8875 slukket
       if (name === "auction_promotion_allowance_7323") return Promise.resolve({ data: 0, error: null });
       if (name === "increment_balance_with_audit") {
         // #2754: negativ delta = vinder-debit fra senior-fallbacken (bud-sink,
@@ -4425,4 +4427,80 @@ test("finalizeAuctionById pays seller_team_id on a retry without an ownership ev
   assert.equal(result.code, "completed");
   assert.ok(financeInserts.some((row) => row.metadata?.code === "tx.auctionSell"), "sælgeren betales trods manglende hændelse");
   assert.ok(teamUpdates.some((u) => u.teamId === "seller-team"));
+});
+
+// ─── #8875: auktioner hen over sæsonskiftet ──────────────────────────────────
+
+/** Databasens svar på "førte holdet auktionen til den pris, da skiftet startede?" og kontakten. */
+function acrossSeasonChange(supabase, { leadHeld = false, on = true } = {}) {
+  return {
+    ...supabase,
+    rpc: (name, args) => (name === "auction_lead_held_8875" ? Promise.resolve({ data: leadHeld, error: null }) : supabase.rpc(name, args)),
+    from: (table) => (table === "app_config"
+      ? { select: () => ({ eq: (_c, key) => ({ maybeSingle: async () => ({ data: on && key === "auctions_cross_season_8875" ? { value: "on" } : null, error: null }) }) }) }
+      : supabase.from(table)),
+  };
+}
+
+const expiredContractSale = () => {
+  const teams = {
+    "buyer-team": { id: "buyer-team", name: "Buyer", balance: 50, division: 3, user_id: "user-buyer" },
+    "seller-team": { id: "seller-team", name: "Seller", balance: 0, division: 3, user_id: "user-seller", is_ai: false },
+  };
+  const riderUpdates = []; const auctionUpdates = []; const financeInserts = [];
+  const supabase = createFinalizeAuctionSupabase({
+    auction: {
+      id: "auction-8875", status: "active", calculated_end: "2026-12-26T16:30:00.000Z", current_bidder_id: "buyer-team",
+      current_price: 200, seller_team_id: "seller-team", is_youth: false,
+      rider: { id: "rider-8875", firstname: "Ola", lastname: "Test", team_id: "seller-team", is_academy: false, salary: 10,
+        contract_length: 2, contract_end_season: 6, current_production_value: 4000 },
+    },
+    seasonsByStatus: { active: { id: "s7", number: 7 } }, teams,
+    teamMarketCounts: { "buyer-team": { riderCount: 9, pendingCount: 0, activeLoanCount: 0 }, "seller-team": { riderCount: 12, pendingCount: 0, activeLoanCount: 0 } },
+    auctionUpdates, riderUpdates, financeInserts,
+  });
+  return { supabase, teams, riderUpdates, auctionUpdates };
+};
+const settle8875 = (supabase) => finalizeAuctionById({ supabase, auctionId: "auction-8875", notifyTeamOwner: async () => {}, now: new Date("2026-12-26T17:00:00.000Z") });
+
+test("#8875 (5, 7): lønnen tog pengene, men holdet førte ved skiftets start: rytteren skifter hold, sælgeren får pengene, og kontrakten er ny", async () => {
+  const world = expiredContractSale();
+  const result = await settle8875(acrossSeasonChange(world.supabase, { leadHeld: true }));
+  assert.equal(result.code, "completed");
+  assert.deepEqual([world.teams["buyer-team"].balance, world.teams["seller-team"].balance], [-150, 200]);
+  assert.equal(world.riderUpdates[0].team_id, "buyer-team");
+  assert.ok(world.riderUpdates[0].contract_end_season >= 7, "den udløbne kontrakt arves ikke");
+  assert.ok(world.riderUpdates[0].salary > 0);
+});
+
+test("#8875 (7): ethvert andet bud uden dækning falder som i dag", async () => {
+  const world = expiredContractSale();
+  const result = await settle8875(acrossSeasonChange(world.supabase, { leadHeld: false }));
+  assert.equal(result.code, "cancelled_insufficient_balance");
+  assert.deepEqual([world.teams["buyer-team"].balance, world.teams["seller-team"].balance], [50, 0]);
+});
+
+test("#8875 (7): kan databasen ikke svare, afgøres auktionen ikke", async () => {
+  const world = expiredContractSale();
+  const rpc = world.supabase.rpc;
+  world.supabase.rpc = (name, args) => (name === "auction_lead_held_8875" ? Promise.resolve({ data: null, error: { code: "57014", message: "timeout" } }) : rpc(name, args));
+  await assert.rejects(settle8875(world.supabase), /timeout/);
+  assert.equal(world.auctionUpdates.length, 0);
+});
+
+test("#8875 (9): hans nye ungdomstrup er fuld, men vinderen har en seniorplads: han lander dér", async () => {
+  const auction = () => ({ id: "youth-8875", status: "active", is_youth: true, seller_team_id: null, current_bidder_id: "buyer-team",
+    current_price: 25000, reservation_squad: "junior", rider: { ...YOUTH_RIDER } });
+  const run = async ({ on, seniorCount = 10 }) => {
+    const mock = makeYouthFinalizeSupabase({ auction: auction(), academyCount: 99, seniorCount });
+    const supabase = acrossSeasonChange(mock, { on });
+    return { mock, result: await finalizeAuctionById({ supabase, notifyTeamOwner: async () => {}, now: new Date("2026-12-26T17:00:00Z") }) };
+  };
+  const placed = await run({ on: true });
+  assert.equal(placed.result.code, "youth_completed_senior");
+  assert.equal(placed.mock._riderUpdates[0].squad, "senior");
+  assert.equal(placed.mock._financeInserts.length, 1, "betalt én gang");
+  assert.deepEqual(placed.mock._riderDeletions, []);
+  assert.equal((await run({ on: true, seniorCount: 30 })).result.code, "academy_full", "begge trupper fulde: som i dag");
+  assert.equal((await run({ on: false })).result.code, "academy_full", "slukket: som i dag");
 });

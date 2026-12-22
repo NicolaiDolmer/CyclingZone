@@ -180,3 +180,53 @@ test("#8875: the change waits for a bid in progress; a dead server holds it back
   await db.exec("DELETE FROM app_config WHERE key='auctions_cross_season_8875'");
   assert.equal(await write(id(605)), "off");
 });
+
+test("#8875 (7): a lead held when the change started stands at that price; any other bid needs cover", async (t) => {
+  const db = await setup(t);
+  const OTHER = id(2);
+  await db.query("INSERT INTO teams(id,balance) VALUES($1,1000000)", [OTHER]);
+  const led = await auction(db, "2099-12-27T12:00:00Z"), others = await auction(db, "2099-12-27T12:00:00Z"), empty = await auction(db, "2099-12-27T12:00:00Z");
+  const lead = (auctionId, team, price) => db.query("UPDATE auctions SET current_bidder_id=$2, current_price=$3 WHERE id=$1", [auctionId, team, price]);
+  const held = (auctionId, team = TEAM) => one(db, "SELECT auction_lead_held_8875($1,$2)", [auctionId, team]);
+  await lead(led, TEAM, 100);
+  await lead(others, OTHER, 100);
+  assert.equal(await held(led), false, "nothing is held before the change");
+  await claim(db);
+  assert.deepEqual([await held(led), await held(others), await held(others, OTHER), await held(empty)], [true, false, true, false]);
+  await open(db);
+  assert.equal(await held(led), true);
+  await lead(led, OTHER, 150);
+  assert.deepEqual([await held(led), await held(led, OTHER)], [false, false]);
+  await lead(led, TEAM, 200);
+  assert.equal(await held(led), false, "a new, higher bid was checked against the balance");
+  await lead(empty, TEAM, 10);
+  assert.equal(await held(empty), false, "a first bid after the opening too");
+});
+
+test("#8875 (7): a youth rider led at the change is signed below zero, exactly once; without the lead he is not", async (t) => {
+  const db = await setup(t);
+  await db.exec(`ALTER TABLE riders ADD COLUMN contract_length integer, ADD COLUMN contract_end_season integer, ADD COLUMN acquired_at timestamptz;
+    ALTER TABLE races ADD COLUMN race_type text, ADD COLUMN status text, ADD COLUMN stages_completed integer;
+    CREATE TABLE race_entries(race_id uuid, rider_id uuid, team_id uuid);
+    CREATE FUNCTION count_team_squad_members(p_team uuid, p_squad text, p_rider uuid) RETURNS integer LANGUAGE sql AS $$
+      SELECT count(*)::integer FROM riders WHERE team_id=p_team AND squad=p_squad AND id<>p_rider $$;`);
+  const youth = async () => {
+    const auctionId = await auction(db, "2099-12-27T12:00:00Z");
+    const riderId = await one(db, "SELECT rider_id FROM auctions WHERE id=$1", [auctionId]);
+    await db.query("INSERT INTO riders(id) VALUES($1)", [riderId]);
+    await db.query("UPDATE auctions SET current_bidder_id=$2, current_price=300, is_youth=true WHERE id=$1", [auctionId, TEAM]);
+    const sign = () => one(db, `SELECT finalize_academy_acquisition($1,$2,300,10,2,8,$3,$4::jsonb,'u23',8)`, [TEAM, riderId, OPENED,
+      JSON.stringify({ type: "academy_signing", amount: -300, related_entity_type: "auction", related_entity_id: auctionId, idempotency_key: `youth_auction_winner:${auctionId}` })]);
+    return { riderId, sign };
+  };
+  const led = await youth();
+  await claim(db);
+  await db.query("UPDATE teams SET balance=-50 WHERE id=$1", [TEAM]); // the salary
+  await open(db);
+  const late = await youth();
+  assert.equal((await late.sign()).code, "insufficient_balance");
+  assert.deepEqual([(await led.sign()).ok, await one(db, "SELECT balance::int FROM teams WHERE id=$1", [TEAM])], [true, -350]);
+  assert.equal((await led.sign()).code, "already_assigned");
+  assert.equal(await one(db, "SELECT balance::int FROM teams WHERE id=$1", [TEAM]), -350);
+  assert.equal(await one(db, "SELECT team_id FROM riders WHERE id=$1", [late.riderId]), null);
+});

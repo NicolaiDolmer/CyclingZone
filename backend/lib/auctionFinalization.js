@@ -24,7 +24,7 @@ import { applySeniorSquadFilter, seniorSquadPatch, youthSquadPatch, academyPlace
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
 import { safeReconcileOrphanPausedListings, safeResumePausedTransferListings } from "./auctionTransferListPause.ts";
-import { auctionContractPatch, releaseExpiredAfterAuctions, settleOutsideSeasonChange } from "./auctionSeasonChange8875.ts";
+import { auctionContractPatch, isAuctionsCrossSeasonOn, leadHeldThroughSeasonChange, releaseExpiredAfterAuctions, settleOutsideSeasonChange } from "./auctionSeasonChange8875.ts";
 import { isAuctionNoFall9390On, claimAuctionFinalization9390, settleDeferredCharges9390, settleAllDeferredCharges9390 } from "./auctionNoFall9390.ts";
 import {
   FINANCE_ACTOR_TYPE,
@@ -575,7 +575,9 @@ async function tryPlaceYouthWinnerOnSenior({
       ...baseBuyerState,
       squad_limits: squadLimits[baseBuyerState.division || 3] || baseBuyerState.squad_limits,
     };
-    if (buyer.balance < price) return { placed: false, reason: "insufficient_balance" };
+    if (buyer.balance < price && !(await leadHeldThroughSeasonChange(supabase, auction.id, bidderId))) { // #8875
+      return { placed: false, reason: "insufficient_balance" };
+    }
     const squadViolation = await getAuctionIncomingSquadViolation(supabase, auction, bidderId, buyer);
     if (squadViolation) {
       return { placed: false, reason: squadViolation.scope === "club" ? "club_full" : "squad_full" };
@@ -770,22 +772,22 @@ async function finalizeYouthAuctionRecord({
 
   // #2701 SENIOR-FØRST: forsøg senior-placering før akademiet. Har vinderen plads
   // på senior (+ råd), lander rytteren dér med senior-kontrakt.
-  const senior = auction.reservation_squad && auction.reservation_squad !== "senior"
-    ? { placed: false, reason: "squad_full" }
-    : await tryPlaceYouthWinnerOnSenior({
-        supabase,
-        auction,
-        rider,
-        bidderId,
-        price,
-        actualEnd,
-        activeSeasonNumber,
-        activeSeasonId,
-        notifyTeamOwner,
-        logActivity,
-        awardXP,
-      });
-  if (senior.placed) {
+  const tryPlaceOnSenior = () => tryPlaceYouthWinnerOnSenior({
+    supabase,
+    auction,
+    rider,
+    bidderId,
+    price,
+    actualEnd,
+    activeSeasonNumber,
+    activeSeasonId,
+    notifyTeamOwner,
+    logActivity,
+    awardXP,
+  });
+  const reservedYouthSeat = auction.reservation_squad && auction.reservation_squad !== "senior";
+  const senior = reservedYouthSeat ? { placed: false, reason: "squad_full" } : await tryPlaceOnSenior();
+  const completeOnSenior = async () => {
     await creditIntakeExpiryCompensationIfNeeded({
       supabase,
       auction,
@@ -803,7 +805,8 @@ async function finalizeYouthAuctionRecord({
       currentBidderId: auction.current_bidder_id ? null : bidderId,
     });
     return { ok: true, code: "youth_completed_senior", auction_id: auction.id, academy: false, senior: true };
-  }
+  };
+  if (senior.placed) return completeOnSenior();
 
   // Ingen råd → hverken senior eller akademi kan gennemføres (samme pris begge
   // steder) → annullér + slet (#2456; en holdløs ungdomsrytter = spøgelsesrytter).
@@ -904,6 +907,11 @@ async function finalizeYouthAuctionRecord({
   // Bemærk: bud-gaten (#2701, api.js) blokerer normalt bud når begge er fulde, så
   // dette er nu primært en race-backstop (plads fyldt efter buddet blev afgivet).
   if (acq?.code === "academy_full") {
+    // #8875/#8721: blev han ét år ældre ved skiftet, er hans nye ungdomstrup måske fuld. Har vinderen
+    // en seniorplads, lander han dér, før handlen annulleres.
+    if (reservedYouthSeat && (await isAuctionsCrossSeasonOn(supabase)) && (await tryPlaceOnSenior()).placed) {
+      return completeOnSenior();
+    }
     return cancelYouthAuctionNoRoom({ supabase, auction, actualEnd, bidderId, rider, notifyTeamOwner, slots: squadArgs.p_squad_cap, code: "academy_full" });
   }
 
@@ -1266,7 +1274,9 @@ async function finalizeAuctionRecord({
     // Den første kørsel nåede kun dertil, fordi saldo- og trup-tjekket var
     // bestået; et nyt afslag her ville lukke auktionen UDEN betaling, mens
     // køberen beholder rytteren. Retry'en gennemfører derfor betalingen.
-    if (!buyer || (!riderAlreadyWithWinner && buyer.balance < price)) {
+    // #8875: førte holdet auktionen, da skiftet startede, står handlen, også når lønnen tog pengene.
+    if (!buyer || (!riderAlreadyWithWinner && buyer.balance < price
+      && !(await leadHeldThroughSeasonChange(supabase, auction.id, effectiveBidderId)))) {
       await closeAuction({
         supabase,
         auction,

@@ -116,6 +116,16 @@ export function auctionContractPatch(rider: any, seasonNumber: number) {
   return contractOnAcquirePatch(ranOut ? { ...rider, salary: null, contract_end_season: null } : rider, seasonNumber);
 }
 
+/**
+ * May this winner pay although the balance is too small? Only for a lead the team held, at this
+ * price, when the season change started: the salary at the change may have taken the money.
+ */
+export async function leadHeldThroughSeasonChange(supabase: Db, auctionId: string, teamId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("auction_lead_held_8875", { p_auction_id: auctionId, p_team_id: teamId });
+  if (error && !NO_SUCH_FUNCTION.has(error.code)) throw new Error(`auctionSeasonChange8875: lead lookup failed: ${error.message}`);
+  return data === true;
+}
+
 const RELEASE_SWEEP_MS = 10 * 60_000;
 let lastReleaseSweep = Number.NEGATIVE_INFINITY;
 
