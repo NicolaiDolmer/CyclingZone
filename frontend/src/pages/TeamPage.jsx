@@ -1385,7 +1385,7 @@ export function TeamPage() {
   const seniorCount  = currentRiders.filter(countsTowardCap).length;
   const squadCap     = getSquadLimits(team?.division).max;
   // #9366: klubloftet tælles som på serveren (club_count): alle trupper plus ryttere på vej ind.
-  const clubCount    = new Set(riders.map(r => r.id)).size;
+  const clubCount    = new Set(riders.map((/** @type {{ id: string }} */ r) => r.id)).size;
 
   if (loading) return (
     <PageLoader />
