@@ -115,18 +115,23 @@ test('#9302 closing the extra pool ends the same as before, and no longer reads 
 test('#9302 every obligation still keeps an AI team, and the answers are the same', async (t) => {
   const answers = async (migrated: boolean) => {
     const db = await openWorld(t, { migrated });
-    const { rows: ai } = await db.query<{ id: string }>('SELECT id FROM teams WHERE is_ai AND league_division_id=50 ORDER BY id LIMIT 5');
+    const { rows: ai } = await db.query<{ id: string }>('SELECT id FROM teams WHERE is_ai AND league_division_id=50 ORDER BY id LIMIT 9');
     const rider = (team: number) => `(SELECT id FROM riders WHERE team_id='${ai[team].id}' ORDER BY id LIMIT 1)`;
     // 0: his own entry in a started race. 1: a rider entered for ANOTHER team. 2: only a claimed stage. 3: a future race. 4: nothing.
+    // 5: his rider's entry has no team. 6: the rider has left the team, the entry has not. 7: no riders, but an entry. 8: no riders and no entries.
     await db.exec(`DELETE FROM race_entries WHERE team_id IN (${ai.map(({ id }) => `'${id}'`)}) AND race_id IN (SELECT id FROM races WHERE status='scheduled');
       INSERT INTO races(id,status,stages_completed) VALUES(md5('live')::uuid,'scheduled',1),(md5('claimed')::uuid,'scheduled',0),(md5('future')::uuid,'scheduled',0);
       INSERT INTO race_stage_claims VALUES(md5('claimed')::uuid,1,now(),'x');
       INSERT INTO race_entries VALUES(md5('live')::uuid,${rider(0)},'${ai[0].id}'),(md5('live')::uuid,${rider(1)},(SELECT id FROM teams WHERE NOT is_ai LIMIT 1)),
-        (md5('claimed')::uuid,${rider(2)},'${ai[2].id}'),(md5('future')::uuid,${rider(3)},'${ai[3].id}');`);
+        (md5('claimed')::uuid,${rider(2)},'${ai[2].id}'),(md5('future')::uuid,${rider(3)},'${ai[3].id}'),
+        (md5('live')::uuid,${rider(5)},NULL),(md5('live')::uuid,${rider(6)},'${ai[6].id}'),(md5('live')::uuid,${rider(7)},'${ai[7].id}');
+      UPDATE riders SET team_id=(SELECT id FROM teams WHERE NOT is_ai LIMIT 1) WHERE id=${rider(6)} OR team_id='${ai[7].id}';
+      UPDATE riders SET team_id=NULL WHERE team_id='${ai[8].id}';`);
     return Promise.all(ai.map(async ({ id }) => (await db.query<{ r: string }>('SELECT ai_team_retirement_reason($1) AS r', [id])).rows[0].r));
   };
   const now = await answers(true);
-  assert.deepEqual(now, ['inflight_entries', 'inflight_entries', 'inflight_entries', null, null]);
+  assert.deepEqual(now, ['inflight_entries', 'inflight_entries', 'inflight_entries', null, null,
+    'inflight_entries', 'inflight_entries', 'inflight_entries', null]);
   assert.deepEqual(now, await answers(false));
 });
 
@@ -145,6 +150,11 @@ test('#9302 the migration changes those expressions and nothing else, and refuse
   assert.equal(now.join('').match(/0 < \(SELECT count\(\*\)/g)?.length, 3);
   assert.equal(now.join('').match(/e\.rider_id\s+= ANY\(ARRAY\(/g)?.length, 10);
   assert.doesNotMatch(now.join(''), /e\.rider_id\s+IN/);
+
+  const rollback = await sql('rollback/2026-12-23-9302-ai-retirement-entry-lookup-rollback.sql');
+  await db.exec(rollback);
+  await db.exec(rollback); // idempotent
+  assert.deepEqual((await bodies(db)).map(flat), old.map(flat), 'the way back');
 
   await db.exec(`CREATE OR REPLACE FUNCTION public.ai_team_retirement_reason(p_team_id uuid) RETURNS text LANGUAGE sql STABLE AS $$ SELECT NULL::text $$`);
   await assert.rejects(db.exec(await sql(MIGRATION)), /ai_team_retirement_reason\(uuid\) is not the version/);
