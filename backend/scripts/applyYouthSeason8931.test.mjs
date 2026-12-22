@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { openPglite } from "../lib/__fixtures__/trainingRaceSlot9248Schema.js";
 import {
-  A, B, NEW, NEW2, NOW, PLAN, RACE, RUN, S6, S7, built, client, enter, junior, layout, migrate, models, riders, seed, team,
+  A, B, NEW, NEW2, NOW, PLAN, RACE, RUN, S6, S7, built, client, enter, junior, layout, migrate, models, riders, seed, team, u23,
 } from "../lib/__fixtures__/youthSeasonRun8931World.js";
 import { abandonRun, approvalCode, continueRun, groupsWithoutRaces, parseArgs, restoreRun, seatMoves, startRun } from "./applyYouthSeason8931.mjs";
 
@@ -127,14 +127,18 @@ test("manuelle udtagelser frigives kun med det udtrykkelige valg, og kommer tilb
   assert.deepEqual(await layout(db), before);
 });
 
-test("kan et juniorhold alligevel ikke starte, stopper kørslen før grupperne og kan opgives", async (t) => {
-  const db = await world(t), before = await layout(db), supabase = client(db);
-  await start(supabase);
-  await db.query("UPDATE public.riders SET is_retired=true WHERE id=$1", [junior(1, 1)]);
-  await assert.rejects(go(supabase), /1 hold i juniorgrupperne kan ikke starte/);
-  assert.deepEqual(await layout(db), before);
-  await abandonRun({ supabase, targetSeason: 7 });
-  await start(supabase, built(PLAN, { runId: S6 }));
+test("kan et hold alligevel ikke starte, stopper kørslen før grupperne og kan opgives, også for U23", async (t) => {
+  const db = await world(t);
+  for (const gone of [junior(1, 1), u23(1, 1)]) {
+    await seed(db);
+    const before = await layout(db), supabase = client(db);
+    await start(supabase);
+    await db.query("UPDATE public.riders SET is_retired=true WHERE id=$1", [gone]);
+    await assert.rejects(go(supabase), /1 hold i grupperne kan ikke starte/, gone);
+    assert.deepEqual(await layout(db), before);
+    await abandonRun({ supabase, targetSeason: 7 });
+    await start(supabase, built(PLAN, { runId: S6 }));
+  }
 });
 
 test("får en ny junior en anden værdi end planen, skrives hverken kontrakt eller grupper", async (t) => {
@@ -176,11 +180,12 @@ test("argumenter: standard er prøvekørsel, og alt der skriver kræver ejerens 
   assert.throws(() => parseArgs(["--aply"]), /Ukendt/);
 });
 
-test("koden skifter med hold, grupper og antal ryttere, men ikke med rækkefølge eller rytter-id", () => {
+test("koden skifter med hold, grupper, trup og antal ryttere, men ikke med rækkefølge eller rytter-id", () => {
   const code = approvalCode(PLAN), swap = (g) => ({ ...g, teamIds: [...g.teamIds].reverse() });
   assert.equal(approvalCode({ ...PLAN, groups: [...PLAN.groups].reverse().map(swap), moves: [...PLAN.moves].reverse() }), code);
   assert.equal(approvalCode({ ...PLAN, riders: { create: PLAN.riders.create.map((c) => ({ ...c, id: "en-anden" })) } }), code);
   assert.notEqual(approvalCode({ ...PLAN, riders: { create: PLAN.riders.create.slice(1) } }), code);
+  assert.notEqual(approvalCode({ ...PLAN, riders: { create: PLAN.riders.create.map((c) => ({ ...c, squad: "u23" })) } }), code);
   assert.notEqual(approvalCode({ ...PLAN, closedPoolIds: [] }), code);
   assert.notEqual(approvalCode({ ...PLAN, releaseManual: true }), code);
 });

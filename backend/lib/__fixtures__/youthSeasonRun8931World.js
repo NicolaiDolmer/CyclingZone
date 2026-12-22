@@ -29,7 +29,7 @@ export const PLAN = {
   // Hold 8 har ingen juniorer og får to nye.
   riders: {
     create: [NEW, NEW2].map((riderId) => ({
-      id: riderId, teamId: team(8), contractLength: 2, contractEndSeason: 8, expected: { base_value: 100, primary_type: "climber" },
+      id: riderId, teamId: team(8), squad: "junior", contractLength: 2, contractEndSeason: 8, expected: { base_value: 100, primary_type: "climber" },
       payload: { id: riderId, team_id: team(8), squad: "junior", is_academy: true, firstname: "Ny", lastname: "Junior", birthdate: "2008-03-03" },
     })),
   },

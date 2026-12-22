@@ -13,6 +13,11 @@ import type { StandingRow, YouthPool, YouthSeasonPlan, YouthSquad, YouthTeam } f
 
 /** Ejer 16/12: "4 juniorgrupper og 5 U23". */
 export const YOUTH_GROUP_COUNT_S7: Readonly<Record<YouthSquad, number>> = Object.freeze({ junior: 4, u23: 5 });
+/**
+ * Så mange raske ryttere fyldes et computerhold op til, hvis det skal bruges. Juniorer: én over
+ * minimum. U23: kun minimum, så der kun laves ryttere, når der mangler startklare hold (ejer 22/12).
+ */
+export const AI_FILL_TARGET: Readonly<Record<YouthSquad, number>> = Object.freeze({ junior: AI_JUNIOR_TARGET, u23: MIN_RACE_ENTRIES });
 export const YOUTH_PLAN_SQUADS: readonly YouthSquad[] = Object.freeze(["junior", "u23"]);
 
 export interface TeamRow {
@@ -61,23 +66,26 @@ function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonSt
 export function youthTeamsForSeason(state: YouthSeasonState, squad: YouthSquad): YouthTeam[] {
   const activePools = new Set(state.pools.filter((p) => p.squad === squad).map((p) => p.id));
   const isAi = new Map(state.teams.map((t) => [t.id, t.is_ai === true]));
-  const total = new Map<string, number>(), inSquad = new Map<string, number>(), healthy = new Map<string, number>();
+  const total = new Map<string, number>(), inSquad = new Map<string, number>(), healthy = new Map<string, number>(), juniors = new Map<string, number>();
   const add = (map: Map<string, number>, id: string) => map.set(id, (map.get(id) ?? 0) + 1);
   for (const rider of state.riders) {
     if (rider.is_retired !== true) add(total, rider.team_id);
-    if (squadInSeason(rider, isAi.get(rider.team_id) === true, state) !== squad) continue;
+    const next = squadInSeason(rider, isAi.get(rider.team_id) === true, state);
+    if (next === "junior") add(juniors, rider.team_id);
+    if (next !== squad) continue;
     add(inSquad, rider.team_id);
     if (!state.injuredIds.has(rider.id)) add(healthy, rider.team_id);
   }
   return state.teams.filter((t) => isEligibleManagerTeam(t) || isEligibleAiTeam(t)).map((t) => {
     const ai = t.is_ai === true, seat = t[SEAT_COLUMN[squad]];
-    const room = Math.min(SQUAD_CAPS.junior - (inSquad.get(t.id) ?? 0), CLUB_RIDER_CAP - (total.get(t.id) ?? 0));
+    // Et hold kan få ryttere i begge trupper. Juniorerne regnes først, så klubloftet holder tilsammen.
+    const forJuniors = squad === "u23" ? Math.max(0, AI_FILL_TARGET.junior - (juniors.get(t.id) ?? 0)) : 0;
+    const room = Math.min(SQUAD_CAPS[squad] - (inSquad.get(t.id) ?? 0), CLUB_RIDER_CAP - (total.get(t.id) ?? 0) - forJuniors);
     return {
       id: t.id, isAi: ai, poolId: seat !== null && activePools.has(seat) ? seat : null,
       trainOnly: state.trainOnly.has(`${t.id}|${squad}`),
       riders: (ai ? healthy : inSquad).get(t.id) ?? 0,
-      // Kun juniorholdene fyldes op; U23 har ryttere nok (ejer 16/12).
-      fillable: ai && squad === "junior" ? Math.max(0, Math.min(room, AI_JUNIOR_TARGET)) : 0,
+      fillable: ai ? Math.max(0, Math.min(room, AI_FILL_TARGET[squad])) : 0,
     };
   });
 }
@@ -106,7 +114,7 @@ export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPl
     before[squad] = { groups, spreadPct: strengthSpreadPct(groups) };
     return buildYouthSeasonPlan({
       squad, pools: state.pools, teams, ineligibleSeats, strengths, groupCount: YOUTH_GROUP_COUNT_S7[squad],
-      groupSize: YOUTH_GROUP_SIZE, minStarters: MIN_RACE_ENTRIES, aiTarget: AI_JUNIOR_TARGET,
+      groupSize: YOUTH_GROUP_SIZE, minStarters: MIN_RACE_ENTRIES, aiTarget: AI_FILL_TARGET[squad],
     });
   });
   return { plans, before };

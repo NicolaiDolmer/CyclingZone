@@ -14,7 +14,7 @@ import { loadYouthSeasonState, planYouthSeason } from "../lib/youthSeasonState89
 const OUT_DIR = join(resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."), "balance-internals", "8931");
 const range = (values) => (Math.min(...values) === Math.max(...values) ? `${values[0]}` : `${Math.min(...values)}-${Math.max(...values)}`);
 
-// Et hold med "Train only" har ryttere nok, men stiller aldrig op. Vis det gruppe for gruppe.
+// Et hold med "Train only" har ryttere nok, men stiller aldrig op. Vis dem i de nuværende grupper.
 const trainOnly = (groups) => `heraf kun træning ${groups.map((g) => g.trainOnly).join(", ")}`;
 
 export function parseSeason(argv) {
@@ -33,8 +33,8 @@ export function formatYouthSeasonReport({ plans, before }) {
     lines.push(
       `${plan.squad}:`,
       `  før:   ${old.groups.length} grupper · ${range(old.groups.map((g) => g.teams))} hold · ${range(old.groups.map((g) => g.starters))} har ryttere nok i den nye sæson · ${trainOnly(old.groups)} · styrkeforskel ${old.spreadPct.toFixed(1)} %`,
-      `  efter: ${plan.groups.length} grupper · ${range(plan.groups.map((g) => g.teamIds.length))} hold · ${range(plan.groups.map((g) => g.starters))} har ryttere nok · ${trainOnly(plan.groups)} · ${range(plan.groups.map((g) => g.managers))} managerhold i hver · styrkeforskel ${plan.spreadPct.toFixed(1)} %`,
-      `  ${plan.updates.length} hold flyttes · ${plan.managersWithoutSeat.length} managerhold uden startklar trup giver pladsen fra sig · ${added} juniorer til ${plan.ridersNeeded.length} computerhold · ${plan.closedPoolIds.length} grupper lukkes`,
+      `  efter: ${plan.groups.length} grupper · ${range(plan.groups.map((g) => g.teamIds.length))} hold · ${range(plan.groups.map((g) => g.starters))} kan starte · ${range(plan.groups.map((g) => g.managers))} managerhold i hver · styrkeforskel ${plan.spreadPct.toFixed(1)} %`,
+      `  ${plan.updates.length} hold flyttes · ${plan.managersWithoutSeat.length} managerhold med for få ryttere og ${plan.managersTrainOnly.length} på "kun træning" giver pladsen fra sig · ${added} nye ryttere til ${plan.ridersNeeded.length} computerhold · ${plan.closedPoolIds.length} grupper lukkes`,
       ...plan.violations.map((v) => `  STOP: ${v}`),
     );
   }
@@ -50,8 +50,8 @@ export function extensionForecastLines(state) {
   const asIs = planYouthSeason(state).plans, extended = planYouthSeason({ ...state, allExtended: true }).plans;
   const riders = (plan) => plan.ridersNeeded.reduce((n, r) => n + r.count, 0);
   return [
-    "Managerhold uden startklar trup, hvis ingen flere forlænger / hvis alle forlænger:",
-    ...asIs.map((plan, i) => `  ${plan.squad}: ${plan.managersWithoutSeat.length} / ${extended[i].managersWithoutSeat.length} hold · juniorer til computerhold ${riders(plan)} / ${riders(extended[i])}`),
+    "Managerhold, der mister pladsen, hvis ingen flere forlænger / hvis alle forlænger:",
+    ...asIs.map((plan, i) => `  ${plan.squad}: ${plan.managersWithoutSeat.length} / ${extended[i].managersWithoutSeat.length} hold med for få ryttere · ${plan.managersTrainOnly.length} / ${extended[i].managersTrainOnly.length} på "kun træning" · nye ryttere til computerhold ${riders(plan)} / ${riders(extended[i])}`),
     "Den endelige liste laves først efter skiftet.",
   ];
 }

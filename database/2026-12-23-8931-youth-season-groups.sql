@@ -4,8 +4,8 @@
 -- Funktionerne kaldes kun af backend/scripts/applyYouthSeason8931.mjs, og kun med ejerens ja.
 --
 -- Kørslen står i youth_season_runs, så den kan genoptages fra en anden maskine:
---   planned  -> planen er gemt; computerholdenes juniorer er ikke bekræftet endnu
---   riders   -> juniorerne er på plads og talt efter
+--   planned  -> planen er gemt; computerholdenes nye ryttere er ikke bekræftet endnu
+--   riders   -> rytterne er på plads og talt efter
 --   applied  -> grupperne er lagt om; before_state er præcis det, der blev ændret
 --   restored -> grupperne er lagt tilbage; en ny kørsel kan laves
 -- Verificér efter apply af migrationen:
