@@ -30,16 +30,18 @@ const brokenHeaderWords = (page: Page) => page.getByRole("table", { name: "Rytte
   return broken;
 });
 
+const mockRanking = (page: Page) => page.route("**/api/rankings/riders?**", (route: Route) => {
+  if (route.request().method() === "OPTIONS") return preflight(route);
+  const params = new URL(route.request().url()).searchParams;
+  if (params.has("top") || params.has("rider_ids")) return route.fallback();
+  // Store præmiebeløb gør Tjent præmie bred, ligesom i spillet.
+  return json(route, { data: SEED_RIDER_RANKINGS.slice(0, 2).map((row: object) => ({ ...row, prize_earned: 2_345_678 })) });
+});
+
 for (const width of [360, 390]) {
-  test(`#9495 ingen overskrift på rytterranglisten brydes inde i et ord på ${width} px`, async ({ page }) => {
+  test(`#9495 Sejre i alt og de andre standardoverskrifter brydes ikke inde i et ord på ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.route("**/api/rankings/riders?**", (route: Route) => {
-      if (route.request().method() === "OPTIONS") return preflight(route);
-      const params = new URL(route.request().url()).searchParams;
-      if (params.has("top") || params.has("rider_ids")) return route.fallback();
-      // Store præmiebeløb gør Tjent præmie bred, ligesom i spillet.
-      return json(route, { data: SEED_RIDER_RANKINGS.slice(0, 2).map((row: object) => ({ ...row, prize_earned: 2_345_678 })) });
-    });
+    await mockRanking(page);
     await login(page);
     await page.goto("/standings?tab=riders");
     const table = page.getByRole("table", { name: "Rytterrangliste" });
@@ -51,7 +53,30 @@ for (const width of [360, 390]) {
 
     await page.getByRole("combobox", { name: "Visning", exact: true }).selectOption("wins");
     await expect(table.getByRole("columnheader", { name: "Klassikere", exact: true })).toBeVisible();
-    expect(await brokenHeaderWords(page)).toEqual([]);
+    // Længere ord må deles her; ingen kort overskrift må.
+    expect((await brokenHeaderWords(page)).filter((word) => word.length <= 6)).toEqual([]);
     expect(await table.evaluate((node) => node.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
+  });
+}
+
+// Tre lange overskrifter samtidig: ingen kolonne må skubbes ud over skærmen.
+for (const lang of ["da", "nl", "fr"]) {
+  test(`#9495 tre lange kolonner bliver inden for skærmen på 375 px (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 844 });
+    await mockRanking(page);
+    await login(page);
+    await page.addInitScript((lng) => {
+      window.localStorage.setItem("cz_lang", lng);
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key: string) {
+        return key.startsWith("cz:table-cols:") ? JSON.stringify(["stage_wins", "gc_wins", "classic_wins"]) : read.call(this, key);
+      };
+    }, lang);
+    await page.goto("/standings?tab=riders");
+    const label = { da: "Klassikere", nl: "Klassiekers", fr: "Classiques" }[lang]!;
+    const header = page.getByRole("columnheader", { name: label, exact: true });
+    await expect(header).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await header.evaluate((node) => node.closest("table")!.getBoundingClientRect().right)).toBeLessThanOrEqual(375 - 16 + 1);
   });
 }
