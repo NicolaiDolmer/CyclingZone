@@ -168,6 +168,8 @@ export const STAGE_FLAGS = Object.freeze([
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
   { key: "keyboard_shortcuts_6915", area: "squad", label: "Design: tastaturgenveje (? oversigt, / søgning, G + bogstav)" },
+  // #9465: telefonens navigation, trin 1 (fem knapper, menu nedefra, ingen topbjælke). Kun visning, seedet off.
+  { key: "phone_nav_9465", area: "squad", label: "Design: telefonens navigation (fem knapper, menu nedefra)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.
@@ -459,6 +461,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   ...TABLE_FLAG_KEYS,
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).
   "keyboard_shortcuts_6915",
+  // #9465: Layout vaelger telefonens nye navigation paa dette flag (kun visning; beta = beta-testerne).
+  "phone_nav_9465",
   // #3854: patch-noten 7.597 laeser spejderkapacitetens kontakt herfra (binaert som motoren: "beta" = slukket).
   "scout_per_staff_3854",
   // #9357: Hjaelp skifter forklaringen af holdklassementet paa denne kontakt (binaert som motoren: "beta" = slukket).

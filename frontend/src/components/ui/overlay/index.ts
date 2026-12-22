@@ -7,7 +7,7 @@ export { Menu, MenuItem, MenuSection, MenuSeparator, MenuTrigger } from "./Menu.
 export type { MenuItemProps, MenuTriggerProps } from "./Menu.tsx";
 export { default as Popover } from "./Popover.tsx";
 export type { PopoverProps } from "./Popover.tsx";
-export { Dialog, Sheet } from "./Dialog.tsx";
+export { CloseOnPlatformBack, Dialog, Sheet } from "./Dialog.tsx";
 export type { DialogProps } from "./Dialog.tsx";
 export { default as Tooltip } from "./Tooltip.tsx";
 export type { TooltipProps } from "./Tooltip.tsx";
@@ -15,3 +15,5 @@ export { default as Kbd } from "./Kbd.tsx";
 export type { KbdHotkey } from "./Kbd.tsx";
 // Udløsere: React Arias egne, så de får tryk, fokus og aria-expanded rigtigt.
 export { Button as OverlayButton, Focusable } from "react-aria-components";
+// Rå lag til en flade med sit eget hoved og farver (telefonens menu, #9465).
+export { Dialog as OverlayDialog, Modal as OverlayModal, ModalOverlay as OverlayScrim } from "react-aria-components";

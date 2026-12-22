@@ -132,6 +132,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
   "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
+  "phone_nav_9465", // #9465 telefonens navigation (off; ?phoneNav=1 taender den)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
   "team_class_per_stage_9357", // #9357 Hjaelp: holdklassementet pr. etape (binaert, off)
   "season_transition_reminder_enabled", // #7250 Hjaelp: paamindelsen foer saesonskiftet (binaert, off)
@@ -302,6 +303,18 @@ export function previewShortcutsEnabled() {
   }
 }
 
+// #9465: telefonens navigation er off som i prod; ?phoneNav=1 taender den paa preview (huskes).
+export function previewPhoneNavEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("phoneNav");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_phone_nav", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_phone_nav", "0");
+    return localStorage.getItem("cz_mock_phone_nav") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function previewTanstackTableEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("tanstackTable");
@@ -362,6 +375,7 @@ export function previewTrainingW1Enabled() {
   }
 }
 previewSentenceCaseEnabled();
+previewPhoneNavEnabled();
 previewTrainingW1Enabled();
 previewNewTables();
 
@@ -389,6 +403,7 @@ function playerFlags() {
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
+    if (key === "phone_nav_9465") return [key, previewPhoneNavEnabled()];
     // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.
     if (key === "development_xp_model") return [key, previewXpLinesActive()];
     if (TRAINING_PROD_ON_KEYS.includes(key)) return [key, true];

@@ -1,0 +1,124 @@
+// #9465 · Telefonens bundmenu bag phone_nav_9465 (ejervalg 17/12): Dashboard,
+// Indbakke, Mit Hold, Planlægning og Menu. Planlægning viser et tal, når et løb
+// mangler udtagelse. Afløser MobileQuickNav, når kontakten er tændt.
+//
+// PhoneNavBar er selve rækken. Den tegnes også nederst i menu-arket, så knapperne
+// kan bruges, mens menuen er åben (et modalt ark gør alt bag sig inaktivt).
+
+import { useLayoutEffect, useRef, type ComponentType } from "react";
+import { Link, useLocation } from "react-router";
+import { useTranslation } from "react-i18next";
+import { CalendarIcon, DashboardIcon, InboxIcon, MenuIcon, StarIcon } from "../ui/icons";
+import { formatNavBadgeCount } from "../../lib/navBadges.js";
+import { pathMatchesNavItem } from "../../lib/navMatching.js";
+import { useMobileNavOffset } from "../../lib/mobileNavOffset.ts";
+import { EDGE_TO_EDGE_QUERY, viewportContent } from "../../lib/phoneNav.ts";
+
+type Badge = "unread" | "planning";
+interface Tab {
+  to: string;
+  labelKey: string;
+  Icon: ComponentType<{ size?: number; "aria-hidden"?: "true" }>;
+  badge?: Badge;
+}
+
+export const PHONE_NAV_TABS: readonly Tab[] = [
+  { to: "/dashboard", labelKey: "nav.item.dashboard", Icon: DashboardIcon },
+  { to: "/notifications", labelKey: "nav.item.notifications", Icon: InboxIcon, badge: "unread" },
+  { to: "/team", labelKey: "nav.item.team", Icon: StarIcon },
+  { to: "/planning", labelKey: "nav.item.planning", Icon: CalendarIcon, badge: "planning" },
+];
+
+export interface PhoneNavBarProps {
+  unread: number;
+  /** Løb, der mangler udtagelse før fristen (0 = intet tal). */
+  planningCount: number;
+  /** Hvad tallet ved Planlægning betyder, til skærmlæsere. */
+  planningLabel: string;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
+  onNavigate?: () => void;
+}
+
+const TAB =
+  "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-2xs font-medium transition-colors";
+const tone = (active: boolean) => (active ? "text-cz-accent" : "text-cz-sidebar-2 hover:text-cz-sidebar-1");
+const LABEL = "max-w-full text-center leading-tight wrap-break-word";
+
+function CountBadge({ count, label }: { count: number; label?: string }) {
+  if (count <= 0) return null;
+  return (
+    <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-cz-accent px-1 text-3xs font-black leading-none tabular-nums text-cz-on-accent">
+      {formatNavBadgeCount(count)}
+      {label && <span className="sr-only"> {label}</span>}
+    </span>
+  );
+}
+
+export function PhoneNavBar({ unread, planningCount, planningLabel, menuOpen, onToggleMenu, onNavigate }: PhoneNavBarProps) {
+  const { t } = useTranslation("common");
+  const location = useLocation();
+  const counts: Record<Badge, number> = { unread, planning: planningCount };
+  return (
+    <div className="flex border-t border-cz-sidebar-border bg-cz-sidebar pb-[env(safe-area-inset-bottom)]">
+      {PHONE_NAV_TABS.map(({ to, labelKey, Icon, badge }) => {
+        const isCurrent = pathMatchesNavItem(location, { to });
+        return (
+          <Link
+            key={to}
+            to={to}
+            onClick={onNavigate}
+            aria-current={isCurrent ? "page" : undefined}
+            className={`${TAB} ${tone(isCurrent && !menuOpen)}`}
+          >
+            <span className="relative">
+              <Icon size={20} aria-hidden="true" />
+              {badge && <CountBadge count={counts[badge]} label={badge === "planning" ? planningLabel : undefined} />}
+            </span>
+            <span className={LABEL}>{t(labelKey)}</span>
+          </Link>
+        );
+      })}
+      <button
+        type="button"
+        onClick={onToggleMenu}
+        aria-haspopup="dialog"
+        aria-expanded={menuOpen}
+        className={`${TAB} ${tone(menuOpen)}`}
+      >
+        <MenuIcon size={20} aria-hidden="true" />
+        <span className={LABEL}>{t("nav.item.menu")}</span>
+      </button>
+    </div>
+  );
+}
+
+/** Siden tegner helt ud til kanten, mens bundmenuen er der, så bundstregen kan måles. */
+function useEdgeToEdge() {
+  useLayoutEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!meta || typeof window.matchMedia !== "function") return undefined;
+    const original = meta.content;
+    const query = window.matchMedia(EDGE_TO_EDGE_QUERY);
+    const apply = () => { meta.content = viewportContent(original, query.matches); };
+    apply();
+    query.addEventListener("change", apply);
+    return () => {
+      query.removeEventListener("change", apply);
+      meta.content = original;
+    };
+  }, []);
+}
+
+export default function PhoneQuickNav(props: PhoneNavBarProps) {
+  // #5561: højden (inklusive bundstregen) publiceres som --cz-mobile-nav-offset,
+  // så samtykke-, release- og NPS-bjælken står over menuen.
+  const navRef = useRef<HTMLElement>(null);
+  useMobileNavOffset(navRef);
+  useEdgeToEdge();
+  return (
+    <nav ref={navRef} data-mobile-quick-nav="" className="fixed inset-x-0 bottom-0 z-nav md:hidden">
+      <PhoneNavBar {...props} />
+    </nav>
+  );
+}
