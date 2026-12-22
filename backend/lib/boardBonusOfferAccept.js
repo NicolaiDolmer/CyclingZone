@@ -7,6 +7,7 @@
 // finance-transaktionen og den status='active'-betingede flip gør et samtidigt
 // dobbeltklik sikkert: anden kreditering rammer 23505 og springes over.
 
+import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { applyAcceptedBonusGoal } from "./boardBonusGoal.js";
 import {
@@ -66,8 +67,11 @@ export async function acceptBonusOffer({ supabase, teamId, offerId, actorId = nu
       return creditFailed;
     }
     if (team) {
-      const { data: activeSeason, error: seasonError } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
-      if (seasonError) {
+      // #9744: midt i sæsonskiftet kan to sæsoner være aktive; den nyeste gælder.
+      let activeSeason;
+      try {
+        activeSeason = await loadSingleActiveSeason(supabase, { tag: "board-bonus-offer-accept" });
+      } catch (seasonError) {
         captureException(seasonError);
         return creditFailed;
       }

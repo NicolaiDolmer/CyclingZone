@@ -203,9 +203,14 @@ export async function expireSeasonScopedConsequences(supabase, completedSeasonId
  * afslutning. SKAL køre EFTER expireSeasonScopedConsequences i samme transition,
  * ellers ville udløbet ramme de netop stemplede tilbud.
  *
- * Idempotent: andet kald finder ingen NULL-stemplede aktive lag 6-rows.
+ * #9744 · Et tilbud, der er accepteret eller afvist, før stemplet nåede det,
+ * stemples også. Ellers ser "højst ét tilbud pr. sæson" det ikke, og holdet får
+ * et tilbud mere. Kun tilbud givet efter `fromSeasonId`s start tages med, så
+ * afgjorte tilbud fra tidligere sæsonskift bliver stående, som de er.
+ *
+ * Idempotent: andet kald finder ingen ustemplede lag 6-rows fra dette skifte.
  */
-export async function stampUnscopedBonusOffers(supabase, newSeasonId) {
+export async function stampUnscopedBonusOffers(supabase, newSeasonId, { fromSeasonId = null } = {}) {
   ensureSupabase(supabase);
   if (!newSeasonId) return { stamped: 0 };
   const { data, error } = await supabase
@@ -216,7 +221,28 @@ export async function stampUnscopedBonusOffers(supabase, newSeasonId) {
     .is("expires_at_season_id", null)
     .select("id");
   if (error) throw new Error(`Could not stamp unscoped bonus offers: ${error.message}`);
-  return { stamped: (data || []).length };
+  const stamped = (data || []).length;
+  if (!fromSeasonId) return { stamped };
+
+  const { data: fromSeason, error: seasonError } = await supabase
+    .from("seasons")
+    .select("start_date")
+    .eq("id", fromSeasonId)
+    .maybeSingle();
+  if (seasonError) throw new Error(`Could not load the ended season's start: ${seasonError.message}`);
+  if (!fromSeason?.start_date) return { stamped };
+
+  // Køres efter de aktive: et svar midt imellem er enten stemplet eller ses her.
+  const { data: answered, error: answeredError } = await supabase
+    .from("board_consequences")
+    .update({ expires_at_season_id: newSeasonId })
+    .in("status", ["accepted", "declined"])
+    .eq("layer", CONSEQUENCE_LAYERS.BONUS_OFFER)
+    .is("expires_at_season_id", null)
+    .gte("created_at", fromSeason.start_date)
+    .select("id");
+  if (answeredError) throw new Error(`Could not stamp answered bonus offers: ${answeredError.message}`);
+  return { stamped: stamped + (answered || []).length };
 }
 
 // ─── Hard-block helpers (lag 2-3) ─────────────────────────────────────────────

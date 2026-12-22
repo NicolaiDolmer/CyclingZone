@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 import { acceptBonusOffer } from "./boardBonusOfferAccept.js";
 import {
+  declineBonusOffer,
   evaluateAndApplyConsequences,
   expireSeasonScopedConsequences,
   stampUnscopedBonusOffers,
@@ -233,7 +234,7 @@ async function judgeSeasonSix({ db }) {
 
 async function openSeasonSeven({ db, supabase }) {
   await expireSeasonScopedConsequences(supabase, S6);
-  await stampUnscopedBonusOffers(supabase, S7);
+  await stampUnscopedBonusOffers(supabase, S7, { fromSeasonId: S6 });
   await db.query("UPDATE seasons SET status = CASE number WHEN 6 THEN 'completed' ELSE 'active' END");
 }
 
@@ -303,6 +304,51 @@ for (const [name, options, opened] of [
     await sign(w, options);
     assert.deepEqual(await judgedAndShown(w, 7), { judged: [offer.id], shown: [offer.id] }, "gentaget tryk");
     await paidOnce(w, offer);
+  });
+}
+
+test("#9744 to aktive sæsoner midt i skiftet: tilbuddet udbetales og bogføres i den nye sæson", async () => {
+  const w = await world();
+  await judgeSeasonSix(w);
+  const offer = await makeOffer(w, { nextSeason: true });
+  await w.db.query("UPDATE seasons SET status = 'active'");
+
+  assert.equal((await accept(w, offer)).status, 200);
+
+  await paidOnce(w, offer);
+  const { rows } = await w.db.query("SELECT season_id FROM finance_transactions");
+  assert.equal(rows[0].season_id, S7);
+});
+
+for (const answer of ["accepted", "declined"]) {
+  test(`#9744 tilbud ${answer} lige før skiftet: holdet får ikke et tilbud mere i sæson 7`, async () => {
+    const w = await world();
+    await w.db.query("UPDATE seasons SET start_date = '2026-01-01' WHERE number = 6");
+    // Et tilbud fra skiftet før, afgjort uden stempel. Det skal stå urørt.
+    const older = id(701);
+    await w.db.query(
+      `INSERT INTO board_consequences (id, team_id, source_board_id, layer, severity, status, payload, created_at)
+       VALUES ($1, $2, $3, 6, 1, 'accepted', '{}', '2025-12-31T18:00:00Z')`,
+      [older, TEAM, BOARD],
+    );
+    await judgeSeasonSix(w);
+    const offer = await makeOffer(w, { nextSeason: true });
+    await w.db.query("UPDATE board_consequences SET created_at = $2 WHERE id = $1", [offer.id, NOW.toISOString()]);
+    if (answer === "accepted") assert.equal((await accept(w, offer)).ok, true);
+    else assert.equal((await declineBonusOffer({ supabase: w.supabase, teamId: TEAM, offerId: offer.id })).ok, true);
+
+    await openSeasonSeven(w);
+    const later = await evaluateAndApplyConsequences({
+      supabase: w.supabase, team: { id: TEAM, name: "Hold A", division: 3, riders: [] }, board: { id: BOARD, focus: "balanced" },
+      newSatisfaction: 95, goalsMet: 2, goalsTotal: 2, planIsComplete: false, seasonId: S7, seasonNumber: 7, now: NOW,
+    });
+
+    assert.ok(later.skipped.some((row) => row.layer === 6 && row.reason === "already_offered_this_season"));
+    const { rows } = await w.db.query("SELECT id, status, expires_at_season_id FROM board_consequences WHERE layer = 6 ORDER BY created_at");
+    assert.deepEqual(rows, [
+      { id: older, status: "accepted", expires_at_season_id: null },
+      { id: offer.id, status: answer, expires_at_season_id: S7 },
+    ]);
   });
 }
 
@@ -387,6 +433,7 @@ for (const [table, column] of [["teams", "id"], ["seasons", "status"]]) {
     const before = await snapshot(w);
     let failed = 0;
     const failure = async () => { failed += 1; return { data: null, error: { message: "read failed" } }; };
+    const failing = { single: failure, maybeSingle: failure, order: () => failing, limit: () => failing };
     const supabase = {
       ...w.supabase,
       from(name) {
@@ -394,7 +441,7 @@ for (const [table, column] of [["teams", "id"], ["seasons", "status"]]) {
         if (name !== table) return query;
         const eq = query.eq.bind(query);
         query.eq = (key, value) => (key === column && [TEAM, "active"].includes(value)
-          ? { single: failure, maybeSingle: failure } : eq(key, value));
+          ? failing : eq(key, value));
         return query;
       },
     };
