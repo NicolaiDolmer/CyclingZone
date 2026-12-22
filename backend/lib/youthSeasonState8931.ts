@@ -50,9 +50,12 @@ const SEAT_COLUMN = { u23: "u23_league_division_id", junior: "junior_league_divi
 /** Truppen rytteren kører for i målsæsonen, eller null, når han ikke er på holdet til den tid. */
 function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonState, "activeSeason" | "targetSeason" | "allExtended" | "leavingIds">): string | null {
   if (rider.is_retired === true || rider.pending_team_id !== null || state.leavingIds.has(rider.id)) return null;
+  // Kontrakten skrives til sidst (youthSeasonRiders8931.ts). Uden den er rytteren kun halvt færdig efter
+  // en opgivet kørsel, har måske ingen evner og kan ikke stille op.
+  if (rider.contract_end_season === null) return null;
   if (state.activeSeason < state.targetSeason) {
     // Computerholdenes kontrakter forlænges ved skiftet (ai_contract_auto_renewal); managernes gør ikke.
-    if (!isAi && !state.allExtended && rider.contract_end_season !== null && rider.contract_end_season < state.targetSeason) return null;
+    if (!isAi && !state.allExtended && rider.contract_end_season < state.targetSeason) return null;
   }
   const byAge = squadForSeason(rider.birthdate, state.targetSeason);
   if (rider.squad === "senior" || byAge === "senior") return "senior";

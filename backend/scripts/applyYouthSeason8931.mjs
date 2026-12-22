@@ -92,6 +92,22 @@ async function loadModels(supabase) {
   };
 }
 
+const STOPS = {
+  season_not_active: "sæsonen er ikke aktiv",
+  previous_youth_races_unfinished: "et ungdomsløb i en tidligere sæson er ikke kørt færdigt",
+  youth_season_started: "første ungdomsløb i den nye sæson er begyndt",
+};
+
+/** Det, databasen selv stopper omlægningen for. Vises før ejerens ja, så en kode altid kan køres. */
+async function databaseStops(supabase, seasonId, plan, now) {
+  const movable = await supabase.rpc("assert_youth_groups_movable", { p_season_id: seasonId, p_now: now.toISOString() });
+  const stops = movable.error ? [`${STOPS[movable.error.message] ?? "databasen afviser omlægningen"} (${movable.error.message})`] : [];
+  if (plan.releaseManual) return stops;
+  const manual = await rpc(supabase, "count_manual_youth_entries", { p_season_id: seasonId, p_plan: { moves: plan.moves } });
+  if (manual) stops.push(`${manual} udtagelser, managere selv har lavet, ryddes kun med --release-manual (manual_entries)`);
+  return stops;
+}
+
 /** Hele planen. Kun læsning. */
 export async function buildYouthSeasonRun({ supabase, targetSeason, levelPolicy, releaseManual = false, now = new Date(), runId = randomUUID() }) {
   const state = await loadYouthSeasonState({ supabase, targetSeason, now });
@@ -129,7 +145,9 @@ export async function buildYouthSeasonRun({ supabase, targetSeason, levelPolicy,
     moves: seatMoves(state.teams, plans),
     riders,
   };
-  return { runId, state, plans, before, plan, violations: [...plans.flatMap((p) => p.violations), ...groupsWithoutRaces(plan.groups, races)], code: approvalCode(plan) };
+  // Før skiftet er planen en prognose uden kode, og databasen ville altid svare, at sæsonen ikke er aktiv.
+  const stops = state.activeSeason === targetSeason ? await databaseStops(supabase, seasonId, plan, now) : [];
+  return { runId, state, plans, before, plan, violations: [...plans.flatMap((p) => p.violations), ...groupsWithoutRaces(plan.groups, races), ...stops], code: approvalCode(plan) };
 }
 
 async function rpc(supabase, name, args) {
@@ -168,13 +186,13 @@ export async function startRun({ supabase, built, approve, now = new Date() }) {
   return runId;
 }
 
-/** Pladser i planens grupper, hvor holdet har for få ryttere til at starte. */
+/** Pladser i planens grupper, hvor holdet har for få færdige ryttere (med kontrakt) til at starte. */
 async function teamsBelowMinimum(supabase, plan) {
   const seats = plan.groups.flatMap((g) => g.teamIds.map((id) => ({ id, squad: g.squad })));
   const ids = [...new Set(seats.map((s) => s.id))], squads = [...new Set(seats.map((s) => s.squad))];
-  const riders = await readAllIn(ids, "team_id", () => supabase.from("riders").select("id, team_id, squad, is_retired, pending_team_id").in("squad", squads));
+  const riders = await readAllIn(ids, "team_id", () => supabase.from("riders").select("id, team_id, squad, is_retired, pending_team_id, contract_end_season").in("squad", squads));
   const count = new Map();
-  for (const r of riders) if (r.is_retired !== true && r.pending_team_id === null) count.set(`${r.team_id}|${r.squad}`, (count.get(`${r.team_id}|${r.squad}`) ?? 0) + 1);
+  for (const r of riders) if (r.is_retired !== true && r.pending_team_id === null && r.contract_end_season !== null) count.set(`${r.team_id}|${r.squad}`, (count.get(`${r.team_id}|${r.squad}`) ?? 0) + 1);
   return seats.filter((s) => (count.get(`${s.id}|${s.squad}`) ?? 0) < plan.minStarters).length;
 }
 
@@ -208,6 +226,8 @@ export async function abandonRun({ supabase, targetSeason }) {
   if (!run) throw new Error("Der er ingen kørsel at opgive");
   if (run.status === "applied") throw new Error("Grupperne er allerede lagt om; brug --restore");
   if (!await setStatus(supabase, run.id, run.status, "restored")) throw new Error("Kørslen ændrede sig imens; prøv igen");
+  const left = await readAllIn(run.plan.riders.create.map((c) => c.id), "id", () => supabase.from("riders").select("id, contract_end_season"));
+  return { created: left.length, unfinished: left.filter((r) => r.contract_end_season === null).length };
 }
 
 function report(built, log) {
@@ -233,7 +253,11 @@ async function main() {
     log(`Grupperne er lagt tilbage: ${result.moved} pladser og ${result.entries} udtagelser. De nye ryttere er ikke rørt`);
     return;
   }
-  if (opts.mode === "abandon") { await abandonRun({ supabase, targetSeason }); log("Kørslen er opgivet. Grupperne er urørte"); return; }
+  if (opts.mode === "abandon") {
+    const left = await abandonRun({ supabase, targetSeason });
+    log(`Kørslen er opgivet. Grupperne er urørte. ${left.created} nye ryttere bliver på computerholdene, heraf ${left.unfinished} halvfærdige, som aldrig tælles med`);
+    return;
+  }
   if (opts.mode !== "resume") {
     const levelPolicy = JSON.parse(readFileSync(join(INTERNALS, "youth-level-policy.json"), "utf8"));
     const built = await buildYouthSeasonRun({ supabase, targetSeason, levelPolicy, releaseManual: opts.releaseManual });
