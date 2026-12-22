@@ -290,6 +290,13 @@ jobs:
           CZ9390_REQUIRE_NATIVE: "1"
         run: node --test --test-reporter=spec lib/testdb/auctionNoFall9390.pg17.test.js
 
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Et tryk paa "Traen nu" og skiftets claim venter paa hinanden (#9704).
+      - name: Run season cutover next to training on PostgreSQL 17 (#9704)
+        if: matrix.shard == 2
+        env:
+          CZ9704_PG_BIN: /usr/lib/postgresql/17/bin
+        run: node --test --test-reporter=spec lib/cutoverTraining9704.pg17.test.js
+
       - name: Lint backend
         if: matrix.shard == 2
         run: npm run lint

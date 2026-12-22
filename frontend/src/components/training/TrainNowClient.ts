@@ -192,6 +192,11 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
         setRunning(true);
         return { ok: false, error: "training_in_progress" };
       }
+      if (!res.ok && data.error === "season_opening") {
+        // #9704: not an error. The season cutover began after the page was opened; the fresh status says so.
+        await load();
+        return { ok: false, error: "season_opening" };
+      }
       if (!res.ok && data.error === "short_races_confirm") {
         const listed = parseShortRaces(data.shortRaces);
         const toAsk = trainNowShortRacesToAsk(listed, cannotStart.current);
