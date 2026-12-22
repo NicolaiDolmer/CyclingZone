@@ -13,12 +13,21 @@ test("en trup, der kun træner, giver ingen løb i holdets dag", () => {
 });
 
 test("afmelding, udeblevet start og aflysning læses hver for sig", () => {
-  const own = (withdrawn_reason: string | null) => ({ riders: [{ race_id: "r", rider_id: "a" }, { race_id: "x", rider_id: "b" }], withdrawals: [{ race_id: "r", withdrawn_reason }] });
+  const own = (withdrawn_reason: string | null) => ({ riders: [{ race_id: "r", rider_id: "a" }, { race_id: "x", rider_id: "b" }], abandons: [], withdrawals: [{ race_id: "r", withdrawn_reason }] });
   assert.equal(toSlot(row, race(), own(null)).absence, "withdrawn");
   assert.equal(toSlot(row, race(), own("did_not_start")).absence, "didNotStart");
   assert.deepEqual(toSlot(row, race(), own(null)).riderIds, ["a"]);
   assert.equal(toSlot(row, race({ status: "completed" }), NO_ROWS).cancelled, true);
   assert.equal(toSlot(row, race({ status: "completed", stages_completed: 3 }), NO_ROWS).cancelled, false);
+});
+
+test("ude før etapen: væk fra holdet; udgået under etapen: står der endnu, så intet røbes", () => {
+  const out = (rider_id: string, stage_number: number, kind: string, race_id = "r") => ({ race_id, rider_id, stage_number, kind });
+  const own = {
+    riders: ["a", "b", "c", "d", "e"].map((rider_id) => ({ race_id: "r", rider_id })), withdrawals: [],
+    abandons: [out("a", 1, "crash"), out("b", 2, "illness"), out("c", 2, "crash"), out("d", 3, "crash"), out("e", 1, "crash", "x")],
+  };
+  assert.deepEqual(toSlot(row, race(), own).riderIds, ["c", "d", "e"]);
 });
 
 test("en etape uden sit løb udelades i stedet for at stå uden navn", () => {

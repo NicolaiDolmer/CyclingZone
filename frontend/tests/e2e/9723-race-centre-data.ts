@@ -33,7 +33,7 @@ interface Slot { race_id: string; stage_number: number; scheduled_at: string }
 const slot = (race_id: string, scheduled_at: string, stage_number = 1): Slot => ({ race_id, stage_number, scheduled_at });
 
 export interface Scene {
-  races: Race[]; slots: Slot[]; entries: Record<string, string[]>; withdrawn?: string[]; timeline: boolean; prefs: string;
+  races: Race[]; slots: Slot[]; entries: Record<string, string[]>; withdrawn?: string[]; abandoned?: Array<{ rider_id: string; stage_number: number; kind: string }>; timeline: boolean; prefs: string;
 }
 const LIVE = race("race-live", "Tour de Zone", 2, "senior", 8, 5);
 const U23 = race("race-u23", "Coppa Giovani", 21, "u23");
@@ -55,6 +55,8 @@ export const SCENES = {
   live: LIVE_SCENE,
   /** Etapen er i gang, men motoren har ikke skrevet den endnu. */
   "live-uden-historie": { ...LIVE_SCENE, races: [{ ...LIVE, stages_completed: 4 }, U23, JUNIOR, OTHER, OTHER_U23], timeline: false },
+  /** Pedersen udgik på 2. etape; udtagelsen står der stadig. */
+  "udgaaet-tidligere": { ...LIVE_SCENE, abandoned: [{ rider_id: MINE[3], stage_number: 2, kind: "crash" }] },
   "intet-live": {
     races: [LATER, U23, JUNIOR, OTHER_U23],
     slots: [slot("race-junior", "2026-08-17T10:00:00Z"), slot("race-later", "2026-08-17T17:00:00Z"), slot("race-u23", "2026-08-17T18:00:00Z"), slot("race-other-u23", "2026-08-17T18:30:00Z")],
@@ -96,7 +98,7 @@ function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Reco
 
 export interface Installed { saved: string[]; setScene(name: SceneName): void }
 
-export async function installRaceCentre(page: Page, name: SceneName, { on, failSave = false, delayMs = 0 }: { on: boolean; failSave?: boolean; delayMs?: number }): Promise<Installed> {
+export async function installRaceCentre(page: Page, name: SceneName, { on, failSave = false, lateTimeline = false, delayMs = 0 }: { on: boolean; failSave?: boolean; lateTimeline?: boolean; delayMs?: number }): Promise<Installed> {
   let scene: Scene = SCENES[name];
   let prefs: Record<string, unknown> = { race_centre_divisions: scene.prefs };
   const saved: string[] = [];
@@ -120,6 +122,7 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   await table("races", () => scene.races);
   await table("league_divisions", () => DIVISIONS);
   await table("race_entries", () => Object.entries(scene.entries).flatMap(([race_id, ids]) => ids.map((rider_id) => ({ race_id, rider_id, team_id: TEAM }))));
+  await table("race_incidents", () => (scene.abandoned ?? []).map((a) => ({ ...a, race_id: "race-live", outcome: "abandon" })));
   await table("race_withdrawals", () => (scene.withdrawn ?? []).map((race_id) => ({ race_id, team_id: TEAM, withdrawn_reason: null })));
   await table("race_results", () => []);
   await table("race_stage_profiles", () => ["race-live", "race-later", "race-withdrawn"].flatMap((race_id) => [1, 5].map((stage_number) => ({
@@ -130,7 +133,9 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   await page.route("**/rest/v1/riders?**", (route) =>
     (route.request().url().includes("0000-4000-9000") ? json(route, filtered(RIDERS, route.request().url())) : route.fallback()));
 
-  await api("**/api/races/*/timeline**", (route) => (scene.timeline && route.request().url().includes("race-live")
+  // lateTimeline: de første svar er 404. Udviklingsudgaven af React kan spørge to gange ved start.
+  const readyAt = lateTimeline ? Date.now() + 8_000 : 0;
+  await api("**/api/races/*/timeline**", (route) => (scene.timeline && Date.now() >= readyAt && route.request().url().includes("race-live")
     ? json(route, { ...TIMELINE, stage_number: 5 }) : json(route, {}, 404)));
   await api("**/api/races/*/selection", (route) => {
     const chosen = scene.entries[route.request().url().match(/races\/([^/]+)\/selection/)?.[1] ?? ""] ?? [];

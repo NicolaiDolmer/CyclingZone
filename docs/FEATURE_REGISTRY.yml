@@ -2024,6 +2024,8 @@ features:
     epic: 9723
     verified: 2026-12-22
     note: "Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs."
+    decision: ejer-beslutning
+    decide_by: 2026-12-29
 
   - id: discord-player-dm-switch
     area: ops

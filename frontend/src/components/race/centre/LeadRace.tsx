@@ -8,7 +8,7 @@ import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { riderOutBy as riderOutByJs } from "../../../../../backend/lib/raceStory.js";
-import type { NarrativeEvent } from "../../../../../backend/lib/engine/v4/mechanics/narrativeCauses6469.ts";
+import { isTimeTrialNarrative, type NarrativeEvent } from "../../../../../backend/lib/engine/v4/mechanics/narrativeCauses6469.ts";
 import { useRiderNames } from "../../../hooks/useRiderNames.js";
 import { useStageTimeline } from "../../../hooks/useStageTimeline.js";
 import { morningFromStory, splitBreakawayRiders } from "../../../lib/breakawayLabels6299.ts";
@@ -29,6 +29,8 @@ import { liveGroups, type CentreRace, type SelectionStatus } from "./raceCentreM
 import { raceAction, raceHref, raceMeta, startText } from "./raceCentreText.ts";
 
 const riderOutBy = riderOutByJs as unknown as (story: RaceStory, at: StorySnapshot) => (riderId: string, km: number) => boolean;
+/** Resultatet skrives lidt før historien, så en manglende historie hentes igen i et par minutter. */
+const STORY_RETRY = { everyMs: 15_000, times: 12 };
 /** Holdets egne ryttere nævnes alle: der er højst en løbstrup. */
 const NAMES_SHOWN = 8;
 
@@ -62,9 +64,9 @@ const lastSnapshot = (story: RaceStory, km: number) => story.snapshots.filter((s
 export function LiveRace({ race, divisions, nowMs }: Shared) {
   const { t } = useTranslation("races");
   const profile = useStageProfile(race.raceId, race.stageNumber);
-  // Historien skrives sammen med etapens resultat, så den hentes først, når etapen er skrevet.
+  // Historien skrives lige efter etapens resultat, så den hentes først, når etapen er skrevet.
   const written = race.stagesCompleted >= race.stageNumber;
-  const { timeline, loading } = useStageTimeline(race.raceId, written ? race.stageNumber : null, { story: true });
+  const { timeline, loading } = useStageTimeline(race.raceId, written ? race.stageNumber : null, { story: true, retry: STORY_RETRY });
   const events = timeline?.events as NarrativeEvent[] | undefined;
   const story = useMemo(() => asStory(timeline?.story), [timeline]);
   const frames = useMemo(() => (story ? wholeStageFrames(story) : []), [story]);
@@ -80,7 +82,7 @@ export function LiveRace({ race, divisions, nowMs }: Shared) {
   const eventsKm = Math.max(0, ...(events ?? []).map((e) => Number(e?.km) || 0));
   const distanceKm = story?.distance_km ?? (eventsKm || null);
   const km = distanceKm ? playbackKm({ scheduledMs: race.scheduledMs, nowMs, distanceKm }) : null;
-  const timeTrial = story ? isTimeTrialStory(story, profile?.profile_type, events) : false;
+  const timeTrial = story ? isTimeTrialStory(story, profile?.profile_type, events) : isTimeTrialNarrative(events, profile?.profile_type);
 
   const live = useMemo(() => {
     if (!story || km == null || timeTrial) return null;

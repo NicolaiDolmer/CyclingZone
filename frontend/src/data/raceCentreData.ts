@@ -12,7 +12,7 @@ import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { squadOf, waitingRaceIds, type CentreSlot, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
-import { joinSlots, NO_ROWS, parseSelection, ridingDivisions, toSlot, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
+import { joinSlots, NO_ROWS, parseSelection, ridingDivisions, toSlot, type AbandonRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
 import { queryKeys } from "./queryKeys.ts";
 import { queryOptions } from "./queryPolicy.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
@@ -20,7 +20,9 @@ import { apiRead, useDataScope } from "./useDataScope.ts";
 
 const RACE_COLUMNS = "id, name, stages, stages_completed, status, league_division_id, squad";
 /** Så mange kommende etaper ses igennem efter det første løb, holdet ikke har meldt fra til. */
-const NEXT_LOOKAHEAD = 20;
+const NEXT_LOOKAHEAD = 60;
+/** Så længe efter en start hentes holdets ryttere igen: assistenten kan fylde op, og en syg kan blive hjemme. */
+const START_WINDOW_MS = 10 * 60_000;
 
 export interface CentreDivision { id: number; label: string | null; squad: SquadKey }
 interface Answer { data: unknown; error: unknown }
@@ -41,16 +43,28 @@ function fenced<T>(runtime: DataRuntime, scope: DataScope, read: (signal: AbortS
 }
 
 const NO_SQUADS: string[] = [];
-/** Holdets egne ryttere og afmeldinger i netop disse løb. */
-async function readOwnRows(teamId: string, raceIds: string[], signal: AbortSignal): Promise<OwnRows> {
-  if (!raceIds.length) return { riders: [], withdrawals: [] };
-  const [riders, withdrawals] = await Promise.all([
+/** Holdets egne ryttere, udgåede og afmeldinger i netop disse etapers løb. En udtagelse bliver
+ * stående, når rytteren udgår, så de udgåede læses for sig, og kun hvor der er kørt en etape. */
+async function readOwnRows(teamId: string, stages: readonly SlotRow[], signal: AbortSignal): Promise<OwnRows> {
+  if (!stages.length) return NO_ROWS;
+  const raceIds = [...new Set(stages.map((s) => s.race_id))];
+  const underway = new Set(stages.filter((s) => s.stage_number > 1).map((s) => s.race_id));
+  const readRiders = async () => {
     // pagination-safe: ét hold og kun de viste løb (højst løb x en løbstrup).
-    supabase.from("race_entries").select("race_id, rider_id").eq("team_id", teamId).in("race_id", raceIds).abortSignal(signal),
+    const riders = rowsOf<OwnRows["riders"][number]>(await supabase.from("race_entries").select("race_id, rider_id").eq("team_id", teamId).in("race_id", raceIds).abortSignal(signal));
+    const started = riders.filter((r) => underway.has(r.race_id));
+    if (!started.length) return { riders, abandons: [] };
+    // pagination-safe: kun holdets egne ryttere i de løb, de er i gang med.
+    const abandons = rowsOf<AbandonRow>(await supabase.from("race_incidents").select("race_id, rider_id, stage_number, kind").eq("outcome", "abandon")
+      .in("race_id", [...new Set(started.map((r) => r.race_id))]).in("rider_id", [...new Set(started.map((r) => r.rider_id))]).abortSignal(signal));
+    return { riders, abandons };
+  };
+  const [own, withdrawals] = await Promise.all([
+    readRiders(),
     // pagination-safe: ét hold, højst én række pr. vist løb.
     supabase.from("race_withdrawals").select("race_id, withdrawn_reason").eq("team_id", teamId).in("race_id", raceIds).abortSignal(signal),
   ]);
-  return { riders: rowsOf(riders), withdrawals: rowsOf(withdrawals) };
+  return { ...own, withdrawals: rowsOf(withdrawals) };
 }
 
 async function readDivisions(signal: AbortSignal): Promise<CentreDivision[]> {
@@ -119,11 +133,16 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
       ? rowsOf<RaceRow>(await supabase.from("races").select(RACE_COLUMNS).in("id", raceIds).abortSignal(signal))
       : [])),
   }, runtime.client);
+  const justStarted = (schedule.data ?? []).some((s) => {
+    const since = nowMs - Date.parse(s.scheduled_at);
+    return since >= 0 && since < START_WINDOW_MS;
+  });
   const own = useQuery({
     ...queryOptions("live"),
     queryKey: queryKeys.raceCentre.ownRows(scope, idKey),
     enabled: signedIn && schedule.data !== undefined && teamRow !== null,
-    queryFn: fenced(runtime, scope, (signal) => readOwnRows(teamRow?.id ?? "", raceIds, signal)),
+    refetchInterval: justStarted || isWaiting(races.data) ? 60_000 : false,
+    queryFn: fenced(runtime, scope, (signal) => readOwnRows(teamRow?.id ?? "", schedule.data ?? [], signal)),
   }, runtime.client);
 
   const noTeam = !bootstrapLoading && teamRow === null && !teamError;
@@ -168,7 +187,7 @@ export function useNextOwnRace(divisionIds: readonly number[], enabled: boolean)
         .order("scheduled_at")
         .limit(NEXT_LOOKAHEAD)
         .abortSignal(signal));
-      const own = await readOwnRows(teamId ?? "", [...new Set(rows.map((r) => r.race_id))], signal);
+      const own = await readOwnRows(teamId ?? "", rows, signal);
       return rows.map((r) => toSlot(r, r.race, own)).find((s) => !s.absence && !s.cancelled) ?? null;
     }),
   }, runtime.client);

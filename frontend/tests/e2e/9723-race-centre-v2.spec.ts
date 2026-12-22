@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 import { FROZEN_NOW, installRaceCentre, type SceneName } from "./9723-race-centre-data.ts";
 
-async function open(page: Page, scene: SceneName, options: { on: boolean; failSave?: boolean } = { on: true }) {
+async function open(page: Page, scene: SceneName, options: { on: boolean; failSave?: boolean; lateTimeline?: boolean } = { on: true }) {
   await stabilizePage(page);
   await page.clock.setFixedTime(FROZEN_NOW);
   await installNetworkMocks(page);
@@ -49,6 +49,22 @@ test("live uden løbshistorie: kun det, vi ved, og ingen opdigtet afstand", asyn
   await expect(lead.getByText("I dag kl. 16:15")).toBeVisible();
   await expect(lead.getByText(/Journal/)).toBeVisible();
   await expect(lead.locator("[data-mark], [data-gap], [data-km-to-go]")).toHaveCount(0);
+});
+
+test("en rytter, der udgik på en tidligere etape, står ikke i feltet", async ({ page }) => {
+  const { main } = await open(page, "udgaaet-tidligere");
+  const lead = main.getByRole("region", { name: "Tour de Zone" });
+  await expect(lead.getByText(/Halvorsen/)).toBeVisible();
+  await expect(lead.getByText(/Pedersen/)).toHaveCount(0);
+});
+
+test("historien skrives lidt efter resultatet: siden henter den selv uden genindlæsning", async ({ page }) => {
+  test.setTimeout(60_000);
+  const { main } = await open(page, "live", { on: true, lateTimeline: true });
+  const lead = main.getByRole("region", { name: "Tour de Zone" });
+  await expect(lead.getByText(/Journal/)).toBeVisible();
+  await expect(lead.locator("[data-km-to-go]")).toHaveCount(0);
+  await expect(lead.locator("[data-km-to-go]")).toHaveText("84 km igen", { timeout: 30_000 });
 });
 
 test("intet live: holdets næste løb med nedtælling og udtagelsens status", async ({ page }) => {
