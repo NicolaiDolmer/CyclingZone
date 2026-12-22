@@ -739,8 +739,17 @@ WHERE key = 'training_midnight_from'
 RETURNING value;
 ```
 
-- **Sluk** kun mellem kl. 02.05 og kl. 20, når alle gårsdage er lukket:
-  `UPDATE app_config SET value='"off"'::jsonb, updated_at=now() WHERE key='training_midnight_from';`
+- **Sluk** kun mellem kl. 02.05 og kl. 19.55, når alle gårsdage er lukket. Kommandoen virker kun i
+  det tidsrum. Svarer den med 0 rækker, er der ikke slukket:
+
+```sql
+UPDATE app_config
+SET value = '"off"'::jsonb, updated_at = now()
+WHERE key = 'training_midnight_from'
+  AND (now() AT TIME ZONE 'Europe/Copenhagen')::time BETWEEN '02:05' AND '19:55'
+RETURNING value;
+```
+
   Slukkes der før, kan et gem ændre en gårsdag, som ikke er færdig. Indtil fristen kl. 02 kan en
   lukket gårsdag også åbnes igen for en rytter, der kom til holdet sent på dagen (#8606), så
   tallene nedenfor er først endelige derefter. Slukkes der efter kl. 20,
@@ -1818,6 +1827,19 @@ Kontakt `training_day_override_8592` (off | beta | on), seedet off; tænding er 
 - **API:** `GET|PUT|DELETE /api/training/programs/day-overrides`. PUT tager `{ riderIds?, groupId?, date, session }` (en gruppe giver én række pr. medlem på skrivetidspunktet); DELETE er "Tilbage til planen".
 - **Prognoser:** `GET /forecast` og `GET /forecast/week` får datoens valg (`dateOverride` pr. rytter i dag, `dayOverrides` pr. dag i ugen) og regner med samme forrang.
 - **Kontakten off:** motoren er bit-identisk med en frossen kopi af merge-basen (`backend/lib/trainingDayOverride8592.golden.json`), og API'et afviser skrivning med 409 `feature_disabled`.
+
+### 13.13 Gradvis aldring: ét point ad gangen gennem sæsonen (#8531; bag slukket kontakt)
+
+Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-only og skal ske før sæsonskiftet. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
+
+- **Skiftet:** samme beregning som før. Faldet gemmes i `rider_aging_plan` (ét point pr. række) i samme transaktion som rytterens udviklingslog; evnerne røres ikke. Lofter, pension og varsler er uændrede. AI-hold og ryttere, der går på pension i skiftet, får hele faldet straks, som før.
+- **Fordelingen:** fast pr. rytter og sæson, jævnt over sæsonens løbsdatoer undtagen den sidste. Planen følger rytteren ved salg, frigivelse og kontrakt.
+- **Natten:** når datoen er slut, og rytterens træning på datoen er afregnet (senest kl. 06), trækker `apply_due_rider_aging` de forfaldne point relativt og aldrig under 0, med slid og kvittering i samme transaktion. Mistede nætter indhentes. Aldrig mellem to etaper samme dag: er dagens første etape i gang, venter faldet, til dagens etaper er kørt.
+- **Slid** tilskrives, når pointet falder. Holdarbejde og lederskab planlægges ikke og får intet slid, for de falder aldrig i databasen (#9681).
+- **Træningen:** er et point faldet for rytteren inden for den seneste time, afviser `commit_training_date_tick` gemningen. Feltet læses og regnes om, og nyt forsøg sender de læste evner med til præcis sammenligning. Uden et nyt fald er der intet ekstra kald. Ingen kompensation: rytteren træner ud fra sit niveau den dag.
+- **Næste skifte** trækker først resten af tidligere sæsoners plan, også med slukket kontakt, og et skifte med en uafsluttet plan afvises.
+- **Spilleren** ser kun `rider_aging_falls`, dvs. fald, der er sket. Planen må aldrig læses af et endpoint, en fejltekst eller et adminbillede.
+- **Kontakten off:** skiftet og træningen skriver som før (skiftet spørger kun ekstra, om der ligger en uafsluttet plan). Slukkes den midt i en sæson, venter resten til næste skifte.
 
 ## Program R5 · tildeling og gruppemedlemmer (#8608, ejer 23/11)
 

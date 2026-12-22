@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   gatePlan, countRaceDependencies, describeSeasonCalendarWriteGate, replaceSeasonCalendarRows,
-  scopeRacesToSquad, detectSeniorPoolStructureViolations, runSquadCalendar, loadCutoverPoolRetirement,
+  scopeRacesToSquad, detectSeniorPoolStructureViolations, runSquadCalendar, loadCutoverPoolRetirement, resolveCalendarCutover,
   formatGrandTourOrder, s5GateRacesFromPlan, runS5BenchmarkGateForPlan, resolveBuildSeasonWindow,
 } from "./buildSeasonCalendar.js";
 import { generateRaceStageProfiles, balanceFinaleQuotas } from "../lib/raceStageProfileGenerator.js";
@@ -416,6 +416,29 @@ test("#5795 strukturvagten: planen med målstrukturen (D4 = 4) er ren; uden flag
   const withoutTarget = detectSeniorPoolStructureViolations({ planTiers: planWithPools({ 1: 1, 2: 2, 3: 4, 4: 8 }), seasonNumber: 4 });
   assert.match(withoutTarget[0], /--target-structure s4/, "bruddet peger på den nye vej");
 });
+
+// ── #9431 · fra S7 spørges sæsonskiftet, hvilke seniorgrupper der findes bagefter ─────
+// Selve svaret og alle stop prøves på en databasekopi i lib/cutoverSeniorPools9431.test.js.
+
+test("#9431 resolveCalendarCutover: før S7 og for ungdomshold spørges sæsonskiftet ikke, og intet læses", async () => {
+  const unread = { from: (table) => assert.fail(`${table} må ikke læses`) };
+  assert.equal(await resolveCalendarCutover({ supabase: unread, seasonNumber: 6 }), null);
+  assert.equal(await resolveCalendarCutover({ supabase: unread, seasonNumber: 7, squad: "u23" }), null);
+  const league_divisions = [{ id: 1, tier: 1, pool_index: 0, label: "Division 1", squad: "senior", retired_at: null }, ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => d4Pool(i))];
+  const cutover = await resolveCalendarCutover({ supabase: fakeSupabase({ rowsByTable: { league_divisions } }), seasonNumber: 4, structure: resolveTargetStructure("s4") });
+  assert.deepEqual([...cutover.retireIds].sort((a, b) => a - b), [12, 13, 14, 15], "--target-structure virker som før");
+});
+
+for (const [label, answer, message] of [
+  ["findes ikke", { data: null, error: null }, /sæson 6: findes ikke/],
+  ["er allerede afsluttet", { data: { id: "s6", number: 6, status: "completed" }, error: null }, /sæson 6: completed/],
+  ["kan ikke læses", { data: null, error: { message: "timeout" } }, /kan ikke læses.*timeout/],
+]) {
+  test(`#9431 resolveCalendarCutover: S7 stopper, når den afgående sæson ${label}`, async () => {
+    const query = { select: () => query, eq: () => query, maybeSingle: async () => answer };
+    await assert.rejects(resolveCalendarCutover({ supabase: { from: () => query }, seasonNumber: 7 }), message);
+  });
+}
 
 // ── #5644 (Y5) · runSquadCalendar ─────────────────────────────────────────────────
 

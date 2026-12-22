@@ -172,6 +172,10 @@ function AuctionLeaderLine({ auction, t, className = "" }) {
 // helt fremme ved 1440 px. Førerens navn afkortes (fuldt navn i tooltip).
 const BID_GRID = "grid grid-cols-[9rem_4rem_auto] items-center gap-x-2";
 
+// #9447: på berøringsskærm er skriften 16 px (ellers zoomer iPhone ind), vist i
+// 75 % (= 12 px som på computeren), så rækken og kolonnerne har samme mål som før.
+const TOUCH_BID_FIELD = "pointer-coarse:-my-1 pointer-coarse:origin-left pointer-coarse:scale-75 pointer-coarse:text-base";
+
 function auctionState(auction, ctx) {
   const r = auction.rider;
   const isMyRider = r?.team_id === ctx.myTeamId;
@@ -384,7 +388,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
                 wrapperClassName="contents"
                 feedbackClassName="text-3xs text-cz-danger max-w-[90px] leading-tight"
-                className={`${standard ? "w-18 px-1" : "w-20 px-2"} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
+                className={`${standard ? "w-18 px-1 pointer-coarse:-me-6 pointer-coarse:w-24" : "w-20 px-2 pointer-coarse:-me-[1.667rem] pointer-coarse:w-[6.667rem]"} ${TOUCH_BID_FIELD} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
               />
               {/* #4628: rækkeknapper er aldrig guld (T2); guld er bundarkets ene Byd. */}
               <button
@@ -498,7 +502,7 @@ function ProxyControls({ bidding, t }) {
           aria-label={t("auctions:bid.proxy.inputAria")}
           wrapperClassName="min-w-0 flex-1"
           feedbackClassName="text-3xs text-cz-danger leading-tight"
-          className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm text-cz-1 focus:border-cz-accent focus:outline-hidden"
+          className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm pointer-coarse:text-base text-cz-1 focus:border-cz-accent focus:outline-hidden"
         />
         <Button
           variant="secondary" size="sm"
@@ -621,7 +625,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
                   data-testid="auction-sheet-bid-input"
                   wrapperClassName="min-w-0"
                   feedbackClassName="text-2xs text-cz-danger"
-                  className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm text-cz-1 focus:border-cz-accent focus:outline-hidden"
+                  className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm pointer-coarse:text-base text-cz-1 focus:border-cz-accent focus:outline-hidden"
                 />
               </label>
               <Button

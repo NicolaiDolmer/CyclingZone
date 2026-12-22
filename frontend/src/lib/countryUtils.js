@@ -49,6 +49,14 @@ export function getCountryName(code, locale) {
   }
 }
 
+// #9447: andre navne, spillere skriver for landet, når de søger. Vises aldrig.
+// Skrives uden specialtegn; matchesSearchTerm folder selv det, spilleren skriver.
+const COUNTRY_SEARCH_TERMS = { at: ["Osterrig", "Oesterrig"] };
+
+export function getCountrySearchTerms(code) {
+  return COUNTRY_SEARCH_TERMS[String(code ?? "").toLowerCase()];
+}
+
 // Landekoder sorteret alfabetisk efter det VISTE, lokaliserede navn (fx "Østrig"
 // sidst på dansk, "Austria" tidligt på engelsk). Bruges af alle land-dropdowns,
 // så rækkefølgen aldrig følger en intern tabel (Discord 3/12: scouting-missionens
