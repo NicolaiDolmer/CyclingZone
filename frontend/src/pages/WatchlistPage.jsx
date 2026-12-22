@@ -566,6 +566,8 @@ export default function WatchlistPage() {
   const filteredEmpty = (
     <EmptyState
       variant={emptyStates ? "line" : "card"}
+      framed={!(emptyStates && standard)}
+      inTable={standard}
       icon={<FilterIcon size={26} aria-hidden="true" />}
       title={t("common:controls.noFilterResults")}
       action={

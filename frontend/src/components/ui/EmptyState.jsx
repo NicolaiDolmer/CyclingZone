@@ -15,7 +15,8 @@ import { InboxIcon } from "./icons";
 // #9447 (ejer 22/12, Fælles 5), bag kontakten empty_states_9447: `variant="line"`
 // er den rolige linje uden stiplet boks og ikon, med en grå knap. `children` er
 // rigtigt indhold, spilleren kan bruge, under linjen. `framed={false}`, når
-// linjen allerede står i en ramme (kort eller tabel).
+// linjen allerede står i en ramme (kort eller tabel). `inTable`: en tabels række
+// kan være bredere end skærmen, så knappen står lige efter teksten.
 export default function EmptyState({
   icon = <InboxIcon size={26} aria-hidden="true" />,
   title,
@@ -24,6 +25,7 @@ export default function EmptyState({
   className = "",
   variant = "card",
   framed = true,
+  inTable = false,
   children = /** @type {import("react").ReactNode} */ (null),
 }) {
   if (import.meta.env.DEV && !action) {
@@ -35,9 +37,10 @@ export default function EmptyState({
   }
   if (variant === "line") {
     // Med indhold under står tekst og knap side om side også på telefon.
+    const spread = inTable ? "sm:justify-start" : "sm:justify-between";
     const row = children
       ? "items-center justify-between"
-      : "flex-col items-start sm:flex-row sm:items-center sm:justify-between";
+      : `flex-col items-start sm:flex-row sm:items-center ${spread}`;
     return (
       <div
         data-empty-line=""
@@ -45,7 +48,7 @@ export default function EmptyState({
       >
         <div className={`flex gap-3 py-3 ${framed ? "px-4" : "px-2"} ${row}`}>
           <p className="min-w-0 text-[13px] text-cz-2">
-            <span className="block font-semibold text-cz-1 sm:inline">{title}</span> {description}
+            <span className="block font-semibold text-cz-1 sm:me-1 sm:inline">{title}</span> {description}
           </p>
           {action && <div className="shrink-0">{action}</div>}
         </div>

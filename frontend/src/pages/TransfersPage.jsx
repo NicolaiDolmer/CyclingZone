@@ -2297,6 +2297,7 @@ export default function TransfersPage() {
                 ) : listings.length === 0 ? (
                   <EmptyState
                     {...emptyLine}
+                    inTable
                     icon={<BikeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoListings")}
                     description={t("empty.marketNoListingsHint")}
@@ -2309,6 +2310,7 @@ export default function TransfersPage() {
                 ) : (
                   <EmptyState
                     {...emptyLine}
+                    inTable
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoMatches")}
                     description={t("empty.marketNoMatchesHint")}

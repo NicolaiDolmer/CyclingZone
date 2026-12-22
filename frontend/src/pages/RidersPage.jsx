@@ -873,6 +873,7 @@ export default function RidersPage() {
       title={tCommon("controls.noFilterResults")}
       variant={emptyStates ? "line" : "card"}
       framed={!emptyStates}
+      inTable
       action={<Button size="sm" variant={emptyStates ? "secondary" : "primary"} onClick={onReset}>{tCommon("controls.clearFilters")}</Button>}
     />
   ) : null;
