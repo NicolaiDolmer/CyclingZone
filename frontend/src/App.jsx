@@ -25,6 +25,7 @@ import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
 import AuthLoading from "./components/ui/AuthLoading.tsx";
 import UnknownRoute from "./components/routing/UnknownRoute.tsx"; // #9081
+import { installRouteCodePreload } from "./lib/routeCodePreload.ts"; // #8009
 
 // Layout + analytics integrations lazy-loaded for #479: public routes
 // (/founder-supporter, /login, /privacy-*) ikke betaler for app-shell + Clarity/Vercel
@@ -167,6 +168,27 @@ const PlanningHubPage = lazy(() => import("./pages/PlanningHubPage"));
 const PlanningWorkbenchPage = lazy(() => import("./pages/PlanningWorkbenchPage.js"));
 const StaffProfilePage = lazy(() => import("./pages/StaffProfilePage"));
 
+// #8009: hvilken side et internt link peger på, så koden kan hentes, når linket
+// trykkes ned. Adminsider og rene redirects står bevidst ikke her.
+const PRELOAD_ROUTES = [
+  ["/dashboard", DashboardPage], ["/riders", RidersPage], ["/riders/:id", RiderStatsPage],
+  ["/staff/:id", StaffProfilePage], ["/auctions", AuctionsPage], ["/auctions/history", AuctionHistoryPage],
+  ["/transfers", TransfersPage], ["/team", TeamPage], ["/teams/:id", TeamProfilePage],
+  ["/standings", RankingsHubPage], ["/board", BoardroomRoute], ["/board/meeting", AnnualMeetingRoute],
+  ["/sponsors", SponsorsPage], ["/notifications", NotificationsPage], ["/forum", ForumPage],
+  ["/forum/:postId", ForumPostPage], ["/compare", RiderComparePage], ["/profile", ProfilePage],
+  ["/pro", ProUpgradePage], ["/watchlist", WatchlistPage], ["/planning", PlanningHubPage],
+  ["/planning/workbench", PlanningWorkbenchPage], ["/races/:raceId", RaceDetailPage], ["/seasons", SeasonEndPage],
+  ["/seasons/:seasonId", SeasonEndPage], ["/seasons/:seasonId/finance/:teamId", SeasonFinanceReport], ["/resultater", ResultaterPage],
+  ["/race-centre", RaceCentrePage], ["/race-archive/:raceSlug", RaceHistoryPage], ["/finance", FinancePage],
+  ["/managers/:teamId", ManagerProfilePage], ["/training", TrainingPage], ["/academy", AcademyPage],
+  ["/squads/:squad", SquadPage], ["/youth-races", YouthRacesPage], ["/klub", KlubPage],
+  ["/scouting", ScoutingCentralPage], ["/survey/:slug", SurveyPage], ["/help", HelpPage],
+  ["/rules", RulesPage], ["/patch-notes", PatchNotesPage], ["/roadmap", RoadmapPage],
+  ["/login", LoginPage], ["/privatlivspolitik", PrivacyPolicyPage], ["/privacy-policy", PrivacyPolicyPage],
+  ["/handelsbetingelser", TermsPage], ["/terms", TermsPageEn], ["/founder-supporter", FounderSupporterPage],
+].map(([path, page]) => ({ path, page }));
+
 // #3102 etape 3: /races er opløst — kalender-fanen (holdudtagelses-boardet) bor
 // i Planlægnings-hubben, verdens-kataloget i Resultat-hubbens Arkiv, og de
 // afsluttede løb + resultat-panelet i Resultat-hubbens Seneste. Query-afhængig
@@ -232,6 +254,8 @@ export default function App({ initialSession = undefined }) {
   const [mounted, setMounted] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  useEffect(() => installRouteCodePreload({ routes: PRELOAD_ROUTES }), []); // #8009
 
   useEffect(() => {
     if (pathname.replace(/\/+$/, "").toLowerCase() !== "/dashboard") return;
