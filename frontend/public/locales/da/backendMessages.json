@@ -521,9 +521,9 @@
         "sellerNoLongerOwns": "{riderName} kunne ikke gennemføres, fordi rytteren ikke længere står på sælgers hold.",
         "sellerSquadTooSmall": "{riderName} kunne ikke sælges, fordi sælgeren ellers ville komme under {minRiders} ryttere i Division {division}.",
         "sellerSquadRiskTooSmall": "{riderName} kunne ikke sælges, fordi sælgeren ellers ville komme under {minRiders} ryttere, når ryttere der forlader holdet ved næste sæsonskifte (kontraktudløb eller pensionsrisiko) tælles med.",
-        "swapClubRosterFull": "En af klubberne har ingen ledige pladser til byttet.",
+        "swapClubRosterFull": "En af klubberne har nået loftet for ryttere på tværs af alle trupper, så byttet kan ikke gennemføres.",
         "swapPendingRegistration": "Vent på, at det tidligere rytterskifte bliver registreret, før du foreslår byttet igen.",
-        "clubRosterFull": "Køberens klub har ingen ledige pladser. Sælg eller frigiv en rytter først.",
+        "clubRosterFull": "Købers klub har nået loftet for ryttere på tværs af alle trupper. Sælg eller frigiv en rytter først.",
         "buyerSquadFull": "{riderName} kunne ikke overdrages, fordi købers hold allerede er fuldt.",
         "buyerCannotAfford": "Handlen på {riderName} kunne ikke gennemføres, fordi køber mangler midler.",
         "offeredMoved": "{offeredName} er ikke længere tilgængelig til byttehandlen.",
@@ -534,7 +534,8 @@
       "swapProposed": {
         "title": "Byttehandel foreslået",
         "message": "{proposerName} tilbyder {offeredName} for {requestedName}",
-        "messageCash": "{proposerName} tilbyder {offeredName} for {requestedName} ({cashSign}{cash} CZ$ fra os)"
+        "messageCash": "{proposerName} tilbyder {offeredName} for {requestedName} ({cashSign}{cash} CZ$ fra os)",
+        "messageCashWanted": "{proposerName} tilbyder {offeredName} for {requestedName} og beder dig om {cash} CZ$ oveni"
       },
       "swapAccepted": {
         "title": "Byttehandel accepteret: bekræft handlen",
