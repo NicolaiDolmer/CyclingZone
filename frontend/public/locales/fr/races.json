@@ -1635,6 +1635,46 @@
     "divisions": {
       "title": "Autour des divisions"
     },
+    "v2": {
+      "openPlanning": "Ouvrir la planification",
+      "pickRiders": "Choisir les coureurs",
+      "kmToGo": "Encore {km} km",
+      "startsAt": "{day} à {time}",
+      "notRiding": "Ton équipe ne participe pas",
+      "noNextRace": "Aucune course à venir pour ton équipe",
+      "nextError": "Impossible de charger ta prochaine course.",
+      "mark": {
+        "breakaway": "Échappée",
+        "front": "Groupe de tête"
+      },
+      "gap": {
+        "breakaway": "L'échappée a {gap} d'avance sur le peloton",
+        "breakawayKm": "L'échappée a {gap} ({km} km) d'avance sur le peloton",
+        "front": "Le groupe de tête a {gap} d'avance sur le peloton",
+        "frontKm": "Le groupe de tête a {gap} ({km} km) d'avance sur le peloton"
+      },
+      "riders": {
+        "title": "Tes coureurs",
+        "peloton": "Dans le peloton",
+        "latest": "Dernier événement",
+        "ahead": "Devant le peloton : {names}",
+        "behind": "Derrière le peloton : {names}",
+        "out": "Hors course : {names}",
+        "allInPeloton": "Tous dans le peloton",
+        "none": "Aucun de tes coureurs"
+      },
+      "rest": {
+        "title": "Le reste de ta journée"
+      },
+      "follow": {
+        "title": "Tu suis aussi",
+        "choose": "Choisir les divisions",
+        "empty": "Choisis les divisions que tu veux suivre.",
+        "noneToday": "Aucune course aujourd'hui dans les divisions que tu suis.",
+        "senior": "Senior",
+        "notSaved": "Ton choix n'a pas été enregistré."
+      }
+    },
     "error": {
       "title": "Impossible de charger les courses du jour",
       "body": "Rien n'a été perdu. Tes compositions et résultats sont en sécurité.",

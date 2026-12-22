@@ -1,0 +1,218 @@
+// #9723 · Løbscenterets data gennem det fælles datalag (docs/FRONTEND_DATA_RULES.md).
+//
+// To skridt til første visning: hold, dagens etaper og divisioner samtidig, derefter
+// dagens løb og holdets egne ryttere samtidig. Udtagelse, etapeprofil og næste løb
+// hentes bagefter og kun, når de vises. Resultater hentes ikke: siden viser ingen
+// vindere, løbssiden gør.
+import { useMemo } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { supabase } from "../lib/supabase.ts";
+import { copenhagenDayKey, copenhagenDayRange } from "../lib/raceCentre.js";
+import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
+import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
+import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
+import { squadOf, waitingRaceIds, type CentreSlot, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
+import { joinSlots, NO_ROWS, parseSelection, ridingDivisions, toSlot, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
+import { queryKeys } from "./queryKeys.ts";
+import { queryOptions } from "./queryPolicy.ts";
+import type { DataRuntime, DataScope } from "./queryRuntime.ts";
+import { apiRead, useDataScope } from "./useDataScope.ts";
+
+const RACE_COLUMNS = "id, name, stages, stages_completed, status, league_division_id, squad";
+/** Så mange kommende etaper ses igennem efter det første løb, holdet ikke har meldt fra til. */
+const NEXT_LOOKAHEAD = 20;
+
+export interface CentreDivision { id: number; label: string | null; squad: SquadKey }
+interface Answer { data: unknown; error: unknown }
+
+function rowsOf<T>(res: Answer): T[] {
+  if (res.error) throw res.error;
+  return (res.data ?? []) as T[];
+}
+
+/** Læser bag datalagets hegn: et svar efter et kontoskift eller en skrivning kasseres. */
+function fenced<T>(runtime: DataRuntime, scope: DataScope, read: (signal: AbortSignal) => Promise<T>) {
+  return async ({ signal }: { signal: AbortSignal }): Promise<T> => {
+    const revision = await runtime.beforeRead(signal);
+    const answer = await read(signal);
+    runtime.assertReadCurrent(scope, revision);
+    return answer;
+  };
+}
+
+const NO_SQUADS: string[] = [];
+/** Holdets egne ryttere og afmeldinger i netop disse løb. */
+async function readOwnRows(teamId: string, raceIds: string[], signal: AbortSignal): Promise<OwnRows> {
+  if (!raceIds.length) return { riders: [], withdrawals: [] };
+  const [riders, withdrawals] = await Promise.all([
+    // pagination-safe: ét hold og kun de viste løb (højst løb x en løbstrup).
+    supabase.from("race_entries").select("race_id, rider_id").eq("team_id", teamId).in("race_id", raceIds).abortSignal(signal),
+    // pagination-safe: ét hold, højst én række pr. vist løb.
+    supabase.from("race_withdrawals").select("race_id, withdrawn_reason").eq("team_id", teamId).in("race_id", raceIds).abortSignal(signal),
+  ]);
+  return { riders: rowsOf(riders), withdrawals: rowsOf(withdrawals) };
+}
+
+async function readDivisions(signal: AbortSignal): Promise<CentreDivision[]> {
+  const read = (activeOnly: boolean) => {
+    // pagination-safe: spillets divisioner (to cifre).
+    const all = supabase.from("league_divisions").select("id, tier, pool_index, label, squad");
+    return (activeOnly ? all.is("retired_at", null) : all).order("tier").order("pool_index").abortSignal(signal);
+  };
+  let res: Answer = await read(true);
+  if (isMissingRetiredAtColumnError(res.error as { code?: string } | null)) res = await read(false);
+  return rowsOf<{ id: number; label: string | null; squad: string | null }>(res).map((d) => ({ id: d.id, label: d.label, squad: squadOf(d.squad) }));
+}
+
+export type DayState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; slots: CentreSlot[]; divisions: CentreDivision[]; ownDivisionIds: number[] };
+
+export function useCentreDay(nowMs: number): { day: DayState; reload: () => void } {
+  const { runtime, scope, team, bootstrapLoading, error: teamError } = useDataScope();
+  const signedIn = scope.ready && scope.viewerId !== null;
+  const teamRow = team as TeamRow | null;
+  const dayKey = copenhagenDayKey(nowMs);
+
+  const schedule = useQuery({
+    ...queryOptions("rare"),
+    queryKey: queryKeys.raceCentre.schedule(dayKey),
+    enabled: signedIn,
+    queryFn: fenced(runtime, scope, async (signal) => {
+      const range = copenhagenDayRange(nowMs);
+      if (!range) return [];
+      // pagination-safe: ét døgns etaper i hele spillet (to cifre).
+      return rowsOf<SlotRow>(await supabase.from("race_stage_schedule").select("race_id, stage_number, scheduled_at")
+        .gte("scheduled_at", new Date(range.startMs).toISOString())
+        .lt("scheduled_at", new Date(range.endMs).toISOString())
+        .order("scheduled_at").abortSignal(signal));
+    }),
+  }, runtime.client);
+  const divisions = useQuery({
+    ...queryOptions("static"),
+    queryKey: queryKeys.raceCentre.divisions(),
+    enabled: signedIn,
+    queryFn: fenced(runtime, scope, readDivisions),
+  }, runtime.client);
+  const trainOnly = useQuery({
+    ...queryOptions("rare"),
+    queryKey: queryKeys.raceCentre.trainOnly(scope),
+    enabled: signedIn && teamRow !== null,
+    queryFn: fenced(runtime, scope, async (signal) =>
+      // pagination-safe: højst to rækker pr. hold (U23 og junior).
+      rowsOf<{ squad: string }>(await supabase.from("team_youth_race_opt_outs").select("squad").eq("team_id", teamRow?.id ?? "").abortSignal(signal)).map((r) => r.squad)),
+  }, runtime.client);
+
+  const raceIds = useMemo(() => [...new Set((schedule.data ?? []).map((r) => r.race_id))].sort(), [schedule.data]);
+  const idKey = raceIds.join(",");
+  // Er en starttid passeret, uden at etapen er skrevet færdig, spørges der igen til dagens
+  // løb én gang i minuttet. Query holder pause, mens fanen er skjult.
+  const isWaiting = (rows: RaceRow[] | undefined) => waitingRaceIds(joinSlots(schedule.data, rows, NO_ROWS), nowMs).length > 0;
+  const races = useQuery({
+    ...queryOptions("live"),
+    queryKey: queryKeys.raceCentre.races(idKey),
+    enabled: signedIn && schedule.data !== undefined,
+    refetchInterval: (query) => (isWaiting(query.state.data) ? 60_000 : false),
+    queryFn: fenced(runtime, scope, async (signal) => (raceIds.length
+      // pagination-safe: kun dagens løb (to cifre).
+      ? rowsOf<RaceRow>(await supabase.from("races").select(RACE_COLUMNS).in("id", raceIds).abortSignal(signal))
+      : [])),
+  }, runtime.client);
+  const own = useQuery({
+    ...queryOptions("live"),
+    queryKey: queryKeys.raceCentre.ownRows(scope, idKey),
+    enabled: signedIn && schedule.data !== undefined && teamRow !== null,
+    queryFn: fenced(runtime, scope, (signal) => readOwnRows(teamRow?.id ?? "", raceIds, signal)),
+  }, runtime.client);
+
+  const noTeam = !bootstrapLoading && teamRow === null && !teamError;
+  const ownRows = noTeam ? NO_ROWS : own.data;
+  const squads = noTeam ? NO_SQUADS : trainOnly.data;
+  const failed = Boolean(teamError) || [schedule, divisions, races, own, trainOnly].some((q) => q.isError && q.data === undefined && !q.isFetching);
+  const day = useMemo((): DayState => {
+    if (schedule.data && divisions.data && races.data && ownRows && squads) {
+      return {
+        status: "ready",
+        divisions: divisions.data,
+        ownDivisionIds: ridingDivisions(teamRow, squads),
+        slots: joinSlots(schedule.data, races.data, ownRows),
+      };
+    }
+    return { status: failed ? "error" : "loading" };
+  }, [schedule.data, divisions.data, races.data, ownRows, squads, teamRow, failed]);
+
+  const reload = () => {
+    if (teamError) void runtime.resync(scope);
+    for (const query of [schedule, divisions, races, own, trainOnly]) if (query.isError) void query.refetch();
+  };
+  return { day, reload };
+}
+
+export type NextRaceState = { status: "loading" | "error" | "none" } | { status: "ready"; slot: CentreSlot };
+
+/** Holdets næste løb efter nu. Spørges der kun til, når dagen ikke har flere løb. */
+export function useNextOwnRace(divisionIds: readonly number[], enabled: boolean): { next: NextRaceState; reload: () => void } {
+  const { runtime, scope, team } = useDataScope();
+  const teamId = (team as TeamRow | null)?.id ?? null;
+  const possible = teamId !== null && divisionIds.length > 0;
+  const query = useQuery({
+    ...queryOptions("live"),
+    queryKey: queryKeys.raceCentre.next(scope, divisionIds.join(",")),
+    enabled: enabled && possible,
+    queryFn: fenced(runtime, scope, async (signal): Promise<CentreSlot | null> => {
+      const rows = rowsOf<SlotRow & { race: RaceRow }>(await supabase.from("race_stage_schedule")
+        .select(`race_id, stage_number, scheduled_at, race:races!inner(${RACE_COLUMNS})`)
+        .in("race.league_division_id", [...divisionIds])
+        .gt("scheduled_at", new Date().toISOString())
+        .order("scheduled_at")
+        .limit(NEXT_LOOKAHEAD)
+        .abortSignal(signal));
+      const own = await readOwnRows(teamId ?? "", [...new Set(rows.map((r) => r.race_id))], signal);
+      return rows.map((r) => toSlot(r, r.race, own)).find((s) => !s.absence && !s.cancelled) ?? null;
+    }),
+  }, runtime.client);
+  const next: NextRaceState = !possible ? { status: "none" }
+    : query.data ? { status: "ready", slot: query.data }
+    : query.data === null ? { status: "none" }
+    : { status: query.isError && !query.isFetching ? "error" : "loading" };
+  return { next, reload: () => void query.refetch() };
+}
+
+/** Udtagelsens status pr. løb, hentet efter siden er tegnet. Et løb uden svar endnu mangler i svaret. */
+export function useSelectionStatuses(raceIds: readonly string[]): ReadonlyMap<string, SelectionStatus | null> {
+  const { runtime, scope, ready } = useDataScope();
+  const idKey = [...new Set(raceIds)].join(",");
+  // Samme liste som før giver samme forespørgsler: ellers ville hver tegning starte den næste.
+  const { ids, queries } = useMemo(() => {
+    const ids = idKey ? idKey.split(",") : [];
+    return {
+      ids,
+      queries: ids.map((raceId) => ({
+        ...queryOptions("live"),
+        queryKey: queryKeys.race.teamEntry(scope, raceId),
+        enabled: ready,
+        queryFn: apiRead(runtime, scope, `/api/races/${raceId}/selection`, parseSelection),
+      })),
+    };
+  }, [idKey, runtime, scope, ready]);
+  const results = useQueries({ queries }, runtime.client);
+  return new Map(ids.flatMap((raceId, i): Array<[string, SelectionStatus | null]> => {
+    const result = results[i];
+    if (!result || (result.data === undefined && !result.isError)) return [];
+    return [[raceId, result.data ?? null]];
+  }));
+}
+
+/** Etapens profil. undefined = hentes stadig, null = ingen profil. */
+export function useStageProfile(raceId: string, stageNumber: number): StageProfile | null | undefined {
+  const { runtime, scope } = useDataScope();
+  const query = useQuery({
+    ...queryOptions("static"),
+    queryKey: queryKeys.raceCentre.profile(raceId, stageNumber),
+    enabled: scope.ready && scope.viewerId !== null,
+    queryFn: fenced(runtime, scope, async (signal) => rowsOf<StageProfile>(await supabase.from("race_stage_profiles")
+      .select(STAGE_PROFILE_COLUMNS).eq("race_id", raceId).eq("stage_number", stageNumber).limit(1).abortSignal(signal))[0] ?? null),
+  }, runtime.client);
+  return query.isError ? null : query.data;
+}

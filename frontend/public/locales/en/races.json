@@ -1616,6 +1616,46 @@
     "divisions": {
       "title": "Around the divisions"
     },
+    "v2": {
+      "openPlanning": "Open planning",
+      "pickRiders": "Pick riders",
+      "kmToGo": "{km} km to go",
+      "startsAt": "{day} at {time}",
+      "notRiding": "Your team is not riding",
+      "noNextRace": "No upcoming races for your team",
+      "nextError": "Your next race could not be loaded.",
+      "mark": {
+        "breakaway": "Breakaway",
+        "front": "Front group"
+      },
+      "gap": {
+        "breakaway": "The breakaway is {gap} ahead of the peloton",
+        "breakawayKm": "The breakaway is {gap} ({km} km) ahead of the peloton",
+        "front": "The front group is {gap} ahead of the peloton",
+        "frontKm": "The front group is {gap} ({km} km) ahead of the peloton"
+      },
+      "riders": {
+        "title": "Your riders",
+        "peloton": "In the peloton",
+        "latest": "Latest event",
+        "ahead": "Ahead of the peloton: {names}",
+        "behind": "Behind the peloton: {names}",
+        "out": "Out of the race: {names}",
+        "allInPeloton": "All in the peloton",
+        "none": "None of your riders"
+      },
+      "rest": {
+        "title": "The rest of your day"
+      },
+      "follow": {
+        "title": "You also follow",
+        "choose": "Choose divisions",
+        "empty": "Choose the divisions you want to follow.",
+        "noneToday": "No races today in the divisions you follow.",
+        "senior": "Senior",
+        "notSaved": "Your choice was not saved."
+      }
+    },
     "error": {
       "title": "Today's races could not be loaded",
       "body": "Nothing was lost. Your line-ups and results are safe.",
