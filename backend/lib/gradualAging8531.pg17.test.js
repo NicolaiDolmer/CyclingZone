@@ -60,18 +60,25 @@ test("#8531 the decline is under way when training saves: the save waits, is ref
 test("#8531 training is under way when the decline comes: the decline waits and takes its point afterwards", options, async (t) => {
   const { db } = await world(t);
   const trainer = await db.connect();
+  const decline = await db.connect();
   try {
+    await decline.query("BEGIN");
+    await decline.query("SELECT now()");
     await trainer.query("BEGIN");
     await field(trainer, 1);
-    const fall = db.query(FALL, [NIGHT.toISOString()]);
+    const fall = decline.query(FALL, [NIGHT.toISOString()]);
     await untilBlocked(db);
     await trainer.query("COMMIT");
     assert.deepEqual((await fall).rows[0].result, { riders: 1, points: 1 });
+    await decline.query("COMMIT");
     const row = await abilitiesOf(db, RACER);
     assert.equal(row.climbing, 50, "one gained and one lost");
     const [receipt] = (await db.query("SELECT changes FROM rider_aging_falls")).rows;
+    // The decline started first but got its point last; the rider page must see it as the latest.
+    const [order] = (await db.query("SELECT (SELECT created_at FROM rider_aging_falls) > (SELECT max(created_at) FROM rider_ability_race_day_history) AS fall_is_latest")).rows;
+    assert.equal(order.fall_is_latest, true);
     assert.deepEqual(receipt.changes, [{ ability: "climbing", from: 51, to: 50 }]);
-  } finally { trainer.release(true); }
+  } finally { trainer.release(true); decline.release(true); }
 });
 
 test("#8531 two runs of the same night: every point falls once, with one receipt", options, async (t) => {
