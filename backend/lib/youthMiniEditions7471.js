@@ -24,9 +24,7 @@
 
 import { createHash } from "node:crypto";
 // #8830 (ejer 26/11 aften): ungdommens overlap-baand har EEN kilde (S6: intet overlap).
-import {
-  SQUAD_MULTI_RACE_DAY_SHARE_BAND, YOUTH_RIDER_TYPE_GOAL_EXEMPT_SEASONS, youthRaceProgramForSeason,
-} from "./calendarTierCaps.js";
+import { SQUAD_MULTI_RACE_DAY_SHARE_BAND, youthRaceProgramForSeason } from "./calendarTierCaps.js";
 
 export const MINI_SQUADS = Object.freeze(["u23", "junior"]);
 
@@ -361,6 +359,48 @@ export function selectMiniEditions({ squad, anchors = [], miniCatalog = [] }) {
   };
 }
 
+// ── Maal pr. ryttertype, talt paa etaperne (#9164, ejer 22/12) ─────────────────────
+
+/**
+ * Hvilken ryttertype én etape er et maal for, eller null. Dommen bruger etapens terraen og
+ * afslutning, altsaa det rytterne faktisk koerer. En flad etape med spurt op ad bakke er ikke
+ * entydig og taeller for ingen.
+ * @param {{ profile_type?: string|null, finale_type?: string|null }} stage
+ */
+export function riderTypeGoalOfStage(stage) {
+  const terrain = String(stage?.profile_type ?? ""), finale = String(stage?.finale_type ?? "");
+  if (terrain.startsWith("itt")) return "enkeltstart";
+  if (terrain === "ttt") return null;
+  if (terrain === "cobbles" || terrain === "gravel") return "brosten";
+  if (finale === "flat_sprint") return "sprinter";
+  if (terrain.endsWith("mountain")) return "klatrer";
+  if (finale === "punch" || finale === "wall_finish" || (terrain === "hilly" && finale === "uphill_sprint")) return "bakke";
+  return null;
+}
+
+/**
+ * Ejerens regel fra S7: antal FORSKELLIGE loeb hver ryttertype har et maal i. Et loeb taeller
+ * hoejst én gang pr. type, uanset hvor mange passende etaper det har. Et etapeloeb er ogsaa et
+ * maal for allrounderne (det samlede klassement).
+ * @param {{ raceRows?: any[], profilesByPoolRaceId?: Map<any, any[]> }} args
+ */
+export function youthRiderTypeGoals({ raceRows = [], profilesByPoolRaceId = new Map() } = {}) {
+  /** @type {Record<string, number>} */
+  const counts = Object.fromEntries(RIDER_TYPES.map((t) => [t, 0]));
+  for (const row of raceRows) {
+    const goals = new Set((profilesByPoolRaceId.get(row.pool_race_id) ?? []).map(riderTypeGoalOfStage));
+    if (row.race_type === "stage_race") goals.add("allround");
+    for (const t of goals) if (t) counts[t] += 1;
+  }
+  return counts;
+}
+
+/** Brud paa reglen om mindst to maal pr. ryttertype. @param {string} squad @param {Record<string, number>} goals */
+export function youthRiderTypeGoalViolations(squad, goals) {
+  return RIDER_TYPES.filter((t) => (goals[t] ?? 0) < MIN_GOALS_PER_RIDER_TYPE)
+    .map((t) => `${squad}: rider type ${t} has a goal in ${goals[t] ?? 0} race(s), below ${MIN_GOALS_PER_RIDER_TYPE} (#7471, #9164)`);
+}
+
 // ── Det faste program fra S7 (#9164, ejer 16/12) ───────────────────────────────
 
 const DAY_MS = 86_400_000;
@@ -585,12 +625,10 @@ export function packMiniEditionCalendar({ squad, anchors = [], miniCatalog = [],
   if (filled && filled.gtCount < 3) violations.push(`${squad}: ${filled.gtCount} of 3 mini Grand Tours (senior D1 has fewer GTs or a mini row is missing) (#7471)`);
   if (filled && filled.overlapShare > rules.overlapShare.max + 1e-9) violations.push(`${squad}: ${(100 * filled.overlapShare).toFixed(1)} % of race days have two youth races at once, above ${(100 * rules.overlapShare.max).toFixed(0)} % (#8830)`);
   if (filled && filled.monumentCount < rules.monuments) violations.push(`${squad}: ${filled.monumentCount} of ${rules.monuments} mini monuments (#7471)`);
-  // #9164: det laaste S7-program kan ikke give to maal pr. type. Manglen vises, men stopper ikke.
-  /** @type {string[]} */
-  const exemptions = [];
-  const goalSink = fixed && YOUTH_RIDER_TYPE_GOAL_EXEMPT_SEASONS.includes(Number(seasonNumber)) ? exemptions : violations;
-  for (const t of RIDER_TYPES) {
-    if (selection.coverage[t] < MIN_GOALS_PER_RIDER_TYPE) goalSink.push(`${squad}: rider type ${t} has ${selection.coverage[t]} goal(s), below ${MIN_GOALS_PER_RIDER_TYPE} (#7471)`);
+  // #9164: med fast program taelles maalene paa ruternes etaper (youthRiderTypeGoalViolations), naar
+  // de er trukket. Her kendes kun loebets maerkat, og det gaelder stadig for S6 og foer.
+  for (const t of filled ? RIDER_TYPES : []) {
+    if (selection.coverage[t] < MIN_GOALS_PER_RIDER_TYPE) violations.push(`${squad}: rider type ${t} has ${selection.coverage[t]} goal(s), below ${MIN_GOALS_PER_RIDER_TYPE} (#7471)`);
   }
   for (const name of filled?.missingMini ?? []) violations.push(`${squad}: senior D1 race "${name}" has no mini row in the catalog (#7471)`);
 
@@ -609,7 +647,6 @@ export function packMiniEditionCalendar({ squad, anchors = [], miniCatalog = [],
     weeklyStarts: [],
     racingDates: racingDates.size,
     violations,
-    exemptions,
     slotsForDate: (localDate) => (slotsByDate.get(localDate) ?? []).map(toHHMM),
     selection,
   };

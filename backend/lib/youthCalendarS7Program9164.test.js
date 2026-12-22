@@ -13,6 +13,7 @@ import { buildTierMaterializationPlan, materializeTierCalendars } from "./tierCa
 import { writableCalendarSupabase } from "./testUtils/writableCalendarSupabase.js";
 import {
   buildMiniEditionRow, detectYouthProgramViolations, measureYouthCalendar, miniEditionExternalId,
+  riderTypeGoalOfStage, youthRiderTypeGoals, youthRiderTypeGoalViolations,
   seniorAnchorsFromPlan, seniorAnchorsFromRows, stagesPerDate, withMiniEditionRoutes,
 } from "./youthMiniEditions7471.js";
 
@@ -146,19 +147,76 @@ test("S7: et manglende loeb er et stop, ikke en udskiftning", () => {
   }
 });
 
-test("Ryttertype-undtagelsen gaelder kun ungdom i saeson 7, og manglen vises", () => {
+test("Et maal taelles paa etaperne, og et loeb taeller hoejst én gang pr. type", () => {
+  const cases = [
+    ["flat", "flat_sprint", "sprinter"], ["rolling", "flat_sprint", "sprinter"], ["flat", "uphill_sprint", null],
+    ["hilly", "punch", "bakke"], ["hilly", "wall_finish", "bakke"], ["hilly", "uphill_sprint", "bakke"], ["hilly", "descent", null],
+    ["cobbles", "flat_sprint", "brosten"], ["gravel", "punch", "brosten"], ["itt", "solo_tt", "enkeltstart"], ["itt_hilly", "solo_tt", "enkeltstart"],
+    ["ttt", "solo_tt", null], ["medium_mountain", "long_climb", "klatrer"], ["high_mountain", "descent", "klatrer"],
+  ];
+  for (const [profile_type, finale_type, type] of cases) assert.equal(riderTypeGoalOfStage({ profile_type, finale_type }), type, `${profile_type}/${finale_type}`);
+  const sprint = { profile_type: "flat", finale_type: "flat_sprint" };
+  const goals = youthRiderTypeGoals({
+    raceRows: [{ pool_race_id: "gt", race_type: "stage_race" }, { pool_race_id: "one", race_type: "single" }],
+    profilesByPoolRaceId: new Map([["gt", [sprint, sprint, sprint]], ["one", [{ profile_type: "hilly", finale_type: "punch" }]]]),
+  });
+  assert.deepEqual(goals, { sprinter: 1, bakke: 1, brosten: 0, enkeltstart: 0, klatrer: 0, allround: 1 });
+  assert.equal(youthRiderTypeGoalViolations("junior", goals).length, 6, "et mål er ikke nok, heller ikke med tre spurter i samme løb");
+});
+
+test("Mindst to maal pr. ryttertype i hvert saeson-traek fra saeson 7, uden undtagelser", { timeout: 300000 }, async () => {
   assert.equal(youthRaceProgramForSeason("senior", 7), null);
   assert.equal(youthRaceProgramForSeason("u23", 6), null);
   assert.equal(youthRaceProgramForSeason("u23", null), null);
   for (const squad of SQUADS) {
-    const s7 = planFor(squad), s8 = planFor(squad, { seasonNumber: 8 });
-    assert.ok(s7.ruleExemptions.length > 0 && s7.ruleExemptions.every((v) => v.includes("rider type")), squad);
-    assert.deepEqual(s8.ruleExemptions, []);
-    assert.deepEqual(s8.calendarViolations.filter((v) => v.includes("rider type")), s7.ruleExemptions, `${squad}: saeson 8 stopper igen`);
-    const report = formatSquadPlanReport({ squad, plan: { planTiers: [s7] } }).join("\n");
-    assert.match(report, new RegExp(`${EXPECTED[squad].stages} etaper på ${EXPECTED[squad].dates} datoer · 0 datoer med to løb \\(0 løbspar\\) · 0 etapeløb med huller`));
-    assert.match(report, /undtaget i sæson 7/);
+    let redrawn = 0;
+    for (let k = 1; k <= 40; k += 1) {
+      const { args } = applyArgs(squad);
+      const plan = await materializeTierCalendars({ ...args, seasonNumber: k % 2 ? 7 : 8, seasonId: `00000000-0000-0000-0000-${String(k * 7919).padStart(12, "0")}`, dryRun: true });
+      const tier = plan.planTiers[0];
+      const goals = youthRiderTypeGoals({ raceRows: tier.pools[0].raceRows, profilesByPoolRaceId: tier.profilesByPoolRaceId });
+      assert.ok(Object.values(goals).every((n) => n >= 2), `${squad} ${k}: ${JSON.stringify(goals)}`);
+      assert.deepEqual(goals, tier.riderTypeGoals, "rapporten viser de etaper der skrives");
+      assert.deepEqual(tier.calendarViolations, []);
+      if (tier.realismDraw.attempt > 0) redrawn += 1;
+      if (k === 1) {
+        const report = formatSquadPlanReport({ squad, plan }).join("\n");
+        assert.match(report, new RegExp(`${EXPECTED[squad].stages} etaper på ${EXPECTED[squad].dates} datoer · 0 datoer med to løb \\(0 løbspar\\) · 0 etapeløb med huller`));
+        assert.match(report, /mål pr\. ryttertype \(løb\): sprinter \d/);
+      }
+    }
+    if (squad === "junior") assert.ok(redrawn > 0, "juniorens første træk holder ikke altid reglen, så omtrækningen skal være i brug");
   }
+});
+
+test("De skrevne etaper er dem reglen er maalt paa, ogsaa naar ruterne er trukket om", { timeout: 300000 }, async () => {
+  for (let k = 1; k <= 200; k += 1) {
+    const { sb, args } = applyArgs("junior");
+    const seasonId = `00000000-0000-0000-0000-${String(k * 7919).padStart(12, "0")}`;
+    const plan = await materializeTierCalendars({ ...args, seasonId, dryRun: true });
+    if (plan.planTiers[0].realismDraw.attempt === 0) continue;
+    assert.ok(plan.planTiers[0].realismDraw.firstDrawFailures.length > 0);
+    await materializeTierCalendars({ ...args, seasonId, dryRun: false });
+    for (const group of groupsOf("junior")) {
+      const races = sb.state.races.filter((r) => r.league_division_id === group.id);
+      const goals = youthRiderTypeGoals({
+        raceRows: races.map((r) => ({ ...r, pool_race_id: r.id })),
+        profilesByPoolRaceId: new Map(races.map((r) => [r.id, sb.state.race_stage_profiles.filter((p) => p.race_id === r.id)])),
+      });
+      assert.deepEqual(goals, plan.planTiers[0].riderTypeGoals, `gruppe ${group.id}`);
+    }
+    return;
+  }
+  assert.fail("ingen af 200 saesoner kraevede en omtraekning, saa proeven maaler intet");
+});
+
+test("Kan reglen ikke holdes, stopper kalenderen foer den foerste raekke", { timeout: 300000 }, async () => {
+  // Uden De Vlaamse Ronde er der ikke to maal til brosten i noget traek.
+  const { sb, args } = applyArgs("junior", { seniorMiniAnchors: anchors.filter((a) => a.external_id !== "fb8a6a4c9762e506") });
+  const plan = await materializeTierCalendars({ ...args, dryRun: true });
+  assert.ok(plan.planTiers[0].calendarViolations.some((v) => v.includes("rider type brosten has a goal in 1 race(s)")));
+  await assert.rejects(materializeTierCalendars({ ...args, dryRun: false }), /rider type brosten/);
+  assert.equal(sb.state.races.length, 0);
 });
 
 function applyArgs(squad, { seniorMiniAnchors = anchors, race_pool = miniRows(squad) } = {}) {

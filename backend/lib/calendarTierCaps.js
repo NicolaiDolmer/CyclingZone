@@ -202,13 +202,6 @@ export function youthRaceProgramForSeason(squad, seasonNumber) {
 }
 
 /**
- * #9164: saesoner hvor ungdommen maa have under to maal pr. ryttertype (#7471, beslutning 7).
- * Det laaste S7-program kan ikke opfylde reglen. Undtagelsen gaelder KUN saeson 7: fra S8 stopper
- * kalenderen igen, til programmet eller reglen er afgjort. Manglen vises altid i toerkoerslen.
- */
-export const YOUTH_RIDER_TYPE_GOAL_EXEMPT_SEASONS = Object.freeze([7]);
-
-/**
  * Placeringsreglerne for den saeson der bygges, eller null naar saesonen er bygget efter
  * de gamle regler (foer S6, eller ukendt saeson). null betyder bit-identisk adfaerd.
  *

@@ -47,11 +47,11 @@ import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { withSeniorSquadScope } from "./squads.js";
 // #5644 (Y5): en trups kalender (u23/junior) bygges fra truppens eget katalog med sin egen
 // lille pakker og sin egen taethed (SQUAD_CALENDAR). Senior er default og bit-identisk.
-import { SQUAD_CALENDAR, CALENDAR_SQUADS, calendarPlacementRulesForSeason, s7CalendarRulesApply, FIXED_CALENDAR_SEED } from "./calendarTierCaps.js";
+import { SQUAD_CALENDAR, youthRaceProgramForSeason, CALENDAR_SQUADS, calendarPlacementRulesForSeason, s7CalendarRulesApply, FIXED_CALENDAR_SEED } from "./calendarTierCaps.js";
 import { detectSeasonPlacementRuleViolations } from "./calendarPlacementGates.js";
 import { packSquadCalendar, squadSlotsForDate } from "./squadCalendarPacker.js";
 // #7471: ungdommens mini-udgaver af seniorloebene (samme dage som seniorens D1).
-import { calendarDayZero, isMiniEditionRow, withMiniEditionRoutes, packMiniEditionCalendar, loadSeniorMiniAnchors, parseMiniEditionExternalId, measureYouthCalendar, detectYouthProgramViolations } from "./youthMiniEditions7471.js";
+import { calendarDayZero, isMiniEditionRow, withMiniEditionRoutes, packMiniEditionCalendar, loadSeniorMiniAnchors, parseMiniEditionExternalId, measureYouthCalendar, detectYouthProgramViolations, youthRiderTypeGoals, youthRiderTypeGoalViolations } from "./youthMiniEditions7471.js";
 // #6367: hvilken profil-model en saeson SKAL genereres med (v5 til og med S4, "s5" fra S5).
 // Afledt af saesonnummeret, aldrig af et flag - samme kilde som benchmark-gaten bruger.
 import {
@@ -544,7 +544,7 @@ function buildSquadTierPlan({
     racesPerWeek: squadCfg.racesPerWeek,
     load: null, emptyDays: realDays - packed.racingDates, underfilledDays: 0,
     overlapDays: measured.overlapDays, maxOverlap: measured.maxOverlap, overlapHistogram: null,
-    youthCalendar: measured, ruleExemptions: "exemptions" in packed ? packed.exemptions : [],
+    youthCalendar: measured,
     timelineLength: packed.timelineLength,
     raceDayTarget: raceDayTarget != null ? Number(raceDayTarget) : null,
     raceDayAxisLength: packed.timelineLength,
@@ -1286,6 +1286,24 @@ export async function materializeTierCalendars({
         tierPlan.realismDraw = { attempt: draw.attempt, exhausted: draw.exhausted, firstDrawFailures: draw.firstDrawFailures };
         if (draw.attempt > 0) log(`  tier ${tierPlan.tier}: kanonisk parcours-træk brød realisme-båndene (${draw.firstDrawFailures.join(" · ")}) → deterministisk gen-træk ${draw.attempt} (#3347)`);
         if (draw.exhausted) log(`  ⚠ tier ${tierPlan.tier}: alle ${draw.attemptsTried} gen-træk brød realisme-båndene — bruger det kanoniske træk; realisme-scorecardet vil melde NO-GO (#3347)`);
+      } else if (youthRaceProgramForSeason(squad, resolvedSeasonNumber)) {
+        // #9164 (ejer 22/12): hver ryttertype skal have mål i mindst to løb, talt på de etaper der
+        // skrives. Første træk der holder reglen, bruges. Holder intet, er det et brud uden override.
+        const goalsOf = (/** @type {number} */ variant) => youthRiderTypeGoals({
+          raceRows: repPool.raceRows,
+          profilesByPoolRaceId: coverageProfilesFor(drawRows, { externalIdByPoolRace, archetypeByPoolRace, identityByPoolRace, seasonId, seasonVariant: variant, seasonNumber: resolvedSeasonNumber, squad, archetypeProfiles: archetypeProfilesForTier, profileModel, generate: tierGenerate }),
+        });
+        const firstDrawFailures = youthRiderTypeGoalViolations(squad, goalsOf(0));
+        let attempt = 0;
+        while (attempt < S7_MAX_DRAW_ATTEMPTS && youthRiderTypeGoalViolations(squad, goalsOf(attempt)).length) attempt += 1;
+        const exhausted = attempt === S7_MAX_DRAW_ATTEMPTS;
+        seasonVariant = exhausted ? 0 : attempt;
+        tierPlan.realismDraw = { attempt: seasonVariant, exhausted, firstDrawFailures };
+        tierPlan.riderTypeGoals = goalsOf(seasonVariant);
+        if (exhausted) {
+          tierPlan.calendarViolations = [...(tierPlan.calendarViolations ?? []),
+            ...firstDrawFailures.map((v) => `${v}: no route draw met the rule in ${S7_MAX_DRAW_ATTEMPTS} attempts`)];
+        }
       }
 
       const profileContext = { externalIdByPoolRace, archetypeByPoolRace, identityByPoolRace, seasonId, seasonVariant, seasonNumber: resolvedSeasonNumber, squad, archetypeProfiles: archetypeProfilesForTier, profileModel, generate: tierGenerate };

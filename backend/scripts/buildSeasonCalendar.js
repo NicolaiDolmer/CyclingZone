@@ -213,7 +213,8 @@ export function formatSquadPlanReport({ plan, squad }) {
       lines.push(`    ${y.stageCount} etaper på ${y.racingDates} datoer · ${y.overlapDays} datoer med to løb (${y.overlaps.length} løbspar) · ${y.gaps.length} etapeløb med huller`);
       for (const v of y.noRest) lines.push(`    ⚠ ${v}`);
     }
-    for (const v of t.ruleExemptions ?? []) lines.push(`    ⚠ undtaget i sæson 7, stopper ikke: ${v}`);
+    // #9164: antal løb med mindst én etape for typen. Reglen er mindst to og stopper kørslen.
+    if (t.riderTypeGoals) lines.push(`    mål pr. ryttertype (løb): ${Object.entries(t.riderTypeGoals).map(([type, n]) => `${type} ${n}`).join(" · ")} · rute-træk ${t.realismDraw?.attempt ?? 0}`);
     for (const v of t.calendarViolations ?? []) lines.push(`    ❌ ${v}`);
   }
   for (const t of plan?.tiers ?? []) {
