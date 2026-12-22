@@ -276,7 +276,7 @@ Denne fil beskriver den nuværende praksis. Hvis release-flowet flyttes væk fra
 - `pwsh -File scripts/agent-doctor.ps1`
 - `npm run check:warnings`
 - Scriptet stopper hvis mappen ikke er en rigtig git-worktree
-- Scriptet kører backend-tests via `node --test`
+- Scriptet kører de backend-tests, ændringerne mod `origin/main` kan ramme (#9303); `-Full` kører alle. GitHub kører altid alle før merge
 - Scriptet bygger frontend hvis `frontend/node_modules` findes lokalt
 - Hvis frontend-dependencies ikke er installeret lokalt, er GitHub Actions den kanoniske build-gate
 

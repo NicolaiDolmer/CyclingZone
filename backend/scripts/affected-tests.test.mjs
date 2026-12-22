@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { affectedSources, needsFullRun, selectAffectedTests } from "./affected-tests.mjs";
 
 const SOURCES = new Map([
@@ -42,6 +44,55 @@ test("guards that scan directories run for any change, also through a helper", (
   const picked = (changed) => [...affectedSources(changed, guards)].filter((f) => f.includes(".test.")).sort();
   assert.deepEqual(picked(["backend/lib/brandNew.js"]), ["backend/lib/guard.test.js", "backend/lib/helperGuard.test.js"]);
   assert.deepEqual(picked([]), []);
+});
+
+test("chains that leave backend and come back are followed, also without file endings", () => {
+  const chain = new Map([
+    ["backend/lib/engine.js", "export const a = 1;"],
+    ["scripts/recovery.mjs", 'import "../backend/lib/engine.js";'],
+    ["backend/lib/recovery.test.js", 'import "../../scripts/recovery.mjs";'],
+    ["frontend/src/lib/causes.ts", 'import "./words";'],
+    ["frontend/src/lib/words.ts", "export const w = 1;"],
+    ["backend/lib/story.test.js", 'import "../../frontend/src/lib/causes.ts";'],
+  ]);
+  assert.ok(affectedSources(["backend/lib/engine.js"], chain).has("backend/lib/recovery.test.js"));
+  assert.ok(affectedSources(["frontend/src/lib/words.ts"], chain).has("backend/lib/story.test.js"));
+});
+
+test("a guard is found through several helpers", () => {
+  const guard = new Map([
+    ["scripts/lint.mjs", "readdirSync(dir)"],
+    ["backend/lib/helper.js", 'import "../../scripts/lint.mjs";'],
+    ["backend/lib/guard.test.js", 'import "./helper.js";'],
+  ]);
+  assert.ok(affectedSources(["backend/lib/brandNew.js"], guard).has("backend/lib/guard.test.js"));
+});
+
+test("a computed import follows the bare file name, other mentions do not", () => {
+  const computed = new Map([
+    ["backend/lib/rider.js", "export const a = 1;"],
+    ["backend/lib/form.js", 'import "./rider.js";'],
+    ["backend/lib/computed.test.js", "await import(lib('form.js').href);"],
+    ["backend/lib/literal.test.js", "await import('./other.js'); label('form.js');"],
+  ]);
+  const picked = affectedSources(["backend/lib/rider.js"], computed);
+  assert.ok(picked.has("backend/lib/computed.test.js"));
+  assert.ok(!picked.has("backend/lib/literal.test.js"));
+});
+
+test("the real repo selects the guards and chains the review found missing", () => {
+  const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+  const names = ["financeTypeConstraintGuard.test.js", "trainingRecoveryApply.integration.test.js", "nyRytterFormkurve8089.test.js"];
+  const files = names.map((name) => path.join(repoRoot, "backend", "lib", name));
+  const picked = (changed) => selectAffectedTests(files, { repoRoot, changedFiles: [changed] }).files.map((f) => path.basename(f));
+  assert.deepEqual(picked("backend/lib/dailyTrainingEngine.js"), names);
+  assert.deepEqual(picked("database/2099-01-01-new.sql"), names.slice(0, 1));
+});
+
+test("no changes runs nothing and says so", () => {
+  const result = selectAffectedTests(["x"], { repoRoot: ".", changedFiles: [] });
+  assert.deepEqual(result.files, []);
+  assert.match(result.reason, /INGEN aendringer/);
 });
 
 test("import cycles terminate", () => {
