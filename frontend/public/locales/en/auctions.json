@@ -72,6 +72,7 @@
     "filterAll": "All",
     "filterBought": "Bought ({count})",
     "filterSold": "Sold ({count})",
+    "totalsError": "Could not load the totals.",
     "emptyWon": "You haven't won any auctions yet",
     "emptySold": "You haven't sold any riders yet",
     "emptyLost": "No lost auctions in your history",

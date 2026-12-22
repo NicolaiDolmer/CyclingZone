@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auction history totals follow the list",
+        "body": "I fixed the Bought and Sold counts and amounts in auction history, so they update when you change filter, sort or page. If they cannot load, the list stays and the page shows Try again in their place."
+      },
+      "da": {
+        "title": "Tallene i auktionshistorikken følger listen",
+        "body": "Jeg har rettet tallene for Købt og Solgt og beløbene i auktionshistorikken, så de opdateres, når du skifter filter, sortering eller side. Kan de ikke hentes, bliver listen stående, og siden viser Prøv igen på deres plads."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}
