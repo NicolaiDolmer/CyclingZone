@@ -56,31 +56,39 @@ export const cutoverPoolName = (pool) => pool.label ?? `D${pool.tier} pool ${poo
 
 /**
  * Det værste udfald pr. division, mens stillingen endnu kan ændre sig: alle mulige op- og
- * nedrykkere ind, og ingen ud. `certainDepartures` er kun oplysning: så mange managerhold
- * forlader divisionen uanset resultaterne, fordi AI-holdene ikke kan fylde alle flyttepladser.
+ * nedrykkere ind, og kun de hold ud, der forlader divisionen uanset resultaterne
+ * (`certainDepartures`): når AI-holdene ikke kan fylde alle flyttepladser, må resten gå til
+ * managerhold. En række, hvis hold ikke længere står i gruppen, kan også fylde en flytteplads
+ * og tæller derfor ikke som en sikker afgang.
  *
  * @param {{ poolTree: PoolTree, teams: CutoverTeam[], standings: any[] }} input
  * @returns {TierWorstCase[]}
  */
 export function worstCaseByTier({ poolTree, teams, standings }) {
   const pools = [...poolTree.byId.values()];
-  const stats = new Map(pools.map((pool) => [pool.id, { members: 0, rows: 0, managerRows: 0 }]));
+  const stats = new Map(pools.map((pool) => [pool.id, { members: 0, rows: 0, managerRows: 0, residentRows: 0 }]));
+  /** @type {Map<string, number>} */
+  const managerPool = new Map();
   for (const team of teams) {
     const pool = team.league_division_id == null ? null : stats.get(team.league_division_id);
-    if (pool && !team.is_ai && !team.is_bank && team.retired_at == null) pool.members++;
+    if (pool && !team.is_ai && !team.is_bank && team.retired_at == null) {
+      pool.members++;
+      managerPool.set(team.id, /** @type {number} */ (team.league_division_id));
+    }
   }
   for (const row of standings) {
     const pool = stats.get(row.league_division_id);
     if (!pool) continue;
     pool.rows++;
     if (!row.team?.is_ai) pool.managerRows++;
+    if (managerPool.get(row.team_id) === row.league_division_id) pool.residentRows++;
   }
   /** @type {Map<number, TierWorstCase>} */
   const byTier = new Map([...poolTree.poolsPerTier].map(([tier, count]) =>
     [tier, { tier, seats: count * POOL_TARGET_SIZE, members: 0, arrivals: 0, worst: 0, certainDepartures: 0 }]));
   for (const pool of pools) {
     const own = byTier.get(pool.tier);
-    const { members, rows, managerRows } = /** @type {{members: number, rows: number, managerRows: number}} */ (stats.get(pool.id));
+    const { members, rows, managerRows, residentRows } = /** @type {{members: number, rows: number, managerRows: number, residentRows: number}} */ (stats.get(pool.id));
     const up = poolTree.parentOf(pool.id) == null ? 0 : PROMOTION_SLOTS;
     const down = poolTree.childrenOf(pool.id).length ? RELEGATION_SLOTS : 0;
     const managers = Math.max(members, managerRows);
@@ -89,13 +97,13 @@ export function worstCaseByTier({ poolTree, teams, standings }) {
     if (own) {
       own.members += members;
       const slots = rows > PROMOTION_SLOTS ? up + Math.min(down, rows - PROMOTION_SLOTS) : 0;
-      own.certainDepartures += Math.max(0, slots - (rows - managerRows));
+      own.certainDepartures += Math.max(0, slots - (rows - residentRows));
     }
     if (above) above.arrivals += Math.min(up, managers);
     if (below) below.arrivals += Math.min(down, managers);
   }
   return [...byTier.values()].sort((a, b) => a.tier - b.tier)
-    .map((tier) => ({ ...tier, worst: tier.members + tier.arrivals }));
+    .map((tier) => ({ ...tier, worst: tier.members + tier.arrivals - tier.certainDepartures }));
 }
 
 /**
@@ -171,8 +179,8 @@ export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumb
       worstCase = worstCaseByTier({ poolTree, teams, standings });
       const tight = worstCase.filter((tier) => tier.worst > tier.seats);
       if (tight.length) {
-        const detail = tight.map((t) => `D${t.tier}: ${t.members} managers + ${t.arrivals} possible arrivals = ${t.worst}, `
-          + `${t.seats} seats (${t.certainDepartures} certain departures not counted)`).join(" · ");
+        const detail = tight.map((t) => `D${t.tier}: ${t.members} managers + ${t.arrivals} possible arrivals - `
+          + `${t.certainDepartures} certain departures = ${t.worst}, ${t.seats} seats`).join(" · ");
         throw stop("uncertain_moves", new Error(`The worst possible result does not fit: ${detail}. Run again after the last stage`));
       }
     }
