@@ -1735,10 +1735,10 @@ Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-on
 - **Fordelingen:** fast pr. rytter og sæson, jævnt over sæsonens løbsdatoer undtagen den sidste. Planen følger rytteren ved salg, frigivelse og kontrakt.
 - **Natten:** når datoen er slut, og rytterens træning på datoen er afregnet (senest kl. 06), trækker `apply_due_rider_aging` de forfaldne point relativt og aldrig under 0, med slid og kvittering i samme transaktion. Mistede nætter indhentes. Aldrig mellem to etaper samme dag: er dagens første etape i gang, venter faldet, til dagens etaper er kørt.
 - **Slid** tilskrives, når pointet falder. Holdarbejde og lederskab planlægges ikke og får intet slid, for de falder aldrig i databasen (#9681).
-- **Træningen** sender de evner, den har læst. Er et point faldet siden, afvises hele gemningen, og feltet regnes om. Ingen kompensation: rytteren træner ud fra sit niveau den dag.
+- **Træningen:** er et point faldet for rytteren inden for den seneste time, afviser `commit_training_date_tick` gemningen. Feltet læses og regnes om, og nyt forsøg sender de læste evner med til præcis sammenligning. Uden et nyt fald er der intet ekstra kald. Ingen kompensation: rytteren træner ud fra sit niveau den dag.
 - **Næste skifte** trækker først resten af tidligere sæsoners plan, også med slukket kontakt, og et skifte med en uafsluttet plan afvises.
 - **Spilleren** ser kun `rider_aging_falls`, dvs. fald, der er sket. Planen må aldrig læses af et endpoint, en fejltekst eller et adminbillede.
-- **Kontakten off:** skiftet og træningen kalder databasen som før. Slukkes den midt i en sæson, venter resten til næste skifte.
+- **Kontakten off:** skiftet og træningen skriver som før (skiftet spørger kun ekstra, om der ligger en uafsluttet plan). Slukkes den midt i en sæson, venter resten til næste skifte.
 
 ## Program R5 · tildeling og gruppemedlemmer (#8608, ejer 23/11)
 
