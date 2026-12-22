@@ -1,6 +1,6 @@
 -- #8931: læg ungdomsgrupperne om til en ny sæson i ÉN transaktion, med gemt før-tilstand.
 --
--- ADDITIV: én ny tabel og seks nye funktioner. Migrationen flytter ingen hold og sletter intet.
+-- ADDITIV: én ny tabel og syv nye funktioner. Migrationen flytter ingen hold og sletter intet.
 -- Funktionerne kaldes kun af backend/scripts/applyYouthSeason8931.mjs, og kun med ejerens ja.
 --
 -- Kørslen står i youth_season_runs, så den kan genoptages fra en anden maskine:
@@ -35,8 +35,10 @@ ALTER TABLE public.youth_season_runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.youth_season_runs FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.youth_season_runs TO service_role;
 
--- Fælles stop: sæsonen skal være aktiv, sidste sæsons ungdomsløb kørt færdigt, og intet
--- ungdomsløb i den nye sæson må være gået i gang.
+-- Fælles stop: sæsonen skal være aktiv, tidligere sæsoners ungdomsløb kørt færdigt, og intet
+-- ungdomsløb i den nye sæson må være gået i gang. Løb i en gruppe uden hold kan aldrig køres og
+-- tæller ikke, samme regel som sæsonskiftet (backend/lib/emptyPoolPolicy.js). Ellers ville løbene i
+-- de grupper, der lukkes nu, spærre for næste sæsons omlægning.
 CREATE OR REPLACE FUNCTION public.assert_youth_groups_movable(p_season_id uuid, p_now timestamptz)
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
 BEGIN
@@ -45,7 +47,9 @@ BEGIN
     RAISE EXCEPTION 'season_not_active';
   END IF;
   IF EXISTS (SELECT 1 FROM public.races r
-      WHERE r.squad IN ('u23', 'junior') AND r.season_id <> p_season_id AND r.status <> 'completed') THEN
+      WHERE r.squad IN ('u23', 'junior') AND r.season_id <> p_season_id AND r.status <> 'completed'
+        AND (r.league_division_id IS NULL OR EXISTS (SELECT 1 FROM public.teams t
+              WHERE r.league_division_id = CASE r.squad WHEN 'u23' THEN t.u23_league_division_id ELSE t.junior_league_division_id END))) THEN
     RAISE EXCEPTION 'previous_youth_races_unfinished';
   END IF;
   IF EXISTS (SELECT 1 FROM public.races r
@@ -68,6 +72,17 @@ BEGIN
   IF p_squad IS NULL OR p_squad = 'junior' THEN PERFORM pg_catalog.pg_advisory_xact_lock(8931, 1); END IF;
   IF p_squad IS NULL OR p_squad = 'u23' THEN PERFORM pg_catalog.pg_advisory_xact_lock(8931, 2); END IF;
 END;
+$$;
+
+-- Managernes egne udtagelser hos de hold, planen flytter. Prøvekørslen viser tallet, og flytningen
+-- stopper på det, så de to aldrig kan være uenige.
+CREATE OR REPLACE FUNCTION public.count_manual_youth_entries(p_season_id uuid, p_plan jsonb)
+RETURNS integer LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT count(*)::integer
+    FROM pg_catalog.jsonb_to_recordset(p_plan->'moves') AS m(squad text, "teamId" uuid)
+    JOIN public.races r ON r.season_id = p_season_id AND r.squad = m.squad
+    JOIN public.race_entries e ON e.race_id = r.id AND e.team_id = m."teamId"
+   WHERE e.is_auto_filled IS NOT TRUE;
 $$;
 
 -- Flyt pladser og ryd de udtagelser, der hører til den gamle gruppe.
@@ -99,11 +114,7 @@ BEGIN
       OR (CASE m.squad WHEN 'u23' THEN t.u23_league_division_id ELSE t.junior_league_division_id END) IS DISTINCT FROM m."from";
   IF v_wrong > 0 THEN RAISE EXCEPTION 'seat_changed: %', v_wrong; END IF;
 
-  SELECT count(*) INTO v_manual
-    FROM pg_catalog.jsonb_to_recordset(p_moves) AS m(squad text, "teamId" uuid)
-    JOIN public.races r ON r.season_id = p_season_id AND r.squad = m.squad
-    JOIN public.race_entries e ON e.race_id = r.id AND e.team_id = m."teamId"
-   WHERE e.is_auto_filled IS NOT TRUE;
+  v_manual := public.count_manual_youth_entries(p_season_id, pg_catalog.jsonb_build_object('moves', p_moves));
   IF v_manual > 0 AND p_release_manual IS NOT TRUE THEN RAISE EXCEPTION 'manual_entries: %', v_manual; END IF;
 
   WITH gone AS (
@@ -187,11 +198,12 @@ BEGIN
           WHERE r.season_id = v_run.season_id AND r.squad = g.squad AND r.league_division_id = g."poolId");
   IF v_bad > 0 THEN RAISE EXCEPTION 'group_without_races: %', v_bad; END IF;
 
+  -- En rytter er først færdig, når kontrakten er skrevet. En halvfærdig fra en opgivet kørsel tæller ikke.
   SELECT count(*) INTO v_bad
     FROM pg_catalog.jsonb_to_recordset(v_run.plan->'groups') AS g(squad text, "teamIds" jsonb),
          pg_catalog.jsonb_array_elements_text(g."teamIds") x
    WHERE (SELECT count(*) FROM public.riders r
-           WHERE r.team_id = x::uuid AND r.squad = g.squad AND r.is_retired IS NOT TRUE AND r.pending_team_id IS NULL)
+           WHERE r.team_id = x::uuid AND r.squad = g.squad AND r.is_retired IS NOT TRUE AND r.pending_team_id IS NULL AND r.contract_end_season IS NOT NULL)
          < (v_run.plan->>'minStarters')::integer;
   IF v_bad > 0 THEN RAISE EXCEPTION 'team_cannot_start: %', v_bad; END IF;
 
@@ -244,12 +256,14 @@ $$;
 REVOKE ALL ON FUNCTION public.lock_youth_seats(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.assert_youth_groups_movable(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.assert_youth_groups_match(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.count_manual_youth_entries(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.move_youth_seats(uuid, jsonb, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.apply_youth_season_groups(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.restore_youth_season_groups(uuid, timestamptz, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.lock_youth_seats(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.assert_youth_groups_movable(uuid, timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.assert_youth_groups_match(jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.count_manual_youth_entries(uuid, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.move_youth_seats(uuid, jsonb, boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.apply_youth_season_groups(uuid, timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.restore_youth_season_groups(uuid, timestamptz, boolean) TO service_role;

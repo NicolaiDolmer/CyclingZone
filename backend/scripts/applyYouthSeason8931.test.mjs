@@ -90,6 +90,7 @@ test("det, der skal stoppe kørslen, stopper den uden at flytte et eneste hold",
     ["et hold uden for planen har fået en plads", `UPDATE public.teams SET u23_league_division_id=105 WHERE id='${team(6)}'`, /groups_differ_from_plan/],
     ["en manager har selv udtaget", `UPDATE public.race_entries SET is_auto_filled=false WHERE rider_id='${junior(2, 1)}'`, /manual_entries/],
     ["et hold kan ikke længere starte", `UPDATE public.riders SET is_retired=true WHERE id='${junior(1, 2)}'`, /team_cannot_start/],
+    ["en rytter er kun halvt færdig", `UPDATE public.riders SET contract_end_season=NULL WHERE id='${junior(1, 2)}'`, /team_cannot_start/],
     ["en valgt gruppe har ingen løb", `DELETE FROM public.races WHERE id='${RACE.e}'`, /group_without_races: 1/],
     ["gruppen er lukket af en anden", `UPDATE public.league_divisions SET retired_at='${NOW}' WHERE id=103`, /closed_group_changed/],
   ];
@@ -98,7 +99,7 @@ test("det, der skal stoppe kørslen, stopper den uden at flytte et eneste hold",
     const supabase = client(db);
     await start(supabase);
     await db.query("UPDATE public.youth_season_runs SET status='riders'");
-    await db.query("INSERT INTO public.riders(id,team_id,squad,firstname,lastname,is_retired) VALUES ($1,$3,'junior','x','y',false),($2,$3,'junior','x','z',false)", [NEW, NEW2, team(8)]);
+    await db.query("INSERT INTO public.riders(id,team_id,squad,firstname,lastname,is_retired,contract_end_season) VALUES ($1,$3,'junior','x','y',false,8),($2,$3,'junior','x','z',false,8)", [NEW, NEW2, team(8)]);
     await db.exec(change);
     const before = await layout(db);
     await assert.rejects(go(supabase), error, name);

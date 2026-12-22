@@ -1,7 +1,7 @@
 # Ungdomsgrupper til en ny sæson (#8931)
 
 Lægger junior- og U23-grupperne om efter sæsonskiftet. Reglerne står i `docs/YOUTH_RULES.md` §2.3.
-Alt, der skriver, kræver ejerens ja. Al kode, der ændrer en ungdomsplads, tager først `lock_youth_seats()`. Kommandoerne køres fra repoets rod gennem
+Alt, der skriver, kræver ejerens ja. Kørslen tager først `lock_youth_seats()`, og det skal ny kode, der ændrer en ungdomsplads, også. Tre ældre veje gør det ikke endnu: `comebackService.js`, `teamProfileEngine.js` og `replace_retired_ai_youth_group`. Derfor tælles pladserne efter kørslen (se nedenfor). Kommandoerne køres fra repoets rod gennem
 `infisical run --env=prod --silent -- node backend/scripts/applyYouthSeason8931.mjs`.
 
 ## Før
@@ -16,7 +16,7 @@ Alt, der skriver, kræver ejerens ja. Al kode, der ændrer en ungdomsplads, tage
 
 | Trin | Kommando | Hvad der skal ses |
 |---|---|---|
-| Prøvekørsel | uden argumenter | 24 hold, og alle 24 kan starte, i hver gruppe. En kode på 12 tegn nederst |
+| Prøvekørsel | uden argumenter | 24 hold, og alle 24 kan starte, i hver gruppe. Ingen linje med `STOP`. En kode på 12 tegn nederst |
 | Ejerens ja | vis ham grupperne, antallet af managerhold, der mister pladsen (for få ryttere og "kun træning" hver for sig), og antallet af nye ryttere pr. trup | ja til netop den kode |
 | Skriv | `--apply --owner-go --approve=<kode>` | "Talt efter" viser det samme som prøvekørslen |
 
@@ -24,16 +24,33 @@ Før skiftet viser prøvekørslen antallet både med de kontrakter, der står nu
 
 Lav prøvekørslen til ejeren, når skiftet er helt færdigt. Regn den om, hvis noget i skiftet er kørt igen. Managernes valg af "Train only" læses i samme øjeblik, så den, der har skiftet tilbage til løb inden da, beholder pladsen.
 
+Prøvekørslen efter skiftet spørger databasen om det samme, som omlægningen stopper for. Et stop vises altså, før ejeren bliver spurgt, og der gives ingen kode.
+
 Har tallene ændret sig siden ejerens ja, stopper kørslen, før den skriver. Kør prøvekørslen igen, og få et nyt ja.
+
+## Tæl efter
+
+Kør dette (kun læsning) lige efter kørslen og igen før første ungdomsløb. Hver åben gruppe skal have 24 hold, og hver lukket 0:
+
+```sql
+SELECT d.squad, d.id, d.retired_at IS NOT NULL AS lukket, count(t.id) AS hold
+  FROM league_divisions d
+  LEFT JOIN teams t ON d.id = CASE d.squad WHEN 'u23' THEN t.u23_league_division_id ELSE t.junior_league_division_id END
+ WHERE d.squad IN ('u23', 'junior') GROUP BY 1, 2, 3 ORDER BY 1, 2;
+```
 
 ## Hvis noget går galt
 
 | Situation | Gør dette |
 |---|---|
-| Afbrudt undervejs | `--resume --owner-go`. Den kan køres fra en anden maskine |
+| Afbrudt undervejs | `--resume --owner-go`. Den kan køres fra en anden maskine. Den bruger den gemte plan og opdager ikke, at en manager imens er skiftet til "Kun træning". Er der gået timer: opgiv, og lav en ny plan |
+| `previous_youth_races_unfinished` | Et ungdomsløb i en tidligere sæson er ikke kørt færdigt, og dets gruppe har hold. Kør løbet færdigt, og lav en ny prøvekørsel. Løb i grupper uden hold tæller ikke |
+| `youth_season_started` | Første ungdomsløb er begyndt. Grupperne kan ikke længere lægges om eller tilbage i denne sæson |
+| `season_not_active` | Sæsonskiftet er ikke færdigt |
 | `manual_entries` | En manager har selv udtaget i en gruppe, holdet forlader. Vis ejeren antallet. Kun med hans ja: opgiv, og kør igen med `--release-manual` |
 | `group_without_races` eller "har ingen løb i sæsonen" | En valgt gruppe mangler sin kalender. Intet er flyttet. Vis ejeren det; kalenderen kan ikke skrives efter skiftet |
 | `seat_changed`, `groups_differ_from_plan`, `team_cannot_start` eller hold, der ikke kan starte | Intet er flyttet. `--abandon --owner-go`, og begynd forfra med en ny prøvekørsel |
+| Kørslen er opgivet, mens rytterne blev skrevet | De nye ryttere bliver på computerholdene. De halvfærdige har ingen kontrakt, tælles aldrig med som startklare og udtages ikke. En ny kørsel laver nye. Oprydning kræver ejerens ja |
 | Grupperne skal tilbage | `--restore --owner-go` før første ungdomsløb. Pladser, udtagelser og lukkede grupper bliver præcis som før. De nye ryttere bliver på computerholdene |
 | `groups_differ_from_plan` ved `--restore` | En plads er givet eller byttet siden omlægningen, fx med "Deltag". Intet er rørt. Hold derfor "Deltag" slukket, så længe grupperne skal kunne lægges tilbage |
 

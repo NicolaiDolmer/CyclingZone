@@ -60,8 +60,8 @@ export async function seed(db) {
     await db.query("INSERT INTO public.teams(id,name,is_ai,league_division_id,junior_league_division_id,u23_league_division_id) VALUES ($1,$2,$3,100,$4,$5)",
       [team(t), `Hold ${t}`, t > 6, seatOf(SEATS, t), seatOf(U23, t)]);
   }
-  const rider = (riderId, teamId, squad) => db.query(`INSERT INTO public.riders(id,team_id,squad,is_academy,firstname,lastname,birthdate,is_retired)
-    VALUES ($1,$2,$3,$4,'Test',$5,'2008-01-03',false)`, [riderId, teamId, squad, squad !== "senior", riderId.slice(-4)]);
+  const rider = (riderId, teamId, squad) => db.query(`INSERT INTO public.riders(id,team_id,squad,is_academy,firstname,lastname,birthdate,is_retired,contract_end_season)
+    VALUES ($1,$2,$3,$4,'Test',$5,'2008-01-03',false,8)`, [riderId, teamId, squad, squad !== "senior", riderId.slice(-4)]);
   for (let t = 1; t <= 7; t += 1) for (const i of [1, 2]) {
     await rider(junior(t, i), team(t), "junior");
     if (t <= 4) await rider(u23(t, i), team(t), "u23");

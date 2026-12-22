@@ -16,7 +16,7 @@ async function withWorld(t, run) {
   const db = await openServer(t, port, { now: NOW });
   await migrate(db);
   await seed(db);
-  await db.query("INSERT INTO public.riders(id,team_id,squad,firstname,lastname,is_retired) SELECT gen_random_uuid(),$1,'junior','x',n::text,false FROM generate_series(1,2) n", [team(8)]);
+  await db.query("INSERT INTO public.riders(id,team_id,squad,firstname,lastname,is_retired,contract_end_season) SELECT gen_random_uuid(),$1,'junior','x',n::text,false,8 FROM generate_series(1,2) n", [team(8)]);
   const a = await db.connect(), b = await db.connect();
   const waiting = async () => {
     for (let i = 0; i < 100; i += 1) {
