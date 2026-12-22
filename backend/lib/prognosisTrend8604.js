@@ -21,6 +21,8 @@
 //     datoer, også den del af den igangværende sæson, der allerede er gået. Spillets år er
 //     en sæson, og alderen tælles i sæsonens fremdrift, aldrig i hele års-trin. Derfor
 //     intet hop på en fødselsdag eller ved skiftet.
+//   - Gradvis aldring (#8531, #8810): sæsonens eget fald sker gennem sæsonen. De gåede dages del
+//     står allerede i evnerne, så kun resten trækkes, og intet trækkes på forhånd.
 //   - ÉN beregning giver alle otte typer og det store tal (ejer 17/12, #9230). Det store tal
 //     er altid den højeste type; det regnes aldrig for sig.
 //   - Prognosen er toppen, før faldet: hver types bedste rating i simuleringen. Aldringen trækker
@@ -190,7 +192,8 @@ const paceTotal = (pace) => Object.values(pace ?? {}).reduce((s, v) => s + (isNu
  * potentialEstimateWriter: expectedTopRating). Her findes det potentiale på motorens skala,
  * der giver netop den top, ved halvering: toppen stiger med potentialet. Deterministisk.
  * null uden skøn eller uden evner: så bruges laveste potentiale (aldrig det skjulte).
- *   rider  { id, abilities, seasonAge, primaryType, secondaryType }
+ *   rider  { id, abilities, seasonAge, primaryType, secondaryType, seasonProgress, gradualAging },
+ *          de to sidste som i skønnet (seasonCourse8810.ts)
  */
 export function priorPotentialFromEstimate(rider, estimate, params) {
   if (!params || !isNum(estimate) || !rider?.abilities || !isNum(rider.seasonAge)) return null;
@@ -200,6 +203,7 @@ export function priorPotentialFromEstimate(rider, estimate, params) {
   const input = {
     id: rider.id, abilities: rider.abilities, age: rider.seasonAge,
     primaryType: rider.primaryType ?? null, secondaryType: rider.secondaryType ?? null,
+    seasonProgress: rider.seasonProgress ?? 0, gradualAging: rider.gradualAging === true,
   };
   const topAt = (potentiale) => expectedTopRating({ ...input, potentiale }, params);
   // Samme bund som det viste skøn (potentialEstimateWriter.js).
@@ -455,10 +459,11 @@ export function declineStartNewAge(primaryType, cfg) {
 
 /**
  * Rytterens fremtid dato for dato med farten `pace` (XP pr. dato, renset for alder).
- *   rider  { abilities, bars, primaryType, secondaryType, seasonAge, seasonProgress }
+ *   rider  { abilities, bars, primaryType, secondaryType, seasonAge, seasonProgress, gradualAging }
  *   drift  { normal, carryPerDate }: farten glider mod `normal`; null = uændret fart
  * `seasonProgress` (0-1) er, hvor langt den igangværende sæson er: den del af skiftets fald,
  * der hører til de gåede dage, er allerede trukket fra, så tallet ikke hopper ved skiftet.
+ * Med `gradualAging` er det sæsonens eget fald, der er i gang, og de gåede dages del er sket.
  * Returnerer hver types serie og toppen (byType), den højeste types serie (ratings) og
  * horisonten, eller null. Deterministisk.
  */
@@ -504,9 +509,13 @@ export function simulateTrend(rider, pace, params, career = TREND_CAREER, drift 
       state[ability] = Math.max(0, state[ability] - drop * share);
     }
   };
+  // Faldet, der fordeles over sæsonen ved alderen `age`: sæsonens eget med gradvis aldring, ellers
+  // det kommende skiftes.
+  const gradual = rider.gradualAging === true && age0 >= declineSeasonAge;
+  const dropsDuring = (age) => seasonDrops(gradual ? age : age + 1);
   // Den del af sæsonens fald, der hører til de dage, der allerede er gået.
-  const firstSeasonDrops = seasonDrops(age0 + 1);
-  applyDrops(firstSeasonDrops, progress);
+  const firstSeasonDrops = dropsDuring(age0);
+  if (!gradual) applyDrops(firstSeasonDrops, progress);
 
   const normal = drift?.normal ?? null;
   const entries = [...new Set([...Object.keys(pace ?? {}), ...Object.keys(normal ?? {})])]
@@ -539,7 +548,7 @@ export function simulateTrend(rider, pace, params, career = TREND_CAREER, drift 
   for (let age = age0; age <= lastAge; age++) {
     const dates = age === age0 ? Math.round((1 - progress) * perSeason) : perSeason;
     const shares = entries.map((entry) => ({ ...entry, share: shareFor(entry.ability, age, params) }));
-    const drops = age === age0 ? firstSeasonDrops : seasonDrops(age + 1);
+    const drops = age === age0 ? firstSeasonDrops : dropsDuring(age);
     for (let d = 0; d < dates; d++) {
       const carried = normal ? carriedShare(drift.carryPerDate, ratings.length - 1) : 1;
       for (const { ability, base, extra, share } of shares) {
@@ -585,14 +594,14 @@ export function prognosisPoints(sim) {
  * Returnerer { value, types, horizon, learning, careerDates, ownDates } eller null.
  */
 export function computeTrendPrognosis({
-  rider, dates = [], teamId, factor = 1, persistence = DEFAULT_PERSISTENCE, today, seasonAge, seasonProgress,
+  rider, dates = [], teamId, factor = 1, persistence = DEFAULT_PERSISTENCE, today, seasonAge, seasonProgress, gradualAging = false,
 }, params, career = TREND_CAREER) {
   if (!rider || !params || !isNum(seasonAge)) return null;
   const own = dates.length ? trendPace(dates, { today, params }) : null;
   const normal = standardPriorPace(rider, params, factor);
   const pace = blendPace(own, normal, dates.length, priorDatesAt(persistence, seasonAge));
   const drift = normal ? { normal, carryPerDate: persistence.carryPerDate } : null;
-  const sim = simulateTrend({ ...rider, seasonAge, seasonProgress }, pace ?? {}, params, career, drift);
+  const sim = simulateTrend({ ...rider, seasonAge, seasonProgress, gradualAging }, pace ?? {}, params, career, drift);
   const points = prognosisPoints(sim);
   if (!points) return null;
   const types = {};
