@@ -159,7 +159,9 @@ class Rehearsal {
     const settings = { listen_addresses: '127.0.0.1', port: 5432, max_connections: 160, shared_buffers: '2GB', effective_cache_size: '6GB',
       work_mem: '12MB', maintenance_work_mem: '512MB', random_page_cost: '1.1', jit: 'off', max_parallel_workers_per_gather: 1,
       fsync: 'off', full_page_writes: 'off', max_wal_size: '4GB', timezone: 'UTC', log_statement: 'none',
-      shared_preload_libraries: 'pg_stat_statements' };
+      shared_preload_libraries: 'pg_stat_statements',
+      // Off until the real names are gone: it samples values into the statistics, and can keep old rows alive.
+      autovacuum: this.dumpMounted ? 'off' : 'on' };
     this.must(this.docker(['run', '--detach', '--name', NAMES.pg, '--network', 'none', '--log-driver', 'none', '--cap-drop', 'ALL',
       '--security-opt', 'no-new-privileges', '--shm-size', '1g', '--user', this.user, ...clock,
       '--volume', `${this.dirs.pg}:/data`, '--volume', `${this.dirs.clock}:/clock:ro`,

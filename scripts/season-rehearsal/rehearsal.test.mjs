@@ -118,6 +118,7 @@ test('every container has no log, and all but the positive control share the clo
   assert.equal(starts.length, 5);
   for (const start of starts) assert.match(start, /'--log-driver',\s+'none'/);
   assert.equal([...source.matchAll(/network: 'bridge'/g)].length, 1);
+  assert.match(source, /autovacuum: this\.dumpMounted \? 'off' : 'on'/);
   assert.doesNotMatch(source, /'--publish'|'-p'|network: 'host'|--privileged/);
 });
 
