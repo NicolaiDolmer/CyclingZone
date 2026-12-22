@@ -11,13 +11,14 @@ import AcademyScoutingPrognosis from "../AcademyScoutingPrognosis";
 //     og en one-line read, INGEN verdict-label (design-SSOT).
 // Rå potentiale/ability_caps findes ALDRIG i klienten (#1162).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SearchIcon, CheckIcon } from "../../ui";
 import { getSession } from "../../../lib/supabase";
 import { apiFetch } from "../../../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 import { statPlateStyle } from "../../../lib/statColor";
 import { useScoutCountdown, scoutReadyClock } from "../../../lib/scoutCountdown";
+import { SHARED_KEYS, sharedRequestCache } from "../../../lib/sharedRequestCache.js";
 import PotentialEstimate, { CertaintyMeter, PotentialLabel, PrognosisValue } from "../PotentialEstimate";
 import { isUntrainedPrognosis, isYearPrognosis, potentialViewOf, prognosisLabelKey, prognosisTitleKey, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
 import I18nReadyGate from "../../I18nReadyGate";
@@ -25,6 +26,8 @@ import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import { SENTENCE_CASE } from "../../ui/sentenceCase.ts"; // #8816
 
 const API = import.meta.env.VITE_API_URL;
+// Hvor ofte en klar opgave hentes igen, hvis serveren endnu ikke har skrevet den.
+const DUE_RETRY_MS = 30_000;
 
 // Samme spektrum-orden som Overblik-radarens akser (flade spurtere → klatrere).
 const TYPE_ORDER = [
@@ -422,7 +425,7 @@ export default function RiderScoutingTab({ rider, scouting }) {
   const {
     maxLevel, scout, scoutingId, slots, levels,
     scoutSystemEnabled, jobCapacity, jobActiveCount, jobConfig, pendingFor, ownRidersLearnOnly = false,
-    adoptReport,
+    adoptReport, refresh,
   } = scouting;
   // Scout-niveauet kan også stige via hero'ens scout-knap (useScouting er delt
   // side-state) — genindlæs rapporten når niveauet ændrer sig, uanset hvor der
@@ -461,6 +464,28 @@ export default function RiderScoutingTab({ rider, scouting }) {
 
   useEffect(() => { setReport(null); load(); }, [load]);
   useEffect(() => { if (hookLevel > 0) load(); }, [hookLevel, load]);
+
+  // #9568: på øverste niveau ændrer et nyt kig intet niveau. Serveren skriver kigget, når
+  // holdets tilstand hentes efter klar-tidspunktet: hent den, og hent derefter rapporten,
+  // når opgaven er væk.
+  const jobDue = Boolean(pending) && pendingCountdown?.state === "due";
+  useEffect(() => {
+    if (!jobDue) return undefined;
+    const fetchState = () => {
+      sharedRequestCache.invalidate(SHARED_KEYS.scoutingMe);
+      refresh?.();
+    };
+    fetchState();
+    const retry = setInterval(fetchState, DUE_RETRY_MS);
+    return () => clearInterval(retry);
+  }, [jobDue, refresh]);
+
+  const hasPending = Boolean(pending);
+  const hadPending = useRef(false);
+  useEffect(() => {
+    if (hadPending.current && !hasPending) load();
+    hadPending.current = hasPending;
+  }, [hasPending, load]);
 
   const estimateView = potentialViewOf(report);
   const level = report?.level ?? report?.looks ?? 0;
