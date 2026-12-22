@@ -1680,7 +1680,10 @@
       "sprint": "Intermediate sprint",
       "category": "cat. {cat}",
       "points": "{count} pts",
-      "bonus": "+{count}s"
+      "climbCategory": "category {cat}",
+      "sprintPoints": "{count, plural, one {{count} point} other {{count} points}}",
+      "komPoints": "{count, plural, one {{count} mountain point} other {{count} mountain points}}",
+      "bonusSeconds": "{count, plural, one {{count} second} other {{count} seconds}}"
     },
     "classification": {
       "gc": "Overall (GC)",

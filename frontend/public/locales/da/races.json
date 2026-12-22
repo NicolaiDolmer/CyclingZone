@@ -1677,10 +1677,13 @@
     "passages": {
       "title": "Mellemresultater",
       "kom": "Bjergspurt",
-      "sprint": "Mellemsprint",
+      "sprint": "Indlagt spurt",
       "category": "kat. {cat}",
       "points": "{count} point",
-      "bonus": "+{count}s"
+      "climbCategory": "kategori {cat}",
+      "sprintPoints": "{count} point",
+      "komPoints": "{count} bjergpoint",
+      "bonusSeconds": "{count, plural, one {{count} sekund} other {{count} sekunder}}"
     },
     "classification": {
       "gc": "Samlet (GC)",

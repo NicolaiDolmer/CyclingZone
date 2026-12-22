@@ -1,0 +1,36 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season",
+      "area": "races",
+      "en": {
+        "title": "The points chart on the Season page is readable again",
+        "body": "Your team's points chart now shows the first and latest race under the line, and the page fits your phone."
+      },
+      "da": {
+        "title": "Pointgrafen på sæsonsiden kan læses igen",
+        "body": "Grafen over dit holds point viser nu det første og det seneste løb under linjen, og siden passer på din telefon."
+      },
+      "refs": [9461]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race page",
+      "area": "races",
+      "en": {
+        "title": "Clearer results for sprints and climbs",
+        "body": "Points and bonus seconds are now written out in full, and climbs show their name and category."
+      },
+      "da": {
+        "title": "Tydeligere resultater for spurter og stigninger",
+        "body": "Point og bonussekunder er nu skrevet helt ud, og stigninger vises med navn og kategori."
+      },
+      "refs": [7860]
+    }
+  ]
+}
