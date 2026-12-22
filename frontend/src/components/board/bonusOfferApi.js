@@ -15,7 +15,7 @@ const API = import.meta.env.VITE_API_URL;
 /**
  * @param {"accept"|"decline"} action
  * @param {string} offerId  board_consequences.id for lag 6-rækken
- * @returns {Promise<{ ok: boolean, data: object|null }>} `ok:false` uden at kaste,
+ * @returns {Promise<{ ok: boolean, data: Record<string, any>|null }>} `ok:false` uden at kaste,
  *          så kalderen selv bestemmer fejl-visningen (BoardPage logger, Boardroom
  *          viser en linje i striben).
  */
