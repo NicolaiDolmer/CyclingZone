@@ -10,6 +10,9 @@ test("Modal bygger paa React Aria-vinduet (#8737) og ligger paa z-modal", () => 
   assert.match(src, /WindowShell/);
   assert.match(src, /z-modal/);
   assert.match(src, /aria-modal="true"/);
+  // Uden reglen i index.css står en lys stribe, hvor rullepanelet var.
+  assert.match(src, /data-cz-window/);
+  assert.match(readFileSync(new URL("../../index.css", import.meta.url), "utf8"), /html:has\(\[data-cz-window\]\) \{ scrollbar-gutter: auto !important; \}/);
 });
 
 test("Modal lukker paa backdrop-klik og returnerer null naar lukket", () => {

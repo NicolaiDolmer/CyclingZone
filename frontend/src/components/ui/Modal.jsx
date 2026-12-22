@@ -85,6 +85,7 @@ export default function Modal({
           {...panelProps}
           as="section"
           aria-modal="true"
+          data-cz-window=""
           title={title}
           titleId={headingId}
           titleClassName={titleClassName}
