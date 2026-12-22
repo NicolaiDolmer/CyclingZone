@@ -73,6 +73,23 @@ test("hold med Train only spredes og tælles for sig, også når de sidder samle
   assert.deepEqual(plan.groups.map((g) => g.starters), [24, 24, 24, 24]);
 });
 
+test("to grupper får aldrig mere end ét holds forskel af samme slags, heller ikke hen over en omgang", () => {
+  // 3 + 2 hold af hver sin slags: frem og tilbage (0 1 2 3 3 2 1 0) ville lægge begge i sidste gruppe.
+  const teams = [...many(5, "m", (i) => ({ trainOnly: i >= 3 })), ...many(7, "c", () => ({ isAi: true, riders: 7 }))];
+  const groups = balanceYouthGroups({ teams, strengths: new Map(), groupCount: 4, minStarters: 6 });
+  assert.deepEqual(groups.map((g) => g.trainOnly).sort(), [0, 0, 1, 1]);
+  assert.deepEqual(groups.map((g) => g.teamIds.length), [3, 3, 3, 3]);
+});
+
+test("før-tallet for Train only tæller kun hold, der har ryttere nok", () => {
+  const s = state({
+    teams: [teamRow("nok"), teamRow("for-faa"), teamRow("koerer")], trainOnly: new Set(["nok|junior", "for-faa|junior"]),
+    riders: [...riders("nok", 6), ...riders("for-faa", 5), ...riders("koerer", 6)], pools: [...pools, ...pools.map((p) => ({ ...p, id: p.id - 10, squad: "u23" as const }))],
+  });
+  const [first] = planYouthSeason(s).before.junior.groups;
+  assert.deepEqual([first.teams, first.starters, first.trainOnly], [3, 2, 1]);
+});
+
 test("planen: 4 fulde grupper i de eksisterende gruppenumre, resten lukkes, og ulovlige pladser frigives", () => {
   const teams = [...many(7, "m", (i) => ({ poolId: 26 + (i % 6) })), ...many(60, "u", (i) => ({ poolId: 26 + (i % 6), riders: 0 })), ...many(100, "c", (i) => ({ isAi: true, riders: 0, fillable: 7, poolId: i < 40 ? 26 + (i % 6) : null }))];
   const plan = buildYouthSeasonPlan({ squad: "junior", pools, teams, strengths: new Map(), ineligibleSeats: [{ id: "parkeret", poolId: 30 }], ...rules });

@@ -144,7 +144,7 @@ export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, 
   }
   return members.map((list, index) => ({
     index, teamIds: list.map((t) => t.id).sort(), strength: sum(list), managers: list.filter((t) => !t.isAi).length,
-    starters: list.filter(starts).length, trainOnly: list.filter((t) => t.trainOnly).length, unknown: list.filter((t) => strengths.get(t.id) == null).length,
+    starters: list.filter(starts).length, trainOnly: list.filter((t) => t.trainOnly && starts(t)).length, unknown: list.filter((t) => strengths.get(t.id) == null).length,
   }));
 }
 
