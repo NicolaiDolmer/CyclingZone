@@ -41,9 +41,10 @@ export const CONTROLS = Object.freeze({
   // The new calendar
   H01: `SELECT 3 - count(*) FROM (SELECT COALESCE(r.squad, 'senior') FROM races r JOIN race_stage_schedule s ON s.race_id = r.id WHERE r.season_id = '${S7}' GROUP BY 1
       HAVING min(${LOCAL_DAY}) >= TIMESTAMP '2026-12-28 11:00' AND max(${LOCAL_DAY}) < TIMESTAMP '2027-01-24 00:00') x`,
-  H02: `SELECT count(*) FROM league_divisions d WHERE COALESCE(d.squad, 'senior') = 'senior' AND d.retired_at IS NULL
-      AND EXISTS (SELECT 1 FROM teams t WHERE t.league_division_id = d.id AND NOT t.is_ai)
-      AND NOT EXISTS (SELECT 1 FROM races r WHERE r.league_division_id = d.id AND r.season_id = '${S7}')`,
+  // A group with players, in any squad, must have races with stages.
+  H02: `SELECT count(*) FROM league_divisions d WHERE d.retired_at IS NULL
+      AND EXISTS (SELECT 1 FROM teams t WHERE d.id IN (t.league_division_id, t.u23_league_division_id, t.junior_league_division_id) AND NOT t.is_ai)
+      AND NOT EXISTS (SELECT 1 FROM races r JOIN race_stage_schedule s ON s.race_id = r.id WHERE r.league_division_id = d.id AND r.season_id = '${S7}')`,
   H03: `SELECT count(*) FROM (SELECT 1 FROM races r JOIN race_stage_schedule s ON s.race_id = r.id WHERE r.season_id = '${S7}'
       GROUP BY r.league_division_id, ${LOCAL_DAY}::date HAVING count(DISTINCT s.game_day) > 5) x`,
   // Pay and value
@@ -68,6 +69,8 @@ export const PLANTS = Object.freeze({
   D02: `UPDATE riders SET is_retired = true WHERE id = (SELECT id FROM riders WHERE team_id IS NOT NULL AND NOT is_retired LIMIT 1)`,
   I01: `UPDATE riders SET salary = salary + 1 WHERE id = (SELECT r.id FROM riders r JOIN rehearsal.riders_before b ON b.id = r.id JOIN teams t ON t.id = r.team_id
       WHERE NOT t.is_ai AND r.team_id = b.team_id AND r.contract_end_season = b.contract_end_season AND r.salary IS NOT NULL LIMIT 1)`,
+  H02: `DELETE FROM race_stage_schedule s USING races r WHERE r.id = s.race_id AND r.season_id = '${S7}' AND r.league_division_id =
+      (SELECT junior_league_division_id FROM teams WHERE NOT is_ai AND junior_league_division_id IS NOT NULL LIMIT 1)`,
   K01: `UPDATE rider_condition SET injured_until = DATE '2027-01-10' WHERE rider_id = (SELECT c.rider_id FROM rider_condition c JOIN riders r ON r.id = c.rider_id WHERE NOT r.is_retired LIMIT 1)`,
   K06: `UPDATE teams SET balance = balance + 1 WHERE id = (SELECT id FROM teams WHERE NOT is_ai LIMIT 1)`,
 });

@@ -82,7 +82,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `D01`-`D03` | Udløbne kontrakter på hold; pensionerede på hold; ryttere, der mistede deres hold med gyldig kontrakt |
 | `E01`, `F01`, `F02` | Trupper over 60; forældede auktioner; salg af ryttere, holdet ikke har |
 | `G01`-`G04` | Bestyrelse: gamle mandater åbne; to nye mandater; konsekvens uden udløb; to konsekvenser |
-| `H01`-`H03` | Kalender: datoer og tider; grupper uden løb; over 5 løbsdage på en dato |
+| `H01`-`H03` | Kalender: datoer og tider; grupper (senior, U23 og junior) uden etaper; over 5 løbsdage på en dato |
 | `H05`-`H07` | Kalenderen blev bygget: senior, U23, junior |
 | `I01`, `I02` | Løn ændret uden ny kontrakt; markedsværdi ændret |
 | `K01`-`K05` | Skader tilbage; træthed, form og skader er ikke reglen brugt præcis én gang; manglende træningsplaner |
