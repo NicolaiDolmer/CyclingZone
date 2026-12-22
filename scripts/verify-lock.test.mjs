@@ -43,6 +43,7 @@ const baseEnv = { ...process.env };
 delete baseEnv.CZ_VERIFY_LOCK_TEST_FAIL_DELETES;
 delete baseEnv.CZ_VERIFY_SLOT_DIR;
 delete baseEnv.CZ_VERIFY_LOCK_HELD_SLOT;
+delete baseEnv.CZ_VERIFY_LANE;
 baseEnv.CZ_VERIFY_RUNTIME = 'claude';
 
 let work;
@@ -665,9 +666,14 @@ test("den lette plads er een ekstra plads, og kun med ledig hukommelse", { skip:
   assert.deepEqual(laneOf(8), { status: 0, lane: "lane-slots" });
   // Kun een ad gangen: et levende slot i den lette mappe holder den naeste ude.
   writeFileSync(join(work, "lane-slots-light", `slot-20260101T000000000-${process.pid}-aaaaaaaa.json`),
-    JSON.stringify({ pid: process.pid, acquiredAt: new Date().toISOString(), label: "holder", runtime: "claude" }));
+    JSON.stringify({ pid: process.pid, acquiredAt: "2026-01-01T00:00:00Z", label: "holder", runtime: "claude" }));
   assert.equal(laneOf(8, ["-Light"]).status, 75);
   assert.deepEqual(laneOf(8), { status: 0, lane: "lane-slots" }, "de tunge pladser er uroerte");
+  // Falder hukommelsen, mens koerslen venter, skifter den til den almindelige koe.
+  assert.deepEqual(laneOf("8;8;5", ["-Light"]), { status: 0, lane: "lane-slots" }, "faldet i hukommelse flytter ventende");
+  const left = (dir) => readdirSync(join(work, dir)).filter((file) => file.endsWith(".json"));
+  assert.equal(left("lane-slots-light").length, 1, "kun holderen er tilbage i den lette mappe");
+  assert.deepEqual(left("lane-slots"), []);
 });
 
 test("status exposes waiting jobs and their admission reason", { skip: !hasPwsh }, () => {
