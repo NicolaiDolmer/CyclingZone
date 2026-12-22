@@ -541,8 +541,12 @@ frem til S4-cutoveren 27.-28/9 — samme cutover-vindue som sæson-rækken ovenf
 
 **Sæsonafgrænset ekstrapulje (#9307).** Ved smart signup arver den nye seniorpulje
 de hele, endnu ikke startede løb fra en ordinær pulje i samme division. Datoer og
-etapeprofiler bevares. Løbsdagsindeks forskydes til den nye puljes resterende akse,
-inklusive ubrugte pladser, og målet skal stemme med de ordinære puljer. En afviklet
+etapeprofiler bevares. **Løbsdagsnumrene bevares også (#9700):** puljen fortsætter på
+sæsonens egne numre, så samme dato har samme numre i alle puljer. Den må aldrig tælle
+forfra fra 0. Kvitteringer for træning og kørte løb har nøglen (rytter, sæson, løbsdag),
+så en rytter købt fra en anden pulje ellers allerede har brugt numrene og ikke kan træne.
+Aksen skal slutte på samme løbsdag som de ordinære puljer; det tjekkes både i
+`assertOverflowCalendarFits` og i databasens `smart_signup`. En afviklet
 etape eller en allerede startet etaperække kopieres ikke. Løbene publiceres i samme
 transaktion som puljen og holdene.
 
