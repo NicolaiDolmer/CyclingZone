@@ -124,6 +124,22 @@ test('migration, enkeltmerge, -DryRun og -NoSharedCheck bruger altid kontrol pr.
   }
 });
 
+test('det rigtige kald: argumenter, sidste linje som svar, og intet svar ved fejl', () => {
+  const call = (body) => {
+    const res = spawnSync('pwsh', ['-NoProfile', '-Command', `
+      Set-StrictMode -Version Latest; $ErrorActionPreference='Stop'; $Repo='fixture/repo'; $script:batchShas=@('s1','s2');
+      $ast=[Management.Automation.Language.Parser]::ParseFile('${queue}',[ref]$null,[ref]$null);
+      $fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-TrainCheck'},$true);
+      Invoke-Expression ($fn.Extent.Text.Replace('$PSScriptRoot',"'scripts'"));
+      function node { Write-Host "ARGS=$(($args | Select-Object -Skip 1) -join ' ')"; ${body} }
+      $r=Invoke-TrainCheck 'shadow' @('--current','groen');
+      Write-Host "SVAR=$(if($null -eq $r){'intet'}else{$r.line})"`], { encoding: 'utf8' });
+    return res.stdout.split(/\r?\n/).filter(Boolean);
+  };
+  assert.deepEqual(call(`$global:LASTEXITCODE=0; 'stoej'; '{"line":"ok"}'`), ['ARGS=shadow --repo fixture/repo --shas s1,s2 --current groen', 'SVAR=ok']);
+  for (const bad of [`$global:LASTEXITCODE=1; '{"line":"ok"}'`, `$global:LASTEXITCODE=0; '<html>'`, '$global:LASTEXITCODE=0;', "throw 'mangler'"]) assert.equal(call(bad).at(-1), 'SVAR=intet', bad);
+});
+
 test('koeens afgoerelse laeser aldrig skyggens svar', () => {
   assert.match(source, /\n {2}try \{ Invoke-SharedTrainCi \} catch \{\}\n {2}\$ciOk = Wait-BatchCi\n {2}try \{ Write-TrainCheckShadow \$ciOk \} catch \{\}\n {2}if \(-not \$ciOk\) \{/);
   assert.equal(source.match(/Write-TrainCheckShadow/g).length, 2, 'defineret og kaldt een gang');

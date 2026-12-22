@@ -54,7 +54,8 @@ async function modeAt(gh, repo, sha) {
 /**
  * Seneste groenne, fulde main-kontrol foer `sha`, og filerne siden da.
  * Nummereringen af patch notes er groen paa een proeve og taeller aldrig. Med `requireOn`
- * skal kontrollen selv have koert med den nye regel; ellers daekkede den kun sit eget commit.
+ * skal koerslen have sit eget bevis; ellers daekkede den kun sit eget commit, og et aeldre
+ * udgangspunkt bruges (saa et tog, koeen aldrig naaede at genoprette, ikke bliver glemt).
  */
 export async function findBase({ gh, repo, sha, requireOn }) {
   const { workflow_runs: runs = [] } = await gh(runsPath(repo, 'status=success&per_page=10'));
@@ -63,7 +64,7 @@ export async function findBase({ gh, repo, sha, requireOn }) {
     if (String(run.head_commit?.message ?? '').startsWith(NUMBERING_PREFIX)) continue;
     const diff = await gh(`repos/${repo}/compare/${run.head_sha}...${sha}`);
     if (diff.status !== 'ahead') continue; // nyere end sha, eller ikke i dens historik
-    if (requireOn && (await modeAt(gh, repo, run.head_sha)) !== 'on') return null;
+    if (requireOn && (await readProof(gh, repo, await jobsOf(gh, repo, run)))?.mode !== 'on') continue;
     const files = diff.files ?? [];
     return files.length >= COMPARE_FILE_CAP ? null : { sha: run.head_sha, files };
   }
@@ -94,6 +95,8 @@ export function parseProof(message) {
   const m = /^mode=(on|shadow) base=([0-9a-f]{40}) marketing=(true|false) ts=(ok|red)$/.exec(String(message ?? '').trim());
   return m && { mode: m[1], base: m[2], marketing: m[3] === 'true', ts: m[4] };
 }
+
+const marketingBuilt = (jobs) => jobs.some((job) => job.name === MARKETING_JOB && job.conclusion === 'success');
 
 async function trainRuns(gh, repo, shas) {
   const { workflow_runs: runs = [] } = await gh(runsPath(repo, 'per_page=30'));
@@ -167,9 +170,12 @@ export async function verify(deps) {
   let reason = 'den faelles kontrol er ikke groen';
   try {
     const runs = await trainRuns(gh, repo, shas);
-    if (runs.at(-1)?.conclusion === 'success') {
+    if (runs.some((run) => run?.conclusion === 'failure')) {
+      // Ogsaa et tidligere commit, der naaede at blive roedt, stopper koeen som i dag.
+      reason = 'et commit i toget er roedt';
+    } else if (runs.at(-1)?.conclusion === 'success') {
       const proven = await trainProof(gh, repo, runs, shas);
-      if (proven?.links.every(({ proof }) => proof.mode === 'on' && proof.ts === 'ok')) return { green: true, base: proven.base };
+      if (proven?.links.every(({ proof, jobs }) => proof.mode === 'on' && proof.ts === 'ok' && (!proof.marketing || marketingBuilt(jobs)))) return { green: true, base: proven.base };
       reason = 'intet bevis for at kontrollen daekkede hele toget';
     }
   } catch (err) {
@@ -201,8 +207,7 @@ export async function shadow({ gh, repo, shas, current, solo }) {
   const proven = await trainProof(gh, repo, runs, shas);
   if (!proven) return answer('ukendt', 'intet bevis for hele toget; hver SHA kontrolleres');
   if (proven.links.some(({ proof }) => proof.ts === 'red')) return answer('roed', 'ny JS-fil i frontend/ et sted i toget');
-  const built = ({ jobs: list }) => list.some((job) => job.name === MARKETING_JOB && job.conclusion === 'success');
-  if (proven.links.some((link) => link.proof.marketing && !built(link))) return answer('ukendt', 'marketing ville blive bygget; det er ikke maalt paa det commit');
+  if (proven.links.some((link) => link.proof.marketing && !marketingBuilt(link.jobs))) return answer('ukendt', 'marketing ville blive bygget; det er ikke maalt paa det commit');
   return answer('groen', `daekker alt siden ${proven.base.slice(0, 8)}`);
 }
 
@@ -220,6 +225,9 @@ const callGh = (args) => new Promise((resolve, reject) => {
   });
 });
 
+/** Trinnets output. ci.yml bruger det kun, naar mode er 'on'. */
+export const ciOutput = (c) => `mode=${c.mode}\nmarketing=${c.marketing}\nts=${c.offenders.length ? 'red' : 'ok'}\n`;
+
 async function runCi() {
   const env = process.env;
   const mode = parseMode(readFileSync(new URL('./train-check.json', import.meta.url), 'utf8'));
@@ -228,19 +236,23 @@ async function runCi() {
   const message = proofMessage(result);
   console.log(`::notice title=${PROOF_TITLE}::${message}`);
   for (const file of result.offenders) console.log(`  ny JS-fil siden ${result.base.slice(0, 8)}: ${file}`);
-  appendFileSync(env.GITHUB_OUTPUT, `mode=${mode}\nmarketing=${result.marketing}\nts=${result.offenders.length ? 'red' : 'ok'}\n`);
+  appendFileSync(env.GITHUB_OUTPUT, ciOutput(result));
   appendFileSync(env.GITHUB_STEP_SUMMARY, `train-check (#8505): \`${message}\`${mode === 'shadow' ? ' (skygge, bestemmer intet)' : ''}\n`);
 }
 
-async function runQueue(command, argv) {
-  const value = (name) => argv[argv.indexOf(name) + 1];
+export function queueArgs(argv) {
+  const value = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
   const shas = String(value('--shas')).split(',');
-  if (!shas.every((sha) => SHA.test(sha))) throw new Error('--shas kraever fulde SHA\'er');
-  const deps = { gh: (p) => callGh([p]), post: (p) => callGh(['-X', 'POST', p]), repo: value('--repo'), shas };
+  if (!shas.every((sha) => SHA.test(sha)) || !value('--repo')) throw new Error('--repo og --shas med fulde SHA\'er er paakraevet');
+  return { repo: value('--repo'), shas, current: value('--current'), solo: argv.includes('--solo') };
+}
+
+async function runQueue(command, argv) {
+  const { repo, shas, current, solo } = queueArgs(argv);
+  const deps = { gh: (p) => callGh([p]), post: (p) => callGh(['-X', 'POST', p]), repo, shas };
   if (command !== 'shadow') return { prepare, verify, restore }[command](deps);
-  const current = value('--current');
   if ((await modeAt(deps.gh, deps.repo, shas.at(-1))) !== 'shadow') return { line: null };
-  const result = await shadow({ ...deps, current, solo: argv.includes('--solo') });
+  const result = await shadow({ ...deps, current, solo });
   try {
     const dir = path.join(gitCommonRoot(path.dirname(fileURLToPath(import.meta.url))), '.claude', 'run');
     mkdirSync(dir, { recursive: true });

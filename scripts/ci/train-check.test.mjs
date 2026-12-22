@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { coverage, findBase, parseMode, parseProof, prepare, proofMessage, restore, shadow, shadowLine, verify } from './train-check.mjs';
+import { ciOutput, coverage, findBase, parseMode, parseProof, prepare, proofMessage, queueArgs, restore, shadow, shadowLine, verify } from './train-check.mjs';
 
 // #8505: een faelles hovedkontrol pr. merge-tog. En lille efterligning af GitHub, saa hele
 // forloebet (groent, roedt, afbrudt, manglende) proeves mod den samme tilstand.
@@ -11,7 +11,7 @@ const [BASE, A, B, C] = ['0', 'a', 'b', 'c'].map(sha);
 const order = [BASE, A, B, C];
 const repo = 'fixture/repo';
 
-function github({ mode = 'on', runs = {}, files = [], proofBase = BASE, proof, marketingBuilt = false, broken = () => false } = {}) {
+function github({ mode = 'on', runs = {}, files = [], relation, proofBase = BASE, proof, marketingBuilt = false, broken = () => false } = {}) {
   const state = order.filter((s) => runs[s] !== undefined).map((s) => ({
     id: order.indexOf(s) + 1, head_sha: s, head_commit: { message: runs[s].message ?? 'fix: x' },
     status: runs[s].status ?? 'completed', conclusion: runs[s].conclusion ?? null,
@@ -24,6 +24,7 @@ function github({ mode = 'on', runs = {}, files = [], proofBase = BASE, proof, m
     if ((m = /\/contents\/.*\?ref=(\w+)$/.exec(path))) return { content: Buffer.from(JSON.stringify({ mode: typeof mode === 'function' ? mode(m[1]) : mode })).toString('base64') };
     if ((m = /\/compare\/(\w+)\.\.\.(\w+)$/.exec(path))) {
       const [from, to] = [order.indexOf(m[1]), order.indexOf(m[2])];
+      if (relation && to === order.indexOf(A)) return { status: relation, files };
       return { status: from < to ? 'ahead' : from === to ? 'identical' : 'behind', files };
     }
     if ((m = /\/runs\/(\d+)\/jobs/.exec(path))) return { jobs: [
@@ -48,10 +49,11 @@ const red = { conclusion: 'failure' };
 const cancelled = { conclusion: 'cancelled' };
 const running = { status: 'in_progress' };
 
-test('kontakten: kun "on" og "shadow" goer noget, og repoet staar paa skygge', () => {
+test('kontakten: kun "on" og "shadow" goer noget, og filen i repoet er gyldig', () => {
   assert.equal(parseMode('{"mode":"on"}'), 'on');
   for (const bad of ['', '{', '{}', 'null', '{"mode":"ON"}', '{"mode":true}']) assert.equal(parseMode(bad), 'off');
-  assert.equal(parseMode(readFileSync(new URL('./train-check.json', import.meta.url), 'utf8')), 'shadow');
+  // Alle tre vaerdier er lovlige, saa kontakten kan slukkes ved kun at rette filen.
+  assert.ok(['off', 'shadow', 'on'].includes(JSON.parse(readFileSync(new URL('./train-check.json', import.meta.url), 'utf8')).mode));
 });
 
 test('ci: aendringer vurderes siden sidste groenne main, ikke kun for det sidste commit', async () => {
@@ -68,9 +70,23 @@ test('ci: et usikkert udgangspunkt bygger marketing og lover kun det enkelte com
   const run = (opts) => coverage({ ...github(opts), sha: C, before: B, mode: 'on' });
   assert.deepEqual(await run({ runs: {} }), own, 'ingen groen koersel');
   assert.deepEqual(await run({ runs: { [BASE]: ok }, files: Array.from({ length: 300 }, (_, i) => ({ filename: `f${i}`, status: 'modified' })) }), own, 'afkortet filliste');
-  assert.deepEqual(await run({ runs: { [BASE]: ok }, mode: (s) => (s === BASE ? 'shadow' : 'on') }), own, 'udgangspunktet koerte med den gamle regel');
+  assert.deepEqual(await run({ runs: { [BASE]: ok }, proof: `mode=shadow base=${BASE} marketing=false ts=ok` }), own, 'udgangspunktet koerte med den gamle regel');
   assert.deepEqual(await run({ runs: { [BASE]: { ...ok, message: 'chore(patch-notes): nummerer 1 ventende patch note (7.1)' } } }), own, 'nummerering er ikke en fuld kontrol');
   assert.equal((await findBase({ ...github({ runs: { [BASE]: ok, [C]: ok } }), sha: B })).sha, BASE, 'en nyere koersel springes over');
+});
+
+test('ci: en groen koersel uden bevis bliver aldrig udgangspunkt', async () => {
+  // A og B blev afbrudt, og B's efterfoelger blev groen uden bevis; koeen naaede aldrig at genoprette.
+  const hub = github({ runs: { [BASE]: ok, [A]: cancelled, [B]: ok }, proof: (s) => (s === BASE ? `mode=on base=${BASE} marketing=false ts=ok` : 'intet'), files: [{ filename: 'marketing/x', status: 'modified' }] });
+  assert.deepEqual(await coverage({ ...hub, sha: C, before: B, mode: 'on' }), { mode: 'on', base: BASE, marketing: true, offenders: [] });
+});
+
+test('ci: trinnets output og koeens argumenter', () => {
+  assert.equal(ciOutput({ mode: 'on', base: BASE, marketing: false, offenders: [] }), 'mode=on\nmarketing=false\nts=ok\n');
+  assert.equal(ciOutput({ mode: 'shadow', base: BASE, marketing: true, offenders: ['x.js'] }), 'mode=shadow\nmarketing=true\nts=red\n');
+  assert.deepEqual(queueArgs(['--repo', repo, '--shas', `${A},${B}`, '--current', 'groen', '--solo']), { repo, shas: [A, B], current: 'groen', solo: true });
+  assert.equal(queueArgs(['--repo', repo, '--shas', A]).solo, false);
+  for (const bad of [[], ['--repo', repo], ['--shas', A], ['--repo', repo, '--shas', 'abc']]) assert.throws(() => queueArgs(bad));
 });
 
 test('groent tog: mellemliggende koersler afbrydes, og een koersel godkender toget', async () => {
@@ -101,11 +117,21 @@ test('roed, afbrudt eller manglende faelles koersel starter de afbrudte koersler
 });
 
 test('groen koersel uden bevis for hele toget godkender intet', async () => {
-  for (const opts of [{ proof: null }, { proofBase: A }, { proofBase: B }, { proof: `mode=shadow base=${BASE} marketing=false ts=ok` }, { proof: `mode=on base=${BASE} marketing=false ts=red` }, { proof: 'vroevl' }, { broken: (p) => p.includes('/annotations') }]) {
+  for (const opts of [{ proof: null }, { proofBase: A }, { proofBase: B }, { relation: 'identical' }, { relation: 'behind' }, { relation: 'diverged' }, { proof: `mode=on base=${BASE} marketing=true ts=ok` }, { proof: `mode=shadow base=${BASE} marketing=false ts=ok` }, { proof: `mode=on base=${BASE} marketing=false ts=red` }, { proof: 'vroevl' }, { broken: (p) => p.includes('/annotations') }]) {
     const hub = github({ runs: { [A]: cancelled, [B]: cancelled, [C]: ok }, ...opts });
     assert.equal((await verify({ ...hub, shas })).green, false, JSON.stringify(opts));
     assert.deepEqual(hub.calls, ['2/rerun', '3/rerun']);
   }
+});
+
+test('et roedt commit i toget bliver aldrig overset, selv om det sidste er groent', async () => {
+  const hub = github({ runs: { [A]: red, [B]: cancelled, [C]: ok } });
+  const result = await verify({ ...hub, shas });
+  assert.equal(result.green, false);
+  assert.match(result.reason, /roedt/);
+  assert.deepEqual(hub.calls, ['3/rerun'], 'kun den afbrudte koersel startes igen');
+  const built = await verify({ ...github({ runs: { [A]: cancelled, [B]: cancelled, [C]: ok }, proof: `mode=on base=${BASE} marketing=true ts=ok`, marketingBuilt: true }), shas });
+  assert.equal(built.green, true, 'marketing er bygget, naar beviset kraever det');
 });
 
 test('et tidligere commit, der naaede at blive groent, er et led i beviset', async () => {

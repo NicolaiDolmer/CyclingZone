@@ -688,8 +688,9 @@ jobs:
       # allerede har `contents: read` globalt.
       contents: read
       pull-requests: read
-      # actions: read - #8505: finder sidste groenne main-koersel.
+      # actions + checks: read - #8505: finder sidste groenne main-koersel og dens bevis.
       actions: read
+      checks: read
     outputs:
       # #8505: togets afgoerelse bruges KUN naar scripts/ci/train-check.json er "on".
       marketing: ${{ steps.train.outputs.mode == 'on' && steps.train.outputs.marketing || steps.filter.outputs.marketing }}
