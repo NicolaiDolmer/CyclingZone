@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { PGlite } from "@electric-sql/pglite";
+import {
+  BUYER, EXPIRED, FINISHED, FREE_EXPIRED, NOT_STARTED, OTHER_TOUR, RACE as PG_TOUR, TEAM, client, prepareSystemRelease9258,
+} from "./__fixtures__/systemRelease9258Db.js";
 import { executePendingReleasesForRace, runDeferredTransferHealSweep } from "./deferredTransferHealSweep.js";
 
 // Chainable Supabase-mock — samme opskrift som stageRaceTransferDefer.test.js's
@@ -295,4 +299,91 @@ test("#9499: kan låsen ikke læses, sker intet, og fejlen tælles", async (t) =
   const released = lockDb({ releases: [ORDERED], broken: "training_train_now_locks" });
   assert.equal((await sweep(released)).failed, 1);
   assert.equal(released.tables.riders[0].team_id, "seller");
+});
+
+// Samme forløb mod en rigtig database (AGENTS regel 43): vagten på riders, funktionen for den
+// ventende frigivelse og oprydningen i pladserne er de rigtige. Fast ur, syntetiske data.
+async function lockedPg(t) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await prepareSystemRelease9258(db);
+  await db.exec(`
+    ALTER TABLE races ADD COLUMN squad text NOT NULL DEFAULT 'senior';
+    CREATE TABLE race_stage_schedule (race_id uuid, stage_number integer, scheduled_at timestamptz);
+    CREATE TABLE training_train_now_locks (rider_id uuid, team_id uuid, tick_date text, pressed_at timestamptz);
+    INSERT INTO race_entries(race_id, rider_id, team_id) VALUES ('${OTHER_TOUR}', '${EXPIRED}', '${TEAM}');
+    INSERT INTO race_stage_schedule VALUES
+      ('${OTHER_TOUR}', 1, '2026-12-28T19:00:00Z'), ('${NOT_STARTED}', 1, '2026-12-28T19:00:00Z');
+    INSERT INTO training_train_now_locks VALUES
+      ('${EXPIRED}', '${TEAM}', '2026-12-28', '2026-12-28T08:00:00Z'),
+      ('${FREE_EXPIRED}', '${TEAM}', '2026-12-28', '2026-12-28T08:00:00Z');`);
+  const base = client(db);
+  // Fixturens klient folder ikke races ud; det ene opslag, låsen bruger, gøres her.
+  const entriesWithRace = async (riderId) => ({
+    error: null,
+    data: (await db.query(`SELECT e.race_id, e.team_id, to_jsonb(r) AS races FROM race_entries e
+      JOIN races r ON r.id = e.race_id WHERE e.rider_id = $1`, [riderId])).rows,
+  });
+  const supabase = {
+    ...base,
+    from(table) {
+      const real = base.from(table);
+      if (table !== "race_entries") return real;
+      const select = (cols) => (cols.includes("races!inner(id") ? { eq: (_col, riderId) => entriesWithRace(riderId) } : real.select(cols));
+      return { ...real, select };
+    },
+  };
+  const first = async (sql, params) => (await db.query(sql, params)).rows[0];
+  return {
+    db,
+    supabase,
+    team: async (riderId) => (await first("SELECT team_id FROM riders WHERE id = $1", [riderId])).team_id,
+    places: async (riderId, raceId) => (await first("SELECT count(*)::int AS n FROM race_entries WHERE rider_id = $1 AND race_id = $2", [riderId, raceId])).n,
+    setRace: (raceId, status, stages) => db.query("UPDATE races SET status = $2, stages_completed = $3 WHERE id = $1", [raceId, status, stages]),
+  };
+}
+
+test("#9499 database: fyringen venter gennem afslutning, genkørsel og selve løbet, og sker én gang", async (t) => {
+  const { db, supabase, team, places, setRace } = await lockedPg(t);
+  const sent = [];
+  const opts = { now: FINISHED, notifyTeamOwner: async (...args) => { sent.push(args); } };
+  const sweepPg = () => runDeferredTransferHealSweep({ supabase, ...opts });
+  const ordered = await supabase.rpc("defer_system_release_9258", {
+    p_rider_id: EXPIRED, p_team_id: TEAM, p_race_id: PG_TOUR.id, p_keep_agreed_deal: false, p_now: FINISHED.toISOString(),
+  });
+  assert.equal(ordered.data?.status, "pending", ordered.error?.message);
+  await setRace(PG_TOUR.id, "completed", 4);
+
+  assert.deepEqual(await executePendingReleasesForRace(supabase, PG_TOUR, opts), { executed: 0, failed: 0, errors: [], waitingForLockedRace: 1 });
+  for (let i = 0; i < 2; i += 1) {
+    const res = await sweepPg();
+    assert.deepEqual([res.failed, res.pendingReleases.waitingForLockedRace], [0, 1]);
+  }
+  assert.deepEqual([await team(EXPIRED), await places(EXPIRED, OTHER_TOUR)], [TEAM, 1]);
+
+  // Det låste løb går i gang: han kører det færdigt.
+  await setRace(OTHER_TOUR, "scheduled", 1);
+  assert.equal((await sweepPg()).pendingReleases.executed, 0);
+  assert.equal(await team(EXPIRED), TEAM);
+
+  await setRace(OTHER_TOUR, "completed", 4);
+  assert.equal((await sweepPg()).pendingReleases.executed, 1);
+  assert.equal((await sweepPg()).pendingReleases, undefined);
+  assert.equal(await team(EXPIRED), null);
+  assert.equal(sent.length, 1, "én besked");
+  assert.deepEqual((await db.query("SELECT status FROM pending_rider_releases")).rows, [{ status: "executed" }]);
+});
+
+test("#9499 database: et parkeret holdskifte venter i oprydningen, til løbet er kørt", async (t) => {
+  const { db, supabase, team, places, setRace } = await lockedPg(t);
+  await db.query("UPDATE riders SET pending_team_id = $2 WHERE id = $1", [FREE_EXPIRED, BUYER]);
+  const sweepPg = () => runDeferredTransferHealSweep({ supabase, now: FINISHED });
+  const waiting = await sweepPg();
+  assert.deepEqual([waiting.healed, waiting.failed, waiting.waitingForLockedRace], [0, 0, 1]);
+  assert.deepEqual([await team(FREE_EXPIRED), await places(FREE_EXPIRED, NOT_STARTED)], [TEAM, 1]);
+
+  await setRace(NOT_STARTED, "completed", 1);
+  assert.equal((await sweepPg()).healed, 1);
+  assert.equal((await sweepPg()).candidates, 0);
+  assert.equal(await team(FREE_EXPIRED), BUYER);
 });
