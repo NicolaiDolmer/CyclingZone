@@ -372,14 +372,15 @@ export default function AuctionHistoryPage() {
 
   const totals = stats?.period === period ? stats?.totals : null;
   const { wins: myWins, sales: mySales, spent: totalSpent, earned: totalEarned } = totals ?? {};
-  // #9447: tallene fejlede, efter at siden var vist. Ingen gamle tal; sidens
-  // fejltekst og «Prøv igen» (henter kun tallene) står på tallenes plads.
+  // #9447: tallene fejlede, efter at siden var vist. Ingen gamle tal; tallenes
+  // egen fejltekst og «Prøv igen» (henter kun tallene) står på tallenes plads.
+  // Listen står lige under, så teksten nævner tallene, ikke auktionerne.
   const totalsFailed = stats?.period === period && Boolean(stats?.error) && Boolean(stats?.shown);
   const totalsError = (
     <div role="alert" data-history-totals-error className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cz-2">
       <span className="inline-flex items-center gap-1.5">
         <AlertTriangleIcon size={14} className="shrink-0 text-cz-danger" aria-hidden="true" />
-        {t("auctions:loadError.message")}
+        {t("history.totalsError")}
       </span>
       <Button size="sm" variant="secondary" onClick={loadTotals}>{t("auctions:loadError.retry")}</Button>
     </div>

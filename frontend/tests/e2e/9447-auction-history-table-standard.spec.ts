@@ -621,7 +621,10 @@ test.describe("tællere og beløb følger rækkerne", () => {
       await filterButton(page, /^Købt/i).click();
       const note = page.locator("[data-history-totals-error]");
       await expect(note).toBeVisible();
-      await expect(note).toContainText(DA.loadError.message);
+      // Tallenes egen fejltekst: listen står lige under, så sidens tekst om
+      // auktionerne står ikke her.
+      await expect(note).toContainText(DA.history.totalsError);
+      await expect(page.getByText(DA.loadError.message)).toHaveCount(0);
       // Listen og filtrene står: rækkerne for Købt er hentet, også det sene køb.
       await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(won + 1);
       await expect(page.getByRole("link", { name: "Late Buyer" })).toBeVisible();

@@ -72,6 +72,7 @@
     "filterAll": "Alle",
     "filterBought": "Købt ({count})",
     "filterSold": "Solgt ({count})",
+    "totalsError": "Kunne ikke hente tallene.",
     "emptyWon": "Du har ikke vundet nogen auktioner endnu",
     "emptySold": "Du har ikke solgt nogen ryttere endnu",
     "emptyLost": "Ingen tabte auktioner i historikken",

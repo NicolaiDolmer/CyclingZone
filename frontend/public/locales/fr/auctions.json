@@ -72,6 +72,7 @@
     "filterAll": "Tout",
     "filterBought": "Achetés ({count})",
     "filterSold": "Vendus ({count})",
+    "totalsError": "Impossible de charger les totaux.",
     "emptyWon": "Tu n'as encore remporté aucune enchère",
     "emptySold": "Tu n'as encore vendu aucun coureur",
     "emptyLost": "Aucune enchère perdue dans ton historique",

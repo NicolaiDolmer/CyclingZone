@@ -72,6 +72,7 @@
     "filterAll": "Alle",
     "filterBought": "Gekocht ({count})",
     "filterSold": "Verkocht ({count})",
+    "totalsError": "De totalen konden niet worden geladen.",
     "emptyWon": "Je hebt nog geen veilingen gewonnen",
     "emptySold": "Je hebt nog geen renners verkocht",
     "emptyLost": "Geen verloren veilingen in je geschiedenis",
