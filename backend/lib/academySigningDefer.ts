@@ -1,4 +1,4 @@
-// backend/lib/academySigningDefer.js
+// backend/lib/academySigningDefer.ts
 // #4423: udskudt akademi-optagelse når kontrakten skrives MIDT i et aktivt
 // fleretape-løb — udskilt fra #4418 (rod-årsag B) og spejler
 // stageRaceTransferDefer.js (#1995)'s mønster, men for is_academy-flippet i
@@ -12,8 +12,7 @@
 // legacy-sti — typisk en stale academy_intake-offer der peger på en rytter
 // der i mellemtiden er landet på tilbudsholdets egen seniortrup, mens et af
 // holdets etapeløb kører — fik rytteren fjernet fra løbet uden varsel. Målt i
-// prod 30/8: 3 ryttere, alle Wander Riders, forsvundet fra Giro della
-// Penisola / Tour of South Australia efter etape 2.
+// prod 30/8: ryttere forsvandt fra igangværende etapeløb.
 //
 // Løsning (ejer, #4418's afsluttende kommentar 30/8): spejl #1995's "handel
 // nu, fysisk flytning senere"-princip. RPC'en sætter nu
@@ -32,9 +31,36 @@
 // en BESLÆGTET, adskilt mangel — se academyTransfer.js:210-213 (#3805). Egen
 // sag, egen fix; rører ikke denne fil.
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 import { academyIntakePlacementSquads, squadCapRpcArgs } from "./squads.js";
+
+type SigningClient = Pick<SupabaseClient, "from" | "rpc">;
+type NotificationMetadata = {
+  riderId: string;
+  titleCode: string;
+  messageCode: string;
+  titleParams: { riderName: string };
+  messageParams: { riderName: string };
+};
+type NotifyTeamOwner = (
+  teamId: string,
+  type: string,
+  title: string,
+  message: string,
+  relatedId: string,
+  metadata: NotificationMetadata,
+) => unknown;
+type PendingRider = {
+  id: string;
+  firstname?: string | null;
+  lastname?: string | null;
+  team_id: string;
+  birthdate?: string | null;
+};
+type FlushResult = { ok?: boolean; code?: string } | null;
+type RaceRef = { id?: string; race_type?: string; name?: string };
 
 const NOOP = () => {};
 
@@ -44,11 +70,7 @@ const NOOP = () => {};
 // senere / intet at gøre", ikke en fejl.
 const FLUSH_NOT_NOW = new Set(["academy_full", "not_pending"]);
 
-/**
- * @param {any} supabase
- * @returns {Promise<number|null>}
- */
-async function activeSeasonNumber(supabase) {
+async function activeSeasonNumber(supabase: SigningClient): Promise<number | null> {
   const { data, error } = await supabase
     .from("seasons").select("number").eq("status", "active").maybeSingle();
   if (error) throw new Error(`flushDeferredAcademySigningsForRace: season lookup failed: ${error.message}`);
@@ -68,12 +90,13 @@ async function activeSeasonNumber(supabase) {
  * forbliver rytteren pending og prøves igen ved næste finalisering af et af hans
  * andre aktive løb (eller forbliver pending indtil en plads frigøres).
  *
- * @param {object} supabase
- * @param {{ id: string, firstname?: string, lastname?: string, team_id: string, birthdate?: string|null }} rider
- * @param {{ notifyTeamOwner: Function, seasonNumber?: number|null }} opts
- * @returns {Promise<boolean>} true hvis rytteren rent faktisk blev flippet nu.
+ * Returnerer true hvis rytteren rent faktisk blev flippet nu.
  */
-export async function flushPendingAcademySigning(supabase, rider, { notifyTeamOwner, seasonNumber = null } = {}) {
+export async function flushPendingAcademySigning(
+  supabase: SigningClient,
+  rider: PendingRider,
+  { notifyTeamOwner, seasonNumber = null }: { notifyTeamOwner?: NotifyTeamOwner; seasonNumber?: number | null } = {},
+): Promise<boolean> {
   // Uden en aktiv sæson kan sæsonalderen ikke regnes ud. Rytteren bliver hellere
   // stående som ventende end at blive gættet ned i junior-truppen (CodeRabbit).
   if (!Number.isFinite(seasonNumber)) return false;
@@ -82,9 +105,8 @@ export async function flushPendingAcademySigning(supabase, rider, { notifyTeamOw
   // han dér. Uden den ville en betalt, udskudt hentning blive hængende som
   // ventende, selv om U23 har plads. Kun "academy_full" prøver næste trup;
   // "not_pending" og alle fejl stopper straks.
-  /** @type {any} */
-  let data = null;
-  for (const squad of academyIntakePlacementSquads(rider.birthdate, seasonNumber)) {
+  let data: FlushResult = null;
+  for (const squad of academyIntakePlacementSquads(rider.birthdate, seasonNumber as number)) {
     const res = await supabase.rpc("flush_pending_academy_signing", {
       p_team_id: rider.team_id,
       p_rider_id: rider.id,
@@ -95,12 +117,12 @@ export async function flushPendingAcademySigning(supabase, rider, { notifyTeamOw
     if (data?.code !== "academy_full") break;
   }
   if (data?.ok !== true) {
-    if (FLUSH_NOT_NOW.has(data?.code)) return false;
+    if (FLUSH_NOT_NOW.has(data?.code as string)) return false;
     throw new Error(`flushPendingAcademySigning: uventet svar (${rider.id}): ${JSON.stringify(data)}`);
   }
 
   const riderName = `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim();
-  await notifyTeamOwner(
+  await notifyTeamOwner!(
     rider.team_id,
     "academy_signed",
     "Academy rider has arrived",
@@ -124,19 +146,21 @@ export async function flushPendingAcademySigning(supabase, rider, { notifyTeamOw
  *
  * Idempotent (TOCTOU-guard på pending_academy_signing) + pagineret (#879).
  *
- * @param {object} supabase
- * @param {{ id: string, race_type?: string, name?: string }} race det netop finaliserede løb
- * @param {{ notifyTeamOwner?: Function, now?: Date|null, originalRiderIds?: string[]|null }} [deps] Recovery can scope to immutable original participants instead of current entries.
- * @returns {Promise<{ ridersFlushed: number, riderIds: string[] }>}
+ * `race` er det netop finaliserede løb. Recovery can scope to immutable original
+ * participants (`originalRiderIds`) instead of current entries.
  */
-export async function flushDeferredAcademySigningsForRace(supabase, race, { notifyTeamOwner = NOOP, originalRiderIds = null } = {}) {
-  const empty = { ridersFlushed: 0, riderIds: [] };
+export async function flushDeferredAcademySigningsForRace(
+  supabase: SigningClient,
+  race: RaceRef | null | undefined,
+  { notifyTeamOwner = NOOP, originalRiderIds = null }: { notifyTeamOwner?: NotifyTeamOwner; originalRiderIds?: string[] | null } = {},
+): Promise<{ ridersFlushed: number; riderIds: string[] }> {
+  const empty: { ridersFlushed: number; riderIds: string[] } = { ridersFlushed: 0, riderIds: [] };
   // Kun fleretape-løb kan have parkeret en optagelse pga. sig selv (enkelt-løb
   // importeres atomisk — ingen signering kan ramme "midt i").
   if (!race || race.race_type !== "stage_race" || !race.id) return empty;
   const raceId = race.id;
 
-  const entries = Array.isArray(originalRiderIds) ? originalRiderIds.map(rider_id=>({rider_id})) : await fetchAllRows(() =>
+  const entries = Array.isArray(originalRiderIds) ? originalRiderIds.map((rider_id: string)=>({rider_id})) : await fetchAllRows(() =>
     supabase.from("race_entries").select("rider_id").eq("race_id", raceId).order("rider_id")
   );
   const riderIds = [...new Set((entries || []).map((e) => e.rider_id))];
@@ -156,7 +180,7 @@ export async function flushDeferredAcademySigningsForRace(supabase, race, { noti
         .order("id")
     );
   } catch (err) {
-    throw new Error(`flushDeferredAcademySigningsForRace: pending riders lookup failed: ${err.message}`, { cause: err });
+    throw new Error(`flushDeferredAcademySigningsForRace: pending riders lookup failed: ${(err as Error).message}`, { cause: err });
   }
   if (!pending || pending.length === 0) return empty;
 
