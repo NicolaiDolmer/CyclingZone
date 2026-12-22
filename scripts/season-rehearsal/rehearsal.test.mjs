@@ -72,7 +72,7 @@ test('a crash in the tool shows a fixed number, not its text', () => {
 test('the workflow starts by hand from main only, and keeps nothing', () => {
   const on = /^on:\n([\s\S]*?)^concurrency:/m.exec(CODE)[1];
   assert.deepEqual([...on.matchAll(/^ {2}(\w+):/gm)].map(([, name]) => name), ['workflow_dispatch']);
-  assert.match(CODE, /if: github\.ref == 'refs\/heads\/main' && github\.repository == 'NicolaiDolmer\/CyclingZone'/);
+  assert.match(CODE, /if: github\.ref == 'refs\/heads\/main' && github\.repository == 'NicolaiDolmer\/CyclingZone' && inputs\.case != 'P0'\n/);
   assert.match(CODE, /^permissions:\n {2}contents: read\n\n/m);
   for (const forbidden of [/services:/, /artifact/i, /actions\/cache/, /^\s*cache:/m, /pull_request/, /environment:/, /GITHUB_STEP_SUMMARY/, /set -x/]) {
     assert.doesNotMatch(CODE, forbidden);
@@ -83,13 +83,20 @@ test('the workflow starts by hand from main only, and keeps nothing', () => {
 });
 
 test('the secret is in the dump step alone, and that step runs code from main', () => {
-  const steps = CODE.split(/^ {6}- name: /m).slice(1);
+  const steps = CODE.split(/^ {6}- (?:&\w+\n {8})?(?:name: )?/m).slice(1);
   const withSecret = steps.filter((step) => /secrets/i.test(step));
   assert.equal([...CODE.matchAll(/secrets/gi)].length, 1); // also catches secrets['X'] and toJSON(secrets)
   assert.equal(withSecret.length, 1);
-  assert.match(withSecret[0], /^Copy production \(read only\)\n {8}if: inputs\.case != 'P0'\n/);
+  assert.match(withSecret[0], /^Copy production \(read only\)\n {8}env:\n/);
   assert.match(withSecret[0], /run: node tool\/scripts\/season-rehearsal\/outer\/dump\.mjs .* > \/dev\/null 2>&1/);
   assert.equal([...CODE.matchAll(/secrets\.(\w+)/g)].map(([, name]) => name).join(), 'SUPABASE_DB_URL');
+  // A runner is handed every secret its job names. P0 has a job of its own that names none, and it
+  // does everything the real job does except the dump.
+  const [, real, check] = CODE.split(/^ {2}(?:rehearsal|tool-check):\n/m);
+  assert.match(real, /^ {4}if: .* && inputs\.case != 'P0'\n/);
+  assert.match(check, /^ {4}if: github\.ref == 'refs\/heads\/main' && .* && inputs\.case == 'P0'\n/);
+  assert.doesNotMatch(check, /secrets/i);
+  assert.deepEqual([...check.matchAll(/^ {6}- (.*)$/gm)].map(([, step]) => step), [...real.matchAll(/^ {6}- &(\w+)$/gm)].map(([, name]) => `*${name}`));
   // Only P0, which has no secret and no data, may take the tool from the branches under test.
   assert.match(CODE, /if \[ "\$CASE" = 'P0' \]; then root=app; else root=tool; fi/);
   // Inputs reach scripts as variables, never as text inside a command.
