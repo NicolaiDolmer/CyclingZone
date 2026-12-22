@@ -100,6 +100,7 @@ test("#5795: post-verify finder løb i en pulje der pensioneres ved skiftet", ()
   const retireIds = new Set([12, 13]);
   assert.deepEqual(racesInCutoverRetiredPools({ poolCounts: [[8, 30], [9, 30]], retireIds }), []);
   assert.deepEqual(racesInCutoverRetiredPools({ poolCounts: [[8, 30], [12, 2], [13, 0]], retireIds }), [[12, 2]]);
+  assert.deepEqual(racesInCutoverRetiredPools({ poolCounts: [[8, 30], [12, 2], [100, 5]], retireIds, plannedIds: new Set([8]) }), [[12, 2], [100, 5]], "#9431: også en pulje oprettet efter tørkørslen");
 });
 
 test("#5795: rapporten navngiver puljerne og siger at databasen ikke røres", () => {

@@ -18,9 +18,9 @@ import {
 } from "./economyConstants.js";
 import { poolHasCalendar } from "./divisionCalendarGenerator.js";
 import { evaluateFlagStage, readFlagStageStrict } from "./featureStage.js";
+import { readAll } from "./readAll.ts";
 import { SEASON_END_SKIP_MOVEMENT_FLAG_KEY } from "./seasonEndMovementFlag.js";
 import { withSeniorSquadScope } from "./squads.js";
-import { fetchAllRows } from "./supabasePagination.js";
 import { isRealManagerRow } from "./tierCalendarMaterializer.js";
 
 /** @typedef {import("./economyEngine.js").PoolTree} PoolTree */
@@ -119,16 +119,20 @@ export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumb
     readFlagStageStrict(supabase, SEASON_END_SKIP_MOVEMENT_FLAG_KEY)));
   const poolTree = await readOrStop(() => buildPoolTree(supabase, { includeSignupOverflow: overflowEnabled }));
   /** @type {CutoverTeam[]} */
-  const teams = await readOrStop(() => fetchAllRows(() => supabase.from("teams")
-    .select("id, is_ai, is_bank, is_frozen, is_test_account, retired_at, league_division_id").order("id")));
-  const standings = await readOrStop(() => fetchAllRows(() => supabase.from("season_standings")
-    .select("*, team:team_id(*)").eq("season_id", seasonId)
-    .order("total_points", { ascending: false }).order("id", { ascending: true })));
-  if (!standings.length) throw stop("state_unreadable", new Error("No season standings to project the cutover from"));
-  const races = await readOrStop(() => withSeniorSquadScope((senior) => fetchAllRows(() =>
-    senior(supabase.from("races").select("id, status")).eq("season_id", seasonId).order("id"))));
+  const teams = await readOrStop(() => readAll(() => supabase.from("teams")
+    .select("id, is_ai, is_bank, is_frozen, is_test_account, retired_at, league_division_id")));
+  // Løbene læses FØR stillingen: er de alle kørt, er den stilling vi læser bagefter også den sidste.
   // Uden et eneste løb ved vi ikke, om stillingen er endelig.
+  const races = await readOrStop(() => withSeniorSquadScope((senior) => readAll(() =>
+    senior(supabase.from("races").select("id, status")).eq("season_id", seasonId))));
   const standingsFinal = races.length > 0 && races.every((/** @type {any} */ race) => race.status === "completed");
+  // Samme orden som sæsonskiftet (flest point først, så id): rækkerne kommer i id-orden, og sort er
+  // stabil. Uden point står rækken først, som i Postgres.
+  /** @type {any[]} */
+  const standings = await readOrStop(() => readAll(() => supabase.from("season_standings")
+    .select("*, team:team_id(*)").eq("season_id", seasonId)));
+  standings.sort((a, b) => ((b.total_points ?? Infinity) - (a.total_points ?? Infinity)) || 0);
+  if (!standings.length) throw stop("state_unreadable", new Error("No season standings to project the cutover from"));
 
   /** @type {CutoverPool[]} */
   const pools = [...poolTree.byId.values()];
@@ -148,6 +152,13 @@ export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumb
     throw stop("foreign_extra_pool", new Error("An active extra pool belongs to another season and is not closed by this cutover"));
   } else if (extraPools.length) {
     source = "overflow";
+    // Samme spørgsmål som consolidate_signup_overflow selv stiller, før den lukker en pulje.
+    const retirementOn = await readOrStop(async () => {
+      const { data, error } = await supabase.rpc("ai_pool_retirement_enabled");
+      if (error) throw error;
+      return data;
+    });
+    if (retirementOn !== true) throw stop("switch_blocked", new Error("AI team retirement is off, so the cutover cannot close the extra pools"));
     let projection;
     try {
       projection = await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
@@ -198,6 +209,13 @@ export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumb
     poolHasCalendar(pool.tier, managersNow.get(pool.id) ?? 0) !== poolHasCalendar(pool.tier, managersAfter.get(pool.id) ?? 0));
   if (changed.length) {
     throw stop("pool_managers_change", new Error(`Pools gain their first or lose their last manager at the cutover: ${changed.map(cutoverPoolName).join(", ")}`));
+  }
+  // Er stillingen ikke endelig, kan andre hold end de beregnede flytte. En pulje, der kun har løb
+  // på grund af sine managere, skal derfor have flere managere, end der er flyttepladser ud.
+  const canEmpty = standingsFinal || movementSkipped || source === "consolidated" ? [] : remaining.filter((pool) =>
+    !poolHasCalendar(pool.tier, 0) && (managersNow.get(pool.id) ?? 0) <= PROMOTION_SLOTS + RELEGATION_SLOTS);
+  if (canEmpty.length) {
+    throw stop("uncertain_moves", new Error(`Pools could still lose their last manager: ${canEmpty.map(cutoverPoolName).join(", ")}. Run again after the last stage`));
   }
 
   return {

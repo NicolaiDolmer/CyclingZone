@@ -554,7 +554,7 @@ export function formatPlanningWindowReport({ planTiers = [], transition, previou
 }
 
 /** Post-verify EFTER apply: tæl det der faktisk står i DB, og fang etaper i fortiden. */
-export async function postVerify({ supabase, seasonId, squad = "senior" }) {
+export async function postVerify({ supabase, seasonId, squad = "senior", now = new Date() }) {
   // #5644: tæller kun truppens egne løb, så en ungdomskørsel ikke "verificeres" af seniorløbene.
   // #5644 (CodeRabbit): en fejlet læsning må ikke ligne "0 etaper i fortiden" — den kaster.
   const { count: raceCount, error: cErr } = await scopeRacesToSquad(supabase.from("races").select("id", { count: "exact", head: true }).eq("season_id", seasonId), squad);
@@ -564,7 +564,7 @@ export async function postVerify({ supabase, seasonId, squad = "senior" }) {
   const raceIds = (races || []).map((r) => r.id);
 
   let profileCount = 0, scheduleCount = 0, pastStages = 0;
-  const nowIso = new Date().toISOString();
+  const nowIso = now.toISOString();
   const countOrThrow = async (label, query) => {
     const { count, error } = await query;
     if (error) throw new Error(`post-verify ${label}: ${error.message}`);
@@ -666,7 +666,7 @@ const CUTOVER_STOP_TEXT = Object.freeze({
   state_unreadable: "kontakter, hold, stilling eller løb kan ikke læses, så pladsen er ukendt",
   switch_blocked: "sæsonskiftet kan ikke gennemføres med de nuværende tal. Det kræver ejerens beslutning",
   foreign_extra_pool: "en aktiv ekstragruppe hører til en anden sæson, og skiftet lukker den ikke. Det kræver ejerens beslutning",
-  uncertain_moves: "op- og nedrykningen er ikke afgjort, og der er ikke plads til det værste udfald. Kør igen efter sidste etape",
+  uncertain_moves: "op- og nedrykningen er ikke afgjort, og det værste udfald passer ikke med grupperne. Kør igen efter sidste etape",
   pool_managers_change: "en gruppe får sine første eller mister sine sidste managere ved skiftet",
 });
 
@@ -691,7 +691,8 @@ export function formatCutoverPoolsReport(projection) {
 
 /**
  * #5795 + #9431: grupperne der lukker ved skiftet, og som kalenderen derfor springer over.
- * Fra S7 spørges sæsonskiftet altid for senioren; `--target-structure` lægges oveni.
+ * Fra S7 spørges sæsonskiftet altid for senioren. `--target-structure` må gerne være sat, men
+ * kan ikke lukke en gruppe, som sæsonskiftet selv lader stå.
  * Et usikkert svar kaster (fail-closed, ingen override). Kun SELECT.
  *
  * @returns {Promise<{ retireIds: Set<number>, lines: string[] } | null>} null = intet at tage hensyn til
@@ -718,6 +719,10 @@ export async function resolveCalendarCutover({ supabase, seasonNumber, squad = "
       const refusal = refuse(e.code, e.message);
       refusal.cause = e;
       throw refusal;
+    }
+    const kept = projection.remaining.filter((p) => retireIds.has(p.id));
+    if (kept.length) {
+      throw new Error(`#9431: --target-structure ${structure.key} lukker grupper, som sæsonskiftet lader stå: ${kept.map(cutoverPoolName).join(", ")}. Kalenderen er IKKE planlagt; kør uden flaget.`);
     }
     for (const id of projection.retireIds) retireIds.add(id);
     lines.push(...formatCutoverPoolsReport(projection));
@@ -1229,6 +1234,14 @@ if (isMain) {
         }
       }
 
+      // #9431: er grupperne ændret siden tørkørslen (fx en ny tilmelding), gælder den ikke længere.
+      if (cutover) {
+        const fresh = await resolveCalendarCutover({ supabase, seasonNumber, squad, structure: targetStructure });
+        if (String([...fresh.retireIds].sort()) !== String([...cutover.retireIds].sort())) {
+          throw new Error("#9431: grupperne er ændret siden tørkørslen. INGEN kalender er skrevet eller slettet; kør igen.");
+        }
+      }
+
       // #5405: REGENERERING. Findes der allerede løb, er --apply alene ikke nok — en
       // regenerering sletter spillervendte rækker og skal vælges eksplicit. FØR #5405 var
       // denne situation en TAVS no-op (dedup'en filtrerede alt fra), eller værre: en
@@ -1293,10 +1306,13 @@ if (isMain) {
       console.log(`  races=${v.raceCount} · race_stage_profiles=${v.profileCount} · race_stage_schedule=${v.scheduleCount}`);
       console.log(`  løb pr. pulje: ${v.pools.map(([d, n]) => `${d}:${n}`).join(" · ")}`);
       // #5795/#9431: ingen pulje der lukker ved skiftet må have fået løb.
-      const orphanPools = cutover ? racesInCutoverRetiredPools({ poolCounts: v.pools, retireIds: cutover.retireIds }) : [];
-      if (cutover) console.log(`  løb i puljer der pensioneres ved skiftet: ${orphanPools.length ? orphanPools.map(([d, n]) => `${d}:${n}`).join(" · ") : "0"}  ${orphanPools.length ? "❌" : "✅"}`);
+      const orphanPools = cutover ? racesInCutoverRetiredPools({
+        poolCounts: v.pools, retireIds: cutover.retireIds,
+        plannedIds: new Set(plan.planTiers.flatMap((t) => t.pools.map((p) => p.leagueDivisionId))),
+      }) : [];
+      if (cutover) console.log(`  løb i puljer der lukker ved skiftet eller ikke var i planen: ${orphanPools.length ? orphanPools.map(([d, n]) => `${d}:${n}`).join(" · ") : "0"}  ${orphanPools.length ? "❌" : "✅"}`);
       if (orphanPools.length) {
-        console.error(`\n❌ #5795/#9431: ${orphanPools.length} pulje(r) der lukker ved skiftet har fået løb. Undersøg før sæsonskiftet køres; rollback: --apply --replace-existing.`);
+        console.error(`\n❌ #5795/#9431: ${orphanPools.length} pulje(r) der lukker ved skiftet eller ikke var i planen, har fået løb. Undersøg før sæsonskiftet køres; rollback: --apply --replace-existing.`);
       }
       if (v.pastStages > 0) {
         console.error(`\n❌ ${v.pastStages} etape(r) er planlagt i FORTIDEN. Det er 27/6-blitzens tilstand — undersøg FØR race-scheduleren kører igen.`);

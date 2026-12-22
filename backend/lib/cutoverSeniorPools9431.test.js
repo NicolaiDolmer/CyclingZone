@@ -153,6 +153,7 @@ function copyTest(name, run) {
           ["SELECT increment_balance_with_audit($1, $2, $3) AS result", [p.p_team_id, p.p_delta, p.p_finance_payload]],
         consolidate_signup_overflow: (/** @type {any} */ p) => ["SELECT consolidate_signup_overflow($1, $2, $3, $4) AS result",
           [p.p_season_id, JSON.stringify(p.p_members), JSON.stringify(p.p_moves), p.p_now]],
+        ai_pool_retirement_enabled: () => ["SELECT ai_pool_retirement_enabled() AS result", []],
         // Kopiens hold har ingen bestyrelsesplaner, så der er ingen kvitteringer at læse.
         read_cutover_board_replay: () => ["SELECT '[]'::jsonb AS result", []],
         reserve_ai_pool_retirements: (/** @type {any} */ p) => ["SELECT reserve_ai_pool_retirements($1, $2) AS result", [p.p_pool_id, p.p_now]],
@@ -214,7 +215,7 @@ for (const [label, interrupted] of /** @type {Array<[string, any]>} */ ([
     assert.deepEqual([...projection.retireIds].map(Number), [EXTRA]);
     assert.deepEqual(idsOf(projection.remaining), ORDINARY);
     assert.deepEqual([...cutover.retireIds].map(Number), [EXTRA], "værktøjet bruger samme svar");
-    assert.equal(calls.some(({ operation }) => operation !== "select"), false, "beregningen skriver intet");
+    assert.equal(calls.some(({ operation, table }) => operation !== "select" && table !== "ai_pool_retirement_enabled"), false, "beregningen skriver intet");
 
     // Tørkørsel: pyramiden er 1/2/4/4, og kalenderens egne porte er grønne.
     const plan = await materializeTierCalendars({ ...calendarArgs(client, cutover.retireIds), dryRun: true });
@@ -225,7 +226,7 @@ for (const [label, interrupted] of /** @type {Array<[string, any]>} */ ([
     // Skriv kalenderen, FØR sæsonskiftet.
     const written = await materializeTierCalendars({ ...calendarArgs(client, cutover.retireIds), dryRun: false });
     assert.ok(written.racesInserted > 0);
-    assert.deepEqual((await postVerify({ supabase: client, seasonId: S7 })).pools.map(([id]) => Number(id)), ORDINARY);
+    assert.deepEqual((await postVerify({ supabase: client, seasonId: S7, now: NOW })).pools.map(([id]) => Number(id)), ORDINARY);
 
     // Det rigtige sæsonskifte på samme kopi.
     if (interrupted) {
@@ -309,6 +310,28 @@ copyTest("#9431 stop: det værste udfald passer ikke, før stillingen er endelig
   await db.exec(`UPDATE races SET status = 'scheduled' WHERE season_id = '${S6}' AND league_division_id = 11`);
   await assert.rejects(project(), stops("uncertain_moves", /D1: 22 managers \+ 4 possible arrivals = 26, 24 seats \(2 certain departures not counted\)/));
   await assert.rejects(resolveCalendarCutover({ supabase: client, seasonNumber: 7 }), /Kør igen efter sidste etape/);
+});
+
+copyTest("#9431 stop: AI-pensionering er slukket, så sæsonskiftet ikke kan lukke ekstragruppen", async ({ client, project }) => {
+  await setFlag("ai_pool_retirement_v2_enabled", "off");
+  await assert.rejects(project(), stops("switch_blocked", /AI team retirement is off/));
+  await assert.rejects(seasonEnd(client), /retirement is paused/);
+});
+
+copyTest("#9431 stop: en D3-gruppe kan nå at miste sine sidste managere, før stillingen er endelig", async ({ project }) => {
+  // To managere midt i stillingen: i den nuværende stilling bliver de, men begge kan nå at flytte.
+  await db.exec(`UPDATE teams SET is_ai = true, user_id = NULL WHERE league_division_id = 6;
+    UPDATE teams SET is_ai = false, user_id = gen_random_uuid() WHERE id IN (
+      SELECT team_id FROM season_standings WHERE league_division_id = 6 AND rank_in_division IN (10, 11))`);
+  assert.equal((await project()).standingsFinal, true);
+  await db.exec(`UPDATE races SET status = 'scheduled' WHERE season_id = '${S6}'`);
+  await assert.rejects(project(), stops("uncertain_moves", /Division 3 C.*Run again after the last stage/));
+});
+
+copyTest("#9431 stop: --target-structure kan ikke lukke en gruppe, som sæsonskiftet lader stå", async ({ client }) => {
+  await setFlag("smart_signup_placement_enabled", "off");
+  const structure = { key: "test", tier: 3, activePools: 4, source: "prøve" };
+  await assert.rejects(resolveCalendarCutover({ supabase: client, seasonNumber: 7, structure }), /lader stå: D3 pool 4/);
 });
 
 copyTest("#9431 det værste udfald passer: kalenderen må planlægges, før stillingen er endelig", async ({ project }) => {

@@ -104,11 +104,13 @@ export function resolveCutoverPoolRetirement({ pools = [], structure = CALENDAR_
 /**
  * Løb i en pulje der pensioneres ved skiftet. Efter en --apply med målstrukturen SKAL
  * listen være tom; ellers er kalenderen skrevet med løb der bliver forældreløse.
- * @param {{ poolCounts: Array<[id, number]>, retireIds: Set }} args  postVerify().pools
+ * #9431: med `plannedIds` (puljerne i den godkendte tørkørsel) fanges også løb i en pulje, der
+ * først er oprettet, mens kalenderen blev skrevet.
+ * @param {{ poolCounts: Array<[id, number]>, retireIds: Set, plannedIds?: Set | null }} args  postVerify().pools
  * @returns {Array<[id, number]>}
  */
-export function racesInCutoverRetiredPools({ poolCounts = [], retireIds = new Set() } = {}) {
-  return poolCounts.filter(([id, n]) => retireIds.has(id) && n > 0);
+export function racesInCutoverRetiredPools({ poolCounts = [], retireIds = new Set(), plannedIds = null } = {}) {
+  return poolCounts.filter(([id, n]) => n > 0 && (retireIds.has(id) || (plannedIds != null && !plannedIds.has(id))));
 }
 
 /** Dry-run-teksten: hvad planlægges der mod, og hvad står der i databasen i dag. */
