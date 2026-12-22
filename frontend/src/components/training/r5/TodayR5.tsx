@@ -53,7 +53,7 @@ import { formatDate } from "../../../lib/intl.js";
 import {
   AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING, INJURED,
   bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
-  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, injuredSlots, injuryCoverage, coverInjured, slotsWhere, wholeDayInjured, showsInjuryRisk,
+  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, injuredSlots, injuryCoverage, coverInjured, canChangeToday, programSlotFor, slotsWhere, wholeDayInjured, showsInjuryRisk,
   canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
@@ -284,7 +284,7 @@ function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; 
         </button>
       )}
     >
-      {!locked && !wholeDayInjured(row.fields) && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
+      {!locked && canChangeToday(row) && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
       <MenuItem onClick={() => r5.onOpenPlan(row.id)}>{tR5("program.editPlan")}</MenuItem>
       {row.program.kind === "none" && <MenuItem onClick={r5.onOpenPrograms}>{tR5("program.choose")}</MenuItem>}
       {row.hasOwn && !locked && <MenuItem onClick={() => { void r5.onReset(row.id); }}>{tR5("program.backToTeam")}</MenuItem>}
@@ -731,9 +731,12 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     const raceSlots = !hasForecastFields && racing ? new Set([0]) : known;
     const weekDays = r5.riderWeekPlans[id] ?? null;
     const onRotation = riderForecast?.rotationSlots != null;
+    const injury = injuryTimeLeft(cond, r5.today) as { count: number; unit: string };
+    // #9339: en skade kan flytte ugeplanens laaste pas; vis det pas, rytteren faktisk faar.
+    const sourceSlot = (slot: number) => programSlotFor(r5.forecast?.settled ? null : riderForecast, slot, injury.count > 0);
     const planned = dayFields({
       programSlot: (slot) => riderForecast?.dateOverride?.session ?? rotationFieldSession(riderForecast, slot) // #8592
-        ?? programSessionToday(weekDays, WEEKDAY_KEYS, r5.todayWeekday, slot + 1),
+        ?? programSessionToday(weekDays, WEEKDAY_KEYS, r5.todayWeekday, sourceSlot(slot) + 1),
       planSession: planSession ?? null,
       raceSlots,
       pendingSlots: riderForecast?.pendingSlots,
@@ -741,7 +744,6 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     // Codex P2 paa #8511: et allerede koert felt viser kvitteringen, ikke den redigerbare plan.
     const planFields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);
     // #9339: de pas, skaden daekker, staar som skadet og kan ikke aendres.
-    const injury = injuryTimeLeft(cond, r5.today) as { count: number; unit: string };
     const fields = coverInjured(planFields, injuryCoverage(injury, planFields, r5.settledToday?.[id], r5.settledGameDays).covered);
     // #9157: en loebsrytters frie felter kendes kun, naar prognosen har vist hans loebsfelter;
     // felter med kvittering (#7982) er koert og kan ikke aendres.
@@ -771,8 +773,8 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       if (rotationFieldSession(riderForecast, slot)) {
         return effortOfIntensity(riderForecast?.rotationSlots?.[slot]?.intensity);
       }
-      const fromProgram = programSessionToday(weekDays, WEEKDAY_KEYS, r5.todayWeekday, slot + 1) != null;
-      return fromProgram ? levelForDayEntry(todayEntry, slot) : ownLevel;
+      const fromProgram = programSessionToday(weekDays, WEEKDAY_KEYS, r5.todayWeekday, sourceSlot(slot) + 1) != null;
+      return fromProgram ? levelForDayEntry(todayEntry, sourceSlot(slot)) : ownLevel;
     });
     const rotationSession = onRotation ? planned.map((_, slot) => rotationFieldSession(riderForecast, slot))
       .find((session) => session != null) ?? null : null;

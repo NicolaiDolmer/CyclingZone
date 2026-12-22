@@ -598,7 +598,7 @@ test("dayLoad: skadede felter er hvile, kun skade giver et tomt felt (#9253, Cod
 
 // --- #9339 (ejer 8/12, billede A): skadens pas staar som Skadet / Hvile og kan ikke aendres ---
 import {
-  INJURED, canSetTrainingToday as canSet9339, coverInjured, injuryCoverage, slotsWhere, wholeDayInjured, PENDING as PENDING_9339,
+  INJURED, canChangeToday, canSetTrainingToday as canSet9339, coverInjured, injuryCoverage, programSlotFor, slotsWhere, wholeDayInjured, PENDING as PENDING_9339,
 } from "./todayR5Model.ts";
 
 const TEMPO5 = ["tempo", "tempo", "tempo", "tempo", "tempo"];
@@ -646,6 +646,40 @@ test("#9339 midt paa datoen: et koert skadespas bruger af tallet, som foerst skr
   assert.deepEqual(at([lost(41)]), [0, 1], "ikke [0, 1, 2]");
   assert.deepEqual(at([lost(41), lost(42)]), [0, 1]);
   assert.deepEqual(at([lost(41), lost(42), { game_day: 43, focus: "tempo", intensity: "normal" }]), [0, 1]);
+});
+
+test("#9339 skaden taeller datoens loebsdage: et loebsfelt foer det sidste skadede pas bruger en af dem", () => {
+  const at = (fields: (string | null)[], count: number) => [...injuryCoverage(raceDays(count), fields).covered];
+  assert.deepEqual(at([STAGE, "tempo", "tempo", "tempo", "tempo"], 2), [1], "ikke [1, 2]");
+  assert.deepEqual(at([PENDING_9339, "tempo", "tempo", "tempo", "tempo"], 1), []);
+  // Et koert loeb uden for skaden (styrtet kom i loebet) bruger ikke af resten, som taeller fra naeste loebsdag.
+  const crash = { activities: [{ game_day: 41, intensity: "race", race_day: true, injured: true }] };
+  assert.deepEqual([...injuryCoverage(raceDays(2), [STAGE, "tempo", "tempo", "tempo", "tempo"], crash, [41, 42, 43, 44, 45]).covered], [1, 2]);
+});
+
+test("#9339 en skade, der kom ved datoens afslutning, goer ikke et valgt hvilepas til et skadespas", () => {
+  const plan = ["tempo", "tempo", "tempo", "tempo", "rest"];
+  const day = (extra: object) => ({ activities: [{ game_day: 45, intensity: "rest", injured: true, ...extra }] });
+  const at = (extra: object) => [...injuryCoverage(raceDays(0), plan, day(extra), [41, 42, 43, 44, 45]).covered];
+  assert.deepEqual(at({ injury_days: 3 }), []);
+  assert.deepEqual(at({ injury_days: 0, illness_days: 2 }), []);
+  assert.deepEqual(at({ injury_days: 0 }), [4]);
+});
+
+test("#9339 et laast pas, prognosen har flyttet ud af skaden, vises dér, hvor det koeres", () => {
+  const moved = { fieldSource: [null, null, 0, 3, 4] };
+  assert.deepEqual([0, 1, 2, 3, 4].map((slot) => programSlotFor(moved, slot, true)), [0, 1, 0, 3, 4]);
+  assert.equal(programSlotFor(moved, 2, false), 2, "uden skade er visningen uaendret");
+  assert.equal(programSlotFor(undefined, 2, true), 2);
+});
+
+test("#9339 loeb plus skade paa resten: programmenuen tilbyder ikke at skifte i dag", () => {
+  const full = [STAGE, INJURED, INJURED, INJURED, INJURED];
+  assert.equal(canChangeToday(row({ id: "a", racing: true, raceFieldsKnown: true, fields: full })), false);
+  assert.equal(canChangeToday(row({ id: "a", racing: true, raceFieldsKnown: true, fields: [STAGE, INJURED, "tempo", "tempo", "tempo"] })), true);
+  assert.equal(canChangeToday(row({ id: "a", fields: Array(5).fill(INJURED) })), false);
+  // Uden skade er menuen som foer, ogsaa for en rytter i loeb.
+  assert.equal(canChangeToday(row({ id: "a", racing: true, fields: [STAGE, STAGE, STAGE, STAGE, STAGE] })), true);
 });
 
 test("#9339 et loebsfelt staar stadig som loeb, og uden skade er alt uaendret", () => {

@@ -347,6 +347,9 @@ export type SettledActivity = {
   game_day?: number | null;
   /** Felt rytteren ikke kunne traene, fordi han var skadet (motoren skriver hvile). */
   injured?: boolean | null;
+  /** Over 0 kun paa det pas, hvor en NY skade eller sygdom kom (motorens rul ved datoens afslutning). */
+  injury_days?: number | null;
+  illness_days?: number | null;
 };
 export type SettledRow = SettledActivity & { activities?: readonly SettledActivity[] | null };
 
@@ -443,8 +446,9 @@ const LOAD_BANDS: readonly number[] = [2, 5, 8, 11];
  * #9339: alle de felter, skaden goer til hvile i dag, ogsaa dem spilleren selv havde sat til
  * hvile eller ladet staa tomme. Et afregnet felt laeses fra kvitteringen (`injured`). Et
  * ukoert felt er skadet, naar skaden stadig daekker det: en skade i loebsdage daekker de
- * naeste `count` felter, en skade i kalenderdage hele dagen. Tallet skrives foerst, naar hele
- * datoen er gjort op, saa et felt skaden ALLEREDE har taget i dag, bruger af det samme tal.
+ * naeste `count` af datoens loebsdage (motorens isInjuredOnRaceDay), ogsaa naar en af dem er et
+ * loeb; en skade i kalenderdage daekker hele dagen. Tallet skrives foerst, naar hele datoen er
+ * gjort op, saa et felt skaden ALLEREDE har taget i dag, bruger af det samme tal.
  */
 export function injuryCoverage(
   injury: { count: number; unit?: string | null },
@@ -454,9 +458,12 @@ export function injuryCoverage(
 ): { covered: Set<number>; settled: Set<number> } {
   const out = new Set<number>();
   const settled = new Set<number>();
+  const used = new Set<number>(); // koerte felter, der har brugt af skadens tal
   // Motoren saetter ogsaa `injured`, naar skaden kom EFTER et gennemfoert pas (#9550 kontrol 2); kun et pas,
   // skaden gjorde til hvile, er et skadespas (samme regel som DailyTrainingReceipt).
-  const lostToInjury = (a: SettledActivity) => a.injured === true && a.race_day !== true && a.intensity === "rest";
+  // En skade eller sygdom, der foerst kom ved datoens afslutning, har taget ingen af dagens pas.
+  const wasInjured = (a: SettledActivity) => a.injured === true && a.race_day !== true && !(Number(a.injury_days) > 0 || Number(a.illness_days) > 0);
+  const lostToInjury = (a: SettledActivity) => wasInjured(a) && a.intensity === "rest";
   if (receipt) {
     const acts = settledActivities(receipt);
     if (acts.length === 0) {
@@ -470,15 +477,16 @@ export function injuryCoverage(
         if (!a) return;
         settled.add(slot);
         if (lostToInjury(a)) out.add(slot);
+        if (lostToInjury(a) || (wasInjured(a) && a.intensity === PENDING)) used.add(slot);
       });
     }
   }
   if (injury.count > 0) {
-    let left = injury.unit === "race_day" ? injury.count - out.size : fields.length;
+    let left = injury.unit === "race_day" ? injury.count : fields.length;
     fields.forEach((f, slot) => {
-      if (left <= 0 || settled.has(slot) || f === STAGE || f === PENDING) return;
+      if (left <= 0 || (settled.has(slot) && !used.has(slot))) return;
       left -= 1;
-      out.add(slot);
+      if (!settled.has(slot) && f !== STAGE && f !== PENDING) out.add(slot);
     });
   }
   return { covered: out, settled };
@@ -509,6 +517,26 @@ export function coverInjured(fields: readonly Field[], covered: ReadonlySet<numb
 /** Daekker skaden hvert eneste af dagens felter? Saa er der intet at vaelge i dag (#9339). */
 export function wholeDayInjured(fields: readonly Field[]): boolean {
   return fields.length > 0 && fields.every((f) => f === INJURED);
+}
+
+/**
+ * Programmets "Skift i dag" (#9339): skjult, naar skaden (alene eller sammen med et loeb) har taget
+ * dagens sidste frie pas. Uden et skadet pas er menuen uaendret.
+ */
+export function canChangeToday(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots">): boolean {
+  return !row.fields.includes(INJURED) || canSetTrainingToday(row);
+}
+
+/**
+ * Det felt i ugeplanen, dagens felt henter sit pas fra. For en skadet rytter med Ugeblokke flytter
+ * motoren det laaste pas til et rask felt (regel B, #8549), og prognosen sender hvorhen (`fieldSource`).
+ */
+export function programSlotFor(
+  forecast: { fieldSource?: readonly (number | null)[] } | null | undefined,
+  slot: number,
+  injured: boolean,
+): number {
+  return (injured ? forecast?.fieldSource?.[slot] : null) ?? slot;
 }
 
 /** 0-baserede felter, der opfylder testen (linjen "Skadet paa pas 1 til 2", #9339). */

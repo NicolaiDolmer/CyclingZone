@@ -9,7 +9,8 @@ import { loadTeamFatigueForecast } from "./trainingWeekPlanForecast.js";
 import { setupTrainingChainPglite } from "./__fixtures__/trainingChain9339Schema.js";
 import { transport } from "./__fixtures__/trainingEngineTransport.js";
 import { injuryTimeLeft } from "../../frontend/src/lib/training.js";
-import { coverInjured, injuryCoverage, slotsWhere, INJURED } from "../../frontend/src/components/training/r5/todayR5Model.ts";
+import { isInjuredOnRaceDay, injuryRaceDaysAfterRun } from "./injuryRaceDays.js";
+import { coverInjured, injuryCoverage, programSlotFor, slotsWhere, INJURED, STAGE } from "../../frontend/src/components/training/r5/todayR5Model.ts";
 
 const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
 const injured = id(11), healthy = id(12), team = { id: id(2), league_division_id: 10 };
@@ -99,6 +100,9 @@ for (const scenario of [
       const forecast = await loadTeamFatigueForecast({ supabase, team, seasonId: season.id, now });
       assert.deepEqual(forecast.riders[injured].restSlots, scenario.slots, "prognosens hvilefelter");
       assert.equal(forecast.riders[injured].lockMovedFrom, scenario.week.lockSlot, "prognosen flytter laasen");
+      // De raske pas viser det, motoren koerer (focus er kvitteringens til sidst), ikke planens raekkefoelge.
+      const healthySlots = gameDays.map((_, slot) => slot).filter((slot) => !scenario.slots.includes(slot));
+      assert.deepEqual(healthySlots.map((slot) => SESSIONS[programSlotFor(forecast.riders[injured], slot, true)]), scenario.focus, "skaermens raske pas");
     }
     assert.deepEqual(await shownInjured(db, injured), scenario.slots, "foer dagens foerste pas");
     for (const day of gameDays) {
@@ -116,3 +120,14 @@ for (const scenario of [
     assert.deepEqual(restedSlots(await receipts(db, healthy)), []);
   });
 }
+
+test("#9339 motorens regel pr. loebsdag: et loeb samme dato flytter ikke skadens slut paa skaermen", () => {
+  const plan = [STAGE, "tempo", "tempo", "tempo", "tempo"];
+  for (let end = 41; end <= 46; end += 1) {
+    const condition = { injury_end_game_day: end, injury_season_id: season.id };
+    const count = injuryRaceDaysAfterRun({ endGameDay: end, lastRunGameDay: 40 });
+    const engine = gameDays.flatMap((gameDay, slot) => (
+      plan[slot] !== STAGE && isInjuredOnRaceDay({ condition, seasonId: season.id, gameDay, tickDate }) ? [slot] : []));
+    assert.deepEqual([...injuryCoverage({ count, unit: "race_day" }, plan).covered], engine, `skadet til og med loebsdag ${end}`);
+  }
+});
