@@ -13,11 +13,11 @@ import { loadIdentityCatalogFixture } from "../scripts/dev/lib/identityCatalogFi
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
 const { processSeasonEnd, SeasonOverflowPreflightError } = await import("./economyEngine.js");
-const { projectCutoverSeniorPools } = await import("./cutoverSeniorPools9431.ts");
+const { poolIdsClosedByCutover, projectCutoverSeniorPools } = await import("./cutoverSeniorPools9431.ts");
 const { materializeTierCalendars } = await import("./tierCalendarMaterializer.js");
 const { reconcileAiTeamsForPool } = await import("./aiTeamGenerator.js");
 const { gatePlan } = await import("./seasonCalendarGate.js");
-const { detectSeniorPoolStructureViolations, resolveCalendarCutover, seasonUuid, postVerify } = await import("../scripts/buildSeasonCalendar.js");
+const { detectSeniorPoolStructureViolations, resolveCalendarCutover, sameCutoverPools, seasonUuid, postVerify } = await import("../scripts/buildSeasonCalendar.js");
 
 const S6 = seasonUuid(6);
 const S7 = seasonUuid(7);
@@ -326,6 +326,33 @@ copyTest("#9431 B: en række for et hold, der har forladt gruppen, tæller ikke 
   await db.exec(`UPDATE races SET status = 'scheduled' WHERE season_id = '${S6}'`);
   const top = (await project()).worstCase.find((/** @type {any} */ t) => t.tier === 1);
   assert.deepEqual([top.members, top.certainDepartures, top.worst], [21, 1, 24]);
+});
+
+copyTest("#9431 B: et AI-hold uden række kan også tage en nedrykningsplads", async ({ project }) => {
+  // 22 managere og 2 AI-hold; det ene AI-hold er nyt og har ingen række endnu.
+  await db.exec(`UPDATE teams SET is_ai = false, user_id = gen_random_uuid() WHERE id IN (
+    SELECT id FROM teams WHERE league_division_id = 1 AND is_ai ORDER BY name LIMIT 5)`);
+  await db.exec(`DELETE FROM season_standings WHERE season_id = '${S6}' AND team_id = (
+    SELECT id FROM teams WHERE league_division_id = 1 AND is_ai ORDER BY name LIMIT 1)`);
+  await db.exec(`UPDATE races SET status = 'scheduled' WHERE season_id = '${S6}'`);
+  const top = (await project()).worstCase.find((/** @type {any} */ t) => t.tier === 1);
+  assert.deepEqual([top.members, top.certainDepartures, top.worst], [22, 2, 24]);
+});
+
+copyTest("#9431 admin-knappen springer over de samme grupper som sæsonskiftet lukker", async ({ client }) => {
+  assert.deepEqual((await poolIdsClosedByCutover({ supabase: client, seasonNumber: 7 })).map(Number), [EXTRA]);
+  await db.exec(`UPDATE seasons SET status = 'completed' WHERE id = '${S6}'`);
+  assert.deepEqual(await poolIdsClosedByCutover({ supabase: client, seasonNumber: 7 }), [], "skiftet er sket");
+  await db.exec(`UPDATE seasons SET status = 'upcoming' WHERE id = '${S6}'`);
+  await assert.rejects(poolIdsClosedByCutover({ supabase: client, seasonNumber: 7 }), stops("state_unreadable", /cutover cannot be projected/));
+  assert.deepEqual(await poolIdsClosedByCutover({ supabase: /** @type {any} */ ({ from: () => { throw new Error("må ikke læse"); } }), seasonNumber: 6 }), []);
+});
+
+test("#9431 sameCutoverPools: en gruppe, der er lukket eller kommet til siden tørkørslen, ses", () => {
+  const pools = (/** @type {number[]} */ retire, /** @type {number[]} */ remaining) => ({ retireIds: new Set(retire), remainingIds: new Set(remaining) });
+  assert.equal(sameCutoverPools(pools([100], [1, 2]), pools([100], [2, 1])), true);
+  assert.equal(sameCutoverPools(pools([100], [1, 2]), pools([100], [1])), false);
+  assert.equal(sameCutoverPools(pools([100], [1]), pools([100, 101], [1])), false);
 });
 
 copyTest("#9431 stop: det værste udfald passer ikke, før stillingen er endelig; bagefter afgør den rigtige stilling", async ({ client, project }) => {

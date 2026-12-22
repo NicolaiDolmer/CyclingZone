@@ -113,6 +113,16 @@ export function racesInCutoverRetiredPools({ poolCounts = [], retireIds = new Se
   return poolCounts.filter(([id, n]) => n > 0 && (retireIds.has(id) || (plannedIds != null && !plannedIds.has(id))));
 }
 
+/**
+ * #9431: grupper i den godkendte tørkørsel, som ikke har fået et eneste løb. Efter --apply SKAL
+ * listen være tom; ellers står en gruppe uden kalender.
+ * @param {{ poolCounts: Array<[id, number]>, plannedIds: Iterable<id> }} args  postVerify().pools
+ */
+export function plannedPoolsWithoutRaces({ poolCounts = [], plannedIds = [] } = {}) {
+  const withRaces = new Set(poolCounts.filter(([, n]) => n > 0).map(([id]) => id));
+  return [...plannedIds].filter((id) => !withRaces.has(id));
+}
+
 /** Dry-run-teksten: hvad planlægges der mod, og hvad står der i databasen i dag. */
 export function formatTargetStructureReport({ structure, keep = [], retire = [] }) {
   const lines = [`\n── #5795 målstruktur ${structure.key} (--target-structure): D${structure.tier} planlægges med ${structure.activePools} aktive puljer ──`];
