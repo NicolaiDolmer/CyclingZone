@@ -105,13 +105,19 @@ export function seasonAbilityGains(snapshots, seasonNumber) {
   if (!seg) return { gains: [], totalPoints: 0 };
   const first = snapshots[seg.startIndex].abilities;
   const last = snapshots[seg.endIndex].abilities;
+  // #8531: a point lost to age is shown on its own (seasonAbilityFalls), so it must not hide a
+  // trained point here. Falls on the first snapshot's date are already in its level.
+  const fallen = {};
+  for (const f of seasonFalls(snapshots.slice(seg.startIndex + 1, seg.endIndex + 1), seasonNumber)) {
+    fallen[f.ability] = (fallen[f.ability] ?? 0) + f.from - f.to;
+  }
   const gains = [];
   let totalPoints = 0;
   for (const [ability, rawTo] of Object.entries(last)) {
     const to = Number(rawTo);
     const from = Number(first?.[ability]);
     if (!Number.isFinite(to) || !Number.isFinite(from)) continue;
-    const delta = to - from;
+    const delta = to - from + (fallen[ability] ?? 0);
     if (delta > 0) {
       gains.push({ ability, delta });
       totalPoints += delta;
@@ -119,6 +125,17 @@ export function seasonAbilityGains(snapshots, seasonNumber) {
   }
   gains.sort((a, b) => b.delta - a.delta || a.ability.localeCompare(b.ability));
   return { gains, totalPoints };
+}
+
+// #8531: ability points lost to age that HAVE fallen, newest first. The server sends nothing about
+// the rest of the season. A fall belongs to its own season, also when it shares its date with the
+// next season's first snapshot.
+export function seasonAbilityFalls(snapshots, seasonNumber) {
+  return seasonFalls(snapshots, seasonNumber).reverse();
+}
+
+function seasonFalls(snapshots, seasonNumber) {
+  return snapshots.flatMap((s) => (Array.isArray(s.falls) ? s.falls : []).filter((f) => f.season === seasonNumber));
 }
 
 // Dominerende træningsplan fra rytterens run-entries (riderHistoryFromRuns-form):

@@ -62,6 +62,7 @@ import { createSeasonCutoverTick } from "./lib/seasonCutoverTick9435.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
+import { runGradualAgingTick } from "./lib/gradualAging8531.ts"; // #8531
 import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker, dryRunTomorrowTrainingDate, TrainingDateSpanError } from "./lib/trainingDayCloseTrigger.js"; // #4847, #8914
 import { runAiRecoverySweep } from "./lib/aiRecoverySweep.js";
 import { runScoutSweep } from "./lib/scoutSweep.js";
@@ -2222,6 +2223,13 @@ export function startCron() {
     { offsetMs: 35 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
   );
 
+
+  // #8531: aldringens fald natten efter hver løbsdato. Uden for kontakten er det ét flag-opslag.
+  // Idempotent (kvittering i samme transaktion); mistede nætter indhentes af næste kørsel.
+  startClockAlignedInterval(
+    trackedTick("gradual aging", () => runGradualAgingTick({ supabase, now: new Date() })),
+    { offsetMs: 45 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
+  );
 
   // Talentspejder: modner scout_assignments (missioner hvert tick, #3997; target-backstop efter kl. 22, #2244)
   startClockAlignedInterval(

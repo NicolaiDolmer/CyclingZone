@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   dedupeSnapshots, pickChartTypeKeys, typeSeries, seasonSegments,
-  seasonDelta, seasonAbilityGains, dominantPlan, gainDayCount, ceilingOutlookKey,
+  seasonDelta, seasonAbilityGains, seasonAbilityFalls, dominantPlan, gainDayCount, ceilingOutlookKey,
 } from "./developmentReport.js";
 import { riderTypeRating } from "./riderRating.js";
 
@@ -204,4 +204,31 @@ test("ceilingOutlookKey: lige under 85%-tærsklen giver 'gapToCeiling', ikke 'ap
 test("ceilingOutlookKey: pastPeak vinder altid (alders-familien), uanset evne/loft-gab", () => {
   assert.equal(ceilingOutlookKey({ now: 29, ceil: { lo: 90, hi: 95 }, timing: null, pastPeak: true }), "pastPeak");
   assert.equal(ceilingOutlookKey({ now: 88, ceil: { lo: 90, hi: 93 }, timing: null, pastPeak: true }), "pastPeak");
+});
+
+// ── #8531: aldersfald, der er sket ──────────────────────────────────────────────
+
+test("seasonAbilityFalls: only falls of the season, newest first, and none without receipts", () => {
+  const fall = (ability, from, to, season = 7) => ({ ability, from, to, season });
+  const rows = [
+    snap("2026-12-26", "season_transition", 7, abilities({ climbing: 72 })),
+    { ...snap("2026-12-30", "aging", 7, abilities({ climbing: 71 })), falls: [fall("climbing", 72, 71)] },
+    { ...snap("2027-01-04", "daily_training", 7, abilities({ climbing: 72 })), falls: [fall("sprint", 40, 39)] },
+    // The season change: last season's rest falls on the date of the new season's first snapshot.
+    { ...snap("2027-01-23", "season_transition", 8, abilities({ climbing: 71 })), falls: [fall("climbing", 72, 71)] },
+  ];
+  assert.deepEqual(seasonAbilityFalls(rows, 7).map((f) => f.ability), ["climbing", "sprint", "climbing"]);
+  assert.deepEqual(seasonAbilityFalls(rows, 8), []);
+  assert.deepEqual(seasonAbilityFalls([snap("2026-12-26", "baseline", 7)], 7), []);
+});
+
+test("seasonAbilityGains: a point lost to age does not hide a trained point", () => {
+  const rows = [
+    snap("2026-12-26", "season_transition", 7, abilities({ climbing: 72 })),
+    { ...snap("2026-12-30", "aging", 7, abilities({ climbing: 71 })), falls: [{ ability: "climbing", from: 72, to: 71, season: 7 }] },
+    snap("2027-01-04", "daily_training", 7, abilities({ climbing: 72 })),
+  ];
+  assert.deepEqual(seasonAbilityGains(rows, 7), { gains: [{ ability: "climbing", delta: 1 }], totalPoints: 1 });
+  // Falls already in the first snapshot's level are not added again.
+  assert.deepEqual(seasonAbilityGains(rows.slice(1), 7), { gains: [{ ability: "climbing", delta: 1 }], totalPoints: 1 });
 });

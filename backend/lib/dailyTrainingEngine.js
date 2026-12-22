@@ -81,6 +81,7 @@ import {
 } from "./injuryRaceDays.js";
 import { notifyTrainingInjuries } from "./raceAvailabilityNotifications.js"; // #7086
 import { loadDevelopmentCurveB } from "./developmentCurveBFlag.ts"; // #3564 kurve B
+import { isAbilitiesChangedError, isAgingGuardOn, saveAbilityPatchOnObserved, withObservedAbilities } from "./gradualAging8531.ts"; // #8531
 import { ensureCurveBIgnition, curveBTransitionForDate, loadCurveBTransitionRoster } from "./developmentCurveBTransition7382.ts"; // #7382 blød overgang
 import { loadRaceDayEffortByRider, raceDayIntentionYieldMultiplier } from "./raceDayIntentionYield.js"; // #6641 variant B
 import { loadRaceDayRoleYield, loadRaceDayRoleByRider } from "./raceDayRoleYield5950.js"; // #5950 haard dag + rolle (kaldes via withRaceDayRoleYieldXp)
@@ -898,6 +899,7 @@ async function runPressDayFromMemory({
   };
   pressTimer?.lap("load");
   const tick = computeTrainingDayTick(input);
+  if (held.agingGuardOn) tick.abilityUpdates = withObservedAbilities(tick.abilityUpdates, input.abilityRows); // #8531
   pressTimer?.lap("compute");
   await resolveConditionInjuryDates({ supabase, teamId, seasonId, useRaceDayKey: true, conditionUpserts: tick.conditionUpserts, pressPath: true });
   let saved;
@@ -913,7 +915,9 @@ async function runPressDayFromMemory({
     // saved). Main read the receipts again in every day field and went on, so with fatigue_now_7801
     // on (training_settle_race_session is only switched on together with it) the memory steps aside
     // and this day field reads everything and is saved as on main. Off: the refusal stands, as before.
-    if (held.fatigueNowOn === true && /receipt snapshot changed/i.test(String(err?.message ?? ""))) {
+    // #8531: a point fell since the press read the abilities. Nothing was saved; read again.
+    if (isAbilitiesChangedError(err)
+      || (held.fatigueNowOn === true && /receipt snapshot changed/i.test(String(err?.message ?? "")))) {
       pressMemory.forget();
       return null;
     }
@@ -949,7 +953,21 @@ async function runPressDayFromMemory({
  * @param {boolean}       [args.instantPress]
  * @returns {Promise<{ alreadyRan: boolean, tickDate: string, gameDay: number|null, squad: string, report?: object }>}
  */
-export async function runTeamTrainingDay({
+export async function runTeamTrainingDay(args) {
+  // #8531: databasen afviser en gemning, der er regnet fra evner, som er ændret siden læsningen
+  // (et aldersfald). Intet er gemt, så feltet læses og regnes om. Et fald sker højst én gang pr.
+  // dato, så mere end to nye forsøg er en rigtig fejl.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await runTeamTrainingDayOnce(args);
+    } catch (error) {
+      if (!isAbilitiesChangedError(error) || attempt >= 2) throw error;
+      args.pressMemory?.forget();
+    }
+  }
+}
+
+async function runTeamTrainingDayOnce({
   supabase, teamId, seasonId, seasonNumber, executedBy, now = new Date(), gameDay = null,
   squad = TRAINING_DAY_RUN_DEFAULT_SQUAD,
   // #4629: holdets loebsdage paa datoen (sweepens spaend / knappens gameDays).
@@ -1033,7 +1051,7 @@ export async function runTeamTrainingDay({
   let dateDays = [];
   if (conditionPerDate) dateDays = [...new Set(dateGameDays ?? [])].sort((a, b) => a - b);
   // #7982 trin 3: one group (readTogether); the evening run reads them one by one in this order.
-  const [conditionModelV2On, raceDateTrainingDayOn, fatigueNowOn] = await readTogether(pressReads, [
+  const [conditionModelV2On, raceDateTrainingDayOn, fatigueNowOn, , , agingGuardOn] = await readTogether(pressReads, [
   // #6984: v2 laeses kun naar dato-modellen ejer tilstanden (ellers ingen ekstra read).
   () => (conditionPerDate ? isConditionModelV2Enabled(supabase) : false),
   async (earlier) => ((await earlier(0)) ? isRaceDateTrainingDayEnabled(supabase) : false), // #7536
@@ -1064,6 +1082,7 @@ export async function runTeamTrainingDay({
     dateWork=workRows?.[0] ?? null;
   }
   },
+  () => isAgingGuardOn(supabase), // #8531
   ]);
   const { lastSlotSettles, tickSeedKey, seedScope, programSlot } = raceDayFrame({ useRaceDayKey, conditionPerDate, raceDay, dateDays, dateGameDays, seasonId, tickDate });
   // ── #4847 (ejer-beslutning 15/9, §13.3 beslutning 3): INGEN BONUS paa loebsdags-
@@ -1632,12 +1651,14 @@ export async function runTeamTrainingDay({
     raceSessionRiderIds,
     // Not read by computeTrainingDayTick; the press checks a later day field is the same call.
     executedBy,
+    agingGuardOn, // #8531: not read by computeTrainingDayTick either; a later day field sends what it read
   };
   if (capturePress && !readWatch.failed) {
     pressMemory.capture({ input: dayInput, selection: { rosterRows, dateWork, eligibleIds, waitingIds, riderIds, instantRiderIds, trainNowBonusRiderIds, dateReceipts }, raceFacts: prefetchedRaceFacts });
   } else pressMemory?.forget();
   pressTimer?.lap("load");
   ({ abilityUpdates, conditionUpserts, reportRiders, historyRows, raceDayHistoryRows, scoreRows, settlingRiderIds } = computeTrainingDayTick(dayInput));
+  if (agingGuardOn) abilityUpdates = withObservedAbilities(abilityUpdates, abilityRows); // #8531
   pressTimer?.lap("compute");
 
   // #5462: `injured_until` from the injury's last race day (resolveConditionInjuryDates).
@@ -1704,8 +1725,9 @@ export async function runTeamTrainingDay({
 
   // ── 5) Persistér ─────────────────────────────────────────────────────────────
   // Ability-updates (gains + progress + evt. caps).
-  await runBatched(abilityUpdates, 25, ({ riderId, patch }) =>
-    supabase.from("rider_derived_abilities")
+  await runBatched(abilityUpdates, 25, ({ riderId, patch, observed }) => observed
+    ? saveAbilityPatchOnObserved(supabase, { riderId, patch, observed }) // #8531
+    : supabase.from("rider_derived_abilities")
       .update(patch)
       .eq("rider_id", riderId)
       .then(({ error }) => {

@@ -30,7 +30,7 @@
 import { useTranslation } from "react-i18next";
 import {
   dedupeSnapshots, pickChartTypeKeys, typeSeries, seasonSegments,
-  seasonDelta, seasonAbilityGains, dominantPlan, gainDayCount, ceilingOutlookKey,
+  seasonDelta, seasonAbilityGains, seasonAbilityFalls, dominantPlan, gainDayCount, ceilingOutlookKey,
 } from "../../../lib/developmentReport.js";
 import { riderHistoryFromRuns } from "../../../lib/trainingReport.js";
 import { HISTORY_DAYS } from "../../../lib/useTrainingHistory.js";
@@ -417,6 +417,7 @@ function TrainingHistoryPending({ state, onRetry, lines = 1, t }) {
 
 // ── Udviklingslog ────────────────────────────────────────────────────────────────
 function LogCard({ viewer, entries, historyState, onRetryHistory, t }) {
+  const { t: tTraining } = useTranslation("training");
   return (
     <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]">
       <div className="flex items-baseline justify-between gap-2 flex-wrap mb-0.5">
@@ -452,6 +453,11 @@ function LogCard({ viewer, entries, historyState, onRetryHistory, t }) {
                 <span key={g.ability} className="inline-flex items-center gap-[5px] text-2xs px-2 py-[2px] rounded-full bg-cz-subtle border border-cz-border text-cz-1">
                   {t(`racePreview.derived.${g.ability}`)}
                   <b className="font-mono tabular-nums text-cz-success">+{g.delta}</b>
+                </span>
+              ))}
+              {e.falls.map((f, n) => (
+                <span key={`${f.ability}-${n}`} className="inline-flex items-center text-2xs px-2 py-[2px] rounded-full bg-cz-subtle border border-cz-border tabular-nums text-cz-danger">
+                  {tTraining("gainJump", { from: f.from, to: f.to, ability: t(`racePreview.derived.${f.ability}`) })}
                 </span>
               ))}
               {e.isCurrent && historyState !== "ready" ? (
@@ -546,6 +552,7 @@ export default function RiderDevelopmentTab({ rider, history = [], onRetry, type
       isCurrent,
       delta: seasonDelta(snapshots, chartKeys[0], seg.season)?.delta ?? 0,
       gains: seasonAbilityGains(snapshots, seg.season).gains.slice(0, 3),
+      falls: seasonAbilityFalls(snapshots, seg.season), // #8531
       plan: isCurrent ? dominantPlan(runEntries) : null,
       gainDays: isCurrent ? gainDayCount(runEntries) : 0,
     };
