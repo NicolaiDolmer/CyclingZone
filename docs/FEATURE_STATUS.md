@@ -20,10 +20,10 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |Long descent chase cap (`race-descent-regroup-cap-7644`)|dormant|`descent_regroup_cap_7644`|[RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)|#7644|2026-11-04|Slukket; tændes af ejeren.|
-|Mountain stages - one team holds the distance to a harmless breakaway (`race-breakaway-hold-6912`)|building|`breakaway_hold_6912`|[RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)|#6912|2026-12-22|Trin 1-6 bygget, slukket. Mangler: virkning af Jag, endagsløb på bjerg, managerens knap, film og tekster.|
-|Attack on a climb of your choice (`race-long-attack-7884`)|building|-|[7884-langt-angreb-design](superpowers/specs/2026-11-12-7884-langt-angreb-design.md)|#7884|2026-11-26|Nøgle long_attack_7884 uden række (off). Motor og vælger bygget (#8828); jagten (trin 5) og kalibreringen mangler.|
+|One team holds a harmless mountain breakaway (`race-breakaway-hold-6912`)|building|`breakaway_hold_6912`|[RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)|#6912|2026-12-22|Slukket. Mangler: Jag, endagsløb, knap og film.|
+|Attack on a climb of your choice (`race-long-attack-7884`)|building|-|[7884-langt-angreb-design](superpowers/specs/2026-11-12-7884-langt-angreb-design.md)|#7884|2026-11-26|long_attack_7884 slukket (#8828). Mangler: jagten (trin 5) og kalibrering.|
 |Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[GAME_INVARIANTS](GAME_INVARIANTS.md)|#9615|2026-12-21|Lokal prøve. Migrationen opretter race_stage_atomic_resume_9615 slukket. Kræver genoptagelig afslutning og særskilt ejerbeslutning.|
-|Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)|#7715|2026-11-07|Nøgle time_limit_fatigue_7715 uden række (off).|
+|Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)|#7715|2026-11-07|time_limit_fatigue_7715 slukket.|
 
 ## race-day
 
