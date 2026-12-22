@@ -2,7 +2,6 @@ import { trainingDateRpc } from "./trainingDateRpc.js";
 import {
   countsProvisionalNow, hasEarlierReceipts, isChronologicalDate, notWaitingRiders, raceSlotRejection,
 } from "./trainingRaceSlot9248.ts"; // #9248
-import { RACE_DAYS_USED_REASON, ridersWithDaysUsedElsewhere } from "./trainingTransferredRider9700.ts";
 // Daglig trænings-orchestrator (#1305) — eksekverer ÉN trænings-dag for ÉT hold.
 //
 // Idempotent via et unique-index i training_day_runs: reservation-first strategi
@@ -1225,16 +1224,6 @@ export async function runTeamTrainingDay({
       .eq('season_id',seasonId).in('game_day',dateDays).in('rider_id',riders.map(rider=>rider.id));
     if(receiptError) throw new Error(`training rider receipts: ${receiptError.message}`);
     dateReceipts=receipts??[];
-    // #9700: a rider who used these race-day numbers on another team's calendar cannot settle this
-    // date. He is set aside with evidence, so the rest of the team trains and settles as usual.
-    const usedElsewhere=ridersWithDaysUsedElsewhere({ riderIds: riders.map(rider=>rider.id), receipts: dateReceipts, teamId, tickDate });
-    if(usedElsewhere.length){
-      const {data:quarantine,error:quarantineError}=await supabase.rpc('quarantine_training_date_riders',{p_team_id:teamId,p_season_id:seasonId,p_tick_date:tickDate,p_rider_ids:usedElsewhere,p_reason:RACE_DAYS_USED_REASON,p_now:now.toISOString()});
-      if(quarantineError) throw new Error(`training date quarantine: ${quarantineError.message}`);
-      dateWork=quarantine.work;
-      riders=riders.filter(rider=>!usedElsewhere.includes(rider.id));
-      dateReceipts=dateReceipts.filter(row=>!usedElsewhere.includes(row.rider_id));
-    }
     // #7982: the receipt decides, never the switch: a date begun with an early race session ends that way.
     for (const row of dateReceipts) if (row.tick_date===tickDate && row.report?.race_session_7982===true) instantRiderIds.add(row.rider_id);
     riders=untickedRiders({ riders, dateReceipts, raceDay });
