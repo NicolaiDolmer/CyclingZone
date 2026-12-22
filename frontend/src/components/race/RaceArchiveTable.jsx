@@ -61,7 +61,7 @@ export default function RaceArchiveTable() {
       const [racesRes, seasonsRes, myTeamRes] = await Promise.all([
         supabase
           .from("races")
-          .select("id, name, race_type, race_class, stages, stages_completed, status, edition_year, league_division_id, pool_race:pool_race_id(date_text), season:season_id(id, number, status), " + GROUP_CLOSED_EMBED)
+          .select(/** @type {const} */ (`id, name, race_type, race_class, stages, stages_completed, status, edition_year, league_division_id, pool_race:pool_race_id(date_text), season:season_id(id, number, status), ${GROUP_CLOSED_EMBED}`))
           .order("name"),
         // #2763: sæson 0 (bogførings-sæson, 0 løb) filtreres ud af sæson-
         // vælgeren — samme diskriminator som #2600 (.gt("number", 0)).
