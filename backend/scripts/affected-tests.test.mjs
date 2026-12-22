@@ -32,6 +32,18 @@ test("a deleted file still selects the tests that import it", () => {
   assert.deepEqual(tests(["backend/lib/other.js"]), ["backend/lib/other.test.js"]);
 });
 
+test("guards that scan directories run for any change, also through a helper", () => {
+  const guards = new Map([
+    ["backend/lib/scan.js", 'readdirSync(dir)'],
+    ["backend/lib/helperGuard.test.js", 'import "./scan.js";'],
+    ["backend/lib/guard.test.js", "readdirSync(dir)"],
+    ["backend/lib/plain.test.js", 'import "./money.js";'],
+  ]);
+  const picked = (changed) => [...affectedSources(changed, guards)].filter((f) => f.includes(".test.")).sort();
+  assert.deepEqual(picked(["backend/lib/brandNew.js"]), ["backend/lib/guard.test.js", "backend/lib/helperGuard.test.js"]);
+  assert.deepEqual(picked([]), []);
+});
+
 test("import cycles terminate", () => {
   const cycle = new Map([["backend/a.js", 'import "./b.js";'], ["backend/b.js", 'import "./a.js";']]);
   assert.equal(affectedSources(["backend/a.js"], cycle).size, 2);

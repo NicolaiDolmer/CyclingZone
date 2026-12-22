@@ -38,7 +38,7 @@ Stablede PR'er (#7911): før en base-PR merges, finder køen åbne PR'er med den
 
 **Altid, på alle PR'er:** `pwsh -File scripts/preflight-pr.ps1` FØR push. Den spejler CI's billige vagter lokalt (i18n-keys, swallowed-catch, dropped-supabase-error, unchecked-mutation, unguarded-fetch); PR-body-kravene står i scriptets header.
 
-**Rørte du `frontend/`:** build + warning-budget + i18n-keys + `npm run lint` + frontend unit-tests (`node --test` kørt i `frontend/`). Genvej for backend+frontend-tests+build i ét: `scripts/verify-local.ps1`.
+**Rørte du `frontend/`:** build + warning-budget + i18n-keys + `npm run lint` + frontend unit-tests (`node --test` kørt i `frontend/`). Genvej for berørte backend-tests, alle frontend-tests og build i ét: `scripts/verify-local.ps1` (`-Full` = hele backend-pakken).
 
 - `node --test` i `frontend/` er **obligatorisk**: Vite/esbuild tilgiver extensionless imports, Node's ESM-loader (som CI bruger) gør ikke, så en manglende `.js` fejler først i CI ([#803](https://github.com/NicolaiDolmer/CyclingZone/issues/803)).
 - `npm run lint` er også obligatorisk: hverken `verify-local` eller vite-build kører ESLint, men CI's frontend-build gør (react-hooks/purity + refs), oveni warning-budget, perf-gate (bundle) og `check-verification`.

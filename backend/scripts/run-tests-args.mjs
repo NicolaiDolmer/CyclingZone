@@ -1,3 +1,5 @@
+import os from "node:os";
+
 // CreateProcess accepts at most 32767 UTF-16 code units including the NUL.
 // Leave headroom and include the executable, separators and libuv's quoting.
 export const COMMAND_LENGTH_LIMIT = 30000;
@@ -37,9 +39,12 @@ export function testArgumentBatches(executable, prefix, files, limit = COMMAND_L
 // node:test starter som standard én proces pr. CPU-kerne minus én. Paa en pc med 32
 // kerner gav det 31 samtidige testfiler, ca. 21 GB RAM og en maskine, der ikke kunne
 // bruges imens (22/12-2026, #9303). GitHubs maskiner er smaa og styrer det selv.
-export const LOCAL_TEST_CONCURRENCY = 8;
+// Mindre maskiner beholder Nodes egen graense, saa loftet aldrig haever antallet.
+export const LOCAL_TEST_CONCURRENCY_CAP = 8;
+export const localTestConcurrency = (cores = os.availableParallelism()) =>
+  Math.min(LOCAL_TEST_CONCURRENCY_CAP, Math.max(1, cores - 1));
 
-export function withLocalConcurrency(args, env = process.env) {
-  if (/^(?:true|1)$/i.test(env.CI ?? "") || args.some((arg) => arg.startsWith("--test-concurrency"))) return args;
-  return [`--test-concurrency=${LOCAL_TEST_CONCURRENCY}`, ...args];
+export function localConcurrencyArgs(args, env = process.env, cores = undefined) {
+  if (/^(?:true|1)$/i.test(env.CI ?? "") || args.some((arg) => arg.startsWith("--test-concurrency"))) return [];
+  return [`--test-concurrency=${localTestConcurrency(cores)}`];
 }

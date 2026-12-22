@@ -44,7 +44,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { needsVerifyLock, runVerification } from "../../scripts/run-verification.mjs";
-import { testArgumentBatches, withLocalConcurrency } from "./run-tests-args.mjs";
+import { localConcurrencyArgs, testArgumentBatches } from "./run-tests-args.mjs";
 import { selectAffectedTests } from "./affected-tests.mjs";
 import { selectShardFiles } from "../../scripts/ci/backend-test-assign.mjs";
 
@@ -83,7 +83,7 @@ function findTestFiles(dir, out) {
 function runNodeTest(extraArgs, files, isolationArgs = []) {
   const batches = testArgumentBatches(
     process.execPath,
-    ["--test", "--import", "./test-setup.js", ...isolationArgs, ...extraArgs],
+    ["--test", "--import", "./test-setup.js", ...isolationArgs, ...localConcurrencyArgs(extraArgs), ...extraArgs],
     files
   );
   // Every batch runs even after a failure, so CI reports all failing tests as the
@@ -106,9 +106,7 @@ const shardArg = process.argv.slice(2).find((arg) => arg.startsWith(SHARD_FLAG))
 // standard uden flaget og koerer altid paa GitHub.
 const AFFECTED_FLAG = "--affected";
 const onlyAffected = process.argv.slice(2).includes(AFFECTED_FLAG);
-const extraArgs = withLocalConcurrency(
-  process.argv.slice(2).filter((arg) => arg !== shardArg && arg !== AFFECTED_FLAG)
-);
+const extraArgs = process.argv.slice(2).filter((arg) => arg !== shardArg && arg !== AFFECTED_FLAG);
 const isolatedAbsolute = path.join(backendRoot, ISOLATED_RELATIVE);
 const allTestFilesAbsolute = findTestFiles(backendRoot, []).sort();
 

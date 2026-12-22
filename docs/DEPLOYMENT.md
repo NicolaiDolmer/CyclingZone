@@ -256,7 +256,7 @@ Source maps uploades kun når alle tre build-secrets (`SENTRY_AUTH_TOKEN`, `SENT
 
 ## Forventet release-path
 
-1. Kør `pwsh -File scripts/verify-local.ps1` fra repo-root
+1. Kør `pwsh -File scripts/verify-local.ps1 -Full` fra repo-root (hele backend-pakken; uden `-Full` kun de berørte tests)
 2. Commit ændringerne
 3. Push til `origin/main`
 4. Kør `pwsh -File scripts/verify-deploy.ps1`

@@ -5,12 +5,15 @@
 // Kanterne i grafen er bevidst brede, saa vi hellere vaelger for mange end for faa:
 //   1. alle relative stier i en streng ("./x.js"), dvs. import, import(), new URL, readFile
 //   2. et aendret filnavn, der naevnes i en fil (fx en migration sat sammen af `${navn}`)
-// Tests, der selv gennemsoeger mapper (readdir), kan ikke ses her. Dem fanger GitHub.
+//   3. vagter, der selv gennemsoeger mapper (readdir), vaelges altid: enhver ny eller
+//      aendret fil kan ramme dem, uden at en sti naevner den
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 const RELATIVE_STRING_RE = /["'`](\.{1,2}\/[^"'`\s$]+)["'`]/g;
+const SCANS_DIRECTORIES_RE = /\breaddir(?:Sync)?\b/;
+const TEST_RE = /\.test\.(?:js|ts|mjs)$/;
 const SOURCE_RE = /\.(?:js|mjs|cjs|ts|mts)$/;
 const SKIPPED_DIRS = new Set(["node_modules", ".git"]);
 
@@ -42,6 +45,11 @@ export function affectedSources(changedFiles, sources) {
       dependents.get(target).push(file);
     }
     if (changed.has(file) || names.some((name) => text.includes(name))) mark(file);
+  }
+  for (const [file, text] of sources) {
+    if (!changed.size || !SCANS_DIRECTORIES_RE.test(text)) continue;
+    // Gennemsoegningen kan ligge i en hjaelper; saa er det testen, der bruger den.
+    for (const guard of [file, ...(dependents.get(file) ?? [])]) if (TEST_RE.test(guard)) mark(guard);
   }
   for (const file of changed) mark(file);
   while (queue.length) for (const file of dependents.get(queue.pop()) ?? []) mark(file);

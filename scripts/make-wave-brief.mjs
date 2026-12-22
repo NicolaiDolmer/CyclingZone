@@ -216,7 +216,7 @@ function verifikationsBlok(tier, verifyCommands, wd) {
   );
   if (tier === "FULL") {
     lines.push("- KUN én worker i boelgen maa have FULL - bekraeft det med orkestratoren foer du starter.");
-    lines.push("- Fuld lokal suite (jf. scripts/verify-local.ps1-omfanget) + nedenstaaende.");
+    lines.push("- `scripts/verify-local.ps1` (beroerte backend-tests, alle frontend-tests, build) + nedenstaaende. CI koerer hele backend-pakken (ejer 22/12, #9303).");
   } else {
     lines.push(`- TARGETED: \`${lock} node scripts/verify-affected.mjs\` + \`npm run lint\` + frontend \`npm test\`.`);
     lines.push(
@@ -228,9 +228,9 @@ function verifikationsBlok(tier, verifyCommands, wd) {
   // to eksisterende kildekontrakt-tests, en log-vagt og catch-vagten var roede i
   // CI. "Mine tests er groenne" er ikke nok - samme kommandoer som CI, pr. pakke.
   lines.push(
-    "- **Hele pakkens test + lint + de typiske CI-vagter (bindende foer `gh pr ready`, ejer 8/10):** for HVER pakke du har aendret, koer hele suiten - ikke kun dine egne nye tests. "
+    "- **Hele pakkens test + lint + de typiske CI-vagter (bindende foer `gh pr ready`, ejer 8/10):** for HVER pakke du har aendret - ikke kun dine egne nye tests. I backend koerer du alle tests, aendringen kan ramme (`--affected`); CI koerer hele pakken foer merge (ejer 22/12, #9303). "
       + `frontend/ roert: \`${lock} npm --prefix frontend test\` + \`npm --prefix frontend run lint\` + \`${lock} npm --prefix frontend run typecheck\` + \`${lock} node scripts/ci/typecheck-baseline.mjs\` (checkJs-budgettet pr. fil og kode; samme kommando som CI-jobbet frontend-typecheck-baseline). `
-      + `backend/ roert: \`${lock} npm --prefix backend test\` + \`npm --prefix backend run lint\` + \`node scripts/lint-swallowed-catches.mjs\` (catch-vagten daekker backend/lib, backend/routes, backend/cron.js) + \`node --test scripts/ops/railway-log-watch.test.mjs\` (nye log-tags opstaar i backend-kode) + naar .ts-filer er roert: i backend/ \`npx tsc -p tsconfig.engine.json && npx tsc -p tsconfig.routes.json\` (gennem semaforen). `
+      + `backend/ roert: \`${lock} npm --prefix backend test -- --affected\` + \`npm --prefix backend run lint\` + \`node scripts/lint-swallowed-catches.mjs\` (catch-vagten daekker backend/lib, backend/routes, backend/cron.js) + \`node --test scripts/ops/railway-log-watch.test.mjs\` (nye log-tags opstaar i backend-kode) + naar .ts-filer er roert: i backend/ \`npx tsc -p tsconfig.engine.json && npx tsc -p tsconfig.routes.json\` (gennem semaforen). `
       + "scripts/ eller .github/ roert: `node --test` paa hver `*.test.mjs` i samme mappe som en aendret fil. "
       + "Merge `origin/main` ind og koer det igen lige foer `gh pr ready`, saa testen ser den kode der faktisk merges. CI er stadig den fulde gate; dette fanger de roede vagter foer de koster en CI-runde.",
   );
