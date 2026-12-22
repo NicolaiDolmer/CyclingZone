@@ -173,9 +173,9 @@ test("tvinger tunge kommandoer gennem verifikations-semaforen", () => {
   const brief = generateBrief(baseConfig);
   assert.match(brief, /verify-lock\.ps1" -Max 2 -Timeout 1800 --/);
   assert.match(brief, /Maks 2 saadanne koerer ad gangen/);
-  // Preflight er tung og skal vaere wrappet.
+  // Preflight tager selv sin plads; wrappet ville den vente i den tunge koe.
   const preflightLine = brief.split("\n").find((l) => l.includes("preflight-pr.ps1") && l.includes("foer push"));
-  assert.ok(preflightLine && preflightLine.includes("verify-lock.ps1"), "preflight skal koeres gennem semaforen");
+  assert.ok(preflightLine && !preflightLine.includes("verify-lock.ps1"), "preflight maa ikke wrappes i en tung plads");
 });
 
 test("forbyder baggrundsjob og 'vent paa monitoren'", () => {
