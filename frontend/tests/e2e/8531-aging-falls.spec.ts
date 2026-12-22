@@ -30,7 +30,7 @@ for (const [name, history, chips] of [
     const card = page.locator("div.bg-cz-card").filter({ has: page.getByRole("heading", { name: LOG_TITLE }) });
     await expect(card).toBeVisible();
     await expect(card.getByText(/\d+ → \d+/)).toHaveText(chips.map(chip => new RegExp(`^${chip} \\S+`)));
-    await expect(card.getByText("+8")).toBeVisible(); // the trained gains are still there
+    await expect(card.getByText("+8", { exact: true })).toHaveCount(2); // the trained gains are still there
     expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 }
