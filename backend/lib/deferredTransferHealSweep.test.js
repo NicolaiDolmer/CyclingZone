@@ -6,6 +6,8 @@ import {
   BUYER, EXPIRED, FINISHED, FREE_EXPIRED, NOT_STARTED, OTHER_TOUR, RACE as PG_TOUR, TEAM, client, prepareSystemRelease9258,
 } from "./__fixtures__/systemRelease9258Db.js";
 import { executePendingReleasesForRace, runDeferredTransferHealSweep } from "./deferredTransferHealSweep.js";
+import { flushDeferredTransfersForRace } from "./stageRaceTransferDefer.js";
+import { getPendingReleaseTradeIssue, getPendingReleaseSquadIssue, loadPendingReleasesForTeam, releaseDeferContext8153 } from "./riderReleaseDefer8153.js";
 
 // Chainable Supabase-mock — samme opskrift som stageRaceTransferDefer.test.js's
 // makeSupabase (delt afhængighedsgraf: riders/races/race_entries), da sweep'en
@@ -301,6 +303,58 @@ test("#9499: kan låsen ikke læses, sker intet, og fejlen tælles", async (t) =
   assert.equal(released.tables.riders[0].team_id, "seller");
 });
 
+test("#9499: holdskiftet venter også, når etapeløbet afsluttes før dagens andet løb, og sker så i oprydningen", async () => {
+  const db = lockDb({ rider: { pending_team_id: "buyer" } });
+  const sent = [];
+  const notifyTeamOwner = async (...args) => { sent.push(args); };
+  assert.deepEqual(await flushDeferredTransfersForRace(db, TOUR, { now: LOCK_NOW, notifyTeamOwner }), { ridersFlushed: 0, riderIds: [] });
+  assert.deepEqual([db.tables.riders[0].team_id, db.tables.riders[0].pending_team_id], ["seller", "buyer"]);
+  assert.equal(placeInSprint(db), true, "pladsen i dagens løb er bevaret");
+  assert.equal(sent.length, 0, "køberen får ikke besked, før rytteren er kommet");
+
+  runSprint(db);
+  assert.equal((await runDeferredTransferHealSweep({ supabase: db, now: LOCK_NOW, notifyTeamOwner })).healed, 1);
+  assert.equal(db.tables.riders[0].team_id, "buyer");
+  assert.equal(sent.length, 1);
+});
+
+test("#9499: uden lås flytter etapeløbets afslutning rytteren straks som før", async () => {
+  const db = lockDb({ locked: false, rider: { pending_team_id: "buyer" } });
+  assert.deepEqual(await flushDeferredTransfersForRace(db, TOUR, { now: LOCK_NOW }), { ridersFlushed: 1, riderIds: ["r1"] });
+  assert.equal(db.tables.riders[0].team_id, "buyer");
+});
+
+test("#9499: kan låsen ikke læses ved etapeløbets afslutning, venter kun den rytter", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const db = lockDb({ rider: { pending_team_id: "buyer" }, broken: "training_train_now_locks" });
+  // Holdkammeraten har ingen plads i et kommende løb og er derfor ikke berørt af læsefejlen.
+  db.tables.riders.push({ ...LOCKED, id: "r2", pending_team_id: "buyer" });
+  db.tables.race_entries.push({ race_id: "tour", rider_id: "r2", team_id: "seller" });
+  assert.deepEqual(await flushDeferredTransfersForRace(db, TOUR, { now: LOCK_NOW }), { ridersFlushed: 1, riderIds: ["r2"] });
+  assert.deepEqual([db.tables.riders[0].team_id, placeInSprint(db)], ["seller", true]);
+  assert.equal(logged.mock.callCount(), 1);
+});
+
+test("#9499: afvisningerne nævner det løb, rytteren faktisk forlader holdet efter", async (t) => {
+  const texts = async (db) => [
+    (await getPendingReleaseTradeIssue(db, "r1")).body,
+    (await getPendingReleaseSquadIssue(db, "r1")).body,
+    (await releaseDeferContext8153(db, "r1")).issue.body,
+  ].map((body) => [body.errorParams.race, body.error.includes(`after ${body.errorParams.race}`)]);
+  const badge = async (db) => (await loadPendingReleasesForTeam(db, "seller")).map((r) => [r.raceId, r.raceName]);
+
+  const held = lockDb({ releases: [ORDERED] });
+  assert.deepEqual(await texts(held), [["Sprint", true], ["Sprint", true], ["Sprint", true]]);
+  assert.deepEqual(await badge(held), [["tour", "Sprint"]]);
+  const free = lockDb({ locked: false, releases: [ORDERED] });
+  assert.deepEqual(await texts(free), [["Tour", true], ["Tour", true], ["Tour", true]]);
+  assert.deepEqual(await badge(free), [["tour", "Tour"]]);
+
+  // Kan låsen ikke læses, afvises handlen stadig, med løbet fra bestillingen.
+  t.mock.method(console, "error", () => {});
+  assert.deepEqual((await texts(lockDb({ releases: [ORDERED], broken: "training_train_now_locks" })))[0], ["Tour", true]);
+});
+
 // Samme forløb mod en rigtig database (AGENTS regel 43): vagten på riders, funktionen for den
 // ventende frigivelse og oprydningen i pladserne er de rigtige. Fast ur, syntetiske data.
 async function lockedPg(t) {
@@ -386,4 +440,20 @@ test("#9499 database: et parkeret holdskifte venter i oprydningen, til løbet er
   assert.equal((await sweepPg()).healed, 1);
   assert.equal((await sweepPg()).candidates, 0);
   assert.equal(await team(FREE_EXPIRED), BUYER);
+});
+
+test("#9499 database: et parkeret holdskifte venter, når etapeløbet afsluttes, og sker én gang i oprydningen", async (t) => {
+  const { db, supabase, team, places, setRace } = await lockedPg(t);
+  await db.query("INSERT INTO race_entries(race_id, rider_id, team_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [PG_TOUR.id, FREE_EXPIRED, TEAM]);
+  await db.query("UPDATE riders SET pending_team_id = $2 WHERE id = $1", [FREE_EXPIRED, BUYER]);
+  await setRace(PG_TOUR.id, "completed", 4);
+  for (let i = 0; i < 2; i += 1) {
+    assert.deepEqual(await flushDeferredTransfersForRace(supabase, PG_TOUR, { now: FINISHED }), { ridersFlushed: 0, riderIds: [] });
+  }
+  assert.deepEqual([await team(FREE_EXPIRED), await places(FREE_EXPIRED, NOT_STARTED)], [TEAM, 1]);
+
+  await setRace(NOT_STARTED, "completed", 1);
+  assert.equal((await runDeferredTransferHealSweep({ supabase, now: FINISHED })).healed, 1);
+  assert.equal(await team(FREE_EXPIRED), BUYER);
+  assert.deepEqual(await flushDeferredTransfersForRace(supabase, PG_TOUR, { now: FINISHED }), { ridersFlushed: 0, riderIds: [] });
 });

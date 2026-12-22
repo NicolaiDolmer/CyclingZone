@@ -1186,3 +1186,69 @@ test("#9231 prepareSelectionChange: en tilføjet rytter med afregnet dato afvise
   const kept = await prepareSelectionChange({ ...base, body: { rider_ids: ["kept", "fresh"], captain_id: "kept" } });
   assert.notEqual(kept.error, "selection_rider_date_settled");
 });
+
+// ── #9499 (ejer 22/12): en låst rytter på vej væk fra holdet må blive på udtagelsen ──────────
+// "locked" er låst af "Træn nu" og står i dagens løb race1; "mate" er en almindelig holdkammerat.
+function leavingState({ sold = false, released = null, entered = true, locked = true, injured = false, knownRaces = ["race1"] } = {}) {
+  const rider = (id, extra = {}) => ({ id, team_id: "t1", is_academy: false, is_retired: false, pending_team_id: null, firstname: id, lastname: "X", ...extra });
+  const entry = (rider_id, race_role) => ({ race_id: "race1", team_id: "t1", rider_id, race_role, is_auto_filled: false });
+  return {
+    seasons: ACTIVE_SEASONS, race_stage_profiles: [], rider_derived_abilities: [],
+    riders: [rider("locked", sold ? { pending_team_id: "buyer" } : {}), rider("mate"), rider("fresh")],
+    rider_condition: injured ? [{ rider_id: "locked", form: 50, fatigue: 0, injured_until: "2026-12-31" }] : [],
+    race_entries: [...(entered ? [entry("locked", "helper")] : []), entry("mate", "captain")],
+    race_stage_schedule: [{ race_id: "race1", stage_number: 1, game_day: 3, scheduled_at: "2026-10-29T13:00:00Z" }],
+    training_train_now_locks: locked ? [{ rider_id: "locked", team_id: "t1", tick_date: "2026-10-29", pressed_at: "2026-10-29T10:00:00Z", instant_entry_snapshot: { raceIds: knownRaces } }] : [],
+    pending_rider_releases: released ? [{ rider_id: "locked", race_id: released, status: "pending" }] : [],
+  };
+}
+const LEAVING_RACE = { id: "race1", status: "scheduled", stages_completed: 0, league_division_id: "d1", race_class: "Class2", season_id: ACTIVE_SEASON_ID };
+const saveLeaving = (state, riderIds, extra = {}) => prepareSelectionChange({
+  supabase: makeSelectionSupabase(state), race: LEAVING_RACE, teamId: "t1", teamDivisionId: "d1",
+  body: { rider_ids: riderIds, captain_id: riderIds[0] ?? null }, now: TEST_NOW_6959, ...extra,
+});
+
+for (const [name, leaving] of [["solgt", { sold: true }], ["med bestilt frigivelse", { released: "tour" }]]) {
+  test(`#9499 udtagelse: en låst rytter, ${name}, kan både blive stående og tages ud`, async () => {
+    const stays = await saveLeaving(leavingState(leaving), ["mate", "locked", "fresh"]);
+    assert.deepEqual([stays.ok, stays.riderIds], [true, ["mate", "locked", "fresh"]], JSON.stringify(stays));
+    const without = await saveLeaving(leavingState(leaving), ["mate", "fresh"]);
+    assert.deepEqual([without.ok, without.riderIds], [true, ["mate", "fresh"]], JSON.stringify(without));
+    assert.equal((await saveLeaving(leavingState(leaving), [])).ok, true, "hele udtagelsen kan ryddes");
+  });
+
+  test(`#9499 udtagelse: en låst rytter, ${name}, kan ikke sættes ind i et løb, han ikke stod i`, async () => {
+    for (const knownRaces of [["race1"], ["race2"]]) {
+      const added = await saveLeaving(leavingState({ ...leaving, entered: false, knownRaces }), ["mate", "locked"]);
+      assert.equal(added.ok, false, `trykket kendte ${knownRaces}`);
+    }
+    const rejoined = await saveLeaving(leavingState(leaving), ["mate", "locked"], { rejoining: true });
+    assert.equal(rejoined.ok, false, "et hold, der melder sig til igen, får ham ikke med");
+  });
+
+  test(`#9499 udtagelse: uden lås gælder reglen fra før for en rytter, ${name}`, async () => {
+    const kept = await saveLeaving(leavingState({ ...leaving, locked: false }), ["mate", "locked"]);
+    assert.equal(kept.error, leaving.sold ? "selection_rider_not_on_team" : "selection_rider_leaving");
+  });
+}
+
+test("#9499 udtagelse: en låst rytter, der bliver på holdet, kan stadig ikke tages ud", async () => {
+  const result = await saveLeaving(leavingState(), ["mate"]);
+  assert.deepEqual([result.error, result.locked_rider_ids], ["selection_train_now_locked", ["locked"]]);
+});
+
+test("#9499 udtagelse: er den solgte, låste rytter skadet, kan han tages ud, men ikke gemmes", async () => {
+  assert.equal((await saveLeaving(leavingState({ sold: true, injured: true }), ["mate", "locked"])).error, "selection_rider_injured");
+  assert.equal((await saveLeaving(leavingState({ sold: true, injured: true }), ["mate"])).ok, true);
+});
+
+test("#9499 udtagelse: skærmen låser ikke den rytter, der må tages ud, og svaret får ingen nye felter", async () => {
+  const load = (state) => getSelectionContext({ supabase: makeSelectionSupabase(state), race: LEAVING_RACE, teamId: "t1", now: TEST_NOW_6959 });
+  const sold = await load(leavingState({ sold: true }));
+  assert.deepEqual(sold.trainNowLock.riderIds, []);
+  assert.deepEqual(sold.riders.filter((r) => r.trainNowLocked || r.outgoing).map((r) => [r.id, r.trainNowLocked, r.outgoing]), [["locked", false, true]]);
+  const normal = await load(leavingState());
+  assert.deepEqual(normal.trainNowLock.riderIds, ["locked"]);
+  assert.deepEqual(Object.keys(sold), Object.keys(normal));
+  assert.equal(Object.keys(sold).includes("leavingLockedIds"), false);
+});

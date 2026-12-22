@@ -13,7 +13,7 @@ import { loadWithdrawnPairs, withdrawalKey } from "./raceWithdrawal.js";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { isRiderInjured, raceSelectionReferenceDateStr } from "./riderEligibility.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
-import { effectiveSquad, isSquad, DEFAULT_SQUAD } from "./squads.js";
+import { effectiveSquad, isSquad, isYouthSquad, DEFAULT_SQUAD } from "./squads.js";
 
 export const RIDER_LOCKED_MOVE_CODE = "rider_locked_for_race_move";
 export const RIDER_LOCKED_RELEASE_CODE = "rider_locked_for_race_release";
@@ -63,6 +63,48 @@ export async function findLockedRiderRace(supabase, { riderId, teamId, squad }) 
   const locks = await loadTrainNowLocksForRaces({ supabase, raceIds: races.map((r) => r.raceId), riderIds: [riderId] });
   const held = races.find((r) => locks.get(r.raceId)?.riderIds.has(riderId));
   return held ? { raceId: held.raceId, name: held.name, startsAt: held.startsAt } : null;
+}
+
+/**
+ * Løbet, der ikke er startet, og som holder på rytteren, fordi holdet har trykket "Træn nu",
+ * eller null. Samme regel som ved flytning og fyring (findLockedRiderRace), for kaldere, der kun
+ * kender rytterens id: holdskifte og frigivelse efter et etapeløb. Sker de nu, slettes hans plads,
+ * og låsen forhindrer holdet i at sætte en anden ind. Kaster ved læsefejl: hellere vente til
+ * næste kørsel end at koste pladsen.
+ *
+ * @param {any} supabase
+ * @param {string} riderId
+ * @returns {Promise<null | {raceId:string, name:string|null, startsAt:string|null}>}
+ */
+export async function findTrainNowHoldRace(supabase, riderId) {
+  // De fleste har ingen kommende plads; så er der intet at vente på. Samme løb, som oprydningen
+  // ville slette pladsen i (clearFutureRaceEntries). pagination-safe: én rytters tilmeldinger.
+  const { data: upcoming, error: entryError } = await supabase.from("race_entries")
+    .select("race_id, races!inner(status, stages_completed)")
+    .eq("rider_id", riderId).eq("races.status", "scheduled").eq("races.stages_completed", 0);
+  if (entryError) throw new Error(`train-now hold, entries (${riderId}): ${entryError.message}`);
+  if (!upcoming?.length) return null;
+
+  // pagination-safe: riders.id er unik, højst én række.
+  const { data, error } = await supabase.from("riders")
+    .select("id, team_id, squad, is_academy, birthdate").eq("id", riderId);
+  if (error) throw new Error(`train-now hold, rider lookup (${riderId}): ${error.message}`);
+  const rider = data?.[0];
+  if (!rider?.team_id) return null;
+  let squad = effectiveSquad(rider, null) ?? DEFAULT_SQUAD;
+  if (rider.is_academy === true && !isYouthSquad(rider.squad)) {
+    // Akademirytter uden ungdomstrup på rækken: truppen følger sæsonalderen.
+    const { data: seasons, error: seasonError } = await supabase.from("seasons")
+      .select("number").eq("status", "active").order("number", { ascending: false }).limit(1);
+    if (seasonError) throw new Error(`train-now hold, season lookup: ${seasonError.message}`);
+    squad = effectiveSquad(rider, ageForSeason(rider.birthdate, seasons?.[0]?.number)) ?? DEFAULT_SQUAD;
+  }
+  return findLockedRiderRace(supabase, { riderId, teamId: rider.team_id, squad });
+}
+
+/** @param {any} supabase @param {string} riderId @returns {Promise<boolean>} */
+export async function isHeldByTrainNowRace(supabase, riderId) {
+  return Boolean(await findTrainNowHoldRace(supabase, riderId));
 }
 
 /** 409-svaret for flytning ("move") eller fyring ("release"). Tiden er spillets tid (København). */

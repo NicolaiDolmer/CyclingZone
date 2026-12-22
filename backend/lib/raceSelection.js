@@ -19,7 +19,7 @@ import { isRiderDayInvariantViolation, teamInRacePool, teamInRaceSquadPool, find
 import { isS5ProfilesV3OrLater, surfaceRulesRevision } from "./raceEngineRulesRevision.ts";
 import { firstStageNumber, raceFatigueNowForSurface } from "./riderFatigueNow.js"; // #7801
 import { isFatigueNow7801Enabled } from "./riderFatigueNowFlag.js"; // #7801
-import { getPendingReleaseSelectionIssue } from "./riderReleaseDefer8153.js"; // #8153
+import { getPendingReleaseSelectionIssue, loadRidersLeavingBeforeRace } from "./riderReleaseDefer8153.js"; // #8153, #9499
 
 // ── #7801: trætheden lige nu på Udtagelsen og Holdfanen ─────────────────────────────
 // Træningssiden, assistenten og motoren regner allerede på samme tal (riderFatigueNow.js).
@@ -316,6 +316,7 @@ export async function prepareSelectionChange({ supabase, race, teamId, teamDivis
   // #4847 (I3) / #6139: efter et "Train now"-tryk er dagen afgjort for de ryttere der
   // traenede (laase-raekkerne). En laast rytter kan hverken tilfoejes eller fjernes fra
   // et loeb med en etape paa den dato; alle andre ryttere (nykoebt, flyttet) er frie.
+  // #9499: en laast rytter paa vej vaek fra holdet maa gerne tages ud (finishSelectionContext).
   const lockedMoves = trainNowSelectionViolations({
     lockedRiderIds: ctx.trainNowLock.riderIds,
     currentRiderIds: rejoining ? [] : (ctx.selection?.rider_ids ?? []),
@@ -334,6 +335,9 @@ export async function prepareSelectionChange({ supabase, race, teamId, teamDivis
   if (settledAdds.size) {
     return { ok: false, status: 409, error: SELECTION_DATE_SETTLED_ERROR, settled_rider_ids: addedIds.filter((id) => settledAdds.has(id)) };
   }
+  // #9499 (ejer 22/12): en låst rytter på vej væk fra holdet må blive i det løb, han står i.
+  // currentIds: kun hans egen plads; han kan aldrig sættes ind i et løb på denne måde.
+  const staying = new Set([...ctx.leavingLockedIds].filter((id) => currentIds.has(id)));
   // #6964: alder afgør ungdomsløb — en for gammel rytter kan ikke udtages, uanset trup.
   const overAgeIds = new Set(ctx.riders.filter((r) => r.overAge).map((r) => r.id));
   const overAge = riderIds.filter((id) => overAgeIds.has(id));
@@ -346,14 +350,14 @@ export async function prepareSelectionChange({ supabase, race, teamId, teamDivis
     luxuryHelperId, luxuryHelperAllowed: raceAllowsCoCaptain(race), // #5982: samme v3-gate
     // #4119: udgaaende ryttere er MED i ctx.riders (de skal vises), men maa ikke
     // udtages til nye loeb — #2579's gate flyttet hertil fra selve synligheden.
-    teamRiderIds: new Set(ctx.riders.filter((r) => !r.outgoing).map((r) => r.id)),
-    injuredRiderIds: new Set(ctx.riders.filter((r) => r.injured && !r.outgoing).map((r) => r.id)),
+    teamRiderIds: new Set(ctx.riders.filter((r) => !r.outgoing || staying.has(r.id)).map((r) => r.id)),
+    injuredRiderIds: new Set(ctx.riders.filter((r) => r.injured && (!r.outgoing || staying.has(r.id))).map((r) => r.id)),
     sizeRule: ctx.size,
     availableCount: ctx.availableCount,
   });
   if (!result.ok) return { ok: false, status: 400, error: result.errors[0], errors: result.errors };
   // #8153: en rytter med en ventende frigivelse kan ikke udtages til loeb efter det, han koerer faerdigt.
-  const leavingIssue = await getPendingReleaseSelectionIssue(supabase, { race, riderIds });
+  const leavingIssue = await getPendingReleaseSelectionIssue(supabase, { race, riderIds: riderIds.filter((id) => !staying.has(id)) });
   if (leavingIssue) return leavingIssue;
   // #6009: en allerede KOERT loebsdag binder ogsaa (bindingen frigives ved completed). Fail-closed.
   const raced = await loadRidersAlreadyRacedInSpan({ supabase, race, riderIds });
@@ -641,6 +645,13 @@ async function loadSelectionParts({ supabase, race, teamId, now }) {
     // #6964: ungdomsløbets sæson til aldersgaten (seniorløb: undefined, intet opslag).
     loadRaceSeasonNumber({ supabase, race }),
   ]);
+  // #9499: låste ryttere i løbet, som er på vej væk fra holdet (solgt eller med en bestilt
+  // frigivelse). Der slås kun op, når løbet har en låst rytter.
+  const outgoingIds = new Set(riders.filter((r) => r.pending_team_id).map((r) => r.id));
+  const lockedEntered = (entriesRes.data || []).map((e) => e.rider_id).filter((id) => trainNowLock.riderIds.has(id));
+  const releasedIds = new Set(await loadRidersLeavingBeforeRace(supabase, { race, riderIds: lockedEntered.filter((id) => !outgoingIds.has(id)) }));
+  const leavingLockedIds = new Set(lockedEntered.filter((id) => outgoingIds.has(id) || releasedIds.has(id)));
+
   const abilityByRider = new Map((abilitiesRes.data || []).map((a) => [a.rider_id, a]));
   const conditionByRider = new Map((conditionRes.data || []).map((c) => [c.rider_id, c]));
   // #4701: skadesstatus i udtagelses-panelet vurderes mod LØBETS startdato, ikke "nu" —
@@ -662,7 +673,7 @@ async function loadSelectionParts({ supabase, race, teamId, now }) {
   }
   const stageNumbers = stages.map((s) => s.stage_number).sort((a, b) => (a ?? 0) - (b ?? 0));
   return {
-    race, raceSquad, riders, stages, entriesRes, abilityByRider, conditionByRider, trainNowLock, seasonNumber, todayStr, timeLimitRisk, stageNumbers,
+    race, raceSquad, riders, stages, entriesRes, abilityByRider, conditionByRider, trainNowLock, leavingLockedIds, seasonNumber, todayStr, timeLimitRisk, stageNumbers,
     conditions: conditionRes.data || [],
     // #7801 rest-byg: kunne evnerne ikke læses, læser trætheden dem selv (som Hold-fanen),
     // frem for at regne med standard-restitution for alle.
@@ -671,9 +682,11 @@ async function loadSelectionParts({ supabase, race, teamId, now }) {
 }
 
 function finishSelectionContext(parts, liveFatigue) {
-  const { race, raceSquad, riders, stages, entriesRes, abilityByRider, conditionByRider, trainNowLock, seasonNumber, todayStr, timeLimitRisk, stageNumbers } = parts;
+  const { race, raceSquad, riders, stages, entriesRes, abilityByRider, conditionByRider, trainNowLock, leavingLockedIds, seasonNumber, todayStr, timeLimitRisk, stageNumbers } = parts;
   // #9499: en låst rytter, der stod i løbet ved trykket, men har mistet pladsen, kan vælges igen.
-  const lockedIds = new Set(lockedRidersForSelection({ lock: trainNowLock, enteredRiderIds: (entriesRes.data || []).map((e) => e.rider_id) }));
+  const lockedIds = new Set(lockedRidersForSelection({ lock: trainNowLock, enteredRiderIds: (entriesRes.data || []).map((e) => e.rider_id) })
+    // Ejer 22/12: er han på vej væk fra holdet, må han både blive og tages ud. Låsen holder ham ikke.
+    .filter((id) => !leavingLockedIds.has(id)));
   const riderRows = buildRiderRows({ riders, stages, abilityByRider, conditionByRider: conditionsWithLiveFatigue(conditionByRider, liveFatigue), todayStr, race })
     .map((row) => (timeLimitRisk[row.id] ? { ...row, stageTimeLimitRisk: stageNumbers.map((n) => timeLimitRisk[row.id][n] === true) } : row))
     // #6139: panelet graaner en laast rytter op-front (han kan hverken ind eller ud).
@@ -719,6 +732,8 @@ function finishSelectionContext(parts, liveFatigue) {
     // #6139: laasen for UI'et (banner med tidspunkt + graa ryttere) og for prepareSelectionChange.
     trainNowLock: { riderIds: [...lockedIds].sort(), pressedAt: trainNowLock.pressedAt },
   };
+  // #9499: kun til prepareSelectionChange. Ikke-enumerabel, saa svaret til klienten er uaendret.
+  Object.defineProperty(ctx, "leavingLockedIds", { value: leavingLockedIds, enumerable: false });
   // #7801: aabningen til ridersAtOpeningFatigue. Ikke-enumerabel, saa svaret (res.json(...ctx))
   // er uaendret i formen; kun med kontakten taendt.
   if (liveFatigue) {
