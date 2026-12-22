@@ -2,13 +2,14 @@
 // skærmlæsere, fokus ind og tilbage, fokusfælde, Escape og baggrund lukker,
 // siden bag er inaktiv og ruller ikke, vindue i vindue, og de håndbyggede
 // vinduer (hooks/useModalA11y.js) kan stadig ligge ovenpå.
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import { createPortal } from "react-dom";
 import { Modal } from "./support/kit.ts";
 import { useModalA11y } from "../../src/hooks/useModalA11y.js";
 import { Dialog } from "../../src/components/ui/overlay/Dialog.tsx";
+import SearchSelect from "../../src/components/ui/SearchSelect.tsx";
 import OverbidToastJs from "../../src/components/OverbidToast.jsx";
 import { renderUi } from "./support/render.tsx";
 
@@ -323,5 +324,57 @@ describe("besked, der dukker op, mens et vindue er åbent", () => {
     expect(screen.queryByTestId("overbid-toast-stack")).not.toBeInTheDocument();
     const dialog = screen.getByRole("dialog", { name: "Bid" });
     await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+  });
+});
+
+function HandBuiltWindow({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useModalA11y(onClose, true) as RefObject<HTMLDivElement | null>;
+  return <div ref={ref} tabIndex={-1} role="dialog" aria-label="Filters">{children}</div>;
+}
+
+/** Et vindue med en søgbar liste. Vinduet kan være af alle tre slags. */
+function WindowWithSearch({ kind }: { kind: "hook" | "Modal" | "Dialog" }) {
+  const [open, setOpen] = useState(true);
+  const close = () => setOpen(false);
+  const list = (
+    <SearchSelect
+      value="dk"
+      options={[{ value: "", label: "All countries" }, { value: "dk", label: "Denmark" }]}
+      onChange={() => {}}
+      ariaLabel="Country"
+      emptyLabel="No match"
+      locale="en"
+      variant="field"
+    />
+  );
+  if (kind === "hook") return open ? <HandBuiltWindow onClose={close}>{list}</HandBuiltWindow> : null;
+  return kind === "Modal"
+    ? <Modal open={open} onClose={close} title="Filters">{list}</Modal>
+    : <Dialog isOpen={open} onOpenChange={setOpen} title="Filters">{list}</Dialog>;
+}
+
+describe("søgbar liste i et vindue (#9447)", () => {
+  it.each([
+    ["hook", "valgt land"], ["hook", "tomt felt"],
+    ["Modal", "valgt land"], ["Modal", "tomt felt"],
+    ["Dialog", "valgt land"], ["Dialog", "tomt felt"],
+  ] as const)("%s, %s: Escape lukker først listen og derefter vinduet", async (kind, text) => {
+    const { user } = renderUi(<WindowWithSearch kind={kind} />);
+    const field = screen.getByRole("combobox", { name: "Country" });
+    await user.click(field);
+    if (text === "tomt felt") await user.clear(field);
+    expect(field).toHaveAttribute("aria-expanded", "true");
+
+    // Uden preventDefault ville browserens CloseWatcher også lukke vinduet.
+    let consumed: boolean | undefined;
+    const watch = (event: KeyboardEvent) => { queueMicrotask(() => { consumed = event.defaultPrevented; }); };
+    window.addEventListener("keydown", watch, { capture: true, once: true });
+    await user.keyboard("{Escape}");
+    expect(field).toHaveAttribute("aria-expanded", "false");
+    expect(field).toBeInTheDocument();
+    expect(consumed).toBe(true);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("combobox")).not.toBeInTheDocument());
   });
 });

@@ -23,6 +23,9 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
+const isOpenCombobox = (el) =>
+  el?.getAttribute?.("role") === "combobox" && el.getAttribute("aria-expanded") === "true";
+
 // React Arias mærke for flader, der skal kunne bruges oven på et åbent vindue.
 const TOP_LAYER = "data-react-aria-top-layer";
 
@@ -118,6 +121,8 @@ export function useModalA11y(onClose, active = true) {
       // Ligger et andet vindue øverst, er tasten dets.
       if (layerRef.current && !layerRef.current.isTop()) return;
       if (e.key === "Escape") {
+        // #9447: en åben søgbar liste i dialogen lukker først sig selv.
+        if (isOpenCombobox(e.target)) return;
         // preventDefault: ellers lukker browserens CloseWatcher også vinduet nedenunder.
         e.preventDefault();
         e.stopPropagation();

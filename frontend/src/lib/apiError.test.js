@@ -43,3 +43,24 @@ test("uses caller fallback when nothing else is available", () => {
 test("returns empty string when there is nothing to show", () => {
   assert.equal(resolveApiError(undefined, fakeT), "");
 });
+
+// #9366: når det er klubloftet (ikke truppens loft), skal teksten sige det.
+test("klubloftet får sin egen tekst, og truppens loft beholder sin", () => {
+  const echo = (key, params = {}) => `${key} ${params.maxRiders ?? ""}`.trim();
+  const text = (errorCode, maxRiders) => resolveApiError({ errorCode, errorParams: { maxRiders } }, echo);
+  assert.equal(text("squad_full_bid", 60), "errors:api.club_full_bid 60");
+  assert.equal(text("auto_accept_squad_full", 60), "errors:api.club_full_bid 60");
+  assert.equal(text("squad_full", 60), "errors:api.club_full 60");
+  assert.equal(text("buyer_squad_full", 60), "errors:api.buyer_club_full 60");
+  for (const code of ["squad_full_bid", "auto_accept_squad_full", "squad_full", "buyer_squad_full"]) {
+    assert.equal(text(code, 30), `errors:api.${code} 30`);
+  }
+  // En andens kode med samme tal er ikke et trupafslag.
+  assert.equal(text("cannot_bid_own_rider", 60), "errors:api.cannot_bid_own_rider 60");
+});
+
+test("loftet læses også uden for errorParams (start af auktion)", () => {
+  const echo = (key, params = {}) => `${key} ${params.maxRiders ?? ""}`.trim();
+  assert.equal(resolveApiError({ errorCode: "squad_full_bid", maxRiders: 60 }, echo), "errors:api.club_full_bid 60");
+  assert.equal(resolveApiError({ errorCode: "squad_full_bid", maxRiders: 30 }, echo), "errors:api.squad_full_bid 30");
+});

@@ -5,11 +5,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  activeSquadAction, averageAge, freeSeniorSeats, leadingSeniorSeats, matchesSquadAction, squadActions, sumOf,
+  activeSquadAction, averageAge, freeSeniorSeats, leadingSeatsOf, leadingSeniorSeats, matchesSquadAction, squadActions, sumOf,
   type SquadActionContext, type SquadActionRider,
 } from "./squadActionModel.ts";
 
-const ctx: SquadActionContext = { seasonNumber: 6, squadCap: 30, listings: {}, leadingSeats: 0 };
+const ctx: SquadActionContext = { seasonNumber: 6, squadCap: 30, listings: {}, leadingSeats: { senior: 0, club: 0 } };
 const rider = (id: string, extra: Partial<SquadActionRider> = {}): SquadActionRider => ({ id, contract_end_season: 8, ...extra });
 const seniors = (n: number, extra: Partial<SquadActionRider> = {}) => Array.from({ length: n }, (_, i) => rider(`s${i}`, extra));
 const countOf = (riders: SquadActionRider[], key: string, c = ctx) => squadActions(riders, c).find((a) => a.key === key)?.count;
@@ -34,9 +34,9 @@ test("ledige pladser: indgående ryttere optager en plads", () => {
 });
 
 test("ledige pladser: førende bud reserverer en plads", () => {
-  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: 2 }), 3);
-  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: 5 }), undefined, "fyldt af førende bud: punktet er væk");
-  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: 9 }), undefined, "aldrig negativt");
+  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: { senior: 2, club: 2 } }), 3);
+  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: { senior: 5, club: 5 } }), undefined, "fyldt af førende bud: punktet er væk");
+  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: { senior: 9, club: 9 } }), undefined, "aldrig negativt");
   assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: null }), undefined, "ukendt antal bud: intet påstås");
   assert.equal(leadingSeniorSeats([
     { is_youth: false, reservation_squad: null }, { is_youth: false, reservation_squad: "senior" },
@@ -44,6 +44,17 @@ test("ledige pladser: førende bud reserverer en plads", () => {
   ]), 3, "et bud reserveret til U23 eller junior tager ingen seniorplads");
 });
 
+// #9366 (ejer 22/12: "Vis det laveste tal"): truppen har plads, men klubben har ikke.
+test("ledige pladser: det laveste af trup og klub, og 0 når klubben er fuld", () => {
+  const youth = (n: number) => Array.from({ length: n }, (_, i) => rider(`u${i}`, { is_academy: true, squad: "u23" }));
+  assert.equal(countOf([...seniors(25), ...youth(33)], "places"), 2, "klubben er den laveste");
+  assert.equal(countOf([...seniors(25), ...youth(10)], "places"), 5, "truppen er den laveste");
+  assert.equal(countOf([...seniors(25), ...youth(33)], "places", { ...ctx, leadingSeats: { senior: 0, club: 1 } }), 1, "et førende U23-bud tager en plads i klubben");
+  assert.equal(countOf([...seniors(25), ...youth(35)], "places"), 0, "klubben er fuld");
+  assert.equal(countOf([...seniors(25), ...youth(35)], "places", { ...ctx, leadingSeats: null }), 0, "fuld uanset ukendte bud");
+  assert.equal(countOf([...seniors(25), ...youth(34)], "places", { ...ctx, leadingSeats: null }), undefined, "ukendt antal bud: intet påstås");
+  assert.deepEqual(leadingSeatsOf([{ reservation_squad: null }, { is_youth: true, reservation_squad: "u23" }]), { senior: 1, club: 2 });
+});
 
 test("kontrakter der udløber: kun seniorer, hvis sidste sæson er denne", () => {
   const riders = [
