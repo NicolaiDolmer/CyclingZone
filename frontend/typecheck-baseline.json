@@ -1165,9 +1165,6 @@
   "src/lib/anonymousId.test.js": {
     "TS2790": 1
   },
-  "src/lib/assistantTrainingSuggestions.js": {
-    "TS2339": 3
-  },
   "src/lib/attribution.js": {
     "TS2339": 1
   },
@@ -2327,9 +2324,9 @@
   "src/pages/TrainingPage.jsx": {
     "TS18047": 1,
     "TS2322": 3,
-    "TS2339": 59,
-    "TS2345": 3,
-    "TS2353": 9,
+    "TS2339": 23,
+    "TS2345": 1,
+    "TS2353": 6,
     "TS2739": 1,
     "TS2741": 1
   },

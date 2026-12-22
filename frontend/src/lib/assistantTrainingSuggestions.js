@@ -27,6 +27,14 @@ import { SESSION_INTENSITY_V3 } from "./trainingDayTypes.js";
 // Returnerer [{ riderId, name, hasPlan, focus, intensity }], i samme
 // rækkefølge som `riders` (siden sorterer allerede rytterne — vi opfinder
 // ingen ny sortering).
+/**
+ * @param {{
+ *   riders?: { id: string, firstname?: string | null, lastname?: string | null }[] | null,
+ *   smartDefaultFocusByRider?: Record<string, string> | null,
+ *   planFor?: (riderId: string) => { focus?: string | null } | null,
+ *   hasProgram?: (riderId: string) => boolean,
+ * }} [input]
+ */
 export function buildAssistantSuggestions({ riders, smartDefaultFocusByRider, planFor, hasProgram } = {}) {
   const focusByRider = smartDefaultFocusByRider ?? {};
   return (riders ?? [])

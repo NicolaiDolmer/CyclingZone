@@ -152,6 +152,7 @@ export function useTraining() {
   // intensitet herfra; ellers ville fladen kunne bede om et par der ikke findes.
   // #7947 PR 3: `effort` ("easy" | "normal" | "hard") sendes KUN naar indsatsvaelgeren valgte
   // et niveau; uden den er kaldet praecis som foer.
+  /** @type {(riderId: string, dayType: string, session?: string | null, effort?: "easy" | "normal" | "hard" | null) => Promise<{ ok: boolean, error?: string }>} */
   const setPlan = useCallback((riderId, dayType, session = null, effort = null) => writeWithDraft(riderId, session ?? dayType, async () => {
     const headers = await authHeaders();
     if (!headers) return { ok: false, error: "auth" };
@@ -196,6 +197,7 @@ export function useTraining() {
   // #3762: bulk saetter DAGEN paa en markering. `session` er enten en session,
   // null (hvile/restitution har ingen) eller "smart" (assistenten vaelger pr.
   // rytter, server-side, og roerer aldrig en rytter der har sit eget valg).
+  /** @type {(riderIds: string[], dayType: string, session?: string | null, effort?: "easy" | "normal" | "hard" | null) => Promise<{ ok: boolean, applied: number, failed: { riderId: string, error: string }[], skippedHasPlan?: string[], error?: string }>} */
   const setPlanBulk = useCallback(async (riderIds, dayType, session = null, effort = null) => {
     const ids = Array.isArray(riderIds) ? riderIds : [];
     if (ids.length === 0) return { ok: true, applied: 0, failed: [] };

@@ -484,7 +484,7 @@ export default function TrainingPage() {
   // SELECT-hook (training_day_runs), uafhængig af useTraining's /me-state.
   const history = useTrainingHistory();
 
-  const [riders, setRiders] = useState([]);
+  const [riders, setRiders] = useState(/** @type {any[]} */ ([]));
   const [ridersLoading, setRidersLoading] = useState(true);
   const [runError, setRunError] = useState(null);
   // #6740: ask before a Train now press that costs one of today's race starts.
@@ -561,7 +561,7 @@ export default function TrainingPage() {
   // ÉT ad gangen; panelet ejer intet state der overlever lukning.
   const [focusPanelRiderId, setFocusPanelRiderId] = useState(null);
   const focusPanelRider = focusPanelRiderId ? riders.find((r) => r.id === focusPanelRiderId) ?? null : null;
-  const focusPanelPlan = focusPanelRider ? dayPlanFor(focusPanelRider.id) : null;
+  const focusPanelPlan = focusPanelRiderId ? dayPlanFor(focusPanelRiderId) : null;
 
   async function handleFocusPanelSave(dayType, session) {
     if (await handlePlanChange(focusPanelRiderId, dayType, session)) setFocusPanelRiderId(null);
@@ -1550,7 +1550,7 @@ export default function TrainingPage() {
         saving={savingIds.has(focusPanelRiderId)}
         error={planActionError?.riderId === focusPanelRiderId ? planActionError.error : null}
         onSave={handleFocusPanelSave}
-        onClear={focusPanelRider && onProgram(focusPanelRider.id) ? null : handleFocusPanelClear}
+        onClear={focusPanelRiderId && onProgram(focusPanelRiderId) ? null : handleFocusPanelClear}
       />
     </div>
   );
