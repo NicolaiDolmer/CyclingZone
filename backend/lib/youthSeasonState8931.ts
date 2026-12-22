@@ -1,0 +1,138 @@
+// #8931: læser det, ungdomsgrupperne til en ny sæson bygger på, og regner det om til den sæson.
+// Kun læsning. Kan bruges både FØR sæsonskiftet (så regnes oprykning og kontraktudløb frem) og
+// EFTER (så er begge dele allerede sket i databasen).
+import { copenhagenDateString } from "./copenhagenTime.js";
+import { AI_JUNIOR_TARGET } from "./youthSeatPlan.js";
+import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
+import { CLUB_RIDER_CAP, SQUAD_CAPS, squadForSeason } from "./squads.js";
+import { fetchAllRows } from "./supabasePagination.js";
+import { YOUTH_GROUP_SIZE, isEligibleAiTeam, isEligibleManagerTeam } from "./youthPoolAssignment.js";
+import { buildYouthSeasonPlan, strengthSpreadPct, youthStrengths } from "./youthSeasonGroups8931.ts";
+import type { StandingRow, YouthPool, YouthSeasonPlan, YouthSquad, YouthTeam } from "./youthSeasonGroups8931.ts";
+
+/** Ejer 16/12: "4 juniorgrupper og 5 U23". */
+export const YOUTH_GROUP_COUNT_S7: Readonly<Record<YouthSquad, number>> = Object.freeze({ junior: 4, u23: 5 });
+export const YOUTH_PLAN_SQUADS: readonly YouthSquad[] = Object.freeze(["junior", "u23"]);
+
+export interface TeamRow {
+  id: string; is_ai: boolean | null; u23_league_division_id: number | null; junior_league_division_id: number | null;
+  [key: string]: unknown;
+}
+export interface RiderRow {
+  id: string; team_id: string; squad: string; birthdate: string | null; is_retired: boolean | null;
+  pending_team_id: string | null; contract_end_season: number | null;
+}
+export interface YouthSeasonState {
+  today: string;
+  activeSeason: number;
+  targetSeason: number;
+  seasonNumberById: Map<string, number>;
+  pools: YouthPool[];
+  teams: TeamRow[];
+  riders: RiderRow[];
+  injuredIds: Set<string>;
+  trainOnly: Set<string>;
+  standings: StandingRow[];
+}
+
+const SEAT_COLUMN = { u23: "u23_league_division_id", junior: "junior_league_division_id" } as const;
+
+/** Truppen rytteren kører for i målsæsonen, eller null, når han ikke er på holdet til den tid. */
+function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonState, "activeSeason" | "targetSeason">): string | null {
+  if (rider.is_retired === true || rider.pending_team_id !== null) return null;
+  if (state.activeSeason < state.targetSeason) {
+    // Computerholdenes kontrakter forlænges ved skiftet (ai_contract_auto_renewal); managernes gør ikke.
+    if (!isAi && rider.contract_end_season !== null && rider.contract_end_season < state.targetSeason) return null;
+  }
+  const byAge = squadForSeason(rider.birthdate, state.targetSeason);
+  if (rider.squad === "senior" || byAge === "senior") return "senior";
+  return rider.squad === "junior" && byAge === "u23" ? "u23" : rider.squad;
+}
+
+/**
+ * Holdene som planen ser dem. En skade koster ikke en manager pladsen (ejer 21/12), men et
+ * computerhold skal kunne stille op med raske ryttere.
+ */
+export function youthTeamsForSeason(state: YouthSeasonState, squad: YouthSquad): YouthTeam[] {
+  const activePools = new Set(state.pools.filter((p) => p.squad === squad).map((p) => p.id));
+  const isAi = new Map(state.teams.map((t) => [t.id, t.is_ai === true]));
+  const total = new Map<string, number>(), inSquad = new Map<string, number>(), healthy = new Map<string, number>();
+  const add = (map: Map<string, number>, id: string) => map.set(id, (map.get(id) ?? 0) + 1);
+  for (const rider of state.riders) {
+    if (rider.is_retired !== true) add(total, rider.team_id);
+    if (squadInSeason(rider, isAi.get(rider.team_id) === true, state) !== squad) continue;
+    add(inSquad, rider.team_id);
+    if (!state.injuredIds.has(rider.id)) add(healthy, rider.team_id);
+  }
+  return state.teams.filter((t) => isEligibleManagerTeam(t) || isEligibleAiTeam(t)).map((t) => {
+    const ai = t.is_ai === true, seat = t[SEAT_COLUMN[squad]];
+    const room = Math.min(SQUAD_CAPS.junior - (inSquad.get(t.id) ?? 0), CLUB_RIDER_CAP - (total.get(t.id) ?? 0));
+    return {
+      id: t.id, isAi: ai, poolId: seat !== null && activePools.has(seat) ? seat : null,
+      trainOnly: state.trainOnly.has(`${t.id}|${squad}`),
+      riders: (ai ? healthy : inSquad).get(t.id) ?? 0,
+      // Kun juniorholdene fyldes op; U23 har ryttere nok (ejer 16/12).
+      fillable: ai && squad === "junior" ? Math.max(0, Math.min(room, AI_JUNIOR_TARGET)) : 0,
+    };
+  });
+}
+
+export interface GroupBefore { poolId: number; teams: number; starters: number; strength: number }
+
+/** Planen for begge trupper og grupperne, som de står nu (samme måltal, så før og efter kan sammenlignes). */
+export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPlan[]; before: Record<YouthSquad, { groups: GroupBefore[]; spreadPct: number }> } {
+  const before = {} as Record<YouthSquad, { groups: GroupBefore[]; spreadPct: number }>;
+  const plans = YOUTH_PLAN_SQUADS.map((squad) => {
+    const teams = youthTeamsForSeason(state, squad);
+    const strengths = youthStrengths({ rows: state.standings, seasonNumberById: state.seasonNumberById, squad, latestSeason: state.targetSeason - 1 });
+    const groups = state.pools.filter((p) => p.squad === squad).sort((a, b) => a.index - b.index).map((p) => {
+      const members = teams.filter((t) => t.poolId === p.id);
+      return {
+        poolId: p.id, teams: members.length, starters: members.filter((t) => t.riders >= MIN_RACE_ENTRIES).length,
+        strength: members.reduce((n, t) => n + (strengths.get(t.id) ?? 0), 0),
+      };
+    });
+    const known = new Set(teams.map((t) => t.id)), activePools = new Set(groups.map((g) => g.poolId));
+    const ineligibleSeats = state.teams.flatMap((t) => {
+      const poolId = t[SEAT_COLUMN[squad]];
+      return poolId !== null && activePools.has(poolId) && !known.has(t.id) ? [{ id: t.id, poolId }] : [];
+    });
+    before[squad] = { groups, spreadPct: strengthSpreadPct(groups) };
+    return buildYouthSeasonPlan({
+      squad, pools: state.pools, teams, ineligibleSeats, strengths, groupCount: YOUTH_GROUP_COUNT_S7[squad],
+      groupSize: YOUTH_GROUP_SIZE, minStarters: MIN_RACE_ENTRIES, aiTarget: AI_JUNIOR_TARGET,
+    });
+  });
+  return { plans, before };
+}
+
+/** Al læsning. Supabase-klienten er utypet, som i resten af backend. */
+export async function loadYouthSeasonState({ supabase, targetSeason, now = new Date() }: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any; targetSeason: number; now?: Date;
+}): Promise<YouthSeasonState> {
+  const today: string = copenhagenDateString(now);
+  const read = (table: string, columns: string, order = "id") => fetchAllRows(() => supabase.from(table).select(columns).order(order));
+  const [seasons, pools, teams, riders, injured, optOuts, standings] = await Promise.all([
+    read("seasons", "id, number, status"),
+    fetchAllRows(() => supabase.from("league_divisions").select("id, squad, pool_index, retired_at").in("squad", ["u23", "junior"]).is("retired_at", null).order("id")),
+    read("teams", "id, is_ai, is_bank, is_frozen, is_test_account, parked_at, retired_at, pending_removal_at, u23_league_division_id, junior_league_division_id"),
+    fetchAllRows(() => supabase.from("riders").select("id, team_id, squad, birthdate, is_retired, pending_team_id, contract_end_season").not("team_id", "is", null).order("id")),
+    fetchAllRows(() => supabase.from("rider_condition").select("rider_id").gte("injured_until", today).order("rider_id")),
+    read("team_youth_race_opt_outs", "team_id, squad", "team_id"),
+    read("youth_season_standings", "id, team_id, squad, season_id, total_points, races"),
+  ]);
+  const active = seasons.filter((s: { status: string }) => s.status === "active");
+  if (active.length !== 1) throw new Error(`Forventede præcis én aktiv sæson, fandt ${active.length}`);
+  const activeSeason = Number(active[0].number);
+  if (activeSeason !== targetSeason && activeSeason !== targetSeason - 1) {
+    throw new Error(`Sæson ${activeSeason} er aktiv; grupper til sæson ${targetSeason} kan kun planlægges lige før eller efter skiftet`);
+  }
+  return {
+    today, activeSeason, targetSeason, teams, riders, standings,
+    seasonNumberById: new Map(seasons.map((s: { id: string; number: number }) => [s.id, Number(s.number)])),
+    pools: pools.map((p: { id: number; pool_index: number; squad: YouthSquad }) => ({ id: p.id, index: p.pool_index, squad: p.squad })),
+    injuredIds: new Set(injured.map((r: { rider_id: string }) => r.rider_id)),
+    trainOnly: new Set(optOuts.map((o: { team_id: string; squad: string }) => `${o.team_id}|${o.squad}`)),
+  };
+}
