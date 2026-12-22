@@ -402,7 +402,7 @@ function describeSwapIssue(issue, { offered, requested }) {
     const pending = issue.code === "swap_pending_registration";
     const error = pending
       ? "Wait for the earlier rider move to be registered before proposing this swap again."
-      : "One of the clubs has no free places for this swap.";
+      : "One of the clubs has reached its limit for riders across all squads, so the swap can't go through.";
     return {
       ...cancelTitle,
       error,
@@ -451,10 +451,10 @@ function describeSwapIssue(issue, { offered, requested }) {
 }
 
 const clubRosterFull = {
-  error: "The buying club has no free places. Sell or release a rider first.",
+  error: "The buying club has reached its limit for riders across all squads. Sell or release a rider first.",
   notificationTitle: "Transfer cancelled",
   notificationTitleCode: "notif.transfer.issue.title",
-  notificationMessage: "The buying club has no free places. Sell or release a rider first.",
+  notificationMessage: "The buying club has reached its limit for riders across all squads. Sell or release a rider first.",
   notificationMessageCode: "notif.transfer.issue.clubRosterFull",
 };
 

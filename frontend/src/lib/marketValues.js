@@ -113,10 +113,11 @@ export function computeValueDeviationPct(price, rider) {
 
 // Min-step = +1 CZ$ over current price når der allerede er bud.
 // Hvis ingen har budt endnu (asking-price på guaranteed sale), tillad match-bud.
-// Spejl af backend/lib/auctionRules.js — droppet 10%/1000-afrunding 2026-05-07 (#178).
+// #9414: dog mindst 1 CZ$, for serveren afviser et bud på 0.
+// Spejl af backend/lib/auctionRules.ts — droppet 10%/1000-afrunding 2026-05-07 (#178).
 export function getMinimumAuctionBid(currentPrice, { hasActiveBid = true } = {}) {
   const price = Number(currentPrice) || 0;
-  return hasActiveBid ? price + 1 : price;
+  return hasActiveBid ? price + 1 : Math.max(1, price);
 }
 
 // #3184 tastefejl-værn: startprisen matcher et ciffer-drop af rytterens
