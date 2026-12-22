@@ -8,6 +8,8 @@
 // Hvem der FÅR en plads (selectYouthSeats) og hvor holdene kommer hen (balanceYouthGroups) er
 // to trin, så ejerens regel om managerhold uden startklar trup kun står ét sted.
 
+import { applySeasonRollover, computeGlobalPoints } from "./globalRankFormula.js";
+
 export type YouthSquad = "u23" | "junior";
 
 export interface YouthTeam {
@@ -48,22 +50,28 @@ export interface YouthGroup { index: number; teamIds: string[]; strength: number
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * Seniorranglistens princip: denne sæsons point tæller helt, og hver ældre sæson halveres.
+ * Samme regel som ranglisten (globalRankFormula.js), regnet på truppens egne ungdomsresultater.
  * Et hold uden et eneste kørt løb får null og aldrig 0.
  */
 export function youthStrengths({ rows, seasonNumberById, squad, latestSeason }: {
   rows: readonly StandingRow[]; seasonNumberById: ReadonlyMap<string, number>; squad: YouthSquad; latestSeason: number;
 }): Map<string, number | null> {
-  const out = new Map<string, number | null>();
+  const points = new Map<string, Map<number, number> | null>();
   for (const row of rows) {
     if (row.squad !== squad) continue;
     const season = seasonNumberById.get(row.season_id);
     if (season === undefined || season > latestSeason) continue;
-    const known = out.get(row.team_id) ?? null;
-    if (!(Number(row.races) > 0)) { out.set(row.team_id, known); continue; }
-    out.set(row.team_id, (known ?? 0) + Number(row.total_points ?? 0) * 0.5 ** (latestSeason - season));
+    const known = points.get(row.team_id) ?? null;
+    if (!(Number(row.races) > 0)) { points.set(row.team_id, known); continue; }
+    const seasons = known ?? new Map<number, number>();
+    points.set(row.team_id, seasons.set(season, (seasons.get(season) ?? 0) + Number(row.total_points ?? 0)));
   }
-  return out;
+  return new Map([...points].map(([teamId, seasons]) => {
+    if (seasons === null) return [teamId, null];
+    let banked = 0;
+    for (let s = Math.min(...seasons.keys()); s < latestSeason; s += 1) banked = applySeasonRollover(banked, seasons.get(s) ?? 0);
+    return [teamId, computeGlobalPoints(banked, seasons.get(latestSeason) ?? 0)];
+  }));
 }
 
 /**
@@ -106,8 +114,8 @@ export function strengthSpreadPct(groups: readonly { strength: number }[]): numb
 
 /**
  * Fordel holdene, så grupperne er lige store og omtrent lige stærke. Hver slags hold spredes
- * for sig (manager/computer, "Train only"/ikke, startklar/ikke, kendt/ukendt styrke) med højst ét
- * holds forskel mellem grupperne, så ingen gruppe samler én slags.
+ * for sig med højst ét holds forskel mellem grupperne, og det samme gælder managerhold, "Train only"
+ * og ukendte hold talt samlet, så ingen gruppe samler én slags.
  * Derefter byttes hold af SAMME slags, så længe det gør forskellen mindre. Deterministisk.
  */
 export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, startsAfterFill = () => false }: {
@@ -117,9 +125,15 @@ export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, 
   if (!Number.isInteger(groupCount) || groupCount < 1) throw new Error(`ugyldigt antal grupper: ${groupCount}`);
   const value = (t: YouthTeam) => strengths.get(t.id) ?? 0;
   const starts = (t: YouthTeam) => t.riders >= minStarters || startsAfterFill(t.id);
-  const kind = (t: YouthTeam) => `${t.isAi ? 1 : 0}${t.trainOnly ? 1 : 0}${starts(t) ? 0 : 1}${strengths.get(t.id) == null ? 1 : 0}`;
+  // Rækkefølgen er valgt, så både managerhold, "Train only" og ukendte hold står i ét samlet stykke:
+  // da spreder én omgang ad gangen dem også samlet, ikke kun inden for hver slags.
+  const kind = (t: YouthTeam) => {
+    const unknown = strengths.get(t.id) == null;
+    const place = t.isAi ? (unknown ? 4 : 5) : t.trainOnly ? (unknown ? 2 : 1) : unknown ? 3 : 0;
+    return starts(t) ? place : place + 6;
+  };
   const members: YouthTeam[][] = Array.from({ length: groupCount }, () => []);
-  const ordered = [...teams].sort((a, b) => kind(a).localeCompare(kind(b)) || value(b) - value(a) || byId(a, b));
+  const ordered = [...teams].sort((a, b) => kind(a) - kind(b) || value(b) - value(a) || byId(a, b));
   // Rundt i samme retning (0 1 2 3 0 1 2 3 ...): så får to grupper aldrig mere end ét holds forskel
   // af samme slags. Styrken udlignes bagefter ved bytte.
   ordered.forEach((team, i) => members[i % groupCount].push(team));
@@ -144,7 +158,7 @@ export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, 
   }
   return members.map((list, index) => ({
     index, teamIds: list.map((t) => t.id).sort(), strength: sum(list), managers: list.filter((t) => !t.isAi).length,
-    starters: list.filter(starts).length, trainOnly: list.filter((t) => t.trainOnly).length, unknown: list.filter((t) => strengths.get(t.id) == null).length,
+    starters: list.filter(starts).length, trainOnly: list.filter((t) => t.trainOnly && starts(t)).length, unknown: list.filter((t) => strengths.get(t.id) == null).length,
   }));
 }
 

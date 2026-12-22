@@ -89,7 +89,7 @@ export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPl
       const members = teams.filter((t) => t.poolId === p.id);
       return {
         poolId: p.id, teams: members.length, starters: members.filter((t) => t.riders >= MIN_RACE_ENTRIES).length,
-        trainOnly: members.filter((t) => t.trainOnly).length,
+        trainOnly: members.filter((t) => t.trainOnly && t.riders >= MIN_RACE_ENTRIES).length,
         strength: members.reduce((n, t) => n + (strengths.get(t.id) ?? 0), 0),
       };
     });
