@@ -8,6 +8,7 @@
 
 import { readFlagStage } from "./featureStage.js";
 import { BOARD_PROFILE_ABILITIES_FLAG_KEY, evaluateBoardProfileAbilitiesFlag } from "./boardProfileAbilities9545.js";
+import { normalizeSupabaseErrorMessage } from "./supabaseErrorNormalize.js";
 
 const RETRY_DELAYS_MS = [500, 1_500, 4_000];
 
@@ -16,11 +17,14 @@ type Options = { flagRetrySleep?: (ms: number) => Promise<unknown> };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Databasens egen fejltekst, hvis den findes; ellers fejlen selv. */
+/**
+ * Databasens egen fejltekst, ellers dens kode, ellers fejlen selv. En HTML-fejlside kortes
+ * ned til en fast tekst, for skiftets alarm bruger beskeden til at undgå gentagelser.
+ */
 function reasonOf(error: unknown): string {
-  const cause = error instanceof Error ? error.cause : null;
-  const source = cause ?? error;
-  return source && typeof source === "object" && "message" in source ? String(source.message) : String(source);
+  const cause = (error instanceof Error ? error.cause : null) as { message?: unknown; code?: unknown } | null | undefined;
+  const text = cause?.message || cause?.code || (error instanceof Error ? error.message : error);
+  return normalizeSupabaseErrorMessage(String(text));
 }
 
 export async function readBoardProfileAbilitiesForSeasonEnd(

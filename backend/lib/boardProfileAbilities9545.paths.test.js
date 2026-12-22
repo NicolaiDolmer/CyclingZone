@@ -23,7 +23,8 @@ import { deriveAbilities } from "./abilityDerivation.js";
 import { loadHumanSeasonEndTeams } from "./economyEngine.js";
 import { buildBoardMeetingPayload, regenerateMandateFocus, signMandate } from "./boardMandateMeeting.js";
 import { ensureMandateForTeamFormation } from "./boardMandateEngine.js";
-import { runParkingSweep } from "./managerParking.js";
+import { PARKING_SWEEP_MARKER_KEY, runParkingSweep } from "./managerParking.js";
+import { readBoardProfileAbilitiesForSeasonEnd } from "./boardProfileAbilitiesSeasonEnd9545.ts";
 
 const FIXED_NOW = Date.UTC(2026, 11, 22, 12, 0, 0);
 const STAT_KEYS = Object.keys(LEGACY_STAT_TO_ABILITY);
@@ -128,7 +129,7 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true, goa
     const chain = {
       eq(col, value) { filters.push((r) => r[col] === value); return chain; },
       lte(col, value) { filters.push((r) => r[col] <= value); return chain; },
-      not() { return chain; },
+      not() { return chain; }, is() { return chain; },
       select() { return chain; },
       single: async () => ({ data: run()[0] ?? null, error: null }),
       maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
@@ -302,7 +303,8 @@ test("slukket: kan rytterne ikke hentes, svarer årsmødet som før i stedet for
 async function sweepReturningTeam(abilitiesFlag, { failReads = 0, ...sweep } = {}) {
   const client = makeClient({ abilitiesFlag, withMandate: false, squadRiders: SPRINT_RIDERS });
   const parked = { ...TEAM, user_id: "u1", parked_at: "2026-11-01T00:00:00Z", next_season_signup_at: "2026-12-01T00:00:00Z" };
-  client.tables.teams = [parked];
+  const inactive = { ...TEAM, id: "t2", user_id: "u2", parked_at: null };
+  client.tables.teams = [parked, inactive];
   const seen = { reads: 0 };
   const from = client.from;
   client.from = (table) => {
@@ -320,7 +322,8 @@ async function sweepReturningTeam(abilitiesFlag, { failReads = 0, ...sweep } = {
   };
   const run = (extra = {}) => runParkingSweep({
     supabase: client, seasonId: "s5", now: new Date(FIXED_NOW), mandateSeasonNumber: null,
-    teams: [parked], users: [{ id: "u1", last_seen: "2026-12-21T00:00:00Z" }], subscriptions: [],
+    teams: [parked, inactive], subscriptions: [],
+    users: [{ id: "u1", last_seen: "2026-12-21T00:00:00Z" }, { id: "u2", last_seen: "2026-06-01T00:00:00Z" }],
     pickDivision: async () => ({ division: 2, leagueDivisionId: null }), ...sweep, ...extra,
   });
   return { client, seen, run, goals: () => client.tables.board_mandates.map((m) => goalsOf(m.goals)) };
@@ -350,10 +353,34 @@ test("genindplacering uden for skiftet: vedvarende fejl stopper før første skr
     await assert.rejects(sweep.run(), /4 forsøg \(timeout\)/);
     assert.equal(sweep.goals().length, 0);
     assert.ok(sweep.client.tables.teams[0].parked_at);
+    assert.equal(sweep.client.tables.teams[1].parked_at, null, "det inaktive hold må ikke være parkeret før stoppet");
     await sweep.run();
   } finally { realSetTimeout.mock.restore(); }
   assert.equal(sweep.client.tables.teams[0].parked_at, null);
+  assert.ok(sweep.client.tables.teams[1].parked_at);
   assert.deepEqual(sweep.goals(), expected.goals());
+});
+
+test("genindplacering: er sæsonen allerede kørt, læses kontakten slet ikke", async () => {
+  const sweep = await sweepReturningTeam("on", { failReads: Infinity });
+  sweep.client.tables.app_config.push({ key: PARKING_SWEEP_MARKER_KEY, value: "s5" });
+  assert.equal((await sweep.run()).alreadySwept, true);
+  assert.equal(sweep.seen.reads, 0);
+});
+
+test("stopbeskeden: en HTML-fejlside giver samme korte tekst hver gang, og en fejl uden tekst viser koden", async () => {
+  const messageFor = async (error) => {
+    const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: null, error }) };
+    const failure = await readBoardProfileAbilitiesForSeasonEnd({ from: () => chain }, { flagRetrySleep: async () => {} })
+      .then(() => null, (e) => e.message);
+    assert.ok(failure);
+    return failure;
+  };
+  const page = (ray) => ({ message: `<!DOCTYPE html><html><head><title>x.supabase.co | 522: Connection timed out</title></head><body>Ray ID: ${ray}</body></html>` });
+  const first = await messageFor(page("aaa"));
+  assert.equal(first, await messageFor(page("bbb")));
+  assert.doesNotMatch(first, /<|Ray ID/);
+  assert.match(await messageFor({ message: "", code: "57014" }), /\(57014\)/);
 });
 
 test("vagt: ingen bestyrelseskode henter ryttere med select(\"*\") uden om kontakten", () => {
