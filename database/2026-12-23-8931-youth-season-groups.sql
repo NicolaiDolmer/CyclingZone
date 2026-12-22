@@ -180,6 +180,13 @@ BEGIN
    WHERE d.id IS NULL OR pg_catalog.jsonb_array_length(g."teamIds") <> (v_run.plan->>'groupSize')::integer;
   IF v_bad > 0 THEN RAISE EXCEPTION 'group_not_full: %', v_bad; END IF;
 
+  -- En gruppe uden løb i sæsonen kan ikke få dem bagefter: kalenderen skrives før skiftet.
+  SELECT count(*) INTO v_bad
+    FROM pg_catalog.jsonb_to_recordset(v_run.plan->'groups') AS g(squad text, "poolId" bigint)
+   WHERE NOT EXISTS (SELECT 1 FROM public.races r
+          WHERE r.season_id = v_run.season_id AND r.squad = g.squad AND r.league_division_id = g."poolId");
+  IF v_bad > 0 THEN RAISE EXCEPTION 'group_without_races: %', v_bad; END IF;
+
   SELECT count(*) INTO v_bad
     FROM pg_catalog.jsonb_to_recordset(v_run.plan->'groups') AS g(squad text, "teamIds" jsonb),
          pg_catalog.jsonb_array_elements_text(g."teamIds") x

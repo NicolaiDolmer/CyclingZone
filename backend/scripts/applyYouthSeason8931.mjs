@@ -20,7 +20,7 @@ import { SQUAD_MAX_AGE } from "../lib/squads.js";
 import { MIN_RACE_ENTRIES } from "../lib/raceAutopick.js";
 import { foldNameNordic } from "../lib/pcmRiderMatcher.js";
 import { readAll, readAllIn } from "../lib/readAll.ts";
-import { ageForSeason, seasonReferenceYear } from "../lib/riderSeasonAge.js";
+import { ageForSeason } from "../lib/riderSeasonAge.js";
 import { YOUTH_GROUP_SIZE } from "../lib/youthPoolAssignment.js";
 import {
   DEFAULT_VALUATION_MODEL_ID, loadProductionValueModel, loadValuationModel, loadValuationModelById,
@@ -77,6 +77,12 @@ export function seatMoves(teams, plans) {
   });
 }
 
+/** Valgte grupper uden et eneste løb i sæsonen. Kalenderen kan ikke skrives efter skiftet, så det er et stop. */
+export function groupsWithoutRaces(groups, races) {
+  const has = new Set(races.map((r) => `${r.squad}|${r.league_division_id}`));
+  return groups.filter((g) => !has.has(`${g.squad}|${g.poolId}`)).map((g) => `${g.squad}: gruppe ${g.poolId} har ingen løb i sæsonen`);
+}
+
 async function loadModels(supabase) {
   return {
     valuationModel: await loadValuationModel(supabase) ?? loadValuationModelById(DEFAULT_VALUATION_MODEL_ID),
@@ -110,6 +116,8 @@ export async function buildYouthSeasonRun({ supabase, targetSeason, levelPolicy,
       existingNames: new Set(names.map((r) => foldNameNordic(`${r.firstname} ${r.lastname}`))),
     });
   }
+  const seasonId = [...state.seasonNumberById].find(([, number]) => number === targetSeason)?.[0];
+  const races = seasonId ? await readAll(() => supabase.from("races").select("id, squad, league_division_id").eq("season_id", seasonId).in("squad", plans.map((p) => p.squad))) : [];
   const plan = {
     targetSeason, releaseManual, groupSize: YOUTH_GROUP_SIZE, minStarters: MIN_RACE_ENTRIES,
     groups: plans.flatMap((p) => p.groups.map((g) => ({ squad: p.squad, poolId: g.poolId, teamIds: g.teamIds }))),
@@ -117,7 +125,7 @@ export async function buildYouthSeasonRun({ supabase, targetSeason, levelPolicy,
     moves: seatMoves(state.teams, plans),
     riders,
   };
-  return { runId, state, plans, before, plan, violations: plans.flatMap((p) => p.violations), code: approvalCode(plan) };
+  return { runId, state, plans, before, plan, violations: [...plans.flatMap((p) => p.violations), ...groupsWithoutRaces(plan.groups, races)], code: approvalCode(plan) };
 }
 
 async function rpc(supabase, name, args) {
@@ -201,6 +209,7 @@ function report(built, log) {
   const { state, plans, before, plan, violations, code } = built;
   log(`Ungdomsgrupper til sæson ${state.targetSeason}${state.activeSeason < state.targetSeason ? " · FORELØBIG, sæsonen er ikke skiftet" : ""}`);
   for (const line of [...formatYouthSeasonReport({ plans, before }), ...extensionForecastLines(state)]) log(line);
+  for (const v of violations.filter((x) => !plans.some((p) => p.violations.includes(x)))) log(`  STOP: ${v}`);
   log(`Nye juniorer til computerhold: ${plan.riders.create.length} (ingen ledige tages fra markedet)`);
   if (!violations.length && state.activeSeason === state.targetSeason) log(`Kode til ejerens ja: ${code}`);
 }

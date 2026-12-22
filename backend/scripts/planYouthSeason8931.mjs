@@ -14,6 +14,9 @@ import { loadYouthSeasonState, planYouthSeason } from "../lib/youthSeasonState89
 const OUT_DIR = join(resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."), "balance-internals", "8931");
 const range = (values) => (Math.min(...values) === Math.max(...values) ? `${values[0]}` : `${Math.min(...values)}-${Math.max(...values)}`);
 
+// Et hold med "Train only" har ryttere nok, men stiller aldrig op. Vis det gruppe for gruppe.
+const trainOnly = (groups) => `heraf kun træning ${groups.map((g) => g.trainOnly).join(", ")}`;
+
 export function parseSeason(argv) {
   if (!argv.length) return 7;
   const match = argv.length === 1 && /^--season=(\d+)$/.exec(argv[0]);
@@ -29,8 +32,8 @@ export function formatYouthSeasonReport({ plans, before }) {
     const added = plan.ridersNeeded.reduce((n, r) => n + r.count, 0);
     lines.push(
       `${plan.squad}:`,
-      `  før:   ${old.groups.length} grupper · ${range(old.groups.map((g) => g.teams))} hold · ${range(old.groups.map((g) => g.starters))} kan starte i den nye sæson · styrkeforskel ${old.spreadPct.toFixed(1)} %`,
-      `  efter: ${plan.groups.length} grupper · ${range(plan.groups.map((g) => g.teamIds.length))} hold · ${range(plan.groups.map((g) => g.starters))} kan starte · ${range(plan.groups.map((g) => g.managers))} managerhold i hver · styrkeforskel ${plan.spreadPct.toFixed(1)} %`,
+      `  før:   ${old.groups.length} grupper · ${range(old.groups.map((g) => g.teams))} hold · ${range(old.groups.map((g) => g.starters))} har ryttere nok i den nye sæson · ${trainOnly(old.groups)} · styrkeforskel ${old.spreadPct.toFixed(1)} %`,
+      `  efter: ${plan.groups.length} grupper · ${range(plan.groups.map((g) => g.teamIds.length))} hold · ${range(plan.groups.map((g) => g.starters))} har ryttere nok · ${trainOnly(plan.groups)} · ${range(plan.groups.map((g) => g.managers))} managerhold i hver · styrkeforskel ${plan.spreadPct.toFixed(1)} %`,
       `  ${plan.updates.length} hold flyttes · ${plan.managersWithoutSeat.length} managerhold uden startklar trup giver pladsen fra sig · ${added} juniorer til ${plan.ridersNeeded.length} computerhold · ${plan.closedPoolIds.length} grupper lukkes`,
       ...plan.violations.map((v) => `  STOP: ${v}`),
     );

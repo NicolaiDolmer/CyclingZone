@@ -4,9 +4,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { openPglite } from "../lib/__fixtures__/trainingRaceSlot9248Schema.js";
 import {
-  A, B, NEW, NEW2, NOW, PLAN, RACE, RUN, S6, S7, built, client, derive, enter, junior, layout, migrate, models, riders, seed, team,
+  A, B, NEW, NEW2, NOW, PLAN, RACE, RUN, S6, S7, built, client, enter, junior, layout, migrate, models, riders, seed, team,
 } from "../lib/__fixtures__/youthSeasonRun8931World.js";
-import { abandonRun, approvalCode, continueRun, parseArgs, restoreRun, seatMoves, startRun } from "./applyYouthSeason8931.mjs";
+import { abandonRun, approvalCode, continueRun, groupsWithoutRaces, parseArgs, restoreRun, seatMoves, startRun } from "./applyYouthSeason8931.mjs";
+
+/** Står i stedet for evne- og værdiberegningen: samme skrivning, faste tal. Må gentages. */
+const derive = async (supabase, ids) => {
+  for (const riderId of ids) {
+    const { error } = await supabase.from("riders").update({ base_value: 100, primary_type: "climber", current_production_value: 100 }).eq("id", riderId);
+    if (error) throw error;
+  }
+};
 
 const now = new Date(NOW), clock = () => now;
 const start = (supabase, b = built()) => startRun({ supabase, built: b, approve: "abcdefabcdef", now });
@@ -82,6 +90,7 @@ test("det, der skal stoppe kørslen, stopper den uden at flytte et eneste hold",
     ["et hold uden for planen har fået en plads", `UPDATE public.teams SET u23_league_division_id=105 WHERE id='${team(6)}'`, /groups_differ_from_plan/],
     ["en manager har selv udtaget", `UPDATE public.race_entries SET is_auto_filled=false WHERE rider_id='${junior(2, 1)}'`, /manual_entries/],
     ["et hold kan ikke længere starte", `UPDATE public.riders SET is_retired=true WHERE id='${junior(1, 2)}'`, /team_cannot_start/],
+    ["en valgt gruppe har ingen løb", `DELETE FROM public.races WHERE id='${RACE.e}'`, /group_without_races: 1/],
     ["gruppen er lukket af en anden", `UPDATE public.league_divisions SET retired_at='${NOW}' WHERE id=103`, /closed_group_changed/],
   ];
   for (const [name, change, error] of cases) {
@@ -174,6 +183,12 @@ test("koden skifter med hold, grupper og antal ryttere, men ikke med rækkefølg
   assert.notEqual(approvalCode({ ...PLAN, riders: { create: PLAN.riders.create.slice(1) } }), code);
   assert.notEqual(approvalCode({ ...PLAN, closedPoolIds: [] }), code);
   assert.notEqual(approvalCode({ ...PLAN, releaseManual: true }), code);
+});
+
+test("en valgt gruppe uden løb i sæsonen er et stop, også når den anden trup har samme gruppenummer", () => {
+  const groups = [{ squad: "junior", poolId: 1 }, { squad: "u23", poolId: 2 }];
+  assert.deepEqual(groupsWithoutRaces(groups, [{ squad: "junior", league_division_id: 1 }, { squad: "junior", league_division_id: 2 }]), ["u23: gruppe 2 har ingen løb i sæsonen"]);
+  assert.deepEqual(groupsWithoutRaces(groups, [{ squad: "junior", league_division_id: 1 }, { squad: "u23", league_division_id: 2 }]), []);
 });
 
 test("seatMoves tager hvert hold med, hvis plads ændrer sig, også uden for de valgte grupper", () => {

@@ -38,7 +38,12 @@ export interface SeatSelection {
   openSeats: number;
 }
 
-export interface YouthGroup { index: number; teamIds: string[]; strength: number; managers: number; starters: number; unknown: number }
+export interface YouthGroup { index: number; teamIds: string[]; strength: number; managers: number; unknown: number;
+  /** Hold med ryttere nok til at starte. */
+  starters: number;
+  /** Heraf hold, der har valgt "Train only" og derfor aldrig stiller op. */
+  trainOnly: number;
+}
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -101,7 +106,8 @@ export function strengthSpreadPct(groups: readonly { strength: number }[]): numb
 
 /**
  * Fordel holdene, så grupperne er lige store og omtrent lige stærke. Hver slags hold spredes
- * for sig (manager/computer, startklar/ikke, kendt/ukendt styrke), så ingen gruppe samler én slags.
+ * for sig (manager/computer, "Train only"/ikke, startklar/ikke, kendt/ukendt styrke) med højst ét
+ * holds forskel mellem grupperne, så ingen gruppe samler én slags.
  * Derefter byttes hold af SAMME slags, så længe det gør forskellen mindre. Deterministisk.
  */
 export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, startsAfterFill = () => false }: {
@@ -111,14 +117,12 @@ export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, 
   if (!Number.isInteger(groupCount) || groupCount < 1) throw new Error(`ugyldigt antal grupper: ${groupCount}`);
   const value = (t: YouthTeam) => strengths.get(t.id) ?? 0;
   const starts = (t: YouthTeam) => t.riders >= minStarters || startsAfterFill(t.id);
-  const kind = (t: YouthTeam) => `${t.isAi ? 1 : 0}${starts(t) ? 0 : 1}${strengths.get(t.id) == null ? 1 : 0}`;
+  const kind = (t: YouthTeam) => `${t.isAi ? 1 : 0}${t.trainOnly ? 1 : 0}${starts(t) ? 0 : 1}${strengths.get(t.id) == null ? 1 : 0}`;
   const members: YouthTeam[][] = Array.from({ length: groupCount }, () => []);
   const ordered = [...teams].sort((a, b) => kind(a).localeCompare(kind(b)) || value(b) - value(a) || byId(a, b));
-  // Frem og tilbage gennem grupperne: 0 1 2 3 3 2 1 0 ...
-  ordered.forEach((team, i) => {
-    const lap = Math.floor(i / groupCount), col = i % groupCount;
-    members[lap % 2 ? groupCount - 1 - col : col].push(team);
-  });
+  // Rundt i samme retning (0 1 2 3 0 1 2 3 ...): så får to grupper aldrig mere end ét holds forskel
+  // af samme slags. Styrken udlignes bagefter ved bytte.
+  ordered.forEach((team, i) => members[i % groupCount].push(team));
 
   const sum = (list: YouthTeam[]) => list.reduce((n, t) => n + value(t), 0);
   for (let round = 0; round < 1000; round += 1) {
@@ -140,7 +144,7 @@ export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, 
   }
   return members.map((list, index) => ({
     index, teamIds: list.map((t) => t.id).sort(), strength: sum(list), managers: list.filter((t) => !t.isAi).length,
-    starters: list.filter(starts).length, unknown: list.filter((t) => strengths.get(t.id) == null).length,
+    starters: list.filter(starts).length, trainOnly: list.filter((t) => t.trainOnly).length, unknown: list.filter((t) => strengths.get(t.id) == null).length,
   }));
 }
 

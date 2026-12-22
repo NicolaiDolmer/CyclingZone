@@ -9,7 +9,7 @@ export const junior = (t, i) => id(1000 + t * 10 + i);
 export const u23 = (t, i) => id(2000 + t * 10 + i);
 export const S6 = id(6), S7 = id(7), RUN = id(9), NEW = id(3001), NEW2 = id(3002);
 export const A = 101, B = 102, C = 103, D = 104, E = 105;
-export const RACE = { a: id(501), b: id(502), c: id(503), d: id(504), old: id(505), senior: id(506) };
+export const RACE = { a: id(501), b: id(502), c: id(503), d: id(504), old: id(505), senior: id(506), e: id(507) };
 
 const SEATS = { [A]: [1, 2], [B]: [3, 4], [C]: [5, 6] };
 const U23 = { [D]: [1, 2], [E]: [3, 4] };
@@ -71,7 +71,7 @@ export async function seed(db) {
     await db.query("INSERT INTO public.race_stage_schedule(race_id,stage_number,game_day,scheduled_at) VALUES ($1,1,$2,$3)", [raceId, day, at]);
   };
   await race(RACE.old, S6, "junior", A, "completed", "2026-12-20T12:00:00Z", 60);
-  for (const [key, squad, pool] of [["a", "junior", A], ["b", "junior", B], ["c", "junior", C], ["d", "u23", D]]) {
+  for (const [key, squad, pool] of [["a", "junior", A], ["b", "junior", B], ["c", "junior", C], ["d", "u23", D], ["e", "u23", E]]) {
     await race(RACE[key], S7, squad, pool, "scheduled", "2026-12-28T12:00:00Z", 1);
   }
   await race(RACE.senior, S7, "senior", 100, "scheduled", "2026-12-26T12:00:00Z", 2);
@@ -144,13 +144,6 @@ export function client(db, { cut = null } = {}) {
   };
 }
 
-/** Står i stedet for evne- og værdiberegningen: samme skrivning, faste tal. Må gentages. */
-export const derive = async (supabase, ids) => {
-  for (const riderId of ids) {
-    const { error } = await supabase.from("riders").update({ base_value: 100, primary_type: "climber", current_production_value: 100 }).eq("id", riderId);
-    if (error) throw error;
-  }
-};
 export const models = { valuationModel: {}, productionValuationModel: {} };
 
 export const built = (plan = PLAN, over = {}) => ({

@@ -3,6 +3,7 @@
 // EFTER (så er begge dele allerede sket i databasen).
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { AI_JUNIOR_TARGET } from "./youthSeatPlan.js";
+import { PENDING_RELEASES_TABLE } from "./riderReleaseDefer8153.js";
 import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { CLUB_RIDER_CAP, SQUAD_CAPS, squadForSeason } from "./squads.js";
 import { readAll, type PagedQuery } from "./readAll.ts";
@@ -31,6 +32,8 @@ export interface YouthSeasonState {
   teams: TeamRow[];
   riders: RiderRow[];
   injuredIds: Set<string>;
+  /** Ryttere, hvis udløb eller pension er afgjort, men som først forlader holdet, når deres løb slutter. */
+  leavingIds: Set<string>;
   trainOnly: Set<string>;
   standings: StandingRow[];
   /** Kun til prognosen før skiftet: regn, som om managerne forlænger alle kontrakter, der udløber. */
@@ -40,8 +43,8 @@ export interface YouthSeasonState {
 const SEAT_COLUMN = { u23: "u23_league_division_id", junior: "junior_league_division_id" } as const;
 
 /** Truppen rytteren kører for i målsæsonen, eller null, når han ikke er på holdet til den tid. */
-function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonState, "activeSeason" | "targetSeason" | "allExtended">): string | null {
-  if (rider.is_retired === true || rider.pending_team_id !== null) return null;
+function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonState, "activeSeason" | "targetSeason" | "allExtended" | "leavingIds">): string | null {
+  if (rider.is_retired === true || rider.pending_team_id !== null || state.leavingIds.has(rider.id)) return null;
   if (state.activeSeason < state.targetSeason) {
     // Computerholdenes kontrakter forlænges ved skiftet (ai_contract_auto_renewal); managernes gør ikke.
     if (!isAi && !state.allExtended && rider.contract_end_season !== null && rider.contract_end_season < state.targetSeason) return null;
@@ -79,7 +82,7 @@ export function youthTeamsForSeason(state: YouthSeasonState, squad: YouthSquad):
   });
 }
 
-export interface GroupBefore { poolId: number; teams: number; starters: number; strength: number }
+export interface GroupBefore { poolId: number; teams: number; starters: number; trainOnly: number; strength: number }
 
 /** Planen for begge trupper og grupperne, som de står nu (samme måltal, så før og efter kan sammenlignes). */
 export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPlan[]; before: Record<YouthSquad, { groups: GroupBefore[]; spreadPct: number }> } {
@@ -91,6 +94,7 @@ export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPl
       const members = teams.filter((t) => t.poolId === p.id);
       return {
         poolId: p.id, teams: members.length, starters: members.filter((t) => t.riders >= MIN_RACE_ENTRIES).length,
+        trainOnly: members.filter((t) => t.trainOnly).length,
         strength: members.reduce((n, t) => n + (strengths.get(t.id) ?? 0), 0),
       };
     });
@@ -127,12 +131,13 @@ export async function loadYouthSeasonState({ supabase, targetSeason, now = new D
   // Et hold kan have valgt "Train only" for begge trupper, så holdet er kun en entydig nøgle pr. trup.
   const optOutsFor = (squad: YouthSquad) => readAll<{ team_id: string; squad: string }>(
     () => from("team_youth_race_opt_outs", "team_id, squad").eq("squad", squad), { key: "team_id" });
-  const [seasons, pools, teams, riders, injured, standings, ...optOuts] = await Promise.all([
+  const [seasons, pools, teams, riders, injured, leaving, standings, ...optOuts] = await Promise.all([
     readAll<{ id: string; number: number; status: string }>(() => from("seasons", "id, number, status")),
     readAll<{ id: number; pool_index: number; squad: YouthSquad }>(() => from("league_divisions", "id, squad, pool_index, retired_at").in("squad", YOUTH_PLAN_SQUADS).is("retired_at", null)),
     readAll<TeamRow>(() => from("teams", "id, is_ai, is_bank, is_frozen, is_test_account, parked_at, retired_at, pending_removal_at, u23_league_division_id, junior_league_division_id")),
     readAll<RiderRow>(() => from("riders", "id, team_id, squad, birthdate, is_retired, pending_team_id, contract_end_season").not("team_id", "is", null)),
     readAll<{ rider_id: string }>(() => from("rider_condition", "rider_id").gte("injured_until", today), { key: "rider_id" }),
+    readAll<{ id: string; rider_id: string }>(() => from(PENDING_RELEASES_TABLE, "id, rider_id").eq("status", "pending")),
     readAll<StandingRow>(() => from("youth_season_standings", "id, team_id, squad, season_id, total_points, races")),
     ...YOUTH_PLAN_SQUADS.map(optOutsFor),
   ]);
@@ -147,6 +152,7 @@ export async function loadYouthSeasonState({ supabase, targetSeason, now = new D
     seasonNumberById: new Map(seasons.map((s) => [s.id, Number(s.number)])),
     pools: pools.map((p) => ({ id: p.id, index: p.pool_index, squad: p.squad })),
     injuredIds: new Set(injured.map((r) => r.rider_id)),
+    leavingIds: new Set(leaving.map((r) => r.rider_id)),
     trainOnly: new Set(optOuts.flat().map((o) => `${o.team_id}|${o.squad}`)),
   };
 }
