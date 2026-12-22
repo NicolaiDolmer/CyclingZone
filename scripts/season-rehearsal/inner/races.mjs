@@ -56,8 +56,11 @@ await run(async () => {
   // never has one: nobody rides in a group (docs/superpowers/specs/2026-12-20-rider-track-8737-design.md).
   result('J03', KINDS.length - await db.count(`SELECT count(*) FROM race_stage_timelines WHERE race_id = ANY($1::uuid[]) AND stage_number = 1 AND jsonb_array_length(to_jsonb(events)) > 0
     AND (COALESCE(jsonb_typeof(to_jsonb(rider_track)), 'null') <> 'null') = ($2 AND race_id IS DISTINCT FROM $3::uuid)`, [raced, track === 'on', timeTrial]));
-  // Standings that could not be updated are only a warning too: points in the race, but none in the group.
-  result('J12', await db.count(`SELECT count(*) FROM races r WHERE r.id = ANY($1::uuid[]) AND EXISTS (SELECT 1 FROM race_results x WHERE x.race_id = r.id AND x.points_earned > 0)
-    AND NOT EXISTS (SELECT 1 FROM season_standings s WHERE s.season_id = r.season_id AND s.league_division_id = r.league_division_id AND s.total_points > 0)`, [raced]));
+  // Standings that could not be updated are only a warning too. Nothing else is raced in the new season yet,
+  // so each team's points must be exactly those of these races.
+  result('J12', await db.count(`SELECT count(*) FROM (SELECT COALESCE(x.team_id, d.team_id) AS team_id, sum(COALESCE(x.points_earned, 0)) AS points
+      FROM race_results x LEFT JOIN riders d ON d.id = x.rider_id WHERE x.race_id = ANY($1::uuid[]) GROUP BY 1) won
+    WHERE won.team_id IS NOT NULL AND won.points > 0
+      AND NOT EXISTS (SELECT 1 FROM season_standings s WHERE s.season_id = '${S7}' AND s.team_id = won.team_id AND s.total_points = won.points)`, [raced]));
   if (await db.count('SELECT count(*) FROM race_incidents WHERE race_id = ANY($1::uuid[])', [raced]) > 0) result('J13', 0); else notTried('J13');
 });

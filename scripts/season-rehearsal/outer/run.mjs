@@ -335,8 +335,9 @@ class Rehearsal {
   proveClock(step) {
     this.stop();
     this.movedClock = true;
-    let answer = null; // null: the database would not start with the moved clock
-    try { this.start(); answer = this.innerNode({ script: 'clock.mjs', timeoutS: 120 }); } catch { /* falls back below */ }
+    let started = false;
+    let answer = null;
+    try { this.startDatabase(); started = true; this.startApi(); answer = this.innerNode({ script: 'clock.mjs', timeoutS: 120 }); } catch { /* falls back below */ }
     const moved = answer === 0;
     if (!moved) {
       const file = path.join(this.dirs.out, 'results.jsonl'); // why it failed is not a breach
@@ -346,7 +347,7 @@ class Rehearsal {
       this.start();
     }
     // The parts tell why when the whole is not tried: it starts, it follows, and a statement is still stopped in time.
-    for (const [check, ok] of [['U02', answer !== null], ['U03', moved || answer === CLOCK_FOLLOWS], [step.check, moved]]) {
+    for (const [check, ok] of [['U02', started], ['U03', moved || answer === CLOCK_FOLLOWS], [step.check, moved]]) {
       this.report({ check, verdict: ok ? 'pass' : 'skip', violations: 0, seconds: 0 });
     }
     return null;

@@ -1,4 +1,4 @@
-/* The database's clock: the machine's own, moved by the whole seconds in /clock/offset.
+/* The database's clock: the machine's own, moved by the whole seconds in /clock/seconds.
  * Only the calendar clock moves. Waiting, timers and running time are untouched, and nothing here takes
  * a lock, so it is safe in the signal handler where Postgres stops a statement that has run too long. */
 #define _GNU_SOURCE

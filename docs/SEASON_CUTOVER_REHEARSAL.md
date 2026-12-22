@@ -111,7 +111,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `J04`-`J06` | Tid for hele etapen: flad, bjerg, enkeltstart |
 | `J07`-`J09` | Tid for 100 gange at skrive etapens tidslinje: flad, bjerg, enkeltstart. 5 s = 0,05 s pr. gang |
 | `J10`-`J11` | Trinnet, der kører løbene: kontakten slukket, tændt |
-| `J12`, `J13` | Point i løbet, men ingen i gruppens stilling; der var uheld at sammenligne (ellers "ikke prøvet") |
+| `J12`, `J13` | Hold, hvis point i stillingen ikke er dem fra løbene; der var uheld at sammenligne (ellers "ikke prøvet") |
 | `M30`-`M33` | Rækker, der er anderledes med kontakten tændt: resultater, tidslinje, uheld og form, startlister og stilling |
 
 ## Kendte huller
