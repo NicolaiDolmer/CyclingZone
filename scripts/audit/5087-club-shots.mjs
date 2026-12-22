@@ -23,12 +23,13 @@ import { clubScene } from "../../frontend/src/preview/club5087.ts";
 
 import { ABILITY_KEYS, ABILITY_SHORT } from "../../frontend/src/lib/generated/abilityRegistry.js";
 import { SEED_RACES, SEED_RACE_RESULTS, SEED_STAGE_SCHEDULE, TEST_TEAM } from "../../frontend/src/preview/seedData.js";
-const fourth = process.argv.includes("--round4");
+const fifth = process.argv.includes("--round5");
+const fourth = fifth || process.argv.includes("--round4");
 const third = process.argv.includes("--round3");
 const { chromium } = createRequire(new URL("../../frontend/package.json", import.meta.url))("playwright");
 const base = new URL(process.env.CZ_PREVIEW_URL || "http://localhost:5173");
 assert(["localhost", "127.0.0.1"].includes(base.hostname) && base.protocol === "http:");
-const out = fourth ? resolve(process.env.CZ_CLUB_PRIVATE, "astra-runde-4") : resolve(import.meta.dirname, "../../frontend/pr-screens/5087-club" + (third ? "-r3" : ""));
+const out = fourth ? resolve(process.env.CZ_CLUB_PRIVATE, fifth ? "astra-runde-5" : "astra-runde-4") : resolve(import.meta.dirname, "../../frontend/pr-screens/5087-club" + (third ? "-r3" : ""));
 mkdirSync(out, { recursive: true });
 
 async function openTeam(browser, state, width, theme) {
@@ -1143,7 +1144,7 @@ function r4Players(scene,theme,extended) {
       list.push({...r, id:"extra-"+i, firstname:scene.riders[i+2].firstname, listed:false});
     }
   }
-  const role = key => key === "tt" ? "Time trialist" : key.charAt(0).toUpperCase()+key.slice(1);
+  const role = key => key === "tt" ? (fifth ? "Time-trialist" : "Time trialist") : key.charAt(0).toUpperCase()+key.slice(1);
   const old = globalThis.document;
   try {
     globalThis.document = {documentElement:{getAttribute:()=>theme}};
@@ -1287,7 +1288,7 @@ const fourthCss = `
 }
 `;
 
-function drawFourth({scene,players,shirt,keys,short,css,bold,long,kind,small}) {
+function drawFourth({scene,players,shirt,keys,short,css,bold,long,kind,small,five}) {
   const phone = innerWidth < 640;
   const frame = document.querySelector("main h1").closest("section").parentElement.parentElement;
   const root = document.createElement("article");
@@ -1348,10 +1349,18 @@ function drawFourth({scene,players,shirt,keys,short,css,bold,long,kind,small}) {
   const dialog = root.querySelector("dialog");
   const size = phone ? {rating:52,value:87,status:88,best:92,natural:89,age:48} :
     {rating:62,best:121,natural:116,age:54,value:104,status:99};
+  if(five) Object.assign(size,five.widths);
   const cell = k=>keys.includes(k)?"skill":k;
   function show(p,k) {
     const v=p.cells[k];
     if(k==="name") return `<span class="who"><span class="fi fi-${p.flag}" role="img"></span><span>${p.first} <b>${p.last}</b></span></span>`;
+    if(five && k==="status"){
+      const youth = p.squad!=="Senior";
+      const tier = five.academy && youth ? "Academy" : p.squad;
+      const badges = [...(v==="For sale"?[v]:[]),...(youth?[tier]:[])];
+      if(five.tierFirst)badges.reverse();
+      return '<span class="tags">'+badges.map(b=>'<span class="badge '+b+'">'+b+'</span>').join("")+'</span>';
+    }
     if(k==="status") return v?'<span class="badge '+v+'">'+v+'</span>':"";
     if(p.styles[k]) return '<span class="tile" style="'+p.styles[k]+'">'+v+'</span>';
     return k==="value" ? fmt(v) : v;
@@ -1363,7 +1372,14 @@ function drawFourth({scene,players,shirt,keys,short,css,bold,long,kind,small}) {
       const x=a.cells[sort],y=b.cells[sort];
       return dir*(typeof x==="string"?x.localeCompare(y):x-y);
     });
-    root.querySelector(".mobilePick b").textContent=squad==="All"?"Squad":squad;
+    if(five && phone){
+      const pick=root.querySelector("[data-action=pick]");
+      if(pick){
+        pick.innerHTML="<span>"+(squad==="All"?"All riders":squad)+(sale?"<small>Only for sale</small>":"")+"</span>"+down;
+        for(const el of root.querySelectorAll(".choices button"))
+          el.setAttribute("aria-pressed",el.dataset.action==="sale"?sale:el.dataset.action===squad);
+      }
+    } else if(!five) root.querySelector(".mobilePick b").textContent=squad==="All"?"Squad":squad;
     for(const el of root.querySelectorAll(".tools button:not(.columns)")){
       const a=el.dataset.action;
       el.setAttribute("aria-pressed",a==="sale"?sale:a==="overview"?!columns.every(k=>keys.includes(k)):
@@ -1385,6 +1401,13 @@ function drawFourth({scene,players,shirt,keys,short,css,bold,long,kind,small}) {
     const btn=e.target.closest("button");
     if(!btn)return;
     const {action,key}=btn.dataset;
+    if(five && phone){
+      const choices=root.querySelector(".choices");
+      const pick=root.querySelector("[data-action=pick]");
+      if(action==="pick")choices.hidden=!choices.hidden;
+      else if(action!=="sale")choices.hidden=true;
+      pick.setAttribute("aria-expanded",String(!choices.hidden));
+    }
     if(key){dir=sort===key?-dir:key==="name"?1:-1;sort=key;}
     if(squads.includes(action)) squad=action;
     if(action==="sale") sale=!sale;
@@ -1446,21 +1469,28 @@ async function measureFour(page) {
 }
 
 
-async function exercise4(page,players,width){
+async function exercise4(page,players,width,menu=false){
   const phone=width<640;
   const click=async target=>phone?target.tap():target.click();
-  const act=key=>click(page.locator('#r4 [data-action="'+key+'"]'));
+  const act=key=>click(page.locator('#r4 [data-action="'+key+'"]:visible'));
   const check=async expected=>assert.deepEqual(
     await page.locator("#r4 tr[data-id]").evaluateAll(rows=>rows.map(r=>r.dataset.id).sort()),
     expected.map(p=>p.id).sort());
-  const choose=async name=>phone?page.locator("#r4 select").selectOption(name):act(name);
+  const choose=async name=>{
+    if(!phone)return act(name);
+    if(!menu)return page.locator("#r4 select").selectOption(name);
+    await act("pick");
+    await act(name);
+  };
   for (const name of ["Junior","Senior","U23","All"]){
     await choose(name);
     const group=players.filter(p=>name==="All"||p.squad===name);
     await check(group);
+    if(menu && phone) await act("pick");
     await act("sale");
     await check(group.filter(p=>p.cells.status==="For sale"));
     await act("sale");
+    if(menu && phone) await act("pick");
   }
   for(const key of ["rating","value"]){
     for(const dir of [-1,1]){
@@ -1486,7 +1516,7 @@ async function exercise4(page,players,width){
   console.log("Kontroller OK",width);
 }
 
-const heading4 = (title,subtitle)=>`<div class="eyebrow">CYCLING ZONE　/　HOLDPROFIL　　04</div>
+const heading4 = (title,subtitle)=>`<div class="eyebrow">CYCLING ZONE　/　HOLDPROFIL　　${fifth?"05":"04"}</div>
 <h1>${title}</h1><p>${subtitle}</p>`;
 const pack4 = (...items)=>'<div class="pack4">'+items.join("")+'</div>';
 const screen4 = (s,label,scale=1,boxes=false)=> {
@@ -1513,7 +1543,7 @@ async function plate4(browser,file,html) {
     .screen{position:relative;outline:1px solid #c7c6c2}
     img{display:block}i{position:absolute;border:2px solid #e12a35;border-radius:4px}
     footer{margin-top:16px;font-size:13px;color:#4b546b}
-    </style><main>${html}<footer>Holdprofil · En anden managers hold　/　Alle hold, løb og tal er opdigtede.</footer></main>`);
+    </style><main>${html}<footer>Holdprofil${fifth?'':' · En anden managers hold'}　/　Alle hold, løb og tal er opdigtede.</footer></main>`);
     await page.evaluate(async()=>{await document.fonts.ready; await Promise.all([...document.images].map(i=>i.decode()));});
     const box=await page.locator("main").boundingBox();
     await page.setViewportSize({width:Math.ceil(box.width),height:Math.ceil(box.height)});
@@ -1599,9 +1629,416 @@ async function roundFour(browser){
   }
 }
 
+
+// Referencer:
+// Smagsrunder: private-handoffs/2026-12-20-klub-og-spiloplevelse/{astra-runde-4,claude-runde-4}
+// Låste beslutninger: 22/12, 3-telefon C, 2-computerhoved B, 3-dag-et B, 4-uden-troeje B og 5-trupvalg B.
+// Wireframe: private-handoffs/table-standard-2026-12-08/wireframe.html og claude-runde-4/3-telefon.png
+// TASTE: docs/design/{TASTE,MOBILE_TASTE,PAGE_TEMPLATES,TABLE_STANDARD,CYCLINGZONE_VISUALS}.md
+// EJER-kommentarer: https://github.com/NicolaiDolmer/CyclingZone/issues/5087#issuecomment-7933044683
+// --round5 bruger samme lokale opsætning som --round4. CZ_CLUB_EXAMPLE er en kommasepareret
+// række opdigtede heltal: point, etapesejre, samlede sejre, plads, Global Rank, ind, ud, stifternummer, loft, kilometer.
+
+async function checkFive(run,options){
+  const {page,width}=run;
+  const m=await measureFour(page);
+  const proof=await page.evaluate(()=>{
+    const rect=el=>el.getBoundingClientRect();
+    const root=document.querySelector("#r4");
+    const find=key=>root.querySelector(key);
+    const phone=innerWidth<640;
+    const elements=[...root.querySelectorAll(".tabs span,.above span,.tools button,th button"),
+      ...document.querySelectorAll("[data-mobile-quick-nav] a")].filter(el=>el.offsetWidth);
+    const hit=elements.map(rect);
+    const bad=elements.filter((el,i)=>phone&&(hit[i].width<44||hit[i].height<44 ||
+      hit.slice(i+1).some(r=>Math.min(hit[i].right,r.right)-Math.max(hit[i].left,r.left)>0.1 &&
+      Math.min(hit[i].bottom,r.bottom)-Math.max(hit[i].top,r.top)>0.1))).map(e=>e.innerText);
+    const identity=rect(find(".identity")),bar=rect(find(".stats"));
+    const h1=find("h1");
+    const mistakes=[];
+    if(phone && (identity.bottom>bar.top || identity.top<rect(find(".hero")).top))mistakes.push("identity");
+    if(phone && rect(find(".jersey")).bottom>bar.top)mistakes.push("shirt");
+    for(const el of root.querySelectorAll(".stats div,.identity,.story,.current,.tags,.badge,.choices,.event")){
+      if(el.clientWidth && el.scrollWidth>el.clientWidth+1)mistakes.push(el.className+" "+el.textContent);
+    }
+    if(find(".seven") && rect(find(".seven")).bottom>rect(find(".hero")).bottom) mistakes.push("stats");
+    const last=rect(find("thead th:last-child"));
+    if(last.right>innerWidth)mistakes.push("right");
+    if(phone && find("table").scrollWidth>innerWidth)mistakes.push("table");
+    if(!phone && root.querySelectorAll("th.skill").length!==17) mistakes.push("skills");
+    if(find(".hero").innerText.includes("NVK"))mistakes.push("code");
+    if(phone && rect(find(".above")).top!==0)mistakes.push("top");
+    return {bad,mistakes,jersey:rect(find(".jersey")).width,lines:Math.round(rect(h1).height/parseFloat(getComputedStyle(h1).lineHeight)),
+      target:Math.min(...hit.map(r=>Math.min(r.width,r.height)))};
+  });
+  const result={...proof,card:m.h,gap:m.gap,top:m.top,rows:m.n,issues:m.issues};
+  console.log(width,run.theme,JSON.stringify(options),JSON.stringify(result));
+  assert.deepEqual([...m.issues,...proof.bad,...proof.mistakes],[]);
+  assert.equal(proof.jersey,width===375?92:width===390?126:208);
+  assert(m.gap<=130 && proof.lines<=2);
+  if(width===375) assert(m.n>=6);
+  return result;
+}
+
+async function shotFive(browser,source,example,width,theme="light",options={}){
+  const run=await openTeam(browser,options.day?"day1":"s4",width,theme);
+  const {scene,page}=run;
+  try {
+    const players=r4Players(scene,theme,options.scroll);
+    // Vend dobbeltstatus på en synlig ungdomsrytter i sammenligningen.
+    if(options.vocab)players[3].squad="U23";
+    if(options.double)players.find(p=>p.squad==="Junior").cells.status="For sale";
+    const widths=width<640?{rating:51,value:86,status:93}:
+      width===1280?{rating:48,best:94,natural:86,age:40,value:79,status:82}:{};
+    const shirt=jersey(source.replace(/<text[^>]*>NVK<\/text>/,""),options.night?"night":undefined);
+    await page.evaluate(drawFourth,{scene,players,shirt,keys:ABILITY_KEYS,short:ABILITY_SHORT,css:fourthCss,five:{...options,widths}});
+    await page.evaluate(paintFive,{scene,players,options,example,css:fifthCss});
+    await page.evaluate(()=>document.fonts.ready);
+    if(options.long){
+      const lines=await page.locator("#r4 h1").evaluate(el=>{
+        const title=el.textContent;
+        const fit=text=>{
+          el.textContent=text;
+          el.style.fontSize="";
+          const line=parseFloat(getComputedStyle(el).lineHeight);
+          let size=parseFloat(getComputedStyle(el).fontSize);
+          while(el.offsetHeight>2*line && size>16) el.style.fontSize=--size+"px";
+          return el.offsetHeight/line;
+        };
+        return [fit("Æ".repeat(title.length)),fit(title)];
+      });
+      assert(lines.every(n=>n<=2));
+    }
+    const metrics=await checkFive(run,options);
+    if(options.scroll){
+      await page.evaluate(y=>window.scrollTo(0,y),metrics.top);
+      const rolled=await measureFour(page);
+      assert.equal(rolled.head,0);
+      assert(rolled.y+rolled.h<0);
+      assert.deepEqual(rolled.issues,[]);
+      metrics.scrolledRows=rolled.n;
+    }
+    const png=await run.photo();
+    if(options.test)await exercise4(page,players,width,true);
+    const result={png,width,m:{},metrics};
+    if(options.menu){
+      const tap=key=>page.locator('#r4 [data-action="'+key+'"]:visible').tap();
+      await tap("pick");
+      assert(await page.locator("#r4 .choices button").evaluateAll(btn=>btn.length===5&&btn.every(b=>b.offsetHeight>=44&&b.offsetWidth>=44)));
+      result.opened=await run.photo();
+      await tap("Senior");
+      await tap("pick");
+      await tap("sale");
+      await tap("pick");
+      assert.deepEqual(await page.locator("#r4 tr[data-id]").evaluateAll(rows=>rows.map(r=>r.dataset.id).sort()),
+        players.filter(p=>p.squad==="Senior"&&p.cells.status==="For sale").map(p=>p.id).sort());
+      result.selected=await run.photo();
+    }
+    return result;
+  }finally{await run.context.close();}
+}
+
+
+const fifthCss = `
+#r4.five .above{height:63px}
+#r4.five .above span{height:44px;min-width:44px}
+#r4.five .own{font-weight:650;color:var(--text-1)}
+#r4.five .hero{height:245px;grid-template-columns:208px minmax(0,1fr) 30%;gap:30px}
+#r4.five .jersey{width:208px}
+#r4.five .blank{position:relative}
+#r4.five .blank span{position:absolute;inset:0;display:grid;place-items:center;font:400 56px/1 "Bebas Neue";color:var(--text-2)}
+#r4.five .current{border-left:var(--rule);padding-left:28px;height:100%;display:flex;flex-direction:column;justify-content:center;gap:0}
+#r4.five .current b{font-size:14px;color:var(--text-2);font-weight:600;margin-bottom:8px}
+#r4.five .current>div{border-top:var(--rule);display:flex;justify-content:space-between;align-items:center;height:36px}
+#r4.five .current small{font-size:14px;color:var(--text-2)}
+#r4.five .current strong{font:650 19px/1 "Inter Tight"}
+#r4.five .initial .current strong{font-size:16px}
+#r4.five .story strong{font:650 20px/29px "Inter Tight"}
+#r4.five .online{font-weight:600;color:rgb(var(--success-t));white-space:nowrap;margin-left:4px}
+#r4.five .online:before{content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;margin-right:4px;vertical-align:2px}
+#r4.five .founder{font-size:12px;color:var(--text-2)}
+#r4.five .extra .story{margin:8px 0}
+#r4.five .length h1{font-size:39px;line-height:38px;text-wrap:balance}
+#r4.five .tags{display:inline-flex;gap:4px}
+#r4.five .badge.Junior{color:rgb(var(--warning-t));background:var(--warning-bg)}
+#r4.five .tabs{height:44px;margin-top:-2px}
+#r4.five .tabs span{display:flex;align-items:center;min-width:44px;height:44px;line-height:15px}
+#r4.five .tools{height:44px;border-block:0;position:relative}
+#r4.five .tools button{min-width:44px;min-height:44px;position:relative;border:0;padding:0 12px;border-radius:0;background:transparent}
+#r4.five .tools button:after{content:"";position:absolute;inset:6px 0;border:1px solid var(--border-strong);border-radius:5px}
+#r4.five .group button+button:after{border-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+#r4.five .group button:not(:last-child):after{border-top-right-radius:0;border-bottom-right-radius:0}
+#r4.five .tools button[aria-pressed=true]:after{background:color-mix(in srgb,var(--text-2) 10%,transparent)}
+#r4.five th{height:44px;border:0;box-shadow:none;background:var(--bg-card)}
+#r4.five th button{height:44px}
+#r4.five tbody tr td{border-bottom:0;border-top:var(--rule)}
+#r4.five th button:after{display:none}
+#r4.five .choices[hidden]{display:none}
+#r4.five dialog button{min-height:44px}
+@media(min-width:641px){
+ #r4.five .tags{flex-direction:column;gap:0;vertical-align:middle}
+ #r4.five .tags:has(:nth-child(2)) .badge{font-size:11px;line-height:14px;padding:0 5px}
+ #r4.five .identity{display:flex;flex-direction:column;justify-content:center;height:100%}
+}
+@media(min-width:641px) and (max-width:1320px){
+ #r4.five .hero{gap:22px;padding-inline:20px}
+ #r4.five th,#r4.five td{padding-inline:3px}
+ #r4.five .status{padding-right:7px}
+ #r4.five .name{padding-left:9px}
+ #r4.five .skill{padding:0}
+ #r4.five .who{gap:6px}
+}
+@media(max-width:640px){
+ [data-mobile-quick-nav] a{font-size:11px;font-weight:600}
+ #r4.five .above{height:44px}
+ #r4.five .hero{--shirt:126px;height:174px;padding:4px 9px 5px;column-gap:9px;row-gap:3px;
+  grid-template-columns:var(--shirt) minmax(0,1fr);grid-template-rows:minmax(0,1fr) 35px}
+ #r4.five .jersey{width:var(--shirt)}
+ #r4.five .blank span{font-size:32px}
+ #r4.five h1{font-size:34px;line-height:1;white-space:nowrap}
+ #r4.five .length h1{font-size:24px;line-height:23px;white-space:normal}
+ #r4.five .meta{font:450 12px/16px "Inter Tight";margin-top:3px;white-space:nowrap}
+ #r4.five .founder{font:500 11px/14px "Inter Tight"}
+ #r4.five .story{gap:8px;margin:7px 0 0}
+ #r4.five .story b{font-size:24px}
+ #r4.five .story small{font-size:11.5px}
+ #r4.five .extra .story{margin:3px 0 0}
+ #r4.five .extra .meta{line-height:15px;margin-top:1px}
+ #r4.five .extra .story b{font-size:22px}
+ #r4.five .event{margin-top:5px}
+ #r4.five .event small,#r4.five .event b{display:block;font:450 11.5px/14px "Inter Tight";color:var(--text-2)}
+ #r4.five .event b{font:650 14px/17px "Inter Tight";color:var(--text-1)}
+ #r4.five .stats{height:35px;padding-top:2px}
+ #r4.five .stats strong{font-size:14px}
+ #r4.five .stats>div+div{padding-left:6px}
+ #r4.five .stats.seven{display:block;height:auto;padding-top:3px}
+ #r4.five .hero:has(.seven){grid-template-rows:minmax(0,1fr) 43px}
+ #r4.five .seven>div{display:flex;justify-content:space-between;align-items:center}
+ #r4.five .seven>div+div{padding:0;border:0}
+ #r4.five .seven>div>div{display:flex;gap:4px;align-items:baseline}
+ #r4.five .seven strong{font-size:13px;white-space:nowrap}
+ #r4.five .seven>div{gap:7px}
+ #r4.five .stats.seven>div+div{padding-left:0}
+ #r4.five .tabs{font:500 12px/15px "Inter Tight";padding-inline:10px;justify-content:space-between;gap:0}
+ #r4.five .tabs span{justify-content:center;text-align:center}
+ #r4.five .tabs span:nth-last-child(-n+2){width:68px;text-wrap:balance}
+ #r4.five .tools{padding:0 10px;gap:4px}
+ #r4.five .tools button{padding-inline:8px;gap:4px}
+ #r4.five .tools [data-action=pick] small{display:block;font-size:10px;color:rgb(var(--success-t))}
+ #r4.five .tools [data-action=pick]:has(small):after{inset:3px 0}
+ #r4.five .choices{position:absolute;top:44px;right:0;z-index:6;border:1px solid var(--border-strong);background:var(--bg-card);border-radius:5px;width:180px}
+ #r4.five .tools .choices button{width:100%;justify-content:flex-start;padding:0 14px;font-size:14px}
+ #r4.five .choices button:after{display:none}
+ #r4.five .choices button[aria-pressed=true]{background:var(--bg-subtle)}
+ #r4.five .choices .sale{border-top:var(--rule);gap:9px}
+ #r4.five .tags{flex-direction:column;align-items:flex-end;vertical-align:middle;gap:1px}
+ #r4.five .tags:has(:nth-child(2)) .badge{font-size:11.5px;padding:1px 6px}
+ #r4.five .badge{padding-inline:6px}
+ #r4.five .status{padding-right:14px}
+ #r4.five .who{gap:7px}
+ #r4.five .value{padding-right:7px}
+}
+@media(max-width:380px){
+ #r4.five .hero{--shirt:92px;height:173px;padding-block:6px 7px;column-gap:11px;row-gap:4px}
+ #r4.five .blank span{font-size:26px}
+ #r4.five h1{font-size:33px}
+ #r4.five .story{margin-top:4px}
+ #r4.five .extra .story{margin:3px 0 0}
+ #r4.five .extra h1{font-size:29px}
+ #r4.five .hero:has(.seven){padding-block:3px}
+ #r4.five .length h1{font-size:23px;line-height:21px}
+ #r4.five .meta{font-size:11.5px;line-height:15px}
+ #r4.five .story b{font-size:22px}
+ #r4.five .stats>div+div{padding-left:4px}
+ #r4.five .tools button{padding-inline:6px}
+}
+`;
+
+function paintFive({scene,players,example,options,css}){
+  const root=document.querySelector("#r4");
+  const phone=innerWidth<640;
+  const [points,stage,gc,place,rank,incoming,outgoing,founder,cap,km]=example;
+  const first=scene.history.length===0;
+  const {own,long,neutral,seven,founding,registered,edge}=options;
+  const division="Division "+scene.team.division;
+  const date="28 Dec";
+  const race=registered?"First race":"Next race in "+division;
+  const fmt=n=>n.toLocaleString("en-US");
+  const money=fmt(players.reduce((sum,p)=>sum+p.cells.value,0))+" CZ$";
+  const club=long?"Nordvik Fjord Cycling Alliance":scene.team.name;
+  const hero=root.querySelector(".hero");
+  root.classList.add("five");
+  root.querySelector("style").textContent+=css;
+  const q=selector=>root.querySelector(selector);
+  const el=(tag,html,cls="")=>`<${tag} class="${cls}">${html}</${tag}>`;
+  const item=(label,val)=>el("div",el("small",label)+el("strong",val));
+  const result=(label,row)=>el("div",el("small",label)+el("b",row.rank_in_division+({1:"st",2:"nd",3:"rd"}[row.rank_in_division]||"th")));
+  const stats=(list)=>list.map(([k,n])=>item(k,n)).join("");
+  const left=[["Riders now",players.length],["Team value",money]];
+  const right=[["Points",fmt(points)],["Stage wins",stage],["GC wins",gc]];
+  const transfers=seven?[["Incoming",incoming],["Outgoing",outgoing]].filter(([,n])=>n):[];
+  const manager=`Manager: ${scene.team.manager_name} <strong class="online">Online now</strong>`;
+  const stifter=`<div class="founder">Founder no. ${founder} of ${cap}</div>`;
+  const ordinal=place+([11,12,13].includes(place%100)?"th":({1:"st",2:"nd",3:"rd"}[place%10]||"th"));
+  const now=first?`${division} · Not ranked yet`:`${division}, ${ordinal} · Global Rank #${rank}`;
+  const top=q(".above");
+  if(own) top.lastElementChild.outerHTML='<span class="own">Your team</span>';
+  if(founding==="top") top.firstElementChild.insertAdjacentHTML("afterend",stifter);
+  const stat=q(".stats");
+  const identity=q(".identity");
+  identity.innerHTML=`<h1>${club}</h1>
+    <div class="meta">${phone?now+"<br>":division+" · "}${manager}</div>
+    ${founding==="manager"?stifter:""}`;
+  const history=first?phone?
+    `<div class="event"><small>${race}</small><b>${date} · Fjord Classic</b><small>Hilly · ${km} km</small></div>`:
+    `<div class="story">${item("Founded","Season "+scene.season.number)}${item("Global Rank","Not ranked yet")}</div>`:
+    `<div class="story">${result("Best, S02, Div "+scene.honour.division,scene.honour)}${result("Last season, Div "+scene.history.at(-1).division,scene.history.at(-1))}</div>`;
+  identity.insertAdjacentHTML("beforeend",history);
+
+  stat.innerHTML=stats(left);
+  if(phone){
+    document.querySelector("main > .bg-cz-sidebar").remove();
+    if(first)stat.innerHTML+=item("Points and wins","No races yet");
+    else stat.innerHTML+=stats(right);
+    if(seven){
+      stat.classList.add("seven");
+      stat.innerHTML=el("div",stats([...left,right[0]]))+el("div",stats([...transfers,...right.slice(1)]));
+    }
+    const nav=document.querySelector("[data-mobile-quick-nav] > div");
+    const links=[...nav.children];
+    const tab=(label,markup)=>{
+      const link=links[0].cloneNode(true);
+      link.removeAttribute("href");
+      link.querySelector("svg").innerHTML=markup;
+      link.querySelector("span").textContent=label;
+      return link;
+    };
+    links[4].querySelector("svg").innerHTML='<circle cx="9" cy="8" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 6.2a3 3 0 0 1 0 5.6M17 14.2a5.5 5.5 0 0 1 3.5 4.8"/>';
+    nav.replaceChildren(links[0],links[1],links[4],
+      tab("Planning",'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/>'),
+      tab("Menu",'<path d="M4 7h16M4 12h16M4 17h16"/>'));
+  }else{
+    identity.append(stat);
+    const season=first?[[ "Race","Fjord Classic"],["Starts","28 December, 11:00"],["Route","Hilly · "+km+" km"]]:
+      [[division,ordinal],["Global Rank","#"+rank],...right];
+    hero.insertAdjacentHTML("beforeend",`<aside class="current"><b>${first?race:"Season "+scene.season.number}</b>${stats(season)}</aside>`);
+  }
+  hero.classList.toggle("initial",first);
+  hero.classList.toggle("extra",!!(long||founding==="manager"||seven));
+  if(long)hero.classList.add("length");
+  if(neutral||edge){
+    const jersey=q(".jersey");
+    const doc=new DOMParser().parseFromString(atob(jersey.src.split(",")[1]),"image/svg+xml");
+    const svg=doc.documentElement;
+    if(neutral){
+      for(const node of svg.querySelectorAll("g[style], text, g[fill='#f3d16b']"))node.remove();
+      for(const path of svg.querySelectorAll("[fill],[stroke]")){
+        for(const key of ["fill","stroke"]){
+          const color=path.getAttribute(key);
+          if(!color?.startsWith("#"))continue;
+          const dark=document.documentElement.dataset.theme==="dark";
+          const trim=key==="stroke" || ["#cfa83e","#d3b04d","#701822","#651826"].includes(color);
+          path.setAttribute(key,dark?(trim?"#555868":"#383b4b"):(trim?"#bbb9b0":"#d4d2cb"));
+        }
+      }
+      const holder=document.createElement("div");
+      holder.className="blank";
+      jersey.replaceWith(holder);
+      holder.append(jersey);
+      holder.insertAdjacentHTML("beforeend",el("span",club.split(" ").map(w=>w[0]).slice(0,2).join("")));
+    }
+    if(edge){
+      for(const path of svg.querySelectorAll("path")){
+        if(/^M122 22|^M84 279|^M120 23/.test(path.getAttribute("d"))||path.closest("defs g")){
+          path.setAttribute("stroke","#a3a6b0");
+          path.setAttribute("stroke-width","1.7");
+        }
+      }
+    }
+    jersey.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  }
+  const tabs=q(".tabs");
+  tabs.innerHTML=["Squad","Results","Palmarès","Transfer history","Staff & Facilities"].map(t=>el("span",t)).join("");
+  if(phone){
+    const menu=q(".squads");
+    const sale=q(".sale");
+    sale.textContent="Only for sale";
+    menu.firstElementChild.textContent="All riders";
+    menu.className="choices";
+    menu.append(sale);
+    menu.hidden=true;
+    q(".columns").insertAdjacentHTML("beforebegin",'<button data-action="pick" aria-expanded="false"></button>');
+    const trigger=q("[data-action=pick]");
+    trigger.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!menu.hidden)trigger.click();});
+    q('[data-action=overview]').click();
+  }
+}
+
+async function roundFive(browser){
+  const source=await shirtSource(browser);
+  const example=process.env.CZ_CLUB_EXAMPLE?.split(",").map(Number);
+  assert(example?.length===10 && example.every(n=>Number.isSafeInteger(n)&&n>0),"CZ_CLUB_EXAMPLE mangler positive eksempeltal");
+  const log=[];
+  const shot=async(width,options={},theme="light")=>{
+    const s=await shotFive(browser,source,example,width,theme,options);
+    log.push({width,theme,options,...s.metrics});
+    return s;
+  };
+  const display=(s,title)=>screen4(s,title+"　·　"+s.width+" px");
+  const measured=s=>display(s,s.metrics.card+" px kort　·　"+s.metrics.rows+" hele rækker");
+  const plate=(file,title,description,items,day=false)=>{
+    const phrases=day?"Next race in Division …, First race, Not ranked yet, Founded, Starts, Points and wins, No races yet":
+      "Best, S…, Div …, Last season, Div …";
+    const note='<p style="font-size:13px;margin-top:16px;max-width:760px">Nye formuleringer i skitserne　/　'+phrases+' · Only for sale</p>';
+    return plate4(browser,file,heading4(title,description)+pack4(...items)+note);
+  };
+  const duo=async(options,theme)=>[measured(await shot(375,options,theme)),measured(await shot(390,options,theme))];
+  for(const theme of ["light","dark"]){
+    const label=theme==="light"?"Lyst tema":"Mørkt tema";
+    for(const width of [1440,1280]){
+      const mid=await shot(width,{test:true},theme);
+      await plate("01-saeson-"+width+"-"+theme,"Midt i sæsonen",label+" · Historikken står ved holdet. Sæsonens fem tal står til højre.",[measured(mid)]);
+    }
+    await plate("01-saeson-telefon-"+theme,"Midt i sæsonen",label+" · 92 og 126 px trøje. Fra kortet til første rytter er der 130 px.",await duo({test:true},theme));
+    await plate("03-neutral-1440-"+theme,"Før klubben har en trøje",label+" · Holdets initialer på en neutral trøje.",[measured(await shot(1440,{neutral:true},theme))]);
+    await plate("03-neutral-telefon-"+theme,"Før klubben har en trøje",label+" · De samme mål som klubbens egen trøje.",await duo({neutral:true},theme));
+  }
+  for(const registered of [false,true]){
+    const options={day:true,registered};
+    const title=registered?"Dag ét · Holdet er tilmeldt":"Dag ét · Holdet er endnu ikke tilmeldt";
+    const file="02-dag-et-"+(registered?"tilmeldt":"division");
+    const line=registered?"Holdets første løb har en bekræftet startplads.":"Næste løb i divisionen. Intet løfte om en startplads.";
+    await plate(file+"-1440",title,line,[measured(await shot(1440,options))],true);
+    await plate(file+"-telefon",title,line,await duo(options),true);
+  }
+  const phone=await shot(390,{menu:true});
+  await plate("04-eget-og-andet","På besøg og på hjemmebane","Samme eksempelhold set fra to konti.",
+    [display(phone,"En anden managers hold"),display(await shot(390,{own:true}),"Dit eget hold")]);
+  for(const width of [1440,1280]){
+    await plate("05-navn-"+width,"Langt holdnavn","Opdigtet navn med samme antal tegn som det længste i målingen.",[measured(await shot(width,{long:true}))]);
+  }
+  await plate("05-navn-telefon","Langt holdnavn","Mindre skrift holder hele eksemplet på to linjer.",await duo({long:true}));
+  await plate("06-syv-tal","Når ryttere kommer og går","Trup, værdi og point øverst. Overgange og sejre på linjen nedenunder.",await duo({seven:true}));
+  await plate("07-trupvalg","Vælg en trup og afgræns den","Squad er en fane. Filteret åbner over tabellen og viser begge aktive valg efter lukning.",
+    [display(phone,"Lukket"),display({...phone,png:phone.opened},"Åben"),display({...phone,png:phone.selected},"Valgt")]);
+  const pair=async(file,title,sub,a,b,theme="light",width=390)=>{
+    await plate("08-"+file,title,sub,[display(await shot(width,a[1],theme),"A · "+a[0]),display(await shot(width,b[1],theme),"B · "+b[0])]);
+  };
+  await pair("1-stifter","Hvor skal stifteren stå?","Samme oplysning på den mindste skærm.",
+    ["Under manageren",{founding:"manager"}],["Mellem Back og Message",{founding:"top"}],"light",375);
+  await pair("2-ordvalg","Hvad skal ungdomsrytterne hedde?","Trupvælgeren bruger Junior og U23 i begge forslag.",
+    ["Academy",{academy:true,vocab:true}],["Junior og U23",{vocab:true}]);
+  await pair("3-status","Når en junior er til salg","Begge mærker er synlige i samme række.",
+    ["For sale øverst",{double:true}],["Junior øverst",{double:true,tierFirst:true}]);
+  await pair("4-kant","Mørk trøje i mørkt tema","Den samme klub med og uden en lys kontur.",
+    ["Uden kant",{night:true}],["Med neutral kant",{night:true,edge:true}],"dark");
+  for(const width of [375,390,1280,1440])await shot(width,{scroll:true});
+  writeFileSync(resolve(out,"maal.json"),JSON.stringify(log,null,2));
+}
 const browser = await chromium.launch({executablePath:process.env.CZ_CHROMIUM || undefined});
 try {
-  if (fourth) await roundFour(browser); else if (third) await roundThree(browser);
+  if (fifth) await roundFive(browser);
+  else if (fourth) await roundFour(browser); else if (third) await roundThree(browser);
   else {
   const sets=[];
   for(const state of ["day1","s4"]) for(const width of [390,1440]) for(const theme of ["light","dark"]) {
