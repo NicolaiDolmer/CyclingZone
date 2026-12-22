@@ -3,12 +3,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  AGING_ABILITIES, agingDates, buildAgingPlan, runGradualAgingTick, saveAbilityPatchOnObserved, withAgingFalls,
+  AGING_ABILITIES, agingDates, buildAgingPlan, runGradualAgingCron, runGradualAgingTick, saveAbilityPatchOnObserved, withAgingFalls,
 } from "./gradualAging8531.ts";
 import {
   MADE_UP_PERCENT_AGING, abilitiesOf, addAgingRider, agingTransport, changeSeason, openAgingPglite, setAging, trainDay,
 } from "./__fixtures__/gradualAging8531World.js";
 import { BUYER, RACER, S6, S7, TEAM, createWorld, dateOf, id } from "./__fixtures__/trainingRaceSlot9248World.js";
+import { DEFAULT_VALUATION_MODEL_ID, loadValuationModelById } from "./riderValuationModelSelect.js";
+import { refreshChangedRiderValues } from "./riderValueRefresh.js";
 
 const DATES = agingDates({ seasonNumber: 7, seasonStartDate: "2026-12-27" });
 const CHANGE = new Date("2026-12-26T16:00:00Z");
@@ -170,6 +172,33 @@ test("#8531 daily decline: once per date, missed dates are caught up, never belo
   assert.deepEqual(last.map((r) => r.fell), [false, true]);
   assert.equal((await wearOf(db)).get(RACER).climbing, 5, "wear only for points that fell");
   await assert.rejects(db.query("SELECT apply_due_rider_aging('2026-12-28','2026-12-28T12:00:00Z')"), /only after the date has ended/);
+});
+
+// Owner 22/12: the value moves only in Sunday's value run, the salary only when a contract is signed.
+test("#8531 a season of daily declines never moves value or salary; Sunday's value run does", async (t) => {
+  const { db, supabase } = await oneRider(t, { points: 20 });
+  await db.exec(`ALTER TABLE riders ADD COLUMN IF NOT EXISTS valuation_type text, ADD COLUMN IF NOT EXISTS archetype_draw jsonb,
+    ADD COLUMN IF NOT EXISTS best_role text, ADD COLUMN IF NOT EXISTS best_role_rating integer`);
+  const refresh = () => refreshChangedRiderValues(supabase, { seasonNumber: 7, model: loadValuationModelById(DEFAULT_VALUATION_MODEL_ID) });
+  await db.query("UPDATE riders SET valuation_type='climber',salary=1234,contract_length=2,contract_end_season=8");
+  await refresh();
+  const tables = (await rows(db, "SELECT table_name AS name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1")).map((r) => r.name);
+  const everything = async () => new Map(await Promise.all(tables.map(async (name) => [name, (await rows(db, `SELECT to_jsonb(x)::text AS row FROM public."${name}" x ORDER BY 1`)).map((r) => r.row)])));
+  const rider = async () => (await rows(db, "SELECT to_jsonb(r) AS row FROM riders r WHERE id=$1", [RACER]))[0].row;
+  const before = await everything(), valued = await rider();
+  assert.ok(valued.base_value > 0 && valued.current_production_value > 0, "the test must have a value to protect");
+
+  for (const date of DATES) await runGradualAgingTick({ supabase, now: nightAfter(date, "06:05") });
+  assert.equal(await climbing(db), 30);
+  const after = await everything();
+  assert.deepEqual(tables.filter((name) => JSON.stringify(after.get(name)) !== JSON.stringify(before.get(name))),
+    ["rider_aging_falls", "rider_aging_plan", "rider_derived_abilities", "rider_wear"], "the only tables a daily decline writes");
+  assert.deepEqual(await rider(), valued);
+
+  await refresh();
+  const sunday = await rider();
+  assert.notEqual(sunday.base_value, valued.base_value, "Sunday's run follows the level of that day");
+  assert.equal(sunday.salary, 1234, "a running contract is not touched");
 });
 
 test("#8531 daily decline waits for the date's training, but not past 06:00", async (t) => {
@@ -341,4 +370,93 @@ test("#8531 a sale during the season keeps the plan; season 6 data is untouched 
   await runGradualAgingTick({ supabase, now: nightAfter(DATES[0], "06:05") });
   assert.equal(await climbing(db), 49);
   assert.equal((await rows(db, "SELECT count(*)::int AS n FROM rider_aging_falls WHERE season_id=$1", [S6.id]))[0].n, 0);
+});
+
+const openPoint = (db, rider, { ability = "climbing", point = 1, due = DATES[0] } = {}) => db.query(
+  "INSERT INTO rider_aging_plan(rider_id,season_id,season_number,ability,point_no,due_date,adds_wear) VALUES ($1,$2,7,$3,$4,$5,true)", [rider, S7.id, ability, point, due]);
+
+test("#8531 a team's riders always fall in the same batch, whatever their ids are", async (t) => {
+  const { db } = await oneRider(t, { points: 0 });
+  // Ids alternate between two teams and free riders, so batches by rider id would split both teams.
+  for (let n = 0; n < 30; n += 1) {
+    await addAgingRider(db, { id: id(2000 + n), teamId: [TEAM, BUYER, null][n % 3], age: 33, season: 7 });
+    await openPoint(db, id(2000 + n));
+  }
+  const seen = [];
+  for (;;) {
+    const [{ result }] = await rows(db, "SELECT apply_due_rider_aging($1,$2,4) AS result", [DATES[0], nightAfter(DATES[0], "06:05").toISOString()]);
+    if (!result.riders) break;
+    assert.equal(result.points, result.riders);
+    const open = await rows(db, `SELECT COALESCE(r.team_id,r.id) AS team,count(*) FILTER (WHERE p.applied_at IS NULL)::int AS open,count(*)::int AS n
+      FROM rider_aging_plan p JOIN riders r ON r.id=p.rider_id GROUP BY 1`);
+    assert.ok(open.every((team) => team.open === 0 || team.open === team.n), "a team is either finished or untouched");
+    seen.push(result.riders);
+  }
+  assert.equal(seen.reduce((sum, n) => sum + n, 0), 30);
+  assert.deepEqual(seen.filter((n) => n > 4), [10, 10], "the limit is only passed by a single team that is larger than it");
+});
+
+/** Holdets fire ryttere traener, mens `falls` bidder falder lige foer hver sin gemning. */
+async function trainTeamWhileFalling(t, { falls }) {
+  const riders = [RACER, id(2001), id(2002), id(2003)];
+  const db = await openAgingPglite(t, { now: CHANGE.toISOString() });
+  const w = await createWorld(db, { riders });
+  await db.query("UPDATE seasons SET status='active' WHERE id=$1", [S7.id]);
+  await setAging(db, "on");
+  await db.query(`UPDATE rider_derived_abilities SET ability_progress='{"endurance":0.9999}',ability_caps='{"endurance":99}'`);
+  const day = dateOf(DATES[0], S7, 1);
+  await w.open(day);
+  let saves = 0;
+  await trainDay({ db, date: day, gameDay: 1, now: nightAfter(DATES[0], "06:05"), teamId: TEAM, riders,
+    beforeSave: async () => { await falls[saves]?.({ db, riders }); saves += 1; } });
+  return { db, riders, saves };
+}
+const oneBatch = (db) => db.query("SELECT apply_due_rider_aging($1,$2,1)", [DATES[0], nightAfter(DATES[0], "06:05").toISOString()]);
+
+test("#8531 four riders of one team fall while the team trains: the training is refused once, not once per rider", async (t) => {
+  const batch = ({ db }) => oneBatch(db);
+  const { db, riders, saves } = await trainTeamWhileFalling(t, { falls: [
+    async ({ db: world, riders: team }) => { for (const rider of team) await openPoint(world, rider, { ability: "endurance" }); await oneBatch(world); }, batch, batch, batch] });
+  assert.equal(saves, 2, "one refused save and one accepted");
+  assert.equal((await rows(db, "SELECT count(*)::int AS n FROM rider_aging_falls"))[0].n, 4);
+  for (const rider of riders) assert.equal((await abilitiesOf(db, rider)).endurance, 50, "one gained and one lost");
+});
+
+test("#8531 two declines in a row during the same training: both count and the gain is saved once", async (t) => {
+  const fallFor = (index) => async ({ db, riders }) => { await openPoint(db, riders[index], { ability: "endurance" }); await oneBatch(db); };
+  const { db, riders, saves } = await trainTeamWhileFalling(t, { falls: [fallFor(0), fallFor(1)] });
+  assert.equal(saves, 3);
+  assert.deepEqual(await Promise.all(riders.map(async (rider) => (await abilitiesOf(db, rider)).endurance)), [50, 50, 51, 51]);
+});
+
+test("#8531 points more than a day overdue raise one alarm, then one a day, and never say who or how much", async (t) => {
+  const { db, w, supabase } = await oneRider(t, { points: 0 });
+  let state = null;
+  const watched = { rpc: supabase.rpc, from: (table) => (table !== "ops_alert_state" ? supabase.from(table) : {
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state, error: null }) }) }),
+    upsert: async (row) => { state = { ...state, ...row }; return { error: null }; },
+  }) };
+  const alarms = [];
+  const run = (now) => runGradualAgingCron({ supabase: watched, now, captureException: (error, context) => alarms.push({ message: error.message, ...context }) });
+  await openPoint(db, RACER);
+  const day = dateOf(DATES[0], S7, 1);
+  await w.addRace(21, day, [{ day: 1, at: "14:00" }]); // the stage is never run
+  assert.deepEqual(await run(nightAfter(DATES[0], "06:05")), { points: 0, blocked: "stages", overdueSince: null });
+  assert.equal(alarms.length, 0, "the first day is an ordinary wait");
+  // Unfinished stages on the following dates keep the decline waiting.
+  await w.addRace(22, dateOf(DATES[1], S7, 6), [{ day: 6, at: "14:00" }]);
+  await w.addRace(23, dateOf(DATES[2], S7, 11), [{ day: 11, at: "14:00" }]);
+  assert.equal((await run(nightAfter(DATES[1], "06:05"))).overdueSince, DATES[0]);
+  await run(nightAfter(DATES[1], "06:10"));
+  assert.equal(alarms.length, 1, "the same state is reported once");
+  assert.deepEqual(alarms[0].extra, { overdueSince: DATES[0], blocked: "stages" });
+  assert.ok(!JSON.stringify(alarms).includes(RACER));
+  await run(new Date(nightAfter(DATES[1], "06:10").getTime() + 86_400_000));
+  assert.equal(alarms.length, 2, "and again after a day");
+  await db.query("UPDATE races SET stages_completed=1,status='completed'");
+  const caughtUp = await run(nightAfter(DATES[3], "06:05"));
+  assert.deepEqual(caughtUp, { points: 1, blocked: null, overdueSince: null });
+  assert.equal(state.signature, "", "a new breach would raise a new alarm");
+  await setAging(db, "off");
+  assert.deepEqual(await run(nightAfter(DATES[4], "06:05")), { points: 0, blocked: "off", overdueSince: null });
 });

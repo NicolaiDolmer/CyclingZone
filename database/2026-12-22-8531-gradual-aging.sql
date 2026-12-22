@@ -129,13 +129,18 @@ BEGIN
   END IF;
   -- Datoens traening afregnes foer faldet. Er den ikke afregnet kl. 06, falder pointet alligevel:
   -- en senere afregning laeser den nye evne, saa intet gaar tabt.
-  SELECT array_agg(c.rider_id) INTO v_riders FROM (
-    SELECT DISTINCT p.rider_id FROM public.rider_aging_plan p
+  -- Et holds ryttere falder altid i samme bid (p_limit er loftet over hele hold), saa holdets
+  -- traening hoejst afvises én gang pr. koersel og ikke én gang pr. bid. En fri rytter er sit eget hold.
+  WITH due AS (
+    SELECT DISTINCT p.rider_id,COALESCE(r.team_id,p.rider_id) AS team FROM public.rider_aging_plan p JOIN public.riders r ON r.id=p.rider_id
     WHERE p.applied_at IS NULL AND (p.season_number<p_before_season OR(p_before_season IS NULL AND p.due_date<=p_close_date))
       AND (p_before_season IS NOT NULL OR v_local::time>=time '06:00'
         OR NOT EXISTS(SELECT 1 FROM public.riders r JOIN public.teams t ON t.id=r.team_id WHERE r.id=p.rider_id AND t.is_ai IS NOT TRUE)
         OR EXISTS(SELECT 1 FROM public.training_condition_settlements s WHERE s.rider_id=p.rider_id AND s.tick_date=p_close_date))
-    ORDER BY p.rider_id LIMIT p_limit) c;
+  ), sized AS (
+    SELECT rider_id,count(*) OVER (ORDER BY team) AS riders_so_far,dense_rank() OVER (ORDER BY team) AS team_no FROM due
+  )
+  SELECT array_agg(rider_id) INTO v_riders FROM sized WHERE team_no=1 OR riders_so_far<=p_limit;
   IF v_riders IS NULL THEN RETURN jsonb_build_object('riders',0,'points',0); END IF;
   PERFORM id FROM public.riders WHERE id=ANY(v_riders) ORDER BY id FOR UPDATE;
   PERFORM rider_id FROM public.rider_derived_abilities WHERE rider_id=ANY(v_riders) ORDER BY rider_id FOR UPDATE;

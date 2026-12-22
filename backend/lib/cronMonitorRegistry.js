@@ -336,6 +336,7 @@ export const UNMONITORED_CRON_TICKS = [
   // udgift. Jobbet sender selv status kl. 16.45 og 16.55 og alarm, naar det venter.
   "season cutover",
   // #8531: aldringens fald er flag-gated (startstadie off) og idempotent; mistede nætter
-  // indhentes. Samme begrundelse; fejl når Sentry via trackedTick.
+  // indhentes. Samme begrundelse; fejl når Sentry via trackedTick, og jobbet alarmerer selv, når
+  // et point er mere end et døgn over tiden.
   "gradual aging",
 ];

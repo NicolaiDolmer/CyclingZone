@@ -417,7 +417,6 @@ function TrainingHistoryPending({ state, onRetry, lines = 1, t }) {
 
 // ── Udviklingslog ────────────────────────────────────────────────────────────────
 function LogCard({ viewer, entries, historyState, onRetryHistory, t }) {
-  const { t: tTraining } = useTranslation("training");
   return (
     <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]">
       <div className="flex items-baseline justify-between gap-2 flex-wrap mb-0.5">
@@ -455,9 +454,10 @@ function LogCard({ viewer, entries, historyState, onRetryHistory, t }) {
                   <b className="font-mono tabular-nums text-cz-success">+{g.delta}</b>
                 </span>
               ))}
-              {e.falls.map((f, n) => (
-                <span key={`${f.ability}-${n}`} className="inline-flex items-center text-2xs px-2 py-[2px] rounded-full bg-cz-subtle border border-cz-border tabular-nums text-cz-danger">
-                  {tTraining("gainJump", { from: f.from, to: f.to, ability: t(`racePreview.derived.${f.ability}`) })}
+              {e.falls.map((f) => (
+                <span key={f.ability} className="inline-flex items-center gap-[5px] text-2xs px-2 py-[2px] rounded-full bg-cz-subtle border border-cz-border text-cz-1">
+                  {t(`racePreview.derived.${f.ability}`)}
+                  <b className="font-mono tabular-nums text-cz-danger">{f.delta}</b>
                 </span>
               ))}
               {e.isCurrent && historyState !== "ready" ? (

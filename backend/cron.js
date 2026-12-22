@@ -62,7 +62,7 @@ import { createSeasonCutoverTick } from "./lib/seasonCutoverTick9435.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
-import { runGradualAgingTick } from "./lib/gradualAging8531.ts"; // #8531
+import { runGradualAgingCron } from "./lib/gradualAging8531.ts"; // #8531
 import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker, dryRunTomorrowTrainingDate, TrainingDateSpanError } from "./lib/trainingDayCloseTrigger.js"; // #4847, #8914
 import { runAiRecoverySweep } from "./lib/aiRecoverySweep.js";
 import { runScoutSweep } from "./lib/scoutSweep.js";
@@ -2225,9 +2225,10 @@ export function startCron() {
 
 
   // #8531: aldringens fald natten efter hver løbsdato. Uden for kontakten er det ét flag-opslag.
-  // Idempotent (kvittering i samme transaktion); mistede nætter indhentes af næste kørsel.
+  // Idempotent (kvittering i samme transaktion); mistede nætter indhentes af næste kørsel, og er
+  // et point mere end et døgn over tiden, alarmeres der.
   startClockAlignedInterval(
-    trackedTick("gradual aging", () => runGradualAgingTick({ supabase, now: new Date() })),
+    trackedTick("gradual aging", () => runGradualAgingCron({ supabase, now: new Date(), captureException: sentryCapture })),
     { offsetMs: 45 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
   );
 

@@ -9,6 +9,7 @@ import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { resolveFixedCalendarAnchor } from "./calendarStartDate.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { readFlagStage } from "./featureStage.js";
+import { shouldAlertOnChange } from "./opsAlertDedupe.js";
 import { seededUnitMixed } from "./riderProgression.js";
 import { readAll } from "./readAll.ts";
 
@@ -89,7 +90,7 @@ export async function prepareSeasonAging({ supabase, seasonId, seasonNumber, now
   };
 }
 
-/** Trækker forfaldne point i små bidder, så ingen træning venter længe på en lås. */
+/** Trækker forfaldne point i små bidder af hele hold, så ingen træning venter længe på en lås. */
 async function applyAging({ supabase, closeDate, now, beforeSeason = null }: { supabase: any; closeDate: string; now: Date; beforeSeason?: number | null }) {
   let points = 0;
   for (;;) {
@@ -102,11 +103,44 @@ async function applyAging({ supabase, closeDate, now, beforeSeason = null }: { s
   }
 }
 
+/** Datoen i går i dansk tid: den seneste dato, der er slut. */
+const dayBefore = (now: Date): string =>
+  new Date(Date.parse(`${copenhagenDateString(now)}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
 /** Nattens fald: alt, der er forfaldet til og med i går. Mistede dage indhentes af næste kørsel. */
 export async function runGradualAgingTick({ supabase, now }: { supabase: any; now: Date }) {
   if (!(await isGradualAgingOn(supabase))) return { points: 0, blocked: "off" };
-  const yesterday = new Date(Date.parse(`${copenhagenDateString(now)}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  return applyAging({ supabase, closeDate: yesterday, now });
+  return applyAging({ supabase, closeDate: dayBefore(now), now });
+}
+
+const OVERDUE_ALERT_KEY = "gradual_aging_overdue_8531";
+
+/**
+ * Cronens indgang: nattens fald, og derefter alarm, hvis et point er mere end et døgn over tiden
+ * (fx fordi en etape aldrig blev kørt færdig, så databasen bliver ved med at vente). Én alarm pr.
+ * tilstand og derefter én i døgnet. Kun dato og årsag sendes, aldrig hvem der falder eller hvor meget.
+ */
+export async function runGradualAgingCron({ supabase, now, captureException }: {
+  supabase: any; now: Date; captureException: (error: Error, context?: any) => void;
+}) {
+  const result = await runGradualAgingTick({ supabase, now });
+  if (result.blocked === "off") return { ...result, overdueSince: null };
+  const { data, error } = await supabase.from("rider_aging_plan").select("due_date").is("applied_at", null)
+    .lt("due_date", dayBefore(now)).order("due_date", { ascending: true }).range(0, 0);
+  if (error) throw new Error(`rider_aging_plan: ${error.message}`);
+  const overdueSince: string | null = data?.[0]?.due_date ?? null;
+  // Spørges også uden fund: ellers står den gamle tilstand, og et nyt brud ville tie.
+  const { alert } = await shouldAlertOnChange({
+    supabase, alertKey: OVERDUE_ALERT_KEY, signature: overdueSince ?? "", now,
+    reAlertAfterMs: overdueSince ? 86_400_000 : null, captureExceptionFn: captureException,
+  });
+  if (overdueSince && alert) {
+    console.error(`Gradual aging is overdue since ${overdueSince} (${result.blocked ?? "not blocked"})`);
+    captureException(new Error("Gradual aging: ability points are more than a day overdue"), {
+      tags: { cron: "gradual aging" }, fingerprint: ["gradual-aging-overdue"], extra: { overdueSince, blocked: result.blocked },
+    });
+  }
+  return { ...result, overdueSince };
 }
 
 // ── Træningens værn ──────────────────────────────────────────────────────────

@@ -127,11 +127,14 @@ export function seasonAbilityGains(snapshots, seasonNumber) {
   return { gains, totalPoints };
 }
 
-// #8531: ability points lost to age that HAVE fallen, newest first. The server sends nothing about
-// the rest of the season. A fall belongs to its own season, also when it shares its date with the
-// next season's first snapshot.
+// #8531: ability points lost to age that HAVE fallen, summed per ability like the gains (biggest
+// loss first). The server sends nothing about the rest of the season. A fall belongs to its own
+// season, also when it shares its date with the next season's first snapshot.
 export function seasonAbilityFalls(snapshots, seasonNumber) {
-  return seasonFalls(snapshots, seasonNumber).reverse();
+  const lost = {};
+  for (const f of seasonFalls(snapshots, seasonNumber)) lost[f.ability] = (lost[f.ability] ?? 0) + f.to - f.from;
+  return Object.entries(lost).map(([ability, delta]) => ({ ability, delta }))
+    .sort((a, b) => a.delta - b.delta || a.ability.localeCompare(b.ability));
 }
 
 function seasonFalls(snapshots, seasonNumber) {

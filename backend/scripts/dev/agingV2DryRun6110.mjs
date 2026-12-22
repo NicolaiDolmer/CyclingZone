@@ -86,10 +86,12 @@ function bestRating(abilities) {
 // apply_rider_development i en liste.
 export function snapshotClient(tables, captured) {
   function builder(table, filters = []) {
-    const rows = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => r[c] === v));
+    const rows = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => (v === null ? r[c] == null : r[c] === v)));
     const api = {
       select() { return api; },
       eq(col, val) { return builder(table, [...filters, [col, val]]); },
+      // #8531: skiftet spørger først efter åbne punkter i aldringsplanen (null = ikke faldet).
+      is(col, val) { return builder(table, [...filters, [col, val]]); },
       order() { return api; },
       range(from, to) { return Promise.resolve({ data: rows().slice(from, to + 1), error: null }); },
       maybeSingle() { return Promise.resolve({ data: rows()[0] ?? null, error: null }); },
@@ -129,7 +131,7 @@ export async function dryRunAgingCfg({ sb, date, talfil = null }) {
   return { cfg, source: "prod" };
 }
 
-async function runEngine(tables, { seasonNumber, seasonLoadByRider, agingCfg = null }) {
+export async function runEngine(tables, { seasonNumber, seasonLoadByRider, agingCfg = null }) {
   const captured = [];
   const summary = await developRidersForSeason({
     supabase: snapshotClient(tables, captured),

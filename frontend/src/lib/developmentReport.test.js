@@ -208,7 +208,7 @@ test("ceilingOutlookKey: pastPeak vinder altid (alders-familien), uanset evne/lo
 
 // ── #8531: aldersfald, der er sket ──────────────────────────────────────────────
 
-test("seasonAbilityFalls: only falls of the season, newest first, and none without receipts", () => {
+test("seasonAbilityFalls: only falls of the season, summed per ability, and none without receipts", () => {
   const fall = (ability, from, to, season = 7) => ({ ability, from, to, season });
   const rows = [
     snap("2026-12-26", "season_transition", 7, abilities({ climbing: 72 })),
@@ -217,7 +217,7 @@ test("seasonAbilityFalls: only falls of the season, newest first, and none witho
     // The season change: last season's rest falls on the date of the new season's first snapshot.
     { ...snap("2027-01-23", "season_transition", 8, abilities({ climbing: 71 })), falls: [fall("climbing", 72, 71)] },
   ];
-  assert.deepEqual(seasonAbilityFalls(rows, 7).map((f) => f.ability), ["climbing", "sprint", "climbing"]);
+  assert.deepEqual(seasonAbilityFalls(rows, 7), [{ ability: "climbing", delta: -2 }, { ability: "sprint", delta: -1 }]);
   assert.deepEqual(seasonAbilityFalls(rows, 8), []);
   assert.deepEqual(seasonAbilityFalls([snap("2026-12-26", "baseline", 7)], 7), []);
 });
