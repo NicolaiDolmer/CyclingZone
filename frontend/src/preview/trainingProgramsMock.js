@@ -258,6 +258,13 @@ function seedWeekBlocks(seedTraining, riderIds) {
   planKinds[riderIds[0]] = { planKind: "week", rotation: null };
 }
 
+// #9173: planen skal med i sidens foerste /api/training/me som i prod, ellers tror I dag, at rytteren er uden program.
+export function seedPreviewWeekBlocks(seedTraining) {
+  if (!previewTrainingCellsEnabled() || !previewWeekBlocksEnabled()) return;
+  seedTraining.riderWeekPlans ??= {};
+  seedWeekBlocks(seedTraining, Object.keys(seedTraining.condition ?? {}));
+}
+
 function rotationWrite(body, seedTraining) {
   const riderId = body?.riderId;
   if (typeof riderId !== "string" || !(riderId in (seedTraining.condition ?? {}))) return { status: 400, body: { error: "invalid_rider" } };

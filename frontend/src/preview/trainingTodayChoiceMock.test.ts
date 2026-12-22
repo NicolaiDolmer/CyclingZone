@@ -1,7 +1,7 @@
 // #9173 · Dagens valg paa preview: samme svar som serveren, saa I dag kan ses og trykkes igennem foer udgivelsen.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { trainingProgramsMockRoute } from "./trainingProgramsMock.js";
+import { seedPreviewWeekBlocks, trainingProgramsMockRoute } from "./trainingProgramsMock.js";
 
 const scope = globalThis as { window?: unknown; localStorage?: unknown };
 const saved = { window: scope.window, localStorage: scope.localStorage };
@@ -51,4 +51,10 @@ test("to ryttere har et valg i dag fra start: løbet tog noget af det ene, og gr
   assert.deepEqual(Object.values(limitSlots), Array.from({ length: 5 }, () => ({ session: "rest", intensity: "rest" })));
   route("PUT", { riderIds: ["r2"], date, session: "threshold" });
   assert.deepEqual(forecastOf("r2").dateOverride, { session: "threshold", beatsRule: true, outcome: "trained", some: false });
+});
+
+test("ugeblok-rytteren har sit program allerede i sidens første svar, så hans tryk gælder kun i dag", () => {
+  const fresh = { condition: { b1: { fatigue: 30 }, b2: { fatigue: 30 } }, riderWeekPlans: {} as Record<string, unknown> };
+  seedPreviewWeekBlocks(fresh as never);
+  assert.deepEqual(Object.keys(fresh.riderWeekPlans), ["b1"]);
 });
