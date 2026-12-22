@@ -87,7 +87,7 @@ export function restClient(db) {
         const { rows: [kind] } = await db.query('SELECT prorettype::regtype::text AS type FROM pg_proc WHERE proname=$1 LIMIT 1', [name]);
         const { rows } = await db.query(kind?.type === 'void' ? `SELECT ${call}::text AS r` : `SELECT to_jsonb(${call}) AS r`, keys.map(key => args[key]));
         return { data: kind?.type === 'void' ? null : rows[0].r, error: null };
-      } catch (error) { return failure(error); }
+      } catch (error) { /* best-effort: returned as the answer's error, as PostgREST does */ return failure(error); }
     },
     from(table) {
       const where = [], order = [];
@@ -99,7 +99,7 @@ export function restClient(db) {
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ${order.length ? `ORDER BY ${order.join(',')}` : ''}
             ${limit === null ? '' : `LIMIT ${limit}`} OFFSET ${offset}`);
           return { data: rows.map(({ row }) => row), error: null };
-        } catch (error) { return failure(error); }
+        } catch (error) { /* best-effort: same as rpc above */ return failure(error); }
       };
       const add = text => { where.push(text); return query; };
       const query = {
