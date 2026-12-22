@@ -164,6 +164,50 @@ export const SQUAD_MULTI_RACE_DAY_SHARE_BAND = Object.freeze({
   junior: Object.freeze({ min: 0, max: 0 }),
 });
 
+// ── Ungdommens faste loebsprogram fra S7 (#9164, ejer 16/12) ──────────────────────────
+//
+// Ejeren valgte programmet loeb for loeb 16/12 (kommentar paa #9164). Det afloeser S6's fyld
+// op til 40/28 loebsdage: junior 8 loeb og 17 etaper paa 17 datoer, U23 9 loeb og 27 etaper paa
+// 18 datoer. Loebene er navngivet med seniorloebets external_id, saa et manglende loeb er et
+// stop og aldrig en tavs udskiftning.
+//
+//   stages  mini-udgavens antal etaper.
+//   dates   antal datoer i traek loebet fylder. U23's Grand Tours koerer 7 etaper paa 4 datoer.
+const youthProgramRace = (/** @type {string} */ externalId, /** @type {string} */ name, stages = 1, dates = 1) =>
+  Object.freeze({ externalId, name, stages, dates });
+const youthCoreProgram = (/** @type {number} */ gtStages) => [
+  youthProgramRace("6b92159c1f118b7d", "Milano–Riviera"),
+  youthProgramRace("fb8a6a4c9762e506", "De Vlaamse Ronde"),
+  youthProgramRace("d2045415269bc5a8", "Giro della Penisola", gtStages, 4),
+  youthProgramRace("2492f98e221c8b6f", "L'Enfer du Nord"),
+  youthProgramRace("28d2e64796e82b54", "Tour de l'Hexagone", gtStages, 4),
+  youthProgramRace("b9dcaf3b7502a487", "La Doyenne des Ardennes"),
+  youthProgramRace("93008619a50faeeb", "Vuelta Ibérica", gtStages, 4),
+  youthProgramRace("f162dd79bd523ec9", "La Classica d'Autunno"),
+];
+export const YOUTH_RACE_PROGRAM_FROM_S7 = Object.freeze({
+  junior: Object.freeze(youthCoreProgram(4)),
+  u23: Object.freeze([...youthCoreProgram(7), youthProgramRace("cz4270-wta-valencia", "Gran Premio de Valencia")]),
+});
+
+/**
+ * #9164: ungdommens faste program for saesonen, eller null (senior, foer S7, ukendt saeson).
+ * null betyder bit-identisk adfaerd.
+ * @param {string} squad
+ * @param {number|null|undefined} seasonNumber
+ */
+export function youthRaceProgramForSeason(squad, seasonNumber) {
+  if (!s7CalendarRulesApply(seasonNumber)) return null;
+  return /** @type {Record<string, typeof YOUTH_RACE_PROGRAM_FROM_S7.u23>} */ (YOUTH_RACE_PROGRAM_FROM_S7)[squad] ?? null;
+}
+
+/**
+ * #9164: saesoner hvor ungdommen maa have under to maal pr. ryttertype (#7471, beslutning 7).
+ * Det laaste S7-program kan ikke opfylde reglen. Undtagelsen gaelder KUN saeson 7: fra S8 stopper
+ * kalenderen igen, til programmet eller reglen er afgjort. Manglen vises altid i toerkoerslen.
+ */
+export const YOUTH_RIDER_TYPE_GOAL_EXEMPT_SEASONS = Object.freeze([7]);
+
 /**
  * Placeringsreglerne for den saeson der bygges, eller null naar saesonen er bygget efter
  * de gamle regler (foer S6, eller ukendt saeson). null betyder bit-identisk adfaerd.

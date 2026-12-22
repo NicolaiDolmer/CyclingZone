@@ -23,8 +23,8 @@ Alle kalenderregler på ét sted: én række pr. niveau, én kolonne pr. løbsty
 | **Senior D2** | 4 etaper/dato, ≤ 3 løb/løbsdag (§1) · **2+ løb på 55-65 %** (§1, fra S6, ejer 26/11) | — | som D1 | som D1 (uden GT) | — | WorldTour B/C + ProSeries (§4) · 6-8 etaper |
 | **Senior D3** | 3 etaper/dato, ≤ 2 løb/løbsdag (§1) · **2+ løb på 35-45 %** (§1, fra S6, ejer 26/11) | — | som D1 | som D1 (uden GT) | — | — (ProSeries + Class1) |
 | **Senior D4** | 3 etaper/dato (fra S4), ≤ 2 løb/løbsdag (§1) · **2+ løb på 35-45 %** (§1, fra S6, ejer 26/11) | — | som D1 | som D1 (uden GT) | — | — (Class1 + Class2) |
-| **U23** | egen kalender, 1-2 løb pr. uge (§1f, 24/9) · **mini-udgaver af D1's løb, intet overlap i S6** (§7g, ejer 26/11; overlap 25-35 % venter til 2027, [#7471](https://github.com/NicolaiDolmer/CyclingZone/issues/7471)) | — | ungdomsløb (§1f) | ungdomsløb (§1f) | — | — |
-| **Junior** | egen kalender, 1 løb pr. uge (§1f, 24/9) · **mini-udgaver af D1's løb, intet overlap i S6** (§7g, ejer 26/11; overlap 15-25 % venter til 2027, #7471) | — | ungdomsløb (§1f) | ungdomsløb (§1f) | — | — |
+| **U23** | egen kalender, 1-2 løb pr. uge (§1f, 24/9) · **mini-udgaver af D1's løb, intet overlap i S6** (§7g, ejer 26/11) · **fra S7 fast program: 9 løb, 27 etaper, 18 datoer** (§7g, ejer 16/12, [#9164](https://github.com/NicolaiDolmer/CyclingZone/issues/9164)) (overlap 25-35 % venter til 2027, [#7471](https://github.com/NicolaiDolmer/CyclingZone/issues/7471)) | — | ungdomsløb (§1f) | ungdomsløb (§1f) | — | — |
+| **Junior** | egen kalender, 1 løb pr. uge (§1f, 24/9) · **mini-udgaver af D1's løb, intet overlap i S6** (§7g, ejer 26/11) · **fra S7 fast program: 8 løb, 17 etaper, 17 datoer** (§7g, ejer 16/12, #9164) (overlap 15-25 % venter til 2027, #7471) | — | ungdomsløb (§1f) | ungdomsløb (§1f) | — | — |
 
 Etapernes afslutninger, terrænmix, nedkørsler og ikoniske ruter (ejer 26/11 punkt 1, 5-8) er ikke placeringsregler og har derfor ingen celle her. De står i §7g (fra S6, [#8259](https://github.com/NicolaiDolmer/CyclingZone/issues/8259) / [#8830](https://github.com/NicolaiDolmer/CyclingZone/issues/8830)):
 
@@ -1428,6 +1428,18 @@ Et etapeløb uden flad etape giver sprinteren ingen dag at vinde pointtrøjen p�
 **Faste ruter (ejer 26/11 punkt 7).** 26 ikoniske endagsløb i D1-D4 har en fast, håndlavet rute (`ICONIC_ROUTE_PROPOSALS_8259`), som monumenterne. De skrives på `race_pool.authored_route` af den idempotente migration `database/2026-11-26-8259-iconic-fixed-routes.sql`, der genereres af `backend/scripts/dev/buildIconicRoutesMigration8259.mjs` (testen holder filen lig med JS-kilden). Ungdomsudgaverne får samme rute, skaleret ved generering: U23 75 %, junior 60 % (`youthMiniEditions7471.js`).
 
 **Ungdommens mini-udgaver ([#7471](https://github.com/NicolaiDolmer/CyclingZone/issues/7471)).** U23 og junior kører mini-udgaver af D1's løb med navnet *"Seniornavn U23/Junior"*: mini-GT'er på 7 (U23) og 4 (junior) etaper, etapeløb afkortet (aldrig under 3), monumenter som endagsløb. Mål: U23 ~40, junior ~28 løbsdage. Intet overlap i S6. Det gamle ungdomskatalog pensioneres blødt (`retired_at`, intet slettes) af `database/2026-11-26-8830-retire-old-youth-catalog.sql`, kun når niveauets mini-udgaver findes.
+
+**Ungdommens faste program (fra S7, [#9164](https://github.com/NicolaiDolmer/CyclingZone/issues/9164), ejer 16/12).** Programmet er navngivet løb for løb i `YOUTH_RACE_PROGRAM_FROM_S7` (`calendarTierCaps.js`) og afløser S6's fyld op til 40/28 løbsdage. S3-S6 er uændrede.
+
+| Trup | Løb | Etaper | Datoer | Indhold |
+|---|---|---|---|---|
+| Junior | 8 | 17 | 17 | tre Grand Tours à 4 etaper på 4 datoer + fem monumenter |
+| U23 | 9 | 27 | 18 | tre Grand Tours à 7 etaper på 4 datoer (2/2/2/1) + fem monumenter + Gran Premio de Valencia |
+
+- **Aldrig to forskellige ungdomsløb på samme danske dato i samme trup**, målt fra løbets første til sidste etape (`measureYouthCalendar`). To etaper af samme løb samme dag er tilladt.
+- **Etapeløb kører på datoer i træk inden for seniorløbets egne datoer.** Vinduet ligger midt i seniorens Grand Tour og flyttes så lidt som muligt for at undgå overlap og helst give en løbsfri dato efter (#6667). Den løbsfri dato er et ønske, som vises i tørkørslen; overlap og huller er stop.
+- **Et manglende løb, et overlap, et hul eller et løb uden for programmet er et kalender-brud uden override** (`detectYouthProgramViolations`). Dommen falder på de færdige rækker i hver gruppe, før første række skrives. Et løb erstattes aldrig af et andet.
+- **To mål pr. ryttertype (#7471, beslutning 7) er undtaget for ungdom i S7 alene** (`YOUTH_RIDER_TYPE_GOAL_EXEMPT_SEASONS`), fordi programmet ikke kan opfylde reglen. Manglen vises i tørkørslen. Fra S8 stopper reglen igen. Undtagelsen afventer ejerens valg på #9164.
 
 **Tolerance ±2 point (ejer 26/11).** Divisionen er en stikprøve af katalogets løb (samme løb = samme rute i alle divisioner), så en division kan ligge et point fra båndet, uden at vægtene er forkerte. Målene og toleransen er data (`S6_FINISH_TARGETS`, `S6_FINISH_TOLERANCE_PP` i `stageFinaleMetrics.js`), og `s6FinishTargets8830.test.js` måler den offline S6-kalender over frø 1-5 og fejler uden for ±2.
 

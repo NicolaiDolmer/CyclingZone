@@ -51,7 +51,7 @@ import { SQUAD_CALENDAR, CALENDAR_SQUADS, calendarPlacementRulesForSeason, s7Cal
 import { detectSeasonPlacementRuleViolations } from "./calendarPlacementGates.js";
 import { packSquadCalendar, squadSlotsForDate } from "./squadCalendarPacker.js";
 // #7471: ungdommens mini-udgaver af seniorloebene (samme dage som seniorens D1).
-import { calendarDayZero, isMiniEditionRow, withMiniEditionRoutes, packMiniEditionCalendar, loadSeniorMiniAnchors, parseMiniEditionExternalId } from "./youthMiniEditions7471.js";
+import { calendarDayZero, isMiniEditionRow, withMiniEditionRoutes, packMiniEditionCalendar, loadSeniorMiniAnchors, parseMiniEditionExternalId, measureYouthCalendar, detectYouthProgramViolations } from "./youthMiniEditions7471.js";
 // #6367: hvilken profil-model en saeson SKAL genereres med (v5 til og med S4, "s5" fra S5).
 // Afledt af saesonnummeret, aldrig af et flag - samme kilde som benchmark-gaten bruger.
 import {
@@ -468,10 +468,10 @@ export function detectPoolSignatureMismatch({ tier, pools = [] } = {}) {
 function buildSquadTierPlan({
   tier, tierPools, squad, squadCfg, catalog, catalogById, from, realDays, raceDayTarget, seed,
   usedRaceNamesBeforeTier, seasonFractionOf, seasonTransitionAt, previousSeasonLastStageAtByTier, lastRaceDay,
-  usedRaceIds, usedRaceNamesRunning, miniEditionAnchors = null,
+  usedRaceIds, usedRaceNamesRunning, miniEditionAnchors = null, seasonNumber = null,
 }) {
   const packed = miniEditionAnchors
-    ? packMiniEditionCalendar({ squad, anchors: miniEditionAnchors, miniCatalog: catalog, from, days: realDays, seasonLastRaceDay: lastRaceDay })
+    ? packMiniEditionCalendar({ squad, anchors: miniEditionAnchors, miniCatalog: catalog, from, days: realDays, seasonLastRaceDay: lastRaceDay, seasonNumber })
     : packSquadCalendar({
       squad, catalog, days: realDays, racesPerWeek: squadCfg.racesPerWeek, maxRacingDayShare: squadCfg.maxRacingDayShare,
       raceDayTarget, seed, usedNames: usedRaceNamesBeforeTier, seasonFractionOf,
@@ -518,8 +518,15 @@ function buildSquadTierPlan({
     stageRows: stageRows.map((s) => ({ pool_race_id: s.race_id, stage_number: s.stage_number, scheduled_at: s.scheduled_at, game_day: s.game_day })),
   }));
 
+  // #9164: maalt paa de faerdige raekker, ikke paa pakkerens egne tal.
+  const measured = measureYouthCalendar(poolPlans[0]);
   const calendarViolations = [
     ...packed.violations,
+    // Hver gruppe doemmes for sig: et brud i én gruppe stopper, foer noget skrives.
+    ...new Set(poolPlans.flatMap((pool) => detectYouthProgramViolations({
+      squad, seasonNumber, raceRows: pool.raceRows, stageRows: pool.stageRows,
+      externalIdOf: (id) => catalogById.get(id)?.external_id ?? null,
+    }))),
     // Ingen klasse-kaskade for en trup: kataloget ER truppens (race_pool.squad), og alle
     // truppens grupper ligger i samme tier. Navne-dedup'en gaelder stadig inden for truppen.
     ...detectCalendarViolations({ tier, placements: packed.placements, catalogById, classWhitelist: {}, usedRaceNamesBeforeTier }),
@@ -536,7 +543,8 @@ function buildSquadTierPlan({
     racingDates: packed.racingDates,
     racesPerWeek: squadCfg.racesPerWeek,
     load: null, emptyDays: realDays - packed.racingDates, underfilledDays: 0,
-    overlapDays: 0, maxOverlap: packed.raceCount ? 1 : 0, overlapHistogram: null,
+    overlapDays: measured.overlapDays, maxOverlap: measured.maxOverlap, overlapHistogram: null,
+    youthCalendar: measured, ruleExemptions: "exemptions" in packed ? packed.exemptions : [],
     timelineLength: packed.timelineLength,
     raceDayTarget: raceDayTarget != null ? Number(raceDayTarget) : null,
     raceDayAxisLength: packed.timelineLength,
@@ -794,7 +802,7 @@ export function buildTierMaterializationPlan({
         tier, tierPools, squad, squadCfg, catalog: availableCatalog, catalogById, from, realDays,
         raceDayTarget, seed: (baseSeed ^ tier) >>> 0, usedRaceNamesBeforeTier, seasonFractionOf,
         seasonTransitionAt, previousSeasonLastStageAtByTier, lastRaceDay,
-        usedRaceIds, usedRaceNamesRunning, miniEditionAnchors,
+        usedRaceIds, usedRaceNamesRunning, miniEditionAnchors, seasonNumber,
       }));
       continue;
     }
