@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Bonus goals count in the right season",
+        "body": "Accept the board's bonus offer around the season change, and the extra goal now counts in the season the offer was for. You can see it in the Boardroom. Offers from a season that has ended can no longer be accepted."
+      },
+      "da": {
+        "title": "Bonusmål tæller i den rigtige sæson",
+        "body": "Siger du ja til bestyrelsens bonustilbud omkring sæsonskiftet, tæller det ekstra mål nu i den sæson, tilbuddet gjaldt. Du kan se det i Boardroom. Tilbud fra en sæson, der er slut, kan ikke længere accepteres."
+      },
+      "refs": [
+        9702
+      ]
+    }
+  ]
+}
