@@ -579,8 +579,14 @@ export async function insertExitRows(supabase, rows) {
   return inserted;
 }
 
+// AGENTS rule 16: no clock reads inside the logic. The caller (the CLI) passes now.
+function requireNow(now) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new Error("--apply needs now (a Date) from the caller");
+  return now;
+}
+
 export async function run({ supabase, apply = false, archivePath = null, levels = DEFAULT_LEVELS,
-  list5864Json = null, log = console.log, write = writeFile } = {}) {
+  list5864Json = null, log = console.log, write = writeFile, now } = {}) {
   const evidence = await loadEvidence(supabase, { list5864Json });
   const classified = classifyAll(evidence);
   log(`gaps (left a team before 19/10 without an exit event): ${classified.length}`);
@@ -598,7 +604,7 @@ export async function run({ supabase, apply = false, archivePath = null, levels 
   if (!archivePath) throw new Error("--apply needs --archive <file.json> (rule 38: plan first)");
   const rows = chosen.map(({ exit, rider }) => exitRow(exit, rider));
   // "wx": never overwrite an earlier archive.
-  await write(archivePath, JSON.stringify({ issue: 9634, taken_at: new Date().toISOString(), levels, rows,
+  await write(archivePath, JSON.stringify({ issue: 9634, taken_at: requireNow(now).toISOString(), levels, rows,
     left_out: classified.filter(({ exit }) => !chosen.some((c) => c.exit === exit)).map(({ exit }) => exit) }, null, 2), { flag: "wx" });
   log(`archive written: ${archivePath}`);
 
@@ -624,5 +630,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     archivePath: arg("--archive"),
     levels,
     list5864Json: evidencePath ? JSON.parse(await readFile(evidencePath, "utf8")) : null,
+    now: new Date(),
   });
 }

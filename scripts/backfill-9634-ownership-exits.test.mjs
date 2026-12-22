@@ -267,8 +267,12 @@ test("#9634 dry-run writes nothing; apply refuses without an archive and never o
   assert.equal(supabase.inserts.length, 0);
   await assert.rejects(run({ supabase, apply: true, log: () => {} }), /--archive/);
   const writes = [];
-  await run({ supabase, apply: true, archivePath: "a.json", log: () => {}, write: async (p, body, opts) => writes.push(opts) });
+  const bodies = [];
+  const NOW = new Date("2026-12-22T09:00:00.000Z");
+  await run({ supabase, apply: true, archivePath: "a.json", log: () => {}, now: NOW,
+    write: async (p, body, opts) => { writes.push(opts); bodies.push(JSON.parse(body)); } });
   assert.deepEqual(writes, [{ flag: "wx" }]);
+  assert.equal(bodies[0].taken_at, "2026-12-22T09:00:00.000Z", "the archive time comes from the caller, not the clock");
   assert.equal(supabase.inserts.length, 1);
   assert.equal(supabase.inserts[0].meta.reconstructed, true);
 });
