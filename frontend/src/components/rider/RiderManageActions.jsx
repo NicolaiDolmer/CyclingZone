@@ -215,7 +215,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
         } else if (data?.errorCode === "contract_extension_cap_reached") {
           setExtendCapped(true);
           setExtendCapSeason(data?.errorParams?.maxSeason ?? null);
-        } else if (data?.errorCode === "rider_on_auction_contract_expired") {
+        } else if (/** @type {any} */ (data)?.errorCode === "rider_on_auction_contract_expired") {
           setExtendImpossible(true);
         }
         // Andre fejl (fx netværk) ignoreres stille her — openExtend() forsøger

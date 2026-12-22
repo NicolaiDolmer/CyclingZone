@@ -20,12 +20,13 @@ export async function auctionSeasonState(supabase: Db, now = new Date()): Promis
     if (!(await isAuctionsCrossSeasonOn(supabase))) return null;
     const [boundary, pause] = await Promise.all([
       fetchSeasonTransitionBoundary(supabase, { now }),
-      supabase.from("season_auction_pauses_8875").select("from_season_id").is("ended_at", null).limit(1).maybeSingle(),
+      supabase.from("season_auction_pauses_8875").select("from_season_id").is("ended_at", null).limit(1),
     ]);
     if (pause.error) throw new Error(pause.error.message);
-    const state = { paused: Boolean(pause.data), change_at: boundary?.toISOString() ?? null, season: null };
-    if (!pause.data) return state;
-    const { data: from, error } = await supabase.from("seasons").select("number").eq("id", pause.data.from_season_id).maybeSingle();
+    const from_season_id: string | undefined = pause.data[0]?.from_season_id;
+    const state = { paused: Boolean(from_season_id), change_at: boundary?.toISOString() ?? null, season: null };
+    if (!from_season_id) return state;
+    const { data: from, error } = await supabase.from("seasons").select("number").eq("id", from_season_id).maybeSingle();
     if (error) throw new Error(error.message);
     return { ...state, season: Number.isInteger(from?.number) ? from.number + 1 : null };
   } catch (error) {

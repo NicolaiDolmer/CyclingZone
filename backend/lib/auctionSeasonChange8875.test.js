@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  AUCTIONS_PAUSED_CODE, auctionContractPatch, countAuctionsBlockingSeasonChange, isAuctionsCrossSeasonOn, outsideSeasonChange,
+  AUCTIONS_PAUSED_CODE, auctionContractPatch, isAuctionsCrossSeasonOn, outsideSeasonChange,
   seasonChangeLimit, seasonChangeLimitBody, settleOutsideSeasonChange,
 } from "./auctionSeasonChange8875.ts";
+import { countAuctionsBlockingSeasonChange } from "./auctionSeasonBlockers8875.ts";
 import { applyLeaderShiftExtension, DEFAULT_AUCTION_CONFIG } from "./auctionEngine.js";
 import { listSeasonCutoverBlockers } from "./seasonCutoverStart9435.js";
 import { LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";

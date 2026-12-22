@@ -9,13 +9,13 @@ import { readAll, readAllIn } from "./readAll.ts";
 export const AUCTIONS_CROSS_SEASON_FLAG = "auctions_cross_season_8875";
 export const AUCTIONS_PAUSED_CODE = "auctions_paused_season_change";
 export const SETTLEMENT_BUSY_CODE = "auction_settlement_busy";
-const OPEN_STATUSES = ["active", "extended"];
+export const OPEN_STATUSES = ["active", "extended"];
 const NO_SUCH_FUNCTION = new Set<string | undefined>(["PGRST202", "42883"]);
 /** How long a server may believe that the switch is off before it asks again on a bid. */
 const OFF_CACHE_MS = 30_000;
 
 // The Supabase client is untyped in the backend (same convention as the rest of the core).
-type Db = any;
+export type Db = any;
 type DbError = { code?: string; message?: string } | null | undefined;
 
 /** Throws on a read error; every caller has its own safe answer to that. */
@@ -27,7 +27,7 @@ export async function isAuctionsCrossSeasonOn(supabase: Db): Promise<boolean> {
 }
 
 /** Which of these riders the engine retires when `seasonNumber` starts. The engine's own rule. */
-async function retiringAmong(supabase: Db, riderIds: string[], seasonNumber: number): Promise<Set<string>> {
+export async function retiringAmong(supabase: Db, riderIds: string[], seasonNumber: number): Promise<Set<string>> {
   if (riderIds.length === 0) return new Set();
   // Dynamic: keeps the season engine out of the auction code's static graph (and the frontend's type check).
   const [{ SEASON_RIDER_COLUMNS, willRetireAtSeasonStart }, { RETIREMENT_NOTICE_COLUMNS }] = await Promise.all([
@@ -67,33 +67,6 @@ export function seasonChangeLimitBody(limit: Exclude<SeasonChangeLimit, null>, b
       errorCode: "auction_rider_retires_at_season_change", errorParams: { boundaryAt: boundaryText } }
     : { error: `Auctions can't end after the season change (${boundaryText})`,
       errorCode: "auction_end_crosses_season_transition", errorParams: { boundaryAt: boundaryText } };
-}
-
-/**
- * What the season change still waits for in the auctions. Off: every open auction, as before.
- * On: auctions that should have closed before the change, riders who retire, and settlements
- * that have begun and not finished. All other auctions wait for the change instead.
- */
-export async function countAuctionsBlockingSeasonChange({ supabase, seasonId }: { supabase: Db; seasonId: string }): Promise<number> {
-  if (!(await isAuctionsCrossSeasonOn(supabase))) {
-    const { count, error } = await supabase.from("auctions").select("id", { count: "exact", head: true }).in("status", OPEN_STATUSES);
-    if (error) throw error;
-    return count ?? 0;
-  }
-  const open: Array<{ id: string; rider_id: string; calculated_end: string }> = await readAll(() =>
-    supabase.from("auctions").select("id, rider_id, calculated_end").in("status", OPEN_STATUSES));
-  if (open.length === 0) return 0;
-  const { data: season, error } = await supabase.from("seasons").select("number").eq("id", seasonId).maybeSingle();
-  if (error || !Number.isInteger(season?.number)) throw new Error(`auctionSeasonChange8875: season lookup failed: ${error?.message ?? "not found"}`);
-  const { readPlannedCutoverAt } = await import("./seasonCutoverStart9435.js");
-  const [changeAt, retiring, marks] = await Promise.all([
-    readPlannedCutoverAt(supabase),
-    retiringAmong(supabase, open.map((auction) => auction.rider_id), season.number + 1),
-    readAll<{ auction_id: string }>(() => supabase.from("auction_settlement_marks_8875").select("auction_id"), { key: "auction_id" }),
-  ]);
-  const settling = new Set(marks.map((mark) => mark.auction_id));
-  return open.filter((auction) => settling.has(auction.id) || retiring.has(auction.rider_id)
-    || !changeAt || Date.parse(auction.calculated_end) < changeAt.getTime()).length;
 }
 
 /**

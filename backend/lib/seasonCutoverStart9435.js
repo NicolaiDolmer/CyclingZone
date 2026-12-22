@@ -8,7 +8,7 @@ import { assessFinalTrainingDateSettlement, assessSeasonEndBlockers, countPendin
 import { fetchAllRows } from './supabasePagination.js';
 import { loadTrainingDateTeams } from './trainingDateReadiness.js';
 import { loadTrainingCutoverState } from './trainingCutoverState9704.ts';
-import { countAuctionsBlockingSeasonChange } from './auctionSeasonChange8875.ts';
+import { countAuctionsBlockingSeasonChange } from './auctionSeasonBlockers8875.ts';
 
 export const CUTOVER_NOT_DUE = 'season_cutover_not_due';
 export const CUTOVER_TIME_INVALID = 'season_cutover_time_invalid';

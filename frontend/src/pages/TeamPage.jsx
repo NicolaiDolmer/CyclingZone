@@ -154,7 +154,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
         else if (data?.errorCode === "contract_extension_cap_reached") {
           setExtendCapped(true);
           setExtendCapSeason(data?.errorParams?.maxSeason ?? null);
-        } else if (data?.errorCode === "rider_on_auction_contract_expired") {
+        } else if (/** @type {any} */ (data)?.errorCode === "rider_on_auction_contract_expired") {
           setExtendImpossible(true);
         }
       } catch { /* stille — fane-skiftet forsøger igen og viser den rigtige fejl */ }

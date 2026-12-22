@@ -1,5 +1,5 @@
 import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
-import { countAuctionsBlockingSeasonChange } from "./auctionSeasonChange8875.ts";
+import { countAuctionsBlockingSeasonChange } from "./auctionSeasonBlockers8875.ts";
 import { loadProtectedSeniorRiderIds } from "./seasonSquadPromotion.js";
 
 /**
