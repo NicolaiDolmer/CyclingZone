@@ -50,7 +50,6 @@ function createMockSupabase(state) {
       gt() { return builder(table, op, filters, patch); },
       // #8531: opslaget af en uafsluttet aldringsplan (tomt i disse prøver).
       is() { return builder(table, op, filters, patch); },
-      lt() { return builder(table, op, filters, patch); },
       update(p) { return builder(table, "update", filters, p); },
       range(from, to) {
         return Promise.resolve({ data: state[table].filter(matches).slice(from, to + 1), error: null });

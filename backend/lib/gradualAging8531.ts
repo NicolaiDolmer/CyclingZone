@@ -74,10 +74,10 @@ export function buildAgingPlan({ riderId, seasonNumber, before, after, dates, ad
  */
 export async function prepareSeasonAging({ supabase, seasonId, seasonNumber, now }: { supabase: any; seasonId: string; seasonNumber: number; now: Date }) {
   const on = await isGradualAgingOn(supabase);
-  const { data: open, error } = await supabase.from("rider_aging_plan").select("rider_id")
-    .is("applied_at", null).lt("season_number", seasonNumber).limit(1);
+  const { data: open, error } = await supabase.from("rider_aging_plan").select("season_number")
+    .is("applied_at", null).order("season_number", { ascending: true }).range(0, 0); // den ældste åbne plan
   if (error && (on || !MISSING_TABLE.has(error.code))) throw new Error(`rider_aging_plan: ${error.message}`);
-  if (open?.length) await applyAging({ supabase, closeDate: copenhagenDateString(now), now, beforeSeason: seasonNumber });
+  if (open?.length && open[0].season_number < seasonNumber) await applyAging({ supabase, closeDate: copenhagenDateString(now), now, beforeSeason: seasonNumber });
   if (!on) return null;
 
   const { data: season, error: seasonError } = await supabase.from("seasons").select("start_date").eq("id", seasonId).maybeSingle();
