@@ -3,6 +3,7 @@
 // (database/2026-12-23-8875-auctions-across-season-change.sql); this module is the backend's
 // side, behind the same switch: app_config auctions_cross_season_8875. Off = the old rules.
 import { randomUUID } from "node:crypto";
+import { contractOnAcquirePatch } from "./contractSeed.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 
 export const AUCTIONS_CROSS_SEASON_FLAG = "auctions_cross_season_8875";
@@ -93,6 +94,50 @@ export async function countAuctionsBlockingSeasonChange({ supabase, seasonId }: 
   const settling = new Set(marks.map((mark: { auction_id: string }) => mark.auction_id));
   return open.filter((auction) => settling.has(auction.id) || retiring.has(auction.rider_id)
     || !changeAt || Date.parse(auction.calculated_end) < changeAt.getTime()).length;
+}
+
+/**
+ * Which of these riders are on an open auction the season change must leave alone: not released
+ * for an expired contract, not paid salary, not sold by force. Off: none. Throws on a read error.
+ */
+export async function ridersOnCrossingAuctions(supabase: Db, riderIds: string[]): Promise<Set<string>> {
+  if (riderIds.length === 0 || !(await isAuctionsCrossSeasonOn(supabase))) return new Set();
+  const rows: Array<{ rider_id: string }> = await fetchAllRowsChunkedIn([...new Set(riderIds)], (chunk: string[]) =>
+    supabase.from("auctions").select("id, rider_id").in("rider_id", chunk).in("status", OPEN_STATUSES).order("id"));
+  return new Set(rows.map((row) => row.rider_id));
+}
+
+/**
+ * The winner's contract. A contract that ran out while the rider was on auction is not taken over:
+ * he gets a new one, as a free agent would. Every other contract is inherited as before.
+ */
+export function auctionContractPatch(rider: any, seasonNumber: number) {
+  const ranOut = rider?.contract_end_season != null && Number(rider.contract_end_season) < seasonNumber;
+  return contractOnAcquirePatch(ranOut ? { ...rider, salary: null, contract_end_season: null } : rider, seasonNumber);
+}
+
+const RELEASE_SWEEP_MS = 10 * 60_000;
+let lastReleaseSweep = Number.NEGATIVE_INFINITY;
+
+/**
+ * A rider whose contract ran out at the change, and who was not sold, is free once his auction has
+ * closed. The change's own release does it, one more time: it may run any number of times, and it
+ * still leaves riders on open auctions alone. After every tick that closed something, and every ten
+ * minutes in case a server died in between.
+ */
+export async function releaseExpiredAfterAuctions(
+  supabase: Db, { closed, now = new Date(), release }: { closed: boolean; now?: Date; release?: (args: any) => Promise<any> },
+) {
+  if (!closed && now.getTime() - lastReleaseSweep < RELEASE_SWEEP_MS) return null;
+  if (!(await isAuctionsCrossSeasonOn(supabase))) return null;
+  // During the change the old season is still the active one, so this finds nobody then.
+  const { data: season, error } = await supabase.from("seasons").select("number").eq("status", "active").maybeSingle();
+  if (error) throw new Error(`auctionSeasonChange8875: active season lookup failed: ${error.message}`);
+  if (!Number.isInteger(season?.number)) return null;
+  const run = release ?? (await import("./contractExpiryRelease.js")).releaseExpiredContractRiders;
+  const stats = await run({ supabase, seasonNumber: season.number - 1, now });
+  lastReleaseSweep = now.getTime();
+  return stats;
 }
 
 /** The database refused an auction, bid or autobid because the season is changing right now. */

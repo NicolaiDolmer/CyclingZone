@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  AUCTIONS_PAUSED_CODE, countAuctionsBlockingSeasonChange, isAuctionsCrossSeasonOn, outsideSeasonChange,
+  AUCTIONS_PAUSED_CODE, auctionContractPatch, countAuctionsBlockingSeasonChange, isAuctionsCrossSeasonOn, outsideSeasonChange,
   seasonChangeLimit, seasonChangeLimitBody, settleOutsideSeasonChange,
 } from "./auctionSeasonChange8875.ts";
 import { applyLeaderShiftExtension, DEFAULT_AUCTION_CONFIG } from "./auctionEngine.js";
@@ -150,4 +150,14 @@ test("#8875 (13): during the change a bid gets one fixed answer; otherwise the m
   assert.equal(off.calls.length, 2, "switched off costs one question every 30 seconds");
   const [broken] = await quiet(() => request(outsideSeasonChange(db(null, { code: "57014", message: "timeout" }))));
   assert.equal(broken.went, true, "the database still refuses in the pause");
+});
+
+test("#8875 (5): the winner of a rider whose contract ran out gets a new contract; every other contract is inherited", () => {
+  const sold = { salary: 900, contract_length: 2, contract_end_season: 6, current_production_value: 5000 };
+  const fresh = auctionContractPatch(sold, 7);
+  assert.ok(fresh.contract_end_season >= 7 && fresh.contract_length >= 1 && fresh.salary > 0);
+  assert.deepEqual(fresh, auctionContractPatch({ ...sold, salary: null, contract_end_season: null }, 7), "as a free agent");
+  assert.deepEqual(auctionContractPatch(sold, 6), {}, "still valid in season 6");
+  assert.deepEqual(auctionContractPatch({ ...sold, contract_end_season: 7 }, 7), {});
+  assert.throws(() => auctionContractPatch({ salary: 900 }, 7), /contract_end_season/, "a missing column is still an error");
 });

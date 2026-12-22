@@ -16,7 +16,7 @@ import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 import { saleEscrowPayment, saleEscrowStatusForDeal, squadRestoreImage } from "./saleEscrowFlow6181.js";
 import { isSaleLockedForDeal } from "./saleEscrowView6181.js";
-import { contractOnAcquirePatch, computeFrozenSalary, cappedContractTerm } from "./contractSeed.js";
+import { computeFrozenSalary, cappedContractTerm } from "./contractSeed.js";
 import { notifyIfContractExpiresThisSeason, buildKeyedNotification, notifyAndClearWatchlistForRiders } from "./notificationService.js";
 import { ACADEMY } from "./academyFlag.js";
 import { resolvePendingGraduationOnSale } from "./academyGraduation.js";
@@ -24,7 +24,7 @@ import { applySeniorSquadFilter, seniorSquadPatch, youthSquadPatch, academyPlace
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
 import { safeReconcileOrphanPausedListings, safeResumePausedTransferListings } from "./auctionTransferListPause.ts";
-import { settleOutsideSeasonChange } from "./auctionSeasonChange8875.ts";
+import { auctionContractPatch, releaseExpiredAfterAuctions, settleOutsideSeasonChange } from "./auctionSeasonChange8875.ts";
 import { isAuctionNoFall9390On, claimAuctionFinalization9390, settleDeferredCharges9390, settleAllDeferredCharges9390 } from "./auctionNoFall9390.ts";
 import {
   FINANCE_ACTOR_TYPE,
@@ -566,7 +566,7 @@ async function tryPlaceYouthWinnerOnSenior({
   awardXP,
   squadLimits = AUCTION_SQUAD_LIMITS,
 }) {
-  const winnerContractPatch = contractOnAcquirePatch(rider, activeSeasonNumber);
+  const winnerContractPatch = auctionContractPatch(rider, activeSeasonNumber);
   // On retry the delivered rider already occupies the place. Continue into
   // the idempotent debit without treating the delivery as another acquisition.
   if (!riderAlreadyWithAuctionWinner(auction) || rider.is_academy) {
@@ -1457,7 +1457,7 @@ async function finalizeAuctionRecord({
     // Skrives både ved åbent vindue (team_id nu) og lukket vindue (pending_team_id),
     // fordi den generiske pending-flush ved vindue-åbning kun flytter team_id og
     // IKKE rører kontraktfelterne.
-    const winnerContractPatch = contractOnAcquirePatch(auction.rider, activeSeasonNumber);
+    const winnerContractPatch = auctionContractPatch(auction.rider, activeSeasonNumber);
     // #932: en graduate-salgs-auktion (akademirytter solgt af sit eget hold) skal
     // lande hos vinderen som SENIOR — ikke i vinderens akademi.
     // #4619: patchen sætter BEGGE trup-felter. Et bart is_academy=false ville
@@ -1746,7 +1746,7 @@ async function finalizeAuctionRecord({
           team_id: bankTeam.id,
           pending_team_id: null,
           acquired_at: actualEnd,
-          ...contractOnAcquirePatch(auction.rider, activeSeasonNumber),
+          ...auctionContractPatch(auction.rider, activeSeasonNumber),
           // #932/#4495: samme graduate-flip som vinder-stien. En akademirytter
           // der ryger til banken paa en garanteret handel skal lande som SENIOR
           // — banken har intet akademi, og en is_academy=true rytter hos banken
@@ -1953,6 +1953,12 @@ export async function finalizeExpiredAuctions({
     }
   }
   await safeReconcileOrphanPausedListings(supabase); // #4211: forladte pauser
+  // #8875: usolgte ryttere, hvis kontrakt udloeb ved skiftet, er fri nu.
+  try {
+    await releaseExpiredAfterAuctions(supabase, { closed: results.some((result) => result.ok), now });
+  } catch (error) {
+    console.error("  ⚠️ #8875 frigivelse efter auktion:", error instanceof Error ? error.message : error);
+  }
   // #9390: pay waiting fixed expenses for every team whose money is free now.
   try {
     if (await isAuctionNoFall9390On(supabase)) await settleAllDeferredCharges9390(supabase);

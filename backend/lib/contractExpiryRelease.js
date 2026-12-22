@@ -48,6 +48,7 @@ import { captureException } from "./sentry.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
 import { refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 import { buildContractRosterNotification } from "./contractNoticeRoster.js";
+import { ridersOnCrossingAuctions } from "./auctionSeasonChange8875.ts";
 
 export const CONTRACT_EXPIRED_RELEASE_TYPE = "contract_expired_release";
 
@@ -162,8 +163,9 @@ export function buildContractReleasePatch(rider) {
  * @param {number} args.seasonNumber — den AFSLUTTEDE sæsons nummer (fromSeason.number)
  * @param {Function} [args.notify] — injicerbar (test)
  * @param {Function} [args.fetchExpiredContractRiders] — injicerbar (test)
- * @returns {Promise<{candidates:number, released:number, deferredByRacing:number, deferredByTrade:number, notified:number, notifyFailed:number, failed:number, youthNormalized:number}>}
+ * @returns {Promise<{candidates:number, released:number, deferredByRacing:number, deferredByTrade:number, deferredByAuction:number, notified:number, notifyFailed:number, failed:number, youthNormalized:number}>}
  *   deferredByTrade = allerede solgte, der venter på holdskiftet (#9258).
+ *   deferredByAuction = på åben auktion; frigives, når den lukker uden salg (#8875).
  *   youthNormalized = frigivne akademiryttere der fik is_academy=false (#5864).
  *
  * Partial-failure-observability: hver rytters frigivelse er isoleret i sit eget
@@ -182,7 +184,7 @@ export async function releaseExpiredContractRiders({
   fetchExpiredContractRiders = defaultFetchExpiredContractRiders,
   now = new Date(),
 }) {
-  const stats = { candidates: 0, released: 0, deferredByRacing: 0, deferredByTrade: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 };
+  const stats = { candidates: 0, released: 0, deferredByRacing: 0, deferredByTrade: 0, deferredByAuction: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 };
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!Number.isFinite(seasonNumber)) return stats;
 
@@ -198,8 +200,10 @@ export async function releaseExpiredContractRiders({
 
   // Kan løbene ikke læses, kastes der: ingen frigives, før vi ved, hvem der kører.
   let raceByRider;
+  let onAuction;
   try {
     raceByRider = await getActiveStageRaceByRider(supabase, candidates.map((r) => r.id));
+    onAuction = await ridersOnCrossingAuctions(supabase, candidates.map((r) => r.id));
   } catch (err) {
     err.partialStats = { ...stats };
     throw err;
@@ -209,6 +213,7 @@ export async function releaseExpiredContractRiders({
     try {
       // #9258: handlen er aftalt og betalt. Også når løbet lige er slut: flushen flytter ham.
       if (rider.pending_team_id) { stats.deferredByTrade += 1; continue; }
+      if (onAuction.has(rider.id)) { stats.deferredByAuction += 1; continue; }
       const raceId = raceByRider.get(rider.id);
       if (raceId !== undefined) {
         const waiting = await deferSystemReleaseUntilRaceEnds(supabase, {
