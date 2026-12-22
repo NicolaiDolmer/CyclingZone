@@ -12,7 +12,7 @@
 //                                    # som pensioneret), så kalenderen kan skrives FØR
 //                                    # "Afslut sæson". Rører ikke retired_at. Kun senior.
 //   Fra S7 (#9431) spørges sæsonskiftet altid, hvilke seniorgrupper der findes bagefter
-//   (lib/cutoverSeniorPools9431.js). Kan det ikke svares sikkert, stopper kørslen.
+//   (lib/cutoverSeniorPools9431.ts). Kan det ikke svares sikkert, stopper kørslen.
 //
 // HVORFOR SCRIPTET FINDES (ejer-valg 6/8, SEASON_CUTOVER_RUNBOOK.md punkt 1):
 // S3-kalenderen fandtes ikke, og der var to veje: (A) byg den manuelt i god tid, eller
@@ -149,7 +149,7 @@ import {
   resolveTargetStructure, targetStructureUsageError, resolveCutoverPoolRetirement,
   racesInCutoverRetiredPools, formatTargetStructureReport,
 } from "../lib/calendarTargetStructure.js";
-import { cutoverPoolName, projectCutoverSeniorPools } from "../lib/cutoverSeniorPools9431.js";
+import { cutoverPoolName, projectCutoverSeniorPools } from "../lib/cutoverSeniorPools9431.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, "../.env"), quiet: true });

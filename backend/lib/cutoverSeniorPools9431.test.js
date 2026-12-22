@@ -13,7 +13,7 @@ import { loadIdentityCatalogFixture } from "../scripts/dev/lib/identityCatalogFi
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
 const { processSeasonEnd, SeasonOverflowPreflightError } = await import("./economyEngine.js");
-const { projectCutoverSeniorPools } = await import("./cutoverSeniorPools9431.js");
+const { projectCutoverSeniorPools } = await import("./cutoverSeniorPools9431.ts");
 const { materializeTierCalendars } = await import("./tierCalendarMaterializer.js");
 const { reconcileAiTeamsForPool } = await import("./aiTeamGenerator.js");
 const { gatePlan } = await import("./seasonCalendarGate.js");
