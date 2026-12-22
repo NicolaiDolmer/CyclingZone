@@ -2,7 +2,7 @@
 //
 // To skridt til første visning: hold, dagens etaper og divisioner samtidig, derefter
 // dagens løb og holdets egne ryttere samtidig. Udtagelse, etapeprofil og næste løb
-// hentes bagefter og kun, når de vises. Resultater hentes ikke: siden viser ingen
+// hentes bagefter og kun, når de vises. Placeringer hentes ikke: siden viser ingen
 // vindere, løbssiden gør.
 import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -12,7 +12,7 @@ import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { squadOf, waitingRaceIds, type CentreSlot, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
-import { joinSlots, NO_ROWS, parseSelection, ridingDivisions, toSlot, type AbandonRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
+import { joinSlots, NO_ROWS, parseSelection, nonStarters, ridingDivisions, toSlot, type EntryRow, type IncidentRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
 import { queryKeys } from "./queryKeys.ts";
 import { queryOptions } from "./queryPolicy.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
@@ -44,20 +44,34 @@ function fenced<T>(runtime: DataRuntime, scope: DataScope, read: (signal: AbortS
 
 const NO_SQUADS: string[] = [];
 /** Holdets egne ryttere, udgåede og afmeldinger i netop disse etapers løb. En udtagelse bliver
- * stående, når rytteren udgår, så de udgåede læses for sig, og kun hvor der er kørt en etape. */
-async function readOwnRows(teamId: string, stages: readonly SlotRow[], signal: AbortSignal): Promise<OwnRows> {
+ * stående, når rytteren udgår eller ikke starter, så de læses for sig, og kun i løb, der er begyndt. */
+async function readOwnRows(teamId: string, stages: readonly SlotRow[], nowMs: number, signal: AbortSignal): Promise<OwnRows> {
   if (!stages.length) return NO_ROWS;
   const raceIds = [...new Set(stages.map((s) => s.race_id))];
-  const underway = new Set(stages.filter((s) => s.stage_number > 1).map((s) => s.race_id));
+  const startedToday = new Set(stages.filter((s) => s.stage_number === 1 && Date.parse(s.scheduled_at) <= nowMs).map((s) => s.race_id));
+  const firstStageShown = new Set(stages.filter((s) => s.stage_number === 1).map((s) => s.race_id));
+  const startedEarlier = new Set(stages.filter((s) => s.stage_number > 1 && !firstStageShown.has(s.race_id)).map((s) => s.race_id));
   const readRiders = async () => {
     // pagination-safe: ét hold og kun de viste løb (højst løb x en løbstrup).
-    const riders = rowsOf<OwnRows["riders"][number]>(await supabase.from("race_entries").select("race_id, rider_id").eq("team_id", teamId).in("race_id", raceIds).abortSignal(signal));
-    const started = riders.filter((r) => underway.has(r.race_id));
-    if (!started.length) return { riders, abandons: [] };
-    // pagination-safe: kun holdets egne ryttere i de løb, de er i gang med.
-    const abandons = rowsOf<AbandonRow>(await supabase.from("race_incidents").select("race_id, rider_id, stage_number, kind").eq("outcome", "abandon")
-      .in("race_id", [...new Set(started.map((r) => r.race_id))]).in("rider_id", [...new Set(started.map((r) => r.rider_id))]).abortSignal(signal));
-    return { riders, abandons };
+    const entries = rowsOf<EntryRow>(await supabase.from("race_entries").select("race_id, rider_id, rider:riders(rider_condition(injured_until))").eq("team_id", teamId).in("race_id", raceIds).abortSignal(signal));
+    const riders = entries.map(({ race_id, rider_id }) => ({ race_id, rider_id }));
+    const begun = entries.filter((r) => startedToday.has(r.race_id) || startedEarlier.has(r.race_id));
+    if (!begun.length) return { riders, abandons: [] };
+    const begunRaces = [...new Set(begun.map((r) => r.race_id))];
+    const begunRiders = [...new Set(begun.map((r) => r.rider_id))];
+    const earlier = begunRaces.filter((id) => startedEarlier.has(id));
+    // Hændelserne læses EFTER skaderne ovenfor: motoren skriver styrtet før skaden, så et
+    // styrt på dagens etape kan aldrig ligne en rytter, der ikke startede.
+    const [incidentRes, firstStageRes] = await Promise.all([
+      // pagination-safe: kun holdets egne ryttere i de løb, de er i gang med.
+      supabase.from("race_incidents").select("race_id, rider_id, stage_number, kind, outcome").in("race_id", begunRaces).in("rider_id", begunRiders).abortSignal(signal),
+      // pagination-safe: højst én række pr. egen rytter pr. løb. Placeringen hentes ikke.
+      earlier.length ? supabase.from("race_results").select("race_id, rider_id").eq("result_type", "stage").eq("stage_number", 1)
+        .in("race_id", earlier).in("rider_id", begunRiders).abortSignal(signal) : { data: [], error: null },
+    ]);
+    const incidents = rowsOf<IncidentRow>(incidentRes);
+    const absent = nonStarters(begun, incidents, rowsOf<{ race_id: string; rider_id: string | null }>(firstStageRes), startedToday, startedEarlier, copenhagenDayKey(nowMs) ?? "");
+    return { riders, abandons: [...incidents.filter((i) => i.outcome === "abandon"), ...absent] };
   };
   const [own, withdrawals] = await Promise.all([
     readRiders(),
@@ -142,7 +156,7 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
     queryKey: queryKeys.raceCentre.ownRows(scope, idKey),
     enabled: signedIn && schedule.data !== undefined && teamRow !== null,
     refetchInterval: justStarted || isWaiting(races.data) ? 60_000 : false,
-    queryFn: fenced(runtime, scope, (signal) => readOwnRows(teamRow?.id ?? "", schedule.data ?? [], signal)),
+    queryFn: fenced(runtime, scope, (signal) => readOwnRows(teamRow?.id ?? "", schedule.data ?? [], nowMs, signal)),
   }, runtime.client);
 
   const noTeam = !bootstrapLoading && teamRow === null && !teamError;
@@ -187,7 +201,8 @@ export function useNextOwnRace(divisionIds: readonly number[], enabled: boolean)
         .order("scheduled_at")
         .limit(NEXT_LOOKAHEAD)
         .abortSignal(signal));
-      const own = await readOwnRows(teamId ?? "", rows, signal);
+      // 0: alle etaper her er kommende, så ingen 1. etape er begyndt.
+      const own = await readOwnRows(teamId ?? "", rows, 0, signal);
       return rows.map((r) => toSlot(r, r.race, own)).find((s) => !s.absence && !s.cancelled) ?? null;
     }),
   }, runtime.client);

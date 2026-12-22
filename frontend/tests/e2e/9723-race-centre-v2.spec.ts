@@ -51,20 +51,29 @@ test("live uden løbshistorie: kun det, vi ved, og ingen opdigtet afstand", asyn
   await expect(lead.locator("[data-mark], [data-gap], [data-km-to-go]")).toHaveCount(0);
 });
 
-test("en rytter, der udgik på en tidligere etape, står ikke i feltet", async ({ page }) => {
-  const { main } = await open(page, "udgaaet-tidligere");
-  const lead = main.getByRole("region", { name: "Tour de Zone" });
-  await expect(lead.getByText(/Halvorsen/)).toBeVisible();
-  await expect(lead.getByText(/Pedersen/)).toHaveCount(0);
-});
+for (const [scene, title] of [
+  ["udgaaet-tidligere", "udgik på en tidligere etape"],
+  ["skadet-ved-start", "var skadet ved starten på 1. etape"],
+  ["startede-aldrig", "aldrig startede i etapeløbet"],
+] as const) {
+  test(`en rytter, der ${title}, står ikke som kørende`, async ({ page }) => {
+    const { main } = await open(page, scene);
+    const lead = main.getByRole("region", { name: "Tour de Zone" });
+    await expect(lead.getByText(/Halvorsen/)).toBeVisible();
+    await expect(lead.getByText(/Pedersen/)).toHaveCount(0);
+  });
+}
 
 test("historien skrives lidt efter resultatet: siden henter den selv uden genindlæsning", async ({ page }) => {
-  test.setTimeout(60_000);
-  const { main } = await open(page, "live", { on: true, lateTimeline: true });
+  const { main, releaseTimeline } = await open(page, "live", { on: true, lateTimeline: true });
   const lead = main.getByRole("region", { name: "Tour de Zone" });
   await expect(lead.getByText(/Journal/)).toBeVisible();
+  await expect(lead.getByText("Etapen er i gang.", { exact: false })).toBeVisible();
   await expect(lead.locator("[data-km-to-go]")).toHaveCount(0);
-  await expect(lead.locator("[data-km-to-go]")).toHaveText("84 km igen", { timeout: 30_000 });
+  releaseTimeline();
+  // Sidens eget genforsøg efter 15 sekunder; uret spoles, så prøven ikke venter på det.
+  await page.clock.fastForward(16_000);
+  await expect(lead.locator("[data-km-to-go]")).toHaveText("84 km igen");
 });
 
 test("intet live: holdets næste løb med nedtælling og udtagelsens status", async ({ page }) => {

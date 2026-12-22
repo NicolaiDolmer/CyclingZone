@@ -10,6 +10,30 @@ export interface RaceRow { id: string; name: string; stages: number | null; stag
 export interface AbandonRow { race_id: string; rider_id: string; stage_number: number; kind: string | null }
 export interface OwnRows { riders: Array<{ race_id: string; rider_id: string }>; abandons: AbandonRow[]; withdrawals: Array<{ race_id: string; withdrawn_reason: string | null }> }
 
+type Embedded<T> = T | T[] | null | undefined;
+export interface EntryRow { race_id: string; rider_id: string; rider?: Embedded<{ rider_condition?: Embedded<{ injured_until: string | null }> }> }
+export interface IncidentRow extends AbandonRow { outcome: string | null }
+const one = <T>(value: Embedded<T>): T | null => (Array.isArray(value) ? value[0] : value) ?? null;
+
+/**
+ * Ryttere, der stod i udtagelsen, men ikke stillede til start på 1. etape. Motoren tager
+ * skadede og syge ud ved starten, men skriver kun en udgåelse fra 2. etape og frem. Derfor:
+ * - 1. etape er begyndt i dag: skadet i dag (samme regel som motoren). Har rytteren en hændelse
+ *   i løbet, startede han, og skaden stammer måske derfra. Den må ikke røbes, så han bliver stående.
+ * - 1. etape er kørt før: hverken resultat eller hændelse fra løbet. Har ingen af holdets
+ *   ryttere et resultat, ved vi det ikke, og ingen tages ud.
+ */
+export function nonStarters(entries: readonly EntryRow[], incidents: readonly IncidentRow[], firstStage: ReadonlyArray<{ race_id: string; rider_id: string | null }>, startedToday: ReadonlySet<string>, startedEarlier: ReadonlySet<string>, todayKey: string): AbandonRow[] {
+  const key = (r: { race_id: string; rider_id: string | null }) => `${r.race_id}:${r.rider_id}`;
+  const raced = new Set([...incidents, ...firstStage].map(key));
+  const known = new Set(firstStage.map((r) => r.race_id));
+  return entries.filter((e) => {
+    if (raced.has(key(e))) return false;
+    if (startedToday.has(e.race_id)) return (one(one(e.rider)?.rider_condition)?.injured_until ?? "") >= todayKey;
+    return startedEarlier.has(e.race_id) && known.has(e.race_id);
+  }).map((e) => ({ race_id: e.race_id, rider_id: e.rider_id, stage_number: 1, kind: "injury" }));
+}
+
 /** Ude, før etapen begyndte. Den, der udgår UNDER etapen, tæller ikke med her: det må først
  * vises, når afspilningen når dertil (riderOutBy i LeadRace). */
 const outBeforeStage = (a: AbandonRow, stage: number) =>
