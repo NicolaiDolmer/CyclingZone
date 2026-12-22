@@ -108,7 +108,15 @@ export function boardIdentityRiderSelectFor(enabled, { prefix = "" } = {}) {
  * @returns {Promise<string>}
  */
 export async function resolveBoardFullRiderSelect(supabase, { now } = {}) {
-  return await isBoardProfileAbilitiesEnabled(supabase, { now }) ? withBoardAbilitiesEmbed("*") : "*";
+  return boardFullRiderSelectFor(await isBoardProfileAbilitiesEnabled(supabase, { now }));
+}
+
+/**
+ * Ren variant til kald, der allerede har læst kontakten.
+ * @param {boolean} enabled
+ */
+export function boardFullRiderSelectFor(enabled) {
+  return enabled ? withBoardAbilitiesEmbed("*") : "*";
 }
 
 /** Den joinede evne-række (PostgREST giver objekt ved 1:1, array ellers). Null hvis ingen. */

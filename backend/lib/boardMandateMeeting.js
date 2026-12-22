@@ -52,7 +52,7 @@ import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
 import { buildBoardRoomPayload } from "./boardRoom.js";
 import { alignSignedBonusGoals, loadPlanBonusGoals } from "./boardBonusGoal.js";
 import { isMandateSeasonEnded } from "./boardMandateEngine.js";
-import { resolveBoardFullRiderSelect } from "./boardProfileAbilities9545.js";
+import { boardFullRiderSelectFor, isBoardProfileAbilitiesEnabled } from "./boardProfileAbilities9545.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 
@@ -76,12 +76,12 @@ function ensureSupabase(supabase) {
 async function loadMeetingContext(supabase, teamId) {
   // #9545 · Tændt følger evnerne med, så årsmødet ser samme holdtype som resten af
   // bestyrelsen. Slukket er forespørgslen uændret.
-  const riderSelect = await resolveBoardFullRiderSelect(supabase);
+  const abilitiesOn = await isBoardProfileAbilitiesEnabled(supabase);
   const [teamRes, ridersRes, standingRes, membersRes, relationRes] = await Promise.all([
     supabase.from("teams")
       .select("id, balance, sponsor_income, team_dna_key, season_1_identity_basis")
       .eq("id", teamId).maybeSingle(),
-    supabase.from("riders").select(riderSelect).eq("team_id", teamId),
+    supabase.from("riders").select(boardFullRiderSelectFor(abilitiesOn)).eq("team_id", teamId),
     supabase.from("season_standings").select("*").eq("team_id", teamId)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("team_board_members")
@@ -91,10 +91,16 @@ async function loadMeetingContext(supabase, teamId) {
   ]);
   if (teamRes.error) throw new Error(`teams lookup failed: ${teamRes.error.message}`);
   if (relationRes.error) throw new Error(`board_relations lookup failed: ${relationRes.error.message}`);
+  // Uden rytterne ville nyt fokus gemme mål for et tomt hold. Slukket er uændret.
+  if (abilitiesOn && ridersRes.error) throw new Error(`riders lookup failed: ${ridersRes.error.message}`);
 
+  const riders = ridersRes.error ? [] : (ridersRes.data ?? []);
+  const team = teamRes.data ?? null;
   return {
-    team: teamRes.data ?? null,
-    riders: ridersRes.error ? [] : (ridersRes.data ?? []),
+    // Anmodningerne læser rytterne fra holdet (som POST /board/request). Slukket mangler
+    // de som før, så svarene først ændrer sig, når kontakten tændes.
+    team: abilitiesOn && team ? { ...team, riders } : team,
+    riders,
     standing: standingRes.error ? null : (standingRes.data ?? null),
     assignedMembers: membersRes.error ? [] : (membersRes.data ?? []),
     relation: relationRes.data ?? null,

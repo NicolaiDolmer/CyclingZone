@@ -18,6 +18,7 @@ import {
 } from "./boardProfileAbilities9545.js";
 import { deriveTeamIdentityProfile } from "./boardIdentity.js";
 import { generateBoardGoals } from "./boardGoals.js";
+import { buildBoardRequestOptions, resolveBoardRequest } from "./boardRequests.js";
 import { deriveAbilities } from "./abilityDerivation.js";
 import { loadHumanSeasonEndTeams } from "./economyEngine.js";
 import { buildBoardMeetingPayload, regenerateMandateFocus, signMandate } from "./boardMandateMeeting.js";
@@ -30,6 +31,8 @@ const TEAM = {
   id: TEAM_ID, name: "Hold", division: 2, balance: 500_000, sponsor_income: 240_000,
   team_dna_key: null, is_ai: false, is_bank: false, is_frozen: false,
 };
+
+const STANDING = { team_id: TEAM_ID, season_id: "s6", division: 2, rank_in_division: 4 };
 
 const CLIMBER = { stat_fl: 62, stat_bj: 80, stat_kb: 76, stat_bk: 68, stat_tt: 80, stat_bro: 55, stat_sp: 55, stat_acc: 58, stat_udh: 72, stat_mod: 76, stat_res: 78, stat_ftr: 64 };
 const SPRINTER = { stat_fl: 72, stat_bj: 55, stat_kb: 60, stat_bk: 64, stat_tt: 58, stat_bro: 60, stat_sp: 80, stat_acc: 78, stat_udh: 62, stat_mod: 62, stat_res: 68, stat_ftr: 60 };
@@ -48,7 +51,7 @@ const RIDERS = [...Array(7).fill(CLIMBER), ...Array(3).fill(SPRINTER)].map((stat
   };
 });
 
-function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true }) {
+function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true, goals = [], confidence = 60, riderError = null }) {
   /** @type {Record<string, any[]>} */
   const tables = {
     app_config: [
@@ -56,11 +59,12 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true }) {
       ...(abilitiesFlag === undefined ? [] : [{ key: BOARD_PROFILE_ABILITIES_FLAG_KEY, value: abilitiesFlag }]),
     ],
     teams: [TEAM],
+    season_standings: [STANDING],
     seasons: [{ id: "s6", number: 6, status: "active" }],
     team_board_members: [{ team_id: TEAM_ID, archetype_key: "pragmatikeren", selection_kind: "identity", alignment_score: 90, is_chairman: true }],
-    board_relations: withMandate ? [{ id: "rel1", team_id: TEAM_ID, confidence: 60, category_scores: {} }] : [],
+    board_relations: withMandate ? [{ id: "rel1", team_id: TEAM_ID, confidence, category_scores: {} }] : [],
     board_mandates: withMandate ? [{
-      id: "m1", team_id: TEAM_ID, season_id: "s6", season_number: 6, status: "proposed", focus, goals: [],
+      id: "m1", team_id: TEAM_ID, season_id: "s6", season_number: 6, status: "proposed", focus, goals,
       adjustments_allowed: 2, adjustments_used: 0, request_used: false, source: {}, proposed_at: "2026-12-20T00:00:00Z",
     }] : [],
     board_vision_milestones: withMandate ? [{
@@ -83,7 +87,11 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true }) {
         riderRows.push(rows);
         return rows;
       }
-      return (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+      const rows = (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+      if (table !== "teams" || select === "*") return rows;
+      // Kun de kolonner, forespørgslen beder om, som i drift (årsmødet henter ikke division).
+      const columns = select.split(",").map((c) => c.trim());
+      return rows.map((r) => Object.fromEntries(columns.map((c) => [c, r[c] ?? null])));
     };
     const chain = {
       eq(col, value) { if (table !== "riders") filters.push((r) => r[col] === value); return chain; },
@@ -93,7 +101,11 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true }) {
       range: async (from, to) => ({ data: result().slice(from, to + 1), error: null }),
       maybeSingle: async () => ({ data: result()[0] ?? null, error: null }),
       single: async () => ({ data: result()[0] ?? null, error: null }),
-      then: (resolve) => { const data = result(); resolve({ data, count: data.length, error: null }); },
+      then: (resolve) => {
+        if (table === "riders" && riderError) { riderSelects.push(select); resolve({ data: null, error: riderError }); return; }
+        const data = result();
+        resolve({ data, count: data.length, error: null });
+      },
     };
     return chain;
   }
@@ -132,7 +144,7 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true }) {
 }
 
 const typeOf = (riders) => {
-  const p = deriveTeamIdentityProfile({ team: TEAM, riders });
+  const p = deriveTeamIdentityProfile({ team: TEAM, riders, standing: STANDING });
   return [p.primary_specialization, p.secondary_specialization];
 };
 const goalsOf = (goals) => goals.map((g) => [g.type, g.target]);
@@ -188,7 +200,7 @@ test("slukket: årsmødet og holddannelsen spørger præcis som før", async () 
 /** Målene, som sæsonskiftet ville sætte dem for samme hold og fokus. */
 async function seasonEndGoals(abilitiesFlag, focus, planType = "1yr") {
   const [team] = await loadHumanSeasonEndTeams(makeClient({ abilitiesFlag }));
-  return goalsOf(generateBoardGoals({ focus, planType, team, riders: team.riders, standing: null }));
+  return goalsOf(generateBoardGoals({ focus, planType, team, riders: team.riders, standing: STANDING }));
 }
 
 test("prøveholdets mål afhænger af holdtypen (ellers beviser prøverne nedenfor intet)", async () => {
@@ -211,10 +223,70 @@ for (const flag of ["on", "off"]) {
   });
 }
 
+// ── Anmodninger på årsmødet ────────────────────────────────────────────────
+
+const REQUESTS = ["lower_results_pressure", "more_youth_focus", "more_results_focus", "ease_identity_requirements"];
+
+/** Svaret, som bestyrelsens side (POST /board/request) giver på samme anmodning. */
+async function pageRequest(abilitiesFlag, requestType, { goals, confidence }) {
+  const client = makeClient({ abilitiesFlag });
+  // pagination-safe: prøvens egen kopi i hukommelsen med 10 ryttere, ikke PostgREST.
+  const { data: riders } = await client.from("riders").select(await resolveBoardIdentityRiderSelect(client));
+  const team = { ...TEAM, riders };
+  const board = { current_goals: goals, satisfaction: confidence, plan_type: "1yr", focus: "balanced", negotiation_status: "completed", major_pivot_used_at: null };
+  const context = { team, standing: STANDING, requestUsedThisSeason: false, reputationEnabled: false };
+  return {
+    outcome: resolveBoardRequest({ board, requestType, team, standing: STANDING, context }),
+    options: buildBoardRequestOptions({ board, context }).map((o) => [o.type, o.disabled, o.disabled_reason_key]),
+  };
+}
+
+async function meetingRequest(abilitiesFlag, requestType, { goals, confidence }) {
+  const client = makeClient({ abilitiesFlag, goals, confidence });
+  const { request } = await buildBoardMeetingPayload({ supabase: client, teamId: TEAM_ID });
+  await signMandate(client, { teamId: TEAM_ID, mandateId: "m1", request: { type: requestType } });
+  return { goals: client.tables.board_mandates[0].goals, options: request.options.map((o) => [o.type, o.disabled, o.disabled_reason_key]) };
+}
+
+for (const confidence of [40, 60]) {
+  test(`tændt: anmodninger på årsmødet får samme svar som på bestyrelsens side (tillid ${confidence})`, async () => {
+    const goals = generateBoardGoals({ focus: "balanced", planType: "1yr", team: TEAM, riders: [], standing: STANDING });
+    for (const type of REQUESTS) {
+      const input = { goals, confidence };
+      const page = await pageRequest("on", type, input);
+      const meeting = await meetingRequest("on", type, input);
+      assert.deepEqual(meeting.options, page.options, `valgmuligheder, ${type}`);
+      const expected = page.outcome.outcome === "rejected" ? goals : page.outcome.updated_board.current_goals;
+      assert.deepEqual(goalsOf(meeting.goals), goalsOf(expected), type);
+    }
+  });
+}
+
+test("slukket: anmodninger på årsmødet regnes som før, uden rytterne på holdet", async () => {
+  const goals = generateBoardGoals({ focus: "balanced", planType: "1yr", team: TEAM, riders: [], standing: STANDING });
+  const { riders: _none, ...bare } = TEAM;
+  const context = { team: bare, standing: STANDING, requestUsedThisSeason: false, reputationEnabled: false };
+  const board = { current_goals: goals, satisfaction: 60, plan_type: "1yr", focus: "balanced", negotiation_status: "completed", major_pivot_used_at: null };
+  for (const type of REQUESTS) {
+    const before = resolveBoardRequest({ board, requestType: type, team: bare, standing: STANDING, context });
+    const meeting = await meetingRequest("off", type, { goals, confidence: 60 });
+    assert.deepEqual(goalsOf(meeting.goals), goalsOf(before.outcome === "rejected" ? goals : before.updated_board.current_goals), type);
+  }
+});
+
+test("tændt: kan rytterne ikke hentes, gemmes intet nyt mål", async () => {
+  const client = makeClient({ abilitiesFlag: "on", riderError: { message: "timeout" } });
+  await assert.rejects(regenerateMandateFocus(client, { teamId: TEAM_ID, focus: "star_signing" }), /riders lookup failed/);
+  assert.equal(client.tables.board_mandates[0].focus, "balanced");
+  assert.deepEqual(client.tables.board_mandates[0].goals, []);
+});
+
 test("vagt: ingen bestyrelseskode henter ryttere med select(\"*\") uden om kontakten", () => {
   const dir = new URL("./", import.meta.url);
   const files = readdirSync(dir).filter((f) => /^(board|teamProfile|economyEngine)/.test(f) && /\.(js|ts)$/.test(f) && !/\.test\./.test(f));
   assert.ok(files.length > 10);
-  const offenders = files.filter((f) => /from\(\s*["']riders["']\s*\)\s*\.select\(\s*["']\*["']/.test(readFileSync(new URL(f, dir), "utf8")));
+  const plainStar = /from\(\s*["'`]riders["'`]\s*\)(?:\s|\/\/.*)*\.select\(\s*(?:\)|["'`]\s*\*)/;
+  for (const sample of ['from("riders").select("*")', "from('riders')\n  // note\n  .select(`*, team:teams(id)`)", 'from("riders").select()']) assert.match(sample, plainStar);
+  const offenders = files.filter((f) => plainStar.test(readFileSync(new URL(f, dir), "utf8")));
   assert.deepEqual(offenders, []);
 });
