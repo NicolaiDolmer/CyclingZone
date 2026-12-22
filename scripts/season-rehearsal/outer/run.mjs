@@ -6,7 +6,7 @@
 // runner that is deleted and never shown.
 import { spawnSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { formatLine, isValidResult, MAX_COUNT } from './report.mjs';
@@ -63,6 +63,9 @@ export function pendingMigrations(files, applied) {
     .filter((name) => !done.has(name)).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
 }
 
+/** inner/clock.mjs answers this when the clock follows but a timeout does not. */
+const CLOCK_FOLLOWS = 3;
+
 const TIMED = /^(T\d\d|J0[4-9])$/;
 /**
  * What one step may show: each known number once, and seconds only where time is the answer.
@@ -103,7 +106,7 @@ class Rehearsal {
     this.user = `${process.getuid()}:${process.getgid()}`;
     this.secret = randomBytes(48).toString('hex');
     this.key = localServiceKey(this.secret);
-    this.faketime = false;
+    this.movedClock = false;
     this.failed = 0;
     this.rawPath = raw;
     this.dumpMounted = Boolean(dump);
@@ -146,6 +149,12 @@ class Rehearsal {
   setOffset(seconds) {
     this.offset = Math.round(seconds);
     writeFileSync(path.join(this.dirs.clock, 'offset'), `${this.offset < 0 ? '-' : '+'}${Math.abs(this.offset)}\n`);
+    // The same number for clock.c, which has the file mapped: written in place, never replaced.
+    const seconds64 = Buffer.alloc(8);
+    seconds64.writeBigInt64LE(BigInt(this.offset));
+    const file = openSync(path.join(this.dirs.clock, 'seconds'), constants.O_WRONLY | constants.O_CREAT, 0o644);
+    writeSync(file, seconds64, 0, 8, 0);
+    closeSync(file);
   }
 
   stop() {
@@ -155,8 +164,7 @@ class Rehearsal {
   }
 
   startDatabase() {
-    const clock = this.faketime ? ['LD_PRELOAD=/usr/local/lib/rehearsal-clock.so', 'FAKETIME_TIMESTAMP_FILE=/clock/offset',
-      'FAKETIME_CACHE_DURATION=1', 'FAKETIME_DONT_FAKE_MONOTONIC=1', 'DONT_FAKE_MONOTONIC=1', 'NO_FAKE_STAT=1'].flatMap((value) => ['--env', value]) : [];
+    const clock = this.movedClock ? ['--env', 'LD_PRELOAD=/usr/local/lib/rehearsal-clock.so'] : [];
     const settings = { listen_addresses: '127.0.0.1', port: 5432, max_connections: 160, shared_buffers: '2GB', effective_cache_size: '6GB',
       work_mem: '12MB', maintenance_work_mem: '512MB', random_page_cost: '1.1', jit: 'off', max_parallel_workers_per_gather: 1,
       fsync: 'off', full_page_writes: 'off', max_wal_size: '4GB', timezone: 'UTC', log_statement: 'none',
@@ -326,17 +334,21 @@ class Rehearsal {
   /** Moves the database's clock too, if the image allows it. Otherwise the case runs without, and says so. */
   proveClock(step) {
     this.stop();
-    this.faketime = true;
-    let moved = false;
-    try { this.start(); moved = this.innerNode({ script: 'clock.mjs', timeoutS: 120 }) === 0; } catch { /* falls back below */ }
+    this.movedClock = true;
+    let answer = null; // null: the database would not start with the moved clock
+    try { this.start(); answer = this.innerNode({ script: 'clock.mjs', timeoutS: 120 }); } catch { /* falls back below */ }
+    const moved = answer === 0;
     if (!moved) {
       const file = path.join(this.dirs.out, 'results.jsonl'); // why it failed is not a breach
       if (lstatSync(file, { throwIfNoEntry: false })) rmSync(file);
       try { this.stop(); } catch { this.docker(['rm', '--force', NAMES.pg]); }
-      this.faketime = false;
+      this.movedClock = false;
       this.start();
     }
-    this.report({ check: step.check, verdict: moved ? 'pass' : 'skip', violations: 0, seconds: 0 });
+    // The parts tell why when the whole is not tried: it starts, it follows, and a statement is still stopped in time.
+    for (const [check, ok] of [['U02', answer !== null], ['U03', moved || answer === CLOCK_FOLLOWS], [step.check, moved]]) {
+      this.report({ check, verdict: ok ? 'pass' : 'skip', violations: 0, seconds: 0 });
+    }
     return null;
   }
 

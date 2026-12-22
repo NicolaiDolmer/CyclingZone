@@ -48,6 +48,7 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 | `P01` | Plads nok på disken |
 | `V01`-`V03` | Indlæst uden fejl: tabeller og data; nøgler og regler; stikprøve af indhold og anonymisering |
 | `U01` | Databasens ur følger det flyttede ur. "Ikke prøvet" = kun spillets ur er flyttet |
+| `U02`, `U03` | Databasen kan starte med det flyttede ur; uret følger med. Er begge bestået, men `U01` ikke, er det tidsgrænserne, der ikke virker |
 | `L01`-`L05`, `R01`-`R04` | Kun `P0`. Værktøjet: 1.000 rækker pr. svar, 60 sekunders grænse, net afvist, hårdt stop, frisk kopi. Lækprøven: falske værdier afvist, råbt i den rå log, ikke i den offentlige, ingen databaselog |
 | `R05` | De plantede brud, som kontrollerne ikke opdagede |
 | `S01`-`S11` | Hvad stoppede et trin: net, tidsgrænse, lås, dublet, anden databaseregel, SQL-fejl, bevidst afvisning, API, manglende fil, kodefejl, andet |
