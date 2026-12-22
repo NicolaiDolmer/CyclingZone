@@ -3,6 +3,7 @@ import { useTranslation, Trans } from "react-i18next";
 import { Button } from "../../components/ui";
 import { formatNumber } from "../../lib/intl";
 import { getBoardGoalLabel } from "../../lib/boardGoalLabel";
+import { resolveApiError } from "../../lib/apiError.js";
 import { formatShortDate } from "./boardroomFormat";
 import { postBonusOfferAction } from "../../components/board/bonusOfferApi.js";
 
@@ -34,20 +35,30 @@ export function resolveBonusGoalLabel(t, extraGoal) {
 }
 
 /**
+ * #9702 · Aarsagen, naar serveren kender den (fx at tilbuddets saeson er slut);
+ * ellers den generelle linje. Uden errorCode vises svaret aldrig raat, for de
+ * aeldre svar er kun paa dansk.
+ */
+export function resolveBonusOfferError(t, data) {
+  const fallback = t("boardroom.bonusOffer.actionFailed");
+  return data?.errorCode ? resolveApiError({ errorCode: data.errorCode }, t, fallback) : fallback;
+}
+
+/**
  * Delt accept/afslag-tilstand. `onResolved` skal genhente Boardroom-payloaden,
  * saa striben forsvinder (afslag) eller skifter til kvitterings-linjen (accept).
  */
 function useBonusOfferActions({ offer, onResolved }) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(null);
 
   async function run(action) {
     if (!offer?.id || busy) return;
     setBusy(true);
-    setFailed(false);
-    const { ok } = await postBonusOfferAction(action, offer.id);
+    setFailed(null);
+    const { ok, data } = await postBonusOfferAction(action, offer.id);
     if (!ok) {
-      setFailed(true);
+      setFailed({ errorCode: data?.errorCode ?? null });
       setBusy(false);
       return;
     }
@@ -92,7 +103,7 @@ export function BonusOfferStripe({ offer, onResolved }) {
         </p>
         <OfferActions busy={busy} onAccept={accept} onDecline={decline} t={t} />
       </div>
-      {failed && <p className="mt-2 text-2xs text-cz-danger">{t("boardroom.bonusOffer.actionFailed")}</p>}
+      {failed && <p role="alert" className="mt-2 text-2xs text-cz-danger">{resolveBonusOfferError(t, failed)}</p>}
     </div>
   );
 }
@@ -127,7 +138,7 @@ export function BonusOfferBlock({ offer, seasonNumber, onResolved }) {
       <div className="mt-3">
         <OfferActions busy={busy} onAccept={accept} onDecline={decline} t={t} />
       </div>
-      {failed && <p className="mt-2 text-2xs text-cz-danger">{t("boardroom.bonusOffer.actionFailed")}</p>}
+      {failed && <p role="alert" className="mt-2 text-2xs text-cz-danger">{resolveBonusOfferError(t, failed)}</p>}
     </div>
   );
 }

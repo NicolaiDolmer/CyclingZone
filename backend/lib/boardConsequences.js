@@ -795,6 +795,39 @@ export async function loadActiveBonusOffer({ supabase, teamId, offerId }) {
 }
 
 /**
+ * #9702 · Er den sæson, tilbuddet gjaldt, allerede dømt? Enten er sæsonen lukket,
+ * eller også har sæsonslut kørt for holdet (der findes et plan-snapshot for
+ * sæsonen); sæsonen kan stå som aktiv et stykke tid efter sin egen dom.
+ *
+ * Et tilbud uden stempel er givet ved sæsonslut og gælder den næste sæson, som
+ * endnu ikke er dømt (stampUnscopedBonusOffers).
+ *
+ * Kaster ved en fejlet læsning: kalderen skal til at udbetale penge.
+ */
+export async function isBonusOfferSeasonJudged({ supabase, teamId, offer }) {
+  ensureSupabase(supabase);
+  const seasonId = offer?.expires_at_season_id;
+  if (!seasonId) return false;
+
+  const { data: season, error: seasonError } = await supabase
+    .from("seasons")
+    .select("id, status")
+    .eq("id", seasonId)
+    .maybeSingle();
+  if (seasonError) throw new Error(`Could not load the bonus offer's season: ${seasonError.message}`);
+  if (season?.status === "completed") return true;
+
+  const { data: snapshots, error: snapshotError } = await supabase
+    .from("board_plan_snapshots")
+    .select("board_id")
+    .eq("team_id", teamId)
+    .eq("season_id", seasonId)
+    .limit(1);
+  if (snapshotError) throw new Error(`Could not check the bonus offer's season verdict: ${snapshotError.message}`);
+  return (snapshots || []).length > 0;
+}
+
+/**
  * Flipper tilbuddet til 'accepted' — kald KUN efter krediteringen er bekræftet
  * (eller bevidst sprunget over i board test-mode). Betinget på
  * `.eq("status", "active")` så et samtidigt dobbelt-accept (dobbeltklik/retry)

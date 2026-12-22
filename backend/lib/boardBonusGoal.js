@@ -436,5 +436,63 @@ export async function applyAcceptedBonusGoal({
     mandate = await appendBonusGoalToActiveMandate({ supabase, teamId, goal, offerId });
   }
 
+  // #9702 · Blev årsmødet underskrevet, mens målet blev lagt på den ventende
+  // plan, kan underskriften have skrevet planen uden målet. Mandatet har det da
+  // allerede (ovenfor); her kommer det tilbage på planen. Ellers sker intet.
+  if (oneYrBoard?.negotiation_status === "pending") {
+    await appendBonusGoalToBoardProfile({ supabase, teamId, goal, offerId });
+  }
+
   return { goal, profile, mandate };
+}
+
+/**
+ * #9702 · De accepterede bonusmål på holdets 1-årsplan, som gælder `seasonNumber`.
+ * Årsmødets underskrift lægger dem på mandatet, så et mål, der tæller i
+ * bestyrelsens dom, også står på listen. Mål uden sæson-stempel (før #8118)
+ * tæller stadig i dommen og er derfor med; et mål for en anden sæson er ikke.
+ */
+export async function loadPlanBonusGoals({ supabase, teamId, seasonNumber = null } = {}) {
+  ensureSupabase(supabase);
+  const { data, error } = await supabase
+    .from("board_profiles")
+    .select("id, current_goals")
+    .eq("team_id", teamId)
+    .eq("plan_type", "1yr")
+    .maybeSingle();
+  if (error) throw new Error(`board_profiles bonus goal lookup failed: ${error.message}`);
+  return bonusGoalsForSeason(data?.current_goals, seasonNumber);
+}
+
+function bonusGoalsForSeason(rawGoals, seasonNumber) {
+  const goals = typeof rawGoals === "string" && rawGoals.trim() ? JSON.parse(rawGoals) : rawGoals;
+  if (!Array.isArray(goals)) return [];
+  return goals.filter((goal) => goal?.source === "bonus_offer"
+    && (goal.season_number == null || seasonNumber == null || Number(goal.season_number) === Number(seasonNumber)));
+}
+
+/**
+ * #9702 · Sidste skridt i årsmødets underskrift: planen (det, der dømmes) og
+ * mandatet (det, spilleren ser) skal bære de samme bonusmål, også når et tilbud
+ * blev accepteret, mens underskriften kørte. Begge skrivninger er idempotente på
+ * tilbuddets id, så intet sker, når de allerede er ens.
+ */
+export async function alignSignedBonusGoals({ supabase, teamId, mandateId, seasonNumber } = {}) {
+  ensureSupabase(supabase);
+  const planGoals = await loadPlanBonusGoals({ supabase, teamId, seasonNumber });
+  const { data: mandate, error } = await supabase
+    .from("board_mandates")
+    .select("id, goals")
+    .eq("id", mandateId)
+    .maybeSingle();
+  if (error) throw new Error(`board_mandates bonus goal lookup failed: ${error.message}`);
+  const mandateGoals = bonusGoalsForSeason(mandate?.goals, seasonNumber);
+
+  const missingFrom = (list) => (goal) => !hasBonusGoalForOffer(list, { offerId: goal.bonus_offer_id, extraGoal: goal });
+  for (const goal of planGoals.filter(missingFrom(mandateGoals))) {
+    await appendBonusGoalToActiveMandate({ supabase, teamId, goal, offerId: goal.bonus_offer_id });
+  }
+  for (const goal of mandateGoals.filter(missingFrom(planGoals))) {
+    await appendBonusGoalToBoardProfile({ supabase, teamId, goal, offerId: goal.bonus_offer_id });
+  }
 }

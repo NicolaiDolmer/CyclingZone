@@ -500,7 +500,7 @@ import {
 // #4856 · Et accepteret bonustilbuds ekstra-mål skrives BÅDE til
 // board_profiles.current_goals (gammel model) og board_mandates.goals (det
 // Boardroom læser). Se modul-headeren i boardBonusGoal.js.
-import { applyAcceptedBonusGoal } from "../lib/boardBonusGoal.js";
+import { acceptBonusOffer } from "../lib/boardBonusOfferAccept.js";
 // #1237 · nettostilling-hjælpere (activeDebt/wageBillPerSeason) til no_outstanding_debt
 // (scoreFinanceHealthGoal, boardUtils.js) — /board/status + /board/request.
 import { sumActiveLoanDebt, sumRiderSalaries } from "../lib/boardUtils.js";
@@ -514,8 +514,6 @@ import {
   getTransferCancelIssue,
 } from "../lib/transferExecution.js";
 import {
-  loadActiveBonusOffer,
-  finalizeBonusOfferAccept,
   assertSalaryIncreaseAllowed,
   assertSigningAllowed,
   declineBonusOffer,
@@ -18545,103 +18543,25 @@ router.post("/board/meeting/sign", requireAuth, boardWriteLimiter, async (req, r
 // Accept: krediterer 200K + tilføjer ekstra-mål til 1yr-board's current_goals.
 // Decline: markerer row 'declined' uden side-effects.
 //
-// #3578: accept-flowet er bevidst i DENNE rækkefølge — load (read-only) →
-// kreditér → flip status til 'accepted'. Den gamle version flippede status
-// FØR krediteringen; fejlede krediteringen var tilbuddet allerede brændt
-// (væk fra UI, ingen penge, og status='active'-kravet gjorde retry umuligt,
-// 404). Med kreditering først forbliver et tilbud 'active' (retry-bart) hvis
-// krediteringen fejler. idempotency_key på finance-transaktionen + den
-// status='active'-betingede flip gør et samtidigt dobbeltklik/retry sikkert:
-// anden kreditering rammer 23505 på idempotency_key → skipped (allerede
-// betalt), og anden status-flip rammer 0 rækker → already_resolved (no-op).
+// #9702 · Selve forløbet (kontrol af sæsonen, kreditering, status og mål, i den
+// rækkefølge #3578 kræver) bor i boardBonusOfferAccept.js, så det kan prøves mod
+// en ægte database. Er tilbuddets sæson dømt, afvises det uden udbetaling.
 router.post("/board/bonus-offer/accept", requireAuth, boardWriteLimiter, async (req, res) => {
   try {
     if (!req.team?.id) return res.status(404).json({ error: "No team" });
     const { offer_id } = req.body || {};
     if (!offer_id) return res.status(400).json({ error: "offer_id is required", errorCode: "offer_id_required" });
 
-    const loaded = await loadActiveBonusOffer({ supabase, teamId: req.team.id, offerId: offer_id });
-    if (!loaded.ok) {
-      return res.status(404).json({ error: "Tilbud ikke fundet eller allerede behandlet" });
-    }
-
-    // #805 · Board test-mode: tilbuddet markeres accepteret + ekstra-mål tilføjes
-    // (UI-flowet bevares), men ingen rigtige penge krediteres → ingen
-    // BOARD_BONUS_ACCEPTED finance_transactions-row i test-perioden.
-    const boardTestMode = await isBoardTestModeActive(supabase);
-
-    // Krediter holdets balance via samme finance-kontrakt som sponsor (type='bonus').
-    if (!boardTestMode) {
-      const { data: team } = await supabase.from("teams").select("balance").eq("id", req.team.id).single();
-      if (team) {
-        const { data: activeSeason } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
-        try {
-          // Slice 07c: balance + finance_transactions atomic via RPC.
-          // 07d Fase B: api-actor — manager accepterer bonus-tilbud.
-          // allowDuplicate: idempotency_key gør et retry efter net-fejl/dobbeltklik
-          // sikkert — anden INSERT rammer 23505 og skippes i stedet for at fejle.
-          await incrementBalanceWithAudit(supabase, {
-            teamId: req.team.id,
-            delta: loaded.bonus_amount,
-            payload: {
-              type: "bonus",
-              amount: loaded.bonus_amount,
-              description: `Bestyrelsens bonus-tilbud accepteret (mod ekstra-mål: ${loaded.extra_goal.label})`,
-              season_id: activeSeason?.id ?? null,
-              actor_type: FINANCE_ACTOR_TYPE.API,
-              actor_id: req.user.id,
-              source_path: "api.board.bonusOffer.accept",
-              reason_code: FINANCE_REASON.BOARD_BONUS_ACCEPTED,
-              related_entity_type: FINANCE_RELATED_ENTITY.SEASON,
-              related_entity_id: activeSeason?.id ?? null,
-              idempotency_key: `board_bonus_offer:${loaded.offer.id}`,
-            },
-          }, { allowDuplicate: true });
-        } catch (creditError) {
-          // #3578: krediteringen fejlede — status flippes IKKE, så tilbuddet
-          // forbliver 'active' og kan forsøges igen i stedet for at gå tabt.
-          captureException(creditError);
-          return res.status(500).json({
-            error: "Could not credit the bonus. The offer was not changed, please try again.",
-            errorCode: "board_bonus_credit_failed",
-          });
-        }
-      }
-    }
-
-    // Kreditering bekræftet (eller sprunget over i test-mode) — flip status nu.
-    await finalizeBonusOfferAccept({ supabase, offerId: loaded.offer.id });
-
-    // Tilføj ekstra-målet BEGGE steder: `board_profiles.current_goals` (den
-    // gamle model, stadig sandheden for penge/satisfaction) OG holdets aktive
-    // `board_mandates.goals` (det Boardroom-siden læser, #4856). Selve
-    // baseline-mekanikken (#3574) og de to skrivninger bor nu i
-    // `boardBonusGoal.js` — se modul-headeren dér for hvorfor det er en
-    // dobbelt-skrivning og ikke en flytning.
-    //
-    // Best-effort som før: pengene + status er den atomiske kerne af
-    // #3578-fixet; fejler dette, captures vi til Sentry men lader svaret
-    // forblive success, så en sekundær fejl her ikke gør en allerede-krediteret
-    // bonus umulig at genforsøge (offer'et er nu 'accepted', et retry ville 404'e).
-    if (loaded.source_board_id) {
-      try {
-        await applyAcceptedBonusGoal({
-          supabase,
-          teamId: req.team.id,
-          offerId: loaded.offer.id,
-          extraGoal: loaded.extra_goal,
-        });
-      } catch (goalError) {
-        captureException(goalError);
-      }
-    }
-
-    res.json({
-      success: true,
-      bonus_amount: boardTestMode ? 0 : loaded.bonus_amount,
-      extra_goal: loaded.extra_goal,
-      test_mode: boardTestMode,
+    const result = await acceptBonusOffer({
+      supabase,
+      teamId: req.team.id,
+      offerId: offer_id,
+      actorId: req.user.id,
+      // #805 · Board test-mode: UI-flowet bevares, men ingen rigtige penge.
+      boardTestMode: await isBoardTestModeActive(supabase),
     });
+    if (!result.ok) return res.status(result.status).json(result.body);
+    res.json(result.body);
   } catch (e) {
     captureApiRouteError(e, req);
     res.status(500).json({ error: e.message });
