@@ -774,7 +774,7 @@ features:
 
   - id: auctions-across-season-change
     area: market
-    title_en: Auctions run across the season change
+    title_en: Auctions across season change
     title_da: Auktioner kører hen over sæsonskiftet
     state: building
     flag: auctions_cross_season_8875
@@ -783,7 +783,7 @@ features:
     verified: 2026-12-22
     decision: ejer-beslutning
     decide_by: 2026-12-26
-    note: "Kontakt auctions_cross_season_8875 (raekken findes ikke = slukket). Foer taending: proeve paa kopi af drift, ejerens ja til tekster og taending."
+    note: "Slukket."
 
   - id: settle-race-session-after-stage
     area: training
