@@ -221,6 +221,9 @@ export const STAGE_FLAGS = Object.freeze([
   // #8799: selektion på kuperet og mellembjerg (#7645) + afslutninger på kuperet og bølget (#8189), kun s5_profiles_v3
   // og kun løb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (hillySelection8799Flag.js). Ejer-only flip.
   { key: "hilly_selection_8799", area: "race-engine", label: "Kuperet — selektion og afslutninger (S6)" },
+  // #6912: et hold holder afstanden til et ufarligt udbrud paa bjerg, kaptajnens sidste hjaelper spares, og jagten vurderes.
+  // Kun s5_profiles_v3 og kun loeb der ikke er startet. Seedet off; kun "on" taender; "stop" er noedstop (breakawayHold6912Flag.js). Ejer-only flip.
+  { key: "breakaway_hold_6912", area: "race-engine", label: "Bjergetaper — ét hold holder afstanden til udbruddet" },
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },

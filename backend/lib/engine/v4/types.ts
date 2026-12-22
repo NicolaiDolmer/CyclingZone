@@ -250,6 +250,9 @@ export type StageInput = {
   day_form_6649?: true | null;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): forspringskurven (mechanics/breakawayCurve6912.ts). Udeladt = som foer.
   breakaway_curve_6912?: true | null;
+  // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): udbrudsreglerne paa bjerg (mechanics/breakawayHold6912.ts).
+  // Broen saetter kun true; delene hver for sig er kun til proever og maalinger. Udeladt = som foer.
+  breakaway_hold_6912?: true | import("./mechanics/breakawayHold6912.ts").HoldParts6912 | null;
   // #7730 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): jagt-gulvets maal afgoeres af de hold der jager (mechanics/chaseGroup.ts). Udeladt = som foer.
   team_chase_7730?: true | null;
   // #7855 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): troejejagten i etapeplanen (Hent point / Hent bjergpoint,
@@ -351,6 +354,9 @@ export type KnownTimelineEventType =
   // #7730 (ADDITIV, KUN kontakten team_chase_7730): jagten naaede ikke hullet ned i tide, og hvorfor.
   // params: { group_id, reason, team_ids }. Kun arter og hold, aldrig tal (fog-gate #1791).
   | "breakaway_chase_short"
+  // #6912 (ADDITIV, KUN kontakten breakaway_hold_6912): et hold holder afstanden til et ufarligt udbrud
+  // (mechanics/breakawayHold6912.ts, HoldEventParams6912).
+  | "breakaway_hold_6912"
   // #6641/#7280 (ADDITIV, alt ud-pakken, KUN s5_profiles_v3): params { rider_id }.
   | "all_out_gain"
   | "all_out_cracked";
@@ -697,6 +703,8 @@ export type RiderState = {
 };
 
 export type EngineState = {
+  /** #6912 (KUN kontakten breakaway_hold_6912): hvem der holder afstanden, og hvem der er brugt. Udeladt = som foer. */
+  breakaway_hold_6912?: import("./mechanics/breakawayHold6912.ts").HoldState6912;
   /** #7236 (KUN kontakten queen_stage_gap_7236): topgabets loft greb paa denne etape. Udeladt = som foer. */
   queen_cap_7236?: true;
   /** #7645 (KUN kontakten hilly_selection_8799): km hver hjaelper har foert jagt eller forsvar i dalen. Udeladt = som foer. */
@@ -860,6 +868,8 @@ export type SegmentHookContext = {
   dayForm6649?: true;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_curve_6912): forspringskurven. Udeladt = som foer.
   breakawayCurve6912?: true;
+  // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_hold_6912 paa bjerg): udbrudsreglerne. Udeladt = som foer.
+  breakawayHold6912?: import("./mechanics/breakawayHold6912.ts").HoldParts6912;
   // #7730 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.team_chase_7730): jagten afgoeres af de hold der jager. Udeladt = som foer.
   teamChase7730?: true;
   // #8189 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.hilly_selection_8799): flad spurt paa kuperet/boelget efter dagens haardhed. Udeladt = som foer.

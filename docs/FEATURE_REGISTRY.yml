@@ -246,6 +246,19 @@ features:
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
+  - id: race-breakaway-hold-6912
+    area: race-engine
+    title_en: Mountain stages - one team holds the distance to a harmless breakaway
+    title_da: Bjergetaper - ét hold holder afstanden til et ufarligt udbrud
+    state: building
+    flag: breakaway_hold_6912
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 6912
+    verified: 2026-12-22
+    note: "Trin 1-6 bygget, slukket. Løbsfilm, tekster og managerens knap (trin 7) mangler."
+    decision: goer-faerdigt
+    decide_by: 2027-01-05
+
   - id: race-team-class-per-stage-9357
     area: race-engine
     title_en: Team classification from the three best times on each stage

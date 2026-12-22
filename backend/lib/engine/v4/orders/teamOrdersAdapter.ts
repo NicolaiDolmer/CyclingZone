@@ -79,6 +79,7 @@ import { isOfficialTimesV3OrLater, isOfficialTimesV5OrLater, isS5ProfilesV3OrLat
 import { CO_CAPTAIN_ROLE, aiCoCaptainId } from "../mechanics/sharedCaptain.ts";
 import { compareIds } from "../../../compareIds.ts";
 import { stagePlanOrderFromRow } from "../../../stagePlanEngine.ts"; // #7003
+import { OWN_STANCE_6912_PARAM, breakawayHold6912Profile } from "../mechanics/breakawayHold6912.ts"; // #6912
 
 export type { BreakawayStance, TeamTacticsOrder };
 
@@ -88,6 +89,8 @@ export type TeamOrderRow = {
   stage_number: number;
   breakaway_stance?: string | null;
   riders?: unknown;
+  /** #6912 (VALGFRIT, laeses kun med kontakten): trykkede manageren selv paa holdets stance? Se ownStance6912. */
+  stance_chosen_by_manager?: boolean | null;
 };
 
 /**
@@ -119,6 +122,8 @@ export type StageOrderContext = {
   points_leader_rider_id?: string | null;
   /** #6937 B1 (VALGFRIT, KUN s5_profiles_v3): bjergjaegerne foer etapen, videre til M14. */
   kom_hunter_rider_ids?: readonly string[] | null;
+  /** #6912 (VALGFRIT, KUN s5_profiles_v3 + kontakten breakaway_hold_6912): marker managerens eget valg paa bjerg. */
+  breakaway_hold_6912?: true;
 };
 
 export type StageOrderPlan = {
@@ -173,6 +178,16 @@ export function rowToStageOverlay(row: TeamOrderRow): StageOverlay {
 export function teamOrderFor(teamId: string, roster: readonly RosterEntry[], row?: TeamOrderRow): TeamTacticsOrder {
   const base = defaultTeamOrderForRoster(teamId, roster);
   return row ? applyStageOverlayToOrder(base, rowToStageOverlay(row)) : base;
+}
+
+/**
+ * #6912: er raekkens stance managerens eget valg? Feltet svarer selv, naar det er sat. Raekker fra
+ * foer feltet: Jag og Lad gaa er et valg, for de kan kun komme fra et tryk; Neutral blev gemt
+ * automatisk sammen med en rytter og er derfor ukendt.
+ */
+export function ownStance6912(row: TeamOrderRow): boolean {
+  if (typeof row.stance_chosen_by_manager === "boolean") return row.stance_chosen_by_manager;
+  return row.breakaway_stance === "chase" || row.breakaway_stance === "let_go";
 }
 
 /** Pak T3-formen ind i types.ts's aabne TeamOrder-konvolut (kind + params). */
@@ -372,11 +387,16 @@ export function buildStageOrderPlan(args: {
     // #6462: toget er kun standard paa en flad etape; manageren gemte valg (overlayet) vinder.
     const base = trainByDefault ? roleBase : withoutDefaultTrain(roleBase);
     const row = byTeam.get(teamId);
-    const order = row ? applyStageOverlayToOrder(base, rowToStageOverlay(row)) : base;
+    // #6912 (KUN kontakten paa bjerg): en stance manageren udtrykkeligt IKKE har valgt, viger for
+    // holdets standard; en ukendt gemt neutral bliver staaende, saa en ordre aldrig overtraedes.
+    const hold6912 = context?.breakaway_hold_6912 === true && breakawayHold6912Profile(context.route.profile_type);
+    const overlay = row ? rowToStageOverlay(row) : null;
+    const order = overlay ? applyStageOverlayToOrder(base, hold6912 && row!.stance_chosen_by_manager === false ? { ...overlay, breakaway_stance: undefined } : overlay) : base;
     if (isAiTeam) {
       for (const rider of order.riders) aiEffortByRider.set(rider.rider_id, rider.effort);
     }
-    orders.push(toEngineTeamOrder(order));
+    const engineOrder = toEngineTeamOrder(order);
+    orders.push(hold6912 && row && ownStance6912(row) ? { ...engineOrder, params: { ...engineOrder.params, [OWN_STANCE_6912_PARAM]: true } } : engineOrder);
     // #7003 (KUN s5_profiles_v3): etapeplanen langs ruten som egen ordre-art.
     const stagePlanOrder = stagePlanOrderFromRow(teamId, row, context?.rules_revision, isS5ProfilesV3OrLater);
     if (stagePlanOrder) orders.push(stagePlanOrder);

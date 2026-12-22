@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-188 poster: live 152 · beta 1 · dormant 7 · building 18 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+189 poster: live 152 · beta 1 · dormant 7 · building 19 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -20,6 +20,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |Long descent chase cap (`race-descent-regroup-cap-7644`)|dormant|`descent_regroup_cap_7644`|[RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)|#7644|2026-11-04|Slukket; tændes af ejeren.|
+|Mountain stages - one team holds the distance to a harmless breakaway (`race-breakaway-hold-6912`)|building|`breakaway_hold_6912`|[RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)|#6912|2026-12-22|Trin 1-6 bygget, slukket. Løbsfilm, tekster og managerens knap (trin 7) mangler.|
 |Attack on a climb of your choice (`race-long-attack-7884`)|building|-|[7884-langt-angreb-design](superpowers/specs/2026-11-12-7884-langt-angreb-design.md)|#7884|2026-11-26|Nøgle long_attack_7884 uden række (off). Motor og vælger bygget (#8828); jagten (trin 5) og kalibreringen mangler.|
 |Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[GAME_INVARIANTS](GAME_INVARIANTS.md)|#9615|2026-12-21|Lokal prøve. Migrationen opretter race_stage_atomic_resume_9615 slukket. Kræver genoptagelig afslutning og særskilt ejerbeslutning.|
 |Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[RACE_ENGINE_RULES](RACE_ENGINE_RULES.md)|#7715|2026-11-07|Nøgle time_limit_fatigue_7715 uden række (off).|

@@ -96,6 +96,8 @@ export function availableReactionWorkers(input: {
   entrants: Readonly<Record<string, Entrant>>;
   riders: Readonly<Record<string, RiderState>>;
   minFreshness?: number;
+  /** #6912 (KUN kontakten breakaway_hold_6912): kaptajnens sidste hjaelper, der spares. Udeladt = som foer. */
+  spared?: ReadonlyMap<string, string>;
 }): string[] {
   const minFreshness = input.minFreshness ?? TEAM_REACTION_TUNING.minWorkerFreshness;
   const out: string[] = [];
@@ -104,7 +106,7 @@ export function availableReactionWorkers(input: {
     const rider = input.riders[riderId];
     if (!entrant || !rider || rider.status !== "racing") continue;
     if (entrant.team_id !== input.teamId) continue;
-    if (LEADER_ROLES.has(entrant.role)) continue;
+    if (LEADER_ROLES.has(entrant.role) || input.spared?.has(riderId)) continue;
     if (!(helperCostMultiplier(entrant.effort) > 0)) continue;
     const factor = Number.isFinite(rider.team_cp_factor) ? (rider.team_cp_factor as number) : 1;
     if (factor < minFreshness) continue;
