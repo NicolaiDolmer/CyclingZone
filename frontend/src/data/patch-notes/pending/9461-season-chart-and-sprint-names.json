@@ -7,14 +7,16 @@
       "topic": "Season",
       "area": "races",
       "en": {
-        "title": "The points chart on the Season page is readable again",
-        "body": "Your team's points chart now shows the first and latest race under the line, and the page fits your phone."
+        "title": "The Season page shows your team's real points",
+        "body": "The points chart now follows the points in the standings, and prize money counts for the team the rider raced for."
       },
       "da": {
-        "title": "Pointgrafen på sæsonsiden kan læses igen",
-        "body": "Grafen over dit holds point viser nu det første og det seneste løb under linjen, og siden passer på din telefon."
+        "title": "Sæsonsiden viser dit holds rigtige point",
+        "body": "Pointgrafen følger nu pointene i stillingen, og præmiepenge tæller for det hold, rytteren kørte for."
       },
-      "refs": [9461]
+      "refs": [
+        9461
+      ]
     },
     {
       "category": "improved",
@@ -30,7 +32,9 @@
         "title": "Tydeligere resultater for spurter og stigninger",
         "body": "Point og bonussekunder er nu skrevet helt ud, og stigninger vises med navn og kategori."
       },
-      "refs": [7860]
+      "refs": [
+        7860
+      ]
     }
   ]
 }

@@ -130,6 +130,12 @@ test("#2891 RPC-fejl kastes, den sluges ikke til en tom recap", () => {
   );
 });
 
+test("#9461 kurven bygges af point, aldrig af præmiepenge", () => {
+  const block = code.slice(code.indexOf("const prog = {}"), code.indexOf("setPointsByTeam(prog)"));
+  assert.match(block, /teamRacePoints\[race\.id\]/);
+  assert.doesNotMatch(block, /prize/i, "grafen hedder pointudvikling og må ikke vise penge");
+});
+
 // ── Paritet: aggregerings-logikken skal give samme tal som den gamle JS ────────
 //
 // Den gamle kode byggede progression ved at filtrere ALLE rå rækker pr. løb og

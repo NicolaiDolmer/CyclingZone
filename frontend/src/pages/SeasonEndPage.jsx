@@ -391,6 +391,9 @@ export default function SeasonEndPage() {
 
       // { race_id: { team_id: prize } } — allerede i opslags-form fra serveren.
       const prizeByRace = recap?.team_race_prize || {};
+      // #9461: point pr. hold pr. løb, samme form. Mangler nøglen, vises ingen
+      // kurve; præmiepenge må aldrig stå under et navn, der lover point.
+      const teamRacePoints = recap?.team_race_points ?? null;
       const stageKings = recap?.stage_kings || [];
       // #5390 · samme "top 5 sorteret faldende"-kontrakt som stage_kings, bare
       // for klassikersejre (endagsløb). team_classic_wins/team_classic_king er
@@ -402,7 +405,7 @@ export default function SeasonEndPage() {
       const teamClassicWins = recap?.team_classic_wins || {};
       const teamClassicKing = recap?.team_classic_king || {};
 
-      if (racesRes.data?.length) {
+      if (racesRes.data?.length && teamRacePoints) {
         const prog = {};
         const cumulative = {};
         standings.forEach(s => { prog[s.team_id] = []; cumulative[s.team_id] = 0; });
@@ -410,9 +413,9 @@ export default function SeasonEndPage() {
         sortedRaces.forEach(race => {
           // Løb uden resultater for menneskehold har ingen nøgle → flad kurve,
           // men stadig ét punkt, så graf-labels (races.map) ikke desynker.
-          const racePrize = prizeByRace[race.id] || {};
+          const racePoints = teamRacePoints[race.id] || {};
           standings.forEach(s => {
-            cumulative[s.team_id] = (cumulative[s.team_id] || 0) + (Number(racePrize[s.team_id]) || 0);
+            cumulative[s.team_id] = (cumulative[s.team_id] || 0) + (Number(racePoints[s.team_id]) || 0);
             if (prog[s.team_id]) prog[s.team_id].push(cumulative[s.team_id]);
           });
         });
