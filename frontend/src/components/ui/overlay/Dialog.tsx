@@ -250,8 +250,9 @@ function keepAboveWindowsUsable(): () => void {
 type DialogLayer = ReturnType<typeof registerDialogLayer>;
 
 /**
- * Fokus ind ved åbning og tilbage ved lukning, og Escape, når fokus er faldet
- * til `<body>` (fx fordi den fokuserede knap blev slået fra).
+ * Fokus ind ved åbning og tilbage ved lukning, og Escape, når fokus er uden for
+ * vinduet: faldet til `<body>` (fx fordi den fokuserede knap blev slået fra)
+ * eller flyttet til et banner over vinduet.
  */
 function WindowFocus({
   panelRef,
@@ -277,7 +278,9 @@ function WindowFocus({
     if (!alreadyInside) focusFirstIn(panel);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (event.target !== document.body && event.target !== document.documentElement) return;
+      const target = event.target as Element;
+      const lost = target === document.body || target === document.documentElement;
+      if (!lost && !target.closest?.(ABOVE_WINDOWS)) return;
       if (!layerRef.current?.isTop()) return;
       event.preventDefault();
       closeRef.current?.();
@@ -336,7 +339,11 @@ export function WindowShell({
       panelRef.current = null;
     };
   }, []);
+  // Watcheren er brugt op efter ét Tilbage. Bliver vinduet stående (kalderen
+  // afviser, mens den gemmer, eller et andet vindue ligger over), får det en ny.
+  const [backRound, setBackRound] = useState(0);
   const closeFromPlatform = () => {
+    setBackRound((round) => round + 1);
     if (layerRef.current?.isTop()) onClose?.();
   };
   return (
@@ -354,7 +361,7 @@ export function WindowShell({
         <div className={backdropClassName} aria-hidden="true" onClick={onClose} />
         <AriaDialog {...aria} ref={attach} className="outline-hidden" render={renderPanel}>
           <WindowFocus panelRef={panelRef} layerRef={layerRef} beforeOpen={beforeOpen} onClose={onClose} />
-          {onClose && <CloseOnPlatformBack close={closeFromPlatform} />}
+          {onClose && <CloseOnPlatformBack key={backRound} close={closeFromPlatform} />}
           {children}
         </AriaDialog>
       </Modal>

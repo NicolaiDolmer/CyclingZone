@@ -3,8 +3,8 @@
 // siden bag er inaktiv og ruller ikke, vindue i vindue, og de håndbyggede
 // vinduer (hooks/useModalA11y.js) kan stadig ligge ovenpå.
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, screen, waitFor } from "@testing-library/react";
 import { createPortal } from "react-dom";
 import { Modal } from "./support/kit.ts";
 import { useModalA11y } from "../../src/hooks/useModalA11y.js";
@@ -255,6 +255,29 @@ describe("Modal, særlige tilfælde", () => {
   it("autoFocus i vinduet beholder fokus", () => {
     renderUi(<Variants onClose={() => {}} />);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep" }));
+  });
+
+  it("Escape fra et banner over vinduet lukker vinduet", async () => {
+    let closed = 0;
+    const { user } = renderUi(<Variants onClose={() => { closed++; }} toast />);
+    screen.getByText("Toast action").focus();
+    await user.keyboard("{Escape}");
+    expect(closed).toBe(1);
+  });
+
+  it("tilbage-gestus virker igen, når kalderen har afvist at lukke", () => {
+    const watchers: { onclose: (() => void) | null }[] = [];
+    vi.stubGlobal("CloseWatcher", class {
+      onclose: (() => void) | null = null;
+      constructor() { watchers.push(this); }
+      destroy() { this.onclose = null; }
+    });
+    let asked = 0;
+    renderUi(<Variants onClose={() => { asked++; }} />);
+    act(() => watchers.at(-1)?.onclose?.());
+    act(() => watchers.at(-1)?.onclose?.());
+    expect(asked).toBe(2);
+    vi.unstubAllGlobals();
   });
 
   it("z-toast-laget bag vinduet kan stadig bruges", () => {
