@@ -67,6 +67,7 @@ export function raceStageDates(scheduleRows) {
 
 // Lock rows on the given dates, optionally only for some riders. Rider-scoped, not
 // team-scoped: a rider who trained today cannot race today, whichever team pressed.
+/** @param {{ supabase: any, dates: string[], riderIds?: string[] | null, withSnapshot?: boolean }} args */
 async function loadLockRows({ supabase, dates, riderIds = null, withSnapshot = false }) {
   const uniqueDates = [...new Set((dates ?? []).filter(Boolean))];
   const uniqueRiders = riderIds ? [...new Set(riderIds.filter(Boolean))] : null;
@@ -80,7 +81,7 @@ async function loadLockRows({ supabase, dates, riderIds = null, withSnapshot = f
       if (uniqueRiders) query = query.in("rider_id", uniqueRiders);
       return query.order("tick_date").order("rider_id");
     });
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     if (isMissingTable(error)) return [];
     throw new Error(`train-now locks: ${error.message ?? error}`, { cause: error });
   }
@@ -121,6 +122,7 @@ export function lockedRidersOnDates(lockedRidersByDate, dates) {
  */
 export async function loadTrainNowLocksForRaces({ supabase, raceIds, riderIds = null, teamId = null, withRejoin = false }) {
   const ids = [...new Set((raceIds ?? []).filter(Boolean))];
+  /** @type {Map<string, { riderIds: Set<string>, pressedAt: string|null, rejoinableRiderIds?: Set<string> }>} */
   const out = new Map(ids.map((id) => [id, { riderIds: new Set(), pressedAt: null, ...(withRejoin ? { rejoinableRiderIds: new Set() } : {}) }]));
   if (!ids.length || (riderIds && !riderIds.length)) return out;
   const schedule = [];
@@ -136,6 +138,7 @@ export async function loadTrainNowLocksForRaces({ supabase, raceIds, riderIds = 
   const rows = await loadLockRows({ supabase, dates: [...datesByRace.values()].flat(), riderIds, withSnapshot: withRejoin });
   for (const [raceId, dates] of datesByRace) {
     const entry = out.get(raceId);
+    if (!entry) continue;
     const pressedWithoutRace = new Set();
     for (const row of rows) {
       if (!dates.includes(row.tick_date)) continue;
@@ -143,13 +146,13 @@ export async function loadTrainNowLocksForRaces({ supabase, raceIds, riderIds = 
       if (withRejoin) {
         const known = row.instant_entry_snapshot?.raceIds;
         // Et andet holds tryk (solgt rytter) giver ikke køberen ret til pladsen (#9500).
-        if (row.team_id === teamId && Array.isArray(known) && known.includes(raceId)) entry.rejoinableRiderIds.add(row.rider_id);
+        if (row.team_id === teamId && Array.isArray(known) && known.includes(raceId)) entry.rejoinableRiderIds?.add(row.rider_id);
         else pressedWithoutRace.add(row.rider_id);
       }
       if (teamId && row.team_id === teamId && row.pressed_at
         && (!entry.pressedAt || row.pressed_at < entry.pressedAt)) entry.pressedAt = row.pressed_at;
     }
-    if (withRejoin) for (const id of pressedWithoutRace) entry.rejoinableRiderIds.delete(id);
+    if (withRejoin) for (const id of pressedWithoutRace) entry.rejoinableRiderIds?.delete(id);
   }
   return out;
 }
@@ -207,7 +210,7 @@ export async function loadTrainNowFrozenDateSlots({ supabase, seasonId, tickDate
     // schema-columns-ok: instant_entry_snapshot is added by the pending #7737 migration.
     rows = await fetchAllRows(() => supabase.from(TRAIN_NOW_LOCK_TABLE)
       .select("rider_id, instant_entry_snapshot").eq("season_id", seasonId).eq("tick_date", tickDate).order("rider_id"));
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     if (isMissingTable(error) || ((error.code === "42703" || error.code === "PGRST204")
       && String(error.message ?? "").includes("instant_entry_snapshot"))) return [];
     throw new Error(`train-now date eligibility: ${error.message ?? error}`, { cause: error });

@@ -20,17 +20,25 @@
 // Idempotent: flushParkedRider deler TOCTOU-guarden med race-flushen (kun
 // opdatér hvis pending_team_id stadig peger hvor vi læste), så en genkørsel
 // finder pending_team_id=null → 0 rows → 0 healed.
+//
+// #9499: en rytter, der er låst af "Træn nu" og har en plads i et løb, der ikke er
+// startet, flyttes eller frigives først, når løbet er kørt (isHeldByTrainNowRace).
 
 import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { getRidersInActiveStageRace, flushParkedRider, prepareReleaseAfterRace } from "./stageRaceTransferDefer.js";
 import { reconcileHeldSaleEscrows, refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { buildKeyedNotification } from "./notificationKeys.js";
+import { isHeldByTrainNowRace } from "./lockedRiderRace9499.js";
 // #8153: kun konstanter og rene hjaelpere herfra; kontakten laeses aldrig paa
 // udfoerelses-stien (motoren importerer denne fil, se featureStage.test.js #7663).
 import { PENDING_RELEASES_TABLE, PENDING_RELEASE_NOTIFICATION_TYPE, isMissingPendingReleasesTable as isMissingTable, pendingReleaseErrorMessage as errorMessage, riderFullName as fullName } from "./riderReleaseDefer8153.js";
 
 const NOOP = () => {};
+
+// Tallet står kun i resultatet, når nogen venter; ellers er resultatet som før #9499.
+/** @param {number} waiting @returns {{ waitingForLockedRace?: number }} */
+const waitingCount = (waiting) => (waiting ? { waitingForLockedRace: waiting } : {});
 
 export async function runDeferredTransferHealSweep({
   supabase,
@@ -61,11 +69,13 @@ export async function runDeferredTransferHealSweep({
 
   let healed = 0;
   let failed = 0;
+  let waiting = 0;
   const errors = [];
   const flushedAt = now.toISOString();
 
   for (const rider of toFlush) {
     try {
+      if (await isHeldByTrainNowRace(supabase, rider.id)) { waiting += 1; continue; }
       const flushed = await flushParkedRider(supabase, rider, {
         notifyTeamOwner,
         flushedAt,
@@ -89,6 +99,7 @@ export async function runDeferredTransferHealSweep({
     failed,
     stillRacing: racingIds.size,
     errors,
+    ...waitingCount(waiting),
   }, notifyTeamOwner);
 }
 
@@ -189,9 +200,12 @@ async function executeOne(supabase, row, { now, notifyTeamOwner, riderName }) {
 async function executeRows(supabase, rows, { now, notifyTeamOwner }) {
   const stats = { executed: 0, failed: 0, errors: [] };
   if (!rows.length) return stats;
+  let waiting = 0;
   const names = await loadRiderNames(supabase, rows.map((r) => r.rider_id));
   for (const row of rows) {
     try {
+      // #9499: også ved løbets finalisering; sweepet udfører bestillingen, når dagens løb er kørt.
+      if (await isHeldByTrainNowRace(supabase, row.rider_id)) { waiting += 1; continue; }
       // Mangler navnet (fejlet bid), forsoeges han een gang alene, saa beskeden helst ikke staar uden navn.
       const riderName = names.get(row.rider_id) ?? (await loadRiderNames(supabase, [row.rider_id])).get(row.rider_id);
       if (await executeOne(supabase, row, { now, notifyTeamOwner, riderName })) stats.executed += 1;
@@ -202,7 +216,7 @@ async function executeRows(supabase, rows, { now, notifyTeamOwner }) {
       console.error(`[pendingRelease8153] udfoerelse fejlede for rytter ${row.rider_id}: ${errorMessage(err)}`);
     }
   }
-  return stats;
+  return { ...stats, ...waitingCount(waiting) };
 }
 
 /**
