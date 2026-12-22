@@ -727,9 +727,11 @@ springes over og må aldrig stoppe registrering eller gem
 **Tænd og sluk (kun ejeren siger til).**
 
 - **Tænd** før kl. 20: `UPDATE app_config SET value='"<dagens dato>"'::jsonb, updated_at=now() WHERE key='training_midnight_from';`
-- **Sluk** kun mellem den nat, hvor alle gårsdage er lukket, og kl. 20 samme dag:
+- **Sluk** kun mellem kl. 02.05 og kl. 20, når alle gårsdage er lukket:
   `UPDATE app_config SET value='"off"'::jsonb, updated_at=now() WHERE key='training_midnight_from';`
-  Slukkes der før, kan et gem ændre en gårsdag, som ikke er færdig. Slukkes der efter kl. 20,
+  Slukkes der før, kan et gem ændre en gårsdag, som ikke er færdig. Indtil fristen kl. 02 kan en
+  lukket gårsdag også åbnes igen for en rytter, der kom til holdet sent på dagen (#8606), så
+  tallene nedenfor er først endelige derefter. Slukkes der efter kl. 20,
   trænes dagens dato inden for 5 minutter, selv om spillerne har fået at vide, at de har til kl. 24.
 - **Alle gårsdage er lukket**, når begge tal er 0. De skal læses, mens kontakten stadig er tændt:
 

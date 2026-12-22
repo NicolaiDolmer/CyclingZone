@@ -30,25 +30,39 @@ const MIDNIGHT_OFF_CACHE_MS = 60_000;
  */
 const lastRead = new WeakMap();
 
+/** Læsningen, der er i gang, pr. klient: samtidige gem deler ét opslag. @type {WeakMap<object, Promise<string|null>>} */
+const pendingRead = new WeakMap();
+
 // #9588: læsningen er streng, så en manglende række (slukket) aldrig forveksles med et
 // fejlet opslag. Det kunne den gennem readFlagStage, og så slap gemmet igennem.
 // - "Slukket" genbruges i et minut. Tændes kontakten imens, sker det altid før den aften,
 //   datoen gælder, så minuttet er gået længe før gårsdagen er åben kl. 24.
 // - En dato læses frisk ved hvert gem.
-// - Fejler læsningen, prøves den én gang til med det samme. Fejler den igen, bruges en
-//   læsning fra SAMME danske dato: kontakten tændes aldrig bagud, så den afgør stadig, om
-//   gårsdagen er en kl. 24-dato. Slukket blokerer en læsefejl derfor ikke gem.
-// - En læsning fra i går kan være ældre end tændingen og tæller ikke. Så kastes der.
-async function loadMidnightFrom(supabase, tickDate) {
+// - Fejler læsningen, prøves den én gang til med det samme. Fejler den igen, meldes det, og
+//   en læsning fra SAMME danske dato bruges: kontakten tændes aldrig bagud, så den afgør
+//   stadig, om gårsdagen er en kl. 24-dato. Slukket blokerer en læsefejl derfor ikke gem.
+// - En læsning fra i går kan være ældre end tændingen og tæller ikke. Så er svaret undefined.
+/**
+ * @param {any} supabase
+ * @param {{ now: Date, tickDate: string, captureExceptionFn: (err: unknown, ctx?: any) => void }} args
+ * @returns {Promise<string|null|undefined>} dato, null = slukket, undefined = kan ikke læses
+ */
+async function loadMidnightFrom(supabase, { now, tickDate, captureExceptionFn }) {
+  const at = now.getTime();
   const known = lastRead.get(supabase);
-  if (known && known.value === null && Date.now() - known.at < MIDNIGHT_OFF_CACHE_MS) return null;
+  if (known && known.value === null && at - known.at < MIDNIGHT_OFF_CACHE_MS) return null;
+  let read = pendingRead.get(supabase);
+  if (!read) {
+    read = readTrainingMidnightFrom(supabase).catch(() => readTrainingMidnightFrom(supabase))
+      .then((value) => { lastRead.set(supabase, { value, at, tickDate }); return value; })
+      .finally(() => pendingRead.delete(supabase));
+    pendingRead.set(supabase, read);
+  }
   try {
-    const value = await readTrainingMidnightFrom(supabase).catch(() => readTrainingMidnightFrom(supabase));
-    lastRead.set(supabase, { value, at: Date.now(), tickDate });
-    return value;
+    return await read;
   } catch (error) {
-    if (known?.tickDate === tickDate) return known.value;
-    throw error;
+    captureExceptionFn(error, { tags: { guard: "training_midnight_save", read: "training_midnight_from" } });
+    return known?.tickDate === tickDate ? known.value : undefined;
   }
 }
 
@@ -61,14 +75,8 @@ async function loadMidnightFrom(supabase, tickDate) {
  */
 export async function isPreviousDateSettling(supabase, { teamId, now, captureExceptionFn = captureException }) {
   const tickDate = copenhagenDateString(now);
-  let midnightFrom;
-  try {
-    midnightFrom = await loadMidnightFrom(supabase, tickDate);
-  } catch (error) {
-    // Gårsdagen kan være åben, så gemmet venter. Fejlen sendes til Sentry.
-    captureExceptionFn(error, { tags: { guard: "training_midnight_save", read: "training_midnight_from" } });
-    return true;
-  }
+  const midnightFrom = await loadMidnightFrom(supabase, { now, tickDate, captureExceptionFn });
+  if (midnightFrom === undefined) return true; // Gårsdagen kan være åben, så gemmet venter.
   if (!isMidnightSettledDate(previousCivilDate(tickDate), midnightFrom)) return false;
   const { data, error } = await supabase.rpc("training_previous_date_open", {
     p_team_id: teamId, p_tick_date: tickDate,

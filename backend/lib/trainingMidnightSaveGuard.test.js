@@ -101,28 +101,62 @@ test("#9588 vagten: tændt og læst i dag, så fejler læsningen: databasen spø
   let down = false;
   const answer = { data: true, error: null };
   const supabase = client(answer, { flag: () => (down ? TIMEOUT : { data: { value: "2026-12-22" }, error: null }) });
-  const guard = createMidnightSaveGuard({ supabase, now: () => NOW });
+  const captured = [];
+  const guard = createMidnightSaveGuard({ supabase, now: () => NOW, captureExceptionFn: (e) => captured.push(e.message) });
   assert.equal((await run(guard, { team: { id: "t1" } })).code, 409);
   down = true; answer.data = false; // gårsdagen er lukket imens
   assert.equal((await run(guard, { team: { id: "t1" } })).nexted, true, "holdets gårsdag er lukket, så gemmet går igennem");
   assert.equal(supabase.asked.length, 2);
+  assert.equal(captured.length, 1, "læsefejlen meldes, selv om gemmet går igennem");
 });
 
-test("#9588 vagten: slukket læst i går siger intet om i dag; slukket læst i dag gør", async (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-22T11:00:00Z") }); // 22/12 kl. 12
+test("#9588 vagten: slukket læst i går siger intet om i dag; slukket læst i dag gør", async () => {
+  let clock = new Date("2026-12-22T11:00:00Z"); // 22/12 kl. 12. Vagten kender kun dette ur.
   let down = false;
   const supabase = client({ data: true, error: null }, { flag: () => (down ? TIMEOUT : { data: { value: "off" }, error: null }) });
-  const guard = createMidnightSaveGuard({ supabase }), team = { team: { id: "t1" } };
+  const captured = [];
+  const guard = createMidnightSaveGuard({ supabase, now: () => clock, captureExceptionFn: (e) => captured.push(e.message) }), team = { team: { id: "t1" } };
   assert.equal((await run(guard, team)).nexted, true);
   down = true;
   // Samme dag, længe efter at minuttet er gået: slukket, så en læsefejl blokerer ikke gem.
-  t.mock.timers.setTime(Date.parse("2026-12-22T15:00:00Z"));
+  clock = new Date("2026-12-22T15:00:00Z");
   assert.equal((await run(guard, team)).nexted, true, "samme danske dato");
+  assert.equal(captured.length, 1, "meldes, selv om gemmet går igennem");
   // Kontakten kan være tændt om aftenen. Efter midnat venter gemmet, til den kan læses.
-  t.mock.timers.setTime(NOW.getTime());
+  clock = NOW;
   const out = await run(guard, team);
   assert.deepEqual([out.nexted, out.code, out.body], WAIT);
   assert.equal(supabase.asked.length, 0);
+});
+
+// Codex 22/12: cachen følger vagtens ur, ikke maskinens, og samtidige gem deler ét opslag.
+test("#9588 vagten: slukket læst kl. 12 genbruges ikke efter midnat, når kontakten er tændt imens", async () => {
+  let clock = new Date("2026-12-22T11:00:00Z"), value = "off";
+  const supabase = client({ data: true, error: null }, { flag: () => ({ data: { value }, error: null }) });
+  const guard = createMidnightSaveGuard({ supabase, now: () => clock }), team = { team: { id: "t1" } };
+  assert.equal((await run(guard, team)).nexted, true);
+  clock = new Date("2026-12-22T11:00:59Z");
+  assert.equal((await run(guard, team)).nexted, true);
+  assert.equal(supabase.reads.length, 1, "samme minut: ét opslag");
+  value = "2026-12-22"; clock = NOW;
+  assert.equal((await run(guard, team)).code, 409);
+});
+
+test("#9588 vagten: samtidige gem deler ét opslag, også når det fejler, og fejlen huskes ikke", async () => {
+  let down = false;
+  const supabase = client({ data: false, error: null }, { flag: () => (down ? TIMEOUT : { data: { value: "off" }, error: null }) });
+  const guard = createMidnightSaveGuard({ supabase, now: () => NOW });
+  const five = () => Promise.all(Array.from({ length: 5 }, () => run(guard, { team: { id: "t1" } })));
+  assert.ok((await five()).every((out) => out.nexted));
+  assert.equal(supabase.reads.length, 1);
+  const cold = client({ data: false, error: null }, { flag: () => (down ? TIMEOUT : { data: { value: "off" }, error: null }) });
+  const coldGuard = createMidnightSaveGuard({ supabase: cold, now: () => NOW });
+  down = true;
+  const waits = await Promise.all(Array.from({ length: 5 }, () => run(coldGuard, { team: { id: "t1" } })));
+  assert.ok(waits.every((out) => out.code === 409));
+  assert.equal(cold.reads.length, 2, "ét opslag og ét genforsøg for alle fem");
+  down = false;
+  assert.equal((await run(coldGuard, { team: { id: "t1" } })).nexted, true);
 });
 
 // Genkontrol 18/12 (P1): slukket via en manglende række må ikke blokere gem, heller ikke
