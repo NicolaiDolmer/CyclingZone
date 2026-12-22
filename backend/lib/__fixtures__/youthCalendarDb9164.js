@@ -29,6 +29,9 @@ const MIGRATIONS = [
   "2026-10-13-6369-s5-stage-profile-types.sql",
   "2026-10-14-6594-elevation-profile.sql",
   "2026-10-19-6857-race-identity.sql",
+  "2026-10-26-1857-engine-input-snapshots.sql",
+  "2026-11-11-7864-atomic-stage-tactics.sql",
+  "2026-11-16-7859-spoiler-shield.sql",
 ];
 /** Mini-udgaverne laves af seniorkataloget, saa de koeres, efter det er lagt ind. */
 export const MINI_EDITION_MIGRATIONS = ["2026-11-26-7471-youth-mini-editions.sql", "2026-11-26-8830-retire-old-youth-catalog.sql"];
