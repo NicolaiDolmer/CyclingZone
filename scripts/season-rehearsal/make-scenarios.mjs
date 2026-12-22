@@ -64,11 +64,11 @@ export const scenarios = {
     G6B: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.slice(6).flatMap((stop, index) => stopped(17 + index, stop))],
     G8: [
       node('O10', 'train', ['--part=supported'], 120), snapshot(10, 'base'),
-      flip(11, 'training_train_now_bonus', 'off'), clock(11, OPENING), cutover(11), wait(12, 7 * 60 + 5), node('V12', 'train', ['--part=night'], HOUR),
+      flip(11, 'training_train_now_bonus', 'off'), clock(11, OPENING), cutover(11), wait(12, 7 * 60 + 5), node('V12', 'train', ['--part=night'], HOUR), wait(12, 120), node('V11', 'train', ['--part=late'], HOUR),
       digest(12, 'save', 'nobody', 'training'),
       ...freshAt(13, '2026-12-26T15:40:00Z'), flip(13, 'training_train_now_bonus', 'off'), node('V13', 'train', ['--part=before'], HOUR / 2, goOn),
       clock(14, OPENING), cutover(14, 'published', ['--press=yes']), controls(14, [], goOn), node('V15', 'train', ['--part=after'], HOUR / 2, goOn),
-      wait(16, 7 * 60 + 5), node('V16', 'train', ['--part=night'], HOUR, goOn), digest(16, 'compare', 'nobody', 'training'),
+      wait(16, 7 * 60 + 5), node('V16', 'train', ['--part=night'], HOUR, goOn), wait(17, 120), node('V17', 'train', ['--part=late'], HOUR, goOn), digest(16, 'compare', 'nobody', 'training'),
     ],
     // Form, fatigue and injuries: stopped after each of the three, in one and the same cutover.
     G10: [

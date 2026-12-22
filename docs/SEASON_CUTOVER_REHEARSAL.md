@@ -95,7 +95,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 
 | Nummer | Betydning |
 |---|---|
-| `K20`-`K21` | Tryk før skiftet: gik ikke igennem; et tryk mere ændrede noget |
+| `K20`-`K21` | Tryk før skiftet: gik ikke igennem; et tryk mere ændrede noget, eller trykket ændrede ryttere på andre hold |
 | `K22` | Tryk under skiftet, der ikke fik svaret "sæsonen åbner" |
 | `K23`-`K24` | Tryk efter åbningen: som `K20`-`K21` |
 | `K25`-`K28` | Efter natten: hold ikke færdige; træning i forkert sæson; ryttere, der ikke har dagens løbsdage præcis én gang; ingen trænede |
@@ -123,4 +123,4 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 - Løb, der ikke er kørt endnu, sættes som færdige uden resultater. Stillingen er derfor dagens, og ingen er tilmeldt et løb uden resultat.
 - Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke mellem to skifter. I `RT` starter løbene fra det samme åbnede skifte, så dér sammenlignes alle. `K02`-`K04` er uden computerhold.
 - `RT` kører kun første etape af fire seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
-- `G8` prøver ni hold på knappen og alle hold om natten.
+- `G8` prøver ni hold på knappen og alle hold om natten, både kl. 00.05 og kl. 02.05. Én division mangler startlister: dens hold skal vente kl. 00.05 og have trænet præcis én gang kl. 02.05.
