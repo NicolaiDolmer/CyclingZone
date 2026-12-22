@@ -1,8 +1,8 @@
 // #8931: juniorerne til de computerhold, der får plads i en juniorgruppe i den nye sæson.
 //
-// Rækkefølgen er ejerens (30/11 og 16/12): først ledige ryttere på juniorernes aldersloft, og kun
-// når de ikke rækker, nye ryttere på samme alder og kun til computerhold. Nye ryttere får samme
-// niveaufordeling som managerholdenes ryttere på den alder (#6668).
+// Kun nye ryttere (ejer 22/12): de ledige juniorer bliver på markedet til managerne. De nye er på
+// juniorernes aldersloft, går kun til computerhold og får samme niveaufordeling som managerholdenes
+// ryttere på den alder (#6668).
 //
 // planYouthSeasonRiders er ren og deterministisk, også rytter-id'erne. Derfor kan
 // writeYouthSeasonRiders køres igen efter en afbrydelse på et hvilket som helst sted: en rytter
@@ -19,24 +19,20 @@ import { seasonReferenceYear } from "../lib/riderSeasonAge.js";
 import { SQUAD_MAX_AGE } from "../lib/squads.js";
 import { aiValueCapForTier, deriveTeamSeed } from "../lib/starterSquadAllocator.js";
 import { chooseBirth, levelQuantile, rankBirthCandidates } from "./generateYouthSquadsS4.js";
-import { assignJunior, logJuniorAssignment } from "./repairYouthSeats8931.mjs";
 
 const SEED = 8931;
 const LEVEL_OFFSET = 6668;
 const CONTRACT_OFFSET = 2894;
 const BATCH = 100;
 const CONCURRENCY = 20;
-export const RUN_SOURCE = "applyYouthSeason8931";
 const KEY_PREFIX = "youth_season_8931";
-/** Nøglen i ejerskabsloggen for sæsonens tildelinger af ledige ryttere. */
-export const assignmentKeyPrefix = (season: number) => `${KEY_PREFIX}:${season}`;
 
 export interface NewJunior {
   id: string; teamId: string; contractLength: number; contractEndSeason: number;
   payload: Record<string, unknown>;
   expected: { base_value: number | null; primary_type: string };
 }
-export interface YouthSeasonRiders { assign: { riderId: string; teamId: string }[]; create: NewJunior[] }
+export interface YouthSeasonRiders { create: NewJunior[] }
 
 /** Fast id pr. kørsel, hold og plads, så en gentaget indsættelse rammer samme række. */
 export function newJuniorId(runId: string, teamId: string, index: number): string {
@@ -44,11 +40,10 @@ export function newJuniorId(runId: string, teamId: string, index: number): strin
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-export function planYouthSeasonRiders({ runId, needed, freeRiderIds, tierByTeam, targetSeason, existingNames, levels, levelCeiling, valuationModel, productionValuationModel }: {
+export function planYouthSeasonRiders({ runId, needed, tierByTeam, targetSeason, existingNames, levels, levelCeiling, valuationModel, productionValuationModel }: {
   /** Kørslens id indgår i lodtrækningen, så en ny plan efter en opgivet kørsel giver andre ryttere. */
   runId: string;
   needed: readonly { teamId: string; count: number }[];
-  freeRiderIds: readonly string[];
   tierByTeam: ReadonlyMap<string, number>;
   targetSeason: number;
   existingNames: ReadonlySet<string>;
@@ -58,24 +53,12 @@ export function planYouthSeasonRiders({ runId, needed, freeRiderIds, tierByTeam,
   levelCeiling: number;
   valuationModel: object; productionValuationModel: object;
 }): YouthSeasonRiders {
-  // Ledige ryttere deles rundt én ad gangen, så intet hold afhænger af flere af dem end nødvendigt.
-  const open = needed.map((n) => ({ ...n }));
-  const assign: YouthSeasonRiders["assign"] = [];
-  const free = [...freeRiderIds];
-  while (free.length && open.some((t) => t.count > 0)) {
-    for (const team of open) {
-      if (team.count === 0 || !free.length) continue;
-      assign.push({ riderId: free.shift() as string, teamId: team.teamId });
-      team.count -= 1;
-    }
-  }
-
   const age = SQUAD_MAX_AGE.junior;
   const referenceYear = seasonReferenceYear(targetSeason) as number;
   const names = new Set(existingNames);
   const mirrorOpts = { seasonNumber: targetSeason, valuationModel, productionValuationModel };
   const create: NewJunior[] = [];
-  for (const { teamId, count } of open) {
+  for (const { teamId, count } of needed) {
     if (count === 0) continue;
     const tier = tierByTeam.get(teamId);
     if (tier === undefined) throw new Error("Et computerhold uden seniordivision kan ikke få nye juniorer");
@@ -105,15 +88,10 @@ export function planYouthSeasonRiders({ runId, needed, freeRiderIds, tierByTeam,
       names.add(foldNameNordic(`${c.rider.firstname} ${c.rider.lastname}`));
     });
   }
-  return { assign, create };
+  return { create };
 }
 
-// Loggen afgør, om toppen af de ledige er brugt i sæsonen, så her er en manglende række et stop.
-function requireLogged(result: { ok: boolean }): void {
-  if (!result.ok) throw new Error("Tildelingen kom ikke i ejerskabsloggen. Genoptag kørslen");
-}
-
-export interface RiderWriteResult { assigned: number; lost: number; created: number }
+export interface RiderWriteResult { created: number }
 
 interface StoredRider {
   id: string; team_id: string | null; firstname: string; lastname: string; base_value: number | null;
@@ -127,30 +105,7 @@ export async function writeYouthSeasonRiders(supabase: SupabaseClient, plan: You
   const read = (ids: string[]) => readAllIn<StoredRider>(ids, "id", () => supabase.from("riders")
     .select("id, team_id, firstname, lastname, base_value, primary_type, current_production_value, contract_end_season") as unknown as PagedQuery);
 
-  // 1) Ledige ryttere. Er en af dem købt af et andet hold imens, beholder det hold ham.
-  let assigned = 0, lost = 0;
-  const free = new Map((await read(plan.assign.map((a) => a.riderId))).map((r) => [r.id, r]));
-  for (const { riderId, teamId } of plan.assign) {
-    const rider = free.get(riderId);
-    const keyPrefix = assignmentKeyPrefix(targetSeason);
-    // Allerede på plads fra en afbrudt kørsel: sørg kun for, at tildelingen også står i loggen.
-    if (rider?.team_id === teamId) {
-      requireLogged(await logJuniorAssignment(supabase, { rider, teamId, acquiredAt, keyPrefix }));
-      assigned += 1;
-      continue;
-    }
-    if (!rider || rider.team_id !== null) { lost += 1; continue; }
-    try {
-      requireLogged(await assignJunior(supabase, { rider, teamId, seasonNumber: targetSeason, acquiredAt, source: RUN_SOURCE, keyPrefix }));
-      assigned += 1;
-    } catch (error) {
-      if (!/rider_owned|already_assigned/.test((error as Error).message)) throw error;
-      const [now] = await read([riderId]);
-      if (now?.team_id === teamId) assigned += 1; else lost += 1;
-    }
-  }
-
-  // 2) Nye ryttere: indsæt det, der mangler, giv evner og værdi, og skriv kontrakten til sidst.
+  // Indsæt det, der mangler, giv evner og værdi, og skriv kontrakten til sidst.
   const ids = plan.create.map((c) => c.id);
   const existing = new Set((await read(ids)).map((r) => r.id));
   const missing = plan.create.filter((c) => !existing.has(c.id));
@@ -178,5 +133,5 @@ export async function writeYouthSeasonRiders(supabase: SupabaseClient, plan: You
       if (error) throw new Error(`riders contract: ${error.message}`);
     }));
   }
-  return { assigned, lost, created: ids.length };
+  return { created: ids.length };
 }

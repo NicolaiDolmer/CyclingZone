@@ -4,11 +4,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { openPglite } from "../lib/__fixtures__/trainingRaceSlot9248Schema.js";
 import {
-  A, B, FREE, NEW, NOW, PLAN, RACE, RUN, S6, S7, built, client, derive, enter, junior, layout, migrate, models, riders, seed, team,
+  A, B, NEW, NEW2, NOW, PLAN, RACE, RUN, S6, S7, built, client, derive, enter, junior, layout, migrate, models, riders, seed, team,
 } from "../lib/__fixtures__/youthSeasonRun8931World.js";
 import { abandonRun, approvalCode, continueRun, parseArgs, restoreRun, seatMoves, startRun } from "./applyYouthSeason8931.mjs";
 
-const SPARE = "00000000-0000-0000-0000-000000003003";
 const now = new Date(NOW), clock = () => now;
 const start = (supabase, b = built()) => startRun({ supabase, built: b, approve: "abcdefabcdef", now });
 const go = (supabase) => continueRun({ supabase, targetSeason: 7, models, derive, clock });
@@ -31,10 +30,8 @@ test("en hel kørsel giver den godkendte plan, og en gentagelse ændrer intet", 
   const after = await layout(db);
   assert.equal(after.entries.length, before.entries.length - 4);
   assert.ok(after.entries.every((e) => before.entries.includes(e)), "de urørte udtagelser, også manuelle og senior, er uændrede");
-  assert.deepEqual(await riders(db), [
-    { id: FREE, team_id: team(8), squad: "junior", is_academy: true, base_value: null, primary_type: null, contract_length: 2, contract_end_season: 8, paid: true },
-    { id: NEW, team_id: team(8), squad: "junior", is_academy: true, base_value: 100, primary_type: "climber", contract_length: 2, contract_end_season: 8, paid: true },
-  ]);
+  assert.deepEqual(await riders(db), [NEW, NEW2].map((id) => (
+    { id, team_id: team(8), squad: "junior", is_academy: true, base_value: 100, primary_type: "climber", contract_length: 2, contract_end_season: 8, paid: true })));
 
   assert.deepEqual(await go(client(db)), { applied: false, already: true });
   assert.deepEqual(await layout(db), after);
@@ -51,12 +48,11 @@ test("afbrudt ved hver eneste skrivning, før eller efter at den er gemt: genopt
   for (const saved of [false, true]) for (let at = 1; at <= steps; at += 1) {
     await seed(db);
     const broken = client(db, { cut: { at, saved } });
-    await assert.rejects((async () => { await start(broken); await go(broken); })(), /afbrudt|ejerskabsloggen/, `skrivning ${at}`);
+    await assert.rejects((async () => { await start(broken); await go(broken); })(), /afbrudt/, `skrivning ${at}`);
     const again = client(db);
     if (at === 1 && !saved) await start(again); // planen nåede ikke at blive gemt
     await go(again);
     assert.deepEqual([await layout(db), await riders(db)], want, `skrivning ${at}, gemt=${saved}`);
-    assert.equal((await db.query("SELECT 1 FROM public.rider_ownership_events WHERE idempotency_key IS NOT NULL")).rows.length, 1);
   }
 });
 
@@ -93,7 +89,7 @@ test("det, der skal stoppe kørslen, stopper den uden at flytte et eneste hold",
     const supabase = client(db);
     await start(supabase);
     await db.query("UPDATE public.youth_season_runs SET status='riders'");
-    await db.query("INSERT INTO public.riders(id,team_id,squad,firstname,lastname,is_retired) VALUES ($1,$3,'junior','x','y',false),($2,$3,'junior','x','z',false)", [NEW, SPARE, team(8)]);
+    await db.query("INSERT INTO public.riders(id,team_id,squad,firstname,lastname,is_retired) VALUES ($1,$3,'junior','x','y',false),($2,$3,'junior','x','z',false)", [NEW, NEW2, team(8)]);
     await db.exec(change);
     const before = await layout(db);
     await assert.rejects(go(supabase), error, name);
@@ -122,12 +118,11 @@ test("manuelle udtagelser frigives kun med det udtrykkelige valg, og kommer tilb
   assert.deepEqual(await layout(db), before);
 });
 
-test("køber et andet hold den ledige rytter imens, stopper kørslen før grupperne og kan opgives", async (t) => {
+test("kan et juniorhold alligevel ikke starte, stopper kørslen før grupperne og kan opgives", async (t) => {
   const db = await world(t), before = await layout(db), supabase = client(db);
   await start(supabase);
-  await db.query("UPDATE public.riders SET team_id=$1 WHERE id=$2", [team(6), FREE]);
+  await db.query("UPDATE public.riders SET is_retired=true WHERE id=$1", [junior(1, 1)]);
   await assert.rejects(go(supabase), /1 hold i juniorgrupperne kan ikke starte/);
-  assert.equal((await riders(db))[0].team_id, team(6), "køberen beholder ham");
   assert.deepEqual(await layout(db), before);
   await abandonRun({ supabase, targetSeason: 7 });
   await start(supabase, built(PLAN, { runId: S6 }));
@@ -138,7 +133,7 @@ test("får en ny junior en anden værdi end planen, skrives hverken kontrakt ell
   await start(supabase);
   const other = (s, ids) => derive(s, ids).then(() => db.query("UPDATE public.riders SET base_value=101 WHERE id=$1", [NEW]));
   await assert.rejects(continueRun({ supabase, targetSeason: 7, models, derive: other, clock }), /en anden værdi eller type/);
-  assert.equal((await riders(db))[1].contract_end_season, null);
+  assert.equal((await riders(db))[0].contract_end_season, null);
   assert.deepEqual(await layout(db), before);
   assert.equal((await go(supabase)).applied, true, "en genoptagelse med den rigtige beregning gør ham færdig");
 });
@@ -175,8 +170,8 @@ test("argumenter: standard er prøvekørsel, og alt der skriver kræver ejerens 
 test("koden skifter med hold, grupper og antal ryttere, men ikke med rækkefølge eller rytter-id", () => {
   const code = approvalCode(PLAN), swap = (g) => ({ ...g, teamIds: [...g.teamIds].reverse() });
   assert.equal(approvalCode({ ...PLAN, groups: [...PLAN.groups].reverse().map(swap), moves: [...PLAN.moves].reverse() }), code);
-  assert.equal(approvalCode({ ...PLAN, riders: { assign: [{ riderId: NEW, teamId: team(8) }], create: PLAN.riders.create } }), code);
-  assert.notEqual(approvalCode({ ...PLAN, riders: { ...PLAN.riders, assign: [] } }), code);
+  assert.equal(approvalCode({ ...PLAN, riders: { create: PLAN.riders.create.map((c) => ({ ...c, id: "en-anden" })) } }), code);
+  assert.notEqual(approvalCode({ ...PLAN, riders: { create: PLAN.riders.create.slice(1) } }), code);
   assert.notEqual(approvalCode({ ...PLAN, closedPoolIds: [] }), code);
   assert.notEqual(approvalCode({ ...PLAN, releaseManual: true }), code);
 });

@@ -22,14 +22,13 @@ import { foldNameNordic } from "../lib/pcmRiderMatcher.js";
 import { readAll, readAllIn } from "../lib/readAll.ts";
 import { ageForSeason, seasonReferenceYear } from "../lib/riderSeasonAge.js";
 import { YOUTH_GROUP_SIZE } from "../lib/youthPoolAssignment.js";
-import { selectFreeJuniorCandidates } from "../lib/youthSeatPlan.js";
 import {
   DEFAULT_VALUATION_MODEL_ID, loadProductionValueModel, loadValuationModel, loadValuationModelById,
 } from "../lib/riderValuationModelSelect.js";
 import { loadYouthSeasonState, planYouthSeason } from "../lib/youthSeasonState8931.ts";
 import { buildHumanLevelProfile, buildLevelCeilings, loadLevelInputs } from "./generateYouthSquadsS4.js";
 import { extensionForecastLines, formatYouthSeasonReport } from "./planYouthSeason8931.mjs";
-import { assignmentKeyPrefix, planYouthSeasonRiders, writeYouthSeasonRiders } from "./youthSeasonRiders8931.ts";
+import { planYouthSeasonRiders, writeYouthSeasonRiders } from "./youthSeasonRiders8931.ts";
 
 const INTERNALS = join(resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."), "balance-internals");
 const RUNS = "youth_season_runs";
@@ -59,8 +58,7 @@ export function parseArgs(argv) {
 /** Koden ejeren siger ja til: grupperne hold for hold og antallet af juniorer pr. computerhold. */
 export function approvalCode({ groups, closedPoolIds, moves, riders, releaseManual }) {
   const perTeam = {};
-  for (const r of riders.assign) (perTeam[r.teamId] ??= [0, 0])[0] += 1;
-  for (const r of riders.create) (perTeam[r.teamId] ??= [0, 0])[1] += 1;
+  for (const r of riders.create) perTeam[r.teamId] = (perTeam[r.teamId] ?? 0) + 1;
   const canon = {
     groups: groups.map((g) => [g.squad, g.poolId, [...g.teamIds].sort()]).sort((a, b) => a[1] - b[1]),
     closedPoolIds: [...closedPoolIds].sort((a, b) => a - b),
@@ -79,28 +77,6 @@ export function seatMoves(teams, plans) {
   });
 }
 
-// Toppen af de ledige bliver på markedet, og den regnes af dem, der er ledige nu. Er der allerede
-// delt ledige ud i sæsonen, ville en ny runde tage af den beskyttede top. Så bruges kun nye ryttere.
-async function loadFreeJuniors(supabase, { targetSeason, today }) {
-  const prior = await readAll(() => supabase.from("rider_ownership_events").select("id")
-    .like("idempotency_key", `${assignmentKeyPrefix(targetSeason)}:%`));
-  if (prior.length) return { poolSize: 0, keptOnMarket: 0, injured: 0, candidates: [] };
-  const birthYear = seasonReferenceYear(targetSeason) - SQUAD_MAX_AGE.junior;
-  const riders = await readAll(() => supabase.from("riders").select("id, team_id, is_retired, pending_team_id, birthdate, market_value")
-    .is("team_id", null).gte("birthdate", `${birthYear}-01-01`).lt("birthdate", `${birthYear + 1}-01-01`));
-  const ids = riders.map((r) => r.id);
-  const [auctions, offers, injuries] = await Promise.all([
-    readAllIn(ids, "rider_id", () => supabase.from("auctions").select("id, rider_id").in("status", ["active", "extended"])),
-    readAllIn(ids, "rider_id", () => supabase.from("academy_intake").select("id, rider_id").eq("status", "offered")),
-    readAllIn(ids, "rider_id", () => supabase.from("rider_condition").select("rider_id, injured_until").gte("injured_until", today), { key: "rider_id" }),
-  ]);
-  return selectFreeJuniorCandidates({
-    riders, seasonNumber: targetSeason, todayStr: today,
-    injuredUntilByRider: new Map(injuries.map((r) => [r.rider_id, r.injured_until])),
-    blockedRiderIds: new Set([...auctions, ...offers].map((r) => r.rider_id)),
-  });
-}
-
 async function loadModels(supabase) {
   return {
     valuationModel: await loadValuationModel(supabase) ?? loadValuationModelById(DEFAULT_VALUATION_MODEL_ID),
@@ -113,17 +89,15 @@ export async function buildYouthSeasonRun({ supabase, targetSeason, levelPolicy,
   const state = await loadYouthSeasonState({ supabase, targetSeason, now });
   const { plans, before } = planYouthSeason(state);
   const needed = plans.flatMap((p) => p.ridersNeeded);
-  let riders = { assign: [], create: [] }, free = null;
+  let riders = { create: [] };
   if (needed.length) {
-    const [candidates, names, levelInputs, seniorPools, seniorSeats, models] = await Promise.all([
-      loadFreeJuniors(supabase, { targetSeason, today: state.today }),
+    const [names, levelInputs, seniorPools, seniorSeats, models] = await Promise.all([
       readAll(() => supabase.from("riders").select("id, firstname, lastname")),
       loadLevelInputs(supabase, []),
       readAll(() => supabase.from("league_divisions").select("id, tier")),
       readAllIn(needed.map((n) => n.teamId), "id", () => supabase.from("teams").select("id, league_division_id")),
       loadModels(supabase),
     ]);
-    free = candidates;
     const age = SQUAD_MAX_AGE.junior;
     const peers = levelInputs.humanRows.filter((r) => ageForSeason(r.birthdate, targetSeason) === age);
     const levels = buildHumanLevelProfile(peers, { season: targetSeason }).get(age) ?? null;
@@ -131,7 +105,7 @@ export async function buildYouthSeasonRun({ supabase, targetSeason, levelPolicy,
     if (levelCeiling === undefined) throw new Error("Ingen managerryttere på aldersloftet at måle de nye juniorer mod");
     const tier = new Map(seniorPools.map((p) => [p.id, p.tier]));
     riders = planYouthSeasonRiders({
-      runId, needed, freeRiderIds: candidates.candidates, targetSeason, levels, levelCeiling, ...models,
+      runId, needed, targetSeason, levels, levelCeiling, ...models,
       tierByTeam: new Map(seniorSeats.filter((t) => tier.has(t.league_division_id)).map((t) => [t.id, tier.get(t.league_division_id)])),
       existingNames: new Set(names.map((r) => foldNameNordic(`${r.firstname} ${r.lastname}`))),
     });
@@ -143,7 +117,7 @@ export async function buildYouthSeasonRun({ supabase, targetSeason, levelPolicy,
     moves: seatMoves(state.teams, plans),
     riders,
   };
-  return { runId, state, plans, before, free, plan, violations: plans.flatMap((p) => p.violations), code: approvalCode(plan) };
+  return { runId, state, plans, before, plan, violations: plans.flatMap((p) => p.violations), code: approvalCode(plan) };
 }
 
 async function rpc(supabase, name, args) {
@@ -199,7 +173,7 @@ export async function continueRun({ supabase, targetSeason, models, derive, cloc
     const written = await writeYouthSeasonRiders(supabase, run.plan.riders, {
       targetSeason, acquiredAt: run.created_at, ...(models ?? await loadModels(supabase)), ...(derive ? { derive } : {}),
     });
-    log(`Juniorer: ${written.assigned} ledige og ${written.created} nye på plads · ${written.lost} ledige nåede at skifte hold`);
+    log(`Juniorer: ${written.created} nye på plads`);
     const below = await teamsBelowMinimum(supabase, run.plan);
     if (below) throw new Error(`${below} hold i juniorgrupperne kan ikke starte. Grupperne er urørte; opgiv kørslen med --abandon, og lav en ny plan`);
     await setStatus(supabase, run.id, "planned", "riders");
@@ -227,7 +201,7 @@ function report(built, log) {
   const { state, plans, before, plan, violations, code } = built;
   log(`Ungdomsgrupper til sæson ${state.targetSeason}${state.activeSeason < state.targetSeason ? " · FORELØBIG, sæsonen er ikke skiftet" : ""}`);
   for (const line of [...formatYouthSeasonReport({ plans, before }), ...extensionForecastLines(state)]) log(line);
-  log(`Juniorer til computerhold: ${plan.riders.assign.length} ledige og ${plan.riders.create.length} nye`);
+  log(`Nye juniorer til computerhold: ${plan.riders.create.length} (ingen ledige tages fra markedet)`);
   if (!violations.length && state.activeSeason === state.targetSeason) log(`Kode til ejerens ja: ${code}`);
 }
 
@@ -251,7 +225,7 @@ async function main() {
     report(built, log);
     mkdirSync(join(INTERNALS, "8931"), { recursive: true });
     const file = join(INTERNALS, "8931", `run-s${targetSeason}-${opts.mode}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-    writeFileSync(file, JSON.stringify({ code: built.code, violations: built.violations, before: built.before, plans: built.plans, free: built.free, plan: built.plan }, null, 2));
+    writeFileSync(file, JSON.stringify({ code: built.code, violations: built.violations, before: built.before, plans: built.plans, plan: built.plan }, null, 2));
     log(`Fuld plan (privat): ${file}`);
     if (opts.mode === "dry-run") { if (built.violations.length) process.exitCode = 1; return; }
     await startRun({ supabase, built, approve: opts.approve });

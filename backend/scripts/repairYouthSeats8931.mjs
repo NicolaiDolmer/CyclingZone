@@ -199,7 +199,7 @@ async function updateSeat(supabase, { teamId, squad, from, to }) {
   }
 }
 
-export async function assignJunior(supabase, { rider, teamId, seasonNumber, acquiredAt, source = "repairYouthSeats8931", keyPrefix = "repair_8931" }) {
+async function assignJunior(supabase, { rider, teamId, seasonNumber, acquiredAt }) {
   const term = cappedContractTerm(seasonNumber, ACADEMY.CONTRACT_LENGTH);
   const { data, error } = await supabase.rpc("finalize_academy_acquisition", {
     p_team_id: teamId,
@@ -209,21 +209,16 @@ export async function assignJunior(supabase, { rider, teamId, seasonNumber, acqu
     p_contract_length: term.contract_length,
     p_contract_end_season: term.contract_end_season,
     p_acquired_at: acquiredAt,
-    p_finance_payload: { source_path: source },
+    p_finance_payload: { source_path: "repairYouthSeats8931" },
     ...squadCapRpcArgs("junior"),
   });
   if (error) throw new Error(`finalize_academy_acquisition: ${error.message}`);
   if (data?.ok !== true) throw new Error(`finalize_academy_acquisition afviste: ${data?.code ?? "ukendt"}`);
-  return logJuniorAssignment(supabase, { rider, teamId, acquiredAt, keyPrefix });
-}
-
-/** Tildelingen i ejerskabsloggen. Kan gentages: nøglen gør en dublet til ingenting. */
-export function logJuniorAssignment(supabase, { rider, teamId, acquiredAt, keyPrefix }) {
-  return recordRiderOwnershipEvent(supabase, {
+  await recordRiderOwnershipEvent(supabase, {
     riderId: rider.id, riderFirstname: rider.firstname ?? null, riderLastname: rider.lastname ?? null,
     fromTeamId: null, toTeamId: teamId, reason: RIDER_OWNERSHIP_REASON.FREE_AGENT_SIGNING,
     relatedEntityType: "manual", actorType: "migration", occurredAt: acquiredAt,
-    idempotencyKey: `${keyPrefix}:${rider.id}`,
+    idempotencyKey: `repair_8931:${rider.id}`,
   });
 }
 

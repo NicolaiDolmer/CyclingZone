@@ -7,7 +7,7 @@ export const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0"
 export const team = (n) => id(100 + n);
 export const junior = (t, i) => id(1000 + t * 10 + i);
 export const u23 = (t, i) => id(2000 + t * 10 + i);
-export const S6 = id(6), S7 = id(7), RUN = id(9), FREE = id(3001), NEW = id(3002);
+export const S6 = id(6), S7 = id(7), RUN = id(9), NEW = id(3001), NEW2 = id(3002);
 export const A = 101, B = 102, C = 103, D = 104, E = 105;
 export const RACE = { a: id(501), b: id(502), c: id(503), d: id(504), old: id(505), senior: id(506) };
 
@@ -26,13 +26,12 @@ export const PLAN = {
     move("junior", 2, A, null), move("junior", 3, B, A), move("junior", 4, B, null), move("junior", 5, C, null),
     move("junior", 6, C, null), move("junior", 7, null, B), move("junior", 8, null, B), move("u23", 2, D, E), move("u23", 3, E, D),
   ],
-  // Hold 8 har ingen juniorer: én ledig og én ny.
+  // Hold 8 har ingen juniorer og får to nye.
   riders: {
-    assign: [{ riderId: FREE, teamId: team(8) }],
-    create: [{
-      id: NEW, teamId: team(8), contractLength: 2, contractEndSeason: 8, expected: { base_value: 100, primary_type: "climber" },
-      payload: { id: NEW, team_id: team(8), squad: "junior", is_academy: true, firstname: "Ny", lastname: "Junior", birthdate: "2008-03-03" },
-    }],
+    create: [NEW, NEW2].map((riderId) => ({
+      id: riderId, teamId: team(8), contractLength: 2, contractEndSeason: 8, expected: { base_value: 100, primary_type: "climber" },
+      payload: { id: riderId, team_id: team(8), squad: "junior", is_academy: true, firstname: "Ny", lastname: "Junior", birthdate: "2008-03-03" },
+    })),
   },
 };
 
@@ -67,7 +66,6 @@ export async function seed(db) {
     await rider(junior(t, i), team(t), "junior");
     if (t <= 4) await rider(u23(t, i), team(t), "u23");
   }
-  await rider(FREE, null, "senior");
   const race = async (raceId, season, squad, pool, status, at, day) => {
     await db.query("INSERT INTO public.races(id,season_id,name,league_division_id,race_type,squad,status) VALUES ($1,$2,'Løb',$3,'single',$4,$5)", [raceId, season, pool, squad, status]);
     await db.query("INSERT INTO public.race_stage_schedule(race_id,stage_number,game_day,scheduled_at) VALUES ($1,1,$2,$3)", [raceId, day, at]);
@@ -100,7 +98,7 @@ export async function layout(db) {
 
 export async function riders(db) {
   return (await db.query(`SELECT id, team_id, squad, is_academy, base_value, primary_type, contract_length, contract_end_season, salary IS NOT NULL AS paid
-    FROM public.riders WHERE id IN ('${FREE}','${NEW}') ORDER BY id`)).rows;
+    FROM public.riders WHERE id IN ('${NEW}','${NEW2}') ORDER BY id`)).rows;
 }
 
 const ident = (name) => `"${name.replace(/[^a-z_0-9]/gi, "")}"`;
