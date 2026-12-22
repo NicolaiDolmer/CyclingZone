@@ -132,7 +132,8 @@
     },
     "emergencyLoanEscalation": {
       "title": "La direction gèle les transferts",
-      "message": "Ton équipe a eu besoin d'un emprunt d'urgence {streak} saisons de suite. La direction gèle les transferts jusqu'à ce que tes finances se stabilisent."
+      "message": "Ton équipe a eu besoin d'un emprunt d'urgence {streak} saisons de suite. La direction gèle les transferts jusqu'à ce que tes finances se stabilisent.",
+      "messageNoLoan": "Ton équipe n'a pas pu couvrir ses salaires {streak} saisons de suite. La direction gèle les transferts jusqu'au prochain changement de saison."
     },
     "debtCeilingFreeze": {
       "title": "Transferts gelés : dette au-dessus du plafond",

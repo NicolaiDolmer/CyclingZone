@@ -43,7 +43,8 @@ test("a rider who retires can be auctioned only while an auction can finish befo
 
 test("the time is written in the game's own clock", () => {
   assert.deepEqual(gameDayAndTime(at(CHANGE), "en"), { day: "Saturday", time: "17:00" });
-  assert.deepEqual(gameDayAndTime(at(CHANGE), "da-DK"), { day: "l\u00f8rdag", time: "17.00" });
+  assert.deepEqual(gameDayAndTime(at(CHANGE), "da-DK"), { day: "l\u00f8rdag", time: "17:00" });
+  assert.equal(gameDayAndTime(at(CHANGE), "fr").day, "samedi");
   assert.equal(gameBoundaryText(at(CHANGE)), "26/12 17:00");
 });
 

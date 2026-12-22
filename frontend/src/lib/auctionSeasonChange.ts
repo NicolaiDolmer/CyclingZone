@@ -3,6 +3,7 @@
 // server decides and says so in GET /api/auctions/window and GET /api/riders/:id/retirement-status.
 // Both fields are missing while the switch is off, and then every page looks as before.
 import { GAME_TIMEZONE, utcToGameWallClock } from "./auctionEndTime.js";
+import { formatClock24, intlLocale } from "./intlLocale.ts";
 
 const MINUTE = 60_000;
 
@@ -62,14 +63,12 @@ export function retireeAuctionLimit(
 
 /** "26/12 17:00": the same words as the server's own refusal (seasonChangeLimitBody). */
 export function gameBoundaryText(date: Date): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: GAME_TIMEZONE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
-  }).format(date).replace(",", "");
+  const [day, clock] = utcToGameWallClock(date).split("T");
+  return `${day.slice(8, 10)}/${day.slice(5, 7)} ${clock}`;
 }
 
 /** Day and time in the game's own clock, for "before Saturday 17:00". */
 export function gameDayAndTime(date: Date, language: string): { day: string; time: string } {
-  const text = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(language.startsWith("da") ? "da-DK" : "en-GB", { timeZone: GAME_TIMEZONE, ...options }).format(date);
-  return { day: text({ weekday: "long" }), time: text({ hour: "2-digit", minute: "2-digit", hour12: false }) };
+  const day = new Intl.DateTimeFormat(intlLocale(language), { timeZone: GAME_TIMEZONE, weekday: "long" }).format(date);
+  return { day, time: formatClock24(date, GAME_TIMEZONE) };
 }

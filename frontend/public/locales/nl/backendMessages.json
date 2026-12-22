@@ -132,7 +132,8 @@
     },
     "emergencyLoanEscalation": {
       "title": "Het bestuur bevriest transfers",
-      "message": "Je team had {streak} seizoenen op rij een noodlening nodig. Het bestuur bevriest transfers tot je financiën stabiliseren."
+      "message": "Je team had {streak} seizoenen op rij een noodlening nodig. Het bestuur bevriest transfers tot je financiën stabiliseren.",
+      "messageNoLoan": "Je team kon {streak} seizoenen op rij de salarissen niet dekken. Het bestuur bevriest transfers tot de volgende seizoenswissel."
     },
     "debtCeilingFreeze": {
       "title": "Transfers bevroren: schuld boven het plafond",

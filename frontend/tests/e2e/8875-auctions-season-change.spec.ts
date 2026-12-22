@@ -12,6 +12,9 @@ const TOO_LATE = "Han stopper karrieren, når sæsonen slutter. Det er for sent 
 const START = "Sæt til auktion";
 const SELL = /^(Sell \/ Auction|Sælg \/ Auktion)$/;
 
+const EXTEND = /^Forlæng/;
+const RELEASE = /^Fyr/;
+
 type Server = { paused?: boolean; changeInMinutes?: number | null; retires?: boolean };
 
 /** The two answers the server gives when the switch is on. changeInMinutes null = switch off. */
@@ -23,6 +26,11 @@ async function serverSays(page: Page, { paused = false, changeInMinutes = 3000, 
     announced_retirement: retires, retirement_after_season: retires ? 6 : null,
     ...(retires && changeAt ? { auction_must_end_before: changeAt } : {}),
   }));
+}
+
+/** The shared mock gives every rider the same auction. From here on nobody is on auction. */
+async function noAuctions(page: Page) {
+  await page.route("**/rest/v1/auctions?**", (route) => json(route, []));
 }
 
 /** Written to pr-screens only on request (evidenceShotPath). */
@@ -50,6 +58,7 @@ test("the pause: no bid field anywhere, and the reason stands where it was", asy
   await expect(page.getByRole("button", { name: /^Byd/ })).toHaveCount(0);
   await shot(page, "rytter-pause");
 
+  await noAuctions(page);
   await page.goto(`/riders/${RIDERS[0].id}`);
   await expect(page.getByTestId("auction-pause")).toHaveText(PAUSE);
   await expect(page.getByRole("button", { name: START })).toHaveCount(0);
@@ -57,6 +66,7 @@ test("the pause: no bid field anywhere, and the reason stands where it was", asy
 
 test("a rider who retires: too late means no button, on his page and on the team page", async ({ page }) => {
   await serverSays(page, { retires: true, changeInMinutes: 20 });
+  await noAuctions(page);
   await page.goto(`/riders/${RIDERS[0].id}`);
   await expect(page.getByTestId("auction-retiree")).toHaveText(TOO_LATE);
   await expect(page.getByRole("button", { name: START })).toHaveCount(0);
@@ -71,6 +81,7 @@ test("a rider who retires: too late means no button, on his page and on the team
 
 test("a rider who retires: with time left, the end time stops before the change", async ({ page }) => {
   await serverSays(page, { retires: true, changeInMinutes: 6 * 60 });
+  await noAuctions(page);
   await page.goto(`/riders/${RIDERS[0].id}`);
   await page.getByRole("button", { name: START }).click();
   await expect(page.getByTestId("auction-retiree")).toContainText("Auktionen skal derfor være færdig før");
@@ -86,10 +97,27 @@ test("a rider who retires: with time left, the end time stops before the change"
   await expect(page.getByTestId("rider-auction-end-time-error")).toContainText("Han stopper karrieren");
 });
 
+test("a contract that ran out on auction: no extend button, on his page and on the team page", async ({ page }) => {
+  await serverSays(page, {});
+  await page.route("**/api/riders/*/extend-quote**", (route) => json(route, { error: "ran out", errorCode: "rider_on_auction_contract_expired" }, 409));
+  await noAuctions(page);
+  await page.goto(`/riders/${RIDERS[0].id}`);
+  await expect(page.getByRole("button", { name: RELEASE }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: EXTEND })).toHaveCount(0);
+
+  await page.goto("/team");
+  await revealMobileTableColumn(page, MOBILE_COLUMN_ACTION);
+  await page.getByRole("button", { name: SELL }).first().click();
+  await expect(page.getByRole("button", { name: RELEASE }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: EXTEND })).toHaveCount(0);
+});
+
 test("switch off: the pages are as before", async ({ page }) => {
   await serverSays(page, { changeInMinutes: null, retires: true });
+  await noAuctions(page);
   await page.goto(`/riders/${RIDERS[0].id}`);
   await expect(page.getByRole("button", { name: START })).toBeVisible();
+  await page.unroute("**/rest/v1/auctions?**");
   await page.goto("/auctions");
   await expect(page.locator(`[data-auction-row="${AUCTIONS[0].id}"]`)).toBeVisible();
   await expect(page.getByTestId("auction-pause")).toHaveCount(0);

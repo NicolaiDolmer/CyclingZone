@@ -34,6 +34,7 @@
     "rider_on_auction_transfer": "Ce coureur est dans une enchère en cours. Enchéris sur l'enchère au lieu de faire une offre de transfert.",
     "rider_on_auction_swap": "L'un des coureurs échangés est dans une enchère en cours. L'échange a été annulé. Enchéris sur l'enchère à la place.",
     "rider_on_auction_release": "Ce coureur est actuellement aux enchères et ne peut pas être libéré. Attends d'abord la fin de l'enchère",
+    "rider_on_auction_contract_expired": "Le contrat de ce coureur a expiré au changement de saison pendant l'enchère, il ne peut donc pas être prolongé. Si personne ne l'achète, il devient libre",
     "rider_pending_transfer_release": "Ce coureur est vendu et attend de rejoindre sa nouvelle équipe, donc tu ne peux pas le libérer",
     "rider_pending_transfer_trade": "Ce coureur est déjà vendu et attend de rejoindre sa nouvelle équipe, il ne peut donc pas être revendu",
     "rider_pending_release_trade": "Ce coureur quitte ton équipe après {race} et ne peut pas être transféré.",

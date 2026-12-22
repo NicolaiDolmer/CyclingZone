@@ -16,7 +16,8 @@ globalThis.fetch = async () => new Response("null", { status: 200, headers: { "c
 const { advanceSeasonCutover, computeSeasonUuid } = await import("./seasonTransition.js");
 const { applyLeaderShiftExtension, DEFAULT_AUCTION_CONFIG } = await import("./auctionEngine.js");
 const { finalizeExpiredAuctions } = await import("./auctionFinalization.js");
-const { seasonChangeLimit } = await import("./auctionSeasonChange8875.ts");
+const { expiredOnAuction, seasonChangeLimit } = await import("./auctionSeasonChange8875.ts");
+const { quoteBatchExtension } = await import("./contractBatchExtension.js");
 const { auctionSeasonState, riderAuctionMustEndBefore } = await import("./auctionSeasonState8875.ts");
 
 const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
@@ -153,6 +154,18 @@ for (const noFall of [false, true]) {
     assert.equal(await riderAuctionMustEndBefore(supabase, cast.own.riderId, friday), null);
     assert.deepEqual(await auctionSeasonState(supabase, friday), { paused: false, change_at: instant(CHANGE), season: null });
 
+    // Until the change the seller can extend, also a contract that ends now.
+    const refused = async () => {
+      const riders = await Promise.all([cast.own, cast.expiredSold, cast.expiredUnsold].map((one) => get("riders", one.riderId)));
+      const season = (await db.query("SELECT number FROM seasons WHERE status='active'")).rows[0].number;
+      const batch = await quoteBatchExtension({ supabase, teamId: teams.seller, body: { items: riders.map((one) => ({ riderId: one.id, seasons: 1 })) },
+        deps: { assertSalaryIncreaseAllowed: async () => null, getActiveConsequencesForTeam: async () => [] } });
+      const inBatch = batch.body.errors.filter((one) => one.errorCode === "rider_on_auction_contract_expired").map((one) => one.riderId);
+      assert.deepEqual([...await expiredOnAuction(supabase, riders, season)].sort(), inBatch.sort());
+      return inBatch;
+    };
+    assert.deepEqual(await refused(), []);
+
     // (3) A bid two minutes before the change extends the auction past it, but never the retiree's.
     const lateBid = async (one) => {
       await supabase.from("auctions").update({ calculated_end: "2099-12-26T15:58:00Z" }).eq("id", one.auctionId);
@@ -193,6 +206,9 @@ for (const noFall of [false, true]) {
     assert.equal((await get("seasons", S7)).status, "active");
     assert.equal((await advance()).status, "already_published");
     assert.equal((await auctionSeasonState(supabase, new Date("2099-12-26T16:30:00Z"))).paused, false);
+
+    // A contract that ran out on auction cannot be extended. The rider with a contract left can.
+    assert.deepEqual(await refused(), [cast.expiredSold.riderId, cast.expiredUnsold.riderId].sort());
 
     // (6, 7) The wages: once, not for the rider whose contract ran out, and no emergency loan.
     const wages = async (teamId) => (await money(teamId)).filter((row) => row.type === "salary").map((row) => row.amount);

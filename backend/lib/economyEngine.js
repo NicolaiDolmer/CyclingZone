@@ -90,7 +90,7 @@ import {
   sumSeasonWages,
 } from "./seasonStartCash.ts";
 import { isAcademyDriftEnabled } from "./academyDriftFlag.ts";
-import { loadAuctionPayrollRules } from "./auctionSeasonChange8875.ts";
+import { UNCOVERED_WAGES_FREEZE, loadAuctionPayrollRules } from "./auctionSeasonChange8875.ts";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
 import { isEconomyNoUpkeepEnabled } from "./economyNoUpkeepFlag.ts";
 import { FACILITIES_ENABLED } from "./facilityConstants.js";
@@ -1033,7 +1033,10 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   // createEmergencyLoan styrer selv lånene og tæller op som før.
   const deriveStreakFn = deps.deriveEmergencyLoanStreak
     ?? (createEmergencyLoanFn === createEmergencyLoan ? deriveEmergencyLoanStreak : null);
-  const emergencyLoanStreak = seasonId && deriveStreakFn
+  // #8875 · Uden nødlån tæller kun udækket løn, og kun hvis ejeren vil have, at den fryser.
+  const { noEmergencyLoan: loansGone, uncoveredWagesFreeze = UNCOVERED_WAGES_FREEZE } =
+    /** @type {{ noEmergencyLoan?: boolean, uncoveredWagesFreeze?: boolean }} */ (deps);
+  const emergencyLoanStreak = loansGone && !uncoveredWagesFreeze ? 0 : seasonId && deriveStreakFn
     ? await deriveStreakFn(supabaseClient, team.id, seasonId)
     : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
   const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
@@ -1058,12 +1061,14 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // #9543 · En genkørsel med samme tæller sender ikke beskeden igen.
     if (emergencyLoanStreakChanged) await notifyManagerSafe(team.id, "board_critical",
       "The board freezes transfers",
-      `Your team has needed an emergency loan ${emergencyLoanStreak} seasons in a row. The board freezes transfers until your finances stabilize.`,
+      loansGone
+        ? `Your team could not cover its wages ${emergencyLoanStreak} seasons in a row. The board freezes transfers until the next season change.`
+        : `Your team has needed an emergency loan ${emergencyLoanStreak} seasons in a row. The board freezes transfers until your finances stabilize.`,
       { supabase: supabaseClient },
       {
         titleCode: "notif.emergencyLoanEscalation.title",
         titleParams: {},
-        messageCode: "notif.emergencyLoanEscalation.message",
+        messageCode: loansGone ? "notif.emergencyLoanEscalation.messageNoLoan" : "notif.emergencyLoanEscalation.message",
         messageParams: { streak: emergencyLoanStreak },
       },
       { sourcePath: "processTeamSeasonPayroll.emergencyLoanEscalation", seasonId, captureException: deps.captureException }

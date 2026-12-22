@@ -45,7 +45,7 @@ import {
   FREE_AGENT_MIN_DURATION_HOURS,
 } from "../lib/auctionEngine.js";
 import { fetchSeasonTransitionBoundary } from "../lib/seasonTransitionBoundary.js";
-import { AUCTIONS_PAUSED_CODE, AUCTIONS_PAUSED_RESPONSE, SETTLEMENT_BUSY_CODE, outsideSeasonChange, seasonChangeLimit, seasonChangeLimitBody } from "../lib/auctionSeasonChange8875.ts";
+import { AUCTIONS_PAUSED_CODE, AUCTIONS_PAUSED_RESPONSE, EXPIRED_ON_AUCTION_RESPONSE, SETTLEMENT_BUSY_CODE, expiredOnAuction, outsideSeasonChange, seasonChangeLimit, seasonChangeLimitBody } from "../lib/auctionSeasonChange8875.ts";
 import { auctionSeasonState, riderAuctionMustEndBefore } from "../lib/auctionSeasonState8875.ts";
 import { applyNameSearch } from "../lib/riderNameSearch.js";
 import { splitGcWinsSafe } from "../lib/dashboardRiderRankingGcSplit.js";
@@ -2086,6 +2086,7 @@ router.get("/riders/:id/extend-quote", requireAuth, async (req, res) => {
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
   const currentSeason = await resolveContractSeasonNumber(supabase); // #7138: kommende sæson i pausen
+  if ((await expiredOnAuction(supabase, [rider], currentSeason)).size > 0) return res.status(409).json(EXPIRED_ON_AUCTION_RESPONSE); // #8875
   const next = computeContractExtension({ ...rider, currentSeason });
   const capError = contractExtensionCapError(next, currentSeason);
   // #3186: tælleren skal være synlig FØR spilleren handler — udregnet fra
@@ -2518,6 +2519,7 @@ router.post("/riders/:id/extend-contract", requireAuth, marketWriteLimiter, asyn
   const { rider } = result;
 
   const currentSeason = await resolveContractSeasonNumber(supabase); // #7138: kommende sæson i pausen
+  if ((await expiredOnAuction(supabase, [rider], currentSeason)).size > 0) return res.status(409).json(EXPIRED_ON_AUCTION_RESPONSE); // #8875
   const next = computeContractExtension({ ...rider, currentSeason });
 
   // #3143: hårdt loft — afvis eksplicit i stedet for at clampe stille (se

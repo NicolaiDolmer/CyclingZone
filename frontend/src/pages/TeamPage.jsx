@@ -133,6 +133,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
   // errorParams.maxSeason fra den EKSISTERENDE extend-quote-route.
   const [extendCapped, setExtendCapped] = useState(false);
   const [extendCapSeason, setExtendCapSeason] = useState(null);
+  const [extendImpossible, setExtendImpossible] = useState(false); // #8875, se RiderManageActions
   // #3186 (Sentry CYCLINGZONE-45): rytter-profilens ækvivalente knap havde et
   // race-vindue — fanen startede ENABLED mens tjekket ovenfor stadig var i
   // flight, så et hurtigt klik kunne stadig nå en dømt-til-afvisning request.
@@ -152,6 +153,8 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
         else if (data?.errorCode === "contract_extension_cap_reached") {
           setExtendCapped(true);
           setExtendCapSeason(data?.errorParams?.maxSeason ?? null);
+        } else if (data?.errorCode === "rider_on_auction_contract_expired") {
+          setExtendImpossible(true);
         }
       } catch { /* stille — fane-skiftet forsøger igen og viser den rigtige fejl */ }
       finally { if (!cancelled) setExtendCapChecking(false); }
@@ -302,7 +305,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
     extend: t("actionModal.tabs.extend"),
     move: t("actionModal.tabs.move"),
   };
-  const tabKeys = ["auction", "transfer", "extend", "release", ...(canMoveSquad ? ["move"] : [])];
+  const tabKeys = ["auction", "transfer", ...(extendImpossible ? [] : ["extend"]), "release", ...(canMoveSquad ? ["move"] : [])];
 
   return (
     <div className="fixed inset-0 z-modal flex items-center justify-center p-4">

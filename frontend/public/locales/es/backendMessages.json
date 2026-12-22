@@ -132,7 +132,8 @@
     },
     "emergencyLoanEscalation": {
       "title": "La directiva congela los fichajes",
-      "message": "Tu equipo ha necesitado un préstamo de emergencia {streak} temporadas seguidas. La directiva congela los fichajes hasta que tus finanzas se estabilicen."
+      "message": "Tu equipo ha necesitado un préstamo de emergencia {streak} temporadas seguidas. La directiva congela los fichajes hasta que tus finanzas se estabilicen.",
+      "messageNoLoan": "Tu equipo no ha podido cubrir los salarios {streak} temporadas seguidas. La directiva congela los fichajes hasta el próximo cambio de temporada."
     },
     "debtCeilingFreeze": {
       "title": "Fichajes congelados: deuda por encima del tope",

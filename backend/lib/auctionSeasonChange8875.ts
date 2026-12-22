@@ -112,6 +112,25 @@ const contractRanOut = (rider: any, seasonNumber: number): boolean =>
   rider?.contract_end_season != null && Number(rider.contract_end_season) < seasonNumber;
 
 /**
+ * Riders whose contract ran out at the change while they were on auction. The seller cannot extend
+ * it: he pays no wages for them, and the winner gives a new contract. Off: none. Throws on a read error.
+ */
+export function expiredOnAuction(supabase: Db, riders: any[], seasonNumber: number): Promise<Set<string>> {
+  return ridersOnCrossingAuctions(supabase, riders.filter((rider) => contractRanOut(rider, seasonNumber)).map((rider) => rider.id));
+}
+
+export const EXPIRED_ON_AUCTION_CODE = "rider_on_auction_contract_expired";
+export const EXPIRED_ON_AUCTION_RESPONSE = {
+  error: "The rider's contract ran out while the rider was on auction, so it can't be extended", errorCode: EXPIRED_ON_AUCTION_CODE,
+};
+
+/**
+ * Do wages the team could not cover count towards the board's transfer freeze (two seasons in a
+ * row, #9543), now that the emergency loan is gone? The owner decides; false = they never freeze.
+ */
+export const UNCOVERED_WAGES_FREEZE = true;
+
+/**
  * What open auctions change in the payroll of the season that starts (owner 22/12):
  * `notForSale`: riders on auction are not sold by force. `unpaid`: his contract ran out, so he has
  * no wages for the new season; without the auction he would have been released already.
