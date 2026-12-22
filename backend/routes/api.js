@@ -501,6 +501,7 @@ import {
 // board_profiles.current_goals (gammel model) og board_mandates.goals (det
 // Boardroom læser). Se modul-headeren i boardBonusGoal.js.
 import { acceptBonusOffer } from "../lib/boardBonusOfferAccept.js";
+import { areBonusOffersHidden, BONUS_OFFER_SEASON_SWITCHING, withoutClosedBonusOffers } from "../lib/bonusOfferDuringSwitch9744.ts";
 // #1237 · nettostilling-hjælpere (activeDebt/wageBillPerSeason) til no_outstanding_debt
 // (scoreFinanceHealthGoal, boardUtils.js) — /board/status + /board/request.
 import { sumActiveLoanDebt, sumRiderSalaries } from "../lib/boardUtils.js";
@@ -18068,7 +18069,11 @@ router.get("/board/status", requireAuth, async (req, res) => {
 
     const activeConsequencesPromise = (async () => {
       try {
-        return await getActiveConsequencesForTeam(supabase, req.team.id);
+        const [consequences, hidden] = await Promise.all([
+          getActiveConsequencesForTeam(supabase, req.team.id),
+          areBonusOffersHidden(supabase), // #9744: intet tilbud, mens sæsonen skifter
+        ]);
+        return withoutClosedBonusOffers(consequences, { hidden, currentSeasonId: seasonRes.data?.id ?? null });
       } catch (e) {
         console.warn(`[board/status] getActiveConsequencesForTeam failed:`, e?.message);
         return [];
@@ -18575,6 +18580,9 @@ router.post("/board/bonus-offer/decline", requireAuth, boardWriteLimiter, async 
     if (!offer_id) return res.status(400).json({ error: "offer_id is required", errorCode: "offer_id_required" });
 
     const result = await declineBonusOffer({ supabase, teamId: req.team.id, offerId: offer_id });
+    if (result.code === BONUS_OFFER_SEASON_SWITCHING) {
+      return res.status(409).json({ error: "The season is changing. The offer was not changed." });
+    }
     if (!result.ok) {
       return res.status(404).json({ error: "Tilbud ikke fundet eller allerede behandlet" });
     }

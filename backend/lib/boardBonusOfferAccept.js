@@ -10,6 +10,7 @@
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { applyAcceptedBonusGoal } from "./boardBonusGoal.js";
+import { isSeasonSwitchRunning } from "./bonusOfferDuringSwitch9744.ts";
 import {
   finalizeBonusOfferAccept,
   isBonusOfferSeasonJudged,
@@ -31,6 +32,12 @@ export async function acceptBonusOffer({ supabase, teamId, offerId, actorId = nu
   const loaded = await loadActiveBonusOffer({ supabase, teamId, offerId });
   if (!loaded.ok) {
     return { ok: false, status: 404, body: { error: "Tilbud ikke fundet eller allerede behandlet" } };
+  }
+
+  // #9744 (ejer 22/12): mens sæsonen skifter, vises tilbuddet ikke, og et ja fra
+  // en gammel fane afvises. Intet udbetales, og tilbuddet står stadig åbent bagefter.
+  if (await isSeasonSwitchRunning(supabase)) {
+    return { ok: false, status: 409, body: { error: "The season is changing. The offer was not changed." } };
   }
 
   // Ejer 22/12: et tilbud, hvis sæson er dømt, afvises. Målet kan ikke længere

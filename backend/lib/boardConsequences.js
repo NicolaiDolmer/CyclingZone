@@ -18,6 +18,7 @@ import { tierSupportsRaceScope } from "./boardConstants.js";
 import { STAR_BAND_THRESHOLD } from "./reputationConstants.js";
 import { isReputationReadEnabled, readReputationStage } from "./reputationFlag.js";
 import { boardJudgmentHold } from "./boardComeback.js";
+import { BONUS_OFFER_SEASON_SWITCHING, isSeasonSwitchRunning } from "./bonusOfferDuringSwitch9744.ts";
 
 const SATISFACTION_THRESHOLDS = {
   SALARY_CAP: 40,
@@ -886,6 +887,8 @@ export async function declineBonusOffer({ supabase, teamId, offerId }) {
     .maybeSingle();
   if (offerError) throw new Error(`Could not load bonus offer: ${offerError.message}`);
   if (!offer) return { ok: false, code: "not_found" };
+  // #9744: samme regel som accept. Tilbuddet er skjult, mens sæsonen skifter.
+  if (await isSeasonSwitchRunning(supabase)) return { ok: false, code: BONUS_OFFER_SEASON_SWITCHING };
 
   const { error: updateError } = await supabase
     .from("board_consequences")

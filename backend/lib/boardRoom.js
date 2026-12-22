@@ -135,6 +135,7 @@ import { BOARD_MANDATE_MODEL_FLAG_KEY } from "./boardMandateFlag.js";
 import { queryCurrentSeasonActiveMandate } from "./boardMandateEngine.js";
 import { readFlagStage } from "./featureStage.js";
 import { getActiveConsequencesForTeam, getLayerLabelKey, CONSEQUENCE_LAYERS } from "./boardConsequences.js";
+import { areBonusOffersHidden, withoutClosedBonusOffers } from "./bonusOfferDuringSwitch9744.ts";
 // #5632 · Samme rene visnings-beregninger som det gamle bestyrelsesrum
 // (/board/status, routes/api.js) — genbrugt uændret, ikke kopieret. Se
 // derivePassiveModifierForRoom/deriveBonusOfferProgressForRoom nedenfor.
@@ -650,6 +651,7 @@ export async function buildBoardRoomPayload({
     loansRes,
     eventsRes,
     bonusOfferRes,
+    bonusOffersHidden,
     reputationStage,
     mandateModelStage,
     youthResultRows,
@@ -703,6 +705,7 @@ export async function buildBoardRoomPayload({
       .in("status", ["active", "accepted"])
       .order("created_at", { ascending: false })
       .limit(BONUS_OFFER_FETCH_LIMIT),
+    areBonusOffersHidden(supabase),
     readReputationStage(supabase),
     // #5946 · Stadiet afgør om et underskrevet mandats mål er autoritative
     // (resolveMandateDisplayGoals). Fail-safe: fejl/fravær → null → #5751-
@@ -739,7 +742,8 @@ export async function buildBoardRoomPayload({
   const seasonsList = seasonsListRes.error ? [] : (seasonsListRes.data ?? []);
   // Best-effort som season_standings/riders: en fejlet lag 6-læsning må koste
   // bonus-striben (null), aldrig hele Boardroom-siden.
-  const bonusOfferRows = bonusOfferRes.error ? [] : (bonusOfferRes.data ?? []);
+  const bonusOfferRows = bonusOfferRes.error ? []
+    : withoutClosedBonusOffers(bonusOfferRes.data, { hidden: bonusOffersHidden, currentSeasonId: null });
 
   const relation = relationRes.data ?? null;
   const assignedMembers = membersRes.data ?? [];

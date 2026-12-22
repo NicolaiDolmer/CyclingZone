@@ -14,6 +14,7 @@ import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 import { calculateBoardPerformance } from "./boardEvaluation.js";
 import { parseBoardGoals } from "./boardGoals.js";
 import { signMandate } from "./boardMandateMeeting.js";
+import { buildBoardRoomPayload } from "./boardRoom.js";
 import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
 
 // #9702 · Hele accept-forløbet og årsmødets underskrift mod en ægte Postgres
@@ -49,6 +50,15 @@ async function balanceFunction() {
     assert.ok(start >= 0, name);
     return source.slice(start, source.indexOf(end, start) + end.length);
   }).join("\n");
+}
+
+// Skiftets egen kvittering og den funktion, serveren læser den med.
+async function cutoverReceipt() {
+  const source = await sql("2026-12-08-9302-season-cutover.sql");
+  const start = source.indexOf("CREATE TABLE IF NOT EXISTS public.season_cutover_readiness");
+  const end = source.indexOf("-- Condition changes and the completion receipt");
+  assert.ok(start >= 0 && end > start);
+  return source.slice(start, end);
 }
 
 let shared;
@@ -114,6 +124,7 @@ async function schema() {
     "2026-12-08-9302-board-season-end.sql",
   ]) await db.exec(await sql(file));
   await db.exec(await balanceFunction());
+  await db.exec(await cutoverReceipt());
   await db.exec(`
     CREATE UNIQUE INDEX board_mandates_one_active_per_team ON board_mandates (team_id) WHERE status = 'active';
     UPDATE app_config SET value = '"on"' WHERE key = 'board_mandate_model_enabled';
@@ -150,6 +161,10 @@ async function world({ mandates = true } = {}) {
       increment_balance_with_audit: (p) => [
         "SELECT public.increment_balance_with_audit($1, $2, $3) AS result",
         [p.p_team_id, p.p_delta, JSON.stringify(p.p_finance_payload)],
+      ],
+      read_season_cutover_preparation: (p) => [
+        "SELECT to_jsonb(receipt) AS result FROM public.read_season_cutover_preparation($1, $2) AS receipt",
+        [p.p_from_season_id, p.p_to_season_id],
       ],
     },
   });
@@ -318,6 +333,29 @@ test("#9744 to aktive sæsoner midt i skiftet: tilbuddet udbetales og bogføres 
   await paidOnce(w, offer);
   const { rows } = await w.db.query("SELECT season_id FROM finance_transactions");
   assert.equal(rows[0].season_id, S7);
+});
+
+test("#9744 mens sæsonen skifter, vises tilbuddet ikke, og et svar fra en gammel fane ændrer intet", async () => {
+  const w = await world();
+  const { db, supabase } = w;
+  const shown = async () => (await buildBoardRoomPayload({ supabase, teamId: TEAM })).bonusOffer;
+  const answer = (action) => action({ supabase, teamId: TEAM, offerId: offer.id });
+  await judgeSeasonSix(w);
+  const offer = await makeOffer(w, { nextSeason: true });
+  assert.equal((await shown())?.id, offer.id, "før skiftet");
+
+  await db.query("INSERT INTO season_cutover_readiness (from_season_id, to_season_id) VALUES ($1, $2)", [S6, S7]);
+  const before = await snapshot(w);
+  assert.equal(await shown(), null, "under skiftet");
+  assert.equal((await answer(acceptBonusOffer)).status, 409);
+  assert.deepEqual(await answer(declineBonusOffer), { ok: false, code: "season_switching" });
+  assert.deepEqual(await snapshot(w), before);
+
+  await db.query("UPDATE season_cutover_readiness SET opened_at = now()");
+  await openSeasonSeven(w);
+  assert.equal((await shown())?.id, offer.id, "sæson 7 er åben");
+  assert.equal((await answer(acceptBonusOffer)).status, 200);
+  await paidOnce(w, offer);
 });
 
 for (const answer of ["accepted", "declined"]) {
