@@ -142,24 +142,61 @@ test("en anden imports fejl under en hentning får stadig sin recovery bagefter"
   assert.equal(scheduled.length, 1);
 });
 
-test("et stylesheet der fejlede på forhånd, hentes igen ved næste klik", async () => {
-  const pendingPage = deferredPreload();
-  const { win, dom, fire } = setup('<a id="t" href="/team">x</a>', { preload: pendingPage.preload });
-  const scheduled = installRecovery(win);
-  const sheets = () => dom.window.document.querySelectorAll('link[rel="stylesheet"]');
+// Hele vejen gennem den rigtige recovery: ventetid, netværksprøve og budget er
+// åbne, så et reload bliver talt, hvis noget beder om det.
+function installCountingRecovery(win: Window) {
+  const count = { reloads: 0 };
+  const store = new Map<string, string>();
+  installPreloadErrorShield(win);
+  (installChunkReloadHandlers as (options: Record<string, unknown>) => () => void)({
+    target: win,
+    release: "rel-preload",
+    storage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+    },
+    reload: () => { count.reloads += 1; },
+    delayMs: 0,
+    fetchFn: async () => ({ ok: true }),
+  });
+  return count;
+}
 
-  fire("#t", "pointerdown");
-  const error = new Error("Unable to preload CSS for https://cyclingzone.org/assets/flag-icons-x.css");
-  preloadError(dom, error);
-  pendingPage.fail(error);
-  await sleep(0);
-  assert.equal(sheets().length, 0);
-  fire("#t", "click");
-  assert.equal(sheets().length, 1);
-  assert.equal(sheets()[0].getAttribute("href"), "https://cyclingzone.org/assets/flag-icons-x.css");
-  sheets()[0].onerror(new dom.window.Event("error"));
-  assert.equal(scheduled.length, 1, "fejler den igen under navigationen, gælder normal recovery");
-});
+for (const [kind, message] of [
+  ["sidens kode", "Failed to fetch dynamically imported module: https://cyclingzone.org/assets/TeamPage-x.js"],
+  ["et stylesheet", "Unable to preload CSS for https://cyclingzone.org/assets/flag-icons-x.css"],
+]) {
+  test(`fejler ${kind} på forhånd, genindlæses siden aldrig, heller ikke ved klik på et andet link`, async () => {
+    const pendingPage = deferredPreload();
+    const { win, dom, fire } = setup(
+      '<a id="t" href="/team">x</a><a id="other" href="/help">y</a>',
+      { preload: pendingPage.preload },
+    );
+    const count = installCountingRecovery(win);
+    const doc = dom.window.document;
+
+    fire("#t", "pointerdown");
+    const error = new Error(message);
+    preloadError(dom, error);
+    pendingPage.fail(error);
+    await sleep(20);
+    assert.equal(count.reloads, 0, "efter den fejlede hentning");
+
+    for (const id of ["#other", "#t"]) {
+      fire(id, "pointerdown");
+      fire(id, "click");
+    }
+    // Forbindelsen er stadig nede: alt, et klik eventuelt satte ind, fejler også.
+    for (const link of doc.querySelectorAll("link")) link.dispatchEvent(new dom.window.Event("error"));
+    await sleep(20);
+    assert.equal(count.reloads, 0, "efter klik");
+
+    // Kontrol: tælleren virker, og en ægte fejl under navigation får sin recovery.
+    preloadError(dom, new Error("fejl under navigation"));
+    await sleep(20);
+    assert.equal(count.reloads, 1);
+  });
+}
 
 test("findPreloadPage vælger den mest præcise rute", () => {
   const routes = [
