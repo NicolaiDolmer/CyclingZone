@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 const src = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const SURFACES: [file: string, shown: RegExp, count: number, raw: RegExp][] = [
+  ["pages/DashboardPage.jsx", /label: divisionLabel\(ownPoolRow\.label\)/g, 1, /label: ownPoolRow\.label\b/],
   ["pages/ResultaterPage.jsx", /\{divisionLabel\(p\.label\)\}<\/option>/g, 1, /\{p\.label\}<\/option>/],
   ["pages/CalendarPage.jsx", /\{divisionLabel\(p\.label\)\}<\/option>/g, 2, /\{p\.label\}<\/option>|\$\{ev\.poolLabel\}/],
   ["pages/RiderRankingsPage.jsx", /label: divisionLabel\(p\.label\)/g, 1, /label: p\.label\b/],
