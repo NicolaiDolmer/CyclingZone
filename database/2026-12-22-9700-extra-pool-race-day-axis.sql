@@ -124,7 +124,9 @@ BEGIN
 END;
 $$;
 
+BEGIN;
 REVOKE ALL ON FUNCTION public.smart_signup(uuid, text, text, integer, integer, integer, timestamptz, jsonb)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.smart_signup(uuid, text, text, integer, integer, integer, timestamptz, jsonb)
   TO service_role;
+COMMIT;
