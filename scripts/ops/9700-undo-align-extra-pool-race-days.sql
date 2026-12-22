@@ -42,8 +42,11 @@ BEGIN
       AND d.stage_number = (u.row->>'stage_number')::integer;
   UPDATE public.training_date_work w SET game_days = (SELECT array_agg(g - d.shift ORDER BY g) FROM unnest(w.game_days) g)
     FROM cz9700_undo_date d WHERE w.season_id = v_season AND w.team_id = d.team_id AND w.tick_date = d.tick_date;
-  UPDATE public.training_train_now_locks l SET instant_game_days = (SELECT array_agg(g - d.shift ORDER BY g) FROM unnest(l.instant_game_days) g)
-    FROM cz9700_undo_date d WHERE l.season_id = v_season AND l.team_id = d.team_id AND l.tick_date = d.tick_date AND l.instant_game_days IS NOT NULL;
+  UPDATE public.training_train_now_locks l SET instant_game_days = (SELECT array_agg(g - d.shift ORDER BY g) FROM unnest(l.instant_game_days) g),
+      instant_entry_snapshot = nullif(u.row->'instant_entry_snapshot', 'null')
+    FROM cz9700_undo u JOIN cz9700_undo_date d ON d.team_id = (u.row->>'team_id')::uuid AND d.tick_date = (u.row->>'tick_date')::date
+    WHERE u.source = 'training_train_now_locks' AND l.season_id = v_season AND l.rider_id = (u.row->>'rider_id')::uuid
+      AND l.tick_date = d.tick_date AND l.instant_game_days IS NOT NULL;
   UPDATE public.rider_training_scores x SET game_day = x.game_day - d.shift FROM cz9700_undo_date d
     WHERE x.season_id = v_season AND x.team_id = d.team_id AND x.tick_date = d.tick_date AND x.game_day IS NOT NULL;
   UPDATE public.rider_ability_race_day_history h SET game_day = h.game_day - t.shift

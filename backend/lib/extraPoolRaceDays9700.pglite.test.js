@@ -122,6 +122,10 @@ async function stuckTeam(t, { startList = false } = {}) {
     [MATE_A, EXTRA_RACE, SEASON.id, DATES[0]]);
   return context;
 }
+// A finished date where the manager pressed Train now: the receipt names the rider's race slot.
+const press = (db, race = EXTRA_RACE) => db.query(`INSERT INTO public.training_train_now_locks(rider_id,tick_date,season_id,team_id,pressed_at,instant_at,instant_entry_snapshot,instant_game_days)
+  VALUES ('${MATE_A}','${DATES[0]}','${SEASON.id}','${TEAM}','2026-12-20T11:10:00Z','2026-12-20T11:10:00Z',
+    '{"slots":[{"raceId":"${race}","gameDay":2,"stageNumber":1}],"raceIds":["${race}"]}',ARRAY[0,1,2,3,4])`);
 const run = (db, now = "2026-12-22T10:30:00Z") => db.query(`SELECT set_config('cz9700.now','${now}',false);\n${align}`);
 const trained = (date, days) => RIDERS.map((rider) => `${date} ${Number(rider.slice(-2))} ${days}`);
 
@@ -155,6 +159,7 @@ test("the correction moves every number together, keeps an archive and runs once
   const boundBefore = await bound();
   assert.ok(boundBefore.length >= LOCAL_STAGE_DAYS.length);
   const before = await ticks(db);
+  await press(db);
   await run(db);
   const one = async (sql) => Object.values((await db.query(sql)).rows[0])[0];
   assert.equal(await one(`SELECT game_day_start FROM public.races WHERE id='${EXTRA_RACE}'`), 107);
@@ -162,6 +167,8 @@ test("the correction moves every number together, keeps an archive and runs once
   assert.deepEqual(await bound(), boundBefore.map((day) => day + SHIFT), "the start list is bound to the new numbers only");
   assert.equal(await one("SELECT game_day FROM public.race_day_participation"), 107);
   assert.equal(await one("SELECT game_day FROM public.training_race_loads"), 107);
+  assert.deepEqual((await db.query("SELECT instant_game_days g, instant_entry_snapshot s FROM public.training_train_now_locks")).rows,
+    [{ g: [105, 106, 107, 108, 109], s: { slots: [{ raceId: EXTRA_RACE, gameDay: 107, stageNumber: 1 }], raceIds: [EXTRA_RACE] } }]);
   assert.equal(await one("SELECT count(*)::int FROM public.rider_training_scores WHERE tick_date>='2026-12-20' AND game_day<105"), 0);
   assert.equal(await one("SELECT count(*)::int FROM public.training_rider_ticks WHERE tick_date<'2026-12-20' AND game_day<15"), 15, "his old training stays");
   assert.equal(await one("SELECT count(*)::int FROM public.training_rider_ticks WHERE tick_date>='2026-12-20' AND (report->>'game_day')::int<>game_day"), 0);
@@ -187,7 +194,8 @@ test("the correction writes nothing while a stage runs, or when a past stage is 
 test("the correction can be undone from the archive until something new is written", async (t) => {
   const { db, supabase } = await stuckTeam(t, { startList: true });
   const tables = ["race_stage_schedule", "races", "race_entry_days", "race_day_participation", "training_race_loads", "training_date_work",
-    "training_rider_ticks", "training_day_runs", "rider_training_scores", "rider_ability_race_day_history"];
+    "training_rider_ticks", "training_day_runs", "rider_training_scores", "rider_ability_race_day_history", "training_train_now_locks"];
+  await press(db);
   const snapshot = async () => {
     const all = {};
     for (const table of tables) all[table] = (await db.query(`SELECT (to_jsonb(x)-'updated_at'-'created_at')::text AS j FROM public.${table} x ORDER BY 1`)).rows.map((row) => row.j);
@@ -214,6 +222,9 @@ test("the correction stops when a rider with an open date has changed, or a stag
   await db.query(`INSERT INTO public.training_train_now_locks(rider_id,tick_date,season_id,team_id,pressed_at,instant_at,instant_entry_snapshot,instant_game_days)
     VALUES ('${BOUGHT}','${DATES[0]}','${SEASON.id}','${TEAM}','2026-12-20T11:10:00Z','2026-12-20T11:10:00Z','{"slots":[],"raceIds":[]}',ARRAY[0,1,2,3,4])`);
   await assert.rejects(() => run(db), /condition moved/);
+  await db.query("DELETE FROM public.training_train_now_locks");
+  await press(db, ORDINARY_RACE);
+  await assert.rejects(() => run(db), /race of another pool/);
   await db.query("DELETE FROM public.training_train_now_locks");
   await db.query(`UPDATE public.races SET finalize_state='{"stage":4}' WHERE id='${EXTRA_RACE}'`);
   await assert.rejects(() => run(db), /still being finalized/);

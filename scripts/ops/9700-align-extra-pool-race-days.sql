@@ -70,8 +70,10 @@ BEGIN
     RAISE EXCEPTION '9700: a training date carries evidence that names race days';
   END IF;
   IF EXISTS (SELECT 1 FROM cz9700_work k JOIN public.training_train_now_locks l USING (team_id, tick_date)
-      WHERE l.season_id = v_season AND jsonb_array_length(coalesce(l.instant_entry_snapshot->'slots', '[]')) > 0) THEN
-    RAISE EXCEPTION '9700: a pressed training names race slots';
+      CROSS JOIN LATERAL jsonb_array_elements(coalesce(l.instant_entry_snapshot->'slots', '[]')) e
+      WHERE l.season_id = v_season AND NOT EXISTS (SELECT 1 FROM cz9700_race m WHERE m.pool_id = (SELECT t.league_division_id FROM public.teams t WHERE t.id = k.team_id)
+        AND m.race_id = (e->>'raceId')::uuid)) THEN
+    RAISE EXCEPTION '9700: a pressed training names a race of another pool';
   END IF;
   -- En rytter, der er kommet til skade paa puljens akse, har en slutdag paa samme akse.
   IF EXISTS (SELECT 1 FROM public.rider_condition c JOIN public.riders r ON r.id = c.rider_id JOIN public.teams t ON t.id = r.team_id
@@ -134,7 +136,11 @@ BEGIN
           (SELECT coalesce(jsonb_agg(d::integer + t.shift ORDER BY d::integer), '[]') FROM jsonb_array_elements_text(x.report->'expected_date_receipt_days') d))
           ELSE '{}'::jsonb END
     FROM cz9700_tick t WHERE x.season_id = v_season AND x.rider_id = t.rider_id AND x.game_day = t.old_day AND x.tick_date = t.tick_date;
-  UPDATE public.training_train_now_locks l SET instant_game_days = (SELECT array_agg(g + k.shift ORDER BY g) FROM unnest(l.instant_game_days) g)
+  -- Kvitteringen for Traen nu gemmer ogsaa rytterens loebsfelter med nummer. De flytter med.
+  UPDATE public.training_train_now_locks l SET instant_game_days = (SELECT array_agg(g + k.shift ORDER BY g) FROM unnest(l.instant_game_days) g),
+      instant_entry_snapshot = CASE WHEN jsonb_typeof(l.instant_entry_snapshot->'slots') = 'array' THEN jsonb_set(l.instant_entry_snapshot, '{slots}',
+        (SELECT coalesce(jsonb_agg(e.slot || jsonb_build_object('gameDay', (e.slot->>'gameDay')::integer + k.shift) ORDER BY e.n), '[]')
+          FROM jsonb_array_elements(l.instant_entry_snapshot->'slots') WITH ORDINALITY e(slot, n))) ELSE l.instant_entry_snapshot END
     FROM cz9700_work k WHERE l.season_id = v_season AND l.team_id = k.team_id AND l.tick_date = k.tick_date AND l.instant_game_days IS NOT NULL;
   -- Holdets rapport samles igen fra datoens egne kvitteringer. Den gamle samling tog ogsaa en koebt
   -- rytters traening fra hans tidligere hold med, naar loebsdagsnummeret var det samme.
