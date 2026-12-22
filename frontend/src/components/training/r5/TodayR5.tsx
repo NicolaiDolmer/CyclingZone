@@ -41,7 +41,7 @@ import { hasOwnProgram } from "../todayRowModel.ts";
 import { groupNameByRider, type TrainingGroup } from "../groups/trainingGroupsModel.ts";
 import { programName, programSessionToday, type CatalogProgram, type ProgramWeekDays } from "../../../lib/trainingPrograms.ts";
 import {
-  DAY_TYPES_WITHOUT_SESSION, SKILL_SESSIONS, TRAINING_LEVELS, dayTypeForProgram, sessionForProgram, sessionI18nKey, sessionsByLevelFor,
+  SKILL_SESSIONS, TRAINING_LEVELS, dayTypeForProgram, sessionI18nKey, sessionsByLevelFor,
 } from "../../../lib/trainingDayTypes.js";
 import { useTrainingCatalogV3 } from "../../../lib/useTrainingCatalogV3.ts";
 import { WEEKDAY_KEYS, injuryBadgeMessage, injuryTimeLeft } from "../../../lib/training.js";
@@ -58,22 +58,14 @@ import {
   canSetTrainingToday, sortR5Rows, statusKeys, takesTeamTraining, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
-  type AssistantVerdict, type DayLoad, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledActivity, type SettledRow, type Sort,
+  type AssistantVerdict, type DayLoad, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledRow, type Sort,
   type SortKey, type StatusKey, type StatusTone, type YourDay,
 } from "./todayR5Model.ts";
 import {
-  bulkToday, choiceToday, chosenFields, chosenLevel, effortOfChoice, limitedEffort, lineKeysOf, onOwnProgram, pickerChoiceOf, rhythmDay, sameSession,
+  bulkToday, choiceToday, chosenFields, chosenLevel, effortOfChoice, limitedEffort, lineKeysOf, onOwnProgram, pickerChoiceOf, rhythmDay, sameSession, sessionOfPlan,
   showsAsSaved, takenToday, writeForEffortToday, writeForTrainingToday, type RiderDay, type TodayCall, type TodayChoice, type TodayChoices, type TodayWrite,
 } from "./todayChoiceModel.ts"; // #9173
 import EffortPickerR5, { HardRiskIcon, HardRiskLine } from "./EffortPickerR5.tsx";
-
-// Et afregnet felts traening: hviledage som deres dagtype, ellers sessionen (samme
-// stige som den gamle fanes afregnede kolonne).
-function settledSession(activity: SettledActivity): string | null {
-  if (!activity.focus && !activity.intensity) return null;
-  const day = dayTypeForProgram(activity) as string;
-  return (DAY_TYPES_WITHOUT_SESSION as readonly string[]).includes(day) ? day : (sessionForProgram(activity) as string | null);
-}
 
 // Knappen er .jsx; dens props skrives her een gang (samme greb som reportXp/ui.ts).
 const Button = ButtonJs as unknown as ComponentType<{ type?: "button"; variant?: string; size?: string; iconLeft?: ReactNode; onClick?: () => void; children?: ReactNode; "data-testid"?: string }>;
@@ -806,8 +798,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     const id = rider.id;
     const cond = r5.condition[id] ?? {};
     const plan = r5.planFor(id);
-    const planDay = plan?.focus ? (dayTypeForProgram(plan) as string) : null;
-    const planSession = planDay && (DAY_TYPES_WITHOUT_SESSION as readonly string[]).includes(planDay) ? planDay : (sessionForProgram(plan) as string | null);
+    const planSession = plan?.focus ? sessionOfPlan(plan) : null;
     const riderForecast = r5.forecast?.riders?.[id];
     const known = raceSlotsFor(r5.forecast, id);
     const hasForecastFields = !r5.forecast?.settled && riderForecast?.raceSlots != null;
@@ -835,7 +826,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     });
     const planned = todayChoice ? chosenFields(todayChoice, programFields, taken) : programFields;
     // Codex P2 paa #8511: et allerede koert felt viser kvitteringen, ikke den redigerbare plan.
-    const planFields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);
+    const planFields = settledDayFields(planned, r5.settledToday?.[id], sessionOfPlan, r5.settledGameDays);
     // #9339: de pas, skaden daekker, staar som skadet og kan ikke aendres.
     const fields = coverInjured(planFields, injuryCoverage(injury, planFields, r5.settledToday?.[id], r5.settledGameDays).covered);
     // #9157: en loebsrytters frie felter kendes kun, naar prognosen har vist hans loebsfelter;

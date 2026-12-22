@@ -65,7 +65,7 @@ import FatigueForecast from "../components/training/FatigueForecast.tsx";
 import { useFatigueForecast } from "../components/training/FatigueForecastData.ts";
 import { useTrainingWeek } from "../components/training/r5/useTrainingWeek.ts"; // #8580
 import { useTodayChoices, useTodaySaves } from "../components/training/r5/useTodayChoices.ts"; // #9173
-import { choiceToday, onOwnProgram, programPlanToday } from "../components/training/r5/todayChoiceModel.ts"; // #9173
+import { choiceToday, onOwnProgram, programPlanToday, sessionOfPlan } from "../components/training/r5/todayChoiceModel.ts"; // #9173
 import RaceSessionNote from "../components/training/settleAfterStage7982/RaceSessionNote.tsx";
 import TrainingMobileRiderCard from "../components/training/mobile/TrainingMobileRiderCard.tsx";
 import {
@@ -459,6 +459,7 @@ export default function TrainingPage() {
     if (!choice && !onProgram(riderId)) return planFor(riderId);
     return programPlanToday({
       choice, forecast: forecastFor(riderId), weekDays: riderWeekPlans[riderId], weekdays: WEEKDAY_KEYS, weekday: todayWeekday,
+      planSession: onProgram(riderId) ? null : sessionOfPlan(planFor(riderId)),
       storedFocus: planFor(riderId)?.focus ?? null, assistantFocus: smartDefaultFocus[riderId] ?? null,
     });
   };

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { fieldEfforts, STAGE } from "./todayR5Model.ts";
 import {
   bulkToday, choicesOn, choiceToday, chosenFields, chosenLevel, effortOfChoice, lineKeysOf, onOwnProgram, pickerChoiceOf, planOfChoice, programPlanToday, rhythmDay,
-  limitedEffort, sameSession, showsAsSaved, takenToday, todayNotes, withoutChoices, withSavedChoices, writeForBulkToday, writeForEffortToday,
+  limitedEffort, sameSession, sessionOfPlan, showsAsSaved, takenToday, todayNotes, withoutChoices, withSavedChoices, writeForBulkToday, writeForEffortToday,
   writeForPlanToday, writeForTrainingToday, type TodayChoice,
 } from "./todayChoiceModel.ts";
 
@@ -256,4 +256,20 @@ test("ID-45: kortet, kvitteringen og valgpanelet viser dagens valg, ellers progr
   assert.deepEqual(programPlanToday({ ...base, weekDays: week({ intensity: "easy" }) }), { focus: "tempo", intensity: "easy" }, "ID-13: ugerytmens niveau");
   const rotationSlots = [{ session: "sprint", intensity: "hard" }, { session: "sprint", intensity: "hard" }];
   assert.deepEqual(programPlanToday({ ...base, weekDays: week(undefined), forecast: { rotationSlots } as never }), { focus: "sprint", intensity: "hard" });
+});
+
+test("ID-16: uden program bygger et niveau for i dag på det faste valgs pas, så kortet, valgpanelet og tallet ved fanen kender dagen", () => {
+  const base = { forecast: null, weekDays: null, weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], weekday: "tue", ...known };
+  const easy = { session: null, effort: "easy" as const };
+  assert.deepEqual(programPlanToday({ ...base, choice: easy, planSession: "sprint" }), { focus: "sprint", intensity: "easy" });
+  assert.deepEqual(programPlanToday({ ...base, choice: { session: "rest" }, planSession: "sprint" }), { focus: "restitution", intensity: "rest" }, "et valgt pas vinder");
+  assert.equal(programPlanToday({ ...base, choice: easy, planSession: null }), null, "uden et fast valg er der intet pas at vise");
+});
+
+test("det faste valgs pas: hvile og aktiv restitution er deres dagtype, ikke den gemte træning", () => {
+  assert.equal(sessionOfPlan({ focus: "sprint", intensity: "easy" }), "sprint");
+  assert.equal(sessionOfPlan({ focus: "sprint", intensity: "rest" }), "rest");
+  assert.equal(sessionOfPlan({ focus: "restitution", intensity: "recovery" }), "recovery");
+  assert.equal(sessionOfPlan(null), null);
+  assert.equal(sessionOfPlan({ focus: null, intensity: null }), null);
 });

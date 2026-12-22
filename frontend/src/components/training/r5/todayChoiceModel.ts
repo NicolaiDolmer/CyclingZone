@@ -12,7 +12,7 @@ import {
 import { rotationFieldSession, type RotationFields } from "./dayPickerModel.ts";
 import { outcomeLineKey, type TodayOverride } from "./dayOverrideModel.ts";
 import { programSessionToday, type ProgramWeekDays } from "../../../lib/trainingPrograms.ts";
-import { RECOVERY_FOCUS } from "../../../lib/trainingDayTypes.js";
+import { DAY_TYPES_WITHOUT_SESSION, dayTypeForProgram, RECOVERY_FOCUS, sessionForProgram } from "../../../lib/trainingDayTypes.js";
 
 /** Dagens valg: passet (null = programmets egne pas) og niveauet (uden = passets eget). */
 export type TodayChoice = { session: string | null; effort?: EffortLevel; trainingBeforeRest?: string; beatsRule?: boolean };
@@ -144,6 +144,12 @@ export function rhythmDay(entry: { session?: unknown; intensity?: unknown } | nu
   return { session: trainable(focus.storedFocus) ?? trainable(focus.assistantFocus), effort };
 }
 
+/** Passet i en gemt eller trænet dag: hvile og aktiv restitution er deres dagtype, for den gemte træning er kun husket. */
+export function sessionOfPlan(plan: { focus?: unknown; intensity?: unknown } | null | undefined): string | null {
+  const day: string = dayTypeForProgram(plan);
+  return (DAY_TYPES_WITHOUT_SESSION as readonly string[]).includes(day) ? day : sessionForProgram(plan);
+}
+
 /** Dagen som { focus, intensity } (rytterkortets ord, kvitteringen og valgpanelets forvalg). `programSession` er programmets pas i dag. */
 export function planOfChoice(choice: TodayChoice | null, programSession: string | null): { focus: string | null; intensity: string } | null {
   const session = choice?.session ?? programSession;
@@ -154,14 +160,17 @@ export function planOfChoice(choice: TodayChoice | null, programSession: string 
   return intensity ? { focus: session, intensity } : null;
 }
 
-/** Samme dag for en rytter med eget program: dagens valg, ellers programmets pas, når alle dagens pas er ens. null = de er forskellige. */
-export function programPlanToday({ choice, forecast, weekDays, weekdays, weekday, ...focus }: Focus & {
+/**
+ * Samme dag for en rytter med eget program: dagens valg, ellers programmets pas, når alle dagens pas er ens. null = de er forskellige.
+ * `planSession` er det faste valgs pas. Det gives kun for en rytter uden program, for med program trænes det aldrig.
+ */
+export function programPlanToday({ choice, forecast, weekDays, weekdays, weekday, planSession = null, ...focus }: Focus & {
   choice: TodayChoice | null; forecast: RotationFields | null | undefined;
-  weekDays: ProgramWeekDays | null | undefined; weekdays: readonly string[]; weekday: string;
+  weekDays: ProgramWeekDays | null | undefined; weekdays: readonly string[]; weekday: string; planSession?: string | null;
 }): { focus: string | null; intensity: string } | null {
   const rhythm = rhythmDay(weekDays?.[weekday], focus);
   const sessions = Array.from({ length: SLOTS }, (_, slot) =>
-    rotationFieldSession(forecast, slot) ?? programSessionToday(weekDays, weekdays, weekday, slot + 1) ?? rhythm?.session ?? null);
+    rotationFieldSession(forecast, slot) ?? programSessionToday(weekDays, weekdays, weekday, slot + 1) ?? rhythm?.session ?? planSession);
   const level = rhythm && !choice ? levelOfEffort(rhythm.effort) : null;
   return planOfChoice(level ? { session: null, effort: level } : choice, sameSession(sessions));
 }

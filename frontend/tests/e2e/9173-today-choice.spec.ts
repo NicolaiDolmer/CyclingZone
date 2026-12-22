@@ -22,9 +22,9 @@ const SQUAD = [OWN, PLAIN];
 type Choice = { session: string | null; effort?: string | null };
 
 /** En lille server i hukommelsen. `writes` er det, siden har sendt: vejen, rytterne og selve valget. */
-async function openTraining(page: Page, isMobile: boolean, { trained = false } = {}) {
+async function openTraining(page: Page, isMobile: boolean, { trained = false, chosen = {} }: { trained?: boolean; chosen?: Record<string, Choice> } = {}) {
   const writes: unknown[] = [];
-  const choices: Record<string, Choice> = {};
+  const choices: Record<string, Choice> = { ...chosen };
   const answer = (url: string | RegExp, reply: (route: Route) => unknown) => page.route(url, (route) =>
     route.request().method() === "OPTIONS"
       ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
@@ -67,11 +67,11 @@ async function openTraining(page: Page, isMobile: boolean, { trained = false } =
     const method = route.request().method();
     const saved = (ids: string[]) => ids.map((riderId) => ({ riderId, date: DAY, ...choices[riderId] }));
     if (method === "GET") return { enabled: true, today: DAY, overrides: saved(Object.keys(choices)), recent: [] };
-    const { riderIds, date, ...choice } = route.request().postDataJSON() as { riderIds: string[]; date: string } & Choice;
+    const { riderIds, date, ...choice } = route.request().postDataJSON() as { riderIds: string[]; date: string; levelOnly?: true } & Choice;
     writes.push([`${method} today ${date}`, riderIds, choice]);
     for (const id of riderIds) {
       if (method === "DELETE") delete choices[id];
-      else choices[id] = choice;
+      else choices[id] = choice.levelOnly ? { session: null, effort: choice.effort } : choice;
     }
     return { ok: true, date, riderIds, overrides: method === "DELETE" ? [] : saved(riderIds) };
   });
@@ -93,7 +93,9 @@ async function openTraining(page: Page, isMobile: boolean, { trained = false } =
 }
 
 const row = (page: Page, r: { lastname: string }) => page.getByTestId("r5-row").filter({ hasText: r.lastname });
-const rest = (page: Page, r: { lastname: string }) => row(page, r).getByTestId("r5-row-effort").getByRole("button", { name: r5.effort.rest, exact: true });
+const effort = (page: Page, r: { lastname: string }, level: "rest" | "hard") =>
+  row(page, r).getByTestId("r5-row-effort").getByRole("button", { name: r5.effort[level], exact: true });
+const rest = (page: Page, r: { lastname: string }) => effort(page, r, "rest");
 async function menu(page: Page, r: { lastname: string }, item: string) {
   await row(page, r).getByTestId("r5-row-menu").click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
@@ -156,4 +158,20 @@ test("#9173 når dagen er trænet, er der ingen knap for en rytter med eget prog
     await openDevelopment(page, r);
     await expect.soft(page.getByTestId("development-xp-change-focus")).toHaveCount(buttons);
   }
+});
+
+test("#9173 uden program, men med et valg kun for i dag: Hård ændrer det valg, og kortet, valgpanelet og fanen kender stadig dagen", async ({ page, isMobile }) => {
+  const writes = await openTraining(page, isMobile, { chosen: { [PLAIN.id]: { session: "rest" } } }); // valgt i går i dagsvælgeren
+  await expect(row(page, PLAIN).getByTestId("r5-only-today")).toBeVisible();
+  await effort(page, PLAIN, "hard").click();
+  await expect(effort(page, PLAIN, "hard")).toHaveAttribute("aria-pressed", "true");
+  expect(writes).toEqual([[`PUT today ${DAY}`, [PLAIN.id], { levelOnly: true, effort: "hard" }]]);
+
+  // Dagen er hans faste træning på Hård. Ingen mangler en dag, så der står intet tal ved fanen.
+  await expect.soft(page.getByRole("tab", { name: training.tabs.today })).toHaveText(training.tabs.today);
+  await menu(page, PLAIN, r5.row.details);
+  const card = page.locator(`#r5-card-${PLAIN.id}`);
+  await expect.soft(card).toContainText(`${training.dayPanel.dayType_training} · ${training.dayPanel.session_endurance}`);
+  await card.getByRole("button", { name: training.card.changeDay, exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("radio", { name: training.dayPanel.session_endurance })).toBeChecked({ timeout: 5_000 });
 });
