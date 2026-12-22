@@ -540,7 +540,8 @@ async function runTrainNowSteps({
   loadShortRaces = defaultLoadShortRaces,
   // #9704 (resolveTrainNowSeason): the season being opened right now, and where the plans live
   // when the date belongs to the season that just ended.
-  openingSeasonNumber = null, planSeasonId = null,
+  // `rosterCutoff`: riders created after it belong to the new season, not to that date.
+  openingSeasonNumber = null, planSeasonId = null, rosterCutoff = null,
   timing,
 }) {
   if (!team?.id) return { status: 400, body: { error: "no_team" } };
@@ -620,8 +621,9 @@ async function runTrainNowSteps({
   // Same roster rule as the evening sweep (trainingDateClose.js): riders owned
   // before the date ends. Registration freezes it; the press never widens it.
   const dateEnd = trainingDateBounds(tickDate).end;
+  const createdBy = rosterCutoff ?? dateEnd;
   const currentIds = context.riders.filter((rider) => rider.team_id === team.id
-    && (!rider.created_at || new Date(rider.created_at) < dateEnd)
+    && (!rider.created_at || new Date(rider.created_at) < createdBy)
     && (!rider.acquired_at || new Date(rider.acquired_at) < dateEnd)).map((rider) => rider.id);
   if (!(existingWork?.expected_rider_ids ?? currentIds).length) {
     return { status: 409, body: { error: "no_riders", tickDate } };
@@ -666,7 +668,7 @@ async function runTrainNowSteps({
   // #6461 B: the press always settles the whole known date per rider.
   // #7737: with the switch on, a race rider's free race days settle now as well.
   return settleWholeDayPress({ supabase, team, season, now, tickDate, work, available, readiness, pressedAt, instant, timing,
-    runDay: planSeasonId == null ? runDay : (dayArgs) => runDay({ ...dayArgs, planSeasonId }),
+    runDay: planSeasonId == null ? runDay : (dayArgs) => runDay({ ...dayArgs, planSeasonId, racesByDate: true }),
     readReadiness: async () => resolveTrainingDateReadiness({ ...await readContext(), tickDate, now, riderIds: available }) });
 }
 

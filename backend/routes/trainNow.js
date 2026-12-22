@@ -44,12 +44,12 @@ export function createTrainNowRouter({
     if (!req.team) return res.status(400).json({ error: "No team found" });
     try {
       const isBetaTester = await isViewerBetaTester(req);
-      const { season, team, now, openingSeasonNumber, planSeasonId } = await today(req);
+      const { season, team, now, openingSeasonNumber, planSeasonId, rosterCutoff } = await today(req);
       // #6740: the page's explicit yes, bound to the race ids its warning showed.
       const raw = req.body?.confirmedShortRaceIds;
       const confirmedShortRaceIds = Array.isArray(raw) ? raw.filter((id) => typeof id === "string").slice(0, 50) : [];
       const result = await run({
-        supabase, team, season, now, isBetaTester, loadDaySpans, confirmedShortRaceIds, openingSeasonNumber, planSeasonId,
+        supabase, team, season, now, isBetaTester, loadDaySpans, confirmedShortRaceIds, openingSeasonNumber, planSeasonId, rosterCutoff,
       });
       res.status(result.status).json(result.body);
     } catch (err) {

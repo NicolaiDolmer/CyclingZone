@@ -24,10 +24,10 @@ export async function openWorld(options) {
     loadDaySpans: async ({ raceRows, todaysStages }) => new Map(todaysStages.map(stage => [
       raceRows.find(race => race.id === stage.race_id).league_division_id, { gameDays: DAYS[stage.scheduled_at.slice(0, 10)] }])),
     runDay: async args => {
-      const { teamId, seasonId, tickDateOverride, gameDay, eligibleRiderIds, planSeasonId, now } = args;
+      const { teamId, seasonId, tickDateOverride, gameDay, eligibleRiderIds, planSeasonId, racesByDate, now } = args;
       argumentNames.add(Object.keys(args).filter(key => args[key] != null).sort().join());
       const result = await trainDay(db, { team: teamId, season: seasonId, date: tickDateOverride, day: gameDay, riders: eligibleRiderIds, at: now.toISOString() });
-      ran.push({ teamId, seasonId, date: tickDateOverride, gameDay, planSeasonId });
+      ran.push({ teamId, seasonId, date: tickDateOverride, gameDay, planSeasonId, racesByDate });
       return { alreadyRan: result.already_ran === true };
     },
     refreshRankings: async () => {}, dispatchAlarms: async () => ({ dates: 0, failed: 0 }),

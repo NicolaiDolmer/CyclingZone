@@ -86,8 +86,11 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
   // #6839: poll until the date is settled, then refresh the page once. The ceiling
   // is a timer of its own, so a status call that never answers cannot keep the
   // buttons locked; one call at a time, each bounded by TRAIN_NOW_STATUS_TIMEOUT_MS.
+  // #9704: the same poll while the season cutover keeps training closed, so the button comes
+  // back by itself. It ends when the status no longer says so, or at the ceiling.
+  const opening = status.reason === "season_opening";
   useEffect(() => {
-    if (!running) return undefined;
+    if (!running && !opening) return undefined;
     let stopped = false;
     let polling = false;
     let controller: AbortController | null = null;
@@ -110,7 +113,7 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
       try {
         // Keep polling=true until the actual request settles, including abort.
         const next = await load(request.signal);
-        const done = next?.settled === true || (next?.locked === true && !heldWhileLocked.current);
+        const done = running && (next?.settled === true || (next?.locked === true && !heldWhileLocked.current));
         if (done && stop()) {
           try { await onSettled?.(); } catch { /* best-effort: the next visit shows it */ }
         }
@@ -123,7 +126,17 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
       }
     }, TRAIN_NOW_RUNNING_POLL_MS);
     return () => { stopped = true; controller?.abort(); clearInterval(timer); clearTimeout(ceiling); };
-  }, [running, load, onSettled]);
+  }, [running, opening, load, onSettled]);
+
+  // #9704: the new season is open: the page's own data (plans, form, fatigue) changed with it.
+  const wasOpening = useRef(false);
+  useEffect(() => {
+    if (opening) { wasOpening.current = true; return; }
+    if (!wasOpening.current) return;
+    wasOpening.current = false;
+    // best-effort: the next visit shows it.
+    void Promise.resolve(onSettled?.()).catch(() => null);
+  }, [opening, onSettled]);
 
   // Synchronous in-flight guard: a second tap while the first POST is pending
   // sends nothing (state updates are not visible until the next render).

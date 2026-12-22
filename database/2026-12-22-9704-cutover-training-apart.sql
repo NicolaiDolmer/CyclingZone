@@ -62,15 +62,19 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_from uuid; v_final date; v_start timestamptz; v_end timestamptz; v_cutoff timestamptz;
-  v_ai_frozen boolean;
+  v_ai_frozen boolean; v_ai_frozen_on date;
 BEGIN
   SELECT from_season_id INTO v_from FROM public.season_cutover_readiness
     WHERE to_season_id = p_season_id AND opened_at IS NOT NULL;
   IF NOT FOUND THEN
     RETURN false;
   END IF;
-  -- An AI team with the frozen state on never settles (#8614), so nothing may wait for it.
-  v_ai_frozen := COALESCE((SELECT value #>> '{}' FROM public.app_config WHERE key = 'ai_team_frozen_state_8614'), 'off') = 'on';
+  -- An AI team with the frozen state on does not train (#8614), so nothing may wait for it. The
+  -- exception is the sweep's own (skipsFrozenAiTeamTick): registered work still settles on a date
+  -- that was open when the switch was turned on. An unknown time counts as open.
+  SELECT (updated_at AT TIME ZONE 'Europe/Copenhagen')::date INTO v_ai_frozen_on
+    FROM public.app_config WHERE key = 'ai_team_frozen_state_8614' AND value #>> '{}' = 'on';
+  v_ai_frozen := FOUND;
 
   -- The team's own open dates, and dates where another team still settles one of its riders
   -- (training follows the rider, #6439). A sold rider's old date would otherwise be written
@@ -79,7 +83,7 @@ BEGIN
     SELECT 1 FROM public.training_date_work AS work
     JOIN public.teams AS owner ON owner.id = work.team_id
     WHERE work.season_id = v_from AND work.status IN ('pending', 'partial')
-      AND NOT (owner.is_ai IS TRUE AND v_ai_frozen)
+      AND NOT (owner.is_ai IS TRUE AND v_ai_frozen AND COALESCE(work.tick_date > v_ai_frozen_on, false))
       AND (work.team_id = p_team_id OR EXISTS (
         SELECT 1 FROM public.riders AS rider
         WHERE rider.team_id = p_team_id AND rider.id = ANY (work.expected_rider_ids)
@@ -102,8 +106,15 @@ BEGIN
   END IF;
   v_start := v_final::timestamp AT TIME ZONE 'Europe/Copenhagen';
   v_end := (v_final + 1)::timestamp AT TIME ZONE 'Europe/Copenhagen';
-  SELECT COALESCE(min(claimed_at), v_end) INTO v_cutoff FROM public.season_end_claims
-    WHERE season_id = v_from AND claimed_at >= v_start AND claimed_at < v_end;
+  -- The earliest of the season-end claim and the transition's own instant, as in #9435 and in the
+  -- settlement (finalDateCutoff in trainingCutoverState9704.ts).
+  SELECT COALESCE(min(mark.at), v_end) INTO v_cutoff FROM (
+    SELECT claimed_at AS at FROM public.season_end_claims WHERE season_id = v_from
+    UNION ALL
+    SELECT (log.meta ->> 'transition_at')::timestamptz FROM public.admin_log AS log
+      WHERE log.meta @> jsonb_build_object('from_season_id', v_from)
+        AND log.meta ->> 'transition_at' ~ '^\d{4}-\d{2}-\d{2}T'
+  ) AS mark WHERE mark.at >= v_start AND mark.at < v_end;
   RETURN EXISTS (
     SELECT 1 FROM public.teams AS team
     LEFT JOIN public.season_standings AS standing ON standing.team_id = team.id AND standing.season_id = v_from

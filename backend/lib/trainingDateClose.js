@@ -12,7 +12,7 @@ import { TRANSITION_PHASE_LOG_SOURCE, TRANSITION_PHASE_STATUS } from './seasonTr
 import { createTrainNowPressMemory } from './trainNowPressMemory.js';
 import { evaluateFlagStage } from './featureStage.js';
 import { isMidnightSettledDate, readTrainingMidnightFrom } from './trainingMidnight.js';
-import { isSeasonLocked, isTrainingLockedByCutover, loadTrainingCutoverState, seasonOpenedAfter } from './trainingCutoverState9704.ts';
+import { finalDateCutoff, isSeasonLocked, isTrainingLockedByCutover, loadTrainingCutoverState, seasonOpenedAfter } from './trainingCutoverState9704.ts';
 
 /**
  * #6490 B: the evening run settles a team's five race days with the train-now press's
@@ -73,12 +73,6 @@ async function checked(query, label) {
 }
 
 // A full timestamp inside the final date (not a planned date-only value).
-function instantWithin(value, { start, end }) {
-  if (value == null || String(value).length <= 10) return null;
-  const at = new Date(value);
-  return Number.isFinite(at.getTime()) && at >= start && at < end ? at : null;
-}
-
 /**
  * #6924 (owner decision B, 20/10 on #6898): the final training date of a season
  * that has just left `active`. Only the latest completed season, and only while
@@ -138,10 +132,7 @@ export async function loadJustCompletedFinalTrainingDate({ supabase, today, dueE
   const phase = status => rows.some(row => row.meta?.source === TRANSITION_PHASE_LOG_SOURCE && row.meta?.status === status);
   const finished = phase(TRANSITION_PHASE_STATUS.COMPLETED) || rows.some(row => row.action_type === ADMIN_ACTION_TYPE.SEASON_TRANSITION);
   if (!openedAt && phase(TRANSITION_PHASE_STATUS.STARTED) && !finished) return null;
-  const bounds = trainingDateBounds(tickDate);
-  const marks = [claim?.claimed_at, ...rows.map(row => row.meta?.transition_at)]
-    .map(value => instantWithin(value, bounds)).filter(Boolean);
-  const cutoff = marks.length ? new Date(Math.min(...marks.map(Number))) : bounds.end;
+  const cutoff = finalDateCutoff({ tickDate, claimedAt: claim?.claimed_at, transitionMetas: rows.map(row => row.meta) });
   return { season, tickDate, cutoff, ...(openedAt ? { openedAt } : {}) };
 }
 
@@ -697,6 +688,9 @@ export async function runNormalizedTrainingDateSweep({
         // teams have no copy, so they keep the plans of the date's own season.
         const planSeason = (final?.openedAt || carried) && team.is_ai !== true && index.activeSeasonId
           ? { planSeasonId: index.activeSeasonId } : null;
+        // The cutover has moved the team to its next division, so the races ridden on the date are
+        // found by the date itself.
+        const racesByDate = final?.openedAt || carried ? { racesByDate: true } : null;
         for (const gameDay of work.game_days) {
           failingGameDay = gameDay;
           allDays.add(gameDay); summary.planned++;
@@ -705,7 +699,7 @@ export async function runNormalizedTrainingDateSweep({
             now, tickDateOverride: job.tickDate, gameDay, dateGameDays: work.game_days, executedBy: 'assistant',
             eligibleRiderIds: readiness.eligibleRiderIds, unresolvedSlotsByRider: readiness.unresolvedSlotsByRider,
             deadlineAt: readiness.deadlineAt.toISOString(), deadlineReached: readiness.deadlineReached,
-            ...memory, ...planSeason,
+            ...memory, ...planSeason, ...racesByDate,
           });
           summary.ran = true;
           if (result?.alreadyRan) summary.alreadyRan++; else summary.swept++;

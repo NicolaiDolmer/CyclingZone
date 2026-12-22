@@ -6,7 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { __resetNormalizedTrainingDateCacheForTests } from './trainingDateClose.js';
-import { isOutgoingSeasonOpen, loadPlansAfterOpening, loadTrainingCutoverState, resolveTrainNowSeason } from './trainingCutoverState9704.ts';
+import { isOutgoingSeasonOpen, loadPlansAfterOpening, loadTodaysTrainingSeasonIds, loadTrainingCutoverState, resolveTrainNowSeason } from './trainingCutoverState9704.ts';
+import { loadRaceDayStagesByRider } from './raceDayStageLookup.js';
 import {
   addTeam, applyCutoverTraining, AT, DAYS, FINAL, FRIDAY, LOAD_PER_DAY, register, runCutover, S6, S7, stamp, SUNDAY, trainDay, workRow, receipts,
 } from './__fixtures__/cutoverTraining9704Db.js';
@@ -48,6 +49,7 @@ test('#9704: the cutover opens with training unfinished, and the night settles e
   await w.noQuarantine();
   for (const team of [NONE, HALF, INSTANT, PROMOTED]) assert.equal((await workRow(w.db, team, FINAL)).status, 'complete');
   assert.ok(w.ran.every(row => row.seasonId === S6 && row.planSeasonId === S7), 'the season that ended, with the plans the player edits now');
+  assert.ok(w.ran.every(row => row.racesByDate === true), 'and the races of that date, whatever division the team is in now');
 
   // Every later run, also after a restart, changes nothing.
   const count = w.ran.length;
@@ -132,7 +134,7 @@ test('#9704: "Train now" after the opening trains the final date in the old seas
   await runCutover(w.db, w.client, { promote: [{ team: PROMOTED, pool: 1 }] });
   const team = { id: PROMOTED, league_division_id: 1 };
   assert.deepEqual(await trainNowSeason(w, team, AT.evening, active7),
-    { season: active6, team: { id: PROMOTED, league_division_id: 2 }, planSeasonId: S7 });
+    { season: active6, team: { id: PROMOTED, league_division_id: 2 }, planSeasonId: S7, rosterCutoff: new Date(AT.cutover) });
   // Sunday belongs to the new season and the new division.
   assert.deepEqual(await trainNowSeason(w, team, AT.sunday, active7), { season: active7, team, afterCutover: true });
 
@@ -143,6 +145,65 @@ test('#9704: "Train now" after the opening trains the final date in the old seas
   assert.ok(!w.ran.some(row => row.teamId === PROMOTED), 'the night leaves the player\'s own training alone');
   for (const rider of RIDERS[PROMOTED]) await w.settled(rider, FINAL, ONE_DATE);
   await w.noQuarantine();
+});
+
+test('#9704: a promoted team\'s races on the final date are found by the date', async t => {
+  const w = await finalDay(t);
+  const [rider] = RIDERS[PROMOTED];
+  await w.db.exec(`INSERT INTO race_results(race_id,stage_number,result_type,rider_id)
+    SELECT id,1,'stage','${rider}' FROM races WHERE season_id='${S6}' AND league_division_id=2`);
+  const find = raceDate => loadRaceDayStagesByRider({ supabase: w.client, teamId: PROMOTED, seasonId: S6, gameDay: DAYS[FINAL][2],
+    riderIds: RIDERS[PROMOTED], withProfiles: false, raceDate });
+  const before = await find(null);
+  assert.deepEqual([before.error, [...before.data.keys()]], [null, [rider]]);
+  assert.deepEqual((await find(FINAL)).data, before.data, 'the same answer while the team is in its division');
+  await runCutover(w.db, w.client, { promote: [{ team: PROMOTED, pool: 1 }] });
+  assert.deepEqual((await find(null)).data, new Map(), 'the present division does not know the race');
+  assert.deepEqual((await find(FINAL)).data, before.data);
+  assert.deepEqual((await find(FRIDAY)).data, new Map(), 'another date\'s race is never today\'s');
+});
+
+// The night's own rule (#6924), for the player's press as well: what began after the cutover
+// belongs to the new season.
+test('#9704: a team that started or came back after the cutover has nothing to train on the final date', async t => {
+  const w = await finalDay(t);
+  await runCutover(w.db, w.client);
+  const team = { id: NONE, league_division_id: 1, created_at: '2026-11-01T10:00:00Z' };
+  const late = '2026-12-26T18:00:00Z';
+  assert.equal((await trainNowSeason(w, team, AT.evening, active7)).season.id, S6);
+  for (const joined of [{ ...team, created_at: late }, { ...team, comeback_at: late }]) {
+    assert.deepEqual(await trainNowSeason(w, joined, AT.evening, active7), { season: active7, team: joined, afterCutover: true });
+    // The database's own answer for Sunday, and the night, agree.
+    await w.db.exec(`UPDATE teams SET created_at='${joined.created_at}', comeback_at=${joined.comeback_at ? `'${joined.comeback_at}'` : 'NULL'} WHERE id='${NONE}'`);
+    assert.equal(await isOutgoingSeasonOpen({ supabase: w.client, teamId: NONE, seasonId: S7, tickDate: SUNDAY }), false);
+  }
+  await w.sweep(AT.night);
+  assert.equal(await workRow(w.db, NONE, FINAL), undefined);
+  // Back during the day with the date already registered: the registered date is still his to train.
+  assert.equal((await trainNowSeason(w, { id: HALF, league_division_id: 1, comeback_at: late }, AT.evening, active7)).season.id, S6);
+});
+
+test('#9704: the transition\'s own instant is a cutoff too, for the press, the database and the night', async t => {
+  const w = await finalDay(t);
+  await runCutover(w.db, w.client);
+  await w.db.exec(`DELETE FROM season_end_claims; INSERT INTO admin_log(action_type,meta) VALUES('season_transition',
+    '${JSON.stringify({ from_season_id: S6, transition_at: '2026-12-26T16:02:00Z' })}');
+    UPDATE teams SET created_at='2026-12-26T16:03:00Z' WHERE id='${NONE}';`);
+  const team = { id: NONE, league_division_id: 1, created_at: '2026-12-26T16:03:00Z' };
+  assert.deepEqual(await trainNowSeason(w, team, AT.evening, active7), { season: active7, team, afterCutover: true });
+  assert.deepEqual((await trainNowSeason(w, { id: HALF, league_division_id: 1 }, AT.evening, active7)).rosterCutoff, new Date('2026-12-26T16:02:00Z'));
+  assert.equal(await isOutgoingSeasonOpen({ supabase: w.client, teamId: NONE, seasonId: S7, tickDate: SUNDAY }), false);
+  await w.sweep(AT.night);
+  assert.equal(await workRow(w.db, NONE, FINAL), undefined, 'the database never waits for a date the night does not register');
+});
+
+test('#9704: today\'s receipts are on both seasons only on the day the season opened', async t => {
+  const w = await finalDay(t);
+  const seasons = (activeSeasonId, at) => loadTodaysTrainingSeasonIds({ supabase: w.client, activeSeasonId, now: new Date(at) });
+  assert.deepEqual(await seasons(S6, AT.morning), [S6]);
+  await runCutover(w.db, w.client);
+  assert.deepEqual(await seasons(S7, AT.evening), [S7, S6]);
+  assert.deepEqual(await seasons(S7, AT.sunday), [S7]);
 });
 
 test('#9704: the new season\'s first date waits until the old season\'s dates are closed', async t => {
@@ -232,10 +293,17 @@ test('#9704: AI teams settle too, with their own season\'s plans, and a frozen A
   for (const day of DAYS[FINAL]) await trainDay(w.db, { team: HALF, date: FINAL, day, riders: RIDERS[HALF], at: AT.evening });
   const open = () => isOutgoingSeasonOpen({ supabase: w.client, teamId: HALF, seasonId: S7, tickDate: SUNDAY });
   assert.equal(await open(), true);
-  await w.db.exec(`INSERT INTO app_config(key,value) VALUES('ai_team_frozen_state_8614','"on"') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`);
+  // Frozen before the date: the night skips the AI team, so nothing may wait for it.
+  const freeze = since => w.db.exec(`INSERT INTO app_config(key,value,updated_at) VALUES('ai_team_frozen_state_8614','"on"',${since}) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, updated_at=EXCLUDED.updated_at`);
+  await freeze("'2026-12-25T12:00:00Z'");
   assert.equal(await open(), false);
-  await w.db.exec("UPDATE app_config SET value='\"off\"' WHERE key='ai_team_frozen_state_8614'");
+  // Frozen on the date itself, or at an unknown time: the night still settles the registered date.
+  await freeze('NULL');
+  assert.equal(await open(), true);
+  await freeze("'2026-12-26T12:00:00Z'");
+  assert.equal(await open(), true);
   await w.sweep(AT.night);
+  assert.equal(await open(), false);
   assert.ok(w.ran.filter(row => row.teamId === NONE).every(row => row.planSeasonId === undefined));
   for (const rider of RIDERS[NONE]) await w.settled(rider, FINAL, ONE_DATE);
   await w.noQuarantine();

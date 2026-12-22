@@ -58,6 +58,20 @@ test('#9704 press: the cutover starts during the press, and the database refuses
   await assert.rejects(press('connection lost'), /connection lost/);
 });
 
+test('#9704 press: a rider created after the cutover is not part of the old season\'s final date', async () => {
+  const riders = [{ id: 'old', created_at: '2026-11-01T10:00:00Z' }, { id: 'new', created_at: '2026-12-26T16:01:00Z' }].map(row => ({ ...row, team_id: TEAM.id }));
+  const registered = async rosterCutoff => {
+    let ids = null;
+    await assert.rejects(runTrainNow({ supabase: client(), team: TEAM, season: SEASON, now: NOW, logger: null, loadShortRaces: async () => [],
+      ...(rosterCutoff ? { rosterCutoff, planSeasonId: 's7' } : {}), loadDaySpans: async () => new Map(),
+      loadContext: async () => ({ riders, teams: [TEAM], gameDaysByDivision: new Map([[1, [135]]]) }),
+      registerWork: async ({ riderIds }) => { ids = riderIds; throw new Error('stop here'); } }), /stop here/);
+    return ids;
+  };
+  assert.deepEqual(await registered(new Date('2026-12-26T16:00:00Z')), ['old']);
+  assert.deepEqual(await registered(null), ['old', 'new'], 'any other day: as before');
+});
+
 /** Runs one route handler without a server. */
 async function call(router, method) {
   const { route } = router.stack.find(layer => layer.route?.methods[method]);
@@ -74,7 +88,7 @@ test('#9704 route: the panel and the press use the same season, division and pla
     loadActiveSeason: async () => ({ id: 's7', number: 7 }),
     resolveSeason: async ({ activeSeason, team, now }) => {
       assert.deepEqual([activeSeason.id, team, now], ['s7', TEAM, NOW]);
-      return { season: SEASON, team: oldTeam, planSeasonId: 's7' };
+      return { season: SEASON, team: oldTeam, planSeasonId: 's7', rosterCutoff: NOW };
     },
     status: async args => { seen.push(args); return { enabled: true }; },
     run: async args => { seen.push(args); return { status: 200, body: {} }; },
@@ -82,7 +96,7 @@ test('#9704 route: the panel and the press use the same season, division and pla
   assert.equal((await call(router, 'get')).code, 200);
   assert.equal((await call(router, 'post')).code, 200);
   assert.deepEqual([seen[0].seasonId, seen[0].team, seen[0].now], ['s6', oldTeam, NOW]);
-  assert.deepEqual([seen[1].season, seen[1].team, seen[1].now, seen[1].planSeasonId], [SEASON, oldTeam, NOW, 's7']);
+  assert.deepEqual([seen[1].season, seen[1].team, seen[1].now, seen[1].planSeasonId, seen[1].rosterCutoff], [SEASON, oldTeam, NOW, 's7', NOW]);
 });
 
 test('#9704 route: an unreadable cutover state stops the press instead of guessing', async () => {
