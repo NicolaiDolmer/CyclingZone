@@ -1121,29 +1121,17 @@ function PointChart({ data, labels, color }) {
           points={`${pts[0].x},${h - padY} ${polyline} ${pts[pts.length-1].x},${h - padY}`}
           fill={color} fillOpacity="0.08" />
         {/* Line */}
-        <polyline points={polyline} fill="none" stroke={color} strokeWidth="1.5"
-          strokeLinecap="round" strokeLinejoin="round" />
-        {/* Dots */}
-        {pts.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r="2" fill={color} />
-        ))}
+        <polyline points={polyline} fill="none" stroke={color} strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
-      {/* X-axis labels */}
-      <div className="flex justify-between mt-1 px-1">
-        {labels.map((l, i) => (
-          <span key={i} className="font-data text-3xs text-cz-3 truncate max-w-16 text-center"
-            style={{ width: `${100 / labels.length}%` }}>
-            {l.length > 8 ? l.slice(0, 8) + "…" : l}
-          </span>
-        ))}
-      </div>
-      {/* Values */}
-      <div className="flex justify-between mt-2">
-        {data.map((v, i) => (
-          <span key={i} className="text-3xs font-mono text-center text-cz-1"
-            style={{ width: `${100 / data.length}%` }}>
-            {v > 0 ? formatNumber(v) : ""}
-          </span>
+      {/* #9461: kun første og sidste løb. Et navn og et tal pr. løb lå oven i
+          hinanden, når sæsonen har flere hundrede løb, og gjorde siden for bred. */}
+      <div className="flex justify-between gap-4 mt-2 text-xs text-cz-3">
+        {[pts[0], pts[pts.length - 1]].map((p, i) => (
+          <div key={i} className={`min-w-0 ${i === 1 ? "text-right" : ""}`}>
+            <p className="text-cz-1 font-data tabular-nums">{formatNumber(p.v)}</p>
+            <p className="truncate">{p.label}</p>
+          </div>
         ))}
       </div>
     </div>
