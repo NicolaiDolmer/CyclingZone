@@ -52,6 +52,7 @@ type NotifyTeamOwner = (
   relatedId: string,
   metadata: NotificationMetadata,
 ) => unknown;
+type FlushOptions = { notifyTeamOwner: NotifyTeamOwner; seasonNumber?: number | null };
 type PendingRider = {
   id: string;
   firstname?: string | null;
@@ -95,7 +96,7 @@ async function activeSeasonNumber(supabase: SigningClient): Promise<number | nul
 export async function flushPendingAcademySigning(
   supabase: SigningClient,
   rider: PendingRider,
-  { notifyTeamOwner, seasonNumber = null }: { notifyTeamOwner?: NotifyTeamOwner; seasonNumber?: number | null } = {},
+  { notifyTeamOwner, seasonNumber = null }: FlushOptions = {} as FlushOptions,
 ): Promise<boolean> {
   // Uden en aktiv sæson kan sæsonalderen ikke regnes ud. Rytteren bliver hellere
   // stående som ventende end at blive gættet ned i junior-truppen (CodeRabbit).
@@ -122,7 +123,7 @@ export async function flushPendingAcademySigning(
   }
 
   const riderName = `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim();
-  await notifyTeamOwner!(
+  await notifyTeamOwner(
     rider.team_id,
     "academy_signed",
     "Academy rider has arrived",
