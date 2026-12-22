@@ -137,7 +137,8 @@ async function loadRiders(supabase: Supabase, { teamId, squad, seasonNumber, tod
   const conditions = await readAllIn(active.map((r) => r.id), "rider_id",
     () => supabase.from("rider_condition").select("rider_id, injured_until"), { key: "rider_id" });
   const injured = new Map(conditions.map((c) => [String(c.rider_id), c.injured_until as string | null]));
-  const can = (r: RiderRow, injuredUntil: string | null) => isRaceEligibleYouthRider(r, { squad, seasonNumber, todayStr, injuredUntil });
+  // JavaScript-funktionens standardværdi (null) skjuler, at en dato er lovlig.
+  const can = (r: RiderRow, injuredUntil: string | null) => isRaceEligibleYouthRider(r, { squad, seasonNumber, todayStr, injuredUntil: injuredUntil as null });
   const out = active.filter((r) => !can(r, injured.get(r.id) ?? null));
   return {
     startable: active.length - out.length,
