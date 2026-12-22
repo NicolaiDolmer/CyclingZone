@@ -199,6 +199,13 @@ export function expectedCareer(
     { id: rider.id, primary_type: primaryType, potentiale: rider.potentiale, age: newAge },
     state, newAge - 1, agingCfg ? { load: career.declineLoad, cfg: agingCfg } : { load: career.declineLoad },
   ).next as Record<string, number>;
+  const notePeak = (a: number) => {
+    const rating = ratingOf(state, primaryType, secondaryType);
+    if (rating == null || rating <= top) return;
+    top = rating;
+    topAbilities = { ...state };
+    topAge = a;
+  };
   for (let a = age; a <= career.endAge; a++) {
     // Gradvis aldring: sæsonens eget fald, jævnt over datoerne. De gåede datoers del er sket.
     const falls = gradual
@@ -223,13 +230,10 @@ export function expectedCareer(
         bars[ability] = out.bar;
         state[ability] = out.level;
       }
+      // Falder evnerne gennem sæsonen, kan toppen ligge midt i den.
+      if (falls.length) notePeak(a);
     }
-    const rating = ratingOf(state, primaryType, secondaryType);
-    if (rating != null && rating > top) {
-      top = rating;
-      topAbilities = { ...state };
-      topAge = a;
-    }
+    notePeak(a);
     // Sæsonskiftet: alderen i den nye sæson.
     if (!gradual) state = { ...state, ...agedTo(a + 1) };
   }

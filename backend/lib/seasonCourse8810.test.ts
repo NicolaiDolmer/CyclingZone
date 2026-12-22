@@ -138,6 +138,18 @@ test("potentialet falder ikke på forhånd, når faldet sker gennem sæsonen", (
   assert.ok(Object.values(now.abilities).every((v) => Number.isInteger(v)));
 });
 
+test("toppen midt i en sæson tælles med, når evnerne falder dag for dag", () => {
+  const rider = { ...base, potentiale: 6, abilities: flat(42), age: 30, gradualAging: true };
+  const full = expectedTopRating(rider, params)!;
+  // Karrieren stoppet efter hver dato i det første år med fald må aldrig nå højere end toppen.
+  const before = expectedCareer(rider, params, { ...STANDARD_CAREER, endAge: 30 })!.abilities as Abilities;
+  for (const seasonProgress of [0, 0.25, 0.5, 0.75]) {
+    const later = expectedTopRating({ ...rider, abilities: before, age: 31, seasonProgress }, params)!;
+    assert.ok(full >= later - 1, `${full} mod ${later}`);
+  }
+  assert.equal(full, 62, "tallet i prøven er toppen undervejs, ikke ved sæsonens slut (61)");
+});
+
 // ── Læsningen af kontakten ─────────────────────────────────────────────────────────
 
 const client = (flag: string | null, plan: object[] = []) => {

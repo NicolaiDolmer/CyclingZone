@@ -511,6 +511,8 @@ export function simulateTrend(rider, pace, params, career = TREND_CAREER, drift 
   };
   // Faldet, der fordeles over sæsonen ved alderen `age`: sæsonens eget med gradvis aldring, ellers
   // det kommende skiftes.
+  // Kun fra den alder, hvor tallet er niveauet næste sæson (#8810, ejer 22/12): prognosen for de
+  // yngre må ikke flytte sig af rettelsen. Prisen er et løft ved det skifte, hvor han når alderen.
   const gradual = rider.gradualAging === true && age0 >= declineSeasonAge;
   const dropsDuring = (age) => seasonDrops(gradual ? age : age + 1);
   // Den del af sæsonens fald, der hører til de dage, der allerede er gået.
