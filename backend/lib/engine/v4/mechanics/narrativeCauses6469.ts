@@ -48,6 +48,8 @@ export type BreakawayCauseKind =
   | "chase_tired" // #7730: de jagende hold havde brugt for meget (breakaway_chase_short)
   | "chase_outgunned" // #7730: de jagende ryttere var for svage mod udbruddet
   | "chase_too_few" // #7730: for faa ryttere arbejdede i jagten
+  | "distance_held" // #6912: et hold holdt afstanden til et ufarligt udbrud, det skulle ikke hentes (breakaway_hold_6912)
+  | "distance_unheld" // #6912: intet hold havde ryttere til at holde afstanden
   | "gap_never_closed" // afstanden kom aldrig ned (kun naar intet andet forklarer)
   | "gc_threat" // hentet: et hold jagede, fordi en udbryder truede deres klassementsrytter
   | "closed_on_climb"; // hentet: hullet faldt mest over en stigning
@@ -209,13 +211,19 @@ function teamsWith(reactions: readonly NarrativeEvent[], status: string, reason?
 function heldCauses(events: readonly NarrativeEvent[], w: Window, chaseId: string): BreakawayCause[] {
   const slice = inWindow(events, w);
   const causes: BreakawayCause[] = [];
-  const unchased = slice.filter((e) => e?.type === "breakaway_unchased" && inGroup(w, e));
+  // #6912: holdt et hold afstanden, er det grunden: ingen skulle hente udbruddet, saa hverken
+  // "ingen ville jage" eller afstandens kurve ("jagten kom taettere paa") er sand.
+  const holds = slice.filter((e) => e?.type === "breakaway_hold_6912" && inGroup(w, e));
+  const holders = uniq(holds.map((e) => str(e?.params?.team_id)).filter((id): id is string => id !== null));
+  if (holders.length) causes.push({ kind: "distance_held", team_ids: holders });
+  if (holds.some((e) => e?.params?.reason === "none_left")) causes.push({ kind: "distance_unheld" });
+  const unchased = holds.length ? [] : slice.filter((e) => e?.type === "breakaway_unchased" && inGroup(w, e));
   if (unchased.some((e) => e?.params?.reason === undefined || e?.params?.reason === null)) causes.push({ kind: "unchased" });
   if (unchased.some((e) => e?.params?.reason === "no_riders")) causes.push({ kind: "no_chasers" });
   // #7730: motorens egen dom over jagten paa gulvet (kun kontakten team_chase_7730).
   const short = slice.find((e) => e?.type === "breakaway_chase_short" && inGroup(w, e))?.params?.reason;
   if (short === "no_chasers" && !causes.some((c) => c.kind === "no_chasers")) causes.push({ kind: "no_chasers" });
-  if (short === "nobody_wanted" && !causes.some((c) => c.kind === "unchased")) causes.push({ kind: "unchased" });
+  if (short === "nobody_wanted" && !holds.length && !causes.some((c) => c.kind === "unchased")) causes.push({ kind: "unchased" });
   if (short === "tired") causes.push({ kind: "chase_tired" });
   if (short === "outgunned") causes.push({ kind: "chase_outgunned" });
   if (short === "too_few") causes.push({ kind: "chase_too_few" });
@@ -234,7 +242,7 @@ function heldCauses(events: readonly NarrativeEvent[], w: Window, chaseId: strin
   const series = separationSeries(events, w, chaseId);
   // #7730: ingen jagede, saa "jagten kom taettere paa" er ikke sandt; gulvet lukkede hullet alene.
   const nobodyChased = causes.some((c) => c.kind === "unchased" || c.kind === "no_chasers");
-  const curve = nobodyChased ? null : curveCauseHeld(series, events, w);
+  const curve = nobodyChased || holds.length ? null : curveCauseHeld(series, events, w);
   if (curve) causes.push(curve);
   if (!causes.length && series.length >= 2) causes.push({ kind: "gap_never_closed" });
   return causes;

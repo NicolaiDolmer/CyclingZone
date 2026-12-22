@@ -302,6 +302,10 @@ export function holdDistance6912(input: {
   groups: RaceGroup[];
   breakaway: RaceGroup;
   harmless: boolean;
+  /** Hvor udbruddet blev dannet (kun relevant i dannelsens eget stykke): en haendelse staar aldrig foer det. */
+  formationKm: number;
+  /** Hullet fra gruppen til udbruddet ved stykkets start (hvor en haendelse skrives). */
+  entryGapOf: (groupId: string) => number;
   /** Nedkoerslen mod maal har sit eget loft (timeModel.ts); reglen lukker ikke oven i det. */
   descentFinish: boolean;
   segment: { from_km: number; to_km: number };
@@ -357,12 +361,16 @@ export function holdDistance6912(input: {
     const next = able[0] ?? null;
     if (!span || next !== span.team_id) {
       if (span) events.push(endEvent(span, next));
+      // Ingen kan tage over, men hullet er under graensen: der er intet at holde lige nu.
+      if (next === null && gap < t.startSeconds) return { ...unchanged, state: { ...prior, span: null, tired_team_ids: [...tired].sort(compareIds) }, events };
+      const fromKm = Math.max(segment.from_km, input.formationKm);
+      const gapBefore = span ? span.last_gap : input.entryGapOf(ref.id);
       span = {
         team_id: next, group_id: front.id,
         reason: next === null ? "none_left" : relieved ? "relief" : next === leaderTeam ? "leader" : "favourite",
-        from_km: segment.from_km, gap_before: gap,
+        from_km: fromKm, gap_before: gapBefore,
         ...(relieved ? { relieved_team_id: relieved } : {}),
-        last_km: segment.from_km, last_gap: gap,
+        last_km: fromKm, last_gap: gapBefore,
       };
       events.push(startEvent(span));
     }

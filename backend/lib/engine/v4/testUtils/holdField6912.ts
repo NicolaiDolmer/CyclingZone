@@ -1,0 +1,48 @@
+// #6912 (test-hjaelper): testportens frosne felt (ti hold af seks) koert som en SENERE etape af et
+// etapeloeb, hvor kaptajnerne er klassementet, og alle andre er langt efter. Saa er et udbrud uden
+// en kaptajn ufarligt, og holdreglen faar noget at virke paa. Holdenes ordrer gaar gennem
+// produktions-adapteren. Syntetisk felt, faste seeds, ingen balance-tal.
+import { simulateStageV4 } from "../index.ts";
+import { RACE_V4_TUNING } from "../tuning.ts";
+import { routeFromStageProfileRow } from "../adapters/routeAdapter.ts";
+import { buildStageOrderPlan, type TeamOrderRow } from "../orders/teamOrdersAdapter.ts";
+import { normalizeGcContext } from "../mechanics/gcThreat.ts";
+import { frozenField, frozenStages } from "./oldRevisionDigests6199.ts";
+import type { HoldEventParams6912, HoldParts6912 } from "../mechanics/breakawayHold6912.ts";
+import type { StageInput, StageOutput } from "../types.ts";
+
+const STAGE = 9;
+const FIELD_6912 = frozenField();
+export const TEAMS_6912 = [...new Set(FIELD_6912.map((r) => r.team_id as string))].sort();
+const isCaptain = (role: string) => role === "captain" || role === "co_captain";
+/** Klassementet: kaptajnerne foerst med faa sekunder imellem, resten langt efter. */
+const RANKED = [...FIELD_6912].sort((a, b) => Number(isCaptain(b.role)) - Number(isCaptain(a.role)) || (a.rider_id < b.rider_id ? -1 : 1));
+const CAPTAINS = RANKED.filter((r) => isCaptain(r.role)).length;
+
+
+export type HoldRunOptions = { seed: string; profileType?: "mountain" | "high_mountain" | "hilly" | "flat"; rows?: Array<Omit<TeamOrderRow, "stage_number">>; hold?: true | false | HoldParts6912; revision?: string };
+
+export function holdStageInput6912({ seed, profileType = "mountain", rows = [], hold = true, revision = "s5_profiles_v3" }: HoldRunOptions): StageInput {
+  const row = frozenStages().find((r) => r.profile_type === profileType)!;
+  const route = routeFromStageProfileRow({ ...row, distance_km: Math.max(Number(row.distance_km), 190) } as Parameters<typeof routeFromStageProfileRow>[0]);
+  const gc_context = normalizeGcContext({
+    status: "standings", stage_number: STAGE, leader_id: RANKED[0].rider_id, threat_model: "s5", stages_remaining: 8,
+    standings: RANKED.map((r, i) => ({ rider_id: r.rider_id, rank: i + 1, gap_seconds: i < CAPTAINS ? i * 15 : 3600 + i * 30 })),
+  });
+  const plan = buildStageOrderPlan({
+    rows: rows.map((r) => ({ ...r, stage_number: STAGE })),
+    stageNumber: STAGE,
+    roster: FIELD_6912.map((r) => ({ team_id: r.team_id as string, rider_id: r.rider_id, role: r.role, is_ai: false, abilities: r.abilities })),
+    context: { route: { profile_type: route.profile_type, finale_type: route.finale_type ?? null }, race: { is_stage_race: true, later_stages: [] }, rules_revision: revision, ...(hold ? { breakaway_hold_6912: true } : {}) },
+  } as Parameters<typeof buildStageOrderPlan>[0]);
+  return { route, startlist: FIELD_6912, orders: plan.orders, seed, tuning: RACE_V4_TUNING, rules_revision: revision, gc_context, ...(hold ? { breakaway_hold_6912: hold } : {}) } as StageInput;
+}
+
+export function runHoldStage6912(options: HoldRunOptions): StageOutput {
+  return simulateStageV4(holdStageInput6912(options));
+}
+
+export type HoldEvent6912 = { km: number; params: HoldEventParams6912 };
+export function holdEvents6912(output: StageOutput): HoldEvent6912[] {
+  return output.timeline.events.filter((e) => e.type === "breakaway_hold_6912") as unknown as HoldEvent6912[];
+}
