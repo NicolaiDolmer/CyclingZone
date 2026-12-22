@@ -5,6 +5,7 @@ import {
   COMMAND_LENGTH_LIMIT,
   testArgumentBatches,
   windowsArgumentLength,
+  withLocalConcurrency,
 } from "./run-tests-args.mjs";
 
 test("Windows quoting counts quotes, whitespace, backslash runs and UTF-16", () => {
@@ -71,4 +72,10 @@ test("bounded argv survives native Windows quoting and preserves argument values
     received.push(...JSON.parse(result.stdout));
   }
   assert.deepEqual(received, values);
+});
+
+test("local runs get a concurrency cap; CI and an explicit choice are left alone", () => {
+  assert.deepEqual(withLocalConcurrency(["--test-reporter=dot"], {}), ["--test-concurrency=8", "--test-reporter=dot"]);
+  assert.deepEqual(withLocalConcurrency([], { CI: "true" }), []);
+  assert.deepEqual(withLocalConcurrency(["--test-concurrency=2"], {}), ["--test-concurrency=2"]);
 });

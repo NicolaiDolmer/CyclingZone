@@ -33,3 +33,13 @@ export function testArgumentBatches(executable, prefix, files, limit = COMMAND_L
   if (batch.length) batches.push([...prefix, ...batch]);
   return batches;
 }
+
+// node:test starter som standard én proces pr. CPU-kerne minus én. Paa en pc med 32
+// kerner gav det 31 samtidige testfiler, ca. 21 GB RAM og en maskine, der ikke kunne
+// bruges imens (22/12-2026, #9303). GitHubs maskiner er smaa og styrer det selv.
+export const LOCAL_TEST_CONCURRENCY = 8;
+
+export function withLocalConcurrency(args, env = process.env) {
+  if (/^(?:true|1)$/i.test(env.CI ?? "") || args.some((arg) => arg.startsWith("--test-concurrency"))) return args;
+  return [`--test-concurrency=${LOCAL_TEST_CONCURRENCY}`, ...args];
+}
