@@ -1,0 +1,80 @@
+// Is this run's outcome the same as an earlier one's? Every row the player can feel is turned into
+// a fingerprint without times and technical ids, and the two sets are compared row for row.
+// Teams and riders made by the cutover get random ids, so their rows are counted, not compared.
+//   --part=save --name=whole      keeps this run's fingerprints for the rest of the job
+//   --part=compare --name=whole   reports how many rows differ, per area
+//   --area=season | training | races
+import { readFileSync, writeFileSync } from 'node:fs';
+import { argument, openDatabase, result, run } from './lib.mjs';
+
+// Random ids and links to rows with random ids. They differ in two runs with the same outcome.
+const TECHNICAL = ['source_board_id', 'related_entity_id', 'related_id', 'actor_id', 'idempotency_key', 'metadata', 'before_balance', 'after_balance',
+  'smart_signup_bootstrap_token', 'worker_token', 'session_id', 'rider_track'];
+const NEW_FINANCE = 'NOT EXISTS (SELECT 1 FROM rehearsal.finance_before b WHERE b.id = t.id)';
+const NEW_NOTICE = 'NOT EXISTS (SELECT 1 FROM rehearsal.notifications_before b WHERE b.id = t.id)';
+const RACED = "t.race_id IN (SELECT r.id FROM races r WHERE r.season_id = '00000000-0000-0000-0000-000000000007')";
+const AREAS = {
+  season: {
+    M01: [['teams']],
+    M02: [['riders']],
+    M03: [['rider_condition'], ['rider_wear']],
+    M04: [['rider_derived_abilities']],
+    M05: [['finance_transactions', NEW_FINANCE]],
+    M06: [['season_standings'], ['youth_season_standings'], ['league_divisions']],
+    M07: [['board_mandates'], ['board_consequences'], ['board_profiles']],
+    M08: [['rider_development_log', 'season_number = 7'], ['academy_graduation']],
+    M09: [['transfer_listings'], ['loans']],
+    M10: [['training_plans', "season_id = '00000000-0000-0000-0000-000000000007'"]],
+    M11: [['hall_of_fame'], ['rider_champion_titles'], ['rider_reputation_events', 'season_id IS NOT NULL AND race_id IS NULL']],
+    M12: [['notifications', NEW_NOTICE]],
+  },
+  training: {
+    M20: [['rider_derived_abilities']],
+    M21: [['rider_condition']],
+    M22: [['rider_training_scores', "tick_date = DATE '2026-12-26'"]],
+  },
+  races: {
+    M30: [['race_results', RACED]],
+    M31: [['race_stage_timelines', RACED]],
+    M32: [['race_incidents', RACED], ['rider_condition']],
+    M33: [['race_entries', RACED], ['season_standings']],
+  },
+};
+
+async function fingerprints(db, [table, where = 'true']) {
+  const columns = await db.query(`SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1
+    AND (udt_name IN ('timestamptz', 'timestamp') OR column_name = ANY($2) OR (column_name = 'id' AND column_default ~ 'uuid' AND table_name NOT IN ('teams', 'riders')))`,
+  [table, TECHNICAL]);
+  const links = await db.query(`SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND udt_name = 'uuid'
+    AND (column_name ~ '(^|_)(team|rider)_id$' OR (column_name = 'id' AND table_name IN ('teams', 'riders'))) ORDER BY 1`, [table]);
+  const known = links.map(({ name }) => `(t.${name} IS NULL OR t.${name} IN (SELECT id FROM rehearsal.${(name === 'id' ? table : name).includes('team') ? 'teams' : 'riders'}_before))`).join(' AND ') || 'true';
+  const rows = await db.query(`SELECT CASE WHEN ${known} THEN md5((to_jsonb(t) - $1::text[])::text) ELSE 'new' END AS print, count(*)::int AS n FROM public.${table} t WHERE ${where} GROUP BY 1`,
+    [columns.map(({ name }) => name)]);
+  if (!rows.length) console.error('empty', table);
+  return Object.fromEntries(rows.map(({ print, n }) => [`${table}:${print}`, n]));
+}
+
+/** Rows found in one run only. A changed row is missing on one side and extra on the other: one difference. */
+export function countDifferences(one, other) {
+  let extra = 0;
+  let missing = 0;
+  for (const print of new Set([...Object.keys(one), ...Object.keys(other)])) {
+    const difference = (one[print] ?? 0) - (other[print] ?? 0);
+    if (difference > 0) extra += difference; else missing -= difference;
+  }
+  return Math.max(extra, missing);
+}
+
+if (process.argv[1]?.endsWith('digest.mjs')) {
+  await run(async () => {
+    const db = await openDatabase();
+    const file = `/out/digest-${argument('name')}.json`;
+    const prints = {};
+    for (const [check, tables] of Object.entries(AREAS[argument('area')])) {
+      prints[check] = Object.assign({}, ...await Promise.all(tables.map((table) => fingerprints(db, table))));
+    }
+    if (argument('part') === 'save') { writeFileSync(file, JSON.stringify(prints)); return; }
+    const saved = JSON.parse(readFileSync(file, 'utf8'));
+    for (const check of Object.keys(prints)) result(check, countDifferences(prints[check], saved[check]));
+  });
+}

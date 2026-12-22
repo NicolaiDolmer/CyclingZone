@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
+import { closePgliteAfterTest } from './testdb/closePgliteAfterTest.ts';
 
 const MIGRATION = '2026-12-05-6490-resettle-cancelled-race-slot.sql';
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -27,7 +28,7 @@ const REQUIRED = ['app_config', 'development_curve_b_transition_members', 'priva
 const HASHES = Object.fromEntries(REQUIRED.map((t) => [t, 'a'.repeat(64)]));
 
 async function database() {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     ${LOCK_TABLES.map((t) => `CREATE TABLE public.${t} (id int);`).join('\n')}
