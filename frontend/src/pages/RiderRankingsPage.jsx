@@ -87,10 +87,20 @@ const OWNER_FILTERS = [
   { key: "free",    labelKey: "rankings.ownerFree" },
 ];
 
+// #9495: på telefon brydes en overskrift kun mellem ordene, så kolonnen får plads til
+// hele ordet. Kun de lange sammensatte ord (Ungdomsklassement) må stadig deles.
+const WHOLE_WORD_MAX = 12;
+/** @param {string} label */
+function phoneHeaderWrap(label) {
+  return label.split(/\s+/).every(word => word.length <= WHOLE_WORD_MAX)
+    ? "hyphens-none wrap-normal"
+    : "hyphens-auto wrap-anywhere";
+}
+
 function rankingColumnLabels(label) {
   return {
     header: label,
-    mobileHeader: <span className="hyphens-auto wrap-anywhere">{label}</span>,
+    mobileHeader: <span className={phoneHeaderWrap(label)}>{label}</span>,
     mobileLabel: label,
   };
 }
@@ -441,7 +451,7 @@ export default function RiderRankingsPage() {
       if (!WIN_VIEW_KEYS.includes(col.key) || !("mobileLabel" in col) || typeof col.mobileLabel !== "string") return col;
       // #9065: DataTable lægger selv sorteringsknappen (med aria-sort på th) om
       // overskriften, så her er kun teksten; en egen knap ville give knap i knap.
-      const header = <span className="text-end hyphens-auto wrap-anywhere">{col.mobileLabel}</span>;
+      const header = <span className={`text-end ${phoneHeaderWrap(col.mobileLabel)}`}>{col.mobileLabel}</span>;
       return { ...col, tight: isMobile, header, mobileHeader: header };
     })
     : columns;
