@@ -53,6 +53,7 @@ import { loadTrainNowStartFloor } from "./trainNowStartFloor.js"; // #8933 (stat
 import { CACHE_OWNER_CLIENT } from "./privateConfig.ts"; // #7982 step 2
 import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "./trainNowFlagStages.js";
 import { isPreviousDateSettling, PREVIOUS_DATE_SETTLING } from "./trainingMidnightSaveGuard.js"; // #9435
+import { isOutgoingSeasonOpen, isTrainingLockedByCutover } from "./trainingCutoverState9704.ts"; // #9704
 import { randomUUID } from "node:crypto";
 
 export { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "./trainNowFlagStages.js";
@@ -321,9 +322,12 @@ async function defaultLoadShortRaces({ supabase, team, tickDate }) {
 
 /**
  * Read-only state for the panel. Cheap: no roster scan; one small read of today's races.
- * @returns {Promise<{enabled:boolean, available:boolean, reason:string|null, tickDate:string, locked:boolean, lockedAt:string|null, settled:boolean, todayRaces:Array<{id:string,name:string|null}>, cannotStartRaceIds?:string[], instant:boolean}>}
+ * #9704: `openingSeasonNumber` = the season cutover is running and training is closed until that
+ * season is open. `afterCutover` = this season was opened by a cutover, so its first date may still
+ * wait for the outgoing season's training. Both come from resolveTrainNowSeason.
+ * @returns {Promise<{enabled:boolean, available:boolean, reason:string|null, tickDate:string, locked:boolean, lockedAt:string|null, settled:boolean, todayRaces:Array<{id:string,name:string|null}>, cannotStartRaceIds?:string[], instant:boolean, openingSeason?:number}>}
  */
-export async function loadTrainNowStatus({ supabase, team, seasonId, isBetaTester = false, now = new Date() }) {
+export async function loadTrainNowStatus({ supabase, team, seasonId, isBetaTester = false, now = new Date(), openingSeasonNumber = null, afterCutover = false }) {
   const tickDate = copenhagenDateString(now);
   const base = { enabled: false, available: false, reason: "flag_off", tickDate, locked: false, lockedAt: null, settled: false, instant: false };
   if (!await isTrainNowEnabled(supabase, { isBetaTester })) return base;
@@ -331,25 +335,28 @@ export async function loadTrainNowStatus({ supabase, team, seasonId, isBetaTeste
   const enabled = { ...base, enabled: true, reason: null };
   if (!seasonId) return { ...enabled, reason: "no_active_season" };
   if (!team?.league_division_id) return { ...enabled, reason: "no_race_day_today" };
-  const [locks, work, earlierOpen, yesterdayOpen, todayRaces, instant] = await Promise.all([
+  const [locks, work, earlierOpen, yesterdayOpen, todayRaces, instant, outgoingOpen] = await Promise.all([
     loadTeamTrainNowLocks({ supabase, teamId: team.id, tickDate }),
     loadTeamDateWork({ supabase, teamId: team.id, seasonId, tickDate }),
     hasOpenEarlierDate({ supabase, teamId: team.id, seasonId, tickDate }),
     isMidnightYesterdayOpen({ supabase, teamId: team.id, tickDate }), // #9435
     loadTodayRacesForTeam({ supabase, team, tickDate }),
     isTrainNowInstantEnabled(supabase, { isBetaTester }), // #7737 part 3: the screen copy follows the switch
+    afterCutover ? isOutgoingSeasonOpen({ supabase, teamId: team.id, seasonId, tickDate }) : false, // #9704
   ]);
   const locked = locks.length > 0;
   const lockedAt = locked ? locks.map((row) => row.pressed_at).filter(Boolean).sort()[0] ?? null : null;
   const settled = SETTLED_STATUSES.has(work?.status);
   // #9435: a registered date is past the wait; only an unregistered date waits for yesterday.
-  const reason = settled ? "date_settled" : locked ? "locked" : (earlierOpen || (!work && yesterdayOpen)) ? "previous_date_open" : null;
+  const reason = settled ? "date_settled" : locked ? "locked" : openingSeasonNumber != null ? "season_opening"
+    : (earlierOpen || (!work && (yesterdayOpen || outgoingOpen))) ? "previous_date_open" : null;
   // #6740: only while the press is still possible; afterwards there is nothing to warn about.
   const belowFloor = reason === null ? await loadTrainNowShortRaces({ supabase, team, todayRaces, tickDate }) : [];
   // #8933: a youth race the squad can never field is not the press's doing: no warning, and the
   // page sends it with its yes (cannotStartRaceIds). Read-only, here only, never in the press.
   const { shortRaces, cannotStartRaceIds } = await loadTrainNowStartFloor({ supabase, team, shortRaces: belowFloor, tickDate });
-  return { ...enabled, available: reason === null, reason, locked, lockedAt, settled, todayRaces, shortRaces, cannotStartRaceIds, instant };
+  return { ...enabled, available: reason === null, reason, locked, lockedAt, settled, todayRaces, shortRaces, cannotStartRaceIds, instant,
+    ...(reason === "season_opening" ? { openingSeason: openingSeasonNumber } : {}) };
 }
 
 /**
@@ -506,11 +513,19 @@ export async function runTrainNow({ timing = createTrainNowTiming(), logger = co
     const result = await runTrainNowSteps({ ...args, timing });
     status = result?.status ?? "error";
     return result;
+  } catch (error) {
+    // #9704: the season cutover started during the press. The database refused the write; what the
+    // press had already stored stays, and the player (or the night) finishes the date afterwards.
+    if (!isTrainingLockedByCutover(error)) throw error;
+    status = 409;
+    return seasonOpening(args.openingSeasonNumber ?? Number(args.season?.number) + 1);
   } finally {
     // Logging must never change the press's answer.
     try { logger?.info?.(timing.line(status)); } catch { /* best-effort: a log line never fails a press */ }
   }
 }
+
+const seasonOpening = (openingSeason) => ({ status: 409, body: { error: "season_opening", openingSeason } });
 
 async function runTrainNowSteps({
   supabase: client, team, season, now = new Date(), isBetaTester = false,
@@ -523,6 +538,9 @@ async function runTrainNowSteps({
   // races it showed: a race that fell below the floor since then is asked about again.
   confirmedShortRaceIds = [],
   loadShortRaces = defaultLoadShortRaces,
+  // #9704 (resolveTrainNowSeason): the season being opened right now, and where the plans live
+  // when the date belongs to the season that just ended.
+  openingSeasonNumber = null, planSeasonId = null,
   timing,
 }) {
   if (!team?.id) return { status: 400, body: { error: "no_team" } };
@@ -536,6 +554,7 @@ async function runTrainNowSteps({
   });
   if (gate) return gate;
   if (!season?.id) return { status: 409, body: { error: "no_active_season" } };
+  if (openingSeasonNumber != null) return seasonOpening(openingSeasonNumber);
   // #6536 (Codex): et parkeret hold traener ikke, heller ikke paa managerens tryk.
   if (team.parked_at != null) return { status: 409, body: { error: "team_parked" } };
   if (!team.league_division_id) return { status: 409, body: { error: "no_race_day_today" } };
@@ -646,7 +665,8 @@ async function runTrainNowSteps({
   const readiness = resolveTrainingDateReadiness({ ...locked, tickDate, now, riderIds: available });
   // #6461 B: the press always settles the whole known date per rider.
   // #7737: with the switch on, a race rider's free race days settle now as well.
-  return settleWholeDayPress({ supabase, team, season, now, tickDate, work, available, readiness, pressedAt, runDay, instant, timing,
+  return settleWholeDayPress({ supabase, team, season, now, tickDate, work, available, readiness, pressedAt, instant, timing,
+    runDay: planSeasonId == null ? runDay : (dayArgs) => runDay({ ...dayArgs, planSeasonId }),
     readReadiness: async () => resolveTrainingDateReadiness({ ...await readContext(), tickDate, now, riderIds: available }) });
 }
 

@@ -1,4 +1,5 @@
 import { trainingDateRpc } from "./trainingDateRpc.js";
+import { loadPlansAfterOpening } from "./trainingCutoverState9704.ts"; // #9704
 import {
   countsProvisionalNow, hasEarlierReceipts, isChronologicalDate, notWaitingRiders, raceSlotRejection,
 } from "./trainingRaceSlot9248.ts"; // #9248
@@ -967,6 +968,8 @@ export async function runTeamTrainingDay({
   pressMemory = null, pressRuns = null, pressTimer = null,
   // #7982 (afregning efter etapen): riders whose race session settles now, at their stage. null = never.
   raceSessionRiderIds = null,
+  // #9704: an outgoing season's date settled after the next season opened reads the plans there. null = this season's.
+  planSeasonId = null,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!teamId) throw new Error("teamId required");
@@ -1412,10 +1415,12 @@ export async function runTeamTrainingDay({
     boundRidersResult,
   ] = await Promise.all([
     supabase.from("rider_derived_abilities").select("*").in("rider_id", riderIds),
-    supabase.from("training_plans")
-      .select("rider_id, focus, intensity")
-      .eq("team_id", teamId)
-      .eq("season_id", seasonId),
+    planSeasonId != null && planSeasonId !== seasonId
+      ? loadPlansAfterOpening({ supabase, teamId, seasonId, planSeasonId, riders })
+      : supabase.from("training_plans")
+        .select("rider_id, focus, intensity")
+        .eq("team_id", teamId)
+        .eq("season_id", seasonId),
     supabase.from("rider_condition").select("*").in("rider_id", riderIds),
     // #1895: holdets ugentlige rytme (rider_id IS NULL) OG pr-rytter-overrides
     // (rider_id sat) hentes i ÉT kald — begge lever i samme tabel, splittes i JS.
