@@ -1,6 +1,8 @@
 // #9447: data til den tomme ønskeliste (auktionerne lige nu + stjernen).
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { privateKey } from "./queryRuntime.ts";
+import { appRuntime } from "./useDataScope.ts";
 
 export interface SuggestedRider {
   id: string;
@@ -53,5 +55,9 @@ export async function setFollowing(userId: string, riderId: string, follow: bool
   const { error } = follow
     ? await supabase.from("rider_watchlist").insert({ user_id: userId, rider_id: riderId })
     : await supabase.from("rider_watchlist").delete().eq("user_id", userId).eq("rider_id", riderId);
-  return error ? error.message : null;
+  if (error) return error.message;
+  // Auktionssiden har stjernen i sin cache: markér den forældet, så den hentes igen.
+  const runtime = appRuntime();
+  void runtime.client.invalidateQueries({ queryKey: privateKey(runtime.scope(), "auctions"), exact: true });
+  return null;
 }

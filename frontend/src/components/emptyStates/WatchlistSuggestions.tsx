@@ -2,7 +2,7 @@
 // auktion lige nu. Spilleren følger med ét tryk på stjernen og bliver på siden.
 // Er der ingen auktioner, eller fejler hentningen, vises `fallback` (den rolige
 // linje), så siden aldrig påstår noget, den ikke ved.
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { setFollowing, useSuggestedAuctions } from "../../data/watchlistSuggestionData.ts";
@@ -48,6 +48,9 @@ export default function WatchlistSuggestions({
   const result = useSuggestedAuctions(SHOWN_PHONE);
   const [followed, setFollowed] = useState<ReadonlySet<string>>(() => new Set());
   const [now, setNow] = useState(() => Date.now());
+  // Skrivninger i gang: ét kald pr. rytter, og listen åbnes først, når de er færdige.
+  const writing = useRef(new Set<string>());
+  const [writingCount, setWritingCount] = useState(0);
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), TICK_MS);
@@ -57,8 +60,13 @@ export default function WatchlistSuggestions({
   useEffect(() => { onFollowedCount(followed.size); }, [followed, onFollowedCount]);
 
   async function toggle(riderId: string) {
+    if (writing.current.has(riderId)) return;
+    writing.current.add(riderId);
+    setWritingCount(writing.current.size);
     const on = !followed.has(riderId);
     const failure = await setFollowing(userId, riderId, on);
+    writing.current.delete(riderId);
+    setWritingCount(writing.current.size);
     if (failure) {
       onError(t("riders:watchlistToggleFailed"));
       reportActionFailure("rider_watchlist_toggle", {
@@ -89,11 +97,13 @@ export default function WatchlistSuggestions({
   }
 
   if (!result) return <SkeletonLines lines={6} />;
-  if (result.auctions.length === 0) return <>{fallback}</>;
-
-  const shown = result.auctions.slice(0, isMobile ? SHOWN_PHONE : SHOWN_WIDE);
-  const more = Math.max(0, result.total - shown.length);
+  // Udløbne auktioner falder ud af listen, mens siden står åben.
+  const open = result.auctions.filter((auction) => new Date(auction.calculated_end).getTime() > now);
   const following = followed.size > 0;
+  if (open.length === 0 && !following) return <>{fallback}</>;
+
+  const shown = open.slice(0, isMobile ? SHOWN_PHONE : SHOWN_WIDE);
+  const more = Math.max(0, result.total - (result.auctions.length - open.length) - shown.length);
 
   return (
     <EmptyState
@@ -107,6 +117,7 @@ export default function WatchlistSuggestions({
         <Button
           variant="secondary"
           size="sm"
+          disabled={writingCount > 0}
           onClick={following ? onShowWatchlist : () => navigate("/riders")}
         >
           {following
