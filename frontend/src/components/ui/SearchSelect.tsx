@@ -66,8 +66,11 @@ function SearchInput({ selectedLabel, className, locale }: { selectedLabel: stri
     const found = [...state.collection];
     const match = found[singleMatch(found.map((item) => item.textValue), state.inputValue, locale)];
     if (!match) return;
+    const { focusedKey } = state.selectionManager;
+    // Har spilleren selv valgt en anden med pilene, gælder den kun med Enter.
+    if (focusedKey != null && focusedKey !== match.key) return;
     suggested.current = match.key;
-    if (state.selectionManager.focusedKey == null) state.selectionManager.setFocusedKey(match.key);
+    if (focusedKey == null) state.selectionManager.setFocusedKey(match.key);
   });
   // Står det valgte navn i feltet, markeres det, så man bare kan skrive videre.
   const selectCurrent = (input: HTMLInputElement) => {
@@ -85,9 +88,12 @@ function SearchInput({ selectedLabel, className, locale }: { selectedLabel: stri
         if (!state?.isOpen) state?.open(null, "manual");
       }}
       // "Udført" på telefonens tastatur fjerner kun fokus. Det fremhævede fund vælges også dér.
-      onBlur={() => {
+      // React Aria sender også et kunstigt blur, når et fund fremhæves; da er feltet stadig aktivt.
+      // Ved et rigtigt blur har den allerede fjernet fremhævningen, så fundet huskes i `suggested`.
+      onBlur={(event) => {
+        if (event.currentTarget === document.activeElement) return;
         const key = suggested.current;
-        if (key != null && state?.isOpen && state.selectionManager.focusedKey === key) state.selectionManager.select(key);
+        if (key != null && state?.isOpen) state.selectionManager.select(key);
       }}
     />
   );

@@ -264,12 +264,15 @@ test("Auktioner: budfeltet i rækken har 16 px på berøringsskærm og fylder de
   else expect(style.font).toBe(12);
   // Pladsen omkring feltet: knappen står lige efter det, og feltet gør ikke linjen højere.
   const around = await input.evaluate((el) => {
-    const button = el.parentElement!.querySelector("button")!.getBoundingClientRect();
+    // Feltets egen indpakning er display: contents, så linjen er den nærmeste, der også har knappen.
+    let line = el.parentElement!;
+    while (!line.querySelector("button")) line = line.parentElement!;
+    const button = line.querySelector("button")!.getBoundingClientRect();
     const own = el.getBoundingClientRect();
     const css = getComputedStyle(el);
     return {
       gap: button.left - own.right,
-      columnGap: parseFloat(getComputedStyle(el.parentElement!).columnGap),
+      columnGap: parseFloat(getComputedStyle(line).columnGap),
       height: (el as HTMLElement).offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom),
     };
   });
@@ -300,7 +303,9 @@ for (const how of ["Enter", "Udført"] as const) {
     await open(page);
     const field = country(page);
     await field.click();
-    await field.fill("danm");
+    // Bogstav for bogstav: fundet må ikke vælges, mens man stadig skriver.
+    await field.pressSequentially("danma");
+    await expect(field).toHaveValue("danma");
     const option = page.getByRole("option");
     await expect(option).toHaveText(["Danmark"]);
     // Fundet er fremhævet, så man kan se og høre, hvad der bliver valgt.
