@@ -19,8 +19,8 @@ const FLICK_SPEED = 0.4; // pixels pr. ms: et svirp lukker, selv om det er kort
 const TOP_LAYER = "data-react-aria-top-layer";
 const SCROLLER = "[data-sheet-scroll]";
 const SPEED_WINDOW = 100; // ms: farten måles på det sidste stykke, så en pause før svirpet ikke tæller
+const GLIDE = 220; // ms: så længe er panelet om at glide væk eller op på plads efter et slip
 const ARRIVE_MAX = 1000; // ms: derefter styrer React Aria selv åbningen
-
 const CONTENT = "[data-sheet-content]";
 
 interface Point { x: number; y: number }
@@ -84,19 +84,45 @@ function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
   let frame = 0;
   let touching = false;
   let loose = false;
+  let gliding = 0;
+  const snap = scroller.style.scrollSnapType;
   let trail: { top: number; at: number }[] = [];
   const rest = () => scroller.scrollHeight - scroller.clientHeight;
   const atRest = () => scroller.scrollTop >= rest() - 1;
+  const letGo = () => {
+    window.cancelAnimationFrame(gliding);
+    gliding = 0;
+    loose = false;
+    scroller.style.scrollSnapType = snap;
+  };
+  // Glider på vores eget ur, billede for billede. Browserens egen bevægelse efter slippet (snap og
+  // efterløb) ville ellers kunne afbryde en almindelig blød rulning og trække panelet den gale vej.
+  const glide = (to: "away" | "rest") => {
+    window.cancelAnimationFrame(gliding);
+    const from = scroller.scrollTop;
+    const began = performance.now();
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = () => {
+      const t = calm ? 1 : Math.min(1, (performance.now() - began) / GLIDE);
+      const target = to === "away" ? 0 : rest();
+      scroller.scrollTo({ top: target + (from - target) * (1 - t) ** 3, behavior: "instant" });
+      gliding = t < 1 ? window.requestAnimationFrame(step) : 0;
+      if (!gliding && to === "rest") letGo();
+    };
+    step();
+  };
   const hold = () => {
     const now = performance.now();
     trail = [...trail.filter((p) => now - p.at < SPEED_WINDOW), { top: scroller.scrollTop, at: now }];
     if (!loose && !atRest()) scroller.scrollTo({ top: rest(), behavior: "instant" });
-    else if (loose && !touching && atRest()) loose = false;
+    else if (loose && !touching && !gliding && atRest()) letGo();
   };
   const onTouch = (e: globalThis.TouchEvent) => {
     touching = e.touches.length > 0;
-    if (touching) loose = true;
-    else hold();
+    if (touching) {
+      letGo();
+      loose = true;
+    } else hold();
   };
   // React Aria flytter først fokus ind i panelet efter `scrollend`. Den kommer ikke, når panelet
   // allerede står rigtigt, og ældre Safari har den slet ikke, så den sendes herfra.
@@ -116,8 +142,9 @@ function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
     slide(to) {
       if (to === "rest" && atRest()) return;
       loose = true;
-      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      scroller.scrollTo({ top: to === "away" ? 0 : rest(), behavior: calm ? "auto" : "smooth" });
+      // Uden snap: browseren trækker ellers panelet tilbage mod den nærmeste halvdel af skærmen.
+      scroller.style.scrollSnapType = "none";
+      glide(to);
     },
     speed() {
       const first = trail[0];
@@ -126,6 +153,7 @@ function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
     },
     stop() {
       window.cancelAnimationFrame(frame);
+      window.cancelAnimationFrame(gliding);
       for (const name of touchEvents) overlay.removeEventListener(name, onTouch);
       scroller.removeEventListener("scroll", hold);
     },
