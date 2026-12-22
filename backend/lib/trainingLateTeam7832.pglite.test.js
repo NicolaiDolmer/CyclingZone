@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { closePgliteAfterTest } from './testdb/closePgliteAfterTest.ts';
 import { runNormalizedTrainingDateSweep, loadTrainingDateIndex, registerTrainingDateWork, __resetNormalizedTrainingDateCacheForTests } from './trainingDateClose.js';
 import { loadTrainingDateContext, loadTrainingDateTeams } from './trainingDateReadiness.js';
 
@@ -26,7 +27,7 @@ const EVENING_RUN = new Date('2026-11-05T19:00:00Z'); // 20:00 dansk tid
 const DEADLINE = '2026-11-06T01:00:00.000Z';
 
 async function database({ withLateMigration = true } = {}) {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(await readFile(new URL('./__fixtures__/trainingHeldSchema.sql', import.meta.url), 'utf8'));
   for (const name of ['2026-09-29-5928-training-condition-date.sql', '2026-09-29-5928-training-condition-partial.sql',
     '2026-09-29-5928-training-condition-recovery.sql', '2026-09-29-5928-training-condition-initialization.sql']) await db.exec(await file(name));

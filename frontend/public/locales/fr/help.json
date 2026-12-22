@@ -145,7 +145,7 @@
       },
       "bonusOffers": {
         "title": "Offres de prime",
-        "text": "Quand une saison se passe bien, la direction peut mettre une offre de prime sur la table : de l'argent versé sur ton solde tout de suite, en échange d'un objectif supplémentaire ajouté au plan de la direction de cette saison. L'offre apparaît comme un bandeau sur le plan de la direction dans l'onglet Aperçu, et en entier dans l'onglet Plan de la direction. Accepte-la et l'argent est crédité immédiatement, l'objectif supplémentaire compte à partir du moment où tu acceptes, et il est jugé en fin de saison avec le reste du plan de la direction. Refuse-la et elle disparaît. La direction fait au plus une offre par saison, et la carte de l'offre nomme la saison à laquelle elle appartient."
+        "text": "Quand une saison se passe bien, la direction peut mettre une offre de prime sur la table : de l'argent versé sur ton solde tout de suite, en échange d'un objectif supplémentaire ajouté au plan de la direction de cette saison. L'offre apparaît comme un bandeau sur le plan de la direction dans l'onglet Aperçu, et en entier dans l'onglet Plan de la direction. Accepte-la et l'argent est crédité immédiatement, l'objectif supplémentaire compte à partir du moment où tu acceptes, et il est jugé en fin de saison avec le reste du plan de la direction. Refuse-la et elle disparaît. La direction fait au plus une offre par saison, et la carte de l'offre nomme la saison à laquelle elle appartient. Une fois cette saison terminée, l'offre ne peut plus être acceptée."
       },
       "clubDnaAndBoard": {
         "title": "L'ADN du club et tes cinq membres de la direction",

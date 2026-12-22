@@ -22,6 +22,7 @@ import { podiumFor } from "../lib/raceResultsPodium.js";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { useRealtimeRefetch } from "../hooks/useRealtimeRefetch";
 import { applySeniorSquadFilter } from "../lib/seniorScope.ts";
+import { divisionLabel } from "../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 import {
   Card,
   Button,
@@ -493,7 +494,7 @@ export default function ResultaterPage() {
                   >
                     <option value={ALL_POOLS_VALUE}>{t("filters.allPools")}</option>
                     {tierPools.map(p => (
-                      <option key={p.id} value={p.id}>{p.label}</option>
+                      <option key={p.id} value={p.id}>{divisionLabel(p.label)}</option>
                     ))}
                   </Select>
                 )}

@@ -315,3 +315,51 @@ test("readRetryStage: s6_season follows winback_send_enabled, not the legacy loo
   assert.equal(await readRetryStage(fake({ winback_send_enabled: false, email_loop_enabled: "on" }), "s6_season"), "off");
   assert.equal(await readRetryStage(fake({}), "s6_season"), "off");
 });
+
+test("#8681 (kontrol 18/12): a retry after the date has passed in Copenhagen sends the stored mail without the date", () =>
+  withResendKey(async () => {
+    const fallback = { validThrough: "2026-12-17", subject: "Day 1", html: "<p>no date</p>", text: "no date" };
+    const dated = { ...PAYLOAD, subject: "Day 1", html: "<p>starts 17 Dec</p>", text: "starts 17 Dec", fallback };
+    const rows = (payload) => [{ id: 1, dedupe_key: "day1:u", attempts: 1, retry_payload: payload, email_type: "day1" }];
+    const sentAt = async (now) => {
+      const { supabase } = makeSupabaseMock({ failedRows: rows(dated) });
+      const deps = { ...makeDeps(), now };
+      await processEmailRetryDrain({ supabase, ...deps });
+      return deps._sendCalls[0].payload;
+    };
+    // 23:59 Danish time on the start date: the date is still true.
+    assert.equal((await sentAt(new Date("2026-12-17T22:59:00Z"))).text, "starts 17 Dec");
+    // Just after Danish midnight: the stored mail without the date.
+    const after = await sentAt(new Date("2026-12-17T23:00:00Z"));
+    assert.equal(after.text, "no date");
+    assert.equal(after.html, "<p>no date</p>");
+    assert.deepEqual(after.to, [PAYLOAD.to]);
+    // A payload without a fallback is sent as stored, whatever the date.
+    const { supabase } = makeSupabaseMock({ failedRows: rows(PAYLOAD) });
+    const deps = { ...makeDeps(), now: new Date("2027-03-01T12:00:00Z") };
+    await processEmailRetryDrain({ supabase, ...deps });
+    assert.equal(deps._sendCalls[0].payload.text, PAYLOAD.text);
+  }));
+
+test("#8681 (genkontrol 18/12): 409 på samme nøgle efter datoen = første forsøg var sendt; registreres som sendt med provider_id", () =>
+  withResendKey(async () => {
+    const fallback = { validThrough: "2026-12-17", subject: "Day 1", html: "<p>no date</p>", text: "no date" };
+    const dated = { ...PAYLOAD, subject: "Day 1", html: "<p>starts 17 Dec</p>", text: "starts 17 Dec", fallback };
+    const { supabase, writes } = makeSupabaseMock({ failedRows: [{ id: 1, dedupe_key: "day1:u", attempts: 1, retry_payload: dated, email_type: "day1" }] });
+    const deps = {
+      ...makeDeps({ sendResults: [
+        { data: null, error: { statusCode: 409, name: "invalid_idempotent_request", message: "Same idempotency key used with a different request payload" } },
+        { data: { id: "provider-original" }, error: null },
+      ] }),
+      now: new Date("2026-12-17T23:30:00Z"),
+    };
+    const result = await processEmailRetryDrain({ supabase, ...deps });
+    assert.equal(result.sent, 1);
+    assert.equal(result.dead ?? 0, 0);
+    assert.equal(deps._sendCalls.length, 2);
+    assert.equal(deps._sendCalls[1].payload.text, "starts 17 Dec", "oprindelig tekst: Resend giver det gemte svar");
+    assert.deepEqual(deps._sendCalls.map((c) => c.opts.idempotencyKey), ["day1:u", "day1:u"]);
+    const update = writes.updates.find((u) => u.id === 1).values;
+    assert.equal(update.status, "sent");
+    assert.equal(update.provider_id, "provider-original");
+  }));
