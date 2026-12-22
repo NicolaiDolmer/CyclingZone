@@ -26,6 +26,7 @@ import { loadWithdrawnPairs, withdrawalKey } from "./raceWithdrawal.js";
 import { buildKeyedNotification } from "./notificationKeys.js";
 import { ANY_SQUAD, isEligibleRider } from "./riderEligibility.js";
 import { DEFAULT_SQUAD } from "./squads.js";
+import { isHeldByTrainNowRace } from "./lockedRiderRace9499.js"; // #9499
 import { releaseSaleEscrowForFlush } from "./saleEscrowFlow6181.js";
 
 const NOOP = () => {};
@@ -390,7 +391,8 @@ export async function flushParkedRider(supabase, rider, { notifyTeamOwner, flush
 /**
  * Kaldes NÅR et løb er finaliseret (status='completed'). Flusher parkerede
  * holdskifter (rider.pending_team_id → team_id) for de af LØBETS deltagere der
- * ikke længere er i et andet aktivt fleretape-løb.
+ * ikke længere er i et andet aktivt fleretape-løb og ikke er låst af "Træn nu" til
+ * et løb, der ikke er startet (#9499).
  *
  * Idempotent (TOCTOU-guard på pending_team_id) + pagineret (#879). Model: selve
  * handlen (offer/swap/auktion) blev allerede fuldført + notificeret ved
@@ -436,6 +438,15 @@ export async function flushDeferredTransfersForRace(supabase, race, { notifyTeam
     : { reason: "tourFinishedUnnamed" };
   const flushedIds = [];
   for (const rider of toFlush) {
+    // #9499: låst af "Træn nu" og udtaget til et løb, der ikke er startet. Han skifter hold, når
+    // det er kørt (deferredTransferHealSweep). Kan låsen ikke læses, venter kun denne rytter.
+    try {
+      if (await isHeldByTrainNowRace(supabase, rider.id)) continue;
+    } catch (/** @type {any} */ err) {
+      // best-effort pr. rytter: parkeringen står urørt, og oprydningen prøver igen og melder fejlen.
+      console.error(`flushDeferredTransfersForRace: train-now lock could not be read (${rider.id}):`, err?.message || err);
+      continue;
+    }
     const flushed = await flushParkedRider(supabase, rider, { notifyTeamOwner, flushedAt, arrival });
     if (flushed) flushedIds.push(rider.id);
   }
