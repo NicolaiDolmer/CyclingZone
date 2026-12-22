@@ -356,7 +356,7 @@ export default function SeasonEndPage() {
           .eq("season_id", season.id)
           .order("division").order("total_points", { ascending: false }),
         supabase.from("races")
-          .select("id, name, race_type, race_class, stages, status, edition_year, squad, pool_race:pool_race_id(date_text)")
+          .select("id, name, race_type, race_class, stages, status, edition_year, squad, scheduled_for, pool_race:pool_race_id(date_text)")
           .eq("season_id", season.id)
           .order("name"),
         supabase.from("race_points").select("race_class, result_type, rank, points"),
@@ -371,7 +371,7 @@ export default function SeasonEndPage() {
 
       // Kalenderen sorteres kronologisk (efter løbsdato), ikke alfabetisk (#823).
       // Datoen ligger i pool_race.date_text ("D/M…") → sortér klient-side som på
-      // dashboardet. Samme rækkefølge bruges til pointudviklings-grafen nedenfor.
+      // dashboardet. Pointgrafen følger i stedet det tidspunkt, løbet blev kørt.
       const sortedRaces = [...(racesRes.data || [])].sort(
         (a, b) => dateTextToDayOfYear(a.pool_race?.date_text) - dateTextToDayOfYear(b.pool_race?.date_text)
       );

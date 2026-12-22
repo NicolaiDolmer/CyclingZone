@@ -27,6 +27,23 @@ test("buildTeamPointSeries: kun holdets egne kørte løb giver punkter, og sidst
   assert.deepEqual(series.andet.map((p) => p.total), [5, 12]);
 });
 
+test("buildTeamPointSeries: kurven følger starttiden i spillet, ikke rækkefølgen i kalenderarket", () => {
+  const races = [
+    { id: "kina", name: "Tour of South China", scheduled_for: "2026-12-01T17:00:00+00:00" },
+    { id: "wallon", name: "Tour Wallon", scheduled_for: "2026-12-21T17:00:00+00:00" },
+    { id: "ukendt", name: "Uden tidspunkt", scheduled_for: null },
+    { id: "start", name: "Sæsonens første", scheduled_for: "2026-11-28T11:00:00+00:00" },
+  ];
+  const points = { kina: { mit: 10 }, wallon: { mit: 5 }, start: { mit: 1 }, ukendt: { mit: 2 } };
+  assert.deepEqual(buildTeamPointSeries(races, points).mit, [
+    { name: "Sæsonens første", total: 1 },
+    { name: "Tour of South China", total: 11 },
+    { name: "Tour Wallon", total: 16 },
+    { name: "Uden tidspunkt", total: 18 },
+  ]);
+  assert.equal(races[0].id, "kina", "sidens egen liste må ikke flyttes rundt");
+});
+
 test("buildTeamPointSeries: ingen løb eller ingen point giver ingen kurver", () => {
   assert.deepEqual(buildTeamPointSeries([{ id: "a", name: "A" }], {}), {});
   assert.deepEqual(buildTeamPointSeries([], { a: { mit: 5 } }), {});

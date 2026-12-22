@@ -134,6 +134,7 @@ test("#9461 kurven bygges af point, aldrig af præmiepenge", () => {
   const calls = [...code.matchAll(/setPointsByTeam\(([^;]*)\);/g)].map((m) => m[1]).sort();
   assert.deepEqual(calls, ["null", "teamRacePoints ? buildTeamPointSeries(sortedRaces, teamRacePoints) : null"]);
   assert.match(code, /const teamRacePoints = recap\?\.team_race_points \?\? null;/);
+  assert.match(code, /squad, scheduled_for, pool_race/, "kurven kræver løbets starttid");
 });
 
 // ── Præmie-lederen summeres af RPC'ens aggregat ────────────────────────────────

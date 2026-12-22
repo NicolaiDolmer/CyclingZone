@@ -9,14 +9,21 @@
  * #9461 · Holdenes pointkurver: ét punkt pr. løb holdet har resultater i, med
  * løbets navn og pointene lagt sammen til og med løbet. Kommende løb, ungdomsløb og
  * andre puljers løb har ingen nøgle for holdet og giver derfor intet punkt.
+ * Punkterne følger races.scheduled_for (første etapes start). Kalenderens date_text
+ * er datoen i virkelighedens kalender og siger intet om rækkefølgen i spillet (#3197).
  *
- * @param {Array<{id: string, name: string}>} sortedRaces  i kalenderrækkefølge
+ * @param {Array<{id: string, name: string, scheduled_for?: string|null}>} races
  * @param {Record<string, Record<string, number|string>>} teamRacePoints  {race_id: {team_id: point}}
  * @returns {Record<string, Array<{name: string, total: number}>>}
  */
-export function buildTeamPointSeries(sortedRaces, teamRacePoints) {
+export function buildTeamPointSeries(races, teamRacePoints) {
   const series = {};
-  for (const race of sortedRaces || []) {
+  const startMs = (race) => Date.parse(race.scheduled_for ?? "") || Infinity;
+  const inRaceOrder = [...(races || [])].sort((a, b) => {
+    const [first, second] = [startMs(a), startMs(b)];
+    return first === second ? 0 : first - second;
+  });
+  for (const race of inRaceOrder) {
     for (const [teamId, points] of Object.entries(teamRacePoints?.[race.id] || {})) {
       const own = (series[teamId] ||= []);
       const before = own.length ? own[own.length - 1].total : 0;
