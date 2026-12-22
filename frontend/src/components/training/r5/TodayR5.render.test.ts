@@ -311,6 +311,15 @@ test("#9173 ID-9: uden et valg i dag viser rækken programmets pas, aldrig det g
   assert.doesNotMatch(row, /Din dag|Kun i dag/);
 });
 
+test("#9173 ID-25: løb i alle fem pas: en rytter med program har intet at vælge i dag, på computer og telefon", async () => {
+  const racingToday = { a: { race: "Ronde van Preview" } };
+  const withRaces = (phone: boolean, raceSlots: number[]) => rowA(ada(null, { phone, racingToday, forecast: { available: true, riders: { a: { fatigue: 34, band: "ok", raceSlots } } } }));
+  for (const phone of [false, true]) {
+    assert.match(await withRaces(phone, [2]), /data-testid="r5-row-effort"/, "de fire frie pas kan vælges");
+    assert.doesNotMatch(await withRaces(phone, [0, 1, 2, 3, 4]), /data-testid="r5-row-(training|effort)"/);
+  }
+});
+
 test("#9173 ID-1: et valg i dag vises i rækken og i alle fem pas, og der står Kun i dag", async () => {
   const row = await rowA(ada({ session: "endurance" }));
   assert.deepEqual(pickedOf(row), ["endurance", "Lang tur"]);

@@ -346,6 +346,23 @@ describe("#9173 trykkene på I dag", () => {
     expect(onToday).not.toHaveBeenCalled();
   });
 
+  it("ID-16: uden program huskes træningen hen over Hvile, også når der kun trykkes på en indsats", async () => {
+    const { user, onToday, onPlan } = today({ planFor: () => ({ focus: "sprint", intensity: "rest" }) as never });
+    await user.click(within(row("Claes")).getByRole("button", { name: /Hard/ }));
+    expect(onPlan.mock.calls).toEqual([["x", "training", "sprint", "hard"]]);
+    expect(onToday).not.toHaveBeenCalled();
+  });
+
+  it("ID-42: kan trykket ikke gemmes, siger rækken det, og der står aldrig Gemt", () => {
+    const saved = { justSaved: new Set(["a"]), todayChoices: { enabled: true, choices: new Map([["a", { session: "sprint" }]]) } as never };
+    const { unmount } = today(saved);
+    expect(within(row("Pedersen")).getByTestId("r5-saved")).toBeInTheDocument();
+    unmount();
+    today({ ...saved, planError: { riderId: "a", error: "train_now_lock_check_failed" } });
+    expect(within(row("Pedersen")).getByRole("alert")).not.toBeEmptyDOMElement();
+    expect(within(row("Pedersen")).queryByTestId("r5-saved")).not.toBeInTheDocument();
+  });
+
   it("ID-20 og ID-22: holdlinjen sender begge slags i ét tryk, og kun de ryttere, der ikke blev gemt, står markeret", async () => {
     const onTeam = vi.fn(async () => ({ failed: ["a"] }));
     const { user } = today({ onTeam });

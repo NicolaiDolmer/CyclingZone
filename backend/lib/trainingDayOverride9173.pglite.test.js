@@ -233,12 +233,16 @@ test("#9173 PGlite: ID-36 til ID-38: et valg kl. 23.59 bruges, når dagen gøres
   assert.deepEqual(await w.trained(RACER, NEXT), five("tempo", "normal"));
 });
 
-test("#9173 PGlite: ID-40 og ID-41: lørdagens valg gælder lørdag, også når sæson 7 er åbnet, og søndag kører programmet", async (t) => {
+test("#9173 PGlite: ID-40 til ID-42: lørdagens valg gælder lørdag, også når sæsonen skifter imens, og søndag kører programmet", async (t) => {
   const w = await world(t);
   const last = dateOf("2026-12-26", S6, 141), first = dateOf("2026-12-27", S7, 1);
   assert.equal((await w.tap("PUT", { riderIds: [RACER], date: last.tickDate, session: "rest" }, last.at("13:00"))).status, 200);
   await w.open(last);
-  await w.one("UPDATE public.seasons SET status = CASE number WHEN 6 THEN 'completed' ELSE 'active' END");
+  // Midt i skiftet, hvor ingen sæson er i gang: svaret og databasen siger det samme.
+  await w.one("UPDATE public.seasons SET status = 'completed' WHERE number = 6");
+  assert.equal((await w.tap("PUT", { riderIds: [RACER], date: last.tickDate, session: "recovery" }, last.at("17:05"))).status, 200);
+  assert.deepEqual((await w.rows()).map((row) => row.session), ["recovery"]);
+  await w.one("UPDATE public.seasons SET status = 'active' WHERE number = 7");
   // Efter åbningen, før lørdagen er trænet: et nyt valg for lørdag.
   assert.equal((await w.tap("PUT", { riderIds: [RACER], date: last.tickDate, session: "sprint", effort: "easy" }, last.at("17:30"))).status, 200);
   await w.evening(last, last.at("23:15"));
