@@ -2,6 +2,7 @@
 // Tallene i params er opdigtede testværdier, ikke spillets kalibrering (hard rule 17).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
 import type { DevelopmentXpParams } from "./developmentXp.ts";
@@ -12,6 +13,7 @@ import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import { FULL_SEASON, isSeasonAgingGradual, loadSeasonCourse, seasonProgressOn } from "./seasonCourse8810.ts";
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
+import { computeOffDigests8810 } from "./__fixtures__/seasonCourse8810Scenarios.ts";
 
 const params = validateDevelopmentXpParams({
   price: { base: 10, exponent: 2, top: 120 },
@@ -45,13 +47,6 @@ test("fremdriften: 0 før den nye regning og på sæsonens første dag, derefter
   assert.equal(seasonProgressOn(START, addDays(NEXT_START, 5)), 1, "forsinket skifte");
   assert.ok(seasonProgressOn("2026-11-30", START) > 0.9, "sæson 6 er næsten slut den 27/12");
   for (const missing of [null, undefined, ""]) assert.equal(seasonProgressOn(missing, addDays(START, 9)), 0);
-});
-
-test("uden forløb er det forventede topniveau præcis som før", () => {
-  for (const age of [18, 24, 29, 30, 31, 35]) {
-    const rider = { ...base, abilities: flat(55), age };
-    assert.deepEqual(expectedCareer({ ...rider, ...FULL_SEASON }, params), expectedCareer(rider, params));
-  }
 });
 
 test("samme rytter dag for dag: potentialet flytter sig højst 1 point gennem sæsonen og hen over skiftet", () => {
@@ -92,12 +87,6 @@ const fallen = (abilities: Abilities, newAge: number, share: number): Abilities 
   const drops = expectedSeasonDrops(abilities, "climber", newAge, xpAgingConfig(params), STANDARD_CAREER.declineLoad) as Abilities;
   return Object.fromEntries(Object.entries(abilities).map(([a, v]) => [a, v - (drops[a] ?? 0) * share]));
 };
-
-test("gradvis aldring slukket: prognosen er den samme som uden forløb, i alle aldre", () => {
-  for (const age of [22, 28, 29, 30, 31, 35]) for (const p of [0, 0.5, 0.95]) {
-    assert.deepEqual(forecast(flat(70), age, p, false), forecast(flat(70), age, p));
-  }
-});
 
 test("op til 28 år ændrer gradvis aldring ikke prognosen", () => {
   for (const age of [18, 22, 26, 28]) for (const p of [0, 0.5, 0.95]) {
@@ -158,6 +147,18 @@ const client = (flag: string | null, plan: object[] = []) => {
     app_config: flag ? [{ key: "gradual_aging_8531", value: flag }] : [], rider_aging_plan: plan,
   });
 };
+
+// Frossen golden (#7587): digest skrevet af merge-basens kode (sourceCommit i filen), aldrig af den nye.
+const golden = JSON.parse(readFileSync(new URL("./__fixtures__/seasonCourse8810Golden.json", import.meta.url), "utf8"));
+
+test("golden: slukket giver topniveauet, omregningen af skønnet og prognosen præcis som merge-basen", async () => {
+  const plan = [{ rider_id: "x", season_number: 7 }];
+  for (const flag of [null, "off", "beta"]) {
+    const course = await loadSeasonCourse(client(flag, plan), { number: 7, start_date: START }, new Date("2026-12-20T12:00:00Z"));
+    assert.deepEqual(course, FULL_SEASON, `kontakten ${flag}`);
+  }
+  assert.deepEqual(computeOffDigests8810(FULL_SEASON), golden.digests);
+});
 
 test("gradvis aldring gælder kun, når den er tændt og sæsonens fald er lagt i en plan", async () => {
   const plan = [{ rider_id: "x", season_number: 7 }];
