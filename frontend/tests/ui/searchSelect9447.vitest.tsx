@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { expect, it } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import SearchSelect from "../../src/components/ui/SearchSelect.tsx";
 
 const OPTIONS = [
@@ -23,7 +23,13 @@ function setup() {
     };
     return <SearchSelect value={value} options={OPTIONS} onChange={pick} ariaLabel="Land" emptyLabel="Ingen" locale="da" />;
   }
-  render(<Field />);
+  render(
+    <>
+      <Field />
+      <p>Udenfor</p>
+      <button type="button">Næste</button>
+    </>,
+  );
   const field = screen.getByRole<HTMLInputElement>("combobox");
   const type = async (keys: string) => {
     const user = userEvent.setup();
@@ -70,4 +76,34 @@ it("pilene går forud for fundet: Enter vælger den fremhævede, Udført gætter
   expect(picked).toEqual([]);
   await type("niger{ArrowDown}{Enter}");
   expect(picked).toEqual(["ng"]);
+});
+
+it.each([
+  ["trykker et tomt sted", (user: UserEvent) => user.click(screen.getByText("Udenfor"))],
+  ["trykker på en anden knap", (user: UserEvent) => user.click(screen.getByText("Næste"))],
+  ["trykker Tab", (user: UserEvent) => user.keyboard("{Tab}")],
+  ["trykker Shift+Tab", (user: UserEvent) => user.keyboard("{Shift>}{Tab}{/Shift}")],
+  ["flytter til næste felt med tastaturets pile", () => act(async () => screen.getByText("Næste").focus())],
+])("vælger ikke, når man %s", async (_how, leave) => {
+  const { field, picked, type } = setup();
+  await type("danm");
+  await leave(userEvent.setup());
+  expect(document.activeElement).not.toBe(field);
+  expect(picked).toEqual([]);
+  expect(field.value).toBe("Alle lande");
+});
+
+it("Tab vælger stadig det land, man selv er gået til med pilene", async () => {
+  const { picked, type } = setup();
+  await type("nig{ArrowDown}{Tab}");
+  expect(picked).toEqual(["ne"]);
+});
+
+it("Udført vælger stadig, når man først har trykket udenfor og er kommet tilbage", async () => {
+  const { picked, type, done } = setup();
+  await type("danm");
+  await userEvent.setup().click(screen.getByText("Udenfor"));
+  await type("danm");
+  await done();
+  expect(picked).toEqual(["dk"]);
 });

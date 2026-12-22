@@ -318,6 +318,27 @@ for (const how of ["Enter", "Udført"] as const) {
   });
 }
 
+for (const how of ["tryk udenfor", "Tab"] as const) {
+  test(`${how} vælger ikke landet`, async ({ page }) => {
+    await open(page);
+    const field = country(page);
+    await field.click();
+    await field.pressSequentially("danm");
+    await expect(page.getByRole("option")).toHaveText(["Danmark"]);
+    if (how === "Tab") await page.keyboard.press("Tab");
+    else {
+      const heading = page.getByRole("heading", { level: 1 });
+      const box = (await heading.boundingBox())!;
+      const at = [box.x + 5, box.y + box.height / 2] as const;
+      if (await touch(page)) await page.touchscreen.tap(...at);
+      else await page.mouse.click(...at);
+    }
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(field).toHaveValue("Alle lande");
+    expect(code(page)).toBeNull();
+  });
+}
+
 test("Enter gætter ikke, når flere lande passer, og Escape fortryder et fund", async ({ page }) => {
   await open(page);
   const field = country(page);

@@ -57,6 +57,29 @@ const WORD_INPUT =
 function SearchInput({ selectedLabel, className, locale }: { selectedLabel: string; className: string; locale: string }) {
   const state = useContext(ComboBoxStateContext);
   const suggested = useRef<string | number | null>(null);
+  // Fundet er fremhævet af feltet selv, ikke af spilleren med pilene.
+  const automatic = useRef(false);
+  // Spilleren er på vej væk fra feltet (tryk udenfor eller Tab), og så vælges der ikke.
+  const leaving = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const down = (event: PointerEvent) => {
+      leaving.current = event.target !== inputRef.current;
+    };
+    // Fingeren rullede bare, eller der skrives igen: feltet er stadig i brug.
+    // Ikke ved focus: React Aria sender et kunstigt focus, når fremhævningen fjernes.
+    const stay = () => {
+      leaving.current = false;
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointercancel", stay, true);
+    document.addEventListener("input", stay, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointercancel", stay, true);
+      document.removeEventListener("input", stay, true);
+    };
+  }, []);
   // React Aria vælger kun med Enter, når noget i listen er fremhævet; ellers springer feltet
   // tilbage til det gamle valg. Er der ét oplagt fund, fremhæves det derfor med det samme.
   // Uden afhængigheder: React Aria fjerner fremhævningen i samme omgang, som teksten ændres.
@@ -70,7 +93,10 @@ function SearchInput({ selectedLabel, className, locale }: { selectedLabel: stri
     // Har spilleren selv valgt en anden med pilene, gælder den kun med Enter.
     if (focusedKey != null && focusedKey !== match.key) return;
     suggested.current = match.key;
-    if (focusedKey == null) state.selectionManager.setFocusedKey(match.key);
+    if (focusedKey == null) {
+      automatic.current = true;
+      state.selectionManager.setFocusedKey(match.key);
+    }
   });
   // Står det valgte navn i feltet, markeres det, så man bare kan skrive videre.
   const selectCurrent = (input: HTMLInputElement) => {
@@ -78,7 +104,14 @@ function SearchInput({ selectedLabel, className, locale }: { selectedLabel: stri
   };
   return (
     <Input
+      ref={inputRef}
       className={className}
+      onKeyDownCapture={(event) => {
+        leaving.current = event.key === "Tab";
+        // React Aria vælger det fremhævede ved Tab. Det gælder kun det, spilleren selv er gået til.
+        if (event.key === "Tab" && automatic.current) state?.selectionManager.setFocusedKey(null);
+        if (/^(Arrow|Page|Home|End)/.test(event.key)) automatic.current = false;
+      }}
       onFocus={(event) => {
         const input = event.currentTarget;
         requestAnimationFrame(() => selectCurrent(input));
@@ -87,11 +120,13 @@ function SearchInput({ selectedLabel, className, locale }: { selectedLabel: stri
         selectCurrent(event.currentTarget);
         if (!state?.isOpen) state?.open(null, "manual");
       }}
-      // "Udført" på telefonens tastatur fjerner kun fokus. Det fremhævede fund vælges også dér.
+      // "Udført" på telefonens tastatur fjerner kun fokus, uden tryk, Tab eller et nyt felt.
+      // Det fremhævede fund vælges også dér, men ikke, når man forlader feltet på andre måder.
       // React Aria sender også et kunstigt blur, når et fund fremhæves; da er feltet stadig aktivt.
       // Ved et rigtigt blur har den allerede fjernet fremhævningen, så fundet huskes i `suggested`.
       onBlur={(event) => {
         if (event.currentTarget === document.activeElement) return;
+        if (leaving.current || event.relatedTarget) return;
         const key = suggested.current;
         if (key != null && state?.isOpen) state.selectionManager.select(key);
       }}
