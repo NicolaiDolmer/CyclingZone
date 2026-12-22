@@ -1,6 +1,6 @@
 // #9568 · Scouting-fanen opdaterer sig, når et kig er skrevet, og en afvist
 // scout-handling vises med rigtig tekst.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createInstance } from "i18next";
@@ -35,11 +35,25 @@ function renderWithCopy(ui: ReactElement) {
   return render(<I18nextProvider i18n={i18n}><MemoryRouter>{ui}</MemoryRouter></I18nextProvider>);
 }
 
-beforeEach(() => sharedRequestCache.invalidate(SHARED_KEYS.scoutingMe));
+const NOW = new Date("2026-06-01T12:00:00Z");
+
+// Kun Date fryses, så ventetider i Testing Library stadig løber.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  sharedRequestCache.invalidate(SHARED_KEYS.scoutingMe);
+});
+afterEach(() => vi.useRealTimers());
 
 function Tab() {
   const scouting = useScouting();
-  return <RiderScoutingTab rider={{ id: RIDER }} scouting={scouting} />;
+  // Profilhovedet og fanen deler den samme scout-tilstand, som på rytterprofilen.
+  return (
+    <>
+      <ScoutablePotentiale rider={{ id: RIDER, team_id: "team-9" }} scouting={scouting} estimateSize="hero" showLooks />
+      <RiderScoutingTab rider={{ id: RIDER }} scouting={scouting} />
+    </>
+  );
 }
 
 describe("Scouting-fanen efter et nyt kig på øverste niveau", () => {
@@ -53,15 +67,19 @@ describe("Scouting-fanen efter et nyt kig på øverste niveau", () => {
         const first = meCalls === 1;
         if (!first) written = true;
         return HttpResponse.json({
-          levels: { [RIDER]: 3 }, looks: { [RIDER]: 3 }, maxLevel: 3, teamId: "team-1", scoutSystemEnabled: true,
+          levels: { [RIDER]: 3 }, looks: { [RIDER]: meCalls > 2 ? 4 : 3 }, maxLevel: 3, teamId: "team-1", scoutSystemEnabled: true,
           jobModel: {
             capacity: 1,
             active: first
-              ? [{ kind: "target", rider_id: RIDER, ready_on: "2026-01-01", ready_at: new Date(Date.now() - 1000).toISOString() }]
+              ? [{ kind: "target", rider_id: RIDER, ready_on: "2026-01-01", ready_at: new Date(NOW.getTime() - 1000).toISOString() }]
               : [],
           },
         });
       }),
+      http.post(`${API}/api/scouting/estimates`, () => HttpResponse.json({
+        maxLevel: 3, teamId: "team-1",
+        estimates: { [RIDER]: { level: 3, potentialView: { hidden: false, value: 74, certainty: written ? "sure" : "fair" } } },
+      })),
       http.get(`${API}/api/riders/${RIDER}/scouting-report`, () => HttpResponse.json({
         own: false, level: 3, maxLevel: 3, looks: written ? 4 : 3,
         potentialView: { hidden: false, value: 74, certainty: written ? "sure" : "fair" },
@@ -71,6 +89,7 @@ describe("Scouting-fanen efter et nyt kig på øverste niveau", () => {
     renderWithCopy(<Tab />);
 
     expect(await screen.findByText("4 looks by your default scout (rating 60)")).toBeVisible();
+    expect(await screen.findByText("Scouted 4 times")).toBeVisible();
     expect(screen.getByRole("img", { name: rider.potentialEstimate.certainty.sure })).toBeVisible();
   });
 });
