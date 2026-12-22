@@ -1466,6 +1466,11 @@ jobs:
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
 
+      # #9302: generalproeven af saesonskiftet koerer paa rigtige spillerdata i et
+      # offentligt repo. Proeverne holder loggen, hemmeligheden og spaerringen fast.
+      - name: Season cutover rehearsal safety (#9302)
+        run: node --test scripts/season-rehearsal/rehearsal.test.mjs
+
       - name: Test CodeQL PR gate + kraevede checks i toget (#9079)
         run: node --test scripts/codeql-pr-gate.test.mjs scripts/lib/pr-checks.test.mjs
 

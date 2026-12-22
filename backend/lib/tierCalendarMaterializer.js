@@ -246,7 +246,7 @@ import {
 } from "./calendarPlanningWindow.js";
 export { TIER_STAGE_SLOTS };
 
-function isRealManagerRow(t) {
+export function isRealManagerRow(t) {
   return t.is_ai === false && !t.is_bank && !t.is_frozen && !t.is_test_account;
 }
 function editionYearFrom(startDate) {

@@ -647,6 +647,7 @@ import { terrainBucket, raceTerrainBucket } from "../lib/raceTerrain.js";
 import { loadTeamStrategy, bucketSuitabilities, diffAssignments } from "../lib/raceStrategy.js";
 import { pickLatestTeamRace, summarizeTeamRace, trimRecapRows, buildSeasonHistory, buildPrizeBreakdown, buildSponsorPayoutLine } from "../lib/myTeamLatestResult.js";
 import { buildTierMaterializationPlan, materializeTierCalendars } from "../lib/tierCalendarMaterializer.js";
+import { poolIdsClosedByCutover } from "../lib/cutoverSeniorPools9431.ts";
 import { isOnlineSince, onlineCutoffIso } from "../lib/presenceWindow.js"; // #5385
 import { SEASON_RACE_DAY_TARGET } from "../lib/calendarRaceDayTargets.js";
 import { fetchLatestGate as fetchLatestLevelCorrectionGate, getDryRunReport as getLevelCorrectionDryRunReport } from "../scripts/marketValueLevelCorrectionApply.js";
@@ -13117,7 +13118,10 @@ router.get("/admin/seasons/:id/generate-calendar/preview", requireAdmin, async (
         realCountByPool.set(tm.league_division_id, (realCountByPool.get(tm.league_division_id) || 0) + 1);
       }
     }
-    const poolsWithCounts = (pools || []).map((p) => ({ ...p, realManagerCount: realCountByPool.get(p.id) || 0 }));
+    // #9431: grupper, som sæsonskiftet lukker, får ingen løb. Samme regel som "Generér".
+    const closingPoolIds = new Set(await poolIdsClosedByCutover({ supabase, seasonNumber: Number(season.number) }));
+    const poolsWithCounts = (pools || []).filter((p) => !closingPoolIds.has(p.id))
+      .map((p) => ({ ...p, realManagerCount: realCountByPool.get(p.id) || 0 }));
     const labelByPool = new Map(poolsWithCounts.map((p) => [p.id, p.label ?? null]));
 
     // #5330: seniorkalenderens preview må kun se seniorkataloget (NULL/manglende
@@ -13202,6 +13206,8 @@ router.post("/admin/seasons/:id/generate-calendar", requireAdmin, adminWriteLimi
       // #4845/#5267: sæsonens fælles løbsdags-mål. Uden det skriver ejer-knappen den
       // naturlige (skæve) akse, altså en anden kalender end buildSeasonCalendar.js bygger.
       raceDayTarget: SEASON_RACE_DAY_TARGET[Number(season.number)] ?? null,
+      // #9431: grupper, som sæsonskiftet lukker, får ingen løb (en gruppe med løb kan ikke lukkes).
+      cutoverRetiredPoolIds: await poolIdsClosedByCutover({ supabase, seasonNumber: Number(season.number) }),
     });
 
     if (!dryRun) {
