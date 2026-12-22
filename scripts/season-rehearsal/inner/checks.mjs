@@ -17,8 +17,10 @@ async function resets(db, supabase) {
   const injury = await readSeasonInjuryResetConfig(supabase, { strict: true });
   // Dates as text, exactly as the game reads them through the API.
   const fields = (alias) => `${alias}.form, ${alias}.fatigue, ${alias}.injured_until::text, ${alias}.injury_cause, ${alias}.injury_end_game_day, ${alias}.injury_season_id, ${alias}.injury_race_days_left`;
-  const [before, after] = [await db.query(`SELECT b.rider_id, ${fields('b')} FROM rehearsal.rider_condition_before b JOIN rider_condition c USING (rider_id) ORDER BY 1`),
-    await db.query(`SELECT c.rider_id, ${fields('c')} FROM rehearsal.rider_condition_before b JOIN rider_condition c USING (rider_id) ORDER BY 1`)];
+  // Computer teams have one more reset of their own (#8614), so their riders are not in the comparison.
+  const from = `FROM rehearsal.rider_condition_before b JOIN rider_condition c USING (rider_id) WHERE NOT EXISTS (SELECT 1 FROM teams t WHERE t.is_ai AND t.id IN
+    ((SELECT r.team_id FROM riders r WHERE r.id = b.rider_id), (SELECT o.team_id FROM rehearsal.riders_before o WHERE o.id = b.rider_id))) ORDER BY 1`;
+  const [before, after] = [await db.query(`SELECT b.rider_id, ${fields('b')} ${from}`), await db.query(`SELECT c.rider_id, ${fields('c')} ${from}`)];
   const wrong = { fatigue: 0, form: 0, injury: 0 };
   before.forEach((was, index) => {
     const now = after[index];

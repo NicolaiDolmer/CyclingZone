@@ -30,7 +30,7 @@ await run(async () => {
 
   const { advanceSeasonCutover } = await import('/app/backend/lib/seasonTransition.js');
   const { createSeasonCutoverTick } = await import('/app/backend/lib/seasonCutoverTick9435.js');
-  const { listSeasonCutoverBlockers, readPlannedCutoverAt, CUTOVER_NOT_DUE } = await import('/app/backend/lib/seasonCutoverStart9435.js');
+  const { listSeasonCutoverBlockers, readPlannedCutoverAt, CUTOVER_NOT_DUE, CUTOVER_TIME_INVALID } = await import('/app/backend/lib/seasonCutoverStart9435.js');
   const { isAutomaticSeasonCutoverEnabled } = await import('/app/backend/lib/seasonCutover9302.js');
   const blockersNow = async (now) => {
     const { data, error } = await supabase.from('seasons').select('id,number').eq('status', 'active').single();
@@ -81,7 +81,12 @@ await run(async () => {
   if (expected === 'published') result('A01', answer?.status === 'published' && open === 1 ? 0 : 1);
   if (expected === 'resumed') result('A14', ['published', 'already_published'].includes(answer?.status) && open === 1 ? 0 : 1);
   if (expected === 'busy') result('A05', answer?.status === 'busy' && open === 0 ? 0 : 1);
-  if (expected === 'not-open') result('A06', !['published', 'already_published'].includes(answer?.status) && open === 0 ? 0 : 1);
+  if (expected === 'not-open') {
+    // It must have got as far as making the new season. Stopped by the clock proves nothing.
+    const made = await db.count(`SELECT count(*) FROM seasons WHERE id = '${S7}' AND status = 'upcoming'`);
+    const tried = answer?.skipped !== 'not_due' && ![CUTOVER_NOT_DUE, CUTOVER_TIME_INVALID].includes(answer?.code);
+    result('A06', !['published', 'already_published'].includes(answer?.status) && open === 0 && made === 1 && tried ? 0 : 1);
+  }
   if (expected === 'stopped') result('A12', 1); // it should not have come this far
   if (expected === 'not-due') {
     const direct = await advanceSeasonCutover({ supabase, now: new Date() });

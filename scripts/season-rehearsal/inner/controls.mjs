@@ -2,7 +2,7 @@
 // Source: the plan for 26/12, section 6 (A-K). docs/SEASON_CUTOVER_REHEARSAL.md says what each means.
 import { S6, S7 } from './lib.mjs';
 
-const MANAGER = `NOT t.is_ai AND NOT COALESCE(t.is_bank, false) AND NOT COALESCE(t.is_frozen, false) AND NOT COALESCE(t.is_test_account, false)`;
+export const MANAGER = `NOT t.is_ai AND NOT COALESCE(t.is_bank, false) AND NOT COALESCE(t.is_frozen, false) AND NOT COALESCE(t.is_test_account, false)`;
 const LOCAL_DAY = `(s.scheduled_at AT TIME ZONE 'Europe/Copenhagen')`;
 const NEW_FINANCE = `(SELECT f.* FROM finance_transactions f WHERE NOT EXISTS (SELECT 1 FROM rehearsal.finance_before b WHERE b.id = f.id))`;
 
@@ -52,8 +52,8 @@ export const CONTROLS = Object.freeze({
   I02: `SELECT count(*) FROM riders r JOIN rehearsal.riders_before b ON b.id = r.id WHERE r.team_id IS NOT NULL AND NOT r.is_retired AND r.market_value IS DISTINCT FROM b.market_value`,
   // Injuries, plans and money
   K01: `SELECT count(*) FROM rider_condition c JOIN riders r ON r.id = c.rider_id WHERE NOT r.is_retired AND (c.injured_until >= DATE '2026-12-27' OR c.injury_race_days_left > 0)`,
-  K05: `SELECT count(*) FROM rehearsal.training_plans_before p JOIN riders r ON r.id = p.rider_id AND r.team_id = p.team_id AND NOT r.is_retired
-      WHERE p.season_id = '${S6}' AND NOT EXISTS (SELECT 1 FROM training_plans n WHERE n.season_id = '${S7}' AND n.team_id = p.team_id AND n.rider_id = p.rider_id)`,
+  K05: `SELECT count(*) FROM rehearsal.training_plans_before p JOIN riders r ON r.id = p.rider_id AND r.team_id = p.team_id AND NOT r.is_retired JOIN teams t ON t.id = p.team_id
+      WHERE ${MANAGER} AND p.season_id = '${S6}' AND NOT EXISTS (SELECT 1 FROM training_plans n WHERE n.season_id = '${S7}' AND n.team_id = p.team_id AND n.rider_id = p.rider_id)`,
   K06: `SELECT count(*) FROM teams t JOIN rehearsal.teams_before b ON b.id = t.id LEFT JOIN (SELECT team_id, sum(amount) AS total FROM ${NEW_FINANCE} n GROUP BY 1) f ON f.team_id = t.id
       WHERE t.balance - b.balance <> COALESCE(f.total, 0)`,
   K07: `SELECT count(*) FROM (SELECT 1 FROM ${NEW_FINANCE} n GROUP BY team_id, type, reason_code, season_id, related_loan_id, related_entity_type, related_entity_id, description, amount HAVING count(*) > 1) x`,

@@ -1,5 +1,6 @@
 // Is this run's outcome the same as an earlier one's? Every row the player can feel is turned into
 // a fingerprint without times and technical ids, and the two sets are compared row for row.
+// Teams and riders made by the cutover get random ids, so their rows are counted, not compared.
 //   --part=save --name=whole      keeps this run's fingerprints for the rest of the job
 //   --part=compare --name=whole   reports how many rows differ, per area
 //   --area=season | training
@@ -37,7 +38,10 @@ async function fingerprints(db, [table, where = 'true']) {
   const columns = await db.query(`SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1
     AND (udt_name IN ('timestamptz', 'timestamp') OR column_name = ANY($2) OR (column_name = 'id' AND column_default ~ 'uuid' AND table_name NOT IN ('teams', 'riders')))`,
   [table, TECHNICAL]);
-  const rows = await db.query(`SELECT md5((to_jsonb(t) - $1::text[])::text) AS print, count(*)::int AS n FROM public.${table} t WHERE ${where} GROUP BY 1`,
+  const links = await db.query(`SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND udt_name = 'uuid'
+    AND (column_name ~ '(^|_)(team|rider)_id$' OR (column_name = 'id' AND table_name IN ('teams', 'riders'))) ORDER BY 1`, [table]);
+  const known = links.map(({ name }) => `(t.${name} IS NULL OR t.${name} IN (SELECT id FROM rehearsal.${(name === 'id' ? table : name).includes('team') ? 'teams' : 'riders'}_before))`).join(' AND ') || 'true';
+  const rows = await db.query(`SELECT CASE WHEN ${known} THEN md5((to_jsonb(t) - $1::text[])::text) ELSE 'new' END AS print, count(*)::int AS n FROM public.${table} t WHERE ${where} GROUP BY 1`,
     [columns.map(({ name }) => name)]);
   if (!rows.length) console.error('empty', table);
   return Object.fromEntries(rows.map(({ print, n }) => [`${table}:${print}`, n]));

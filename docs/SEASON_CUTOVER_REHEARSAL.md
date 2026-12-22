@@ -16,7 +16,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `P0` | Værktøjet selv. Ingen hemmelighed og ingen rigtige data |
 | `K1` | Hele skiftet uden afbrydelse, kontroltal og tid pr. trin |
 | `G5` | Manglende S7-kalender: må ikke åbne, og kan fortsætte bagefter |
-| `G6` | Stop og genoptag efter hvert trin og midt i et trin |
+| `G6`, `G6B` | Stop og genoptag efter hvert trin og midt i et trin, delt i to |
 | `G8` | "Træn nu" før, under og efter skiftet (kræver #9720) |
 | `G10` | Form, træthed og skader nulstilles præcis én gang |
 | `G11` | Gradvis aldring tændt og slukket (kræver #9740) |
@@ -58,7 +58,7 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 
 Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget trin, `L` stoppet med vilje, `U` prøvet igen med det samme, `P` skiftet, `V` kontrollerne, `R` sammenlignet med den hele kørsel. Rækkefølgen står i `make-scenarios.mjs`. Linjerne fra et trin står lige over trinnets egen linje.
 
-`G6`: 10 hel kørsel. Stoppet efter: 11 stilling, 12 op- og nedrykning, 13 sæsonafslutning, 14 sæsonstart, 15 åbning, 16 træthed, 17 skader, 18 form, 19 sponsormål. Midt i: 20 sæsonafslutning, 21 sæsonstart, 22 op- og nedrykning.
+`G6` (11-16) og `G6B` (17-22): 10 hel kørsel. Stoppet efter: 11 stilling, 12 op- og nedrykning, 13 sæsonafslutning, 14 sæsonstart, 15 åbning, 16 træthed, 17 skader, 18 form, 19 sponsormål. Midt i: 20 sæsonafslutning, 21 sæsonstart, 22 op- og nedrykning.
 
 ### Skiftet
 
@@ -66,13 +66,13 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 |---|---|
 | `A01` | Den nye sæson er åben, og svaret var "gennemført" |
 | `A02`-`A04`, `A13` | Sæsonernes status og dato; alle kvitteringer sat; ét gennemført skifte i loggen; ingen fase med fejl |
-| `A05`, `A06` | Afvist, mens en anden har skiftet; ikke åbnet uden kalender |
+| `A05`, `A06` | Afvist, mens en anden har skiftet; ikke åbnet uden kalender (og skiftet nåede at oprette den nye sæson) |
 | `A07`-`A09` | Før kl. 17: antal ting, der mangler; svaret er "vent"; intet skrevet |
 | `A10`-`A11` | Samme kald igen: allerede åben; intet skrevet |
 | `A12`, `A14` | Et planlagt stop skete ikke; genoptaget og åben |
 | `T01`-`T10` | Tid pr. trin: stilling, op- og nedrykning, sæsonafslutning, sponsormål, træthed, skader, form, sæsonstart, åbning, færdiggørelse |
 | `T11`-`T13` | Tid i alt; efterarbejde; længste enkelte kald |
-| `Q01`-`Q03` | Kald over 15 sekunder; forsøg på at nå nettet; databaseopslag over 15 sekunder |
+| `Q01`-`Q03` | Kald over 15 sekunder; forsøg på at nå nettet; databaseopslag over 15 sekunder. `Q01` og `Q03` kan skyldes en langsom maskine |
 
 ### Resultatet
 
@@ -97,7 +97,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `K20`-`K21` | Tryk før skiftet: gik ikke igennem; et tryk mere ændrede noget |
 | `K22` | Tryk under skiftet, der ikke fik svaret "sæsonen åbner" |
 | `K23`-`K24` | Tryk efter åbningen: som `K20`-`K21` |
-| `K25`-`K27` | Efter natten: hold ikke færdige; træning i forkert sæson; ryttere, der ikke har dagens løbsdage præcis én gang |
+| `K25`-`K28` | Efter natten: hold ikke færdige; træning i forkert sæson; ryttere, der ikke har dagens løbsdage præcis én gang; ingen trænede |
 | `M20`-`M22` | Evner, form og karakterer er anderledes, end hvis ingen havde trykket |
 | `I10`-`I11` | Aldring slukket: planer findes alligevel; intet fald at sammenligne med |
 | `I12`-`I16` | Aldring tændt: ingen plan; fald nu plus plan er ikke faldet ved slukket; faldet for tidligt; plan for pensionerede eller computerhold; datoer uden for sæsonen |
@@ -108,4 +108,5 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 - Maskinen er en anden end produktionens, og ingen spillere er på samtidig. Tiderne er et skøn.
 - UDP og IPv6 har ingen modprøve, fordi GitHubs maskine ikke altid har dem. Beviset er, at der hverken er netkort eller rute.
 - Løb, der ikke er kørt endnu, sættes som færdige uden resultater. Stillingen er derfor dagens, og ingen er tilmeldt et løb uden resultat.
+- Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke. `K02`-`K04` er uden computerhold.
 - `G8` prøver ni hold på knappen og alle hold om natten.

@@ -55,7 +55,9 @@ export const scenarios = {
     G5: [
       fresh(10, 'raw'), node('O11', 'settle', [], HOUR), clock(12, OPENING), cutover(12, 'not-open'), ...calendar(13), wait(14, 1), cutover(14), controls(14),
     ],
-    G6: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.flatMap((stop, index) => stopped(11 + index, stop))],
+    G6: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.slice(0, 6).flatMap((stop, index) => stopped(11 + index, stop))],
+    // The other half, so that both fit in a job. The two can run at the same time.
+    G6B: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.slice(6).flatMap((stop, index) => stopped(17 + index, stop))],
     G8: [
       node('O10', 'train', ['--part=supported'], 120), snapshot(10, 'base'),
       flip(11, 'training_train_now_bonus', 'off'), clock(11, OPENING), cutover(11), wait(12, 7 * 60 + 5), node('V12', 'train', ['--part=night'], HOUR),

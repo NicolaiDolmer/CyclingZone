@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { CHECKS } from './numbers.mjs';
 
-export const RUNS = Object.freeze(['P0', 'K1', 'G5', 'G6', 'G8', 'G10', 'G11', 'RT']);
+export const RUNS = Object.freeze(['P0', 'K1', 'G5', 'G6', 'G6B', 'G8', 'G10', 'G11', 'RT']);
 export const VERDICTS = Object.freeze({ pass: 'bestået', fail: 'ikke bestået', skip: 'ikke prøvet' });
 export const MAX_COUNT = 9_999;
 const MAX_SECONDS = 20_000;

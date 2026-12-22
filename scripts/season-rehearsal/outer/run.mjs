@@ -315,6 +315,8 @@ class Rehearsal {
     let moved = false;
     try { this.start(); moved = this.innerNode({ script: 'clock.mjs', timeoutS: 120 }) === 0; } catch { /* falls back below */ }
     if (!moved) {
+      const file = path.join(this.dirs.out, 'results.jsonl'); // why it failed is not a breach
+      if (lstatSync(file, { throwIfNoEntry: false })) rmSync(file);
       try { this.stop(); } catch { this.docker(['rm', '--force', NAMES.pg]); }
       this.faketime = false;
       this.start();
@@ -365,7 +367,7 @@ class Rehearsal {
     if (!synthetic) this.restore();
     this.play(steps);
     if (synthetic) this.verdict('R02', readFileSync(this.rawPath, 'utf8').includes(PLANTED) ? 0 : 1);
-    this.verdict('R04', this.docker(['logs', NAMES.pg]).status === 0 ? 1 : 0);
+    this.verdict('R04', this.docker(['inspect', NAMES.pg]).status === 0 && this.docker(['logs', NAMES.pg]).status !== 0 ? 0 : 1);
     this.prove();
   }
 }

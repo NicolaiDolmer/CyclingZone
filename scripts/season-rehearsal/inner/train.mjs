@@ -74,6 +74,8 @@ if (process.argv[1]?.endsWith('train.mjs')) {
     for (let round = 0; left > 0 && round < 30; round += 1) { console.log('sweep', left, await runTrainingDayCloseSweep({ supabase, now: new Date() })); left = await open(); }
     result('K25', left);
     result('K26', await db.count(`SELECT count(*) FROM training_rider_ticks WHERE season_id = '${S7}' AND tick_date <= DATE '${DAY}'`));
+    // If nobody trained, the comparisons below and in digest.mjs would be green without a proof.
+    result('K28', await db.count(`SELECT (count(*) = 0)::int FROM training_rider_ticks WHERE season_id = '${S6}' AND tick_date = DATE '${DAY}'`));
     // Every trained rider has the date's race days once each: no more, no fewer.
     result('K27', await db.count(`SELECT count(*) FROM (SELECT w.team_id, rider.id, cardinality(w.game_days) AS days,
         (SELECT count(*) FROM training_rider_ticks k WHERE k.rider_id = rider.id AND k.season_id = w.season_id AND k.tick_date = w.tick_date) AS trained
