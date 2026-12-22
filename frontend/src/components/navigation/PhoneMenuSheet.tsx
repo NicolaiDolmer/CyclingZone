@@ -4,8 +4,11 @@
 // ligger under Konto og hjælp. Bundmenuen bliver stående under arket.
 //
 // Bygget på kittets React Aria-overlay (#9073): modal semantik, fokus-fælde,
-// Escape og fokus tilbage til knappen. Tilbageknappen lukker via kittets
-// CloseOnPlatformBack, i de browsere der har CloseWatcher.
+// Escape og fokus tilbage til knappen. Tilbageknappen lukker via
+// closeOnPlatformBack.ts, i de browsere der har CloseWatcher.
+//
+// Hver gang menuen åbnes, er Klubhus og Marked foldet ud, plus den gruppe man er i
+// (ejer 22/12). Valget lever kun, mens menuen er åben, og rører ikke computerens menu.
 //
 // Hentes doven fra Layout, så React Aria ikke lander i hovedpakken.
 
@@ -13,7 +16,6 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
-  CloseOnPlatformBack,
   Menu,
   MenuItem,
   MenuTrigger,
@@ -42,8 +44,9 @@ import { pathMatchesNavItem } from "../../lib/navMatching.js";
 import { resolveNavBadgeCount } from "../../lib/navBadges.js";
 import { resolveNavDot } from "../../lib/patchNotesUnread.js";
 import { resolveNavDotTone, type SelectionReminderTone } from "../../lib/selectionReminder.ts";
-import { isGroupOpen, summarizeGroupSignals, type OpenGroups } from "../../lib/navOpenGroups.ts";
-import { DESKTOP_NAV_QUERY } from "../../lib/phoneNav.ts";
+import { isGroupOpen, summarizeGroupSignals } from "../../lib/navOpenGroups.ts";
+import { DESKTOP_NAV_QUERY, groupsOpenAtStart } from "../../lib/phoneNav.ts";
+import { useCloseOnPlatformBack } from "./closeOnPlatformBack.ts";
 
 export interface PhoneMenuItem {
   to: string;
@@ -60,13 +63,11 @@ export interface PhoneMenuGroup { key: string; label: string; items: PhoneMenuIt
 
 export interface PhoneMenuSheetProps {
   onClose: () => void;
-  navBar: Pick<PhoneNavBarProps, "unread" | "planningCount" | "planningUrgent" | "planningLabel">;
+  navBar: Pick<PhoneNavBarProps, "unread" | "planningCount" | "planningUrgent" | "planningLabel" | "menuNews" | "menuNewsLabel">;
   /** Computerens grupper, urørte: intet punkt udelades, fordi det også står i bunden. */
   navGroups: PhoneMenuGroup[];
   bottomItems: PhoneMenuItem[];
   accountGroupKey: string;
-  openGroups: OpenGroups;
-  toggleGroup: (key: string) => void;
   badgeCounts: Record<string, number>;
   dotFlags: Record<string, boolean>;
   dotTones: Record<string, SelectionReminderTone | undefined>;
@@ -222,11 +223,17 @@ function BalanceHeader({ team, balance, marketBalance }: Pick<PhoneMenuSheetProp
 
 export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
   const {
-    onClose, navBar, navGroups, bottomItems, accountGroupKey, openGroups, toggleGroup, badgeCounts, dotFlags, dotTones,
+    onClose, navBar, navGroups, bottomItems, accountGroupKey, badgeCounts, dotFlags, dotTones,
     team, balance, marketBalance, onlineCount, isAnonymous, signOut, onOpenFeedback, contactLabel, logoutLabel, loginLabel,
   } = props;
   const { t } = useTranslation("common");
   const signals: Signals = { badgeCounts, dotFlags, dotTones };
+  const location = useLocation();
+  const [openGroups, setOpenGroups] = useState(() => groupsOpenAtStart(
+    [...navGroups, { key: accountGroupKey, items: bottomItems }].find((g) => g.items.some((item) => pathMatchesNavItem(location, item)))?.key,
+  ));
+  const toggleGroup = (key: string) => setOpenGroups((current) => ({ ...current, [key]: !current[key] }));
+  useCloseOnPlatformBack(onClose);
   const searchId = useId();
   const [searchOpen, setSearchOpen] = useState(false);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
@@ -283,7 +290,6 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
     >
       <OverlayModal className="flex min-h-0 flex-1 flex-col outline-hidden">
         <OverlayDialog aria-label={t("nav.item.menu")} className="flex min-h-0 flex-1 flex-col outline-hidden">
-          <CloseOnPlatformBack close={onClose} />
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Fast højde: en gruppe, der foldes ud, flytter aldrig det, man lige trykkede på. */}
             <div

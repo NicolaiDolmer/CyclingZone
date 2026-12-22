@@ -25,7 +25,9 @@ async function mockJson(page: Page, url: string, body: unknown, gate?: Promise<v
 const flags = (on: boolean) => ({ flags: { sentence_case_8725: true, phone_nav_9465: on } });
 const bar = (page: Page) => page.locator("[data-mobile-quick-nav]");
 const menu = (page: Page) => page.getByRole("dialog", { name: "Menu", exact: true });
-const menuButton = (page: Page) => bar(page).getByRole("button", { name: "Menu", exact: true });
+const menuButton = (page: Page) => bar(page).getByRole("button", { name: /^Menu/ });
+// Ulæst i forummet: noget nyt i menuen, som ingen af de andre knapper i bunden viser.
+const mockForumUnread = (page: Page, has_unread: boolean) => mockJson(page, "**/api/forum/unread-status**", { has_unread });
 
 test.describe("Telefonens navigation (#9465)", () => {
   test.beforeEach(async ({ page }) => {
@@ -63,7 +65,7 @@ test.describe("Telefonens navigation (#9465)", () => {
     const tabs = bar(page).locator("a, button");
     await expect(tabs).toHaveCount(5);
     const measured = await tabs.evaluateAll((els) => els.map((el) => {
-      const label = el.lastElementChild as HTMLElement;
+      const label = el.querySelector<HTMLElement>(":scope > span.leading-tight")!;
       const r = el.getBoundingClientRect();
       return { text: label.textContent, w: r.width, h: r.height, font: getComputedStyle(label).fontSize, fits: label.scrollWidth <= el.clientWidth };
     }));
@@ -121,6 +123,87 @@ test.describe("Telefonens navigation (#9465)", () => {
     await page.getByRole("menuitemradio", { name: /English/ }).click();
     await expect(sheet.getByRole("button", { name: /^Clubhouse/ })).toBeVisible();
   });
+
+  test("menuen åbner med Klubhus, Marked og den gruppe man er i, hver gang", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "kun telefon");
+    await mockJson(page, "**/api/feature-flags**", flags(true));
+    await login(page);
+    const headings = () => menu(page).locator("[data-phone-menu] button[aria-expanded]").evaluateAll((els) =>
+      els.map((el) => [el.textContent!.trim(), el.getAttribute("aria-expanded")] as const));
+    const open = async () => (await headings()).filter(([, expanded]) => expanded === "true").map(([name]) => name);
+
+    await menuButton(page).click();
+    await expect(menu(page)).toBeVisible();
+    expect((await headings()).length).toBeGreaterThan(3);
+    expect((await open()).map((name) => name.match(/^(Klubhus|Marked)/)?.[0])).toEqual(["Klubhus", "Marked"]);
+
+    // Et valg gælder, til menuen lukkes; næste gang er den som første gang.
+    await menu(page).getByRole("button", { name: /^Klubhus/ }).click();
+    await menu(page).getByRole("button", { name: /^Konto/ }).click();
+    expect((await open()).map((name) => name.match(/^(Marked|Konto)/)?.[0])).toEqual(["Marked", "Konto"]);
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
+    await menuButton(page).click();
+    await expect(menu(page)).toBeVisible();
+    expect((await open()).map((name) => name.match(/^(Klubhus|Marked)/)?.[0])).toEqual(["Klubhus", "Marked"]);
+
+    // På en side under Konto og hjælp er den gruppe også foldet ud.
+    await menu(page).getByRole("button", { name: /^Konto/ }).click();
+    await menu(page).locator('a[href="/rules"]').click();
+    await expect(page).toHaveURL(/\/rules$/);
+    await menuButton(page).click();
+    await expect(menu(page).getByRole("button", { name: /^Konto/ })).toHaveAttribute("aria-expanded", "true");
+    expect(await open()).toHaveLength(3);
+  });
+
+  test("Menu-knappen har en prik, når menuen har nyt, som bunden ikke viser", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "kun telefon");
+    await mockForumUnread(page, true);
+    await mockJson(page, "**/api/feature-flags**", flags(true));
+    await login(page);
+    const dot = bar(page).locator("[data-menu-news]");
+    await expect(dot).toBeVisible();
+    await expect(menuButton(page)).toHaveAccessibleName(/^Menu\s+Nyt i menuen$/);
+    // Den åbne menu viser det nye ved punktet selv, så prikken er væk dér.
+    await menuButton(page).click();
+    await expect(menu(page)).toBeVisible();
+    await expect(menu(page).locator("[data-menu-news]")).toHaveCount(0);
+    await expect(menu(page).locator('a[href="/forum"]')).toContainText("Ny forum-aktivitet");
+  });
+
+  test("ingen prik, når kun de andre knapper i bunden har nyt", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "kun telefon");
+    await mockForumUnread(page, false);
+    await mockJson(page, "**/api/feature-flags**", flags(true));
+    await login(page);
+    // Planlægning viser 2 i bunden, og det er det eneste nye.
+    await expect(bar(page).getByRole("link", { name: /Planlægning/ })).toContainText("2");
+    await expect(menuButton(page)).toHaveAccessibleName("Menu");
+    await expect(bar(page).locator("[data-menu-news]")).toHaveCount(0);
+  });
+
+  for (const on of [true, false]) {
+    test(on ? "tændt: sammenlign-bjælken står over bundmenuen" : "slukket: sammenlign-bjælken står 16 px over skærmens bund som før", async ({ page, isMobile }) => {
+      test.skip(on && !isMobile, "kun telefon");
+      await mockJson(page, "**/api/feature-flags**", flags(on));
+      await login(page);
+      await page.goto("/riders");
+      const toggle = page.getByTitle("Vælg til sammenligning").filter({ visible: true }).first();
+      await toggle.click();
+      const compare = page.locator("[data-compare-bar]");
+      await expect(compare).toBeVisible();
+      const box = (await compare.boundingBox())!;
+      const height = await page.evaluate(() => document.documentElement.clientHeight);
+      if (!on) {
+        expect(Math.round(height - box.y - box.height)).toBe(16);
+        return;
+      }
+      const nav = (await bar(page).boundingBox())!;
+      expect(Math.round(nav.y - box.y - box.height)).toBe(16);
+      await bar(page).getByRole("link", { name: /Mit Hold/ }).click();
+      await expect(page).toHaveURL(/\/team$/);
+    });
+  }
 
   test("Escape, luk, Menu-knappen og et valgt punkt lukker; Escape i søgning lukker kun søgningen", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");

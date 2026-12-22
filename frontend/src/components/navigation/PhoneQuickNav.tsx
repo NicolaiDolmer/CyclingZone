@@ -11,8 +11,8 @@ import { useTranslation } from "react-i18next";
 import { CalendarIcon, HomeIcon, InboxIcon, MenuIcon, StarIcon } from "../ui/icons";
 import { formatNavBadgeCount } from "../../lib/navBadges.js";
 import { pathMatchesNavItem } from "../../lib/navMatching.js";
-import { useMobileNavOffset } from "../../lib/mobileNavOffset.ts";
-import { EDGE_TO_EDGE_QUERY, viewportContent } from "../../lib/phoneNav.ts";
+import { MOBILE_NAV_OFFSET_VAR, useMobileNavOffset } from "../../lib/mobileNavOffset.ts";
+import { EDGE_TO_EDGE_QUERY, PHONE_NAV_CLEARANCE_VAR, viewportContent } from "../../lib/phoneNav.ts";
 
 type Badge = "unread" | "planning";
 interface Tab {
@@ -37,6 +37,10 @@ export interface PhoneNavBarProps {
   planningUrgent: boolean;
   /** Hvad tallet ved Planlægning betyder, til skærmlæsere. */
   planningLabel: string;
+  /** Er der noget nyt i menuen, som de andre knapper ikke viser? (lib/phoneMenuNews.ts) */
+  menuNews: boolean;
+  /** Hvad prikken på Menu betyder, til skærmlæsere. */
+  menuNewsLabel: string;
   menuOpen: boolean;
   onToggleMenu: () => void;
   onNavigate?: () => void;
@@ -57,10 +61,11 @@ function CountBadge({ count, label, urgent = false }: { count: number; label?: s
   );
 }
 
-export function PhoneNavBar({ unread, planningCount, planningUrgent, planningLabel, menuOpen, onToggleMenu, onNavigate }: PhoneNavBarProps) {
+export function PhoneNavBar({ unread, planningCount, planningUrgent, planningLabel, menuNews, menuNewsLabel, menuOpen, onToggleMenu, onNavigate }: PhoneNavBarProps) {
   const { t } = useTranslation("common");
   const location = useLocation();
   const counts: Record<Badge, number> = { unread, planning: planningCount };
+  const showNews = menuNews && !menuOpen;
   return (
     <div className="flex border-t border-cz-sidebar-border bg-cz-sidebar pb-[env(safe-area-inset-bottom)]">
       {PHONE_NAV_TABS.map(({ to, labelKey, Icon, badge }) => {
@@ -93,8 +98,13 @@ export function PhoneNavBar({ unread, planningCount, planningUrgent, planningLab
         aria-expanded={menuOpen}
         className={`${TAB} ${tone(menuOpen)}`}
       >
-        <MenuIcon size={20} aria-hidden="true" />
+        <span className="relative">
+          <MenuIcon size={20} aria-hidden="true" />
+          {/* Åben menu viser selv det nye ved punkterne, så prikken står kun på den lukkede. */}
+          {showNews && <span aria-hidden="true" data-menu-news="" className="absolute -right-1.5 -top-0.5 block h-2 w-2 rounded-full bg-cz-accent" />}
+        </span>
         <span className={LABEL}>{t("nav.item.menu")}</span>
+        {showNews && <span className="sr-only">{menuNewsLabel}</span>}
       </button>
     </div>
   );
@@ -117,6 +127,15 @@ function useEdgeToEdge() {
   }, []);
 }
 
+/** Flader, der først flyttes op over bundmenuen med denne navigation (sammenlign-bjælken), læser højden herfra. */
+function useNavClearance() {
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty(PHONE_NAV_CLEARANCE_VAR, `var(${MOBILE_NAV_OFFSET_VAR}, 0px)`);
+    return () => { style.removeProperty(PHONE_NAV_CLEARANCE_VAR); };
+  }, []);
+}
+
 /** Holder uret og batteriet læselige, når siden ruller under telefonens statuslinje. Højden er 0 uden statuslinje. */
 function StatusBarStrip() {
   return <div aria-hidden="true" data-phone-status-strip className="pointer-events-none fixed inset-x-0 top-0 z-nav h-[env(safe-area-inset-top)] bg-cz-body md:hidden" />;
@@ -128,6 +147,7 @@ export default function PhoneQuickNav(props: PhoneNavBarProps) {
   const navRef = useRef<HTMLElement>(null);
   useMobileNavOffset(navRef);
   useEdgeToEdge();
+  useNavClearance();
   return (
     <>
       <StatusBarStrip />

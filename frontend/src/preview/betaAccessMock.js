@@ -124,6 +124,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
   "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, on; ?xp=0 slukker)
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, on)
+  "phone_nav_9465", // #9465 telefonens navigation (off; ?phoneNav=1 taender den)
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
@@ -132,7 +133,6 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
   "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
-  "phone_nav_9465", // #9465 telefonens navigation (off; ?phoneNav=1 taender den)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
   "team_class_per_stage_9357", // #9357 Hjaelp: holdklassementet pr. etape (binaert, off)
   "season_transition_reminder_enabled", // #7250 Hjaelp: paamindelsen foer saesonskiftet (binaert, off)
@@ -262,6 +262,18 @@ function previewSentenceCaseEnabled() {
   }
 }
 
+// #9465: telefonens navigation er off som i prod; ?phoneNav=1 taender den paa preview (huskes).
+export function previewPhoneNavEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("phoneNav");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_phone_nav", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_phone_nav", "0");
+    return localStorage.getItem("cz_mock_phone_nav") === "1";
+  } catch {
+    return false;
+  }
+}
+
 // #7947 W1 v2: Program-ugen + Grupper-fanen er ON på preview (som i prod); ?trainingW1=0 slukker.
 // Huskes i localStorage.
 // #6923: ?playerIdeas=1 taender spillernes roadmap-idéer paa preview (huskes i localStorage).
@@ -298,18 +310,6 @@ export function previewShortcutsEnabled() {
     if (param === "1" || param === "on") localStorage.setItem("cz_mock_shortcuts", "1");
     if (param === "0" || param === "off") localStorage.setItem("cz_mock_shortcuts", "0");
     return localStorage.getItem("cz_mock_shortcuts") === "1";
-  } catch {
-    return false;
-  }
-}
-
-// #9465: telefonens navigation er off som i prod; ?phoneNav=1 taender den paa preview (huskes).
-export function previewPhoneNavEnabled() {
-  try {
-    const param = new URLSearchParams(window.location.search).get("phoneNav");
-    if (param === "1" || param === "on") localStorage.setItem("cz_mock_phone_nav", "1");
-    if (param === "0" || param === "off") localStorage.setItem("cz_mock_phone_nav", "0");
-    return localStorage.getItem("cz_mock_phone_nav") === "1";
   } catch {
     return false;
   }
@@ -394,6 +394,7 @@ function playerFlags() {
     if (key === "tactics_ready_7864" && stagePlanPreviewActive()) return [key, true];
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];
     if (key === "training_train_now_bonus") return [key, previewTrainNowBonusEnabled()];
+    if (key === "phone_nav_9465") return [key, previewPhoneNavEnabled()];
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
@@ -403,7 +404,6 @@ function playerFlags() {
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
-    if (key === "phone_nav_9465") return [key, previewPhoneNavEnabled()];
     // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.
     if (key === "development_xp_model") return [key, previewXpLinesActive()];
     if (TRAINING_PROD_ON_KEYS.includes(key)) return [key, true];

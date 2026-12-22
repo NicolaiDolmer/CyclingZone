@@ -164,6 +164,7 @@
   "a11y": {
     "openMenu": "Åbn menu",
     "navGroupHasNews": "Nyt i denne gruppe",
+    "menuHasNews": "Nyt i menuen",
     "openNotifications": "Indbakke",
     "removeFromComparison": "Fjern fra sammenligning",
     "saveNote": "Gem note",

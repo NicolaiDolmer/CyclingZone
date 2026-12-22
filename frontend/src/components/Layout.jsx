@@ -80,6 +80,7 @@ import { countUnreadMessages } from "../data/unreadMessages.ts"; // #9514
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
 import { DESKTOP_NAV_QUERY, PHONE_NAV_FLAG_KEY, isPhoneNavOn, readCachedPhoneNav, resolvePhoneNav, writeCachedPhoneNav } from "../lib/phoneNav.ts"; // #9465
+import { menuHasNews } from "../lib/phoneMenuNews.ts"; // #9465
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 // #6915/#9073: tastaturgenvejene hentes kun, når keyboard_shortcuts_6915 er tændt for spilleren.
 const ShortcutsLayer = lazyWithRetry(() => import("./shortcuts/ShortcutsLayer.tsx"));
@@ -1174,12 +1175,12 @@ export default function Layout({ viewerId } = {}) {
   const bottomItems = buildBottomItems(t, team);
   // #8816/#9153: gruppen med siden man står på; Konto og hjælp tæller med bag kontakten.
   const activeGroupKey = navGroups.find(g => g.items.some(i => pathMatchesNavItem(location, i)))?.key
-    ?? ((sentenceCaseOn || phoneNavOn) && bottomItems.some(i => pathMatchesNavItem(location, i)) ? ACCOUNT_GROUP_KEY : null);
+    ?? (sentenceCaseOn && bottomItems.some(i => pathMatchesNavItem(location, i)) ? ACCOUNT_GROUP_KEY : null);
   // #9153 (ejer 4/12): alle grupper er lukket ved indlæsning, ligesom i den gamle
   // menu, og gruppen foldes ud, når spilleren kommer ind i den. Den kan lukkes igen.
   useEffect(() => {
-    if (sentenceCaseOn || phoneNavOn) setOpenGroups(prev => openActiveGroup(prev, activeGroupKey));
-  }, [sentenceCaseOn, phoneNavOn, activeGroupKey]);
+    if (sentenceCaseOn) setOpenGroups(prev => openActiveGroup(prev, activeGroupKey));
+  }, [sentenceCaseOn, activeGroupKey]);
 
   const needsSetup = teamLoaded && !team?.manager_name;
   // #3811: ulæst-prik-flag pr. `to` — samme recipe som badgeCounts ovenfor.
@@ -1214,6 +1215,8 @@ export default function Layout({ viewerId } = {}) {
     planningCount: selectionReminder.tone === "none" ? 0 : selectionReminder.count,
     planningUrgent: selectionReminder.tone === "urgent",
     planningLabel: t(selectionReminder.tone === "urgent" ? "a11y.selectionReminderUrgent" : "a11y.selectionReminder"),
+    menuNews: menuHasNews(navGroups, bottomItems, badgeCounts, dotFlags),
+    menuNewsLabel: t("a11y.menuHasNews"),
   };
 
   return (

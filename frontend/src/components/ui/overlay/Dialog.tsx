@@ -112,7 +112,7 @@ function armTopWatcher() {
  * lukkeknappen, Escape og tryk på laget virker altid (modern-web-guidance:
  * tilbage-gestus er en progressiv forbedring).
  */
-export function CloseOnPlatformBack({ close }: { close: () => void }) {
+function CloseOnPlatformBack({ close }: { close: () => void }) {
   const closeRef = useRef(close);
   useEffect(() => {
     closeRef.current = close;

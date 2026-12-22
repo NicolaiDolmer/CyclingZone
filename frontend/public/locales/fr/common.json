@@ -164,6 +164,7 @@
   "a11y": {
     "openMenu": "Ouvrir le menu",
     "navGroupHasNews": "Du nouveau dans ce groupe",
+    "menuHasNews": "Du nouveau dans le menu",
     "openNotifications": "Boîte de réception",
     "removeFromComparison": "Retirer de la comparaison",
     "saveNote": "Enregistrer la note",

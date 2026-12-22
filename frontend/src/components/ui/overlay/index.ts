@@ -7,7 +7,7 @@ export { Menu, MenuItem, MenuSection, MenuSeparator, MenuTrigger } from "./Menu.
 export type { MenuItemProps, MenuTriggerProps } from "./Menu.tsx";
 export { default as Popover } from "./Popover.tsx";
 export type { PopoverProps } from "./Popover.tsx";
-export { CloseOnPlatformBack, Dialog, Sheet } from "./Dialog.tsx";
+export { Dialog, Sheet } from "./Dialog.tsx";
 export type { DialogProps } from "./Dialog.tsx";
 export { default as Tooltip } from "./Tooltip.tsx";
 export type { TooltipProps } from "./Tooltip.tsx";

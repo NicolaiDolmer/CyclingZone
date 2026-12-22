@@ -168,8 +168,6 @@ export const STAGE_FLAGS = Object.freeze([
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
   { key: "keyboard_shortcuts_6915", area: "squad", label: "Design: tastaturgenveje (? oversigt, / søgning, G + bogstav)" },
-  // #9465: telefonens navigation, trin 1 (fem knapper, menu nedefra, ingen topbjælke). Kun visning, seedet off.
-  { key: "phone_nav_9465", area: "squad", label: "Design: telefonens navigation (fem knapper, menu nedefra)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.
@@ -272,6 +270,8 @@ export const STAGE_FLAGS = Object.freeze([
   // #6853/#5764: pensioneret, koden læser den ikke (visningen er permanent). Rækken
   // bliver kun for patch notes-mærket.
   { key: "potential_single_number", area: "squad", label: "Udvikling 2.0 — potentiale: bedste rolle + typeboks (visning)" },
+  // #9465: telefonens navigation, trin 1 (fem knapper, menu nedefra, ingen topbjælke). Kun visning, seedet off.
+  { key: "phone_nav_9465", area: "squad", label: "Design: telefonens navigation (fem knapper, menu nedefra)" },
   // #7684: én prognose-kilde (potentialEstimateRead.js). Seedet off; rent visning. Ejer-only flip.
   { key: "potential_estimate_display", area: "squad", label: "Udvikling 2.0 — potentiale: ét skønnet tal fra én kilde" },
   // #6950 (Udvikling 2.0): Udviklingsscore B i motoren (developmentScoreWiring.js) og
@@ -384,6 +384,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // naar de er taendt for spilleren.
   "development_v2_aging_enabled",
   "potential_single_number",
+  // #9465: Layout vaelger telefonens nye navigation paa dette flag (kun visning; beta = beta-testerne).
+  "phone_nav_9465",
   // #7684: skønnets flader og Hjaelp skifter paa dette flag (byggetrin 6).
   "potential_estimate_display",
   // #7824: navnecellen, rytterprofilen og Hjaelp viser mestertroejerne paa dette flag.
@@ -461,8 +463,6 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   ...TABLE_FLAG_KEYS,
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).
   "keyboard_shortcuts_6915",
-  // #9465: Layout vaelger telefonens nye navigation paa dette flag (kun visning; beta = beta-testerne).
-  "phone_nav_9465",
   // #3854: patch-noten 7.597 laeser spejderkapacitetens kontakt herfra (binaert som motoren: "beta" = slukket).
   "scout_per_staff_3854",
   // #9357: Hjaelp skifter forklaringen af holdklassementet paa denne kontakt (binaert som motoren: "beta" = slukket).

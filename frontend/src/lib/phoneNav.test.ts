@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   PHONE_NAV_CACHE_KEY,
   PHONE_NAV_FLAG_KEY,
+  PHONE_NAV_ROUTES,
   isPhoneNavOn,
   readCachedPhoneNav,
   resolvePhoneNav,
@@ -87,7 +88,7 @@ test("menuen med React Aria hentes dovent og får computerens grupper urørt", (
   const bar = read("frontend", "src", "components", "navigation", "PhoneQuickNav.tsx");
   assert.doesNotMatch(bar, /react-aria-components|ui\/overlay/);
   const routes = [...bar.matchAll(/^\s+\{ to: "([^"]+)"/gm)].map((m) => m[1]);
-  assert.deepEqual(routes, ["/dashboard", "/notifications", "/team", "/planning"]);
+  assert.deepEqual(routes, [...PHONE_NAV_ROUTES], "prikken på Menu regner ud fra de samme sider");
 });
 
 test("flader, der står fast i toppen, går fri af telefonens statuslinje", () => {

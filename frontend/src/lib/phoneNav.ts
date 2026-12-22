@@ -43,6 +43,17 @@ export function resolvePhoneNav(stages: Record<string, string> | null | undefine
   return isPhoneNavOn(stages[PHONE_NAV_FLAG_KEY]);
 }
 
+/** Siderne på de fire første knapper i bunden. Den femte er Menu. */
+export const PHONE_NAV_ROUTES = ["/dashboard", "/notifications", "/team", "/planning"] as const;
+
+/** Ejer 22/12: menuen åbner med Klubhus og Marked foldet ud, plus den gruppe man er i. */
+export function groupsOpenAtStart(activeKey: string | null | undefined): Record<string, boolean> {
+  return { klubhus: true, marked: true, ...(activeKey ? { [activeKey]: true } : {}) };
+}
+
+/** Bundmenuens højde til flader, der kun flytter sig, mens den nye navigation er tændt. */
+export const PHONE_NAV_CLEARANCE_VAR = "--cz-phone-nav-clearance";
+
 /** Fra denne bredde bruges computerens menu. Samme mål som Tailwinds `md`, i rem, så CSS og JS altid er enige. */
 export const DESKTOP_NAV_QUERY = "(min-width: 48rem)";
 
