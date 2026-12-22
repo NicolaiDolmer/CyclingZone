@@ -1,0 +1,162 @@
+// #8875: the auction pause during a season change, on the real migrations (PGlite). The change's
+// own claim and opening functions (#9302) are the real ones; teams, riders and money are made up.
+// Waiting between two connections is tested on PostgreSQL 17, PGlite has only one.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { SCHEMA } from "./__fixtures__/auctionNoFall9390Db.js";
+
+const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
+const S6 = id(906), S7 = id(907), TOKEN = id(501), OTHER_TOKEN = id(502), TEAM = id(1);
+const file = (name) => readFile(new URL(`../../database/${name}`, import.meta.url), "utf8");
+// Far ahead of any real clock, so the wall clock never decides a result. 26/12 2099 is a Saturday.
+const START = "2099-12-26T16:00:00Z", OPENED = "2099-12-26T16:20:00Z";
+const PAUSED = /auctions_paused_season_change/;
+
+async function setup(t, { on = true } = {}) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(SCHEMA);
+  await db.exec(`ALTER TABLE seasons ADD COLUMN start_date date, ADD COLUMN end_date date;
+    CREATE TABLE season_end_claims(season_id uuid PRIMARY KEY, claimed_at timestamptz NOT NULL);
+    CREATE TABLE training_date_work(season_id uuid); CREATE TABLE training_train_now_locks(season_id uuid);
+    CREATE TABLE training_rider_ticks(season_id uuid); CREATE TABLE rider_condition(rider_id uuid);
+    CREATE TABLE training_plans(team_id uuid, rider_id uuid, season_id uuid, focus text, intensity text, PRIMARY KEY(team_id,rider_id,season_id));
+    CREATE TABLE races(id uuid, season_id uuid, league_division_id integer);
+    CREATE TABLE race_stage_schedule(race_id uuid, scheduled_at timestamptz);
+    CREATE TABLE sale_escrows(status text);
+    ALTER TABLE teams ADD COLUMN is_test_account boolean DEFAULT false, ADD COLUMN league_division_id integer;
+    CREATE FUNCTION apply_global_rank_season_rollover(uuid) RETURNS text LANGUAGE sql AS $$ SELECT 'applied' $$;`);
+  // Reads the config table the way prod has it.
+  await db.exec((await file("2026-05-02-auction-timing-config.sql")).replace(/^(ALTER TABLE .* ENABLE ROW|CREATE POLICY)[^;]*;/gm, ""));
+  await db.exec("UPDATE auction_timing_config SET weekday_open_hour=8, weekday_close_hour=24, weekend_open_hour=8, weekend_close_hour=24");
+  await db.exec(await file("2026-12-08-9302-season-cutover.sql"));
+  await db.exec(await file("2026-12-08-9302-season-resume.sql"));
+  const migration = await file("2026-12-23-8875-auctions-across-season-change.sql");
+  await db.exec(migration);
+  await db.exec(migration); // idempotent
+  if (on) await db.exec(`INSERT INTO app_config VALUES('auctions_cross_season_8875','"on"')`);
+  await db.exec(`INSERT INTO seasons(id,number,status,start_date) VALUES('${S6}',6,'active','2099-11-29'),('${S7}',7,'upcoming','2099-12-27');
+    INSERT INTO teams(id,balance) VALUES('${TEAM}',1000000);`);
+  return db;
+}
+
+let next = 100;
+async function auction(db, end, status = "active") {
+  const auctionId = id(next++);
+  await db.query("INSERT INTO auctions(id,rider_id,status,calculated_end) VALUES($1,$2,$3,$4)", [auctionId, id(next++), status, end]);
+  return auctionId;
+}
+const one = async (db, sql, args) => Object.values((await db.query(sql, args)).rows[0])[0];
+const claim = (db, token = TOKEN, at = START) => one(db, "SELECT claim_season_cutover($1,$2,$3,$4)", [S6, S7, token, at]);
+const begin = (db, auctionId, token = TOKEN) => one(db, "SELECT begin_auction_settlement_8875($1,$2)", [auctionId, token]);
+const end = (db, auctionId, failed, token = TOKEN) => db.query("SELECT end_auction_settlement_8875($1,$2,$3)", [auctionId, token, failed]);
+const endOf = async (db, auctionId) => (await one(db, "SELECT calculated_end FROM auctions WHERE id=$1", [auctionId])).toISOString();
+const bid = (db, auctionId) => db.query("INSERT INTO auction_bids(auction_id,team_id,amount) VALUES($1,$2,10)", [auctionId, TEAM]);
+const autobid = (db, auctionId, max = 20) => db.query(`INSERT INTO auction_proxy_bids(auction_id,team_id,max_amount) VALUES($1,$2,$3)
+  ON CONFLICT (auction_id,team_id) DO UPDATE SET max_amount=EXCLUDED.max_amount`, [auctionId, TEAM, max]);
+async function open(db, at = OPENED) {
+  await db.query(`UPDATE season_cutover_readiness SET season_end_completed_at=$1, fatigue_reset_at=$1, injury_reset_at=$1,
+    form_reset_at=$1, start_completed_at=$1`, [START]);
+  return one(db, "SELECT publish_ready_season_cutover($1,$2,$3)", [S6, S7, at]);
+}
+
+test("#8875: bid, autobid and new auction are refused from the claim until the season is open", async (t) => {
+  const db = await setup(t);
+  const running = await auction(db, "2099-12-27T12:00:00Z");
+  await bid(db, running);
+  await autobid(db, running);
+  assert.equal((await claim(db)).status, "claimed");
+  assert.equal(await one(db, "SELECT auctions_paused_8875()"), true);
+  await assert.rejects(bid(db, running), PAUSED);
+  await assert.rejects(autobid(db, running, 30), PAUSED);
+  await assert.rejects(auction(db, "2099-12-27T12:00:00Z"), PAUSED);
+  assert.equal(await one(db, "SELECT max_amount::int FROM auction_proxy_bids"), 20, "the old autobid still counts");
+  assert.equal((await open(db)).status, "published");
+  await bid(db, running);
+  await autobid(db, running, 30);
+  await auction(db, "2099-12-27T12:00:00Z");
+});
+
+test("#8875: only auctions that ended in the pause, or right after it, get 10 minutes, once", async (t) => {
+  const db = await setup(t);
+  const inPause = await auction(db, "2099-12-26T16:05:00Z", "extended");
+  const justAfter = await auction(db, "2099-12-26T16:24:00Z");
+  const later = await auction(db, "2099-12-26T19:00:00Z");
+  const closed = await auction(db, "2099-12-26T15:00:00Z", "completed");
+  await claim(db);
+  assert.equal(await endOf(db, inPause), "2099-12-26T16:05:00.000Z", "nothing moves before the opening");
+  await open(db);
+  assert.equal(await endOf(db, inPause), "2099-12-26T16:30:00.000Z");
+  assert.equal(await endOf(db, justAfter), "2099-12-26T16:30:00.000Z");
+  assert.equal(await endOf(db, later), "2099-12-26T19:00:00.000Z");
+  assert.equal(await endOf(db, closed), "2099-12-26T15:00:00.000Z");
+  assert.equal(await one(db, "SELECT moved_auctions FROM season_auction_pauses_8875"), 2);
+  assert.equal((await open(db, "2099-12-26T18:00:00Z")).status, "already_published");
+  assert.equal(await endOf(db, inPause), "2099-12-26T16:30:00.000Z", "a repeated opening moves nothing");
+});
+
+test("#8875: a crashed worker leaves the pause standing, and the change resumes in the same pause", async (t) => {
+  const db = await setup(t);
+  const running = await auction(db, "2099-12-26T16:05:00Z");
+  await claim(db);
+  // The switch is turned off while the change is down: the pause belongs to the change, not the switch.
+  await db.exec("DELETE FROM app_config WHERE key='auctions_cross_season_8875'");
+  await assert.rejects(bid(db, running), PAUSED);
+  assert.equal(await begin(db, running), "paused");
+  assert.equal((await claim(db, OTHER_TOKEN, "2099-12-26T17:00:00Z")).status, "claimed");
+  assert.equal(await one(db, "SELECT count(*)::int FROM season_auction_pauses_8875"), 1);
+  await open(db, "2099-12-26T17:10:00Z");
+  assert.equal(await endOf(db, running), "2099-12-26T17:20:00.000Z");
+});
+
+test("#8875: the change waits for a settlement that has begun, also one that failed half-way", async (t) => {
+  const db = await setup(t);
+  const running = await auction(db, "2099-12-26T15:59:00Z");
+  const waits = /Season cutover is waiting for auction settlement/;
+  assert.equal(await begin(db, running), "claimed");
+  assert.equal(await begin(db, running, OTHER_TOKEN), "busy");
+  await assert.rejects(claim(db), waits);
+  assert.equal(await one(db, "SELECT count(*)::int FROM season_end_claims"), 0, "a refused claim leaves nothing behind");
+  await bid(db, running); // and no pause
+  await end(db, running, true);
+  await assert.rejects(claim(db), waits);
+  assert.equal(await begin(db, running, OTHER_TOKEN), "claimed", "the next run takes it over at once");
+  await end(db, running, false); // the dead run's token releases nothing
+  assert.equal(await one(db, "SELECT count_open_auction_settlements_8875()"), 1);
+  await db.query("UPDATE auctions SET status='completed' WHERE id=$1", [running]);
+  await end(db, running, false, OTHER_TOKEN);
+  assert.equal(await begin(db, running), "closed");
+  assert.equal((await claim(db)).status, "claimed");
+  assert.equal(await begin(db, running), "paused");
+});
+
+test("#8875: after closing time the new end is 10 minutes into the next opening", async (t) => {
+  const db = await setup(t);
+  const at = async (opened) => (await one(db, "SELECT auction_end_after_pause_8875($1)", [opened])).toISOString();
+  assert.equal(await at("2099-12-26T22:45:00Z"), "2099-12-26T22:55:00.000Z");
+  assert.equal(await at("2099-12-26T22:50:00Z"), "2099-12-27T07:10:00.000Z", "an end exactly at closing time is outside");
+  assert.equal(await at("2099-12-27T01:00:00Z"), "2099-12-27T07:10:00.000Z", "02:00 at night");
+  await db.exec("DELETE FROM auction_timing_config");
+  assert.equal(await at("2099-12-26T22:30:00Z"), "2099-12-27T07:10:00.000Z", "default hours: weekend closes 23");
+  assert.equal(await at("2099-12-28T08:00:00Z"), "2099-12-28T15:10:00.000Z", "default hours: Monday opens 16");
+});
+
+test("#8875: switch off, the change and the auctions behave exactly as today", async (t) => {
+  const db = await setup(t, { on: false });
+  const running = await auction(db, "2099-12-26T16:05:00Z");
+  assert.equal(await begin(db, running), "off");
+  await claim(db);
+  await bid(db, running);
+  await autobid(db, running);
+  await auction(db, "2099-12-27T12:00:00Z");
+  // Turned on in the middle of a change: no pause starts, and none ends.
+  await db.exec(`INSERT INTO app_config VALUES('auctions_cross_season_8875','"on"')`);
+  await bid(db, running);
+  await open(db);
+  assert.equal(await endOf(db, running), "2099-12-26T16:05:00.000Z");
+  for (const table of ["season_auction_pauses_8875", "auction_settlement_marks_8875"]) {
+    assert.equal(await one(db, `SELECT count(*)::int FROM ${table}`), 0);
+  }
+});
