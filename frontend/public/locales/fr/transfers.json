@@ -1,4 +1,5 @@
 {
+  "archiveCount": "{count, plural, one {# offre} other {# offres}}",
   "page": {
     "title": "Transferts",
     "subtitle": "Négocie directement avec les autres managers",

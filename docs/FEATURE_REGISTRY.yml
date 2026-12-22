@@ -862,6 +862,18 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
+  - id: titles-tabcounts-9447
+    area: squad
+    title_en: Menu titles and tab counts
+    title_da: Sidetitler og fanetal
+    state: building
+    flag: titles_tabcounts_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Kun visning. Rest i PR."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: keyboard-shortcuts-6915
     area: squad
     title_en: Keyboard shortcuts

@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-188 poster: live 152 · beta 1 · dormant 7 · building 18 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+189 poster: live 152 · beta 1 · dormant 7 · building 19 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -52,6 +52,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[RIDER_GENERATION](RIDER_GENERATION.md)|#8696|2026-11-25|Ejer 25/11: #5327 indgår i #8696 (fødsel fra egne priors). Eksisterende ryttere ændres ikke.|
 |Shared table (`table-foundation-9329`)|building|`table_rider_database_9329`|-|#9329|2026-12-17|Ni kontakter, table_<id>_9329 (tableRegistry.js)|
 |Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Seedes off efter merge. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen. Ejeren flipper.|
+|Menu titles and tab counts (`titles-tabcounts-9447`)|building|`titles_tabcounts_9447`|-|#9447|2026-12-22|Kun visning. Rest i PR.|
 
 ## training
 

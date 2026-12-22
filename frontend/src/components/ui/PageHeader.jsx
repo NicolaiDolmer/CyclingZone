@@ -2,6 +2,13 @@
 // Erstatter de 9 håndrullede header-varianter fra design-audit'en.
 // Action-cluster-kontrakt: maks én Select (sm) + én primær Button (sm) — intet andet.
 // På mobil wrapper clusteret under titel-blokken (flex-wrap).
+//
+// #9447: bag titles_tabcounts_9447 er titlen menuens ord for siden; et holdnavn eller
+// sæsonnummer, der stod som titel, flytter til undertitlen. Slukket = uændret.
+import { isValidElement } from "react";
+import { useMenuHeading } from "../../lib/useTitlesTabCounts.ts";
+import Skeleton from "./Skeleton.jsx";
+
 /**
  * @param {{
  *   title: import("react").ReactNode,
@@ -13,7 +20,17 @@
  *   [key: string]: any,
  * }} props
  */
-export default function PageHeader({ title, subtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ...rest }) {
+export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ...rest }) {
+  const menu = useMenuHeading();
+  let title = pageTitle;
+  let subtitle = pageSubtitle;
+  if (menu) {
+    title = menu.title;
+    const isPlaceholder = isValidElement(pageTitle) && pageTitle.type === Skeleton;
+    if (menu.keepTitle && pageTitle && pageTitle !== menu.title && !isPlaceholder) {
+      subtitle = pageSubtitle ? <>{pageTitle} · {pageSubtitle}</> : pageTitle;
+    }
+  }
   // Spor 9: the action sits in the title's own row (top right corner) and the row
   // keeps its height with or without an action, so content below never moves.
   if (actionsInTitleRow) return (
