@@ -771,8 +771,12 @@ test("backend run-tests restarts under one slot and forwards Node test filters a
   mkdirSync(join(backend, "scripts"), { recursive: true });
   mkdirSync(join(backend, "lib"));
   copyLockFiles(join(fixture, "scripts"));
-  for (const name of ["run-tests.js", "run-tests-args.mjs"]) {
-    writeFileSync(join(backend, "scripts", name), readFileSync(new URL(`../backend/scripts/${name}`, import.meta.url)));
+  mkdirSync(join(fixture, "scripts/ci"), { recursive: true });
+  for (const name of [
+    "backend/scripts/run-tests.js", "backend/scripts/run-tests-args.mjs", "backend/scripts/affected-tests.mjs",
+    "scripts/ci/backend-test-assign.mjs",
+  ]) {
+    writeFileSync(join(fixture, name), readFileSync(new URL(`../${name}`, import.meta.url)));
   }
   writeFileSync(join(backend, "package.json"), '{"type":"module"}');
   writeFileSync(join(backend, "test-setup.js"), "");
