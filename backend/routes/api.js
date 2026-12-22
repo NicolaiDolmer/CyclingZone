@@ -12,6 +12,7 @@
 import { resolveBoardIdentityRiderSelect } from "../lib/boardProfileAbilities9545.js";
 import { advanceSeasonCutover } from "../lib/seasonTransition.js";
 import { countPendingRaceResults } from "../lib/seasonTransitionReadiness.js";
+import { withAgingFalls } from "../lib/gradualAging8531.ts"; // #8531
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
 import { calendarSeedForSeason, s7CalendarRulesApply } from "../lib/calendarTierCaps.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
@@ -297,6 +298,7 @@ import { createTrainNowRouter } from "./trainNow.js"; // #4847
 import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { createMidnightSaveGuard } from "../lib/trainingMidnightSaveGuard.js"; // #9435
 import { trainingDayOpensAtHour } from "../lib/trainingMidnight.js"; // #9435
+import { loadTodaysTrainingSeasonIds } from "../lib/trainingCutoverState9704.ts"; // #9704
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
@@ -1729,9 +1731,10 @@ router.get("/riders/:id/development", requireAuth, async (req, res) => {
     const [stage,isBetaTester] = await Promise.all([
       readFlagStage(supabase, TRAINING_DAILY_RECEIPT_FLAG_KEY), isViewerBetaTester(req),
     ]);
-    res.json(await loadDevelopmentReceiptHistory(supabase, req.params.id, {
+    const history = await loadDevelopmentReceiptHistory(supabase, req.params.id, {
       dailyReceiptEnabled:evaluateFlagStage(stage,{isBetaTester}),
-    }));
+    });
+    res.json(await withAgingFalls(supabase, req.params.id, history)); // #8531: kun fald, der er sket
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -3332,7 +3335,15 @@ router.get("/training/me", requireAuth, async (req, res) => {
       new Date(Date.now() - TRAINING_SCORE_VIEW.windowDays * 86_400_000),
     );
     // #6490 trin b2: med kontakten tændt kommer rytterne fra kvitteringerne (samme rækker og kolonner).
-    const historyFromTicks = activeSeasonId ? await isTrainingHistoryFromTicksEnabled(supabase) : false;
+    // #9704: on the day the season cutover opens a new season, today's receipts are on the season it left.
+    const [historyFromTicks, todaysSeasonIds] = activeSeasonId ? await Promise.all([
+      isTrainingHistoryFromTicksEnabled(supabase),
+      loadTodaysTrainingSeasonIds({ supabase, activeSeasonId, now: new Date() }).catch((err) => {
+        // best-effort: the page still loads with the active season's receipts, as before #9704.
+        captureException(err);
+        return [activeSeasonId];
+      }),
+    ]) : [false, []];
     const [
       todayRunResult, conditionResult, progressResult, weekPlanResult, racingToday, scoreResult, fatigueStreaks, trainingXp,
     ] = await Promise.all([
@@ -3344,7 +3355,7 @@ router.get("/training/me", requireAuth, async (req, res) => {
             .select("id, season_id, squad, game_day, executed_by, bonus_applied, report, tick_date, created_at")
             .eq("team_id", teamId)
             .eq("tick_date", todayDate)
-            .or(`season_id.eq.${activeSeasonId},season_id.is.null`)
+            .or([...todaysSeasonIds.map(id => `season_id.eq.${id}`), "season_id.is.null"].join())
             .order("created_at", { ascending: false })
             .order("id", { ascending: true })).then(data => ({ data }))
         : Promise.resolve({ data: [] }),

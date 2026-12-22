@@ -21,7 +21,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [source, target] = process.argv.slice(2);
   const git = (directory, ...args) => {
     const { status, stdout } = spawnSync('git', ['-C', directory, ...args], { encoding: 'utf8' });
-    if (status !== 0) throw new Error(`git ${args[0]} failed`);
+    if (status !== 0) throw new Error(`git ${args.find((arg, i) => !arg.startsWith('-') && args[i - 1] !== '-c')} failed`);
     return stdout.trim();
   };
   try {
@@ -32,7 +32,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const isSha = /^[0-9a-f]{40}$/.test(ref);
       const sha = git(source, 'rev-parse', '--verify', `${isSha ? ref : `refs/remotes/origin/${ref}`}^{commit}`);
       if (!git(source, 'branch', '--remotes', '--contains', sha)) throw new Error('commit is not on a branch in this repository');
-      git(target, '-c', 'user.name=season-rehearsal', '-c', 'user.email=season-rehearsal@example.invalid', 'merge', '--no-edit', '--no-ff', sha);
+      const as = ['-c', 'user.name=season-rehearsal', '-c', 'user.email=season-rehearsal@example.invalid'];
+      try {
+        git(target, ...as, 'merge', '--no-edit', '--no-ff', sha);
+      } catch (error) {
+        // Test files are never run in the rehearsal, so two branches that changed the same one do
+        // not stop it: the version already there stays. Any other conflict does stop it.
+        const conflicts = git(target, 'diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
+        if (!conflicts.length || conflicts.some((file) => !/\.test\.[cm]?[jt]sx?$/.test(file))) throw error;
+        git(target, 'checkout', '--ours', '--', ...conflicts);
+        git(target, 'add', '--', ...conflicts);
+        git(target, ...as, 'commit', '--no-edit');
+        console.log(`! ${conflicts.length} test file(s) in conflict, not used here`);
+      }
       console.log(`+ ${sha}`);
     }
     console.log(`= tree ${git(target, 'rev-parse', 'HEAD^{tree}')}`);
