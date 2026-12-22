@@ -9,6 +9,8 @@ export { default as Popover } from "./Popover.tsx";
 export type { PopoverProps } from "./Popover.tsx";
 export { Dialog, Sheet } from "./Dialog.tsx";
 export type { DialogProps } from "./Dialog.tsx";
+export { BottomSheet } from "./Sheet.tsx";
+export type { BottomSheetProps } from "./Sheet.tsx";
 export { default as Tooltip } from "./Tooltip.tsx";
 export type { TooltipProps } from "./Tooltip.tsx";
 export { default as Kbd } from "./Kbd.tsx";
