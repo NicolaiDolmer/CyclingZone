@@ -35,7 +35,8 @@ export function swipeSide(start: Point, end: Point): "prev" | "next" | null {
 
 /** Lukker panelet, når fingeren slipper efter `dy` pixels ned med farten `speed` (pixels pr. ms)? */
 export function releaseCloses(dy: number, speed: number, panelHeight: number): boolean {
-  if (dy <= SWIPE) return false;
+  // På vej op igen: spilleren har fortrudt, uanset hvor langt nede panelet er.
+  if (dy <= SWIPE || speed <= -FLICK_SPEED / 2) return false;
   return dy >= panelHeight * PULL_SHARE || speed >= FLICK_SPEED;
 }
 
@@ -65,8 +66,8 @@ export interface BottomSheetProps {
 
 interface Mover {
   slide: (to: "away" | "rest") => void;
-  /** Panelets fart nedad lige nu, i pixels pr. ms. */
-  speed: () => number;
+  /** Panelets fart nedad lige nu, i pixels pr. ms. null, når panelet ikke har flyttet sig under trækket. */
+  speed: () => number | null;
   stop: () => void;
 }
 
@@ -78,7 +79,7 @@ interface Mover {
  * Af samme grund står panelet på plads med det samme ved åbning, som før: et tryk midt i en glidende
  * åbning ville stoppe rulningen, og så faldt panelet ned og lukkede sig selv.
  */
-function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
+export function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
   const deadline = performance.now() + ARRIVE_MAX;
   let entered = false;
   let frame = 0;
@@ -86,6 +87,7 @@ function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
   let loose = false;
   let gliding = 0;
   const snap = scroller.style.scrollSnapType;
+  let moved = false;
   let trail: { top: number; at: number }[] = [];
   const rest = () => scroller.scrollHeight - scroller.clientHeight;
   const atRest = () => scroller.scrollTop >= rest() - 1;
@@ -117,9 +119,15 @@ function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
     if (!loose && !atRest()) scroller.scrollTo({ top: rest(), behavior: "instant" });
     else if (loose && !touching && !gliding && atRest()) letGo();
   };
+  const onScroll = () => {
+    moved = true;
+    hold();
+  };
   const onTouch = (e: globalThis.TouchEvent) => {
     touching = e.touches.length > 0;
     if (touching) {
+      moved = false;
+      trail = [];
       letGo();
       loose = true;
     } else hold();
@@ -136,7 +144,7 @@ function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
   };
   const touchEvents = ["touchstart", "touchend", "touchcancel"] as const;
   for (const name of touchEvents) overlay.addEventListener(name, onTouch, { passive: true });
-  scroller.addEventListener("scroll", hold, { passive: true });
+  scroller.addEventListener("scroll", onScroll, { passive: true });
   arrive();
   return {
     slide(to) {
@@ -147,15 +155,16 @@ function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
       glide(to);
     },
     speed() {
-      const first = trail[0];
-      const ms = first ? performance.now() - first.at : 0;
-      return ms > 0 && ms < SPEED_WINDOW * 2 ? (first.top - scroller.scrollTop) / ms : 0;
+      if (!moved) return null;
+      const now = performance.now();
+      const first = trail.find((p) => now - p.at < SPEED_WINDOW);
+      return first && now > first.at ? (first.top - scroller.scrollTop) / (now - first.at) : 0;
     },
     stop() {
       window.cancelAnimationFrame(frame);
       window.cancelAnimationFrame(gliding);
       for (const name of touchEvents) overlay.removeEventListener(name, onTouch);
-      scroller.removeEventListener("scroll", hold);
+      scroller.removeEventListener("scroll", onScroll);
     },
   };
 }
@@ -212,10 +221,13 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
   };
 
   // React Aria hører kun Escape, når fokus er i panelet. Lige efter åbning, eller når det fokuserede felt
-  // er forsvundet, er det ikke; Escape skal lukke alligevel. Et lag ovenpå styrer sin egen Escape.
+  // er forsvundet, er det ikke; Escape skal lukke alligevel. Et lag ovenpå styrer sin egen Escape, og React Aria gør
+  // de paneler, der ligger under et andet, inaktive: kun det øverste må lukke.
   const onStrayEscape = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     if (document.activeElement?.closest("[data-rac]") || document.querySelector(`[${TOP_LAYER}] [role=dialog]`)) return;
+    if (overlay.current?.closest("[inert], [aria-hidden=true]")) return;
+    e.preventDefault();
     requestClose();
   });
   useEffect(() => {
@@ -240,7 +252,7 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
     // Browseren ville selv fortsætte i fingerens retning og lukke efter et kort, roligt træk. Slippet
     // afgøres her, så det er ens hver gang. Er panelet gledet ud af syne, kalder React Aria onOpenChange.
     const dy = p.clientY - start.y;
-    const speed = Math.max(dy / Math.max(e.timeStamp - start.at, 1), mover.current?.speed() ?? 0);
+    const speed = mover.current?.speed() ?? dy / Math.max(e.timeStamp - start.at, 1);
     mover.current?.slide(!side && releaseCloses(dy, speed, panelHeight) ? "away" : "rest");
   };
 
