@@ -1,4 +1,6 @@
 {
+  "version": "7.684",
+  "date": "2026-12-22",
   "changes": [
     {
       "category": "fixed",
@@ -13,7 +15,9 @@
         "title": "Sidste sæsons bonus forsvinder fra Bestyrelseslokalet",
         "body": "En bonus fra bestyrelsen, som du tog imod i sidste sæson, kunne blive stående i Bestyrelseslokalet efter sæsonskiftet. Nu ser du kun bonussen for denne sæson."
       },
-      "refs": [9047]
+      "refs": [
+        9047
+      ]
     }
   ]
 }
