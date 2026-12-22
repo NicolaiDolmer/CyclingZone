@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Riders you sign train with your team right away",
+        "body": "In divisions that opened during the season, a rider signed from another division could miss training, and the team's training day was not finished. Signed riders now train like everyone else, and the missed days from December 20 are added."
+      },
+      "da": {
+        "title": "Ryttere, du køber, træner med holdet med det samme",
+        "body": "I divisioner, der åbnede midt i sæsonen, kunne en rytter købt fra en anden division gå glip af træning, og holdets træningsdag blev ikke gjort færdig. Nu træner købte ryttere som alle andre, og de manglende dage fra den 20. december bliver givet."
+      },
+      "refs": [
+        9700
+      ]
+    }
+  ]
+}

@@ -130,7 +130,8 @@ before(async () => {
     const sql = await readFile(new URL(`../../database/${MIGRATION}`, import.meta.url), "utf8");
     await execute(sql);
     await execute(sql);
-    const overflow = await readFile(new URL("../../database/2026-12-08-9307-smart-signup-z-overflow.sql", import.meta.url), "utf8");
+    const overflow = await readFile(new URL("../../database/2026-12-08-9307-smart-signup-z-overflow.sql", import.meta.url), "utf8")
+      + await readFile(new URL("../../database/2026-12-22-9700-extra-pool-race-day-axis.sql", import.meta.url), "utf8");
     await execute(overflow);
     await execute(overflow);
   }
@@ -409,7 +410,7 @@ test("team profile creates and reuses an overflow pool through the real JS prepa
     JOIN race_stage_profiles p ON p.race_id = s.race_id AND p.stage_number = s.stage_number
     WHERE r.league_division_id = $1 AND r.season_id = $2
   `, [poolId, seasonId]);
-  assert.deepEqual(calendar, [{ name: "Fixture calendar classic", game_day: 0, profile_type: "flat", same_time: true }]);
+  assert.deepEqual(calendar, [{ name: "Fixture calendar classic", game_day: 1, profile_type: "flat", same_time: true }]);
 
   const retry = await upsertOwnTeamProfile(profile);
   assert.equal(retry.created, false);
@@ -591,9 +592,9 @@ test("P2: callers share one extra pool when no ordinary AI can leave", { skip: b
     seasonId,
     horizon: { from: "2026-12-09T00:00:00.000Z", lastStageAt: when, remainingRaceDays: 1 },
     races: [{
-      race: { id: raceId, pool_race_id: randomUUID(), name: "Fixture race", stages: 1, scheduled_for: when, game_day_start: 0 },
+      race: { id: raceId, pool_race_id: randomUUID(), name: "Fixture race", stages: 1, scheduled_for: when, game_day_start: 5 },
       profiles: [{ race_id: raceId, stage_number: 1, profile_type: "flat", generator_version: 1 }],
-      schedule: [{ race_id: raceId, stage_number: 1, game_day: 0, scheduled_at: when }],
+      schedule: [{ race_id: raceId, stage_number: 1, game_day: 5, scheduled_at: when }],
     }],
     aiTeams: Array.from({ length: POOL_SIZE - 1 }, (_, index) => ({
       id: randomUUID(), name: `Extra AI ${index}`, balance: 100,
@@ -606,17 +607,23 @@ test("P2: callers share one extra pool when no ordinary AI can leave", { skip: b
       }),
     })),
   };
+  // #9700: a pool that counts from 0 again is refused, and nothing of it is left behind.
+  const [entry] = overflow.races;
+  await assert.rejects(() => requestOverflow(db, "Counted from zero", randomUUID(), { ...overflow, races: [{
+    ...entry, race: { ...entry.race, game_day_start: 0 }, schedule: entry.schedule.map(stage => ({ ...stage, game_day: 0 })),
+  }] }), /Extra-pool calendar changed the remaining race days/);
+  assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE]);
   const receipts = await parallel(20, (client, index) => requestOverflow(client, `Shared overflow ${index}`, randomUUID(), overflow));
   assert.ok(receipts.every(result => result.status === "placed" && result.created));
   assert.equal(receipts.filter(result => result.overflow_created).length, 1);
   assert.equal(new Set(receipts.map(result => result.team.league_division_id)).size, 1);
   assert.deepEqual(await poolCounts(), [POOL_SIZE, POOL_SIZE, POOL_SIZE]);
   const { rows: created } = await db.query(`
-    SELECT d.overflow_season_id, max(s.game_day) + 1 AS race_days
+    SELECT d.overflow_season_id, max(s.game_day) AS last_race_day
     FROM league_divisions d JOIN races r ON r.league_division_id = d.id
     JOIN race_stage_schedule s ON s.race_id = r.id
     WHERE d.overflow_season_id IS NOT NULL GROUP BY d.id`);
-  assert.deepEqual(created, [{ overflow_season_id: seasonId, race_days: 1 }]);
+  assert.deepEqual(created, [{ overflow_season_id: seasonId, last_race_day: 5 }]);
   assert.equal((await runLeagueSizeAudit({ supabase: leagueAuditClient(), now: new Date(NOW) })).total_findings, 0);
 });
 
