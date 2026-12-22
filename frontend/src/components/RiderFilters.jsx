@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { getCountryName, sortCountryCodesByName } from "../lib/countryUtils";
 import { Flag } from "./Flag";
 import { Card, Checkbox, ChevronRightIcon, FilterBar, Input, Select, TableTitleBar, XIcon } from "./ui";
+import SearchSelect from "./ui/SearchSelect.tsx";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { parseAmountInput } from "../lib/amountInput.js";
 
@@ -246,6 +247,28 @@ function DualStatSlider({ statKey, label, filters, onChange, t }) {
         />
       </div>
     </div>
+  );
+}
+
+// #9447: land i rytterdatabasens titellinje kan søges. Værdien er den samme
+// landekode som før, så adresse og gemte filtre er uændrede.
+function CountrySearch({ choice, onPick }) {
+  const { t } = useTranslation("riders");
+  const { i18n } = useTranslation("riderFilters");
+  const value = String(choice.value);
+  // En kode fra adressen kan stå her, før landelisten er hentet.
+  const options = !value || choice.options.some(o => o.value === value)
+    ? choice.options
+    : [...choice.options, { value, label: getCountryName(value, i18n.language) }];
+  return (
+    <SearchSelect
+      value={value}
+      options={options}
+      onChange={onPick}
+      ariaLabel={choice.ariaLabel}
+      emptyLabel={t("rankings.noResults")}
+      locale={i18n.language}
+    />
   );
 }
 
@@ -607,9 +630,13 @@ export default function RiderFilters({
       - (bestRoleInLine && filters.best_role ? 1 : 0);
     // #9011: med `bestRoleChoice` står "Bedste rolle nu" som tredje ord på
     // computeren (og tælles så ikke bag filter-ikonet dér).
+    // #9447: kun rytterdatabasen har søgbart land; de andre sider er uændrede.
+    const searchable = f => (titlePage === "rider_database" && f.key === "nationality_code"
+      ? { ...f, Control: CountrySearch }
+      : f);
     const titleChoices = [
       ...leadChoices,
-      ...(barChoices ? barFilters.slice(0, 2).map(f => ({ ...f, value: f.value ?? "", ...(phoneLead ? { only: "desktop" } : {}) })) : []),
+      ...(barChoices ? barFilters.slice(0, 2).map(searchable).map(f => ({ ...f, value: f.value ?? "", ...(phoneLead ? { only: "desktop" } : {}) })) : []),
       ...(barChoices && bestRoleChoice ? [{ ...barFilters[2], value: barFilters[2].value ?? "", only: "desktop" }] : []),
     ];
     const removableChips = activeFilterChips
