@@ -8,7 +8,7 @@
 import { useLayoutEffect, useRef, type ComponentType } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import { CalendarIcon, DashboardIcon, InboxIcon, MenuIcon, StarIcon } from "../ui/icons";
+import { CalendarIcon, HomeIcon, InboxIcon, MenuIcon, StarIcon } from "../ui/icons";
 import { formatNavBadgeCount } from "../../lib/navBadges.js";
 import { pathMatchesNavItem } from "../../lib/navMatching.js";
 import { useMobileNavOffset } from "../../lib/mobileNavOffset.ts";
@@ -23,7 +23,7 @@ interface Tab {
 }
 
 export const PHONE_NAV_TABS: readonly Tab[] = [
-  { to: "/dashboard", labelKey: "nav.item.dashboard", Icon: DashboardIcon },
+  { to: "/dashboard", labelKey: "nav.item.dashboard", Icon: HomeIcon },
   { to: "/notifications", labelKey: "nav.item.notifications", Icon: InboxIcon, badge: "unread" },
   { to: "/team", labelKey: "nav.item.team", Icon: StarIcon },
   { to: "/planning", labelKey: "nav.item.planning", Icon: CalendarIcon, badge: "planning" },
@@ -41,7 +41,7 @@ export interface PhoneNavBarProps {
 }
 
 const TAB =
-  "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-2xs font-medium transition-colors";
+  "relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-2xs font-medium transition-colors focus-visible:outline-cz-accent focus-visible:-outline-offset-2";
 const tone = (active: boolean) => (active ? "text-cz-accent" : "text-cz-sidebar-2 hover:text-cz-sidebar-1");
 const LABEL = "max-w-full text-center leading-tight wrap-break-word";
 
@@ -81,7 +81,12 @@ export function PhoneNavBar({ unread, planningCount, planningLabel, menuOpen, on
       })}
       <button
         type="button"
-        onClick={onToggleMenu}
+        onClick={(event) => {
+          // Safari giver ikke en knap fokus ved tryk, og så kan arket ikke sende
+          // fokus tilbage hertil, når det lukker.
+          event.currentTarget.focus({ preventScroll: true });
+          onToggleMenu();
+        }}
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
         className={`${TAB} ${tone(menuOpen)}`}

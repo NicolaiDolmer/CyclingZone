@@ -82,9 +82,11 @@ export interface PhoneMenuSheetProps {
   loginLabel: string;
 }
 
-const ROW = "flex min-h-12 min-w-0 items-center justify-between gap-2 rounded-cz px-2 py-1.5 text-start text-[15px] leading-tight";
-const ROW_IDLE = "text-cz-sidebar-2 hover:bg-cz-sidebar-hover hover:text-cz-sidebar-1";
-const ICON_BUTTON = "grid h-11 w-11 shrink-0 place-items-center rounded-cz text-cz-sidebar-1 hover:bg-cz-sidebar-hover";
+const ROW = "flex min-h-12 min-w-0 items-center justify-between gap-2 rounded-cz px-2 py-1.5 text-start text-[15px] leading-tight focus-visible:outline-cz-accent focus-visible:-outline-offset-2";
+// Punkterne er lysere end gruppenavnet, som i ejervalgets billede (TASTE regel A: gruppenavnet er dæmpet).
+const ROW_IDLE = "text-cz-sidebar-1/80 hover:bg-cz-sidebar-hover hover:text-cz-sidebar-1";
+const GROUP_IDLE = "text-cz-sidebar-2 hover:bg-cz-sidebar-hover hover:text-cz-sidebar-1";
+const ICON_BUTTON = "grid h-11 w-11 shrink-0 place-items-center rounded-cz text-cz-sidebar-1 hover:bg-cz-sidebar-hover focus-visible:outline-cz-accent focus-visible:-outline-offset-2";
 
 type Signals = Pick<PhoneMenuSheetProps, "badgeCounts" | "dotFlags" | "dotTones">;
 
@@ -136,7 +138,7 @@ function Group({ label, isOpen, onToggle, signals, items, first, newsLabel, chil
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-controls={isOpen ? listId : undefined}
-        className={`w-full font-semibold ${ROW} ${ROW_IDLE}`}
+        className={`w-full font-semibold ${ROW} ${GROUP_IDLE}`}
       >
         {label}
         <span className="flex shrink-0 items-center gap-2">
@@ -158,7 +160,7 @@ function LanguageRow() {
     <MenuTrigger
       placement="top end"
       trigger={
-        <OverlayButton className={`col-span-2 outline-offset-[-2px] ${ROW} ${ROW_IDLE}`}>
+        <OverlayButton className={`col-span-2 ${ROW} ${ROW_IDLE}`}>
           <span>{t("language.label")}</span>
           <span className="flex items-center gap-2 text-cz-sidebar-1">
             <LanguageSwitcherFlag code={current.flag} />
@@ -318,7 +320,7 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
                 {group({ key: accountGroupKey, label: t("nav.group.accountHelp"), items: bottomItems }, false, (
                   <>
                     <button type="button" onClick={() => closeThen(onOpenFeedback)} className={`${ROW} ${ROW_IDLE}`}>{contactLabel}</button>
-                    <DiscordJoinLink variant="sidebar" source="discord_join_link_sidebar" label={t("sidebar.joinDiscord")} onClick={onClose} className="mx-0! min-h-12 px-2! text-[15px]!" />
+                    <DiscordJoinLink variant="sidebar" source="discord_join_link_sidebar" label={t("sidebar.joinDiscord")} onClick={onClose} className="mx-0! min-h-12 px-2! text-[15px]! text-cz-sidebar-1/80!" />
                     {isAnonymous
                       ? <Link to="/login" onClick={onClose} className={`${ROW} ${ROW_IDLE}`}>{loginLabel}</Link>
                       : <button type="button" onClick={() => closeThen(signOut)} className={`${ROW} ${ROW_IDLE}`}>{logoutLabel}</button>}

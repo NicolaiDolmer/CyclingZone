@@ -145,6 +145,19 @@ test.describe("Telefonens navigation (#9465)", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("bundstregen lægges til under knapperne, og siden publicerer den samlede højde", async ({ page, context, isMobile, browserName }) => {
+    test.skip(!isMobile || browserName !== "chromium", "kun Chromium kan efterligne bundstregen");
+    await mockJson(page, "**/api/feature-flags**", flags(true));
+    await login(page);
+    await expect(menuButton(page)).toBeVisible();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride" as never, { insets: { top: 47, bottom: 34 } } as never);
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--cz-mobile-nav-offset"))).toMatch(/^9[01]px$/);
+    const button = await menuButton(page).boundingBox();
+    const height = page.viewportSize()!.height;
+    expect(button!.y + button!.height).toBeLessThanOrEqual(height - 34);
+  });
+
   test("med husket svar står den nye bundmenu, mens kontakternes svar venter (#9156)", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");
     await login(page);
