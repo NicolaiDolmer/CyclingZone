@@ -62,7 +62,12 @@ async function isKnownCountry(supabase: SupabaseClient, code: unknown): Promise<
   return Boolean(data);
 }
 
-/** The season after the newest one that has begun. Also right between two seasons, where none is active. */
+/**
+ * The season after the newest one that has begun. Also right between two seasons, where none is active.
+ * The step that carries the change out (part 4) must run after the new season is active, take every
+ * `pending_from_season <= active season`, and raise livery_version: a save made while the season is
+ * changing can otherwise be left waiting for a whole season.
+ */
 async function nextSeasonNumber(supabase: SupabaseClient): Promise<number> {
   const { data, error } = await supabase.from("seasons").select("number")
     .in("status", ["active", "completed"]).order("number", { ascending: false }).limit(1).maybeSingle();
@@ -122,5 +127,5 @@ export async function saveOwnTeamIdentity(
 export async function listTeamIdentities(supabase: SupabaseClient) {
   const rows = (await readAll(() => supabase.from("teams")
     .select("id, livery, team_nationality_code").gt("livery_version", 0) as unknown as PagedQuery)) as unknown as Pick<Row, "id" | "livery" | "team_nationality_code">[];
-  return rows.map((row) => ({ team_id: row.id, livery: row.livery, country: row.team_nationality_code }));
+  return rows.filter((row) => row.livery || row.team_nationality_code).map((row) => ({ team_id: row.id, livery: row.livery, country: row.team_nationality_code }));
 }

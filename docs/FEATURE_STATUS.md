@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-188 poster: live 152 · beta 1 · dormant 7 · building 18 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+189 poster: live 152 · beta 1 · dormant 7 · building 19 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -102,6 +102,10 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 ## club
 
 **arkiv:** `facilities` · `staff`
+
+|Feature|State|Flag|SSOT|Epic|Verified|Note|
+|-|-|-|-|-|-|-|
+|Your team's look - logo, jersey and country (`team-identity`)|building|-|[CYCLINGZONE_VISUALS](design/CYCLINGZONE_VISUALS.md)|#5115|2026-12-22|Del 1 (data og server) bag team_identity_5115, som migrationen opretter slukket. Siden, mærket i lister og trøjen pr. løb mangler. Ejer 22/12: byg nu, slukket; merge efter sæsonskiftet 26/12.|
 
 ## board
 

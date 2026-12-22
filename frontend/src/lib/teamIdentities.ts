@@ -6,13 +6,13 @@
 
 import { useSyncExternalStore } from "react";
 import { apiFetch } from "./apiFetch.ts";
-import { authHeaders } from "./supabase.js";
+import { authHeaders, supabase } from "./supabase.js";
 import { createTeamIdentityStore, parseTeamIdentities, type TeamIdentities } from "./teamIdentityStore.ts";
 import { resolveLivery } from "./teamIdentity.ts";
 
 async function load(): Promise<TeamIdentities> {
   const headers = await authHeaders({ json: false });
-  if (!headers) return parseTeamIdentities(null);
+  if (!headers) throw new Error("team identities: not signed in"); // asked again after sign-in
   const res = await apiFetch("/api/teams/identities", { headers });
   if (!res.ok) throw new Error(`team identities: ${res.status}`);
   return parseTeamIdentities(res.data);
@@ -20,6 +20,14 @@ async function load(): Promise<TeamIdentities> {
 
 const store = createTeamIdentityStore(load);
 export const refreshTeamIdentities = store.refresh;
+
+// Signing in or out does not reload the page, and the switch can be open for one player only (beta).
+let viewer: string | null | undefined;
+supabase.auth.onAuthStateChange((_event, session) => {
+  const next = session?.user?.id ?? null;
+  if (viewer !== undefined && viewer !== next) store.reset();
+  viewer = next;
+});
 
 export function useTeamIdentities(): TeamIdentities {
   return useSyncExternalStore(store.subscribe, store.get);

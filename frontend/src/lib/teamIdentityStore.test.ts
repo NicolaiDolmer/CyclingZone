@@ -38,6 +38,22 @@ test("a save shows at once, and a slower older answer does not undo it", async (
   assert.deepEqual([store.get().byTeam.get("t1")?.country, changes], ["NO", 1]);
 });
 
+test("another player signing in does not keep the last player's answer, not even one on its way", async () => {
+  let country = "DK";
+  const waiting: (() => void)[] = [];
+  const store = createTeamIdentityStore(() => { const mine = country; return new Promise((resolve) => { waiting.push(() => resolve(answer(mine))); }); });
+  store.subscribe(noop);
+  country = "NO";
+  store.reset();
+  assert.equal(store.get().loading, true);
+  waiting[0]();
+  await settle();
+  assert.equal(store.get().loading, true);
+  waiting[1]();
+  await settle();
+  assert.equal(store.get().byTeam.get("t1")?.country, "NO");
+});
+
 test("a failed request hides nothing already shown, and the next list tries again", async () => {
   let fail = true;
   const store = createTeamIdentityStore(async () => { if (fail) throw new Error("offline"); return answer("DK"); });

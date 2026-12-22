@@ -45,6 +45,13 @@ export function createTeamIdentityStore(read: () => Promise<TeamIdentities>) {
 
   return {
     refresh,
+    /** Another player, or nobody, is signed in: the last answer is not theirs. */
+    reset() {
+      latest++;
+      started = false;
+      set(LOADING);
+      if (listeners.size) void refresh();
+    },
     get: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);

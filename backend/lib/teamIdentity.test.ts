@@ -3,8 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  accentColorsFor, checkLivery, colorContrast, DEFAULT_COLOR_SETS, defaultLivery, KIT_PATTERNS, letterOptions,
-  MARK_STYLES, nameColorsFor, resolveLivery, splitTeamName, TEAM_COLOR_KEYS, TEAM_COLORS, WORDMARK_STYLES,
+  accentColorsFor, checkLivery, colorContrast, colorDistance, DEFAULT_COLOR_SETS, defaultLivery, KIT_PATTERNS, letterOptions,
+  MARK_STYLES, MIN_ACCENT_CONTRAST, MIN_ACCENT_DISTANCE, MIN_NAME_CONTRAST, nameColorsFor, resolveLivery, splitTeamName, TEAM_COLOR_KEYS, TEAM_COLORS, WORDMARK_STYLES,
 } from "./teamIdentity.ts";
 
 const GOOD = {
@@ -60,6 +60,16 @@ test("colours that cannot be told apart are refused", () => {
   assert.equal(field({ main: "orange", name: "white", accent: "black" }), "name"); // looks fine, contrast under 3.5
   assert.equal(field({ accent: "black" }), "accent"); // dark on dark
   assert.equal(field({ accent: "white" }), "accent"); // the same as the name
+});
+
+test("the three approved limits, each with a pair only that limit stops", () => {
+  assert.deepEqual([MIN_NAME_CONTRAST, MIN_ACCENT_CONTRAST, MIN_ACCENT_DISTANCE], [3.5, 1.7, 18]);
+  // Petrol on forest: enough contrast, but the two look alike.
+  assert.ok(colorContrast("forest", "petrol") >= 1.7 && colorDistance("forest", "petrol") < 18);
+  assert.equal(field({ main: "forest", accent: "petrol" }), "accent");
+  // Red on blue: two very different colours, equally dark.
+  assert.ok(colorContrast("blue", "red") < 1.7 && colorDistance("blue", "red") >= 18);
+  assert.equal(field({ main: "blue", accent: "red" }), "accent");
 });
 
 test("letters come from the team's name, or from what the team has saved already", () => {

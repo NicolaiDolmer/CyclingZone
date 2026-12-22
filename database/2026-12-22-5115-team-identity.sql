@@ -44,6 +44,11 @@ BEGIN
   END IF;
 END $$;
 
+-- Indeks paa de tre fremmednoegler (Supabase-advisorens unindexed_foreign_keys, som i #5517).
+CREATE INDEX IF NOT EXISTS idx_teams_team_nationality_code ON public.teams (team_nationality_code);
+CREATE INDEX IF NOT EXISTS idx_teams_team_nationality_pending_code ON public.teams (team_nationality_pending_code);
+CREATE INDEX IF NOT EXISTS idx_teams_manager_nationality_code ON public.teams (manager_nationality_code);
+
 GRANT SELECT (livery, livery_version, team_nationality_code, team_nationality_pending_code,
   team_nationality_pending_from_season, manager_nationality_code) ON public.teams TO anon, authenticated;
 

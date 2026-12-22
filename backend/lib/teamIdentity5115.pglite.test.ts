@@ -164,6 +164,12 @@ test("two saves at once: the slower one is refused, not mixed in", async (t) => 
   assert.deepEqual([(await row()).livery, (await row()).manager_nationality_code], [null, "FR"]);
 });
 
+test("a team that only chose the manager's country has no look to show in lists", async (t) => {
+  const { supabase, saved } = await setup(t);
+  await saved({ manager_country: "DK" });
+  assert.deepEqual(await listTeamIdentities(supabase), []);
+});
+
 test("the list holds every team that has chosen, also past 1,000, and no others", async (t) => {
   const { db, supabase, calls } = await setup(t);
   await db.exec(`INSERT INTO teams (id, name, livery_version, team_nationality_code)
@@ -175,7 +181,7 @@ test("the list holds every team that has chosen, also past 1,000, and no others"
   assert.deepEqual(teams[0], { team_id: "10000000-0000-4000-8000-000000000001", livery: null, country: "DK" });
 });
 
-test("routes: closed while the switch is off, beta only for testers, open when on", async (t) => {
+test("routes: closed while team_identity_5115 is 'off', only testers on 'beta', open when 'on'", async (t) => {
   const { db, supabase } = await setup(t);
   let beta = false;
   let user = ME;
@@ -199,7 +205,7 @@ test("routes: closed while the switch is off, beta only for testers, open when o
     return { status: res.status, json, code: json.errorCode };
   };
   const flip = async (stage: string) => {
-    await db.query("UPDATE app_config SET value = $1", [JSON.stringify(stage)]);
+    await db.query("UPDATE app_config SET value = $1 WHERE key = 'team_identity_5115'", [JSON.stringify(stage)]);
     clearFlagStageCache();
   };
 
