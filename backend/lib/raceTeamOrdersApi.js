@@ -290,15 +290,24 @@ export function sprintTrainFlatOnlyForRace(race) {
   return isOfficialTimesV5OrLater(surfaceRulesRevision({ race, storedRevision: race?.engine_rules_revision }));
 }
 
+/** #6912: holdets gemte ordrer med managerens eget valg; uden feltet, til kolonnen er lagt ud. */
+async function readTeamOrderRows({ supabase, race, teamId }) {
+  const read = (columns) => supabase
+    .from("race_team_orders")
+    // schema-columns-ok: stance_chosen_by_manager tilfoejes af database/2026-12-22-6912-breakaway-hold.sql.
+    .select(columns)
+    .eq("race_id", race.id)
+    .eq("team_id", teamId); // pagination-safe: PK-scopet (team, race) — maks 1 raekke pr. etape (<=21)
+  const columns = "stage_number, breakaway_stance, riders, locked_at, updated_at";
+  const res = await read(`${columns}, stance_chosen_by_manager`);
+  return res.error && isMissingStanceChoice(res.error) ? read(columns) : res;
+}
+
 export async function getTeamOrdersContext({ supabase, race, teamId }) {
   const [entriesRes, ordersRes, schedRes, profilesRes] = await Promise.all([
     readStartRoles(columns => supabase.from("race_entries")
       .select(columns).eq("race_id", race.id).eq("team_id", teamId)), // pagination-safe: eet holds entries i EET loeb — maks feltstoerrelsen (6-8 raekker)
-    supabase
-      .from("race_team_orders")
-      .select("stage_number, breakaway_stance, riders, locked_at, updated_at")
-      .eq("race_id", race.id)
-      .eq("team_id", teamId), // pagination-safe: PK-scopet (team, race) — maks 1 raekke pr. etape (<=21)
+    readTeamOrderRows({ supabase, race, teamId }),
     supabase
       .from("race_stage_schedule")
       .select("stage_number, scheduled_at")

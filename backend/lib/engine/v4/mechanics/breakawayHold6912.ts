@@ -129,8 +129,8 @@ export function overallWinThreatened6912(threat: { severity: string; protected_r
 
 // ── Vurderingen af jagten ────────────────────────────────────────────────────
 
-/** Et holds automatiske jagt: hvor den maales fra, og hvor laenge holdet holder pause efter en gaaet i staa. */
-export type ChaseSpell6912 = { group_id: string; km: number; gap: number; rest_until_km?: number };
+/** Et holds automatiske jagt: hvor den maales fra, hvor holdet sidst arbejdede, og en eventuel pause. */
+export type ChaseSpell6912 = { group_id: string; km: number; gap: number; last_km: number; rest_until_km?: number };
 
 export type HoldSpan6912 = {
   /** Holdet der holder afstanden, eller null naar ingen kunne (vaeksten stoppes alligevel). */
@@ -199,8 +199,21 @@ export function assignChase6912<T extends StanceOrder>(input: {
 }
 
 /**
- * Er jagten gaaet i staa? Et hold der har arbejdet et stykke, uden at hullet blev mindre, stopper
- * og vurderer igen senere. Gaelder kun den automatiske jagt, aldrig en managers Jag.
+ * Hold der holder pause efter en jagt der gik i staa. De har heller ingen etapeinteresse i pausen,
+ * saa den almindelige interesse-jagt ikke saetter dem i arbejde igen. Et hold der reagerer for
+ * klassementet, holder ikke pause. null = ingen (som foer).
+ */
+export function restingTeams6912(input: { orders: readonly StanceOrder[]; state: HoldState6912 | undefined; reactingTeamIds: ReadonlySet<string>; fromKm: number }): Set<string> | null {
+  const resting = input.orders
+    .filter((o) => o.auto_chase_6912 === true && !input.reactingTeamIds.has(o.team_id) && (input.state?.chases?.[o.team_id]?.rest_until_km ?? -Infinity) > input.fromKm)
+    .map((o) => o.team_id);
+  return resting.length > 0 ? new Set(resting) : null;
+}
+
+/**
+ * Er jagten gaaet i staa? Et hold der har arbejdet et sammenhaengende stykke, uden at hullet blev
+ * mindre, stopper og vurderer igen senere. Stod holdet stille imens, maales der forfra: andres
+ * arbejde taeller hverken for eller imod det. Gaelder kun den automatiske jagt, aldrig en managers Jag.
  */
 export function noteChases6912(input: { state: HoldState6912 | undefined; orders: readonly StanceOrder[]; groupId: string; chaseKm: number; toKm: number; gapBefore: number; gapAfter: number }, t: Tuning = BREAKAWAY_HOLD_6912_TUNING): HoldState6912 | undefined {
   const teams = input.orders.filter((o) => o.auto_chase_6912 === true && o.breakaway_stance === "chase").map((o) => o.team_id);
@@ -208,10 +221,12 @@ export function noteChases6912(input: { state: HoldState6912 | undefined; orders
   const chases: Record<string, ChaseSpell6912> = { ...(input.state?.chases ?? {}) };
   for (const teamId of teams) {
     const prior = chases[teamId];
-    const spell = prior && prior.group_id === input.groupId && prior.rest_until_km === undefined ? prior : { group_id: input.groupId, km: input.toKm - input.chaseKm, gap: input.gapBefore };
+    const startKm = input.toKm - input.chaseKm;
+    const unbroken = prior && prior.group_id === input.groupId && prior.rest_until_km === undefined && prior.last_km >= startKm - KM_EPSILON;
+    const spell: ChaseSpell6912 = { ...(unbroken ? prior : { group_id: input.groupId, km: startKm, gap: input.gapBefore }), last_km: input.toKm };
     if (input.toKm - spell.km < t.stalledKm) chases[teamId] = spell;
     else if (spell.gap - input.gapAfter < t.stalledClosingSeconds) chases[teamId] = { ...spell, rest_until_km: input.toKm + t.stalledRestKm };
-    else chases[teamId] = { group_id: input.groupId, km: input.toKm, gap: input.gapAfter };
+    else chases[teamId] = { group_id: input.groupId, km: input.toKm, gap: input.gapAfter, last_km: input.toKm };
   }
   return { ...(input.state ?? EMPTY_STATE), chases };
 }
@@ -237,6 +252,7 @@ export type HoldEventParams6912 = {
   relieved_by_team_id?: string;
 };
 
+const KM_EPSILON = 1e-6;
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 function startEvent(span: HoldSpan6912): TimelineEvent {
@@ -334,7 +350,13 @@ export function holdDistance6912(input: {
   const prior = input.state ?? EMPTY_STATE;
   let span = prior.span;
   const tired = new Set(prior.tired_team_ids);
-  if (span && gap < t.releaseSeconds && segment.to_km - span.from_km >= t.minHoldKm) {
+  // Et nyt udbrud foran, eller et stykke hvor reglen ikke gjaldt: arbejdet stoppede, hvor det sidst stod.
+  if (span && (span.group_id !== front.id || Math.max(segment.from_km, input.formationKm) > span.last_km + KM_EPSILON)) {
+    events.push(endEvent(span));
+    span = null;
+  }
+  // Det mindste stykke maales der, hvor arbejdet faktisk stopper (det seneste stykkes slutning).
+  if (span && gap < t.releaseSeconds && span.last_km - span.from_km >= t.minHoldKm) {
     events.push(endEvent(span));
     span = null;
   }

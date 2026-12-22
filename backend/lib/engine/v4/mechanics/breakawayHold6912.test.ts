@@ -13,6 +13,7 @@ import {
   favourites6912,
   holdDistance6912,
   noteChases6912,
+  restingTeams6912,
   overallWinThreatened6912,
   releaseAutoChase6912,
   sparedLastHelpers6912,
@@ -100,7 +101,7 @@ test("#6912 hold: blandt favoritholdene den stoerste arbejdskraft, saa bedste pl
   assert.equal(hold(900, { ...noLeader, engineOf: (id) => (id.startsWith("C") ? 90 : 60) }).state?.span?.team_id, "C", "staerkere hjaelpere");
 });
 
-test("#6912 hold: hoejst fire hjaelpere, aldrig kaptajnen, og mindst to friske kraeves", () => {
+test("#6912 hold: et begraenset antal hjaelpere, aldrig kaptajnen, og kun et hold med friske nok", () => {
   const r = hold(2000);
   assert.deepEqual([...r.work!.byRider.keys()].sort(), ["A2", "A3", "A4"]);
   const onlyOne = hold(900, { fresh: { A2: T.minFreshness - 0.01, A3: T.minFreshness - 0.01 } });
@@ -135,15 +136,27 @@ test("#6912 hold: kan ingen, stoppes kun vaeksten, og ingen betaler", () => {
 });
 
 test("#6912 hold: slipper under slip-graensen, men foerst efter det mindste stykke", () => {
-  const started = hold(900).state;
   const low = T.releaseSeconds - 1;
-  const short = hold(low, { state: started, segment: { from_km: 50, to_km: 50 + T.minHoldKm - 1 } });
-  assert.equal(short.state?.span?.team_id, "A");
-  const done = hold(low, { state: started, segment: { from_km: 60, to_km: 70 } });
+  const mid = 50 + T.minHoldKm - 1;
+  const started = hold(900, { segment: { from_km: 50, to_km: mid } }).state;
+  const short = hold(low, { state: started, segment: { from_km: mid, to_km: mid + 5 } });
+  assert.equal(short.state?.span?.team_id, "A", "stykket er for kort, der hvor arbejdet ville stoppe");
+  const done = hold(low, { state: short.state, segment: { from_km: mid + 5, to_km: mid + 10 } });
   assert.equal(done.state?.span, null);
   assert.deepEqual(paramsOf(done.events).map((p) => p.phase), ["end"]);
   assert.deepEqual(paramsOf(closeHold6912(started).events).map((p) => p.phase), ["end"], "hentet eller i maal");
   assert.deepEqual(closeHold6912(undefined), { state: undefined, events: [] });
+});
+
+test("#6912 hold: et nyt udbrud foran, eller et stykke uden reglen, slutter det gamle stykke arbejde", () => {
+  const started = hold(900, { segment: { from_km: 50, to_km: 60 } }).state;
+  const front = group("breakaway-9", "breakaway", ["D1"], 0);
+  const moved = hold(900, { state: started, segment: { from_km: 60, to_km: 70 }, breakaway: front, groups: [front, group("peloton-0", "peloton", PELOTON, 900)] });
+  assert.deepEqual(paramsOf(moved.events).map((p) => `${p.phase}:${p.group_id}:${p.team_id}`), ["end:breakaway-0:A", "start:breakaway-9:A"]);
+  assert.equal(paramsOf(moved.events)[0].to_km, 60);
+  assert.equal(moved.state?.span?.group_id, "breakaway-9");
+  const later = hold(900, { state: started, segment: { from_km: 80, to_km: 90 } });
+  assert.deepEqual(paramsOf(later.events).map((p) => [p.phase, p.phase === "end" ? p.to_km : p.from_km]), [["end", 60], ["start", 80]]);
 });
 
 test("#6912 hold: hullet maales til gruppen med flest favoritter, og grupper imellem koeres op", () => {
@@ -227,6 +240,22 @@ test("#6912 vurdering: jagten der er gaaet i staa, holder pause og vurderes igen
   assert.deepEqual(chasing(assign([own("B", "chase")], { state, fromKm: 62 })), ["B"], "managerens Jag holder aldrig pause");
   const working = note(note(undefined, 56, 300, 280), 62, 280, 250);
   assert.equal(working?.chases?.B.rest_until_km, undefined, "en jagt der lukker, fortsaetter");
+});
+
+test("#6912 vurdering: kun sammenhaengende arbejde taeller, og et hold i pause har heller ingen etapeinteresse", () => {
+  const orders = assign([auto("B")]);
+  const note = (state: HoldState6912 | undefined, toKm: number, gapBefore: number, gapAfter: number) => noteChases6912({ state, orders, groupId: "breakaway-0", chaseKm: 6, toKm, gapBefore, gapAfter });
+  const first = note(undefined, 56, 300, 299);
+  const resumed = note(first, 90, 299, 298);
+  assert.equal(resumed?.chases?.B.rest_until_km, undefined, "pausen imellem er ikke holdets jagt");
+  assert.equal(resumed?.chases?.B.km, 84);
+  const stalled = note(first, 62, 299, 298);
+  const rest = stalled!.chases!.B.rest_until_km!;
+  const resting = (o: Order[], fromKm: number, reacting: string[] = []) => restingTeams6912({ orders: assign(o, { state: stalled, fromKm }), state: stalled, reactingTeamIds: new Set(reacting), fromKm });
+  assert.deepEqual([...(resting([auto("B"), auto("C")], 62) ?? [])], ["B"]);
+  assert.equal(resting([auto("B")], rest), null);
+  assert.equal(resting([own("B", "chase")], 62), null, "managerens Jag");
+  assert.equal(resting([auto("B")], 62, ["B"]), null, "en klassementsreaktion");
 });
 
 // ── En managers egen ordre overtraedes aldrig ───────────────────────────────
