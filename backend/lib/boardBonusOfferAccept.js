@@ -50,24 +50,27 @@ export async function acceptBonusOffer({ supabase, teamId, offerId, actorId = nu
   if (!boardTestMode) {
     // Kan holdet eller sæsonen ikke læses, er intet krediteret, og tilbuddet må
     // ikke skifte status: ellers får holdet målet uden pengene.
-    const creditFailed = (error) => {
-      // #3578: status flippes IKKE, så tilbuddet forbliver 'active' og kan
-      // forsøges igen i stedet for at gå tabt.
-      captureException(error);
-      return {
-        ok: false,
-        status: 500,
-        body: {
-          error: "Could not credit the bonus. The offer was not changed, please try again.",
-          errorCode: "board_bonus_credit_failed",
-        },
-      };
+    // #3578: status flippes IKKE, så tilbuddet forbliver 'active' og kan
+    // forsøges igen i stedet for at gå tabt.
+    const creditFailed = {
+      ok: false,
+      status: 500,
+      body: {
+        error: "Could not credit the bonus. The offer was not changed, please try again.",
+        errorCode: "board_bonus_credit_failed",
+      },
     };
     const { data: team, error: teamError } = await supabase.from("teams").select("balance").eq("id", teamId).single();
-    if (teamError) return creditFailed(teamError);
+    if (teamError) {
+      captureException(teamError);
+      return creditFailed;
+    }
     if (team) {
       const { data: activeSeason, error: seasonError } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
-      if (seasonError) return creditFailed(seasonError);
+      if (seasonError) {
+        captureException(seasonError);
+        return creditFailed;
+      }
       try {
         await incrementBalanceWithAudit(supabase, {
           teamId,
@@ -87,7 +90,8 @@ export async function acceptBonusOffer({ supabase, teamId, offerId, actorId = nu
           },
         }, { allowDuplicate: true });
       } catch (creditError) {
-        return creditFailed(creditError);
+        captureException(creditError);
+        return creditFailed;
       }
     }
   }
