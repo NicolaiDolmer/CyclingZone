@@ -263,3 +263,21 @@ test("Auktioner: budfeltet i rækken har 16 px på berøringsskærm og fylder de
   if (await touch(page)) expect(style.font).toBeGreaterThanOrEqual(16);
   else expect(style.font).toBe(12);
 });
+
+for (const [path, name] of [["/calendar", "Division"], ["/youth-races", "Trup"]] as const) {
+  test(`${path}: vælgeren står på linje med teksten på en telefon på 390 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    await login(page);
+    await page.goto(path);
+    const select = page.getByRole("combobox", { name, exact: true });
+    const text = path === "/calendar" ? page.getByText(/løbsdage/).first() : page.getByRole("heading", { level: 1 });
+    await expect(select).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const [a, b] = [(await text.boundingBox())!, (await select.boundingBox())!];
+    expect(b.y).toBeLessThan(a.y + a.height);
+    expect(b.x).toBeGreaterThan(a.x + a.width);
+    if (await touch(page)) expect(await select.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  });
+}
