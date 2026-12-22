@@ -77,7 +77,7 @@ export function youthTeamsForSeason(state: YouthSeasonState, squad: YouthSquad):
   });
 }
 
-export interface GroupBefore { poolId: number; teams: number; starters: number; strength: number }
+export interface GroupBefore { poolId: number; teams: number; starters: number; trainOnly: number; strength: number }
 
 /** Planen for begge trupper og grupperne, som de står nu (samme måltal, så før og efter kan sammenlignes). */
 export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPlan[]; before: Record<YouthSquad, { groups: GroupBefore[]; spreadPct: number }> } {
@@ -89,6 +89,7 @@ export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPl
       const members = teams.filter((t) => t.poolId === p.id);
       return {
         poolId: p.id, teams: members.length, starters: members.filter((t) => t.riders >= MIN_RACE_ENTRIES).length,
+        trainOnly: members.filter((t) => t.trainOnly).length,
         strength: members.reduce((n, t) => n + (strengths.get(t.id) ?? 0), 0),
       };
     });

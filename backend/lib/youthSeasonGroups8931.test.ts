@@ -57,11 +57,20 @@ test("grupperne er lige store og næsten lige stærke, og hver slags hold er spr
   assert.equal(new Set(groups.flatMap((g) => g.teamIds)).size, 96);
   for (const key of ["managers", "unknown"] as const) {
     const values = groups.map((g) => g[key]);
-    assert.ok(Math.max(...values) - Math.min(...values) <= 2, `${key}: ${values}`);
+    assert.ok(Math.max(...values) - Math.min(...values) <= 1, `${key}: ${values}`);
   }
   assert.ok(strengthSpreadPct(naive) > 10, "kontrolprøven skal være skæv");
   assert.ok(strengthSpreadPct(groups) < 2, `${strengthSpreadPct(groups)}`);
   assert.deepEqual(balanceYouthGroups({ ...input, teams: [...teams].reverse() }), groups, "rækkefølgen hold læses i, må ikke ændre planen");
+});
+
+test("hold med Train only spredes og tælles for sig, også når de sidder samlet i dag", () => {
+  // Hvert fjerde managerhold efter styrke: uden egen slags ville de alle lande i samme gruppe.
+  const teams = [...many(28, "m", (i) => ({ poolId: 26, trainOnly: i % 4 === 0 })), ...many(100, "c", () => ({ isAi: true, riders: 7 }))];
+  const strengths = new Map(teams.map((t, i) => [t.id, t.isAi ? 10 : 500 - i] as const));
+  const plan = buildYouthSeasonPlan({ squad: "junior", pools, teams, strengths, ...rules });
+  assert.deepEqual(plan.groups.map((g) => g.trainOnly).sort(), [1, 2, 2, 2]);
+  assert.deepEqual(plan.groups.map((g) => g.starters), [24, 24, 24, 24]);
 });
 
 test("planen: 4 fulde grupper i de eksisterende gruppenumre, resten lukkes, og ulovlige pladser frigives", () => {
@@ -114,6 +123,23 @@ test("før skiftet regnes oprykning, udløb og alder frem; efter skiftet læses 
   assert.equal(byTeam(state({ ...base, activeSeason: 7 }), "junior").get("m")?.riders, 8, "efter skiftet er udløbne kontrakter allerede ryddet");
 });
 
+test("parkerede, frosne, bank-, test- og pensionerede hold får aldrig en plads og mister den, de har", () => {
+  const out: [string, Partial<TeamRow>][] = [
+    ["parkeret", { parked_at: "2026-12-01" }], ["frosset", { is_frozen: true }], ["bank", { is_bank: true }],
+    ["test", { is_test_account: true }], ["pensioneret", { retired_at: "2026-12-01" }],
+  ];
+  const cases = [...out.flatMap(([name, over]) => [teamRow(`m-${name}`, over), teamRow(`ai-${name}`, { is_ai: true, ...over })]), teamRow("ai-fjernes", { is_ai: true, pending_removal_at: "2026-12-01" })];
+  const s = state({ teams: [teamRow("ok"), teamRow("ai-ok", { is_ai: true }), ...cases], riders: cases.flatMap((t) => riders(t.id, 7)), pools: [...pools, ...pools.map((p) => ({ ...p, id: p.id - 10, squad: "u23" as const }))] });
+  for (const squad of ["junior", "u23"] as const) assert.deepEqual([...byTeam(s, squad).keys()].sort(), ["ai-ok", "ok"], squad);
+  const junior = planYouthSeason(s).plans.find((p) => p.squad === "junior");
+  for (const t of cases) assert.deepEqual(junior?.updates.find((u) => u.teamId === t.id), { teamId: t.id, from: 26, to: null }, t.id);
+});
+
+test("en rytter, der er stoppet eller på vej til et andet hold, tæller ikke med", () => {
+  const s = state({ teams: [teamRow("m")], riders: [...riders("m", 6), ...riders("m", 2, { is_retired: true }), ...riders("m", 3, { pending_team_id: "andet" })] });
+  assert.equal(byTeam(s, "junior").get("m")?.riders, 6);
+});
+
 test("en skade koster ikke manageren pladsen, men et computerhold skal have raske ryttere", () => {
   const all = [...riders("m", 6), ...riders("ai", 6)];
   const got = byTeam(state({ teams: [teamRow("m"), teamRow("ai", { is_ai: true })], riders: all, injuredIds: new Set([all[0].id, all[6].id]) }), "junior");
@@ -127,7 +153,7 @@ test("hele vejen: rapporten viser før og efter uden id'er og siger STOP ved bru
   const u23Pools: YouthPool[] = Array.from({ length: 6 }, (_, index) => ({ id: 16 + index, index, squad: "u23" }));
   const lines = formatYouthSeasonReport(planYouthSeason(state({ teams, riders: riders("hemmeligt-hold", 6), pools: [...pools, ...u23Pools] })));
   const text = lines.join("\n");
-  assert.match(text, /efter: 4 grupper · 24 hold · 24 kan starte/);
+  assert.match(text, /efter: 4 grupper · 24 hold · 24 har ryttere nok · heraf kun træning 0, 0, 0, 0/);
   assert.match(text, /665 juniorer til 95 computerhold · 2 grupper lukkes/);
   assert.match(text, /STOP: u23: gruppe 16 har 0 hold/);
   assert.doesNotMatch(text, /hemmeligt/);
