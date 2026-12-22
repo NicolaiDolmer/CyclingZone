@@ -121,6 +121,6 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 - Maskinen er en anden end produktionens, og ingen spillere er på samtidig. Tiderne er et skøn.
 - UDP og IPv6 har ingen modprøve, fordi GitHubs maskine ikke altid har dem. Beviset er, at der hverken er netkort eller rute.
 - Løb, der ikke er kørt endnu, sættes som færdige uden resultater. Stillingen er derfor dagens, og ingen er tilmeldt et løb uden resultat.
-- Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke. `K02`-`K04` er uden computerhold.
+- Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke mellem to skifter. I `RT` starter løbene fra det samme åbnede skifte, så dér sammenlignes alle. `K02`-`K04` er uden computerhold.
 - `RT` kører kun første etape af fire seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
 - `G8` prøver ni hold på knappen og alle hold om natten.

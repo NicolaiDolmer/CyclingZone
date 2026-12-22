@@ -15,7 +15,7 @@ import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } f
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
-import { countDifferences } from './inner/digest.mjs';
+import { comparable, countDifferences } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
@@ -214,6 +214,10 @@ test('two outcomes are compared row for row: a changed row, a missing row and a 
   assert.equal(countDifferences({ a: 1, b: 1 }, { a: 1, c: 1 }), 1);
   assert.equal(countDifferences({ a: 1 }, { a: 1, b: 1 }), 1);
   assert.equal(countDifferences({ a: 2 }, { a: 1 }), 1);
+  // New riders have random ids in two cutovers, but not in two runs of races from the same opened season.
+  assert.match(comparable('season', 'rider_condition', ['rider_id']), /t\.rider_id IN \(SELECT id FROM rehearsal\.riders_before\)/);
+  assert.match(comparable('training', 'teams', ['id']), /rehearsal\.teams_before/);
+  assert.equal(comparable('races', 'rider_condition', ['rider_id']), 'true');
 });
 
 test('the tested code cannot fill the log: known numbers once per step, small counts, time only as time', () => {
