@@ -2382,8 +2382,8 @@ function V6JerseysCard({ jerseys, teamLeader, t }) {
 // der reelt scorer i racePassages.js's skalaer for de fleste kategorier).
 const PASSAGE_TOP_N = 3;
 
-// #7860: spurten har kun et engelsk navn i data, så den kaldes det samme som på
-// rutekortet. En stigning har sit eget navn og vises med det.
+// #7860: spurten har kun et engelsk navn i data, så den kaldes det samme som i
+// tabellen med mellemtider. En stigning har sit eget navn og vises med det.
 function passageHeading(g, t) {
   const isClimb = g.waypoint_kind === "kom";
   return [

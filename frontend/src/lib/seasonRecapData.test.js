@@ -1,6 +1,36 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeSeasonMovement, resolveNextDivision, resolveSeasonMovement, pickRecapHighlights, isBoardVerdictShowable, pickMyClassicKing, buildRecapStatKeys } from "./seasonRecapData.js";
+import { buildTeamPointSeries, computeSeasonMovement, resolveNextDivision, resolveSeasonMovement, pickRecapHighlights, isBoardVerdictShowable, pickMyClassicKing, buildRecapStatKeys } from "./seasonRecapData.js";
+
+// ─── #9461 · buildTeamPointSeries (grafen "Dit holds pointudvikling") ───
+
+test("buildTeamPointSeries: kun holdets egne kørte løb giver punkter, og sidste punkt er summen", () => {
+  const races = [
+    { id: "ung", name: "U23-løb" }, // ungdomsløb: ingen nøgle i svaret
+    { id: "a", name: "Første" },
+    { id: "anden", name: "Anden pulje" }, // kun et andet hold har resultater
+    { id: "nul", name: "Uden point" },
+    { id: "b", name: "Seneste" },
+    { id: "kommer", name: "Kommende løb" }, // ikke kørt
+  ];
+  const series = buildTeamPointSeries(races, {
+    a: { mit: 40, andet: 5 },
+    anden: { andet: 7 },
+    nul: { mit: 0 },
+    b: { mit: "60" }, // jsonb kan levere bigint som streng
+  });
+  assert.deepEqual(series.mit, [
+    { name: "Første", total: 40 },
+    { name: "Uden point", total: 40 },
+    { name: "Seneste", total: 100 },
+  ]);
+  assert.deepEqual(series.andet.map((p) => p.total), [5, 12]);
+});
+
+test("buildTeamPointSeries: ingen løb eller ingen point giver ingen kurver", () => {
+  assert.deepEqual(buildTeamPointSeries([{ id: "a", name: "A" }], {}), {});
+  assert.deepEqual(buildTeamPointSeries(undefined, undefined), {});
+});
 
 // ─── #5390 · buildRecapStatKeys (SeasonRecapHero's "holdets recap-række") ───
 // Render-test på selve rækken: ingen DOM (node --test-uden-jsdom-konventionen

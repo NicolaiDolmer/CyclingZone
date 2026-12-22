@@ -45,6 +45,7 @@ test("#9461: point og præmier følger holdet på resultatet, og resten af svare
     [senior, "gc", 3, toAi, seller, 10, 100],
     [senior, "gc", 4, aiRider, ai, 8, 80],
     [senior, "team", 1, null, seller, 5, 200],
+    [senior, "stage", 1, own, seller, 0, 0],
     [youth, "gc", 1, own, seller, 99, 999],
   ]) {
     await db.query(
@@ -65,4 +66,5 @@ test("#9461: point og præmier følger holdet på resultatet, og resten af svare
   assert.deepEqual(now.team_race_points, { [senior]: { [seller]: 95 } });
   const rest = ({ team_race_prize: _p, team_race_points: _q, ...r }) => r;
   assert.deepEqual(rest(now), rest(old));
+  assert.ok(now.stage_kings.length > 0 && now.classic_kings.length > 0, "de uændrede nøgler er ikke tomme");
 });

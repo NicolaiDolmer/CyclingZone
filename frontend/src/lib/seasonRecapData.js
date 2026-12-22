@@ -6,6 +6,27 @@
 // adskillelse som seasonHonours.js (data) vs. dets forbrugere (tekst i komponenten).
 
 /**
+ * #9461 · Holdenes pointkurver: ét punkt pr. løb holdet har resultater i, med
+ * løbets navn og pointene lagt sammen til og med løbet. Kommende løb, ungdomsløb og
+ * andre puljers løb har ingen nøgle for holdet og giver derfor intet punkt.
+ *
+ * @param {Array<{id: string, name: string}>} sortedRaces  i kalenderrækkefølge
+ * @param {Record<string, Record<string, number|string>>} teamRacePoints  {race_id: {team_id: point}}
+ * @returns {Record<string, Array<{name: string, total: number}>>}
+ */
+export function buildTeamPointSeries(sortedRaces, teamRacePoints) {
+  const series = {};
+  for (const race of sortedRaces || []) {
+    for (const [teamId, points] of Object.entries(teamRacePoints?.[race.id] || {})) {
+      const own = (series[teamId] ||= []);
+      const before = own.length ? own[own.length - 1].total : 0;
+      own.push({ name: race.name, total: before + (Number(points) || 0) });
+    }
+  }
+  return series;
+}
+
+/**
  * Op-/nedrykning som FAKTISK skete for et hold: sammenligner den division holdet
  * SLUTTEDE en given sæson i med den division holdet spiller i NÆSTE sæson.
  * Bruger PRÆCIS samme retning som teamPalmares.js's buildSeasonHistory (lavere

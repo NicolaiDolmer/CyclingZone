@@ -9,9 +9,10 @@
 -- tidspunktet, som team_classic_wins allerede gør. Ny nøgle team_race_points med samme
 -- form som team_race_prize. Alle andre CTE'er og nøgler er uændrede.
 --
--- MÅLT (prod, read-only, sæson 6): summen af points_earned pr. rr.team_id er lig
--- season_standings.total_points for samtlige menneskehold, uden én afvigelse, og ingen
--- rækker med point eller præmie mangler hold.
+-- MÅLT (prod, read-only, 22/12): summen af points_earned pr. rr.team_id er lig
+-- season_standings.total_points for samtlige menneskehold i sæson 2-6. I sæson 1 afviger
+-- ét hold (37 point): stillingen falder tilbage til rytterens hold, når resultatet mangler
+-- et hold. Det gør recappen ikke, for det er netop det fald, der gav forkerte præmier.
 --
 -- Ingen data ændres. IDEMPOTENT: CREATE OR REPLACE, som bevarer ACL.
 -- Rollback: kør CREATE OR REPLACE-blokken fra 2026-12-19-9056-season-recap-race-first.sql.
@@ -24,7 +25,7 @@ CREATE OR REPLACE FUNCTION public.get_season_recap(p_season_id uuid)
 AS $function$
   WITH team_race_totals AS (
     -- #9461: holdet på resultattidspunktet (rr.team_id), ikke rytterens nuværende
-    -- hold. Holdresultater uden rytter tæller med, præcis som i season_standings.
+    -- hold. Holdresultater uden rytter tæller med, som i season_standings.
     SELECT rr.race_id,
            rr.team_id,
            SUM(rr.prize_money)::bigint AS prize,
