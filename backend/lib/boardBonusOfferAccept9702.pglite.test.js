@@ -351,7 +351,7 @@ test("#9744 mens sæsonen skifter, vises tilbuddet ikke, og et svar fra en gamme
   assert.deepEqual(await answer(declineBonusOffer), { ok: false, code: "season_switching" });
   assert.deepEqual(await snapshot(w), before);
 
-  await db.query("UPDATE season_cutover_readiness SET opened_at = now()");
+  await db.query("UPDATE season_cutover_readiness SET opened_at = $1", [NOW.toISOString()]);
   await openSeasonSeven(w);
   assert.equal((await shown())?.id, offer.id, "sæson 7 er åben");
   assert.equal((await answer(acceptBonusOffer)).status, 200);
