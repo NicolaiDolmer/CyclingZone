@@ -1,6 +1,5 @@
-import { forwardRef } from "react";
-import { useModalA11y } from "../../hooks/useModalA11y.js";
-import Portal from "./Portal.jsx";
+import { forwardRef, useId } from "react";
+import { WindowShell } from "./overlay/Dialog.tsx";
 import { panelClass, backdropClass } from "./modalStyles.js";
 import { XIcon } from "./icons/index.jsx";
 
@@ -9,15 +8,16 @@ import { XIcon } from "./icons/index.jsx";
 const DEFAULT_TITLE_CLASS = "font-display text-2xl leading-none tracking-[.01em] text-cz-1";
 
 // Presentational dialog-overflade. Genbruges af Modal (i portal) + kitchen-sink
-// (statisk preview). Sætter IKKE selv role/aria-modal — det gør Modal paa ref'en.
+// (statisk preview). Sætter IKKE selv role/aria-modal — det gør Modal via React
+// Aria (#8737), der også kræver en <section>.
 export const DialogSurface = forwardRef(
   /** @param {Record<string, any>} props @param {import("react").ForwardedRef<HTMLDivElement>} ref */
   function DialogSurface(
-  { title, titleId, titleClassName = DEFAULT_TITLE_CLASS, description, footer, size = "md", onClose, closeLabel = "Close", className = "", children, ...rest },
+  { as: Element = "div", title, titleId, titleClassName = DEFAULT_TITLE_CLASS, description, footer, size = "md", onClose, closeLabel = "Close", className = "", children, ...rest },
   ref
 ) {
   return (
-    <div ref={ref} className={`relative cz-overlay-panel ${panelClass({ size })} ${className}`} {...rest}>
+    <Element ref={ref} className={`relative cz-overlay-panel ${panelClass({ size })} ${className}`} {...rest}>
       {onClose && (
         <button
           type="button"
@@ -42,7 +42,7 @@ export const DialogSurface = forwardRef(
       {footer && (
         <div className="flex justify-end gap-2 border-t border-cz-border px-6 py-4">{footer}</div>
       )}
-    </div>
+    </Element>
   );
 });
 
@@ -60,7 +60,7 @@ export default function Modal({
   footer,
   size = "md",
   closeLabel = "Close",
-  titleId = "cz-modal-title",
+  titleId,
   // Eksplicit aria-labelledby for callers der renderer deres egen rige header i
   // children (emoji-portræt, status-ikon, rolle-label) i stedet for `title`-h2'en.
   // Overstyrer den afledte (title ? titleId : undefined) — bagudkompatibel.
@@ -69,32 +69,36 @@ export default function Modal({
   ariaDescribedby,
   children,
 }) {
-  const ref = useModalA11y(open ? onClose : null, Boolean(open));
+  // Eget id pr. vindue, så et vindue oven på et andet får sit eget navn.
+  const generatedTitleId = useId();
+  const headingId = titleId ?? generatedTitleId;
   if (!open) return null;
   return (
-    <Portal>
-      <div className="fixed inset-0 z-modal flex items-center justify-center p-4">
-        <div className={backdropClass()} aria-hidden="true" onClick={onClose} />
+    <WindowShell
+      onClose={onClose}
+      overlayClassName="fixed inset-0 z-modal flex items-center justify-center p-4"
+      backdropClassName={backdropClass()}
+      aria-labelledby={ariaLabelledby ?? (title ? headingId : undefined)}
+      aria-describedby={ariaDescribedby}
+      renderPanel={({ children: body, ...panelProps }) => (
         <DialogSurface
-          ref={ref}
-          tabIndex={-1}
-          role="dialog"
+          {...panelProps}
+          as="section"
           aria-modal="true"
-          aria-labelledby={ariaLabelledby ?? (title ? titleId : undefined)}
-          aria-describedby={ariaDescribedby}
           title={title}
-          titleId={titleId}
+          titleId={headingId}
           titleClassName={titleClassName}
           description={description}
           footer={footer}
           size={size}
           onClose={onClose}
           closeLabel={closeLabel}
-          className="outline-hidden"
         >
-          {children}
+          {body}
         </DialogSurface>
-      </div>
-    </Portal>
+      )}
+    >
+      {children}
+    </WindowShell>
   );
 }

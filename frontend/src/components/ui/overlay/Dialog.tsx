@@ -8,11 +8,23 @@
 //   midterstillet vindue fra 640 px (TASTE P18, MOBILE_TASTE "Bundark").
 //
 // Begge styres enten af en knap (`trigger`) eller af `isOpen`/`onOpenChange`.
+// - WindowShell: samme vindue uden kittets udseende. ui/Modal.jsx bruger det
+//   med sin egen flade (#8737).
+//
 // Titlen er dialogens navn (aria-labelledby via React Arias Heading). Kroppen
 // ruller internt. `footer` holder knapperne; overlayets knapper er sekundære,
 // undtagen bundarkets ene guld-knap (TASTE §5a).
 
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button as AriaButton,
@@ -22,6 +34,7 @@ import {
   Modal,
   ModalOverlay,
 } from "react-aria-components";
+import { focusFirstIn, registerDialogLayer } from "../../../hooks/useModalA11y.js";
 import { XIcon } from "../icons/index.jsx";
 import {
   closeButtonClass,
@@ -206,4 +219,145 @@ export function Dialog(props: DialogProps) {
 /** Bundark på telefon, vindue på computer. */
 export function Sheet(props: DialogProps) {
   return withTrigger(props, true);
+}
+
+// ── Vinduet uden kittets udseende (#8737) ────────────────────────────────────
+
+/** z-toast ligger over vinduer (index.css), så beskeder og bannere dér skal stadig kunne bruges. */
+const ABOVE_WINDOWS = ".z-toast, [data-cz-pwa-root]";
+
+/**
+ * React Aria gør alt uden for vinduet inaktivt, undtagen flader med dette mærke.
+ * Sæt det på det, der ligger oven på vinduet, før baggrunden låses, og på det,
+ * der kommer til, mens vinduet er åbent.
+ */
+function keepAboveWindowsUsable(): () => void {
+  const mark = (el: Element) => {
+    const found = [...el.querySelectorAll(ABOVE_WINDOWS)];
+    if (el.matches(ABOVE_WINDOWS)) found.push(el);
+    for (const node of found) node.setAttribute("data-react-aria-top-layer", "");
+  };
+  mark(document.body);
+  const observer = new MutationObserver((changes) => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) if (node instanceof Element) mark(node);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => observer.disconnect();
+}
+
+type DialogLayer = ReturnType<typeof registerDialogLayer>;
+
+/**
+ * Fokus ind ved åbning og tilbage ved lukning, og Escape, når fokus er faldet
+ * til `<body>` (fx fordi den fokuserede knap blev slået fra).
+ */
+function WindowFocus({
+  panelRef,
+  layerRef,
+  beforeOpen,
+  onClose,
+}: {
+  panelRef: RefObject<HTMLElement | null>;
+  layerRef: RefObject<DialogLayer | null>;
+  beforeOpen: Element | null;
+  onClose?: () => void;
+}) {
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return undefined;
+    // Har et felt i vinduet allerede fokus (autoFocus), bliver det der.
+    const alreadyInside = panel.contains(document.activeElement);
+    const returnTo = (alreadyInside ? beforeOpen : document.activeElement) as HTMLElement | null;
+    if (!alreadyInside) focusFirstIn(panel);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target !== document.body && event.target !== document.documentElement) return;
+      if (!layerRef.current?.isTop()) return;
+      event.preventDefault();
+      closeRef.current?.();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      // Kører efter at React Aria har gjort baggrunden aktiv igen, og før
+      // kalderens egne effekter, så fokus er på plads med det samme.
+      returnTo?.focus?.();
+    };
+  }, [panelRef, layerRef, beforeOpen]);
+  return null;
+}
+
+export interface WindowShellProps {
+  /** Lukker ved Escape og tilbage-gestus. Udelad = vinduet kan ikke lukkes dér. */
+  onClose?: () => void;
+  /** Det faste lag, der placerer vinduet. */
+  overlayClassName: string;
+  /** Det mørke lag; et tryk lukker. */
+  backdropClassName: string;
+  /** Tegner vinduets flade. Alle props (med ref) skal på ét `<section>`. */
+  renderPanel: (props: ComponentProps<"section">) => ReactElement;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  children?: ReactNode;
+}
+
+/**
+ * React Aria-vinduet uden eget udseende: modal semantik, fokusfælde, inaktiv
+ * baggrund, Escape, fokus tilbage og scroll-lås. Monteres kun, mens vinduet er
+ * åbent, og kalderen ejer al markering.
+ */
+export function WindowShell({
+  onClose,
+  overlayClassName,
+  backdropClassName,
+  renderPanel,
+  children,
+  ...aria
+}: WindowShellProps) {
+  const panelRef = useRef<HTMLElement | null>(null);
+  const layerRef = useRef<DialogLayer | null>(null);
+  const [beforeOpen] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
+  const attach = useCallback((panel: HTMLElement | null) => {
+    if (!panel) return undefined;
+    panelRef.current = panel;
+    const layer = registerDialogLayer(panel, { shared: true });
+    layerRef.current = layer;
+    const stopKeeping = keepAboveWindowsUsable();
+    return () => {
+      stopKeeping();
+      layer.remove();
+      layerRef.current = null;
+      panelRef.current = null;
+    };
+  }, []);
+  const closeFromPlatform = () => {
+    if (layerRef.current?.isTop()) onClose?.();
+  };
+  return (
+    <ModalOverlay
+      isOpen
+      onOpenChange={(open) => {
+        if (!open) onClose?.();
+      }}
+      isKeyboardDismissDisabled={!onClose}
+      className={overlayClassName}
+    >
+      {/* `contents`: React Arias ekstra led må ikke ændre opstillingen. Det
+          mørke lag ligger inde i det, ellers ville det selv blive inaktivt. */}
+      <Modal className="contents">
+        <div className={backdropClassName} aria-hidden="true" onClick={onClose} />
+        <AriaDialog {...aria} ref={attach} className="outline-hidden" render={renderPanel}>
+          <WindowFocus panelRef={panelRef} layerRef={layerRef} beforeOpen={beforeOpen} onClose={onClose} />
+          {onClose && <CloseOnPlatformBack close={closeFromPlatform} />}
+          {children}
+        </AriaDialog>
+      </Modal>
+    </ModalOverlay>
+  );
 }
