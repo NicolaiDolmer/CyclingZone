@@ -11,6 +11,8 @@
 //   ... --target-structure s4        # #5795: planlæg mod S4's målstruktur (D4 E-H behandles
 //                                    # som pensioneret), så kalenderen kan skrives FØR
 //                                    # "Afslut sæson". Rører ikke retired_at. Kun senior.
+//   Fra S7 (#9431) spørges sæsonskiftet altid, hvilke seniorgrupper der findes bagefter
+//   (lib/cutoverSeniorPools9431.js). Kan det ikke svares sikkert, stopper kørslen.
 //
 // HVORFOR SCRIPTET FINDES (ejer-valg 6/8, SEASON_CUTOVER_RUNBOOK.md punkt 1):
 // S3-kalenderen fandtes ikke, og der var to veje: (A) byg den manuelt i god tid, eller
@@ -147,6 +149,7 @@ import {
   resolveTargetStructure, targetStructureUsageError, resolveCutoverPoolRetirement,
   racesInCutoverRetiredPools, formatTargetStructureReport,
 } from "../lib/calendarTargetStructure.js";
+import { cutoverPoolName, projectCutoverSeniorPools } from "../lib/cutoverSeniorPools9431.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, "../.env"), quiet: true });
@@ -657,6 +660,71 @@ export async function loadCutoverPoolRetirement({ supabase, structure }) {
   return resolveCutoverPoolRetirement({ pools: data ?? [], structure });
 }
 
+// ── #9431: hvilke grupper findes efter sæsonskiftet? ────────────────────────────
+const CUTOVER_STOP_TEXT = Object.freeze({
+  outgoing_season: "den afgående sæson er ikke aktiv, så sæsonskiftet kan ikke beregnes",
+  state_unreadable: "kontakter, hold, stilling eller løb kan ikke læses, så pladsen er ukendt",
+  switch_blocked: "sæsonskiftet kan ikke gennemføres med de nuværende tal. Det kræver ejerens beslutning",
+  foreign_extra_pool: "en aktiv ekstragruppe hører til en anden sæson, og skiftet lukker den ikke. Det kræver ejerens beslutning",
+  uncertain_moves: "op- og nedrykningen er ikke afgjort, og der er ikke plads til det værste udfald. Kør igen efter sidste etape",
+  pool_managers_change: "en gruppe får sine første eller mister sine sidste managere ved skiftet",
+});
+
+const CUTOVER_SOURCE_TEXT = Object.freeze({
+  overflow: "sæsonskiftet lukker ekstragrupperne og flytter managerne til de ordinære grupper",
+  ordinary: "ingen ekstragrupper; sæsonskiftet lukker ingen grupper",
+  consolidated: "sæsonskiftet er i gang og har allerede lukket ekstragrupperne",
+  flag_off: "⚠ smart placering er slukket; sæsonskiftet lukker ingen grupper",
+  movement_skipped: "⚠ op- og nedrykning er slået fra for dette skifte; sæsonskiftet lukker ingen grupper",
+});
+
+/** @param {Awaited<ReturnType<typeof projectCutoverSeniorPools>>} projection */
+export function formatCutoverPoolsReport(projection) {
+  const { source, closing, remaining, managersAfter, standingsFinal, worstCase } = projection;
+  const lines = ["\n── #9431 grupper efter sæsonskiftet (sæsonskiftets egen beregning) ──", `  ${CUTOVER_SOURCE_TEXT[source]}`];
+  lines.push(`  lukker ved skiftet, får INGEN løb: ${closing.map(cutoverPoolName).join(" · ") || "ingen"}`);
+  lines.push(`  findes efter skiftet: ${remaining.map((p) => `${cutoverPoolName(p)} (${managersAfter.get(p.id) ?? 0} managere)`).join(" · ")}`);
+  lines.push(`  stillingen er ${standingsFinal ? "endelig" : "IKKE endelig: hvem der er i grupperne kan ændre sig, ikke hvilke grupper der findes"}`);
+  for (const t of worstCase) lines.push(`  D${t.tier} værste udfald: ${t.worst} af ${t.seats} pladser ✅`);
+  return lines;
+}
+
+/**
+ * #5795 + #9431: grupperne der lukker ved skiftet, og som kalenderen derfor springer over.
+ * Fra S7 spørges sæsonskiftet altid for senioren; `--target-structure` lægges oveni.
+ * Et usikkert svar kaster (fail-closed, ingen override). Kun SELECT.
+ *
+ * @returns {Promise<{ retireIds: Set<number>, lines: string[] } | null>} null = intet at tage hensyn til
+ */
+export async function resolveCalendarCutover({ supabase, seasonNumber, squad = "senior", structure = null }) {
+  const askCutover = squad === "senior" && seasonNumber >= SUNDAY_TRANSITION_FROM_SEASON;
+  if (!structure && !askCutover) return null;
+  const retireIds = new Set();
+  const lines = [];
+  if (structure) {
+    const target = await loadCutoverPoolRetirement({ supabase, structure });
+    for (const id of target.retireIds) retireIds.add(id);
+    lines.push(...formatTargetStructureReport({ structure, ...target }));
+  }
+  if (askCutover) {
+    const refuse = (code, cause) => new Error(`#9431: ${CUTOVER_STOP_TEXT[code] ?? CUTOVER_STOP_TEXT.state_unreadable}. Kalenderen er IKKE planlagt. (${cause})`);
+    const { data: outgoing, error } = await supabase.from("seasons").select("id, number, status").eq("number", seasonNumber - 1).maybeSingle();
+    if (error) throw refuse("state_unreadable", error.message);
+    if (outgoing?.status !== "active") throw refuse("outgoing_season", `sæson ${seasonNumber - 1}: ${outgoing?.status ?? "findes ikke"}`);
+    let projection;
+    try {
+      projection = await projectCutoverSeniorPools({ supabase, seasonId: outgoing.id, seasonNumber: outgoing.number });
+    } catch (e) {
+      const refusal = refuse(e.code, e.message);
+      refusal.cause = e;
+      throw refusal;
+    }
+    for (const id of projection.retireIds) retireIds.add(id);
+    lines.push(...formatCutoverPoolsReport(projection));
+  }
+  return { retireIds, lines };
+}
+
 // #6367: benchmark-gaten koeres nu i materializeTierCalendars, den ene funktion ALLE
 // skrivestier gaar igennem. Funktionerne re-eksporteres her, saa kaldere og tests er uaendrede.
 export { s5GateRacesFromPlan, runS5BenchmarkGateForPlan } from "../lib/tierCalendarMaterializer.js";
@@ -891,14 +959,11 @@ if (isMain) {
       seasonTransitionAt: transition.at, previousSeasonLastStageAtByTier, seasonLastRaceDay: window.lastRaceDay,
     };
 
-    // #5795: målstrukturen. Kun SELECT; puljerne der pensioneres ved skiftet sendes til
-    // materializeren som `cutoverRetiredPoolIds` i BÅDE dry-run og apply, så de to ikke kan
-    // planlægge hver sin kalender.
-    let cutover = null;
-    if (targetStructure) {
-      cutover = await loadCutoverPoolRetirement({ supabase, structure: targetStructure });
-      for (const line of formatTargetStructureReport({ structure: targetStructure, ...cutover })) console.log(line);
-    }
+    // #5795/#9431: puljerne der lukker ved skiftet. Kun SELECT; de sendes til materializeren
+    // som `cutoverRetiredPoolIds` i BÅDE dry-run og apply, så de to ikke kan planlægge hver
+    // sin kalender. Kan sæsonskiftet ikke beregnes sikkert, stopper kørslen her.
+    const cutover = await resolveCalendarCutover({ supabase, seasonNumber, squad, structure: targetStructure });
+    for (const line of cutover?.lines ?? []) console.log(line);
     const cutoverArgs = cutover ? { cutoverRetiredPoolIds: [...cutover.retireIds] } : {};
 
     // 1) Planlæg (altid dry-run først — også når vi skal apply'e).
@@ -1227,11 +1292,11 @@ if (isMain) {
       const v = await postVerify({ supabase, seasonId });
       console.log(`  races=${v.raceCount} · race_stage_profiles=${v.profileCount} · race_stage_schedule=${v.scheduleCount}`);
       console.log(`  løb pr. pulje: ${v.pools.map(([d, n]) => `${d}:${n}`).join(" · ")}`);
-      // #5795: med målstrukturen må ingen pulje der pensioneres ved skiftet have fået løb.
+      // #5795/#9431: ingen pulje der lukker ved skiftet må have fået løb.
       const orphanPools = cutover ? racesInCutoverRetiredPools({ poolCounts: v.pools, retireIds: cutover.retireIds }) : [];
       if (cutover) console.log(`  løb i puljer der pensioneres ved skiftet: ${orphanPools.length ? orphanPools.map(([d, n]) => `${d}:${n}`).join(" · ") : "0"}  ${orphanPools.length ? "❌" : "✅"}`);
       if (orphanPools.length) {
-        console.error(`\n❌ #5795: ${orphanPools.length} pulje(r) der pensioneres ved skiftet har fået løb — kalenderen er IKKE skrevet mod målstrukturen. Undersøg før pensioneringen køres; rollback: --apply --replace-existing.`);
+        console.error(`\n❌ #5795/#9431: ${orphanPools.length} pulje(r) der lukker ved skiftet har fået løb. Undersøg før sæsonskiftet køres; rollback: --apply --replace-existing.`);
       }
       if (v.pastStages > 0) {
         console.error(`\n❌ ${v.pastStages} etape(r) er planlagt i FORTIDEN. Det er 27/6-blitzens tilstand — undersøg FØR race-scheduleren kører igen.`);
