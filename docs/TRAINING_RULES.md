@@ -727,7 +727,18 @@ springes over og må aldrig stoppe registrering eller gem
 
 **Tænd og sluk (kun ejeren siger til).**
 
-- **Tænd** før kl. 20: `UPDATE app_config SET value='"<dagens dato>"'::jsonb, updated_at=now() WHERE key='training_midnight_from';`
+- **Tænd** før kl. 19.55, og kun når #9704 er migreret
+  (`to_regprocedure('public.training_cutover_state()')` er ikke NULL). Kommandoen sætter selv dagens
+  danske dato. Svarer den med 0 rækker, er der ikke tændt:
+
+```sql
+UPDATE app_config
+SET value = to_jsonb(to_char(now() AT TIME ZONE 'Europe/Copenhagen', 'YYYY-MM-DD')), updated_at = now()
+WHERE key = 'training_midnight_from'
+  AND (now() AT TIME ZONE 'Europe/Copenhagen')::time < '19:55'
+RETURNING value;
+```
+
 - **Sluk** kun mellem kl. 02.05 og kl. 20, når alle gårsdage er lukket:
   `UPDATE app_config SET value='"off"'::jsonb, updated_at=now() WHERE key='training_midnight_from';`
   Slukkes der før, kan et gem ændre en gårsdag, som ikke er færdig. Indtil fristen kl. 02 kan en
