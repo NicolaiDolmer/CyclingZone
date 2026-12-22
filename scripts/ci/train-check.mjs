@@ -33,6 +33,8 @@ const PROOF_TITLE = 'train-check';
 const NUMBERING_PREFIX = 'chore(patch-notes): nummerer ';
 // GitHubs compare-API returnerer hoejst 300 filer: en fuld liste er ikke et bevis.
 const COMPARE_FILE_CAP = 300;
+// Saa mange groenne koersler undersoeges for bevis (tre opslag hver), saa trinnet holder sin tidsgraense.
+const PROOF_LOOKBACK = 4;
 const SHA = /^[0-9a-f]{40}$/;
 
 export function parseMode(text) {
@@ -59,11 +61,14 @@ async function modeAt(gh, repo, sha) {
  */
 export async function findBase({ gh, repo, sha, requireOn }) {
   const { workflow_runs: runs = [] } = await gh(runsPath(repo, 'status=success&per_page=10'));
+  let looked = 0;
   for (const run of runs) {
+    if (looked >= PROOF_LOOKBACK) return null;
     if (run.conclusion !== 'success' || run.head_sha === sha) continue;
     if (String(run.head_commit?.message ?? '').startsWith(NUMBERING_PREFIX)) continue;
     const diff = await gh(`repos/${repo}/compare/${run.head_sha}...${sha}`);
     if (diff.status !== 'ahead') continue; // nyere end sha, eller ikke i dens historik
+    looked += 1;
     if (requireOn && (await readProof(gh, repo, await jobsOf(gh, repo, run)))?.mode !== 'on') continue;
     const files = diff.files ?? [];
     return files.length >= COMPARE_FILE_CAP ? null : { sha: run.head_sha, files };
@@ -96,6 +101,9 @@ export function parseProof(message) {
   return m && { mode: m[1], base: m[2], marketing: m[3] === 'true', ts: m[4] };
 }
 
+// Roed, udloebet eller fejlet opstart: koeen stopper paa det i dag, saa det goer den nye regel ogsaa.
+// En afbrudt eller igangvaerende koersel er derimod daekket af togets sidste commit.
+const stopsTrain = (run) => run?.status === 'completed' && !['success', 'cancelled'].includes(run.conclusion);
 const marketingBuilt = (jobs) => jobs.some((job) => job.name === MARKETING_JOB && job.conclusion === 'success');
 
 async function trainRuns(gh, repo, shas) {
@@ -170,9 +178,8 @@ export async function verify(deps) {
   let reason = 'den faelles kontrol er ikke groen';
   try {
     const runs = await trainRuns(gh, repo, shas);
-    if (runs.some((run) => run?.conclusion === 'failure')) {
-      // Ogsaa et tidligere commit, der naaede at blive roedt, stopper koeen som i dag.
-      reason = 'et commit i toget er roedt';
+    if (runs.some(stopsTrain)) {
+      reason = 'et commit i toget er roedt eller blev ikke gennemfoert';
     } else if (runs.at(-1)?.conclusion === 'success') {
       const proven = await trainProof(gh, repo, runs, shas);
       if (proven?.links.every(({ proof, jobs }) => proof.mode === 'on' && proof.ts === 'ok' && (!proof.marketing || marketingBuilt(jobs)))) return { green: true, base: proven.base };
@@ -204,6 +211,7 @@ export async function shadow({ gh, repo, shas, current, solo }) {
   });
   if (last?.status !== 'completed' || !['success', 'failure'].includes(last.conclusion)) return answer('ukendt', 'togets sidste commit har intet resultat');
   if (last.conclusion === 'failure') return answer('roed', 'togets sidste commit er roed; hver SHA kontrolleres');
+  if (runs.some(stopsTrain)) return answer('roed', 'et tidligere commit i toget er roedt eller blev ikke gennemfoert');
   const proven = await trainProof(gh, repo, runs, shas);
   if (!proven) return answer('ukendt', 'intet bevis for hele toget; hver SHA kontrolleres');
   if (proven.links.some(({ proof }) => proof.ts === 'red')) return answer('roed', 'ny JS-fil i frontend/ et sted i toget');

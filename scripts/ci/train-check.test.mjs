@@ -81,6 +81,19 @@ test('ci: en groen koersel uden bevis bliver aldrig udgangspunkt', async () => {
   assert.deepEqual(await coverage({ ...hub, sha: C, before: B, mode: 'on' }), { mode: 'on', base: BASE, marketing: true, offenders: [] });
 });
 
+test('ci: soegningen efter bevis stopper efter fire groenne koersler', async () => {
+  let proofs = 0;
+  const runs = Array.from({ length: 10 }, (_, i) => ({ id: i, head_sha: String(i).repeat(40), conclusion: 'success', head_commit: { message: 'x' } }));
+  const gh = async (path) => {
+    if (path.includes('/compare/')) return { status: 'ahead', files: [] };
+    if (path.includes('/jobs')) return { jobs: [{ id: 1, name: 'marketing-changes' }] };
+    if (path.endsWith('/annotations')) { proofs += 1; return []; }
+    return { workflow_runs: runs };
+  };
+  assert.equal(await findBase({ gh, repo, sha: C, requireOn: true }), null);
+  assert.equal(proofs, 4);
+});
+
 test('ci: trinnets output og koeens argumenter', () => {
   assert.equal(ciOutput({ mode: 'on', base: BASE, marketing: false, offenders: [] }), 'mode=on\nmarketing=false\nts=ok\n');
   assert.equal(ciOutput({ mode: 'shadow', base: BASE, marketing: true, offenders: ['x.js'] }), 'mode=shadow\nmarketing=true\nts=red\n');
@@ -125,11 +138,13 @@ test('groen koersel uden bevis for hele toget godkender intet', async () => {
 });
 
 test('et roedt commit i toget bliver aldrig overset, selv om det sidste er groent', async () => {
-  const hub = github({ runs: { [A]: red, [B]: cancelled, [C]: ok } });
-  const result = await verify({ ...hub, shas });
-  assert.equal(result.green, false);
-  assert.match(result.reason, /roedt/);
-  assert.deepEqual(hub.calls, ['3/rerun'], 'kun den afbrudte koersel startes igen');
+  for (const conclusion of ['failure', 'timed_out', 'startup_failure', 'action_required']) {
+    const hub = github({ runs: { [A]: { conclusion }, [B]: cancelled, [C]: ok } });
+    const result = await verify({ ...hub, shas });
+    assert.equal(result.green, false, conclusion);
+    assert.match(result.reason, /roedt/);
+    assert.deepEqual(hub.calls, ['3/rerun'], 'kun den afbrudte koersel startes igen');
+  }
   const built = await verify({ ...github({ runs: { [A]: cancelled, [B]: cancelled, [C]: ok }, proof: `mode=on base=${BASE} marketing=true ts=ok`, marketingBuilt: true }), shas });
   assert.equal(built.green, true, 'marketing er bygget, naar beviset kraever det');
 });
@@ -161,13 +176,13 @@ test('skygge: ny afgoerelse for alle togforloeb, uden et eneste skrivende kald',
     ['skyldig foerst', { [A]: red, [B]: red, [C]: red }, 'roed', {}, { verdict: 'roed', agree: true }],
     ['skyldig midt', { [A]: ok, [B]: red, [C]: red }, 'roed', {}, { verdict: 'roed', agree: true }],
     ['skyldig sidst', { [A]: ok, [B]: ok, [C]: red }, 'roed', {}, { verdict: 'roed', agree: true }],
-    ['roed midt, rettet sidst', { [A]: ok, [B]: red, [C]: ok }, 'roed', {}, { verdict: 'groen', agree: false }],
+    ['roed midt, rettet sidst', { [A]: ok, [B]: red, [C]: ok }, 'roed', {}, { verdict: 'roed', agree: true }],
     ['afbrudt koersel', { [A]: ok, [B]: ok, [C]: cancelled }, 'ukendt', {}, { verdict: 'ukendt', agree: null }],
     ['manglende koersel', { [A]: ok, [B]: ok }, 'ukendt', {}, { verdict: 'ukendt', agree: null }],
     ['intet bevis', { [A]: ok, [B]: ok, [C]: ok }, 'groen', { proof: null }, { verdict: 'ukendt', agree: null }],
     ['marketing ikke maalt', { [A]: ok, [B]: ok, [C]: ok }, 'groen', { proof: `mode=shadow base=${BASE} marketing=true ts=ok` }, { verdict: 'ukendt', agree: null }],
     ['marketing maalt', { [A]: ok, [B]: ok, [C]: ok }, 'groen', { proof: `mode=shadow base=${BASE} marketing=true ts=ok`, marketingBuilt: true }, { verdict: 'groen', agree: true }],
-    ['ny JS-fil i toget', { [A]: red, [B]: ok, [C]: ok }, 'roed', { proof: `mode=shadow base=${BASE} marketing=false ts=red` }, { verdict: 'roed', agree: true }],
+    ['ny JS-fil i toget, kun set samlet', { [A]: ok, [B]: ok, [C]: ok }, 'groen', { proof: `mode=shadow base=${BASE} marketing=false ts=red` }, { verdict: 'roed', agree: false }],
   ];
   for (const [name, runs, current, opts, expected] of cases) {
     const hub = github({ mode: 'shadow', runs, ...opts });
