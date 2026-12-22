@@ -56,14 +56,16 @@ GRANT SELECT, INSERT, UPDATE ON public.youth_seat_requests TO service_role;
 -- Truppens ungdomsløb, der er i gang, og hvornår sidste etape køres ('infinity', hvis planen mangler).
 -- Et løb er begyndt, når etape 1's starttid er nået (samme lås som udtagelsen, raceStartLock.js).
 -- Ét minut før tæller med, så et felt, motoren er ved at hente, aldrig ændres.
+-- Løb i en lukket gruppe bliver aldrig kørt; deres starttid tæller kun, hvis løbet faktisk er begyndt.
 CREATE OR REPLACE FUNCTION public.youth_races_under_way(p_squad text, p_now timestamptz)
 RETURNS TABLE (race_id uuid, until timestamptz) LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
   SELECT r.id, coalesce((SELECT max(s.scheduled_at) FROM public.race_stage_schedule s WHERE s.race_id = r.id), 'infinity')
     FROM public.races r
    WHERE r.squad = p_squad AND r.status <> 'completed'
      AND (r.status <> 'scheduled' OR coalesce(r.stages_completed, 0) > 0
-       OR EXISTS (SELECT 1 FROM public.race_stage_schedule s
-                   WHERE s.race_id = r.id AND s.stage_number = 1 AND s.scheduled_at <= p_now + interval '1 minute'));
+       OR (EXISTS (SELECT 1 FROM public.race_stage_schedule s
+                    WHERE s.race_id = r.id AND s.stage_number = 1 AND s.scheduled_at <= p_now + interval '1 minute')
+           AND NOT EXISTS (SELECT 1 FROM public.league_divisions d WHERE d.id = r.league_division_id AND d.retired_at IS NOT NULL)));
 $$;
 
 -- Hvornår er holdet færdigt med de ungdomsløb, det er i gang med? NULL = nu.
@@ -127,7 +129,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
      ORDER BY r.id LIMIT 1
   )
   SELECT pg_catalog.jsonb_build_object('ahead', req.ahead, 'raceId', race.id, 'raceName', race.name,
-           'until', CASE WHEN race.until = 'infinity' THEN NULL ELSE race.until END)
+           'until', CASE WHEN race.until = 'infinity' OR race.until <= p_now THEN NULL ELSE race.until END)
     FROM req LEFT JOIN race ON true;
 $$;
 

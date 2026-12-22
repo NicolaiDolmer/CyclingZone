@@ -109,6 +109,17 @@ test("inden for fem minutter før start kan pladsen stadig gives", async () => {
   assert.equal((await request(db, 4, { now: "2026-12-31T17:55:00Z" })).status, "accepted");
 });
 
+test("et løb i en lukket gruppe bliver aldrig kørt og holder ikke på et computerhold; er det begyndt, gør det", async () => {
+  const left = "00000000-0000-0000-0000-000000000698";
+  await addRace(db, left, "junior", C, ["2026-12-28T18:00:00Z"], 1);
+  await enter(db, left, 11);
+  assert.equal((await request(db, 4, { order: [team(11)] })).replacedAiTeamId, team(11));
+  await seed(db);
+  await addRace(db, left, "junior", C, ["2026-12-28T18:00:00Z", "2026-12-29T18:00:00Z"], 1);
+  await enter(db, left, 11); await startRace(db, left);
+  assert.equal((await request(db, 4, { order: [team(11)] })).replacedAiTeamId, team(12));
+});
+
 test("når ingen kan vige nu, vælges gruppen, der først bliver fri", async () => {
   await stageRacesUnderWay();
   await db.query("UPDATE public.race_stage_schedule SET scheduled_at='2027-01-04T18:00:00Z' WHERE race_id=$1 AND stage_number=3", [RACE.a1]);
@@ -236,6 +247,12 @@ test("ventetiden siger, hvilket løb der ventes på, og hvornår sidste etape k�
   await stageRacesUnderWay();
   await request(db, 4, { now: MID });
   assert.deepEqual(await wait(4), { ahead: 0, raceId: RACE.a1, raceName: "Løb 601", until: "2027-01-02T18:00:00+00:00" });
+});
+
+test("er løbet forsinket, nævnes det, men uden et tidspunkt, der er passeret", async () => {
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  assert.deepEqual(await wait(4, "2027-01-02T18:30:00Z"), { ahead: 0, raceId: RACE.a1, raceName: "Løb 601", until: null });
 });
 
 test("nummer to i køen venter på det næste computerhold, ikke på det første", async () => {
