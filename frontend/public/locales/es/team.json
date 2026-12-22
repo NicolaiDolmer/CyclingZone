@@ -3,7 +3,7 @@
     "fallbackTitle": "Mi equipo",
     "managerLabel": "Mánager: {name}",
     "seniorCapTooltip": "El tope de plantilla es de {cap} ciclistas sénior. Los ciclistas de la academia no cuentan para él.",
-    "clubCount": "{count}/{cap} ciclistas en el club",
+    "clubCount": "{count}/{cap} en el club",
     "ownAuctionsLine": "{count, plural, one {# ciclista en subasta} other {# ciclistas en subasta}}",
     "stats": {
       "salaryPerSeason": "Salario/temporada"

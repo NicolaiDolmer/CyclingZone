@@ -39,7 +39,7 @@ async function openTeam(page: Page, u23: number) {
 // Tallet er serverens: alle egne ryttere i alle tre trupper plus dem på vej ind.
 test("#9366 Mit hold viser klubloftet ved siden af truppens pladser", async ({ page }) => {
   await openTeam(page, 22);
-  await expect(page.locator("main header").getByText("58/60 ryttere i klubben")).toBeVisible();
+  await expect(page.locator("main header").getByText("58/60 i klubben")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 

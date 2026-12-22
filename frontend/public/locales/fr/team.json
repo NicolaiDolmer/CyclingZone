@@ -3,7 +3,7 @@
     "fallbackTitle": "Mon équipe",
     "managerLabel": "Manager : {name}",
     "seniorCapTooltip": "Le plafond d'effectif est de {cap} coureurs seniors. Les coureurs de l'académie n'y comptent pas.",
-    "clubCount": "{count}/{cap} coureurs dans le club",
+    "clubCount": "{count}/{cap} dans le club",
     "ownAuctionsLine": "{count, plural, one {# coureur aux enchères} other {# coureurs aux enchères}}",
     "stats": {
       "salaryPerSeason": "Salaire/saison"

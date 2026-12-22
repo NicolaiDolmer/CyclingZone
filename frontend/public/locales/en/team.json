@@ -3,7 +3,7 @@
     "fallbackTitle": "My Team",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "Squad cap is {cap} senior riders. Academy riders don't count toward it.",
-    "clubCount": "{count}/{cap} riders in the club",
+    "clubCount": "{count}/{cap} in the club",
     "ownAuctionsLine": "{count, plural, one {# rider on auction} other {# riders on auction}}",
     "stats": {
       "salaryPerSeason": "Salary/season"
