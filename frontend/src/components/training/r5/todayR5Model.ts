@@ -338,11 +338,13 @@ export function canSetTrainingToday(row: Pick<R5Row, "racing" | "fields" | "race
 
 /**
  * Faar rytteren holdlinjens og gruppeknappens valg med? Valget gemmes som hans plan og gaelder
- * ogsaa de naeste dage, saa en rytter, der er skadet hele dagen, er med: ellers ville han traene
+ * ogsaa de naeste dage, saa en rytter, skaden holder ude resten af dagen, er med: ellers ville han traene
  * efter den gamle plan, naar han er rask igen (#9339). Hans egne pas i dag er stadig laast.
  */
 export function takesTeamTraining(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots">): boolean {
-  return !row.racing || canSetTrainingToday(row);
+  // Et skadet pas er her et frit pas: styrter han i dagens loeb, er resten af dagen skadet.
+  const fields = row.fields.map((f) => (f === INJURED ? null : f));
+  return !row.racing || canSetTrainingToday({ ...row, fields });
 }
 
 /**

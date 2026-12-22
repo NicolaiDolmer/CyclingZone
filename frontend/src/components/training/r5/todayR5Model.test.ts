@@ -693,6 +693,17 @@ test("#9339 et loebsfelt staar stadig som loeb, og uden skade er alt uaendret", 
   assert.deepEqual(coverInjured(TEMPO5, injuryCoverage(raceDays(0), TEMPO5).covered), TEMPO5);
 });
 
+test("#9339 styrtet i dagens loeb og skadet resten af dagen: holdets valg gaelder ham stadig", () => {
+  const base = { id: "a", racing: true, raceFieldsKnown: true };
+  const crashed = row({ ...base, fields: [STAGE, INJURED, INJURED, INJURED, INJURED] });
+  assert.equal(canSet9339(crashed), false, "hans egne pas i dag er laast");
+  assert.deepEqual(teamLine(new Set(), [crashed]).ids, ["a"]);
+  assert.deepEqual(teamLine(new Set(["a"]), [crashed]), { kind: "selected", ids: ["a"] });
+  // Er alle pas koert, eller kendes loebsfelterne ikke, er han ude som foer.
+  assert.deepEqual(teamLine(new Set(), [{ ...crashed, ranSlots: new Set([0, 1, 2, 3, 4]) }]).ids, []);
+  assert.deepEqual(teamLine(new Set(), [{ ...crashed, raceFieldsKnown: false }]).ids, []);
+});
+
 test("#9339 TodayR5: gruppeknappen tager en rytter, der er skadet hele dagen, med paa baade computer og telefon", () => {
   const src = readFileSync(join(here, "TodayR5.tsx"), "utf8");
   assert.equal(src.split("applyEffort(v, g.rows.filter(takesTeamTraining)").length - 1, 2);
