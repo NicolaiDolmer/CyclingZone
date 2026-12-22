@@ -25,6 +25,7 @@ import RacePeekCard from "../components/calendar/RacePeekCard.tsx"; // #6514
 import CalendarViewSwitch from "../components/calendar/CalendarViewSwitch.tsx"; // #6683
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { effectiveCalendarView } from "../lib/calendarTable.ts"; // #6683
+import { divisionLabel } from "../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 
 const API = import.meta.env.VITE_API_URL;
 // #6683 (ejer 25/10): tabellen hentes foerst naar den vises, saa kalenderens bundle ikke vokser.
@@ -382,7 +383,7 @@ export default function CalendarPage() {
             >
               <option value="">{t("poolMenu.all")}</option>
               {tierPools.map((p) => (
-                <option key={p.id} value={p.id}>{p.label}</option>
+                <option key={p.id} value={p.id}>{divisionLabel(p.label)}</option>
               ))}
             </Select>
           )}
@@ -449,7 +450,7 @@ export default function CalendarPage() {
             >
               <option value="">{t("poolMenu.all")}</option>
               {tierPools.map((p) => (
-                <option key={p.id} value={p.id}>{p.label}</option>
+                <option key={p.id} value={p.id}>{divisionLabel(p.label)}</option>
               ))}
             </Select>
           )}
@@ -748,7 +749,7 @@ function StageChip({ ev, t, className = "", onPeek = null, status = null }) {
   const secondLine = [stageLabel, cancelled ? t("chip.cancelled") : ev.time].filter(Boolean).join(" · ");
 
   // Full name + meta is always the accessible name (visible name truncates hard in narrow cells).
-  const a11yLabel = `${ev.name} · ${typeLabel}${secondLine ? ` · ${secondLine}` : ""}${ev.poolLabel ? ` · ${ev.poolLabel}` : ""}`;
+  const a11yLabel = `${ev.name} · ${typeLabel}${secondLine ? ` · ${secondLine}` : ""}${ev.poolLabel ? ` · ${divisionLabel(ev.poolLabel)}` : ""}`;
   const chipClass = `block rounded-cz border px-1.5 py-0.5 leading-tight transition-colors
         ${mine
           ? "border-cz-accent/40 bg-cz-accent/[0.07] hover:bg-cz-accent/[0.14]"
