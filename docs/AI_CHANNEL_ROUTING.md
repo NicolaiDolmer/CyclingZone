@@ -28,17 +28,20 @@ Risiko styrer model og indsats. `model` sættes eksplicit i hvert Agent- og Work
 
 | Model | Bruges til |
 |---|---|
-| **Fable** | **Kun** irreversible beslutninger der rammer mange spillere, eller når Opus har fejlet. Opus laver en bevispakke først. Én dom pr. motorpakke |
+| **Fable** | **Kun** irreversible beslutninger der rammer mange spillere, eller når Opus på ekstra høj indsats ikke er nok. Opus laver en bevispakke først. Én dom pr. motorpakke |
 | **Opus** | Byg og review af motor, økonomi, træning, data og al spillertekst · dommer · dirigent og prioritering |
-| **Sonnet** | Almindeligt byg, tests og rutine-review. Opus overtager efter 2 fejl |
+| **Sonnet** | Almindeligt byg, tests og rutine-review. Er resultatet ikke godt nok, følges rækkefølgen herunder |
 | **Haiku** | Kun læsning |
 
 | Indsats | Bruges til |
 |---|---|
+| Ekstra høj (`xhigh`) | Svære opgaver på over 30 minutter (ejer 22/12). `wave.js` tager kun lav, mellem og høj |
 | Høj | Motor, økonomi, datareparationer, Fable-domme · dirigenten, når den selv træffer en beslutning om motor, økonomi eller data |
 | Mellem | Standard, også dirigenten |
 | Lav | Mekaniske opgaver |
 | Max | Kun efter ejerens ja |
+
+**Er resultatet ikke godt nok (ejer 22/12):** 1. ret opgaveteksten · 2. hæv indsatsen ét trin på samme model · 3. skift først derefter model. Motor, økonomi og data starter fortsat på Opus/høj.
 
 Fable-reglen afløser "Fable-dommer før merge på motor, træning og penge" (ejer 10/11). Kravet om en uafhængig dommer består (AGENTS.md regel 40); dommeren er normalt Opus. Reglen går forud for ældre "Fable"-noter i planer og SSOT'er.
 
