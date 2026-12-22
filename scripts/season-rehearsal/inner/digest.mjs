@@ -38,6 +38,8 @@ const AREAS = {
     M31: [['race_stage_timelines', RACED]],
     M32: [['race_incidents', RACED], ['rider_condition']],
     M33: [['race_entries', RACED], ['season_standings']],
+    M34: [['races', "t.season_id = '00000000-0000-0000-0000-000000000007'"], ['race_simulation_runs', RACED]],
+    M35: ['race_stage_moments', 'race_stage_passages', 'race_day_participation', 'training_race_loads', 'rider_career_events', 'rider_reputation_events'].map((table) => [table, RACED]),
   },
 };
 

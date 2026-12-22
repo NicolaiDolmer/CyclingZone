@@ -20,7 +20,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `G8` | "Træn nu" før, under og efter skiftet (kræver #9720) |
 | `G10` | Form, træthed og skader nulstilles præcis én gang |
 | `G11` | Gradvis aldring tændt og slukket (kræver #9740) |
-| `RT` | `rider_track_8737` tændt og slukket giver samme skifte og samme løb: en flad etape, en bjergetape og en enkeltstart |
+| `RT` | `rider_track_8737` tændt og slukket giver samme skifte og samme løb: en flad etape, en bjergetape, en enkeltstart og et endagsløb |
 
 ## Det, den offentlige log viser
 
@@ -108,11 +108,12 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | Nummer | Betydning |
 |---|---|
 | `J01`-`J03` | Etaper, der ikke blev kørt; uden resultat eller startliste; uden tidslinje, eller hvor positionssporet ikke passer til kontakten. Enkeltstarten skal aldrig have et spor |
-| `J04`-`J06` | Tid for hele etapen: flad, bjerg, enkeltstart |
-| `J07`-`J09` | Tid for 100 gange at skrive etapens tidslinje: flad, bjerg, enkeltstart. 5 s = 0,05 s pr. gang |
+| `J04`-`J06`, `J14` | Tid for hele etapen: flad, bjerg, enkeltstart, endagsløb (hvor også løbets afslutning køres) |
+| `J07`-`J09`, `J15` | Tid for 100 gange at skrive etapens tidslinje: flad, bjerg, enkeltstart, endagsløb. 5 s = 0,05 s pr. gang |
 | `J10`-`J11` | Trinnet, der kører løbene: kontakten slukket, tændt |
 | `J12`, `J13` | Hold, hvis point i stillingen ikke er dem fra løbene; der var uheld at sammenligne (ellers "ikke prøvet") |
-| `M30`-`M33` | Rækker, der er anderledes med kontakten tændt: resultater, tidslinje, uheld og form, startlister og stilling |
+| `J16`, `J17` | Kontakten tændt: etaper, hvor tidslinjen er over 0,1 s langsommere at skrive pr. gang; etaper, hvor sporet ikke når mål eller ikke kan læses |
+| `M30`-`M35` | Rækker, der er anderledes med kontakten tændt: resultater, tidslinje, uheld og form, startlister og stilling, løbet selv og motorens input, øjeblikke, passager, løbsdage, træningsbelastning, karriere og omdømme. Er tallet ikke 0, køres den slukkede prøve to gange, før sporet får skylden |
 
 ## Kendte huller
 
@@ -121,5 +122,5 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 - UDP og IPv6 har ingen modprøve, fordi GitHubs maskine ikke altid har dem. Beviset er, at der hverken er netkort eller rute.
 - Løb, der ikke er kørt endnu, sættes som færdige uden resultater. Stillingen er derfor dagens, og ingen er tilmeldt et løb uden resultat.
 - Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke. `K02`-`K04` er uden computerhold.
-- `RT` kører kun første etape af tre seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
+- `RT` kører kun første etape af fire seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
 - `G8` prøver ni hold på knappen og alle hold om natten.
