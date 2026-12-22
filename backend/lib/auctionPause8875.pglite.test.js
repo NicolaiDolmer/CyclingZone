@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { PGlite } from "@electric-sql/pglite";
+import { openTestDb } from "./testdb/openTestDb.ts";
 import { SCHEMA } from "./__fixtures__/auctionNoFall9390Db.js";
 
 const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
@@ -15,8 +15,7 @@ const START = "2099-12-26T16:00:00Z", OPENED = "2099-12-26T16:20:00Z";
 const PAUSED = /auctions_paused_season_change/;
 
 async function setup(t, { on = true } = {}) {
-  const db = new PGlite();
-  t.after(() => db.close());
+  const { db } = await openTestDb(t);
   await db.exec(SCHEMA);
   await db.exec(`ALTER TABLE seasons ADD COLUMN start_date date, ADD COLUMN end_date date;
     CREATE TABLE season_end_claims(season_id uuid PRIMARY KEY, claimed_at timestamptz NOT NULL);

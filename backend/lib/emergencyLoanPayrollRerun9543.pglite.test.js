@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { PGlite } from "@electric-sql/pglite";
+import { openTestDb } from "./testdb/openTestDb.ts";
 import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
 
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
@@ -30,8 +30,7 @@ const sql = (name) => readFile(new URL(`../../database/${name}`, import.meta.url
  * balance: saldoen før lønkørslen (standard 50.000, under lønnen).
  */
 async function fixture(t, { previousLoan = true, previousUncovered = false, atCeiling = false, balance = 50_000 } = {}) {
-  const db = new PGlite();
-  t.after(() => db.close());
+  const { db } = await openTestDb(t);
   await db.exec(`
     CREATE ROLE service_role;
     CREATE ROLE authenticated;
