@@ -9,7 +9,7 @@
 //   --expect=stopped     a --kill is on its way
 //   --press=yes          managers press "Train now" while it runs (train.mjs)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { argument, openDatabase, openGame, result, run, S7 } from './lib.mjs';
+import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 import { pressDuring } from './train.mjs';
 
 const TIMES = { standings: 'T01', movement: 'T02', season_end: 'T03', sponsor_objectives: 'T04', fatigue: 'T05', injury: 'T06',
@@ -82,8 +82,9 @@ await run(async () => {
   if (expected === 'resumed') result('A14', ['published', 'already_published'].includes(answer?.status) && open === 1 ? 0 : 1);
   if (expected === 'busy') result('A05', answer?.status === 'busy' && open === 0 ? 0 : 1);
   if (expected === 'not-open') {
-    // It must have got as far as making the new season. Stopped by the clock proves nothing.
-    const made = await db.count(`SELECT count(*) FROM seasons WHERE id = '${S7}' AND status = 'upcoming'`);
+    // It must have done all the work before the opening. Stopped by the clock proves nothing.
+    const made = await db.count(`SELECT count(*) FROM seasons s JOIN season_cutover_readiness c ON c.from_season_id = '${S6}'
+      WHERE s.id = '${S7}' AND s.status = 'upcoming' AND c.start_completed_at IS NOT NULL`);
     const tried = answer?.skipped !== 'not_due' && ![CUTOVER_NOT_DUE, CUTOVER_TIME_INVALID].includes(answer?.code);
     result('A06', !['published', 'already_published'].includes(answer?.status) && open === 0 && made === 1 && tried ? 0 : 1);
   }

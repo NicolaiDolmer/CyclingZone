@@ -53,7 +53,7 @@ export const scenarios = {
       fresh(13), clock(13, OPENING), cutover(13), digest(13, 'compare', 'whole'),
     ],
     G5: [
-      fresh(10, 'raw'), node('O11', 'settle', [], HOUR), clock(12, OPENING), cutover(12, 'not-open'), ...calendar(13), wait(14, 1), cutover(14), controls(14),
+      fresh(10, 'raw'), node('O11', 'settle', ['--calendar=none'], HOUR), clock(12, OPENING), cutover(12, 'not-open'), ...calendar(13), wait(14, 1), cutover(14), controls(14),
     ],
     G6: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.slice(0, 6).flatMap((stop, index) => stopped(11 + index, stop))],
     // The other half, so that both fit in a job. The two can run at the same time.
