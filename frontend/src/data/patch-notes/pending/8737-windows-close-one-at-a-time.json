@@ -8,11 +8,11 @@
       "area": "interface",
       "en": {
         "title": "Escape closes only the window on top",
-        "body": "Pressing Escape with two windows open now closes only the one on top. On Android, the back gesture closes the window instead of leaving the page."
+        "body": "Pressing Escape with two windows open now closes only the one on top. On Android, the back gesture now closes some windows instead of leaving the page. More will follow."
       },
       "da": {
         "title": "Escape lukker kun det øverste vindue",
-        "body": "Escape lukker nu kun det øverste, når to vinduer er åbne. På Android lukker tilbage-gestussen vinduet i stedet for at forlade siden."
+        "body": "Escape lukker nu kun det øverste, når to vinduer er åbne. På Android lukker tilbage-gestussen nu nogle vinduer i stedet for at forlade siden. Flere følger."
       },
       "refs": [
         8737
