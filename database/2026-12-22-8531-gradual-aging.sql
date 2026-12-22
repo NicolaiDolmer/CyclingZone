@@ -2,8 +2,8 @@
 -- saesonskiftet. Ligger bag kontakten gradual_aging_8531, som oprettes 'off'.
 --
 -- Slukket: ingen plan oprettes, intet falder dagligt, og traeningen gemmer praecis som foer.
--- commit_training_date_tick faar ét nyt tjek, som kun virker, naar motoren sender feltet 'observed'
--- (det goer den kun med kontakten taendt).
+-- commit_training_date_tick faar ét nyt tjek: er et point faldet for rytteren inden for den seneste
+-- time, skal gemningen vise de evner, den er regnet fra ('observed'). Uden fald aendrer tjekket intet.
 --
 -- 1) rider_aging_plan: ét punkt pr. raekke (rytter, saeson, evne, nr.) med forfaldsdato. Kun serveren
 --    maa laese den: resten af saesonens fald maa aldrig vises.
@@ -69,7 +69,8 @@ CREATE TABLE IF NOT EXISTS public.rider_aging_falls (
   changes       jsonb       NOT NULL CHECK (jsonb_typeof(changes) = 'array'),
   -- Rytterens evner efter faldet, til udviklingskurven.
   abilities     jsonb       NOT NULL CHECK (jsonb_typeof(abilities) = 'object'),
-  created_at    timestamptz NOT NULL,
+  -- Databasens eget ur: commit_training_date_tick spoerger, om faldet er nyt.
+  created_at    timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (rider_id, season_id, fall_date)
 );
 COMMENT ON TABLE public.rider_aging_falls IS
@@ -185,7 +186,7 @@ BEGIN
     RETURNING 1
   ), receipts AS (
     INSERT INTO public.rider_aging_falls(rider_id,fall_date,season_id,season_number,changes,abilities,created_at)
-      SELECT d.rider_id,p_close_date,s.season_id,s.season_number,d.changes,f.abilities,p_now
+      SELECT d.rider_id,p_close_date,s.season_id,s.season_number,d.changes,f.abilities,now()
       FROM per_rider d JOIN season s USING(rider_id) JOIN fallen f USING(rider_id)
     ON CONFLICT(rider_id,season_id,fall_date) DO UPDATE SET changes=rider_aging_falls.changes||EXCLUDED.changes,
       abilities=EXCLUDED.abilities,created_at=EXCLUDED.created_at
@@ -340,10 +341,13 @@ BEGIN
             AND t.tick_date=p_tick_date AND t.game_day=ANY(v_work.game_days)))) THEN
     RAISE EXCEPTION 'Training receipt snapshot changed; retry with current rider development';
   END IF;
-  -- #8531: the engine sends the abilities it read ('observed') with gradual aging on. When a point
-  -- fell in between, the calculation is stale: refuse the whole save, so the fall is never overwritten.
+  -- #8531: a point may have fallen since the engine read the abilities. Then the calculation is stale:
+  -- refuse the whole save, so the fall is never overwritten. The first save does not say what it was
+  -- calculated from, so a fall within the last hour refuses it; the retry sends 'observed', which is
+  -- compared exactly. No fall, no extra call and no change.
   IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_abilities) x JOIN public.rider_derived_abilities a ON a.rider_id=(x->>'riderId')::uuid
-    WHERE a.rider_id=ANY(v_new) AND jsonb_typeof(x->'observed')='object' AND NOT to_jsonb(a) @> (x->'observed')) THEN
+    WHERE a.rider_id=ANY(v_new) AND CASE WHEN jsonb_typeof(x->'observed')='object' THEN NOT to_jsonb(a) @> (x->'observed')
+      ELSE EXISTS(SELECT 1 FROM public.rider_aging_falls f WHERE f.rider_id=a.rider_id AND f.created_at>now()-interval '1 hour') END) THEN
     RAISE EXCEPTION 'Rider abilities changed; retry with current rider development';
   END IF;
   IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_report->'riders') r

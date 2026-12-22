@@ -955,11 +955,12 @@ async function runPressDayFromMemory({
  */
 export async function runTeamTrainingDay(args) {
   // #8531: databasen afviser en gemning, der er regnet fra evner, som er ændret siden læsningen
-  // (et aldersfald). Intet er gemt, så feltet læses og regnes om. Et fald sker højst én gang pr.
-  // dato, så mere end to nye forsøg er en rigtig fejl.
+  // (et aldersfald). Intet er gemt, så feltet læses og regnes om, og nu sendes de læste evner med,
+  // så databasen kan sammenligne præcist. Et fald sker højst én gang pr. dato, så mere end to nye
+  // forsøg er en rigtig fejl. Uden et nyt fald er der hverken et ekstra kald eller et ekstra felt.
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await runTeamTrainingDayOnce(args);
+      return await runTeamTrainingDayOnce({ ...args, sendObserved: attempt > 0 });
     } catch (error) {
       if (!isAbilitiesChangedError(error) || attempt >= 2) throw error;
       args.pressMemory?.forget();
@@ -968,6 +969,7 @@ export async function runTeamTrainingDay(args) {
 }
 
 async function runTeamTrainingDayOnce({
+  sendObserved = false, // #8531: a save was refused because a point fell; say what this one is calculated from
   supabase, teamId, seasonId, seasonNumber, executedBy, now = new Date(), gameDay = null,
   squad = TRAINING_DAY_RUN_DEFAULT_SQUAD,
   // #4629: holdets loebsdage paa datoen (sweepens spaend / knappens gameDays).
@@ -1051,7 +1053,7 @@ async function runTeamTrainingDayOnce({
   let dateDays = [];
   if (conditionPerDate) dateDays = [...new Set(dateGameDays ?? [])].sort((a, b) => a - b);
   // #7982 trin 3: one group (readTogether); the evening run reads them one by one in this order.
-  const [conditionModelV2On, raceDateTrainingDayOn, fatigueNowOn, , , agingGuardOn] = await readTogether(pressReads, [
+  const [conditionModelV2On, raceDateTrainingDayOn, fatigueNowOn] = await readTogether(pressReads, [
   // #6984: v2 laeses kun naar dato-modellen ejer tilstanden (ellers ingen ekstra read).
   () => (conditionPerDate ? isConditionModelV2Enabled(supabase) : false),
   async (earlier) => ((await earlier(0)) ? isRaceDateTrainingDayEnabled(supabase) : false), // #7536
@@ -1082,8 +1084,9 @@ async function runTeamTrainingDayOnce({
     dateWork=workRows?.[0] ?? null;
   }
   },
-  () => isAgingGuardOn(supabase), // #8531
   ]);
+  // #8531: the old calendar-day path saves without the database function's check, so it asks the switch.
+  const agingGuardOn = sendObserved || (!useRaceDayKey && await isAgingGuardOn(supabase));
   const { lastSlotSettles, tickSeedKey, seedScope, programSlot } = raceDayFrame({ useRaceDayKey, conditionPerDate, raceDay, dateDays, dateGameDays, seasonId, tickDate });
   // ── #4847 (ejer-beslutning 15/9, §13.3 beslutning 3): INGEN BONUS paa loebsdags-
   // stien. Den frivillige knap "Koer dagens traening nu" giver kun utaalmodighed, ikke

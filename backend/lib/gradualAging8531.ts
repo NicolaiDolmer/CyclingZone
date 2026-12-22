@@ -29,7 +29,10 @@ export async function isGradualAgingOn(supabase: any): Promise<boolean> {
   return (await readFlagStage(supabase, GRADUAL_AGING_FLAG, { strict: true })) === "on";
 }
 
-/** Træningens værn. En fejlet læsning tænder det: det ekstra tjek kan aldrig gemme noget forkert. */
+/**
+ * Kun den gamle kalenderdags-sti, som gemmer uden databasens værn. En fejlet læsning tænder det:
+ * det ekstra tjek kan aldrig gemme noget forkert.
+ */
 export async function isAgingGuardOn(supabase: any): Promise<boolean> {
   try { return await isGradualAgingOn(supabase); } catch { return true; } // catch-ok: værnet er den sikre side
 }

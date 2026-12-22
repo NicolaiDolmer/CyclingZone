@@ -48,6 +48,9 @@ function createMockSupabase(state) {
       // #9258: opslaget af aktive etapeløb (tomt i disse prøver).
       neq() { return builder(table, op, filters, patch); },
       gt() { return builder(table, op, filters, patch); },
+      // #8531: opslaget af en uafsluttet aldringsplan (tomt i disse prøver).
+      is() { return builder(table, op, filters, patch); },
+      lt() { return builder(table, op, filters, patch); },
       update(p) { return builder(table, "update", filters, p); },
       range(from, to) {
         return Promise.resolve({ data: state[table].filter(matches).slice(from, to + 1), error: null });
@@ -889,7 +892,9 @@ test("#8522 golden: sæsonskiftet med XP slukket er bit-identisk med merge-basen
   assert.equal(tables.has("academy_graduation"), false);
   // #7323 moved the Academy flag read to the cutover orchestrator. Keep the
   // original development digest comparable without changing its expected value.
-  const legacyTables = [...new Set([...tables, "app_config"])].sort();
+  // #8531: the season change also asks for an unfinished aging plan (a switch turned off mid-season).
+  // That is one read; every write below is still the merge base's.
+  const legacyTables = [...new Set([...tables, "app_config"])].filter((t) => t !== "rider_aging_plan").sort();
   const digest = createHash("sha256").update(JSON.stringify({ calls, summary, tables: legacyTables })).digest("hex");
   assert.equal(digest, "ad68724d077a5dc4f275bea6a2ee67538c901fc9ae239b88abd95e71f2ce2ed5");
 });
