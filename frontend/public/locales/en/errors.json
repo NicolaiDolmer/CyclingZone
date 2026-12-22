@@ -287,6 +287,8 @@
     "auction_end_too_late": "An auction can't run for more than {maxHours} hours",
     "auction_end_outside_window": "Auctions can only end while the market is open, between {openHour} and {closeHour}",
     "auction_end_crosses_season_transition": "Auctions can't end after the season change ({boundaryAt})",
+    "auction_rider_retires_at_season_change": "He retires when the season ends, so his auction must finish before {boundaryAt}",
+    "auctions_paused_season_change": "The new season is being prepared. Auctions are paused and continue when it opens. Your bids still count",
     "season_end_already_claimed": "Season end already in progress or already completed",
     "session_expired": "Your session has expired. Log in again",
     "rate_dm": "Too many messages in a short time. Try again shortly.",

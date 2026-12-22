@@ -287,6 +287,8 @@
     "auction_end_too_late": "Une enchère ne peut pas durer plus de {maxHours} heures",
     "auction_end_outside_window": "Les enchères ne peuvent se terminer que lorsque le marché est ouvert, entre {openHour} et {closeHour}",
     "auction_end_crosses_season_transition": "Les enchères ne peuvent pas se terminer après le changement de saison ({boundaryAt})",
+    "auction_rider_retires_at_season_change": "Il prend sa retraite à la fin de la saison. Son enchère doit donc se terminer avant le {boundaryAt}",
+    "auctions_paused_season_change": "La nouvelle saison se prépare. Les enchères sont en pause et reprennent à son ouverture. Tes offres comptent toujours",
     "season_end_already_claimed": "Fin de saison déjà en cours ou déjà terminée",
     "session_expired": "Ta session a expiré. Reconnecte-toi",
     "rate_dm": "Trop de messages en peu de temps. Réessaie dans un instant.",

@@ -287,6 +287,8 @@
     "auction_end_too_late": "En auktion kan højst køre i {maxHours} timer",
     "auction_end_outside_window": "Auktioner kan kun slutte mens markedet er åbent, mellem {openHour} og {closeHour}",
     "auction_end_crosses_season_transition": "Auktioner kan ikke slutte efter sæsonskiftet ({boundaryAt})",
+    "auction_rider_retires_at_season_change": "Han stopper karrieren, når sæsonen slutter. Auktionen skal derfor være færdig før {boundaryAt}",
+    "auctions_paused_season_change": "Den nye sæson gøres klar. Auktionerne holder pause og fortsætter, når den åbner. Dine bud gælder stadig",
     "season_end_already_claimed": "Sæsonen er allerede ved at blive afsluttet eller er allerede afsluttet",
     "session_expired": "Din session er udløbet. Log ind igen",
     "rate_dm": "For mange beskeder på kort tid. Prøv igen om lidt.",

@@ -287,6 +287,8 @@
     "auction_end_too_late": "Una subasta no puede durar más de {maxHours} horas",
     "auction_end_outside_window": "Las subastas solo pueden terminar mientras el mercado está abierto, entre las {openHour} y las {closeHour}",
     "auction_end_crosses_season_transition": "Las subastas no pueden terminar después del cambio de temporada ({boundaryAt})",
+    "auction_rider_retires_at_season_change": "Se retira al terminar la temporada, así que su subasta debe acabar antes del {boundaryAt}",
+    "auctions_paused_season_change": "Se está preparando la nueva temporada. Las subastas están en pausa y continúan cuando empiece. Tus pujas siguen contando",
     "season_end_already_claimed": "El fin de temporada ya está en curso o ya se ha completado",
     "session_expired": "Tu sesión ha caducado. Vuelve a iniciar sesión",
     "rate_dm": "Demasiados mensajes en poco tiempo. Inténtalo de nuevo en breve.",
