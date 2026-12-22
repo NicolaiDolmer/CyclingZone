@@ -3,7 +3,8 @@ import { installNetworkMocks, stabilizePage, login, json } from "./fixtures.js";
 import { RIDERS, SEED_DEVELOPMENT, TEST_TEAM } from "../../src/preview/seedData.js";
 
 // #8531: et aldersfald, der er sket, vises i udviklingsloggen som "Climbing -1" i samme form som
-// gevinsterne (ejer 22/12), på alle fem sprog. Uden kvitteringer (kontakten slukket) er loggen uændret. Data er opdigtede.
+// gevinsterne (ejer 22/12), på alle fem sprog. Uden kvitteringer (kontakten slukket) er loggen
+// uændret. Data er opdigtede.
 const own = RIDERS.find(rider => rider.team_id === TEST_TEAM.id)!;
 const fall = (ability: string, from: number, to: number) => ({ ability, from, to, season: 6 });
 const [first, second, third, ...rest] = SEED_DEVELOPMENT;
@@ -26,11 +27,11 @@ for (const [lang, [title, ...fallen]] of Object.entries(LOG)) {
   for (const [name, history, abilities] of [["falls that have happened", FALLEN, fallen], ["no falls", SEED_DEVELOPMENT, []]] as const) {
     test(`#8531 development log (${lang}): ${name}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name === "mobile-webkit", "one desktop and one phone width are enough");
-      await page.addInitScript(code => window.sessionStorage.setItem("e2e_lang", code), lang);
       await installNetworkMocks(page);
       await page.route("**/api/riders/*/development", route => json(route, history));
       await stabilizePage(page);
-      await login(page);
+      await login(page); // the login helper reads the Danish page; the language is chosen afterwards
+      await page.evaluate(code => window.sessionStorage.setItem("e2e_lang", code), lang);
       await page.goto(`/riders/${own.id}?tab=development`);
       const card = page.locator("div.bg-cz-card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
       await expect(card).toBeVisible();
