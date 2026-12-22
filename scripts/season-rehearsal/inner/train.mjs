@@ -61,6 +61,8 @@ if (process.argv[1]?.endsWith('train.mjs')) {
       const once = await outcome(db);
       await pressTeams(db, supabase, offset);
       result(part === 'before' ? 'K21' : 'K24', await outcome(db) === once ? 0 : 1);
+      // The cutover resets the riders as they are now, not as they were before the presses (K02-K04).
+      if (part === 'before') await db.query('BEGIN; TRUNCATE rehearsal.rider_condition_before; INSERT INTO rehearsal.rider_condition_before SELECT * FROM public.rider_condition; COMMIT');
       return;
     }
     if (part !== 'night') throw new Error('part');
