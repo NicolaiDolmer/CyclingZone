@@ -9,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadEntrantsForRace } from "./raceRunner.js";
 
-function makeFilterAwareSupabase(canned = {}) {
+function makeFilterAwareSupabase(canned = {}, insertEntries = null) {
   function from(table) {
     const preds = [];
     const b = {
@@ -21,7 +21,7 @@ function makeFilterAwareSupabase(canned = {}) {
       eq(col, val) { preds.push((r) => r[col] === val); return b; },
       neq(col, val) { preds.push((r) => r[col] !== val); return b; },
       in(col, vals) { preds.push((r) => vals.includes(r[col])); return b; },
-      insert() { return Promise.resolve({ error: null }); },
+      insert(rows) { return Promise.resolve(table === "race_entries" && insertEntries ? insertEntries(rows) : { error: null }); },
       maybeSingle() {
         const rows = (canned[table] || []).filter((r) => preds.every((p) => p(r)));
         return Promise.resolve({ data: rows[0] ?? null, error: null });
@@ -131,4 +131,42 @@ test("regel B: en skadet rytter der OGSÅ har brugt løbsdagen tæller ikke som 
   // Kontrol: samme hold uden spent starter med 5.
   const injuredOnly = await startField({ A: { entered: 6, injured: 1 } }, { race });
   assert.equal(injuredOnly.countByTeam.A, 5);
+});
+
+// #9667: use the same production selection and filters on the initial read
+// and on a fresh read of just the persisted rows. Keep the date fixed.
+test("#9667: restart preserves the selected captain, substitutes and unrelated teams", async () => {
+  const data = canned({
+    A: { entered: 1, injured: 1, free: 6 },
+    B: { entered: 6 }, C: { entered: 5, free: 1 },
+    D: { entered: 1, injured: 1, free: 5 },
+    E: { entered: 2, injured: 1, free: 5 },
+  });
+  for (const e of data.race_entries) {
+    if (e.rider_id.endsWith("-r0") || e.rider_id === "E-r1") e.race_role = "captain";
+    if (e.rider_id === "E-r0") e.race_role = "helper";
+  }
+  const original = structuredClone(data.race_entries);
+  const added = [];
+  const run = () => loadEntrantsForRace({
+    supabase: makeFilterAwareSupabase(data, rows => {
+      added.push(...rows);
+      data.race_entries.push(...structuredClone(rows));
+      return { error: null };
+    }),
+    race: { ...RACE, race_class: "ProSeries" }, stages: STAGES, today: "2026-10-28",
+  });
+  const first = await run();
+  assert.equal(first.length, 24);
+  const captains = entries => entries.filter(e => e.race_role === "captain").map(e => e.rider_id).sort();
+  const substitute = added.find(e => e.start_rescue_role === "captain");
+  assert.equal(substitute.team_id, "A");
+  assert.equal(substitute.race_role, "helper");
+  assert.deepEqual(captains(first), [substitute.rider_id, "B-r0", "C-r0", "E-r1"]);
+  assert.ok(!first.some(e => e.team_id === "D" || e.rider_id === "A-r0"));
+  const writes = added.length;
+  const second = await run();
+  assert.deepEqual(second, first);
+  assert.equal(added.length, writes);
+  assert.deepEqual(data.race_entries.slice(0, original.length), original);
 });

@@ -30,7 +30,7 @@ async function fixture(t,{flag='beta',beforeWrite=async()=>{}}={}){
   const schedules=(await db.query('SELECT stage_number,scheduled_at FROM race_stage_schedule')).rows;
   const orders=(await db.query('SELECT * FROM race_team_orders')).rows;
   const rolesCtx={stage_count:6,stages_completed:0,teamRiderIds:new Set(entries.map(r=>r.rider_id)),baseRoleByRider:new Map(entries.map(r=>[r.rider_id,r.race_role])),abandonedRiderIds:new Set(),overrides};
-  return {rolesCtx,ordersCtx:{...rolesCtx,race_completed:false,scheduleByStage:new Map(schedules.map(r=>[r.stage_number,r.scheduled_at])),orders},profiles,jerseyHunt:false};
+  return {rolesCtx:{...rolesCtx,rawRoleByRider:rolesCtx.baseRoleByRider,rawOverrides:overrides},ordersCtx:{...rolesCtx,race_completed:false,scheduleByStage:new Map(schedules.map(r=>[r.stage_number,r.scheduled_at])),orders},profiles,jerseyHunt:false};
  };
  const fill=(plans,opts={})=>fillRaceTactics7864({supabase,race,teamId,body:{source_stage:1,plans},isBetaTester:true,now,writeNow:now,loadContexts,...opts});
  return {db,fill,counts:()=>({writes,reads})};

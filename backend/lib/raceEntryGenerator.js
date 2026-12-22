@@ -1371,7 +1371,7 @@ export async function runRaceEntryGenerator({
       }
       for (const [role, riderIds] of byRole) {
         const { error: updErr } = await supabase
-          .from("race_entries").update({ race_role: role })
+          .from("race_entries").update({ race_role: role, start_rescue_role: null })
           .eq("race_id", raceId).eq("team_id", teamId).eq("is_auto_filled", true)
           .in("rider_id", riderIds);
         if (updErr) throw new Error(`race_entries role update: ${updErr.message}`);
