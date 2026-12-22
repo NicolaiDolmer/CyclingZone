@@ -150,6 +150,7 @@ import {
   racesInCutoverRetiredPools, plannedPoolsWithoutRaces, formatTargetStructureReport,
 } from "../lib/calendarTargetStructure.js";
 import { cutoverPoolName, projectCutoverSeniorPools } from "../lib/cutoverSeniorPools9431.ts";
+import { calendarShortfalls, formatShortfalls } from "../lib/calendarCompleteness9164.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, "../.env"), quiet: true });
@@ -561,34 +562,31 @@ export function formatPlanningWindowReport({ planTiers = [], transition, previou
   return lines;
 }
 
-/** Post-verify EFTER apply: tæl det der faktisk står i DB, og fang etaper i fortiden. */
-export async function postVerify({ supabase, seasonId, squad = "senior", now = new Date() }) {
+/**
+ * Post-verify EFTER apply: tæl det der faktisk står i DB, fang etaper i fortiden, og find løb,
+ * profiler og etape-tider, der mangler i forhold til planen (#9164).
+ */
+export async function postVerify({ supabase, seasonId, squad = "senior", now = new Date(), planTiers = /** @type {any[]} */ ([]) }) {
   // #5644: tæller kun truppens egne løb, så en ungdomskørsel ikke "verificeres" af seniorløbene.
   // #5644 (CodeRabbit): en fejlet læsning må ikke ligne "0 etaper i fortiden" — den kaster.
   const { count: raceCount, error: cErr } = await scopeRacesToSquad(supabase.from("races").select("id", { count: "exact", head: true }).eq("season_id", seasonId), squad);
   if (cErr) throw new Error(`post-verify races count (${squad}): ${cErr.message}`);
   const races = await fetchAllRows(() =>
-    scopeRacesToSquad(supabase.from("races").select("id, league_division_id").eq("season_id", seasonId), squad).order("id"));
+    scopeRacesToSquad(supabase.from("races").select("id, name, league_division_id, stages").eq("season_id", seasonId), squad).order("id"));
   const raceIds = (races || []).map((r) => r.id);
 
-  let profileCount = 0, scheduleCount = 0, pastStages = 0;
-  const nowIso = now.toISOString();
-  const countOrThrow = async (label, query) => {
-    const { count, error } = await query;
-    if (error) throw new Error(`post-verify ${label}: ${error.message}`);
-    return count ?? 0;
-  };
-  for (let i = 0; i < raceIds.length; i += 200) {
-    const chunk = raceIds.slice(i, i + 200);
-    profileCount += await countOrThrow("race_stage_profiles", supabase.from("race_stage_profiles").select("race_id", { count: "exact", head: true }).in("race_id", chunk));
-    scheduleCount += await countOrThrow("race_stage_schedule", supabase.from("race_stage_schedule").select("race_id", { count: "exact", head: true }).in("race_id", chunk));
-    pastStages += await countOrThrow("race_stage_schedule (fortid)", supabase.from("race_stage_schedule").select("race_id", { count: "exact", head: true }).in("race_id", chunk).lte("scheduled_at", nowIso));
-  }
+  const stageRows = (/** @type {string} */ table, /** @type {string} */ columns) => fetchAllRowsChunkedIn(raceIds, (chunk) => (
+    supabase.from(table).select(columns).in("race_id", chunk)
+      .order("race_id", { ascending: true }).order("stage_number", { ascending: true })
+  ));
+  const profiles = await stageRows("race_stage_profiles", "race_id, stage_number");
+  const schedule = await stageRows("race_stage_schedule", "race_id, stage_number, scheduled_at");
+  const pastStages = schedule.filter((s) => s.scheduled_at !== null && Date.parse(s.scheduled_at) <= now.getTime()).length;
 
   const poolCounts = new Map();
   for (const r of races || []) poolCounts.set(r.league_division_id, (poolCounts.get(r.league_division_id) ?? 0) + 1);
 
-  return { raceCount: raceCount ?? 0, profileCount, scheduleCount, pastStages, pools: [...poolCounts.entries()].sort((a, b) => a[0] - b[0]) };
+  return { raceCount: raceCount ?? 0, profileCount: profiles.length, scheduleCount: schedule.length, pastStages, shortfalls: calendarShortfalls({ planTiers, races: races || [], profiles, schedule }), pools: [...poolCounts.entries()].sort((a, b) => a[0] - b[0]) };
 }
 
 /**
@@ -651,9 +649,10 @@ export async function runSquadCalendar({
 
   const applied = await materialize({ supabase, seasonId, dryRun: false, log, squad, ...materializeArgs });
   log(`\n  ${applied.racesInserted} ${squad}-løb · ${applied.stageProfiles} etape-profiler · ${applied.stageSchedules} etape-tider indsat.`);
-  const v = await postVerify({ supabase, seasonId, squad });
+  const v = await postVerify({ supabase, seasonId, squad, planTiers: plan?.planTiers ?? [] });
   log(`  POST-VERIFY: ${squad}-løb=${v.raceCount} · profiler=${v.profileCount} · etape-tider=${v.scheduleCount} · i fortiden=${v.pastStages}`);
-  process.exitCode = v.pastStages > 0 || v.raceCount === 0 ? 1 : 0;
+  for (const line of formatShortfalls(v.shortfalls)) logError(line);
+  process.exitCode = v.pastStages > 0 || v.raceCount === 0 || v.shortfalls.length ? 1 : 0;
   return { applied: true, blocking, summary: applied, verify: v };
 }
 
@@ -1318,7 +1317,7 @@ if (isMain) {
       console.log(`\n  ${applied.racesInserted} løb · ${applied.stageProfiles} etape-profiler · ${applied.stageSchedules} etape-tider indsat.`);
 
       console.log(`\n── POST-VERIFY ──`);
-      const v = await postVerify({ supabase, seasonId });
+      const v = await postVerify({ supabase, seasonId, planTiers: plan.planTiers });
       console.log(`  races=${v.raceCount} · race_stage_profiles=${v.profileCount} · race_stage_schedule=${v.scheduleCount}`);
       console.log(`  løb pr. pulje: ${v.pools.map(([d, n]) => `${d}:${n}`).join(" · ")}`);
       // #5795/#9431: ingen pulje der lukker ved skiftet må have fået løb.
@@ -1333,13 +1332,14 @@ if (isMain) {
       if (orphanPools.length) {
         console.error(`\n❌ #5795/#9431: ${orphanPools.length} pulje(r) der lukker ved skiftet eller ikke var i planen, har fået løb. Undersøg før sæsonskiftet køres; rollback: --apply --replace-existing.`);
       }
+      for (const line of formatShortfalls(v.shortfalls)) console.error(line);
       if (v.pastStages > 0) {
         console.error(`\n❌ ${v.pastStages} etape(r) er planlagt i FORTIDEN. Det er 27/6-blitzens tilstand — undersøg FØR race-scheduleren kører igen.`);
         process.exitCode = 1;
       } else if (v.raceCount === 0 || v.profileCount === 0) {
         console.error(`\n❌ Post-verify fandt 0 løb eller 0 profiler — apply gjorde ikke hvad den sagde.`);
         process.exitCode = 1;
-      } else if (orphanPools.length || emptyPools.length) {
+      } else if (orphanPools.length || emptyPools.length || v.shortfalls.length) {
         process.exitCode = 1;
       } else {
         console.log(`\n✅ Sæson ${seasonNumber}-kalenderen er bygget og verificeret. Ingen etape i fortiden.\n`);
