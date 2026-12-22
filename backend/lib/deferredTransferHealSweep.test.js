@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { runDeferredTransferHealSweep } from "./deferredTransferHealSweep.js";
+import { executePendingReleasesForRace, runDeferredTransferHealSweep } from "./deferredTransferHealSweep.js";
 
 // Chainable Supabase-mock — samme opskrift som stageRaceTransferDefer.test.js's
 // makeSupabase (delt afhængighedsgraf: riders/races/race_entries), da sweep'en
@@ -162,4 +162,137 @@ test("per-rytter isolation: én fejl stopper ikke resten af sweep'en", async () 
 test("query-fejl på riders-kandidat-lookup kaster (så cron/monitorCron kan se DB-fejlen)", async () => {
   const supa = makeSupabase({ parkedError: { message: "permission denied for table riders" } });
   await assert.rejects(() => runDeferredTransferHealSweep({ supabase: supa }));
+});
+
+// ── #9499: låst af "Træn nu" med en plads i et løb, der ikke er startet ───────
+// Etapeløbet TOUR er slut; rytteren står også i dagens løb SPRINT, og holdet har trykket
+// "Træn nu". Holdskiftet og fyringen må først ske, når SPRINT er kørt.
+
+const LOCK_NOW = new Date("2026-12-17T12:00:00Z");
+const TOUR = { id: "tour", race_type: "stage_race", name: "Tour", squad: "senior", status: "completed", stages_completed: 3 };
+const SPRINT = { id: "sprint", race_type: "single", name: "Sprint", squad: "senior", status: "scheduled", stages_completed: 0 };
+const LOCKED = { id: "r1", firstname: "Test", lastname: "Rytter", team_id: "seller", pending_team_id: null, squad: "senior", is_academy: false, is_retired: false, birthdate: "2000-01-01" };
+const ORDERED = { id: "rel1", rider_id: "r1", team_id: "seller", race_id: "tour", ordered_by: "manager", status: "pending" };
+
+// Tabel-mock, der filtrerer og skriver rigtigt; races foldes ud på race_entries.
+function lockDb({ rider = {}, race = {}, locked = true, releases = [], broken = null } = {}) {
+  const tables = {
+    riders: [{ ...LOCKED, ...rider }],
+    races: [{ ...TOUR }, { ...SPRINT, ...race }],
+    race_entries: ["tour", "sprint"].map((raceId) => ({ race_id: raceId, rider_id: "r1", team_id: "seller" })),
+    race_stage_schedule: [{ race_id: "sprint", stage_number: 1, scheduled_at: "2026-12-17T17:00:00Z" }],
+    training_train_now_locks: locked ? [{ rider_id: "r1", team_id: "seller", tick_date: "2026-12-17", pressed_at: "2026-12-17T08:00:00Z" }] : [],
+    seasons: [{ id: "s", number: 6, status: "active" }],
+    pending_rider_releases: releases.map((r) => ({ ...r })),
+  };
+  const get = (row, col) => col.split(".").reduce((value, key) => value?.[key], row);
+  const db = {
+    tables,
+    from(table) {
+      const filters = [];
+      let write = null;
+      let single = false;
+      const run = () => {
+        if (broken === table) return { data: null, error: { message: "timeout" } };
+        const source = tables[table] ?? [];
+        const view = (row) => (table === "race_entries" ? { ...row, races: tables.races.find((r) => r.id === row.race_id) } : row);
+        const hit = source.filter((row) => filters.every((f) => f(view(row))));
+        if (write === "delete") tables[table] = source.filter((row) => !hit.includes(row));
+        else if (write) for (const row of hit) Object.assign(row, write);
+        const data = hit.map((row) => ({ ...view(row) }));
+        return { data: single ? data[0] ?? null : data, error: null };
+      };
+      const filter = (fn) => (col, val) => { filters.push((row) => fn(get(row, col), val)); return api; };
+      const api = {
+        select: () => api, order: () => api, limit: () => api,
+        eq: filter((a, b) => a === b), neq: filter((a, b) => a !== b), gt: filter((a, b) => a > b),
+        in: filter((a, b) => b.includes(a)),
+        not: (col) => { filters.push((row) => get(row, col) != null); return api; },
+        update: (patch) => { write = patch; return api; },
+        delete: () => { write = "delete"; return api; },
+        insert: () => Promise.resolve({ data: null, error: null }),
+        range: (from, to) => { const res = run(); return Promise.resolve(res.data ? { ...res, data: res.data.slice(from, to + 1) } : res); },
+        maybeSingle: () => { single = true; return Promise.resolve(run()); },
+        then: (resolve, reject) => Promise.resolve(run()).then(resolve, reject),
+      };
+      return api;
+    },
+    async rpc(name, args) {
+      assert.equal(name, "execute_pending_rider_release_8153");
+      const row = tables.pending_rider_releases.find((r) => r.id === args.p_release_id);
+      if (row.status !== "pending") return { data: { status: "already_done" }, error: null };
+      row.status = "executed";
+      tables.riders[0].team_id = null;
+      return { data: { status: "executed" }, error: null };
+    },
+  };
+  return db;
+}
+const placeInSprint = (db) => db.tables.race_entries.some((e) => e.race_id === "sprint" && e.rider_id === "r1");
+const runSprint = (db) => Object.assign(db.tables.races[1], { status: "completed", stages_completed: 1 });
+const sweep = (db) => runDeferredTransferHealSweep({ supabase: db, now: LOCK_NOW });
+
+test("#9499: en låst rytters holdskifte venter, til dagens løb er kørt", async () => {
+  const db = lockDb({ rider: { pending_team_id: "buyer" } });
+  const waiting = await sweep(db);
+  assert.equal(db.tables.riders[0].team_id, "seller");
+  assert.equal(db.tables.riders[0].pending_team_id, "buyer", "skiftet er stadig planlagt");
+  assert.equal(placeInSprint(db), true, "pladsen i dagens løb er bevaret");
+  assert.deepEqual(waiting, { candidates: 1, healed: 0, failed: 0, stillRacing: 0, errors: [], waitingForLockedRace: 1 });
+
+  runSprint(db);
+  assert.equal((await sweep(db)).healed, 1);
+  assert.equal(db.tables.riders[0].team_id, "buyer");
+});
+
+test("#9499: en låst rytters fyring venter, til dagens løb er kørt, og sker så én gang", async () => {
+  const db = lockDb({ releases: [ORDERED] });
+  const waiting = await sweep(db);
+  assert.equal(db.tables.riders[0].team_id, "seller");
+  assert.equal(db.tables.pending_rider_releases[0].status, "pending");
+  assert.equal(placeInSprint(db), true, "pladsen i dagens løb er bevaret");
+  assert.deepEqual(waiting.pendingReleases, { checked: 1, executed: 0, failed: 0, errors: [], waitingForLockedRace: 1 });
+
+  runSprint(db);
+  assert.equal((await sweep(db)).pendingReleases.executed, 1);
+  assert.equal(db.tables.riders[0].team_id, null);
+  assert.equal((await sweep(db)).pendingReleases, undefined);
+});
+
+test("#9499: fyringen venter også, når etapeløbet afsluttes før dagens andet løb", async () => {
+  const db = lockDb({ releases: [ORDERED] });
+  const res = await executePendingReleasesForRace(db, TOUR, { now: LOCK_NOW });
+  assert.deepEqual(res, { executed: 0, failed: 0, errors: [], waitingForLockedRace: 1 });
+  assert.equal(db.tables.riders[0].team_id, "seller");
+  assert.equal(placeInSprint(db), true);
+});
+
+test("#9499: uden lås sker holdskifte og fyring straks som før", async () => {
+  const moved = lockDb({ locked: false, rider: { pending_team_id: "buyer" } });
+  assert.deepEqual(await sweep(moved), { candidates: 1, healed: 1, failed: 0, stillRacing: 0, errors: [] });
+  assert.equal(moved.tables.riders[0].team_id, "buyer");
+  const released = lockDb({ locked: false, releases: [ORDERED] });
+  assert.deepEqual((await sweep(released)).pendingReleases, { checked: 1, executed: 1, failed: 0, errors: [] });
+  assert.equal(released.tables.riders[0].team_id, null);
+});
+
+test("#9499: truppen afgøres som i flyt og fyr: en akademirytter uden ungdomstrup efter sæsonalder", async () => {
+  const academy = { is_academy: true, squad: "senior", birthdate: "2006-01-01", pending_team_id: "buyer" };
+  const youthRace = lockDb({ rider: academy, race: { squad: "u23" } });
+  assert.equal((await sweep(youthRace)).waitingForLockedRace, 1);
+  // En gammel plads i en anden trups løb køres ikke og holder ham ikke.
+  const otherSquad = lockDb({ rider: { pending_team_id: "buyer" }, race: { squad: "u23" } });
+  assert.equal((await sweep(otherSquad)).healed, 1);
+});
+
+test("#9499: kan låsen ikke læses, sker intet, og fejlen tælles", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const moved = lockDb({ rider: { pending_team_id: "buyer" }, broken: "training_train_now_locks" });
+  const res = await sweep(moved);
+  assert.equal(res.healed, 0);
+  assert.equal(res.failed, 1);
+  assert.equal(moved.tables.riders[0].team_id, "seller");
+  const released = lockDb({ releases: [ORDERED], broken: "training_train_now_locks" });
+  assert.equal((await sweep(released)).failed, 1);
+  assert.equal(released.tables.riders[0].team_id, "seller");
 });
