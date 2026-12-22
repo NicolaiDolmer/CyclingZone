@@ -990,6 +990,15 @@ test('#5677: a track that never started (no worktree) does not hold its files', 
   assert.throws(() => assertMergeAllowed(dir, '42', () => prFiles('scripts/one.mjs')), /track #1/);
 });
 
+test('a queued track that no lane has taken holds no files, even with an old worktree', t => {
+  const { dir } = runningWave(t, { tracks: [trackWith(1, ['scripts/one.mjs'])], pendingTracks: [trackWith(2, ['docs/two.md'])] });
+  const merge = file => guardedMerge(dir, '42', 'owner/repo', mergeIo({ readFiles: () => prFiles(file), hasWorktree: () => true }));
+  assert.equal(merge('docs/two.md'), 'merged');
+  assert.throws(() => merge('scripts/one.mjs'), /track #1/, 'a running track still blocks');
+  // Without the signal the queued track still blocks: other callers are unchanged.
+  assert.throws(() => assertMergeAllowed(dir, '42', () => prFiles('docs/two.md')), /track #2/);
+});
+
 test('#5677: a lock busy past the fallback wait degrades to a lock-free read instead of failing outright', async t => {
   const { dir } = runningWave(t); // tracks: [trackWith(1, ['scripts/one.mjs'])]
   const moduleUrl = new URL('./wave-policy.mjs', import.meta.url).href;
