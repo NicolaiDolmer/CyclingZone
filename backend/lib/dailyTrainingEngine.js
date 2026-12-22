@@ -1963,9 +1963,10 @@ export function computeTrainingDayTick(input) {
     // #9204: a field he does not ride trains, bound or not (see boundRestToday below).
     const stageFieldTrains = !injuredToday && !rodeToday && !raceLoadToday && !unknownSlot;
     // #8592 (DO-3/DO-4): datoens valg vinder over rotationen (den venter) og ugeblokken.
+    // #9173: er kun indsatsen valgt, kører planens egne pas, så begge regnes som ellers.
     const dateOverride = dateOverrideByRider?.get(rider.id) ?? null;
-    const rotation = dateOverride ? undefined : rotationByRider?.get(rider.id);
-    const weekPriority = weekPriorityOn && !rotation && !dateOverride
+    const rotation = dateOverride?.session ? undefined : rotationByRider?.get(rider.id);
+    const weekPriority = weekPriorityOn && !rotation && !dateOverride?.session
       ? weekPrioritySourceSlot({
         winning: winningWeekEntry({ weekday, riderRow: riderWeekRowByRider.get(rider.id) ?? null, teamRow: teamWeekRow, hasExplicitPlan }),
         programSlot,
@@ -2008,7 +2009,7 @@ export function computeTrainingDayTick(input) {
     }) : null;
     if (rotationChoice && !rodeToday && !raceLoadToday) Object.assign(program, rotationChoice.program);
     const dateOverrideProgram = dateOverride && !rodeToday && !raceLoadToday
-      ? overrideProgram({ override: dateOverride, previousFocus: program.focus, catalogV3: catalogV3On, effortLevels: effortLevelsOn }) : null;
+      ? overrideProgram({ override: dateOverride, previousFocus: program.focus, previousIntensity: program.intensity, catalogV3: catalogV3On, effortLevels: effortLevelsOn }) : null;
     if (dateOverrideProgram) Object.assign(program, dateOverrideProgram); // #8592 DO-1
     // #4854: reglen vurderes paa traethed ved DATOENS START og retter aldrig planen.
     // #7801: med kontakten paa trætheden lige nu (aabningen plus datoens koerte etaper).
