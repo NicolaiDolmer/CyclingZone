@@ -145,7 +145,7 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
     ...rules,...market,...autoAccept,...betaMarket,...moneyAmount,Date:FixedDate,console,isLateBidTriggerError,buildKeyedNotification,
     FINANCE_ACTOR_TYPE,FINANCE_REASON,FINANCE_RELATED_ENTITY,MIN_RIDERS_FOR_RACE,SELLER_SQUAD_FLOOR,sellerFloorRiskIds,
     countSellerAuctionOutgoing:async()=>{autoOutgoingReads.push(1);return autoFlag==='on' ? outgoing : 0;},
-    supabase:client, requireAuth(){},bidLimiter(){},marketWriteLimiter(){},
+    supabase:client, requireAuth(){},bidLimiter(){},marketWriteLimiter(){},auctionsOpen8875(){},
     assertMarketOpen:async()=>true,assertTeamNotTransferFrozen:()=>true,
     isAuctionExpired:end=>Date.parse(end)<=NOW,
     fetchTeamCommitment:async()=>({leadingAuctions:[],allMyProxies:[]}),
