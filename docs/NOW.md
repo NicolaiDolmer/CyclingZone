@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **22/12** · #9749 `19f2a89a7` bonustilbud skjult under skiftet · #9745 `899ca4187` sidste sæsons bonus væk.
+- **22/12** · 7.684: #9749 `19f2a89a7` bonustilbud skjult under skiftet · #9745 `899ca4187` sidste sæsons bonus væk.
 - **22/12** · 7.683: #9721 `80384d279` kalender S7 kender grupperne · #9717 `81d8a3e19` søgbart land · #9747 `fe64e1439` generalprøve. · 7.682: #9714 `fac6b6148` · #9716 `70da8ebf8` · #9712 `68f162047` · #9741 `317307b96` · #9482 `ae024a6f8` (#8681 åben).
 ## Standing context (forever-relaunch)
 
