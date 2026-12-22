@@ -1,5 +1,5 @@
 import { runValuesAfterTransition } from "./sundayValueSweep.js";
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import { promoteSeasonSquads, loadSquadPromotionNotices, readSeasonSquadPromotions } from "./seasonSquadPromotion.js";
 import { assessFinalTrainingDateSettlement, loadFinalTrainingDate } from './seasonTransitionReadiness.js';
 import { copenhagenDateString } from './copenhagenTime.js';

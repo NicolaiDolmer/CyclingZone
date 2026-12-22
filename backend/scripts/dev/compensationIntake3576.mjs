@@ -36,7 +36,7 @@ import { selectTypesBaseline } from "../../lib/riderTypesBaselineSelect.js";
 import { predictBaseValue } from "../../lib/riderValuation.js";
 import { calculateRiderMarketValue } from "../../lib/marketUtils.js";
 import { ageForSeason } from "../../lib/riderSeasonAge.js";
-import { ACADEMY } from "../../lib/academyFlag.js";
+import { ACADEMY } from "../../lib/academyFlag.ts";
 import { deriveForRiderIds } from "../../lib/backfillCores.js";
 import { notifyTeamOwner } from "../../lib/notificationService.js";
 import { DEFAULT_DISTRIBUTION } from "../../lib/archetypeDistribution.js";

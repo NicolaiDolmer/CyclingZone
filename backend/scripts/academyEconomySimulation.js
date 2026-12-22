@@ -28,7 +28,7 @@
  * npm run: "sim:academy": "node scripts/academyEconomySimulation.js --markdown"
  */
 
-import { ACADEMY, youthMultiplier } from "../lib/academyFlag.js";
+import { ACADEMY, youthMultiplier } from "../lib/academyFlag.ts";
 import {
   SPONSOR_INCOME_BASE,
   INITIAL_BALANCE,

@@ -7,7 +7,7 @@ import {
   SEASON_ACADEMY_INTAKE,
   SEASON_ACADEMY_INTAKE_FLAG_KEY,
 } from "./seasonAcademyIntake.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { seasonReferenceYear } from "./riderSeasonAge.js";
 
 // ─── Ren kerne ────────────────────────────────────────────────────────────────

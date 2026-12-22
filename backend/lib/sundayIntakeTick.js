@@ -11,7 +11,7 @@
 // Konservative v1-defaults (2 kandidater; potentiale trækkes geometrisk, faktor
 // 0.55) — sæson-budgettet (12+), talent-odds og facilitets-skalering kalibreres i
 // S1-sim-slicen (spec §2/§7) FØR de røres.
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import {
   seedAcademyCohortForTeam,
   fetchActiveSeason,

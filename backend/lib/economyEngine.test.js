@@ -30,7 +30,7 @@ const {
   PARACHUTE_FACTOR,
   SPONSOR_INCOME_BY_DIVISION,
 } = await import("./economyConstants.js");
-const { ACADEMY } = await import("./academyFlag.js");
+const { ACADEMY } = await import("./academyFlag.ts");
 const { getTotalDebt: realGetTotalDebt, repayLoansFromForcedSale: realRepayLoansFromForcedSale } =
   await import("./loanEngine.js");
 const { SUPABASE_PAGE_SIZE } = await import("./supabasePagination.js");

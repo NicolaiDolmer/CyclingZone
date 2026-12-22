@@ -79,7 +79,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { generateAcademyCandidates } from "../lib/academyGenerator.js";
-import { ACADEMY } from "../lib/academyFlag.js";
+import { ACADEMY } from "../lib/academyFlag.ts";
 import { makeRng, BIRTH_MODE_OWN_PRIORS } from "../lib/fictionalRiderGenerator.js";
 import { deriveTeamSeed, aiValueCapForTier } from "../lib/starterSquadAllocator.js";
 import {

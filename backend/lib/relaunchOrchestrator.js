@@ -23,7 +23,7 @@ import { runPhysiologyBackfill, runRiderTypesBackfill, runBaseValueBackfill } fr
 import { runStarterSquadAllocation } from "./starterSquadAllocator.js";
 import { runContractSeed } from "./contractSeed.js";
 import { runAcademyIntake } from "./academyIntake.js";
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import { readPrimaryTypeMode } from "./primaryTypeModeFlag.js";
 import { grantFounderBadges } from "./founderBadge.js";
 import { transitionToNextSeason, computeSeasonUuid } from "./seasonTransition.js";

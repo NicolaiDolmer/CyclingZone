@@ -4,7 +4,7 @@ import { SALARY_RATE_PRODUCTION } from "./economyConstants.js";
 
 import { promote, demote, moveRider, demoteSalary, resolveDemoteSalary, hasCompleteContract, handleMoveSquadRequest, moveSquadErrorStatus } from "./academyTransfer.js";
 import { computeFrozenSalary, computeContractEndSeason, CONTRACT } from "./contractSeed.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { SQUAD_CAPS, SQUAD_MAX_AGE } from "./squads.js";
 
 const CONTRACT_NOTICE_NOW = new Date("2026-10-26T12:00:00Z");

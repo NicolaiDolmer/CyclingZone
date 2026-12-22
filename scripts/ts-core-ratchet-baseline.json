@@ -57,13 +57,13 @@
       "globs": [
         "lib/academy*"
       ],
-      "jsFileCount": 11,
-      "tsErrorCount": 233,
+      "jsFileCount": 10,
+      "tsErrorCount": 229,
       "files": {
         "lib/academyBoardGift.ts": 0,
         "lib/academyDisclosure.ts": 0,
         "lib/academyDriftFlag.ts": 0,
-        "lib/academyFlag.js": 4,
+        "lib/academyFlag.ts": 0,
         "lib/academyGenerator.js": 28,
         "lib/academyGraduation.js": 95,
         "lib/academyGraduationRelease.ts": 0,
@@ -150,7 +150,7 @@
     }
   },
   "totals": {
-    "jsFileCount": 20,
-    "tsErrorCount": 749
+    "jsFileCount": 19,
+    "tsErrorCount": 745
   }
 }

@@ -12,7 +12,7 @@
 // i samme kørsel — manageren får sit fulde override-vindue.
 
 import { shouldSweepNow } from "./trainingSweep.js";
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import { fetchAllRows } from "./supabasePagination.js";
 import { defaultResolveGraduate } from "./academyGraduation.js";
 import { runMissedGraduateSweep } from "./missedGraduateSweep.js";
