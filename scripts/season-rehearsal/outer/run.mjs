@@ -85,7 +85,15 @@ const LEFT_BEHIND = `SELECT COALESCE(sum((xpath('/row/n/text()', query_to_xml(fo
     c.relname, a.attname, a.attname, a.attname), false, true, '')))[1]::text::int), 0)::int
   FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
   WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND a.atttypid IN ('text'::regtype, 'varchar'::regtype, 'inet'::regtype)
-    AND a.attname ~ '(^|_)(e?mail|email_address|discord_id|discord_handle|ip|ip_prefix|ip_address|user_agent|endpoint|webhook_url|phone)$'`;
+    AND a.attname ~ '(^|_)(e?mail|email_address|recipient|discord_id|discord_handle|ip|ip_prefix|ip_address|user_agent|endpoint|webhook_url|phone)$'`;
+// An address can also hide in free text or JSON, so every row is searched. The few tables with
+// more than a million rows are written by the race and training engines and are left out.
+const MAIL_LEFT = String.raw`SELECT COALESCE(sum((xpath('/row/n/text()', query_to_xml(format(
+    $q$SELECT count(*) AS n FROM public.%I t WHERE position('@' in t::text) > 0
+      AND t::text ~ '[A-Za-z0-9._%%+-]@(?!example\.invalid)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'$q$, c.relname), false, true, '')))[1]::text::int), 0)::int
+  FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.reltuples < 1000000`;
+// The tables anonymise.sql changes. Postgres keeps the old rows in the files until they are rewritten.
+export const CHANGED_TABLES = ['users', 'teams', 'transfer_offers', 'swap_offers', 'rider_watchlist', 'admin_log'];
 
 class Rehearsal {
   constructor({ run, app, work, dump, raw, images }) {
@@ -264,14 +272,18 @@ class Rehearsal {
       `INSERT INTO auth.users (id) SELECT DISTINCT ${column} FROM public.${table} WHERE ${column} IS NOT NULL ON CONFLICT DO NOTHING;`).join('\n') }));
     this.verdict('V02', this.countRestoreErrors(['--section=post-data', '--jobs=4']), seconds());
     this.must(this.psql({ file: path.join(OUTER, 'anonymise.sql') }));
-    this.must(this.psql({ text: 'ANALYZE;' }));
+    this.must(this.psql({ text: CHANGED_TABLES.map((table) => `VACUUM FULL public.${table};`).join('\n') }));
+    this.must(this.psql({ text: 'ANALYZE; CHECKPOINT;' }));
     const missing = this.number(`SELECT (SELECT (count(*) < 200)::int FROM pg_tables WHERE schemaname = 'public')
       + (SELECT (count(*) < 1000)::int FROM public.riders) + (SELECT (count(*) < 50)::int FROM public.teams)
       + (SELECT (count(*) < 100000)::int FROM public.race_results) + (SELECT (count(*) <> 1)::int FROM public.seasons WHERE status = 'active')
-      + (${LEFT_BEHIND})`);
+      + (${LEFT_BEHIND}) + (${MAIL_LEFT})`);
     if (!this.verdict('V03', missing, seconds())) throw new Error('restore');
-    // The dump still has the names the copy has lost. It is gone before any branch's code runs.
+    // The dump and the write-ahead log still have the names the copy has lost. Both are gone
+    // before any branch's code runs.
     this.stop();
+    this.must(this.docker(['run', '--rm', '--network', 'none', '--log-driver', 'none', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+      '--user', this.user, '--volume', `${this.dirs.pg}:/data`, '--entrypoint', 'pg_resetwal', this.images.pg, '-D', '/data']));
     this.dumpMounted = false;
     rmSync(this.dump);
     this.start();

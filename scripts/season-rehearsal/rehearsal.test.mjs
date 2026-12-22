@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { countPlanted, formatLine, filterStream, isPublicLine, isValidResult } from './outer/report.mjs';
 import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
 import { dockerArguments, dumpArguments, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
-import { authUserColumns, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
+import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
 import { countDifferences } from './inner/digest.mjs';
@@ -106,13 +106,16 @@ test('the dump reads only, names no address, and leaves private tables empty', (
   assert.deepEqual(args.slice(args.indexOf('--log-driver'), args.indexOf('--log-driver') + 2), ['--log-driver', 'none']);
   assert.match(readFileSync(path.join(HERE, 'outer/dump.mjs'), 'utf8'), /default_transaction_read_only=on/);
   for (const table of ['dm_messages', 'push_subscriptions', 'forum_posts', 'player_feedback']) assert.ok(TABLES_WITHOUT_ROWS.includes(table));
-  assert.ok(dumpArguments().includes('--exclude-table-data=public.dm_messages'));
+  for (const table of ['dm_messages', 'email_events', 'email_log', '*backup*']) assert.ok(dumpArguments().includes(`--exclude-table-data=public.${table}`));
+  // Each table whose rows are changed is rewritten, so the old text is not left in its file.
+  const changed = [...readFileSync(path.join(HERE, 'outer/anonymise.sql'), 'utf8').matchAll(/^UPDATE public\.(\w+)/gm)].map(([, table]) => table);
+  assert.deepEqual([...new Set(changed)].filter((table) => table !== 'app_config').sort(), [...CHANGED_TABLES].sort());
 });
 
 test('every container has no log, and all but the positive control share the closed network', () => {
   const source = readFileSync(path.join(HERE, 'outer/run.mjs'), 'utf8');
   const starts = source.split("['run', ").slice(1).map((part) => part.slice(0, 700));
-  assert.equal(starts.length, 4);
+  assert.equal(starts.length, 5);
   for (const start of starts) assert.match(start, /'--log-driver',\s+'none'/);
   assert.equal([...source.matchAll(/network: 'bridge'/g)].length, 1);
   assert.doesNotMatch(source, /'--publish'|'-p'|network: 'host'|--privileged/);

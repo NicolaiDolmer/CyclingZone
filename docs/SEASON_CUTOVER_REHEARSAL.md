@@ -34,7 +34,7 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 - `SUPABASE_DB_URL` findes kun i dump-trinnet. Det kører kode fra `main` i en skrivebeskyttet forbindelse.
 - Pakkerne installeres i en engangscontainer, for grenenes egne npm-indstillinger kan starte et program.
 - Databasen har intet netkort og ingen log. `N01`-`N11` beviser spærringen, før data læses ind, og igen til sidst.
-- Private beskeder, forum, feedback, sporing og alle køer til mail, push og Discord hentes uden indhold (`outer/dump.mjs`). Mailadresser, Discord-navne og brugernavne fjernes lige efter indlæsningen (`outer/anonymise.sql`). `V03` leder efter dem i alle tabeller. Derefter slettes dump-filen, før koden fra grenene kører.
+- Private beskeder, forum, feedback, sporing, maillog, gamle sikkerhedskopier og alle køer til mail, push og Discord hentes uden indhold (`outer/dump.mjs`). Mailadresser, Discord-navne og brugernavne fjernes lige efter indlæsningen (`outer/anonymise.sql`). `V03` leder efter dem i alle tabeller under en million rækker, også i fritekst og JSON. Før koden fra grenene kører, skrives de ændrede tabeller om, og dump-filen og databasens ændringslog slettes, så de gamle værdier ikke ligger tilbage.
 - `outer/` styrer maskinen og kommer altid fra `main`, når der er rigtige data. `inner/` og spillets kode kommer fra det flettede træ og kører kun i den lukkede container.
 
 ## Kontrolnumre

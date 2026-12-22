@@ -15,7 +15,9 @@ export const TABLES_WITHOUT_ROWS = Object.freeze([
   'forum_thread_reads', 'forum_thread_views', 'forum_poll_votes', 'forum_poll_options', 'forum_category_mutes',
   'push_subscriptions', 'push_queue', 'discord_dm_outbox', 'discord_webhook_outbox', 'discord_settings',
   'race_notify_outbox', 'training_condition_timeout_outbox', 'notifications',
-  'founder_supporter_waitlist', 'launch_waitlist', 'fairplay_flags', 'backup_fairplay_20260722_users',
+  'founder_supporter_waitlist', 'launch_waitlist', 'fairplay_flags', 'fairplay_whitelisted_pairs', 'nps_responses',
+  'email_events', 'email_log', 'private_config_history',
+  '*backup*', // old copies of any table, with what was in it then
 ]);
 
 export function dumpArguments() {
