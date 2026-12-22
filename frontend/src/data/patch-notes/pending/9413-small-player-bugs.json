@@ -1,0 +1,68 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "My Team",
+      "area": "market",
+      "en": {
+        "title": "Free places also count your club limit",
+        "body": "My Team now shows how many riders your club has and the lowest number of free places in your squad and your club. Auctions you lead count too. If a bid or deal is refused because the club is full, the message says so."
+      },
+      "da": {
+        "title": "Ledige pladser tager også højde for klubbens loft",
+        "body": "Mit hold viser nu, hvor mange ryttere klubben har, og det laveste antal ledige pladser i truppen og klubben. Auktioner, du fører, tæller med. Bliver et bud eller en handel afvist, fordi klubben er fuld, står det i beskeden."
+      },
+      "refs": [9366]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Transfers",
+      "area": "market",
+      "en": {
+        "title": "Ask for money in a swap",
+        "body": "You can now enter a negative amount when you propose a swap from a rider's page. The other manager can see that you are asking for the money."
+      },
+      "da": {
+        "title": "Bed om penge i et bytte",
+        "body": "Du kan nu skrive et negativt beløb, når du foreslår et bytte fra en rytters side. Den anden manager kan se, at det er dig, der beder om pengene."
+      },
+      "refs": [9413]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "The first bid works when the price is 0",
+        "body": "If an auction started at 0, the suggested bid was 0 and was refused. The lowest bid is now 1 CZ$."
+      },
+      "da": {
+        "title": "Første bud virker, når prisen er 0",
+        "body": "Startede en auktion på 0, var det foreslåede bud 0, og det blev afvist. Mindste bud er nu 1 CZ$."
+      },
+      "refs": [9414]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Cleaner Activity and rider rankings",
+        "body": "Activity no longer shows an empty From line when a rider had no seller. In the rider rankings on phones, the Total wins heading no longer splits in the middle of a word."
+      },
+      "da": {
+        "title": "Pænere Aktivitet og rytterrangliste",
+        "body": "Aktivitet viser ikke længere en tom Fra-linje, når rytteren ikke havde en sælger. I rytterranglisten på telefon bliver Sejre i alt ikke længere delt midt i et ord."
+      },
+      "refs": [9690, 9495]
+    }
+  ]
+}

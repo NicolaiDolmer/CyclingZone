@@ -263,7 +263,11 @@ export function buildTransferCompletedNotification({ riderName, price, deferred,
 // som param og en dansk pendant i locale-filen via cashCode.
 
 export function buildSwapProposedNotification({ proposerName, offeredName, requestedName, cash, riderId }) {
-  const cashSuffix = cash ? ` (${cash > 0 ? "+" : ""}${cash.toLocaleString("en-US")} CZ$ from us)` : "";
+  // #9413: et negativt beløb betyder, at forslagsstilleren vil HAVE penge. Det får sin
+  // egen tekst med beløbet uden fortegn; "-X CZ$ fra os" siger det modsatte.
+  const wantsCash = cash < 0;
+  const cashSuffix = wantsCash ? ` and asks you for ${Math.abs(cash).toLocaleString("en-US")} CZ$ on top`
+    : cash ? ` (+${cash.toLocaleString("en-US")} CZ$ from us)` : "";
   return {
     type: "transfer_offer_received",
     title: "Swap proposed",
@@ -271,8 +275,9 @@ export function buildSwapProposedNotification({ proposerName, offeredName, reque
     metadata: withRider({
       titleCode: "notif.transfer.swapProposed.title",
       titleParams: {},
-      messageCode: cash ? "notif.transfer.swapProposed.messageCash" : "notif.transfer.swapProposed.message",
-      messageParams: { proposerName, offeredName, requestedName, cash: cash || 0, cashSign: cash > 0 ? "+" : "" },
+      messageCode: wantsCash ? "notif.transfer.swapProposed.messageCashWanted"
+        : cash ? "notif.transfer.swapProposed.messageCash" : "notif.transfer.swapProposed.message",
+      messageParams: { proposerName, offeredName, requestedName, cash: Math.abs(cash || 0), cashSign: cash > 0 ? "+" : "" },
     }, riderId),
   };
 }

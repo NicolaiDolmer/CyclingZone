@@ -5,10 +5,11 @@
 // the copy in training_day_runs.report.riders is exactly what prod stores. Every check compares the
 // function output with that stored copy, and once more after the copy is removed (the state trin d
 // will leave), so the derivation can never lean on the copy. PGlite = PostgreSQL 17.
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { closePgliteAfterTest } from "./testdb/closePgliteAfterTest.ts";
 import { loadTeamTrainingRuns } from "./racePeakPlans.js";
 import { TRAINING_HISTORY_FROM_TICKS_6490_FLAG_KEY, TRAINING_PEAK_FROM_TICKS_6490_FLAG_KEY } from "./trainingHistoryFromTicks6490.js";
 
@@ -43,7 +44,7 @@ async function applyCommitMigrations(db) {
 }
 
 async function newDb() {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(await readFile(new URL("./__fixtures__/trainingHeldSchema.sql", import.meta.url), "utf8"));
   for (const name of ["2026-09-29-5928-training-condition-date.sql", "2026-09-29-5928-training-condition-partial.sql", "2026-09-29-5928-training-condition-recovery.sql", "2026-09-29-5928-training-condition-initialization.sql"]) await db.exec(await file(name));
   await db.exec(`ALTER TABLE race_results ADD COLUMN rider_id uuid;
@@ -98,10 +99,7 @@ async function seed(db) {
           ('${TEAM}','${SEASON}','senior',51,'2026-11-11','manager',false,${j({ pending: true })})`);
 }
 
-let dbs = [];
-const fresh = async () => { const db = await newDb(); dbs.push(db); await seed(db); return db; };
-before(() => { dbs = []; });
-after(async () => { for (const db of dbs) await db.close(); });
+const fresh = async () => { const db = await newDb(); await seed(db); return db; };
 
 const stored = async (db, teams) => (await db.query(`SELECT ${COLS} FROM training_day_runs WHERE team_id = ANY(${arr(teams)}) ORDER BY team_id, tick_date, game_day NULLS FIRST, id`)).rows;
 const derived = async (db, teams, { since = "2026-01-01", until = null, slim = false } = {}) =>
