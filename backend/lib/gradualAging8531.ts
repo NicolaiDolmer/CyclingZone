@@ -10,7 +10,7 @@ import { resolveFixedCalendarAnchor } from "./calendarStartDate.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { readFlagStage } from "./featureStage.js";
 import { seededUnitMixed } from "./riderProgression.js";
-import { fetchAllRows } from "./supabasePagination.js";
+import { readAll } from "./readAll.ts";
 
 export const GRADUAL_AGING_FLAG = "gradual_aging_8531";
 
@@ -82,10 +82,10 @@ export async function prepareSeasonAging({ supabase, seasonId, seasonNumber, now
 
   const { data: season, error: seasonError } = await supabase.from("seasons").select("start_date").eq("id", seasonId).maybeSingle();
   if (seasonError || !season?.start_date) throw new Error(`gradual aging: season start date: ${seasonError?.message ?? "missing"}`);
-  const aiTeams = await fetchAllRows(() => supabase.from("teams").select("id").eq("is_ai", true).order("id"));
+  const aiTeams = await readAll<{ id: string }>(() => supabase.from("teams").select("id").eq("is_ai", true));
   return {
     dates: agingDates({ seasonNumber, seasonStartDate: season.start_date }),
-    aiTeamIds: new Set<string>(aiTeams.map((team: { id: string }) => team.id)),
+    aiTeamIds: new Set<string>(aiTeams.map((team) => team.id)),
   };
 }
 
