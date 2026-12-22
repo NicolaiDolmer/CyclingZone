@@ -20,7 +20,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `G8` | "Træn nu" før, under og efter skiftet (kræver #9720) |
 | `G10` | Form, træthed og skader nulstilles præcis én gang |
 | `G11` | Gradvis aldring tændt og slukket (kræver #9740) |
-| `G12` | Åbne auktioner hen over skiftet: slukket venter skiftet på dem; tændt kører det, helt igennem og stoppet halvvejs (kræver #9720 og #8875) |
+| `G12` | Åbne auktioner hen over skiftet: slukket venter skiftet på dem; tændt kører det, helt igennem og stoppet halvvejs, med gradvis aldring tændt samtidig (kræver #8875) |
 | `RT` | `rider_track_8737` tændt og slukket giver samme skifte og samme løb: en flad etape, en bjergetape og en enkeltstart |
 
 ## Det, den offentlige log viser
@@ -106,7 +106,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 
 ### Auktioner (`G12`)
 
-De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og én af hver slags lægges til. `D01` og `F01` er "ikke prøvet" her, fordi åbne auktioner og udløbne kontrakter er meningen; `B06`, `B11` og `B13` tager deres plads.
+De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og én af hver slags lægges til. `D01` og `F01` er "ikke prøvet" her, fordi åbne auktioner og udløbne kontrakter er meningen; `B06`, `B11` og `B13` tager deres plads. Aldringens `I12` og `I14`-`I16` kontrolleres også; `I13` kræver en kørsel med slukket aldring og hører til `G11`.
 
 | Nummer | Betydning |
 |---|---|
