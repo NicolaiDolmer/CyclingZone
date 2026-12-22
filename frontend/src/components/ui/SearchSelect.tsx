@@ -7,7 +7,7 @@
 // Værdierne er de samme som i det native <select>, den afløser: "" er første
 // valg ("alle"), og ellers optionens egen værdi.
 
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import {
   ComboBox,
   ComboBoxStateContext,
@@ -20,7 +20,7 @@ import {
 import { CheckIcon, ChevronDownIcon } from "./icons/index.jsx";
 import { controlClass } from "./fieldStyles.js";
 import { menuItemClass, menuListClass } from "./overlay/overlayStyles.ts";
-import { matchesSearch, matchesSearchTerm } from "./searchSelectFilter.ts";
+import { matchesSearch, matchesSearchTerm, singleMatch } from "./searchSelectFilter.ts";
 
 export type SearchSelectOption = {
   value: string;
@@ -54,8 +54,21 @@ const WORD_INPUT =
   "absolute inset-0 h-full w-full min-w-0 rounded-cz bg-cz-card ps-1.5 font-medium text-cz-1 " +
   "text-[13.5px] pointer-coarse:text-base opacity-0 focus:opacity-100 focus-visible:-outline-offset-2";
 
-function SearchInput({ selectedLabel, className }: { selectedLabel: string; className: string }) {
+function SearchInput({ selectedLabel, className, locale }: { selectedLabel: string; className: string; locale: string }) {
   const state = useContext(ComboBoxStateContext);
+  const suggested = useRef<string | number | null>(null);
+  // React Aria vælger kun med Enter, når noget i listen er fremhævet; ellers springer feltet
+  // tilbage til det gamle valg. Er der ét oplagt fund, fremhæves det derfor med det samme.
+  // Uden afhængigheder: React Aria fjerner fremhævningen i samme omgang, som teksten ændres.
+  useEffect(() => {
+    suggested.current = null;
+    if (!state?.isOpen || state.inputValue === selectedLabel) return;
+    const found = [...state.collection];
+    const match = found[singleMatch(found.map((item) => item.textValue), state.inputValue, locale)];
+    if (!match) return;
+    suggested.current = match.key;
+    if (state.selectionManager.focusedKey == null) state.selectionManager.setFocusedKey(match.key);
+  });
   // Står det valgte navn i feltet, markeres det, så man bare kan skrive videre.
   const selectCurrent = (input: HTMLInputElement) => {
     if (input.value === selectedLabel) input.setSelectionRange(0, input.value.length);
@@ -70,6 +83,11 @@ function SearchInput({ selectedLabel, className }: { selectedLabel: string; clas
       onClick={(event) => {
         selectCurrent(event.currentTarget);
         if (!state?.isOpen) state?.open(null, "manual");
+      }}
+      // "Udført" på telefonens tastatur fjerner kun fokus. Det fremhævede fund vælges også dér.
+      onBlur={() => {
+        const key = suggested.current;
+        if (key != null && state?.isOpen && state.selectionManager.focusedKey === key) state.selectionManager.select(key);
       }}
     />
   );
@@ -108,7 +126,7 @@ export default function SearchSelect({
       >
         {variant === "field" ? (
           <>
-            <SearchInput selectedLabel={selectedLabel} className={`${controlClass()} text-ellipsis pr-9`} />
+            <SearchInput locale={locale} selectedLabel={selectedLabel} className={`${controlClass()} text-ellipsis pr-9`} />
             <ChevronDownIcon
               size={16}
               aria-hidden="true"
@@ -130,7 +148,7 @@ export default function SearchSelect({
               <span className="col-start-1 row-start-1 truncate">{selectedLabel}</span>
             </span>
             <ChevronDownIcon size={12} aria-hidden="true" className="flex-none text-cz-3 group-focus-within/search:invisible" />
-            <SearchInput selectedLabel={selectedLabel} className={WORD_INPUT} />
+            <SearchInput locale={locale} selectedLabel={selectedLabel} className={WORD_INPUT} />
           </span>
         )}
         <Popover

@@ -262,6 +262,19 @@ test("Auktioner: budfeltet i rækken har 16 px på berøringsskærm og fylder de
   expect(box.height).toBeLessThanOrEqual(26.5);
   if (await touch(page)) expect(style.font).toBeGreaterThanOrEqual(16);
   else expect(style.font).toBe(12);
+  // Pladsen omkring feltet: knappen står lige efter det, og feltet gør ikke linjen højere.
+  const around = await input.evaluate((el) => {
+    const button = el.parentElement!.querySelector("button")!.getBoundingClientRect();
+    const own = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    return {
+      gap: button.left - own.right,
+      columnGap: parseFloat(getComputedStyle(el.parentElement!).columnGap),
+      height: (el as HTMLElement).offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom),
+    };
+  });
+  expect(Math.abs(around.gap - around.columnGap)).toBeLessThanOrEqual(1);
+  expect(around.height).toBeLessThanOrEqual(26.5);
 });
 
 for (const [path, name] of [["/calendar", "Division"], ["/youth-races", "Trup"]] as const) {
@@ -281,3 +294,38 @@ for (const [path, name] of [["/calendar", "Division"], ["/youth-races", "Trup"]]
     if (await touch(page)) expect(await select.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   });
 }
+
+for (const how of ["Enter", "Udført"] as const) {
+  test(`${how} vælger landet uden pil ned, når kun ét passer`, async ({ page }) => {
+    await open(page);
+    const field = country(page);
+    await field.click();
+    await field.fill("danm");
+    const option = page.getByRole("option");
+    await expect(option).toHaveText(["Danmark"]);
+    // Fundet er fremhævet, så man kan se og høre, hvad der bliver valgt.
+    await expect(field).toHaveAttribute("aria-activedescendant", (await option.getAttribute("id"))!);
+    if (how === "Enter") await page.keyboard.press("Enter");
+    else await field.evaluate((el) => (el as HTMLElement).blur());
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(field).toHaveValue("Danmark");
+    await expect.poll(() => code(page)?.toLowerCase()).toBe("dk");
+  });
+}
+
+test("Enter gætter ikke, når flere lande passer, og Escape fortryder et fund", async ({ page }) => {
+  await open(page);
+  const field = country(page);
+  await field.click();
+  await field.fill("n");
+  await expect(page.getByRole("option").nth(1)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("Alle lande");
+  await field.click();
+  await field.fill("danm");
+  await expect(page.getByRole("option")).toHaveText(["Danmark"]);
+  await page.keyboard.press("Escape");
+  await field.evaluate((el) => (el as HTMLElement).blur());
+  await expect(field).toHaveValue("Alle lande");
+  expect(code(page)).toBeNull();
+});
