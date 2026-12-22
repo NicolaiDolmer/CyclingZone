@@ -295,9 +295,9 @@ Det sidste niveau er nøjagtig det hul kalenderen havde før [#4176](https://git
 
 Fravalgt 3/10: model A (ren niveau-kurve uden alder). Lave niveauer er billige, så de unge ville stadig være næsten færdige som 21-årige.
 
-### 11.1 XP-modellen: aldersforløb, aldring og datoreglen +1, undtagelsesvis +2 (bag `development_xp_model`, slukket)
+### 11.1 XP-modellen: aldersforløb, aldring og datoreglen +1, undtagelsesvis +2 (bag `development_xp_model`, tændt)
 
-XP-modellen ([spec 6/11](superpowers/specs/2026-11-06-6110-xp-udvikling-design.md), `backend/lib/developmentXp.ts`) er ikke live. Når den tændes, gælder disse ejervalg (model B, ejer 18-19/11, afløser R5 fra 12/11 og 14/11 og "ung" i R16). Indtil da gælder dagens model (§4 og §11) uændret. Tallene står kun privat i `balance-internals/6110/` (hard rule 17); dommerens prøve er `backend/lib/dommer6110.private-parametre.test.js`.
+XP-modellen ([spec 6/11](superpowers/specs/2026-11-06-6110-xp-udvikling-design.md), `backend/lib/developmentXp.ts`) er live siden 21/11 (model E, #6110). Disse ejervalg gælder (ejer 18-21/11, afløser R5 fra 12/11 og 14/11 og "ung" i R16). §4 og §11 beskriver modellen før XP, medmindre andet står i rækken. Tallene står kun privat i `balance-internals/6110/` (hard rule 17); dommerens prøve er `backend/lib/dommer6110.private-parametre.test.js`.
 
 | Regel (ejer) | Hvad det betyder | Hvor |
 |---|---|---|
