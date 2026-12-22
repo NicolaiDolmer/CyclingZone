@@ -15,7 +15,7 @@ const cutover = (n, expect = 'published', args = [], more = {}) => node(check('P
 const controls = (n, args = [], more = {}) => node(check('V', n), 'checks', args, HOUR / 2, more);
 const digest = (n, part, name, area = 'season', more = {}) => node(check('R', n), 'digest', [`--part=${part}`, `--name=${name}`, `--area=${area}`], HOUR / 2, more);
 const flip = (n, key, value) => node(check('O', n), 'switch', [`--key=${key}`, `--value=${value}`], 120);
-const races = (n, track) => node(check('J', n), 'races', [`--track=${track}`], HOUR / 2);
+const races = (n, track, more = {}) => node(check('J', n), 'races', [`--track=${track}`], HOUR / 2, more);
 const calendar = (n) => ['senior', 'u23', 'junior'].map((squad) => node(check('O', n), 'calendar', [`--squad=${squad}`], HOUR));
 
 const AFTERNOON = '2026-12-26T15:30:00Z';
@@ -79,12 +79,14 @@ export const scenarios = {
       flip(10, 'gradual_aging_8531', 'off'), clock(10, OPENING), cutover(10), controls(10, [], goOn), node('V11', 'aging', ['--part=off'], HOUR / 2),
       fresh(12), flip(12, 'gradual_aging_8531', 'on'), clock(12, OPENING), cutover(12), controls(12, [], goOn), node('V13', 'aging', ['--part=on'], HOUR / 2),
     ],
-    // The same races with the switch off and on: the same outcome, and only the second has the track.
+    // One cutover, then the same races twice from there, with the switch off and on: the switch is the only
+    // difference. After two cutovers it would not be: new computer riders get random ids, and the day's form is
+    // drawn from the id. Then a second cutover with the switch on, compared with the first.
     RT: [
-      flip(10, 'rider_track_8737', 'off'), clock(10, OPENING), cutover(10), digest(10, 'save', 'off'),
+      flip(10, 'rider_track_8737', 'off'), clock(10, OPENING), cutover(10), digest(10, 'save', 'off'), snapshot(10, 'opened'),
       clock(10, RACE_DAY), races(10, 'off'), digest(10, 'save', 'races', 'races'),
-      fresh(11), flip(11, 'rider_track_8737', 'on'), clock(11, OPENING), cutover(11), controls(11, [], goOn), digest(11, 'compare', 'off', 'season', goOn),
-      clock(11, RACE_DAY), races(11, 'on'), digest(11, 'compare', 'races', 'races'),
+      fresh(11, 'opened'), flip(11, 'rider_track_8737', 'on'), clock(11, RACE_DAY), races(11, 'on', goOn), digest(11, 'compare', 'races', 'races', goOn),
+      fresh(12), flip(12, 'rider_track_8737', 'on'), clock(12, OPENING), cutover(12), controls(12, [], goOn), digest(12, 'compare', 'off'),
     ],
   },
 };

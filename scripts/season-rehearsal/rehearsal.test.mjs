@@ -199,6 +199,18 @@ test('the tested code cannot fill the log: known numbers once per step, small co
     { shown: [{ check: 'A01', verdict: 'pass', violations: 0, seconds: 0 }, { check: 'T01', verdict: 'pass', violations: 0, seconds: 77 }], rejected: 6 });
 });
 
+test('every number the case scripts report gets through, and time only where time is the answer', () => {
+  const inner = path.join(HERE, 'inner');
+  const numbers = new Set(readdirSync(inner).filter((name) => name.endsWith('.mjs') && name !== 'p0.mjs')
+    .flatMap((name) => [...readFileSync(path.join(inner, name), 'utf8').replace(/\/\/ .*$|\/\*[^]*?\*\//gm, '').matchAll(/['"\s]([A-Z]\d\d)\b(?=['":])/g)].map(([, check]) => check)));
+  for (const check of ['A01', 'H02', 'J01', 'J04', 'J09', 'K22', 'M30', 'T11']) assert.ok(numbers.has(check), check);
+  for (const check of numbers) {
+    const { shown, rejected } = readResults([JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 7 })]);
+    assert.equal(rejected, 0, check);
+    assert.equal(shown[0].seconds, /^T|^J0[4-9]/.test(check) ? 7 : 0, check);
+  }
+});
+
 test('the leak proof reads what the log was given, and an empty log proves nothing', () => {
   const line = 'P0-A01 | bestået | 0 brud | 1 s\n';
   assert.equal(countPlanted(line), 0);

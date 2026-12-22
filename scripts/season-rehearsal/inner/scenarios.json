@@ -207,18 +207,21 @@
       {"op":"clock","check":"O10","at":"2026-12-26T16:00:05Z"},
       {"op":"node","check":"P10","script":"cutover.mjs","args":["--expect=published"],"timeoutS":7200},
       {"op":"node","check":"R10","script":"digest.mjs","args":["--part=save","--name=off","--area=season"],"timeoutS":1800},
+      {"op":"snapshot","check":"O10","name":"opened"},
       {"op":"clock","check":"O10","at":"2026-12-28T10:00:05Z"},
       {"op":"node","check":"J10","script":"races.mjs","args":["--track=off"],"timeoutS":1800},
       {"op":"node","check":"R10","script":"digest.mjs","args":["--part=save","--name=races","--area=races"],"timeoutS":1800},
-      {"op":"fresh","check":"O11","name":"base"},
+      {"op":"fresh","check":"O11","name":"opened"},
       {"op":"node","check":"O11","script":"switch.mjs","args":["--key=rider_track_8737","--value=on"],"timeoutS":120},
-      {"op":"clock","check":"O11","at":"2026-12-26T16:00:05Z"},
-      {"op":"node","check":"P11","script":"cutover.mjs","args":["--expect=published"],"timeoutS":7200},
-      {"op":"node","check":"V11","script":"checks.mjs","args":[],"timeoutS":1800,"goOn":true},
-      {"op":"node","check":"R11","script":"digest.mjs","args":["--part=compare","--name=off","--area=season"],"timeoutS":1800,"goOn":true},
       {"op":"clock","check":"O11","at":"2026-12-28T10:00:05Z"},
-      {"op":"node","check":"J11","script":"races.mjs","args":["--track=on"],"timeoutS":1800},
-      {"op":"node","check":"R11","script":"digest.mjs","args":["--part=compare","--name=races","--area=races"],"timeoutS":1800}
+      {"op":"node","check":"J11","script":"races.mjs","args":["--track=on"],"timeoutS":1800,"goOn":true},
+      {"op":"node","check":"R11","script":"digest.mjs","args":["--part=compare","--name=races","--area=races"],"timeoutS":1800,"goOn":true},
+      {"op":"fresh","check":"O12","name":"base"},
+      {"op":"node","check":"O12","script":"switch.mjs","args":["--key=rider_track_8737","--value=on"],"timeoutS":120},
+      {"op":"clock","check":"O12","at":"2026-12-26T16:00:05Z"},
+      {"op":"node","check":"P12","script":"cutover.mjs","args":["--expect=published"],"timeoutS":7200},
+      {"op":"node","check":"V12","script":"checks.mjs","args":[],"timeoutS":1800,"goOn":true},
+      {"op":"node","check":"R12","script":"digest.mjs","args":["--part=compare","--name=off","--area=season"],"timeoutS":1800}
     ]
   }
 }

@@ -70,7 +70,8 @@ export const PLANTS = Object.freeze({
   I01: `UPDATE riders SET salary = salary + 1 WHERE id = (SELECT r.id FROM riders r JOIN rehearsal.riders_before b ON b.id = r.id JOIN teams t ON t.id = r.team_id
       WHERE NOT t.is_ai AND r.team_id = b.team_id AND r.contract_end_season = b.contract_end_season AND r.salary IS NOT NULL LIMIT 1)`,
   H02: `DELETE FROM race_stage_schedule s USING races r WHERE r.id = s.race_id AND r.season_id = '${S7}' AND r.league_division_id =
-      (SELECT junior_league_division_id FROM teams WHERE NOT is_ai AND junior_league_division_id IS NOT NULL LIMIT 1)`,
+      (SELECT d.id FROM league_divisions d WHERE d.squad = 'junior' AND d.retired_at IS NULL AND EXISTS (SELECT 1 FROM teams t WHERE t.junior_league_division_id = d.id AND NOT t.is_ai)
+        AND EXISTS (SELECT 1 FROM races x JOIN race_stage_schedule y ON y.race_id = x.id WHERE x.league_division_id = d.id AND x.season_id = '${S7}') ORDER BY d.id LIMIT 1)`,
   K01: `UPDATE rider_condition SET injured_until = DATE '2027-01-10' WHERE rider_id = (SELECT c.rider_id FROM rider_condition c JOIN riders r ON r.id = c.rider_id WHERE NOT r.is_retired LIMIT 1)`,
   K06: `UPDATE teams SET balance = balance + 1 WHERE id = (SELECT id FROM teams WHERE NOT is_ai LIMIT 1)`,
 });

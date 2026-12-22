@@ -2,7 +2,7 @@
 // one time trial, the way the scheduler does (cron.js: runAdminSimulateStage). digest.mjs then
 // compares the outcome with the switch off and on; here we prove that the switch did something.
 //   --track=on | off   what rider_track_8737 is set to
-import { argument, openDatabase, openGame, result, run, S7 } from './lib.mjs';
+import { argument, notTried, openDatabase, openGame, result, run, S7 } from './lib.mjs';
 
 const KINDS = [['J04', 'J07', ['flat']], ['J05', 'J08', ['mountain', 'high_mountain', 'medium_mountain']], ['J06', 'J09', ['itt', 'itt_hilly']]];
 const FIRST = `SELECT r.id FROM races r JOIN race_stage_profiles p ON p.race_id = r.id AND p.stage_number = 1 JOIN race_stage_schedule s ON s.race_id = r.id AND s.stage_number = 1
@@ -21,13 +21,17 @@ await run(async () => {
   const ensureSeasonStandings = makeEnsureSeasonStandings(supabase);
 
   const raced = [];
+  let timeTrial = null;
   for (const [stageTime, writeTime, kinds] of KINDS) {
     const [race] = await db.query(FIRST, [kinds]);
     if (!race) { console.error('no race', kinds); continue; }
     const started = performance.now();
-    await runAdminSimulateStage({ supabase, raceId: race.id, runSource: 'scheduler', expectedStageIndex: 0, ensureSeasonStandings, updateStandings });
+    const answer = await runAdminSimulateStage({ supabase, raceId: race.id, runSource: 'scheduler', expectedStageIndex: 0, ensureSeasonStandings, updateStandings });
+    // A race can be cancelled or skipped without an error.
+    if (answer.cancelled || answer.skipped || !(answer.rowsImported > 0)) { console.error('not raced', race.id, answer); continue; }
     result(stageTime, 0, (performance.now() - started) / 1000);
     raced.push(race.id);
+    if (stageTime === 'J06') timeTrial = race.id;
 
     // The game's own delete and insert, a hundred times: seconds in the log are hundredths per write.
     const { data: rows, error } = await supabase.from('race_stage_timelines').select('*').eq('race_id', race.id);
@@ -46,8 +50,14 @@ await run(async () => {
   while (stats.active > 0 || performance.now() - stats.lastEnd < 5_000) await new Promise((resolve) => setTimeout(resolve, 500));
 
   result('J01', KINDS.length - raced.length);
-  result('J02', KINDS.length - await db.count('SELECT count(DISTINCT race_id) FROM race_results WHERE race_id = ANY($1) AND rider_id IS NOT NULL', [raced]));
-  // A track that could not be saved is only a warning in the game. Here it is a breach.
-  result('J03', KINDS.length - await db.count(`SELECT count(*) FROM race_stage_timelines WHERE race_id = ANY($1) AND stage_number = 1 AND jsonb_array_length(to_jsonb(events)) > 0
-    AND (COALESCE(jsonb_typeof(to_jsonb(rider_track)), 'null') <> 'null') = $2`, [raced, track === 'on']));
+  result('J02', KINDS.length - await db.count(`SELECT count(*) FROM unnest($1::uuid[]) AS race(id) WHERE EXISTS (SELECT 1 FROM race_results x WHERE x.race_id = race.id AND x.rider_id IS NOT NULL)
+    AND EXISTS (SELECT 1 FROM race_entries e WHERE e.race_id = race.id)`, [raced]));
+  // A track that could not be saved is only a warning in the game. Here it is a breach. A time trial
+  // never has one: nobody rides in a group (docs/superpowers/specs/2026-12-20-rider-track-8737-design.md).
+  result('J03', KINDS.length - await db.count(`SELECT count(*) FROM race_stage_timelines WHERE race_id = ANY($1::uuid[]) AND stage_number = 1 AND jsonb_array_length(to_jsonb(events)) > 0
+    AND (COALESCE(jsonb_typeof(to_jsonb(rider_track)), 'null') <> 'null') = ($2 AND race_id IS DISTINCT FROM $3::uuid)`, [raced, track === 'on', timeTrial]));
+  // Standings that could not be updated are only a warning too: points in the race, but none in the group.
+  result('J12', await db.count(`SELECT count(*) FROM races r WHERE r.id = ANY($1::uuid[]) AND EXISTS (SELECT 1 FROM race_results x WHERE x.race_id = r.id AND x.points_earned > 0)
+    AND NOT EXISTS (SELECT 1 FROM season_standings s WHERE s.season_id = r.season_id AND s.league_division_id = r.league_division_id AND s.total_points > 0)`, [raced]));
+  if (await db.count('SELECT count(*) FROM race_incidents WHERE race_id = ANY($1::uuid[])', [raced]) > 0) result('J13', 0); else notTried('J13');
 });

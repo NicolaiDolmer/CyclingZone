@@ -63,6 +63,7 @@ export function pendingMigrations(files, applied) {
     .filter((name) => !done.has(name)).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
 }
 
+const TIMED = /^(T\d\d|J0[4-9])$/;
 /**
  * What one step may show: each known number once, and seconds only where time is the answer.
  * The tested code chooses the counts, so this keeps the log from carrying anything else.
@@ -73,8 +74,8 @@ export function readResults(lines) {
   for (const line of lines) {
     let result = null;
     try { result = JSON.parse(line); } catch { /* counted below */ }
-    if (!isValidResult(result) || shown.has(result.check) || !/^[ACDEFGHIKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
-    shown.set(result.check, { check: result.check, verdict: result.verdict, violations: result.violations, seconds: result.check[0] === 'T' ? result.seconds : 0 });
+    if (!isValidResult(result) || shown.has(result.check) || !/^[ACDEFGHIJKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
+    shown.set(result.check, { check: result.check, verdict: result.verdict, violations: result.violations, seconds: TIMED.test(result.check) ? result.seconds : 0 });
   }
   return { shown: [...shown.values()], rejected };
 }
