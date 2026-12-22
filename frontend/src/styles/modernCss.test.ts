@@ -4,11 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const css = read("./modernCss.css");
 
 /** Fjerner hver @supports-blok, så kun reglerne uden feature-test er tilbage. */
-function outsideSupports(source) {
+function outsideSupports(source: string) {
   let out = "";
   for (let i = 0; i < source.length; i++) {
     if (!source.startsWith("@supports", i)) {
