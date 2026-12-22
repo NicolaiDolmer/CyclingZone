@@ -3,8 +3,9 @@
 // prizes that have not happened yet are not invented, so the standings are today's, and nobody
 // is entered in a race without results: training would wait for that result for ever.
 // It also saves what the controls compare with (schema rehearsal).
+//   --calendar=none   without the new season's races, also when production has them already (G5)
 import { MANAGER } from './controls.mjs';
-import { openDatabase, result, run, S6 } from './lib.mjs';
+import { argument, openDatabase, result, run, S6, S7 } from './lib.mjs';
 
 const SETTLE = `
   DELETE FROM race_entries e USING races r WHERE r.id = e.race_id AND r.season_id = '${S6}' AND r.status <> 'completed'
@@ -61,6 +62,8 @@ await run(async () => {
   const db = await openDatabase();
   // With #9720 the final date stays open, as it will on the day; without it the cutover needs it closed.
   const apart = await db.has('public.training_cutover_state');
+  // Before the triggers are switched off, so that everything that belongs to a race goes with it.
+  if (argument('calendar') === 'none') await db.query(`DELETE FROM races WHERE season_id = '${S7}'`);
   await db.query('BEGIN');
   await db.query('SET LOCAL session_replication_role = replica');
   await db.query(SETTLE);

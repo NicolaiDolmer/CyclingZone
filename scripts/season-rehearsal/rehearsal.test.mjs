@@ -11,15 +11,16 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { countPlanted, formatLine, filterStream, isPublicLine, isValidResult } from './outer/report.mjs';
 import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
-import { dockerArguments, dumpArguments, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
+import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
 import { countDifferences } from './inner/digest.mjs';
+import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WORKFLOW = readFileSync(path.join(HERE, '../../.github/workflows/season-cutover-rehearsal.yml'), 'utf8');
+const WORKFLOW = readFileSync(path.join(HERE, '../../.github/workflows/season-cutover-rehearsal.yml'), 'utf8').replaceAll('\r\n', '\n');
 const CODE = WORKFLOW.split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
 const PLAN = JSON.parse(readFileSync(path.join(HERE, 'inner/scenarios.json'), 'utf8'));
 const PLANTED = ['Falsk Rytter', '9302feed-0000-4000-8000-00000009302a', '987654321', 'falsk-noegle-9302'];
@@ -72,7 +73,7 @@ test('a crash in the tool shows a fixed number, not its text', () => {
 test('the workflow starts by hand from main only, and keeps nothing', () => {
   const on = /^on:\n([\s\S]*?)^concurrency:/m.exec(CODE)[1];
   assert.deepEqual([...on.matchAll(/^ {2}(\w+):/gm)].map(([, name]) => name), ['workflow_dispatch']);
-  assert.match(CODE, /if: github\.ref == 'refs\/heads\/main' && github\.repository == 'NicolaiDolmer\/CyclingZone'/);
+  assert.match(CODE, /if: github\.ref == 'refs\/heads\/main' && github\.repository == 'NicolaiDolmer\/CyclingZone' && inputs\.case != 'P0'\n/);
   assert.match(CODE, /^permissions:\n {2}contents: read\n\n/m);
   for (const forbidden of [/services:/, /artifact/i, /actions\/cache/, /^\s*cache:/m, /pull_request/, /environment:/, /GITHUB_STEP_SUMMARY/, /set -x/]) {
     assert.doesNotMatch(CODE, forbidden);
@@ -83,13 +84,20 @@ test('the workflow starts by hand from main only, and keeps nothing', () => {
 });
 
 test('the secret is in the dump step alone, and that step runs code from main', () => {
-  const steps = CODE.split(/^ {6}- name: /m).slice(1);
+  const steps = CODE.split(/^ {6}- (?:&\w+\n {8})?(?:name: )?/m).slice(1);
   const withSecret = steps.filter((step) => /secrets/i.test(step));
   assert.equal([...CODE.matchAll(/secrets/gi)].length, 1); // also catches secrets['X'] and toJSON(secrets)
   assert.equal(withSecret.length, 1);
-  assert.match(withSecret[0], /^Copy production \(read only\)\n {8}if: inputs\.case != 'P0'\n/);
+  assert.match(withSecret[0], /^Copy production \(read only\)\n {8}env:\n/);
   assert.match(withSecret[0], /run: node tool\/scripts\/season-rehearsal\/outer\/dump\.mjs .* > \/dev\/null 2>&1/);
   assert.equal([...CODE.matchAll(/secrets\.(\w+)/g)].map(([, name]) => name).join(), 'SUPABASE_DB_URL');
+  // A runner is handed every secret its job names. P0 has a job of its own that names none, and it
+  // does everything the real job does except the dump.
+  const [, real, check] = CODE.split(/^ {2}(?:rehearsal|tool-check):\n/m);
+  assert.match(real, /^ {4}if: .* && inputs\.case != 'P0'\n/);
+  assert.match(check, /^ {4}if: github\.ref == 'refs\/heads\/main' && .* && inputs\.case == 'P0'\n/);
+  assert.doesNotMatch(check, /secrets/i);
+  assert.deepEqual([...check.matchAll(/^ {6}- (.*)$/gm)].map(([, step]) => step), [...real.matchAll(/^ {6}- &(\w+)$/gm)].map(([, name]) => `*${name}`));
   // Only P0, which has no secret and no data, may take the tool from the branches under test.
   assert.match(CODE, /if \[ "\$CASE" = 'P0' \]; then root=app; else root=tool; fi/);
   // Inputs reach scripts as variables, never as text inside a command.
@@ -110,6 +118,28 @@ test('the dump reads only, names no address, and leaves private tables empty', (
   // Each table whose rows are changed is rewritten, so the old text is not left in its file.
   const changed = [...readFileSync(path.join(HERE, 'outer/anonymise.sql'), 'utf8').matchAll(/^UPDATE public\.(\w+)/gm)].map(([, table]) => table);
   assert.deepEqual([...new Set(changed)].filter((table) => table !== 'app_config').sort(), [...CHANGED_TABLES].sort());
+});
+
+test('the copy has every schema the migrations make, without its rows', () => {
+  const database = path.join(HERE, '../../database');
+  const made = readdirSync(database).filter((name) => name.endsWith('.sql')).flatMap((name) =>
+    [...readFileSync(path.join(database, name), 'utf8').matchAll(/^\s*CREATE SCHEMA (?:IF NOT EXISTS )?"?(\w+)/gim)].map(([, schema]) => schema));
+  assert.ok(made.includes('cyclingzone_internal'));
+  assert.deepEqual([...new Set(made)].filter((schema) => schema !== 'public').sort(), [...HELPER_SCHEMAS].sort());
+  for (const schema of HELPER_SCHEMAS) {
+    assert.ok(dumpArguments().includes(`--schema=${schema}`));
+    assert.ok(dumpArguments().includes(`--exclude-table-data=${schema}.*`));
+  }
+});
+
+test('an error the game has put in its own words still gets the number of the database error', async () => {
+  const text = 'schema "cyclingzone_internal" does not exist';
+  assert.equal(errorClass(new Error(`Could not consolidate season overflow: ${text}`)), 'S11');
+  const answer = await rememberErrors(async () => Response.json({ code: '3F000', message: text }, { status: 400 }))('http://x');
+  assert.equal((await answer.json()).code, '3F000'); // the game still gets the answer
+  assert.equal(errorClass(new Error(`Could not consolidate season overflow: ${text}`)), 'S06');
+  assert.equal(errorClass(new Error('something else')), 'S11');
+  assert.equal(errorClass(Object.assign(new Error('x'), { code: 'training_calendar_invalid' })), 'S12');
 });
 
 test('every container has no log, and all but the positive control share the closed network', () => {
@@ -192,9 +222,57 @@ test('the tested code cannot fill the log: known numbers once per step, small co
     { shown: [{ check: 'A01', verdict: 'pass', violations: 0, seconds: 0 }, { check: 'T01', verdict: 'pass', violations: 0, seconds: 77 }], rejected: 6 });
 });
 
+test('every number the case scripts report gets through, and time only where time is the answer', () => {
+  const inner = path.join(HERE, 'inner');
+  const numbers = new Set(readdirSync(inner).filter((name) => name.endsWith('.mjs') && name !== 'p0.mjs')
+    .flatMap((name) => [...readFileSync(path.join(inner, name), 'utf8').replace(/\/\/ .*$|\/\*[^]*?\*\//gm, '').matchAll(/['"\s]([A-Z]\d\d)\b(?=['":])/g)].map(([, check]) => check)));
+  for (const check of ['A01', 'H02', 'J01', 'J04', 'J09', 'K22', 'M30', 'T11']) assert.ok(numbers.has(check), check);
+  for (const check of numbers) {
+    const { shown, rejected } = readResults([JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 7 })]);
+    assert.equal(rejected, 0, check);
+    assert.equal(shown[0].seconds, /^T|^J0[4-9]/.test(check) ? 7 : 0, check);
+  }
+});
+
 test('the leak proof reads what the log was given, and an empty log proves nothing', () => {
   const line = 'P0-A01 | bestået | 0 brud | 1 s\n';
   assert.equal(countPlanted(line), 0);
   assert.equal(countPlanted(''), 1);
   for (const value of ['PLANTET-9302 Falsk Rytter', '9302feed-0000-4000-8000-00000009302a', '987654321', 'hemmeligt ord']) assert.ok(countPlanted(`${line}${value}`) > 0, value);
+});
+
+test('two branches that changed the same test file can be rehearsed together, two that changed the same code cannot', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'merge-refs-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = path.join(root, 'source');
+  const git = (...args) => {
+    const { status, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.hooksPath=', ...args], { encoding: 'utf8' });
+    assert.equal(status, 0, stderr);
+  };
+  git('init', '-q', '-b', 'main', source);
+  const commit = (files) => {
+    for (const [name, text] of Object.entries(files)) writeFileSync(path.join(source, name), text);
+    git('-C', source, 'add', '.');
+    git('-C', source, 'commit', '-qm', 'x');
+  };
+  commit({ 'a.test.js': 'main', 'a.js': 'main' });
+  const branches = {
+    one: { 'a.test.js': 'one', 'one.js': '1' },
+    two: { 'a.test.js': 'two', 'two.js': '2' },
+    three: { 'a.js': 'three' },
+    four: { 'a.js': 'four', 'a.test.js': 'four' },
+  };
+  for (const [name, files] of Object.entries(branches)) {
+    git('-C', source, 'checkout', '-q', '-b', name, 'main');
+    commit(files);
+    git('-C', source, 'update-ref', `refs/remotes/origin/${name}`, 'HEAD');
+  }
+  git('-C', source, 'checkout', '-q', 'main');
+  const merge = (refs, target) => spawnSync(process.execPath, [path.join(HERE, 'outer/merge-refs.mjs'), source, path.join(root, target)], { encoding: 'utf8', env: { ...process.env, REFS: refs } });
+  const both = merge('one two', 'both');
+  assert.equal(both.status, 0, both.stderr);
+  assert.deepEqual(['a.test.js', 'one.js', 'two.js'].map((name) => readFileSync(path.join(root, 'both', name), 'utf8')), ['one', '1', '2']);
+  const code = merge('one three four', 'code');
+  assert.equal(code.status, 1);
+  assert.match(code.stderr, /git merge failed/);
 });

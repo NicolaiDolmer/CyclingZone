@@ -3,15 +3,16 @@
 // Teams and riders made by the cutover get random ids, so their rows are counted, not compared.
 //   --part=save --name=whole      keeps this run's fingerprints for the rest of the job
 //   --part=compare --name=whole   reports how many rows differ, per area
-//   --area=season | training
+//   --area=season | training | races
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argument, openDatabase, result, run } from './lib.mjs';
 
 // Random ids and links to rows with random ids. They differ in two runs with the same outcome.
 const TECHNICAL = ['source_board_id', 'related_entity_id', 'related_id', 'actor_id', 'idempotency_key', 'metadata', 'before_balance', 'after_balance',
-  'smart_signup_bootstrap_token', 'worker_token', 'session_id'];
+  'smart_signup_bootstrap_token', 'worker_token', 'session_id', 'rider_track'];
 const NEW_FINANCE = 'NOT EXISTS (SELECT 1 FROM rehearsal.finance_before b WHERE b.id = t.id)';
 const NEW_NOTICE = 'NOT EXISTS (SELECT 1 FROM rehearsal.notifications_before b WHERE b.id = t.id)';
+const RACED = "t.race_id IN (SELECT r.id FROM races r WHERE r.season_id = '00000000-0000-0000-0000-000000000007')";
 const AREAS = {
   season: {
     M01: [['teams']],
@@ -31,6 +32,12 @@ const AREAS = {
     M20: [['rider_derived_abilities']],
     M21: [['rider_condition']],
     M22: [['rider_training_scores', "tick_date = DATE '2026-12-26'"]],
+  },
+  races: {
+    M30: [['race_results', RACED]],
+    M31: [['race_stage_timelines', RACED]],
+    M32: [['race_incidents', RACED], ['rider_condition']],
+    M33: [['race_entries', RACED], ['season_standings']],
   },
 };
 

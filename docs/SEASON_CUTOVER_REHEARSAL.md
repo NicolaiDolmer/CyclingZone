@@ -9,7 +9,7 @@ Prøven kører hele skiftet på en engangskopi af produktionen i GitHubs maskine
 Actions → **Season cutover rehearsal** → Run workflow på `main`.
 
 - `case`: én prøve ad gangen (tabellen nedenfor).
-- `refs`: grene eller fulde SHA'er, der flettes oven på main i maskinen. Deres migrationer køres kun på kopien. En fork kan ikke bruges.
+- `refs`: grene eller fulde SHA'er, der flettes oven på main i maskinen. Deres migrationer køres kun på kopien. En fork kan ikke bruges. Har to grene ændret den samme prøvefil, beholdes den første, for prøvefiler køres ikke her. Enhver anden konflikt stopper kørslen.
 
 | Prøve | Hvad den viser |
 |---|---|
@@ -20,7 +20,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `G8` | "Træn nu" før, under og efter skiftet (kræver #9720) |
 | `G10` | Form, træthed og skader nulstilles præcis én gang |
 | `G11` | Gradvis aldring tændt og slukket (kræver #9740) |
-| `RT` | `rider_track_8737` tændt og slukket giver samme resultat |
+| `RT` | `rider_track_8737` tændt og slukket giver samme skifte og samme løb: en flad etape, en bjergetape og en enkeltstart |
 
 ## Det, den offentlige log viser
 
@@ -34,7 +34,7 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 - `SUPABASE_DB_URL` findes kun i dump-trinnet. Det kører kode fra `main` i en skrivebeskyttet forbindelse.
 - Pakkerne installeres i en engangscontainer, for grenenes egne npm-indstillinger kan starte et program.
 - Databasen har intet netkort og ingen log. `N01`-`N11` beviser spærringen, før data læses ind, og igen til sidst.
-- Private beskeder, forum, feedback, sporing, maillog, gamle sikkerhedskopier og alle køer til mail, push og Discord hentes uden indhold (`outer/dump.mjs`). Mailadresser, Discord-navne og brugernavne fjernes lige efter indlæsningen (`outer/anonymise.sql`). `V03` leder efter dem i alle tabeller under en million rækker, også i fritekst og JSON. Før koden fra grenene kører, skrives de ændrede tabeller om, og dump-filen og databasens ændringslog slettes, så de gamle værdier ikke ligger tilbage.
+- Private beskeder, forum, feedback, sporing, maillog, gamle sikkerhedskopier og alle køer til mail, push og Discord hentes uden indhold (`outer/dump.mjs`). Skemaerne ved siden af `public`, som spillets funktioner bruger, hentes også uden rækker (`HELPER_SCHEMAS`). Laver en migration et nyt skema, skal det med på den liste; en prøve bliver rød, hvis det mangler. Mailadresser, Discord-navne og brugernavne fjernes lige efter indlæsningen (`outer/anonymise.sql`). `V03` leder efter dem i alle tabeller under en million rækker, også i fritekst og JSON. Før koden fra grenene kører, skrives de ændrede tabeller om, og dump-filen og databasens ændringslog slettes, så de gamle værdier ikke ligger tilbage.
 - `outer/` styrer maskinen og kommer altid fra `main`, når der er rigtige data. `inner/` og spillets kode kommer fra det flettede træ og kører kun i den lukkede container.
 
 ## Kontrolnumre
@@ -48,9 +48,10 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 | `P01` | Plads nok på disken |
 | `V01`-`V03` | Indlæst uden fejl: tabeller og data; nøgler og regler; stikprøve af indhold og anonymisering |
 | `U01` | Databasens ur følger det flyttede ur. "Ikke prøvet" = kun spillets ur er flyttet |
+| `U02`, `U03` | Databasen kan starte med det flyttede ur; uret følger med. Er begge bestået, men `U01` ikke, er det tidsgrænserne, der ikke virker |
 | `L01`-`L05`, `R01`-`R04` | Kun `P0`. Værktøjet: 1.000 rækker pr. svar, 60 sekunders grænse, net afvist, hårdt stop, frisk kopi. Lækprøven: falske værdier afvist, råbt i den rå log, ikke i den offentlige, ingen databaselog |
 | `R05` | De plantede brud, som kontrollerne ikke opdagede |
-| `S01`-`S11` | Hvad stoppede et trin: net, tidsgrænse, lås, dublet, anden databaseregel, SQL-fejl, bevidst afvisning, API, manglende fil, kodefejl, andet |
+| `S01`-`S12` | Hvad stoppede et trin: net, tidsgrænse, lås, dublet, anden databaseregel, SQL-fejl, bevidst afvisning, API, manglende fil, kodefejl, andet, spillet afviste den nye sæsons kalender |
 | `X01` | Kontroller, der ikke kunne køres |
 | `X47`-`X49` | Selve værktøjet fejlede: ugyldigt resultat, ugyldig linje, stoppet |
 
@@ -66,7 +67,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 |---|---|
 | `A01` | Den nye sæson er åben, og svaret var "gennemført" |
 | `A02`-`A04`, `A13` | Sæsonernes status og dato; alle kvitteringer sat; ét gennemført skifte i loggen; ingen fase med fejl |
-| `A05`, `A06` | Afvist, mens en anden har skiftet; ikke åbnet uden kalender (og skiftet nåede at oprette den nye sæson) |
+| `A05`, `A06` | Afvist, mens en anden har skiftet; ikke åbnet uden kalender: alt før åbningen blev gjort færdigt, og spillets egen kalenderkontrol afviste |
 | `A07`-`A09` | Før kl. 17: antal ting, der mangler; svaret er "vent"; intet skrevet |
 | `A10`-`A11` | Samme kald igen: allerede åben; intet skrevet |
 | `A12`, `A14` | Et planlagt stop skete ikke; genoptaget og åben |
@@ -82,7 +83,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `D01`-`D03` | Udløbne kontrakter på hold; pensionerede på hold; ryttere, der mistede deres hold med gyldig kontrakt |
 | `E01`, `F01`, `F02` | Trupper over 60; forældede auktioner; salg af ryttere, holdet ikke har |
 | `G01`-`G04` | Bestyrelse: gamle mandater åbne; to nye mandater; konsekvens uden udløb; to konsekvenser |
-| `H01`-`H03` | Kalender: datoer og tider; grupper uden løb; over 5 løbsdage på en dato |
+| `H01`-`H03` | Kalender: datoer og tider; grupper (senior, U23 og junior) uden etaper; over 5 løbsdage på en dato |
 | `H05`-`H07` | Kalenderen blev bygget: senior, U23, junior |
 | `I01`, `I02` | Løn ændret uden ny kontrakt; markedsværdi ændret |
 | `K01`-`K05` | Skader tilbage; træthed, form og skader er ikke reglen brugt præcis én gang; manglende træningsplaner |
@@ -102,6 +103,17 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `I10`-`I11` | Aldring slukket: planer findes alligevel; intet fald at sammenligne med |
 | `I12`-`I16` | Aldring tændt: ingen plan; fald nu plus plan er ikke faldet ved slukket; faldet for tidligt; plan for pensionerede eller computerhold; datoer uden for sæsonen |
 
+### Løb (`RT`)
+
+| Nummer | Betydning |
+|---|---|
+| `J01`-`J03` | Etaper, der ikke blev kørt; uden resultat eller startliste; uden tidslinje, eller hvor positionssporet ikke passer til kontakten. Enkeltstarten skal aldrig have et spor |
+| `J04`-`J06` | Tid for hele etapen: flad, bjerg, enkeltstart |
+| `J07`-`J09` | Tid for 100 gange at skrive etapens tidslinje: flad, bjerg, enkeltstart. 5 s = 0,05 s pr. gang |
+| `J10`-`J11` | Trinnet, der kører løbene: kontakten slukket, tændt |
+| `J12`, `J13` | Hold, hvis point i stillingen ikke er dem fra løbene; der var uheld at sammenligne (ellers "ikke prøvet") |
+| `M30`-`M33` | Rækker, der er anderledes med kontakten tændt: resultater, tidslinje, uheld og form, startlister og stilling |
+
 ## Kendte huller
 
 - Cloudflare, Supabase Auth, `supautils` og `safeupdate` er ikke med.
@@ -109,4 +121,5 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 - UDP og IPv6 har ingen modprøve, fordi GitHubs maskine ikke altid har dem. Beviset er, at der hverken er netkort eller rute.
 - Løb, der ikke er kørt endnu, sættes som færdige uden resultater. Stillingen er derfor dagens, og ingen er tilmeldt et løb uden resultat.
 - Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke. `K02`-`K04` er uden computerhold.
+- `RT` kører kun første etape af tre seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
 - `G8` prøver ni hold på knappen og alle hold om natten.

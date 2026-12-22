@@ -9,7 +9,7 @@
 //   --expect=stopped     a --kill is on its way
 //   --press=yes          managers press "Train now" while it runs (train.mjs)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { argument, openDatabase, openGame, result, run, S7 } from './lib.mjs';
+import { argument, errorClass, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 import { pressDuring } from './train.mjs';
 
 const TIMES = { standings: 'T01', movement: 'T02', season_end: 'T03', sponsor_objectives: 'T04', fatigue: 'T05', injury: 'T06',
@@ -30,7 +30,7 @@ await run(async () => {
 
   const { advanceSeasonCutover } = await import('/app/backend/lib/seasonTransition.js');
   const { createSeasonCutoverTick } = await import('/app/backend/lib/seasonCutoverTick9435.js');
-  const { listSeasonCutoverBlockers, readPlannedCutoverAt, CUTOVER_NOT_DUE, CUTOVER_TIME_INVALID } = await import('/app/backend/lib/seasonCutoverStart9435.js');
+  const { listSeasonCutoverBlockers, readPlannedCutoverAt, CUTOVER_NOT_DUE } = await import('/app/backend/lib/seasonCutoverStart9435.js');
   const { isAutomaticSeasonCutoverEnabled } = await import('/app/backend/lib/seasonCutover9302.js');
   const blockersNow = async (now) => {
     const { data, error } = await supabase.from('seasons').select('id,number').eq('status', 'active').single();
@@ -82,10 +82,12 @@ await run(async () => {
   if (expected === 'resumed') result('A14', ['published', 'already_published'].includes(answer?.status) && open === 1 ? 0 : 1);
   if (expected === 'busy') result('A05', answer?.status === 'busy' && open === 0 ? 0 : 1);
   if (expected === 'not-open') {
-    // It must have got as far as making the new season. Stopped by the clock proves nothing.
-    const made = await db.count(`SELECT count(*) FROM seasons WHERE id = '${S7}' AND status = 'upcoming'`);
-    const tried = answer?.skipped !== 'not_due' && ![CUTOVER_NOT_DUE, CUTOVER_TIME_INVALID].includes(answer?.code);
-    result('A06', !['published', 'already_published'].includes(answer?.status) && open === 0 && made === 1 && tried ? 0 : 1);
+    // It must have done all the work before the opening, and then been refused for the calendar.
+    // Stopped by the clock, or by any other error, proves nothing.
+    const made = await db.count(`SELECT count(*) FROM seasons s JOIN season_cutover_readiness c ON c.from_season_id = '${S6}'
+      WHERE s.id = '${S7}' AND s.status = 'upcoming' AND c.start_completed_at IS NOT NULL`);
+    const refused = failed?.code === 'training_calendar_invalid';
+    if (!result('A06', open === 0 && made === 1 && refused ? 0 : 1) && failed && !refused) result(errorClass(failed), 1);
   }
   if (expected === 'stopped') result('A12', 1); // it should not have come this far
   if (expected === 'not-due') {
