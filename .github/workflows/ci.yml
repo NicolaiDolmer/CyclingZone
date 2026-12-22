@@ -688,8 +688,11 @@ jobs:
       # allerede har `contents: read` globalt.
       contents: read
       pull-requests: read
+      # actions: read - #8505: finder sidste groenne main-koersel.
+      actions: read
     outputs:
-      marketing: ${{ steps.filter.outputs.marketing }}
+      # #8505: togets afgoerelse bruges KUN naar scripts/ci/train-check.json er "on".
+      marketing: ${{ steps.train.outputs.mode == 'on' && steps.train.outputs.marketing || steps.filter.outputs.marketing }}
     steps:
       # #5424: dette trin koerte foer KUN ved `if: github.event_name ==
       # 'pull_request'`. Ved push til main og i merge queue blev trinnet selv
@@ -777,6 +780,27 @@ jobs:
               record "true" "ukendt event-type '$EVENT_NAME', koerer for sikkerheds skyld"
               ;;
           esac
+
+      # #8505: een faelles hovedkontrol pr. merge-tog. Regner ud, hvad der er aendret siden
+      # sidste groenne main. I skygge (standard) skrives det kun i loggen: trinnet kan
+      # hverken goere jobbet roedt eller aendre dets output.
+      - name: Train coverage since last green main (#8505)
+        id: train
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: node scripts/ci/train-check.mjs ci
+
+      - name: Enforce new-file TypeScript rule for the whole train (#8505)
+        if: ${{ steps.train.outputs.mode == 'on' && steps.train.outputs.ts == 'red' }}
+        run: |
+          echo "::error::Ny .js/.jsx/.mjs/.cjs-fil under frontend/ siden sidste groenne main (AGENTS regel 31). Se trinnet ovenfor."
+          exit 1
 
   marketing-lint-build:
     needs: marketing-changes
@@ -1354,7 +1378,7 @@ jobs:
 
       - name: Test affected-cron deploy proof + merge-tog (#6318, #6859)
         if: ${{ !cancelled() }}
-        run: node --test scripts/ci/cron-deploy-verification.test.mjs scripts/ci/deploy-verification-state.test.mjs scripts/merge-queue-deploy-pending.test.mjs scripts/merge-queue-train.test.mjs scripts/merge-queue-files.test.mjs scripts/merge-queue-stall.test.mjs scripts/merge-queue-ready-first.test.mjs scripts/ci/deploy-coverage.test.mjs scripts/merge-queue-boot-errors.test.mjs scripts/merge-queue-closeout.test.mjs scripts/merge-queue-review-gate.test.mjs
+        run: node --test scripts/ci/cron-deploy-verification.test.mjs scripts/ci/deploy-verification-state.test.mjs scripts/merge-queue-deploy-pending.test.mjs scripts/merge-queue-train.test.mjs scripts/merge-queue-files.test.mjs scripts/merge-queue-stall.test.mjs scripts/merge-queue-ready-first.test.mjs scripts/ci/deploy-coverage.test.mjs scripts/merge-queue-boot-errors.test.mjs scripts/merge-queue-closeout.test.mjs scripts/merge-queue-review-gate.test.mjs scripts/ci/train-check.test.mjs scripts/merge-queue-train-check.test.mjs
 
       - name: Run workflow-checkout guard (#5441)
         if: ${{ !cancelled() }}
