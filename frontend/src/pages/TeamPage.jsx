@@ -55,7 +55,7 @@ import SquadPhoneLine from "../components/team/SquadPhoneLine.tsx"; // #9447
 import { bestRoleRanks } from "../components/team/bestRoleRank.ts"; // #9447
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
 import { fetchLeadingSeats } from "../data/leadingSeats.ts"; // #9492
-import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
+import { activeSquadAction, averageAge, clubRiderCount, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
@@ -1384,8 +1384,7 @@ export function TeamPage() {
   // ungdomsrytterne i tabellens gruppefilter og ind-/udgående i dens visningsvælger.
   const seniorCount  = currentRiders.filter(countsTowardCap).length;
   const squadCap     = getSquadLimits(team?.division).max;
-  // #9366: klubloftet tælles som på serveren (club_count): alle trupper plus ryttere på vej ind.
-  const clubCount    = new Set(riders.map((/** @type {{ id: string }} */ r) => r.id)).size;
+  const clubCount    = clubRiderCount(riders); // #9366
 
   if (loading) return (
     <PageLoader />
