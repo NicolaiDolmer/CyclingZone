@@ -15,6 +15,8 @@
 --   3. A settlement is several separate writes (rider, buyer, seller, close). It holds a marker
 --      from the first to the last. The change cannot start while a marked auction is still
 --      open, also when the settling process died half-way: the next run finishes it first.
+--      A bid is also several writes: the bid, the other teams' autobids that answer it, the
+--      longer end. It holds a marker of its own for a moment, and the change waits for that too.
 --   4. At the opening, auctions that would have ended in the pause, or before there is time to
 --      bid again, get 10 minutes inside the opening hours. All others keep their end.
 --
@@ -54,6 +56,15 @@ CREATE TABLE IF NOT EXISTS public.auction_settlement_marks_8875 (
 ALTER TABLE public.auction_settlement_marks_8875 ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.auction_settlement_marks_8875 FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.auction_settlement_marks_8875 TO service_role;
+
+-- data-api-access: {"table":"public.auction_write_marks_8875","roles":{"anon":[],"authenticated":[],"service_role":["SELECT"]},"reason":"Bids in progress; written only through the two functions below"}
+CREATE TABLE IF NOT EXISTS public.auction_write_marks_8875 (
+  token uuid PRIMARY KEY,
+  expires_at timestamptz NOT NULL
+);
+ALTER TABLE public.auction_write_marks_8875 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.auction_write_marks_8875 FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.auction_write_marks_8875 TO service_role;
 
 CREATE OR REPLACE FUNCTION public.auctions_paused_8875()
 RETURNS boolean
@@ -107,6 +118,42 @@ CREATE OR REPLACE TRIGGER a0_auction_pause_8875 BEFORE INSERT ON public.auction_
   FOR EACH ROW EXECUTE FUNCTION public.refuse_auction_write_in_pause_8875();
 CREATE OR REPLACE TRIGGER a0_auction_pause_8875 BEFORE INSERT OR UPDATE ON public.auction_proxy_bids
   FOR EACH ROW EXECUTE FUNCTION public.refuse_auction_write_in_pause_8875();
+
+-- One request's bid, autobid or new auction, from its first write to its last. 'off', 'paused' or
+-- 'open'. A server that dies leaves the marker for at most one minute.
+CREATE OR REPLACE FUNCTION public.begin_auction_write_8875(p_token uuid)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_on boolean := public.auctions_cross_season_8875_on();
+BEGIN
+  IF v_on THEN
+    PERFORM public.wait_for_season_claim_8875();
+  END IF;
+  IF public.auctions_paused_8875() THEN
+    RETURN 'paused';
+  END IF;
+  IF NOT v_on THEN
+    RETURN 'off';
+  END IF;
+  INSERT INTO public.auction_write_marks_8875 (token, expires_at) VALUES (p_token, clock_timestamp() + interval '1 minute');
+  RETURN 'open';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.begin_auction_write_8875(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.begin_auction_write_8875(uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.end_auction_write_8875(p_token uuid)
+RETURNS void
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  DELETE FROM public.auction_write_marks_8875 WHERE token = p_token
+$$;
+REVOKE ALL ON FUNCTION public.end_auction_write_8875(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.end_auction_write_8875(uuid) TO service_role;
 
 -- ── 3. settlements in progress ───────────────────────────────────────────────
 -- 'off' (switch off: settle as today), 'paused', 'busy' (another process has it), 'closed', 'claimed'.
@@ -224,8 +271,9 @@ BEGIN
     IF NEW.opened_at IS NOT NULL OR NOT public.auctions_cross_season_8875_on() THEN
       RETURN NULL;
     END IF;
-    -- The claim holds the season key alone here, so no settlement can begin after this check.
-    IF public.count_open_auction_settlements_8875() > 0 THEN
+    -- The claim holds the season key alone here, so no settlement or bid can begin after this check.
+    DELETE FROM public.auction_write_marks_8875 WHERE expires_at <= clock_timestamp();
+    IF public.count_open_auction_settlements_8875() > 0 OR EXISTS (SELECT 1 FROM public.auction_write_marks_8875) THEN
       RAISE EXCEPTION 'Season cutover is waiting for auction settlement' USING ERRCODE = '55000';
     END IF;
     INSERT INTO public.season_auction_pauses_8875 (from_season_id) VALUES (NEW.from_season_id)

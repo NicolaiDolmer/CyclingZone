@@ -24,6 +24,7 @@ import { applySeniorSquadFilter, seniorSquadPatch, youthSquadPatch, academyPlace
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
 import { safeReconcileOrphanPausedListings, safeResumePausedTransferListings } from "./auctionTransferListPause.ts";
+import { settleOutsideSeasonChange } from "./auctionSeasonChange8875.ts";
 import { isAuctionNoFall9390On, claimAuctionFinalization9390, settleDeferredCharges9390, settleAllDeferredCharges9390 } from "./auctionNoFall9390.ts";
 import {
   FINANCE_ACTOR_TYPE,
@@ -1851,7 +1852,12 @@ async function finalizeAuctionRecord({
   };
 }
 
-export async function finalizeAuctionById({
+/** #8875: gjort op under et mærke, saa saesonskiftet aldrig starter mellem to af opgoerelsens skrivninger. */
+export async function finalizeAuctionById(options) {
+  return settleOutsideSeasonChange(options.supabase, options.auctionId, () => settleAuctionById(options));
+}
+
+async function settleAuctionById({
   supabase,
   auctionId,
   notifyTeamOwner,

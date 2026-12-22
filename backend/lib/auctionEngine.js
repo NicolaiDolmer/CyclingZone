@@ -35,6 +35,7 @@
  *   Bid 22:55 → ends next-open + 05  (e.g. Fri 22:55 → Sat 08:05)
  */
 import { fetchSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
+import { seasonChangeLimit } from "./auctionSeasonChange8875.ts";
 
 const GAME_TIMEZONE = "Europe/Copenhagen";
 
@@ -363,12 +364,14 @@ export function capExtendedEndAtBoundary(extendedEnd, currentEnd, seasonTransiti
 
 /**
  * @param {any} supabase
- * @param {{ extendedEnd: Date|null, currentEnd: Date|string, bidTime: Date|string, cfg?: any }} args
+ * @param {{ riderId: string, extendedEnd: Date|null, currentEnd: Date|string, bidTime: Date|string, cfg?: any }} args
  * @returns {Promise<Date|null>}
  */
-async function capExtensionAtSeasonBoundary6181(supabase, { extendedEnd, currentEnd, bidTime, cfg = DEFAULT_AUCTION_CONFIG }) {
+async function capExtensionAtSeasonBoundary6181(supabase, { riderId, extendedEnd, currentEnd, bidTime, cfg = DEFAULT_AUCTION_CONFIG }) {
   if (!extendedEnd) return null;
   const boundary = await fetchSeasonTransitionBoundary(supabase, { now: new Date(bidTime) });
+  // #8875: kun en rytter, der stopper ved skiftet, holdes foer graensen.
+  if (getAuctionSeasonBoundaryIssue(extendedEnd, boundary) && !(await seasonChangeLimit(supabase, riderId))) return extendedEnd;
   return capExtendedEndAtBoundary(extendedEnd, currentEnd, boundary, cfg);
 }
 
@@ -398,7 +401,7 @@ export async function applyLeaderShiftExtension({
   const { data: current } = await supabase
     // schema-columns-ok: origin is added by database/2026-11-07-2176-m2-auto-accept.sql; the snapshot predates M2.
     .from("auctions")
-    .select("current_bidder_id, calculated_end, extension_count, status, origin, seller_team_id")
+    .select("rider_id, current_bidder_id, calculated_end, extension_count, status, origin, seller_team_id")
     .eq("id", auctionId)
     .single();
 
@@ -413,7 +416,7 @@ export async function applyLeaderShiftExtension({
   const { shouldExtend, newEnd: extendedEnd } = checkBidExtension(bidTime, current.calculated_end, bidCfg);
   if (!shouldExtend) return { extensionApplied: false, newEnd: null };
   // #6181 dommer-fund: et sent bud må ikke trække auktionen forbi sæsonskiftet.
-  const newEnd = await capExtensionAtSeasonBoundary6181(supabase, { extendedEnd, currentEnd: current.calculated_end, bidTime, cfg: bidCfg ?? DEFAULT_AUCTION_CONFIG });
+  const newEnd = await capExtensionAtSeasonBoundary6181(supabase, { riderId: current.rider_id, extendedEnd, currentEnd: current.calculated_end, bidTime, cfg: bidCfg ?? DEFAULT_AUCTION_CONFIG });
   if (!newEnd) return { extensionApplied: false, newEnd: null };
 
   await supabase

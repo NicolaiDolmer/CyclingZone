@@ -116,6 +116,9 @@ function createMockSupabase({
       if (table === "academy_graduation") {
         return { select: () => pagedChain(automaticPromotions) };
       }
+      if (table === "app_config") { // #8875 slukket
+        return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }) };
+      }
       if (table === "auctions") {
         return { select: () => ({ in: () => thenableCount(activeAuctionCount) }) };
       }

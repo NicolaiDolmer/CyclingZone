@@ -160,3 +160,23 @@ test("#8875: switch off, the change and the auctions behave exactly as today", a
     assert.equal(await one(db, `SELECT count(*)::int FROM ${table}`), 0);
   }
 });
+
+test("#8875: the change waits for a bid in progress; a dead server holds it back for a minute at most", async (t) => {
+  const db = await setup(t);
+  const write = (token) => one(db, "SELECT begin_auction_write_8875($1)", [token]);
+  const done = (token) => db.query("SELECT end_auction_write_8875($1)", [token]);
+  const WAITS = /Season cutover is waiting for auction settlement/;
+  assert.equal(await write(id(601)), "open");
+  assert.equal(await write(id(602)), "open", "two players may bid at the same time");
+  await done(id(601));
+  await assert.rejects(claim(db), WAITS);
+  assert.equal(await one(db, "SELECT auctions_paused_8875()"), false, "a change that waits does not pause anything");
+  await db.exec("UPDATE auction_write_marks_8875 SET expires_at = clock_timestamp()");
+  assert.equal((await claim(db)).status, "claimed");
+  assert.equal(await write(id(603)), "paused");
+  assert.equal(await one(db, "SELECT count(*)::int FROM auction_write_marks_8875"), 0);
+  await open(db);
+  assert.equal(await write(id(604)), "open");
+  await db.exec("DELETE FROM app_config WHERE key='auctions_cross_season_8875'");
+  assert.equal(await write(id(605)), "off");
+});

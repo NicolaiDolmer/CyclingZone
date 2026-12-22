@@ -116,6 +116,7 @@ function createFinalizeAuctionSupabase({
   return {
     // Slice 07c: balance + finance_transactions atomic via RPC.
     rpc(name, params) {
+      if (name === "begin_auction_settlement_8875") return Promise.resolve({ data: "off", error: null }); // #8875 slukket
       if (name === "auction_promotion_allowance_7323") {
         assert.deepEqual(params, { p_auction_id: auction.id, p_team_id: auction.current_bidder_id, p_squad: "senior" });
         return Promise.resolve({ data: promotionAllowance, error: null });
@@ -3201,6 +3202,7 @@ function makeYouthFinalizeSupabase({
     // replikerer plpgsql-semantikken: cap → balance → guarded rider-update →
     // betinget debit, og returnerer JSONB-resultatet.
     rpc(name, params) {
+      if (name === "begin_auction_settlement_8875") return Promise.resolve({ data: "off", error: null }); // #8875 slukket
       if (name === "auction_promotion_allowance_7323") return Promise.resolve({ data: 0, error: null });
       if (name === "increment_balance_with_audit") {
         // #2754: negativ delta = vinder-debit fra senior-fallbacken (bud-sink,

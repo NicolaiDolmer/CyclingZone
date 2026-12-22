@@ -45,6 +45,7 @@ import {
   FREE_AGENT_MIN_DURATION_HOURS,
 } from "../lib/auctionEngine.js";
 import { fetchSeasonTransitionBoundary } from "../lib/seasonTransitionBoundary.js";
+import { AUCTIONS_PAUSED_CODE, AUCTIONS_PAUSED_RESPONSE, SETTLEMENT_BUSY_CODE, outsideSeasonChange, seasonChangeLimit, seasonChangeLimitBody } from "../lib/auctionSeasonChange8875.ts";
 import { applyNameSearch } from "../lib/riderNameSearch.js";
 import { splitGcWinsSafe } from "../lib/dashboardRiderRankingGcSplit.js";
 import { createRankingFreshnessRouter, createRankingReadClient, rankingReadWithFallback7664, readDashboardTopRiders7664, withShadowFallbackReport } from "../lib/rankingRead7664.js"; // #7664
@@ -964,6 +965,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_KEY,
   { global: { fetch: createSupabaseFetchWithRetry() } } // #7675
 );
+const auctionsOpen8875 = outsideSeasonChange(supabase); // #8875: bud, autobud og nye auktioner
 
 // #203-logik udtrukket til lib/seasonStandingsBootstrap.js (delt med stage-scheduler-cron).
 // Test-konti udelukkes fra standings — ellers påvirker de leaderboards for ægte managers.
@@ -7778,7 +7780,7 @@ router.get("/auctions/window", requireAuth, async (req, res) => {
   });
 });
 
-router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
+router.post("/auctions", requireAuth, marketWriteLimiter, auctionsOpen8875, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
 
@@ -8035,7 +8037,8 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
   // closes_at var død data). Rammer alle tre sluttids-veje
   // (flash/custom/default), da calculatedEnd er fælles for dem.
   const boundaryIssue = getAuctionSeasonBoundaryIssue(calculatedEnd, seasonTransitionBoundary);
-  if (boundaryIssue) {
+  const seasonLimit = boundaryIssue && await seasonChangeLimit(supabase, rider.id); // #8875: kun ryttere, der stopper
+  if (seasonLimit) {
     // Locale-neutral DD/MM HH:mm i dansk tid — samme princip som padHour()
     // ovenfor (auction_end_outside_window): ingen sprogafhængig dato-tekst,
     // så errors.json-strengen kan være identisk på tværs af locale.
@@ -8043,11 +8046,7 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
     const boundaryText = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Europe/Copenhagen", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
     }).format(boundaryDate).replace(",", "");
-    return res.status(400).json({
-      error: `Auctions can't end after the season change (${boundaryText})`,
-      errorCode: "auction_end_crosses_season_transition",
-      errorParams: { boundaryAt: boundaryText },
-    });
+    return res.status(400).json(seasonChangeLimitBody(seasonLimit, boundaryText));
   }
 
   const initialBidderId = getAuctionInitialBidderId({
@@ -8205,7 +8204,7 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
 });
 
 // POST /api/auctions/:id/bid — place a bid
-router.post("/auctions/:id/bid", requireAuth, bidLimiter, async (req, res) => {
+router.post("/auctions/:id/bid", requireAuth, bidLimiter, auctionsOpen8875, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
   if (!assertTeamNotTransferFrozen(req, res)) return;
@@ -8566,7 +8565,7 @@ router.get("/auctions/:id/proxy", requireAuth, async (req, res) => {
 });
 
 // PATCH /api/auctions/:id/proxy — set or update my proxy max-loft
-router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, async (req, res) => {
+router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, auctionsOpen8875, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
   if (!assertTeamNotTransferFrozen(req, res)) return;
@@ -8867,6 +8866,8 @@ router.post("/auctions/:id/finalize", requireAdmin, adminWriteLimiter, async (re
     if (result.code === "already_completed") {
       return res.status(400).json({ error: "Already completed" });
     }
+    if (result.code === AUCTIONS_PAUSED_CODE) return res.status(AUCTIONS_PAUSED_RESPONSE.status).json(AUCTIONS_PAUSED_RESPONSE.body); // #8875
+    if (result.code === SETTLEMENT_BUSY_CODE) return res.status(409).json({ error: "The auction is already being settled", code: SETTLEMENT_BUSY_CODE });
     return res.status(400).json({ error: "Auction is not active" });
   }
 
@@ -9753,7 +9754,7 @@ router.post("/transfers/:id/offer", requireAuth, marketWriteLimiter, async (req,
 
 
 // #2176 auto-accept: POST /transfers/:id/auto-accept + PUT /transfers/:id/auto-accept-price (bag auto_accept_enabled).
-registerAutoAcceptRoutes(router, { supabase, requireAuth, marketWriteLimiter, assertMarketOpen, assertTeamNotTransferFrozen, getAuctionConfig, getActiveSeasonNumber, logActivity, buildPriceBandErrorBody, notifyBuilt });
+registerAutoAcceptRoutes(router, { supabase, requireAuth, marketWriteLimiter, auctionsOpen: auctionsOpen8875, assertMarketOpen, assertTeamNotTransferFrozen, getAuctionConfig, getActiveSeasonNumber, logActivity, buildPriceBandErrorBody, notifyBuilt });
 
 // ── Swap Offers ───────────────────────────────────────────────────────────────
 

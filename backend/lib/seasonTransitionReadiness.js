@@ -1,4 +1,5 @@
 import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
+import { countAuctionsBlockingSeasonChange } from "./auctionSeasonChange8875.ts";
 import { loadProtectedSeniorRiderIds } from "./seasonSquadPromotion.js";
 
 /**
@@ -144,10 +145,9 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
       .not("pending_team_id", "is", null)
       .order("id", { ascending: true }))
       .then((rows) => ({ data: rows, error: null }), (e) => ({ data: null, error: e })),
-    supabase
-      .from("auctions")
-      .select("id", { count: "exact", head: true })
-      .in("status", ["active", "extended"]),
+    // #8875: samme regel som skiftets egen startkontrol (seasonCutoverStart9435.js).
+    countAuctionsBlockingSeasonChange({ supabase, seasonId: fromSeasonId })
+      .then((count) => ({ count, error: null }), (e) => ({ count: null, error: e })),
     // #3038-hul lukket 24/8: HEAD-tællingen så bort fra empty-pool-undtagelsen,
     // så et løb i en pulje uden hold blokerede transitionen selvom season-end
     // (assessSeasonEndBlockers) korrekt undtog det. Samme filter nu — og
