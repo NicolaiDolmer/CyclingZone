@@ -41,6 +41,7 @@ for (const screen of SCREENS) {
             for (const element of document.querySelectorAll(selector)) {
               const r = element.getBoundingClientRect();
               const box = document.createElement("div");
+              box.dataset.shotFrame = "";
               box.style.cssText = `position:absolute;z-index:99999;pointer-events:none;border:3px solid #e11d1d;border-radius:8px;left:${r.left - 4 + scrollX}px;top:${r.top - 4 + scrollY}px;width:${r.width + 8}px;height:${r.height + 8}px`;
               document.body.appendChild(box);
             }
@@ -59,7 +60,7 @@ for (const screen of SCREENS) {
         await page.waitForLoadState("networkidle");
         await shoot(`${scene}-${phase}`, phase === "efter" ? "[data-race-centre=v2] > div:last-of-type > *" : FRAME_BEFORE);
         if (phase === "efter" && scene === "valgte-divisioner") {
-          await page.evaluate(() => document.querySelectorAll("body > div[style*='e11d1d']").forEach((el) => el.remove()));
+          await page.evaluate(() => document.querySelectorAll("[data-shot-frame]").forEach((el) => el.remove()));
           await page.locator("main").getByRole("button", { name: "Vælg divisioner" }).click();
           await page.getByRole("dialog").waitFor();
           await page.waitForTimeout(500);

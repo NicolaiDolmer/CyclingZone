@@ -16,7 +16,8 @@ function Marks({ geo, marks }: { geo: ProfileGeometry; marks: LiveGroups["marks"
       {marks.map(({ name, km }, row) => {
         const peloton = name === "peloton";
         const x = Math.max(1, Math.min(geo.W - 1, geo.X(km)));
-        const right = x < geo.W * 0.7;
+        // Feltets navn står bag feltet, så den forreste gruppes streg aldrig går gennem det.
+        const right = x < (peloton ? 60 : geo.W * 0.7);
         const y = 14 + row * 15;
         const color = peloton ? "var(--text-1)" : "rgb(var(--accent-t))";
         return (
