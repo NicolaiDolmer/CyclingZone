@@ -50,7 +50,7 @@ export function resolveBonusOfferError(t, data) {
  */
 function useBonusOfferActions({ offer, onResolved }) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(null);
+  const [failed, setFailed] = useState(/** @type {{ errorCode: string|null }|null} */ (null));
 
   async function run(action) {
     if (!offer?.id || busy) return;

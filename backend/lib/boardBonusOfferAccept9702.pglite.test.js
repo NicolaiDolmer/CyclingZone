@@ -380,6 +380,33 @@ test("#9702 kan dommen ikke slås op, udbetales intet", async (t) => {
   assert.deepEqual(await snapshot(w), before);
 });
 
+for (const [table, column] of [["teams", "id"], ["seasons", "status"]]) {
+  test(`#9702 kan ${table} ikke læses før udbetalingen, ændres intet, og tilbuddet kan prøves igen`, async () => {
+    const w = await world();
+    const offer = await makeOffer(w, { nextSeason: false });
+    const before = await snapshot(w);
+    let failed = 0;
+    const failure = async () => { failed += 1; return { data: null, error: { message: "read failed" } }; };
+    const supabase = {
+      ...w.supabase,
+      from(name) {
+        const query = w.supabase.from(name);
+        if (name !== table) return query;
+        const eq = query.eq.bind(query);
+        query.eq = (key, value) => (key === column && [TEAM, "active"].includes(value)
+          ? { single: failure, maybeSingle: failure } : eq(key, value));
+        return query;
+      },
+    };
+    const result = await accept({ supabase }, offer);
+    assert.equal(failed, 1, "den prøvede læsning blev ramt");
+    assert.deepEqual([result.status, result.body.errorCode], [500, "board_bonus_credit_failed"]);
+    assert.deepEqual(await snapshot(w), before);
+    assert.equal((await accept(w, offer)).ok, true);
+    await paidOnce(w, offer);
+  });
+}
+
 test("#9702 et tilbud accepteret før dommen beholder pengene, når der trykkes igen bagefter", async () => {
   const w = await world();
   const offer = await makeOffer(w, { nextSeason: false });

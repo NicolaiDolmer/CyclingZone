@@ -1,5 +1,5 @@
 // #9702 · Accept af et bonustilbud (POST /board/bonus-offer/accept), flyttet
-// uændret fra routes/api.js, så hele forløbet kan prøves mod en ægte database.
+// fra routes/api.js, så hele forløbet kan prøves mod en ægte database.
 //
 // Rækkefølgen er bevidst (#3578): indlæs → kontrollér sæsonen → kreditér →
 // flip status → læg målet på planen og mandatet. Fejler krediteringen, forbliver
@@ -48,9 +48,26 @@ export async function acceptBonusOffer({ supabase, teamId, offerId, actorId = nu
 
   // Krediter holdets balance via samme finance-kontrakt som sponsor (type='bonus').
   if (!boardTestMode) {
-    const { data: team } = await supabase.from("teams").select("balance").eq("id", teamId).single();
+    // Kan holdet eller sæsonen ikke læses, er intet krediteret, og tilbuddet må
+    // ikke skifte status: ellers får holdet målet uden pengene.
+    const creditFailed = (error) => {
+      // #3578: status flippes IKKE, så tilbuddet forbliver 'active' og kan
+      // forsøges igen i stedet for at gå tabt.
+      captureException(error);
+      return {
+        ok: false,
+        status: 500,
+        body: {
+          error: "Could not credit the bonus. The offer was not changed, please try again.",
+          errorCode: "board_bonus_credit_failed",
+        },
+      };
+    };
+    const { data: team, error: teamError } = await supabase.from("teams").select("balance").eq("id", teamId).single();
+    if (teamError) return creditFailed(teamError);
     if (team) {
-      const { data: activeSeason } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
+      const { data: activeSeason, error: seasonError } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
+      if (seasonError) return creditFailed(seasonError);
       try {
         await incrementBalanceWithAudit(supabase, {
           teamId,
@@ -70,17 +87,7 @@ export async function acceptBonusOffer({ supabase, teamId, offerId, actorId = nu
           },
         }, { allowDuplicate: true });
       } catch (creditError) {
-        // #3578: krediteringen fejlede — status flippes IKKE, så tilbuddet
-        // forbliver 'active' og kan forsøges igen i stedet for at gå tabt.
-        captureException(creditError);
-        return {
-          ok: false,
-          status: 500,
-          body: {
-            error: "Could not credit the bonus. The offer was not changed, please try again.",
-            errorCode: "board_bonus_credit_failed",
-          },
-        };
+        return creditFailed(creditError);
       }
     }
   }
