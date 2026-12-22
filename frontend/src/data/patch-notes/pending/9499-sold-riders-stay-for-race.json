@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "market",
+      "en": {
+        "title": "Sold riders stay for the day's race",
+        "body": "If you used Train now on a rider who is sold or released, he now stays on your team until the day's race is over. You can save your selection with or without him."
+      },
+      "da": {
+        "title": "Solgte ryttere bliver til dagens løb",
+        "body": "Har du brugt Træn nu på en rytter, der er solgt eller fyret, bliver han nu på dit hold, til dagens løb er kørt. Du kan gemme udtagelsen med eller uden ham."
+      },
+      "refs": [
+        9499
+      ]
+    }
+  ]
+}
