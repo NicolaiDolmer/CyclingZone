@@ -46,6 +46,26 @@ async function open(browser: Browser, phase: Phase, theme: Theme, flagDelayMs = 
   return { context, page };
 }
 
+// Vent på ro på netværket, men højst 10 sekunder: et kald, der hænger, må ikke vælte hele kørslen.
+async function visit(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+}
+
+// Sammenlign-bjælken: på telefonen står knappen kun i "Fuld tabel".
+async function pickForCompare(page: Page, computer: boolean) {
+  await visit(page, "/riders");
+  if (!computer) {
+    await page.getByRole("button", { name: /^Kolonner/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Kolonner" });
+    await sheet.getByRole("button", { name: "Fuld tabel" }).click();
+    await sheet.getByRole("button", { name: "Luk" }).click();
+    await sheet.waitFor({ state: "detached" });
+  }
+  await page.getByTitle("Vælg til sammenligning").and(page.getByRole("button")).filter({ visible: true }).first().click();
+  await page.getByText(/^1\/3 valgt/).waitFor();
+}
+
 // Rød ramme om det, der er ændret.
 async function frame(page: Page, selectors: string[]) {
   await page.evaluate((list) => {
@@ -71,8 +91,7 @@ async function shoot(browser: Browser, phase: Phase, theme: Theme) {
   await frame(page, phase === "foer" ? ["[data-mobile-quick-nav]", "main > div.md\\:hidden"] : ["[data-mobile-quick-nav]"]);
   await page.screenshot({ path: name("side") });
   await frame(page, []);
-  await page.goto("/riders");
-  await page.getByTitle("Vælg til sammenligning").filter({ visible: true }).first().click();
+  await pickForCompare(page, false);
   await page.waitForTimeout(400);
   await frame(page, ["div.fixed.z-overlay"]);
   await page.screenshot({ path: name("sammenlign") });
@@ -134,9 +153,9 @@ async function measure(browser: Browser, phase: Phase, cached: boolean, path: st
   }, cached);
   const runs: { total: number; entries: { value: number; at: number; nodes: string[] }[] }[] = [];
   // Første indlæsning husker svaret; den tælles ikke med i "husket".
-  if (cached) { await page.goto(path, { waitUntil: "networkidle" }); await page.waitForTimeout(600); }
+  if (cached) { await visit(page, path); await page.waitForTimeout(600); }
   for (let i = 0; i < 3; i += 1) {
-    await page.goto(path, { waitUntil: "networkidle" });
+    await visit(page, path);
     await page.waitForTimeout(900);
     runs.push(await page.evaluate(() => (window as unknown as { __cls: (typeof runs)[number] }).__cls));
   }
@@ -149,9 +168,9 @@ let failed = 0;
 async function parity(browser: Browser, label: string, path: string, computer: boolean, a: [string, Phase], b: [string, Phase], step: "" | "menu" | "sammenlign" = "") {
   const capture = async ([baseURL, phase]: [string, Phase]) => {
     const { context, page } = await open(browser, phase, "light", 0, baseURL, computer);
-    await page.goto(path, { waitUntil: "networkidle" });
+    await visit(page, path);
     if (step === "menu") await page.getByRole("button", { name: /^Åbn menu/ }).click();
-    if (step === "sammenlign") await page.getByTitle("Vælg til sammenligning").filter({ visible: true }).first().click();
+    if (step === "sammenlign") await pickForCompare(page, computer);
     await page.waitForTimeout(800);
     const html = (await page.locator("body").innerHTML())
       .replace(/_r_[0-9a-z]+_/g, "_r_").replace(/(\/assets\/[\w.]+?)-[\w-]{8}\./g, "$1.").replaceAll(baseURL, "");

@@ -27,7 +27,30 @@ const bar = (page: Page) => page.locator("[data-mobile-quick-nav]");
 const menu = (page: Page) => page.getByRole("dialog", { name: "Menu", exact: true });
 const menuButton = (page: Page) => bar(page).getByRole("button", { name: /^Menu/ });
 // Ulæst i forummet: noget nyt i menuen, som ingen af de andre knapper i bunden viser.
+const NOTHING_NEW = { patch_notes: "2099-01-01", roadmap: "2099-01-01" };
 const mockForumUnread = (page: Page, has_unread: boolean) => mockJson(page, "**/api/forum/unread-status**", { has_unread });
+
+/** Alt set, så prøven selv bestemmer, hvad der er nyt i menuen. */
+async function nothingNew(page: Page) {
+  await mockJson(page, "**/api/me/seen-markers**", { markers: NOTHING_NEW });
+  await page.addInitScript((seen) => {
+    localStorage.setItem("cz_patchnotes_last_seen", seen.patch_notes);
+    localStorage.setItem("cz_roadmap_last_seen", seen.roadmap);
+  }, NOTHING_NEW);
+}
+
+/** Vælg den første rytter til sammenligning. På telefonen står knappen kun i "Fuld tabel". */
+async function pickForCompare(page: Page, isMobile: boolean) {
+  await page.goto("/riders", { waitUntil: "networkidle" });
+  if (isMobile) {
+    await page.getByRole("button", { name: /^Kolonner/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Kolonner" });
+    await sheet.getByRole("button", { name: "Fuld tabel" }).click();
+    await sheet.getByRole("button", { name: "Luk" }).click();
+    await expect(sheet).toHaveCount(0);
+  }
+  await page.getByTitle("Vælg til sammenligning").and(page.getByRole("button")).filter({ visible: true }).first().click();
+}
 
 test.describe("Telefonens navigation (#9465)", () => {
   test.beforeEach(async ({ page }) => {
@@ -94,15 +117,24 @@ test.describe("Telefonens navigation (#9465)", () => {
     await login(page);
     // Computerens menu findes i DOM'en, skjult på telefonen: den er facit.
     const sidebar = page.locator("aside").first();
-    await sidebar.evaluate(async (aside) => {
-      for (const b of aside.querySelectorAll<HTMLButtonElement>('nav button[aria-expanded="false"]')) b.click();
-    });
+    await expect(async () => {
+      await sidebar.evaluate((aside) => {
+        for (const b of aside.querySelectorAll<HTMLButtonElement>('nav button[aria-expanded="false"]')) b.click();
+      });
+      await expect(sidebar.locator('nav button[aria-expanded="false"]')).toHaveCount(0, { timeout: 500 });
+      expect(await sidebar.locator("nav a").count()).toBeGreaterThan(20);
+    }).toPass();
     const expected = await sidebar.locator("nav a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-    expect(expected.length).toBeGreaterThan(20);
 
     await menuButton(page).click();
     const sheet = menu(page);
     await expect(sheet).toBeVisible();
+    // Grupper, der er lukket fra start, har ingen links i DOM'en, før de foldes ud.
+    await expect(async () => {
+      const closed = sheet.locator('[data-phone-menu] section > button[aria-expanded="false"]');
+      if (await closed.count()) await closed.first().click();
+      expect(await closed.count()).toBe(0);
+    }).toPass();
     const inMenu = await sheet.locator("[data-phone-menu] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
     expect([...inMenu].sort()).toEqual([...expected].sort());
     for (const name of ["Dashboard", "Mit Hold"]) await expect(sheet.locator("[data-phone-menu]").getByRole("link", { name, exact: true })).toHaveCount(1);
@@ -151,6 +183,7 @@ test.describe("Telefonens navigation (#9465)", () => {
     await menu(page).getByRole("button", { name: /^Konto/ }).click();
     await menu(page).locator('a[href="/rules"]').click();
     await expect(page).toHaveURL(/\/rules$/);
+    await expect(page.getByRole("heading", { name: "Regler", level: 1 })).toBeVisible();
     await menuButton(page).click();
     await expect(menu(page).getByRole("button", { name: /^Konto/ })).toHaveAttribute("aria-expanded", "true");
     expect(await open()).toHaveLength(3);
@@ -158,6 +191,7 @@ test.describe("Telefonens navigation (#9465)", () => {
 
   test("Menu-knappen har en prik, når menuen har nyt, som bunden ikke viser", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");
+    await nothingNew(page);
     await mockForumUnread(page, true);
     await mockJson(page, "**/api/feature-flags**", flags(true));
     await login(page);
@@ -173,6 +207,7 @@ test.describe("Telefonens navigation (#9465)", () => {
 
   test("ingen prik, når kun de andre knapper i bunden har nyt", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");
+    await nothingNew(page);
     await mockForumUnread(page, false);
     await mockJson(page, "**/api/feature-flags**", flags(true));
     await login(page);
@@ -187,9 +222,7 @@ test.describe("Telefonens navigation (#9465)", () => {
       test.skip(on && !isMobile, "kun telefon");
       await mockJson(page, "**/api/feature-flags**", flags(on));
       await login(page);
-      await page.goto("/riders");
-      const toggle = page.getByTitle("Vælg til sammenligning").filter({ visible: true }).first();
-      await toggle.click();
+      await pickForCompare(page, isMobile);
       const compare = page.locator("[data-compare-bar]");
       await expect(compare).toBeVisible();
       const box = (await compare.boundingBox())!;

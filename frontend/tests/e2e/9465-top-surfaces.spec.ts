@@ -66,7 +66,7 @@ async function mockRace(page: Page, race: Record<string, unknown> = RACE) {
   await page.route("**/rest/v1/race_results**", raceResultsRoute([]));
   const stages = Array.from({ length: Number(race.stages) }, (_, i) => i + 1);
   await answer(page, "**/rest/v1/race_stage_profiles**", stages.map((stage_number) => ({ stage_number, profile_type: "hilly", distance_km: 160, elevation_gain_m: 900, climbs: [], sprints: [], sectors: [] })));
-  await answer(page, "**/rest/v1/race_stage_schedule**", stages.map((stage_number) => ({ race_id: race.id, stage_number, scheduled_at: new Date(NOW.getTime() + (stage_number - 1) * 86_400_000 - 3_600_000).toISOString() })));
+  await answer(page, "**/rest/v1/race_stage_schedule**", stages.map((stage_number) => ({ race_id: race.id, stage_number, scheduled_at: new Date(NOW.getTime() + (stage_number - 1 + (race.status === "scheduled" ? 2 : 0)) * 86_400_000 - 3_600_000).toISOString() })));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -77,7 +77,7 @@ test.beforeEach(async ({ page }) => {
 test("holdsammenligningen fra stillingen", async ({ page, context }) => {
   await start(page, context);
   await page.goto("/standings");
-  const pick = page.getByRole("button", { name: /^Vælg .* til sammenligning|sammenlign/i }).filter({ visible: true });
+  const pick = page.getByRole("button", { name: /^Vælg .* til sammenligning$/ }).filter({ visible: true });
   await pick.nth(0).click();
   await pick.nth(1).click();
   await page.getByRole("button", { name: /^Sammenlign/ }).filter({ visible: true }).last().click();
@@ -122,7 +122,8 @@ test("skift mellem stabens folk på stabsprofilen", async ({ page, context }) =>
   });
   await start(page, context);
   await page.goto("/klub?tab=staff");
-  await page.locator('main a[href^="/staff/staff-"]').filter({ visible: true }).first().click();
+  // Rækken er selve linket til profilen; "Dit hold" har flere i staben, så skifteren er der.
+  await page.getByRole("row").filter({ hasText: "Dit hold" }).filter({ visible: true }).first().getByRole("cell").first().click();
   await expect(page).toHaveURL(/\/staff\/staff-/);
   await expectStuckBelowStatusBar(page, page.locator("main .sticky.bg-cz-elevated"));
 });
