@@ -4,6 +4,9 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
 import { isSmartSignupPlacementEnabled } from "./smartSignupPlacementFlag.js";
+import { BOARD_PROFILE_ABILITIES_FLAG_KEY as BOARD_FLAG } from "./boardProfileAbilities9545.js";
+import { deriveTeamIdentityProfile } from "./boardIdentity.js";
+import { withSeasonCutoverWorker } from "./seasonCutoverWorker9302.js";
 
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
@@ -244,4 +247,151 @@ test("failed smart signup flag read with an active overflow stops both season pa
   await db.exec("DELETE FROM teams WHERE league_division_id = 31; DELETE FROM league_divisions WHERE id = 31;");
   await run();
   await verifyCompleted(db);
+});
+
+// ── #9545: kontakten for bestyrelsens holdprofil læses strengt ved skiftet ──
+
+/** Lad de første `times` læsninger af kontakten fejle; alt andet går uændret videre. */
+function failBoardFlagReads(client, times) {
+  const seen = { reads: 0 };
+  const supabase = {
+    rpc: (...args) => client.rpc(...args),
+    from(table) {
+      if (table !== "app_config") return client.from(table);
+      return {
+        select: (columns) => ({
+          eq(column, key) {
+            const query = client.from(table).select(columns).eq(column, key);
+            if (key !== BOARD_FLAG) return query;
+            return {
+              maybeSingle: async () => {
+                seen.reads += 1;
+                return seen.reads <= times ? { data: null, error: { message: "fixture flag outage" } } : query.maybeSingle();
+              },
+            };
+          },
+        }),
+      };
+    },
+  };
+  return { supabase, seen };
+}
+
+/** Kør sæsonafslutningen, og saml de hold, som næste sæsons mål regnes ud fra. */
+async function runWithFlagOutage(f, times) {
+  const { supabase, seen } = failBoardFlagReads(f.newClient(), times);
+  const waits = [];
+  const judged = new Map();
+  const run = processSeasonEnd(SEASON, {
+    supabase, now: NOW,
+    flagRetrySleep: async (ms) => { waits.push(ms); },
+    advanceMandateAtSeasonEnd: async (_client, { team, riders }) => { judged.set(team.name, { team, riders }); },
+  });
+  const [result] = await Promise.allSettled([run]);
+  return { result, reads: seen.reads, waits, judged };
+}
+
+/** Et sprinthold født med de nye evner: ingen gamle stat_*. */
+async function addSprinters(db) {
+  await db.exec(`
+    INSERT INTO riders (id, team_id, firstname, lastname, is_u25, squad)
+      SELECT gen_random_uuid(), t.id, 'Fixture', 'Sprinter ' || n, false, 'senior'
+      FROM teams t CROSS JOIN generate_series(1, 10) n WHERE t.name = 'Stays';
+    INSERT INTO rider_derived_abilities
+      SELECT id, 25, 35, 70, 45, 90, 88, 50, 55, 50, 60, 50, 40, 75, 50 FROM riders;
+  `);
+}
+const setBoardFlag = (db, value) => db.query("INSERT INTO app_config VALUES ($1, $2)", [BOARD_FLAG, JSON.stringify(value)]);
+const profileOf = ({ team, riders }) => deriveTeamIdentityProfile({ team: { ...team, riders } }).primary_specialization;
+const writesIn = (calls) => calls.filter(({ operation }) => operation !== "select");
+
+test("#9545 sæsonskiftet: to fejlede læsninger og så held giver den tændte holdtype", async (t) => {
+  const f = await fixture(t);
+  await addSprinters(f.db);
+  await setBoardFlag(f.db, "on");
+  const { result, reads, waits, judged } = await runWithFlagOutage(f, 2);
+  assert.equal(result.status, "fulfilled", String(result.reason));
+  assert.equal(profileOf(judged.get("Stays")), "sprint");
+  assert.ok(judged.get("Stays").riders.every((rider) => rider.board_abilities));
+  assert.equal(reads, 3);
+  assert.equal(waits.length, 2);
+  await verifyCompleted(f.db);
+});
+
+test("#9545 sæsonskiftet: vedvarende fejl stopper før enhver skrivning, og en ny kørsel fuldfører", async (t) => {
+  const f = await fixture(t);
+  await addSprinters(f.db);
+  await setBoardFlag(f.db, "on");
+  const stopped = await runWithFlagOutage(f, Infinity);
+  assert.equal(stopped.result.status, "rejected");
+  // Admin-ruten frigiver kun sit krav på sæsonen ved netop denne fejltype.
+  assert.ok(stopped.result.reason instanceof SeasonOverflowPreflightError);
+  assert.match(stopped.result.reason.message, new RegExp(`${BOARD_FLAG}.*before any writes`));
+  assert.ok(stopped.reads > 1 && stopped.waits.length === stopped.reads - 1);
+  assert.ok(stopped.waits.reduce((sum, ms) => sum + ms, 0) <= 15_000);
+  assert.deepEqual(writesIn(f.calls), []);
+  assert.equal(stopped.judged.size, 0);
+  assert.deepEqual((await f.db.query("SELECT kind FROM events")).rows, []);
+  assert.equal((await f.db.query("SELECT status FROM seasons WHERE id = $1", [SEASON])).rows[0].status, "active");
+
+  const resumed = await runWithFlagOutage(f, 0);
+  assert.equal(resumed.result.status, "fulfilled", String(resumed.result.reason));
+  assert.equal(profileOf(resumed.judged.get("Stays")), "sprint");
+  await verifyCompleted(f.db);
+});
+
+test("#9545 sæsonskiftet: slukket, beta og manglende række regner som før uden genforsøg", async (t) => {
+  for (const value of [undefined, "off", "beta"]) {
+    const f = await fixture(t);
+    await addSprinters(f.db);
+    if (value) await setBoardFlag(f.db, value);
+    const { result, reads, waits, judged } = await runWithFlagOutage(f, 0);
+    assert.equal(result.status, "fulfilled", String(result.reason));
+    assert.equal(reads, 1);
+    assert.deepEqual(waits, []);
+    const stays = judged.get("Stays");
+    assert.notEqual(profileOf(stays), "sprint");
+    assert.ok(stays.riders.length === 10 && stays.riders.every((rider) => !("board_abilities" in rider) && rider.rider_derived_abilities));
+    await verifyCompleted(f.db);
+  }
+});
+
+test("#9545 skiftets arbejder: et stop frigiver kravet, og næste forsøg fortsætter samme sted", async (t) => {
+  const f = await fixture(t);
+  // Arbejderen bruger de rigtige pauser; prøven venter dem ikke ud.
+  t.mock.method(globalThis, "setTimeout", (callback) => setImmediate(callback));
+  const marks = [];
+  const worker = async (times) => {
+    const { supabase } = failBoardFlagReads(f.newClient(), times);
+    const progress = { status: "claimed", standings_completed_at: NOW, start_completed_at: NOW };
+    const rpcs = {
+      read_season_cutover_preparation: () => ({ from_season_id: SEASON, opened_at: NOW }),
+      claim_season_cutover: () => progress,
+      record_season_cutover_progress: ({ p_phase }) => { marks.push(p_phase); return null; },
+      read_cutover_board_replay: () => [],
+    };
+    const passthrough = supabase.rpc;
+    supabase.rpc = async (name, args) => {
+      if (name === "move_cutover_team") {
+        await f.db.query("UPDATE teams SET division = $1, league_division_id = $2 WHERE id = $3", [args.p_division, args.p_pool_id, args.p_team_id]);
+        return { data: null, error: null };
+      }
+      return rpcs[name] ? { data: rpcs[name](args), error: null } : passthrough(name, args);
+    };
+    return withSeasonCutoverWorker({
+      supabase, fromSeason: { id: SEASON, number: 4 }, toSeason: { id: "00000000-0000-4000-8000-000000000002", number: 5 },
+      now: NOW, clock: () => NOW, work: async () => ({ status: "published" }),
+    });
+  };
+  await assert.rejects(worker(Infinity), new RegExp(BOARD_FLAG));
+  assert.deepEqual(marks, ["release"]);
+  assert.deepEqual(writesIn(f.calls), []);
+
+  marks.length = 0;
+  assert.deepEqual(await worker(0), { status: "published" });
+  assert.deepEqual(marks, ["movement", "season_end", "finalization"]);
+  // Bonus og flytning er sket præcis én gang trods det første stop. Beskeder og sæsonens status
+  // hører til udgivelsen.
+  const { rows: effects } = await f.db.query("SELECT kind FROM events ORDER BY id");
+  assert.deepEqual(effects.map(({ kind }) => kind), ["bonus", "bonus", "move", "move"]);
 });

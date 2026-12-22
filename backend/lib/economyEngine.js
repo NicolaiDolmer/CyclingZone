@@ -47,6 +47,7 @@ import { developRidersForSeason, loadRetiringRiderIds } from "./riderProgression
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { U25_ABILITY_KEYS } from "./boardGoals.js";
 import { isBoardProfileAbilitiesEnabled, boardIdentityRiderSelectFor } from "./boardProfileAbilities9545.js";
+import { readBoardProfileAbilitiesForSeasonEnd } from "./boardProfileAbilitiesSeasonEnd9545.ts";
 // #4148: bag flag, default OFF — se riderValuesBulkWriteFlag.js.
 import { isRiderValuesBulkWriteEnabled } from "./riderValuesBulkWriteFlag.js";
 import {
@@ -166,9 +167,10 @@ async function fetchAllRowsOrThrow(buildQuery, message) {
 
 /**
  * @param {any} supabaseClient
- * @param {{ now?: () => number }} [options] fast ur til flagopslaget (prøver, #9545)
+ * @param {{ now?: () => number, abilitiesOn?: boolean }} [options] `now`: fast ur til flagopslaget
+ *   (prøver, #9545). `abilitiesOn`: kontakten, når kalderen allerede har læst den (processSeasonEnd).
  */
-export async function loadHumanSeasonEndTeams(supabaseClient, { now } = {}) {
+export async function loadHumanSeasonEndTeams(supabaseClient, { now, abilitiesOn } = {}) {
   // #2951 (opfølgning på #2907/#2932): teams-filtret er på 156 menneskehold
   // 25/7 og vokser med hver signup — samme vækstdriver, langsommere end riders,
   // men samme bug-klasse hvis den passerer 1000 rækker. Pagineret via
@@ -199,7 +201,7 @@ export async function loadHumanSeasonEndTeams(supabaseClient, { now } = {}) {
   // fetchAllRows paginerer; .order("id") gør siderne stabile (supabasePagination.js).
   // #9545 · Tændt: evnerne joines under aliaset board_abilities (dækker U25-nøglerne),
   // så holdprofilen og U25-målet læser evnerne. Slukket: præcis samme select som før.
-  const boardAbilitiesOn = await isBoardProfileAbilitiesEnabled(supabaseClient, { now });
+  const boardAbilitiesOn = abilitiesOn ?? await isBoardProfileAbilitiesEnabled(supabaseClient, { now });
   const seasonEndRiderSelect = boardAbilitiesOn
     ? boardIdentityRiderSelectFor(true, { prefix: "team_id" })
     : `team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`;
@@ -1681,28 +1683,6 @@ export async function payDivisionBonuses(standings, seasonId, supabaseClient) {
 
 // ─── Season End Processing ────────────────────────────────────────────────────
 
-/**
- * @param {string} seasonId
- * @param {TeamSeasonEndOptions & {
- *   isSeasonEndDivisionMovementSkipped?: typeof isSeasonEndDivisionMovementSkipped,
- *   isSeasonSignupEnabled?: typeof isSeasonSignupEnabled,
- *   runParkingSweep?: typeof runParkingSweep,
- *   reseedTierPools?: typeof reseedTierPools,
- *   updateRiderValues?: typeof updateRiderValues,
- *   startSequentialNegotiation?: typeof startSequentialNegotiation,
- *   movementCompleted?: boolean,
- *   recordMovementComplete?: () => Promise<unknown>,
- *   renewCutover?: () => Promise<void>,
- *   moveCutoverTeam?: (teamId: string, division: number, poolId: number) => Promise<unknown>,
- * }} deps
- *
- * Full season-end processing:
- * 1. Deduct rider salaries
- * 2. Charge interest on debt
- * 3. Evaluate board satisfaction
- * 4. Update divisions (promotion/relegation)
- * 5. Update sponsor income for next season
- */
 export class SeasonOverflowPreflightError extends Error {
   /** @param {unknown} cause */
   constructor(cause) {
@@ -1720,6 +1700,43 @@ export async function readSeasonOverflowFlag(supabase) {
   }
 }
 
+/**
+ * #9545 · Strengt opslag med genforsøg, før skiftet skriver noget. Samme fejltype som ovenfor,
+ * så admin-ruten frigiver sit krav på sæsonen, og cron prøver igen næste minut.
+ * @param {SeasonOverflowClient} supabase
+ * @param {((ms: number) => Promise<unknown>) | undefined} sleep
+ */
+async function readSeasonEndBoardAbilities(supabase, sleep) {
+  try {
+    return await readBoardProfileAbilitiesForSeasonEnd(supabase, sleep);
+  } catch (error) {
+    throw new SeasonOverflowPreflightError(error);
+  }
+}
+
+/**
+ * @param {string} seasonId
+ * @param {TeamSeasonEndOptions & {
+ *   isSeasonEndDivisionMovementSkipped?: typeof isSeasonEndDivisionMovementSkipped,
+ *   isSeasonSignupEnabled?: typeof isSeasonSignupEnabled,
+ *   runParkingSweep?: typeof runParkingSweep,
+ *   reseedTierPools?: typeof reseedTierPools,
+ *   updateRiderValues?: typeof updateRiderValues,
+ *   startSequentialNegotiation?: typeof startSequentialNegotiation,
+ *   movementCompleted?: boolean,
+ *   recordMovementComplete?: () => Promise<unknown>,
+ *   renewCutover?: () => Promise<void>,
+ *   moveCutoverTeam?: (teamId: string, division: number, poolId: number) => Promise<unknown>,
+ *   flagRetrySleep?: (ms: number) => Promise<unknown>,
+ * }} deps
+ *
+ * Full season-end processing:
+ * 1. Deduct rider salaries
+ * 2. Charge interest on debt
+ * 3. Evaluate board satisfaction
+ * 4. Update divisions (promotion/relegation)
+ * 5. Update sponsor income for next season
+ */
 export async function processSeasonEnd(seasonId, deps = {}) {
   console.log(`\n🏆 Processing season end: ${seasonId}`);
   const supabaseClient = deps.supabase ?? await getDefaultSupabaseClient();
@@ -1753,8 +1770,9 @@ export async function processSeasonEnd(seasonId, deps = {}) {
 
   // Load finance/board inputs before any writes, so relationship drift cannot
   // trigger division movement and then skip the finance loop.
-  const teams = await loadHumanSeasonEndTeams(supabaseClient);
   const overflowEnabled = await readSeasonOverflowFlag(supabaseClient);
+  const abilitiesOn = await readSeasonEndBoardAbilities(supabaseClient, deps.flagRetrySleep);
+  const teams = await loadHumanSeasonEndTeams(supabaseClient, { abilitiesOn });
   const isMovementSkippedFn =
     deps.isSeasonEndDivisionMovementSkipped ?? isSeasonEndDivisionMovementSkipped;
   const skipForOverflow = overflowEnabled ? await isMovementSkippedFn(supabaseClient) : undefined;
