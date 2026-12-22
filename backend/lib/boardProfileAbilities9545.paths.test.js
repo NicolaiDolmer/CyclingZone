@@ -289,7 +289,7 @@ test("vagt: ingen bestyrelseskode henter ryttere med select(\"*\") uden om konta
   const dir = new URL("./", import.meta.url);
   const files = readdirSync(dir).filter((f) => /^(board|teamProfile|economyEngine)/.test(f) && /\.(js|ts)$/.test(f) && !/\.test\./.test(f));
   assert.ok(files.length > 10);
-  const plainStar = /from\(\s*["'`]riders["'`]\s*\)(?:\s|\/\/.*)*\.select\(\s*(?:\)|["'`]\s*\*)/;
+  const plainStar = /from\(\s*["'`]riders["'`]\s*\)\s*(?:\/\/[^\n]*\n\s*)*\.select\(\s*(?:\)|["'`]\s*\*)/;
   for (const sample of ['from("riders").select("*")', "from('riders')\n  // note\n  .select(`*, team:teams(id)`)", 'from("riders").select()']) assert.match(sample, plainStar);
   const offenders = files.filter((f) => plainStar.test(readFileSync(new URL(f, dir), "utf8")));
   assert.deepEqual(offenders, []);
