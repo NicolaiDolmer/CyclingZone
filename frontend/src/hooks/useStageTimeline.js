@@ -32,7 +32,8 @@ export function useStageTimeline(raceId, stageNumber, { story = false, retry = n
 
   useEffect(() => {
     let cancelled = false;
-    let timer = null;
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    let timer;
     if (!raceId || !stageNumber) { setTimelineState(null); return undefined; }
 
     const load = async (left) => {
