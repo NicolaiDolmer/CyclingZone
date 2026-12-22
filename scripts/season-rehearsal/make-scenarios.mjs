@@ -18,12 +18,15 @@ const controls = (n, args = [], more = {}) => node(check('V', n), 'checks', args
 const digest = (n, part, name, area = 'season', more = {}) => node(check('R', n), 'digest', [`--part=${part}`, `--name=${name}`, `--area=${area}`], HOUR / 2, more);
 const flip = (n, key, value) => node(check('O', n), 'switch', [`--key=${key}`, `--value=${value}`], 120);
 const races = (n, track, more = {}) => node(check('J', n), 'races', [`--track=${track}`], HOUR / 2, more);
+const auctions = (letter, n, part, more = {}) => node(check(letter, n), 'auctions', [`--part=${part}`], HOUR / 2, more);
 const calendar = (n) => ['senior', 'u23', 'junior'].map((squad) => node(check('O', n), 'calendar', [`--squad=${squad}`], HOUR));
 
 const AFTERNOON = '2026-12-26T15:30:00Z';
 const OPENING = '2026-12-26T16:00:05Z';
 const RACE_DAY = '2026-12-28T10:00:05Z';
+const BEFORE_CHANGE = '2026-12-26T15:40:00Z';
 const goOn = { goOn: true };
+const withAuctions = (n) => [fresh(n), flip(n, 'auctions_cross_season_8875', 'on'), clock(n, BEFORE_CHANGE), auctions('O', n, 'seed'), auctions('V', n, 'warn', goOn), clock(n, OPENING)];
 
 const prepare = [
   { op: 'migrate', check: 'O01' }, clock(2, AFTERNOON), { op: 'clock-proof', check: 'U01' }, snapshot(3, 'raw'),
@@ -80,6 +83,15 @@ export const scenarios = {
     G11: [
       flip(10, 'gradual_aging_8531', 'off'), clock(10, OPENING), cutover(10), controls(10, [], goOn), node('V11', 'aging', ['--part=off'], HOUR / 2),
       ...freshAt(12, OPENING), flip(12, 'gradual_aging_8531', 'on'), cutover(12), controls(12, [], goOn), node('V13', 'aging', ['--part=on'], HOUR / 2),
+    ],
+    // Auctions open across the cutover: switched off it waits for them; switched on it runs once whole, and once
+    // stopped half-way with a try at bidding and settling before it goes on. Both must end the same.
+    G12: [
+      auctions('O', 10, 'supported'),
+      flip(11, 'auctions_cross_season_8875', 'off'), clock(11, BEFORE_CHANGE), auctions('O', 11, 'seed'), clock(11, OPENING), auctions('V', 11, 'blocked', goOn),
+      ...withAuctions(12), cutover(12), controls(12, ['--auctions=yes'], goOn), auctions('V', 13, 'opened', goOn), auctions('V', 14, 'settle', goOn), digest(14, 'save', 'whole'),
+      ...withAuctions(15), node('L15', 'cutover', ['--expect=stopped', '--kill=phase:season_start'], 2 * HOUR, { exit: 137 }), auctions('V', 16, 'pause', goOn),
+      wait(17, 31), cutover(17, 'resumed'), controls(17, ['--auctions=yes'], goOn), auctions('V', 18, 'opened', goOn), auctions('V', 19, 'settle', goOn), digest(19, 'compare', 'whole'),
     ],
     // One cutover, then the same races twice from there, with the switch off and on: the switch is the only
     // difference. After two cutovers it would not be: new computer riders get random ids, and the day's form is

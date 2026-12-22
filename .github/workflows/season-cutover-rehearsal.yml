@@ -19,7 +19,7 @@ on:
         type: choice
         required: true
         default: P0
-        options: [P0, K1, G5, G6, G6B, G8, G10, G11, RT]
+        options: [P0, K1, G5, G6, G6B, G8, G10, G11, G12, RT]
       refs:
         description: Grene eller fulde SHA'er, der flettes oven på main (adskilt af mellemrum)
         type: string

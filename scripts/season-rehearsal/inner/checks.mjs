@@ -1,7 +1,9 @@
 // Runs the control queries on a finished cutover, and the resets' own formulas against the
 // state before it. --planted=yes also breaks things on purpose in a transaction that is rolled
 // back, to prove that the controls would have seen it.
-import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
+// --auctions=yes: auctions run across the cutover (G12), so the two controls that count them as
+// breaches are not used. auctions.mjs has its own.
+import { argument, notTried, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 import { CONTROLS, PLANTS } from './controls.mjs';
 
 const same = (a, b) => String(a instanceof Date ? a.toISOString().slice(0, 10) : a ?? '') === String(b instanceof Date ? b.toISOString().slice(0, 10) : b ?? '');
@@ -38,7 +40,9 @@ async function resets(db, supabase) {
 await run(async () => {
   const [db, supabase] = [await openDatabase(), await openGame()];
   const broken = [];
+  const replaced = argument('auctions') === 'yes' ? ['D01', 'F01'] : [];
   for (const [check, sql] of Object.entries(CONTROLS)) {
+    if (replaced.includes(check)) { notTried(check); continue; }
     try { result(check, await db.count(sql)); } catch (error) { console.error(check, error); broken.push(check); }
   }
   result('X01', broken.length); // a control that cannot run is not a green control

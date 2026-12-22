@@ -20,6 +20,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `G8` | "Træn nu" før, under og efter skiftet (kræver #9720) |
 | `G10` | Form, træthed og skader nulstilles præcis én gang |
 | `G11` | Gradvis aldring tændt og slukket (kræver #9740) |
+| `G12` | Åbne auktioner hen over skiftet: slukket venter skiftet på dem; tændt kører det, helt igennem og stoppet halvvejs (kræver #9720 og #8875) |
 | `RT` | `rider_track_8737` tændt og slukket giver samme skifte og samme løb: en flad etape, en bjergetape og en enkeltstart |
 
 ## Det, den offentlige log viser
@@ -103,6 +104,27 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `I10`-`I11` | Aldring slukket: planer findes alligevel; intet fald at sammenligne med |
 | `I12`-`I16` | Aldring tændt: ingen plan; fald nu plus plan er ikke faldet ved slukket; faldet for tidligt; plan for pensionerede eller computerhold; datoer uden for sæsonen |
 
+### Auktioner (`G12`)
+
+De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og én af hver slags lægges til. `D01` og `F01` er "ikke prøvet" her, fordi åbne auktioner og udløbne kontrakter er meningen; `B06`, `B11` og `B13` tager deres plads.
+
+| Nummer | Betydning |
+|---|---|
+| `B01` | Slukket: skiftet ventede ikke på auktionerne, eller gik i gang alligevel |
+| `B02` | Slags auktioner, der ikke kunne laves på kopien, eller for få åbne auktioner. Så beviser resten mindre |
+| `B03` | Lønbeskeden: hold uden svar, eller holdet uden penge fik den ikke |
+| `B04`, `B05` | I pausen: bud, automatisk bud eller ny auktion blev ikke afvist; en auktion blev afregnet eller ændret |
+| `B06` | Efter åbningen: auktioner, der er lukket, har ny pris eller ny fører, eller slutter for tidligt eller er flyttet uden grund |
+| `B07` | Nye nødlån |
+| `B08` | Der er hold, som kom under nul uden at have fået beskeden (ja eller nej, ikke hvor mange) |
+| `B09` | Holdet uden penge er ikke under nul, eller det kan stadig byde |
+| `B10` | Bestyrelsen frøs mindst ét hold for løn, det ikke kunne dække (ja eller nej, ikke hvor mange) |
+| `B11` | Auktioner, der ikke blev afregnet, eller hvor vinderen ikke har rytteren |
+| `B12` | Købere, der ikke betalte netop én gang, og sælgere, der ikke blev betalt netop én gang |
+| `B13` | Kontrakter, der udløb under auktionen: solgt uden ny kontrakt, eller usolgt og stadig på holdet |
+| `B14` | Afregningen en gang til ændrede noget |
+| `T14` | Hvor længe auktionerne var lukket |
+
 ### Løb (`RT`)
 
 | Nummer | Betydning |
@@ -123,3 +145,4 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 - Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke. `K02`-`K04` er uden computerhold.
 - `RT` kører kun første etape af tre seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
 - `G8` prøver ni hold på knappen og alle hold om natten.
+- `G12` byder gennem databasen og ikke gennem knappen på siden. De ryttere, spillet pensionerer ved skiftet, er ikke på auktion i prøven.

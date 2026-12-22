@@ -218,7 +218,7 @@ test('two outcomes are compared row for row: a changed row, a missing row and a 
 
 test('the tested code cannot fill the log: known numbers once per step, small counts, time only as time', () => {
   const line = (check, more = {}) => JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 0, ...more });
-  assert.deepEqual(readResults([line('A01', { seconds: 77 }), line('A01'), line('T01', { seconds: 77 }), line('A02', { violations: 10_000 }), line('B01'), line('N01'), line('A49'), 'x']),
+  assert.deepEqual(readResults([line('A01', { seconds: 77 }), line('A01'), line('T01', { seconds: 77 }), line('A02', { violations: 10_000 }), line('W01'), line('N01'), line('A49'), 'x']),
     { shown: [{ check: 'A01', verdict: 'pass', violations: 0, seconds: 0 }, { check: 'T01', verdict: 'pass', violations: 0, seconds: 77 }], rejected: 6 });
 });
 
@@ -226,7 +226,7 @@ test('every number the case scripts report gets through, and time only where tim
   const inner = path.join(HERE, 'inner');
   const numbers = new Set(readdirSync(inner).filter((name) => name.endsWith('.mjs') && name !== 'p0.mjs')
     .flatMap((name) => [...readFileSync(path.join(inner, name), 'utf8').replace(/\/\/ .*$|\/\*[^]*?\*\//gm, '').matchAll(/['"\s]([A-Z]\d\d)\b(?=['":])/g)].map(([, check]) => check)));
-  for (const check of ['A01', 'H02', 'J01', 'J04', 'J09', 'K22', 'M30', 'T11']) assert.ok(numbers.has(check), check);
+  for (const check of ['A01', 'B14', 'H02', 'J01', 'J04', 'J09', 'K22', 'M30', 'T11', 'T14']) assert.ok(numbers.has(check), check);
   for (const check of numbers) {
     const { shown, rejected } = readResults([JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 7 })]);
     assert.equal(rejected, 0, check);
