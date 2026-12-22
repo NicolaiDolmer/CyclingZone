@@ -73,3 +73,33 @@ for (const viewport of VIEWPORTS) {
     });
   }
 }
+
+// Holdnavnet må ikke give pladsholderen en ekstra linje: saldolinket på telefon står
+// samme sted før og efter, at dashboardets data er kommet.
+test("tændt kontakt: saldolinket på telefon flytter sig ikke, når dashboardet bliver klar (#9447)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Testen sætter selv bredden.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Sidens ventetid (1,5 s) udløber aldrig; data styrer, hvornår siden bliver klar.
+  await page.addInitScript(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) =>
+      ms === 1500 ? 0 : real(fn, ms, ...args)) as typeof window.setTimeout;
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await page.route("**/api/feature-flags**", (route) => json(route, { flags: { titles_tabcounts_9447: true } }));
+  await page.route("**/api/dashboard/my-latest-result", async (route) => { await gate; await route.fallback(); });
+  try {
+    await login(page);
+    const link = page.locator('[data-dashboard-card="balance"]');
+    await expect(page.locator("main header p").first()).toContainText(TEST_TEAM.name);
+    await expect(link).toBeVisible();
+    await expect(page.locator("[data-dashboard-card-root]")).toHaveCount(0);
+    const before = (await link.boundingBox())!.y;
+    release();
+    await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
+    expect((await link.boundingBox())!.y).toBe(before);
+  } finally { release(); }
+});
