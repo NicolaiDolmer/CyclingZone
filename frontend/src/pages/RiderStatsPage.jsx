@@ -909,8 +909,9 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider, mus
     submitAuction();
   }
 
-  if (seasonChange?.paused) return <AuctionPauseNotice change={seasonChange} />;
-  if (retiree && !retiree.possible) return <RetireeAuctionNotice limit={retiree} />;
+  // Below the other buttons, so the row stays whole.
+  if (seasonChange?.paused) return <AuctionPauseNotice change={seasonChange} className="order-last" />;
+  if (retiree && !retiree.possible) return <RetireeAuctionNotice limit={retiree} className="order-last" />;
 
   return (
     <div className="contents">
