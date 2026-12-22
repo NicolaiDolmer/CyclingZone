@@ -25,6 +25,7 @@ import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal
 import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { getSquadLimits } from "../lib/dashboardSquadStats.js";
+import { CLUB_RIDER_CAP } from "../lib/squadCaps.ts"; // #9366
 import { formatNumber } from "../lib/intl";
 import MoveSquadDialog from "../components/MoveSquadDialog.tsx"; // #5748
 import LeavingAfterRaceBadge, { ReleasePendingLine } from "../components/rider/LeavingAfterRaceBadge.tsx"; // #8153
@@ -1383,6 +1384,8 @@ export function TeamPage() {
   // ungdomsrytterne i tabellens gruppefilter og ind-/udgående i dens visningsvælger.
   const seniorCount  = currentRiders.filter(countsTowardCap).length;
   const squadCap     = getSquadLimits(team?.division).max;
+  // #9366: klubloftet tælles som på serveren (club_count): alle trupper plus ryttere på vej ind.
+  const clubCount    = new Set(riders.map(r => r.id)).size;
 
   if (loading) return (
     <PageLoader />
@@ -1430,6 +1433,7 @@ export function TeamPage() {
         subtitle={[
           team?.manager_name && t("page.managerLabel", { name: team.manager_name }),
           team?.division && t("manager.division", { n: team.division }),
+          team && t("page.clubCount", { count: clubCount, cap: CLUB_RIDER_CAP }),
         ].filter(Boolean).join(" · ") || undefined}
       />
       {/* #2183: egne ryttere på auktion skal stadig kunne ses uden at gå til
