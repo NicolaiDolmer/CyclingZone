@@ -92,8 +92,8 @@
   },
   "yourDay": {
     "injured": "Geblesseerd",
-    "onSlots": "{n, plural, one {in sessie {list}} other {in sessies {list}}}",
-    "slotRange": "{from} tot {to}",
+    "onSlots": "{n, plural, one {op sessie {list}} other {op sessies {list}}}",
+    "slotRange": "{from} t/m {to}",
     "onAll": "{n, plural, one {op # sessie} other {op alle # sessies}}",
     "onSome": "op {n} van {total} sessies",
     "backToProgram": "Terug naar programma"
