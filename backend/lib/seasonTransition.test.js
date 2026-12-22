@@ -12,6 +12,7 @@ import {
   runSeasonTransitionSteps,
   transitionToNextSeason,
 } from "./seasonTransition.js";
+import { processSeasonStart } from "./economyEngine.js";
 
 // ─── UUID helper tests (pure functions) ───────────────────────────────────────
 
@@ -2031,6 +2032,27 @@ test("#9258 · en fejlet frigivelse stopper skiftet FØR lønnen trækkes, og ge
   const thrown = await runCutoverUntilPayroll9258({ releaseExpiredContractRiders: async () => { throw new Error("timeout"); } });
   assert.deepEqual(thrown, ["Season cutover phase failed: contract_expiry_release: timeout"]);
   assert.deepEqual(await runCutoverUntilPayroll9258({}), ["release", "payroll", "payroll reached"]);
+});
+
+test("#8531 · fejler aldringen, stopper skiftet dér, og genkørslen fortsætter", async () => {
+  // Den rigtige sæsonstart sluger fejlen og melder den i sit svar; skiftet skal standse på svaret.
+  // Uden hold: sponsor og løn er prøvet for sig, her er det kun rytterudviklingens fejl, der følges.
+  const empty = { from: (table) => {
+    const one = async () => ({ data: table === "seasons" ? { number: 7 } : null, error: null });
+    const query = new Proxy({}, { get: (_, key) => (key === "then" ? (done) => done({ data: [], error: null })
+      : ["single", "maybeSingle"].includes(key) ? one : () => query) });
+    return query;
+  } };
+  const start = (developRidersForSeason) => (seasonId) => processSeasonStart(seasonId, { supabase: empty, developRidersForSeason });
+  let later = 0;
+  const releaseRetiredRiders = async () => { later += 1; return { released: 0, failed: 0 }; };
+  const failed = await runCutoverUntilPayroll9258({ releaseRetiredRiders,
+    processSeasonStart: start(async () => { throw new Error("rider_aging_plan: timeout"); }) });
+  assert.deepEqual(failed, ["release", "Season cutover phase failed: rider_progression: rider_aging_plan: timeout"]);
+  assert.equal(later, 0, "ingen senere fase bygger på en aldring, der ikke blev gjort færdig");
+  await runCutoverUntilPayroll9258({ releaseRetiredRiders,
+    processSeasonStart: start(async () => ({ developed: 1, grew: 0, declined: 1, retired: 0 })) });
+  assert.equal(later, 1, "genkørslen fortsætter forbi aldringen");
 });
 
 test("#9258 · fejler fornyelsen af AI-holdenes kontrakter, frigives ingen ryttere", async () => {

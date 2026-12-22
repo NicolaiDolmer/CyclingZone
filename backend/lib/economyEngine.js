@@ -1711,7 +1711,7 @@ export class SeasonOverflowPreflightError extends Error {
 }
 
 /** @param {SeasonOverflowClient} supabase */
-async function readSeasonOverflowFlag(supabase) {
+export async function readSeasonOverflowFlag(supabase) {
   try {
     return await readSmartSignupPlacementForSeasonEnd(supabase);
   } catch (error) {
@@ -3055,7 +3055,7 @@ export async function buildPoolTree(client, { squad = DEFAULT_SQUAD, includeSign
  * @param {number} division
  * @param {PoolTree} tree
  */
-function planDivisionEndMoves(standings, division, tree) {
+export function planDivisionEndMoves(standings, division, tree) {
   /** @type {Map<number, SeasonStanding[]>} */
   const byPool = new Map();
   for (const row of standings) {
@@ -3116,7 +3116,7 @@ async function notifyDivisionEndMove(move, seasonId, deps) {
 }
 
 /** @param {SeasonOverflowProjection} input */
-async function projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree }) {
+export async function projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree }) {
   const pools = [...poolTree.byId.values()];
   const sport = seasonNumber >= FIRST_PROMOTION_RELEGATION_SEASON
     ? [...poolTree.poolsPerTier.keys()].flatMap((division) =>
@@ -3149,7 +3149,7 @@ export async function assertSeasonOverflowCapacity(supabase, seasonId, seasonNum
   await projectSeasonOverflow({ supabase, standings, seasonNumber, poolTree });
 }
 
-async function hasConsolidatedSeasonOverflow(supabase, seasonId) {
+export async function hasConsolidatedSeasonOverflow(supabase, seasonId) {
   // Consolidation retires every active overflow pool in the same commit as
   // the team moves. This evidence survives a stop before the movement receipt.
   const pools = await withSeniorSquadScope((senior) => fetchAllRowsOrThrow(() => senior(supabase.from("league_divisions")

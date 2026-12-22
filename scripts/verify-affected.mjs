@@ -309,12 +309,12 @@ function readRouteMap() {
 }
 
 function printFullTierReport(result) {
-  console.log("\n=== TIER FULL — fuld lokal suite anbefales før push ===\n");
+  console.log("\n=== TIER FULL — kør verify-local, e2e og preflight før push ===\n");
   console.log("Begrundelse:");
   for (const reason of result.reasons) console.log(`  - ${reason}`);
   console.log(`
 Anbefalede kommandoer:
-  pwsh -File scripts/verify-local.ps1     # backend-tests + frontend-tests (node --test) + frontend-build
+  pwsh -File scripts/verify-local.ps1     # beroerte backend-tests + frontend-tests (node --test) + frontend-build (-Full = hele backend-pakken)
   npm run test:e2e --prefix frontend      # fuld e2e-suite, alle 3 projekter lokalt (desktop-chromium, mobile-chromium, mobile-webkit)
   pwsh -File scripts/preflight-pr.ps1     # i18n/lint/guards
 

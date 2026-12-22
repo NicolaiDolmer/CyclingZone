@@ -3,6 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   buildBidReceivedNotification,
   buildAuctionOutbidNotification,
@@ -50,6 +51,20 @@ test("swapProposed: cash-variant vælger messageCash", () => {
   assert.equal(withCash.metadata.messageParams.cashSign, "+");
   const noCash = buildSwapProposedNotification({ proposerName: "P", offeredName: "A", requestedName: "B", cash: 0, riderId: "r5" });
   assert.equal(noCash.metadata.messageCode, "notif.transfer.swapProposed.message");
+});
+
+// #9413: "-500 CZ$ fra os" siger det modsatte af, hvad forslaget er.
+test("swapProposed: et negativt beløb siger, at afsenderen vil have penge", () => {
+  const n = buildSwapProposedNotification({ proposerName: "P", offeredName: "A", requestedName: "B", cash: -150000, riderId: "r5" });
+  assert.equal(n.message, "P offers A for B and asks you for 150,000 CZ$ on top");
+  assert.equal(n.metadata.messageCode, "notif.transfer.swapProposed.messageCashWanted");
+  assert.equal(n.metadata.messageParams.cash, 150000);
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const file = new URL(`../../frontend/public/locales/${lng}/backendMessages.json`, import.meta.url);
+    const text = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")).notif.transfer.swapProposed.messageCashWanted;
+    for (const field of ["{proposerName}", "{offeredName}", "{requestedName}", "{cash} CZ$"]) assert.ok(text.includes(field), `${lng} ${field}`);
+    assert.ok(!text.includes("cashSign"), lng);
+  }
 });
 
 test("swapCompleted: deferred vælger messageDeferred", () => {

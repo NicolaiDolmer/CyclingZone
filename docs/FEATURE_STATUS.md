@@ -63,6 +63,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |Development Score B in the engine (`development-score-b-engine`)|dormant|`development_score_v2`|[TRAINING_RULES](TRAINING_RULES.md)|#6110|2026-11-13|Parkeret (ejer 31/10) til Udvikling 2.0. Aldrig samtidig med XP. Før tænding: #7584.|
 |Catch-up via racing (`race-day-catchup`)|dormant|`race_day_catchup_enabled`|[TRAINING_RULES](TRAINING_RULES.md)|#6950|2026-10-25|Ejer, med Udvikling 2.0.|
 |Race day role base day (`race-day-role-base-day`)|dormant|`race_day_role_base_day_enabled`|[TRAINING_RULES](TRAINING_RULES.md)|#6110|2026-11-03|#5950 løsning A (ejer 3/11), underkontakt til race-day-role-yield. Off.|
+|Gradual aging (`gradual-aging`)|building|-|[TRAINING_RULES](TRAINING_RULES.md)|#8531|2026-12-22|Nøgle gradual_aging_8531, seedet off. Skal tændes før sæsonskiftet 26/12 kl. 17 efter ejerens ja, ellers falder hele aldringen på én gang som før.|
 |Injuries heal over the off-season (`season-injury-reset`)|building|`season_injury_reset_mode`|[TRAINING_RULES](TRAINING_RULES.md)|#5865|2026-11-25|Prod 25/11: season_injury_reset_mode = clear. Selve nulstillingen efterprøves ved S5→S6.|
 |One race day, one use (`training-race-slot-guard`)|building|-|[TRAINING_RULES](TRAINING_RULES.md)|#9248|2026-12-17|Nøgle training_race_slot_guard_9248, seedet off. Tændes efter ejerens ja (#9472).|
 

@@ -42,12 +42,12 @@ while read local_ref local_sha remote_ref remote_sha; do
 
   if echo "$changed" | grep -qE '^frontend/'; then
     echo "-> Pre-push: linting frontend..."
-    (cd "$repo_root/frontend" && npm run lint --silent) || exit_code=1
+    (cd "$repo_root/frontend" && CZ_VERIFY_LANE=light npm run lint --silent) || exit_code=1
   fi
 
   if echo "$changed" | grep -qE '^backend/'; then
     echo "-> Pre-push: linting backend..."
-    (cd "$repo_root/backend" && npm run lint --silent) || exit_code=1
+    (cd "$repo_root/backend" && CZ_VERIFY_LANE=light npm run lint --silent) || exit_code=1
   fi
 done
 
