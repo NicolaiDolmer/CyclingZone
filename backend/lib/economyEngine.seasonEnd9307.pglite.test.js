@@ -327,8 +327,8 @@ test("#9545 sæsonskiftet: vedvarende fejl stopper før enhver skrivning, og en 
   // Admin-ruten frigiver kun sit krav på sæsonen ved netop denne fejltype.
   assert.ok(stopped.result.reason instanceof SeasonOverflowPreflightError);
   assert.match(stopped.result.reason.message, new RegExp(`${BOARD_FLAG}.*before any writes`));
-  assert.ok(stopped.reads > 1 && stopped.waits.length === stopped.reads - 1);
-  assert.ok(stopped.waits.reduce((sum, ms) => sum + ms, 0) <= 15_000);
+  assert.equal(stopped.reads, 4);
+  assert.deepEqual(stopped.waits, [500, 1_500, 4_000]);
   assert.deepEqual(writesIn(f.calls), []);
   assert.equal(stopped.judged.size, 0);
   assert.deepEqual((await f.db.query("SELECT kind FROM events")).rows, []);
@@ -359,7 +359,8 @@ test("#9545 sæsonskiftet: slukket, beta og manglende række regner som før ude
 test("#9545 skiftets arbejder: et stop frigiver kravet, og næste forsøg fortsætter samme sted", async (t) => {
   const f = await fixture(t);
   // Arbejderen bruger de rigtige pauser; prøven venter dem ikke ud.
-  t.mock.method(globalThis, "setTimeout", (callback) => setImmediate(callback));
+  const delays = [];
+  t.mock.method(globalThis, "setTimeout", (callback, ms) => { delays.push(ms); return setImmediate(callback); });
   const marks = [];
   const worker = async (times) => {
     const { supabase } = failBoardFlagReads(f.newClient(), times);
@@ -385,6 +386,7 @@ test("#9545 skiftets arbejder: et stop frigiver kravet, og næste forsøg forts�
   };
   await assert.rejects(worker(Infinity), new RegExp(BOARD_FLAG));
   assert.deepEqual(marks, ["release"]);
+  assert.deepEqual(delays.filter((ms) => ms >= 500), [500, 1_500, 4_000]);
   assert.deepEqual(writesIn(f.calls), []);
 
   marks.length = 0;
