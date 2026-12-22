@@ -52,6 +52,7 @@ import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
 import { buildBoardRoomPayload } from "./boardRoom.js";
 import { alignSignedBonusGoals, loadPlanBonusGoals } from "./boardBonusGoal.js";
 import { isMandateSeasonEnded } from "./boardMandateEngine.js";
+import { resolveBoardFullRiderSelect } from "./boardProfileAbilities9545.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 
@@ -68,12 +69,19 @@ function ensureSupabase(supabase) {
   if (!supabase?.from) throw new Error("Supabase client is required");
 }
 
+/**
+ * @param {any} supabase
+ * @param {string} teamId
+ */
 async function loadMeetingContext(supabase, teamId) {
+  // #9545 · Tændt følger evnerne med, så årsmødet ser samme holdtype som resten af
+  // bestyrelsen. Slukket er forespørgslen uændret.
+  const riderSelect = await resolveBoardFullRiderSelect(supabase);
   const [teamRes, ridersRes, standingRes, membersRes, relationRes] = await Promise.all([
     supabase.from("teams")
       .select("id, balance, sponsor_income, team_dna_key, season_1_identity_basis")
       .eq("id", teamId).maybeSingle(),
-    supabase.from("riders").select("*").eq("team_id", teamId),
+    supabase.from("riders").select(riderSelect).eq("team_id", teamId),
     supabase.from("season_standings").select("*").eq("team_id", teamId)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("team_board_members")
