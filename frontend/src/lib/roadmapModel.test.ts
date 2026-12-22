@@ -105,10 +105,10 @@ test("headerCounts: stem-fanen har samme grundlag som fanens egen linje (#9057)"
   const votes = new Map([["v1", { item_id: "v1", idea_score: 5, importance_score: 4 }]]);
   const ideas = partitionItems(items).ideas;
   assert.deepEqual(ideas.map((i) => i.id).sort(), ["v1", "v2"]);
-  assert.deepEqual(headerCounts(items, votes, "vote"), { plan: 0, vote: 1, total: ideas.length, rated: 1 });
-  assert.deepEqual(headerCounts(items, votes, "vote"), countUnrated(ideas, votes));
+  assert.deepEqual(headerCounts(items, ideas, votes, "vote"), { plan: 0, vote: 1, total: ideas.length, rated: 1 });
+  assert.deepEqual(headerCounts(items, ideas, votes, "vote"), countUnrated(ideas, votes));
   // Øvrige faner tæller fortsat planlagte punkter med.
-  assert.deepEqual(headerCounts(items, votes, "plan"), { plan: 1, vote: 1, total: 3, rated: 1 });
+  assert.deepEqual(headerCounts(items, ideas, votes, "plan"), { plan: 1, vote: 1, total: 3, rated: 1 });
 });
 
 test("filterUnrated returnerer alt når filteret er slået fra", () => {

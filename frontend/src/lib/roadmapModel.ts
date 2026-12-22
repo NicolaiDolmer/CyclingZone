@@ -218,8 +218,8 @@ export function countUnrated(items: RoadmapItem[], votes: Map<string, RoadmapVot
  * linje, så de har samme grundlag som den: kun idéerne. På de øvrige faner
  * tæller sidehovedet alt, spilleren kan svare på.
  */
-export function headerCounts(items: RoadmapItem[], votes: Map<string, RoadmapVote>, tab: RoadmapTab) {
-  return countUnrated(tab === "vote" ? partitionItems(items).ideas : items, votes);
+export function headerCounts(items: RoadmapItem[], ideas: RoadmapItem[], votes: Map<string, RoadmapVote>, tab: RoadmapTab) {
+  return countUnrated(tab === "vote" ? ideas : items, votes);
 }
 
 /** Idéer med så mange stemmer (eller flere) gemmes bag en knap (ejer 30/11). */

@@ -276,7 +276,7 @@ export default function RoadmapPage({ isGuest }) {
   const recentDoneCount = useMemo(() => splitRecentDone(doneEntries).recent.length, [doneEntries]);
   const counts = countUnrated(items ?? [], votes);
   const ideaCounts = countUnrated(parts.ideas, votes);
-  const shownCounts = headerCounts(items ?? [], votes, tab);
+  const shownCounts = headerCounts(items ?? [], parts.ideas, votes, tab);
   const rankById = useMemo(() => planRanks(parts.planGroups), [parts.planGroups]);
   const searching = normalizeSearch(query).length >= SEARCH_MIN_CHARS;
   const hits = useMemo(
