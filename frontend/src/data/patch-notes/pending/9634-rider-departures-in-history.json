@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "market",
+      "en": {
+        "title": "Rider history shows when riders left their team",
+        "body": "197 missing departures now appear in the riders' history, with the date they became free agents."
+      },
+      "da": {
+        "title": "Rytterhistorikken viser, hvornår ryttere forlod deres hold",
+        "body": "197 manglende afgange står nu i rytternes historik med datoen, hvor de blev frie agenter."
+      },
+      "refs": [9634]
+    }
+  ]
+}
