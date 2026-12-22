@@ -7,6 +7,7 @@ import {
   computeValueDeviationPct,
   detectStartPriceTypo,
   formatCz,
+  getMinimumAuctionBid,
   getRiderMarketValue,
   getRiderSalary,
   salaryBoundToValueBound,
@@ -262,4 +263,13 @@ test("salaryBoundToValueBound — round-trip mod getRiderSalary", () => {
   // En free agent over value-grænsen har en vist løn > max.
   const riderAbove = { salary: null, current_production_value: valueBound + 20000 };
   assert.ok(getRiderSalary(riderAbove) > maxSalary);
+});
+
+// #9414: serveren afviser et bud på 0, så minimum må aldrig være 0. Samme tabel
+// som i backend/lib/auctionRules.test.js.
+test("getMinimumAuctionBid er aldrig 0, og ingen andre beløb ændres", () => {
+  for (const [price, withoutBid, withBid] of [[0, 1, 1], [1, 1, 2], [50000, 50000, 50001]]) {
+    assert.equal(getMinimumAuctionBid(price, { hasActiveBid: false }), withoutBid, `${price} uden bud`);
+    assert.equal(getMinimumAuctionBid(price, { hasActiveBid: true }), withBid, `${price} med bud`);
+  }
 });

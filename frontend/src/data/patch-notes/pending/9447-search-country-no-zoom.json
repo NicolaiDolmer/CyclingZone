@@ -1,0 +1,36 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Type to find a country",
+        "body": "In the rider database, Auctions, Transfers and your Watchlist you can now type to find a country in the filter. It also works without special letters, so \"cote\" finds Côte d'Ivoire."
+      },
+      "da": {
+        "title": "Skriv for at finde et land",
+        "body": "I rytterdatabasen, på Auktioner, Transfers og Ønskelisten kan du nu skrive for at finde et land i filteret. Det virker også uden æ, ø og å, så \"ostrig\" finder Østrig."
+      },
+      "refs": [9447]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Less zooming when you type on iPhone",
+        "body": "The screen now stays still when you tap a bid field or most other text fields."
+      },
+      "da": {
+        "title": "Mindre zoom, når du skriver på iPhone",
+        "body": "Skærmen bliver nu stående, når du trykker i et budfelt eller de fleste andre skrivefelter."
+      },
+      "refs": [9447]
+    }
+  ]
+}

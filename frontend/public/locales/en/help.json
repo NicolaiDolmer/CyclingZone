@@ -145,7 +145,7 @@
       },
       "bonusOffers": {
         "title": "Bonus offers",
-        "text": "When a season is going well the board can put a bonus offer on the table: cash paid into your balance now, in return for one extra target added to this season's board plan. The offer shows up as a stripe on the board plan in the Overview tab, and in full in the Board plan tab. Accept it and the money is credited immediately, the extra target counts from the moment you accept, and it is judged at season end with the rest of the board plan. Decline it and it is gone. The board makes at most one offer per season, and the offer card names the season it belongs to."
+        "text": "When a season is going well the board can put a bonus offer on the table: cash paid into your balance now, in return for one extra target added to this season's board plan. The offer shows up as a stripe on the board plan in the Overview tab, and in full in the Board plan tab. Accept it and the money is credited immediately, the extra target counts from the moment you accept, and it is judged at season end with the rest of the board plan. Decline it and it is gone. The board makes at most one offer per season, and the offer card names the season it belongs to. When that season is over, the offer can no longer be accepted."
       },
       "clubDnaAndBoard": {
         "title": "Club DNA and your five board members",
