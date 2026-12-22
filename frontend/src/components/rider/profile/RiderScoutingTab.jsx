@@ -425,7 +425,7 @@ export default function RiderScoutingTab({ rider, scouting }) {
   const {
     maxLevel, scout, scoutingId, slots, levels,
     scoutSystemEnabled, jobCapacity, jobActiveCount, jobConfig, pendingFor, ownRidersLearnOnly = false,
-    adoptReport, refresh,
+    refresh, adoptReport,
   } = scouting;
   // Scout-niveauet kan også stige via hero'ens scout-knap (useScouting er delt
   // side-state) — genindlæs rapporten når niveauet ændrer sig, uanset hvor der
