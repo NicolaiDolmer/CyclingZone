@@ -11,7 +11,7 @@ const DEFAULT_TITLE_CLASS = "font-display text-2xl leading-none tracking-[.01em]
 // (statisk preview). Sætter IKKE selv role/aria-modal — det gør Modal via React
 // Aria (#8737), der også kræver en <section>.
 export const DialogSurface = forwardRef(
-  /** @param {Record<string, any>} props @param {import("react").ForwardedRef<HTMLDivElement>} ref */
+  /** @param {Record<string, any>} props @param {import("react").ForwardedRef<HTMLElement>} ref */
   function DialogSurface(
   { as: Element = "div", title, titleId, titleClassName = DEFAULT_TITLE_CLASS, description, footer, size = "md", onClose, closeLabel = "Close", className = "", children, ...rest },
   ref

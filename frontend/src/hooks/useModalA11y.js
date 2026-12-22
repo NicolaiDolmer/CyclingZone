@@ -84,7 +84,7 @@ function focusableIn(node) {
 // active: om modalen er åben (default true for komponenter der kun mountes når åbne).
 export function useModalA11y(onClose, active = true) {
   const containerRef = useRef(null);
-  const layerRef = useRef(null);
+  const layerRef = useRef(/** @type {ReturnType<typeof registerDialogLayer> | null} */ (null));
   const onCloseRef = useRef(onClose);
   // Hold den seneste onClose uden at gen-køre focus-trap-effekten (som kun afhænger
   // af `active`). Ref-opdatering sker i en effect for ikke at røre ref under render.
