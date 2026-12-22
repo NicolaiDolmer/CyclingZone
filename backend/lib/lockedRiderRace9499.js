@@ -175,7 +175,7 @@ export async function loadMoveRaceImpact(supabase, { rider, teamId, targetSquad,
     for (const e of data ?? []) {
       if (e.rider_id === rider.id || e.riders?.team_id !== teamId) continue;
       const own = effectiveSquad(e.riders, null);
-      if (own && own !== raceById.get(e.race_id).squad) continue;
+      if (own && own !== raceById.get(e.race_id)?.squad) continue;
       mates.push(e);
     }
   }
@@ -183,7 +183,7 @@ export async function loadMoveRaceImpact(supabase, { rider, teamId, targetSquad,
   const injuredUntil = await loadInjuredUntil(supabase, mates.map((e) => e.rider_id), today);
   const counts = new Map();
   for (const e of mates) {
-    const raceDay = raceSelectionReferenceDateStr({ scheduled_for: raceById.get(e.race_id).startsAt }, today);
+    const raceDay = raceSelectionReferenceDateStr({ scheduled_for: raceById.get(e.race_id)?.startsAt }, today);
     if (!isRiderInjured(injuredUntil.get(e.rider_id), raceDay)) counts.set(e.race_id, (counts.get(e.race_id) ?? 0) + 1);
   }
   return {

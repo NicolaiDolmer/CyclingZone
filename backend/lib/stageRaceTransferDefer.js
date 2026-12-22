@@ -442,7 +442,7 @@ export async function flushDeferredTransfersForRace(supabase, race, { notifyTeam
     // det er kørt (deferredTransferHealSweep). Kan låsen ikke læses, venter kun denne rytter.
     try {
       if (await isHeldByTrainNowRace(supabase, rider.id)) continue;
-    } catch (err) {
+    } catch (/** @type {any} */ err) {
       // best-effort pr. rytter: parkeringen står urørt, og oprydningen prøver igen og melder fejlen.
       console.error(`flushDeferredTransfersForRace: train-now lock could not be read (${rider.id}):`, err?.message || err);
       continue;

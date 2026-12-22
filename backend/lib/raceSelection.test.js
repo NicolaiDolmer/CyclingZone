@@ -1,7 +1,8 @@
 // backend/lib/raceSelection.test.js
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateSelection, buildRiderRows, getSelectionContext, saveSelection, prepareSelectionChange, saveSelectionBulk, classifyBulkSelectionConflicts, seasonAllowsSelectionWrites, loadRaceSeasonStatus } from "./raceSelection.js";
+import { validateSelection, buildRiderRows, getSelectionContext, unlockLeavingRiders, saveSelection, prepareSelectionChange, saveSelectionBulk, classifyBulkSelectionConflicts, seasonAllowsSelectionWrites, loadRaceSeasonStatus } from "./raceSelection.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 const TEST_NOW_6959 = new Date("2026-10-23T00:00:00Z"); // #6959: injiceret ur (hard rule 16)
 
@@ -1243,12 +1244,27 @@ test("#9499 udtagelse: er den solgte, låste rytter skadet, kan han tages ud, me
 });
 
 test("#9499 udtagelse: skærmen låser ikke den rytter, der må tages ud, og svaret får ingen nye felter", async () => {
-  const load = (state) => getSelectionContext({ supabase: makeSelectionSupabase(state), race: LEAVING_RACE, teamId: "t1", now: TEST_NOW_6959 });
+  const load = async (state) => {
+    const supabase = makeSelectionSupabase(state);
+    const ctx = await getSelectionContext({ supabase, race: LEAVING_RACE, teamId: "t1", now: TEST_NOW_6959 });
+    await unlockLeavingRiders({ supabase, race: LEAVING_RACE, ctx });
+    return ctx;
+  };
   const sold = await load(leavingState({ sold: true }));
   assert.deepEqual(sold.trainNowLock.riderIds, []);
   assert.deepEqual(sold.riders.filter((r) => r.trainNowLocked || r.outgoing).map((r) => [r.id, r.trainNowLocked, r.outgoing]), [["locked", false, true]]);
+  const released = await load(leavingState({ released: "tour" }));
+  assert.deepEqual([released.trainNowLock.riderIds, released.riders.some((r) => r.trainNowLocked)], [[], false]);
   const normal = await load(leavingState());
   assert.deepEqual(normal.trainNowLock.riderIds, ["locked"]);
   assert.deepEqual(Object.keys(sold), Object.keys(normal));
-  assert.equal(Object.keys(sold).includes("leavingLockedIds"), false);
+});
+
+test("#9499 udtagelse: begge skærme, der viser udtagelsen, løfter låsen for en rytter på vej væk", () => {
+  const source = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8");
+  for (const reader of ["getSelectionContext", "getSelectionContextsForRaces"]) {
+    const calls = [...source.matchAll(new RegExp(`await ${reader}\\(.*\\n(.*)`, "g"))];
+    assert.ok(calls.length > 0, reader);
+    for (const [, next] of calls) assert.match(next, /unlockLeavingRiders\(/, reader);
+  }
 });
