@@ -1683,7 +1683,7 @@
       "climbCategory": "category {cat}",
       "sprintPoints": "{count, plural, one {{count} point} other {{count} points}}",
       "komPoints": "{count, plural, one {{count} mountain point} other {{count} mountain points}}",
-      "bonusSeconds": "{count, plural, one {{count} second} other {{count} seconds}}"
+      "bonusSeconds": "{count, plural, one {{count} bonus second} other {{count} bonus seconds}}"
     },
     "classification": {
       "gc": "Overall (GC)",
