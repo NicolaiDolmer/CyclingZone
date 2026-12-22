@@ -208,6 +208,7 @@
     "board_mandate_sign_conflict": "This board plan can't be signed right now",
     "board_mandate_adjustment_budget_exceeded": "You've used more adjustments than your board allows this year",
     "board_bonus_credit_failed": "Could not credit the bonus. The offer was not changed, please try again.",
+    "board_bonus_offer_season_ended": "This offer belongs to a season that has ended. It can no longer be accepted.",
     "dna_requires_identity_basis": "Your club identity isn't ready yet. Try again in a moment.",
     "dna_already_chosen": "Your club DNA is already set and can't be changed yet",
     "invalid_asking_price": "The asking price must be a positive whole number",

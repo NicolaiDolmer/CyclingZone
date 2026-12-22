@@ -208,6 +208,7 @@
     "board_mandate_sign_conflict": "Dit bestuursplan kan nu niet worden getekend",
     "board_mandate_adjustment_budget_exceeded": "Je hebt dit jaar meer aanpassingen gebruikt dan je bestuur toestaat",
     "board_bonus_credit_failed": "De bonus kon niet worden bijgeschreven. De aanbieding is niet gewijzigd, probeer het opnieuw.",
+    "board_bonus_offer_season_ended": "Deze aanbieding hoort bij een seizoen dat is afgelopen. Ze kan niet meer worden geaccepteerd.",
     "dna_requires_identity_basis": "De identiteit van je club is nog niet klaar. Probeer het over een moment opnieuw.",
     "dna_already_chosen": "De DNA van je club is al ingesteld en kan nog niet worden gewijzigd",
     "invalid_asking_price": "De vraagprijs moet een positief geheel getal zijn",

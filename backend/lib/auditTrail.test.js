@@ -489,6 +489,8 @@ const IDEMPOTENT_LITERAL_SOURCE_PATHS = new Set([
   // har plads. Deler idempotency_key (youth_auction_winner:<id>) med akademi-
   // vinder-debiten → højst én af de to stier betaler, og cron-retries no-op'er.
   "auctionFinalization.finalizeYouthAuctionRecord.seniorFallback",
+  // #9702: dobbelt accept af samme bonustilbud må aldrig udbetale to gange.
+  "api.board.bonusOffer.accept",
 ]);
 
 const CALLSITE_FILES = [
@@ -498,7 +500,9 @@ const CALLSITE_FILES = [
   // #4009: POST /riders/:id/academy-release added a 4th callsite (academy-fire
   // buyout fee — same reason_code/RELEASE_BUYOUT as senior release, distinct
   // source_path "api.academy.release").
-  { rel: "../routes/api.js", expectedCalls: 4 },
+  // #9702: bonustilbuddets kreditering flyttede til boardBonusOfferAccept.js (4 -> 3).
+  { rel: "../routes/api.js", expectedCalls: 3 },
+  { rel: "./boardBonusOfferAccept.js", expectedCalls: 1 },
   { rel: "./transferExecution.js", expectedCalls: 4 },
   // #9618: squad_auto_sale_atomic bogfører salget i SQL. Audit testes i auctionNoFall9390.pglite.
   { rel: "./squadEnforcement.js", expectedCalls: 2 },

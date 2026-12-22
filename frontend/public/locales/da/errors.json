@@ -208,6 +208,7 @@
     "board_mandate_sign_conflict": "Denne bestyrelsesplan kan ikke underskrives lige nu",
     "board_mandate_adjustment_budget_exceeded": "Du har brugt flere justeringer end bestyrelsen tillader i år",
     "board_bonus_credit_failed": "Bonussen kunne ikke krediteres. Tilbuddet er ikke ændret, prøv igen.",
+    "board_bonus_offer_season_ended": "Tilbuddet hører til en sæson, der er slut. Det kan ikke længere accepteres.",
     "dna_requires_identity_basis": "Dit holds identitet er ikke klar endnu. Prøv igen om lidt.",
     "dna_already_chosen": "Klub-DNA er allerede valgt og kan ikke skiftes (drift kommer i senere slice)",
     "invalid_asking_price": "Prisen skal være et positivt heltal",

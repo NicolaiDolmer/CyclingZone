@@ -208,6 +208,7 @@
     "board_mandate_sign_conflict": "Este plan de la directiva no se puede firmar ahora mismo",
     "board_mandate_adjustment_budget_exceeded": "Has usado más ajustes de los que tu directiva permite este año",
     "board_bonus_credit_failed": "No se pudo abonar la bonificación. La oferta no se ha modificado, inténtalo de nuevo.",
+    "board_bonus_offer_season_ended": "Esta oferta pertenece a una temporada que ya ha terminado. Ya no se puede aceptar.",
     "dna_requires_identity_basis": "La identidad de tu club aún no está lista. Inténtalo de nuevo en un momento.",
     "dna_already_chosen": "El ADN de tu club ya está fijado y todavía no se puede cambiar",
     "invalid_asking_price": "El precio pedido debe ser un número entero positivo",
