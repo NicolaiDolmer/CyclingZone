@@ -195,6 +195,21 @@ klokkeslæt der ikke er sandt bryder doktrinen om at spilleren kan stole på det
 `seasonTransitionBoundary.js` - **ikke** `transfer_windows.closes_at`, som blev målt til at
 være død data 21/8 og derfor aldrig ville have fyret.
 
+**Auktioner hen over sæsonskiftet (#8875, bag den slukkede kontakt `auctions_cross_season_8875`):**
+når kontakten er tændt, må en auktion slutte efter skiftet. Undtaget er kun ryttere, der stopper
+karrieren ved skiftet (40+ og ryttere med karrierestop meldt ud). Deres auktion skal være færdig før
+skiftet, og et sent bud forlænger den ikke forbi det (`auctionSeasonChange8875.ts`).
+- **Pause:** fra skiftets start til den nye sæson er åben kan ingen byde, sætte autobud eller starte
+  en auktion, og intet afregnes. Databasen afviser det selv (`auctions_paused_8875()`). En auktion,
+  der løb ud i pausen, slutter 10 minutter efter åbningen. De andre beholder deres sluttid.
+- **Penge:** bud ført ved skiftets start gælder, og sælgeren får pengene. Lønnen trækkes ved skiftet
+  uden nødlån, så saldoen kan gå under nul med den almindelige rente. Holdet kan købe igen, når
+  saldoen er over nul (ejer 22/12). Hold, der mangler penge, får besked før skiftet.
+- **Kontrakt:** en rytter, hvis kontrakt udløber ved skiftet, følger auktionen. Køberen får en ny
+  kontrakt. Bliver han ikke solgt, er han kontraktfri og får ingen løn i den nye sæson.
+- **Siderne** får pausen fra `GET /api/auctions/window` (`season_change`) og grænsen fra
+  `GET /api/riders/:id/retirement-status` (`auction_must_end_before`). Slukket kontakt: felterne mangler.
+
 **Finalisering i skiftevinduet (#5847):** en allerede startet auktion kan alligevel
 blive finaliseret efter den gamle sæson er afsluttet og før den nye er aktiv.
 `auctionFinalization.js` beregner da en *ny* erhvervelseskontrakt fra den tidligste
