@@ -50,6 +50,8 @@ CREATE TABLE race_results (
 );
 `;
 const sqlFile = (name) => sanitizeForPglite(readFileSync(new URL(`../../database/${name}`, import.meta.url), "utf8"));
+// Brug hele #9615-migrationen: sanitizeForPglite fjerner ellers GRANT og REVOKE.
+const atomicMigration = readFileSync(new URL("../../database/2026-12-21-9615-stage-atomic-resume.sql", import.meta.url), "utf8");
 const STAGE_RESULT_RPC = "2026-10-05-6185-race-results-breakaway-dropped.sql";
 const TIMELINES = "2026-08-17-2410-race-stage-timelines.sql";
 const MIGRATION_8737 = "2026-12-20-8737-rider-track.sql";
@@ -87,6 +89,7 @@ before(async () => {
   await db.exec(BASE_DDL);
   await db.exec(sqlFile(STAGE_RESULT_RPC));
   await db.exec(sqlFile(TIMELINES));
+  await db.exec(atomicMigration);
 });
 after(async () => { if (db) await db.close(); });
 
@@ -241,10 +244,10 @@ function makeClient({ failRunsWrite = false } = {}) {
           return { data: null, error: pgError(e) };
         }
       }
-      if (name !== "apply_stage_result") return { data: null, error: null };
+      if (!["apply_stage_result", "apply_stage_result_with_finalize_9615"].includes(name)) return { data: null, error: null };
       try {
         const { rows } = await db.query(
-          "SELECT apply_stage_result($1::uuid, $2::integer, $3::integer, $4::integer, $5::jsonb) AS res",
+          `SELECT ${ident(name)}($1::uuid, $2::integer, $3::integer, $4::integer, $5::jsonb) AS res`,
           [args.p_race_id, args.p_stage_index, args.p_stage_number, args.p_total_stages, JSON.stringify(args.p_result_rows)],
         );
         return { data: rows[0].res, error: null };
@@ -259,14 +262,18 @@ function makeClient({ failRunsWrite = false } = {}) {
  * Én etape gennem den rigtige motor v4. `failRunsWrite` lader berigelsen fejle: efter at resultatet er gemt og
  * markeret, men før tidslinje og spor skrives.
  */
-async function runStage(stageIndex, { failRunsWrite = false } = {}) {
+async function runStage(stageIndex, { failRunsWrite = false, crashAfterCommit = false } = {}) {
   const { rows: [race] } = await db.query("SELECT id, season_id, name, race_type, race_class, stages, squad, stages_completed, status FROM races WHERE id = $1", [RACE]);
   return simulateStageByIndex({
     supabase: makeClient({ failRunsWrite }),
     race,
     stageIndex,
     now: NOW,
-    applyStageResult: applyStageResultAtomic,
+    applyStageResult: async (client, args) => {
+      const result = await applyStageResultAtomic(client, args);
+      if (crashAfterCommit && result.lockWon) throw new Error("afbrudt efter commit");
+      return result;
+    },
     ensureSeasonStandings: async () => {},
     updateStandings: async () => {},
     refreshYouthStandings: async () => {},
@@ -377,4 +384,100 @@ test("#8737 PGlite: kolonnen mangler (før migrationen) og kontakten er tændt: 
   const timelines = await savedTimelines();
   assert.deepEqual(timelines.map((t) => t.events), base.timelines.map((t) => t.events));
   assert.deepEqual(await savedResults(), base.results);
+});
+
+// #9615: kill lige efter COMMIT, før raceRunner kan udføre sin næste skrivning.
+// En ny klient genlæser løbet. Både resultater og film sammenlignes med uafbrudt kørsel.
+
+const atomicKey = "race_stage_atomic_resume_9615";
+const checkpoint = async () => (await db.query(
+  "SELECT stages_completed, finalize_state, finalize_updated_at FROM races WHERE id = $1", [RACE],
+)).rows[0];
+const resultIds = async () => (await db.query(
+  "SELECT id, points_earned, prize_money FROM race_results WHERE race_id = $1 ORDER BY id", [RACE],
+)).rows;
+
+for (const index of [1, 2]) {
+  for (const enabled of [false, true]) {
+    test(`#9615 etape ${index + 1}, atomisk genstart ${enabled ? "til" : "fra"}: afbrudt efter resultat`, async () => {
+      await setFlag("on");
+      await runAll();
+      const reference = await savedTimelines();
+      const results = await savedResults();
+      await seed({ flag: "on" });
+      await db.query("INSERT INTO app_config (key, value) VALUES ($1, $2::jsonb)", [atomicKey, JSON.stringify(enabled ? "on" : "off")]);
+      for (let i = 0; i < index; i++) await runStage(i);
+      await assert.rejects(() => runStage(index, { crashAfterCommit: true }), /afbrudt efter commit/u);
+      const state = await checkpoint();
+      assert.equal(state.stages_completed, index + 1);
+      const saved = await resultIds();
+      assert.ok((await savedResults()).some((row) => row.stage_number === index + 1));
+      assert.equal((await savedTimelines()).length, index);
+      if (enabled) {
+        assert.deepEqual(state.finalize_state?.done, ["write"]);
+        assert.equal(state.finalize_state.stage_number, index + 1);
+        assert.equal(state.finalize_state.stage_index, index);
+        assert.equal(state.finalize_state.final, index === 2);
+        assert.ok(state.finalize_updated_at);
+      } else {
+        assert.equal(state.finalize_state, null);
+      }
+      await runStage(index);
+      assert.deepEqual(await resultIds(), saved, "ingen omskrivning af resultater eller præmiefelter");
+      assert.equal((await checkpoint()).finalize_state, null);
+      for (let i = index + 1; i < 3; i++) await runStage(i);
+      assert.deepEqual(await savedResults(), results);
+      // Den gamle vej reproducerer hullet. Med markøren skal ALLE etaper være identiske.
+      assert.deepEqual(await savedTimelines(), enabled ? reference : reference.filter((r) => r.stage_number !== index + 1));
+      if (enabled) {
+        const ids = await resultIds();
+        await assert.rejects(() => runStage(index), /re-simulation blocked/u);
+        assert.deepEqual(await resultIds(), ids);
+        assert.deepEqual(await savedTimelines(), reference);
+      }
+    });
+  }
+}
+
+// Prober den samme RPC som afviklingen. Også ved en sen fejl SKAL tælleren og
+// samtlige rækker rulles tilbage, så en ny afvikling kan vinde præcis én gang.
+test("#9615: kun ejeren af skrivelåsen ændrer markøren, og et hold bevares", async () => {
+  const write = () => applyStageResultAtomic(makeClient(), {
+    raceId: RACE, stageIndex: 0, stageNumber: 1, totalStages: 3, atomicResume: true,
+    resultRows: [{ stage_number: 1, rider_id: ENTRANTS[0].rider_id, team_id: TEAMS[0], result_type: "stage", rank: 1 }],
+  });
+  const held = { condition_recovery_hold: { stage_number: 1 } };
+  await db.query("UPDATE races SET finalize_state = $1::jsonb WHERE id = $2", [JSON.stringify(held), RACE]);
+  await assert.rejects(write, { message: /Stage checkpoint unavailable/u });
+  assert.deepEqual(await checkpoint(), { stages_completed: 0, finalize_state: held, finalize_updated_at: null });
+  assert.deepEqual(await savedResults(), []);
+  await db.query("UPDATE races SET finalize_state = NULL WHERE id = $1", [RACE]);
+  assert.deepEqual(await write(), { lockWon: true, rowsImported: 1 });
+  const committed = await checkpoint();
+  assert.deepEqual(committed.finalize_state.done, ["write"]);
+  assert.deepEqual(await write(), { lockWon: false, rowsImported: 0 });
+  assert.deepEqual(await checkpoint(), committed);
+  assert.equal((await savedResults()).length, 1);
+  await assert.rejects(() => applyStageResultAtomic(makeClient(), {
+    raceId: RACE, stageIndex: 1, stageNumber: 2, totalStages: 3, atomicResume: true,
+    resultRows: [{ stage_number: 2, rider_id: ENTRANTS[0].rider_id, team_id: TEAMS[0], result_type: "stage", rank: 1 }],
+  }), { message: /Stage checkpoint unavailable/u });
+  assert.deepEqual(await checkpoint(), committed);
+  assert.equal((await savedResults()).length, 1);
+});
+
+test("#9615: slukket ved installation, geninstallation bevarer valg, kun service har adgang", async () => {
+  await db.exec(atomicMigration);
+  const read = async () => (await db.query("SELECT value FROM app_config WHERE key = $1", [atomicKey])).rows[0].value;
+  assert.equal(await read(), "off");
+  await db.query("UPDATE app_config SET value = $1::jsonb WHERE key = $2", [JSON.stringify("on"), atomicKey]);
+  await db.exec(atomicMigration);
+  assert.equal(await read(), "on");
+  for (const role of ["anon", "authenticated", "service_role"]) {
+    const { rows } = await db.query(
+      "SELECT has_function_privilege($1::name, 'public.apply_stage_result_with_finalize_9615(uuid,integer,integer,integer,jsonb)', 'EXECUTE') AS allowed",
+      [role],
+    );
+    assert.equal(rows[0].allowed, role === "service_role");
+  }
 });

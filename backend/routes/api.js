@@ -1034,11 +1034,11 @@ async function requireAuth(req, res, next) {
   // 14/8, alle fra normal onboarding-timing). .maybeSingle() giver data=null
   // uden fejl når rækken ikke findes endnu — req.team er null i begge
   // tilfælde, så nedstrøms opførsel er uændret.
-  const { data: team, error: teamError, status: teamStatus } = await supabase
-    .from("teams")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  // #7659: bound the entire PostgREST read including SDK retries. A timeout
+  // follows the existing 503 path. Never treat it as logout or a missing team.
+  const teamQuery = supabase.from("teams").select("*").eq("user_id", user.id);
+  if (req.method === "GET") teamQuery.abortSignal(AbortSignal.timeout(8_000));
+  const { data: team, error: teamError, status: teamStatus } = await teamQuery.maybeSingle();
 
   // #7917: en fejlet læsning er ikke "intet hold". Uden tjekket blev req.team null,
   // og ruterne svarede 400 "No team found" under et databasenedbrud. Kun warn, samme

@@ -15,6 +15,12 @@ import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
 
 export const RACE_FINALIZE_RESUMABLE_FLAG_KEY = "race_finalize_resumable_enabled";
 
+export const ATOMIC_STAGE_RESUME_KEY = "race_stage_atomic_resume_9615";
+
+export async function isAtomicStageResumeEnabled(supabase: unknown): Promise<boolean> {
+  return evaluateFlagStage(await readFlagStage(supabase, ATOMIC_STAGE_RESUME_KEY), { engineWrite: true });
+}
+
 type FlagOptions = NonNullable<Parameters<typeof evaluateFlagStage>[1]> & Record<string, unknown>;
 
 export async function isRaceFinalizeResumableEnabled(supabase: unknown, opts: FlagOptions = {}): Promise<boolean> {
