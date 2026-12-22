@@ -17,7 +17,7 @@
 
 ## Senest leveret
 - **22/12** · slukket: #9740 `9af9b820c` gradvis aldring · #9722 `441dca34c` træning kl. 24. · 7.684: #9749 `19f2a89a7` bonustilbud skjult under skiftet · #9745 `899ca4187` sidste sæsons bonus væk.
-- **22/12** · 7.683: #9721 `80384d279` kalender S7 kender grupperne · #9717 `81d8a3e19` søgbart land · #9747 `fe64e1439` generalprøve. · 7.682: #9714 `fac6b6148` · #9716 `70da8ebf8` · #9712 `68f162047` · #9741 `317307b96` · #9482 `ae024a6f8` (#8681 åben).
+- **22/12** · 7.683: #9721 `80384d279` kalender S7 kender grupperne · #9717 `81d8a3e19` søgbart land · #9747 `fe64e1439` generalprøve. · 7.682: #9714, #9716, #9712, #9741, #9482 (#8681 åben).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
