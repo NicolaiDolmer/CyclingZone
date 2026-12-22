@@ -9,7 +9,7 @@ Prøven kører hele skiftet på en engangskopi af produktionen i GitHubs maskine
 Actions → **Season cutover rehearsal** → Run workflow på `main`.
 
 - `case`: én prøve ad gangen (tabellen nedenfor).
-- `refs`: grene eller fulde SHA'er, der flettes oven på main i maskinen. Deres migrationer køres kun på kopien. En fork kan ikke bruges.
+- `refs`: grene eller fulde SHA'er, der flettes oven på main i maskinen. Deres migrationer køres kun på kopien. En fork kan ikke bruges. Har to grene ændret den samme prøvefil, beholdes den første, for prøvefiler køres ikke her. Enhver anden konflikt stopper kørslen.
 
 | Prøve | Hvad den viser |
 |---|---|

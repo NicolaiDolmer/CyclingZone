@@ -198,3 +198,39 @@ test('the leak proof reads what the log was given, and an empty log proves nothi
   assert.equal(countPlanted(''), 1);
   for (const value of ['PLANTET-9302 Falsk Rytter', '9302feed-0000-4000-8000-00000009302a', '987654321', 'hemmeligt ord']) assert.ok(countPlanted(`${line}${value}`) > 0, value);
 });
+
+test('two branches that changed the same test file can be rehearsed together, two that changed the same code cannot', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'merge-refs-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = path.join(root, 'source');
+  const git = (...args) => {
+    const { status, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.hooksPath=', ...args], { encoding: 'utf8' });
+    assert.equal(status, 0, stderr);
+  };
+  git('init', '-q', '-b', 'main', source);
+  const commit = (files) => {
+    for (const [name, text] of Object.entries(files)) writeFileSync(path.join(source, name), text);
+    git('-C', source, 'add', '.');
+    git('-C', source, 'commit', '-qm', 'x');
+  };
+  commit({ 'a.test.js': 'main', 'a.js': 'main' });
+  const branches = {
+    one: { 'a.test.js': 'one', 'one.js': '1' },
+    two: { 'a.test.js': 'two', 'two.js': '2' },
+    three: { 'a.js': 'three' },
+    four: { 'a.js': 'four', 'a.test.js': 'four' },
+  };
+  for (const [name, files] of Object.entries(branches)) {
+    git('-C', source, 'checkout', '-q', '-b', name, 'main');
+    commit(files);
+    git('-C', source, 'update-ref', `refs/remotes/origin/${name}`, 'HEAD');
+  }
+  git('-C', source, 'checkout', '-q', 'main');
+  const merge = (refs, target) => spawnSync(process.execPath, [path.join(HERE, 'outer/merge-refs.mjs'), source, path.join(root, target)], { encoding: 'utf8', env: { ...process.env, REFS: refs } });
+  const both = merge('one two', 'both');
+  assert.equal(both.status, 0, both.stderr);
+  assert.deepEqual(['a.test.js', 'one.js', 'two.js'].map((name) => readFileSync(path.join(root, 'both', name), 'utf8')), ['one', '1', '2']);
+  const code = merge('one three four', 'code');
+  assert.equal(code.status, 1);
+  assert.match(code.stderr, /git merge failed/);
+});
