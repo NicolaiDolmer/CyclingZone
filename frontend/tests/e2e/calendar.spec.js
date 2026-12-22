@@ -86,11 +86,11 @@ test("#2756: pulje-vælgeren viser en anden divisions/gruppes fulde program (sco
   // fordi den ligger inden for divisionens density-loft (#4386: D3 = 3 —
   // celle-dækningen nedenfor) og derfor altid er direkte synlig i cellen,
   // uafhængigt af overflowet.
-  await poolSelect.selectOption({ label: "Division 3 — A" });
+  await poolSelect.selectOption({ label: "Division 3 A" });
   await expect(page.getByRole("link", { name: /Coppa Bernocchi/ }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Giro Veneto/ })).toHaveCount(0);
 
-  await poolSelect.selectOption({ label: "Division 3 — B" });
+  await poolSelect.selectOption({ label: "Division 3 B" });
   await expect(page.getByRole("link", { name: /Giro Veneto/ }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /Coppa Bernocchi/ })).toHaveCount(0);
 });
@@ -99,7 +99,7 @@ test("#2756: '+N more' folder dagens fulde program ud i stedet for tavs afkortni
   await gotoCalendar(page);
   await page.getByRole("tab", { name: "Divisioner" }).click();
   await page.getByLabel("Division", { exact: true }).selectOption({ label: "Division 3" });
-  await page.getByLabel("Pulje", { exact: true }).selectOption({ label: "Division 3 — A" });
+  await page.getByLabel("Pulje", { exact: true }).selectOption({ label: "Division 3 A" });
 
   // Dagcellen sorterer alfabetisk (ingen klokkeslæt seedet) og loftes til
   // DIVISIONENS density (#4386: D3 = 3, calendarTierDensity.ts), ikke et fast

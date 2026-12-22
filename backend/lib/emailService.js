@@ -207,6 +207,9 @@ export async function sendLoopEmail({
   failureCollector = null,
   now = new Date(),
   stage: stageOverride = undefined,
+  // #8681: { validThrough: "YYYY-MM-DD", subject, html, text } — en version uden dato, som
+  // et gensend bruger efter validThrough (dansk tid). Udeladt = uændret adfærd.
+  retryFallback = null,
 } = {}) {
   if (!supabase?.from) throw new Error("sendLoopEmail: supabase required");
   if (!userId || !type || !dedupeKey || !to) {
@@ -266,7 +269,7 @@ export async function sendLoopEmail({
         // key, validation) would just fail again identically, so there's
         // nothing to retry and no payload to keep around.
         next_attempt_at: retryable ? new Date(now.getTime() + nextEmailAttemptDelayMs(1)).toISOString() : null,
-        retry_payload: retryable ? { to, subject, html, text, unsubscribeUrl } : null,
+        retry_payload: retryable ? { to, subject, html, text, unsubscribeUrl, ...(retryFallback ? { fallback: retryFallback } : {}) } : null,
       },
     });
     if (logErr) console.error(`[emailService] failed-log insert error for ${dedupeKey}:`, logErr.message);

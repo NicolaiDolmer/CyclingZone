@@ -31,6 +31,7 @@ import {
 import { WRAP } from "../components/ui/dataTableStyles.js";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { legacyShownMap } from "../lib/tableColumnChoice.ts";
+import { divisionLabel } from "../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 import {
   WIN_COLS,
   OPTIONAL_COLS,
@@ -499,7 +500,7 @@ export default function RiderRankingsPage() {
         onChange: e => changePool(e.target.value),
         options: [
           { value: ALL_POOLS_VALUE, label: t("rankings.poolFilterAll") },
-          ...tierPools.map(p => ({ value: String(p.id), label: p.label })),
+          ...tierPools.map(p => ({ value: String(p.id), label: divisionLabel(p.label) })),
         ],
       }] : []),
       {
