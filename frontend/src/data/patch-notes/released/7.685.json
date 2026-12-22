@@ -1,4 +1,6 @@
 {
+  "version": "7.685",
+  "date": "2026-12-22",
   "changes": [
     {
       "category": "fixed",
@@ -13,7 +15,9 @@
         "title": "Beskederne i hjørnet lukker nu hver til sin tid",
         "body": "En ny besked holder ikke længere de gamle fast på skærmen."
       },
-      "refs": [9701]
+      "refs": [
+        9701
+      ]
     }
   ]
 }
