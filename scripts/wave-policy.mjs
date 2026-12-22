@@ -767,10 +767,15 @@ export function branchHasWorktree(dir, branch) {
 // and `hasWorktree(branch)` (false = never started). Omitting either (the
 // default `{}`) preserves the pre-#5677 behaviour of every existing caller
 // unchanged: every active track still holds every one of its files.
+// `pendingHolds: false` (22/12): a queued track that no lane has taken yet
+// holds nothing against a merge. An old worktree from an earlier wave made
+// hasWorktree() call such a track "started", and #9714 was skipped for it.
 export function findOwnershipConflicts(wave, files, release = {}) {
   if (!Array.isArray(files)) throw Error('PR file list is not an array; merge blocked');
-  const { mergedBranches, hasWorktree } = release;
+  const { mergedBranches, hasWorktree, pendingHolds = true } = release;
+  const queued = new Set(pendingHolds ? [] : wave.pendingTracks || []);
   const owned = activeTracks(wave)
+    .filter(t => !queued.has(t))
     .filter(t => !mergedBranches?.has(t?.branch))
     .filter(t => !hasWorktree || hasWorktree(t?.branch))
     .flatMap(t => t.ownership.map(raw => ({ issue: t.issue, raw, own: ownershipPrefix(raw) })));
@@ -840,6 +845,7 @@ function mergeReleaseInfo(dir, repo, io) {
   return {
     mergedBranches: io.readMergedBranches ? safe(() => io.readMergedBranches(repo), undefined) : undefined,
     hasWorktree: io.hasWorktree ? branch => safe(() => io.hasWorktree(dir, branch), true) : undefined,
+    pendingHolds: false,
   };
 }
 

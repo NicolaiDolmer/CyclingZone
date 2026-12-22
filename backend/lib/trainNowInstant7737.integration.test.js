@@ -2,10 +2,11 @@
 // a stamp the migrated function behaves as the frozen 2026-10-10-6439 definition, on a replay of
 // the same calls against both. With a stamp a rider may fill his race days out of order and
 // closes his date exactly once. Concurrency is in trainNowInstant7737.pg17.test.js.
-import { test, before, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { closePgliteAfterTest } from "./testdb/closePgliteAfterTest.ts";
 
 const file = (name) => readFile(new URL(`../../database/${name}`, import.meta.url), "utf8");
 const MIGRATION = "2026-11-09-7737-train-now-instant.sql";
@@ -15,7 +16,7 @@ const DATE = "2026-11-09", DAYS = [41, 42, 43, 44, 45];
 const AT = (minute) => `2026-11-09T06:${String(minute).padStart(2, "0")}:00Z`;
 
 async function newDb({ migrated = true } = {}) {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(await readFile(new URL("./__fixtures__/trainingHeldSchema.sql", import.meta.url), "utf8"));
   for (const name of ["2026-09-29-5928-training-condition-date.sql", "2026-09-29-5928-training-condition-partial.sql", "2026-09-29-5928-training-condition-recovery.sql", "2026-09-29-5928-training-condition-initialization.sql"]) await db.exec(await file(name));
   await db.exec("ALTER TABLE race_results ADD COLUMN rider_id uuid; ALTER TABLE training_day_runs ADD COLUMN id uuid DEFAULT gen_random_uuid(); ALTER TABLE app_config ADD COLUMN description text");
@@ -61,10 +62,7 @@ async function dump(db) {
   return out;
 }
 
-let dbs = [];
-const fresh = async (opts) => { const db = await newDb(opts); dbs.push(db); return db; };
-before(() => { dbs = []; });
-after(async () => { for (const db of dbs) await db.close(); });
+const fresh = async (opts) => { const db = await newDb(opts); return db; };
 
 test("different instant slots reject stale development and retry from the committed snapshot", async () => {
   const db = await fresh();

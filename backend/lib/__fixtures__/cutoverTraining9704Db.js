@@ -60,7 +60,8 @@ export async function buildDatabase(db, { migrated = true, midnightFrom = FINAL,
     CREATE TABLE training_plans(team_id uuid, rider_id uuid, season_id uuid, focus text, intensity text, PRIMARY KEY(team_id,rider_id,season_id));
     -- The rank rollover (#9302) has its own tests; here it only has to exist.
     CREATE FUNCTION apply_global_rank_season_rollover(uuid) RETURNS text LANGUAGE sql AS $$ SELECT 'applied' $$;`);
-  await apply('2026-12-08-9302-season-cutover.sql', '2026-12-08-9302-season-resume.sql', '2026-12-18-9435-training-midnight-from.sql');
+  await apply('2026-12-08-9302-season-cutover.sql', '2026-12-08-9302-season-resume.sql', '2026-12-18-9435-training-midnight-from.sql',
+    '2026-12-22-9588-midnight-safe-read.sql');
   if (migrated) await applyCutoverTraining(db);
   await db.exec(`INSERT INTO seasons VALUES('${S6}',6,'active','2026-11-30',NULL),('${S7}',7,'upcoming','${SUNDAY}',NULL);
     INSERT INTO app_config(key,value) VALUES('training_condition_activation_date','"${activation}"'),('season_fatigue_reset_enabled','"on"') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value;

@@ -28,6 +28,7 @@ import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal
 import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { getSquadLimits } from "../lib/dashboardSquadStats.js";
+import { CLUB_RIDER_CAP } from "../lib/squadCaps.ts"; // #9366
 import { formatNumber } from "../lib/intl";
 import MoveSquadDialog from "../components/MoveSquadDialog.tsx"; // #5748
 import LeavingAfterRaceBadge, { ReleasePendingLine } from "../components/rider/LeavingAfterRaceBadge.tsx"; // #8153
@@ -57,7 +58,7 @@ import SquadPhoneLine from "../components/team/SquadPhoneLine.tsx"; // #9447
 import { bestRoleRanks } from "../components/team/bestRoleRank.ts"; // #9447
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
 import { fetchLeadingSeats } from "../data/leadingSeats.ts"; // #9492
-import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
+import { activeSquadAction, averageAge, clubRiderCount, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
@@ -1397,6 +1398,7 @@ export function TeamPage() {
   // ungdomsrytterne i tabellens gruppefilter og ind-/udgående i dens visningsvælger.
   const seniorCount  = currentRiders.filter(countsTowardCap).length;
   const squadCap     = getSquadLimits(team?.division).max;
+  const clubCount    = clubRiderCount(riders); // #9366
 
   if (loading) return (
     <PageLoader />
@@ -1444,6 +1446,7 @@ export function TeamPage() {
         subtitle={[
           team?.manager_name && t("page.managerLabel", { name: team.manager_name }),
           team?.division && t("manager.division", { n: team.division }),
+          team && t("page.clubCount", { count: clubCount, cap: CLUB_RIDER_CAP }),
         ].filter(Boolean).join(" · ") || undefined}
       />
       {/* #2183: egne ryttere på auktion skal stadig kunne ses uden at gå til

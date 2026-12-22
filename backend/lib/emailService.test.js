@@ -311,6 +311,28 @@ test("stage=on: a retryable Resend failure (5xx) logs status failed, queues a re
   }
 });
 
+test("#8681: a retryable failure stores the no-date fallback with the retry payload", async () => {
+  const oldKey = process.env.RESEND_API_KEY;
+  const oldSecret = process.env.EMAIL_UNSUB_SECRET;
+  process.env.RESEND_API_KEY = "re_test_key";
+  process.env.EMAIL_UNSUB_SECRET = "test-secret";
+  try {
+    const supabase = makeSupabase();
+    const resendFactory = () => ({
+      emails: { send: async () => ({ data: null, error: { message: "internal error", statusCode: 500 } }) },
+    });
+    const retryFallback = { validThrough: "2026-12-17", subject: "S", html: "<p>x</p>", text: "x" };
+    await sendLoopEmail({
+      supabase, ...baseArgs, readStage: stageReader("on"), resendFactory,
+      captureExceptionFn: () => {}, now: new Date("2026-12-17T12:00:00Z"), retryFallback,
+    });
+    assert.deepEqual(supabase.emailLogInserts[0].retry_payload.fallback, retryFallback);
+  } finally {
+    process.env.RESEND_API_KEY = oldKey;
+    process.env.EMAIL_UNSUB_SECRET = oldSecret;
+  }
+});
+
 test("classifyEmailFailure — failure matrix mirrors discordWebhookDelivery.js's classifyWebhookFailure (#3600)", () => {
   assert.deepEqual(classifyEmailFailure(429), { kind: "retryable", reason: "rate-limited" });
   assert.deepEqual(classifyEmailFailure(500), { kind: "retryable", reason: "resend-5xx" });

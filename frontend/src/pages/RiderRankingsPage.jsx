@@ -31,6 +31,7 @@ import {
 import { WRAP } from "../components/ui/dataTableStyles.js";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { legacyShownMap } from "../lib/tableColumnChoice.ts";
+import { divisionLabel } from "../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 import {
   WIN_COLS,
   OPTIONAL_COLS,
@@ -87,10 +88,22 @@ const OWNER_FILTERS = [
   { key: "free",    labelKey: "rankings.ownerFree" },
 ];
 
-function rankingColumnLabels(label) {
+// #9495: på telefon må en overskrift ikke falde sammen til et bogstav pr. linje.
+// Sejre i alt og helt korte ord får altid plads til hele ordet. Længere ord må
+// stadig deles, ellers skubber tre lange kolonner den sidste ud over skærmen.
+const WHOLE_WORD_MAX = 6;
+/** @param {string} label @param {boolean} whole */
+function phoneHeaderWrap(label, whole) {
+  return whole || label.split(/\s+/).every(word => word.length <= WHOLE_WORD_MAX)
+    ? "hyphens-none wrap-normal"
+    : "hyphens-auto wrap-anywhere";
+}
+
+/** @param {string} label @param {boolean} [whole] */
+function rankingColumnLabels(label, whole = false) {
   return {
     header: label,
-    mobileHeader: <span className="hyphens-auto wrap-anywhere">{label}</span>,
+    mobileHeader: <span className={phoneHeaderWrap(label, whole)}>{label}</span>,
     mobileLabel: label,
   };
 }
@@ -403,7 +416,7 @@ export default function RiderRankingsPage() {
     // Sejre i alt — til højre for kategorierne (#925).
     {
       key: "total_wins",
-      ...rankingColumnLabels(t("rankings.colTotalWins")),
+      ...rankingColumnLabels(t("rankings.colTotalWins"), true),
       numeric: true,
       sortKey: "total_wins",
       render: (rider) => <StatCell value={rider.total_wins} active={sortKey === "total_wins"} hot={hotNumber} />,
@@ -441,7 +454,7 @@ export default function RiderRankingsPage() {
       if (!WIN_VIEW_KEYS.includes(col.key) || !("mobileLabel" in col) || typeof col.mobileLabel !== "string") return col;
       // #9065: DataTable lægger selv sorteringsknappen (med aria-sort på th) om
       // overskriften, så her er kun teksten; en egen knap ville give knap i knap.
-      const header = <span className="text-end hyphens-auto wrap-anywhere">{col.mobileLabel}</span>;
+      const header = <span className={`text-end ${phoneHeaderWrap(col.mobileLabel, col.key === "total_wins")}`}>{col.mobileLabel}</span>;
       return { ...col, tight: isMobile, header, mobileHeader: header };
     })
     : columns;
@@ -499,7 +512,7 @@ export default function RiderRankingsPage() {
         onChange: e => changePool(e.target.value),
         options: [
           { value: ALL_POOLS_VALUE, label: t("rankings.poolFilterAll") },
-          ...tierPools.map(p => ({ value: String(p.id), label: p.label })),
+          ...tierPools.map(p => ({ value: String(p.id), label: divisionLabel(p.label) })),
         ],
       }] : []),
       {

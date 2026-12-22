@@ -50,6 +50,7 @@ import { resolveGoalOwnerArchetypeKey } from "./boardMembers.js";
 import { generateBoardMemberNames } from "./boardMandateNames.js";
 import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
 import { buildBoardRoomPayload } from "./boardRoom.js";
+import { alignSignedBonusGoals, loadPlanBonusGoals } from "./boardBonusGoal.js";
 import { isMandateSeasonEnded } from "./boardMandateEngine.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
@@ -603,6 +604,16 @@ export async function signMandate(supabase, {
     }
   }
 
+  // #9702 · Et bonusmål, der er accepteret før årsmødet, venter på 1-årsplanen og
+  // tæller i bestyrelsens dom. Det lægges på mandatet her, så spilleren også kan
+  // se det. Bonusmålet er ikke til forhandling og kommer derfor på efter
+  // justeringer og anmodning.
+  const signedGoals = preserveExternalGoals({
+    rebuiltGoals: goalsAfterRequest,
+    previousGoals: await loadPlanBonusGoals({ supabase, teamId, seasonNumber: mandate.season_number }),
+    seasonNumber: mandate.season_number,
+  });
+
   // A7 vision-slot (§4.4): accept opretter milepælen + lukker slottet,
   // decline lukker kun slottet. Regenereret deterministisk — se modul-
   // headerens fortolkning 2.
@@ -670,7 +681,7 @@ export async function signMandate(supabase, {
     .update({
       status: "active",
       focus: finalFocus,
-      goals: goalsAfterRequest,
+      goals: signedGoals,
       adjustments_used: adjustmentsUsed,
       request_used: Boolean(request?.type),
       signed_at: nowIso,
@@ -759,7 +770,7 @@ export async function signMandate(supabase, {
       satisfaction_after: confidenceNow,
       satisfaction_delta: 0,
       goals_met: 0,
-      goals_total: goalsAfterRequest.length,
+      goals_total: signedGoals.length,
       reason_category: signedVia === "auto_accept" ? "mandate.auto_signed" : "mandate.signed",
     });
     // "kvittering for alt" (spec §2): en manglende kvittering er en RIGTIG
@@ -787,10 +798,11 @@ export async function signMandate(supabase, {
     seasonId: mandate.season_id ?? null,
     seasonNumber: mandate.season_number,
     focus: finalFocus,
-    goals: goalsAfterRequest,
+    goals: signedGoals,
     team,
     signedVia,
   });
+  await alignSignedBonusGoals({ supabase, teamId, mandateId, seasonNumber: mandate.season_number });
 
   const payload = await buildBoardRoomPayload({ supabase, teamId });
   return { ...payload, request_outcome: requestOutcome, vision_slot_outcome: visionSlotOutcome };

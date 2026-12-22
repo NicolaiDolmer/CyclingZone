@@ -215,6 +215,8 @@ function SwapOfferButton({ rider, myTeamId }) {
           <div className="flex items-center gap-2">
             <label className="text-cz-3 text-xs shrink-0">{t("swapOffer.cashLabel")}</label>
             <AmountInput value={cash} onValueChange={(v, meta) => { setCash(v ?? 0); setCashValid(meta.isValid); }}
+              allowNegative
+              inputMode="text" /* #9413: iPhones taltastatur har intet minustegn */
               wrapperClassName="flex-1"
               className="w-full min-h-[44px] bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base sm:text-sm focus:outline-hidden focus:border-cz-accent" />
           </div>

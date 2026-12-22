@@ -90,6 +90,7 @@ import { readSeasonWrapDismissed, writeSeasonWrapDismissed } from "../lib/season
 import ComebackGuideCard from "../components/ComebackGuideCard.tsx";
 import SeasonSignupCard from "../components/SeasonSignupCard"; // [epic #4592 del 3] #452
 import { computeDashboardGoldCta } from "../lib/dashboardGoldCta.js";
+import { divisionLabel } from "../lib/divisionLabel.ts";
 import { buildRiderRankingLink } from "../lib/riderRankingDivisionLink";
 import {
   Card, AlertTriangleIcon, XIcon, ArrowDownIcon, ChevronRightIcon, DiscordIcon,
@@ -1325,11 +1326,11 @@ export default function DashboardPage() {
         <Section data-dashboard-card="divStandings">
           <SectionHeader
             // #2182 — når egen tier har flere puljer, vises puljens rigtige label
-            // ("Division 3 — B", samme label-kilde som StandingsPage's
+            // ("Division 3 B", samme label-kilde som StandingsPage's
             // league_divisions-query) i stedet for det generiske tier-tal, så
             // titlen matcher hvad modulet faktisk viser (egen pulje, ikke hele tieren).
             title={hasPoolSubtabs && ownPoolRow
-              ? t("dashboard:cards.standings.titlePool", { label: ownPoolRow.label })
+              ? t("dashboard:cards.standings.titlePool", { label: divisionLabel(ownPoolRow.label) })
               : t("dashboard:cards.standings.title", { division: team?.division })}
             action={<SectionAction as={Link} to={standingsLink}>{t("dashboard:cards.standings.linkAll")}</SectionAction>}
           />

@@ -118,7 +118,7 @@ test("#7137 compares all three win counts and restores the overview", async ({ p
   await expectReadableChoices(4);
   const selectedLabels = await titleBar.locator("label > span[title]").allInnerTexts();
   expect(selectedLabels.map(label => label.replace(/\s+/g, " "))).toEqual([
-    "Overblik", "Division 2", "Division 2 — A", "Manager-ejede",
+    "Overblik", "Division 2", "Division 2 A", "Manager-ejede",
   ]);
 });
 
