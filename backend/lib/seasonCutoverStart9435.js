@@ -7,6 +7,7 @@ import { SEASON_TRANSITION_PLANNED_AT_KEY, TRANSITION_FALLBACK_HOUR_COPENHAGEN }
 import { assessFinalTrainingDateSettlement, assessSeasonEndBlockers, countPendingRaceResults, loadFinalTrainingDate } from './seasonTransitionReadiness.js';
 import { fetchAllRows } from './supabasePagination.js';
 import { loadTrainingDateTeams } from './trainingDateReadiness.js';
+import { loadTrainingCutoverState } from './trainingCutoverState9704.ts';
 
 export const CUTOVER_NOT_DUE = 'season_cutover_not_due';
 export const CUTOVER_TIME_INVALID = 'season_cutover_time_invalid';
@@ -79,12 +80,16 @@ async function countOpenEarlierTrainingDates(supabase, seasonId, finalDate) {
 
 /**
  * Everything that must be closed before the first write. Read-only.
+ * #9704 (owner 22/12): training is not on the list. Players train when they want, and the
+ * dates still open settle after the opening. Only until the database can do that (the
+ * migration has not been applied yet) does open training hold the cutover back as before.
  * @returns {Promise<Array<{reason: string, code: string, detail: string}>>}
  */
 export async function listSeasonCutoverBlockers({ supabase, fromSeason, now }) {
   const finalDate = await loadFinalTrainingDate({ supabase, seasonId: fromSeason.id });
   const seasonRaces = await fetchAllRows(() =>
     supabase.from('races').select('id').eq('season_id', fromSeason.id).order('id'));
+  const waitsForTraining = finalDate && await loadTrainingCutoverState(supabase) === null;
   const [escrows, races, results, transfers, auctions, releases, earlierDates, finalTraining] = await Promise.all([
     countHeldSaleEscrowsForForce(supabase),
     assessSeasonEndBlockers({ supabase, seasonId: fromSeason.id }),
@@ -92,8 +97,8 @@ export async function listSeasonCutoverBlockers({ supabase, fromSeason, now }) {
     countRows(supabase.from('riders').select('id', { count: 'exact', head: true }).not('pending_team_id', 'is', null)),
     countRows(supabase.from('auctions').select('id', { count: 'exact', head: true }).in('status', ['active', 'extended'])),
     countActivePendingReleases(supabase),
-    finalDate ? countOpenEarlierTrainingDates(supabase, fromSeason.id, finalDate) : 0,
-    finalDate ? assessFinalTrainingDateSettlement({ supabase, season: fromSeason, now, strictCutover: true }) : { blocked: false },
+    waitsForTraining ? countOpenEarlierTrainingDates(supabase, fromSeason.id, finalDate) : 0,
+    waitsForTraining ? assessFinalTrainingDateSettlement({ supabase, season: fromSeason, now, strictCutover: true }) : { blocked: false },
   ]);
   const blockers = [];
   const add = (blocking, reason, detail, code = 'season_end_incomplete') => {
