@@ -4,8 +4,8 @@
 // En testfil er beroert, naar den selv, eller noget den bygger paa, er aendret.
 // Kanterne i grafen er bevidst brede, saa vi hellere vaelger for mange end for faa:
 //   1. alle relative stier i en streng ("./x.js"), dvs. import, import(), new URL, readFile
-//   2. et rent filnavn i en streng, naar filen importerer med en beregnet sti, fx lib("x.js").
-//      Andre filer, der naevner et navn, laeser hoejst selve filen; det daekker punkt 3
+//   2. et rent filnavn i en streng, naar filen importerer med en beregnet sti, fx lib("x.js"),
+//      eller starter andre scripts som underproces (path.join(DIR, "x.js"))
 //   3. et aendret filnavn, der naevnes i en fil (fx en migration sat sammen af `${navn}`)
 //   4. vagter, der selv gennemsoeger mapper (readdir), ogsaa gennem hjaelpere i flere led,
 //      vaelges altid: enhver ny eller aendret fil kan ramme dem, uden at en sti naevner den
@@ -18,6 +18,7 @@ const RELATIVE_STRING_RE = /["'`](\.{1,2}\/[^"'`\s$]+)["'`]/g;
 const BARE_FILE_RE = /["'`]([\w.-]+\.(?:js|mjs|cjs|ts|mts|jsx|tsx))["'`]/g;
 // import(sti) eller import(`${base}/x`), dvs. ikke import("./x.js").
 const COMPUTED_IMPORT_RE = /\bimport\(\s*(?!["'\s)])(?!`[^`$]*`)/;
+const STARTS_PROCESS_RE = /\b(?:spawn|spawnSync|execFile|execFileSync|fork)\(|\bnew Worker\(/;
 const SCANS_DIRECTORIES_RE = /\breaddir(?:Sync)?\b/;
 const TEST_RE = /\.test\.(?:js|ts|mjs)$/;
 const SOURCE_RE = /\.(?:js|mjs|cjs|ts|mts|jsx|tsx)$/;
@@ -79,7 +80,7 @@ export function affectedSources(changedFiles, sources) {
         if (!ending || sources.has(target + ending) || changed.has(target + ending)) addEdge(target + ending, file);
       }
     }
-    if (COMPUTED_IMPORT_RE.test(text)) {
+    if (COMPUTED_IMPORT_RE.test(text) || STARTS_PROCESS_RE.test(text)) {
       for (const [, name] of text.matchAll(BARE_FILE_RE)) {
         for (const target of byBasename.get(name) ?? []) addEdge(target, file);
       }

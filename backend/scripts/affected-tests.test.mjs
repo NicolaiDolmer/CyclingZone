@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { affectedSources, needsFullRun, selectAffectedTests } from "./affected-tests.mjs";
@@ -14,6 +15,8 @@ const SOURCES = new Map([
   ["backend/lib/schema.test.js", "import { open } from './__fixtures__/schema.js';"],
   ["backend/lib/other.test.js", 'import { z } from "./other.js";'],
 ]);
+const findTest = (dir, name) =>
+  path.join(dir, readdirSync(dir, { recursive: true }).find((f) => path.basename(f) === name && !f.includes("node_modules")));
 const tests = (changed) => [...affectedSources(changed, SOURCES)].filter((f) => f.includes(".test.")).sort();
 
 test("follows imports backwards through several files", () => {
@@ -87,6 +90,9 @@ test("the real repo selects the guards and chains the review found missing", () 
   const picked = (changed) => selectAffectedTests(files, { repoRoot, changedFiles: [changed] }).files.map((f) => path.basename(f));
   assert.deepEqual(picked("backend/lib/dailyTrainingEngine.js"), names);
   assert.deepEqual(picked("database/2099-01-01-new.sql"), names.slice(0, 1));
+  const scorecard = findTest(path.join(repoRoot, "backend"), "scoutTravelScorecard.test.js");
+  const started = selectAffectedTests([scorecard], { repoRoot, changedFiles: ["backend/lib/scoutEngine.js"] });
+  assert.deepEqual(started.files, [scorecard], "scriptet startes som underproces");
 });
 
 test("no changes runs nothing and says so", () => {
