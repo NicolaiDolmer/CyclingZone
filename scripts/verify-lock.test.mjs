@@ -650,6 +650,26 @@ test("an expired waiter with a live PID cannot block admission with zero active 
   assert.equal(existsSync(file), false);
 });
 
+test("den lette plads er een ekstra plads, og kun med ledig hukommelse", { skip: !hasPwsh }, () => {
+  const slots = join(work, "lane-slots");
+  mkdirSync(slots, { recursive: true });
+  // Kommandoen svarer med mappen for det slot, den faktisk holder.
+  const laneOf = (freeGb, args = []) => {
+    const env = { ...baseEnv, CZ_VERIFY_TEST_FREE_GB: String(freeGb) };
+    const result = spawnSync("pwsh", ["-NoProfile", "-File", SCRIPT, "-SlotDir", slots, "-Timeout", "8", ...args, "--",
+      process.execPath, "-p", "require('path').basename(require('path').dirname(process.env.CZ_VERIFY_LOCK_HELD_SLOT))"], { env, encoding: "utf8" });
+    return { status: result.status, lane: result.stdout.trim().split(/\r?\n/).pop() };
+  };
+  assert.deepEqual(laneOf(8, ["-Light"]), { status: 0, lane: "lane-slots-light" });
+  assert.deepEqual(laneOf(5, ["-Light"]), { status: 0, lane: "lane-slots" }, "for lidt hukommelse: den almindelige koe");
+  assert.deepEqual(laneOf(8), { status: 0, lane: "lane-slots" });
+  // Kun een ad gangen: et levende slot i den lette mappe holder den naeste ude.
+  writeFileSync(join(work, "lane-slots-light", `slot-20260101T000000000-${process.pid}-aaaaaaaa.json`),
+    JSON.stringify({ pid: process.pid, acquiredAt: new Date().toISOString(), label: "holder", runtime: "claude" }));
+  assert.equal(laneOf(8, ["-Light"]).status, 75);
+  assert.deepEqual(laneOf(8), { status: 0, lane: "lane-slots" }, "de tunge pladser er uroerte");
+});
+
 test("status exposes waiting jobs and their admission reason", { skip: !hasPwsh }, () => {
   const slots = freshDir("status-waiting");
   const file = join(slots, `waiting-20990101T000000000-${process.pid}-live.json`);
@@ -722,14 +742,17 @@ for (const name of ["preflight-pr.ps1", "verify-local.ps1"]) {
       ].join("\n"));
       const inputs = name === "preflight-pr.ps1" ? ["-PrTitle", "A: title with spaces", "-PrBodyFile", "C:/body with spaces.md"] : [];
       const slots = join(fixture, "slots");
-      const result = launch(shell, ["-NoProfile", "-File", entry, ...inputs], { CZ_VERIFY_SLOT_DIR: slots });
+      // Preflight koerer paa den lette plads; hele suiter bliver i den tunge koe.
+      const lane = name === "preflight-pr.ps1" ? `${slots}-light` : slots;
+      const result = launch(shell, ["-NoProfile", "-File", entry, ...inputs], { CZ_VERIFY_SLOT_DIR: slots, CZ_VERIFY_TEST_FREE_GB: "8" });
       assert.equal(result.status, 23, result.stderr);
       const output = JSON.parse(result.stdout);
       assert.match(output.slot, /slot-.*\.json$/);
+      assert.equal(dirname(output.slot), lane);
       assert.equal(output.major, 7);
       assert.equal(output.title, inputs[1] ?? "");
       assert.equal(output.body, inputs[3] ?? "");
-      assert.deepEqual(slotFiles(slots), []);
+      assert.deepEqual(slotFiles(lane), []);
     });
   }
 }

@@ -53,6 +53,12 @@
 #   pwsh -File scripts/verify-lock.ps1 -Max 2 -Timeout 1800 -- node --test scripts/foo.test.mjs
 #   pwsh -File scripts/verify-lock.ps1 -- npm run build
 #   pwsh -File scripts/verify-lock.ps1 -Status          # hvem holder slottene
+#   pwsh -File scripts/verify-lock.ps1 -Status -Light   # samme for den lette plads
+#
+# Let plads (ejer 22/12): -Light eller CZ_VERIFY_LANE=light giver EEN ekstra plads
+# til preflight og lint foer push, saa de ikke venter bag hele suiter. Den har sin
+# egen mappe (<slot-mappe>-light) og bruges kun med mindst $LightMinFreeGb ledig
+# hukommelse; ellers gaar koerslen i den almindelige koe som foer.
 #
 # Exit-kode = kommandoens exit-kode. Timeout uden ledigt slot -> exit 75
 # (EX_TEMPFAIL: "proev igen", saa en caller kan skelne koe-timeout fra testfejl).
@@ -97,6 +103,8 @@ $Label = ""
 $Status = $false
 $Runtime = ""
 $Automatic = $false
+$Light = $env:CZ_VERIFY_LANE -ieq 'light'
+$LightMinFreeGb = 6
 $Worktree = [System.IO.Path]::GetFullPath($PWD.ProviderPath)
 $cmd = @()
 
@@ -137,6 +145,7 @@ while ($i -lt $argv.Count) {
   if ($a -ieq '-Label' -and ($i + 1) -lt $argv.Count) { $Label = [string]$argv[$i + 1]; $i += 2; continue }
   if ($a -ieq '-Runtime' -and ($i + 1) -lt $argv.Count) { $Runtime = [string]$argv[$i + 1]; $i += 2; continue }
   if ($a -ieq '-Automatic') { $Automatic = $true; $i++; continue }
+  if ($a -ieq '-Light') { $Light = $true; $i++; continue }
   if ($a -ieq '-Status') { $Status = $true; $i++; continue }
   # Alt andet = starten paa kommandoen (saa "-- " kan udelades).
   while ($i -lt $argv.Count) { $cmd += [string]$argv[$i]; $i++ }
@@ -168,6 +177,13 @@ $machineMax = if ($capacity.ContainsKey($machine)) { $capacity[$machine] } else 
 if ($machineMax -notin @(1, 2)) { Write-Fail 'verify-lock: machine capacity must be 1 or 2.'; exit 2 }
 $Max = [Math]::Min($Max, $machineMax)
 
+# Ledig hukommelse i GB; -1 = kan ikke maales, og saa bruges den lette plads ikke.
+function Get-FreeMemoryGb {
+  if ($env:CZ_VERIFY_TEST_FREE_GB) { return [double]::Parse($env:CZ_VERIFY_TEST_FREE_GB, [cultureinfo]::InvariantCulture) }
+  try { return (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory / 1MB } catch { return -1 }
+}
+if ($Light -and -not $Status -and (Get-FreeMemoryGb) -lt $LightMinFreeGb) { $Light = $false }
+
 # --- Slot-mappe --------------------------------------------------------------
 if (-not $SlotDir) {
   if ($env:CZ_VERIFY_SLOT_DIR) {
@@ -192,6 +208,7 @@ if (-not $SlotDir) {
     $SlotDir = Join-Path $root ".claude\run\verify-slots"
   }
 }
+if ($Light) { $SlotDir = $SlotDir.TrimEnd('\', '/') + '-light'; $Max = 1 }
 if (-not (Test-Path $SlotDir)) { New-Item -ItemType Directory -Path $SlotDir -Force | Out-Null }
 # Absolut sti, saa egne filer genkendes ens uanset hvordan stien blev skrevet.
 $SlotDir = (Resolve-Path -LiteralPath $SlotDir).ProviderPath
@@ -540,7 +557,8 @@ try {
         foreach ($slot in $live) { if ($slot.Own -and $slot.Name -ne $name) { Add-Pending $slot.FullName } }
         $ranked = @($live | Where-Object { -not ($_.Own -and $_.Name -ne $name) } | ForEach-Object { $_.Name })
         $rank = [array]::IndexOf($ranked,$name)
-        if ($inUse -lt $Max -and $eligible.Count -gt 0 -and $eligible[0].Name -eq $waitingName -and $rank -ge 0 -and $rank -lt $Max) {
+        $roomy = -not $Light -or $inUse -ge $Max -or (Get-FreeMemoryGb) -ge $LightMinFreeGb
+        if ($roomy -and $inUse -lt $Max -and $eligible.Count -gt 0 -and $eligible[0].Name -eq $waitingName -and $rank -ge 0 -and $rank -lt $Max) {
           $slotFile=$candidate; $candidate=$null
           # After admission this owner no longer belongs to the queue.
           if (-not (Remove-SlotFile $waitingFile 1)) { Add-Pending $waitingFile }
