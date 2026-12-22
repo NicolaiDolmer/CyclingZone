@@ -1,6 +1,5 @@
 // #8009: sidens kode hentes, når et internt link trykkes ned, får fokus eller
-// holdes under musen. jsdom bruges, fordi recovery-kontrakten afhænger af
-// DOM-standardens rækkefølge mellem capture- og almindelige lyttere på window.
+// holdes under musen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,7 +8,12 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 // @ts-expect-error jsdom har ingen typer installeret; kun testen bruger det.
 import { JSDOM } from "jsdom";
-import { findPreloadPage, installRouteCodePreload, shouldSkipPreload } from "./routeCodePreload.ts";
+import {
+  findPreloadPage,
+  installPreloadErrorShield,
+  installRouteCodePreload,
+  shouldSkipPreload,
+} from "./routeCodePreload.ts";
 import { installChunkReloadHandlers } from "./chunkErrors.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -89,6 +93,8 @@ test("en fejlet hentning på forhånd viser intet og udløser ingen genindlæsni
     preload: () => new Promise((_resolve, reject) => { fail = reject; }),
   });
   const scheduled: Array<() => unknown> = [];
+  // Samme rækkefølge som i appen: skjoldet først, derefter recovery-handlerne.
+  installPreloadErrorShield(win);
   (installChunkReloadHandlers as (options: Record<string, unknown>) => () => void)({
     target: win,
     release: "rel-preload",
@@ -131,4 +137,12 @@ test("App.jsx: hver forhåndshentet side er den samme som rutens, og ingen admin
     if (path !== "/login") assert.match(app.slice(at, at + 250), new RegExp(`\\b${page}\\b`), path);
   }
   assert.match(app, /installRouteCodePreload\(\{ routes: PRELOAD_ROUTES \}\)/);
+});
+
+test("skjoldet registreres ved import, før main.jsx installerer recovery-handlerne", () => {
+  const lib = readFileSync(join(__dirname, "routeCodePreload.ts"), "utf8");
+  assert.match(lib, /^if \(typeof window !== "undefined"\) installPreloadErrorShield\(window\);/m);
+  const main = readFileSync(join(__dirname, "..", "main.jsx"), "utf8");
+  assert.match(main, /^import App from "\.\/App\.jsx";/m);
+  assert.match(main, /^installChunkReloadHandlers\(/m);
 });

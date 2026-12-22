@@ -20,6 +20,30 @@ type InstallOptions = {
 
 const HOVER_DELAY_MS = 65;
 
+// Antal hentninger på forhånd, der er i gang lige nu.
+let pending = 0;
+
+// En hentning på forhånd må aldrig genindlæse siden. Vites helper melder enhver
+// fejlet import på `vite:preloadError`, som chunkErrors.js svarer på med et
+// reload. Lytteren stopper eventet, mens en hentning på forhånd er i gang.
+// Fejlen kastes stadig videre, og en rigtig navigation har sin egen recovery i
+// error-boundary'en.
+function holdBackRecovery(event: Event) {
+  if (pending > 0) event.stopImmediatePropagation();
+}
+
+/**
+ * Skal registreres FØR installChunkReloadHandlers: browseren kalder lyttere på
+ * window i den rækkefølge, de blev registreret (også på tværs af capture).
+ */
+export function installPreloadErrorShield(target: EventTarget) {
+  target.addEventListener("vite:preloadError", holdBackRecovery);
+}
+
+// Ved import, ikke i en effect: App.jsx's imports evalueres, før main.jsx
+// registrerer recovery-handlerne.
+if (typeof window !== "undefined") installPreloadErrorShield(window);
+
 /** Databesparelse, langsom forbindelse eller offline: hent ikke noget på forhånd. */
 export function shouldSkipPreload(network: NetworkState | undefined): boolean {
   if (network?.onLine === false) return true;
@@ -54,7 +78,6 @@ export function installRouteCodePreload({
 }: InstallOptions): () => void {
   const doc = target.document;
   const requested = new Set<PreloadablePage>();
-  let pending = 0;
   let hovered: HTMLAnchorElement | null = null;
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -101,20 +124,10 @@ export function installRouteCodePreload({
     if (hovered && !hovered.contains(event.relatedTarget as Node | null)) cancelHover();
   };
 
-  // En hentning på forhånd må aldrig genindlæse siden. Vites helper melder enhver
-  // fejlet import på `vite:preloadError`, som chunkErrors.js svarer på med et
-  // reload. Capture-lytteren kører først og stopper eventet, mens en hentning på
-  // forhånd er i gang. Fejlen kastes stadig videre, og en rigtig navigation har
-  // sin egen recovery i error-boundary'en.
-  const onPreloadError = (event: Event) => {
-    if (pending > 0) event.stopImmediatePropagation();
-  };
-
   doc.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
   doc.addEventListener("focusin", onFocusIn, { passive: true });
   doc.addEventListener("pointerover", onPointerOver, { passive: true });
   doc.addEventListener("pointerout", onPointerOut, { passive: true });
-  target.addEventListener("vite:preloadError", onPreloadError, { capture: true });
 
   return () => {
     cancelHover();
@@ -122,6 +135,5 @@ export function installRouteCodePreload({
     doc.removeEventListener("focusin", onFocusIn);
     doc.removeEventListener("pointerover", onPointerOver);
     doc.removeEventListener("pointerout", onPointerOut);
-    target.removeEventListener("vite:preloadError", onPreloadError, { capture: true });
   };
 }
