@@ -388,6 +388,7 @@ export function youthRiderTypeGoals({ raceRows = [], profilesByPoolRaceId = new 
   /** @type {Record<string, number>} */
   const counts = Object.fromEntries(RIDER_TYPES.map((t) => [t, 0]));
   for (const row of raceRows) {
+    /** @type {Set<string|null>} */
     const goals = new Set((profilesByPoolRaceId.get(row.pool_race_id) ?? []).map(riderTypeGoalOfStage));
     if (row.race_type === "stage_race") goals.add("allround");
     for (const t of goals) if (t) counts[t] += 1;
