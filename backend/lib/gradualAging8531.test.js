@@ -11,6 +11,7 @@ import {
 import { BUYER, RACER, S6, S7, TEAM, createWorld, dateOf, id } from "./__fixtures__/trainingRaceSlot9248World.js";
 import { DEFAULT_VALUATION_MODEL_ID, loadValuationModelById } from "./riderValuationModelSelect.js";
 import { refreshChangedRiderValues } from "./riderValueRefresh.js";
+import { loadDevelopmentReceiptHistory } from "./riderDevelopmentReceipt.js";
 
 const DATES = agingDates({ seasonNumber: 7, seasonStartDate: "2026-12-27" });
 const CHANGE = new Date("2026-12-26T16:00:00Z");
@@ -362,6 +363,21 @@ test("#8531 the rider page shows what has happened and nothing about what is com
       assert.equal((await rows(db, "SELECT has_table_privilege($1,$2,'SELECT') AS ok", [role, table]))[0].ok, false);
     }
   }
+});
+
+test("#8531 the rider page: training saved after the fall is the date's level, training saved before it is not", async (t) => {
+  const page = async ({ db, supabase }) => {
+    const [row] = (await withAgingFalls(supabase, RACER, await loadDevelopmentReceiptHistory(supabase, RACER)))
+      .filter((entry) => entry.snapshot_date === DATES[0]);
+    assert.equal(row.abilities.climbing, (await abilitiesOf(db, RACER)).climbing, "the page shows the rider's real level");
+    return row;
+  };
+  const late = await page(await trainAroundFall(t, { fallFirst: true }));
+  assert.equal(late.abilities.climbing, 50, "fell to 49, then late training won the point back");
+  assert.deepEqual(late.falls, [{ ability: "climbing", from: 50, to: 49, season: 7 }], "the fall is still shown");
+  const early = await page(await trainAroundFall(t));
+  assert.equal(early.abilities.climbing, 50, "rose to 51, then fell");
+  assert.deepEqual(early.falls, [{ ability: "climbing", from: 51, to: 50, season: 7 }]);
 });
 
 test("#8531 a sale during the season keeps the plan; season 6 data is untouched by the daily run", async (t) => {

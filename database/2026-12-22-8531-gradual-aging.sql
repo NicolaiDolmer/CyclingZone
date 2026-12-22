@@ -69,8 +69,10 @@ CREATE TABLE IF NOT EXISTS public.rider_aging_falls (
   changes       jsonb       NOT NULL CHECK (jsonb_typeof(changes) = 'array'),
   -- Rytterens evner efter faldet, til udviklingskurven.
   abilities     jsonb       NOT NULL CHECK (jsonb_typeof(abilities) = 'object'),
-  -- Databasens eget ur: commit_training_date_tick spoerger, om faldet er nyt.
-  created_at    timestamptz NOT NULL DEFAULT now(),
+  -- Databasens eget ur: commit_training_date_tick spoerger, om faldet er nyt, og rytterens side, om
+  -- faldet eller traeningens billede er senest. Laeses efter laasene, saa det altid er senere end den
+  -- traening, faldet ventede paa.
+  created_at    timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (rider_id, season_id, fall_date)
 );
 COMMENT ON TABLE public.rider_aging_falls IS
@@ -191,7 +193,7 @@ BEGIN
     RETURNING 1
   ), receipts AS (
     INSERT INTO public.rider_aging_falls(rider_id,fall_date,season_id,season_number,changes,abilities,created_at)
-      SELECT d.rider_id,p_close_date,s.season_id,s.season_number,d.changes,f.abilities,now()
+      SELECT d.rider_id,p_close_date,s.season_id,s.season_number,d.changes,f.abilities,clock_timestamp()
       FROM per_rider d JOIN season s USING(rider_id) JOIN fallen f USING(rider_id)
     ON CONFLICT(rider_id,season_id,fall_date) DO UPDATE SET changes=rider_aging_falls.changes||EXCLUDED.changes,
       abilities=EXCLUDED.abilities,created_at=EXCLUDED.created_at

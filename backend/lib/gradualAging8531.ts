@@ -23,7 +23,7 @@ const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
 
 type Levels = Record<string, number>;
 export type AgingPoint = { ability: string; point_no: number; due_date: string; adds_wear: boolean };
-export type AgingFall = { fall_date: string; season_number: number; changes: { ability: string; from: number; to: number }[]; abilities: Levels };
+export type AgingFall = { fall_date: string; season_number: number; changes: { ability: string; from: number; to: number }[]; abilities: Levels; created_at: string };
 
 /** Kaster ved læsefejl: et skifte eller et fald må aldrig gætte på kontakten. */
 export async function isGradualAgingOn(supabase: any): Promise<boolean> {
@@ -182,12 +182,13 @@ export async function saveAbilityPatchOnObserved(supabase: any, { riderId, patch
 // ── Rytterens side ───────────────────────────────────────────────────────────
 
 /**
- * Lægger det skete fald på udviklingshistorikken: niveauet efter faldet er datoens slutniveau, og
- * `falls` siger hvilke evner der faldt. Uden kvitteringer er historikken uændret.
+ * Lægger det skete fald på udviklingshistorikken: det senest gemte niveau er datoens slutniveau, og
+ * `falls` siger hvilke evner der faldt. Afregnes datoens træning først efter faldet, er træningens
+ * billede det nyeste. Begge tidspunkter er databasens eget ur. Uden kvitteringer er historikken uændret.
  */
 export async function withAgingFalls(supabase: any, riderId: string, history: any[]): Promise<any[]> {
   // schema-columns-ok: database/2026-12-22-8531-gradual-aging.sql
-  const { data, error } = await supabase.from("rider_aging_falls").select("fall_date, season_number, changes, abilities")
+  const { data, error } = await supabase.from("rider_aging_falls").select("fall_date, season_number, changes, abilities, created_at")
     .eq("rider_id", riderId).order("fall_date", { ascending: false }).limit(200);
   if (error && !MISSING_TABLE.has(error.code)) throw error;
   if (!data?.length) return history;
@@ -196,7 +197,8 @@ export async function withAgingFalls(supabase: any, riderId: string, history: an
     const row = byDate.get(fall.fall_date);
     const falls = [...(row?.falls ?? []), ...fall.changes.map(({ ability, from, to }) => ({ ability, from, to, season: fall.season_number }))];
     // Skiftets eget billede (ny sæson, samme dato) er senere end faldet og beholder sine evner.
-    byDate.set(fall.fall_date, row && (row.season_number ?? 0) > fall.season_number ? { ...row, falls } : {
+    const keepsLevel = row && ((row.season_number ?? 0) > fall.season_number || Date.parse(row.created_at) > Date.parse(fall.created_at));
+    byDate.set(fall.fall_date, keepsLevel ? { ...row, falls } : {
       ...row, snapshot_date: fall.fall_date, season_number: fall.season_number, source: row?.source ?? "aging", falls,
       abilities: Object.fromEntries(VISIBLE_ABILITIES.map((key: string) => [key, fall.abilities[key]])),
     });

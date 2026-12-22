@@ -67,7 +67,7 @@ test("#8531 F5: prøvekørslen kan køre skiftets egen motor mod øjebliksbilled
     riders: [rider], rider_derived_abilities: [{ rider_id: "r1", ...levels, ability_caps: null }],
     teams: [{ id: "t1", is_ai: false, is_bank: false, is_frozen: false, is_test_account: false }],
     rider_development_log: [], app_config: [], rider_derived_ability_history: [],
-  }, { seasonNumber: 7, seasonLoadByRider: new Map() });
+  }, { seasonNumber: 7, seasonLoadByRider: new Map(), now: new Date("2026-12-26T16:00:00Z") });
   assert.equal(summary.developed, 1);
   const after = byRider.get("r1").p_log.abilities;
   assert.ok(VISIBLE_ABILITIES.some((key) => after[key] < 60), "hele sæsonens fald ses i prøvekørslen");
