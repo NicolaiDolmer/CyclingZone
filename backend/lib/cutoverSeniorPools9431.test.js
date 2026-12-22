@@ -13,11 +13,11 @@ import { loadIdentityCatalogFixture } from "../scripts/dev/lib/identityCatalogFi
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
 const { processSeasonEnd, SeasonOverflowPreflightError } = await import("./economyEngine.js");
-const { projectCutoverSeniorPools } = await import("./cutoverSeniorPools9431.js");
+const { poolIdsClosedByCutover, projectCutoverSeniorPools } = await import("./cutoverSeniorPools9431.ts");
 const { materializeTierCalendars } = await import("./tierCalendarMaterializer.js");
 const { reconcileAiTeamsForPool } = await import("./aiTeamGenerator.js");
 const { gatePlan } = await import("./seasonCalendarGate.js");
-const { detectSeniorPoolStructureViolations, resolveCalendarCutover, seasonUuid, postVerify } = await import("../scripts/buildSeasonCalendar.js");
+const { detectSeniorPoolStructureViolations, resolveCalendarCutover, sameCutoverPools, seasonUuid, postVerify } = await import("../scripts/buildSeasonCalendar.js");
 
 const S6 = seasonUuid(6);
 const S7 = seasonUuid(7);
@@ -302,13 +302,68 @@ copyTest("#9431 stop: manglende plads giver samme besked som sæsonskiftet", asy
   await assert.rejects(seasonEnd(client), /Season overflow capacity needs an owner decision/);
 });
 
-copyTest("#9431 stop: det værste udfald passer ikke, før stillingen er endelig; bagefter afgør den rigtige stilling", async ({ client, project }) => {
-  // D1 har 22 managere: fire oprykkere mere kan ikke være der, hvis ingen rykker ud.
+copyTest("#9431 B: en næsten fuld Division 1 passer, fordi de sikre nedrykkere giver plads", async ({ client, project }) => {
+  // 22 managere og 2 AI-hold: fire rykker ned, så mindst to af dem er managere. 22 + 4 - 2 = 24.
   await db.exec(`UPDATE teams SET is_ai = false, user_id = gen_random_uuid() WHERE id IN (
     SELECT id FROM teams WHERE league_division_id = 1 AND is_ai ORDER BY name LIMIT 5)`);
+  await db.exec(`UPDATE races SET status = 'scheduled' WHERE season_id = '${S6}'`);
+  const top = async () => (await project()).worstCase.find((/** @type {any} */ t) => t.tier === 1);
+  assert.deepEqual(await top(), { tier: 1, seats: 24, members: 22, arrivals: 4, certainDepartures: 2, worst: 24 });
+  // Beregningen skal holde i det rigtige skifte, også når stillingen vendes helt om.
+  await db.exec("UPDATE season_standings SET rank_in_division = 25 - rank_in_division, total_points = 200 - total_points");
+  assert.deepEqual((await top()).worst, 24);
+  await db.exec("UPDATE races SET status = 'completed'");
+  await seasonEnd(client);
+  const [{ n }] = await rows("SELECT count(*)::int AS n FROM teams WHERE league_division_id = 1 AND NOT is_ai");
+  assert.ok(n <= 24, `${n} managerhold i Division 1`);
+});
+
+copyTest("#9431 B: en række for et hold, der har forladt gruppen, tæller ikke som en sikker afgang", async ({ project }) => {
+  await db.exec(`UPDATE teams SET is_ai = false, user_id = gen_random_uuid() WHERE id IN (
+    SELECT id FROM teams WHERE league_division_id = 1 AND is_ai ORDER BY name LIMIT 5)`);
+  await db.exec(`UPDATE teams SET league_division_id = NULL WHERE id = (
+    SELECT id FROM teams WHERE league_division_id = 1 AND NOT is_ai ORDER BY name LIMIT 1)`);
+  await db.exec(`UPDATE races SET status = 'scheduled' WHERE season_id = '${S6}'`);
+  const top = (await project()).worstCase.find((/** @type {any} */ t) => t.tier === 1);
+  assert.deepEqual([top.members, top.certainDepartures, top.worst], [21, 1, 24]);
+});
+
+copyTest("#9431 B: et AI-hold uden række kan også tage en nedrykningsplads", async ({ project }) => {
+  // 22 managere og 2 AI-hold; det ene AI-hold er nyt og har ingen række endnu.
+  await db.exec(`UPDATE teams SET is_ai = false, user_id = gen_random_uuid() WHERE id IN (
+    SELECT id FROM teams WHERE league_division_id = 1 AND is_ai ORDER BY name LIMIT 5)`);
+  await db.exec(`DELETE FROM season_standings WHERE season_id = '${S6}' AND team_id = (
+    SELECT id FROM teams WHERE league_division_id = 1 AND is_ai ORDER BY name LIMIT 1)`);
+  await db.exec(`UPDATE races SET status = 'scheduled' WHERE season_id = '${S6}'`);
+  const top = (await project()).worstCase.find((/** @type {any} */ t) => t.tier === 1);
+  assert.deepEqual([top.members, top.certainDepartures, top.worst], [22, 2, 24]);
+});
+
+copyTest("#9431 admin-knappen springer over de samme grupper som sæsonskiftet lukker", async ({ client }) => {
+  assert.deepEqual((await poolIdsClosedByCutover({ supabase: client, seasonNumber: 7 })).map(Number), [EXTRA]);
+  await db.exec(`UPDATE seasons SET status = 'completed' WHERE id = '${S6}'`);
+  assert.deepEqual(await poolIdsClosedByCutover({ supabase: client, seasonNumber: 7 }), [], "skiftet er sket");
+  await db.exec(`UPDATE seasons SET status = 'upcoming' WHERE id = '${S6}'`);
+  await assert.rejects(poolIdsClosedByCutover({ supabase: client, seasonNumber: 7 }), stops("state_unreadable", /cutover cannot be projected/));
+  assert.deepEqual(await poolIdsClosedByCutover({ supabase: /** @type {any} */ ({ from: () => { throw new Error("må ikke læse"); } }), seasonNumber: 6 }), []);
+});
+
+test("#9431 sameCutoverPools: en gruppe, der er lukket eller kommet til siden tørkørslen, ses", () => {
+  const pools = (/** @type {number[]} */ retire, /** @type {number[]} */ remaining) => ({ retireIds: new Set(retire), remainingIds: new Set(remaining) });
+  assert.equal(sameCutoverPools(pools([100], [1, 2]), pools([100], [2, 1])), true);
+  assert.equal(sameCutoverPools(pools([100], [1, 2]), pools([100], [1])), false);
+  assert.equal(sameCutoverPools(pools([100], [1]), pools([100, 101], [1])), false);
+});
+
+copyTest("#9431 stop: det værste udfald passer ikke, før stillingen er endelig; bagefter afgør den rigtige stilling", async ({ client, project }) => {
+  // D2 har 22 og 21 managere. Fem D3-grupper kan sende ti hold op og D1 fire ned, men kun syv
+  // managerhold forlader D2 med sikkerhed: 43 + 14 - 7 = 50.
+  await db.exec(`UPDATE teams SET is_ai = false, user_id = gen_random_uuid() WHERE id IN (
+    SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY league_division_id ORDER BY name) AS n
+      FROM teams WHERE division = 2 AND is_ai) t WHERE n <= 8)`);
   assert.equal((await project()).standingsFinal, true, "alle løb er kørt: stillingen gælder");
   await db.exec(`UPDATE races SET status = 'scheduled' WHERE season_id = '${S6}' AND league_division_id = 11`);
-  await assert.rejects(project(), stops("uncertain_moves", /D1: 22 managers \+ 4 possible arrivals = 26, 24 seats \(2 certain departures not counted\)/));
+  await assert.rejects(project(), stops("uncertain_moves", /D2: \d+ managers \+ 14 possible arrivals - \d+ certain departures = \d+, 48 seats/));
   await assert.rejects(resolveCalendarCutover({ supabase: client, seasonNumber: 7 }), /Kør igen efter sidste etape/);
 });
 

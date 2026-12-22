@@ -20,30 +20,35 @@ import { poolHasCalendar } from "./divisionCalendarGenerator.js";
 import { evaluateFlagStage, readFlagStageStrict } from "./featureStage.js";
 import { readAll } from "./readAll.ts";
 import { SEASON_END_SKIP_MOVEMENT_FLAG_KEY } from "./seasonEndMovementFlag.js";
+import { SUNDAY_TRANSITION_FROM_SEASON } from "./seasonLookup.js";
 import { withSeniorSquadScope } from "./squads.js";
 import { isRealManagerRow } from "./tierCalendarMaterializer.js";
 
-/** @typedef {import("./economyEngine.js").PoolTree} PoolTree */
-/** @typedef {import("./economyEngine.js").SeniorPoolRow & { label?: string | null }} CutoverPool */
-/** @typedef {{ id: string, is_ai?: boolean, is_bank?: boolean, is_frozen?: boolean, is_test_account?: boolean, retired_at?: string | null, league_division_id: number | null }} CutoverTeam */
-/** @typedef {"state_unreadable" | "switch_blocked" | "foreign_extra_pool" | "uncertain_moves" | "pool_managers_change"} CutoverStopCode */
-/** @typedef {{ tier: number, seats: number, members: number, arrivals: number, worst: number, certainDepartures: number }} TierWorstCase */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PoolTree, SeniorPoolRow } from "./economyEngine.js";
 
-/**
- * @param {CutoverStopCode} code
- * @param {unknown} cause
- */
-function stop(code, cause) {
+export type CutoverPool = SeniorPoolRow & { label?: string | null };
+export type CutoverTeam = {
+  id: string; is_ai?: boolean; is_bank?: boolean; is_frozen?: boolean; is_test_account?: boolean;
+  retired_at?: string | null; league_division_id: number | null;
+};
+export type StandingRow = {
+  team_id: string; league_division_id: number; division: number; total_points?: number | null;
+  team?: { is_ai?: boolean } | null; [column: string]: unknown;
+};
+export type CutoverStopCode = "state_unreadable" | "switch_blocked" | "foreign_extra_pool" | "uncertain_moves" | "pool_managers_change";
+export type TierWorstCase = {
+  tier: number; seats: number; members: number; arrivals: number; worst: number; certainDepartures: number;
+};
+export type CutoverSource = "overflow" | "ordinary" | "consolidated" | "flag_off" | "movement_skipped";
+type PoolStats = { members: number; others: number; rows: number; managerRows: number; residentRows: number };
+
+function stop(code: CutoverStopCode, cause: unknown) {
   return Object.assign(new SeasonOverflowPreflightError(cause), { code });
 }
 
-/**
- * Kør en læsning; fejler den, er tilstanden ukendt, og beregningen stopper.
- * @template T
- * @param {() => Promise<T>} read
- * @returns {Promise<T>}
- */
-async function readOrStop(read) {
+/** Kør en læsning; fejler den, er tilstanden ukendt, og beregningen stopper. */
+async function readOrStop<T>(read: () => Promise<T>): Promise<T> {
   try {
     return await read();
   } catch (error) {
@@ -51,36 +56,45 @@ async function readOrStop(read) {
   }
 }
 
-/** @param {CutoverPool} pool */
-export const cutoverPoolName = (pool) => pool.label ?? `D${pool.tier} pool ${pool.pool_index}`;
+export const cutoverPoolName = (pool: CutoverPool): string => pool.label ?? `D${pool.tier} pool ${pool.pool_index}`;
 
 /**
  * Det værste udfald pr. division, mens stillingen endnu kan ændre sig: alle mulige op- og
- * nedrykkere ind, og ingen ud. `certainDepartures` er kun oplysning: så mange managerhold
- * forlader divisionen uanset resultaterne, fordi AI-holdene ikke kan fylde alle flyttepladser.
- *
- * @param {{ poolTree: PoolTree, teams: CutoverTeam[], standings: any[] }} input
- * @returns {TierWorstCase[]}
+ * nedrykkere ind, og kun de hold ud, der forlader divisionen uanset resultaterne
+ * (`certainDepartures`): når AI-holdene ikke kan fylde alle flyttepladser, må resten gå til
+ * managerhold. En række, hvis hold ikke længere står i gruppen, kan også fylde en flytteplads.
+ * Det kan et AI-hold uden række også, når stillingen genberegnes. Derfor tæller den største af
+ * de to grupper imod de sikre afgange.
  */
-export function worstCaseByTier({ poolTree, teams, standings }) {
+export function worstCaseByTier({ poolTree, teams, standings }: {
+  poolTree: PoolTree; teams: CutoverTeam[]; standings: StandingRow[];
+}): TierWorstCase[] {
   const pools = [...poolTree.byId.values()];
-  const stats = new Map(pools.map((pool) => [pool.id, { members: 0, rows: 0, managerRows: 0 }]));
+  const stats = new Map<number, PoolStats>(pools.map((pool) => [pool.id, { members: 0, others: 0, rows: 0, managerRows: 0, residentRows: 0 }]));
+  const managerPool = new Map<string, number>();
   for (const team of teams) {
-    const pool = team.league_division_id == null ? null : stats.get(team.league_division_id);
-    if (pool && !team.is_ai && !team.is_bank && team.retired_at == null) pool.members++;
+    const poolId = team.league_division_id;
+    const pool = poolId == null ? null : stats.get(poolId);
+    if (poolId == null || !pool || team.retired_at != null) continue;
+    if (team.is_ai || team.is_bank) {
+      pool.others++;
+    } else {
+      pool.members++;
+      managerPool.set(team.id, poolId);
+    }
   }
   for (const row of standings) {
     const pool = stats.get(row.league_division_id);
     if (!pool) continue;
     pool.rows++;
     if (!row.team?.is_ai) pool.managerRows++;
+    if (managerPool.get(row.team_id) === row.league_division_id) pool.residentRows++;
   }
-  /** @type {Map<number, TierWorstCase>} */
-  const byTier = new Map([...poolTree.poolsPerTier].map(([tier, count]) =>
+  const byTier = new Map<number, TierWorstCase>([...poolTree.poolsPerTier].map(([tier, count]) =>
     [tier, { tier, seats: count * POOL_TARGET_SIZE, members: 0, arrivals: 0, worst: 0, certainDepartures: 0 }]));
   for (const pool of pools) {
     const own = byTier.get(pool.tier);
-    const { members, rows, managerRows } = /** @type {{members: number, rows: number, managerRows: number}} */ (stats.get(pool.id));
+    const { members, others, rows, managerRows, residentRows } = stats.get(pool.id)!;
     const up = poolTree.parentOf(pool.id) == null ? 0 : PROMOTION_SLOTS;
     const down = poolTree.childrenOf(pool.id).length ? RELEGATION_SLOTS : 0;
     const managers = Math.max(members, managerRows);
@@ -89,13 +103,13 @@ export function worstCaseByTier({ poolTree, teams, standings }) {
     if (own) {
       own.members += members;
       const slots = rows > PROMOTION_SLOTS ? up + Math.min(down, rows - PROMOTION_SLOTS) : 0;
-      own.certainDepartures += Math.max(0, slots - (rows - managerRows));
+      own.certainDepartures += Math.max(0, slots - Math.max(rows - residentRows, others));
     }
     if (above) above.arrivals += Math.min(up, managers);
     if (below) below.arrivals += Math.min(down, managers);
   }
   return [...byTier.values()].sort((a, b) => a.tier - b.tier)
-    .map((tier) => ({ ...tier, worst: tier.members + tier.arrivals }));
+    .map((tier) => ({ ...tier, worst: tier.members + tier.arrivals - tier.certainDepartures }));
 }
 
 /**
@@ -110,41 +124,35 @@ export function worstCaseByTier({ poolTree, teams, standings }) {
  *
  * `destinations` er stillingen lige efter op- og nedrykningen; parkering af inaktive hold og
  * en eventuel styrke-fordeling inden for divisionen kommer bagefter i sæsonskiftet.
- *
- * @param {{ supabase: any, seasonId: string, seasonNumber: number }} input den AFGÅENDE sæson
+ * `seasonId` og `seasonNumber` er den AFGÅENDE sæson.
  */
-export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumber }) {
+export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumber }: {
+  supabase: SupabaseClient; seasonId: string; seasonNumber: number;
+}) {
   const overflowEnabled = await readOrStop(() => readSeasonOverflowFlag(supabase));
   const movementSkipped = evaluateFlagStage(await readOrStop(() =>
     readFlagStageStrict(supabase, SEASON_END_SKIP_MOVEMENT_FLAG_KEY)));
   const poolTree = await readOrStop(() => buildPoolTree(supabase, { includeSignupOverflow: overflowEnabled }));
-  /** @type {CutoverTeam[]} */
-  const teams = await readOrStop(() => readAll(() => supabase.from("teams")
-    .select("id, is_ai, is_bank, is_frozen, is_test_account, retired_at, league_division_id")));
+  const teams = await readOrStop(() => readAll<CutoverTeam>(() => supabase.from("teams")
+    .select<string, CutoverTeam>("id, is_ai, is_bank, is_frozen, is_test_account, retired_at, league_division_id")));
   // Løbene læses FØR stillingen: er de alle kørt, er den stilling vi læser bagefter også den sidste.
   // Uden et eneste løb ved vi ikke, om stillingen er endelig.
-  const races = await readOrStop(() => withSeniorSquadScope((senior) => readAll(() =>
+  const races = await readOrStop(() => withSeniorSquadScope((senior) => readAll<{ id: string; status: string }>(() =>
     senior(supabase.from("races").select("id, status")).eq("season_id", seasonId))));
-  const standingsFinal = races.length > 0 && races.every((/** @type {any} */ race) => race.status === "completed");
+  const standingsFinal = races.length > 0 && races.every((race) => race.status === "completed");
   // Samme orden som sæsonskiftet (flest point først, så id): rækkerne kommer i id-orden, og sort er
   // stabil. Uden point står rækken først, som i Postgres.
-  /** @type {any[]} */
-  const standings = await readOrStop(() => readAll(() => supabase.from("season_standings")
+  const standings = await readOrStop(() => readAll<StandingRow>(() => supabase.from("season_standings")
     .select("*, team:team_id(*)").eq("season_id", seasonId)));
   standings.sort((a, b) => ((b.total_points ?? Infinity) - (a.total_points ?? Infinity)) || 0);
   if (!standings.length) throw stop("state_unreadable", new Error("No season standings to project the cutover from"));
 
-  /** @type {CutoverPool[]} */
-  const pools = [...poolTree.byId.values()];
+  const pools: CutoverPool[] = [...poolTree.byId.values()];
   const extraPools = pools.filter((pool) => pool.overflow_season_id != null);
-  /** @type {"overflow" | "ordinary" | "consolidated" | "flag_off" | "movement_skipped"} */
-  let source = overflowEnabled ? "ordinary" : "flag_off";
-  /** @type {number[]} */
-  let closingIds = [];
-  /** @type {Array<{ teamId: string, toPoolId: number }>} */
-  let moves = [];
-  /** @type {TierWorstCase[]} */
-  let worstCase = [];
+  let source: CutoverSource = overflowEnabled ? "ordinary" : "flag_off";
+  let closingIds: number[] = [];
+  let moves: Array<{ teamId: string; toPoolId: number }> = [];
+  let worstCase: TierWorstCase[] = [];
 
   if (movementSkipped) {
     source = "movement_skipped";
@@ -171,8 +179,8 @@ export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumb
       worstCase = worstCaseByTier({ poolTree, teams, standings });
       const tight = worstCase.filter((tier) => tier.worst > tier.seats);
       if (tight.length) {
-        const detail = tight.map((t) => `D${t.tier}: ${t.members} managers + ${t.arrivals} possible arrivals = ${t.worst}, `
-          + `${t.seats} seats (${t.certainDepartures} certain departures not counted)`).join(" · ");
+        const detail = tight.map((t) => `D${t.tier}: ${t.members} managers + ${t.arrivals} possible arrivals - `
+          + `${t.certainDepartures} certain departures = ${t.worst}, ${t.seats} seats`).join(" · ");
         throw stop("uncertain_moves", new Error(`The worst possible result does not fit: ${detail}. Run again after the last stage`));
       }
     }
@@ -180,19 +188,16 @@ export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumb
     source = "consolidated";
   } else if (seasonNumber >= FIRST_PROMOTION_RELEGATION_SEASON) {
     moves = [...poolTree.poolsPerTier.keys()].flatMap((division) =>
-      planDivisionEndMoves(standings.filter((/** @type {any} */ row) => row.division === division), division, poolTree));
+      planDivisionEndMoves(standings.filter((row) => row.division === division), division, poolTree));
   }
 
   const closing = new Set(closingIds);
   const remaining = pools.filter((pool) => !closing.has(pool.id));
   const movedTo = new Map(moves.map((move) => [move.teamId, move.toPoolId]));
-  /** @type {Map<string, number>} */
-  const destinations = new Map();
-  /** @type {Map<number, number>} */
-  const managersNow = new Map();
-  /** @type {Map<number, number>} */
-  const managersAfter = new Map();
-  const add = (/** @type {Map<number, number>} */ counts, /** @type {number} */ id) => counts.set(id, (counts.get(id) ?? 0) + 1);
+  const destinations = new Map<string, number>();
+  const managersNow = new Map<number, number>();
+  const managersAfter = new Map<number, number>();
+  const add = (counts: Map<number, number>, id: number) => counts.set(id, (counts.get(id) ?? 0) + 1);
   for (const team of teams) {
     if (team.league_division_id == null || !poolTree.byId.has(team.league_division_id)) continue;
     const after = movedTo.get(team.id) ?? team.league_division_id;
@@ -223,4 +228,20 @@ export async function projectCutoverSeniorPools({ supabase, seasonId, seasonNumb
     closing: pools.filter((pool) => closing.has(pool.id)), remaining,
     retireIds: closing,
   };
+}
+
+/**
+ * Grupper, som en ny kalender for `seasonNumber` skal springe over, fordi skiftet lukker dem.
+ * Er den forrige sæson afsluttet, er skiftet sket, og grupperne er allerede lukket. Er den
+ * hverken aktiv eller afsluttet, er svaret ukendt, og der kastes.
+ */
+export async function poolIdsClosedByCutover({ supabase, seasonNumber }: {
+  supabase: SupabaseClient; seasonNumber: number;
+}): Promise<number[]> {
+  if (seasonNumber < SUNDAY_TRANSITION_FROM_SEASON) return [];
+  const { data, error } = await supabase.from("seasons").select("id, number, status").eq("number", seasonNumber - 1).maybeSingle();
+  if (error) throw stop("state_unreadable", error);
+  if (data?.status === "completed") return [];
+  if (data?.status !== "active") throw stop("state_unreadable", new Error(`Season ${seasonNumber - 1} is ${data?.status ?? "missing"}, so the cutover cannot be projected`));
+  return [...(await projectCutoverSeniorPools({ supabase, seasonId: data.id, seasonNumber: data.number })).retireIds];
 }

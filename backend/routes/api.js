@@ -322,7 +322,7 @@ import { buildYouthSquadsPayload, YOUTH_SQUAD_ROSTER_COLUMNS } from "../lib/yout
 import { buildTrainingScoreView, TRAINING_SCORE_VIEW } from "../lib/trainingScore.js";
 import { loadRacingTodayByRider } from "../lib/racingTodayLookup.js";
 import { computeRiderValueTrend } from "../lib/riderValueTrend.js";
-import { saveSelection, getSelectionContext, getSelectionContextsForRaces, prepareSelectionChange, saveSelectionBulk, classifyBulkSelectionConflicts, roleFor as selectionRoleFor, raceAllowsCoCaptain, ridersAtOpeningFatigue } from "../lib/raceSelection.js";
+import { saveSelection, getSelectionContext, getSelectionContextsForRaces, unlockLeavingRiders, prepareSelectionChange, saveSelectionBulk, classifyBulkSelectionConflicts, roleFor as selectionRoleFor, raceAllowsCoCaptain, ridersAtOpeningFatigue } from "../lib/raceSelection.js";
 import { pickAutoSelection } from "../lib/selectionAutoFill.js";
 import { validateStageRoleOverrides, getStageRolesContext, saveStageRoleOverrides } from "../lib/raceStageRolesApi.js";
 import { resolveWriteScope } from "../lib/stageRolesWriteScope.ts"; // #6095
@@ -649,6 +649,7 @@ import { terrainBucket, raceTerrainBucket } from "../lib/raceTerrain.js";
 import { loadTeamStrategy, bucketSuitabilities, diffAssignments } from "../lib/raceStrategy.js";
 import { pickLatestTeamRace, summarizeTeamRace, trimRecapRows, buildSeasonHistory, buildPrizeBreakdown, buildSponsorPayoutLine } from "../lib/myTeamLatestResult.js";
 import { buildTierMaterializationPlan, materializeTierCalendars } from "../lib/tierCalendarMaterializer.js";
+import { poolIdsClosedByCutover } from "../lib/cutoverSeniorPools9431.ts";
 import { isOnlineSince, onlineCutoffIso } from "../lib/presenceWindow.js"; // #5385
 import { SEASON_RACE_DAY_TARGET } from "../lib/calendarRaceDayTargets.js";
 import { fetchLatestGate as fetchLatestLevelCorrectionGate, getDryRunReport as getLevelCorrectionDryRunReport } from "../scripts/marketValueLevelCorrectionApply.js";
@@ -5093,6 +5094,7 @@ router.get("/races/:raceId/selection", requireAuth, async (req, res) => {
     // "ikke dit løb", og auto-udtagelsen kunne ikke ændres). Seniorløb: uændret.
     const eligible = teamInRaceSquadPool({ team: req.team, race });
     const ctx = await getSelectionContext({ supabase, race, teamId: req.team.id });
+    await unlockLeavingRiders({ supabase, race, ctx }); // #9499: låst rytter på vej væk må tages ud
 
     // #5301: har holdet trukket sig? PUT /selection har allerede gaten (409
     // selection_withdrawn, #4306) — men GET fortalte det ikke, så panelet viste en
@@ -5808,6 +5810,7 @@ router.get("/races/distribution", requireAuth, async (req, res) => {
     const columns = [];
     // #7801: alle kolonner i ét kald, saa trætheden lige nu ikke koster en række opslag pr. kolonne.
     const ctxByCol = await getSelectionContextsForRaces({ supabase, races: cols, teamId: req.team.id });
+    await Promise.all(cols.map((race, i) => unlockLeavingRiders({ supabase, race, ctx: ctxByCol[i] }))); // #9499
     for (const [colIndex, race] of cols.entries()) {
       const ctx = ctxByCol[colIndex];
       const profTypes = profTypesByRace.get(race.id) || [];
@@ -13117,7 +13120,10 @@ router.get("/admin/seasons/:id/generate-calendar/preview", requireAdmin, async (
         realCountByPool.set(tm.league_division_id, (realCountByPool.get(tm.league_division_id) || 0) + 1);
       }
     }
-    const poolsWithCounts = (pools || []).map((p) => ({ ...p, realManagerCount: realCountByPool.get(p.id) || 0 }));
+    // #9431: grupper, som sæsonskiftet lukker, får ingen løb. Samme regel som "Generér".
+    const closingPoolIds = new Set(await poolIdsClosedByCutover({ supabase, seasonNumber: Number(season.number) }));
+    const poolsWithCounts = (pools || []).filter((p) => !closingPoolIds.has(p.id))
+      .map((p) => ({ ...p, realManagerCount: realCountByPool.get(p.id) || 0 }));
     const labelByPool = new Map(poolsWithCounts.map((p) => [p.id, p.label ?? null]));
 
     // #5330: seniorkalenderens preview må kun se seniorkataloget (NULL/manglende
@@ -13202,6 +13208,8 @@ router.post("/admin/seasons/:id/generate-calendar", requireAdmin, adminWriteLimi
       // #4845/#5267: sæsonens fælles løbsdags-mål. Uden det skriver ejer-knappen den
       // naturlige (skæve) akse, altså en anden kalender end buildSeasonCalendar.js bygger.
       raceDayTarget: SEASON_RACE_DAY_TARGET[Number(season.number)] ?? null,
+      // #9431: grupper, som sæsonskiftet lukker, får ingen løb (en gruppe med løb kan ikke lukkes).
+      cutoverRetiredPoolIds: await poolIdsClosedByCutover({ supabase, seasonNumber: Number(season.number) }),
     });
 
     if (!dryRun) {
