@@ -43,7 +43,12 @@ function settlePreload(error: unknown) {
   pending -= 1;
   if (pending > 0) return;
   for (const event of held.splice(0)) {
-    if (!ownErrors.has(event.payload)) event.target?.dispatchEvent(event);
+    if (ownErrors.has(event.payload)) continue;
+    // Et NYT event: Chromium leverer ikke et stoppet event til de andre lyttere,
+    // når det sendes igen.
+    const { constructor: EventType } = event as unknown as { constructor: typeof Event };
+    const copy = new EventType(event.type, { cancelable: true });
+    event.target?.dispatchEvent(Object.assign(copy, { payload: event.payload }));
   }
 }
 

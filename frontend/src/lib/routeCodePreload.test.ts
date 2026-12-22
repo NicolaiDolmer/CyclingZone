@@ -134,12 +134,21 @@ test("en anden imports fejl under en hentning får stadig sin recovery bagefter"
   const { win, dom, fire } = setup('<a id="t" href="/team">x</a>', { preload: pendingPage.preload });
   const scheduled = installRecovery(win);
 
+  const seen: Array<Event & { payload?: unknown }> = [];
+  win.addEventListener("vite:preloadError", (event) => { seen.push(event); });
+
   fire("#t", "pointerdown");
-  preloadError(dom, new Error("en anden import"));
+  const other = new Error("en anden import");
+  const original = Object.assign(new dom.window.Event("vite:preloadError", { cancelable: true }), { payload: other });
+  dom.window.dispatchEvent(original);
   assert.equal(scheduled.length, 0);
   pendingPage.fail(new Error("sidens egen fejl"));
   await sleep(0);
   assert.equal(scheduled.length, 1);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].payload, other);
+  // jsdom sender gerne samme event igen; Chromium leverer det ikke.
+  assert.notEqual(seen[0], original, "der skal sendes et nyt event");
 });
 
 // Hele vejen gennem den rigtige recovery: ventetid, netværksprøve og budget er
