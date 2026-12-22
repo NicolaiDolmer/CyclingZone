@@ -28,7 +28,7 @@ import {
 } from "../lib/riderValuationModelSelect.js";
 import { loadYouthSeasonState, planYouthSeason } from "../lib/youthSeasonState8931.ts";
 import { buildHumanLevelProfile, buildLevelCeilings, loadLevelInputs } from "./generateYouthSquadsS4.js";
-import { formatYouthSeasonReport } from "./planYouthSeason8931.mjs";
+import { extensionForecastLines, formatYouthSeasonReport } from "./planYouthSeason8931.mjs";
 import { assignmentKeyPrefix, planYouthSeasonRiders, writeYouthSeasonRiders } from "./youthSeasonRiders8931.ts";
 
 const INTERNALS = join(resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."), "balance-internals");
@@ -226,7 +226,7 @@ export async function abandonRun({ supabase, targetSeason }) {
 function report(built, log) {
   const { state, plans, before, plan, violations, code } = built;
   log(`Ungdomsgrupper til sæson ${state.targetSeason}${state.activeSeason < state.targetSeason ? " · FORELØBIG, sæsonen er ikke skiftet" : ""}`);
-  for (const line of formatYouthSeasonReport({ plans, before })) log(line);
+  for (const line of [...formatYouthSeasonReport({ plans, before }), ...extensionForecastLines(state)]) log(line);
   log(`Juniorer til computerhold: ${plan.riders.assign.length} ledige og ${plan.riders.create.length} nye`);
   if (!violations.length && state.activeSeason === state.targetSeason) log(`Kode til ejerens ja: ${code}`);
 }

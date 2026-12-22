@@ -38,6 +38,21 @@ export function formatYouthSeasonReport({ plans, before }) {
   return lines;
 }
 
+/**
+ * Før skiftet afhænger tallene af, hvem der forlænger inden da. Vis derfor begge yderpunkter.
+ * Efter skiftet er kontrakterne afgjort, og der er intet at vise.
+ */
+export function extensionForecastLines(state) {
+  if (state.activeSeason >= state.targetSeason) return [];
+  const asIs = planYouthSeason(state).plans, extended = planYouthSeason({ ...state, allExtended: true }).plans;
+  const riders = (plan) => plan.ridersNeeded.reduce((n, r) => n + r.count, 0);
+  return [
+    "Managerhold uden startklar trup, hvis ingen flere forlænger / hvis alle forlænger:",
+    ...asIs.map((plan, i) => `  ${plan.squad}: ${plan.managersWithoutSeat.length} / ${extended[i].managersWithoutSeat.length} hold · juniorer til computerhold ${riders(plan)} / ${riders(extended[i])}`),
+    "Den endelige liste laves først efter skiftet.",
+  ];
+}
+
 async function main() {
   const targetSeason = parseSeason(process.argv.slice(2));
   const { SUPABASE_URL, SUPABASE_SERVICE_KEY } = process.env;
@@ -46,7 +61,7 @@ async function main() {
   const state = await loadYouthSeasonState({ supabase, targetSeason });
   const result = planYouthSeason(state);
   console.log(`Ungdomsgrupper til sæson ${targetSeason} · sæson ${state.activeSeason} er aktiv${state.activeSeason < targetSeason ? " · FORELØBIG, regnet frem over skiftet" : ""} · intet skrives`);
-  for (const line of formatYouthSeasonReport(result)) console.log(line);
+  for (const line of [...formatYouthSeasonReport(result), ...extensionForecastLines(state)]) console.log(line);
   mkdirSync(OUT_DIR, { recursive: true });
   const file = join(OUT_DIR, `plan-s${targetSeason}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   writeFileSync(file, JSON.stringify({ targetSeason, activeSeason: state.activeSeason, today: state.today, ...result }, null, 2));

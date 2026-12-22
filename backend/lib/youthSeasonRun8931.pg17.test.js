@@ -52,3 +52,28 @@ test("en udtagelse, der er ved at blive gemt, ventes der på, og den ryddes med 
   assert.equal((await applied).rows[0].r.removedEntries, 5);
   assert.ok(!(await layout(db)).entries.some((e) => e.includes(team(2))));
 }));
+
+test("et computerhold, der nedlægges samtidig, låser holdet og så gruppen: ingen fastlåsning", { skip }, (t) => withWorld(t, async ({ db, a, b, waiting }) => {
+  // Samme rækkefølge som replace_retired_ai_youth_group: holdet FOR UPDATE, derefter gruppen.
+  await db.query(SAVE, [RUN, S7, JSON.stringify(PLAN)]);
+  await a.query("BEGIN");
+  await a.query("SELECT 1 FROM public.teams WHERE id=$1 FOR UPDATE", [team(2)]);
+  const applied = b.query(APPLY, [RUN, NOW]);
+  await waiting();
+  await a.query("SET LOCAL lock_timeout = '2s'");
+  await a.query("SELECT 1 FROM public.league_divisions WHERE squad IN ('u23','junior') ORDER BY id FOR UPDATE");
+  await a.query("COMMIT");
+  assert.equal((await applied).rows[0].r.applied, true);
+}));
+
+test("den fælles pladslås holder en tildeling af én plads og omlægningen adskilt", { skip }, (t) => withWorld(t, async ({ db, a, b, waiting }) => {
+  await db.query(SAVE, [RUN, S7, JSON.stringify(PLAN)]);
+  await a.query("BEGIN");
+  await a.query("SELECT public.lock_youth_seats('u23')");
+  const applied = b.query(APPLY, [RUN, NOW]);
+  await waiting();
+  assert.equal((await db.query("SELECT status FROM public.youth_season_runs WHERE id=$1", [RUN])).rows[0].status, "riders");
+  await a.query("COMMIT");
+  assert.equal((await applied).rows[0].r.applied, true);
+  await assert.rejects(db.query("SELECT public.lock_youth_seats('senior')"), /unknown_squad/);
+}));

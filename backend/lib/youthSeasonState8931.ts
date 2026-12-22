@@ -33,16 +33,18 @@ export interface YouthSeasonState {
   injuredIds: Set<string>;
   trainOnly: Set<string>;
   standings: StandingRow[];
+  /** Kun til prognosen før skiftet: regn, som om managerne forlænger alle kontrakter, der udløber. */
+  allExtended?: boolean;
 }
 
 const SEAT_COLUMN = { u23: "u23_league_division_id", junior: "junior_league_division_id" } as const;
 
 /** Truppen rytteren kører for i målsæsonen, eller null, når han ikke er på holdet til den tid. */
-function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonState, "activeSeason" | "targetSeason">): string | null {
+function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonState, "activeSeason" | "targetSeason" | "allExtended">): string | null {
   if (rider.is_retired === true || rider.pending_team_id !== null) return null;
   if (state.activeSeason < state.targetSeason) {
     // Computerholdenes kontrakter forlænges ved skiftet (ai_contract_auto_renewal); managernes gør ikke.
-    if (!isAi && rider.contract_end_season !== null && rider.contract_end_season < state.targetSeason) return null;
+    if (!isAi && !state.allExtended && rider.contract_end_season !== null && rider.contract_end_season < state.targetSeason) return null;
   }
   const byAge = squadForSeason(rider.birthdate, state.targetSeason);
   if (rider.squad === "senior" || byAge === "senior") return "senior";

@@ -1,6 +1,6 @@
 -- #8931: læg ungdomsgrupperne om til en ny sæson i ÉN transaktion, med gemt før-tilstand.
 --
--- ADDITIV: én ny tabel og to nye funktioner. Migrationen flytter ingen hold og sletter intet.
+-- ADDITIV: én ny tabel og fem nye funktioner. Migrationen flytter ingen hold og sletter intet.
 -- Funktionerne kaldes kun af backend/scripts/applyYouthSeason8931.mjs, og kun med ejerens ja.
 --
 -- Kørslen står i youth_season_runs, så den kan genoptages fra en anden maskine:
@@ -58,6 +58,18 @@ BEGIN
 END;
 $$;
 
+-- Den fælles lås for ungdomspladser. Al kode, der giver, tager eller bytter en plads, tager den FØRST
+-- i sin transaktion og dernæst holdlås og rækker. NULL låser begge trupper, altid i samme rækkefølge.
+-- To tal giver et eget navnerum, så låsen aldrig kan ramme et holds lås (hashtext af holdets id).
+CREATE OR REPLACE FUNCTION public.lock_youth_seats(p_squad text DEFAULT NULL)
+RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+BEGIN
+  IF p_squad IS NOT NULL AND p_squad NOT IN ('junior', 'u23') THEN RAISE EXCEPTION 'unknown_squad: %', p_squad; END IF;
+  IF p_squad IS NULL OR p_squad = 'junior' THEN PERFORM pg_catalog.pg_advisory_xact_lock(8931, 1); END IF;
+  IF p_squad IS NULL OR p_squad = 'u23' THEN PERFORM pg_catalog.pg_advisory_xact_lock(8931, 2); END IF;
+END;
+$$;
+
 -- Flyt pladser og ryd de udtagelser, der hører til den gamle gruppe.
 --   p_moves:  [{ "squad", "teamId", "from", "to" }]   from/to = gruppe-id eller null
 -- Returnerer de slettede udtagelser. Kaldes kun inde i de to funktioner nedenfor.
@@ -74,10 +86,11 @@ BEGIN
   FOR v_team IN SELECT DISTINCT (m->>'teamId')::uuid FROM pg_catalog.jsonb_array_elements(p_moves) m ORDER BY 1 LOOP
     PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(v_team::text));
   END LOOP;
-  PERFORM 1 FROM public.league_divisions d WHERE d.squad IN ('u23', 'junior') ORDER BY d.id FOR UPDATE;
+  -- Hold før grupper, som replace_retired_ai_youth_group, så de to ikke kan låse hinanden fast.
   PERFORM 1 FROM public.teams t
     WHERE t.id IN (SELECT (m->>'teamId')::uuid FROM pg_catalog.jsonb_array_elements(p_moves) m)
     ORDER BY t.id FOR UPDATE;
+  PERFORM 1 FROM public.league_divisions d WHERE d.squad IN ('u23', 'junior') ORDER BY d.id FOR UPDATE;
 
   SELECT count(*) INTO v_wrong
     FROM pg_catalog.jsonb_to_recordset(p_moves) AS m(squad text, "teamId" uuid, "from" bigint, "to" bigint)
@@ -120,6 +133,7 @@ DECLARE
   v_closed bigint[];
   v_bad integer;
 BEGIN
+  PERFORM public.lock_youth_seats();
   SELECT * INTO v_run FROM public.youth_season_runs WHERE id = p_run_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'run_not_found'; END IF;
   IF v_run.status = 'applied' THEN RETURN pg_catalog.jsonb_build_object('applied', false, 'already', true); END IF;
@@ -181,18 +195,19 @@ DECLARE
   v_moves jsonb;
   v_entries integer;
 BEGIN
+  PERFORM public.lock_youth_seats();
   SELECT * INTO v_run FROM public.youth_season_runs WHERE id = p_run_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'run_not_found'; END IF;
   IF v_run.status = 'restored' THEN RETURN pg_catalog.jsonb_build_object('restored', false, 'already', true); END IF;
   IF v_run.status <> 'applied' THEN RAISE EXCEPTION 'run_not_applied: %', v_run.status; END IF;
   PERFORM public.assert_youth_groups_movable(v_run.season_id, p_now);
 
-  UPDATE public.league_divisions SET retired_at = NULL
-    WHERE squad IN ('u23', 'junior')
-      AND id IN (SELECT x::bigint FROM pg_catalog.jsonb_array_elements_text(v_run.plan->'closedPoolIds') x);
   SELECT pg_catalog.jsonb_agg(m || pg_catalog.jsonb_build_object('from', m->'to', 'to', m->'from')) INTO v_moves
     FROM pg_catalog.jsonb_array_elements(v_run.plan->'moves') m;
   PERFORM public.move_youth_seats(v_run.season_id, coalesce(v_moves, '[]'::jsonb), p_release_manual);
+  UPDATE public.league_divisions SET retired_at = NULL
+    WHERE squad IN ('u23', 'junior')
+      AND id IN (SELECT x::bigint FROM pg_catalog.jsonb_array_elements_text(v_run.plan->'closedPoolIds') x);
 
   -- Udtagelserne lægges tilbage for de ryttere, der stadig er på holdet.
   INSERT INTO public.race_entries
@@ -207,10 +222,12 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.lock_youth_seats(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.assert_youth_groups_movable(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.move_youth_seats(uuid, jsonb, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.apply_youth_season_groups(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.restore_youth_season_groups(uuid, timestamptz, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.lock_youth_seats(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.assert_youth_groups_movable(uuid, timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.move_youth_seats(uuid, jsonb, boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.apply_youth_season_groups(uuid, timestamptz) TO service_role;

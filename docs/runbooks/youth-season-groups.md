@@ -1,7 +1,7 @@
 # Ungdomsgrupper til en ny sæson (#8931)
 
 Lægger junior- og U23-grupperne om efter sæsonskiftet. Reglerne står i `docs/YOUTH_RULES.md` §2.3.
-Alt, der skriver, kræver ejerens ja. Kommandoerne køres fra repoets rod gennem
+Alt, der skriver, kræver ejerens ja. Al kode, der ændrer en ungdomsplads, tager først `lock_youth_seats()`. Kommandoerne køres fra repoets rod gennem
 `infisical run --env=prod --silent -- node backend/scripts/applyYouthSeason8931.mjs`.
 
 ## Før
@@ -19,6 +19,8 @@ Alt, der skriver, kræver ejerens ja. Kommandoerne køres fra repoets rod gennem
 | Prøvekørsel | uden argumenter | 24 hold og 24, der kan starte, i hver gruppe. En kode på 12 tegn nederst |
 | Ejerens ja | vis ham grupperne, antallet af managerhold uden plads og antallet af nye juniorer | ja til netop den kode |
 | Skriv | `--apply --owner-go --approve=<kode>` | "Talt efter" viser det samme som prøvekørslen |
+
+Før skiftet viser prøvekørslen antallet både med de kontrakter, der står nu, og hvis alle forlænger. Det er en prognose. Ejeren siger kun ja til en prøvekørsel, der er lavet **efter** skiftet; før skiftet gives der ingen kode.
 
 Har tallene ændret sig siden ejerens ja, stopper kørslen, før den skriver. Kør prøvekørslen igen, og få et nyt ja.
 

@@ -1,7 +1,8 @@
 // #8931: læsningen bag ungdomsplanen. Et hold med "Train only" for begge trupper må ikke tabe den ene.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadYouthSeasonState } from "./youthSeasonState8931.ts";
+import { loadYouthSeasonState, youthTeamsForSeason } from "./youthSeasonState8931.ts";
+import { extensionForecastLines } from "../scripts/planYouthSeason8931.mjs";
 
 type Row = Record<string, unknown>;
 function fake(tables: Record<string, Row[]>) {
@@ -40,4 +41,17 @@ test("Train only læses for begge trupper, også når samme hold har valgt begge
 
 test("planen kan kun regnes lige før eller efter skiftet", async () => {
   await assert.rejects(loadYouthSeasonState({ supabase: fake({ seasons }), targetSeason: 8, now }), /kun planlægges lige før eller efter/);
+});
+
+test("prognosen før skiftet viser holdet både uden og med forlængede kontrakter", async () => {
+  const rider = (i: number, end: number) => ({ id: `r${i}`, team_id: "m", squad: "junior", birthdate: "2015-05-05", is_retired: false, pending_team_id: null, contract_end_season: end });
+  const team = { id: "m", is_ai: false, is_bank: false, is_frozen: false, is_test_account: false, parked_at: null, retired_at: null, pending_removal_at: null, junior_league_division_id: 1, u23_league_division_id: null };
+  const state = await loadYouthSeasonState({ supabase: fake({
+    seasons, teams: [team], riders: [1, 2, 3, 4, 5, 6].map((i) => rider(i, i > 4 ? 6 : 7)),
+    league_divisions: [{ id: 1, squad: "junior", pool_index: 0, retired_at: null }],
+  }), targetSeason: 7, now });
+  const riders = (over = {}) => youthTeamsForSeason({ ...state, ...over }, "junior")[0].riders;
+  assert.equal(riders(), 4);
+  assert.equal(riders({ allExtended: true }), 6);
+  assert.deepEqual(extensionForecastLines({ ...state, activeSeason: 7 }), []);
 });
