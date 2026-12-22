@@ -12,6 +12,7 @@
 import { resolveBoardIdentityRiderSelect } from "../lib/boardProfileAbilities9545.js";
 import { advanceSeasonCutover } from "../lib/seasonTransition.js";
 import { countPendingRaceResults } from "../lib/seasonTransitionReadiness.js";
+import { withAgingFalls } from "../lib/gradualAging8531.ts"; // #8531
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
 import { calendarSeedForSeason, s7CalendarRulesApply } from "../lib/calendarTierCaps.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
@@ -1729,9 +1730,10 @@ router.get("/riders/:id/development", requireAuth, async (req, res) => {
     const [stage,isBetaTester] = await Promise.all([
       readFlagStage(supabase, TRAINING_DAILY_RECEIPT_FLAG_KEY), isViewerBetaTester(req),
     ]);
-    res.json(await loadDevelopmentReceiptHistory(supabase, req.params.id, {
+    const history = await loadDevelopmentReceiptHistory(supabase, req.params.id, {
       dailyReceiptEnabled:evaluateFlagStage(stage,{isBetaTester}),
-    }));
+    });
+    res.json(await withAgingFalls(supabase, req.params.id, history)); // #8531: kun fald, der er sket
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

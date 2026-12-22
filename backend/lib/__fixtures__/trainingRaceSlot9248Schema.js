@@ -118,12 +118,22 @@ async function build(run, { now, guard }) {
   }
 }
 
+const pgliteExtensions = { btree_gist, uuid_ossp };
+const pgliteHandle = (db) => ({ exec: (ddl) => db.exec(ddl), query: (text, values) => db.query(text, values), dump: () => db.dumpDataDir("none") });
+
+/** En ny base af et dump (`dump()` ovenfor), saa en proevefil kun bygger kaeden én gang. */
+export async function openPgliteDump(t, dump) {
+  const db = await PGlite.create({ extensions: pgliteExtensions, loadDataDir: dump });
+  t.after(() => db.close());
+  return pgliteHandle(db);
+}
+
 /** PGlite: hele kaeden i processen, én forbindelse. */
 export async function openPglite(t, { now, guard = true } = {}) {
-  const db = new PGlite({ extensions: { btree_gist, uuid_ossp } });
+  const db = new PGlite({ extensions: pgliteExtensions });
   t.after(() => db.close());
   await build((ddl) => db.exec(ddl), { now, guard });
-  return { exec: (ddl) => db.exec(ddl), query: (text, values) => db.query(text, values) };
+  return pgliteHandle(db);
 }
 
 /** En rigtig server: noedvendig til samtidighed og laasetaelling. */
