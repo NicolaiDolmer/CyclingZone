@@ -1,0 +1,57 @@
+/* #9327 (TASTE P26): moderne CSS som ekstra lag. Alt herunder står bag
+   @supports, så en browser uden understøttelse ser præcis det samme som før.
+   Filen er uden for @layer med vilje: den skal kunne afløse Tailwind-klasser. */
+
+/* 1. Streger mellem felter tegnet af selve gitteret (følger rækkebrydning).
+   `row-rule` er feature-testen: `column-rule` findes overalt til spalter. */
+@supports (row-rule: 1px solid) {
+  .cz-field-rules {
+    column-rule: 1px solid var(--border);
+    row-rule: 1px solid var(--border);
+    /* Ingen lodret stump ved et tomt felt til sidst i gitteret. */
+    column-rule-visibility-items: between;
+    row-rule-visibility-items: around;
+  }
+  /* Vandret række (fra sm): gap-reglen afløser felternes egne højrekanter. */
+  @media (min-width: 640px) {
+    .cz-field-rules {
+      column-gap: calc(3rem + 1px);
+    }
+    .cz-field-rules > * {
+      margin-inline-end: 0;
+      padding-inline-end: 0;
+      border-inline-end-width: 0;
+    }
+  }
+}
+
+/* 2. Siden bag et vindue står stille. Laget skal være en rullecontainer
+   (`overflow: hidden`) for at kunne holde på rullet. */
+@supports (overscroll-behavior: contain) {
+  [role="dialog"][aria-modal="true"],
+  .fixed.inset-0:has(> [aria-modal="true"]) {
+    overscroll-behavior: contain;
+  }
+  .cz-overlay-backdrop,
+  .absolute.inset-0:has(~ [aria-modal="true"]) {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  /* Små bekræftelsesvinduer uden egen rulning. */
+  .relative.z-10[role="dialog"][aria-modal="true"] {
+    overflow: hidden;
+  }
+}
+
+/* 3. Læsbar tekst på en flade, hvis farve ikke kendes på forhånd (holdfarver,
+   trøjer). Kalderen sætter --cz-fill og sin egen beregnede tekstfarve i
+   --cz-on-fill, som gælder, hvor browseren ikke selv kan vælge. */
+.cz-on-fill {
+  background-color: var(--cz-fill);
+  color: var(--cz-on-fill);
+}
+@supports (color: contrast-color(red)) {
+  .cz-on-fill {
+    color: contrast-color(var(--cz-fill));
+  }
+}
