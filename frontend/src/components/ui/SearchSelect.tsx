@@ -8,7 +8,6 @@
 
 import { useContext, useMemo } from "react";
 import {
-  Button,
   ComboBox,
   ComboBoxStateContext,
   I18nProvider,
@@ -39,11 +38,13 @@ type SearchSelectProps = {
 const ALL_KEY = "__all__";
 const toKey = (value: string) => (value === "" ? ALL_KEY : value);
 
-// Feltet ligger usynligt oven på ordet, indtil det har fokus. Skriften er mindst
-// 16 px på berøringsskærme, så iPhone ikke zoomer ind.
+// Feltet ligger usynligt oven på ordet og pilen, indtil det har fokus, så de to er
+// én trykflade (som det native <select>). Skriften er mindst
+// 16 px på berøringsskærme, så iPhone ikke zoomer ind. Fokusringen står inden for
+// feltet, ellers klipper titellinjen den.
 const INPUT =
   "absolute inset-0 h-full w-full min-w-0 rounded-cz bg-cz-card ps-1.5 font-medium text-cz-1 " +
-  "text-[13.5px] pointer-coarse:text-base opacity-0 focus:opacity-100";
+  "text-[13.5px] pointer-coarse:text-base opacity-0 focus:opacity-100 focus-visible:-outline-offset-2";
 
 function SearchInput({ selectedLabel }: { selectedLabel: string }) {
   const state = useContext(ComboBoxStateContext);
@@ -93,7 +94,7 @@ export default function SearchSelect({
         }}
         allowsEmptyCollection
       >
-        <span className="relative inline-flex h-11 min-w-11 items-center ps-1.5 sm:h-9 pointer-coarse:h-11 group-focus-within/search:min-w-36">
+        <span className="relative inline-flex h-11 min-w-11 items-center gap-1 px-1.5 sm:h-9 pointer-coarse:h-11 group-focus-within/search:min-w-36">
           <span
             aria-hidden="true"
             title={selectedLabel}
@@ -101,16 +102,16 @@ export default function SearchSelect({
           >
             {selectedLabel}
           </span>
+          <ChevronDownIcon size={12} aria-hidden="true" className="flex-none text-cz-3 group-focus-within/search:invisible" />
           <SearchInput selectedLabel={selectedLabel} />
         </span>
-        <Button className="inline-flex h-11 w-6 flex-none items-center justify-center rounded-cz text-cz-3 sm:h-9 pointer-coarse:h-11">
-          <ChevronDownIcon size={12} aria-hidden="true" />
-        </Button>
         <Popover
           placement="bottom start"
           offset={4}
           maxHeight={320}
-          className="cz-menu-panel flex w-64 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-cz border border-cz-border bg-cz-card text-cz-1 shadow-overlay"
+          // Uden menuernes skalerende indgang (cz-menu-panel): React Aria måler det valgtes
+          // plads under indgangen, ruller så hele siden på iPhone, og rulningen lukker listen.
+          className="flex w-64 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-cz border border-cz-border bg-cz-card text-cz-1 shadow-overlay"
         >
           <ListBox
             className={`${menuListClass()} min-h-0 overflow-y-auto overscroll-contain`}

@@ -19,8 +19,8 @@ async function open(page: Page, path = "/riders") {
 
 const country = (page: Page) => page.getByRole("combobox", { name: "Land", exact: true });
 const code = (page: Page) => new URL(page.url()).searchParams.get("nationality_code");
-// Paa beroeringsskaerm holder React Aria listen skjult et oejeblik (til tastaturet er
-// fremme) og toner den derefter ind; vent til den staar stille, foer der trykkes.
+// React Aria holder listen skjult, til den er placeret; vent til den ses og staar
+// stille, foer der trykkes.
 async function listShown(page: Page) {
   await expect.poll(() => page.getByRole("listbox").evaluate((list) => {
     const popover = list.parentElement!;
@@ -44,8 +44,12 @@ test("land kan søges med æøå, 'alle' står først, og adressen er som før",
   await expect(country(page)).toHaveValue("Østrig");
   await expect.poll(() => code(page)).toBe("at");
 
+  // Listen er lukket (også ud-toningen), før feltet trykkes igen.
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   await country(page).click();
   await listShown(page);
+  // Østrig staar nederst: listen maa rulle til det, uden at siden ruller og lukker den.
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await page.getByRole("option", { name: "Alle lande", exact: true }).click();
   await expect(country(page)).toHaveValue("Alle lande");
   await expect.poll(() => code(page)).toBeNull();
@@ -72,6 +76,23 @@ test("et land fra adressen står i feltet", async ({ page }) => {
   await open(page, "/riders?nationality_code=dk");
   await expect(country(page)).toHaveValue("Danmark");
   await expect.poll(() => code(page)).toBe("dk");
+});
+
+test("en kode med store bogstaver i adressen giver ikke landet to gange", async ({ page }) => {
+  await open(page, "/riders?nationality_code=DK");
+  await expect(country(page)).toHaveValue("Danmark");
+  await country(page).click();
+  await expect(page.getByRole("option", { name: "Danmark", exact: true })).toHaveCount(1);
+});
+
+test("feltet med fokus ligger ikke oven på det næste valg", async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await country(page).click();
+  const field = (await country(page).boundingBox())!;
+  const next = (await page.getByTestId("table-choices").locator("label:has(select)").filter({ visible: true }).first().boundingBox())!;
+  expect(field.width).toBeGreaterThanOrEqual(44);
+  expect(field.x + field.width).toBeLessThanOrEqual(next.x + 0.5);
 });
 
 test("berøringsskærm: mindst 16 px skrift og 44 px trykflader; computeren er uændret", async ({ page }) => {

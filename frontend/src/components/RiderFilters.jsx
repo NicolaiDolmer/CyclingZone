@@ -257,9 +257,13 @@ function CountrySearch({ choice, onPick }) {
   const { i18n } = useTranslation("riderFilters");
   const value = String(choice.value);
   // En kode fra adressen kan stå her, før landelisten er hentet.
+  // En adresse med andre store/små bogstaver må ikke give landet to gange.
+  const sameCode = o => o.value.toLowerCase() === value.toLowerCase();
   const options = !value || choice.options.some(o => o.value === value)
     ? choice.options
-    : [...choice.options, { value, label: getCountryName(value, i18n.language) }];
+    : choice.options.some(sameCode)
+      ? choice.options.map(o => (sameCode(o) ? { ...o, value } : o))
+      : [...choice.options, { value, label: getCountryName(value, i18n.language) }];
   return (
     <SearchSelect
       value={value}
