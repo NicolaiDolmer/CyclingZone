@@ -14,7 +14,8 @@ export const TABLES_WITHOUT_ROWS = Object.freeze([
   'identity_events', 'player_events', 'forum_posts', 'forum_replies', 'forum_reactions', 'forum_reports',
   'forum_thread_reads', 'forum_thread_views', 'forum_poll_votes', 'forum_poll_options', 'forum_category_mutes',
   'push_subscriptions', 'push_queue', 'discord_dm_outbox', 'discord_webhook_outbox', 'discord_settings',
-  'race_notify_outbox', 'training_condition_timeout_outbox',
+  'race_notify_outbox', 'training_condition_timeout_outbox', 'notifications',
+  'founder_supporter_waitlist', 'launch_waitlist', 'fairplay_flags', 'backup_fairplay_20260722_users',
 ]);
 
 export function dumpArguments() {
@@ -23,7 +24,7 @@ export function dumpArguments() {
 }
 
 export function dockerArguments({ image, directory, names, user }) {
-  return ['run', '--rm', '--log-driver', 'none', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+  return ['run', '--rm', '--init', '--name', 'szr-dump', '--log-driver', 'none', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
     '--user', user, ...names.flatMap((name) => ['--env', name]), '--volume', `${directory}:/dump`,
     '--entrypoint', 'pg_dump', image, ...dumpArguments()];
 }

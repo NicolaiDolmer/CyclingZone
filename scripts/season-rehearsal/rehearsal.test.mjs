@@ -9,10 +9,10 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { formatLine, filterStream, isPublicLine, isValidResult } from './outer/report.mjs';
+import { countPlanted, formatLine, filterStream, isPublicLine, isValidResult } from './outer/report.mjs';
 import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
 import { dockerArguments, dumpArguments, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
-import { authUserColumns, pendingMigrations, validateSteps } from './outer/run.mjs';
+import { authUserColumns, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
 import { countDifferences } from './inner/digest.mjs';
@@ -84,7 +84,8 @@ test('the workflow starts by hand from main only, and keeps nothing', () => {
 
 test('the secret is in the dump step alone, and that step runs code from main', () => {
   const steps = CODE.split(/^ {6}- name: /m).slice(1);
-  const withSecret = steps.filter((step) => /secrets\./.test(step));
+  const withSecret = steps.filter((step) => /secrets/i.test(step));
+  assert.equal([...CODE.matchAll(/secrets/gi)].length, 1); // also catches secrets['X'] and toJSON(secrets)
   assert.equal(withSecret.length, 1);
   assert.match(withSecret[0], /^Copy production \(read only\)\n {8}if: inputs\.case != 'P0'\n/);
   assert.match(withSecret[0], /run: node tool\/scripts\/season-rehearsal\/outer\/dump\.mjs .* > \/dev\/null 2>&1/);
@@ -94,6 +95,8 @@ test('the secret is in the dump step alone, and that step runs code from main', 
   // Inputs reach scripts as variables, never as text inside a command.
   for (const step of steps) assert.doesNotMatch(/run: ([\s\S]*)/.exec(step)?.[1] ?? '', /\$\{\{/);
   assert.match(CODE, /2> \/dev\/null \\\n\s+\| node "\$OUTER\/report\.mjs" 2> \/dev\/null/);
+  // npm obeys the branch's own .npmrc, so it never runs on the runner itself.
+  for (const line of CODE.split('\n').filter((text) => /\bnp[mx]\b/.test(text))) assert.match(line, /^\s+"\$NODE_IMAGE" npm ci --ignore-scripts/);
 });
 
 test('the dump reads only, names no address, and leaves private tables empty', () => {
@@ -177,4 +180,17 @@ test('two outcomes are compared row for row: a changed row, a missing row and a 
   assert.equal(countDifferences({ a: 1, b: 1 }, { a: 1, c: 1 }), 1);
   assert.equal(countDifferences({ a: 1 }, { a: 1, b: 1 }), 1);
   assert.equal(countDifferences({ a: 2 }, { a: 1 }), 1);
+});
+
+test('the tested code cannot fill the log: known numbers once per step, small counts, time only as time', () => {
+  const line = (check, more = {}) => JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 0, ...more });
+  assert.deepEqual(readResults([line('A01', { seconds: 77 }), line('A01'), line('T01', { seconds: 77 }), line('A02', { violations: 10_000 }), line('B01'), line('N01'), line('A49'), 'x']),
+    { shown: [{ check: 'A01', verdict: 'pass', violations: 0, seconds: 0 }, { check: 'T01', verdict: 'pass', violations: 0, seconds: 77 }], rejected: 6 });
+});
+
+test('the leak proof reads what the log was given, and an empty log proves nothing', () => {
+  const line = 'P0-A01 | bestået | 0 brud | 1 s\n';
+  assert.equal(countPlanted(line), 0);
+  assert.equal(countPlanted(''), 1);
+  for (const value of ['PLANTET-9302 Falsk Rytter', '9302feed-0000-4000-8000-00000009302a', '987654321', 'hemmeligt ord']) assert.ok(countPlanted(`${line}${value}`) > 0, value);
 });

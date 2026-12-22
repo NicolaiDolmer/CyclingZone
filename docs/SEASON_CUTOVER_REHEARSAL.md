@@ -26,12 +26,15 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 
 Kun linjer af formen `K1-A01 | bestået | 0 brud | 12 s`. Linjen bygges af en fast liste (`outer/report.mjs`), og al anden tekst smides væk. Fejltekster, navne, id'er og beløb kommer aldrig ud. Den rå log slettes med maskinen.
 
+Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vises én gang pr. trin, og tallet stopper ved 9.999. Flet kun grene, du stoler på.
+
 ## Sikkerhed
 
 - Kun manuel start fra `main`. Ingen artifacts, cache eller `services:`.
 - `SUPABASE_DB_URL` findes kun i dump-trinnet. Det kører kode fra `main` i en skrivebeskyttet forbindelse.
+- Pakkerne installeres i en engangscontainer, for grenenes egne npm-indstillinger kan starte et program.
 - Databasen har intet netkort og ingen log. `N01`-`N11` beviser spærringen, før data læses ind, og igen til sidst.
-- Private beskeder, forum, feedback, sporing og alle køer til mail, push og Discord hentes uden indhold (`outer/dump.mjs`). Mailadresser, Discord-navne og brugernavne fjernes lige efter indlæsningen (`outer/anonymise.sql`).
+- Private beskeder, forum, feedback, sporing og alle køer til mail, push og Discord hentes uden indhold (`outer/dump.mjs`). Mailadresser, Discord-navne og brugernavne fjernes lige efter indlæsningen (`outer/anonymise.sql`). `V03` leder efter dem i alle tabeller. Derefter slettes dump-filen, før koden fra grenene kører.
 - `outer/` styrer maskinen og kommer altid fra `main`, når der er rigtige data. `inner/` og spillets kode kommer fra det flettede træ og kører kun i den lukkede container.
 
 ## Kontrolnumre

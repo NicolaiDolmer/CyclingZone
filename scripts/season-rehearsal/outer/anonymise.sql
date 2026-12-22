@@ -7,6 +7,11 @@ SET LOCAL session_replication_role = replica;
 UPDATE public.users SET email = id || '@example.invalid', username = 'u' || replace(id::text, '-', ''),
   discord_id = NULL, discord_handle = NULL, discord_dm_enabled = false;
 UPDATE public.teams SET manager_name = 'M' WHERE manager_name IS NOT NULL;
+-- What players and admins have written to or about each other.
+UPDATE public.transfer_offers SET message = '' WHERE message <> '';
+UPDATE public.swap_offers SET message = '' WHERE message <> '';
+UPDATE public.rider_watchlist SET note = '' WHERE note <> '';
+UPDATE public.admin_log SET description = '' WHERE description <> '';
 TRUNCATE public.discord_settings, public.discord_dm_outbox, public.discord_webhook_outbox, public.push_queue,
   public.push_subscriptions, public.race_notify_outbox, public.training_condition_timeout_outbox;
 -- The change of season puts its two Discord messages in a queue. An address that cannot exist

@@ -63,11 +63,15 @@ jobs:
           REFS: ${{ inputs.refs }}
         run: node tool/scripts/season-rehearsal/outer/merge-refs.mjs tool "$GITHUB_WORKSPACE/app"
 
-      # --ignore-scripts: ingen kode fra grenene kører på selve runneren.
+      # I en engangscontainer, der kun ser det flettede træ: npm læser grenenes egne indstillinger
+      # (.npmrc), og de kan starte et program, også med --ignore-scripts.
       - name: Install the backend packages
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts --no-audit --no-fund --prefix app/backend
+          docker pull --quiet "$NODE_IMAGE"
+          docker run --rm --init --log-driver none --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$GITHUB_WORKSPACE/app:/app" --workdir /app/backend \
+            "$NODE_IMAGE" npm ci --ignore-scripts --no-audit --no-fund > /dev/null 2>&1
           if compgen -G 'app/backend/.env*' > /dev/null; then rm -f app/backend/.env*; fi
 
       # Værktøjet kommer fra main. Kun P0, der hverken har hemmelighed eller data, må prøve en
@@ -97,7 +101,6 @@ jobs:
         run: |
           set -euo pipefail
           docker pull --quiet "$REST_IMAGE"
-          docker pull --quiet "$NODE_IMAGE"
           docker build --quiet --build-arg RUN_UID="$(id -u)" --build-arg RUN_GID="$(id -g)" --tag "$PG_IMAGE" "$OUTER"
 
       # Det eneste trin med hemmeligheden: ét pg_dump i en skrivebeskyttet transaktion.
@@ -110,14 +113,18 @@ jobs:
       - name: Rehearse
         run: |
           set -uo pipefail
+          status=0
           dump=()
           if [ "$CASE" != 'P0' ]; then dump=(--dump "$WORK/dump/copy.dump"); fi
           node "$OUTER/run.mjs" --case "$CASE" --app "$GITHUB_WORKSPACE/app" --work "$WORK/run" --raw "$WORK/run/raw.log" "${dump[@]}" 2> /dev/null \
-            | node "$OUTER/report.mjs" 2> /dev/null
+            | node "$OUTER/report.mjs" 2> /dev/null | tee "$WORK/run/public.log" || status=1
+          # P0 har råbt falske værdier. Her læses det, loggen faktisk fik.
+          if [ "$CASE" = 'P0' ]; then node "$OUTER/report.mjs" --planted "$WORK/run/public.log" 2> /dev/null || status=1; fi
+          exit "$status"
 
       - name: Throw the copy away
         if: always()
         run: |
-          docker rm --force szr-node szr-rest szr-pg > /dev/null 2>&1 || true
+          docker rm --force szr-dump szr-node szr-rest szr-pg > /dev/null 2>&1 || true
           sudo umount "$WORK" > /dev/null 2>&1 || sudo umount --lazy "$WORK" > /dev/null 2>&1 || true
           sudo rm -f /mnt/rehearsal.img /rehearsal.img

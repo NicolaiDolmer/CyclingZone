@@ -10,7 +10,9 @@ export const S7 = '00000000-0000-0000-0000-000000000007';
 const fromBackend = createRequire('/app/backend/package.json');
 
 export function result(check, violations, seconds = 0, verdict = violations ? 'fail' : 'pass') {
-  appendFileSync('/out/results.jsonl', `${JSON.stringify({ check, verdict, violations: Number(violations), seconds: Math.round(seconds) })}\n`);
+  // The log shows at most 9,999. The exact number is in the raw file only.
+  console.log('result', check, violations);
+  appendFileSync('/out/results.jsonl', `${JSON.stringify({ check, verdict, violations: Math.min(Number(violations), 9_999), seconds: Math.round(seconds) })}\n`);
   return !violations;
 }
 export const notTried = (check) => result(check, 0, 0, 'skip');

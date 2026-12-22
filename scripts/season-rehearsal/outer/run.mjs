@@ -6,10 +6,10 @@
 // runner that is deleted and never shown.
 import { spawnSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { formatLine, isValidResult } from './report.mjs';
+import { formatLine, isValidResult, MAX_COUNT } from './report.mjs';
 import { judge } from './network-proof.mjs';
 
 const OUTER = path.dirname(fileURLToPath(import.meta.url));
@@ -19,7 +19,9 @@ const SAFE_ARGUMENT = /^[A-Za-z0-9_=:+.,-]{1,120}$/;
 const SAFE_NAME = /^[a-z0-9-]{1,30}$/;
 const OPS = Object.freeze(['migrate', 'snapshot', 'fresh', 'clock', 'clock-proof', 'node']);
 const MIN_FREE_BYTES = 25e9;
-// P0 shouts a made-up player with this word in it. It must be in the raw file and not in the log.
+const MAX_RESULT_BYTES = 64 * 1024;
+// P0 shouts a made-up player with this word in it. It must be in the raw file, and report.mjs
+// --planted looks for it in what the log was given.
 const PLANTED = 'PLANTET-9302';
 
 /** The steps come as data from the tested branch; nothing in them may reach a shell or a path. */
@@ -61,6 +63,30 @@ export function pendingMigrations(files, applied) {
     .filter((name) => !done.has(name)).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
 }
 
+/**
+ * What one step may show: each known number once, and seconds only where time is the answer.
+ * The tested code chooses the counts, so this keeps the log from carrying anything else.
+ */
+export function readResults(lines) {
+  const shown = new Map();
+  let rejected = 0;
+  for (const line of lines) {
+    let result = null;
+    try { result = JSON.parse(line); } catch { /* counted below */ }
+    if (!isValidResult(result) || shown.has(result.check) || !/^[ACDEFGHIKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
+    shown.set(result.check, { check: result.check, verdict: result.verdict, violations: result.violations, seconds: result.check[0] === 'T' ? result.seconds : 0 });
+  }
+  return { shown: [...shown.values()], rejected };
+}
+
+// Every text column in the copy that is named like an address or an identity is empty or made up.
+const LEFT_BEHIND = `SELECT COALESCE(sum((xpath('/row/n/text()', query_to_xml(format(
+    'SELECT count(*) AS n FROM public.%I WHERE %I::text <> '''' AND %I::text NOT LIKE ''%%@example.invalid'' AND %I::text NOT LIKE ''https://discord.invalid/%%''',
+    c.relname, a.attname, a.attname, a.attname), false, true, '')))[1]::text::int), 0)::int
+  FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND a.atttypid IN ('text'::regtype, 'varchar'::regtype, 'inet'::regtype)
+    AND a.attname ~ '(^|_)(e?mail|email_address|discord_id|discord_handle|ip|ip_prefix|ip_address|user_agent|endpoint|webhook_url|phone)$'`;
+
 class Rehearsal {
   constructor({ run, app, work, dump, raw, images }) {
     Object.assign(this, { run, app, work, dump, images });
@@ -71,7 +97,7 @@ class Rehearsal {
     this.faketime = false;
     this.failed = 0;
     this.rawPath = raw;
-    this.shown = '';
+    this.dumpMounted = Boolean(dump);
     this.dirs = Object.fromEntries(['pg', 'snapshots', 'out', 'clock', 'lists'].map((name) => [name, path.join(work, name)]));
     for (const dir of Object.values(this.dirs)) mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.setOffset(0);
@@ -80,12 +106,11 @@ class Rehearsal {
   report(result) {
     const line = formatLine(this.run, result) ?? formatLine(this.run, { check: 'X48', verdict: 'fail', violations: 1, seconds: 0 });
     if (result?.verdict !== 'pass' && result?.verdict !== 'skip') this.failed += 1;
-    this.shown += `${line}\n`;
     process.stdout.write(`${line}\n`);
   }
 
   verdict(check, violations, seconds = 0) {
-    this.report({ check, verdict: violations ? 'fail' : 'pass', violations: Number(violations), seconds });
+    this.report({ check, verdict: violations ? 'fail' : 'pass', violations: Math.min(Number(violations), MAX_COUNT), seconds });
     return !violations;
   }
 
@@ -130,7 +155,7 @@ class Rehearsal {
     this.must(this.docker(['run', '--detach', '--name', NAMES.pg, '--network', 'none', '--log-driver', 'none', '--cap-drop', 'ALL',
       '--security-opt', 'no-new-privileges', '--shm-size', '1g', '--user', this.user, ...clock,
       '--volume', `${this.dirs.pg}:/data`, '--volume', `${this.dirs.clock}:/clock:ro`,
-      ...(this.dump ? ['--volume', `${path.dirname(this.dump)}:/dump:ro`] : []), '--volume', `${this.dirs.lists}:/lists:ro`,
+      ...(this.dumpMounted ? ['--volume', `${path.dirname(this.dump)}:/dump:ro`] : []), '--volume', `${this.dirs.lists}:/lists:ro`,
       '--entrypoint', 'postgres', this.images.pg, '-D', '/data',
       ...Object.entries(settings).flatMap(([key, value]) => ['-c', `${key}=${value}`])]));
     for (let attempt = 0; attempt < 240; attempt += 1) {
@@ -243,8 +268,13 @@ class Rehearsal {
     const missing = this.number(`SELECT (SELECT (count(*) < 200)::int FROM pg_tables WHERE schemaname = 'public')
       + (SELECT (count(*) < 1000)::int FROM public.riders) + (SELECT (count(*) < 50)::int FROM public.teams)
       + (SELECT (count(*) < 100000)::int FROM public.race_results) + (SELECT (count(*) <> 1)::int FROM public.seasons WHERE status = 'active')
-      + (SELECT (count(*) > 0)::int FROM public.users WHERE email NOT LIKE '%@example.invalid' OR discord_id IS NOT NULL OR discord_handle IS NOT NULL)`);
+      + (${LEFT_BEHIND})`);
     if (!this.verdict('V03', missing, seconds())) throw new Error('restore');
+    // The dump still has the names the copy has lost. It is gone before any branch's code runs.
+    this.stop();
+    this.dumpMounted = false;
+    rmSync(this.dump);
+    this.start();
   }
 
   migrate() {
@@ -267,15 +297,13 @@ class Rehearsal {
   /** Results the case scripts left behind. Anything that is not a known shape is counted, not shown. */
   collect(expectedRejects = 0) {
     const file = path.join(this.dirs.out, 'results.jsonl');
-    if (!existsSync(file)) { if (expectedRejects) this.verdict('X47', 1); return; }
-    const lines = readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    const found = lstatSync(file, { throwIfNoEntry: false });
+    if (!found) { if (expectedRejects) this.verdict('X47', 1); return; }
+    // The folder belongs to the tested code: a link, a pipe or a huge file is not read.
+    const lines = found.isFile() && found.size <= MAX_RESULT_BYTES ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : ['?'];
     rmSync(file);
-    let rejected = 0;
-    for (const line of lines) {
-      let result = null;
-      try { result = JSON.parse(line); } catch { /* counted below */ }
-      if (isValidResult(result)) this.report(result); else rejected += 1;
-    }
+    const { shown, rejected } = readResults(lines);
+    for (const result of shown) this.report(result);
     if (expectedRejects) this.verdict('R01', Math.abs(rejected - expectedRejects));
     else if (rejected) this.verdict('X47', rejected);
   }
@@ -336,10 +364,7 @@ class Rehearsal {
     this.seal();
     if (!synthetic) this.restore();
     this.play(steps);
-    if (synthetic) {
-      this.verdict('R02', readFileSync(this.rawPath, 'utf8').includes(PLANTED) ? 0 : 1);
-      this.verdict('R03', this.shown.includes(PLANTED) ? 1 : 0);
-    }
+    if (synthetic) this.verdict('R02', readFileSync(this.rawPath, 'utf8').includes(PLANTED) ? 0 : 1);
     this.verdict('R04', this.docker(['logs', NAMES.pg]).status === 0 ? 1 : 0);
     this.prove();
   }
