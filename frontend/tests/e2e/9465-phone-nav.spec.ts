@@ -177,6 +177,7 @@ test.describe("Telefonens navigation (#9465)", () => {
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--cz-mobile-nav-offset"))).toMatch(/^9[01]px$/);
     const button = await menuButton(page).boundingBox();
     const height = page.viewportSize()!.height;
+    expect((await page.locator("[data-phone-status-strip]").boundingBox())!.height).toBe(47);
     expect(button!.y + button!.height).toBeLessThanOrEqual(height - 34);
   });
 

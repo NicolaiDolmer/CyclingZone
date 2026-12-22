@@ -89,3 +89,17 @@ test("menuen med React Aria hentes dovent og får computerens grupper urørt", (
   const routes = [...bar.matchAll(/^\s+\{ to: "([^"]+)"/gm)].map((m) => m[1]);
   assert.deepEqual(routes, ["/dashboard", "/notifications", "/team", "/planning"]);
 });
+
+test("flader, der står fast i toppen, går fri af telefonens statuslinje", () => {
+  const surfaces = [
+    ["components", "CompareDrawer.jsx"],
+    ["components", "rider", "RiderMiniProfileModal.jsx"],
+    ["components", "rider", "profile", "RiderSwitcherBar.jsx"],
+    ["components", "staff", "profile", "StaffSwitcherBar.jsx"],
+    ["components", "race", "stagePageV2", "StagePageV2.tsx"],
+    ["components", "race", "v6", "RacePageV6.tsx"],
+    ["components", "racehub", "RaceHubBoard.jsx"],
+    ["pages", "SurveyPage.jsx"],
+  ];
+  for (const path of surfaces) assert.match(read("frontend", "src", ...path), /env\(safe-area-inset-top\)/, path.join("/"));
+});

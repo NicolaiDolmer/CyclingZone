@@ -117,6 +117,11 @@ function useEdgeToEdge() {
   }, []);
 }
 
+/** Holder uret og batteriet læselige, når siden ruller under telefonens statuslinje. Højden er 0 uden statuslinje. */
+function StatusBarStrip() {
+  return <div aria-hidden="true" data-phone-status-strip className="pointer-events-none fixed inset-x-0 top-0 z-nav h-[env(safe-area-inset-top)] bg-cz-body md:hidden" />;
+}
+
 export default function PhoneQuickNav(props: PhoneNavBarProps) {
   // #5561: højden (inklusive bundstregen) publiceres som --cz-mobile-nav-offset,
   // så samtykke-, release- og NPS-bjælken står over menuen.
@@ -124,8 +129,11 @@ export default function PhoneQuickNav(props: PhoneNavBarProps) {
   useMobileNavOffset(navRef);
   useEdgeToEdge();
   return (
-    <nav ref={navRef} data-mobile-quick-nav="" className="fixed inset-x-0 bottom-0 z-nav md:hidden">
-      <PhoneNavBar {...props} />
-    </nav>
+    <>
+      <StatusBarStrip />
+      <nav ref={navRef} data-mobile-quick-nav="" className="fixed inset-x-0 bottom-0 z-nav md:hidden">
+        <PhoneNavBar {...props} />
+      </nav>
+    </>
   );
 }
