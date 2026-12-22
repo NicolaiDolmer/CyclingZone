@@ -21,6 +21,7 @@ import { loadWithdrawnPairs, withdrawalKey } from "./raceWithdrawal.js";
 import { buildKeyedNotification } from "./notificationKeys.js";
 import { SELLER_SQUAD_FLOOR, sellerFloorRiskIds } from "./marketUtils.js";
 import { notifyTeamOwner as notifyTeamOwnerShared } from "./notificationService.js";
+import { findTrainNowHoldRace } from "./lockedRiderRace9499.js"; // #9499
 
 export const RELEASE_DEFER_FLAG_KEY = "release_defer_8153";
 export const PENDING_RELEASES_TABLE = "pending_rider_releases";
@@ -100,7 +101,8 @@ export async function releaseDeferContext8153(supabase, riderId) {
 }
 
 /**
- * Rytterens aktive bestilling med loebets navn, eller null. Manglende tabel = null.
+ * Rytterens aktive bestilling, eller null. Manglende tabel = null. raceName er det loeb, han
+ * forlader holdet efter (raceNameHeLeavesAfter), ikke noedvendigvis bestillingens (raceId).
  * @param {any} supabase
  * @param {string} riderId
  * @returns {Promise<{ id: string, riderId: string, teamId: string, raceId: string, raceName: string|null } | null>}
@@ -119,7 +121,22 @@ export async function getPendingReleaseForRider(supabase, riderId) {
   }
   if (!data) return null;
   const names = await loadRaceNames(supabase, [data.race_id]);
-  return { id: data.id, riderId: data.rider_id, teamId: data.team_id, raceId: data.race_id, raceName: names.get(data.race_id) ?? null };
+  const raceName = await raceNameHeLeavesAfter(supabase, data.rider_id, names.get(data.race_id) ?? null);
+  return { id: data.id, riderId: data.rider_id, teamId: data.team_id, raceId: data.race_id, raceName };
+}
+
+/**
+ * #9499: loebet, rytteren faktisk forlader holdet efter. Er han laast af "Traen nu" til et loeb,
+ * der ikke er startet, venter frigivelsen ogsaa paa det, og saa er det dét loeb, teksterne naevner.
+ */
+async function raceNameHeLeavesAfter(supabase, riderId, orderedRaceName) {
+  try {
+    return (await findTrainNowHoldRace(supabase, riderId))?.name ?? orderedRaceName;
+  } catch (err) {
+    // best-effort: kun navnet i teksten; selve udfoerelsen laeser laasen igen og venter ved fejl.
+    console.error(`[pendingRelease8153] laasen kunne ikke laeses til teksten (${riderId}): ${errorMessage(err)}`);
+    return orderedRaceName;
+  }
 }
 
 async function loadRaceNames(supabase, raceIds) {
@@ -286,7 +303,10 @@ export async function loadPendingReleasesForTeam(supabase, teamId) {
   const rows = data || [];
   if (!rows.length) return [];
   const names = await loadRaceNames(supabase, rows.map((r) => r.race_id));
-  return rows.map((r) => ({ riderId: r.rider_id, raceId: r.race_id, raceName: names.get(r.race_id) ?? null }));
+  return Promise.all(rows.map(async (r) => ({
+    riderId: r.rider_id, raceId: r.race_id,
+    raceName: await raceNameHeLeavesAfter(supabase, r.rider_id, names.get(r.race_id) ?? null),
+  })));
 }
 
 /**
@@ -300,20 +320,30 @@ export async function loadPendingReleasesForTeam(supabase, teamId) {
  * @returns {Promise<null | { ok: false, status: number, error: string, leaving_rider_ids: string[] }>}
  */
 export async function getPendingReleaseSelectionIssue(supabase, { race, riderIds }) {
+  const leaving = await loadRidersLeavingBeforeRace(supabase, { race, riderIds });
+  if (!leaving.length) return null;
+  return { ok: false, status: 409, error: "selection_rider_leaving", leaving_rider_ids: leaving };
+}
+
+/**
+ * De af rytterne, hvis aktive bestilling gaelder et andet loeb end `race`.
+ * @param {any} supabase
+ * @param {{ race: { id: string }, riderIds: string[] }} args
+ * @returns {Promise<string[]>}
+ */
+export async function loadRidersLeavingBeforeRace(supabase, { race, riderIds }) {
   const ids = [...new Set((riderIds || []).filter(Boolean))];
-  if (!ids.length || !race?.id) return null;
+  if (!ids.length || !race?.id) return [];
   const { data, error } = await supabase
     .from(PENDING_RELEASES_TABLE)
     .select("rider_id, race_id")
     .in("rider_id", ids)
     .eq("status", "pending");
   if (error) {
-    if (isMissingTable(error)) return null;
-    throw new Error(`getPendingReleaseSelectionIssue: ${error.message}`);
+    if (isMissingTable(error)) return [];
+    throw new Error(`loadRidersLeavingBeforeRace: ${error.message}`);
   }
-  const leaving = (data || []).filter((r) => r.race_id !== race.id).map((r) => r.rider_id);
-  if (!leaving.length) return null;
-  return { ok: false, status: 409, error: "selection_rider_leaving", leaving_rider_ids: leaving.sort() };
+  return (data || []).filter((r) => r.race_id !== race.id).map((r) => r.rider_id).sort();
 }
 
 /**
