@@ -255,7 +255,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 6912
     verified: 2026-12-22
-    note: "Trin 1-6 bygget, slukket. Løbsfilm, tekster og managerens knap (trin 7) mangler."
+    note: "Trin 1-6 bygget, slukket. Mangler: virkning af Jag, endagsløb på bjerg, managerens knap, film og tekster."
     decision: goer-faerdigt
     decide_by: 2027-01-05
 
