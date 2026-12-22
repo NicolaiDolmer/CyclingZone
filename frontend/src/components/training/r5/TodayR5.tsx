@@ -54,7 +54,7 @@ import {
   AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING, INJURED,
   bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
   matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, injuredSlots, injuryCoverage, coverInjured, canChangeToday, programSlotFor, slotsWhere, wholeDayInjured, showsInjuryRisk,
-  canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
+  canSetTrainingToday, sortR5Rows, statusKeys, takesTeamTraining, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
   type AssistantVerdict, type DayLoad, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledActivity, type SettledRow, type Sort,
@@ -972,7 +972,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     <span className="ms-auto inline-flex items-center gap-2">
       <span className="text-cz-2">{t("today.setForGroup")}</span>
       <EffortControl levelsOn={levelsOn} scope={`${t("today.setForGroup")} ${g.label}`} value={null}
-        onPick={(v) => { void applyEffort(v, g.rows.filter(canSetTrainingToday).map((r) => r.id)); }}
+        onPick={(v) => { void applyEffort(v, g.rows.filter(takesTeamTraining).map((r) => r.id)); }}
         disabled={r5.bulkApplying} testId="r5-group-effort" />
     </span>
   );
@@ -1134,7 +1134,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                 {!locked && (
                   <div className="basis-full">
                     <EffortControl levelsOn={levelsOn} scope={`${t("today.setForGroup")} ${g.label}`} value={null}
-                      onPick={(v) => { void applyEffort(v, g.rows.filter(canSetTrainingToday).map((r) => r.id)); }}
+                      onPick={(v) => { void applyEffort(v, g.rows.filter(takesTeamTraining).map((r) => r.id)); }}
                       disabled={r5.bulkApplying} full testId="r5-group-effort" />
                   </div>
                 )}

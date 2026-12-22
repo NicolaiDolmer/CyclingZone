@@ -337,6 +337,15 @@ export function canSetTrainingToday(row: Pick<R5Row, "racing" | "fields" | "race
 }
 
 /**
+ * Faar rytteren holdlinjens og gruppeknappens valg med? Valget gemmes som hans plan og gaelder
+ * ogsaa de naeste dage, saa en rytter, der er skadet hele dagen, er med: ellers ville han traene
+ * efter den gamle plan, naar han er rask igen (#9339). Hans egne pas i dag er stadig laast.
+ */
+export function takesTeamTraining(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots">): boolean {
+  return !row.racing || canSetTrainingToday(row);
+}
+
+/**
  * En afregnet kvitterings-raekke (dagens todayRun.report.riders, samlet pr. rytter):
  * hvad rytteren FAKTISK koerte, pr. loebsdag i `activities`.
  */
@@ -793,7 +802,7 @@ export function teamLine(
   shown: readonly Pick<R5Row, "id" | "racing" | "fields" | "raceFieldsKnown" | "ranSlots">[],
 ): { kind: "selected" | "team"; ids: string[] } {
   // #9157: en rytter med loeb paa een loebsdag traener de andre og er med.
-  const selectable = shown.filter(canSetTrainingToday).map((r) => r.id);
+  const selectable = shown.filter(takesTeamTraining).map((r) => r.id);
   const picked = [...pruneSelection(selected, new Set(selectable))];
   if (picked.length > 0) return { kind: "selected", ids: picked };
   // En markering af kun loebende ryttere er stadig en markering: den bliver

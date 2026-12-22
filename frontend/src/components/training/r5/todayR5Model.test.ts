@@ -620,13 +620,16 @@ test("#9339 skadet paa pas 1-2: de staar som skadet, og kun de tre andre taeller
   assert.equal(isTraining(r), true);
 });
 
-test("#9339 skadet hele dagen: intet at saette, ikke med i holdlinjen, ingen belastning", () => {
+test("#9339 skadet hele dagen: intet at saette i dag, men holdets valg gaelder ham stadig, og ingen belastning", () => {
   const fields = coverInjured(TEMPO5, injuryCoverage(raceDays(7), TEMPO5).covered);
   assert.equal(wholeDayInjured(fields), true);
   const r = row({ id: "a", fields });
   assert.equal(canSet9339(r), false);
   assert.equal(isTraining(r), false);
-  assert.deepEqual(teamLine(new Set(), [r, row({ id: "b" })]).ids, ["b"]);
+  // Holdets valg gemmes som hans plan for de naeste dage, som foer #9339. Et loeb hele dagen er stadig ude.
+  assert.deepEqual(teamLine(new Set(), [r, row({ id: "b" })]).ids, ["a", "b"]);
+  assert.deepEqual(teamLine(new Set(["a"]), [r, row({ id: "b" })]), { kind: "selected", ids: ["a"] });
+  assert.deepEqual(teamLine(new Set(), [row({ id: "c", racing: true, fields: Array(5).fill(STAGE) }), r]).ids, ["a"]);
   assert.equal(yourDay(fields, "tempo"), null);
   assert.equal(dayLoad(fields, undefined, injuredSlots(raceDays(7), TEMPO5)), null);
   // Uden en plan er dagen heller ikke en hviledag, spilleren har valgt.
@@ -688,6 +691,11 @@ test("#9339 et loebsfelt staar stadig som loeb, og uden skade er alt uaendret", 
   assert.deepEqual(fields, [STAGE, PENDING_9339, INJURED, INJURED, INJURED]);
   assert.equal(canSet9339(row({ id: "a", racing: true, raceFieldsKnown: true, fields })), false);
   assert.deepEqual(coverInjured(TEMPO5, injuryCoverage(raceDays(0), TEMPO5).covered), TEMPO5);
+});
+
+test("#9339 TodayR5: gruppeknappen tager en rytter, der er skadet hele dagen, med paa baade computer og telefon", () => {
+  const src = readFileSync(join(here, "TodayR5.tsx"), "utf8");
+  assert.equal(src.split("applyEffort(v, g.rows.filter(takesTeamTraining)").length - 1, 2);
 });
 
 test("#9339 TodayR5: det skadede pas er tekst, ikke en knap, og de tre tekster findes paa fem sprog", () => {
