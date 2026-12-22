@@ -23,6 +23,7 @@ import { deriveAbilities } from "./abilityDerivation.js";
 import { loadHumanSeasonEndTeams } from "./economyEngine.js";
 import { buildBoardMeetingPayload, regenerateMandateFocus, signMandate } from "./boardMandateMeeting.js";
 import { ensureMandateForTeamFormation } from "./boardMandateEngine.js";
+import { runParkingSweep } from "./managerParking.js";
 
 const FIXED_NOW = Date.UTC(2026, 11, 22, 12, 0, 0);
 const STAT_KEYS = Object.keys(LEGACY_STAT_TO_ABILITY);
@@ -37,8 +38,8 @@ const STANDING = { team_id: TEAM_ID, season_id: "s6", division: 2, rank_in_divis
 const CLIMBER = { stat_fl: 62, stat_bj: 80, stat_kb: 76, stat_bk: 68, stat_tt: 80, stat_bro: 55, stat_sp: 55, stat_acc: 58, stat_udh: 72, stat_mod: 76, stat_res: 78, stat_ftr: 64 };
 const SPRINTER = { stat_fl: 72, stat_bj: 55, stat_kb: 60, stat_bk: 64, stat_tt: 58, stat_bro: 60, stat_sp: 80, stat_acc: 78, stat_udh: 62, stat_mod: 62, stat_res: 68, stat_ftr: 60 };
 
-/** Klatrehold, hvor ingen rytter har gamle tal: kun evnerne afslører holdtypen. */
-const RIDERS = [...Array(7).fill(CLIMBER), ...Array(3).fill(SPRINTER)].map((stats, i) => {
+/** Ryttere uden gamle tal: kun evnerne afslører holdtypen. */
+const squad = (profiles) => profiles.map((stats, i) => {
   const id = `r${i}`;
   const derived = deriveAbilities({}, { id, ...stats });
   return {
@@ -50,8 +51,10 @@ const RIDERS = [...Array(7).fill(CLIMBER), ...Array(3).fill(SPRINTER)].map((stat
     abilities: Object.fromEntries(BOARD_ABILITY_KEYS.map((k) => [k, derived[k]])),
   };
 });
+const RIDERS = squad([...Array(7).fill(CLIMBER), ...Array(3).fill(SPRINTER)]);
+const SPRINT_RIDERS = squad(Array(10).fill(SPRINTER));
 
-function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true, goals = [], confidence = 60, riderError = null }) {
+function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true, goals = [], confidence = 60, riderError = null, squadRiders = RIDERS }) {
   /** @type {Record<string, any[]>} */
   const tables = {
     app_config: [
@@ -80,7 +83,7 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true, goa
     const result = () => {
       if (table === "riders") {
         riderSelects.push(select);
-        const rows = RIDERS.map(({ row, abilities }) => ({
+        const rows = squadRiders.map(({ row, abilities }) => ({
           ...row,
           ...(select.includes(`${BOARD_ABILITIES_ALIAS}:rider_derived_abilities(`) ? { [BOARD_ABILITIES_ALIAS]: abilities } : {}),
         }));
@@ -124,6 +127,8 @@ function makeClient({ abilitiesFlag, focus = "balanced", withMandate = true, goa
     };
     const chain = {
       eq(col, value) { filters.push((r) => r[col] === value); return chain; },
+      lte(col, value) { filters.push((r) => r[col] <= value); return chain; },
+      not() { return chain; },
       select() { return chain; },
       single: async () => ({ data: run()[0] ?? null, error: null }),
       maybeSingle: async () => ({ data: run()[0] ?? null, error: null }),
@@ -283,6 +288,72 @@ test("tændt: kan rytterne ikke hentes, gemmes intet nyt mål", async () => {
   await assert.rejects(regenerateMandateFocus(client, { teamId: TEAM_ID, focus: "star_signing" }), /riders lookup failed/);
   assert.equal(client.tables.board_mandates[0].focus, "balanced");
   assert.deepEqual(client.tables.board_mandates[0].goals, []);
+});
+
+test("slukket: kan rytterne ikke hentes, svarer årsmødet som før i stedet for at fejle", async () => {
+  for (const flag of ["off", undefined]) {
+    const client = makeClient({ abilitiesFlag: flag, riderError: { message: "timeout" } });
+    await regenerateMandateFocus(client, { teamId: TEAM_ID, focus: "star_signing" });
+    assert.equal(client.tables.board_mandates[0].focus, "star_signing");
+  }
+});
+
+/** Genindplacér holdet ved skiftet. `failReads`: så mange opslag af kontakten fejler først. */
+async function sweepReturningTeam(abilitiesFlag, { failReads = 0, ...sweep } = {}) {
+  const client = makeClient({ abilitiesFlag, withMandate: false, squadRiders: SPRINT_RIDERS });
+  const parked = { ...TEAM, user_id: "u1", parked_at: "2026-11-01T00:00:00Z", next_season_signup_at: "2026-12-01T00:00:00Z" };
+  client.tables.teams = [parked];
+  const seen = { reads: 0 };
+  const from = client.from;
+  client.from = (table) => {
+    if (table !== "app_config") return from(table);
+    return { ...from(table), select: (columns) => ({
+      eq(col, key) {
+        const query = from(table).select(columns).eq(col, key);
+        if (key !== BOARD_PROFILE_ABILITIES_FLAG_KEY) return query;
+        return { maybeSingle: async () => {
+          seen.reads += 1;
+          return seen.reads <= failReads ? { data: null, error: { message: "timeout" } } : query.maybeSingle();
+        } };
+      },
+    }) };
+  };
+  const run = (extra = {}) => runParkingSweep({
+    supabase: client, seasonId: "s5", now: new Date(FIXED_NOW), mandateSeasonNumber: null,
+    teams: [parked], users: [{ id: "u1", last_seen: "2026-12-21T00:00:00Z" }], subscriptions: [],
+    pickDivision: async () => ({ division: 2, leagueDivisionId: null }), ...sweep, ...extra,
+  });
+  return { client, seen, run, goals: () => client.tables.board_mandates.map((m) => goalsOf(m.goals)) };
+}
+
+test("genindplaceret hold: skiftets svar bruges, og et fejlende opslag kan ikke give gamle mål", async () => {
+  const healthy = await sweepReturningTeam("on", { abilitiesOn: true });
+  await healthy.run();
+  const old = await sweepReturningTeam("on", { abilitiesOn: false });
+  await old.run();
+  assert.equal(healthy.goals().length, 1);
+  assert.notDeepEqual(healthy.goals(), old.goals(), "prøveholdet skal få andre mål med den gamle holdtype");
+
+  const outage = await sweepReturningTeam("on", { abilitiesOn: true, failReads: Infinity });
+  await outage.run();
+  assert.equal(outage.seen.reads, 0);
+  assert.deepEqual(outage.goals(), healthy.goals());
+});
+
+test("genindplacering uden for skiftet: vedvarende fejl stopper før første skrivning, og næste kørsel retter det", async () => {
+  const expected = await sweepReturningTeam("on", { abilitiesOn: true });
+  await expected.run();
+  // Kontakten fejler i alle fire forsøg af første kørsel.
+  const sweep = await sweepReturningTeam("on", { failReads: 4 });
+  const realSetTimeout = mock.method(globalThis, "setTimeout", (callback) => setImmediate(callback));
+  try {
+    await assert.rejects(sweep.run(), /4 forsøg \(timeout\)/);
+    assert.equal(sweep.goals().length, 0);
+    assert.ok(sweep.client.tables.teams[0].parked_at);
+    await sweep.run();
+  } finally { realSetTimeout.mock.restore(); }
+  assert.equal(sweep.client.tables.teams[0].parked_at, null);
+  assert.deepEqual(sweep.goals(), expected.goals());
 });
 
 test("vagt: ingen bestyrelseskode henter ryttere med select(\"*\") uden om kontakten", () => {

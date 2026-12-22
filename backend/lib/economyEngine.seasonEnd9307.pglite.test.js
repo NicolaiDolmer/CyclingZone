@@ -282,13 +282,22 @@ async function runWithFlagOutage(f, times) {
   const { supabase, seen } = failBoardFlagReads(f.newClient(), times);
   const waits = [];
   const judged = new Map();
+  const sweeps = [];
   const run = processSeasonEnd(SEASON, {
     supabase, now: NOW,
     flagRetrySleep: async (ms) => { waits.push(ms); },
-    advanceMandateAtSeasonEnd: async (_client, { team, riders }) => { judged.set(team.name, { team, riders }); },
+    advanceMandateAtSeasonEnd: async (_client, { team, riders }) => {
+      assert.ok(!judged.has(team.name), `${team.name} fik mål to gange`);
+      judged.set(team.name, { team, riders });
+    },
+    isSeasonSignupEnabled: async () => true,
+    runParkingSweep: async ({ abilitiesOn }) => {
+      sweeps.push(abilitiesOn);
+      return { alreadySwept: true, park: null, unpark: null, signupsReset: null, signupsResetError: null };
+    },
   });
   const [result] = await Promise.allSettled([run]);
-  return { result, reads: seen.reads, waits, judged };
+  return { result, reads: seen.reads, waits, judged, sweeps };
 }
 
 /** Et sprinthold født med de nye evner: ingen gamle stat_*. */
@@ -309,12 +318,13 @@ test("#9545 sæsonskiftet: to fejlede læsninger og så held giver den tændte h
   const f = await fixture(t);
   await addSprinters(f.db);
   await setBoardFlag(f.db, "on");
-  const { result, reads, waits, judged } = await runWithFlagOutage(f, 2);
+  const { result, reads, waits, judged, sweeps } = await runWithFlagOutage(f, 2);
   assert.equal(result.status, "fulfilled", String(result.reason));
   assert.equal(profileOf(judged.get("Stays")), "sprint");
   assert.ok(judged.get("Stays").riders.every((rider) => rider.board_abilities));
   assert.equal(reads, 3);
   assert.equal(waits.length, 2);
+  assert.deepEqual(sweeps, [true], "de genindplacerede hold får det samme svar uden et nyt opslag");
   await verifyCompleted(f.db);
 });
 
@@ -326,17 +336,19 @@ test("#9545 sæsonskiftet: vedvarende fejl stopper før enhver skrivning, og en 
   assert.equal(stopped.result.status, "rejected");
   // Admin-ruten frigiver kun sit krav på sæsonen ved netop denne fejltype.
   assert.ok(stopped.result.reason instanceof SeasonOverflowPreflightError);
-  assert.match(stopped.result.reason.message, new RegExp(`${BOARD_FLAG}.*before any writes`));
+  assert.match(stopped.result.reason.message, new RegExp(`${BOARD_FLAG}.*4 forsøg \\(fixture flag outage\\).*før den skrev noget`));
   assert.equal(stopped.reads, 4);
   assert.deepEqual(stopped.waits, [500, 1_500, 4_000]);
   assert.deepEqual(writesIn(f.calls), []);
   assert.equal(stopped.judged.size, 0);
+  assert.deepEqual(stopped.sweeps, []);
   assert.deepEqual((await f.db.query("SELECT kind FROM events")).rows, []);
   assert.equal((await f.db.query("SELECT status FROM seasons WHERE id = $1", [SEASON])).rows[0].status, "active");
 
   const resumed = await runWithFlagOutage(f, 0);
   assert.equal(resumed.result.status, "fulfilled", String(resumed.result.reason));
   assert.equal(profileOf(resumed.judged.get("Stays")), "sprint");
+  assert.deepEqual([...resumed.judged.keys()].sort(), ["Promoted", "Relegated", "Stays"]);
   await verifyCompleted(f.db);
 });
 
@@ -345,9 +357,10 @@ test("#9545 sæsonskiftet: slukket, beta og manglende række regner som før ude
     const f = await fixture(t);
     await addSprinters(f.db);
     if (value) await setBoardFlag(f.db, value);
-    const { result, reads, waits, judged } = await runWithFlagOutage(f, 0);
+    const { result, reads, waits, judged, sweeps } = await runWithFlagOutage(f, 0);
     assert.equal(result.status, "fulfilled", String(result.reason));
     assert.equal(reads, 1);
+    assert.deepEqual(sweeps, [false]);
     assert.deepEqual(waits, []);
     const stays = judged.get("Stays");
     assert.notEqual(profileOf(stays), "sprint");

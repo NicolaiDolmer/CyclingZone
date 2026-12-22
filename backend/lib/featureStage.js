@@ -121,12 +121,12 @@ async function queryFlagValue(supabase, key) {
   try {
     const { data, error } = await supabase
       .from("app_config").select("value").eq("key", key).maybeSingle();
-    if (error) return { ok: false, value: null };
+    if (error) return { ok: false, value: null, error };
     return { ok: true, value: data?.value ?? null }; // boolean | "off"|"beta"|"on" | null
-  } catch {
+  } catch (error) {
     // catch-ok: en kastet fejl er et opslagsfejl og giver null (= off), som før.
     // Den caches ikke (regel 1), så næste kald prøver igen.
-    return { ok: false, value: null };
+    return { ok: false, value: null, error };
   }
 }
 
@@ -155,7 +155,7 @@ export async function readFlagStage(supabase, key, { fresh = false, strict = fal
   if (strict) {
     if (!supabase?.from) throw new Error(`Cannot read feature flag: ${key}`);
     const result = await queryFlagValue(supabase, key);
-    if (!result.ok) throw new Error(`Cannot read feature flag: ${key}`);
+    if (!result.ok) throw new Error(`Cannot read feature flag: ${key}`, { cause: result.error });
     return result.value;
   }
   if (!supabase?.from) return null;

@@ -167,8 +167,8 @@ async function fetchAllRowsOrThrow(buildQuery, message) {
 
 /**
  * @param {any} supabaseClient
- * @param {{ now?: () => number, abilitiesOn?: boolean }} [options] `now`: fast ur til flagopslaget
- *   (prøver, #9545). `abilitiesOn`: kontakten, når kalderen allerede har læst den (processSeasonEnd).
+ * @param {{ now?: () => number, abilitiesOn?: boolean }} [options] `now`: fast ur til flagopslaget (prøver,
+ *   #9545). `abilitiesOn`: kontakten, når kalderen allerede har læst den (processSeasonEnd).
  */
 export async function loadHumanSeasonEndTeams(supabaseClient, { now, abilitiesOn } = {}) {
   // #2951 (opfølgning på #2907/#2932): teams-filtret er på 156 menneskehold
@@ -1683,6 +1683,28 @@ export async function payDivisionBonuses(standings, seasonId, supabaseClient) {
 
 // ─── Season End Processing ────────────────────────────────────────────────────
 
+/**
+ * @param {string} seasonId
+ * @param {TeamSeasonEndOptions & {
+ *   isSeasonEndDivisionMovementSkipped?: typeof isSeasonEndDivisionMovementSkipped,
+ *   isSeasonSignupEnabled?: typeof isSeasonSignupEnabled,
+ *   runParkingSweep?: typeof runParkingSweep,
+ *   reseedTierPools?: typeof reseedTierPools,
+ *   updateRiderValues?: typeof updateRiderValues,
+ *   startSequentialNegotiation?: typeof startSequentialNegotiation,
+ *   movementCompleted?: boolean,
+ *   recordMovementComplete?: () => Promise<unknown>,
+ *   renewCutover?: () => Promise<void>,
+ *   moveCutoverTeam?: (teamId: string, division: number, poolId: number) => Promise<unknown>,
+ * }} deps
+ *
+ * Full season-end processing:
+ * 1. Deduct rider salaries
+ * 2. Charge interest on debt
+ * 3. Evaluate board satisfaction
+ * 4. Update divisions (promotion/relegation)
+ * 5. Update sponsor income for next season
+ */
 export class SeasonOverflowPreflightError extends Error {
   /** @param {unknown} cause */
   constructor(cause) {
@@ -1700,43 +1722,6 @@ export async function readSeasonOverflowFlag(supabase) {
   }
 }
 
-/**
- * #9545 · Strengt opslag med genforsøg, før skiftet skriver noget. Samme fejltype som ovenfor,
- * så admin-ruten frigiver sit krav på sæsonen, og cron prøver igen næste minut.
- * @param {SeasonOverflowClient} supabase
- * @param {((ms: number) => Promise<unknown>) | undefined} sleep
- */
-async function readSeasonEndBoardAbilities(supabase, sleep) {
-  try {
-    return await readBoardProfileAbilitiesForSeasonEnd(supabase, sleep);
-  } catch (error) {
-    throw new SeasonOverflowPreflightError(error);
-  }
-}
-
-/**
- * @param {string} seasonId
- * @param {TeamSeasonEndOptions & {
- *   isSeasonEndDivisionMovementSkipped?: typeof isSeasonEndDivisionMovementSkipped,
- *   isSeasonSignupEnabled?: typeof isSeasonSignupEnabled,
- *   runParkingSweep?: typeof runParkingSweep,
- *   reseedTierPools?: typeof reseedTierPools,
- *   updateRiderValues?: typeof updateRiderValues,
- *   startSequentialNegotiation?: typeof startSequentialNegotiation,
- *   movementCompleted?: boolean,
- *   recordMovementComplete?: () => Promise<unknown>,
- *   renewCutover?: () => Promise<void>,
- *   moveCutoverTeam?: (teamId: string, division: number, poolId: number) => Promise<unknown>,
- *   flagRetrySleep?: (ms: number) => Promise<unknown>,
- * }} deps
- *
- * Full season-end processing:
- * 1. Deduct rider salaries
- * 2. Charge interest on debt
- * 3. Evaluate board satisfaction
- * 4. Update divisions (promotion/relegation)
- * 5. Update sponsor income for next season
- */
 export async function processSeasonEnd(seasonId, deps = {}) {
   console.log(`\n🏆 Processing season end: ${seasonId}`);
   const supabaseClient = deps.supabase ?? await getDefaultSupabaseClient();
@@ -1771,7 +1756,9 @@ export async function processSeasonEnd(seasonId, deps = {}) {
   // Load finance/board inputs before any writes, so relationship drift cannot
   // trigger division movement and then skip the finance loop.
   const overflowEnabled = await readSeasonOverflowFlag(supabaseClient);
-  const abilitiesOn = await readSeasonEndBoardAbilities(supabaseClient, deps.flagRetrySleep);
+  // #9545: læses strengt og kun her; fejltypen lader admin-ruten frigive sit krav på sæsonen.
+  const abilitiesOn = await readBoardProfileAbilitiesForSeasonEnd(supabaseClient, deps)
+    .catch((/** @type {unknown} */ error) => { throw new SeasonOverflowPreflightError(error); });
   const teams = await loadHumanSeasonEndTeams(supabaseClient, { abilitiesOn });
   const isMovementSkippedFn =
     deps.isSeasonEndDivisionMovementSkipped ?? isSeasonEndDivisionMovementSkipped;
@@ -1854,7 +1841,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
       // seasonId gør sweepen idempotent pr. sæson (se runParkingSweep): en
       // genkørsel af sæson-slut parkerer ikke hold hvis tilmelding er brugt.
       // #6773: et genindplaceret hold spiller næste sæson og får sit mandat for den.
-      const sweep = await sweepFn({ supabase: supabaseClient, seasonId, now: notificationNow, mandateSeasonNumber: currentSeasonNumber + 1 });
+      const sweep = await sweepFn({ supabase: supabaseClient, seasonId, now: notificationNow, mandateSeasonNumber: currentSeasonNumber + 1, abilitiesOn });
       if (deps.atomicCutover && sweep.signupsResetError) throw new Error(sweep.signupsResetError);
       if (sweep.alreadySwept) {
         console.log(`  🅿️  Parkering (#4592 del 2): allerede kørt for sæson ${seasonId} — springes over.`);
