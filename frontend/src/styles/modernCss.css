@@ -3,30 +3,21 @@
    Filen er uden for @layer med vilje: den skal kunne afløse Tailwind-klasser. */
 
 /* 1. Streger mellem felter tegnet af selve gitteret (følger rækkebrydning).
-   `row-rule` er feature-testen: `column-rule` findes overalt til spalter. */
+   `row-rule` er feature-testen: `column-rule` findes overalt til spalter.
+   Kun under sm: fra sm og op er rækken uændret. */
 @supports (row-rule: 1px solid) {
-  .cz-field-rules {
-    column-rule: 1px solid var(--border);
-    row-rule: 1px solid var(--border);
-    /* Ingen lodret stump ved et tomt felt til sidst i gitteret. */
-    column-rule-visibility-items: between;
-    row-rule-visibility-items: around;
-  }
-  /* Vandret række (fra sm, samme breakpoint som Tailwind, også ved større
-     skriftstørrelse): gap-reglen afløser felternes egne højrekanter. */
-  @media (min-width: 40rem) {
+  @media not all and (min-width: 40rem) {
     .cz-field-rules {
-      column-gap: calc(3rem + 1px);
-    }
-    .cz-field-rules > * {
-      margin-inline-end: 0;
-      padding-inline-end: 0;
-      border-inline-end-width: 0;
+      column-rule: 1px solid var(--border);
+      row-rule: 1px solid var(--border);
+      /* Ingen lodret stump ved et tomt felt til sidst i gitteret. */
+      column-rule-visibility-items: between;
+      row-rule-visibility-items: around;
     }
   }
 }
 
-/* 2. Siden bag et vindue står stille. Laget skal være en rullecontainer
+/* 2. Rul over et vindue fortsætter ikke ned i siden bagved. Laget skal være en rullecontainer
    (`overflow: hidden`) for at kunne holde på rullet. */
 @supports (overscroll-behavior: contain) {
   [role="dialog"][aria-modal="true"],
@@ -42,18 +33,5 @@
      beholde deres rulning. */
   .relative.z-10[role="dialog"][aria-modal="true"]:not([class*="overflow"]) {
     overflow: hidden;
-  }
-}
-
-/* 3. Læsbar tekst på en flade, hvis farve ikke kendes på forhånd (holdfarver,
-   trøjer). Kalderen sætter --cz-fill og sin egen beregnede tekstfarve i
-   --cz-on-fill, som gælder, hvor browseren ikke selv kan vælge. */
-.cz-on-fill {
-  background-color: var(--cz-fill);
-  color: var(--cz-on-fill);
-}
-@supports (color: contrast-color(red)) {
-  .cz-on-fill {
-    color: contrast-color(var(--cz-fill));
   }
 }

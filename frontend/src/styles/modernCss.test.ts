@@ -25,11 +25,7 @@ function outsideSupports(source: string) {
 }
 
 test("nye egenskaber står kun bag @supports", () => {
-  assert.doesNotMatch(outsideSupports(css), /row-rule|column-rule|overscroll-behavior|contrast-color|overflow/);
-});
-
-test("farvet flade har kalderens tekstfarve uden contrast-color", () => {
-  assert.match(outsideSupports(css), /\.cz-on-fill\s*\{[^}]*color:\s*var\(--cz-on-fill\)/);
+  assert.doesNotMatch(outsideSupports(css), /row-rule|column-rule|overscroll-behavior|overflow/);
 });
 
 test("laget er koblet på: index.css importerer filen, og HeroStats bærer gitterklassen", () => {
@@ -37,7 +33,12 @@ test("laget er koblet på: index.css importerer filen, og HeroStats bærer gitte
   assert.match(readFileSync(new URL("../components/ui/HeroStats.jsx", import.meta.url), "utf8"), /cz-field-rules/);
 });
 
-test("vinduer med egen rulning beholder den, og brudpunktet følger sm", () => {
+test("vinduer med egen rulning beholder den", () => {
   assert.match(css, /\.relative\.z-10\[[^{]*:not\(\[class\*="overflow"\]\)\s*\{/);
-  assert.match(css, /@media \(min-width: 40rem\)/);
+});
+
+test("fra sm og op rører laget ikke nøgletalsrækken", () => {
+  const phoneOnly = css.match(/@media not all and \(min-width: 40rem\)\s*\{\s*\.cz-field-rules\s*\{[^}]*\}\s*\}/);
+  assert.ok(phoneOnly, "gitterstregerne skal stå bag brudpunktet for telefon");
+  assert.doesNotMatch(css.replace(phoneOnly[0], ""), /cz-field-rules/);
 });
