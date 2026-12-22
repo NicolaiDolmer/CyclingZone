@@ -120,7 +120,7 @@ test("findPreloadPage vælger den mest præcise rute", () => {
 
 test("App.jsx: hver forhåndshentet side er den samme som rutens, og ingen adminsider", () => {
   const app = readFileSync(join(__dirname, "..", "App.jsx"), "utf8");
-  const table = app.match(/const PRELOAD_ROUTES = \[([\s\S]*?)\]\.map/)![1];
+  const table = app.match(/const PRELOAD_TABLE = \[([\s\S]*?)\n\];/)![1];
   const entries = [...table.matchAll(/\["([^"]+)", (\w+)\]/g)].map(([, path, page]) => ({ path, page }));
   assert.ok(entries.length > 30);
   for (const { path, page } of entries) {

@@ -170,7 +170,8 @@ const StaffProfilePage = lazy(() => import("./pages/StaffProfilePage"));
 
 // #8009: hvilken side et internt link peger på, så koden kan hentes, når linket
 // trykkes ned. Adminsider og rene redirects står bevidst ikke her.
-const PRELOAD_ROUTES = [
+/** @type {[string, import("./lib/routeCodePreload.ts").PreloadablePage][]} */
+const PRELOAD_TABLE = [
   ["/dashboard", DashboardPage], ["/riders", RidersPage], ["/riders/:id", RiderStatsPage],
   ["/staff/:id", StaffProfilePage], ["/auctions", AuctionsPage], ["/auctions/history", AuctionHistoryPage],
   ["/transfers", TransfersPage], ["/team", TeamPage], ["/teams/:id", TeamProfilePage],
@@ -187,7 +188,8 @@ const PRELOAD_ROUTES = [
   ["/rules", RulesPage], ["/patch-notes", PatchNotesPage], ["/roadmap", RoadmapPage],
   ["/login", LoginPage], ["/privatlivspolitik", PrivacyPolicyPage], ["/privacy-policy", PrivacyPolicyPage],
   ["/handelsbetingelser", TermsPage], ["/terms", TermsPageEn], ["/founder-supporter", FounderSupporterPage],
-].map(([path, page]) => ({ path, page }));
+];
+const PRELOAD_ROUTES = PRELOAD_TABLE.map(([path, page]) => ({ path, page }));
 
 // #3102 etape 3: /races er opløst — kalender-fanen (holdudtagelses-boardet) bor
 // i Planlægnings-hubben, verdens-kataloget i Resultat-hubbens Arkiv, og de
