@@ -60,7 +60,7 @@ export interface PhoneMenuGroup { key: string; label: string; items: PhoneMenuIt
 
 export interface PhoneMenuSheetProps {
   onClose: () => void;
-  navBar: Pick<PhoneNavBarProps, "unread" | "planningCount" | "planningLabel">;
+  navBar: Pick<PhoneNavBarProps, "unread" | "planningCount" | "planningUrgent" | "planningLabel">;
   /** Computerens grupper, urørte: intet punkt udelades, fordi det også står i bunden. */
   navGroups: PhoneMenuGroup[];
   bottomItems: PhoneMenuItem[];
@@ -272,12 +272,14 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
     </Group>
   );
 
+  // z-toast: samtykke- og opdateringsbjælken står i samme lag tidligere i siden, så
+  // arket ligger over dem. Ellers dækkede de menuens nederste punkter.
   return (
     <OverlayScrim
       isOpen
       isDismissable
       onOpenChange={(open) => { if (!open) onClose(); }}
-      className="cz-overlay-backdrop fixed inset-0 z-modal flex flex-col overscroll-contain bg-black/60 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden"
+      className="cz-overlay-backdrop fixed inset-0 z-toast flex flex-col overscroll-contain bg-black/60 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden"
     >
       <OverlayModal className="flex min-h-0 flex-1 flex-col outline-hidden">
         <OverlayDialog aria-label={t("nav.item.menu")} className="flex min-h-0 flex-1 flex-col outline-hidden">

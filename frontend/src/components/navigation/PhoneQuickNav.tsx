@@ -33,6 +33,8 @@ export interface PhoneNavBarProps {
   unread: number;
   /** Løb, der mangler udtagelse før fristen (0 = intet tal). */
   planningCount: number;
+  /** Rødt tal, når holdet reelt ikke stiller op (PLANNING_CENTER_RULES, #4983). */
+  planningUrgent: boolean;
   /** Hvad tallet ved Planlægning betyder, til skærmlæsere. */
   planningLabel: string;
   menuOpen: boolean;
@@ -45,17 +47,17 @@ const TAB =
 const tone = (active: boolean) => (active ? "text-cz-accent" : "text-cz-sidebar-2 hover:text-cz-sidebar-1");
 const LABEL = "max-w-full text-center leading-tight wrap-break-word";
 
-function CountBadge({ count, label }: { count: number; label?: string }) {
+function CountBadge({ count, label, urgent = false }: { count: number; label?: string; urgent?: boolean }) {
   if (count <= 0) return null;
   return (
-    <span className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-cz-accent px-1 text-3xs font-black leading-none tabular-nums text-cz-on-accent">
+    <span className={`absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-3xs font-black leading-none tabular-nums ${urgent ? "bg-cz-danger text-cz-card" : "bg-cz-accent text-cz-on-accent"}`}>
       {formatNavBadgeCount(count)}
       {label && <span className="sr-only"> {label}</span>}
     </span>
   );
 }
 
-export function PhoneNavBar({ unread, planningCount, planningLabel, menuOpen, onToggleMenu, onNavigate }: PhoneNavBarProps) {
+export function PhoneNavBar({ unread, planningCount, planningUrgent, planningLabel, menuOpen, onToggleMenu, onNavigate }: PhoneNavBarProps) {
   const { t } = useTranslation("common");
   const location = useLocation();
   const counts: Record<Badge, number> = { unread, planning: planningCount };
@@ -73,7 +75,7 @@ export function PhoneNavBar({ unread, planningCount, planningLabel, menuOpen, on
           >
             <span className="relative">
               <Icon size={20} aria-hidden="true" />
-              {badge && <CountBadge count={counts[badge]} label={badge === "planning" ? planningLabel : undefined} />}
+              {badge && <CountBadge count={counts[badge]} label={badge === "planning" ? planningLabel : undefined} urgent={badge === "planning" && planningUrgent} />}
             </span>
             <span className={LABEL}>{t(labelKey)}</span>
           </Link>

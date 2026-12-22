@@ -815,8 +815,8 @@ export default function Layout({ viewerId } = {}) {
     if (Object.keys(flagStages).length === 0) return; // ikke hentet endnu, eller fejlet: behold det huskede
     if (!session) return; // logget ud: overskriv ikke en beta-testers huskede svar
     writeCachedSentenceCase(isSentenceCaseOn(flagStages[SENTENCE_CASE_FLAG_KEY]));
-    writeCachedPhoneNav(isPhoneNavOn(flagStages[PHONE_NAV_FLAG_KEY])); // #9465
-  }, [flagStages, session]);
+    writeCachedPhoneNav(isPhoneNavOn(flagStages[PHONE_NAV_FLAG_KEY]), viewerId); // #9465
+  }, [flagStages, session, viewerId]);
   // useLayoutEffect: attributten skal stå på <html>, før browseren tegner første gang.
   useLayoutEffect(() => {
     applySentenceCase(sentenceCaseOn);
@@ -824,7 +824,7 @@ export default function Layout({ viewerId } = {}) {
     return () => applySentenceCase(false);
   }, [sentenceCaseOn]);
   // #9465: telefonens navigation, trin 1. Det huskede svar bruges, til kontakten er hentet (#9156).
-  const [cachedPhoneNav] = useState(() => readCachedPhoneNav());
+  const [cachedPhoneNav] = useState(() => readCachedPhoneNav(viewerId));
   const phoneNavOn = resolvePhoneNav(flagStages, cachedPhoneNav);
   const closePhoneMenu = useCallback(() => setMobileOpen(false), []);
   useEffect(() => {
@@ -1212,6 +1212,7 @@ export default function Layout({ viewerId } = {}) {
   const phoneNavBar = {
     unread,
     planningCount: selectionReminder.tone === "none" ? 0 : selectionReminder.count,
+    planningUrgent: selectionReminder.tone === "urgent",
     planningLabel: t(selectionReminder.tone === "urgent" ? "a11y.selectionReminderUrgent" : "a11y.selectionReminder"),
   };
 
@@ -1265,7 +1266,7 @@ export default function Layout({ viewerId } = {}) {
           Uden den blæser indholdets min-content MAIN ud over mobil-viewporten →
           horizontal overflow + shrink-to-fit-skalering → klikpunkter rammer
           nabolayout (#1872). */}
-      <main className={`flex-1 min-w-0 md:ms-52 min-h-screen${phoneNavOn ? " pt-[env(safe-area-inset-top)]" : ""}`}>
+      <main className={`flex-1 min-w-0 md:ms-52 min-h-screen${phoneNavOn ? " pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" : ""}`}>
         {/* #3941 — Race Control driftsbanner: øverst på ALLE manager-sider, under
             den (mobile) top-nav og over den paddede indholds-wrapper. Renderer
             intet når der ingen aktive ops_notices er (fetch fejler stille). */}

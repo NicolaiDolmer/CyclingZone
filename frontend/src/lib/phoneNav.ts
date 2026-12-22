@@ -14,22 +14,23 @@ export function isPhoneNavOn(stage: string | null | undefined): boolean {
 // #9156: kontaktens svar hentes asynkront. Uden et husket svar ville den gamle
 // topbjælke og bundmenu blive tegnet først og derefter skiftet ud, så siden
 // hoppede. Samme greb som sentence_case_8725, men et slukket svar efterlader
-// intet på enheden.
+// intet på enheden. Svaret gælder kun den spiller, der fik det: en gæst eller en
+// anden konto på samme telefon arver det ikke.
 export const PHONE_NAV_CACHE_KEY = "cz_phone_nav_9465";
 
-export function readCachedPhoneNav(storage?: Pick<Storage, "getItem"> | null): boolean {
+export function readCachedPhoneNav(viewerId: string | undefined, storage?: Pick<Storage, "getItem"> | null): boolean {
   try {
     const store = storage === undefined ? globalThis.localStorage : storage;
-    return store?.getItem(PHONE_NAV_CACHE_KEY) === "1";
+    return Boolean(viewerId) && store?.getItem(PHONE_NAV_CACHE_KEY) === viewerId;
   } catch {
     return false;
   }
 }
 
-export function writeCachedPhoneNav(on: boolean, storage?: Pick<Storage, "setItem" | "removeItem"> | null): void {
+export function writeCachedPhoneNav(on: boolean, viewerId: string | undefined, storage?: Pick<Storage, "setItem" | "removeItem"> | null): void {
   try {
     const store = storage === undefined ? globalThis.localStorage : storage;
-    if (on) store?.setItem(PHONE_NAV_CACHE_KEY, "1");
+    if (on && viewerId) store?.setItem(PHONE_NAV_CACHE_KEY, viewerId);
     else store?.removeItem(PHONE_NAV_CACHE_KEY);
   } catch {
     // Kun en bekvemmelighed: uden lager skifter navigationen, når svaret kommer.
@@ -42,14 +43,14 @@ export function resolvePhoneNav(stages: Record<string, string> | null | undefine
   return isPhoneNavOn(stages[PHONE_NAV_FLAG_KEY]);
 }
 
-/** Fra denne bredde bruges computerens menu (Tailwinds `md`). */
-export const DESKTOP_NAV_QUERY = "(min-width: 768px)";
+/** Fra denne bredde bruges computerens menu. Samme mål som Tailwinds `md`, i rem, så CSS og JS altid er enige. */
+export const DESKTOP_NAV_QUERY = "(min-width: 48rem)";
 
 // Telefonens bundstreg: env(safe-area-inset-bottom) er 0, medmindre siden selv
 // tegner helt ud til kanten (viewport-fit=cover). Det sættes kun, mens den nye
 // navigation er tændt og telefonen holdes på højkant, så slukket er uændret, og
 // indholdet på en vandret telefon ikke kommer ind under kameraudskæringen.
-export const EDGE_TO_EDGE_QUERY = "(max-width: 767.98px) and (orientation: portrait)";
+export const EDGE_TO_EDGE_QUERY = "(width < 48rem) and (orientation: portrait)";
 const VIEWPORT_FIT = /,?\s*viewport-fit=[a-z]+/i;
 
 export function viewportContent(content: string, edgeToEdge: boolean): string {

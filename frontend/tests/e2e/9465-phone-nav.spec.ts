@@ -78,6 +78,14 @@ test.describe("Telefonens navigation (#9465)", () => {
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
   });
 
+  test("et hold, der ikke stiller op, giver et rødt tal ved Planlægning", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "kun telefon");
+    await mockJson(page, "**/api/me/selection-reminder**", { ...REMINDER, tone: "urgent" });
+    await mockJson(page, "**/api/feature-flags**", flags(true));
+    await login(page);
+    await expect(bar(page).getByRole("link", { name: /Planlægning/ }).locator(".bg-cz-danger")).toContainText("2");
+  });
+
   test("menuen rummer alle punkter fra computeren, også bundmenuens, i to spalter", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");
     await mockJson(page, "**/api/feature-flags**", flags(true));
@@ -145,6 +153,20 @@ test.describe("Telefonens navigation (#9465)", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("samtykkebjælken dækker ikke den åbne menu", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "kun telefon");
+    await mockJson(page, "**/api/feature-flags**", flags(true));
+    await login(page);
+    await page.addInitScript(() => localStorage.removeItem("cz_consent_v1"));
+    await page.reload();
+    const banner = page.getByRole("dialog", { name: "Jeg bruger data til at gøre spillet bedre" });
+    await expect(banner).toBeVisible();
+    const box = (await banner.boundingBox())!;
+    await menuButton(page).click();
+    await expect(menu(page)).toBeVisible();
+    expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest("[data-phone-menu]")), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
+  });
+
   test("bundstregen lægges til under knapperne, og siden publicerer den samlede højde", async ({ page, context, isMobile, browserName }) => {
     test.skip(!isMobile || browserName !== "chromium", "kun Chromium kan efterligne bundstregen");
     await mockJson(page, "**/api/feature-flags**", flags(true));
@@ -160,11 +182,12 @@ test.describe("Telefonens navigation (#9465)", () => {
 
   test("med husket svar står den nye bundmenu, mens kontakternes svar venter (#9156)", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");
+    await mockJson(page, "**/api/feature-flags**", flags(true));
     await login(page);
+    await expect(menuButton(page)).toBeVisible();
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => { release = r; });
     await mockJson(page, "**/api/feature-flags**", flags(true), gate);
-    await page.addInitScript(() => localStorage.setItem("cz_phone_nav_9465", "1"));
     await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
     await expect(menuButton(page)).toBeVisible();
     await expect(page.getByRole("button", { name: /^Åbn menu/ })).toHaveCount(0);

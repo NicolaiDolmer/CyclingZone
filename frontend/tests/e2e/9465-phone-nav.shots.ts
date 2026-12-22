@@ -121,6 +121,8 @@ async function measure(browser: Browser, phase: Phase, cached: boolean, path: st
     }).observe({ type: "layout-shift", buffered: true });
   }, cached);
   const runs: { total: number; entries: { value: number; at: number; nodes: string[] }[] }[] = [];
+  // Første indlæsning husker svaret; den tælles ikke med i "husket".
+  if (cached) { await page.goto(path, { waitUntil: "networkidle" }); await page.waitForTimeout(600); }
   for (let i = 0; i < 3; i += 1) {
     await page.goto(path, { waitUntil: "networkidle" });
     await page.waitForTimeout(900);

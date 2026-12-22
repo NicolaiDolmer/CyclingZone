@@ -62,7 +62,7 @@ export default function RaceSheet({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="absolute inset-x-0 bottom-0 flex h-[90dvh] flex-col rounded-t-cz border-t border-cz-border bg-cz-body"
+          className="absolute inset-x-0 bottom-0 flex h-[90dvh] flex-col rounded-t-cz border-t border-cz-border bg-cz-body pb-[env(safe-area-inset-bottom)]"
         >
           <header className="shrink-0 border-b border-cz-border bg-cz-card px-2 pb-2 pt-1.5" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             <div aria-hidden="true" className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-cz-3/40" />

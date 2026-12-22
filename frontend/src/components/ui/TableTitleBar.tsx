@@ -658,7 +658,7 @@ export function TableSheet({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="relative flex max-h-[85dvh] w-full flex-col rounded-t-cz border border-cz-border bg-cz-card outline-hidden sm:max-h-none sm:w-[360px] sm:rounded-none sm:border-y-0 sm:border-r-0"
+          className="relative flex max-h-[85dvh] w-full flex-col rounded-t-cz border border-cz-border bg-cz-card pb-[env(safe-area-inset-bottom)] outline-hidden sm:max-h-none sm:w-[360px] sm:rounded-none sm:border-y-0 sm:border-r-0"
         >
           <div className="flex min-h-11 items-center justify-between gap-3 border-b border-cz-border px-4">
             <h2 className="font-display text-xl leading-none tracking-[.01em] text-cz-1">{title}</h2>

@@ -49,15 +49,17 @@ test("et tændt svar huskes, et slukket efterlader intet, og spærret lager væl
     setItem: (k: string, v: string) => void store.set(k, v),
     removeItem: (k: string) => void store.delete(k),
   };
-  assert.equal(readCachedPhoneNav(storage), false);
-  writeCachedPhoneNav(true, storage);
-  assert.equal(store.get(PHONE_NAV_CACHE_KEY), "1");
-  assert.equal(readCachedPhoneNav(storage), true);
-  writeCachedPhoneNav(false, storage);
+  assert.equal(readCachedPhoneNav("a", storage), false);
+  writeCachedPhoneNav(true, "a", storage);
+  assert.equal(store.get(PHONE_NAV_CACHE_KEY), "a");
+  assert.equal(readCachedPhoneNav("a", storage), true);
+  assert.equal(readCachedPhoneNav("b", storage), false, "en anden konto arver ikke svaret");
+  assert.equal(readCachedPhoneNav(undefined, storage), false, "en gæst arver ikke svaret");
+  writeCachedPhoneNav(false, "a", storage);
   assert.equal(store.size, 0);
   const blocked = { getItem() { throw new Error("x"); }, setItem() { throw new Error("x"); }, removeItem() { throw new Error("x"); } };
-  assert.equal(readCachedPhoneNav(blocked), false);
-  assert.doesNotThrow(() => writeCachedPhoneNav(true, blocked));
+  assert.equal(readCachedPhoneNav("a", blocked), false);
+  assert.doesNotThrow(() => writeCachedPhoneNav(true, "a", blocked));
 });
 
 test("viewport-fit sættes og fjernes uden at røre resten", () => {
