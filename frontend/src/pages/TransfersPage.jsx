@@ -2096,11 +2096,10 @@ export default function TransfersPage() {
                         {t("empty.ctaBrowseMarket")}
                       </Button>
                     }
-                  >
-                    {emptyLine.variant === "line" && otherListings(listings, myTeamId).length > 0 ? (
-                      <ListedRiders listings={otherListings(listings, myTeamId)} seasonYear={seasonYear} />
-                    ) : null}
-                  </EmptyState>
+                  />
+                  {emptyLine.variant === "line" && otherListings(listings, myTeamId).length > 0 ? (
+                    <ListedRiders listings={otherListings(listings, myTeamId)} seasonYear={seasonYear} />
+                  ) : null}
                 </Section>
               ) : (
                 sentOffers.map(o => (

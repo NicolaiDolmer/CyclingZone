@@ -16,12 +16,6 @@ import { InboxIcon } from "./icons";
 // er den rolige linje uden stiplet boks og ikon, med en grå knap. `children` er
 // rigtigt indhold, spilleren kan bruge, under linjen. `framed={false}`, når
 // linjen allerede står i en ramme (kort eller tabel).
-/**
- * @param {{ icon?: import("react").ReactNode, title?: import("react").ReactNode,
- *   description?: import("react").ReactNode, action?: import("react").ReactNode,
- *   className?: string, variant?: "card" | "line", framed?: boolean,
- *   children?: import("react").ReactNode }} props
- */
 export default function EmptyState({
   icon = <InboxIcon size={26} aria-hidden="true" />,
   title,
@@ -30,7 +24,7 @@ export default function EmptyState({
   className = "",
   variant = "card",
   framed = true,
-  children = null,
+  children = /** @type {import("react").ReactNode} */ (null),
 }) {
   if (import.meta.env.DEV && !action) {
     console.error(

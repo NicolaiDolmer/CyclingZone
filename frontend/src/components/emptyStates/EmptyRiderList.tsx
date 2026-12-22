@@ -61,7 +61,7 @@ export default function EmptyRiderList({
   );
   return (
     <div className="border-t border-cz-border" data-empty-list="">
-      <table aria-label={label} className="w-full text-[13px] text-cz-1">
+      <table aria-label={label} data-sort-exempt="kort forslagsliste i fast rækkefølge" className="w-full text-[13px] text-cz-1">
         <thead>
           <tr>
             {actionHeader && !isMobile && (

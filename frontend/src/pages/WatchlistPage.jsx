@@ -599,7 +599,7 @@ export default function WatchlistPage() {
 
       {entries.length === 0 && emptyStates === null ? <PageLoader /> : entries.length === 0 && emptyStates ? (
         <WatchlistSuggestions
-          userId={userId}
+          userId={userId || ""}
           seasonYear={seasonYear}
           onShowWatchlist={loadWatchlist}
           onFollowedCount={setSuggestedCount}

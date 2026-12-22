@@ -5,14 +5,14 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { supabase } from "../../lib/supabase";
+import { setFollowing, useSuggestedAuctions } from "../../data/watchlistSuggestionData.ts";
 import { formatNumber } from "../../lib/intl";
 import { getRiderAge } from "../../lib/riderAge";
 import { reportActionFailure } from "../../lib/actionTelemetry.js";
 import { useIsMobileViewport } from "../../hooks/useMediaQuery";
 import WatchlistStarJsx from "../WatchlistStar";
 import { Button, EmptyState, SkeletonLines } from "../ui";
-import EmptyRiderList, { type EmptyListRider } from "./EmptyRiderList.tsx";
+import EmptyRiderList from "./EmptyRiderList.tsx";
 
 const WatchlistStar = WatchlistStarJsx as unknown as ComponentType<{
   active: boolean;
@@ -24,14 +24,6 @@ const SHOWN_WIDE = 6;
 const SHOWN_PHONE = 8;
 const TICK_MS = 30_000;
 const HOUR_MS = 3_600_000;
-
-interface SuggestedAuction {
-  id: string;
-  current_price: number | null;
-  current_bidder_id: string | null;
-  calculated_end: string;
-  rider: (EmptyListRider & { birthdate: string | null }) | null;
-}
 
 interface Props {
   userId: string;
@@ -53,29 +45,9 @@ export default function WatchlistSuggestions({
   const { t } = useTranslation(["watchlist", "auctions", "riders"]);
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
-  const [result, setResult] = useState<{ auctions: SuggestedAuction[]; total: number } | null>(null);
+  const result = useSuggestedAuctions(SHOWN_PHONE);
   const [followed, setFollowed] = useState<ReadonlySet<string>>(() => new Set());
   const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const { data, count, error } = await supabase
-        .from("auctions")
-        .select(
-          "id, current_price, current_bidder_id, calculated_end, rider:rider_id(id, firstname, lastname, birthdate, nationality_code)",
-          { count: "exact" },
-        )
-        .in("status", ["active", "extended"])
-        .gt("calculated_end", new Date().toISOString())
-        .order("calculated_end", { ascending: true })
-        .limit(SHOWN_PHONE);
-      if (!alive) return;
-      const auctions = error ? [] : ((data ?? []) as unknown as SuggestedAuction[]).filter((a) => a.rider);
-      setResult({ auctions, total: count ?? auctions.length });
-    })();
-    return () => { alive = false; };
-  }, []);
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), TICK_MS);
@@ -86,13 +58,11 @@ export default function WatchlistSuggestions({
 
   async function toggle(riderId: string) {
     const on = !followed.has(riderId);
-    const { error } = on
-      ? await supabase.from("rider_watchlist").insert({ user_id: userId, rider_id: riderId })
-      : await supabase.from("rider_watchlist").delete().eq("user_id", userId).eq("rider_id", riderId);
-    if (error) {
+    const failure = await setFollowing(userId, riderId, on);
+    if (failure) {
       onError(t("riders:watchlistToggleFailed"));
       reportActionFailure("rider_watchlist_toggle", {
-        reason: error.message,
+        reason: failure,
         context: { riderId, op: on ? "insert" : "delete", surface: "watchlist_empty" },
       });
       return;
