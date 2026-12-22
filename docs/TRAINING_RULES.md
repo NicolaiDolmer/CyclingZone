@@ -1741,6 +1741,7 @@ tæller løbsdage fra 0. En rytter, der kommer fra en anden pulje, kan derfor al
 
 - Er en kvittering for en af datoens løbsdage skrevet af et **andet hold** på en **anden dato**, sættes rytteren i
   karantæne på datoen med årsagen `race_days_used_on_previous_team`. Resten af holdet træner og gøres op.
-- Datoen ender som `needs_reconciliation`, så den stopper ikke sæsonafslutningen.
+- Datoen ender som `needs_reconciliation` og prøves ikke igen. Fra S7 kræver sæsonskiftet `complete`, så en sådan slutdato
+  blokerer skiftet, til den er afklaret (se reglen "Før S7 og senere sæsonstarter").
 - Er kvitteringen fra **samme hold** med en anden dato, er det en kalenderfejl og stopper stadig med en fejl.
 - Rytteren selv får ingen træning på de datoer, hvor numrene overlapper. I en ny sæson er der intet overlap.
