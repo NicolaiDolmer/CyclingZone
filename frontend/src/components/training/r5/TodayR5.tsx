@@ -460,18 +460,23 @@ function EffortControl({ levelsOn, scope, value, onPick, disabled, full = false,
   return <EffortPickerR5 value={value} onPick={onPick} disabled={disabled} scope={scope} full={full} compact={compact} hardHint={levelsOn} testId={testId} />;
 }
 
+// #9173 ID-16 og ID-21: Hvile, Let, Mellem og Haard alene aendrer dagens eget valg, hvis han har et: traeningen er den samme, og hans
+// faste valg staar. Med eget program gaelder alt kun i dag.
+const effortIsForToday = (row: Row) => row.onProgram === true || (row.todayChoice !== null && canSetTrainingToday(row));
+
 // Raekkens to valg (traening og indsats) med sidens egne gemme-kald.
 function rowWrites(row: Row, r5: TodayR5Props, choices: Choices) {
   const levelsOn = r5.effortLevels === true;
+  const send = (w: TodayWrite | null | "pick") => {
+    if (w === "pick") r5.onPickSession(row.id);
+    else void r5.onToday?.(row.id, w);
+  };
+  const effortToday = (effort: Effort) => send(writeForEffortToday(effort, { ...row.day, levelsOn }));
   // #9173 (ejer 16/12): med eget program gaelder et tryk kun i dag. Det gemmes som dagens valg, aldrig som hans faste valg, der taber til programmet.
   if (row.onProgram) {
-    const send = (w: TodayWrite | null | "pick") => {
-      if (w === "pick") r5.onPickSession(row.id);
-      else void r5.onToday?.(row.id, w);
-    };
     return {
       levelsOn,
-      pickEffort: (effort: Effort) => send(writeForEffortToday(effort, { ...row.day, levelsOn })),
+      pickEffort: effortToday,
       pickTraining: (choice: string) => send(writeForTrainingToday(choice)),
       useSuggestion: (choice: string) => send(choice === RECOVERY_CHOICE ? { session: choice } : { session: choice, effort: null }),
     };
@@ -480,6 +485,8 @@ function rowWrites(row: Row, r5: TodayR5Props, choices: Choices) {
     storedFocus: row.plan?.focus ?? null, assistantFocus: r5.smartDefaultFocus[row.id] ?? null, chosenFocus: choices.chosen[row.id] ?? null,
   };
   const pickEffort = (effort: Effort) => {
+    // En traening, der lige er valgt, er allerede hans faste valg, og saa hoerer indsatsen til den (ID-19).
+    if (effortIsForToday(row) && !choices.chosen[row.id]) { effortToday(effort); return; }
     if (levelsOn) {
       // Hver session maa koere paa hvert niveau: tryk skriver den valgte/gemte session paa det trykkede niveau.
       const w = writeForLevel(effort, focus);
@@ -954,9 +961,13 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   // #9173: ryttere med eget program faar dagens valg, de andre deres faste valg som foer. Eet tryk, een besked.
   const applyEffort = async (effort: Effort, ids: string[]) => {
     const byId = new Map(rows.map((row) => [row.id, row]));
-    const withProgram = ids.filter((id) => byId.get(id)?.onProgram);
-    const without = ids.filter((id) => !byId.get(id)?.onProgram);
-    const today = bulkToday(effort, withProgram, (id) => (byId.get(id) as Row).day, { training: teamTraining, levelsOn });
+    const effortOnly = effort === "rest" || teamTraining === PROGRAM_CHOICE || teamTraining === RECOVERY_CHOICE;
+    const forToday = (id: string) => {
+      const row = byId.get(id);
+      return row != null && (effortOnly ? effortIsForToday(row) : row.onProgram === true);
+    };
+    const without = ids.filter((id) => !forToday(id));
+    const today = bulkToday(effort, ids.filter(forToday), (id) => (byId.get(id) as Row).day, { training: teamTraining, levelsOn });
     // Indsatsvaelgeren (#7947 PR 3): hver session paa det trykkede niveau; Hvile uden fokus.
     const plans = levelsOn ? bulkPlanLevels(effort, without, focusOf, teamTraining) : bulkPlan(effort, without, focusOf, teamTraining);
     const skipped = [...plans.skipped, ...today.skipped];

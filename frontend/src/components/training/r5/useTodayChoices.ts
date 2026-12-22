@@ -24,6 +24,8 @@ type Loaded = { enabled: boolean | null; today: string | null; choices: TodayCho
 export type TodayChoicesState = Loaded & {
   /** Datoen, siden viser, og den eneste, et tryk gemmes for (ID-38). */
   date: string | null;
+  /** Valgene og datoen lige nu. Er de ikke hentet endnu, ventes der på dem; kunne de ikke hentes, prøves der igen. */
+  latest: () => Promise<{ choices: TodayChoices | null; date: string | null }>;
   save: (riderIds: string[], write: TodayWrite | null, date: string | null) => Promise<SaveResult>;
   reload: () => Promise<void>;
 };
@@ -57,9 +59,16 @@ export function useTodayChoices({ forecastDate }: { forecastDate: string | null 
     });
   }, [apply]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  const first = useRef<Promise<void> | null>(null);
+  useEffect(() => { first.current = reload(); }, [reload]);
   useEffect(() => {
     if (forecastDate && now.current.today && forecastDate !== now.current.today) void reload();
+  }, [forecastDate, reload]);
+
+  const latest = useCallback(async () => {
+    await first.current;
+    if (!now.current.choices) await reload();
+    return { choices: now.current.choices, date: now.current.today ?? forecastDate ?? null };
   }, [forecastDate, reload]);
 
   /** Gem ét valg for rytterne på `date`, eller fjern det (null). */
@@ -74,7 +83,8 @@ export function useTodayChoices({ forecastDate }: { forecastDate: string | null 
     const result = saveResultOf(res);
     version.current += 1;
     const { choices, today } = now.current;
-    if (!choices || !today) await reload();
+    // Kender siden ikke valgene, eller siger serveren, at datoen ikke gælder mere, hentes dagen og valgene igen.
+    if (!choices || !today || result.error === "invalid_date") await reload();
     else if (result.ok && today === date) {
       const rows = (res.data as { overrides?: ChoiceRow[] } | null)?.overrides ?? [];
       apply({ ...now.current, choices: write ? withSavedChoices(choices, rows, date) : withoutChoices(choices, riderIds) });
@@ -82,7 +92,7 @@ export function useTodayChoices({ forecastDate }: { forecastDate: string | null 
     return result;
   }, [apply, reload]);
 
-  return { ...loaded, date: loaded.today ?? forecastDate ?? null, save, reload };
+  return { ...loaded, date: loaded.today ?? forecastDate ?? null, latest, save, reload };
 }
 
 /** Sidens gemme-kald for det faste valg og køen (useTraining). */
@@ -98,17 +108,20 @@ export type PlanWrites = {
 export type TeamPlan = { ids: string[]; dayType: string; session: string | null; effort: EffortLevel | null };
 export type TeamResult = { applied: number; failed: Array<{ riderId: string; error: string }> };
 
+/** Den dag er trænet, eller dagsvalg er slået fra: et ældre valg kan ikke længere ændre noget (ID-35). */
+const NOTHING_TO_CLEAR: ReadonlySet<string | undefined> = new Set(["train_now_locked", "feature_disabled"]);
+
 export function useTodaySaves({ choices, plans, onProgram, hasToday, reloadForecast, reloadWeek }: {
   choices: TodayChoicesState;
   plans: PlanWrites;
   /** Har rytteren sit eget program (ugeprogram, gruppe, ugeblokke, rotation eller ugerytme)? */
   onProgram: (riderId: string) => boolean;
-  /** Har rytteren et valg for i dag? */
+  /** Har rytteren et valg for i dag efter det, siden viser? Bruges kun, når valgene ikke kunne hentes. */
   hasToday: (riderId: string) => boolean;
   reloadForecast: () => Promise<void>;
   reloadWeek: () => Promise<void>;
 }) {
-  const { date, save, reload } = choices;
+  const { date, latest, save, reload } = choices;
   const [teamBusy, setTeamBusy] = useState(false);
 
   // Efter et gem: rækken, de fem pas og linjen om løb eller grænse regnes af prognosen. Blev noget afvist, kan alt
@@ -125,13 +138,25 @@ export function useTodaySaves({ choices, plans, onProgram, hasToday, reloadForec
     return result;
   };
 
-  // Uden program er trykket hans faste valg. Et ældre "Kun denne dag"-valg for i dag viger for det (ID-17).
-  const dropOlder = async (riderIds: string[]): Promise<SaveResult> => {
-    const older = riderIds.filter(hasToday);
+  // Trykkes der, før dagens valg er hentet, ventes der på dem: ellers stod et ældre valg i vejen uden at være set.
+  const olderAmong = async (riderIds: string[]) => {
+    const now = await latest();
+    return { day: date ?? now.date, older: riderIds.filter((id) => (now.choices ? now.choices.has(id) : hasToday(id))) };
+  };
+
+  /** Kan et ældre valg ikke fjernes, fordi dagen er trænet eller slut, er det faste valg stadig gemt (ID-35 og ID-38). */
+  const afterClear = async (result: SaveResult, day: string | null): Promise<SaveResult> => {
+    const harmless = NOTHING_TO_CLEAR.has(result.error) || (result.error === "invalid_date" && (await latest()).date !== day);
+    return harmless ? { ok: true } : result;
+  };
+
+  /** Uden program er trykket hans faste valg. Et ældre "Kun denne dag"-valg for i dag viger for det (ID-17). */
+  const dropToday = async (riderIds: string[]): Promise<SaveResult> => {
+    const { day, older } = await olderAmong(riderIds);
     if (older.length === 0) return { ok: true };
-    const result = await plans.queuePlanWrite(older, () => save(older, null, date));
+    const result = await plans.queuePlanWrite(older, () => save(older, null, day));
     await settle(result.ok);
-    return result;
+    return afterClear(result, day);
   };
 
   const savePlan = async (riderId: string, dayType: string, session: string | null = null, effort: EffortLevel | null = null): Promise<SaveResult> => {
@@ -140,40 +165,41 @@ export function useTodaySaves({ choices, plans, onProgram, hasToday, reloadForec
       return write ? saveToday(riderId, write) : { ok: false, error: "failed" };
     }
     const result = await plans.setPlan(riderId, dayType, session, effort);
-    return result.ok ? dropOlder([riderId]) : result;
+    return result.ok ? dropToday([riderId]) : result;
   };
 
   const removePlan = async (riderId: string): Promise<SaveResult> => {
     if (onProgram(riderId)) return saveToday(riderId, null);
     const result = await plans.clearPlan(riderId);
-    return result.ok ? dropOlder([riderId]) : result;
+    return result.ok ? dropToday([riderId]) : result;
   };
 
   /** Holdlinjen og "Sæt for gruppe": de faste valg og dagens valg efter hinanden, og ét samlet svar. */
   const saveTeam = async (fixed: TeamPlan[], today: TodayCall[]): Promise<TeamResult> => {
-    const failed: TeamResult["failed"] = [];
-    const saved: string[] = [];
-    const count = (ids: string[], refused: TeamResult["failed"]) => {
-      const out = new Set(refused.map((f) => f.riderId));
-      failed.push(...refused);
-      saved.push(...ids.filter((id) => !out.has(id)));
-    };
+    const errors = new Map<string, string | null>(); // null = gemt
     setTeamBusy(true);
     try {
-      for (const call of fixed) count(call.ids, (await plans.setPlanBulk(call.ids, call.dayType, call.session, call.effort)).failed);
-      const older = saved.splice(0);
-      const dated: TodayCall<TodayWrite | null>[] = [...inChunks({ ids: older.filter(hasToday), write: null }), ...today];
-      saved.push(...older.filter((id) => !hasToday(id)));
-      for (const { ids, write } of dated) {
-        const result = await plans.queuePlanWrite(ids, () => save(ids, write, date));
-        count(ids, result.ok ? [] : ids.map((riderId) => ({ riderId, error: result.error ?? "failed" })));
+      for (const { ids, dayType, session, effort } of fixed) {
+        const answer = await plans.setPlanBulk(ids, dayType, session, effort);
+        for (const id of ids) errors.set(id, null);
+        for (const { riderId, error } of answer.failed) errors.set(riderId, error);
       }
-      if (dated.length > 0) await settle(failed.length === 0);
+      const { day, older } = await olderAmong([...errors.keys()].filter((id) => errors.get(id) === null));
+      const dated: TodayCall<TodayWrite | null>[] = [...inChunks({ ids: older, write: null }), ...today];
+      let refused = [...errors.values()].some((error) => error !== null);
+      for (const { ids, write } of dated) {
+        const answer = await plans.queuePlanWrite(ids, () => save(ids, write, day));
+        refused ||= !answer.ok;
+        const result = write ? answer : await afterClear(answer, day);
+        for (const id of ids) errors.set(id, result.ok ? null : result.error ?? "failed");
+      }
+      if (dated.length > 0) await settle(!refused);
     } finally {
       setTeamBusy(false);
     }
-    return { applied: saved.length, failed };
+    const failed = [...errors].flatMap(([riderId, error]) => (error === null ? [] : [{ riderId, error }]));
+    return { applied: errors.size - failed.length, failed };
   };
 
-  return { saveToday, savePlan, removePlan, saveTeam, teamBusy };
+  return { saveToday, dropToday, savePlan, removePlan, saveTeam, teamBusy };
 }

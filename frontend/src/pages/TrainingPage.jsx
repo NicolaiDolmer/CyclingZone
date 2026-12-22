@@ -450,8 +450,8 @@ export default function TrainingPage() {
     reloadForecast, reloadWeek: trainingWeek.reload,
   });
   const bulkApplying = training.bulkApplying || todaySaves.teamBusy;
-  // Med eget program kan dagen kun ændres som dagens valg: er det slået fra, er der ingen knap, og knappen venter, til siden ved det.
-  const todayOff = (riderId) => todayChoices.enabled === false && onProgram(riderId);
+  // Med eget program kan dagen kun ændres som dagens valg: er det slået fra, eller er dagen trænet, er der ingen knap, og knappen venter, til siden ved det.
+  const todayOff = (riderId) => onProgram(riderId) && (todayChoices.enabled === false || runGate.trainedToday);
   const todayWaits = (riderId) => todayChoices.enabled === null && onProgram(riderId);
   // Rytterens dag, som kortet, kvitteringen og valgpanelet viser den: dagens valg, ellers programmets pas, ellers det faste valg.
   const dayPlanFor = (riderId) => {
@@ -982,7 +982,7 @@ export default function TrainingPage() {
       if (!result?.ok) return { ok: false, error: result?.error || "failed" };
     }
     // #9173: et valg, der kun gælder i dag, ville ellers stå over holdets program resten af dagen.
-    return choiceFor(riderId) ? todaySaves.saveToday(riderId, null) : { ok: true };
+    return todaySaves.dropToday([riderId]);
   }
 
   // Rytterens ugeplan + profil-linket, inde i kortet (A3). Clarity: klik på
@@ -1374,7 +1374,7 @@ export default function TrainingPage() {
           scout-knap eller slots-tilstand at vise her. */}
       <TabPanel value="development">
         <Suspense fallback={<TabFallback />}>
-        <DevelopmentXpSwitch runs={receiptRuns} roster={ridersLoading ? null : riders} onChangeFocus={setFocusPanelRiderId} estimateFor={estimateFor} seasonGains={seasonGainsByRider} racingToday={racingToday} ageFor={(id) => { const r = /** @type {any[]} */ (riders).find((/** @type {any} */ x) => x.id === id); return r ? ageForSeason(r.birthdate, seasonYear) : null; }}>
+        <DevelopmentXpSwitch runs={receiptRuns} roster={ridersLoading ? null : riders} onChangeFocus={setFocusPanelRiderId} focusOff={todayOff} estimateFor={estimateFor} seasonGains={seasonGainsByRider} racingToday={racingToday} ageFor={(id) => { const r = /** @type {any[]} */ (riders).find((/** @type {any} */ x) => x.id === id); return r ? ageForSeason(r.birthdate, seasonYear) : null; }}>
         {/* #6025 (ejer-valg A 1/10): saesonens fremgang staar oeverst her
             i stedet for i Today-tabellen. Samme tal og samme kvittering. */}
         {!ridersLoading && (

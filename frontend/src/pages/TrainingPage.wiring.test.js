@@ -71,6 +71,8 @@ test("#1894.1 smart-fokus-hint vises for ryttere uden plan, kun fra backend-leve
 test("#9173 ID-43 og ID-45: rytterkortet og Udvikling følger samme regel som rækken på I dag", () => {
   assert.match(src, /onChangeDay=\{todayOff\(riderId\) \? null : /, "slukket: ingen knap på kortet");
   assert.match(src, /onOpen=\{todayOff\(rider\.id\) \? null : /, "slukket: ingen knap under Udvikling");
+  assert.match(src, /<DevelopmentXpSwitch [^>]*focusOff=\{todayOff\}/, "slukket: heller ingen knap på Udvikling med XP");
+  assert.match(src, /const todayOff = \(riderId\) => onProgram\(riderId\) && \(todayChoices\.enabled === false \|\| runGate\.trainedToday\);/, "trænet i dag er også slukket");
   assert.match(src, /changeDisabled=\{[^}]*todayWaits\(riderId\)/, "knappen venter, til siden ved, om valget kan gemmes");
   assert.match(src, /onSave=\{handleFocusPanelSave\}/, "valgpanelet gemmer gennem samme vej");
 });

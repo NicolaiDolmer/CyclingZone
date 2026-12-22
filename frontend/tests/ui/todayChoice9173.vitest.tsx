@@ -27,6 +27,7 @@ const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const tempoWeek = Object.fromEntries(WEEKDAYS.map((d) => [d, { session: "tempo", intensity: "normal" }]));
 type Choice = { session: string | null; effort?: string };
 type Write = { riderIds: string[]; date: string; session?: string; effort?: string | null; levelOnly?: boolean };
+type Saves = ReturnType<typeof useTodaySaves>;
 
 /** "a", "b" og alle "p…" har eget program; "x" har ikke. */
 const world = {
@@ -183,6 +184,82 @@ describe("#9173 gemningen", () => {
     await act(async () => { await page().saves.savePlan("x", "training", "tempo", "normal"); });
     expect(world.log).toEqual(["POST plan x", "DELETE x", "GET forecast"]);
     expect(page().choiceFor("x")).toBeNull();
+  });
+
+  it.each(["train_now_locked", "feature_disabled"])("ID-35: kan et ældre valg ikke længere ændre dagen (%s), er det faste valg gemt uden en fejl", async (error) => {
+    world.choices = { x: { session: "rest" } };
+    const { page } = await openPage();
+    world.refuse = () => ({ status: 409, error });
+    const results: unknown[] = [];
+    await act(async () => { results.push(await page().saves.savePlan("x", "training", "tempo", "normal")); });
+    await act(async () => { results.push(await page().saves.removePlan("x")); });
+    await act(async () => { results.push(await page().saves.saveTeam([{ ids: ["x"], dayType: "training", session: "tempo", effort: "easy" }], [])); });
+    await act(async () => { results.push(await page().saves.dropToday(["x"])); });
+    expect(results).toEqual([{ ok: true }, { ok: true }, { applied: 1, failed: [] }, { ok: true }]);
+    expect(world.log.filter((line) => /plan|bulk/.test(line))).toEqual(["POST plan x", "DELETE plan x", "POST bulk x"]);
+  });
+
+  it.each([
+    ["ét tryk gemmer", false, (saves: Saves) => saves.savePlan("x", "training", "tempo", "normal"), { ok: true }],
+    ["ét tryk gemmer, og siden selv er skiftet", true, (saves: Saves) => saves.savePlan("x", "training", "tempo", "normal"), { ok: true }],
+    ["holdlinjen gemmer", false, (saves: Saves) => saves.saveTeam([{ ids: ["x"], dayType: "training", session: "tempo", effort: "normal" }], []), { applied: 1, failed: [] }],
+  ])("ID-38: skifter datoen, mens %s, er det faste valg gemt, og et valg for den nye dag bliver stående", async (_name, pageMoved, press, answer) => {
+    world.choices = { x: { session: "rest" } };
+    const { page } = await openPage();
+    Object.assign(world, { date: NEXT_DAY, choices: { x: { session: "sprint" } }, refuse: (write: Write) => (write.date === DAY ? { status: 400, error: "invalid_date" } : null) });
+    const { saves } = page();
+    if (pageMoved) await act(async () => { await page().choices.reload(); });
+    let result;
+    await act(async () => { result = await press(saves); });
+    expect(result).toEqual(answer);
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(bodies.every((write) => write.date === DAY)).toBe(true);
+    expect(world.choices).toEqual({ x: { session: "sprint" } });
+  });
+
+  it("ID-44: kan det ældre valg ikke fjernes af en anden grund, kommer der en fejl, og rækken viser det valg, der gælder", async () => {
+    world.choices = { x: { session: "rest" } };
+    const { page } = await openPage();
+    world.refuse = () => ({ status: 500, error: "failed" });
+    let result;
+    await act(async () => { result = await page().saves.savePlan("x", "training", "tempo", "normal"); });
+    expect(result).toEqual({ ok: false, error: "failed" });
+    expect(page().choiceFor("x")).toEqual({ session: "rest" });
+  });
+
+  it("ID-17: trykkes der, før dagens valg er hentet, ventes der på dem, så et ældre valg viger", async () => {
+    world.choices = { x: { session: "rest" } };
+    startServer();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    for (const path of ["day-overrides", "forecast"]) {
+      server.use(http.get(`${API}/api/training/programs/${path}`, async () => { await held; }, { once: true }));
+    }
+    const { result } = renderHook(usePage);
+    await waitFor(() => expect(result.current.training.loading).toBe(false));
+    expect(result.current.choices.enabled).toBeNull();
+    let saving: Promise<unknown> = Promise.resolve();
+    act(() => { saving = result.current.saves.savePlan("x", "training", "tempo", "normal"); });
+    await waitFor(() => expect(world.log).toContain("POST plan x"));
+    await act(async () => { release(); await saving; });
+    expect(await saving).toEqual({ ok: true });
+    expect(bodies).toEqual([{ riderIds: ["x"], date: DAY }]);
+    expect(world.choices).toEqual({});
+  });
+
+  it("ID-17 og ID-44: kunne dagens valg ikke hentes, da siden åbnede, prøves der igen, før det faste valg kaldes gemt", async () => {
+    world.choices = { x: { session: "rest" } };
+    world.readFails = true;
+    const { page } = await openPage();
+    world.readFails = false;
+    // Prognosen kender heller ikke valget: det er taget på en anden enhed, efter siden blev åbnet.
+    server.use(http.get(`${API}/api/training/programs/forecast`, () => HttpResponse.json({ available: true, tickDate: DAY, riders: {} })));
+    await act(async () => { await page().forecast.reload(); });
+    let result;
+    await act(async () => { result = await page().saves.savePlan("x", "training", "tempo", "normal"); });
+    expect(result).toEqual({ ok: true });
+    expect(bodies).toEqual([{ riderIds: ["x"], date: DAY }]);
+    expect(world.choices).toEqual({});
   });
 
   it("ID-19: to hurtige tryk gemmes i rækkefølge, og det sidste gælder", async () => {
@@ -351,6 +428,56 @@ describe("#9173 trykkene på I dag", () => {
     await user.click(within(row("Claes")).getByRole("button", { name: /Hard/ }));
     expect(onPlan.mock.calls).toEqual([["x", "training", "sprint", "hard"]]);
     expect(onToday).not.toHaveBeenCalled();
+  });
+
+  // Pieter Claes har intet program. Hans faste valg er udholdenhed, og for i dag har han et ældre "Kun denne dag"-valg.
+  const onlyThisDay = (choice: Record<string, unknown>, over: Partial<TodayR5Props> = {}) => today({
+    planFor: () => ({ focus: "endurance", intensity: "easy" }) as never,
+    todayChoices: { enabled: true, choices: new Map([["x", choice]]) } as never, ...over,
+  });
+
+  it("ID-16: uden program, men med et valg kun for i dag, ændrer Hvile, Let og Hård netop det valg; træningen og det faste valg står", async () => {
+    const sent: unknown[] = [];
+    for (const [choice, button] of [
+      [{ session: "tempo" }, /Easy/], [{ session: "tempo" }, /Rest/], [{ session: "rest", trainingBeforeRest: "tempo" }, /Hard/],
+    ] as const) {
+      const { user, onToday, onPlan, unmount } = onlyThisDay(choice);
+      await user.click(within(row("Claes")).getByRole("button", { name: button }));
+      sent.push(...onToday.mock.calls);
+      expect(onPlan).not.toHaveBeenCalled();
+      unmount();
+    }
+    expect(sent).toEqual([["x", { levelOnly: true, effort: "easy" }], ["x", { session: "rest" }], ["x", { levelOnly: true, effort: "hard" }]]);
+  });
+
+  it("ID-17 og ID-19: vælges en ny træning, er den hans faste valg, og Let i næste øjeblik gælder den", async () => {
+    const { user, onToday, onPlan } = onlyThisDay({ session: "tempo" });
+    await user.selectOptions(within(row("Claes")).getByRole("combobox"), "sprint");
+    await user.click(within(row("Claes")).getByRole("button", { name: /Easy/ }));
+    expect(onPlan.mock.calls).toEqual([["x", "training", "sprint", "normal"], ["x", "training", "sprint", "easy"]]);
+    expect(onToday).not.toHaveBeenCalled();
+  });
+
+  it("ID-21: holdlinjens Let uden en træning beholder træningen i et valg kun for i dag; en valgt træning bliver det faste valg", async () => {
+    const onTeam = vi.fn(async () => ({ failed: [] as string[] }));
+    const { user } = onlyThisDay({ session: "tempo" }, { onTeam });
+    const line = within(screen.getByTestId("r5-team-line"));
+    await user.click(line.getByRole("button", { name: /Easy/ }));
+    await user.selectOptions(line.getByRole("combobox"), "sprint");
+    await user.click(line.getByRole("button", { name: /Easy/ }));
+    expect(onTeam.mock.calls).toEqual([
+      [{ plans: [], today: [{ write: { levelOnly: true, effort: "easy" }, ids: ["a", "x"] }] }],
+      [{ plans: [{ choice: "sprint", ids: ["x"], effort: "easy" }], today: [{ write: { session: "sprint", effort: "easy" }, ids: ["a"] }] }],
+    ]);
+  });
+
+  it("ID-20: er en rytter uden program skadet hele dagen, gemmer holdlinjen hans faste valg som før", async () => {
+    const onTeam = vi.fn(async () => ({ failed: [] as string[] }));
+    const { user } = onlyThisDay({ session: "tempo" }, { onTeam, condition: { x: { injured_until: "2026-12-30" } } as never });
+    await user.click(within(screen.getByTestId("r5-team-line")).getByRole("button", { name: /Easy/ }));
+    expect(onTeam.mock.calls).toEqual([[{
+      plans: [{ choice: "endurance", ids: ["x"], effort: "easy" }], today: [{ write: { levelOnly: true, effort: "easy" }, ids: ["a"] }],
+    }]]);
   });
 
   it("ID-42: kan trykket ikke gemmes, siger rækken det, og der står aldrig Gemt", () => {
