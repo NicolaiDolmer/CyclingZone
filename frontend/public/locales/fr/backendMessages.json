@@ -521,9 +521,9 @@
         "sellerNoLongerOwns": "{riderName} n'a pas pu être finalisé car le coureur n'est plus dans l'équipe du vendeur.",
         "sellerSquadTooSmall": "{riderName} n'a pas pu être vendu car le vendeur descendrait sinon sous {minRiders} coureurs en division {division}.",
         "sellerSquadRiskTooSmall": "{riderName} n'a pas pu être vendu car le vendeur descendrait sinon sous {minRiders} coureurs une fois comptés les coureurs qui partent au prochain changement de saison (fin de contrat ou risque de retraite).",
-        "swapClubRosterFull": "L’un des clubs n’a plus de place pour cet échange.",
+        "swapClubRosterFull": "L’un des clubs a atteint sa limite de coureurs, tous effectifs confondus, donc l’échange est impossible.",
         "swapPendingRegistration": "Attendez que le mouvement précédent soit enregistré avant de proposer de nouveau cet échange.",
-        "clubRosterFull": "Le club acheteur n’a plus de place. Vendez ou libérez d’abord un coureur.",
+        "clubRosterFull": "Le club acheteur a atteint sa limite de coureurs, tous effectifs confondus. Vends ou libère d’abord un coureur.",
         "buyerSquadFull": "{riderName} n'a pas pu être transféré car l'équipe de l'acheteur est déjà complète.",
         "buyerCannotAfford": "L'accord sur {riderName} n'a pas pu être finalisé car l'acheteur manque de fonds.",
         "offeredMoved": "{offeredName} n'est plus disponible pour l'échange.",
@@ -534,7 +534,8 @@
       "swapProposed": {
         "title": "Échange proposé",
         "message": "{proposerName} propose {offeredName} contre {requestedName}",
-        "messageCash": "{proposerName} propose {offeredName} contre {requestedName} ({cashSign}{cash} CZ$ en cash)"
+        "messageCash": "{proposerName} propose {offeredName} contre {requestedName} ({cashSign}{cash} CZ$ en cash)",
+        "messageCashWanted": "{proposerName} propose {offeredName} contre {requestedName} et te demande {cash} CZ$ en plus"
       },
       "swapAccepted": {
         "title": "Échange accepté : confirme l'accord",
