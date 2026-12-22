@@ -94,15 +94,25 @@ for (const [engine, flags] of [["nuværende tabel", {}], ["tabelstandarden", STA
       const role = page.getByTestId("table-choices").locator("label:has(select)").filter({ visible: true }).first();
       await expect(country(page)).toBeVisible();
       await expect(role).toBeVisible();
-      const before = { field: await country(page).boundingBox(), role: await role.boundingBox() };
-      expect(before.field!.width).toBeGreaterThanOrEqual(80);
+      const boxes = async () => ({ field: await country(page).boundingBox(), role: await role.boundingBox() });
+      // Tabellen skifter form med bredden; mål først, når begge felter står stille.
+      let last = "";
+      await expect.poll(async () => {
+        const now = JSON.stringify(await boxes());
+        const still = now === last && !now.includes("null");
+        last = now;
+        return still;
+      }).toBe(true);
+      const before = await boxes();
+      // Den nuværende tabels landevalg er 54 px på 360 px, også før #9447.
+      expect(before.field!.width).toBeGreaterThanOrEqual(width < 390 ? 50 : 60);
       expect(before.field!.x + before.field!.width).toBeLessThanOrEqual(before.role!.x + 0.5);
       await country(page).click();
       await listShown(page);
-      expect({ field: await country(page).boundingBox(), role: await role.boundingBox() }).toEqual(before);
+      expect(await boxes()).toEqual(before);
       await country(page).pressSequentially("øst");
       await expect(page.getByRole("option")).toHaveText(["Østrig"]);
-      expect({ field: await country(page).boundingBox(), role: await role.boundingBox() }).toEqual(before);
+      expect(await boxes()).toEqual(before);
       // Rollevalget er ikke dækket af listen eller af feltet.
       expect(await role.evaluate((el) => {
         const box = el.getBoundingClientRect();

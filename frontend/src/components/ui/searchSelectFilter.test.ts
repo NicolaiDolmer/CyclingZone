@@ -40,7 +40,7 @@ test("et navn skrevet med sammensatte tegn matcher det færdige tegn", () => {
 
 test("skjulte søgeord findes med og uden specialtegn", () => {
   const terms = getCountrySearchTerms("AT") ?? [];
-  const found = (query: string) => terms.some((term) => matchesSearchTerm(term, query, "da"));
+  const found = (query: string) => terms.some((term: string) => matchesSearchTerm(term, query, "da"));
   for (const query of ["østerrig", "Østerrig", "osterrig", "oesterrig", "øster"]) assert.ok(found(query), query);
   for (const query of ["", "  ", "norge", "østrup"]) assert.ok(!found(query), query);
   assert.equal(getCountrySearchTerms("DK"), undefined);
