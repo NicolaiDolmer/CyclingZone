@@ -27,6 +27,8 @@
 -- Intet ændrer sig, før et skifte har et claim: uden en række i season_cutover_readiness
 -- svarer alle regler præcis som før.
 --
+-- Kræver 2026-12-22-9588-midnight-safe-read.sql (`training_safe_timestamptz`), som køres før denne.
+--
 -- Idempotent: CREATE OR REPLACE. Én transaktion. Ingen rækker ændres af migrationen selv.
 
 BEGIN;
@@ -111,7 +113,8 @@ BEGIN
   SELECT COALESCE(min(mark.at), v_end) INTO v_cutoff FROM (
     SELECT claimed_at AS at FROM public.season_end_claims WHERE season_id = v_from
     UNION ALL
-    SELECT (log.meta ->> 'transition_at')::timestamptz FROM public.admin_log AS log
+    -- A broken timestamp counts as no timestamp (#9588); a plain cast would stop every registration.
+    SELECT public.training_safe_timestamptz(log.meta ->> 'transition_at') FROM public.admin_log AS log
       WHERE log.meta @> jsonb_build_object('from_season_id', v_from)
         AND log.meta ->> 'transition_at' ~ '^\d{4}-\d{2}-\d{2}T'
   ) AS mark WHERE mark.at >= v_start AND mark.at < v_end;

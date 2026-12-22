@@ -1,5 +1,5 @@
 // #9447 (ejer 17/12, valg 3c) · Linjen mellem fanerne og truppen. Reglerne: squadActionModel.ts.
-// Ledige pladser er et link til Auktioner (ejer 17/12). De andre er knapper, der
+// Ledige pladser er et link til Auktioner (ejer 17/12), men ren tekst ved 0, for så afvises bud (#9366). De andre er knapper, der
 // filtrerer tabellen; et tryk mere viser alle igen.
 // Telefonen har den korte form uden prikker og må bryde til to linjer (tegningen).
 import { Fragment } from "react";
@@ -38,7 +38,8 @@ export default function SquadActionLine({ actions, active, seasonNumber, onPick 
         const short = key === "places" ? long
           : key === "contracts" ? t("squad.actions.contractsShort", { count })
             : t("squad.actions.listedShort");
-        const className = `me-[18px] whitespace-nowrap py-[3px] ${TOUCH_TARGET} text-cz-1 underline underline-offset-[3px] transition-colors duration-150 sm:me-0 ${on ? "font-semibold decoration-cz-1" : "decoration-cz-3/40 hover:decoration-cz-1"}`;
+        const box = `me-[18px] whitespace-nowrap py-[3px] ${TOUCH_TARGET} text-cz-1 sm:me-0`;
+        const className = `${box} underline underline-offset-[3px] transition-colors duration-150 ${on ? "font-semibold decoration-cz-1" : "decoration-cz-3/40 hover:decoration-cz-1"}`;
         const label = (
           <>
             <b className="font-data tabular-nums">{formatNumber(count)}</b>{" "}
@@ -50,7 +51,7 @@ export default function SquadActionLine({ actions, active, seasonNumber, onPick 
           <Fragment key={key}>
             {i > 0 && <span aria-hidden="true" className="mx-2.5 hidden text-cz-3/40 sm:inline">·</span>}
             {key === "places"
-              ? <Link to="/auctions" className={className}>{label}</Link>
+              ? count === 0 ? <span className={box}>{label}</span> : <Link to="/auctions" className={className}>{label}</Link>
               : <button type="button" aria-pressed={on} onClick={() => onPick(key)} className={className}>{label}</button>}
           </Fragment>
         );

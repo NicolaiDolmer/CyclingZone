@@ -47,7 +47,7 @@ async function openWorld(t, { gradual }) {
     CREATE FUNCTION public.apply_global_rank_season_rollover(uuid) RETURNS text LANGUAGE sql AS $$ SELECT 'applied' $$;`);
   for (const name of ['2026-07-20-rider-development-atomic-rpc.sql', '2026-09-10-5073-retirement-notice-column.sql', '2026-09-15-5268-mental-abilities.sql',
     '2026-09-20-5443-rider-production-value-model.sql', '2026-11-20-6110-rider-wear.sql', '2026-12-08-9302-season-cutover.sql', '2026-12-08-9302-season-resume.sql',
-    '2026-12-18-9435-training-midnight-from.sql', '2026-12-22-9704-cutover-training-apart.sql', ...(hasGradual ? [GRADUAL] : [])]) {
+    '2026-12-18-9435-training-midnight-from.sql', '2026-12-22-9588-midnight-safe-read.sql', '2026-12-22-9704-cutover-training-apart.sql', ...(hasGradual ? [GRADUAL] : [])]) {
     try { await db.exec(await source(name)); } catch (error) { throw new Error(`${name}: ${error.message}`, { cause: error }); }
   }
   // The rider is 30 in season 6 and 31 in season 7: he still gains on Saturday and declines from

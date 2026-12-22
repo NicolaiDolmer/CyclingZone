@@ -145,7 +145,7 @@
       },
       "bonusOffers": {
         "title": "Ofertas de bonus",
-        "text": "Cuando una temporada va bien, la directiva puede poner sobre la mesa una oferta de bonus: dinero que se abona ya en tu saldo, a cambio de un objetivo extra añadido al plan de la directiva de esta temporada. La oferta aparece como una franja en el plan de la directiva de la pestaña Resumen, y completa en la pestaña Plan de la directiva. Si la aceptas, el dinero se abona de inmediato, el objetivo extra cuenta desde el momento en que aceptas y se juzga al final de la temporada junto con el resto del plan de la directiva. Si la rechazas, desaparece. La directiva hace como máximo una oferta por temporada, y la tarjeta de la oferta indica la temporada a la que pertenece."
+        "text": "Cuando una temporada va bien, la directiva puede poner sobre la mesa una oferta de bonus: dinero que se abona ya en tu saldo, a cambio de un objetivo extra añadido al plan de la directiva de esta temporada. La oferta aparece como una franja en el plan de la directiva de la pestaña Resumen, y completa en la pestaña Plan de la directiva. Si la aceptas, el dinero se abona de inmediato, el objetivo extra cuenta desde el momento en que aceptas y se juzga al final de la temporada junto con el resto del plan de la directiva. Si la rechazas, desaparece. La directiva hace como máximo una oferta por temporada, y la tarjeta de la oferta indica la temporada a la que pertenece. Cuando esa temporada termina, la oferta ya no se puede aceptar."
       },
       "clubDnaAndBoard": {
         "title": "El ADN del club y tus cinco miembros de la directiva",

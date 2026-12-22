@@ -197,6 +197,19 @@ test('#9704: the transition\'s own instant is a cutoff too, for the press, the d
   assert.equal(await workRow(w.db, NONE, FINAL), undefined, 'the database never waits for a date the night does not register');
 });
 
+test('#9704: a broken transition timestamp never stops a registration', async t => {
+  const w = await finalDay(t);
+  await runCutover(w.db, w.client);
+  await w.db.exec(`INSERT INTO admin_log(action_type,meta) VALUES('season_transition',
+    '${JSON.stringify({ from_season_id: S6, transition_at: '2026-12-26Tbroken' })}');`);
+  // NONE has no row for the final date, so the answer goes through the cutoff.
+  assert.equal(await workRow(w.db, NONE, FINAL), undefined);
+  const { rows } = await w.db.query('SELECT public.training_outgoing_season_open($1,$2,$3) AS open', [NONE, S7, SUNDAY]);
+  assert.equal(rows[0].open, true);
+  assert.equal((await w.sweep(AT.night)).failed, 0);
+  assert.equal((await register(w.client, { team: NONE, riders: RIDERS[NONE], date: SUNDAY, season: S7, at: AT.nightAgain })).error, null);
+});
+
 test('#9704: today\'s receipts are on both seasons only on the day the season opened', async t => {
   const w = await finalDay(t);
   const seasons = (activeSeasonId, at) => loadTodaysTrainingSeasonIds({ supabase: w.client, activeSeasonId, now: new Date(at) });
