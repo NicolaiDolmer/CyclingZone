@@ -521,9 +521,9 @@
         "sellerNoLongerOwns": "{riderName} could not be completed because the rider is no longer on the seller's team.",
         "sellerSquadTooSmall": "{riderName} could not be sold because the seller would otherwise drop below {minRiders} riders in Division {division}.",
         "sellerSquadRiskTooSmall": "{riderName} could not be sold because the seller would otherwise drop below {minRiders} riders once riders leaving at the next season change (contract expiry or retirement risk) are counted.",
-        "swapClubRosterFull": "One of the clubs has no free places for this swap.",
+        "swapClubRosterFull": "One of the clubs has reached its limit for riders across all squads, so the swap can't go through.",
         "swapPendingRegistration": "Wait for the earlier rider move to be registered before proposing this swap again.",
-        "clubRosterFull": "The buying club has no free places. Sell or release a rider first.",
+        "clubRosterFull": "The buying club has reached its limit for riders across all squads. Sell or release a rider first.",
         "buyerSquadFull": "{riderName} could not be transferred because the buyer's team is already full.",
         "buyerCannotAfford": "The deal on {riderName} could not be completed because the buyer lacks funds.",
         "offeredMoved": "{offeredName} is no longer available for the swap.",
@@ -534,7 +534,8 @@
       "swapProposed": {
         "title": "Swap proposed",
         "message": "{proposerName} offers {offeredName} for {requestedName}",
-        "messageCash": "{proposerName} offers {offeredName} for {requestedName} ({cashSign}{cash} CZ$ from us)"
+        "messageCash": "{proposerName} offers {offeredName} for {requestedName} ({cashSign}{cash} CZ$ from us)",
+        "messageCashWanted": "{proposerName} offers {offeredName} for {requestedName} and asks you for {cash} CZ$ on top"
       },
       "swapAccepted": {
         "title": "Swap accepted: confirm the deal",

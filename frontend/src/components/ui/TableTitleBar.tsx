@@ -289,6 +289,15 @@ export default function TableTitleBar({
                   ·
                 </span>
               )}
+              {choice.Control ? (
+                <choice.Control
+                  choice={choice}
+                  onPick={(value) => {
+                    track(`choice:${choice.key}`);
+                    choice.onChange({ target: { value } });
+                  }}
+                />
+              ) : (
               <label className={`relative inline-flex h-11 min-w-0 cursor-pointer items-center rounded-cz font-medium text-cz-1 has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-offset-[-2px] has-[select:focus-visible]:outline-cz-accent-t sm:h-9 ${
                 compactChoices ? "gap-0.5 px-0.5 text-xs max-sm:h-auto max-sm:min-h-11 max-sm:py-1 sm:gap-1 sm:px-1.5 sm:text-[13.5px]" : "gap-1 px-1.5 text-[13.5px]"
               }`}>
@@ -312,6 +321,7 @@ export default function TableTitleBar({
                   ))}
                 </select>
               </label>
+              )}
             </span>
             );
           })}

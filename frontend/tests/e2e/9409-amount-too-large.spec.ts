@@ -283,10 +283,10 @@ test("masseprisretning: for stort beløb viser grænsen, og Anvend er spærret",
   expect(writes).toHaveLength(0);
 });
 
-test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og sendt beløb aldrig er uenige", async ({ page }) => {
+test("bud og autobud ved startpris 0: ugyldig tekst spærrer knappen, så felt og sendt beløb aldrig er uenige", async ({ page }) => {
   const bids: Write[] = [];
-  // En auktion uden bud og med startpris 0: minimum er 0, så et ugyldigt felt
-  // (gemt som 0) lå ikke under minimum, og knappen var åben.
+  // En auktion uden bud og med startpris 0. Serveren afviser et bud på 0, så
+  // feltet starter på det mindste gyldige bud (#9414).
   await page.route("**/rest/v1/auctions?*", (route: Route) => {
     const request = route.request();
     const url = request.url();
@@ -303,6 +303,10 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
 
   const bidInput = page.getByRole("textbox", { name: "Dit bud i CZ$" });
   const bidButton = page.getByRole("button", { name: "Afgiv bud" });
+  await expect(bidInput).toHaveValue("1");
+  // Et tømt felt viser 0. WebKit tømmer feltet, før den skriver, så vent på 0'et,
+  // ellers kan det lande oven i den nye tekst.
+  await bidInput.fill("");
   await expect(bidInput).toHaveValue("0");
   await bidInput.fill(TOO_LARGE);
   await expect(bidInput).toHaveValue(TOO_LARGE);
@@ -318,6 +322,9 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
   await page.getByRole("button", { name: /autobud/i }).first().click();
   const proxyInput = page.getByRole("textbox", { name: /autobud/i });
   const proxySave = page.getByRole("button", { name: /Gem autobud/i });
+  await expect(proxyInput).toHaveValue("1");
+  await proxyInput.fill("");
+  await expect(proxyInput).toHaveValue("0");
   await proxyInput.fill(TOO_LARGE);
   await expect(proxyInput).toHaveValue(TOO_LARGE);
   // Én besked pr. felt (bud og autobud), ingen noter.

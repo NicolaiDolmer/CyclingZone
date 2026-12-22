@@ -84,6 +84,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "race_day_catchup_enabled",
   "fatigue_now_7801", // #7801: træningens regler og assistentens udtagelse på live-tallet
   "training_settle_race_session", // #7982: løbets session afregnes efter etapen
+  "gradual_aging_8531", // #8531: aldringen falder gennem saesonen, og traeningen vaerner om faldet
   "training_race_slot_guard_9248", // #9248: et loebsfelt bruges hoejst én gang, traening foer etapen foerst (databasens vaern)
   "training_peak_from_ticks_6490", // #6490 trin c: peak-signalets kilde (motorens input)
   "training_calendar_tick_ai_only", // #6110 ejer 19/11: hold uden division traener ikke (motorens input)

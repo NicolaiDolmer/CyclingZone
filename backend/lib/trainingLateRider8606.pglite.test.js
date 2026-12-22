@@ -14,6 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { closePgliteAfterTest } from './testdb/closePgliteAfterTest.ts';
 import {
   runNormalizedTrainingDateSweep, registerTrainingDateWork, admitLateTrainingDateRiders, lateRiderIds,
   ridersJoinedOnDate, __resetNormalizedTrainingDateCacheForTests,
@@ -47,7 +48,7 @@ async function applyTrin1(db) {
 
 // Same chain as trainingEffortLevels.pr24.test.js: prods commit_training_date_tick after 21/11.
 async function database({ withMigration = true } = {}) {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(await readFile(new URL('./__fixtures__/trainingHeldSchema.sql', import.meta.url), 'utf8'));
   for (const name of ['2026-09-29-5928-training-condition-date.sql', '2026-09-29-5928-training-condition-partial.sql', '2026-09-29-5928-training-condition-recovery.sql', '2026-09-29-5928-training-condition-initialization.sql']) await db.exec(await file(name));
   await db.exec('ALTER TABLE race_results ADD COLUMN rider_id uuid; ALTER TABLE training_day_runs ADD COLUMN id uuid DEFAULT gen_random_uuid(); ALTER TABLE app_config ADD COLUMN description text');

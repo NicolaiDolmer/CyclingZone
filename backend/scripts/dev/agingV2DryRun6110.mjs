@@ -86,10 +86,12 @@ function bestRating(abilities) {
 // apply_rider_development i en liste.
 export function snapshotClient(tables, captured) {
   function builder(table, filters = []) {
-    const rows = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => r[c] === v));
+    const rows = () => (tables[table] ?? []).filter((r) => filters.every(([c, v]) => (v === null ? r[c] == null : r[c] === v)));
     const api = {
       select() { return api; },
       eq(col, val) { return builder(table, [...filters, [col, val]]); },
+      // #8531: skiftet spørger først efter åbne punkter i aldringsplanen (null = ikke faldet).
+      is(col, val) { return builder(table, [...filters, [col, val]]); },
       order() { return api; },
       range(from, to) { return Promise.resolve({ data: rows().slice(from, to + 1), error: null }); },
       maybeSingle() { return Promise.resolve({ data: rows()[0] ?? null, error: null }); },
@@ -129,12 +131,13 @@ export async function dryRunAgingCfg({ sb, date, talfil = null }) {
   return { cfg, source: "prod" };
 }
 
-async function runEngine(tables, { seasonNumber, seasonLoadByRider, agingCfg = null }) {
+export async function runEngine(tables, { seasonNumber, seasonLoadByRider, now, agingCfg = null }) {
   const captured = [];
   const summary = await developRidersForSeason({
     supabase: snapshotClient(tables, captured),
     seasonId: `dry-run-6110-s${seasonNumber}`,
     seasonNumber,
+    now,
     notify: false,
     seasonLoadByRider,
     detectGraduatesFn: async () => {},
@@ -225,12 +228,13 @@ async function main() {
 
   const transitionDate = argValue("--dato") ?? copenhagenDateString(new Date());
   const { cfg: agingCfg, source: agingSource } = await dryRunAgingCfg({ sb, date: transitionDate, talfil: argValue("--talfil") });
+  const now = new Date(`${transitionDate}T12:00:00Z`);
   const rule = agingCfg ? "xp" : "v2";
-  const neu = await runEngine(tables, { seasonNumber: newSeasonNumber, seasonLoadByRider: load.byRider, agingCfg });
-  const full = await runEngine(tables, { seasonNumber: newSeasonNumber, seasonLoadByRider: fullLoad, agingCfg });
+  const neu = await runEngine(tables, { now, seasonNumber: newSeasonNumber, seasonLoadByRider: load.byRider, agingCfg });
+  const full = await runEngine(tables, { now, seasonNumber: newSeasonNumber, seasonLoadByRider: fullLoad, agingCfg });
   // Under XP også dagens aldring, så forskellen kan ses (kun privat).
-  const todayNeu = agingCfg ? await runEngine(tables, { seasonNumber: newSeasonNumber, seasonLoadByRider: load.byRider }) : neu;
-  const todayFull = agingCfg ? await runEngine(tables, { seasonNumber: newSeasonNumber, seasonLoadByRider: fullLoad }) : full;
+  const todayNeu = agingCfg ? await runEngine(tables, { now, seasonNumber: newSeasonNumber, seasonLoadByRider: load.byRider }) : neu;
+  const todayFull = agingCfg ? await runEngine(tables, { now, seasonNumber: newSeasonNumber, seasonLoadByRider: fullLoad }) : full;
 
   // ── Tabellen ────────────────────────────────────────────────────────────────
   const teamById = new Map(teams.map((t) => [t.id, t]));

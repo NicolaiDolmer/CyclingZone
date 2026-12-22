@@ -1,10 +1,14 @@
+# Standard: de backend-tests, dine aendringer kan ramme (#9303, ejer 22/12). GitHub
+# koerer hele pakken, foer en PR merges. -Full koerer hele backend-pakken lokalt.
+param([switch]$Full)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "lib/verify-entry.ps1")
 if (Test-AutomaticVerifyLock) {
   $pwsh = (Get-Command pwsh -CommandType Application | Select-Object -First 1).Source
-  & $pwsh -NoProfile -File (Join-Path $PSScriptRoot "verify-lock.ps1") -Automatic -Label "verify-local" -- $pwsh -NoProfile -File $PSCommandPath
+  & $pwsh -NoProfile -File (Join-Path $PSScriptRoot "verify-lock.ps1") -Automatic -Label "verify-local" -- $pwsh -NoProfile -File $PSCommandPath @(if ($Full) { "-Full" })
   exit $LASTEXITCODE
 }
 
@@ -105,7 +109,7 @@ try {
   # #3172: brug samme scripts/run-tests.js som `npm test`, ikke rå `node --test`
   # — koerer lib/economyEngine.test.js isoleret foerst for at undgaa
   # worker-IPC-flaket (node:internal/test_runner, ramte ogsaa her 31/7).
-  & $nodePath scripts/run-tests.js
+  & $nodePath scripts/run-tests.js @(if (-not $Full) { "--affected" })
   if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
   }
