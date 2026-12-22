@@ -739,8 +739,17 @@ WHERE key = 'training_midnight_from'
 RETURNING value;
 ```
 
-- **Sluk** kun mellem kl. 02.05 og kl. 20, når alle gårsdage er lukket:
-  `UPDATE app_config SET value='"off"'::jsonb, updated_at=now() WHERE key='training_midnight_from';`
+- **Sluk** kun mellem kl. 02.05 og kl. 19.55, når alle gårsdage er lukket. Kommandoen virker kun i
+  det tidsrum. Svarer den med 0 rækker, er der ikke slukket:
+
+```sql
+UPDATE app_config
+SET value = '"off"'::jsonb, updated_at = now()
+WHERE key = 'training_midnight_from'
+  AND (now() AT TIME ZONE 'Europe/Copenhagen')::time BETWEEN '02:05' AND '19:55'
+RETURNING value;
+```
+
   Slukkes der før, kan et gem ændre en gårsdag, som ikke er færdig. Indtil fristen kl. 02 kan en
   lukket gårsdag også åbnes igen for en rytter, der kom til holdet sent på dagen (#8606), så
   tallene nedenfor er først endelige derefter. Slukkes der efter kl. 20,

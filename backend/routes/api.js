@@ -502,6 +502,7 @@ import {
 // board_profiles.current_goals (gammel model) og board_mandates.goals (det
 // Boardroom læser). Se modul-headeren i boardBonusGoal.js.
 import { acceptBonusOffer } from "../lib/boardBonusOfferAccept.js";
+import { areBonusOffersHidden, BONUS_OFFER_SEASON_SWITCHING, withoutClosedBonusOffers } from "../lib/bonusOfferDuringSwitch9744.ts";
 // #1237 · nettostilling-hjælpere (activeDebt/wageBillPerSeason) til no_outstanding_debt
 // (scoreFinanceHealthGoal, boardUtils.js) — /board/status + /board/request.
 import { sumActiveLoanDebt, sumRiderSalaries } from "../lib/boardUtils.js";
@@ -648,6 +649,7 @@ import { terrainBucket, raceTerrainBucket } from "../lib/raceTerrain.js";
 import { loadTeamStrategy, bucketSuitabilities, diffAssignments } from "../lib/raceStrategy.js";
 import { pickLatestTeamRace, summarizeTeamRace, trimRecapRows, buildSeasonHistory, buildPrizeBreakdown, buildSponsorPayoutLine } from "../lib/myTeamLatestResult.js";
 import { buildTierMaterializationPlan, materializeTierCalendars } from "../lib/tierCalendarMaterializer.js";
+import { poolIdsClosedByCutover } from "../lib/cutoverSeniorPools9431.ts";
 import { isOnlineSince, onlineCutoffIso } from "../lib/presenceWindow.js"; // #5385
 import { SEASON_RACE_DAY_TARGET } from "../lib/calendarRaceDayTargets.js";
 import { fetchLatestGate as fetchLatestLevelCorrectionGate, getDryRunReport as getLevelCorrectionDryRunReport } from "../scripts/marketValueLevelCorrectionApply.js";
@@ -13126,7 +13128,10 @@ router.get("/admin/seasons/:id/generate-calendar/preview", requireAdmin, async (
         realCountByPool.set(tm.league_division_id, (realCountByPool.get(tm.league_division_id) || 0) + 1);
       }
     }
-    const poolsWithCounts = (pools || []).map((p) => ({ ...p, realManagerCount: realCountByPool.get(p.id) || 0 }));
+    // #9431: grupper, som sæsonskiftet lukker, får ingen løb. Samme regel som "Generér".
+    const closingPoolIds = new Set(await poolIdsClosedByCutover({ supabase, seasonNumber: Number(season.number) }));
+    const poolsWithCounts = (pools || []).filter((p) => !closingPoolIds.has(p.id))
+      .map((p) => ({ ...p, realManagerCount: realCountByPool.get(p.id) || 0 }));
     const labelByPool = new Map(poolsWithCounts.map((p) => [p.id, p.label ?? null]));
 
     // #5330: seniorkalenderens preview må kun se seniorkataloget (NULL/manglende
@@ -13211,6 +13216,8 @@ router.post("/admin/seasons/:id/generate-calendar", requireAdmin, adminWriteLimi
       // #4845/#5267: sæsonens fælles løbsdags-mål. Uden det skriver ejer-knappen den
       // naturlige (skæve) akse, altså en anden kalender end buildSeasonCalendar.js bygger.
       raceDayTarget: SEASON_RACE_DAY_TARGET[Number(season.number)] ?? null,
+      // #9431: grupper, som sæsonskiftet lukker, får ingen løb (en gruppe med løb kan ikke lukkes).
+      cutoverRetiredPoolIds: await poolIdsClosedByCutover({ supabase, seasonNumber: Number(season.number) }),
     });
 
     if (!dryRun) {
@@ -18079,7 +18086,11 @@ router.get("/board/status", requireAuth, async (req, res) => {
 
     const activeConsequencesPromise = (async () => {
       try {
-        return await getActiveConsequencesForTeam(supabase, req.team.id);
+        const [consequences, hidden] = await Promise.all([
+          getActiveConsequencesForTeam(supabase, req.team.id),
+          areBonusOffersHidden(supabase), // #9744: intet tilbud, mens sæsonen skifter
+        ]);
+        return withoutClosedBonusOffers(consequences, { hidden, currentSeasonId: seasonRes.data?.id ?? null });
       } catch (e) {
         console.warn(`[board/status] getActiveConsequencesForTeam failed:`, e?.message);
         return [];
@@ -18586,6 +18597,9 @@ router.post("/board/bonus-offer/decline", requireAuth, boardWriteLimiter, async 
     if (!offer_id) return res.status(400).json({ error: "offer_id is required", errorCode: "offer_id_required" });
 
     const result = await declineBonusOffer({ supabase, teamId: req.team.id, offerId: offer_id });
+    if (result.code === BONUS_OFFER_SEASON_SWITCHING) {
+      return res.status(409).json({ error: "The season is changing. The offer was not changed." });
+    }
     if (!result.ok) {
       return res.status(404).json({ error: "Tilbud ikke fundet eller allerede behandlet" });
     }

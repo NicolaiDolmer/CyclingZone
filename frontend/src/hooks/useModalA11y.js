@@ -19,6 +19,9 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
+const isOpenCombobox = (el) =>
+  el?.getAttribute?.("role") === "combobox" && el.getAttribute("aria-expanded") === "true";
+
 // onClose: kaldes ved Escape (null = ikke luk-bar, men focus-trap er stadig aktiv).
 // active: om modalen er åben (default true for komponenter der kun mountes når åbne).
 export function useModalA11y(onClose, active = true) {
@@ -48,6 +51,8 @@ export function useModalA11y(onClose, active = true) {
 
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
+        // #9447: en åben søgbar liste i dialogen lukker først sig selv.
+        if (isOpenCombobox(e.target)) return;
         e.stopPropagation();
         onCloseRef.current?.();
         return;

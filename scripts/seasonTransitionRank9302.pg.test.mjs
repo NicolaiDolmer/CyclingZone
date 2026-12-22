@@ -579,7 +579,8 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
       injury_end_game_day integer, injury_season_id uuid, injury_race_days_left integer);
     CREATE TABLE loans (id uuid, team_id uuid, amount_remaining bigint, status text, loan_type text, season_id uuid);
     ALTER TABLE races ADD COLUMN race_type text;
-    ALTER TABLE board_consequences ADD COLUMN expires_at_season_id uuid, ADD COLUMN resolved_at timestamptz;
+    ALTER TABLE board_consequences ADD COLUMN expires_at_season_id uuid, ADD COLUMN resolved_at timestamptz,
+      ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
     CREATE TABLE board_mandates (id uuid, team_id uuid, season_number integer, status text, updated_at timestamptz);
     CREATE TABLE team_board_members (id uuid, team_id uuid, archetype_key text, is_chairman boolean);
     CREATE TABLE academy_season_intake_runs (
