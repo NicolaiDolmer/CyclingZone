@@ -1,0 +1,21 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "area": "races",
+      "en": {
+        "title": "Races start even if a captain is injured",
+        "body": "An injured captain could stop a race from starting. Now a substitute takes over the role, and your selection stays as you set it."
+      },
+      "da": {
+        "title": "Løb starter, selv om en kaptajn er skadet",
+        "body": "En skadet kaptajn kunne forhindre et løb i at starte. Nu overtager en afløser rollen, og din udtagelse bliver stående."
+      },
+      "refs": [
+        9667
+      ]
+    }
+  ]
+}
