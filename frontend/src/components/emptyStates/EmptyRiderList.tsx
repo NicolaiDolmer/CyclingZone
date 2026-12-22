@@ -24,6 +24,7 @@ export interface EmptyListRow {
   key: string;
   rider: EmptyListRider;
   age: number | null;
+  type?: ReactNode;
   value: ReactNode;
   extra?: ReactNode;
   action?: ReactNode;
@@ -34,6 +35,8 @@ interface Props {
   rows: EmptyListRow[];
   riderHeader: string;
   ageHeader: string;
+  /** Rytterens type i sin egen kolonne, kun på computer (ejer 22/12). */
+  typeHeader?: string;
   valueHeader: string;
   extraHeader?: string;
   /** Kolonne med en handling pr. række; udelades, når rækken kun har navnet som link. */
@@ -49,12 +52,14 @@ export default function EmptyRiderList({
   rows,
   riderHeader,
   ageHeader,
+  typeHeader,
   valueHeader,
   extraHeader,
   actionHeader,
   footer,
 }: Props) {
   const isMobile = useIsMobileViewport();
+  const typeShown = !isMobile && !!typeHeader;
   const extraShown = !isMobile && !!extraHeader;
   const actionCell = (row: EmptyListRow) => (
     <td className={`${CELL} w-px text-center`}>{row.action}</td>
@@ -71,6 +76,7 @@ export default function EmptyRiderList({
             )}
             <th scope="col" className={`${HEAD} text-left`}>{riderHeader}</th>
             <th scope="col" className={`${HEAD} text-right`}>{ageHeader}</th>
+            {typeShown && <th scope="col" className={`${HEAD} text-left`}>{typeHeader}</th>}
             <th scope="col" className={`${HEAD} text-right`}>{valueHeader}</th>
             {extraShown && <th scope="col" className={`${HEAD} text-right`}>{extraHeader}</th>}
             {actionHeader && isMobile && (
@@ -94,6 +100,7 @@ export default function EmptyRiderList({
                 </span>
               </td>
               <td className={`${CELL} text-right font-data tabular-nums text-cz-2`}>{row.age ?? "—"}</td>
+              {typeShown && <td className={CELL}>{row.type}</td>}
               <td className={`${CELL} text-right font-data font-semibold tabular-nums`}>{row.value}</td>
               {extraShown && <td className={`${CELL} text-right`}>{row.extra}</td>}
               {actionHeader && isMobile && actionCell(row)}

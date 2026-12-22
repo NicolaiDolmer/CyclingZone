@@ -9,9 +9,12 @@ import { setFollowing, useSuggestedAuctions } from "../../data/watchlistSuggesti
 import { formatNumber } from "../../lib/intl";
 import { getRiderAge } from "../../lib/riderAge";
 import { reportActionFailure } from "../../lib/actionTelemetry.js";
+import { useTypeColumnLabel } from "../../lib/useTypeColumnLabel.ts";
 import { useIsMobileViewport } from "../../hooks/useMediaQuery";
 import WatchlistStarJsx from "../WatchlistStar";
 import { Button, EmptyState, SkeletonLines } from "../ui";
+import RiderTypeBadge from "../rider/RiderTypeBadge";
+import AuctionTimeLeft from "./AuctionTimeLeft.tsx";
 import EmptyRiderList from "./EmptyRiderList.tsx";
 
 const WatchlistStar = WatchlistStarJsx as unknown as ComponentType<{
@@ -22,8 +25,6 @@ const WatchlistStar = WatchlistStarJsx as unknown as ComponentType<{
 
 const SHOWN_WIDE = 6;
 const SHOWN_PHONE = 8;
-const TICK_MS = 30_000;
-const HOUR_MS = 3_600_000;
 
 interface Props {
   userId: string;
@@ -45,17 +46,12 @@ export default function WatchlistSuggestions({
   const { t } = useTranslation(["watchlist", "auctions", "riders"]);
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
+  const typeColumnLabel = useTypeColumnLabel();
   const result = useSuggestedAuctions(SHOWN_PHONE);
   const [followed, setFollowed] = useState<ReadonlySet<string>>(() => new Set());
-  const [now, setNow] = useState(() => Date.now());
   // Skrivninger i gang: ét kald pr. rytter, og listen åbnes først, når de er færdige.
   const writing = useRef(new Set<string>());
   const [writingCount, setWritingCount] = useState(0);
-
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => clearInterval(tick);
-  }, []);
 
   useEffect(() => { onFollowedCount(followed.size); }, [followed, onFollowedCount]);
 
@@ -83,27 +79,12 @@ export default function WatchlistSuggestions({
     });
   }
 
-  function timeLeft(end: string) {
-    const msLeft = new Date(end).getTime() - now;
-    if (msLeft <= 0) return <span className="text-xs text-cz-3">{t("auctions:timer.expired")}</span>;
-    const totalH = Math.floor(msLeft / HOUR_MS);
-    const d = Math.floor(totalH / 24);
-    const m = Math.floor((msLeft % HOUR_MS) / 60_000);
-    const text = d > 0 ? t("auctions:timer.daysHours", { d, h: totalH % 24 })
-      : totalH > 0 ? t("auctions:timer.hoursMinutes", { h: totalH, m })
-      : t("auctions:timer.minutesSeconds", { m, s: Math.floor((msLeft % 60_000) / 1000) });
-    const tone = msLeft < HOUR_MS ? "text-cz-danger" : msLeft < 2 * HOUR_MS ? "text-cz-warning" : "text-cz-2";
-    return <span className={`whitespace-nowrap font-data text-xs tabular-nums ${tone}`}>{text}</span>;
-  }
-
   if (!result) return <SkeletonLines lines={6} />;
-  // Udløbne auktioner falder ud af listen, mens siden står åben.
-  const open = result.auctions.filter((auction) => new Date(auction.calculated_end).getTime() > now);
   const following = followed.size > 0;
-  if (open.length === 0 && !following) return <>{fallback}</>;
+  if (result.auctions.length === 0 && !following) return <>{fallback}</>;
 
-  const shown = open.slice(0, isMobile ? SHOWN_PHONE : SHOWN_WIDE);
-  const more = Math.max(0, result.total - (result.auctions.length - open.length) - shown.length);
+  const shown = result.auctions.slice(0, isMobile ? SHOWN_PHONE : SHOWN_WIDE);
+  const more = Math.max(0, result.total - shown.length);
 
   return (
     <EmptyState
@@ -127,9 +108,10 @@ export default function WatchlistSuggestions({
       }
     >
       <EmptyRiderList
-        label={t("auctions:table.highestBid")}
+        label={t("auctions:page.title")}
         riderHeader={t("thRider")}
         ageHeader={t("thAge")}
+        typeHeader={typeColumnLabel}
         valueHeader={t("auctions:table.highestBid")}
         extraHeader={t("auctions:table.timeLeft")}
         actionHeader={{ wide: t("suggestions.follow"), phone: t("suggestions.follow") }}
@@ -140,6 +122,14 @@ export default function WatchlistSuggestions({
             key: auction.id,
             rider,
             age: getRiderAge(rider.birthdate, seasonYear) ?? null,
+            type: (
+              <RiderTypeBadge
+                primaryType={rider.primary_type}
+                secondaryType={rider.secondary_type}
+                appearance="line"
+                className="whitespace-nowrap"
+              />
+            ),
             value: (
               <>
                 {!auction.current_bidder_id && (
@@ -148,7 +138,7 @@ export default function WatchlistSuggestions({
                 {formatNumber(auction.current_price ?? 0)}
               </>
             ),
-            extra: timeLeft(auction.calculated_end),
+            extra: <AuctionTimeLeft end={auction.calculated_end} />,
             action: (
               <WatchlistStar
                 active={followed.has(rider.id)}

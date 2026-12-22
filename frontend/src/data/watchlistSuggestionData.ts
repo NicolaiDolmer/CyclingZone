@@ -2,50 +2,52 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { privateKey } from "./queryRuntime.ts";
+import { dropEnded, msToNextEnd, type SuggestedAuction, type SuggestedAuctions } from "./suggestedAuctions.ts";
 import { appRuntime } from "./useDataScope.ts";
 
-export interface SuggestedRider {
-  id: string;
-  firstname: string | null;
-  lastname: string | null;
-  birthdate: string | null;
-  nationality_code: string | null;
+// Et kald, der fejler, prøves igen efter et halvt minut.
+const RETRY_MS = 30_000;
+
+async function fetchSuggestions(limit: number): Promise<SuggestedAuctions | null> {
+  const { data, count, error } = await supabase
+    .from("auctions")
+    .select(
+      "id, current_price, current_bidder_id, calculated_end, rider:rider_id(id, firstname, lastname, birthdate, nationality_code, primary_type, secondary_type)",
+      { count: "exact" },
+    )
+    .in("status", ["active", "extended"])
+    .gt("calculated_end", new Date().toISOString())
+    .order("calculated_end", { ascending: true })
+    .limit(limit);
+  if (error) return null;
+  const auctions = ((data ?? []) as unknown as SuggestedAuction[]).filter((a) => a.rider);
+  return { auctions, total: count ?? auctions.length };
 }
 
-export interface SuggestedAuction {
-  id: string;
-  current_price: number | null;
-  current_bidder_id: string | null;
-  calculated_end: string;
-  rider: SuggestedRider | null;
-}
-
-export interface SuggestedAuctions {
-  auctions: SuggestedAuction[];
-  total: number;
-}
-
-/** `null`, indtil der er svaret. En fejl giver en tom liste (siden viser den rolige linje). */
+/** `null`, indtil der er svaret. Fejler det første kald, er listen tom (siden viser
+ *  den rolige linje). Når en auktion slutter, falder den ud, og listen hentes igen:
+ *  næste auktion rykker op, og en forlænget auktion kommer tilbage med sin nye tid. */
 export function useSuggestedAuctions(limit: number): SuggestedAuctions | null {
   const [result, setResult] = useState<SuggestedAuctions | null>(null);
   useEffect(() => {
     let alive = true;
-    void (async () => {
-      const { data, count, error } = await supabase
-        .from("auctions")
-        .select(
-          "id, current_price, current_bidder_id, calculated_end, rider:rider_id(id, firstname, lastname, birthdate, nationality_code)",
-          { count: "exact" },
-        )
-        .in("status", ["active", "extended"])
-        .gt("calculated_end", new Date().toISOString())
-        .order("calculated_end", { ascending: true })
-        .limit(limit);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let shown: SuggestedAuctions = { auctions: [], total: 0 };
+    const show = (next: SuggestedAuctions) => { shown = next; setResult(next); };
+    const load = async () => {
+      const fresh = await fetchSuggestions(limit);
       if (!alive) return;
-      const auctions = error ? [] : ((data ?? []) as unknown as SuggestedAuction[]).filter((a) => a.rider);
-      setResult({ auctions, total: count ?? auctions.length });
-    })();
-    return () => { alive = false; };
+      show(fresh ?? dropEnded(shown, Date.now()));
+      const wait = msToNextEnd(shown.auctions, Date.now());
+      if (!fresh) timer = setTimeout(refresh, wait === null ? RETRY_MS : Math.min(wait, RETRY_MS));
+      else if (wait !== null) timer = setTimeout(refresh, wait);
+    };
+    const refresh = () => {
+      show(dropEnded(shown, Date.now()));
+      void load();
+    };
+    void load();
+    return () => { alive = false; clearTimeout(timer); };
   }, [limit]);
   return result;
 }
