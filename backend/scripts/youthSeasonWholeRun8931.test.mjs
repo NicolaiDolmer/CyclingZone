@@ -87,6 +87,7 @@ test("det, databasen stopper omlægningen for, er et STOP i prøvekørslen, og e
 test("hele vejen: plan, kode og skrivning giver grupperne, også efter en opgivet kørsel med halvfærdige ryttere", async (t) => {
   const db = await world(t), first = await build(db);
   assert.deepEqual(perTeam(first), [["junior", 21], ["u23", 12]]);
+  assert.deepEqual(first.violations, []);
 
   // Rytterne bliver indsat, men evneberegningen fejler, og kørslen opgives.
   await startRun({ supabase: client(db), built: first, approve: first.code, now });
@@ -94,6 +95,7 @@ test("hele vejen: plan, kode og skrivning giver grupperne, også efter en opgive
     supabase: client(db), targetSeason: 7, models: { valuationModel: {}, productionValuationModel: {} }, clock: () => now,
     derive: async () => { throw new Error("evner fejlede"); },
   }), /evner fejlede/);
+  assert.match((await build(db)).violations.join(), /^der er allerede en kørsel for sæsonen \(planned\)/, "ingen kode, mens en kørsel er i gang");
   assert.deepEqual(await abandonRun({ supabase: client(db), targetSeason: 7 }), { created: 33, unfinished: 33 });
 
   const second = await build(db);
@@ -101,6 +103,7 @@ test("hele vejen: plan, kode og skrivning giver grupperne, også efter en opgive
   assert.deepEqual(second.violations, []);
   await startRun({ supabase: client(db), built: second, approve: second.code, now });
   assert.equal((await go(db, second)).applied, true);
+  assert.match((await build(db)).violations.join(), /en kørsel for sæsonen \(applied\)/);
 
   const { rows } = await db.query(`SELECT s.squad, s.pool::int, count(*)::int AS teams, bool_and(s.ready >= 6) AS ready, bool_or(s.id = '${team(MANAGERS)}') AS trainer FROM (
       SELECT t.id, x.squad, x.pool, (SELECT count(*) FROM public.riders r WHERE r.team_id=t.id AND r.squad=x.squad AND r.base_value IS NOT NULL AND r.contract_end_season IS NOT NULL) AS ready

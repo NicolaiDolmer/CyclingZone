@@ -102,6 +102,8 @@ const STOPS = {
 async function databaseStops(supabase, seasonId, plan, now) {
   const movable = await supabase.rpc("assert_youth_groups_movable", { p_season_id: seasonId, p_now: now.toISOString() });
   const stops = movable.error ? [`${STOPS[movable.error.message] ?? "databasen afviser omlægningen"} (${movable.error.message})`] : [];
+  const live = await loadLiveRun(supabase, plan.targetSeason);
+  if (live) stops.push(`der er allerede en kørsel for sæsonen (${live.status}). Brug --resume, --restore eller --abandon`);
   if (plan.releaseManual) return stops;
   const manual = await rpc(supabase, "count_manual_youth_entries", { p_season_id: seasonId, p_plan: { moves: plan.moves } });
   if (manual) stops.push(`${manual} udtagelser, managere selv har lavet, ryddes kun med --release-manual (manual_entries)`);
