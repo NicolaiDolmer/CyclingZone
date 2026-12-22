@@ -50,6 +50,9 @@ BEGIN
       WHERE s.scheduled_at < v_now AND NOT EXISTS (SELECT 1 FROM public.race_simulation_runs x WHERE x.race_id = s.race_id AND x.stage_number = s.stage_number)) THEN
     RAISE EXCEPTION '9700: a past stage has not been ridden yet';
   END IF;
+  IF EXISTS (SELECT 1 FROM cz9700_race m JOIN public.races r ON r.id = m.race_id WHERE coalesce(r.finalize_state, 'null') <> 'null') THEN
+    RAISE EXCEPTION '9700: a stage is still being finalized';
+  END IF;
   IF EXISTS (SELECT 1 FROM cz9700_race m JOIN public.training_race_loads l ON l.race_id = m.race_id WHERE l.duplicate_of_race_id IS NOT NULL) THEN
     RAISE EXCEPTION '9700: an aliased race load needs its own plan';
   END IF;
@@ -77,6 +80,18 @@ BEGIN
     RAISE EXCEPTION '9700: an injury ends on a race day of the pool';
   END IF;
 
+  -- Den manglende traening kan kun goeres faerdig, hvis rytteren er, som han var, da datoen aabnede.
+  -- Er han det ikke, eller er han trykket med Traen nu, skal han have sin egen plan foerst.
+  IF EXISTS (SELECT 1 FROM cz9700_work k JOIN public.training_date_work w ON w.team_id = k.team_id AND w.tick_date = k.tick_date AND w.season_id = v_season
+      CROSS JOIN LATERAL unnest(w.expected_rider_ids) x(rider_id) LEFT JOIN public.rider_condition c ON c.rider_id = x.rider_id
+      WHERE (SELECT count(*) FROM public.training_rider_ticks t WHERE t.season_id = v_season AND t.rider_id = x.rider_id AND t.tick_date = k.tick_date) < cardinality(w.game_days)
+        AND (c.form IS DISTINCT FROM (w.opening_conditions->(x.rider_id::text)->>'form')::integer
+          OR c.fatigue IS DISTINCT FROM (w.opening_conditions->(x.rider_id::text)->>'fatigue')::integer
+          OR EXISTS (SELECT 1 FROM public.training_train_now_locks l WHERE l.season_id = v_season AND l.rider_id = x.rider_id
+            AND l.tick_date = k.tick_date AND l.instant_at IS NOT NULL))) THEN
+    RAISE EXCEPTION '9700: an open date has a rider whose condition moved';
+  END IF;
+
   CREATE TEMP TABLE cz9700_tick ON COMMIT DROP AS
     SELECT x.rider_id, x.tick_date, x.team_id, x.game_day AS old_day, x.game_day + k.shift AS new_day, k.shift
     FROM public.training_rider_ticks x JOIN cz9700_work k USING (team_id, tick_date) WHERE x.season_id = v_season;
@@ -84,6 +99,9 @@ BEGIN
   -- Arkiv foer foerste aendring. Skemaet er lukket for spillerne.
   CREATE TABLE cyclingzone_internal.backup_9700_race_days AS
     SELECT 'race_stage_schedule' AS source, to_jsonb(s) AS row FROM public.race_stage_schedule s JOIN cz9700_race m USING (race_id)
+    UNION ALL SELECT 'shift', to_jsonb(p) FROM cz9700_pool p
+    UNION ALL SELECT 'rider_condition', to_jsonb(c) FROM public.rider_condition c
+      WHERE EXISTS (SELECT 1 FROM cz9700_work k WHERE c.rider_id = ANY(k.expected_rider_ids))
     UNION ALL SELECT 'races', to_jsonb(r) FROM public.races r JOIN cz9700_race m ON m.race_id = r.id
     UNION ALL SELECT 'race_entry_days', to_jsonb(d) FROM public.race_entry_days d JOIN cz9700_race m USING (race_id)
     UNION ALL SELECT 'race_day_participation', to_jsonb(d) FROM public.race_day_participation d JOIN cz9700_race m USING (race_id)

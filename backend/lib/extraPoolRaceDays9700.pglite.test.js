@@ -20,6 +20,7 @@ const DATES = ["2026-12-20", "2026-12-21", "2026-12-22"];
 // Two stages a day; the race days without a stage are pure training days, as in the real calendar.
 const LOCAL_STAGE_DAYS = [2, 4, 7, 9, 11, 14];
 const align = await readFile(new URL("../../scripts/ops/9700-align-extra-pool-race-days.sql", import.meta.url), "utf8");
+const undo = await readFile(new URL("../../scripts/ops/9700-undo-align-extra-pool-race-days.sql", import.meta.url), "utf8");
 const claims = await readFile(new URL("../../database/2026-08-18-2847-season-end-idempotency.sql", import.meta.url), "utf8");
 
 async function setup(t) {
@@ -181,4 +182,40 @@ test("the correction writes nothing while a stage runs, or when a past stage is 
   await assert.rejects(() => run(db), /no single forward shift/);
   assert.deepEqual(await ticks(db), before);
   assert.equal((await db.query("SELECT to_regclass('cyclingzone_internal.backup_9700_race_days') AS t")).rows[0].t, null);
+});
+
+test("the correction can be undone from the archive until something new is written", async (t) => {
+  const { db, supabase } = await stuckTeam(t, { startList: true });
+  const tables = ["race_stage_schedule", "races", "race_entry_days", "race_day_participation", "training_race_loads", "training_date_work",
+    "training_rider_ticks", "training_day_runs", "rider_training_scores", "rider_ability_race_day_history"];
+  const snapshot = async () => {
+    const all = {};
+    for (const table of tables) all[table] = (await db.query(`SELECT (to_jsonb(x)-'updated_at'-'created_at')::text AS j FROM public.${table} x ORDER BY 1`)).rows.map((row) => row.j);
+    return all;
+  };
+  const before = await snapshot();
+  await run(db);
+  assert.notDeepEqual(await snapshot(), before);
+  await db.query(undo);
+  assert.deepEqual(await snapshot(), before);
+
+  await db.query("DROP TABLE cyclingzone_internal.backup_9700_race_days");
+  await run(db);
+  await sweep(db, supabase, "2026-12-22T10:35:00Z", DATES.slice(0, 2));
+  await assert.rejects(() => db.query(undo), /settled since/);
+});
+
+test("the correction stops when a rider with an open date has changed, or a stage is being finalized", async (t) => {
+  const { db } = await stuckTeam(t);
+  const before = await ticks(db);
+  await db.query(`UPDATE public.rider_condition SET form=form+3 WHERE rider_id='${BOUGHT}'`);
+  await assert.rejects(() => run(db), /condition moved/);
+  await db.query(`UPDATE public.rider_condition SET form=form-3 WHERE rider_id='${BOUGHT}'`);
+  await db.query(`INSERT INTO public.training_train_now_locks(rider_id,tick_date,season_id,team_id,pressed_at,instant_at,instant_entry_snapshot,instant_game_days)
+    VALUES ('${BOUGHT}','${DATES[0]}','${SEASON.id}','${TEAM}','2026-12-20T11:10:00Z','2026-12-20T11:10:00Z','{"slots":[],"raceIds":[]}',ARRAY[0,1,2,3,4])`);
+  await assert.rejects(() => run(db), /condition moved/);
+  await db.query("DELETE FROM public.training_train_now_locks");
+  await db.query(`UPDATE public.races SET finalize_state='{"stage":4}' WHERE id='${EXTRA_RACE}'`);
+  await assert.rejects(() => run(db), /still being finalized/);
+  assert.deepEqual(await ticks(db), before);
 });
