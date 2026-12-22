@@ -17,6 +17,7 @@ const { advanceSeasonCutover, computeSeasonUuid } = await import("./seasonTransi
 const { applyLeaderShiftExtension, DEFAULT_AUCTION_CONFIG } = await import("./auctionEngine.js");
 const { finalizeExpiredAuctions } = await import("./auctionFinalization.js");
 const { seasonChangeLimit } = await import("./auctionSeasonChange8875.ts");
+const { auctionSeasonState, riderAuctionMustEndBefore } = await import("./auctionSeasonState8875.ts");
 
 const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
 const S6 = computeSeasonUuid(6), S7 = computeSeasonUuid(7); // the ids prod gives them
@@ -146,6 +147,11 @@ for (const noFall of [false, true]) {
     const noticed = await rider({ birthdate: born(37), retirement_notice_season: 6, retirement_notice_after_season: 6, retirement_notice_given_at: "2099-12-10T12:00:00Z" });
     assert.equal(await seasonChangeLimit(supabase, noticed), "rider_retires");
     assert.equal(await seasonChangeLimit(supabase, await rider({ birthdate: born(37) })), null);
+    // The pages are told the same: a last time for the retiree only, and no pause yet.
+    const friday = new Date("2099-12-25T12:00:00Z");
+    assert.equal(await riderAuctionMustEndBefore(supabase, retiree.riderId, friday), instant(CHANGE));
+    assert.equal(await riderAuctionMustEndBefore(supabase, cast.own.riderId, friday), null);
+    assert.deepEqual(await auctionSeasonState(supabase, friday), { paused: false, change_at: instant(CHANGE), season: null });
 
     // (3) A bid two minutes before the change extends the auction past it, but never the retiree's.
     const lateBid = async (one) => {
@@ -170,7 +176,10 @@ for (const noFall of [false, true]) {
     await assert.rejects(advance(dies), /server died/);
     const open = async () => (await db.query("SELECT id, status, calculated_end, current_price, current_bidder_id FROM auctions ORDER BY id")).rows;
     const before = await open();
-    // (13) Until it opens, nobody can bid, set an autobid or start an auction,
+    // The pages say so,
+    const { paused, season } = await auctionSeasonState(supabase, new Date("2099-12-26T16:06:00Z"));
+    assert.deepEqual([paused, season], [true, 7]);
+    // (13) and until it opens, nobody can bid, set an autobid or start an auction,
     assert.match((await bid(cast.own.auctionId, teams.full, 90_000, "2099-12-26T16:06:00Z")).message, PAUSED);
     assert.match((await supabase.from("auction_proxy_bids").insert({ auction_id: cast.own.auctionId, team_id: teams.buyer, max_amount: 90_000 })).error.message, PAUSED);
     const spare = await rider({ team_id: teams.seller });
@@ -183,6 +192,7 @@ for (const noFall of [false, true]) {
     assert.equal((await advance()).status, "published");
     assert.equal((await get("seasons", S7)).status, "active");
     assert.equal((await advance()).status, "already_published");
+    assert.equal((await auctionSeasonState(supabase, new Date("2099-12-26T16:30:00Z"))).paused, false);
 
     // (6, 7) The wages: once, not for the rider whose contract ran out, and no emergency loan.
     const wages = async (teamId) => (await money(teamId)).filter((row) => row.type === "salary").map((row) => row.amount);
@@ -236,6 +246,8 @@ test("#8875 (19): switch off, one open auction holds the whole change back, as t
   const w = await world(t, { on: false });
   const { teams, cast, bid } = await everyKind(w);
   assert.equal(await seasonChangeLimit(w.supabase, cast.own.riderId), "season_change");
+  assert.equal(await auctionSeasonState(w.supabase, new Date("2099-12-25T12:00:00Z")), null);
+  assert.equal(await riderAuctionMustEndBefore(w.supabase, await w.rider({ birthdate: born(41) }), new Date("2099-12-25T12:00:00Z")), null);
   const result = await runs(w).advance();
   assert.deepEqual([result.status, result.blockers], ["waiting", ["auctions"]]);
   assert.equal((await w.get("seasons", S6)).status, "active");

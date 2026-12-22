@@ -19,7 +19,10 @@ import { getRiderAge, retirementRiskBadgeKey, contractExpiringBadgeKey, seasonNu
 import { isContractAwaitingRelease } from "../../../backend/lib/contractOfferEligibility.js"; // #6638
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { getRiderMarketValue, detectStartPriceTypo, formatCz } from "../lib/marketValues.js";
-import { formatHour } from "../lib/auctionEndTime.js";
+import { DEFAULT_MIN_HOURS, formatHour } from "../lib/auctionEndTime.js";
+import { retireeAuctionLimit } from "../lib/auctionSeasonChange.ts";
+import { useAuctionSeasonChange, useRiderAuctionMustEndBefore } from "../data/auctionSeasonChange.ts";
+import { AuctionPauseNotice, RetireeAuctionNotice } from "../components/AuctionSeasonNotice.tsx";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
 import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal";
 import { riderBestRole, riderOverallRating } from "../lib/riderRating";
@@ -98,8 +101,11 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
   // #2884/#3786: sælgeren vælger et konkret sluttidspunkt i stedet for at arve
   // den globale varighed. Delt hook (useAuctionEndTimeSelector) — samme
   // vindues-fetch + validering som rytterprofilens AuctionButton bruger.
+  const seasonChange = useAuctionSeasonChange(); // #8875
+  const mustEndBefore = useRiderAuctionMustEndBefore(rider.id, seasonChange != null);
   const { auctionWindow, endWall, setEndWall, endTimeIssue, endHours, endsAtIso } =
-    useAuctionEndTimeSelector();
+    useAuctionEndTimeSelector({ mustEndBefore });
+  const retiree = retireeAuctionLimit(mustEndBefore, { minHours: ddActive ? 0.5 : DEFAULT_MIN_HOURS });
   // #3184: tastefejl-værn — ciffer-drop-mønster mellem startpris og Værdi.
   // { suspected, pattern, suggestedValue } fra detectStartPriceTypo, eller null
   // når dialogen ikke er vist. Non-blocking: sælgeren kan altid fortsætte.
@@ -353,7 +359,9 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
               );
             })}
           </div>
-          {activeTab === "auction" && (
+          {activeTab === "auction" && seasonChange?.paused && <AuctionPauseNotice change={seasonChange} />}
+          {activeTab === "auction" && !seasonChange?.paused && retiree && <RetireeAuctionNotice limit={retiree} className={retiree.possible ? "mb-3" : ""} />}
+          {activeTab === "auction" && !seasonChange?.paused && retiree?.possible !== false && (
             <div>
               <p className="text-cz-2 text-xs mb-3">{t("actionModal.auction.description")}</p>
               {/* #778: flash-auktion på egne ryttere fra holdsiden — kun under Deadline Day */}
@@ -396,6 +404,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
                         maxHours: endTimeIssue.maxHours,
                         openHour: formatHour(endTimeIssue.openHour),
                         closeHour: formatHour(endTimeIssue.closeHour),
+                        boundaryAt: endTimeIssue.boundaryAt,
                       })}
                     </p>
                   )}
@@ -564,10 +573,12 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
 // til "Min situation"-fanen, hvor rytteren står som sælger.
 function OwnAuctionBadge({ auction }) {
   const { t } = useTranslation(["team", "auctions", "rider"]);
+  const paused = useAuctionSeasonChange()?.paused; // #8875
   const [timeLeft, setTimeLeft] = useState("");
 
   useEffect(() => {
     function update() {
+      if (paused) { setTimeLeft(t("auctions:seasonChange.pausedTimer")); return; }
       const diff = new Date(auction.calculated_end) - new Date();
       if (diff <= 0) { setTimeLeft(t("auctions:timer.expired")); return; }
       const h = Math.floor(diff / 3600000);
@@ -582,7 +593,7 @@ function OwnAuctionBadge({ auction }) {
     update();
     const tick = setInterval(update, 1000);
     return () => clearInterval(tick);
-  }, [auction.calculated_end, t]);
+  }, [auction.calculated_end, t, paused]);
 
   return (
     <Link

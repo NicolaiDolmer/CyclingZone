@@ -46,6 +46,7 @@ import {
 } from "../lib/auctionEngine.js";
 import { fetchSeasonTransitionBoundary } from "../lib/seasonTransitionBoundary.js";
 import { AUCTIONS_PAUSED_CODE, AUCTIONS_PAUSED_RESPONSE, SETTLEMENT_BUSY_CODE, outsideSeasonChange, seasonChangeLimit, seasonChangeLimitBody } from "../lib/auctionSeasonChange8875.ts";
+import { auctionSeasonState, riderAuctionMustEndBefore } from "../lib/auctionSeasonState8875.ts";
 import { applyNameSearch } from "../lib/riderNameSearch.js";
 import { splitGcWinsSafe } from "../lib/dashboardRiderRankingGcSplit.js";
 import { createRankingFreshnessRouter, createRankingReadClient, rankingReadWithFallback7664, readDashboardTopRiders7664, withShadowFallbackReport } from "../lib/rankingRead7664.js"; // #7664
@@ -7767,7 +7768,7 @@ router.get("/auctions", requireAuth, async (req, res) => {
 // Sælgeren kan ikke gætte hvornår markedet er åbent, og vælgeren skal kunne
 // gråtone natten uden at hardkode tal der driver fra configen.
 router.get("/auctions/window", requireAuth, async (req, res) => {
-  const cfg = await getAuctionConfig();
+  const [cfg, seasonChange] = await Promise.all([getAuctionConfig(), auctionSeasonState(supabase)]);
   const pick = (key) => cfg?.[key] ?? DEFAULT_AUCTION_CONFIG[key];
   res.json({
     weekday_open_hour: pick("weekday_open_hour"),
@@ -7777,6 +7778,7 @@ router.get("/auctions/window", requireAuth, async (req, res) => {
     min_hours: CUSTOM_END_MIN_HOURS,
     max_hours: CUSTOM_END_MAX_HOURS,
     timezone: "Europe/Copenhagen",
+    ...(seasonChange ? { season_change: seasonChange } : {}), // #8875: pause ved saesonskiftet
   });
 });
 
@@ -17786,8 +17788,10 @@ router.get("/riders/:id/retirement-status", requireAuth, async (req, res) => {
   // flytte varslet midt i en sæson, sådan som #4990 gjorde 7/9.
   const seasonNumber = await getActiveSeasonNumber();
   const notice = await resolveRetirementNoticeForDisplay(supabase, rider, seasonNumber);
+  const mustEndBefore = await riderAuctionMustEndBefore(supabase, rider.id); // #8875: null, naar han fortsaetter
   // The notice carries its own season; frontend season reads can be newer.
-  res.json({ announced_retirement: notice.announced, retirement_after_season: notice.announced ? notice.season : null });
+  res.json({ announced_retirement: notice.announced, retirement_after_season: notice.announced ? notice.season : null,
+    ...(mustEndBefore ? { auction_must_end_before: mustEndBefore } : {}) });
 });
 
 // POST /api/riders/:id/view — vis rytter-profil, log besøg (#963) + trigger evt. transferrygte

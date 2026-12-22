@@ -13,7 +13,7 @@ export const TRANSITION_CHECK_LABELS = {
   season_end_completed: "Season-end kørt (op/nedrykning + bonusser)",
   no_deferred_transfers: "Ingen udskudte transfers",
   squad_enforcement_completed: "Trupper inden for grænserne",
-  no_active_auctions: "Ingen aktive auktioner",
+  no_active_auctions: "Ingen auktioner, der skal slutte før skiftet",
   all_races_completed: "Alle løb afviklet",
   // #7282: advarsel (ikke spærre), fra readiness.warnings.
   season_break: "Ingen dage uden løb før næste sæson",
