@@ -165,6 +165,14 @@ test("two saves at once: the slower one is refused, not mixed in", async (t) => 
   assert.deepEqual([(await row()).livery, (await row()).manager_nationality_code], [null, "FR"]);
 });
 
+test("a tab that was opened before the last save cannot write over it", async (t) => {
+  const { supabase, row } = await setup(t);
+  assert.ok((await saveOwnTeamIdentity(supabase, { userId: ME, input: { version: 0, livery: LOOK } })).ok);
+  const old = await saveOwnTeamIdentity(supabase, { userId: ME, input: { version: 0, manager_country: "FR" } });
+  assert.deepEqual(old, { ok: false, reason: "conflict" });
+  assert.deepEqual([(await row()).livery_version, (await row()).manager_nationality_code], [1, null]);
+});
+
 test("a team that only chose the manager's country has no look to show in lists", async (t) => {
   const { supabase, saved } = await setup(t);
   await saved({ manager_country: "DK" });

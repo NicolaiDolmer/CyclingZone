@@ -177,7 +177,7 @@
     "team_not_found": "Équipe introuvable",
     "team_identity_unavailable": "Le look des équipes n'est pas encore disponible",
     "team_identity_invalid": "Ce choix n'est pas disponible. Choisis-en un autre.",
-    "team_identity_changed": "Ton équipe a été modifiée dans un autre onglet. Recharge la page et réessaie.",
+    "team_identity_changed": "Ton équipe a été modifiée dans un autre onglet. Tes choix sont toujours là. Enregistre à nouveau pour les utiliser.",
     "team_identity_load_failed": "Le look de ton équipe n'a pas pu être chargé. Réessaie.",
     "team_identity_save_failed": "Le look de ton équipe n'a pas pu être enregistré. Réessaie.",
     "buyout_insufficient": "Tu n'as que {available} CZ$ disponibles après tes enchères en cours et tu ne peux pas lever l'option d'achat de {price} CZ$",

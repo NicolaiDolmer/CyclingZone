@@ -98,6 +98,8 @@ export async function saveOwnTeamIdentity(
   const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const row = await readOwnRow(supabase, userId);
   if (!row) return { ok: false, reason: "no_team" };
+  // The version the player was looking at. An old tab must not write over what a newer one saved.
+  if (body.version !== undefined && body.version !== row.livery_version) return { ok: false, reason: "conflict" };
 
   const change: Partial<Row> = {};
   if (body.livery !== undefined) {

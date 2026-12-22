@@ -93,13 +93,21 @@ export function colorDistance(a: TeamColor, b: TeamColor): number {
   return 100 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
+// Lists draw a look per row, so each answer is worked out once.
+const known = new Map<string, TeamColor[]>();
+function once(key: string, find: () => TeamColor[]): TeamColor[] {
+  let colours = known.get(key);
+  if (!colours) known.set(key, colours = find());
+  return colours;
+}
+
 export function nameColorsFor(main: TeamColor): TeamColor[] {
-  return TEAM_COLOR_KEYS.filter((c) => colorContrast(c, main) >= MIN_NAME_CONTRAST);
+  return once(main, () => TEAM_COLOR_KEYS.filter((c) => colorContrast(c, main) >= MIN_NAME_CONTRAST));
 }
 
 export function accentColorsFor(main: TeamColor, name: TeamColor): TeamColor[] {
-  return TEAM_COLOR_KEYS.filter((c) => c !== name
-    && colorContrast(c, main) >= MIN_ACCENT_CONTRAST && colorDistance(c, main) >= MIN_ACCENT_DISTANCE);
+  return once(`${main} ${name}`, () => TEAM_COLOR_KEYS.filter((c) => c !== name
+    && colorContrast(c, main) >= MIN_ACCENT_CONTRAST && colorDistance(c, main) >= MIN_ACCENT_DISTANCE));
 }
 
 const SMALL_WORDS = new Set([

@@ -2,7 +2,7 @@
 //
 //   GET /teams/identities   { enabled, teams: [{ team_id, livery, country }] }  only teams that have chosen
 //   GET /teams/my/identity  the caller's own, with a waiting change of country, and the jersey's sponsors
-//   PUT /teams/my/identity  { livery?, team_country?, manager_country? }
+//   PUT /teams/my/identity  { version?, livery?, team_country?, manager_country? }; 409 when version is old
 //
 // Kept apart from PUT /teams/my, which also repairs the team's economy fields. The rules live in
 // lib/teamIdentityService.ts. Mounted before /teams/:id in api.js, so "identities" is never read as an id.

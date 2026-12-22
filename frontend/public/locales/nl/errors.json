@@ -177,7 +177,7 @@
     "team_not_found": "Team niet gevonden",
     "team_identity_unavailable": "De look van teams is nog niet beschikbaar",
     "team_identity_invalid": "Die keuze is niet beschikbaar. Kies een andere.",
-    "team_identity_changed": "Je team is gewijzigd in een ander tabblad. Laad de pagina opnieuw en probeer het nog eens.",
+    "team_identity_changed": "Je team is gewijzigd in een ander tabblad. Je keuzes staan er nog. Sla opnieuw op om ze te gebruiken.",
     "team_identity_load_failed": "De look van je team kon niet worden geladen. Probeer het opnieuw.",
     "team_identity_save_failed": "De look van je team kon niet worden opgeslagen. Probeer het opnieuw.",
     "buyout_insufficient": "Je hebt na actieve biedingen maar {available} CZ$ beschikbaar en kunt de koopoptie van {price} CZ$ niet uitoefenen",
