@@ -315,6 +315,9 @@ export const UNMONITORED_CRON_TICKS = [
   // databasen sikrer højst én pr. hold, sæson og trin. Samme begrundelse; jobbet
   // advarer selv driften, hvis 7-dages-trinnet mangler 6 dage før skiftet.
   "season-transition-reminder",
+  // #8875: lønbeskeden før skiftet er flag-gated (startstadie off), og databasen sikrer højst
+  // én pr. hold og sæson. Samme begrundelse; et hold uden svar når Sentry fra tick-funktionen.
+  "season-wage-warning",
   // #7824: mestertitlerne er flag-gated (startstadie off) og idempotente pr. sæson.
   // Samme begrundelse; fejl når Sentry via captureException i tick-funktionen.
   "champion-titles",

@@ -335,6 +335,12 @@
       "title": "{name} is gestopt",
       "message": "{name} is op {age}-jarige leeftijd gestopt met het profwielrennen. Zijn plek in je selectie is nu vrij."
     },
+    "seasonWageWarning": {
+      "title": "Je komt ongeveer {missing} CZ$ tekort bij de seizoenswissel",
+      "message": "Het seizoen wisselt op {changeDate} om {changeTime}. Je saldo is {balance} CZ$. Ik verwacht {income} CZ$ aan sponsorgeld en {wages} CZ$ aan salarissen, dus je komt ongeveer {missing} CZ$ tekort. Je kunt voor die tijd renners verkopen. Als je niets doet, komt je saldo onder nul. Dat kost {interestRate}% rente bij de seizoenswissel, en je kunt geen renners kopen tot het weer boven nul staat.",
+      "messageWithBids": "Het seizoen wisselt op {changeDate} om {changeTime}. Je saldo is {balance} CZ$. Ik verwacht {income} CZ$ aan sponsorgeld en {wages} CZ$ aan salarissen. Je leidt ook veilingen voor in totaal {bids} CZ$. Zo kom je ongeveer {missing} CZ$ tekort. Je kunt voor die tijd renners verkopen. Als je niets doet, komt je saldo onder nul. Dat kost {interestRate}% rente bij de seizoenswissel, en je kunt geen renners kopen tot het weer boven nul staat. De veilingen die je wint, blijven staan.",
+      "messageBidsOnly": "Het seizoen wisselt op {changeDate} om {changeTime}. Je saldo is {balance} CZ$. Ik verwacht {income} CZ$ aan sponsorgeld en {wages} CZ$ aan salarissen. Je leidt ook veilingen voor in totaal {bids} CZ$. Zo kom je ongeveer {missing} CZ$ tekort. Je kunt voor die tijd renners verkopen. Als je niets doet, komt je saldo onder nul. Dan kun je geen renners kopen tot het weer boven nul staat. De veilingen die je wint, blijven staan."
+    },
     "seasonTransitionRisk": {
       "title": "Seizoenswissel: contract- en pensioenrisico",
       "messageBoth": "Je selectie wordt geraakt door de aankomende seizoenswissel: {expiringCount} renner(s) gaan transfervrij weg omdat hun contract afloopt, en {retirementRiskCount} renner(s) (36+) lopen risico om te stoppen. Verleng de contracten vóór de wissel op het tabblad Contracten bij Mijn team, waar je meerdere renners tegelijk met 1 tot 3 seizoenen kunt verlengen. Stoppen kun je niet voorkomen, maar je kunt na de wissel bieden op vervangers.",

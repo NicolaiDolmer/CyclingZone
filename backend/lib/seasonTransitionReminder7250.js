@@ -125,7 +125,8 @@ export function assessPlannedTransition({ raw, lastStageAt, now }) {
   return { ok: true, plannedAt };
 }
 
-async function readTransitionContext(supabase) {
+/** Den aktive sæson, den rå dato og sæsonens sidste etape. Bruges også af lønbeskeden (#8875). */
+export async function readTransitionContext(supabase) {
   const { data: seasons, error: seasonError } = await supabase
     .from("seasons").select("id, number").eq("status", "active").order("number").limit(2);
   if (seasonError) throw new Error(`seasons: ${seasonError.message}`);

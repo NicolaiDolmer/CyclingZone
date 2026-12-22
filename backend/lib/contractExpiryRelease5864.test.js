@@ -87,6 +87,7 @@ function makeDb(seed) {
       },
       order() { return q; },
       range(fromIdx, toIdx) { s.range = [fromIdx, toIdx]; return q; },
+      limit(n) { s.range = [0, n - 1]; return q; },
       async maybeSingle() { const { data } = run(); return { data: data[0] ?? null, error: null }; },
       then(resolve, reject) {
         try { resolve(run()); } catch (e) { reject(e); }

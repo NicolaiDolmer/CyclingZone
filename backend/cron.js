@@ -93,6 +93,7 @@ import { isAcademyIntakePullEnabled } from "./lib/academyIntakePullFlag.ts";
 import { runAcademyWeeklyPullSweep } from "./lib/academyWeeklyPull.ts";
 import { runAcademyPullReminderSweep } from "./lib/academyReminder.ts";
 import { runSeasonTransitionReminder } from "./lib/seasonTransitionReminder7250.js"; // #7250
+import { runSeasonWageWarning } from "./lib/seasonWageWarning8875.ts"; // #8875
 import { runChampionTitlesTick } from "./lib/championTitles7824.js"; // #7824
 import { runMarketValueLevelCorrectionGateSweep } from "./lib/marketValueLevelCorrectionGate.js"; // #3449
 import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
@@ -1336,6 +1337,23 @@ async function runSeasonTransitionReminderCron() {
   }
 }
 
+// #8875: beskeden til hold, der kommer til at mangle penge til lønnen ved skiftet. Sender
+// intet uden auctions_cross_season_8875; højst én pr. hold og sæson (databasens kvittering).
+async function runSeasonWageWarningCron() {
+  try {
+    const r = await runSeasonWageWarning({ supabase, now: new Date() });
+    if (!r.ran) return;
+    console.log(`Lønbesked før skiftet: ${r.delivered} sendt, ${r.short} af ${r.teams} hold mangler penge, ${r.errors.length} fejl`);
+    if (r.errors.length === 0) return;
+    sentryCapture(new Error(`season wage warning: ${r.errors.length} teams got no answer (#8875)`), {
+      tags: { cron: "season-wage-warning" }, fingerprint: ["season-wage-warning"], extra: { errors: r.errors.slice(0, 20) },
+    });
+  } catch (err) {
+    console.error("Cron error (season wage warning):", err.message);
+    sentryCapture(err, { tags: { cron: "season-wage-warning" } });
+  }
+}
+
 // ─── Niveau-korrektionens søndags-gate (#3449/#3750) ───────────────────────────
 // Ren MÅLING — skriver ALDRIG riders.market_value (se marketValueLevelCorrectionGate.js's
 // header). Selv-gated (søndag + claim-dedup), så timelig polling + boot-run er sikre.
@@ -2443,6 +2461,11 @@ export function startCron() {
     trackedTick("season-transition-reminder", runSeasonTransitionReminderCron),
     CRON_MONITOR_SEASON_TRANSITION_REMINDER.wallClock,
     { label: "season-transition-reminder", startupGraceMs: DEPLOY_OVERLAP_GRACE_MS, shouldStop: isCronSchedulingStopped }
+  );
+  startWallClockSchedule(
+    trackedTick("season-wage-warning", runSeasonWageWarningCron),
+    CRON_MONITOR_SEASON_TRANSITION_REMINDER.wallClock,
+    { label: "season-wage-warning", startupGraceMs: DEPLOY_OVERLAP_GRACE_MS, shouldStop: isCronSchedulingStopped }
   );
 
   // Niveau-korrektionens søndags-gate (#3449/#3750): søndag 00:00 + hver hele time

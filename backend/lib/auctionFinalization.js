@@ -25,6 +25,7 @@ import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwners
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
 import { safeReconcileOrphanPausedListings, safeResumePausedTransferListings } from "./auctionTransferListPause.ts";
 import { auctionContractPatch, isAuctionsCrossSeasonOn, leadHeldThroughSeasonChange, releaseExpiredAfterAuctions, settleOutsideSeasonChange } from "./auctionSeasonChange8875.ts";
+import { captureException } from "./sentry.js";
 import { isAuctionNoFall9390On, claimAuctionFinalization9390, settleDeferredCharges9390, settleAllDeferredCharges9390 } from "./auctionNoFall9390.ts";
 import {
   FINANCE_ACTOR_TYPE,
@@ -1967,7 +1968,7 @@ export async function finalizeExpiredAuctions({
   try {
     await releaseExpiredAfterAuctions(supabase, { closed: results.some((result) => result.ok), now });
   } catch (error) {
-    console.error("  ⚠️ #8875 frigivelse efter auktion:", error instanceof Error ? error.message : error);
+    captureException(error, { tags: { flow: "auction-finalization", stage: "release-expired-8875" } });
   }
   // #9390: pay waiting fixed expenses for every team whose money is free now.
   try {

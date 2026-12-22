@@ -4,7 +4,7 @@
 // side, behind the same switch: app_config auctions_cross_season_8875. Off = the old rules.
 import { randomUUID } from "node:crypto";
 import { contractOnAcquirePatch } from "./contractSeed.js";
-import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { readAll, readAllIn } from "./readAll.ts";
 
 export const AUCTIONS_CROSS_SEASON_FLAG = "auctions_cross_season_8875";
 export const AUCTIONS_PAUSED_CODE = "auctions_paused_season_change";
@@ -33,8 +33,8 @@ async function retiringAmong(supabase: Db, riderIds: string[], seasonNumber: num
   const [{ SEASON_RIDER_COLUMNS, willRetireAtSeasonStart }, { RETIREMENT_NOTICE_COLUMNS }] = await Promise.all([
     import("./riderProgressionEngine.js"), import("./retirementNotice.js"),
   ]);
-  const riders: any[] = await fetchAllRowsChunkedIn([...new Set(riderIds)], (chunk: string[]) => supabase.from("riders")
-    .select(`${SEASON_RIDER_COLUMNS}, ${RETIREMENT_NOTICE_COLUMNS}`).in("id", chunk).order("id"));
+  const riders: any[] = await readAllIn([...new Set(riderIds)], "id", () => supabase.from("riders")
+    .select(`${SEASON_RIDER_COLUMNS}, ${RETIREMENT_NOTICE_COLUMNS}`));
   const found = new Set(riders.map((rider) => rider.id));
   const missing = riderIds.filter((id) => !found.has(id));
   if (missing.length > 0) throw new Error(`auctionSeasonChange8875: riders not found: ${missing.length}`);
@@ -80,8 +80,8 @@ export async function countAuctionsBlockingSeasonChange({ supabase, seasonId }: 
     if (error) throw error;
     return count ?? 0;
   }
-  const open: Array<{ id: string; rider_id: string; calculated_end: string }> = await fetchAllRows(() =>
-    supabase.from("auctions").select("id, rider_id, calculated_end").in("status", OPEN_STATUSES).order("id"));
+  const open: Array<{ id: string; rider_id: string; calculated_end: string }> = await readAll(() =>
+    supabase.from("auctions").select("id, rider_id, calculated_end").in("status", OPEN_STATUSES));
   if (open.length === 0) return 0;
   const { data: season, error } = await supabase.from("seasons").select("number").eq("id", seasonId).maybeSingle();
   if (error || !Number.isInteger(season?.number)) throw new Error(`auctionSeasonChange8875: season lookup failed: ${error?.message ?? "not found"}`);
@@ -89,9 +89,9 @@ export async function countAuctionsBlockingSeasonChange({ supabase, seasonId }: 
   const [changeAt, retiring, marks] = await Promise.all([
     readPlannedCutoverAt(supabase),
     retiringAmong(supabase, open.map((auction) => auction.rider_id), season.number + 1),
-    fetchAllRows(() => supabase.from("auction_settlement_marks_8875").select("auction_id").order("auction_id")),
+    readAll<{ auction_id: string }>(() => supabase.from("auction_settlement_marks_8875").select("auction_id"), { key: "auction_id" }),
   ]);
-  const settling = new Set(marks.map((mark: { auction_id: string }) => mark.auction_id));
+  const settling = new Set(marks.map((mark) => mark.auction_id));
   return open.filter((auction) => settling.has(auction.id) || retiring.has(auction.rider_id)
     || !changeAt || Date.parse(auction.calculated_end) < changeAt.getTime()).length;
 }
@@ -102,8 +102,8 @@ export async function countAuctionsBlockingSeasonChange({ supabase, seasonId }: 
  */
 export async function ridersOnCrossingAuctions(supabase: Db, riderIds: string[]): Promise<Set<string>> {
   if (riderIds.length === 0 || !(await isAuctionsCrossSeasonOn(supabase))) return new Set();
-  const rows: Array<{ rider_id: string }> = await fetchAllRowsChunkedIn([...new Set(riderIds)], (chunk: string[]) =>
-    supabase.from("auctions").select("id, rider_id").in("rider_id", chunk).in("status", OPEN_STATUSES).order("id"));
+  const rows: Array<{ rider_id: string }> = await readAllIn([...new Set(riderIds)], "rider_id",
+    () => supabase.from("auctions").select("id, rider_id").in("status", OPEN_STATUSES));
   return new Set(rows.map((row) => row.rider_id));
 }
 

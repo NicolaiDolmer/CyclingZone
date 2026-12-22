@@ -335,6 +335,12 @@
       "title": "{name} har indstillet karrieren",
       "message": "{name} har indstillet sin karriere som professionel cykelrytter som {age}-årig. Hans plads i truppen er nu fri."
     },
+    "seasonWageWarning": {
+      "title": "Du mangler cirka {missing} CZ$ ved sæsonskiftet",
+      "message": "Sæsonen skifter {changeDate} kl. {changeTime}. Din saldo er {balance} CZ$. Jeg regner med {income} CZ$ i sponsorpenge og {wages} CZ$ i løn, så du mangler cirka {missing} CZ$. Du kan nå at sælge ryttere inden da. Gør du ikke noget, går din saldo under nul. Det koster {interestRate} % i rente ved sæsonskiftet, og du kan ikke købe ryttere, før saldoen er over nul igen.",
+      "messageWithBids": "Sæsonen skifter {changeDate} kl. {changeTime}. Din saldo er {balance} CZ$. Jeg regner med {income} CZ$ i sponsorpenge og {wages} CZ$ i løn. Du fører også auktioner for {bids} CZ$ i alt. Så mangler du cirka {missing} CZ$. Du kan nå at sælge ryttere inden da. Gør du ikke noget, går din saldo under nul. Det koster {interestRate} % i rente ved sæsonskiftet, og du kan ikke købe ryttere, før saldoen er over nul igen. De auktioner, du vinder, står ved magt.",
+      "messageBidsOnly": "Sæsonen skifter {changeDate} kl. {changeTime}. Din saldo er {balance} CZ$. Jeg regner med {income} CZ$ i sponsorpenge og {wages} CZ$ i løn. Du fører også auktioner for {bids} CZ$ i alt. Så mangler du cirka {missing} CZ$. Du kan nå at sælge ryttere inden da. Gør du ikke noget, går din saldo under nul. Så kan du ikke købe ryttere, før saldoen er over nul igen. De auktioner, du vinder, står ved magt."
+    },
     "seasonTransitionRisk": {
       "title": "Sæsonskifte: kontrakt- og pensionsrisiko",
       "messageBoth": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber, og {retirementRiskCount} rytter(e) (36+ år) er i risiko for at pensionere sig. Forlæng kontrakterne før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 eller 2 sæsoner ad gangen. Pensionering kan ikke forhindres, men du kan byde på erstatninger, når sæsonen skifter.",

@@ -520,6 +520,46 @@ CREATE OR REPLACE TRIGGER season_change_auction_pause_8875
   AFTER INSERT OR UPDATE ON public.season_cutover_readiness
   FOR EACH ROW EXECUTE FUNCTION public.season_change_auction_pause_8875();
 
+-- ── 6. the message to a team that will be short of wages ─────────────────────
+-- Receipt and message in one transaction: at most once per team and season, also when the player
+-- has deleted the message, and never without the switch.
+-- data-api-access: {"table":"public.season_wage_warnings_8875","roles":{"anon":[],"authenticated":[],"service_role":["SELECT"]},"reason":"Receipts for the message before the season change; written only by its delivery RPC"}
+CREATE TABLE IF NOT EXISTS public.season_wage_warnings_8875 (
+  season_id uuid NOT NULL REFERENCES public.seasons (id) ON DELETE CASCADE,
+  team_id uuid NOT NULL REFERENCES public.teams (id) ON DELETE CASCADE,
+  sent_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (season_id, team_id)
+);
+CREATE INDEX IF NOT EXISTS season_wage_warnings_8875_team_id_idx ON public.season_wage_warnings_8875 (team_id);
+ALTER TABLE public.season_wage_warnings_8875 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.season_wage_warnings_8875 FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.season_wage_warnings_8875 TO service_role;
+
+CREATE OR REPLACE FUNCTION public.deliver_season_wage_warning_8875(
+  p_season_id uuid, p_team_id uuid, p_title text, p_message text, p_metadata jsonb)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_user_id uuid;
+BEGIN
+  IF NOT public.auctions_cross_season_8875_on() THEN RETURN 'switched_off'; END IF;
+  SELECT user_id INTO v_user_id FROM public.teams
+   WHERE id = p_team_id AND user_id IS NOT NULL AND parked_at IS NULL
+     AND NOT is_ai AND NOT is_bank AND NOT is_frozen AND NOT is_test_account;
+  IF v_user_id IS NULL THEN RETURN 'ineligible'; END IF;
+  INSERT INTO public.season_wage_warnings_8875 (season_id, team_id) VALUES (p_season_id, p_team_id)
+    ON CONFLICT (season_id, team_id) DO NOTHING;
+  IF NOT FOUND THEN RETURN 'duplicate'; END IF;
+  INSERT INTO public.notifications (user_id, type, title, message, metadata)
+    VALUES (v_user_id, 'salary_paid', p_title, p_message, p_metadata);
+  RETURN 'delivered';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.deliver_season_wage_warning_8875(uuid, uuid, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.deliver_season_wage_warning_8875(uuid, uuid, text, text, jsonb) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;
 

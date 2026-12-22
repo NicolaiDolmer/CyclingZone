@@ -230,3 +230,21 @@ test("#8875 (7): a youth rider led at the change is signed below zero, exactly o
   assert.equal(await one(db, "SELECT balance::int FROM teams WHERE id=$1", [TEAM]), -350);
   assert.equal(await one(db, "SELECT team_id FROM riders WHERE id=$1", [late.riderId]), null);
 });
+
+test("#8875: the wage message is delivered at most once per team and season, and never without the switch", async (t) => {
+  const db = await setup(t);
+  await db.exec(`ALTER TABLE teams ADD COLUMN IF NOT EXISTS parked_at timestamptz, ADD COLUMN IF NOT EXISTS is_test_account boolean DEFAULT false;
+    CREATE TABLE IF NOT EXISTS notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, type text, title text, message text, metadata jsonb);`);
+  const season = await one(db, "SELECT id FROM seasons LIMIT 1");
+  await db.query("UPDATE teams SET user_id=$1 WHERE id=$1", [TEAM]);
+  const deliver = () => one(db, "SELECT deliver_season_wage_warning_8875($1,$2,'t','m','{}'::jsonb)", [season, TEAM]);
+  const inbox = () => one(db, "SELECT count(*)::int FROM notifications");
+  await db.query("UPDATE teams SET parked_at=now() WHERE id=$1", [TEAM]);
+  assert.equal(await deliver(), "ineligible");
+  await db.query("UPDATE teams SET parked_at=NULL WHERE id=$1", [TEAM]);
+  assert.deepEqual([await deliver(), await deliver(), await inbox()], ["delivered", "duplicate", 1]);
+  await db.exec("DELETE FROM notifications");
+  assert.deepEqual([await deliver(), await inbox()], ["duplicate", 0], "a deleted message is not sent again");
+  await db.exec("DELETE FROM season_wage_warnings_8875; UPDATE app_config SET value='\"off\"' WHERE key='auctions_cross_season_8875'");
+  assert.deepEqual([await deliver(), await inbox()], ["switched_off", 0]);
+});
