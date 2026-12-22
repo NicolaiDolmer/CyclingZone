@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
 
-import { applyAcceptedBonusGoal } from "./boardBonusGoal.js";
+import { appendBonusGoalToBoardProfile, applyAcceptedBonusGoal, loadPendingOneYearBoard } from "./boardBonusGoal.js";
+import { resolveNegotiationOpenedAt } from "./boardAutoAccept.js";
 import {
   evaluateAndApplyConsequences,
   expireSeasonScopedConsequences,
@@ -9,10 +12,12 @@ import {
   loadActiveBonusOffer,
   stampUnscopedBonusOffers,
 } from "./boardConsequences.js";
+import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 import { calculateBoardPerformance } from "./boardEvaluation.js";
 import { parseBoardGoals } from "./boardGoals.js";
 import { writeLegacyOneYearBoard } from "./boardMandateMeeting.js";
 import { processSeasonEnd } from "./economyEngine.js";
+import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
 import { createFakeSupabase } from "./testUtils/fakeSupabase.js";
 
 // #9702 · Et bonusmål skal følge den sæson, TILBUDDET gjaldt, ikke den sæson der
@@ -92,6 +97,7 @@ async function midSeasonOffer(supabase) {
     planIsComplete: false,
     seasonId: S6,
     seasonNumber: 6,
+    now: NOW,
   });
   const offer = offerIn(supabase);
   assert.equal(offer.expires_at_season_id, S6);
@@ -243,6 +249,34 @@ test("#9702 podier fra den afsluttede sæson trækkes ikke fra målet for den n�
   assert.equal(goal.baseline, 0);
 });
 
+test("#9702 accept på en ventende plan flytter ikke fristen for bestyrelsens egen underskrift", async () => {
+  const supabase = world();
+  const offer = await endSeasonSix(supabase);
+  const board = supabase.state.board_profiles[0];
+  const openedAt = resolveNegotiationOpenedAt({ team: {}, pendingBoard: board, realBoards: [board] });
+  const updatedAt = board.updated_at;
+  await accept(supabase, offer);
+  assert.equal(board.updated_at, updatedAt);
+  assert.deepEqual(resolveNegotiationOpenedAt({ team: {}, pendingBoard: board, realBoards: [board] }), openedAt);
+});
+
+test("#9702 underskrives planen, mens accept regner, overskrives de nye mål ikke", async () => {
+  const supabase = world();
+  await endSeasonSix(supabase);
+  const staleBoard = await loadPendingOneYearBoard({ supabase, teamId: TEAM_ID, seasonNumber: 7 });
+  const negotiated = [{ type: "top_n_finish", target: 4 }, { type: "min_riders", target: 11 }];
+  await writeLegacyOneYearBoard(supabase, {
+    teamId: TEAM_ID, seasonId: S7, seasonNumber: 7, focus: "balanced", goals: negotiated,
+  });
+  const goal = { type: "signature_rider", target: 1, source: "bonus_offer", bonus_offer_id: "offer-a", season_number: 7 };
+  const result = await appendBonusGoalToBoardProfile({
+    supabase, teamId: TEAM_ID, goal, offerId: "offer-a", board: staleBoard,
+  });
+  assert.equal(result.written, true);
+  const targets = parseBoardGoals(supabase.state.board_profiles[0].current_goals).map((g) => g.target);
+  assert.deepEqual(targets, [4, 11, 1]);
+});
+
 test("#9702 gamle mål uden sæson opfører sig som før", async () => {
   const supabase = world();
   const old = { type: "signature_rider", target: 1, source: "bonus_offer", bonus_offer_id: "offer-old" };
@@ -260,3 +294,164 @@ test("#9702 kan tilbuddets sæson ikke slås op, bruges den aktive sæson som f�
   });
   assert.equal(goal.season_number, 6);
 });
+
+// ── Ægte Postgres (AGENTS regel 43) ─────────────────────────────────────────
+// Samme forløb mod PGlite med den rigtige SQL for sæsonslut og tilbudstabellen,
+// inklusive et afbrudt første forsøg og en genoptagelse efter accept.
+
+const PG = {
+  team: "00000000-0000-4000-8000-000000000101",
+  board: "00000000-0000-4000-8000-000000000201",
+  s6: "00000000-0000-4000-8000-000000000006",
+  s7: "00000000-0000-4000-8000-000000000007",
+};
+const BEFORE = "2026-01-01T12:00:00.000Z";
+const migration = (name) => readFile(new URL(`../../database/${name}`, import.meta.url), "utf8");
+
+async function pgWorld(t) {
+  // Holdet har ingen ryttere her; kolonnerne skal blot findes.
+  const riderColumns = BOARD_IDENTITY_RIDER_SELECT.split(",").map((c) => c.trim()).filter((c) => c !== "team_id");
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE SCHEMA IF NOT EXISTS auth;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';
+    CREATE TABLE seasons (id uuid PRIMARY KEY, number integer UNIQUE NOT NULL, status text NOT NULL);
+    CREATE TABLE app_config (key text PRIMARY KEY, value jsonb);
+    CREATE TABLE teams (id uuid PRIMARY KEY, user_id uuid, consecutive_low_satisfaction_expirations integer DEFAULT 0);
+    CREATE TABLE riders (team_id uuid, ${riderColumns.map((c) => `${c} text`).join(", ")});
+    CREATE TABLE team_board_members (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid, archetype_key text,
+      selection_kind text, alignment_score integer, is_chairman boolean
+    );
+    CREATE TABLE board_profiles (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid NOT NULL REFERENCES teams, plan_type text, focus text,
+      satisfaction integer CHECK (satisfaction BETWEEN 0 AND 100), budget_modifier double precision,
+      current_goals jsonb, season_id uuid, negotiation_status text, negotiated_at timestamptz,
+      plan_start_season_number integer, plan_end_season_number integer, seasons_completed integer,
+      cumulative_stage_wins integer, cumulative_gc_wins integer, plan_start_balance integer,
+      plan_start_sponsor_income integer, tradeoff_active_until_season_id uuid, tradeoff_payload jsonb,
+      major_pivot_used_at timestamptz, updated_at timestamptz NOT NULL, UNIQUE (team_id, plan_type)
+    );
+    CREATE TABLE board_plan_snapshots (
+      team_id uuid, board_id uuid, season_id uuid, season_number integer, season_within_plan integer,
+      stage_wins integer, gc_wins integer, division_rank integer, satisfaction_delta integer,
+      goals_met integer, goals_total integer, u25_stat_sum integer, u25_count integer, UNIQUE (board_id, season_id)
+    );
+    INSERT INTO seasons VALUES ('${PG.s6}', 6, 'active'), ('${PG.s7}', 7, 'upcoming');
+    INSERT INTO teams (id) VALUES ('${PG.team}');
+  `);
+  await db.query(
+    `INSERT INTO board_profiles (id, team_id, plan_type, focus, satisfaction, budget_modifier, current_goals,
+       negotiation_status, plan_start_season_number, plan_end_season_number, seasons_completed,
+       cumulative_stage_wins, cumulative_gc_wins, updated_at)
+     VALUES ($1, $2, '1yr', 'balanced', 90, 1, $3, 'completed', 6, 6, 0, 0, 0, $4)`,
+    [PG.board, PG.team, JSON.stringify(PLAN_GOALS), BEFORE],
+  );
+  await db.exec(await migration("2026-05-05-board-consequences.sql"));
+  await db.exec(await migration("2026-12-08-9302-board-season-end.sql"));
+
+  const client = createPgFixtureClient(db);
+  const supabase = {
+    ...client,
+    from(table) {
+      const query = client.from(table);
+      // Årsmødets underskrift er en upsert, som den fælles klient ikke kender.
+      query.upsert = (row, { onConflict }) => ({
+        select: () => ({
+          single: async () => {
+            const keys = Object.keys(row);
+            const { rows } = await db.query(
+              `INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(", ")})
+               ON CONFLICT (${onConflict}) DO UPDATE SET ${keys.map((k) => `${k} = EXCLUDED.${k}`).join(", ")} RETURNING id`,
+              keys.map((k) => (Array.isArray(row[k]) ? JSON.stringify(row[k]) : row[k])),
+            );
+            return { data: rows[0], error: null };
+          },
+        }),
+      });
+      return query;
+    },
+  };
+  const readBoard = async () => (await db.query("SELECT * FROM board_profiles")).rows[0];
+  const commitSeasonEnd = async () => (await db.query(
+    "SELECT public.commit_cutover_board_season_end($1, $2, $3, $4) AS result",
+    [PG.s6, BEFORE, JSON.stringify({
+      team_id: PG.team, board_id: PG.board, season_id: PG.s6, season_number: 6, season_within_plan: 1,
+      stage_wins: 1, gc_wins: 0, division_rank: 1, satisfaction_delta: 5, goals_met: 2, goals_total: 2,
+      u25_stat_sum: 0, u25_count: 0,
+    }), JSON.stringify({
+      satisfaction: 95, budget_modifier: 1, negotiation_status: "pending", seasons_completed: 0,
+      cumulative_stage_wins: 0, cumulative_gc_wins: 0, plan_start_season_number: 7, plan_end_season_number: 7,
+      updated_at: NOW.toISOString(),
+    })],
+  )).rows[0].result;
+  return { db, supabase, readBoard, commitSeasonEnd };
+}
+
+async function pgSeasonEndOffer({ db, supabase, commitSeasonEnd }) {
+  // Første forsøg afbrydes, før det er skrevet; intet må være halvt gjort.
+  await db.exec(`
+    CREATE FUNCTION interrupt() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'interrupted'; END $$;
+    CREATE TRIGGER interrupt BEFORE UPDATE ON board_profiles FOR EACH ROW EXECUTE FUNCTION interrupt();
+  `);
+  await assert.rejects(commitSeasonEnd, /interrupted/);
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM board_plan_snapshots")).rows[0].n, 0);
+  await db.exec("DROP TRIGGER interrupt ON board_profiles");
+  assert.equal(await commitSeasonEnd(), "applied");
+  await evaluateAndApplyConsequences({
+    supabase, team: { id: PG.team, name: "Hold A", division: 3, riders: [] },
+    board: { id: PG.board, focus: "balanced" }, newSatisfaction: 95, goalsMet: 2, goalsTotal: 2,
+    planIsComplete: true, seasonId: PG.s6, seasonNumber: 6, bonusOfferRedeemableNextSeason: true, now: NOW,
+  });
+  const { rows } = await db.query("SELECT * FROM board_consequences WHERE layer = 6");
+  assert.equal(rows.length, 1);
+  return rows[0];
+}
+
+const pgHooks = async ({ supabase }) => {
+  await expireSeasonScopedConsequences(supabase, PG.s6);
+  await stampUnscopedBonusOffers(supabase, PG.s7);
+};
+const pgPublish = async ({ db }) => {
+  await db.query("UPDATE seasons SET status = CASE number WHEN 6 THEN 'completed' ELSE 'active' END");
+};
+const pgSign = ({ supabase }) => writeLegacyOneYearBoard(supabase, {
+  teamId: PG.team, seasonId: PG.s7, seasonNumber: 7, focus: "balanced", goals: PLAN_GOALS,
+});
+
+for (const [name, steps] of [
+  ["før skiftet", ["accept", "resume", "hooks", "publish", "sign"]],
+  ["under skiftet", ["hooks", "accept", "resume", "publish", "sign"]],
+  ["efter skiftet, før underskrift", ["hooks", "publish", "accept", "sign"]],
+  ["efter underskrift", ["hooks", "publish", "sign", "accept"]],
+]) {
+  test(`#9702 Postgres: accept ${name} giver præcis ét mål i sæson 7`, async (t) => {
+    const world = await pgWorld(t);
+    const offer = await pgSeasonEndOffer(world);
+    const run = {
+      hooks: () => pgHooks(world),
+      publish: () => pgPublish(world),
+      sign: () => pgSign(world),
+      resume: async () => assert.equal(await world.commitSeasonEnd(), "already_applied"),
+      accept: async () => {
+        const { supabase } = world;
+        const loaded = await loadActiveBonusOffer({ supabase, teamId: PG.team, offerId: offer.id });
+        assert.equal(loaded.bonus_amount, offer.severity);
+        assert.equal((await finalizeBonusOfferAccept({ supabase, offerId: offer.id })).ok, true);
+        const { goal, profile } = await applyAcceptedBonusGoal({
+          supabase, teamId: PG.team, offerId: offer.id, extraGoal: loaded.extra_goal,
+          isMandateModelEnabled: async () => false,
+        });
+        assert.equal(goal.season_number, 7);
+        assert.equal(profile.written, true);
+      },
+    };
+    for (const step of steps) await run[step]();
+    const board = await world.readBoard();
+    assert.equal(board.negotiation_status, "completed");
+    const bonus = parseBoardGoals(board.current_goals).filter((g) => g.source === "bonus_offer");
+    assert.deepEqual(bonus.map((g) => [g.bonus_offer_id, g.season_number]), [[offer.id, 7]]);
+  });
+}

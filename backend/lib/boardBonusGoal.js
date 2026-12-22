@@ -253,7 +253,7 @@ export async function loadPendingOneYearBoard({ supabase, teamId, seasonNumber }
   if (seasonNumber == null) return null;
   const { data, error } = await supabase
     .from("board_profiles")
-    .select("id, current_goals, plan_type, plan_start_season_number")
+    .select("id, current_goals, plan_type, plan_start_season_number, negotiation_status")
     .eq("team_id", teamId)
     .eq("plan_type", "1yr")
     .eq("negotiation_status", "pending")
@@ -281,6 +281,25 @@ export async function appendBonusGoalToBoardProfile({ supabase, teamId, goal, of
 
   if (hasBonusGoalForOffer(existingGoals, { offerId, extraGoal: goal })) {
     return { written: false, reason: "already_present", boardId: oneYrBoard.id };
+  }
+
+  if (oneYrBoard.negotiation_status === "pending") {
+    // #9702 · To forskelle fra den underskrevne plan nedenfor:
+    //   * `updated_at` røres ikke. På en ventende plan er den forhandlingens
+    //     åbningstid (resolveNegotiationOpenedAt), og et nyt stempel ville
+    //     starte fristen forfra.
+    //   * Skrivningen gælder kun, så længe planen venter. Er den underskrevet
+    //     imens, læses den igen, så de nye mål ikke overskrives af de gamle.
+    const { data: updated, error: pendingError } = await supabase.from("board_profiles")
+      .update({ current_goals: JSON.stringify([...existingGoals, goal]) })
+      .eq("id", oneYrBoard.id)
+      .eq("negotiation_status", "pending")
+      .select("id");
+    if (pendingError) throw new Error(`board_profiles pending goal update failed: ${pendingError.message}`);
+    if ((updated || []).length) return { written: true, boardId: oneYrBoard.id };
+    return appendBonusGoalToBoardProfile({
+      supabase, teamId, goal, offerId, board: await loadCompletedOneYearBoard({ supabase, teamId }),
+    });
   }
 
   const { error: updateError } = await supabase.from("board_profiles")
