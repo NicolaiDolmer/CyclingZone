@@ -266,11 +266,15 @@ test("slukket: anmodninger på årsmødet regnes som før, uden rytterne på hol
   const goals = generateBoardGoals({ focus: "balanced", planType: "1yr", team: TEAM, riders: [], standing: STANDING });
   const { riders: _none, ...bare } = TEAM;
   const context = { team: bare, standing: STANDING, requestUsedThisSeason: false, reputationEnabled: false };
-  const board = { current_goals: goals, satisfaction: 60, plan_type: "1yr", focus: "balanced", negotiation_status: "completed", major_pivot_used_at: null };
-  for (const type of REQUESTS) {
-    const before = resolveBoardRequest({ board, requestType: type, team: bare, standing: STANDING, context });
-    const meeting = await meetingRequest("off", type, { goals, confidence: 60 });
-    assert.deepEqual(goalsOf(meeting.goals), goalsOf(before.outcome === "rejected" ? goals : before.updated_board.current_goals), type);
+  for (const confidence of [40, 60]) {
+    const board = { current_goals: goals, satisfaction: confidence, plan_type: "1yr", focus: "balanced", negotiation_status: "completed", major_pivot_used_at: null };
+    const options = buildBoardRequestOptions({ board, context }).map((o) => [o.type, o.disabled, o.disabled_reason_key]);
+    for (const type of REQUESTS) {
+      const before = resolveBoardRequest({ board, requestType: type, team: bare, standing: STANDING, context });
+      const meeting = await meetingRequest("off", type, { goals, confidence });
+      assert.deepEqual(meeting.options, options, `valgmuligheder, tillid ${confidence}`);
+      assert.deepEqual(goalsOf(meeting.goals), goalsOf(before.outcome === "rejected" ? goals : before.updated_board.current_goals), `${type}, tillid ${confidence}`);
+    }
   }
 });
 
