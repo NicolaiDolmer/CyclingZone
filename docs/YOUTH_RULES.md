@@ -332,7 +332,7 @@ Hver slice = egen spec der citerer denne fil, egen PR, egen sim hvor markeret. I
 
 **Byggestatus:** `docs/FEATURE_STATUS.md` (Academy-afsnittene) · epic [#2492](https://github.com/NicolaiDolmer/CyclingZone/issues/2492) · [#932](https://github.com/NicolaiDolmer/CyclingZone/issues/932) · [#958](https://github.com/NicolaiDolmer/CyclingZone/issues/958) (lukket, superseded)
 
-**Kode (verificér altid mod denne):** `backend/lib/academyFlag.js` · `academyIntake.js` · `academyGraduation.js` · `academyGraduationSweep.js` · `academyTransfer.js` · `stuckAcademyGraduates.js` · `sundayIntakeTick.js` · `academyIntakeExpirySweep.js` · `academyPnl.ts` · `riderSeasonAge.js` · `frontend/src/pages/AcademyPage.jsx` · `database/2026-06-25-academy-promote-demote.sql`
+**Kode (verificér altid mod denne):** `backend/lib/academyFlag.js` · `academyIntake.js` · `academyGraduation.js` · `academyGraduationSweep.ts` · `academyTransfer.js` · `stuckAcademyGraduates.js` · `sundayIntakeTick.js` · `academyIntakeExpirySweep.js` · `academyPnl.ts` · `riderSeasonAge.js` · `frontend/src/pages/AcademyPage.jsx` · `database/2026-06-25-academy-promote-demote.sql`
 
 **Design:** `docs/design/PAGE_TEMPLATES.md` (bindende) · `docs/design/youth-tiers/` (wireframes + brief)
 
