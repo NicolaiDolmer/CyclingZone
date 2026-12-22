@@ -648,7 +648,7 @@ Med løbsdagsflaget on er der **ét trænings-tick pr. hold og trup pr. løbsdag
 | Idempotens-lås | flag on: unik `(team_id, season_id, squad, game_day)`; flag off: unik `(team_id, tick_date)`. Reservation-first; Postgres 23505 → `alreadyRan` | `database/2026-09-15-4847-training-day-close-trigger.sql`, `dailyTrainingEngine.js` |
 | Manuel udløser | `POST /api/training/run-today`, `executedBy: "manager"` | `backend/routes/api.js:2733-2760` |
 | Automatisk udløser | flag on: samlet daglukning; flag off: assistent-sweep | `trainingDayCloseTrigger.js`, `trainingSweep.js` |
-| Sweep-vindue | Aktiv løbsdagssti: fra kl. 20 dansk tid **efter dagens sidste løb**. Kalenderdags-fallback (flag off): fra kl. 22. | `trainingDayCloseTrigger.js` (`SWEEP_FROM_HOUR = 20`), `trainingSweep.js` (`SWEEP_FROM_HOUR = 22`) |
+| Sweep-vindue | Aktiv løbsdagssti: fra kl. 20 dansk tid **efter dagens sidste løb** (fra kl. 24, når `training_midnight_from` er tændt, se §1.2). Kalenderdags-fallback (flag off): fra kl. 22. | `trainingDayCloseTrigger.js` (`SWEEP_FROM_HOUR = 20`), `trainingSweep.js` (`SWEEP_FROM_HOUR = 22`) |
 | Sweep-frekvens | cron-jobbet tikker **hvert 5. minut**; den aktive løbsdagssti venter både på kl. 20 og sidste finalization, og gentagne ticks er no-op | `trainingDayCloseTrigger.js`, `backend/cron.js` |
 | Hvem sweepes | hold hvor `is_bank=false`, `is_frozen=false`, `is_test_account=false`. `is_ai=false` er **fjernet** så længe `race_day_engine_enabled` er on (D4) | `trainingSweep.js:78-82` |
 | Master-flag | `daily_training_enabled` i `app_config`, fail-safe off | `backend/lib/dailyTrainingFlag.js` |
@@ -673,6 +673,78 @@ spiller; resten er assistenten.
    markedsblendet (`runMarketValueSundaySweep`), i den rækkefølge
    (`trainingSweep.js:154-181`). Selve træningen er uændret daglig; det er kun værdisiden der
    er søndags-gated (#3448, 6/8). **PR #4421 flytter dette skridt ud af sweepen** - se §9.
+
+### 1.2 Automatisk træning kl. 24 (#9435, #9588; bag slukket kontakt)
+
+Ejer 22/12: *"Spillere bestemmer selv hvornår de vil træne! Hvis de ikke træner, så træner
+spillet automatisk klokken 24 om aftenen."*
+
+**Kontakten** er `app_config.training_midnight_from`: `"off"` eller en dansk dato
+`"YYYY-MM-DD"`. Datoer fra og med den dato følger kl. 24-reglen, tidligere datoer kl. 20-reglen.
+En manglende række er slukket; enhver anden værdi er ugyldig og fejler lukket. Datoen sættes
+altid før kl. 20 på den dag, den gælder fra, og aldrig bagud. Kode: `trainingMidnight.js`;
+database: `2026-12-18-9435-training-midnight-from.sql`.
+
+| | Slukket | Tændt, fra tændingsdatoen |
+|---|---|---|
+| Spilleren kan selv træne og ændre dagens plan | til den automatiske træning, tidligst kl. 20 | til kl. 24 |
+| Spillet træner automatisk | samme aften fra kl. 20 | fra kl. 24, som gårsdag, i første kørsel (hvert 5. minut) |
+| Frist for manglende løbsbevis | kl. 02 | kl. 02 (uændret) |
+| Udbytte | ens | ens: samme motor, samme afregning, samme start på datoen |
+
+**Aldrig dobbelt.** Har spilleren trænet hele dagen, også kl. 23.59, gør natten intet. Blev et tryk
+eller en kørsel afbrudt, tager næste kørsel kun de felter, der mangler. Hver rytter får én
+kvittering pr. løbsdag og én opdatering af form og træthed pr. dato.
+
+**Den nye dag venter på gårsdagen.** `register_training_date_work` afviser en ny dato med
+`training_previous_date_open`, så længe holdets kl. 24-gårsdag er åben; et tryk får 409
+`previous_date_open`. Ellers ville den nye dag starte fra form og træthed før gårsdagens træning.
+`training_previous_date_open(hold, dato)` afgør det for alle: gårsdagen er åben, når holdet har en
+uafsluttet række for den, eller når natten stadig mangler at registrere holdet. Hold, som natten
+ikke træner (ingen løbsdage, ingen ryttere, parkeret, uden division), venter aldrig.
+
+**Nye ryttere** får den fælles start (50/20), også når deres kl. 24-dato først registreres efter
+midnat, men før fristen kl. 02. Det er undtagelsen fra reglen om registrering samme dag (#8089).
+
+**Gem venter på gårsdagen (ejer 18/12, valg A).** Gårsdagen trænes på de planer, holdregler og
+ansatte, der står, når holdet afregnes. Derfor går hver rute, der ændrer dem, gennem gem-vagten
+(`trainingMidnightSaveGuard.js`) eller planlåsen (`createTrainNowPlanLock`). En ny gem-rute, der
+kan ændre et træningsresultat, skal have samme vagt.
+
+| Situation | Svar på et gem |
+|---|---|
+| Slukket, eller gårsdagen følger kl. 20-reglen | Går igennem. Intet databasekald ud over kontakten, som læses højst én gang i minuttet |
+| Tændt, holdets gårsdag er åben | 409 `previous_date_settling`: "Yesterday's training is being counted..." |
+| Tændt, databasen kan ikke svare på, om gårsdagen er åben | 503 `training_state_unavailable` |
+| Kontakten kan ikke læses | Læsningen prøves én gang til. Fejler den også, gælder en læsning fra samme danske dato; findes den ikke, svares 409 `previous_date_settling`. Fejlen meldes, og næste gem læser igen |
+
+**Sæsonskiftet.** På den afsluttede sæsons sidste dato gælder samme regel: datoen afregnes for de
+hold, der kørte i sæsonen, med skæringstid i sæsonslutningens claim eller skiftets
+`transition_at` (se "Skiftet er afkoblet fra aftenkørslen" ovenfor). Et ugyldigt `transition_at`
+springes over og må aldrig stoppe registrering eller gem
+(`2026-12-22-9588-midnight-safe-read.sql`).
+
+**Tænd og sluk (kun ejeren siger til).**
+
+- **Tænd** før kl. 20: `UPDATE app_config SET value='"<dagens dato>"'::jsonb, updated_at=now() WHERE key='training_midnight_from';`
+- **Sluk** kun mellem den nat, hvor alle gårsdage er lukket, og kl. 20 samme dag:
+  `UPDATE app_config SET value='"off"'::jsonb, updated_at=now() WHERE key='training_midnight_from';`
+  Slukkes der før, kan et gem ændre en gårsdag, som ikke er færdig. Slukkes der efter kl. 20,
+  trænes dagens dato inden for 5 minutter, selv om spillerne har fået at vide, at de har til kl. 24.
+- **Alle gårsdage er lukket**, når begge tal er 0. De skal læses, mens kontakten stadig er tændt:
+
+```sql
+WITH d AS (SELECT (now() AT TIME ZONE 'Europe/Copenhagen')::date AS today)
+SELECT
+  (SELECT count(*) FROM teams t WHERE t.is_ai IS NOT TRUE
+     AND public.training_previous_date_open(t.id, d.today)) AS hold_der_venter,
+  (SELECT count(*) FROM training_date_work w
+     WHERE w.status IN ('pending','partial') AND w.tick_date < d.today) AS aabne_gamle_datoer
+FROM d;
+```
+
+Hjælp, ventelinjen på Træning og beskeden ved gem følger selv kontakten. Hele natten er prøvet mod
+en rigtig Postgres i `trainingMidnightSweep9435.pglite.test.js`.
 
 ---
 

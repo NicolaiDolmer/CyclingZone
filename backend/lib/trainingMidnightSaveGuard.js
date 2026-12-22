@@ -56,17 +56,17 @@ async function loadMidnightFrom(supabase, tickDate) {
  * Er holdets kl. 24-gårsdag stadig åben? Kan kontakten ikke læses, er svaret ja (vent), og
  * fejlen meldes. Kaster, når databasen ikke kan svare for en kl. 24-gårsdag.
  * @param {any} supabase
- * @param {{ teamId: string, now: Date, reportError?: (error: unknown, ctx?: any) => void }} args
+ * @param {{ teamId: string, now: Date, captureExceptionFn?: (err: unknown, ctx?: any) => void }} args
  * @returns {Promise<boolean>}
  */
-export async function isPreviousDateSettling(supabase, { teamId, now, reportError = captureException }) {
+export async function isPreviousDateSettling(supabase, { teamId, now, captureExceptionFn = captureException }) {
   const tickDate = copenhagenDateString(now);
   let midnightFrom;
   try {
     midnightFrom = await loadMidnightFrom(supabase, tickDate);
   } catch (error) {
-    // Gårsdagen kan være åben, så gemmet venter. Fejlen sendes til Sentry via reportError.
-    reportError(error, { tags: { guard: "training_midnight_save", read: "training_midnight_from" } });
+    // Gårsdagen kan være åben, så gemmet venter. Fejlen sendes til Sentry.
+    captureExceptionFn(error, { tags: { guard: "training_midnight_save", read: "training_midnight_from" } });
     return true;
   }
   if (!isMidnightSettledDate(previousCivilDate(tickDate), midnightFrom)) return false;
@@ -85,7 +85,7 @@ export function createMidnightSaveGuard({ supabase, now = () => new Date(), capt
   return async (req, res, next) => {
     if (!req.team?.id) return next();
     try {
-      if (await isPreviousDateSettling(supabase, { teamId: req.team.id, now: now(), reportError: captureExceptionFn })) {
+      if (await isPreviousDateSettling(supabase, { teamId: req.team.id, now: now(), captureExceptionFn })) {
         return res.status(409).json({ error: PREVIOUS_DATE_SETTLING, errorCode: PREVIOUS_DATE_SETTLING });
       }
     } catch (error) {
