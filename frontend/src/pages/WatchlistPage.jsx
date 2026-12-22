@@ -34,6 +34,8 @@ import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSel
 import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { watchlistHiddenColumns } from "./watchlistColumns.ts";
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
+import WatchlistSuggestions from "../components/emptyStates/WatchlistSuggestions.tsx";
 
 // Stat-kolonner = CZ-evnerne (delt config lib/abilities.js, importeret som STATS).
 // #1529: erstattede de 14 PCM stat_*-kolonner — visningen viser nu evner.
@@ -108,6 +110,9 @@ export default function WatchlistPage() {
   // læsbar (RLS "Public read"), så ingen ny endpoint nødvendig.
   const [listedRiderIds, setListedRiderIds] = useState(() => new Set());
   const [toasts, setToasts] = useState([]);
+  // #9447: den tomme ønskeliste bag kontakten empty_states_9447.
+  const emptyStates = useEmptyStatesEnabled();
+  const [suggestedCount, setSuggestedCount] = useState(0);
 
   function dismissToast(id) {
     setToasts(prev => prev.filter(item => item.id !== id));
@@ -560,6 +565,7 @@ export default function WatchlistPage() {
 
   const filteredEmpty = (
     <EmptyState
+      variant={emptyStates ? "line" : "card"}
       icon={<FilterIcon size={26} aria-hidden="true" />}
       title={t("common:controls.noFilterResults")}
       action={
@@ -574,7 +580,7 @@ export default function WatchlistPage() {
     <div className="mx-auto max-w-[1600px]">
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle", { count: entries.length })}
+        subtitle={t("subtitle", { count: entries.length || suggestedCount })}
         // #2849 bølge 2: kun ÉN gold primary-knap pr. view — når ønskelisten er
         // tom, er EmptyState'ens egen CTA den ene primary, så header-knappen
         // udelades i stedet for at duplikere den (samme mål, to gold-knapper).
@@ -591,7 +597,23 @@ export default function WatchlistPage() {
         </div>
       )}
 
-      {entries.length === 0 ? (
+      {entries.length === 0 && emptyStates === null ? <PageLoader /> : entries.length === 0 && emptyStates ? (
+        <WatchlistSuggestions
+          userId={userId}
+          seasonYear={seasonYear}
+          onShowWatchlist={loadWatchlist}
+          onFollowedCount={setSuggestedCount}
+          onError={(title) => pushToast("danger", title)}
+          fallback={
+            <EmptyState
+              variant="line"
+              title={t("emptyTitle")}
+              description={t("emptyBody")}
+              action={<Button variant="secondary" size="sm" onClick={() => navigate("/riders")}>{t("emptyCta")}</Button>}
+            />
+          }
+        />
+      ) : entries.length === 0 ? (
         <EmptyState
           icon={<StarIcon size={26} aria-hidden="true" />}
           title={t("emptyTitle")}

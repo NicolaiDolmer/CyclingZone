@@ -30,6 +30,9 @@ import { cycleSortState } from "../lib/riderSort.js";
 // .tsx-modul importeret som .js (TypeScripts egen konvention — samme mønster som
 // ReportTradeDialog.js i TeamTransferHistoryTab.jsx).
 import TradeListPage from "./TradeListPage.js"; // #5257: "Alle handler"-fanens krop
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
+import ListedRiders from "../components/emptyStates/ListedRiders.tsx";
+import { otherListings } from "../components/emptyStates/otherListings.ts";
 import {
   AmountInput, EmptyState, ErrorState, ExchangeIcon, InboxIcon, PageLoader,
   PageHeader, Section, Button, Select, Tabs, TabList, Tab, BlockedNote,
@@ -1296,6 +1299,9 @@ export default function TransfersPage() {
   // handlinger bor i et ark (bundark på telefon, panel på computer).
   const [sheetListingId, setSheetListingId] = useState(/** @type {string | null} */ (null));
   const isMobile = useIsMobileViewport();
+  // #9447: tomme faner som rolig linje bag kontakten empty_states_9447.
+  const emptyLine = /** @type {{ variant: "card" | "line", framed: boolean }} */ (
+    useEmptyStatesEnabled() ? { variant: "line", framed: false } : { variant: "card", framed: true });
   const scouting = useScouting();
   // Den gamle tabel starter med alle evner. Bevar sættet til telefonens lagernøgle.
   const {
@@ -2045,6 +2051,7 @@ export default function TransfersPage() {
                   {/* #4628 (TASTE fork 4): titlen er en handling, ikke en beskrivelse
                       af hvad der mangler, og der er én knap der foerer derhen. */}
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.received")}
                     description={t("empty.receivedHint")}
@@ -2080,6 +2087,7 @@ export default function TransfersPage() {
               {sentOffers.length === 0 && sentSwaps.length === 0 ? (
                 <Section>
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.sent")}
                     description={t("empty.sentHint")}
@@ -2088,7 +2096,11 @@ export default function TransfersPage() {
                         {t("empty.ctaBrowseMarket")}
                       </Button>
                     }
-                  />
+                  >
+                    {emptyLine.variant === "line" && otherListings(listings, myTeamId).length > 0 ? (
+                      <ListedRiders listings={otherListings(listings, myTeamId)} seasonYear={seasonYear} />
+                    ) : null}
+                  </EmptyState>
                 </Section>
               ) : (
                 sentOffers.map(o => (
@@ -2114,6 +2126,7 @@ export default function TransfersPage() {
               {archivedCount === 0 ? (
                 <Section>
                   <EmptyState
+                    {...emptyLine}
                     icon={<InboxIcon size={26} aria-hidden="true" />}
                     title={t("empty.archive")}
                     description={t("empty.archiveHint")}
@@ -2284,6 +2297,7 @@ export default function TransfersPage() {
                   <SkeletonLines lines={4} />
                 ) : listings.length === 0 ? (
                   <EmptyState
+                    {...emptyLine}
                     icon={<BikeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoListings")}
                     description={t("empty.marketNoListingsHint")}
@@ -2295,6 +2309,7 @@ export default function TransfersPage() {
                   />
                 ) : (
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoMatches")}
                     description={t("empty.marketNoMatchesHint")}

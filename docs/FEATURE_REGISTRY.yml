@@ -876,6 +876,18 @@ features:
     roadmap_en: "Get around the game with your keyboard: ? shows every shortcut, / jumps to search."
     roadmap_da: "Kom rundt i spillet med tastaturet: ? viser alle genveje, / hopper til søgning."
 
+  - id: empty-states-9447
+    area: squad
+    title_en: Empty pages with real content
+    title_da: Tomme sider med rigtigt indhold
+    state: building
+    flag: empty_states_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Ejervalg Fælles 5. Ønskeliste, Transfers og rytterdatabasen først. Venter på ejerens ja til nye tekster og billeder."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: contracts
     area: squad
     title_en: Contracts, renewal and expiry
