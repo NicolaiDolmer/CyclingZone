@@ -13,11 +13,11 @@ const mobile = () => test.info().project.name.startsWith("mobile");
 // Fast ur (Codex P1): samme dato som prøvedataens "i dag" (København), kl. 12, både i svaret og i browseren.
 const FIXED_NOW = new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`);
 
-async function setup(page: Page, flags: Record<string, boolean>, flagDelay = 0) {
-  const answer = (pattern: string, body: (url: URL) => unknown, delay = 0) => page.route(pattern, async (route: Route) => {
+async function setup(page: Page, flags: Record<string, boolean>, flagDelay: number | Promise<void> = 0) {
+  const answer = (pattern: string, body: (url: URL) => unknown, delay: number | Promise<void> = 0) => page.route(pattern, async (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (typeof delay === "number") { if (delay) await new Promise((resolve) => setTimeout(resolve, delay)); } else await delay;
     return json(route, body(new URL(request.url())));
   });
   await answer("**/api/races/*/selection", (url) => ({
@@ -337,7 +337,9 @@ test("en ugemt taktik-kladde: linket væk spørger først, og nej bliver på sid
 });
 
 test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async ({ page }) => {
-  await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, 1500);
+  // Svaret holdes tilbage, til skelettet er målt. En fast ventetid var for kort på en travl CI-maskine.
+  let answerFlags = () => {};
+  await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, new Promise<void>((resolve) => { answerFlags = resolve; }));
   // Den nye side venter selv paa sin kontakt; /planning venter ikke (fund 6: aldrig langsommere end foer).
   await page.goto("/planning/workbench");
   // Suspense kan holde en skjult kopi af skelettet i DOM'en; vi maaler den synlige.
@@ -348,6 +350,7 @@ test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async (
   await expect(page.locator("main .animate-spin")).toHaveCount(0);
   const before = await skeleton.getByRole("heading", { level: 1 }).boundingBox();
   await shot(page, "vent", [skeleton]);
+  answerFlags();
   await expect(page.getByTestId("planning-workbench-page")).toBeVisible();
   await expect(skeleton).toHaveCount(0);
   const after = await page.getByRole("heading", { name: "Planlægning", level: 1 }).boundingBox();
