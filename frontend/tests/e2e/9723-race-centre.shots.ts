@@ -20,7 +20,8 @@ const SCREENS = [
   { width: 1440, height: 900, label: "computer-1440", mobile: false },
   { width: 390, height: 844, label: "telefon-390", mobile: true },
 ];
-const FRAME_BEFORE = "main h2";
+// Hele den gamle flade udskiftes.
+const FRAME_BEFORE = "main .max-w-\\[1600px\\]";
 const THEMES = [["light", "lys"], ["dark", "moerk"]] as const;
 
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });

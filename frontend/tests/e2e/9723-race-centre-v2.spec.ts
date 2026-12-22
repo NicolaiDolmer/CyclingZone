@@ -107,11 +107,14 @@ test("et valg, der ikke kan gemmes, siges højt", async ({ page }) => {
   await expect(dialog.getByRole("alert")).toContainText("Dit valg blev ikke gemt.", { timeout: 20_000 });
 });
 
-test("390 px: ingen vandret rulning, og alle knapper kan rammes", async ({ page }) => {
+test("390 px: ingen vandret rulning, og trykfladerne er mindst 44 px på touch", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { main } = await open(page, "valgte-divisioner");
   await expect(main.locator("[data-race-row]")).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  const small = await main.locator("[data-race-centre=v2]").locator("a, button").evaluateAll((els) =>
+    (matchMedia("(pointer: coarse)").matches ? els.filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.textContent) : []));
+  expect(small).toEqual([]);
 });
 
 test("slukket kontakt: dagens side, og den nye sides kode hentes ikke", async ({ page }) => {

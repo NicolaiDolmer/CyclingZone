@@ -9,7 +9,7 @@ import { useUiPref } from "../../../lib/userUiPrefs.ts";
 import { EmptyState, ErrorState, PageHeader, PageLoader, SectionAction } from "../../ui/index.js";
 import { buttonClass } from "../../ui/buttonStyles.js";
 import { Button, Section, SectionHeader, SectionStack, SkeletonLines } from "../stagePageV2/ui.ts";
-import { LiveRace, NextRace } from "./LeadRace.tsx";
+import { LiveRace, NextRace, NoRaceToday } from "./LeadRace.tsx";
 import RaceRows from "./RaceRows.tsx";
 import { useCentreDay, useNextOwnRace, useSelectionStatuses, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { buildCentreDay, parseDivisionIds, type CentreRace, type CentreSlot } from "./raceCentreModel.ts";
@@ -54,7 +54,7 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
         : lead ? <NextRace race={lead} divisions={divisions} nowMs={nowMs} selection={selections.get(lead.raceId)} today={day.lead !== null || day.ownToday} />
         : next.status === "none" ? <NoNextRace title={t("raceCentre.v2.noNextRace")} />
         : next.status === "error" ? <NoNextRace title={t("raceCentre.error.body")} onRetry={reloadNext} />
-        : <Section><SkeletonLines lines={4} /></Section>}
+        : <Section>{!day.ownToday && <NoRaceToday />}<SkeletonLines lines={4} /></Section>}
 
       {day.rest.length > 0 && (
         <Section>

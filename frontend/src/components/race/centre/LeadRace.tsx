@@ -132,7 +132,7 @@ export function LiveRace({ race, divisions, nowMs }: Shared) {
         )}
         {event && described && (
           <Field title={t("raceCentre.v2.riders.latest")}>
-            <span className="font-data tabular-nums text-cz-2">{t("detail.film.km", { value: filmKmValue(event, formatNumber) })}</span>{" "}{t(`detail.film.event.${described.key}`, described.params)}
+            <span className="font-data tabular-nums text-cz-2">{t("detail.film.km", { value: filmKmValue(event, formatNumber) })}</span>{" "}{String(t(`detail.film.event.${described.key}`, described.params))}
           </Field>
         )}
       </dl>
@@ -146,13 +146,18 @@ function selectionText(selection: SelectionStatus | null, t: ReturnType<typeof u
   return t(selection.complete ? "raceCentre.card.lineupReady" : "raceCentre.card.lineupIncomplete", { selected: selection.selected, max: selection.max });
 }
 
+export function NoRaceToday() {
+  const { t } = useTranslation("races");
+  return <p className="m-0 mb-4 border-b border-cz-border pb-4 text-sm text-cz-1">{t("raceCentre.yours.emptyTitle")}</p>;
+}
+
 /** Holdets næste løb. `today` = false: ingen løb i dag, så kortet siger det og fører til planlægningen. */
 export function NextRace({ race, divisions, nowMs, selection, today }: Shared & { selection: SelectionStatus | null | undefined; today: boolean }) {
   const { t } = useTranslation("races");
   const profile = useStageProfile(race.raceId, race.stageNumber);
   return (
     <section aria-label={race.raceName}><Section>
-      {!today && <p className="m-0 mb-4 border-b border-cz-border pb-4 text-sm text-cz-1">{t("raceCentre.yours.emptyTitle")}</p>}
+      {!today && <NoRaceToday />}
       <Heading
         race={race} divisions={divisions}
         badge={<Badge icon={<ClockIcon size={12} aria-hidden="true" />}>{t("raceCentre.state.upcoming")}</Badge>}

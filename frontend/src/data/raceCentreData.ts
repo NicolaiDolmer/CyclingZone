@@ -31,7 +31,7 @@ function rowsOf<T>(res: Answer): T[] {
 }
 
 /** Læser bag datalagets hegn: et svar efter et kontoskift eller en skrivning kasseres. */
-function fenced<T>(runtime: DataRuntime, scope: DataScope, read: (signal: AbortSignal) => Promise<T>) {
+function fenced<T>(runtime: DataRuntime, scope: DataScope, read: (signal: AbortSignal) => Promise<T>): (context: { signal: AbortSignal }) => Promise<T> {
   return async ({ signal }: { signal: AbortSignal }): Promise<T> => {
     const revision = await runtime.beforeRead(signal);
     const answer = await read(signal);
@@ -109,7 +109,7 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
   // Er en starttid passeret, uden at etapen er skrevet færdig, spørges der igen til dagens
   // løb én gang i minuttet. Query holder pause, mens fanen er skjult.
   const isWaiting = (rows: RaceRow[] | undefined) => waitingRaceIds(joinSlots(schedule.data, rows, NO_ROWS), nowMs).length > 0;
-  const races = useQuery({
+  const races = useQuery<RaceRow[]>({
     ...queryOptions("live"),
     queryKey: queryKeys.raceCentre.races(idKey),
     enabled: signedIn && schedule.data !== undefined,
