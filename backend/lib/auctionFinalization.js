@@ -1863,7 +1863,10 @@ async function finalizeAuctionRecord({
   };
 }
 
-/** #8875: gjort op under et mærke, saa saesonskiftet aldrig starter mellem to af opgoerelsens skrivninger. */
+/**
+ * #8875: gjort op under et mærke, saa saesonskiftet aldrig starter mellem to af opgoerelsens skrivninger.
+ * @param {any} options
+ */
 export async function finalizeAuctionById(options) {
   return settleOutsideSeasonChange(options.supabase, options.auctionId, () => settleAuctionById(options));
 }

@@ -163,6 +163,7 @@ export function buildContractReleasePatch(rider) {
  * @param {number} args.seasonNumber — den AFSLUTTEDE sæsons nummer (fromSeason.number)
  * @param {Function} [args.notify] — injicerbar (test)
  * @param {Function} [args.fetchExpiredContractRiders] — injicerbar (test)
+ * @param {Date} [args.now] — injicerbar (test)
  * @returns {Promise<{candidates:number, released:number, deferredByRacing:number, deferredByTrade:number, deferredByAuction:number, notified:number, notifyFailed:number, failed:number, youthNormalized:number}>}
  *   deferredByTrade = allerede solgte, der venter på holdskiftet (#9258).
  *   deferredByAuction = på åben auktion; frigives, når den lukker uden salg (#8875).
