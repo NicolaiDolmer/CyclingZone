@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { balanceYouthGroups, buildYouthSeasonPlan, selectYouthSeats, strengthSpreadPct, youthStrengths } from "./youthSeasonGroups8931.ts";
+import { applySeasonRollover, computeGlobalPoints } from "./globalRankFormula.js";
 import type { YouthPool, YouthTeam } from "./youthSeasonGroups8931.ts";
 import { planYouthSeason, youthTeamsForSeason } from "./youthSeasonState8931.ts";
 import type { RiderRow, TeamRow, YouthSeasonState } from "./youthSeasonState8931.ts";
@@ -13,14 +14,14 @@ const many = (n: number, prefix: string, over: (i: number) => Partial<YouthTeam>
 const pools: YouthPool[] = Array.from({ length: 6 }, (_, index) => ({ id: 26 + index, index, squad: "junior" as const }));
 const rules = { groupCount: 4, groupSize: 24, minStarters: 6, aiTarget: 7 };
 
-test("styrke: ældre sæsoner halveres, og et hold uden løb er ukendt og ikke 0 point", () => {
+test("styrke: samme regel som ranglisten, og et hold uden løb er ukendt og ikke 0 point", () => {
   const seasons = new Map([["s4", 4], ["s5", 5], ["s6", 6], ["s7", 7]]);
   const row = (team_id: string, season_id: string, total_points: number, races: number, squad = "junior") => ({ team_id, season_id, total_points, races, squad });
   const got = youthStrengths({
     squad: "junior", latestSeason: 6, seasonNumberById: seasons,
     rows: [row("a", "s6", 100, 5), row("a", "s5", 40, 5), row("a", "s4", 40, 5), row("nul", "s6", 0, 4), row("aldrig", "s6", 0, 0), row("a", "s7", 999, 1), row("u", "s6", 50, 3, "u23")],
   });
-  assert.equal(got.get("a"), 100 + 20 + 10);
+  assert.equal(got.get("a"), computeGlobalPoints(applySeasonRollover(applySeasonRollover(0, 40), 40), 100));
   assert.equal(got.get("nul"), 0);
   assert.equal(got.get("aldrig"), null);
   assert.equal(got.has("u"), false);
@@ -79,6 +80,27 @@ test("to grupper får aldrig mere end ét holds forskel af samme slags, heller i
   const groups = balanceYouthGroups({ teams, strengths: new Map(), groupCount: 4, minStarters: 6 });
   assert.deepEqual(groups.map((g) => g.trainOnly).sort(), [0, 0, 1, 1]);
   assert.deepEqual(groups.map((g) => g.teamIds.length), [3, 3, 3, 3]);
+});
+
+test("ukendte hold spredes samlet, også når de både er manager- og computerhold", () => {
+  const teams = [...many(8, "m", () => ({})), ...many(88, "c", () => ({ isAi: true, riders: 7 }))];
+  const unknown = new Set(["m003", "m005", "c010", "c077"]);
+  const strengths = new Map(teams.map((t, i) => [t.id, unknown.has(t.id) ? null : 300 - i] as const));
+  const groups = balanceYouthGroups({ teams, strengths, groupCount: 4, minStarters: 6 });
+  assert.deepEqual(groups.map((g) => [g.teamIds.length, g.managers, g.unknown]), Array(4).fill([24, 2, 1]));
+});
+
+test("alle blandinger: højst ét holds forskel i managerhold, Train only og ukendte", () => {
+  for (let n = 0; n < 60; n += 1) {
+    const groupCount = 4 + (n % 2), managers = 3 + ((n * 7) % 40);
+    const teams = [...many(managers, "m", (i) => ({ trainOnly: (i * 5 + n) % 9 < 2 })), ...many(groupCount * 24 - managers, "c", () => ({ isAi: true, riders: 7 }))];
+    const strengths = new Map(teams.map((t, i) => [t.id, (i * 11 + n) % 13 < 3 ? null : (i * 37 + n * 17) % 400] as const));
+    const groups = balanceYouthGroups({ teams, strengths, groupCount, minStarters: 6 });
+    for (const key of ["managers", "trainOnly", "unknown"] as const) {
+      const values = groups.map((g) => g[key]);
+      assert.ok(Math.max(...values) - Math.min(...values) <= 1, `${n} ${key}: ${values}`);
+    }
+  }
 });
 
 test("før-tallet for Train only tæller kun hold, der har ryttere nok", () => {
