@@ -1740,26 +1740,30 @@ export async function prepareExtraSeniorPoolCalendar({
         || stages.some((stage) => Date.parse(stage.scheduled_at) < firstDay.getTime())) return [];
       return [{
         race,
-        schedule: stages.map((stage) => ({ ...stage, game_day: stage.game_day - elapsed })),
+        // #9700: keep the season's own numbers. Counting from 0 again reused numbers that
+        // riders from the other pools had already trained and raced on.
+        schedule: stages,
       }];
     });
     const copiedStages = entries.flatMap((entry) => entry.schedule);
     const axisLength = copiedStages.reduce((max, stage) => Math.max(max, stage.game_day + 1), 0);
-    if (axisLength === horizon.remainingRaceDays) {
-      source = entries;
+    if (axisLength - elapsed === horizon.remainingRaceDays) {
+      source = { entries, elapsed };
       break;
     }
   }
   if (!source) throw new Error("Whole future races cannot cover the remaining ordinary race days");
-  assertOverflowCalendarFits({ stageRows: source.flatMap((entry) => entry.schedule), horizon });
+  assertOverflowCalendarFits({
+    stageRows: source.entries.flatMap((entry) => entry.schedule), horizon, elapsedRaceDays: source.elapsed,
+  });
 
   const profilesByRace = new Map();
-  for (const profile of await loadProfiles(source.map((entry) => entry.race.id))) {
+  for (const profile of await loadProfiles(source.entries.map((entry) => entry.race.id))) {
     const rows = profilesByRace.get(profile.race_id) ?? [];
     rows.push(profile);
     profilesByRace.set(profile.race_id, rows);
   }
-  const preparedRaces = source.map(({ race, schedule }) => {
+  const preparedRaces = source.entries.map(({ race, schedule }) => {
     const profiles = profilesByRace.get(race.id);
     if (profiles?.length !== race.stages) throw new Error("An overflow source race is missing a stage profile");
     const id = randomUUID();

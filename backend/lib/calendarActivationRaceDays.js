@@ -142,7 +142,7 @@ export function resolveActivationRaceDayTarget({
 /**
  * Strict horizon for a new extra pool (#9307). The caller supplies the ordinary
  * pools that have a calendar in the active season. A previously activated extra
- * pool is never a reference, because it starts with a shorter local axis.
+ * pool is never a reference, because it only has the end of the axis.
  */
 export function measureOverflowRaceDayHorizon({ stageRows, ordinaryPoolIds, from }) {
   const startsAt = new Date(from).getTime();
@@ -168,13 +168,19 @@ export function measureOverflowRaceDayHorizon({ stageRows, ordinaryPoolIds, from
   };
 }
 
-export function assertOverflowCalendarFits({ horizon, stageRows }) {
+/**
+ * #9700: the extra pool continues on the season's own race-day numbers. The same date
+ * has the same numbers in every pool, so a rider bought from another pool never meets
+ * a number he has already used. `elapsedRaceDays` is where the source pool had got to.
+ */
+export function assertOverflowCalendarFits({ horizon, stageRows, elapsedRaceDays }) {
+  if (!Number.isInteger(elapsedRaceDays) || elapsedRaceDays < 0) throw new Error("Missing elapsed race days for overflow calendar");
   const start = Date.parse(horizon.from);
   const end = Date.parse(horizon.lastStageAt);
   if (!Number.isFinite(start) || !Number.isFinite(end)) throw new Error("Invalid overflow calendar window");
-  let maxGameDay = -1;
+  let maxGameDay = elapsedRaceDays - 1;
   for (const stage of stageRows) {
-    if (!Number.isInteger(stage.game_day) || stage.game_day < 0) {
+    if (!Number.isInteger(stage.game_day) || stage.game_day < elapsedRaceDays) {
       throw new Error("Invalid race day in overflow calendar");
     }
     const scheduledAt = Date.parse(stage.scheduled_at);
@@ -183,7 +189,7 @@ export function assertOverflowCalendarFits({ horizon, stageRows }) {
     }
     maxGameDay = Math.max(maxGameDay, stage.game_day);
   }
-  if (maxGameDay + 1 !== horizon.remainingRaceDays) {
+  if (maxGameDay + 1 - elapsedRaceDays !== horizon.remainingRaceDays) {
     throw new Error("Overflow calendar does not match the ordinary pools' remaining race days");
   }
 }
