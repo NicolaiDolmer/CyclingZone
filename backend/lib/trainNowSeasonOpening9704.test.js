@@ -103,7 +103,7 @@ test('#9704 route: an unreadable cutover state stops the press instead of guessi
   const errors = [];
   let pressed = false;
   const router = createTrainNowRouter({
-    supabase: {}, requireAuth: () => {}, isViewerBetaTester: async () => false, loadDaySpans: async () => new Map(),
+    supabase: {}, requireAuth: () => {}, isViewerBetaTester: async () => false, loadDaySpans: async () => new Map(), clock: () => NOW,
     loadActiveSeason: async () => SEASON, resolveSeason: async () => { throw new Error('timeout'); },
     captureExceptionFn: error => errors.push(error.message), run: async () => { pressed = true; },
   });
