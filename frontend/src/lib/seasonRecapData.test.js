@@ -29,7 +29,7 @@ test("buildTeamPointSeries: kun holdets egne kørte løb giver punkter, og sidst
 
 test("buildTeamPointSeries: ingen løb eller ingen point giver ingen kurver", () => {
   assert.deepEqual(buildTeamPointSeries([{ id: "a", name: "A" }], {}), {});
-  assert.deepEqual(buildTeamPointSeries(undefined, undefined), {});
+  assert.deepEqual(buildTeamPointSeries([], { a: { mit: 5 } }), {});
 });
 
 // ─── #5390 · buildRecapStatKeys (SeasonRecapHero's "holdets recap-række") ───

@@ -704,6 +704,7 @@ export default function SeasonEndPage() {
     );
   }
 
+  const myPoints = (myTeamId && pointsByTeam?.[myTeamId]) || [];
   return (
     <div className="max-w-4xl mx-auto">
       <PageHeader
@@ -1048,11 +1049,11 @@ export default function SeasonEndPage() {
           })}
 
           {/* Full point progression for my team */}
-          {myTeamId && pointsByTeam?.[myTeamId]?.length > 1 && (
+          {myPoints.length > 1 && (
             <Section>
               <SectionHeader title={t("myProgression")} />
               <PointChart
-                points={pointsByTeam[myTeamId]}
+                points={myPoints}
                 color="rgb(var(--accent))" />
             </Section>
           )}
