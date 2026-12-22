@@ -1,4 +1,6 @@
 {
+  "version": "7.683",
+  "date": "2026-12-22",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Skriv for at finde et land",
         "body": "I rytterdatabasen, på Auktioner, Transfers og Ønskelisten kan du nu skrive for at finde et land i filteret. Det virker også uden æ, ø og å, så \"ostrig\" finder Østrig."
       },
-      "refs": [9447]
+      "refs": [
+        9447
+      ]
     },
     {
       "category": "fixed",
@@ -30,7 +34,9 @@
         "title": "Mindre zoom, når du skriver på iPhone",
         "body": "Skærmen bliver nu stående, når du trykker i et budfelt eller de fleste andre skrivefelter."
       },
-      "refs": [9447]
+      "refs": [
+        9447
+      ]
     }
   ]
 }
