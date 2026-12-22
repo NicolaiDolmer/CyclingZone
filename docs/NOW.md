@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (22/12 kl. 19):** **Live i dag:** #9705 `2d9cbc11d` (tjek dagslukningen efter kl. 20). **Merge-køen (ejer-ja):** #9742, #9696 (slukket), #9721, #9747, #9739 og #9740 (slukket); #9717, #9698 og #9744 følger. **Gør det begyndte færdigt før nyt; mål CPU/RAM/SSD før ny opgave.** **#8810:** potentialet ligger stille, prognosen er det dynamiske tal; 30+ får rettet tal; live før søndag 27/12, prøvetal vises først. **#8531:** gradvis aldring er fast regel også fra S8; særskilt ja før tænding. **#8698:** IBM Plex Sans bygges; ja før live. **#9704/#9588:** træning og skifte skilles ad; kl. 24 tændes 23/12 før kl. 20, hvis grønt. **Efter 26/12:** #7964. **#9580** efter #9717. **#9734:** mailen gennemgås med ejeren efter skiftet. **Frister:** 22/12 #9431 · 23/12 kl. 18 generalprøve · 24/12 #8531 · 25/12 #6912 · 26/12 kl. 17 #9258. Codex: #9685, #9666/#9686, #9651, #9693; #9479 på pause til 26/12. PR-kø: #9644.
+> **🎯 Next action (22/12 kl. 21):** **Merge-køen (ejer-ja):** #9721, #9747, #9742, #9717, #9749; slukket: #9696, #9739, #9740, #9698. **Gør det begyndte færdigt før nyt; mål CPU/RAM/SSD før ny opgave.** **#8810:** potentialet ligger stille, prognosen er det dynamiske tal; 30+ får rettet tal; live før søndag 27/12, prøvetal vises først. **#8531:** gradvis aldring er fast regel også fra S8; særskilt ja før tænding. **#9545:** ejer-ja, tændes før skiftet, senest 25/12, når hullet er lukket. **#8931:** kun startklare hold har plads. **#5115:** egen sponsor nu, sponsor to senere; briller B; efter skiftet. **#8698:** IBM Plex Sans; ja før live. **#9704/#9588:** træning og skifte skilles ad; kl. 24 tændes 23/12 før kl. 20, hvis grønt. **Efter 26/12:** #7964, #9734 (mailen). **#9580** efter #9717. **Frister:** 22/12 #9431 · 23/12 kl. 18 generalprøve · 24/12 #8531 · 25/12 #6912 · 26/12 kl. 17 #9258. Codex: #9685, #9666/#9686, #9651, #9693, #9479.
 >
-> **🤖 Working agent:** Claude (NDolmerPC) er dirigent; bølge og fem spor kører. Codex fører sine egne PR'er.
+> **🤖 Working agent:** Claude (NDolmerPC) er dirigent; bølge og spor kører. Codex fører sine egne PR'er.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **22/12** · #9714 `fac6b6148` bonusmål i rigtig sæson (#9702) · #9716 `70da8ebf8` fem småfejl · #9738 `f49f0388a` lettere prøver · #9712 `68f162047` låst rytter (#9499) · #9741 `317307b96` divisionsnavne · #9482 `ae024a6f8` pausemail (#8681 åben) · #9743 `a5a928437` let plads.
+- **22/12** · 7.682: #9714 `fac6b6148` bonusmål i rigtig sæson (#9702) · #9716 `70da8ebf8` fem småfejl · #9738 `f49f0388a` lettere prøver · #9712 `68f162047` låst rytter (#9499) · #9741 `317307b96` divisionsnavne · #9482 `ae024a6f8` pausemail (#8681 åben) · #9743 `a5a928437` let plads.
 - **22/12** · 7.681 `e22e1653c` manglende afgange i historikken (#9634), live. **21/12** · #9526 `98025faaf` prognose (#8966), ikke tjekket i spillet.
 ## Standing context (forever-relaunch)
 
