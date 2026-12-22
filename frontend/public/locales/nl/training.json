@@ -43,6 +43,7 @@
     "pressResultInstant": "{trained, plural, one {# renner} other {# renners}} nu getraind.{waiting, plural, =0 {} one { # van hen rijdt vandaag een koers; de koers wordt na de etappe afgerekend.} other { # van hen rijden vandaag een koers; de koers wordt na de etappe afgerekend.}}",
     "settled": "De training van vandaag is verwerkt.",
     "previousOpen": "De training van gisteren wordt geteld. Je kunt weer opslaan zodra dat klaar is.",
+    "seasonOpening": "Seizoen {season} gaat open. Training is over een paar minuten terug.",
     "noRaceDay": "Er is vandaag geen koersdag, dus er valt niets te vergrendelen.",
     "error": "Vandaag kon niet worden vergrendeld. Probeer het opnieuw.",
     "errorInstant": "Nu trainen is niet gelukt. Probeer het opnieuw.",
