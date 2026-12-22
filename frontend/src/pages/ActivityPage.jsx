@@ -26,8 +26,27 @@ import {
   SkeletonLines,
   ToastViewport,
 } from "../components/ui";
+import { isMyGuaranteedSale, isMyPurchase, isMySale, isSelfPurchase } from "../lib/auctionOutcome.ts";
 
 const API = import.meta.env.VITE_API_URL;
+
+/**
+ * #9690: en afsluttet auktion i Historik, som forespørgslen i loadAll henter den.
+ * @typedef {{
+ *   id: string,
+ *   current_price: number,
+ *   guaranteed_price: number | null,
+ *   actual_end: string | null,
+ *   status: string,
+ *   is_guaranteed_sale: boolean | null,
+ *   seller_team_id: string | null,
+ *   current_bidder_id: string | null,
+ *   rider: { id: string, firstname: string, lastname: string, market_value: number | null, team_id: string | null } | null,
+ *   seller: { name: string } | null,
+ *   winner: { name: string } | null,
+ * }} CompletedAuction
+ */
+
 
 function isAuctionSeller(auction, teamId) {
   return auction?.seller_team_id === teamId && auction?.rider?.team_id === teamId;
@@ -133,7 +152,7 @@ export default function ActivityPage() {
   const [loadError, setLoadError] = useState(false);
 
   const [activeAuctions, setActiveAuctions]     = useState([]);
-  const [completedAuctions, setCompletedAuctions] = useState([]);
+  const [completedAuctions, setCompletedAuctions] = useState(/** @type {CompletedAuction[]} */ ([]));
   const [sentOffers, setSentOffers]             = useState([]);
   const [receivedOffers, setReceivedOffers]     = useState([]);
   const [watchlist, setWatchlist]               = useState([]);
@@ -176,7 +195,7 @@ export default function ActivityPage() {
           .order("calculated_end"),
 
         supabase.from("auctions")
-          .select(`id, current_price, actual_end, status, is_guaranteed_sale, seller_team_id, current_bidder_id,
+          .select(`id, current_price, guaranteed_price, actual_end, status, is_guaranteed_sale, seller_team_id, current_bidder_id,
             rider:rider_id(id, firstname, lastname, market_value, team_id),
             seller:seller_team_id(name), winner:current_bidder_id(name)`)
           .eq("status", "completed")
@@ -538,21 +557,26 @@ export default function ActivityPage() {
                   <SectionHeader title={t("section.auctions")} meta={String(completedAuctions.length)} />
                   <div className="divide-y divide-cz-border">
                   {completedAuctions.map(a => {
-                    const iWon  = getAuctionLeaderId(a) === myTeamId;
-                    const iSold = isAuctionSeller(a, myTeamId);
-                    const noSale = !a.current_bidder_id;
-                    const badge = iWon ? t("badge.bought") : iSold && !noSale ? t("badge.sold") : iSold && noSale ? t("badge.noBids") : t("badge.lost");
+                    // #9690: afgøres af vinder og sælger (lib/auctionOutcome.ts, samme
+                    // regel som Auktionshistorik), aldrig af hvor rytteren står i dag.
+                    // Fører-logikken ovenfor gælder kun aktive auktioner.
+                    const iWon = isMyPurchase(a, myTeamId) || isSelfPurchase(a, myTeamId);
+                    // Ved garanteret salg betaler banken guaranteed_price (backend/lib/auctionFinalization.js).
+                    const iGuaranteed = isMyGuaranteedSale(a, myTeamId);
+                    const iSold = isMySale(a, myTeamId) || iGuaranteed;
+                    const noSale = !iWon && !iSold && a.seller_team_id === myTeamId && !a.current_bidder_id;
+                    const badge = iWon ? t("badge.bought") : iSold ? t("badge.sold") : noSale ? t("badge.noBids") : t("badge.lost");
                     const badgeCls = iWon
                       ? "bg-cz-success-bg text-cz-success border-cz-success/30"
-                      : iSold && !noSale ? "bg-cz-info-bg text-cz-info border-cz-info/30"
+                      : iSold ? "bg-cz-info-bg text-cz-info border-cz-info/30"
                       : "bg-cz-subtle text-cz-3 border-cz-border";
                     return (
                       <Row key={a.id}
                         badge={badge} badgeCls={badgeCls}
                         rider={`${a.rider?.firstname} ${a.rider?.lastname}`}
                         riderId={a.rider?.id}
-                        detail={iWon ? t("detail.from", { name: a.seller?.name }) : iSold && !noSale ? t("detail.to", { name: a.winner?.name }) : ""}
-                        amount={noSale ? null : a.current_price}
+                        detail={iWon ? t("detail.from", { name: a.seller?.name }) : iSold && a.winner?.name ? t("detail.to", { name: a.winner.name }) : ""}
+                        amount={noSale ? null : iGuaranteed ? (a.guaranteed_price ?? a.current_price) : a.current_price}
                         time={formatRelativeTime(a.actual_end)}
                         onClick={() => a.rider?.id && navigate(`/riders/${a.rider.id}`)} />
                     );

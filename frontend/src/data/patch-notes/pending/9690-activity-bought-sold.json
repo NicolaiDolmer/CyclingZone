@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "My Activity shows Bought and Sold correctly",
+        "body": "I fixed two errors under History in My Activity. Your real sales showed as Lost instead of Sold. An auction of yours that ended without bids could show as Bought after the rider left your team. The tab now uses the same rule as auction history."
+      },
+      "da": {
+        "title": "Min Aktivitet viser Købt og Solgt rigtigt",
+        "body": "Jeg har rettet to fejl under Historik i Min Aktivitet. Dine rigtige salg stod som Tabt i stedet for Solgt. En af dine auktioner, der sluttede uden bud, kunne stå som Købt, efter rytteren havde forladt dit hold. Fanen bruger nu samme regel som auktionshistorikken."
+      },
+      "refs": [9690]
+    }
+  ]
+}
