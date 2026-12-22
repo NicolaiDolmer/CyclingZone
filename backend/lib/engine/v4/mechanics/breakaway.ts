@@ -1671,7 +1671,7 @@ function dangerModelOf(route: RouteV2, tuning: EngineTuning, gcContext: GcContex
  * ved segmentets start. Kun hold med en klassificeret GC-rytter vurderes; et
  * hold uden GC-interesse har intet at reagere paa (almindelig default).
  */
-function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContext: GcContext, lastHelpers: ReadonlyMap<string, string> | null = null): GcReactionSetup {
+function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContext: GcContext, lastHelpers: ReadonlyMap<string, string> | null = null, favourites: () => ReturnType<typeof favourites6912> = () => []): GcReactionSetup {
   const spared = lastHelpers ? new Map(lastHelpers) : null; // #6912
   const decisions: TeamGcDecision[] = [];
   const reactionsByChaseGroup: GcReactionSetup["reactionsByChaseGroup"] = new Map();
@@ -1726,7 +1726,7 @@ function gcReactionSetup(state: EngineState, ctx: BreakawayHookContext, gcContex
       ? state.groups.find((g) => g.id === threat.chase_group_id)?.rider_ids ?? []
       : [];
     // #6912: er holdets samlede sejr truet, arbejder ogsaa kaptajnens sidste hjaelper.
-    if (spared && overallWinThreatened6912(threat, gcContext)) for (const [id, team] of [...spared]) if (team === teamId) spared.delete(id);
+    if (spared && overallWinThreatened6912(threat, gcContext, favourites)) for (const [id, team] of [...spared]) if (team === teamId) spared.delete(id);
     const workers = availableReactionWorkers({ teamId, groupRiderIds, entrants: ctx.entrants, riders: state.riders, ...(spared ? { spared } : {}) });
     const prior = state.team_reactions?.[teamId];
     let plan = planTeamReaction({ prior, threat, stance, availableWorkers: workers, ...(dangerModel ? { leash: true } : {}), ...(letGoOrderTeams.has(teamId) ? { letGoOrderWins: true } : {}) });
@@ -2062,7 +2062,8 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     events.push(...closed.events);
   }
   const lastHelpers = rules6912?.lastHelper ? sparedLastHelpers6912({ groups: state.groups, entrants: ctx.entrants, riders: state.riders, orders: parseBreakawayOrders(ctx.orders) }) : null;
-  const gcSetup = gcContext && (breakawayGroups.length > 0 || anyReacting) ? gcReactionSetup(state, ctx, gcContext, lastHelpers) : null;
+  const dayFavourites = () => favourites6912({ gc: normalizedGc, entrants: ctx.entrants, abilityOf: gcAbilityOf ?? ((e) => e.abilities.climbing ?? 0) }); // #6912
+  const gcSetup = gcContext && (breakawayGroups.length > 0 || anyReacting) ? gcReactionSetup(state, ctx, gcContext, lastHelpers, dayFavourites) : null;
   const spared = gcSetup?.spared ?? lastHelpers;
   const sparing = spared && spared.size > 0 ? { spared } : {};
   if (breakawayGroups.length === 0) {
@@ -2574,7 +2575,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     if (rules6912?.hold) {
       const held = holdDistance6912({
         groups, breakaway, harmless: harmless6912, formationKm, entryGapOf: entrySeparation, descentFinish: v3DescentBook !== null, segment: ctx.segment, entrants: ctx.entrants, riders: state.riders,
-        favourites: () => favourites6912({ gc: normalizedGc, entrants: ctx.entrants, abilityOf: gcAbilityOf ?? ((e) => e.abilities.climbing ?? 0) }),
+        favourites: dayFavourites,
         ownAheadTeamIds, letGoTeamIds: letGoOrderTeams, grownSeconds: grown - separation, workOf,
         engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), fieldEngine: collectiveAbility(fieldRiderIds, ctx.entrants, CHASE_ENGINE_KEYS),
         state: state.breakaway_hold_6912,

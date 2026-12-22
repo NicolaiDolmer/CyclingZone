@@ -202,11 +202,18 @@ test("#6912 samlet sejr truet: kun en alvorlig trussel mod en af de forreste", (
   const standings = Array.from({ length: 6 }, (_, i) => ({ rider_id: `r${i + 1}`, rank: i + 1, gap_seconds: i }));
   const gc = { status: "standings", stage_number: 5, leader_id: "r1", standings } as GcContext;
   const threat = (rider: string, severity = "serious") => ({ severity, protected_rider_id: rider });
-  assert.equal(overallWinThreatened6912(threat(`r${T.overallWinRanks}`), gc), true);
-  assert.equal(overallWinThreatened6912(threat(`r${T.overallWinRanks + 1}`), gc), false);
-  assert.equal(overallWinThreatened6912(threat("r1", "minor"), gc), false);
-  assert.equal(overallWinThreatened6912(threat("r1"), { status: "one_day" }), false);
-  assert.equal(overallWinThreatened6912({ severity: "serious", protected_rider_id: null }, gc), false);
+  const favs = () => favourites6912({ gc, entrants: {}, abilityOf: () => 0 });
+  assert.equal(overallWinThreatened6912(threat(`r${T.overallWinRanks}`), gc, favs), true);
+  assert.equal(overallWinThreatened6912(threat(`r${T.overallWinRanks + 1}`), gc, favs), false);
+  assert.equal(overallWinThreatened6912(threat("r1", "minor"), gc, favs), false);
+  assert.equal(overallWinThreatened6912(threat("r1"), { status: "one_day" }, favs), false);
+  assert.equal(overallWinThreatened6912({ severity: "serious", protected_rider_id: null }, gc, favs), false);
+  // Foerste etape: alle staar som nummer 1, saa kun de staerkeste paa evne taeller, aldrig hvert hold.
+  const ids = Array.from({ length: T.overallWinRanks + 3 }, (_, i) => `f${i}`);
+  const field = Object.fromEntries(ids.map((id, i) => [id, entrant(id, `T${i}`, "captain", 90 - i)]));
+  const first = { status: "standings", stage_number: 1, leader_id: null, standings: ids.map((rider_id) => ({ rider_id, rank: 1, gap_seconds: 0 })), threat_model: "s5", first_stage: true } as unknown as GcContext;
+  const byAbility = () => favourites6912({ gc: first, entrants: field, abilityOf: (e) => e.abilities.climbing ?? 0 });
+  assert.deepEqual(ids.filter((id) => overallWinThreatened6912(threat(id), first, byAbility)), ids.slice(0, T.overallWinRanks));
 });
 
 // ── Vurderingen af jagten ───────────────────────────────────────────────────

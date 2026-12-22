@@ -120,11 +120,14 @@ export function sparedLastHelpers6912(input: { groups: readonly RaceGroup[]; ent
   return out;
 }
 
-/** Holdets samlede sejr er truet: en alvorlig trussel mod en rytter blandt klassementets forreste. */
-export function overallWinThreatened6912(threat: { severity: string; protected_rider_id: string | null }, gc: GcContext | null | undefined, t: Tuning = BREAKAWAY_HOLD_6912_TUNING): boolean {
+/**
+ * Holdets samlede sejr er truet: en alvorlig trussel mod en af dagens forreste favoritter
+ * (favourites6912). Paa foerste etape staar alle lige i klassementet, og favoritterne findes paa evne.
+ */
+export function overallWinThreatened6912(threat: { severity: string; protected_rider_id: string | null }, gc: GcContext | null | undefined, favourites: () => readonly Ranked[], t: Tuning = BREAKAWAY_HOLD_6912_TUNING): boolean {
   if (threat.severity !== "serious" || gc?.status !== "standings") return false;
-  const row = gc.standings.find((s) => s.rider_id === threat.protected_rider_id);
-  return row !== undefined && Number(row.rank) <= t.overallWinRanks;
+  const row = favourites().find((f) => f.rider_id === threat.protected_rider_id);
+  return row !== undefined && row.rank <= t.overallWinRanks;
 }
 
 // ── Vurderingen af jagten ────────────────────────────────────────────────────
