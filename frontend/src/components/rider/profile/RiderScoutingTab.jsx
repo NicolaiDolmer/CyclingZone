@@ -591,7 +591,8 @@ export default function RiderScoutingTab({ rider, scouting }) {
     );
   };
 
-  if (failed) {
+  // #9568: fejler en genhentning i baggrunden, bliver den viste rapport stående.
+  if (failed && !report) {
     return (
       <SectionCard>
         <p className="text-cz-2 text-[12.5px] m-0">{t("profile.scouting.loadFailed")}</p>
