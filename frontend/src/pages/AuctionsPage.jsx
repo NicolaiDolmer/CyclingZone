@@ -379,7 +379,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
                 wrapperClassName="contents"
                 feedbackClassName="text-3xs text-cz-danger max-w-[90px] leading-tight"
-                className={`${standard ? "w-18 px-1" : "w-20 px-2"} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
+                className={`${standard ? "w-18 px-1 pointer-coarse:w-22" : "w-20 px-2 pointer-coarse:w-24"} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs pointer-coarse:text-base text-cz-1 focus:border-cz-accent focus:outline-hidden`}
               />
               {/* #4628: rækkeknapper er aldrig guld (T2); guld er bundarkets ene Byd. */}
               <button
@@ -493,7 +493,7 @@ function ProxyControls({ bidding, t }) {
           aria-label={t("auctions:bid.proxy.inputAria")}
           wrapperClassName="min-w-0 flex-1"
           feedbackClassName="text-3xs text-cz-danger leading-tight"
-          className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm text-cz-1 focus:border-cz-accent focus:outline-hidden"
+          className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm pointer-coarse:text-base text-cz-1 focus:border-cz-accent focus:outline-hidden"
         />
         <Button
           variant="secondary" size="sm"
@@ -616,7 +616,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
                   data-testid="auction-sheet-bid-input"
                   wrapperClassName="min-w-0"
                   feedbackClassName="text-2xs text-cz-danger"
-                  className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm text-cz-1 focus:border-cz-accent focus:outline-hidden"
+                  className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm pointer-coarse:text-base text-cz-1 focus:border-cz-accent focus:outline-hidden"
                 />
               </label>
               <Button
