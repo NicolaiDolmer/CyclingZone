@@ -73,7 +73,8 @@ export async function withStanceChoice6912({ supabase, race, v4Engine, teamOrder
       .select("team_id, stage_number, stance_chosen_by_manager")
       .eq("race_id", race.id)); // pagination-safe: eet loebs ordrer (hold x etaper), samme raekker som loadTeamOrderRows
   } catch (err) {
-    error = err; // samme udfald som et afvist opslag: logges nedenfor, og de gemte ordrer gaelder
+    // best-effort: samme udfald som et afvist opslag; logges nedenfor, og de gemte ordrer gaelder.
+    error = err;
   }
   if (error) {
     console.error(`  ⚠️  race ${race.id}: stance_chosen_by_manager kunne ikke laeses (${error.message}) - de gemte ordrer gaelder som de staar`);
