@@ -1539,7 +1539,7 @@ async function loadTeamFormationContext(supabase, teamId, abilitiesOn) {
 export async function ensureMandateForTeamFormation(supabase, {
   teamId,
   seasonNumber = null,
-  abilitiesOn,
+  abilitiesOn = /** @type {boolean | undefined} */ (undefined),
   now = new Date(),
   captureExceptionFn = captureException,
 } = {}) {
