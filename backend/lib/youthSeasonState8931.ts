@@ -5,7 +5,7 @@ import { copenhagenDateString } from "./copenhagenTime.js";
 import { AI_JUNIOR_TARGET } from "./youthSeatPlan.js";
 import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { CLUB_RIDER_CAP, SQUAD_CAPS, squadForSeason } from "./squads.js";
-import { fetchAllRows } from "./supabasePagination.js";
+import { readAll, type PagedQuery } from "./readAll.ts";
 import { YOUTH_GROUP_SIZE, isEligibleAiTeam, isEligibleManagerTeam } from "./youthPoolAssignment.js";
 import { buildYouthSeasonPlan, strengthSpreadPct, youthStrengths } from "./youthSeasonGroups8931.ts";
 import type { StandingRow, YouthPool, YouthSeasonPlan, YouthSquad, YouthTeam } from "./youthSeasonGroups8931.ts";
@@ -106,23 +106,35 @@ export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPl
   return { plans, before };
 }
 
-/** Al læsning. Supabase-klienten er utypet, som i resten af backend. */
+type Reader = { from(table: string): unknown };
+type Filterable = Omit<PagedQuery, "in"> & {
+  select(columns: string): Filterable;
+  eq(column: string, value: unknown): Filterable;
+  in(column: string, values: readonly unknown[]): Filterable;
+  gte(column: string, value: unknown): Filterable;
+  is(column: string, value: null): Filterable;
+  not(column: string, operator: string, value: null): Filterable;
+};
+
+/** Al læsning. */
 export async function loadYouthSeasonState({ supabase, targetSeason, now = new Date() }: {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabase: any; targetSeason: number; now?: Date;
+  supabase: Reader; targetSeason: number; now?: Date;
 }): Promise<YouthSeasonState> {
   const today: string = copenhagenDateString(now);
-  const read = (table: string, columns: string, order = "id") => fetchAllRows(() => supabase.from(table).select(columns).order(order));
-  const [seasons, pools, teams, riders, injured, optOuts, standings] = await Promise.all([
-    read("seasons", "id, number, status"),
-    fetchAllRows(() => supabase.from("league_divisions").select("id, squad, pool_index, retired_at").in("squad", ["u23", "junior"]).is("retired_at", null).order("id")),
-    read("teams", "id, is_ai, is_bank, is_frozen, is_test_account, parked_at, retired_at, pending_removal_at, u23_league_division_id, junior_league_division_id"),
-    fetchAllRows(() => supabase.from("riders").select("id, team_id, squad, birthdate, is_retired, pending_team_id, contract_end_season").not("team_id", "is", null).order("id")),
-    fetchAllRows(() => supabase.from("rider_condition").select("rider_id").gte("injured_until", today).order("rider_id")),
-    read("team_youth_race_opt_outs", "team_id, squad", "team_id"),
-    read("youth_season_standings", "id, team_id, squad, season_id, total_points, races"),
+  const from = (table: string, columns: string) => (supabase.from(table) as Filterable).select(columns);
+  // Et hold kan have valgt "Train only" for begge trupper, så holdet er kun en entydig nøgle pr. trup.
+  const optOutsFor = (squad: YouthSquad) => readAll<{ team_id: string; squad: string }>(
+    () => from("team_youth_race_opt_outs", "team_id, squad").eq("squad", squad), { key: "team_id" });
+  const [seasons, pools, teams, riders, injured, standings, ...optOuts] = await Promise.all([
+    readAll<{ id: string; number: number; status: string }>(() => from("seasons", "id, number, status")),
+    readAll<{ id: number; pool_index: number; squad: YouthSquad }>(() => from("league_divisions", "id, squad, pool_index, retired_at").in("squad", YOUTH_PLAN_SQUADS).is("retired_at", null)),
+    readAll<TeamRow>(() => from("teams", "id, is_ai, is_bank, is_frozen, is_test_account, parked_at, retired_at, pending_removal_at, u23_league_division_id, junior_league_division_id")),
+    readAll<RiderRow>(() => from("riders", "id, team_id, squad, birthdate, is_retired, pending_team_id, contract_end_season").not("team_id", "is", null)),
+    readAll<{ rider_id: string }>(() => from("rider_condition", "rider_id").gte("injured_until", today), { key: "rider_id" }),
+    readAll<StandingRow>(() => from("youth_season_standings", "id, team_id, squad, season_id, total_points, races")),
+    ...YOUTH_PLAN_SQUADS.map(optOutsFor),
   ]);
-  const active = seasons.filter((s: { status: string }) => s.status === "active");
+  const active = seasons.filter((s) => s.status === "active");
   if (active.length !== 1) throw new Error(`Forventede præcis én aktiv sæson, fandt ${active.length}`);
   const activeSeason = Number(active[0].number);
   if (activeSeason !== targetSeason && activeSeason !== targetSeason - 1) {
@@ -130,9 +142,9 @@ export async function loadYouthSeasonState({ supabase, targetSeason, now = new D
   }
   return {
     today, activeSeason, targetSeason, teams, riders, standings,
-    seasonNumberById: new Map(seasons.map((s: { id: string; number: number }) => [s.id, Number(s.number)])),
-    pools: pools.map((p: { id: number; pool_index: number; squad: YouthSquad }) => ({ id: p.id, index: p.pool_index, squad: p.squad })),
-    injuredIds: new Set(injured.map((r: { rider_id: string }) => r.rider_id)),
-    trainOnly: new Set(optOuts.map((o: { team_id: string; squad: string }) => `${o.team_id}|${o.squad}`)),
+    seasonNumberById: new Map(seasons.map((s) => [s.id, Number(s.number)])),
+    pools: pools.map((p) => ({ id: p.id, index: p.pool_index, squad: p.squad })),
+    injuredIds: new Set(injured.map((r) => r.rider_id)),
+    trainOnly: new Set(optOuts.flat().map((o) => `${o.team_id}|${o.squad}`)),
   };
 }
