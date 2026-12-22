@@ -280,7 +280,7 @@ jobs:
             exit 1
           fi
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
-          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
+          node --test --test-reporter=spec --test-concurrency=1 lib/trainingRaceSlot9248.pg17.test.js lib/youthSeasonRun8931.pg17.test.js
 
       # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
       - name: Run auction no-fall races on PostgreSQL 17 (#9390)

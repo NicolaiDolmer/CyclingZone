@@ -1,0 +1,34 @@
+# Ungdomsgrupper til en ny sæson (#8931)
+
+Lægger junior- og U23-grupperne om efter sæsonskiftet. Reglerne står i `docs/YOUTH_RULES.md` §2.3.
+Alt, der skriver, kræver ejerens ja. Kommandoerne køres fra repoets rod gennem
+`infisical run --env=prod --silent -- node backend/scripts/applyYouthSeason8931.mjs`.
+
+## Før
+
+1. Migrationen `2026-12-23-8931-youth-season-groups.sql` er kørt. Den flytter ingen hold.
+2. Ungdomskalenderen er skrevet til **alle** nuværende grupper før skiftet. Den kan ikke skrives bagefter.
+3. Sæsonskiftet er færdigt, og alle ungdomsløb i den gamle sæson er kørt.
+4. Første ungdomsløb i den nye sæson er ikke begyndt. Efter det tidspunkt afviser databasen både omlægning og tilbagelægning.
+5. `balance-internals/youth-level-policy.json` findes på maskinen.
+
+## Kørslen
+
+| Trin | Kommando | Hvad der skal ses |
+|---|---|---|
+| Prøvekørsel | uden argumenter | 24 hold og 24, der kan starte, i hver gruppe. En kode på 12 tegn nederst |
+| Ejerens ja | vis ham grupperne, antallet af managerhold uden plads og antallet af nye juniorer | ja til netop den kode |
+| Skriv | `--apply --owner-go --approve=<kode>` | "Talt efter" viser det samme som prøvekørslen |
+
+Har tallene ændret sig siden ejerens ja, stopper kørslen, før den skriver. Kør prøvekørslen igen, og få et nyt ja.
+
+## Hvis noget går galt
+
+| Situation | Gør dette |
+|---|---|
+| Afbrudt undervejs | `--resume --owner-go`. Den kan køres fra en anden maskine |
+| `manual_entries` | En manager har selv udtaget i en gruppe, holdet forlader. Vis ejeren antallet. Kun med hans ja: opgiv, og kør igen med `--release-manual` |
+| `seat_changed`, `groups_differ_from_plan`, `team_cannot_start` eller hold, der ikke kan starte | Intet er flyttet. `--abandon --owner-go`, og begynd forfra med en ny prøvekørsel |
+| Grupperne skal tilbage | `--restore --owner-go` før første ungdomsløb. Pladser, udtagelser og lukkede grupper bliver præcis som før. De nye juniorer bliver på computerholdene |
+
+Kørslen står i tabellen `youth_season_runs`, som kun serveren kan læse.

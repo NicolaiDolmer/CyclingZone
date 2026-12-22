@@ -156,6 +156,8 @@ Ejer, ordret: *"Spilleren skal som udgangspunkt selv vælge hvor rytterne er. [.
 | Computerhold fra S7 | Fylder resten. Valgt efter startklar trup (raske ryttere), så færrest manglende ryttere, så styrke. Aldrig efter id. I juniorgrupperne fyldes de op til 7 juniorer, først fra de ledige og ellers med nye; spillernes marked røres ikke |
 | Jævn styrke (ejer 21/12) | Styrken er truppens egne ungdomsresultater: seneste sæson helt, hver ældre sæson halveret, som seniorranglisten. Et hold, der aldrig har kørt, er ukendt, ikke 0 point. Grupperne udlignes, og managerhold, startklare hold og ukendte hold spredes hver for sig |
 | Plan og kalender | Planen bruger de laveste eksisterende gruppenumre, fordi kalenderen kun kan skrives før sæsonskiftet. Kode: `backend/lib/youthSeasonGroups8931.ts` og `youthSeasonState8931.ts`; vis planen med `backend/scripts/planYouthSeason8931.mjs` (kun læsning) |
+| Omlægningen (#8931) | Grupperne skrives **efter** sæsonskiftet og før første ungdomsløb, i én transaktion, kun med ejerens ja til præcis de viste grupper. Kan afbrydes, genoptages og lægges tilbage indtil første ungdomsløb. Managerens egne udtagelser stopper omlægningen, medmindre ejeren siger ja til at frigive dem. Trin: `docs/runbooks/youth-season-groups.md` |
+| Lukkede grupper | Deres løb, der ikke er begyndt, bliver aldrig kørt og vises ikke for spillerne. Løb, der er kørt, bliver stående som historik |
 | S6-undtagelse | En juniorgruppe med få startbare managerhold accepteres i S6; feltet vokser, når managerne når gulvet |
 
 Alt med prod-tal og hold-id'er fra prøvekørslen ligger i `balance-internals/8931/` (gitignoreret), aldrig i repoet.
