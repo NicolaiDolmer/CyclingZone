@@ -1,6 +1,6 @@
 -- #5115 / #3984 del 1: holdets udseende og land.
 --
--- livery                         spillerens eget valg af farver, ordmaerke, bogstavmaerke og troeje
+-- livery                         spillerens eget valg af farver, ordmaerke, bogstavmaerke, troeje og briller
 --                                (backend/lib/teamIdentity.ts). NULL = intet valg: udseendet udledes af
 --                                holdets id, saa AI-hold og nye hold ogsaa ser faerdige ud.
 -- livery_version                 stiger ved hvert gem af udseende eller land. 0 = holdet har aldrig valgt.
@@ -53,7 +53,7 @@ GRANT SELECT (livery, livery_version, team_nationality_code, team_nationality_pe
   team_nationality_pending_from_season, manager_nationality_code) ON public.teams TO anon, authenticated;
 
 COMMENT ON COLUMN public.teams.livery IS
-  '#5115: the team''s own look (colours, wordmark, letter mark, jersey), validated by backend/lib/teamIdentity.ts. NULL = never chosen, the look is derived from the team id.';
+  '#5115: the team''s own look (colours, wordmark, letter mark, jersey, glasses), validated by backend/lib/teamIdentity.ts. NULL = never chosen, the look is derived from the team id.';
 COMMENT ON COLUMN public.teams.livery_version IS
   '#5115: goes up on every save of look or country; 0 = the team never chose. Guards against two saves at once.';
 COMMENT ON COLUMN public.teams.team_nationality_code IS
@@ -68,6 +68,6 @@ VALUES
   (
     'team_identity_5115',
     '"off"'::jsonb,
-    'Stage flag (off|beta|on) for #5115: the team look page (colours, wordmark, letter mark, jersey, country) and team marks in lists. Display only. Owner-only flip.'
+    'Stage flag (off|beta|on) for #5115: the team look page (colours, wordmark, letter mark, jersey, glasses, country) and team marks in lists. Display only. Owner-only flip.'
   )
 ON CONFLICT (key) DO NOTHING;

@@ -15,7 +15,7 @@ const MIGRATION = new URL("../../database/2026-12-22-5115-team-identity.sql", im
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [ME, OTHER, AI] = [id(1), id(2), id(3)];
 const [MY_TEAM, OTHER_TEAM, AI_TEAM] = [id(11), id(12), id(13)];
-const LOOK = { main: "navy", name: "white", accent: "yellow", wordmark: "italic", mark: "split", letters: null, kit: "diagonal", kit_order: 0 };
+const LOOK = { main: "navy", name: "white", accent: "yellow", wordmark: "italic", mark: "split", letters: null, kit: "diagonal", kit_order: 0, glasses: "shield", lens: "smoke" };
 
 // The parts of prod this touches: table grants and the only policy on teams (read 22/12).
 const SCHEMA = `
@@ -24,6 +24,7 @@ const SCHEMA = `
   CREATE TABLE seasons (number integer PRIMARY KEY, status text NOT NULL);
   CREATE TABLE app_config (key text PRIMARY KEY, value jsonb, description text);
   CREATE TABLE teams (id uuid PRIMARY KEY, user_id uuid UNIQUE, name text NOT NULL, is_ai boolean, balance bigint);
+  CREATE TABLE sponsor_contracts (id integer PRIMARY KEY, team_id uuid NOT NULL, sponsor_name text NOT NULL, status text NOT NULL);
   ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
   CREATE POLICY "Public read teams" ON teams FOR SELECT USING (true);
   GRANT SELECT, INSERT, UPDATE, DELETE ON teams TO anon, authenticated;
@@ -219,7 +220,11 @@ test("routes: closed while team_identity_5115 is 'off', only testers on 'beta', 
   beta = false;
   await flip("on");
   assert.deepEqual((await call("GET", "/identities")).json, { enabled: true, teams: [{ team_id: MY_TEAM, livery: LOOK, country: "DK" }] });
-  assert.equal((await call("GET", "/my/identity")).json.identity.version, 1);
+  const own = (await call("GET", "/my/identity")).json;
+  assert.deepEqual([own.identity.version, own.sponsors], [1, { chest: null, sleeve: null }]);
+  await db.exec(`INSERT INTO sponsor_contracts VALUES (1, '${MY_TEAM}', 'Old Sponsor', 'expired'), (2, '${MY_TEAM}', 'Alta Cycles', 'active'),
+    (3, '${MY_TEAM}', 'Next Sponsor', 'pending'), (4, '${OTHER_TEAM}', 'Meridian Bank', 'active')`);
+  assert.deepEqual((await call("GET", "/my/identity")).json.sponsors, { chest: "Alta Cycles", sleeve: "Alta Cycles" });
   const bad = await call("PUT", "/my/identity", { livery: { ...LOOK, mark: "shield" } });
   assert.deepEqual([bad.status, bad.code, bad.json.field], [400, "team_identity_invalid", "livery.mark"]);
   user = AI;

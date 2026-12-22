@@ -3,12 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  accentColorsFor, checkLivery, colorContrast, colorDistance, DEFAULT_COLOR_SETS, defaultLivery, KIT_PATTERNS, letterOptions,
+  accentColorsFor, checkLivery, colorContrast, colorDistance, DEFAULT_COLOR_SETS, defaultLivery, GLASSES_MODELS, KIT_PATTERNS, LENS_KEYS, letterOptions,
   MARK_STYLES, MIN_ACCENT_CONTRAST, MIN_ACCENT_DISTANCE, MIN_NAME_CONTRAST, nameColorsFor, resolveLivery, splitTeamName, TEAM_COLOR_KEYS, TEAM_COLORS, WORDMARK_STYLES,
 } from "./teamIdentity.ts";
 
 const GOOD = {
-  main: "navy", name: "white", accent: "yellow", wordmark: "italic", mark: "split", letters: null, kit: "diagonal", kit_order: 0,
+  main: "navy", name: "white", accent: "yellow", wordmark: "italic", mark: "split", letters: null, kit: "diagonal", kit_order: 0, glasses: "half_frame", lens: "gold",
 } as const;
 const field = (change: object, team = "Bad At Names", keep: string | null = null) => {
   const check = checkLivery({ ...GOOD, ...change }, team, keep);
@@ -23,6 +23,8 @@ const FROZEN = {
   letters: null,
   kit: "shoulder_band",
   kit_order: 0,
+  glasses: "full_frame",
+  lens: "purple",
 };
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -31,9 +33,9 @@ test("the backend and frontend copies are the same file", async () => {
   assert.equal(await read("./teamIdentity.ts"), await read("../../frontend/src/lib/teamIdentity.ts"));
 });
 
-test("the approved lists: 24 different colours, 8 wordmarks, 8 marks, 6 jerseys", () => {
+test("the approved lists: 24 different colours, 8 wordmarks, 8 marks, 6 jerseys, 3 glasses, 8 lenses", () => {
   assert.equal(new Set(Object.values(TEAM_COLORS)).size, 24);
-  assert.deepEqual([WORDMARK_STYLES.length, MARK_STYLES.length, KIT_PATTERNS.length], [8, 8, 6]);
+  assert.deepEqual([WORDMARK_STYLES.length, MARK_STYLES.length, KIT_PATTERNS.length, GLASSES_MODELS.length, LENS_KEYS.length], [8, 8, 6, 3, 8]);
 });
 
 test("every main colour has a readable name colour, and an accent whichever name colour is chosen", () => {
@@ -51,6 +53,9 @@ test("a complete look passes; unknown colours, styles, patterns and orders are r
   assert.equal(field({ wordmark: "comic" }), "wordmark");
   assert.equal(field({ mark: "shield" }), "mark");
   assert.equal(field({ kit: "dots" }), "kit");
+  assert.equal(field({ glasses: "monocle" }), "glasses");
+  assert.equal(field({ lens: "navy" }), "lens");
+  assert.equal(field({ lens: "toString" }), "lens");
   for (const kit_order of [3, -1, 1.5, "1", null]) assert.equal(field({ kit_order }), "kit_order");
   for (const input of [null, undefined, [], "x", 1]) assert.equal(checkLivery(input, "Bad At Names").ok, false);
 });

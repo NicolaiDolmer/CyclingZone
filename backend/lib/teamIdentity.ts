@@ -1,4 +1,4 @@
-// #5115: a team's look (colours, wordmark, letter mark, jersey) as pure data and rules.
+// #5115: a team's look (colours, wordmark, letter mark, jersey, glasses) as pure data and rules.
 //
 // THE SAME FILE LIVES IN TWO PLACES: backend/lib/teamIdentity.ts and
 // frontend/src/lib/teamIdentity.ts. Railway and Vercel each build only their own folder, so
@@ -7,7 +7,8 @@
 //
 // The specification is the design the owner approved on 22/12 (#5115): 24 fixed colours, three
 // team colours, 8 wordmark styles, 8 letter mark styles, 1-3 letters, 6 jersey patterns with 3
-// colour orders. No upload. Nothing here touches sport, economy or academy geography.
+// colour orders, one of 3 glasses with one of 8 lenses for all the team's riders (the frame follows
+// the accent colour). The sponsor on the jersey is not a choice: it is the team's own contract. No upload. Nothing here touches sport, economy or academy geography.
 
 export const TEAM_COLORS = {
   white: "#ffffff", sand: "#e3cf9f", silver: "#bcc3cc", grey: "#6b7280", black: "#101216", yellow: "#ffe03a",
@@ -28,6 +29,15 @@ export const KIT_ORDERS = [
   ["name", "main", "accent"],
 ] as const;
 
+export const GLASSES_MODELS = ["shield", "full_frame", "half_frame"] as const;
+/** Lens colour and its reflection. */
+export const LENSES = {
+  smoke: ["#23272f", "#59616f"], gold: ["#c9961a", "#f2d27a"], blue: ["#1767c9", "#7cc0f5"], green: ["#17805a", "#7ed8ad"],
+  red: ["#c92f36", "#f59a86"], clear: ["#d5dee2", "#f7fafb"], purple: ["#6a3fb5", "#b99cf0"], orange: ["#dd6315", "#f9b273"],
+} as const;
+export type Lens = keyof typeof LENSES;
+export const LENS_KEYS = Object.keys(LENSES) as Lens[];
+
 /** The name colour must be readable on the main colour. */
 export const MIN_NAME_CONTRAST = 3.5;
 /** The accent only has to be seen: some contrast, and a clearly different colour (OKLab x 100). */
@@ -45,6 +55,8 @@ export type Livery = {
   letters: string | null;
   kit: (typeof KIT_PATTERNS)[number];
   kit_order: number;
+  glasses: (typeof GLASSES_MODELS)[number];
+  lens: Lens;
 };
 
 const linear = (color: TeamColor) => [1, 3, 5].map((i) => {
@@ -129,7 +141,7 @@ export type LiveryCheck = { ok: true; livery: Livery } | { ok: false; field: key
 export function checkLivery(input: unknown, teamName: string, keepLetters: string | null = null): LiveryCheck {
   const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
-  const { main, name, accent, wordmark, mark, kit } = raw;
+  const { main, name, accent, wordmark, mark, kit, glasses, lens } = raw;
   const letters = raw.letters ?? null;
   const order = raw.kit_order;
   if (!oneOf(TEAM_COLOR_KEYS, main)) return { ok: false, field: "main" };
@@ -140,7 +152,9 @@ export function checkLivery(input: unknown, teamName: string, keepLetters: strin
   if (letters !== null && letters !== keepLetters && !oneOf(letterOptions(teamName), letters)) return { ok: false, field: "letters" };
   if (!oneOf(KIT_PATTERNS, kit)) return { ok: false, field: "kit" };
   if (typeof order !== "number" || !Number.isInteger(order) || !KIT_ORDERS[order]) return { ok: false, field: "kit_order" };
-  return { ok: true, livery: { main, name, accent, wordmark, mark, letters: letters as string | null, kit, kit_order: order } };
+  if (!oneOf(GLASSES_MODELS, glasses)) return { ok: false, field: "glasses" };
+  if (!oneOf(LENS_KEYS, lens)) return { ok: false, field: "lens" };
+  return { ok: true, livery: { main, name, accent, wordmark, mark, letters: letters as string | null, kit, kit_order: order, glasses, lens } };
 }
 
 /** Colour sets for teams that have not chosen: main, name, accent. Every set passes checkLivery. */
@@ -183,6 +197,8 @@ export function defaultLivery(teamId: string): Livery {
     letters: null,
     kit: pick(KIT_PATTERNS, "kit"),
     kit_order: hash(`kit_order:${teamId}`) % KIT_ORDERS.length,
+    glasses: pick(GLASSES_MODELS, "glasses"),
+    lens: pick(LENS_KEYS, "lens"),
   };
 }
 

@@ -1,7 +1,7 @@
 // #5115 / #3984: the team's look and country.
 //
 //   GET /teams/identities   { enabled, teams: [{ team_id, livery, country }] }  only teams that have chosen
-//   GET /teams/my/identity  the caller's own, with a waiting change of country
+//   GET /teams/my/identity  the caller's own, with a waiting change of country, and the jersey's sponsors
 //   PUT /teams/my/identity  { livery?, team_country?, manager_country? }
 //
 // Kept apart from PUT /teams/my, which also repairs the team's economy fields. The rules live in
@@ -9,7 +9,7 @@
 import { Router } from "express";
 import type { Request, RequestHandler, Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isTeamIdentityEnabled, listTeamIdentities, readOwnTeamIdentity, saveOwnTeamIdentity } from "../lib/teamIdentityService.ts";
+import { isTeamIdentityEnabled, listTeamIdentities, readKitSponsors, readOwnTeamIdentity, saveOwnTeamIdentity } from "../lib/teamIdentityService.ts";
 
 type AuthedRequest = Request & { user: { id: string } };
 
@@ -44,7 +44,8 @@ export function createTeamIdentityRouter({ supabase, requireAuth, isViewerBetaTe
     try {
       if (!(await enabledFor(req))) return unavailable(res);
       const identity = await readOwnTeamIdentity(supabase, (req as AuthedRequest).user.id);
-      return identity ? res.json({ identity }) : noTeam(res);
+      if (!identity) return noTeam(res);
+      return res.json({ identity, sponsors: await readKitSponsors(supabase, identity.team_id) });
     } catch (error) {
       return failed(res, error, "GET /teams/my/identity", "Could not load team looks", "team_identity_load_failed");
     }

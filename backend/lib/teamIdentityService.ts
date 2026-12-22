@@ -2,6 +2,7 @@
 // teamIdentity.ts; the columns in database/2026-12-22-5115-team-identity.sql.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
+import { getActiveContract } from "./sponsorContractsService.js";
 import { readAll, type PagedQuery } from "./readAll.ts";
 import { checkLivery, type Livery } from "./teamIdentity.ts";
 
@@ -53,6 +54,17 @@ async function readOwnRow(supabase: SupabaseClient, userId: string): Promise<Row
 export async function readOwnTeamIdentity(supabase: SupabaseClient, userId: string) {
   const row = await readOwnRow(supabase, userId);
   return row && present(row);
+}
+
+/**
+ * The names on the team's jersey. Chest and sleeves are two answers on purpose: today both are the
+ * team's one sponsor (owner 22/12), and a second, smaller sleeve sponsor can come later without
+ * touching the drawings.
+ */
+export async function readKitSponsors(supabase: SupabaseClient, teamId: string): Promise<{ chest: string | null; sleeve: string | null }> {
+  const contract = await getActiveContract({ supabase, teamId });
+  const name = contract?.sponsor_name || null;
+  return { chest: name, sleeve: name };
 }
 
 async function isKnownCountry(supabase: SupabaseClient, code: unknown): Promise<boolean> {
