@@ -1299,7 +1299,7 @@
       },
       "typeOverview": {
         "title": "The 8 rider types",
-        "text": "Each type is built around a set of specialty abilities, which grow fastest when you hit them with the right session on a Training or Skill day (see Daily training). The broad GC contender type doesn't have just one right session; he uses several.",
+        "text": "Each type is built around a set of specialty abilities, which grow fastest when you hit them with the right session on a Training day (see Daily training). Each type has two hard sessions. After each session name, you can see which abilities it trains.",
         "rows": [
           [
             "Type",
@@ -1309,42 +1309,42 @@
           [
             "Sprinter",
             "Explosive speed for a flat bunch sprint.",
-            "Sprint (Sprint, Acceleration)"
+            "Sprint: Sprint, Acceleration. Lead-out: Acceleration, Flat, Positioning."
           ],
           [
             "Time-trialist",
             "Solo racing against the clock, no help from the peloton.",
-            "Threshold (Time trial, Tempo)"
+            "Short time trials: Time trial, Flat. Long time trials: Time trial, Endurance."
           ],
           [
             "Climber",
             "Long climbs and sustained mountain tempo.",
-            "Climbing intervals (Climbing, Tempo)"
+            "Mountain intervals: Climbing, Tempo. Long climbs: Climbing, Tempo, Endurance."
           ],
           [
             "Puncheur",
             "Short, steep efforts and hilly finales.",
-            "Punch intervals (Punch, Tempo)"
+            "VO2max (punch): Punch, Tempo. Threshold: Tempo, Endurance."
           ],
           [
             "Cobbles specialist",
             "Power and handling on cobblestones.",
-            "Technique (Cobbles)"
+            "Cobbled Sectors: Cobbles, Durability, Positioning. Cobbled classic: Cobbles, Endurance."
           ],
           [
             "Baroudeur",
             "Attacking instinct, in the breakaway all day.",
-            "Race craft (Aggression)"
+            "VO2max (punch): Punch, Tempo. Attack Repeats: Aggression, Punch, Acceleration."
           ],
           [
             "Rouleur",
             "Grinds out flat terrain for the team.",
-            "Tempo (Flat)"
+            "Echelon Drills: Flat, Positioning, Durability. Short time trials: Time trial, Flat."
           ],
           [
             "GC contender",
             "The complete package: climbing, time trial and recovery over weeks.",
-            "Intervals and Threshold together"
+            "Mountain intervals: Climbing, Tempo. Long time trials: Time trial, Endurance."
           ]
         ]
       },

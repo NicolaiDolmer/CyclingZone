@@ -1299,7 +1299,7 @@
       },
       "typeOverview": {
         "title": "De 8 ryttertyper",
-        "text": "Hver type er bygget om et sæt speciale-evner, som vokser hurtigst når du rammer dem med den rigtige session på en Trænings- eller Færdighedsdag (se Daglig træning). Den brede type Etapeløbsrytter har ikke bare én rigtig session; han bruger flere.",
+        "text": "Hver type er bygget om et sæt speciale-evner, som vokser hurtigst når du rammer dem med den rigtige session på en Træningsdag (se Daglig træning). Hver type har to hårde sessioner. Efter hver sessions navn kan du se, hvilke evner den træner.",
         "rows": [
           [
             "Type",
@@ -1309,42 +1309,42 @@
           [
             "Sprinter",
             "Eksplosiv fart til en flad massespurt.",
-            "Sprint (Sprint, Acceleration)"
+            "Sprint: Sprint, Acceleration. Lead-out: Acceleration, Fladt, Positionering."
           ],
           [
             "Tidskører",
             "Solo mod uret, uden hjælp fra feltet.",
-            "Tærskel (Enkeltstart, Tempo)"
+            "Korte enkeltstarter: Enkeltstart, Fladt. Lange enkeltstarter: Enkeltstart, Udholdenhed."
           ],
           [
             "Bjergrytter",
             "Lange stigninger og vedvarende bjergtempo.",
-            "Klatreintervaller (Bjerg, Tempo)"
+            "Bjergintervaller: Klatring, Tempo. Lange stigninger: Klatring, Tempo, Udholdenhed."
           ],
           [
             "Bakkerytter",
             "Korte, stejle indsatser og kuperede finaler.",
-            "Punch-intervaller (Punch, Tempo)"
+            "VO2max (punch): Punch, Tempo. Tærskel: Tempo, Udholdenhed."
           ],
           [
             "Brostensrytter",
             "Kraft og beherskelse på brosten.",
-            "Teknik (Brosten)"
+            "Brostenssektorer: Brosten, Modstandskraft, Positionering. Brostensklassiker: Brosten, Udholdenhed."
           ],
           [
             "Baroudeur",
             "Angrebslyst, med i udbrud hele dagen.",
-            "Løbslære (Angrebslyst)"
+            "VO2max (punch): Punch, Tempo. Angrebsintervaller: Angrebslyst, Punch, Acceleration."
           ],
           [
             "Rouleur",
             "Slider fladt terræn for holdet.",
-            "Tempo (Fladt)"
+            "Vifteøvelser: Fladt, Positionering, Modstandskraft. Korte enkeltstarter: Enkeltstart, Fladt."
           ],
           [
             "Etapeløbsrytter",
             "Den brede pakke: klatring, enkeltstart og restitution over flere uger.",
-            "Intervaller og Tærskel sammen"
+            "Bjergintervaller: Klatring, Tempo. Lange enkeltstarter: Enkeltstart, Udholdenhed."
           ]
         ]
       },
