@@ -290,24 +290,6 @@ test("#8875: this switch and auction_no_fall_9390 can never be on together, and 
   await db.exec(`INSERT INTO app_config(key,value) VALUES ('another_switch','"on"')`);
 });
 
-test("#8875: the wage message is delivered at most once per team and season, and never without the switch", async (t) => {
-  const db = await setup(t);
-  await db.exec(`ALTER TABLE teams ADD COLUMN IF NOT EXISTS parked_at timestamptz, ADD COLUMN IF NOT EXISTS is_test_account boolean DEFAULT false;
-    CREATE TABLE IF NOT EXISTS notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, type text, title text, message text, metadata jsonb);`);
-  const season = await one(db, "SELECT id FROM seasons LIMIT 1");
-  await db.query("UPDATE teams SET user_id=$1 WHERE id=$1", [TEAM]);
-  const deliver = () => one(db, "SELECT deliver_season_wage_warning_8875($1,$2,'t','m','{}'::jsonb)", [season, TEAM]);
-  const inbox = () => one(db, "SELECT count(*)::int FROM notifications");
-  await db.query("UPDATE teams SET parked_at=now() WHERE id=$1", [TEAM]);
-  assert.equal(await deliver(), "ineligible");
-  await db.query("UPDATE teams SET parked_at=NULL WHERE id=$1", [TEAM]);
-  assert.deepEqual([await deliver(), await deliver(), await inbox()], ["delivered", "duplicate", 1]);
-  await db.exec("DELETE FROM notifications");
-  assert.deepEqual([await deliver(), await inbox()], ["duplicate", 0], "a deleted message is not sent again");
-  await db.exec("DELETE FROM season_wage_warnings_8875; UPDATE app_config SET value='\"off\"' WHERE key='auctions_cross_season_8875'");
-  assert.deepEqual([await deliver(), await inbox()], ["switched_off", 0]);
-});
-
 test("#8875 (10): promotions during the change do not take the seat of a bid placed before it; a later bid gets no extra seat", async (t) => {
   const db = await setup(t);
   const migration = await readFile(new URL("../../database/2026-11-24-7323-season-squad-promotion.sql", import.meta.url), "utf8");

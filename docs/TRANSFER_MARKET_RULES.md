@@ -204,7 +204,7 @@ skiftet, og et sent bud forlænger den ikke forbi det (`auctionSeasonChange8875.
   der løb ud i pausen, slutter 10 minutter efter åbningen. De andre beholder deres sluttid.
 - **Penge:** bud ført ved skiftets start gælder, og sælgeren får pengene. Lønnen trækkes ved skiftet
   uden nødlån, så saldoen kan gå under nul med den almindelige rente. Holdet kan købe igen, når
-  saldoen er over nul (ejer 22/12). Hold, der mangler penge, får besked før skiftet.
+  saldoen er over nul (ejer 22/12). Spillet sender ingen besked om det før skiftet (ejer 23/12).
   Udækket løn spærrer aldrig holdets transfers (ejer 23/12). Gældsloftets spærring er uændret.
 - **Kontrakt:** en rytter, hvis kontrakt udløber ved skiftet, følger auktionen. Køberen får en ny
   kontrakt. Bliver han ikke solgt, er han kontraktfri og får ingen løn i den nye sæson.

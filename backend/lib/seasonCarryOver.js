@@ -140,11 +140,6 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     why: "#6765: derived race contributions retain their original season; never copy historical results into a new season.",
   },
   {
-    table: "season_wage_warnings_8875",
-    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
-    why: "#8875: kvittering for beskeden om løn før sæsonskiftet, højst én pr. hold og sæson. Motor-output; den nye sæson får sine egne.",
-  },
-  {
     table: "ranking_rider_season",
     disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
     why: "#6765: derived historical rider totals, maintained from contributions and not manager configuration.",
