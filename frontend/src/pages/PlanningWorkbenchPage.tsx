@@ -82,6 +82,7 @@ import {
   entriesWithDraft,
   raceSwitchStep,
   scopeRaces,
+  effectiveBulkScope,
   withdrawnWithDraft,
   BULK_KINDS,
   BULK_SCOPES,
@@ -247,7 +248,10 @@ function Workbench() {
   );
   const bulkState = useSyncExternalStore(bulk.subscribe, bulk.get);
   const draft = bulkState.stack[bulkState.stack.length - 1] ?? EMPTY_DRAFT;
-  const [bulkScope, setBulkScope] = useState<BulkScope>("next");
+  // null = spilleren har ikke valgt: menuen peger paa det loeb, der mangler ryttere (ellers naeste loeb).
+  const [bulkScopeChoice, setBulkScope] = useState<BulkScope | null>(null);
+  // Kvittering efter et gem af kladden (antal loeb), til spilleren goer noget nyt.
+  const [bulkSaved, setBulkSaved] = useState<number | null>(null);
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   // Et afmeldt aabent loeb hentes igen (fladen monteres paa ny), naar kladdens afmelding er gemt.
   const [workbenchVersion, setWorkbenchVersion] = useState(0);
@@ -327,6 +331,8 @@ function Workbench() {
   const shownEntries = useMemo(() => entriesWithDraft(entries, draft, locks), [entries, draft, locks]);
   const shownWithdrawn = useMemo(() => withdrawnWithDraft(withdrawn, draft), [withdrawn, draft]);
   const counts = useMemo(() => pickedCounts(shownEntries), [shownEntries]);
+  // "Mangler en trup" og ugens optaelling taeller det GEMTE: en kladde er ikke en trup, foer den er gemt.
+  const savedCounts = useMemo(() => pickedCounts(entries), [entries]);
   // U23 foelger saesonens referenceaar, samme regel som holdsiden (riderAge.js).
   const seasonYear = useMemo(() => seasonReferenceYear(Number(payload?.season?.number)) as number | null, [payload]);
 
@@ -408,6 +414,7 @@ function Workbench() {
   const selectRace = useCallback(
     (id: string, { toWeek = false }: { toWeek?: boolean } = {}) => {
       userPicked.current = true;
+      setBulkSaved(null);
       // eslint-disable-next-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
       setCloseAsk(false);
       // Routeren skifter adressen (og dermed loebet) i en transition. Arket skal aabne i SAMME opdatering:
@@ -525,6 +532,7 @@ function Workbench() {
     setEntries((cur) => replaceRaceEntries(cur, raceId, next));
     setRejoined((cur) => new Set(cur).add(raceId));
     bulk.drop([raceId]);
+    setBulkSaved(null);
     refreshSelectionReminder();
     setLoadVersion((v) => v + 1);
   }, [bulk]);
@@ -564,12 +572,14 @@ function Workbench() {
 
   // ── Handlinger (variant B) ─────────────────────────────────────────────────
   // Omfanget og hvad hver handling ville aendre lige nu, i kladdens visning og inden for ét gems loft.
-  const scopeCtx = useMemo(() => ({ allRaces, listRaces, checked, withdrawn: shownWithdrawn }), [allRaces, listRaces, checked, shownWithdrawn]);
+  const scopeCtx = useMemo(() => ({ allRaces, listRaces, checked, withdrawn: shownWithdrawn, counts }), [allRaces, listRaces, checked, shownWithdrawn, counts]);
   const scopeCounts = useMemo(
     () => Object.fromEntries(BULK_SCOPES.map((s) => [s, scopeRaces(s, scopeCtx).length])) as Record<BulkScope, number>,
     [scopeCtx],
   );
   const nextName = useMemo(() => scopeRaces("next", scopeCtx)[0]?.name ?? null, [scopeCtx]);
+  const missingName = useMemo(() => scopeRaces("missing", scopeCtx)[0]?.name ?? null, [scopeCtx]);
+  const bulkScope = effectiveBulkScope(bulkScopeChoice, missingName != null);
   const plans = useMemo(() => {
     const races = scopeRaces(bulkScope, scopeCtx);
     return Object.fromEntries(
@@ -584,6 +594,7 @@ function Workbench() {
 
   // En handling lander i kladden; assistenten spoerges gennem sidens skrive-laas (det laeser kun).
   const runAction = async (kind: BulkKind) => {
+    setBulkSaved(null);
     const outcome = await bulk.run(kind, plans[kind].ids, { entries, locks, withdrawn });
     if (outcome === "done" && bulkScope === "checked") setChecked(new Set());
   };
@@ -600,7 +611,8 @@ function Workbench() {
   // §1). Kaldet holder sidens skrive-laas, til den aabne flade har afstemt og hentet sin tilgaengelighed.
   const saveDraft = async () => {
     setWithdrawReread(false);
-    await bulk.save({ entries, locks }, async ({ selections, withdrawn: out }) => {
+    const size = bulk.draft().kinds.size;
+    const outcome = await bulk.save({ entries, locks }, async ({ selections, withdrawn: out }) => {
       setEntries((cur) => {
         let next = cur;
         for (const [raceId, sel] of selections) next = replaceRaceEntries(next, raceId, entriesFromSelection(raceId, sel));
@@ -620,6 +632,7 @@ function Workbench() {
       // Ryttere bundet i et ryddet loeb er nu fri: den aabne flade henter deres tilgaengelighed igen.
       await view?.refreshAvailability();
     });
+    if (outcome === "saved") setBulkSaved(size);
     if (!bulk.get().failure?.unsure) return;
     // Intet svar: noget kan vaere gemt alligevel. Hent, hvad serveren har, saa Fortryd ikke viser de gamle trupper (#9504).
     seasonUnsure.current = true;
@@ -654,7 +667,7 @@ function Workbench() {
     const failed = allRaces.find((r) => r.id === body.race_id);
     return failed ? t("bulk.draft.errorIn", { race: failed.name, error: message }) : t("bulk.draft.error", { error: message });
   };
-  const bulkMessage = bulkState.failure ? failureText(bulkState.failure) : bulkState.emptyAssist ? t("bulk.assistNone") : null;
+  const bulkMessage = bulkState.failure ? failureText(bulkState.failure) : bulkState.emptyAssist ? t("bulk.assistNone") : bulkSaved != null && !hasDraft ? t("bulk.draft.saved", { count: bulkSaved }) : null;
 
   const onWithdrawnChange = useCallback((raceId: string, isOut: boolean) => {
     bulk.drop([raceId]);
@@ -692,7 +705,7 @@ function Workbench() {
   }, [weekShown, reloadPeakBoard]);
 
   const upcomingNeed = allRaces.filter(
-    (r) => !isRacePast(r) && (raceStartDate(r, dates) ?? "9999") <= addDays(today, 8) && raceReadiness(r, counts.get(r.id) ?? 0, shownWithdrawn).state === "missing",
+    (r) => !isRacePast(r) && (raceStartDate(r, dates) ?? "9999") <= addDays(today, 8) && raceReadiness(r, savedCounts.get(r.id) ?? 0, withdrawn).state === "missing",
   ).length;
   const subtitle =
     load.state === "ready" ? (
@@ -953,7 +966,7 @@ function Workbench() {
           busy={writing === "bulk"}
           locked={writing !== null}
           message={bulkMessage}
-          messageTone={bulkState.failure ? "danger" : "neutral"}
+          messageTone={bulkState.failure ? "danger" : bulkState.emptyAssist ? "neutral" : "success"}
           onUndo={undoDraft}
           onSave={saveDraft}
         />
@@ -966,6 +979,8 @@ function Workbench() {
               dates={dates}
               counts={counts}
               withdrawn={shownWithdrawn}
+              savedCounts={savedCounts}
+              savedWithdrawn={withdrawn}
               terrain={terrain}
               selectedId={selected?.id}
               onSelect={requestSelect}
@@ -982,6 +997,7 @@ function Workbench() {
                     onScope={setBulkScope}
                     scopeCounts={scopeCounts}
                     nextName={nextName}
+                    missingName={missingName}
                     plans={plans}
                     max={SELECTION_BULK_MAX}
                     locked={writing !== null}
@@ -1051,7 +1067,7 @@ function Workbench() {
   } else if (mode === "season") {
     other = (
       <Suspense fallback={loader}>
-        <SeasonMatrixView onOpenRace={openRaceFromSeason} onDirtyChange={setSeasonDirty} needSquadCount={upcomingNeed} />
+        <SeasonMatrixView onOpenRace={openRaceFromSeason} onDirtyChange={setSeasonDirty} needSquadCount={upcomingNeed} riderDetails={riderDetails} />
       </Suspense>
     );
   } else if (mode === "month") {

@@ -43,7 +43,7 @@ const GAP = 6;
 const PANEL_WIDTH = 240;
 
 export default function SeasonMatrixCellPopover({
-  anchorEl, onClose, rider, race, fixed, currentRole, lockedReasonText, conflict, onSelectRole, onRemove, coCaptainNeedsCaptain = false,
+  anchorEl, onClose, rider, race, fixed, currentRole, lockedReasonText, conflict, injuredText = null, onSelectRole, onRemove, coCaptainNeedsCaptain = false,
 }) {
   const { t } = useTranslation("races");
   const [coords, setCoords] = useState(null);
@@ -135,7 +135,13 @@ export default function SeasonMatrixCellPopover({
               rollevalg at tilbyde. Samme i18n-nøgler som rytterpuljens
               #3410-fix (raceLockLabel, seasonMatrix.js), ikke en matrix-egen
               formulering. */}
-          {conflict ? (
+          {injuredText ? (
+            /* Serveren afviser en skadet rytter (selection_rider_injured): sig det her, og tilbyd ingen roller. */
+            <p className="flex items-start gap-1.5 rounded-cz bg-cz-subtle px-2 py-1.5 text-xs text-cz-1" data-testid="season-cell-injured">
+              <LockIcon size={13} className="mt-0.5 shrink-0 text-cz-3" aria-hidden="true" />
+              <span>{injuredText}</span>
+            </p>
+          ) : conflict ? (
             <p className="flex items-start gap-1.5 rounded-cz bg-cz-subtle px-2 py-1.5 text-xs text-cz-1">
               <LockIcon size={13} className="mt-0.5 shrink-0 text-cz-3" aria-hidden="true" />
               <span>{raceLockLabel(conflict, t)}</span>

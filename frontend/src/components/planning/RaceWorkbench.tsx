@@ -480,6 +480,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         setSquadVersion((v) => v + 1);
         setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false, cleared: false } : d)); // et gem melder holdet til igen
         setSaveState("saved");
+        setNote(null); // "Gennemgå den og gem" passer ikke laengere, naar truppen er gemt
         onSaved?.(race.id, entriesFromSelection(race.id, current.sel)); // siden tager loebet ud af sin kladde
         return true;
       } catch {
@@ -548,6 +549,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     if (!result.dirty) {
       forgetSelectionDraft(race.id);
       setSaveState("saved");
+      setNote(null);
     }
     return true;
   }, [race.id]);
@@ -722,6 +724,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         {t(saveLabelKey("squad"))}
       </Button>
     ) : null;
+
+  const squadTools = view === "squad" && !readOnly;
+  const headHasActions = squadTools || (!inSheet && !!primaryButton) || (dirty && !readOnly) || (view === "peak" && peak.checked.size > 0);
 
   // Punkt 7: i et etapeloeb vaelger spilleren, om Match gaelder hele loebet eller én etape. En etape flytter
   // ogsaa profilen (punkt 8) og Taktik dertil; profilens egne pile flytter vaelgeren med, naar den staar paa en etape.
@@ -990,12 +995,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             <p className="mt-1 text-2xs text-cz-warning">{t("raceList.sharesDays", { races: overlaps.map((o) => o.name).join(", ") })}</p>
           )}
         </div>
-        {state === "ready" && (!readOnly || (view === "tactics" && primaryButton && !inSheet)) && (
+        {state === "ready" && headHasActions && (
           // Hovedets knapper under loebets linje, som wireframet: Kopiér trup fra, Foreslaa trup og den ene
           // guld-knap, der gemmer det man ser (punkt 8 B). Formtop har desuden "Ryd valg". En laast trup har
-          // kun taktikkens gem tilbage.
+          // kun taktikkens gem tilbage. Kopiér og Foreslaa hoerer til fanen Trup, hvor truppen ses og gemmes.
           <div className="relative mt-3 flex flex-wrap items-center gap-2" data-testid="planning-head-actions">
-            {!readOnly && (
+            {squadTools && (
               <>
                 <Button variant="secondary" size="sm" onClick={() => setCopyOpen((v) => !v)} aria-expanded={copyOpen} disabled={locked}>
                   {t("race.copyFrom")}
@@ -1006,6 +1011,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               </>
             )}
             {!inSheet && primaryButton}
+            {/* En rytter udtaget fra Formtop er en ugemt trup: den kan gemmes her, uden at skifte fane. */}
+            {view === "peak" && dirty && !readOnly && (
+              <Button variant="secondary" size="sm" onClick={save} loading={saving} disabled={locked || clientErrors.length > 0} data-testid="planning-peak-save-squad">
+                {t(saveLabelKey("squad"))}
+              </Button>
+            )}
             {dirty && (
               <Button variant="ghost" size="sm" onClick={() => void discard()} disabled={locked}>
                 {t("race.discard")}
@@ -1016,7 +1027,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 {t("peak.clear")}
               </Button>
             )}
-            {copyOpen && (
+            {copyOpen && squadTools && (
               <AnchoredPanel
                 role="dialog"
                 aria-label={t("copy.title")}

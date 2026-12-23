@@ -90,12 +90,6 @@ export interface TacticsBoardV6cProps {
 const QUICK_STEPS = ["save", "normal", "protect"] as const;
 const quickEffortFor = (step: string): QuickEffort => step === "save" ? "easy" : step === "protect" ? "hard" : "normal";
 
-const shortName = (name: string | null) => {
-  if (!name) return "—";
-  const parts = name.trim().split(/\s+/);
-  return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(" ")}` : name;
-};
-
 export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onStep, onExtra, onLock, onFollowTeam, onAttack }: TacticsBoardV6cProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   // #8828: hvilken rytters "Angrib paa"-valg der er aabent, og paa hvilken flade (panel paa computer, ark paa telefon).
@@ -237,7 +231,6 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
     return {
       id: r.id,
       name: r.name,
-      shortName: shortName(r.name),
       nation: r.nation,
       marks: <><RiderChampionJersey riderId={r.id} /><RiderTalentMark riderId={r.id} /></>,
       abandoned: r.abandoned,

@@ -24,6 +24,7 @@ import { V6PoolButtons } from "../components/race/v6/V6EditionSwitch.tsx"; // #5
 import RacePeekCard from "../components/calendar/RacePeekCard.tsx"; // #6514
 import CalendarViewSwitch from "../components/calendar/CalendarViewSwitch.tsx"; // #6683
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { SENTENCE_CASE } from "../components/ui/sentenceCase.ts";
 import { effectiveCalendarView } from "../lib/calendarTable.ts"; // #6683
 import { divisionLabel } from "../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 
@@ -359,7 +360,7 @@ export default function CalendarPage({ embedded = false }) {
         // sæson står i samme linje, så der er tre lag kontroller i stedet for fem.
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-cz-border pb-3" data-testid="calendar-toolbar">
           <div className="flex items-center gap-2">
-            <span className="text-xs uppercase tracking-[0.12em] text-cz-3">{t("scope.label")}</span>
+            <span className={`text-xs uppercase tracking-[0.12em] text-cz-3 ${SENTENCE_CASE}`}>{t("scope.label")}</span>
             <Select
               size="sm"
               value={scopeValue}
@@ -427,7 +428,7 @@ export default function CalendarPage({ embedded = false }) {
       {/* Division dropdown only matters on the "divisions" tab */}
       {effectiveTab === "divisions" && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs uppercase tracking-[0.12em] text-cz-3">{t("divisionMenu.label")}</span>
+          <span className={`text-xs uppercase tracking-[0.12em] text-cz-3 ${SENTENCE_CASE}`}>{t("divisionMenu.label")}</span>
           <Select
             size="sm"
             value={division ?? ""}
@@ -479,7 +480,7 @@ export default function CalendarPage({ embedded = false }) {
           <div className="grid grid-cols-7 border-l border-t border-cz-border">
             {WEEKDAY_KEYS.map((k) => (
               <div key={k} className="border-r border-cz-border bg-cz-subtle px-2 py-1.5 text-center">
-                <span className="font-data text-3xs font-bold uppercase tracking-[0.14em] text-cz-3">{t(`weekday.${k}`)}</span>
+                <span className={`font-data text-3xs font-bold uppercase tracking-[0.14em] text-cz-3 ${SENTENCE_CASE}`}>{t(`weekday.${k}`)}</span>
               </div>
             ))}
           </div>
@@ -544,7 +545,7 @@ export default function CalendarPage({ embedded = false }) {
       {/* Legend + filter */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-cz-border pt-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <span className="font-data text-3xs font-bold uppercase tracking-[0.14em] text-cz-3">{t("legend.title")}</span>
+          <span className={`font-data text-3xs font-bold uppercase tracking-[0.14em] text-cz-3 ${SENTENCE_CASE}`}>{t("legend.title")}</span>
           {LEGEND_TYPES.map((type) => (
             <TerrainTypeGlyph key={type} profileType={type} size={20} showLabel className="gap-1.5 text-cz-2" labelClassName="text-xs" />
           ))}
@@ -634,7 +635,7 @@ function MonthNav({ t, label, onStep, embedded = false }) {
       >
         <ChevronLeftIcon size={18} aria-hidden="true" />
       </button>
-      <span className="font-display text-lg uppercase tracking-wide text-cz-1 tabular-nums min-w-34 text-center">
+      <span className={embedded ? "min-w-34 text-center text-sm font-semibold tabular-nums text-cz-1 first-letter:uppercase" : "font-display text-lg uppercase tracking-wide text-cz-1 tabular-nums min-w-34 text-center"}>
         {label}
       </span>
       <button
@@ -677,7 +678,7 @@ function DayCell({ cell, entries, todayISO, t, onExpand, dayCap, onPeek = null, 
       <div className="mb-1 flex items-center justify-between">
         <span className={`font-data text-xs tabular-nums ${isToday ? "font-bold text-cz-1" : "text-cz-3"}`}>{cell.day}</span>
         {isToday && (
-          <span className="font-data text-3xs font-bold uppercase tracking-[0.12em] text-cz-on-accent bg-cz-accent px-1 py-px rounded-cz">
+          <span className={`font-data text-3xs font-bold uppercase tracking-[0.12em] text-cz-on-accent bg-cz-accent px-1 py-px rounded-cz ${SENTENCE_CASE}`}>
             {t("today")}
           </span>
         )}

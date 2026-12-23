@@ -193,6 +193,7 @@
     "scope": {
       "next": "Næste løb",
       "nextNamed": "Næste løb: {race}",
+      "missingNamed": "Næste løb uden fuld trup: {race}",
       "checked": "{count, plural, one {Afkrydset løb (#)} other {Afkrydsede løb (#)}}",
       "shown": "Viste løb ({count})",
       "season": "Hele sæsonen ({count})",
@@ -229,7 +230,8 @@
       "errorIn": "Intet blev gemt på grund af {race}: {error}",
       "errorWithdraw": "Trupperne blev gemt. Afmeldingerne blev ikke gemt: {error}",
       "errorWithdrawUnsure": "Trupperne blev gemt. Der kom intet svar om afmeldingerne, så listen viser nu, om de blev gemt.",
-      "errorWithdrawUnknown": "Trupperne blev gemt. Der kom intet svar om afmeldingerne, så det er uvist, om de blev gemt. Genindlæs siden for at se det."
+      "errorWithdrawUnknown": "Trupperne blev gemt. Der kom intet svar om afmeldingerne, så det er uvist, om de blev gemt. Genindlæs siden for at se det.",
+      "saved": "{count, plural, one {Ændringen i 1 løb er gemt.} other {Ændringerne i # løb er gemt.}}"
     }
   },
   "error": {

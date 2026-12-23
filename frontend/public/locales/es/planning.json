@@ -193,6 +193,7 @@
     "scope": {
       "next": "Próxima carrera",
       "nextNamed": "Próxima carrera: {race}",
+      "missingNamed": "Próxima carrera sin equipo completo: {race}",
       "checked": "{count, plural, one {Carrera marcada (#)} other {Carreras marcadas (#)}}",
       "shown": "Carreras mostradas ({count})",
       "season": "Toda la temporada ({count})",
@@ -229,7 +230,8 @@
       "errorIn": "No se guardó nada por {race}: {error}",
       "errorWithdraw": "Los equipos se guardaron. Las retiradas no se guardaron: {error}",
       "errorWithdrawUnsure": "Los equipos se guardaron. No llegó respuesta sobre las retiradas, así que la lista muestra ahora si se guardaron.",
-      "errorWithdrawUnknown": "Los equipos se guardaron. No llegó respuesta sobre las retiradas, así que no está claro si se guardaron. Recarga la página para comprobarlo."
+      "errorWithdrawUnknown": "Los equipos se guardaron. No llegó respuesta sobre las retiradas, así que no está claro si se guardaron. Recarga la página para comprobarlo.",
+      "saved": "{count, plural, one {Cambios guardados en 1 carrera.} other {Cambios guardados en # carreras.}}"
     }
   },
   "error": {

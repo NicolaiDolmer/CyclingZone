@@ -583,3 +583,49 @@ test("telefon: fortryder spilleren et løb med det samme, ender arket på det si
   await expect(title).not.toHaveText(RACE_NAME);
   expect(new URL(page.url()).searchParams.get("race")).toBe(chosenId);
 });
+
+// ── #8419: gennemgangen før beta ────────────────────────────────────────────
+test("Kopiér og Foreslå trup står kun på fanen Trup, og forslagslinjen forsvinder ved gem (#8419)", async ({ page }) => {
+  const saves = await openPage(page);
+  const bench = await openRace(page, RACE_NAME);
+  const suggest = bench.getByRole("button", { name: "Foreslå trup" });
+  await expect(suggest).toBeVisible();
+  for (const tab of ["Taktik", "Formtop", "Startlister"]) {
+    await bench.getByTestId("planning-view-switch").getByRole("button", { name: tab }).click();
+    await expect(suggest).toHaveCount(0);
+  }
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Trup" }).click();
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await suggest.click();
+  await expect(bench).toContainText("Forslag til trup.");
+  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await expect.poll(() => saves.length).toBe(1);
+  await expect(bench).toContainText("Truppen er gemt.");
+  await expect(bench).not.toContainText("Forslag til trup.");
+});
+
+test("en kladde tæller ikke som gemt i sidehovedet, og gemmet kvitterer (#8419)", async ({ page }) => {
+  await openPage(page);
+  const head = page.getByText(/løb mangler en trup de næste 8 dage/).first();
+  const before = await head.innerText();
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  const draft = page.getByTestId("planning-bulk-draft");
+  await expect(draft).toContainText("Kladde.");
+  await expect(head).toHaveText(before);
+  await page.getByTestId("planning-bulk-save").click();
+  await expect(draft).toHaveText(/^Ændringerne i \d+ løb er gemt\.$/);
+  await expect(head).not.toHaveText(before);
+});
+
+test("Sæson: en skadet rytters celle siger det og tilbyder ingen roller (#8419)", async ({ page }) => {
+  const riders = PLANNING_SEASON_SEED.riders.map((r) => ({ ...r, injured: true }));
+  await openPage(page, { path: "/planning/workbench?mode=season", answers: async () => {
+    await page.route("**/api/races/selection/season**", (route) => route.request().method() === "OPTIONS" ? route.fallback() : json(route, { ...PLANNING_SEASON_SEED, riders }));
+  } });
+  const matrix = page.getByTestId("season-matrix-entries");
+  await matrix.locator('tbody button:not([disabled]):visible').first().click();
+  await expect(page.getByTestId("season-cell-injured")).toContainText("Skadede ryttere kan ikke udtages.");
+  await expect(page.getByRole("option")).toHaveCount(0);
+});

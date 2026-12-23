@@ -22,6 +22,7 @@ import { RouteMatchPlate } from "../../planning/SquadTable.tsx";
 import { COST_CLASS, DayLoadCell, TacticsWarningLine, type TacticsRiderRow } from "../TacticsRiderTable.tsx";
 import type { DayLoad } from "../tacticsV6cModel.ts";
 import PhoneSheet from "./PhoneSheet.tsx";
+import { SENTENCE_CASE } from "../../ui/sentenceCase.ts";
 import { PhoneSaveLine, usePhoneSave } from "./PhoneSave.tsx";
 import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 import { DEFAULT_PHONE_SORT, PHONE_SORT_KEYS, neighbours, sortPhoneRiders, type PhoneSortKey } from "./tacticsPhoneModel.ts";
@@ -123,7 +124,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   const save = usePhoneSave();
   const name = row.name || "—";
-  const label = (key: string) => <span className="text-2xs font-medium uppercase tracking-wider text-cz-3">{t(key)}</span>;
+  const label = (key: string) => <span className={`text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`}>{t(key)}</span>;
   return (
     <PhoneSheet
       label={name}
@@ -208,7 +209,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
         <SortMenu value={sort} onPick={setSort} />
       </div>
       {allOrders && partLabels.length > 0 && (
-        <div className="grid gap-x-2 px-0.5 text-2xs font-medium uppercase tracking-wider text-cz-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
+        <div className={`grid gap-x-2 px-0.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
           {partLabels.map((label) => <span key={label} className="min-w-0 break-words leading-tight">{label}</span>)}
         </div>
       )}
@@ -226,7 +227,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
                 {/* Navnecellen: kun flag og navn (ejer 17/11). */}
                 <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-sm font-semibold text-cz-1">
                   {row.nation && <Flag code={row.nation} className="shrink-0" />}
-                  <span className="truncate">{row.shortName}</span>
+                  <span className="min-w-0 break-words">{row.name || "—"}</span>
                 </span>
                 <Meta row={row} dayLoad={dayLoad} />
               </button>

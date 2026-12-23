@@ -193,6 +193,7 @@
     "scope": {
       "next": "Volgende koers",
       "nextNamed": "Volgende koers: {race}",
+      "missingNamed": "Volgende koers zonder volledige selectie: {race}",
       "checked": "{count, plural, one {Aangevinkte koers (#)} other {Aangevinkte koersen (#)}}",
       "shown": "Getoonde koersen ({count})",
       "season": "Heel het seizoen ({count})",
@@ -229,7 +230,8 @@
       "errorIn": "Er is niets opgeslagen door {race}: {error}",
       "errorWithdraw": "De selecties zijn opgeslagen. De afmeldingen zijn niet opgeslagen: {error}",
       "errorWithdrawUnsure": "De selecties zijn opgeslagen. Er kwam geen antwoord over de afmeldingen, dus de lijst toont nu of ze zijn opgeslagen.",
-      "errorWithdrawUnknown": "De selecties zijn opgeslagen. Er kwam geen antwoord over de afmeldingen, dus het is onduidelijk of ze zijn opgeslagen. Laad de pagina opnieuw om het te controleren."
+      "errorWithdrawUnknown": "De selecties zijn opgeslagen. Er kwam geen antwoord over de afmeldingen, dus het is onduidelijk of ze zijn opgeslagen. Laad de pagina opnieuw om het te controleren.",
+      "saved": "{count, plural, one {Wijzigingen in 1 koers opgeslagen.} other {Wijzigingen in # koersen opgeslagen.}}"
     }
   },
   "error": {

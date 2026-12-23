@@ -47,13 +47,13 @@
     "cancelled": "Annulée"
   },
   "weekday": {
-    "mon": "LUN",
-    "tue": "MAR",
-    "wed": "MER",
-    "thu": "JEU",
-    "fri": "VEN",
-    "sat": "SAM",
-    "sun": "DIM"
+    "mon": "Lun",
+    "tue": "Mar",
+    "wed": "Mer",
+    "thu": "Jeu",
+    "fri": "Ven",
+    "sat": "Sam",
+    "sun": "Dim"
   },
   "today": "Aujourd'hui",
   "legend": {

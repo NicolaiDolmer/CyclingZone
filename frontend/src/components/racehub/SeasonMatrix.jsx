@@ -25,6 +25,7 @@ import TrainNowLockBanner from "./TrainNowLockBanner.tsx"; // #6383
 import { trainNowLockCopy } from "../training/trainNowClock.ts";
 import { Spinner, EmptyState, ErrorState, Button, Segmented, FlagIcon, LockIcon, AlertTriangleIcon } from "../ui";
 import SeasonMatrixCellPopover from "./SeasonMatrixCellPopover.jsx";
+import RiderLink from "../RiderLink";
 import {
   ROLE_LETTER, buildDraftsFromEntries, roleOf, dirtyRaceIds, roleBadgeClass,
   buildDayColumns, buildDateBands, buildRaceHeaderGroups, buildRiderRowSegments, countProblems,
@@ -56,9 +57,9 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
 /**
  * @param {{ seasonNumber?: number, onOpenDay?: (date: string) => void, onDirtyChange?: (dirty: boolean) => void,
  *   lens?: string, problemsOnly?: boolean, embedded?: boolean, onOpenRace?: (raceId: string) => void,
- *   onData?: (snapshot: any) => void, needSquadCount?: number }} props
+ *   onData?: (snapshot: any) => void, needSquadCount?: number, injuryNote?: (riderId: string) => string | null }} props
  */
-export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount }) {
+export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote }) {
   const { t, i18n } = useTranslation("races");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -71,6 +72,10 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
   const problemsOnly = problemsOnlyProp ?? problemsOnlyState;
   // Overskrifter: versaler kun paa den gamle side (TASTE: ingen smaa versaler paa den nye).
   const capsClass = embedded ? "" : "uppercase tracking-wide";
+  // Paa planlaegningssiden foerer navnet til rytteren, som i trup-tabellen.
+  const riderLabel = (rider) => embedded
+    ? <RiderLink id={rider.id} className="text-cz-1 hover:text-cz-accent-t hover:underline">{rider.name}</RiderLink>
+    : rider.name;
   const openDayColumn = (raceId, date) => {
     if (onOpenRace) onOpenRace(raceId);
     else if (date) onOpenDay?.(date);
@@ -481,7 +486,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
             const loadDays = lens === "load" ? riderLoadDays(races, draftByRace, rider.id) : null;
             return <tr key={rider.id}>
               <td className="border-b border-r border-cz-border px-2 py-2 align-middle text-xs font-medium text-cz-1 wrap-break-word">
-                {rider.name}
+                {riderLabel(rider)}
                 {isTrainedToday(selectedMobileRace.id, rider.id) && (
                   <span className="mt-0.5 flex items-center gap-1 text-2xs font-normal text-cz-3">
                     <LockIcon size={9} aria-hidden="true" />{trainNowCopyFor(selectedMobileRace.id).rider}
@@ -573,7 +578,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
                               HVORFOR den bevarede opstilling står tonet ned. Samme
                               ord som Race Hub-kolonnen (selection.status.withdrawn). */}
                           {race.withdrawn && <LockIcon size={9} className="shrink-0 text-cz-3" aria-hidden="true" />}
-                          <span className={embedded && g.colSpan > 1 ? "break-words" : "truncate"}>{race.name}</span>
+                          <span className={embedded ? (g.colSpan > 1 ? "break-words" : "sr-only") : "truncate"}>{race.name}</span>
                           <span className="tabular-nums text-cz-3 shrink-0">
                             {race.withdrawn
                               ? t(race.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn")
@@ -618,7 +623,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
                 return (
                   <tr key={rider.id} className="group">
                     <td className="sticky left-0 z-sticky bg-cz-card group-hover:bg-cz-subtle border-r border-b border-cz-border px-3 py-1 text-left">
-                      <span className="block text-xs font-medium text-cz-1 truncate">{rider.name}</span>
+                      <span className="block text-xs font-medium text-cz-1 truncate">{riderLabel(rider)}</span>
                       {loadDays != null && (
                         <span className="block font-data text-3xs tabular-nums text-cz-3">{t("matrix.loadSuffix", { count: loadDays })}</span>
                       )}
@@ -787,6 +792,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
             currentRole={currentRole}
             lockedReasonText={lockedReasonText}
             conflict={conflict}
+            injuredText={rider.injured ? [t("selection.errors.selection_rider_injured"), injuryNote?.(rider.id)].filter(Boolean).join(" ") : null}
             coCaptainNeedsCaptain={!draftByRace.get(race.id)?.captain_id || draftByRace.get(race.id)?.captain_id === rider.id}
             onSelectRole={(role) => {
               setRaceDraft(race.id, (d) => setRiderRole(d, rider.id, role, !!conflict || !!race.lineupLocked || !!race.didNotStart, race.rolesAllowed === true));

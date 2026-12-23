@@ -53,6 +53,8 @@ export interface BulkMenuProps {
   scopeCounts: Record<BulkScope, number>;
   /** Navnet paa "naeste loeb", hvis der er et. */
   nextName: string | null;
+  /** Det foerste loeb, der mangler ryttere, naar det ikke er selve "naeste loeb". */
+  missingName?: string | null;
   plans: Record<BulkKind, BulkPlan>;
   /** Serverens loft pr. gem. */
   max: number;
@@ -71,7 +73,7 @@ const ICONS: Record<BulkKind, (size: number) => ReactNode> = {
   withdraw: (size) => <AlertTriangleIcon size={size} aria-hidden="true" />,
 };
 
-export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, locked, assisting, onRun, defaultOpen = false }: BulkMenuProps) {
+export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = null, plans, max, locked, assisting, onRun, defaultOpen = false }: BulkMenuProps) {
   const { t } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
   const [open, setOpen] = useState(defaultOpen);
@@ -82,6 +84,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, lo
 
   const scopeLabel = (s: BulkScope) => {
     if (s === "next") return nextName ? t("bulk.scope.nextNamed", { race: nextName }) : t("bulk.scope.next");
+    if (s === "missing") return t("bulk.scope.missingNamed", { race: missingName ?? "" });
     if (s === "checked") return scopeCounts.checked > 0 ? t("bulk.scope.checked", { count: scopeCounts.checked }) : t("bulk.scope.pick");
     return t(`bulk.scope.${s}`, { count: scopeCounts[s] });
   };
@@ -118,7 +121,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, lo
     <>
       <p className="px-2.5 pb-1 pt-1.5 font-data text-xs text-cz-3">{t("bulk.scopeLabel")}</p>
       <div role="group" aria-label={t("bulk.scopeLabel")}>
-        {BULK_SCOPES.map((s) => {
+        {BULK_SCOPES.filter((s) => s !== "missing" || missingName).map((s) => {
           const active = s === scope;
           return (
             <MenuItem
@@ -262,7 +265,7 @@ export function BulkDraftBar({
   /** Et kald koerer (sidens skrive-laas): baade Gem og Fortryd venter. */
   locked: boolean;
   message?: string | null;
-  messageTone?: "danger" | "neutral";
+  messageTone?: "danger" | "neutral" | "success";
   onUndo: () => void;
   onSave: () => void;
 }) {
@@ -311,7 +314,7 @@ export function BulkDraftBar({
           </>
         )}
         {message && (
-          <p className={`${hasDraft ? "mt-0.5 " : ""}text-xs ${messageTone === "danger" ? "text-cz-danger" : "text-cz-2"}`} role={messageTone === "danger" ? "alert" : "status"}>
+          <p className={`${hasDraft ? "mt-0.5 " : ""}text-xs ${messageTone === "danger" ? "text-cz-danger" : messageTone === "success" ? "text-cz-success" : "text-cz-2"}`} role={messageTone === "danger" ? "alert" : "status"}>
             {message}
           </p>
         )}

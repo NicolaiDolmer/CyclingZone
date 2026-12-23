@@ -193,6 +193,7 @@
     "scope": {
       "next": "Next race",
       "nextNamed": "Next race: {race}",
+      "missingNamed": "Next race without a full squad: {race}",
       "checked": "{count, plural, one {Ticked race (#)} other {Ticked races (#)}}",
       "shown": "Shown races ({count})",
       "season": "Whole season ({count})",
@@ -229,7 +230,8 @@
       "errorIn": "Nothing was saved because of {race}: {error}",
       "errorWithdraw": "The squads were saved. The withdrawals were not saved: {error}",
       "errorWithdrawUnsure": "The squads were saved. No answer came back about the withdrawals, so the list now shows whether they were saved.",
-      "errorWithdrawUnknown": "The squads were saved. No answer came back about the withdrawals, so it is unclear whether they were saved. Reload the page to check."
+      "errorWithdrawUnknown": "The squads were saved. No answer came back about the withdrawals, so it is unclear whether they were saved. Reload the page to check.",
+      "saved": "{count, plural, one {Changes to 1 race saved.} other {Changes to # races saved.}}"
     }
   },
   "error": {

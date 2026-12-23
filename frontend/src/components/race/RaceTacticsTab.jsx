@@ -80,6 +80,7 @@ import { formatLocalTime } from "../../lib/intl.js";
 import { relativeDayKey } from "../../lib/stageScheduleConfig.js";
 import { LockIcon, CheckIcon, Button, Section, SectionHeader, SkeletonLines } from "../ui/index.js";
 import SortableTh from "../ui/SortableTh.jsx";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
 import FitBar from "../racehub/FitBar.jsx";
 import RaceStageProfileRow from "./RaceStageProfileRow.jsx";
 import StageProfileCard from "./StageProfileCard.jsx";
@@ -249,7 +250,7 @@ function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disable
             {blocked ? (
               <span className="text-3xs text-cz-3 basis-full sm:basis-auto ps-[26px] sm:ps-0 sm:ms-auto">{t(blocked)}</span>
             ) : step === DEFAULT_EFFORT && (
-              <span className="text-3xs uppercase tracking-wider text-cz-3 sm:ms-auto whitespace-nowrap">
+              <span className={`text-3xs uppercase tracking-wider text-cz-3 sm:ms-auto whitespace-nowrap ${SENTENCE_CASE}`}>
                 {t("intention.roleDefaultTag")}
               </span>
             )}
@@ -279,7 +280,7 @@ function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, scopeCho
       </div>
       {scopeChoice && (
         <div className="px-3.5 py-2.5 border-b border-cz-border">
-          <div className="text-3xs uppercase tracking-wider text-cz-3 mb-1.5">{t("racePage.tactics.roleScopeLabel")}</div>
+          <div className={`text-3xs uppercase tracking-wider text-cz-3 mb-1.5 ${SENTENCE_CASE}`}>{t("racePage.tactics.roleScopeLabel")}</div>
           <div role="radiogroup" aria-label={t("racePage.tactics.roleScopeLabel")} className="grid grid-cols-2 rounded-cz border border-cz-border overflow-hidden">
             {[
               ["rest", t("racePage.tactics.roleScopeRest", { number: stageNumber })],
@@ -352,7 +353,7 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
       aria-label={cost ? `${ariaLabel}, ${t(costWordKey(cost))}` : ariaLabel}
       onClick={onClick}
       className={`inline-flex items-center gap-1 rounded-cz border px-2 py-1 text-3xs font-medium uppercase tracking-wide transition-colors shrink-0 disabled:opacity-60 disabled:pointer-events-none
-        ${active ? "border-cz-accent bg-cz-accent/10 text-cz-accent-t" : "border-cz-accent/40 text-cz-accent-t bg-transparent hover:bg-cz-accent/5"}`}
+        ${active ? "border-cz-accent bg-cz-accent/10 text-cz-accent-t" : "border-cz-accent/40 text-cz-accent-t bg-transparent hover:bg-cz-accent/5"} ${SENTENCE_CASE}`}
     >
       {/* Fluebenets plads reserveres altid: uden det skifter pillens BREDDE naar
           den slaas til, og hele knap-kolonnen hopper sidelaens. */}
@@ -1031,7 +1032,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       <>
         <div className="text-cz-1 text-xs">{t(`tacticsOrders.roleLabel.${roleKey(role)}`)}</div>
         {/* #6095: med etape-valget kan rollen afvige pr. etape; "hele løbet" ville lyve. */}
-        {!scopeChoice && <div className="text-3xs uppercase tracking-wider text-cz-3 mt-0.5">{roleScope}</div>}
+        {!scopeChoice && <div className={`text-3xs uppercase tracking-wider text-cz-3 mt-0.5 ${SENTENCE_CASE}`}>{roleScope}</div>}
       </>
     );
     // #8298: v6c-tabellen paa computer: rolle, "hele loebet" og Skift paa EEN linje (raekken ~44 px, som wireframet).
@@ -1039,7 +1040,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       return (
         <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
           <span className="text-cz-1 text-xs">{t(`tacticsOrders.roleLabel.${roleKey(role)}`)}</span>
-          {!scopeChoice && <span className="text-3xs uppercase tracking-wider text-cz-3">{roleScope}</span>}
+          {!scopeChoice && <span className={`text-3xs uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`}>{roleScope}</span>}
           {canEdit && (
             <button
               type="button"
@@ -1196,7 +1197,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     return (
       <span className="flex flex-wrap items-center gap-2">
         {conflict && (
-          <span data-testid="opposite-orders-pick-one" className="text-3xs font-medium uppercase tracking-wide text-cz-warning">
+          <span data-testid="opposite-orders-pick-one" className={`text-3xs font-medium uppercase tracking-wide text-cz-warning ${SENTENCE_CASE}`}>
             {t("tacticsOrders.pickOne")}
           </span>
         )}
@@ -1751,11 +1752,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       {showOrders && roadOrdersAvailable(stageProfileType) && (
       <div className="px-4 py-3 border-b border-cz-border grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <p className="text-3xs uppercase tracking-wide text-cz-3">{t("tacticsOrders.planLabel")}</p>
+          <p className={`text-3xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{t("tacticsOrders.planLabel")}</p>
           <p className="text-xs text-cz-1 mt-0.5 leading-snug">{t(plan.key, plan.params)}</p>
         </div>
         <div>
-          <p className="text-3xs uppercase tracking-wide text-cz-3 mb-1">
+          <p className={`text-3xs uppercase tracking-wide text-cz-3 mb-1 ${SENTENCE_CASE}`}>
             {t(ordersGc ? "tacticsOrders.ordersGc.stanceLabel" : "tacticsOrders.breakawayLabel")}
           </p>
           <div data-testid="breakaway-stance" role="group" aria-label={t("tacticsOrders.breakawayAria")} className={`flex rounded-cz border border-cz-border overflow-hidden ${ordersGc ? "w-full" : "w-fit"}`}>
@@ -1782,7 +1783,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           )}
         </div>
         <div>
-          <p className="text-3xs uppercase tracking-wide text-cz-3">{t("tacticsOrders.leadout")}</p>
+          <p className={`text-3xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{t("tacticsOrders.leadout")}</p>
           <p className="text-xs text-cz-1 mt-0.5 leading-snug">
             {teamHasSprintCaptain
               ? t("racePage.tactics.sprintTrainRiders", { count: leadoutCount, name: sprintCaptain?.name || "—" })
@@ -1809,20 +1810,20 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         <table data-sortable className="w-full text-sm">
           <thead>
             <tr className="border-b border-cz-border">
-              <th className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3">{t("intention.colRider")}</th>
-              <th className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3">{t("intention.colRole")}</th>
+              <th className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{t("intention.colRider")}</th>
+              <th className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{t("intention.colRole")}</th>
               <SortableTh
                 sortKey="routeMatch"
                 sort={routeSortDir ? "routeMatch" : null}
                 sortDir={routeSortDir}
                 onSort={toggleRouteSort}
                 title={t("racePage.tactics.sortRouteMatch")}
-                className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide whitespace-nowrap"
+                className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide whitespace-nowrap ${SENTENCE_CASE}`}
               >
                 {routeMatchColumn}
               </SortableTh>
-              <th className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3">{intentionColumn}</th>
-              {showOrders && <th className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3">{ordersColumn}</th>}
+              <th className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{intentionColumn}</th>
+              {showOrders && <th className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{ordersColumn}</th>}
             </tr>
           </thead>
           <tbody>
@@ -1890,7 +1891,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                     korte ord raekker: etapen staar allerede i vaelgeren og i
                     profil-raekken lige ovenfor. */}
                 <span className="flex items-baseline gap-1.5 whitespace-nowrap shrink-0">
-                  <span className="text-3xs uppercase tracking-wider text-cz-3">{t("selection.routeMatch")}</span>
+                  <span className={`text-3xs uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`}>{t("selection.routeMatch")}</span>
                   {renderRouteMatchCell(rider, { numberOnly: true })}
                 </span>
               </div>

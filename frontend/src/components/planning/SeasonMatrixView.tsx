@@ -34,6 +34,9 @@ import PlannerSquadBase from "../planner/PlannerSquad.jsx";
 import PlannerStatusLineBase from "../planner/PlannerStatusLine.jsx";
 import PlannerAssistantCardBase from "../planner/PlannerAssistantCard.jsx";
 import { formatShortDate } from "./planningUi.tsx";
+import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
+import type { RiderDetail } from "../../lib/planningWorkbenchData.ts";
+import { RiderLink } from "../race/stagePageV2/ui.ts";
 import {
   SEASON_LENSES,
   buildRouteMatchGrid,
@@ -111,14 +114,22 @@ export default function SeasonMatrixView({
   onOpenRace,
   onDirtyChange,
   needSquadCount,
+  riderDetails,
 }: {
   onOpenRace?: (raceId: string) => void;
   /** #8811: matrixens ugemte kladde meldes til siden, saa et skift af visning kan spoerge foerst. */
   onDirtyChange?: (dirty: boolean) => void;
   /** #8848: sidehovedets "X loeb mangler en trup", saa linjen under matrixen siger det samme. */
   needSquadCount?: number;
+  /** Skadesdato pr. rytter, saa en skadet rytters celle siger, hvornaar han er rask igen. */
+  riderDetails?: Map<string, RiderDetail>;
 }) {
   const { t } = useTranslation(["races", "planner", "common"]);
+  const { t: tRider, i18n } = useTranslation("rider");
+  const injuryNote = (riderId: string) => {
+    const fitAgain = injuryFitAgainDate(riderDetails?.get(riderId)?.injuredUntil);
+    return fitAgain ? tRider("condition.fitAgain", { date: formatShortDate(fitAgain, i18n.language, false) }) : null;
+  };
   const [lens, setLens] = useState<SeasonLens>(() => readStoredLens(safeLocalStorage()));
   const [problemsOnly, setProblemsOnly] = useState(false);
   // null = den aktive saeson (backend-default), ellers et eksplicit valg fra saesonvaelgeren.
@@ -208,6 +219,7 @@ export default function SeasonMatrixView({
           onDirtyChange={setMatrixDirty}
           onData={onData}
           needSquadCount={seasonChoice == null ? needSquadCount : undefined}
+          injuryNote={injuryNote}
         />
       </div>
 
@@ -290,7 +302,7 @@ export function RouteMatchLens({ snapshot, onOpenRace }: { snapshot: MatrixSnaps
           {grid.rows.map(({ rider, cells }) => (
             <tr key={rider.id} className="group">
               <td className="sticky left-0 z-sticky border-b border-r border-cz-border bg-cz-card px-3 py-1.5 text-left group-hover:bg-cz-subtle">
-                <span className="block truncate text-xs font-medium text-cz-1">{rider.name}</span>
+                <RiderLink id={rider.id} className="block truncate text-xs font-medium text-cz-1 hover:text-cz-accent-t hover:underline">{rider.name}</RiderLink>
               </td>
               {cells.map((cell, col) => {
                 const race = grid.races[col];
