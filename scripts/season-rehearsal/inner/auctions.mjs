@@ -209,9 +209,14 @@ export const PAYMENTS = `SELECT count(*) FROM (SELECT ${SOLD} AS sold, o.team_id
 const NO_ROOM = ['squad_full', 'club_roster_full', 'academy_full', 'seller_squad_floor'];
 export const LOST_LEADS = `SELECT count(*) FROM rehearsal.auctions_before b LEFT JOIN auctions a ON a.id = b.id
   WHERE b.current_bidder_id IS NOT NULL AND a.status IS DISTINCT FROM 'completed' AND b.id <> ALL($1::uuid[])`;
+// Settling moves the riders on auction and nobody else: a rider with an old contract who was not on auction keeps his team.
+export const BYSTANDERS = `SELECT count(*) FROM rehearsal.riders_at_opening o LEFT JOIN riders r ON r.id = o.id
+  WHERE (r.team_id IS DISTINCT FROM o.team_id OR r.pending_team_id IS DISTINCT FROM o.pending_team_id OR r.contract_end_season IS DISTINCT FROM o.contract_end_season)
+    AND NOT EXISTS (SELECT 1 FROM rehearsal.auctions_before b WHERE b.rider_id = o.id)`;
 const SEEDED = 'rehearsal.auctions_before b JOIN auctions a ON a.id = b.id JOIN riders r ON r.id = a.rider_id JOIN rehearsal.riders_before o ON o.id = r.id';
 
 export async function settle(db, supabase) {
+  await db.query('CREATE TABLE rehearsal.riders_at_opening AS SELECT id, team_id, pending_team_id, contract_end_season FROM riders');
   const [{ moved }] = await db.query(`SELECT (max(a.calculated_end) FILTER (WHERE a.calculated_end > b.calculated_end))::text AS moved FROM auctions a JOIN rehearsal.auctions_before b ON b.id = a.id`);
   const results = [...(moved ? await settleAt(supabase, Date.parse(moved) + 1000) : []), ...await settleAt(supabase, ALL_CLOSED)];
   result('B11', results.filter(({ ok }) => !ok).length + await db.count(`SELECT count(*) FROM ${SEEDED} WHERE a.status IN ${OPEN}
@@ -225,8 +230,10 @@ export async function settle(db, supabase) {
   for (const check of ['D01', 'K06', 'K07']) result(check, await db.count(CONTROLS[check]));
   const outcome = async () => `${await auctionsNow(db)}${await db.count('SELECT count(*) FROM finance_transactions')}|${await db.count('SELECT sum(balance) FROM teams')}`;
   const once = await outcome();
-  const again = await settleAt(supabase, ALL_CLOSED);
+  // Late enough for the job that runs every ten minutes, also when nothing has closed.
+  const again = await settleAt(supabase, Date.parse(ALL_CLOSED) + 11 * 60_000);
   result('B14', again.length + (await outcome() === once ? 0 : 1));
+  result('B15', await db.count(BYSTANDERS));
 }
 
 if (process.argv[1]?.endsWith('auctions.mjs')) {

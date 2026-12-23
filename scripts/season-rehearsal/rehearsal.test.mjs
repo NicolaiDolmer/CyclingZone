@@ -230,7 +230,7 @@ test('every number the case scripts report gets through, and time only where tim
   const inner = path.join(HERE, 'inner');
   const numbers = new Set(readdirSync(inner).filter((name) => name.endsWith('.mjs') && name !== 'p0.mjs')
     .flatMap((name) => [...readFileSync(path.join(inner, name), 'utf8').replace(/\/\/ .*$|\/\*[^]*?\*\//gm, '').matchAll(/['"\s]([A-Z]\d\d)\b(?=['":])/g)].map(([, check]) => check)));
-  for (const check of ['A01', 'B14', 'H02', 'J01', 'J04', 'J09', 'J15', 'J17', 'K22', 'M30', 'M35', 'T11', 'T14']) assert.ok(numbers.has(check), check);
+  for (const check of ['A01', 'B15', 'H02', 'J01', 'J04', 'J09', 'J15', 'J17', 'K22', 'M30', 'M35', 'T11', 'T14']) assert.ok(numbers.has(check), check);
   for (const check of numbers) {
     const { shown, rejected } = readResults([JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 7 })]);
     assert.equal(rejected, 0, check);
