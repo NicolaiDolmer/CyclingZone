@@ -18,7 +18,7 @@ import { generateRaceStageProfiles, balanceFinaleQuotas } from "../lib/raceStage
 import { resolveTargetStructure } from "../lib/calendarTargetStructure.js";
 import { computeCompositionStats } from "../lib/calendarCompositionTargets.js";
 import {
-  evaluateSeasonCalendarWriteGate, RACE_DEPENDENCY_TABLES, dependencyKey,
+  evaluateCalendarReplacementGate, evaluateSeasonCalendarWriteGate, RACE_DEPENDENCY_TABLES, dependencyKey,
 } from "../lib/seasonCalendarGate.js";
 import { benchmarkGapIntervals, loadS5Benchmark, MOTOR_REQUIRED_WINNERS } from "../lib/s5BenchmarkGate.js";
 
@@ -492,6 +492,31 @@ test("#5644 runSquadCalendar --apply --replace-existing: sletter kun truppens l�
     rmSync(dir, { recursive: true, force: true });
   }
 }));
+
+// #9164: tre nyere tabeller slettes med loebet (ON DELETE CASCADE). Én raekke skal stoppe genoptagelsen.
+for (const key of ["user_spoiler_races_7859.race_id", "race_tactics_stage_state.race_id", "race_stage_engine_inputs.race_id"]) {
+  for (const [how, options] of /** @type {const} */ ([["én række", { countOverrides: { [key]: 1 } }], ["en fejlet tælling", { failCountFor: key }]])) {
+    test(`#9164 --apply --replace-existing: ${how} i ${key} stopper uden en eneste skrivning`, () => withExitCode(async () => {
+      const supabase = fakeSupabase({ ...options, countOverrides: { "races.season_id": 500, ...options.countOverrides } });
+      const existingRaces = [{ id: "u1" }, { id: "u2" }];
+      const dependentCounts = await countRaceDependencies({ supabase, raceIds: existingRaces.map((r) => r.id) });
+      const replacement = evaluateCalendarReplacementGate({ existingRaceCount: existingRaces.length, dependentCounts });
+      const errors = [];
+      const result = await runSquadCalendar({
+        supabase, squad: "u23", seasonId: "season-7", seasonNumber: 7, seasonRow: { status: "upcoming" },
+        writeGate: { allowed: true, code: "upcoming" }, replacement, existingRaces, apply: true, replaceExisting: true,
+        snapshotDir: join(tmpdir(), "cz-9164-maa-ikke-oprettes"), firstDay: "2026-12-28", window: { derived: false }, plan: squadPlan(),
+        materialize: async () => { throw new Error("kalenderen maa ikke skrives"); },
+        materializeArgs: {}, log: () => {}, logError: (line) => errors.push(line),
+      });
+      assert.equal(result.applied, false);
+      assert.equal(process.exitCode, 1);
+      assert.deepEqual(supabase.writes, []);
+      assert.match(errors.join("\n"), /erstatning nægtet\. Intet slettet/);
+      assert.deepEqual(replacement.blocking.map((b) => b.split(":")[0]), [key]);
+    }));
+  }
+}
 
 // #5802: toerkoerslen udskriver GT'ernes startraekkefoelge med navne og datoer.
 test("#5802: formatGrandTourOrder viser GT'erne i start-rækkefølge med dato og gate-dom pr. division", () => {

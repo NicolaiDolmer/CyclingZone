@@ -38,6 +38,8 @@
 // ({ data: null, error }), og kald-stedet KASTER i stedet for at gaette. Kun
 // profil-opslaget er best-effort (fallback 'rolling' hos kalderen).
 
+import { trainingDateBounds } from "./trainingDateReadiness.js"; // #9704
+
 /**
  * Ren sammenkobling, ingen I/O. Eksporteret saa den kan testes uden mock-client.
  *
@@ -101,6 +103,27 @@ async function loadTeamSeasonRaceIds({ supabase, teamId, seasonId }) {
 }
 
 /**
+ * #9704: the season's races with a stage on this race day of this date, in every pool. After a
+ * season cutover the team may stand in another division than the one it raced in on the date, so
+ * its divisions cannot find the races; the riders' own results pick the right ones out.
+ * Same answer shape as loadTeamSeasonRaceIds.
+ */
+async function loadSeasonRaceIdsOnDate({ supabase, seasonId, gameDay, raceDate }) {
+  const { start, end } = trainingDateBounds(raceDate);
+  // pagination-safe: one race day of one date, a race or two per pool, far below 1000 rows.
+  const { data: stages, error: stagesError } = await supabase
+    .from("race_stage_schedule").select("race_id").eq("game_day", Number(gameDay))
+    .gte("scheduled_at", start.toISOString()).lt("scheduled_at", end.toISOString());
+  if (stagesError) return { raceIds: null, error: stagesError };
+  const onDate = [...new Set((stages ?? []).map((row) => row.race_id))];
+  if (!onDate.length) return { raceIds: [], error: null };
+  const { data: races, error } = await supabase
+    .from("races").select("id, race_type").eq("season_id", seasonId).in("id", onDate); // pagination-safe: as above
+  if (error) return { raceIds: null, error };
+  return { raceIds: races.map((race) => race.id), singleRaceIds: new Set(races.filter((race) => race.race_type === "single").map((race) => race.id)), error: null };
+}
+
+/**
  * Slaa op hvilken etape hver af holdets ryttere koerte paa loebsdagen.
  *
  * @param {object} args
@@ -111,6 +134,8 @@ async function loadTeamSeasonRaceIds({ supabase, teamId, seasonId }) {
  * @param {string[]} args.riderIds holdets ryttere (typisk < 30)
  * @param {boolean} [args.withProfiles=true]  hent profil-typen (kun noedvendig naar
  *   udviklingen er taendt; uden den bruges maengden kun til "koerte" vs. "hvilede")
+ * @param {string|null} [args.raceDate]  #9704: find the races by this date instead of by the
+ *   team's current divisions (loadSeasonRaceIdsOnDate). null = as always.
  * @returns {Promise<{
  *   data: Map<string, {raceId: string, stageNumber: number, profileType: string|null}>|null,
  *   error: unknown,
@@ -120,7 +145,7 @@ async function loadTeamSeasonRaceIds({ supabase, teamId, seasonId }) {
  *   `profileError` sat ⇒ etaperne er kendte, men profilerne er det ikke (fallback).
  */
 export async function loadRaceDayStagesByRider({
-  supabase, teamId, seasonId, gameDay, riderIds, withProfiles = true,
+  supabase, teamId, seasonId, gameDay, riderIds, withProfiles = true, raceDate = null,
 }) {
   const empty = () => ({ data: new Map(), error: null, profileError: null });
   if (!supabase?.from) return { data: null, error: new Error("supabase client required"), profileError: null };
@@ -134,7 +159,9 @@ export async function loadRaceDayStagesByRider({
   if (!riderIds?.length) return empty();
 
   try {
-    const { raceIds, singleRaceIds = new Set(), error: raceIdsError } = await loadTeamSeasonRaceIds({ supabase, teamId, seasonId });
+    const { raceIds, singleRaceIds = new Set(), error: raceIdsError } = raceDate
+      ? await loadSeasonRaceIdsOnDate({ supabase, seasonId, gameDay, raceDate })
+      : await loadTeamSeasonRaceIds({ supabase, teamId, seasonId });
     if (raceIdsError) return { data: null, error: raceIdsError, profileError: null };
     if (!raceIds.length) return empty();
 

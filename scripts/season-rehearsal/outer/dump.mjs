@@ -19,10 +19,14 @@ export const TABLES_WITHOUT_ROWS = Object.freeze([
   'email_events', 'email_log', 'private_config_history',
   '*backup*', // old copies of any table, with what was in it then
 ]);
+// Functions in public, and triggers on its tables, use these. Without them the change of season
+// stops halfway in the copy. They come empty: their rows are players' ideas and votes, and old copies.
+export const HELPER_SCHEMAS = Object.freeze(['cyclingzone_internal', 'community_ideas', 'roadmap_contrib', 'ops_monitor']);
 
 export function dumpArguments() {
-  return ['--schema=public', '--format=custom', '--compress=zstd:3', '--lock-wait-timeout=10s', '--no-password',
-    ...TABLES_WITHOUT_ROWS.map((table) => `--exclude-table-data=public.${table}`), '--file=/dump/copy.dump'];
+  return ['--schema=public', ...HELPER_SCHEMAS.map((schema) => `--schema=${schema}`), '--format=custom', '--compress=zstd:3', '--lock-wait-timeout=10s', '--no-password',
+    ...TABLES_WITHOUT_ROWS.map((table) => `--exclude-table-data=public.${table}`),
+    ...HELPER_SCHEMAS.map((schema) => `--exclude-table-data=${schema}.*`), '--file=/dump/copy.dump'];
 }
 
 export function dockerArguments({ image, directory, names, user }) {
