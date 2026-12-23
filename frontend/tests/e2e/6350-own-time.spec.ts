@@ -221,6 +221,24 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   await expect(behind).toHaveCount(1);
 });
 
+test("#6350: a tap shows the message's own time, also when the front's clock at that place is a little later", async ({ page }) => {
+  // Loggen skriver indhentningen kl. 1:44:57, men fronten passerer først km 70 kl. 1:45:00. Imens bliver Sorel sat af North.
+  const caught: Event[] = [
+    { km: 70, type: "breakaway_caught", params: { group_id: "breakaway-0", rider_ids: ["r0", "r1"], chase_group_id: "peloton-0", exact_km: 70, exact_time: 6297 } },
+    { km: 70, type: "peloton_splits", params: { group_id: "gruppetto-1003", source_group_id: "gruppetto-1000", rider_ids: ["r4"], cause: "climb_deficit", gap_seconds: 5, exact_km: 69, exact_time: 6299 } },
+    { km: 70, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 70, exact_time: 6300 } },
+  ];
+  const { slider, film, rows, groups } = await openFilm(page, mistvale(twoPlaces(caught)));
+  const line = lineAt(rows, "km 70", "1:44:57");
+  await slider.fill("70");
+  await expect(film).toContainText("km 70 · 1:45:00");
+  await expect(groups.filter({ hasText: "North, Sorel" })).toHaveCount(0);
+  await line.click();
+  await expect(film).toContainText("km 70 · 1:44:57");
+  await expect(line).toHaveAttribute("aria-current", "step");
+  await expect(groups.filter({ hasText: "North, Sorel" })).toHaveCount(1);
+});
+
 test("#6350: a message without a time of its own follows the kilometre and shows no time", async ({ page }) => {
   const events = twoPlaces().map((e) => (e.type === "peloton_splits" && e.km === 60 ? { ...e, params: { ...e.params, exact_time: undefined } } : e));
   const { slider, rows, ring, groups } = await openFilm(page, mistvale(events));
