@@ -1,4 +1,6 @@
 {
+  "version": "7.693",
+  "date": "2026-12-23",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Potentialet flytter sig ikke længere med datoen",
         "body": "En rytters potentiale steg før gennem sæsonen og faldt igen, når en ny begyndte. Fra søndag den 27. december flytter datoen det ikke længere. Den søndag falder mange tal lidt en sidste gang. Rettelsen gør ikke dine ryttere dårligere. Vil du følge, hvordan en rytters træning går, så se på hans prognose."
       },
-      "refs": [8810]
+      "refs": [
+        8810
+      ]
     }
   ]
 }
