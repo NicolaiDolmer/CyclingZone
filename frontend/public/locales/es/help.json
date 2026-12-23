@@ -2452,7 +2452,7 @@
     },
     "attackStoryFaq": {
       "q": "¿Cómo cuenta la película de la carrera un ataque?",
-      "a": "La película de la carrera sigue un ataque mientras ocurre. Primero llega el ataque en sí, donde el registro de carrera muestra que el corredor se va. Una orden por sí sola no es un ataque: si el registro no muestra ningún movimiento, la película tampoco lo afirma. Si la carrera toma un control de tiempo mientras va delante, ves la diferencia con el grupo desde el que atacó, y después si crece o se reduce. Al final ves cómo terminó, donde ocurrió: le alcanzan, se queda, o sigue por delante en la cima o en la meta. En la meta la diferencia es la misma, al segundo, que en los resultados. Si el registro no muestra cómo terminó, la película no lo dice. Nada se cuenta antes de que haya pasado."
+      "a": "La película de la carrera sigue un ataque mientras ocurre. Primero llega el ataque en sí, donde el registro de carrera muestra que el corredor se va. Una orden por sí sola no es un ataque: si el registro no muestra ningún movimiento, la película tampoco lo afirma. Si la carrera toma un control de tiempo mientras va delante, ves la diferencia con el grupo desde el que atacó, y después si crece o se reduce. Al final ves cómo terminó, donde ocurrió: le alcanzan, se queda, o sigue por delante en la cima o en la meta. En la meta la diferencia es la misma, al segundo, que en los resultados. Si el registro no muestra cómo terminó, la película no lo dice."
     },
     "whyButtonFaq": {
       "q": "¿Qué indica el botón “¿Por qué?” junto a mis corredores?",
