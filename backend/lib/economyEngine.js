@@ -47,6 +47,7 @@ import { developRidersForSeason, loadRetiringRiderIds } from "./riderProgression
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { U25_ABILITY_KEYS } from "./boardGoals.js";
 import { isBoardProfileAbilitiesEnabled, boardIdentityRiderSelectFor } from "./boardProfileAbilities9545.js";
+import { readBoardProfileAbilitiesForSeasonEnd } from "./boardProfileAbilitiesSeasonEnd9545.ts";
 // #4148: bag flag, default OFF — se riderValuesBulkWriteFlag.js.
 import { isRiderValuesBulkWriteEnabled } from "./riderValuesBulkWriteFlag.js";
 import {
@@ -166,9 +167,10 @@ async function fetchAllRowsOrThrow(buildQuery, message) {
 
 /**
  * @param {any} supabaseClient
- * @param {{ now?: () => number }} [options] fast ur til flagopslaget (prøver, #9545)
+ * @param {{ now?: () => number, abilitiesOn?: boolean }} [options] `now`: fast ur til flagopslaget (prøver,
+ *   #9545). `abilitiesOn`: kontakten, når kalderen allerede har læst den (processSeasonEnd).
  */
-export async function loadHumanSeasonEndTeams(supabaseClient, { now } = {}) {
+export async function loadHumanSeasonEndTeams(supabaseClient, { now, abilitiesOn } = {}) {
   // #2951 (opfølgning på #2907/#2932): teams-filtret er på 156 menneskehold
   // 25/7 og vokser med hver signup — samme vækstdriver, langsommere end riders,
   // men samme bug-klasse hvis den passerer 1000 rækker. Pagineret via
@@ -199,7 +201,7 @@ export async function loadHumanSeasonEndTeams(supabaseClient, { now } = {}) {
   // fetchAllRows paginerer; .order("id") gør siderne stabile (supabasePagination.js).
   // #9545 · Tændt: evnerne joines under aliaset board_abilities (dækker U25-nøglerne),
   // så holdprofilen og U25-målet læser evnerne. Slukket: præcis samme select som før.
-  const boardAbilitiesOn = await isBoardProfileAbilitiesEnabled(supabaseClient, { now });
+  const boardAbilitiesOn = abilitiesOn ?? await isBoardProfileAbilitiesEnabled(supabaseClient, { now });
   const seasonEndRiderSelect = boardAbilitiesOn
     ? boardIdentityRiderSelectFor(true, { prefix: "team_id" })
     : `team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`;
@@ -1753,8 +1755,11 @@ export async function processSeasonEnd(seasonId, deps = {}) {
 
   // Load finance/board inputs before any writes, so relationship drift cannot
   // trigger division movement and then skip the finance loop.
-  const teams = await loadHumanSeasonEndTeams(supabaseClient);
   const overflowEnabled = await readSeasonOverflowFlag(supabaseClient);
+  // #9545: læses strengt og kun her; fejltypen lader admin-ruten frigive sit krav på sæsonen.
+  const abilitiesOn = await readBoardProfileAbilitiesForSeasonEnd(supabaseClient, deps)
+    .catch((/** @type {unknown} */ error) => { throw new SeasonOverflowPreflightError(error); });
+  const teams = await loadHumanSeasonEndTeams(supabaseClient, { abilitiesOn });
   const isMovementSkippedFn =
     deps.isSeasonEndDivisionMovementSkipped ?? isSeasonEndDivisionMovementSkipped;
   const skipForOverflow = overflowEnabled ? await isMovementSkippedFn(supabaseClient) : undefined;
@@ -1836,7 +1841,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
       // seasonId gør sweepen idempotent pr. sæson (se runParkingSweep): en
       // genkørsel af sæson-slut parkerer ikke hold hvis tilmelding er brugt.
       // #6773: et genindplaceret hold spiller næste sæson og får sit mandat for den.
-      const sweep = await sweepFn({ supabase: supabaseClient, seasonId, now: notificationNow, mandateSeasonNumber: currentSeasonNumber + 1 });
+      const sweep = await sweepFn({ supabase: supabaseClient, seasonId, now: notificationNow, mandateSeasonNumber: currentSeasonNumber + 1, abilitiesOn });
       if (deps.atomicCutover && sweep.signupsResetError) throw new Error(sweep.signupsResetError);
       if (sweep.alreadySwept) {
         console.log(`  🅿️  Parkering (#4592 del 2): allerede kørt for sæson ${seasonId} — springes over.`);
