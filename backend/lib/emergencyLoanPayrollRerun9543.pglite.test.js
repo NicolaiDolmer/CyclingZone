@@ -90,6 +90,8 @@ async function fixture(t, { previousLoan = true, previousUncovered = false, atCe
   }
 
   const rpcQueries = {
+    release_expired_rider_8875: (p) => ["SELECT release_expired_rider_8875($1, $2, $3) AS result",
+      [p.p_rider_id, p.p_team_id, p.p_season_number]],
     create_emergency_loan_atomic: (p) => [
       `SELECT CASE WHEN l.id IS NULL THEN NULL ELSE to_jsonb(l) END AS result
          FROM create_emergency_loan_atomic($1, $2, $3, $4, $5, $6) l`,
@@ -372,6 +374,10 @@ async function auctionWorld(t, { on = true, ...options } = {}) {
     ${on ? "INSERT INTO app_config VALUES ('auctions_cross_season_8875', '\"on\"');" : ""}`);
   await db.exec("CREATE ROLE anon");
   await db.exec(await sql("2026-07-11-repay-loan-interest-split-2326.sql"));
+  const release = (await sql("2026-12-23-8875-auctions-across-season-change.sql"))
+    .match(/CREATE OR REPLACE FUNCTION public\.release_expired_rider_8875\([\s\S]*?\n\$\$;/);
+  assert.ok(release, "frigivelsen findes i migrationen");
+  await db.exec(release[0]);
   const start = async (supabase = client()) => {
     await expireAndRenewContracts({ supabase, newSeasonNumber: 6, teamIds: [TEAM] });
     assert.equal((await releaseExpiredContractRiders({ supabase, seasonNumber: 5 })).failed, 0);
@@ -403,7 +409,8 @@ test("#8875 (6, 7): rytteren på auktion får ingen ny løn, holdet går i minus
   assert.deepEqual(await ledger(), booked, "en genkørsel bogfører intet");
 
   await db.exec("UPDATE seasons SET status = CASE WHEN number = 6 THEN 'active' ELSE 'completed' END; UPDATE auctions SET status = 'completed'");
-  await releaseExpiredAfterAuctions(client(), { closed: true });
+  const { released, failed } = await releaseExpiredAfterAuctions(client(), { closed: true });
+  assert.deepEqual({ released, failed }, { released: 1, failed: 0 });
   assert.deepEqual(await one("SELECT team_id, salary FROM riders WHERE id = $1", [ON_AUCTION]), { team_id: null, salary: null }, "usolgt: fri efter lukning");
   assert.deepEqual(await ledger(), booked, "uden løn for den nye sæson");
 });
