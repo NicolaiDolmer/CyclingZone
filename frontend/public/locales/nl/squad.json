@@ -166,13 +166,9 @@
       "junior": "Je hebt {count, plural, one {# junior} other {# junioren}} en je begint met 0 punten.",
       "u23": "Je hebt {count, plural, one {# U23-renner} other {# U23-renners}} en je begint met 0 punten."
     },
-    "firstRace": "Je eerste koers is {race} op {date}.",
+    "nextRace": "De volgende koers in je groep is {race} op {date}.",
     "underWay": "Er is een koers bezig in die groep, dus je doet mee zodra die klaar is.",
     "noRaces": "Er zijn dit seizoen geen koersen meer in je groep.",
-    "fit": {
-      "junior": "{count, plural, =0 {Geen van je junioren is} one {Maar # van je junioren is} other {Maar # van je junioren zijn}} fit voor je eerste koers. Je hebt er {required} nodig aan de start.",
-      "u23": "{count, plural, =0 {Geen van je U23-renners is} one {Maar # van je U23-renners is} other {Maar # van je U23-renners zijn}} fit voor je eerste koers. Je hebt er {required} nodig aan de start."
-    },
     "needs": {
       "junior": "Een team heeft {required} junioren nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}.",
       "u23": "Een team heeft {required} U23-renners nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}."
@@ -197,7 +193,7 @@
     },
     "races": {
       "next": "Volgende koersen",
-      "first": "Je eerste koers",
+      "after": "Volgende koers zodra je meedoet",
       "stages": "{count, plural, one {# etappe} other {# etappes}}"
     },
     "rivals": {

@@ -7,7 +7,7 @@ import type { YouthSquad } from "./youthSeasonGroups8931.ts";
 
 export interface SeatNotice {
   squad: YouthSquad; group: string;
-  /** Holdets første løb og dets danske kalenderdag (YYYY-MM-DD); null, når der ikke er flere løb i gruppen. */
+  /** Gruppens næste løb og dets danske kalenderdag (YYYY-MM-DD); null, når der ikke er flere løb i gruppen. */
   race: { name: string; date: string } | null;
 }
 
@@ -16,7 +16,7 @@ export function buildYouthSeatNotice({ squad, group, race }: SeatNotice) {
   return {
     type: "admin_notice",
     title: `You're in ${SQUAD_EN[squad]} group ${group}`,
-    message: race ? `Your first race is ${race.name} on ${shortRaceDate(race.date, "en")}.` : "There are no more races in your group this season.",
+    message: race ? `The next race in your group is ${race.name} on ${shortRaceDate(race.date, "en")}.` : "There are no more races in your group this season.",
     metadata: {
       youthSquad: squad,
       titleCode: `notif.youthSeat.title.${squad}`, titleParams: { group },

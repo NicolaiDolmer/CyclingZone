@@ -2463,10 +2463,11 @@ export function startCron() {
     { label: "market-value-level-correction-gate", shouldStop: isCronSchedulingStopped }
   );
 
+  // #8931: ventende "Deltag"-tilmeldinger får plads, når et computerhold er færdigt med sit løb. No-op bag slukket youth_join.
+  setInterval(trackedTick("youth-seat-queue", () => runYouthSeatQueue({ supabase, captureExceptionFn: sentryCapture })), 5 * 60 * 1000);
+
   // #7824: mestertitlerne for sæsonen efter den seneste afsluttede (flag-gated,
   // idempotent pr. sæson). Hver time, så titlerne kommer kort efter et sæsonskifte.
-  // #8931: ventende "Deltag"-tilmeldinger får plads, når et computerhold er færdigt med sit løb. No-op bag slukket youth_join.
-  setInterval(trackedTick("youth-seat-queue", () => runYouthSeatQueue({ supabase, now: new Date(), captureExceptionFn: sentryCapture })), 5 * 60 * 1000);
   setInterval(trackedTick("champion-titles", () => runChampionTitlesTick({ supabase, now: new Date() })), 60 * 60 * 1000);
 
   // Søndagens værdi-pipeline (#4419/#5842): præcis søndag kl. 14:00 dansk tid

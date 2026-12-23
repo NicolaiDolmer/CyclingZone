@@ -524,7 +524,7 @@ async function evictAiIfGroupIsFull({ supabase, squad, group }) {
 export async function assignYouthGroupsForNewTeam({ supabase, team, loadStartable = loadStartableYouthCountsForTeam, now = new Date() } = {}) {
   if (!team?.id) return { assigned: {} };
   // #8931: med "Deltag" tændt er der kun én vej til en ungdomsplads, så et hold aldrig springer køen over.
-  if (await isYouthJoinOpen(supabase)) return joinYouthGroupsForTeam({ supabase, team, now });
+  if (await isYouthJoinOpen(supabase, { engineWrite: true })) return joinYouthGroupsForTeam({ supabase, team, now });
   /** @type {Record<string, any>} */
   const assigned = {};
   /** @type {{ u23: number, junior: number } | null} */

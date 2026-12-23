@@ -36,8 +36,8 @@ test("samme tekst i indbakke og push på alle sprog, uden koder, rå datoer elle
 test("ordlyden på engelsk og dansk, og reserven er den engelske tekst", () => {
   const n = notice("junior", RACE), m = n.metadata;
   const say = (language: string) => [translate(m.titleCode, m.titleParams, { language }), translate(m.messageCode, m.messageParams, { language })];
-  assert.deepEqual(say("en"), ["You're in junior group B", "Your first race is L'Enfer du Nord on Fri 8 Jan."]);
-  assert.deepEqual(say("da"), ["Du er med i juniorgruppe B", "Dit første løb er L'Enfer du Nord fre. 8. jan."]);
+  assert.deepEqual(say("en"), ["You're in junior group B", "The next race in your group is L'Enfer du Nord on Fri 8 Jan."]);
+  assert.deepEqual(say("da"), ["Du er med i juniorgruppe B", "Næste løb i din gruppe er L'Enfer du Nord fre. 8. jan."]);
   assert.deepEqual([n.title, n.message], say("en"));
 });
 

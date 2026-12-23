@@ -67,7 +67,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
         {failed && <p role="alert" className="mt-3 text-[13px] text-cz-danger">{t(`join.failed.${failed}`)}</p>}
 
         {races.length > 0 && (
-          <SubList title={t(view.kind === "waiting" ? "join.races.first" : "join.races.next")}>
+          <SubList title={t(view.kind === "waiting" ? "join.races.after" : "join.races.next")}>
             {races.map((race) => <RaceRow key={race.id} race={race} />)}
           </SubList>
         )}

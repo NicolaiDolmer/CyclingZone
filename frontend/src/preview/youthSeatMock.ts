@@ -29,7 +29,7 @@ export function previewYouthSeat(squad: YouthSquad, state: SeatState, over: Part
   const races = RACES[squad];
   const startable = short ? 4 : squad === "junior" ? 7 : 9;
   return {
-    squad, required: 6, startable, startsNow: state !== "waiting", fit: placed ? startable : null,
+    squad, required: 6, startable, startsNow: state !== "waiting",
     status: short ? "short" : state === "in" ? "seated" : state === "training" ? "ready" : state,
     trainOnly: state === "training" || state === "training-short",
     joinedThisSeason: state === "in", hasRaced: false,

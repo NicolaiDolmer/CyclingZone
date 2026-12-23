@@ -15,8 +15,6 @@ export interface YouthSeat {
   trainOnly: boolean;
   /** Får holdet pladsen med det samme? Nej, når et løb er i gang i gruppen. */
   startsNow: boolean;
-  /** Raske på dagen for holdets første løb; null uden et kendt løb. */
-  fit: number | null;
   /** Egne ryttere på andre trupper og tilbud i akademiet, der kan hjælpe; kun når holdet mangler ryttere. */
   find: { junior: number; u23: number; senior: number; offers: number } | null;
   group: { id: number; name: string | null; letter: string | null; managers: number; computerTeams: number; rivals: { id: string; name: string }[] } | null;
@@ -54,7 +52,7 @@ interface ViewOptions {
   day: (iso: string, endsSentence: boolean) => string;
 }
 
-/** Løbene under teksten. Et ventende hold ser kun sit første; er et løb i gang, kendes det ikke endnu. */
+/** Løbene under teksten. Et ventende hold ser kun det næste, når det er med; er et løb i gang, kendes det ikke endnu. */
 export function listedRaces(seat: YouthSeat): SeatRace[] {
   if (seat.status === "ready" && !seat.startsNow) return [];
   return seat.status === "waiting" ? seat.nextRaces.slice(0, 1) : seat.nextRaces;
@@ -66,16 +64,14 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
   const { squad } = seat;
   const group = seat.group?.letter ?? seat.group?.name ?? "";
   const first = listedRaces(seat)[0];
-  const firstRace: Sentence[] = first ? [{ key: "join.firstRace", params: { race: first.name, date: day(first.startsAt, true) } }] : [];
-  const fit: Sentence[][] = first && seat.fit != null && seat.fit < seat.required
-    ? [[{ key: `join.fit.${squad}`, params: { count: seat.fit, required: seat.required } }]] : [];
+  const nextRace: Sentence[] = first ? [{ key: "join.nextRace", params: { race: first.name, date: day(first.startsAt, true) } }] : [];
 
   switch (seat.status) {
     case "seated":
       // Fanen er for det hold, der lige er kommet med. Efter første løb er siden som før.
       if (!seat.joinedThisSeason || seat.hasRaced || seat.trainOnly) return null;
       return { kind: "in", title: { key: "join.title.in", params: { group } }, action: first ? "pick" : null,
-        text: [first ? firstRace : [{ key: "join.noRaces" }], ...fit] };
+        text: [first ? nextRace : [{ key: "join.noRaces" }]] };
     case "short":
       return { kind: "short", title: { key: "join.title.short", params: { count: seat.required - seat.startable } }, action: null,
         text: [[{ key: `join.needs.${squad}`, params: { count: seat.startable, required: seat.required } }],
@@ -83,23 +79,23 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
     case "waiting": {
       const { raceName, until } = seat.wait ?? {};
       return { kind: "waiting", title: { key: "join.title.waiting", params: { group } }, action: "withdraw",
-        text: [[raceName && until ? { key: "join.waiting.race", params: { race: raceName, date: day(until, false) } } : { key: "join.waiting.unknown" }], ...fit] };
+        text: [[raceName && until ? { key: "join.waiting.race", params: { race: raceName, date: day(until, false) } } : { key: "join.waiting.unknown" }]] };
     }
     case "full":
       return { kind: "full", title: { key: "join.title.full" }, action: null, text: [[{ key: "join.full" }]] };
     default: {
-      const start = seat.startsNow ? firstRace : [{ key: "join.underWay" }];
+      const start = seat.startsNow ? nextRace : [{ key: "join.underWay" }];
       const switches = [{ key: "join.switch" }, ...start];
       if (withdrawn) {
         return { kind: "withdrawn", title: { key: "join.title.withdrawn" }, action: "join",
-          text: [[{ key: "join.withdrawn" }], ...(seat.trainOnly ? [switches] : []), ...fit] };
+          text: [[{ key: "join.withdrawn" }], ...(seat.trainOnly ? [switches] : [])] };
       }
       if (seat.trainOnly) {
         return { kind: "training", title: { key: `join.title.training.${squad}` }, action: "join",
-          text: [[{ key: "join.trainingPlace", params: { group } }], switches, ...fit] };
+          text: [[{ key: "join.trainingPlace", params: { group } }], switches] };
       }
       return { kind: "ready", title: { key: "join.title.ready", params: { group } }, action: "join",
-        text: [[{ key: `join.have.${squad}`, params: { count: seat.startable } }, ...start], ...fit] };
+        text: [[{ key: `join.have.${squad}`, params: { count: seat.startable } }, ...start]] };
     }
   }
 }

@@ -1,12 +1,14 @@
 -- #8931 "Deltag": et managerhold uden ungdomsplads tilmelder sig og får en plads fra et computerhold.
 --
--- ADDITIV: én ny tabel og otte nye funktioner. Migrationen flytter ingen hold og kalder ingen funktioner.
+-- ADDITIV: én ny tabel og ni nye funktioner. Migrationen flytter ingen hold og kalder ingen funktioner.
 -- Kontakten youth_join (slukket) kommer i 2026-12-24-8931-youth-join-flag.sql; mangler den, er alt slukket.
 -- Kræver lock_youth_seats fra 2026-12-23-8931-youth-season-groups.sql.
 --
 -- Reglerne (ejer 21/12, 22/12 og 23/12): junior og U23 hver for sig. Mindst 6 ryttere, der må køre truppens
 -- løb, for at tilmelde sig; skadede tæller med. Salg bagefter ophæver ikke tilmeldingen. Et løb, der er i gang, afbrydes aldrig: tilmeldingen
 -- venter, og pladsen gives ved første sikre tidspunkt. Managerhold flyttes aldrig.
+-- Mens sæsonens grupper lægges om (youth_season_runs planned/riders), gives der ingen pladser: ellers
+-- passer grupperne ikke med ejerens godkendte plan, og omlægningen stopper.
 --
 -- Låserækkefølge i alle funktioner, der skriver:
 --   lock_youth_seats -> managerens holdlås og hold-række -> gruppen -> ét computerhold ad gangen.
@@ -76,6 +78,13 @@ RETURNS timestamptz LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS
    WHERE EXISTS (SELECT 1 FROM public.race_entries e WHERE e.race_id = w.race_id AND e.team_id = p_team_id);
 $$;
 
+-- Er omlægningen af sæsonens grupper planlagt, men ikke lavet færdig?
+CREATE OR REPLACE FUNCTION public.youth_groups_changing(p_season_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM public.youth_season_runs y WHERE y.season_id = p_season_id AND y.status IN ('planned', 'riders'));
+$$;
+
+-- Kun grupper med løb i den aktive sæson: et hold må aldrig få plads et sted, hvor der intet køres.
 -- Gruppen, et nyt hold skal i: først en, der kan give pladsen nu, så den, der først bliver fri,
 -- så den med flest computerhold. NULL = alle pladser er taget. Bruges også til at vise gruppen.
 CREATE OR REPLACE FUNCTION public.pick_youth_group(p_squad text, p_now timestamptz, p_group_size integer)
@@ -99,6 +108,8 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
              WHERE q.status = 'waiting' AND q.squad = p_squad AND q.league_division_id = d.id) AS waiting
       FROM public.league_divisions d
      WHERE d.squad = p_squad AND d.retired_at IS NULL
+       AND EXISTS (SELECT 1 FROM public.races r JOIN public.seasons s ON s.id = r.season_id
+                    WHERE r.league_division_id = d.id AND r.squad = p_squad AND s.status = 'active')
   ), usable AS (
     SELECT p.*, p.waiting = 0 AND p.free + p.ready > 0 AS now_open FROM pools p WHERE p.free + p.ai > p.waiting
   )
@@ -175,6 +186,11 @@ BEGIN
   IF v_reason IS NOT NULL THEN
     UPDATE public.youth_seat_requests SET status = 'closed', resolved_at = p_now, closed_reason = v_reason WHERE id = v_req.id;
     RETURN pg_catalog.jsonb_build_object('status', 'closed', 'reason', v_reason);
+  END IF;
+
+  -- Køen står stille, mens grupperne lægges om. Tilmeldingen beholder sin plads i den.
+  IF public.youth_groups_changing(v_req.season_id) THEN
+    RETURN pg_catalog.jsonb_build_object('status', 'waiting', 'groupId', v_req.league_division_id);
   END IF;
 
   -- Den, der har ventet længst i gruppen, er først.
@@ -259,6 +275,8 @@ BEGIN
   v_seat := CASE p_squad WHEN 'u23' THEN v_team.u23_league_division_id ELSE v_team.junior_league_division_id END;
   IF v_seat IS NOT NULL THEN RETURN pg_catalog.jsonb_build_object('status', 'accepted', 'groupId', v_seat, 'already', true); END IF;
 
+  IF public.youth_groups_changing(v_season) THEN RETURN pg_catalog.jsonb_build_object('status', 'closed', 'reason', 'groups_changing'); END IF;
+
   -- Rigtig trup og alder, ikke på vej væk. Skadede tæller med (ejer 23/12), som når sæsonens pladser lægges.
   SELECT count(*) INTO v_ready FROM public.riders r
    WHERE r.team_id = p_team_id AND r.squad = p_squad AND r.is_retired IS NOT TRUE AND r.pending_team_id IS NULL
@@ -307,6 +325,7 @@ $$;
 
 REVOKE ALL ON FUNCTION public.youth_seat_blocked_until(uuid, text, timestamptz) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.youth_races_under_way(text, timestamptz) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.youth_groups_changing(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.youth_seat_wait(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.pick_youth_group(text, timestamptz, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.take_youth_seat(uuid, timestamptz, integer, uuid[]) FROM PUBLIC, anon, authenticated;
@@ -315,6 +334,7 @@ REVOKE ALL ON FUNCTION public.settle_youth_seat(uuid, timestamptz, integer, uuid
 REVOKE ALL ON FUNCTION public.withdraw_youth_seat(uuid, text, timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.youth_seat_blocked_until(uuid, text, timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.youth_races_under_way(text, timestamptz) TO service_role;
+GRANT EXECUTE ON FUNCTION public.youth_groups_changing(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.youth_seat_wait(uuid, timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.pick_youth_group(text, timestamptz, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.take_youth_seat(uuid, timestamptz, integer, uuid[]) TO service_role;

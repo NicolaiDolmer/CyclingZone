@@ -166,13 +166,9 @@
       "junior": "You have {count, plural, one {# junior} other {# juniors}}, and you start on 0 points.",
       "u23": "You have {count, plural, one {# U23 rider} other {# U23 riders}}, and you start on 0 points."
     },
-    "firstRace": "Your first race is {race} on {date}.",
+    "nextRace": "The next race in your group is {race} on {date}.",
     "underWay": "A race is under way in that group, so you join when it finishes.",
     "noRaces": "There are no more races in your group this season.",
-    "fit": {
-      "junior": "{count, plural, =0 {None of your juniors are} one {Only # of your juniors is} other {Only # of your juniors are}} fit for your first race. You need {required} at the start.",
-      "u23": "{count, plural, =0 {None of your U23 riders are} one {Only # of your U23 riders is} other {Only # of your U23 riders are}} fit for your first race. You need {required} at the start."
-    },
     "needs": {
       "junior": "A team needs {required} juniors, and injured riders count too. You have {count}.",
       "u23": "A team needs {required} U23 riders, and injured riders count too. You have {count}."
@@ -197,7 +193,7 @@
     },
     "races": {
       "next": "Next races",
-      "first": "Your first race",
+      "after": "Next race once you're in",
       "stages": "{count, plural, one {# stage} other {# stages}}"
     },
     "rivals": {

@@ -166,13 +166,9 @@
       "junior": "Tienes {count, plural, one {# júnior} other {# júniors}} y empiezas con 0 puntos.",
       "u23": "Tienes {count, plural, one {# ciclista sub-23} other {# ciclistas sub-23}} y empiezas con 0 puntos."
     },
-    "firstRace": "Tu primera carrera es {race}, {date}.",
+    "nextRace": "La próxima carrera de tu grupo es {race}, {date}.",
     "underWay": "Hay una carrera en curso en ese grupo, así que entras cuando termine.",
     "noRaces": "No quedan más carreras en tu grupo esta temporada.",
-    "fit": {
-      "junior": "{count, plural, =0 {Ninguno de tus júniors está disponible} one {Solo # de tus júniors está disponible} other {Solo # de tus júniors están disponibles}} para tu primera carrera. Necesitas {required} en la salida.",
-      "u23": "{count, plural, =0 {Ninguno de tus ciclistas sub-23 está disponible} one {Solo # de tus ciclistas sub-23 está disponible} other {Solo # de tus ciclistas sub-23 están disponibles}} para tu primera carrera. Necesitas {required} en la salida."
-    },
     "needs": {
       "junior": "Un equipo necesita {required} júniors, y los lesionados también cuentan. Tienes {count}.",
       "u23": "Un equipo necesita {required} ciclistas sub-23, y los lesionados también cuentan. Tienes {count}."
@@ -197,7 +193,7 @@
     },
     "races": {
       "next": "Próximas carreras",
-      "first": "Tu primera carrera",
+      "after": "Próxima carrera cuando estés dentro",
       "stages": "{count, plural, one {# etapa} other {# etapas}}"
     },
     "rivals": {

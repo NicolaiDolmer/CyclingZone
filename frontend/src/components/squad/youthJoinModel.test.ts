@@ -8,7 +8,7 @@ const RACES = [
   { id: "r2", name: "Giro della Penisola", stages: 4, startsAt: "2027-01-02T14:20:00Z" },
 ];
 const seat = (over: Partial<YouthSeat> = {}): YouthSeat => ({
-  squad: "junior", status: "ready", required: 6, startable: 7, trainOnly: false, startsNow: true, fit: 7, find: null,
+  squad: "junior", status: "ready", required: 6, startable: 7, trainOnly: false, startsNow: true, find: null,
   group: { id: 12, name: "Junior Group B", letter: "B", managers: 1, computerTeams: 19, rivals: [{ id: "t1", name: "Nordkyst Racing" }] },
   nextRaces: RACES, wait: null, unavailable: [], joinedThisSeason: false, hasRaced: false, ...over,
 });
@@ -24,10 +24,10 @@ test("svaret læses kun, når serveren siger, at Deltag er åben, og tilstanden 
   assert.equal(parseYouthSeat({ available: true, ...seat() })?.status, "ready");
 });
 
-test("klar: plads, antal ryttere og første løb, og knappen er Deltag", () => {
+test("klar: plads, antal ryttere og næste løb, og knappen er Deltag", () => {
   const v = view();
   assert.deepEqual([v?.kind, v?.action, v?.title], ["ready", "join", { key: "join.title.ready", params: { group: "B" } }]);
-  assert.deepEqual(keys(v), [["join.have.junior", "join.firstRace"]]);
+  assert.deepEqual(keys(v), [["join.have.junior", "join.nextRace"]]);
   assert.deepEqual(v?.text[0].map((s) => s.params), [{ count: 7 }, { race: "De Vlaamse Ronde", date: "2026-12-31" }]);
 });
 
@@ -40,11 +40,11 @@ test("klar, mens et løb er i gang i gruppen: intet løfte om et bestemt løb", 
 test("Kun træning: samme tryk skifter holdet til Kør løb", () => {
   const v = view({ trainOnly: true });
   assert.deepEqual([v?.kind, v?.title.key, v?.action], ["training", "join.title.training.junior", "join"]);
-  assert.deepEqual(keys(v), [["join.trainingPlace"], ["join.switch", "join.firstRace"]]);
+  assert.deepEqual(keys(v), [["join.trainingPlace"], ["join.switch", "join.nextRace"]]);
 });
 
 test("mangler ryttere: ingen knap, og Kun træning nævnes, når det også gælder", () => {
-  const v = view({ status: "short", startable: 4, group: null, nextRaces: [], fit: null });
+  const v = view({ status: "short", startable: 4, group: null, nextRaces: [] });
   assert.deepEqual([v?.kind, v?.action, v?.title], ["short", null, { key: "join.title.short", params: { count: 2 } }]);
   assert.deepEqual(keys(v), [["join.needs.junior"]]);
   assert.deepEqual(keys(view({ status: "short", startable: 4, trainOnly: true })), [["join.needs.junior"], ["join.alsoTraining"]]);
@@ -56,19 +56,19 @@ test("venter: hvad der ventes på, og det kan fortrydes", () => {
   assert.deepEqual([v?.kind, v?.action], ["waiting", "withdraw"]);
   assert.deepEqual(v?.text, [[{ key: "join.waiting.race", params: { race: "Giro della Penisola", date: "2027-01-05" } }]]);
   assert.deepEqual(keys(view({ status: "waiting", wait: { ...wait, until: null } })), [["join.waiting.unknown"]]);
-  assert.deepEqual(listedRaces(seat({ status: "waiting", wait })).map((r) => r.id), ["r1"], "kun holdets første løb");
+  assert.deepEqual(listedRaces(seat({ status: "waiting", wait })).map((r) => r.id), ["r1"], "kun det næste løb");
 });
 
 test("fortrudt: siger det, og man kan melde sig igen; også fra Kun træning", () => {
   assert.deepEqual([view({}, true)?.kind, view({}, true)?.title.key, view({}, true)?.action], ["withdrawn", "join.title.withdrawn", "join"]);
-  assert.deepEqual(keys(view({ trainOnly: true }, true)), [["join.withdrawn"], ["join.switch", "join.firstRace"]]);
+  assert.deepEqual(keys(view({ trainOnly: true }, true)), [["join.withdrawn"], ["join.switch", "join.nextRace"]]);
 });
 
 test("er med: udtag ryttere til første løb, indtil det første løb er kørt", () => {
   const mine = { status: "seated" as const, joinedThisSeason: true };
   const v = view(mine);
   assert.deepEqual([v?.kind, v?.action], ["in", "pick"]);
-  assert.deepEqual([view({ ...mine, nextRaces: [], fit: null })?.action, keys(view({ ...mine, nextRaces: [], fit: null }))], [null, [["join.noRaces"]]]);
+  assert.deepEqual([view({ ...mine, nextRaces: [] })?.action, keys(view({ ...mine, nextRaces: [] }))], [null, [["join.noRaces"]]]);
   assert.equal(view({ ...mine, hasRaced: true }), null);
   assert.equal(view({ ...mine, trainOnly: true }), null, "valgt Kun træning bagefter");
   assert.equal(view({ status: "seated" }), null, "holdet havde pladsen fra sæsonstart");
@@ -76,15 +76,8 @@ test("er med: udtag ryttere til første løb, indtil det første løb er kørt",
 });
 
 test("fuldt: ingen knap", () => {
-  const v = view({ status: "full", group: null, nextRaces: [], fit: null });
+  const v = view({ status: "full", group: null, nextRaces: [] });
   assert.deepEqual([v?.kind, v?.action, keys(v)], ["full", null, [["join.full"]]]);
-});
-
-test("for få raske til første løb siges, men kun når holdet kender sit første løb", () => {
-  assert.deepEqual(keys(view({ fit: 5 }))?.at(-1), ["join.fit.junior"]);
-  assert.deepEqual(keys(view({ fit: 6 }))?.length, 1);
-  assert.equal(keys(view({ fit: 5, startsNow: false }))?.length, 1);
-  assert.equal(keys(view({ status: "seated", joinedThisSeason: true, fit: 5 }))?.length, 2);
 });
 
 test("holdet uden plads har ikke noget løbsvalg at vise", () => {

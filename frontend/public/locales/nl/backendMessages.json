@@ -808,7 +808,7 @@
         "junior": "Je zit in juniorengroep {group}",
         "u23": "Je zit in U23-groep {group}"
       },
-      "message": "Je eerste koers is {race} op {raceDate}.",
+      "message": "De volgende koers in je groep is {race} op {raceDate}.",
       "messageNoRace": "Er zijn dit seizoen geen koersen meer in je groep."
     }
   },

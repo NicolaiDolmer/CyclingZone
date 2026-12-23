@@ -808,7 +808,7 @@
         "junior": "Du er med i juniorgruppe {group}",
         "u23": "Du er med i U23-gruppe {group}"
       },
-      "message": "Dit første løb er {race} {raceDate}.",
+      "message": "Næste løb i din gruppe er {race} {raceDate}.",
       "messageNoRace": "Der er ikke flere løb i din gruppe i denne sæson."
     }
   },

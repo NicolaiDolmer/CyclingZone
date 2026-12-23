@@ -287,3 +287,37 @@ test("kun serveren må kalde funktionerne og skrive; manageren ser kun egne ræk
       has_table_privilege('authenticated', oid, 'DELETE') d, has_table_privilege('anon', oid, 'SELECT') s FROM pg_class WHERE oid='public.youth_seat_requests'::regclass`)).rows;
   assert.deepEqual(t, { rls: true, i: false, u: false, d: false, s: false });
 });
+
+/** En omlægning af grupperne, der er planlagt, men ikke lavet færdig. */
+const seasonRun = (status) => db.query(
+  "INSERT INTO public.youth_season_runs(id,season_id,status,plan) VALUES (gen_random_uuid(),$1,$2,'{}')", [S7, status]);
+
+for (const status of ["planned", "riders"]) {
+  test(`omlægningen står som ${status}: ingen ny tilmelding, og grupperne er som i planen`, async () => {
+    await seasonRun(status);
+    assert.deepEqual(await request(db, 4), { status: "closed", reason: "groups_changing" });
+    assert.deepEqual([await requests(db), await group(db, A)], [[], [1, 11, 12]]);
+  });
+}
+
+test("en ventende tilmelding beholder sin plads i køen, mens grupperne lægges om", async () => {
+  await stageRacesUnderWay();
+  assert.equal((await request(db, 4, { now: MID })).status, "waiting");
+  await finishRace(db, RACE.a1); await finishRace(db, RACE.b1);
+  await seasonRun("riders");
+  const [open] = await waiting(db);
+  assert.equal((await settle(db, open, { now: "2027-01-02T19:00:00Z" })).status, "waiting");
+  await db.query("UPDATE public.youth_season_runs SET status='applied'");
+  assert.equal((await settle(db, open, { now: "2027-01-02T19:00:00Z" })).status, "accepted");
+});
+
+test("er omlægningen færdig eller opgivet, kan man tilmelde sig", async () => {
+  await seasonRun("applied"); await seasonRun("restored");
+  assert.equal((await request(db, 4)).status, "accepted");
+});
+
+test("en gruppe uden løb i sæsonen får aldrig et hold", async () => {
+  await db.query("DELETE FROM public.races WHERE league_division_id=$1", [A]);
+  assert.equal((await request(db, 4)).groupId, B);
+  assert.deepEqual(await request(db, 5), { status: "full" });
+});

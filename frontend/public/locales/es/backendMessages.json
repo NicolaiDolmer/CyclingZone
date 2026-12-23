@@ -808,7 +808,7 @@
         "junior": "Estás en el grupo {group} júnior",
         "u23": "Estás en el grupo {group} sub-23"
       },
-      "message": "Tu primera carrera es {race}, {raceDate}.",
+      "message": "La próxima carrera de tu grupo es {race}, {raceDate}.",
       "messageNoRace": "No quedan más carreras en tu grupo esta temporada."
     }
   },
