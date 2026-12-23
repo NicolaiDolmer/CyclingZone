@@ -346,13 +346,19 @@ test("#6912 Jag: det samme gaelder en egen rytter, der koerer mellem udbruddet o
 });
 
 test("#6912 Jag: staar ordren stille for en egen rytter mellem udbruddet og favoritterne, siger filmen hvorfor", () => {
-  const lines = (o: Stretch6912Options & { jag?: string[] }) => stretch({ jag: ["A"], ...o }).events.filter((e) => e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.params.rider_ids, e.params.reason]);
-  assert.deepEqual(lines({ between: ["A5"], betweenGap: 30 }), [["A", ["A5"], "chase_order"]]);
+  const lines = (o: Stretch6912Options & { jag?: string[] }) => stretch({ jag: ["A"], ...o }).events.filter((e) => e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.params.rider_ids]);
+  assert.deepEqual(lines({ between: ["A5"], betweenGap: 30 }), [["A", ["A5"]]]);
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 280 }), [], "han er sat af, og holdet jager");
   assert.deepEqual(lines({ between: ["B5"], betweenGap: 30 }), [], "det er en andens rytter");
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, jag: [] }), [], "holdet har ingen ordre om Jag");
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, late: ["A1", "A2", "A3", "A4"] }), [], "holdet kunne alligevel ikke jage: resten er sat af");
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, from: 150 }), [], "paa den sidste stigning jager ingen hold");
+});
+
+test("#6912 Jag: filmens linje roeber ikke, om holdet havde ordren eller selv ville have jaget (ejer 21/12: skjulte ordrer maa ikke afsloeres)", () => {
+  const line = (jag: string[]) => stretch({ jag, deficits: { E1: 300 }, breakers: ["A6", "E1", "G1", "H1"] }).events.filter((e) => e.type === "own_riders_ahead").map((e) => e.params);
+  assert.equal(line([]).length, 1, "ellers proever testen intet");
+  assert.deepEqual(line(["A"]), line([]));
 });
 
 test("#6912 delt udbrud: staar ordren stille for en egen rytter, jager holdet heller ikke den anden del i den almindelige jagt (ejer 5/10, #6187)", () => {

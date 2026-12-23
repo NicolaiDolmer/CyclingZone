@@ -1976,7 +1976,7 @@ function withAutoChaseWork(input: {
  * folk foran. Kun naar reglen faktisk aendrer noget (en GC-reaktion eller en
  * jagt-ordre der ikke koeres, eller ryttere paa hjul). Ingen tal (fog-gate).
  */
-function ownRiderAheadEvent(km: number, teamId: string, groupId: string, riderIds: readonly string[], reason: "gc_reaction" | "chase_order" | "on_wheel", protectedRiderId: string | null): TimelineEvent {
+function ownRiderAheadEvent(km: number, teamId: string, groupId: string, riderIds: readonly string[], reason: "gc_reaction" | "chase_order" | "on_wheel" | null, protectedRiderId: string | null): TimelineEvent {
   return {
     km,
     type: "own_riders_ahead",
@@ -1984,7 +1984,7 @@ function ownRiderAheadEvent(km: number, teamId: string, groupId: string, riderId
       team_id: teamId,
       group_id: groupId,
       rider_ids: [...riderIds],
-      reason,
+      ...(reason ? { reason } : {}),
       ...(protectedRiderId ? { protected_rider_id: protectedRiderId } : {}),
     },
   };
@@ -2154,7 +2154,8 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     if (announcedTeams.has(teamId) || riderIds.length === 0 || chase6912?.teamIds.has(teamId)) return;
     announcedTeams.add(teamId);
     // Aldrig foer udbruddet er dannet (linjen ville staa foer "udbrud dannet" i filmen).
-    ownAheadEvents.push(ownRiderAheadEvent(round2(Math.max(ctx.segment.from_km, formationKm)), teamId, groupId, riderIds, reason, protectedRiderId));
+    // #6912: med kontakten kommer "chase_order" kun fra en managers eget valg af Jag, og alle hold kan hente linjen. Saa siger den ikke, om det var en ordre.
+    ownAheadEvents.push(ownRiderAheadEvent(round2(Math.max(ctx.segment.from_km, formationKm)), teamId, groupId, riderIds, rules6912 && reason !== "on_wheel" ? null : reason, protectedRiderId));
   };
   // En jagt-ordre, der ikke koeres, fordi holdet har egen rytter i gruppen foran.
   const announceOrder = (teamId: string, group: RaceGroup) => announce(teamId, group.id, teamRacingRiderIds(group, teamId, state.riders, ctx.entrants), "chase_order", gcContext ? protectedRiderForTeam({ gcContext, teamId, entrants: ctx.entrants }) : null);
