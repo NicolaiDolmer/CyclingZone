@@ -1299,7 +1299,7 @@
       },
       "typeOverview": {
         "title": "The 8 rider types",
-        "text": "Each type is built around a set of specialty abilities, which grow fastest when you hit them with the right session on a Training or Skill day (see Daily training). The broad GC contender type doesn't have just one right session; he uses several.",
+        "text": "Each type is built around a set of specialty abilities, which grow fastest when you hit them with the right session on a Training day (see Daily training). Each type has two hard sessions. After each session name, you can see which abilities it trains.",
         "rows": [
           [
             "Type",
@@ -1309,42 +1309,42 @@
           [
             "Sprinter",
             "Explosive speed for a flat bunch sprint.",
-            "Sprint (Sprint, Acceleration)"
+            "Sprint: Sprint, Acceleration. Lead-out: Acceleration, Flat, Positioning."
           ],
           [
             "Time-trialist",
             "Solo racing against the clock, no help from the peloton.",
-            "Threshold (Time trial, Tempo)"
+            "Short time trials: Time trial, Flat. Long time trials: Time trial, Endurance."
           ],
           [
             "Climber",
             "Long climbs and sustained mountain tempo.",
-            "Climbing intervals (Climbing, Tempo)"
+            "Mountain intervals: Climbing, Tempo. Long climbs: Climbing, Tempo, Endurance."
           ],
           [
             "Puncheur",
             "Short, steep efforts and hilly finales.",
-            "Punch intervals (Punch, Tempo)"
+            "VO2max (punch): Punch, Tempo. Threshold: Tempo, Endurance."
           ],
           [
             "Cobbles specialist",
             "Power and handling on cobblestones.",
-            "Technique (Cobbles)"
+            "Cobbled Sectors: Cobbles, Durability, Positioning. Cobbled classic: Cobbles, Endurance."
           ],
           [
             "Baroudeur",
             "Attacking instinct, in the breakaway all day.",
-            "Race craft (Aggression)"
+            "VO2max (punch): Punch, Tempo. Attack Repeats: Aggression, Punch, Acceleration."
           ],
           [
             "Rouleur",
             "Grinds out flat terrain for the team.",
-            "Tempo (Flat)"
+            "Echelon Drills: Flat, Positioning, Durability. Short time trials: Time trial, Flat."
           ],
           [
             "GC contender",
             "The complete package: climbing, time trial and recovery over weeks.",
-            "Intervals and Threshold together"
+            "Mountain intervals: Climbing, Tempo. Long time trials: Time trial, Endurance."
           ]
         ]
       },
@@ -1378,11 +1378,11 @@
       },
       "trainingFocus": {
         "title": "Training focus",
-        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (VO2max, Threshold/TT, Sprint, Endurance, Technique, Aero or Race craft). The effort comes with the session type and is not a separate choice: intervals, threshold and sprint are hard, tempo is medium, the rest are easy. Trained abilities develop faster toward their ceiling through the daily training that runs every day, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the daily update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
+        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (for example Mountain intervals, Threshold, Long time trials, Sprint, Long ride, Technique, Aero or Race craft). The effort comes with the session type and is not a separate choice: long ride, technique, aero and race craft are easy, tempo is medium, and all the others are hard. Trained abilities develop faster toward their ceiling through the daily training that runs every day, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the daily update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
       },
       "trainingFocusXp": {
         "title": "Training focus",
-        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (VO2max, Threshold/TT, Sprint, Endurance, Technique, Aero or Race craft). Each session type has a standard effort: intervals, threshold and sprint are hard, tempo is medium, the rest are easy. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Trained abilities earn XP faster through the daily training that runs every day, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the daily update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
+        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (for example Mountain intervals, Threshold, Long time trials, Sprint, Long ride, Technique, Aero or Race craft). Each session type has a standard effort: long ride, technique, aero and race craft are easy, tempo is medium, and all the others are hard. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Trained abilities earn XP faster through the daily training that runs every day, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the daily update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
       },
       "scoutingEstimate": {
         "title": "Scouting potential",
@@ -1420,7 +1420,7 @@
         "steps": [
           "Go to Daily Training in the navigation.",
           "Find a rider and choose what kind of day it is: Rest, Active recovery, a Skill day or Training.",
-          "On a training day, pick the session: Long ride (easy), Tempo (medium), or Mixed intervals, Climbing intervals, Punch intervals, Threshold, Sprint, Cobbled Sectors, Echelon Drills or Attack Repeats (hard). On a skill day: Technique, Aero or Race craft.",
+          "On a training day, pick the session: Long ride (easy), Tempo (medium), or Mixed intervals, Mountain intervals, VO2max (punch), Threshold, Sprint, Cobbled Sectors, Echelon Drills, Attack Repeats, Long climbs, Lead-out, Short time trials, Long time trials or Cobbled classic (hard). On a skill day: Technique, Aero or Race craft.",
           "Save. The day runs every day until you change it. If the rider follows a program, your choice only counts for today.",
           "There is no cap on how many riders can have a program: you can set one for your entire squad.",
           "In Program, set Plan type to Rotation and put the passes in the order you want them to run. A race, an injury or rest from the fatigue limit pauses the sequence. If the same pass runs on Light, the rotation moves on.",
@@ -1439,11 +1439,11 @@
       },
       "focusAbilities": {
         "title": "What each session trains",
-        "text": "Each session develops a specific set of abilities faster toward their ceiling, while a rider's other abilities keep improving a little more slowly. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Climbing intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. Punch intervals are the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Time trial and Tempo. Sprint trains Sprint and Acceleration. Cobbled Sectors trains Cobbles, Durability and Positioning, with Cobbles gaining most. Echelon Drills trains Flat, Positioning and Durability, with Flat gaining most. Attack Repeats trains Aggression, Punch and Acceleration, with Aggression gaining most. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. The effort comes with the session and is not a separate choice: a long ride is easy, tempo is medium, and intervals, threshold, sprint, Cobbled Sectors, Echelon Drills and Attack Repeats are all hard; technique, aero and race craft are all easy. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
+        "text": "Each session develops a specific set of abilities faster toward their ceiling, while a rider's other abilities keep improving a little more slowly. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Mountain intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. VO2max (punch) is the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Tempo and Endurance, with Tempo gaining most. Sprint trains Sprint and Acceleration, with Sprint gaining most. The next eight put equal weight on each of their abilities. Cobbled Sectors trains Cobbles, Durability and Positioning. Echelon Drills trains Flat, Positioning and Durability. Attack Repeats trains Aggression, Punch and Acceleration. Long climbs trains Climbing, Tempo and Endurance. Lead-out trains Acceleration, Flat and Positioning. Short time trials trains Time trial and Flat. Long time trials trains Time trial and Endurance. Cobbled classic trains Cobbles and Endurance. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. The effort comes with the session and is not a separate choice: a long ride is easy, tempo is medium, technique, aero and race craft are easy, and all the others are hard. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
       },
       "focusAbilitiesXp": {
         "title": "What each session trains",
-        "text": "Each session gives the most XP to a specific set of abilities, and a little to the rest of the rider's abilities. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Climbing intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. Punch intervals are the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Time trial and Tempo. Sprint trains Sprint and Acceleration. Cobbled Sectors trains Cobbles, Durability and Positioning, with Cobbles gaining most. Echelon Drills trains Flat, Positioning and Durability, with Flat gaining most. Attack Repeats trains Aggression, Punch and Acceleration, with Aggression gaining most. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. Each session has a standard effort: a long ride is easy, tempo is medium, and intervals, threshold, sprint, Cobbled Sectors, Echelon Drills and Attack Repeats are all hard; technique, aero and race craft are all easy. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
+        "text": "Each session gives the most XP to a specific set of abilities, and a little to the rest of the rider's abilities. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Mountain intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. VO2max (punch) is the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Tempo and Endurance, with Tempo gaining most. Sprint trains Sprint and Acceleration, with Sprint gaining most. The next eight put equal weight on each of their abilities. Cobbled Sectors trains Cobbles, Durability and Positioning. Echelon Drills trains Flat, Positioning and Durability. Attack Repeats trains Aggression, Punch and Acceleration. Long climbs trains Climbing, Tempo and Endurance. Lead-out trains Acceleration, Flat and Positioning. Short time trials trains Time trial and Flat. Long time trials trains Time trial and Endurance. Cobbled classic trains Cobbles and Endurance. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. Each session has a standard effort: a long ride is easy, tempo is medium, technique, aero and race craft are easy, and all the others are hard. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
       },
       "typeGating": {
         "title": "Why does a focus grow faster for some riders?",
@@ -1535,7 +1535,7 @@
       },
       "smartDefault": {
         "title": "What trains a rider with no focus set?",
-        "text": "A rider with no focus chosen is not left untrained: the assistant trains them toward a focus that suits their type, for example a Sprinter defaults to Sprint and a Climber to VO2max. You'll see a small 'Assistant: ... (auto)' note under the focus dropdown when this applies. Setting your own focus always overrides it. To apply a type-matched focus to several riders at once, select them and choose 'Smart focus (by rider type)' in the bulk-apply bar; riders who already have a focus set are skipped so your existing choices are never overwritten."
+        "text": "A rider with no focus chosen is not left untrained: the assistant trains them toward a focus that suits their type, for example a Sprinter defaults to Sprint and a Climber to Mixed intervals. You'll see a small 'Assistant: ... (auto)' note under the focus dropdown when this applies. Setting your own focus always overrides it. To apply a type-matched focus to several riders at once, select them and choose 'Smart focus (by rider type)' in the bulk-apply bar; riders who already have a focus set are skipped so your existing choices are never overwritten."
       },
       "assistantSuggestions": {
         "title": "Get suggestions from the assistant",
@@ -2192,7 +2192,7 @@
     },
     "flatCobblesHardTrainingFaq": {
       "q": "Can I train Flat or Cobbles at Hard intensity?",
-      "a": "Yes, with Cobbled Sectors and Echelon Drills. Cobbled Sectors trains Cobbles hardest, with Durability and Positioning coming along for the price. Echelon Drills trains Flat hardest, with Positioning and Durability coming along the same way. The older Hard sessions still leave both out: Mixed intervals (Climbing, Punch, Tempo), Climbing intervals (Climbing, Tempo), Punch intervals (Punch, Tempo), Threshold (Time trial, Tempo) and Sprint (Sprint, Acceleration). Tempo (Normal), Aero and Technique (both Easy) still work too, just at a lower intensity."
+      "a": "Yes. For Cobbles there are Cobbled Sectors (Cobbles, Durability, Positioning) and Cobbled classic (Cobbles, Endurance). For Flat there are Echelon Drills (Flat, Positioning, Durability), Lead-out (Acceleration, Flat, Positioning) and Short time trials (Time trial, Flat). The other hard sessions train neither of the two. Tempo and Aero also train Flat, and Technique also trains Cobbles, but their standard effort is lower: Tempo is Medium, Aero and Technique are Easy."
     },
     "scoutNetworkOwnRidersEstimateFaq": {
       "q": "Does a better scouting network also improve how well I see my own riders?",

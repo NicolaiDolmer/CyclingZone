@@ -1299,7 +1299,7 @@
       },
       "typeOverview": {
         "title": "De 8 ryttertyper",
-        "text": "Hver type er bygget om et sæt speciale-evner, som vokser hurtigst når du rammer dem med den rigtige session på en Trænings- eller Færdighedsdag (se Daglig træning). Den brede type Etapeløbsrytter har ikke bare én rigtig session; han bruger flere.",
+        "text": "Hver type er bygget om et sæt speciale-evner, som vokser hurtigst når du rammer dem med den rigtige session på en Træningsdag (se Daglig træning). Hver type har to hårde sessioner. Efter hver sessions navn kan du se, hvilke evner den træner.",
         "rows": [
           [
             "Type",
@@ -1309,42 +1309,42 @@
           [
             "Sprinter",
             "Eksplosiv fart til en flad massespurt.",
-            "Sprint (Sprint, Acceleration)"
+            "Sprint: Sprint, Acceleration. Lead-out: Acceleration, Fladt, Positionering."
           ],
           [
             "Tidskører",
             "Solo mod uret, uden hjælp fra feltet.",
-            "Tærskel (Enkeltstart, Tempo)"
+            "Korte enkeltstarter: Enkeltstart, Fladt. Lange enkeltstarter: Enkeltstart, Udholdenhed."
           ],
           [
             "Bjergrytter",
             "Lange stigninger og vedvarende bjergtempo.",
-            "Klatreintervaller (Bjerg, Tempo)"
+            "Bjergintervaller: Klatring, Tempo. Lange stigninger: Klatring, Tempo, Udholdenhed."
           ],
           [
             "Bakkerytter",
             "Korte, stejle indsatser og kuperede finaler.",
-            "Punch-intervaller (Punch, Tempo)"
+            "VO2max (punch): Punch, Tempo. Tærskel: Tempo, Udholdenhed."
           ],
           [
             "Brostensrytter",
             "Kraft og beherskelse på brosten.",
-            "Teknik (Brosten)"
+            "Brostenssektorer: Brosten, Modstandskraft, Positionering. Brostensklassiker: Brosten, Udholdenhed."
           ],
           [
             "Baroudeur",
             "Angrebslyst, med i udbrud hele dagen.",
-            "Løbslære (Angrebslyst)"
+            "VO2max (punch): Punch, Tempo. Angrebsintervaller: Angrebslyst, Punch, Acceleration."
           ],
           [
             "Rouleur",
             "Slider fladt terræn for holdet.",
-            "Tempo (Fladt)"
+            "Vifteøvelser: Fladt, Positionering, Modstandskraft. Korte enkeltstarter: Enkeltstart, Fladt."
           ],
           [
             "Etapeløbsrytter",
             "Den brede pakke: klatring, enkeltstart og restitution over flere uger.",
-            "Intervaller og Tærskel sammen"
+            "Bjergintervaller: Klatring, Tempo. Lange enkeltstarter: Enkeltstart, Udholdenhed."
           ]
         ]
       },
@@ -1378,11 +1378,11 @@
       },
       "trainingFocus": {
         "title": "Træningsfokus",
-        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (VO2max, Tærskel/TT, Spurt, Udholdenhed, Teknik, Aero eller Løbslære). Belastningen følger sessionstypen og er ikke et selvstændigt valg: intervaller, tærskel og sprint er hårde, tempo er mellem, resten er lette. Trænede evner udvikler sig hurtigere mod deres loft gennem den daglige træning, der kører hver dag, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved dagens opgørelse. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
+        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (for eksempel Bjergintervaller, Tærskel, Lange enkeltstarter, Sprint, Lang tur, Teknik, Aero eller Løbslære). Belastningen følger sessionstypen og er ikke et selvstændigt valg: lang tur, teknik, aero og løbslære er lette, tempo er mellem, og alle de andre er hårde. Trænede evner udvikler sig hurtigere mod deres loft gennem den daglige træning, der kører hver dag, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved dagens opgørelse. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
       },
       "trainingFocusXp": {
         "title": "Træningsfokus",
-        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (VO2max, Tærskel/TT, Spurt, Udholdenhed, Teknik, Aero eller Løbslære). Hver sessionstype har et standardniveau: intervaller, tærskel og sprint er hårde, tempo er mellem, resten er lette. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Trænede evner tjener XP hurtigere gennem den daglige træning, der kører hver dag, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved dagens opgørelse. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
+        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (for eksempel Bjergintervaller, Tærskel, Lange enkeltstarter, Sprint, Lang tur, Teknik, Aero eller Løbslære). Hver sessionstype har et standardniveau: lang tur, teknik, aero og løbslære er lette, tempo er mellem, og alle de andre er hårde. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Trænede evner tjener XP hurtigere gennem den daglige træning, der kører hver dag, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved dagens opgørelse. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
       },
       "scoutingEstimate": {
         "title": "Scouting af potentiale",
@@ -1420,7 +1420,7 @@
         "steps": [
           "Gå til Daglig træning i menuen.",
           "Find en rytter og vælg hvad det er for en dag: Hvile, Aktiv restitution, en Færdighedsdag eller Træning.",
-          "På en træningsdag vælger du sessionen: Lang tur (let), Tempo (mellem), eller Blandede intervaller, Klatreintervaller, Punch-intervaller, Tærskel, Sprint, Brostenssektorer, Vifteøvelser eller Angrebsintervaller (hård). På en færdighedsdag: Teknik, Aero eller Løbslære.",
+          "På en træningsdag vælger du sessionen: Lang tur (let), Tempo (mellem), eller Blandede intervaller, Bjergintervaller, VO2max (punch), Tærskel, Sprint, Brostenssektorer, Vifteøvelser, Angrebsintervaller, Lange stigninger, Lead-out, Korte enkeltstarter, Lange enkeltstarter eller Brostensklassiker (hård). På en færdighedsdag: Teknik, Aero eller Løbslære.",
           "Gem. Dagen kører hver dag, indtil du ændrer den. Følger rytteren et program, gælder dit valg kun i dag.",
           "Der er ingen grænse for hvor mange ryttere der kan have et program: du kan sætte et for hele truppen.",
           "Under Program sætter du Plantype til Rotation og stiller passene i den rækkefølge, de skal køres. Et løb, en skade eller hvile fra træthedsgrænsen sætter rotationen på pause. Kører samme pas på Let, fortsætter rotationen.",
@@ -1439,11 +1439,11 @@
       },
       "focusAbilities": {
         "title": "Hvad hver session træner",
-        "text": "Hver session udvikler et bestemt sæt evner hurtigere mod deres loft, mens rytterens øvrige evner fortsætter lidt langsommere. Lang tur træner Udholdenhed, Restitution og Modstandskraft. Tempo træner Tempo, Fladt og Modstandskraft. Blandede intervaller træner Bjerg, Punch og Tempo med lige stor andel. Klatreintervaller træner Bjerg og Tempo, og Bjerg får mere end i den blandede session, men Punch trænes slet ikke. Punch-intervaller er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Bjerg er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Enkeltstart og Tempo. Sprint træner Sprint og Acceleration. Brostenssektorer træner Brosten, Modstandskraft og Positionering, hvor Brosten får mest. Vifteøvelser træner Fladt, Positionering og Modstandskraft, hvor Fladt får mest. Angrebsintervaller træner Angrebslyst, Punch og Acceleration, hvor Angrebslyst får mest. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Belastningen følger med sessionen og er ikke et selvstændigt valg: en lang tur er let, tempo er mellem, og intervaller, tærskel, sprint, Brostenssektorer, Vifteøvelser og Angrebsintervaller er alle hårde; teknik, aero og løbslære er alle lette. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
+        "text": "Hver session udvikler et bestemt sæt evner hurtigere mod deres loft, mens rytterens øvrige evner fortsætter lidt langsommere. Lang tur træner Udholdenhed, Restitution og Modstandskraft. Tempo træner Tempo, Fladt og Modstandskraft. Blandede intervaller træner Klatring, Punch og Tempo med lige stor andel. Bjergintervaller træner Klatring og Tempo, og Klatring får mere end i den blandede session, men Punch trænes slet ikke. VO2max (punch) er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Klatring er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Tempo og Udholdenhed, hvor Tempo får mest. Sprint træner Sprint og Acceleration, hvor Sprint får mest. De næste otte lægger lige meget vægt på hver af deres evner. Brostenssektorer træner Brosten, Modstandskraft og Positionering. Vifteøvelser træner Fladt, Positionering og Modstandskraft. Angrebsintervaller træner Angrebslyst, Punch og Acceleration. Lange stigninger træner Klatring, Tempo og Udholdenhed. Lead-out træner Acceleration, Fladt og Positionering. Korte enkeltstarter træner Enkeltstart og Fladt. Lange enkeltstarter træner Enkeltstart og Udholdenhed. Brostensklassiker træner Brosten og Udholdenhed. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Belastningen følger med sessionen og er ikke et selvstændigt valg: en lang tur er let, tempo er mellem, teknik, aero og løbslære er lette, og alle de andre er hårde. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
       },
       "focusAbilitiesXp": {
         "title": "Hvad hver session træner",
-        "text": "Hver session giver mest XP til et bestemt sæt evner og lidt til rytterens øvrige evner. Lang tur træner Udholdenhed, Restitution og Modstandskraft. Tempo træner Tempo, Fladt og Modstandskraft. Blandede intervaller træner Bjerg, Punch og Tempo med lige stor andel. Klatreintervaller træner Bjerg og Tempo, og Bjerg får mere end i den blandede session, men Punch trænes slet ikke. Punch-intervaller er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Bjerg er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Enkeltstart og Tempo. Sprint træner Sprint og Acceleration. Brostenssektorer træner Brosten, Modstandskraft og Positionering, hvor Brosten får mest. Vifteøvelser træner Fladt, Positionering og Modstandskraft, hvor Fladt får mest. Angrebsintervaller træner Angrebslyst, Punch og Acceleration, hvor Angrebslyst får mest. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Hver session har et standardniveau: en lang tur er let, tempo er mellem, og intervaller, tærskel, sprint, Brostenssektorer, Vifteøvelser og Angrebsintervaller er alle hårde; teknik, aero og løbslære er alle lette. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
+        "text": "Hver session giver mest XP til et bestemt sæt evner og lidt til rytterens øvrige evner. Lang tur træner Udholdenhed, Restitution og Modstandskraft. Tempo træner Tempo, Fladt og Modstandskraft. Blandede intervaller træner Klatring, Punch og Tempo med lige stor andel. Bjergintervaller træner Klatring og Tempo, og Klatring får mere end i den blandede session, men Punch trænes slet ikke. VO2max (punch) er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Klatring er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Tempo og Udholdenhed, hvor Tempo får mest. Sprint træner Sprint og Acceleration, hvor Sprint får mest. De næste otte lægger lige meget vægt på hver af deres evner. Brostenssektorer træner Brosten, Modstandskraft og Positionering. Vifteøvelser træner Fladt, Positionering og Modstandskraft. Angrebsintervaller træner Angrebslyst, Punch og Acceleration. Lange stigninger træner Klatring, Tempo og Udholdenhed. Lead-out træner Acceleration, Fladt og Positionering. Korte enkeltstarter træner Enkeltstart og Fladt. Lange enkeltstarter træner Enkeltstart og Udholdenhed. Brostensklassiker træner Brosten og Udholdenhed. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Hver session har et standardniveau: en lang tur er let, tempo er mellem, teknik, aero og løbslære er lette, og alle de andre er hårde. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
       },
       "typeGating": {
         "title": "Hvorfor vokser et fokus hurtigere for nogle ryttere?",
@@ -1535,7 +1535,7 @@
       },
       "smartDefault": {
         "title": "Hvad træner en rytter uden valgt fokus?",
-        "text": "En rytter uden valgt fokus står ikke uden træning: assistenten træner rytteren mod et fokus der passer til typen, fx en spurter mod Spurt og en klatrer mod VO2max. Du ser en lille 'Assistent: ... (auto)'-note under fokus-dropdownen når det gælder. Vælger du selv et fokus, vinder det altid. For at anvende et type-matchet fokus på flere ryttere ad gangen: markér dem og vælg 'Smart fokus (efter ryttertype)' i anvend-på-valgte-bjælken; ryttere der allerede har et fokus springes over, så dine eksisterende valg aldrig overskrives."
+        "text": "En rytter uden valgt fokus står ikke uden træning: assistenten træner rytteren mod et fokus der passer til typen, fx en sprinter mod Sprint og en bjergrytter mod Blandede intervaller. Du ser en lille 'Assistent: ... (auto)'-note under fokus-dropdownen når det gælder. Vælger du selv et fokus, vinder det altid. For at anvende et type-matchet fokus på flere ryttere ad gangen: markér dem og vælg 'Smart fokus (efter ryttertype)' i anvend-på-valgte-bjælken; ryttere der allerede har et fokus springes over, så dine eksisterende valg aldrig overskrives."
       },
       "assistantSuggestions": {
         "title": "Modtag forslag fra assistenten",
@@ -2192,7 +2192,7 @@
     },
     "flatCobblesHardTrainingFaq": {
       "q": "Kan jeg træne Fladt eller Brosten med Hård intensitet?",
-      "a": "Ja, med Brostenssektorer og Vifteøvelser. Brostenssektorer træner Brosten hårdest, og modstandskraft og positionering følger med i prisen. Vifteøvelser træner Fladt hårdest, med positionering og modstandskraft på samme måde. De ældre Hårde sessioner rammer stadig ikke nogen af de to: Blandede intervaller (Bjerg, Punch, Tempo), Klatreintervaller (Bjerg, Tempo), Punch-intervaller (Punch, Tempo), Tærskel (Enkeltstart, Tempo) og Sprint (Sprint, Acceleration). Tempo (Normal), Aero og Teknik (begge Let) virker stadig også, bare på en lavere intensitet."
+      "a": "Ja. Til Brosten er der Brostenssektorer (Brosten, Modstandskraft, Positionering) og Brostensklassiker (Brosten, Udholdenhed). Til Fladt er der Vifteøvelser (Fladt, Positionering, Modstandskraft), Lead-out (Acceleration, Fladt, Positionering) og Korte enkeltstarter (Enkeltstart, Fladt). De andre hårde sessioner træner ingen af de to. Tempo og Aero træner også Fladt, og Teknik træner også Brosten, men deres standardniveau er lavere: Tempo er Mellem, Aero og Teknik er Let."
     },
     "scoutNetworkOwnRidersEstimateFaq": {
       "q": "Forbedrer et bedre scouting-netværk også hvor godt jeg ser mine egne ryttere?",
