@@ -48,6 +48,16 @@ seen() { [ -n "$SEEN_FILE" ] && grep -qxF "$1" "$SEEN_FILE" 2>/dev/null; }
 # add KEY TEXT -> tilfoej advarslen hvis noeglen ikke er vist endnu.
 add() { if ! seen "$1"; then WARNINGS+=("$2"); KEYS+=("$1"); fi; }
 
+# Koerer en ANDEN session som merge-session? Saa er merge-arbejdet dens. Ukendt = nej.
+ELSEWHERE=""
+merge_session_elsewhere() {
+  if [ -z "$ELSEWHERE" ]; then
+    ELSEWHERE=no
+    node "$(dirname "$0")/hooks/lib/running-work.mjs" merge-session --session-id "$SESSION_ID" 2>/dev/null && ELSEWHERE=yes
+  fi
+  [ "$ELSEWHERE" = yes ]
+}
+
 # (1) NOW.md budget-warning (token primaer jf. #1275; linjer sekundaer).
 # Auto-archive til docs/archive/NOW-*.md er FJERNET per #750 (ejer-beslutning):
 # historik bevares i git-log + issue-traade, og docs/archive/** er #684-deny-
@@ -80,8 +90,11 @@ if [ -f "$MEM_PATH" ]; then
 fi
 
 # (2) Close-out-detektion: er origin/main blevet opdateret nyere end NOW.md?
+# Ejer 23/12: koeens egne commits (patch-notes-number.mjs) er ingens close-out, saa (2) og (3)
+# ser paa den seneste rigtige aendring. Mens merge-sessionen koerer, faar kun den linjerne.
 if [ -d ".git" ]; then
-  LAST_MAIN_TS=$(git log origin/main -1 --format=%ct 2>/dev/null || echo 0)
+  MAIN_SHA=$(git log origin/main -1 --basic-regexp --invert-grep --grep='^chore(patch-notes): nummerer [0-9]* ventende patch note' --format=%H 2>/dev/null)
+  LAST_MAIN_TS=$(git log "$MAIN_SHA" -1 --format=%ct 2>/dev/null || echo 0)
   LAST_NOW_TS=$(git log -1 --format=%ct -- docs/NOW.md 2>/dev/null || echo 0)
   # Klokken kan injiceres (AGENTS.md regel 16); markoer-laeseren nedenfor arver den.
   NOW_TS=${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}
@@ -97,22 +110,24 @@ if [ -d ".git" ]; then
     TRAIN_ACTIVE=""
     MARKER_JS="$(dirname "$0")/merge-queue-active-marker.mjs"
     if [ "$MAIN_AGE" -lt 1800 ] && [ -f "$MARKER_JS" ] && command -v node >/dev/null 2>&1; then
-      if node "$MARKER_JS" covers --sha "$(git log origin/main -1 --format=%H 2>/dev/null)" --subject "$(git log origin/main -1 --format=%s 2>/dev/null)" >/dev/null 2>&1; then
+      if node "$MARKER_JS" covers --sha "$MAIN_SHA" --subject "$(git log "$MAIN_SHA" -1 --format=%s 2>/dev/null)" >/dev/null 2>&1; then
         TRAIN_ACTIVE=1
       fi
     fi
+    # Udskydes som under et tog: ingen noegle gemt, saa linjen kommer, hvis merge-sessionen stopper.
+    if [ -z "$TRAIN_ACTIVE" ] && [ "$MAIN_AGE" -lt 1800 ] && merge_session_elsewhere; then TRAIN_ACTIVE=1; fi
     if [ -z "$TRAIN_ACTIVE" ] && [ "$MAIN_AGE" -lt 1800 ] && [ "$GAP" -gt 300 ]; then
-      LATEST_MAIN_MSG=$(git log origin/main -1 --format=%s 2>/dev/null | head -c 80)
-      LATEST_MAIN_SHA=$(git log origin/main -1 --format=%h 2>/dev/null)
+      LATEST_MAIN_MSG=$(git log "$MAIN_SHA" -1 --format=%s 2>/dev/null | head -c 80)
+      LATEST_MAIN_SHA=$(git log "$MAIN_SHA" -1 --format=%h 2>/dev/null)
       add "main-closeout:$LATEST_MAIN_SHA" "main blev opdateret \"$LATEST_MAIN_MSG\" - har du koert close-out? (NOW.md entry, FEATURE_STATUS.md hvis kontrakt-aendring, learnings hvis bugfix, issue-kommentar m. commit-SHA)"
     fi
 
     # (3) Refs #N reminder: seneste commit på main har Refs #N men issue mangler en
     # session-comment med matching SHA (heuristik for "AI lukkede ikke loopen").
     if [ -z "$TRAIN_ACTIVE" ] && [ "$MAIN_AGE" -lt 1800 ] && command -v gh >/dev/null 2>&1; then
-      LATEST_MSG=$(git log origin/main -1 --format=%B 2>/dev/null | head -c 2000)
+      LATEST_MSG=$(git log "$MAIN_SHA" -1 --format=%B 2>/dev/null | head -c 2000)
       REFS=$(printf '%s' "$LATEST_MSG" | grep -Eoi 'Refs #[0-9]+' | grep -Eo '[0-9]+' | sort -u)
-      LATEST_SHA=$(git log origin/main -1 --format=%H 2>/dev/null | head -c 7)
+      LATEST_SHA=${MAIN_SHA:0:7}
       for N in $REFS; do
         # Allerede vist for denne SHA i sessionen: spring ogsaa gh-kaldet over.
         if seen "refs:$N:$LATEST_SHA"; then continue; fi
@@ -141,16 +156,9 @@ if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
   # Etiketten "hold" er sat med vilje, og merge-sessionen foelger den. Mens den koerer, faar
   # andre sessioner ikke linjen. Den huskes ikke som vist, saa den kommer, hvis den stopper.
   HOLD_RE='\(anden aarsag: label hold; [^()]* koersler i traek\)\. Forslag: [^()]*$'
-  HOLD_HANDLED=""
   while IFS=$'\t' read -r GUARD_KEY GUARD_TEXT; do
     [ -n "$GUARD_KEY" ] && [ -n "$GUARD_TEXT" ] || continue
-    if [[ "$GUARD_TEXT" =~ $HOLD_RE ]]; then
-      if [ -z "$HOLD_HANDLED" ]; then
-        HOLD_HANDLED=no
-        node "$(dirname "$0")/hooks/lib/running-work.mjs" merge-session --session-id "$SESSION_ID" 2>/dev/null && HOLD_HANDLED=yes
-      fi
-      [ "$HOLD_HANDLED" = yes ] && continue
-    fi
+    [[ "$GUARD_TEXT" =~ $HOLD_RE ]] && merge_session_elsewhere && continue
     add "$GUARD_KEY" "${GUARD_TEXT% Spoerg ejeren nu.}"
   done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" 2>/dev/null)
 fi

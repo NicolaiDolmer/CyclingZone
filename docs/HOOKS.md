@@ -84,9 +84,11 @@ cat .codex.local/SESSION_CONTEXT.md
 
 **Hvorfor:** Token-disciplin + sikrer at session-historik bevares som issue-comments (cross-tool tilgængelig).
 
+**Main blev opdateret (#8331, ejer 23/12):** linjerne om close-out og manglende SHA-kommentar ser på den seneste ændring, som merge-køen ikke selv har lavet (`chore(patch-notes): nummerer ...` springes over). Mens merge-sessionen kører, får kun den linjerne. Kører den ikke, eller er sessionen ukendt, får Claude dem i alle sessioner.
+
 **PR'er på hold (#8331):** merge-vagtens linje om en PR med etiketten `hold` vises kun i merge-sessionen (navnet begynder med "Merge"), mens den kører. Kører den ikke, eller er sessionen ukendt, vises linjen for alle. Alle andre årsager vises altid. Toget melder dog kun "label hold" for en PR på hold, også når den har røde tjek, så dem ser kun merge-sessionen.
 
-**Verifikation:** `bash scripts/hooks/__tests__/test-stop-hook.sh` (selv-cleaner; bevarer NOW.md uændret efter test) og `node --test scripts/stop-hook-noise.test.mjs`.
+**Verifikation:** `bash scripts/hooks/__tests__/test-stop-hook.sh` (selv-cleaner; bevarer NOW.md uændret efter test) og `node --test scripts/check-now-md.test.mjs scripts/stop-hook-noise.test.mjs`.
 
 ### `PreToolUse` → `bash scripts/hooks/lint-gh-issue.sh` (matcher: `Bash`) — [#73](https://github.com/NicolaiDolmer/CyclingZone/issues/73)
 
