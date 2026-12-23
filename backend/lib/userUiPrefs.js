@@ -17,6 +17,8 @@ import { TABLE_PREF_KEYS } from "./tableRegistry.js";
 export const UI_PREF_SCHEMA = Object.freeze({
   // #7778: løbssidens ruteprofil skjult (true) eller vist (false/ingen række).
   race_route_hidden: "boolean",
+  // #9723: divisionerne, spilleren følger i Løbscenteret (kommaseparerede league_divisions.id).
+  race_centre_divisions: "string",
   // #9074/#9466: tabellernes kolonnevalg. Valget følger spilleren på alle enheder (TASTE P22).
   ...Object.fromEntries(TABLE_PREF_KEYS.map((key) => [key, "string"])),
 });

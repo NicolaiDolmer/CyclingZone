@@ -4,7 +4,7 @@ import type { Comeback } from "../components/ComebackGuideCard.tsx";
 import { supabase } from "../lib/supabase.ts";
 import { apiFetch } from "../lib/apiFetch.ts";
 import { timeoutSignal } from "../lib/timeoutSignal.ts";
-import { fetchSquadCountInputs } from "../lib/dashboardSquadStats.js";
+import { fetchSquadCountInputs, ridersTowardsCap } from "../lib/dashboardSquadStats.js";
 import { mergeStandings } from "../lib/standingsMerge.js";
 import { computeOverallBoardSatisfaction } from "../lib/boardUtils.js";
 import { hasSignedBoardPlan } from "../lib/boardCopy.js";
@@ -60,6 +60,8 @@ export interface DashboardCore {
   pools: Row[];
   poolStages: ReturnType<typeof poolStageTotals>;
   riders: Row[];
+  /** Every squad, for the contract deadline; `riders` is the squad that counts towards the cap. */
+  roster: Row[];
   seniorRosterReady: boolean;
   pendingIncomingCount: number;
   nextRaces: Row[];
@@ -107,9 +109,9 @@ async function readCore(runtime: DataRuntime, scope: DataScope, team: Row, activ
     // #2182/#3506: same "real team" scope as the standings page (AI teams count).
     supabase.from("teams").select("id, name, division, is_ai, league_division_id")
       .eq("is_test_account", false).eq("is_frozen", false).order("division").order("name").abortSignal(signal),
-    // #1308/#2748/#1150: academy and retired riders excluded; contract_end_season drives the expiry notice.
+    // #2748/#1150: retired riders excluded. Every squad: a youth contract runs out at the season change too (#9785).
     supabase.from("riders").select("id, salary, is_u25, pending_team_id, contract_end_season, squad, is_academy, is_retired")
-      .eq("team_id", team.id).eq("is_academy", false).eq("is_retired", false).abortSignal(signal),
+      .eq("team_id", team.id).eq("is_retired", false).abortSignal(signal),
     // #1090: pending-in + incoming loans with the backend's discriminators.
     fetchSquadCountInputs(supabase, team.id),
     // #1906: only the team's own pool, broad enough (~14 races) for client-side date sorting.
@@ -135,12 +137,14 @@ async function readCore(runtime: DataRuntime, scope: DataScope, team: Row, activ
   // #2328: all of the team's coming pool races, sorted by the calendar date.
   const nextRaces = [...(racesRes.data || [])]
     .sort((a: Row, b: Row) => dateTextToDayOfYear(a.pool_race?.date_text) - dateTextToDayOfYear(b.pool_race?.date_text));
+  const roster: Row[] = ridersRes.data || [];
   const standingsMap: Record<string, Row> = {};
   for (const row of standingsRes.data || []) standingsMap[row.team_id] = row;
   return {
     pools: poolsRes.data || [],
     poolStages: poolStageTotals(poolRacesRes.data || []),
-    riders: ridersRes.data || [],
+    riders: ridersTowardsCap(roster),
+    roster,
     seniorRosterReady: !ridersRes.error,
     pendingIncomingCount: squadCountInputs.pendingIncomingCount,
     nextRaces,
