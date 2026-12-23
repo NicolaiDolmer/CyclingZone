@@ -267,11 +267,14 @@ test("#2490 potentialet: hver ændring af tal eller ord med tidspunkt og grund; 
   await appClient(db).from("rider_potential_estimates").update({ acquired_basis: "bought_scouted" }).eq("rider_id", ANNA).eq("team_id", HOME);
   await at(db, DAY4);
   await updatePotential(db, potential(ANNA, 55, DAY4, { method: "test-p2" }));
+  await at(db, DAY5);
+  await updatePotential(db, potential(ANNA, 58, DAY5, { method: "test-p2", changed_at: DAY5 }));
   assert.deepEqual((await potentialStory(db, ANNA)).map((row) => [row.valid_from, row.previous_measured_at, row.value, row.certainty, row.reason, row.method]), [
     ["12-28 04:10", null, 50, "unsure", "new_knowledge", "test-p1"],
     ["12-29 19:00", "12-29 04:10", 50, "fair", "new_knowledge", "test-p1"],
     ["12-30 04:10", "12-29 19:00", 55, "fair", "raised", "test-p1"],
     ["12-31 04:10", "12-30 04:10", 55, "fair", "sunday", "test-p2"], // ny metode, samme tal; 55 gjaldt fra løftet den 30., ikke den 29.
+    ["01-01 04:10", "12-31 04:10", 58, "fair", "sunday", "test-p2"], // 55 blev regnet igen den 31.
   ]);
 });
 
