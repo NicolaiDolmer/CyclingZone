@@ -165,7 +165,7 @@
       {"op":"clock","check":"O12","plusMinutes":425},
       {"op":"node","check":"V11","script":"train.mjs","args":["--part=night"],"timeoutS":3600,"goOn":true},
       {"op":"node","check":"V12","script":"train.mjs","args":["--part=empty"],"timeoutS":1800,"goOn":true},
-      {"op":"node","check":"R12","script":"digest.mjs","args":["--part=save","--name=nobody","--area=training"],"timeoutS":1800},
+      {"op":"node","check":"R12","script":"train.mjs","args":["--part=save"],"timeoutS":1800},
       {"op":"clock","check":"O17","at":"2026-12-26T23:05:05Z"},
       {"op":"fresh","check":"O17","name":"opened"},
       {"op":"node","check":"V17","script":"train.mjs","args":["--part=waiting"],"timeoutS":3600,"goOn":true},
@@ -183,7 +183,7 @@
       {"op":"clock","check":"O16","plusMinutes":425},
       {"op":"node","check":"V16","script":"train.mjs","args":["--part=night"],"timeoutS":3600,"goOn":true},
       {"op":"node","check":"V20","script":"train.mjs","args":["--part=empty"],"timeoutS":1800,"goOn":true},
-      {"op":"node","check":"R16","script":"digest.mjs","args":["--part=compare","--name=nobody","--area=training"],"timeoutS":1800}
+      {"op":"node","check":"R16","script":"train.mjs","args":["--part=compare"],"timeoutS":1800}
     ],
     "G10": [
       {"op":"clock","check":"O10","at":"2026-12-26T16:00:05Z"},

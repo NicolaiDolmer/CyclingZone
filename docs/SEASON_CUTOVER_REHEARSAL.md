@@ -99,7 +99,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `K22` | Tryk under skiftet, der ikke fik svaret "sæsonen åbner" |
 | `K23`-`K24` | Tryk efter åbningen: som `K20`-`K21` |
 | `K25`-`K28` | Efter natten: hold, der ikke har fået det, delprøven kræver (se "Natten i `G8`"); træning i forkert sæson; ryttere, der ikke har dagens løbsdage præcis én gang; ingen trænede |
-| `M20`-`M22` | Evner, form og karakterer er anderledes, end hvis ingen havde trykket |
+| `M20`-`M22` | Evner, form og karakterer er anderledes, end hvis ingen havde trykket. De tre hold, der trykkede før skiftet, skal være anderledes og tælles kun, hvis de ikke er (se "Natten i `G8`") |
 | `I10`-`I11` | Aldring slukket: planer findes alligevel; intet fald at sammenligne med |
 | `I12`-`I16` | Aldring tændt: ingen plan; fald nu plus plan er ikke faldet ved slukket; faldet for tidligt; plan for pensionerede eller computerhold; datoer uden for sæsonen |
 
@@ -127,7 +127,9 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `V18` | Kl. 02.05, samme nat | Alle har trænet, og ingen to gange |
 | `V19` | Samme nat | Netop de hold, der manglede en startliste, skal gennemgås, og kun af den grund. Ingen andre |
 
-**Åbent:** `G8` er ikke bestået endnu. `M20`-`M22` er røde, fordi et tryk på "Træn nu" før kl. 17 regnes fra formen før nulstillingen, og natten regnes fra formen efter. Kravet bliver først ændret, når ejeren har besluttet, om forskellen er i orden.
+Et tryk på "Træn nu" før kl. 17 regnes fra formen før nulstillingen, og natten regnes fra formen efter. Ejeren har accepteret forskellen (23/12). `M20`-`M22` kræver derfor, at hvert af de tre hold, der trykkede før skiftet, har en forskel i formen, og at ingen andre ryttere har nogen forskel. Prøven stopper, hvis dagens træning ikke er sat til at blive afregnet kl. 24.
+
+**Åbent:** `G8` er ikke bestået endnu. Både den normale nat og natten med manglende startlister skal først være vist på en kopi.
 
 ## Kendte huller
 

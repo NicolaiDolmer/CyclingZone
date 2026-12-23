@@ -1,12 +1,16 @@
 // G8: training around the cutover (#9704). Nine managers press "Train now": three before 17:00,
 // three while the season is changing, three after it has opened. Everybody else waits for the night.
 //   --part=supported  is #9704 in the code under test at all?
-//   --part=before | after | night | empty | waiting | late | review
+//   --part=before | after | night | empty | waiting | late | review | save | compare
 // night is 00:05 on a normal night: every start list is saved, and every team with riders is done.
 // empty: the teams without riders. waiting is 00:05 in another copy, where one division has no start
 // list: its teams must wait, everybody else is done. late is 02:05, after the deadline: they are trained
 // too, and nobody twice. review: why each of them is left to be looked at, team by team.
+// save: every rider after a night without a press. compare: the same riders after the night with presses.
+// The owner has accepted (23/12) that a press before 17:00 is worked out from the form before the reset.
+// So the three teams that pressed then must be different, and nobody else may be.
 // cutover.mjs --press=yes does the presses during the cutover, through pressDuring below.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 
 const DAY = '2026-12-26';
@@ -76,6 +80,28 @@ export const NIGHT_DEMANDS = {
   review: (team) => !team.has_riders || (team.no_start_list ? team.status === 'needs_reconciliation' && team.only_that_reason : team.status !== 'needs_reconciliation'),
 };
 
+/** What training left on each rider who was there before the cutover: M20 abilities, M21 form and injuries, M22 the day's marks. */
+export const TRAINED = { M20: ['rider_derived_abilities', 'true'], M21: ['rider_condition', 'true'], M22: ['rider_training_scores', `tick_date = DATE '${DAY}'`] };
+export const trainedRiders = ([table, where]) => `SELECT b.id::text, b.team_id, (SELECT md5(string_agg(x.line, '|' ORDER BY x.line)) FROM (
+    SELECT (to_jsonb(t) - 'id' - ARRAY(SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '${table}' AND udt_name IN ('timestamptz', 'timestamp')))::text AS line
+    FROM public.${table} t WHERE t.rider_id = b.id AND ${where}) x) AS print FROM rehearsal.riders_before b
+  -- Riders made by the cutover have random ids in two cutovers: they are counted, not compared.
+  UNION ALL SELECT 'new', NULL, count(*)::text FROM public.${table} t WHERE ${where} AND NOT EXISTS (SELECT 1 FROM rehearsal.riders_before b WHERE b.id = t.rider_id)`;
+
+/** Per check: riders who differ and may not, plus teams that pressed before the reset without any difference at all. */
+export function countOutsideRule(alone, pressed, early) {
+  const changed = {};
+  for (const check of Object.keys(TRAINED)) {
+    const before = new Map(alone[check].map((rider) => [rider.id, rider.print]));
+    changed[check] = pressed[check].filter(({ id, print }) => !before.has(id) || before.get(id) !== print);
+    // The same riders on both sides, and somebody trained: two empty answers are not a proof.
+    if (before.size !== pressed[check].length || !alone[check].some(({ id, print }) => id !== 'new' && print)) throw new Error('compare');
+  }
+  const same = early.filter((team) => !changed.M21.some(({ team_id: id }) => id === team)).length;
+  return Object.fromEntries(Object.keys(TRAINED).map((check) => [check,
+    changed[check].filter(({ team_id: id }) => !early.includes(id)).length + (check === 'M21' ? same : 0)]));
+}
+
 const outcome = (db) => db.query(`SELECT md5(string_agg(x, '|' ORDER BY x)) AS print FROM (
   SELECT (to_jsonb(c) - 'updated_at')::text AS x FROM rider_condition c UNION ALL SELECT (to_jsonb(a) - 'generated_at')::text FROM rider_derived_abilities a
   UNION ALL SELECT rider_id::text || game_day FROM training_rider_ticks WHERE tick_date = DATE '${DAY}') rows`).then(([{ print }]) => print);
@@ -86,10 +112,14 @@ if (process.argv[1]?.endsWith('train.mjs')) {
     const [db, supabase] = [await openDatabase(), await openGame()];
     if (part === 'supported') {
       if (!(await db.has('public.training_cutover_state'))) throw new Error('#9704 is not in the code under test');
+      // Saturday's night settles at 24:00. With the switch off the case would show another night than the real one.
+      const [midnight] = await db.query("SELECT value #>> '{}' AS day FROM app_config WHERE key = 'training_midnight_from'");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(midnight?.day ?? '') || midnight.day > DAY) throw new Error('the training does not settle at midnight');
       return;
     }
     if (part === 'before' || part === 'after') {
       const offset = part === 'before' ? 0 : 6;
+      if (part === 'before') await db.query(`CREATE TABLE rehearsal.pressed_early AS SELECT p.id FROM (${TEAMS}) p`.replace('$1', '0'));
       const answers = await pressTeams(db, supabase, offset);
       result(part === 'before' ? 'K20' : 'K23', answers.filter(({ status }) => status !== 200).length);
       // A second press must not train anybody again.
@@ -102,6 +132,15 @@ if (process.argv[1]?.endsWith('train.mjs')) {
       result(part === 'before' ? 'K21' : 'K24', (await outcome(db) === once ? 0 : 1) + others);
       // The cutover resets the riders as they are now, not as they were before the presses (K02-K04).
       if (part === 'before') await db.query('BEGIN; TRUNCATE rehearsal.rider_condition_before; INSERT INTO rehearsal.rider_condition_before SELECT * FROM public.rider_condition; COMMIT');
+      return;
+    }
+    if (part === 'save' || part === 'compare') {
+      const riders = {};
+      for (const [check, table] of Object.entries(TRAINED)) riders[check] = await db.query(trainedRiders(table));
+      if (part === 'save') { writeFileSync('/out/trained-alone.json', JSON.stringify(riders)); return; }
+      const early = (await db.query('SELECT id FROM rehearsal.pressed_early')).map(({ id }) => id);
+      if (early.length !== 3) throw new Error('teams');
+      for (const [check, count] of Object.entries(countOutsideRule(JSON.parse(readFileSync('/out/trained-alone.json', 'utf8')), riders, early))) result(check, count);
       return;
     }
     const demand = NIGHT_DEMANDS[part];
