@@ -182,14 +182,14 @@
     "waiting": {
       "race": "{race} er i gang i din gruppe. Du kommer med efter sidste etape {date}, helt af sig selv.",
       "notFree": "Pladsen er ikke fri endnu. Du kommer med, så snart den er det, helt af sig selv.",
-      "riders": "Du får den næste ledige plads, når du har {required}, og du beholder din tur imens.",
+      "riders": "Du kan få en plads, når du har {required}, og du beholder din tur imens.",
       "places": "Alle pladser er taget lige nu, og {count, plural, =0 {du er først i køen} one {# hold er foran dig} other {# hold er foran dig}}. Du kommer med, så snart en plads bliver fri, også hvis det først sker i næste sæson.",
       "groups": "Grupperne er ikke klar endnu. Du kommer med, så snart de er det, helt af sig selv."
     },
     "withdrawn": "Du kan tilmelde dig igen, når du vil.",
     "signUp": {
-      "short": "Tilmeld dig nu, så får du den næste ledige plads, når du har {required}.",
-      "full": "Tilmeld dig nu, så får du den næste plads, der bliver fri.",
+      "short": "Tilmeld dig nu, så holder du din tur i køen. Du kan få en plads, når du har {required}.",
+      "full": "Tilmeld dig nu, så står du i køen. Den, der har ventet længst, er først.",
       "preparing": "Tilmeld dig nu, så får du en plads, så snart de er det."
     },
     "action": {

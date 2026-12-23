@@ -182,14 +182,14 @@
     "waiting": {
       "race": "{race} is bezig in je groep. Je doet mee na de laatste etappe op {date}, helemaal vanzelf.",
       "notFree": "De plek is nog niet vrij. Je doet mee zodra die vrijkomt, helemaal vanzelf.",
-      "riders": "Je krijgt de volgende vrije plek zodra je er {required} hebt, en tot die tijd houd je je beurt.",
+      "riders": "Je kunt een plek krijgen zodra je er {required} hebt, en tot die tijd houd je je beurt.",
       "places": "Alle plekken zijn nu bezet en {count, plural, =0 {je staat vooraan in de rij} one {# team staat voor je} other {# teams staan voor je}}. Je doet mee zodra er een plek vrijkomt, ook als dat pas volgend seizoen is.",
       "groups": "De groepen zijn nog niet klaar. Je doet mee zodra ze dat zijn, helemaal vanzelf."
     },
     "withdrawn": "Je kunt je weer inschrijven wanneer je wilt.",
     "signUp": {
-      "short": "Schrijf je nu in, dan krijg je de volgende vrije plek zodra je er {required} hebt.",
-      "full": "Schrijf je nu in, dan krijg je de volgende plek die vrijkomt.",
+      "short": "Schrijf je nu in om je beurt in de rij te houden. Je kunt een plek krijgen zodra je er {required} hebt.",
+      "full": "Schrijf je nu in om in de rij te komen. Wie het langst wacht, gaat voor.",
       "preparing": "Schrijf je nu in, dan krijg je een plek zodra ze klaar zijn."
     },
     "action": {

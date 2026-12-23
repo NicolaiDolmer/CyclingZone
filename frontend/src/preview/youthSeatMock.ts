@@ -7,7 +7,7 @@ import { previewYouthSquadsPayload } from "./youthSquadsMock.ts";
 import type { YouthSquad } from "../lib/youthSquadPages.ts";
 
 export const SEAT_STATES = ["ready", "short", "training", "training-short", "waiting", "full", "preparing",
-  "waiting-riders", "waiting-places", "waiting-groups", "in"] as const;
+  "waiting-riders", "waiting-places", "waiting-groups", "waiting-team", "in"] as const;
 export type SeatState = (typeof SEAT_STATES)[number];
 
 const RIVALS = ["Brabant Wielerclub", "Costa Verde", "Étoile du Léman", "Nordkyst Racing", "Team Alderbrook"];
@@ -26,7 +26,8 @@ const RACES: Record<YouthSquad, YouthSeat["nextRaces"]> = {
 
 export function previewYouthSeat(squad: YouthSquad, state: SeatState, over: Partial<YouthSeat> = {}): YouthSeat {
   const short = state === "short" || state === "training-short" || state === "waiting-riders";
-  const queued = state === "waiting-riders" ? "riders" : state === "waiting-places" ? "places" : state === "waiting-groups" ? "groups" : null;
+  const queued = state === "waiting-riders" ? "riders" : state === "waiting-places" ? "places" : state === "waiting-groups" ? "groups"
+    : state === "waiting-team" ? "team" : null;
   const placed = !short && !queued && state !== "full" && state !== "preparing";
   const races = RACES[squad];
   const startable = short ? 4 : squad === "junior" ? 7 : 9;
@@ -42,7 +43,7 @@ export function previewYouthSeat(squad: YouthSquad, state: SeatState, over: Part
     } : null,
     nextRaces: !placed ? [] : state === "waiting" ? races.slice(2) : races,
     wait: state === "waiting" ? { ahead: 0, raceId: races[1].id, raceName: races[1].name, until: "2027-01-05T14:20:00Z" }
-      : queued ? { ahead: queued === "places" ? 2 : 0, raceId: null, raceName: null, until: null } : null,
+      : queued && queued !== "team" ? { ahead: queued === "places" ? 2 : 0, raceId: null, raceName: null, until: null } : null,
     unavailable: !short ? [] : [squad === "junior"
       ? { id: "youth-jun-2", name: "Théo Garnier", reason: "leaving" }
       : { id: "youth-u23-3", name: "Mateo Ferrer", reason: "leaving" }],
@@ -65,6 +66,10 @@ const QUEUES: SeatState[][] = [["short", "waiting-riders", "training-short"], ["
 
 /** Et tryk på knappen, som serveren ville svare. */
 export function previewSeatAnswer(squad: YouthSquad, method: string, state: SeatState | null = null) {
+  // Et frosset hold, der fortryder, kan ikke tilmelde sig igen, så fanen forsvinder.
+  if (state === "waiting-team" && method === "DELETE") {
+    return { outcome: { status: "withdrawn" }, seat: previewYouthSeat(squad, state, { status: "closed", waitingFor: null }) };
+  }
   const queue = QUEUES.find((pair) => state !== null && pair.includes(state));
   if (queue) {
     return method === "DELETE" ? { outcome: { status: "withdrawn" }, seat: previewYouthSeat(squad, queue[0]) }

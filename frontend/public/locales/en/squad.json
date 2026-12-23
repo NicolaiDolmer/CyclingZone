@@ -182,14 +182,14 @@
     "waiting": {
       "race": "{race} is under way in your group. You join after the last stage on {date}, and it happens by itself.",
       "notFree": "The place isn't free yet. You join as soon as it is, and it happens by itself.",
-      "riders": "You get the next free place once you have {required}, and you keep your turn until then.",
+      "riders": "You can get a place once you have {required}, and you keep your turn until then.",
       "places": "Every place is taken right now, and {count, plural, =0 {you're first in the queue} one {# team is ahead of you} other {# teams are ahead of you}}. You join as soon as a place comes free, even if that isn't until next season.",
       "groups": "The groups aren't ready yet. You join as soon as they are, and it happens by itself."
     },
     "withdrawn": "You can sign up again whenever you like.",
     "signUp": {
-      "short": "Sign up now, and you get the next free place once you have {required}.",
-      "full": "Sign up now, and you get the next place that comes free.",
+      "short": "Sign up now to hold your turn in the queue. You can get a place once you have {required}.",
+      "full": "Sign up now to join the queue. Whoever has waited longest goes first.",
       "preparing": "Sign up now, and you get a place as soon as they are."
     },
     "action": {
