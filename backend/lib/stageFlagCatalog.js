@@ -169,6 +169,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "calm_inbox_9514", area: "notifications", label: "Indbakken: ens beskeder samles (underskrifter med akademiet)" },
   // #9514: sæsonskiftets beskeder bliver til højst tre, også som push. Seedet off.
   { key: "season_digest_9514", area: "notifications", label: "Indbakken: sæsonskiftet samles i højst tre beskeder" },
+  // #9723: det nye Løbscenter (løbet først, resten af dagen, valgte divisioner). Kun visning, seedet off.
+  { key: "race_centre_v2_9723", area: "race-day", label: "Løbscenter: løbet først, resten af dagen og valgte divisioner" },
   // #9329: hver tabel har sin egen kontakt til den færdige fælles tabel. Kun visning, seedet off; beta en dag før alle.
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
@@ -460,6 +462,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // #9514: Indbakken og menuens ulaest-tal samler ens beskeder paa dette flag (kun visning).
   "calm_inbox_9514",
   "season_digest_9514",
+  // #9723: Løbscenteret vaelger den nye side paa dette flag (kun visning; beta = beta-testerne).
+  "race_centre_v2_9723",
   // #9329: hver tabel vaelger den faerdige faelles tabel paa sin egen kontakt (kun visning; beta = beta-testerne).
   ...TABLE_FLAG_KEYS,
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).
