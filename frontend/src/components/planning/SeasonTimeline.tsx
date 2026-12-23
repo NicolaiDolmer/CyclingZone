@@ -28,9 +28,10 @@ const BAND: Record<TimelineState, string> = {
   missing: "border border-cz-warning/50 bg-[color-mix(in_srgb,rgb(var(--warning))_14%,var(--bg-card))] text-cz-1",
   locked: CLOSED,
   withdrawn: CLOSED,
+  didNotStart: CLOSED,
   planned: CLOSED,
 };
-const COUNT: Record<TimelineState, string> = { ready: "text-cz-success-t", missing: "text-cz-warning-t", locked: "text-cz-2", withdrawn: "text-cz-2", planned: "text-cz-2" };
+const COUNT: Record<TimelineState, string> = { ready: "text-cz-success-t", missing: "text-cz-warning-t", locked: "text-cz-2", withdrawn: "text-cz-2", didNotStart: "text-cz-2", planned: "text-cz-2" };
 const MONUMENT = "outline-solid outline-2 -outline-offset-2 outline-cz-accent";
 
 /** Rammens bredde og en maaler i navnenes egen skrift. Maaler igen, naar bredden eller skriften skifter. */
@@ -90,7 +91,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
 
   const states = new Set(model.spans.map((b) => b.readiness.state));
   const legend: Array<[string, string]> = [
-    ...([["ready", tp("status.ready")], ["missing", t("racehub.popover.understaffed")], ["locked", tp("status.locked")], ["withdrawn", tp("status.withdrawn")]] as Array<[TimelineState, string]>)
+    ...([["ready", tp("status.ready")], ["missing", t("racehub.popover.understaffed")], ["locked", tp("status.locked")], ["withdrawn", tp("status.withdrawn")], ["didNotStart", t("racehub.status.didNotStart")]] as Array<[TimelineState, string]>)
       .filter(([state]) => states.has(state))
       .map(([state, label]): [string, string] => [BAND[state], label]),
     ...(model.spans.some((b) => b.monument) ? [[MONUMENT, t("matrix.timeline.monument")] as [string, string]] : []),
@@ -125,7 +126,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
                 const stages = band.stages > 1 ? t("seasonView.stagesOnly", { count: band.stages }) : null;
                 const { state, missing } = band.readiness;
                 const count = squadCount(band);
-                const status = state === "planned" ? null : state === "missing" ? tp("status.missing", { count: missing }) : tp(`status.${state}`);
+                const status = state === "planned" ? null : state === "didNotStart" ? t("racehub.status.didNotStart") : state === "missing" ? tp("status.missing", { count: missing }) : tp(`status.${state}`);
                 const countMark = count && <span className={COUNT[state]} style={band.countInline || stages ? { marginInlineStart: COUNT_GAP } : undefined}>{count}</span>;
                 return (
                   <button

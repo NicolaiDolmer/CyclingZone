@@ -92,6 +92,11 @@ const RACE_SLOT_GUARD_ON = Object.freeze({ flag: "training_race_slot_guard_9248"
 const CROSS_SEASON_OFF = Object.freeze({ flag: "auctions_cross_season_8875", when: false });
 const CROSS_SEASON_ON = Object.freeze({ flag: "auctions_cross_season_8875", when: true });
 
+// #8419: Hjaelp beskriver den planlaegningsside, spilleren faar paa /planning. Off = den gamle side med
+// fanerne, on = "<svar>NewPlanning"-tvillingen. (Blokken om den nye side foelger planning_workbench i SECTION_DEFS.)
+const NEW_PLANNING_OFF = Object.freeze({ flag: "planning_v2_default_8419", when: false });
+const NEW_PLANNING_ON = Object.freeze({ flag: "planning_v2_default_8419", when: true });
+
 /**
  * BLOK-niveau (#4847). `dailytraining` er altid synlig, men nogle af dens
  * blokke modsiger hinanden og maa aldrig staa side om side. `when` er den
@@ -197,6 +202,9 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     midRaceTransfers: Object.freeze({ flag: "sale_escrow_enabled", when: false }),
     midRaceTransfersEscrow: Object.freeze({ flag: "sale_escrow_enabled", when: true }),
   }),
+  raceSelection: Object.freeze({
+    seasonOverview: NEW_PLANNING_OFF,
+  }),
   facilities: Object.freeze({
     hireChiefScout: POTENTIAL_ESTIMATE_OFF,
     hireChiefScoutEstimate: POTENTIAL_ESTIMATE_ON,
@@ -219,6 +227,12 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   // #9357: holdklassementet i etapeloeb. Off = dagens svar, on = tvillingen med reglen pr. etape.
   howToWinRace: Object.freeze({ flag: "team_class_per_stage_9357", when: false }),
   howToWinRacePerStage: Object.freeze({ flag: "team_class_per_stage_9357", when: true }),
+  peakPayback: NEW_PLANNING_OFF,
+  peakPaybackNewPlanning: NEW_PLANNING_ON,
+  raceSignupFaq: NEW_PLANNING_OFF,
+  raceSignupFaqNewPlanning: NEW_PLANNING_ON,
+  overlappingRaces: NEW_PLANNING_OFF,
+  overlappingRacesNewPlanning: NEW_PLANNING_ON,
   weekBlocksLockFaq: WEEK_PRIORITY_ON,
   raceDayIntensityFaq: RACE_DAY_TICK_OFF,
   raceDayIntensityPerRaceDayFaq: RACE_DAY_TICK_ON,

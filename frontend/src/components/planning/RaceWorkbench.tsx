@@ -1077,10 +1077,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         )}
       </header>
 
-      {(blockReason || note || outlookText || saveState === "saved" || saveError || data?.lineup_locked || data?.withdrawn) && (
+      {(blockReason || note || outlookText || saveState === "saved" || saveError || data?.lineup_locked || (data?.withdrawn && !data?.did_not_start)) && (
         <div className="border-b border-cz-border px-4 py-2 text-xs" role="status">
           {data?.lineup_locked && <p className="text-cz-2">{t("race.locked")}</p>}
-          {data?.withdrawn && !data?.lineup_locked && <p className="text-cz-2">{t("race.withdrawn")}</p>}
+          {data?.withdrawn && !data?.lineup_locked && !data?.did_not_start && <p className="text-cz-2">{t("race.withdrawn")}</p>}
           {blockReason && <p className="text-cz-danger">{blockReason}</p>}
           {outlookText && <p className={outlookWarns ? "text-cz-warning" : "text-cz-2"}>{outlookText}</p>}
           {saveError && (

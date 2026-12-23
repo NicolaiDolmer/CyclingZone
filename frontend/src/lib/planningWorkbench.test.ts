@@ -216,6 +216,8 @@ test("klar-status: fuld trup er klar, ellers N mangler; laast og afmeldt har ege
   assert.deepEqual(raceReadiness(r, 4), { state: "missing", picked: 4, target: 6, missing: 2 });
   assert.equal(raceReadiness(race("l", 27, 27, { lineupLocked: true }), 3).state, "locked");
   assert.equal(raceReadiness(r, 6, new Set(["a"])).state, "withdrawn");
+  // sel-1: et hold, der blev taget af startlisten ved start, har ikke selv meldt fra (serveren sender begge lister).
+  assert.equal(raceReadiness(race("a", 27, 27, { didNotStart: true }), 3, new Set(["a"])).state, "didNotStart");
   assert.equal(raceReadiness(race("z", 27, 27, { sizeMax: 0 }), 0).state, "missing");
 });
 

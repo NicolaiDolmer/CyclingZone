@@ -38,6 +38,7 @@ test("et låst, kørt eller afmeldt løb beder ikke om noget", () => {
   assert.deepEqual(stateOf({ lineupLocked: true }, 3), ["locked", "3/6"]);
   assert.deepEqual(stateOf({ status: "completed" }, 3), ["locked", "3/6"]);
   assert.deepEqual(stateOf({ lineupLocked: true }, 0, { withdrawn: ["r"] }), ["withdrawn", null]);
+  assert.deepEqual(stateOf({ didNotStart: true, lineupLocked: true }, 3, { withdrawn: ["r"] }), ["didNotStart", null]);
 });
 
 test("en kladde ændrer hverken antallet eller afmeldingen: kun det gemte tæller", () => {

@@ -53,6 +53,7 @@ import {
   activeSeasonNumber,
   viewedSeason,
   firstRaceDate,
+  lastRaceDate,
   type RouteGridRace,
   type RouteGridRider,
   type SeasonLens,
@@ -187,6 +188,13 @@ export default function SeasonMatrixView({
   const upcoming = snapshot?.state === "ready" && activeNumber != null && snapshot.seasonNumber > activeNumber ? snapshot : null;
   const upcomingStart = upcoming ? firstRaceDate(upcoming.races, upcoming.dayDates) : null;
   const expectedDivision = upcomingStart && planner.divisionPending ? planner.expectedDivision : null;
+  // Den viste saeson i én linje (som paa den gamle side): sidehovedet taler altid om den aktive.
+  const shownSeason = snapshot?.state === "ready" && snapshot.races.length > 0 ? snapshot : null;
+  const seasonStart = shownSeason ? firstRaceDate(shownSeason.races, shownSeason.dayDates) : null;
+  const seasonEnd = shownSeason ? lastRaceDate(shownSeason.races, shownSeason.dayDates) : null;
+  const shownDivision = shownSeason && planner.season?.number === shownSeason.seasonNumber
+    ? defaultPlannerDivision(planner.races || [], { divisionPending: planner.divisionPending, expectedDivision: planner.expectedDivision })
+    : null;
 
   return (
     <div data-testid="season-matrix-view" data-lens={lens}>
@@ -228,6 +236,19 @@ export default function SeasonMatrixView({
           </div>
         )}
       </div>
+      {shownSeason && seasonStart && seasonEnd && shownDivision != null && (
+        <p className="mb-1 text-xs tabular-nums text-cz-2" data-testid="season-meta">
+          {t("seasonView.meta", {
+            season: shownSeason.seasonNumber,
+            division: planner.divisionPending
+              ? t("common:expectedDivision.optionExpected", { n: shownDivision })
+              : t("seasonView.divisionLabel", { n: shownDivision }),
+            count: shownSeason.races.length,
+            start: formatShortDate(seasonStart, i18n.language, false),
+            end: formatShortDate(seasonEnd, i18n.language, false),
+          })}
+        </p>
+      )}
       {upcomingStart && (
         <p className="mb-1 text-xs font-semibold text-cz-1" data-testid="season-starts-on">
           {t("seasonView.startsOn", { date: formatShortDate(upcomingStart, i18n.language, false) })}

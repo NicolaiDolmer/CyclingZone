@@ -23,6 +23,8 @@ export interface SeasonRace {
   gameDayEnd: number;
   sizeMin: number;
   sizeMax: number;
+  /** Holdet blev taget af startlisten ved start (#6740). Serveren melder ogsaa loebet som afmeldt. */
+  didNotStart?: boolean;
 }
 
 export interface SeasonEntry {
@@ -173,7 +175,7 @@ export function pickedCounts(entries: SeasonEntry[]): Map<string, number> {
   return counts;
 }
 
-export type ReadinessState = "ready" | "missing" | "locked" | "withdrawn";
+export type ReadinessState = "ready" | "missing" | "locked" | "withdrawn" | "didNotStart";
 
 export interface Readiness {
   state: ReadinessState;
@@ -186,6 +188,7 @@ export interface Readiness {
 export function raceReadiness(race: SeasonRace, picked: number, withdrawn: Set<string> = new Set()): Readiness {
   const target = Math.max(0, Number(race.sizeMax) || 0);
   const missing = Math.max(0, target - picked);
+  if (race.didNotStart) return { state: "didNotStart", picked, target, missing };
   if (withdrawn.has(race.id)) return { state: "withdrawn", picked, target, missing };
   if (race.lineupLocked) return { state: "locked", picked, target, missing };
   return { state: missing === 0 && target > 0 ? "ready" : "missing", picked, target, missing };

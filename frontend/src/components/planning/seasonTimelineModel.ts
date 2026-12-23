@@ -16,6 +16,7 @@ export interface TimelineRace {
   sizeMax?: number;
   status?: string;
   lineupLocked?: boolean;
+  didNotStart?: boolean;
 }
 
 export interface TimelineSpan {
@@ -61,7 +62,7 @@ export interface TimelineLayout {
 
 /** "3/6": gemte ryttere af pladserne. Et afmeldt loeb og et loeb i en kommende saeson har intet antal. */
 export const squadCount = ({ readiness }: Pick<TimelineSpan, "readiness">): string | null =>
-  readiness.state === "withdrawn" || readiness.state === "planned" || !readiness.target ? null : `${readiness.picked}/${readiness.target}`;
+  readiness.state === "withdrawn" || readiness.state === "didNotStart" || readiness.state === "planned" || !readiness.target ? null : `${readiness.picked}/${readiness.target}`;
 
 /**
  * Loebslistens regel, saa siderne aldrig er uenige om en trup. Et koert loeb er laast, ogsaa hvis svaret
@@ -69,7 +70,7 @@ export const squadCount = ({ readiness }: Pick<TimelineSpan, "readiness">): stri
  */
 function readinessOf(race: TimelineRace, picked: number, { withdrawn, readOnly }: TimelineOptions): TimelineSpan["readiness"] {
   const readiness = raceReadiness(race as SeasonRace, picked, new Set(withdrawn));
-  if (readiness.state === "withdrawn") return readiness;
+  if (readiness.state === "withdrawn" || readiness.state === "didNotStart") return readiness;
   const past = race.status != null && isRacePast(race as SeasonRace);
   const state: TimelineState = past || readiness.state === "locked" ? "locked" : readOnly ? "planned" : readiness.state;
   return { ...readiness, state };

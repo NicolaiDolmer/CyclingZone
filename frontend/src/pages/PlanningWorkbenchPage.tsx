@@ -41,6 +41,8 @@ import PlanningHeadLine from "../components/planning/PlanningHeadLine.tsx";
 import OnboardingTour from "../components/OnboardingTour.jsx";
 import { planningTourSteps } from "../components/planning/planningTour.ts";
 import { readTour } from "../lib/onboardingTour.js";
+import ClearAllDialogBase from "../components/racehub/ClearAllDialog.jsx";
+import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../lib/reloadGate.js";
 import { useSelectionReminder, refreshSelectionReminder } from "../hooks/useSelectionReminder.ts";
 import { usePlanningWorkbenchFlag } from "../lib/usePlanningWorkbenchFlag.ts";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
@@ -71,6 +73,7 @@ import {
   loadRaceTerrain,
   loadRiderDetails,
   loadSeasonLoad,
+  loadRaceStartTimes,
   saveRaceSelectionsBulk,
   proposeAssistantSquads,
   withdrawRacesBulk,
@@ -131,6 +134,8 @@ interface SeasonResponse {
   riders?: { id: string }[];
   dayDates?: DayDate[];
   withdrawnRaceIds?: string[];
+  /** Loeb, holdet blev taget af ved start (#6740). Staar ogsaa i withdrawnRaceIds. */
+  didNotStartRaceIds?: string[];
   trainNowLockByRace?: TrainNowLocks;
 }
 
@@ -168,6 +173,7 @@ function useNarrow() {
 
 // #8419: Saeson (fire linser, #8781), Maaned og "Fordel ryttere" hentes foerst, naar de vises.
 type AnyComponent = (props: any) => any;
+const ClearAllDialog: AnyComponent = ClearAllDialogBase as any;
 const I18nReadyGate: AnyComponent = I18nReadyGateBase as any;
 const SeasonMatrixView: AnyComponent = lazyWithRetry(() => import("../components/planning/SeasonMatrixView.tsx")) as any;
 const CalendarPage: AnyComponent = lazyWithRetry(() => import("./CalendarPage.jsx")) as any;
@@ -343,7 +349,10 @@ function Workbench() {
   }, [weekShown, fetchSeason]);
 
   const payload = load.payload;
-  const allRaces = useMemo<SeasonRace[]>(() => payload?.races ?? [], [payload]);
+  const allRaces = useMemo<SeasonRace[]>(() => {
+    const out = new Set(payload?.didNotStartRaceIds ?? []);
+    return (payload?.races ?? []).map((r) => (out.has(r.id) ? { ...r, didNotStart: true } : r));
+  }, [payload]);
   const dates = useMemo(() => dateIndex(payload?.dayDates ?? []), [payload]);
   const withdrawn = useMemo(
     () => new Set<string>([...(payload?.withdrawnRaceIds ?? []), ...withdrawnHere].filter((id) => !rejoined.has(id))),
@@ -510,6 +519,8 @@ function Workbench() {
   // `dirty` daekker ogsaa en ugemt taktik-kladde (#8306).
   const hasDraft = draft.kinds.size > 0;
   useEffect(() => guardUnload(window, dirty || hasDraft), [dirty, hasDraft]);
+  // En ny udgave af spillet genindlaeser aldrig siden, mens en kladde fra Handlinger venter (loebets egen vagt bor i fladen).
+  useReloadBlock(hasDraft || writing !== null, RELOAD_BLOCK_REASONS.DIRTY);
 
   // Mobil-arket lukkes (kryds, Escape, baggrund, stryg ned): en ugemt trup eller taktik-kladde ville
   // forsvinde med fladen, saa spilleren spoerges foerst (Bliv her / Kassér / Gem og luk).
@@ -623,10 +634,29 @@ function Workbench() {
   }, [bulkScope, scopeCtx, shownEntries, shownWithdrawn, locks, draft]);
 
   // En handling lander i kladden; assistenten spoerges gennem sidens skrive-laas (det laeser kun).
-  const runAction = async (kind: BulkKind) => {
+  const runBulk = async (kind: BulkKind, ids: string[]) => {
     setBulkSaved(null);
-    const outcome = await bulk.run(kind, plans[kind].ids, { entries, locks, withdrawn });
+    const outcome = await bulk.run(kind, ids, { entries, locks, withdrawn });
     if (outcome === "done" && bulkScope === "checked") setChecked(new Set());
+  };
+  // Rydder handlingen flere loeb, staar deres navne og starttider foerst (#3061: to hold ryddede en hel saeson uden at se det).
+  const [clearAsk, setClearAsk] = useState<{ races: Array<{ id: string; name: string; startAt?: number }>; now: number } | null>(null);
+  const runAction = (kind: BulkKind) => {
+    const ids = plans[kind].ids;
+    if (kind !== "clear" || ids.length < 2) {
+      void runBulk(kind, ids);
+      return;
+    }
+    const names = new Map(allRaces.map((r) => [r.id, r.name]));
+    setClearAsk({ races: ids.map((id) => ({ id, name: names.get(id) ?? "" })), now: Date.now() });
+    loadRaceStartTimes()
+      .then((starts) => setClearAsk((cur) => cur && { ...cur, races: cur.races.map((r) => ({ ...r, startAt: starts.get(r.id) })) }))
+      .catch(() => {}); // catch-ok: navnene staar der allerede; kun tiderne mangler
+  };
+  const clearListed = () => {
+    const ids = clearAsk?.races.map((r) => r.id) ?? [];
+    setClearAsk(null);
+    void runBulk("clear", ids);
   };
   const toggleCheck = useCallback((id: string) => {
     setChecked((cur) => {
@@ -1009,6 +1039,7 @@ function Workbench() {
             onSelect={requestSelect}
             onWeekChange={(dir: -1 | 1) => setWeekMonday(addDays(activeMonday, dir * 7))}
             onDistribute={openDistribute}
+            today={today}
             canPrev={firstMonday != null && activeMonday > firstMonday}
             canNext={lastMonday != null && activeMonday < lastMonday}
           />
@@ -1152,6 +1183,14 @@ function Workbench() {
         <OnboardingTour pageKey="races" steps={tourSteps} />
       )}
       <div hidden={!weekShown}>{content}</div>
+      <ClearAllDialog
+        open={clearAsk !== null}
+        races={clearAsk?.races ?? []}
+        now={clearAsk?.now ?? 0}
+        busy={writing !== null}
+        onKeep={() => setClearAsk(null)}
+        onClearAnyway={clearListed}
+      />
       {other}
     </div>
   );

@@ -679,7 +679,9 @@ const FAQ_KEYS = [
   // regnet med den siden 13/7.
   "peakValue",
   "peakPayback",
+  "peakPaybackNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "raceSignupFaq",
+  "raceSignupFaqNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "raceClassificationsFaq",
   "raceJerseysFaq",
   "raceRouteRealismFaq",
@@ -736,6 +738,7 @@ const FAQ_KEYS = [
   "season0To1SpecialCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "season1RaceCalendarFaq",
   "overlappingRaces",
+  "overlappingRacesNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "stageRaceLockout",
   "autoSelect",
   "teamStrategyFaq",

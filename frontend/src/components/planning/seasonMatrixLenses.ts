@@ -158,6 +158,14 @@ export function firstRaceDate(races: Array<{ gameDayStart?: number | null }>, da
   return dayDates.find((d) => d.gameDay === first)?.date ?? null;
 }
 
+/** Datoen for holdets sidste loebsdag i saesonen, eller null, mens kalenderen mangler. */
+export function lastRaceDate(races: Array<{ gameDayEnd?: number | null }>, dayDates: Array<{ gameDay: number; date: string }>): string | null {
+  const days = races.map((r) => r.gameDayEnd).filter((d): d is number => typeof d === "number");
+  if (!days.length) return null;
+  const last = Math.max(...days);
+  return dayDates.find((d) => d.gameDay === last)?.date ?? null;
+}
+
 interface MatrixColumnLike {
   raceId: string;
   gameDay: number;

@@ -43,6 +43,13 @@ export async function saveRaceSelection(raceId: string, body: unknown) {
   return authed(`/api/races/${encodeURIComponent(raceId)}/selection`, { method: "PUT", body: JSON.stringify(body) });
 }
 
+/** Starttidspunktet pr. kommende loeb til dialogen foer en stor rydning (samme svar som den gamle "Ryd alt"). */
+export async function loadRaceStartTimes(): Promise<Map<string, number>> {
+  const res = await authed("/api/races/distribution/clear-preview?scope=all");
+  const races: Array<{ id: string; startAt: number }> = res.ok && Array.isArray(res.data?.races) ? res.data.races : [];
+  return new Map(races.map((r) => [r.id, r.startAt]));
+}
+
 /**
  * Gem flere loebs udtagelse i ét kald (PUT /api/races/selection/bulk): samme regler som et enkelt gem,
  * og alt eller intet pr. kald. Bruges af Handlinger-kladden, naar spilleren gemmer den.
