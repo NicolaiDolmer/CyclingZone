@@ -24,6 +24,7 @@ import { foldNameNordic } from "../lib/pcmRiderMatcher.js";
 import { readAll, readAllIn, type PagedQuery } from "../lib/readAll.ts";
 import { bestRoleForAbilities } from "../lib/riderBestRoleCache.js";
 import { fetchExistingFoldedRiderNames } from "../lib/riderNamePool.js";
+import { PRIVATE_CONFIG_TABLE } from "../lib/privateConfig.ts";
 import { KNOWN_NAMES } from "../lib/riderNations/knownNames.ts";
 import { RIDER_NATIONS } from "../lib/riderNations/riderNations.ts";
 import { assertBalanceInternalsPath } from "./generateYouthSquadsS4.js";
@@ -95,10 +96,10 @@ const OTHER_LIST = (runId: string): string => `Navnet ${runId} hører til en and
 async function claimRun(supabase: SupabaseClient, cohort: Cohort): Promise<void> {
   const key = `rider_cohort_${cohortIdPrefix(cohort.runId)}`;
   const { sha256 } = sealCohort(cohort);
-  const { error } = await supabase.from("private_config")
+  const { error } = await supabase.from(PRIVATE_CONFIG_TABLE)
     .upsert([{ key, value: { run: cohort.runId, sha256 }, updated_by: "juniorCohort9835" }], { onConflict: "key", ignoreDuplicates: true });
   if (error) throw new Error(`private_config: ${error.message}`);
-  const { data, error: readError } = await supabase.from("private_config").select("value").eq("key", key).maybeSingle();
+  const { data, error: readError } = await supabase.from(PRIVATE_CONFIG_TABLE).select("value").eq("key", key).maybeSingle();
   if (readError) throw new Error(`private_config: ${readError.message}`);
   if ((data?.value as { sha256?: string } | undefined)?.sha256 !== sha256) throw new Error(OTHER_LIST(cohort.runId));
 }
@@ -137,7 +138,7 @@ export async function writeCohort(supabase: SupabaseClient, cohort: Cohort): Pro
   const missing = cohort.riders.flatMap((rider, i) => (stored.has(rider.id) ? [] : [i]));
   const clashes = missing.filter((i) => taken.has(foldNameNordic(`${cohort.riders[i]!.firstname} ${cohort.riders[i]!.lastname}`))).length;
   const nameTaken = `${clashes} navn(e) er taget, siden listen blev lavet. ${stored.size} af ${ids.length} ryttere er oprettet, og ingen nye blev skrevet. `;
-  if (clashes > 0 && stored.size === 0) throw new Error(`${nameTaken}Lav listen igen`);
+  if (clashes > 0 && stored.size === 0) throw new Error(`${nameTaken}Lav listen igen med et nyt --run`);
   await claimRun(supabase, cohort);
   // En afbrudt kørsel gøres færdig først, så dens ryttere får deres evner, selv om resten må have nye navne.
   await write(ids.flatMap((id, i) => (stored.has(id) ? [i] : [])));
