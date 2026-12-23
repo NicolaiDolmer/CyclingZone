@@ -7,12 +7,12 @@
       "topic": "Planning",
       "area": "races",
       "en": {
-        "title": "Help when you pick a role",
-        "body": "On the new planning page, each role now tells you what it does on the terrain of the race."
+        "title": "See who is peaking and what each role does",
+        "body": "On the new planning page, the squad now shows which riders are peaking or in a form dip at the race. Point at a role to see what it does on the terrain."
       },
       "da": {
-        "title": "Hjælp, når du vælger rolle",
-        "body": "På den nye planlægningsside fortæller hver rolle nu, hvad den gør i løbets terræn."
+        "title": "Se, hvem der topper, og hvad rollen gør",
+        "body": "På den nye planlægningsside viser truppen nu, hvilke ryttere der topper eller er i formhul i løbet. Peg på en rolle for at se, hvad den gør i terrænet."
       },
       "refs": [
         8419

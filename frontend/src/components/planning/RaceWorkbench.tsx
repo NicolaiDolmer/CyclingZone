@@ -56,6 +56,7 @@ import {
   nextSort,
   overlappingRaces,
   nextPeakByRider,
+  formMarksForRace,
   toggleMobileColumn,
   MOBILE_COLUMNS,
   selectionDirty,
@@ -366,6 +367,13 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const peak = usePeakBoard({ data: peakData, raceId: race.id, today, gate });
   // Hvornaar rytteren formtopper (punkt 7): staar ved Form i Trup, aldrig i Status.
   const peakNext = useMemo(() => nextPeakByRider(peak.rows), [peak.rows]);
+  // Topper han her, eller er han i formhul her (ejer 23/12)? Et loeb, holdet ikke koerer, har ingen maerker (#6740).
+  const board = peak.board;
+  const notRacing = data?.withdrawn === true || data?.did_not_start === true;
+  const formMarks = useMemo(
+    () => (notRacing || !board ? undefined : formMarksForRace({ riders: board.riders, races: board.races, raceId: race.id, paybackDays: board.paybackDays })),
+    [notRacing, board, race.id],
+  );
   const sortedRows = useMemo(() => sortSquadRows(rows, sort, sel), [rows, sort, sel]);
 
   const size = data?.size ?? { min: 1, max: race.sizeMax };
@@ -944,6 +952,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               seasonYear={seasonYear}
               showLoad={expectedLoad != null}
               peakNext={peakNext}
+              formMarks={formMarks}
               mobileColumns={mobileColumns}
               trainNowLabel={trainNowLockCopy(tr, data?.trainNowLock?.pressedAt ?? null, i18n.language).rider}
               matchLabel={matchScope === "race" ? null : t("match.stage", { n: matchScope + 1 })}

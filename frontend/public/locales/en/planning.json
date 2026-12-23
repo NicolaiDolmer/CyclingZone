@@ -77,7 +77,11 @@
     "busy": "In {race}",
     "busyTitle": "Picked for {race}, which shares race days",
     "overAge": "Over age",
-    "trainNow": "Trained today"
+    "trainNow": "Trained today",
+    "peakHere": "Peaking here",
+    "dipHere": "Form dip here",
+    "dipTitle": "Form dip after a peak",
+    "dipTitlePoints": "Form dip after a peak ({points} form)"
   },
   "race": {
     "unsaved": "Unsaved",
@@ -146,7 +150,7 @@
     },
     "helpAria": "What does {column} mean?",
     "help": {
-      "status": "Why a rider cannot be picked right now: injured, too old, in another race on the same days or locked by Train now.",
+      "status": "Why a rider cannot be picked right now: injured, too old, in another race on the same days or locked by Train now. It also shows if the rider is peaking or in a form dip at this race.",
       "role": "The rider's job in this race. Only picked riders have a role.",
       "type": "The rider's natural type.",
       "rating": "The rider's rating in his best role right now.",

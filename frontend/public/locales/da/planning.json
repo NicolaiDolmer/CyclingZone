@@ -77,7 +77,11 @@
     "busy": "I {race}",
     "busyTitle": "Udtaget til {race}, som deler løbsdage",
     "overAge": "For gammel",
-    "trainNow": "Trænet i dag"
+    "trainNow": "Trænet i dag",
+    "peakHere": "Topper her",
+    "dipHere": "Formhul her",
+    "dipTitle": "Formhul efter en formtop",
+    "dipTitlePoints": "Formhul efter en formtop ({points} form)"
   },
   "race": {
     "unsaved": "Ikke gemt",
@@ -146,7 +150,7 @@
     },
     "helpAria": "Hvad betyder {column}?",
     "help": {
-      "status": "Hvorfor en rytter ikke kan udtages lige nu: skadet, for gammel, i et andet løb på de samme dage eller låst af Træn nu.",
+      "status": "Hvorfor en rytter ikke kan udtages lige nu: skadet, for gammel, i et andet løb på de samme dage eller låst af Træn nu. Her står også, om rytteren topper eller er i formhul i løbet.",
       "role": "Rytterens opgave i løbet. Kun udtagne ryttere har en rolle.",
       "type": "Rytterens naturlige type.",
       "rating": "Rytterens rating i hans bedste rolle lige nu.",
