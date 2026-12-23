@@ -19,6 +19,8 @@ export type Stretch6912Options = {
   /** Udbruddets forspring til feltet, naar stykket begynder. */
   gap?: number;
   from?: number;
+  /** Stykket er en stigning, men ikke den sidste. */
+  climb?: boolean;
   /** De fire mand i udbruddet. Udeladt = fra fire andre hold end feltets. */
   breakers?: string[];
   /** Udbruddet er delt: de to sidste mand ligger saa mange sekunder efter de to forreste. */
@@ -50,7 +52,7 @@ export type Stretch6912Options = {
   parts?: Partial<HoldParts6912>;
 };
 
-export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, betweenAttacks = false, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, automatic = [], chasing = [], follower, oneDay = false, parts = {} }: Stretch6912Options = {}) {
+export function stretch6912({ gap = 300, from = 60, climb = false, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, betweenAttacks = false, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, automatic = [], chasing = [], follower, oneDay = false, parts = {} }: Stretch6912Options = {}) {
   const groups = [
     { id: "breakaway-0", kind: "breakaway", origin: "breakaway", rider_ids: split === undefined ? breakers : breakers.slice(0, 2), gap_seconds: 0, cohesion: 1 },
     ...(split === undefined ? [] : [{ id: "breakaway-9", kind: "breakaway", origin: "breakaway", rider_ids: breakers.slice(2), gap_seconds: split, cohesion: 1 }]),
@@ -65,7 +67,7 @@ export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, 
     riders[id] = { rider_id: id, group_id: g.id, cp: 0.5, wprimeMax: 0.4, wprime: 0.4, dayform: 0, seconds_over_cp: 0, work_norm: 0, incidents: 0, status: "racing", time_seconds: 0, team_cp_factor: fresh[id] ?? 1 } as unknown as RiderState;
   }
   const route = { distance_km: 170, profile_type: "mountain", finale_type: "long_climb", weather: { kind: "sun", wind_exposure: 0 }, waypoints: [], segments: [
-    { kind: "flat", from_km: 0, to_km: 10 }, { kind: "flat", from_km: from, to_km: from + 10 }, { kind: "climb", from_km: STRETCH_FOOT_KM, to_km: 170, gradient_pct: 7.5, category: "HC" },
+    { kind: "flat", from_km: 0, to_km: 10 }, climb ? { kind: "climb", from_km: from, to_km: from + 10, gradient_pct: 6, category: "1" } : { kind: "flat", from_km: from, to_km: from + 10 }, { kind: "climb", from_km: STRETCH_FOOT_KM, to_km: 170, gradient_pct: 7.5, category: "HC" },
   ] } as unknown as RouteV2;
   const everyone = [...FIELD, ...breakers];
   const deficitOf = (id: string) => deficits[id] ?? (isCaptain(id) ? FIELD.filter(isCaptain).indexOf(id) * 20 : 2400 + everyone.indexOf(id));

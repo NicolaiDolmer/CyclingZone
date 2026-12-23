@@ -355,6 +355,14 @@ test("#6912 Jag: staar ordren stille for en egen rytter mellem udbruddet og favo
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, from: 150 }), [], "paa den sidste stigning jager ingen hold");
 });
 
+test("#6912 Jag: er klassementsrytteren selv foran, kommer linjen ikke (den ville sige, at holdet omkring ham har ham foran, og roebe ordren)", () => {
+  const run = (rider: string) => stretch({ jag: ["A"], between: [rider], betweenGap: 30 });
+  const lines = (rider: string) => run(rider).events.filter((e) => e.type === "own_riders_ahead").length;
+  assert.equal(lines("A5"), 1, "ellers proever testen intet");
+  assert.equal(lines("A1"), 0);
+  assert.equal(run("A1").paid("A2"), 0, "ordren staar stadig stille");
+});
+
 test("#6912 Jag: filmens linje roeber ikke, om holdet havde ordren eller selv ville have jaget (ejer 21/12: skjulte ordrer maa ikke afsloeres)", () => {
   const line = (jag: string[]) => stretch({ jag, deficits: { E1: 300 }, breakers: ["A6", "E1", "G1", "H1"] }).events.filter((e) => e.type === "own_riders_ahead").map((e) => e.params);
   assert.equal(line([]).length, 1, "ellers proever testen intet");
@@ -371,6 +379,27 @@ test("#6912 delt udbrud: staar ordren stille for en egen rytter, jager holdet he
       assert.deepEqual(r.events.filter((e) => e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.params.rider_ids]), [["A", ["A6"]]], what);
     }
   }
+});
+
+test("#6912 Jag: staar ordren stille, betaler holdets hjaelpere i feltet heller ikke, naar en anden gruppe er naermest udbruddet (ejer 5/10, #6187)", () => {
+  // Paa en stigning jager feltet et farligt udbrud, ogsaa naar en gruppe koerer imellem. A5 er foran, til han er taettere paa favoritterne end paa de forreste.
+  const paid = (betweenGap: number) => {
+    const r = stretch({ climb: true, gap: 820, deficits: { E1: 300 }, between: ["A5"], betweenGap, jag: ["A"] });
+    return { A: ["A2", "A3", "A4"].reduce((sum, id) => sum + r.paid(id), 0), B: r.paid("B2") };
+  };
+  for (const behind of [30, 200, 400]) {
+    assert.equal(paid(behind).A, 0, `${behind} sekunder efter udbruddet`);
+    assert.ok(paid(behind).B > 0, "de andre hold jager som foer");
+  }
+  assert.ok(paid(420).A > 0, "han er sat af, saa ordren gaelder igen");
+});
+
+test("#6912 Jag: er holdets egen rytter forrest i et senere angreb foran dagens udbrud, jager holdet heller ikke udbruddet lige bag ham (ejer 5/10, #6187)", () => {
+  const run = (attacker: string, jag: string[]) => stretch({ deficits: { E1: 300 }, between: [attacker], betweenGap: -20, betweenAttacks: true, jag });
+  const helpers = (r: ReturnType<typeof stretch>) => ["A2", "A3", "A4"].map((id) => r.paid(id));
+  assert.ok(helpers(run("B5", ["A"]))[0] > 0, "ellers proever testen intet: en andens rytter foran stopper ikke ordren");
+  assert.deepEqual(helpers(run("A5", ["A"])), [0, 0, 0]);
+  assert.deepEqual(run("A5", ["A"]).events.filter((e) => e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.params.rider_ids]), [["A", ["A5"]]]);
 });
 
 test("#6912 Jag: et senere angreb uden egne ryttere jages som foer, ogsaa naar ordren staar stille over for dagens udbrud", () => {
@@ -417,6 +446,12 @@ test("#6912 Jag: er udbruddet koert forbi af favoritterne, siger filmen ikke, at
   const lines = (o: Stretch6912Options) => stretch({ jag: ["A"], ...o }).events.filter((e) => e.type === "own_riders_ahead");
   assert.equal(lines({ between: ["A5"], betweenGap: 30 }).length, 1, "ellers proever testen intet");
   for (const gap of [-30, -300]) for (const breakers of [undefined, ["A6", "F1", "G1", "H1"]]) assert.deepEqual(lines({ gap, breakers }), [], `${-gap} sekunder bag favoritterne`);
+  // Heller ikke naar ryttere bag udbruddet, ogsaa holdets egne, stadig koerer efter det.
+  const behind: Stretch6912Options = { breakers: ["A6", "F1", "G1", "H1"], late: ["A", "C"].flatMap((t) => [2, 3, 4, 5].map((n) => `${t}${n}`)), lateGap: 400 };
+  assert.equal(lines({ ...behind, gap: 30 }).length, 1, "ellers proever testen intet");
+  for (const gap of [-30, -300]) assert.deepEqual(lines({ ...behind, gap }), [], `${-gap} sekunder bag favoritterne, med ryttere bagved`);
+  // Men er egen rytter i et senere angreb foran favoritterne, er han foran, og linjen kommer som foer.
+  assert.deepEqual(lines({ gap: -60, between: ["A5"], betweenGap: -200, betweenAttacks: true }).map((e) => e.params.rider_ids), [["A5"]]);
 });
 
 test("#6912 Jag: er udbruddet koert forbi af favoritterne, jager holdet det ikke, og det mister heller ikke sin plads", () => {

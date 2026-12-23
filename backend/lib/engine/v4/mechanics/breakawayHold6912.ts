@@ -403,6 +403,11 @@ export function frontBreakaway6912(groups: readonly RaceGroup[]): RaceGroup | nu
   return front?.origin === "breakaway" ? front : null;
 }
 
+/** Dagens udbrud, den forreste del, ogsaa naar et senere angreb er foran det. */
+export function dayBreakaway6912(groups: readonly RaceGroup[]): RaceGroup | null {
+  return frontBreakaway6912(groups.filter((g) => g.origin === "breakaway"));
+}
+
 /**
  * Hvor en egen rytter er foran, saa hans hold ikke koerer forrest mod ham (ejer 5/10, #6187): blandt de forreste, og
  * i enhver gruppe der er taettere paa dem end paa favoritterne. Dem ville jagten hente foerst. Er han taettere paa
