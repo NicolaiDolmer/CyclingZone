@@ -395,8 +395,8 @@ test("#8875 (6, 7): rytteren på auktion får ingen ny løn, holdet går i minus
     [{ type: "salary", amount: -SALARY, after_balance: -40_000 }, { type: "interest", amount: -4_000, after_balance: -44_000 }]);
   assert.deepEqual(booked.map((row) => [row.amount, row.after_balance]), expected.map((row) => [row.amount, row.after_balance]), "visningen = motoren");
   assert.equal((await one("SELECT count(*)::int AS n FROM loans")).n, 0, "intet nødlån");
-  // Ejerens regel fra 18/12 (#9543) gælder uændret: løn uden dækning tæller, og to sæsoner i træk fryser.
-  assert.deepEqual(await one("SELECT emergency_loan_streak, transfer_frozen FROM teams WHERE id = $1", [TEAM]), { emergency_loan_streak: 1, transfer_frozen: false });
+  // Ejer 23/12: ingen spærring for udækket løn, når der ikke gives nødlån. Slukket gælder reglen fra #9543.
+  assert.deepEqual(await one("SELECT emergency_loan_streak, transfer_frozen FROM teams WHERE id = $1", [TEAM]), { emergency_loan_streak: 0, transfer_frozen: false });
   assert.equal((await one("SELECT team_id FROM riders WHERE id = $1", [ON_AUCTION])).team_id, TEAM, "han bliver, til auktionen lukker");
 
   await start();
