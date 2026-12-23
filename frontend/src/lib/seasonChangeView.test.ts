@@ -92,7 +92,7 @@ test("#9785 holdets linjer fører til siden, hvor det kan ordnes", () => {
   const rows = todoRows([
     { key: "contracts", count: 4 }, { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
     { key: "youth_riders", squad: "u23", riders: 5, needed: 6 }, { key: "youth_train_only", squad: "junior" },
-    { key: "youth_train_only", squad: "u23" }, { key: "wages", missing: 293_411, emergency_loan: false, with_bids: false },
+    { key: "youth_train_only", squad: "u23" }, { key: "wages", missing: 291_000, emergency_loan: false, with_bids: false },
   ]);
   assert.deepEqual(rows.map((row) => [row.text.key, row.to, row.link, row.danger]), [
     ["todo.contracts", "/team?tab=contracts", "team:tabs.contracts", false],
@@ -108,7 +108,7 @@ test("#9785 holdets linjer fører til siden, hvor det kan ordnes", () => {
 
 test("#9785 manglende løn rundes op, så ingen tror, at mindre er nok", () => {
   const amount = (missing: number) => todoRows([{ key: "wages", missing, emergency_loan: true, with_bids: false }])[0].amount;
-  assert.equal(amount(293_411), 300_000);
+  assert.equal(amount(291_000), 300_000);
   assert.equal(amount(300_000), 300_000);
   assert.equal(amount(100_001), 110_000);
   assert.equal(amount(42_300), 43_000);

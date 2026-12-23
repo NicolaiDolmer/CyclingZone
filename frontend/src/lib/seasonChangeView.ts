@@ -113,7 +113,7 @@ export function timelineRows({ changeAt, fromSeason, toSeason, timeline }: Seaso
   ];
 }
 
-/** Rundes op, så ingen tror, at et mindre beløb er nok. Det præcise tal står under Økonomi. */
+/** Rundes op, så ingen tror, at et mindre beløb er nok. Økonomi har det præcise tal, men uden bud på åbne auktioner. */
 function roundUp(missing: number): number {
   const step = missing >= 100_000 ? 10_000 : 1_000;
   return Math.ceil(missing / step) * step;

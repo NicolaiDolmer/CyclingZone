@@ -345,6 +345,13 @@ test("fejler holdets tal, står rækkefølgen der stadig, og fejlen meldes", asy
   assert.equal(errors.length, 1);
 });
 
+test("kan holdets bud ikke læses, siger siden det i stedet for at regne uden dem", async () => {
+  const errors: unknown[] = [];
+  const page = await load(createFakeSupabase(world(), { errors: { auctions: { select: "nede" } } }), { reportError: (error: unknown) => errors.push(error) });
+  assert.equal(page.visible && page.todo, null);
+  assert.match(String(errors), /nede/);
+});
+
 test("kendes saldoen ikke, gættes der ikke på lønnen", async () => {
   const errors: unknown[] = [];
   const page = await load(createFakeSupabase(world()), {

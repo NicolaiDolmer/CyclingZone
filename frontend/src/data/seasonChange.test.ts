@@ -36,7 +36,7 @@ test("#9785 side: holdets linjer og rækkefølgen læses", () => {
     { key: "contracts", count: 4 },
     { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
     { key: "youth_train_only", squad: "u23" },
-    { key: "wages", missing: 293_411, emergency_loan: true, with_bids: true },
+    { key: "wages", missing: 291_000, emergency_loan: true, with_bids: true },
   ];
   const page = parseSeasonChangePage({ ...STATUS, todo, timeline: TIMELINE });
   assert.deepEqual(page?.todo, todo);
@@ -54,6 +54,8 @@ test("#9785 side: en linje fra en nyere server springes over, men en ødelagt li
   assert.deepEqual(parseSeasonChangePage({ ...STATUS, todo: [{ key: "noget_nyt" }, { key: "contracts", count: 1 }], timeline: TIMELINE })?.todo, [{ key: "contracts", count: 1 }]);
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: [{ key: "contracts" }], timeline: TIMELINE }));
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: [{ key: "youth_riders", squad: "senior", riders: 1, needed: 6 }], timeline: TIMELINE }));
+  const wages = { key: "wages", missing: 1000, emergency_loan: false };
+  invalid(() => parseSeasonChangePage({ ...STATUS, todo: [wages], timeline: TIMELINE })); // uden with_bids ved siden ikke, hvilken sætning der er rigtig
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: "ingen", timeline: TIMELINE }));
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: [], timeline: { ...TIMELINE, first_race_at: 5 } }));
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: [] }));
