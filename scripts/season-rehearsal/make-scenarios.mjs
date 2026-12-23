@@ -22,6 +22,7 @@ const calendar = (n) => ['senior', 'u23', 'junior'].map((squad) => node(check('O
 
 const AFTERNOON = '2026-12-26T15:30:00Z';
 const OPENING = '2026-12-26T16:00:05Z';
+const NIGHT = '2026-12-26T23:05:05Z';
 const RACE_DAY = '2026-12-28T10:00:05Z';
 const goOn = { goOn: true };
 
@@ -62,13 +63,16 @@ export const scenarios = {
     G6: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.slice(0, 6).flatMap((stop, index) => stopped(11 + index, stop))],
     // The other half, so that both fit in a job. The two can run at the same time.
     G6B: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.slice(6).flatMap((stop, index) => stopped(17 + index, stop))],
+    // A normal night first, without a press. Then the same opened season with a division that has no start list:
+    // it waits until 02:00. Last the presses, and a normal night to compare with the first.
     G8: [
       node('O10', 'train', ['--part=supported'], 120), snapshot(10, 'base'),
-      flip(11, 'training_train_now_bonus', 'off'), clock(11, OPENING), cutover(11), wait(12, 7 * 60 + 5), node('V12', 'train', ['--part=night'], HOUR), wait(12, 120), node('V11', 'train', ['--part=late'], HOUR),
-      digest(12, 'save', 'nobody', 'training'),
+      flip(11, 'training_train_now_bonus', 'off'), clock(11, OPENING), cutover(11), snapshot(11, 'opened'),
+      wait(12, 7 * 60 + 5), node('V11', 'train', ['--part=night'], HOUR, goOn), node('V12', 'train', ['--part=empty'], HOUR / 2, goOn), digest(12, 'save', 'nobody', 'training'),
+      ...freshAt(17, NIGHT, 'opened'), node('V17', 'train', ['--part=waiting'], HOUR, goOn), wait(18, 120), node('V18', 'train', ['--part=late'], HOUR, goOn), node('V19', 'train', ['--part=review'], HOUR / 2, goOn),
       ...freshAt(13, '2026-12-26T15:40:00Z'), flip(13, 'training_train_now_bonus', 'off'), node('V13', 'train', ['--part=before'], HOUR / 2, goOn),
       clock(14, OPENING), cutover(14, 'published', ['--press=yes']), controls(14, [], goOn), node('V15', 'train', ['--part=after'], HOUR / 2, goOn),
-      wait(16, 7 * 60 + 5), node('V16', 'train', ['--part=night'], HOUR, goOn), wait(17, 120), node('V17', 'train', ['--part=late'], HOUR, goOn), digest(16, 'compare', 'nobody', 'training'),
+      wait(16, 7 * 60 + 5), node('V16', 'train', ['--part=night'], HOUR, goOn), node('V20', 'train', ['--part=empty'], HOUR / 2, goOn), digest(16, 'compare', 'nobody', 'training'),
     ],
     // Form, fatigue and injuries: stopped after each of the three, in one and the same cutover.
     G10: [

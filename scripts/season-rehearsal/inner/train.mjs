@@ -1,9 +1,11 @@
 // G8: training around the cutover (#9704). Nine managers press "Train now": three before 17:00,
 // three while the season is changing, three after it has opened. Everybody else waits for the night.
 //   --part=supported  is #9704 in the code under test at all?
-//   --part=before | after | night | late
-// night is 00:05. One division has no start list for the day: its managers must wait, everybody else
-// is trained. late is 02:05, after the deadline: now they are trained too, and nobody twice.
+//   --part=before | after | night | empty | waiting | late | review
+// night is 00:05 on a normal night: every start list is saved, and every team with riders is done.
+// empty: the teams without riders. waiting is 00:05 in another copy, where one division has no start
+// list: its teams must wait, everybody else is done. late is 02:05, after the deadline: they are trained
+// too, and nobody twice. review: why each of them is left to be looked at, team by team.
 // cutover.mjs --press=yes does the presses during the cutover, through pressDuring below.
 import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 
@@ -43,6 +45,37 @@ export async function pressDuring({ db, supabase, stats }) {
   result('K22', answers.filter(({ status, body }) => status !== 409 || body?.error !== 'season_opening').length);
 }
 
+const MANAGERS = `(SELECT t.* FROM teams t WHERE NOT t.is_ai AND NOT COALESCE(t.is_bank, false) AND NOT COALESCE(t.is_frozen, false)
+  AND NOT COALESCE(t.is_test_account, false) AND t.parked_at IS NULL AND EXISTS (SELECT 1 FROM rehearsal.riders_before r WHERE r.team_id = t.id AND NOT r.is_retired))`;
+
+/** One row per manager's team: what the night owes it, and what it got. rehearsal.missing_start_lists is empty on a normal night. */
+export const NIGHT_TEAMS = `SELECT m.id, w.status,
+    EXISTS (SELECT 1 FROM riders r WHERE r.team_id = m.id AND NOT r.is_retired) AS has_riders,
+    -- Every rider it had left by rule: the contract ran to S6 or earlier, or the rider retired.
+    NOT EXISTS (SELECT 1 FROM rehearsal.riders_before b LEFT JOIN riders r ON r.id = b.id WHERE b.team_id = m.id AND NOT b.is_retired
+      AND NOT COALESCE(b.contract_end_season <= 6, false) AND NOT COALESCE(r.is_retired, false)) AS all_left_by_rule,
+    EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x WHERE x.league_division_id = m.league_division_id) AS no_start_list,
+    -- The game's own reason, rider by rider: only races without a start list, and nobody set aside for another reason.
+    EXISTS (SELECT 1 FROM training_condition_settlements s CROSS JOIN LATERAL jsonb_array_elements(s.missing_evidence) e
+      WHERE s.team_id = m.id AND s.season_id = '${S6}' AND s.tick_date = DATE '${DAY}')
+    AND NOT EXISTS (SELECT 1 FROM training_condition_settlements s CROSS JOIN LATERAL jsonb_array_elements(s.missing_evidence) e
+      WHERE s.team_id = m.id AND s.season_id = '${S6}' AND s.tick_date = DATE '${DAY}'
+        AND NOT EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x WHERE x.league_division_id = m.league_division_id
+          AND x.race_id::text = e->>'raceId' AND x.stage_number::text = e->>'stageNumber'))
+    AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(w.quarantine_evidence, '[]'::jsonb)) q WHERE q->>'kind' IS DISTINCT FROM 'departed') AS only_that_reason
+  FROM ${MANAGERS} m LEFT JOIN training_date_work w ON w.team_id = m.id AND w.season_id = '${S6}' AND w.tick_date = DATE '${DAY}'`;
+
+/** The teams that did not get what the part demands. No team is left out: each has one demand in each part. */
+export const NIGHT_DEMANDS = {
+  night: (team) => !team.has_riders || team.status === 'complete',
+  // No riders is only right when the contract rule took them all, and no training may be left open for the team.
+  empty: (team) => team.has_riders || (team.all_left_by_rule && (team.status === null || team.status === 'complete')),
+  waiting: (team) => !team.has_riders || (team.no_start_list ? !['complete', 'needs_reconciliation'].includes(team.status) : team.status === 'complete'),
+  late: (team) => !team.has_riders || (team.no_start_list ? ['complete', 'needs_reconciliation'].includes(team.status) : team.status === 'complete'),
+  // Exactly the teams without a start list are to be looked at, and for that reason alone.
+  review: (team) => !team.has_riders || (team.no_start_list ? team.status === 'needs_reconciliation' && team.only_that_reason : team.status !== 'needs_reconciliation'),
+};
+
 const outcome = (db) => db.query(`SELECT md5(string_agg(x, '|' ORDER BY x)) AS print FROM (
   SELECT (to_jsonb(c) - 'updated_at')::text AS x FROM rider_condition c UNION ALL SELECT (to_jsonb(a) - 'generated_at')::text FROM rider_derived_abilities a
   UNION ALL SELECT rider_id::text || game_day FROM training_rider_ticks WHERE tick_date = DATE '${DAY}') rows`).then(([{ print }]) => print);
@@ -71,39 +104,34 @@ if (process.argv[1]?.endsWith('train.mjs')) {
       if (part === 'before') await db.query('BEGIN; TRUNCATE rehearsal.rider_condition_before; INSERT INTO rehearsal.rider_condition_before SELECT * FROM public.rider_condition; COMMIT');
       return;
     }
-    if (part !== 'night' && part !== 'late') throw new Error('part');
-    const { runTrainingDayCloseSweep } = await import('/app/backend/lib/trainingDayCloseTrigger.js');
-    const managers = `(SELECT t.id FROM teams t WHERE NOT t.is_ai AND NOT COALESCE(t.is_bank, false) AND NOT COALESCE(t.is_frozen, false)
-      AND NOT COALESCE(t.is_test_account, false) AND t.parked_at IS NULL AND EXISTS (SELECT 1 FROM rehearsal.riders_before r WHERE r.team_id = t.id AND NOT r.is_retired))`;
-    // Teams that must still wait: none late in the night, before that the division without a start list.
-    let waiting = 0;
-    if (part === 'night') {
-      // Not a division with a team that presses the button, so both nights are the same for it.
-      const [{ id }] = await db.query(`SELECT min(t.league_division_id) AS id FROM teams t WHERE t.id IN ${managers} AND t.league_division_id NOT IN (SELECT p.league_division_id FROM teams p
-        WHERE p.league_division_id IS NOT NULL AND (p.id IN (SELECT b.id FROM (${TEAMS.replace('FROM teams t', 'FROM rehearsal.teams_before t').replace('LIMIT 3 OFFSET $1', 'LIMIT 9')}) b)
-          OR p.id IN (SELECT n.id FROM (${TEAMS.replace('LIMIT 3 OFFSET $1', 'LIMIT 9')}) n)))`);
-      const gone = id === null ? [] : await db.query(`DELETE FROM race_simulation_runs x USING races r, race_stage_schedule s WHERE r.id = x.race_id AND s.race_id = x.race_id AND s.stage_number = x.stage_number
-        AND r.season_id = '${S6}' AND r.league_division_id = $1 AND (s.scheduled_at AT TIME ZONE 'Europe/Copenhagen')::date = DATE '${DAY}' RETURNING x.id`, [id]);
-      if (!gone.length) throw new Error('no division without a start list');
-      await db.query('CREATE TABLE IF NOT EXISTS rehearsal.late_teams (id uuid PRIMARY KEY)');
-      await db.query(`INSERT INTO rehearsal.late_teams SELECT t.id FROM teams t WHERE t.id IN ${managers} AND t.league_division_id = $1`, [id]);
-      waiting = await db.count('SELECT count(*) FROM rehearsal.late_teams');
+    const demand = NIGHT_DEMANDS[part];
+    if (!demand) throw new Error('part');
+    await db.query('CREATE TABLE IF NOT EXISTS rehearsal.missing_start_lists (race_id uuid, stage_number int, league_division_id bigint)');
+    if (part === 'waiting') {
+      const lists = await db.query(`WITH gone AS (DELETE FROM race_simulation_runs x USING races r, race_stage_schedule s WHERE r.id = x.race_id AND s.race_id = x.race_id AND s.stage_number = x.stage_number
+          AND r.season_id = '${S6}' AND (s.scheduled_at AT TIME ZONE 'Europe/Copenhagen')::date = DATE '${DAY}' AND r.league_division_id = (SELECT min(m.league_division_id) FROM ${MANAGERS} m)
+          RETURNING x.race_id, x.stage_number, r.league_division_id)
+        INSERT INTO rehearsal.missing_start_lists SELECT * FROM gone RETURNING race_id`);
+      if (!lists.length) throw new Error('no division without a start list');
     }
-    const late = part === 'night' ? 'SELECT id FROM rehearsal.late_teams' : 'SELECT NULL::uuid WHERE false';
-    const open = () => db.count(`SELECT count(*) FILTER (WHERE NOT done AND NOT late) + count(*) FILTER (WHERE done AND late) FROM (SELECT m.id IN (${late}) AS late, EXISTS
-      (SELECT 1 FROM training_date_work w WHERE w.team_id = m.id AND w.season_id = '${S6}' AND w.tick_date = DATE '${DAY}' AND w.status = 'complete') AS done FROM ${managers} m) x`);
-    console.log('teams that wait', waiting);
-    // Production asks every five minutes. Thirty times here is two and a half hours of the night.
+    const open = async () => (await db.query(NIGHT_TEAMS)).filter((team) => !demand(team));
     let left = await open();
-    for (let round = 0; left > 0 && round < 30; round += 1) { console.log('sweep', left, await runTrainingDayCloseSweep({ supabase, now: new Date() })); left = await open(); }
-    result('K25', left);
+    if (part === 'empty' || part === 'review') { console.log(part, left); result('K25', left.length); return; }
+    const { runTrainingDayCloseSweep } = await import('/app/backend/lib/trainingDayCloseTrigger.js');
+    const sweep = async () => { console.log('sweep', left, await runTrainingDayCloseSweep({ supabase, now: new Date() })); left = await open(); };
+    // Production asks every five minutes. Thirty times here is two and a half hours of the night.
+    for (let round = 0; left.length > 0 && round < 30; round += 1) await sweep();
+    // Asked once more, the teams that wait still wait, and nobody is trained again (K27).
+    await sweep();
+    result('K25', left.length);
     result('K26', await db.count(`SELECT count(*) FROM training_rider_ticks WHERE season_id = '${S7}' AND tick_date <= DATE '${DAY}'`));
     // If nobody trained, the comparisons below and in digest.mjs would be green without a proof.
     result('K28', await db.count(`SELECT (count(*) = 0)::int FROM training_rider_ticks WHERE season_id = '${S6}' AND tick_date = DATE '${DAY}'`));
-    // Every trained rider has the date's race days once each: no more, no fewer.
+    // Every rider has the date's race days once each: no more, no fewer. Only the teams that must still wait have none.
+    const waiting = part === 'waiting' ? (await db.query(NIGHT_TEAMS)).filter((team) => team.no_start_list).map(({ id }) => id) : [];
     result('K27', await db.count(`SELECT count(*) FROM (SELECT w.team_id, rider.id, cardinality(w.game_days) AS days,
         (SELECT count(*) FROM training_rider_ticks k WHERE k.rider_id = rider.id AND k.season_id = w.season_id AND k.tick_date = w.tick_date) AS trained
       FROM training_date_work w CROSS JOIN LATERAL unnest(w.expected_rider_ids) AS rider(id)
-      WHERE w.season_id = '${S6}' AND w.tick_date = DATE '${DAY}' AND w.team_id NOT IN (${late}) AND NOT (rider.id = ANY(COALESCE(w.quarantined_rider_ids, '{}')))) x WHERE trained <> days`));
+      WHERE w.season_id = '${S6}' AND w.tick_date = DATE '${DAY}' AND NOT (w.team_id = ANY($1::uuid[])) AND NOT (rider.id = ANY(COALESCE(w.quarantined_rider_ids, '{}')))) x WHERE trained <> days`, [waiting]));
   });
 }

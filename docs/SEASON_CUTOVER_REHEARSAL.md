@@ -98,7 +98,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `K20`-`K21` | Tryk før skiftet: gik ikke igennem; et tryk mere ændrede noget, eller trykket ændrede ryttere på andre hold |
 | `K22` | Tryk under skiftet, der ikke fik svaret "sæsonen åbner" |
 | `K23`-`K24` | Tryk efter åbningen: som `K20`-`K21` |
-| `K25`-`K28` | Efter natten: hold ikke færdige; træning i forkert sæson; ryttere, der ikke har dagens løbsdage præcis én gang; ingen trænede |
+| `K25`-`K28` | Efter natten: hold, der ikke har fået det, delprøven kræver (se "Natten i `G8`"); træning i forkert sæson; ryttere, der ikke har dagens løbsdage præcis én gang; ingen trænede |
 | `M20`-`M22` | Evner, form og karakterer er anderledes, end hvis ingen havde trykket |
 | `I10`-`I11` | Aldring slukket: planer findes alligevel; intet fald at sammenligne med |
 | `I12`-`I16` | Aldring tændt: ingen plan; fald nu plus plan er ikke faldet ved slukket; faldet for tidligt; plan for pensionerede eller computerhold; datoer uden for sæsonen |
@@ -115,6 +115,20 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `J16`, `J17` | Kontakten tændt: etaper, hvor tidslinjen er over 0,1 s langsommere at skrive pr. gang; etaper, hvor sporet ikke når mål eller ikke kan læses |
 | `M30`-`M35` | Rækker, der er anderledes med kontakten tændt: resultater, tidslinje, uheld og form, startlister og stilling, løbet selv og motorens input, øjeblikke, passager, løbsdage, træningsbelastning, karriere og omdømme. Er tallet ikke 0, køres den slukkede prøve to gange, før sporet får skylden |
 
+### Natten i `G8`
+
+`K25` stiller ét krav til hvert managerhold, så intet hold bliver sprunget over:
+
+| Trin | Situation | Krav |
+|---|---|---|
+| `V11`, `V16` | Normal nat kl. 00.05, alle startlister er gemt | Alle hold med ryttere er helt færdige |
+| `V12`, `V20` | Hold uden ryttere efter skiftet | Hver rytter er væk, fordi kontrakten udløb, eller rytteren stoppede. Ingen træning står åben for holdet |
+| `V17` | Kl. 00.05, én division mangler startlister | Netop dens hold venter. Alle andre er færdige |
+| `V18` | Kl. 02.05, samme nat | Alle har trænet, og ingen to gange |
+| `V19` | Samme nat | Netop de hold, der manglede en startliste, skal gennemgås, og kun af den grund. Ingen andre |
+
+**Åbent:** `G8` er ikke bestået endnu. `M20`-`M22` er røde, fordi et tryk på "Træn nu" før kl. 17 regnes fra formen før nulstillingen, og natten regnes fra formen efter. Kravet bliver først ændret, når ejeren har besluttet, om forskellen er i orden.
+
 ## Kendte huller
 
 - Cloudflare, Supabase Auth, `supautils` og `safeupdate` er ikke med.
@@ -123,4 +137,4 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 - Løb, der ikke er kørt endnu, sættes som færdige uden resultater. Stillingen er derfor dagens, og ingen er tilmeldt et løb uden resultat.
 - Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke mellem to skifter. I `RT` starter løbene fra det samme åbnede skifte, så dér sammenlignes alle. `K02`-`K04` er uden computerhold.
 - `RT` kører kun første etape af fire seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
-- `G8` prøver ni hold på knappen og alle hold om natten, både kl. 00.05 og kl. 02.05. Én division mangler startlister: dens hold skal vente kl. 00.05 og have trænet præcis én gang kl. 02.05.
+- `G8` prøver ni hold på knappen og alle hold om natten.
