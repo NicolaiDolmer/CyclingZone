@@ -66,6 +66,7 @@ test("den gamle side blinker ikke frem, når svaret om kontakterne er over et mi
   if (!(await link.count())) await page.getByRole("button", { name: "Planlægning", exact: true }).locator("visible=true").first().click();
   await link.click();
   await expect(page.getByTestId("planning-skeleton")).toBeVisible();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/skelet-${test.info().project.name}.png` });
   await expect(page.getByRole("tab", { name: "Holdudtagelse" })).toHaveCount(0);
   release();
   await expect(page.getByTestId("planning-workbench-page")).toBeVisible();
@@ -99,6 +100,7 @@ test("Sæson: den fulde tabel viser hele navnet på et endagsløb på en smal sk
   await page.goto("/planning/workbench?mode=season");
   const header = page.getByTestId("season-matrix-desktop").locator("th").filter({ hasText: LONG_RACE });
   await header.scrollIntoViewIfNeeded();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/saeson-tabel-${test.info().project.name}.png` });
   const [th, text] = [(await header.boundingBox())!, (await header.getByText(LONG_RACE, { exact: true }).boundingBox())!];
   expect(text.height).toBeGreaterThan(text.width * 4);
   expect(text.x).toBeGreaterThanOrEqual(th.x);
