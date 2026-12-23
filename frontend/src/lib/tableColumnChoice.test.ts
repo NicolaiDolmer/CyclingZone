@@ -85,9 +85,13 @@ test("gamle valg på enheden: listen over synlige og { nøgle: vist }", () => {
   assert.equal(list(storage(undefined), COLUMNS), null);
   assert.equal(list({ getItem: () => "{ødelagt" }, COLUMNS), null);
   const map = legacyShownMap("x");
-  assert.deepEqual([...(map(storage({ age: false, wins: true }), COLUMNS) ?? [])], ["age"]);
+  assert.deepEqual([...(map(storage({ age: false, wins: true }), COLUMNS) ?? [])], ["age", "+wins"]);
   // Kolonner fra tabellens anden visning føres med, så et valg dér ikke går tabt.
-  assert.deepEqual([...(map(storage({ wins: true, top3: false, jersey: true }), COLUMNS) ?? [])], ["top3", "+jersey"]);
+  assert.deepEqual([...(map(storage({ wins: true, top3: false, jersey: true }), COLUMNS) ?? [])], ["+wins", "top3", "+jersey"]);
+  // Valgt til i én visning, og et klik i en anden, der ikke har kolonnen: valget følger med.
+  const device = map(storage({ wins: true }), COLUMNS)!;
+  const other = COLUMNS.filter((c) => c.key !== "wins");
+  assert.match(changeHidden(["age"], true, other, serializeHidden(device, other, [...device].join(",")))(undefined), /\+wins/);
 });
 
 test("et klik ændrer kun sin egen kolonne i det, kontoen allerede har", () => {

@@ -162,7 +162,7 @@ Erstatter §3 og §5 punkt 1. Filerne ligger i `frontend/src/components/ui/dataT
 |---|---|
 | «Plads» / «Ændring» | `slot: "rank"` / `slot: "rank_change"`. Begge står fast forrest, før flag og navn. Plads låses med `locked: true`; Ændring kan skjules |
 | Status for sig på computer, mærket under beløbet på telefon | Kolonnen får `slot: "status"`, `sortKey` og `phoneColumn: false`; beløbet tegner mærket, når `ctx.form === "phone"` |
-| Skifter mellem visninger | `views={{ label, value, onChange, options: [{ value, label, hidden }] }}`, hvor `hidden` er de kolonner, visningen udelader. Kun telefon; computeren viser alt |
+| Skifter mellem visninger | `views={{ label, value, onChange, options: [{ value, label, hidden, shown }] }}`. `hidden` er de kolonner, visningen udelader; `shown` vises altid i den, også når spilleren har skjult dem i en anden visning. Kun telefon, medmindre siden selv har et skift på computer (`computer: true`) |
 | Ønskestjerne / Sammenlign / Hold | `slot: "watch"` / `slot: "compare"` / `slot: "team"` |
 | Navne på højst to linjer | `shrink: true` i `standardProps` og `<TwoLines text={navn} />` (eller `<RiderNameCell twoLines />`) i cellen. Én linje, når der er plads |
 | Rammen er lige akkurat fyldt | `tightHeads: true`: kun den kolonne, der sorteres efter, får plads til pilen ved siden af ordet. De andres svage pil står under ordet (Transfers med auto-pris) |

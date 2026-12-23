@@ -86,6 +86,7 @@ export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: b
     pinned(o).replace("sticky ", ""),
     keepEdges(o),
     o.movable && "cursor-grab select-none",
+    o.movable && o.keep && "in-data-[table-scrolls]:cursor-default",
     o.dragging && "opacity-50",
   );
 }

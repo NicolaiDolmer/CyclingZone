@@ -309,6 +309,16 @@ test("ved 1024 px ses alder, rating og bedste rolle uden at rulle, og et klik me
   await page.mouse.move(box.x + box.width / 2 - 14, box.y + box.height / 2, { steps: 4 });
   await page.mouse.up();
   expect(await keys()).toEqual(before);
+  // Slip lige ved kanten af de faste kolonner: kolonnen lander dér, ikke sidst i tabellen.
+  const age = (await visibleTable(page).locator("thead th[data-col-key=age] button").boundingBox())!;
+  const edge = (await visibleTable(page).locator("thead th[data-col-key=highestBid]").boundingBox())!;
+  await page.mouse.move(age.x + age.width / 2, age.y + age.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x - 3, age.y + age.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await keys()).indexOf("age")).toBeGreaterThan(before.indexOf("potential") - 1);
+  const after = await keys();
+  expect(after.indexOf("age")).toBeLessThan(after.indexOf("highestBid"));
 });
 
 test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre, Byd fast til højre, skinnen nederst på skærmen", async ({ page }, testInfo) => {

@@ -130,7 +130,7 @@ function rankingCountry(rider) {
 }
 
 // De tekster, der afgør kolonnernes bredde, så tallene ikke flytter sig under rul (#9329).
-const widestText = (rider) => [`${rider.firstname ?? ""} ${rider.lastname ?? ""}`, rider.team?.name];
+const widestText = (rider) => [`${rider.firstname ?? ""} ${rider.lastname ?? ""}`, rider.team?.name, String(rider.prize_earned ?? "")];
 
 export default function RiderRankingsPage() {
   const navigate = useNavigate();

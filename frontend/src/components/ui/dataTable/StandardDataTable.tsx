@@ -51,6 +51,8 @@ import {
   phoneOrder,
   pinnedColumns,
   sortChoices,
+  viewColumnsHidden,
+  viewColumnsShown,
   type StandardSlot,
 } from "./standardColumns.ts";
 import TwoLines from "../TwoLines.tsx";
@@ -81,6 +83,26 @@ function headPlaces(table: HTMLTableElement | null) {
     const stuck = th.dataset.colKeep == null || Math.abs(left - start) <= 1 ? null : left > start ? "left" : "right";
     return { key: th.dataset.colKey ?? "", start, end, left, right, stuck, movable: th.dataset.movable != null };
   });
+}
+
+/**
+ * Tastatur: et felt med fokus må ikke stå bag de faste kolonner (WCAG 2.4.11). Browseren kender
+ * kun rammens kanter, så kolonnen rulles fri af navnet, handlingen og de kolonner, der altid kan ses.
+ */
+function showFocused(target: HTMLElement, table: HTMLTableElement | null, frame: HTMLElement | null) {
+  const cell = target.closest<HTMLTableCellElement>("th, td");
+  if (!table || !frame || !cell || !target.matches(":focus-visible")) return;
+  const heads = Array.from(table.tHead?.rows[0]?.cells ?? []);
+  const at = cell.cellIndex;
+  const isPinned = (th: HTMLElement | undefined) => th?.dataset.colPin != null || th?.dataset.colKeep != null;
+  if (!heads[at] || heads.length !== cell.parentElement?.children.length || isPinned(heads[at])) return;
+  const fixed = (list: HTMLElement[]) => list.filter(isPinned).reduce((total, th) => total + th.getBoundingClientRect().width, 0);
+  const box = frame.getBoundingClientRect();
+  const from = box.left + frame.clientLeft + fixed(heads.slice(0, at));
+  const to = box.left + frame.clientLeft + frame.clientWidth - fixed(heads.slice(at + 1));
+  const { left, right } = cell.getBoundingClientRect();
+  if (left < from || right - left > to - from) frame.scrollLeft += left - from;
+  else if (right > to) frame.scrollLeft += right - to;
 }
 
 // Rækkens form er sidens egen.
@@ -178,7 +200,10 @@ export interface TableViews {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: { value: string; label: string; hidden?: Iterable<string> }[];
+  /** Siden har selv et skift på computer, så visningens `hidden` og `shown` gælder også dér. */
+  computer?: boolean;
+  /** `hidden`: bruges ikke i visningen. `shown`: vises altid i den, uanset spillerens valg i en anden. */
+  options: { value: string; label: string; hidden?: Iterable<string>; shown?: Iterable<string> }[];
 }
 
 type Part = "all" | "names" | "data";
@@ -346,11 +371,13 @@ export function StandardDataTable({
   });
   const { order } = choice;
   const orderKey = order.join(",");
-  const view = narrow ? views?.options.find((option) => option.value === views.value) : null;
-  const outOfView = new Set(view?.hidden ?? []);
+  const outOfView = viewColumnsHidden(views, narrow);
   if (form === "phone") for (const c of columns) if (c.phoneColumn === false) outOfView.add(c.key);
+  // Spillerens valg, undtagen i en visning, der altid viser kolonnen. Det gemte valg røres ikke.
+  const alwaysInView = viewColumnsShown(views, narrow);
+  const hiddenByChoice = new Set([...choice.hidden].filter((key) => !alwaysInView.has(key)));
   const hiddenKey = columns
-    .filter((c) => choice.hidden.has(c.key) || outOfView.has(c.key))
+    .filter((c) => hiddenByChoice.has(c.key) || outOfView.has(c.key))
     .map((c) => c.key)
     .join(",");
   const hiddenNow = new Set(hiddenKey.split(","));
@@ -493,7 +520,10 @@ export function StandardDataTable({
       const places = headPlaces(tableRef.current);
       const from = Math.max(-Infinity, ...places.filter((p) => p.stuck === "left").map((p) => p.right));
       const to = Math.min(Infinity, ...places.filter((p) => p.stuck === "right").map((p) => p.left));
-      return places.filter((p) => p.movable && !p.stuck && (p.start + p.end) / 2 > from && (p.start + p.end) / 2 < to);
+      return places.filter((p) => p.movable).map((p) => {
+        const middle = (p.start + p.end) / 2;
+        return { key: p.key, start: p.start, end: p.end, covered: Boolean(p.stuck) || middle <= from || middle >= to };
+      });
     },
     onDrop: (key, before) => moveInHeader(key, moveBefore(order, key, before), false),
   });
@@ -580,7 +610,7 @@ export function StandardDataTable({
                 onClick={() => onSort?.(col.sortKey as string)}
                 aria-description={movable ? `${t("table.sortable")}. ${t("table.columns.moveKeys")}` : t("table.sortable")}
                 aria-keyshortcuts={movable ? "Shift+ArrowLeft Shift+ArrowRight" : undefined}
-                className={`${SORT_BUTTON} ${col.slot === "name" ? overFlag : ""} ${movable ? "cursor-[inherit]!" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
+                className={`${SORT_BUTTON} ${col.slot === "name" ? overFlag : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
               >
                 <span className={`${HEAD_TEXT} ${headWrap(typeof head === "string" ? head : col.sheetLabel)} ${longHead ? "max-w-none!" : ""}`}>
                   {longHead ? <TwoLines text={head} /> : head}
@@ -714,7 +744,7 @@ export function StandardDataTable({
   const toPanel = (c: StandardColumn): PanelColumn => ({
     key: c.key,
     label: c.sheetLabel,
-    locked: isLocked(c),
+    locked: isLocked(c) || alwaysInView.has(c.key),
     fixed: isFixed(c),
     group: c.group,
   });
@@ -726,14 +756,14 @@ export function StandardDataTable({
   ].map(toPanel);
   const columnsControl: TitleBarColumns = {
     label: t("table.titleBar.columns"),
-    count: form === "phone" ? visibleCols.length : inSheet.filter((c) => !choice.hidden.has(c.key)).length,
+    count: form === "phone" ? visibleCols.length : inSheet.filter((c) => !hiddenByChoice.has(c.key)).length,
     total: inSheet.length,
     items: [],
     onToggle: () => {},
     panel: (
       <ColumnPanel
         columns={panelColumns}
-        hidden={choice.hidden}
+        hidden={hiddenByChoice}
         groups={columnGroups}
         arrows={narrow || touch}
         phoneCount={narrow ? phoneCount : null}
@@ -766,7 +796,7 @@ export function StandardDataTable({
       : null,
     view: narrow && views ? { label: views.label, value: views.value, options: views.options, onChange: views.onChange } : null,
     // #9516: alle sorterbare kolonner med hele ordet, også de skjulte (de står sidst).
-    sortable: sortChoices(columns, order, choice.hidden),
+    sortable: sortChoices(columns, order, hiddenByChoice),
   };
   const bar = !titleBar ? null : typeof titleBar === "function" ? (
     titleBar(columnsControl)
@@ -793,7 +823,7 @@ export function StandardDataTable({
           </div>
         )}
         {form === "table" && (
-          <div ref={wrapRef} className="relative">
+          <div ref={wrapRef} className="relative" onFocus={(e) => showFocused(e.target, tableRef.current, scrollerRef.current)}>
             <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={layoutKey}>
               <table ref={tableRef} className={`relative ${shrink ? "w-auto" : "w-max"} min-w-full border-collapse`} data-sortable {...tableProps}>
                 <thead>{headerRow(visibleCols, true)}</thead>

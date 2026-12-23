@@ -215,7 +215,9 @@ export function legacyShownMap(storageKey: string): LegacyColumns {
     const shown = value as Record<string, unknown>;
     const known = new Set(columns.map((c) => c.key));
     // Kolonner, den viste visning ikke har, føres med, så valget i den anden visning ikke går tabt.
-    const others = Object.keys(shown).filter((key) => !known.has(key) && typeof shown[key] === "boolean").map((key) => (shown[key] ? `+${key}` : key));
+    // Det gælder også den anden vej: en kolonne, der er skjult fra start og valgt til her.
+    const optional = new Set(columns.filter((c) => c.defaultHidden && shown[c.key] === true).map((c) => c.key));
+    const others = Object.keys(shown).filter((key) => (!known.has(key) || optional.has(key)) && typeof shown[key] === "boolean").map((key) => (shown[key] ? `+${key}` : key));
     return new Set([...columns.filter((c) => (typeof shown[c.key] === "boolean" ? !shown[c.key] : c.defaultHidden)).map((c) => c.key), ...others]);
   };
 }

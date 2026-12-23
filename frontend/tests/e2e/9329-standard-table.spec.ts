@@ -240,6 +240,27 @@ test.describe("computer", () => {
     expect(await place("climbing")).toBe("under");
   });
 
+  test("Tab: en overskrift med fokus står aldrig bag de faste kolonner, og musen viser en hånd", async ({ page }) => {
+    await openRiders(page, { flags: STANDARD_ON });
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const heads = table(page).locator("thead th[data-col-key]:not([data-col-pin]) button");
+    await expect(heads.first()).toHaveCSS("cursor", "pointer");
+    const covered = () => page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const box = el.getBoundingClientRect();
+      const open = [box.left + 2, box.right - 2].every((x) => el.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+      return open ? null : el.closest("th")?.dataset.colKey ?? el.tagName;
+    });
+    const count = await heads.count();
+    await heads.first().focus();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let i = 1; i < count; i += 1) {
+        await page.keyboard.press(key);
+        await expect.poll(covered, `${key} ${i}`).toBeNull();
+      }
+    }
+  });
+
   test("kolonnevælgeren: alle evner skjules og vises med ét tryk", async ({ page }) => {
     await openRiders(page, { flags: STANDARD_ON });
     const sheet = await openColumns(page);
