@@ -36,9 +36,11 @@ export type HoldRunOptions = {
   /** Antal frie ryttere (se fieldWith). Udeladt = feltets egne. */
   breakers?: number;
   oneDay?: boolean;
+  /** Ungdomsloeb. Udeladt = seniorloeb. */
+  squad?: "u23" | "junior";
 };
 
-export function holdStageInput6912({ seed, profileType = "mountain", rows = [], hold = true, revision = "s5_profiles_v3", distanceKm, breakers, oneDay = false }: HoldRunOptions): StageInput {
+export function holdStageInput6912({ seed, profileType = "mountain", rows = [], hold = true, revision = "s5_profiles_v3", distanceKm, breakers, oneDay = false, squad }: HoldRunOptions): StageInput {
   const row = frozenStages().find((r) => r.profile_type === profileType)!;
   const field = fieldWith(breakers);
   const route = routeFromStageProfileRow({ ...row, distance_km: distanceKm ?? Math.max(Number(row.distance_km), 190) } as Parameters<typeof routeFromStageProfileRow>[0]);
@@ -52,7 +54,7 @@ export function holdStageInput6912({ seed, profileType = "mountain", rows = [], 
     roster: field.map((r) => ({ team_id: r.team_id as string, rider_id: r.rider_id, role: r.role, is_ai: false, abilities: r.abilities })),
     context: { route: { profile_type: route.profile_type, finale_type: route.finale_type ?? null }, race: { is_stage_race: !oneDay, later_stages: [] }, ...(oneDay ? { gc_context } : {}), rules_revision: revision, ...(hold ? { breakaway_hold_6912: true } : {}) },
   } as Parameters<typeof buildStageOrderPlan>[0]);
-  return { route, startlist: field, orders: plan.orders, seed, tuning: RACE_V4_TUNING, rules_revision: revision, gc_context, ...(hold ? { breakaway_hold_6912: hold } : {}) } as StageInput;
+  return { route, startlist: field, orders: plan.orders, seed, tuning: RACE_V4_TUNING, rules_revision: revision, gc_context, ...(hold ? { breakaway_hold_6912: hold } : {}), ...(squad ? { squad } : {}) } as StageInput;
 }
 
 export function runHoldStage6912(options: HoldRunOptions): StageOutput {

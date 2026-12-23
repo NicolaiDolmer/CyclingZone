@@ -126,7 +126,7 @@ import type { EngineTuning, GcContext, RouteV2, TeamReactionState } from "../typ
 import { finalClimbStartIndex, mountainSelectionKnobsFor, phaseChaseClosingScale, phaseLetGoMaxGapScale, preFinalChaseClosingScale6912 } from "./mountainSelection.ts";
 import { MANAGER_CHASE_6912_PARAM, addWork, breakawayCurve6912Applies, curveAppliesToBreak, curveChaseWork, curveClosingCapSeconds, curveControlActive, curveControlledClosing, curveFloorExtraSeconds, curveLetGoSplitKm, curvePeakSeconds, curveScaledGrowthSeconds, curveTargetSeconds, curveTopKm, curvePreFinalLift, curveUpperBoundApplies } from "./breakawayCurve6912.ts"; // #6912
 import { rollingLetGoBalance } from "./rollingBreakaway.ts";
-import { OWN_STANCE_6912_PARAM, assignChase6912, closeHold6912, favourites6912, frontOpen6912, gapToRiders6912, holdDistance6912, noteChases6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
+import { OWN_STANCE_6912_PARAM, assignChase6912, closeHold6912, favourites6912, frontOpen6912, gapToRiders6912, holdDistance6912, holdTuning6912, noteChases6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
 import { chasingTeams6912, ownChase6912 } from "./ownChase6912.ts"; // #6912
 import { mergeFrontWork6912, noteFrontWork6912, type FrontWork6912 } from "./frontWork6912.ts"; // #6912
 import { lateAttack } from "./lateAttack.ts";
@@ -2616,7 +2616,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
         ownAheadTeamIds, letGoTeamIds: letGoOrderTeams, grownSeconds: grown - separation - ownClosed, workOf,
         engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), fieldEngine: collectiveAbility(fieldRiderIds, ctx.entrants, CHASE_ENGINE_KEYS),
         state: state.breakaway_hold_6912,
-      });
+      }, holdTuning6912(rules6912));
       groups = held.groups;
       events.push(...held.events);
       if (held.state !== state.breakaway_hold_6912) state = { ...state, breakaway_hold_6912: held.state };

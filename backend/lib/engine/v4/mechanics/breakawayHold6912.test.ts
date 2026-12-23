@@ -13,6 +13,7 @@ import {
   favourites6912,
   gapToRiders6912,
   holdDistance6912,
+  holdTuning6912,
   noteChases6912,
   restingTeams6912,
   overallWinThreatened6912,
@@ -73,6 +74,18 @@ test("#6912: i et endagsloeb vurderer holdene ikke selv jagten, den er som foer 
   const parts = (status: string) => breakawayHold6912For({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route: { profile_type: "mountain" }, gc_context: { status } } as unknown as StageInput).breakawayHold6912;
   assert.deepEqual(parts("one_day"), { hold: true, lastHelper: true, assess: false, ownChase: true, selfStart: "one_day" });
   assert.deepEqual(parts("standings"), { hold: true, lastHelper: true, assess: true, ownChase: true, selfStart: "one_day" });
+});
+
+const partsFor = (squad?: string | null, status = "standings") => breakawayHold6912For({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route: { profile_type: "mountain" }, gc_context: { status }, squad } as unknown as StageInput).breakawayHold6912!;
+const tuningFor = (squad?: string | null) => holdTuning6912(partsFor(squad));
+
+test("#6912 ungdom: U23 og junior har hver deres lavere graenser, og alt andet er som i et seniorloeb", () => {
+  const u23 = tuningFor("u23"), junior = tuningFor("junior"), own = ["releaseSeconds", "startSeconds", "targetSeconds"] as const;
+  for (const key of own) assert.ok(junior[key] < u23[key] && u23[key] < T[key], key);
+  for (const t of [T, u23, junior]) assert.ok(t.releaseSeconds < t.startSeconds && t.startSeconds < t.targetSeconds);
+  for (const t of [u23, junior]) assert.deepEqual({ ...t, ...Object.fromEntries(own.map((key) => [key, T[key]])) }, T);
+  for (const squad of ["u23", "junior"]) for (const status of ["standings", "one_day"]) assert.deepEqual({ ...partsFor(squad, status), limits: undefined }, { ...partsFor(null, status), limits: undefined });
+  for (const squad of [undefined, null, "senior", "ukendt"]) assert.equal(tuningFor(squad), T, String(squad));
 });
 
 // ── Ét hold holder afstanden ────────────────────────────────────────────────
@@ -460,6 +473,15 @@ test("#6912 motoren: et ufarligt udbrud holdes ved graensen, hvor det foer loeb 
     assert.ok(holdEvents6912(on).some((e) => e.params.team_id !== null), seed);
     assert.equal(holdEvents6912(off).length, 0);
     assert.ok(on.timeline.events.some((e) => e.type === "breakaway_survived"), `${seed}: udbruddet kan stadig holde hjem`);
+  }
+});
+
+test("#6912 motoren: i et ungdomsloeb holdes udbruddet ved ungdommens egen graense", () => {
+  for (const squad of ["u23", "junior"] as const) for (const seed of ["s0", "s1", "s2", "s3"]) {
+    const limit = tuningFor(squad).targetSeconds, on = runHoldStage6912({ seed, squad });
+    assert.ok(maxGap(runHoldStage6912({ seed, squad, hold: false })) > T.targetSeconds, `${seed}: ellers proever testen intet`);
+    assert.ok(limit < T.targetSeconds && maxGap(on) <= limit + 1, `${squad} ${seed}: ${maxGap(on)}`);
+    assert.ok(holdEvents6912(on).some((e) => e.params.team_id !== null), `${squad} ${seed}`);
   }
 });
 

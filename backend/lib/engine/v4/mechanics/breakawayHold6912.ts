@@ -31,7 +31,7 @@ import { compareIds } from "../../../compareIds.ts";
 import { TEAM_REACTION_TUNING } from "./teamChaseReaction.ts";
 import { closeFrontChases6912, frontKmParam6912, type FrontKm6912, type FrontState6912, type FrontWork6912 } from "./frontWork6912.ts";
 
-export type HoldParts6912 = Readonly<{ hold: boolean; lastHelper: boolean; assess: boolean; ownChase?: boolean; selfStart?: SelfStart6912 }>;
+export type HoldParts6912 = Readonly<{ hold: boolean; lastHelper: boolean; assess: boolean; ownChase?: boolean; selfStart?: SelfStart6912; /** Udeladt = seniorernes. */ limits?: HoldLimits6912 }>;
 
 /** Hvor ét hold uden ordre selv maa jage udbruddet: kun i endagsloeb, eller i alle loeb. */
 export type SelfStart6912 = "one_day" | "all";
@@ -64,15 +64,30 @@ export const BREAKAWAY_HOLD_6912_TUNING = Object.freeze({
 export type TuningOf6912<T> = { readonly [K in keyof T]: T[K] extends number ? number : T[K] };
 type Tuning = TuningOf6912<typeof BREAKAWAY_HOLD_6912_TUNING>;
 
+/** Hvor holdreglen begynder, holder og slipper. */
+export type HoldLimits6912 = Readonly<Pick<Tuning, "startSeconds" | "targetSeconds" | "releaseSeconds">>;
+
+/** Ungdommens loeb er kortere og har deres egne graenser (ejer 31/10, private). Afstanden op til dem er som hos seniorerne. */
+const YOUTH_LIMITS_6912: Readonly<Record<string, HoldLimits6912>> = Object.freeze({
+  u23: Object.freeze({ startSeconds: 600, targetSeconds: 660, releaseSeconds: 540 }),
+  junior: Object.freeze({ startSeconds: 480, targetSeconds: 540, releaseSeconds: 420 }),
+});
+
+/** Reglens knapper i dette loeb. */
+export function holdTuning6912(parts: HoldParts6912): Tuning {
+  return parts.limits ? { ...BREAKAWAY_HOLD_6912_TUNING, ...parts.limits } : BREAKAWAY_HOLD_6912_TUNING;
+}
+
 /** Adapteren (teamOrdersAdapter.ts) markerer den stance manageren selv har valgt for etapen. */
 export const OWN_STANCE_6912_PARAM = "own_stance_6912";
 
 /** Hook-kontekstens felt: kun s5_profiles_v3 med kontakten paa en bjergprofil. Tomt objekt = uaendret. */
-export function breakawayHold6912For(input: Pick<StageInput, "rules_revision" | "breakaway_hold_6912" | "route" | "gc_context">): { breakawayHold6912?: HoldParts6912 } {
+export function breakawayHold6912For(input: Pick<StageInput, "rules_revision" | "breakaway_hold_6912" | "route" | "gc_context" | "squad">): { breakawayHold6912?: HoldParts6912 } {
   const value = input.breakaway_hold_6912;
   if (!value || !isS5ProfilesV3OrLater(input.rules_revision) || !breakawayHold6912Profile(input.route.profile_type)) return {};
   if (value !== true) return { breakawayHold6912: value };
-  return { breakawayHold6912: assessesChase6912(input.gc_context) ? ALL_PARTS : { ...ALL_PARTS, assess: false } };
+  const limits = YOUTH_LIMITS_6912[input.squad ?? "senior"];
+  return { breakawayHold6912: { ...ALL_PARTS, assess: assessesChase6912(input.gc_context), ...(limits ? { limits } : {}) } };
 }
 
 /**
