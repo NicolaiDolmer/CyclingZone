@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildYouthSeatNotice, youthTeamsAtRisk, type SquadAtRisk } from "./youthSeatNotice8931.ts";
+import { readFileSync } from "node:fs";
+import { SCREEN_WORDS, buildYouthSeatNotice, youthTeamsAtRisk, type SquadAtRisk } from "./youthSeatNotice8931.ts";
 import type { YouthSeasonState } from "./youthSeasonState8931.ts";
 
 // Fødselsår, der holder rytteren i samme trup i sæson 7 (2015 er 17 år, 2012 er 20).
@@ -58,17 +59,17 @@ test("teksten er den, ejeren får vist", () => {
       "Junior: you will have 5 riders, because 1 contract expires. Extend it under Contracts on My Team.",
       "Junior: du får 5 ryttere, fordi 1 kontrakt udløber. Forlæng den under Kontrakter på Mit Hold."],
     [{ riders: 2, expiring: 1 },
-      "Junior: you will have 2 riders, so you need 4 more. 1 contract expires, and you can extend it under Contracts on My Team. You can also sign riders who are 18 or younger next season.",
-      "Junior: du får 2 ryttere, så du mangler 4. 1 kontrakt udløber, og du kan forlænge den under Kontrakter på Mit Hold. Du kan også hente ryttere, der er højst 18 år næste sæson."],
+      "Junior: you will have 2 riders, so you need 4 more. 1 contract expires, and you can extend it under Contracts on My Team. You can also sign riders aged 17 or younger. If they are on your senior squad, move them with Move squad.",
+      "Junior: du får 2 ryttere, så du mangler 4. 1 kontrakt udløber, og du kan forlænge den under Kontrakter på Mit Hold. Du kan også hente ryttere på højst 17 år. Er de på din seniortrup, så flyt dem med Flyt trup."],
     [{ squad: "u23", riders: 1 },
-      "U23: you will have 1 rider, so you need 5 more. You can sign riders who are 22 or younger next season.",
-      "U23: du får 1 rytter, så du mangler 5. Du kan hente ryttere, der er højst 22 år næste sæson."],
+      "U23: you will have 1 rider, so you need 5 more. You can sign riders aged 18 to 21. If they are on your senior squad, move them with Move squad.",
+      "U23: du får 1 rytter, så du mangler 5. Du kan hente ryttere på 18 til 21 år. Er de på din seniortrup, så flyt dem med Flyt trup."],
     [{ squad: "u23", riders: 8, trainOnly: true },
-      "U23: your team is set to Train only. Open your U23 team and set Races to Enter races.",
-      "U23: dit hold står på Kun træning. Åbn dit U23-hold, og sæt Løb til Kør løb."],
+      "U23: your team is set to Train only. Open U23 team and set Races to Enter races.",
+      "U23: dit hold står på Kun træning. Åbn U23-hold, og sæt Løb til Kør løb."],
     [{ riders: 4, trainOnly: true },
-      "Junior: you will have 4 riders, so you need 2 more. You can sign riders who are 18 or younger next season. Your team is also set to Train only, so set Races to Enter races.",
-      "Junior: du får 4 ryttere, så du mangler 2. Du kan hente ryttere, der er højst 18 år næste sæson. Dit hold står også på Kun træning, så sæt Løb til Kør løb."],
+      "Junior: you will have 4 riders, so you need 2 more. You can sign riders aged 17 or younger. If they are on your senior squad, move them with Move squad. Your team is also set to Train only, so set Races to Enter races.",
+      "Junior: du får 4 ryttere, så du mangler 2. Du kan hente ryttere på højst 17 år. Er de på din seniortrup, så flyt dem med Flyt trup. Dit hold står også på Kun træning, så sæt Løb til Kør løb."],
   ];
   for (const [risk, en, da] of cases) {
     assert.equal(line(risk, "en"), en);
@@ -76,15 +77,41 @@ test("teksten er den, ejeren får vist", () => {
   }
 });
 
-test("titlen nævner de ramte trupper, og andre sprog end dansk får engelsk", () => {
+test("titlen nævner de ramte trupper, og hvert sprog får sin egen tekst", () => {
   const junior: SquadAtRisk = { squad: "junior", riders: 0, expiring: 0, trainOnly: false }, u23: SquadAtRisk = { ...junior, squad: "u23" };
   assert.equal(buildYouthSeatNotice([junior], "da").title, "Du er ved at miste din plads i juniorløbene");
   assert.equal(buildYouthSeatNotice([u23], "da").title, "Du er ved at miste din plads i U23-løbene");
   assert.equal(buildYouthSeatNotice([junior, u23], "da").title, "Du er ved at miste din plads i junior- og U23-løbene");
-  for (const language of [null, "en", "fr", "nl"]) {
+  for (const language of [null, "en", "de", "toString"]) {
     assert.equal(buildYouthSeatNotice([junior, u23], language).title, "You are about to lose your place in the junior and U23 races");
   }
-  const { message } = buildYouthSeatNotice([junior, u23], "en");
-  assert.equal(message.split("\n\n").length, 4);
-  assert.doesNotMatch(message + buildYouthSeatNotice([junior, u23], "da").message, /—|undefined|NaN/);
+  assert.equal(new Set(["en", "da", "fr", "es", "nl"].map((l) => buildYouthSeatNotice([junior], l).message)).size, 5);
+});
+
+const LANGUAGES = ["en", "da", "fr", "es", "nl"] as const;
+test("ordene er dem, spilleren ser på skærmen, på alle fem sprog", () => {
+  for (const language of LANGUAGES) {
+    const file = (name: string) => JSON.parse(readFileSync(new URL(`../../frontend/public/locales/${language}/${name}.json`, import.meta.url), "utf8"));
+    const nav = file("common").nav.item, optOut = file("squad").optOut, rider = file("rider");
+    assert.deepEqual(SCREEN_WORDS[language], {
+      myTeam: nav.team, contracts: file("team").tabs.contracts, junior: nav.juniorTeam, u23: nav.u23Team,
+      races: optOut.label, enterRaces: optOut.enter, trainOnly: optOut.trainOnly, moveSquad: (rider.manage ?? rider.actions.manage).move.button,
+    }, language);
+  }
+});
+
+test("alle udgaver af linjen er hele sætninger med de rigtige tal og ord på alle fem sprog", () => {
+  for (const language of LANGUAGES) for (const squad of ["junior", "u23"] as const) for (let riders = 0; riders <= 7; riders += 1) for (let expiring = 0; expiring <= 8; expiring += 1) for (const trainOnly of [false, true]) {
+    if (riders >= 6 && !trainOnly) continue;
+    const words = SCREEN_WORDS[language], parts = buildYouthSeatNotice([{ squad, riders, expiring, trainOnly }], language).message.split("\n\n");
+    const [intro, text, deadline] = parts, missing = 6 - riders, where = `${language} ${squad} ${riders}/${expiring}/${trainOnly}: ${text}`;
+    assert.equal(parts.length, 3);
+    assert.ok(intro.includes(words.enterRaces) && /26/.test(deadline) && /17/.test(deadline), where);
+    assert.doesNotMatch(parts.join(" "), /—|undefined|NaN|null| {2}|\.\./, where);
+    assert.equal(text.includes(words.trainOnly), trainOnly, where);
+    assert.equal(text.includes(words.contracts), missing > 0 && expiring > 0, where);
+    assert.equal(text.includes(words.moveSquad), missing > 0 && expiring < missing, where);
+    if (missing > 0 && expiring > 0) assert.ok(text.includes(String(expiring)), where);
+    if (missing > 0 && expiring < missing) assert.ok(text.includes(String(missing)), where);
+  }
 });
