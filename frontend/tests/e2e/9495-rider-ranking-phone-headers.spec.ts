@@ -11,9 +11,11 @@ test.beforeEach(async ({ page }) => {
   await installNetworkMocks(page);
 });
 
-/** Ord i tabelhovedet, der står på mere end én linje. */
-const brokenHeaderWords = (page: Page) => page.getByRole("table", { name: "Rytterrangliste" }).evaluate((table) => {
-  const broken: string[] = [];
+const rankingTable = (page: Page) => page.getByRole("table").first();
+
+/** Hvert ord i tabelhovedet, og hvor mange linjer det står på. */
+const headerWordLines = (page: Page) => rankingTable(page).evaluate((table) => {
+  const words: { word: string; lines: number }[] = [];
   for (const th of table.querySelectorAll("thead th")) {
     const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -23,12 +25,15 @@ const brokenHeaderWords = (page: Page) => page.getByRole("table", { name: "Rytte
         range.setStart(node, match.index);
         range.setEnd(node, match.index + match[0].length);
         const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
-        if (lines.size > 1) broken.push(match[0]);
+        words.push({ word: match[0], lines: lines.size });
       }
     }
   }
-  return broken;
+  return words;
 });
+
+/** Ord i tabelhovedet, der står på mere end én linje. */
+const brokenHeaderWords = async (page: Page) => (await headerWordLines(page)).filter(({ lines }) => lines > 1).map(({ word }) => word);
 
 const mockRanking = (page: Page) => page.route("**/api/rankings/riders?**", (route: Route) => {
   if (route.request().method() === "OPTIONS") return preflight(route);
@@ -53,8 +58,8 @@ for (const width of [360, 390]) {
 
     await page.getByRole("combobox", { name: "Visning", exact: true }).selectOption("wins");
     await expect(table.getByRole("columnheader", { name: "Klassikere", exact: true })).toBeVisible();
-    // Længere ord må deles her; ingen kort overskrift må.
-    expect((await brokenHeaderWords(page)).filter((word) => word.length <= 6)).toEqual([]);
+    // "Klassikere" stod med ét bogstav pr. linje her: kun "Sejre i alt" var rettet.
+    expect(await brokenHeaderWords(page)).toEqual([]);
     expect(await table.evaluate((node) => node.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
   });
 }
@@ -78,5 +83,27 @@ for (const lang of ["da", "nl", "fr"]) {
     await expect(header).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     expect(await header.evaluate((node) => node.closest("table")!.getBoundingClientRect().right)).toBeLessThanOrEqual(375 - 16 + 1);
+    expect(await brokenHeaderWords(page)).toEqual([]);
+  });
+}
+
+// De længste overskrifter, en spiller kan vælge: et ord må stå på to linjer, aldrig flere.
+for (const lang of ["da", "en", "nl", "fr", "es"]) {
+  test(`#9495 de tre længste kolonner får højst to linjer pr. ord på 375 px (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 844 });
+    await mockRanking(page);
+    await login(page);
+    await page.addInitScript((lng) => {
+      window.localStorage.setItem("cz_lang", lng);
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key: string) {
+        return key.startsWith("cz:table-cols:") ? JSON.stringify(["pts_wins", "mtn_wins", "young_wins"]) : read.call(this, key);
+      };
+    }, lang);
+    await page.goto("/standings?tab=riders");
+    await expect(rankingTable(page).getByRole("columnheader")).toHaveCount(4);
+    await page.evaluate(() => document.fonts.ready);
+    expect((await headerWordLines(page)).filter(({ lines }) => lines > 2)).toEqual([]);
+    expect(await rankingTable(page).evaluate((node) => node.getBoundingClientRect().right)).toBeLessThanOrEqual(375 - 16 + 1);
   });
 }

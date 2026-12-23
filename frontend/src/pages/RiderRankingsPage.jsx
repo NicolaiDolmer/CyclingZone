@@ -88,22 +88,24 @@ const OWNER_FILTERS = [
   { key: "free",    labelKey: "rankings.ownerFree" },
 ];
 
-// #9495: på telefon må en overskrift ikke falde sammen til et bogstav pr. linje.
-// Sejre i alt og helt korte ord får altid plads til hele ordet. Længere ord må
-// stadig deles, ellers skubber tre lange kolonner den sidste ud over skærmen.
-const WHOLE_WORD_MAX = 6;
-/** @param {string} label @param {boolean} whole */
-function phoneHeaderWrap(label, whole) {
-  return whole || label.split(/\s+/).every(word => word.length <= WHOLE_WORD_MAX)
-    ? "hyphens-none wrap-normal"
-    : "hyphens-auto wrap-anywhere";
+// #9495: på telefon må en overskrift aldrig falde sammen til et bogstav pr. linje.
+// Ord på højst 12 bogstaver står altid hele; rytterkolonnen giver pladsen. Kun de
+// længste ord må deles: et sammensat ord mellem sine to ord (da/nl), andre i to
+// stykker på mindst 8 tegn. Så bliver tre lange kolonner stadig inden for skærmen.
+const WHOLE_WORD_MAX = 12;
+/** @param {string} label */
+function phoneHeader(label) {
+  if (label.split(/\s+/).every(word => word.length <= WHOLE_WORD_MAX)) return <span className="hyphens-none">{label}</span>;
+  const parts = label.match(/^(.+)(klassement)$/u);
+  if (parts) return <span className="hyphens-none">{parts[1]}<wbr />{parts[2]}</span>;
+  return <span className="inline-block min-w-[8ch] hyphens-auto wrap-anywhere">{label}</span>;
 }
 
-/** @param {string} label @param {boolean} [whole] */
-function rankingColumnLabels(label, whole = false) {
+/** @param {string} label */
+function rankingColumnLabels(label) {
   return {
     header: label,
-    mobileHeader: <span className={phoneHeaderWrap(label, whole)}>{label}</span>,
+    mobileHeader: phoneHeader(label),
     mobileLabel: label,
   };
 }
@@ -416,7 +418,7 @@ export default function RiderRankingsPage() {
     // Sejre i alt — til højre for kategorierne (#925).
     {
       key: "total_wins",
-      ...rankingColumnLabels(t("rankings.colTotalWins"), true),
+      ...rankingColumnLabels(t("rankings.colTotalWins")),
       numeric: true,
       sortKey: "total_wins",
       render: (rider) => <StatCell value={rider.total_wins} active={sortKey === "total_wins"} hot={hotNumber} />,
@@ -454,7 +456,7 @@ export default function RiderRankingsPage() {
       if (!WIN_VIEW_KEYS.includes(col.key) || !("mobileLabel" in col) || typeof col.mobileLabel !== "string") return col;
       // #9065: DataTable lægger selv sorteringsknappen (med aria-sort på th) om
       // overskriften, så her er kun teksten; en egen knap ville give knap i knap.
-      const header = <span className={`text-end ${phoneHeaderWrap(col.mobileLabel, col.key === "total_wins")}`}>{col.mobileLabel}</span>;
+      const header = <span className="text-end">{phoneHeader(col.mobileLabel)}</span>;
       return { ...col, tight: isMobile, header, mobileHeader: header };
     })
     : columns;
