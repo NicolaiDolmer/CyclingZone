@@ -583,13 +583,13 @@
       "title": "Wat er verandert bij de seizoenswissel",
       "items": {
         "age": "Renners worden 1 jaar ouder",
-        "form": "Vorm zakt richting 50 (ongeveer 25% blijft over)",
-        "fatigue": "Vermoeidheid gaat terug naar 0",
-        "injuries": "Blessures worden niet gereset",
+        "form": "Vorm beweegt richting 50 en ongeveer 25% van het verschil blijft over",
+        "fatigue": "Alle renners beginnen het seizoen met 20 vermoeidheid",
+        "injuries": "Blessures en ziektes worden gewist",
         "peaks": "Piekplannen blijven ongewijzigd",
-        "wages": "Lonen en rennerswaarden worden zondag bijgewerkt"
+        "wages": "Lonen worden bij de wissel betaald en rennerswaarden worden direct daarna bijgewerkt"
       },
-      "firstRaceDay": "Het koersen begint de dag na de wissel, minstens 24 uur na de laatste koers van het oude seizoen.",
+      "firstRaceDay": "Bekijk de datum van de eerste koers in de kalender.",
       "readMore": "Alle details in Help"
     },
     "errorTitle": "De seizoenskalender kon niet worden geladen"
