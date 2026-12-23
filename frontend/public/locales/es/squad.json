@@ -157,7 +157,6 @@
         "u23": "Tu equipo sub-23 está en Solo entrenar"
       },
       "short": "Te {count, plural, one {falta # ciclista} other {faltan # ciclistas}}",
-      "waiting": "Tu plaza en el grupo {group} está reservada",
       "signedUp": "Tu inscripción está hecha",
       "signedUpShort": "Tu inscripción está hecha, pero te {count, plural, one {falta # ciclista} other {faltan # ciclistas}}",
       "withdrawn": "Ya no tienes la inscripción activa",
@@ -170,7 +169,6 @@
       "u23": "Tienes {count, plural, one {# ciclista sub-23} other {# ciclistas sub-23}} y empiezas con 0 puntos."
     },
     "nextRace": "La próxima carrera de tu grupo es {race}, {date}.",
-    "notFree": "La plaza aún no está libre. Inscríbete ahora y entras en cuanto se libere.",
     "noRaces": "No quedan más carreras en tu grupo esta temporada.",
     "needs": {
       "junior": "Un equipo necesita {required} júniors, y los lesionados también cuentan. Tienes {count}.",
@@ -180,17 +178,18 @@
     "switch": "Cuando participas, el equipo pasa a Participar en carreras y empieza con 0 puntos.",
     "alsoTraining": "El equipo también está en Solo entrenar. Pasa a Participar en carreras cuando te inscribes.",
     "waiting": {
-      "race": "{race} está en curso en tu grupo. Entras después de la última etapa, {date}, sin que tengas que hacer nada.",
-      "notFree": "La plaza aún no está libre. Entras en cuanto se libere, sin que tengas que hacer nada.",
+      "race": "{race} está en curso en el grupo {group}. Deberías entrar tras la última etapa, {date}, o antes si se libera otra plaza.",
+      "notFree": "Ahora mismo no hay ninguna plaza libre. Entras cuando llegue tu turno en la cola.",
       "riders": "Podrás conseguir una plaza en cuanto tengas {required}, y mientras tanto conservas tu turno.",
-      "places": "Ahora mismo todas las plazas están ocupadas y {count, plural, =0 {tu equipo va primero en la cola} one {hay # equipo por delante de ti} other {hay # equipos por delante de ti}}. Entras en cuanto se libere una plaza, aunque sea la próxima temporada.",
-      "groups": "Los grupos aún no están listos. Entras en cuanto lo estén, sin que tengas que hacer nada."
+      "places": "Ahora mismo todas las plazas están ocupadas y {count, plural, =0 {tu equipo va primero en la cola} one {hay # equipo por delante de ti} other {hay # equipos por delante de ti}}. Entras cuando llegue tu turno, aunque no sea hasta la próxima temporada.",
+      "groups": "Los grupos aún no están listos. Mientras tanto conservas tu turno en la cola.",
+      "team": "Tu equipo está en pausa, así que por ahora se le salta en la cola. Conservas tu turno."
     },
     "withdrawn": "Puedes inscribirte de nuevo cuando quieras.",
     "signUp": {
       "short": "Inscríbete ahora para guardar tu turno en la cola. Podrás conseguir una plaza en cuanto tengas {required}.",
       "full": "Inscríbete ahora para entrar en la cola. Quien lleva más tiempo esperando va primero.",
-      "preparing": "Inscríbete ahora y tendrás una plaza en cuanto lo estén."
+      "preparing": "Inscríbete ahora para guardar tu turno en la cola."
     },
     "action": {
       "join": "Participar en carreras",

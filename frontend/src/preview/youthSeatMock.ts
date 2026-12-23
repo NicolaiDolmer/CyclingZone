@@ -66,7 +66,7 @@ const QUEUES: SeatState[][] = [["short", "waiting-riders", "training-short"], ["
 
 /** Et tryk på knappen, som serveren ville svare. */
 export function previewSeatAnswer(squad: YouthSquad, method: string, state: SeatState | null = null) {
-  // Et frosset hold, der fortryder, kan ikke tilmelde sig igen, så fanen forsvinder.
+  // Et hold på pause, der fortryder, kan ikke tilmelde sig igen, så fanen forsvinder.
   if (state === "waiting-team" && method === "DELETE") {
     return { outcome: { status: "withdrawn" }, seat: previewYouthSeat(squad, state, { status: "closed", waitingFor: null }) };
   }

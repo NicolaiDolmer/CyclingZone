@@ -1813,7 +1813,7 @@
       },
       "joinRaces": {
         "title": "Mit ungdomshold har ingen plads i en gruppe. Hvordan kommer jeg med?",
-        "text": "Åbn siden for U23-holdet eller Juniorholdet, og tryk på Deltag i løb under fanen Deltag. Du kan altid tilmelde dig, og tilmeldingen gælder, til du får en plads eller fortryder. For at få pladsen skal du have mindst 6 ryttere på holdet, der er unge nok til dets løb. Skadede tæller med, en rytter på vej til et andet hold gør ikke. Du overtager pladsen fra et AI-hold og starter på 0 point. Er et løb i gang i gruppen, er din plads reserveret, og du kommer med, når løbet er slut. Er alle pladser taget, får du den næste, der bliver fri, og den, der har ventet længst, er først. Du kan fortryde, mens du venter. Et hold på Kun træning skifter til Kør løb, når det får sin plads."
+        "text": "Åbn siden for U23-holdet eller Juniorholdet, og tryk på Deltag i løb under fanen Deltag. Du kan altid tilmelde dig, og tilmeldingen gælder, til du får en plads eller fortryder. For at få en plads skal du have mindst 6 ryttere på holdet, der er unge nok til dets løb. Skadede tæller med, en rytter på vej til et andet hold gør ikke. Du overtager pladsen fra et AI-hold og starter på 0 point. Er der ingen ledig plads lige nu, kommer du i køen, og den, der har ventet længst, er først. Et AI-hold, der er midt i et løb, beholder sin plads, til løbet er slut. Du kan fortryde, mens du venter. Et hold på Kun træning skifter til Kør løb, når det får sin plads."
       }
     },
     "facilities": {

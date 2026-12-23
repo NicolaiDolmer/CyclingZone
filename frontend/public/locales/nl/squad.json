@@ -157,7 +157,6 @@
         "u23": "Je U23-team staat op Alleen trainen"
       },
       "short": "Je hebt nog {count, plural, one {# renner} other {# renners}} nodig",
-      "waiting": "Je plek in groep {group} is gereserveerd",
       "signedUp": "Je bent ingeschreven",
       "signedUpShort": "Je bent ingeschreven, maar hebt nog {count, plural, one {# renner} other {# renners}} nodig",
       "withdrawn": "Je bent niet meer ingeschreven",
@@ -170,7 +169,6 @@
       "u23": "Je hebt {count, plural, one {# U23-renner} other {# U23-renners}} en je begint met 0 punten."
     },
     "nextRace": "De volgende koers in je groep is {race} op {date}.",
-    "notFree": "De plek is nog niet vrij. Schrijf je nu in, dan doe je mee zodra die vrijkomt.",
     "noRaces": "Er zijn dit seizoen geen koersen meer in je groep.",
     "needs": {
       "junior": "Een team heeft {required} junioren nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}.",
@@ -180,17 +178,18 @@
     "switch": "Als je deelneemt, gaat het team naar Aan koersen deelnemen en begint het met 0 punten.",
     "alsoTraining": "Het team staat ook op Alleen trainen. Het gaat naar Aan koersen deelnemen zodra je deelneemt.",
     "waiting": {
-      "race": "{race} is bezig in je groep. Je doet mee na de laatste etappe op {date}, helemaal vanzelf.",
-      "notFree": "De plek is nog niet vrij. Je doet mee zodra die vrijkomt, helemaal vanzelf.",
+      "race": "{race} is bezig in groep {group}. Naar verwachting doe je mee na de laatste etappe op {date}, of eerder als er een andere plek vrijkomt.",
+      "notFree": "Er is nu geen plek vrij. Je doet mee zodra je aan de beurt bent in de rij.",
       "riders": "Je kunt een plek krijgen zodra je er {required} hebt, en tot die tijd houd je je beurt.",
-      "places": "Alle plekken zijn nu bezet en {count, plural, =0 {je staat vooraan in de rij} one {# team staat voor je} other {# teams staan voor je}}. Je doet mee zodra er een plek vrijkomt, ook als dat pas volgend seizoen is.",
-      "groups": "De groepen zijn nog niet klaar. Je doet mee zodra ze dat zijn, helemaal vanzelf."
+      "places": "Alle plekken zijn nu bezet en {count, plural, =0 {je staat vooraan in de rij} one {# team staat voor je} other {# teams staan voor je}}. Je doet mee zodra je aan de beurt bent, ook als dat pas volgend seizoen is.",
+      "groups": "De groepen zijn nog niet klaar. Tot die tijd houd je je beurt in de rij.",
+      "team": "Je team staat op pauze en wordt daarom voorlopig overgeslagen in de rij. Je houdt je beurt."
     },
     "withdrawn": "Je kunt je weer inschrijven wanneer je wilt.",
     "signUp": {
       "short": "Schrijf je nu in om je beurt in de rij te houden. Je kunt een plek krijgen zodra je er {required} hebt.",
       "full": "Schrijf je nu in om in de rij te komen. Wie het langst wacht, gaat voor.",
-      "preparing": "Schrijf je nu in, dan krijg je een plek zodra ze klaar zijn."
+      "preparing": "Schrijf je nu in om je beurt in de rij te houden."
     },
     "action": {
       "join": "Deelnemen aan koersen",

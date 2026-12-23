@@ -157,7 +157,6 @@
         "u23": "Ton équipe U23 est en Entraînement uniquement"
       },
       "short": "Il te manque {count, plural, one {# coureur} other {# coureurs}}",
-      "waiting": "Ta place dans le groupe {group} est réservée",
       "signedUp": "Tu es inscrit",
       "signedUpShort": "Tu es inscrit, mais il te manque {count, plural, one {# coureur} other {# coureurs}}",
       "withdrawn": "Tu n'es plus inscrit",
@@ -170,7 +169,6 @@
       "u23": "Tu as {count, plural, one {# coureur U23} other {# coureurs U23}} et tu pars avec 0 point."
     },
     "nextRace": "La prochaine course de ton groupe est {race}, {date}.",
-    "notFree": "La place n'est pas encore libre. Inscris-toi maintenant et tu entres dans le groupe dès qu'elle se libère.",
     "noRaces": "Il n'y a plus de courses dans ton groupe cette saison.",
     "needs": {
       "junior": "Il faut {required} juniors dans une équipe, et les blessés comptent aussi. Tu en as {count}.",
@@ -180,17 +178,18 @@
     "switch": "Quand tu participes, l'équipe passe à Engager en course et part avec 0 point.",
     "alsoTraining": "L'équipe est aussi en Entraînement uniquement. Elle passe à Engager en course quand tu participes.",
     "waiting": {
-      "race": "{race} est en cours dans ton groupe. Tu y entres après la dernière étape, {date}, sans rien faire de plus.",
-      "notFree": "La place n'est pas encore libre. Tu entres dans le groupe dès qu'elle se libère, sans rien faire de plus.",
-      "riders": "Tu pourras avoir une place dès que tu en as {required}, et tu gardes ton tour d'ici là.",
-      "places": "Toutes les places sont prises pour l'instant, et {count, plural, =0 {tu es premier dans la file} one {# équipe est devant toi} other {# équipes sont devant toi}}. Tu entres dans un groupe dès qu'une place se libère, même si c'est seulement la saison prochaine.",
-      "groups": "Les groupes ne sont pas encore prêts. Tu y entres dès qu'ils le sont, sans rien faire de plus."
+      "race": "{race} est en cours dans le groupe {group}. Tu devrais entrer après la dernière étape, {date}, ou plus tôt si une autre place se libère.",
+      "notFree": "Aucune place n'est libre pour l'instant. Tu entres quand vient ton tour dans la file.",
+      "riders": "Tu pourras avoir une place dès que tu en auras {required}, et tu gardes ton tour d'ici là.",
+      "places": "Toutes les places sont prises pour l'instant, et {count, plural, =0 {tu es premier dans la file} one {# équipe est devant toi} other {# équipes sont devant toi}}. Tu entres quand vient ton tour, même si c'est seulement la saison prochaine.",
+      "groups": "Les groupes ne sont pas encore prêts. Tu gardes ton tour dans la file en attendant.",
+      "team": "Ton équipe est en pause, donc elle est sautée dans la file pour l'instant. Tu gardes ton tour."
     },
     "withdrawn": "Tu peux te réinscrire quand tu veux.",
     "signUp": {
-      "short": "Inscris-toi maintenant pour garder ton tour dans la file. Tu pourras avoir une place dès que tu en as {required}.",
+      "short": "Inscris-toi maintenant pour garder ton tour dans la file. Tu pourras avoir une place dès que tu en auras {required}.",
       "full": "Inscris-toi maintenant pour entrer dans la file. Ceux qui attendent depuis le plus longtemps passent en premier.",
-      "preparing": "Inscris-toi maintenant et tu auras une place dès qu'ils le sont."
+      "preparing": "Inscris-toi maintenant pour garder ton tour dans la file."
     },
     "action": {
       "join": "Participer aux courses",

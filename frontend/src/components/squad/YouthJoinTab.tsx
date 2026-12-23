@@ -13,7 +13,7 @@ import { shortRaceDay } from "../../lib/shortRaceDay.ts";
 import RiderNameCell from "../rider/RiderNameCell";
 import { SectionAction, SectionHeader, TeamLink } from "./squadUi.ts";
 import { youthRacesHref } from "./youthRoutes.ts";
-import { listedRaces, waysToFind, type FindWay, type JoinView, type YouthSeat } from "./youthJoinModel.ts";
+import { listedRaces, showsGroup, waysToFind, type FindWay, type JoinView, type YouthSeat } from "./youthJoinModel.ts";
 import type { SeatAction } from "../../data/useYouthSeat.ts";
 
 const PRIMARY = `${buttonClass({ variant: "primary", size: "sm" })} mt-4 max-sm:w-full`;
@@ -88,7 +88,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
       </Section>
 
       {missesRiders && <FindRiders seat={seat} />}
-      {seat.group && <Rivals squad={seat.squad} group={seat.group} />}
+      {seat.group && showsGroup(seat) && <Rivals squad={seat.squad} group={seat.group} />}
     </div>
   );
 }

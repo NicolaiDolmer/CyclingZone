@@ -157,7 +157,6 @@
         "u23": "Your U23 team is on Train only"
       },
       "short": "You need {count, plural, one {# more rider} other {# more riders}}",
-      "waiting": "Your place in group {group} is reserved",
       "signedUp": "You're signed up",
       "signedUpShort": "You're signed up, but need {count, plural, one {# more rider} other {# more riders}}",
       "withdrawn": "You're no longer signed up",
@@ -170,7 +169,6 @@
       "u23": "You have {count, plural, one {# U23 rider} other {# U23 riders}}, and you start on 0 points."
     },
     "nextRace": "The next race in your group is {race} on {date}.",
-    "notFree": "The place isn't free yet. Sign up now, and you join as soon as it is.",
     "noRaces": "There are no more races in your group this season.",
     "needs": {
       "junior": "A team needs {required} juniors, and injured riders count too. You have {count}.",
@@ -180,17 +178,18 @@
     "switch": "When you join, the team switches to Enter races and starts on 0 points.",
     "alsoTraining": "The team is also on Train only. It switches to Enter races when you join.",
     "waiting": {
-      "race": "{race} is under way in your group. You join after the last stage on {date}, and it happens by itself.",
-      "notFree": "The place isn't free yet. You join as soon as it is, and it happens by itself.",
+      "race": "{race} is under way in group {group}. You're set to join after the last stage on {date}, or sooner if another place comes free.",
+      "notFree": "No place is free right now. You join when it's your turn in the queue.",
       "riders": "You can get a place once you have {required}, and you keep your turn until then.",
-      "places": "Every place is taken right now, and {count, plural, =0 {you're first in the queue} one {# team is ahead of you} other {# teams are ahead of you}}. You join as soon as a place comes free, even if that isn't until next season.",
-      "groups": "The groups aren't ready yet. You join as soon as they are, and it happens by itself."
+      "places": "Every place is taken right now, and {count, plural, =0 {you're first in the queue} one {# team is ahead of you} other {# teams are ahead of you}}. You join when it's your turn, even if that isn't until next season.",
+      "groups": "The groups aren't ready yet. You keep your turn in the queue until they are.",
+      "team": "Your team is on pause, so it's skipped in the queue for now. You keep your turn."
     },
     "withdrawn": "You can sign up again whenever you like.",
     "signUp": {
       "short": "Sign up now to hold your turn in the queue. You can get a place once you have {required}.",
       "full": "Sign up now to join the queue. Whoever has waited longest goes first.",
-      "preparing": "Sign up now, and you get a place as soon as they are."
+      "preparing": "Sign up now to hold your turn in the queue."
     },
     "action": {
       "join": "Join races",

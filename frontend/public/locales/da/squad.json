@@ -157,7 +157,6 @@
         "u23": "Dit U23-hold står på Kun træning"
       },
       "short": "Du mangler {count, plural, one {# rytter} other {# ryttere}}",
-      "waiting": "Din plads i gruppe {group} er reserveret",
       "signedUp": "Du er tilmeldt",
       "signedUpShort": "Du er tilmeldt, men mangler {count, plural, one {# rytter} other {# ryttere}}",
       "withdrawn": "Du er ikke længere tilmeldt",
@@ -170,7 +169,6 @@
       "u23": "Du har {count, plural, one {# U23-rytter} other {# U23-ryttere}}, og du starter på 0 point."
     },
     "nextRace": "Næste løb i din gruppe er {race} {date}.",
-    "notFree": "Pladsen er ikke fri endnu. Tilmeld dig nu, så kommer du med, så snart den er det.",
     "noRaces": "Der er ikke flere løb i din gruppe i denne sæson.",
     "needs": {
       "junior": "Et hold skal have {required} juniorer, og skadede tæller med. Du har {count}.",
@@ -180,17 +178,18 @@
     "switch": "Når du deltager, skifter holdet til Kør løb og starter på 0 point.",
     "alsoTraining": "Holdet står også på Kun træning. Det skifter til Kør løb, når du deltager.",
     "waiting": {
-      "race": "{race} er i gang i din gruppe. Du kommer med efter sidste etape {date}, helt af sig selv.",
-      "notFree": "Pladsen er ikke fri endnu. Du kommer med, så snart den er det, helt af sig selv.",
+      "race": "{race} er i gang i gruppe {group}. Du står til at komme med efter sidste etape {date}, eller før, hvis en anden plads bliver fri.",
+      "notFree": "Der er ingen ledig plads lige nu. Du kommer med, når det bliver din tur i køen.",
       "riders": "Du kan få en plads, når du har {required}, og du beholder din tur imens.",
-      "places": "Alle pladser er taget lige nu, og {count, plural, =0 {du er først i køen} one {# hold er foran dig} other {# hold er foran dig}}. Du kommer med, så snart en plads bliver fri, også hvis det først sker i næste sæson.",
-      "groups": "Grupperne er ikke klar endnu. Du kommer med, så snart de er det, helt af sig selv."
+      "places": "Alle pladser er taget lige nu, og {count, plural, =0 {du er først i køen} one {# hold er foran dig} other {# hold er foran dig}}. Du kommer med, når det bliver din tur, også hvis det først sker i næste sæson.",
+      "groups": "Grupperne er ikke klar endnu. Du beholder din tur i køen imens.",
+      "team": "Dit hold er på pause, så det bliver sprunget over i køen imens. Du beholder din tur."
     },
     "withdrawn": "Du kan tilmelde dig igen, når du vil.",
     "signUp": {
       "short": "Tilmeld dig nu, så holder du din tur i køen. Du kan få en plads, når du har {required}.",
       "full": "Tilmeld dig nu, så står du i køen. Den, der har ventet længst, er først.",
-      "preparing": "Tilmeld dig nu, så får du en plads, så snart de er det."
+      "preparing": "Tilmeld dig nu, så holder du din tur i køen."
     },
     "action": {
       "join": "Deltag i løb",

@@ -19,7 +19,7 @@ export interface YouthSeat {
   find: { junior: number; u23: number; senior: number; offers: number } | null;
   group: { id: number; name: string | null; letter: string | null; managers: number; computerTeams: number; rivals: { id: string; name: string }[] } | null;
   nextRaces: SeatRace[];
-  /** Hvorfor et ventende hold ikke har en gruppe: mangler ryttere, alt er fyldt, grupperne lægges om, eller holdet er frosset. */
+  /** Hvorfor et ventende hold ikke har en gruppe: mangler ryttere, alt er fyldt, grupperne lægges om, eller holdet er på pause. */
   waitingFor: "riders" | "places" | "groups" | "team" | null;
   /** ahead: klare hold foran i gruppen eller, uden en gruppe, i hele truppens kø. */
   wait: { ahead: number; raceId: string | null; raceName: string | null; until: string | null } | null;
@@ -66,6 +66,10 @@ export function listedRaces(seat: YouthSeat): SeatRace[] {
   return seat.nextRaces;
 }
 
+/** Rivalerne vises kun, når det er til at sige, hvilken gruppe holdet kommer i. */
+export const showsGroup = (seat: YouthSeat): boolean => seat.group != null
+  && (seat.status === "seated" || (seat.status === "waiting" ? seat.wait?.until != null : seat.startsNow));
+
 /** null = ingen fane. */
 export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions): JoinView | null {
   if (!seat || seat.status === "closed") return null;
@@ -78,6 +82,9 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
   const first = listedRaces(seat)[0];
   const nextRace: Sentence[] = first ? [{ key: "join.nextRace", params: { race: first.name, date: day(first.startsAt, true) } }] : [];
 
+  const full: JoinView = { kind: "full", title: { key: "join.title.full" }, action: "join",
+    text: [[have, { key: "join.signUp.full" }], ...alsoTraining] };
+
   switch (seat.status) {
     case "seated":
       // Fanen er for det hold, der lige er kommet med. Efter første løb er siden som før.
@@ -89,39 +96,36 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
         text: [[needs], [{ key: "join.signUp.short", params: { required } }], ...alsoTraining] };
     case "waiting": {
       const { raceName, until } = seat.wait ?? {};
-      // Et frosset hold springes over i køen: vis tilmeldingen og fortrydelsen, og lov ingen plads.
-      if (seat.waitingFor === "team") return { kind: "waiting", title: { key: "join.title.signedUp" }, action: "withdraw", text: [] };
       if (seat.waitingFor === "riders") {
         return { kind: "waiting", title: { key: "join.title.signedUpShort", params: { count: missing } }, action: "withdraw",
           text: [[needs], [{ key: "join.waiting.riders", params: { required } }]] };
       }
-      if (!seat.group) {
-        const why: Sentence = seat.waitingFor === "places" ? { key: "join.waiting.places", params: { count: seat.wait?.ahead ?? 0 } }
-          : { key: seat.waitingFor === "groups" ? "join.waiting.groups" : "join.waiting.notFree" };
-        return { kind: "waiting", title: { key: "join.title.signedUp" }, action: "withdraw", text: [[why]] };
-      }
-      return { kind: "waiting", title: { key: "join.title.waiting", params: { group } }, action: "withdraw",
-        text: [[raceName && until ? { key: "join.waiting.race", params: { race: raceName, date: day(until, false) } } : { key: "join.waiting.notFree" }]] };
+      // Pladserne gives efter ventetid, så ingen sætning lover en bestemt plads.
+      const why: Sentence = seat.waitingFor === "places" ? { key: "join.waiting.places", params: { count: seat.wait?.ahead ?? 0 } }
+        : seat.waitingFor ? { key: `join.waiting.${seat.waitingFor}` }
+        : raceName && until ? { key: "join.waiting.race", params: { race: raceName, group, date: day(until, false) } }
+        : { key: "join.waiting.notFree" };
+      return { kind: "waiting", title: { key: "join.title.signedUp" }, action: "withdraw", text: [[why]] };
     }
     case "full":
-      return { kind: "full", title: { key: "join.title.full" }, action: "join",
-        text: [[have, { key: "join.signUp.full" }], ...alsoTraining] };
+      return full;
     case "preparing":
       return { kind: "preparing", title: { key: "join.title.preparing" }, action: "join",
         text: [[{ key: "join.signUp.preparing" }], ...alsoTraining] };
     default: {
-      const start = seat.startsNow ? nextRace : [{ key: "join.notFree" }];
-      const switches = [{ key: "join.switch" }, ...start];
+      const switches = [{ key: "join.switch" }, ...nextRace];
       if (withdrawn) {
         return { kind: "withdrawn", title: { key: "join.title.withdrawn" }, action: "join",
           text: [[{ key: "join.withdrawn" }], ...(seat.trainOnly ? [switches] : [])] };
       }
+      // Ingen plads kan gives nu: et løb er i gang, eller andre er foran. Holdet kommer i køen.
+      if (!seat.startsNow) return full;
       if (seat.trainOnly) {
         return { kind: "training", title: { key: `join.title.training.${squad}` }, action: "join",
           text: [[{ key: "join.trainingPlace", params: { group } }], switches] };
       }
       return { kind: "ready", title: { key: "join.title.ready", params: { group } }, action: "join",
-        text: [[have, ...start]] };
+        text: [[have, ...nextRace]] };
     }
   }
 }
