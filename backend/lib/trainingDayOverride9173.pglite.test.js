@@ -51,12 +51,12 @@ function routeClient(db) {
 }
 
 /** Holdet: RACER følger sit eget ugeprogram (tempo alle dage), FREE har kun sit faste valg (tempo). */
-async function world(t, { days = { session: "tempo", intensity: "normal" }, migrations = MIGRATIONS } = {}) {
+async function world(t, { days = { session: "tempo", intensity: "normal" }, migrations = MIGRATIONS, midnightFrom = "off" } = {}) {
   const db = await openPglite(t, { now: NOW, guard: false });
   for (const name of migrations) { const sql = await source(name); await db.exec(sql); await db.exec(sql); } // idempotent
   const w = await createWorld(db, { guard: "off" });
   await db.exec(`INSERT INTO public.app_config(key,value) VALUES ('training_program_cells','"on"'),('training_effort_levels','"on"'),
-    ('training_day_override_8592','"on"') ON CONFLICT(key) DO UPDATE SET value=excluded.value;`);
+    ('training_day_override_8592','"on"'), ('training_midnight_from','"${midnightFrom}"') ON CONFLICT(key) DO UPDATE SET value=excluded.value;`);
   await w.one("INSERT INTO public.training_week_plans(team_id,rider_id,days) VALUES ($1,$2,$3)",
     [TEAM, RACER, JSON.stringify(Object.fromEntries(WEEKDAYS.map((day) => [day, days])))]);
 
@@ -218,7 +218,7 @@ test("#9173 PGlite: ID-34 og ID-46 mens et løb venter: dagen er trykket, men ik
 });
 
 test("#9173 PGlite: ID-36 til ID-38: et valg kl. 23.59 bruges, når dagen gøres op efter midnat, og den nye dag er programmets", async (t) => {
-  const w = await world(t);
+  const w = await world(t, { midnightFrom: DAY.tickDate });
   // 22.59Z = 23.59 dansk tid.
   assert.equal((await w.tap("PUT", { riderIds: [RACER], date: DAY.tickDate, session: "sprint", effort: "easy" }, DAY.at("22:59"))).status, 200);
   await w.open(DAY);
@@ -234,8 +234,8 @@ test("#9173 PGlite: ID-36 til ID-38: et valg kl. 23.59 bruges, når dagen gøres
 });
 
 test("#9173 PGlite: ID-40 til ID-42: lørdagens valg gælder lørdag, også når sæsonen skifter imens, og søndag kører programmet", async (t) => {
-  const w = await world(t);
   const last = dateOf("2026-12-26", S6, 141), first = dateOf("2026-12-27", S7, 1);
+  const w = await world(t, { midnightFrom: last.tickDate });
   assert.equal((await w.tap("PUT", { riderIds: [RACER], date: last.tickDate, session: "rest" }, last.at("13:00"))).status, 200);
   await w.open(last);
   // Midt i skiftet, hvor ingen sæson er i gang: svaret og databasen siger det samme.

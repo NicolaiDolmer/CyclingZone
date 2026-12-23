@@ -62,8 +62,8 @@ import {
   type SortKey, type StatusKey, type StatusTone, type YourDay,
 } from "./todayR5Model.ts";
 import {
-  bulkToday, choiceToday, chosenFields, chosenLevel, conditionToday, effortOfChoice, limitedEffort, lineKeysOf, onOwnProgram, pickerChoiceOf, rhythmDay, riskToday,
-  sameSession, sessionOfPlan,
+  bulkToday, choiceToday, chosenFields, chosenLevel, conditionToday, effortOfChoice, hardFields, limitedEffort, limitToday, lineKeysOf, onOwnProgram, pickerChoiceOf,
+  rhythmDay, riskToday, sameSession, sessionOfPlan,
   showsAsSaved, takenToday, writeForEffortToday, writeForTrainingToday, type RiderDay, type TodayCall, type TodayChoice, type TodayChoices, type TodayWrite,
 } from "./todayChoiceModel.ts"; // #9173
 import EffortPickerR5, { HardRiskIcon, HardRiskLine } from "./EffortPickerR5.tsx";
@@ -783,7 +783,10 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   const decided = r5.decisionRows != null && !r5.trainedToday;
   const recoveryIds = useMemo(() => (decided ? new Set(buildAllDecisions({
     riderIds: r5.riders.map((r) => r.id),
-    condition: (id) => conditionToday(r5.condition[id] ?? {}, choiceToday(r5.todayChoices?.choices, id, r5.forecast?.riders?.[id]?.dateOverride)),
+    condition: (id) => {
+      const forecast = r5.forecast?.riders?.[id];
+      return conditionToday(r5.condition[id] ?? {}, choiceToday(r5.todayChoices?.choices, id, forecast?.dateOverride), forecast);
+    },
     isRacing: (id) => r5.racingToday[id] != null,
     isInjured: (id) => (injuryTimeLeft(r5.condition[id] ?? {}, r5.today) as { count: number }).count > 0,
     // En rytter med egen ugeplan eller i en gruppe styres dér; en hviledag er allerede opfyldt.
@@ -868,7 +871,8 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     const rowYourDay = todayChoice || onProgram ? null : yourDay(fields, planSession ?? null);
     const freeSlots = slotsWhere(fields, (f) => f !== STAGE && f !== PENDING && f !== INJURED);
     const effective = dayEffort(fields, efforts);
-    const risk = riskToday(cond, effective); // #9173 F3: af det, han træner i dag, aldrig af et fast valg, der taber
+    // #9173 F3: af det, han træner i dag, aldrig af et fast valg, der taber, eller et pas, grænsen tager.
+    const risk = riskToday(cond, hardFields(efforts, limitToday(todayChoice, riderForecast)));
     return {
       id,
       name: `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim(),

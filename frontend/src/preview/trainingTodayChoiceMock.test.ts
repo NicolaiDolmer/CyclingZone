@@ -1,16 +1,20 @@
 // #9173 · Dagens valg paa preview: samme svar som serveren, saa I dag kan ses og trykkes igennem foer udgivelsen.
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 import { seedPreviewWeekBlocks, trainingProgramsMockRoute } from "./trainingProgramsMock.js";
 
 const scope = globalThis as { window?: unknown; localStorage?: unknown };
 const saved = { window: scope.window, localStorage: scope.localStorage };
 before(() => {
+  mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-16T11:00:00Z") }); // proeverne laeser aldrig uret
   const store = new Map<string, string>();
   scope.window = { location: { search: "?dayOverride=1&cells=on" } };
   scope.localStorage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) };
 });
-after(() => Object.assign(globalThis, saved));
+after(() => {
+  mock.timers.reset();
+  Object.assign(globalThis, saved);
+});
 
 const seed = { condition: { r1: { fatigue: 30 }, r2: { fatigue: 72 }, r3: { fatigue: 40 }, r4: { fatigue: 40 } }, riderWeekPlans: {}, racingToday: {} };
 type Answer = { status: number; body: Record<string, unknown> };
@@ -23,6 +27,7 @@ const forecastOf = (id: string) => {
 
 test("et tryk for i dag gemmes, svaret bærer valget, og prognosen følger det", () => {
   const date = route("GET").body.today as string;
+  assert.equal(date, "2026-12-16");
   const before = forecastOf("r3");
   assert.equal(before.dateOverride, undefined);
   const hard = route("PUT", { riderIds: ["r3"], date, session: "sprint" });

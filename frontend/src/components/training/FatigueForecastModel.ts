@@ -17,6 +17,8 @@ export type ForecastEntry = {
   lockMovedFrom?: number | null;
   // #8592 + #8819: dagens "Kun denne dag"-valg og det, der skete med det (fund 1).
   dateOverride?: TodayOverride | null;
+  // #9173: uden et valg i dag: traethedsgraensens egne pas i de felter, den tager af planen.
+  limitSlots?: TodayOverride["limitSlots"];
 };
 export type ForecastResponse = {
   available?: boolean;

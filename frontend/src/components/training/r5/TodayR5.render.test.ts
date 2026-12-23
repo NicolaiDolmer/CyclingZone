@@ -389,7 +389,7 @@ for (const phone of [false, true]) {
   test(`#9173 ${where}, ID-43: kan dagens valg ikke gemmes, er knapperne væk for ryttere med program, og kun for dem`, async () => {
     const [a, b] = rowsOf(await render("da", ada(null, { phone, todayChoices: { enabled: false, choices: null } })));
     assert.doesNotMatch(a, /r5-row-training|r5-row-effort/);
-    assert.match(a.replace(/<[^>]+>/g, ""), /Egen plan: Mellem/, "dagen står der stadig");
+    assert.match(textOf(a), /Egen plan: Mellem/, "dagen står der stadig");
     assert.match(b, /r5-row-training/);
     assert.match(b, /r5-row-effort/);
   });
@@ -449,11 +449,29 @@ test("#9173 F3: Høj skaderisiko følger det, rytteren træner i dag, på comput
   }
 });
 
+test("#9173 F3: ordet kræver, at dagen som helhed er hård nok: ét hårdt pas ud af fem, eller en dag, grænsen tager, viser det ikke", async () => {
+  const RISK = /data-status="injuryRisk"/;
+  const tired = { a: { form: 60, fatigue: 84, risk: 0, risk_hard: 0.08 } };
+  const slots = (...hard: number[]) => week9173({ session: "endurance", intensity: "easy", slots: Object.fromEntries(hard.map((slot) => [slot, "threshold"])) });
+  const limit = (...taken: number[]) => ({ available: true, riders: { a: { fatigue: 70, band: "risk", raceSlots: [], limitSlots: Object.fromEntries(taken.map((slot) => [slot, rests])) } } });
+  const hardWeek = { a: week9173({ session: "threshold", intensity: "hard" }) };
+  for (const phone of [false, true]) {
+    const row = (over: Record<string, unknown>) => rowA(ada(null, { phone, condition: tired, effortLevels: false, ...over }));
+    assert.doesNotMatch(await row({ riderWeekPlans: { a: slots(0) } }), RISK, "ét hårdt pas");
+    assert.match(await row({ riderWeekPlans: { a: slots(0, 1, 2, 3) } }), RISK, "fire hårde pas");
+    assert.match(await row({ riderWeekPlans: hardWeek }), RISK, "en hård dag uden en grænse");
+    assert.doesNotMatch(await row({ riderWeekPlans: hardWeek, forecast: limit(0, 1, 2, 3, 4) }), RISK, "træthedsgrænsen tager hele dagen");
+    assert.match(await row({ riderWeekPlans: hardWeek, forecast: limit(4) }), RISK, "grænsen tager kun det sidste pas");
+  }
+});
+
 test("#9173: assistenten foreslår kun restitution, når dagens valg er hårdt", async () => {
-  const rider = (choice: Record<string, unknown> | null) => rowA({
+  const rider = (choice: Record<string, unknown> | null, over: Record<string, unknown> = {}) => rowA({
     effortLevels: true, condition: { a: { form: 60, fatigue: 84, risk: 0.08, risk_hard: 0.08 } },
-    todayChoices: { enabled: true, choices: new Map(choice ? [["a", choice]] : []) },
+    todayChoices: { enabled: true, choices: new Map(choice ? [["a", choice]] : []) }, ...over,
   });
+  const limited = { available: true, riders: { a: { fatigue: 70, band: "risk", raceSlots: [], limitSlots: Object.fromEntries([0, 1, 2, 3, 4].map((slot) => [slot, rests])) } } };
+  assert.doesNotMatch(await rider(null, { forecast: limited }), /data-verdict="suggests"/, "træthedsgrænsen giver ham allerede en rolig dag");
   assert.match(await rider(null), /data-verdict="suggests"/, "det faste valg er Hård");
   assert.match(await rider({ session: "threshold", effort: "hard" }), /data-verdict="suggests"/);
   for (const calm of [{ session: "rest" }, { session: null, effort: "easy" }]) assert.doesNotMatch(await rider(calm), /data-verdict="suggests"/);

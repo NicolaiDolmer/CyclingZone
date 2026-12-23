@@ -136,7 +136,7 @@ export function buildTeamFatigueForecast({
   weekPriority = false, teamWeekRow = null, riderWeekRowByRider = new Map(), overdueByRider = new Map(),
   nonStartersByRider = new Map(),
   rotationByRider = new Map(), rotationReceiptsByRider = new Map(), teamId = null,
-  dateOverrideByRider = new Map(), // #8592: datoens valg, samme forrang som motoren (I5)
+  dateOverrideByRider = null, // #8592: datoens valg, samme forrang som motoren (I5); null = kontakten er slukket
 }) {
   const days = [...new Set((dateGameDays ?? []).map(Number).filter(Number.isFinite))].sort((a, b) => a - b);
   if (days.length !== FORECAST_SLOTS) return {};
@@ -175,7 +175,7 @@ export function buildTeamFatigueForecast({
     const pendingNonStarterSessions = {};
     const ruleLoads = []; // #7801: etaper i tidligere felter samme dato
     const overrideOutcomes = []; // #8819 fund 1: hvad der skete med valget i hvert felt (som motoren)
-    const limitSlots = {}; // #9173 F3: graensens eget pas i de felter, den tog fra valget
+    const limitSlots = {}; // #9173 F3: graensens eget pas i de felter, den tog fra valget eller planen
     const slots = days.map((day) => {
       const slotIndex = programSlotForRaceDay(day, days);
       // #8549: samme omdirigering af kildefeltet som motoren; træthedsgrænsen bruger feltet selv.
@@ -241,13 +241,11 @@ export function buildTeamFatigueForecast({
         }
       }
       if (fatigueNow && activity.intensity === "race") ruleLoads.push(Number(activity.raceLoad ?? 0));
-      if (dateOverride) {
-        const outcome = receipt ? receipt.report?.date_override?.outcome ?? null : overrideOutcome({
-          raced: activity.intensity === "race", injured, unknown: activity.intensity === "unknown_pending", fatigueRule: ruled?.stamp, applied: !!overridden,
-        });
-        overrideOutcomes.push(outcome);
-        if (!receipt && outcome === "fatigue_rule") limitSlots[slotIndex] = { session: sessionForProgram(ruled) ?? dayTypeForProgram(ruled), intensity: ruled.intensity };
-      }
+      const outcome = receipt ? receipt.report?.date_override?.outcome ?? null : overrideOutcome({
+        raced: activity.intensity === "race", injured, unknown: activity.intensity === "unknown_pending", fatigueRule: ruled?.stamp, applied: !dateOverride || !!overridden,
+      });
+      if (dateOverride) overrideOutcomes.push(outcome);
+      if (!receipt && outcome === "fatigue_rule") limitSlots[slotIndex] = { session: sessionForProgram(ruled) ?? dayTypeForProgram(ruled), intensity: ruled.intensity };
       // A receipt is a past fact: a bound rest field (before #9204, or a race field with the race-day
       // development off) carries bound_race_day; a future field only rests when injured.
       const rested = receipt
@@ -279,6 +277,7 @@ export function buildTeamFatigueForecast({
       slot.intensity === "race" || (placement?.fieldSource[index] === null && !slot.weekRest) ? [index] : []
     ));
     out[rider.id] = { fatigue, band: forecastBand(fatigue), raceSlots };
+    const limited = Object.keys(limitSlots).length ? { limitSlots } : {};
     if (dateOverride) {
       // #8592 + #8819 fund 1: valget og det, der skete med det i dag (I dag viser linjen).
       const summary = summarizeOverrideOutcomes(overrideOutcomes);
@@ -287,11 +286,13 @@ export function buildTeamFatigueForecast({
         // #9173 ID-29: et loeb tager et felt, og graensen tager et andet: begge dele siges.
         ...(summary?.outcome !== "fatigue_rule" && overrideOutcomes.includes("fatigue_rule") ? { limited: true } : {}),
         ...(dateOverride.beatsRule ? { beatsRule: true } : {}),
-        ...(Object.keys(limitSlots).length ? { limitSlots } : {}),
+        ...limited,
       };
       // Codex P2 (#8795): rotationen venter, men dens tur bevares, saa ugens fremskrivning fortsaetter i morgen.
       const waiting = chosenSession ? rotationByRider.get(rider.id) : null;
       if (waiting) out[rider.id].nextRotationIndex = rotationProgress(waiting, previousRotationReceipts, []).index;
+    } else if (dateOverrideByRider) {
+      Object.assign(out[rider.id], limited); // #9173 F3: skaderisikoen paa I dag regnes af det, han faktisk traener
     }
     if (placement || rotation || dateOverride) {
       const pendingSlots = slots.flatMap((slot, index) => slot.intensity === "unknown_pending" ? [index] : []);
@@ -406,7 +407,7 @@ const unwrap = (outcome) => {
 // Returnerer { available, reason?, tickDate, riders: { <id>: { fatigue, band } } }.
 // `settled: true` naar datoen allerede er gjort op; saa er tallet aftenens
 // faktiske traethed, ikke en prognose.
-// #8592: `dateOverrideByRider` (datoens valg) hentes af ruten bag kontakten; motoren bruger det kun
+// #8592: `dateOverrideByRider` (datoens valg; null = kontakten er slukket) hentes af ruten bag kontakten; motoren bruger det kun
 // med programceller, saa prognosen goer det samme (I5). Uden = praecis som foer, intet ekstra opslag.
 export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = new Date(), dateOverrideByRider = null }) {
   const tickDate = copenhagenDateString(now);
@@ -586,7 +587,7 @@ export async function loadTeamFatigueForecast({ supabase, team, seasonId, now = 
     teamWeekRow: weekRows.find((row) => row.rider_id == null) ?? null,
     riderWeekRowByRider: new Map(weekRows.filter((row) => row.rider_id != null).map((row) => [row.rider_id, row])),
     rotationByRider, rotationReceiptsByRider, teamId: team.id,
-    ...(dateOverrideByRider?.size ? { dateOverrideByRider } : {}), // #8819: ogsaa uden program (ejer 26/11)
+    dateOverrideByRider, // #8819: ogsaa uden program (ejer 26/11)
   });
   if (!settled) {
     for (const [id, entry] of Object.entries(forecast)) {

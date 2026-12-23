@@ -12,4 +12,5 @@
 - `trainingDayOverride9173.pglite.test.js` trykker, træner med den rigtige motor og læser kvitteringen. Et nyt sted at gemme et træningsvalg skal have en prøve, der går hele den vej.
 - Spørg ved hver knap: hvilket trin i rækkefølgen skriver den til, og kan et andet trin slå det i dag?
 - "Gemt" må kun stå, når valget gælder. Vis det, motoren vil gøre, ikke det, der ligger i tabellen.
+- Et ord, der bygger på motorens tal, sammenlignes med motoren selv. "Høj skaderisiko" blev regnet af dagens hårdeste pas, men motoren tager gennemsnittet af de fem felter. `todayChoiceModel.test.ts` prøver nu alle blandinger af pas mod motoren.
 - En prøveside skal svare som serveren. Et tomt "ok" skjuler netop den slags fejl.

@@ -29,10 +29,10 @@ const withScheduleJoin = (supabase) => new Proxy(supabase, {
 });
 
 /** Rytteren følger sit eget ugeprogram (tempo) og er over holdets træthedsgrænse (hvile). */
-async function fixture(t, over = {}) {
+async function fixture(t, over = {}, flags = {}) {
   const state = seedState({
     count: 1, noPlan: [0],
-    flags: { training_day_override_8592: "on", training_effort_levels: "on", training_train_now_instant: "on" },
+    flags: { training_day_override_8592: "on", training_effort_levels: "on", training_train_now_instant: "on", ...flags },
   });
   state.training_day_overrides = [];
   state.training_week_plans.push({
@@ -60,17 +60,29 @@ async function fixture(t, over = {}) {
     return { status: res.status, body: await res.json() };
   };
   const tap = (method, body) => call(method, "/day-overrides", { riderIds: [RIDER], date: DATE1, ...body });
-  const shown = async () => {
+  const forecast = async () => {
     const { body } = await call("GET", "/forecast");
     assert.equal(body.available, true, body.reason);
-    return body.riders[RIDER].dateOverride ?? null;
+    return body.riders[RIDER];
   };
+  const shown = async () => (await forecast()).dateOverride ?? null;
   const trained = () => DAYS1.map((day) => {
     const { report } = state.training_rider_ticks.find((row) => row.rider_id === RIDER && row.game_day === day);
     return `${report.focus} ${report.intensity}`;
   });
-  return { state, fake, tap, shown, trained };
+  return { state, fake, tap, forecast, shown, trained };
 }
+
+test("#9173 F3: uden et valg i dag siger prognosen, hvilke pas grænsen tager, og det er dem, motoren træner; slukket er svaret som før", async (t) => {
+  const { state, fake, forecast, trained } = await fixture(t);
+  const { limitSlots } = await forecast();
+  assert.deepEqual(limitSlots, Object.fromEntries(DAYS1.map((_, slot) => [slot, { session: "rest", intensity: "rest" }])));
+  await press(state, fake);
+  assert.deepEqual(trained().map((day) => day.split(" ")[1]), DAYS1.map((_, slot) => limitSlots[slot].intensity));
+
+  const off = await (await fixture(t, {}, { training_day_override_8592: "off" })).forecast();
+  assert.equal("limitSlots" in off, false);
+});
 
 test("#9173 ID-31 og ID-30: grænsen tager det første tryk, og I dag siger det; trykket efter linjen går forud og trænes", async (t) => {
   const { state, fake, tap, shown, trained } = await fixture(t);

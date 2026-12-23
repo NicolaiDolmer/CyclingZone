@@ -23,8 +23,9 @@ import { isProgramSession, programForSession } from "./trainingPrograms.js";
 import { isV3OnlySession, isTrainingCatalogV3EnabledForViewer } from "./trainingCatalogV3.js";
 import { applyFatigueRules } from "./trainingFatigueRules.ts";
 import { effortForWrite, isEffortLevel } from "./trainingEffortLevels.js";
-import { copenhagenDateString } from "./copenhagenTime.js";
+import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { fetchAllRows } from "./supabasePagination.js";
+import { isTrainingDateDue, readTrainingMidnightFrom } from "./trainingMidnight.js";
 
 export const TRAINING_DAY_OVERRIDE_FLAG_KEY = "training_day_override_8592";
 export const DAY_OVERRIDE_TABLE = "training_day_overrides";
@@ -457,13 +458,23 @@ export function createDayOverrideRouter({
     Promise.resolve(todayPlanLock(req, res, (err) => (err ? reject(err) : resolve(null)))).catch(reject);
   });
 
-  /** #9173 ID-34 og ID-35: er i dag trænet med Træn nu eller gjort op, ændrer et valg intet mere. Svarer afvisningen eller null. */
+  /**
+   * #9173 ID-34, ID-35 og ID-39: er i dag trænet med Træn nu, gjort op eller ved at blive regnet, ændrer et valg
+   * intet mere. Uden reglen om kl. 24 regnes dagen fra kl. 20, hold for hold. Svarer afvisningen eller null.
+   */
   async function todayClosed(req, date) {
-    // pagination-safe: one team on one date (one row per season).
-    const { data, error } = await supabase.from("training_date_work").select("tick_date, status").eq("team_id", req.team.id).eq("tick_date", date);
+    const now = clock();
+    const [{ data, error }, midnightFrom] = await Promise.all([
+      // pagination-safe: one team on one date (one row per season).
+      supabase.from("training_date_work").select("tick_date, status").eq("team_id", req.team.id).eq("tick_date", date),
+      readTrainingMidnightFrom(supabase),
+    ]);
     if (error) throw new Error(`training day overrides date work (team ${req.team.id}): ${error.message ?? error}`);
-    if (data?.length && data.every((row) => SETTLED_STATUSES.has(row.status))) return { status: 409, body: { error: "train_now_locked" } };
-    return planLockRefusal(req);
+    const trained = { status: 409, body: { error: "train_now_locked" } };
+    if (data?.length && data.every((row) => SETTLED_STATUSES.has(row.status))) return trained;
+    const locked = await planLockRefusal(req); // først: efter midnat siger den, at gårsdagen tælles op (ID-37)
+    if (locked) return locked;
+    return isTrainingDateDue({ tickDate: date, today: copenhagenDateString(now), hour: copenhagenHour(now), midnightFrom }) ? trained : null;
   }
 
   /** Skriver rækkerne. Uden kolonnerne fra #9173 gemmes kun et valg, der intet mister ved det; ellers en fejl. */

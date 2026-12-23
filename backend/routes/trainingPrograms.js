@@ -104,11 +104,13 @@ export function createTrainingProgramsRouter({
     if (!today?.available) return new Map();
     return fatigueRuleMarksAhead({ today, rules: await loadTeamFatigueRules(supabase, req.team.id) });
   }
+  // Dagens valg til prognosen. null = kontakten er slukket; et tomt Map = ingen valg i dag (#9173).
+  const choicesToday = (dayOverrides, now) => dayOverrides && (dayOverrides.get(copenhagenDateString(now)) ?? new Map());
   // Dagens prognose med dagens valg, præcis som GET /forecast viser den. Lukkede felter = null.
   async function todayForecast(req, now) {
     if (!(await cellsOn(req))) return null;
     const seasonId = await activeSeasonId();
-    const dateOverrideByRider = (await dayOverridesFor(req, now))?.get(copenhagenDateString(now)) ?? null;
+    const dateOverrideByRider = choicesToday(await dayOverridesFor(req, now), now);
     return loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider });
   }
   async function fatigueRuleAhead(req) {
@@ -504,7 +506,7 @@ export function createTrainingProgramsRouter({
       if (!(await cellsOn(req))) return res.json({ available: false, reason: "disabled", riders: {} });
       const seasonId = await activeSeasonId();
       const now = clock();
-      const dateOverrideByRider = (await dayOverridesFor(req, now))?.get(copenhagenDateString(now)) ?? null; // #8592
+      const dateOverrideByRider = choicesToday(await dayOverridesFor(req, now), now); // #8592
       const forecast = await loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider });
       if (forecast.available && await isWeekPriorityEditorEnabled(supabase, await isViewerBetaTester(req))) {
         forecast.weekPrioritySettled = await loadWeekPrioritySettled({ supabase, teamId: req.team.id, seasonId, tickDate: forecast.tickDate });
@@ -532,7 +534,7 @@ export function createTrainingProgramsRouter({
       const week = await loadTeamWeekForecast({
         supabase, team: req.team, seasonId, now, dayOverrides,
         loadToday: async () => ((await cellsOn(req))
-          ? loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider: dayOverrides?.get(copenhagenDateString(now)) ?? null })
+          ? loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider: choicesToday(dayOverrides, now) })
           : { available: false, reason: "disabled", riders: {} }),
       });
       // #8819 DO-10: kun med kontakten (dayOverrides != null) faar i morgen graensens markering.

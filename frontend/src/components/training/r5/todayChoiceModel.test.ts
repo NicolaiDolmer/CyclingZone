@@ -2,10 +2,12 @@
 // Situationerne er dommerens: docs/audits/9173-i-dag-vinder-i-dag-dommer-scenarier.md.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { settleTrainingDateConditionV2 } from "../../../../../backend/lib/conditionModelV2.js";
+import { injuryRisk } from "../../../../../backend/lib/riderCondition.js";
 import { fieldEfforts, STAGE } from "./todayR5Model.ts";
 import {
   bulkToday, choicesOn, choiceToday, chosenFields, chosenLevel, effortOfChoice, lineKeysOf, onOwnProgram, pickerChoiceOf, planOfChoice, programPlanToday, rhythmDay,
-  conditionToday, limitedEffort, riskToday, sameSession, sessionOfPlan, showsAsSaved, takenToday, todayNotes, withoutChoices, withSavedChoices, writeForBulkToday, writeForEffortToday,
+  conditionToday, hardFields, limitedEffort, limitToday, riskToday, sameSession, sessionOfPlan, showsAsSaved, takenToday, todayNotes, withoutChoices, withSavedChoices, writeForBulkToday, writeForEffortToday,
   writeForPlanToday, writeForTrainingToday, type TodayChoice,
 } from "./todayChoiceModel.ts";
 
@@ -274,16 +276,56 @@ test("det faste valgs pas: hvile og aktiv restitution er deres dagtype, ikke den
   assert.equal(sessionOfPlan({ focus: null, intensity: null }), null);
 });
 
-test("F3: skaderisikoen er den hårde trænings, når dagen er hård, og ellers ingen", () => {
-  assert.equal(riskToday({ risk: 0, risk_hard: 0.08 }, "hard"), 0.08);
-  for (const effort of ["medium", "easy", "rest", null] as const) assert.equal(riskToday({ risk: 0.08, risk_hard: 0.08 }, effort), null);
-  assert.equal(riskToday({ risk: 0.08 }, "hard"), 0.08, "en ældre server sender kun risikoen for det faste valg");
-  assert.equal(riskToday({ risk: null, risk_hard: null }, "hard"), null, "ukendt træthed har ingen risiko");
+test("F3: skaderisikoen er de hårde pas' andel af dagens fem felter, som motoren regner den", () => {
+  assert.equal(riskToday({ risk: 0, risk_hard: 0.08 }, 5), 0.08);
+  assert.equal(riskToday({ risk: 0, risk_hard: 0.25 }, 2), 0.1);
+  assert.equal(riskToday({ risk: 0.08, risk_hard: 0.08 }, 0), null, "uden et hårdt pas er der ingen");
+  assert.equal(riskToday({ risk: 0.08 }, 5), 0.08, "en ældre server sender kun risikoen for det faste valg");
+  assert.equal(riskToday({ risk: null, risk_hard: null }, 5), null, "ukendt træthed har ingen risiko");
 });
 
-test("F3: assistenten ser på dagens valg, når rytteren har et, og ellers på hans faste valg", () => {
+const rests = (...slots: number[]) => Object.fromEntries(slots.map((slot) => [slot, { session: "rest", intensity: "rest" }]));
+
+test("F3: kun de felter, der trænes hårdt, tæller, og et felt, træthedsgrænsen tager, gør ikke", () => {
+  assert.equal(hardFields(["hard", "hard", null, "easy", "hard"]), 3);
+  assert.equal(hardFields(["hard", "hard", null, "easy", "hard"], rests(0, 4)), 1);
+  assert.equal(hardFields([null, "rest", "easy", "medium", null]), 0);
+});
+
+test("F3: risikoen på I dag er motorens egen, for alle blandinger af hvile, let, mellem, hård og løb", () => {
+  const EFFORT = { rest: "rest", easy: "easy", normal: "medium", hard: "hard", race: null } as const;
+  const kinds = Object.keys(EFFORT) as (keyof typeof EFFORT)[];
+  const wrong: string[] = [];
+  for (let n = 0; n < kinds.length ** 5; n += 1) {
+    const day = Array.from({ length: 5 }, (_, slot) => kinds[Math.floor(n / kinds.length ** slot) % kinds.length]);
+    for (const fatigue of [50, 80, 100]) {
+      const engine = settleTrainingDateConditionV2({
+        riderId: "a", dateStr: DAY, condition: { fatigue, form: 50 }, intensities: day, raceLoads: day.map((kind) => (kind === "race" ? 10 : 0)),
+      });
+      const shown = riskToday({ risk_hard: injuryRisk({ intensity: "hard", fatigue }) }, hardFields(day.map((kind) => EFFORT[kind]))) ?? 0;
+      if (Math.abs(engine.risk - shown) > 1e-9) wrong.push(`${day.join(" ")} (træthed ${fatigue})`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("F3: grænsens felter i dag er valgets, når prognosen er regnet på det, og ellers planens", () => {
+  const hard = { session: "threshold", effort: "hard" } as const;
+  const took = { dateOverride: { ...hard, outcome: "fatigue_rule", some: false, limitSlots: rests(0, 1) } } as const;
+  assert.deepEqual(limitToday(hard, took), rests(0, 1));
+  assert.equal(limitToday({ ...hard, effort: "easy" }, took), null, "prognosen er regnet på et ældre valg");
+  assert.deepEqual(limitToday(null, { limitSlots: rests(2) }), rests(2));
+  assert.equal(limitToday(null, took), null, "valget er lige fjernet, og prognosen er ikke hentet igen");
+  assert.equal(limitToday(null, null), null);
+});
+
+test("F3: assistenten ser på det samme som rækken: dagens valg, ellers det faste, og aldrig et pas, grænsen tager", () => {
   const cond = { fatigue: 84, risk: 0.08, risk_hard: 0.08 };
-  assert.equal(conditionToday(cond, null), cond);
-  assert.deepEqual(conditionToday(cond, { session: "rest" }), { ...cond, risk: null });
-  assert.deepEqual(conditionToday({ ...cond, risk: 0 }, { session: null, effort: "hard" }), cond);
+  const hard = { session: "threshold", effort: "hard" } as const;
+  assert.equal(conditionToday(cond, null, null), cond);
+  assert.deepEqual(conditionToday(cond, { session: "rest" }, null), { ...cond, risk: null });
+  assert.deepEqual(conditionToday({ ...cond, risk: 0 }, { session: null, effort: "hard" }, null), cond);
+  assert.equal(conditionToday(cond, null, { limitSlots: rests(0, 1, 2, 3, 4) }).risk, null, "grænsen giver ham allerede en rolig dag");
+  assert.equal(conditionToday(cond, hard, { dateOverride: { ...hard, outcome: "fatigue_rule", some: false, limitSlots: rests(0, 1, 2, 3, 4) } }).risk, null);
+  assert.equal(conditionToday({ ...cond, risk: 0 }, null, { limitSlots: rests(0) }).risk, 0, "et roligt fast valg har stadig ingen");
 });

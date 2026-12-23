@@ -8,6 +8,10 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(__dirname, "TrainingPage.jsx"), "utf8");
 
+test("#9173 F3: Dagens beslutning ser på det, rytteren træner i dag, som hans række gør", () => {
+  assert.match(src, /condition: \(id\) => conditionToday\(condition\[id\] \?\? \{\}, choiceFor\(id\), forecastFor\(id\)\),/);
+});
+
 test("#1480.1 roster-query henter ryttertype-kolonnerne", () => {
   assert.match(
     src,

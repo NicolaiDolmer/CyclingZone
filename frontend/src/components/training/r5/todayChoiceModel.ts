@@ -113,17 +113,33 @@ export function effortOfChoice(choice: TodayChoice | null): Effort | null {
 }
 
 type RiskNow = { risk?: number | null; risk_hard?: number | null };
+type LimitSlots = TodayOverride["limitSlots"];
+/** Prognosen for i dag: valget og det, der skete med det, eller (uden et valg) grænsens egne pas i de felter, den tager. */
+type ForecastToday = { dateOverride?: ForecastChoice | null; limitSlots?: LimitSlots } | null | undefined;
 
-/** Skaderisikoen ved det, rytteren træner i dag. Kun hård træning har en (motorens regel, injuryRisk). */
-export function riskToday(cond: RiskNow, effort: Effort | null): number | null {
-  if (!showsInjuryRisk(effort)) return null;
-  const risk = cond.risk_hard ?? cond.risk;
-  return typeof risk === "number" ? risk : null;
+/** Grænsens egne pas i de felter, den tager i dag, af dagens valg eller af planen. null = ingen, eller prognosen er regnet på et andet valg. */
+export function limitToday(choice: TodayChoice | null, forecast: ForecastToday): LimitSlots | null {
+  return (choice ? takenToday(choice, forecast?.dateOverride)?.limitSlots : forecast?.limitSlots) ?? null;
 }
 
-/** Det, assistenten ser på: har rytteren et valg i dag, er risikoen dagens og ikke det faste valgs. */
-export function conditionToday<T extends RiskNow>(cond: T, choice: TodayChoice | null): T {
-  return choice ? { ...cond, risk: riskToday(cond, effortOfChoice(choice)) } : cond;
+/** Hvor mange af dagens felter der trænes hårdt. Et felt, grænsen tager, gør ikke. */
+export function hardFields(efforts: readonly (Effort | null)[], limitSlots: LimitSlots | null = null): number {
+  return efforts.filter((effort, slot) => showsInjuryRisk(effort) && !limitSlots?.[slot]).length;
+}
+
+/** Dagens skaderisiko: kun hård træning har en, og den er gennemsnittet af de fem felter (motorens regel). null = ingen. */
+export function riskToday(cond: RiskNow, hard: number): number | null {
+  const risk = cond.risk_hard ?? cond.risk;
+  return hard > 0 && typeof risk === "number" ? risk * (hard / SLOTS) : null;
+}
+
+/** Det, assistenten ser på: dagens risiko som i rytterens række. Uden et valg i dag og uden grænsen er den det faste valgs. */
+export function conditionToday<T extends RiskNow>(cond: T, choice: TodayChoice | null, forecast: ForecastToday): T {
+  const limited = limitToday(choice, forecast);
+  if (!choice && !limited) return cond;
+  const free = SLOTS - Object.keys(limited ?? {}).length;
+  if (!choice) return { ...cond, risk: riskToday({ risk: cond.risk }, free) };
+  return { ...cond, risk: riskToday(cond, showsInjuryRisk(effortOfChoice(choice)) ? free : 0) };
 }
 
 /** Dagens fem pas med valget: et løb, et ventende løb og en skade står altid, og et pas, grænsen tog, viser grænsens. */

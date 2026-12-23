@@ -934,7 +934,7 @@ export default function TrainingPage() {
     ? buildAllDecisions({
       // riders er utypet (never) i checkJs; samme any-graense som resten af siden.
       riderIds: /** @type {Array<{ id: string }>} */ (riders).map((r) => r.id),
-      condition: (id) => conditionToday(condition[id] ?? {}, choiceFor(id)),
+      condition: (id) => conditionToday(condition[id] ?? {}, choiceFor(id), forecastFor(id)),
       isRacing: racingTodayFor,
       isInjured: (id) => injuryTimeLeft(condition[id], today).count > 0,
       // En rytter med egen ugeplan eller i en traeningsgruppe styres dér: en

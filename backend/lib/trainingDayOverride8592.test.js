@@ -844,6 +844,23 @@ test("#9173 F3 (prognosen): grænsens lette pas er valgets træning på Let; ude
   assert.equal("limitSlots" in withRule(rule("rest"), { session: "threshold", effort: "hard", beatsRule: true }), false, "valget går forud (DO-10)");
 });
 
+test("#9173 F3 (prognosen): uden et valg i dag siges det også, hvilke felter grænsen tager, og med kontakten slukket er svaret som før", () => {
+  const tired = new Map([[RIDER, { fatigue: 85, form: 50 }]]);
+  const hardWeek = Object.fromEntries(WEEKDAYS.map((d) => [d, { session: "sprint", intensity: "hard" }]));
+  const plain = (over = {}) => forecastFor({
+    cellsOn: true, effortLevels: true, riderWeekDaysByRider: new Map([[RIDER, hardWeek]]), openingByRider: tired, conditionByRider: tired, dateOverrideByRider: new Map(), ...over,
+  });
+  const fatigueRules = { forRider: () => ({ threshold: 50, fallback: "rest", recoveryAfterStage: false }) };
+  const rest = { session: "rest", intensity: "rest" };
+  const limited = plain({ fatigueRules, plannedStages: [{ rider_id: RIDER, game_day: DAYS1[2], profile_type: "flat" }] });
+  assert.deepEqual(limited.limitSlots, { 0: rest, 1: rest, 3: rest, 4: rest }, "etapens felt er etapens");
+  assert.equal("dateOverride" in limited, false);
+  assert.equal("limitSlots" in plain(), false, "uden en grænse siges intet");
+  assert.equal("limitSlots" in plain({ fatigueRules, dateOverrideByRider: null }), false, "kontakten er slukket");
+  const chosen = plain({ fatigueRules, dateOverrideByRider: new Map([[RIDER, { session: "threshold" }]]) });
+  assert.equal("limitSlots" in chosen, false, "med et valg i dag står det ved valget");
+});
+
 test("#9173 ID-24 (efter datoen): et løb kørt før valget bærer det gamle valg; linjen siger dagens", async () => {
   const { loadRecentOverrideOutcomes } = await import("./trainingDayOverride8592.js");
   const tick = (game_day, date_override) => ({ team_id: "team-a", rider_id: "r1", season_id: "s", tick_date: "2026-11-25", game_day, date_override, report: { date_override } });
@@ -1008,6 +1025,53 @@ test("#9173 ID-39 (API): bliver dagen gjort op, mens der gemmes, siges aldrig Ge
   const res = await late("PUT", { riderIds: ["r1", "r2"], date: TODAY, session: "rest" });
   assert.deepEqual([res.status, res.body.error], [409, "train_now_locked"]);
   assert.deepEqual(own(settling).map((r) => [r.rider_id, r.session, r.effort]), [["r1", "sprint", "easy"]]);
+});
+
+test("#9173 ID-35 og ID-39 (API): uden reglen om kl. 24 regnes dagen fra kl. 20 og er lukket fra da af; med den er dagen åben til kl. 24", async (t) => {
+  const tap = async (time, midnightFrom) => {
+    const state = todayState();
+    if (midnightFrom) state.app_config.push({ key: "training_midnight_from", value: midnightFrom });
+    const call = await routeFixture(t, state, { now: new Date(`${TODAY}T${time}+01:00`) });
+    const res = await call("PUT", { riderIds: ["r1"], date: TODAY, session: "rest" });
+    return [res.status, res.body.error, own(state).length];
+  };
+  assert.deepEqual(await tap("19:59:59"), [200, undefined, 1]);
+  assert.deepEqual(await tap("20:00:00"), [409, "train_now_locked", 0]);
+  assert.deepEqual(await tap("20:00:00", "2026-11-27"), [409, "train_now_locked", 0], "reglen gælder først fra i morgen");
+  assert.deepEqual(await tap("23:59:59", TODAY), [200, undefined, 1]);
+});
+
+test("#9173 ID-39 (API): bliver klokken 20, mens der gemmes, siges aldrig Gemt, og valget sættes tilbage", async (t) => {
+  const state = todayState();
+  const now = new Date(`${TODAY}T19:59:59+01:00`);
+  const base = fakeSupabase(state);
+  const slow = { from: (table) => {
+    const query = base.from(table);
+    if (table !== "training_day_overrides") return query;
+    return { ...query, upsert: (...args) => { now.setTime(Date.parse(`${TODAY}T20:00:01+01:00`)); return query.upsert(...args); } };
+  } };
+  const call = await routeFixture(t, state, { supabase: slow, now });
+  const res = await call("PUT", { riderIds: ["r1"], date: TODAY, session: "rest" });
+  assert.deepEqual([res.status, res.body.error], [409, "train_now_locked"]);
+  assert.equal(own(state).length, 0);
+});
+
+test("#9173 ID-37 og ID-39 (API): bliver klokken 24, mens der gemmes, siges det, at gårsdagen tælles op, og valget sættes tilbage", async (t) => {
+  const state = todayState();
+  state.app_config.push({ key: "training_midnight_from", value: TODAY });
+  const now = new Date(`${TODAY}T23:59:59+01:00`);
+  const midnight = now.getTime() + 1000;
+  const base = fakeSupabase(state);
+  const slow = { from: (table) => {
+    const query = base.from(table);
+    if (table !== "training_day_overrides") return query;
+    return { ...query, upsert: (...args) => { now.setTime(midnight); return query.upsert(...args); } };
+  } };
+  const planLock = () => (_req, res, next) => (now.getTime() < midnight ? next() : res.status(409).json({ error: "previous_date_settling" }));
+  const call = await routeFixture(t, state, { supabase: slow, now, planLock });
+  const res = await call("PUT", { riderIds: ["r1"], date: TODAY, session: "rest" });
+  assert.deepEqual([res.status, res.body.error], [409, "previous_date_settling"]);
+  assert.equal(own(state).length, 0);
 });
 
 test("#9173 ID-30 til ID-32 (API): et valg for i dag går forud for grænsen, når rytterens linje viste den, og fortrydes med valget", async (t) => {
