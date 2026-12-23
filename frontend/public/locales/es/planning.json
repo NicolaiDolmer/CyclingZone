@@ -77,7 +77,11 @@
     "busy": "En {race}",
     "busyTitle": "Elegido para {race}, que comparte días de carrera",
     "overAge": "Fuera de edad",
-    "trainNow": "Entrenó hoy"
+    "trainNow": "Entrenó hoy",
+    "peakHere": "Pico aquí",
+    "dipHere": "Bajón aquí",
+    "dipTitle": "Bajón posterior a un pico",
+    "dipTitlePoints": "Bajón posterior a un pico ({points} de forma)"
   },
   "race": {
     "unsaved": "Sin guardar",
@@ -146,7 +150,7 @@
     },
     "helpAria": "¿Qué significa {column}?",
     "help": {
-      "status": "Por qué un corredor no se puede elegir ahora: lesionado, demasiado mayor, en otra carrera los mismos días o bloqueado por Entrenar ya.",
+      "status": "Por qué un corredor no se puede elegir ahora: lesionado, demasiado mayor, en otra carrera los mismos días o bloqueado por Entrenar ya. También indica si el corredor tiene aquí su pico o el bajón posterior.",
       "role": "La tarea del corredor en esta carrera. Solo los corredores elegidos tienen rol.",
       "type": "El tipo natural del corredor.",
       "rating": "La valoración del corredor en su mejor rol ahora mismo.",
@@ -160,11 +164,11 @@
   "role": {
     "captain": "Jefe de filas",
     "co_captain": "Jefe de filas compartido",
-    "sprint_captain": "Jefe de filas de sprint",
+    "sprint_captain": "Sprinter",
     "hunter": "Cazador de escapadas",
     "free_role": "Rol libre",
     "luxury_helper": "Gregario de lujo",
-    "rider": "Solo corredor"
+    "rider": "Gregario"
   },
   "profile": {
     "title": "Perfil del recorrido",

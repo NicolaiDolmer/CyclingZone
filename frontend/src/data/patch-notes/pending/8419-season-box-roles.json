@@ -1,0 +1,40 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "What changes when a new season starts",
+        "body": "On the new planning page, a box at the bottom of Season tells you what happens to your riders at the season changeover."
+      },
+      "da": {
+        "title": "Hvad der ændrer sig ved sæsonskiftet",
+        "body": "På den nye planlægningsside fortæller en boks nederst i Sæson, hvad der sker med dine ryttere ved sæsonskiftet."
+      },
+      "refs": [
+        8419
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "races",
+      "en": {
+        "title": "Clearer names for two roles",
+        "body": "Sprint captain is now called Sprinter, and a rider without a special role is called Domestique. The roles work the same way as before."
+      },
+      "da": {
+        "title": "Tydeligere navne på to roller",
+        "body": "Spurtkaptajnen hedder nu Sprinter, og en rytter uden særlig rolle hedder Hjælper. Rollerne virker på samme måde som før."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

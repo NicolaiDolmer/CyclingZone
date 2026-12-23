@@ -1,0 +1,146 @@
+import type { Page, Route } from "@playwright/test";
+import { expect, test } from "./e2e-base.js";
+import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed, previewPeakBoard } from "../../src/preview/planningWorkbenchMock.ts";
+import { previewPlannerBoard } from "../../src/preview/plannerMock.js";
+
+// #8419: det, den gamle planlægningsside kunne, kan den nye også (ejer 23/12).
+const RACE = { id: "wb-rovigo", name: "Gran Premio di Rovigo", race_type: "single", race_class: "Class1", stages: 1, edition_year: 2026, status: "scheduled", season: { id: "season-e2e", number: 1 }, pool_race: null };
+
+// Billeder til ejeren (kun med SHOT_DIR).
+async function shot(page: Page, name: string) {
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}-${test.info().project.name}.png` });
+}
+
+async function open(page: Page, path: string, { peaks = true } = {}) {
+  const answer = (pattern: string, body: (url: URL) => unknown) => page.route(pattern, (route: Route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    return json(route, body(new URL(request.url())));
+  });
+  const seasons = [{ id: "s1", number: 1, status: "active" }, { id: "s2", number: 2, status: "upcoming" }];
+  await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true } }));
+  await answer("**/api/races/*/selection", (url) => planningSelectionSeed(url.pathname.split("/").at(-2)!));
+  await answer("**/api/races/selection/season**", (url) => (url.searchParams.get("season_number") === "2"
+    ? { ...PLANNING_SEASON_SEED, season: { id: "s2", number: 2 }, readOnly: true, entries: [] }
+    : PLANNING_SEASON_SEED));
+  if (peaks) await answer("**/api/peak-plans/board**", (url) => (url.searchParams.get("season_number") === "2"
+    ? { ...previewPlannerBoard(), season: { id: "s2", number: 2 }, availableSeasons: seasons, divisionPending: true, expectedDivision: 3 }
+    : { ...previewPlannerBoard(), availableSeasons: seasons }));
+  await page.route("**/rest/v1/races**", (route) => json(route, (route.request().headers().accept || "").includes("vnd.pgrst.object") ? RACE : [RACE]));
+  await page.route("**/rest/v1/race_results**", (route) => json(route, []));
+  await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`));
+  await login(page);
+  await page.goto(path);
+}
+
+test.beforeEach(async ({ page }) => {
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+});
+
+test("Tilbage fra løbssiden fører til samme løb i planlægningen, også efter et skift af fane", async ({ page }) => {
+  await open(page, "/planning/workbench?race=wb-rovigo");
+  await page.locator('a[href="/races/wb-rovigo"]').locator("visible=true").first().click();
+  await expect(page).toHaveURL(/\/races\/wb-rovigo/);
+  await page.getByRole("tab", { name: "Hold", exact: true }).click();
+  await expect(page).toHaveURL(/tab=/);
+  await page.getByRole("link", { name: "Tilbage", exact: true }).click();
+  await expect(page).toHaveURL(/\/planning\/workbench\?.*race=wb-rovigo/);
+  await expect(page.getByTestId("planning-workbench")).toHaveAccessibleName("Gran Premio di Rovigo");
+});
+
+test("et løb åbnet fra Sæson: browserens tilbage fører til Sæson igen", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season");
+  await page.getByTestId("season-timeline").getByRole("button", { name: "Gran Premio di Rovigo" }).click();
+  await expect(page).toHaveURL(/race=wb-rovigo/);
+  await expect(page.getByTestId("season-matrix-view")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/mode=season/);
+  await expect(page.getByTestId("season-timeline")).toBeVisible();
+});
+
+test("etapens tal ligger aldrig oven i etapeknapperne, og en tidskørsel nævnes én gang", async ({ page, isMobile }) => {
+  test.skip(isMobile, "bredden af panelet på computer");
+  const stages = ["itt", "ttt", "itt_hilly", "itt"].map((type, i) => ({
+    race_id: "wb-preview", stage_number: i + 1, profile_type: type, finale_type: "solo_tt", distance_km: 8, elevation_gain_m: 64,
+  }));
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, stages));
+  await page.setViewportSize({ width: 1009, height: 900 });
+  await open(page, "/planning/workbench?race=wb-preview");
+  const line = page.getByTestId("planning-stage-line");
+  const meta = line.getByTestId("planning-stage-meta").locator("visible=true");
+  for (const width of [1009, 1240, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [i, name] of ["Enkeltstart", "Holdtidskørsel", "Kuperet enkeltstart"].entries()) {
+      await line.getByRole("button", { name: `Vis etape ${i + 1}`, exact: true }).click();
+      await expect(meta).toHaveText(new RegExp(`${name}$`));
+      const text = (await meta.boundingBox())!;
+      expect(text.height).toBeLessThan(24); // én linje
+      for (const button of await line.getByRole("button").all()) {
+        const box = (await button.boundingBox())!;
+        const apart = box.x >= text.x + text.width || box.x + box.width <= text.x || box.y >= text.y + text.height || box.y + box.height <= text.y;
+        expect(apart).toBe(true);
+      }
+    }
+  }
+});
+
+test("en kommende sæson siger, hvornår den starter, og at divisionen kun er forventet", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season");
+  await expect(page.getByTestId("season-starts-on")).toHaveCount(0);
+  await page.getByRole("button", { name: "Sæson 2 (kommende)" }).click();
+  await expect(page).toHaveURL(/season=2/);
+  await expect(page.getByTestId("season-starts-on")).toHaveText(/^Starter \d+\. \S+/);
+  await expect(page.getByTestId("season-expected-division")).toHaveText("Viser division 3, som du er i nu. Din division i sæson 2 afgøres ved sæsonskiftet.");
+  await shot(page, "saeson2");
+  await page.reload();
+  await expect(page.getByTestId("season-expected-division")).toBeVisible();
+  await page.getByRole("button", { name: "Sæson 1 (aktuel)" }).click();
+  await expect(page).not.toHaveURL(/season=/);
+  await expect(page.getByTestId("season-expected-division")).toHaveCount(0);
+});
+
+test("rollen forklares i løbets terræn: hover og tastatur på computer, ?-knappen på telefon", async ({ page, isMobile }) => {
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [
+    { race_id: "wb-preview", stage_number: 1, profile_type: "mountain", finale_type: "long_climb", distance_km: 160, elevation_gain_m: 3200 },
+  ]));
+  await open(page, "/planning/workbench?race=wb-preview");
+  const captain = page.getByTestId("planning-squad-row").filter({ has: page.locator("select").locator("visible=true").filter({ has: page.locator('option[value="captain"]:checked') }) }).first();
+  const text = "Din beskyttede leder i bjergene. Holdet trækker ham op til toppen.";
+  const bubble = page.getByRole("tooltip");
+  if (isMobile) {
+    await captain.getByTestId("planning-role-help").click();
+  } else {
+    await expect(page.getByTestId("planning-role-help").locator("visible=true")).toHaveCount(0);
+    await captain.getByRole("combobox", { name: /^Rolle for/ }).hover();
+  }
+  await expect(bubble).toHaveText(text);
+  const box = (await bubble.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await shot(page, "rolle");
+  if (isMobile) return;
+  await page.mouse.move(2, 2);
+  await expect(bubble).toHaveCount(0);
+  await captain.getByRole("combobox", { name: /^Rolle for/ }).focus();
+  await expect(bubble).toHaveText(text);
+});
+
+test("Topper her og Formhul her står på rytterens linje, uden at linjen bliver højere på computer", async ({ page, isMobile }) => {
+  await page.route("**/api/peak-plans/board**", (route) => (route.request().method() === "OPTIONS" ? route.fallback() : json(route, previewPeakBoard())));
+  await open(page, "/planning/workbench?race=wb-navarra", { peaks: false });
+  const marks = page.getByTestId("planning-form-mark").locator("visible=true");
+  await expect(marks.filter({ hasText: "Topper her" })).toHaveCount(1);
+  const dip = marks.filter({ hasText: "Formhul her" }).first();
+  await expect(dip).toBeVisible();
+  if (!isMobile) {
+    const heights = await page.getByTestId("planning-squad-row").evaluateAll((rows) => [...new Set(rows.map((row) => Math.round(row.getBoundingClientRect().height)))]);
+    expect(Math.max(...heights)).toBeLessThanOrEqual(38);
+    const table = await page.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(table).toBeLessThanOrEqual(1);
+  }
+  await dip.click();
+  await expect(page.getByRole("tooltip")).toHaveText("Formhul efter en formtop (-3 form)");
+  await shot(page, "form");
+});

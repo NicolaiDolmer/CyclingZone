@@ -1,0 +1,58 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "See who is peaking and what each role does",
+        "body": "On the new planning page, the squad now shows which riders are peaking or in a form dip at the race. Point at a role to see what it does on the terrain."
+      },
+      "da": {
+        "title": "Se, hvem der topper, og hvad rollen gør",
+        "body": "På den nye planlægningsside viser truppen nu, hvilke ryttere der topper eller er i formhul i løbet. Peg på en rolle for at se, hvad den gør i terrænet."
+      },
+      "refs": [
+        8419
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "See when next season starts",
+        "body": "In Season on the new planning page, an upcoming season now shows its start date. Your division is decided at the season changeover."
+      },
+      "da": {
+        "title": "Se, hvornår næste sæson starter",
+        "body": "I Sæson på den nye planlægningsside viser en kommende sæson nu sin startdato. Din division afgøres ved sæsonskiftet."
+      },
+      "refs": [
+        8419
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Back takes you to the same race",
+        "body": "Open a race page from the new planning page, and Back now returns you to that race in planning."
+      },
+      "da": {
+        "title": "Tilbage fører til samme løb",
+        "body": "Åbner du løbssiden fra den nye planlægningsside, fører Tilbage dig nu til samme løb i planlægningen."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

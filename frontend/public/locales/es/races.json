@@ -113,7 +113,7 @@
       "leaderFinal": "Se guarda y corre por un resultado en los últimos 10 km. Atacar es decisión tuya.",
       "ownResult": "Corre su propia carrera por un resultado.",
       "breakaway": "Intenta meterse en la fuga.",
-      "sprintTrain": "Tu jefe de filas de sprint necesita un tren en los últimos 10 km.",
+      "sprintTrain": "Tu sprinter necesita un tren en los últimos 10 km.",
       "sprinter": "Se guarda para el final.",
       "sprinterMountain": "Etapa de montaña: se guarda y llega a meta con la grupeta.",
       "helperClimb": "Trabaja para el jefe de filas y marca el ritmo en la última subida del día.",
@@ -621,6 +621,11 @@
       "load": "Días de carrera por corredor esta temporada."
     },
     "formRacesLabel": "Carreras",
+    "timeline": {
+      "label": "Las carreras de la temporada en una línea",
+      "today": "Hoy",
+      "monument": "Monumento"
+    },
     "routeGrid": {
       "rider": "Corredor",
       "cellAria": "{rider}, {race}: encaje {score}",
@@ -756,11 +761,11 @@
     "role": {
       "hint": "Toca una orden para cambiar el rol del ciclista",
       "captain": "Jefe de filas",
-      "sprintCaptain": "Jefe de filas de sprint",
+      "sprintCaptain": "Sprinter",
       "coCaptain": "Jefe de filas compartido",
       "luxuryHelper": "Gregario de lujo",
       "hunter": "Cazador de escapadas",
-      "rider": "Solo ciclista"
+      "rider": "Gregario"
     },
     "roleCard": {
       "heading": "Tácticas",
@@ -776,7 +781,7 @@
         }
       },
       "sprint_captain": {
-        "title": "Jefe de filas de sprint",
+        "title": "Sprinter",
         "hint": {
           "flat": "Tu hombre para un sprint masivo. El equipo le lanza el sprint en el llano.",
           "hilly": "Tu hombre si las cuestas acaban en un sprint reducido.",
@@ -796,7 +801,7 @@
         }
       },
       "rider": {
-        "title": "Solo ciclista",
+        "title": "Gregario",
         "hint": {
           "flat": "Sin rol especial. Corre en apoyo de tu jefe de filas y de tu sprinter.",
           "hilly": "Sin rol especial. Corre en apoyo en las subidas.",
@@ -1038,7 +1043,7 @@
     "startsShortShort": "Lesiones: sale con {starters}.",
     "minHint": "Mínimo {min} ciclistas para tomar la salida.",
     "captain": "Jefe de filas",
-    "sprintCaptain": "Jefe de filas de sprint (opcional)",
+    "sprintCaptain": "Sprinter (opcional)",
     "coCaptain": "Jefe de filas compartido (opcional)",
     "coCaptainHint": "Protegido como el jefe de filas. El jefe de filas recibe ayuda primero.",
     "luxuryHelper": "Gregario de lujo (opcional)",
@@ -1149,7 +1154,7 @@
       "selection_co_captain_not_available": "El jefe de filas compartido no está disponible en esta carrera.",
       "selection_co_captain_requires_captain": "Un jefe de filas compartido necesita un jefe de filas. Elige primero un jefe de filas.",
       "selection_role_not_selected": "Los ciclistas con rol deben formar parte de la selección.",
-      "selection_role_overlap": "El jefe de filas, el jefe de filas de sprint y el cazador deben ser ciclistas distintos.",
+      "selection_role_overlap": "El jefe de filas, el sprinter y el cazador deben ser ciclistas distintos.",
       "selection_luxury_helper_not_available": "El gregario de lujo no está disponible en esta carrera.",
       "selection_rider_injured": "No se puede seleccionar a ciclistas lesionados.",
       "selection_rider_over_age": "No se puede seleccionar a ciclistas que superan el límite de edad de la carrera.",
@@ -1255,7 +1260,7 @@
     },
     "roleWord": {
       "captain": "jefe de filas",
-      "sprint_captain": "jefe de filas de sprint",
+      "sprint_captain": "sprinter",
       "co_captain": "jefe de filas compartido",
       "helper": "gregario",
       "hunter": "cazador",
@@ -1268,7 +1273,7 @@
       "stage_roles_rider_not_entered": "Uno de los ciclistas no está inscrito en esta carrera.",
       "stage_roles_invalid_role": "Uno de los roles no es válido.",
       "stage_roles_invalid_effort": "Una de las intenciones no es válida.",
-      "stage_roles_role_overlap": "Solo un ciclista puede ser jefe de filas, solo uno jefe de filas de sprint y solo uno cazador de escapadas, por etapa.",
+      "stage_roles_role_overlap": "Solo un ciclista puede ser jefe de filas, solo uno sprinter y solo uno cazador de escapadas, por etapa.",
       "stage_roles_co_captain_requires_captain": "Un jefe de filas compartido necesita un jefe de filas en la misma etapa.",
       "stage_roles_duplicate": "El mismo ciclista aparece dos veces para la misma etapa.",
       "stage_roles_rider_abandoned": "Uno de los ciclistas está fuera de la carrera y ya no se le puede dar una intención.",
@@ -1320,7 +1325,7 @@
         "let_go": "Dejar la persecución a otros"
       },
       "gcNote": "El equipo reacciona a una amenaza seria en la general con sus ciclistas libres, salvo que dejes la persecución a otros.",
-      "breakNote": "El jefe de filas, el jefe de filas de sprint y el gregario solo van a por la escapada de la mañana si está seleccionado Intentar la escapada."
+      "breakNote": "El jefe de filas, el sprinter y el gregario solo van a por la escapada de la mañana si está seleccionado Intentar la escapada."
     },
     "breakaway": {
       "chase": "Neutralizarla",
@@ -1340,7 +1345,7 @@
     "roleLabel": {
       "captain": "Jefe de filas",
       "co_captain": "Jefe de filas compartido",
-      "sprint_captain": "Jefe de filas de sprint",
+      "sprint_captain": "Sprinter",
       "hunter": "Cazador de escapadas",
       "helper": "Gregario",
       "free_role": "Rol libre",
@@ -1373,7 +1378,7 @@
     "saveError": "No se pudo guardar. Inténtalo de nuevo.",
     "roleDefault": {
       "captain": "jefe de filas protegido",
-      "sprint_captain": "jefe de filas de sprint",
+      "sprint_captain": "sprinter",
       "hunter": "cazador de escapadas",
       "helper": "gregario",
       "free_role": "rol libre",
@@ -1448,7 +1453,7 @@
       },
       "stageMeta": "Etapa {number} · se bloquea {time}",
       "sprintTrainRiders": "{count, plural, =0 {Nadie} one {# ciclista} other {# ciclistas}} para {name}",
-      "sprintTrainNone": "No hay jefe de filas de sprint en este equipo.",
+      "sprintTrainNone": "No hay sprinter en este equipo.",
       "locked": "Bloqueado",
       "lockedStage": "Etapa {number} bloqueada a las {time}. Esto es con lo que los mandaste.",
       "lockedStageNoTime": "La etapa {number} está bloqueada. Esto es con lo que los mandaste.",
@@ -1463,8 +1468,8 @@
       "roleScopeLabel": "Se aplica a",
       "roleScopeRest": "Etapa {number} hasta el final de la carrera",
       "roleScopeStageOnly": "Solo la etapa {number}",
-      "roleExclusiveNote": "Un jefe de filas, un jefe de filas de sprint y un cazador de escapadas a la vez. El ciclista que tenía el rol pasa a ser gregario.",
-      "roleExclusiveNoteScoped": "Un jefe de filas, un jefe de filas de sprint y un cazador de escapadas a la vez. El ciclista que tenía el rol pasa a ser gregario en las mismas etapas. Las etapas anteriores conservan sus roles.",
+      "roleExclusiveNote": "Un jefe de filas, un sprinter y un cazador de escapadas a la vez. El ciclista que tenía el rol pasa a ser gregario.",
+      "roleExclusiveNoteScoped": "Un jefe de filas, un sprinter y un cazador de escapadas a la vez. El ciclista que tenía el rol pasa a ser gregario en las mismas etapas. Las etapas anteriores conservan sus roles.",
       "roleWhy": {
         "captain": "El equipo corre para él y recibe la protección.",
         "co_captain": "Protegido como el jefe de filas. El jefe de filas recibe ayuda primero.",
@@ -1553,7 +1558,7 @@
       "help": "Fija un rol a un ciclista cada vez que sea seleccionado.",
       "none": "Sin rol fijo",
       "always_captain": "Siempre jefe de filas",
-      "always_sprint_captain_if_present": "Siempre jefe de filas de sprint (si está seleccionado)"
+      "always_sprint_captain_if_present": "Siempre sprinter (si está seleccionado)"
     },
     "captains": {
       "title": "Jefes de filas por terreno",
@@ -2458,7 +2463,7 @@
   "tour": {
     "pickRace": {
       "title": "Una columna por cada carrera de hoy",
-      "body": "La etiqueta muestra cuántos ciclistas has inscrito de las plazas que te da esta carrera. Si corres con pocos, no tienes a nadie que trabaje para tu líder. Toca a un ciclista para hacerlo jefe de filas, jefe de filas de sprint o cazador de escapadas."
+      "body": "La etiqueta muestra cuántos ciclistas has inscrito de las plazas que te da esta carrera. Si corres con pocos, no tienes a nadie que trabaje para tu líder. Toca a un ciclista para hacerlo jefe de filas, sprinter o cazador de escapadas."
     },
     "pickRiders": {
       "title": "Aquí viven tus ciclistas",
