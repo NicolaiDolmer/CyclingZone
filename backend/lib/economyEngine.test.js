@@ -3789,6 +3789,9 @@ function createSeasonStartSupabase({
         };
       }
 
+      if (table === "app_config") { // #8875: ingen række = kontakten er slukket
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) };
+      }
       if (table === "pending_rider_releases") return noWaitingReleases(); // #9258
       throw new Error(`createSeasonStartSupabase: uventet tabel "${table}"`);
     },
@@ -4971,6 +4974,7 @@ test("#2301 · processTeamSeasonPayroll: nødlån-streak >= 2 fryser transfers v
         return {
           select() { return q; },
           insert(row) { notifications.push(row); return Promise.resolve({ data: row, error: null }); },
+          upsert(row) { notifications.push(row); return { select: () => Promise.resolve({ data: [{ id: "new" }], error: null }) }; }, // #9566
         };
       }
 
@@ -5420,6 +5424,7 @@ test("#2301 · processTeamSeasonPayroll kørt to gange giver præcis ét nødlå
         return {
           select() { return q; },
           insert(row) { notifications.push(row); return Promise.resolve({ data: row, error: null }); },
+          upsert(row) { notifications.push(row); return { select: () => Promise.resolve({ data: [{ id: "new" }], error: null }) }; }, // #9566
         };
       }
 
@@ -7027,6 +7032,7 @@ function createDebtClusterSupabase({ teamId, balance = 999_999, enforceIdempoten
         return {
           select() { return q; },
           insert(row) { notifications.push(row); return Promise.resolve({ data: row, error: null }); },
+          upsert(row) { notifications.push(row); return { select: () => Promise.resolve({ data: [{ id: "new" }], error: null }) }; }, // #9566
         };
       }
       if (table === "races") return noActiveStageRaces(racingRiderIds); // #9258
@@ -7188,6 +7194,50 @@ test("#2919 · gældsgrenen må ikke ophæve nødlåns-grenens frysning i samme 
   // Kun nødlåns-eskaleringens egen besked, ingen dublet fra gældsgrenen.
   assert.equal(ctx.notifications.length, 1);
   assert.equal(ctx.notifications[0].metadata.titleCode, "notif.emergencyLoanEscalation.title");
+});
+
+// Hold, der allerede er spærret, følger gældsloftet præcis som i dag.
+for (const [name, already, debt, frozen] of [
+  ["udækket løn to sæsoner i træk spærrer aldrig", false, 0, false],
+  ["spærret over gældsloftet: spærringen bliver", true, 700_000, true],
+  ["spærret, men nu under gældsloftet: spærringen ophæves som i dag", true, 0, false],
+]) {
+  test(`#8875 · uden nødlån: ${name}`, async () => {
+    const ctx = createDebtClusterSupabase({ teamId: "team-8875", balance: 0 });
+    const team = { id: "team-8875", name: "Short FC", division: 3, balance: 0, emergency_loan_streak: 1, debt_breach_streak: 0,
+      transfer_frozen: already, riders: [{ id: "rider-1", salary: 50_000 }] };
+    await processTeamSeasonPayroll(team, "season-8875", {
+      supabase: ctx.supabase, noEmergencyLoan: true,
+      processLoanInterest: async () => ({ charged: [] }),
+      createEmergencyLoan: async () => { throw new Error("intet nødlån"); },
+      deriveEmergencyLoanStreak: async () => 2,
+      getTotalDebt: async () => debt,
+    });
+    assert.equal(ctx.teamUpdates.findLast((u) => "transfer_frozen" in u.payload).payload.transfer_frozen, frozen);
+    assert.equal(ctx.teamUpdates.findLast((u) => "emergency_loan_streak" in u.payload).payload.emergency_loan_streak, 0);
+    const codes = ctx.notifications.map((n) => n.metadata.messageCode).filter((code) => code.startsWith("notif.emergencyLoanEscalation"));
+    assert.deepEqual(codes, []);
+  });
+}
+
+test("#8875 · akademidriften udelader kun holdets egne ryttere på auktion, ikke alle i spillet", async () => {
+  const ctx = createDebtClusterSupabase({ teamId: "team-8875" });
+  const filters = [];
+  const from = ctx.supabase.from.bind(ctx.supabase);
+  ctx.supabase.from = (table) => table !== "riders" ? from(table) : { ...from(table), select: (cols, opts) => {
+    if (!opts?.head) return from(table).select(cols, opts);
+    const q = { eq: () => q, not: (...args) => { filters.push(args); return q; }, then: (ok, no) => Promise.resolve({ count: 1, error: null }).then(ok, no) };
+    return q;
+  } };
+  const run = (unpaidOnAuctionIds) => processTeamSeasonPayroll({ id: "team-8875", name: "Youth FC", division: 3, balance: 999_999,
+    emergency_loan_streak: 0, debt_breach_streak: 0, transfer_frozen: false, riders: [{ id: "own-1", salary: 0 }, { id: "own-2", salary: 0 }] }, "season-8875", {
+    supabase: ctx.supabase, noEmergencyLoan: true, unpaidOnAuctionIds,
+    processLoanInterest: async () => ({ charged: [] }), deriveEmergencyLoanStreak: async () => 0, getTotalDebt: async () => 0,
+  });
+  await run(new Set(["other-1", "own-2", "other-2"]));
+  assert.deepEqual(filters, [["id", "in", "(own-2)"]]);
+  await run(new Set(["other-1"]));
+  assert.equal(filters.length, 1, "ingen af holdets egne: samme opslag som i dag");
 });
 
 test("#2919 · et hold uden frysning i kørslen optøs stadig når gælden er under loftet", async () => {
@@ -7892,6 +7942,7 @@ function createMultiTeamPayrollSupabase({ teams, failNotificationForUserIds = []
             notifications.push(row);
             return Promise.resolve({ data: row, error: null });
           },
+          upsert(row) { return { select: () => this.insert(row).then(({ data, error }) => ({ data: data && [{ id: "new" }], error })) }; }, // #9566
         };
       }
       throw new Error(`Unexpected table in multi-team payroll test: ${table}`);

@@ -101,7 +101,10 @@ for (const [name, agingCfg] of [["steps", null], ["percent with wear", MADE_UP_P
     const retired = (await rows(db, "SELECT id FROM riders WHERE is_retired ORDER BY id")).map((r) => r.id);
     assert.deepEqual(retired, retiredToday, "the same riders retire");
     const atStart = await everyone(db);
-    const immediate = new Set([...retired, ...riders.filter((r) => r.teamId === AI).map((r) => r.id)]);
+    const immediate = new Set(retired);
+    // Owner 23/12: every rider ages the same way, also on AI teams.
+    const planned = new Set((await rows(db, "SELECT DISTINCT rider_id FROM rider_aging_plan")).map((r) => r.rider_id));
+    assert.ok(riders.filter((r) => r.teamId === AI && planned.has(r.id)).length >= 3, "AI riders have a plan too");
     for (const [rider, row] of atStart) {
       assert.deepEqual(levels(row), levels((immediate.has(rider) ? today : before).get(rider)), rider);
       assert.deepEqual(row.ability_caps, today.get(rider).ability_caps, "caps move at the change as today");

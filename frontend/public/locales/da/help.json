@@ -196,6 +196,10 @@
         "title": "Hvornår udløber en auktion?",
         "text": "Når du selv sætter en rytter til salg, vælger du det præcise tidspunkt auktionen slutter, fra 1 til 48 timer frem. Fri-agent-auktioner (startet af banken, eller via ungdomsmarkedet) løber i mindst 12 aktive timer, så du ikke går glip af et ungt talent bare fordi du sov eller var på arbejde. Nattetimer tæller ikke med: det aktive vindue er kl. 08 til 24 alle dage, og handel holder pause kl. 00 til 08. Byder du kl. 19:40, slutter auktionen samme aften kl. 20:40. Byder du kl. 23:30, bæres den resterende tid over natten, og auktionen slutter næste morgen kl. 08:30. Auktioner kan heller ikke oprettes så de løber forbi sæsonskiftet, så et salg aldrig kan blive fanget midt i det."
       },
+      "whenExpiresCrossSeason": {
+        "title": "Hvornår udløber en auktion?",
+        "text": "Når du selv sætter en rytter til salg, vælger du det præcise tidspunkt auktionen slutter, fra 1 til 48 timer frem. Fri-agent-auktioner (startet af banken, eller via ungdomsmarkedet) løber i mindst 12 aktive timer, så du ikke går glip af et ungt talent bare fordi du sov eller var på arbejde. Nattetimer tæller ikke med: det aktive vindue er kl. 08 til 24 alle dage, og handel holder pause kl. 00 til 08. Byder du kl. 19:40, slutter auktionen samme aften kl. 20:40. Byder du kl. 23:30, bæres den resterende tid over natten, og auktionen slutter næste morgen kl. 08:30. Auktioner kan køre hen over sæsonskiftet. Mens den nye sæson gøres klar, holder alle auktioner pause: ingen kan byde, og ingen auktion slutter. Når sæsonen åbner, fortsætter de, og der er altid mindst 10 minutter tilbage at byde i. En rytter, der stopper karrieren ved sæsonskiftet, skal være solgt inden."
+      },
       "flashAuction": {
         "title": "Flash Auktion (Deadline Day)",
         "text": "Under Deadline Day kan du vælge Flash Auktion når du starter en auktion. En Flash Auktion varer præcis 30 minutter fra starttidspunktet, uanset aktive vinduer. Muligheden vises kun på rytterens statistikside når Deadline Day er aktivt."
@@ -554,6 +558,15 @@
         "steps": [
           "Admin lukker transfervinduet og starter ny sæson.",
           "Ved sæsonstart: ventende transfers behandles, sponsorpenge udbetales først, dernæst trækkes lånerenter og lønninger (hver løn er frosset ved signering og ændrer sig ikke før du skriver under eller forlænger igen). Nødlån oprettes kun hvis sponsor+balance ikke kan dække.",
+          "Løb afvikles af Cycling Zones race-motor, der simulerer hver etape og skriver resultaterne automatisk.",
+          "Ved sæsonafslutning: point tælles op, divisionsbonus udbetales, op/nedrykning afgøres (hver sæson), og bestyrelsesplaner evalueres. Løn og renter trækkes IKKE ved sæsonslut længere. Det er flyttet til næste sæsons start (v3.78)."
+        ]
+      },
+      "seasonFlowCrossSeason": {
+        "title": "Sæsonforløb",
+        "steps": [
+          "Admin lukker transfervinduet og starter ny sæson.",
+          "Ved sæsonstart: ventende transfers behandles, sponsorpenge udbetales først, dernæst trækkes lånerenter og lønninger (hver løn er frosset ved signering og ændrer sig ikke før du skriver under eller forlænger igen). Kan sponsorpengene og din saldo ikke dække lønnen, går saldoen under nul, og du kan ikke købe ryttere, før den er over nul igen.",
           "Løb afvikles af Cycling Zones race-motor, der simulerer hver etape og skriver resultaterne automatisk.",
           "Ved sæsonafslutning: point tælles op, divisionsbonus udbetales, op/nedrykning afgøres (hver sæson), og bestyrelsesplaner evalueres. Løn og renter trækkes IKKE ved sæsonslut længere. Det er flyttet til næste sæsons start (v3.78)."
         ]
@@ -1041,11 +1054,11 @@
         "title": "Hvad sker der med dine ryttere ved sæsonskiftet",
         "steps": [
           "Alle ryttere bliver ét år ældre.",
-          "Formen decayer mod 50: cirka 25% af hver rytters slutform følger med ind i den nye sæson.",
+          "Formen trækkes mod 50: cirka 25% af hver rytters slutform følger med ind i den nye sæson.",
           "Nye sæsoner starter med lidt grundtræthed hos alle ryttere. Før det første løb sænker hvile formen, normal træning holder den, og hård træning hæver den.",
           "Alle skader og sygdomme nulstilles. Alle ryttere starter den nye sæson raske.",
-          "Peak-planer påvirkes ikke af sæsonskiftet.",
-          "Sæsonens løn betales under sæsonskiftet. Rytterværdierne opdateres én gang, lige efter at skiftet er færdigt, og derefter ved den normale søndagsopdatering.",
+          "Peak-planer gælder løb i én sæson. Du kan sætte nye, når den nye sæson er åbnet.",
+          "Sæsonens løn betales under sæsonskiftet. Rytterværdierne opdateres om søndagen, som de plejer.",
           "Træningen fortsætter hver dag mellem sæsonerne og tæller i den nye sæson. Dit valgte program gælder stadig, manglende træning indhentes automatisk, og Træn nu virker også før det første løb. Se det første løb i kalenderen."
         ]
       }
@@ -1190,6 +1203,10 @@
         "title": "Løn",
         "text": "Hver rytters årsløn fastsættes ved signering ud fra hvad rytteren forventes at producere i indeværende sæson, og fryses derefter: den ændrer sig ikke automatisk efterhånden som rytteren udvikler sig. Værdi og løn svarer på to forskellige spørgsmål: værdien er prisen på rytterens fremtid, lønnen er omkostningen ved det han leverer lige nu. Unge talenter er derfor billige at have på lønningslisten, mens etablerede stjerner får løn der matcher deres niveau. Lønnen er synlig som en separat kolonne i Rytterdatabasen og på ønskelisten. Lønninger betales automatisk ved næste sæsons start, lige efter sponsor er udbetalt. Kan sponsor + din eksisterende balance ikke dække lønningerne, optager systemet automatisk et nødlån."
       },
+      "salaryCrossSeason": {
+        "title": "Løn",
+        "text": "Hver rytters årsløn fastsættes ved signering ud fra hvad rytteren forventes at producere i indeværende sæson, og fryses derefter: den ændrer sig ikke automatisk efterhånden som rytteren udvikler sig. Værdi og løn svarer på to forskellige spørgsmål: værdien er prisen på rytterens fremtid, lønnen er omkostningen ved det han leverer lige nu. Unge talenter er derfor billige at have på lønningslisten, mens etablerede stjerner får løn der matcher deres niveau. Lønnen er synlig som en separat kolonne i Rytterdatabasen og på ønskelisten. Lønninger betales automatisk ved næste sæsons start, lige efter sponsor er udbetalt. Kan sponsorpengene og din saldo ikke dække lønnen, går saldoen under nul, og du kan ikke købe ryttere, før den er over nul igen."
+      },
       "reputation": {
         "title": "Rytterens omdømme",
         "text": "Omdømme har fem niveauer: Ukendt under 20, Kendt fra 20, Profil fra 45, Stjerne fra 70 og Legende fra 90. Løbsresultater flytter rytterens omdømme, blandt andet resultater i éndagsløb, etapeløbenes samlede klassement og etaper samt trøjer. Sejre og store løb tæller mest."
@@ -1299,7 +1316,7 @@
       },
       "typeOverview": {
         "title": "De 8 ryttertyper",
-        "text": "Hver type er bygget om et sæt speciale-evner, som vokser hurtigst når du rammer dem med den rigtige session på en Trænings- eller Færdighedsdag (se Daglig træning). Den brede type Etapeløbsrytter har ikke bare én rigtig session; han bruger flere.",
+        "text": "Hver type er bygget om et sæt speciale-evner, som vokser hurtigst når du rammer dem med den rigtige session på en Træningsdag (se Daglig træning). Hver type har to hårde sessioner. Efter hver sessions navn kan du se, hvilke evner den træner.",
         "rows": [
           [
             "Type",
@@ -1309,42 +1326,42 @@
           [
             "Sprinter",
             "Eksplosiv fart til en flad massespurt.",
-            "Sprint (Sprint, Acceleration)"
+            "Sprint: Sprint, Acceleration. Lead-out: Acceleration, Fladt, Positionering."
           ],
           [
             "Tidskører",
             "Solo mod uret, uden hjælp fra feltet.",
-            "Tærskel (Enkeltstart, Tempo)"
+            "Korte enkeltstarter: Enkeltstart, Fladt. Lange enkeltstarter: Enkeltstart, Udholdenhed."
           ],
           [
             "Bjergrytter",
             "Lange stigninger og vedvarende bjergtempo.",
-            "Klatreintervaller (Bjerg, Tempo)"
+            "Bjergintervaller: Klatring, Tempo. Lange stigninger: Klatring, Tempo, Udholdenhed."
           ],
           [
             "Bakkerytter",
             "Korte, stejle indsatser og kuperede finaler.",
-            "Punch-intervaller (Punch, Tempo)"
+            "VO2max (punch): Punch, Tempo. Tærskel: Tempo, Udholdenhed."
           ],
           [
             "Brostensrytter",
             "Kraft og beherskelse på brosten.",
-            "Teknik (Brosten)"
+            "Brostenssektorer: Brosten, Modstandskraft, Positionering. Brostensklassiker: Brosten, Udholdenhed."
           ],
           [
             "Baroudeur",
             "Angrebslyst, med i udbrud hele dagen.",
-            "Løbslære (Angrebslyst)"
+            "VO2max (punch): Punch, Tempo. Angrebsintervaller: Angrebslyst, Punch, Acceleration."
           ],
           [
             "Rouleur",
             "Slider fladt terræn for holdet.",
-            "Tempo (Fladt)"
+            "Vifteøvelser: Fladt, Positionering, Modstandskraft. Korte enkeltstarter: Enkeltstart, Fladt."
           ],
           [
             "Etapeløbsrytter",
             "Den brede pakke: klatring, enkeltstart og restitution over flere uger.",
-            "Intervaller og Tærskel sammen"
+            "Bjergintervaller: Klatring, Tempo. Lange enkeltstarter: Enkeltstart, Udholdenhed."
           ]
         ]
       },
@@ -1378,11 +1395,11 @@
       },
       "trainingFocus": {
         "title": "Træningsfokus",
-        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (VO2max, Tærskel/TT, Spurt, Udholdenhed, Teknik, Aero eller Løbslære). Belastningen følger sessionstypen og er ikke et selvstændigt valg: intervaller, tærskel og sprint er hårde, tempo er mellem, resten er lette. Trænede evner udvikler sig hurtigere mod deres loft gennem den daglige træning, der kører hver dag, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved dagens opgørelse. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
+        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (for eksempel Bjergintervaller, Tærskel, Lange enkeltstarter, Sprint, Lang tur, Teknik, Aero eller Løbslære). Belastningen følger sessionstypen og er ikke et selvstændigt valg: lang tur, teknik, aero og løbslære er lette, tempo er mellem, og alle de andre er hårde. Trænede evner udvikler sig hurtigere mod deres loft gennem den daglige træning, der kører hver dag, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved dagens opgørelse. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
       },
       "trainingFocusXp": {
         "title": "Træningsfokus",
-        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (VO2max, Tærskel/TT, Spurt, Udholdenhed, Teknik, Aero eller Løbslære). Hver sessionstype har et standardniveau: intervaller, tærskel og sprint er hårde, tempo er mellem, resten er lette. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Trænede evner tjener XP hurtigere gennem den daglige træning, der kører hver dag, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved dagens opgørelse. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
+        "text": "Fra profilen på en af dine egne ryttere kan du sætte et sæson-langt træningsfokus: en retning (for eksempel Bjergintervaller, Tærskel, Lange enkeltstarter, Sprint, Lang tur, Teknik, Aero eller Løbslære). Hver sessionstype har et standardniveau: lang tur, teknik, aero og løbslære er lette, tempo er mellem, og alle de andre er hårde. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Trænede evner tjener XP hurtigere gennem den daglige træning, der kører hver dag, mens øvrige evner vokser en anelse langsommere. Hårde sessioner bygger mere træthed op, men har ingen risiko for at miste fremgang. Du kan sætte træningsfokus på så mange ryttere du vil; at ændre et eksisterende fokus koster intet. Træning er gratis og koster ikke penge. Ryttere, der kører løb, udvikler sig fra løbet i stedet for det planlagte pas, også ved endagsløb. Udtagne ryttere, der ikke starter, følger deres program under hensyn til skader. Træthed, form og risiko for træningsskader vurderes ud fra dagens samlede løbs- og træningsaktivitet ved dagens opgørelse. Huller mellem etaper giver ikke ekstra restitution. Hård træning er fortsat mere belastende end normal træning."
       },
       "scoutingEstimate": {
         "title": "Scouting af potentiale",
@@ -1420,7 +1437,7 @@
         "steps": [
           "Gå til Daglig træning i menuen.",
           "Find en rytter og vælg hvad det er for en dag: Hvile, Aktiv restitution, en Færdighedsdag eller Træning.",
-          "På en træningsdag vælger du sessionen: Lang tur (let), Tempo (mellem), eller Blandede intervaller, Klatreintervaller, Punch-intervaller, Tærskel, Sprint, Brostenssektorer, Vifteøvelser eller Angrebsintervaller (hård). På en færdighedsdag: Teknik, Aero eller Løbslære.",
+          "På en træningsdag vælger du sessionen: Lang tur (let), Tempo (mellem), eller Blandede intervaller, Bjergintervaller, VO2max (punch), Tærskel, Sprint, Brostenssektorer, Vifteøvelser, Angrebsintervaller, Lange stigninger, Lead-out, Korte enkeltstarter, Lange enkeltstarter eller Brostensklassiker (hård). På en færdighedsdag: Teknik, Aero eller Løbslære.",
           "Gem. Dagen kører hver dag, indtil du ændrer den.",
           "Der er ingen grænse for hvor mange ryttere der kan have et program: du kan sætte et for hele truppen.",
           "Under Program sætter du Plantype til Rotation og stiller passene i den rækkefølge, de skal køres. Et løb, en skade eller hvile fra træthedsgrænsen sætter rotationen på pause. Kører samme pas på Let, fortsætter rotationen.",
@@ -1439,11 +1456,11 @@
       },
       "focusAbilities": {
         "title": "Hvad hver session træner",
-        "text": "Hver session udvikler et bestemt sæt evner hurtigere mod deres loft, mens rytterens øvrige evner fortsætter lidt langsommere. Lang tur træner Udholdenhed, Restitution og Modstandskraft. Tempo træner Tempo, Fladt og Modstandskraft. Blandede intervaller træner Bjerg, Punch og Tempo med lige stor andel. Klatreintervaller træner Bjerg og Tempo, og Bjerg får mere end i den blandede session, men Punch trænes slet ikke. Punch-intervaller er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Bjerg er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Enkeltstart og Tempo. Sprint træner Sprint og Acceleration. Brostenssektorer træner Brosten, Modstandskraft og Positionering, hvor Brosten får mest. Vifteøvelser træner Fladt, Positionering og Modstandskraft, hvor Fladt får mest. Angrebsintervaller træner Angrebslyst, Punch og Acceleration, hvor Angrebslyst får mest. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Belastningen følger med sessionen og er ikke et selvstændigt valg: en lang tur er let, tempo er mellem, og intervaller, tærskel, sprint, Brostenssektorer, Vifteøvelser og Angrebsintervaller er alle hårde; teknik, aero og løbslære er alle lette. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
+        "text": "Hver session udvikler et bestemt sæt evner hurtigere mod deres loft, mens rytterens øvrige evner fortsætter lidt langsommere. Lang tur træner Udholdenhed, Restitution og Modstandskraft. Tempo træner Tempo, Fladt og Modstandskraft. Blandede intervaller træner Klatring, Punch og Tempo med lige stor andel. Bjergintervaller træner Klatring og Tempo, og Klatring får mere end i den blandede session, men Punch trænes slet ikke. VO2max (punch) er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Klatring er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Tempo og Udholdenhed, hvor Tempo får mest. Sprint træner Sprint og Acceleration, hvor Sprint får mest. De næste otte lægger lige meget vægt på hver af deres evner. Brostenssektorer træner Brosten, Modstandskraft og Positionering. Vifteøvelser træner Fladt, Positionering og Modstandskraft. Angrebsintervaller træner Angrebslyst, Punch og Acceleration. Lange stigninger træner Klatring, Tempo og Udholdenhed. Lead-out træner Acceleration, Fladt og Positionering. Korte enkeltstarter træner Enkeltstart og Fladt. Lange enkeltstarter træner Enkeltstart og Udholdenhed. Brostensklassiker træner Brosten og Udholdenhed. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Belastningen følger med sessionen og er ikke et selvstændigt valg: en lang tur er let, tempo er mellem, teknik, aero og løbslære er lette, og alle de andre er hårde. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
       },
       "focusAbilitiesXp": {
         "title": "Hvad hver session træner",
-        "text": "Hver session giver mest XP til et bestemt sæt evner og lidt til rytterens øvrige evner. Lang tur træner Udholdenhed, Restitution og Modstandskraft. Tempo træner Tempo, Fladt og Modstandskraft. Blandede intervaller træner Bjerg, Punch og Tempo med lige stor andel. Klatreintervaller træner Bjerg og Tempo, og Bjerg får mere end i den blandede session, men Punch trænes slet ikke. Punch-intervaller er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Bjerg er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Enkeltstart og Tempo. Sprint træner Sprint og Acceleration. Brostenssektorer træner Brosten, Modstandskraft og Positionering, hvor Brosten får mest. Vifteøvelser træner Fladt, Positionering og Modstandskraft, hvor Fladt får mest. Angrebsintervaller træner Angrebslyst, Punch og Acceleration, hvor Angrebslyst får mest. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Hver session har et standardniveau: en lang tur er let, tempo er mellem, og intervaller, tærskel, sprint, Brostenssektorer, Vifteøvelser og Angrebsintervaller er alle hårde; teknik, aero og løbslære er alle lette. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
+        "text": "Hver session giver mest XP til et bestemt sæt evner og lidt til rytterens øvrige evner. Lang tur træner Udholdenhed, Restitution og Modstandskraft. Tempo træner Tempo, Fladt og Modstandskraft. Blandede intervaller træner Klatring, Punch og Tempo med lige stor andel. Bjergintervaller træner Klatring og Tempo, og Klatring får mere end i den blandede session, men Punch trænes slet ikke. VO2max (punch) er spejlbilledet: Punch og Tempo, hvor Punch får mere, og Klatring er ude. De tre dækker den samme mængde arbejde, så et andet valg flytter dit udbytte, det lægger ikke noget til. Tærskel træner Tempo og Udholdenhed, hvor Tempo får mest. Sprint træner Sprint og Acceleration, hvor Sprint får mest. De næste otte lægger lige meget vægt på hver af deres evner. Brostenssektorer træner Brosten, Modstandskraft og Positionering. Vifteøvelser træner Fladt, Positionering og Modstandskraft. Angrebsintervaller træner Angrebslyst, Punch og Acceleration. Lange stigninger træner Klatring, Tempo og Udholdenhed. Lead-out træner Acceleration, Fladt og Positionering. Korte enkeltstarter træner Enkeltstart og Fladt. Lange enkeltstarter træner Enkeltstart og Udholdenhed. Brostensklassiker træner Brosten og Udholdenhed. Teknik træner Nedkørsel og Brosten. Aero træner Enkeltstart og Fladt. Løbslære træner Positionering, Taktik og Angrebslyst. Hver session har et standardniveau: en lang tur er let, tempo er mellem, teknik, aero og løbslære er lette, og alle de andre er hårde. Du kan selv vælge Let, Mellem eller Hård til enhver session: Hård træner mere, men trætter mere, og kun Hård giver skaderisiko. Hårde sessioner bygger mere træthed op end lette, men har ingen risiko for tilbageslag."
       },
       "typeGating": {
         "title": "Hvorfor vokser et fokus hurtigere for nogle ryttere?",
@@ -1535,7 +1552,7 @@
       },
       "smartDefault": {
         "title": "Hvad træner en rytter uden valgt fokus?",
-        "text": "En rytter uden valgt fokus står ikke uden træning: assistenten træner rytteren mod et fokus der passer til typen, fx en spurter mod Spurt og en klatrer mod VO2max. Du ser en lille 'Assistent: ... (auto)'-note under fokus-dropdownen når det gælder. Vælger du selv et fokus, vinder det altid. For at anvende et type-matchet fokus på flere ryttere ad gangen: markér dem og vælg 'Smart fokus (efter ryttertype)' i anvend-på-valgte-bjælken; ryttere der allerede har et fokus springes over, så dine eksisterende valg aldrig overskrives."
+        "text": "En rytter uden valgt fokus står ikke uden træning: assistenten træner rytteren mod et fokus der passer til typen, fx en sprinter mod Sprint og en bjergrytter mod Blandede intervaller. Du ser en lille 'Assistent: ... (auto)'-note under fokus-dropdownen når det gælder. Vælger du selv et fokus, vinder det altid. For at anvende et type-matchet fokus på flere ryttere ad gangen: markér dem og vælg 'Smart fokus (efter ryttertype)' i anvend-på-valgte-bjælken; ryttere der allerede har et fokus springes over, så dine eksisterende valg aldrig overskrives."
       },
       "assistantSuggestions": {
         "title": "Modtag forslag fra assistenten",
@@ -1691,6 +1708,10 @@
       "contractOnTrade": {
         "title": "Kontrakter følger rytteren",
         "text": "Når en rytter handles, overføres kontrakten uændret til det nye hold. Køber overtager den eksisterende løn og den resterende kontraktlængde. Kontrakten nulstilles eller genforhandles aldrig ved handel."
+      },
+      "contractOnTradeCrossSeason": {
+        "title": "Kontrakter følger rytteren",
+        "text": "Når en rytter handles, overføres kontrakten uændret til det nye hold. Køber overtager den eksisterende løn og den resterende kontraktlængde. Kontrakten nulstilles eller genforhandles aldrig ved handel. Der er én undtagelse. Udløber hans kontrakt ved sæsonskiftet, mens han er på auktion, kan den ikke forlænges, og vinderen giver ham en ny kontrakt. Køber ingen ham, bliver han kontraktfri."
       },
       "extendContract": {
         "title": "Forlængelse af en kontrakt",
@@ -1898,7 +1919,7 @@
       },
       "planningPage": {
         "title": "Planlægningssiden",
-        "text": "Planlægningssiden har én vælger øverst: Uge, Sæson og Måned. Uge viser ugeoversigten, hvor et etapeløb er én bjælke hen over de dage, det kører, løbslisten og det løb, du har valgt. Ugeoversigten og løbslisten kan slås fra, og siden husker det. På en dag med mere end ét løb åbner Fordel ryttere dagens løb side om side. Hvert løb har fire faner: Trup, Taktik, Formtop og Startlister. Startlister viser kun de hold, der kører netop det løb. I et etapeløb kan Match vise hele løbet eller én etape, og ruteprofilen følger den etape, du vælger, med finalen under: stigningens længde og stigningsprocent og afstanden til mål. Hver kolonne har et ?, der siger, hvad den betyder. Sæson er udtagelsesmatrixen for hele sæsonen, Måned er kalenderen, og Holdstrategi står ved siden af vælgeren."
+        "text": "Planlægningssiden har én vælger øverst: Uge, Sæson og Måned. Uge viser ugeoversigten, hvor et etapeløb er én bjælke hen over de dage, det kører, løbslisten og det løb, du har valgt. Ugeoversigten og løbslisten kan slås fra, og siden husker det. På telefonen har vælgeren fem valg: Løb, Liste, Uge, Sæson og Måned. Løb viser dit næste løb, og pilene skifter mellem løbene. Siden åbner på det valg, du brugte sidst. På en dag med mere end ét løb åbner Fordel ryttere dagens løb side om side. Hvert løb har fire faner: Trup, Taktik, Formtop og Startlister. Startlister viser kun de hold, der kører netop det løb. I et etapeløb kan Match vise hele løbet eller én etape, og ruteprofilen følger den etape, du vælger, med finalen under: stigningens længde og stigningsprocent og afstanden til mål. På fanen Trup på computeren står rytterne lige under profilen, og tallene om stigningerne findes under Taktik. Hver kolonne har et ?, der siger, hvad den betyder. Sæson er udtagelsesmatrixen for hele sæsonen, Måned er kalenderen, og Holdstrategi står ved siden af vælgeren."
       },
       "stagesPerDay": {
         "title": "Derfor kan et etapeløb være færdigt på færre dage end det har etaper",
@@ -1958,7 +1979,7 @@
       },
       "assistantFill": {
         "title": "Hvornår assistenten udfylder et hold",
-        "text": "Assistenten overskriver aldrig et hold du selv har sat, og den rører aldrig en løbsdag du bevidst har ryddet. Hvad den gør af sig selv afhænger af den indstilling jeg kører: den kan overlade alle udtagelser til dig, den kan udfylde et løb du har efterladt helt tomt kort før start, eller du kan slå den til for dit hold og lade den udtage. Uanset indstillingen bliver et hold der er tomt eller under seks ryttere ved løbsstart stadig fyldt op til seks, så du kommer til start. Var din trup helt tom, og assistenten fyldte den for dig, får du en besked i din indbakke, så du kan kigge udtagelsen igennem og rette den hvis du vil."
+        "text": "Assistenten overskriver aldrig et hold du selv har sat, og den rører aldrig en løbsdag du bevidst har ryddet. Hvad den gør af sig selv afhænger af den indstilling jeg kører: den kan overlade alle udtagelser til dig, den kan udfylde et løb du har efterladt helt tomt kort før start, eller du kan slå den til for dit hold og lade den udtage. Uanset indstillingen hjælper assistenten, når løbet starter: Er holdet helt tomt, udtager den en hel trup. Har du valgt færre end seks ryttere, fylder den op til seks. Har du for få frie ryttere, kan det ske, at holdet ikke stiller op. Var din trup helt tom, og assistenten fyldte den for dig, får du en besked i din indbakke, så du kan kigge udtagelsen igennem og rette den hvis du vil."
       },
       "scouting": {
         "title": "Scout andre divisioner",
@@ -1981,7 +2002,7 @@
       },
       "timeLimitAndGrupetto": {
         "title": "Tidsgrænsen og grupettoen",
-        "text": "Kommer du for langt bagud i forhold til etapevinderen, er dit løb slut: ude af hele løbet på et etapeløb, DNF på et endagsløb. En stor gruppe, der kommer samlet i mål, reddes i stedet som én, det er grupettoen, og den findes, så et helt udkørt felt ikke sendes hjem på en hård dag. Hvor meget plads du får, afhænger af etapen: flade dage er strengest, højbjerget mest overbærende. I ungdomsløb er grænsen blødere, og en mindre gruppe kan reddes. Det er en regel, aldrig en lodtrækning, og den behandler et AI-hold præcis som dig. Du ser kun det rene resultat: uden for tidsgrænsen, eller grupettoen reddet. En meget træt rytter på en etape, der passer ham dårligt, kan misse tidsgrænsen, og du får et varsel før etapen på Taktik-fanen og på Hold-siden, så du kan se det komme. Udvejen er at sætte ham på Grupetto eller Kør roligt i mål i etapeplanen og ikke give ham en hårdere opgave samme dag: det er dagens hårdeste opgave, der tæller."
+        "text": "Kommer du for langt bagud i forhold til etapevinderen, er dit løb slut: ude af hele løbet på et etapeløb, DNF på et endagsløb. En stor gruppe, der kommer samlet i mål, reddes i stedet som én, det er grupettoen, og den findes, så et helt udkørt felt ikke sendes hjem på en hård dag. Hvor meget plads du får, afhænger af etapen: flade dage er strengest, højbjerget mest overbærende. I ungdomsløb er grænsen blødere, og en mindre gruppe kan reddes. Det er en regel, aldrig en lodtrækning, og den behandler et AI-hold præcis som dig. Du ser kun det rene resultat: uden for tidsgrænsen, eller grupettoen reddet."
       },
       "teamwork": {
         "title": "Holdspil på vejen",
@@ -2192,7 +2213,7 @@
     },
     "flatCobblesHardTrainingFaq": {
       "q": "Kan jeg træne Fladt eller Brosten med Hård intensitet?",
-      "a": "Ja, med Brostenssektorer og Vifteøvelser. Brostenssektorer træner Brosten hårdest, og modstandskraft og positionering følger med i prisen. Vifteøvelser træner Fladt hårdest, med positionering og modstandskraft på samme måde. De ældre Hårde sessioner rammer stadig ikke nogen af de to: Blandede intervaller (Bjerg, Punch, Tempo), Klatreintervaller (Bjerg, Tempo), Punch-intervaller (Punch, Tempo), Tærskel (Enkeltstart, Tempo) og Sprint (Sprint, Acceleration). Tempo (Normal), Aero og Teknik (begge Let) virker stadig også, bare på en lavere intensitet."
+      "a": "Ja. Til Brosten er der Brostenssektorer (Brosten, Modstandskraft, Positionering) og Brostensklassiker (Brosten, Udholdenhed). Til Fladt er der Vifteøvelser (Fladt, Positionering, Modstandskraft), Lead-out (Acceleration, Fladt, Positionering) og Korte enkeltstarter (Enkeltstart, Fladt). De andre hårde sessioner træner ingen af de to. Tempo og Aero træner også Fladt, og Teknik træner også Brosten, men deres standardniveau er lavere: Tempo er Mellem, Aero og Teknik er Let."
     },
     "scoutNetworkOwnRidersEstimateFaq": {
       "q": "Forbedrer et bedre scouting-netværk også hvor godt jeg ser mine egne ryttere?",
@@ -2226,6 +2247,10 @@
       "q": "Hvad sker der med min økonomi ved sæsonskiftet?",
       "a": "Alt sker ved starten af den nye sæson, i én omgang. Din sponsorkontrakt fornys først, derefter udbetales sponsorpengene, og lige efter følger sæsonens betalinger: lånerenter, rytterlønninger, rente af en balance der stadig er negativ derefter, akademi-drift (hvis du har akademiryttere), drift og vedligehold, facilitets-vedligehold og staff-lønninger, i den rækkefølge. Betales din drift pr. løbsdag som Rejse og personale, indgår den ikke i denne omgang (se 'Hvad er linjerne Rejse og personale i min økonomi?'). Der trækkes ikke noget når den gamle sæson slutter; løn og renter blev flyttet til sæsonstart i v3.78. Hvis din sponsorindtægt og balance ikke dækker betalingerne, optager systemet automatisk et nødlån for det manglende beløb (se 'Hvad sker der hvis jeg ikke kan betale lønninger?'). Har din sponsoraftale også en sats pr. etape, udbetales den del separat efterhånden som du kører løb i sæsonen; den indgår ikke i sæsonskiftets omgang. Fra sæson 5 er drift, Rejse og stab samt udgifter til faciliteter og akademi fjernet, så de linjer vises ikke længere."
     },
+    "seasonChangeMoneyFaqCrossSeason": {
+      "q": "Hvad sker der med min økonomi ved sæsonskiftet?",
+      "a": "Alt sker ved starten af den nye sæson, i én omgang. Din sponsorkontrakt fornys først, derefter udbetales sponsorpengene, og lige efter følger sæsonens betalinger: lånerenter, rytterlønninger, rente af en balance der stadig er negativ derefter, akademi-drift (hvis du har akademiryttere), drift og vedligehold, facilitets-vedligehold og staff-lønninger, i den rækkefølge. Betales din drift pr. løbsdag som Rejse og personale, indgår den ikke i denne omgang (se 'Hvad er linjerne Rejse og personale i min økonomi?'). Der trækkes ikke noget når den gamle sæson slutter; løn og renter blev flyttet til sæsonstart i v3.78. Kan sponsorpengene og din saldo ikke dække lønnen, går saldoen under nul, og du kan ikke købe ryttere, før den er over nul igen. Har din sponsoraftale også en sats pr. etape, udbetales den del separat efterhånden som du kører løb i sæsonen; den indgår ikke i sæsonskiftets omgang. Fra sæson 5 er drift, Rejse og stab samt udgifter til faciliteter og akademi fjernet, så de linjer vises ikke længere."
+    },
     "upkeepPerRaceDayFaq": {
       "q": "Hvad var linjerne Rejse og stab i min økonomi?",
       "a": "Rejse og stab var klubbens driftsudgift pr. løbsdag i sæson 4. Fra sæson 5 er den fjernet: dit hold betaler ingen driftsudgifter pr. løbsdag eller ved sæsonskiftet. Gamle linjer bliver stående i din historik."
@@ -2234,9 +2259,17 @@
       "q": "Hvad sker der hvis jeg ikke kan betale lønninger?",
       "a": "Lønninger trækkes ved sæsonstart EFTER sponsor er udbetalt. Hvis din balance + sponsor + lånerenter ikke dækker lønnen, optager systemet automatisk et nødlån for det manglende beløb. Renter på nødlånet tilskrives ved næste sæsons start."
     },
+    "salaryShortfallCrossSeason": {
+      "q": "Hvad sker der hvis jeg ikke kan betale lønninger?",
+      "a": "Lønnen trækkes ved sæsonstart, efter at sponsorpengene er udbetalt. Kan dine penge ikke dække den, går din saldo under nul. Du får ikke noget automatisk lån. Du betaler 10 % i rente af det, der mangler, og du kan ikke købe ryttere, før saldoen er over nul igen. De auktioner, du fører, når sæsonen skifter, står ved magt, hvis du vinder dem."
+    },
     "debtCeiling": {
       "q": "Hvad er gældsloftet, og hvornår gælder det?",
       "a": "Hver division har et maksimalt gældsbeløb: Division 1: 1.200.000 CZ$, Division 2: 900.000 CZ$, Division 3: 600.000 CZ$, Division 4: 400.000 CZ$. Nye korte og lange lån afvises, hvis lånet plus gebyret ville skubbe din samlede gæld over loftet. Gebyret tæller med under loftet, så det maksimale du kan låne er lidt mindre end pladsen under loftet. Låneformularen på Økonomi-siden viser dit aktuelle max, samt hvad næste sæsons rente lægger oveni din gæld hvis du ikke betaler af. Vil et lån skubbe din gæld til 50% eller mere af loftet, får du et bekræftelsestrin med de samme tal FØR det gennemføres, så du altid ser sæsonprisen på forhånd. Automatiske nødlån kan overskride loftet, men du får en advarsel og skal skære i omkostningerne. Lånerenter tilskrives ved sæsonstart oveni eksisterende gæld (flyttet fra sæsonslut i v3.78)."
+    },
+    "debtCeilingCrossSeason": {
+      "q": "Hvad er gældsloftet, og hvornår gælder det?",
+      "a": "Hver division har et maksimalt gældsbeløb: Division 1: 1.200.000 CZ$, Division 2: 900.000 CZ$, Division 3: 600.000 CZ$, Division 4: 400.000 CZ$. Nye korte og lange lån afvises, hvis lånet plus gebyret ville skubbe din samlede gæld over loftet. Gebyret tæller med under loftet, så det maksimale du kan låne er lidt mindre end pladsen under loftet. Låneformularen på Økonomi-siden viser dit aktuelle max, samt hvad næste sæsons rente lægger oveni din gæld hvis du ikke betaler af. Vil et lån skubbe din gæld til 50% eller mere af loftet, får du et bekræftelsestrin med de samme tal FØR det gennemføres, så du altid ser sæsonprisen på forhånd. Lånerenter tilskrives ved sæsonstart oveni eksisterende gæld (flyttet fra sæsonslut i v3.78)."
     },
     "prizeMoneyFaq": {
       "q": "Hvad er præmiepenge, og hvornår udbetales de?",
@@ -2277,6 +2310,10 @@
     "forecastCalculation": {
       "q": "Hvordan beregnes prognosen for næste sæson på Finanser-siden?",
       "a": "Prognosen viser én linje per indtægts-/udgiftskilde i stedet for ét samlet nettotal, så du kan se hvor tallet kommer fra. (1) Sponsor: det garanterede beløb i din sponsorkontrakt for den sæson. En aftale, du har valgt, tæller i alle de sæsoner, den løber. Har du ingen kontrakt for en sæson, regner jeg med den sikre aftale, du får, når du ikke vælger. For senere sæsoner bruger jeg dagens pris for den aftale, så det er et skøn: det rigtige tilbud kan ændre sig med din division og dine resultater. Kan jeg ikke hente den aftale, viser sponsor og nettoresultat en streg i stedet for et tal. Et parkeret hold får ingen sponsor. (2) Bestyrelse: bestyrelsens tillid hæver eller sænker garantien, og trækker en sponsor sig, sænker det den. (3) Jeg viser præmiepenge som mit estimat for dit hold, plus/minus 20 %. Det er et estimat, ikke et målt spænd eller en garanti. (4) Løn: for en prognose på sæson 1 eller 2 er det summen af dine nuværende rytteres lønninger som prissat i dag, fordi kontrakter er frosne ved signering; fra sæson 3 og frem er det lønnen i hver rytters kontrakt, fordi kontrakter ikke genberegnes ved sæsonskiftet. En rytter, hvis kontrakt udløber før den sæson, står med den løn, han får, hvis du forlænger ham: en fast andel af hans nuværende produktionsværdi, aldrig af hans markedsværdi. En rytter, der går på pension ved sæsonskiftet, tæller ikke med. (5) Divisions-upkeep: en driftsudgift bestemt af din division, ikke af din trup, som trækkes ved sæsonstart. Står den som Rejse og personale, betaler du den i stedet per seniorløbsdag dit hold stiller til start på, og linjen viser satsen gange det forventede antal løbsdage. Den står som sin egen linje, fordi du ikke kan ændre den ved at ansætte eller bygge. (6) Stab & faciliteter: kun det du selv har valgt at betale for, altså facilitets-vedligehold for eventuelle spor du har bygget og lønninger til eventuel stab du har ansat. Lånerenter (renten på dine aktive låns udestående gæld) vises som en ekstra linje når du har et aktivt lån, men den indgår IKKE i nettotallet ovenover: renten lægges oveni selve lånet i stedet for at blive trukket fra din saldo, så den vises for gennemsigtighedens skyld, ikke fordi den tælles med. Akademi-drift (den løbende omkostning per plads for akademi-ryttere) vises også som sin egen ekstra linje, og i modsætning til lånerenten INDGÅR den i nettoet. IKKE medregnet, fordi intet af det kan forudsiges pålideligt på forhånd: sæsonens variable sponsorindtægt per etape og sponsor-bonusklausuler (resultat-/mål-/signeringsbonus), fordi de afhænger af resultater du endnu ikke har opnået; engangs-begivenheder som op-/nedrykningsbonus, nedrykningsfaldskærmen eller et tvangssalg ved gældslofts-brud; og alt der afhænger af en beslutning du endnu ikke har truffet, for eksempel at købe eller sælge ryttere, ny facilitets-opførelse, ansætte eller fyre stab, akademi-optag, scout-missioner, at optage et lån eller et nødlån, eller at afdrage lånets hovedstol udover renten der allerede er vist separat ovenfor. En håndfuld sjældne, ikke-spilmekaniske posteringer (saldokorrektioner foretaget af spillets administratorer, bøder for squad-regel-brud, automatisk trup-udfyldning) er også udeladt. Intet af dette foldes tavst ind i tallene ovenfor: kan en strøm ikke forudsiges, udelades den frem for at blive gættet på, og du vil se den i din transaktionshistorik når den rent faktisk sker. Risikomærket er grønt, hvis netto er mindst +50.000 og gælden under 50 % af loftet, gult, hvis netto er mellem -50.000 og +50.000 eller gælden mellem 50 % og 80 % af loftet, og rødt, hvis netto er under -50.000, gælden over 80 % af loftet, eller hvis dit underskud rammer gældsloftet inden for 2 sæsoner. Kan jeg ikke læse din saldo, er der hverken mærke eller gældsvarsel. Prognosen forudsætter din nuværende trup, ingen transfers og det lønsystem der gælder nu: den er ikke en kontrakt, og tal kan ændre sig hvis du sælger ryttere, optager lån, scorer flere point, forhandler ny bestyrelsesplan, eller ændrer dine facilitets-/stab-/akademi-investeringer. Drift, Rejse og stab samt udgifter til faciliteter og akademi tæller kun med, mens de udgifter er slået til. Er de slået fra, vises de linjer ikke."
+    },
+    "forecastCalculationCrossSeason": {
+      "q": "Hvordan beregnes prognosen for næste sæson på Finanser-siden?",
+      "a": "Prognosen viser én linje per indtægts-/udgiftskilde i stedet for ét samlet nettotal, så du kan se hvor tallet kommer fra. (1) Sponsor: det garanterede beløb i din sponsorkontrakt for den sæson. En aftale, du har valgt, tæller i alle de sæsoner, den løber. Har du ingen kontrakt for en sæson, regner jeg med den sikre aftale, du får, når du ikke vælger. For senere sæsoner bruger jeg dagens pris for den aftale, så det er et skøn: det rigtige tilbud kan ændre sig med din division og dine resultater. Kan jeg ikke hente den aftale, viser sponsor og nettoresultat en streg i stedet for et tal. Et parkeret hold får ingen sponsor. (2) Bestyrelse: bestyrelsens tillid hæver eller sænker garantien, og trækker en sponsor sig, sænker det den. (3) Jeg viser præmiepenge som mit estimat for dit hold, plus/minus 20 %. Det er et estimat, ikke et målt spænd eller en garanti. (4) Løn: for en prognose på sæson 1 eller 2 er det summen af dine nuværende rytteres lønninger som prissat i dag, fordi kontrakter er frosne ved signering; fra sæson 3 og frem er det lønnen i hver rytters kontrakt, fordi kontrakter ikke genberegnes ved sæsonskiftet. En rytter, hvis kontrakt udløber før den sæson, står med den løn, han får, hvis du forlænger ham: en fast andel af hans nuværende produktionsværdi, aldrig af hans markedsværdi. En rytter, der går på pension ved sæsonskiftet, tæller ikke med. (5) Divisions-upkeep: en driftsudgift bestemt af din division, ikke af din trup, som trækkes ved sæsonstart. Står den som Rejse og personale, betaler du den i stedet per seniorløbsdag dit hold stiller til start på, og linjen viser satsen gange det forventede antal løbsdage. Den står som sin egen linje, fordi du ikke kan ændre den ved at ansætte eller bygge. (6) Stab & faciliteter: kun det du selv har valgt at betale for, altså facilitets-vedligehold for eventuelle spor du har bygget og lønninger til eventuel stab du har ansat. Lånerenter (renten på dine aktive låns udestående gæld) vises som en ekstra linje når du har et aktivt lån, men den indgår IKKE i nettotallet ovenover: renten lægges oveni selve lånet i stedet for at blive trukket fra din saldo, så den vises for gennemsigtighedens skyld, ikke fordi den tælles med. Akademi-drift (den løbende omkostning per plads for akademi-ryttere) vises også som sin egen ekstra linje, og i modsætning til lånerenten INDGÅR den i nettoet. IKKE medregnet, fordi intet af det kan forudsiges pålideligt på forhånd: sæsonens variable sponsorindtægt per etape og sponsor-bonusklausuler (resultat-/mål-/signeringsbonus), fordi de afhænger af resultater du endnu ikke har opnået; engangs-begivenheder som op-/nedrykningsbonus, nedrykningsfaldskærmen eller et tvangssalg ved gældslofts-brud; og alt der afhænger af en beslutning du endnu ikke har truffet, for eksempel at købe eller sælge ryttere, ny facilitets-opførelse, ansætte eller fyre stab, akademi-optag, scout-missioner, at optage et lån, eller at afdrage lånets hovedstol udover renten der allerede er vist separat ovenfor. En håndfuld sjældne, ikke-spilmekaniske posteringer (saldokorrektioner foretaget af spillets administratorer, bøder for squad-regel-brud, automatisk trup-udfyldning) er også udeladt. Intet af dette foldes tavst ind i tallene ovenfor: kan en strøm ikke forudsiges, udelades den frem for at blive gættet på, og du vil se den i din transaktionshistorik når den rent faktisk sker. Risikomærket er grønt, hvis netto er mindst +50.000 og gælden under 50 % af loftet, gult, hvis netto er mellem -50.000 og +50.000 eller gælden mellem 50 % og 80 % af loftet, og rødt, hvis netto er under -50.000, gælden over 80 % af loftet, eller hvis dit underskud rammer gældsloftet inden for 2 sæsoner. Kan jeg ikke læse din saldo, er der hverken mærke eller gældsvarsel. Prognosen forudsætter din nuværende trup, ingen transfers og det lønsystem der gælder nu: den er ikke en kontrakt, og tal kan ændre sig hvis du sælger ryttere, optager lån, scorer flere point, forhandler ny bestyrelsesplan, eller ændrer dine facilitets-/stab-/akademi-investeringer. Drift, Rejse og stab samt udgifter til faciliteter og akademi tæller kun med, mens de udgifter er slået til. Er de slået fra, vises de linjer ikke."
     },
     "standingsUpdate": {
       "q": "Hvornår opdateres sæsonstillingen?",
@@ -2374,6 +2411,10 @@
       "q": "Hvad sker der ved overgangen fra sæson 0 til sæson 1?",
       "a": "Sæson 0 er åbnings-fasen uden løb, point eller lønninger. Når sæson 1 starter, har du allerede din startkapital, så systemet udbetaler ikke en sæson-1-sponsor oveni (det ville være dobbelt-indkomst ved opstart), og driftsomkostninger (upkeep) holdes tilbage indtil sæsonen reelt er i gang. Fra sæson 2 og frem kører den normale cyklus ved sæsonstart: 1) sponsor udbetales, 2) lånerenter trækkes, 3) lønninger trækkes, 4) upkeep trækkes (medmindre den betales pr. løbsdag som Rejse og personale), 5) nødlån oprettes hvis stadig shortfall. Sæsonslut håndterer kun divisionsbonus, op/nedrykning og bestyrelsesplaner. Fra sæson 5 er drift, Rejse og stab samt udgifter til faciliteter og akademi fjernet, så de linjer vises ikke længere."
     },
+    "season0To1SpecialCrossSeason": {
+      "q": "Hvad sker der ved overgangen fra sæson 0 til sæson 1?",
+      "a": "Sæson 0 er åbnings-fasen uden løb, point eller lønninger. Når sæson 1 starter, har du allerede din startkapital, så systemet udbetaler ikke en sæson-1-sponsor oveni (det ville være dobbelt-indkomst ved opstart), og driftsomkostninger (upkeep) holdes tilbage indtil sæsonen reelt er i gang. Fra sæson 2 og frem kører den normale cyklus ved sæsonstart: 1) sponsor udbetales, 2) lånerenter trækkes, 3) lønninger trækkes, 4) upkeep trækkes (medmindre den betales pr. løbsdag som Rejse og personale), 5) mangler der stadig penge, går din saldo under nul. Sæsonslut håndterer kun divisionsbonus, op/nedrykning og bestyrelsesplaner. Fra sæson 5 er drift, Rejse og stab samt udgifter til faciliteter og akademi fjernet, så de linjer vises ikke længere."
+    },
     "season1RaceCalendarFaq": {
       "q": "Hvilke løb køres i sæson 1?",
       "a": "Sæson 1's kalender designes inden vinduet lukker og publiseres under Planlægning -> Holdudtagelse. WorldTour-løb (Tour de France, Giro, Vuelta, monumenter) køres ikke i sæson 1 efter beslutning i opstartsfasen, så managere kan finde fodfæste på ProSeries og lavere klasser først. Den fulde liste vises i Løb-tabben så snart admin har godkendt kalenderen."
@@ -2413,6 +2454,10 @@
     "newPlayerEconomyFaq": {
       "q": "Hvor mange penge starter jeg med, og hvornår skal jeg tage et lån?",
       "a": "Du starter med et budget på {startingBalance} CZ$ i Division 3 eller 4. Præmiepenge fra løb, sponsorudbetalinger ved sæsonstart og rytter-salg giver indtægt; lønninger og lånerenter trækkes automatisk ved hver sæsons start, og det gør drift også, medmindre den betales pr. løbsdag som Rejse og personale. Kan din balance og sponsor ikke dække den sæsons lønninger, optager spillet automatisk et nødlån for at dække underskuddet, så du aldrig blokeres fra at betale løn. Du kan også selv tage et lån fra Finances-siden, hvis du vil byde stort på en rytter før din indtægt følger med. Hver division har et gældsloft (Division 4: 400.000 CZ$), der sætter et loft for hvor meget du kan låne ad gangen. Fra sæson 5 er drift, Rejse og stab samt udgifter til faciliteter og akademi fjernet, så de linjer vises ikke længere."
+    },
+    "newPlayerEconomyFaqCrossSeason": {
+      "q": "Hvor mange penge starter jeg med, og hvornår skal jeg tage et lån?",
+      "a": "Du starter med et budget på {startingBalance} CZ$ i Division 3 eller 4. Præmiepenge fra løb, sponsorudbetalinger ved sæsonstart og rytter-salg giver indtægt; lønninger og lånerenter trækkes automatisk ved hver sæsons start, og det gør drift også, medmindre den betales pr. løbsdag som Rejse og personale. Kan sponsorpengene og din saldo ikke dække lønnen, går saldoen under nul, og du kan ikke købe ryttere, før den er over nul igen. Du kan også selv tage et lån fra Finances-siden, hvis du vil byde stort på en rytter før din indtægt følger med. Hver division har et gældsloft (Division 4: 400.000 CZ$), der sætter et loft for hvor meget du kan låne ad gangen. Fra sæson 5 er drift, Rejse og stab samt udgifter til faciliteter og akademi fjernet, så de linjer vises ikke længere."
     },
     "academyIntakeScoutingFaq": {
       "q": "Hvor ofte får jeg nye akademi-emner, og resetter scouting?",
@@ -2469,6 +2514,10 @@
     "contractExpiryRetirementFaq": {
       "q": "Hvad sker der med udløbende kontrakter og ældre ryttere ved sæsonskiftet?",
       "a": "Når en sæson slutter, frigives ryttere med udløbet kontrakt som fri agenter, og ryttere på 36 år eller derover kan vælge at gå på pension. Pension kan ikke forhindres, men et kontraktudløb kan: forlæng kontrakten fra rytterens profil, eller flere ad gangen fra fanen Kontrakter på Mit hold, før skiftet. Er din trup berørt, får du et varsel før sæsonskiftet. Salg, frigivelser og auktioner bliver aldrig spærret af truppens størrelse: spillet kan advare dig først, men valget er dit. Seks seniorryttere kræves for at stille til start. Din holdside viser en 'kontrakt udløber'- eller 'pensionsrisiko'-badge ud for hver rytter der tæller med i den risiko."
+    },
+    "contractExpiryRetirementFaqCrossSeason": {
+      "q": "Hvad sker der med udløbende kontrakter og ældre ryttere ved sæsonskiftet?",
+      "a": "Når en sæson slutter, frigives ryttere med udløbet kontrakt som fri agenter, og ryttere på 36 år eller derover kan vælge at gå på pension. En rytter på auktion bliver, til auktionen er slut. Pension kan ikke forhindres, men et kontraktudløb kan: forlæng kontrakten fra rytterens profil, eller flere ad gangen fra fanen Kontrakter på Mit hold, før skiftet. Er din trup berørt, får du et varsel før sæsonskiftet. Salg, frigivelser og auktioner bliver aldrig spærret af truppens størrelse: spillet kan advare dig først, men valget er dit. Seks seniorryttere kræves for at stille til start. Din holdside viser en 'kontrakt udløber'- eller 'pensionsrisiko'-badge ud for hver rytter der tæller med i den risiko."
     },
     "seniorStartReminderFaq": {
       "q": "Hvorfor siger dashboardet, at jeg mangler seniorryttere til start?",

@@ -201,6 +201,10 @@ const KNOWN_UNSCOPED_LEAGUE_READERS = Object.freeze({
     count: 1, blocksYouthSeed: true,
     reason: "Dashboardets core-opslag (#6494, flyttet fra DashboardPage.jsx); pulje-etiketter/-træ uden squad-filter (spec §7).",
   },
+  "frontend/src/data/raceCentreData.ts": {
+    count: 1, blocksYouthSeed: false,
+    reason: "Det nye Løbscenter (#9723) viser alle tre trupper: hver pulje hentes med sin squad, og divisionsvælgeren deler dem op i Senior, U23 og Junior.",
+  },
   "frontend/src/pages/RaceCentrePage.jsx": {
     count: 1, blocksYouthSeed: true,
     reason: "Læser Supabase direkte; pulje-listen uden squad-filter (spec §7).",

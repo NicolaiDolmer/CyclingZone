@@ -52,7 +52,7 @@
     "loadTitle": "Charge de la saison : {races, plural, one {# course} other {# courses}}, {days, plural, one {# jour de course engagé} other {# jours de course engagés}} cette saison",
     "formInline": "Forme {value}",
     "remove": "Retirer le pic",
-    "window": "Préparation du {start} au {end}",
+    "window": "Pic du {start} au {end}",
     "locksOn": "Se verrouille le {date}",
     "lockedTooltip": "Verrouillé depuis le début de sa fenêtre de pic le {date}. Les pics se verrouillent dès que leur fenêtre commence et ne peuvent plus être modifiés.",
     "lockedTooltipGeneric": "La fenêtre de ce pic a commencé, il est donc verrouillé et ne peut plus être modifié.",

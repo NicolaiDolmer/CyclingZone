@@ -1,8 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateToOrdinal, monthTicks, formatOrdinalShort, formatRaceDateLabel, statusMeta, riderShortName, nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces } from "./plannerShared.js";
+import { dateToOrdinal, monthTicks, formatOrdinalShort, formatRaceDateLabel, statusMeta, riderFullName, railNameLines, nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces, placeAxisLabels } from "./plannerShared.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+test("placeAxisLabels: ingen datoer oven i hinanden, vigtigst foerst, og aldrig ud over kanten", () => {
+  const items = [
+    { id: "today", x: 100, w: 32, priority: 0 },
+    { id: "mine", x: 104, w: 40, priority: 2 },
+    { id: "other", x: 102, w: 40, priority: 3 },
+    { id: "last", x: 299, w: 50, priority: 3 },
+  ];
+  const placed = placeAxisLabels(items, { min: 0, max: 300 });
+  assert.deepEqual(placed.get("today"), { x: 100, row: 0 });
+  assert.equal(placed.get("mine").row, 1, "en nabo rykker en raekke op");
+  assert.equal(placed.has("other"), false, "uden plads udelades den");
+  assert.deepEqual(placed.get("last"), { x: 275, row: 0 }, "holdes inden for kanten");
+});
 
 test("dateToOrdinal: gyldig dato → heltal, ugyldig → null", () => {
   const a = dateToOrdinal("2026-07-13");
@@ -37,9 +51,19 @@ test("statusMeta: redundant glyf pr. status (ikke kun farve)", () => {
   assert.equal(statusMeta("unknown").key, "pending");
 });
 
-test("riderShortName: initial + efternavn", () => {
-  assert.equal(riderShortName({ firstname: "Lars", lastname: "Vermeulen" }), "L. Vermeulen");
-  assert.equal(riderShortName({ lastname: "Novak" }), "Novak");
+test("railNameLines: lange navne deles på to linjer og afkortes aldrig", () => {
+  assert.deepEqual(railNameLines("Lars Vermeulen"), ["Lars Vermeulen"]);
+  assert.deepEqual(railNameLines("Maximiliaan van den Broecke"), ["Maximiliaan", "van den Broecke"]);
+  for (const name of ["Jean-Christophe de la Rochefoucauld", "Enmellemrumsløsogmegetlangnavn"]) {
+    const lines = railNameLines(name);
+    assert.equal(lines.join(" "), name);
+    assert.ok(lines.length <= 2);
+  }
+});
+
+test("riderFullName: hele navnet, ingen initialer", () => {
+  assert.equal(riderFullName({ firstname: "Lars", lastname: "Vermeulen" }), "Lars Vermeulen");
+  assert.equal(riderFullName({ lastname: "Novak" }), "Novak");
 });
 
 // #2883: sæson-nudge — planneren viste ingen proaktiv besked om at S2 kunne
