@@ -13,7 +13,7 @@ test("uden frø er hvert kulds tal sine egne, og de ligger fra 0 op til 1", () =
 });
 
 test("med frø er kuldets tal de samme hver gang, og de er de samme som før", () => {
-  for (const seed of [0, 1, 3550]) {
+  for (const seed of [0, 1, 42]) {
     const expected = take(makeRng(((seed >>> 0) ^ hashStringToSeed("hold-A:uge")) >>> 0), 20);
     assert.deepEqual(take(cohortRng(seed, "hold-A:uge"), 20), expected);
   }
