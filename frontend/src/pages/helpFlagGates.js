@@ -87,6 +87,11 @@ const POTENTIAL_ESTIMATE_ON = Object.freeze({ flag: "potential_estimate_display"
 const RACE_SLOT_GUARD_OFF = Object.freeze({ flag: "training_race_slot_guard_9248", when: false });
 const RACE_SLOT_GUARD_ON = Object.freeze({ flag: "training_race_slot_guard_9248", when: true });
 
+// #8875: auktioner hen over sæsonskiftet, og intet nødlån ved skiftet. Off = dagens tekst,
+// on = "<blok>CrossSeason"-tvillingen.
+const CROSS_SEASON_OFF = Object.freeze({ flag: "auctions_cross_season_8875", when: false });
+const CROSS_SEASON_ON = Object.freeze({ flag: "auctions_cross_season_8875", when: true });
+
 /**
  * BLOK-niveau (#4847). `dailytraining` er altid synlig, men nogle af dens
  * blokke modsiger hinanden og maa aldrig staa side om side. `when` er den
@@ -115,10 +120,22 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     trainingFocusXp: XP_ON_WITH_EFFORT,
     scouting: POTENTIAL_ESTIMATE_OFF,
     scoutingEstimate: POTENTIAL_ESTIMATE_ON,
+    salary: CROSS_SEASON_OFF,
+    salaryCrossSeason: CROSS_SEASON_ON,
+  }),
+  season: Object.freeze({
+    seasonFlow: CROSS_SEASON_OFF,
+    seasonFlowCrossSeason: CROSS_SEASON_ON,
+  }),
+  auctions: Object.freeze({
+    whenExpires: CROSS_SEASON_OFF,
+    whenExpiresCrossSeason: CROSS_SEASON_ON,
   }),
   // #7250: påmindelsen før sæsonskiftet nævnes først, når den sendes.
   contracts: Object.freeze({
     seasonChangeReminder: Object.freeze({ flag: "season_transition_reminder_enabled", when: true }),
+    contractOnTrade: CROSS_SEASON_OFF,
+    contractOnTradeCrossSeason: CROSS_SEASON_ON,
   }),
   // #6923: spillernes roadmap-idéer. Teksten ligger klar og vises foerst ved taendingen.
   forum: Object.freeze({
@@ -234,7 +251,32 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   dayWordsFaq: Object.freeze({ flag: "day_words_7725", when: true }),
   // #8045: svaret om angrebets forløb i løbsfilmen findes kun, når kontakten er on.
   attackStoryFaq: Object.freeze({ flag: "attack_story_8045", when: true }),
+  // #8875: pengene ved sæsonskiftet, og rytteren på auktion.
+  newPlayerEconomyFaq: CROSS_SEASON_OFF,
+  newPlayerEconomyFaqCrossSeason: CROSS_SEASON_ON,
+  seasonChangeMoneyFaq: CROSS_SEASON_OFF,
+  seasonChangeMoneyFaqCrossSeason: CROSS_SEASON_ON,
+  salaryShortfall: CROSS_SEASON_OFF,
+  salaryShortfallCrossSeason: CROSS_SEASON_ON,
+  debtCeiling: CROSS_SEASON_OFF,
+  debtCeilingCrossSeason: CROSS_SEASON_ON,
+  forecastCalculation: CROSS_SEASON_OFF,
+  forecastCalculationCrossSeason: CROSS_SEASON_ON,
+  season0To1Special: CROSS_SEASON_OFF,
+  season0To1SpecialCrossSeason: CROSS_SEASON_ON,
+  contractExpiryRetirementFaq: CROSS_SEASON_OFF,
+  contractExpiryRetirementFaqCrossSeason: CROSS_SEASON_ON,
 });
+
+/**
+ * #8875: Regler og Finanser linker til et svar paa dets faste id. Er svaret skiftet ud med sin
+ * "CrossSeason"-tvilling, er det tvillingen, der skal aabnes.
+ */
+export function visibleFaqId(id, flags) {
+  if (!id || isHelpFaqVisible(id, flags)) return id;
+  const twin = `${id}CrossSeason`;
+  return Object.hasOwn(HELP_FAQ_FLAGS, twin) && isHelpFaqVisible(twin, flags) ? twin : id;
+}
 
 /**
  * Alle flag-navne Hjaelp-siden gater paa (til krydstjek mod backendens
