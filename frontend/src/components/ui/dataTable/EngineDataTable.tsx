@@ -124,6 +124,8 @@ function loadStandardDataTable(): Promise<void> {
 export interface StandardTableEngine extends TableEngine {
   /** Tabellens egen kontakt er tændt, og den færdige tabel er hentet. */
   standard: boolean;
+  /** Motoren, som den er uden tabellens egen kontakt. Til en side, hvor telefonen skal være som før. */
+  before?: TableEngine;
 }
 
 /**
@@ -171,8 +173,8 @@ export function useTableEngine(id: TableId, { shared = false }: { shared?: boole
       clearTimeout(cap);
     };
   }, [id, rowsShown]);
-  if (standard === true) return { ...base, on: true, ready: true, standard: true };
-  return { ...base, ready: standard === false && base.ready, standard: false };
+  if (standard === true) return { ...base, on: true, ready: true, standard: true, before: base };
+  return { ...base, ready: standard === false && base.ready, standard: false, before: base };
 }
 
 export function EngineDataTable({

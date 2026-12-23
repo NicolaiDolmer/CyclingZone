@@ -96,9 +96,18 @@ function initialFilterDefaults() {
   return filterDefaultsForViewport(mobile);
 }
 
-function ReputationValue({ rider, enabled, t }) {
+function ReputationValue({ rider, enabled, t, line = false }) {
   const value = riderReputationValue(rider, enabled);
   const bandKey = riderReputationBandKey(rider, enabled);
+  // Ejer 23/12: én linje i den færdige tabel. Ordet står før tallet, så tallene flugter i højre side.
+  if (line) {
+    return (
+      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+        {enabled && bandKey && <span className="font-sans text-xs text-cz-3">{t(`table.${bandKey}`)}</span>}
+        <span className="text-cz-2 text-xs">{value == null ? "—" : Math.round(value)}</span>
+      </span>
+    );
+  }
   return (
     <span className="inline-flex flex-col items-end leading-tight">
       <span className="text-cz-2 font-mono text-xs">{value == null ? "—" : Math.round(value)}</span>
@@ -250,7 +259,9 @@ export default function RidersPage() {
   // #9074: tabellen på den fælles TanStack-DataTable bag tanstack_table_9074 (off = som i dag).
   // G: motoren vælges, før rytterne tegnes, og skifter aldrig bagefter (EngineDataTable.tsx).
   // #9329: tabellens egen kontakt (table_rider_database_9329) går forud; slukket = som før.
-  const tableEngine = useTableEngine("rider_database", { shared: true });
+  // Ejer 20/12: telefonen har præcis dagens tabel, også med tabellens egen kontakt tændt.
+  const engine = useTableEngine("rider_database", { shared: true });
+  const tableEngine = isMobile && engine.standard ? { ...engine.before, standard: false } : engine;
   const standardOn = tableEngine.standard;
   const tanstackOn = tableEngine.on;
   // #9329 (ejer 17/12): telefonens skifter i den færdige tabel, Overblik eller Evner.
@@ -813,7 +824,7 @@ export default function RidersPage() {
       sortKey: reputationOn ? "reputation" : "popularity",
       numeric: true,
       compact: true,
-      render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} />,
+      render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} line={standardOn} />,
     },
     // #9074: TanStack-tabellen får alle evne-kolonner og skjuler dem selv
     // (columnVisibility); den gamle tabel får kun de synlige.

@@ -439,6 +439,8 @@ export function StandardDataTable({
   const overFlag = form === "table" || nationSortable || !lead.some((c) => c.slot === "nation") ? "" : dense && form === "phone" ? "relative -left-[25px]" : "relative -left-[27px]";
   const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), slot: c.slot, numeric: c.numeric, tight: c.tight, dense: form === "phone" && dense });
 
+  const arrowBelow = (c: StandardColumn) => c.tight === "matrix" || form === "phone";
+
   const headerRow = (cols: StandardColumn[], fixedHead: boolean) => (
     <tr aria-rowindex={1}>
       {cols.map((col) => {
@@ -500,7 +502,10 @@ export function StandardDataTable({
               >
                 <span className={`${HEAD_TEXT} ${headWrap(typeof head === "string" ? head : col.sheetLabel)}`}>
                   {head}
-                  <SortIndicator active={active} dir={sortDir} below />
+                  {/* Pilen står ved siden af ordet og kan ikke brydes ned på sin egen linje. Under ordet
+                      står den kun i de smalle evnekolonner (TASTE P22) og i telefonens tre kolonner. */}
+                  {!arrowBelow(col) && <span aria-hidden="true">{"\u2060"}</span>}
+                  <SortIndicator active={active} dir={sortDir} below={arrowBelow(col)} />
                 </span>
               </button>
             ) : (

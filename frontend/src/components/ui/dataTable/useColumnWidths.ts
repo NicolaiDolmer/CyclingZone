@@ -4,12 +4,14 @@
 // sprog, form) starter forfra. Er tabellen tom et øjeblik (en søgning henter), holdes
 // bredderne uden at blive målt.
 //
-// Samtidig måles placeringen og flaget, så navnet kan låses lige til højre for dem.
+// Samtidig måles placeringen, ændringen og flaget, så navnet kan låses lige til højre for dem.
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
-/** Navnets afstand til venstre kant (placering + flag). */
+/** Navnets afstand til venstre kant (placering + ændring + flag). */
 export const LEAD_VAR = "--table-lead";
-/** Flagets afstand til venstre kant (placeringen). */
+/** Flagets afstand til venstre kant (placering + ændring). */
+export const NATION_VAR = "--table-nation";
+/** Ændringens afstand til venstre kant (placeringen). */
 export const RANK_VAR = "--table-rank";
 
 export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string): void {
@@ -35,7 +37,8 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     });
     const widthOf = (slot: string) => widths.get(heads.find((th) => th.dataset.colSlot === slot)?.dataset.colKey ?? "") ?? 0;
     const rank = widthOf("rank");
-    for (const [name, px] of [[RANK_VAR, rank], [LEAD_VAR, rank + widthOf("nation")]] as const) {
+    const nation = rank + widthOf("rank_change");
+    for (const [name, px] of [[RANK_VAR, rank], [NATION_VAR, nation], [LEAD_VAR, nation + widthOf("nation")]] as const) {
       if (table.style.getPropertyValue(name) !== `${px}px`) table.style.setProperty(name, `${px}px`);
     }
   });

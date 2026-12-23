@@ -29,7 +29,7 @@ const col = (key: string, slot?: StandardColumnShape["slot"], extra = {}): Stand
 test("ejerens låste rækkefølge (17/12)", () => {
   assert.deepEqual(
     [...STANDARD_COLUMN_ORDER],
-    ["rank", "nation", "name", "watch", "compare", "rank_change", "rating", "best_role", "potential", "type", "age", "team", "value", "salary", "contract", "form", "fatigue", "status", "abilities"],
+    ["rank", "rank_change", "nation", "name", "watch", "compare", "rating", "best_role", "potential", "type", "age", "team", "value", "salary", "contract", "form", "fatigue", "status", "abilities"],
   );
 });
 
@@ -46,11 +46,11 @@ test("flag og navn er fastgjort sammen; rækkehandlingen til sidst", () => {
   assert.deepEqual(choice.filter((c) => c.locked).map((c) => c.key), ["name", "bid"]);
 });
 
-test("ranglister: placeringen står fast allerførst, ændringen kan flyttes", () => {
+test("ranglister: placeringen står fast allerførst, ændringen lige efter (ejer 23/12)", () => {
   const page = inStandardOrder([col("points"), col("change", "rank_change"), col("team", "name"), col("place", "rank")]);
-  assert.deepEqual(page.map((c) => c.key), ["place", "team", "change", "points"]);
-  assert.deepEqual(pinnedColumns(page).start, ["place", "team"]);
-  assert.deepEqual(choiceColumns(page).filter((c) => c.fixed).map((c) => c.key), ["place", "team"]);
+  assert.deepEqual(page.map((c) => c.key), ["place", "change", "team", "points"]);
+  assert.deepEqual(pinnedColumns(page).start, ["place", "change", "team"]);
+  assert.deepEqual(choiceColumns(page).filter((c) => c.fixed).map((c) => c.key), ["place", "change", "team"]);
   // Kun navnet er låst; placeringen må skjules som flaget.
   assert.deepEqual(choiceColumns(page).filter((c) => c.locked).map((c) => c.key), ["team"]);
 });

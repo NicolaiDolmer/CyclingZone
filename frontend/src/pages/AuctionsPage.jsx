@@ -56,7 +56,9 @@ import { resolveApiError } from "../lib/apiError";
 import { computeBidValueDelta, getRiderSalary, getRiderMarketValue, formatCz } from "../lib/marketValues.js";
 import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
 import { parseAmountInput } from "../lib/amountInput.js";
-import { riderOverallRating } from "../lib/riderRating";
+import { riderBestRole, riderOverallRating } from "../lib/riderRating";
+import { bestRoleRanks } from "../components/team/bestRoleRank.ts";
+import TwoLines from "../components/ui/TwoLines.tsx";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { ageBadgeKey, retirementRiskBadgeKey, ageForSeason } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
@@ -274,13 +276,15 @@ function AuctionStatusLine({ auction, myTeamId, t, className = "" }) {
 // afv-01: ét kort mærke ved buddet: Du fører / Overbudt, ellers førerens
 // navn eller "Ingen bud endnu". #3099: føreren må aldrig kun stå i en tooltip.
 // `mineOnly`: telefonens række viser kun din egen status (føreren står i arket).
-function BidStatusTag({ auction, myTeamId, t, className = "", mineOnly = false }) {
+function BidStatusTag({ auction, myTeamId, t, className = "", mineOnly = false, full = false }) {
   const leading = getAuctionLeaderId(auction) === myTeamId;
   const outbid = !leading && isOverbidForMe(auction, myTeamId);
   if (!leading && !outbid) {
     if (mineOnly) return null;
     const name = getAuctionLeaderName(auction);
     if (!name && auction.current_bidder_id) return null;
+    // Ejer 23/12: i den færdige tabel står byderens hele navn, på højst to linjer.
+    if (full) return <span className={`text-3xs text-cz-3 ${className}`}><TwoLines text={name ?? t("auctions:leader.none")} /></span>;
     return <span title={name ?? t("auctions:leader.none")} className={`min-w-0 truncate text-3xs text-cz-3 ${name ? "max-w-[4.5rem]" : ""} ${className}`}>{name ?? t("auctions:leader.none")}</span>;
   }
   return (
@@ -305,7 +309,7 @@ function bidDetailTitle(auction, myTeamId, t) {
 // Auktionens egne mærker (ungdom, flash, forlænget, sælger) og alders-/
 // pensionsmærkerne står i egen Status-kolonne på computeren (ejer 4/12,
 // afv-02: navnecellen viser kun navnet).
-function AuctionBadges({ auction, ctx, isRecommended, t }) {
+function AuctionBadges({ auction, ctx, isRecommended, t, twoLines = false }) {
   const { r, isSeller, isMyRider, imWinning } = auctionState(auction, ctx);
   const words = [
     isRecommended && !imWinning && t("auctions:badge.firstBidPick"),
@@ -319,7 +323,7 @@ function AuctionBadges({ auction, ctx, isRecommended, t }) {
   if (words.length === 0 && riderBadges.length === 0) return null;
   return (
     <span className="inline-flex items-center gap-1.5">
-      {words.length > 0 && <span>{words.join(" · ")}</span>}
+      {words.length > 0 && <span>{twoLines ? <TwoLines text={words.join(" · ")} /> : words.join(" · ")}</span>}
       {riderBadges.length > 0 && <RiderBadges badges={riderBadges} />}
     </span>
   );
@@ -790,6 +794,7 @@ export default function AuctionsPage() {
   const { visibleStats, toggleStat, showAll, hideAll } = deviceStats;
   const { t: tCommon } = useTranslation("common");
   const { t: tRider } = useTranslation("rider");
+  const { t: tTypes } = useTranslation("riderTypes");
   // Bag kontakten findes alle 15 evnekolonner; TanStacks kolonnesynlighed skjuler de fravalgte.
   const abilityColumns = useAbilityColumns(tableEngine.standard ? ALL_STATS : visibleStats, { read: (a) => a?.rider });
   // Bekræftelses-dialog for bud (auktionsbud, autobud-loft) — { mode, riderName, amount, onConfirm } | null
@@ -1116,14 +1121,22 @@ export default function AuctionsPage() {
     }
   }
 
+  // #9329: Bedste rolle nu sorteres efter det viste ord, som på Mit hold (#9447).
+  const auctionRiders = auctions.map(a => a.rider).filter(Boolean);
+  const bestRoleWord = r => {
+    const { role } = riderBestRole(r);
+    return role ? tTypes(`types.${role}`) : null;
+  };
+  const roleRanks = bestRoleRanks(auctionRiders.map(bestRoleWord), i18n.language);
   const riderFilters = useClientRiderFilters(
-    auctions.map(a => a.rider).filter(Boolean)
+    auctionRiders
       // _scoutMid (#1162) + _ovr (#2464): dekorationer så klient-side sortering
       // virker på potentiale- og OVR-kolonnerne via den generiske numeriske gren.
       .map(r => ({
         ...r,
         _scoutMid: scoutSortValue(scouting.estimateFor(r.id)),
         _ovr: riderOverallRating(r),
+        _bestRoleRank: roleRanks.get(bestRoleWord(r) ?? "") ?? null,
       })),
     seasonYear,
   );
@@ -1228,7 +1241,7 @@ export default function AuctionsPage() {
   const [phoneActionKey, setPhoneActionKey] = useState(AUCTION_PHONE_DEFAULTS.at(-1));
   const auctionColumns = buildAuctionColumns({
     phoneActionKey,
-    t, ctx: bidCtx, isMobile, standard: tableEngine.standard, watchlist, toggleWatchlist, abilityColumns,
+    t, tTypes, ctx: bidCtx, isMobile, standard: tableEngine.standard, watchlist, toggleWatchlist, abilityColumns,
     firstAuctionId: tableRows[0]?.id ?? null, recommendedAuctionId, flashingAuctionIds,
     onOpenSheet: openAuctionSheetTracked,
   });
@@ -1610,7 +1623,7 @@ function bidStatusLabel(auction, myTeamId, t) {
   return getAuctionLeaderName(auction) ?? (auction.current_bidder_id ? "" : t("auctions:leader.none"));
 }
 
-function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = false, watchlist, toggleWatchlist, abilityColumns, firstAuctionId, recommendedAuctionId, flashingAuctionIds, onOpenSheet }) {
+function buildAuctionColumns({ phoneActionKey, t, tTypes, ctx, isMobile, standard = false, watchlist, toggleWatchlist, abilityColumns, firstAuctionId, recommendedAuctionId, flashingAuctionIds, onOpenSheet }) {
   const riderNameOf = (a) => (a.rider ? `${a.rider.firstname} ${a.rider.lastname}` : t("auctions:fallback.rider"));
   const nameCell = (a, phone) => {
     const r = a.rider;
@@ -1624,6 +1637,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
           stopPropagation
           wrap={phone}
           nameOnly={standard && phone}
+          twoLines={standard && !phone}
           className="text-cz-1 transition-colors hover:text-cz-accent-t"
         />
       </>
@@ -1646,7 +1660,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
       // Mærker står i Status-kolonnen (computer); status ved buddet (telefon).
       render: (a, _, view) => standard && view.form === "table"
-        ? <span title={riderNameOf(a)} className="flex max-w-24 text-xs">{nameCell(a, false)}</span>
+        ? <span className="text-xs leading-tight">{nameCell(a, false)}</span>
         : nameCell(a, standard || isMobile),
     },
     ...(standard ? [
@@ -1681,8 +1695,8 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
         header: t("auctions:table.status"),
         sortKey: "bidStatus",
         render: (a) => (
-          <span className="inline-block max-w-13 wrap-anywhere whitespace-normal text-3xs leading-tight">
-            <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} className="whitespace-normal!" />
+          <span className="inline-block text-3xs leading-tight">
+            <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} full />
           </span>
         ),
       },
@@ -1718,8 +1732,8 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       desktopOnly: true,
       compact: true,
       render: (a) => (
-        <span className={`${standard ? "inline-block max-w-14 wrap-anywhere whitespace-normal leading-tight [&>span]:flex-wrap [&>span]:gap-y-0" : "whitespace-nowrap"} text-3xs uppercase tracking-[.04em] text-cz-3`}>
-          <AuctionBadges auction={a} ctx={ctx} isRecommended={a.id === recommendedAuctionId} t={t} />
+        <span className={`${standard ? "inline-block leading-tight" : "whitespace-nowrap"} text-3xs uppercase tracking-[.04em] text-cz-3`}>
+          <AuctionBadges auction={a} ctx={ctx} isRecommended={a.id === recommendedAuctionId} t={t} twoLines={standard} />
         </span>
       ),
     },
@@ -1733,10 +1747,21 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       desktopOnly: true,
       render: (a, _, view) => standard && view.form === "phone"
         ? <RatingPotentialStack rider={a.rider} scouting={ctx.scouting} />
-        : standard && view.form === "table"
-          ? <span className="inline-flex text-xs @max-[73rem]/with-feed:[&>span]:flex-col @max-[73rem]/with-feed:[&>span]:gap-0.5 @max-[73rem]/with-feed:[&>span>span:last-child]:min-w-0! @max-[73rem]/with-feed:[&_[data-best-role]]:px-0.5"><RatingPlate rider={a.rider} withRole /></span>
-          : <RatingPlate rider={a.rider} withRole={!standard} />,
+        : <RatingPlate rider={a.rider} withRole={!standard} />,
     },
+    // Ejer 23/12: rollen har sin egen kolonne med hele ordet, som i rytterdatabasen.
+    ...(standard ? [{
+      key: "best_role",
+      header: tTypes("bestRole.label"),
+      sortKey: "_bestRoleRank",
+      desktopOnly: true,
+      render: (a) => {
+        const { role } = riderBestRole(a.rider ?? {});
+        return role
+          ? <span className="inline-block text-xs leading-tight text-cz-2"><TwoLines text={tTypes(`types.${role}`)} /></span>
+          : <span className="text-cz-3">—</span>;
+      },
+    }] : []),
     {
       key: "potential",
       header: t("auctions:table.potential"),
@@ -1799,7 +1824,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       key: "seller",
       header: t("auctions:table.seller"),
       sortKey: "seller",
-      render: (a) => <span data-testid="auction-seller" className={`${standard ? "inline-block max-w-17 wrap-anywhere whitespace-normal leading-tight text-2xs" : "whitespace-nowrap text-xs"} text-cz-2`}>{getAuctionSellerLabel(a)}</span>,
+      render: (a) => <span data-testid="auction-seller" className={`${standard ? "inline-block leading-tight text-xs" : "whitespace-nowrap text-xs"} text-cz-2`}>{standard ? <TwoLines text={getAuctionSellerLabel(a)} /> : getAuctionSellerLabel(a)}</span>,
     },
     ...abilityColumns,
     {
@@ -1913,7 +1938,7 @@ function AuctionsContent(props) {
 
   return (
     <div className={showFeed ? (tableEngine.standard
-      ? "md:grid md:grid-cols-[minmax(0,1fr)_180px] md:gap-2 xl:-mx-4 min-[1560px]:mx-0 min-[1560px]:grid-cols-[minmax(0,1fr)_280px] min-[1560px]:gap-4"
+      ? "md:grid md:grid-cols-[minmax(0,1fr)_180px] md:gap-2 xl:-mx-4 min-[97.5rem]:mx-0 min-[97.5rem]:grid-cols-[minmax(0,1fr)_280px] min-[97.5rem]:gap-4"
       : "md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-4") : ""}>
       <div className={`@container/auctions min-w-0 ${showFeed && tableEngine.standard ? "[container-name:auctions_with-feed]!" : ""}`}>
         <EngineDataTable
@@ -1926,10 +1951,9 @@ function AuctionsContent(props) {
               "@max-[73rem]/with-feed:[&[data-table-form=table]_th]:text-3xs",
               // #9442: samme rækkehøjde som den gamle tabel med Live bud ved siden af.
               "pointer-fine:@max-[73rem]/with-feed:[&[data-table-form=table]_td]:h-[43px]",
-              "[&[data-table-form=table]_:is(th,td):first-child]:pl-2",
-              "[&[data-table-form=table]_:is(th,td):last-child]:pr-0.5",
-              "[&[data-table-form=table]_th:is([data-col-key=highestBid],[data-col-key=timeLeft])_button]:max-w-12",
-              "[&[data-table-form=table]_:is(th,td):not(:first-child,:last-child)]:px-0.5",
+              "@max-[73rem]/auctions:[&[data-table-form=table]_:is(th,td):first-child]:pl-2",
+              "@max-[73rem]/auctions:[&[data-table-form=table]_:is(th,td):last-child]:pr-0.5",
+              "@max-[73rem]/auctions:[&[data-table-form=table]_:is(th,td):not(:first-child,:last-child)]:px-0.5",
             ].join(" "),
             legacyColumns,
             onVisibleColumns: ({ viewport, keys }) => {

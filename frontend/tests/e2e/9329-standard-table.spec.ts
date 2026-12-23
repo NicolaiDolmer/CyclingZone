@@ -303,168 +303,22 @@ test.describe("computer", () => {
   });
 });
 
+// Ejer 20/12 og 23/12: telefonen har præcis dagens tabel, også med tabellens egen kontakt tændt.
 test.describe("telefon", () => {
-  test.beforeEach(({ page }) => test.skip(!isPhone(page), "telefonens form"));
+  test.beforeEach(({ page }) => test.skip(!isPhone(page), "telefonen"));
 
-  test("navn og tre kolonner uden vandret rul, og knapper overlapper ikke", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
-    await expect(table(page)).toHaveAttribute("data-table-form", "phone");
-    expect(await keys(page)).toEqual(["nation", "name", "rating", "potential", "age"]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    // Helt ud til skærmens kanter, uden ramme i siderne og uden runde hjørner.
-    const frame = table(page).locator(":scope > div").first();
-    expect(await box(frame)).toMatchObject({ x: 0, width: page.viewportSize()!.width });
-    await expect(frame).toHaveCSS("border-left-width", "0px");
-    await expect(frame).toHaveCSS("border-top-left-radius", "0px");
-    const rows = await table(page).locator("tbody tr[data-row-index]").evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height));
-    // Ejer 20/12: rollemærket står under ratingen, som i den gamle tabel. Rækken er mindst
-    // en knap høj og højst plade, mærke og et navn på to linjer.
-    expect(rows.filter((height) => height < 44 || height > 60)).toEqual([]);
-    // Kun navnet i feltet, med efternavnet fremhævet, og på én linje, når der er plads.
-    const cell = table(page).locator("[data-cell='name']").first();
-    await expect(cell).toHaveText("Echo Demo");
-    await expect(cell.getByText("Demo", { exact: true })).toHaveCSS("font-weight", "600");
-    expect(await cell.getByRole("link").evaluate((a) => a.getBoundingClientRect().height)).toBeLessThan(26);
-    // Kolonneknappen har sit navn og står yderst til højre.
-    const button = page.getByTestId("table-columns-open");
-    await expect(button.getByText("Kolonner", { exact: true })).toBeVisible();
-    const spot = await box(button);
-    expect(spot.x + spot.width).toBeCloseTo(page.viewportSize()!.width - 16, 0);
-    const overlap = await table(page).locator("tbody").evaluate((body) => {
-      const rows = [...body.querySelectorAll("tr[data-row-index]")];
-      return rows.filter((row) => [...row.querySelectorAll("button, a")].some((el) => {
-        const a = el.getBoundingClientRect();
-        const b = row.getBoundingClientRect();
-        return a.height > 0 && (a.top < b.top - 1 || a.bottom > b.bottom + 1);
-      })).length;
+  for (const shared of [true, false]) {
+    test(`kontakten ændrer intet på telefonen (fælles kontakt ${shared ? "tændt" : "slukket"})`, async ({ page }) => {
+      const shot = async (own: boolean) => {
+        await openRiders(page, { flags: { tanstack_table_9074: shared, table_rider_database_9329: own } });
+        await expect(page.locator("[data-table-form]")).toHaveCount(0);
+        return page.locator("[data-tour='riders-list']").evaluate((el) => el.outerHTML.replace(/(_r_|«r|:r)[0-9a-z]+(_|»|:)/g, "id"));
+      };
+      const before = await shot(false);
+      expect(await shot(true)).toBe(before);
+      await expect(page.getByTestId("table-view")).toHaveCount(0);
     });
-    expect(overlap).toBe(0);
-  });
-
-  test("ejer 20/12: rollemærket under rating, Nation kan sorteres, land og rolle står i linjen", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
-    await expect(table(page)).toHaveAttribute("data-table-form", "phone");
-    // 1) Rollemærket står under ratingens plade, som før kontakten.
-    const first = table(page).locator("tbody tr[data-row-index='0']");
-    const plate = await box(first.getByText("65", { exact: true }));
-    const chip = await box(first.getByText("Klatrer", { exact: true }));
-    expect(chip.y).toBeGreaterThanOrEqual(plate.y + plate.height - 1);
-    // 2) Nation sorteres fra overskriften over flagene, og «Rytter» dækker ikke trykfladen.
-    const nation = page.getByTestId("nation-sort");
-    await expect(nation).toHaveAccessibleName("Nation");
-    const [flagHead, nameHead] = await Promise.all([box(nation), box(table(page).locator("th[data-col-key='name'] button"))]);
-    expect(nameHead.x).toBeGreaterThanOrEqual(flagHead.x + flagHead.width - 1);
-    await nation.click();
-    await expect(table(page).locator("th[data-col-key='nation']")).toHaveAttribute("aria-sort", /ascending|descending/);
-    // 3) Land og Naturlig rolle står i linjen med hele ordene, på egen linje under skifteren.
-    const choices = page.getByTestId("table-choices");
-    for (const name of ["Land", "Naturlig rolle"]) await expect(choices.getByLabel(name, { exact: true })).toBeVisible();
-    const [view, row] = await Promise.all([box(page.getByTestId("table-view")), box(choices)]);
-    expect(row.y).toBeGreaterThanOrEqual(view.y + view.height - 1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
-
-  test("pile i kolonnearket flytter, fokus bliver, og valget gemmes", async ({ page }) => {
-    const account = await openRiders(page, { flags: STANDARD_ON });
-    const sheet = await openColumns(page);
-    const up = sheet.getByRole("button", { name: "Flyt Værdi op", exact: true });
-    await expect(up).toBeVisible();
-    for (let i = 0; i < 12 && (await keys(page))[2] !== "value"; i += 1) await up.click();
-    expect((await keys(page))[2]).toBe("value");
-    // Øverst er pil op slukket, så fokus flyttes til pil ned.
-    await expect(up).toBeDisabled();
-    await expect(sheet.getByRole("button", { name: "Flyt Værdi ned", exact: true })).toBeFocused();
-    await expect.poll(() => account.prefs.table_phone_column_order_rider_database ?? "").toMatch(/^value,rating,potential/);
-    // Computerens rækkefølge er et andet valg og røres ikke.
-    expect(account.prefs.table_column_order_rider_database).toBeUndefined();
-    for (const button of await sheet.getByTestId("column-panel").getByRole("button").all()) {
-      expect((await box(button)).height).toBeGreaterThanOrEqual(44);
-    }
-    // Skjul en af de tre: den næste rykker ind ved siden af navnet.
-    await sheet.getByRole("button", { name: "Skjul Rating", exact: true }).click();
-    await expect.poll(() => keys(page)).toEqual(["nation", "name", "value", "potential", "age"]);
-    await expect(sheet.getByTestId("columns-hidden").locator("li")).toHaveText(["Rating"]);
-  });
-
-  test("Overblik | Evner skifter kolonner, og sorteringen har alle viste kolonner med hele ord", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
-    const view = page.getByTestId("table-view");
-    await view.getByRole("button", { name: "Evner", exact: true }).click();
-    await expect.poll(() => keys(page)).toEqual(["nation", "name", "climbing", "tempo", "punch"]);
-    const heads = await table(page).locator("thead th").evaluateAll((ths) => ths.slice(2).map((th) => (th as HTMLElement).innerText.trim().toLowerCase()));
-    expect(heads).toEqual(["klatring", "tempo", "punch"]);
-    await view.getByRole("button", { name: "Overblik", exact: true }).click();
-    await expect.poll(() => keys(page)).toEqual(["nation", "name", "rating", "potential", "age"]);
-  });
-
-  test("#9516 sorteringen har alle sorterbare kolonner, også dem spilleren har skjult", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON, prefs: { table_phone_hidden_columns_rider_database: "climbing" } });
-    await expect.poll(() => keys(page)).not.toContain("climbing");
-    await page.getByTestId("table-filters-open").click();
-    const options = await page.getByRole("dialog").getByLabel("Sortér efter").locator("option").allInnerTexts();
-    expect(options).toEqual(expect.arrayContaining(["Rating", "Klatring", "Sprint", "Tempo"]));
-    expect(options.at(-1)).toBe("Klatring");
-  });
-
-  test("hele navnet kan læses ved 360 og 390 px, også i Fuld tabel og efter en drejning", async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 780 });
-    await openRiders(page, { flags: STANDARD_ON });
-    const clipped = () => table(page).locator("[data-name-stack]").evaluateAll((names) =>
-      names.filter((el) => {
-        const cell = el.closest("td")!.getBoundingClientRect();
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return [...range.getClientRects()].some((r) => r.right > cell.right + 1 || r.bottom > cell.bottom + 1 || r.top < cell.top - 1);
-      }).map((el) => el.textContent));
-    await expect(table(page).getByText("India Van der Testenberghe").first()).toBeVisible();
-    for (const width of [360, 390, 600, 360]) {
-      await page.setViewportSize({ width, height: 780 });
-      await expect.poll(clipped).toEqual([]);
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    }
-    const sheet = await openColumns(page);
-    await sheet.getByRole("button", { name: "Fuld tabel" }).click();
-    await page.keyboard.press("Escape");
-    for (const width of [360, 390]) {
-      await page.setViewportSize({ width, height: 780 });
-      await expect.poll(clipped).toEqual([]);
-    }
-  });
-
-  test("talentmærket forsvinder ikke: det står i Status, ikke i navnet", async ({ page }) => {
-    await openRiders(page, { flags: { ...STANDARD_ON, talent_marks_7879: true } });
-    const sheet = await openColumns(page);
-    await sheet.getByRole("button", { name: "Fuld tabel" }).click();
-    await page.keyboard.press("Escape");
-    const [names, data] = [table(page).locator("table").nth(0), table(page).locator("table").nth(1)];
-    await expect(data.getByTestId("talent-mark-top_talent")).toBeVisible();
-    await expect(names.getByTestId("talent-mark-top_talent")).toHaveCount(0);
-  });
-
-  test("bredden måles igen, når rammen bliver bredere", async ({ page }) => {
-    await page.setViewportSize({ width: 280, height: 780 });
-    await openRiders(page, { flags: STANDARD_ON, lang: "nl" });
-    expect((await keys(page)).length).toBeLessThan(5);
-    await page.setViewportSize({ width: 412, height: 780 });
-    await expect.poll(() => keys(page)).toHaveLength(5);
-  });
-
-  test("Fuld tabel: navnet fylder højst halvdelen, og rækkerne flugter", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
-    const sheet = await openColumns(page);
-    await sheet.getByRole("button", { name: "Fuld tabel" }).click();
-    await page.keyboard.press("Escape");
-    await expect(table(page)).toHaveAttribute("data-table-form", "full");
-    const [names, data] = [table(page).locator("table").nth(0), table(page).locator("table").nth(1)];
-    expect((await box(names)).width).toBeLessThanOrEqual((page.viewportSize()!.width) * 0.6);
-    for (const i of [0, 3, 20, 49]) {
-      const a = await box(names.locator(`tr[data-row-index='${i}']`));
-      const b = await box(data.locator(`tr[data-row-index='${i}']`));
-      expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
+  }
 });
 
 // Ejer 19/12 (#9516): evnerne står i spillets faste rækkefølge (evne-registret), overalt i tabellen.

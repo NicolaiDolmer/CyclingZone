@@ -131,7 +131,11 @@ test.describe("computer", () => {
     await page.reload();
     await expect(page.locator("[data-table-engine=standard] tbody tr")).toHaveCount(ROW_COUNT);
     await page.evaluate(() => document.fonts.ready);
-    expect(await allHeaders()).toEqual(off);
+    // Ejer 23/12: Bedste rolle nu står i sin egen kolonne efter Rating. Resten er som før.
+    const on = await allHeaders();
+    expect(on[on.indexOf("Rating") + 1]).toBe("Bedste rolle nu");
+    expect(on.filter(text => text !== "Bedste rolle nu")).toEqual(off);
+    await expect(page.locator("[data-table-engine=standard] [data-best-role]")).toHaveCount(0);
     expect((await rowHeights()).every((height, i) => height <= heights[i])).toBe(true);
     const clipped = await page.locator("th, td").evaluateAll(cells => cells.flatMap(cell =>
       [cell, ...cell.querySelectorAll("*")].filter(el =>
@@ -152,7 +156,7 @@ test.describe("computer", () => {
           const left = cells[1].getBoundingClientRect().right;
           const right = cells.at(-1)!.getBoundingClientRect().left;
           // Første udsnit til og med Potentiale, sidste fra første evne til Note.
-          for (const cell of end ? cells.slice(12, -1) : cells.slice(2, 12)) {
+          for (const cell of end ? cells.slice(13, -1) : cells.slice(2, 13)) {
             const range = document.createRange();
             range.selectNodeContents(cell);
             if ([...range.getClientRects()].some(r => r.left < left - 0.5 || r.right > right + 0.5)) {
@@ -180,7 +184,7 @@ test.describe("computer", () => {
   test("kolonnearket starter med alle kolonner, låser navnet og kan skjule kolonner", async ({ page }) => {
     await openWatchlist(page, true);
     const open = page.getByTestId("table-columns-open");
-    const total = 14 + ABILITY_KEYS.length;
+    const total = 15 + ABILITY_KEYS.length;
     await expect(open).toContainText(`${total}/${total}`);
     await open.click();
     const sheet = page.getByRole("dialog");
@@ -298,7 +302,7 @@ test.describe("computer", () => {
       expected: { table_hidden_columns_watchlist: "salary" },
     });
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("table-columns-open")).toContainText(`${12 + ABILITY_KEYS.length}/${14 + ABILITY_KEYS.length}`);
+    await expect(page.getByTestId("table-columns-open")).toContainText(`${13 + ABILITY_KEYS.length}/${15 + ABILITY_KEYS.length}`);
     await expect(page.getByRole("columnheader", { name: /^(Løn|Alder)/ })).toHaveCount(0);
   });
 

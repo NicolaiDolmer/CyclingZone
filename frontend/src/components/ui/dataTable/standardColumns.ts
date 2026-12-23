@@ -8,11 +8,11 @@ import type { ChoiceColumn } from "../../../lib/tableColumnChoice.ts";
 /**
  * Den låste rækkefølge. Flaget hører til navnet og står lige foran det. `type` er den
  * naturlige rolle. Ranglister har placeringen i sin egen smalle kolonne allerførst
- * (`rank`) og ændringen lige efter navnet (`rank_change`). Ønskestjernen og Sammenlign er
- * smalle ikonkolonner lige efter navnet, og Hold står efter Alder, så de kan ses uden rul.
+ * (`rank`) og ændringen lige efter den (`rank_change`, ejer 23/12). Ønskestjernen og Sammenlign
+ * er smalle ikonkolonner lige efter navnet, og Hold står efter Alder, så de kan ses uden rul.
  */
 export const STANDARD_COLUMN_ORDER = [
-  "rank", "nation", "name", "watch", "compare", "rank_change", "rating", "best_role", "potential", "type", "age", "team",
+  "rank", "rank_change", "nation", "name", "watch", "compare", "rating", "best_role", "potential", "type", "age", "team",
   "value", "salary",
   "contract", "form", "fatigue", "status", "abilities",
 ] as const;
@@ -52,9 +52,9 @@ export function inStandardOrder<C extends StandardColumnShape>(columns: readonly
   return [...columns].sort((a, b) => rank(a.slot) - rank(b.slot));
 }
 
-/** Placering, flag og navn: altid først og i den orden. */
+/** Placering, ændring, flag og navn: altid først og i den orden. */
 export const isLead = (column: StandardColumnShape): boolean =>
-  column.slot === "rank" || column.slot === "nation" || column.slot === "name";
+  column.slot === "rank" || column.slot === "rank_change" || column.slot === "nation" || column.slot === "name";
 
 /** De første kolonner og rækkehandlingen i højre kant står fast. */
 export const isFixed = (column: StandardColumnShape): boolean => isLead(column) || Boolean(column.stickyEnd);
@@ -66,7 +66,7 @@ export function choiceColumns(columns: readonly StandardColumnShape[]): ChoiceCo
   return columns.map((c) => ({ key: c.key, locked: isLocked(c), fixed: isFixed(c), defaultHidden: Boolean(c.defaultHidden) }));
 }
 
-/** TanStacks `columnPinning`: placering, flag og navn i starten, rækkehandlingen til sidst. */
+/** TanStacks `columnPinning`: placering, ændring, flag og navn i starten, rækkehandlingen til sidst. */
 export function pinnedColumns(columns: readonly StandardColumnShape[]): { start: string[]; end: string[] } {
   return {
     start: columns.filter(isLead).map((c) => c.key),

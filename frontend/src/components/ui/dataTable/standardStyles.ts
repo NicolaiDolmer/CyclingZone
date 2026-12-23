@@ -3,7 +3,7 @@
 // 44 px i telefonens form) og at flaget, navnet og højre kant kan stå fast hver for sig.
 import { ZONES } from "../dataTableStyles.js";
 import { SENTENCE_CASE } from "../sentenceCase.ts";
-import { LEAD_VAR, RANK_VAR } from "./useColumnWidths.ts";
+import { LEAD_VAR, NATION_VAR, RANK_VAR } from "./useColumnWidths.ts";
 import type { CSSProperties } from "react";
 
 /** table = computer; phone = navn + tre kolonner; full = telefonens Fuld tabel. */
@@ -28,6 +28,7 @@ const align = ({ numeric, tight }: CellOptions) => (tight === "matrix" ? "text-c
 // sidens egen luft (16 px).
 function gutter({ form, pin, slot, tight, dense }: CellOptions): string {
   if (slot === "rank") return form === "table" ? "w-px pl-4 pr-1.5" : "w-px pl-4 pr-1";
+  if (slot === "rank_change") return "w-px px-1.5";
   if (pin === "lead") return form === "table" ? "pl-4 pr-0" : "w-px pl-2 first:pl-4 pr-0";
   if (form === "phone") return pin === "name" ? (dense ? "w-full px-1.5 first:pl-4" : "w-full px-2 first:pl-4") : dense ? "px-1 last:pr-3" : "px-1.5 last:pr-4";
   if (pin === "name") return form === "full" ? "px-2 first:pl-4" : "pl-2.5 pr-3 first:pl-4";
@@ -46,11 +47,12 @@ function pinned({ form, pin }: CellOptions): string {
   return pin === "name" ? "sticky border-r border-cz-border" : "sticky left-0";
 }
 
-/** Flaget låses lige til højre for placeringen og navnet lige til højre for flaget. */
+/** Ændringen låses lige til højre for placeringen, så flaget og til sidst navnet. */
 export function pinStyle({ form, pin, slot }: Pick<CellOptions, "form" | "pin" | "slot">): CSSProperties | undefined {
   if (form !== "table") return undefined;
   if (pin === "name") return { left: `var(${LEAD_VAR}, 0px)` };
-  return slot === "nation" ? { left: `var(${RANK_VAR}, 0px)` } : undefined;
+  if (slot === "rank_change") return { left: `var(${RANK_VAR}, 0px)` };
+  return slot === "nation" ? { left: `var(${NATION_VAR}, 0px)` } : undefined;
 }
 
 export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: boolean; fixedHead?: boolean }): string {
@@ -62,7 +64,7 @@ export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: b
     gutter(o),
     align(o),
     // Fuld tabel er to lag: to linjer tekst skal kunne være inden for samme faste højde.
-    // Sorteringspilen står i luften under ordet, så den ikke fylder i bredden; derfor pb-2.5.
+    // Evnernes sorteringspil står i luften under ordet (TASTE P22); derfor pb-2.5.
     o.form === "full" ? "h-[45px] py-1 align-middle leading-tight" : "pt-2 pb-2.5 align-bottom",
     sticky && `sticky top-0 ${o.form === "table" && o.pin ? "z-table-corner" : "z-table-head"}`,
     pinned(o).replace("sticky ", ""),
@@ -74,9 +76,9 @@ export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: b
 /**
  * En lang overskrift brydes mellem ord i stedet for at gøre kolonnen bred ("NATUURLIJKE
  * ROL"). Inde i et ord kun, når ét ord alene er længere end loftet; er der ikke plads på
- * telefonen, vises én kolonne færre.
+ * telefonen, vises én kolonne færre. Pilen ved siden af ordet har sin egen plads oven i loftet.
  */
-export const HEAD_TEXT = "relative inline-block max-w-[16ch] text-balance wrap-break-word whitespace-normal align-bottom";
+export const HEAD_TEXT = "relative inline-block max-w-[calc(16ch+1rem)] text-balance wrap-break-word whitespace-normal align-bottom";
 
 /** Et kort ord brydes aldrig. */
 export const headWrap = (header: string): string =>
