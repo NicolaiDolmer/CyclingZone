@@ -92,7 +92,7 @@ test("Overblik på computer har smallere luft, så Kontrakt og handling kan ses 
     "smallere luft, og nationen er flaget ved navnet (ejer 17/12); ingen anden kolonne skjules",
   );
   assert.match(src, /\{flagAtName && <NationCell code=\{r\.nationality_code\} flagOnly/);
-  assert.match(src, /const flagAtName = tableMode === "overview" && !isMobile;/);
+  assert.match(src, /const flagAtName = tableMode === "overview" && !isMobile && !standard;/);
 });
 
 test("evne-matricen bruger den strammeste gutter (ejer 25/7: 'for langt fra hinanden')", () => {

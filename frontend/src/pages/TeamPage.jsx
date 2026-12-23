@@ -59,7 +59,9 @@ import { activeSquadAction, averageAge, clubRiderCount, countsTowardCap, matches
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { EngineDataTable, useTableEngine, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import TableTitleBar from "../components/ui/TableTitleBar.tsx"; // #9329
+import { SQUAD_ABILITIES_VIEW_HIDDEN, standardSquadColumns } from "../components/team/squadStandardColumns.ts"; // #9329
 import { buttonClass } from "../components/ui/buttonStyles.js";
 
 // #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
@@ -734,7 +736,10 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
 
   const hasTransfers = incomingRiders.length > 0 || outgoingRiders.length > 0;
 
-  const flagAtName = tableMode === "overview" && !isMobile;
+  // #9329: den fælles tabel bag `table_team_9329`, kun på computer. Dér står flaget i sin
+  // egen faste kolonne foran navnet, og hver celle har én værdi på én linje.
+  const standard = tableEngine.standard === true;
+  const flagAtName = tableMode === "overview" && !isMobile && !standard;
   const nameColumn = {
     key: "name",
     header: t("squad.headers.rider"),
@@ -852,7 +857,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     foldValue: (r) => (
       <SquadPhoneLine key="nation" code={r.nationality_code} age={getRiderAge(r.birthdate, seasonYear)} role={riderBestRole(r).role} />
     ),
-    render: (r) => <NationCell code={r.nationality_code} />,
+    render: (r) => <NationCell code={r.nationality_code} flagOnly={standard} />,
   };
   const potentialColumn = {
     key: "potential",
@@ -1001,7 +1006,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         // navnet brød midt i et ord. "Navnet er helligt" (ejer 25/7) vinder
         // over knappens een-linjes-form.
         <button onClick={(e) => { e.stopPropagation(); onSelectRider(r); }}
-          className={`px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px] bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal ${WRAP_WHEN_TIGHT}`}>
+          className={`${standard ? "px-2 h-[26px] pointer-coarse:h-11" : "px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px]"} bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal ${WRAP_WHEN_TIGHT}`}>
           {t("squad.actionButton")}
         </button>
       ) : null),
@@ -1041,6 +1046,18 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // Evner er flyttet til DataTable's `viewModes` (nedenfor), så på mobil står den
   // i chip-rækken, og en tom toolbar-række på 44 px ville være ren chrome.
   const groupFilterToolbar = squadGroupFilterToolbar(squadFilter, viewRiders);
+  /* #1095: segmenteret nuværende/kommende-visning */
+  const seasonPicker = hasTransfers && (
+    <Segmented
+      label={t("squad.view.ariaLabel")}
+      value={squadView}
+      onChange={(view) => { setSquadView(view); setPickedAction(null); }}
+      options={[
+        { value: "current", label: t("squad.view.current", { count: currentCount }) },
+        { value: "upcoming", label: t("squad.view.upcoming", { count: upcomingCount }) },
+      ]}
+    />
+  );
   const squadToolbar = (groupFilterToolbar || hasTransfers) ? (
     <>
       {/* #1929-redesign: gruppe-filtre — inkludér/ekskludér seniorer og
@@ -1052,20 +1069,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
           #5075: markup + state udtrukket, delt med Stats-fanen.
           #5631: Senior / U23 / Junior, se SquadGroupFilter.tsx. */}
       {groupFilterToolbar}
-
-      {/* #1095: segmenteret nuværende/kommende-visning */}
-      {hasTransfers && (
-        <Segmented
-          label={t("squad.view.ariaLabel")}
-          value={squadView}
-          onChange={(view) => { setSquadView(view); setPickedAction(null); }}
-          options={[
-            { value: "current", label: t("squad.view.current", { count: currentCount }) },
-            { value: "upcoming", label: t("squad.view.upcoming", { count: upcomingCount }) },
-          ]}
-        />
-      )}
-
+      {seasonPicker}
     </>
   ) : null;
 
@@ -1080,6 +1084,25 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     ],
   };
 
+  // #9329: alle kolonner i én tabel med evnerne sidst. Evner skjuler kun kolonner i
+  // visningen, så spillerens gemte rækkefølge er den samme i begge.
+  const standardColumns = standard
+    ? standardSquadColumns([...overviewColumns, ...abilityColumns], (key) => tRider(`racePreview.derived.${key}`))
+    : null;
+  const standardViews = {
+    ...squadViewModes,
+    computer: true,
+    options: squadViewModes.options.map((option) => (option.value === "abilities" ? { ...option, hidden: SQUAD_ABILITIES_VIEW_HIDDEN } : option)),
+  };
+  // Samme knapper som i dag, i tabellens egen titellinje.
+  const standardTitleBar = (columnsControl) => (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-cz-border ps-4">
+      {groupFilterToolbar}
+      {seasonPicker}
+      <Segmented {...squadViewModes} />
+      <TableTitleBar page="team" columns={columnsControl} className="ms-auto border-b-0!" />
+    </div>
+  );
 
   const rolesRef = useRolesFit(flagAtName && tableEngine.ready,
     `${i18n.language}|${tableEngine.on}|${estimateOn}|${prognosisOn}|${reputationOn}|${displayRiders.map((r) => r.id).join()}`);
@@ -1131,7 +1154,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         <EngineDataTable
           engine={tableEngine}
           label={t("tabs.squad", { count: displayRiders.length })}
-          columns={columns}
+          columns={standard ? standardColumns : columns}
           rows={tableEngine.ready ? displayRiders : []}
           rowKey={(r) => r.id}
           mobileDefaults={mobileDefaults}
@@ -1152,6 +1175,12 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
           count={t("squad.count", { count: displayRiders.length })}
           /* #9447: summen under sin egen kolonne. Evne-visningen har intet at lægge sammen. */
           summaryLabel={tableMode === "overview" ? t("squad.summary.total", { count: displayRiders.length }) : null}
+          standardProps={{
+            tableId: "team",
+            columnGroups: [{ key: "abilities", label: t("squad.mode.abilities") }],
+            views: standardViews,
+            titleBar: standardTitleBar,
+          }}
         />
       )}
     </div>
@@ -1188,7 +1217,12 @@ export function TeamPage() {
   const [loading, setLoading] = useState(true);
   // #9074: motoren vælges samtidig med at data hentes (højst 800 ms, ellers den
   // gamle tabel), så Trup aldrig skifter tabel, efter rytterne står på skærmen.
-  const tableEngine = useTanstackTableEngine();
+  // #9329: computeren følger tabellens egen kontakt (table_team_9329). Telefonen beholder
+  // dagens tabel, også når kontakten er tændt (ejer 23/12).
+  const isMobile = useIsMobileViewport();
+  const ownTable = useTableEngine("team", { shared: true });
+  const phoneTable = useTanstackTableEngine();
+  const tableEngine = isMobile ? phoneTable : ownTable;
   const [ddActive, setDdActive] = useState(false);
   // #5748: rytteren "Move squad"-dialogen er åben for (null = lukket).
   const [moveSquadRider, setMoveSquadRider] = useState(null);
