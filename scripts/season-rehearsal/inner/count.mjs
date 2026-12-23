@@ -20,12 +20,12 @@ export const LEFT_WITH_TEAM = `SELECT count(*) FROM rehearsal.riders_before b JO
 export const withoutNames = (copy) => ({ ...copy, teams: undefined, riders: copy.riders.map(({ name: _, ...rider }) => rider) });
 
 /** Check number -> breaches. null: there was nothing to try it on. */
-export function verdicts(counted, exit, left) {
+export function verdicts(counted, exit, left, ridersBefore) {
   return {
     R01: counted.missingMessages.length, R02: counted.duplicateMessages, R03: counted.missingPoints.length, R05: counted.neverAged.length,
     I10: left || counted.leftWithClosedTeam.length ? Math.abs(left - counted.leftWithClosedTeam.length) : null,
     // Zero missing among nobody would prove nothing.
-    I11: exit === 0 && counted.aged > 0 && counted.retired > 0 && counted.perTeam.length > 0 ? 0 : 1,
+    I11: exit === 0 && ridersBefore.some(({ willAge }) => willAge) && counted.aged > 0 && counted.retired > 0 && counted.perTeam.length > 0 ? 0 : 1,
   };
 }
 
@@ -41,7 +41,7 @@ if (process.argv[1]?.endsWith('count.mjs')) await run(async () => {
   const copy = JSON.parse(readFileSync(FILE, 'utf8'));
   const counted = countMissing(copy, await loadAfter({ supabase, copy }));
   const db = await openDatabase();
-  for (const [check, breaches] of Object.entries(verdicts(counted, exitCode(counted), await db.count(LEFT_WITH_TEAM)))) {
+  for (const [check, breaches] of Object.entries(verdicts(counted, exitCode(counted), await db.count(LEFT_WITH_TEAM), copy.riders))) {
     if (breaches === null) notTried(check); else result(check, breaches);
   }
 });

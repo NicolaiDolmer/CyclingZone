@@ -113,7 +113,9 @@ Optællingen efter skiftet (`countAfterSeasonSwitch.mjs`) køres i `G12` (`V12`,
 | `R01`, `R02` | Pensionerede ryttere, hvis manager ikke fik besked; beskeder sendt to gange |
 | `R03`, `R05` | Ældede ryttere uden punkt på kurven; ryttere, der aldrig blev ældet |
 | `I10` | Ryttere fra computerhold, skiftet lukkede: optællingen er uenig med databasen ("ikke prøvet", hvis ingen hold blev lukket) |
-| `I11` | Optællingen svarede ikke 0, eller der var ingen at tælle |
+| `I11` | Optællingen svarede ikke 0, eller der var ingen at tælle før eller efter skiftet |
+
+`V18` kræver rettelsen i #9822. Uden den mangler en genoptaget aldring beskeder og punkter, og `R03`, `I11` og måske `R01` bliver røde.
 
 ### Auktioner (`G12`)
 

@@ -228,13 +228,16 @@ test('the count after the cutover has its copy from before it, also when the agi
 
 test('the count fails on anything missing, on nobody counted, and on riders of a closed team it did not see', () => {
   const none = { missingMessages: [], duplicateMessages: 0, missingPoints: [], neverAged: [], leftWithClosedTeam: [], aged: 9, retired: 2, perTeam: [{}] };
+  const before = [{ willAge: true }, { willAge: false }];
   const clean = { R01: 0, R02: 0, R03: 0, R05: 0, I10: null, I11: 0 };
-  assert.deepEqual(verdicts(none, 0, 0), clean);
-  assert.deepEqual(verdicts({ ...none, leftWithClosedTeam: [1, 2] }, 0, 2), { ...clean, I10: 0 });
-  assert.deepEqual(verdicts({ ...none, neverAged: [1, 2] }, 1, 2), { ...clean, R05: 2, I10: 2, I11: 1 });
-  assert.deepEqual(verdicts({ ...none, missingMessages: [1], duplicateMessages: 3, missingPoints: [1, 2] }, 1, 0), { ...clean, R01: 1, R02: 3, R03: 2, I11: 1 });
-  for (const empty of [{ aged: 0 }, { retired: 0 }, { perTeam: [] }]) assert.equal(verdicts({ ...none, ...empty }, 0, 0).I11, 1);
-  assert.equal(verdicts(none, 2, 0).I11, 1);
+  assert.deepEqual(verdicts(none, 0, 0, before), clean);
+  assert.deepEqual(verdicts({ ...none, leftWithClosedTeam: [1, 2] }, 0, 2, before), { ...clean, I10: 0 });
+  assert.deepEqual(verdicts({ ...none, neverAged: [1, 2] }, 1, 2, before), { ...clean, R05: 2, I10: 2, I11: 1 });
+  assert.deepEqual(verdicts({ ...none, missingMessages: [1], duplicateMessages: 3, missingPoints: [1, 2] }, 1, 0, before), { ...clean, R01: 1, R02: 3, R03: 2, I11: 1 });
+  for (const empty of [{ aged: 0 }, { retired: 0 }, { perTeam: [] }]) assert.equal(verdicts({ ...none, ...empty }, 0, 0, before).I11, 1);
+  assert.equal(verdicts(none, 2, 0, before).I11, 1);
+  // A copy where nobody was due to age makes R05 zero whatever happened.
+  for (const riders of [[], [{ willAge: false }]]) assert.equal(verdicts(none, 0, 0, riders).I11, 1);
   assert.equal(JSON.stringify(withoutNames({ season: 7, teams: [{ name: 'Hold' }], riders: [{ id: 'a', name: 'Rytter', teamId: 't' }] })).includes('name'), false);
 });
 
