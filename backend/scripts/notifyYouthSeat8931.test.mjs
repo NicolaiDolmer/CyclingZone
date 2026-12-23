@@ -78,7 +78,7 @@ test("højst én besked pr. hold, også når afsendelsen fejler midtvejs, og tal
 
 test("oversigten viser hold, linjer og antal", () => {
   const lines = formatRecipients({ recipients: [recipient(1), recipient(2, { squads: [{ squad: "junior" }, { squad: "u23" }] })], withoutUser: ["x"] });
-  assert.deepEqual(lines.slice(0, 2), ["Hold 1: T", "    linje"]);
+  assert.deepEqual(lines.slice(0, 4), ["Hold 1: T", "    a", "    linje", "    b"]);
   assert.match(lines.at(-2), /^Modtagere: 2 hold \(junior 2, U23 1, begge 1\)/);
   assert.match(lines.at(-1), /^1 hold har ingen bruger/);
 });

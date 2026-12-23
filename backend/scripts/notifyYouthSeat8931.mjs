@@ -96,7 +96,7 @@ export async function sendNotices({ supabase, recipients, notify = notifyUser })
 export function formatRecipients({ recipients, withoutUser }) {
   const has = (squad) => recipients.filter((r) => r.squads.some((s) => s.squad === squad)).length;
   return [
-    ...recipients.flatMap((r) => [`${r.teamName}: ${r.title}`, ...r.message.split("\n\n").slice(1, -1).map((line) => `    ${line}`)]),
+    ...recipients.flatMap((r) => [`${r.teamName}: ${r.title}`, ...r.message.split("\n\n").map((line) => `    ${line}`)]),
     `Modtagere: ${recipients.length} hold (junior ${has("junior")}, U23 ${has("u23")}, begge ${recipients.filter((r) => r.squads.length > 1).length}). Privat, må ikke på GitHub.`,
     ...(withoutUser.length ? [`${withoutUser.length} hold har ingen bruger og får intet`] : []),
   ];

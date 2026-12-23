@@ -35,8 +35,8 @@ test("kun managerhold med plads, der står til at miste den, og én post pr. hol
     { id: "frosset", frozen: true, squads: both([0, 0], [0, 0]) },
   ]));
   assert.deepEqual(found, [
-    { teamId: "begge", squads: [{ squad: "junior", riders: 3, expiring: 5, trainOnly: false }, { squad: "u23", riders: 2, expiring: 1, trainOnly: false }] },
-    { teamId: "kun-traening", squads: [{ squad: "u23", riders: 8, expiring: 0, trainOnly: true }] },
+    { teamId: "begge", squads: [{ squad: "junior", riders: 3, expiring: 5, trainOnly: false, aged: false, onJunior: false }, { squad: "u23", riders: 2, expiring: 1, trainOnly: false, aged: false, onJunior: false }] },
+    { teamId: "kun-traening", squads: [{ squad: "u23", riders: 8, expiring: 0, trainOnly: true, aged: false, onJunior: false }] },
   ]);
 });
 
@@ -87,41 +87,80 @@ test("efter skiftet er beskeden for sent på den", () => {
   assert.throws(() => youthTeamsAtRisk({ ...state([]), activeSeason: 7 }), /for sent/);
 });
 
-const line = (risk: Partial<SquadAtRisk>, language: string | null) => (
-  buildYouthSeatNotice([{ squad: "junior", riders: 6, expiring: 0, trainOnly: false, ...risk }], language).message.split("\n\n")[1]);
+test("alderen nævnes kun, når holdets egen side viser andre ryttere end dem, der tæller", () => {
+  const flags = (riders: Rider[]) => Object.fromEntries((youthTeamsAtRisk(mine(riders))[0]?.squads ?? []).map((s) => [s.squad, [s.aged, s.onJunior]]));
+  const u23 = many(6, { squad: "u23", age: 20, end: 8 }), junior: Rider = { squad: "junior", age: 17, end: 6 };
+  assert.deepEqual(flags([...u23, ...many(6, junior)]), { junior: [false, false] });
+  // En 18-årig på Juniorhold tæller ikke som junior, men til U23, også hvis hans kontrakt løber videre.
+  assert.deepEqual(flags([junior, { ...junior, age: 18, end: 8 }]), { junior: [true, false], u23: [true, true] });
+  assert.deepEqual(flags([...many(6, { ...junior, end: 8 }), { squad: "u23", age: 22, end: 6 }]), { u23: [true, false] });
+  // Rigtig alder på en trup, der ikke tæller: forlænger holdet dem, mister det stadig pladsen.
+  assert.deepEqual(flags([...u23, junior, { squad: "senior", age: 17, end: 6 }]), { junior: [true, false] });
+  assert.deepEqual(flags([...u23, junior, { squad: "u23", age: 17, end: 6 }]), { junior: [true, false] });
+  assert.deepEqual(flags([...many(6, { ...junior, end: 8 }), { squad: "u23", age: 20, end: 6 }, { squad: "senior", age: 20, end: 6 }]), { u23: [true, false] });
+  // En solgt rytter og en, der stopper, er ikke holdets længere.
+  assert.deepEqual(flags([...u23, { ...junior, age: 18, to: "andet" }, { ...junior, age: 18, leaving: true }]), { junior: [false, false] });
+});
 
-test("teksten er den, ejeren får vist", () => {
+const risk = (extra: Partial<SquadAtRisk>): SquadAtRisk => ({ squad: "junior", riders: 6, expiring: 0, trainOnly: false, aged: false, onJunior: false, ...extra });
+const text = (extra: Partial<SquadAtRisk>, language: string | null) => buildYouthSeatNotice([risk(extra)], language).message;
+
+test("teksten er den, ejeren har sagt ja til, ordret", () => {
+  assert.equal(text({ riders: 3, expiring: 5 }, "da"), "Vil du køre juniorløb i sæson 7, skal du have mindst 6 juniorer. Du har kun 3 tilbage efter sæsonskiftet, fordi 5 kontrakter udløber. Forlæng mindst 3 af dem under Kontrakter på Mit Hold inden lørdag 26. december kl. 17, ellers får et andet hold pladsen. Vil du kun træne, skal du ikke gøre noget.");
+});
+
+test("de øvrige udgaver følger samme form", () => {
+  const by = { en: "before Saturday 26 December at 17:00 Danish time, or another team gets the place.", da: "inden lørdag 26. december kl. 17, ellers får et andet hold pladsen." };
   const cases: Array<[Partial<SquadAtRisk>, string, string]> = [
     [{ riders: 3, expiring: 5 },
-      "Junior: you will have 3 riders, because 5 contracts expire for riders aged 17 or younger on your Junior team. Extend at least 3 of them under Contracts on My Team.",
-      "Junior: du får 3 ryttere, fordi 5 kontrakter udløber for ryttere på højst 17 år på dit Juniorhold. Forlæng mindst 3 af dem under Kontrakter på Mit Hold."],
-    [{ riders: 0, expiring: 6 },
-      "Junior: you will have no riders, because 6 contracts expire for riders aged 17 or younger on your Junior team. Extend all of them under Contracts on My Team.",
-      "Junior: du får ingen ryttere, fordi 6 kontrakter udløber for ryttere på højst 17 år på dit Juniorhold. Forlæng dem alle under Kontrakter på Mit Hold."],
+      `If you want to ride junior races in season 7, you need at least 6 juniors. You will only have 3 left after the season change, because 5 contracts expire. Extend at least 3 of them under Contracts on My Team ${by.en}`,
+      `Vil du køre juniorløb i sæson 7, skal du have mindst 6 juniorer. Du har kun 3 tilbage efter sæsonskiftet, fordi 5 kontrakter udløber. Forlæng mindst 3 af dem under Kontrakter på Mit Hold ${by.da}`],
+    [{ riders: 0, expiring: 6, aged: true },
+      `If you want to ride junior races in season 7, you need at least 6 juniors who are 17 or younger now. You will have none left after the season change, because 6 contracts expire. Extend all 6 riders of that age from your Junior team under Contracts on My Team ${by.en}`,
+      `Vil du køre juniorløb i sæson 7, skal du have mindst 6 juniorer, der er højst 17 år nu. Du har ingen tilbage efter sæsonskiftet, fordi 6 kontrakter udløber. Forlæng alle 6 ryttere i den alder fra dit Juniorhold under Kontrakter på Mit Hold ${by.da}`],
     [{ riders: 5, expiring: 1 },
-      "Junior: you will have 5 riders, because 1 contract expires for a rider aged 17 or younger on your Junior team. Extend it under Contracts on My Team.",
-      "Junior: du får 5 ryttere, fordi 1 kontrakt udløber for en rytter på højst 17 år på dit Juniorhold. Forlæng den under Kontrakter på Mit Hold."],
-    [{ riders: 2, expiring: 1 },
-      "Junior: you will have 2 riders, so you need 4 more. 1 contract expires for a rider aged 17 or younger on your Junior team, and you can extend it under Contracts on My Team. You can also sign riders aged 17 or younger. If their contract expires at the end of season 6, extend it too. Riders of that age on your senior squad only count once you move them to your Junior team with Move squad.",
-      "Junior: du får 2 ryttere, så du mangler 4. 1 kontrakt udløber for en rytter på højst 17 år på dit Juniorhold, og du kan forlænge den under Kontrakter på Mit Hold. Du kan også hente ryttere på højst 17 år. Udløber kontrakten efter sæson 6, skal du også forlænge den. Ryttere i den alder på din seniortrup tæller først med, når du flytter dem til dit Juniorhold med Flyt trup."],
-    [{ squad: "u23", riders: 1 },
-      "U23: you will have 1 rider, so you need 5 more. You can sign riders aged 18 to 21. If their contract expires at the end of season 6, extend it too. Riders of that age on your senior squad only count once you move them to your U23 team with Move squad.",
-      "U23: du får 1 rytter, så du mangler 5. Du kan hente ryttere på 18 til 21 år. Udløber kontrakten efter sæson 6, skal du også forlænge den. Ryttere i den alder på din seniortrup tæller først med, når du flytter dem til dit U23-hold med Flyt trup."],
-    [{ squad: "u23", riders: 8, trainOnly: true },
-      "U23: your team is set to Train only. Open U23 team and set Races to Enter races.",
-      "U23: dit hold står på Kun træning. Åbn U23-hold, og sæt Løb til Kør løb."],
-    [{ riders: 4, trainOnly: true },
-      "Junior: you will have 4 riders, so you need 2 more. You can sign riders aged 17 or younger. If their contract expires at the end of season 6, extend it too. Riders of that age on your senior squad only count once you move them to your Junior team with Move squad. Your team is also set to Train only. Open Junior team and set Races to Enter races.",
-      "Junior: du får 4 ryttere, så du mangler 2. Du kan hente ryttere på højst 17 år. Udløber kontrakten efter sæson 6, skal du også forlænge den. Ryttere i den alder på din seniortrup tæller først med, når du flytter dem til dit Juniorhold med Flyt trup. Dit hold står også på Kun træning. Åbn Juniorhold, og sæt Løb til Kør løb."],
+      `If you want to ride junior races in season 7, you need at least 6 juniors. You will only have 5 left after the season change, because 1 contract expires. Extend it under Contracts on My Team ${by.en}`,
+      `Vil du køre juniorløb i sæson 7, skal du have mindst 6 juniorer. Du har kun 5 tilbage efter sæsonskiftet, fordi 1 kontrakt udløber. Forlæng den under Kontrakter på Mit Hold ${by.da}`],
+    [{ squad: "u23", riders: 4, expiring: 3, aged: true, onJunior: true },
+      `If you want to ride U23 races in season 7, you need at least 6 U23 riders who are 18 to 21 now. You will only have 4 left after the season change, because 3 contracts expire. Extend at least 2 riders of that age from your U23 team or Junior team under Contracts on My Team ${by.en}`,
+      `Vil du køre U23-løb i sæson 7, skal du have mindst 6 U23-ryttere, der er 18 til 21 år nu. Du har kun 4 tilbage efter sæsonskiftet, fordi 3 kontrakter udløber. Forlæng mindst 2 ryttere i den alder fra dit U23-hold eller Juniorhold under Kontrakter på Mit Hold ${by.da}`],
+    [{ riders: 1, expiring: 2 },
+      `If you want to ride junior races in season 7, you need at least 6 juniors who are 17 or younger now. You will only have 1 left after the season change, because 2 contracts expire. Extend both riders of that age from your Junior team under Contracts on My Team and sign at least 3 new juniors ${by.en} Young riders on your senior squad only count once you move them down with Move squad. Every rider needs a contract that runs past season 6.`,
+      `Vil du køre juniorløb i sæson 7, skal du have mindst 6 juniorer, der er højst 17 år nu. Du har kun 1 tilbage efter sæsonskiftet, fordi 2 kontrakter udløber. Forlæng begge ryttere i den alder fra dit Juniorhold under Kontrakter på Mit Hold, og hent mindst 3 nye juniorer ${by.da} Unge ryttere på din seniortrup tæller først med, når du flytter dem ned med Flyt trup. Hver rytter skal have en kontrakt, der rækker ud over sæson 6.`],
+    [{ squad: "u23", riders: 5 },
+      `If you want to ride U23 races in season 7, you need at least 6 U23 riders who are 18 to 21 now. You will only have 5 left after the season change. Sign at least 1 new U23 rider ${by.en} Young riders on your senior squad only count once you move them down with Move squad. Every rider needs a contract that runs past season 6.`,
+      `Vil du køre U23-løb i sæson 7, skal du have mindst 6 U23-ryttere, der er 18 til 21 år nu. Du har kun 5 tilbage efter sæsonskiftet. Hent mindst 1 ny U23-rytter ${by.da} Unge ryttere på din seniortrup tæller først med, når du flytter dem ned med Flyt trup. Hver rytter skal have en kontrakt, der rækker ud over sæson 6.`],
+    [{ squad: "u23", riders: 8, expiring: 2, trainOnly: true, aged: true, onJunior: true },
+      `If you want to ride U23 races in season 7, your team must be set to Enter races. It is set to Train only now. Open U23 team and set Races to Enter races ${by.en}`,
+      `Vil du køre U23-løb i sæson 7, skal dit hold stå på Kør løb. Nu står det på Kun træning. Åbn U23-hold, og sæt Løb til Kør løb ${by.da}`],
+    [{ riders: 4, expiring: 4, trainOnly: true },
+      `If you want to ride junior races in season 7, you need at least 6 juniors. You will only have 4 left after the season change, because 4 contracts expire. Extend at least 2 of them under Contracts on My Team ${by.en} Your team is also set to Train only, so open Junior team and set Races to Enter races.`,
+      `Vil du køre juniorløb i sæson 7, skal du have mindst 6 juniorer. Du har kun 4 tilbage efter sæsonskiftet, fordi 4 kontrakter udløber. Forlæng mindst 2 af dem under Kontrakter på Mit Hold ${by.da} Dit hold står også på Kun træning, så åbn Juniorhold, og sæt Løb til Kør løb.`],
   ];
-  for (const [risk, en, da] of cases) {
-    assert.equal(line(risk, "en"), en);
-    assert.equal(line(risk, "da"), da);
+  for (const [extra, en, da] of cases) {
+    assert.equal(text(extra, "en"), `${en} If you only want to train, you don't need to do anything.`);
+    assert.equal(text(extra, "da"), `${da} Vil du kun træne, skal du ikke gøre noget.`);
   }
 });
 
+test("skal begge trupper hente ryttere, står rådene om seniortrup og kontrakt kun én gang", () => {
+  const { message } = buildYouthSeatNotice([risk({ riders: 0 }), risk({ squad: "u23", riders: 2, expiring: 1 })], "da");
+  assert.equal(message.match(/Flyt trup/g)?.length, 1);
+  assert.equal(message.match(/ud over sæson 6/g)?.length, 1);
+});
+
+test("er begge trupper ramt, står fristen kun én gang til sidst", () => {
+  const { message } = buildYouthSeatNotice([risk({ riders: 3, expiring: 5 }), risk({ squad: "u23", riders: 8, trainOnly: true })], "da");
+  assert.deepEqual(message.split("\n\n"), [
+    "Vil du køre juniorløb i sæson 7, skal du have mindst 6 juniorer. Du har kun 3 tilbage efter sæsonskiftet, fordi 5 kontrakter udløber. Forlæng mindst 3 af dem under Kontrakter på Mit Hold.",
+    "Vil du køre U23-løb i sæson 7, skal dit hold stå på Kør løb. Nu står det på Kun træning. Åbn U23-hold, og sæt Løb til Kør løb.",
+    "Gør det inden lørdag 26. december kl. 17, ellers får andre hold pladserne.",
+    "Vil du kun træne, skal du ikke gøre noget.",
+  ]);
+});
+
 test("titlen nævner de ramte trupper, og hvert sprog får sin egen tekst", () => {
-  const junior: SquadAtRisk = { squad: "junior", riders: 0, expiring: 0, trainOnly: false }, u23: SquadAtRisk = { ...junior, squad: "u23" };
+  const junior = risk({ riders: 0 }), u23 = risk({ squad: "u23", riders: 0 });
   assert.equal(buildYouthSeatNotice([junior], "da").title, "Du er ved at miste din plads i juniorløbene");
   assert.equal(buildYouthSeatNotice([u23], "da").title, "Du er ved at miste din plads i U23-løbene");
   assert.equal(buildYouthSeatNotice([junior, u23], "da").title, "Du er ved at miste din plads i junior- og U23-løbene");
@@ -143,18 +182,27 @@ test("ordene er dem, spilleren ser på skærmen, på alle fem sprog", () => {
   }
 });
 
-test("alle udgaver af linjen er hele sætninger med de rigtige tal og ord på alle fem sprog", () => {
-  for (const language of LANGUAGES) for (const squad of ["junior", "u23"] as const) for (let riders = 0; riders <= 7; riders += 1) for (let expiring = 0; expiring <= 8; expiring += 1) for (const trainOnly of [false, true]) {
-    if (riders >= 6 && !trainOnly) continue;
-    const words = SCREEN_WORDS[language], parts = buildYouthSeatNotice([{ squad, riders, expiring, trainOnly }], language).message.split("\n\n");
-    const [intro, text, deadline] = parts, missing = 6 - riders, where = `${language} ${squad} ${riders}/${expiring}/${trainOnly}: ${text}`;
-    assert.equal(parts.length, 3);
-    assert.ok(intro.includes(words.enterRaces) && /26/.test(deadline) && /17/.test(deadline), where);
-    assert.doesNotMatch(parts.join(" "), /—|undefined|NaN|null| {2}|\.\./, where);
-    assert.equal(text.includes(words.trainOnly), trainOnly, where);
-    assert.equal(text.includes(words.contracts), missing > 0 && expiring > 0, where);
-    assert.equal(text.includes(words.moveSquad), missing > 0 && expiring < missing, where);
-    if (missing > 0 && expiring > 0) assert.ok(text.includes(String(expiring)), where);
-    if (missing > 0 && expiring < missing) assert.ok(text.includes(String(missing)), where);
-  }
+test("alle udgaver er hele sætninger med de rigtige tal og ord på alle fem sprog", () => {
+  const flags = [false, true];
+  for (const language of LANGUAGES) for (const squad of ["junior", "u23"] as const) for (let riders = 0; riders <= 7; riders += 1) for (let expiring = 0; expiring <= 8; expiring += 1)
+    for (const trainOnly of flags) for (const aged of flags) for (const both of flags) {
+      if (riders >= 6 && !trainOnly) continue;
+      const words = SCREEN_WORDS[language], one = risk({ squad, riders, expiring, trainOnly, aged, onJunior: aged && squad === "u23" });
+      const message = both ? buildYouthSeatNotice([one, risk({ squad: "u23", riders: 6, trainOnly: true })], language).message : buildYouthSeatNotice([one], language).message;
+      const body = both ? message.split("\n\n")[0] : message, missing = 6 - riders, toSign = Math.max(0, missing - expiring), where = `${language} ${squad} ${riders}/${expiring}/${trainOnly}: ${message}`;
+      assert.doesNotMatch(message, /—|undefined|NaN|null| {2}|\.\.|,\.|,,| ,/, where);
+      for (const sentence of message.split(/(?<=\.)\s+(?=\p{Lu})/u)) assert.match(sentence, /^\p{Lu}.*\.$/su, where);
+      // Fristen står præcis én gang, også når begge trupper er ramt.
+      assert.equal(message.match(/\b26\b/g)?.length, 1, where);
+      assert.equal(body.includes(words.trainOnly), trainOnly, where);
+      assert.equal(body.includes(words.contracts), missing > 0 && expiring > 0, where);
+      assert.equal(message.includes(words.moveSquad), toSign > 0, where);
+      // Alderen (17 eller 21) står der altid, når holdet skal hente ryttere eller kunne forlænge de forkerte.
+      assert.equal((squad === "junior" ? /17 (or younger|år nu|ans ou|años o|jaar of)/ : /\b21\b/).test(body), missing > 0 && (aged || toSign > 0), where);
+      if (missing > 0 && riders > 0) assert.match(body, new RegExp(`\\b${riders}\\b`), where);
+      if (missing > 0 && expiring > 0) assert.match(body, new RegExp(`\\b${expiring}\\b`), where);
+      // Nævnes alderen ved en forlængelse, nævnes truppen også: Kontrakter viser alle trupper, også seniortruppen.
+      if (missing > 0 && expiring > 0 && (aged || toSign > 0)) assert.ok(body.includes(words[squad]) && (!one.onJunior || body.includes(words.junior)), where);
+      if (toSign > 0) assert.match(body, new RegExp(`\\b${toSign}\\b`), where);
+    }
 });
