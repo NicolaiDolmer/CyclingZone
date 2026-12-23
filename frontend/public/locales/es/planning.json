@@ -334,7 +334,7 @@
   "tour": {
     "pickRace": {
       "title": "Elige una carrera",
-      "body": "La etiqueta muestra si el equipo está listo o cuántos corredores faltan. Toca la carrera para elegir corredores, jefe de filas y táctica. Con plazas vacías, tu jefe de filas tiene menos ayuda."
+      "body": "La etiqueta muestra si el equipo está listo o cuántos corredores faltan. Toca la carrera para elegir corredores, jefe de filas y táctica. Si faltan corredores en la salida, el asistente completa hasta seis con los que estén libres."
     },
     "assistant": {
       "title": "Deja que el asistente complete",

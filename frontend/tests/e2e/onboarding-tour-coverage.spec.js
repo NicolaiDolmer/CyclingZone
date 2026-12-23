@@ -161,7 +161,6 @@ test("tour for first_squad_selected runs on the new planning page when it is the
       const a = await page.locator(`[data-tour="${anchor}"]`).locator("visible=true").first().boundingBox();
       return !!t && !!a && (t.y >= a.y + a.height || t.y + t.height <= a.y || t.x >= a.x + a.width || t.x + t.width <= a.x);
     }).toBe(true);
-    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/rundvisning-${i + 1}-${isMobile ? 390 : 1440}.png` });
     await tip.getByRole("button", { name: i === 2 ? "Færdig" : /Næste/ }).click();
   }
   await expect(page.getByRole("dialog").filter({ hasText: "/3" })).toHaveCount(0);

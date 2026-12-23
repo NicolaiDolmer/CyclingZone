@@ -334,7 +334,7 @@
   "tour": {
     "pickRace": {
       "title": "Pick a race",
-      "body": "The label shows if the squad is ready or how many riders are missing. Tap the race to choose riders, captain and tactics. With empty places, your captain has fewer riders to help him."
+      "body": "The label shows if the squad is ready or how many riders are missing. Tap the race to choose riders, captain and tactics. If riders are missing at the start, the assistant fills up to six with those who are free."
     },
     "assistant": {
       "title": "Let the assistant fill up",

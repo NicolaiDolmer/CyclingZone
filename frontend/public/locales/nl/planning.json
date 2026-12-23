@@ -334,7 +334,7 @@
   "tour": {
     "pickRace": {
       "title": "Kies een koers",
-      "body": "Het label toont of de selectie klaar is of hoeveel renners er ontbreken. Tik op de koers om renners, kopman en tactiek te kiezen. Met lege plekken heeft je kopman minder renners om hem te helpen."
+      "body": "Het label toont of de selectie klaar is of hoeveel renners er ontbreken. Tik op de koers om renners, kopman en tactiek te kiezen. Ontbreken er renners bij de start, dan vult de assistent aan tot zes met wie vrij is."
     },
     "assistant": {
       "title": "Laat de assistent aanvullen",

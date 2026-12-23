@@ -334,7 +334,7 @@
   "tour": {
     "pickRace": {
       "title": "Vælg et løb",
-      "body": "Mærket viser, om truppen er klar, eller hvor mange ryttere der mangler. Tryk på løbet for at vælge ryttere, kaptajn og taktik. Er der tomme pladser, har din kaptajn færre til at hjælpe sig."
+      "body": "Mærket viser, om truppen er klar, eller hvor mange ryttere der mangler. Tryk på løbet for at vælge ryttere, kaptajn og taktik. Mangler der ryttere ved start, fylder assistenten op til seks med dem, der er ledige."
     },
     "assistant": {
       "title": "Lad assistenten fylde op",

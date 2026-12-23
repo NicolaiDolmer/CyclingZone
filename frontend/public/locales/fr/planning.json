@@ -334,7 +334,7 @@
   "tour": {
     "pickRace": {
       "title": "Choisis une course",
-      "body": "L'étiquette montre si l'équipe est prête ou combien de coureurs manquent. Touche la course pour choisir les coureurs, le leader et la tactique. Avec des places vides, ton leader a moins de coureurs pour l'aider."
+      "body": "L'étiquette montre si l'équipe est prête ou combien de coureurs manquent. Touche la course pour choisir les coureurs, le leader et la tactique. S'il manque des coureurs au départ, l'assistant complète jusqu'à six avec ceux qui sont libres."
     },
     "assistant": {
       "title": "Laisse l'assistant compléter",
