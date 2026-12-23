@@ -89,6 +89,7 @@ test("Form: lange rytternavne står helt fri af ratingen", async ({ page }) => {
     const name = names.and(page.getByLabel(`${first} ${last}`.trim(), { exact: true }));
     await expect(name).toBeVisible();
     expect((await name.textContent())!.replace(/\s/g, "")).toBe(`${first}${last}`);
+    expect(Number(await name.getAttribute("font-size"))).toBeGreaterThanOrEqual(12);
   }
   const ratingLeft = (await page.getByTestId("planner-rail-rating").first().boundingBox())!.x;
   await expect.poll(() => names.evaluateAll((els, left) => els.filter((el) => el.getBoundingClientRect().right > left).map((el) => el.textContent), ratingLeft)).toEqual([]);

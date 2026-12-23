@@ -330,7 +330,8 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
         const rx0 = VBW - RRAIL + 8;
         // Et langt navn staar paa to linjer; typen rykker ned, saa intet daekker hinanden.
         const { lines: nameLines, size: nameSize } = railName(riderFullName(rd), measureName, NAME_ROOM);
-        const twoLines = nameLines.length > 1;
+        // Tre linjer staar taettere, saa de og typen stadig er inden for raekken.
+        const [nameY, nameStep, typeY] = nameLines.length > 2 ? [14, 13, 53] : nameLines.length > 1 ? [18, 15, 47] : [24, 0, 39];
 
         return (
           <g key={rd.id}>
@@ -349,12 +350,12 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
               </foreignObject>
             )}
             <text
-              data-testid="planner-rail-name" x={NAME_X} y={y0 + (twoLines ? 18 : 24)} fontSize={nameSize} fill={CZ.ink} style={{ fontFamily: NAME_FONT, fontWeight: 500, cursor: "pointer" }}
+              data-testid="planner-rail-name" x={NAME_X} y={y0 + nameY} fontSize={nameSize} fill={CZ.ink} style={{ fontFamily: NAME_FONT, fontWeight: 500, cursor: "pointer" }}
               tabIndex={0} role="button" aria-label={riderFullName(rd)}
               onClick={() => onSelectRider(rd.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelectRider(rd.id); } }}
-            >{nameLines.map((line, i) => <tspan key={i} x={NAME_X} dy={i ? 15 : 0}>{line}</tspan>)}</text>
-            <text x="50" y={y0 + (twoLines ? 47 : 39)} fontSize="10" fill={CZ.t2} style={{ fontFamily: "'DM Sans', sans-serif" }}>{typeLabel}</text>
+            >{nameLines.map((line, i) => <tspan key={i} x={NAME_X} dy={i ? nameStep : 0}>{line}</tspan>)}</text>
+            <text x="50" y={y0 + typeY} fontSize="10" fill={CZ.t2} style={{ fontFamily: "'DM Sans', sans-serif" }}>{typeLabel}</text>
             {/* #2447: OVR-badge farvet efter samme evne-gradient (statColor/statTextColor,
                 SSOT for ALLE rating-visninger) i stedet for en fast ink/gold-kombination
                 der blev ulæselig i dark mode (--text-1 er næsten hvid der → gult tal på

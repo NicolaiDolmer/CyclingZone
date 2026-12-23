@@ -199,11 +199,22 @@ export function railNameLines(name, max = 22) {
 }
 
 /**
- * Navnets linjer og skriftstørrelse i formplanens venstre kolonne, så det aldrig løber ind under ratingen: først to
- * linjer, og er den længste stadig for bred, mindre skrift. `measure` giver bredden i den normale størrelse.
+ * Navnets linjer og skriftstørrelse i formplanens venstre kolonne, så det aldrig løber ind under ratingen: først én
+ * eller to linjer i normal størrelse, ellers `small`, delt ved mellemrum og bindestreg og kun midt i et ord, der er
+ * bredere end feltet. Skriften bliver aldrig mindre end `small`. `measure` giver bredden i den normale størrelse.
  */
-export function railName(name, measure, room, size = 13.5) {
+export function railName(name, measure, room, size = 13.5, small = 12) {
   const lines = railNameLines(name, measure(name) <= room ? undefined : 0);
-  const widest = Math.max(...lines.map(measure));
-  return { lines, size: widest > room ? Math.floor((size * room * 10) / widest) / 10 : size };
+  if (lines.every((line) => measure(line) <= room)) return { lines, size };
+  const fits = (text) => (measure(text.trimEnd()) * small) / size <= room;
+  const packed = [""];
+  for (const part of name.match(/[^\s-]+(?:-|\s+)?|[\s-]+/g) ?? []) {
+    if (fits(packed.at(-1) + part)) { packed[packed.length - 1] += part; continue; }
+    if (fits(part)) { packed.push(part); continue; }
+    for (const char of part) {
+      if (fits(packed.at(-1) + char)) packed[packed.length - 1] += char;
+      else packed.push(char);
+    }
+  }
+  return { lines: packed.map((line) => line.trimEnd()).filter(Boolean), size: small };
 }
