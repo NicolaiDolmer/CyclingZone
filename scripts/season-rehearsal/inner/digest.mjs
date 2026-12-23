@@ -36,6 +36,7 @@ const AREAS = {
     M10: [['training_plans', "season_id = '00000000-0000-0000-0000-000000000007'"]],
     M11: [['hall_of_fame'], ['rider_champion_titles'], ['rider_reputation_events', 'season_id IS NOT NULL AND race_id IS NULL']],
     M12: [['notifications', NEW_NOTICE]],
+    M20: [['rider_derived_ability_history', "source = 'season_transition' AND season_number = 7"]],
   },
   training: {
     M20: [['rider_derived_abilities']],
