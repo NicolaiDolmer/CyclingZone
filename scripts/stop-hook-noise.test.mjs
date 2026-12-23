@@ -119,11 +119,11 @@ function aheadRepo(t) {
   return ctx;
 }
 
-function slot(ctx, { dir = 'verify-slots-light', kind = 'slot', label = 'preflight-pr', worktree = ctx.repo, pid = process.pid } = {}) {
+function slot(ctx, { dir = 'verify-slots-light', kind = 'slot', label = 'preflight-pr', worktree = ctx.repo, pid = process.pid, minutesAgo = 5 } = {}) {
   const abs = join(ctx.repo, '.claude', 'run', dir);
   mkdirSync(abs, { recursive: true });
   const file = join(abs, `${kind}-20270115T080000000-${pid}-abcdef12.json`);
-  writeFileSync(file, JSON.stringify({ pid, label, runtime: 'claude', worktree }));
+  writeFileSync(file, JSON.stringify({ pid, label, runtime: 'claude', worktree, acquiredAt: new Date(NOW_S * 1000 - minutesAgo * 60_000).toISOString() }));
   return file;
 }
 
@@ -145,7 +145,7 @@ test('"ikke pushet" kommer i samme session, naar forhaandstjekket er slut', (t) 
   assert.match(stop(ctx), /ikke pushet/);
 });
 
-for (const where of [null, { pid: deadPid }, { worktree: join(tmpdir(), 'et-andet-sted') }, { label: 'lint' }]) {
+for (const where of [null, { pid: deadPid }, { worktree: join(tmpdir(), 'et-andet-sted') }, { label: 'lint' }, { minutesAgo: 300 }]) {
   test(`"ikke pushet" vises uden et levende forhaandstjek for mappen: ${JSON.stringify(where)}`, (t) => {
     const ctx = aheadRepo(t);
     if (where) slot(ctx, where);

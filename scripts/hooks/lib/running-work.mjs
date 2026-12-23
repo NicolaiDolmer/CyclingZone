@@ -30,6 +30,10 @@ function otherMergeSession(ownId) {
   return merge.length > 0 && !merge.some((s) => s.sessionId === ownId);
 }
 
+// Koeen venter hoejst 90 min. Er filen aeldre end 3 timer, er den efterladt, og processens nummer kan vaere genbrugt.
+const MAX_AGE_MS = 3 * 60 * 60_000;
+const nowMs = () => (Number(process.env.CHECK_NOW_MD_NOW_EPOCH) || Date.now() / 1000) * 1000;
+
 /** scripts/verify-lock.ps1 skriver en fil pr. koersel i hoved-repoet: slot-* koerer, waiting-* venter. */
 function preflightHere() {
   const git = (...args) => execFileSync('git', ['rev-parse', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -41,7 +45,8 @@ function preflightHere() {
   const runDir = join(dirname(resolve(git('--git-common-dir'))), '.claude', 'run');
   return ['verify-slots-light', 'verify-slots']
     .flatMap((dir) => readJsonFiles(join(runDir, dir), /^(slot|waiting)-.*\.json$/))
-    .some((s) => s?.label === 'preflight-pr' && s.worktree && key(s.worktree) === here && alive(s.pid));
+    .some((s) => s?.label === 'preflight-pr' && s.worktree && key(s.worktree) === here
+      && nowMs() - Date.parse(s.acquiredAt) < MAX_AGE_MS && alive(s.pid));
 }
 
 let yes = false;
