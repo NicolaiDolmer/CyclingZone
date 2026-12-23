@@ -458,8 +458,9 @@ export function holdDistance6912(input: {
   const prior = input.state ?? EMPTY_STATE;
   let span = prior.span;
   const tired = new Set(prior.tired_team_ids);
-  // Et nyt udbrud foran, eller et stykke hvor reglen ikke gjaldt: arbejdet stoppede, hvor det sidst stod.
-  if (span && (span.group_id !== front.id || Math.max(segment.from_km, input.formationKm) > span.last_km + KM_EPSILON)) {
+  // Et stykke hvor reglen ikke gjaldt: arbejdet stoppede, hvor det sidst stod. Koerer nogle af udbryderne fra resten,
+  // er det stadig det samme arbejde (som i jagten, frontWork6912.ts): holdet slap ikke foeringen.
+  if (span && Math.max(segment.from_km, input.formationKm) > span.last_km + KM_EPSILON) {
     events.push(endEvent(span));
     span = null;
   }
@@ -539,6 +540,6 @@ export function holdDistance6912(input: {
     work = { groupId: ref.id, byRider: new Map(crew.map((id) => [id, input.workOf(id) * intensity])), km: segKm };
     if (need - closed > t.shortSeconds) tired.add(span.team_id);
   }
-  span = { ...span, last_km: segment.to_km, last_gap: gap - closed };
+  span = { ...span, group_id: front.id, last_km: segment.to_km, last_gap: gap - closed };
   return { groups: moved, state: { ...prior, span, tired_team_ids: [...tired].sort(compareIds) }, events, work };
 }

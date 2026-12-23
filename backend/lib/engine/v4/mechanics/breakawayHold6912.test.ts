@@ -236,13 +236,20 @@ test("#6912 hold: slipper under slip-graensen, men foerst efter det mindste styk
   assert.deepEqual(closeHold6912(undefined), { state: undefined, events: [] });
 });
 
-test("#6912 hold: et nyt udbrud foran, eller et stykke uden reglen, slutter det gamle stykke arbejde", () => {
+test("#6912 hold: koerer nogle af udbryderne fra resten, er det stadig det samme stykke arbejde", () => {
   const started = hold(900, { segment: { from_km: 50, to_km: 60 } }).state;
   const front = group("breakaway-9", "breakaway", ["D1"], 0);
-  const moved = hold(900, { state: started, segment: { from_km: 60, to_km: 70 }, breakaway: front, groups: [front, group("peloton-0", "peloton", PELOTON, 900)] });
-  assert.deepEqual(paramsOf(moved.events).map((p) => `${p.phase}:${p.group_id}:${p.team_id}`), ["end:breakaway-0:A", "start:breakaway-9:A"]);
-  assert.equal(paramsOf(moved.events)[0].to_km, 60);
-  assert.equal(moved.state?.span?.group_id, "breakaway-9");
+  // Ogsaa mellem slip-graensen og start-graensen: holdet slap ikke foeringen, fordi udbruddet delte sig.
+  for (const gap of [900, T.startSeconds - 1]) {
+    const moved = hold(gap, { state: started, segment: { from_km: 60, to_km: 70 }, breakaway: front, groups: [front, group("peloton-0", "peloton", PELOTON, gap)] });
+    assert.deepEqual(moved.events, [], `${gap} sekunder foran`);
+    assert.deepEqual([moved.state?.span?.team_id, moved.state?.span?.from_km, moved.state?.span?.last_km], ["A", 50, 70]);
+    assert.deepEqual(paramsOf(closeHold6912(moved.state).events).map((p) => [p.phase, p.group_id, p.from_km, p.to_km]), [["end", "breakaway-9", 50, 70]], "slutningen naevner dem, der endte forrest");
+  }
+});
+
+test("#6912 hold: et stykke uden reglen slutter det gamle stykke arbejde", () => {
+  const started = hold(900, { segment: { from_km: 50, to_km: 60 } }).state;
   const later = hold(900, { state: started, segment: { from_km: 80, to_km: 90 } });
   assert.deepEqual(paramsOf(later.events).map((p) => [p.phase, p.phase === "end" ? p.to_km : p.from_km]), [["end", 60], ["start", 80]]);
 });
