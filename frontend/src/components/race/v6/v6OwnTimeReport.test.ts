@@ -8,7 +8,7 @@ import type { AttackStoryLine } from "../AttackStory8045.tsx";
 import { asStory, curateMoments, formatClock, type Cast, type RaceStory, type StoryLine } from "../stagePageV2/raceStoryModel.ts";
 import { v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts";
 import { v6ClimbAttackLines, v6ReportLines, v6SplitLines, v6WithSplitLines } from "./v6RaceFilmModel.ts";
-import { v6MarkedGroup, v6OwnTimeReport, type V6OwnTimeLine } from "./v6OwnTimeReport.ts";
+import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts";
 
 const cast = (mine: string[] = []): Cast => ({ nameOf: (id) => id, mine: new Set(mine), rankOf: () => null, finishers: [{ riderId: "b1", rank: 1, gap: null }] });
 
@@ -103,7 +103,7 @@ test("andres grupper samles for sig, og de forklares kun, når de har samme års
   const lines = (cause: string, mine: string[]) => only(shownAt(reportOf(twoPlaces({ second: { ...near, cause } }), mine), 5000), "split")
     .filter((l) => l.km === 50).map(story).map((l) => [l.count, l.reason, l.riderIds, l.mineIds]);
   assert.deepEqual(lines("climb_deficit", ["p1"]), [[1, "climb_deficit", ["p1", "p2"], ["p1"]], [1, "climb_deficit", ["p3"], []]], "din rytters gruppe står for sig");
-  assert.deepEqual(lines("mixed", ["p1"]), [[1, "climb_deficit", ["p1", "p2"], ["p1"]], [1, "mixed", ["p3"], []]]);
+  assert.deepEqual(lines("wprime_depleted", ["p1"]), [[1, "climb_deficit", ["p1", "p2"], ["p1"]], [1, "wprime_depleted", ["p3"], []]]);
   const others = (cause: string) => { // ingen af dine ryttere: linjen er med, fordi splittet er vigtigt nok i sig selv
     const { clock, story: race } = reportOf(twoPlaces({ second: { ...near, cause } }));
     const events = twoPlaces({ second: { ...near, cause } });
@@ -112,7 +112,35 @@ test("andres grupper samles for sig, og de forklares kun, når de har samme års
     return v6OwnTimeReport([anonymous], clock, events, 100).at(100, Infinity).map(story).map((l) => [l.count, l.reason]);
   };
   assert.deepEqual(others("climb_deficit"), [[2, "climb_deficit"]]);
-  assert.deepEqual(others("mixed"), [[2, null]], "forskellige årsager siger intet samlet");
+  assert.deepEqual(others("wprime_depleted"), [[2, null]], "forskellige årsager siger intet samlet");
+});
+
+test("en blandet årsag forklarer gruppen, aldrig en enkelt rytter", () => {
+  const mixed = (rider_ids: string[]) => only(shownAt(reportOf(twoPlaces({ first: { rider_ids, cause: "mixed" } }), ["p1"]), 5000), "split")
+    .map(story).find((l) => l.km === 50)?.reason;
+  assert.equal(mixed(["p1", "p2"]), "mixed");
+  assert.equal(mixed(["p1"]), null);
+});
+
+test("en rytter, der bliver sat alene, kendes på linjen; en gruppe og et ukendt hul gør ikke", () => {
+  const lines = (second: Record<string, unknown>, time = 5300) => only(shownAt(reportOf(twoPlaces({ second }), ["p1", "p3", "p5"]), time), "split")
+    .filter((l) => l.km === 50).map((l) => [l.alone, story(l).riderIds]);
+  assert.deepEqual(lines({}), [[false, ["p1", "p2"]], [true, ["p5"]]]);
+  assert.deepEqual(lines({ cause: undefined }), [[false, ["p1", "p2"]], [true, ["p5"]]], "også uden kendt årsag");
+  assert.deepEqual(lines({ gap_seconds: undefined }), [[false, ["p1", "p2"]], [false, ["p5"]]], "loggen siger ikke, om han kørte frem eller tilbage");
+  const near = { source_group_id: "peloton-0", rider_ids: ["p3"], exact_time: 4672 };
+  assert.deepEqual(lines(near), [[false, ["p1", "p2", "p3"]]], "to grupper i én linje");
+});
+
+test("et ryk fremad er ikke en gruppe, der bliver sat", () => {
+  const attack = { source_group_id: "peloton-0", rider_ids: ["p3"], exact_time: 4632, gap_seconds: -20 };
+  const { story: race } = reportOf(twoPlaces({ second: attack }));
+  const splits = (from: RaceStory) => curateMoments(from, cast(["p1", "p3"])).filter((l) => l.kind === "split" && l.km === 50).map((l) => [l.count, l.riderIds]);
+  assert.deepEqual(splits(race), [[2, ["p1", "p2", "p3"]]], "sådan tæller filmen det i dag");
+  assert.deepEqual(splits(v6OwnTimeStory(race)), [[1, ["p1", "p2"]]]);
+  assert.equal(v6OwnTimeStory(race).moments.length, race.moments.length - 1, "intet andet falder ud");
+  const { story: unknown } = reportOf(twoPlaces({ second: { ...attack, gap_seconds: undefined } }));
+  assert.deepEqual(splits(v6OwnTimeStory(unknown)), [[2, ["p1", "p2", "p3"]]], "siger loggen intet om hullet, står linjen som i dag");
 });
 
 test("en ordre om at køre i grupetto er privat: den forklarer kun en gruppe med dine egne ryttere alene", () => {

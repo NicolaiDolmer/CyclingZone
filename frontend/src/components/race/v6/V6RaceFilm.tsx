@@ -41,8 +41,8 @@ import {
   v6NextChapter, v6PlayStep, v6ReportLines, v6SplitLines, v6SplitPointText, v6VisibleLines, v6WithSplitLines, type V6Chapter, type V6ClimbAttackLine, type V6FilmLine, type V6SplitLine,
 } from "./v6RaceFilmModel.ts";
 import { v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts"; // #6350
-import { v6MarkedGroup, v6OwnTimeReport, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
-import V6OwnTimeDetails, { useFilmOwnTime6350Enabled } from "./V6OwnTimeDetails.tsx"; // #6350
+import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
+import V6OwnTimeDetails, { aloneText, useFilmOwnTime6350Enabled } from "./V6OwnTimeDetails.tsx"; // #6350
 
 export interface V6RaceFilmProps {
   raceId: string | null;
@@ -193,11 +193,14 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     return { attackStory, groupFrames };
   }, [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
   const story = useMemo(() => attackCheckpoints(originalStory, groupFrames), [originalStory, groupFrames]);
+  // #6350: filmens ur og meldingerne på det tidspunkt, gruppen selv er fremme. null, når kontakten er
+  // slukket, eller løbsloggen ikke har præcise tider: så følger alt frontens kilometer som før.
+  const clock = useMemo(() => (ownTimeOn && !timeTrial ? v6FilmClock(story, narrative.events as V6ClockEvent[] | null) : null), [ownTimeOn, timeTrial, story, narrative]);
   const highlights = useMemo(() => {
     if (timeTrial) return [];
     const source = attackStoryOn ? attackReportSource(story, attackStory, narrative.events) : story;
-    return curateMoments(source, cast, undefined, narrative);
-  }, [timeTrial, attackStoryOn, story, attackStory, cast, narrative]);
+    return curateMoments(clock ? v6OwnTimeStory(source) : source, cast, undefined, narrative);
+  }, [timeTrial, attackStoryOn, clock, story, attackStory, cast, narrative]);
   const storyLines = useMemo(() => attackSummaryLines(highlights, attackStory), [highlights, attackStory]);
   const frames = useMemo(() => wholeStageFrames(story), [story]);
 
@@ -232,9 +235,6 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     const withSplits = v6WithSplitLines(baseLines, splitLines);
     return attackStoryOn ? reportLinesWithAttackStory(withSplits, attackStory) : withSplits;
   }, [attackStoryOn, storyLines, highlights, attackStory, attackLines, splitLines]);
-  // #6350: filmens ur og meldingerne på det tidspunkt, gruppen selv er fremme. null, når kontakten er
-  // slukket, eller løbsloggen ikke har præcise tider: så følger alt frontens kilometer som før.
-  const clock = useMemo(() => (ownTimeOn && !timeTrial ? v6FilmClock(story, narrative.events as V6ClockEvent[] | null) : null), [ownTimeOn, timeTrial, story, narrative]);
   const report = useMemo(() => (clock ? v6OwnTimeReport(lines, clock, narrative.events as V6ClockEvent[] | null, D) : null), [clock, lines, narrative, D]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: report?.chapters ?? highlights }), [D, climbs, profile, report, highlights]);
   const filmBelowFinish = useRef(false);
@@ -410,7 +410,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                 ? <SplitTimeReportLine key={l.id} line={l} selectedTime={clock ? time : selected?.km === l.km ? knownTime : null} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
                 : isClimbAttackLine(l)
                 ? <ClimbAttackReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
-                : <ReportLine key={l.id} attackStoryOn={attackStoryOn} ownTime={report != null} line={l} current={current?.id === l.id} text={text} onJump={() => jumpToLine(l)} />))}
+                : <ReportLine key={l.id} attackStoryOn={attackStoryOn} ownTime={report != null} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />))}
             </ol>
           )}
           {!timeTrial && spoiler.active ? <SpoilerFinaleAhead /> : !timeTrial && ahead && visible.length > 0 && (
@@ -566,7 +566,7 @@ function SplitTimeReportLine({ line, selectedTime, current, cast, text, onJump }
   );
 }
 
-function ReportLine({ line, current, text, onJump, attackStoryOn, ownTime }: { attackStoryOn: boolean; ownTime: boolean; line: StoryLine; current: boolean; text: ReturnType<typeof useStoryText>; onJump: () => void }) {
+function ReportLine({ line, current, cast, text, onJump, attackStoryOn, ownTime }: { attackStoryOn: boolean; ownTime: boolean; line: StoryLine; current: boolean; cast: ReturnType<typeof castFrom>; text: ReturnType<typeof useStoryText>; onJump: () => void }) {
   const { t } = useTranslation("races");
   const note = text.mineNote(line);
   const ownMark = attackStoryOn ? OWN_MARK_8045 : "rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body";
@@ -583,7 +583,7 @@ function ReportLine({ line, current, text, onJump, attackStoryOn, ownTime }: { a
           {line.time != null && <span className="font-normal text-cz-3">{formatClock(line.time)}</span>}
         </span>
         <span className="text-sm text-cz-1">
-          {text.lineText(line)}
+          {(ownTime && aloneText(line as V6OwnTimeLine<StoryLine>, cast, t)) || text.lineText(line)}
           {ownTime ? <V6OwnTimeDetails line={line as V6OwnTimeLine<StoryLine>} note={note} ownMark={ownMark} /> : <>
             {note !== null && (
               <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">

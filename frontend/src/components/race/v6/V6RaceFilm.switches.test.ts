@@ -73,13 +73,14 @@ const events = [
 ];
 const rows = riders.map((id, i) => ({ rider_id: id, rider_name: `Rider ${i}`, team_id: `t-${i % 4}`, team_name: `Team ${"ABCD"[i % 4]}`,
   stage_number: 1, result_type: "stage", rank: i + 1, finish_time: i ? "+0:20" : "2:30:00" }));
-const log = { timeline_version: 2, events, created_at: "2026-12-01T12:00:00Z", story: buildRaceStory({ events, timelineVersion: 2, results: rows, startlist: riders } as never) };
+const logOf = (events: unknown[]) => ({ timeline_version: 2, events, created_at: "2026-12-01T12:00:00Z", story: buildRaceStory({ events, timelineVersion: 2, results: rows, startlist: riders } as never) });
+const stage = logOf(events);
 const locale = (ns: string) => JSON.parse(readFileSync(new URL(`../../../../public/locales/en/${ns}.json`, import.meta.url), "utf8"));
 const i18n = createInstance();
 await i18n.use(ICU).init({ lng: "en", initAsync: false, fallbackLng: false, interpolation: { escapeValue: false }, resources: { en: { races: locale("races"), raceFilm: locale("raceFilm") } } });
 
 /** Filmens tekst med filmen stillet på `km`. */
-function text(attack: boolean, km: number, ownTime = false) {
+function text(attack: boolean, km: number, ownTime = false, log = stage) {
   Object.assign(film, { log, km, attack, ownTime });
   const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(V6RaceFilm as never, {
     raceId: "race-8045", stageNumber: 1, isStageRace: true, results: rows, myTeamId: "t-3", stageRoles: null, onShowResults() {},
@@ -127,12 +128,23 @@ test("#6350: tændt kommer den, når gruppen selv er fremme, og grupperne står 
 });
 
 test("#6350: i mål er hele løbet fortalt, også det, der skete efter vinderens tid (2:30:00)", () => {
-  const late = /km 99 2:30:15 A group splits off You 11/;
   for (const attack of [false, true]) {
-    assert.match(text(attack, 99.9), late);
-    assert.doesNotMatch(text(attack, 99.9, true), late);
-    assert.match(text(attack, 100, true), late);
+    assert.match(text(attack, 99.9), /km 99 2:30:15 A group splits off You 11/);
+    assert.doesNotMatch(text(attack, 99.9, true), /km 99 2:30:15/);
+    assert.match(text(attack, 100, true), /km 99 2:30:15 11 is dropped You km 100/, "han er alene, så sætningen nævner ham");
   }
+});
+
+test("#6350: et ryk fremad bliver ikke fortalt som en gruppe, der bliver sat", () => {
+  // Rytter 5 kører væk fra feltet ved km 95. Loggen skriver det som et split med negativt hul.
+  const move = at(95, 8550, "peloton_splits", { group_id: "solo-2", source_group_id: "peloton-0", rider_ids: ["r5"], gap_seconds: -20, cause: "climb_deficit" });
+  const log = logOf([...events.slice(0, -2), move, ...events.slice(-2)]);
+  assert.match(text(false, 100, false, log), /km 95 2:22:30 A group splits off/, "sådan siger filmen det i dag");
+  for (const attack of [false, true]) assert.doesNotMatch(text(attack, 100, true, log), /km 95/);
+  // Et løb uden præcise tider vises som i dag, også her.
+  const old = logOf((log.events as typeof events).map(({ km, type, params: { exact_km, exact_time, ...params } }) => ({ km, type, params })));
+  assert.match(text(false, 100, false, old), /km 95 .{0,12}A group splits off/);
+  for (const attack of [false, true]) assert.equal(text(attack, 100, true, old), text(attack, 100, false, old));
 });
 
 test("#6350: sammen med angrebsfilmen fortæller hver kontakt kun sit eget", () => {

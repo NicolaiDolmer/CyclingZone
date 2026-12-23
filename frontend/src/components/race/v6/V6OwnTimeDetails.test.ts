@@ -23,7 +23,7 @@ const loader = registerHooks({
     return nextLoad(url, context);
   },
 });
-const { default: V6OwnTimeDetails, filmOwnTimeAnswer6350, splitReasonText } = await import("./V6OwnTimeDetails.tsx");
+const { default: V6OwnTimeDetails, aloneText, filmOwnTimeAnswer6350, splitReasonText } = await import("./V6OwnTimeDetails.tsx");
 loader.deregister();
 
 const LANGS = ["en", "da", "fr", "es", "nl"] as const;
@@ -74,6 +74,17 @@ test("hver årsag har ord på alle fem sprog, for én og for flere ryttere", asy
     }
     assert.equal(splitReasonText({ reason: null, riderIds: ["a"] } as never, t as never), null);
   }
+});
+
+test("en rytter, der bliver sat alene, nævnes i sætningen, og forklaringen handler om ham", async () => {
+  const alone = line({ alone: true, riderIds: ["a"], mineIds: ["a"], reason: "wprime_depleted" });
+  const nameOf = (id: string) => (id === "a" ? "Halvorsen" : null);
+  const sentence = async (lng: string, l = alone) => aloneText(l as never, { nameOf } as never, (await i18nFor(lng)).getFixedT(lng, "races") as never);
+  assert.deepEqual(await Promise.all(LANGS.map((lng) => sentence(lng))),
+    ["Halvorsen is dropped", "Halvorsen bliver sat", "Halvorsen est lâché", "Halvorsen se descuelga", "Halvorsen moet lossen"]);
+  assert.equal(await sentence("en", line({ alone: true, riderIds: ["x"], riderId: "x" })), "A rider is dropped", "uden kendt navn");
+  assert.equal(await sentence("en", line()), null, "en gruppe har den sædvanlige sætning");
+  assert.equal((await draw({ line: alone, note: "Halvorsen" })).text, "|You|He had run out of strength.|", "navnet står kun én gang");
 });
 
 test("kun svaret true fra kontakten tænder", () => {

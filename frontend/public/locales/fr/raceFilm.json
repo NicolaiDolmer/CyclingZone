@@ -15,7 +15,8 @@
     "meta": "Cliquez sur une ligne pour y aller",
     "empty": "Appuie sur Lecture ou choisis un chapitre. Le récit suit le film, donc rien n'est dévoilé avant que tu y arrives.",
     "ahead": "La suite de l'étape arrive au fil du film.",
-    "climbPace": "Le rythme dans la montée était trop élevé."
+    "climbPace": "Le rythme dans la montée était trop élevé.",
+    "riderDropped": "{name} est lâché"
   },
   "climb": {
     "gained": "{rider} gagne du temps dans l'ascension.",

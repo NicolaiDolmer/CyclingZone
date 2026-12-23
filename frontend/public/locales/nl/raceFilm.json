@@ -15,7 +15,8 @@
     "meta": "Klik op een regel om te springen",
     "empty": "Druk op Afspelen of kies een hoofdstuk. Het verslag volgt de film, dus niets wordt verklapt voor je er bent.",
     "ahead": "De rest van de etappe volgt terwijl de film loopt.",
-    "climbPace": "Het tempo op de klim was te hoog."
+    "climbPace": "Het tempo op de klim was te hoog.",
+    "riderDropped": "{name} moet lossen"
   },
   "climb": {
     "gained": "{rider} wint tijd op de klim.",

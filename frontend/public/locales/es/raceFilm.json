@@ -15,7 +15,8 @@
     "meta": "Pulsa una línea para saltar",
     "empty": "Pulsa Reproducir o elige un capítulo. El relato sigue a la película, así que nada se desvela antes de llegar.",
     "ahead": "El resto de la etapa llega mientras avanza la película.",
-    "climbPace": "El ritmo en la subida era demasiado alto."
+    "climbPace": "El ritmo en la subida era demasiado alto.",
+    "riderDropped": "{name} se descuelga"
   },
   "climb": {
     "gained": "{rider} gana tiempo en la subida.",

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fetchPlayerFeatureFlags } from "../../../lib/playerFeatureFlags.js";
-import type { StoryLine } from "../stagePageV2/raceStoryModel.ts";
+import type { Cast, StoryLine } from "../stagePageV2/raceStoryModel.ts";
 import type { V6OwnTimeLine } from "./v6OwnTimeReport.ts";
 
 export const FILM_OWN_TIME_6350_FLAG_KEY = "film_own_time_6350";
@@ -27,6 +27,11 @@ export function useFilmOwnTime6350Enabled(): boolean {
   return enabled;
 }
 
+/** Sætningen om en rytter, der bliver sat alene, så forklaringen under den handler om et navn. null = linjens sædvanlige sætning. */
+export function aloneText(line: V6OwnTimeLine<StoryLine>, cast: Pick<Cast, "nameOf">, t: TFunction): string | null {
+  return line.alone ? t("raceFilm:report.riderDropped", { name: (line.riderId && cast.nameOf(line.riderId)) || t("stagePageV2.story.aRider") }) : null;
+}
+
 /** Hvorfor gruppen tabte tid, kun når løbsloggen siger det. Om gruppen, aldrig om en enkelt rytter. */
 export function splitReasonText(line: Pick<V6OwnTimeLine<StoryLine>, "reason" | "riderIds">, t: TFunction): string | null {
   if (!line.reason) return null;
@@ -35,9 +40,10 @@ export function splitReasonText(line: Pick<V6OwnTimeLine<StoryLine>, "reason" | 
 }
 
 /** Det under hændelsens sætning. note: dine ryttere ("" = sætningen nævner dem allerede, null = ingen med). */
-export default function V6OwnTimeDetails({ line, note, ownMark }: { line: V6OwnTimeLine<StoryLine>; note: string | null; ownMark: string }) {
+export default function V6OwnTimeDetails({ line, note: names, ownMark }: { line: V6OwnTimeLine<StoryLine>; note: string | null; ownMark: string }) {
   const { t } = useTranslation(["races", "raceFilm"]);
   const told = [splitReasonText(line, t), ...(line.narratives ?? []).map((n) => t("detail.film.event." + n.key, n.params))];
+  const note = names && line.alone ? "" : names;
   const mark = <span className={ownMark}>{t("stagePageV2.story.you")}</span>;
   return (
     <>

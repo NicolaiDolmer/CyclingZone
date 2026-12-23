@@ -111,7 +111,6 @@ for (const theme of ["light", "dark"] as const) {
     await expect(slider).toHaveValue("119.5");
     await expect(film).toContainText("km 119.5 · 2:50:05");
     await expect(split).toHaveAttribute("aria-current", "step");
-    await expect(split).toBeFocused();
     await expect(rows.last()).toHaveAttribute("aria-current", "step");
     await expect(groups.and(page.locator('[aria-current="true"]'))).toHaveCount(1);
     await expect(groups.and(page.locator('[aria-current="true"]'))).toContainText("Halvorsen, Damgaard");
@@ -126,6 +125,15 @@ for (const theme of ["light", "dark"] as const) {
     await expect(groups.filter({ hasText: /Halvorsen/ })).toHaveCount(0);
     await slider.fill("119.5");
     await expect(split).toHaveCount(1);
+    // Med tastatur: Enter gør det samme som et tryk, og fokus bliver på meldingen.
+    await slider.fill("168");
+    await split.focus();
+    await page.keyboard.press("Enter");
+    await expect(slider).toHaveValue("119.5");
+    await expect(film).toContainText("km 119.5 · 2:50:05");
+    await expect(split).toHaveAttribute("aria-current", "step");
+    await expect(split).toBeFocused();
+    await expect(ring).toHaveCount(1);
   });
 }
 

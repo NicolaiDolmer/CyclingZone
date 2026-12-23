@@ -22,10 +22,12 @@ Filmens ur har en fejl oveni. Mellem to målinger af afstanden er fronten tegnet
 4. **Grupperne vises på samme tid.** Hver gruppe står dér, hvor den er, når uret viser tiden, med de ryttere den har dér. En rytter er altid i præcis én gruppe.
 5. **En melding kan vokse.** Samler en linje flere hændelser, fortæller den kun dem, der er sket. Går der mere end to minutter imellem dem, bliver de til flere linjer. Deles flere grupper samme sted, står grupperne med dine egne ryttere for sig, én linje pr. årsag. De øvrige grupper samles i én linje. I mål er alle ryttere og grupper fra dagens film med.
 6. **En afstand** (feltet er nu 3 minutter efter) kendes først, når den bageste gruppe er målt, og har den tid.
-7. **Forklaringen** står kun, når gruppen tabte tid, og loggen har en årsag. Den gælder gruppen, aldrig en enkelt rytter. Samler linjen flere grupper, står forklaringen kun, når de alle har den samme årsag. En ordre er privat: at en gruppe kørte i grupetto efter ordre, står der kun, når alle i gruppen er dine egne.
+7. **Forklaringen** står kun, når gruppen tabte tid, og loggen har en årsag. Den gælder gruppen, aldrig en enkelt rytter. Samler linjen flere grupper, står forklaringen kun, når de alle har den samme årsag. En ordre er privat: at en gruppe kørte i grupetto efter ordre, står der kun, når alle i gruppen er dine egne. En blandet årsag er gruppens og står aldrig ved en enkelt rytter.
 8. **Den valgte gruppe** (3A) får en guldring om sin prik på ruten og en svag bund i listen under filmen, og den er altid med på listen. Står gruppen mere end en kilometer fra hændelsens sted, passer loggens tid og sted ikke sammen, og så markeres ingen gruppe.
 9. **Et løb uden præcise tider** vises som i dag.
 10. **Sammen med angrebsfilmen (#8045)** følger en angriber sin egen tid: han flyttes først ud af gruppen, når uret når hans angreb. En anden angriber længere fremme på vejen siger intet om, hvor langt han selv er.
+11. **En rytter, der bliver sat alene, nævnes ved navn** (»Halvorsen bliver sat«), så forklaringen under sætningen handler om ham. Bliver flere sat, står der som i dag, hvor mange grupper det er.
+12. **Et ryk fremad er ikke en gruppe, der bliver sat.** Loggen skriver det som et split med negativt hul, og dagens film tæller det med. Her falder det ud; angrebet har sin egen linje.
 
 ## Sådan er det bygget
 
