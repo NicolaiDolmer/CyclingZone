@@ -133,6 +133,45 @@ try {
       Check (-not $r.Ok -and (Test-Path -LiteralPath (Join-Path $o 'a.txt')) -and (Get-ArchiveCount 'i-brug') -eq 0) 'orphan i brug af et andet program: beholdt, intet arkiv'
     } finally { $p.Kill(); $p.WaitForExit() }
   }
+
+  # 7. Laasen (#8331): git selv naegter at fjerne en laast mappe, ogsaa fra en gammel kopi af oprydningen.
+  function New-Tree([string]$Name) {
+    $p = Join-Path $repo ".claude/worktrees/$Name"; G worktree add -q $p -b "claude/$Name"
+    return $p
+  }
+  $live = New-Tree 'laas-levende'; $idle = New-Tree 'laas-stille'; $foreign = New-Tree 'laas-fremmed'
+  G worktree lock --reason 'et andet program' $foreign
+  Clear-Sessions; Set-Session $PID (Join-Path $live 'frontend')
+  Sync-SessionLocks -RepoRoot $repo
+  Check ((Get-WorktreeLock $live) -like 'cz-session*') 'laas: mappe med levende session laast'
+  Check ($null -eq (Get-WorktreeLock $idle)) 'laas: mappe uden session ikke laast'
+  Check ((Get-WorktreeLock $foreign) -eq 'et andet program') 'laas: et andet programs laas uroert'
+
+  [IO.File]::WriteAllText((Join-Path $sessions "$PID.json"), '{"pid":')
+  Sync-SessionLocks -RepoRoot $repo
+  Check ((Get-WorktreeLock $live) -like 'cz-session*') 'laas: bliver, naar en levende sessions fil ikke kan laeses'
+  Check ($null -eq (Get-WorktreeLock $idle)) 'laas: ulaeselig sessionsfil laaser ikke alle andre mapper'
+  Clear-Sessions
+  $env:CZ_CLAUDE_SESSIONS_DIR = Join-Path $tmp 'findes-ikke'
+  Sync-SessionLocks -RepoRoot $repo
+  Check ((Get-WorktreeLock $live) -like 'cz-session*') 'laas: bliver, naar sessionslisten mangler'
+  $env:CZ_CLAUDE_SESSIONS_DIR = $sessions
+
+  $r = Remove-WorktreeSafely -WorktreePath $foreign -RepoRoot $repo -BaseRef 'HEAD'
+  Check (-not $r.Ok -and (Test-Path -LiteralPath $foreign)) 'laas: et andet programs laas stopper fjernelsen'
+  Check ((Get-ArchiveCount 'laas-fremmed') -eq 0) 'laas: og intet arkiv oprettes'
+
+  Set-Session $dead $live
+  $r = Remove-WorktreeSafely -WorktreePath $live -RepoRoot $repo -BaseRef 'HEAD' -DryRun
+  Check ((Get-WorktreeLock $live) -like 'cz-session*') 'laas: proevekoersel aendrer ikke laasen'
+  $r = Remove-WorktreeSafely -WorktreePath $live -RepoRoot $repo -BaseRef 'HEAD'
+  Check ($r.Ok -and -not (Test-Path -LiteralPath $live)) 'laas: vores egen, forladte laas stopper ikke fjernelsen'
+
+  Clear-Sessions; Set-Session $PID $idle; Sync-SessionLocks -RepoRoot $repo
+  Check ((Get-WorktreeLock $idle) -like 'cz-session*') 'laas: saettes, naar en session kommer til'
+  Clear-Sessions; Sync-SessionLocks -RepoRoot $repo
+  Check ($null -eq (Get-WorktreeLock $idle)) 'laas: fjernes, naar sessionen er slut'
+  Check ((Get-WorktreeLock $foreign) -eq 'et andet program') 'laas: et andet programs laas stadig uroert'
 } catch {
   Write-Host "FAIL undtagelse: $($_.Exception.Message) ($($_.InvocationInfo.ScriptLineNumber))" -ForegroundColor Red; $fails++
 } finally {
