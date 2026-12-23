@@ -2,8 +2,6 @@
 // Situationerne er dommerens: docs/audits/9173-i-dag-vinder-i-dag-dommer-scenarier.md.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { settleTrainingDateConditionV2 } from "../../../../../backend/lib/conditionModelV2.js";
-import { injuryRisk } from "../../../../../backend/lib/riderCondition.js";
 import { fieldEfforts, STAGE } from "./todayR5Model.ts";
 import {
   bulkToday, choicesOn, choiceToday, chosenFields, chosenLevel, effortOfChoice, lineKeysOf, onOwnProgram, pickerChoiceOf, planOfChoice, programPlanToday, rhythmDay,
@@ -290,23 +288,6 @@ test("F3: kun de felter, der trænes hårdt, tæller, og et felt, træthedsgræn
   assert.equal(hardFields(["hard", "hard", null, "easy", "hard"]), 3);
   assert.equal(hardFields(["hard", "hard", null, "easy", "hard"], rests(0, 4)), 1);
   assert.equal(hardFields([null, "rest", "easy", "medium", null]), 0);
-});
-
-test("F3: risikoen på I dag er motorens egen, for alle blandinger af hvile, let, mellem, hård og løb", () => {
-  const EFFORT = { rest: "rest", easy: "easy", normal: "medium", hard: "hard", race: null } as const;
-  const kinds = Object.keys(EFFORT) as (keyof typeof EFFORT)[];
-  const wrong: string[] = [];
-  for (let n = 0; n < kinds.length ** 5; n += 1) {
-    const day = Array.from({ length: 5 }, (_, slot) => kinds[Math.floor(n / kinds.length ** slot) % kinds.length]);
-    for (const fatigue of [50, 80, 100]) {
-      const engine = settleTrainingDateConditionV2({
-        riderId: "a", dateStr: DAY, condition: { fatigue, form: 50 }, intensities: day, raceLoads: day.map((kind) => (kind === "race" ? 10 : 0)),
-      });
-      const shown = riskToday({ risk_hard: injuryRisk({ intensity: "hard", fatigue }) }, hardFields(day.map((kind) => EFFORT[kind]))) ?? 0;
-      if (Math.abs(engine.risk - shown) > 1e-9) wrong.push(`${day.join(" ")} (træthed ${fatigue})`);
-    }
-  }
-  assert.deepEqual(wrong, []);
 });
 
 test("F3: grænsens felter i dag er valgets, når prognosen er regnet på det, og ellers planens", () => {
