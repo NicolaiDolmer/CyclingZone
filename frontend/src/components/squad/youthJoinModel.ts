@@ -103,7 +103,7 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
       // Pladserne gives efter ventetid, så ingen sætning lover en bestemt plads.
       const why: Sentence = seat.waitingFor === "places" ? { key: "join.waiting.places", params: { count: seat.wait?.ahead ?? 0 } }
         : seat.waitingFor ? { key: `join.waiting.${seat.waitingFor}` }
-        : raceName && until ? { key: "join.waiting.race", params: { race: raceName, group, date: day(until, false) } }
+        : raceName && until && group ? { key: "join.waiting.race", params: { race: raceName, group, date: day(until, false) } }
         : { key: "join.waiting.notFree" };
       return { kind: "waiting", title: { key: "join.title.signedUp" }, action: "withdraw", text: [[why]] };
     }

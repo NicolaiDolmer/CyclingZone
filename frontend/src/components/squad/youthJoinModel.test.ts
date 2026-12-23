@@ -59,6 +59,7 @@ test("venter: hvad der ventes på, og det kan fortrydes", () => {
   const v = view({ status: "waiting", wait });
   assert.deepEqual([v?.kind, v?.action, v?.title], ["waiting", "withdraw", { key: "join.title.signedUp" }]);
   assert.deepEqual(v?.text, [[{ key: "join.waiting.race", params: { race: "Giro della Penisola", group: "B", date: "2027-01-05" } }]]);
+  assert.deepEqual(keys(view({ status: "waiting", wait, group: null })), [["join.waiting.notFree"]], "uden en gruppe nævnes ingen gruppe");
   assert.deepEqual(keys(view({ status: "waiting", wait: { ...wait, until: null } })), [["join.waiting.notFree"]]);
   assert.deepEqual(listedRaces(seat({ status: "waiting", wait })).map((r) => r.id), ["r1"], "kun det næste løb");
   assert.deepEqual(listedRaces(seat({ status: "waiting", wait: { ...wait, until: null } })), [], "uden en dato vides det ikke, hvilket løb holdet når");
