@@ -12,3 +12,4 @@ Ejeren åbnede dem 23/12. En rute med sin egen liste af hjælpefunktioner i prø
 
 En rute, der bliver åbnet, skal have sine beskeder rettet i samme PR: tre beskeder og en fejl
 sagde stadig, at handel var lukket. Søg efter reglens ord i alle fem sprog, før PR'en er færdig.
+Byg også serverens kopi igen (`scripts/build-backend-locales.mjs`), ellers sender den de gamle tekster.
