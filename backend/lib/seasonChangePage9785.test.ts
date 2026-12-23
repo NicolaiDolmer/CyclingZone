@@ -219,7 +219,7 @@ function world(over: Record<string, unknown[]> = {}) {
   };
 }
 const switchState = {
-  currentSeasonNumber: 6, riders: [cashRider("a"), cashRider("b")], retiringRiderIds: new Set(), waitingReleaseRiderIds: new Set(),
+  team: { id: "t", balance: 100 }, currentSeasonNumber: 6, riders: [cashRider("a"), cashRider("b")], retiringRiderIds: new Set(), waitingReleaseRiderIds: new Set(),
 };
 const settlement = { starting_balance: 100, steps: [step("emergency_loan", 300, 800), step("salary", -800, 0)] };
 // En fejl i holdets tal giver "todo: null" til spilleren. Her vælter den prøven, medmindre prøven selv vil se den.
@@ -279,15 +279,15 @@ test("en plads i en nedlagt gruppe er ingen plads", async () => {
   assert.deepEqual(page.visible && page.todo?.map((row) => row.key), ["contracts", "wages"]);
 });
 
-test("skiftet begynder først, når alle handler er leveret: køberen betaler lønnen og ikke sælgeren", async () => {
+test("skiftet begynder først, når alle handler er leveret: køberen betaler lønnen, og sælgeren har fået sine penge", async () => {
   const cash = (id: string, salary: number, over = {}) => cashRider(id, { salary, contract_end_season: 7, ...over });
   const team = { id: "t", division: 2, balance: 500, parked_at: "2026-12-01T10:00:00Z", debt_breach_streak: 0 };
   const loanConfigs = [{ loan_type: "emergency", origination_fee_pct: 0.1, debt_ceiling: 900_000 }];
   const parked = { ...switchState, team, loans: [], loanConfigs, boards: [], facilities: [], staff: [], stillRacingRiderIds: new Set(),
     activeContract: null, pendingContract: null, defaultContract: { contract: null }, standing: null };
-  const wages = async (own: object[], incoming: object[] = []) => {
+  const wages = async (own: object[], incoming: object[] = [], sales: object[] = []) => {
     const inDatabase = [youthRider("egen", { squad: "senior", salary: 400 }), ...incoming];
-    const page = await load(createFakeSupabase(world({ riders: inDatabase })), {
+    const page = await load(createFakeSupabase(world({ riders: inDatabase, sale_escrows: sales })), {
       loadSwitchState: async () => ({ ...parked, riders: own }), settle: buildSeasonSwitchSettlement,
     });
     return page.visible && page.todo?.find((row) => row.key === "wages");
@@ -297,16 +297,25 @@ test("skiftet begynder først, når alle handler er leveret: køberen betaler l�
   assert.equal(await wages([cash("egen", 400), sold]), undefined, "den solgte rytters løn er ikke sælgerens");
   assert.deepEqual(await wages([cash("egen", 400)], [bought]), { key: "wages", missing: 100, emergency_loan: true });
   assert.equal(await wages([cash("egen", 400)], [{ ...bought, contract_end_season: 6 }]), undefined, "udløber hans kontrakt, får han ingen løn");
+
+  const locked = { id: "e", payee_team_id: "t", payer_team_id: "andet", status: "held", amount: 60, rider_ids: ["solgt"], target_team_ids: ["andet"],
+    delivered_rider_ids: [], created_at: "2026-12-22T10:00:00Z" };
+  const missing = async (sales: object[]) => await wages([cash("egen", 600), sold], [], sales);
+  assert.deepEqual(await missing([locked]), { key: "wages", missing: 40, emergency_loan: true }, "de låste penge er på saldoen, når lønnen trækkes");
+  assert.equal(await missing([{ ...locked, amount: 100 }]), undefined);
+  for (const other of [{ status: "released" }, { payee_team_id: "andet", payer_team_id: "t" }]) {
+    assert.deepEqual(await missing([{ ...locked, ...other }]), { key: "wages", missing: 100, emergency_loan: true }, JSON.stringify(other));
+  }
 });
 
-test("et hold, skiftet springer over, har ingen linjer, og en testkontos kontrakter udløber ikke", async () => {
+test("et hold, skiftet springer over, har ingen linjer", async () => {
   const todoFor = async (over: object) => {
     const page = await load(createFakeSupabase(world({ teams: [{ ...(world().teams[0] as object), ...over }] })));
     return page.visible && page.todo?.map((row) => row.key);
   };
   assert.deepEqual(await todoFor({}), ["contracts", "youth_riders", "wages"]);
   assert.deepEqual(await todoFor({ is_frozen: true }), []);
-  assert.deepEqual(await todoFor({ is_test_account: true }), ["wages"]);
+  assert.deepEqual(await todoFor({ is_test_account: true }), []);
 });
 
 test("fejler holdets tal, står rækkefølgen der stadig, og fejlen meldes", async () => {
@@ -316,6 +325,16 @@ test("fejler holdets tal, står rækkefølgen der stadig, og fejlen meldes", asy
   });
   assert.equal(page.visible && page.todo, null);
   assert.equal(page.visible && page.timeline.midnight_training, true);
+  assert.equal(errors.length, 1);
+});
+
+test("kendes saldoen ikke, gættes der ikke på lønnen", async () => {
+  const errors: unknown[] = [];
+  const page = await load(createFakeSupabase(world()), {
+    loadSwitchState: async () => ({ ...switchState, team: { id: "t", balance: null } }), reportError: (error: unknown) => errors.push(error),
+    settle: ({ team }: { team: { balance: number | null } }) => ({ ...settlement, starting_balance: team.balance }),
+  });
+  assert.equal(page.visible && page.todo, null);
   assert.equal(errors.length, 1);
 });
 
