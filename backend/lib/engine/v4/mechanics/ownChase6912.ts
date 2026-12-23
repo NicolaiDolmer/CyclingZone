@@ -75,6 +75,7 @@ export function chasingTeams6912(input: {
 /** Ét stykke af etapen for dagens forreste udbrud. */
 export function ownChase6912(input: {
   groups: RaceGroup[];
+  /** Dagens forreste udbrud (frontBreakaway6912). */
   breakaway: RaceGroup;
   /** Hold hvis manager har valgt Jag, og som ikke selv har en rytter i udbruddet. */
   teamIds: ReadonlySet<string>;
@@ -107,9 +108,9 @@ export function ownChase6912(input: {
   const { groups, segment } = input;
   const none: OwnChaseResult6912 = { groups, work: null, teamIds: [], closed: 0 };
   if (input.teamIds.size + input.selfTeamIds.length === 0) return none;
-  if (input.descentFinish || input.breakaway.origin !== "breakaway" || segment.to_km > input.footKm + KM_EPSILON) return none;
+  if (input.descentFinish || segment.to_km > input.footKm + KM_EPSILON) return none;
   const front = groups.find((g) => g.id === input.breakaway.id);
-  if (!front || groups.some((g) => g.kind === "breakaway" && g.gap_seconds < front.gap_seconds)) return none;
+  if (!front) return none;
   const ref = favouriteGroup6912(groups, input.favourites());
   if (!ref) return none;
   const startKm = Math.max(segment.from_km, input.formationKm);

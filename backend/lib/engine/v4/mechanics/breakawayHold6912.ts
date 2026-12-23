@@ -394,12 +394,23 @@ export function gapToRiders6912(standings: ReadonlyArray<readonly RaceGroup[] | 
 }
 
 /**
+ * Dagens udbrud, naar det koerer forrest, ellers null. Er det delt, er det den forreste del. Afgoeres én gang pr.
+ * stykke, hvor stykket begynder: delene kan bytte plads, mens de regnes igennem, og et hold maa kun jage og betale
+ * for én af dem.
+ */
+export function frontBreakaway6912(groups: readonly RaceGroup[]): RaceGroup | null {
+  const front = groups.filter((g) => g.kind === "breakaway").sort((a, b) => a.gap_seconds - b.gap_seconds || compareIds(a.id, b.id))[0];
+  return front?.origin === "breakaway" ? front : null;
+}
+
+/**
  * Ét stykke af etapen for dagens forreste udbrud. `grownSeconds` er det lad-gaa-fasen lagde til i
  * stykket: holdet i front stopper foerst den vaekst og lukker saa mod maalet, aldrig under det.
  * Uden et hold sker intet: ingen afstand holdes uden ryttere, der betaler for det.
  */
 export function holdDistance6912(input: {
   groups: RaceGroup[];
+  /** Dagens forreste udbrud (frontBreakaway6912). */
   breakaway: RaceGroup;
   harmless: boolean;
   /** Hvor udbruddet blev dannet (kun relevant i dannelsens eget stykke): en haendelse staar aldrig foer det. */
@@ -424,9 +435,9 @@ export function holdDistance6912(input: {
 }, t: Tuning = BREAKAWAY_HOLD_6912_TUNING): HoldResult6912 {
   const { groups, segment } = input;
   const unchanged: HoldResult6912 = { groups, state: input.state, events: [], work: null };
-  if (!input.harmless || input.descentFinish || input.breakaway.origin !== "breakaway") return unchanged;
+  if (!input.harmless || input.descentFinish) return unchanged;
   const front = groups.find((g) => g.id === input.breakaway.id);
-  if (!front || groups.some((g) => g.kind === "breakaway" && g.gap_seconds < front.gap_seconds)) return unchanged;
+  if (!front) return unchanged;
   const favourites = input.favourites();
   const ref = favouriteGroup6912(groups, favourites, t);
   if (!ref) return unchanged;

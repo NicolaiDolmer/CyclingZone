@@ -11,6 +11,7 @@ import {
   closeHold6912,
   favouriteGroup6912,
   favourites6912,
+  frontBreakaway6912,
   gapToRiders6912,
   holdDistance6912,
   holdTuning6912,
@@ -68,6 +69,24 @@ test("#6912: kun med kontakten, kun s5_profiles_v3 og kun paa bjerg", () => {
     assert.deepEqual(breakawayHold6912For(input(over)), {}, JSON.stringify(over));
   }
   for (const profile_type of ["flat", "rolling", "hilly", "medium_mountain", "itt"]) assert.deepEqual(breakawayHold6912For(input({ route: { profile_type } })), {}, profile_type);
+});
+
+test("#6912 forrest: dagens udbrud, naar intet andet ligger foran, og er det delt, den forreste del", () => {
+  const field = group("peloton-0", "peloton", PELOTON, 600), day = group("breakaway-0", "breakaway", ["D1"], 5), part = group("breakaway-9", "breakaway", ["E1"], 0);
+  const attack = { ...group("breakaway-7", "breakaway", ["A2"], -30), origin: "descent_attack" } as unknown as RaceGroup;
+  const front = (...groups: RaceGroup[]) => frontBreakaway6912(groups)?.id;
+  assert.equal(front(field, day), "breakaway-0");
+  assert.equal(front(field, day, part), "breakaway-9");
+  assert.equal(front(field, { ...day, gap_seconds: 0 }, part), "breakaway-0", "lige langt fremme: kun den ene, i fast raekkefoelge");
+  assert.equal(front(field, day, part, attack), undefined, "et senere angreb ligger foran");
+  assert.equal(front(field), undefined);
+});
+
+test("#6912 delt udbrud: holdet holder afstanden til den forreste del, og kun én gang i stykket", () => {
+  const whole = stretch6912({ gap: 900 }), split = stretch6912({ gap: 900, split: 10 });
+  assert.equal(split.events.filter((e) => e.type === "breakaway_hold_6912").length, 1);
+  assert.equal(split.gap, whole.gap);
+  for (const id of whole.field) assert.equal(split.paid(id), whole.paid(id), id);
 });
 
 test("#6912: i et endagsloeb vurderer holdene ikke selv jagten, den er som foer (ejer 27/10: ingen forvaerring)", () => {

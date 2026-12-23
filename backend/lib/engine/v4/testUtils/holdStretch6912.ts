@@ -18,6 +18,8 @@ export type Stretch6912Options = {
   /** Udbruddets forspring til feltet, naar stykket begynder. */
   gap?: number;
   from?: number;
+  /** Udbruddet er delt: de to sidste mand ligger saa mange sekunder efter de to forreste. */
+  split?: number;
   /** Ryttere i en gruppe to minutter bag feltet. */
   late?: string[];
   /** Klassementet: sekunder efter foereren. Udeladt = kaptajnerne taet foran, alle andre 40 minutter efter. */
@@ -33,9 +35,10 @@ export type Stretch6912Options = {
   parts?: Partial<HoldParts6912>;
 };
 
-export function stretch6912({ gap = 300, from = 60, late = [], deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, oneDay = false, parts = {} }: Stretch6912Options = {}) {
+export function stretch6912({ gap = 300, from = 60, split, late = [], deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, oneDay = false, parts = {} }: Stretch6912Options = {}) {
   const groups = [
-    { id: "breakaway-0", kind: "breakaway", origin: "breakaway", rider_ids: BREAKERS, gap_seconds: 0, cohesion: 1 },
+    { id: "breakaway-0", kind: "breakaway", origin: "breakaway", rider_ids: split === undefined ? BREAKERS : BREAKERS.slice(0, 2), gap_seconds: 0, cohesion: 1 },
+    ...(split === undefined ? [] : [{ id: "breakaway-9", kind: "breakaway", origin: "breakaway", rider_ids: BREAKERS.slice(2), gap_seconds: split, cohesion: 1 }]),
     { id: "peloton-0", kind: "peloton", rider_ids: FIELD.filter((id) => !late.includes(id)), gap_seconds: gap, cohesion: 1 },
     ...(late.length > 0 ? [{ id: "late-0", kind: "chase", rider_ids: late, gap_seconds: gap + 120, cohesion: 1 }] : []),
   ] as unknown as RaceGroup[];

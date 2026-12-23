@@ -138,12 +138,7 @@ test("#6912 Jag: jagten slutter, naar den sidste stigning begynder", () => {
   assert.equal(gapOf(segment(FOOT, FOOT + 5)), 600);
 });
 
-test("#6912 Jag: kun dagens udbrud, kun naar det ligger forrest, og aldrig paa nedkoerslen mod maal", () => {
-  const attack = group("breakaway-0", "breakaway", BREAK, 0, "descent_attack");
-  const ahead = group("breakaway-9", "breakaway", ["E1"], -30);
-  const behind = [group("peloton-0", "peloton", PELOTON, 600)];
-  assert.equal(chase(600, { breakaway: attack, groups: [attack, ...behind] }).work, null);
-  assert.equal(chase(600, { behind: [ahead, ...behind] }).work, null);
+test("#6912 Jag: aldrig paa nedkoerslen mod maal", () => {
   assert.equal(chase(600, { descentFinish: true }).work, null);
 });
 
@@ -269,6 +264,16 @@ test("#6912 naar ét hold jager, og et andet holder afstanden, taber ryttere bag
   for (const gap of [500, 900, 1100, 1400]) for (const jag of [[], ["A"], ["A", "B"]]) {
     const r = stretch({ gap, jag, late: ["C4", "C5"] });
     assert.ok(Math.abs(r.behind! - 120 - Math.max(0, gap - r.gap)) < 1e-6, `${gap} sekunder foran, ${jag.length} hold paa Jag: ${r.behind} bagved, forspring ${r.gap}`);
+  }
+});
+
+test("#6912 delt udbrud: koerer den ene del forbi den anden undervejs, jager holdet stadig kun én gang i stykket", () => {
+  const closed = (o: Stretch6912Options) => stretch({ ...o, jag: ["A"], ownChase: false }).gap - stretch({ ...o, jag: ["A"] }).gap;
+  for (const from of [12, 30, 60, 100]) for (const gap of [300, 500]) {
+    const inOrder = closed({ from, gap, split: 10 });
+    // E1 truer klassementet, saa hans gruppe faar ikke mere plads, og den anden del koerer forbi den.
+    const passed = closed({ from, gap, split: 10, deficits: { E1: 100 } });
+    assert.ok(passed <= inOrder + 0.01, `fra ${from} km, ${gap} sekunder foran: hentede ${passed.toFixed(1)}, og ${inOrder.toFixed(1)}, naar delene ikke bytter plads`);
   }
 });
 
