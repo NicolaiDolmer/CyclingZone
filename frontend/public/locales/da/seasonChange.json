@@ -11,6 +11,8 @@
     "u23TrainOnly": "U23-holdet står på Kun træning og mister pladsen i løbene",
     "wages": "Du mangler cirka {amount} til løn",
     "wagesLoan": "Du mangler cirka {amount} til løn og får et nødlån",
+    "wagesBids": "Med dine bud mangler du cirka {amount} til løn",
+    "wagesBidsLoan": "Med dine bud mangler du cirka {amount} til løn og får et nødlån",
     "errorTitle": "Kunne ikke hente dit holds tal"
   },
   "steps": {

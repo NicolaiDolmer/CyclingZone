@@ -12,6 +12,11 @@ export const PAGE_AUCTIONS_ON: SeasonChangeSample = {
   todo: PAGE_TODAY.todo!.map((item) => (item.key === "wages" ? { ...item, emergency_loan: false } : item)),
   timeline: { ...PAGE_TODAY.timeline, auctions_continue: true },
 };
+/** Holdet fører auktioner, og buddene er regnet med. */
+export const PAGE_WITH_BIDS: SeasonChangeSample = {
+  ...PAGE_TODAY,
+  todo: PAGE_TODAY.todo!.map((item) => (item.key === "wages" ? { ...item, with_bids: true } : item)),
+};
 export const PAGE_NOTHING_TO_DO: SeasonChangeSample = { ...PAGE_TODAY, todo: [] };
 export const PAGE_TRAIN_ONLY: SeasonChangeSample = {
   ...PAGE_TODAY,

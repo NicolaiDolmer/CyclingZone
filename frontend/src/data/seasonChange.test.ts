@@ -36,7 +36,7 @@ test("#9785 side: holdets linjer og rækkefølgen læses", () => {
     { key: "contracts", count: 4 },
     { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
     { key: "youth_train_only", squad: "u23" },
-    { key: "wages", missing: 293_411, emergency_loan: true },
+    { key: "wages", missing: 293_411, emergency_loan: true, with_bids: true },
   ];
   const page = parseSeasonChangePage({ ...STATUS, todo, timeline: TIMELINE });
   assert.deepEqual(page?.todo, todo);

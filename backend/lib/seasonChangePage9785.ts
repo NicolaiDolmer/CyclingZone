@@ -8,6 +8,7 @@ import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
 import { isHumanTeam } from "./humanTeamFilter.js";
 import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { loadLockedSalesForTeam } from "./saleEscrowView6181.js";
+import { leadingBids, seasonChangeMoney } from "./seasonChangeMoney8875.ts";
 import { readPlannedCutoverAt } from "./seasonCutoverStart9435.js";
 import { isSeasonEndDivisionMovementSkipped } from "./seasonEndMovementFlag.js";
 import { isSeasonFatigueResetEnabled } from "./seasonFatigueReset.js";
@@ -39,7 +40,7 @@ export type SeasonChangeTodo =
   | { key: "contracts"; count: number }
   | { key: "youth_riders"; squad: YouthSquad; riders: number; needed: number }
   | { key: "youth_train_only"; squad: YouthSquad }
-  | { key: "wages"; missing: number; emergency_loan: boolean };
+  | { key: "wages"; missing: number; emergency_loan: boolean; with_bids: boolean };
 
 export interface SeasonChangeTimeline {
   train_now: boolean;
@@ -108,22 +109,15 @@ export function youthTodo(state: YouthSeasonState, teamId: string): SeasonChange
   ]);
 }
 
-interface Settlement {
-  starting_balance: number | null;
-  steps: ReadonlyArray<{ key: string; amount: number | null; balance_after: number }>;
-}
-
 /**
- * Det, der mangler, når lønnen er betalt: nødlånet plus det, balancen ender under nul. Null = holdet kan betale.
- * Kaster, når regnestykket ikke kendes, så et gæt aldrig når en spiller.
+ * Det, der mangler til lønnen. Null = holdet kan betale. Kaster, når tallene ikke kendes, så et gæt aldrig når en spiller.
+ * Buddene er allerede trukket fra saldoen (afterDeliveries), så nødlånet er regnet med dem.
  */
-export function wageGap({ starting_balance, steps }: Settlement): { missing: number; emergency_loan: boolean } | null {
-  const salary = steps.find((s) => s.key === "salary");
-  if (starting_balance === null || !salary) throw new Error("#9785: holdets tal ved skiftet kendes ikke");
-  if (!salary.amount) return null; // ingen løn at betale, så en balance under nul er en anden sag
-  const loan = steps.find((s) => s.key === "emergency_loan")?.amount ?? 0;
-  const missing = loan + Math.max(0, -salary.balance_after);
-  return missing > 0 ? { missing, emergency_loan: loan > 0 } : null;
+export function wageLine(settlement: ReturnType<typeof buildSeasonSwitchSettlement>, bids: number): Extract<SeasonChangeTodo, { key: "wages" }> | null {
+  const { wages, missing } = seasonChangeMoney(settlement, 0);
+  if (wages === 0 || missing === 0) return null; // uden løn at betale er en balance under nul en anden sag
+  const loan = settlement.steps.some((step) => step.key === "emergency_loan" && step.amount);
+  return { key: "wages", missing, emergency_loan: loan, with_bids: bids > 0 };
 }
 
 type FirstStages = Record<"senior" | YouthSquad, string | null>;
@@ -248,36 +242,37 @@ async function loadTeamYouthState(supabase: SupabaseClient, { teamId, from, to, 
 
 /**
  * Skiftet begynder først, når alle handler er leveret (listSeasonCutoverBlockers): den solgte rytter er væk, hans låste
- * penge er udbetalt, og den købte er på holdet.
+ * penge er udbetalt, og den købte er på holdet. `bids` er det, holdet betaler, hvis det vinder de auktioner, det fører.
  */
-export function afterDeliveries({ team, riders, ...rest }: SeasonSwitchState, bought: RiderRow[], lockedSales: number): SeasonSwitchState {
+export function afterDeliveries({ team, riders, ...rest }: SeasonSwitchState, bought: RiderRow[], lockedSales: number, bids: number): SeasonSwitchState {
   return {
     ...rest,
-    team: { ...team, balance: team.balance == null ? null : Number(team.balance) + lockedSales },
+    team: { ...team, balance: team.balance == null ? null : Number(team.balance) + lockedSales - bids },
     riders: [...riders.filter((r) => !r.pending_team_id), ...bought.map((r) => ({ ...r, pending_team_id: null }))],
   };
 }
 
 type Deps = {
   loadSwitchState?: typeof loadSeasonSwitchState;
-  settle?: (state: SeasonSwitchState) => Settlement;
+  settle?: typeof buildSeasonSwitchSettlement;
 };
 
 async function loadTodo({ supabase, teamId, from, to, now, loadSwitchState = loadSeasonSwitchState, settle = buildSeasonSwitchSettlement }: Deps & {
   supabase: SupabaseClient; teamId: string; from: number; to: number; now: Date;
 }): Promise<SeasonChangeTodo[]> {
-  const [state, youth, lockedSales] = await Promise.all([
+  const [state, youth, lockedSales, bids] = await Promise.all([
     loadSwitchState({ supabase, teamId }), loadTeamYouthState(supabase, { teamId, from, to, now }), loadLockedSalesForTeam(supabase, teamId, { now }),
+    leadingBids(supabase, teamId),
   ]);
   if (!state || state.currentSeasonNumber !== from) throw new Error(`#9785: holdets sæson er ikke ${from}`);
   if (!isHumanTeam(youth.teams[0])) return []; // et frosset hold og en testkonto har ikke noget at nå
   const contracts = contractsEnding(state);
   const bought = youth.riders.filter((r) => r.pending_team_id === teamId);
-  const gap = wageGap(settle(afterDeliveries(state, bought, lockedSales.total)));
+  const wages = wageLine(settle(afterDeliveries(state, bought, lockedSales.total, bids)), bids);
   return [
     ...(contracts > 0 ? [{ key: "contracts" as const, count: contracts }] : []),
     ...youthTodo({ ...youth, leavingIds: state.waitingReleaseRiderIds as Set<string> }, teamId),
-    ...(gap ? [{ key: "wages" as const, ...gap }] : []),
+    ...(wages ? [wages] : []),
   ];
 }
 

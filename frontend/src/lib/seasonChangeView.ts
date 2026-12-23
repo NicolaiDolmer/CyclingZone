@@ -134,7 +134,7 @@ export function todoRows(todo: SeasonChangeTodo[]): TodoRow[] {
       case "youth_train_only":
         return { id: `${item.key}-${item.squad}`, text: { key: `todo.${item.squad}TrainOnly` }, ...SQUAD_PAGE[item.squad], danger: false };
       case "wages":
-        return { id: item.key, text: { key: item.emergency_loan ? "todo.wagesLoan" : "todo.wages" }, amount: roundUp(item.missing), to: "/finance", link: "common:nav.item.finance", danger: true };
+        return { id: item.key, text: { key: `todo.wages${item.with_bids ? "Bids" : ""}${item.emergency_loan ? "Loan" : ""}` }, amount: roundUp(item.missing), to: "/finance", link: "common:nav.item.finance", danger: true };
     }
   });
 }

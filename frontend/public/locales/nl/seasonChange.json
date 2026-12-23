@@ -11,6 +11,8 @@
     "u23TrainOnly": "Het U23-team staat op Alleen trainen en verliest zijn plek in de koersen",
     "wages": "Je komt ongeveer {amount} tekort voor de lonen",
     "wagesLoan": "Je komt ongeveer {amount} tekort voor de lonen en krijgt een noodlening",
+    "wagesBids": "Met je biedingen kom je ongeveer {amount} tekort voor de lonen",
+    "wagesBidsLoan": "Met je biedingen kom je ongeveer {amount} tekort voor de lonen en krijg je een noodlening",
     "errorTitle": "De cijfers van je team laden is niet gelukt"
   },
   "steps": {

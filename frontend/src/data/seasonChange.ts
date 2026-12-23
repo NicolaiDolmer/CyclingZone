@@ -14,7 +14,7 @@ export type SeasonChangeTodo =
   | { key: "contracts"; count: number }
   | { key: "youth_riders"; squad: YouthSquad; riders: number; needed: number }
   | { key: "youth_train_only"; squad: YouthSquad }
-  | { key: "wages"; missing: number; emergency_loan: boolean };
+  | { key: "wages"; missing: number; emergency_loan: boolean; with_bids: boolean };
 export interface SeasonChangeTimeline {
   train_now: boolean;
   divisions: boolean;
@@ -63,7 +63,7 @@ function parseTodo(source: DataRecord): SeasonChangeTodo | null {
     case "contracts": return { key: "contracts", count: count(source, "count") };
     case "youth_riders": return { key: "youth_riders", squad: squad(source), riders: count(source, "riders"), needed: count(source, "needed") };
     case "youth_train_only": return { key: "youth_train_only", squad: squad(source) };
-    case "wages": return { key: "wages", missing: count(source, "missing"), emergency_loan: flag(source, "emergency_loan") };
+    case "wages": return { key: "wages", missing: count(source, "missing"), emergency_loan: flag(source, "emergency_loan"), with_bids: flag(source, "with_bids") };
     // En nyere server kan have en linje, denne udgave ikke kender.
     default: return null;
   }

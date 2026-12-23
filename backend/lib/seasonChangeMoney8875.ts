@@ -42,14 +42,16 @@ function isOverDebtLimit({ team, loans }: SeasonSwitchState): boolean {
   return limit !== null && loans.reduce((sum, loan) => sum + Number(loan.amount_remaining), 0) > limit;
 }
 
+/** What the team pays if it wins every auction it leads right now. */
+export async function leadingBids(supabase: Db, teamId: string): Promise<number> {
+  const leading = await readAll<{ current_price: number }>(() => supabase.from("auctions").select("id, current_price")
+    .in("status", ["active", "extended"]).eq("current_bidder_id", teamId));
+  return leading.reduce((sum, row) => sum + Number(row.current_price), 0);
+}
+
 /** One team's numbers, if the season changed right now. null = no such team. */
 export async function readSeasonChangeMoney(supabase: Db, teamId: string): Promise<(SeasonChangeMoney & { overDebtLimit: boolean }) | null> {
-  const [state, leading] = await Promise.all([
-    loadSeasonSwitchState({ supabase, teamId }),
-    readAll<{ current_price: number }>(() => supabase.from("auctions").select("id, current_price")
-      .in("status", ["active", "extended"]).eq("current_bidder_id", teamId)),
-  ]);
+  const [state, bids] = await Promise.all([loadSeasonSwitchState({ supabase, teamId }), leadingBids(supabase, teamId)]);
   if (!state) return null;
-  const bids = leading.reduce((sum, row) => sum + Number(row.current_price), 0);
   return { ...seasonChangeMoney(buildSeasonSwitchSettlement(state), bids), overDebtLimit: isOverDebtLimit(state) };
 }

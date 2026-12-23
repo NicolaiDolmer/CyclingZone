@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 import {
-  installSeasonChange, PAGE_AUCTIONS_ON, PAGE_NO_CALENDAR, PAGE_NOTHING_TO_DO, PAGE_TODAY, PAGE_TRAIN_ONLY,
+  installSeasonChange, PAGE_AUCTIONS_ON, PAGE_NO_CALENDAR, PAGE_NOTHING_TO_DO, PAGE_TODAY, PAGE_TRAIN_ONLY, PAGE_WITH_BIDS,
 } from "./9785-season-change-data.ts";
 
 const BASE = process.argv[2] || "http://127.0.0.1:5944";
@@ -22,6 +22,7 @@ type Scene = { path: string; wait: string; options: Parameters<typeof installSea
 const SCENES: Record<string, Scene> = {
   "side-i-dag": { path: PAGE, wait: steps, options: { answer: PAGE_TODAY }, full: true },
   "side-auktioner-til": { path: PAGE, wait: steps, options: { answer: PAGE_AUCTIONS_ON }, full: true },
+  "side-med-bud": { path: PAGE, wait: steps, options: { answer: PAGE_WITH_BIDS }, full: true, themes: ["light"] },
   "side-intet-at-naa": { path: PAGE, wait: steps, options: { answer: PAGE_NOTHING_TO_DO }, full: true },
   "side-kun-traening": { path: PAGE, wait: steps, options: { answer: PAGE_TRAIN_ONLY }, full: true },
   "side-uden-kalender": { path: PAGE, wait: steps, options: { answer: PAGE_NO_CALENDAR }, full: true, themes: ["light"] },

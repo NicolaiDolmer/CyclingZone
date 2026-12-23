@@ -92,7 +92,7 @@ test("#9785 holdets linjer fører til siden, hvor det kan ordnes", () => {
   const rows = todoRows([
     { key: "contracts", count: 4 }, { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
     { key: "youth_riders", squad: "u23", riders: 5, needed: 6 }, { key: "youth_train_only", squad: "junior" },
-    { key: "youth_train_only", squad: "u23" }, { key: "wages", missing: 293_411, emergency_loan: false },
+    { key: "youth_train_only", squad: "u23" }, { key: "wages", missing: 293_411, emergency_loan: false, with_bids: false },
   ]);
   assert.deepEqual(rows.map((row) => [row.text.key, row.to, row.link, row.danger]), [
     ["todo.contracts", "/team?tab=contracts", "team:tabs.contracts", false],
@@ -107,13 +107,18 @@ test("#9785 holdets linjer fører til siden, hvor det kan ordnes", () => {
 });
 
 test("#9785 manglende løn rundes op, så ingen tror, at mindre er nok", () => {
-  const amount = (missing: number) => todoRows([{ key: "wages", missing, emergency_loan: true }])[0].amount;
+  const amount = (missing: number) => todoRows([{ key: "wages", missing, emergency_loan: true, with_bids: false }])[0].amount;
   assert.equal(amount(293_411), 300_000);
   assert.equal(amount(300_000), 300_000);
   assert.equal(amount(100_001), 110_000);
   assert.equal(amount(42_300), 43_000);
   assert.equal(amount(12), 1_000);
-  assert.equal(todoRows([{ key: "wages", missing: 12, emergency_loan: true }])[0].text.key, "todo.wagesLoan");
+});
+
+test("#9785 lønlinjen siger, når buddene er regnet med, og når holdet får et nødlån", () => {
+  const key = (emergency_loan: boolean, with_bids: boolean) => todoRows([{ key: "wages", missing: 12, emergency_loan, with_bids }])[0].text.key;
+  assert.deepEqual([key(false, false), key(true, false), key(false, true), key(true, true)],
+    ["todo.wages", "todo.wagesLoan", "todo.wagesBids", "todo.wagesBidsLoan"]);
 });
 
 test("#9785 hver tekst findes på alle fem sprog med de samme værdier", () => {
@@ -121,7 +126,7 @@ test("#9785 hver tekst findes på alle fem sprog med de samme værdier", () => {
     ...timelineRows(page({ form_target: 50 }, NOTHING), false), ...timelineRows(page({ fatigue_reset: true, youth_groups_ready: false, race_free_day: "2026-12-27" }, NOTHING), false)];
   const todos = todoRows([{ key: "contracts", count: 2 }, ...(["junior", "u23"] as const).flatMap((squad) => [
     { key: "youth_riders" as const, squad, riders: 3, needed: 6 }, { key: "youth_train_only" as const, squad }]),
-    { key: "wages", missing: 1, emergency_loan: true }, { key: "wages", missing: 1, emergency_loan: false }]);
+    ...[true, false].flatMap((emergency_loan) => [true, false].map((with_bids) => ({ key: "wages" as const, missing: 1, emergency_loan, with_bids })))]);
   const own = [...rows.flatMap((row) => [row.text, ...row.bullets]), ...rows.map((row) => whenText(row.when, "en")).filter((w) => w.key),
     ...todos.map((row) => row.text), deadlineTitle(CHANGE, 0, "en"), deadlineTitle(CHANGE, at(CHANGE), "en")] as { key: string; params?: Record<string, string> }[];
   const lines = [changeLine(page(), 0, "en"), changeLine(page(), at("2026-12-26T08:00:00Z"), "en"), changeLine(page(), at(CHANGE), "en")];
