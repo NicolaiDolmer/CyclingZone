@@ -35,15 +35,21 @@ const prepare = [
   ...calendar(4), node('O05', 'settle', [], HOUR), snapshot(6, 'base'),
 ];
 
+// The riders are aged one by one before the fatigue reset is recorded. The step season_start is only the last second.
+const AGING = 'middle:fatigue';
+const middleOfAging = (n, part) => node(check('V', n), 'aging', [`--part=${part}`], HOUR / 2, goOn);
+
 /** Stopped the hard way, tried again at once, and once more when the dead worker's claim has run out. */
 const stopped = (n, stop) => [
   ...freshAt(n, OPENING, 'base', goOn),
   node(check('L', n), 'cutover', ['--expect=stopped', `--kill=${stop}`], 2 * HOUR, { exit: 137, ...goOn }),
+  ...(stop === AGING ? [middleOfAging(n, 'middle')] : []),
   ...(/:(opened|finalization)$/.test(stop) ? [] : [node(check('U', n), 'cutover', ['--expect=busy'], HOUR / 2, goOn)]),
-  wait(n, 31, goOn), cutover(n, 'resumed', [], goOn), controls(n, [], goOn), digest(n, 'compare', 'whole', 'season', goOn),
+  wait(n, 31, goOn), cutover(n, 'resumed', [], goOn), ...(stop === AGING ? [middleOfAging(n, 'more')] : []),
+  controls(n, [], goOn), digest(n, 'compare', 'whole', 'season', goOn),
 ];
 const STOPS = ['phase:standings', 'phase:movement', 'phase:season_end', 'phase:season_start', 'phase:opened', 'phase:fatigue', 'phase:injury', 'phase:form',
-  'phase:sponsor_objectives', 'middle:season_end', 'middle:season_start', 'middle:movement'];
+  'phase:sponsor_objectives', 'middle:season_end', AGING, 'middle:movement'];
 
 export const scenarios = {
   prepare,
@@ -84,7 +90,11 @@ export const scenarios = {
     ],
     G11: [
       flip(10, 'gradual_aging_8531', 'off'), clock(10, OPENING), cutover(10), controls(10, [], goOn), node('V11', 'aging', ['--part=off'], HOUR / 2),
-      ...freshAt(12, OPENING), flip(12, 'gradual_aging_8531', 'on'), cutover(12), controls(12, [], goOn), node('V13', 'aging', ['--part=on'], HOUR / 2),
+      ...freshAt(12, OPENING), flip(12, 'gradual_aging_8531', 'on'), cutover(12), controls(12, [], goOn), node('V13', 'aging', ['--part=on'], HOUR / 2, goOn), digest(13, 'save', 'aged'),
+      // Stopped while the riders are being aged, with the switch on: the rest must be aged once, and end as in the whole run.
+      ...freshAt(14, OPENING), flip(14, 'gradual_aging_8531', 'on'), node('L14', 'cutover', ['--expect=stopped', `--kill=${AGING}`], 2 * HOUR, { exit: 137 }),
+      middleOfAging(15, 'middle'), wait(16, 31), cutover(16, 'resumed'), middleOfAging(16, 'more'), controls(16, [], goOn),
+      aged(17), digest(17, 'compare', 'aged'),
     ],
     // Auctions open across the cutover: switched off it waits for them; switched on it runs once whole, and once
     // stopped half-way with a try at bidding and settling before it goes on. Both must end the same.

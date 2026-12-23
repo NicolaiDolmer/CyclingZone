@@ -2,12 +2,15 @@
 //   --part=off  after a cutover with the switch off: no plan, and the whole fall is remembered
 //   --part=on   after a cutover with the switch on: the same fall is planned and has not happened yet
 //   --part=plan the same for another scenario (G12), which has no run with the switch off to compare with
+//   --part=middle  after a stop: some riders are aged. --part=more after the resumption: more are, so the stop was in the middle.
+//               Neither looks at the plans, so G6B can use them with the switch off
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argument, openDatabase, result, run, S7 } from './lib.mjs';
 
 const ABILITIES = ['climbing', 'time_trial', 'flat', 'tempo', 'sprint', 'acceleration', 'punch', 'endurance', 'recovery', 'durability', 'descending',
   'cobblestone', 'positioning', 'aggression', 'tactics'];
 const FILE = '/out/aging-off.json';
+const MIDDLE = '/out/aging-middle.json';
 
 /** rider:ability -> points lost in this cutover (a gain is negative). */
 async function losses(db) {
@@ -26,6 +29,14 @@ await run(async () => {
     // Without any fall at all the comparison below would prove nothing.
     result('I11', Object.values(lost).some((points) => points > 0) ? 0 : 1);
     writeFileSync(FILE, JSON.stringify(lost));
+    return;
+  }
+  if (['middle', 'more'].includes(argument('part'))) {
+    // A stop before or after the aging would prove nothing about the middle of it.
+    const agedRiders = await db.count(`SELECT count(*) FROM rider_development_log WHERE season_id = '${S7}'`);
+    const before = argument('part') === 'more' ? JSON.parse(readFileSync(MIDDLE, 'utf8')) : 0;
+    result('I11', agedRiders > before ? 0 : 1);
+    writeFileSync(MIDDLE, JSON.stringify(agedRiders));
     return;
   }
   if (!planTable) throw new Error('#8531 is not in the code under test');

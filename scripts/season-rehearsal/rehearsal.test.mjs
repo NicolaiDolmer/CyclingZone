@@ -204,6 +204,15 @@ test('the scenarios are what make-scenarios.mjs writes, and only start scripts t
   for (const step of Object.values(PLAN.cases).flat()) assert.equal((step.args ?? []).some((arg) => arg.startsWith('--kill=')), step.exit === 137);
 });
 
+test('G6B and G11 stop in the middle of the aging, and prove that they did', () => {
+  for (const name of ['G6B', 'G11']) {
+    const steps = PLAN.cases[name].map((step) => (step.args ?? []).join(' '));
+    const [stop, middle, more] = [/--kill=middle:fatigue/, /^--part=middle$/, /^--part=more$/].map((wanted) => steps.findIndex((step) => wanted.test(step)));
+    assert.ok(stop > 0 && middle > stop && more > middle, name);
+    assert.ok(steps.slice(middle, more).some((step) => step.includes('--expect=resumed')), name);
+  }
+});
+
 test('every control has a public number, and the planted breaches belong to controls', () => {
   for (const check of Object.keys(CONTROLS)) assert.ok(isValidResult({ check, verdict: 'pass', violations: 0, seconds: 0 }), check);
   for (const check of Object.keys(PLANTS)) assert.ok(Object.hasOwn(CONTROLS, check), check);
