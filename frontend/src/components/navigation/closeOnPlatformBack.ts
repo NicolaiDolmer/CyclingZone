@@ -3,8 +3,10 @@
 // Internet). Historikken røres ikke. Andre browsere går en side tilbage som før;
 // luk-knappen, Escape og et tryk på laget virker altid.
 //
-// Menuen har sin egen vagt i stedet for kittets (ui/overlay/Dialog.tsx), fordi intet
-// andet vindue kan åbne oven på den: et menupunkt lukker den, før det åbner noget.
+// Menuen har sin egen vagt i stedet for kittets (ui/overlay/Dialog.tsx): et menupunkt
+// lukker den, før det åbner noget. Åbner et vindue alligevel af sig selv imens (hentet
+// sent på en langsom forbindelse), lukker tilbage ét lag ad gangen
+// (tests/e2e/9465-back-one-layer.spec.ts).
 import { useEffect, useRef } from "react";
 
 interface CloseWatcherLike {
