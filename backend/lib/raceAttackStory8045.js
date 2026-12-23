@@ -95,6 +95,15 @@ class Road {
     this.gaps = new Map();
     this.rest = "peloton-0";
     this.alive = new Set([this.rest]);
+    /** Gruppen, en gruppe er kørt op i. */
+    this.joined = new Map();
+  }
+
+  /** Gruppen, der nu kører med navnets ryttere. En gruppe, der er kørt op i en anden, findes ikke mere. */
+  nowIn(groupId) {
+    let now = groupId;
+    while (this.joined.has(now)) now = this.joined.get(now);
+    return now;
   }
 
   groupOf(riderId) {
@@ -135,6 +144,7 @@ class Road {
     if (!this.members.has(to)) this.members.set(to, new Set());
     this.members.get(to).add(riderId);
     this.alive.add(to);
+    this.joined.delete(to);
   }
 
   split(sourceId, groupId, riderIds) {
@@ -150,6 +160,8 @@ class Road {
     this.alive.delete(groupId);
     this.gaps.delete(groupId);
     this.alive.add(intoId);
+    this.joined.delete(intoId);
+    this.joined.set(groupId, intoId);
   }
 }
 
@@ -355,20 +367,25 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   }
 
   function onMerge(e) {
-    const { group_id: from, into_group_id: into, rider_ids: riders } = e.params ?? {};
-    if (!validId(from) || !validId(into) || from === into) return;
-    if (isFinaleGroup(into)) {
+    const { group_id: from, into_group_id: named, rider_ids: riders } = e.params ?? {};
+    if (!validId(from) || !validId(named) || from === named) return;
+    if (isFinaleGroup(named)) {
       // Finalens fordeling i mål flytter rytterne, men er ingen indhentning.
       for (const r of idsOf(riders)) {
         const s = state.get(r);
-        if (s && road.groupOf(r) !== into) s.untimedMoveKm = placeTime(e) == null ? placeKm(e) : null;
-        road.move(r, into);
+        if (s && road.groupOf(r) !== named) s.untimedMoveKm = placeTime(e) == null ? placeKm(e) : null;
+        road.move(r, named);
       }
       return;
     }
+    // Loggen står efter sted, så to samlinger kan stå omvendt: gruppen, de når, kan allerede være kørt op i en anden.
+    const now = road.nowIn(named);
+    const into = now === from ? named : now;
+    // Motoren nævner alle i den nye gruppe. En angriber er først med, når hans egen gruppe samles.
+    const elsewhere = (id) => state.get(id)?.phase === "racing" && road.groupOf(id) !== from;
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
     const refAtContact = new Map([...state.values()].map((s) => [s.id, refNameAt(s, e)]));
-    road.merge(from, into, idsOf(riders).filter((id) => !beforeAttack(id, e)));
+    road.merge(from, into, idsOf(riders).filter((id) => !beforeAttack(id, e) && !elsewhere(id)));
     for (const s of state.values()) {
       const refBefore = refAtContact.get(s.id), wasApart = mineBefore.get(s.id) !== s.ref;
       if (s.ref === from) {
@@ -379,7 +396,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (s.phase === "done") continue;
       const mine = mineBefore.get(s.id);
       if (mine !== road.groupOf(s.id)) s.untimedMoveKm = placeTime(e) == null ? placeKm(e) : null;
-      const contact = { group: labelOf(road, into), from_group_id: from, into_group_id: into };
+      const contact = { group: labelOf(road, into), from_group_id: from, into_group_id: named };
       const together = wasApart && road.groupOf(s.id) === s.ref;
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore) || together) {
         if (s.away && afterStart(s, placeKm(e), placeTime(e))) emit(s, "caught", placeKm(e), placeTime(e), contact);
