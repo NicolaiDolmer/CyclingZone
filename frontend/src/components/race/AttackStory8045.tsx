@@ -6,9 +6,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, gapParts8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
-import { formatClock, type Cast } from "./stagePageV2/raceStoryModel.ts";
+import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
+import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
@@ -23,6 +24,9 @@ export interface AttackStoryLine {
   kmTo: null;
   span: false;
   time: number | null;
+  known_time?: number | null;
+  from_group_id?: string;
+  into_group_id?: string;
   rider_ids: string[];
   mineIds: string[];
   climb_name: string | null;
@@ -52,17 +56,49 @@ export function useAttackStory8045Enabled(): boolean {
 
 interface ClimbLike { name?: string | null; crest_km?: number | string | null; length_km?: number | string | null }
 
-/** Angrebets linjer for filmens referat. Tom = filmen viser dagens angrebslinjer. */
+export interface AttackGroupFrame {
+  km: number;
+  time: number | null;
+  riders: Array<{ id: string; mine: string; ref: string; mineGap?: number; refGap?: number }>;
+}
+
+/** Slutreferatet læser kun almindelige angrebslinjer. Genbrug de samme
+ * startsteder uden at gøre en senere måling til en gevinst ved afsættet. */
+export function attackSummaryLines(lines: StoryLine[], attacks: AttackStoryLine[]): StoryLine[] {
+  const starts = attacks.filter((l) => l.phase === "started").map<StoryLine>((l) => ({
+    id: l.id, kind: "attack", km: l.km, kmTo: null, span: false, time: l.time,
+    count: l.rider_ids.length, riderIds: l.rider_ids, mineIds: l.mineIds, priority: 2, data: {},
+  }));
+  return starts.length ? [...lines, ...starts].sort((a, b) => a.km - b.km) : lines;
+}
+
+/** Hvis mellemtiden placerer en kendt angriber i den forkerte gruppe,
+ * behold kun selve passageoplysningen. Ingen beregnet tid for rytteren. */
+export function attackCheckpoints(story: RaceStory, frames: AttackGroupFrame[]): RaceStory {
+  if (!frames.length) return story;
+  const checkpoints = story.checkpoints.flatMap<RaceStory["checkpoints"][number]>((c) => {
+    if (c.kind === "finish") return [c];
+    const frame = frames.findLast((f) => f.km < c.km
+      || (f.km === c.km && (c.leader_time_s == null || f.time == null || f.time <= c.leader_time_s)));
+    if (!frame?.riders.some((r) => checkpointGapForRider(c, r.id)?.group_id !== r.mine)) return [c];
+    return c.top?.[0]?.rider_id ? [{ ...c, groups: [], leader_group_id: null, leader_rider_ids: [] }] : [];
+  });
+  return { ...story, checkpoints };
+}
+
+/** Angrebets linjer for filmens referat. Ingen dokumentation giver ingen angrebslinjer. */
 export function attackStoryFilmLines(events: readonly unknown[] | null | undefined, opts: {
   timelineVersion?: number | null;
   climbs?: readonly ClimbLike[] | null;
   distanceKm?: number | null;
   mine?: ReadonlySet<string>;
+  onGroups?: (frame: AttackGroupFrame) => void;
 } = {}): AttackStoryLine[] {
   const entries = attackStory8045(events as unknown[] ?? [], {
     timelineVersion: opts.timelineVersion ?? null,
     climbs: (opts.climbs ?? null) as unknown[] | null,
     distanceKm: opts.distanceKm ?? null,
+    onGroups: opts.onGroups,
   });
   return (attackStoryLines8045(entries) as Omit<AttackStoryLine, "mineIds">[]).map((line) => ({
     ...line,
@@ -70,41 +106,174 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   }));
 }
 
-type FilmLine = { kind: string; km: number };
+/** Den gamle gruppevisning kender split, men ikke et selvstændigt afsæt.
+ * Flyt kun en navngiven rytter, hvis gruppen på vejen modsiger stemplet. */
+export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: AttackGroupFrame[],
+  km: number, time: number | null | undefined, mine: ReadonlySet<string>): ReplayGroup[] {
+  const frame = frames.findLast((f) => f.km < km || (f.km === km && (time == null || f.time == null || f.time <= time)));
+  // Et klik på frontens passage må heller ikke vise et senere målt hul
+  // på kortet eller i gruppelisten. Tidligere kendte grupper bevares.
+  const snapshot = time == null ? null : story.snapshots.findLast(s => s.km === km);
+  const later = new Set(snapshot?.groups.filter(g => g.time_s != null && time != null && g.time_s > time
+    && g.gap_source !== "carried").map(g => g.group_id));
+  const visible = (rows: ReplayGroup[]) => later.size ? rows.filter(g => !later.has(g.groupId)) : rows;
+  if (!frame?.riders.length) return visible(groups);
+  const members = groupMembersAt(story, km);
+  const rows = new Map(groups.map((g) => [g.groupId, g]));
+  const unmeasured = new Set<string>();
+  const updateGap = (id: string, gap: number | undefined) => {
+    const row = rows.get(id);
+    if (!row) return;
+    // Rækken lover enten en føring eller et tal. Vent med begge til målingen.
+    if (gap == null) { unmeasured.add(id); return; }
+    rows.set(id, { ...row, front: gap === 0, gapS: gap,
+      km: gap === 0 ? km : gap === row.gapS ? row.km : null });
+  };
+  for (const r of frame.riders) {
+    const current = groupOfRider(members, r.id);
+    if (current === r.mine || !current) continue;
+    const old = rows.get(current);
+    if (!old) continue;
+    if (old.size === 1) rows.delete(current);
+    else rows.set(current, { ...old, size: old.size == null ? null : old.size - 1,
+      riderIds: old.riderIds.filter((id) => id !== r.id), mine: old.mine.filter((id) => id !== r.id) });
+    const next = rows.get(r.mine) ?? { groupId: r.mine, riderIds: [], mine: [], size: 0, gapS: 0, km: null, front: false, peloton: false };
+    rows.set(r.mine, { ...next, size: next.size == null ? null : next.size + 1,
+      riderIds: [...next.riderIds, r.id], mine: mine.has(r.id) ? [...next.mine, r.id] : next.mine });
+    updateGap(r.mine, r.mineGap);
+    updateGap(r.ref, r.refGap);
+  }
+  const corrected = [...rows.values()].filter((g) => !unmeasured.has(g.groupId));
+  const main = mainGroupId(corrected.map((g) => ({ group_id: g.groupId, size: g.size,
+    includes_rest: members.get(g.groupId)?.includesRest ?? false, gap_s: g.gapS })));
+  return visible(corrected.map((g) => ({ ...g, peloton: g.groupId === main })));
+}
+
+// Før curateMoments samler højdepunkter, kender vi stadig handlingens art,
+// ryttere og eget ur. En beregnet førertid er ikke en del af dens identitet.
+export function attackReportSource(story: RaceStory, attack: readonly AttackStoryLine[], events: StoryNarrativeContext["events"] = []): RaceStory {
+  // raceStory bruger nul som sorteringsnøgle, også når stedet mangler.
+  // Hvert ægte nulpunkt kan kun dokumentere én linje i det almindelige referat.
+  const atZero = (events ?? []).filter((e) => e?.type === "finale_attack" && placeKm(e) === 0);
+  const retired = new Map<string, { km: number; time: number | null }>();
+  for (const e of events ?? []) {
+    if (e?.type !== "outside_time_limit" && !(e?.type === "incident" && e.params?.outcome === "abandoned")) continue;
+    const km = placeKm(e);
+    if (!Number.isFinite(km) || km < 0) continue;
+    const ids = e.params?.rider_ids;
+    for (const id of [e.params?.rider_id, ...(Array.isArray(ids) ? ids : [])]) {
+      if (typeof id !== "string") continue;
+      const time = typeof e.params?.exact_time === "number" ? e.params.exact_time : null;
+      const prev = retired.get(id);
+      if (!prev || km < prev.km || (km === prev.km && (time ?? -1) < (prev.time ?? -1))) retired.set(id, { km, time });
+    }
+  }
+  const moments = story.moments.map<RaceStory["moments"][number]>((m) => {
+    if (!retired.size || m.key !== "story.finale_attack" || !Array.isArray(m.data.rider_ids)) return m;
+    const km = placeKm({ params: m.data, km: m.recorded_km ?? m.km });
+    const active = m.data.rider_ids.filter((id) => {
+      const end = retired.get(id);
+      return !end || km < end.km || (km === end.km && end.time != null
+        && m.time_source === "event" && m.race_time_s != null && m.race_time_s < end.time);
+    });
+    if (active.length === m.data.rider_ids.length) return m;
+    return { ...m, data: { ...m.data, rider_id: undefined, rider_ids: active } };
+  }).filter((m) => {
+    const split = m.key === "story.split";
+    const km = placeKm({ params: m.data, km: m.recorded_km ?? m.km });
+    const time = m.time_source === "leader_line" ? null : m.race_time_s;
+    if (m.key === "story.groups_joined") {
+      return !attack.some((a) => (a.phase === "caught" || a.phase === "bridged") && a.km === km && a.time === time
+        && a.from_group_id === m.data.group_id && a.into_group_id === m.data.into_group_id);
+    }
+    if (m.key === "story.finale_attack") {
+      if (Array.isArray(m.data.rider_ids) && !m.data.rider_ids.length) return false;
+      if (m.data.kind === "carried_gap_held") return false;
+      if (!Number.isFinite(km) || km < 0 || (story.distance_km != null && km > story.distance_km)) return false;
+      if (km === 0) {
+        const index = atZero.findIndex((e) => {
+          const p = e?.params;
+          if (!p || p.kind !== m.data.kind || p.direction !== m.data.direction || p.exact_time !== m.data.exact_time
+            || p.exact_km !== m.data.exact_km || p.group_id !== m.data.group_id) return false;
+          const riders = new Set([...(Array.isArray(p.rider_ids) ? p.rider_ids : []), p.rider_id].filter(Boolean));
+          const named = m.data.rider_ids;
+          return Array.isArray(named) && named.length === riders.size && named.every((id) => riders.has(id));
+        });
+        if (index < 0) return false;
+        atZero.splice(index, 1);
+      }
+      if (m.data.direction === "descent" || (m.data.kind != null && m.data.kind !== "late_attack")) return true;
+    } else if (!split || Number(m.data.gap_seconds) > 0) return true;
+    const ids: unknown[] = Array.isArray(m.data.rider_ids) ? m.data.rider_ids : [m.data.rider_id];
+    if (!ids.length) return true;
+    if (split && time == null && ids.every((id) => {
+      const start = startForUntimedSplit8045({ km, params: m.data }, id, events ?? []);
+      return start && attack.some((a) => a.phase === "started" && a.km === km && a.time === Number(start.params.exact_time)
+        && typeof id === "string" && a.rider_ids.includes(id));
+    })) return false;
+    return !attack.some((a) => (a.phase === "started" || (split && a.phase === "away"))
+      && a.km === km && a.time === time && ids.every((id) => typeof id === "string" && a.rider_ids.includes(id)));
+  });
+  return { ...story, moments };
+}
+
+type FilmLine = { kind: string; km: number; kmTo?: number | null; time?: number | null; known_time?: number | null };
+
+export function atAttackCursor<T extends FilmLine>(lines: T[], selected: Pick<AttackStoryLine, "km" | "known_time"> | null): T[] {
+  const time = selected?.known_time;
+  if (!selected || time == null) return lines;
+  return lines.filter((line) => (line.kmTo ?? line.km) !== selected.km
+    || (line.known_time ?? line.time ?? Infinity) <= time);
+}
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
- * angrebets linjer flettet efter km; på samme km står målet sidst, ellers bevares
- * rækkefølgen (angrebets egen rækkefølge er den, det skete i).
+ * mellemtider flettes med angreb efter km og observationstid. Målet står sidst.
  */
 export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T[], attack: readonly AttackStoryLine[]): Array<T | AttackStoryLine> {
   if (!attack.length) return [...story];
   return [...story, ...attack]
     .map((line, i) => ({ line, i }))
-    .sort((a, b) => a.line.km - b.line.km
+    .sort((a, b) => (a.line.kmTo ?? a.line.km) - (b.line.kmTo ?? b.line.km)
       || Number(a.line.kind === "finish") - Number(b.line.kind === "finish")
+      || (a.line.known_time ?? a.line.time ?? -1) - (b.line.known_time ?? b.line.time ?? -1)
       || a.i - b.i)
     .map(({ line }) => line);
 }
 
-/**
- * "Lozano", "Lozano og Brivio", "Lozano, Brivio og Whitfield", "Lozano, Brivio, Whitfield og 4 andre".
- * Egne ryttere står først (så de aldrig gemmer sig i "og 4 andre"), ellers bedst placerede først.
- */
-export function riderNames(ids: readonly string[], cast: Pick<Cast, "nameOf" | "rankOf"> & { mine?: ReadonlySet<string> }, t: TFunction): string {
-  const mineFirst = (id: string) => (cast.mine?.has(id) ? 0 : 1);
-  const known = [...new Set(ids)]
-    .filter((id) => cast.nameOf(id))
-    .sort((a, b) => mineFirst(a) - mineFirst(b) || (cast.rankOf(a) ?? 9999) - (cast.rankOf(b) ?? 9999));
-  const unknown = ids.length - known.length;
-  const names = known.map((id) => cast.nameOf(id) as string);
-  if (!names.length) return t("raceFilm:attackStory.aRider");
-  if (names.length + unknown <= 4 && unknown === 0) {
-    if (names.length === 1) return names[0];
-    return t("raceFilm:attackStory.names.list", { list: names.slice(0, -1).join(", "), last: names[names.length - 1] });
+type StoryCast = Pick<Cast, "nameOf" | "mine"> & { teamOf?: (id: string) => string | null };
+
+type FilmResult = ResultRow & { team?: { id?: string; name?: string | null } | null };
+
+/** Holdoplysningen skal tilhøre samme rytter og etape som hændelsen. */
+export function attackTeams(rows: readonly FilmResult[], stage: number, stageRace: boolean) {
+  const names = new Map<string, string | null>();
+  for (const row of rows) {
+    if ((row.stage_number ?? 1) !== stage) continue;
+    if (row.result_type !== "stage" && (stageRace || row.result_type !== "gc")) continue;
+    const id = row.rider_id;
+    const team = row.team ?? row.rider?.team;
+    const name = row.team_name?.trim() || (team?.id && team.id === row.team_id ? team.name?.trim() : null);
+    if (!id || !name) continue;
+    names.set(id, names.has(id) && names.get(id) !== name ? null : name);
   }
-  const shown = names.slice(0, 3);
-  return t("raceFilm:attackStory.names.more", { list: shown.join(", "), count: ids.length - shown.length });
+  return (id: string) => names.get(id) ?? null;
+}
+
+/** Kun rækkefølgen i hændelsen er kendt her. Slutplaceringen er stadig ukendt. */
+function participants(ids: readonly string[], mine?: ReadonlySet<string>) {
+  const all = [...new Set(ids)];
+  const own = all.filter((id) => mine?.has(id));
+  const others = all.filter((id) => !mine?.has(id));
+  return { shown: [...own, ...others.slice(0, 3)], rest: others.slice(3) };
+}
+
+export function riderNames(ids: readonly string[], cast: Pick<Cast, "nameOf"> & { mine?: ReadonlySet<string> }, t: TFunction): string {
+  const { shown, rest } = participants(ids, cast.mine);
+  const names = shown.map((id) => cast.nameOf(id) || t("raceFilm:attackStory.aRider"));
+  if (rest.length) return t("raceFilm:attackStory.names.more", { list: names.join(", "), count: rest.length });
+  if (names.length <= 1) return names[0] ?? t("raceFilm:attackStory.aRider");
+  return t("raceFilm:attackStory.names.list", { list: names.slice(0, -1).join(", "), last: names[names.length - 1] });
 }
 
 /** "48 sekunder", "1 minut og 5 sekunder", "12 minutter og 4 sekunder" (fulde ord). */
@@ -129,49 +298,74 @@ export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause"
   }
 }
 
-export function attackStoryText(line: AttackStoryLine, cast: Pick<Cast, "nameOf" | "rankOf" | "mine">, t: TFunction): string {
+export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string {
   const many = line.rider_ids.length > 1;
+  if (line.phase === "started" && !line.climb_name) {
+    const count = line.rider_ids.length;
+    const names = many ? t("stagePageV2.story.group.riders", { count }) : riderNames(line.rider_ids, cast, t);
+    return t("stagePageV2.story.line.attack", { names, count });
+  }
   const group = line.group ? t(`raceFilm:attackStory.group.${line.group}.${many ? "many" : "one"}`) : "";
   return t(attackStoryCopyKey(line), {
-    rider: riderNames(line.rider_ids, cast, t),
-    riders: riderNames(line.rider_ids, cast, t),
-    climb: line.climb_name ?? t("raceFilm:attackStory.lastClimb"),
+    rider: many ? "" : riderNames(line.rider_ids, cast, t),
+    riders: t("stagePageV2.story.group.riders", { count: line.rider_ids.length }),
+    climb: line.climb_name ?? "",
     group,
     gap: line.gap_seconds != null ? gapWords(line.gap_seconds, t) : "",
   });
 }
 
-/** En linje i referatet: km og løbstid (når motoren har den) til venstre, hændelsen til højre. */
+/** Hændelsen hopper i filmen. Navnelistens egen kontrol ændrer kun listen. */
 export default function AttackStoryReportLine({ line, current, cast, kmLabel, onJump }: {
   line: AttackStoryLine;
   current: boolean;
-  cast: Pick<Cast, "nameOf" | "rankOf" | "mine">;
+  cast: StoryCast;
   kmLabel: string;
   onJump: () => void;
 }) {
   const { t } = useTranslation(["races", "raceFilm"]);
+  const { shown, rest } = participants(line.rider_ids, cast.mine);
+  const many = line.rider_ids.length > 1;
+  const rider = (id: string) => {
+    const team = cast.teamOf?.(id);
+    return (
+      <span key={id} className="flex flex-wrap items-baseline gap-x-1.5">
+        {many && <span>{cast.nameOf(id) || t("raceFilm:attackStory.aRider")}</span>}
+        {cast.mine.has(id) && (
+          <span className="rounded-cz bg-cz-1 px-1.5 py-0.5 text-xs font-semibold text-cz-body">
+            {t("stagePageV2.story.you")}
+          </span>
+        )}
+        {team && <span className="text-xs text-cz-2">{team}</span>}
+      </span>
+    );
+  };
   return (
-    <li>
+    <li className={current ? "bg-cz-subtle" : ""}>
       <button
         type="button"
         onClick={onJump}
         aria-current={current ? "step" : undefined}
         data-film-line={`attack-story-${line.phase}`}
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+        className="grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle"
       >
         <span className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
           <span>{kmLabel}</span>
           {line.time != null && <span className="font-normal text-cz-3">{formatClock(line.time)}</span>}
         </span>
-        <span className="text-sm text-cz-1">
+        <span className="text-sm text-cz-1 [overflow-wrap:anywhere]">
           {attackStoryText(line, cast, t)}
-          {line.mineIds.length > 0 && (
-            <span className="ms-1.5 inline-flex items-center rounded-cz bg-cz-1 px-1.5 py-0.5 align-middle text-xs font-semibold text-cz-body">
-              {t("stagePageV2.story.you")}
-            </span>
-          )}
+          {shown.map(rider)}
         </span>
       </button>
+      {rest.length > 0 && (
+        <details className="ps-[86px] pe-1 text-sm text-cz-1 [overflow-wrap:anywhere]">
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold hover:bg-cz-subtle">
+            {t("raceFilm:attackStory.names.more", { list: "", count: rest.length }).trim()}
+          </summary>
+          <div className="pb-2">{rest.map(rider)}</div>
+        </details>
+      )}
     </li>
   );
 }
