@@ -56,7 +56,9 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /mobileDefaults=\{\["rating", "value", "action"\]\}/, "telefonens tre datakolonner (D-047) er uændrede");
 });
 
-const keys = ["nation", "rider", "compare", "star", "rating", "team", "badges", "age", "type", "value", "salary", "potential", ...ABILITY_KEYS, "note", "action"];
+const keys = ["nation", "rider", "compare", "star", "rating", "best_role", "team", "badges", "age", "type", "value", "salary", "potential", ...ABILITY_KEYS, "note", "action"];
+// Ejer 23/12: Bedste rolle nu er kun en kolonne i den færdige tabel på computeren.
+const phoneKeys = keys.filter(key => key !== "best_role");
 
 test("alle dagens kolonner vises i samme rækkefølge, nye kræver tilvalg og gemte valg har forrang", () => {
   const hidden = watchlistHiddenColumns([...keys, "future"]);
@@ -69,8 +71,10 @@ test("alle dagens kolonner vises i samme rækkefølge, nye kræver tilvalg og ge
 test("telefonens lagernøgle bygger stadig på alle de oprindelige kolonner, også de skjulte", () => {
   const table = code.slice(code.indexOf("const columns = ["), code.indexOf("const columnGroupLabels = {"));
   const columns = [...table.matchAll(/\.\.\.sheet\.([a-z_]+)|\.\.\.STATS\.map/g)].flatMap(match => match[1] ? [match[1]] : ABILITY_KEYS)
+    .filter(key => key !== "best_role")
     .map(key => ({ key, sticky: key === "rider", fold: ["badges", "age", "type"].includes(key) }));
-  assert.deepEqual(columns.map(c => c.key), keys);
+  assert.deepEqual(columns.map(c => c.key), phoneKeys);
+  assert.match(table, /\.\.\.\(standard \? \[\{\s*\.\.\.sheet\.best_role/, "telefonen og slukket kontakt får ikke kolonnen");
   assert.equal(mobileColumnsStorageKey(columns), "cz:table-cols:v2:1busj3b");
   const saved = ["value", "action", "salary"];
   assert.deepEqual(normalizeMobileColumnKeys(saved, columns, ["rating", "value", "action"]), saved);
@@ -82,7 +86,7 @@ test("kolonnearket kender hver kolonne i tabellen; kun navn er låst", () => {
   const keysIn = (block: string) => [...block.matchAll(/(?:\bkey: "|\.\.\.sheet\.)([a-z_]+)/g)].map((m) => m[1]).sort();
   assert.ok(tableBlock.length > 0 && sheetBlock.length > 0);
   assert.deepEqual(keysIn(sheetBlock), keysIn(tableBlock), "arket og tabellen skal have de samme faste kolonner");
-  assert.equal(keysIn(sheetBlock).length, 14);
+  assert.equal(keysIn(sheetBlock).length, 15);
   assert.match(tableBlock, /\.\.\.STATS\.map\([\s\S]*?group: "abilities",[\s\S]*?defaultHidden: DEFAULT_HIDDEN\.has\(key\)/);
   assert.match(tableBlock, /sheetLabel: tRider\(`racePreview\.derived\.\$\{key\}`\)/, "evnernes navne kommer fra rytterens ordbog");
   assert.match(code, /slot: c\.key === "nation" \? "nation" : c\.key === "rider" \? "name" : undefined/);

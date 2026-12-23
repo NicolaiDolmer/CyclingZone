@@ -34,12 +34,12 @@ const NAME_CELL_STANDARD = "flex h-[18px] items-center gap-2 whitespace-nowrap";
 // var tabellen 28 px bredere end rammen, og pointene blev skåret af. Fra 1100 px er der plads.
 const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-none";
 
-function MovementBadge({ movement, t }) {
+function MovementBadge({ movement, t, none = "·" }) {
   if (movement == null) {
     return <span className="text-cz-3 text-xs" title={t("newBadgeTooltip")}>{t("newBadge")}</span>;
   }
   if (movement === 0) {
-    return <span className="text-cz-3 font-mono text-xs">·</span>;
+    return <span className="text-cz-3 font-mono text-xs">{none}</span>;
   }
   const up = movement > 0;
   return (
@@ -145,10 +145,15 @@ function GlobalRankBody() {
         const isMe = row.team_id === myTeamId;
         return (
           <span className={standardRows ? NAME_CELL_STANDARD : NAME_CELL}>
-            <span className={`font-mono font-bold text-sm ${row.global_rank === 1 ? "text-cz-accent-t" : row.global_rank <= 3 ? "text-cz-2" : "text-cz-3"}`}>
-              #{row.global_rank}
-            </span>
-            <MovementBadge movement={row.movement} t={t} />
+            {/* Ejer 23/12: på computeren har plads og ændring hver sin kolonne (rankColumns). */}
+            {!standardRows && (
+              <>
+                <span className={`font-mono font-bold text-sm ${row.global_rank === 1 ? "text-cz-accent-t" : row.global_rank <= 3 ? "text-cz-2" : "text-cz-3"}`}>
+                  #{row.global_rank}
+                </span>
+                <MovementBadge movement={row.movement} t={t} />
+              </>
+            )}
             {standardRows ? (
               // #9447 (valg A): på smal computer afkortes holdnavnet med "…", så pointene
               // aldrig skæres af. Hele navnet står i title. Loftet følger skærmbredden.
@@ -188,9 +193,21 @@ function GlobalRankBody() {
       render: (row) => <span className="font-bold text-cz-1">{formatNumber(row.global_points)}</span>,
     },
   ];
+  // #9329 (ejer 23/12): Plads og Ændring står i egne smalle kolonner allerførst. Kun den færdige
+  // tabel på computeren får dem; telefonen og en slukket kontakt bruger `columns` som før.
+  const rankColumns = [
+    {
+      key: "rank", slot: "rank", header: t("thRank"), numeric: true, locked: true,
+      render: (row) => <span className="font-bold">{row.global_rank}</span>,
+    },
+    {
+      key: "movement", slot: "rank_change", header: t("thChange"), numeric: true,
+      render: (row) => <MovementBadge movement={row.movement} t={t} none="-" />,
+    },
+  ];
   const standardProps = {
     tableId: "global_rank",
-    columns: columns.map(column => ({ ...column, sheetLabel: column.header })),
+    columns: [...rankColumns, ...columns].map(column => ({ ...column, sheetLabel: column.header })),
   };
 
   // #9329 (#9447): division og søgning i tabellens ramme, kun med kontakten tændt på computer.

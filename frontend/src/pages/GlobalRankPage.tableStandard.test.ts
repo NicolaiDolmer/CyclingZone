@@ -29,15 +29,23 @@ test("kontakten tændt: ingen gammel DataTable og ingen håndbygget tabel ved si
   assert.doesNotMatch(code, /TanstackDataTable/, "TanStack-tabellen vælges kun gennem EngineDataTable");
 });
 
-test("standarden genbruger de tre kolonner og låser kun navn, uden ekstra standardvalg", () => {
-  const columns = code.slice(code.indexOf("const columns = ["), code.indexOf("const standardProps"));
+test("standarden genbruger de tre kolonner uden ekstra standardvalg", () => {
+  const columns = code.slice(code.indexOf("const columns = ["), code.indexOf("const rankColumns"));
   assert.deepEqual([...columns.matchAll(/key: "([^"]+)"/g)].map((m) => m[1]), ["team", "division", "score"]);
   assert.match(columns, /key: "team",\s+slot: "name",\s+header: t\("thTeam"\),\s+sticky: true/);
   assert.match(columns, /key: "division",\s+header: t\("thDivision"\),\s+fold: true/);
   assert.doesNotMatch(columns, /defaultHidden/);
-  assert.match(code, /tableId: "global_rank",\s+columns: columns\.map\(column => \(\{ \.\.\.column, sheetLabel: column\.header \}\)\)/);
+  assert.match(code, /tableId: "global_rank",\s+columns: \[\.\.\.rankColumns, \.\.\.columns\]\.map\(column => \(\{ \.\.\.column, sheetLabel: column\.header \}\)\)/);
   assert.match(code, /standardProps=\{standardProps\}/);
   assert.doesNotMatch(code, /useTanstackTableEngine|tanstack_table_9074/);
+});
+
+test("ejer 23/12: Plads og Ændring er egne kolonner, og kun i den færdige tabel", () => {
+  const rankColumns = code.slice(code.indexOf("const rankColumns = ["), code.indexOf("const standardProps"));
+  assert.match(rankColumns, /key: "rank", slot: "rank", header: t\("thRank"\), numeric: true, locked: true/);
+  assert.match(rankColumns, /key: "movement", slot: "rank_change", header: t\("thChange"\), numeric: true/);
+  assert.match(code, /columns=\{columns\}/, "telefonen og slukket kontakt får kolonnerne uden de to nye");
+  assert.match(code, /\{!standardRows && \(\s*<>\s*<span className=\{`font-mono font-bold text-sm/, "navnecellen gentager ikke pladsen");
 });
 
 test("ingen egen sortering eller kolonnevisning: ranglisten har fast rækkefølge", () => {

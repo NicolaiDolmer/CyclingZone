@@ -132,7 +132,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       await setSwitch(page, true, { expectedValue: lens === "strength" ? "Andreas Christiansen" : "1.480.000" });
       await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
       await expect(page.getByText(/^Founder$/)).toHaveCount(FOUNDERS.length);
-      await expect(headers).toHaveText(before);
+      // Ejer 23/12: Plads er sin egen kolonne forrest på computeren.
+      await expect(headers).toHaveText(["Plads", ...before]);
       const after = await tableFacts(page);
       expect(after.rowHeights).toHaveLength(heights.length);
       after.rowHeights.forEach((height, i) => expect(height).toBeLessThanOrEqual(heights[i]));
@@ -147,8 +148,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       }
       await page.getByTestId("table-columns-open").click();
       const shown = page.getByTestId("columns-shown");
-      await expect(shown.locator("li[data-panel-key]")).toHaveCount(before.length);
-      await expect(shown.locator("li[data-panel-key]")).toContainText(before);
+      await expect(shown.locator("li[data-panel-key]")).toHaveCount(before.length + 1);
+      await expect(shown.locator("li[data-panel-key]")).toContainText(["Plads", ...before]);
       await expect(page.getByTestId("columns-hidden").locator("li")).toHaveCount(0);
     });
   }
@@ -219,7 +220,7 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     expect(new Set(facts.rowHeights).size, "alle rækker er lige høje (ingen brudt linje)").toBeLessThanOrEqual(2);
     expect(facts.rankButton).toEqual({ width: 26, height: 26 });
     expect(facts.shareBars, "én værdi pr. celle: ingen andelsbjælke under navnet").toBe(0);
-    expect(facts.headers).toBe(7);
+    expect(facts.headers).toBe(8);
     expect(facts.pageOverflowX).toBeLessThanOrEqual(0);
   });
 

@@ -14,7 +14,8 @@ import { ageBadgeKey, getRiderAge } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { useIsMobileViewport } from "../hooks/useMediaQuery";
 import { statStyle, statPlateStyle } from "../lib/statColor";
-import { riderOverallRating } from "../lib/riderRating";
+import { riderBestRole, riderOverallRating } from "../lib/riderRating";
+import { bestRoleRanks } from "../components/team/bestRoleRank.ts";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { WithBestRole } from "../components/rider/BestRoleTag.jsx";
 import { formatCz, getRiderMarketValue, getRiderSalary } from "../lib/marketValues.js";
@@ -66,6 +67,7 @@ const SHEET_COLUMNS = [
   { key: "age", group: "rider" },
   { key: "type", group: "rider" },
   { key: "rating", group: "level" },
+  { key: "best_role", group: "level" },
   { key: "potential", group: "level" },
   { key: "value", group: "economy" },
   { key: "salary", group: "economy" },
@@ -80,7 +82,7 @@ export default function WatchlistPage() {
   const navigate = useNavigate();
   const { t } = useTranslation("watchlist");
   // #3045: mobil-fold-tekst for ryttertype (samme namespace som /riders' #2849 bølge 2).
-  const { t: tTypes } = useTranslation("riderTypes");
+  const { t: tTypes, i18n } = useTranslation("riderTypes");
   const typeColumnLabel = useTypeColumnLabel(); // #5435
   // #4036: mobil-fold-tekst for markeds-status (RiderBadges' korte labels — se nedenfor).
   const { t: tRider } = useTranslation("rider");
@@ -257,11 +259,18 @@ export default function WatchlistPage() {
   // uden den rå (server-skjulte) potentiale. #3045: _ovr = samme 1-99-rating
   // som holdsiden/auktionerne (riderOverallRating) — bruges til rating-
   // kolonnen der foldes ind i portræt-underlinjen.
+  // #9329: Bedste rolle nu sorteres efter det viste ord, som på Mit hold (#9447).
+  const bestRoleWord = r => {
+    const { role } = riderBestRole(r);
+    return role ? tTypes(`types.${role}`) : null;
+  };
+  const roleRanks = bestRoleRanks(entries.map(e => bestRoleWord(e.rider)), i18n.language);
   const riderFilters = useClientRiderFilters(
     entries.map(e => ({
       ...e.rider,
       _scoutMid: scoutSortValue(scouting.estimateFor(e.rider.id)),
       _ovr: riderOverallRating(e.rider),
+      _bestRoleRank: roleRanks.get(bestRoleWord(e.rider) ?? "") ?? null,
     })),
     seasonYear,
   );
@@ -312,6 +321,7 @@ export default function WatchlistPage() {
     age: t("thAge"),
     type: typeColumnLabel,
     rating: t("thRating"),
+    best_role: tTypes("bestRole.label"),
     potential: t("thPotential"),
     value: t("thValue"),
     salary: t("thSalary"),
@@ -381,19 +391,27 @@ export default function WatchlistPage() {
       numeric: true,
       render: (entry) => {
         const ovr = riderOverallRating(entry.rider);
-        // #5435: bedste rolle nu ved tallet når kontakten er tændt.
-        return Number.isFinite(ovr) ? (
-          <WithBestRole rider={entry.rider}>
-            <span className={standard
-              ? "-my-0.5 inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold leading-[18px]"
-              : "inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"}
-              style={statPlateStyle(ovr)}>
-              {ovr}
-            </span>
-          </WithBestRole>
-        ) : <span className="text-cz-3">—</span>;
+        if (!Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
+        const plate = (
+          <span className={standard
+            ? "-my-0.5 inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold leading-[18px]"
+            : "inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"}
+            style={statPlateStyle(ovr)}>
+            {ovr}
+          </span>
+        );
+        // #5435: bedste rolle nu ved tallet når kontakten er tændt. Ejer 23/12: i den færdige
+        // tabel har rollen sin egen kolonne med hele ordet.
+        return standard ? plate : <WithBestRole rider={entry.rider}>{plate}</WithBestRole>;
       },
     },
+    ...(standard ? [{
+      ...sheet.best_role, header: tTypes("bestRole.label"), sortKey: "_bestRoleRank",
+      render: (entry) => {
+        const word = bestRoleWord(entry.rider);
+        return word ? <span className="whitespace-nowrap text-cz-2">{word}</span> : <span className="text-cz-3">—</span>;
+      },
+    }] : []),
     {
       ...sheet.team, header: t("thTeam"), sortKey: "team_id",
       render: (entry) => (standard

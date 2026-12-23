@@ -72,6 +72,12 @@ async function mockManyAuctions(page: Page, count: number, longValues = false) {
 }
 
 const visibleTable = (page: Page) => page.locator("table[data-sortable]").filter({ visible: true });
+/** Antal tekstlinjer i et element. */
+const lineCount = (el: Element) => {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top / 4))).size;
+};
 const headerTexts = async (page: Page) =>
   (await visibleTable(page).locator("thead th").allTextContents()).map((text) => text.replace(/\u2060/g, "").trim());
 
@@ -113,7 +119,7 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect(engine.locator("[data-table-frame] table[data-sortable]")).toHaveCount(1);
   const heads = visibleTable(page).locator("thead th");
   expect(await heads.evaluateAll(cells => cells.map(c => c.getAttribute("data-col-key")))).toEqual([
-    "nation", "name", "watch", "rating", "potential", "age", "value", "salary",
+    "nation", "name", "watch", "rating", "best_role", "potential", "age", "value", "salary",
     "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
   ]);
   await page.evaluate(() => document.fonts.ready);
@@ -122,16 +128,15 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   expect([...new Set(heights)]).toEqual([legacyHeight]);
   const longRow = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td");
   const fullName = "Maximiliano Vandenbroek Castellet";
-  const longName = longRow.nth(1).getByText(fullName, { exact: true });
-  await expect(longName).toHaveCSS("white-space", "nowrap");
-  await expect(longName).toHaveCSS("text-overflow", "ellipsis");
-  expect(await longName.evaluate(el => el.scrollWidth > el.clientWidth && el.clientWidth > 0 &&
-    el.closest("[title]")?.getAttribute("title") === el.textContent)).toBe(true);
-  await expect(longRow.nth(6)).toHaveText("12.345.678");
-  await expect(longRow.nth(7)).toHaveText("1.234.567");
-  await expect(longRow.nth(12)).toHaveText("Vandenbroek Cycling");
+  // Ejer 23/12: hele navnet, på højst to linjer, aldrig afkortet.
+  await expect(longRow.nth(1)).toHaveText(fullName);
+  expect(await longRow.nth(1).getByRole("link").evaluate(lineCount)).toBe(2);
+  await expect(longRow.nth(4)).toHaveText("Bjergrytter");
+  await expect(longRow.nth(7)).toHaveText("12.345.678");
+  await expect(longRow.nth(8)).toHaveText("1.234.567");
+  await expect(longRow.nth(13)).toHaveText("Vandenbroek Cycling");
   expect((await headerTexts(page)).slice(3)).toEqual([
-    "Rating", "Potentiale", "Alder", "Værdi", "Løn", "Højeste bud", "Status", "Tid tilbage",
+    "Rating", "Bedste rolle nu", "Potentiale", "Alder", "Værdi", "Løn", "Højeste bud", "Status", "Tid tilbage",
     "Mærker", "Sælger", "CLM", "TMP", "PCH", "Byd",
   ]);
   const feed = page.getByTestId("auctions-sidebar-feed");
@@ -144,7 +149,7 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect(longRow.last().getByRole("textbox")).toHaveValue("6175001");
   await expect(longRow.last().getByRole("button", { name: /Autobud/ })).toBeVisible();
   // Sticky cells can cover a neighbour even when its own scrollWidth fits.
-  // Only a rider name with a matching tooltip may use ellipsis.
+  // Nothing may be cut off, the rider name included.
   const violations = await visibleTable(page).evaluate((table: HTMLTableElement) => {
     const scroller = table.parentElement!;
     const frame = scroller.getBoundingClientRect();
@@ -178,16 +183,6 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
         while (walker.nextNode()) {
           const node = walker.currentNode;
           if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only, .invisible")) continue;
-          if (key === "name" && row.rowIndex > 0) {
-            const name = node.parentElement!;
-            const style = getComputedStyle(name);
-            if (style.whiteSpace !== "nowrap") errors.push(`${label}: wrapped name`);
-            if (style.textOverflow === "ellipsis" && name.closest("[title]")?.getAttribute("title") === node.textContent) {
-              const rect = name.getBoundingClientRect();
-              if (!rect.width || rect.left < box.left || rect.right > box.right) errors.push(label);
-              continue;
-            }
-          }
           range.selectNodeContents(node);
           for (const rect of range.getClientRects()) {
             if (rect.left < box.left - 1 || rect.right > box.right + 1 ||

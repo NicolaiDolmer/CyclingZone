@@ -41,6 +41,7 @@ const columns = {
   seller: { group: "auction" },
   bid: { group: "auction", locked: true },
   rating: { slot: "rating", group: "level" },
+  best_role: { slot: "best_role", group: "level", phoneColumn: false },
   potential: { slot: "potential", group: "level", phoneColumn: false },
   value: { slot: "value", group: "economy" },
   salary: { slot: "salary", group: "economy" },
