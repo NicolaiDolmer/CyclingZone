@@ -632,10 +632,10 @@ features:
     state: building
     ssot: docs/superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md
     epic: 8045
-    verified: 2026-11-26
-    note: "Kun visning."
+    verified: 2026-12-23
+    note: "Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren."
     decision: ejer-beslutning
-    decide_by: 2026-12-10
+    decide_by: 2027-01-05
 
   - id: race-film-own-time-6350
     area: race-day

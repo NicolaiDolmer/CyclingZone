@@ -61,8 +61,8 @@
       "many": "¡{riders} atacan en {climb}!"
     },
     "away": {
-      "one": "{rider} ha dejado atrás {group}.",
-      "many": "{riders} han dejado atrás {group}."
+      "one": "{rider} ha abierto hueco con {group}.",
+      "many": "{riders} han abierto hueco con {group}."
     },
     "checkpoint": {
       "first": {

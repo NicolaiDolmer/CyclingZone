@@ -680,7 +680,8 @@ const logged = (type, km, time, params = {}, segmentKm = km) => ({ type, km: seg
 const merged = (km, time, from, into, riders, segmentKm = km) => logged("group_merged", km, time, { group_id: from, into_group_id: into, rider_ids: riders }, segmentKm);
 const lateAttack = (km, time, from, group, rider, segmentKm = km) => logged("finale_attack", km, time, { kind: "late_attack", source_group_id: from, group_id: group, rider_ids: [rider], gained_seconds: 14 }, segmentKm);
 const clock = (km, front, gaps) => Object.entries(gaps).map(([group, gap]) => logged("gap_update", km, front + gap, { group_id: group, gap_seconds: gap }));
-const told = (events) => attackStory8045([logged("stage_start", 0, 0, { distance_km: 100, field_count: 40 }), ...events], { timelineVersion: 2, distanceKm: 100 })
+const entries = (events) => attackStory8045([logged("stage_start", 0, 0, { distance_km: 100, field_count: 40 }), ...events], { timelineVersion: 2, distanceKm: 100 });
+const told = (events) => entries(events)
   .map((e) => [e.rider_id, e.phase, e.km, e.time, e.gap_seconds ?? null]);
 const group = ["a", "b", "c"];
 const apart = [logged("peloton_splits", 60, 5400, { source_group_id: "peloton-0", group_id: "g-1", rider_ids: group, cause: "cobbles_sector", gap_seconds: 9 }), ...clock(65, 5800, { "peloton-0": 0, "g-1": 9 })];
@@ -723,9 +724,38 @@ test("#8045: rytteren beholder sin egen måltid, når gruppen, han angreb fra, f
   ]), [["a", "started", 90, 8100, null], ["a", "held", 100, 9000, 73]]);
 });
 
+test("#8045: står to samlinger omvendt i loggen, er han hentet, når hans egen gruppe samles", () => {
+  // Motoren samlede hans gruppe med forfølgerne og så forfølgerne med feltet, men stemplede den sidste først.
+  const events = [lateAttack(80, 7200, "peloton-0", "solo-1", "a"),
+    merged(90, 8100, "chase-1", "peloton-0", ["b", "a"]), merged(90.3, 8124, "solo-1", "chase-1", ["a"])];
+  assert.deepEqual(told(events), [["a", "started", 80, 7200, null], ["a", "caught", 90.3, 8124, null]]);
+  const caught = entries(events).find((e) => e.phase === "caught");
+  assert.deepEqual([caught.group, caught.from_group_id, caught.into_group_id], ["peloton", "solo-1", "chase-1"], "linjen peger på loggens egen hændelse");
+  // Også når forfølgerne først kom op i en anden gruppe på vejen.
+  const chain = [events[0], merged(90, 8100, "chase-1", "chase-2", ["b", "c", "a"]), merged(90.1, 8108, "chase-2", "peloton-0", ["b", "c", "a"]), events[2]];
+  assert.deepEqual(told(chain), told(events));
+  // Får en ny gruppe det navn, der var væk, er det den nye, han når.
+  const reused = [...events.slice(0, 2),
+    logged("peloton_splits", 90.1, 8110, { source_group_id: "peloton-0", group_id: "chase-1", rider_ids: ["d"], cause: "attack", gap_seconds: -5 }),
+    events[2], ...clock(100, 9000, { "chase-1": 0, "peloton-0": 20 }), logged("finish", 100, 9000, { top: [{ rider_id: "d", rank: 1 }] })];
+  assert.equal(told(reused).some(([rider, phase]) => rider === "a" && phase === "caught"), false);
+});
+
+test("#8045: bytter to grupper navn frem og tilbage, går læsningen ikke i ring", () => {
+  assert.deepEqual(told([lateAttack(80, 7200, "peloton-0", "solo-1", "a"),
+    merged(85, 7650, "peloton-0", "g-1", []), merged(86, 7740, "g-1", "peloton-0", []), merged(90, 8100, "solo-1", "g-1", ["a"]),
+  ]), [["a", "started", 80, 7200, null], ["a", "caught", 90, 8100, null]]);
+});
+
+test("#8045: når han en gruppe foran, er han først hentet, når gruppen, han angreb fra, når den", () => {
+  const front = logged("peloton_splits", 70, 6300, { source_group_id: "peloton-0", group_id: "front-1", rider_ids: ["d", "e"], cause: "attack", gap_seconds: -30 });
+  const events = [front, lateAttack(80, 7200, "peloton-0", "solo-1", "a"), merged(88, 7920, "solo-1", "front-1", ["a"]), merged(96, 8640, "peloton-0", "front-1", ["b", "c"])];
+  assert.deepEqual(told(events).filter(([rider]) => rider === "a"), [["a", "started", 80, 7200, null], ["a", "caught", 96, 8640, null]]);
+});
+
 // De tre rigtige etaper fra dommen, uden navne: filmen sagde "hentet" ved det forkerte sted.
 for (const [name, expected] of [
-  ["late-attack-merge-logged-first", [["started", 172.43], ["caught", 184.08]]],
+  ["late-attack-merge-logged-first", [["started", 172.43], ["caught", 184.37]]],
   ["late-attack-hilly-merge-logged-first", [["started", 179.65], ["checkpoint", 190, 12], ["caught", 193.8]]],
   ["attack-from-a-renamed-group", [["started", 158.2], ["held", 161, 16], ["checkpoint", 163.5, 13], ["caught", 164.51]]],
 ]) {
