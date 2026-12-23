@@ -104,7 +104,7 @@ export default function GroupsTable({
     {
       key: "program", sheetLabel: tR5("programW1.col.program"), header: tR5("programW1.col.program"), sortKey: "program", phoneAlways: true,
       render: (r: GroupsTableRow, _index, { form, fit }) => (
-        <span lang={lang} className={form === "phone" ? `flex flex-col items-start ${fit === 3 ? "w-[46px] hyphens-auto wrap-anywhere" : fit === 0 ? "min-w-[76px]" : ""}` : "inline-flex flex-col items-start @min-[760px]:min-w-60 @min-[840px]:flex-row @min-[840px]:items-center @min-[840px]:gap-3"}>
+        <span lang={lang} className={form === "phone" ? `flex flex-col items-start ${fit === 3 ? "w-[46px] hyphens-auto wrap-anywhere" : fit === 0 ? "min-w-[76px]" : fit === 1 ? "min-w-[66px]" : ""}` : "inline-flex flex-col items-start @min-[760px]:min-w-60 @min-[840px]:flex-row @min-[840px]:items-center @min-[840px]:gap-3"}>
           <button type="button" onClick={() => onOpenWeek({ kind: "rider", id: r.id })} title={tR5("programW1.openWeek", { name: r.name })}
             aria-label={`${programText(r)}. ${tR5("programW1.openWeek", { name: r.name })}`}
             className={`${textButton(form)} inline-flex items-center text-start text-cz-1 hover:underline ${form === "phone" ? `w-full ${phoneText(fit)}` : "text-[13px]"}`}
