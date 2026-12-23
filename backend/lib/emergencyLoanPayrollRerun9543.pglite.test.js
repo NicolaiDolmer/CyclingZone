@@ -10,7 +10,10 @@ import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
 
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
-const { processTeamSeasonPayroll } = await import("./economyEngine.js");
+const { processSeasonStart, processTeamSeasonPayroll } = await import("./economyEngine.js");
+const { expireAndRenewContracts } = await import("./sponsorContractsService.js");
+const { releaseExpiredContractRiders } = await import("./contractExpiryRelease.js");
+const { loadSeasonSwitchState, buildSeasonSwitchSettlement } = await import("./seasonSwitchState.ts");
 
 const PREVIOUS = "00000000-0000-4000-8000-0000000000a5";
 const SEASON = "00000000-0000-4000-8000-0000000000a6";
@@ -97,7 +100,8 @@ async function fixture(t, { previousLoan = true, previousUncovered = false, atCe
       [p_team_id, p_delta, p_finance_payload],
     ],
   };
-  const client = () => createPgFixtureClient(db, { rpcQueries });
+  const errors = [];
+  const client = () => createPgFixtureClient(db, { rpcQueries, errors });
   /** Går ned i løntrækket, efter at nødlånet er udbetalt. */
   const crashBeforeSalary = () => {
     const c = client();
@@ -154,7 +158,7 @@ async function fixture(t, { previousLoan = true, previousUncovered = false, atCe
     const { salaryAfter: _salaryAfter, ...rest } = await fullState();
     return rest;
   };
-  return { db, client, run, crashBeforeSalary, crashAtStreak, state, fullState };
+  return { db, client, run, crashBeforeSalary, crashAtStreak, state, fullState, errors };
 }
 
 // Nødlånet: underskud 150.000, gebyr 8 % (12.000), samlet gæld 162.000.
@@ -249,4 +253,96 @@ test("#9543 genkørsel efter betalt løn tager intet nødlån", async (t) => {
   const reruns = [await run(), await run()];
   assert.deepEqual(reruns.map((r) => r.emergency_loan_amount), [0, 0], "genkørslen udbetaler intet nødlån");
   assert.deepEqual(await fullState(), paid, "ingen ny gæld, tæller og frysning står");
+});
+
+// #8966 · Samme database og rigtige saldo- og lånefunktioner som ovenfor, nu
+// fra prognosen før skiftet til den sidst bogførte driftsudgift efter genstart.
+test("#8966 sæsonstart efter nedbrud stemmer med visningens posteringer og saldo", async (t) => {
+  const { db, client, crashBeforeSalary, errors } = await fixture(t, { previousLoan: false });
+  const now = new Date("2026-12-20T12:00:00Z");
+  const leaving = "00000000-0000-4000-8000-0000000000c1";
+  await db.exec(`
+    ALTER TABLE seasons ADD status text, ADD race_days_total integer DEFAULT 60, ADD start_date date;
+    UPDATE seasons SET status = CASE WHEN number = 5 THEN 'active' ELSE 'upcoming' END;
+    ALTER TABLE teams ADD is_ai boolean DEFAULT false, ADD is_bank boolean DEFAULT false,
+      ADD is_frozen boolean DEFAULT false, ADD is_test_account boolean DEFAULT false,
+      ADD parked_at timestamptz, ADD sponsor_income integer, ADD league_division_id integer DEFAULT 20,
+      ADD debt_breach_season_id uuid;
+    ALTER TABLE riders ADD firstname text, ADD lastname text, ADD birthdate date DEFAULT '2006-01-01',
+      ADD is_retired boolean DEFAULT false, ADD is_u25 boolean DEFAULT true, ADD squad text DEFAULT 'senior',
+      ADD pending_team_id uuid, ADD contract_end_season integer DEFAULT 7, ADD acquired_at timestamptz,
+      ADD contract_length integer, ADD market_value integer, ADD current_production_value integer,
+      ADD prize_earnings_bonus integer, ADD primary_type text, ADD secondary_type text, ADD potentiale integer,
+      ADD retirement_notice_season integer, ADD retirement_notice_after_season integer, ADD retirement_notice_given_at timestamptz,
+      ADD uci_points integer, ADD nationality_code text, ADD popularity integer, ADD reputation integer,
+      ADD stat_fl integer, ADD stat_bj integer, ADD stat_kb integer, ADD stat_bk integer, ADD stat_tt integer,
+      ADD stat_bro integer, ADD stat_sp integer, ADD stat_acc integer, ADD stat_udh integer, ADD stat_mod integer,
+      ADD stat_res integer, ADD stat_ftr integer;
+    INSERT INTO riders (id, team_id, salary, contract_end_season) VALUES ('${leaving}', '${TEAM}', 45000, 5);
+    CREATE TABLE rider_derived_abilities (
+      rider_id uuid PRIMARY KEY, climbing integer, time_trial integer, flat integer,
+      tempo integer, sprint integer, acceleration integer, punch integer, endurance integer,
+      recovery integer, durability integer, descending integer, cobblestone integer,
+      positioning integer, aggression integer
+    );
+    INSERT INTO rider_derived_abilities (rider_id, climbing) SELECT id, 50 FROM riders;
+    CREATE TABLE pending_rider_releases (id uuid, rider_id uuid, status text);
+    CREATE TABLE academy_graduation (team_id uuid, rider_id uuid, status text, resolved_at timestamptz);
+    CREATE TABLE transfer_listings (rider_id uuid, status text);
+    CREATE TABLE transfer_windows (created_at timestamptz, board_test_mode boolean);
+    CREATE TABLE league_divisions (id integer, tier integer, squad text);
+    INSERT INTO league_divisions VALUES (20, 2, 'senior');
+    CREATE TABLE races (id uuid, status text, season_id uuid, race_type text, stages_completed integer,
+      league_division_id integer, stages integer, squad text);
+    CREATE TABLE race_entries (race_id uuid, rider_id uuid);
+    CREATE TABLE season_standings (id integer PRIMARY KEY, season_id uuid, team_id uuid,
+      division integer, league_division_id integer, rank_in_division integer, total_points integer);
+    INSERT INTO season_standings VALUES (1, '${PREVIOUS}', '${TEAM}', 2, 20, 3, 100);
+    CREATE TABLE team_facilities (team_id uuid, track text, tier integer);
+    CREATE TABLE team_staff (team_id uuid, status text, salary integer);
+    CREATE TABLE board_consequences (id integer, team_id uuid, layer integer, status text, severity integer);
+    -- PostgREST leverer et JSON-tal både direkte og indlejret. PGlite læser ellers NUMERIC som tekst direkte.
+    CREATE TABLE board_profiles (team_id uuid, plan_type text, negotiation_status text, budget_modifier double precision,
+      id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY);
+    INSERT INTO board_profiles SELECT '${TEAM}', unnest(ARRAY['1yr','3yr','5yr']), 'completed', 1;
+    CREATE TABLE app_config (key text PRIMARY KEY, value jsonb);
+    INSERT INTO app_config VALUES ('economy_no_upkeep_v1', '"off"'), ('upkeep_per_race_day', '"off"'),
+      ('academy_drift_enabled', '"off"'), ('facilities_enabled', '"off"');
+    CREATE TABLE sponsor_contracts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid,
+      status text, sponsor_name text, start_season integer, expires_after_season integer, signed_division integer,
+      guaranteed_base integer, guaranteed_fraction numeric DEFAULT 0.5, race_day_share numeric DEFAULT 0.5,
+      per_race_day_rate integer, bonus_clauses jsonb, results_bonus_paid integer DEFAULT 0);
+    INSERT INTO sponsor_contracts (team_id, status, sponsor_name, start_season, expires_after_season,
+      signed_division, guaranteed_base, bonus_clauses) VALUES
+      ('${TEAM}', 'active', 'A', 5, 5, 2, 80000, '[]'),
+      ('${TEAM}', 'pending', 'B', 6, 6, 2, 100000, '[{"type":"signing","amount":10000}]');
+  `);
+  const preview = buildSeasonSwitchSettlement(await loadSeasonSwitchState({ supabase: client(), teamId: TEAM }));
+  assert.equal(preview.complete, true);
+  const expected = preview.steps.filter((step) => step.amount && step.cash !== false)
+    .map(({ key, amount, balance_after }) => ({ type: key === "signing_bonus" ? "sponsor_signing_bonus" : key, amount, after_balance: balance_after }));
+  assert.deepEqual(expected.map((row) => row.type), ["sponsor_signing_bonus", "sponsor", "emergency_loan", "salary", "upkeep"]);
+  // Kun den tilbageværende rytters løn. Startsaldo, bonus og sponsor dækker resten.
+  assert.deepEqual(expected.slice(0, 4).map((row) => row.amount), [10_000, 100_000, 40_000, -SALARY]);
+  const ledger = async () => (await db.query("SELECT type, amount, after_balance FROM finance_transactions ORDER BY id")).rows;
+  const start = async (supabase) => {
+    await expireAndRenewContracts({ supabase, newSeasonNumber: 6, teamIds: [TEAM] });
+    const release = await releaseExpiredContractRiders({ supabase, seasonNumber: 5, now });
+    assert.equal(release.failed, 0);
+    await processSeasonStart(SEASON, { supabase, now, developRidersForSeason: async () => null });
+  };
+  await assert.rejects(start(crashBeforeSalary()), /simuleret nedbrud før løntrækket/);
+  assert.deepEqual(await ledger(), expected.slice(0, 3));
+  assert.deepEqual((await db.query("SELECT team_id, salary FROM riders WHERE id = $1", [leaving])).rows,
+    [{ team_id: null, salary: null }]);
+  assert.deepEqual((await db.query("SELECT sponsor_name, status FROM sponsor_contracts ORDER BY sponsor_name")).rows,
+    [{ sponsor_name: "A", status: "expired" }, { sponsor_name: "B", status: "active" }]);
+  assert.deepEqual(errors, []);
+  await start(client());
+  assert.deepEqual(await ledger(), expected);
+  assert.equal((await db.query("SELECT balance FROM teams WHERE id = $1", [TEAM])).rows[0].balance, preview.ending_balance);
+  assert.deepEqual((await db.query("SELECT principal, season_id FROM loans")).rows, [{ principal: 40_000, season_id: SEASON }]);
+  // Ved genoptagelse afviser den unikke nøgle et nyt forsøg på samme sponsorbetaling.
+  assert.deepEqual(errors.filter(({ table, message }) =>
+    table !== "increment_balance_with_audit" || !message.includes("duplicate key")), []);
 });

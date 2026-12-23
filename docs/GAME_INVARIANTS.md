@@ -48,7 +48,7 @@ Flyttet fra `NOW.md` 2026-05-14 (Phase 4 af `scalable-wobbling-blossom`) for at 
 
     | Trin | Dør processen her | Genoptagelse |
     |---|---|---|
-    | `write` | Ingen delvis tilstand: `apply_stage_result` er ÉN Postgres-transaktion (counter-bump + `race_results`). Enten alt eller intet (#1598). | Uden markering: etapen køres helt om. Med markering: springes over. |
+    | `write` | `apply_stage_result` gemmer tæller og resultater sammen (#1598). Med både genoptagelse og `race_stage_atomic_resume_9615` (standard OFF) gemmer `apply_stage_result_with_finalize_9615` også skrivemarkøren i samme transaktion. Et hold eller en tidligere uafsluttet etape blokerer skrivningen. | Markøren lader scheduleren genoptage efterforløbet uden at overskrive resultatet. På den gamle vej kan et nedbrud før markøren koste filmen. #9615 reparerer ikke historiske huller. |
     | `standings` | `race_results` er korrekte; `season_standings` er stale. | Fuld re-derivation — køres om. Markeres KUN ved succes. |
     | `matview` | Ranglister er stale; sidste færdige snapshot kan læses. Normaldriftsmålet fra #5692 er refresh senest fem minutter efter færdig finalisering; målet er ikke bevist af admission-fixet. | Idempotent REFRESH — køres om. |
     | `enrichment` | Etapen mangler helt eller delvist `race_simulation_runs`/`race_incidents`/`race_stage_moments`/tidslinjer. **Dette var det stille hul:** counteren var bumpet, så etapen kunne aldrig tages op igen. Målt i prod 4/9: 34 etaper (S1 29, S2 4, S3 1) uden ét eneste sim-run. | Alle skrivninger er delete-then-insert scopet til etapen, og simuleringen er seedet (`stableSeed(raceSeedInput(race.id, stageNumber))`) → en genkørsel skriver præcis de samme rækker. |

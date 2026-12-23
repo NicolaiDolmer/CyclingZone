@@ -1,0 +1,923 @@
+{
+ "live": {
+  "plain": {
+   "balance": 474828,
+   "rows": [
+    ["sponsor", 379828],
+    ["salary", -105000]
+   ]
+  },
+  "locked": {
+   "balance": 420000,
+   "rows": [
+    ["sponsor", 310000],
+    ["salary", -90000]
+   ]
+  },
+  "signing": {
+   "balance": 420000,
+   "rows": [
+    ["sponsor_signing_bonus", 40000],
+    ["sponsor", 250000],
+    ["salary", -70000]
+   ]
+  },
+  "promoted": {
+   "balance": 470000,
+   "rows": [
+    ["sponsor", 357500],
+    ["division_adjustment", 32500],
+    ["salary", -120000]
+   ]
+  },
+  "promotedDefault": {
+   "balance": 537648,
+   "rows": [
+    ["sponsor", 387648],
+    ["division_adjustment", 30000],
+    ["salary", -80000]
+   ]
+  },
+  "relegated": {
+   "balance": 595200,
+   "rows": [
+    ["sponsor", 515200],
+    ["parachute", 30000],
+    ["salary", -150000]
+   ]
+  },
+  "relegatedToBottom": {
+   "balance": 535415,
+   "rows": [
+    ["sponsor", 385415],
+    ["salary", -50000]
+   ]
+  },
+  "pullout": {
+   "balance": 566158,
+   "rows": [
+    ["sponsor", 396158],
+    ["salary", -30000]
+   ]
+  },
+  "expiring": {
+   "balance": 552920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -85000]
+   ]
+  },
+  "retiring": {
+   "balance": 561920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -76000]
+   ]
+  },
+  "waitingRelease": {
+   "balance": 597920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -40000]
+   ]
+  },
+  "emergency": {
+   "balance": 0,
+   "rows": [
+    ["sponsor", 437920],
+    ["emergency_loan", 52080],
+    ["salary", -490000]
+   ]
+  },
+  "emergencyClamped": {
+   "balance": -143298,
+   "rows": [
+    ["sponsor", 434278],
+    ["emergency_loan", 25451],
+    ["salary", -600000],
+    ["interest", -13027]
+   ]
+  },
+  "emergencyNoHeadroom": {
+   "balance": -153084,
+   "rows": [
+    ["sponsor", 429015],
+    ["salary", -500000],
+    ["interest", -12099],
+    ["staff_salary", -20000]
+   ]
+  },
+  "negativeNoWages": {
+   "balance": -524844,
+   "rows": [
+    ["sponsor", 422869],
+    ["interest", -47713]
+   ]
+  },
+  "loans": {
+   "balance": 595839,
+   "rows": [
+    ["sponsor", 415839],
+    ["salary", -20000]
+   ]
+  },
+  "parked": {
+   "balance": 0,
+   "rows": [
+    ["emergency_loan", 15000],
+    ["salary", -45000]
+   ]
+  },
+  "parkedSigning": {
+   "balance": 215000,
+   "rows": [
+    ["sponsor_signing_bonus", 25000],
+    ["salary", -10000]
+   ]
+  },
+  "staffed": {
+   "balance": 713300,
+   "rows": [
+    ["sponsor", 772800],
+    ["salary", -214000],
+    ["staff_salary", -45500]
+   ]
+  },
+  "newTeam": {
+   "balance": 1100800,
+   "rows": [
+    ["sponsor", 312800],
+    ["salary", -12000]
+   ]
+  }
+ },
+ "upkeepAtStart": {
+  "plain": {
+   "balance": 454828,
+   "rows": [
+    ["sponsor", 379828],
+    ["salary", -105000],
+    ["upkeep", -20000]
+   ]
+  },
+  "locked": {
+   "balance": 400000,
+   "rows": [
+    ["sponsor", 310000],
+    ["salary", -90000],
+    ["upkeep", -20000]
+   ]
+  },
+  "signing": {
+   "balance": 400000,
+   "rows": [
+    ["sponsor_signing_bonus", 40000],
+    ["sponsor", 250000],
+    ["salary", -70000],
+    ["upkeep", -20000]
+   ]
+  },
+  "promoted": {
+   "balance": 400000,
+   "rows": [
+    ["sponsor", 357500],
+    ["division_adjustment", 32500],
+    ["salary", -120000],
+    ["upkeep", -70000]
+   ]
+  },
+  "promotedDefault": {
+   "balance": 467648,
+   "rows": [
+    ["sponsor", 387648],
+    ["division_adjustment", 30000],
+    ["salary", -80000],
+    ["upkeep", -70000]
+   ]
+  },
+  "relegated": {
+   "balance": 575200,
+   "rows": [
+    ["sponsor", 515200],
+    ["parachute", 30000],
+    ["salary", -150000],
+    ["upkeep", -20000]
+   ]
+  },
+  "relegatedToBottom": {
+   "balance": 535415,
+   "rows": [
+    ["sponsor", 385415],
+    ["salary", -50000]
+   ]
+  },
+  "pullout": {
+   "balance": 546158,
+   "rows": [
+    ["sponsor", 396158],
+    ["salary", -30000],
+    ["upkeep", -20000]
+   ]
+  },
+  "expiring": {
+   "balance": 532920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -85000],
+    ["upkeep", -20000]
+   ]
+  },
+  "retiring": {
+   "balance": 541920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -76000],
+    ["upkeep", -20000]
+   ]
+  },
+  "waitingRelease": {
+   "balance": 577920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -40000],
+    ["upkeep", -20000]
+   ]
+  },
+  "emergency": {
+   "balance": -20000,
+   "rows": [
+    ["sponsor", 437920],
+    ["emergency_loan", 52080],
+    ["salary", -490000],
+    ["upkeep", -20000]
+   ]
+  },
+  "emergencyClamped": {
+   "balance": -163298,
+   "rows": [
+    ["sponsor", 434278],
+    ["emergency_loan", 25451],
+    ["salary", -600000],
+    ["interest", -13027],
+    ["upkeep", -20000]
+   ]
+  },
+  "emergencyNoHeadroom": {
+   "balance": -173084,
+   "rows": [
+    ["sponsor", 429015],
+    ["salary", -500000],
+    ["interest", -12099],
+    ["upkeep", -20000],
+    ["staff_salary", -20000]
+   ]
+  },
+  "negativeNoWages": {
+   "balance": -544844,
+   "rows": [
+    ["sponsor", 422869],
+    ["interest", -47713],
+    ["upkeep", -20000]
+   ]
+  },
+  "loans": {
+   "balance": 575839,
+   "rows": [
+    ["sponsor", 415839],
+    ["salary", -20000],
+    ["upkeep", -20000]
+   ]
+  },
+  "parked": {
+   "balance": -20000,
+   "rows": [
+    ["emergency_loan", 15000],
+    ["salary", -45000],
+    ["upkeep", -20000]
+   ]
+  },
+  "parkedSigning": {
+   "balance": 195000,
+   "rows": [
+    ["sponsor_signing_bonus", 25000],
+    ["salary", -10000],
+    ["upkeep", -20000]
+   ]
+  },
+  "staffed": {
+   "balance": 478300,
+   "rows": [
+    ["sponsor", 772800],
+    ["salary", -214000],
+    ["academy_drift", -10000],
+    ["upkeep", -220000],
+    ["facility_upkeep", -5000],
+    ["staff_salary", -45500]
+   ]
+  },
+  "newTeam": {
+   "balance": 1080800,
+   "rows": [
+    ["sponsor", 312800],
+    ["salary", -12000],
+    ["upkeep", -20000]
+   ]
+  }
+ },
+ "noDrift": {
+  "plain": {
+   "balance": 454828,
+   "rows": [
+    ["sponsor", 379828],
+    ["salary", -105000],
+    ["upkeep", -20000]
+   ]
+  },
+  "locked": {
+   "balance": 400000,
+   "rows": [
+    ["sponsor", 310000],
+    ["salary", -90000],
+    ["upkeep", -20000]
+   ]
+  },
+  "signing": {
+   "balance": 400000,
+   "rows": [
+    ["sponsor_signing_bonus", 40000],
+    ["sponsor", 250000],
+    ["salary", -70000],
+    ["upkeep", -20000]
+   ]
+  },
+  "promoted": {
+   "balance": 400000,
+   "rows": [
+    ["sponsor", 357500],
+    ["division_adjustment", 32500],
+    ["salary", -120000],
+    ["upkeep", -70000]
+   ]
+  },
+  "promotedDefault": {
+   "balance": 467648,
+   "rows": [
+    ["sponsor", 387648],
+    ["division_adjustment", 30000],
+    ["salary", -80000],
+    ["upkeep", -70000]
+   ]
+  },
+  "relegated": {
+   "balance": 575200,
+   "rows": [
+    ["sponsor", 515200],
+    ["parachute", 30000],
+    ["salary", -150000],
+    ["upkeep", -20000]
+   ]
+  },
+  "relegatedToBottom": {
+   "balance": 535415,
+   "rows": [
+    ["sponsor", 385415],
+    ["salary", -50000]
+   ]
+  },
+  "pullout": {
+   "balance": 546158,
+   "rows": [
+    ["sponsor", 396158],
+    ["salary", -30000],
+    ["upkeep", -20000]
+   ]
+  },
+  "expiring": {
+   "balance": 532920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -85000],
+    ["upkeep", -20000]
+   ]
+  },
+  "retiring": {
+   "balance": 541920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -76000],
+    ["upkeep", -20000]
+   ]
+  },
+  "waitingRelease": {
+   "balance": 577920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -40000],
+    ["upkeep", -20000]
+   ]
+  },
+  "emergency": {
+   "balance": -20000,
+   "rows": [
+    ["sponsor", 437920],
+    ["emergency_loan", 52080],
+    ["salary", -490000],
+    ["upkeep", -20000]
+   ]
+  },
+  "emergencyClamped": {
+   "balance": -163298,
+   "rows": [
+    ["sponsor", 434278],
+    ["emergency_loan", 25451],
+    ["salary", -600000],
+    ["interest", -13027],
+    ["upkeep", -20000]
+   ]
+  },
+  "emergencyNoHeadroom": {
+   "balance": -153084,
+   "rows": [
+    ["sponsor", 429015],
+    ["salary", -500000],
+    ["interest", -12099],
+    ["upkeep", -20000]
+   ]
+  },
+  "negativeNoWages": {
+   "balance": -544844,
+   "rows": [
+    ["sponsor", 422869],
+    ["interest", -47713],
+    ["upkeep", -20000]
+   ]
+  },
+  "loans": {
+   "balance": 575839,
+   "rows": [
+    ["sponsor", 415839],
+    ["salary", -20000],
+    ["upkeep", -20000]
+   ]
+  },
+  "parked": {
+   "balance": -20000,
+   "rows": [
+    ["emergency_loan", 15000],
+    ["salary", -45000],
+    ["upkeep", -20000]
+   ]
+  },
+  "parkedSigning": {
+   "balance": 195000,
+   "rows": [
+    ["sponsor_signing_bonus", 25000],
+    ["salary", -10000],
+    ["upkeep", -20000]
+   ]
+  },
+  "staffed": {
+   "balance": 538800,
+   "rows": [
+    ["sponsor", 772800],
+    ["salary", -214000],
+    ["upkeep", -220000]
+   ]
+  },
+  "newTeam": {
+   "balance": 1080800,
+   "rows": [
+    ["sponsor", 312800],
+    ["salary", -12000],
+    ["upkeep", -20000]
+   ]
+  }
+ },
+ "dailyWage": {
+  "plain": {
+   "balance": 579828,
+   "rows": [
+    ["sponsor", 379828]
+   ]
+  },
+  "locked": {
+   "balance": 510000,
+   "rows": [
+    ["sponsor", 310000]
+   ]
+  },
+  "signing": {
+   "balance": 490000,
+   "rows": [
+    ["sponsor_signing_bonus", 40000],
+    ["sponsor", 250000]
+   ]
+  },
+  "promoted": {
+   "balance": 590000,
+   "rows": [
+    ["sponsor", 357500],
+    ["division_adjustment", 32500]
+   ]
+  },
+  "promotedDefault": {
+   "balance": 617648,
+   "rows": [
+    ["sponsor", 387648],
+    ["division_adjustment", 30000]
+   ]
+  },
+  "relegated": {
+   "balance": 745200,
+   "rows": [
+    ["sponsor", 515200],
+    ["parachute", 30000]
+   ]
+  },
+  "relegatedToBottom": {
+   "balance": 585415,
+   "rows": [
+    ["sponsor", 385415]
+   ]
+  },
+  "pullout": {
+   "balance": 596158,
+   "rows": [
+    ["sponsor", 396158]
+   ]
+  },
+  "expiring": {
+   "balance": 637920,
+   "rows": [
+    ["sponsor", 437920]
+   ]
+  },
+  "retiring": {
+   "balance": 637920,
+   "rows": [
+    ["sponsor", 437920]
+   ]
+  },
+  "waitingRelease": {
+   "balance": 637920,
+   "rows": [
+    ["sponsor", 437920]
+   ]
+  },
+  "emergency": {
+   "balance": 437920,
+   "rows": [
+    ["sponsor", 437920]
+   ]
+  },
+  "emergencyClamped": {
+   "balance": 444278,
+   "rows": [
+    ["sponsor", 434278]
+   ]
+  },
+  "emergencyNoHeadroom": {
+   "balance": 359015,
+   "rows": [
+    ["sponsor", 429015],
+    ["staff_salary", -20000]
+   ]
+  },
+  "negativeNoWages": {
+   "balance": -524844,
+   "rows": [
+    ["sponsor", 422869],
+    ["interest", -47713]
+   ]
+  },
+  "loans": {
+   "balance": 615839,
+   "rows": [
+    ["sponsor", 415839]
+   ]
+  },
+  "parked": {
+   "balance": 30000,
+   "rows": []
+  },
+  "parkedSigning": {
+   "balance": 225000,
+   "rows": [
+    ["sponsor_signing_bonus", 25000]
+   ]
+  },
+  "staffed": {
+   "balance": 927300,
+   "rows": [
+    ["sponsor", 772800],
+    ["staff_salary", -45500]
+   ]
+  },
+  "newTeam": {
+   "balance": 1112800,
+   "rows": [
+    ["sponsor", 312800]
+   ]
+  }
+ },
+ "boardTest": {
+  "plain": {
+   "balance": 474828,
+   "rows": [
+    ["sponsor", 379828],
+    ["salary", -105000]
+   ]
+  },
+  "locked": {
+   "balance": 420000,
+   "rows": [
+    ["sponsor", 310000],
+    ["salary", -90000]
+   ]
+  },
+  "signing": {
+   "balance": 420000,
+   "rows": [
+    ["sponsor_signing_bonus", 40000],
+    ["sponsor", 250000],
+    ["salary", -70000]
+   ]
+  },
+  "promoted": {
+   "balance": 440000,
+   "rows": [
+    ["sponsor", 330000],
+    ["division_adjustment", 30000],
+    ["salary", -120000]
+   ]
+  },
+  "promotedDefault": {
+   "balance": 537648,
+   "rows": [
+    ["sponsor", 387648],
+    ["division_adjustment", 30000],
+    ["salary", -80000]
+   ]
+  },
+  "relegated": {
+   "balance": 595200,
+   "rows": [
+    ["sponsor", 515200],
+    ["parachute", 30000],
+    ["salary", -150000]
+   ]
+  },
+  "relegatedToBottom": {
+   "balance": 535415,
+   "rows": [
+    ["sponsor", 385415],
+    ["salary", -50000]
+   ]
+  },
+  "pullout": {
+   "balance": 552761,
+   "rows": [
+    ["sponsor", 382761],
+    ["salary", -30000]
+   ]
+  },
+  "expiring": {
+   "balance": 552920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -85000]
+   ]
+  },
+  "retiring": {
+   "balance": 561920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -76000]
+   ]
+  },
+  "waitingRelease": {
+   "balance": 597920,
+   "rows": [
+    ["sponsor", 437920],
+    ["salary", -40000]
+   ]
+  },
+  "emergency": {
+   "balance": 0,
+   "rows": [
+    ["sponsor", 437920],
+    ["emergency_loan", 52080],
+    ["salary", -490000]
+   ]
+  },
+  "emergencyClamped": {
+   "balance": -143298,
+   "rows": [
+    ["sponsor", 434278],
+    ["emergency_loan", 25451],
+    ["salary", -600000],
+    ["interest", -13027]
+   ]
+  },
+  "emergencyNoHeadroom": {
+   "balance": -153084,
+   "rows": [
+    ["sponsor", 429015],
+    ["salary", -500000],
+    ["interest", -12099],
+    ["staff_salary", -20000]
+   ]
+  },
+  "negativeNoWages": {
+   "balance": -524844,
+   "rows": [
+    ["sponsor", 422869],
+    ["interest", -47713]
+   ]
+  },
+  "loans": {
+   "balance": 595839,
+   "rows": [
+    ["sponsor", 415839],
+    ["salary", -20000]
+   ]
+  },
+  "parked": {
+   "balance": 0,
+   "rows": [
+    ["emergency_loan", 15000],
+    ["salary", -45000]
+   ]
+  },
+  "parkedSigning": {
+   "balance": 215000,
+   "rows": [
+    ["sponsor_signing_bonus", 25000],
+    ["salary", -10000]
+   ]
+  },
+  "staffed": {
+   "balance": 713300,
+   "rows": [
+    ["sponsor", 772800],
+    ["salary", -214000],
+    ["staff_salary", -45500]
+   ]
+  },
+  "newTeam": {
+   "balance": 1100800,
+   "rows": [
+    ["sponsor", 312800],
+    ["salary", -12000]
+   ]
+  }
+ },
+ "withoutContracts": {
+  "plain": {
+   "balance": 517192,
+   "rows": [
+    ["sponsor", 422192],
+    ["salary", -105000]
+   ]
+  },
+  "locked": {
+   "balance": 534118,
+   "rows": [
+    ["sponsor", 424118],
+    ["salary", -90000]
+   ]
+  },
+  "signing": {
+   "balance": 555103,
+   "rows": [
+    ["sponsor", 425103],
+    ["salary", -70000]
+   ]
+  },
+  "promoted": {
+   "balance": 605575,
+   "rows": [
+    ["sponsor", 525575],
+    ["salary", -120000]
+   ]
+  },
+  "promotedDefault": {
+   "balance": 604247,
+   "rows": [
+    ["sponsor", 484247],
+    ["salary", -80000]
+   ]
+  },
+  "relegated": {
+   "balance": 570000,
+   "rows": [
+    ["sponsor", 490000],
+    ["parachute", 30000],
+    ["salary", -150000]
+   ]
+  },
+  "relegatedToBottom": {
+   "balance": 544623,
+   "rows": [
+    ["sponsor", 394623],
+    ["salary", -50000]
+   ]
+  },
+  "pullout": {
+   "balance": 600455,
+   "rows": [
+    ["sponsor", 430455],
+    ["salary", -30000]
+   ]
+  },
+  "expiring": {
+   "balance": 597466,
+   "rows": [
+    ["sponsor", 482466],
+    ["salary", -85000]
+   ]
+  },
+  "retiring": {
+   "balance": 604625,
+   "rows": [
+    ["sponsor", 480625],
+    ["salary", -76000]
+   ]
+  },
+  "waitingRelease": {
+   "balance": 637842,
+   "rows": [
+    ["sponsor", 477842],
+    ["salary", -40000]
+   ]
+  },
+  "emergency": {
+   "balance": 0,
+   "rows": [
+    ["sponsor", 474118],
+    ["emergency_loan", 15882],
+    ["salary", -490000]
+   ]
+  },
+  "emergencyClamped": {
+   "balance": -104607,
+   "rows": [
+    ["sponsor", 469452],
+    ["emergency_loan", 25451],
+    ["salary", -600000],
+    ["interest", -9510]
+   ]
+  },
+  "emergencyNoHeadroom": {
+   "balance": -114772,
+   "rows": [
+    ["sponsor", 463844],
+    ["salary", -500000],
+    ["interest", -8616],
+    ["staff_salary", -20000]
+   ]
+  },
+  "negativeNoWages": {
+   "balance": -486976,
+   "rows": [
+    ["sponsor", 457295],
+    ["interest", -44271]
+   ]
+  },
+  "loans": {
+   "balance": 629803,
+   "rows": [
+    ["sponsor", 449803],
+    ["salary", -20000]
+   ]
+  },
+  "parked": {
+   "balance": 0,
+   "rows": [
+    ["emergency_loan", 15000],
+    ["salary", -45000]
+   ]
+  },
+  "parkedSigning": {
+   "balance": 190000,
+   "rows": [
+    ["salary", -10000]
+   ]
+  },
+  "staffed": {
+   "balance": 690500,
+   "rows": [
+    ["sponsor", 750000],
+    ["salary", -214000],
+    ["staff_salary", -45500]
+   ]
+  },
+  "newTeam": {
+   "balance": 1028000,
+   "rows": [
+    ["sponsor", 240000],
+    ["salary", -12000]
+   ]
+  }
+ }
+}

@@ -46,7 +46,7 @@ export function createSeasonCutoverTick({ isEnabled, readPlannedAt, advance, lis
     await report({
       key, now, ok: blockers.length === 0,
       title: blockers.length ? 'Sæsonskiftet: dette mangler før start' : 'Sæsonskiftet: alt er klar til start',
-      detail: blockers.map(({ detail }) => `• ${detail}`).join('\n') || 'Løb, marked og træning er afsluttet.',
+      detail: blockers.map(({ detail }) => `• ${detail}`).join('\n') || 'Løb og marked er afsluttet. Træning holder ikke skiftet tilbage.',
     });
     sentChecks.add(key);
   }

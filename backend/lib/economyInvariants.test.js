@@ -184,6 +184,7 @@ function createIdempotencySupabase({
                   filters.chargedSeason = expression.split(".eq.").at(-1);
                   return query;
                 },
+                order() { return query; }, limit() { return query; }, // #9566 · readAll
                 then(resolve, reject) {
                   let rows = state.loans;
                   if (filters.chargedSeason) rows = rows.filter((l) => l.status === "active" || l.last_interest_season_id === filters.chargedSeason);
@@ -1090,6 +1091,7 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
         const filters = {};
         const query = {
           select(_cols) { return query; },
+          order() { return query; }, limit() { return query; }, // #9566 · readAll
           eq(col, val) { filters[col] = val; return query; },
           or(expression) {
             filters.chargedSeason = expression.split(".eq.").at(-1);
@@ -1306,6 +1308,7 @@ test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i c
         let orFilter = null;
         const query = {
           select: () => query,
+          order() { return query; }, limit() { return query; }, // #9566 · readAll
           eq(col, val) { eqFilters[col] = val; return query; },
           or(expr) { orFilter = expr; return query; },
           then: (r) => Promise.resolve({ data: [loan], error: null }).then(r),

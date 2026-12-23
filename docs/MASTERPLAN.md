@@ -1,6 +1,6 @@
 # MASTERPLAN: intern sandhed (SSOT)
 
-> **Tre lag (ejer 23/11, #8584):** MASTERPLAN = intern sandhed · roadmappet i spillet = spillerrettet (Planlagt = ja + issue + dato; idéer til afstemning) · [NOW.md](NOW.md) = dagen. #8600-artifacten = visuel MASTERPLAN; #8584 = beslutningsdagbog; tavlen #7911; ledger #7495. Historik står i git-loggen, ikke her.
+> **Tre lag (ejer 23/11, #8584):** MASTERPLAN = intern sandhed · roadmappet i spillet = spillerrettet (Planlagt = ja + issue + dato; idéer til afstemning) · [NOW.md](NOW.md) = dagen. OneDrive-tavlen = visning for opdateringen 21/12 (tidligere #8600-artifact); #8584 = beslutningsdagbog; tavlen #7911; ledger #7495. Historik står i git-loggen, ikke her.
 > **Hvert punkt:** issue · ejer (ejer/Claude/Codex) · dato · status. Rækkefølgen er ejer-godkendt (4/11, 8/11, 19/11, 23/11); flyt kun op/ned med ejerens ja.
 > **Fjern-reglen (ejer 16/11 + 19/11, #8230):** et punkt må kun fjernes, hvis det samtidig står på roadmappet med horisont, i docs/I_GANG.md eller er lukket med bevis. Plan-hul-tjek hver mandag: `scripts/plan-gap-audit.mjs`.
 
@@ -18,9 +18,12 @@
 
 ## Roadmap pr. måned (ejer 17/12, #9136; går forud for ugerne herunder)
 Nye løfter gælder en måned, ikke en uge.
-- **December:** aldring #8531 (højt prioriteret) · ungdomsfelter #8931 · film og taktik #6350 #8045 #7884 · bjergudbrud #6912 (dømt senest 25/12, ellers næste skifte) · ny planlægningsside #8419+#8781 (ét punkt) · første dage #8939+#8084 (ét punkt) · patch notes-siden #8449 · hvis-så #5574 + opgaveskift #7417 · spejdet viden ved køb #8024 · Hjælp #6242 #7331.
+- **December:** aldring #8531 (højt prioriteret) · ungdomsfelter #8931 · film og taktik #6350 #8045 #7884 · bjergudbrud #6912 (dømt senest 25/12, ellers næste skifte) · ny planlægningsside #8419+#8781 (ét punkt) · første dage #8939+#8084 (ét punkt) · patch notes-siden #8449 · hvis-så #5574 + opgaveskift #7417 · spejdet viden ved køb #8024 (leveret 19/12) · Hjælp #6242 #7331.
 - **Januar:** kort pr. rytter #5101 (helst før sæsonpausen) · design-løft #8737 + farveblind #7988 (efter TASTE) · advarsel før lås #7866 · dashboard #6522 · Android #6584 · de langsomste sider #6917.
 - **Februar:** præmiepenge i ungdomsløb #8829. **Idé:** #8282 #5113 #8085 #5950 #7892 #5074 #5238 #3813.
+
+**[Status 21/12](MASTERPLAN-2026-12-21.md) · Codex #8230** · Løbsstart #9667 · 22/12 #9674 #2840 #9618 · 23/12 #9431 #8531 · S7 #9164 #8852 #9675 #9566 #8810 · 26/12 #9258.
+Plan og afhængigheder · #9432 #9503 #9312 #9668 #6182 #7880 #7864 #3374 #9419 #8090 #7211 #9669 #9673 #9676 #9390 #9640 #9670 #9680 #8476 #3466 #9681 #9677 #7716 #9671 #9672 #9678 #9082 #7327 #9083 #6583.
 
 ## Prioritering 30/11 efter pejlemærker (ejer, #8719; går forud)
 Pejlemærker, vigtigst først: nye spillere · tilbagevendende · onboarding · hjælp · kommunikation · markedsføring · gameplay-loop · holde det vi lover · uden nedbrud · uden fejl · sjovt spil.

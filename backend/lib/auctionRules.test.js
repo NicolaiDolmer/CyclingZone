@@ -241,7 +241,23 @@ test("getMinimumAuctionBid is currentPrice + 1 when there is an active bidder", 
 test("getMinimumAuctionBid allows match-bid on asking-price when no active bidder", () => {
   // Guaranteed-sale at asking price 50.000 CZ$, no bids yet — manager can match.
   assert.equal(getMinimumAuctionBid(50000, { hasActiveBid: false }), 50000);
-  assert.equal(getMinimumAuctionBid(0, { hasActiveBid: false }), 0);
+});
+
+// #9414: serveren afviser et bud på 0, så minimum må aldrig være 0. Samme tabel
+// som i frontend/src/lib/marketValues.test.js.
+test("getMinimumAuctionBid er aldrig 0, og ingen andre beløb ændres", () => {
+  for (const [price, withoutBid, withBid] of [[0, 1, 1], [1, 1, 2], [50000, 50000, 50001]]) {
+    assert.equal(getMinimumAuctionBid(price, { hasActiveBid: false }), withoutBid, `${price} uden bud`);
+    assert.equal(getMinimumAuctionBid(price, { hasActiveBid: true }), withBid, `${price} med bud`);
+  }
+});
+
+test("pris 0 uden bud: 0 afvises med minimum 1, og bud eller autobud på 1 går igennem", () => {
+  const base = { currentPrice: 0, currentBidderId: null, teamBalance: 1000 };
+  assert.deepEqual(getAuctionBidIssue({ ...base, amount: 0 }), { code: "bid_below_minimum", minimumBid: 1 });
+  assert.equal(getAuctionBidIssue({ ...base, amount: 1 }), null);
+  assert.equal(getProxyOpeningBidAmount({ proxyMax: 1, currentPrice: 0 }), 1);
+  assert.equal(getProxyOpeningBidAmount({ proxyMax: 500, currentPrice: 0 }), 1);
 });
 
 test("getAuctionInitialBidderId treats non-owned auction creation as the first bid", () => {

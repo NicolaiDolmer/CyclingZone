@@ -91,6 +91,7 @@ Tre kanaler man kunne tro vi har. Vi har dem ikke:
 |---|---|---|
 | **Referral / invitér en ven** | Findes ikke i kode 📄 | Ejer-beslutning 23/7 (#1173): trappet belønning, 7 dages Pro for en ven der bliver aktiv, 1 måneds Pro hvis vennen betaler. Afhængighed: Pro skal låse noget op, ellers er belønningen tom. Uafklaret: hvad "bliver aktiv" betyder, og hvordan selv-referral med flere konti forhindres |
 | **Betalte annoncer** | Ikke startet 📄 | Ejer-direktiv 20/7 (#2759). **Ejer-beslutning 8/9:** én lille test på 500 til 1.000 kr. (Reddit/Facebook, UTM-tagget) i ugen op til S4 (starter 28/9). Claude leverer udkast og målgruppe, ejeren godkender budget. **Betinget af G4-princippet, se §4.3** |
+| **Startguide (#6583)** | Offentlig marketingartikel | /guides/getting-started og /da/guides/kom-i-gang har gensidige sproglinks og indgang fra introduktionerne og sidefoden på både marketing- og den statiske forside samt informationssiderne. FR, ES og NL henviser til engelsk med (EN). Play-appen beholder sin sidefod uden guidelink, da den forlader marketing. Begge marketingdestinationer blev verificeret 21/12 inden tilkobling. Hold begge sitemaps, sprogskifter, canonical, hreflang, rewrites og filtrering af legitimationsoplysninger i middleware i sync. |
 | **SEO-site** | Live, med betinget forside-routing | `marketing/` serveres under cyclingzone.org via eksterne rewrites. Anonym `/` proxyes af `frontend/middleware.ts` med DA efter første Accept-Language; lokal prerender er fallback. Runtime-kilde kontrolleret 11/11/2026: #5239 er leveret. Login-kontrakten er beskrevet i §3.6 (#5250). |
 
 ### 2.3 Kanaler vi bevidst ikke bruger
@@ -386,7 +387,9 @@ Kort oversigt. Ansvarsfordelingen mellem værktøjerne bor i ANALYTICS_STACK.
 
 **Morningscore og betalt Ahrefs findes ikke.** Ældre SEO-dokumenter nævner begge; ignorér dem.
 
-**IndexNow (#5493).** Nøglefil hostes på roden (`frontend/public/<key>.txt`, genereret ved build fra `INDEXNOW_KEY` — se `frontend/scripts/generate-indexnow-key.ts`) og beviser ejerskab, men indsender ikke URL'er (CodeRabbit-fund). For at fjerne Ahrefs Site Audits "Changed pages not submitted to IndexNow" skal ejeren manuelt vælge URL'er i Page Explorer og klikke "Submit to IndexNow", eller aktivere auto-submission med en Project Boost der understøtter funktionen. Ejeren genererer nøglen i Ahrefs (Project settings → Site Audit → Crawl settings → IndexNow) og lægger den i Infisical/Vercel som `INDEXNOW_KEY`.
+**IndexNow (#6558).** Efter en verificeret frontend-udgivelse starter deploy-verify den separate IndexNow-kørsel på main. Den kører også dagligt og kan startes manuelt. Sæt samme INDEXNOW_KEY i Vercel Production og GitHub Actions, i den rækkefølge. Kontrollér først efter normal udgivelse at nøglefilens indhold svarer til nøglen. Log aldrig nøgle eller filnavn. Manglende opsætning giver en synlig fejl i det separate workflow.
+
+Første kørsel gemmer kun offentlige adresser og fingeraftryk af serverens HTML fra cyclingzone.org. Efterfølgende kørsler sammenligner med seneste vellykkede main-artefakt (indexnow-state, 90 dage). Kun nye/ændrede sider og tidligere sitemap-adresser, der nu svarer 301, 308, 404 eller 410, sendes. Ved udløbet eller slettet artefakt bruges den nyeste bevarede tilstand fra de seneste 20 vellykkede kørsler. Hvis alle er væk, kræves en manuel kørsel med rebuild_baseline, der opretter et nyt grundlag uden indsendelse. API-fejl, defekte data og downloadfejl stopper altid kørslen. Fejl efter modtagelse men før lagring kan give gentagelser. HTTP 200/202 er kvittering for modtagelse, 202 afventer validering. Kontrollér Bing Webmaster Tools særskilt for behandling. Indeksering afgøres af søgemaskinen.
 
 ## 10. Åbne punkter
 

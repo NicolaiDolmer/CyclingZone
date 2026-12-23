@@ -82,7 +82,8 @@ async function setup(db) {
     ALTER TABLE loans ADD season_id uuid, ADD loan_type text DEFAULT 'short', ADD interest_rate numeric,
       ADD seasons_remaining int DEFAULT 4, ADD last_interest_season_id uuid, ADD created_at timestamptz;
     CREATE TABLE races (id uuid, race_type text, status text, stages_completed integer);
-    CREATE TABLE race_entries (race_id uuid, rider_id uuid);
+    CREATE TABLE race_entries (race_id uuid, rider_id uuid, team_id uuid);
+    CREATE TABLE race_withdrawals (race_id uuid, team_id uuid);
     CREATE TABLE transfer_listings (rider_id uuid, status text);
     ALTER TABLE riders ${extra.map((key) => "ADD " + key + " text").join(", ")};
     CREATE TABLE rider_derived_abilities (rider_id uuid, ${U25_ABILITY_KEYS.map((key) => key + " int").join(", ")});
@@ -271,11 +272,57 @@ test("#9566 season start resumes with the same debt decisions and journal", asyn
   assert.deepEqual(warned.messages.map((m) => [m.user_id, m.metadata.messageCode]),
     [[id(3), "notif.debtCeilingFinalWarning.message"]]);
 
-  // A pre-migration charge in the current season must never be guessed.
+  // A charge booked before the column existed counts as 0 (#9781) and is never written back as a guess.
   await db.exec(`UPDATE loans SET last_interest_amount = NULL WHERE id = '${id(1)}'`);
   const unknown = await snapshot(db);
-  await assert.rejects(run(db), /Missing or invalid booked interest/);
-  assert.deepEqual(await snapshot(db), unknown);
+  await run(db);
+  assert.deepEqual((await snapshot(db)).loans, unknown.loans);
+});
+
+test("#9566 a debt notice that failed to send arrives once on the next run", async (t) => {
+  const db = await database(t);
+  await setup(db);
+  for (const [frozen, code] of [[false, "Freeze"], [true, "FinalWarning"]]) {
+    await seed(db);
+    await db.query("UPDATE teams SET transfer_frozen = $1 WHERE id = $2", [frozen, id(3)]);
+    await db.exec("ALTER TABLE notifications ADD CONSTRAINT unavailable CHECK (type <> 'board_critical')");
+    await run(db);
+    assert.deepEqual((await snapshot(db)).messages, []);
+    await db.exec("ALTER TABLE notifications DROP CONSTRAINT unavailable");
+    await run(db);
+    await run(db);
+    assert.deepEqual((await snapshot(db)).messages.map((m) => [m.user_id, m.metadata.messageCode]),
+      [[id(3), `notif.debtCeiling${code}.message`]]);
+  }
+});
+
+test("#9566 a resumed run that sells one more rider tells the manager, the same sale does not", async (t) => {
+  const db = await database(t);
+  await setup(db);
+  await seed(db);
+  await db.exec(`
+    UPDATE teams SET debt_breach_streak = 1, debt_breach_season_id = '${previous}', transfer_frozen = true WHERE id = '${id(3)}';
+    UPDATE loans SET amount_remaining = ${cap + 1000}, interest_rate = 0 WHERE id = '${id(13)}';
+    UPDATE loans SET amount_remaining = 100, interest_rate = 0 WHERE id = '${id(3)}';
+    UPDATE riders SET firstname = 'A', lastname = 'Fixture', market_value = 600 WHERE id = '${id(3)}';
+    INSERT INTO riders (id, team_id, salary, market_value, firstname, lastname)
+      VALUES ('${id(4)}', '${id(3)}', 0, 900, 'B', 'Fixture');
+    INSERT INTO races VALUES ('${id(50)}', 'stage_race', 'scheduled', 1);
+    INSERT INTO race_entries VALUES ('${id(50)}', '${id(4)}', '${id(3)}');
+  `);
+  const sold = async () => (await snapshot(db)).messages.map((m) => m.metadata.messageParams.riders);
+  await run(db);
+  assert.deepEqual(await sold(), ["A Fixture"], "a rider in a running stage race is not sold");
+  // The manager repays a little in between, so the text of a repeated notice would differ.
+  await db.exec(`UPDATE loans SET amount_remaining = amount_remaining - 10 WHERE id = '${id(13)}'`);
+  await run(db);
+  assert.deepEqual(await sold(), ["A Fixture"]);
+  await db.exec("UPDATE races SET status = 'completed'");
+  await run(db);
+  assert.deepEqual((await sold()).sort(), ["A Fixture", "A Fixture, B Fixture"]);
+  const after = await snapshot(db);
+  await run(db);
+  assert.deepEqual(await snapshot(db), after);
 });
 
 test("#9670 covered purchases settle after uninterrupted and resumed payroll", async (t) => {
@@ -327,7 +374,7 @@ test("#9670 covered purchases settle after uninterrupted and resumed payroll", a
         }
         if (emergencies === 2) {
           // Simulate a completed older season run without a key for this notice.
-          await db.query("UPDATE notifications SET season_cutover_key=NULL WHERE season_cutover_key LIKE 'emergency:%'");
+          await db.query("UPDATE notifications SET season_cutover_key=NULL WHERE season_cutover_key LIKE '%:emergency-loan:%'");
           const legacy = await snapshot(db);
           assert.equal(legacy.messages.filter(m => !m.season_cutover_key).length, 1);
           await run(db);

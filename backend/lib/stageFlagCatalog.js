@@ -81,6 +81,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "training_train_now", area: "training", label: "Træn nu (uden bonus)" },
   // #7737: træning med det samme for ryttere med løb senere samme dag. "on" = alle, "beta" = kun beta-testere. Ejer-only flip.
   { key: "training_train_now_instant", area: "training", label: "Træn nu med det samme (løbsryttere)" },
+  // #8531: aldringens fald fordeles over saesonens loebsdatoer. Seedet off; kun "on" taender. Ejer-only flip, foer saesonskiftet.
+  { key: "gradual_aging_8531", area: "training", label: "Aldring falder gradvist gennem sæsonen (#8531, kun on)" },
   // #9248: databasevaern + loebsdagsraekkefoelge. Seedet off; kun "on" taender, "beta" laeses som off. Ejer-only flip.
   { key: "training_race_slot_guard_9248", area: "training", label: "Én løbsdag, én brug: træning og løb i rækkefølge (#9248, kun on)" },
   { key: "training_settle_race_session", area: "training", label: "Løbets session afregnes efter etapen (#7982, kun on)" },
@@ -234,6 +236,7 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "time_limit_fatigue_7715", area: "race-engine", label: "Tidsgrænsen — meget trætte ryttere" },
   { key: "race_day_engine_enabled", area: "race-engine", label: "Løbsdags-motor" },
   { key: "race_finalize_resumable_enabled", area: "race-engine", label: "Genoptagelig finalisering" },
+  { key: "race_stage_atomic_resume_9615", area: "race-engine", label: "Etaperesultat og genoptagelsespunkt (#9615)" },
   { key: "race_notify_outbox_enabled", area: "race-engine", label: "Notify-kø — asynkron udsendelse" },
   { key: "stage_scheduler_enabled", area: "race-engine", label: "Etape-skemalægger" },
   { key: "ranking_shadow_enabled", area: "ops", label: "Ranglister — skyggeaggregater" },

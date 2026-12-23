@@ -439,7 +439,8 @@
       "boardBonus": "If your board's confidence holds at season start.",
       "stagesUpTo": "If you ride every stage. Not counted in the net result.",
       "stagesChoose": "Choose a sponsor to see the amount.",
-      "stagesUpToValue": "up to {amount} CZ$"
+      "stagesUpToValue": "up to {amount} CZ$",
+      "parked": "Your team is parked, so it gets no sponsor money."
     },
     "prizeDetail": {
       "realizedFloor": "My estimate is based on your team's earned prizes, plus/minus 20%; not a measured range",

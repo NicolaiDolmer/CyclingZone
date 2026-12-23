@@ -114,12 +114,14 @@ test("#4382: bonus-berettigelsen er strengt over 75 %, ikke 75 og derover", () =
 // #4856 · Selve skrivningen bor nu i `boardBonusGoal.js` (api.js delegerer),
 // fordi det samme maal ogsaa skal i `board_mandates.goals`. Vagten foelger med
 // til den nye adresse i stedet for at blive slaeket: BEGGE halvdele checkes —
-// at ruten stadig delegerer, og at modulet stadig rammer 1yr-boardet.
+// at accept-forløbet (#9702: flyttet fra api.js til boardBonusOfferAccept.js)
+// stadig delegerer, og at modulet stadig rammer 1yr-boardet.
 test("#4382: bonus-accept lægger stadig ekstra-maalet paa 1yr-boardet", () => {
-  const src = readSource("backend", "routes", "api.js");
-  const acceptBlock = src.slice(src.indexOf("finalizeBonusOfferAccept({ supabase, offerId: loaded.offer.id })"));
-  assert.ok(acceptBlock.length > 0, "Kunne ikke finde bonus-accept-grenen i api.js");
-  const attachBlock = acceptBlock.slice(0, acceptBlock.indexOf("res.json("));
+  assert.match(readSource("backend", "routes", "api.js"), /await acceptBonusOffer\(\{/, "Ruten kalder ikke længere accept-forløbet");
+  const src = readSource("backend", "lib", "boardBonusOfferAccept.js");
+  const acceptStart = src.indexOf("finalizeBonusOfferAccept({ supabase, offerId: loaded.offer.id })");
+  assert.ok(acceptStart >= 0, "Kunne ikke finde bonus-accept-grenen i boardBonusOfferAccept.js");
+  const attachBlock = src.slice(acceptStart);
   assert.match(
     attachBlock,
     /applyAcceptedBonusGoal\(/,

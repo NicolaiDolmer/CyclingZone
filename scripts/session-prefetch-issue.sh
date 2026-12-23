@@ -19,6 +19,11 @@
 
 set +e  # Tolerant mod alle fejl — exit 0 til sidst uanset hvad.
 
+# #8331: ikke igen, naar samtalen bare forkortes.
+# shellcheck source=hooks/lib/hook-source.sh
+. "$(dirname "$0")/hooks/lib/hook-source.sh"
+hook_started_by_compact && exit 0
+
 REPO="NicolaiDolmer/CyclingZone"
 NOW_MD="docs/NOW.md"
 OUTPUT_DIR=".codex.local"

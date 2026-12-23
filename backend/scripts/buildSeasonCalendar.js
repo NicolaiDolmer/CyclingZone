@@ -11,6 +11,8 @@
 //   ... --target-structure s4        # #5795: planlæg mod S4's målstruktur (D4 E-H behandles
 //                                    # som pensioneret), så kalenderen kan skrives FØR
 //                                    # "Afslut sæson". Rører ikke retired_at. Kun senior.
+//   Fra S7 (#9431) spørges sæsonskiftet altid, hvilke seniorgrupper der findes bagefter
+//   (lib/cutoverSeniorPools9431.ts). Kan det ikke svares sikkert, stopper kørslen.
 //
 // HVORFOR SCRIPTET FINDES (ejer-valg 6/8, SEASON_CUTOVER_RUNBOOK.md punkt 1):
 // S3-kalenderen fandtes ikke, og der var to veje: (A) byg den manuelt i god tid, eller
@@ -145,8 +147,10 @@ import { SENIOR_CALENDAR_POOLS_FROM_S4, SENIOR_CALENDAR_POOLS_FIRST_SEASON } fro
 import { profileModelForSeason } from "../lib/s5BenchmarkGate.js";
 import {
   resolveTargetStructure, targetStructureUsageError, resolveCutoverPoolRetirement,
-  racesInCutoverRetiredPools, formatTargetStructureReport,
+  racesInCutoverRetiredPools, plannedPoolsWithoutRaces, formatTargetStructureReport,
 } from "../lib/calendarTargetStructure.js";
+import { cutoverPoolName, projectCutoverSeniorPools } from "../lib/cutoverSeniorPools9431.ts";
+import { calendarShortfalls, formatShortfalls } from "../lib/calendarCompleteness9164.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, "../.env"), quiet: true });
@@ -204,6 +208,14 @@ export function formatSquadPlanReport({ plan, squad }) {
     );
     // #6667: truppens foerste etape-tid (egen starttid, aldrig i seniorens foerste halve time).
     if (t.planningWindow?.firstStageAt) lines.push(`    første etape: ${new Date(t.planningWindow.firstStageAt).toLocaleString("da-DK", { timeZone: "Europe/Copenhagen" })} (dansk tid)`);
+    // #9164: maalt paa de faerdige raekker over hele loebets periode, saa ejeren ser et rigtigt tal.
+    if (t.youthCalendar) {
+      const y = t.youthCalendar;
+      lines.push(`    ${y.stageCount} etaper på ${y.racingDates} datoer · ${y.overlapDays} datoer med to løb (${y.overlaps.length} løbspar) · ${y.gaps.length} etapeløb med huller`);
+      for (const v of y.noRest) lines.push(`    ⚠ ${v}`);
+    }
+    // #9164: antal løb med mindst én etape for typen. Reglen er mindst to og stopper kørslen.
+    if (t.riderTypeGoals) lines.push(`    mål pr. ryttertype (løb): ${Object.entries(t.riderTypeGoals).map(([type, n]) => `${type} ${n}`).join(" · ")} · rute-træk ${t.realismDraw?.attempt ?? 0}`);
     for (const v of t.calendarViolations ?? []) lines.push(`    ❌ ${v}`);
   }
   for (const t of plan?.tiers ?? []) {
@@ -330,6 +342,23 @@ export async function countRaceDependencies({ supabase, raceIds }) {
 }
 
 /**
+ * Alle etape-rækker for løbene. race_stage_schedule har ingen id-kolonne, så rækkefølgen er
+ * nøglen (race_id, stage_number); kun race_id ville give huller mellem siderne.
+ *
+ * @param {any} supabase
+ * @param {"race_stage_profiles" | "race_stage_schedule"} table
+ * @param {string[]} raceIds
+ * @param {string} columns
+ * @returns {Promise<any[]>}
+ */
+function fetchStageRows(supabase, table, raceIds, columns) {
+  return fetchAllRowsChunkedIn(raceIds, (chunk) => (
+    supabase.from(table).select(columns).in("race_id", chunk)
+      .order("race_id", { ascending: true }).order("stage_number", { ascending: true })
+  ));
+}
+
+/**
  * #5405: REN ERSTATNING af en `upcoming` sæsons kalender. Kaldes KUN efter at begge gates
  * har sagt ja, og KUN med --apply.
  *
@@ -347,10 +376,8 @@ export async function replaceSeasonCalendarRows({ supabase, seasonId, seasonNumb
   const raceIds = races.map((r) => r.id);
   if (!raceIds.length) return { snapshotPath: null, deletedRaces: 0 };
 
-  const profiles = await fetchAllRowsChunkedIn(raceIds, (chunk) =>
-    supabase.from("race_stage_profiles").select("*").in("race_id", chunk).order("race_id"));
-  const schedules = await fetchAllRowsChunkedIn(raceIds, (chunk) =>
-    supabase.from("race_stage_schedule").select("*").in("race_id", chunk).order("race_id"));
+  const profiles = await fetchStageRows(supabase, "race_stage_profiles", raceIds, "*");
+  const schedules = await fetchStageRows(supabase, "race_stage_schedule", raceIds, "*");
   const seenTeams = await fetchAllRowsChunkedIn(raceIds, (chunk) =>
     supabase.from("teams").select("id, my_result_seen_race_id").in("my_result_seen_race_id", chunk).order("id"));
 
@@ -550,34 +577,27 @@ export function formatPlanningWindowReport({ planTiers = [], transition, previou
   return lines;
 }
 
-/** Post-verify EFTER apply: tæl det der faktisk står i DB, og fang etaper i fortiden. */
-export async function postVerify({ supabase, seasonId, squad = "senior" }) {
+/**
+ * Post-verify EFTER apply: tæl det der faktisk står i DB, fang etaper i fortiden, og find løb,
+ * profiler og etape-tider, der mangler i forhold til planen (#9164).
+ */
+export async function postVerify({ supabase, seasonId, squad = "senior", now = new Date(), planTiers = /** @type {any[]} */ ([]) }) {
   // #5644: tæller kun truppens egne løb, så en ungdomskørsel ikke "verificeres" af seniorløbene.
   // #5644 (CodeRabbit): en fejlet læsning må ikke ligne "0 etaper i fortiden" — den kaster.
   const { count: raceCount, error: cErr } = await scopeRacesToSquad(supabase.from("races").select("id", { count: "exact", head: true }).eq("season_id", seasonId), squad);
   if (cErr) throw new Error(`post-verify races count (${squad}): ${cErr.message}`);
   const races = await fetchAllRows(() =>
-    scopeRacesToSquad(supabase.from("races").select("id, league_division_id").eq("season_id", seasonId), squad).order("id"));
+    scopeRacesToSquad(supabase.from("races").select("id, name, league_division_id, stages").eq("season_id", seasonId), squad).order("id"));
   const raceIds = (races || []).map((r) => r.id);
 
-  let profileCount = 0, scheduleCount = 0, pastStages = 0;
-  const nowIso = new Date().toISOString();
-  const countOrThrow = async (label, query) => {
-    const { count, error } = await query;
-    if (error) throw new Error(`post-verify ${label}: ${error.message}`);
-    return count ?? 0;
-  };
-  for (let i = 0; i < raceIds.length; i += 200) {
-    const chunk = raceIds.slice(i, i + 200);
-    profileCount += await countOrThrow("race_stage_profiles", supabase.from("race_stage_profiles").select("race_id", { count: "exact", head: true }).in("race_id", chunk));
-    scheduleCount += await countOrThrow("race_stage_schedule", supabase.from("race_stage_schedule").select("race_id", { count: "exact", head: true }).in("race_id", chunk));
-    pastStages += await countOrThrow("race_stage_schedule (fortid)", supabase.from("race_stage_schedule").select("race_id", { count: "exact", head: true }).in("race_id", chunk).lte("scheduled_at", nowIso));
-  }
+  const profiles = await fetchStageRows(supabase, "race_stage_profiles", raceIds, "race_id, stage_number");
+  const schedule = await fetchStageRows(supabase, "race_stage_schedule", raceIds, "race_id, stage_number, scheduled_at");
+  const pastStages = schedule.filter((s) => s.scheduled_at !== null && Date.parse(s.scheduled_at) <= now.getTime()).length;
 
   const poolCounts = new Map();
   for (const r of races || []) poolCounts.set(r.league_division_id, (poolCounts.get(r.league_division_id) ?? 0) + 1);
 
-  return { raceCount: raceCount ?? 0, profileCount, scheduleCount, pastStages, pools: [...poolCounts.entries()].sort((a, b) => a[0] - b[0]) };
+  return { raceCount: raceCount ?? 0, profileCount: profiles.length, scheduleCount: schedule.length, pastStages, shortfalls: calendarShortfalls({ planTiers, races: races || [], profiles, schedule }), pools: [...poolCounts.entries()].sort((a, b) => a[0] - b[0]) };
 }
 
 /**
@@ -590,6 +610,7 @@ export async function runSquadCalendar({
   supabase, squad, seasonId, seasonNumber, seasonRow, writeGate, replacement, existingRaces,
   apply, replaceExisting, snapshotDir, firstDay, window, plan, materializeArgs,
   materialize = materializeTierCalendars, log = (m) => console.log(m), logError = (m) => console.error(m),
+  now = /** @type {Date | undefined} */ (undefined),
 }) {
   for (const line of formatSquadPlanReport({ plan, squad })) log(line);
   const blocking = [];
@@ -640,9 +661,10 @@ export async function runSquadCalendar({
 
   const applied = await materialize({ supabase, seasonId, dryRun: false, log, squad, ...materializeArgs });
   log(`\n  ${applied.racesInserted} ${squad}-løb · ${applied.stageProfiles} etape-profiler · ${applied.stageSchedules} etape-tider indsat.`);
-  const v = await postVerify({ supabase, seasonId, squad });
+  const v = await postVerify({ supabase, seasonId, squad, now, planTiers: plan?.planTiers ?? [] });
   log(`  POST-VERIFY: ${squad}-løb=${v.raceCount} · profiler=${v.profileCount} · etape-tider=${v.scheduleCount} · i fortiden=${v.pastStages}`);
-  process.exitCode = v.pastStages > 0 || v.raceCount === 0 ? 1 : 0;
+  for (const line of formatShortfalls(v.shortfalls)) logError(line);
+  process.exitCode = v.pastStages > 0 || v.raceCount === 0 || v.shortfalls.length ? 1 : 0;
   return { applied: true, blocking, summary: applied, verify: v };
 }
 
@@ -655,6 +677,84 @@ export async function loadCutoverPoolRetirement({ supabase, structure }) {
   const { data, error } = await withSeniorSquadScope((senior) => senior(supabase.from("league_divisions").select("*")));
   if (error) throw new Error(`league_divisions (#5795 målstruktur): ${error.message}`);
   return resolveCutoverPoolRetirement({ pools: data ?? [], structure });
+}
+
+// ── #9431: hvilke grupper findes efter sæsonskiftet? ────────────────────────────
+const CUTOVER_STOP_TEXT = Object.freeze({
+  outgoing_season: "den afgående sæson er ikke aktiv, så sæsonskiftet kan ikke beregnes",
+  state_unreadable: "kontakter, hold, stilling eller løb kan ikke læses, så pladsen er ukendt",
+  switch_blocked: "sæsonskiftet kan ikke gennemføres med de nuværende tal. Det kræver ejerens beslutning",
+  foreign_extra_pool: "en aktiv ekstragruppe hører til en anden sæson, og skiftet lukker den ikke. Det kræver ejerens beslutning",
+  uncertain_moves: "op- og nedrykningen er ikke afgjort, og det værste udfald passer ikke med grupperne. Kør igen efter sidste etape",
+  pool_managers_change: "en gruppe får sine første eller mister sine sidste managere ved skiftet",
+});
+
+const CUTOVER_SOURCE_TEXT = Object.freeze({
+  overflow: "sæsonskiftet lukker ekstragrupperne og flytter managerne til de ordinære grupper",
+  ordinary: "ingen ekstragrupper; sæsonskiftet lukker ingen grupper",
+  consolidated: "sæsonskiftet er i gang og har allerede lukket ekstragrupperne",
+  flag_off: "⚠ smart placering er slukket; sæsonskiftet lukker ingen grupper",
+  movement_skipped: "⚠ op- og nedrykning er slået fra for dette skifte; sæsonskiftet lukker ingen grupper",
+});
+
+/** @param {Awaited<ReturnType<typeof projectCutoverSeniorPools>>} projection */
+export function formatCutoverPoolsReport(projection) {
+  const { source, closing, remaining, managersAfter, standingsFinal, worstCase } = projection;
+  const lines = ["\n── #9431 grupper efter sæsonskiftet (sæsonskiftets egen beregning) ──", `  ${CUTOVER_SOURCE_TEXT[source]}`];
+  lines.push(`  lukker ved skiftet, får INGEN løb: ${closing.map(cutoverPoolName).join(" · ") || "ingen"}`);
+  lines.push(`  findes efter skiftet: ${remaining.map((p) => `${cutoverPoolName(p)} (${managersAfter.get(p.id) ?? 0} managere)`).join(" · ")}`);
+  lines.push(`  stillingen er ${standingsFinal ? "endelig" : "IKKE endelig: hvem der er i grupperne kan ændre sig, ikke hvilke grupper der findes"}`);
+  for (const t of worstCase) lines.push(`  D${t.tier} værste udfald: ${t.worst} af ${t.seats} pladser ✅`);
+  return lines;
+}
+
+/**
+ * #5795 + #9431: grupperne der lukker ved skiftet, og som kalenderen derfor springer over.
+ * Fra S7 spørges sæsonskiftet altid for senioren. `--target-structure` må gerne være sat, men
+ * kan ikke lukke en gruppe, som sæsonskiftet selv lader stå.
+ * Et usikkert svar kaster (fail-closed, ingen override). Kun SELECT.
+ *
+ * @returns {Promise<{ retireIds: Set<number>, remainingIds: Set<number>, lines: string[] } | null>} null = intet at tage hensyn til
+ */
+export async function resolveCalendarCutover({ supabase, seasonNumber, squad = "senior", structure = null }) {
+  const askCutover = squad === "senior" && seasonNumber >= SUNDAY_TRANSITION_FROM_SEASON;
+  if (!structure && !askCutover) return null;
+  const retireIds = new Set();
+  const remainingIds = new Set();
+  const lines = [];
+  if (structure) {
+    const target = await loadCutoverPoolRetirement({ supabase, structure });
+    for (const id of target.retireIds) retireIds.add(id);
+    lines.push(...formatTargetStructureReport({ structure, ...target }));
+  }
+  if (askCutover) {
+    const refuse = (code, cause) => new Error(`#9431: ${CUTOVER_STOP_TEXT[code] ?? CUTOVER_STOP_TEXT.state_unreadable}. Kalenderen er IKKE planlagt. (${cause})`);
+    const { data: outgoing, error } = await supabase.from("seasons").select("id, number, status").eq("number", seasonNumber - 1).maybeSingle();
+    if (error) throw refuse("state_unreadable", error.message);
+    if (outgoing?.status !== "active") throw refuse("outgoing_season", `sæson ${seasonNumber - 1}: ${outgoing?.status ?? "findes ikke"}`);
+    let projection;
+    try {
+      projection = await projectCutoverSeniorPools({ supabase, seasonId: outgoing.id, seasonNumber: outgoing.number });
+    } catch (e) {
+      const refusal = refuse(e.code, e.message);
+      refusal.cause = e;
+      throw refusal;
+    }
+    const kept = projection.remaining.filter((p) => retireIds.has(p.id));
+    if (kept.length) {
+      throw new Error(`#9431: --target-structure ${structure.key} lukker grupper, som sæsonskiftet lader stå: ${kept.map(cutoverPoolName).join(", ")}. Kalenderen er IKKE planlagt; kør uden flaget.`);
+    }
+    for (const id of projection.retireIds) retireIds.add(id);
+    for (const pool of projection.remaining) remainingIds.add(pool.id);
+    lines.push(...formatCutoverPoolsReport(projection));
+  }
+  return { retireIds, remainingIds, lines };
+}
+
+/** #9431: er det de samme grupper, der lukker, og de samme, der bliver? */
+export function sameCutoverPools(a, b) {
+  const same = (x, y) => x.size === y.size && [...x].every((id) => y.has(id));
+  return same(a.retireIds, b.retireIds) && same(a.remainingIds, b.remainingIds);
 }
 
 // #6367: benchmark-gaten koeres nu i materializeTierCalendars, den ene funktion ALLE
@@ -891,14 +991,11 @@ if (isMain) {
       seasonTransitionAt: transition.at, previousSeasonLastStageAtByTier, seasonLastRaceDay: window.lastRaceDay,
     };
 
-    // #5795: målstrukturen. Kun SELECT; puljerne der pensioneres ved skiftet sendes til
-    // materializeren som `cutoverRetiredPoolIds` i BÅDE dry-run og apply, så de to ikke kan
-    // planlægge hver sin kalender.
-    let cutover = null;
-    if (targetStructure) {
-      cutover = await loadCutoverPoolRetirement({ supabase, structure: targetStructure });
-      for (const line of formatTargetStructureReport({ structure: targetStructure, ...cutover })) console.log(line);
-    }
+    // #5795/#9431: puljerne der lukker ved skiftet. Kun SELECT; de sendes til materializeren
+    // som `cutoverRetiredPoolIds` i BÅDE dry-run og apply, så de to ikke kan planlægge hver
+    // sin kalender. Kan sæsonskiftet ikke beregnes sikkert, stopper kørslen her.
+    const cutover = await resolveCalendarCutover({ supabase, seasonNumber, squad, structure: targetStructure });
+    for (const line of cutover?.lines ?? []) console.log(line);
     const cutoverArgs = cutover ? { cutoverRetiredPoolIds: [...cutover.retireIds] } : {};
 
     // 1) Planlæg (altid dry-run først — også når vi skal apply'e).
@@ -1164,6 +1261,14 @@ if (isMain) {
         }
       }
 
+      // #9431: er grupperne ændret siden tørkørslen (fx en ny tilmelding), gælder den ikke længere.
+      if (cutover) {
+        const fresh = await resolveCalendarCutover({ supabase, seasonNumber, squad, structure: targetStructure });
+        if (!sameCutoverPools(fresh, cutover)) {
+          throw new Error("#9431: grupperne er ændret siden tørkørslen. INGEN kalender er skrevet eller slettet; kør igen.");
+        }
+      }
+
       // #5405: REGENERERING. Findes der allerede løb, er --apply alene ikke nok — en
       // regenerering sletter spillervendte rækker og skal vælges eksplicit. FØR #5405 var
       // denne situation en TAVS no-op (dedup'en filtrerede alt fra), eller værre: en
@@ -1224,22 +1329,29 @@ if (isMain) {
       console.log(`\n  ${applied.racesInserted} løb · ${applied.stageProfiles} etape-profiler · ${applied.stageSchedules} etape-tider indsat.`);
 
       console.log(`\n── POST-VERIFY ──`);
-      const v = await postVerify({ supabase, seasonId });
+      const v = await postVerify({ supabase, seasonId, planTiers: plan.planTiers });
       console.log(`  races=${v.raceCount} · race_stage_profiles=${v.profileCount} · race_stage_schedule=${v.scheduleCount}`);
       console.log(`  løb pr. pulje: ${v.pools.map(([d, n]) => `${d}:${n}`).join(" · ")}`);
-      // #5795: med målstrukturen må ingen pulje der pensioneres ved skiftet have fået løb.
-      const orphanPools = cutover ? racesInCutoverRetiredPools({ poolCounts: v.pools, retireIds: cutover.retireIds }) : [];
-      if (cutover) console.log(`  løb i puljer der pensioneres ved skiftet: ${orphanPools.length ? orphanPools.map(([d, n]) => `${d}:${n}`).join(" · ") : "0"}  ${orphanPools.length ? "❌" : "✅"}`);
-      if (orphanPools.length) {
-        console.error(`\n❌ #5795: ${orphanPools.length} pulje(r) der pensioneres ved skiftet har fået løb — kalenderen er IKKE skrevet mod målstrukturen. Undersøg før pensioneringen køres; rollback: --apply --replace-existing.`);
+      // #5795/#9431: ingen pulje der lukker ved skiftet må have fået løb.
+      const plannedIds = new Set(plan.planTiers.flatMap((t) => t.pools.map((p) => p.leagueDivisionId)));
+      const orphanPools = cutover ? racesInCutoverRetiredPools({ poolCounts: v.pools, retireIds: cutover.retireIds, plannedIds }) : [];
+      const emptyPools = plannedPoolsWithoutRaces({ poolCounts: v.pools, plannedIds });
+      console.log(`  planlagte puljer uden løb: ${emptyPools.join(" · ") || "0"}  ${emptyPools.length ? "❌" : "✅"}`);
+      if (emptyPools.length) {
+        console.error(`\n❌ #9431: ${emptyPools.length} planlagt(e) pulje(r) har ingen løb. Undersøg før sæsonskiftet køres; rollback: --apply --replace-existing.`);
       }
+      if (cutover) console.log(`  løb i puljer der lukker ved skiftet eller ikke var i planen: ${orphanPools.length ? orphanPools.map(([d, n]) => `${d}:${n}`).join(" · ") : "0"}  ${orphanPools.length ? "❌" : "✅"}`);
+      if (orphanPools.length) {
+        console.error(`\n❌ #5795/#9431: ${orphanPools.length} pulje(r) der lukker ved skiftet eller ikke var i planen, har fået løb. Undersøg før sæsonskiftet køres; rollback: --apply --replace-existing.`);
+      }
+      for (const line of formatShortfalls(v.shortfalls)) console.error(line);
       if (v.pastStages > 0) {
         console.error(`\n❌ ${v.pastStages} etape(r) er planlagt i FORTIDEN. Det er 27/6-blitzens tilstand — undersøg FØR race-scheduleren kører igen.`);
         process.exitCode = 1;
       } else if (v.raceCount === 0 || v.profileCount === 0) {
         console.error(`\n❌ Post-verify fandt 0 løb eller 0 profiler — apply gjorde ikke hvad den sagde.`);
         process.exitCode = 1;
-      } else if (orphanPools.length) {
+      } else if (orphanPools.length || emptyPools.length || v.shortfalls.length) {
         process.exitCode = 1;
       } else {
         console.log(`\n✅ Sæson ${seasonNumber}-kalenderen er bygget og verificeret. Ingen etape i fortiden.\n`);

@@ -62,6 +62,7 @@ import { createSeasonCutoverTick } from "./lib/seasonCutoverTick9435.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
+import { runGradualAgingCron } from "./lib/gradualAging8531.ts"; // #8531
 import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker, dryRunTomorrowTrainingDate, TrainingDateSpanError } from "./lib/trainingDayCloseTrigger.js"; // #4847, #8914
 import { runAiRecoverySweep } from "./lib/aiRecoverySweep.js";
 import { runScoutSweep } from "./lib/scoutSweep.js";
@@ -156,6 +157,8 @@ import {
 } from "./lib/cronMonitorRegistry.js";
 // #6858 — job med fast tidspunkt planlaegges efter dansk vaegur, ikke fra proces-start.
 import { startWallClockSchedule, DEPLOY_OVERLAP_GRACE_MS } from "./lib/wallClockScheduler.js";
+import { retryMaintenance } from "./lib/retryMaintenance.js";
+import { withSupabaseRetry } from "./lib/supabaseErrorNormalize.js";
 import { growthSnapshotDates, runGrowthSnapshotTick, unfinishedGrowthSnapshotDates } from "./lib/growthSnapshotLifecycle.js";
 import { createSupabaseFetchWithRetry } from "./lib/supabaseFetchRetry.js";
 const __envdir = dirname(fileURLToPath(import.meta.url));
@@ -824,7 +827,11 @@ const TRAINING_DATE_FORECAST_ALERT_KEY = "training-date-forecast";
 const TRAINING_DATE_FORECAST_REALERT_MS = 6 * 60 * 60 * 1000;
 let lastTrainingDateForecastSignature = null;
 async function runTrainingDateForecastWatchCron() {
-  const result = await dryRunTomorrowTrainingDate({ supabase, now: new Date() });
+  // Retry only the read-only forecast, never the alerts or the training itself.
+  const now = new Date();
+  const result = await withSupabaseRetry(() => dryRunTomorrowTrainingDate({ supabase, now }), {
+    retries: 1, delayMs: 5_000,
+  });
   if (!result.ran) return;
   if (result.perDateSkippedGameDays.length) {
     console.log(`  ↳ træningsdato-varsel ${result.tickDate}: dato-loftet springer løbsdag(e) uden etape over i ${result.perDateSkippedGameDays.length} division(er)`);
@@ -1511,7 +1518,7 @@ async function runRankingMatviewRefreshCron() {
 // kadence uden en ny interval-bucket. Til "▲/▼ siden sidste uge"-pilene på
 // /global-rank.
 async function runGlobalRankWeeklySnapshotCron() {
-  await takeGlobalRankWeeklySnapshotSafe(supabase);
+  if (!await takeGlobalRankWeeklySnapshotSafe(supabase)) throw new Error("Weekly rank snapshot failed");
 }
 
 // ─── Traffic-events retention: hold rå anonyme web-events ≤180 dage (#2040) ───
@@ -1535,12 +1542,7 @@ async function runTrafficRetentionCron() {
 // service_role bypasser RLS (tabellen er ellers 100% klient-utilgængelig).
 async function runIdentityEventsRetentionCron() {
   const cutoff = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
-  const { error } = await supabase.from("identity_events").delete().lt("created_at", cutoff);
-  if (error) {
-    // GDPR-relevant rå-data ryddes aldrig op hvis dette fejler vedvarende — alarm.
-    console.error("  ❌ identity_events retention fejlede:", error.message);
-    sentryCapture(error, { tags: { cron: "identity events retention" } });
-  }
+  return retryMaintenance(() => supabase.from("identity_events").delete().lt("created_at", cutoff));
 }
 
 // Compute today's open row and finalize the previous UTC day if needed.
@@ -2221,6 +2223,14 @@ export function startCron() {
     { offsetMs: 35 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
   );
 
+
+  // #8531: aldringens fald natten efter hver løbsdato. Uden for kontakten er det ét flag-opslag.
+  // Idempotent (kvittering i samme transaktion); mistede nætter indhentes af næste kørsel, og er
+  // et point mere end et døgn over tiden, alarmeres der.
+  startClockAlignedInterval(
+    trackedTick("gradual aging", () => runGradualAgingCron({ supabase, now: new Date(), captureException: sentryCapture })),
+    { offsetMs: 45 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
+  );
 
   // Talentspejder: modner scout_assignments (missioner hvert tick, #3997; target-backstop efter kl. 22, #2244)
   startClockAlignedInterval(

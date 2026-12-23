@@ -4,7 +4,7 @@ import {prepareFillStage7864} from './raceTacticsBulk7864.js';
 
 const now=new Date('2026-11-11T10:00:00Z');
 const baseRoleByRider=new Map([['a','captain'],['b','helper']]);
-const rolesCtx={stage_count:3,stages_completed:0,teamRiderIds:new Set(['a','b']),baseRoleByRider,abandonedRiderIds:new Set(),overrides:[]};
+const rolesCtx={stage_count:3,stages_completed:0,teamRiderIds:new Set(['a','b']),baseRoleByRider,rawRoleByRider:baseRoleByRider,rawOverrides:[],abandonedRiderIds:new Set(),overrides:[]};
 const ordersCtx={...rolesCtx,race_completed:false,scheduleByStage:new Map([[2,'2026-11-12T10:00:00Z']])};
 const profile={stage_number:2,distance_km:160,profile_type:'flat',climbs:[],sprints:[]};
 const plan={stage_number:2,overrides:[],order:{breakaway_stance:'neutral',riders:[{rider_id:'a',effort:'normal',try_break:false,leadout:false,plan:[{task:'stay_sheltered'},{task:'ride_for_result',from:{at:'final_km'}}]}]}};

@@ -33,7 +33,7 @@ import { clearRaceResultsSnapshots } from "./raceResultsSnapshotCache.js";
 
 export async function applyStageResultAtomic(
   client,
-  { raceId, stageIndex, stageNumber, totalStages, resultRows },
+  { raceId, stageIndex, stageNumber, totalStages, resultRows, atomicResume = false },
 ) {
   if (!client?.rpc) {
     throw new Error("applyStageResultAtomic requires a Supabase client with rpc()");
@@ -50,7 +50,9 @@ export async function applyStageResultAtomic(
   }
   assertValidEntrantRows(resultRows);
 
-  const { data, error } = await client.rpc("apply_stage_result", {
+  // #9615: ingen gentagelse på den gamle vej ved et ukendt udfald af en skrivning.
+  const rpc = atomicResume === true ? "apply_stage_result_with_finalize_9615" : "apply_stage_result";
+  const { data, error } = await client.rpc(rpc, {
     p_race_id: raceId,
     p_stage_index: stageIndex,
     p_stage_number: stageNumber,
