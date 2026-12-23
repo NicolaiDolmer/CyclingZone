@@ -956,6 +956,8 @@ features:
     epic: 8931
     verified: 2026-12-22
     note: 'Slukket; siden mangler.'
+    decision: goer-faerdigt
+    decide_by: 2027-01-04
 
   - id: rider-primary-type-from-distribution
     area: squad
