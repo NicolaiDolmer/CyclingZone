@@ -1453,7 +1453,7 @@
       },
       "stageMeta": "Étape {number} · verrouillage {time}",
       "sprintTrainRiders": "{count, plural, =0 {Personne} one {# coureur} other {# coureurs}} pour {name}",
-      "sprintTrainNone": "Aucun sprinteur dans cette équipe.",
+      "sprintTrainNone": "Aucun coureur n'a le rôle Sprinteur.",
       "locked": "Verrouillé",
       "lockedStage": "Étape {number} verrouillée à {time}. C'est avec ça que tu les as envoyés.",
       "lockedStageNoTime": "L'étape {number} est verrouillée. C'est avec ça que tu les as envoyés.",

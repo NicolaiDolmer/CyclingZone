@@ -1434,7 +1434,7 @@
       },
       "stageMeta": "Etape {number} · låser {time}",
       "sprintTrainRiders": "{count, plural, =0 {Ingen} one {# rytter} other {# ryttere}} for {name}",
-      "sprintTrainNone": "Holdet har ingen sprinter.",
+      "sprintTrainNone": "Ingen rytter har rollen Sprinter.",
       "locked": "Låst",
       "lockedStage": "Etape {number} låste kl. {time}. Det her sendte du dem ud med.",
       "lockedStageNoTime": "Etape {number} er låst. Det her sendte du dem ud med.",

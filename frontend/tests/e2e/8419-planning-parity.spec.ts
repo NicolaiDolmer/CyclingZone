@@ -22,7 +22,7 @@ async function open(page: Page, path: string, { peaks = true } = {}) {
   await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true } }));
   await answer("**/api/races/*/selection", (url) => planningSelectionSeed(url.pathname.split("/").at(-2)!));
   await answer("**/api/races/selection/season**", (url) => (url.searchParams.get("season_number") === "2"
-    ? { ...PLANNING_SEASON_SEED, season: { id: "s2", number: 2 }, readOnly: true, entries: [] }
+    ? { ...PLANNING_SEASON_SEED, season: { id: "s2", number: 2 }, readOnly: true, entries: [], races: PLANNING_SEASON_SEED.races.map((race) => ({ ...race, status: "scheduled", lineupLocked: false })) }
     : PLANNING_SEASON_SEED));
   if (peaks) await answer("**/api/peak-plans/board**", (url) => (url.searchParams.get("season_number") === "2"
     ? { ...previewPlannerBoard(), season: { id: "s2", number: 2 }, availableSeasons: seasons, divisionPending: true, expectedDivision: 3 }
