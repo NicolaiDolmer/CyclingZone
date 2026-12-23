@@ -79,7 +79,7 @@
   "../backend/lib/boardMandateEngine.js": {
     "TS18046": 4,
     "TS2322": 5,
-    "TS2339": 57,
+    "TS2339": 56,
     "TS2353": 13
   },
   "../backend/lib/boardMandateNames.js": {
