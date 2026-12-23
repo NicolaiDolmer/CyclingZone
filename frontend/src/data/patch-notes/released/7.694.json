@@ -1,4 +1,6 @@
 {
+  "version": "7.694",
+  "date": "2026-12-23",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Du kender hurtigere dine egne rytteres potentiale",
         "body": "Skønnet på dine egne ryttere bliver nu sikkert efter færre træningsdage end før. Gode trænere og faciliteter gør det stadig hurtigere. Du ser de nye tal fra søndag 27. december."
       },
-      "refs": [8855]
+      "refs": [
+        8855
+      ]
     }
   ]
 }
