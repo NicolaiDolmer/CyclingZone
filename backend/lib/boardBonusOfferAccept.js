@@ -7,8 +7,10 @@
 // finance-transaktionen og den status='active'-betingede flip gør et samtidigt
 // dobbeltklik sikkert: anden kreditering rammer 23505 og springes over.
 
+import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { applyAcceptedBonusGoal } from "./boardBonusGoal.js";
+import { isSeasonSwitchRunning } from "./bonusOfferDuringSwitch9744.ts";
 import {
   finalizeBonusOfferAccept,
   isBonusOfferSeasonJudged,
@@ -30,6 +32,12 @@ export async function acceptBonusOffer({ supabase, teamId, offerId, actorId = nu
   const loaded = await loadActiveBonusOffer({ supabase, teamId, offerId });
   if (!loaded.ok) {
     return { ok: false, status: 404, body: { error: "Tilbud ikke fundet eller allerede behandlet" } };
+  }
+
+  // #9744 (ejer 22/12): mens sæsonen skifter, vises tilbuddet ikke, og et ja fra
+  // en gammel fane afvises. Intet udbetales, og tilbuddet står stadig åbent bagefter.
+  if (await isSeasonSwitchRunning(supabase)) {
+    return { ok: false, status: 409, body: { error: "The season is changing. The offer was not changed." } };
   }
 
   // Ejer 22/12: et tilbud, hvis sæson er dømt, afvises. Målet kan ikke længere
@@ -66,8 +74,11 @@ export async function acceptBonusOffer({ supabase, teamId, offerId, actorId = nu
       return creditFailed;
     }
     if (team) {
-      const { data: activeSeason, error: seasonError } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
-      if (seasonError) {
+      // #9744: midt i sæsonskiftet kan to sæsoner være aktive; den nyeste gælder.
+      let activeSeason;
+      try {
+        activeSeason = await loadSingleActiveSeason(supabase, { tag: "board-bonus-offer-accept" });
+      } catch (seasonError) {
         captureException(seasonError);
         return creditFailed;
       }

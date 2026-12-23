@@ -797,6 +797,16 @@ Alle afhjælpninger er prod-skrivninger. De kræver ejer-go og køres **før** t
 
 > Kilde: status quo-forslag 1 (ejer-ja 22/9), read-only research 23/9. Planen taender intet; hvert trin kraever ejerens go.
 
+## S6 → S7 (26/12 2026): gradvis aldring (#8531)
+
+Kontakten `gradual_aging_8531` er slukket som udgangspunkt. Slukket falder hele årets aldring ved skiftet, som altid.
+
+1. **Tænding (ejer-only):** efter migrationen `2026-12-22-8531-gradual-aging.sql` er kørt, og før skiftet starter. Tændes den efter skiftet, sker der intet før næste skifte.
+2. **Under skiftet:** fejler aldringen, stopper hele skiftet **før** sæsonen offentliggøres. S7 åbner altså ikke med manglende aldring. Ret årsagen, og kør skiftet igen: ryttere, der er færdige, springes over, og ingen ældes to gange. Det gælder både tændt og slukket, fordi skiftet altid først spørger efter en uafsluttet plan.
+3. **Efter skiftet:** første point falder natten efter første løbsdato. Er et point mere end et døgn over tiden, kommer der en alarm i Sentry ("Gradual aging: ability points are more than a day overdue") med dato og årsag. `stages` betyder, at en etape ikke er kørt færdig.
+4. **Slukkes kontakten midt i sæsonen:** der falder ikke mere dagligt. Resten af planen falder samlet ved næste skifte.
+5. **Koden må ikke rulles tilbage midt i sæsonen.** Den gamle kode kender ikke planen, så resten af faldet ville gå tabt. Brug kontakten i stedet.
+
 ## Reference
 
 ### Løbsdags-dry-run (#5904)
