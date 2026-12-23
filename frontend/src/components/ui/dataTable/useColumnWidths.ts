@@ -6,6 +6,7 @@
 //
 // Samtidig måles placeringen, ændringen og flaget, så navnet kan låses lige til højre for dem.
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { withoutSums } from "./summaryRowModel.ts";
 
 /** Navnets afstand til venstre kant (placering + ændring + flag). */
 export const LEAD_VAR = "--table-lead";
@@ -14,7 +15,7 @@ export const NATION_VAR = "--table-nation";
 /** Ændringens afstand til venstre kant (placeringen). */
 export const RANK_VAR = "--table-rank";
 
-export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string): void {
+export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string, exact = false): void {
   const held = useRef<{ resetKey: string; widths: Map<string, number> }>({ resetKey: "", widths: new Map() });
   // Uden afhængigheder med vilje: enhver tegning kan have bragt bredere indhold.
   useLayoutEffect(() => {
@@ -28,7 +29,13 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     if (enabled && !hasRows) return;
     const { widths } = held.current;
     // Læs alt først, skriv bagefter: ét layout i stedet for ét pr. kolonne.
-    const now = heads.map((th) => Math.ceil(th.getBoundingClientRect().width));
+    // Uden sumlinjens tal: de kræver selv deres plads og må ikke låse kolonnen bredere end rækkerne.
+    let now: number[] = [];
+    withoutSums(table, () => {
+      // `exact`: hele pixels rundet op på 20 kolonner gør en tabel, der lige passer, 3-4 px bredere
+      // end sin ramme, og så kommer der en scrollbar uden noget at rulle til.
+      now = heads.map((th) => (exact ? Math.floor(th.getBoundingClientRect().width * 64) / 64 : Math.ceil(th.getBoundingClientRect().width)));
+    });
     heads.forEach((th, i) => {
       const key = th.dataset.colKey ?? "";
       const width = Math.max(now[i], widths.get(key) ?? 0);

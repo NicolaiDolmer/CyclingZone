@@ -27,12 +27,14 @@ import { logEvent } from "../../../lib/logEvent.js";
 import { moveBefore, moveStep, useTableColumnChoice, type LegacyColumns } from "../../../lib/tableColumnChoice.ts";
 import type { TableId } from "../../../lib/tableRegistry.ts";
 import { useIsMobileViewport, useMediaQuery } from "../../../hooks/useMediaQuery.ts";
-import { COUNT, MOBILE_SCROLLER, WRAP, mergeRowProps } from "../dataTableStyles.js";
+import { COUNT, MOBILE_SCROLLER, SUMMARY_FOCUS_ROOM, WRAP, mergeRowProps } from "../dataTableStyles.js";
 import { SORT_BUTTON, SortIndicator, ariaSortFor } from "../SortableTh.jsx";
 import { TableRowContext } from "../tableRowContext.js";
 import TableTitleBar from "../TableTitleBar.tsx";
 import { tableControlPayload, type TitleBarColumns } from "../tableTitleBar.ts";
 import { ColumnPanel, ColumnPanelReset, ColumnSaveProblem, type PanelColumn } from "./ColumnPanel.tsx";
+import { SummaryRow } from "./SummaryRow.tsx";
+import { summaryShown } from "./summaryRowModel.ts";
 import { TableFrame, useFrameMode } from "./TableFrame.tsx";
 import {
   PHONE_COLUMNS,
@@ -51,9 +53,10 @@ import {
   phoneOrder,
   pinnedColumns,
   sortChoices,
+  viewColumnsHidden,
   type StandardSlot,
 } from "./standardColumns.ts";
-import { HEAD_TEXT, headWrap, bodyCellClass, headCellClass, pinStyle, type Pin, type TableForm } from "./standardStyles.ts";
+import { HEAD_TEXT, headWrap, bodyCellClass, gutter, headCellClass, pinStyle, type Pin, type TableForm } from "./standardStyles.ts";
 import { SCROLL_BOX_QUERY, ariaRowCount, assertUniqueSortKeys, frameBoxed, sortingStateFor } from "./tanstackTableModel.ts";
 import { useColumnWidths } from "./useColumnWidths.ts";
 import { useReorderDrag } from "./useReorderDrag.ts";
@@ -88,6 +91,10 @@ export interface StandardColumn {
   phoneColumn?: boolean;
   /** Gruppe med fælles «Vis alle» / «Skjul alle» i kolonnevælgeren. */
   group?: string;
+  /** Kolonnens tal i sumlinjen, regnet på de viste rækker. Kræver `summaryLabel` på tabellen. */
+  summary?: (rows: Row[]) => ReactNode;
+  /** Kolonnen har altid plads til hele summen på én linje (tal og enhed). */
+  summaryKeep?: boolean;
   /** Egen overskrift (fx to sorterbare ord). */
   renderHeader?: (ctx: { sort?: string; sortDir?: string; onSort?: (sortKey: string) => void; form: TableForm }) => ReactNode;
   [extra: string]: any;
@@ -121,6 +128,11 @@ export interface StandardDataTableProps {
    * kolonner, visningen ikke bruger; spillerens valg røres ikke. Computeren viser alt.
    */
   views?: TableViews | null;
+  /**
+   * Tænder sumlinjen nederst (TABLE_STANDARD §6) og er dens etiket. Kun computerens form:
+   * den eneste side med en sumlinje, Mit hold, har sin egen tabel på telefonen.
+   */
+  summaryLabel?: ReactNode;
   /** Et ældre valg på enheden, der bruges, til kontoen har et. */
   legacyColumns?: LegacyColumns | null;
   onVisibleColumns?: ((info: { viewport: string; keys: string[] }) => void) | null;
@@ -130,6 +142,8 @@ export interface TableViews {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** Siden har selv et skift på computer, så visningens `hidden` gælder også dér. */
+  computer?: boolean;
   options: { value: string; label: string; hidden?: Iterable<string> }[];
 }
 
@@ -142,6 +156,8 @@ const FIRST_ROWS = 30;
 const FOCUSABLE = "a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])";
 const FOCUS_RING =
   "[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1";
+// Piletasterne ruller selve rækken frem; samme plads som SUMMARY_FOCUS_ROOM.
+const ROW_FOCUS_ROOM = "[&_tr]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_6rem)]";
 
 // Navnet forkortes aldrig (ejer 17/12). Computer: hele navnet på én linje, og kolonnen
 // retter sig efter det. Telefonen: det brydes mellem ord. Fuld tabel er to lag med samme
@@ -259,6 +275,7 @@ export function StandardDataTable({
   phoneDefaults = null,
   legacyPhoneOrder,
   views = null,
+  summaryLabel = null,
   legacyColumns = null,
   onVisibleColumns = null,
 }: StandardDataTableProps) {
@@ -292,8 +309,7 @@ export function StandardDataTable({
   });
   const { order } = choice;
   const orderKey = order.join(",");
-  const view = narrow ? views?.options.find((option) => option.value === views.value) : null;
-  const outOfView = new Set(view?.hidden ?? []);
+  const outOfView = viewColumnsHidden(views, narrow);
   if (form === "phone") for (const c of columns) if (c.phoneColumn === false) outOfView.add(c.key);
   const hiddenKey = columns
     .filter((c) => choice.hidden.has(c.key) || outOfView.has(c.key))
@@ -352,6 +368,7 @@ export function StandardDataTable({
     .filter((c): c is StandardColumn => Boolean(c));
   const modelRows = table.getRowModel().rows;
   const hasRows = modelRows.length > 0;
+  const hasSummary = form === "table" && summaryShown(summaryLabel, modelRows.length);
   const zones = modelRows.map((row) => (rowZone ? rowZone(row.original, row.index) : null));
 
   // ── Form og kolonner ──────────────────────────────────────────────────────
@@ -388,6 +405,7 @@ export function StandardDataTable({
     form === "table",
     hasRows,
     `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}`,
+    Boolean(views?.computer),
   );
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
@@ -622,6 +640,7 @@ export function StandardDataTable({
       renderRow={rowRenderer(cols, part)}
       onKeyDown={onKeyDown}
       empty={part === "data" ? null : empty}
+      summaryRoom={hasSummary}
     />
   );
 
@@ -694,7 +713,7 @@ export function StandardDataTable({
   // rulleområdet. Uden den gør den siden bredere end skærmen i Safari.
   const tableProps = {
     "aria-label": label,
-    "aria-rowcount": ariaRowCount(modelRows.length, Boolean(empty)),
+    "aria-rowcount": ariaRowCount(modelRows.length, Boolean(empty), hasSummary),
   };
   const layoutKey = `${visibleKeys}|${modelRows.length}`;
   const pageHead = frameMode === "page";
@@ -714,6 +733,16 @@ export function StandardDataTable({
               <table ref={tableRef} className="relative w-max min-w-full border-collapse" data-sortable {...tableProps}>
                 <thead>{headerRow(visibleCols, true)}</thead>
                 {body(visibleCols, "all")}
+                {hasSummary && (
+                  <SummaryRow
+                    columns={visibleCols.map((c) => ({ ...c, sticky: c.slot === "name" }))}
+                    rows={rows}
+                    label={summaryLabel}
+                    placement={frameMode}
+                    rowIndex={modelRows.length + 2}
+                    spaceOf={(c) => gutter(shape(c as StandardColumn))}
+                  />
+                )}
               </table>
             </TableFrame>
             {drag.drop && (
@@ -775,14 +804,16 @@ interface StandardBodyProps {
   renderRow: (index: number, measure?: Measure) => ReactNode;
   onKeyDown: (event: KeyboardEvent<HTMLTableSectionElement>) => void;
   empty: ReactNode;
+  /** En fast sumlinje dækker bunden: en række med fokus skal stå fri af den. */
+  summaryRoom: boolean;
 }
 
-function StandardBody({ virtualize, cols, count, scroll, scrollerRef, rowPx, measured, getKey, apiRef, renderRow, onKeyDown, empty }: StandardBodyProps) {
+function StandardBody({ virtualize, cols, count, scroll, scrollerRef, rowPx, measured, getKey, apiRef, renderRow, onKeyDown, empty, summaryRoom }: StandardBodyProps) {
   const bodyRef = useRef<HTMLTableSectionElement | null>(null);
   const firstRows = (n: number) => Array.from({ length: n }, (_, index) => renderRow(index));
   return (
     <TableRowContext.Provider value={true}>
-      <tbody ref={bodyRef} onKeyDown={onKeyDown} className={FOCUS_RING}>
+      <tbody ref={bodyRef} onKeyDown={onKeyDown} className={summaryRoom ? `${FOCUS_RING} ${SUMMARY_FOCUS_ROOM} ${ROW_FOCUS_ROOM}` : FOCUS_RING}>
         {count === 0 && empty && (
           <tr aria-rowindex={2}>
             <td colSpan={cols} className="border-t border-cz-border p-4">

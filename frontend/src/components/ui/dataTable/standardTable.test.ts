@@ -13,6 +13,7 @@ import {
   pinnedColumns,
   sortChoices,
   type StandardColumnShape,
+  viewColumnsHidden,
 } from "./standardColumns.ts";
 import { dropTarget, edgeScroll } from "./reorderModel.ts";
 import { bodyCellClass, headCellClass, pinStyle } from "./standardStyles.ts";
@@ -160,4 +161,14 @@ test("#9516: sorteringen har alle sorterbare kolonner, også dem spilleren har s
   const choices = sortChoices(cols, ["watch", "rating", "climbing", "sprint"], new Set(["climbing"]));
   assert.deepEqual(choices.map((c) => c.key), ["nationality_code", "firstname", "rating", "sprint", "climbing"]);
   assert.equal(choices.at(-1)?.label, "Klatring");
+});
+
+test("en visning skjuler kun kolonner på computeren, når siden selv beder om det", () => {
+  const options = [{ value: "overview", label: "Overblik" }, { value: "abilities", label: "Evner", hidden: ["age", "value"] }];
+  const hidden = (value: string, narrow: boolean, computer?: boolean) => [...viewColumnsHidden({ value, options, computer }, narrow)];
+  assert.deepEqual(hidden("abilities", true), ["age", "value"]);
+  assert.deepEqual(hidden("abilities", false), [], "de andre tabeller viser alt på computer");
+  assert.deepEqual(hidden("abilities", false, true), ["age", "value"]);
+  assert.deepEqual(hidden("overview", false, true), []);
+  assert.deepEqual([...viewColumnsHidden(null, true)], []);
 });

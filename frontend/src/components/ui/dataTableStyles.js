@@ -206,9 +206,12 @@ export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zo
 //         falde ned under det, så summerne ikke skubber de sidste kolonner ud (ejer 17/12).
 //   none: kun mens den virtualiserede krop måler rækkernes egne bredder (withoutSums).
 //   rows: nødform, når to tekster ellers ville støde sammen: 11 px på hver sin linje.
-/** @param {{ label?: boolean, numeric?: boolean, tight?: boolean | "matrix", keep?: boolean }} [opts] */
-export function summaryTextClass({ label = false, numeric = false, tight = false, keep = false } = {}) {
+// `fill` (#9329): den færdige tabel er så bred som sit indhold, så et ønske ville gøre kolonnen
+// bredere. Her kræver summen kun sit bredeste ord og fylder ellers den kolonne, der er.
+/** @param {{ label?: boolean, numeric?: boolean, tight?: boolean | "matrix", keep?: boolean, fill?: boolean }} [opts] */
+export function summaryTextClass({ label = false, numeric = false, tight = false, keep = false, fill = false } = {}) {
   return [
+    fill ? "w-min min-w-full" : "",
     // `keep` (#9447, ejer 18/12): på computer kræver kolonnen altid hele summens bredde, så tal
     // og enhed ikke brydes. På telefon gør kolonnen ikke navnene smallere; summen må i stedet
     // bruge luften til venstre, og støder den ind i en anden, står de i hver sin række.
@@ -230,12 +233,12 @@ const SUMMARY_ROWS =
 // ::before, fordi en celles egne kanter og runde hjørner ikke følger med en sticky
 // celle i en tabel med `border-collapse`. Topkanten er en hairline, ingen skygge.
 // 40 px høj på én linje. Telefonen: runde hjørner kun øverst, hairline hele vejen rundt.
-/** @param {{ label?: boolean, numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, compact?: boolean, tight?: boolean | "matrix", placement?: "page" | "box" | "static", mobile?: boolean, first?: boolean, last?: boolean }} [opts] */
-export function summaryCellClass({ label = false, numeric = false, sticky = false, stickyEnd = false, compact = false, tight = false, placement = "static", mobile = false, first = false, last = false } = {}) {
+/** @param {{ label?: boolean, numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, compact?: boolean, tight?: boolean | "matrix", placement?: "page" | "box" | "static", mobile?: boolean, first?: boolean, last?: boolean, space?: string | null }} [opts] `space` = rækkernes egen luft (#9329) */
+export function summaryCellClass({ label = false, numeric = false, sticky = false, stickyEnd = false, compact = false, tight = false, placement = "static", mobile = false, first = false, last = false, space = null } = {}) {
   const fixed = placement !== "static";
   const floating = mobile && fixed;
   return [
-    label ? `text-left text-xs font-semibold ${fixed ? "" : "leading-5"} text-cz-2 font-data ${mobile || compact ? "px-2" : "px-4"}` : `${floating ? "text-xs" : "text-sm"} font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
+    label ? `text-left text-xs font-semibold ${fixed ? "" : "leading-5"} text-cz-2 font-data ${space ?? (mobile || compact ? "px-2" : "px-4")}` : `${floating ? "text-xs" : "text-sm"} font-[650] text-cz-1 ${space ?? gutter(compact, tight)} ${align(numeric, tight)}`,
     "py-2.5",
     !fixed && (label || numeric) ? "whitespace-nowrap" : "",
     fixed ? `h-10 leading-4 group-data-[fit=none]/sum:max-w-0 ${SUMMARY_ROWS}` : "",

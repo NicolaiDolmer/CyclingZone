@@ -110,6 +110,18 @@ export function sortChoices<C extends StandardColumnShape & { sortKey?: string |
     .map((c) => ({ key: c.sortKey as string, label: c.sheetLabel ?? c.key }));
 }
 
+/**
+ * De kolonner, den valgte visning ikke bruger. Computeren viser alt, medmindre siden selv
+ * har et skift dér (`computer`: Mit holds Overblik | Evner); telefonen følger altid visningen.
+ */
+export function viewColumnsHidden(
+  views: { value: string; computer?: boolean; options: { value: string; hidden?: Iterable<string> }[] } | null | undefined,
+  narrow: boolean,
+): Set<string> {
+  if (!views || !(narrow || views.computer)) return new Set();
+  return new Set(views.options.find((option) => option.value === views.value)?.hidden ?? []);
+}
+
 export function columnProblems(columns: readonly (StandardColumnShape & { sheetLabel?: string })[]): string[] {
   const problems: string[] = [];
   const keys = columns.map((c) => c.key);

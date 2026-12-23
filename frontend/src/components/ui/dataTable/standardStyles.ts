@@ -26,7 +26,7 @@ const align = ({ numeric, tight }: CellOptions) => (tight === "matrix" ? "text-c
 
 // Telefonens tabel går helt ud til skærmens kanter, så første og sidste kolonne får
 // sidens egen luft (16 px).
-function gutter({ form, pin, slot, tight, dense }: CellOptions): string {
+export function gutter({ form, pin, slot, tight, dense }: CellOptions): string {
   if (slot === "rank") return form === "table" ? "w-px pl-4 pr-1.5" : "w-px pl-4 pr-1";
   if (slot === "rank_change") return "w-px px-1.5";
   if (pin === "lead") return form === "table" ? "pl-4 pr-0" : "w-px pl-2 first:pl-4 pr-0";
