@@ -1939,7 +1939,7 @@
       },
       "oppositeOrders": {
         "title": "Ordrer der trækker hver sin vej",
-        "text": "En rytter kan ikke få to ordrer, der trækker hver sin vej, på samme etape. I en etapeplan kører han én opgave ad gangen, og en plan, der starter med Gå i udbrud, kan ikke skifte til Sprinttog senere. I løb på ældre regler, hvor der ikke er en etapeplan, er fire kombinationer spærret: Grupetto med Forsøg udbrud, Grupetto med Sprint-tog, Arbejd med Forsøg udbrud for en hjælper eller udbrudsjæger, og Sprint-tog med Forsøg udbrud. Det valg, der ville støde sammen, er gråt, med en kort linje om hvorfor. En ordre, der blev gemt før reglen, kan altid slås fra, så du selv vælger, hvilken der bliver. Sprint-tog tæller kun, når dit hold har en sprinter på etapen, og aldrig for sprinteren selv."
+        "text": "En rytter kan ikke få to ordrer, der trækker hver sin vej, på samme etape. I en etapeplan kører han én opgave ad gangen, og en plan, der starter med Gå i udbrud, kan ikke skifte til Sprinttog senere. I løb på ældre regler, hvor der ikke er en etapeplan, er fire kombinationer spærret: Grupetto med Forsøg udbrud, Grupetto med Sprint-tog, Arbejd med Forsøg udbrud for en hjælper eller udbrudsjæger, og Sprint-tog med Forsøg udbrud. Det valg, der ville støde sammen, er gråt, med en kort linje om hvorfor. En ordre, der blev gemt før reglen, kan altid slås fra, så du selv vælger, hvilken der bliver. Sprint-tog tæller kun, når en rytter på dit hold har rollen Sprinter på etapen, og aldrig for den rytter selv."
       },
       "effortSteps": {
         "title": "Indsatstrin",
@@ -2537,7 +2537,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "Jeg har to sprintere: den ene har rollen Kaptajn, den anden har rollen Sprinter. Hvem arbejder holdet reelt for?",
-      "a": "Det afgøres pr. etape af terrænet, ikke af hvem du helst vil beskytte den dag: på flade etaper går hjælpernes støtte til sprinteren (eller til kaptajnen, hvis du ikke har sat en sprinter til det løb), og på alle andre etapetyper (bølget, kuperet, bjerge, højbjerge, enkeltstart, brosten, klassiker) går den kun til kaptajnen, uden nogen støtte til sprinteren overhovedet. Kort sagt: kaptajnen er din beskyttede rytter overalt undtagen på flade etaper; sprinteren er specifikt beskyttet på flade spurt-etaper. Sæt begge, hvis du vil køre et reelt to-sporet sprint-og-GC-hold: de konkurrerer aldrig om de samme hjælpere på samme etape. Uden sprinter får en kaptajn, der er sprinter, sprint-toget på flade etaper: dine hjælpere kører i det, medmindre du selv vælger togets ryttere til etapen."
+      "a": "Det afgøres pr. etape af terrænet, ikke af hvem du helst vil beskytte den dag: på flade etaper går hjælpernes støtte til sprinteren (eller til kaptajnen, hvis du ikke har sat en sprinter til det løb), og på alle andre etapetyper (bølget, kuperet, bjerge, højbjerge, enkeltstart, brosten, klassiker) går den kun til kaptajnen, uden nogen støtte til sprinteren overhovedet. Kort sagt: kaptajnen er din beskyttede rytter overalt undtagen på flade etaper; sprinteren er specifikt beskyttet på flade spurt-etaper. Sæt begge, hvis du vil køre et reelt to-sporet sprint-og-GC-hold: de konkurrerer aldrig om de samme hjælpere på samme etape. Har ingen rollen Sprinter, får en kaptajn, der er sprintertype, sprint-toget på flade etaper: dine hjælpere kører i det, medmindre du selv vælger togets ryttere til etapen."
     },
     "forumFaq": {
       "q": "Hvad er Forummet?",
