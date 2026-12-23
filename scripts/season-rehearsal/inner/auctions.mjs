@@ -7,7 +7,7 @@
 //   --part=pause      while the cutover is stopped half-way: nobody can bid and nothing is settled
 //   --part=opened     the new season has just opened
 //   --part=settle     every auction closes, and the clock runs once more
-import { MANAGER } from './controls.mjs';
+import { CONTROLS, MANAGER } from './controls.mjs';
 import { argument, openDatabase, openGame, result, run, S6 } from './lib.mjs';
 
 const IN_THE_PAUSE = '2026-12-26T16:05:00Z';
@@ -137,7 +137,7 @@ export async function warn(db, supabase) {
   const answer = await runSeasonWageWarning({ supabase, now: new Date() });
   console.log('answer', answer);
   const missed = await db.count(`SELECT count(*) FROM rehearsal.auction_cases c JOIN teams t ON t.id = c.winner_id WHERE c.kind = 'poor' AND NOT ${TOLD}`);
-  result('B03', answer.ran ? answer.errors.length + missed : 1);
+  result('B03', answer.ran ? any(answer.errors.length + missed) : 1);
 }
 
 const auctionsNow = (db) => db.query('SELECT id, status, calculated_end, current_price, current_bidder_id FROM auctions ORDER BY id').then((rows) => JSON.stringify(rows));
@@ -161,27 +161,54 @@ export async function pause(db, supabase) {
   result('B05', settled.filter(({ code }) => code !== PAUSED).length + (settled.length ? 0 : 1) + (await auctionsNow(db) === before ? 0 : 1));
 }
 
+// Same leader and same price. Every end before the first possible one is moved to exactly that, and no other is moved.
+// The first possible end is ten minutes after the opening in the daytime, and otherwise in the next opening hours.
+export const REOPENED = `WITH opening AS (SELECT greatest(p.ended_at, c.opened_at) AS at FROM season_auction_pauses_8875 p JOIN season_cutover_readiness c USING (from_season_id)
+    WHERE p.from_season_id = '${S6}'),
+  ends AS (SELECT a.*, b.calculated_end AS was, a.id IS NULL OR a.status NOT IN ${OPEN} OR a.current_price <> b.current_price OR a.current_bidder_id IS DISTINCT FROM b.current_bidder_id AS changed
+    FROM rehearsal.auctions_before b LEFT JOIN auctions a ON a.id = b.id),
+  first AS (SELECT COALESCE(max(calculated_end) FILTER (WHERE calculated_end > was), (SELECT at + interval '10 minutes' FROM opening)) AS "end" FROM ends)
+  SELECT (SELECT count(*) FROM ends, first WHERE changed OR calculated_end <> greatest(was, first."end"))
+    + (SELECT count(*) FROM first, opening WHERE first."end" < at + interval '10 minutes'
+        OR first."end" > at + CASE WHEN extract(hour FROM at AT TIME ZONE 'Europe/Copenhagen') BETWEEN 17 AND 20 THEN interval '11 minutes' ELSE interval '1 day' END)
+    + (SELECT (count(*) <> 1)::int FROM opening)`;
+
 export async function opened(db, supabase) {
   const [row] = await db.query(`SELECT extract(epoch FROM ended_at - started_at)::float8 AS seconds, ended_at FROM season_auction_pauses_8875 WHERE from_season_id = '${S6}'`);
   result('T14', row?.ended_at ? 0 : 1, Math.max(0, row?.seconds ?? 0));
-  // Same leader and same price. Only an end too close to the opening is moved, and then by ten minutes or more.
-  result('B06', await db.count(`SELECT count(*) FROM rehearsal.auctions_before b LEFT JOIN auctions a ON a.id = b.id CROSS JOIN season_auction_pauses_8875 p
-    WHERE p.from_season_id = '${S6}' AND (a.id IS NULL OR a.status NOT IN ${OPEN} OR a.current_price <> b.current_price OR a.current_bidder_id IS DISTINCT FROM b.current_bidder_id
-      OR a.calculated_end < b.calculated_end OR a.calculated_end < p.ended_at + interval '10 minutes'
-      OR (a.calculated_end > b.calculated_end AND b.calculated_end >= p.ended_at + interval '1 day'))`));
-  result('B07', await db.count(`SELECT count(*) FROM loans l JOIN teams t ON t.id = l.team_id WHERE ${MANAGER} AND l.loan_type = 'emergency' AND NOT EXISTS (SELECT 1 FROM rehearsal.loans_before b WHERE b.id = l.id)`));
+  result('B06', await db.count(REOPENED));
+  result('B07', any(await db.count(`SELECT count(*) FROM loans l JOIN teams t ON t.id = l.team_id WHERE ${MANAGER} AND l.loan_type = 'emergency' AND NOT EXISTS (SELECT 1 FROM rehearsal.loans_before b WHERE b.id = l.id)`)));
   result('B08', any(await db.count(`SELECT count(*) FROM teams t JOIN rehearsal.teams_before b ON b.id = t.id WHERE ${MANAGER} AND t.parked_at IS NULL AND t.user_id IS NOT NULL
     AND t.balance < 0 AND b.balance >= 0 AND NOT ${TOLD}`)));
   // The team that could not pay is below zero, and cannot buy until it is above again.
   const [own, poor] = [await oneOf(db, 'own'), await oneOf(db, 'poor')];
   const below = await db.count('SELECT (balance < 0)::int FROM teams WHERE id = $1', [poor.winner_id]);
   const refused = await bid(supabase, own.auction_id, poor.winner_id, 2 * PRICE);
-  result('B09', (below ? 0 : 1) + (String(refused?.message ?? '').includes('market_gate_6181') ? 0 : 1));
-  result('B10', any(await db.count(`SELECT count(*) FROM notifications n WHERE n.metadata::text LIKE '%emergencyLoanEscalation.messageNoLoan%'
+  result('B09', (below ? 0 : 1) + (String(refused?.message ?? '').includes('market_gate_6181:insufficient_available_balance') ? 0 : 1));
+  // The board may only stop a team that was short of wages the season before too.
+  result('B10', any(await db.count(`SELECT count(*) FROM notifications n JOIN teams t ON t.user_id = n.user_id JOIN rehearsal.teams_before o ON o.id = t.id
+    WHERE n.metadata::text LIKE '%emergencyLoanEscalation.messageNoLoan%' AND COALESCE(o.emergency_loan_streak, 0) = 0
     AND NOT EXISTS (SELECT 1 FROM rehearsal.notifications_before b WHERE b.id = n.id)`)));
 }
 
-const LEDGER = `finance_transactions f WHERE f.related_entity_id::text = a.id::text AND NOT EXISTS (SELECT 1 FROM rehearsal.finance_before x WHERE x.id = f.id)`;
+const SOLD = "COALESCE(a.status = 'completed' AND a.current_bidder_id IS NOT NULL, false)";
+// Every buyer pays once. Money comes in for three reasons only, each once, to the right team and with the right amount:
+// the seller's price, the bank's guaranteed price, and the price to the team whose academy offer ran out.
+export const PAYMENTS = `SELECT count(*) FROM (SELECT ${SOLD} AS sold, o.team_id AS seller, a.current_bidder_id AS buyer, m.* FROM rehearsal.auctions_before b
+    LEFT JOIN auctions a ON a.id = b.id LEFT JOIN rehearsal.riders_before o ON o.id = b.rider_id CROSS JOIN LATERAL (
+      SELECT count(*) FILTER (WHERE f.amount < 0) AS payments, count(*) FILTER (WHERE f.amount = -a.current_price AND f.team_id = a.current_bidder_id) AS paid,
+        count(*) FILTER (WHERE f.amount > 0) AS income, count(DISTINCT f.reason_code) FILTER (WHERE f.amount > 0 AND CASE f.reason_code
+          WHEN 'auction_seller_payout' THEN ${SOLD} AND f.amount = a.current_price AND f.team_id = o.team_id AND o.team_id <> a.current_bidder_id
+          WHEN 'auction_guaranteed_bank_sale' THEN NOT ${SOLD} AND a.is_guaranteed_sale AND f.amount = a.guaranteed_price AND f.team_id = o.team_id
+          WHEN 'intake_expiry_auction_compensation' THEN ${SOLD} AND f.amount = a.current_price AND f.team_id = a.expired_intake_team_id END) AS lawful,
+        count(*) FILTER (WHERE f.reason_code = 'auction_seller_payout') AS received
+      FROM finance_transactions f WHERE f.related_entity_id::text = b.id::text AND NOT EXISTS (SELECT 1 FROM rehearsal.finance_before x WHERE x.id = f.id)) m) x
+  WHERE payments <> sold::int OR paid <> sold::int OR income <> lawful
+    OR (sold AND seller <> buyer AND received <> 1 AND EXISTS (SELECT 1 FROM teams t WHERE t.id = seller AND ${MANAGER}))`;
+// A leader at the close gets the rider. The game's own rules on room in the two squads are the only lawful no ($1).
+const NO_ROOM = ['squad_full', 'club_roster_full', 'academy_full', 'seller_squad_floor'];
+export const LOST_LEADS = `SELECT count(*) FROM rehearsal.auctions_before b LEFT JOIN auctions a ON a.id = b.id
+  WHERE b.current_bidder_id IS NOT NULL AND a.status IS DISTINCT FROM 'completed' AND b.id <> ALL($1::uuid[])`;
 const SEEDED = 'rehearsal.auctions_before b JOIN auctions a ON a.id = b.id JOIN riders r ON r.id = a.rider_id JOIN rehearsal.riders_before o ON o.id = r.id';
 
 export async function settle(db, supabase) {
@@ -189,17 +216,13 @@ export async function settle(db, supabase) {
   const results = [...(moved ? await settleAt(supabase, Date.parse(moved) + 1000) : []), ...await settleAt(supabase, ALL_CLOSED)];
   result('B11', results.filter(({ ok }) => !ok).length + await db.count(`SELECT count(*) FROM ${SEEDED} WHERE a.status IN ${OPEN}
     OR (a.status = 'completed' AND a.current_bidder_id IS NOT NULL AND a.current_bidder_id NOT IN (COALESCE(r.team_id, r.id), COALESCE(r.pending_team_id, r.id)))`)
-    + await db.count(`SELECT count(*) FROM rehearsal.auction_cases c JOIN auctions a ON a.id = c.auction_id WHERE c.winner_id IS NOT NULL AND a.status <> 'completed'`));
-  // Every buyer pays once and every manager who sells is paid once. An auction that sold nothing costs nobody anything.
-  result('B12', await db.count(`SELECT count(*) FROM (SELECT a.status = 'completed' AND a.current_bidder_id IS NOT NULL AS sold, o.team_id AS seller, a.current_bidder_id AS buyer,
-      (SELECT count(*) FROM ${LEDGER} AND f.amount < 0) AS payments,
-      (SELECT count(*) FROM ${LEDGER} AND f.amount = -a.current_price AND f.team_id = a.current_bidder_id) AS paid,
-      (SELECT count(*) FROM ${LEDGER} AND f.amount = a.current_price AND f.team_id = o.team_id) AS received
-      FROM ${SEEDED}) x
-    WHERE payments <> sold::int OR paid <> sold::int
-      OR (sold AND seller <> buyer AND EXISTS (SELECT 1 FROM teams t WHERE t.id = seller AND ${MANAGER}) AND received <> 1)`));
+    + await db.count(`SELECT count(*) FROM rehearsal.auction_cases c JOIN auctions a ON a.id = c.auction_id WHERE c.winner_id IS NOT NULL AND a.status <> 'completed'`)
+    + await db.count(LOST_LEADS, [results.filter(({ code }) => NO_ROOM.includes(code)).map((one) => one.auction_id)]));
+  result('B12', await db.count(PAYMENTS));
   result('B13', await db.count(`SELECT count(*) FROM ${SEEDED} WHERE o.contract_end_season < 7 AND o.team_id IS NOT NULL AND NOT r.is_retired
     AND (CASE WHEN a.status = 'completed' AND a.current_bidder_id IS NOT NULL THEN COALESCE(r.contract_end_season, 0) < 7 ELSE r.team_id IS NOT NULL END)`));
+  // The controls after the cutover were too early for this: money and contracts once more, now without open auctions.
+  for (const check of ['D01', 'K06', 'K07']) result(check, await db.count(CONTROLS[check]));
   const outcome = async () => `${await auctionsNow(db)}${await db.count('SELECT count(*) FROM finance_transactions')}|${await db.count('SELECT sum(balance) FROM teams')}`;
   const once = await outcome();
   const again = await settleAt(supabase, ALL_CLOSED);

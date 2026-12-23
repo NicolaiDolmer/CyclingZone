@@ -106,21 +106,21 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 
 ### Auktioner (`G12`)
 
-De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og én af hver slags lægges til. `D01` og `F01` er "ikke prøvet" her, fordi åbne auktioner og udløbne kontrakter er meningen; `B06`, `B11` og `B13` tager deres plads. Aldringens `I12` og `I14`-`I16` kontrolleres også; `I13` kræver en kørsel med slukket aldring og hører til `G11`.
+De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og én af hver slags lægges til. `D01` tæller her kun udløbne kontrakter uden åben auktion, og `F01` kun auktioner med en pensioneret rytter. Når alle auktioner er afregnet, kontrolleres `D01`, `K06` og `K07` igen uden undtagelser. Aldringens `I12` og `I14`-`I16` kontrolleres også; `I13` kræver en kørsel med slukket aldring og hører til `G11`.
 
 | Nummer | Betydning |
 |---|---|
 | `B01` | Slukket: skiftet ventede ikke på auktionerne, eller gik i gang alligevel |
 | `B02` | Slags auktioner, der ikke kunne laves på kopien, eller for få åbne auktioner. Så beviser resten mindre |
-| `B03` | Lønbeskeden: hold uden svar, eller holdet uden penge fik den ikke |
+| `B03` | Lønbeskeden: mindst ét hold uden svar, eller holdet uden penge fik den ikke (ja eller nej, ikke hvor mange) |
 | `B04`, `B05` | I pausen: bud, automatisk bud eller ny auktion blev ikke afvist; en auktion blev afregnet eller ændret |
-| `B06` | Efter åbningen: auktioner, der er lukket, har ny pris eller ny fører, eller slutter for tidligt eller er flyttet uden grund |
-| `B07` | Nye nødlån |
+| `B06` | Efter åbningen: auktioner, der er lukket, har ny pris eller ny fører, slutter for tidligt, eller er flyttet uden grund eller til et forkert tidspunkt |
+| `B07` | Der er nye nødlån (ja eller nej, ikke hvor mange) |
 | `B08` | Der er hold, som kom under nul uden at have fået beskeden (ja eller nej, ikke hvor mange) |
-| `B09` | Holdet uden penge er ikke under nul, eller det kan stadig byde |
-| `B10` | Bestyrelsen frøs mindst ét hold for løn, det ikke kunne dække (ja eller nej, ikke hvor mange) |
-| `B11` | Auktioner, der ikke blev afregnet, eller hvor vinderen ikke har rytteren |
-| `B12` | Købere, der ikke betalte netop én gang, og sælgere, der ikke blev betalt netop én gang |
+| `B09` | Holdet uden penge er ikke under nul, eller dets bud blev ikke afvist på grund af pengene |
+| `B10` | Bestyrelsen frøs mindst ét hold, der ikke også manglede penge til løn sæsonen før (ja eller nej, ikke hvor mange) |
+| `B11` | Auktioner, der ikke blev afregnet, hvor vinderen ikke har rytteren, eller hvor en fører mistede handlen af anden grund end plads i truppen eller sælgerens minimum |
+| `B12` | Auktioner, hvor køberen ikke betalte netop én gang, sælgeren ikke fik pengene netop én gang, eller penge gik til et forkert hold, med et forkert beløb eller uden et salg |
 | `B13` | Kontrakter, der udløb under auktionen: solgt uden ny kontrakt, eller usolgt og stadig på holdet |
 | `B14` | Afregningen en gang til ændrede noget |
 | `T14` | Hvor længe auktionerne var lukket |

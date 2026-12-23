@@ -28,7 +28,7 @@ const RACE_DAY = '2026-12-28T10:00:05Z';
 const aged = (n) => node(check('V', n), 'aging', ['--part=plan'], HOUR / 2, goOn);
 const BEFORE_CHANGE = '2026-12-26T15:40:00Z';
 const goOn = { goOn: true };
-const withAuctions = (n) => [fresh(n), flip(n, 'auctions_cross_season_8875', 'on'), flip(n, 'gradual_aging_8531', 'on'), clock(n, BEFORE_CHANGE), auctions('O', n, 'seed'), auctions('V', n, 'warn', goOn), clock(n, OPENING)];
+const withAuctions = (n) => [...freshAt(n, BEFORE_CHANGE), flip(n, 'auctions_cross_season_8875', 'on'), flip(n, 'gradual_aging_8531', 'on'), auctions('O', n, 'seed'), auctions('V', n, 'warn', goOn), clock(n, OPENING)];
 
 const prepare = [
   { op: 'migrate', check: 'O01' }, clock(2, AFTERNOON), { op: 'clock-proof', check: 'U01' }, snapshot(3, 'raw'),
@@ -91,9 +91,9 @@ export const scenarios = {
     G12: [
       auctions('O', 10, 'supported'),
       flip(11, 'auctions_cross_season_8875', 'off'), clock(11, BEFORE_CHANGE), auctions('O', 11, 'seed'), clock(11, OPENING), auctions('V', 11, 'blocked', goOn),
-      ...withAuctions(12), cutover(12), controls(12, ['--auctions=yes'], goOn), aged(12), auctions('V', 13, 'opened', goOn), auctions('V', 14, 'settle', goOn), digest(14, 'save', 'whole'),
-      ...withAuctions(15), node('L15', 'cutover', ['--expect=stopped', '--kill=phase:season_start'], 2 * HOUR, { exit: 137 }), auctions('V', 16, 'pause', goOn),
-      wait(17, 31), cutover(17, 'resumed'), controls(17, ['--auctions=yes'], goOn), aged(17), auctions('V', 18, 'opened', goOn), auctions('V', 19, 'settle', goOn), digest(19, 'compare', 'whole'),
+      ...withAuctions(12), cutover(12), controls(13, ['--auctions=yes'], goOn), aged(14), auctions('V', 15, 'opened', goOn), auctions('V', 16, 'settle', goOn), digest(16, 'save', 'whole'),
+      ...withAuctions(17), node('L17', 'cutover', ['--expect=stopped', '--kill=phase:season_start'], 2 * HOUR, { exit: 137 }), auctions('V', 18, 'pause', goOn),
+      wait(19, 31), cutover(19, 'resumed'), controls(19, ['--auctions=yes'], goOn), aged(20), auctions('V', 21, 'opened', goOn), auctions('V', 22, 'settle', goOn), digest(22, 'compare', 'whole'),
     ],
     // One cutover, then the same races twice from there, with the switch off and on: the switch is the only
     // difference. After two cutovers it would not be: new computer riders get random ids, and the day's form is
