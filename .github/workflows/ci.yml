@@ -77,7 +77,7 @@ jobs:
   #   backend-changes     afgoer om PR'en kan paavirke backend-testene
   #   backend-test-shard  koerer testene i 5 parallelle dele, fordelt efter maalt tid (#6864)
   #   backend-tests       samle-jobbet med det PAAKRAEVEDE check-navn
-  # Samle-jobbet er kun groent naar (a) alle 3 dele er groenne OG hver backend-
+  # Samle-jobbet er kun groent naar (a) alle 5 dele er groenne OG hver backend-
   # testfil koerte i praecis een del (talt mod hele listen, se job-summary),
   # eller (b) backend-changes har afgjort at PR'en ikke kan paavirke testene.
   # Almindelige main-pushes og merge_group koerer fuldt. Afgoerelsen og tallene
