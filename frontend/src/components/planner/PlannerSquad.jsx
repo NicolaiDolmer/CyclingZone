@@ -225,7 +225,7 @@ function SuggestionGhostRow({ rider, suggestion, race, busy, disabled, onAcceptS
   return (
     <div className="flex items-center gap-1.5 rounded-cz border border-dashed border-cz-accent-t bg-cz-subtle px-2 py-1.5">
       <StarIcon size={12} className="shrink-0 text-cz-accent-t" aria-hidden="true" />
-      <span className="w-0 min-w-0 flex-1 truncate text-2xs text-cz-2">
+      <span className="w-0 min-w-0 flex-1 break-words text-2xs leading-snug text-cz-2">
         {/* Loebets egen dato, som i listen over loeb. Formtoppens start (windowStart) ligner loebets startdato, men er dagen foer eller to foer. */}
         {[race ? formatRaceDateLabel(race, months) : null, suggestion.targetRaceName || "—"].filter(Boolean).join(" · ")}
       </span>
@@ -310,7 +310,7 @@ export default function PlannerSquad({
                           className="flex min-h-11 items-center gap-1.5 text-left text-[13.5px] md:min-h-0 font-medium text-cz-1 hover:text-cz-accent-t"
                           onClick={() => onSelectRider(rider.id)}
                         >
-                          <span className="truncate">{riderFullName(rider)}</span>
+                          <span className="min-w-0 break-words">{riderFullName(rider)}</span>
                           <ChevronRightIcon size={13} aria-hidden="true" className="shrink-0 text-cz-3" />
                         </button>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -332,7 +332,7 @@ export default function PlannerSquad({
                       </div>
                       {/* Formen står hos navnet på mobil; på desktop har den sin egen kolonne. */}
                       <span className="ms-auto font-data text-[13px] tabular-nums text-cz-1 md:hidden">
-                        {t("squad.formInline", { value: rider.form ?? "-" })}
+                        <span className="whitespace-nowrap">{t("squad.formInline", { value: rider.form ?? "-" })}</span>
                       </span>
                     </div>
                   </td>
@@ -403,14 +403,14 @@ function YouthPeaksSection({ riders, races, months, busy, onRemovePeak }) {
           <li key={rider.id} className="flex flex-col gap-1.5 py-2.5 md:flex-row md:items-center md:gap-4">
             <div className="flex min-w-0 items-center gap-1.5 md:w-[34%]">
               {rider.nationality && <Flag code={rider.nationality} className="text-2xs" />}
-              <span className="truncate text-[13.5px] font-medium text-cz-1">{riderFullName(rider)}</span>
+              <span className="min-w-0 break-words text-[13.5px] font-medium text-cz-1">{riderFullName(rider)}</span>
               <span className="whitespace-nowrap font-data text-3xs tabular-nums text-cz-3">{t(`squad.youth.squad.${rider.squad}`)}</span>
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               {(rider.peaks || []).filter((p) => !p.isSuggestion && p.targetRaceId).map((p) => (
                 <div key={p.id} className="flex items-center gap-1.5">
                   <FlagIcon size={13} aria-hidden="true" className="shrink-0 text-cz-3" />
-                  <span className="min-w-0 flex-1 truncate text-[12.5px] text-cz-2">
+                  <span className="min-w-0 flex-1 break-words text-[12.5px] leading-snug text-cz-2">
                     <span className="font-data tabular-nums">{dateLabel(p)}</span> · {p.targetRaceName || "-"}
                   </span>
                   <button
