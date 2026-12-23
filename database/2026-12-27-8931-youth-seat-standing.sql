@@ -1,3 +1,6 @@
+-- RÆKKEFØLGE: køres efter 2026-12-24-8931-youth-seat-requests.sql, som ikke må køres igen bagefter. Den giver ingen
+-- fejl, men lægger de gamle regler tilbage. Er det sket, så kør denne fil igen. Den kan altid køres igen.
+--
 -- #8931 "Deltag": en tilmelding bliver stående, til holdet får en plads eller selv fortryder (ejer 23/12).
 --
 -- Oven på 2026-12-24-8931-youth-seat-requests.sql. Flytter ingen hold og ændrer ingen rækker. Kontakten
