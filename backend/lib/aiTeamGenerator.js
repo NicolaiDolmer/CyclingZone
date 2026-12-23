@@ -590,7 +590,7 @@ export async function generateAndAllocateAiTeams({ supabase, seed = LAUNCH_POPUL
 // `generate` er kun en test-søm (#5327); produktionen bruger altid den ægte generator.
 function generateAiSquadPayload({
   pool, ordinal, baseSeed, teamId, referenceYear, existingFoldedNames,
-  valuationModel, primaryTypeMode, generate: generateRiders, maxAge = null,
+  valuationModel, primaryTypeMode, generate: generateRiders, maxAge,
 }) {
   const generate = maxAge == null ? generateRiders : (/** @type {any} */ opts) => generateRiders({ ...opts, maxAge });
   const tierFractions = aiTierFractionsForTier(pool.tier);
@@ -779,7 +779,7 @@ export async function prepareExtraPoolAiTeams(supabase, {
     const name = makeAiTeamName({ baseSeed: seed, poolId: pool.id, ordinal, usedNames });
     const riders = generateAiSquadPayload({
       pool, ordinal, baseSeed: seed, teamId: id, referenceYear: seasonReferenceYear(seasonNumber),
-      existingFoldedNames, valuationModel, primaryTypeMode, generate: generateFictionalRiders,
+      existingFoldedNames, valuationModel, primaryTypeMode, generate: generateFictionalRiders, maxAge: null,
     }).map((rider) => ({ ...rider, id: randomUUID() }));
     return { id, name, riders };
   });
