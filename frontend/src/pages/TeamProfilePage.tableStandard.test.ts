@@ -90,7 +90,9 @@ test("telefonens kolonner giver samme lagernøgle som før og bevarer valgets r�
 
 test("kun standardens trup får den brede ramme og kan bryde lange navne", () => {
   assert.match(code, /const profileWidth = standard && activeTab === "squad"\s+\? "max-w-\[1600px\] px-4"/);
-  assert.match(code, /<RiderLink[^>]*standard \? "[^"]*whitespace-normal wrap-anywhere" : ""/);
+  // Hele navnet på højst to linjer, aldrig brudt inde i et ord (ejer 23/12).
+  assert.match(code, /\{standard \? <TwoLines text=/);
+  assert.doesNotMatch(code, /wrap-anywhere/);
 });
 
 test("evnerne står som matrix med den fælles brik på standarden (TASTE P22)", () => {

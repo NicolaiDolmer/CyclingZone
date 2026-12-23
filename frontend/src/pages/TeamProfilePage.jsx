@@ -46,6 +46,7 @@ import {
 import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import TableTitleBar from "../components/ui/TableTitleBar.tsx";
+import TwoLines from "../components/ui/TwoLines.tsx";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { TEAM_PROFILE_TABS as TABS, resolveTeamProfileTab } from "../lib/teamProfileTabs.js";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
@@ -307,8 +308,8 @@ export default function TeamProfilePage() {
       render: (r) => (
         <>
           <RiderLink id={r.id} stopPropagation
-            className={`text-cz-1 hover:text-cz-accent-t transition-colors${standard ? " inline-block max-w-32 whitespace-normal wrap-anywhere" : ""}`}>
-            {r.firstname} {r.lastname}
+            className={`text-cz-1 hover:text-cz-accent-t transition-colors${standard ? " inline-block" : ""}`}>
+            {standard ? <TwoLines text={`${r.firstname ?? ""} ${r.lastname ?? ""}`.trim()} /> : <>{r.firstname} {r.lastname}</>}
           </RiderLink>
           {/* #1531: skade-badget bliver ved navnet — Status-kolonnen scroller
               væk på mobil, og en skade skal kunne ses uden at scrolle. */}
@@ -570,6 +571,9 @@ export default function TeamProfilePage() {
                   engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
                   standardProps={{
                     tableId: "team_profile",
+                    // Hele navnet: én linje, når der er plads, ellers højst to.
+                    shrink: true,
+                    className: "[&[data-table-form=table]_th]:tracking-normal",
                     columnGroups: [
                       { key: "rider", label: t("profile.thRider") },
                       { key: "abilities", label: t("squad.mode.abilities") },

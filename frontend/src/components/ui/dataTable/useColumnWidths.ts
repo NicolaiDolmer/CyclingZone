@@ -28,7 +28,9 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     if (enabled && !hasRows) return;
     const { widths } = held.current;
     // Læs alt først, skriv bagefter: ét layout i stedet for ét pr. kolonne.
-    const now = heads.map((th) => Math.ceil(th.getBoundingClientRect().width));
+    // Den præcise bredde (browseren regner i 1/64 px): rundet op pr. kolonne blev en tabel med
+    // 18 kolonner op til 18 px bredere end sin ramme.
+    const now = heads.map((th) => Math.floor(th.getBoundingClientRect().width * 64) / 64);
     heads.forEach((th, i) => {
       const key = th.dataset.colKey ?? "";
       const width = Math.max(now[i], widths.get(key) ?? 0);

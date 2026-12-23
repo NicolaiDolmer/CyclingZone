@@ -97,6 +97,16 @@ export interface StandardDataTableProps {
   tableId: TableId;
   /** Disable for rows with unsaved input that must stay mounted while scrolling. */
   virtualize?: boolean;
+  /**
+   * Er rammen for smal til alt på én linje, må celler med almindelig ombrydning (TwoLines)
+   * bryde, før tabellen ruller til siden. Uden dette er hver kolonne altid så bred som sit indhold.
+   */
+  shrink?: boolean;
+  /**
+   * Til en tabel, der lige akkurat fylder rammen: kun den kolonne, der sorteres efter, får plads
+   * til pilen ved siden af ordet. De andres svage pil (ved peg og fokus) står under ordet.
+   */
+  tightHeads?: boolean;
   columns: StandardColumn[];
   rows: Row[];
   rowKey?: (row: Row, index: number) => string | number;
@@ -242,6 +252,8 @@ function useNameRoom(layerRef: RefObject<HTMLElement | null>, active: boolean, r
 export function StandardDataTable({
   tableId,
   virtualize = true,
+  shrink = false,
+  tightHeads = false,
   columns: pageColumns,
   rows,
   rowKey,
@@ -387,7 +399,7 @@ export function StandardDataTable({
     tableRef,
     form === "table",
     hasRows,
-    `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}`,
+    `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}|${tightHeads ? sort : ""}`,
   );
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
@@ -439,7 +451,7 @@ export function StandardDataTable({
   const overFlag = form === "table" || nationSortable || !lead.some((c) => c.slot === "nation") ? "" : dense && form === "phone" ? "relative -left-[25px]" : "relative -left-[27px]";
   const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), slot: c.slot, numeric: c.numeric, tight: c.tight, dense: form === "phone" && dense });
 
-  const arrowBelow = (c: StandardColumn) => c.tight === "matrix" || form === "phone";
+  const arrowBelow = (c: StandardColumn, active: boolean) => c.tight === "matrix" || form === "phone" || (tightHeads && !active);
 
   const headerRow = (cols: StandardColumn[], fixedHead: boolean) => (
     <tr aria-rowindex={1}>
@@ -504,8 +516,8 @@ export function StandardDataTable({
                   {head}
                   {/* Pilen står ved siden af ordet og kan ikke brydes ned på sin egen linje. Under ordet
                       står den kun i de smalle evnekolonner (TASTE P22) og i telefonens tre kolonner. */}
-                  {!arrowBelow(col) && <span aria-hidden="true">{"\u2060"}</span>}
-                  <SortIndicator active={active} dir={sortDir} below={arrowBelow(col)} />
+                  {!arrowBelow(col, active) && <span aria-hidden="true">{"\u2060"}</span>}
+                  <SortIndicator active={active} dir={sortDir} below={arrowBelow(col, active)} />
                 </span>
               </button>
             ) : (
@@ -711,7 +723,7 @@ export function StandardDataTable({
         {form === "table" && (
           <div ref={wrapRef} className="relative">
             <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={layoutKey}>
-              <table ref={tableRef} className="relative w-max min-w-full border-collapse" data-sortable {...tableProps}>
+              <table ref={tableRef} className={`relative ${shrink ? "w-auto" : "w-max"} min-w-full border-collapse`} data-sortable {...tableProps}>
                 <thead>{headerRow(visibleCols, true)}</thead>
                 {body(visibleCols, "all")}
               </table>

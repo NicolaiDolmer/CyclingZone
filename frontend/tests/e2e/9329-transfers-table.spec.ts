@@ -217,6 +217,12 @@ test.describe("computer", () => {
     await expect(page.locator('[data-table-engine="standard"] [data-testid^="market-auto-price-col-"]')).toHaveCount(LISTINGS.length);
     await expect(page.getByRole("button", { name: "Scout igen", exact: true })).toBeVisible();
     await checkDesktopFit(page);
+    // Pilen står ved siden af det ord, der sorteres efter. Den må aldrig skubbe de sidste evner ud.
+    for (const key of ["price", "autoPrice", "rating", "age", "seller"]) {
+      await page.locator(`table[data-sortable] th[data-col-key="${key}"] button`).click();
+      await expect(page.locator(`th[data-col-key="${key}"]`)).toHaveAttribute("aria-sort", /ascending|descending/);
+      await checkDesktopFit(page);
+    }
   });
 
   test("kontakten tændt: StandardDataTable tegner tabellen, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {

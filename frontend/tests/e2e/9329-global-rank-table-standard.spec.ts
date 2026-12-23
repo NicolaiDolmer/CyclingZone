@@ -207,9 +207,13 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     const off = await rowSignature(page);
     await setSwitch(page, true);
     await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
+    // Ejer 23/12: pladsen og ændringen har hver sin kolonne, så tallet står uden "#", og
+    // "ingen ændring" er en streg. Holdet, mærkerne, divisionen og pointene er de samme.
+    const rest = (rows: Awaited<ReturnType<typeof rowSignature>>) =>
+      rows.map((row) => ({ ...row, text: row.text.replace(/^#?(\d+) ?/, "$1 ").replace(/^(\d+) [·-] /, "$1 ") }));
     const on = await rowSignature(page);
-    expect(on).toEqual(off);
-    expect(on[0].text.startsWith(`#1`)).toBe(true);
+    expect(rest(on)).toEqual(rest(off));
+    expect(on[0].text.startsWith("1 ")).toBe(true);
     expect(on.filter((row) => row.leader)).toHaveLength(1);
     expect(on.filter((row) => row.me)).toHaveLength(1);
     expect(on[2].text).toContain(TEST_TEAM.name);
@@ -217,7 +221,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     // Sideskift: side 2 har de sidste ti hold.
     await page.getByRole("button", { name: /^(Næste|Next)/ }).click();
     await expect(page.locator("table tbody tr")).toHaveCount(TEAM_COUNT - PAGE_SIZE);
-    await expect(page.locator("table tbody tr").first()).toContainText(`#${PAGE_SIZE + 1}`);
+    await expect(page.locator("table tbody tr").first()).toContainText(new RegExp(`^${PAGE_SIZE + 1}`));
     await expect(page.locator('[data-table-engine="standard"] table tbody tr[data-row-index]')).toHaveCount(TEAM_COUNT - PAGE_SIZE);
 
     // Divisionsvælgeren står over tabellen og filtrerer som før.
@@ -240,7 +244,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     await division.selectOption("all");
     await search.fill(RANKS[0].name);
     await expect(page.locator("table tbody tr[data-row-index]")).toHaveCount(1);
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toContainText("#1");
+    await expect(page.locator("table tbody tr[data-row-index] td").first()).toHaveText("1");
 
     // Intet fund: den tomme tilstand står inde i tabellen, og valgene bliver stående.
     await search.fill("zzz-intet-hold");

@@ -74,7 +74,7 @@ export default function RiderNameCell({
         <RiderLink
           id={id}
           stopPropagation={stopPropagation}
-          className={`${className} inline-flex items-center min-w-0 ${wrap || twoLines ? "" : "whitespace-nowrap"}`}
+          className={`${className} inline-flex items-center min-w-0 ${twoLines ? "leading-tight" : wrap ? "" : "whitespace-nowrap"}`}
           aria-label={fullName && shown !== fullName ? `${shown} (${fullName})` : undefined}
           title={fullName && shown !== fullName ? fullName : undefined}
         >

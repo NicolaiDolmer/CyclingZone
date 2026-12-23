@@ -569,6 +569,8 @@ export default function RiderRankingsPage() {
           engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
           standardProps={{
             tableId: "rider_rankings",
+            // Overskrifter på flere ord brydes, før tabellen ruller til siden.
+            shrink: true,
             phoneDefaults,
             legacyColumns,
             columnGroups: Object.entries(COLUMN_GROUP_LABEL_KEYS).map(([key, label]) => ({ key, label: t(label) })),
