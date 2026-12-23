@@ -33,7 +33,7 @@
 
 import { buildAgingPlan, prepareSeasonAging } from "./gradualAging8531.ts"; // #8531
 import { fetchAllRows } from "./supabasePagination.js";
-import { readAllIn } from "./readAll.ts";
+import { readAll, readAllIn } from "./readAll.ts";
 import { SEASON_RIDER_PROGRESSION_ENABLED } from "./economyConstants.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
@@ -257,14 +257,20 @@ export async function developRidersForSeason({
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!seasonId) throw new Error("seasonId required");
+  const finish = () => finishSeasonDevelopment({ supabase, seasonId, seasonNumber, notify, now, notifyTeamOwnerFn });
+  let summary;
   try {
-    return await ageRidersForSeason({
+    summary = await ageRidersForSeason({
       supabase, seasonId, seasonNumber, now, seasonLoadByRider, loadSeasonDevelopmentLoadFn, loadAgingCfgFn, ridersInActiveStageRaceFn,
     });
-  } finally {
-    // Også når aldringen fejlede: skiftet fortsætter til frigivelsen, og så er der intet hold at skrive til.
-    await finishSeasonDevelopment({ supabase, seasonId, seasonNumber, notify, now, notifyTeamOwnerFn });
+  } catch (err) {
+    // De, der nåede at blive ældet, gøres færdige nu. Aldringens egen fejl kommer uændret ud.
+    await finish();
+    throw err;
   }
+  // Et svar med error stopper skiftet før frigivelsen (throwOnFailedCutoverPhase), og næste kørsel prøver igen.
+  const error = await finish();
+  return error ? { ...summary, error } : summary;
 }
 
 async function ageRidersForSeason({
@@ -493,26 +499,30 @@ async function ageRidersForSeason({
 /**
  * #9302 · Historik og pensionsbeskeder for ALLE ryttere i sæsonens udviklingslog, ikke kun dem, denne kørsel
  * nåede. Stoppes skiftet midt i aldringen, springer genoptagelsen de færdige over, og loggen er det eneste,
- * der husker dem. Kan køres igen og igen: ét punkt pr. rytter (UNIQUE rider_id,snapshot_date,source; datoen er
- * loggens, så et skift genoptaget efter midnat ikke giver to) og én besked pr. rytter (season_cutover_key).
+ * der husker dem. Kan køres igen og igen: ét punkt pr. rytter (UNIQUE rider_id,snapshot_date,source) og én
+ * besked pr. rytter (season_cutover_key). Alle punkter får samme dato, den første i loggen, også når midnat
+ * passeres undervejs eller før en genoptagelse.
  *
  * Beskeden går til det hold, rytteren stadig står på: retirementRelease.js frigiver ham først bagefter.
  * En pension, der venter på et etapeløb (#9258), er ikke sat endnu; den besked sender frigivelsen.
  *
- * Kaster aldrig: evner og pension er allerede gemt, og skiftet må ikke vælte på en visning eller en besked.
- * Beskederne først: de kan kun sendes før frigivelsen, historikken kan altid skrives ved en ny kørsel.
+ * Kaster aldrig. Kan loggen eller de pensionerede ikke læses, er svaret fejlens tekst: efter frigivelsen findes
+ * modtagerne ikke længere. En enkelt besked eller historikken, der ikke kan skrives, meldes, men stopper intet.
+ *
+ * @returns {Promise<string|null>}
  */
 async function finishSeasonDevelopment({ supabase, seasonId, seasonNumber, notify, now, notifyTeamOwnerFn }) {
   try {
-    const log = await fetchAllRows(() => supabase
+    const log = await readAll(() => supabase
       .from("rider_development_log")
       .select("rider_id, age, abilities, retired_this_season, created_at")
-      .eq("season_id", seasonId)
-      .order("id"));
-    if (notify) await notifyRetirements({ supabase, log, seasonId, now, notifyTeamOwnerFn }).catch(reportUnfinished);
-    await saveDevelopmentHistory({ supabase, log, seasonNumber, now });
+      .eq("season_id", seasonId), { key: "rider_id" }); // UNIQUE (rider_id, season_id)
+    await saveDevelopmentHistory({ supabase, log, seasonNumber, now }).catch(reportUnfinished);
+    if (notify) await notifyRetirements({ supabase, log, seasonId, now, notifyTeamOwnerFn });
+    return null;
   } catch (err) {
     reportUnfinished(err);
+    return err?.message || String(err);
   }
 }
 
@@ -524,12 +534,14 @@ function reportUnfinished(err) {
 // #2000 Udvikling-fane: season-snapshot af evnevektoren for ALLE udviklede ryttere (dækker
 // AI/free-agents + giver ejede ryttere et rent sæson-grænsepunkt).
 async function saveDevelopmentHistory({ supabase, log, seasonNumber, now }) {
+  const first = log.reduce((earliest, row) => (row.created_at ? Math.min(earliest, Date.parse(row.created_at)) : earliest), Infinity);
+  const snapshotDate = copenhagenDateString(Number.isFinite(first) ? new Date(first) : now);
   const rows = log.map((row) => {
     const abilities = {};
     for (const k of VISIBLE_ABILITIES) abilities[k] = row.abilities?.[k];
     return {
       rider_id: row.rider_id,
-      snapshot_date: copenhagenDateString(row.created_at ? new Date(row.created_at) : now),
+      snapshot_date: snapshotDate,
       source: "season_transition",
       season_number: seasonNumber ?? null,
       abilities,
@@ -571,7 +583,7 @@ async function notifyRetirements({ supabase, log, seasonId, now, notifyTeamOwner
         messageCode: "notif.riderRetired.message",
         messageParams: { name, age },
       },
-    }).catch(() => { /* notifikation må aldrig vælte transitionen */ });
+    }).catch(reportUnfinished);
   });
 }
 
