@@ -128,6 +128,25 @@ test("bonustilbuddet staar som én stribe paa overblikket, og Accept rammer den 
   await expect(page.getByText(/sat ind på kontoen/)).toBeVisible();
 });
 
+test("et tilbud for en doemt saeson afvises med aarsagen, ikke \"proev igen\" (#9702)", async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await installBoardroomMocks(page);
+  await page.route("**/api/board/bonus-offer/accept", (route) => route.fulfill({
+    status: 409,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "season ended", errorCode: "board_bonus_offer_season_ended" }),
+  }));
+
+  await login(page);
+  await page.goto("/board");
+  await page.getByRole("button", { name: "Acceptér tilbud" }).click();
+
+  await expect(page.getByText("Tilbuddet hører til en sæson, der er slut. Det kan ikke længere accepteres.")).toBeVisible();
+  await expect(page.getByText("Bestyrelsen svarede ikke. Prøv igen.")).toHaveCount(0);
+  await expect(page.getByText(/sat ind på kontoen/)).toHaveCount(0);
+});
+
 test("hold uden klub-DNA faar identitetsvalget oeverst paa overblikket (#4557)", async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);

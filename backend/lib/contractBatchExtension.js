@@ -33,6 +33,7 @@ import {
   contractExtensionCapInfo,
   resolveContractSeasonNumber,
 } from "./contractSeed.js";
+import { EXPIRED_ON_AUCTION_CODE, expiredOnAuction } from "./auctionSeasonChange8875.ts";
 import { getPendingReleaseForRider, pendingReleaseTradeIssue } from "./riderReleaseDefer8153.js";
 import {
   assertSalaryIncreaseAllowed as defaultAssertSalaryIncreaseAllowed,
@@ -214,6 +215,10 @@ async function prepareBatch({ supabase, teamId, body, deps }) {
   for (const rider of riders.filter((r) => r.team_id === teamId)) {
     const pending = await getPendingReleaseForRider(supabase, rider.id);
     if (pending) leaving.set(rider.id, pendingReleaseTradeIssue(pending.raceName).body);
+  }
+  // #8875: kontrakten udløb ved sæsonskiftet, mens han lå på auktion.
+  for (const riderId of await expiredOnAuction(supabase, riders.filter((r) => r.team_id === teamId), currentSeason)) {
+    if (!leaving.has(riderId)) leaving.set(riderId, { errorCode: EXPIRED_ON_AUCTION_CODE });
   }
   const plan = planBatchExtension({ riders, items: items.filter((i) => !leaving.has(i.riderId)), teamId, currentSeason });
   for (const [riderId, { errorCode, errorParams }] of leaving) plan.errors.push({ riderId, errorCode, errorParams });

@@ -16,6 +16,7 @@ import { contractOnAcquirePatch } from "./contractSeed.js";
 import { getTeamMarketState, calculateRiderMarketValue, closeTransferListingsForRiders } from "./marketUtils.js";
 import { calculateAuctionEnd, DEFAULT_AUCTION_CONFIG, FREE_AGENT_MIN_DURATION_HOURS, getAuctionSeasonBoundaryIssue } from "./auctionEngine.js";
 import { fetchSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
+import { isAuctionsPausedError, seasonChangeLimit } from "./auctionSeasonChange8875.ts";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { clearOffSquadEntriesSafe } from "./squadEntryCleanup.js";
 import { captureException } from "./sentry.js";
@@ -1130,7 +1131,7 @@ export async function createGraduateAuction(supabase, { teamId, rider, now = new
   const calculatedEnd = calculateAuctionEnd(now, cfg, { minHours: FREE_AGENT_MIN_DURATION_HOURS });
 
   const seasonTransitionBoundary = await fetchSeasonTransitionBoundary(supabase, { now });
-  if (getAuctionSeasonBoundaryIssue(calculatedEnd, seasonTransitionBoundary)) {
+  if (getAuctionSeasonBoundaryIssue(calculatedEnd, seasonTransitionBoundary) && await seasonChangeLimit(supabase, rider.id)) {
     console.log(`createGraduateAuction: skipped rider ${rider.id} — calculated end ${calculatedEnd.toISOString()} crosses season transition boundary ${seasonTransitionBoundary.toISOString()}`);
     return false;
   }
@@ -1145,6 +1146,7 @@ export async function createGraduateAuction(supabase, { teamId, rider, now = new
     calculated_end: calculatedEnd.toISOString(),
     is_youth: false,
   });
+  if (isAuctionsPausedError(error)) return false; // #8875: skiftet koerer; saelges senere som ovenfor
   if (error) throw new Error(`createGraduateAuction: ${error.message}`);
   // #4211: akademiryttere maa listes direkte (#3650); en listing pauses mens
   // rytteren er paa auktion. Best-effort som POST /auctions: auktionen staar.

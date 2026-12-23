@@ -583,13 +583,13 @@
       "title": "Wat er verandert bij de seizoenswissel",
       "items": {
         "age": "Renners worden 1 jaar ouder",
-        "form": "Vorm zakt richting 50 (ongeveer 25% blijft over)",
-        "fatigue": "Vermoeidheid gaat terug naar 0",
-        "injuries": "Blessures worden niet gereset",
-        "peaks": "Piekplannen blijven ongewijzigd",
-        "wages": "Lonen en rennerswaarden worden zondag bijgewerkt"
+        "form": "De vorm beweegt richting 50 (ongeveer 25% blijft over)",
+        "fatigue": "Iedereen start met een beetje vermoeidheid",
+        "injuries": "Blessures verdwijnen",
+        "peaks": "Je kunt pieken voor het nieuwe seizoen instellen zodra het open is",
+        "wages": "Lonen worden bij de wissel betaald. Rennerswaarden worden zondag bijgewerkt"
       },
-      "firstRaceDay": "Het koersen begint de dag na de wissel, minstens 24 uur na de laatste koers van het oude seizoen.",
+      "firstRaceDay": "Bekijk de eerste koers in de kalender.",
       "readMore": "Alle details in Help"
     },
     "errorTitle": "De seizoenskalender kon niet worden geladen"
@@ -1699,7 +1699,10 @@
       "sprint": "Tussensprint",
       "category": "cat. {cat}",
       "points": "{count} pnt",
-      "bonus": "+{count}s"
+      "climbCategory": "categorie {cat}",
+      "sprintPoints": "{count, plural, one {{count} punt} other {{count} punten}}",
+      "komPoints": "{count, plural, one {{count} bergpunt} other {{count} bergpunten}}",
+      "bonusSeconds": "{count, plural, one {{count} bonificatieseconde} other {{count} bonificatieseconden}}"
     },
     "classification": {
       "gc": "Algemeen klassement",

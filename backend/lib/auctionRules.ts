@@ -186,12 +186,13 @@ export function getAuctionStartPriceIssue({
 
 // Min-step = +1 CZ$ over current price når der allerede er bud.
 // Hvis ingen har budt endnu (asking-price på egen-rytter-salg), tillad match-bud.
+// #9414: dog mindst 1 CZ$, for et bud på 0 afvises. Spejles af frontend/src/lib/marketValues.js.
 export function getMinimumAuctionBid(
   currentPrice: NumericInput,
   { hasActiveBid = true }: { hasActiveBid?: boolean } = {}
 ) {
   const price = Number(currentPrice) || 0;
-  return hasActiveBid ? price + 1 : price;
+  return hasActiveBid ? price + 1 : Math.max(1, price);
 }
 
 export function getAuctionInitialBidderId({

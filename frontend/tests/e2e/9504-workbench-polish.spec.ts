@@ -346,11 +346,17 @@ test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async (
   await expect(skeleton.getByRole("heading", { name: "Planlægning" })).toBeVisible();
   await expect(skeleton).toHaveAttribute("aria-busy", "true");
   await expect(page.locator("main .animate-spin")).toHaveCount(0);
-  const before = await skeleton.getByRole("heading", { level: 1 }).boundingBox();
+  // Samme grund som `after` nedenfor: elementet kan skiftes ud midt i maalingen.
+  let before = await skeleton.getByRole("heading", { level: 1 }).boundingBox();
+  await expect.poll(async () => (before ??= await skeleton.getByRole("heading", { level: 1 }).boundingBox()) !== null).toBe(true);
   await shot(page, "vent", [skeleton]);
   await expect(page.getByTestId("planning-workbench-page")).toBeVisible();
   await expect(skeleton).toHaveCount(0);
-  const after = await page.getByRole("heading", { name: "Planlægning", level: 1 }).boundingBox();
+  // Overskriften skifter element, naar siden afloeser skelettet. boundingBox() svarer null, hvis det gamle
+  // element forsvinder midt i maalingen, saa vi proever igen, til den nye overskrift kan maales.
+  const heading = page.getByTestId("planning-workbench-page").getByRole("heading", { name: "Planlægning", level: 1 });
+  let after = await heading.boundingBox();
+  await expect.poll(async () => (after = await heading.boundingBox()) !== null).toBe(true);
   expect(Math.abs(after!.x - before!.x)).toBeLessThanOrEqual(1);
 });
 

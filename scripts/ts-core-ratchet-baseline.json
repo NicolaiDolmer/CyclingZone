@@ -16,7 +16,7 @@
     "en fil under 'konverter naar du roerer'. Raekkefoelge + opskrift:",
     "docs/TYPESCRIPT_DIRECTION.md."
   ],
-  "generatedAt": "2026-11-10",
+  "generatedAt": "2026-12-22",
   "tsconfig": "backend/tsconfig.core.json",
   "areas": {
     "economy": {
@@ -27,11 +27,11 @@
         "lib/salaryDecoupling*"
       ],
       "jsFileCount": 2,
-      "tsErrorCount": 216,
+      "tsErrorCount": 160,
       "files": {
         "lib/economyAdminDashboard.ts": 0,
         "lib/economyConstants.js": 0,
-        "lib/economyEngine.js": 216,
+        "lib/economyEngine.js": 160,
         "lib/economyNoUpkeepFlag.ts": 0,
         "lib/financeForecast.ts": 0,
         "lib/salaryDecoupling.ts": 0
@@ -43,12 +43,15 @@
         "lib/auction*"
       ],
       "jsFileCount": 3,
-      "tsErrorCount": 123,
+      "tsErrorCount": 10,
       "files": {
         "lib/auctionCancellation.js": 10,
-        "lib/auctionEngine.js": 27,
-        "lib/auctionFinalization.js": 86,
+        "lib/auctionEngine.js": 0,
+        "lib/auctionFinalization.js": 0,
+        "lib/auctionNoFall9390.ts": 0,
         "lib/auctionRules.ts": 0,
+        "lib/auctionSeasonChange8875.ts": 0,
+        "lib/auctionSeasonState8875.ts": 0,
         "lib/auctionTransferListPause.ts": 0
       }
     },
@@ -58,18 +61,19 @@
         "lib/academy*"
       ],
       "jsFileCount": 10,
-      "tsErrorCount": 227,
+      "tsErrorCount": 210,
       "files": {
+        "lib/academyAgeFocus.ts": 0,
         "lib/academyBoardGift.ts": 0,
         "lib/academyDisclosure.ts": 0,
         "lib/academyDriftFlag.ts": 0,
         "lib/academyFlag.js": 4,
         "lib/academyGenerator.js": 28,
-        "lib/academyGraduation.js": 95,
+        "lib/academyGraduation.js": 79,
         "lib/academyGraduationRelease.ts": 0,
         "lib/academyGraduationSweep.ts": 0,
         "lib/academyHealSweep.js": 4,
-        "lib/academyIntake.js": 57,
+        "lib/academyIntake.js": 56,
         "lib/academyIntake2View.ts": 0,
         "lib/academyIntakeExpiryFlag.ts": 0,
         "lib/academyIntakeExpirySweep.js": 5,
@@ -80,6 +84,7 @@
         "lib/academyIntakeSource.ts": 0,
         "lib/academyOfferProtection.ts": 0,
         "lib/academyPnl.ts": 0,
+        "lib/academyPnlLoad.ts": 0,
         "lib/academyProspectKnowledge.ts": 0,
         "lib/academyReminder.ts": 0,
         "lib/academyReminderFlag.ts": 0,
@@ -112,9 +117,9 @@
         "lib/raceFinalize*"
       ],
       "jsFileCount": 2,
-      "tsErrorCount": 82,
+      "tsErrorCount": 65,
       "files": {
-        "lib/boardWeekendFinalization.js": 58,
+        "lib/boardWeekendFinalization.js": 41,
         "lib/finalizeInstrumentation.ts": 0,
         "lib/raceFinalizeResumableFlag.ts": 0,
         "lib/raceFinalizeState.js": 24,
@@ -151,6 +156,6 @@
   },
   "totals": {
     "jsFileCount": 19,
-    "tsErrorCount": 743
+    "tsErrorCount": 540
   }
 }

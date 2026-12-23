@@ -55,14 +55,19 @@ export const GATED_FUNCTIONS_2176 = ['market_discretionary_finance_guard_2176', 
   'auto_accept_claim_swap_paid', 'market_scout_assignment_2176', 'create_market_auction_2176'];
 export const migrationSource2176 = file;
 
+// A name in a comment changes nothing. Strings are matched first and kept, so a
+// "--" inside one is not taken for a comment.
+const withoutSqlComments = source =>
+  source.replace(/'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g, part => part[0] === "'" ? part : ' ');
+
 // Dated top-level migrations (auto-migrate filename order) that mention any of
-// the given function names, from `from` (inclusive) onwards.
+// the given function names outside comments, from `from` (inclusive) onwards.
 export async function migrationsTouching2176(names, from = BETA) {
   const dir = new URL('../../../database/', import.meta.url);
   const dated = (await readdir(dir)).filter(name => /^\d{4}-\d{2}-\d{2}-.+\.sql$/.test(name) && name >= from).sort();
   const touching = [];
   for (const name of dated) {
-    const source = await file(name);
+    const source = withoutSqlComments(await file(name));
     if (names.some(fn => new RegExp(`\\b${fn}\\b`).test(source))) touching.push(name);
   }
   return touching;
