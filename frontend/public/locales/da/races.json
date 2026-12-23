@@ -1942,7 +1942,7 @@
       "title": "Udgåede",
       "crash": "Styrt",
       "mechanical": "Mekanisk defekt",
-      "injury": "Ikke-starter",
+      "injury": "Skadet, startede ikke",
       "illness": "Syg, startede ikke",
       "withdrawal": "Steg af, for langt efter",
       "time_limit": "Uden for tidsgrænsen",

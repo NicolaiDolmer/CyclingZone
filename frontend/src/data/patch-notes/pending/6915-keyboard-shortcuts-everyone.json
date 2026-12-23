@@ -1,0 +1,24 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "flag": "keyboard_shortcuts_6915",
+      "topic": "Keyboard shortcuts",
+      "area": "interface",
+      "replaces": "7.651#0",
+      "en": {
+        "title": "Keyboard shortcuts are now for everyone",
+        "body": "Press ? to see every shortcut, and / to search."
+      },
+      "da": {
+        "title": "Tastaturgenveje er nu for alle",
+        "body": "Tryk ? for at se alle genveje, og / for at søge."
+      },
+      "refs": [
+        6915
+      ]
+    }
+  ]
+}

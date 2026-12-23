@@ -1961,7 +1961,7 @@
       "title": "Abandonos",
       "crash": "Caída",
       "mechanical": "Problema mecánico",
-      "injury": "No tomó la salida",
+      "injury": "Lesionado, no tomó la salida",
       "illness": "Enfermo, no tomó la salida",
       "withdrawal": "Se bajó de la bici, demasiado rezagado",
       "time_limit": "Fuera de control",
