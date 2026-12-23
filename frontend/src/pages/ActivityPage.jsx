@@ -575,7 +575,7 @@ export default function ActivityPage() {
                         badge={badge} badgeCls={badgeCls}
                         rider={`${a.rider?.firstname} ${a.rider?.lastname}`}
                         riderId={a.rider?.id}
-                        detail={iWon ? t("detail.from", { name: a.seller?.name }) : iSold && a.winner?.name ? t("detail.to", { name: a.winner.name }) : ""}
+                        detail={iWon ? (a.seller?.name ? t("detail.from", { name: a.seller.name }) : "") : iSold && a.winner?.name ? t("detail.to", { name: a.winner.name }) : ""}
                         amount={noSale ? null : iGuaranteed ? (a.guaranteed_price ?? a.current_price) : a.current_price}
                         time={formatRelativeTime(a.actual_end)}
                         onClick={() => a.rider?.id && navigate(`/riders/${a.rider.id}`)} />

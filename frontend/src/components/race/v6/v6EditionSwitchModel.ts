@@ -12,6 +12,8 @@
 //   ikke startet: intet navn.
 // Et gab der ikke kan læses ("+M:SS"), vises ikke: hellere intet tal end et forkert.
 
+import { isClosedGroupRace } from "../../../lib/closedGroupRaces.ts";
+
 export interface EditionRaceRow {
   id: string;
   /** Til "Race history ›" (Loebshistorik linker paa navn + type). */
@@ -23,7 +25,7 @@ export interface EditionRaceRow {
   stages?: number | null;
   stages_completed?: number | null;
   season?: { number?: number | null; status?: string | null } | null;
-  division?: { tier?: number | null; pool_index?: number | null; label?: string | null } | null;
+  division?: { tier?: number | null; pool_index?: number | null; label?: string | null; retired_at?: string | null } | null;
 }
 
 export interface EditionResultRow {
@@ -157,13 +159,15 @@ function byTree(a: EditionRaceRow, b: EditionRaceRow): number {
  * `hideResults` (#7859/#8303, Codex P1): spoiler-skjoldet skjuler en kørt etape i det viste løb.
  * Så viser INGEN menu en vinder eller et forspring, kun hvor langt udgaven er ("etape X af Y kørt").
  */
-export function buildEditionSwitch({ currentRaceId, editions, results, ownRaceIds, hideResults = false }: {
+export function buildEditionSwitch({ currentRaceId, editions: allEditions, results, ownRaceIds, hideResults = false }: {
   currentRaceId: string;
   editions: readonly EditionRaceRow[];
   results: readonly EditionResultRow[];
   ownRaceIds: ReadonlySet<string>;
   hideResults?: boolean;
 }): EditionSwitchModel | null {
+  // #8931: en lukket gruppes løb bliver aldrig kørt og kan ikke vælges.
+  const editions = allEditions.filter((e) => e.id === currentRaceId || !isClosedGroupRace(e));
   const current = editions.find((e) => e.id === currentRaceId);
   if (!current) return null;
   const tier = tierOf(current);

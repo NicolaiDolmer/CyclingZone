@@ -170,7 +170,7 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
   const scoutErrorBadge = scoutError && (
     <span
       role="alert"
-      title={t([`rider:scouting.scoutErrors.${scoutError}`, "rider:scouting.scoutFailed"])}
+      title={t([`rider:profile.scouting.scoutErrors.${scoutError}`, "rider:profile.scouting.scoutFailed"])}
       className="text-3xs font-bold text-cz-danger"
     >
       !

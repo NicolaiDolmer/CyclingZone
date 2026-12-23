@@ -30,7 +30,7 @@
 import { useTranslation } from "react-i18next";
 import {
   dedupeSnapshots, pickChartTypeKeys, typeSeries, seasonSegments,
-  seasonDelta, seasonAbilityGains, dominantPlan, gainDayCount, ceilingOutlookKey,
+  seasonDelta, seasonAbilityGains, seasonAbilityFalls, dominantPlan, gainDayCount, ceilingOutlookKey,
 } from "../../../lib/developmentReport.js";
 import { riderHistoryFromRuns } from "../../../lib/trainingReport.js";
 import { HISTORY_DAYS } from "../../../lib/useTrainingHistory.js";
@@ -454,6 +454,12 @@ function LogCard({ viewer, entries, historyState, onRetryHistory, t }) {
                   <b className="font-mono tabular-nums text-cz-success">+{g.delta}</b>
                 </span>
               ))}
+              {e.falls.map((f) => (
+                <span key={f.ability} className="inline-flex items-center gap-[5px] text-2xs px-2 py-[2px] rounded-full bg-cz-subtle border border-cz-border text-cz-1">
+                  {t(`racePreview.derived.${f.ability}`)}
+                  <b className="font-mono tabular-nums text-cz-danger">{f.delta}</b>
+                </span>
+              ))}
               {e.isCurrent && historyState !== "ready" ? (
                 <TrainingHistoryPending state={historyState} onRetry={onRetryHistory} t={t} />
               ) : (
@@ -546,6 +552,7 @@ export default function RiderDevelopmentTab({ rider, history = [], onRetry, type
       isCurrent,
       delta: seasonDelta(snapshots, chartKeys[0], seg.season)?.delta ?? 0,
       gains: seasonAbilityGains(snapshots, seg.season).gains.slice(0, 3),
+      falls: seasonAbilityFalls(snapshots, seg.season), // #8531
       plan: isCurrent ? dominantPlan(runEntries) : null,
       gainDays: isCurrent ? gainDayCount(runEntries) : 0,
     };

@@ -10,6 +10,7 @@ import ContextBand from "./ContextBand.jsx";
 import PoolPicker from "./PoolPicker.jsx";
 import StartListColumn from "./StartListColumn.jsx";
 import { reportLoadFailure } from "../../lib/actionTelemetry.js";
+import { divisionLabel } from "../../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 import { Spinner, EmptyState, ErrorState, FlagIcon, LockIcon, Button } from "../ui";
 
 const API = import.meta.env.VITE_API_URL;
@@ -163,7 +164,7 @@ export default function DivisionStartLists({ scope, onScopeChange }) {
   const columns = data.columns || [];
   const ownTier = data.pools?.find((p) => p.id === data.ownPoolId)?.tier ?? null;
   const lockTier = scope === "division" ? ownTier : null;
-  const poolName = data.pool ? (data.pool.label || t("browse.poolN", { n: data.pool.pool_index + 1 })) : null;
+  const poolName = data.pool ? (divisionLabel(data.pool.label) || t("browse.poolN", { n: data.pool.pool_index + 1 })) : null;
 
   return (
     <div data-testid="race-hub-browse">

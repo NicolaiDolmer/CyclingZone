@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { resolveFixedCalendarAnchor } from './calendarStartDate.js';
-import { assessFinalTrainingDateSettlement } from './seasonTransitionReadiness.js';
+import { loadFinalTrainingDate } from './seasonTransitionReadiness.js';
 import { assertSeasonCutoverDue, cutoverBlocked as blocked, listSeasonCutoverBlockers } from './seasonCutoverStart9435.js';
 import { saleEscrowTransitionGuard } from './saleEscrowView6181.js';
 import { ensureSeasonStandings } from './seasonStandingsBootstrap.js';
@@ -40,9 +40,10 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
     if (blockers.length) {
       throw blocked(blockers.map(({ detail }) => detail).join('; '), blockers[0].code, blockers.map(({ reason }) => reason));
     }
-    const training = await assessFinalTrainingDateSettlement({ supabase, season: fromSeason, now, strictCutover: true });
-    if (training.blocked) throw blocked(training.detail, 'training_settlement_blocked');
-    const end = new Date(`${training.tick_date}T12:00:00Z`);
+    // #9704: only the date is needed here. Whether training is settled never decides the start.
+    const finalDate = await loadFinalTrainingDate({ supabase, seasonId: fromSeason.id });
+    if (!finalDate) throw blocked('The season has no final training date');
+    const end = new Date(`${finalDate}T12:00:00Z`);
     end.setUTCDate(end.getUTCDate() + 1);
     const startDate = end.toISOString().slice(0, 10);
     if (toSeason.start_date && toSeason.start_date !== startDate) {

@@ -797,6 +797,40 @@ Alle afhjælpninger er prod-skrivninger. De kræver ejer-go og køres **før** t
 
 > Kilde: status quo-forslag 1 (ejer-ja 22/9), read-only research 23/9. Planen taender intet; hvert trin kraever ejerens go.
 
+## S6 → S7 (26/12 2026): gæld, når skiftet bliver afbrudt (#9566)
+
+Gældsloftet måles uden den rente, skiftet selv lige har lagt på. Lånet husker beløbet (`loans.last_interest_amount`), så et genoptaget skifte regner som det første forsøg. Et hold, der skal have frosset sine handler, får beskeden, **før** frysningen gemmes. Stopper skiftet imellem de to, kommer frysningen ved næste forsøg, og beskeden kommer kun én gang. Beskeden har en fast nøgle pr. hold og sæson, så det gælder også, hvis gælden er ændret imens.
+
+**Før skiftet:** migrationen `2026-12-23-9566-loan-season-interest.sql` skal være kørt. Uden den virker et skifte uden stop som normalt, men et afbrudt skifte kan fryse hold, der er under loftet.
+
+**Ikke dækket før PR #9666:** et lån, der bliver betalt helt ud eller optaget, mens skiftet er stoppet, og et tvangssalg, der bliver afbrudt midt i. Et tvangssalg kræver to skifter i træk over loftet. Kontrollen her er derfor værnet for lørdag. Kør den fredag aften og igen lørdag lige før kl. 17: find alle managerhold med `debt_breach_streak >= 1`. Tag også de **parkerede** hold med, for lønnen køres for dem. Hvert af dem skal være under loftet for den division, det har efter op- og nedrykningen. Kommer en parkeret manager tilbage inden skiftet, kan holdet få en lavere division og dermed et lavere loft. Er et hold over, så stop og sig det til ejeren.
+
+## S6 → S7 (26/12 2026): gradvis aldring (#8531)
+
+Kontakten `gradual_aging_8531` er slukket som udgangspunkt. Slukket falder hele årets aldring ved skiftet, som altid.
+
+1. **Tænding (ejer-only):** efter migrationen `2026-12-22-8531-gradual-aging.sql` er kørt, og før skiftet starter. Tændes den efter skiftet, sker der intet før næste skifte.
+2. **Under skiftet:** fejler aldringen, stopper hele skiftet **før** sæsonen offentliggøres. S7 åbner altså ikke med manglende aldring. Ret årsagen, og kør skiftet igen: ryttere, der er færdige, springes over, og ingen ældes to gange. Det gælder både tændt og slukket, fordi skiftet altid først spørger efter en uafsluttet plan.
+3. **Efter skiftet:** første point falder natten efter første løbsdato. Er et point mere end et døgn over tiden, kommer der en alarm i Sentry ("Gradual aging: ability points are more than a day overdue") med dato og årsag. `stages` betyder, at en etape ikke er kørt færdig.
+4. **Slukkes kontakten midt i sæsonen:** der falder ikke mere dagligt. Resten af planen falder samlet ved næste skifte.
+5. **Koden må ikke rulles tilbage midt i sæsonen.** Den gamle kode kender ikke planen, så resten af faldet ville gå tabt. Brug kontakten i stedet.
+
+## S6 → S7 (26/12 2026): hvis skiftet bliver afbrudt (#9302)
+
+**Kort sagt: gør ikke noget med det samme.** Skiftet fortsætter selv, hvor det slap. Sæson 7 åbner først, når alt før åbningen er lavet.
+
+| Hvad er sket | Hvad er der sket med data | Hvornår prøver det igen |
+|---|---|---|
+| Et enkelt kald fejler eller rammer grænsen på 60 sekunder. Alarm: "Sæsonskiftet fejlede" | Kaldet er rullet helt tilbage. Trin, der var færdige, bliver stående. | Næste minut |
+| Serveren stopper eller genstarter midt i skiftet. Alarm efter 5 minutter: "Sæsonskiftet er gået i stå" | Trin, der var færdige, bliver stående. Det påbegyndte trin køres igen. | Senest 30 minutter efter det sidste livstegn |
+
+**Er det trygt at køre igen?** Ja, når rettelserne af gældsloftet (#9566) og computerholdenes kontrakter (#9302) er på main. Uden dem kan et genoptaget skifte fryse handler for hold, der ikke er over loftet, og give oprykkede computerryttere en ny kontrakt. Penge, oprykning og aldring sker kun én gang. Generalprøven prøver det: kaldet, der lukker de ekstra grupper, blev afbrudt med vilje, og næste forsøg gav samme resultat (kørsel 51196767724). `G6` og `G6B` stopper skiftet 12 steder og sammenligner med et helt skifte. Begge skal være grønne på main, før skiftet tændes.
+
+**Hvem gør hvad:**
+1. **Spillet** prøver selv igen og skriver "Sæsonskiftet er gennemført", når sæson 7 er åben.
+2. **Claude** følger alarmerne under skiftet og finder årsagen, hvis den samme fejl kommer to gange i træk. Der ændres ikke data i hånden, og deploy venter, til skiftet er færdigt: et deploy genstarter serveren og koster op til 30 minutter.
+3. **Ejeren** skal kun ind over, hvis samme fejl bliver ved, eller hvis sæson 7 ikke er åben kl. 18. Så vælger ejeren mellem en rettelse nu og at slukke for skiftet, mens fejlen bliver fundet. Slukkes det undervejs, bliver sæson 6 stående som den aktive sæson, men op- og nedrykning kan allerede være lavet.
+
 ## Reference
 
 ### Løbsdags-dry-run (#5904)
