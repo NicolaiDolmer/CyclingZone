@@ -1617,6 +1617,46 @@
     "divisions": {
       "title": "Rundt i divisionerne"
     },
+    "v2": {
+      "openPlanning": "Åbn planlægning",
+      "pickRiders": "Udtag ryttere",
+      "kmToGo": "{km} km igen",
+      "startsAt": "{day} kl. {time}",
+      "notRiding": "Dit hold kører ikke med",
+      "noNextRace": "Dit hold har ingen kommende løb",
+      "nextError": "Dit næste løb kunne ikke hentes.",
+      "mark": {
+        "breakaway": "Udbruddet",
+        "front": "Frontgruppen"
+      },
+      "gap": {
+        "breakaway": "Udbruddet er {gap} foran feltet",
+        "breakawayKm": "Udbruddet er {gap} ({km} km) foran feltet",
+        "front": "Frontgruppen er {gap} foran feltet",
+        "frontKm": "Frontgruppen er {gap} ({km} km) foran feltet"
+      },
+      "riders": {
+        "title": "Dine ryttere",
+        "peloton": "I feltet",
+        "latest": "Sidste hændelse",
+        "ahead": "Foran feltet: {names}",
+        "behind": "Bag feltet: {names}",
+        "out": "Udgået: {names}",
+        "allInPeloton": "Alle er i feltet",
+        "none": "Ingen af dine ryttere"
+      },
+      "rest": {
+        "title": "Resten af din dag"
+      },
+      "follow": {
+        "title": "Du følger også",
+        "choose": "Vælg divisioner",
+        "empty": "Vælg de divisioner, du vil følge.",
+        "noneToday": "Ingen løb i dag i de divisioner, du følger.",
+        "senior": "Senior",
+        "notSaved": "Dit valg blev ikke gemt."
+      }
+    },
     "error": {
       "title": "Dagens løb kunne ikke hentes",
       "body": "Intet gik tabt. Dine opstillinger og resultater er sikre.",
@@ -1776,8 +1816,8 @@
         "stage_start_ttt": "Holdene sendes af sted ét ad gangen over {distance} km mod uret.",
         "breakaway_formed": "{riders} rykker væk fra feltet.",
         "kom_passage": "{name} (kat. {category}): {rider} fører over toppen.",
-        "intermediate_sprint": "{name}: {rider} tager mellemsprinten.",
-        "intermediate_sprint_hunted": "{name}: {rider} tager mellemsprinten. {count, plural, one {{hunters} kørte} other {{hunters} kørte}} efter pointene.",
+        "intermediate_sprint": "{rider} tager den indlagte spurt.",
+        "intermediate_sprint_hunted": "{rider} tager den indlagte spurt. {count, plural, one {{hunters} kørte} other {{hunters} kørte}} efter pointene.",
         "kom_passage_hunted": "{name} (kat. {category}): {rider} fører over toppen. {count, plural, one {{hunters} kørte} other {{hunters} kørte}} efter pointene.",
         "breakaway_caught": "{riders} {count, plural, one {bliver} other {bliver}} indhentet af jagtgruppen.",
         "breakaway_caught_by_teams": "{riders} bliver indhentet. {teamCount, plural, =1 {{teamLast}} other {{teamsHead} og {teamLast}}} stod for jagten.",

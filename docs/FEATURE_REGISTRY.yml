@@ -889,6 +889,18 @@ features:
     roadmap_en: "Get around the game with your keyboard: ? shows every shortcut, / jumps to search."
     roadmap_da: "Kom rundt i spillet med tastaturet: ? viser alle genveje, / hopper til søgning."
 
+  - id: empty-states-9447
+    area: squad
+    title_en: Empty pages with real content
+    title_da: Tomme sider med rigtigt indhold
+    state: building
+    flag: empty_states_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Slukket. Ønskeliste, Transfers og rytterdatabasen først."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: contracts
     area: squad
     title_en: Contracts, renewal and expiry
@@ -2036,6 +2048,17 @@ features:
     epic: 9514
     verified: 2026-12-23
     note: "season_digest_9514 (#9520) og calm_inbox_9514 (#9519): on for alle 20/12 efter ejer-ja."
+
+  - id: race-centre-v2
+    area: race-day
+    title_en: New Race Centre with your live race first
+    title_da: Nyt Løbscenter med dit løb først
+    state: building
+    epic: 9723
+    verified: 2026-12-22
+    note: "Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs."
+    decision: ejer-beslutning
+    decide_by: 2026-12-29
 
   - id: discord-player-dm-switch
     area: ops

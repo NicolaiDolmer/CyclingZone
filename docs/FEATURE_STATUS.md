@@ -26,6 +26,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
+|New Race Centre with your live race first (`race-centre-v2`)|building|-|-|#9723|2026-12-22|Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs.|
 |Race film tells the attack as it happens (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-11-26|Kun visning.|
 
 ## market
@@ -46,6 +47,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
+|Empty pages with real content (`empty-states-9447`)|building|`empty_states_9447`|-|#9447|2026-12-22|Slukket. Ønskeliste, Transfers og rytterdatabasen først.|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|#5327 indgår i #8696 (ejer 25/11). Eksisterende ryttere ændres ikke.|
 |Shared table (`table-foundation-9329`)|building|`table_rider_database_9329`|-|#9329|2026-12-17|Ni kontakter, table_<id>_9329 (tableRegistry.js)|
