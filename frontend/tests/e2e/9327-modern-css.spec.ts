@@ -46,7 +46,9 @@ test("nøgletal får streger på telefon og ingen på computer", async ({ page }
 test("siden står stille, når man ruller over et budvindue", async ({ page }) => {
   await login(page);
   await page.goto("/auctions");
-  await page.setViewportSize({ width: 1440, height: 340 });
+  await page.setViewportSize({ width: 1440, height: 600 });
+  // Testdata har kun få auktioner; siden skal være lang nok til at kunne rulle.
+  await page.addStyleTag({ content: "body { min-height: 1600px; }" });
   await page.getByRole("button", { name: /^(byd|afgiv bud)/i }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
