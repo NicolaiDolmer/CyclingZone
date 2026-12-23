@@ -192,6 +192,14 @@ if ($SkipWorktreePrune) {
   }
 }
 
+# --- Gamle samtaler (ALTID kun antal, ogsaa med -Execute - #8331) ----------
+Write-Host "`n--- Gamle samtaler ---" -ForegroundColor Cyan
+try {
+  & (Join-Path $PSScriptRoot "prune-stale-project-dirs.ps1") -CountOnly
+} catch {
+  Write-Host "  [warn] kunne ikke taelle samtalemapper: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+
 # --- 3. Orphan worktree-mapper (ALTID read-only - #5391) -------------------
 # Melder mapper i worktree-roden der ikke staar i 'git worktree list' (#4924's
 # 855-mappe-fund). KOERER I BEGGE TILSTANDE ens - denne sektion sletter
