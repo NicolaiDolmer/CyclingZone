@@ -45,6 +45,42 @@ test("Tilbage fra løbssiden fører til samme løb i planlægningen, også efter
   await expect(page.getByTestId("planning-workbench")).toHaveAccessibleName("Gran Premio di Rovigo");
 });
 
+test("et løb åbnet fra Sæson: browserens tilbage fører til Sæson igen", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season");
+  await page.getByTestId("season-timeline").getByRole("button", { name: "Gran Premio di Rovigo" }).click();
+  await expect(page).toHaveURL(/race=wb-rovigo/);
+  await expect(page.getByTestId("season-matrix-view")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/mode=season/);
+  await expect(page.getByTestId("season-timeline")).toBeVisible();
+});
+
+test("etapens tal ligger aldrig oven i etapeknapperne, og en tidskørsel nævnes én gang", async ({ page, isMobile }) => {
+  test.skip(isMobile, "bredden af panelet på computer");
+  const stages = ["itt", "ttt", "itt_hilly", "itt"].map((type, i) => ({
+    race_id: "wb-preview", stage_number: i + 1, profile_type: type, finale_type: "solo_tt", distance_km: 8, elevation_gain_m: 64,
+  }));
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, stages));
+  await page.setViewportSize({ width: 1009, height: 900 });
+  await open(page, "/planning/workbench?race=wb-preview");
+  const line = page.getByTestId("planning-stage-line");
+  const meta = line.getByTestId("planning-stage-meta").locator("visible=true");
+  for (const width of [1009, 1240, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [i, name] of ["Enkeltstart", "Holdtidskørsel", "Kuperet enkeltstart"].entries()) {
+      await line.getByRole("button", { name: `Vis etape ${i + 1}`, exact: true }).click();
+      await expect(meta).toHaveText(new RegExp(`${name}$`));
+      const text = (await meta.boundingBox())!;
+      expect(text.height).toBeLessThan(24); // én linje
+      for (const button of await line.getByRole("button").all()) {
+        const box = (await button.boundingBox())!;
+        const apart = box.x >= text.x + text.width || box.x + box.width <= text.x || box.y >= text.y + text.height || box.y + box.height <= text.y;
+        expect(apart).toBe(true);
+      }
+    }
+  }
+});
+
 test("en kommende sæson siger, hvornår den starter, og at divisionen kun er forventet", async ({ page }) => {
   await open(page, "/planning/workbench?mode=season");
   await expect(page.getByTestId("season-starts-on")).toHaveCount(0);
