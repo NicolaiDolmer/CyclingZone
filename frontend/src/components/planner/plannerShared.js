@@ -197,3 +197,13 @@ export function railNameLines(name, max = 22) {
   }
   return cut === -1 ? [name] : [name.slice(0, cut), name.slice(cut + 1)];
 }
+
+/**
+ * Navnets linjer og skriftstørrelse i formplanens venstre kolonne, så det aldrig løber ind under ratingen: først to
+ * linjer, og er den længste stadig for bred, mindre skrift. `measure` giver bredden i den normale størrelse.
+ */
+export function railName(name, measure, room, size = 13.5) {
+  const lines = railNameLines(name, measure(name) <= room ? undefined : 0);
+  const widest = Math.max(...lines.map(measure));
+  return { lines, size: widest > room ? Math.floor((size * room * 10) / widest) / 10 : size };
+}

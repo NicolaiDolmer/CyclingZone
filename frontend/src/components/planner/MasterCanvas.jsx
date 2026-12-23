@@ -7,7 +7,7 @@
 // rytter-navne er tastatur-fokuserbare (åbner skuffen); peak-brackets kan trækkes
 // for at om-målrette (snap til nærmeste løb, respekterer lås) — al mutation er også
 // tilgængelig via skuffens knapper (a11y: drag er en mus/touch-forbedring).
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sampleFormCurves } from "../../lib/plannerCurve";
 import { statColor, statTextColor } from "../../lib/statColor";
@@ -17,7 +17,7 @@ import { StarIcon, FlagIcon, CheckIcon, ArrowDownIcon } from "../ui";
 import TerrainTypeGlyph from "../race/TerrainTypeGlyph.jsx";
 import { terrainDisplayType } from "../../lib/terrainTypeIcons";
 import { bucketProfileType } from "../../lib/racePeek.ts";
-import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, railNameLines, formatRaceDateLabel, formatOrdinalShort, placeAxisLabels } from "./plannerShared";
+import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, railName, formatRaceDateLabel, formatOrdinalShort, placeAxisLabels } from "./plannerShared";
 import { isPeakTargetOpen, isYouthPlannerRider } from "./plannerSquadModel";
 
 const VBW = 940, RAIL = 246, RRAIL = 164;
@@ -33,11 +33,26 @@ const CX = RAIL, CW = VBW - RAIL - RRAIL;
 // ~1400px for samme trup uden at gøre form-kurverne uaflæselige.
 // #8419: hovedet har faste raekker, saa intet ligger oven i hinanden: maaneder, terraen, to raekker datoer
 // ("I dag" og loebenes datoer deler dem, se placeAxisLabels).
+// Navnet i venstre skinne: fra flaget til lidt før ratingen.
+const NAME_X = 50, NAME_ROOM = RAIL - 44 - NAME_X - 6, NAME_FONT = "'DM Sans', sans-serif";
 const AXIS = 66, LANE = 64, TOP_PAD = 10, BOT_PAD = 12;
 
 export default function MasterCanvas({ riders: allRiders, races, today, leadupDays, filter, selectedRaceId, selectedRiderId, onSelectRace, onSelectRider, onRetarget, onCreatePeak }) {
   const { t } = useTranslation(["planner", "riderTypes", "races"]);
   const svgRef = useRef(null);
+  const [measureName, setMeasureName] = useState(() => () => 0);
+  useEffect(() => {
+    let live = true;
+    const readFont = () => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      if (!live || !ctx) return;
+      ctx.font = `500 13.5px ${NAME_FONT}`;
+      setMeasureName(() => (text) => ctx.measureText(text).width);
+    };
+    readFont();
+    void document.fonts?.ready.then(readFont);
+    return () => { live = false; };
+  }, []);
   const [drag, setDrag] = useState(null); // { planId, riderId, previewOrd }
   const months = t("months", { returnObjects: true });
 
@@ -314,7 +329,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
         const hasSuggestion = suggestionCount > 0;
         const rx0 = VBW - RRAIL + 8;
         // Et langt navn staar paa to linjer; typen rykker ned, saa intet daekker hinanden.
-        const nameLines = railNameLines(riderFullName(rd));
+        const { lines: nameLines, size: nameSize } = railName(riderFullName(rd), measureName, NAME_ROOM);
         const twoLines = nameLines.length > 1;
 
         return (
@@ -334,17 +349,17 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
               </foreignObject>
             )}
             <text
-              x="50" y={y0 + (twoLines ? 18 : 24)} fontSize="13.5" fill={CZ.ink} style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 500, cursor: "pointer" }}
+              data-testid="planner-rail-name" x={NAME_X} y={y0 + (twoLines ? 18 : 24)} fontSize={nameSize} fill={CZ.ink} style={{ fontFamily: NAME_FONT, fontWeight: 500, cursor: "pointer" }}
               tabIndex={0} role="button" aria-label={riderFullName(rd)}
               onClick={() => onSelectRider(rd.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelectRider(rd.id); } }}
-            >{nameLines.map((line, i) => <tspan key={i} x="50" dy={i ? 15 : 0}>{line}</tspan>)}</text>
+            >{nameLines.map((line, i) => <tspan key={i} x={NAME_X} dy={i ? 15 : 0}>{line}</tspan>)}</text>
             <text x="50" y={y0 + (twoLines ? 47 : 39)} fontSize="10" fill={CZ.t2} style={{ fontFamily: "'DM Sans', sans-serif" }}>{typeLabel}</text>
             {/* #2447: OVR-badge farvet efter samme evne-gradient (statColor/statTextColor,
                 SSOT for ALLE rating-visninger) i stedet for en fast ink/gold-kombination
                 der blev ulæselig i dark mode (--text-1 er næsten hvid der → gult tal på
                 hvid bund). */}
-            <rect x={RAIL - 44} y={y0 + 15} width="36" height="22" rx="2" fill={statColor(ovr, { scale: "rating" })} />
+            <rect data-testid="planner-rail-rating" x={RAIL - 44} y={y0 + 15} width="36" height="22" rx="2" fill={statColor(ovr, { scale: "rating" })} />
             <text x={RAIL - 26} y={y0 + 30} textAnchor="middle" fontSize="14" fill={statTextColor(ovr, { scale: "rating" })} style={{ fontFamily: "Inter Tight, monospace", fontWeight: 500 }}>{ovr ?? "—"}</text>
             <text x={RAIL - 26} y={y0 + 45} textAnchor="middle" fontSize="10" fill={CZ.t3} style={{ fontFamily: "Inter Tight, monospace" }}>{t("ovr.label")}</text>
 

@@ -56,6 +56,7 @@ import {
   paramsForPhoneView,
   phoneViewFrom,
   phoneViewOf,
+  planningPlaceFrom,
   shownMode,
   PHONE_VIEWS,
   PLANNING_MODES,
@@ -816,18 +817,8 @@ function Workbench() {
   const mayLeave = () =>
     !(workbenchRef.current?.isDirty() || hasDraft || seasonDirty || boardDirty) || window.confirm(tr("racehub.leaveUnsaved"));
   // Et nyt trin paa selve siden ("Andre divisioner", browserens tilbage og frem) kan skifte flade eller loeb.
-  const placeOf = (params: URLSearchParams) => {
-    const day = Number.parseInt(params.get("day") ?? "", 10);
-    const asked = params.get("race");
-    const placeMode = shownMode(params, narrow ? remembered : null);
-    return {
-      surface: embeddedSurface(placeMode, Number.isFinite(day)),
-      day: Number.isFinite(day) ? day : null,
-      scope: params.get("scope") ?? "mine",
-      raceId: (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null,
-      week: placeMode === "week" && !Number.isFinite(day),
-    };
-  };
+  const placeOf = (params: URLSearchParams) =>
+    planningPlaceFrom(params, narrow ? remembered : null, (asked) => (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null);
   const mayMove = (search: string) => {
     const key = moveConfirmKey(placeOf(searchParams), placeOf(new URLSearchParams(search)), {
       season: seasonDirty,
