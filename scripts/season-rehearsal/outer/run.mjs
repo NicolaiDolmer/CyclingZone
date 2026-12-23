@@ -6,11 +6,12 @@
 // runner that is deleted and never shown.
 import { spawnSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { formatLine, isValidResult, MAX_COUNT } from './report.mjs';
 import { judge } from './network-proof.mjs';
+import { HELPER_SCHEMAS } from './dump.mjs';
 
 const OUTER = path.dirname(fileURLToPath(import.meta.url));
 const INNER = 'scripts/season-rehearsal/inner';
@@ -63,6 +64,10 @@ export function pendingMigrations(files, applied) {
     .filter((name) => !done.has(name)).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
 }
 
+/** inner/clock.mjs answers this when the clock follows but a timeout does not. */
+const CLOCK_FOLLOWS = 3;
+
+const TIMED = /^(T\d\d|J0[4-9]|J1[45])$/;
 /**
  * What one step may show: each known number once, and seconds only where time is the answer.
  * The tested code chooses the counts, so this keeps the log from carrying anything else.
@@ -73,8 +78,8 @@ export function readResults(lines) {
   for (const line of lines) {
     let result = null;
     try { result = JSON.parse(line); } catch { /* counted below */ }
-    if (!isValidResult(result) || shown.has(result.check) || !/^[ACDEFGHIKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
-    shown.set(result.check, { check: result.check, verdict: result.verdict, violations: result.violations, seconds: result.check[0] === 'T' ? result.seconds : 0 });
+    if (!isValidResult(result) || shown.has(result.check) || !/^[ABCDEFGHIJKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
+    shown.set(result.check, { check: result.check, verdict: result.verdict, violations: result.violations, seconds: TIMED.test(result.check) ? result.seconds : 0 });
   }
   return { shown: [...shown.values()], rejected };
 }
@@ -92,6 +97,11 @@ const MAIL_LEFT = String.raw`SELECT COALESCE(sum((xpath('/row/n/text()', query_t
     $q$SELECT count(*) AS n FROM public.%I t WHERE position('@' in t::text) > 0
       AND t::text ~ '[A-Za-z0-9._%%+-]@(?!example\.invalid)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'$q$, c.relname), false, true, '')))[1]::text::int), 0)::int
   FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.reltuples < 1000000`;
+// The helper schemas come without rows. This counts any that did come along.
+const HELPER_ROWS = `SELECT COALESCE(sum((xpath('/row/n/text()', query_to_xml(format(
+    'SELECT count(*) AS n FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text::int), 0)::int
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind = 'r' AND n.nspname IN (${HELPER_SCHEMAS.map((schema) => `'${schema}'`).join(', ')})`;
 // The tables anonymise.sql changes. Postgres keeps the old rows in the files until they are rewritten.
 export const CHANGED_TABLES = ['users', 'teams', 'transfer_offers', 'swap_offers', 'rider_watchlist', 'admin_log'];
 
@@ -102,7 +112,7 @@ class Rehearsal {
     this.user = `${process.getuid()}:${process.getgid()}`;
     this.secret = randomBytes(48).toString('hex');
     this.key = localServiceKey(this.secret);
-    this.faketime = false;
+    this.movedClock = false;
     this.failed = 0;
     this.rawPath = raw;
     this.dumpMounted = Boolean(dump);
@@ -145,6 +155,12 @@ class Rehearsal {
   setOffset(seconds) {
     this.offset = Math.round(seconds);
     writeFileSync(path.join(this.dirs.clock, 'offset'), `${this.offset < 0 ? '-' : '+'}${Math.abs(this.offset)}\n`);
+    // The same number for clock.c, which has the file mapped: written in place, never replaced.
+    const seconds64 = Buffer.alloc(8);
+    seconds64.writeBigInt64LE(BigInt(this.offset));
+    const file = openSync(path.join(this.dirs.clock, 'seconds'), constants.O_WRONLY | constants.O_CREAT, 0o644);
+    writeSync(file, seconds64, 0, 8, 0);
+    closeSync(file);
   }
 
   stop() {
@@ -154,8 +170,7 @@ class Rehearsal {
   }
 
   startDatabase() {
-    const clock = this.faketime ? ['LD_PRELOAD=/usr/local/lib/rehearsal-clock.so', 'FAKETIME_TIMESTAMP_FILE=/clock/offset',
-      'FAKETIME_CACHE_DURATION=1', 'FAKETIME_DONT_FAKE_MONOTONIC=1', 'DONT_FAKE_MONOTONIC=1', 'NO_FAKE_STAT=1'].flatMap((value) => ['--env', value]) : [];
+    const clock = this.movedClock ? ['--env', 'LD_PRELOAD=/usr/local/lib/rehearsal-clock.so'] : [];
     const settings = { listen_addresses: '127.0.0.1', port: 5432, max_connections: 160, shared_buffers: '2GB', effective_cache_size: '6GB',
       work_mem: '12MB', maintenance_work_mem: '512MB', random_page_cost: '1.1', jit: 'off', max_parallel_workers_per_gather: 1,
       fsync: 'off', full_page_writes: 'off', max_wal_size: '4GB', timezone: 'UTC', log_statement: 'none',
@@ -279,7 +294,8 @@ class Rehearsal {
     const missing = this.number(`SELECT (SELECT (count(*) < 200)::int FROM pg_tables WHERE schemaname = 'public')
       + (SELECT (count(*) < 1000)::int FROM public.riders) + (SELECT (count(*) < 50)::int FROM public.teams)
       + (SELECT (count(*) < 100000)::int FROM public.race_results) + (SELECT (count(*) <> 1)::int FROM public.seasons WHERE status = 'active')
-      + (${LEFT_BEHIND}) + (${MAIL_LEFT})`);
+      + (${LEFT_BEHIND}) + (${MAIL_LEFT}) + (${HELPER_ROWS})
+      + (SELECT ${HELPER_SCHEMAS.length} - count(*)::int FROM pg_namespace WHERE nspname IN (${HELPER_SCHEMAS.map((schema) => `'${schema}'`).join(', ')}))`);
     if (!this.verdict('V03', missing, seconds())) throw new Error('restore');
     // The dump and the write-ahead log still have the names the copy has lost. Both are gone
     // before any branch's code runs.
@@ -325,17 +341,22 @@ class Rehearsal {
   /** Moves the database's clock too, if the image allows it. Otherwise the case runs without, and says so. */
   proveClock(step) {
     this.stop();
-    this.faketime = true;
-    let moved = false;
-    try { this.start(); moved = this.innerNode({ script: 'clock.mjs', timeoutS: 120 }) === 0; } catch { /* falls back below */ }
+    this.movedClock = true;
+    let started = false;
+    let answer = null;
+    try { this.startDatabase(); started = true; this.startApi(); answer = this.innerNode({ script: 'clock.mjs', timeoutS: 120 }); } catch { /* falls back below */ }
+    const moved = answer === 0;
     if (!moved) {
       const file = path.join(this.dirs.out, 'results.jsonl'); // why it failed is not a breach
       if (lstatSync(file, { throwIfNoEntry: false })) rmSync(file);
       try { this.stop(); } catch { this.docker(['rm', '--force', NAMES.pg]); }
-      this.faketime = false;
+      this.movedClock = false;
       this.start();
     }
-    this.report({ check: step.check, verdict: moved ? 'pass' : 'skip', violations: 0, seconds: 0 });
+    // The parts tell why when the whole is not tried: it starts, it follows, and a statement is still stopped in time.
+    for (const [check, ok] of [['U02', started], ['U03', moved || answer === CLOCK_FOLLOWS], [step.check, moved]]) {
+      this.report({ check, verdict: ok ? 'pass' : 'skip', violations: 0, seconds: 0 });
+    }
     return null;
   }
 

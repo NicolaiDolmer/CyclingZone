@@ -19,7 +19,7 @@ on:
         type: choice
         required: true
         default: P0
-        options: [P0, K1, G5, G6, G6B, G8, G10, G11, RT]
+        options: [P0, K1, G5, G6, G6B, G8, G10, G11, G12, RT]
       refs:
         description: Grene eller fulde SHA'er, der flettes oven på main (adskilt af mellemrum)
         type: string
@@ -35,37 +35,41 @@ permissions:
 
 jobs:
   rehearsal:
-    if: github.ref == 'refs/heads/main' && github.repository == 'NicolaiDolmer/CyclingZone'
+    if: github.ref == 'refs/heads/main' && github.repository == 'NicolaiDolmer/CyclingZone' && inputs.case != 'P0'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
-    env:
+    env: &env
       CASE: ${{ inputs.case }}
       WORK: /mnt/rehearsal
       REST_IMAGE: postgrest/postgrest:v14.5@sha256:b574528fe109c8343c1247155734d03df8c34b462f342dca0ccc20244fc36ef9
       NODE_IMAGE: node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
       PG_IMAGE: szr-postgres:local
     steps:
-      - name: Checkout main
+      - &checkout
+        name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: tool
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up Node.js
+      - &node
+        name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
 
-      - name: Merge the listed branches on top of main
+      - &merge
+        name: Merge the listed branches on top of main
         env:
           REFS: ${{ inputs.refs }}
         run: node tool/scripts/season-rehearsal/outer/merge-refs.mjs tool "$GITHUB_WORKSPACE/app"
 
       # I en engangscontainer, der kun ser det flettede træ: npm læser grenenes egne indstillinger
       # (.npmrc), og de kan starte et program, også med --ignore-scripts.
-      - name: Install the backend packages
+      - &packages
+        name: Install the backend packages
         run: |
           set -euo pipefail
           docker pull --quiet "$NODE_IMAGE"
@@ -76,13 +80,15 @@ jobs:
 
       # Værktøjet kommer fra main. Kun P0, der hverken har hemmelighed eller data, må prøve en
       # nyere udgave fra grenene, så værktøjet kan afprøves, før det merges.
-      - name: Choose the tool
+      - &tool
+        name: Choose the tool
         run: |
           set -euo pipefail
           if [ "$CASE" = 'P0' ]; then root=app; else root=tool; fi
           echo "OUTER=$GITHUB_WORKSPACE/$root/scripts/season-rehearsal/outer" >> "$GITHUB_ENV"
 
-      - name: Make room on the disk
+      - &disk
+        name: Make room on the disk
         run: |
           set -euo pipefail
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
@@ -97,7 +103,8 @@ jobs:
           sudo mount -o loop,noatime,discard "$image" "$WORK"
           sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" "$WORK/run" "$WORK/dump"
 
-      - name: Fetch the images
+      - &images
+        name: Fetch the images
         run: |
           set -euo pipefail
           docker pull --quiet "$REST_IMAGE"
@@ -105,12 +112,12 @@ jobs:
 
       # Det eneste trin med hemmeligheden: ét pg_dump i en skrivebeskyttet transaktion.
       - name: Copy production (read only)
-        if: inputs.case != 'P0'
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: node tool/scripts/season-rehearsal/outer/dump.mjs "$PG_IMAGE" "$WORK/dump" "$WORK/run/raw.log" > /dev/null 2>&1
 
-      - name: Rehearse
+      - &rehearse
+        name: Rehearse
         run: |
           set -uo pipefail
           status=0
@@ -122,9 +129,28 @@ jobs:
           if [ "$CASE" = 'P0' ]; then node "$OUTER/report.mjs" --planted "$WORK/run/public.log" 2> /dev/null || status=1; fi
           exit "$status"
 
-      - name: Throw the copy away
+      - &cleanup
+        name: Throw the copy away
         if: always()
         run: |
           docker rm --force szr-dump szr-node szr-rest szr-pg > /dev/null 2>&1 || true
           sudo umount "$WORK" > /dev/null 2>&1 || sudo umount --lazy "$WORK" > /dev/null 2>&1 || true
           sudo rm -f /mnt/rehearsal.img /rehearsal.img
+
+  # P0 må prøve værktøjet fra en gren. Derfor har den sit eget job: en runner får alle de
+  # hemmeligheder, jobbets trin nævner, og her nævnes ingen.
+  tool-check:
+    if: github.ref == 'refs/heads/main' && github.repository == 'NicolaiDolmer/CyclingZone' && inputs.case == 'P0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env: *env
+    steps:
+      - *checkout
+      - *node
+      - *merge
+      - *packages
+      - *tool
+      - *disk
+      - *images
+      - *rehearse
+      - *cleanup

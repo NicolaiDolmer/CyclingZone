@@ -7,11 +7,13 @@
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "../lib/intl";
 import { AlertTriangleIcon, XIcon } from "./ui";
+import Portal from "./ui/Portal.jsx";
 
 export default function OverbidToast({ toasts, onDismiss }) {
   const { t } = useTranslation(["auctions", "common"]);
   if (!toasts.length) return null;
   return (
+    <Portal>
     <div
       data-testid="overbid-toast-stack"
       className="fixed z-toast flex flex-col gap-2 pointer-events-none
@@ -45,5 +47,6 @@ export default function OverbidToast({ toasts, onDismiss }) {
         </div>
       ))}
     </div>
+    </Portal>
   );
 }

@@ -1,0 +1,24 @@
+{
+  "version": "7.690",
+  "date": "2026-12-23",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "You have until midnight to train",
+        "body": "You decide when your riders train, and you now have until 24:00 Danish time. If you have not trained by then, the game trains your riders for you. Right after midnight, saving training waits briefly while yesterday's training is counted."
+      },
+      "da": {
+        "title": "Du har til midnat til at træne",
+        "body": "Du bestemmer selv, hvornår dine ryttere træner, og nu har du til kl. 24 dansk tid. Har du ikke trænet inden da, træner spillet dine ryttere for dig. Lige efter midnat venter gem et øjeblik, mens gårsdagens træning tælles op."
+      },
+      "refs": [
+        9588
+      ]
+    }
+  ]
+}

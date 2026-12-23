@@ -280,7 +280,7 @@ jobs:
             exit 1
           fi
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
-          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
+          node --test --test-reporter=spec --test-concurrency=1 lib/trainingRaceSlot9248.pg17.test.js lib/youthSeasonRun8931.pg17.test.js
 
       # #8531: aldringens fald mod traening og skifte paa to samtidige forbindelser. Samme opsaetning som ovenfor.
       - name: Test gradual aging with concurrent writers on PostgreSQL 17 (#8531)
@@ -310,6 +310,13 @@ jobs:
           CZ9390_PG_BIN: /usr/lib/postgresql/17/bin
           CZ9390_REQUIRE_NATIVE: "1"
         run: node --test --test-reporter=spec lib/testdb/auctionNoFall9390.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Et tryk paa "Traen nu" og skiftets claim venter paa hinanden (#9704).
+      - name: Run season cutover next to training on PostgreSQL 17 (#9704)
+        if: matrix.shard == 2
+        env:
+          CZ9704_PG_BIN: /usr/lib/postgresql/17/bin
+        run: node --test --test-reporter=spec lib/cutoverTraining9704.pg17.test.js
 
       - name: Lint backend
         if: matrix.shard == 2

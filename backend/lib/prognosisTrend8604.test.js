@@ -750,6 +750,35 @@ test("den fulde kørsel løfter skøn under bunden, før de læses, og en fejl d
   assert.ok(after.written > 0);
 });
 
+test("sæsonens forløb når både skønnenes bund og prognosen, og en læsefejl skriver intet (#8810)", async () => {
+  const now = new Date("2026-11-28T06:00:00Z");
+  const aging = validateDevelopmentXpParams({
+    ...params, price: { ...params.price, top: 120 },
+    aging: { physical: [{ at: 30, value: 0 }, { at: 34, value: 0.15 }], mental: [{ at: 30, value: 0 }, { at: 34, value: 0.02 }] },
+  });
+  assert.ok(aging);
+  const withCourse = (course) => {
+    const io = batchIo();
+    const seen = [];
+    io.activeSeason = async () => ({ ...SEASON, race_days_completed: 95 });
+    io.seasonCourse = async () => { if (!course) throw new Error("kontakten kan ikke læses"); return course; };
+    io.raiseEstimates = async (args) => { seen.push(args.course); return { checked: 0, raised: 0 }; };
+    return { io, seen };
+  };
+  const batch = (io) => runPrognosisTrendBatch({ supabase: onSupabase(), io, state: {}, params: aging, now, log: null });
+  const lump = withCourse({ seasonProgress: 0.95, gradualAging: false });
+  const gradual = withCourse({ seasonProgress: 0.95, gradualAging: true });
+  await batch(lump.io);
+  await batch(gradual.io);
+  assert.deepEqual(gradual.seen, [{ seasonProgress: 0.95, gradualAging: true }]);
+  const row = (io) => io.store.get("own-b");
+  assert.notEqual(row(lump.io).input_hash, row(gradual.io).input_hash, "tallet regnes om, når forløbet skifter");
+  assert.ok(row(gradual.io).value > row(lump.io).value, `intet fald trækkes på forhånd: ${row(lump.io).value} → ${row(gradual.io).value}`);
+  const broken = withCourse(null);
+  await assert.rejects(batch(broken.io));
+  assert.equal(broken.io.store.size, 0);
+});
+
 test("vagten efter den fulde kørsel melder en modsigelse i de gemte data", async () => {
   const io = batchIo();
   const audit = io.audit;
