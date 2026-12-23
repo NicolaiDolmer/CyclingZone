@@ -205,6 +205,8 @@ skiftet, og et sent bud forlænger den ikke forbi det (`auctionSeasonChange8875.
 - **Penge:** bud ført ved skiftets start gælder, og sælgeren får pengene. Lønnen trækkes ved skiftet
   uden nødlån, så saldoen kan gå under nul med den almindelige rente. Holdet kan købe igen, når
   saldoen er over nul (ejer 22/12). Hold, der mangler penge, får besked før skiftet.
+  Undtagelse, så længe `UNCOVERED_WAGES_FREEZE` er slået til: et hold, der også fik nødlån eller ikke
+  kunne dække lønnen ved forrige skifte, får transfers frosset til næste skifte (ejeren afgør reglen).
 - **Kontrakt:** en rytter, hvis kontrakt udløber ved skiftet, følger auktionen. Køberen får en ny
   kontrakt. Bliver han ikke solgt, er han kontraktfri og får ingen løn i den nye sæson.
 - **Siderne** får pausen fra `GET /api/auctions/window` (`season_change`) og grænsen fra

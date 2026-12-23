@@ -1033,7 +1033,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   // createEmergencyLoan styrer selv lånene og tæller op som før.
   const deriveStreakFn = deps.deriveEmergencyLoanStreak
     ?? (createEmergencyLoanFn === createEmergencyLoan ? deriveEmergencyLoanStreak : null);
-  // #8875 · Uden nødlån tæller kun udækket løn, og kun hvis ejeren vil have, at den fryser.
+  // #8875 · Uden nødlån er det årets udækkede løn, der tæller videre på tidligere sæsoner (også dem
+  // med nødlån). Et hold med nødlån ved sidste skifte kan altså fryses nu. false = ingen fryses.
   const { noEmergencyLoan: loansGone, uncoveredWagesFreeze = UNCOVERED_WAGES_FREEZE } =
     /** @type {{ noEmergencyLoan?: boolean, uncoveredWagesFreeze?: boolean }} */ (deps);
   const emergencyLoanStreak = loansGone && !uncoveredWagesFreeze ? 0 : seasonId && deriveStreakFn
@@ -1395,7 +1396,9 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   const noUpkeep = /** @type {{ noUpkeep?: boolean }} */ (deps).noUpkeep === true;
   const academyDriftEnabled = /** @type {{ academyDriftEnabled?: boolean }} */ (deps).academyDriftEnabled ?? true;
   // #8875 · En ungdomsrytter på auktion med udløbet kontrakt koster heller ikke drift.
-  const unpaidOnAuction = [...toRiderIdSet(/** @type {{ unpaidOnAuctionIds?: unknown }} */ (deps).unpaidOnAuctionIds)];
+  // Kun holdets egne: filteret står i adressen og må ikke vokse med alle auktioner i spillet.
+  const unpaidIds = toRiderIdSet(/** @type {{ unpaidOnAuctionIds?: unknown }} */ (deps).unpaidOnAuctionIds);
+  const unpaidOnAuction = (team.riders || []).map((/** @type {any} */ r) => r.id).filter((/** @type {unknown} */ id) => unpaidIds.has(id));
   const academyQuery = supabaseClient
     .from("riders")
     .select("id", { count: "exact", head: true })

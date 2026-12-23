@@ -1,5 +1,6 @@
 import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { countAuctionsBlockingSeasonChange } from "./auctionSeasonBlockers8875.ts";
+import { isAuctionsCrossSeasonOn } from "./auctionSeasonChange8875.ts";
 import { loadProtectedSeniorRiderIds } from "./seasonSquadPromotion.js";
 
 /**
@@ -193,6 +194,7 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
   const pendingReleases = await countActivePendingReleases(supabase); // #8153: samme regel som laaste salg
   const stuckSaleEscrows = heldEscrowRows.filter((e) => e.action === "stuck").length;
   const activeAuctions = auctionsRes.count || 0;
+  const auctionsCross = await isAuctionsCrossSeasonOn(supabase);
   const { inEmptyPool } = /** @type {any} */ (poolFilterRes.data);
   const unfinishedRaces = (racesRes.data || []).filter((/** @type {any} */ r) => !inEmptyPool(r)).length;
   const season = seasonRes.data;
@@ -247,6 +249,8 @@ export async function assessTransitionReadiness({ supabase, fromSeasonId } = {})
       ok: activeAuctions === 0,
       critical: true,
       detail: activeAuctions === 0 ? null : `${activeAuctions} aktive/forlængede auktioner`,
+      // #8875: med kontakten tændt må der gerne være åbne auktioner, og så passer den faste tekst ikke.
+      ...(auctionsCross ? { label: "Ingen auktioner, der skal slutte før skiftet" } : {}),
     },
     all_races_completed: {
       ok: unfinishedRaces === 0,

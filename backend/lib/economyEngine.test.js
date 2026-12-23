@@ -7215,6 +7215,26 @@ for (const [name, deps, frozen] of [
   });
 }
 
+test("#8875 · akademidriften udelader kun holdets egne ryttere på auktion, ikke alle i spillet", async () => {
+  const ctx = createDebtClusterSupabase({ teamId: "team-8875" });
+  const filters = [];
+  const from = ctx.supabase.from.bind(ctx.supabase);
+  ctx.supabase.from = (table) => table !== "riders" ? from(table) : { ...from(table), select: (cols, opts) => {
+    if (!opts?.head) return from(table).select(cols, opts);
+    const q = { eq: () => q, not: (...args) => { filters.push(args); return q; }, then: (ok, no) => Promise.resolve({ count: 1, error: null }).then(ok, no) };
+    return q;
+  } };
+  const run = (unpaidOnAuctionIds) => processTeamSeasonPayroll({ id: "team-8875", name: "Youth FC", division: 3, balance: 999_999,
+    emergency_loan_streak: 0, debt_breach_streak: 0, transfer_frozen: false, riders: [{ id: "own-1", salary: 0 }, { id: "own-2", salary: 0 }] }, "season-8875", {
+    supabase: ctx.supabase, noEmergencyLoan: true, unpaidOnAuctionIds,
+    processLoanInterest: async () => ({ charged: [] }), deriveEmergencyLoanStreak: async () => 0, getTotalDebt: async () => 0,
+  });
+  await run(new Set(["other-1", "own-2", "other-2"]));
+  assert.deepEqual(filters, [["id", "in", "(own-2)"]]);
+  await run(new Set(["other-1"]));
+  assert.equal(filters.length, 1, "ingen af holdets egne: samme opslag som i dag");
+});
+
 test("#2919 · et hold uden frysning i kørslen optøs stadig når gælden er under loftet", async () => {
   const teamId = "team-real-recovery";
   const ctx = createDebtClusterSupabase({ teamId });

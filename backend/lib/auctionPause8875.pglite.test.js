@@ -142,6 +142,31 @@ test("#8875: after closing time the new end is 10 minutes into the next opening"
   assert.equal(await at("2099-12-28T08:00:00Z"), "2099-12-28T15:10:00.000Z", "default hours: Monday opens 16");
 });
 
+test("#8875: the emergency way out in the runbook opens the market and gives ended auctions time", async (t) => {
+  const db = await setup(t);
+  const ended = await auction(db, "2020-01-01T12:00:00Z");
+  const later = await auction(db, "2099-12-27T12:00:00Z");
+  await claim(db);
+  await assert.rejects(bid(db, later), PAUSED);
+  const runbook = await readFile(new URL("../../docs/SEASON_CUTOVER_RUNBOOK.md", import.meta.url), "utf8");
+  const sql = /```sql\s+(BEGIN;(?:(?!```)[\s\S])*season_auction_pauses_8875[\s\S]*?COMMIT;)/.exec(runbook)?.[1];
+  assert.ok(sql, "the runbook has the emergency SQL");
+  await db.exec(sql);
+  await bid(db, later);
+  assert.ok(Date.parse(await endOf(db, ended)) > Date.now(), "an auction that ran out does not close at once");
+  assert.equal(await endOf(db, later), "2099-12-27T12:00:00.000Z");
+});
+
+test("#8875: a beta reset in the middle of a change does not leave the market shut", async (t) => {
+  const db = await setup(t);
+  await claim(db);
+  await db.exec("CREATE TABLE season_cutover_board_replay(season_id uuid); CREATE TABLE IF NOT EXISTS global_rank_rollover_claims(completed_season_id uuid)");
+  await db.exec(await file("2026-12-16-9407-beta-reset-cutover-receipts.sql"));
+  assert.equal(await one(db, "SELECT auctions_paused_8875()"), true);
+  await db.query("SELECT delete_seasons_for_beta_reset()");
+  assert.equal(await one(db, "SELECT auctions_paused_8875()"), false);
+});
+
 test("#8875: switch off, the change and the auctions behave exactly as today", async (t) => {
   const db = await setup(t, { on: false });
   const running = await auction(db, "2099-12-26T16:05:00Z");

@@ -469,6 +469,18 @@ test("assessTransitionReadiness — aktive auktioner blokerer med antal i detail
   assert.match(result.checks.no_active_auctions.detail, /2/);
 });
 
+test("#8875: auktionslinjen har kun sin egen tekst, når auktioner må fortsætte hen over skiftet", async () => {
+  const off = createMockSupabase();
+  assert.equal("label" in (await assessTransitionReadiness({ supabase: off, fromSeasonId: FROM_SEASON_ID })).checks.no_active_auctions, false);
+  const on = { ...off, from: (table) => {
+    if (table === "app_config") return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { value: "on" }, error: null }) }) }) };
+    const none = { in: () => none, order: () => none, limit: () => Promise.resolve({ data: [], error: null }) };
+    return table === "auctions" ? { select: () => none } : off.from(table);
+  } };
+  const { no_active_auctions: check } = (await assessTransitionReadiness({ supabase: on, fromSeasonId: FROM_SEASON_ID })).checks;
+  assert.deepEqual([check.ok, check.label], [true, "Ingen auktioner, der skal slutte før skiftet"]);
+});
+
 test("assessTransitionReadiness — uafviklede løb blokerer med antal i detail", async () => {
   const supabase = createMockSupabase({ unfinishedRaceCount: 3 });
   const result = await assessTransitionReadiness({ supabase, fromSeasonId: FROM_SEASON_ID });

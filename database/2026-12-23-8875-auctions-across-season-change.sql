@@ -40,8 +40,9 @@ REVOKE ALL ON FUNCTION public.auctions_cross_season_8875_on() FROM PUBLIC, anon,
 GRANT EXECUTE ON FUNCTION public.auctions_cross_season_8875_on() TO service_role;
 
 -- data-api-access: {"table":"public.season_auction_pauses_8875","roles":{"anon":[],"authenticated":[],"service_role":["SELECT"]},"reason":"Written only by the season change's own triggers; the backend reads whether auctions are paused"}
+-- The pause goes with its season: a beta reset in the middle of a change must not leave the market shut.
 CREATE TABLE IF NOT EXISTS public.season_auction_pauses_8875 (
-  from_season_id uuid PRIMARY KEY,
+  from_season_id uuid PRIMARY KEY REFERENCES public.seasons (id) ON DELETE CASCADE,
   started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   ended_at timestamptz,
   moved_auctions integer

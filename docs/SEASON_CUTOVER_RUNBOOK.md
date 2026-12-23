@@ -807,6 +807,23 @@ Kontakten `gradual_aging_8531` er slukket som udgangspunkt. Slukket falder hele 
 4. **Slukkes kontakten midt i sæsonen:** der falder ikke mere dagligt. Resten af planen falder samlet ved næste skifte.
 5. **Koden må ikke rulles tilbage midt i sæsonen.** Den gamle kode kender ikke planen, så resten af faldet ville gå tabt. Brug kontakten i stedet.
 
+## S6 → S7 (26/12 2026): auktioner hen over skiftet (#8875)
+
+Kontakten `auctions_cross_season_8875` er slukket som udgangspunkt. Slukket venter skiftet på alle åbne auktioner, som altid.
+
+1. **Tænding (ejer-only):** efter migrationen `2026-12-23-8875-auctions-across-season-change.sql` er kørt. Lønbeskeden sendes kun, mens kontakten er tændt, to dage før skiftet og på selve dagen.
+2. **Ikke sammen med `auction_no_fall_9390`.** Den udskyder lønnen for et hold, der fører en auktion. Så behandles to ens hold forskelligt, og lønbeskeden bliver forkert. `auction_no_fall_9390` må først tændes, når alle auktioner fra før skiftet er lukket.
+3. **Under skiftet:** pausen begynder og slutter af sig selv. Stopper skiftet halvvejs, bliver pausen stående. Den rigtige vej er at rette årsagen og køre skiftet igen; åbningen slutter pausen og flytter de auktioner, der løb ud. At slukke kontakten slutter **ikke** pausen.
+4. **Nødvej (ejer-only), kun hvis skiftet er opgivet:** slutter pausen i hånden. Brug den aldrig, mens et skifte er halvt færdigt og skal genoptages, for så kan auktioner blive gjort op midt i det. Begge linjer skal med, ellers lukker de udløbne auktioner med det samme:
+   ```sql
+   BEGIN;
+   UPDATE public.auctions SET calculated_end = public.auction_end_after_pause_8875(clock_timestamp())
+     WHERE status IN ('active', 'extended') AND calculated_end < public.auction_end_after_pause_8875(clock_timestamp());
+   UPDATE public.season_auction_pauses_8875 SET ended_at = clock_timestamp() WHERE ended_at IS NULL;
+   COMMIT;
+   ```
+5. **Efter skiftet: lad kontakten være tændt, til alle auktioner fra før skiftet er lukket.** Slukkes den før, bliver ryttere med udløbet kontrakt, der ikke blev solgt, stående på holdet. Bud, der førte ved skiftet, gælder stadig, også hvis lønnen tog pengene.
+
 ## Reference
 
 ### Løbsdags-dry-run (#5904)
