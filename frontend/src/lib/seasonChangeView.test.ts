@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { SeasonChangePage, SeasonChangeTimeline } from "../data/seasonChange.ts";
-import { changeHasStarted, changeLine, deadlineTitle, longDate, timelineRows, todoRows, whenText } from "./seasonChangeView.ts";
+import {
+  changeHasStarted, changeLine, deadlineTitle, longDate, nextStatusCheck, timelineRows, todoRows, whenText,
+} from "./seasonChangeView.ts";
 
 const CHANGE = "2026-12-26T16:00:00.000Z"; // lørdag kl. 17 dansk tid
 const FULL: SeasonChangeTimeline = {
@@ -138,4 +140,12 @@ test("#9785 hver tekst findes på alle fem sprog med de samme værdier", () => {
       assert.equal(typeof lookup(decodeURI(file(ns)), key), "string", `${language}: ${row.link}`);
     }
   }
+});
+
+test("#9785 en åben side spørger igen, når skiftet begynder, og hvert andet minut, til det er færdigt", () => {
+  const status = { started: false, changeAt: CHANGE, fromSeason: 6, toSeason: 7 };
+  assert.equal(nextStatusCheck(status, at("2026-12-26T15:00:00Z")), 60 * 60_000, "en time før: først når skiftet begynder");
+  assert.equal(nextStatusCheck(status, at("2026-12-26T15:59:59Z")), 120_000);
+  assert.equal(nextStatusCheck(status, at("2026-12-26T16:20:00Z")), 120_000);
+  assert.equal(nextStatusCheck(null, at("2026-12-26T16:20:00Z")), false, "er der intet skifte, spørges der ikke");
 });

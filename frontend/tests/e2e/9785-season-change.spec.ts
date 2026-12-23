@@ -111,6 +111,14 @@ test("kl. 17 forsvinder fristerne af sig selv", async ({ page }) => {
   await expect(steps(page)).not.toContainText("Træner du nu");
 });
 
+test("er skiftet færdigt, forsvinder linjen af sig selv på en forside, der står åben", async ({ page }) => {
+  const { answerWith } = await open(page, "/dashboard", { now: new Date("2026-12-26T16:20:00Z"), ticking: true });
+  await expect(line(page)).toContainText("Sæsonskiftet er i gang");
+  answerWith(null);
+  await page.clock.fastForward(121_000);
+  await expect(line(page)).toHaveCount(0);
+});
+
 for (const lang of ["en", "da", "fr", "es", "nl"]) {
   test(`siden passer på en smal telefon på ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });

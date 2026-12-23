@@ -6,6 +6,7 @@ import {
   contractsEnding, loadSeasonChangePage, loadSeasonChangeStatus, seasonChangeTimeline, seasonChangeWindow,
   seasonsAround, wageGap, youthTodo,
 } from "./seasonChangePage9785.ts";
+import { buildSeasonSwitchSettlement } from "./seasonSwitchState.ts";
 import type { YouthSeasonState } from "./youthSeasonState8931.ts";
 
 const PLANNED = new Date("2026-12-26T16:00:00.000Z"); // lørdag kl. 17 dansk tid
@@ -181,9 +182,15 @@ test("den løbsfri dag læses af kalenderen og ikke af en regel", () => {
   assert.equal(day(null), null, "uden en kalender loves ingen løbsfri dag");
 });
 
-test("ungdomsgrupperne nævnes kun, når der er en løbsfri dag at stå på, og kun ved skiftet til sæson 7", () => {
-  assert.equal(seasonChangeTimeline({ ...facts, firstStages: { senior: null, u23: null, junior: null } }).youth_groups_ready, false);
-  assert.equal(seasonChangeTimeline({ ...facts, toSeason: 8 }).youth_groups_ready, false);
+test("ungdomsgrupperne nævnes kun, når begge ungdomskalendere er lagt ind, der er en løbsfri dag, og skiftet er til sæson 7", () => {
+  const ready = (over: object) => seasonChangeTimeline({ ...facts, ...over }).youth_groups_ready;
+  const { senior, u23, junior } = facts.firstStages;
+  assert.equal(ready({}), true);
+  assert.equal(ready({ firstStages: { senior, u23: null, junior: null } }), false, "seniorernes kalender siger intet om ungdommen");
+  assert.equal(ready({ firstStages: { senior, u23, junior: null } }), false);
+  assert.equal(ready({ firstStages: { senior, u23: null, junior } }), false);
+  assert.equal(ready({ firstStages: { senior: "2026-12-27T10:00:00Z", u23, junior } }), false, "uden en løbsfri dag er der ingen linje at stå på");
+  assert.equal(ready({ toSeason: 8 }), false);
 });
 
 // ---------------------------------------------------------------- læsningen
@@ -215,8 +222,9 @@ const switchState = {
   currentSeasonNumber: 6, riders: [cashRider("a"), cashRider("b")], retiringRiderIds: new Set(), waitingReleaseRiderIds: new Set(),
 };
 const settlement = { starting_balance: 100, steps: [step("emergency_loan", 300, 800), step("salary", -800, 0)] };
+// En fejl i holdets tal giver "todo: null" til spilleren. Her vælter den prøven, medmindre prøven selv vil se den.
 const load = (db: unknown, over = {}) => loadSeasonChangePage({
-  supabase: db as never, teamId: "t", isBetaTester: false, now: at("2026-12-23T12:00:00Z"), reportError: () => {},
+  supabase: db as never, teamId: "t", isBetaTester: false, now: at("2026-12-23T12:00:00Z"), reportError: (error) => { throw error; },
   loadSwitchState: async () => switchState as never, settle: () => settlement as never, ...over,
 });
 
@@ -271,6 +279,36 @@ test("en plads i en nedlagt gruppe er ingen plads", async () => {
   assert.deepEqual(page.visible && page.todo?.map((row) => row.key), ["contracts", "wages"]);
 });
 
+test("skiftet begynder først, når alle handler er leveret: køberen betaler lønnen og ikke sælgeren", async () => {
+  const cash = (id: string, salary: number, over = {}) => cashRider(id, { salary, contract_end_season: 7, ...over });
+  const team = { id: "t", division: 2, balance: 500, parked_at: "2026-12-01T10:00:00Z", debt_breach_streak: 0 };
+  const loanConfigs = [{ loan_type: "emergency", origination_fee_pct: 0.1, debt_ceiling: 900_000 }];
+  const parked = { ...switchState, team, loans: [], loanConfigs, boards: [], facilities: [], staff: [], stillRacingRiderIds: new Set(),
+    activeContract: null, pendingContract: null, defaultContract: { contract: null }, standing: null };
+  const wages = async (own: object[], incoming: object[] = []) => {
+    const inDatabase = [youthRider("egen", { squad: "senior", salary: 400 }), ...incoming];
+    const page = await load(createFakeSupabase(world({ riders: inDatabase })), {
+      loadSwitchState: async () => ({ ...parked, riders: own }), settle: buildSeasonSwitchSettlement,
+    });
+    return page.visible && page.todo?.find((row) => row.key === "wages");
+  };
+  const sold = cash("solgt", 300, { pending_team_id: "andet" });
+  const bought = youthRider("købt", { squad: "senior", team_id: "sælger", pending_team_id: "t", salary: 200 });
+  assert.equal(await wages([cash("egen", 400), sold]), undefined, "den solgte rytters løn er ikke sælgerens");
+  assert.deepEqual(await wages([cash("egen", 400)], [bought]), { key: "wages", missing: 100, emergency_loan: true });
+  assert.equal(await wages([cash("egen", 400)], [{ ...bought, contract_end_season: 6 }]), undefined, "udløber hans kontrakt, får han ingen løn");
+});
+
+test("et hold, skiftet springer over, har ingen linjer, og en testkontos kontrakter udløber ikke", async () => {
+  const todoFor = async (over: object) => {
+    const page = await load(createFakeSupabase(world({ teams: [{ ...(world().teams[0] as object), ...over }] })));
+    return page.visible && page.todo?.map((row) => row.key);
+  };
+  assert.deepEqual(await todoFor({}), ["contracts", "youth_riders", "wages"]);
+  assert.deepEqual(await todoFor({ is_frozen: true }), []);
+  assert.deepEqual(await todoFor({ is_test_account: true }), ["wages"]);
+});
+
 test("fejler holdets tal, står rækkefølgen der stadig, og fejlen meldes", async () => {
   const errors: unknown[] = [];
   const page = await load(createFakeSupabase(world()), {
@@ -282,8 +320,12 @@ test("fejler holdets tal, står rækkefølgen der stadig, og fejlen meldes", asy
 });
 
 test("er skiftet allerede sket for holdet, gættes der ikke på dets linjer", async () => {
-  const page = await load(createFakeSupabase(world()), { loadSwitchState: async () => ({ ...switchState, currentSeasonNumber: 7 }) });
+  const errors: unknown[] = [];
+  const page = await load(createFakeSupabase(world()), {
+    loadSwitchState: async () => ({ ...switchState, currentSeasonNumber: 7 }), reportError: (error: unknown) => errors.push(error),
+  });
   assert.equal(page.visible && page.todo, null);
+  assert.equal(errors.length, 1);
 });
 
 test("fra kl. 17 er der intet at nå, og en spiller uden hold har ingen linjer", async () => {

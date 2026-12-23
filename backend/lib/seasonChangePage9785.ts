@@ -157,7 +157,8 @@ export function seasonChangeTimeline({
     auctions_continue: auctionsContinue,
     midnight_training: isMidnightSettledDate(changeDay, midnightFrom),
     race_free_day: raceFreeDay,
-    youth_groups_ready: toSeason === YOUTH_REGROUP_SEASON && raceFreeDay !== null,
+    // Ungdommens kalender lægges først ind, når planen for grupperne er godkendt. Uden den loves der intet.
+    youth_groups_ready: toSeason === YOUTH_REGROUP_SEASON && raceFreeDay !== null && firstStages.u23 !== null && firstStages.junior !== null,
     first_race_at: firstStages.senior,
     first_junior_race_at: firstStages.junior,
   };
@@ -225,7 +226,9 @@ async function loadTimeline(supabase: SupabaseClient, { plannedAt, to, toId }: C
 async function loadTeamYouthState(supabase: SupabaseClient, { teamId, from, to, now }: {
   teamId: string; from: number; to: number; now: Date;
 }): Promise<YouthSeasonState> {
-  const riderColumns = "id, team_id, squad, birthdate, is_retired, pending_team_id, contract_end_season";
+  // De fire sidste bruges til lønnen for købte ryttere, se afterDeliveries.
+  const riderColumns = "id, team_id, squad, birthdate, is_retired, pending_team_id, contract_end_season, "
+    + "is_academy, salary, prize_earnings_bonus, current_production_value";
   const [teams, owned, bought, pools, optOuts] = await Promise.all([
     rowsOf<TeamRow>(supabase.from("teams")
       .select("id, is_ai, is_bank, is_frozen, is_test_account, parked_at, retired_at, pending_removal_at, u23_league_division_id, junior_league_division_id")
@@ -248,6 +251,11 @@ async function loadTeamYouthState(supabase: SupabaseClient, { teamId, from, to, 
   };
 }
 
+/** Skiftet begynder først, når alle handler er leveret: den solgte rytter er væk, og den købte er kommet. */
+export function afterDeliveries<R extends { pending_team_id?: string | null }>(owned: R[], bought: R[]): R[] {
+  return [...owned.filter((r) => !r.pending_team_id), ...bought.map((r) => ({ ...r, pending_team_id: null }))];
+}
+
 type Deps = {
   loadSwitchState?: typeof loadSeasonSwitchState;
   settle?: (state: SeasonSwitchState) => Settlement;
@@ -260,7 +268,12 @@ async function loadTodo({ supabase, teamId, from, to, now, loadSwitchState = loa
     loadSwitchState({ supabase, teamId }), loadTeamYouthState(supabase, { teamId, from, to, now }),
   ]);
   if (!state || state.currentSeasonNumber !== from) throw new Error(`#9785: holdets sæson er ikke ${from}`);
-  const contracts = contractsEnding(state), gap = wageGap(settle(state));
+  // Skiftet springer et frosset hold over (contractExpiryRelease, economyEngine), og en testkontos kontrakter udløber ikke.
+  const [team] = youth.teams;
+  if (team.is_frozen === true) return [];
+  const contracts = team.is_test_account === true ? 0 : contractsEnding(state);
+  const bought = youth.riders.filter((r) => r.pending_team_id === teamId);
+  const gap = wageGap(settle({ ...state, riders: afterDeliveries(state.riders, bought) }));
   return [
     ...(contracts > 0 ? [{ key: "contracts" as const, count: contracts }] : []),
     ...youthTodo({ ...youth, leavingIds: state.waitingReleaseRiderIds as Set<string> }, teamId),

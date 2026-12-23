@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import { nextStatusCheck } from "../lib/seasonChangeView.ts";
 import { readFailurePresentation } from "./apiQuery.ts";
 import { viewerKey } from "./queryRuntime.ts";
-import { parseSeasonChangePage, parseSeasonChangeStatus, type SeasonChangeStatus } from "./seasonChange.ts";
+import { parseSeasonChangePage, parseSeasonChangeStatus, type SeasonChangePage, type SeasonChangeStatus } from "./seasonChange.ts";
 import { apiRead, useDataScope } from "./useDataScope.ts";
 
 // #9785: kontakten (off | beta | on), evalueret af serveren for den enkelte spiller.
@@ -24,6 +25,7 @@ export function useSeasonChangeStatus(): { status: SeasonChangeStatus | null; se
       if (flags[FLAG] !== true) return null;
       return apiRead(runtime, scope, "/api/season-change/status", parseSeasonChangeStatus)(context);
     },
+    refetchInterval: (current) => nextStatusCheck(current.state.data, Date.now()),
   }, runtime.client);
   return { status: query.data ?? null, settled: scope.ready && (viewerId === null || query.status !== "pending") };
 }
@@ -31,10 +33,11 @@ export function useSeasonChangeStatus(): { status: SeasonChangeStatus | null; se
 /** Siden selv. Serveren kender kontakten, så et svar uden skifte er altid et rigtigt svar og aldrig en skjult fejl. */
 export function useSeasonChangePage() {
   const { runtime, scope } = useDataScope();
-  const query = useQuery({
+  const query = useQuery<SeasonChangePage | null>({
     queryKey: viewerKey(scope, "season-change:page"),
     enabled: scope.ready && scope.viewerId !== null,
     queryFn: apiRead(runtime, scope, "/api/season-change", parseSeasonChangePage),
+    refetchInterval: (current) => nextStatusCheck(current.state.data, Date.now()),
   }, runtime.client);
   const hasData = query.data !== undefined;
   const failure = readFailurePresentation(query.error, hasData);
