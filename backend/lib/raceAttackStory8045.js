@@ -595,6 +595,68 @@ function chronology(a, b) {
     || PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase);
 }
 
+// Hændelserne, der flytter ryttere til en ny gruppe.
+const GROUP_STARTS = new Set(["breakaway_formed", "breakaway_dropped", "peloton_splits", "finale_attack"]);
+
+/**
+ * Rytterne, hvis `all_out_gain` også er vundet tid på andre. Motoren skriver hændelsen, når ordren gjorde
+ * tabet mindre end ellers, også om en rytter, der selv blev sat. Vundet er den kun, når han blev i sin gruppe
+ * op ad stigningen, nogen fra den stadig er bagved på toppen, og ingen fra den kom foran ham.
+ *
+ * @param {any[] | null | undefined} events  race_stage_timelines.events
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
+ * @returns {string[]}
+ */
+export function provenClimbGains8045(events, { timelineVersion = null, climbs = null, distanceKm = null } = {}) {
+  if (!Array.isArray(events) || (timelineVersion != null && num(timelineVersion) !== 2)) return [];
+  const start = events.find((e) => e?.type === "stage_start");
+  const route = stageClimbs(climbs, num(distanceKm) ?? num(start?.params?.distance_km));
+  const proven = [];
+  for (const gain of events) {
+    const id = gain?.type === "all_out_gain" ? gain.params?.rider_id : null;
+    const top = placeKm(gain);
+    const climb = validId(id) && route.find((c) => top > c.foot && top <= c.crest + EPS_KM);
+    if (!climb) continue;
+    const road = new Road(num(start?.params?.field_count) ?? 0);
+    const joinedAt = new Map(); // rytter -> stedet, hvor han sidst kørte op til en gruppe
+    const tierOf = new Map(); // i mål deler loggen gruppen i trin: vinderens tid, næste tid og så videre
+    const dropped = new Set();
+    let beaten = false;
+    // Medlemskabet følger loggens rækkefølge; stedet er hændelsens eget. Loggen kan skrive en samling
+    // før et split, der skete tidligere på vejen, så begge skal have siddet i gruppen på splittets sted.
+    for (const e of events) {
+      const { group_id: grp, into_group_id: into, source_group_id: src } = e?.params ?? {};
+      const at = placeKm(e);
+      if (!validId(grp) || isFinaleGroup(grp) || at > top + EPS_KM) continue;
+      const riders = [...idsOf(e.params.rider_ids), ...(validId(e.params.rider_id) ? [e.params.rider_id] : [])];
+      if (e.type === "group_merged" && isFinaleGroup(into)) {
+        for (const r of riders) tierOf.set(r, into === "finale-winner-0" ? 0 : num(Number(into.split("-").pop())) ?? Infinity);
+      } else if (e.type === "group_merged" && validId(into)) {
+        for (const r of road.groupOf(id) === grp ? [...riders, id] : riders) joinedAt.set(r, at);
+        road.merge(grp, into, riders);
+      }
+      if (!GROUP_STARTS.has(e.type) || !riders.length) continue;
+      if (at >= climb.foot) {
+        const together = (r) => src === road.groupOf(id) && Math.max(joinedAt.get(id) ?? 0, joinedAt.get(r) ?? 0) <= at;
+        if (riders.includes(id)) beaten = true;
+        else if (validId(src) && riders.some(together)) {
+          if (num(e.params.gap_seconds) > 0) riders.filter(together).forEach((r) => dropped.add(r));
+          else beaten = true;
+        }
+      }
+      for (const r of riders) road.move(r, grp);
+    }
+    const own = road.groupOf(id);
+    const tier = (r) => tierOf.get(r) ?? Infinity;
+    const sameGroup = [...tierOf.keys()].filter((r) => r !== id && road.groupOf(r) === own);
+    if (sameGroup.some((r) => tier(r) < tier(id))) beaten = true;
+    const behind = sameGroup.some((r) => tier(r) > tier(id))
+      || [...dropped].some((r) => road.groupOf(r) !== own && (tier(r) === Infinity || tier(r) > tier(id)));
+    if (behind && !beaten) proven.push(id);
+  }
+  return proven;
+}
+
 /**
  * Filmens linjer: hændelser, der skete på samme sted, samme tid og med samme udfald,
  * bliver én linje med flere navne (fx tre ryttere, der kører fra feltet sammen).

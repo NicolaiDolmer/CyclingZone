@@ -420,7 +420,7 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     for (const group of atFront ? [track, left] : [track]) loose.set(group, [...(loose.get(group) ?? []), { from, to: together }]);
   }
   /** Kørte gruppen forbi et målested, uden at loggen kender dens afstand? Eller har et uheld givet den et nyt navn? */
-  const untimed = new Set(tracks.filter((t) => measures.some((m) => m.km > t.from + EPS && m.km < (t.to ?? D) - EPS) && !measures.some((m) => m.gaps.has(t))));
+  const untimed = new Set(tracks.filter((t) => measures.some((m) => m.km > t.from + EPS && m.km < (t.to ?? D) - EPS) && !measures.some((m) => m.gaps.has(t)) && !written(t.id, t.from, t.to ?? D)));
   const isLost = (track: Track, km: number) => untimed.has(track) || crashed(track, km);
   const isLoose = (track: Track, km: number) => isLost(track, km) || (loose.get(track)?.some((x) => km >= x.from - EPS && km < x.to - EPS) ?? false);
   // Ingen gruppe kan være foran fronten. Nogle få sekunder er afrunding; mere end det er en umulig tid.

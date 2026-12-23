@@ -82,11 +82,11 @@ const i18n = createInstance();
 await i18n.use(ICU).init({ lng: "en", initAsync: false, fallbackLng: false, interpolation: { escapeValue: false }, resources: { en: { races: locale("races"), raceFilm: locale("raceFilm") } } });
 
 /** Filmen tegnet, stillet på `km`. */
-function markup(attack: boolean, km: number, ownTime = false, log = stage) {
+function markup(attack: boolean, km: number, ownTime = false, log = stage, climbs: unknown[] = []) {
   Object.assign(film, { log, km, attack, ownTime });
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(V6RaceFilm as never, {
     raceId: "race-8045", stageNumber: 1, isStageRace: true, results: rows, myTeamId: "t-3", stageRoles: null, onShowResults() {},
-    profile: { profile_type: "hilly", distance_km: 100, climbs: [], sprints: [], sectors: [] },
+    profile: { profile_type: "hilly", distance_km: 100, climbs, sprints: [], sectors: [] },
   })));
 }
 const text = (...at: Parameters<typeof markup>) => markup(...at).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -106,6 +106,22 @@ test("#8045: tændt er det samme løb fortalt med angrebets forløb", () => {
   assert.match(end, /6 attacked at km 90\. 0 won/);
   assert.equal(end.match(REASON)?.length, 1);
   assert.match(text(true, 20), /Peloton You: 3, 7 \+1 Leads/);
+});
+
+// Ordren "Alt ud" på den sidste stigning: r1 blev i feltet, mens andre blev sat. r2 blev selv sat.
+test("#8045: tændt beholder filmen kun linjen om vundet tid, når loggen viser den", () => {
+  const split = (km: number, ids: string[]) => ({ ...at(km, km * 90, "peloton_splits", { source_group_id: "peloton-0", group_id: `g-${ids[0]}`, rider_ids: ids, cause: "climb_deficit", gap_seconds: 30 }), km: 100 });
+  const gain = (id: string) => at(100, 9000, "all_out_gain", { rider_id: id });
+  const log = logOf([events[0], split(92, ["r5"]), split(94, ["r2"]), gain("r1"), gain("r2"), events.at(-1)]);
+  const climbs = [{ name: "Col Test", crest_km: 100, length_km: 10, category: "1" }];
+  for (const ownTime of [false, true]) {
+    const off = text(false, 100, ownTime, log, climbs), on = text(true, 100, ownTime, log, climbs);
+    assert.match(off, /1 gains time on Col Test\./);
+    assert.match(off, /2 gains time on Col Test\./, "slukket er begge der som i dag");
+    assert.match(on, /1 gains time on Col Test\./);
+    assert.doesNotMatch(on, /2 gains time on Col Test\./);
+    assert.doesNotMatch(on, /1 attacks/, "en ordre alene er ikke et angreb");
+  }
 });
 
 // Feltet deles ved km 65, to minutter efter at udbruddet kørte forbi stedet (1:37:30).

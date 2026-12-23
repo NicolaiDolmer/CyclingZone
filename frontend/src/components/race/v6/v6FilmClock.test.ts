@@ -488,6 +488,15 @@ test("har loggen skrevet gruppens afstand, dér hvor den blev til, står afstand
   assert.deepEqual([seen([gap(60, "chase-1000", 50)]), seen([])], [false, true]);
 });
 
+test("måler loggen en gruppe, lige hvor dens ryttere kommer op til en anden, står afstanden der", () => {
+  const late: V6ClockEvent = { km: 50, type: "peloton_splits", params: { group_id: "gruppetto-1000", source_group_id: "peloton-0", rider_ids: ["r1", "r2", "p1"], cause: "mixed", gap_seconds: 180, joined_late: true, exact_km: 50, exact_time: 4680 } };
+  const seen = (written: V6ClockEvent[]) => {
+    const { clock } = clockOf([BEHIND[0], { km: 45, type: "breakaway_formed", params: { group_id: "breakaway-1500", rider_ids: ["r1", "r2"], drops_reported: true, exact_km: 45, exact_time: 4190 } }, late, gap(50, "peloton-0", 0), ...written]);
+    return at(clock, clock.timeAt(48)).get("breakaway-1500")?.unmeasured;
+  };
+  assert.deepEqual([seen([gap(50, "breakaway-1500", 150)]), seen([])], [false, true]);
+});
+
 test("er de to grupper målt, mens de kørte hver for sig, har begge en afstand, også når loggen ikke skriver den, der fører", () => {
   // b1 kører fra udbruddet ved km 50, fører ved km 60 og er hentet igen ved km 70.
   const { clock } = clockOf([...BEHIND.slice(0, 4), { km: 60, type: "finale_attack", params: { group_id: "solo-1000", source_group_id: "breakaway-0", rider_ids: ["b1"], exact_km: 50, exact_time: 4500 } },

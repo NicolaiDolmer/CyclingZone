@@ -30,7 +30,7 @@ Private kalibreringstal (tuning, tærskler, knæk-risiko) står ikke her. Alle t
 * **Tidspunktet er stadig frontens.** En linje kommer, når fronten passerer stedet, som i dag, også når rytterens gruppe når dertil senere. Det retter #6350. Hjælpeteksten lover derfor ikke, at intet kommer for tidligt.
 * **To faste prøver** (`summit-eight-orders` og `summit-four-away`) er to afviklede etaper uden navne med resultatlisten som facit.
 * **Hvor tit ses det?** 127 af de 785 etaper har et forløb, 118 af dem med selve afsættet. Mest på kuperede etaper, brosten og bjerge, næsten aldrig på flade.
-* **Hvad filmen ikke kan fortælle endnu.** Motoren stempler kun afsættet for ordren om at angribe et bestemt sted. Et forsøg på »Alt ud«, som loggen ikke viser som et ryk, får ingen linje, heller ikke dér hvor dagens film siger »vinder tid«. Hvorfor et angreb blev hentet, står heller ikke i loggen. Begge dele kræver et stempel fra motoren.
+* **Hvad filmen ikke kan fortælle endnu.** Motoren stempler kun afsættet for ordren om at angribe et bestemt sted. Et forsøg på »Alt ud«, som loggen ikke viser som et ryk, er ikke et angreb og får ingen angrebslinje. Linjen »vinder tid på {stigningen}« bliver kun stående, når loggen viser det: rytteren blev i sin gruppe op ad stigningen, nogen fra den er stadig bagved på toppen, og ingen fra den kom foran ham, heller ikke i målets trin (`provenClimbGains8045`). Målt på 785 etaper gælder det 6 af de 71 ryttere, der i dag får linjen uden et ryk i loggen. Af de andre 65 kom 59 bag mindst én fra gruppen, og 6 kom i mål samlet med hele gruppen. Hvorfor et angreb blev hentet, står heller ikke i loggen. Begge dele kræver et stempel fra motoren.
 
 ## Kort konklusion (oprindelig måling)
 
