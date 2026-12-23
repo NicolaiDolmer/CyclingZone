@@ -1636,6 +1636,46 @@
     "divisions": {
       "title": "Rond de divisies"
     },
+    "v2": {
+      "openPlanning": "Planning openen",
+      "pickRiders": "Renners kiezen",
+      "kmToGo": "Nog {km} km",
+      "startsAt": "{day} om {time}",
+      "notRiding": "Je team rijdt niet mee",
+      "noNextRace": "Je team heeft geen komende koersen",
+      "nextError": "Je volgende koers kon niet worden geladen.",
+      "mark": {
+        "breakaway": "Ontsnapping",
+        "front": "Kopgroep"
+      },
+      "gap": {
+        "breakaway": "De ontsnapping ligt {gap} voor op het peloton",
+        "breakawayKm": "De ontsnapping ligt {gap} ({km} km) voor op het peloton",
+        "front": "De kopgroep ligt {gap} voor op het peloton",
+        "frontKm": "De kopgroep ligt {gap} ({km} km) voor op het peloton"
+      },
+      "riders": {
+        "title": "Jouw renners",
+        "peloton": "In het peloton",
+        "latest": "Laatste gebeurtenis",
+        "ahead": "Voor het peloton: {names}",
+        "behind": "Achter het peloton: {names}",
+        "out": "Uit koers: {names}",
+        "allInPeloton": "Allemaal in het peloton",
+        "none": "Geen van je renners"
+      },
+      "rest": {
+        "title": "De rest van je dag"
+      },
+      "follow": {
+        "title": "Je volgt ook",
+        "choose": "Divisies kiezen",
+        "empty": "Kies de divisies die je wilt volgen.",
+        "noneToday": "Vandaag geen koersen in de divisies die je volgt.",
+        "senior": "Senioren",
+        "notSaved": "Je keuze is niet opgeslagen."
+      }
+    },
     "error": {
       "title": "De koersen van vandaag konden niet worden geladen",
       "body": "Er is niets verloren gegaan. Je opstellingen en uitslagen zijn veilig.",
@@ -1795,8 +1835,8 @@
         "stage_start_ttt": "De ploegen gaan een voor een van start over {distance} km tegen de klok.",
         "breakaway_formed": "{riders} {count, plural, one {rijdt} other {rijden}} weg aan de kop.",
         "kom_passage": "{name} (cat. {category}): {rider} is als eerste boven.",
-        "intermediate_sprint": "{name}: {rider} pakt de tussensprint.",
-        "intermediate_sprint_hunted": "{name}: {rider} pakt de tussensprint. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
+        "intermediate_sprint": "{rider} pakt de tussensprint.",
+        "intermediate_sprint_hunted": "{rider} pakt de tussensprint. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
         "kom_passage_hunted": "{name} (cat. {category}): {rider} is als eerste boven. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
         "breakaway_caught": "{riders} {count, plural, one {wordt} other {worden}} gegrepen door de achtervolgende groep.",
         "breakaway_caught_by_teams": "{riders} {count, plural, one {wordt} other {worden}} gegrepen. {teamCount, plural, =1 {{teamLast}} other {{teamsHead} en {teamLast}}} deed het achtervolgingswerk.",
