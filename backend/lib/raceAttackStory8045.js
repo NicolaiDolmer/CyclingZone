@@ -640,7 +640,7 @@ export function provenClimbGains8045(events, { timelineVersion = null, climbs = 
         const together = (r) => src === road.groupOf(id) && Math.max(joinedAt.get(id) ?? 0, joinedAt.get(r) ?? 0) <= at;
         if (riders.includes(id)) beaten = true;
         else if (validId(src) && riders.some(together)) {
-          if (num(e.params.gap_seconds) > 0) riders.filter(together).forEach((r) => dropped.add(r));
+          if ((num(e.params.gap_seconds) ?? 0) > 0) riders.filter(together).forEach((r) => dropped.add(r));
           else beaten = true;
         }
       }
