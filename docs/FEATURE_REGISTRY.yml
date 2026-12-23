@@ -1617,6 +1617,18 @@ features:
     decision: taend
     decide_by: 2027-01-15
 
+  - id: gradual-aging
+    area: training
+    title_en: Gradual aging
+    title_da: Gradvis aldring
+    state: building
+    ssot: docs/TRAINING_RULES.md
+    epic: 8531
+    verified: 2026-12-22
+    note: "Nøgle gradual_aging_8531, seedet off. Skal tændes før sæsonskiftet 26/12 kl. 17 efter ejerens ja, ellers falder hele aldringen på én gang som før."
+    decision: taend
+    decide_by: 2026-12-26
+
   - id: train-now-whole-day
     area: training
     title_en: Train now B

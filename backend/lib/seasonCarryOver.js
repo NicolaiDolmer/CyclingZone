@@ -260,6 +260,16 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     why: "#8522: rytterens varige slid, skrevet af sæsonskiftet (apply_rider_development). Motor-output, ikke en indstilling.",
   },
   {
+    table: "rider_aging_plan",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#8531: sæsonens planlagte aldersfald, skrevet af sæsonskiftet. Motor-output; resten trækkes ved næste skifte (prepareSeasonAging).",
+  },
+  {
+    table: "rider_aging_falls",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#8531: kvittering for aldersfald, der er sket. Historik, ikke en indstilling.",
+  },
+  {
     table: "scout_actions",
     disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
     why: "Rapport-ledger for allerede udførte spejder-handlinger. Forbrugte handlinger, ikke en opsætning der kan gentages i den nye sæson.",

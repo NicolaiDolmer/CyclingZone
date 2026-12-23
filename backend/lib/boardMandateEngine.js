@@ -48,6 +48,7 @@ import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 import { generateBoardMemberNames } from "./boardMandateNames.js";
+import { resolveBoardFullRiderSelect } from "./boardProfileAbilities9545.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1475,8 +1476,13 @@ export async function proposeMandateForNewTeam(supabase, {
  *
  * Best-effort pr. felt: en fejlende delforespørgsel degraderer til null/[]
  * (færre stempler på målene), den vælter ikke holddannelsen.
+ *
+ * @param {any} supabase
+ * @param {string} teamId
  */
 async function loadTeamFormationContext(supabase, teamId) {
+  // #9545 · Samme rytterdata som årsmødet: evnerne følger kun med, når kontakten er tændt.
+  const riderSelect = await resolveBoardFullRiderSelect(supabase);
   const [teamRes, riders, membersRes] = await Promise.all([
     supabase.from("teams")
       .select("id, name, division, balance, sponsor_income, team_dna_key")
@@ -1485,7 +1491,7 @@ async function loadTeamFormationContext(supabase, teamId) {
     // tavst ved 1000 rækker). En trup er i praksis langt under, men vi
     // paginerer alligevel — en "provably bounded"-antagelse er præcis dét der
     // brast to gange før.
-    fetchAllRows(() => supabase.from("riders").select("*").eq("team_id", teamId).order("id")),
+    fetchAllRows(() => supabase.from("riders").select(riderSelect).eq("team_id", teamId).order("id")),
     supabase.from("team_board_members")
       .select("archetype_key, selection_kind, alignment_score, is_chairman")
       .eq("team_id", teamId),
