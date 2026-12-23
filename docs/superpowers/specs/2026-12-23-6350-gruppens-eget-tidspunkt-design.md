@@ -23,9 +23,9 @@ Filmens ur har en fejl oveni. Mellem to målinger af afstanden er fronten tegnet
 5. **En melding kan vokse.** Samler en linje flere hændelser, fortæller den kun dem, der er sket. Går der mere end to minutter imellem dem, bliver de til flere linjer. Deles flere grupper samme sted, står grupperne med dine egne ryttere for sig, én linje pr. årsag. De øvrige grupper samles i én linje. I mål er alle ryttere og grupper fra dagens film med.
 6. **En afstand** (feltet er nu 3 minutter efter) kendes først, når den bageste gruppe er målt, og har den tid.
 7. **Forklaringen** står kun, når gruppen tabte tid, og loggen har en årsag. Den gælder gruppen, aldrig en enkelt rytter. Samler linjen flere grupper, står forklaringen kun, når de alle har den samme årsag. En ordre er privat: at en gruppe kørte i grupetto efter ordre, står der kun, når alle i gruppen er dine egne. En blandet årsag er gruppens og står aldrig ved en enkelt rytter.
-8. **Den valgte gruppe** (3A) får en guldring om sin prik på ruten og en svag bund i listen under filmen, og den er altid med på listen. Står gruppen mere end en kilometer fra hændelsens sted, passer loggens tid og sted ikke sammen, og så markeres ingen gruppe.
+8. **Den valgte gruppe** (3A) får en guldring om sin prik på ruten og en svag bund i listen under filmen, og den er altid med på listen. Står gruppen mere end en kilometer fra hændelsens sted, passer loggens tid og sted ikke sammen, og så markeres ingen gruppe. En angribers afstand er undtagelsen: den kendes først, når gruppen bagved er målt, og imens er han kørt videre.
 9. **Et løb uden præcise tider** vises som i dag.
-10. **Sammen med angrebsfilmen (#8045)** følger en angriber sin egen tid: han flyttes først ud af gruppen, når uret når hans angreb. En anden angriber længere fremme på vejen siger intet om, hvor langt han selv er.
+10. **Sammen med angrebsfilmen (#8045)** er grupperne stadig urets egne. En angriber, loggen kun kender fra sit afsæt, bliver i den gruppe, han kørte fra, til afstanden er målt. Ingen rytter og ingen gruppe må forsvinde fra listen, fordi et hul er ukendt. Han flyttes først, når hans eget skift er sket: en anden angriber længere fremme på vejen siger intet om, hvor langt han selv er. Mangler skiftet en tid, gælder hans egen gruppes passage af stedet.
 11. **En rytter, der bliver sat alene, nævnes ved navn** (»Halvorsen bliver sat«), så forklaringen under sætningen handler om ham. Bliver flere sat, står der som i dag, hvor mange grupper det er.
 12. **Et ryk fremad er ikke en gruppe, der bliver sat.** Loggen skriver det som et split med negativt hul, og dagens film tæller det med. Her falder det ud; angrebet har sin egen linje.
 
@@ -44,5 +44,5 @@ Løbsmotoren, løbsloggen, resultater, løbshistoriens kontrakt, udvalget af lin
 
 - Settimana Preview etape 2: gruppen med Halvorsen og Damgaard er skjult kl. 2:48:32, 2:49:17, 2:50:02 og lige før 2:50:05,30, og står der fra 2:50:05,30. Det samme ved tryk, tastatur, kapitel, tilbagespoling og ny afspilning.
 - To grupper på samme sted til forskellig tid.
-- Alle 785 etaper: ingen linje før sin egen tid, hver rytter i én gruppe, gruppens ryttere som i loggen ved hver måling, ingen gruppe foran fronten.
+- Alle 785 etaper, også med angrebsfilmen tændt: ingen linje før sin egen tid, hver rytter i én gruppe, gruppens ryttere som i loggen ved hver måling, ingen gruppe foran fronten.
 - Slukket: samme skærm som før på alle etaper.

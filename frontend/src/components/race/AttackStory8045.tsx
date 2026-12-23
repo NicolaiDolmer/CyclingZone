@@ -127,26 +127,31 @@ export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: 
 type Members = ReturnType<typeof groupMembersAt>;
 type ApartRider = AttackGroupFrame["riders"][number];
 
-/** #6350: grupperne på filmens ur. En angriber flyttes først, når hans eget skift er sket: en anden
- * angriber længere fremme på vejen siger intet om, hvor langt han selv er. */
-export function attackGroupsNow(groups: ReplayGroup[], frames: readonly AttackGroupFrame[], { time, km, mine, timeAt }: {
+/** #6350: grupperne på filmens ur, som selv kender loggens split. En angriber, loggen kun kender fra sit
+ * afsæt, bliver i den gruppe, han kørte fra, til afstanden er målt: ingen rytter og ingen gruppe må
+ * forsvinde fra listen, fordi et hul er ukendt. Han flyttes først, når hans eget skift er sket: en anden
+ * angriber længere fremme på vejen siger intet om, hvor langt han selv er. Mangler skiftet en tid,
+ * gælder hans egen gruppes passage af stedet. */
+export function attackGroupsNow(groups: ReplayGroup[], frames: readonly AttackGroupFrame[], { time, km, mine }: {
   time: number; km: number; mine: ReadonlySet<string>;
-  /** Frontens passage af et sted. Bruges, når loggen ikke har en tid for skiftet. */
-  timeAt: (km: number) => number;
 }): ReplayGroup[] {
+  const members: Members = new Map(groups.map((g) => [g.groupId, { riders: new Set(g.riderIds), includesRest: g.includesRest ?? false }]));
+  const reached = (id: string, place: number) => {
+    const group = groupOfRider(members, id);
+    return groups.some((g) => g.groupId === group && g.km != null && g.km >= place - 0.005);
+  };
   const logged = new Map<string, ApartRider | null>();
   const now = new Map<string, ApartRider | null>();
   for (const frame of frames) {
-    const happened = (frame.time ?? timeAt(frame.km)) <= time + 0.006;
     const riders = new Map(frame.riders.map((r) => [r.id, r]));
     for (const id of new Set([...logged.keys(), ...riders.keys()])) {
       const next = riders.get(id) ?? null, before = logged.get(id) ?? null;
       if (next?.mine === before?.mine && next?.ref === before?.ref && next?.mineGap === before?.mineGap && next?.refGap === before?.refGap) continue;
       logged.set(id, next);
-      if (happened) now.set(id, next);
+      if (next && (next.mineGap == null || next.refGap == null)) continue;
+      if (frame.time != null ? frame.time <= time + 0.006 : reached(id, frame.km)) now.set(id, next);
     }
   }
-  const members: Members = new Map(groups.map((g) => [g.groupId, { riders: new Set(g.riderIds), includesRest: g.includesRest ?? false }]));
   return moveAttackers(groups, [...now.values()].filter((r) => r != null), members, km, mine);
 }
 

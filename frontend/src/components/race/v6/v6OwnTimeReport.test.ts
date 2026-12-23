@@ -211,6 +211,15 @@ test("er gruppen et helt andet sted end hændelsen, markeres ingen: så passer l
   assert.equal(moved(null), "gruppetto-1000", "uden et målt sted kan gruppen stadig findes på listen");
 });
 
+test("en angribers afstand kendes først, når gruppen bagved er målt. Han markeres, selv om han er kørt videre imens", () => {
+  const groups = reportOf(twoPlaces()).clock.groupsAt(4622, cast());
+  const line = (phase: AttackStoryLine["phase"], km: number) => ({ kind: "attackStory", phase, km, kmTo: null, time: 4622, known: 4622, rider_ids: ["b1"], riderId: "b1" }) as unknown as V6OwnTimeLine;
+  const ahead = groups.find((g) => g.groupId === "breakaway-0")!.km as number;
+  for (const phase of ["held", "checkpoint"] as const) assert.equal(v6MarkedGroup(line(phase, ahead - 3), groups), "breakaway-0");
+  assert.equal(v6MarkedGroup(line("held", ahead + 1.1), groups), null, "han kan ikke være bag det sted, han holdt hjem til");
+  assert.equal(v6MarkedGroup(line("started", ahead - 3), groups), null, "et afsæt sker dér, hvor han er");
+});
+
 test("uden en egen tid i loggen følger linjen kilometeren og viser ingen tid", () => {
   const film = reportOf(twoPlaces({ first: { exact_time: undefined }, second: { exact_km: 55, exact_time: 5670 } }), ["p1", "p5"]);
   const split = (time: number) => only(shownAt(film, time), "split").map(story).find((l) => l.km === 50);

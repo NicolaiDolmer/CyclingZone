@@ -184,10 +184,14 @@ function groupOf(line: V6OwnTimeLine, groups: readonly ReplayGroup[]): ReplayGro
 
 /**
  * 3A: gruppen, en linje handler om, blandt grupperne på vejen lige nu. Kun for en linje med tid, og kun
- * når gruppen er ved hændelsens sted: ellers ville markeringen pege et forkert sted hen.
+ * når gruppen er ved hændelsens sted: ellers ville markeringen pege et forkert sted hen. En angribers
+ * afstand kendes først, når gruppen bagved er målt, så dér er han kørt videre fra stedet.
  */
 export function v6MarkedGroup(line: V6OwnTimeLine | null | undefined, groups: readonly ReplayGroup[]): string | null {
   if (!line || line.time == null || (line.kind === "incident" && line.data.outcome === "abandoned")) return null;
   const group = groupOf(line, groups);
-  return group && (group.km == null || Math.abs(group.km - placeOf(line)) <= MARK_KM) ? group.groupId : null;
+  if (!group || group.km == null) return group?.groupId ?? null;
+  const past = group.km - placeOf(line);
+  const riddenOn = past > 0 && line.kind === "attackStory" && (line.phase === "held" || line.phase === "checkpoint");
+  return riddenOn || Math.abs(past) <= MARK_KM ? group.groupId : null;
 }

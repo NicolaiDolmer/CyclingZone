@@ -288,7 +288,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     if (!story.precise_times || timeTrial || km >= D) return [];
     if (clock && time != null) {
       const now = clock.groupsAt(time, cast);
-      return attackStoryOn ? attackGroupsNow(now, groupFrames, { time, km, mine: cast.mine, timeAt: clock.timeAt }) : now;
+      return attackStoryOn ? attackGroupsNow(now, groupFrames, { time, km, mine: cast.mine }) : now;
     }
     const original = replayGroupsAt(story, frames, km, cast);
     if (!attackStoryOn) return original;

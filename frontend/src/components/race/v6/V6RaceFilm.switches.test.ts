@@ -147,6 +147,16 @@ test("#6350: et ryk fremad bliver ikke fortalt som en gruppe, der bliver sat", (
   for (const attack of [false, true]) assert.equal(text(attack, 100, true, old), text(attack, 100, false, old));
 });
 
+test("#6350: et angreb uden tid eller målt afstand får ikke feltet til at forsvinde fra grupperne på vejen", () => {
+  // Feltet er 1:14 efter udbruddet, da rytter 5 kører. Loggen kender stedet, men hverken tiden eller afstanden.
+  const start = { km: 68, type: "attack_story", params: { phase: "started", rider_id: "r5", exact_km: 65.5, reference_group_id: "peloton-0", group_id: "solo-2" } };
+  const log = logOf([...events.slice(0, 5), start, ...events.slice(5)]);
+  const groups = (attack: boolean) => text(attack, 66, true, log).match(/0, 1 2 riders Leads .*? \+1:\d\d/)?.[0];
+  assert.match(text(true, 66, true, log), /5 attacks/, "angrebet er fortalt");
+  assert.ok(groups(false));
+  assert.equal(groups(true), groups(false));
+});
+
 test("#6350: sammen med angrebsfilmen fortæller hver kontakt kun sit eget", () => {
   assert.match(text(false, 100, true), /km 80 2:00:00 3 attacks and gains 0:10 You km 90 2:15:00 6 attacks and gains 0:14 km 99/);
   assert.match(text(true, 100, true), /km 80 2:00:00 3 attacks You km 90 2:15:00 6 attacks Team C km 99/);
