@@ -1916,7 +1916,9 @@
         "gc_reaction_batch_no_workers": "{count} {scope, select, others {andre hold} other {hold}} så truslen, men havde ingen ledige ryttere i gruppen til at reagere.",
         "gc_context_missing": "Klassementet før etapen er ikke tilgængeligt, så intet hold reagerer på en trussel i klassementet i dag.",
         "own_riders_ahead": "Holdet omkring {rider} jagter ikke. Det har {riders} foran.",
-        "own_riders_ahead_team": "Holdet bag {riders} jagter ikke. Det har {count, plural, one {ham} other {dem}} foran."
+        "own_riders_ahead_team": "Holdet bag {riders} jagter ikke. Det har {count, plural, one {ham} other {dem}} foran.",
+        "own_riders_ahead_self": "Holdet omkring {rider} jagter ikke. Det har ham foran.",
+        "own_riders_ahead_self_mates": "Holdet omkring {rider} jagter ikke. Det har ham foran sammen med {riders}."
       }
     },
     "recap": {

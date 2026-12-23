@@ -1935,7 +1935,9 @@
         "gc_reaction_batch_no_workers": "{count} {scope, select, others {autres équipes} other {équipes}} ont vu la menace, mais n'avaient aucun coureur libre dans le groupe pour réagir.",
         "gc_context_missing": "Le classement général d'avant cette étape n'est pas disponible, aucune équipe ne réagit donc à une menace au général aujourd'hui.",
         "own_riders_ahead": "L'équipe de {rider} ne chasse pas. Elle a {riders} à l'avant.",
-        "own_riders_ahead_team": "L'équipe de {riders} ne chasse pas. Elle {count, plural, one {l'a} other {les a}} à l'avant."
+        "own_riders_ahead_team": "L'équipe de {riders} ne chasse pas. Elle {count, plural, one {l'a} other {les a}} à l'avant.",
+        "own_riders_ahead_self": "L'équipe de {rider} ne chasse pas. Elle l'a à l'avant.",
+        "own_riders_ahead_self_mates": "L'équipe de {rider} ne chasse pas. Elle l'a à l'avant avec {riders}."
       }
     },
     "recap": {
