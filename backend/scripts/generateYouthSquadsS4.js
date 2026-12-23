@@ -454,7 +454,7 @@ export function rankBirthCandidates({ row, seed, age, target, tries = LEVEL_MATC
  * hver kandidat der prøves. Ligger alle over loftet, returneres den bedste med
  * `overValueCap: true`, så apply-gaten blokerer som før.
  */
-function chooseBirth({ payload, candidates, valueCap, mirrorOpts, idHint, levelCeiling = Infinity, levelFloor = -Infinity }) {
+export function chooseBirth({ payload, candidates, valueCap, mirrorOpts, idHint, levelCeiling = Infinity, levelFloor = -Infinity }) {
   let first = null;
   for (const c of candidates) {
     const draw = { primary: payload.archetype_draw.primary, secondary: payload.archetype_draw.secondary ?? null, birth: c.birth };

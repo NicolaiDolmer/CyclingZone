@@ -1,6 +1,7 @@
 // Runs the control queries on a finished cutover, and the resets' own formulas against the
 // state before it. --planted=yes also breaks things on purpose in a transaction that is rolled
 // back, to prove that the controls would have seen it.
+// --auctions=yes: auctions run across the cutover (G12), so an open auction is not a breach by itself.
 import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 import { CONTROLS, PLANTS } from './controls.mjs';
 
@@ -35,10 +36,17 @@ async function resets(db, supabase) {
   result('K04', before.length ? wrong.injury : 1);
 }
 
+// A contract may have run out only for a rider who is on auction, and nobody on auction may have retired.
+const WITH_AUCTIONS = {
+  D01: `${CONTROLS.D01} AND NOT EXISTS (SELECT 1 FROM auctions a WHERE a.rider_id = r.id AND a.status IN ('active', 'extended'))`,
+  F01: `SELECT count(*) FROM auctions a JOIN riders r ON r.id = a.rider_id WHERE a.status IN ('active', 'extended') AND r.is_retired`,
+};
+
 await run(async () => {
   const [db, supabase] = [await openDatabase(), await openGame()];
   const broken = [];
-  for (const [check, sql] of Object.entries(CONTROLS)) {
+  const controls = argument('auctions') === 'yes' ? { ...CONTROLS, ...WITH_AUCTIONS } : CONTROLS;
+  for (const [check, sql] of Object.entries(controls)) {
     try { result(check, await db.count(sql)); } catch (error) { console.error(check, error); broken.push(check); }
   }
   result('X01', broken.length); // a control that cannot run is not a green control

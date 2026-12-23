@@ -200,8 +200,8 @@ test("race detail page renders KOM and intermediate sprint passages under stage 
   await page.getByRole("button", { name: "Etape 1" }).click();
 
   await expect(page.getByText("Mellemresultater")).toBeVisible();
-  await expect(page.getByText("Col E2E (kat. 2) — km 60")).toBeVisible();
-  await expect(page.getByText("Sprint E2E — km 85")).toBeVisible();
+  await expect(page.getByText("Col E2E, kategori 2, km 60")).toBeVisible();
+  await expect(page.getByText("Indlagt spurt, km 85")).toBeVisible();
   // "Mikkel Hansen" optræder også i etape-måltavlen/trøje-badges — brug .first().
   await expect(page.getByText("Mikkel Hansen").first()).toBeVisible();
   // Etape 2 har ingen passage-data for dette fixture → ingen sektion.

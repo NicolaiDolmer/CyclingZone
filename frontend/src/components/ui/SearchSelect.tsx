@@ -7,7 +7,7 @@
 // Værdierne er de samme som i det native <select>, den afløser: "" er første
 // valg ("alle"), og ellers optionens egen værdi.
 
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import {
   ComboBox,
   ComboBoxStateContext,
@@ -20,7 +20,7 @@ import {
 import { CheckIcon, ChevronDownIcon } from "./icons/index.jsx";
 import { controlClass } from "./fieldStyles.js";
 import { menuItemClass, menuListClass } from "./overlay/overlayStyles.ts";
-import { matchesSearch, matchesSearchTerm } from "./searchSelectFilter.ts";
+import { matchesSearch, matchesSearchTerm, singleMatch } from "./searchSelectFilter.ts";
 
 export type SearchSelectOption = {
   value: string;
@@ -54,15 +54,65 @@ const WORD_INPUT =
   "absolute inset-0 h-full w-full min-w-0 rounded-cz bg-cz-card ps-1.5 font-medium text-cz-1 " +
   "text-[13.5px] pointer-coarse:text-base opacity-0 focus:opacity-100 focus-visible:-outline-offset-2";
 
-function SearchInput({ selectedLabel, className }: { selectedLabel: string; className: string }) {
+function SearchInput({ selectedLabel, className, locale }: { selectedLabel: string; className: string; locale: string }) {
   const state = useContext(ComboBoxStateContext);
+  const suggested = useRef<string | number | null>(null);
+  // Fundet er fremhævet af feltet selv, ikke af spilleren med pilene.
+  const automatic = useRef(false);
+  // Spilleren er på vej væk fra feltet (tryk udenfor eller Tab), og så vælges der ikke.
+  const leaving = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const down = (event: PointerEvent) => {
+      leaving.current = event.target !== inputRef.current;
+    };
+    // Fingeren rullede bare, eller der skrives igen: feltet er stadig i brug.
+    // Ikke ved focus: React Aria sender et kunstigt focus, når fremhævningen fjernes.
+    const stay = () => {
+      leaving.current = false;
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointercancel", stay, true);
+    document.addEventListener("input", stay, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointercancel", stay, true);
+      document.removeEventListener("input", stay, true);
+    };
+  }, []);
+  // React Aria vælger kun med Enter, når noget i listen er fremhævet; ellers springer feltet
+  // tilbage til det gamle valg. Er der ét oplagt fund, fremhæves det derfor med det samme.
+  // Uden afhængigheder: React Aria fjerner fremhævningen i samme omgang, som teksten ændres.
+  useEffect(() => {
+    suggested.current = null;
+    // Heller ikke på vej væk: i browseren tegnes feltet om, før React Aria selv ser Tab.
+    if (leaving.current || !state?.isOpen || state.inputValue === selectedLabel) return;
+    const found = [...state.collection];
+    const match = found[singleMatch(found.map((item) => item.textValue), state.inputValue, locale)];
+    if (!match) return;
+    const { focusedKey } = state.selectionManager;
+    // Har spilleren selv valgt en anden med pilene, gælder den kun med Enter.
+    if (focusedKey != null && focusedKey !== match.key) return;
+    suggested.current = match.key;
+    if (focusedKey == null) {
+      automatic.current = true;
+      state.selectionManager.setFocusedKey(match.key);
+    }
+  });
   // Står det valgte navn i feltet, markeres det, så man bare kan skrive videre.
   const selectCurrent = (input: HTMLInputElement) => {
     if (input.value === selectedLabel) input.setSelectionRange(0, input.value.length);
   };
   return (
     <Input
+      ref={inputRef}
       className={className}
+      onKeyDownCapture={(event) => {
+        leaving.current = event.key === "Tab";
+        // React Aria vælger det fremhævede ved Tab. Det gælder kun det, spilleren selv er gået til.
+        if (event.key === "Tab" && automatic.current) state?.selectionManager.setFocusedKey(null);
+        if (/^(Arrow|Page|Home|End)/.test(event.key)) automatic.current = false;
+      }}
       onFocus={(event) => {
         const input = event.currentTarget;
         requestAnimationFrame(() => selectCurrent(input));
@@ -70,6 +120,16 @@ function SearchInput({ selectedLabel, className }: { selectedLabel: string; clas
       onClick={(event) => {
         selectCurrent(event.currentTarget);
         if (!state?.isOpen) state?.open(null, "manual");
+      }}
+      // "Udført" på telefonens tastatur fjerner kun fokus, uden tryk, Tab eller et nyt felt.
+      // Det fremhævede fund vælges også dér, men ikke, når man forlader feltet på andre måder.
+      // React Aria sender også et kunstigt blur, når et fund fremhæves; da er feltet stadig aktivt.
+      // Ved et rigtigt blur har den allerede fjernet fremhævningen, så fundet huskes i `suggested`.
+      onBlur={(event) => {
+        if (event.currentTarget === document.activeElement) return;
+        if (leaving.current || event.relatedTarget) return;
+        const key = suggested.current;
+        if (key != null && state?.isOpen) state.selectionManager.select(key);
       }}
     />
   );
@@ -108,7 +168,7 @@ export default function SearchSelect({
       >
         {variant === "field" ? (
           <>
-            <SearchInput selectedLabel={selectedLabel} className={`${controlClass()} text-ellipsis pr-9`} />
+            <SearchInput locale={locale} selectedLabel={selectedLabel} className={`${controlClass()} text-ellipsis pr-9`} />
             <ChevronDownIcon
               size={16}
               aria-hidden="true"
@@ -130,7 +190,7 @@ export default function SearchSelect({
               <span className="col-start-1 row-start-1 truncate">{selectedLabel}</span>
             </span>
             <ChevronDownIcon size={12} aria-hidden="true" className="flex-none text-cz-3 group-focus-within/search:invisible" />
-            <SearchInput selectedLabel={selectedLabel} className={WORD_INPUT} />
+            <SearchInput locale={locale} selectedLabel={selectedLabel} className={WORD_INPUT} />
           </span>
         )}
         <Popover

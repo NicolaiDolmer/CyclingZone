@@ -163,3 +163,18 @@ test("#8303: løbssiden giver skjold-tilstanden videre til udgave-skiftet", () =
   const hook = readFileSync(new URL("../../spoiler/useRacePageSpoiler.tsx", import.meta.url), "utf8");
   assert.match(hook, /resultsHidden: anyHidden,/);
 });
+
+test("#8931: en lukket gruppes løb kan ikke vælges, medmindre det er kørt eller er det viste", () => {
+  const closed = (r: EditionRaceRow): EditionRaceRow => ({ ...r, division: { ...r.division, retired_at: "2026-12-26T19:00:00Z" } });
+  const editions = [
+    race("a5", "s5", S5, 3, 0, { stages_completed: 0 }),
+    closed(race("b5", "s5", S5, 3, 1, { stages_completed: 0 })),
+    closed(race("a4", "s4", S4, 3, 0, { status: "completed", stages_completed: 7 })),
+    closed(race("a6", "s6", { number: 6, status: "active" }, 3, 0, { stages_completed: 0 })),
+  ];
+  const open = buildEditionSwitch({ currentRaceId: "a5", editions, results: [], ownRaceIds: new Set() });
+  assert.deepEqual(open?.pools.map((p) => p.raceId), ["a5"]);
+  assert.deepEqual(open?.seasons.map((x) => x.raceId).sort(), ["a4", "a5"], "kørt historik bliver, en sæson uden åbne løb falder væk");
+  const direct = buildEditionSwitch({ currentRaceId: "b5", editions, results: [], ownRaceIds: new Set() });
+  assert.deepEqual(direct?.pools.map((p) => p.raceId), ["a5", "b5"]);
+});

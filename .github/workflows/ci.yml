@@ -280,7 +280,7 @@ jobs:
             exit 1
           fi
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
-          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
+          node --test --test-reporter=spec --test-concurrency=1 lib/trainingRaceSlot9248.pg17.test.js lib/youthSeasonRun8931.pg17.test.js
 
       # #8531: aldringens fald mod traening og skifte paa to samtidige forbindelser. Samme opsaetning som ovenfor.
       - name: Test gradual aging with concurrent writers on PostgreSQL 17 (#8531)

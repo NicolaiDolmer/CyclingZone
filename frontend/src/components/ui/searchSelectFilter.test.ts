@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchesSearch, matchesSearchTerm } from "./searchSelectFilter.ts";
+import { matchesSearch, matchesSearchTerm, singleMatch } from "./searchSelectFilter.ts";
 import { getCountrySearchTerms } from "../../lib/countryUtils.js";
 
 test("tom søgning viser alt, og store/små bogstaver er ens", () => {
@@ -44,4 +44,19 @@ test("skjulte søgeord findes med og uden specialtegn", () => {
   for (const query of ["østerrig", "Østerrig", "osterrig", "oesterrig", "øster"]) assert.ok(found(query), query);
   for (const query of ["", "  ", "norge", "østrup"]) assert.ok(!found(query), query);
   assert.equal(getCountrySearchTerms("DK"), undefined);
+});
+
+test("krum og lige apostrof er ens", () => {
+  for (const label of ["Côte d\u2019Ivoire", "Côte d'Ivoire"]) {
+    for (const query of ["cote d'ivoire", "côte d'ivoire", "cote d\u2019ivoire", "D\u2019IV"]) assert.ok(matchesSearch(label, query, "en"), `${label} / ${query}`);
+  }
+});
+
+test("Enter har ét oplagt fund, når kun ét navn passer, eller ét er skrevet helt ud", () => {
+  assert.equal(singleMatch(["Danmark"], "danm", "da"), 0);
+  assert.equal(singleMatch(["Nigeria", "Niger"], "niger", "da"), 1);
+  assert.equal(singleMatch(["Østrig", "Østrigske øer"], "ostrig", "da"), 0);
+  assert.equal(singleMatch(["Finland", "Frankrig"], "f", "da"), -1);
+  assert.equal(singleMatch([], "xyz", "da"), -1);
+  assert.equal(singleMatch(["Danmark"], "  ", "da"), -1);
 });

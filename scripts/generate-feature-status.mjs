@@ -210,11 +210,9 @@ function ssotCell(ssot) {
   if (!ssot) return "-";
   // FEATURE_STATUS.md ligger selv i docs/, saa docs/X.md linkes som X.md.
   const rel = ssot.startsWith("docs/") ? ssot.slice("docs/".length) : `../${ssot}`;
-  // Linkteksten er filnavnet uden dato-praefiks og ".md": stien staar allerede i
-  // href'en, og 70 raekker a "X.md" + lange spec-navne skubbede filen over
-  // token-budgettet hver gang en ny feature kom til (bidt 19/9, #5398).
-  const name = ssot.split("/").pop().replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "");
-  return `[${name}](${rel})`;
+  // Linkteksten er fast: filnavnet staar allerede i href'en, og gentagelsen
+  // skubbede filen mod token-loftet for hver ny raekke (bidt 19/9 #5398, 23/12).
+  return `[doc](${rel})`;
 }
 
 // Bart "#N", ikke et fuldt issue-link: 40+ links a 54 tegn kostede alene ~590
@@ -272,25 +270,18 @@ export function render(entries) {
     return a.id.localeCompare(b.id, "en");
   });
 
-  const byState = new Map(STATES.map((s) => [s, 0]));
-  for (const e of sorted) byState.set(e.state, byState.get(e.state) + 1);
-  const summary = STATES.filter((s) => byState.get(s) > 0)
-    .map((s) => `${s} ${byState.get(s)}`)
-    .join(" · ");
-
   const out = [];
   out.push("# FEATURE STATUS");
   out.push("");
   out.push("> **GENERERET FIL - rediger den ALDRIG i haanden.**");
-  out.push("> Kilde: [`docs/FEATURE_REGISTRY.yml`](FEATURE_REGISTRY.yml)");
-  out.push("> Regenerér: `node scripts/generate-feature-status.mjs`");
+  out.push("> Kilde: [`docs/FEATURE_REGISTRY.yml`](FEATURE_REGISTRY.yml). Regenerér: `node scripts/generate-feature-status.mjs`.");
   out.push("> Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`");
   out.push("");
-  out.push(`${sorted.length} poster: ${summary}. Tilstand afledes af kode og prod-flag, aldrig af prosa.`);
-  out.push("");
-  out.push("Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.");
-  out.push("Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).");
-  out.push(`Arkiv = live verificeret over ${LIVE_ARCHIVE_AFTER_DAYS} dage foer registrets nyeste dato, og retired: kun id (#5319).`);
+  // INGEN optaelling i filen: to PR'er med hver sin nye raekke rettede begge
+  // "188 poster" til "189", git flettede det uden konflikt, og main blev
+  // forkert. Summen printes i stedet af main().
+  out.push("Tilstand afledes af kode og prod-flag, aldrig af prosa. Epic = issue. Flag = noegle i prod `app_config`.");
+  out.push(`Live: navn + dato (#5430). Arkiv: live verificeret over ${LIVE_ARCHIVE_AFTER_DAYS} dage foer registrets nyeste dato, og retired; kun id (#5319).`);
   out.push("");
 
   const referenceDay = sorted.reduce((max, e) => {
@@ -354,6 +345,13 @@ export function render(entries) {
   return `${out.join("\n").trimEnd()}\n`;
 }
 
+/** "189 poster: live 152 · ..." - kun til konsollen, aldrig til filen. */
+export function summarize(entries) {
+  const counts = STATES.map((s) => [s, entries.filter((e) => e.state === s).length]);
+  const parts = counts.filter(([, n]) => n > 0).map(([s, n]) => `${s} ${n}`);
+  return `${entries.length} poster: ${parts.join(" · ")}`;
+}
+
 export function generate() {
   const source = readFileSync(REGISTRY_PATH, "utf8");
   const entries = parseRegistry(source);
@@ -393,6 +391,7 @@ function main() {
   if (!check) {
     writeFileSync(OUTPUT_PATH, markdown, "utf8");
     console.log(`Skrev ${OUTPUT_PATH.replace(ROOT, "").replace(/^[\\/]/, "")}${budgetNote}`);
+    console.log(summarize(parseRegistry(readFileSync(REGISTRY_PATH, "utf8"))));
     return;
   }
 

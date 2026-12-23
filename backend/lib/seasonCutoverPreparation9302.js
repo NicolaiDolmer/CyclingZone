@@ -2,7 +2,7 @@ import { copenhagenDateString } from './copenhagenTime.js';
 import { evaluateFlagStage, readFlagStageStrict } from './featureStage.js';
 import { SEASON_FATIGUE_RESET_FLAG_KEY, seasonResetFatigue } from './seasonFatigueReset.js';
 import { readSeasonFormResetConfig, seasonResetForm } from './seasonFormReset.js';
-import { readSeasonInjuryResetConfig, seasonResetInjury } from './seasonInjuryReset.js';
+import { isInjuryLeftover, readSeasonInjuryResetConfig, seasonResetInjury } from './seasonInjuryReset.js';
 import { fetchAllRows } from './supabasePagination.js';
 
 const injuryFields = 'injured_until,injury_cause,injury_end_game_day,injury_season_id,injury_race_days_left';
@@ -50,6 +50,10 @@ export async function prepareSeasonStartResets({ supabase, fromSeasonId, season,
     const today = copenhagenDateString(new Date(readiness.season_end_completed_at));
     await commitReset(supabase, cutover, 'injury', now, rows, condition =>
       seasonResetInjury({ ...config, condition, seasonStartDate: season.start_date, today }), skip);
+    if (config.mode === 'clear') {
+      const leftovers = rows.filter(condition => isInjuryLeftover({ condition, today })).length;
+      if (leftovers) console.log(`Season cutover: injury reset also cleared ${leftovers} leftovers of expired injuries`);
+    }
   }
 
   if (!readiness.form_reset_at) {

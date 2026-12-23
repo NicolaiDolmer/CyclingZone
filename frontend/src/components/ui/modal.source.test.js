@@ -6,17 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "Modal.jsx"), "utf8");
 
-test("Modal portaler, traper fokus via useModalA11y og ligger paa z-modal", () => {
-  assert.match(src, /Portal/);
-  assert.match(src, /useModalA11y/);
+test("Modal bygger paa React Aria-vinduet (#8737) og ligger paa z-modal", () => {
+  assert.match(src, /WindowShell/);
   assert.match(src, /z-modal/);
-  assert.match(src, /role="dialog"/);
   assert.match(src, /aria-modal="true"/);
+  // Uden reglen i index.css står en lys stribe, hvor rullepanelet var.
+  assert.match(src, /data-cz-window/);
+  assert.match(readFileSync(new URL("../../index.css", import.meta.url), "utf8"), /html:has\(\[data-cz-window\]\) \{ scrollbar-gutter: auto !important; \}/);
 });
 
 test("Modal lukker paa backdrop-klik og returnerer null naar lukket", () => {
   assert.match(src, /backdropClass\(/);
-  assert.match(src, /onClick=\{onClose\}/);
+  assert.match(src, /onClose=\{onClose\}/);
   assert.match(src, /if \(!open\) return null/);
 });
 

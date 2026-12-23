@@ -19,7 +19,7 @@ const AREAS = {
     M01: [['teams']],
     M02: [['riders']],
     M03: [['rider_condition'], ['rider_wear']],
-    M04: [['rider_derived_abilities']],
+    M04: [['rider_derived_abilities'], ['rider_aging_plan']],
     M05: [['finance_transactions', NEW_FINANCE]],
     M06: [['season_standings'], ['youth_season_standings'], ['league_divisions']],
     M07: [['board_mandates'], ['board_consequences'], ['board_profiles']],

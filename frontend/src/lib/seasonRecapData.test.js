@@ -1,6 +1,53 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeSeasonMovement, resolveNextDivision, resolveSeasonMovement, pickRecapHighlights, isBoardVerdictShowable, pickMyClassicKing, buildRecapStatKeys } from "./seasonRecapData.js";
+import { buildTeamPointSeries, computeSeasonMovement, resolveNextDivision, resolveSeasonMovement, pickRecapHighlights, isBoardVerdictShowable, pickMyClassicKing, buildRecapStatKeys } from "./seasonRecapData.js";
+
+// ─── #9461 · buildTeamPointSeries (grafen "Dit holds pointudvikling") ───
+
+test("buildTeamPointSeries: kun holdets egne kørte løb giver punkter, og sidste punkt er summen", () => {
+  const races = [
+    { id: "ung", name: "U23-løb" }, // ungdomsløb: ingen nøgle i svaret
+    { id: "a", name: "Første" },
+    { id: "anden", name: "Anden pulje" }, // kun et andet hold har resultater
+    { id: "nul", name: "Uden point" },
+    { id: "b", name: "Seneste" },
+    { id: "kommer", name: "Kommende løb" }, // ikke kørt
+  ];
+  const series = buildTeamPointSeries(races, {
+    a: { mit: 40, andet: 5 },
+    anden: { andet: 7 },
+    nul: { mit: 0 },
+    b: { mit: "60" }, // jsonb kan levere bigint som streng
+  });
+  assert.deepEqual(series.mit, [
+    { name: "Første", total: 40 },
+    { name: "Uden point", total: 40 },
+    { name: "Seneste", total: 100 },
+  ]);
+  assert.deepEqual(series.andet.map((p) => p.total), [5, 12]);
+});
+
+test("buildTeamPointSeries: kurven følger starttiden i spillet, ikke rækkefølgen i kalenderarket", () => {
+  const races = [
+    { id: "kina", name: "Tour of South China", scheduled_for: "2026-12-01T17:00:00+00:00" },
+    { id: "wallon", name: "Tour Wallon", scheduled_for: "2026-12-21T17:00:00+00:00" },
+    { id: "ukendt", name: "Uden tidspunkt", scheduled_for: null },
+    { id: "start", name: "Sæsonens første", scheduled_for: "2026-11-28T11:00:00+00:00" },
+  ];
+  const points = { kina: { mit: 10 }, wallon: { mit: 5 }, start: { mit: 1 }, ukendt: { mit: 2 } };
+  assert.deepEqual(buildTeamPointSeries(races, points).mit, [
+    { name: "Sæsonens første", total: 1 },
+    { name: "Tour of South China", total: 11 },
+    { name: "Tour Wallon", total: 16 },
+    { name: "Uden tidspunkt", total: 18 },
+  ]);
+  assert.equal(races[0].id, "kina", "sidens egen liste må ikke flyttes rundt");
+});
+
+test("buildTeamPointSeries: ingen løb eller ingen point giver ingen kurver", () => {
+  assert.deepEqual(buildTeamPointSeries([{ id: "a", name: "A" }], {}), {});
+  assert.deepEqual(buildTeamPointSeries([], { a: { mit: 5 } }), {});
+});
 
 // ─── #5390 · buildRecapStatKeys (SeasonRecapHero's "holdets recap-række") ───
 // Render-test på selve rækken: ingen DOM (node --test-uden-jsdom-konventionen

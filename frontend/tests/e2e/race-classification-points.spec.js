@@ -177,11 +177,11 @@ test("#3519 waypoint-point synlige på etape-resultatsiden", async ({ page }, te
   const passageHeading = page.getByText("Mellemresultater", { exact: true });
   const passageSection = passageHeading.locator("xpath=ancestor::*[contains(@class,'bg-cz-card')][1]");
   await expect(passageHeading).toBeVisible();
-  await expect(passageSection.getByText("Col du Test (kat. 1) — km 90")).toBeVisible();
-  await expect(passageSection.getByText("Sprint E2E — km 45")).toBeVisible();
+  await expect(passageSection.getByText("Col du Test, kategori 1, km 90")).toBeVisible();
+  await expect(passageSection.getByText("Indlagt spurt, km 45")).toBeVisible();
   // Rytter + point pr. waypoint — netop det AC1 efterspørger ("hvem tog hvad ved hvilken stigning/sprint").
   await expect(passageSection.getByText("Freya Olsen")).toBeVisible();
-  await expect(passageSection.getByText("6 point")).toBeVisible();
+  await expect(passageSection.getByText("6 bjergpoint")).toBeVisible();
   await expect(passageSection.getByText("5 point")).toBeVisible();
 
   await page.addStyleTag({ content: "nav.fixed.bottom-0 { display: none !important; }" });

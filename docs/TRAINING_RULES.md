@@ -1104,7 +1104,7 @@ og blev sidst rørt 3/8.
 
 **Skader (#5865, bygget, SLUKKET):** `seasonInjuryReset.js` bag `season_injury_reset_mode`
 = **`off`** (nuværende adfærd: en aktiv skade eller sygdom løber uændret ind i den nye sæson).
-Modes: `clear` (alle forsvinder), `cap` (afkortes til `season_injury_reset_cap_days` dage efter
+Modes: `clear` (alle forsvinder, også skadefelter efter en udløbet skade), `cap` (afkortes til `season_injury_reset_cap_days` dage efter
 skiftet), `light` (kun skader inden for `season_injury_reset_light_max_days` dage forsvinder).
 Dagene regnes fra den nye sæsons `start_date` (skiftets dato). Rører kun skade-kolonnerne,
 er idempotent, og springes over hvis den nye sæson allerede har kørt løbsdage. Ejeren vælger

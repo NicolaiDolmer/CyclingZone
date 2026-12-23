@@ -5,8 +5,9 @@
 const PLAIN: Record<string, string> = { æ: "ae", ø: "o", ß: "ss", đ: "d", ł: "l" };
 const SPELLED: Record<string, string> = { ...PLAIN, ø: "oe", å: "aa" };
 
+// Krum og lige apostrof er ens: navnet er skrevet "Côte d’Ivoire", men tastaturet giver ofte '.
 function lower(text: string, locale?: string): string {
-  return text.normalize("NFC").toLocaleLowerCase(locale);
+  return text.normalize("NFC").replace(/[\u2018\u2019\u02BC\u00B4`]/g, "'").toLocaleLowerCase(locale);
 }
 
 function fold(text: string, letters: Record<string, string>): string {
@@ -29,6 +30,18 @@ export function matchesSearch(label: string, query: string, locale?: string): bo
   // eslint-regel no-control-regex: interval fra mellemrum til tilde = almindelige tastaturtegn.
   if (!/^[ -~]+$/.test(wanted)) return false;
   return fold(text, PLAIN).includes(wanted) || fold(text, SPELLED).includes(wanted);
+}
+
+/**
+ * Det ene fund, Enter skal vælge: når kun ét navn passer, eller når ét af fundene er
+ * præcis det skrevne ("niger" blandt Niger og Nigeria). Ellers -1.
+ */
+export function singleMatch(labels: readonly string[], query: string, locale?: string): number {
+  const wanted = lower(query.trim(), locale);
+  if (!wanted) return -1;
+  if (labels.length === 1) return 0;
+  const exact = (text: string) => text === wanted || fold(text, PLAIN) === wanted || fold(text, SPELLED) === wanted;
+  return labels.findIndex((label) => exact(lower(label, locale)));
 }
 
 /**

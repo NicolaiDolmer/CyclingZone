@@ -2,8 +2,8 @@
 //
 // Ejerens krav (16/12, 21/12 og 22/12): et fast antal grupper, 24 startklare hold i hver,
 // omtrent lige stærke grupper efter truppens egne resultater, managerhold først og
-// computerhold valgt efter startklar trup, aldrig efter id. Kun startklare hold har plads
-// (ejer 22/12): et managerhold uden nok ryttere kommer ind igen via "Deltag".
+// computerhold valgt efter startklar trup, aldrig efter id. Kun hold, der stiller op, har plads
+// (ejer 22/12): et managerhold uden nok ryttere eller med "Train only" kommer ind igen via "Deltag".
 //
 // Hvem der FÅR en plads (selectYouthSeats) og hvor holdene kommer hen (balanceYouthGroups) er
 // to trin, så ejerens regel om managerhold uden startklar trup kun står ét sted.
@@ -33,7 +33,10 @@ export interface StandingRow { team_id: string; squad: string; season_id: string
 export interface SeatSelection {
   teams: YouthTeam[];
   managersKept: string[];
+  /** Mister pladsen, fordi truppen har for få ryttere. */
   managersWithoutSeat: string[];
+  /** Mister pladsen, fordi truppen står på "Train only", selv om den har ryttere nok. */
+  managersTrainOnly: string[];
   aiSeated: string[];
   /** Ryttere hvert computerhold mangler for at nå målet. */
   ridersNeeded: Map<string, number>;
@@ -43,8 +46,6 @@ export interface SeatSelection {
 export interface YouthGroup { index: number; teamIds: string[]; strength: number; managers: number; unknown: number;
   /** Hold med ryttere nok til at starte. */
   starters: number;
-  /** Heraf hold, der har valgt "Train only" og derfor aldrig stiller op. */
-  trainOnly: number;
 }
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -76,8 +77,8 @@ export function youthStrengths({ rows, seasonNumberById, squad, latestSeason }: 
 
 /**
  * Hvem får plads. Alle startklare managerhold først, derefter computerhold: dem der allerede kan
- * starte, så dem der mangler færrest ryttere, så de stærkeste. "Train only" koster ikke en plads
- * holdet har, men giver heller ikke en ny.
+ * starte, så dem der mangler færrest ryttere, så de stærkeste. En trup på "Train only" stiller aldrig
+ * op, så den har ingen plads (ejer 22/12).
  */
 export function selectYouthSeats({ teams, strengths, seats, minStarters, aiTarget }: {
   teams: readonly YouthTeam[]; strengths: YouthStrength; seats: number; minStarters: number; aiTarget: number;
@@ -85,7 +86,7 @@ export function selectYouthSeats({ teams, strengths, seats, minStarters, aiTarge
   const starts = (t: YouthTeam) => t.riders >= minStarters;
   const strength = (t: YouthTeam) => strengths.get(t.id) ?? -1;
   const managers = teams.filter((t) => !t.isAi);
-  const keeps = (t: YouthTeam) => starts(t) && (t.poolId !== null || !t.trainOnly);
+  const keeps = (t: YouthTeam) => starts(t) && !t.trainOnly;
   const kept = managers.filter(keeps).sort(byId);
   if (kept.length > seats) throw new Error(`${kept.length} startklare managerhold, men kun ${seats} pladser`);
 
@@ -99,7 +100,8 @@ export function selectYouthSeats({ teams, strengths, seats, minStarters, aiTarge
   }
   return {
     teams: [...kept, ...ai], managersKept: kept.map((t) => t.id), aiSeated: ai.map((t) => t.id), ridersNeeded,
-    managersWithoutSeat: managers.filter((t) => t.poolId !== null && !keeps(t)).sort(byId).map((t) => t.id),
+    managersWithoutSeat: managers.filter((t) => t.poolId !== null && !starts(t)).sort(byId).map((t) => t.id),
+    managersTrainOnly: managers.filter((t) => t.poolId !== null && starts(t) && t.trainOnly).sort(byId).map((t) => t.id),
     openSeats: seats - kept.length - ai.length,
   };
 }
@@ -114,7 +116,7 @@ export function strengthSpreadPct(groups: readonly { strength: number }[]): numb
 
 /**
  * Fordel holdene, så grupperne er lige store og omtrent lige stærke. Hver slags hold spredes
- * for sig med højst ét holds forskel mellem grupperne, og det samme gælder managerhold, "Train only"
+ * for sig med højst ét holds forskel mellem grupperne, og det samme gælder managerhold
  * og ukendte hold talt samlet, så ingen gruppe samler én slags.
  * Derefter byttes hold af SAMME slags, så længe det gør forskellen mindre. Deterministisk.
  */
@@ -125,12 +127,12 @@ export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, 
   if (!Number.isInteger(groupCount) || groupCount < 1) throw new Error(`ugyldigt antal grupper: ${groupCount}`);
   const value = (t: YouthTeam) => strengths.get(t.id) ?? 0;
   const starts = (t: YouthTeam) => t.riders >= minStarters || startsAfterFill(t.id);
-  // Rækkefølgen er valgt, så både managerhold, "Train only" og ukendte hold står i ét samlet stykke:
+  // Rækkefølgen er valgt, så både managerhold og ukendte hold står i ét samlet stykke:
   // da spreder én omgang ad gangen dem også samlet, ikke kun inden for hver slags.
   const kind = (t: YouthTeam) => {
     const unknown = strengths.get(t.id) == null;
-    const place = t.isAi ? (unknown ? 4 : 5) : t.trainOnly ? (unknown ? 2 : 1) : unknown ? 3 : 0;
-    return starts(t) ? place : place + 6;
+    const place = t.isAi ? (unknown ? 2 : 3) : unknown ? 1 : 0;
+    return starts(t) ? place : place + 4;
   };
   const members: YouthTeam[][] = Array.from({ length: groupCount }, () => []);
   const ordered = [...teams].sort((a, b) => kind(a) - kind(b) || value(b) - value(a) || byId(a, b));
@@ -158,7 +160,7 @@ export function balanceYouthGroups({ teams, strengths, groupCount, minStarters, 
   }
   return members.map((list, index) => ({
     index, teamIds: list.map((t) => t.id).sort(), strength: sum(list), managers: list.filter((t) => !t.isAi).length,
-    starters: list.filter(starts).length, trainOnly: list.filter((t) => t.trainOnly && starts(t)).length, unknown: list.filter((t) => strengths.get(t.id) == null).length,
+    starters: list.filter(starts).length, unknown: list.filter((t) => strengths.get(t.id) == null).length,
   }));
 }
 
@@ -172,6 +174,7 @@ export interface YouthSeasonPlan {
   updates: SeatUpdate[];
   ridersNeeded: { teamId: string; count: number }[];
   managersWithoutSeat: string[];
+  managersTrainOnly: string[];
   spreadPct: number;
   /** Planen må ikke skrives, så længe listen ikke er tom. */
   violations: string[];
@@ -224,6 +227,6 @@ export function buildYouthSeasonPlan({ squad, pools, teams, ineligibleSeats = []
   return {
     squad, groups, closedPoolIds: own.slice(groupCount).map((p) => p.id), updates,
     ridersNeeded: [...seats.ridersNeeded].map(([teamId, count]) => ({ teamId, count })).sort((a, b) => (a.teamId < b.teamId ? -1 : 1)),
-    managersWithoutSeat: seats.managersWithoutSeat, spreadPct: strengthSpreadPct(groups), violations,
+    managersWithoutSeat: seats.managersWithoutSeat, managersTrainOnly: seats.managersTrainOnly, spreadPct: strengthSpreadPct(groups), violations,
   };
 }

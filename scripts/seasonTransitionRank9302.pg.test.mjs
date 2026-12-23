@@ -583,6 +583,10 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
       ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
     CREATE TABLE board_mandates (id uuid, team_id uuid, season_number integer, status text, updated_at timestamptz);
     CREATE TABLE team_board_members (id uuid, team_id uuid, archetype_key text, is_chairman boolean);
+    CREATE TABLE academy_graduation (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid,
+      rider_id uuid REFERENCES riders(id), season_id uuid, status text, deadline timestamptz,
+      created_at timestamptz DEFAULT now(), resolved_at timestamptz, from_squad text, to_squad text,
+      automatic boolean NOT NULL DEFAULT false, UNIQUE (rider_id, season_id));
     CREATE TABLE academy_season_intake_runs (
       team_id uuid, season_id uuid, PRIMARY KEY (team_id, season_id)
     );

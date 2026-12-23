@@ -27,13 +27,32 @@ test("styrke: samme regel som ranglisten, og et hold uden løb er ukendt og ikke
   assert.equal(got.has("u"), false);
 });
 
-test("plads: kun startklare managerhold, og Train only koster ikke en plads holdet har", () => {
+test("plads: kun managerhold, der har ryttere nok og stiller op, og de to grunde holdes adskilt", () => {
   const got = selectYouthSeats({
     strengths: new Map(), seats: 10, minStarters: 6, aiTarget: 7,
-    teams: [team("klar", { poolId: 26 }), team("fem", { poolId: 26, riders: 5 }), team("tom", { poolId: 27, riders: 0 }), team("ny"), team("traener", { poolId: 26, trainOnly: true }), team("traener-uden-plads", { trainOnly: true })],
+    teams: [
+      team("klar", { poolId: 26 }), team("ny"), team("fem", { poolId: 26, riders: 5 }), team("tom", { poolId: 27, riders: 0 }),
+      team("traener", { poolId: 26, trainOnly: true }), team("traener-og-faa", { poolId: 26, riders: 5, trainOnly: true }), team("traener-uden-plads", { trainOnly: true }),
+    ],
   });
-  assert.deepEqual(got.managersKept, ["klar", "ny", "traener"]);
-  assert.deepEqual(got.managersWithoutSeat, ["fem", "tom"]);
+  assert.deepEqual(got.managersKept, ["klar", "ny"]);
+  assert.deepEqual(got.managersWithoutSeat, ["fem", "tom", "traener-og-faa"]);
+  assert.deepEqual(got.managersTrainOnly, ["traener"]);
+});
+
+test("et managerhold på Train only giver pladsen videre, og beholder den, hvis manageren skifter tilbage", () => {
+  const planFor = (trainOnly: boolean) => buildYouthSeasonPlan({
+    squad: "junior", pools, strengths: new Map(), ...rules,
+    teams: [...many(20, "m", (i) => ({ poolId: 26 + (i % 4), trainOnly: trainOnly && i < 3 })), ...many(100, "c", () => ({ isAi: true, riders: 7 }))],
+  });
+  const away = planFor(true), back = planFor(false);
+  const seated = (p: typeof away) => new Set(p.groups.flatMap((g) => g.teamIds));
+  const three = ["m000", "m001", "m002"];
+  assert.deepEqual(away.managersTrainOnly, three);
+  assert.deepEqual(three.map((id) => away.updates.find((u) => u.teamId === id)?.to), [null, null, null]);
+  assert.deepEqual([back.managersTrainOnly, three.every((id) => seated(back).has(id))], [[], true]);
+  for (const p of [away, back]) assert.deepEqual([p.violations, p.groups.map((g) => g.starters)], [[], [24, 24, 24, 24]]);
+  assert.equal([...seated(away)].filter((id) => id.startsWith("c")).length, 79, "tre computerhold mere end de 76");
 });
 
 test("computerhold vælges efter startklar trup, så mangel, så styrke, aldrig efter id", () => {
@@ -65,20 +84,12 @@ test("grupperne er lige store og næsten lige stærke, og hver slags hold er spr
   assert.deepEqual(balanceYouthGroups({ ...input, teams: [...teams].reverse() }), groups, "rækkefølgen hold læses i, må ikke ændre planen");
 });
 
-test("hold med Train only spredes og tælles for sig, også når de sidder samlet i dag", () => {
-  // Hvert fjerde managerhold efter styrke: uden egen slags ville de alle lande i samme gruppe.
-  const teams = [...many(28, "m", (i) => ({ poolId: 26, trainOnly: i % 4 === 0 })), ...many(100, "c", () => ({ isAi: true, riders: 7 }))];
-  const strengths = new Map(teams.map((t, i) => [t.id, t.isAi ? 10 : 500 - i] as const));
-  const plan = buildYouthSeasonPlan({ squad: "junior", pools, teams, strengths, ...rules });
-  assert.deepEqual(plan.groups.map((g) => g.trainOnly).sort(), [1, 2, 2, 2]);
-  assert.deepEqual(plan.groups.map((g) => g.starters), [24, 24, 24, 24]);
-});
-
 test("to grupper får aldrig mere end ét holds forskel af samme slags, heller ikke hen over en omgang", () => {
   // 3 + 2 hold af hver sin slags: frem og tilbage (0 1 2 3 3 2 1 0) ville lægge begge i sidste gruppe.
-  const teams = [...many(5, "m", (i) => ({ trainOnly: i >= 3 })), ...many(7, "c", () => ({ isAi: true, riders: 7 }))];
-  const groups = balanceYouthGroups({ teams, strengths: new Map(), groupCount: 4, minStarters: 6 });
-  assert.deepEqual(groups.map((g) => g.trainOnly).sort(), [0, 0, 1, 1]);
+  const teams = [...many(5, "m", () => ({})), ...many(7, "c", () => ({ isAi: true, riders: 7 }))];
+  const strengths = new Map(teams.map((t, i) => [t.id, i === 3 || i === 4 ? null : 1] as const));
+  const groups = balanceYouthGroups({ teams, strengths, groupCount: 4, minStarters: 6 });
+  assert.deepEqual(groups.map((g) => g.unknown).sort(), [0, 0, 1, 1]);
   assert.deepEqual(groups.map((g) => g.teamIds.length), [3, 3, 3, 3]);
 });
 
@@ -90,13 +101,13 @@ test("ukendte hold spredes samlet, også når de både er manager- og computerho
   assert.deepEqual(groups.map((g) => [g.teamIds.length, g.managers, g.unknown]), Array(4).fill([24, 2, 1]));
 });
 
-test("alle blandinger: højst ét holds forskel i managerhold, Train only og ukendte", () => {
+test("alle blandinger: højst ét holds forskel i managerhold og ukendte", () => {
   for (let n = 0; n < 60; n += 1) {
     const groupCount = 4 + (n % 2), managers = 3 + ((n * 7) % 40);
-    const teams = [...many(managers, "m", (i) => ({ trainOnly: (i * 5 + n) % 9 < 2 })), ...many(groupCount * 24 - managers, "c", () => ({ isAi: true, riders: 7 }))];
+    const teams = [...many(managers, "m", () => ({})), ...many(groupCount * 24 - managers, "c", () => ({ isAi: true, riders: 7 }))];
     const strengths = new Map(teams.map((t, i) => [t.id, (i * 11 + n) % 13 < 3 ? null : (i * 37 + n * 17) % 400] as const));
     const groups = balanceYouthGroups({ teams, strengths, groupCount, minStarters: 6 });
-    for (const key of ["managers", "trainOnly", "unknown"] as const) {
+    for (const key of ["managers", "unknown"] as const) {
       const values = groups.map((g) => g[key]);
       assert.ok(Math.max(...values) - Math.min(...values) <= 1, `${n} ${key}: ${values}`);
     }
@@ -141,7 +152,7 @@ test("for få startklare hold er et brud, og for få grupper med kalender er et 
 const teamRow = (id: string, over: Partial<TeamRow> = {}): TeamRow => ({ id, is_ai: false, is_bank: false, is_frozen: false, is_test_account: false, parked_at: null, retired_at: null, pending_removal_at: null, u23_league_division_id: null, junior_league_division_id: 26, ...over });
 const riders = (team_id: string, n: number, over: Partial<RiderRow> = {}): RiderRow[] => Array.from({ length: n }, (_, i) => ({ id: `${team_id}-${over.birthdate ?? "x"}-${i}`, team_id, squad: "junior", birthdate: "2015-05-05", is_retired: false, pending_team_id: null, contract_end_season: 8, ...over }));
 const state = (over: Partial<YouthSeasonState>): YouthSeasonState => ({
-  today: "2026-12-22", activeSeason: 6, targetSeason: 7, seasonNumberById: new Map([["s6", 6]]), pools, teams: [], riders: [], injuredIds: new Set(), trainOnly: new Set(), standings: [], ...over,
+  today: "2026-12-22", activeSeason: 6, targetSeason: 7, seasonNumberById: new Map([["s6", 6]]), pools, teams: [], riders: [], injuredIds: new Set(), leavingIds: new Set(), trainOnly: new Set(), standings: [], ...over,
 });
 const byTeam = (s: YouthSeasonState, squad: "junior" | "u23") => new Map(youthTeamsForSeason(s, squad).map((t) => [t.id, t]));
 
@@ -174,9 +185,11 @@ test("parkerede, frosne, bank-, test- og pensionerede hold får aldrig en plads 
   for (const t of cases) assert.deepEqual(junior?.updates.find((u) => u.teamId === t.id), { teamId: t.id, from: 26, to: null }, t.id);
 });
 
-test("en rytter, der er stoppet eller på vej til et andet hold, tæller ikke med", () => {
+test("en rytter, der er stoppet eller på vej væk fra holdet, tæller ikke med", () => {
   const s = state({ teams: [teamRow("m")], riders: [...riders("m", 6), ...riders("m", 2, { is_retired: true }), ...riders("m", 3, { pending_team_id: "andet" })] });
   assert.equal(byTeam(s, "junior").get("m")?.riders, 6);
+  // Udløbet kontrakt, men han kører et etapeløb færdigt først. Gælder også efter skiftet.
+  assert.equal(byTeam({ ...s, activeSeason: 7, leavingIds: new Set([s.riders[0].id]) }, "junior").get("m")?.riders, 5);
 });
 
 test("en skade koster ikke manageren pladsen, men et computerhold skal have raske ryttere", () => {
@@ -187,14 +200,59 @@ test("en skade koster ikke manageren pladsen, men et computerhold skal have rask
   assert.equal(got.get("ai")?.fillable, 7);
 });
 
+test("U23: der laves kun ryttere, når der mangler startklare hold, kun så mange der mangler og kun til computerhold", () => {
+  const born20 = "2012-05-05";
+  const u23Pools: YouthPool[] = Array.from({ length: 6 }, (_, index) => ({ id: 16 + index, index, squad: "u23" }));
+  const planFor = (ready: number) => {
+    const managers = Array.from({ length: 30 }, (_, i) => teamRow(`m${i}`)), ai = Array.from({ length: 130 }, (_, i) => teamRow(`c${i}`, { is_ai: true }));
+    // 29 managerhold er klar; det sidste har fem ryttere og må ikke få den sjette.
+    const u23 = (id: string, n: number) => riders(id, n, { squad: "u23", birthdate: born20 });
+    const s = state({
+      teams: [...managers, ...ai], pools: [...pools, ...u23Pools],
+      riders: [...managers.flatMap((t, i) => u23(t.id, i < 29 ? 6 : 5)), ...ai.slice(0, ready - 29).flatMap((t) => u23(t.id, 6))],
+    });
+    return planYouthSeason(s).plans.find((p) => p.squad === "u23") as NonNullable<ReturnType<typeof planYouthSeason>["plans"][number]>;
+  };
+  assert.deepEqual([planFor(120).ridersNeeded, planFor(125).ridersNeeded], [[], []]);
+  const short = planFor(117);
+  assert.equal(short.ridersNeeded.length, 3);
+  assert.ok(short.ridersNeeded.every((r) => r.teamId.startsWith("c") && r.count === 6));
+  assert.deepEqual(short.managersWithoutSeat, []);
+  for (const p of [planFor(120), short]) assert.deepEqual([p.violations, p.groups.map((g) => g.starters)], [[], [24, 24, 24, 24, 24]]);
+});
+
+test("computerhold fyldes op til 7 juniorer og 6 U23-ryttere, og aldrig over klubloftet tilsammen", () => {
+  const fill = (seniors: number) => {
+    const s = state({ teams: [teamRow("c", { is_ai: true })], riders: riders("c", seniors, { squad: "senior", birthdate: "2000-01-01" }) });
+    return (["junior", "u23"] as const).map((squad) => byTeam(s, squad).get("c")?.fillable);
+  };
+  assert.deepEqual([fill(20), fill(49), fill(56)], [[7, 6], [7, 4], [4, 0]]);
+});
+
+test("en skadet junior erstattes, så hans plads trækkes fra, før U23 får nye ryttere", () => {
+  // Født 2015 er 17 (junior), født 2012 er 20 (U23) i sæson 7.
+  const added = (seniors: number, juniors: number, hurt: number, u23: number) => {
+    const young = riders("c", juniors), all = [...riders("c", seniors, { squad: "senior", birthdate: "2000-01-01" }), ...young, ...riders("c", u23, { squad: "u23", birthdate: "2012-05-05" })];
+    const s: YouthSeasonState = { ...state({ teams: [teamRow("c", { is_ai: true })], riders: all }), injuredIds: new Set(young.slice(0, hurt).map((r) => r.id)) };
+    const [j, u] = (["junior", "u23"] as const).map((squad) => byTeam(s, squad).get("c")!);
+    return { junior: Math.min(j.fillable, Math.max(0, 7 - j.riders)), u23: Math.min(u.fillable, Math.max(0, 6 - u.riders)), before: all.length };
+  };
+  assert.deepEqual(added(47, 7, 2, 5), { junior: 1, u23: 0, before: 59 });
+  assert.deepEqual(added(40, 7, 2, 5), { junior: 2, u23: 1, before: 52 });
+  for (let seniors = 40; seniors <= 50; seniors += 1) for (let hurt = 0; hurt <= 7; hurt += 1) for (let u23 = 0; u23 <= 3; u23 += 1) {
+    const a = added(seniors, 7, hurt, u23);
+    assert.ok(a.before + a.junior + a.u23 <= 60, `${seniors} seniorer, ${hurt} skadede, ${u23} U23: ${JSON.stringify(a)}`);
+  }
+});
+
 test("hele vejen: rapporten viser før og efter uden id'er og siger STOP ved brud", () => {
   const teams = [teamRow("hemmeligt-hold"), ...Array.from({ length: 95 }, (_, i) => teamRow(`ai${i}`, { is_ai: true, junior_league_division_id: null }))];
   const u23Pools: YouthPool[] = Array.from({ length: 6 }, (_, index) => ({ id: 16 + index, index, squad: "u23" }));
   const lines = formatYouthSeasonReport(planYouthSeason(state({ teams, riders: riders("hemmeligt-hold", 6), pools: [...pools, ...u23Pools] })));
   const text = lines.join("\n");
-  assert.match(text, /efter: 4 grupper · 24 hold · 24 har ryttere nok · heraf kun træning 0, 0, 0, 0/);
-  assert.match(text, /665 juniorer til 95 computerhold · 2 grupper lukkes/);
-  assert.match(text, /STOP: u23: gruppe 16 har 0 hold/);
+  assert.match(text, /efter: 4 grupper · 24 hold · 24 kan starte · 0-1 managerhold i hver/);
+  assert.match(text, /665 nye ryttere til 95 computerhold · 2 grupper lukkes/);
+  assert.match(text, /STOP: u23: gruppe 16 har 19 hold/);
   assert.doesNotMatch(text, /hemmeligt/);
   assert.equal(parseSeason(["--season=8"]), 8);
   assert.throws(() => parseSeason(["--apply"]), /Ukendt argument/);

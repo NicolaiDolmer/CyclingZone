@@ -47,14 +47,14 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
         assert.equal(table, "season_standings");
         return "t.*, (SELECT to_jsonb(team) FROM teams team WHERE team.id = t.team_id) AS team";
       }
-      const embed = columns.match(/, rider_derived_abilities\(([^()]*)\)$/u);
+      const embed = columns.match(/, (?:([a-z_]+):)?rider_derived_abilities\(([^()]*)\)$/u);
       const fields = (embed ? columns.slice(0, embed.index) : columns)
         .split(",").map((name) => name.trim()).map((name) => name === "*" ? "t.*" : "t." + identifier(name));
       if (embed) {
         assert.equal(table, "riders");
-        const abilities = embed[1].split(",").map((name) => "a." + identifier(name.trim())).join(", ");
+        const abilities = embed[2].split(",").map((name) => "a." + identifier(name.trim())).join(", ");
         fields.push("(SELECT to_jsonb(d) FROM (SELECT " + abilities
-          + " FROM rider_derived_abilities a WHERE a.rider_id = t.id) d) AS rider_derived_abilities");
+          + " FROM rider_derived_abilities a WHERE a.rider_id = t.id) d) AS " + identifier(embed[1] ?? "rider_derived_abilities"));
       }
       return fields.join(", ");
     }

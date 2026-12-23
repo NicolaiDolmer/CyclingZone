@@ -262,6 +262,22 @@ test("Auktioner: budfeltet i rækken har 16 px på berøringsskærm og fylder de
   expect(box.height).toBeLessThanOrEqual(26.5);
   if (await touch(page)) expect(style.font).toBeGreaterThanOrEqual(16);
   else expect(style.font).toBe(12);
+  // Pladsen omkring feltet: knappen står lige efter det, og feltet gør ikke linjen højere.
+  const around = await input.evaluate((el) => {
+    // Feltets egen indpakning er display: contents, så linjen er den nærmeste, der også har knappen.
+    let line = el.parentElement!;
+    while (!line.querySelector("button")) line = line.parentElement!;
+    const button = line.querySelector("button")!.getBoundingClientRect();
+    const own = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    return {
+      gap: button.left - own.right,
+      columnGap: parseFloat(getComputedStyle(line).columnGap),
+      height: (el as HTMLElement).offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom),
+    };
+  });
+  expect(Math.abs(around.gap - around.columnGap)).toBeLessThanOrEqual(1);
+  expect(around.height).toBeLessThanOrEqual(26.5);
 });
 
 for (const [path, name] of [["/calendar", "Division"], ["/youth-races", "Trup"]] as const) {
@@ -281,3 +297,62 @@ for (const [path, name] of [["/calendar", "Division"], ["/youth-races", "Trup"]]
     if (await touch(page)) expect(await select.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   });
 }
+
+for (const how of ["Enter", "Udført"] as const) {
+  test(`${how} vælger landet uden pil ned, når kun ét passer`, async ({ page }) => {
+    await open(page);
+    const field = country(page);
+    await field.click();
+    // Bogstav for bogstav: fundet må ikke vælges, mens man stadig skriver.
+    await field.pressSequentially("danma");
+    await expect(field).toHaveValue("danma");
+    const option = page.getByRole("option");
+    await expect(option).toHaveText(["Danmark"]);
+    // Fundet er fremhævet, så man kan se og høre, hvad der bliver valgt.
+    await expect(field).toHaveAttribute("aria-activedescendant", (await option.getAttribute("id"))!);
+    if (how === "Enter") await page.keyboard.press("Enter");
+    else await field.evaluate((el) => (el as HTMLElement).blur());
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(field).toHaveValue("Danmark");
+    await expect.poll(() => code(page)?.toLowerCase()).toBe("dk");
+  });
+}
+
+for (const how of ["tryk udenfor", "Tab"] as const) {
+  test(`${how} vælger ikke landet`, async ({ page }) => {
+    await open(page);
+    const field = country(page);
+    await field.click();
+    await field.pressSequentially("danm");
+    await expect(page.getByRole("option")).toHaveText(["Danmark"]);
+    if (how === "Tab") await page.keyboard.press("Tab");
+    else {
+      // Uden rolle: resten af siden er skjult for skærmlæsere, mens listen er åben.
+      const heading = page.locator("h1").first();
+      const box = (await heading.boundingBox())!;
+      const at = [box.x + 5, box.y + box.height / 2] as const;
+      if (await touch(page)) await page.touchscreen.tap(...at);
+      else await page.mouse.click(...at);
+    }
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(field).toHaveValue("Alle lande");
+    expect(code(page)).toBeNull();
+  });
+}
+
+test("Enter gætter ikke, når flere lande passer, og Escape fortryder et fund", async ({ page }) => {
+  await open(page);
+  const field = country(page);
+  await field.click();
+  await field.fill("n");
+  await expect(page.getByRole("option").nth(1)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("Alle lande");
+  await field.click();
+  await field.fill("danm");
+  await expect(page.getByRole("option")).toHaveText(["Danmark"]);
+  await page.keyboard.press("Escape");
+  await field.evaluate((el) => (el as HTMLElement).blur());
+  await expect(field).toHaveValue("Alle lande");
+  expect(code(page)).toBeNull();
+});

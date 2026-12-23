@@ -559,3 +559,5 @@ Alle veje spørger kontakten: bestyrelsens side, årsmødet (nyt fokus og anmodn
 Felter, hvor afledningen blander andet ind (enkeltstart, brosten, aggression), løses hver for sig. Slukket er adfærden og returformen uændret. Målinger og kalibrering ligger i den private før/efter-rapport, ikke her (regel 17).
 
 Ejer 18/12 (1A): på et hold, hvor mindst én rytter har udfyldte felter, og hvor de to bedste grupper ligger meget tæt, kaldes holdet balanceret, og den hidtil bedste gruppe bliver sekundær. Ellers ville profilen afgøres af små forskelle. Hold med kun gamle tal er uændrede. Ejer 18/12 (2A): ryttere med gamle tal tæller med de frosne tal; deres udvikling læses i et eget spor efter sæsonskiftet (#9558).
+
+Sæsonskiftet læser kontakten strengt: `processSeasonEnd` prøver et fejlet opslag igen og stopper før sin første skrivning, hvis det bliver ved med at fejle. Cron prøver igen næste minut. Svaret sendes med ned til de genindplacerede hold, så kontakten ikke læses igen midt i skiftet; køres `runParkingSweep` alene, læser den selv strengt før første skrivning. En manglende række betyder stadig slukket, og alle andre veje beholder "fejl = slukket".

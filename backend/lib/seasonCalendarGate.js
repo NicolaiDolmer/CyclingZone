@@ -280,8 +280,9 @@ export function evaluateSeasonCalendarWriteGate({ seasonRow = null } = {}) {
  * FK-afhængigheder af `races.id`, grupperet efter hvad en ren erstatning må gøre ved dem.
  *
  * Katalogen er afledt af `database/schema-snapshot.json`s `foreignKeys`-sektion — den
- * gættes ikke. `seasonCalendarGate.test.js` kryds-tjekker at HVER FK→races i snapshotten
- * står her, så en ny tabel ikke kan opstå uden for porten (forward-guard). Rækkefølgen er
+ * gættes ikke. `seasonCalendarGate.test.js` kryds-tjekker at HVER FK→races i snapshotten OG
+ * i migrationerne (`database/*.sql`) står her, så en ny tabel ikke kan opstå uden for porten,
+ * heller ikke når snapshotten er ældre end tabellen (#9164, forward-guard). Rækkefølgen er
  * også slette-rækkefølgen: børn først, mest følsomme sidst.
  *
  * Grupper:
@@ -326,6 +327,11 @@ export const RACE_DEPENDENCY_TABLES = Object.freeze([
   // spillerdata der ville gå tabt. Fail-closed som resten af gameplay-gruppen.
   { table: "race_day_participation", column: "race_id", group: "gameplay" },
   { table: "training_race_loads", column: "race_id", group: "gameplay" },
+  // #9164: nyere tabeller med ON DELETE CASCADE. Uden dem her slettes rækkerne tavst med løbet:
+  // managerens gemte taktik pr. etape, motorens gemte input og spillerens spoilervalg for løbet.
+  { table: "race_tactics_stage_state", column: "race_id", group: "gameplay" },
+  { table: "race_stage_engine_inputs", column: "race_id", group: "gameplay" },
+  { table: "user_spoiler_races_7859", column: "race_id", group: "gameplay" },
 
   // ── Ren UI-seen-state: nulles, gater ikke ──
   { table: "teams", column: "my_result_seen_race_id", group: "ui" },

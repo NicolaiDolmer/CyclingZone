@@ -406,9 +406,9 @@ test("#6773 unparkTeam: et genindplaceret hold får sit mandat for den angivne s
   const ensureReturningMandate = async (client, args) => { assert.equal(client, db); calls.push(args); return { closed: null, proposal: null }; };
   const pickDivision = async () => ({ division: 3, leagueDivisionId: "pool-d3a" });
   const reconcileAiTeams = async () => {};
-  await unparkTeam({ supabase: db, teamId: "t1", pickDivision, reconcileAiTeams, mandateSeasonNumber: 6, ensureReturningMandate });
-  await unparkTeam({ supabase: db, teamId: "t2", pickDivision, reconcileAiTeams, mandateSeasonNumber: 6, ensureReturningMandate });
-  assert.deepEqual(calls, [{ teamId: "t1", seasonNumber: 6 }]);
+  await unparkTeam({ supabase: db, teamId: "t1", pickDivision, reconcileAiTeams, mandateSeasonNumber: 6, ensureReturningMandate, abilitiesOn: true });
+  await unparkTeam({ supabase: db, teamId: "t2", pickDivision, reconcileAiTeams, mandateSeasonNumber: 6, ensureReturningMandate, abilitiesOn: true });
+  assert.deepEqual(calls, [{ teamId: "t1", seasonNumber: 6, abilitiesOn: true }]);
 });
 
 for (const seasonAvailable of [true, false]) {

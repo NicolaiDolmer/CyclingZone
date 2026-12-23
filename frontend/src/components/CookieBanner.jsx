@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useConsent } from "../lib/consent.jsx";
 import { useBottomSlot } from "../lib/bottomSlot.ts";
+import Portal from "./ui/Portal.jsx";
 
 // Kategorierne er datadrevne; labels/beskrivelser resolves via i18n (#1170 —
 // banneret var 100 % hardcodet dansk og vises for alle nye brugere, også EN).
@@ -58,6 +59,7 @@ export default function CookieBanner() {
   }
 
   return (
+    <Portal>
     <div
       role="dialog"
       aria-modal="false"
@@ -167,5 +169,6 @@ export default function CookieBanner() {
         </div>
       </div>
     </div>
+    </Portal>
   );
 }
