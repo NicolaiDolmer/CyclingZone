@@ -30,7 +30,7 @@ function otherMergeSession(ownId) {
   return merge.length > 0 && !merge.some((s) => s.sessionId === ownId);
 }
 
-// Koeen venter hoejst 90 min. Er filen aeldre end 3 timer, er den efterladt, og processens nummer kan vaere genbrugt.
+// Koeen venter hoejst 30 min. Er filen aeldre end 3 timer, er den efterladt, og processens nummer kan vaere genbrugt.
 const MAX_AGE_MS = 3 * 60 * 60_000;
 const nowMs = () => (Number(process.env.CHECK_NOW_MD_NOW_EPOCH) || Date.now() / 1000) * 1000;
 
