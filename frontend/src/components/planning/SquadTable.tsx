@@ -442,7 +442,7 @@ export default function SquadTable({
                       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:hidden">
                         {checked && !readOnly ? (
                           <span className="inline-flex items-center">
-                            <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className="h-7 min-w-0 py-0 pe-7 ps-2 text-2xs" />
+                            <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className="h-7 min-w-0 py-0 pe-[1.125rem]! ps-1.5! text-2xs" />
                             <RoleHelp role={roleOf(selection, row.id)} terrain={terrain} />
                           </span>
                         ) : checked ? (
@@ -463,12 +463,12 @@ export default function SquadTable({
                     </div>
                   )}
                 </td>
-                <td className="hidden px-1.5 py-[3px] text-left sm:table-cell">
+                <td className={`hidden py-[3px] text-left sm:table-cell ${compact ? "ps-0.5! pe-0!" : "px-1.5"}`}>
                   {checked ? (
                     readOnly ? (
                       <span className="text-[13px] text-cz-2">{t(`role.${roleOf(selection, row.id)}`)}</span>
                     ) : (
-                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} terrain={terrain} className={`h-[26px] py-0! ${compact ? "min-w-[8.25rem] pe-7!" : "min-w-[8rem]"}`} />
+                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} terrain={terrain} tight={compact} className={`h-[26px] py-0! ${compact ? "min-w-[6.6875rem] ps-1.5! pe-[1.1875rem]!" : "min-w-[8rem]"}`} />
                     )
                   ) : (
                     <span className="text-cz-3">-</span>
@@ -546,6 +546,7 @@ function RoleSelect({
   roles,
   onRole,
   terrain = null,
+  tight = false,
   className = "min-w-[8rem]",
 }: {
   row: SquadRow;
@@ -554,13 +555,15 @@ function RoleSelect({
   onRole: (riderId: string, role: RoleKey) => void;
   /** Kun computeren: boblen ved hover og tastaturfokus. */
   terrain?: string | null;
+  /** I en smal ramme staar pilen taettere paa kanten, saa det laengste rollenavn kan ses helt. */
+  tight?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation("planning");
   const role = roleOf(selection, row.id);
   const hint = useRoleHint(role, terrain);
   return (
-    <Tooltip label={hint ?? ""} disabled={!hint} anchorClassName="block">
+    <Tooltip label={hint ?? ""} disabled={!hint} anchorClassName={`block ${tight ? "[&_svg]:right-1.5!" : ""}`}>
       <Select
         size="sm"
         value={role}

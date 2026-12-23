@@ -166,6 +166,7 @@ test("delt kaptajn og luksushjælper forklares også", async ({ page, isMobile }
       pen.font = css.font;
       return el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - pen.measureText(el.selectedOptions[0].text).width;
     })).toBeGreaterThanOrEqual(0);
+    expect(await page.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await shot(page, `rolle-${value}`);
     if (isMobile) await page.keyboard.press("Escape");
   }
