@@ -65,3 +65,14 @@ for (const [name, tone, hours, text, cls] of [
     await expect(page.locator("header").filter({ has: deadline }).locator("p")).toHaveText(new RegExp(`^Sæson \\d+ · \\d+ løb mangler en trup · ${text}$`));
   });
 }
+
+test("Formtop bruger almindelige bogstaver, ikke små versaler (TASTE)", async ({ page }) => {
+  await setup(page, true);
+  await page.goto("/planning");
+  await page.getByTestId("planning-race-row").filter({ hasText: "Tour de Preview" }).first().click();
+  await page.getByTestId("planning-workbench").getByText("Formtop", { exact: true }).locator("visible=true").first().click();
+  const rows = page.getByTestId("planning-peak-row");
+  await expect(rows.filter({ hasText: "Optakt" }).first()).toBeVisible();
+  const caps = await rows.evaluateAll((els) => els.flatMap((el) => [...el.querySelectorAll("*")]).filter((el) => getComputedStyle(el).textTransform === "uppercase").length);
+  expect(caps).toBe(0);
+});

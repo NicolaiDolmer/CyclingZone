@@ -35,7 +35,7 @@ const ROW = "block md:table-row border-t border-cz-border md:border-t-0 py-3 md:
 // Eksporteret: PlannerDrawer's rytter-skuffe genbruger PRÆCIS samme kort-linje
 // (#4212/#4271 "kortet som kontrakt") — to formler for samme tal er
 // #3071-fejlklassen, så tallene skal komme fra ét sted.
-export function PeakValue({ peak, paybackDays, months }) {
+export function PeakValue({ peak, paybackDays, months, plainWindow = false }) {
   const { t } = useTranslation("planner");
   const value = peak?.value;
   if (!value || value.ceiling == null) return null;
@@ -95,7 +95,7 @@ export function PeakValue({ peak, paybackDays, months }) {
         )
       )}
       {!peak.isSuggestion && peak.windowStart && (
-        <div className="mt-1 font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3">
+        <div className={`mt-1 font-data text-3xs tabular-nums text-cz-3 ${plainWindow ? "" : "uppercase tracking-wider"}`}>
           {t("squad.window", {
             start: formatOrdinalShort(dateToOrdinal(peak.windowStart), months),
             end: formatOrdinalShort(dateToOrdinal(peak.windowEnd), months),
