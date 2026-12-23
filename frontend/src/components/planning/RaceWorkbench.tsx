@@ -7,7 +7,7 @@
 // vaelger (Hele loebet / Etape N, punkt 7), og ruteprofilen foelger den valgte etape (punkt 8). Ingen
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -38,6 +38,7 @@ import { matchForScope, PLANNING_VIEWS, type MatchScope, type PlanningView } fro
 import { ReadinessMark } from "./planningUi.tsx";
 import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import { timeoutSignal } from "../../lib/timeoutSignal.ts";
+import { planningLinkState } from "../../lib/planningBackLink.ts";
 import { deadlineCountdown } from "../../lib/selectionReminder.ts";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
@@ -220,6 +221,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 ) {
   const { t, i18n } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
+  const { search } = useLocation();
   const clearHintId = `planning-clear-hint-${race.id}`;
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [data, setData] = useState<SelectionResponse>(null);
@@ -975,7 +977,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             {inSheet ? (
               <span className="sr-only">{race.name}</span>
             ) : (
-              <Link to={`/races/${race.id}`} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
+              <Link to={`/races/${race.id}`} state={planningLinkState(search, race.id)} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
             )}
             {dirty && (
               <span className="inline-flex items-center gap-1.5 font-data text-2xs font-semibold text-cz-warning" data-testid="planning-unsaved-marker">
