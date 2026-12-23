@@ -1939,7 +1939,7 @@
       },
       "oppositeOrders": {
         "title": "Orders that pull opposite ways",
-        "text": "A rider cannot get two orders that pull opposite ways on the same stage. In a stage plan he rides one task at a time, and a plan that starts with Go in the break cannot switch to Sprint train later. In races on older rules, where there is no stage plan, four combinations are blocked: Grupetto with Try the break, Grupetto with Sprint train, Work with Try the break for a domestique or breakaway hunter, and Sprint train with Try the break. The choice that would clash is greyed out, with a short line saying why. An order saved before this rule can always be switched off, so you choose which one stays. Sprint train only counts when your team has a sprinter on the stage, and never for the sprinter himself."
+        "text": "A rider cannot get two orders that pull opposite ways on the same stage. In a stage plan he rides one task at a time, and a plan that starts with Go in the break cannot switch to Sprint train later. In races on older rules, where there is no stage plan, four combinations are blocked: Grupetto with Try the break, Grupetto with Sprint train, Work with Try the break for a domestique or breakaway hunter, and Sprint train with Try the break. The choice that would clash is greyed out, with a short line saying why. An order saved before this rule can always be switched off, so you choose which one stays. Sprint train only counts when a rider on your team has the Sprinter role on the stage, and never for that rider."
       },
       "effortSteps": {
         "title": "Effort steps",
@@ -2537,7 +2537,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "I have two sprinters: one has the Captain role, the other has the Sprinter role. Which one does my team actually work for?",
-      "a": "It's decided per stage by the terrain, not by preference: on flat stages your helpers' support goes to the Sprinter (falling back to the Captain if you haven't set a Sprinter for that race), and on every other stage type (rolling, hilly, mountain, high mountain, time trial, cobbles, classic), it goes to the Captain only, with no support at all for the Sprinter. In short: Captain is your protected rider everywhere except flat stages; Sprinter is protected specifically on flat, bunch-sprint stages. Set both if you want a genuine two-pronged sprint-and-GC team: they never compete for the same helpers on the same stage. With no Sprinter, a Captain who is a sprinter gets the sprint train on flat stages: your helpers ride in it, unless you pick the train riders yourself for that stage."
+      "a": "It's decided per stage by the terrain, not by preference: on flat stages your helpers' support goes to the Sprinter (falling back to the Captain if you haven't set a Sprinter for that race), and on every other stage type (rolling, hilly, mountain, high mountain, time trial, cobbles, classic), it goes to the Captain only, with no support at all for the Sprinter. In short: Captain is your protected rider everywhere except flat stages; Sprinter is protected specifically on flat, bunch-sprint stages. Set both if you want a genuine two-pronged sprint-and-GC team: they never compete for the same helpers on the same stage. If nobody has the Sprinter role, a Captain who is a sprinter type gets the sprint train on flat stages: your helpers ride in it, unless you pick the train riders yourself for that stage."
     },
     "forumFaq": {
       "q": "What is the Forum?",
