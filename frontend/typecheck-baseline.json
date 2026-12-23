@@ -1097,7 +1097,7 @@
     "TS4104": 1
   },
   "src/hooks/useModalA11y.js": {
-    "TS2339": 3
+    "TS2339": 2
   },
   "src/hooks/useMyTeamId.js": {
     "TS18047": 1,
