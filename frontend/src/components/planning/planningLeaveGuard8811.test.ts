@@ -124,6 +124,6 @@ test("#9504: et trup-gem eller en genlæsning genmonterer aldrig taktik-fanen, m
   assert.match(src, /if \(!hasTacticsDraft\(\)\) setSquadVersion\(\(v\) => v \+ 1\);/);
   const page = read("../../pages/PlanningWorkbenchPage.tsx");
   assert.match(page, /sheet: useSheet && sheetOpen && tacticsDraft,/);
-  assert.match(page, /if \(useSheet !== wantSheet && !tacticsDraft\) setUseSheet\(wantSheet\);/);
+  assert.match(page, /if \(useSheet !== wantSheet && !tacticsDraft && !searchParams\.has\("day"\)\) setUseSheet\(wantSheet\);/);
   assert.match(page, /onTacticsDraftChange=\{setTacticsDraft\}/);
 });

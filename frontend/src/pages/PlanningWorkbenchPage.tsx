@@ -248,7 +248,8 @@ function Workbench() {
   // layoutet staaende, til kladden er gemt eller kasseret, saa den ikke forsvinder uden spoergsmaal (#9504).
   const [useSheet, setUseSheet] = useState(narrow && phoneView !== "race");
   const wantSheet = narrow && phoneView !== "race" && (useSheet || !dirty);
-  if (useSheet !== wantSheet && !tacticsDraft) setUseSheet(wantSheet);
+  // Dags-tavlen (?day=) ligger oven paa: fladen bagved bliver, som den var, saa et ugemt loeb staar klar igen.
+  if (useSheet !== wantSheet && !tacticsDraft && !searchParams.has("day")) setUseSheet(wantSheet);
   // #8350: paa computeren staar Taktik i fuld bredde (wireframe v6c); listen vises igen i Trup og Formtop.
   const listColumn = narrow ? phoneView === "list" : showList && view !== "tactics";
   const weekBoard = narrow ? phoneView === "week" : showWeek;

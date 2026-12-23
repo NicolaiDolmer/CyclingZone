@@ -625,9 +625,8 @@ test("Sæson: en skadet rytters celle siger det og tilbyder ingen roller (#8419)
     await page.route("**/api/races/selection/season**", (route) => route.request().method() === "OPTIONS" ? route.fallback() : json(route, { ...PLANNING_SEASON_SEED, riders }));
   } });
   const matrix = page.getByTestId("season-matrix-entries");
-  // Et løb, der ikke er startet. Telefonen viser ét løb ad gangen og starter på det næste.
-  const cells = matrix.locator("tbody button:not([disabled]):visible");
-  await (test.info().project.name.startsWith("mobile") ? cells : cells.and(page.getByTitle(/Grand Prix de Wallonie/))).first().click();
+  // Et løb, der ikke er startet: det første i gitteret er i gang og låst.
+  await matrix.locator("tbody button:not([disabled]):visible").and(page.getByTitle(/Grand Prix de Wallonie/)).first().click();
   await expect(page.getByTestId("season-cell-injured")).toContainText("Skadede ryttere kan ikke udtages.");
   await expect(page.getByRole("option")).toHaveCount(0);
 });
