@@ -1244,8 +1244,8 @@ async function assertMarketOpen(req, res, scope) {
   return true;
 }
 
-// #9670: keep the legacy restriction outside purchases (new listings, borrowing
-// and swap proposals where the proposer is not buying with cash).
+// #9670: the debt marker only closes borrowing and swap proposals where the proposer
+// is not buying with cash. Buying and selling are open (owner 21/12 and 23/12).
 // Purchases check uncommitted funds and independent eligibility rules.
 // Returns true if the request is allowed; if false the response (403) has already
 // been sent. Callers: `if (!assertTeamNotTransferFrozen(req, res)) return;`
@@ -1261,8 +1261,8 @@ export function assertTeamNotTransferFrozen(req, res) {
   return true;
 }
 
-// #9670: a debt marker alone no longer stops a purchase. On a frozen account (is_frozen) it still does.
-function assertAccountMayBuy(req, res) {
+// #9670: a debt marker alone no longer stops a purchase or a listing. On a frozen account (is_frozen) it still does.
+function assertAccountMayTrade(req, res) {
   return req.team?.is_frozen ? assertTeamNotTransferFrozen(req, res) : true;
 }
 
@@ -8217,7 +8217,7 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
 router.post("/auctions/:id/bid", requireAuth, bidLimiter, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
-  if (!assertAccountMayBuy(req, res)) return;
+  if (!assertAccountMayTrade(req, res)) return;
 
   const { amount, proxy_max } = req.body;
   if (!amount) return res.status(400).json({ error: "amount required" });
@@ -8578,7 +8578,7 @@ router.get("/auctions/:id/proxy", requireAuth, async (req, res) => {
 router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
-  if (!assertAccountMayBuy(req, res)) return;
+  if (!assertAccountMayTrade(req, res)) return;
 
   const numericMax = Number(req.body.max_amount);
   // #9409: kun hele tal; et loft med decimaler kan ikke gemmes i en integer-kolonne.
@@ -8944,7 +8944,7 @@ router.get("/transfers", requireAuth, async (req, res) => {
 // (køb/accept) flyttes pengemæssigt ved aftale, men rytter-registreringen sker
 // først ved vindue-åbning (se transferExecution.js deferRegistration).
 router.post("/transfers", requireAuth, marketWriteLimiter, async (req, res) => {
-  if (!assertTeamNotTransferFrozen(req, res)) return;
+  if (!assertAccountMayTrade(req, res)) return;
   const { rider_id, asking_price } = req.body;
   // #3495: denne route havde INGEN server-side validering/coercion af
   // asking_price (i modsætning til PATCH-stierne nedenfor, som begge kører
@@ -9216,7 +9216,7 @@ const INVALID_OFFER_AMOUNT = { error: "Invalid amount", errorCode: "invalid_offe
 // det samme, men rytter-registreringen udskydes til vinduet åbner (lukket vindue).
 router.post("/transfers/offer", requireAuth, marketWriteLimiter, async (req, res) => {
   if (!(await assertMarketOpen(req, res, "market"))) return;
-  if (!assertAccountMayBuy(req, res)) return;
+  if (!assertAccountMayTrade(req, res)) return;
   const { rider_id, message } = req.body;
   // Security-hardening (2026-06-20): parsér beløbet til et heltal FØR validering.
   // Tidligere blev offer_amount brugt råt; en streng/decimal slap igennem `!offer_amount`
@@ -9762,7 +9762,7 @@ router.post("/transfers/:id/offer", requireAuth, marketWriteLimiter, async (req,
 
 
 // #2176 auto-accept: POST /transfers/:id/auto-accept + PUT /transfers/:id/auto-accept-price (bag auto_accept_enabled).
-registerAutoAcceptRoutes(router, { supabase, requireAuth, marketWriteLimiter, assertMarketOpen, assertAccountMayBuy, getAuctionConfig, getActiveSeasonNumber, logActivity, buildPriceBandErrorBody, notifyBuilt });
+registerAutoAcceptRoutes(router, { supabase, requireAuth, marketWriteLimiter, assertMarketOpen, assertAccountMayTrade, getAuctionConfig, getActiveSeasonNumber, logActivity, buildPriceBandErrorBody, notifyBuilt });
 
 // ── Swap Offers ───────────────────────────────────────────────────────────────
 
@@ -9819,7 +9819,7 @@ router.post("/transfers/swaps", requireAuth, marketWriteLimiter, async (req, res
   // #9409: kontantdelen har fortegn og skrives til en integer-kolonne; heltal inden for graensen i begge retninger.
   const { value: cash_adjustment, issue: swapCashIssue } = readMoneyAmount(req.body.cash_adjustment ?? 0, { invalidBody: INVALID_OFFER_AMOUNT, min: -MAX_MONEY_AMOUNT });
   if (swapCashIssue) return res.status(swapCashIssue.status).json(swapCashIssue.body);
-  if (!(cash_adjustment > 0 ? assertAccountMayBuy : assertTeamNotTransferFrozen)(req, res)) return;
+  if (!(cash_adjustment > 0 ? assertAccountMayTrade : assertTeamNotTransferFrozen)(req, res)) return;
 
   const [offeredRes, requestedRes] = await Promise.all([
     supabase.from("riders").select("id, team_id, firstname, lastname, is_retired").eq("id", offered_rider_id).single(),

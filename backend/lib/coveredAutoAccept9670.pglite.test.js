@@ -39,7 +39,7 @@ test("#9670: auto-accept checks available money with a pre-existing debt marker"
     assert.equal(path, "/transfers/:id/auto-accept");
     handle = handlers.at(-1);
   } }, {
-    supabase, now: () => now, assertMarketOpen: async () => true, assertAccountMayBuy: () => true,
+    supabase, now: () => now, assertMarketOpen: async () => true, assertAccountMayTrade: () => true,
     getAuctionConfig: async () => DEFAULT_AUCTION_CONFIG, getActiveSeasonNumber: async () => 1,
     marketState: async () => ({ squad_limits: { max: 30 } }), atRiskRiders: async () => [],
     signingAllowed: async () => null, seasonBoundary: async () => null,
@@ -60,6 +60,14 @@ test("#9670: auto-accept checks available money with a pre-existing debt marker"
   assert.equal(accepted.code, 201);
   assert.deepEqual((await db.query("SELECT current_bidder_id, current_price FROM auctions")).rows,
     [{ current_bidder_id: team.id, current_price: price }]);
+
+  // A marked seller is paid at once, and the money is his.
+  await db.exec(`UPDATE teams SET transfer_frozen=true, balance=0 WHERE id='${id(4)}'; UPDATE teams SET balance=${price} WHERE id='${id(2)}';
+    INSERT INTO riders(id,team_id) VALUES ('${id(208)}','${id(4)}')`);
+  assert.equal((await purchase(db, { seller: id(4), buyer: id(2), rider: id(208), deal: id(902), amount: price, now })).payment_handled, true);
+  assert.deepEqual((await db.query("SELECT id, balance FROM teams WHERE id = ANY($1::uuid[]) ORDER BY id", [[id(2), id(4)]])).rows,
+    [{ id: id(2), balance: 0 }, { id: id(4), balance: price }]);
+  await db.exec(`UPDATE teams SET balance=${price} WHERE id='${id(2)}'`);
 
   // A deferred sale is not free buying power for the marked seller.
   await db.exec(`

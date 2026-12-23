@@ -293,13 +293,15 @@ test("#9670: marked buyer can bid, raise a proxy and offer a paid swap up to the
   assert.deepEqual((await db.query("SELECT cash_adjustment FROM swap_offers")).rows, [{ cash_adjustment: 50_000 }]);
 });
 
-test("#9670: debt markers do not block acquiring a rider, listing and borrowing keep their own restrictions", async () => {
+test("#9670: debt markers do not block acquiring or listing a rider, borrowing keeps its own restriction", async () => {
   const marked = { ...TEAM, transfer_frozen: true, debt_breach_streak: 1, emergency_loan_streak: 2 };
-  for (const path of ["/transfers", "/finance/loans"]) {
-    const blocked = await postOffer({}, marked, path);
-    assert.equal(blocked.code, 403);
-    assert.equal(blocked.body.errorCode, "team_transfer_frozen");
-  }
+  const loan = await postOffer({}, marked, "/finance/loans");
+  assert.deepEqual([loan.code, loan.body.errorCode], [403, "team_transfer_frozen"]);
+  const listed = await postOffer({ rider_id: id(501), asking_price: 1000 }, marked, "/transfers");
+  assert.ok(listed.code < 300, JSON.stringify(listed.body));
+  assert.equal(otherWrites.filter(({ method, path }) => method === "POST" && path.endsWith("/transfer_listings")).length, 1);
+  const notHis = await postOffer({ rider_id: RIDER.id, asking_price: 1000 }, marked, "/transfers");
+  assert.equal(notHis.body.errorCode, "rider_not_owned");
   const denied = await postOffer({ rider_id: RIDER.id, offer_amount: 1200 }, { ...marked, balance: 1199 });
   assert.equal(denied.body.errorCode, "cannot_afford_offer");
   const offered = await postOffer({ rider_id: RIDER.id, offer_amount: 1200 }, { ...marked, balance: 1200 });
@@ -307,20 +309,22 @@ test("#9670: debt markers do not block acquiring a rider, listing and borrowing 
   assert.deepEqual(await allOffers(), [{ offer_amount: 1200, status: "pending", round: 1, buyer_team_id: TEAM.id, seller_team_id: OTHER_TEAM }]);
 });
 
-test("#9670: a frozen account with a debt marker still cannot buy", async () => {
+test("#9670: a frozen account with a debt marker still cannot buy or list", async () => {
   const frozen = { ...TEAM, transfer_frozen: true, is_frozen: true, balance: 50_000 };
-  const purchases = [
+  const trades = [
     [{ amount: 12_000 }, "/auctions/:id/bid", "post"],
     [{ max_amount: 12_000 }, "/auctions/:id/proxy", "patch"],
     [{ rider_id: RIDER.id, offer_amount: 1200 }, "/transfers/offer", "post"],
     [{ offered_rider_id: id(501), requested_rider_id: RIDER.id, cash_adjustment: 1200 }, "/transfers/swaps", "post"],
     [{}, "/transfers/:id/auto-accept", "post"],
+    [{ rider_id: id(501), asking_price: 1000 }, "/transfers", "post"],
   ];
-  for (const [body, path, method] of purchases) {
+  for (const [body, path, method] of trades) {
     const res = await postOffer(body, frozen, path, method, id(710));
     assert.deepEqual([path, res.code, res.body?.errorCode], [path, 403, "team_transfer_frozen"]);
   }
   assert.deepEqual(await allOffers(), []);
+  assert.deepEqual(otherWrites, []);
 });
 
 test("nyt tilbud: et for stort eller skaevt beloeb giver 400 og opretter ingen raekke", async () => {
