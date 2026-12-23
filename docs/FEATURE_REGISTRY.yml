@@ -778,8 +778,8 @@ features:
     title_da: Auktioner kører hen over sæsonskiftet
     state: building
     flag: auctions_cross_season_8875
-    # Maa ikke vaere taendt hen over et saesonskifte sammen med auction_no_fall_9390: 9390 udskyder loennen for
-    # et hold, der foerer en auktion, saa ens hold behandles forskelligt, og loenbeskeden bliver forkert.
+    # Databasen afviser den sammen med auction_no_fall_9390: 9390 udskyder loennen for et hold, der foerer en
+    # auktion, saa ens hold behandles forskelligt, og loenbeskeden bliver forkert.
     ssot: docs/TRANSFER_MARKET_RULES.md
     epic: 8875
     verified: 2026-12-22

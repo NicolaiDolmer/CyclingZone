@@ -71,6 +71,8 @@ async function world(t, { on = true, noFall = false, aging = null } = {}) {
     const sql = (await file(name)).replaceAll("INDEX CONCURRENTLY", "INDEX"); // several statements at once run in a transaction
     await assert.doesNotReject(async () => db.exec(sql), name);
   }
+  // The two switches are refused together until #9390 is solved. What they do together is still tested here.
+  if (on && noFall) await db.exec("ALTER TABLE app_config DISABLE TRIGGER refuse_both_auction_switches_8875");
   await db.exec(`INSERT INTO app_config(key,value) VALUES ('market_commitment_6181','"on"'), ('academy_enabled','true'), ('season_transition_planned_at','"${CHANGE}"')
       ${on ? `, ('auctions_cross_season_8875','"on"')` : ""}${noFall ? `, ('auction_no_fall_9390','"on"')` : ""}
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
@@ -494,6 +496,17 @@ test("#8875 (11): a bid at the moment the change starts is whole or refused", tw
   assert.match((await bid.result).error.message, PAUSED);
   assert.equal((await marker.result).value.rows[0].state, "paused");
   assert.equal(await bidsOn(db, auctionId), 3);
+});
+
+test("#8875: the two switches turned on at the same moment: the second one is refused", twoConnections, async (t) => {
+  const w = await world(t, { on: false });
+  const other = await w.connect();
+  const turnOn = (db, key) => db.query(`INSERT INTO app_config(key,value) VALUES($1,'"on"') ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value`, [key]);
+  await other.exec("BEGIN");
+  await turnOn(other, "auction_no_fall_9390");
+  const second = await waits(turnOn(w.db, "auctions_cross_season_8875"));
+  await other.exec("COMMIT");
+  assert.match((await second.result).error.message, /cannot be on together/);
 });
 
 test("#8875 (12): the change waits for a settlement that has begun, and nothing is paid twice", twoConnections, async (t) => {

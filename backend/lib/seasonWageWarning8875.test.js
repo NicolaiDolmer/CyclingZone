@@ -1,9 +1,10 @@
 // #8875: beskeden til et hold, der kommer til at mangle penge til lønnen ved sæsonskiftet.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DEBT_CEILING_BY_DIVISION } from "./economyConstants.js";
 import { translate } from "./i18nServer.js";
 import { buildSeasonSwitchSettlement, loadSeasonSwitchState } from "./seasonSwitchState.ts";
-import { buildWageWarning, runSeasonWageWarning, wageShortage, warningRunAt } from "./seasonWageWarning8875.ts";
+import { buildWageWarning, findShortTeams, runSeasonWageWarning, wageShortage, warningRunAt } from "./seasonWageWarning8875.ts";
 import { createSeasonStartMemoryDb } from "./testdb/createSeasonStartMemoryDb.ts";
 import { buildSeasonStartTables, FLAG_SETS } from "./testdb/seasonStartCashFixture.ts";
 
@@ -67,8 +68,8 @@ test("kendes tallene ikke, kastes der; et gæt når aldrig en spiller", () => {
 });
 
 test("teksten nævner kun bud og rente, når de gælder, og er skrevet på alle fem sprog", () => {
-  const text = (shortage, language) => {
-    const { metadata } = buildWageWarning(shortage, PLANNED);
+  const text = (shortage, language, overDebtLimit = false) => {
+    const { metadata } = buildWageWarning(shortage, PLANNED, overDebtLimit);
     return translate(metadata.messageCode, metadata.messageParams, { language });
   };
   const wages = { balance: 100, income: 50, wages: 400, bids: 0, missing: 250 };
@@ -80,7 +81,16 @@ test("teksten nævner kun bud og rente, når de gælder, og er skrevet på alle 
       assert.doesNotMatch(shown, /[{}]|notif\./, language);
       assert.match(shown, /17:00/);
       assert.ok(shown.includes(String(shortage.missing)), language);
+      const indebted = text(shortage, language, true);
+      assert.doesNotMatch(indebted, /[{}]|notif\./, language);
+      assert.notEqual(indebted, shown, language);
+      assert.ok(indebted.includes(String(shortage.missing)), language);
     }
+  }
+  for (const shortage of [wages, both, bidsOnly]) {
+    assert.doesNotMatch(text(shortage, "en"), /limit/);
+    assert.match(text(shortage, "en", true), /Your debt is over the limit too\. You cannot buy riders until it is under the limit at a season change and your balance is above zero/);
+    assert.doesNotMatch(text(shortage, "en", true), /until it is above zero again/, "only what is true for this team");
   }
   assert.doesNotMatch(text(wages, "en"), /auctions/);
   assert.match(text(both, "en"), /You also lead auctions for 60 CZ\$/);
@@ -105,6 +115,25 @@ test("hele kørslen: kun hold, der mangler penge; en ny kørsel sender ikke igen
   const later = await run("2026-12-24T13:00:00Z");
   assert.deepEqual([later.short, later.delivered], [3, 1]);
   assert.equal((await run("2026-12-25T12:00:00Z")).reason, "not_due");
+});
+
+test("kun et hold med lån over loftet får sætningen om loftet; præcis på loftet er ikke over", async () => {
+  const codeFor = async (debt, loans = [debt]) => {
+    const w = world({ change: (db) => {
+      for (const row of db.teams) row.balance = 5_000_000;
+      team(db, "plain").balance = -500_000; team(db, "plain").division = 3;
+      db.loans = db.loans.filter((row) => row.team_id !== "team-plain")
+        .concat(loans.map((amount, n) => ({ id: `debt-${n}`, team_id: "team-plain", status: "active", amount_remaining: amount, interest_rate: 0 })),
+          { id: "paid", team_id: "team-plain", status: "paid", amount_remaining: 900_000, interest_rate: 0 });
+    } });
+    const { short, errors } = await findShortTeams(w.supabase);
+    assert.deepEqual([short.map((row) => row.teamId), errors], [["team-plain"], []]);
+    return buildWageWarning(short[0].shortage, PLANNED, short[0].overDebtLimit).metadata.messageCode;
+  };
+  const LIMIT = DEBT_CEILING_BY_DIVISION[3];
+  assert.equal(await codeFor(LIMIT), "notif.seasonWageWarning.message");
+  assert.equal(await codeFor(LIMIT + 1), "notif.seasonWageWarning.messageDebtLimit");
+  assert.equal(await codeFor(0, [LIMIT, 1]), "notif.seasonWageWarning.messageDebtLimit", "alle lån tæller sammen");
 });
 
 test("fejler ét holds tal, får de andre beskeden, og kørslen prøves igen", async () => {

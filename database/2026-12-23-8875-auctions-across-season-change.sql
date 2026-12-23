@@ -44,6 +44,34 @@ $$;
 REVOKE ALL ON FUNCTION public.auctions_cross_season_8875_on() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.auctions_cross_season_8875_on() TO service_role;
 
+-- auction_no_fall_9390 lets wages wait for a team that leads an auction. Together the two would treat
+-- equal teams differently and make the wage message wrong, so the second one is refused. The
+-- migration that solves it for #9390 drops this trigger. Fires on writes to these two keys only.
+CREATE OR REPLACE FUNCTION public.refuse_both_auction_switches_8875()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  -- Two switches turned on at the same moment: the second waits and then sees the first.
+  PERFORM pg_advisory_xact_lock(hashtextextended('auction-switches-8875', 0));
+  IF EXISTS (SELECT 1 FROM public.app_config
+             WHERE key IN ('auctions_cross_season_8875', 'auction_no_fall_9390') AND key <> NEW.key
+               AND value IN ('true'::jsonb, '"on"'::jsonb)) THEN
+    RAISE EXCEPTION 'auctions_cross_season_8875 and auction_no_fall_9390 cannot be on together' USING ERRCODE = '55000',
+      DETAIL = 'auction_no_fall_9390 delays the wages of a team that leads an auction, so the wage message before the season change would be wrong.',
+      HINT = 'Turn the other switch off first.';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.refuse_both_auction_switches_8875() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE TRIGGER refuse_both_auction_switches_8875
+  BEFORE INSERT OR UPDATE ON public.app_config
+  FOR EACH ROW WHEN (NEW.key IN ('auctions_cross_season_8875', 'auction_no_fall_9390') AND NEW.value IN ('true'::jsonb, '"on"'::jsonb))
+  EXECUTE FUNCTION public.refuse_both_auction_switches_8875();
+
 -- data-api-access: {"table":"public.season_auction_pauses_8875","roles":{"anon":[],"authenticated":[],"service_role":["SELECT"]},"reason":"Written only by the season change's own triggers; the backend reads whether auctions are paused"}
 -- The pause goes with its season: a beta reset in the middle of a change must not leave the market shut.
 CREATE TABLE IF NOT EXISTS public.season_auction_pauses_8875 (

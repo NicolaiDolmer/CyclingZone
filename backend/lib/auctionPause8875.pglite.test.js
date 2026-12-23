@@ -266,6 +266,30 @@ test("#8875 (7): a youth rider led at the change is signed below zero, exactly o
   assert.equal(await one(db, "SELECT team_id FROM riders WHERE id=$1", [late.riderId]), null);
 });
 
+test("#8875: this switch and auction_no_fall_9390 can never be on together, and the refusal says why", async (t) => {
+  const db = await setup(t, { on: false });
+  const flip = (key, value) => db.query("INSERT INTO app_config(key,value) VALUES($1,$2::jsonb) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [key, value]);
+  const on = () => one(db, "SELECT count(*)::int FROM app_config WHERE key IN ('auctions_cross_season_8875','auction_no_fall_9390') AND value IN ('true','\"on\"')");
+  const refused = (error) => {
+    assert.match(error.message, /auctions_cross_season_8875 and auction_no_fall_9390 cannot be on together/);
+    assert.match(error.detail, /wages/);
+    return true;
+  };
+  for (const value of ['"on"', "true"]) {
+    for (const [first, second] of [["auction_no_fall_9390", "auctions_cross_season_8875"], ["auctions_cross_season_8875", "auction_no_fall_9390"]]) {
+      await flip(first, value);
+      await assert.rejects(flip(second, value), refused);
+      assert.equal(await on(), 1);
+      await flip(second, '"off"'); // turning off, and the same switch again, always passes
+      await flip(first, value);
+      await flip(first, '"off"');
+    }
+  }
+  await db.exec("DELETE FROM app_config WHERE key IN ('auctions_cross_season_8875','auction_no_fall_9390')");
+  await assert.rejects(db.exec(`INSERT INTO app_config(key,value) VALUES ('auctions_cross_season_8875','"on"'),('auction_no_fall_9390','"on"')`), refused);
+  await db.exec(`INSERT INTO app_config(key,value) VALUES ('another_switch','"on"')`);
+});
+
 test("#8875: the wage message is delivered at most once per team and season, and never without the switch", async (t) => {
   const db = await setup(t);
   await db.exec(`ALTER TABLE teams ADD COLUMN IF NOT EXISTS parked_at timestamptz, ADD COLUMN IF NOT EXISTS is_test_account boolean DEFAULT false;

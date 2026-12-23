@@ -5,10 +5,10 @@
 // and the message are written in one transaction (deliver_season_wage_warning_8875).
 import { isAuctionsCrossSeasonOn } from "./auctionSeasonChange8875.ts";
 import { copenhagenDateString, copenhagenHour, formatCopenhagenDateTime } from "./copenhagenTime.js";
-import { NEGATIVE_BALANCE_INTEREST_RATE } from "./economyConstants.js";
+import { DEBT_CEILING_BY_DIVISION, NEGATIVE_BALANCE_INTEREST_RATE } from "./economyConstants.js";
 import { buildKeyedNotification } from "./notificationKeys.js";
 import { readAll } from "./readAll.ts";
-import { buildSeasonSwitchSettlement, loadSeasonSwitchState } from "./seasonSwitchState.ts";
+import { buildSeasonSwitchSettlement, loadSeasonSwitchState, type SeasonSwitchState } from "./seasonSwitchState.ts";
 import {
   assessPlannedTransition, copenhagenDaysUntil, readTransitionContext, REMINDER_FROM_HOUR, REMINDER_UNTIL_HOUR,
 } from "./seasonTransitionReminder7250.js";
@@ -43,14 +43,23 @@ export function wageShortage(settlement: ReturnType<typeof buildSeasonSwitchSett
   return missing > 0 ? { balance, income: steps[at].balance_after + wages - balance, wages, bids, missing } : null;
 }
 
+/**
+ * Is the team's debt over its division's limit? Same rule as the season change (economyEngine): active
+ * loans, over and not at. Then the board stops it from buying, also with money in the bank.
+ */
+function isOverDebtLimit({ team, loans }: SeasonSwitchState): boolean {
+  const limit = (DEBT_CEILING_BY_DIVISION as Record<number, number>)[team.division] ?? null;
+  return limit !== null && loans.reduce((sum, loan) => sum + Number(loan.amount_remaining), 0) > limit;
+}
+
 /** Keys and numbers. The text lives in backendMessages (en/da/es/fr/nl). */
-export function buildWageWarning(shortage: WageShortage, plannedAt: Date) {
+export function buildWageWarning(shortage: WageShortage, plannedAt: Date, overDebtLimit = false) {
   const { bids, missing } = shortage;
   const messageCode = bids === 0 ? "message" : missing > bids ? "messageWithBids" : "messageBidsOnly";
   return buildKeyedNotification({
     titleCode: "notif.seasonWageWarning.title",
     titleParams: { missing },
-    messageCode: `notif.seasonWageWarning.${messageCode}`,
+    messageCode: `notif.seasonWageWarning.${messageCode}${overDebtLimit ? "DebtLimit" : ""}`,
     messageParams: {
       ...shortage, interestRate: Math.round(NEGATIVE_BALANCE_INTEREST_RATE * 100),
       changeDate: copenhagenDateString(plannedAt), changeTime: String(formatCopenhagenDateTime(plannedAt)).slice(11),
@@ -74,14 +83,14 @@ export async function findShortTeams(supabase: Db) {
       .is("parked_at", null).not("user_id", "is", null)),
     loadLeadingBids(supabase),
   ]);
-  const short: Array<{ teamId: string; shortage: WageShortage }> = [];
+  const short: Array<{ teamId: string; shortage: WageShortage; overDebtLimit: boolean }> = [];
   const errors: string[] = [];
   for (const { id } of teams) {
     try {
       const state = await loadSeasonSwitchState({ supabase, teamId: id });
       if (!state) continue; // the team was deleted in between
       const shortage = wageShortage(buildSeasonSwitchSettlement(state), bids.get(id) ?? 0);
-      if (shortage) short.push({ teamId: id, shortage });
+      if (shortage) short.push({ teamId: id, shortage, overDebtLimit: isOverDebtLimit(state) });
     } catch (error) {
       // best-effort: one team's error does not stop the others; the caller reports every one of them.
       errors.push(`${id}: ${error instanceof Error ? error.message : String(error)}`);
@@ -108,8 +117,8 @@ export async function runSeasonWageWarning({ supabase, now = new Date() }: { sup
 
   const { teams, short, errors } = await findShortTeams(supabase);
   let delivered = 0;
-  for (const { teamId, shortage } of short) {
-    const { title, message, metadata } = buildWageWarning(shortage, date.plannedAt);
+  for (const { teamId, shortage, overDebtLimit } of short) {
+    const { title, message, metadata } = buildWageWarning(shortage, date.plannedAt, overDebtLimit);
     const { data, error } = await supabase.rpc("deliver_season_wage_warning_8875", {
       p_season_id: season.id, p_team_id: teamId, p_title: title, p_message: message, p_metadata: metadata,
     });
