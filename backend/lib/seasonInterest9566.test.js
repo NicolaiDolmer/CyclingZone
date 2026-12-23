@@ -174,6 +174,8 @@ async function snapshot(db) {
   };
 }
 
+const withoutKey = (state) => ({ ...state, messages: state.messages.map((message) => ({ ...message, season_cutover_key: null })) });
+
 test("#9566 a repayment closing the oldest loan must not cost a second rider on resume", async (t) => {
   const db = await database(t);
   await setup(db);
@@ -477,9 +479,42 @@ test("#9566 sales booked by the code before saleOrder resume in the order they w
     // Two bookings are never in the same millisecond over the network, as they can be here.
     await db.exec(`UPDATE finance_transactions SET created_at = created_at + (metadata->>'saleOrder')::int * interval '1 second',
       metadata = metadata - 'saleOrder' WHERE type = 'forced_debt_sale'`);
+    // That code sent the notice without a key, too.
+    await db.exec("UPDATE notifications SET season_cutover_key = NULL");
+    await run(db);
+    assert.deepEqual(withoutKey(await snapshot(db)), withoutKey(reference), `stopped after write ${stop}`);
+  }
+});
+
+test("#9566 a resumed sale uses the booked amount and the credited rider, also when values have changed", async (t) => {
+  const db = await database(t);
+  await setup(db);
+  const prepare = async () => {
+    await seed(db);
+    await db.exec(`
+      UPDATE teams SET debt_breach_streak = 1, debt_breach_season_id = '${previous}', transfer_frozen = true WHERE id = '${id(3)}';
+      UPDATE loans SET amount_remaining = ${cap + 500}, interest_rate = 0 WHERE id = '${id(13)}';
+      UPDATE loans SET amount_remaining = 100, interest_rate = 0 WHERE id = '${id(3)}';
+      UPDATE riders SET firstname = 'A', lastname = 'Fixture', market_value = 900 WHERE id = '${id(3)}';
+      INSERT INTO riders (id, team_id, salary, market_value, firstname, lastname) VALUES ('${id(4)}', '${id(3)}', 0, 800, 'B', 'Fixture');
+    `);
+  };
+  await prepare();
+  const { commits } = await run(db);
+  const reference = await snapshot(db);
+  assert.equal(reference.messages[0].metadata.messageParams.riders, "A Fixture");
+  let halfway = 0;
+  for (let stop = 1; stop <= commits; stop++) {
+    await prepare();
+    await assert.rejects(run(db, stop), /interrupted after commit/);
+    const { rows } = await db.query(`UPDATE riders SET market_value = market_value + CASE WHEN id = $1 THEN 600 ELSE 1200 END
+      WHERE team_id = $2 AND EXISTS (SELECT 1 FROM finance_transactions WHERE type = 'forced_debt_sale') RETURNING id`, [id(3), id(3)]);
+    if (rows.length === 2) halfway += 1;
+    await run(db);
     await run(db);
     assert.deepEqual(await snapshot(db), reference, `stopped after write ${stop}`);
   }
+  assert.ok(halfway > 0, "one stop must fall between the credit and the move");
 });
 
 test("#9566 a season counted before the frozen state was stored stays unknown on every rerun", async (t) => {
