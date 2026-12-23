@@ -43,9 +43,9 @@ async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
   await installNetworkMocks(page);
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   const story = buildRaceStory({ events: log, timelineVersion: 2, results, startlist: riders });
-  const hold: Promise<void> | undefined;
+  let loggedIn = false;
   await page.route("**/api/feature-flags", async (route) => {
-    await hold;
+    if (loggedIn) await flagsReady;
     await json(route, { flags: { race_page_v6: true, attack_story_8045: enabled } });
   });
   await page.route("**/rest/v1/races**", (route) => json(route,
@@ -72,7 +72,7 @@ async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
     localStorage.setItem("cz-theme", mode);
     localStorage.setItem("cz_race_page_v6_last", JSON.stringify({ userId, on: true }));
   }, { mode: theme, userId: TEST_USER.id });
-  hold = flagsReady;
+  loggedIn = true;
   await page.goto("/races/" + race.id + "?stage=1&tab=stage");
   const slider = page.locator("[data-film-surface] input[type=range]");
   await expect(slider).toBeVisible();
