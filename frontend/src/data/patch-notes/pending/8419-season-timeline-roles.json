@@ -7,12 +7,12 @@
       "topic": "Planning",
       "area": "races",
       "en": {
-        "title": "What changes when a new season starts",
-        "body": "On the new planning page, a box at the bottom of Season tells you what happens to your riders at the season changeover."
+        "title": "Your whole season on one line",
+        "body": "On the new planning page, Season now starts with all your races on one line. Pick a race to open it. At the bottom you can see what changes when a new season starts."
       },
       "da": {
-        "title": "Hvad der ændrer sig ved sæsonskiftet",
-        "body": "På den nye planlægningsside fortæller en boks nederst i Sæson, hvad der sker med dine ryttere ved sæsonskiftet."
+        "title": "Hele din sæson på én linje",
+        "body": "På den nye planlægningsside begynder Sæson nu med alle dine løb på én linje. Vælg et løb for at åbne det. Nederst kan du se, hvad der ændrer sig, når en ny sæson starter."
       },
       "refs": [
         8419

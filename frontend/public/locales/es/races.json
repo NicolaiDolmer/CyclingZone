@@ -621,6 +621,12 @@
       "load": "Días de carrera por corredor esta temporada."
     },
     "formRacesLabel": "Carreras",
+    "timeline": {
+      "label": "Las carreras de la temporada en una línea",
+      "today": "Hoy",
+      "stageRace": "Carrera por etapas",
+      "monument": "Monumento"
+    },
     "routeGrid": {
       "rider": "Corredor",
       "cellAria": "{rider}, {race}: encaje {score}",

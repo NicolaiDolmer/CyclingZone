@@ -621,6 +621,12 @@
       "load": "Jours de course par coureur cette saison."
     },
     "formRacesLabel": "Courses",
+    "timeline": {
+      "label": "Les courses de la saison sur une ligne",
+      "today": "Aujourd'hui",
+      "stageRace": "Course par étapes",
+      "monument": "Monument"
+    },
     "routeGrid": {
       "rider": "Coureur",
       "cellAria": "{rider}, {race} : adéquation {score}",

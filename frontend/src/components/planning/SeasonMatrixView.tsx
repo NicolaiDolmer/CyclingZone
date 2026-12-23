@@ -14,6 +14,8 @@ import { useTranslation } from "react-i18next";
 import * as ui from "../ui/index.js";
 import SeasonMatrixBase from "../racehub/SeasonMatrix.jsx";
 import SeasonChangeoverNoteBase from "../racehub/SeasonChangeoverNote.jsx";
+import SeasonTimeline from "./SeasonTimeline.tsx";
+import type { TimelineRace } from "./seasonTimelineModel.ts";
 import SeasonPickerBase, { neighborSeasons as neighborSeasonsBase } from "../racehub/SeasonPicker.jsx";
 import I18nReadyGateBase from "../I18nReadyGate.jsx";
 import { usePlanner as usePlannerBase } from "../../lib/usePlanner.js";
@@ -100,8 +102,9 @@ type MatrixSnapshot =
       state: "ready";
       seasonNumber: number;
       readOnly: boolean;
-      races: RouteGridRace[];
+      races: Array<RouteGridRace & TimelineRace>;
       riders: RouteGridRider[];
+      savedRaceIds: string[];
       dayDates: Array<{ gameDay: number; date: string }>;
     };
 
@@ -173,6 +176,8 @@ export default function SeasonMatrixView({
 
   return (
     <div data-testid="season-matrix-view" data-lens={lens}>
+      {/* #8419 (ejer 23/12): saesonens loeb paa en linje, ens for alle fire visninger. */}
+      <SeasonTimeline snapshot={snapshot} onOpenRace={openRace} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented
           label={t("matrix.lensLabel")}
