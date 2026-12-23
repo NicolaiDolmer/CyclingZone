@@ -2431,9 +2431,6 @@
   "selectionReminder": {
     "title": "Sélection de l'effectif manquante",
     "titleUrgent": "Ton équipe ne prendra pas le départ",
-    "body": "{count, plural, one {# course démarre} other {# courses démarrent}} sans effectif complet.",
-    "bodyUrgent": "{count, plural, one {# course est} other {# courses sont}} sous le minimum pour prendre le départ.",
-    "picked": "{picked}/{target} choisis",
     "deadlinePassed": "date limite dépassée",
     "in": {
       "minutes": "dans {count} min",

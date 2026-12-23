@@ -2431,9 +2431,6 @@
   "selectionReminder": {
     "title": "Falta la selección de la plantilla",
     "titleUrgent": "Tu equipo no saldrá",
-    "body": "{count, plural, one {# carrera empieza} other {# carreras empiezan}} sin una plantilla completa.",
-    "bodyUrgent": "{count, plural, one {# carrera está} other {# carreras están}} por debajo del mínimo para salir.",
-    "picked": "{picked}/{target} elegidos",
     "deadlinePassed": "plazo vencido",
     "in": {
       "minutes": "en {count} min",

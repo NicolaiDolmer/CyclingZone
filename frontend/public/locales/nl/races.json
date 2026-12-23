@@ -2431,9 +2431,6 @@
   "selectionReminder": {
     "title": "Selectie ontbreekt",
     "titleUrgent": "Je team start niet",
-    "body": "{count, plural, one {# koers start} other {# koersen starten}} zonder volledige selectie.",
-    "bodyUrgent": "{count, plural, one {# koers zit} other {# koersen zitten}} onder het minimum om te starten.",
-    "picked": "{picked}/{target} gekozen",
     "deadlinePassed": "deadline verstreken",
     "in": {
       "minutes": "over {count} min",

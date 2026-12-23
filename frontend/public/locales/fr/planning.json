@@ -3,7 +3,9 @@
   "subtitle": {
     "season": "Saison {number}",
     "needSquad": "{count, plural, one {# course a besoin d'une équipe dans les 8 prochains jours} other {# courses ont besoin d'une équipe dans les 8 prochains jours}}",
-    "allReady": "Toutes les courses des 8 prochains jours ont une équipe complète"
+    "allReady": "Toutes les courses des 8 prochains jours ont une équipe complète",
+    "needSquadShort": "{count, plural, one {# course a besoin d'une équipe} other {# courses ont besoin d'une équipe}}",
+    "nextDeadline": "prochaine date limite {when}"
   },
   "mode": {
     "label": "Afficher",
@@ -270,7 +272,7 @@
     "saveFirst": "Vous avez une tactique non enregistrée. Enregistrez-la avec \"Enregistrer la tactique\" avant l'équipe, sinon elle est perdue."
   },
   "peak": {
-    "target": "Objectif de pic : {race}, départ le {date}. Cochez des coureurs et appliquez.",
+    "target": "Objectif de pic : {race} ({date}). Cochez des coureurs et appliquez.",
     "targetClosed": "{race} ne peut plus être un objectif de pic (elle a commencé ou n'est pas dans votre calendrier).",
     "selected": "{count, plural, =0 {Aucun sélectionné} one {# sélectionné} other {# sélectionnés}}",
     "col": {
@@ -328,5 +330,19 @@
     "showOnProfile": "Afficher sur le profil : {text}",
     "mobileFacts": "Km {from}-{to} · {length} km · {toFinish} km de l'arrivée",
     "full": "{kind} · {name} · {length} km · km {from}-{to} · {toFinish} km de l'arrivée"
+  },
+  "tour": {
+    "pickRace": {
+      "title": "Choisis une course",
+      "body": "L'étiquette montre si l'équipe est prête ou combien de coureurs manquent. Touche la course pour choisir les coureurs, le leader et la tactique. Avec des places vides, ton leader a moins de coureurs pour l'aider."
+    },
+    "assistant": {
+      "title": "Laisse l'assistant compléter",
+      "body": "Sous Actions, l'assistant remplit les places vides d'une course ou de plusieurs. Tes propres choix restent. Rien ne compte avant que tu enregistres."
+    },
+    "ahead": {
+      "title": "Regarde plus loin",
+      "body": "Saison montre tous les coureurs dans toutes les courses, et Mois est le calendrier. Dans Stratégie de l'équipe, tu choisis une fois tes leaders pour chaque terrain, et l'assistant les utilise à chaque sélection."
+    }
   }
 }
