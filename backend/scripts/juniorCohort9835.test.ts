@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RiderNation } from "../lib/riderNations/riderNations.ts";
 import { tradition } from "../lib/riderNations/nameTradition.ts";
-import { approvedCohort, parseArgs, prepareCohort, sealCohort, writeCohort, type Cohort } from "./juniorCohort9835.ts";
+import { approvedCohort, parseArgs, prepareCohort, saveList, sealCohort, writeCohort, type Cohort } from "./juniorCohort9835.ts";
 
 // Opdigtede tal: den rigtige fordeling er privat.
 const PARAMS = {
@@ -129,7 +132,7 @@ test("er et navn taget siden listen, eller er sæsonen en anden, skrives intet",
   const { firstname, lastname } = cohort.riders[5]!;
   const taken = emptyDb();
   taken.tables.riders!.push({ id: "00000000-0000-4000-8000-000000000001", firstname, lastname });
-  await assert.rejects(writeCohort(taken.client, cohort), /navn/);
+  await assert.rejects(writeCohort(taken.client, cohort), /navn.*Lav listen igen/);
   assert.equal(taken.writes, 0);
   const later = emptyDb();
   later.tables.seasons![0]!.number = 7;
@@ -142,7 +145,9 @@ test("en fil, der er ændret siden godkendelsen, bliver afvist", async () => {
   const cohort = await prepare();
   const { json, sha256 } = sealCohort(cohort);
   assert.deepEqual(approvedCohort(json, sha256), JSON.parse(json));
-  assert.throws(() => approvedCohort(json.replace(cohort.riders[0]!.lastname, "Andet"), sha256), /ikke den, der blev godkendt/);
+  for (const at of [30, json.length >> 1, json.length - 4]) {
+    assert.throws(() => approvedCohort(`${json.slice(0, at)}~${json.slice(at + 1)}`, sha256), /ikke den, der blev godkendt/, `tegn ${at}`);
+  }
   assert.throws(() => approvedCohort(json, "a".repeat(64)), /ikke den, der blev godkendt/);
 });
 
@@ -157,6 +162,28 @@ test("to lister med samme navn kan ikke begge blive skrevet", async () => {
   assert.deepEqual(db.tables, stored);
 });
 
+test("en godkendt liste kan ikke blive skrevet over af en ny tørkørsel", () => {
+  const path = join(tmpdir(), "juniorCohort9835-godkendt-liste.json");
+  writeFileSync(path, "godkendt");
+  assert.throws(() => saveList(path, "ny"), /EEXIST/);
+  assert.equal(readFileSync(path, "utf8"), "godkendt");
+});
+
+// Fx når den første kørsel ser ud til at hænge, og nogen starter den igen.
+test("køres den samme liste to gange på én gang, ligner den anden kørsels ryttere ikke en anden liste", async () => {
+  const cohort = await prepare();
+  for (const nth of [1, 2, 3]) { // før navnene læses, før id'erne læses og lige før der skrives
+    const db = emptyDb();
+    let reads = 0;
+    const racing = { from: (table: string) => {
+      if (table === "riders" && ++reads === nth) db.tables.riders!.push({ ...cohort.riders[0]! });
+      return db.client.from(table);
+    } } as unknown as SupabaseClient;
+    await writeCohort(racing, cohort);
+    for (const table of ["riders", "rider_physiology_profiles", "rider_derived_abilities"]) assert.equal(db.tables[table]!.length, 120, `${table}, læsning ${nth}`);
+  }
+});
+
 test("mangler der rækker til sidst, melder programmet det", async () => {
   const cohort = await prepare();
   const db = emptyDb();
@@ -166,15 +193,19 @@ test("mangler der rækker til sidst, melder programmet det", async () => {
   await assert.rejects(writeCohort(deaf, cohort), /rider_derived_abilities har 0 af 120/);
 });
 
-test("er listen skrevet halvt, siger fejlen, hvor mange der findes", async () => {
+test("er listen skrevet halvt, og er et navn i resten taget, får de oprettede deres evner, og fejlen siger, hvor mange de er", async () => {
   const cohort = await prepare();
-  const half = emptyDb(4);
+  const half = emptyDb(2);
   await assert.rejects(writeCohort(half.client, cohort), /forbindelsen røg/);
   const db = fakeDb(half.tables);
   const missing = cohort.riders.find((rider) => !db.tables.riders!.some((row) => row.id === rider.id))!;
   db.tables.riders!.push({ id: "00000000-0000-4000-8000-000000000001", firstname: missing.firstname, lastname: missing.lastname });
-  await assert.rejects(writeCohort(db.client, cohort), /50 af 120/);
-  assert.equal(db.writes, 0);
+  const begun = db.tables.riders!.map((row) => row.id);
+  await assert.rejects(writeCohort(db.client, cohort), /50 af 120.*nyt navn til resten/);
+  assert.deepEqual(db.tables.riders!.map((row) => row.id), begun, "ingen nye ryttere");
+  for (const table of ["rider_physiology_profiles", "rider_derived_abilities"]) {
+    assert.deepEqual(db.tables[table]!.map((row) => row.rider_id), begun.slice(0, 50), table);
+  }
 });
 
 test("kommandoen læser kun, medmindre alle fire dele af godkendelsen er med", () => {

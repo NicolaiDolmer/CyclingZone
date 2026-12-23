@@ -75,6 +75,11 @@ export function sealCohort(cohort: Cohort): { json: string; sha256: string } {
   return { json, sha256: seal(json) };
 }
 
+/** Gemmer en ny liste. En fil, der findes, kan være godkendt og bliver aldrig skrevet over. */
+export function saveList(path: string, json: string): void {
+  writeFileSync(path, json, { flag: "wx" });
+}
+
 /** Kuldet fra den fil, ejeren har godkendt. Er bare ét tegn ændret, bliver den afvist. */
 export function approvedCohort(json: string, sha256: string): Cohort {
   if (seal(json) !== sha256) throw new Error("Filen er ikke den, der blev godkendt. Intet er skrevet");
@@ -91,37 +96,42 @@ export async function writeCohort(supabase: SupabaseClient, cohort: Cohort): Pro
   if (season?.number !== cohort.seasonNumber) throw new Error("Listen er lavet til en anden sæson end den aktive. Intet er skrevet");
 
   const ids = cohort.riders.map((rider) => rider.id);
-  const storedIds = async (table: string, key: string): Promise<Set<unknown>> =>
-    new Set((await readAllIn<Row>(ids, key, () => supabase.from(table).select(key) as unknown as PagedQuery, { key })).map((row) => row[key]));
-  const existing = await storedIds("riders", "id");
-  if ((await storedCohortIds(supabase, cohort.runId)).some((id) => !existing.has(id))) {
+  const planned = new Set(ids);
+  // Navnene læses før id'erne: kører den samme liste to gange på én gang, kendes den anden kørsels ryttere på id'et.
+  const taken = await fetchExistingFoldedRiderNames(supabase);
+  const stored = new Set(await storedCohortIds(supabase, cohort.runId));
+  if ([...stored].some((id) => !planned.has(id))) {
     throw new Error(`Der findes allerede ryttere fra en anden liste med navnet ${cohort.runId}. Intet er skrevet`);
-  }
-  const missing = cohort.riders.filter((rider) => !existing.has(rider.id));
-  if (missing.length > 0) {
-    const taken = await fetchExistingFoldedRiderNames(supabase);
-    const clashes = missing.filter((rider) => taken.has(foldNameNordic(`${rider.firstname} ${rider.lastname}`))).length;
-    if (clashes > 0) {
-      throw new Error(`${clashes} navn(e) er taget, siden listen blev lavet. ${existing.size} af ${ids.length} ryttere er oprettet, og nu blev intet skrevet. `
-        + (existing.size > 0 ? "Lav en liste med et nyt navn til resten" : "Lav listen igen"));
-    }
   }
 
   const insert = async (table: string, rows: Row[], onConflict: string): Promise<void> => {
     const { error } = await supabase.from(table).upsert(rows, { onConflict, ignoreDuplicates: true });
     if (error) throw new Error(`${table}: ${error.message}`);
   };
-  // Små portioner med evnerne lige efter rytteren, så ingen når at se en rytter uden evner.
-  for (let i = 0; i < ids.length; i += BATCH) {
-    await insert("riders", cohort.riders.slice(i, i + BATCH), "id");
-    await insert("rider_physiology_profiles", cohort.profiles.slice(i, i + BATCH), "rider_id");
-    await insert("rider_derived_abilities", cohort.abilities.slice(i, i + BATCH), "rider_id");
+  /** Små portioner med evnerne lige efter rytteren, så ingen når at se en rytter uden evner. */
+  const write = async (places: readonly number[]): Promise<void> => {
+    for (let k = 0; k < places.length; k += BATCH) {
+      const part = places.slice(k, k + BATCH);
+      await insert("riders", part.map((i) => cohort.riders[i]!), "id");
+      await insert("rider_physiology_profiles", part.map((i) => cohort.profiles[i]!), "rider_id");
+      await insert("rider_derived_abilities", part.map((i) => cohort.abilities[i]!), "rider_id");
+    }
+  };
+  const missing = cohort.riders.flatMap((rider, i) => (stored.has(rider.id) ? [] : [i]));
+  // En afbrudt kørsel gøres færdig først, så dens ryttere får deres evner, selv om resten må have nye navne.
+  await write(ids.flatMap((id, i) => (stored.has(id) ? [i] : [])));
+  const clashes = missing.filter((i) => taken.has(foldNameNordic(`${cohort.riders[i]!.firstname} ${cohort.riders[i]!.lastname}`))).length;
+  if (clashes > 0) {
+    throw new Error(`${clashes} navn(e) er taget, siden listen blev lavet. ${stored.size} af ${ids.length} ryttere er oprettet, og ingen nye blev skrevet. `
+      + (stored.size > 0 ? "Lav en liste med et nyt navn til resten" : "Lav listen igen"));
   }
+  await write(missing);
+
   for (const [table, key] of [["riders", "id"], ["rider_physiology_profiles", "rider_id"], ["rider_derived_abilities", "rider_id"]] as const) {
-    const found = (await storedIds(table, key)).size;
+    const found = (await readAllIn<Row>(ids, key, () => supabase.from(table).select(key) as unknown as PagedQuery, { key })).length;
     if (found !== ids.length) throw new Error(`${table} har ${found} af ${ids.length} rækker. Kør kommandoen igen`);
   }
-  return { created: missing.length, existing: existing.size };
+  return { created: missing.length, existing: stored.size };
 }
 
 export type Args =
@@ -169,7 +179,7 @@ async function main(): Promise<void> {
   const { runId, seasonNumber, ages } = args;
   const cohort = await prepareCohort(supabase, { runId, seasonNumber, ages, params, nations: RIDER_NATIONS }, { now: new Date().toISOString() });
   const { json, sha256 } = sealCohort(cohort);
-  writeFileSync(out, json, { flag: "wx" }); // En godkendt liste må aldrig blive skrevet over.
+  saveList(out, json);
   console.log(`Tørkørsel: ${cohort.riders.length} ryttere fra ${new Set(cohort.riders.map((r) => r.nationality_code)).size} lande. Intet er skrevet i databasen.\nFil: ${out}\nMærke: ${sha256}`);
 }
 

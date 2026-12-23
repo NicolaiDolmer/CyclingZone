@@ -73,6 +73,7 @@ test("hvert navn kan findes uden de særlige bogstaver, både på siden og på s
 
 test("de kendte navne er hele navne, foldet som i resten af spillet", () => {
   assert.ok(KNOWN_NAMES.has(foldNameNordic("Mads Pedersen")) && KNOWN_NAMES.has(foldNameNordic("Marco Rubio")));
+  assert.ok(KNOWN_NAMES.has(foldNameNordic("Xabier Zabala")) && KNOWN_NAMES.has(foldNameNordic("Matteo Bianchi")));
   for (const name of KNOWN_NAMES) {
     assert.equal(name, foldNameNordic(name));
     assert.match(name, /\S \S/);

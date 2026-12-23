@@ -25,6 +25,12 @@ export interface RiderName { readonly firstname: string; readonly lastname: stri
 const fold = (name: RiderName): string => foldNameNordic(`${name.firstname} ${name.lastname}`);
 const stream = (seed: number, key: string): Rng => makeRng(deriveTeamSeed(seed, key));
 
+/** Det samme navn i to former (Søren Sørensen, Hunter Hunt). De findes, men ligner en fejl i listen. */
+function repeatsItself(name: RiderName): boolean {
+  const [short, long] = [name.firstname, name.lastname].map(foldNameNordic).sort((a, b) => a.length - b.length) as [string, string];
+  return short === long || (short.length > 2 && long.includes(short));
+}
+
 function* deck(cards: readonly string[], rng: Rng): Generator<string, never> {
   for (;;) yield* shuffled(cards, rng);
 }
@@ -37,7 +43,7 @@ export function dealNames(slots: readonly NameSlot[], { taken, avoid, seed }: {
   seed: number;
 }): RiderName[] {
   const allowed = (name: RiderName): boolean =>
-    foldNameNordic(name.firstname) !== foldNameNordic(name.lastname)
+    !repeatsItself(name)
     && `${name.firstname} ${name.lastname}`.length <= MAX_FULL_NAME_LENGTH
     && !taken.has(fold(name)) && !avoid.has(fold(name));
 

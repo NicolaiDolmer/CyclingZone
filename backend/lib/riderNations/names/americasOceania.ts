@@ -192,6 +192,6 @@ export const NEW_ZEALAND = tradition(
 export const MAORI = tradition(
   `Tāne, Nikau, Kauri, Wiremu, Tama, Rāwiri, Hēmi, Rangi, Te Ariki, Matiu, Hoani, Tāmati, Ihaia, Mikaere, Hōhepa, Pita,
    Tāwhiri, Rewi`,
-  `Parata, Ngata, Tamihere, Kereama, Paki, Rangihuna, Waaka, Te Kanawa, Henare, Karaka, Tipene, Hohepa, Pomare, Ruha,
+  `Parata, Ngata, Tamihere, Kereama, Rangihuna, Waaka, Te Kanawa, Henare, Karaka, Tipene, Hohepa, Pomare, Ruha,
    Tautahi, Walker, Edwards, Wharerau`,
 );

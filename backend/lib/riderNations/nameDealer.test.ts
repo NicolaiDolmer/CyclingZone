@@ -43,6 +43,15 @@ test("flere ryttere end navne: stadig ingen ens, og er listen brugt op, stopper 
   assert.throws(() => dealNames(Array.from({ length: 13 }, (_, i) => ({ key: `${i}`, names: small })), { taken: new Set(), avoid: new Set(), seed: 1 }), /navne/);
 });
 
+// Søren Sørensen og Hunter Hunt findes, men ligner en fejl i listen. Li og Liu er to forskellige navne.
+test("for- og efternavn er aldrig det samme navn i to former", () => {
+  const names = tradition("Søren, Hunter, Angelo, Jan, Li", "Sørensen, Hunt, D'Angelo, Janssens, Liu, Lund");
+  const seen = new Set(Array.from({ length: 60 }, (_, seed) =>
+    dealNames([0, 1, 2, 3, 4].map((i) => ({ key: `${i}`, names })), { taken: new Set(), avoid: new Set(), seed }).map(full)).flat());
+  for (const name of ["Søren Sørensen", "Hunter Hunt", "Angelo D'Angelo", "Jan Janssens"]) assert.ok(!seen.has(name), name);
+  assert.ok(seen.has("Li Liu"));
+});
+
 test("aldrig en kendt rytter, aldrig ens for- og efternavn og aldrig et for langt navn", () => {
   const names = tradition("Aron, Gíl, Christoffer-Emmanuel, Bo", "Gil, Aron, Vandenbroucke-Lefebvre, Lund, Berg, Falk");
   const avoid = new Set([foldNameNordic("Bo Lund")]);

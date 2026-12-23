@@ -34,7 +34,7 @@ export const FLEMISH = tradition(
    Jarne, Yorben, Toon, Briek, Jens, Pieter, Tijl, Joren, Michiel, Liam, Leon, Elias, Matteo, Wout`,
   `Peeters, Janssens, Maes, Jacobs, Mertens, Willems, Claes, Goossens, Wouters, De Smet, Vermeulen, Pauwels, Hermans,
    Aerts, Michiels, Lambrechts, Desmet, De Backer, Van Damme, Martens, Stevens, Segers, De Clercq, Coppens, Smets,
-   Van den Broeck, Verhoeven, Bogaert, Cools, De Cock, Verbeke, Vandenberghe, Baert, Lemmens, Thijs, De Wilde,
+   Van den Broeck, Verhoeven, Bogaert, Cools, Verbeke, Vandenberghe, Baert, Lemmens, Thijs, De Wilde,
    Van de Velde, De Meyer, Wuyts, Verstraete, Claeys, Vercammen, Christiaens, Van Dyck, Geerts, Moens, Hendrickx,
    Bosmans, De Vos, Van Hecke, Dewulf, Vanhoutte, Baeten, Verlinden, De Pauw, Van Acker, De Bruyne, Devos, Vandamme,
    Van Hove, De Ridder, Sels, Lauwers, Theys, Daems, Callens, Vanneste, Debruyne, Huysmans, Ceulemans, Timmermans,

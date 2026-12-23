@@ -49,6 +49,16 @@ test("antallet pr. alder, type og potentiale er givet på forhånd", () => {
   assert.deepEqual(count(riders, (r) => r.row.potentiale), Object.fromEntries(STARS.map((s, i) => [s, starCounts[i]]).filter(([, n]) => n)));
 });
 
+test("hver type har lige mange på hver alder", () => {
+  for (const i of [1, 2, 3, 4, 5, 6]) {
+    const riders = plan({ secret: secret(i), ages: [{ age: 16, count: 165 }, { age: 17, count: 165 }] });
+    for (const type of Object.keys(DEFAULT_DISTRIBUTION)) {
+      const ages = count(riders.filter((r) => r.row.archetype_draw.primary === type), (r) => r.row.archetype_draw.birth.age!);
+      assert.ok(Math.abs((ages[16] ?? 0) - (ages[17] ?? 0)) <= 2, `${i}: ${type} ${JSON.stringify(ages)}`);
+    }
+  }
+});
+
 // Ejer 23/12: "de skal være rigtigt fordelt i forhold til evner og potentiale".
 test("hver type får sin del af både store og små talenter", () => {
   const shares = DEFAULT_DISTRIBUTION as Record<string, number>;
@@ -96,7 +106,7 @@ test("med en anden nøgle er intet ved rytterne til at regne ud", () => {
   assert.ok(guess.every((r) => !ids.has(r.id)));
   const known = new Set(real.map((r) => [fullName(r), r.row.nationality_code, r.row.height, r.row.archetype_draw.primary].join()));
   assert.equal(guess.filter((r) => known.has([fullName(r), r.row.nationality_code, r.row.height, r.row.archetype_draw.primary].join())).length, 0);
-  assert.throws(() => plan({ secret: "" }), /nøgle/);
+  for (const short of ["", "5b0c9d0e"]) assert.throws(() => plan({ secret: short }), /nøgle/);
 });
 
 // Spillets egne tilfældige tal har 32 bit. Så få kan en computer prøve igennem og genkende kuldet på navnene.
