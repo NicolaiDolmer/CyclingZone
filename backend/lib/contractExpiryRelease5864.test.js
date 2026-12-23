@@ -372,6 +372,14 @@ test("#8875: efter skiftet frigives kun den, der var på auktion hen over det og
   const sweep = async (db, closed = true) => (await releaseExpiredAfterAuctions(db.supabase, { closed, now: new Date(later += 11 * 60_000),
     release: (args) => releaseExpiredContractRiders({ ...args, notify: notifyRecorder().notify }) })).released;
   assert.equal(await sweep(world({})), 1, "usolgt over skiftet");
+  // Usolgt over skiftet, og sælgeren satte ham til salg igen, før jobbet nåede frem.
+  const again = world({});
+  again.tables.auctions.push({ id: "a2", rider_id: "h-sen-exp", seller_team_id: "H", status: "active", created_at: "2026-11-02T11:01:00Z", calculated_end: "2026-11-03T11:00:00Z" });
+  assert.equal(await sweep(again), 0, "aldrig midt i den nye auktion");
+  assert.equal(await sweep(again, false), 0, "heller ikke når jobbet selv ser efter");
+  assert.equal(again.rider("h-sen-exp").team_id, "H");
+  again.tables.auctions[1].status = "completed";
+  assert.equal(await sweep(again), 1, "heller ikke solgt anden gang: han er fri og hænger ikke fast");
   for (const [why, db] of [
     ["ingen auktion", world(null)],
     ["solgt eller leveret: han er hos et andet hold end sælgeren", world({ seller_team_id: "OTHER" })],
