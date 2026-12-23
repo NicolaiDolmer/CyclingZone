@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race film",
+      "area": "races",
+      "en": {
+        "title": "Intermediate sprints read better in the race story",
+        "body": "The line about an intermediate sprint now goes straight to who took it, without the same words twice."
+      },
+      "da": {
+        "title": "Indlagte spurter står på dansk i løbets historie",
+        "body": "Linjen om en indlagt spurt siger nu bare, hvem der tog den. Før blandede den engelsk og dansk."
+      },
+      "refs": [
+        9723
+      ]
+    }
+  ]
+}

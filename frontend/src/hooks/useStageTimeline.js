@@ -18,7 +18,13 @@ const API = import.meta.env.VITE_API_URL;
 // #6570: `{ story: true }` beder om loebshistorien (`&story=1`, kontrakt:
 // docs/superpowers/specs/2026-10-14-race-story-contract.md); svaret faar da et
 // `story`-felt. Uden option er kaldet og svaret praecis som foer.
-export function useStageTimeline(raceId, stageNumber, { story = false } = {}) {
+//
+// #9723: `{ retry: { everyMs, times } }` henter igen, når tidslinjen mangler eller kaldet
+// fejler (motoren skriver resultatet før tidslinjen). Uden option hentes der én gang som før.
+/** @param {string|null|undefined} raceId @param {number|null|undefined} stageNumber @param {{story?: boolean, retry?: {everyMs: number, times: number}|null}} [options] */
+export function useStageTimeline(raceId, stageNumber, { story = false, retry = null } = {}) {
+  const retryEveryMs = retry?.everyMs ?? 0;
+  const retryTimes = retry?.times ?? 0;
   const [timelineState, setTimelineState] = useState(null);
   const timeline = timelineState && timelineState.raceId === raceId && timelineState.stageNumber === stageNumber && timelineState.story === story ? timelineState.data : null;
   const [loading, setLoading] = useState(false);
@@ -26,10 +32,14 @@ export function useStageTimeline(raceId, stageNumber, { story = false } = {}) {
 
   useEffect(() => {
     let cancelled = false;
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    let timer;
     if (!raceId || !stageNumber) { setTimelineState(null); return undefined; }
 
-    (async () => {
-      setLoading(true);
+    const load = async (left) => {
+      const again = () => { if (left > 0 && !cancelled) timer = setTimeout(() => load(left - 1), retryEveryMs); };
+      // Kun første forsøg viser indlæsning, så teksten ikke blinker ved genforsøg.
+      if (left === retryTimes) setLoading(true);
       setError(false);
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -39,22 +49,23 @@ export function useStageTimeline(raceId, stageNumber, { story = false } = {}) {
           { headers },
         );
         if (cancelled) return;
-        if (res.status === 404) { setTimelineState(null); return; }
-        if (!res.ok) { setError(true); setTimelineState(null); return; }
+        if (res.status === 404) { setTimelineState(null); again(); return; }
+        if (!res.ok) { setError(true); setTimelineState(null); again(); return; }
         const data = await res.json().catch(() => null);
         if (cancelled) return;
         // Degraderer ærligt hvis kontrakten ikke er opfyldt (fx en flad {} fra
         // en endnu-ikke-live backend) — ingen events-liste = ingen film/historie.
         setTimelineState(data && Array.isArray(data.events) ? { raceId, stageNumber, story, data } : null);
       } catch {
-        if (!cancelled) { setError(true); setTimelineState(null); }
+        if (!cancelled) { setError(true); setTimelineState(null); again(); }
       } finally {
         if (!cancelled) setLoading(false);
       }
-    })();
+    };
+    void load(retryTimes);
 
-    return () => { cancelled = true; };
-  }, [raceId, stageNumber, story]);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [raceId, stageNumber, story, retryEveryMs, retryTimes]);
 
   return { timeline, loading, error };
 }
