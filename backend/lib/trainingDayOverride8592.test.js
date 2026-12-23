@@ -971,6 +971,21 @@ test("#9173 ID-35 (API): er dagen gjort op, afvises et valg for i dag; i morgen 
   assert.equal((await (await routeFixture(t, open))("PUT", { riderIds: ["r1"], date: TODAY, session: "rest" })).status, 200);
 });
 
+test("#9173 ID-35 (API): er dagen allerede lukket, røres det gemte valg slet ikke, heller ikke for en stund", async (t) => {
+  const state = todayState();
+  const base = fakeSupabase(state);
+  let writes = 0;
+  const counted = { from: (table) => {
+    const query = base.from(table);
+    return table === "training_day_overrides" ? { ...query, upsert: (...args) => { writes += 1; return query.upsert(...args); } } : query;
+  } };
+  const call = await routeFixture(t, state, { supabase: counted });
+  assert.equal((await call("PUT", { riderIds: ["r1"], date: TODAY, session: "sprint", effort: "easy" })).status, 200);
+  state.training_date_work.push({ team_id: "team-a", season_id: "s", tick_date: TODAY, status: "complete" });
+  for (const method of ["PUT", "DELETE"]) assert.equal((await call(method, { riderIds: ["r1"], date: TODAY, session: "rest" })).status, 409, method);
+  assert.equal(writes, 1, "kun det første valg er skrevet; intet er skrevet og sat tilbage");
+});
+
 test("#9173 ID-39 (API): bliver dagen gjort op, mens der gemmes, siges aldrig Gemt, og det gamle valg står", async (t) => {
   const state = todayState();
   const call = await routeFixture(t, state);

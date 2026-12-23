@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { fieldEfforts, STAGE } from "./todayR5Model.ts";
 import {
   bulkToday, choicesOn, choiceToday, chosenFields, chosenLevel, effortOfChoice, lineKeysOf, onOwnProgram, pickerChoiceOf, planOfChoice, programPlanToday, rhythmDay,
-  limitedEffort, sameSession, sessionOfPlan, showsAsSaved, takenToday, todayNotes, withoutChoices, withSavedChoices, writeForBulkToday, writeForEffortToday,
+  conditionToday, limitedEffort, riskToday, sameSession, sessionOfPlan, showsAsSaved, takenToday, todayNotes, withoutChoices, withSavedChoices, writeForBulkToday, writeForEffortToday,
   writeForPlanToday, writeForTrainingToday, type TodayChoice,
 } from "./todayChoiceModel.ts";
 
@@ -272,4 +272,18 @@ test("det faste valgs pas: hvile og aktiv restitution er deres dagtype, ikke den
   assert.equal(sessionOfPlan({ focus: "restitution", intensity: "recovery" }), "recovery");
   assert.equal(sessionOfPlan(null), null);
   assert.equal(sessionOfPlan({ focus: null, intensity: null }), null);
+});
+
+test("F3: skaderisikoen er den hårde trænings, når dagen er hård, og ellers ingen", () => {
+  assert.equal(riskToday({ risk: 0, risk_hard: 0.08 }, "hard"), 0.08);
+  for (const effort of ["medium", "easy", "rest", null] as const) assert.equal(riskToday({ risk: 0.08, risk_hard: 0.08 }, effort), null);
+  assert.equal(riskToday({ risk: 0.08 }, "hard"), 0.08, "en ældre server sender kun risikoen for det faste valg");
+  assert.equal(riskToday({ risk: null, risk_hard: null }, "hard"), null, "ukendt træthed har ingen risiko");
+});
+
+test("F3: assistenten ser på dagens valg, når rytteren har et, og ellers på hans faste valg", () => {
+  const cond = { fatigue: 84, risk: 0.08, risk_hard: 0.08 };
+  assert.equal(conditionToday(cond, null), cond);
+  assert.deepEqual(conditionToday(cond, { session: "rest" }), { ...cond, risk: null });
+  assert.deepEqual(conditionToday({ ...cond, risk: 0 }, { session: null, effort: "hard" }), cond);
 });

@@ -65,7 +65,7 @@ import FatigueForecast from "../components/training/FatigueForecast.tsx";
 import { useFatigueForecast } from "../components/training/FatigueForecastData.ts";
 import { useTrainingWeek } from "../components/training/r5/useTrainingWeek.ts"; // #8580
 import { useTodayChoices, useTodaySaves } from "../components/training/r5/useTodayChoices.ts"; // #9173
-import { choiceToday, onOwnProgram, programPlanToday, sessionOfPlan } from "../components/training/r5/todayChoiceModel.ts"; // #9173
+import { choiceToday, conditionToday, onOwnProgram, programPlanToday, sessionOfPlan } from "../components/training/r5/todayChoiceModel.ts"; // #9173
 import RaceSessionNote from "../components/training/settleAfterStage7982/RaceSessionNote.tsx";
 import TrainingMobileRiderCard from "../components/training/mobile/TrainingMobileRiderCard.tsx";
 import {
@@ -933,7 +933,7 @@ export default function TrainingPage() {
     ? buildAllDecisions({
       // riders er utypet (never) i checkJs; samme any-graense som resten af siden.
       riderIds: /** @type {Array<{ id: string }>} */ (riders).map((r) => r.id),
-      condition: (id) => condition[id],
+      condition: (id) => conditionToday(condition[id] ?? {}, choiceFor(id)),
       isRacing: racingTodayFor,
       isInjured: (id) => injuryTimeLeft(condition[id], today).count > 0,
       // En rytter med egen ugeplan eller i en traeningsgruppe styres dér: en

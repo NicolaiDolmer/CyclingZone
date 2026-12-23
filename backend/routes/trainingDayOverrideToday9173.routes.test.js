@@ -29,7 +29,7 @@ const withScheduleJoin = (supabase) => new Proxy(supabase, {
 });
 
 /** Rytteren følger sit eget ugeprogram (tempo) og er over holdets træthedsgrænse (hvile). */
-async function fixture(t) {
+async function fixture(t, over = {}) {
   const state = seedState({
     count: 1, noPlan: [0],
     flags: { training_day_override_8592: "on", training_effort_levels: "on", training_train_now_instant: "on" },
@@ -49,6 +49,7 @@ async function fixture(t) {
     supabase, isViewerBetaTester: async () => true, clock: () => PRESS_AT,
     requireAuth: (req, _res, next) => { req.user = { id: USER }; req.team = structuredClone(state.teams[0]); next(); },
     planLock: createTrainNowPlanLock({ supabase, now: () => PRESS_AT }),
+    ...over,
   }));
   const server = app.listen(0);
   t.after(() => server.close());
@@ -99,4 +100,21 @@ test("#9173 ID-34: efter Træn nu afvises et tryk for i dag gennem den rigtige r
   assert.deepEqual(state.training_day_overrides, []);
   assert.equal((await tap("PUT", { date: "2026-11-10", session: "sprint" })).status, 200);
   assert.deepEqual(state.training_day_overrides.map((row) => [row.override_date, row.session]), [["2026-11-10", "sprint"]]);
+});
+
+test("#9173 ID-37 og ID-34: den rigtige rute spørger nattens vagt og Træn nus lås, og en afvisning ændrer intet", async (t) => {
+  const refuse = (error) => (_req, res) => res.status(409).json({ error });
+  for (const [error, over] of [
+    ["previous_date_settling", { saveGuard: refuse("previous_date_settling") }], // kl. 00.01, mens gårsdagen gøres op
+    ["train_now_locked", { planLock: () => refuse("train_now_locked") }],
+  ]) {
+    const { state, tap } = await fixture(t, over);
+    const had = { team_id: TEAM, rider_id: RIDER, override_date: DATE1, session: "sprint", effort: "easy" };
+    state.training_day_overrides.push(structuredClone(had));
+    for (const [method, body] of [["PUT", { session: "rest" }], ["DELETE", {}]]) {
+      const refused = await tap(method, body);
+      assert.deepEqual([refused.status, refused.body.error], [409, error], method);
+    }
+    assert.deepEqual(state.training_day_overrides, [had], error);
+  }
 });

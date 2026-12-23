@@ -66,7 +66,7 @@ function props(over: Record<string, unknown> = {}) {
   return {
     riders, loading: false, phone: false, seasonYear: 2026, activeSeasonNumber: 3, today, todayWeekday: "mon",
     condition: { a: { form: 60, fatigue: 30, risk: 0.01 }, b: { form: 58, fatigue: 74, risk: 0.2 }, c: { form: 66, fatigue: 34, risk: 0 } },
-    planFor: (id: string) => (id === "a" ? { focus: "sprint", intensity: "hard" } : null),
+    planFor: (id: string) => (id === "a" ? { focus: "sprint", intensity: "hard" } : id === "b" ? { focus: "cobbled_sectors", intensity: "hard" } : null),
     settledToday: null, settledGameDays: null, riderWeekPlans: {}, racingToday: { c: { race: "Ronde van Preview" } },
     forecast: null, programAssigned: {}, programCatalog: [], groups: [], fatigueDays70: { b: 2 },
     smartDefaultFocus: { a: "sprint", b: "cobbled_sectors" }, trainedToday: false, savingIds: new Set<string>(), pendingChoices: new Map(), bulkApplying: false,
@@ -429,4 +429,32 @@ test("#9173: navnecellen er stadig kun flag og navn, og vejen tilbage står i me
   const row = await rowA(ada({ session: "endurance" }));
   assert.equal(textOf(`<${partOf(row, "r5-name-cell", "</td>")}`), "Ada Pedersen");
   assert.doesNotMatch(row, /Tilbage til programmet/);
+});
+
+// Serveren regner `risk` af det faste valg og `risk_hard` af et hårdt pas ved samme træthed. Motoren regner risikoen af det, rytteren træner.
+test("#9173 F3: Høj skaderisiko følger det, rytteren træner i dag, på computer og telefon", async () => {
+  const RISK = /data-status="injuryRisk"/;
+  const tired = { a: { form: 60, fatigue: 84, risk: 0.08, risk_hard: 0.08 } };
+  const fixedEasy = { condition: { a: { ...tired.a, risk: 0 } }, planFor: () => ({ focus: "sprint", intensity: "easy" }) };
+  const hardWeek = { riderWeekPlans: { a: week9173({ session: "threshold", intensity: "hard" }) } };
+  for (const phone of [false, true]) {
+    const row = (choice: Record<string, unknown> | null, over: Record<string, unknown> = {}) => rowA(ada(choice, { phone, condition: tired, ...over }));
+    assert.doesNotMatch(await row({ session: "rest" }), RISK, "Hvile i dag fjerner risikoen, selv om det faste valg er Hård");
+    assert.doesNotMatch(await row({ session: null, effort: "easy" }), RISK, "Let i dag gør det samme");
+    assert.doesNotMatch(await row(null), RISK, "programmet er Mellem i dag");
+    assert.match(await row({ session: "threshold", effort: "hard" }, fixedEasy), RISK, "Hård i dag viser den, selv om det faste valg er Let");
+    assert.match(await row(null, { ...fixedEasy, ...hardWeek }), RISK, "det gør et hårdt program også");
+    assert.match(await row(null, { riderWeekPlans: {} }), RISK, "uden program er det faste valg dagens træning");
+    assert.doesNotMatch(await row({ session: "threshold", effort: "hard" }, { condition: { a: { form: 60, fatigue: 40, risk: 0, risk_hard: 0 } } }), RISK, "en frisk rytter");
+  }
+});
+
+test("#9173: assistenten foreslår kun restitution, når dagens valg er hårdt", async () => {
+  const rider = (choice: Record<string, unknown> | null) => rowA({
+    effortLevels: true, condition: { a: { form: 60, fatigue: 84, risk: 0.08, risk_hard: 0.08 } },
+    todayChoices: { enabled: true, choices: new Map(choice ? [["a", choice]] : []) },
+  });
+  assert.match(await rider(null), /data-verdict="suggests"/, "det faste valg er Hård");
+  assert.match(await rider({ session: "threshold", effort: "hard" }), /data-verdict="suggests"/);
+  for (const calm of [{ session: "rest" }, { session: null, effort: "easy" }]) assert.doesNotMatch(await rider(calm), /data-verdict="suggests"/);
 });

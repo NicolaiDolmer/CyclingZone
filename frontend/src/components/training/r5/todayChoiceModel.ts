@@ -6,7 +6,7 @@
 // og aldrig som hans faste valg, for det taber til programmet. Serveren holder rede på det, et tryk ikke
 // nævner. Situationerne: docs/audits/9173-i-dag-vinder-i-dag-dommer-scenarier.md.
 import {
-  effortOf, effortOfIntensity, effortOfLevel, INJURED, isRestSession, levelOfEffort, PENDING, PROGRAM_CHOICE, RECOVERY_CHOICE, SLOTS, STAGE,
+  effortOf, effortOfIntensity, effortOfLevel, INJURED, isRestSession, levelOfEffort, PENDING, PROGRAM_CHOICE, RECOVERY_CHOICE, showsInjuryRisk, SLOTS, STAGE,
   writeForEffort, writeForLevel, type Effort, type EffortLevel, type Field,
 } from "./todayR5Model.ts";
 import { rotationFieldSession, type RotationFields } from "./dayPickerModel.ts";
@@ -110,6 +110,20 @@ export function effortOfChoice(choice: TodayChoice | null): Effort | null {
   if (!choice) return null;
   if (isRestSession(choice.session)) return "rest";
   return effortOfLevel(choice.effort) ?? effortOf(choice.session);
+}
+
+type RiskNow = { risk?: number | null; risk_hard?: number | null };
+
+/** Skaderisikoen ved det, rytteren træner i dag. Kun hård træning har en (motorens regel, injuryRisk). */
+export function riskToday(cond: RiskNow, effort: Effort | null): number | null {
+  if (!showsInjuryRisk(effort)) return null;
+  const risk = cond.risk_hard ?? cond.risk;
+  return typeof risk === "number" ? risk : null;
+}
+
+/** Det, assistenten ser på: har rytteren et valg i dag, er risikoen dagens og ikke det faste valgs. */
+export function conditionToday<T extends RiskNow>(cond: T, choice: TodayChoice | null): T {
+  return choice ? { ...cond, risk: riskToday(cond, effortOfChoice(choice)) } : cond;
 }
 
 /** Dagens fem pas med valget: et løb, et ventende løb og en skade står altid, og et pas, grænsen tog, viser grænsens. */
