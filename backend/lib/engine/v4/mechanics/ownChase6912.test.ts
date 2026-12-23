@@ -329,10 +329,35 @@ test("#6912 delt udbrud: holdet jager kun de forreste, og det henter og betaler 
   }
 });
 
-test("#6912 delt udbrud: en egen rytter blandt de forreste slaar Jag fra, og er han sat af dem, gaelder ordren igen (ejer 5/10, #6187)", () => {
-  const paid = (breakers: string[]) => stretch({ split: 60, breakers, jag: ["A"] }).paid("A2");
-  assert.equal(paid(["A6", "F1", "G1", "H1"]), 0, "han koerer forrest");
-  assert.ok(paid(["E1", "F1", "A6", "H1"]) > 0, "han er sat af");
+// Feltet er 300 sekunder efter de forreste i de naeste tre: halvvejs er 150.
+test("#6912 delt udbrud: et hold paa Jag jager aldrig sin egen rytter, heller ikke naar han er lidt efter de forreste (ejer 5/10, #6187)", () => {
+  const paid = (breakers: string[], split: number) => stretch({ split, breakers, jag: ["A"] }).paid("A2");
+  assert.equal(paid(["A6", "F1", "G1", "H1"], 60), 0, "han koerer forrest");
+  for (const split of [4, 20, 60, 140]) assert.equal(paid(["E1", "F1", "A6", "H1"], split), 0, `${split} sekunder efter de forreste: jagten ville hente ham foerst`);
+  for (const split of [160, 290]) assert.ok(paid(["E1", "F1", "A6", "H1"], split) > 0, `${split} sekunder efter: han er sat af og naesten hentet, saa ordren gaelder igen`);
+});
+
+test("#6912 Jag: det samme gaelder en egen rytter, der koerer mellem udbruddet og favoritterne", () => {
+  const paid = (betweenGap: number) => stretch({ between: ["A5"], betweenGap, jag: ["A"] }).paid("A2");
+  for (const behind of [30, 140]) assert.equal(paid(behind), 0, `${behind} sekunder efter udbruddet`);
+  assert.ok(paid(280) > 0, "tyve sekunder foran favoritterne: han er sat af");
+});
+
+test("#6912 Jag: staar ordren stille for en egen rytter mellem udbruddet og favoritterne, siger filmen hvorfor", () => {
+  const lines = (o: Stretch6912Options & { jag?: string[] }) => stretch({ jag: ["A"], ...o }).events.filter((e) => e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.params.rider_ids, e.params.reason]);
+  assert.deepEqual(lines({ between: ["A5"], betweenGap: 30 }), [["A", ["A5"], "chase_order"]]);
+  assert.deepEqual(lines({ between: ["A5"], betweenGap: 280 }), [], "han er sat af, og holdet jager");
+  assert.deepEqual(lines({ between: ["B5"], betweenGap: 30 }), [], "det er en andens rytter");
+  assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, jag: [] }), [], "holdet har ingen ordre om Jag");
+});
+
+test("#6912 en egen rytter lige bag de forreste: holdet gaar heller ikke selv i gang og holder ikke afstanden, men et andet hold goer", () => {
+  const teams = (r: ReturnType<typeof stretch>) => [...new Set(r.field.filter((id) => r.paid(id) > 0).map((id) => id[0]))];
+  for (const [what, o] of Object.entries({ "selv i gang": { oneDay: true }, "holder afstanden": { gap: 900 } } as Record<string, Stretch6912Options>)) {
+    const [first] = teams(stretch(o)), [other] = teams(stretch({ ...o, split: 10, breakers: ["E1", "F1", `${first}6`, "H1"] }));
+    assert.ok(first && other, `${what}: ellers proever testen intet`);
+    assert.notEqual(other, first, what);
+  }
 });
 
 test("#6912 delt udbrud: jager et hold, faar ingen af delene mere plads, end feltet ellers giver", () => {

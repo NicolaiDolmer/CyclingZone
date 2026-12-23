@@ -9,8 +9,9 @@
 //        holdene paa Jag allerede jager mindst saa staerkt, som det selv ville: andres arbejde taeller med
 //        (ejer 22/12), og en ordre om Jag goer aldrig jagten svagere.
 // Hvor:  i favoritgruppen, fra feltet holder op med at give udbruddet plads, til den sidste stigning begynder.
-//        Dér afgoer klatrerne etapen. Saa laenge et hold jager, giver feltet ikke mere plads, og et ufarligt
-//        udbrud faar ikke mere end andre: ellers koerte hjaelperne forrest i et felt, der lod udbruddet koere.
+//        Dér afgoer klatrerne etapen. Kan et hold jage, faar et ufarligt udbrud ikke mere plads end andre, og
+//        koerer holdet foerst forrest, giver feltet slet ikke mere: ellers koerte hjaelperne forrest i et felt,
+//        der lod udbruddet koere. Aldrig mod en egen rytter foran, og filmen siger hvorfor (aheadGroups6912).
 // Fart:  efter behov. Fuld fart, naar forspringet er stort for de km, der er tilbage til stigningen, og
 //        roligere, jo taettere udbruddet er, men aldrig langsommere, end hjaelperne betaler for: et udbrud lige
 //        foran bliver hentet i stedet for at haenge. Der er ingen graense, hvor en ordre om Jag intet goer.
@@ -53,13 +54,9 @@ export type OwnChaseResult6912 = {
 
 type StanceOrder = { team_id: string; breakaway_stance: "chase" | "neutral" | "let_go"; own_stance_6912?: true };
 
-/**
- * Hvem der jager udbruddet. Et hold med en rytter i det jager det aldrig. Er han hentet eller sat af de
- * forreste, gaelder ordren igen (ejer 5/10, #6187).
- */
+/** Hvem der jager udbruddet. Et hold med en rytter foran jager det aldrig (se aheadGroups6912). */
 export function chasingTeams6912(input: {
   orders: readonly StanceOrder[];
-  /** Hold med en rytter i den gruppe, der jages. */
   ownAheadTeamIds: ReadonlySet<string>;
   /** Ét hold maa selv gaa i gang (se selfStart i HoldParts6912). "Lad gaa" er et nej. */
   selfStart: boolean;
@@ -82,7 +79,7 @@ type Crew6912 = { teamId: string; riderIds: string[]; pull: number };
 
 /** Holdene der vil jage dagens forreste udbrud, og loebet, som det er i stykket. */
 export type Chase6912 = {
-  /** Hold hvis manager har valgt Jag, og som ikke selv har en rytter i udbruddet. */
+  /** Hold hvis manager har valgt Jag, og som ikke selv har en rytter foran. */
   teamIds: ReadonlySet<string>;
   /**
    * Hold uden ordre, der maa tage jagten selv, stoerst chance for etapen foerst. Kun det foerste, der kan,
