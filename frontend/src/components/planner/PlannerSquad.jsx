@@ -20,7 +20,7 @@ import { riderSuitability } from "../../lib/suitability";
 import { statStyle } from "../../lib/statColor";
 import { Flag } from "../Flag";
 import RiderTypeBadge from "../rider/RiderTypeBadge";
-import { Section, SectionHeader, SectionStack, StarIcon, FlagIcon, AlertTriangleIcon, LockIcon, XIcon, ChevronRightIcon } from "../ui";
+import { Section, SectionHeader, SectionStack, StarIcon, FlagIcon, AlertTriangleIcon, LockIcon, XIcon, ChevronRightIcon, ChevronDownIcon } from "../ui";
 import { formatOrdinalShort, formatRaceDateLabel, riderFullName, dateToOrdinal, statusMeta } from "./plannerShared";
 import { squadSlots, riderPendingSuggestions, targetableRacesFor, paybackRiskRaceIds, locksImmediatelyRaceIds, riderSeasonLoad, splitPlannerSquads } from "./plannerSquadModel";
 
@@ -178,17 +178,24 @@ function PeakSlot({ rider, slot, races, todayOrd, months, paybackDays, busy, dis
           /planner ≥44×44px — en select under det er et for lille tap-mål).
           Desktop-rækkerne beholder deres tættere rytme (md:min-h-0). w-0: den
           længste valgmulighed må ikke gøre tabellen bredere end kortet. */}
-      <select
-        className={`min-h-[44px] w-0 min-w-0 flex-1 rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] text-cz-1 disabled:opacity-50 md:min-h-0 ${peak ? "border-cz-border" : "border-dashed border-cz-border text-cz-3"}`}
-        value={currentTargetId ?? ""}
-        disabled={selectDisabled}
-        aria-label={t("squad.pickRace", { name: riderFullName(rider) })}
-        title={lockedTitle ?? undefined}
-        onChange={onChange}
-      >
-        <option value="">{t("squad.noPeak")}</option>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
+      {/* En lukket <select> kan ikke bryde teksten, så den valgte linje tegnes under den (#8419). */}
+      <span className={`relative flex min-h-[44px] w-0 min-w-0 flex-1 items-center rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-cz-accent-t md:min-h-0 ${selectDisabled ? "opacity-50" : ""} ${peak ? "border-cz-border text-cz-1" : "border-dashed border-cz-border text-cz-3"}`}>
+        <span aria-hidden="true" className="min-w-0 flex-1 break-words leading-snug">
+          {options.find((o) => o.id === currentTargetId)?.label ?? t("squad.noPeak")}
+        </span>
+        <ChevronDownIcon size={14} aria-hidden="true" className="ms-2 shrink-0" />
+        <select
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+          value={currentTargetId ?? ""}
+          disabled={selectDisabled}
+          aria-label={t("squad.pickRace", { name: riderFullName(rider) })}
+          title={lockedTitle ?? undefined}
+          onChange={onChange}
+        >
+          <option value="">{t("squad.noPeak")}</option>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+      </span>
       {peak && !isSuggestion && (
         <button
           type="button"

@@ -801,7 +801,6 @@
   },
   "src/components/planner/PlannerSquad.jsx": {
     "TS2322": 2,
-    "TS2339": 21,
     "TS2741": 2
   },
   "src/components/planner/plannerRating.guard.test.js": {
@@ -814,12 +813,12 @@
   "src/components/planner/plannerSquadModel.js": {
     "TS18047": 2,
     "TS2322": 1,
-    "TS2339": 41,
+    "TS2339": 3,
     "TS2559": 1
   },
   "src/components/planner/plannerSquadModel.test.js": {
     "TS2322": 2,
-    "TS2339": 13,
+    "TS2339": 6,
     "TS2345": 2,
     "TS2353": 19,
     "TS2531": 3,
@@ -848,7 +847,7 @@
   },
   "src/components/race/RaceSelectionPanel.jsx": {
     "TS18047": 3,
-    "TS2322": 5,
+    "TS2322": 4,
     "TS2339": 4,
     "TS2345": 11,
     "TS2353": 1
@@ -1525,9 +1524,7 @@
     "TS2531": 2
   },
   "src/lib/raceSelectionLogic.test.js": {
-    "TS18047": 15,
-    "TS2353": 1,
-    "TS2531": 5
+    "TS2353": 1
   },
   "src/lib/raceStageClassifications.test.js": {
     "TS2345": 21
@@ -2146,9 +2143,6 @@
   "src/pages/PatchNotesPage.jsx": {
     "TS2345": 1,
     "TS2741": 1
-  },
-  "src/pages/PlanningHubPage.jsx": {
-    "TS2345": 1
   },
   "src/pages/PrivacyPolicyPage.jsx": {
     "TS2339": 8
