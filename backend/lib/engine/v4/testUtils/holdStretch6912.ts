@@ -50,9 +50,11 @@ export type Stretch6912Options = {
   follower?: string;
   oneDay?: boolean;
   parts?: Partial<HoldParts6912>;
+  /** Kontakten er slukket: motoren faar ingen af reglerne. */
+  off?: boolean;
 };
 
-export function stretch6912({ gap = 300, from = 60, climb = false, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, betweenAttacks = false, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, automatic = [], chasing = [], follower, oneDay = false, parts = {} }: Stretch6912Options = {}) {
+export function stretch6912({ gap = 300, from = 60, climb = false, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, betweenAttacks = false, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, automatic = [], chasing = [], follower, oneDay = false, parts = {}, off = false }: Stretch6912Options = {}) {
   const groups = [
     { id: "breakaway-0", kind: "breakaway", origin: "breakaway", rider_ids: split === undefined ? breakers : breakers.slice(0, 2), gap_seconds: 0, cohesion: 1 },
     ...(split === undefined ? [] : [{ id: "breakaway-9", kind: "breakaway", origin: "breakaway", rider_ids: breakers.slice(2), gap_seconds: split, cohesion: 1 }]),
@@ -79,7 +81,7 @@ export function stretch6912({ gap = 300, from = 60, climb = false, breakers = BR
   const gcContext = oneDay ? { status: "one_day" } : { status: "standings", stage_number: 6, leader_id: standings[0].rider_id, standings, threat_model: "s5", stages_remaining: 3 };
   const on = breakawayHold6912For({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route, gc_context: gcContext } as unknown as StageInput).breakawayHold6912!;
   const ctx = { ...makeHookCtx({ segment: route.segments[1], segmentIndex: 1, route, entrants, tuning: RACE_V4_TUNING, orders }), rulesRevision: "orders_gc_v1", ordersGcV3: true, s5ProfilesV1: true, s5ProfilesV2: true, s5ProfilesV3: true,
-    breakawayHold6912: { ...on, ...parts }, gcContext, sharedGroupTime: { entryGroups: groups, timeModelGeneration: 3 } } as unknown as Parameters<typeof breakawayHook>[1];
+    ...(off ? {} : { breakawayHold6912: { ...on, ...parts } }), gcContext, sharedGroupTime: { entryGroups: groups, timeModelGeneration: 3 } } as unknown as Parameters<typeof breakawayHook>[1];
   const front_chases = Object.fromEntries(chasing.map((team) => [team, { group_id: "breakaway-0", from_km: from - 10, gap_before: gap, last_km: from, last_gap: gap, front_km: {} }]));
   const hook: typeof breakawayHook = follower ? (state, c) => chaseWithFollower8828(breakawayHook, state, c, follower) : breakawayHook;
   const result = hook({ km: from, groups, riders, virtual_gc: {}, ...(chasing.length > 0 ? { breakaway_hold_6912: { span: null, tired_team_ids: [], front_chases } } : {}) } as unknown as EngineState, ctx);

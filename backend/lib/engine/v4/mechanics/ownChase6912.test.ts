@@ -454,6 +454,22 @@ test("#6912 Jag: er udbruddet koert forbi af favoritterne, siger filmen ikke, at
   assert.deepEqual(lines({ gap: -60, between: ["A5"], betweenGap: -200, betweenAttacks: true }).map((e) => e.params.rider_ids), [["A5"]]);
 });
 
+test("#6912 Jag: er gruppen med holdets egen rytter koert forbi af favoritterne, siger filmen ikke, at han er foran, heller ikke naar andre udbrydere er det", () => {
+  // Et senere angreb er forrest, saa ingen hold koerer forrest. Udbruddet er delt, A6 er i den bageste del, og holdets hjaelpere er bag den.
+  const lines = (o: Stretch6912Options) => stretch({ gap: 60, split: 90, breakers: ["F1", "G1", "A6", "H1"], between: ["C5"], betweenGap: -20, betweenAttacks: true, late: ["A2", "A3", "A4", "A5", "C2", "C3", "C4"], lateGap: 400, jag: ["A"], ...o })
+    .events.filter((e) => e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.params.group_id, e.params.rider_ids]);
+  assert.deepEqual(lines({ split: 40 }), [["A", "breakaway-9", ["A6"]]], "ellers proever testen intet: her er han stadig foran favoritterne");
+  assert.deepEqual(lines({}), []);
+  // Har holdet ogsaa en rytter i den forreste del, er han foran, og linjen naevner ham.
+  assert.deepEqual(lines({ breakers: ["A7", "G1", "A6", "H1"], late: ["A1", "A2", "A3", "A4", "A5"] }), [["A", "breakaway-0", ["A7"]]]);
+  // Det samme gaelder et senere angreb, som favoritterne er koert forbi.
+  const attack = (betweenGap: number) => lines({ gap: -60, split: undefined, breakers: undefined, between: ["A5"], betweenGap, late: ["A2", "A3", "A4", "C2", "C3", "C4"] });
+  assert.deepEqual(attack(-80), [["A", "between-0", ["A5"]]], "ellers proever testen intet: her er han stadig foran favoritterne");
+  assert.deepEqual(attack(-20), []);
+  // Med kontakten slukket er linjen som i dag.
+  assert.deepEqual(lines({ off: true }), [["A", "breakaway-9", ["A6"]]]);
+});
+
 test("#6912 Jag: er udbruddet koert forbi af favoritterne, jager holdet det ikke, og det mister heller ikke sin plads", () => {
   const ceiling = s5V3RealisticLeadCeilingSeconds("mountain", true);
   const o: Stretch6912Options = { from: 30, gap: -60, late: ["C", "D"].flatMap((t) => [1, 2, 3, 4, 5].map((n) => `${t}${n}`)), lateGap: ceiling + 20 };

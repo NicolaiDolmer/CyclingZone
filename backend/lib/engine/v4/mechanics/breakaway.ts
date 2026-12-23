@@ -2187,10 +2187,10 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   // Han er ogsaa foran i et senere angreb, der ligger foran dagens udbrud; saa koerer ingen hold forrest (break6912 er null).
   const day6912 = rules6912 ? dayBreakaway6912(state.groups) : null;
   const ahead6912 = day6912 ? aheadGroups6912(day6912, state.groups, dayFavourites()) : [];
+  const favourites = rules6912 ? favouriteGroup6912(state.groups, dayFavourites()) : null; // gruppen, favoritterne er i
   const ownAhead6912 = new Set(ahead6912.flatMap((g) => [...racingTeamIdsIn(g, state.riders, ctx.entrants)]));
   if (rules6912?.ownChase && ahead6912.length > 0) {
     const footIndex = finalClimbStartIndex(ctx.route.segments), footKm = footIndex >= 0 ? ctx.route.segments[footIndex].from_km : ctx.route.distance_km;
-    const favourites = favouriteGroup6912(state.groups, dayFavourites());
     const { stoppedTeamIds, ...chasers } = chasingTeams6912({ orders: teamOrders, ownAheadTeamIds: ownAhead6912, selfStart: normalizedGc?.status === "one_day" || rules6912.selfStart === "all", interestByTeam: () => stageInterest6912(favourites?.rider_ids ?? []) });
     if (break6912) chase6912 = {
       ...chasers,
@@ -2281,12 +2281,14 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     // #7160 valg A2: P2's snor gaelder ikke paa bjerg, naar udbruddet er ufarligt for hvert klassementshold i jagtgruppen.
     const p2Interest = p2Lead && !s5V3P2OffForHarmlessBreak({ harmlessGcTeams: mountainLetGo, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, gcContext: normalizedGc }) ? realisticLeadInterest({ chaseGroup, breakaway, chasePlan, fieldRiderIds, excludedTeamIds: idle6912 ?? ownAheadTeamIds ?? racingTeamIdsIn(breakaway, state.riders, ctx.entrants), ctx, finaleWeightScale: p1FinaleWeightScale, ...(mountainLetGo ? { teamInterestScale: mountainLetGo } : {}) }) : null;
     // #6187: en jagt-ordre der ikke koeres, fordi holdet har egen mand foran.
-    // #6912 (KUN kontakten): er dagens udbrud koert forbi af favoritterne, er ingen i det foran.
-    if (ownAheadTeamIds && !(day6912 && ahead6912.length === 0 && breakaway.origin === "breakaway")) {
+    // #6912 (KUN kontakten): er gruppen koert forbi af favoritterne, er ingen i den foran.
+    const passed6912 = favourites !== null && breakaway.gap_seconds > favourites.gap_seconds;
+    if (ownAheadTeamIds) {
       for (const order of parsedOrders) {
         if (order.breakaway_stance !== "chase" || !ownAheadTeamIds.has(order.team_id)) continue;
         if (teamRacingRiderIds(chaseGroup, order.team_id, state.riders, ctx.entrants).length === 0) continue;
-        announceOrder(order.team_id, stopped6912.get(order.team_id) ?? breakaway);
+        const group = stopped6912.get(order.team_id) ?? (passed6912 ? null : breakaway);
+        if (group) announceOrder(order.team_id, group);
       }
     }
 
