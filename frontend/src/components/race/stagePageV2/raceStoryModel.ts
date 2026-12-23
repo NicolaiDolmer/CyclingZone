@@ -1033,7 +1033,8 @@ export function pickGroups<T extends { groupId: string; gapS: number; size: numb
     shown.push(g);
     added += 1;
   }
-  shown.sort((a, b) => a.gapS - b.gapS || a.groupId.localeCompare(b.groupId));
+  // Koerer to grupper lige op, staar den, der foerer, oeverst.
+  shown.sort((a, b) => Number(b.front) - Number(a.front) || a.gapS - b.gapS || a.groupId.localeCompare(b.groupId));
   const left = sorted.filter((g) => !shown.includes(g));
   const rest = left.length
     ? { groups: left.length, riders: left.reduce((s, g) => s + (g.size ?? 0), 0), minGap: left[0].gapS, maxGap: left[left.length - 1].gapS }

@@ -9,10 +9,14 @@
 //     fronten selv passerer (en top, et udbrud der bliver til, mål), har frontens tid.
 //   - En samlet linje fortæller kun de hændelser, der er sket. Ligger de langt fra hinanden i
 //     tid, bliver de til flere linjer. Grupper med dine ryttere står for sig, én linje pr. årsag;
-//     de øvrige samles og forklares kun, når loggen har den samme årsag til dem alle.
+//     de øvrige samles.
+//   - Kun en gruppe med dine ryttere bliver forklaret. Andres ordrer er private, og en forklaring, der
+//     mangler, må heller ikke røbe dem: om den mangler, afgøres kun af dine egne ordrer.
+//   - Ingen bliver sat af en gruppe, der endnu ikke har hentet ham (v6OwnTimeStory).
 // Udvalget af linjer (højst otte) og ordene er de samme som før.
+import type { TimelineEvent } from "../../../lib/stageSplitTimes.ts";
 import type { AttackStoryLine } from "../AttackStory8045.tsx";
-import type { RaceStory, ReplayGroup, StoryLine, StoryNarrative } from "../stagePageV2/raceStoryModel.ts";
+import { groupMembersAt, groupOfRider, type GroupSpan, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrative } from "../stagePageV2/raceStoryModel.ts";
 import type { V6ClockEvent, V6FilmClock } from "./v6FilmClock.ts";
 import type { V6FilmLine, V6SplitLine } from "./v6RaceFilmModel.ts";
 
@@ -22,6 +26,12 @@ type ReportLine = V6FilmLine | V6SplitLine | AttackStoryLine;
 const REASONS = ["climb_deficit", "wprime_depleted", "mixed", "grupetto", "cobbles_sector"] as const;
 export type SplitReason = (typeof REASONS)[number];
 
+/** Dine egne ordrer på etapen (effectiveEffortByRider). null = ikke hentet. */
+export interface V6OwnOrders {
+  get(riderId: string): unknown;
+  taskAt?(events: readonly TimelineEvent[], riderId: string, km: number): string | null;
+}
+
 export type V6OwnTimeLine<T = ReportLine> = T & {
   /** Løbstiden, hvor hændelsen kendes; null = loggen kender den ikke, så linjen følger kilometeren. */
   known: number | null;
@@ -29,8 +39,8 @@ export type V6OwnTimeLine<T = ReportLine> = T & {
   reason: SplitReason | null;
   /** Linjen handler om én rytter, der tabte tid til sin gruppe. Så nævner sætningen ham i stedet for "en gruppe". */
   alone: boolean;
-  /** En rytter i gruppen, hændelsen handler om (den seneste, når linjen samler flere). */
-  riderId: string | null;
+  /** Rytterne i hændelsen (den seneste, når linjen samler flere). Et tryk på linjen finder deres gruppe. */
+  latest: string[];
 };
 
 export interface V6OwnTimeReport {
@@ -38,7 +48,7 @@ export interface V6OwnTimeReport {
   at(km: number, time: number): V6OwnTimeLine[];
   /** Er der mere at fortælle senere? */
   more(km: number, time: number): boolean;
-  /** Hvor filmen står, når linjen lige er sket: frontens samtidige sted og løbstiden. */
+  /** Hvor filmen står, når linjen lige er sket: frontens samtidige sted og løbstiden. Vinderens linje viser løbet i mål. */
   film(line: V6OwnTimeLine): { km: number; known_time: number | null };
   /** Udbruddet og indhentningerne, dér hvor filmen skal stå for at vise dem. */
   chapters: Array<Pick<StoryLine, "kind" | "km">>;
@@ -51,7 +61,9 @@ interface Entry { id: string; order: number; base: ReportLine; parts: Part[] }
 /** Loggens tider er afrundet til hundrededele. */
 const TIME_EPS = 0.006;
 const KM_EPS = 1e-6;
-/** Er loggens egen tid mere end dette før fronten kan være på stedet, modsiger loggen sig selv. */
+/** Loggens steder er afrundet til ti meter. */
+const SAME_PLACE_KM = 0.006;
+/** Er loggens egen tid mere end dette før fronten er på stedet, modsiger loggen sig selv (som i clock.isPossible). */
 const IMPOSSIBLE_S = 5;
 /** Er gruppen længere væk end dette fra hændelsens sted, passer loggens tid og sted ikke sammen. */
 const MARK_KM = 1;
@@ -66,26 +78,83 @@ const placeOf = (line: ReportLine) => line.kmTo ?? line.km;
 const ridersOf = (line: ReportLine): string[] => ("riderIds" in line ? line.riderIds : line.rider_ids);
 
 /**
- * Et ryk fremad står i loggen som et split med negativt hul. Den, der kører fra sin gruppe, bliver ikke
- * sat, så rykket tæller ikke med i "En gruppe bliver sat". Angrebet har sin egen linje.
+ * Loggens rækkefølge er facit, men stedet for et split er et skøn. Det kan ligge før det sted, hvor rytterens
+ * egen gruppe bliver hentet af den, han bliver sat fra. Så kører han i sin egen gruppe, til den er hentet, og
+ * er derefter i den gruppe, loggen satte ham i. Hvornår han blev sat, ved ingen, så splittet nævner ham ikke.
  */
-export function v6OwnTimeStory(story: RaceStory): RaceStory {
-  return { ...story, moments: story.moments.filter((m) => m.key !== "story.split" || !((num(m.data.gap_seconds) ?? 0) < 0)) };
+function untilCaught(story: RaceStory): RaceStory {
+  const spans = story.group_spans ?? [], finish = (story.distance_km ?? 0) - SAME_PLACE_KM;
+  const alive = (id: string | null, km: number) =>
+    spans.findLast((s) => s.group_id === id && s.from_km <= km + KM_EPS && (s.to_km == null || s.to_km >= km - KM_EPS));
+  /** Hvor gruppen går op i den anden, også gennem andre grupper, og navnene undervejs. null = ikke på vejen. */
+  const reaches = (id: string, other: string, km: number) => {
+    const names = new Set<string>();
+    for (let span = alive(id, km); span?.to_km != null && span.into_group_id && span.to_km < finish && !names.has(span.group_id);) {
+      names.add(span.group_id);
+      if (span.into_group_id === other) return { to: span.to_km, names };
+      span = alive(span.into_group_id, span.to_km);
+    }
+    return null;
+  };
+  const isSplit = (m: RaceStory["moments"][number]) => m.key === "story.split" && Array.isArray(m.data.rider_ids) && typeof m.data.source_group_id === "string";
+  const held = new Map<string, Array<{ from: number; to: number; names: Set<string> }>>();
+  const isHeld = (rider: string, km: number, source: unknown) =>
+    held.get(rider)?.some((h) => km >= h.from - KM_EPS && km < h.to - KM_EPS && !h.names.has(String(source))) ?? false;
+  for (const m of story.moments.filter(isSplit)) {
+    if (!spans.some((s) => s.into_group_id && s.to_km != null && s.from_km < m.km && s.to_km > m.km + SAME_PLACE_KM && s.to_km < finish)) continue;
+    const before = groupMembersAt(story, m.km - KM_EPS), source = m.data.source_group_id as string;
+    for (const rider of m.data.rider_ids as string[]) {
+      const group = groupOfRider(before, rider);
+      const caught = group && group !== source && !isHeld(rider, m.km, source) ? reaches(group, source, m.km) : null;
+      if (caught) held.set(rider, [...(held.get(rider) ?? []), { from: m.km, ...caught }]);
+    }
+  }
+  if (!held.size) return story;
+  const joins = new Map<GroupSpan, Map<number, string[]>>();
+  for (const [rider, times] of held) for (const { to } of times) {
+    const span = alive(groupOfRider(groupMembersAt(story, to + KM_EPS), rider), to + KM_EPS);
+    if (!span) continue;
+    const at = joins.get(span) ?? joins.set(span, new Map()).get(span)!;
+    at.set(to, [...(at.get(to) ?? []), rider]);
+  }
+  return {
+    ...story,
+    group_spans: spans.map((s) => ({
+      ...s, rider_ids: s.rider_ids?.filter((id) => !isHeld(id, s.from_km, s.source_group_id)),
+      late_joins: [...(s.late_joins ?? []).map((j) => ({ ...j, rider_ids: j.rider_ids.filter((id) => !isHeld(id, j.km, s.source_group_id)) })),
+        ...[...(joins.get(s) ?? [])].map(([km, rider_ids]) => ({ km, rider_ids }))],
+    })),
+    moments: story.moments.flatMap((m) => {
+      if (!isSplit(m)) return [m];
+      const all = m.data.rider_ids as string[], rider_ids = all.filter((id) => !isHeld(id, m.km, m.data.source_group_id));
+      return rider_ids.length === all.length ? [m] : rider_ids.length ? [{ ...m, data: { ...m.data, rider_ids } }] : [];
+    }),
+  };
 }
 
-/** Hvert split, hvor gruppen tabte tid, slået op på gruppe og sted, med årsagen (null = filmen har ikke ord for den). */
-function documentedSplits(events: readonly V6ClockEvent[]): Map<string, SplitReason | null> {
-  const out = new Map<string, SplitReason | null>();
+/**
+ * Løbshistorien, som filmen på gruppens eget tidspunkt læser den. Et ryk fremad står i loggen som et split med
+ * negativt hul. Den, der kører fra sin gruppe, bliver ikke sat, så rykket tæller ikke med i "En gruppe bliver
+ * sat". Angrebet har sin egen linje.
+ */
+export function v6OwnTimeStory(story: RaceStory): RaceStory {
+  const told = untilCaught(story);
+  return { ...told, moments: told.moments.filter((m) => m.key !== "story.split" || !((num(m.data.gap_seconds) ?? 0) < 0)) };
+}
+
+/** Hvert split, hvor gruppen tabte tid, slået op på gruppe og sted: årsagen (null = filmen har ikke ord for den), stykkets slutning og antallet i loggens gruppe. */
+function documentedSplits(events: readonly V6ClockEvent[]): Map<string, { reason: SplitReason | null; toKm: number; size: number }> {
+  const out = new Map<string, { reason: SplitReason | null; toKm: number; size: number }>();
   for (const e of events) {
     const p = e.params ?? {};
     const km = num(p.exact_km) ?? num(e.km);
     if (e.type !== "peloton_splits" || km == null || !((num(p.gap_seconds) ?? 0) > 0)) continue;
-    out.set(`${String(p.group_id)}|${round2(km)}`, REASONS.find((r) => r === p.cause) ?? null);
+    out.set(`${String(p.group_id)}|${round2(km)}`, { reason: REASONS.find((r) => r === p.cause) ?? null, toKm: num(e.km) ?? km, size: Array.isArray(p.rider_ids) ? p.rider_ids.length : 0 });
   }
   return out;
 }
 
-export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock, events: readonly V6ClockEvent[] | null | undefined, distanceKm: number): V6OwnTimeReport {
+export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock, events: readonly V6ClockEvent[] | null | undefined, distanceKm: number, ownOrders: V6OwnOrders | null = null): V6OwnTimeReport {
   const splits = documentedSplits(events ?? []);
   const nobody = { nameOf: () => null, rankOf: () => null, finishers: [] };
   const riderLed = (riderId: string | undefined, time: number) => riderId != null
@@ -101,19 +170,24 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     return line.log?.time ?? null;
   };
   const splitKey = (line: StoryLine, km: number) => `${line.log?.groupId}|${round2(km)}`;
+  /** Havde rytteren din ordre om at køre i grupetto på det stykke, hvor gruppen blev sat? */
+  const inGrupetto = (riderId: string, toKm: number) =>
+    (ownOrders?.taskAt?.((events ?? []) as readonly TimelineEvent[], riderId, toKm) ?? ownOrders?.get(riderId)) === "grupetto";
   const reasonOf = (line: ReportLine, km: number): SplitReason | null => {
-    if (line.kind !== "split" && line.kind !== "dropped") return null;
-    const reason = splits.get(splitKey(line, km)) ?? null;
+    if ((line.kind !== "split" && line.kind !== "dropped") || !line.mineIds.length) return null;
+    const split = splits.get(splitKey(line, km));
     // En blandet årsag er gruppens. Hvilken del der gjaldt en enkelt rytter, siger loggen ikke.
-    if (reason === "mixed" && line.riderIds.length < 2) return null;
-    // Ordren om at køre i grupetto er holdets egen. Andres må ikke kunne læses i referatet.
-    return reason === "grupetto" && line.mineIds.length < line.riderIds.length ? null : reason;
+    if (!split?.reason || (split.reason === "mixed" && line.riderIds.length < 2)) return null;
+    if (line.mineIds.length === split.size) return split.reason;
+    // Er andre hold med, står der aldrig en årsag, når din egen rytter havde ordre om grupetto: deres ordrer er private.
+    const silent = !ownOrders || split.reason === "grupetto" || line.mineIds.some((id) => inGrupetto(id, split.toKm));
+    return silent ? null : split.reason;
   };
   const partOf = (line: ReportLine): Part => {
     const km = placeOf(line);
     const passes = clock.timeAt(km);
     const own = ownTime(line, passes);
-    const known = own != null && own >= passes - IMPOSSIBLE_S ? own : null;
+    const known = own != null && own >= passes - IMPOSSIBLE_S && clock.isPossible(km, own) ? own : null;
     const front = FRONT_KINDS.has(line.kind) || (line.kind === "survived" && km >= distanceKm - 0.01)
       || (line.kind === "incident" && riderLed(line.riderIds[0], passes));
     return { line, km, known, time: known ?? (front && own == null ? passes : null), reason: reasonOf(line, km),
@@ -142,7 +216,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
   /** Linjen med de hændelser, der er sket. Sted og tid er den senestes. */
   const told = ({ id, base, parts }: Entry, known: Part[]): V6OwnTimeLine => {
     const latest = known[known.length - 1];
-    const seen = { id, time: latest.time, known: latest.known, riderId: ridersOf(latest.line)[0] ?? null, alone: known.length === 1 && latest.alone,
+    const seen = { id, time: latest.time, known: latest.known, latest: ridersOf(latest.line), alone: known.length === 1 && latest.alone,
       reason: known.every((p) => p.reason === latest.reason) ? latest.reason : null };
     if (!("parts" in base) || !base.parts?.length) return { ...base, ...seen };
     const of = known.map((p) => p.line as StoryLine);
@@ -170,7 +244,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
   return {
     at,
     more: (km, time) => entries.some((entry) => entry.parts.some((p) => !happened(p, km, time))),
-    film: (line) => film({ km: placeOf(line), known: line.known }),
+    film: (line) => (line.kind === "finish" ? { km: distanceKm, known_time: null } : film({ km: placeOf(line), known: line.known })),
     chapters: entries.filter(({ base }) => base.kind === "formed" || base.kind === "caught").sort((a, b) => a.parts[0].at - b.parts[0].at)
       .map(({ base, parts }) => ({ kind: base.kind as StoryLine["kind"], km: film(parts[0]).km })),
   };
@@ -178,8 +252,11 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
 
 function groupOf(line: V6OwnTimeLine, groups: readonly ReplayGroup[]): ReplayGroup | undefined {
   if (line.kind === "gap") return groups.find((g) => g.groupId === line.log?.groupId);
-  if (line.riderId == null) return line.kind === "splitTime" ? groups.find((g) => g.front) : undefined;
-  return groups.find((g) => g.riderIds.includes(line.riderId as string)) ?? groups.find((g) => g.includesRest);
+  if (!line.latest.length) return line.kind === "splitTime" ? groups.find((g) => g.front) : undefined;
+  // Hentes flere på én gang, kan de køre videre i hver sin gruppe. Den, der ikke er nævnt i en gruppe, er i resten.
+  const named = new Set(groups.flatMap((g) => g.riderIds));
+  const inside = (g: ReplayGroup) => line.latest.filter((id) => g.riderIds.includes(id) || (g.includesRest && !named.has(id))).length;
+  return groups.reduce<ReplayGroup | undefined>((most, g) => (inside(g) > (most ? inside(most) : 0) ? g : most), undefined);
 }
 
 /**

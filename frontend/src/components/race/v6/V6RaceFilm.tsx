@@ -20,7 +20,7 @@ import type { TeamOrdersContext } from "../../stageOrders/stageOrdersRecap.ts";
 import { PlayIcon, prefersReducedMotion } from "../stagePageV2/FinaleView.tsx";
 import {
   asStory, castFrom, curateMoments, formatClock, frameAt, isTimeTrialStory, lineReplayKm, namesList, pickGroups, replayGroupsAt,
-  wholeStageFrames, type StoryLine, type StoryNarrativeContext,
+  wholeStageFrames, type ReplayGroup, type StoryLine, type StoryNarrativeContext,
 } from "../stagePageV2/raceStoryModel.ts";
 import { useMeasuredWidth } from "../stagePageV2/StageProfileV2.tsx";
 import { elevationAt, elevationSeries, profileScale, sortedClimbs, type DnfRowInput, type ResultRow, type RoleOverride, type RoleRider, type StageProfile } from "../stagePageV2/stagePageV2Model.ts";
@@ -195,7 +195,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const story = useMemo(() => attackCheckpoints(originalStory, groupFrames), [originalStory, groupFrames]);
   // #6350: filmens ur og meldingerne på det tidspunkt, gruppen selv er fremme. null, når kontakten er
   // slukket, eller løbsloggen ikke har præcise tider: så følger alt frontens kilometer som før.
-  const clock = useMemo(() => (ownTimeOn && !timeTrial ? v6FilmClock(story, narrative.events as V6ClockEvent[] | null) : null), [ownTimeOn, timeTrial, story, narrative]);
+  const clock = useMemo(() => (ownTimeOn && !timeTrial ? v6FilmClock(v6OwnTimeStory(story), narrative.events as V6ClockEvent[] | null) : null), [ownTimeOn, timeTrial, story, narrative]);
   const highlights = useMemo(() => {
     if (timeTrial) return [];
     const source = attackStoryOn ? attackReportSource(story, attackStory, narrative.events) : story;
@@ -235,7 +235,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     const withSplits = v6WithSplitLines(baseLines, splitLines);
     return attackStoryOn ? reportLinesWithAttackStory(withSplits, attackStory) : withSplits;
   }, [attackStoryOn, storyLines, highlights, attackStory, attackLines, splitLines]);
-  const report = useMemo(() => (clock ? v6OwnTimeReport(lines, clock, narrative.events as V6ClockEvent[] | null, D) : null), [clock, lines, narrative, D]);
+  const report = useMemo(() => (clock ? v6OwnTimeReport(lines, clock, narrative.events as V6ClockEvent[] | null, D, narrative.effortByRider) : null), [clock, lines, narrative, D]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: report?.chapters ?? highlights }), [D, climbs, profile, report, highlights]);
   const filmBelowFinish = useRef(false);
   useEffect(() => {
@@ -305,6 +305,14 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const { shown, rest } = pickGroups(groups, 2, marked);
   const filmTime = clock && time != null ? (time === Infinity ? clock.timeAt(D) : time) : frameAt(frames, km)?.leader_time_s;
   const kmText = formatNumber(Math.round(km * 10) / 10, { maximumFractionDigits: 1 });
+  const positionText = story.precise_times && filmTime != null
+    ? t("stagePageV2.story.replay.positionTime", { km: kmText, time: formatClock(filmTime) })
+    : t("stagePageV2.story.kmAt", { km: kmText });
+  const groupName = (g: ReplayGroup) => (g.peloton
+    ? t("stagePageV2.story.group.peloton")
+    : namesList(g.riderIds, cast, 2, g.size) || t("stagePageV2.story.group.riders", { count: g.size ?? 0 }));
+  const groupGap = (g: ReplayGroup) => (g.front ? t("stagePageV2.story.group.leads") : `+${formatClock(g.gapS)}`);
+  const markedGroup = groups.find((g) => g.groupId === marked);
   const filmTitle = t("raceFilm:title");
   const reportTitle = t("raceFilm:report.title");
 
@@ -340,11 +348,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                 aria-valuetext={chapter ? `${t("stagePageV2.story.kmAt", { km: kmText })} · ${chapterLabel(chapter)}` : t("stagePageV2.story.kmAt", { km: kmText })}
                 className="h-11 min-w-[140px] flex-1 accent-cz-accent"
               />
-              <span className="flex-none font-data text-xs font-semibold tabular-nums text-cz-1">
-                {story.precise_times && filmTime != null
-                  ? t("stagePageV2.story.replay.positionTime", { km: kmText, time: formatClock(filmTime) })
-                  : t("stagePageV2.story.kmAt", { km: kmText })}
-              </span>
+              <span className="flex-none font-data text-xs font-semibold tabular-nums text-cz-1">{positionText}</span>
               {chapter && <span aria-live="polite" className="flex-none text-sm text-cz-2">{chapterLabel(chapter)}</span>}
             </div>
           </div>
@@ -366,22 +370,24 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               })}
             </div>
           )}
+          {/* #6350: det samme svar på et tryk, som man ellers ser: hvor filmen står, og hvor gruppen er. */}
+          {report && (
+            <p role="status" className="sr-only">
+              {selected && [positionText, markedGroup && `${groupName(markedGroup)} ${groupGap(markedGroup)}`].filter(Boolean).join(". ")}
+            </p>
+          )}
           {shown.length > 0 && (
             <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2">
               {shown.map((g) => (
-                <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5${g.groupId === marked ? " bg-cz-subtle" : ""}`}>
+                <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5${g.groupId === marked ? " -mx-2 rounded-cz bg-cz-subtle px-2 outline-solid outline-[1.5px] -outline-offset-1 outline-cz-1" : ""}`}>
                   <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-semibold text-cz-1">
-                      {g.peloton ? t("stagePageV2.story.group.peloton") : namesList(g.riderIds, cast, 2, g.size) || t("stagePageV2.story.group.riders", { count: g.size ?? 0 })}
-                    </span>
+                    <span className="truncate text-sm font-semibold text-cz-1">{groupName(g)}</span>
                     <span className="truncate text-2xs text-cz-2">
                       {g.mine.length ? `${t("stagePageV2.story.you")}: ${namesList(g.mine, cast, 2)}` : g.size ? t("stagePageV2.story.group.riders", { count: g.size }) : ""}
                     </span>
                   </span>
-                  <span className="flex-none font-data text-sm font-semibold tabular-nums text-cz-1">
-                    {g.front ? t("stagePageV2.story.group.leads") : `+${formatClock(g.gapS)}`}
-                  </span>
+                  <span className="flex-none font-data text-sm font-semibold tabular-nums text-cz-1">{groupGap(g)}</span>
                 </li>
               ))}
               {rest && (
@@ -460,7 +466,9 @@ function FilmRoute({ profile, km, groups, marked }: { profile: StageProfile; km:
               <g key={g.groupId}>
                 <circle cx={x} cy={y} r={g.front ? 6 : 4.5} fill={g.front ? "rgb(var(--accent))" : "var(--text-1)"} stroke={g.front ? "var(--text-1)" : "var(--bg-card)"} strokeWidth={g.front ? 1 : 1.5} />
                 {g.mine.length > 0 && <circle cx={x} cy={y} r={10} fill="none" stroke="var(--text-1)" strokeWidth={2} />}
-                {g.groupId === marked && <circle data-film-marked cx={x} cy={y} r={g.mine.length > 0 ? 13 : 10} fill="none" stroke="rgb(var(--accent))" strokeWidth={2.5} />}
+                {/* Guld alene kan næsten ikke ses på det lyse tema, så ringen har en mørk kant. */}
+                {g.groupId === marked && <circle cx={x} cy={y} r={g.mine.length > 0 ? 14 : 10} fill="none" stroke="var(--text-1)" strokeWidth={5} />}
+                {g.groupId === marked && <circle data-film-marked cx={x} cy={y} r={g.mine.length > 0 ? 14 : 10} fill="none" stroke="rgb(var(--accent))" strokeWidth={2.5} />}
               </g>
             );
           })}

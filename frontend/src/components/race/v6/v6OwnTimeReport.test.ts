@@ -3,22 +3,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { attackStory8045, attackStoryLines8045 } from "../../../../../backend/lib/raceAttackStory8045.js";
 import { buildRaceStory } from "../../../../../backend/lib/raceStory.js";
+import { effectiveEffortByRider } from "../../../lib/stageSplitTimes.ts";
 import { FILM_7861_TIMELINE } from "../../../preview/raceFilm7861PreviewMock.ts";
 import type { AttackStoryLine } from "../AttackStory8045.tsx";
 import { asStory, curateMoments, formatClock, type Cast, type RaceStory, type StoryLine } from "../stagePageV2/raceStoryModel.ts";
 import { v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts";
 import { v6ClimbAttackLines, v6ReportLines, v6SplitLines, v6WithSplitLines } from "./v6RaceFilmModel.ts";
-import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts";
+import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnOrders, type V6OwnTimeLine } from "./v6OwnTimeReport.ts";
 
 const cast = (mine: string[] = []): Cast => ({ nameOf: (id) => id, mine: new Set(mine), rankOf: () => null, finishers: [{ riderId: "b1", rank: 1, gap: null }] });
 
-function reportOf(events: V6ClockEvent[], mine: string[] = [], { splits = false } = {}) {
+/** Dine egne ordrer er kendt, og ingen af dine ryttere har fået en. */
+const NO_ORDERS: V6OwnOrders = new Map<string, string>();
+
+function reportOf(events: V6ClockEvent[], mine: string[] = [], { splits = false, orders = NO_ORDERS }: { splits?: boolean; orders?: V6OwnOrders | null } = {}) {
   const story = asStory(buildRaceStory({ events: events as never, timelineVersion: 2 })) as RaceStory;
-  const clock = v6FilmClock(story, events);
+  const own = v6OwnTimeStory(story);
+  const clock = v6FilmClock(own, events);
   assert.ok(clock);
   const today = curateMoments(story, cast(mine), undefined, { events: events as never });
-  const lines = splits ? v6WithSplitLines(today, v6SplitLines(story, new Set(mine))) : today;
-  return { story, clock, today, report: v6OwnTimeReport(lines, clock, events, story.distance_km as number) };
+  const told = curateMoments(own, cast(mine), undefined, { events: events as never });
+  const lines = splits ? v6WithSplitLines(told, v6SplitLines(own, new Set(mine))) : told;
+  return { story, clock, today, report: v6OwnTimeReport(lines, clock, events, story.distance_km as number, orders) };
 }
 /** Linjerne, når uret viser tiden og fronten er dér. */
 const shownAt = ({ clock, report }: Pick<ReturnType<typeof reportOf>, "clock" | "report">, time: number) => report.at(clock.kmAt(time), time);
@@ -51,7 +57,7 @@ test("Settimana etape 2: Halvorsen og Damgaards split er skjult til 2:50:05,30 o
   const events = FILM_7861_TIMELINE.events as unknown as V6ClockEvent[];
   const clock = v6FilmClock(race, events)!;
   const lines = curateMoments(race, cast(mine), undefined, { profileType: "hilly", events: events as never });
-  const film = { clock, report: v6OwnTimeReport(lines, clock, events, 168) };
+  const film = { clock, report: v6OwnTimeReport(lines, clock, events, 168, NO_ORDERS) };
   for (const time of [10112.23, 10157.27, 10202.31, 10205.28]) {
     assert.deepEqual(only(shownAt(film, time), "split"), [], `skjult kl. ${formatClock(time)}`);
   }
@@ -95,24 +101,49 @@ test("dine rytteres grupper får hver årsag sin linje, og en gruppe uden dokume
     .filter((l) => l.km === 50).map(story).map((l) => [l.reason, l.mineIds]);
   assert.deepEqual(causes({ cause: "wprime_depleted" }), [["climb_deficit", ["p1"]], ["wprime_depleted", ["p3"]]]);
   assert.deepEqual(causes({ cause: undefined }), [["climb_deficit", ["p1"]], [null, ["p3"]]]);
-  assert.deepEqual(causes({ gap_seconds: -20 }), [["climb_deficit", ["p1"]], [null, ["p3"]]], "den, der kørte frem, tabte ikke tid");
+  assert.deepEqual(causes({ gap_seconds: -20 }), [["climb_deficit", ["p1"]]], "den, der kørte frem, blev ikke sat");
 });
 
-test("andres grupper samles for sig, og de forklares kun, når de har samme årsag", () => {
+test("andres grupper samles for sig og forklares aldrig, uanset hvad loggen siger", () => {
+  // En manglende forklaring må ikke kunne læses. Kom den kun, når årsagen var en ordre, stod ordren i referatet.
   const near = { source_group_id: "peloton-0", rider_ids: ["p3"], exact_time: 4632 };
-  const lines = (cause: string, mine: string[]) => only(shownAt(reportOf(twoPlaces({ second: { ...near, cause } }), mine), 5000), "split")
-    .filter((l) => l.km === 50).map(story).map((l) => [l.count, l.reason, l.riderIds, l.mineIds]);
-  assert.deepEqual(lines("climb_deficit", ["p1"]), [[1, "climb_deficit", ["p1", "p2"], ["p1"]], [1, "climb_deficit", ["p3"], []]], "din rytters gruppe står for sig");
-  assert.deepEqual(lines("wprime_depleted", ["p1"]), [[1, "climb_deficit", ["p1", "p2"], ["p1"]], [1, "wprime_depleted", ["p3"], []]]);
-  const others = (cause: string) => { // ingen af dine ryttere: linjen er med, fordi splittet er vigtigt nok i sig selv
-    const { clock, story: race } = reportOf(twoPlaces({ second: { ...near, cause } }));
-    const events = twoPlaces({ second: { ...near, cause } });
+  const seen = (cause: string | undefined, first: string | undefined, mine: string[]) => shownAt(reportOf(twoPlaces({ first: { cause: first }, second: { ...near, cause } }), mine), 9000)
+    .map(story).filter((l) => l.km === 50 && l.kind === "split").map((l) => [l.count, l.reason, l.time, l.riderIds, l.mineIds]);
+  for (const cause of ["climb_deficit", "wprime_depleted", "mixed", "grupetto", "cobbles_sector", undefined]) {
+    assert.deepEqual(seen(cause, "climb_deficit", ["p1"]), [[1, "climb_deficit", 4622, ["p1", "p2"], ["p1"]], [1, null, 4632, ["p3"], []]], `${cause}: din rytters gruppe står for sig`);
+    // Ingen af dine ryttere er med, og linjen er der, fordi splittet er vigtigt nok i sig selv.
+    const events = twoPlaces({ first: { cause }, second: { ...near, cause } });
+    const { clock, story: race } = reportOf(events);
     const line = curateMoments(race, cast(["p1", "p3"]), undefined, { events: events as never }).find((l) => l.kind === "split" && l.km === 50) as StoryLine;
     const anonymous = { ...line, mineIds: [], parts: line.parts?.map((x) => ({ ...x, mineIds: [] })) };
-    return v6OwnTimeReport([anonymous], clock, events, 100).at(100, Infinity).map(story).map((l) => [l.count, l.reason]);
+    assert.deepEqual(v6OwnTimeReport([anonymous], clock, events, 100, NO_ORDERS).at(100, Infinity).map(story).map((l) => [l.count, l.reason]), [[2, null]], String(cause));
+  }
+});
+
+test("kører din rytter sammen med andre, afhænger forklaringen kun af din egen ordre til ham", () => {
+  const reason = (cause: string, orders: V6OwnOrders | null, leg: V6ClockEvent[] = []) => {
+    const events = twoPlaces({ first: { cause } });
+    events.splice(6, 0, ...leg);
+    return only(shownAt(reportOf(events, ["p1"], { orders }), 5000), "split").map(story).find((l) => l.km === 50)?.reason;
   };
-  assert.deepEqual(others("climb_deficit"), [[2, "climb_deficit"]]);
-  assert.deepEqual(others("wprime_depleted"), [[2, null]], "forskellige årsager siger intet samlet");
+  const CAUSES = ["climb_deficit", "wprime_depleted", "mixed"];
+  for (const cause of CAUSES) {
+    assert.equal(reason(cause, NO_ORDERS), cause);
+    assert.equal(reason(cause, new Map([["p1", "save"]])), cause);
+    assert.equal(reason(cause, new Map([["p1", "grupetto"]])), null, `${cause}: du har selv bedt ham køre i grupetto`);
+    assert.equal(reason(cause, null), null, `${cause}: dine ordrer er ikke hentet endnu`);
+  }
+  // Loggen skriver kun grupetto, når alle i gruppen havde ordren. Så er tavsheden den samme som for enhver anden årsag.
+  assert.equal(reason("grupetto", new Map([["p1", "grupetto"]])), null);
+  assert.equal(reason("grupetto", NO_ORDERS), null);
+  // En etapeplan: opgaven gælder, når den er begyndt før stykket, hvor gruppen blev sat (loggen stempler splittet på km 60).
+  const plan = effectiveEffortByRider([], { orders: [{ stage_number: 1, riders: [{ rider_id: "p1", plan: [{ task: "shelter_leader" }, { task: "grupetto" }] }] }] }, 1, { v4: true });
+  const leg = (km: number): V6ClockEvent[] => [{ km, type: "stage_plan_leg", params: { rider_id: "p1", leg: 1, task: "grupetto" } }];
+  for (const cause of CAUSES) {
+    assert.equal(reason(cause, plan), cause, `${cause}: planen er ikke nået til grupetto`);
+    assert.equal(reason(cause, plan, leg(40)), null, `${cause}: planen siger grupetto`);
+    assert.equal(reason(cause, plan, leg(60)), cause, `${cause}: opgaven skiftede først efter stykket`);
+  }
 });
 
 test("en blandet årsag forklarer gruppen, aldrig en enkelt rytter", () => {
@@ -143,11 +174,72 @@ test("et ryk fremad er ikke en gruppe, der bliver sat", () => {
   assert.deepEqual(splits(v6OwnTimeStory(unknown)), [[2, ["p1", "p2", "p3"]]], "siger loggen intet om hullet, står linjen som i dag");
 });
 
-test("en ordre om at køre i grupetto er privat: den forklarer kun en gruppe med dine egne ryttere alene", () => {
-  const reason = (mine: string[]) => only(shownAt(reportOf(twoPlaces({ first: { cause: "grupetto" } }), mine), 5000), "split").map(story).find((l) => l.km === 50)?.reason;
-  assert.equal(reason(["p1", "p2"]), "grupetto");
-  assert.equal(reason(["p1"]), null, "p2 kører for et andet hold");
-  assert.equal(reason(["p1", "p2", "p9"]), "grupetto");
+/** Feltet henter udbruddet ved km 95. Loggen skriver bagefter et split med b1 i, men sætter stedet til km 80. */
+function caughtThenDropped(rider_ids: string[], cause = "climb_deficit", more: V6ClockEvent[] = []): V6ClockEvent[] {
+  const gap = (km: number, group_id: string, gap_seconds: number): V6ClockEvent => ({ km, type: "gap_update", params: { group_id, gap_seconds, exact_km: km, exact_time: km * 90 + gap_seconds } });
+  const caught = { group_id: "breakaway-0", rider_ids: ["b1", "b2"], exact_km: 95, exact_time: 8640 };
+  return [
+    ...twoPlaces().slice(0, 2), gap(60, "breakaway-0", 0), gap(60, "peloton-0", 120),
+    { km: 100, type: "breakaway_caught", params: { ...caught, chase_group_id: "peloton-0" } },
+    { km: 100, type: "group_merged", params: { ...caught, into_group_id: "peloton-0" } },
+    { km: 100, type: "peloton_splits", params: { group_id: "gruppetto-3000", source_group_id: "peloton-0", rider_ids, cause, gap_seconds: 200, exact_km: 80, exact_time: 7303 } },
+    ...more, gap(100, "peloton-0", 0), gap(100, "gruppetto-3000", 200),
+    { km: 100, type: "finish", params: { exact_km: 100, exact_time: 9000 } },
+  ];
+}
+
+test("en rytter bliver ikke sat af en gruppe, der endnu ikke har hentet ham", () => {
+  const film = reportOf(caughtThenDropped(["b1", "p5", "p6"]), ["b1"]);
+  const groups = (time: number) => Object.fromEntries(film.clock.groupsAt(time, cast()).map((g) => [g.groupId, g.includesRest ? g.size : g.riderIds]));
+  assert.deepEqual(groups(7400), { "breakaway-0": ["b1", "b2"], "peloton-0": 16, "gruppetto-3000": ["p5", "p6"] }, "han kører stadig forrest");
+  assert.deepEqual(groups(8639), { "breakaway-0": ["b1", "b2"], "peloton-0": 16, "gruppetto-3000": ["p5", "p6"] });
+  assert.deepEqual(groups(8641), { "peloton-0": 17, "gruppetto-3000": ["b1", "p5", "p6"] }, "derefter gælder loggens grupper");
+  const lines = (time: number) => shownAt(film, time).map(story).filter((l) => l.kind === "split" || l.kind === "caught").map((l) => [l.kind, l.time, l.riderIds, l.mineIds]);
+  assert.deepEqual(lines(7400), [["split", 7303, ["p5", "p6"], []]]);
+  assert.deepEqual(lines(8641), [["split", 7303, ["p5", "p6"], []], ["caught", 8640, ["b1", "b2"], ["b1"]]]);
+});
+
+test("er han sat videre til en ny gruppe imens, er det den, han kommer i, når hans udbrud er hentet", () => {
+  const film = reportOf(caughtThenDropped(["b1", "p5", "p6"], "climb_deficit", [
+    { km: 100, type: "peloton_splits", params: { group_id: "chase-3001", source_group_id: "gruppetto-3000", rider_ids: ["b1"], cause: "climb_deficit", gap_seconds: 60, exact_km: 85, exact_time: 7830 } },
+  ]), ["b1"]);
+  const groupOf = (time: number) => film.clock.groupsAt(time, cast()).find((g) => g.riderIds.includes("b1"))?.groupId;
+  assert.deepEqual([groupOf(7400), groupOf(8000), groupOf(8641)], ["breakaway-0", "breakaway-0", "chase-3001"]);
+  assert.deepEqual(only(shownAt(film, 9000), "split").map(story).map((l) => [l.km, l.riderIds]), [[80, ["p5", "p6"]]], "et split uden ryttere bliver ikke fortalt");
+});
+
+test("bliver han imens sat af sit eget udbrud, er han i den gruppe fra da af", () => {
+  const film = reportOf(caughtThenDropped(["b1", "p5", "p6"], "climb_deficit", [
+    { km: 100, type: "peloton_splits", params: { group_id: "chase-3001", source_group_id: "breakaway-0", rider_ids: ["b1"], cause: "climb_deficit", gap_seconds: 60, exact_km: 85, exact_time: 7650 } },
+  ]), ["b1"]);
+  const groupOf = (time: number) => film.clock.groupsAt(time, cast()).find((g) => g.riderIds.includes("b1"))?.groupId;
+  assert.deepEqual([groupOf(7400), groupOf(7640), groupOf(7660), groupOf(8641)], ["breakaway-0", "breakaway-0", "chase-3001", "chase-3001"]);
+  assert.deepEqual(only(shownAt(film, 7700), "split").map(story).map((l) => [l.km, l.time, l.mineIds]), [[80, 7303, []], [85, 7650, ["b1"]]]);
+});
+
+test("bliver alle i den nye gruppe først hentet senere, kører de derefter dér, hvor gruppen er", () => {
+  const events = caughtThenDropped(["b1"]).map((e) => (e.params?.group_id === "gruppetto-3000" && e.type === "peloton_splits" ? { ...e, params: { ...e.params, exact_time: undefined } } : e));
+  const group = reportOf(events).clock.groupsAt(8760, cast()).find((g) => g.riderIds.includes("b1"));
+  assert.deepEqual([group?.groupId, group?.front], ["gruppetto-3000", false]);
+  // Loggen kender ikke tiden for splittet. Gruppen var hos feltet, 120 sekunder efter, ved km 80, og 200 sekunder efter ved km 100.
+  assert.ok((group?.gapS ?? 0) > 120 && (group?.gapS ?? 0) < 200, `${group?.gapS}`);
+});
+
+test("var andre holds ryttere med i loggens gruppe, forklarer linjen ikke, at det var en ordre", () => {
+  // b1 kører stadig i udbruddet, så linjen handler kun om p5. Men årsagen "grupetto" gælder også b1's ordre.
+  const reason = (mine: string[]) => only(shownAt(reportOf(caughtThenDropped(["b1", "p5"], "grupetto"), mine), 7400), "split").map(story).map((l) => [l.riderIds, l.reason]);
+  assert.deepEqual(reason(["p5"]), [[["p5"], null]]);
+});
+
+test("er alle i gruppen dine, står loggens årsag der, også din egen ordre om grupetto", () => {
+  const reason = (cause: string, mine: string[], orders: V6OwnOrders | null) => only(shownAt(reportOf(twoPlaces({ first: { cause } }), mine, { orders }), 5000), "split").map(story).find((l) => l.km === 50)?.reason;
+  for (const orders of [NO_ORDERS, null, new Map([["p1", "grupetto"], ["p2", "grupetto"]])]) {
+    for (const cause of ["climb_deficit", "wprime_depleted", "mixed", "grupetto"]) {
+      assert.equal(reason(cause, ["p1", "p2"], orders), cause);
+      assert.equal(reason(cause, ["p1", "p2", "p9"], orders), cause);
+    }
+  }
+  assert.equal(reason("grupetto", ["p1"], new Map([["p1", "grupetto"]])), null, "p2 kører for et andet hold");
 });
 
 test("en årsag, filmen ikke har ord for, giver ingen forklaring", () => {
@@ -187,6 +279,26 @@ test("et tryk på en linje med tid finder gruppen, hændelsen handler om, dér h
   assert.equal(marked(only(shownAt(film, 900), "formed")[0])?.groupId, "breakaway-0");
 });
 
+test("kører hændelsens ryttere videre i flere grupper, markeres den, hvor de fleste er", () => {
+  const groups = reportOf(twoPlaces()).clock.groupsAt(4622, cast());
+  const marked = (latest: string[]) => v6MarkedGroup({ kind: "caught", km: 50, kmTo: null, time: 4622, known: 4622, latest } as unknown as V6OwnTimeLine, groups);
+  assert.equal(marked(["p1"]), "gruppetto-1000");
+  assert.equal(marked(["p1", "p8", "p9"]), "peloton-0", "to af de tre er i feltet, som loggen ikke nævner ved navn");
+  assert.equal(marked(["p8", "p1", "p2"]), "gruppetto-1000");
+});
+
+test("et tryk på vinderen viser løbet i mål, også det, der skete efter vinderens tid", () => {
+  const late = { km: 98, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "gruppetto-1001", rider_ids: ["p5"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 97, exact_time: 9700 } };
+  const events = twoPlaces({ second: { rider_ids: ["p5", "p6"] } });
+  events.splice(-1, 0, late);
+  const { report } = reportOf(events, ["p5"]);
+  const finish = report.at(100, Infinity).at(-1) as V6OwnTimeLine;
+  assert.deepEqual([finish.kind, finish.time], ["finish", 9000]);
+  assert.deepEqual(report.film(finish), { km: 100, known_time: null }, "målets tid skjuler ikke de linjer, der står over den");
+  assert.equal(report.at(100, 9000).some((l) => l.km === 97), false, "gruppen er der først mere end elleve minutter efter vinderen");
+  assert.equal(report.at(100, Infinity).some((l) => l.km === 97), true);
+});
+
 test("en linje uden tid og en udgået rytter får ingen markeret gruppe", () => {
   const untimed = reportOf(twoPlaces({ first: { exact_time: undefined } }), ["p1"]);
   const line = only(shownAt(untimed, 5000), "split").find((l) => l.km === 50) as V6OwnTimeLine;
@@ -213,7 +325,7 @@ test("er gruppen et helt andet sted end hændelsen, markeres ingen: så passer l
 
 test("en angribers afstand kendes først, når gruppen bagved er målt. Han markeres, selv om han er kørt videre imens", () => {
   const groups = reportOf(twoPlaces()).clock.groupsAt(4622, cast());
-  const line = (phase: AttackStoryLine["phase"], km: number) => ({ kind: "attackStory", phase, km, kmTo: null, time: 4622, known: 4622, rider_ids: ["b1"], riderId: "b1" }) as unknown as V6OwnTimeLine;
+  const line = (phase: AttackStoryLine["phase"], km: number) => ({ kind: "attackStory", phase, km, kmTo: null, time: 4622, known: 4622, rider_ids: ["b1"], latest: ["b1"] }) as unknown as V6OwnTimeLine;
   const ahead = groups.find((g) => g.groupId === "breakaway-0")!.km as number;
   for (const phase of ["held", "checkpoint"] as const) assert.equal(v6MarkedGroup(line(phase, ahead - 3), groups), "breakaway-0");
   assert.equal(v6MarkedGroup(line("held", ahead + 1.1), groups), null, "han kan ikke være bag det sted, han holdt hjem til");
@@ -232,6 +344,36 @@ test("en tid, der modsiger resten af loggen, vises ikke", () => {
   const film = reportOf(twoPlaces({ first: { exact_time: 3500 } }), ["p1"]);
   const [split] = only(shownAt(film, 4500), "split").filter((l) => l.km === 50).map(story);
   assert.deepEqual([split.time, split.known], [null, null]);
+});
+
+test("en tid før fronten er på stedet vises ikke, når fronten er målt lige før og lige efter", () => {
+  // 100 sekunder før fronten. Gruppens egne målinger siger det ikke imod, men uret kan ikke være så forkert her.
+  const front = (km: number): V6ClockEvent => ({ km, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: km, exact_time: km * 90 } });
+  const events = twoPlaces({ first: { exact_time: 4400 } });
+  events.splice(6, 0, front(49.9), front(50.1));
+  const [split] = only(shownAt(reportOf(events, ["p1"]), 4600), "split").filter((l) => l.km === 50).map(story);
+  assert.deepEqual([split.mineIds, split.time, split.known], [["p1"], null, null]);
+});
+
+test("en tid, gruppens egne målinger modsiger, står ikke på linjen, heller ikke når fronten har passeret", () => {
+  // Gruppen ti minutter bag feltet er på km 40 kl. 4320. Den kan ikke være på km 50 kl. 4550.
+  const film = reportOf(twoPlaces({ second: { exact_time: 4550 } }), ["p5"]);
+  const splits = (time: number) => only(shownAt(film, time), "split").filter((l) => l.km === 50 && l.mineIds.length).map(story).map((l) => [l.time, l.known]);
+  assert.deepEqual(splits(4499), []);
+  assert.deepEqual(splits(4501), [[null, null]], "linjen følger kilometeren og viser ingen tid");
+  // Det samme gælder et angreb: gruppen bag feltet er på km 60 kl. 6120, ikke på km 66 kl. 6000.
+  const attack = (exact_time: number) => {
+    const events = twoPlaces();
+    events.splice(-1, 0, { km: 80, type: "finale_attack", params: { group_id: "solo-2000", rider_ids: ["p6"], exact_km: 66, exact_time } },
+      { km: 80, type: "attack_story", params: { phase: "started", rider_id: "p6", exact_km: 66, exact_time, reference_group_id: "chase-900" } });
+    const { clock } = reportOf(events);
+    const lines = attackStoryLines8045(attackStory8045(events, { timelineVersion: 2, climbs: [{ name: "Col de Test", crest_km: 80, length_km: 16 }], distanceKm: 100 }))
+      .map((l) => ({ ...l, mineIds: [] })) as AttackStoryLine[];
+    const started = v6OwnTimeReport(lines, clock, events, 100, NO_ORDERS).at(100, Infinity).find((l) => l.kind === "attackStory" && (l as unknown as AttackStoryLine).phase === "started");
+    return [started?.time, started?.known];
+  };
+  assert.deepEqual(attack(6000), [null, null]);
+  assert.deepEqual(attack(6660), [6660, 6660]);
 });
 
 test("en afstand kendes først, når den bageste gruppe er målt", () => {
@@ -278,6 +420,13 @@ test("linjerne står i den rækkefølge, de skete", () => {
   assert.deepEqual(known, [...known].sort((a, b) => a - b));
 });
 
+test("en gruppe langt tilbage står efter det, der imens er sket længere fremme på ruten", () => {
+  const events = twoPlaces();
+  events.splice(8, 0, { km: 60, type: "incident", params: { rider_id: "b1", kind: "crash", outcome: "time_loss", exact_km: 55, exact_time: 4950 } });
+  const lines = reportOf(events, ["p1", "p5"]).report.at(100, Infinity).map(story).filter((l) => l.km === 50 || l.km === 55);
+  assert.deepEqual(lines.map((l) => [l.kind, l.km, l.time]), [["split", 50, 4622], ["incident", 55, 4950], ["split", 50, 5222]]);
+});
+
 test("der er mere, så længe en gruppe længere tilbage mangler at nå stedet", () => {
   const { report } = reportOf(twoPlaces(), ["p1", "p5"]);
   assert.equal(report.more(50, 4622), true);
@@ -295,8 +444,20 @@ test("kapitlerne begynder, når udbruddet bliver til, og når det bliver hentet"
   assert.ok(only(report.at(caught?.km ?? 0, clock.timeAt(caught?.km ?? 0)), "caught").length === 1);
 });
 
+test("bliver en udbryder hentet bag fronten, begynder kapitlet dér, hvor fronten var imens", () => {
+  const events = twoPlaces();
+  events.splice(-1, 0, { km: 80, type: "peloton_splits", params: { group_id: "chase-1500", source_group_id: "breakaway-0", rider_ids: ["b2"], cause: "wprime_depleted", gap_seconds: 60, exact_km: 70, exact_time: 6300 } },
+    { km: 90, type: "breakaway_caught", params: { group_id: "chase-1500", chase_group_id: "peloton-0", rider_ids: ["b2"], exact_km: 80, exact_time: 7350 } },
+    { km: 90, type: "group_merged", params: { group_id: "chase-1500", into_group_id: "peloton-0", rider_ids: ["b2"], exact_km: 80, exact_time: 7350 } });
+  const { clock, report } = reportOf(events);
+  const caught = report.chapters.find((c) => c.kind === "caught");
+  assert.ok((caught?.km ?? 0) > 81, `fronten er kørt videre, da han bliver hentet ved km 80: ${caught?.km}`);
+  assert.equal(only(report.at(caught?.km as number, clock.timeAt(caught?.km as number)), "caught").length, 1, "kapitlet viser det, det hedder");
+});
+
 test("en top hører til frontens ur, og angrebet på stigningen har sin egen tid", () => {
   const events = twoPlaces();
+  events.splice(1, 0, { km: 5, type: "kom_passage", params: { name: "Côte de Test", category: "4", top: [{ rider_id: "p9", points: 1 }] } });
   events.splice(-1, 0, { km: 70, type: "kom_passage", params: { name: "Col de Test", category: "1", top: [{ rider_id: "b1", points: 10 }] } },
     { km: 70, type: "all_out_gain", params: { rider_id: "p1", exact_km: 70, exact_time: 6600 } });
   const story2 = asStory(buildRaceStory({ events: events as never, timelineVersion: 2 })) as RaceStory;
@@ -305,7 +466,9 @@ test("en top hører til frontens ur, og angrebet på stigningen har sin egen tid
   const lines = v6WithSplitLines(v6ReportLines(curateMoments(story2, cast(), undefined, { events: events as never }), attacks), v6SplitLines(story2, new Set()));
   const report = v6OwnTimeReport(lines, clock, events, 100);
   const top = clock.timeAt(70);
-  assert.deepEqual(only(report.at(70, top), "splitTime").map((l) => [l.km, l.time]), [[70, top]]);
+  const passages = only(report.at(70, top), "splitTime");
+  assert.deepEqual(passages.map((l) => [l.km, l.time, v6MarkedGroup(l, clock.groupsAt(clock.timeAt(l.km), cast()))]),
+    [[5, clock.timeAt(5), "peloton-0"], [70, top, "breakaway-0"]], "et tryk viser gruppen, der kom først, også når det er et samlet felt uden navne");
   assert.deepEqual(only(report.at(70, top), "climbAttack").map((l) => [l.km, l.time]), [[62, null]], "angrebet ved foden har ingen tid");
   assert.deepEqual(only(report.at(clock.kmAt(6600), 6600), "climbAttack").map((l) => [l.km, l.time]), [[62, null], [70, 6600]]);
 });

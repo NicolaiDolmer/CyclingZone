@@ -29,7 +29,7 @@ export function useFilmOwnTime6350Enabled(): boolean {
 
 /** Sætningen om en rytter, der bliver sat alene, så forklaringen under den handler om et navn. null = linjens sædvanlige sætning. */
 export function aloneText(line: V6OwnTimeLine<StoryLine>, cast: Pick<Cast, "nameOf">, t: TFunction): string | null {
-  return line.alone ? t("raceFilm:report.riderDropped", { name: (line.riderId && cast.nameOf(line.riderId)) || t("stagePageV2.story.aRider") }) : null;
+  return line.alone ? t("raceFilm:report.riderDropped", { name: cast.nameOf(line.riderIds[0]) || t("stagePageV2.story.aRider") }) : null;
 }
 
 /** Hvorfor gruppen tabte tid, kun når løbsloggen siger det. Om gruppen, aldrig om en enkelt rytter. */

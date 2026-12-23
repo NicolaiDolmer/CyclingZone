@@ -79,15 +79,15 @@ const locale = (ns: string) => JSON.parse(readFileSync(new URL(`../../../../publ
 const i18n = createInstance();
 await i18n.use(ICU).init({ lng: "en", initAsync: false, fallbackLng: false, interpolation: { escapeValue: false }, resources: { en: { races: locale("races"), raceFilm: locale("raceFilm") } } });
 
-/** Filmens tekst med filmen stillet på `km`. */
-function text(attack: boolean, km: number, ownTime = false, log = stage) {
+/** Filmen tegnet, stillet på `km`. */
+function markup(attack: boolean, km: number, ownTime = false, log = stage) {
   Object.assign(film, { log, km, attack, ownTime });
-  const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(V6RaceFilm as never, {
+  return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(V6RaceFilm as never, {
     raceId: "race-8045", stageNumber: 1, isStageRace: true, results: rows, myTeamId: "t-3", stageRoles: null, onShowResults() {},
     profile: { profile_type: "hilly", distance_km: 100, climbs: [], sprints: [], sectors: [] },
   })));
-  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 }
+const text = (...at: Parameters<typeof markup>) => markup(...at).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const REASON = /Team C chased because/g;
 
 test("#8045: slukket er filmen den, spillerne har i dag", () => {
@@ -123,7 +123,7 @@ test("#6350: tændt kommer den, når gruppen selv er fremme, og grupperne står 
     assert.match(text(attack, 65, true), /0, 1 2 riders Leads Peloton You: 3, 7 \+1 \+1:14/);
     assert.match(text(attack, 67, true), SPLIT);
     assert.match(text(attack, 67, true), /km 67 · 1:40:30/);
-    assert.match(text(attack, 67, true), /8 riders You: 3, 11 \+0:50 7, 8 You: 7 \+1:58/);
+    assert.match(text(attack, 67, true), /8 riders You: 3, 11 \+0:50 7, 8 You: 7 \+2:00/);
   }
 });
 
@@ -155,6 +155,41 @@ test("#6350: et angreb uden tid eller målt afstand får ikke feltet til at fors
   assert.match(text(true, 66, true, log), /5 attacks/, "angrebet er fortalt");
   assert.ok(groups(false));
   assert.equal(groups(true), groups(false));
+});
+
+test("#6350: med begge kontakter får en angriber sin egen plads på listen, når hans afstand er målt", () => {
+  // Loggen kender hans afsæt og hans afstand, men intet split. Uden angrebsfilmen er han stadig en del af feltet.
+  const events68 = [
+    at(68, 6000, "attack_story", { exact_km: 65.5, phase: "started", rider_id: "r5", reference_group_id: "peloton-0", group_id: "solo-2" }),
+    at(68, 6120, "gap_update", { group_id: "breakaway-0", gap_seconds: 0 }),
+    at(68, 6180, "gap_update", { group_id: "solo-2", gap_seconds: 60 }),
+    at(68, 6230, "gap_update", { group_id: "peloton-0", gap_seconds: 110 }),
+  ];
+  const log = logOf([...events.slice(0, 5), ...events68, ...events.slice(5)]);
+  assert.match(text(true, 69.5, true, log), /0, 1 2 riders Leads 5 1 rider \+1:00 7 riders You: 3, 11 /);
+  assert.match(text(false, 69.5, true, log), /0, 1 2 riders Leads 8 riders You: 3, 11 /);
+  assert.match(text(true, 67.5, true, log), /0, 1 2 riders Leads 8 riders You: 3, 11 /, "før målingen er han ikke flyttet");
+});
+
+test("#6350: så længe dine ordrer ikke er hentet, står årsagen kun, når alle i gruppen er dine", () => {
+  // Ordrerne svarer aldrig her. Rytter 7 kører sammen med rytter 8 fra et andet hold; rytter 11 er alene.
+  const log = logOf(events.map((e) => (e.type === "peloton_splits" ? { ...e, params: { ...e.params, cause: "climb_deficit" } } : e)));
+  const end = text(false, 100, true, log);
+  assert.match(end, /km 65 1:39:30 A group splits off You 7 /);
+  assert.match(end, /km 99 2:30:15 11 is dropped You The pace on the climb was too high\. /);
+});
+
+test("#6350: loggen sætter en udbryder af feltet, før det har hentet ham; på skærmen kører han i udbruddet så længe", () => {
+  const early = { ...at(66, 6090, "peloton_splits", { group_id: "dropped-3", source_group_id: "peloton-0", rider_ids: ["r1", "r9"], gap_seconds: 60, cause: "out_of_strength" }), km: 75 };
+  const log = logOf([...events.slice(0, 10), early, ...events.slice(10)]);
+  for (const attack of [false, true]) assert.match(text(attack, 69.5, true, log), /0, 1 2 riders Leads /);
+});
+
+test("#6350: skærmlæserens svar på et tryk findes kun, når kontakten er tændt, og er tomt, til der er trykket", () => {
+  for (const attack of [false, true]) {
+    assert.doesNotMatch(markup(attack, 65), /role="status"/);
+    assert.match(markup(attack, 65, true), /<p role="status" class="sr-only"><\/p>/);
+  }
 });
 
 test("#6350: sammen med angrebsfilmen fortæller hver kontakt kun sit eget", () => {

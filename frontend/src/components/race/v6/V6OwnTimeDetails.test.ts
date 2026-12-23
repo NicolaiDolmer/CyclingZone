@@ -34,7 +34,7 @@ async function i18nFor(lng: string) {
   return i18n;
 }
 const line = (extra: Record<string, unknown> = {}) => ({ id: "split-1", kind: "split", km: 119.5, kmTo: null, span: false, time: 10205.3, known: 10205.3, count: 1,
-  riderIds: ["a", "b"], mineIds: ["a", "b"], priority: 2, data: {}, reason: "climb_deficit", riderId: "a", ...extra });
+  riderIds: ["a", "b"], mineIds: ["a", "b"], priority: 2, data: {}, reason: "climb_deficit", latest: ["a", "b"], ...extra });
 async function draw(props: Record<string, unknown>, lng = "en") {
   const i18n = await i18nFor(lng);
   const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(V6OwnTimeDetails as never, { ownMark: "mark", ...props })));
@@ -82,7 +82,7 @@ test("en rytter, der bliver sat alene, nævnes i sætningen, og forklaringen han
   const sentence = async (lng: string, l = alone) => aloneText(l as never, { nameOf } as never, (await i18nFor(lng)).getFixedT(lng, "races") as never);
   assert.deepEqual(await Promise.all(LANGS.map((lng) => sentence(lng))),
     ["Halvorsen is dropped", "Halvorsen bliver sat", "Halvorsen est lâché", "Halvorsen se descuelga", "Halvorsen moet lossen"]);
-  assert.equal(await sentence("en", line({ alone: true, riderIds: ["x"], riderId: "x" })), "A rider is dropped", "uden kendt navn");
+  assert.equal(await sentence("en", line({ alone: true, riderIds: ["x"] })), "A rider is dropped", "uden kendt navn");
   assert.equal(await sentence("en", line()), null, "en gruppe har den sædvanlige sætning");
   assert.equal((await draw({ line: alone, note: "Halvorsen" })).text, "|You|He had run out of strength.|", "navnet står kun én gang");
 });

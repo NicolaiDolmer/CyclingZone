@@ -81,6 +81,8 @@ async function openFilm(page: Page, stage: Stage, { own = true, attack = false, 
     /** Grupperne på vejen under ruten. */
     groups: film.locator("..").locator("ul > li"),
     ring: film.locator("[data-film-marked]"),
+    /** Svaret til skærmlæseren efter et tryk. */
+    status: page.locator('[data-race-section="race_story"] [role="status"]'),
   };
 }
 
@@ -138,7 +140,7 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("#6350: two groups split at the same place, and each is told at its own time", async ({ page }, info) => {
-  const { slider, film, rows, groups, ring } = await openFilm(page, mistvale());
+  const { slider, film, rows, groups, ring, status } = await openFilm(page, mistvale());
   const first = lineAt(rows, "km 50", "North");
   const second = lineAt(rows, "km 50", "Calder");
   const marked = groups.and(page.locator('[aria-current="true"]'));
@@ -154,10 +156,20 @@ test("#6350: two groups split at the same place, and each is told at its own tim
   await expect(second).toContainText("1:27:02");
   await expect(second).not.toContainText("The pace on the climb");
   // Den bageste gruppe: fronten er samtidig længere fremme, og filmen står ved den præcise tid.
+  await expect(status).toBeEmpty();
   await second.press("Enter");
   await expect(film).toContainText("km 58 · 1:27:02");
   await expect(marked).toContainText("Calder");
   await expect(ring).toHaveCount(1);
+  await expect(status).toHaveText("km 58 · 1:27:02. Calder +12:02");
+  // Rækken har en kant i tekstens farve, også når systemet bestemmer farverne. En baggrund alene ses næsten ikke.
+  for (const forcedColors of ["none", "active"] as const) {
+    await page.emulateMedia({ forcedColors });
+    await expect(marked).toHaveCSS("outline-style", "solid");
+    const [edge, ink] = await marked.evaluate((el) => [getComputedStyle(el).outlineColor, getComputedStyle(el.querySelector(".font-semibold") as Element).color]);
+    expect(edge).toBe(ink);
+  }
+  await page.emulateMedia({ forcedColors: "none" });
   await expect(first).toHaveCount(1);
   await shot(page, info.project.name, "two-groups");
   await first.click();
@@ -180,6 +192,31 @@ test("#6350: play goes on from a chosen message, and the film can start over", a
   await expect(rows.last()).toContainText("km 100");
   await page.getByRole("button", { name: /^Play/ }).click(); // forfra
   await expect(lineAt(rows, "km 50", "North")).toHaveCount(0);
+});
+
+test("#6350: tapping a message while the film plays stops the film there", async ({ page }) => {
+  const { slider, film, rows } = await openFilm(page, mistvale());
+  await slider.fill("60");
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(62);
+  await lineAt(rows, "km 50", "North").click();
+  await expect(film).toContainText("km 51.4 · 1:17:02");
+  await page.evaluate(() => new Promise((done) => { setTimeout(done, 400); })); // fire trin, hvis den kørte videre
+  await expect(film).toContainText("km 51.4 · 1:17:02");
+  await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(1);
+});
+
+test("#6350: tapping the winner keeps the messages from behind the winner", async ({ page }) => {
+  const late: Event = { km: 98, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "chase-900", rider_ids: ["r8"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 97, exact_time: 9700 } };
+  const { slider, rows } = await openFilm(page, mistvale(twoPlaces([late])));
+  const behind = rows.filter({ hasText: "km 97" });
+  await slider.fill("99.5");
+  await expect(behind).toHaveCount(0);
+  await slider.fill("100");
+  await expect(behind).toContainText("2:41:40");
+  await rows.last().click();
+  await expect(rows.last()).toHaveAttribute("aria-current", "step");
+  await expect(behind).toHaveCount(1);
 });
 
 test("#6350: a message without a time of its own follows the kilometre and shows no time", async ({ page }) => {
@@ -256,4 +293,8 @@ test("#6350: long Danish text at 320 px and double text size stays inside the sc
   expect(box && box.x >= 0 && box.x + box.width <= 321 && box.height >= 44).toBe(true);
   const inside = await second.evaluate((el) => [...el.querySelectorAll("span")].every((s) => s.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1));
   expect(inside).toBe(true);
+  // Den markerede række på listen må heller ikke stikke ud over skærmen.
+  await second.press("Enter");
+  await expect(page.locator('[data-race-section="race_story"] li[aria-current="true"]')).toBeVisible();
+  expect(await noSideScroll(page)).toBe(true);
 });
