@@ -15,6 +15,7 @@ import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } f
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
+import { verdicts, withoutNames } from './inner/count.mjs';
 import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
@@ -211,6 +212,30 @@ test('G6B and G11 stop in the middle of the aging, and prove that they did', () 
     assert.ok(stop > 0 && middle > stop && more > middle, name);
     assert.ok(steps.slice(middle, more).some((step) => step.includes('--expect=resumed')), name);
   }
+});
+
+test('the count after the cutover has its copy from before it, also when the aging was stopped on the way', () => {
+  for (const [name, opened] of [['G11', '--expect=resumed'], ['G12', '--expect=published']]) {
+    const steps = PLAN.cases[name].map((step) => `${step.op} ${step.script ?? ''} ${(step.args ?? []).join(' ')}`);
+    const [before, after] = ['before', 'after'].map((part) => steps.indexOf(`node count.mjs --part=${part}`));
+    const between = steps.slice(before + 1, after);
+    assert.ok(before > 0 && after > before && between.some((step) => step.includes(opened)), name);
+    // Another fresh copy in between would count one cutover against the riders of another.
+    assert.equal(between.some((step) => step.startsWith('fresh')), false, name);
+    assert.match(steps.slice(0, before).findLast((step) => /^fresh|cutover\.mjs/.test(step)), /^fresh/, name);
+  }
+});
+
+test('the count fails on anything missing, on nobody counted, and on riders of a closed team it did not see', () => {
+  const none = { missingMessages: [], duplicateMessages: 0, missingPoints: [], neverAged: [], leftWithClosedTeam: [], aged: 9, retired: 2, perTeam: [{}] };
+  const clean = { R01: 0, R02: 0, R03: 0, R05: 0, I10: null, I11: 0 };
+  assert.deepEqual(verdicts(none, 0, 0), clean);
+  assert.deepEqual(verdicts({ ...none, leftWithClosedTeam: [1, 2] }, 0, 2), { ...clean, I10: 0 });
+  assert.deepEqual(verdicts({ ...none, neverAged: [1, 2] }, 1, 2), { ...clean, R05: 2, I10: 2, I11: 1 });
+  assert.deepEqual(verdicts({ ...none, missingMessages: [1], duplicateMessages: 3, missingPoints: [1, 2] }, 1, 0), { ...clean, R01: 1, R02: 3, R03: 2, I11: 1 });
+  for (const empty of [{ aged: 0 }, { retired: 0 }, { perTeam: [] }]) assert.equal(verdicts({ ...none, ...empty }, 0, 0).I11, 1);
+  assert.equal(verdicts(none, 2, 0).I11, 1);
+  assert.equal(JSON.stringify(withoutNames({ season: 7, teams: [{ name: 'Hold' }], riders: [{ id: 'a', name: 'Rytter', teamId: 't' }] })).includes('name'), false);
 });
 
 test('after a stop in the middle of the aging, only the riders from before it may lack history and notice', () => {
