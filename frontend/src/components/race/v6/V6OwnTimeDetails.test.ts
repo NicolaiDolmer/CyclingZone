@@ -23,7 +23,7 @@ const loader = registerHooks({
     return nextLoad(url, context);
   },
 });
-const { default: V6OwnTimeDetails, splitReasonText } = await import("./V6OwnTimeDetails.tsx");
+const { default: V6OwnTimeDetails, filmOwnTimeAnswer6350, splitReasonText } = await import("./V6OwnTimeDetails.tsx");
 loader.deregister();
 
 const LANGS = ["en", "da", "fr", "es", "nl"] as const;
@@ -73,5 +73,13 @@ test("hver årsag har ord på alle fem sprog, for én og for flere ryttere", asy
       }
     }
     assert.equal(splitReasonText({ reason: null, riderIds: ["a"] } as never, t as never), null);
+  }
+});
+
+test("kun svaret true fra kontakten tænder", () => {
+  assert.equal(filmOwnTimeAnswer6350({ film_own_time_6350: true }), true);
+  for (const answer of [undefined, null, {}, "true", { film_own_time_6350: false }, { film_own_time_6350: null },
+    { film_own_time_6350: "true" }, { film_own_time_6350: 1 }, { film_own_time_6350: { on: true } }, { error: true }]) {
+    assert.equal(filmOwnTimeAnswer6350(answer), false, JSON.stringify(answer));
   }
 });

@@ -9,13 +9,18 @@ import type { V6OwnTimeLine } from "./v6OwnTimeReport.ts";
 
 export const FILM_OWN_TIME_6350_FLAG_KEY = "film_own_time_6350";
 
-/** Kontakten for viewerens konto (fejl eller intet svar = slukket). */
+/** Kun svaret true tænder. Alt andet, også en fejl eller intet svar, er slukket. */
+export function filmOwnTimeAnswer6350(flags: unknown): boolean {
+  return (flags as Record<string, unknown> | null | undefined)?.[FILM_OWN_TIME_6350_FLAG_KEY] === true;
+}
+
+/** Kontakten for viewerens konto. */
 export function useFilmOwnTime6350Enabled(): boolean {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let alive = true;
     fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => {
-      if (alive) setEnabled(flags?.[FILM_OWN_TIME_6350_FLAG_KEY] === true);
+      if (alive) setEnabled(filmOwnTimeAnswer6350(flags));
     });
     return () => { alive = false; };
   }, []);

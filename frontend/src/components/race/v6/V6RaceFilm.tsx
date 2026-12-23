@@ -369,7 +369,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
           {shown.length > 0 && (
             <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2">
               {shown.map((g) => (
-                <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5 ${g.groupId === marked ? "bg-cz-subtle" : ""}`}>
+                <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5${g.groupId === marked ? " bg-cz-subtle" : ""}`}>
                   <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-semibold text-cz-1">

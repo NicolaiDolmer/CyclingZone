@@ -1,6 +1,6 @@
-// #8045 · Kontakten attack_story_8045 og hele løbsfilmen, tegnet uden browser.
-// Slukket er filmen den, spillerne har i dag. Etapen er fiktiv og valgt, så hver af filmens tre porte
-// (referatet, grupperne på vejen og forklaringen under en linje) ville kunne ses, hvis den faldt væk.
+// Løbsfilmens to kontakter, attack_story_8045 (#8045) og film_own_time_6350 (#6350), og hele filmen tegnet
+// uden browser. Slukket er filmen den, spillerne har i dag. Etapen er fiktiv og valgt, så hver port i filmen
+// ville kunne ses, hvis den faldt væk.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,8 +13,8 @@ import ICU from "i18next-icu";
 import { I18nextProvider } from "react-i18next";
 import { buildRaceStory } from "../../../../../backend/lib/raceStory.js";
 
-type Film = { h: typeof createElement; log: unknown; km: number; on: boolean };
-const film = ((globalThis as Record<string, unknown>).__czFilm = { h: createElement, log: null, km: 0, on: false } as Film);
+type Film = { h: typeof createElement; log: unknown; km: number; attack: boolean; ownTime: boolean };
+const film = ((globalThis as Record<string, unknown>).__czFilm = { h: createElement, log: null, km: 0, attack: false, ownTime: false } as Film);
 
 // Netværk, kit og links er stubbet. Filmens start og kontaktens svar sættes af prøven; resten er spillets egen kode.
 const STUB_PREFIX = "cz-stub:";
@@ -29,7 +29,8 @@ const STUBS: Array<{ name: string; match: RegExp; source: string }> = [
   { name: "links", match: /\/(RiderLink|Flag|TerrainTypeGlyph)\.jsx$/, source: `${box("Flag")} export default b;` },
   { name: "kit", match: /\/ui(\/index(\.js)?)?$/, source: `${box("Section", "SectionHeader", "SectionStack", "Button", "Segmented", "SkeletonLines", "Skeleton", "Tabs", "TabList", "Tab", "Toggle", "EmptyState", "PageLoader", "Modal", "HeroStats", "Tooltip", "Card")} const i = () => null; ${["Check", "Info", "Minus", "X", "ChevronDown", "ChevronUp", "ChevronLeft", "ChevronRight", "Flag", "ArrowRight", "Plus", "Lock", "Star", "Play", "Pause"].map((n) => `export const ${n}Icon = i;`).join(" ")}` },
   { name: "model", match: /\/v6StoryExtrasModel\.ts$/, source: `export * from "${own("./v6StoryExtrasModel.ts")}?film"; export const v6FilmStartKm = () => globalThis.__czFilm.km;` },
-  { name: "attack", match: /\/AttackStory8045\.tsx$/, source: `export * from "${own("../AttackStory8045.tsx")}?film"; export { default } from "${own("../AttackStory8045.tsx")}?film"; export const useAttackStory8045Enabled = () => globalThis.__czFilm.on;` },
+  { name: "attack", match: /\/AttackStory8045\.tsx$/, source: `export * from "${own("../AttackStory8045.tsx")}?film"; export { default } from "${own("../AttackStory8045.tsx")}?film"; export const useAttackStory8045Enabled = () => globalThis.__czFilm.attack;` },
+  { name: "ownTime", match: /\/V6OwnTimeDetails\.tsx$/, source: `export * from "${own("./V6OwnTimeDetails.tsx")}?film"; export { default } from "${own("./V6OwnTimeDetails.tsx")}?film"; export const useFilmOwnTime6350Enabled = () => globalThis.__czFilm.ownTime;` },
 ];
 const loader = registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -60,12 +61,14 @@ const events = [
   at(50, 4500, "gc_reaction", { team_id: "t-2", protected_rider_id: "r2", rider_ids: ["r0", "r1"], status: "started", reason: "threat" }),
   at(60, 5400, "gap_update", { group_id: "breakaway-0", gap_seconds: 0 }),
   at(60, 5520, "gap_update", { group_id: "peloton-0", gap_seconds: 120 }),
+  at(65, 5970, "peloton_splits", { group_id: "dropped-1", source_group_id: "peloton-0", rider_ids: ["r7", "r8"], gap_seconds: 30, cause: "out_of_strength" }),
   at(70, 6300, "breakaway_caught", { group_id: "breakaway-1", rider_ids: ["r1"] }),
   at(70, 6300, "group_merged", { group_id: "breakaway-1", into_group_id: "peloton-0", rider_ids: ["r1"] }),
   at(71, 6390, "breakaway_caught", { group_id: "breakaway-0", rider_ids: ["r0"] }),
   at(71, 6390, "group_merged", { group_id: "breakaway-0", into_group_id: "peloton-0", rider_ids: ["r0"] }),
   at(80, 7200, "finale_attack", { kind: "descent", direction: "descent", group_id: "g-1", rider_ids: ["r3"], gained_seconds: 10 }),
   at(90, 8100, "finale_attack", { kind: "late_attack", source_group_id: "peloton-0", group_id: "solo-1", rider_ids: ["r6"], gained_seconds: 14 }),
+  at(99, 9015, "peloton_splits", { group_id: "dropped-2", source_group_id: "peloton-0", rider_ids: ["r11"], gap_seconds: 15, cause: "out_of_strength" }),
   at(100, 9000, "finish", { win_type: "solo_win", top: riders.map((id, i) => ({ rider_id: id, rank: i + 1, gap: i ? 20 : 0 })) }),
 ];
 const rows = riders.map((id, i) => ({ rider_id: id, rider_name: `Rider ${i}`, team_id: `t-${i % 4}`, team_name: `Team ${"ABCD"[i % 4]}`,
@@ -76,8 +79,8 @@ const i18n = createInstance();
 await i18n.use(ICU).init({ lng: "en", initAsync: false, fallbackLng: false, interpolation: { escapeValue: false }, resources: { en: { races: locale("races"), raceFilm: locale("raceFilm") } } });
 
 /** Filmens tekst med filmen stillet på `km`. */
-function text(on: boolean, km: number) {
-  Object.assign(film, { log, km, on });
+function text(attack: boolean, km: number, ownTime = false) {
+  Object.assign(film, { log, km, attack, ownTime });
   const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(V6RaceFilm as never, {
     raceId: "race-8045", stageNumber: 1, isStageRace: true, results: rows, myTeamId: "t-3", stageRoles: null, onShowResults() {},
     profile: { profile_type: "hilly", distance_km: 100, climbs: [], sprints: [], sectors: [] },
@@ -88,7 +91,7 @@ const REASON = /Team C chased because/g;
 
 test("#8045: slukket er filmen den, spillerne har i dag", () => {
   const end = text(false, 100);
-  assert.match(end, /km 80 2:00:00 3 attacks and gains 0:10 You km 90 2:15:00 6 attacks and gains 0:14 km 100/, "referatet");
+  assert.match(end, /km 80 2:00:00 3 attacks and gains 0:10 You km 90 2:15:00 6 attacks and gains 0:14 km 99/, "referatet");
   assert.match(end, /6 attacked at km 90 and gained 0:14 on the bunch\./, "teksten under filmen");
   assert.equal(end.match(REASON)?.length, 2, "forklaringen under linjen");
   assert.match(text(false, 20), /Peloton You: 3, 7 \+1 \+0:40/, "grupperne på vejen");
@@ -96,8 +99,43 @@ test("#8045: slukket er filmen den, spillerne har i dag", () => {
 
 test("#8045: tændt er det samme løb fortalt med angrebets forløb", () => {
   const end = text(true, 100);
-  assert.match(end, /km 80 2:00:00 3 attacks You km 90 2:15:00 6 attacks Team C km 100/);
+  assert.match(end, /km 80 2:00:00 3 attacks You km 90 2:15:00 6 attacks Team C km 99/);
   assert.match(end, /6 attacked at km 90\. 0 won/);
   assert.equal(end.match(REASON)?.length, 1);
   assert.match(text(true, 20), /Peloton You: 3, 7 \+1 Leads/);
+});
+
+// Feltet deles ved km 65, to minutter efter at udbruddet kørte forbi stedet (1:37:30).
+const SPLIT = /km 65 1:39:30 A group splits off You 7/;
+
+test("#6350: slukket kommer meldingen, når fronten passerer stedet, som i dag", () => {
+  for (const attack of [false, true]) {
+    assert.match(text(attack, 65), SPLIT);
+    assert.match(text(attack, 65), /km 65 · 1:37:30/);
+    assert.match(text(attack, 65), /8 riders You: 3, 11 \+2:00/, "grupperne vises, som de var, da de selv passerede");
+  }
+});
+
+test("#6350: tændt kommer den, når gruppen selv er fremme, og grupperne står på samme tid", () => {
+  for (const attack of [false, true]) {
+    assert.doesNotMatch(text(attack, 65, true), /splits off/);
+    assert.match(text(attack, 65, true), /0, 1 2 riders Leads Peloton You: 3, 7 \+1 \+1:14/);
+    assert.match(text(attack, 67, true), SPLIT);
+    assert.match(text(attack, 67, true), /km 67 · 1:40:30/);
+    assert.match(text(attack, 67, true), /8 riders You: 3, 11 \+0:50 7, 8 You: 7 \+1:58/);
+  }
+});
+
+test("#6350: i mål er hele løbet fortalt, også det, der skete efter vinderens tid (2:30:00)", () => {
+  const late = /km 99 2:30:15 A group splits off You 11/;
+  for (const attack of [false, true]) {
+    assert.match(text(attack, 99.9), late);
+    assert.doesNotMatch(text(attack, 99.9, true), late);
+    assert.match(text(attack, 100, true), late);
+  }
+});
+
+test("#6350: sammen med angrebsfilmen fortæller hver kontakt kun sit eget", () => {
+  assert.match(text(false, 100, true), /km 80 2:00:00 3 attacks and gains 0:10 You km 90 2:15:00 6 attacks and gains 0:14 km 99/);
+  assert.match(text(true, 100, true), /km 80 2:00:00 3 attacks You km 90 2:15:00 6 attacks Team C km 99/);
 });
