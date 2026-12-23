@@ -866,6 +866,8 @@ async function readSeasonSales(client, team, seasonId) {
   const owned = new Set((team.riders || []).map((r) => r.id));
   const prefix = `forced_debt_sale:${team.id}:${seasonId}:`;
   const sales = [];
+  /** @type {Map<string, number>} Credited, but still on the roster: rider -> booked amount. */
+  const credited = new Map();
   let paid = 0;
   let proceeds = 0;
   for (const row of rows) {
@@ -873,7 +875,10 @@ async function readSeasonSales(client, team, seasonId) {
       paid -= Number(row.amount);
     } else if (row.type === "forced_debt_sale" && row.idempotency_key?.startsWith(prefix)) {
       const riderId = row.idempotency_key.slice(prefix.length);
-      if (owned.has(riderId)) continue;
+      if (owned.has(riderId)) {
+        credited.set(riderId, Number(row.amount));
+        continue;
+      }
       sales.push({ riderId, name: row.metadata.params.riderName, order: row.metadata.saleOrder, bookedAt: Date.parse(row.created_at) });
       proceeds += Number(row.amount);
     }
@@ -885,7 +890,7 @@ async function readSeasonSales(client, team, seasonId) {
   if (paid > proceeds || (ordered && sales.some((sale, i) => sale.order !== i))) {
     throw new Error(`Incomplete forced sale history for team ${team.id}`);
   }
-  return { sales, paid, proceeds };
+  return { sales, credited, paid, proceeds, ordered };
 }
 
 /**
@@ -1102,7 +1107,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     const resumeDebt = Boolean(seasonId) && Object.hasOwn(team, "debt_breach_was_frozen");
     const prior = resumeDebt && team.debt_breach_streak > 0
       ? await readSeasonSales(supabaseClient, team, seasonId)
-      : { sales: [], paid: 0, proceeds: 0 };
+      : { sales: [], credited: new Map(), paid: 0, proceeds: 0, ordered: true };
     // Undo only the automatic repayments for the original decision. The
     // sale loop below always stops against the actual remaining balance.
     const interestExcludedDebt = Math.max(0, currentDebt + prior.paid - seasonInterest);
@@ -1147,7 +1152,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         const notForSale = toRiderIdSet(/** @type {{ leavingAfterRaceIds?: unknown }} */ (deps).leavingAfterRaceIds);
         const racingIds = new Set(await getRidersInActiveStageRace(supabaseClient, (team.riders || []).map((r) => r.id)));
         const sortedRiders = (team.riders || []).filter((r) => !racingIds.has(r.id) && !notForSale.has(r.id))
-          .sort((a, b) => (b.market_value || 0) - (a.market_value || 0));
+          // #9566: a rider already credited is sold first, or a value that has changed since would cost the team another one.
+          .sort((a, b) => Number(prior.credited.has(b.id)) - Number(prior.credited.has(a.id)) || (b.market_value || 0) - (a.market_value || 0));
         // #2912: loopets stop-kriterium bruger SAMME mål som bruddet blev
         // erklæret på (rente-eksklusivt). Ellers ville vi sælge ryttere for at
         // ramme et strengere mål end det der udløste tvangssalget.
@@ -1167,7 +1173,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         let runningDebt = debtAfterForcedSales;
         for (const rider of sortedRiders) {
           if (runningDebt <= debtCeiling) break;
-          const credit = rider.market_value || 0;
+          const credit = prior.credited.get(rider.id) ?? (rider.market_value || 0);
 
           const forcedSaleCredit = await creditTeam(
             team.id,
@@ -1312,7 +1318,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // #9566 · Frysning og sidste varsel har en fast nøgle pr. hold og sæson: en genkørsel sender
     // dem ikke igen, heller ikke når gælden og dermed teksten er ændret siden første forsøg.
     // Salgs-beskeden følger antallet af solgte ryttere: samme salg giver én besked, men sælger
-    // en genkørsel flere, skal manageren vide det.
+    // en genkørsel flere, skal manageren vide det. Er et salg bogført af den ældre kode, blev beskeden
+    // sendt uden nøgle, og så er det den almindelige dubletkontrol på 24 timer, der skal genkende den.
     const noticeOptions = (/** @type {string | null} */ cutoverBoardId) => ({
       supabase: supabaseClient, now: /** @type {{now?: Date}} */ (deps).now,
       cutoverBoardId: seasonId ? cutoverBoardId : null,
@@ -1324,7 +1331,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       await notifyManagerSafe(team.id, "board_critical",
         "The board forced a sale",
         `Your debt of ${interestExcludedDebt} CZ$ stayed over your division cap of ${debtCeiling} CZ$ for ${breachStreak} seasons in a row, so the board sold ${riders} for ${proceeds} CZ$ and put the money straight into your loans. Your debt is now ${debtAfterForcedSales} CZ$ and transfers stay frozen until you are back under the cap. If you are still over it at the next season change, the board will sell again. Repay loans, sell riders yourself, or cut wages before then.`,
-        noticeOptions(resumeDebt ? `debt-sale-${forcedSaleRiderNames.length}` : null),
+        noticeOptions(resumeDebt && prior.ordered ? `debt-sale-${forcedSaleRiderNames.length}` : null),
         {
           titleCode: "notif.debtCeilingForcedSale.title",
           titleParams: {},

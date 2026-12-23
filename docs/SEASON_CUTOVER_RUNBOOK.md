@@ -803,7 +803,9 @@ Gældsloftet måles uden den rente, skiftet selv lige har lagt på. Lånet huske
 
 **Før skiftet:** migrationen `2026-12-23-9566-loan-season-interest.sql` skal være kørt. Uden den virker et skifte uden stop som normalt, men et afbrudt skifte kan fryse hold, der er under loftet.
 
-**Ikke dækket før PR #9666:** et lån, der bliver betalt helt ud eller optaget, mens skiftet er stoppet, og et tvangssalg, der bliver afbrudt midt i. Et tvangssalg kræver to skifter i træk over loftet. Kontrollen her er derfor værnet for lørdag. Kør den fredag aften og igen lørdag lige før kl. 17: find alle managerhold med `debt_breach_streak >= 1`. Tag også de **parkerede** hold med, for lønnen køres for dem. Hvert af dem skal være under loftet for den division, det har efter op- og nedrykningen. Kommer en parkeret manager tilbage inden skiftet, kan holdet få en lavere division og dermed et lavere loft. Er et hold over, så stop og sig det til ejeren.
+**Uden PR #9666 (merges først efter skiftet 26/12)** er to ting ikke dækket: et lån, der bliver betalt helt ud, mens skiftet er stoppet, og et tvangssalg, der bliver afbrudt midt i. **Med den** skal også `2026-12-21-9566-season-interest.sql` og `2026-12-23-9566-forced-sale-repayment.sql` være kørt. Uden den sidste stopper skiftet for alle hold, hvis et tvangssalg rammer et hold med kassen i minus. Et lån, der bliver optaget, mens skiftet er stoppet, får stadig sæsonens rente.
+
+Et tvangssalg kræver to skifter i træk over loftet. Kontrollen her er derfor værnet for lørdag. Kør den fredag aften og igen lørdag lige før kl. 17: find alle managerhold med `debt_breach_streak >= 1`. Tag også de **parkerede** hold med, for lønnen køres for dem. Hvert af dem skal være under loftet for den division, det har efter op- og nedrykningen. Kommer en parkeret manager tilbage inden skiftet, kan holdet få en lavere division og dermed et lavere loft. Er et hold over, så stop og sig det til ejeren.
 
 ## S6 → S7 (26/12 2026): gradvis aldring (#8531)
 
