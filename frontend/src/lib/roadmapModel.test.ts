@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseTab, partitionItems, isRated, countUnrated, filterUnrated,
+  parseTab, partitionItems, isRated, countUnrated, filterUnrated, headerCounts,
   engineCounts, issueAreaCounts, splitChecking, CHECKING_VISIBLE, splitIssues, buildDoneList, latestIssueUpdates,
   groupPlan, planRanks, planStage, normalizeHorizon, issueTimeline,
   splitRecentDone, patchNotesByIssue, pickPatchNote, searchRoadmap, similarPublicIdeas, normalizeSearch,
@@ -92,6 +92,23 @@ test("countUnrated tæller pr. fane og samlet", () => {
     ["v1", { item_id: "v1", idea_score: 6, importance_score: 2 }],
   ]);
   assert.deepEqual(countUnrated(items, votes), { plan: 1, vote: 1, total: 4, rated: 2 });
+});
+
+test("headerCounts: stem-fanen har samme grundlag som fanens egen linje (#9057)", () => {
+  const items = [
+    item({ id: "p1", status: "planned" }),
+    item({ id: "v1", status: "active" }), // stemt
+    item({ id: "v2", status: "active" }), // ikke stemt
+    item({ id: "s1", status: "shipped" }),
+    item({ id: "a1", status: "archived" }),
+  ];
+  const votes = new Map([["v1", { item_id: "v1", idea_score: 5, importance_score: 4 }]]);
+  const ideas = partitionItems(items).ideas;
+  assert.deepEqual(ideas.map((i) => i.id).sort(), ["v1", "v2"]);
+  assert.deepEqual(headerCounts(items, ideas, votes, "vote"), { plan: 0, vote: 1, total: ideas.length, rated: 1 });
+  assert.deepEqual(headerCounts(items, ideas, votes, "vote"), countUnrated(ideas, votes));
+  // Øvrige faner tæller fortsat planlagte punkter med.
+  assert.deepEqual(headerCounts(items, ideas, votes, "plan"), { plan: 1, vote: 1, total: 3, rated: 1 });
 });
 
 test("filterUnrated returnerer alt når filteret er slået fra", () => {

@@ -648,7 +648,7 @@ Med løbsdagsflaget on er der **ét trænings-tick pr. hold og trup pr. løbsdag
 | Idempotens-lås | flag on: unik `(team_id, season_id, squad, game_day)`; flag off: unik `(team_id, tick_date)`. Reservation-first; Postgres 23505 → `alreadyRan` | `database/2026-09-15-4847-training-day-close-trigger.sql`, `dailyTrainingEngine.js` |
 | Manuel udløser | `POST /api/training/run-today`, `executedBy: "manager"` | `backend/routes/api.js:2733-2760` |
 | Automatisk udløser | flag on: samlet daglukning; flag off: assistent-sweep | `trainingDayCloseTrigger.js`, `trainingSweep.js` |
-| Sweep-vindue | Aktiv løbsdagssti: fra kl. 20 dansk tid **efter dagens sidste løb**. Kalenderdags-fallback (flag off): fra kl. 22. | `trainingDayCloseTrigger.js` (`SWEEP_FROM_HOUR = 20`), `trainingSweep.js` (`SWEEP_FROM_HOUR = 22`) |
+| Sweep-vindue | Aktiv løbsdagssti: fra kl. 20 dansk tid **efter dagens sidste løb** (fra kl. 24, når `training_midnight_from` er tændt, se §1.2). Kalenderdags-fallback (flag off): fra kl. 22. | `trainingDayCloseTrigger.js` (`SWEEP_FROM_HOUR = 20`), `trainingSweep.js` (`SWEEP_FROM_HOUR = 22`) |
 | Sweep-frekvens | cron-jobbet tikker **hvert 5. minut**; den aktive løbsdagssti venter både på kl. 20 og sidste finalization, og gentagne ticks er no-op | `trainingDayCloseTrigger.js`, `backend/cron.js` |
 | Hvem sweepes | hold hvor `is_bank=false`, `is_frozen=false`, `is_test_account=false`. `is_ai=false` er **fjernet** så længe `race_day_engine_enabled` er on (D4) | `trainingSweep.js:78-82` |
 | Master-flag | `daily_training_enabled` i `app_config`, fail-safe off | `backend/lib/dailyTrainingFlag.js` |
@@ -673,6 +673,101 @@ spiller; resten er assistenten.
    markedsblendet (`runMarketValueSundaySweep`), i den rækkefølge
    (`trainingSweep.js:154-181`). Selve træningen er uændret daglig; det er kun værdisiden der
    er søndags-gated (#3448, 6/8). **PR #4421 flytter dette skridt ud af sweepen** - se §9.
+
+### 1.2 Automatisk træning kl. 24 (#9435, #9588; bag slukket kontakt)
+
+Ejer 22/12: *"Spillere bestemmer selv hvornår de vil træne! Hvis de ikke træner, så træner
+spillet automatisk klokken 24 om aftenen."*
+
+**Kontakten** er `app_config.training_midnight_from`: `"off"` eller en dansk dato
+`"YYYY-MM-DD"`. Datoer fra og med den dato følger kl. 24-reglen, tidligere datoer kl. 20-reglen.
+En manglende række er slukket; enhver anden værdi er ugyldig og fejler lukket. Datoen sættes
+altid før kl. 20 på den dag, den gælder fra, og aldrig bagud. Kode: `trainingMidnight.js`;
+database: `2026-12-18-9435-training-midnight-from.sql`.
+
+| | Slukket | Tændt, fra tændingsdatoen |
+|---|---|---|
+| Spilleren kan selv træne og ændre dagens plan | til den automatiske træning, tidligst kl. 20 | til kl. 24 |
+| Spillet træner automatisk | samme aften fra kl. 20 | fra kl. 24, som gårsdag, i første kørsel (hvert 5. minut) |
+| Frist for manglende løbsbevis | kl. 02 | kl. 02 (uændret) |
+| Udbytte | ens | ens: samme motor, samme afregning, samme start på datoen |
+
+**Aldrig dobbelt.** Har spilleren trænet hele dagen, også kl. 23.59, gør natten intet. Blev et tryk
+eller en kørsel afbrudt, tager næste kørsel kun de felter, der mangler. Hver rytter får én
+kvittering pr. løbsdag og én opdatering af form og træthed pr. dato.
+
+**Den nye dag venter på gårsdagen.** `register_training_date_work` afviser en ny dato med
+`training_previous_date_open`, så længe holdets kl. 24-gårsdag er åben; et tryk får 409
+`previous_date_open`. Ellers ville den nye dag starte fra form og træthed før gårsdagens træning.
+`training_previous_date_open(hold, dato)` afgør det for alle: gårsdagen er åben, når holdet har en
+uafsluttet række for den, eller når natten stadig mangler at registrere holdet. Hold, som natten
+ikke træner (ingen løbsdage, ingen ryttere, parkeret, uden division), venter aldrig.
+
+**Nye ryttere** får den fælles start (`NEW_RIDER_START_CONDITION`), også når deres kl. 24-dato
+først registreres efter midnat, men før fristen kl. 02. Det er undtagelsen fra reglen om
+registrering samme dag (#8089).
+
+**Gem venter på gårsdagen (ejer 18/12, valg A).** Gårsdagen trænes på de planer, holdregler og
+ansatte, der står, når holdet afregnes. Derfor går hver rute, der ændrer dem, gennem gem-vagten
+(`trainingMidnightSaveGuard.js`) eller planlåsen (`createTrainNowPlanLock`). En ny gem-rute, der
+kan ændre et træningsresultat, skal have samme vagt.
+
+| Situation | Svar på et gem |
+|---|---|
+| Slukket, eller gårsdagen følger kl. 20-reglen | Går igennem. Intet databasekald ud over kontakten, som læses højst én gang i minuttet |
+| Tændt, holdets gårsdag er åben | 409 `previous_date_settling`: "Yesterday's training is being counted..." |
+| Tændt, databasen kan ikke svare på, om gårsdagen er åben | 503 `training_state_unavailable` |
+| Kontakten kan ikke læses | Læsningen prøves én gang til. Fejler den også, gælder en læsning fra samme danske dato; findes den ikke, svares 409 `previous_date_settling`. Fejlen meldes, og næste gem læser igen |
+
+**Sæsonskiftet.** På den afsluttede sæsons sidste dato gælder samme regel: datoen afregnes for de
+hold, der kørte i sæsonen, med skæringstid i sæsonslutningens claim eller skiftets
+`transition_at` (se "Skiftet er afkoblet fra aftenkørslen" ovenfor). Et ugyldigt `transition_at`
+springes over og må aldrig stoppe registrering eller gem
+(`2026-12-22-9588-midnight-safe-read.sql`).
+
+**Tænd og sluk (kun ejeren siger til).**
+
+- **Tænd** før kl. 19.55, og kun når #9704 er migreret
+  (`to_regprocedure('public.training_cutover_state()')` er ikke NULL). Kommandoen sætter selv dagens
+  danske dato. Svarer den med 0 rækker, er der ikke tændt:
+
+```sql
+UPDATE app_config
+SET value = to_jsonb(to_char(now() AT TIME ZONE 'Europe/Copenhagen', 'YYYY-MM-DD')), updated_at = now()
+WHERE key = 'training_midnight_from'
+  AND (now() AT TIME ZONE 'Europe/Copenhagen')::time < '19:55'
+RETURNING value;
+```
+
+- **Sluk** kun mellem kl. 02.05 og kl. 19.55, når alle gårsdage er lukket. Kommandoen virker kun i
+  det tidsrum. Svarer den med 0 rækker, er der ikke slukket:
+
+```sql
+UPDATE app_config
+SET value = '"off"'::jsonb, updated_at = now()
+WHERE key = 'training_midnight_from'
+  AND (now() AT TIME ZONE 'Europe/Copenhagen')::time BETWEEN '02:05' AND '19:55'
+RETURNING value;
+```
+
+  Slukkes der før, kan et gem ændre en gårsdag, som ikke er færdig. Indtil fristen kl. 02 kan en
+  lukket gårsdag også åbnes igen for en rytter, der kom til holdet sent på dagen (#8606), så
+  tallene nedenfor er først endelige derefter. Slukkes der efter kl. 20,
+  trænes dagens dato inden for 5 minutter, selv om spillerne har fået at vide, at de har til kl. 24.
+- **Alle gårsdage er lukket**, når begge tal er 0. De skal læses, mens kontakten stadig er tændt:
+
+```sql
+WITH d AS (SELECT (now() AT TIME ZONE 'Europe/Copenhagen')::date AS today)
+SELECT
+  (SELECT count(*) FROM teams t WHERE t.is_ai IS NOT TRUE
+     AND public.training_previous_date_open(t.id, d.today)) AS hold_der_venter,
+  (SELECT count(*) FROM training_date_work w
+     WHERE w.status IN ('pending','partial') AND w.tick_date < d.today) AS aabne_gamle_datoer
+FROM d;
+```
+
+Hjælp, ventelinjen på Træning og beskeden ved gem følger selv kontakten. Hele natten er prøvet mod
+en rigtig Postgres i `trainingMidnightSweep9435.pglite.test.js`.
 
 ---
 
@@ -1009,7 +1104,7 @@ og blev sidst rørt 3/8.
 
 **Skader (#5865, bygget, SLUKKET):** `seasonInjuryReset.js` bag `season_injury_reset_mode`
 = **`off`** (nuværende adfærd: en aktiv skade eller sygdom løber uændret ind i den nye sæson).
-Modes: `clear` (alle forsvinder), `cap` (afkortes til `season_injury_reset_cap_days` dage efter
+Modes: `clear` (alle forsvinder, også skadefelter efter en udløbet skade), `cap` (afkortes til `season_injury_reset_cap_days` dage efter
 skiftet), `light` (kun skader inden for `season_injury_reset_light_max_days` dage forsvinder).
 Dagene regnes fra den nye sæsons `start_date` (skiftets dato). Rører kun skade-kolonnerne,
 er idempotent, og springes over hvis den nye sæson allerede har kørt løbsdage. Ejeren vælger
@@ -1582,7 +1677,13 @@ Alt nedenfor ligger bag `training_tick_per_race_day`, som er **on** i S4 (read-o
 - **Trænings-slot-vagten (G9).** Andels-gaten måler en tilstand og er uændret. Spring-gaten var kalibreret mod én kalenderdags træning mellem to snapshots. På løbsdags-ticket tæller vagten de løbsdags-ticks der faktisk blev kørt i intervallet (medianen pr. hold, trupper talt én gang) og regner dem om til kalenderdags-ækvivalenter via G1-deleren i `trainingRaceDayTick.js`. Spring-loftet skaleres med det tal, dog aldrig under 1, så vagten aldrig bliver mere følsom end i dag. Der divideres bevidst **ikke** med det rå antal ticks: deleren holder sæsonens samlede udvikling uændret, så en normal løbsdato er omtrent én kalenderdags træning, og at dividere med antallet af løbsdage ville gøre vagten blind. Kan tick-tallet ikke læses, droppes spring-gaten for det snapshot (Sentry får besked) i stedet for at fyre en falsk alarm.
 - **Off-season.** Uden en aktiv sæson er en dato **ikke** en træningsdag: intet tick, og dermed heller ikke den restitution der kører i ticket (§5.1), og ingen historik. Rytternes trænings-tilstand står stille, til sæsonskiftets nulstilling (§5.2) og planernes overførsel i `seasonTransition.js` tager over. Begge sweeps logger tilstanden én gang pr. dansk dato og returnerer `offSeason: true`. Day-close-sweepen sætter ikke sin dags-claim, så en sæson der aktiveres senere samme aften stadig kører. Løbsdags-aksen springer ingen løbsdage over hen over hullet, fordi den starter forfra i den nye sæson, og `gameDaySpansByDivision` opfinder ingen træningsdage før sæsonens første løbsdato. Adfærden med en aktiv sæson (S3) er uændret.
 - **Ingen sæsonpause (ejer 26/10, #7282).** Ordret: *"Vi har aftalt, at der ikke er sæsonpause."* Dagen efter forrige sæsons sidste dato hører til den nye sæson. Datoer før den nye sæsons første løbsdato er **rene træningsdatoer**: hver dato er 5 løbsdage uden løb (`BRIDGE_SLOTS_PER_DATE`), ens for alle divisioner. Manageren eget program (slot 1-5), normal træthed og restitution, ungdom som normalt, Træn nu virker. De får negative løbsdagsnumre talt tilbage fra første løbsdato (datoen før er -5..-1), så de aldrig rammer aksen, der starter på 0. Missede brodatoer indhentes automatisk af indexet, præcis én gang pr. hold (nøglen er den samme som på løbsdage). Kvitteringen viser "Aktivitet 1-5" i stedet for løbsdagsnummer. Sæsonskifte-tjekket advarer (gult, ingen spærre) hvis der er dage uden løb mellem to sæsoner. Kode: `trainingDateReadiness.js` (`bridgeGameDays`, `loadSeasonBridgeBounds`), `trainingDateClose.js` (`loadTrainingDateIndex`). Punktet ovenfor (ingen aktiv sæson) gælder stadig kun i selve skiftet.
-- **Før S7 og senere sæsonstarter kræves `complete` for afslutningsdatoens aktive managerhold.** Afventende arbejde og `needs_reconciliation` skal afklares før skiftet. Søndagens træning hører til den nye sæson. [Ejerens afklaring](https://github.com/NicolaiDolmer/CyclingZone/issues/9302#issuecomment-7515479482).
+- **Sæsonskiftet venter ikke på træning (ejer 22/12, #9704).** Ordret: *"Spillere bestemmer selv hvornår de vil træne! Hvis de ikke træner, så træner spillet automatisk klokken 24 om aftenen."* Skiftet kl. 17 tvinger, standser og venter derfor aldrig på træning. Det afløser kravet om `complete` før skiftet ([#9302](https://github.com/NicolaiDolmer/CyclingZone/issues/9302#issuecomment-7515479482)). Søndagens træning hører stadig til den nye sæson.
+  - **Lukket mens skiftet kører.** Fra skiftets claim til den nye sæson er åben, afviser databasen al træningsskrivning i den gamle sæson (`require_published_season_for_training`). Dør arbejderen, forbliver træningen lukket, til skiftet er genoptaget og åbnet. Spilleren ser "Sæson 7 åbner. Træning er tilbage om få minutter."
+  - **Efter åbningen** træner "Træn nu" resten af dagen stadig den gamle sæsons sidste dato, og natten kl. 24 tager resten. Holdet ses fra den division, det kørte i, og dagens løb findes på datoen (`racesByDate`), også for et oprykket hold. Planerne er dem, spilleren retter nu, altså den nye sæsons. Hold og ryttere, der er kommet til efter skæringstidspunktet (`finalDateCutoff`), hører til den nye sæson.
+  - **Udgangspunktet er den nye sæsons.** Form, træthed og skader nulstilles i skiftet, og en dato, der ikke er regnet færdig, regnes færdig fra den nulstillede tilstand (`season_cutover_training_handoff`). Kvitteringer røres ikke. En foreløbig tilstand fra "Træn nu" rulles tilbage først, så dagens belastning aldrig tæller to gange.
+  - **Hverken fald eller fremgang går tabt.** Skiftets aldring læser og skriver evner, mens træningen er lukket. En træning, der begyndte før åbningen, er regnet fra evnerne før aldringen; databasen afviser den, og den regnes om fra de nye evner. Det gælder, uanset om `gradual_aging_8531` er tændt.
+  - **Rækkefølgen holder.** Den nye sæsons første dato registreres først, når holdets og dets rytteres datoer i den gamle sæson er lukket (`training_previous_date_open`).
+  - **Gælder først med migrationen** `2026-12-22-9704-cutover-training-apart.sql`. Indtil `training_cutover_state()` findes i databasen, venter skiftet på træningen som før, for ellers ville afregningen sætte rytterne i karantæne.
 - **Fra S7 følger managerens valgte trænings- og hvileplaner med (ejer 8/12, #9302).** Overgangssøndagens pas bruger den valgte plan. Aftenkørslen bruger løbskalenderens slutdato for S6 og det fastlagte træningsvindue for S7. Hvis S7 venter, planlægges overgangssøndagen stadig kun i S7.
 - **Til og med S6 fulgte hvile-planer ikke med ved sæsonskiftet (ejer 6/11, #7637).** Planernes overførsel (`carryTrainingPlans` i `seasonCarryOver.js`) springer planer med intensitet `rest` over. En hvile-plan som ingen har rørt, må ikke lade en rytter stå stille ind i en ny sæson; rytteren får standardplanen, og manageren kan vælge hvile igen bevidst. Antallet står i overførslens stats som `skipped_rest_plan`. Eksisterende planer i databasen ændres ikke.
 
@@ -1726,6 +1827,19 @@ Kontakt `training_day_override_8592` (off | beta | on), seedet off; tænding er 
 - **API:** `GET|PUT|DELETE /api/training/programs/day-overrides`. PUT tager `{ riderIds?, groupId?, date, session }` (en gruppe giver én række pr. medlem på skrivetidspunktet); DELETE er "Tilbage til planen".
 - **Prognoser:** `GET /forecast` og `GET /forecast/week` får datoens valg (`dateOverride` pr. rytter i dag, `dayOverrides` pr. dag i ugen) og regner med samme forrang.
 - **Kontakten off:** motoren er bit-identisk med en frossen kopi af merge-basen (`backend/lib/trainingDayOverride8592.golden.json`), og API'et afviser skrivning med 409 `feature_disabled`.
+
+### 13.13 Gradvis aldring: ét point ad gangen gennem sæsonen (#8531; bag slukket kontakt)
+
+Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-only og skal ske før sæsonskiftet. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
+
+- **Skiftet:** samme beregning som før. Faldet gemmes i `rider_aging_plan` (ét point pr. række) i samme transaktion som rytterens udviklingslog; evnerne røres ikke. Lofter, pension og varsler er uændrede. AI-hold og ryttere, der går på pension i skiftet, får hele faldet straks, som før.
+- **Fordelingen:** fast pr. rytter og sæson, jævnt over sæsonens løbsdatoer undtagen den sidste. Planen følger rytteren ved salg, frigivelse og kontrakt.
+- **Natten:** når datoen er slut, og rytterens træning på datoen er afregnet (senest kl. 06), trækker `apply_due_rider_aging` de forfaldne point relativt og aldrig under 0, med slid og kvittering i samme transaktion. Mistede nætter indhentes. Aldrig mellem to etaper samme dag: er dagens første etape i gang, venter faldet, til dagens etaper er kørt.
+- **Slid** tilskrives, når pointet falder. Holdarbejde og lederskab planlægges ikke og får intet slid, for de falder aldrig i databasen (#9681).
+- **Træningen:** er et point faldet for rytteren inden for den seneste time, afviser `commit_training_date_tick` gemningen. Feltet læses og regnes om, og nyt forsøg sender de læste evner med til præcis sammenligning. Uden et nyt fald er der intet ekstra kald. Ingen kompensation: rytteren træner ud fra sit niveau den dag.
+- **Næste skifte** trækker først resten af tidligere sæsoners plan, også med slukket kontakt, og et skifte med en uafsluttet plan afvises.
+- **Spilleren** ser kun `rider_aging_falls`, dvs. fald, der er sket. Planen må aldrig læses af et endpoint, en fejltekst eller et adminbillede.
+- **Kontakten off:** skiftet og træningen skriver som før (skiftet spørger kun ekstra, om der ligger en uafsluttet plan). Slukkes den midt i en sæson, venter resten til næste skifte.
 
 ## Program R5 · tildeling og gruppemedlemmer (#8608, ejer 23/11)
 

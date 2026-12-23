@@ -24,7 +24,7 @@
 
 import { createHash } from "node:crypto";
 // #8830 (ejer 26/11 aften): ungdommens overlap-baand har EEN kilde (S6: intet overlap).
-import { SQUAD_MULTI_RACE_DAY_SHARE_BAND } from "./calendarTierCaps.js";
+import { SQUAD_MULTI_RACE_DAY_SHARE_BAND, youthRaceProgramForSeason } from "./calendarTierCaps.js";
 
 export const MINI_SQUADS = Object.freeze(["u23", "junior"]);
 
@@ -359,6 +359,214 @@ export function selectMiniEditions({ squad, anchors = [], miniCatalog = [] }) {
   };
 }
 
+// ── Maal pr. ryttertype, talt paa etaperne (#9164, ejer 22/12) ─────────────────────
+
+/**
+ * Hvilken ryttertype én etape er et maal for, eller null. Dommen bruger etapens terraen og
+ * afslutning, altsaa det rytterne faktisk koerer. En flad etape med spurt op ad bakke er ikke
+ * entydig og taeller for ingen.
+ * @param {{ profile_type?: string|null, finale_type?: string|null }} stage
+ */
+export function riderTypeGoalOfStage(stage) {
+  const terrain = String(stage?.profile_type ?? ""), finale = String(stage?.finale_type ?? "");
+  if (terrain.startsWith("itt")) return "enkeltstart";
+  if (terrain === "ttt") return null;
+  if (terrain === "cobbles" || terrain === "gravel") return "brosten";
+  if (finale === "flat_sprint") return "sprinter";
+  if (terrain.endsWith("mountain")) return "klatrer";
+  if (finale === "punch" || finale === "wall_finish" || (terrain === "hilly" && finale === "uphill_sprint")) return "bakke";
+  return null;
+}
+
+/**
+ * Ejerens regel fra S7: antal FORSKELLIGE loeb hver ryttertype har et maal i. Et loeb taeller
+ * hoejst én gang pr. type, uanset hvor mange passende etaper det har. Et etapeloeb er ogsaa et
+ * maal for allrounderne (det samlede klassement).
+ * @param {{ raceRows?: any[], profilesByPoolRaceId?: Map<any, any[]> }} args
+ */
+export function youthRiderTypeGoals({ raceRows = [], profilesByPoolRaceId = new Map() } = {}) {
+  /** @type {Record<string, number>} */
+  const counts = Object.fromEntries(RIDER_TYPES.map((t) => [t, 0]));
+  for (const row of raceRows) {
+    /** @type {Set<string|null>} */
+    const goals = new Set((profilesByPoolRaceId.get(row.pool_race_id) ?? []).map(riderTypeGoalOfStage));
+    if (row.race_type === "stage_race") goals.add("allround");
+    for (const t of goals) if (t) counts[t] += 1;
+  }
+  return counts;
+}
+
+/** Brud paa reglen om mindst to maal pr. ryttertype. @param {string} squad @param {Record<string, number>} goals */
+export function youthRiderTypeGoalViolations(squad, goals) {
+  return RIDER_TYPES.filter((t) => (goals[t] ?? 0) < MIN_GOALS_PER_RIDER_TYPE)
+    .map((t) => `${squad}: rider type ${t} has a goal in ${goals[t] ?? 0} race(s), below ${MIN_GOALS_PER_RIDER_TYPE} (#7471, #9164)`);
+}
+
+// ── Det faste program fra S7 (#9164, ejer 16/12) ───────────────────────────────
+
+const DAY_MS = 86_400_000;
+const dateNumber = (/** @type {string} */ localDate) => Date.parse(`${localDate}T00:00:00Z`) / DAY_MS;
+
+/**
+ * Hvor mange etaper hver dato faar, naar `stages` fordeles paa `dates` datoer i traek: de
+ * foerste datoer tager resten, saa et loeb slutter med faerrest etaper (7 paa 4 = 2/2/2/1).
+ * @param {number} stages @param {number} dates
+ */
+export function stagesPerDate(stages, dates) {
+  return Array.from({ length: dates }, (_, i) => Math.floor(stages / dates) + (i < stages % dates ? 1 : 0));
+}
+
+/**
+ * De vinduer af datoer i traek et loeb kan koere paa inden for seniorudgavens egne datoer. En
+ * dato taeller kun med, hvis senioren har mindst lige saa mange etaper dér: hver ungdomsetape
+ * arver én senioretapes game_day.
+ * @param {any} anchor @param {number} stages @param {number} dates
+ */
+function programWindows(anchor, stages, dates) {
+  /** @type {Map<number, any[]>} */
+  const byDate = new Map();
+  for (const s of [...anchor.stages].sort((a, b) => a.game_day - b.game_day || a.stage_number - b.stage_number)) {
+    const day = dateNumber(cphDate(s.scheduled_at));
+    byDate.set(day, [...(byDate.get(day) ?? []), s]);
+  }
+  const seniorDays = [...byDate.keys()].sort((a, b) => a - b);
+  const counts = stagesPerDate(stages, dates);
+  const middle = (seniorDays[0] + seniorDays[seniorDays.length - 1]) / 2;
+  const windows = [];
+  for (const first of seniorDays) {
+    if (!counts.every((n, i) => (byDate.get(first + i)?.length ?? 0) >= n)) continue;
+    const last = first + dates - 1;
+    const picks = counts.flatMap((n, i) => {
+      const onDate = byDate.get(first + i) ?? [];
+      return miniStageIndexes(onDate.length, n).map((k) => onDate[k]);
+    });
+    windows.push({ first, last, picks, offCentre: Math.abs((first + last) / 2 - middle) });
+  }
+  return windows;
+}
+
+/**
+ * #9164: udvalget naar saesonen har et fast program. Endagsloeb ligger paa seniorens dato.
+ * Etapeloeb ligger midt i seniorens Grand Tour, flyttet saa lidt som muligt for at undgaa
+ * (1) overlap med et andet ungdomsloeb og (2) et loeb dagen foer eller efter: helst en
+ * loebsfri dato efter et etapeloeb (#6667). Det er de datoer ejeren saa dag for dag 16/12.
+ *
+ * Mangler et loeb, staar det i `missing` og erstattes ALDRIG af et andet.
+ * @param {{ squad: string, program: readonly any[], anchors?: any[], miniCatalog?: any[] }} args
+ */
+export function selectYouthProgram({ squad, program, anchors = [], miniCatalog = [] }) {
+  const anchorByExternalId = new Map(anchors.filter((a) => a?.stages?.length).map((a) => [a.external_id, a]));
+  const miniByExternalId = new Map(miniCatalog.map((r) => [r.external_id, r]));
+  /** @type {string[]} */
+  const missing = [];
+  const options = [];
+  for (const race of program) {
+    const anchor = anchorByExternalId.get(race.externalId);
+    const row = miniByExternalId.get(miniEditionExternalId(race.externalId, squad));
+    if (!anchor) { missing.push(`${race.name} is not in the senior Division 1 calendar`); continue; }
+    if (!row) { missing.push(`${race.name} has no mini row in the catalog`); continue; }
+    if (Number(row.stages) !== race.stages) { missing.push(`${race.name} has ${row.stages} stages in the catalog, the program has ${race.stages}`); continue; }
+    const windows = programWindows(anchor, race.stages, race.dates);
+    if (!windows.length) { missing.push(`${race.name} has no ${race.dates} consecutive senior dates with room for ${race.stages} stages`); continue; }
+    options.push({ race, anchor, row, windows });
+  }
+  // Faerrest muligheder foerst: endagsloebene ligger fast, etapeloebene viger for dem.
+  options.sort((a, b) => a.windows.length - b.windows.length || a.windows[0].first - b.windows[0].first);
+  /** @type {any[]} */
+  const placed = [];
+  const picked = options.map(({ anchor, row, windows }) => {
+    const cost = (/** @type {any} */ w) => {
+      const overlaps = placed.filter((p) => w.first <= p.last && p.first <= w.last).length;
+      const noRest = placed.filter((p) => (w.stageRace && p.first === w.last + 1) || (p.stageRace && w.first === p.last + 1)).length;
+      return [overlaps, noRest, w.offCentre, -w.first];
+    };
+    const ranked = windows.map((w) => ({ ...w, stageRace: w.picks.length > 1 })).map((w) => ({ w, c: cost(w) }))
+      .sort((x, y) => x.c.map((v, i) => v - y.c[i]).find((d) => d !== 0) ?? 0);
+    const best = ranked[0].w;
+    placed.push(best);
+    return { anchor, row, squad, stages: best.picks.length, picks: best.picks, gameDays: best.picks.map((/** @type {any} */ p) => p.game_day) };
+  });
+  return {
+    squad, picked, missing,
+    stageCount: picked.reduce((n, c) => n + c.stages, 0),
+    coverage: riderTypeCoverage(picked.map((c) => c.row)),
+  };
+}
+
+/**
+ * #9164: den uafhaengige maaling af en trups FAERDIGE kalender (de raekker der skrives), saa
+ * pakkeren ikke godkender sig selv. En rytter er bundet fra loebets foerste til sidste etape, saa
+ * to loeb overlapper, naar perioderne deler mindst én dansk dato (eller ét game_day-nummer, som
+ * databasen binder paa), ogsaa naar der ingen etape er den dag.
+ * @param {{ raceRows?: any[], stageRows?: any[] }} args
+ */
+export function measureYouthCalendar({ raceRows = [], stageRows = [] } = {}) {
+  /** @type {Map<any, any[]>} */
+  const stagesByRace = new Map();
+  for (const s of stageRows) stagesByRace.set(s.pool_race_id, [...(stagesByRace.get(s.pool_race_id) ?? []), s]);
+  const races = raceRows.flatMap((r) => {
+    const stages = [...(stagesByRace.get(r.pool_race_id) ?? [])].sort((a, b) => a.stage_number - b.stage_number);
+    if (!stages.length) return [];
+    const days = stages.map((s) => dateNumber(cphDate(s.scheduled_at)));
+    const gameDays = stages.map((s) => Number(s.game_day));
+    const first = Math.min(...days), last = Math.max(...days);
+    return [{
+      id: r.pool_race_id, name: r.name ?? String(r.pool_race_id), stages: stages.length, first, last,
+      firstGameDay: Math.min(...gameDays), lastGameDay: Math.max(...gameDays),
+      dates: new Set(days).size, missingDates: last - first + 1 - new Set(days).size,
+      inOrder: stages.every((s, i) => i === 0 || Date.parse(s.scheduled_at) > Date.parse(stages[i - 1].scheduled_at)),
+    }];
+  }).sort((a, b) => a.first - b.first || a.last - b.last);
+  const asDate = (/** @type {number} */ day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+  const period = (/** @type {any} */ r) => `${r.name} (${asDate(r.first)}${r.last > r.first ? ` - ${asDate(r.last)}` : ""})`;
+  const overlaps = [], noRest = [];
+  for (const [i, a] of races.entries()) for (const b of races.slice(i + 1)) {
+    const sameDate = a.first <= b.last && b.first <= a.last;
+    if (sameDate || (a.firstGameDay <= b.lastGameDay && b.firstGameDay <= a.lastGameDay)) overlaps.push(`${period(a)} x ${period(b)}`);
+    else if (a.stages > 1 && b.first === a.last + 1) noRest.push(`${period(b)} starts the day after ${period(a)}`);
+  }
+  /** @type {Map<number, number>} */
+  const racesOnDate = new Map();
+  for (const r of races) for (let d = r.first; d <= r.last; d += 1) racesOnDate.set(d, (racesOnDate.get(d) ?? 0) + 1);
+  return {
+    raceCount: races.length, stageCount: races.reduce((n, r) => n + r.stages, 0),
+    racingDates: new Set(stageRows.map((s) => cphDate(s.scheduled_at))).size,
+    // Datoer hvor to eller flere loeb binder truppens ryttere, og det hoejeste antal paa én dato.
+    overlapDays: [...racesOnDate.values()].filter((n) => n > 1).length,
+    maxOverlap: Math.max(0, ...racesOnDate.values()),
+    overlaps, noRest,
+    gaps: races.filter((r) => r.missingDates > 0).map((r) => `${period(r)} has ${r.missingDates} date(s) without a stage`),
+    outOfOrder: races.filter((r) => !r.inOrder).map(period),
+  };
+}
+
+/**
+ * #9164: de haarde stop for en trup med fast program, doemt paa de faerdige raekker. Uden fast
+ * program (S6 og foer) er listen tom, saa de saesoner er uaendrede.
+ * @param {{ squad: string, seasonNumber?: number|null, raceRows?: any[], stageRows?: any[], externalIdOf?: (id: any) => any }} args
+ */
+export function detectYouthProgramViolations({ squad, seasonNumber = null, raceRows = [], stageRows = [], externalIdOf = () => null }) {
+  const program = youthRaceProgramForSeason(squad, seasonNumber);
+  if (!program) return [];
+  const m = measureYouthCalendar({ raceRows, stageRows });
+  const violations = [
+    ...m.overlaps.map((v) => `${squad}: two youth races share dates: ${v} (#9164)`),
+    ...m.gaps.map((v) => `${squad}: stages must be on consecutive dates: ${v} (#9164)`),
+    ...m.outOfOrder.map((v) => `${squad}: stages are not in order: ${v} (#9164)`),
+  ];
+  const stagesByExternalId = new Map(raceRows.map((r) => [
+    externalIdOf(r.pool_race_id), stageRows.filter((s) => s.pool_race_id === r.pool_race_id).length,
+  ]));
+  for (const race of program) {
+    const id = miniEditionExternalId(race.externalId, squad);
+    const stages = stagesByExternalId.get(id) ?? 0;
+    if (stages !== race.stages) violations.push(`${squad}: ${race.name} has ${stages} of ${race.stages} stages in the calendar (#9164)`);
+    stagesByExternalId.delete(id);
+  }
+  if (stagesByExternalId.size) violations.push(`${squad}: ${stagesByExternalId.size} race(s) outside the owner's program (#9164)`);
+  return violations;
+}
+
 /**
  * Den faerdige trup-kalender i packSquadCalendar's form (saa materializerens skrive-sti,
  * rapport og gates er de samme), plus `slotsForDate` med ungdommens egne klokkeslaet.
@@ -368,13 +576,17 @@ export function selectMiniEditions({ squad, anchors = [], miniCatalog = [] }) {
  * en senior-tid eller en anden ungdomsetape paa datoen.
  *
  * @param {{ squad: "u23"|"junior", anchors: SeniorAnchor[], miniCatalog: object[], from: Date,
- *   days: number, latest?: string, seasonLastRaceDay?: string|null }} args  from = materializerens anker
+ *   days: number, latest?: string, seasonLastRaceDay?: string|null, seasonNumber?: number|null }} args  from = materializerens anker
  *   (real_day 0 = dagen efter); seasonLastRaceDay = saesonens sidste loebsdag (dansk dato).
  */
-export function packMiniEditionCalendar({ squad, anchors = [], miniCatalog = [], from, days, latest = MINI_LATEST_SLOT, seasonLastRaceDay = null }) {
+export function packMiniEditionCalendar({ squad, anchors = [], miniCatalog = [], from, days, latest = MINI_LATEST_SLOT, seasonLastRaceDay = null, seasonNumber = null }) {
   const rules = rulesFor(squad);
   const firstDate = calendarDayZero(from);
-  const selection = selectMiniEditions({ squad, anchors, miniCatalog });
+  // #9164: fra S7 er loebene valgt af ejeren. Foer S7 fyldes der op som hidtil (bit-identisk).
+  const program = youthRaceProgramForSeason(squad, seasonNumber);
+  const fixed = program ? selectYouthProgram({ squad, program, anchors, miniCatalog }) : null;
+  const filled = fixed ? null : selectMiniEditions({ squad, anchors, miniCatalog });
+  const selection = /** @type {NonNullable<typeof fixed | typeof filled>} */ (fixed ?? filled);
   const seniorTimes = seniorTimesByDate(anchors);
   const youthTimes = new Map();
   const violations = [];
@@ -410,13 +622,16 @@ export function packMiniEditionCalendar({ squad, anchors = [], miniCatalog = [],
   for (const st of stageTimes) st.lane = (slotsByDate.get(st.localDate) ?? []).indexOf(st.minute);
   for (const p of placements) for (const st of p.stagesPlaced) { delete st.localDate; delete st.minute; }
 
-  if (selection.gtCount < 3) violations.push(`${squad}: ${selection.gtCount} of 3 mini Grand Tours (senior D1 has fewer GTs or a mini row is missing) (#7471)`);
-  if (selection.overlapShare > rules.overlapShare.max + 1e-9) violations.push(`${squad}: ${(100 * selection.overlapShare).toFixed(1)} % of race days have two youth races at once, above ${(100 * rules.overlapShare.max).toFixed(0)} % (#8830)`);
-  if (selection.monumentCount < rules.monuments) violations.push(`${squad}: ${selection.monumentCount} of ${rules.monuments} mini monuments (#7471)`);
-  for (const t of RIDER_TYPES) {
+  if (fixed) for (const reason of fixed.missing) violations.push(`${squad}: ${reason} (#9164)`);
+  if (filled && filled.gtCount < 3) violations.push(`${squad}: ${filled.gtCount} of 3 mini Grand Tours (senior D1 has fewer GTs or a mini row is missing) (#7471)`);
+  if (filled && filled.overlapShare > rules.overlapShare.max + 1e-9) violations.push(`${squad}: ${(100 * filled.overlapShare).toFixed(1)} % of race days have two youth races at once, above ${(100 * rules.overlapShare.max).toFixed(0)} % (#8830)`);
+  if (filled && filled.monumentCount < rules.monuments) violations.push(`${squad}: ${filled.monumentCount} of ${rules.monuments} mini monuments (#7471)`);
+  // #9164: med fast program taelles maalene paa ruternes etaper (youthRiderTypeGoalViolations), naar
+  // de er trukket. Her kendes kun loebets maerkat, og det gaelder stadig for S6 og foer.
+  for (const t of filled ? RIDER_TYPES : []) {
     if (selection.coverage[t] < MIN_GOALS_PER_RIDER_TYPE) violations.push(`${squad}: rider type ${t} has ${selection.coverage[t]} goal(s), below ${MIN_GOALS_PER_RIDER_TYPE} (#7471)`);
   }
-  for (const name of selection.missingMini) violations.push(`${squad}: senior D1 race "${name}" has no mini row in the catalog (#7471)`);
+  for (const name of filled?.missingMini ?? []) violations.push(`${squad}: senior D1 race "${name}" has no mini row in the catalog (#7471)`);
 
   const usedGameDays = new Set(placements.flatMap((p) => p.stagesPlaced.map((s) => s.game_day)));
   const racingDates = new Set(placements.flatMap((p) => p.stagesPlaced.map((s) => s.real_day)));

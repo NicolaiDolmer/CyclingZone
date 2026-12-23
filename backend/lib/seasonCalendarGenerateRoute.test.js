@@ -74,6 +74,14 @@ test("GET preview henter de felter terræntrinnet vælger efter, og ingen pensio
   assert.match(block, /\.is\("retired_at", null\)/);
 });
 
+test("Preview og Generér springer de grupper over, som sæsonskiftet lukker (#9431)", () => {
+  const preview = handlerBlock('router.get("/admin/seasons/:id/generate-calendar/preview"');
+  assert.match(preview, /closingPoolIds = new Set\(await poolIdsClosedByCutover\(/);
+  assert.match(preview, /filter\(\(p\) => !closingPoolIds\.has\(p\.id\)\)/);
+  const post = handlerBlock('router.post("/admin/seasons/:id/generate-calendar"');
+  assert.match(post, /materializeTierCalendars\(\{[\s\S]*?cutoverRetiredPoolIds: await poolIdsClosedByCutover\(/);
+});
+
 test("POST /admin/seasons/:id/generate-calendar er requireAdmin + adminWriteLimiter-gated", () => {
   assert.match(
     apiSource,
