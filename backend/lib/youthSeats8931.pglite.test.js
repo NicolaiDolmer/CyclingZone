@@ -419,6 +419,21 @@ test("en ventende tilmelding beholder sin plads i køen, mens grupperne lægges 
   assert.equal((await settle(db, open, { now: "2027-01-02T19:00:00Z" })).status, "accepted");
 });
 
+test("rækkefølgen i køen holder gennem en ny sæson og en omlægning: den, der har ventet længst, får den første ledige plads", async () => {
+  for (const t of [5, 6, 7]) await request(db, t); // alle pladser er taget
+  await request(db, 8, { now: "2026-12-29T12:02:00Z" });
+  await request(db, 4, { now: "2026-12-29T12:03:00Z" });
+  await db.query("UPDATE public.youth_seat_requests SET season_id=$1 WHERE status='waiting'", [S6]);
+  const [first, second] = await waiting(db);
+  await seasonRun("riders");
+  await db.query("UPDATE public.teams SET junior_league_division_id=NULL WHERE id=$1", [team(2)]); // en plads bliver fri imens
+  for (const open of [second, first]) assert.deepEqual(await settle(db, open), WAITING);
+  await db.query("UPDATE public.youth_season_runs SET status='applied'");
+  assert.deepEqual(await settle(db, second), WAITING, "nummer to springer ikke over, selv om den bliver prøvet først");
+  assert.equal((await settle(db, first)).status, "accepted");
+  assert.deepEqual((await requests(db)).filter((r) => [4, 8].includes(r.team)).map((r) => [r.team, r.status]).sort(), [[4, "waiting"], [8, "accepted"]]);
+});
+
 test("er omlægningen færdig eller opgivet, kan man tilmelde sig", async () => {
   await seasonRun("applied"); await seasonRun("restored");
   assert.equal((await request(db, 4)).status, "accepted");
