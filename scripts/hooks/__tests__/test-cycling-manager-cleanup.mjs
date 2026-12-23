@@ -154,9 +154,15 @@ test('en levende session i mappen: worktree og orphan roeres ikke, og der vises 
     utimesSync(live, old, old);
     mkdirSync(join(base, 'sessions'));
     for (const [pid, cwd] of [[process.pid, live], [process.ppid, join(orphan, 'x')]]) writeFileSync(join(base, 'sessions', `${pid}.json`), JSON.stringify({ pid, cwd }));
+    // 22-23/12 blev 6 af 10 koersler afbrudt efter 10 s, og hentningen er det langsomme. Origins
+    // upload-pack koerer under hentningen og kopierer laasen, som skal vaere sat FOER den.
+    const p = (...s) => join(base, ...s).replaceAll('\\', '/');
+    git(repo, 'config', 'remote.origin.uploadpack', `echo ja > '${p('hentet')}'; cp '${p('repo/.git/worktrees/live/locked')}' '${p('laas-under-hentning')}'; git-upload-pack`);
     const res = runHook(repo);
     assert.equal(res.status, 0, res.stderr);
     assert.equal(res.stdout, '');
+    assert.equal(existsSync(p('hentet')), true, 'proeven skal faktisk have set hentningen');
+    assert.equal(existsSync(p('laas-under-hentning')), true, 'laasen manglede, da hentningen gik i gang');
     assert.equal(existsSync(join(live, 'a.txt')), true, 'sessionens worktree skal vaere uroert');
     assert.match(lockOf(repo, 'live') ?? '', /^cz-session/, 'mappen skal vaere laast, saa gamle kopier af hooken ogsaa lader den vaere');
     assert.equal(lockOf(repo, 'active'), null, 'en mappe uden session laases ikke');

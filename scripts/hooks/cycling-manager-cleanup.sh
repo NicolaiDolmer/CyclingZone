@@ -96,6 +96,14 @@ else
 fi
 ACTIVITY_GUARD_SEC=1800  # 30 minutes
 
+# 0. Laas mapper, som en levende session arbejder i, og frigiv dem bagefter (#8331). Staar
+# FOER hentningen fra origin: hooken afbrydes efter 10 s, og laasen maa ikke vaere det, der ryger.
+# pwsh startes kun, naar en session staar i .claude/worktrees, eller en af vores laase findes.
+SESSIONS_DIR="${CZ_CLAUDE_SESSIONS_DIR:-$HOME/.claude/sessions}"
+if grep -qsE '"cwd"[^,]*\.claude[\\/]+worktrees' "$SESSIONS_DIR"/*.json || grep -qs '^cz-session' "$(git rev-parse --git-common-dir)"/worktrees/*/locked; then
+  pwsh -NoProfile -NonInteractive -Command ". $(ps_q "$REPO/scripts/lib/archive-worktree-unversioned.ps1"); Sync-SessionLocks -RepoRoot $(ps_q "$REPO")" </dev/null >/dev/null 2>>"$LOG"
+fi
+
 # 1. Sync with origin: ONE fetch, then the same FF-only merge `git pull --ff-only
 #    origin main` did (merger ind i den udtjekkede gren, hvilken som helst; kun en
 #    fast-forward flytter den, ellers sker intet). Tidligere hentede pull'en en gang til.
@@ -105,13 +113,6 @@ ACTIVITY_GUARD_SEC=1800  # 30 minutes
 MAIN_REF="refs/remotes/origin/main"
 if git fetch --quiet --no-tags origin "+refs/heads/main:$MAIN_REF"; then
   git merge --ff-only --quiet "$MAIN_REF" >/dev/null
-fi
-
-# 1b. Laas mapper, som en levende session arbejder i, og frigiv dem bagefter (#8331).
-# pwsh startes kun, naar en session staar i et worktree, eller en af vores laase findes.
-SESSIONS_DIR="${CZ_CLAUDE_SESSIONS_DIR:-$HOME/.claude/sessions}"
-if grep -qsE '"cwd"[^,]*worktrees' "$SESSIONS_DIR"/*.json || grep -qs '^cz-session' "$(git rev-parse --git-common-dir)"/worktrees/*/locked; then
-  pwsh -NoProfile -NonInteractive -Command ". $(ps_q "$REPO/scripts/lib/archive-worktree-unversioned.ps1"); Sync-SessionLocks -RepoRoot $(ps_q "$REPO")" </dev/null >/dev/null 2>>"$LOG"
 fi
 
 # Alle opslag koeres een gang for hele repoet (#8240).

@@ -161,7 +161,22 @@ try {
   Check (-not $r.Ok -and (Test-Path -LiteralPath $foreign)) 'laas: et andet programs laas stopper fjernelsen'
   Check ((Get-ArchiveCount 'laas-fremmed') -eq 0) 'laas: og intet arkiv oprettes'
 
-  Set-Session $dead $live
+  # Gits egen fjernelse, som en gammel kopi af oprydningen ville kalde den.
+  G worktree remove --force $live
+  Check ($LASTEXITCODE -ne 0 -and (Test-Path -LiteralPath (Join-Path $live 'draft.txt'))) 'laas: git selv naegter at fjerne den laaste mappe'
+
+  # En session starter i mappen, mens der arkiveres: laasen og mappen skal blive.
+  $saveOriginal = ${function:Save-WorktreeUnversioned}
+  function Save-WorktreeUnversioned([string]$WorktreePath, [string]$BaseRef, [switch]$DryRun) {
+    Set-Session $PID $live
+    return & $saveOriginal -WorktreePath $WorktreePath -BaseRef $BaseRef -DryRun:$DryRun
+  }
+  $r = Remove-WorktreeSafely -WorktreePath $live -RepoRoot $repo -BaseRef 'HEAD'
+  Set-Item function:Save-WorktreeUnversioned $saveOriginal
+  Check ("$($r.Errors)" -match 'en session arbejder i mappen' -and (Test-Path -LiteralPath (Join-Path $live 'draft.txt')) -and (Get-WorktreeLock $live) -like 'cz-session*') "laas: en session, der starter under arkiveringen, stopper fjernelsen ($($r.Errors))"
+
+  if (-not (Test-Path -LiteralPath $live)) { throw 'mappen til de naeste proever er vaek' }
+  Clear-Sessions; Set-Session $dead $live
   $r = Remove-WorktreeSafely -WorktreePath $live -RepoRoot $repo -BaseRef 'HEAD' -DryRun
   Check ((Get-WorktreeLock $live) -like 'cz-session*') 'laas: proevekoersel aendrer ikke laasen'
   $r = Remove-WorktreeSafely -WorktreePath $live -RepoRoot $repo -BaseRef 'HEAD'

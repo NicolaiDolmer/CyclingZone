@@ -330,6 +330,9 @@ function Remove-WorktreeSafely {
   }
   if (-not $arch.Ok) { return [pscustomobject]@{ Ok = $false; ArchiveDir = $arch.Dir; Errors = @($arch.Errors | ForEach-Object { "arkiv: $_ (worktree BEHOLDT)" }) } }
   if ($DryRun) { return [pscustomobject]@{ Ok = $true; ArchiveDir = $arch.Dir; Errors = @() } }
+  # Arkiveringen tager tid: er en session startet i mappen imens, bliver baade laas og mappe.
+  $why = Get-SessionBlockingRemoval -Path $WorktreePath
+  if ($why) { return [pscustomobject]@{ Ok = $false; ArchiveDir = $arch.Dir; Errors = @("worktree BEHOLDT: $why") } }
   # Links er ude, og alt er arkiveret og verificeret: nu er sletning sikker.
   if ($null -ne $lock) { & git -C $RepoRoot worktree unlock $WorktreePath 2>&1 | Out-Null }
   & git -C $RepoRoot worktree remove $WorktreePath 2>&1 | Out-Null
