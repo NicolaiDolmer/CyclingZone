@@ -20,7 +20,8 @@
 
 import type { Entrant, RaceGroup, RiderState } from "../types.ts";
 import { compareIds } from "../../../compareIds.ts";
-import { favouriteGroup6912, type HoldResult6912, type TuningOf6912 } from "./breakawayHold6912.ts";
+import { favouriteGroup6912, type TuningOf6912 } from "./breakawayHold6912.ts";
+import type { FrontWork6912 } from "./frontWork6912.ts";
 import { TEAM_REACTION_TUNING } from "./teamChaseReaction.ts";
 
 /** Reglens knapper. Belaeg og maalinger er private (balance-internals). */
@@ -39,10 +40,14 @@ export const OWN_CHASE_6912_TUNING = Object.freeze({
 const KM_EPSILON = 1e-6;
 const LEADER_ROLES: ReadonlySet<string> = new Set(["captain", "sprint_captain", "co_captain"]);
 
-/** Hjaelpernes arbejde forrest i én gruppe i ét stykke (rider_id -> andel af `km`). */
-export type FrontWork6912 = NonNullable<HoldResult6912["work"]>;
-
-export type OwnChaseResult6912 = { groups: RaceGroup[]; work: FrontWork6912 | null; /** Sekunder jagten tog af forspringet i stykket. */ closed: number };
+export type OwnChaseResult6912 = {
+  groups: RaceGroup[];
+  work: FrontWork6912 | null;
+  /** Holdene der koerte forrest i stykket. */
+  teamIds: string[];
+  /** Sekunder jagten tog af forspringet i stykket. */
+  closed: number;
+};
 
 type StanceOrder = { team_id: string; breakaway_stance: "chase" | "neutral" | "let_go"; own_stance_6912?: true };
 
@@ -64,18 +69,6 @@ export function chasingTeams6912(input: {
     .sort((a, b) => b[1] - a[1] || compareIds(a[0], b[0]))
     .map(([id]) => id);
   return { teamIds, selfTeamIds };
-}
-
-/**
- * Holdenes arbejde i ét stykke. Jager et hold, mens et hold holder afstanden, deler de foeringerne, og en
- * rytter, der goer begge dele, betaler kun for det haardeste.
- */
-export function frontWork6912(own: FrontWork6912 | null, held: FrontWork6912 | null): FrontWork6912[] {
-  if (!own || !held || own.groupId !== held.groupId) return [own, held].filter((w): w is FrontWork6912 => w !== null);
-  const km = Math.max(own.km, held.km);
-  const byRider = new Map<string, number>();
-  for (const w of [own, held]) for (const [id, share] of w.byRider) byRider.set(id, Math.max(byRider.get(id) ?? 0, (share * w.km) / km));
-  return [{ groupId: own.groupId, km, byRider }];
 }
 
 /** Ét stykke af etapen for dagens forreste udbrud. */
@@ -111,7 +104,7 @@ export function ownChase6912(input: {
   grownSeconds: number;
 }, t: TuningOf6912<typeof OWN_CHASE_6912_TUNING> = OWN_CHASE_6912_TUNING): OwnChaseResult6912 {
   const { groups, segment } = input;
-  const none: OwnChaseResult6912 = { groups, work: null, closed: 0 };
+  const none: OwnChaseResult6912 = { groups, work: null, teamIds: [], closed: 0 };
   if (input.teamIds.size + input.selfTeamIds.length === 0) return none;
   if (input.descentFinish || input.breakaway.origin !== "breakaway" || segment.to_km > input.footKm + KM_EPSILON) return none;
   const front = groups.find((g) => g.id === input.breakaway.id);
@@ -154,7 +147,7 @@ export function ownChase6912(input: {
   // vaeksten, er ikke et ryk, saa ryttere bag favoritterne beholder deres afstand til dem.
   const kept = Math.min(closed, Math.max(0, input.grownSeconds));
   return {
-    closed,
+    closed, teamIds: crews.map((c) => c.teamId),
     groups: groups.map((g) => {
       if (g.kind === "breakaway" || g.gap_seconds <= target) return g;
       return { ...g, gap_seconds: g.gap_seconds <= ref.gap_seconds ? target : g.gap_seconds - kept };

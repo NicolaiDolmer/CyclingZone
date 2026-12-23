@@ -29,6 +29,7 @@ import type { Entrant, GcContext, ProfileType, RaceGroup, RiderState, StageInput
 import { isS5ProfilesV3OrLater } from "../../../raceEngineRulesRevision.ts";
 import { compareIds } from "../../../compareIds.ts";
 import { TEAM_REACTION_TUNING } from "./teamChaseReaction.ts";
+import { closeFrontChases6912, frontKmParam6912, type FrontKm6912, type FrontState6912, type FrontWork6912 } from "./frontWork6912.ts";
 
 export type HoldParts6912 = Readonly<{ hold: boolean; lastHelper: boolean; assess: boolean; ownChase?: boolean; selfStart?: SelfStart6912 }>;
 
@@ -183,6 +184,8 @@ export type HoldSpan6912 = {
   /** Det seneste stykke holdet arbejdede paa. */
   last_km: number;
   last_gap: number;
+  /** Kilometer forrest pr. rytter. Jager holdet samtidig, staar de ved jagten (frontWork6912.ts). */
+  front_km?: FrontKm6912;
 };
 
 export type HoldState6912 = {
@@ -190,6 +193,7 @@ export type HoldState6912 = {
   /** Hold der ikke kunne mere. De udpeges ikke igen paa etapen. */
   tired_team_ids: readonly string[];
   chases?: Readonly<Record<string, ChaseSpell6912>>;
+  front_chases?: FrontState6912["front_chases"];
 };
 
 const EMPTY_STATE: HoldState6912 = Object.freeze({ span: null, tired_team_ids: [] });
@@ -290,6 +294,8 @@ export type HoldEventParams6912 = {
   to_km?: number;
   gap_after_seconds?: number;
   relieved_by_team_id?: string;
+  /** Kilometer forrest pr. rytter (frontWork6912.ts). */
+  front_km?: Record<string, number>;
 };
 
 const KM_EPSILON = 1e-6;
@@ -308,14 +314,21 @@ function endEvent(span: HoldSpan6912, relievedBy?: string | null): TimelineEvent
   const params: HoldEventParams6912 = {
     ...(startEvent(span).params as HoldEventParams6912), phase: "end",
     to_km: round2(span.last_km), gap_after_seconds: round2(span.last_gap),
-    ...(relievedBy ? { relieved_by_team_id: relievedBy } : {}),
+    ...(relievedBy ? { relieved_by_team_id: relievedBy } : {}), ...frontKmParam6912(span.front_km),
   };
   return { km: round2(span.last_km), type: "breakaway_hold_6912", params };
 }
 
-/** Udbruddet er hentet, eller etapen er slut: det hold der holdt afstanden, er faerdigt. */
+/** Et hold koerer forrest lige nu. */
+export function frontOpen6912(state: HoldState6912 | undefined): boolean {
+  return Boolean(state?.span) || Object.keys(state?.front_chases ?? {}).length > 0;
+}
+
+/** Udbruddet er hentet, eller etapen er slut: holdene der koerte forrest, er faerdige. */
 export function closeHold6912(state: HoldState6912 | undefined): { state: HoldState6912 | undefined; events: TimelineEvent[] } {
-  return state?.span ? { state: { ...state, span: null }, events: [endEvent(state.span)] } : { state, events: [] };
+  if (!state) return { state, events: [] };
+  const chases = closeFrontChases6912(state.span ? { ...state, span: null } : state);
+  return { state: chases.state, events: [...(state.span ? [endEvent(state.span)] : []), ...chases.events] };
 }
 
 type Ranked = { rider_id: string; rank: number };
@@ -345,8 +358,8 @@ export type HoldResult6912 = {
   groups: RaceGroup[];
   state: HoldState6912 | undefined;
   events: TimelineEvent[];
-  /** Holdets arbejde i favoritgruppen (rider_id -> andel), eller null. */
-  work: { groupId: string; byRider: Map<string, number>; km: number } | null;
+  /** Holdets arbejde i favoritgruppen, eller null. */
+  work: FrontWork6912 | null;
 };
 
 /**
@@ -483,7 +496,7 @@ export function holdDistance6912(input: {
     if (g.kind === "breakaway" || g.gap_seconds <= target) return g;
     return { ...g, gap_seconds: g.gap_seconds <= ref.gap_seconds ? target : g.gap_seconds - kept };
   }) : groups;
-  let work: HoldResult6912["work"] = null;
+  let work: FrontWork6912 | null = null;
   if (span.team_id !== null) {
     const intensity = Math.max(t.minIntensity, Math.min(1, Math.max(0, need - growth) / Math.max(1e-9, capacity)));
     work = { groupId: ref.id, byRider: new Map(crew.map((id) => [id, input.workOf(id) * intensity])), km: segKm };

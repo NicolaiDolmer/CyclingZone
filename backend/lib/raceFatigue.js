@@ -17,6 +17,7 @@ import { fetchAllRows, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { applyStageStartFatigue } from "./riderFatigueNow.js";
 import { deriveParticipationHistory } from "./raceParticipationHistory.ts";
 import { jerseyHuntFrontWork7855 } from "./engine/v4/mechanics/jerseyHunt7855.ts"; // #7855 valg C
+import { FRONT_WORK_6912_TUNING, pulledKm6912 } from "./engine/v4/mechanics/frontWork6912.ts"; // #6912
 
 const RACE_FATIGUE_BY_PROFILE = {
   flat:          10,
@@ -235,7 +236,8 @@ export function workExposureMultiplier(exposure, { profileType = null, tuning = 
   if (!exposure || TIME_TRIAL_PROFILES.has(profileType)) return 1;
   const front = clamp01(exposure.front);
   const shelter = clamp01(exposure.shelter);
-  const raw = 1 + tuning.frontWork * front - tuning.shelterRelief * shelter;
+  // #6912 (kun kontakten): hjaelperen der koerte forrest i feltet for sit hold.
+  const raw = 1 + tuning.frontWork * front + FRONT_WORK_6912_TUNING.loadPerStage * clamp01(exposure.pull6912) - tuning.shelterRelief * shelter;
   const work = Math.max(tuning.workFactorMin, Math.min(tuning.workFactorMax, raw));
   // #7855 valg C (kun kontakten): troejejagtens passager koster oveni loftet (se conditionModelV2.workMultiplierV2).
   const hunt = Math.max(0, Number(exposure.hunt7855) || 0);
@@ -260,7 +262,7 @@ export function stageRaceConditionLoad({ profileType, stageNumber = 1, effort = 
  * gælder strækningen fra forrige snapshot til dets eget km. Enkeltstarter og manglende
  * snapshots giver et tomt kort (= intet arbejdstillæg).
  * #7855: `hunt7855` (kun kontakten) er trøjejagtens arbejde, holdt uden for loftet på andelen i front.
- * @returns {Map<string, {front:number, shelter:number, hunt7855?:number}>}
+ * @returns {Map<string, {front:number, shelter:number, hunt7855?:number, pull6912?:number}>}
  */
 export function stageWorkExposure(v4Output, profileType = null) {
   const out = new Map();
@@ -295,6 +297,13 @@ export function stageWorkExposure(v4Output, profileType = null) {
   for (const [key, work] of jerseyHuntFrontWork7855(v4Output?.passages)) {
     const e = out.get(key) ?? { front: 0, shelter: 0 };
     e.hunt7855 = round3(work);
+    out.set(key, e);
+  }
+  // #6912 (kun kontakten breakaway_hold_6912): andelen af etapen rytteren koerte forrest i feltet for sit
+  // hold (`pull6912`). Feltet selv giver intet tillaeg ovenfor. Uden reglerne er feltet udeladt.
+  for (const [key, km] of pulledKm6912(v4Output?.timeline?.events)) {
+    const e = out.get(key) ?? { front: 0, shelter: 0 };
+    e.pull6912 = round3(clamp01(km / total));
     out.set(key, e);
   }
   return out;

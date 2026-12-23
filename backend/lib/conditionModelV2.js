@@ -17,6 +17,7 @@ import { CONDITION_CONFIG, RACE_DAY_ENGINE_RECOVERY_CONFIG, injuryRisk, rollInju
 import { effortFatigueMultiplier } from "./raceRoles.js";
 import { medicalRecoveryMultiplier, medicalTrainingInjuryRisk, medicalInjuryDays } from "./medicalEffects.js";
 import { allOut7280Tuning, isSaveItt7332Effort } from "./engine/v4/mechanics/effortCost.ts";
+import { FRONT_WORK_6912_TUNING } from "./engine/v4/mechanics/frontWork6912.ts"; // #6912
 import { isS5ProfilesV3OrLater } from "./raceEngineRulesRevision.ts";
 
 export const CONDITION_V2_CONFIG = Object.freeze({
@@ -88,7 +89,9 @@ export function workMultiplierV2(exposure, { profileType = null, cfg = CONDITION
   const front = clamp(finiteOr(exposure.front, 0), 0, 1);
   const shelter = clamp(finiteOr(exposure.shelter, 0), 0, 1);
   const caught = exposure.caught === true && front > 0 ? cfg.caughtBreakawaySurcharge : 0;
-  const work = clamp(1 + cfg.frontWork * front - cfg.shelterRelief * shelter + caught, cfg.workFactorMin, cfg.workFactorMax);
+  // #6912 (kun kontakten breakaway_hold_6912): hjaelperen der koerte forrest i feltet for sit hold.
+  const pull = FRONT_WORK_6912_TUNING.loadPerStage * clamp(finiteOr(exposure.pull6912, 0), 0, 1);
+  const work = clamp(1 + cfg.frontWork * front + pull - cfg.shelterRelief * shelter + caught, cfg.workFactorMin, cfg.workFactorMax);
   // #7855 valg C (kun kontakten jersey_hunt_7855): hver passage troejejagten fik ham til at koere med om,
   // koster oveni, ogsaa naar andelen i front og loftet allerede er naaet (aldrig gratis).
   const hunt = Math.max(0, finiteOr(exposure.hunt7855, 0));

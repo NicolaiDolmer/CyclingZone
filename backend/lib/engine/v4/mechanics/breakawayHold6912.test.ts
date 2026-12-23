@@ -516,7 +516,7 @@ test("#6912 motoren: forspringet i start-haendelsen er det, alle kan se paa veje
 test("#6912 motoren: haendelsen baerer hvem, hvorfor, hvor og afstanden, og aldrig motorens tal", () => {
   const events = holdEvents6912(runHoldStage6912({ seed: "s2" }));
   assert.ok(events.length >= 2);
-  const allowed = new Set(["phase", "group_id", "team_id", "reason", "relieved_team_id", "relieved_by_team_id", "from_km", "to_km", "gap_before_seconds", "gap_after_seconds", "exact_km", "exact_time"]);
+  const allowed = new Set(["phase", "group_id", "team_id", "reason", "relieved_team_id", "relieved_by_team_id", "from_km", "to_km", "gap_before_seconds", "gap_after_seconds", "front_km", "exact_km", "exact_time"]);
   for (const e of events) {
     assert.deepEqual(Object.keys(e.params).filter((k) => !allowed.has(k)), []);
     assert.ok(e.km >= 0 && Number.isFinite(e.params.gap_before_seconds));

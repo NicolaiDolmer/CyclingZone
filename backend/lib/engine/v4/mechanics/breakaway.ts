@@ -126,8 +126,9 @@ import type { EngineTuning, GcContext, RouteV2, TeamReactionState } from "../typ
 import { finalClimbStartIndex, mountainSelectionKnobsFor, phaseChaseClosingScale, phaseLetGoMaxGapScale, preFinalChaseClosingScale6912 } from "./mountainSelection.ts";
 import { MANAGER_CHASE_6912_PARAM, addWork, breakawayCurve6912Applies, curveAppliesToBreak, curveChaseWork, curveClosingCapSeconds, curveControlActive, curveControlledClosing, curveFloorExtraSeconds, curveLetGoSplitKm, curvePeakSeconds, curveScaledGrowthSeconds, curveTargetSeconds, curveTopKm, curvePreFinalLift, curveUpperBoundApplies } from "./breakawayCurve6912.ts"; // #6912
 import { rollingLetGoBalance } from "./rollingBreakaway.ts";
-import { OWN_STANCE_6912_PARAM, assignChase6912, closeHold6912, favourites6912, gapToRiders6912, holdDistance6912, noteChases6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
-import { chasingTeams6912, frontWork6912, ownChase6912, type FrontWork6912 } from "./ownChase6912.ts"; // #6912
+import { OWN_STANCE_6912_PARAM, assignChase6912, closeHold6912, favourites6912, frontOpen6912, gapToRiders6912, holdDistance6912, noteChases6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
+import { chasingTeams6912, ownChase6912 } from "./ownChase6912.ts"; // #6912
+import { mergeFrontWork6912, noteFrontWork6912, type FrontWork6912 } from "./frontWork6912.ts"; // #6912
 import { lateAttack } from "./lateAttack.ts";
 import { hillyFinish8189ChaseScale, hillyFinish8189LetGoScale } from "./hillyFinish8189.ts"; // #8189
 import { s5V3AutoChaseIntensity, s5V3ClimbChaseApplies, s5V3ClimbChaseClosing, s5V3ClimbChaseIntensity, s5V3ClimbChaseLeashSeconds, s5V3ControlledClosing, s5V3ControlTargetSeconds, s5V3FinaleWeightScale, s5V3HillyChaseApplies, s5V3InControlFinale, s5V3InterestedTeamIds, s5V3LetGoMaxGapScale, s5V3PreFinalChaseClosingScale, s5V3RealisticLeadApplies, s5V3RealisticLeadCeilingSeconds } from "./breakawayV3_6804.ts";
@@ -2066,7 +2067,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   const anyReacting = Object.values(state.team_reactions ?? {}).some((r) => r.status === "reacting");
   // #6912 (KUN kontakten paa bjerg): udbrudsreglerne (breakawayHold6912.ts).
   const rules6912 = ctx.breakawayHold6912;
-  if (rules6912 && state.breakaway_hold_6912?.span && !breakawayGroups.some((g) => g.origin === "breakaway")) {
+  if (rules6912 && frontOpen6912(state.breakaway_hold_6912) && !breakawayGroups.some((g) => g.origin === "breakaway")) {
     const closed = closeHold6912(state.breakaway_hold_6912);
     state = { ...state, breakaway_hold_6912: closed.state };
     events.push(...closed.events);
@@ -2096,6 +2097,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   const teamOrders = chaseOrders(ctx);
   const letGoOrderTeams = letGoOrderTeamIds(teamOrders); // #7557
   const holdWork: FrontWork6912[] = []; // #6912
+  let front6912: { breakawayId: string; groupId: string; chasingTeamIds: string[]; work: FrontWork6912[]; fromKm: number; gapBefore: number } | null = null; // #6912
   const workByChaseGroup = new Map<string, { plan: ReturnType<typeof teamChasePlan>; km: number }>();
   const pursuitByBreakaway = new Map<string, string[]>();
   const pursuitKey = (breakawayId: string, chaseId: string): string => JSON.stringify([breakawayId, chaseId]);
@@ -2590,7 +2592,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     // #6912 (KUN kontakten): jagten der er gaaet i staa, og holdet der holder afstanden.
     if (rules6912?.assess) state = { ...state, breakaway_hold_6912: noteChases6912({ state: state.breakaway_hold_6912, orders: parsedOrders, groupId: breakaway.id, chaseKm, toKm: ctx.segment.to_km, gapBefore: grown, gapAfter: newChaseGap - newBreakawayGap }) };
     // #6912 (KUN kontakten): holdet der koerer forrest og henter paa udbruddet, oven i den almindelige jagt.
-    let ownWork: FrontWork6912 | null = null, ownClosed = 0;
+    let ownWork: FrontWork6912 | null = null, ownClosed = 0, chasingTeamIds: string[] = [];
     if (rules6912?.ownChase) {
       const oneDay = normalizedGc?.status === "one_day";
       const footIndex = finalClimbStartIndex(ctx.route.segments);
@@ -2604,6 +2606,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       groups = own.groups;
       ownWork = own.work;
       ownClosed = own.closed;
+      chasingTeamIds = own.teamIds;
     }
     let heldWork: FrontWork6912 | null = null;
     if (rules6912?.hold) {
@@ -2619,7 +2622,9 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       if (held.state !== state.breakaway_hold_6912) state = { ...state, breakaway_hold_6912: held.state };
       if (held.work && held.work.km > 0) heldWork = held.work;
     }
-    holdWork.push(...frontWork6912(ownWork, heldWork));
+    const work6912 = mergeFrontWork6912(ownWork, heldWork);
+    holdWork.push(...work6912);
+    if (work6912.length > 0) front6912 = { breakawayId: breakaway.id, groupId: work6912[0].groupId, chasingTeamIds, work: work6912, fromKm: Math.max(ctx.segment.from_km, formationKm), gapBefore: entrySeparation(work6912[0].groupId) };
     // #6199 (KUN official_times_v2): where this chase meets the break (exactPlace.ts).
     if (ctx.sharedGroupTime !== undefined && ordersGcV3) {
       const contactKm = pursuitContactKm({ toKm: ctx.segment.to_km, chaseKm, floorKm, netClosingSeconds: chaseClosingSeconds, floorClosingSeconds: floorClosingSeconds + curveFloorExtra, closingSeconds, separationSeconds: grown });
@@ -2716,8 +2721,18 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   events.push(...ownAheadEvents);
   const ownAheadTeams = ownAheadEvents.length > 0 ? [...announcedTeams].sort((a, b) => compareIds(a, b)) : null;
 
+  // #6912: hvem der koerte forrest i stykket, og forspringet, som det endte.
+  if (front6912 || frontOpen6912(state.breakaway_hold_6912)) {
+    const at = (id: string) => groups.find((g) => g.id === id)?.gap_seconds ?? 0;
+    const noted = noteFrontWork6912({
+      state: state.breakaway_hold_6912 ?? { span: null, tired_team_ids: [] }, toKm: ctx.segment.to_km, teamOf: (id) => ctx.entrants[id]?.team_id ?? null,
+      front: front6912 && { ...front6912, gapAfter: Math.max(0, at(front6912.groupId) - at(front6912.breakawayId)) },
+    });
+    if (noted.state !== state.breakaway_hold_6912) state = { ...state, breakaway_hold_6912: noted.state };
+    events.push(...noted.events);
+  }
   // #6912: etapen er slut, eller det sidste af dagens udbrud er hentet.
-  if (rules6912 && state.breakaway_hold_6912?.span && (isLastSegment || !groups.some((g) => g.kind === "breakaway" && g.origin === "breakaway" && !events.some((e) => e.type === "breakaway_caught" && e.params.group_id === g.id)))) {
+  if (rules6912 && frontOpen6912(state.breakaway_hold_6912) && (isLastSegment || !groups.some((g) => g.kind === "breakaway" && g.origin === "breakaway" && !events.some((e) => e.type === "breakaway_caught" && e.params.group_id === g.id)))) {
     const closed = closeHold6912(state.breakaway_hold_6912);
     state = { ...state, breakaway_hold_6912: closed.state };
     events.push(...closed.events);
