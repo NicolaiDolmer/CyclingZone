@@ -812,7 +812,7 @@
     "debtCapReached": "Gældsloft på {ceiling} CZ$ nået for denne division",
     "loanMarketPaused": "Markedet er sat på pause, så du kan ikke tage et lån lige nu.",
     "loanTeamFrozen": "Dit hold er fastfrosset, så du kan ikke tage et nyt lån lige nu.",
-    "loanTeamFrozenDebt": "Dit hold blev fastfrosset ved et sæsonskifte, fordi gælden, uden den lånerente der blev bogført ved skiftet, var over divisionens loft. Frysningen ophæves ved et sæsonskifte, hvor gælden, regnet på samme måde, er på eller under loftet, og saldoen ikke har manglet penge til lønnen ved både det skifte og skiftet før.",
+    "loanTeamFrozenDebt": "Nye lån er lukket for dit hold, fordi gælden var over divisionens loft ved sæsonskiftet. Du kan stadig købe og sælge ryttere. Lån åbner igen ved et sæsonskifte, hvor gælden, uden den lånerente der blev bogført ved skiftet, er på eller under loftet, og saldoen ikke har manglet penge til lønnen ved både det skifte og skiftet før.",
     "loanTeamFrozenEmergency": "Dit hold blev fastfrosset, fordi saldoen manglede penge til lønnen ved to sæsonskifter i træk. Frysningen ophæves ved et sæsonskifte, hvor gælden, uden den lånerente der blev bogført ved skiftet, er på eller under divisionens loft, og saldoen ikke har manglet penge til lønnen ved både det skifte og skiftet før. Et skifte med daglig løn eller ingen løn at betale tæller som et skifte uden mangel.",
     "loanGateRaceDaysOnly": "Nye hold skal have kørt {minRaceDays} løbsdag(e) før de kan optage lån. I har kørt {raceDaysRun} indtil videre.",
     "loanGateAccountAgeOnly": "Nye hold skal være {minAccountAgeDays} dag(e) gamle før de kan optage lån. Jeres hold er lige nu {accountAgeDays} dag(e) gammelt.",

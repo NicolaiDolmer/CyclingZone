@@ -14,7 +14,7 @@ export async function loadLoanBlock({ supabase, team, now }: {
   supabase: any;
   /** Uret for kontoens alder: ruten giver væguret, prøverne et fast ur (regel 16). */
   now: Date;
-  team: { id: string; transfer_frozen?: boolean | null; debt_breach_streak?: number | null; emergency_loan_streak?: number | null };
+  team: { id: string; transfer_frozen?: boolean | null; is_frozen?: boolean | null; debt_breach_streak?: number | null; emergency_loan_streak?: number | null };
 }): Promise<LoanBlock | null> {
   const market = await getMarketPauseState(supabase);
   if (isMarketBlocked(market.level)) return { code: "error.loanMarketPaused", params: {} };
@@ -33,7 +33,9 @@ export async function loadLoanBlock({ supabase, team, now }: {
 // og ingen lønmangel ved både dette og forrige skifte. Gælden står først, fordi
 // manageren selv kan gøre noget ved den.
 const EMERGENCY_LOAN_ESCALATION_STREAK = 2;
-function frozenReason(team: { debt_breach_streak?: number | null; emergency_loan_streak?: number | null }): string {
+function frozenReason(team: { is_frozen?: boolean | null; debt_breach_streak?: number | null; emergency_loan_streak?: number | null }): string {
+  // #9670: et hold på pause fra en administrator må heller ikke handle, så det får aldrig teksten om køb og salg.
+  if (team.is_frozen) return "error.loanTeamFrozen";
   if ((team.debt_breach_streak ?? 0) >= 1) return "error.loanTeamFrozenDebt";
   if ((team.emergency_loan_streak ?? 0) >= EMERGENCY_LOAN_ESCALATION_STREAK) return "error.loanTeamFrozenEmergency";
   return "error.loanTeamFrozen";
