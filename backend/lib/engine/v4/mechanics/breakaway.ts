@@ -957,8 +957,10 @@ export function catchActorParams(
   chase: { id: string; kind: string },
   chaserWork: ReadonlyMap<string, number> | undefined,
   entrants: Readonly<Record<string, Entrant>>,
+  /** #6912: hold, der koerte forrest for at hente udbruddet. */
+  frontTeamIds: readonly string[] = [],
 ): Record<string, unknown> {
-  const teamIds = new Set<string>();
+  const teamIds = new Set<string>(frontTeamIds);
   for (const [riderId, work] of chaserWork ?? []) {
     const teamId = work > 0 ? teamIdOf(entrants[riderId]) : null;
     if (teamId) teamIds.add(teamId);
@@ -2709,7 +2711,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
         // de hold der havde ryttere i jagt-arbejde i det segment hvor hullet lukkede.
         // #6187 (KUN orders_gc_v3): planen for netop DETTE udbrud, saa et hold der
         // ikke jagede det (egen mand foran) aldrig staar som den der hentede det.
-        params: { group_id: breakaway.id, rider_ids: [...breakaway.rider_ids], ...catchActorParams(chase, (ordersGcV3 ? planByBreakaway.get(key) : workByChaseGroup.get(chaseId)?.plan)?.chaserWork, ctx.entrants),
+        params: { group_id: breakaway.id, rider_ids: [...breakaway.rider_ids], ...catchActorParams(chase, (ordersGcV3 ? planByBreakaway.get(key) : workByChaseGroup.get(chaseId)?.plan)?.chaserWork, ctx.entrants, front6912?.breakawayId === breakawayId && front6912.groupId === chaseId ? front6912.chasingTeamIds : []),
           ...(contactKmByBreakaway.has(key) ? { exact_km: contactKmByBreakaway.get(key) } : {}) },
       });
     } else if (isLastSegment) {

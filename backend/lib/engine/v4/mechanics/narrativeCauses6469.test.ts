@@ -70,6 +70,15 @@ test("#6469: hold med egne ryttere i udbruddet og klassementsreaktioner der slap
   assert.deepEqual(kinds([formed, ev(90, "gc_reaction", { team_id: "t-gc", status: "stopped", reason: "contained", protected_rider_id: "x", rider_ids: ["b"] }), survived()]), ["gc_contained"]);
 });
 
+test("#6912: koerte et hold forrest bagefter, var der ryttere til at jage alligevel", () => {
+  const ride = (from: number, to: number) => [ev(from, "front_chase_6912", { group_id: "breakaway-0", phase: "start", team_id: "t-a" }), ev(to, "front_chase_6912", { group_id: "breakaway-0", phase: "end", team_id: "t-a" })];
+  const unchased = (reason?: string) => ev(100, "breakaway_unchased", { group_id: "breakaway-0", ...(reason ? { reason } : {}) });
+  const told = (...events: NarrativeEvent[]) => kinds([formed, sep(50, 300), ...events, survived()]);
+  assert.deepEqual(told(unchased("no_riders"), ...ride(100, 140), sep(140, 100)), ["chase_too_late"]);
+  assert.deepEqual(told(...ride(60, 100), unchased("no_riders"), sep(140, 100)), ["no_chasers"], "koerte holdet foer, er rytterne brugt, og linjen er sand");
+  assert.deepEqual(told(...ride(60, 90), unchased(), sep(140, 100)), ["chase_too_late"], "ingen ville jage er aldrig sandt, naar et hold har koert forrest");
+});
+
 test("#6912: et hold, der koerte forrest i jagten eller holdt afstanden, faar aldrig at vide, at det ikke jagede", () => {
   // Ordren stod stille, mens rytteren var foran. Saa blev han sat af, og holdet gik til fronten.
   const ahead = ["t-a", "t-b"].map((team_id) => ev(20, "own_riders_ahead", { team_id, group_id: "breakaway-0", rider_ids: ["b"], reason: "chase_order" }));

@@ -217,7 +217,9 @@ function heldCauses(events: readonly NarrativeEvent[], w: Window, chaseId: strin
   const holders = uniq(holds.map((e) => str(e?.params?.team_id)).filter((id): id is string => id !== null));
   if (holders.length) causes.push({ kind: "distance_held", team_ids: holders });
   if (holds.some((e) => e?.params?.reason === "no_team")) causes.push({ kind: "distance_unheld" });
-  const unchased = holds.length ? [] : slice.filter((e) => e?.type === "breakaway_unchased" && inGroup(w, e));
+  // #6912: har et hold koert forrest, er "ingen ville jage" ikke sandt, og "ingen ryttere tilbage" kun, hvis det holdt op foer.
+  const rides = slice.filter((e) => e?.type === "front_chase_6912").map(raceKm);
+  const unchased = holds.length ? [] : slice.filter((e) => e?.type === "breakaway_unchased" && inGroup(w, e) && !rides.some((km) => str(e.params?.reason) === null || km > raceKm(e)));
   if (unchased.some((e) => e?.params?.reason === undefined || e?.params?.reason === null)) causes.push({ kind: "unchased" });
   if (unchased.some((e) => e?.params?.reason === "no_riders")) causes.push({ kind: "no_chasers" });
   // #7730: motorens egen dom over jagten paa gulvet (kun kontakten team_chase_7730).

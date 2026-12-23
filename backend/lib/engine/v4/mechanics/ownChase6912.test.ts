@@ -484,6 +484,19 @@ test("#6912 etapeloeb: gaar et hold ogsaa selv i gang dér, faar det heller ikke
   assert.deepEqual(told("all"), ["front_chase_6912"]);
 });
 
+test("#6912 hentet: holdet, der koerte forrest, staar som et af dem, der hentede udbruddet", () => {
+  const caught = (o: Parameters<typeof stretch>[0]) => {
+    const { events } = stretch({ oneDay: true, ...o });
+    return { front: events.some((e) => e.type === "front_chase_6912" && e.params.team_id === "A"), by: events.filter((e) => e.type === "breakaway_caught").map((e) => [e.params.chase_group_id, e.params.chasing_team_ids]) };
+  };
+  assert.deepEqual(caught({ gap: 3, ownChase: false }), { front: false, by: [] }, "ellers proever testen intet");
+  assert.deepEqual(caught({ gap: 3 }).by, [["peloton-0", ["A"]]]);
+  // Henter en gruppe foran favoritterne udbruddet, var det ikke holdet, der koerte bagved, som gjorde det.
+  assert.deepEqual(caught({ gap: 60, from: 140, between: ["B2", "C2"], betweenGap: 3 }), { front: true, by: [["between-0", undefined]] });
+  // Holdet koerer mod dagens udbrud. Rulles dets egen rytter i et senere angreb op imens, har det ikke jaget ham.
+  assert.deepEqual(caught({ gap: 250, between: ["A5"], betweenGap: 246, betweenAttacks: true }), { front: true, by: [["peloton-0", undefined]] });
+});
+
 test("#6912 endagsloeb: jager et hold paa Jag mindst saa staerkt, venter de andre hold", () => {
   const paying = (jag: string[]) => { const r = stretch({ oneDay: true, jag }); return [...new Set(r.field.filter((id) => r.paid(id) > 0).map((id) => id[0]))]; };
   assert.notDeepEqual(paying([]), ["D"], "ellers proever testen intet");
