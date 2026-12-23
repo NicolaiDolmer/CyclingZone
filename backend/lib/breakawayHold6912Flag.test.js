@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { BREAKAWAY_HOLD_6912_FLAG_KEY, bindBreakawayHold6912, evaluateBreakawayHold6912Flag, isBreakawayHold6912Enabled, withStanceChoice6912 } from "./breakawayHold6912Flag.js";
+import { BREAKAWAY_HOLD_6912_FLAG_KEY, bindBreakawayHold6912, evaluateBreakawayHold6912Flag, isBreakawayHold6912Enabled } from "./breakawayHold6912Flag.js";
 import { resolveRaceEngineV4, v4BreakawayHold6912Arg } from "./raceRunner.js";
 import { ENGINE_VERSION_V4, loadRaceEngineV4 } from "./raceEngineV4Bridge.js";
 import { findStageFlag, isStageFlagKey } from "./stageFlagCatalog.js";
@@ -222,33 +222,4 @@ test("#6912 taendt: bjergetaperne flytter, flad og kuperet er uaendrede, og gena
 test("#6912 taendt: under s5_profiles_v2 goer kontakten intet", async () => {
   const engine = await loadRaceEngineV4();
   assert.deepEqual(await digests6912(wholeRace6912({ ...engine, breakawayHold6912: true }, "s5_profiles_v2")), FROZEN["wholeRace:s5_profiles_v2"]);
-});
-
-// ── Managerens eget valg ───────────────────────────────────────
-
-const ROWS = [{ team_id: "A", stage_number: 1, breakaway_stance: "neutral", riders: [] }, { team_id: "B", stage_number: 1, breakaway_stance: "chase", riders: [] }];
-const choiceDb = (result) => {
-  const reads = [];
-  return { reads, from: (table) => ({ select: (columns) => ({ eq: async (column, value) => { reads.push([table, columns, column, value]); if (result instanceof Error) throw result; return result; } }) }) };
-};
-
-test("#6912 eget valg: hentes kun for et loeb med reglerne, ellers samme liste og intet opslag", async () => {
-  const db = choiceDb({ data: [], error: null });
-  for (const v4Engine of [ENGINE, null, { ...ENGINE, breakawayHold6912: false }]) assert.equal(await withStanceChoice6912({ supabase: db, race: RACE, v4Engine, teamOrderRows: ROWS }), ROWS);
-  assert.equal(await withStanceChoice6912({ supabase: db, race: RACE, v4Engine: { ...ENGINE, breakawayHold6912: true }, teamOrderRows: [] }).then((r) => r.length), 0);
-  assert.equal(db.reads.length, 0);
-});
-
-test("#6912 eget valg: kun et rigtigt svar laegges paa; mangler kolonnen eller fejler opslaget, staar ordrerne som de er", async () => {
-  const v4Engine = { ...ENGINE, breakawayHold6912: true };
-  const db = choiceDb({ data: [{ team_id: "A", stage_number: 1, stance_chosen_by_manager: true }, { team_id: "B", stage_number: 1, stance_chosen_by_manager: null }], error: null });
-  assert.deepEqual(await withStanceChoice6912({ supabase: db, race: RACE, v4Engine, teamOrderRows: ROWS }), [{ ...ROWS[0], stance_chosen_by_manager: true }, ROWS[1]]);
-  assert.deepEqual(db.reads[0].slice(2), ["race_id", RACE.id]);
-  const log = console.error;
-  console.error = () => {};
-  try {
-    for (const failure of [{ data: null, error: { code: "42703", message: "column does not exist" } }, new Error("net")]) {
-      assert.equal(await withStanceChoice6912({ supabase: choiceDb(failure), race: RACE, v4Engine, teamOrderRows: ROWS }), ROWS);
-    }
-  } finally { console.error = log; }
 });

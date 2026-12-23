@@ -183,8 +183,6 @@ export function validateTeamOrder({
   const errors = [];
   const stance = order.breakaway_stance ?? "neutral";
   if (!VALID_BREAKAWAY_STANCES.includes(stance)) errors.push("team_orders_invalid_stance");
-  // #6912: valgfrit; en klient der ikke kender feltet, sender det ikke.
-  if (order.stance_chosen_by_manager != null && typeof order.stance_chosen_by_manager !== "boolean") errors.push("team_orders_invalid_body");
 
   for (const r of riders) {
     if (!teamRiderIds.has(r?.rider_id)) { errors.push("team_orders_rider_not_entered"); break; }
@@ -266,8 +264,6 @@ export function normalizeTeamOrder(order) {
       leadout: r.leadout === true,
       ...(r.locked === true ? { locked: true } : {}), // #8298: kun gemt naar den er sat (validateTeamOrder tog kun imod den med etapeplanen)
     }, r)), // #7003: planens felter udledes af kaeden (kun naar validateTeamOrder tog imod en plan)
-    // #6912: trykkede manageren selv paa holdets stance? Kun med naar klienten har sagt det.
-    ...(typeof order.stance_chosen_by_manager === "boolean" ? { stance_chosen_by_manager: order.stance_chosen_by_manager } : {}),
   };
 }
 
@@ -290,24 +286,15 @@ export function sprintTrainFlatOnlyForRace(race) {
   return isOfficialTimesV5OrLater(surfaceRulesRevision({ race, storedRevision: race?.engine_rules_revision }));
 }
 
-/** #6912: holdets gemte ordrer med managerens eget valg; uden feltet, til kolonnen er lagt ud. */
-async function readTeamOrderRows({ supabase, race, teamId }) {
-  const read = (columns) => supabase
-    .from("race_team_orders")
-    // schema-columns-ok: stance_chosen_by_manager tilfoejes af database/2026-12-22-6912-breakaway-hold.sql.
-    .select(columns)
-    .eq("race_id", race.id)
-    .eq("team_id", teamId); // pagination-safe: PK-scopet (team, race) — maks 1 raekke pr. etape (<=21)
-  const columns = "stage_number, breakaway_stance, riders, locked_at, updated_at";
-  const res = await read(`${columns}, stance_chosen_by_manager`);
-  return res.error && isMissingStanceChoice(res.error) ? read(columns) : res;
-}
-
 export async function getTeamOrdersContext({ supabase, race, teamId }) {
   const [entriesRes, ordersRes, schedRes, profilesRes] = await Promise.all([
     readStartRoles(columns => supabase.from("race_entries")
       .select(columns).eq("race_id", race.id).eq("team_id", teamId)), // pagination-safe: eet holds entries i EET loeb — maks feltstoerrelsen (6-8 raekker)
-    readTeamOrderRows({ supabase, race, teamId }),
+    supabase
+      .from("race_team_orders")
+      .select("stage_number, breakaway_stance, riders, locked_at, updated_at")
+      .eq("race_id", race.id)
+      .eq("team_id", teamId), // pagination-safe: PK-scopet (team, race) — maks 1 raekke pr. etape (<=21)
     supabase
       .from("race_stage_schedule")
       .select("stage_number, scheduled_at")
@@ -349,11 +336,6 @@ export async function getTeamOrdersContext({ supabase, race, teamId }) {
   };
 }
 
-/** #6912: kolonnen er ikke lagt ud endnu (database/2026-12-22-6912-breakaway-hold.sql). */
-function isMissingStanceChoice(error) {
-  return ["42703", "PGRST204"].includes(error.code) && String(error.message).includes("stance_chosen_by_manager");
-}
-
 /**
  * Gem én etapes ordre (upsert på PK (team, race, stage)). REPLACE-semantik for
  * rækken — riders-arrayet erstattes helt (én række ER hele etapens taktik).
@@ -361,19 +343,17 @@ function isMissingStanceChoice(error) {
  */
 export async function saveTeamOrder({ supabase, teamId, raceId, stageNumber, order, now = new Date() }) {
   const normalized = normalizeTeamOrder(order);
-  const row = {
-    team_id: teamId,
-    race_id: raceId,
-    stage_number: stageNumber,
-    breakaway_stance: normalized.breakaway_stance,
-    riders: normalized.riders,
-    updated_at: now.toISOString(),
-  };
-  const save = (values) => supabase.from("race_team_orders").upsert(values, { onConflict: "team_id,race_id,stage_number" });
-  // #6912: feltet skrives altid (null = klienten sagde det ikke), saa et gammelt svar aldrig
-  // haenger ved en ny stance. Findes kolonnen ikke endnu, gemmes ordren uden den.
-  let { error } = await save({ ...row, stance_chosen_by_manager: normalized.stance_chosen_by_manager ?? null });
-  if (error && isMissingStanceChoice(error)) ({ error } = await save(row));
+  const { error } = await supabase.from("race_team_orders").upsert(
+    {
+      team_id: teamId,
+      race_id: raceId,
+      stage_number: stageNumber,
+      breakaway_stance: normalized.breakaway_stance,
+      riders: normalized.riders,
+      updated_at: now.toISOString(),
+    },
+    { onConflict: "team_id,race_id,stage_number" },
+  );
   if (error) throw new Error(`race_team_orders upsert: ${error.message}`);
   return normalized;
 }

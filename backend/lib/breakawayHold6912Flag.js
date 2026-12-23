@@ -55,33 +55,3 @@ export async function bindBreakawayHold6912({ supabase, race, v4Engine, rulesRev
   const bound = await stampRaceAtFirstClaim({ supabase, race, column, stagesCompleted, firstStageClaim, dryRun });
   return bound ? v4Engine : withoutMarker(v4Engine);
 }
-
-/**
- * Managerens eget valg af udbruds-stance (race_team_orders.stance_chosen_by_manager), lagt paa
- * de raekker motoren faar. KUN for et loeb der koerer med reglerne: ellers returneres praecis
- * samme liste, saa motor-argumenter og checksum er uaendrede. Feltet er valgfrit: mangler
- * kolonnen, eller fejler opslaget, gaelder de gamle raekkers regel (jag og lad gaa er managerens
- * eget valg, og en gemt neutral bliver staaende), saa en ordre aldrig gaar tabt paa en fejl.
- */
-export async function withStanceChoice6912({ supabase, race, v4Engine, teamOrderRows }) {
-  if (v4Engine?.breakawayHold6912 !== true || !teamOrderRows?.length) return teamOrderRows;
-  let data = null, error = null;
-  try {
-    ({ data, error } = await supabase
-      .from("race_team_orders")
-      // schema-columns-ok: kolonnen tilfoejes af database/2026-12-22-6912-breakaway-hold.sql.
-      .select("team_id, stage_number, stance_chosen_by_manager")
-      .eq("race_id", race.id)); // pagination-safe: eet loebs ordrer (hold x etaper), samme raekker som loadTeamOrderRows
-  } catch (err) {
-    // best-effort: samme udfald som et afvist opslag; logges nedenfor, og de gemte ordrer gaelder.
-    error = err;
-  }
-  if (error) {
-    console.error(`  ⚠️  race ${race.id}: stance_chosen_by_manager kunne ikke laeses (${error.message}) - de gemte ordrer gaelder som de staar`);
-    return teamOrderRows;
-  }
-  const key = (row) => `${row.team_id}:${row.stage_number}`;
-  const chosen = new Map((data ?? []).filter((row) => typeof row.stance_chosen_by_manager === "boolean").map((row) => [key(row), row.stance_chosen_by_manager]));
-  if (chosen.size === 0) return teamOrderRows;
-  return teamOrderRows.map((row) => (chosen.has(key(row)) ? { ...row, stance_chosen_by_manager: chosen.get(key(row)) } : row));
-}

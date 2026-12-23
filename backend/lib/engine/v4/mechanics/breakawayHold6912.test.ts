@@ -292,20 +292,23 @@ test("#6912 soegning: vurderingen og den sidste hjaelper aendrer aldrig en ordre
   }
 });
 
-test("#6912 soegning gennem motoren: ordren naar frem uaendret, Lad gaa arbejder aldrig, og hoejst ét hold holder ad gangen", () => {
-  let holds = 0, letGo = 0;
+test("#6912 soegning gennem motoren: Jag og Lad gaa naar frem uaendret, Vurder undervejs er som ingen ordre, Lad gaa arbejder aldrig, og hoejst ét hold holder ad gangen", () => {
+  let holds = 0, letGo = 0, judging = 0;
   for (let n = 0; n < 60; n++) {
     const next = sequence(1000 + n);
-    // stance_chosen_by_manager: true = valgt, udeladt = gemt foer feltet, false = fulgte bare med.
-    const rows = TEAMS_6912.flatMap((team_id) => (next() < 0.2 ? [] : [{ team_id, breakaway_stance: pick(next, ["chase", "neutral", "let_go"]), riders: [], stance_chosen_by_manager: pick(next, [true, true, undefined, false]) }]));
+    const rows = TEAMS_6912.flatMap((team_id) => (next() < 0.2 ? [] : [{ team_id, breakaway_stance: pick(next, ["chase", "neutral", "let_go"]), riders: [] }]));
     const options = { seed: `soeg-${n}`, profileType: n % 5 === 0 ? "high_mountain" as const : "mountain" as const, rows };
-    const orders = new Map(parseBreakawayOrders(holdStageInput6912(options).orders).map((o) => [o.team_id, o]));
+    const ordersOf = (saved: typeof rows) => new Map(parseBreakawayOrders(holdStageInput6912({ ...options, rows: saved }).orders).map((o) => [o.team_id, o]));
+    const orders = ordersOf(rows), unsaved = ordersOf([]);
     for (const row of rows) {
       const order = orders.get(row.team_id)!;
-      if (row.stance_chosen_by_manager !== false) assert.equal(order.breakaway_stance, row.breakaway_stance, `soegning ${n}: ordren naar motoren uaendret`);
+      if (row.breakaway_stance === "neutral") {
+        assert.deepEqual(order, unsaved.get(row.team_id), `soegning ${n}: Vurder undervejs er som ingen ordre`);
+        if (order.breakaway_stance === "chase") judging++;
+      } else assert.deepEqual([order.breakaway_stance, order.own_stance_6912], [row.breakaway_stance, true], `soegning ${n}: ordren naar motoren uaendret`);
     }
     const output = runHoldStage6912(options);
-    const refused = new Set(rows.filter((r) => r.breakaway_stance === "let_go" && r.stance_chosen_by_manager !== false).map((r) => r.team_id));
+    const refused = new Set(rows.filter((r) => r.breakaway_stance === "let_go").map((r) => r.team_id));
     letGo += refused.size;
     let active: string | null | undefined;
     for (const e of output.timeline.events) {
@@ -324,7 +327,7 @@ test("#6912 soegning gennem motoren: ordren naar frem uaendret, Lad gaa arbejder
     }
     assert.equal(active, undefined, `soegning ${n}: hvert hold der begynder, slutter ogsaa`);
   }
-  assert.ok(holds > 0 && letGo > 0, "soegningen rammer baade reglen og ordren");
+  assert.ok(holds > 0 && letGo > 0 && judging > 0, "soegningen rammer reglen, ordren og et hold der selv vurderer");
 });
 
 // ── Gennem hele motoren ─────────────────────────────────────────────────────

@@ -10,7 +10,6 @@ import {
   VALID_RIDER_ORDER_FIELDS,
   REJECTED_RIDER_ORDER_FIELDS,
   sprintTrainFlatOnlyForRace,
-  saveTeamOrder,
 } from "./raceTeamOrdersApi.js";
 import { CURRENT_RACE_RULES_REVISION, isOfficialTimesV5OrLater } from "./raceEngineRulesRevision.ts";
 import { VALID_EFFORTS_FIVE_STEP } from "./raceRoles.js";
@@ -205,30 +204,4 @@ test("#7317: vej-etaper og ukendt profil er uberoerte (ingen profilgate)", () =>
   for (const profileType of ["flat", "hilly", "mountain", "cobbled", null, undefined]) {
     assert.deepEqual(validateTeamOrder({ ...baseArgs, order: validOrder, profileType }), { ok: true, errors: [] }, String(profileType));
   }
-});
-
-test("#6912: managerens eget valg er valgfrit, kun boolean, og kommer kun med naar klienten sagde det", () => {
-  for (const value of [true, false, null, undefined]) assert.equal(validateTeamOrder({ ...baseArgs, order: { ...validOrder, stance_chosen_by_manager: value } }).ok, true, String(value));
-  for (const value of ["true", 1, {}]) assert.deepEqual(validateTeamOrder({ ...baseArgs, order: { ...validOrder, stance_chosen_by_manager: value } }).errors, ["team_orders_invalid_body"]);
-  assert.equal(normalizeTeamOrder({ ...validOrder, stance_chosen_by_manager: false }).stance_chosen_by_manager, false);
-  assert.equal("stance_chosen_by_manager" in normalizeTeamOrder(validOrder), false);
-});
-
-test("#6912 saveTeamOrder: feltet skrives altid (null = ikke sagt), og ordren gemmes ogsaa foer kolonnen findes", async () => {
-  const db = (errors = []) => {
-    const writes = [];
-    return { writes, from: () => ({ upsert: async (row) => { writes.push(row); return { error: errors.shift() ?? null }; } }) };
-  };
-  const save = (supabase, order) => saveTeamOrder({ supabase, teamId: "t1", raceId: "race", stageNumber: 2, order, now: NOW });
-  const plain = db();
-  await save(plain, validOrder);
-  await save(plain, { ...validOrder, stance_chosen_by_manager: true });
-  assert.deepEqual(plain.writes.map((w) => w.stance_chosen_by_manager), [null, true]);
-  const before = db([{ code: "PGRST204", message: "Could not find the 'stance_chosen_by_manager' column" }]);
-  await save(before, { ...validOrder, stance_chosen_by_manager: true });
-  assert.equal(before.writes.length, 2);
-  assert.equal("stance_chosen_by_manager" in before.writes[1], false);
-  const broken = db([{ code: "42501", message: "denied" }]);
-  await assert.rejects(() => save(broken, validOrder), /denied/);
-  assert.equal(broken.writes.length, 1, "andre fejl proeves ikke igen");
 });

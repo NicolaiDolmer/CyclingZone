@@ -61,7 +61,7 @@ import { bindDescentRegroupCap7644, isDescentRegroupCap7644Enabled } from "./des
 import { isSplitAttackCause7640Enabled } from "./splitAttackCause7640Flag.js"; // #7640
 import { bindLetGoOrder7557, isLetGoOrder7557Enabled } from "./letGoOrder7557Flag.js"; // #7557
 import { bindHillySelection8799, isHillySelection8799Enabled } from "./hillySelection8799Flag.js"; // #8799
-import { bindBreakawayHold6912, isBreakawayHold6912Enabled, withStanceChoice6912 } from "./breakawayHold6912Flag.js"; // #6912
+import { bindBreakawayHold6912, isBreakawayHold6912Enabled } from "./breakawayHold6912Flag.js"; // #6912
 import { bindLongAttack7884, isLongAttack7884Enabled } from "./longAttack7884Flag.js"; // #8828
 import { bindIttNoDayRoll7726, isIttNoDayRoll7726Enabled } from "./ittNoDayRoll7726Flag.js"; // #7726
 import { resolveTeamClassPerStage9357 } from "./teamClassPerStage9357Flag.js"; // #9357
@@ -2905,7 +2905,7 @@ export async function simulateRace({
   // #2410: samme engangs-læsning som v3 ovenfor, UAFHÆNGIGT flag.
   const timelineEnabled = await checkTimelineEnabled(supabase);
   // #3855/#4707: samme engangs-læsning — hele løbet afvikles med samme motor.
-  const { v4Engine: resolvedV4Engine, teamOrderRows: savedOrderRows } = await resolveRaceEngineV4({ supabase, race, checkV4Enabled });
+  const { v4Engine: resolvedV4Engine, teamOrderRows } = await resolveRaceEngineV4({ supabase, race, checkV4Enabled });
   // #5955: helt-løb-stien afvikler løbet fra start, så den ER første claim
   // (bindRaceRulesRevision afviser selv et allerede startet løb). Kun under v4.
   const rulesRevision = resolvedV4Engine
@@ -2921,7 +2921,6 @@ export async function simulateRace({
   const longAttackBoundEngine = await bindLongAttack7884({ supabase, race, v4Engine: selectionBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #8828 startstempel
   const holdBoundEngine = await bindBreakawayHold6912({ supabase, race, v4Engine: longAttackBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #6912 startstempel
   const v4Engine = await withRaceTimeLimitFatigue7715({ supabase, race, v4Engine: holdBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #7715
-  const teamOrderRows = await withStanceChoice6912({ supabase, race, v4Engine, teamOrderRows: savedOrderRows }); // #6912 (slukket = samme liste)
   // #9357: holdklassementets regel stemples samme sted, uanset motorversion. Kun etapeloeb.
   const teamClassPerStage = await resolveTeamClassPerStage({ supabase, race, firstStageClaim: true, dryRun });
   if (v4Engine) await applyRouteProfileHills({ supabase, raceId: race.id, stages, rulesRevision }); // #7290: kun s5_profiles_v3 + flaget
@@ -3908,7 +3907,7 @@ export async function simulateStageByIndex({
     // #2410: samme engangs-læsning som v3 ovenfor, UAFHÆNGIGT flag.
     const timelineEnabled = await checkTimelineEnabled(supabase);
     // #3855/#4707: løbsmotor v4 — se simulateRace' tilsvarende note.
-    const { v4Engine: resolvedV4Engine, teamOrderRows: savedOrderRows } = await resolveV4Engine({ supabase, race, checkV4Enabled });
+    const { v4Engine: resolvedV4Engine, teamOrderRows } = await resolveV4Engine({ supabase, race, checkV4Enabled });
     // #5955: løbets taktiske regel-revision bindes ved FØRSTE etape (stageIndex 0,
     // intet afviklet, ikke en genoptagelse) og genbruges på alle senere etaper,
     // retries og genstarter. Kun under v4; en ukendt revision kaster.
@@ -3926,7 +3925,6 @@ export async function simulateStageByIndex({
     const longAttackBoundEngine = await bindLongAttack7884({ supabase, race, v4Engine: selectionBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #8828 startstempel
     const holdBoundEngine = await bindBreakawayHold6912({ supabase, race, v4Engine: longAttackBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #6912 startstempel
     const v4Engine = await withRaceTimeLimitFatigue7715({ supabase, race, v4Engine: holdBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #7715
-    const teamOrderRows = await withStanceChoice6912({ supabase, race, v4Engine, teamOrderRows: savedOrderRows }); // #6912 (slukket = samme liste)
     // #9357: holdklassementets regel. Stemplet saettes ved foerste etape og laeses paa alle senere,
     // uanset motorversion; et loeb i gang skifter aldrig regel. Kun etapeloeb laeser noget.
     const teamClassPerStage = await resolveTeamClassPerStage({ supabase, race, firstStageClaim, dryRun });
