@@ -110,7 +110,7 @@ const W = SCREEN_WORDS;
 const COPY: Readonly<Record<Language, Copy>> = Object.freeze({
   en: {
     title: { junior: "You are about to lose your place in the junior races", u23: "You are about to lose your place in the U23 races", both: "You are about to lose your place in the junior and U23 races" },
-    deadline: { one: "You have until Saturday 26 December at 17:00 Danish time. Otherwise, another team gets the place.", both: "You have until Saturday 26 December at 17:00 Danish time. Otherwise, other teams get the places." },
+    deadline: { one: "You have until Saturday 26 December at 17:00 Danish time. Otherwise, another team gets the place in season 7.", both: "You have until Saturday 26 December at 17:00 Danish time. Otherwise, other teams get the places in season 7." },
     races: { junior: "Junior races: ", u23: "U23 races: " },
     need: { junior: "You need at least 6 juniors", u23: "You need at least 6 U23 riders" },
     needAged: { junior: "You need at least 6 juniors who are 17 or younger now", u23: "You need at least 6 U23 riders who are 18 to 21 now" },
@@ -129,7 +129,7 @@ const COPY: Readonly<Record<Language, Copy>> = Object.freeze({
   },
   da: {
     title: { junior: "Du er ved at miste din plads i juniorløbene", u23: "Du er ved at miste din plads i U23-løbene", both: "Du er ved at miste din plads i junior- og U23-løbene" },
-    deadline: { one: "Du kan nå det indtil lørdag 26. december kl. 17. Ellers får et andet hold pladsen.", both: "Du kan nå det indtil lørdag 26. december kl. 17. Ellers får andre hold pladserne." },
+    deadline: { one: "Du kan nå det indtil lørdag 26. december kl. 17. Ellers får et andet hold pladsen i sæson 7.", both: "Du kan nå det indtil lørdag 26. december kl. 17. Ellers får andre hold pladserne i sæson 7." },
     races: { junior: "Juniorløb: ", u23: "U23-løb: " },
     need: { junior: "Du skal have mindst 6 juniorer", u23: "Du skal have mindst 6 U23-ryttere" },
     needAged: { junior: "Du skal have mindst 6 juniorer, der er højst 17 år nu", u23: "Du skal have mindst 6 ryttere, der er 18 til 21 år nu" },
@@ -148,7 +148,7 @@ const COPY: Readonly<Record<Language, Copy>> = Object.freeze({
   },
   fr: {
     title: { junior: "Tu vas perdre ta place dans les courses juniors", u23: "Tu vas perdre ta place dans les courses U23", both: "Tu vas perdre ta place dans les courses juniors et U23" },
-    deadline: { one: "Tu as jusqu'au samedi 26 décembre à 17 h, heure danoise. Sinon, une autre équipe prend la place.", both: "Tu as jusqu'au samedi 26 décembre à 17 h, heure danoise. Sinon, d'autres équipes prennent les places." },
+    deadline: { one: "Tu as jusqu'au samedi 26 décembre à 17 h, heure danoise. Sinon, une autre équipe prend la place en saison 7.", both: "Tu as jusqu'au samedi 26 décembre à 17 h, heure danoise. Sinon, d'autres équipes prennent les places en saison 7." },
     races: { junior: "Courses juniors\u00a0: ", u23: "Courses U23\u00a0: " },
     need: { junior: "Il te faut au moins 6 juniors", u23: "Il te faut au moins 6 coureurs U23" },
     needAged: { junior: "Il te faut au moins 6 juniors qui ont 17 ans ou moins aujourd'hui", u23: "Il te faut au moins 6 coureurs U23 qui ont de 18 à 21 ans aujourd'hui" },
@@ -167,7 +167,7 @@ const COPY: Readonly<Record<Language, Copy>> = Object.freeze({
   },
   es: {
     title: { junior: "Estás a punto de perder tu plaza en las carreras júnior", u23: "Estás a punto de perder tu plaza en las carreras sub-23", both: "Estás a punto de perder tu plaza en las carreras júnior y sub-23" },
-    deadline: { one: "Tienes hasta el sábado 26 de diciembre a las 17:00, hora danesa. Si no, la plaza será para otro equipo.", both: "Tienes hasta el sábado 26 de diciembre a las 17:00, hora danesa. Si no, las plazas serán para otros equipos." },
+    deadline: { one: "Tienes hasta el sábado 26 de diciembre a las 17:00, hora danesa. Si no, la plaza será para otro equipo en la temporada 7.", both: "Tienes hasta el sábado 26 de diciembre a las 17:00, hora danesa. Si no, las plazas serán para otros equipos en la temporada 7." },
     races: { junior: "Carreras júnior: ", u23: "Carreras sub-23: " },
     need: { junior: "Necesitas al menos 6 júniors", u23: "Necesitas al menos 6 ciclistas sub-23" },
     needAged: { junior: "Necesitas al menos 6 júniors que tengan ahora 17 años o menos", u23: "Necesitas al menos 6 ciclistas sub-23 que tengan ahora de 18 a 21 años" },
@@ -186,7 +186,7 @@ const COPY: Readonly<Record<Language, Copy>> = Object.freeze({
   },
   nl: {
     title: { junior: "Je staat op het punt je plaats in de juniorenkoersen te verliezen", u23: "Je staat op het punt je plaats in de U23-koersen te verliezen", both: "Je staat op het punt je plaats in de junioren- en U23-koersen te verliezen" },
-    deadline: { one: "Je hebt nog tot zaterdag 26 december, 17.00 uur Deense tijd. Anders krijgt een ander team de plaats.", both: "Je hebt nog tot zaterdag 26 december, 17.00 uur Deense tijd. Anders krijgen andere teams de plaatsen." },
+    deadline: { one: "Je hebt nog tot zaterdag 26 december, 17.00 uur Deense tijd. Anders krijgt een ander team de plaats in seizoen 7.", both: "Je hebt nog tot zaterdag 26 december, 17.00 uur Deense tijd. Anders krijgen andere teams de plaatsen in seizoen 7." },
     races: { junior: "Juniorenkoersen: ", u23: "U23-koersen: " },
     need: { junior: "Je hebt minstens 6 junioren nodig", u23: "Je hebt minstens 6 U23-renners nodig" },
     needAged: { junior: "Je hebt minstens 6 junioren nodig die nu 17 jaar of jonger zijn", u23: "Je hebt minstens 6 U23-renners nodig die nu 18 tot en met 21 jaar zijn" },

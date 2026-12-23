@@ -106,7 +106,7 @@ const risk = (extra: Partial<SquadAtRisk>): SquadAtRisk => ({ squad: "junior", r
 const text = (extra: Partial<SquadAtRisk>, language: string | null) => buildYouthSeatNotice([risk(extra)], language).message;
 
 test("teksten er den, ejeren har sagt ja til, ordret", () => {
-  assert.equal(buildYouthSeatNotice([risk({ riders: 0 }), risk({ squad: "u23", riders: 2 })], "da").message, `Du kan nå det indtil lørdag 26. december kl. 17. Ellers får andre hold pladserne.
+  assert.equal(buildYouthSeatNotice([risk({ riders: 0 }), risk({ squad: "u23", riders: 2 })], "da").message, `Du kan nå det indtil lørdag 26. december kl. 17. Ellers får andre hold pladserne i sæson 7.
 
 Juniorløb: Du skal have mindst 6 juniorer, der er højst 17 år nu. Du har ingen tilbage efter sæsonskiftet. Hent mindst 6 nye.
 
@@ -149,25 +149,25 @@ test("de øvrige udgaver har samme afsnit, og kun dem, der gælder holdet", () =
       "Juniorløb: Du skal have mindst 6 juniorer. Du har kun 4 tilbage efter sæsonskiftet, fordi 4 kontrakter udløber. Forlæng mindst 2 af dem under Kontrakter på Mit Hold. Dit hold står også på Kun træning, så åbn Juniorhold, og sæt Løb til Kør løb.", false],
   ];
   for (const [extra, en, da, signing] of cases) {
-    assert.deepEqual(text(extra, "en").split("\n\n"), ["You have until Saturday 26 December at 17:00 Danish time. Otherwise, another team gets the place.", en, ...(signing ? [advice.en] : []), "If you only want to train, you don't need to do anything."]);
-    assert.deepEqual(text(extra, "da").split("\n\n"), ["Du kan nå det indtil lørdag 26. december kl. 17. Ellers får et andet hold pladsen.", da, ...(signing ? [advice.da] : []), "Vil du kun træne, skal du ikke gøre noget."]);
+    assert.deepEqual(text(extra, "en").split("\n\n"), ["You have until Saturday 26 December at 17:00 Danish time. Otherwise, another team gets the place in season 7.", en, ...(signing ? [advice.en] : []), "If you only want to train, you don't need to do anything."]);
+    assert.deepEqual(text(extra, "da").split("\n\n"), ["Du kan nå det indtil lørdag 26. december kl. 17. Ellers får et andet hold pladsen i sæson 7.", da, ...(signing ? [advice.da] : []), "Vil du kun træne, skal du ikke gøre noget."]);
   }
 });
 
 test("mangler kun den ene af to trupper ryttere, står rådene der stadig én gang", () => {
   const paragraphs = buildYouthSeatNotice([risk({ riders: 0 }), risk({ squad: "u23", riders: 8, trainOnly: true })], "en").message.split("\n\n");
   assert.equal(paragraphs.length, 5);
-  assert.equal(paragraphs[0], "You have until Saturday 26 December at 17:00 Danish time. Otherwise, other teams get the places.");
+  assert.equal(paragraphs[0], "You have until Saturday 26 December at 17:00 Danish time. Otherwise, other teams get the places in season 7.");
   assert.equal(paragraphs.filter((p) => p.includes("Move squad")).length, 1);
 });
 
 test("fristen og truppernes afsnit er rigtige på alle fem sprog", () => {
   const expected = {
-    en: ["17:00 Danish time. Otherwise, another team gets the place.", "17:00 Danish time. Otherwise, other teams get the places.", "Junior races: ", "U23 races: "],
-    da: ["kl. 17. Ellers får et andet hold pladsen.", "kl. 17. Ellers får andre hold pladserne.", "Juniorløb: ", "U23-løb: "],
-    fr: ["17 h, heure danoise. Sinon, une autre équipe prend la place.", "17 h, heure danoise. Sinon, d'autres équipes prennent les places.", "Courses juniors\u00a0: ", "Courses U23\u00a0: "],
-    es: ["17:00, hora danesa. Si no, la plaza será para otro equipo.", "17:00, hora danesa. Si no, las plazas serán para otros equipos.", "Carreras júnior: ", "Carreras sub-23: "],
-    nl: ["17.00 uur Deense tijd. Anders krijgt een ander team de plaats.", "17.00 uur Deense tijd. Anders krijgen andere teams de plaatsen.", "Juniorenkoersen: ", "U23-koersen: "],
+    en: ["17:00 Danish time. Otherwise, another team gets the place in season 7.", "17:00 Danish time. Otherwise, other teams get the places in season 7.", "Junior races: ", "U23 races: "],
+    da: ["kl. 17. Ellers får et andet hold pladsen i sæson 7.", "kl. 17. Ellers får andre hold pladserne i sæson 7.", "Juniorløb: ", "U23-løb: "],
+    fr: ["17 h, heure danoise. Sinon, une autre équipe prend la place en saison 7.", "17 h, heure danoise. Sinon, d'autres équipes prennent les places en saison 7.", "Courses juniors\u00a0: ", "Courses U23\u00a0: "],
+    es: ["17:00, hora danesa. Si no, la plaza será para otro equipo en la temporada 7.", "17:00, hora danesa. Si no, las plazas serán para otros equipos en la temporada 7.", "Carreras júnior: ", "Carreras sub-23: "],
+    nl: ["17.00 uur Deense tijd. Anders krijgt een ander team de plaats in seizoen 7.", "17.00 uur Deense tijd. Anders krijgen andere teams de plaatsen in seizoen 7.", "Juniorenkoersen: ", "U23-koersen: "],
   };
   const junior = risk({ riders: 0 }), u23 = risk({ squad: "u23", riders: 0 });
   for (const [language, [one, both, juniorRaces, u23Races]] of Object.entries(expected)) {
