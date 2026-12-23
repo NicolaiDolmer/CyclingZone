@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "One-day races no longer mention the GC",
+        "body": "Under Judge it on the road, a one-day race now says that your team decides when to chase for the win. It used to talk about the GC, and a one-day race has none."
+      },
+      "da": {
+        "title": "Endagsløb nævner ikke længere et klassement",
+        "body": "Under Vurder undervejs står der nu i et endagsløb, at holdet selv vurderer, hvornår det skal jage efter sejren. Før stod der noget om klassementet, og det har et endagsløb ikke."
+      },
+      "refs": [8355]
+    }
+  ]
+}
