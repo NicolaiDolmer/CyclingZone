@@ -143,19 +143,25 @@ test("rollen forklares i løbets terræn: hover og tastatur på computer, ?-knap
   await expect(bubble).toHaveText(text);
 });
 
-test("uden et tydeligt terræn og for delt kaptajn forklares rollen stadig", async ({ page, isMobile }) => {
-  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, []));
-  await open(page, "/planning/workbench?race=wb-preview");
-  const row = page.getByTestId("planning-squad-row").filter({ has: page.locator("select").locator("visible=true").filter({ has: page.locator('option[value="captain"]:checked') }) }).first();
-  const explain = async (scope: typeof row) => {
-    if (isMobile) await scope.getByTestId("planning-role-help").click();
-    else await scope.getByRole("combobox", { name: /^Rolle for/ }).hover();
-  };
-  await explain(row);
-  await expect(page.getByRole("tooltip")).toBeVisible();
-  await expect(page.getByRole("tooltip")).not.toHaveText(/roleWhy|roleCard/);
-  if (isMobile) await expect(page.getByTestId("planning-role-help").locator("visible=true")).toHaveCount(await page.getByTestId("planning-squad-row").getByRole("combobox", { name: /^Rolle for/ }).locator("visible=true").count());
-  await shot(page, "rolle-uden-terraen");
+test("delt kaptajn og luksushjælper forklares også", async ({ page, isMobile }) => {
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [
+    { race_id: "wb-preview", stage_number: 1, profile_type: "mountain", finale_type: "long_climb", distance_km: 160, elevation_gain_m: 3200 },
+  ]));
+  await open(page, "/planning/workbench");
+  await page.route("**/api/races/*/selection", (route) => (route.request().method() === "GET"
+    ? json(route, { ...planningSelectionSeed("wb-preview"), sprint_leader_allowed: true })
+    : route.fallback()));
+  await page.goto("/planning/workbench?race=wb-preview");
+  const role = page.getByRole("combobox", { name: /^Rolle for/ }).locator("visible=true").nth(1);
+  for (const [value, text] of [["co_captain", "Beskyttet som kaptajnen. Kaptajnen får hjælp først."], ["luxury_helper", "Han sparer sig og arbejder for kaptajnen på den afgørende stigning. Stigningen ændrer du i etapeplanen."]]) {
+    await role.selectOption(value);
+    const row = page.getByTestId("planning-squad-row").filter({ has: page.locator("select").locator("visible=true").filter({ has: page.locator(`option[value="${value}"]:checked`) }) }).first();
+    if (isMobile) await row.getByTestId("planning-role-help").click();
+    else { await page.mouse.move(2, 2); await row.getByRole("combobox", { name: /^Rolle for/ }).hover(); }
+    await expect(page.getByRole("tooltip")).toHaveText(text);
+    await shot(page, `rolle-${value}`);
+    if (isMobile) await page.keyboard.press("Escape");
+  }
 });
 
 test("Topper her og Formhul her står på rytterens linje, uden at linjen bliver højere på computer", async ({ page, isMobile }) => {

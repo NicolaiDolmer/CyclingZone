@@ -512,19 +512,20 @@ export default function SquadTable({
 }
 
 /**
- * Hvad rollen goer i loebets terraen (samme tekster som den gamle sides rollekort). Uden et tydeligt terraen, og for
- * delt kaptajn og luksushjaelper, som rollekortene ikke har: den korte forklaring fra Taktik paa loebssiden.
+ * Hvad rollen goer i loebets terraen (samme tekster som den gamle sides rollekort). Delt kaptajn og luksushjaelper har
+ * intet rollekort; de faar den korte forklaring fra Taktik paa loebssiden. Null uden et tydeligt terraen (ejer 23/12).
  */
-function useRoleHint(role: RoleKey, terrain: string | null): string {
+function useRoleHint(role: RoleKey, terrain: string | null): string | null {
   const { t } = useTranslation("races");
-  const hint = terrain ? roleHint(role, terrain) : null;
-  return t(hint ? hint.descKey : `racePage.tactics.roleWhy.${role === "rider" ? "helper" : role}`);
+  if (!terrain) return null;
+  return t(roleHint(role, terrain)?.descKey ?? `racePage.tactics.roleWhy.${role}`);
 }
 
 /** Telefonen har ingen hover: samme ?-ikon som ved kolonnerne, ved rytterens rolle. */
 function RoleHelp({ role, terrain }: { role: RoleKey; terrain: string | null }) {
   const { t } = useTranslation("planning");
   const hint = useRoleHint(role, terrain);
+  if (!hint) return null;
   return (
     <Tooltip label={hint}>
       <button
@@ -559,7 +560,7 @@ function RoleSelect({
   const role = roleOf(selection, row.id);
   const hint = useRoleHint(role, terrain);
   return (
-    <Tooltip label={hint} anchorClassName="block">
+    <Tooltip label={hint ?? ""} disabled={!hint} anchorClassName="block">
       <Select
         size="sm"
         value={role}
