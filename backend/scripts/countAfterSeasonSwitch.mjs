@@ -10,7 +10,7 @@
 // Kopien og listen gemmes i balance-internals/9302 (ikke i git). Skærmen viser kun antal.
 // Exit: 0 = intet mangler, 1 = noget mangler, 2 = kan ikke afgøres endnu. Mangler noget, sendes intet, før
 // ejeren har set listen og sagt ja. Trinene står i docs/SEASON_CUTOVER_RUNBOOK.md.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
@@ -44,13 +44,21 @@ async function loadSeason(supabase, number) {
   return data;
 }
 
+/** Skiftets egen kvittering oprettes, når skiftet begynder. `get` gør kaldet til et GET, så det slipper gennem læselåsen. */
+async function switchHasBegun(supabase, from, to) {
+  const { data, error } = await supabase.rpc("read_season_cutover_preparation", { p_from_season_id: from.id, p_to_season_id: to.id }, { get: true });
+  if (error) throw new Error(`skiftets kvittering kan ikke læses: ${error.message ?? error}`);
+  return Boolean(data?.from_season_id);
+}
+
 const loadAged = (supabase, seasonId) => readAll(() => supabase.from("rider_development_log")
   .select("id, rider_id, retired_this_season").eq("season_id", seasonId));
 
 /** Rytter, hold, alder i den nye sæson, pensioneret eller ej, og om skiftet skal ælde rytteren. */
 export async function takeCopy({ supabase, season, now = new Date() }) {
-  const target = await loadSeason(supabase, season);
-  if (target?.status === "active" || (target && (await loadAged(supabase, target.id)).length > 0)) {
+  const [current, target] = await Promise.all([loadSeason(supabase, season - 1), loadSeason(supabase, season)]);
+  if (target?.status !== "active" && current?.status !== "active") throw new Error(`Sæson ${season - 1} er ikke den aktive sæson. --season skal være den næste sæson`);
+  if (target && (target.status === "active" || await switchHasBegun(supabase, current, target) || (await loadAged(supabase, target.id)).length > 0)) {
     throw new Error(`Skiftet til sæson ${season} er allerede begyndt. En kopi nu viser ikke tilstanden før skiftet`);
   }
   const [riders, teams, abilities] = await Promise.all([
@@ -77,18 +85,20 @@ export async function loadAfter({ supabase, copy }) {
   const aged = await loadAged(supabase, season.id);
   const agedIds = aged.map((a) => a.rider_id);
   const retiredIds = aged.filter((a) => a.retired_this_season).map((a) => a.rider_id);
-  const [points, riders, exits, teams] = await Promise.all([
+  const seen = new Set(agedIds);
+  const [points, riders, exits, teams, notAged] = await Promise.all([
     readAllIn(agedIds, "rider_id", () => supabase.from("rider_derived_ability_history")
       .select("id, rider_id").eq("source", "season_transition").eq("season_number", copy.season)),
     readAllIn(retiredIds, "id", () => supabase.from("riders").select("id, firstname, lastname, team_id, is_retired")),
     readAllIn(retiredIds, "rider_id", () => supabase.from("rider_ownership_events")
       .select("id, rider_id, from_team_id, to_team_id, reason").gte("occurred_at", copy.takenAt)),
-    readAll(() => supabase.from("teams").select("id, name, user_id")),
+    readAll(() => supabase.from("teams").select("id, name, user_id, retired_at")),
+    readAllIn(copy.riders.filter((r) => r.willAge && !seen.has(r.id)).map((r) => r.id), "id", () => supabase.from("riders").select("id, is_retired")),
   ]);
   const owners = [...new Set(teams.map((t) => t.user_id).filter(Boolean))];
   const messages = await readAllIn(owners, "user_id", () => supabase.from("notifications")
     .select("id, user_id, related_id").eq("type", "rider_retired").gte("created_at", copy.takenAt));
-  return { season, aged, points, riders, exits, teams, messages };
+  return { season, aged, points, riders, exits, teams, notAged, messages };
 }
 
 /**
@@ -127,12 +137,18 @@ export function countMissing(copy, after) {
   }
   const withPoint = new Set(after.points.map((p) => p.rider_id));
   const agedIds = new Set(after.aged.map((a) => a.rider_id));
+  // Skiftet lukker overskydende computerhold før aldringen (#9307): deres ryttere går ud af spillet uden at blive ældet.
+  const retiredNow = new Set(after.notAged.filter((r) => r.is_retired).map((r) => r.id));
+  const closedInSwitch = (teamId) => Date.parse(teams.get(teamId)?.retired_at) >= Date.parse(copy.takenAt);
+  const notAged = copy.riders.filter((r) => r.willAge && !agedIds.has(r.id))
+    .map((r) => ({ riderId: r.id, rider: r.name, teamId: r.teamId, age: r.age, closedTeam: retiredNow.has(r.id) && closedInSwitch(r.teamId) }));
   return {
     seasonOpen: after.season.status === "active",
     aged: agedIds.size, retired: after.aged.filter((a) => a.retired_this_season).length, withoutManager,
     perTeam: [...perTeam.values()], missingMessages, duplicateMessages, waitingForRace,
     missingPoints: [...agedIds].filter((id) => !withPoint.has(id)),
-    neverAged: copy.riders.filter((r) => r.willAge && !agedIds.has(r.id)).map((r) => ({ riderId: r.id, rider: r.name, teamId: r.teamId, age: r.age })),
+    neverAged: notAged.filter((r) => !r.closedTeam),
+    leftWithClosedTeam: notAged.filter((r) => r.closedTeam),
   };
 }
 
@@ -150,6 +166,7 @@ export function report(result) {
     `DOBBELTE BESKEDER: ${result.duplicateMessages} (forventet 0).`,
     `MANGLER PUNKT PÅ KURVEN: ${result.missingPoints.length} ryttere (forventet 0).`,
     `ALDRIG ÆLDET: ${result.neverAged.length} ryttere (forventet 0).`,
+    `Gået ud med et lukket computerhold: ${result.leftWithClosedTeam.length} ryttere på ${new Set(result.leftWithClosedTeam.map((r) => r.teamId)).size} hold. Det er ikke en mangel.`,
     `Venter på et etapeløb: ${result.waitingForRace.length}. De får beskeden, når løbet er slut. Tæl igen bagefter.`,
     ...(result.seasonOpen ? [] : ["SÆSONEN ER IKKE ÅBEN ENDNU: tallene er foreløbige. Tæl igen, når skiftet er færdigt."]),
     ...(result.missingMessages.length ? ["En spiller kan selv have slettet sin besked. Send intet, før ejeren har set listen og sagt ja."] : []),
@@ -165,6 +182,8 @@ function save(name, content) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  // Uden den delte, private mappe ville filen havne i en arbejdsmappe, der kan blive slettet.
+  if (!existsSync(dirname(DIR))) throw new Error("balance-internals findes ikke her. Kør fra C:\\Dev\\CyclingZone");
   const { SUPABASE_URL, SUPABASE_SERVICE_KEY } = process.env;
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) throw new Error("SUPABASE_URL og SUPABASE_SERVICE_KEY mangler. Kør gennem infisical run --env=prod");
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSession: false }, global: { fetch: readOnlyFetch() } });

@@ -810,7 +810,7 @@ Gældsloftet måles uden den rente, skiftet selv lige har lagt på. Lånet huske
 Kontakten `gradual_aging_8531` er slukket som udgangspunkt. Slukket falder hele årets aldring ved skiftet, som altid.
 
 1. **Tænding (ejer-only):** efter migrationen `2026-12-22-8531-gradual-aging.sql` er kørt, og før skiftet starter. Tændes den efter skiftet, sker der intet før næste skifte.
-2. **Under skiftet:** fejler aldringen, stopper hele skiftet **før** sæsonen offentliggøres. S7 åbner altså ikke med manglende aldring. Ret årsagen, og kør skiftet igen: ryttere, der er færdige, springes over, og ingen ældes to gange. Det gælder både tændt og slukket, fordi skiftet altid først spørger efter en uafsluttet plan.
+2. **Under skiftet:** fejler aldringen, stopper hele skiftet **før** sæsonen offentliggøres. S7 åbner altså ikke med manglende aldring. Følg reglen i afsnittet "kopi før skiftet og optælling efter" nedenfor, før noget ændres: ingen ny serverkode og ingen kontakter uden ejerens valg. Når skiftet kører igen: ryttere, der er færdige, springes over, og ingen ældes to gange. Det gælder både tændt og slukket, fordi skiftet altid først spørger efter en uafsluttet plan.
 3. **Efter skiftet:** første point falder natten efter første løbsdato. Er et point mere end et døgn over tiden, kommer der en alarm i Sentry ("Gradual aging: ability points are more than a day overdue") med dato og årsag. `stages` betyder, at en etape ikke er kørt færdig.
 4. **Slukkes kontakten midt i sæsonen:** der falder ikke mere dagligt. Resten af planen falder samlet ved næste skifte.
 5. **Koden må ikke rulles tilbage midt i sæsonen.** Den gamle kode kender ikke planen, så resten af faldet ville gå tabt. Brug kontakten i stedet.
@@ -835,6 +835,8 @@ Kontakten `gradual_aging_8531` er slukket som udgangspunkt. Slukket falder hele 
 
 Stopper skiftet midt i aldringen og bliver genoptaget, kan pensionsbeskeder og punkter på udviklingskurven mangle. Rettelsen bygges for sig. Optællingen her er sikkerhed oveni: den viser, om alle fik det, de skulle. Begge trin læser kun, og filerne ligger privat i `balance-internals/9302`, aldrig på GitHub.
 
+Kør begge kommandoer fra `C:\Dev\CyclingZone`, når scriptet er på main og mappen er opdateret.
+
 **Reglen mellem et stop og genoptagelsen: skift ingen kontakter, og læg ingen ny serverkode ud.** De ryttere, der allerede er ældet, bliver ikke ældet igen. Ændres en kontakt eller koden imellem, får resten en anden regel end de første. Den eneste undtagelse er ejerens eget valg i punkt 3 ovenfor.
 
 | Hvornår | Hvem | Hvad |
@@ -852,7 +854,7 @@ infisical run --env=prod --silent -- node backend/scripts/countAfterSeasonSwitch
 infisical run --env=prod --silent -- node backend/scripts/countAfterSeasonSwitch.mjs --after --copy=<filnavn fra kommando 1>
 ```
 
-**Forventet: 0 i alle fire linjer:** mangler besked, dobbelte beskeder, mangler punkt på kurven og aldrig ældet. Skærmen viser kun antal. Listen med hold og ryttere ligger i filen.
+**Forventet: 0 i alle fire linjer:** mangler besked, dobbelte beskeder, mangler punkt på kurven og aldrig ældet. Computerhold, som skiftet lukker, står på deres egen linje. Deres ryttere går ud af spillet før aldringen, og det er ikke en mangel. Skærmen viser kun antal. Listen med hold og ryttere ligger i filen.
 
 | Afslutning | Betyder |
 |---|---|

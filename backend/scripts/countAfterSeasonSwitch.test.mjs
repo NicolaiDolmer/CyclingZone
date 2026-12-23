@@ -5,17 +5,20 @@ import { transport } from "../lib/__fixtures__/trainingEngineTransport.js";
 import { countMissing, exitCode, loadAfter, parseArgs, readOnlyFetch, report, takeCopy } from "./countAfterSeasonSwitch.mjs";
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const S7 = id(7), HUMAN = id(101), AI = id(102), OWNER = id(201);
+const S6 = id(6), S7 = id(7), HUMAN = id(101), AI = id(102), OWNER = id(201);
 const BEFORE = new Date("2026-12-26T15:50:00Z"), DURING = "2026-12-26T16:05:00Z";
 // 1 pensioneres, 2 ældes kun, 3 pensioneres på et computerhold, 4 er pensioneret i forvejen, 5 mangler evner.
 const RIDERS = [[1, HUMAN, "1995-01-01"], [2, HUMAN, "2008-01-01"], [3, AI, "1995-01-01"], [4, null, "1990-01-01"], [5, HUMAN, "2008-01-01"]];
 
-async function world(t) {
+async function world(t, { begun = false } = {}) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
     CREATE TABLE seasons(id uuid PRIMARY KEY, number int, status text);
-    CREATE TABLE teams(id uuid PRIMARY KEY, name text, user_id uuid, is_ai bool, is_bank bool, is_frozen bool, is_test_account bool);
+    CREATE TABLE teams(id uuid PRIMARY KEY, name text, user_id uuid, is_ai bool, is_bank bool, is_frozen bool, is_test_account bool, retired_at timestamptz);
+    CREATE TABLE readiness(from_season_id uuid, to_season_id uuid);
+    CREATE FUNCTION read_season_cutover_preparation(p_from_season_id uuid, p_to_season_id uuid) RETURNS jsonb LANGUAGE sql STABLE AS
+      'SELECT to_jsonb(r) FROM readiness r WHERE from_season_id = p_from_season_id AND to_season_id = p_to_season_id';
     CREATE TABLE riders(id uuid PRIMARY KEY, primary_type text, secondary_type text, potentiale numeric, birthdate text, is_u25 bool,
       is_retired bool, team_id uuid, firstname text, lastname text, retirement_notice_season int, retirement_notice_after_season bool, retirement_notice_given_at timestamptz);
     CREATE TABLE rider_derived_abilities(rider_id uuid PRIMARY KEY);
@@ -23,13 +26,14 @@ async function world(t) {
     CREATE TABLE rider_derived_ability_history(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid, source text, season_number int);
     CREATE TABLE rider_ownership_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid, from_team_id uuid, to_team_id uuid, reason text, occurred_at timestamptz);
     CREATE TABLE notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, type text, related_id uuid, created_at timestamptz);
-    INSERT INTO seasons VALUES ('${S7}', 7, 'upcoming');
+    INSERT INTO seasons VALUES ('${S6}', 6, 'active'), ('${S7}', 7, 'upcoming');
     INSERT INTO teams VALUES ('${HUMAN}','Hold','${OWNER}',false,false,false,false), ('${AI}','Computer',NULL,true,false,false,false);`);
   for (const [n, team, born] of RIDERS) {
     await db.query("INSERT INTO riders(id,primary_type,potentiale,birthdate,is_retired,team_id,firstname,lastname) VALUES ($1,'climber',4,$2,$3,$4,'Rytter',$5)", [id(n), born, n === 4, team, String(n)]);
     if (n !== 5) await db.query("INSERT INTO rider_derived_abilities VALUES ($1)", [id(n)]);
   }
   const supabase = transport(db);
+  if (begun) { await db.exec(`INSERT INTO readiness VALUES ('${S6}','${S7}')`); return { supabase }; }
   const copy = await takeCopy({ supabase, season: 7, now: BEFORE });
   /** Skiftet, som det skal ende: 1, 2 og 3 ældet, 1 og 3 pensioneret og frigivet, beskeden sendt. */
   await db.exec(`
@@ -39,7 +43,7 @@ async function world(t) {
     UPDATE riders SET is_retired=true, team_id=NULL WHERE id IN ('${id(1)}','${id(3)}');
     INSERT INTO rider_ownership_events(rider_id, from_team_id, reason, occurred_at) VALUES ('${id(1)}','${HUMAN}','retirement','${DURING}'),('${id(3)}','${AI}','retirement','${DURING}');
     INSERT INTO notifications(user_id, type, related_id, created_at) VALUES ('${OWNER}','rider_retired','${id(1)}','${DURING}');
-    UPDATE seasons SET status='active';`);
+    UPDATE seasons SET status = CASE number WHEN 7 THEN 'active' ELSE 'completed' END;`);
   return { db, copy, supabase, count: async () => countMissing(copy, await loadAfter({ supabase, copy })) };
 }
 
@@ -48,6 +52,29 @@ test("kopien har rytter, hold, alder og pension, og den kan ikke tages, når ski
   assert.deepEqual(copy.riders.map((r) => [r.teamId, r.age, r.retired, r.willAge]), [
     [HUMAN, 37, false, true], [HUMAN, 24, false, true], [AI, 37, false, true], [null, null, true, false], [HUMAN, 24, false, false]]);
   await assert.rejects(takeCopy({ supabase, season: 7 }), /allerede begyndt/);
+  await assert.rejects(takeCopy({ supabase, season: 9 }), /ikke den aktive sæson/);
+});
+
+test("kopien nægter også mellem skiftets start og den første ældede rytter", async (t) => {
+  const { supabase } = await world(t, { begun: true });
+  await assert.rejects(takeCopy({ supabase, season: 7 }), /allerede begyndt/);
+  await assert.rejects(takeCopy({ supabase, season: 8 }), /ikke den aktive sæson/);
+});
+
+test("et computerhold, skiftet lukker, er ikke en mangel, men en ægte mangel ved siden af bliver fundet", async (t) => {
+  const { db, count } = await world(t);
+  await db.exec(`DELETE FROM rider_development_log WHERE rider_id='${id(3)}'; UPDATE teams SET retired_at='${DURING}' WHERE id='${AI}'`);
+  let r = await count();
+  assert.deepEqual([r.leftWithClosedTeam.map((m) => m.riderId), r.neverAged, exitCode(r)], [[id(3)], [], 0]);
+  assert.match(report(r), /lukket computerhold: 1 ryttere på 1 hold/);
+  await db.exec(`DELETE FROM rider_development_log WHERE rider_id='${id(2)}'`);
+  r = await count();
+  assert.deepEqual([r.leftWithClosedTeam.length, r.neverAged.map((m) => m.riderId), exitCode(r)], [1, [id(2)], 1]);
+  // Stadig aktiv på et lukket hold, eller et hold lukket før kopien: det er en mangel.
+  await db.exec(`UPDATE riders SET is_retired=false WHERE id='${id(3)}'`);
+  assert.equal((await count()).neverAged.length, 2);
+  await db.exec(`UPDATE riders SET is_retired=true WHERE id='${id(3)}'; UPDATE teams SET retired_at='2026-12-01' WHERE id='${AI}'`);
+  assert.equal((await count()).neverAged.length, 2);
 });
 
 test("et helt skifte giver 0 manglende", async (t) => {
