@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { productionDatabase2176, migrationSource2176, MARKET_ATOMIC_2176 } from "./marketBeta2176Db.js";
 import { PROD_TRIGGERS } from "./auctionNoFall9390Db.js";
+import { FINANCE_ACTOR_TYPE, FINANCE_RELATED_ENTITY } from "../economyConstants.js";
 
 export async function setupPurchases(t, db, sql) {
   const market = await productionDatabase2176(t);
@@ -34,9 +35,9 @@ export async function setupPurchases(t, db, sql) {
 export async function purchase(db, { rider, seller, buyer, deal, amount, now, defer = false }) {
   const payload = (paying) => ({
     type: paying ? "transfer_out" : "transfer_in", amount: paying ? -amount : amount,
-    actor_type: "api", source_path: paying ? "transferExecution.executeTransferOffer.payer" : "transferExecution.executeTransferOffer.payee",
+    actor_type: FINANCE_ACTOR_TYPE.API, source_path: paying ? "transferExecution.executeTransferOffer.payer" : "transferExecution.executeTransferOffer.payee",
     reason_code: paying ? "transfer_purchase" : "transfer_sale",
-    related_entity_type: "transfer", related_entity_id: deal,
+    related_entity_type: FINANCE_RELATED_ENTITY.TRANSFER, related_entity_id: deal,
     idempotency_key: (paying ? "transfer_buyer:" : "transfer_seller:") + deal,
   });
   const { rows: [row] } = await db.query(
