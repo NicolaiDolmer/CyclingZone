@@ -160,11 +160,11 @@
   "role": {
     "captain": "Kopman",
     "co_captain": "Gedeelde kopman",
-    "sprint_captain": "Sprintkopman",
+    "sprint_captain": "Sprinter",
     "hunter": "Ontsnappingsjager",
     "free_role": "Vrije rol",
     "luxury_helper": "Luxeknecht",
-    "rider": "Alleen renner"
+    "rider": "Knecht"
   },
   "profile": {
     "title": "Parcoursprofiel",

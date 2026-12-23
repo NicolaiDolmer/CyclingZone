@@ -160,11 +160,11 @@
   "role": {
     "captain": "Kaptajn",
     "co_captain": "Delt kaptajn",
-    "sprint_captain": "Spurtkaptajn",
+    "sprint_captain": "Sprinter",
     "hunter": "Udbrudsjæger",
     "free_role": "Fri rolle",
     "luxury_helper": "Luksushjælper",
-    "rider": "Kun rytter"
+    "rider": "Hjælper"
   },
   "profile": {
     "title": "Ruteprofil",

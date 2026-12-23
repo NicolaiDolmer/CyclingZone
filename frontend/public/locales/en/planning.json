@@ -160,11 +160,11 @@
   "role": {
     "captain": "Captain",
     "co_captain": "Shared captain",
-    "sprint_captain": "Sprint captain",
+    "sprint_captain": "Sprinter",
     "hunter": "Breakaway hunter",
     "free_role": "Free role",
     "luxury_helper": "Luxury helper",
-    "rider": "Rider only"
+    "rider": "Domestique"
   },
   "profile": {
     "title": "Route profile",

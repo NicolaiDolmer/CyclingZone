@@ -113,7 +113,7 @@
       "leaderFinal": "Il s'économise et court pour un résultat dans les 10 derniers km. Attaquer, c'est ton choix.",
       "ownResult": "Il court pour son propre résultat.",
       "breakaway": "Il tente de prendre l'échappée.",
-      "sprintTrain": "Ton leader sprint a besoin d'un train dans les 10 derniers km.",
+      "sprintTrain": "Ton sprinteur a besoin d'un train dans les 10 derniers km.",
       "sprinter": "Il s'économise pour le final.",
       "sprinterMountain": "Étape de montagne : il s'économise et rentre avec le gruppetto.",
       "helperClimb": "Il roule pour le leader et imprime le tempo dans la dernière montée du jour.",
@@ -621,6 +621,12 @@
       "load": "Jours de course par coureur cette saison."
     },
     "formRacesLabel": "Courses",
+    "timeline": {
+      "label": "Les courses de la saison sur une ligne",
+      "today": "Aujourd'hui",
+      "stageRace": "Course par étapes",
+      "monument": "Monument"
+    },
     "routeGrid": {
       "rider": "Coureur",
       "cellAria": "{rider}, {race} : adéquation {score}",
@@ -756,7 +762,7 @@
     "role": {
       "hint": "Touche une consigne pour changer le rôle du coureur",
       "captain": "Leader",
-      "sprintCaptain": "Leader sprint",
+      "sprintCaptain": "Sprinteur",
       "coCaptain": "Co-leader",
       "luxuryHelper": "Équipier de luxe",
       "hunter": "Chasseur d'échappée",
@@ -776,7 +782,7 @@
         }
       },
       "sprint_captain": {
-        "title": "Leader sprint",
+        "title": "Sprinteur",
         "hint": {
           "flat": "Ton finisseur pour un sprint massif. L'équipe le lance sur le plat.",
           "hilly": "Ton finisseur si les côtes se terminent par un sprint réduit.",
@@ -1038,7 +1044,7 @@
     "startsShortShort": "Blessures : part avec {starters}.",
     "minHint": "Minimum {min} coureurs pour prendre le départ.",
     "captain": "Leader",
-    "sprintCaptain": "Leader sprint (facultatif)",
+    "sprintCaptain": "Sprinteur (facultatif)",
     "coCaptain": "Co-leader (facultatif)",
     "coCaptainHint": "Protégé comme le leader. Le leader est aidé en premier.",
     "luxuryHelper": "Équipier de luxe (facultatif)",
@@ -1149,7 +1155,7 @@
       "selection_co_captain_not_available": "Le co-leader n'est pas disponible dans cette course.",
       "selection_co_captain_requires_captain": "Un co-leader a besoin d'un leader. Choisis d'abord un leader.",
       "selection_role_not_selected": "Les coureurs à rôle doivent faire partie de la sélection.",
-      "selection_role_overlap": "Le leader, le leader sprint et le chasseur d'échappée doivent être des coureurs différents.",
+      "selection_role_overlap": "Le leader, le sprinteur et le chasseur d'échappée doivent être des coureurs différents.",
       "selection_luxury_helper_not_available": "L'équipier de luxe n'est pas disponible dans cette course.",
       "selection_rider_injured": "Les coureurs blessés ne peuvent pas être sélectionnés.",
       "selection_rider_over_age": "Les coureurs au-delà de la limite d'âge de la course ne peuvent pas être sélectionnés.",
@@ -1255,7 +1261,7 @@
     },
     "roleWord": {
       "captain": "leader",
-      "sprint_captain": "leader sprint",
+      "sprint_captain": "sprinteur",
       "co_captain": "co-leader",
       "helper": "équipier",
       "hunter": "chasseur d'échappée",
@@ -1268,7 +1274,7 @@
       "stage_roles_rider_not_entered": "L'un des coureurs n'est pas engagé dans cette course.",
       "stage_roles_invalid_role": "L'un des rôles n'est pas valide.",
       "stage_roles_invalid_effort": "L'une des consignes n'est pas valide.",
-      "stage_roles_role_overlap": "Un seul coureur peut être leader, un seul leader sprint et un seul chasseur d'échappée, par étape.",
+      "stage_roles_role_overlap": "Un seul coureur peut être leader, un seul sprinteur et un seul chasseur d'échappée, par étape.",
       "stage_roles_co_captain_requires_captain": "Un co-leader a besoin d'un leader sur la même étape.",
       "stage_roles_duplicate": "Le même coureur apparaît deux fois pour la même étape.",
       "stage_roles_rider_abandoned": "L'un des coureurs est hors course et ne peut plus recevoir de consigne.",
@@ -1320,7 +1326,7 @@
         "let_go": "Laisser la chasse aux autres"
       },
       "gcNote": "L'équipe réagit à une vraie menace au général avec ses coureurs libres, sauf si tu laisses la chasse aux autres.",
-      "breakNote": "Le leader, le leader sprint et l'équipier ne tentent l'échappée du matin que si Tenter l'échappée est sélectionné."
+      "breakNote": "Le leader, le sprinteur et l'équipier ne tentent l'échappée du matin que si Tenter l'échappée est sélectionné."
     },
     "breakaway": {
       "chase": "La reprendre",
@@ -1340,7 +1346,7 @@
     "roleLabel": {
       "captain": "Leader",
       "co_captain": "Co-leader",
-      "sprint_captain": "Leader sprint",
+      "sprint_captain": "Sprinteur",
       "hunter": "Chasseur d'échappée",
       "helper": "Équipier",
       "free_role": "Rôle libre",
@@ -1373,7 +1379,7 @@
     "saveError": "Impossible d'enregistrer. Réessaie.",
     "roleDefault": {
       "captain": "leader protégé",
-      "sprint_captain": "leader sprint",
+      "sprint_captain": "sprinteur",
       "hunter": "chasseur d'échappée",
       "helper": "équipier",
       "free_role": "rôle libre",
@@ -1448,7 +1454,7 @@
       },
       "stageMeta": "Étape {number} · verrouillage {time}",
       "sprintTrainRiders": "{count, plural, =0 {Personne} one {# coureur} other {# coureurs}} pour {name}",
-      "sprintTrainNone": "Aucun leader sprint dans cette équipe.",
+      "sprintTrainNone": "Aucun sprinteur dans cette équipe.",
       "locked": "Verrouillé",
       "lockedStage": "Étape {number} verrouillée à {time}. C'est avec ça que tu les as envoyés.",
       "lockedStageNoTime": "L'étape {number} est verrouillée. C'est avec ça que tu les as envoyés.",
@@ -1463,8 +1469,8 @@
       "roleScopeLabel": "S'applique à",
       "roleScopeRest": "De l'étape {number} à la fin de la course",
       "roleScopeStageOnly": "Étape {number} uniquement",
-      "roleExclusiveNote": "Un leader, un leader sprint et un chasseur d'échappée à la fois. Le coureur qui avait le rôle devient équipier.",
-      "roleExclusiveNoteScoped": "Un leader, un leader sprint et un chasseur d'échappée à la fois. Le coureur qui avait le rôle devient équipier sur les mêmes étapes. Les étapes précédentes gardent leurs rôles.",
+      "roleExclusiveNote": "Un leader, un sprinteur et un chasseur d'échappée à la fois. Le coureur qui avait le rôle devient équipier.",
+      "roleExclusiveNoteScoped": "Un leader, un sprinteur et un chasseur d'échappée à la fois. Le coureur qui avait le rôle devient équipier sur les mêmes étapes. Les étapes précédentes gardent leurs rôles.",
       "roleWhy": {
         "captain": "L'équipe roule pour lui et il est protégé.",
         "co_captain": "Protégé comme le leader. Le leader est aidé en premier.",
@@ -1553,7 +1559,7 @@
       "help": "Verrouille un coureur sur un rôle chaque fois qu'il est sélectionné.",
       "none": "Aucun rôle fixe",
       "always_captain": "Toujours leader",
-      "always_sprint_captain_if_present": "Toujours leader sprint (si sélectionné)"
+      "always_sprint_captain_if_present": "Toujours sprinteur (si sélectionné)"
     },
     "captains": {
       "title": "Leaders par terrain",
@@ -2418,7 +2424,7 @@
   "tour": {
     "pickRace": {
       "title": "Une colonne par course aujourd'hui",
-      "body": "La pastille indique combien de coureurs tu as engagés sur les places que cette course te donne. Roule en sous-effectif et personne ne travaille pour ton leader. Touche un coureur pour en faire le leader, le leader sprint ou le chasseur d'échappée."
+      "body": "La pastille indique combien de coureurs tu as engagés sur les places que cette course te donne. Roule en sous-effectif et personne ne travaille pour ton leader. Touche un coureur pour en faire le leader, le sprinteur ou le chasseur d'échappée."
     },
     "pickRiders": {
       "title": "Tes coureurs sont ici",

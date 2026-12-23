@@ -199,8 +199,12 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
     const d = /** @type {any} */ (data);
     if (loadError) onData({ state: "error" });
     else if (!d?.enabled || !d?.season) onData({ state: "off" });
-    else onData({ state: "ready", seasonNumber: d.season.number, readOnly: !!d.readOnly, races, riders, dayDates: d.dayDates ?? [] });
-  }, [onData, loading, loadError, data, races, riders]);
+    else {
+      // Gemte trupper over startgulvet, saa tidslinjen siger det samme som kalenderen (#7533, #8419).
+      const savedRaceIds = races.filter((r) => !r.withdrawn && (serverByRace.get(r.id)?.rider_ids?.length ?? 0) >= MIN_RACE_ENTRIES).map((r) => r.id);
+      onData({ state: "ready", seasonNumber: d.season.number, readOnly: !!d.readOnly, races, riders, dayDates: d.dayDates ?? [], savedRaceIds });
+    }
+  }, [onData, loading, loadError, data, races, riders, serverByRace]);
   useEffect(() => {
     if (!isDirty) return;
     const handler = (e) => { e.preventDefault(); e.returnValue = ""; };

@@ -160,11 +160,11 @@
   "role": {
     "captain": "Leader",
     "co_captain": "Co-leader",
-    "sprint_captain": "Leader sprint",
+    "sprint_captain": "Sprinteur",
     "hunter": "Chasseur d'échappée",
     "free_role": "Rôle libre",
     "luxury_helper": "Équipier de luxe",
-    "rider": "Coureur seul"
+    "rider": "Équipier"
   },
   "profile": {
     "title": "Profil du parcours",

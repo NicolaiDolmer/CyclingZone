@@ -13,6 +13,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "reac
 import { useTranslation } from "react-i18next";
 import * as ui from "../ui/index.js";
 import SeasonMatrixBase from "../racehub/SeasonMatrix.jsx";
+import SeasonChangeoverNoteBase from "../racehub/SeasonChangeoverNote.jsx";
+import SeasonTimeline from "./SeasonTimeline.tsx";
+import type { TimelineRace } from "./seasonTimelineModel.ts";
 import SeasonPickerBase, { neighborSeasons as neighborSeasonsBase } from "../racehub/SeasonPicker.jsx";
 import I18nReadyGateBase from "../I18nReadyGate.jsx";
 import { usePlanner as usePlannerBase } from "../../lib/usePlanner.js";
@@ -60,6 +63,7 @@ import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts";
 type AnyComponent = (props: any) => any;
 const SeasonMatrix = SeasonMatrixBase as AnyComponent;
 const SeasonPicker = SeasonPickerBase as AnyComponent;
+const SeasonChangeoverNote = SeasonChangeoverNoteBase as AnyComponent;
 const RiderNameCell = RiderNameCellBase as AnyComponent;
 const I18nReadyGate = I18nReadyGateBase as AnyComponent;
 const MasterCanvas = MasterCanvasBase as AnyComponent;
@@ -98,8 +102,9 @@ type MatrixSnapshot =
       state: "ready";
       seasonNumber: number;
       readOnly: boolean;
-      races: RouteGridRace[];
+      races: Array<RouteGridRace & TimelineRace>;
       riders: RouteGridRider[];
+      savedRaceIds: string[];
       dayDates: Array<{ gameDay: number; date: string }>;
     };
 
@@ -171,6 +176,8 @@ export default function SeasonMatrixView({
 
   return (
     <div data-testid="season-matrix-view" data-lens={lens}>
+      {/* #8419 (ejer 23/12): saesonens loeb paa en linje, ens for alle fire visninger. */}
+      <SeasonTimeline snapshot={snapshot} onOpenRace={openRace} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented
           label={t("matrix.lensLabel")}
@@ -231,6 +238,9 @@ export default function SeasonMatrixView({
           <FormLens key={seasonChoice ?? "active"} planner={planner} seasonChoice={seasonChoice} />
         </I18nReadyGate>
       )}
+
+      {/* #4124: hvad saesonskiftet aendrer, lukket til man aabner den (ejer 23/12). */}
+      <SeasonChangeoverNote className="mt-4" />
     </div>
   );
 }

@@ -160,11 +160,11 @@
   "role": {
     "captain": "Jefe de filas",
     "co_captain": "Jefe de filas compartido",
-    "sprint_captain": "Jefe de filas de sprint",
+    "sprint_captain": "Sprinter",
     "hunter": "Cazador de escapadas",
     "free_role": "Rol libre",
     "luxury_helper": "Gregario de lujo",
-    "rider": "Solo corredor"
+    "rider": "Gregario"
   },
   "profile": {
     "title": "Perfil del recorrido",
