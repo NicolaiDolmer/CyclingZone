@@ -143,14 +143,15 @@ export default function PlanningHubPage() {
           fane) — samme afvejning som da den boede på RacesPage. */}
       <OnboardingTour pageKey="races" steps={racesTourSteps} />
       {/* #7535: knappen findes kun naar planning_workbench er taendt for spilleren. Er den nye side standard,
-          er der intet at proeve: fanen Holdudtagelse foerer derhen. */}
+          er der intet at proeve: fanen Holdudtagelse foerer derhen. Kom svaret for sent til at skifte side, er
+          knappen vejen derhen. */}
       <PageHeader
         title={t("hub.title")}
         // #8069 T01: fristen er én linje i hovedet, ikke en boks før fanerne.
         // Kun en undertitel naar der ER en frist: ellers giver PageHeader et tomt <p>.
         subtitle={hasHeaderDeadline(selectionReminder) ? <SelectionDeadlineLine reminder={selectionReminder} /> : null}
         // @ts-ignore: PageHeader udleder actions som null-only fra sin default
-        actions={workbenchEnabled === true && !planningFlags?.v2Default ? (
+        actions={workbenchEnabled === true && (!planningFlags?.v2Default || flagsLate) ? (
           <Link to="/planning/workbench" className={buttonClass({ variant: "secondary", size: "sm" })}>
             {t("hub.tryWorkbench")}
           </Link>

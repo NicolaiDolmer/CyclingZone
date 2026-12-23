@@ -41,6 +41,9 @@ const FIT_TEXT = { strong: "text-cz-accent-t", average: "text-cz-2", poor: "text
 const BULK_CHUNK = 60;
 const DAY_COL_WIDTH = 30; // px pr. loebsdags-kolonne
 
+// Læses nedefra og op: navnet på et endagsløb over sin smalle kolonne.
+const VERTICAL_TEXT = "rotate-180 whitespace-nowrap [writing-mode:vertical-rl]";
+
 // #6383: skravering af Train now-låste celler (diagonale streger, 6 px).
 const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' width='6' height='6'><path d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='rgba(128,128,128,0.35)' stroke-width='1.5'/></svg>",
@@ -564,22 +567,23 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
                       key={g.raceId}
                       colSpan={g.colSpan}
                       title={race?.name}
-                      className={`border-b px-1 py-1 text-3xs font-medium overflow-hidden ${embedded && g.colSpan > 1 ? "whitespace-normal align-top" : "whitespace-nowrap"} ${
+                      className={`border-b px-1 py-1 text-3xs font-medium overflow-hidden ${!embedded ? "whitespace-nowrap" : g.colSpan > 1 ? "whitespace-normal align-top" : "whitespace-nowrap pt-2 align-bottom"} ${
                         hasError ? "border-cz-danger bg-cz-danger/10 text-cz-danger" : `border-cz-border ${race ? raceGroupTint(race) : ""}`
                       }`}
                     >
                       {race ? (
                         // Ejer 27/11 (#8826): paa den nye planlaegningsside bryder datoer og navne paa loeb over flere
-                        // dage over linjer i stedet for at blive skaaret af; et endagsloeb har sit fulde navn i tooltip'en.
-                        <span className={embedded && g.colSpan > 1 ? "flex flex-col items-start gap-0.5 leading-tight" : "relative flex items-center justify-between gap-1"}>
+                        // dage over linjer i stedet for at blive skaaret af. Ejer 23/12 (#8419): et endagsloeb har sit fulde
+                        // navn lodret over kolonnen; raekken vokser med det laengste navn.
+                        <span className={!embedded ? "relative flex items-center justify-between gap-1" : g.colSpan > 1 ? "flex flex-col items-start gap-0.5 leading-tight" : "flex flex-col items-center gap-1 leading-tight"}>
                           {hasError && <AlertTriangleIcon size={10} className="shrink-0" aria-hidden="true" />}
                           {/* #5301: afmeldt løb bærer sit eget mærke i headeren, så
                               spilleren ser det uden at klikke en celle op — og ser
                               HVORFOR den bevarede opstilling står tonet ned. Samme
                               ord som Race Hub-kolonnen (selection.status.withdrawn). */}
                           {race.withdrawn && <LockIcon size={9} className="shrink-0 text-cz-3" aria-hidden="true" />}
-                          <span className={embedded ? (g.colSpan > 1 ? "break-words" : "sr-only") : "truncate"}>{race.name}</span>
-                          <span className="tabular-nums text-cz-3 shrink-0">
+                          <span className={!embedded ? "truncate" : g.colSpan > 1 ? "break-words" : VERTICAL_TEXT}>{race.name}</span>
+                          <span className={`tabular-nums text-cz-3 shrink-0 ${embedded && g.colSpan === 1 && race.withdrawn ? VERTICAL_TEXT : ""}`}>
                             {race.withdrawn
                               ? t(race.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn")
                               : t("matrix.squadCount", { count: raceCurrentCount(draftByRace, race.id), max: race.sizeMax })}

@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
-import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed, previewPeakBoard } from "../../src/preview/planningWorkbenchMock.ts";
 
 // #8419: det, der skal være på plads, før den nye planlægningsside bliver standard for alle.
 const NOW = new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`);
@@ -33,7 +33,7 @@ test("kalenderlinks åbner Måned, når den nye side er standard", async ({ page
   await setup(page, true);
   await page.goto("/planning?tab=calendar");
   await expect(page.getByTestId("planning-workbench-page")).toHaveAttribute("data-mode", "month");
-  await expect(page).toHaveURL(/\/planning\/workbench\?mode=month$/);
+  await expect(page).toHaveURL(/\/planning\/workbench\?mode=month(&race=[\w-]+)?$/);
 });
 
 test("kalenderlinks bliver på den gamle side, når kontakten er slukket", async ({ page }) => {
@@ -68,6 +68,7 @@ for (const [name, tone, hours, text, cls] of [
 
 test("Formtop bruger almindelige bogstaver, ikke små versaler (TASTE)", async ({ page }) => {
   await setup(page, true);
+  await page.route("**/api/peak-plans/board**", (route) => route.request().method() === "OPTIONS" ? route.fallback() : json(route, previewPeakBoard()));
   await page.goto("/planning?show=list");
   await page.getByTestId("planning-race-row").filter({ hasText: "Tour de Preview" }).first().click();
   await page.getByTestId("planning-workbench").getByText("Formtop", { exact: true }).locator("visible=true").first().click();

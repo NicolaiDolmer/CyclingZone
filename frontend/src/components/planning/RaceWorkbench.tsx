@@ -834,6 +834,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       <>
         <RouteProfile
           tactics={view === "tactics"}
+          showClimbs={inSheet || view !== "squad"}
           raceId={race.id}
           profiles={profiles}
           loading={profilesLoading}
