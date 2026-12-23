@@ -13,8 +13,9 @@
 // Ingen smaa versaler (TASTE): overskrifter og maerker staar i almindelig skrift.
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { SortableTh, Select, RiderNameCell, RiderBadges, Flag, isU23, injuryTimeLeft, statPlateStyle, RIDER_TYPE_KEYS } from "./primitives.ts";
+import { SortableTh, RiderNameCell, RiderBadges, Flag, isU23, injuryTimeLeft, statPlateStyle, RIDER_TYPE_KEYS } from "./primitives.ts";
 import { formatShortDate } from "./planningUi.tsx";
+import RolePicker from "./RolePicker.tsx";
 import TableTitleBar from "../ui/TableTitleBar.tsx";
 import TooltipBase from "../ui/Tooltip.jsx";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
@@ -187,6 +188,8 @@ interface SquadTableProps {
   mobileColumns?: MobileColumn[];
   /** Match gaelder én etape (#8419): etapens navn under overskriften; null = hele loebet. */
   matchLabel?: string | null;
+  /** Terraenet, der fylder mest i loebet: rollekortenes forklaring (RolePicker). */
+  terrain?: string | null;
 }
 
 export default function SquadTable({
@@ -206,6 +209,7 @@ export default function SquadTable({
   peakNext,
   mobileColumns = DEFAULT_MOBILE_COLUMNS,
   matchLabel = null,
+  terrain = null,
   trainNowLabel,
 }: SquadTableProps) {
   const { t } = useTranslation("planning");
@@ -403,7 +407,7 @@ export default function SquadTable({
                       {/* Mobil (kompakt): rollen som lille vaelger ved navnet, ellers typen; status og formtop under. */}
                       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:hidden">
                         {checked && !readOnly ? (
-                          <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className="h-7 min-w-0 py-0 pe-7 ps-2 text-2xs" />
+                          <RolePicker name={row.name} value={roleOf(selection, row.id)} roles={roles} terrain={terrain} onChange={(role) => onRole(row.id, role)} className="h-7 pe-1.5 ps-2 text-2xs" />
                         ) : checked ? (
                           <span className={`${CHIP} ${NEUTRAL}`}>{t(`role.${roleOf(selection, row.id)}`)}</span>
                         ) : (
@@ -427,7 +431,7 @@ export default function SquadTable({
                     readOnly ? (
                       <span className="text-[13px] text-cz-2">{t(`role.${roleOf(selection, row.id)}`)}</span>
                     ) : (
-                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className={`h-[26px] py-0! ${compact ? "min-w-[6.25rem] pe-7!" : "min-w-[8rem]"}`} />
+                      <RolePicker name={row.name} value={roleOf(selection, row.id)} roles={roles} terrain={terrain} onChange={(role) => onRole(row.id, role)} className={`h-[26px] px-2 ${compact ? "min-w-[6.25rem]" : "min-w-[8rem]"}`} />
                     )
                   ) : (
                     <span className="text-cz-3">-</span>
@@ -467,36 +471,5 @@ export default function SquadTable({
       </table>
     </div>
     </>
-  );
-}
-
-function RoleSelect({
-  row,
-  selection,
-  roles,
-  onRole,
-  className = "min-w-[8rem]",
-}: {
-  row: SquadRow;
-  selection: Selection;
-  roles: RoleKey[];
-  onRole: (riderId: string, role: RoleKey) => void;
-  className?: string;
-}) {
-  const { t } = useTranslation("planning");
-  return (
-    <Select
-      size="sm"
-      value={roleOf(selection, row.id)}
-      onChange={(e: { target: { value: string } }) => onRole(row.id, e.target.value as RoleKey)}
-      aria-label={t("squad.roleFor", { name: row.name })}
-      className={className}
-    >
-      {roles.map((r) => (
-        <option key={r} value={r}>
-          {t(`role.${r}`)}
-        </option>
-      ))}
-    </Select>
   );
 }

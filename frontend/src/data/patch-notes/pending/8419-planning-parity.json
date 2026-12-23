@@ -1,0 +1,58 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Help when you pick a role",
+        "body": "On the new planning page, each role now tells you what it does on the terrain of the race."
+      },
+      "da": {
+        "title": "Hjælp, når du vælger rolle",
+        "body": "På den nye planlægningsside fortæller hver rolle nu, hvad den gør i løbets terræn."
+      },
+      "refs": [
+        8419
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "See when next season starts",
+        "body": "In Season on the new planning page, an upcoming season now shows its start date and the division you are expected to race in."
+      },
+      "da": {
+        "title": "Se, hvornår næste sæson starter",
+        "body": "I Sæson på den nye planlægningsside viser en kommende sæson nu sin startdato og den division, du forventes at køre i."
+      },
+      "refs": [
+        8419
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Back takes you to the same race",
+        "body": "Open a race page from the new planning page, and Back now returns you to that race in planning."
+      },
+      "da": {
+        "title": "Tilbage fører til samme løb",
+        "body": "Åbner du løbssiden fra den nye planlægningsside, fører Tilbage dig nu til samme løb i planlægningen."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

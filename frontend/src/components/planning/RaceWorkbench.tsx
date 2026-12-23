@@ -40,6 +40,7 @@ import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfi
 import { timeoutSignal } from "../../lib/timeoutSignal.ts";
 import { planningLinkState } from "../../lib/planningBackLink.ts";
 import { raceGameDayLabel } from "../../lib/raceHubLogic.js";
+import { leadingTerrain } from "../../lib/stageTerrain.js";
 import { deadlineCountdown } from "../../lib/selectionReminder.ts";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
@@ -353,6 +354,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     () => profiles.map((p) => p.profile_type).filter((type): type is string => typeof type === "string" && type.length > 0),
     [profiles],
   );
+  const leadTerrain = useMemo(() => leadingTerrain(profiles), [profiles]);
   const rows = useMemo(() => {
     if (!data?.riders) return [];
     const built = withLoad(buildSquadRows(data, stageTypes, (flat) => riderBestRole(flat)), expectedLoad);
@@ -945,6 +947,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               mobileColumns={mobileColumns}
               trainNowLabel={trainNowLockCopy(tr, data?.trainNowLock?.pressedAt ?? null, i18n.language).rider}
               matchLabel={matchScope === "race" ? null : t("match.stage", { n: matchScope + 1 })}
+              terrain={leadTerrain}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cz-border px-4 py-1.5">
               <p className="py-1 font-data text-xs tabular-nums text-cz-3">

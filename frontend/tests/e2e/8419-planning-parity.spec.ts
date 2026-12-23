@@ -88,9 +88,36 @@ test("en kommende sæson siger, hvornår den starter, og at divisionen kun er fo
   await expect(page).toHaveURL(/season=2/);
   await expect(page.getByTestId("season-starts-on")).toHaveText(/^Starter \d+\. \S+/);
   await expect(page.getByTestId("season-expected-division")).toHaveText("Viser division 3, som du er i nu. Din division i sæson 2 afgøres ved sæsonskiftet.");
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/saeson2-${test.info().project.name}.png` });
   await page.reload();
   await expect(page.getByTestId("season-expected-division")).toBeVisible();
   await page.getByRole("button", { name: "Sæson 1 (aktuel)" }).click();
   await expect(page).not.toHaveURL(/season=/);
   await expect(page.getByTestId("season-expected-division")).toHaveCount(0);
+});
+
+test("rollekortene siger, hvad rollen gør i løbets terræn, og ligger helt inde på skærmen", async ({ page }) => {
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [
+    { race_id: "wb-preview", stage_number: 1, profile_type: "mountain", finale_type: "long_climb", distance_km: 160, elevation_gain_m: 3200 },
+  ]));
+  await open(page, "/planning/workbench?race=wb-preview");
+  const role = page.getByTestId("planning-role").locator("visible=true").last(); // nederste række: her er der mindst plads
+  await role.scrollIntoViewIfNeeded();
+  await role.click();
+  const panel = page.getByTestId("planning-role-panel");
+  await expect(panel).toContainText("Din beskyttede leder i bjergene. Holdet trækker ham op til toppen.");
+  const box = (await panel.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height + 1);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/roller-${test.info().project.name}.png` });
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(role).toBeFocused();
+  await role.click();
+  await panel.getByRole("button", { name: /^Udbrudsjæger/ }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(role).toHaveText("Udbrudsjæger");
 });
