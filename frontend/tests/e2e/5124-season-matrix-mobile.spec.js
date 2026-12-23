@@ -118,11 +118,11 @@ test("linse-kontrollen er hairline 5px uden fyldt guld og har tryk-mål ≥32px 
   await expect(group).toBeVisible();
   const lens = group.getByRole("button", { name: "Rutematch" });
   const problems = page.getByRole("button", { name: "Kun problemer" });
-  for (const control of [lens, problems]) {
+  // #7893 gjorde den fælles Segmented 44 px høj på telefon; "Kun problemer" er sidens egen knap på 32 px.
+  for (const [control, min, max] of [[lens, 44, 48], [problems, 32, 40]]) {
     const box = await control.boundingBox();
-    // #8419: 44 px at trykke på på telefon.
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(box?.height ?? 99).toBeLessThanOrEqual(48);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(min);
+    expect(box?.height ?? 99).toBeLessThanOrEqual(max);
   }
   const groupRadius = await group.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
   expect(groupRadius).toBe("5px");
