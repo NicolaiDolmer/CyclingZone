@@ -77,6 +77,12 @@ test("Form: lange rytternavne står helt fri af ratingen", async ({ page }) => {
   await setup(page);
   await page.goto("/planning/workbench?mode=season");
   await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
+  const longest = page.getByLabel(LONG_NAMES[2][1], { exact: true });
+  await expect(longest).toBeVisible();
+  if (process.env.SHOT_DIR) {
+    await longest.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/form-lange-navne.png` });
+  }
   const names = page.getByTestId("planner-rail-name");
   for (const [first, last] of LONG_NAMES) {
     const name = names.and(page.getByLabel(`${first} ${last}`.trim(), { exact: true }));
