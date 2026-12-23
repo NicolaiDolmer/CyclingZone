@@ -285,6 +285,28 @@ test("pullWeeklyAcademyIntake (#6666): uden profil og uden facilitet = niveau 0,
   assert.equal(seen[0].generatorOptions, null);
 });
 
+test("#8521: hver hentning trækker sine egne tal, og et frø giver de samme tal igen", async () => {
+  const draws = async (opts = {}) => {
+    let input;
+    await pullWeeklyAcademyIntake(buildMockSupabase({
+      ageRows: [{ age_focus: "17", effective_from: "2026-08-01T00:00:00Z" }], ageShare: { share: 0.4 },
+    }), {
+      teamId: "team-A",
+      now: new Date("2026-08-19T10:00:00Z"),
+      isEnabled: async () => true,
+      loadProfileState: async () => ({ tier: 1, effective: null }),
+      seedCohortFn: async (_sb, cohort) => { input = cohort; return []; },
+      deriveRiders: async () => {},
+      ...opts,
+    });
+    return { cohort: input.rng(), ageFocus: input.generatorOptions.ageFocus.rng() };
+  };
+  const [first, second] = [await draws(), await draws()];
+  assert.notEqual(first.cohort, second.cohort, "samme hold og uge, men hver sit kuld");
+  assert.notEqual(first.ageFocus, second.ageFocus);
+  assert.deepEqual(await draws({ seed: 1 }), await draws({ seed: 1 }));
+});
+
 test("pullWeeklyAcademyIntake (happy path): genererer niveau-0-kuldet, kører derive, sætter provisorisk værdi 1.000-5.000 EFTER derive", async () => {
   const supabase = buildMockSupabase({ claimed: false });
   const derivedCalls = [];

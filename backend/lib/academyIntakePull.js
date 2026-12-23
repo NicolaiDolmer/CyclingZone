@@ -14,13 +14,12 @@
 import {
   fetchActiveSeason,
   fetchExistingFoldedRiderNames,
-  hashStringToSeed,
   referenceYearForSeason,
   seedAcademyCohortForTeam,
 } from "./academyIntake.js";
 import { loadWeeklyAgeFocus } from "./academyAgeFocus.ts";
 import { isAcademyIntakePullEnabled } from "./academyIntakePullFlag.ts";
-import { makeRng } from "./fictionalRiderGenerator.js";
+import { cohortRng } from "./academyCohortRng.ts";
 import { deriveForRiderIds } from "./backfillCores.js";
 import { loadAcademyPotentialP } from "./potentialP6110Load.js";
 import {
@@ -29,7 +28,6 @@ import {
   loadAcademyProfileState,
 } from "./academyIntakeProfile.ts";
 
-const PULL_SEED_BASE = 3550;
 export const INTAKE_PULL_SOURCE = "pull";
 
 // ── Symbolsk start (ejer-beslutning 19/8, punkt 2) ────────────────────────────
@@ -113,7 +111,7 @@ export async function hasPulledThisWeek(supabase, { teamId, now = new Date() } =
 export async function pullWeeklyAcademyIntake(supabase, {
   teamId,
   now = new Date(),
-  seed = PULL_SEED_BASE,
+  seed = null,
   deriveRiders = deriveForRiderIds,
   isEnabled = isAcademyIntakePullEnabled,
   seedCohortFn = seedAcademyCohortForTeam,
@@ -156,7 +154,7 @@ export async function pullWeeklyAcademyIntake(supabase, {
 
     const referenceYear = referenceYearForSeason(season);
     const existingNames = await fetchExistingFoldedRiderNames(supabase);
-    const rng = makeRng(((seed >>> 0) ^ hashStringToSeed(`${teamId}:${weekKey}`)) >>> 0);
+    const rng = cohortRng(seed, `${teamId}:${weekKey}`);
 
     // #6666 punkt 4: akademi-facilitetens niveau afgør kuldets størrelse og hvor
     // meget den AKTIVE profil (den der er trådt i kraft, punkt 5) må overvægte.
@@ -169,7 +167,7 @@ export async function pullWeeklyAcademyIntake(supabase, {
         ...profileOptions,
         ageFocus: {
           ...ageFocus,
-          rng: makeRng(((seed >>> 0) ^ hashStringToSeed([teamId, weekKey, "age-focus"].join(":"))) >>> 0),
+          rng: cohortRng(seed, [teamId, weekKey, "age-focus"].join(":")),
         },
       }
       : profileOptions;

@@ -189,6 +189,23 @@ test("seeder kuld pr. hold ud fra ledig kapacitet, og afleder dem i ÉT kald", a
   assert.equal(derivedWith.length, 3, "afled-pipelinen skal køre for alle nye ryttere");
 });
 
+test("#8521: samme hold og sæson trækker hver gang sine egne tal, og et frø giver de samme igen", async () => {
+  const draw = async (opts = {}) => {
+    let value;
+    const { supabase } = buildMockSupabase({ teams: [{ id: "t-tom", season_1_identity_basis: null }] });
+    await runSeasonAcademyIntake({
+      supabase, isEnabled: ON, academyEnabled: ON,
+      seedCohortFn: async (_sb, args) => { value = args.rng(); return []; },
+      deriveRiders: async () => {},
+      notify: async () => {},
+      ...opts,
+    });
+    return value;
+  };
+  assert.notEqual(await draw(), await draw());
+  assert.equal(await draw({ seed: 1 }), await draw({ seed: 1 }));
+});
+
 // #4485 forward-guard: referenceYear til seedCohortFn skal komme fra SSOT'en
 // (seasonReferenceYear(season.number)), IKKE fra kalenderåret i seasons.start_date.
 // season = { number: 2, start_date: "2026-07-26" }: start_date-året er 2026 (bug-

@@ -26,7 +26,8 @@ import path from "node:path";
 
 import { generateAcademyCandidates } from "../../lib/academyGenerator.js";
 import { fetchAllRows } from "../../lib/supabasePagination.js";
-import { seedAcademyCohortForTeam, fetchActiveSeason, fetchExistingFoldedRiderNames, hashStringToSeed, referenceYearForSeason } from "../../lib/academyIntake.js";
+import { seedAcademyCohortForTeam, fetchActiveSeason, fetchExistingFoldedRiderNames, referenceYearForSeason } from "../../lib/academyIntake.js";
+import { hashStringToSeed } from "../../lib/academyCohortRng.ts";
 import { makeRng } from "../../lib/fictionalRiderGenerator.js";
 import { loadAcademyPotentialP } from "../../lib/potentialP6110Load.js";
 import { seedPhysiologyFromLegacy } from "../../lib/physiologySeeding.js";

@@ -22,12 +22,11 @@
 import {
   fetchActiveSeason,
   fetchExistingFoldedRiderNames,
-  hashStringToSeed,
   referenceYearForSeason,
   seedAcademyCohortForTeam,
 } from "./academyIntake.js";
 import { generateAcademyCandidates, POTENTIALE_TIERS } from "./academyGenerator.js";
-import { makeRng } from "./fictionalRiderGenerator.js";
+import { cohortRng } from "./academyCohortRng.ts";
 import { REAL_CYCLING_NATION_WEIGHTS } from "./cyclingNationWeights.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { deriveForRiderIds } from "./backfillCores.js";
@@ -242,7 +241,7 @@ export function planTeamGift({ rng, nationalityWeights = null, topTalentMin = BO
 
 /** Per-hold PRNG: reproducerbart kuld pr. (seed, hold, batch). */
 export function teamGiftRng(seed: number, teamId: string, batch: string = BOARD_GIFT_BATCH): Rng {
-  return makeRng((((seed >>> 0) ^ hashStringToSeed(`${teamId}:${batch}`)) >>> 0));
+  return cohortRng(seed, `${teamId}:${batch}`);
 }
 
 /**

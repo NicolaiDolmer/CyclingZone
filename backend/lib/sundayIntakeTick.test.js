@@ -189,6 +189,22 @@ test("happy path: 2 hold, hver får SUNDAY_DRIP_COUNT kandidater, ét samlet der
 
 // ─── Idempotens: allerede claimet ───────────────────────────────────────────────
 
+test("#8521: samme hold og dato trækker hver gang sine egne tal", async () => {
+  const draw = async () => {
+    let value;
+    await runSundayIntakeTick({
+      supabase: buildMockSupabase({ teams: [{ id: "t1", season_1_identity_basis: null }] }),
+      now: new Date("2026-07-19T10:00:00Z"),
+      isEnabled: async () => true,
+      seedCohortFn: async (_sb, opts) => { value = opts.rng(); return []; },
+      deriveRiders: async () => {},
+      notify: async () => {},
+    });
+    return value;
+  };
+  assert.notEqual(await draw(), await draw());
+});
+
 test("allerede claimet (boot-run/replica) → hold springes helt over", async () => {
   const teams = [{ id: "t1", season_1_identity_basis: null }];
   const supabase = buildMockSupabase({ teams, claims: { t1: false } });

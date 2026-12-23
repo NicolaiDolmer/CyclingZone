@@ -16,16 +16,14 @@ import {
   seedAcademyCohortForTeam,
   fetchActiveSeason,
   fetchExistingFoldedRiderNames,
-  hashStringToSeed,
   referenceYearForSeason,
 } from "./academyIntake.js";
-import { makeRng } from "./fictionalRiderGenerator.js";
+import { cohortRng } from "./academyCohortRng.ts";
 import { deriveForRiderIds } from "./backfillCores.js";
 import { notifyTeamOwner } from "./notificationService.js";
 import { loadAcademyPotentialP } from "./potentialP6110Load.js";
 
 export const SUNDAY_DRIP_COUNT = 2;
-const DRIP_SEED_BASE = 2064;
 
 export function copenhagenDateString(now = new Date()) {
   // en-CA giver YYYY-MM-DD
@@ -96,7 +94,7 @@ export async function runSundayIntakeTick({
     if (!claim?.length) continue; // allerede kørt i dag (boot-run/replica)
 
     try {
-      const rng = makeRng(((DRIP_SEED_BASE ^ hashStringToSeed(`${team.id}:${tickDate}`)) >>> 0));
+      const rng = cohortRng(null, `${team.id}:${tickDate}`);
       const newIds = await seedCohortFn(supabase, {
         teamId: team.id,
         season,

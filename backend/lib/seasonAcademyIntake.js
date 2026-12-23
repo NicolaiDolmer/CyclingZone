@@ -23,9 +23,8 @@ import {
   seedAcademyCohortForTeam,
   fetchActiveSeason,
   fetchExistingFoldedRiderNames,
-  hashStringToSeed,
 } from "./academyIntake.js";
-import { makeRng } from "./fictionalRiderGenerator.js";
+import { cohortRng } from "./academyCohortRng.ts";
 import { deriveForRiderIds } from "./backfillCores.js";
 import { notifyTeamOwner } from "./notificationService.js";
 import { loadAcademyPotentialP } from "./potentialP6110Load.js";
@@ -49,7 +48,6 @@ export const SEASON_ACADEMY_INTAKE = Object.freeze({
   MODE: "top_up",
   COUNT: 3,
   TARGET_PIPELINE: ACADEMY.SLOTS,
-  SEED_BASE: 2911,
 });
 
 const VALID_MODES = new Set(["fixed", "top_up"]);
@@ -122,7 +120,7 @@ export async function runSeasonAcademyIntake({
   mode = SEASON_ACADEMY_INTAKE.MODE,
   count = SEASON_ACADEMY_INTAKE.COUNT,
   targetPipeline = SEASON_ACADEMY_INTAKE.TARGET_PIPELINE,
-  seedBase = SEASON_ACADEMY_INTAKE.SEED_BASE,
+  seed = null,
   isEnabled = isSeasonAcademyIntakeEnabled,
   academyEnabled = isAcademyEnabled,
   seedCohortFn = seedAcademyCohortForTeam,
@@ -222,7 +220,7 @@ export async function runSeasonAcademyIntake({
     }
 
     try {
-      const rng = makeRng((seedBase ^ hashStringToSeed(`${entry.teamId}:${season.id}`)) >>> 0);
+      const rng = cohortRng(seed, `${entry.teamId}:${season.id}`);
       const newIds = await seedCohortFn(supabase, {
         teamId: entry.teamId,
         season,

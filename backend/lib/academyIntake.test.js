@@ -472,6 +472,18 @@ test("runAcademyIntakeForTeam: null identity-basis genererer stadig et kuld (pos
   assert.equal(supabase._academyIntakeInserts.length, res.candidates);
 });
 
+test("#8521: et nyt holds første kuld er sit eget, og et frø giver det samme kuld igen", async () => {
+  const cohort = async (opts = {}) => {
+    const supabase = makeIntakeSupabase({
+      activeSeason: { id: "season-1", number: 1, start_date: "2026-06-20" }, academyIntakeTeamIds: [], existingRiders: [],
+    });
+    await runAcademyIntakeForTeam(supabase, "team-NEW", { deriveRiders: async () => {}, ...opts });
+    return supabase._riderInserts;
+  };
+  assert.notDeepEqual(await cohort(), await cohort());
+  assert.deepEqual(await cohort({ seed: 2026 }), await cohort({ seed: 2026 }));
+});
+
 // ─── seedAcademyCohortForTeam (#2064 S0: overrides + generation_tag) ──────────
 
 test("seedAcademyCohortForTeam: countOverride respekteres + generation_tag stemplet 's<sæsonnummer>'", async () => {
