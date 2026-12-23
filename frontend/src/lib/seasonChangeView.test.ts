@@ -8,12 +8,12 @@ import {
 
 const CHANGE = "2026-12-26T16:00:00.000Z"; // lørdag kl. 17 dansk tid
 const FULL: SeasonChangeTimeline = {
-  train_now: true, divisions: true, form_target: 50, fatigue_start: 20, injuries_cleared: true, wages_paid: true,
+  train_now: true, divisions: true, form_target: 50, fatigue_reset: true, injuries_cleared: true, wages_paid: true,
   auctions_continue: true, midnight_training: true, race_free_day: "2026-12-27", youth_groups_ready: true,
   first_race_at: "2026-12-28T10:00:00+00:00", first_junior_race_at: "2026-12-31T14:20:00+00:00",
 };
 const NOTHING: SeasonChangeTimeline = {
-  train_now: false, divisions: false, form_target: null, fatigue_start: null, injuries_cleared: false, wages_paid: false,
+  train_now: false, divisions: false, form_target: null, fatigue_reset: false, injuries_cleared: false, wages_paid: false,
   auctions_continue: false, midnight_training: false, race_free_day: null, youth_groups_ready: false,
   first_race_at: null, first_junior_race_at: null,
 };
@@ -28,7 +28,7 @@ test("#9785 rækkefølgen er tegningens syv trin, når alt er tændt og kalender
   assert.deepEqual(rows.map((row) => row.when.kind), ["before", "clock", "after", "midnight", "day", "clock", "date"]);
   assert.deepEqual(rows[1].text, { key: "steps.ends", params: { season: "6" } });
   assert.deepEqual(rows[1].bullets, [
-    { key: "steps.divisions" }, { key: "steps.contracts" }, { key: "steps.formAndFatigue", params: { form: "50", fatigue: "20" } },
+    { key: "steps.divisions" }, { key: "steps.contracts" }, { key: "steps.formAndFatigue", params: { form: "50" } },
     { key: "steps.injuries" }, { key: "steps.sponsorAndWages" },
   ]);
   assert.deepEqual(rows[2].text, { key: "steps.opensAuctionsContinue", params: { season: "7" } });
@@ -46,7 +46,7 @@ test("#9785 det, der er slukket eller ukendt, loves ikke", () => {
 test("#9785 form og træthed skrives hver for sig, når kun den ene ændres", () => {
   const bullets = (timeline: Partial<SeasonChangeTimeline>) => timelineRows(page(timeline, NOTHING), false)[0].bullets;
   assert.deepEqual(bullets({ form_target: 50 })[1], { key: "steps.form", params: { form: "50" } });
-  assert.deepEqual(bullets({ fatigue_start: 20 })[1], { key: "steps.fatigue", params: { fatigue: "20" } });
+  assert.deepEqual(bullets({ fatigue_reset: true })[1], { key: "steps.fatigue" });
 });
 
 test("#9785 en løbsfri dag uden klare ungdomsgrupper siger kun, at der ingen løb er", () => {
@@ -118,7 +118,7 @@ test("#9785 manglende løn rundes op, så ingen tror, at mindre er nok", () => {
 
 test("#9785 hver tekst findes på alle fem sprog med de samme værdier", () => {
   const rows = [...timelineRows(page(), false), ...timelineRows(page({ form_target: null }, NOTHING), false),
-    ...timelineRows(page({ form_target: 50 }, NOTHING), false), ...timelineRows(page({ fatigue_start: 20, youth_groups_ready: false, race_free_day: "2026-12-27" }, NOTHING), false)];
+    ...timelineRows(page({ form_target: 50 }, NOTHING), false), ...timelineRows(page({ fatigue_reset: true, youth_groups_ready: false, race_free_day: "2026-12-27" }, NOTHING), false)];
   const todos = todoRows([{ key: "contracts", count: 2 }, ...(["junior", "u23"] as const).flatMap((squad) => [
     { key: "youth_riders" as const, squad, riders: 3, needed: 6 }, { key: "youth_train_only" as const, squad }]),
     { key: "wages", missing: 1, emergency_loan: true }, { key: "wages", missing: 1, emergency_loan: false }]);

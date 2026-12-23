@@ -33,7 +33,7 @@ export function seasonChangeSample(now: Date) {
       { key: "wages", missing: 293_411, emergency_loan: true },
     ] as Record<string, unknown>[] | null,
     timeline: {
-      train_now: true, divisions: true, form_target: 50, fatigue_start: 20, injuries_cleared: true, wages_paid: true,
+      train_now: true, divisions: true, form_target: 50, fatigue_reset: true, injuries_cleared: true, wages_paid: true,
       auctions_continue: false, midnight_training: true, race_free_day: after(1, "") as string | null, youth_groups_ready: true,
       first_race_at: after(2, "T10:00:00+00:00") as string | null, first_junior_race_at: after(2, "T14:20:00+00:00") as string | null,
     },

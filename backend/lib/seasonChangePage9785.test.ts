@@ -153,7 +153,7 @@ const facts = {
 
 test("rækkefølgen siger det, reglerne siger", () => {
   assert.deepEqual(seasonChangeTimeline(facts), {
-    train_now: true, divisions: true, form_target: 50, fatigue_start: 20, injuries_cleared: true, wages_paid: true,
+    train_now: true, divisions: true, form_target: 50, fatigue_reset: true, injuries_cleared: true, wages_paid: true,
     auctions_continue: true, midnight_training: true, race_free_day: "2026-12-27", youth_groups_ready: true,
     first_race_at: "2026-12-28T10:00:00+00:00", first_junior_race_at: "2026-12-28T14:20:00+00:00",
   });
@@ -165,8 +165,8 @@ test("er en regel slået fra, siger siden det ikke", () => {
     fatigueReset: false, injuryMode: "off", dailyWages: true, auctionsContinue: false, midnightFrom: null,
   });
   assert.deepEqual(
-    [off.train_now, off.divisions, off.form_target, off.fatigue_start, off.injuries_cleared, off.wages_paid, off.auctions_continue, off.midnight_training],
-    [false, false, null, null, false, false, false, false],
+    [off.train_now, off.divisions, off.form_target, off.fatigue_reset, off.injuries_cleared, off.wages_paid, off.auctions_continue, off.midnight_training],
+    [false, false, null, false, false, false, false, false],
   );
   assert.equal(seasonChangeTimeline({ ...facts, form: { mode: "baseline", decayTarget: 50, baselineValue: 40 } }).form_target, 40);
   assert.equal(seasonChangeTimeline({ ...facts, midnightFrom: "2026-12-27" }).midnight_training, false);

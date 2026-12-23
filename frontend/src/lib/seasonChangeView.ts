@@ -81,11 +81,9 @@ export function whenText(when: When, language: string): WhenText {
   }
 }
 
-function formAndFatigue(form: number | null, fatigue: number | null): TextPart[] {
-  if (form !== null && fatigue !== null) return [{ key: "steps.formAndFatigue", params: { form: String(form), fatigue: String(fatigue) } }];
-  if (form !== null) return [{ key: "steps.form", params: { form: String(form) } }];
-  if (fatigue !== null) return [{ key: "steps.fatigue", params: { fatigue: String(fatigue) } }];
-  return [];
+function formAndFatigue(form: number | null, fatigueReset: boolean): TextPart[] {
+  if (form !== null) return [{ key: fatigueReset ? "steps.formAndFatigue" : "steps.form", params: { form: String(form) } }];
+  return fatigueReset ? [{ key: "steps.fatigue" }] : [];
 }
 
 /** Kun trin, serveren siger god for: er en regel slukket eller kalenderen ikke lagt, er trinnet der ikke. */
@@ -103,7 +101,7 @@ export function timelineRows({ changeAt, fromSeason, toSeason, timeline }: Seaso
     row("ends", { kind: "clock", at: changeAt }, { key: "steps.ends", params: { season: String(fromSeason) } }, [
       ...(timeline.divisions ? [{ key: "steps.divisions" }] : []),
       { key: "steps.contracts" },
-      ...formAndFatigue(timeline.form_target, timeline.fatigue_start),
+      ...formAndFatigue(timeline.form_target, timeline.fatigue_reset),
       ...(timeline.injuries_cleared ? [{ key: "steps.injuries" }] : []),
       { key: timeline.wages_paid ? "steps.sponsorAndWages" : "steps.sponsor" },
     ]),

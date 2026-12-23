@@ -19,7 +19,7 @@ export interface SeasonChangeTimeline {
   train_now: boolean;
   divisions: boolean;
   form_target: number | null;
-  fatigue_start: number | null;
+  fatigue_reset: boolean;
   injuries_cleared: boolean;
   wages_paid: boolean;
   auctions_continue: boolean;
@@ -74,7 +74,7 @@ function parseTimeline(source: DataRecord): SeasonChangeTimeline {
     train_now: flag(source, "train_now"),
     divisions: flag(source, "divisions"),
     form_target: orNull(source, "form_target", count),
-    fatigue_start: orNull(source, "fatigue_start", count),
+    fatigue_reset: flag(source, "fatigue_reset"),
     injuries_cleared: flag(source, "injuries_cleared"),
     wages_paid: flag(source, "wages_paid"),
     auctions_continue: flag(source, "auctions_continue"),

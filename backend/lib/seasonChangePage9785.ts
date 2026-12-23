@@ -10,7 +10,7 @@ import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { loadLockedSalesForTeam } from "./saleEscrowView6181.js";
 import { readPlannedCutoverAt } from "./seasonCutoverStart9435.js";
 import { isSeasonEndDivisionMovementSkipped } from "./seasonEndMovementFlag.js";
-import { isSeasonFatigueResetEnabled, SEASON_FATIGUE_RESET } from "./seasonFatigueReset.js";
+import { isSeasonFatigueResetEnabled } from "./seasonFatigueReset.js";
 import { readSeasonFormResetConfig } from "./seasonFormReset.js";
 import { readSeasonInjuryResetConfig } from "./seasonInjuryReset.js";
 import { leavesBeforeWages } from "./seasonStartCash.ts";
@@ -45,7 +45,7 @@ export interface SeasonChangeTimeline {
   train_now: boolean;
   divisions: boolean;
   form_target: number | null;
-  fatigue_start: number | null;
+  fatigue_reset: boolean;
   injuries_cleared: boolean;
   wages_paid: boolean;
   auctions_continue: boolean;
@@ -145,7 +145,7 @@ export function seasonChangeTimeline({
     train_now: trainNow,
     divisions: divisionsMove,
     form_target: form.mode === "decay" ? form.decayTarget : form.mode === "baseline" ? form.baselineValue : null,
-    fatigue_start: fatigueReset ? SEASON_FATIGUE_RESET.SEASON_START_FATIGUE : null,
+    fatigue_reset: fatigueReset,
     injuries_cleared: injuryMode === "clear",
     wages_paid: !dailyWages,
     auctions_continue: auctionsContinue,

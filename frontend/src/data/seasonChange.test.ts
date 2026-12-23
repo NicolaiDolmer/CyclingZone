@@ -4,7 +4,7 @@ import { parseSeasonChangePage, parseSeasonChangeStatus, statusBehindFlag } from
 
 const STATUS = { visible: true, started: false, change_at: "2026-12-26T16:00:00.000Z", from_season: 6, to_season: 7 };
 const TIMELINE = {
-  train_now: true, divisions: true, form_target: 50, fatigue_start: 20, injuries_cleared: true, wages_paid: true,
+  train_now: true, divisions: true, form_target: 50, fatigue_reset: true, injuries_cleared: true, wages_paid: true,
   auctions_continue: false, midnight_training: true, race_free_day: "2026-12-27", youth_groups_ready: true,
   first_race_at: "2026-12-28T10:00:00+00:00", first_junior_race_at: "2026-12-28T14:20:00+00:00",
 };
