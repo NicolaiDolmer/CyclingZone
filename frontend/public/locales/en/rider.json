@@ -831,6 +831,7 @@
     "riderNameFallback": "rider"
   },
   "countdown": {
+    "paused": "Pause",
     "completed": "Completed",
     "expired": "Expired",
     "hoursMinutes": "{h}h {m}m",

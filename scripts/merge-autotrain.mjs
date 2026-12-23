@@ -74,11 +74,12 @@ import { actionTagKey, lockfileProblem, manifestProblem, usesProblem, versionBum
 
 export const LOG_RELATIVE = join('.claude', 'run', 'merge-autotrain.log');
 // Samme loft som merge-queue.ps1's -MaxBatch (testen laaser de to sammen).
-export const TRAIN_MAX_BATCH = 5;
-// Ejer 20/11: op til 3 deploy-PR'er pr. tog (koeen understoetter det siden 23/10, -MaxDeployBatch);
+// Ejer 23/12: 5 -> 8. I 22 af 26 tog blev klare PR'er tilbage og ventede en hel runde.
+export const TRAIN_MAX_BATCH = 8;
+// Ejer 20/11: op til 3 deploy-PR'er pr. tog, ejer 23/12: 5 (koeen understoetter det siden 23/10, -MaxDeployBatch);
 // togets sidste merge-SHA baerer deploy-verifikationen, og koeen lukker selv toget, hvis den sidste
 // PR ikke daekker togets deploy-maal (Codex P1 #7104). En solo-PR (migration/motor) koerer altid alene.
-export const TRAIN_MAX_DEPLOY = 3;
+export const TRAIN_MAX_DEPLOY = 5;
 // main-CI tog 76-110 min i koe-spidser 16-17/11; sendes eksplicit til koeen.
 export const QUEUE_CI_TIMEOUT_MINUTES = 90;
 // merge-queue.ps1: 2 = nogle PR'er sprunget over, men det merged er verificeret; 3 = en anden koe ejer markoeren.
@@ -858,7 +859,7 @@ const SCRIPT_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /**
  * Argumenterne til merge-queue.ps1 for et samlet tog. -ExpectHead har een SHA pr. PR i
- * samme raekkefoelge (Codex P1 #7657), -MaxDeployBatch TRAIN_MAX_DEPLOY (3, ejer 20/11) lader koeen selv haandhaeve
+ * samme raekkefoelge (Codex P1 #7657), -MaxDeployBatch TRAIN_MAX_DEPLOY (5, ejer 23/12) lader koeen selv haandhaeve
  * deploy-reglen, og -CiTimeoutMinutes er sat eksplicit (#8331).
  */
 export function queueArgs({ script, train, repo, expectHeads }) {

@@ -2872,6 +2872,25 @@
         "claimed_by"
       ]
     },
+    "race_stage_engine_inputs": {
+      "kind": "table",
+      "columns": [
+        "race_id",
+        "stage_number",
+        "engine",
+        "engine_version",
+        "rules_revision",
+        "seed_input",
+        "engine_build",
+        "format",
+        "input_gzip_b64",
+        "input_bytes",
+        "stored_bytes",
+        "input_sha256",
+        "output_sha256",
+        "created_at"
+      ]
+    },
     "race_stage_moments": {
       "kind": "table",
       "columns": [
@@ -2957,6 +2976,15 @@
         "events",
         "created_at",
         "rider_track"
+      ]
+    },
+    "race_tactics_stage_state": {
+      "kind": "table",
+      "columns": [
+        "team_id",
+        "race_id",
+        "stage_number",
+        "updated_at"
       ]
     },
     "race_team_orders": {
@@ -4185,6 +4213,16 @@
         "created_at"
       ]
     },
+    "user_spoiler_races_7859": {
+      "kind": "table",
+      "columns": [
+        "user_id",
+        "race_id",
+        "shield",
+        "opened_stages",
+        "updated_at"
+      ]
+    },
     "users": {
       "kind": "table",
       "columns": [
@@ -4402,6 +4440,7 @@
     "race_simulation_rider_scores.run_id": "race_simulation_runs",
     "race_simulation_runs.race_id": "races",
     "race_stage_claims.race_id": "races",
+    "race_stage_engine_inputs.race_id": "races",
     "race_stage_moments.race_id": "races",
     "race_stage_passages.race_id": "races",
     "race_stage_profiles.race_id": "races",
@@ -4409,6 +4448,8 @@
     "race_stage_roles.rider_id": "riders",
     "race_stage_schedule.race_id": "races",
     "race_stage_timelines.race_id": "races",
+    "race_tactics_stage_state.race_id": "races",
+    "race_tactics_stage_state.team_id": "teams",
     "race_team_orders.race_id": "races",
     "race_team_orders.team_id": "teams",
     "race_withdrawals.race_id": "races",
@@ -4521,6 +4562,7 @@
     "transfer_offers.seller_team_id": "teams",
     "transfer_windows.season_id": "seasons",
     "user_milestones.team_id": "teams",
+    "user_spoiler_races_7859.race_id": "races",
     "value_transition_preview.rider_id": "riders",
     "wage_daily_runs.team_id": "teams",
     "youth_season_standings.league_division_id": "league_divisions",

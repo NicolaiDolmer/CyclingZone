@@ -135,6 +135,7 @@ import { BOARD_MANDATE_MODEL_FLAG_KEY } from "./boardMandateFlag.js";
 import { queryCurrentSeasonActiveMandate } from "./boardMandateEngine.js";
 import { readFlagStage } from "./featureStage.js";
 import { getActiveConsequencesForTeam, getLayerLabelKey, CONSEQUENCE_LAYERS } from "./boardConsequences.js";
+import { areBonusOffersHidden, withoutClosedBonusOffers } from "./bonusOfferDuringSwitch9744.ts";
 // #5632 · Samme rene visnings-beregninger som det gamle bestyrelsesrum
 // (/board/status, routes/api.js) — genbrugt uændret, ikke kopieret. Se
 // derivePassiveModifierForRoom/deriveBonusOfferProgressForRoom nedenfor.
@@ -143,6 +144,7 @@ import { isReputationReadEnabled, readReputationStage } from "./reputationFlag.j
 import { captureException } from "./sentry.js";
 import { summarizeBoardSponsorEffect } from "./sponsorBoardEffect.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
+import { copenhagenDateString } from "./copenhagenTime.js";
 import {
   YOUTH_RESULT_SOURCE,
   deriveYouthResultMoodEvents,
@@ -451,6 +453,19 @@ export function deriveConsequenceLine(consequences = []) {
 }
 
 /**
+ * #9047 · Er tidspunktet på eller efter sæsonens startdag? `startDate` er en
+ * dansk kalenderdato, så tidspunktet oversættes til dansk dato før de
+ * sammenlignes. Ukendt start → true (kalderen beholder rækken).
+ */
+function isResolvedInSeason(resolvedAt, startDate) {
+  const startDay = String(startDate ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDay)) return true;
+  const resolved = new Date(resolvedAt ?? NaN);
+  if (Number.isNaN(resolved.getTime())) return false;
+  return copenhagenDateString(resolved) >= startDay;
+}
+
+/**
  * #4557 · Bonustilbuddet (BOARD_RULES §4, lag 6) på Boardroom-payloaden.
  *
  * Ren visning — INGEN ny mekanik: rækken læses som den er, og accept/afslag
@@ -460,12 +475,20 @@ export function deriveConsequenceLine(consequences = []) {
  * Sæson-scoping: et tilbud hører til den sæson det blev givet i
  * (`expires_at_season_id`, se `expireSeasonScopedConsequences`). En række med
  * et ANDET sæson-id end den aktive springes over, så sidste sæsons accepterede
- * bonus ikke bliver stående på siden. `null` (tilbud der må indløses næste
- * sæson, re-stemples af sæsonskifte-hooket) tæller altid med.
+ * bonus ikke bliver stående på siden. Et AKTIVT tilbud med `null` (må indløses
+ * næste sæson, re-stemples af sæsonskifte-hooket) tæller altid med.
+ *
+ * #9047 · Hooket stempler kun aktive rækker. Et tilbud accepteret mellem
+ * sæsonslut og hooket beholder derfor `null` for altid, og kvitteringen hører
+ * kun til den sæson, det blev accepteret i. Kendes sæsonens start ikke, vises
+ * rækken som før.
  */
-export function deriveBonusOffer({ rows = [], currentSeasonId = null } = {}) {
+export function deriveBonusOffer({ rows = [], currentSeasonId = null, currentSeasonStartDate = null } = {}) {
   const inSeason = (rows || []).filter((row) => {
     const seasonId = row?.expires_at_season_id ?? null;
+    if (seasonId == null && row?.status === "accepted") {
+      return isResolvedInSeason(row.resolved_at, currentSeasonStartDate);
+    }
     return seasonId == null || currentSeasonId == null || seasonId === currentSeasonId;
   });
   const row = inSeason.find((r) => r?.status === "active") ?? inSeason.find((r) => r?.status === "accepted") ?? null;
@@ -593,7 +616,7 @@ export async function buildBoardRoomPayload({
   // #6876 · Under sæsonskiftet kan to sæsoner være aktive. Den fælles loader
   // vælger den nyeste og returnerer ét promise, som begge forbrugere deler.
   const activeSeasonPromise = loadSingleActiveSeason(supabase, {
-    select: "id, number", tag: "board-room",
+    select: "id, number, start_date", tag: "board-room",
   }).catch((err) => {
     // Preserve Boardroom's best-effort payload on an actual season read error.
     captureException(err);
@@ -650,6 +673,7 @@ export async function buildBoardRoomPayload({
     loansRes,
     eventsRes,
     bonusOfferRes,
+    bonusOffersHidden,
     reputationStage,
     mandateModelStage,
     youthResultRows,
@@ -703,6 +727,7 @@ export async function buildBoardRoomPayload({
       .in("status", ["active", "accepted"])
       .order("created_at", { ascending: false })
       .limit(BONUS_OFFER_FETCH_LIMIT),
+    areBonusOffersHidden(supabase),
     readReputationStage(supabase),
     // #5946 · Stadiet afgør om et underskrevet mandats mål er autoritative
     // (resolveMandateDisplayGoals). Fail-safe: fejl/fravær → null → #5751-
@@ -739,7 +764,8 @@ export async function buildBoardRoomPayload({
   const seasonsList = seasonsListRes.error ? [] : (seasonsListRes.data ?? []);
   // Best-effort som season_standings/riders: en fejlet lag 6-læsning må koste
   // bonus-striben (null), aldrig hele Boardroom-siden.
-  const bonusOfferRows = bonusOfferRes.error ? [] : (bonusOfferRes.data ?? []);
+  const bonusOfferRows = bonusOfferRes.error ? []
+    : withoutClosedBonusOffers(bonusOfferRes.data, { hidden: bonusOffersHidden, currentSeasonId: null });
 
   const relation = relationRes.data ?? null;
   const assignedMembers = membersRes.data ?? [];
@@ -1244,7 +1270,11 @@ export async function buildBoardRoomPayload({
     mandate,
     // #4557 (overblik + faner) · Lag 6-striben i mandat-resuméet. `null` når
     // holdet hverken har et aktivt eller et accepteret tilbud i denne sæson.
-    bonusOffer: deriveBonusOffer({ rows: bonusOfferRows, currentSeasonId }),
+    bonusOffer: deriveBonusOffer({
+      rows: bonusOfferRows,
+      currentSeasonId,
+      currentSeasonStartDate: activeSeason?.start_date ?? null,
+    }),
     // #5632 · Afstand til NÆSTE bonustilbud (lag 6, null uden et aktivt mandat)
     // + sponsoreffekten (lag 1, samme tal det gamle rum viste) — se
     // modul-kommentaren ved mandate-blokken ovenfor.

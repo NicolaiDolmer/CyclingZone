@@ -5,15 +5,20 @@
 // Usage:
 //   node scripts/audit-memory-dir.mjs                 # human-readable report
 //   node scripts/audit-memory-dir.mjs --json          # JSON report
-//   node scripts/audit-memory-dir.mjs --baseline-out docs/metrics/memory-baseline.json
+//   node scripts/audit-memory-dir.mjs --growth        # growth + duplicates as JSON, for close-out
 //
-// Refs: GitHub issue #380.
+// --growth is run by scripts/check-agent-token-hygiene.ps1 at close-out (#8331). It compares
+// with a baseline kept on this machine only (never in the public repo) and moves the baseline
+// when it is a week old, so slow growth adds up instead of being reset by every close-out.
+//
+// Refs: GitHub issue #380, #8331.
 
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
-const MEMORY_DIR = path.join(
+// Overrides exist for the tests.
+const MEMORY_DIR = process.env.CZ_MEMORY_DIR || path.join(
   os.homedir(),
   ".claude",
   "projects",
@@ -21,7 +26,10 @@ const MEMORY_DIR = path.join(
   "memory",
 );
 
+const BASELINE_FILE = process.env.CZ_MEMORY_BASELINE || path.join(os.homedir(), ".claude", "memory-audit-baseline.json");
+
 const STALE_DAYS = 30;
+const BASELINE_MAX_AGE_DAYS = 7;
 const SIMILARITY_THRESHOLD = 0.82;
 // Files intentionally without memory-entry frontmatter (indexes/docs).
 const SKIP_FRONTMATTER_CHECK = new Set([
@@ -32,11 +40,6 @@ const SKIP_FRONTMATTER_CHECK = new Set([
 
 const args = new Set(process.argv.slice(2));
 const jsonOutput = args.has("--json");
-let baselineOut = null;
-const baselineIdx = process.argv.indexOf("--baseline-out");
-if (baselineIdx !== -1 && process.argv[baselineIdx + 1]) {
-  baselineOut = process.argv[baselineIdx + 1];
-}
 
 function approxTokens(text) {
   return Math.ceil(text.length / 4);
@@ -142,7 +145,9 @@ function findRot(files) {
 }
 
 const files = loadFiles(MEMORY_DIR);
-const now = Date.now();
+// CZ_MEMORY_NOW (ISO) gives the tests a fixed clock (AGENTS.md rule 16).
+const now = process.env.CZ_MEMORY_NOW ? Date.parse(process.env.CZ_MEMORY_NOW) : Date.now();
+if (!Number.isFinite(now)) throw new Error("CZ_MEMORY_NOW is not a valid timestamp");
 const totalTokens = files.reduce((s, f) => s + approxTokens(f.content), 0);
 
 const stale = findStale(files, now);
@@ -150,7 +155,7 @@ const duplicates = findDuplicates(files);
 const rot = findRot(files);
 
 const report = {
-  generated: new Date().toISOString(),
+  generated: new Date(now).toISOString(),
   memoryDir: MEMORY_DIR,
   totals: {
     files: files.length,
@@ -161,30 +166,23 @@ const report = {
   rot,
 };
 
-if (baselineOut) {
-  const baselineDir = path.dirname(baselineOut);
-  if (!fs.existsSync(baselineDir)) fs.mkdirSync(baselineDir, { recursive: true });
-  let prev = null;
-  if (fs.existsSync(baselineOut)) {
-    try {
-      prev = JSON.parse(fs.readFileSync(baselineOut, "utf8"));
-    } catch {
-      prev = null;
-    }
+if (args.has("--growth")) {
+  let baseline = null;
+  try {
+    baseline = JSON.parse(fs.readFileSync(BASELINE_FILE, "utf8"));
+  } catch {
+    // Missing or unreadable baseline: start a new one below.
   }
-  const baseline = {
-    timestamp: new Date().toISOString(),
-    files: files.length,
-    approxTokens: totalTokens,
-    previous: prev
-      ? {
-          timestamp: prev.timestamp,
-          files: prev.files,
-          approxTokens: prev.approxTokens,
-        }
-      : null,
-  };
-  fs.writeFileSync(baselineOut, JSON.stringify(baseline, null, 2));
+  const usable = baseline?.approxTokens > 0 && Number.isFinite(Date.parse(baseline.timestamp));
+  const growthPct = usable ? Math.round((totalTokens / baseline.approxTokens - 1) * 1000) / 10 : null;
+  const ageDays = usable ? (now - Date.parse(baseline.timestamp)) / 86400000 : Infinity;
+  // An empty or missing memory dir must never become the baseline.
+  if (files.length > 0 && ageDays >= BASELINE_MAX_AGE_DAYS) {
+    fs.mkdirSync(path.dirname(BASELINE_FILE), { recursive: true });
+    fs.writeFileSync(BASELINE_FILE, JSON.stringify({ timestamp: report.generated, files: files.length, approxTokens: totalTokens }, null, 2));
+  }
+  process.stdout.write(JSON.stringify({ files: files.length, approxTokens: totalTokens, growthPct, since: usable ? baseline.timestamp : null, duplicates }) + "\n");
+  process.exit(0);
 }
 
 if (jsonOutput) {

@@ -147,7 +147,9 @@ export function lazyWithRetry(importFn) {
   const component = lazy(() => loadWithRetry(importFn));
   return Object.assign(component, {
     preload() {
-      return Promise.resolve().then(importFn).catch(() => undefined);
+      // #8009: fejlen gives videre som værdi (ikke rejection), så en hentning
+      // på forhånd kan skelne sin egen fejl fra andres.
+      return Promise.resolve().then(importFn).catch((preloadError) => ({ preloadError }));
     },
   });
 }

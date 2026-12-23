@@ -155,6 +155,8 @@ export type SeasonStartCashInput = {
   academyDriftEnabled: boolean;
   upkeepPerRaceDay: boolean;
   noUpkeep: boolean;
+  /** #8875: intet nødlån ved skiftet; mangler der penge til lønnen, går balancen under nul. */
+  noEmergencyLoan: boolean;
 };
 
 export type SeasonStartCashStep = {
@@ -208,7 +210,7 @@ export function simulateSeasonStartCash(input: SeasonStartCashInput) {
   const paid = ridersOnSeasonPayroll(staying, new Set([...input.retiringRiderIds, ...input.waitingReleaseRiderIds]));
   const wages = input.dailyWages ? 0 : sumSeasonWages(paid);
   let debt = debtBefore;
-  if (wages > 0 && wages > running) {
+  if (wages > 0 && wages > running && !input.noEmergencyLoan) {
     const loan = previewEmergencyLoan({
       configs: input.loanConfigs, currentDebt: debtBefore + loanInterest, amountNeeded: wages - running,
     });

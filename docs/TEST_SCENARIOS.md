@@ -113,7 +113,7 @@
 ## 🧪 RULE
 
 Alle bugfixes skal testes her eller have en begrundet test-note
-- Brug `pwsh -File scripts/verify-local.ps1` som standard lokal preflight, og forvent gron GitHub Actions for backend-tests + frontend-build før deploy
+- Brug `pwsh -File scripts/verify-local.ps1` som standard lokal preflight (kun berørte backend-tests; `-Full` kører alle), og forvent gron GitHub Actions for backend-tests + frontend-build før deploy
 
 ---
 

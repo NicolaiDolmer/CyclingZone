@@ -29,7 +29,7 @@ Konsekvens: dispatch er kun for tasks hvor (a) hele kæden er low-risk eller ide
 | Task-type | Eksempel | Hvorfor safe |
 |---|---|---|
 | **Read-only audits** | `agent-doctor` ugentlig sundheds-rapport (#346), memory-drift audit (#78), cross-PC forensic audit | Ingen writes til prod, ingen sletninger, output er en rapport eller GitHub-comment. |
-| **Scheduled report-jobs** | `weekly-memory-audit.json` mandag 09:00, `worktree-cleanup-weekly.json` | Cron-baseret, idempotent, output går til GitHub issue eller stdout. Skader intet ved re-run. |
+| **Scheduled report-jobs** | Ingen lige nu (de to ugentlige opgaver blev fjernet 23/12, #8331) | Cron-baseret, idempotent, output går til GitHub issue eller stdout. Skader intet ved re-run. |
 | **External data-fetches** | Hent UCI race-resultater til CSV i `data/`, scrape Vercel deployment-status, pull Discord-feedback fra kanal | Read-only mod 3.-parts API; lokal write til ikke-kritisk fil; ingen DB-mutation. |
 | **Test-runs uden commit** | `npm test`, `npx playwright test core-smoke.spec.js`, lint-runs, type-check | Output er pass/fail; ingen state ændres; resultater kan postes til issue-comment. |
 | **Docs-only forslag-draft** | Generér første udkast til en archive-doc eller patch-notes-draft til review | Skriver til ny fil eller til en branch; bruger reviewer FØR merge. |
@@ -83,7 +83,7 @@ Dispatchen rapporterer kun overfladisk status; outcome SKAL verificeres aktivt. 
 Dispatch er endnu ikke "tilfældigt tryg" på CyclingZone. Følg denne soak-rytme:
 
 1. **Uge 1:** Kør 1 SAFE dispatch (fx ad-hoc memory-audit). Verificér outcome. Dokumentér i `.claude/learnings/` hvis noget overraskede.
-2. **Uge 2:** Hvis uge 1 var clean, tilføj 1 yderligere scheduled-task til canonical-listen (`scripts/scheduled-tasks/*.json`).
+2. **Uge 2:** Hvis uge 1 var clean, tilføj 1 scheduled-task til canonical-listen (`scripts/scheduled-tasks/*.json`); kræver ejerens ja.
 3. **Uge 3+:** Når 2+ tasks har kørt clean 4+ uger, kan du dispatchere ad-hoc fra mobil med mindre friction. FORBIDDEN-listen forbliver dog low-water-mark.
 4. **Stop-regel:** Hvis 2 dispatches i træk fejler stille på samme symptom → STOP, postmortem, fix root cause før næste dispatch. (Samme regel som `feedback_reproduce_locally_before_push.md`.)
 

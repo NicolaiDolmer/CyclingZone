@@ -8,6 +8,7 @@ import { getEffectiveOfferAmount } from "../lib/offerAmount.js";
 import WatchlistStar from "../components/WatchlistStar";
 import { formatNumber, formatDate, formatRelativeTime } from "../lib/intl";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
+import { useAuctionSeasonChange } from "../data/auctionSeasonChange.ts";
 import {
   CheckIcon,
   LightningIcon,
@@ -69,10 +70,12 @@ function getAuctionLeaderName(auction) {
 
 function Countdown({ end, status }) {
   const { t } = useTranslation("activity");
+  const paused = useAuctionSeasonChange()?.paused; // #8875
   const [text, setText] = useState("");
   const [urgent, setUrgent] = useState(false);
   useEffect(() => {
     function update() {
+      if (paused) { setText(t("countdown.paused")); setUrgent(false); return; }
       const diff = new Date(end) - new Date();
       if (diff <= 0) { setText(t("countdown.ended")); return; }
       setUrgent(diff < 600000);
@@ -86,7 +89,7 @@ function Countdown({ end, status }) {
     update();
     const iv = setInterval(update, 1000);
     return () => clearInterval(iv);
-  }, [end, t]);
+  }, [end, t, paused]);
   return (
     <span className={`font-mono text-xs font-bold tabular-nums whitespace-nowrap
       ${status === "extended" ? "text-cz-warning" : urgent ? "text-cz-danger" : "text-cz-2"}`}>
@@ -575,7 +578,7 @@ export default function ActivityPage() {
                         badge={badge} badgeCls={badgeCls}
                         rider={`${a.rider?.firstname} ${a.rider?.lastname}`}
                         riderId={a.rider?.id}
-                        detail={iWon ? t("detail.from", { name: a.seller?.name }) : iSold && a.winner?.name ? t("detail.to", { name: a.winner.name }) : ""}
+                        detail={iWon ? (a.seller?.name ? t("detail.from", { name: a.seller.name }) : "") : iSold && a.winner?.name ? t("detail.to", { name: a.winner.name }) : ""}
                         amount={noSale ? null : iGuaranteed ? (a.guaranteed_price ?? a.current_price) : a.current_price}
                         time={formatRelativeTime(a.actual_end)}
                         onClick={() => a.rider?.id && navigate(`/riders/${a.rider.id}`)} />

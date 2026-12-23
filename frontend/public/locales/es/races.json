@@ -583,13 +583,13 @@
       "title": "Qué cambia en el cambio de temporada",
       "items": {
         "age": "Los ciclistas cumplen un año más",
-        "form": "La forma decae hacia 50 (se conserva alrededor del 25 %)",
-        "fatigue": "La fatiga se restablece a 0",
-        "injuries": "Las lesiones no se restablecen",
-        "peaks": "Los planes de pico de forma no cambian",
-        "wages": "Los salarios y los valores de los ciclistas se actualizan el domingo"
+        "form": "La forma se acerca a 50 (se conserva alrededor del 25 %)",
+        "fatigue": "Todos empiezan con un poco de fatiga",
+        "injuries": "Las lesiones desaparecen",
+        "peaks": "Puedes fijar picos para la nueva temporada cuando se abra",
+        "wages": "Los salarios se pagan en el cambio. Los valores de los ciclistas se actualizan el domingo"
       },
-      "firstRaceDay": "Las carreras empiezan el día después del cambio, al menos 24 horas después de la última carrera de la temporada anterior.",
+      "firstRaceDay": "Consulta la primera carrera en el calendario.",
       "readMore": "Todos los detalles en Ayuda"
     },
     "errorTitle": "No se pudo cargar el calendario de la temporada"
@@ -1699,7 +1699,10 @@
       "sprint": "Sprint intermedio",
       "category": "cat. {cat}",
       "points": "{count} pts",
-      "bonus": "+{count} s"
+      "climbCategory": "categoría {cat}",
+      "sprintPoints": "{count, plural, one {{count} punto} other {{count} puntos}}",
+      "komPoints": "{count, plural, one {{count} punto de montaña} other {{count} puntos de montaña}}",
+      "bonusSeconds": "{count, plural, one {{count} segundo de bonificación} other {{count} segundos de bonificación}}"
     },
     "classification": {
       "gc": "General (GC)",

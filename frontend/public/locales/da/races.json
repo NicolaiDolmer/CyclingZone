@@ -564,13 +564,13 @@
       "title": "Hvad ændrer sig ved sæsonskiftet",
       "items": {
         "age": "Ryttere bliver ét år ældre",
-        "form": "Formen decayer mod 50 (cirka 25% følger med)",
-        "fatigue": "Træthed nulstilles til 0",
-        "injuries": "Skader nulstilles ikke",
-        "peaks": "Peak-planer er uændrede",
-        "wages": "Løn og rytterværdier opdateres søndag"
+        "form": "Formen trækkes mod 50 (cirka 25% følger med)",
+        "fatigue": "Alle starter med lidt træthed",
+        "injuries": "Skader forsvinder",
+        "peaks": "Du kan sætte peaks for den nye sæson, når den er åbnet",
+        "wages": "Lønnen trækkes ved skiftet. Rytterværdierne opdateres søndag"
       },
-      "firstRaceDay": "Løbene starter dagen efter sæsonskiftet, mindst 24 timer efter den gamle sæsons sidste løb.",
+      "firstRaceDay": "Se det første løb i kalenderen.",
       "readMore": "Fuld forklaring i Hjælp"
     },
     "errorTitle": "Sæsonkalenderen kunne ikke hentes"
@@ -1677,10 +1677,13 @@
     "passages": {
       "title": "Mellemresultater",
       "kom": "Bjergspurt",
-      "sprint": "Mellemsprint",
+      "sprint": "Indlagt spurt",
       "category": "kat. {cat}",
       "points": "{count} point",
-      "bonus": "+{count}s"
+      "climbCategory": "kategori {cat}",
+      "sprintPoints": "{count} point",
+      "komPoints": "{count} bjergpoint",
+      "bonusSeconds": "{count, plural, one {{count} bonussekund} other {{count} bonussekunder}}"
     },
     "classification": {
       "gc": "Samlet (GC)",
@@ -2264,7 +2267,7 @@
       },
       "waypoint": {
         "climb": "Kategori {cat}-stigning",
-        "sprint": "Mellemsprint",
+        "sprint": "Indlagt spurt",
         "finish": "Mål",
         "kmMark": "km {km}",
         "gradient": "{length} km @ {gradient} %",
