@@ -98,8 +98,7 @@ export const startSeason = (db: Db, from: string, to: string) =>
   db.exec(`UPDATE public.seasons SET status = 'completed' WHERE id = '${from}'; UPDATE public.seasons SET status = 'active' WHERE id = '${to}';`);
 
 /** Skiftets anden vej (seasonCarryOver.js) kopierer valgene, når den nye sæson allerede er i gang. */
-export async function changeSeasonThenCarry(db: Db, from: string, to: string) {
-  await startSeason(db, from, to);
+export async function carryFixed(db: Db, from: string, to: string) {
   const reads = transport(db);
   const supabase = { from: (table: string) => ({
     select: (columns: string) => reads.from(table).select(columns),

@@ -7,11 +7,14 @@ import { supabaseTrendIo } from "./prognosisTrendSweep.js";
 import * as training from "./__fixtures__/trainingRaceSlot9248World.js";
 import {
   ANNA, AWAY, BO, CARL, HIDDEN, HISTORY_FLAG, HISTORY_TABLES, HOME, MANAGER, NOTHING, S5, S6, S7, type Db, type Row,
-  appClient, at, changeSeason, changeSeasonThenCarry, check, chooseDay, chooseFixed, choiceStory, clearDays, clearFixed, clearWeek, createPotential, historyCounts, historyDdl,
-  openHistoryPglite, potential, potentialStory, prognosis, prognosisStory, saveWeek, seedWorld, setHistory, updatePotential, weekOf,
+  appClient, at, carryFixed, changeSeason, check, chooseDay, chooseFixed, choiceStory, clearDays, clearFixed, clearWeek, createPotential, historyCounts, historyDdl,
+  openHistoryPglite, potential, potentialStory, prognosis, prognosisStory, saveWeek, seedWorld, setHistory, startSeason, updatePotential, weekOf,
 } from "./__fixtures__/riderHistory2490World.ts";
 
 const DAY1 = "2026-12-28T04:10:00Z", DAY2 = "2026-12-29T04:10:00Z", DAY3 = "2026-12-30T04:10:00Z", DAY4 = "2026-12-31T04:10:00Z", DAY5 = "2027-01-01T04:10:00Z";
+
+/** Kontrollens svar, når historikken allerede er, hvor spillet er. */
+const NO_GAPS = { on: true, potential: 0, prognosis: 0, choices: 0, ended: 0 };
 
 /** En tændt verden uden noget i de levende tabeller. */
 async function world(t: any, { on = true } = {}): Promise<Db> {
@@ -71,7 +74,7 @@ test("#2490 tændes: alt det, der gælder nu, tages i samme øjeblik med den dat
   const bo = await choiceStory(db, BO);
   assert.deepEqual(bo.map((row) => [row.valid_from, row.kind, row.for_date]), [["12-26 10:00", "week", null], ["12-27 20:00", "day", "2026-12-29"]]);
   assert.deepEqual(bo[0].choice, { plan_kind: null, program_key: "sprint_block", days: weekOf("hard"), passes: null });
-  assert.deepEqual(bo[1].choice, { session: "rest", beats_fatigue_rule: false });
+  assert.deepEqual(bo[1].choice, { session: "rest", effort: null, beats_fatigue_rule: false });
   assert.deepEqual((await choiceStory(db, null)).map((row) => [row.valid_from, row.kind, row.choice.days.mon]), [["12-25 10:00", "week", { intensity: "easy" }]]);
   assert.deepEqual(values(await prognosisStory(db, ANNA)), [["12-28 04:10", 60]]);
   assert.deepEqual(values(await potentialStory(db, ANNA)), [["11-15 14:00", 62]], "aldrig ændret: datoen er oprettelsen");
@@ -102,6 +105,17 @@ test("#2490 et fast valg, der fulgte med over sæsonskiftet, har den dato, spill
   assert.deepEqual(choices(await choiceStory(db, BO)), [["12-27 12:00", sprint]], "en gemning efter skiftet er det, der kan bevises");
 });
 
+test("#2490 en gemning, der nåede frem efter sæsonskiftet, giver ikke det nye valg sin dato", async (t) => {
+  const db = await openHistoryPglite(t);
+  await seedWorld(db, { active: 6 });
+  await chooseFixed(db, [ANNA], "sprint", "hard", { season: S6, savedAt: "2026-12-20T10:00:00Z" });
+  await changeSeason(db, S6, S7);
+  await db.query("UPDATE public.training_plans SET created_at = $1, updated_at = $1 WHERE season_id = $2", ["2026-12-26T16:00:00Z", S7]);
+  await chooseFixed(db, [ANNA], "tempo", "easy", { season: S6, savedAt: "2026-12-26T16:05:00Z" });
+  await setHistory(db, "on");
+  assert.deepEqual(choices(await choiceStory(db, ANNA)), [["12-26 16:00", { focus: "sprint", intensity: "hard" }]]);
+});
+
 test("#2490 en rytter, der er solgt, har ikke længere holdets gamle valg", async (t) => {
   const db = await world(t, { on: false });
   await chooseFixed(db, [ANNA, BO], "sprint", "hard", { savedAt: "2026-12-27T09:00:00Z" });
@@ -114,7 +128,7 @@ test("#2490 en rytter, der er solgt, har ikke længere holdets gamle valg", asyn
   await db.query("UPDATE public.riders SET team_id = $1 WHERE id = $2", [HOME, ANNA]); // købt tilbage: rækkerne gælder igen
   assert.deepEqual(await check(db), { on: true, potential: 0, prognosis: 0, choices: 3, ended: 0 });
   await db.query("UPDATE public.riders SET team_id = $1 WHERE id = $2", [AWAY, ANNA]);
-  assert.deepEqual(await check(db), { on: true, potential: 0, prognosis: 0, choices: 0, ended: 0 }, "et salg er ikke at fjerne et valg");
+  assert.deepEqual(await check(db), NO_GAPS, "et salg er ikke at fjerne et valg");
 });
 
 test("#2490 kan startbilledet ikke tages, forbliver kontakten slukket", async (t) => {
@@ -124,6 +138,15 @@ test("#2490 kan startbilledet ikke tages, forbliver kontakten slukket", async (t
   await assert.rejects(async () => { await setHistory(db, "on"); }, /training_choice_history/);
   const { rows } = await db.query("SELECT value FROM public.app_config WHERE key = $1", [HISTORY_FLAG]);
   assert.equal(rows[0].value, "off");
+});
+
+test("#2490 er kontrollen i stykker, kan lageret stadig slukkes, og andre kontakter er urørte", async (t) => {
+  const db = await world(t);
+  await db.exec("CREATE OR REPLACE FUNCTION public.check_rider_history_2490() RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'i stykker'; END $$;");
+  await appClient(db).from("app_config").upsert({ key: "en_anden_kontakt", value: "on" }, { onConflict: "key" });
+  await setHistory(db, "off");
+  await chooseFixed(db, [ANNA], "sprint", "hard");
+  assert.deepEqual(await historyCounts(db), NOTHING);
 });
 
 test("#2490 slukket og tændt igen: det, der skete imens, findes med sin egen dato", async (t) => {
@@ -296,7 +319,7 @@ test("#2490 sæsonskiftets kopi er ikke et nyt valg; det første valg i den nye 
   await changeSeason(db, S6, S7);
   const { rows } = await db.query("SELECT count(*)::int AS n FROM public.training_plans WHERE season_id = $1", [S7]);
   assert.equal(rows[0].n, 2, "kopien blev lavet");
-  assert.deepEqual(await check(db), { on: true, potential: 0, prognosis: 0, choices: 0, ended: 0 });
+  assert.deepEqual(await check(db), NO_GAPS);
   assert.equal((await choiceStory(db, ANNA)).length, 1);
 
   await at(db, DAY1);
@@ -316,9 +339,11 @@ test("#2490 kopien er heller ikke et nyt valg, når den nye sæson allerede er b
   await at(db, "2026-12-20T10:00:00Z");
   await chooseFixed(db, [ANNA, BO], "sprint", "hard", { season: S6 });
   await at(db, "2026-12-26T16:00:00Z");
-  assert.equal((await changeSeasonThenCarry(db, S6, S7)).carried, 2, "kopien blev lavet");
+  await startSeason(db, S6, S7);
+  assert.deepEqual(await check(db), NO_GAPS, "ingen har fjernet deres valg, de er bare ikke kopieret endnu");
+  assert.equal((await carryFixed(db, S6, S7)).carried, 2, "kopien blev lavet");
+  assert.deepEqual(await check(db), NO_GAPS);
   for (const rider of [ANNA, BO]) assert.deepEqual((await choiceStory(db, rider)).map((row) => row.valid_from), ["12-20 10:00"]);
-  assert.deepEqual(await check(db), { on: true, potential: 0, prognosis: 0, choices: 0, ended: 0 });
 });
 
 test("#2490 ugeprogram: program, egen rettelse, plantype og fjernet; rotationens plads er ikke et valg", async (t) => {
@@ -361,6 +386,7 @@ test("#2490 dagens valg: sat, ændret og fortrudt; oprydningen efter dagen er ik
   await clearDays(db, ["2026-12-28"]);
   await chooseDay(db, ANNA, "2026-12-28", "rest");
   await at(db, "2026-12-28T23:01:00Z"); // 00.01 dansk tid: dagen er gået
+  assert.deepEqual(await check(db), NO_GAPS, "gårsdagens valg ligger der stadig, men er ikke et hul");
   await clearDays(db, ["2026-12-28"]);
   assert.deepEqual((await choiceStory(db, ANNA)).map((row) => [row.kind, row.for_date, row.choice?.session ?? null]), [
     ["day", "2026-12-28", "rest"],
@@ -370,7 +396,17 @@ test("#2490 dagens valg: sat, ændret og fortrudt; oprydningen efter dagen er ik
     ["day", "2026-12-28", null],
     ["day", "2026-12-28", "rest"],
   ]);
-  assert.deepEqual(await check(db), { on: true, potential: 0, prognosis: 0, choices: 0, ended: 0 }, "en ryddet dato er heller ikke et hul");
+  assert.deepEqual(await check(db), NO_GAPS, "en ryddet dato er heller ikke et hul");
+});
+
+test("#9173 dagens indsats er en del af dagens valg, så snart kolonnen findes", async (t) => {
+  const db = await world(t);
+  await at(db, "2026-12-28T09:00:00Z");
+  await chooseDay(db, ANNA, "2026-12-28", "program");
+  await db.exec("ALTER TABLE public.training_day_overrides ADD COLUMN IF NOT EXISTS effort text");
+  assert.deepEqual(await check(db), NO_GAPS, "en ny, tom kolonne er ikke et nyt valg");
+  for (const effort of ["easy", "hard"]) await db.query("UPDATE public.training_day_overrides SET effort = $1 WHERE rider_id = $2", [effort, ANNA]);
+  assert.deepEqual((await choiceStory(db, ANNA)).map((row) => [row.choice.session, row.choice.effort]), [["program", null], ["program", "easy"], ["program", "hard"]]);
 });
 
 // ── Når noget går galt ───────────────────────────────────────────
@@ -407,7 +443,24 @@ test("#2490 fejler historikken, går hver gemning igennem, og den daglige kontro
   assert.deepEqual(values(await prognosisStory(db, ANNA)), [["12-28 04:10", 60], ["12-29 04:10", 64]]);
   assert.deepEqual(values(await prognosisStory(db, BO)), [["12-28 04:10", 70], ["12-30 04:10", null]]);
   assert.deepEqual(values(await potentialStory(db, ANNA)), [["12-28 04:10", 62], ["12-29 04:10", 65]]);
-  assert.deepEqual(await check(db), { on: true, potential: 0, prognosis: 0, choices: 0, ended: 0 }, "anden gang er der intet at rette");
+  assert.deepEqual(await check(db), NO_GAPS, "anden gang er der intet at rette");
+});
+
+test("#2490 en funden række lægges efter den seneste, også når den selv bærer en ældre dato", async (t) => {
+  const db = await world(t);
+  await at(db, DAY2);
+  await chooseFixed(db, [ANNA], "sprint", "hard");
+  await publish(db, [prognosis(ANNA, 60, DAY2)]);
+  await createPotential(db, [potential(ANNA, 62, DAY2)]);
+  await setHistory(db, "off");
+  await chooseFixed(db, [ANNA], "climbing", "hard", { savedAt: DAY1 });
+  await publish(db, [prognosis(ANNA, 64, DAY1)]);
+  await updatePotential(db, potential(ANNA, 65, DAY1, { changed_at: DAY1 }));
+  await at(db, DAY3);
+  await setHistory(db, "on");
+  assert.deepEqual(await check(db), NO_GAPS, "ellers ville hullet blive fundet igen hver dag");
+  assert.equal((await choiceStory(db, ANNA)).at(-1)!.choice.focus, "climbing");
+  assert.deepEqual([(await prognosisStory(db, ANNA)).at(-1)!.value, (await potentialStory(db, ANNA)).at(-1)!.value], [64, 65]);
 });
 
 test("#2490 et fast valg, der ikke fulgte med ind i den nye sæson, er ophørt", async (t) => {
@@ -435,7 +488,7 @@ test("#2490 en slettet rytter eller et nedlagt hold kan stadig slettes, og histo
   await db.query("DELETE FROM public.riders WHERE id = $1", [ANNA]);
   await db.query("DELETE FROM public.teams WHERE id = $1", [AWAY]);
   assert.deepEqual(await historyCounts(db), before);
-  assert.deepEqual(await check(db), { on: true, potential: 0, prognosis: 0, choices: 0, ended: 0 });
+  assert.deepEqual(await check(db), NO_GAPS);
 });
 
 // ── Træningen ─────────────────────────────────────────────────────

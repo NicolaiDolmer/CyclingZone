@@ -1847,7 +1847,7 @@ Kontakt `rider_history_2490` (kun `on` tænder), seedet off; tænding er ejer-on
 
 - **Hvad:** `rider_potential_history` (hvert nyt tal eller ord), `rider_prognosis_history` (hver ændring for holdets egne ryttere) og `training_choice_history` (fast valg, ugeprogram, dagens valg). Er intet ændret, gemmes intet. Tom `value` eller `choice` betyder, at det ikke gælder mere.
 - **Hvordan:** triggere på de fem levende tabeller skriver i samme transaktion som ændringen. Kode, der gemmer et valg, skal derfor ikke huske noget. Træningen og løbene hverken læser eller skriver tabellerne.
-- **En ny kolonne, der er et valg,** på `training_plans`, `training_week_plans` eller `training_day_overrides` skal også ind i `training_choice_2490`, ellers ses en ændring af den ikke.
+- **En ny kolonne, der er et valg,** på `training_plans`, `training_week_plans` eller `training_day_overrides` skal også ind i `training_choice_2490`, ellers ses en ændring af den ikke. Dagens `effort` fra #9173 er med på forhånd.
 - **Ikke et valg:** sæsonskiftets kopi af de faste valg, rotationens plads (`rev`, `anchor`), og at dagens valg ryddes, når datoen er gjort op.
 - **En fejl koster aldrig en gemning.** Den bliver til en advarsel i databasens log, og den daglige kontrol kl. 06.10 skriver det manglende ind med `found = true` og giver besked med antal.
 - **Datoen** `valid_from` er øjeblikket, ændringen skete. På fundne rækker er den den dato, den levende række selv bærer; et fast valg følges tilbage gennem sæsonskiftets kopier til spillerens seneste gemning. `season_number` er tom på fundne rækker, så ingen sæson gættes.

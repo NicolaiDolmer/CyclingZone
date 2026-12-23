@@ -131,7 +131,8 @@ CREATE OR REPLACE TRIGGER keep_rows_2490 BEFORE UPDATE OR DELETE OR TRUNCATE ON 
   FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_rider_history_change_2490();
 
 -- Et valg uden de felter, spilleren ikke selv bestemmer (rotationens plads og nummer). Loftet paa 8 kB kan
--- kun rammes af en skrivning uden om spillet; et rigtigt ugeprogram fylder under 3 kB.
+-- kun rammes af en skrivning uden om spillet; et rigtigt ugeprogram fylder under 3 kB. effort paa dagens
+-- valg kommer med #9173; indtil kolonnen findes, er feltet null, saa de to kan merges i hver raekkefoelge.
 CREATE OR REPLACE FUNCTION public.training_choice_2490(p_kind text, p_row jsonb) RETURNS jsonb
 LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
   SELECT CASE WHEN octet_length(c.choice::text) > 8192 THEN '{"too_big": true}'::jsonb ELSE c.choice END
@@ -139,7 +140,7 @@ LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
     WHEN 'fixed' THEN jsonb_build_object('focus', p_row->'focus', 'intensity', p_row->'intensity')
     WHEN 'week' THEN jsonb_build_object('plan_kind', p_row->'plan_kind', 'program_key', p_row->'program_key',
       'days', p_row->'days', 'passes', p_row#>'{rotation,passes}')
-    WHEN 'day' THEN jsonb_build_object('session', p_row->'session', 'beats_fatigue_rule', p_row->'beats_fatigue_rule')
+    WHEN 'day' THEN jsonb_build_object('session', p_row->'session', 'effort', p_row->'effort', 'beats_fatigue_rule', p_row->'beats_fatigue_rule')
   END AS choice) c;
 $$;
 
