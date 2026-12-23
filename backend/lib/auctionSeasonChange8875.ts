@@ -179,7 +179,7 @@ export async function settleOutsideSeasonChange<T>(
   const end = async (failed: boolean) => {
     const { error: endError } = await supabase.rpc("end_auction_settlement_8875", { p_auction_id: auctionId, p_token: token, p_failed: failed });
     // The marker runs out by itself, and a closed auction never holds the change back.
-    if (endError) console.error(`auctionSeasonChange8875: marker for ${auctionId} was not removed:`, endError.message);
+    if (endError) console.error("auctionSeasonChange8875: marker was not removed:", auctionId, endError.message);
   };
   try {
     const result = await settle();
