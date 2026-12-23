@@ -4,6 +4,8 @@
 
 **Bygget 17/12 (ejerens svar 17/12):** kun prognose-delen, fremrykket fra resten: én beregning for alle typer og det store tal (§4.1's punktregel og §5's P-regler), gemt i `rider_prognosis_trend.types` som `{ "<type>": heltal }` med én fælles horisont på rækken. `curve`, `topSeason`, `type_values` og tabellen på Udvikling-fanen er ikke bygget. Gældende regler: `docs/PROGRESSION_RULES.md`.
 
+**Ændringer over tid (23/12, #9664), bag slukket kontakt `rider_history_2490`:** `rider_prognosis_trend` og `rider_potential_estimates` overskrives stadig. Hver ændring gemmes ved siden af i `rider_prognosis_history` og `rider_potential_history`, så den seneste ændring kan vises dage efter: den nyeste række er efter-tallet, rækken før er før-tallet, og `previous_measured_at` er før-tallets sidste måling. Visningen er ikke bygget.
+
 ## 1. Hvad siden skal vise
 
 Profilens Udvikling-fane får en tabel med alle 8 typer i fast rækkefølge (Sprinter, Bakkerytter, Brostensrytter, Baroudeur, Rouleur, Tidskører, Etapeløbsrytter, Bjergrytter):

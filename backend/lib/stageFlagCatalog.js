@@ -83,6 +83,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "training_train_now_instant", area: "training", label: "Træn nu med det samme (løbsryttere)" },
   // #8531: aldringens fald fordeles over saesonens loebsdatoer. Seedet off; kun "on" taender. Ejer-only flip, foer saesonskiftet.
   { key: "gradual_aging_8531", area: "training", label: "Aldring falder gradvist gennem sæsonen (#8531, kun on)" },
+  // #2490: potentiale, prognose og traeningsvalg gemmes med dato. Intet synligt. Seedet off; kun "on" taender. Ejer-only flip, efter saesonskiftet.
+  { key: "rider_history_2490", area: "training", label: "Rytterens historie gemmes: potentiale, prognose og valg (#2490, kun on)" },
   // #9248: databasevaern + loebsdagsraekkefoelge. Seedet off; kun "on" taender, "beta" laeses som off. Ejer-only flip.
   { key: "training_race_slot_guard_9248", area: "training", label: "Én løbsdag, én brug: træning og løb i rækkefølge (#9248, kun on)" },
   { key: "training_settle_race_session", area: "training", label: "Løbets session afregnes efter etapen (#7982, kun on)" },
