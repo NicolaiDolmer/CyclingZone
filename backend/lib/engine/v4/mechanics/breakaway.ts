@@ -2159,11 +2159,12 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     // #6912 (KUN kontakten): er udbruddet ufarligt, og hvem jager det uden managerens ordre?
     const harmless6912 = rules6912 !== undefined && p2Lead && s5V3P2OffForHarmlessBreak({ harmlessGcTeams: s5V3MountainLetGoInterestScale({ s5ProfilesV3: ctx.s5ProfilesV3, profileType: ctx.route.profile_type, gcContext: normalizedGc, chaseGroupRiderIds: chaseGroup.rider_ids, breakawayRiderIds: breakaway.rider_ids, entrants: ctx.entrants }), chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, gcContext: normalizedGc });
     const workOf = (id: string) => helperCostMultiplier(ctx.entrants[id].effort);
+    const stageInterest6912 = (riderIds: readonly string[]) => stageWinChaseForceV3({ chaseGroupRiderIds: riderIds, entrants: ctx.entrants, finaleType: ctx.route.finale_type, abilityScale: 1, profileType: ctx.route.profile_type, teamSignals: new Map() }).interestByTeam;
     const parsedOrders = rules6912?.assess
       ? assignChase6912({
           orders: teamOrders, harmless: harmless6912, chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, riders: state.riders, spared, ownAheadTeamIds,
           reactingTeamIds: new Set(gcSetup?.reactionsByChaseGroup.get(chaseGroup.id)?.keys() ?? []), workOf, state: state.breakaway_hold_6912, fromKm: ctx.segment.from_km,
-          interestByTeam: () => stageWinChaseForceV3({ chaseGroupRiderIds: chaseGroup.rider_ids, entrants: ctx.entrants, finaleType: ctx.route.finale_type, abilityScale: 1, profileType: ctx.route.profile_type, teamSignals: new Map() }).interestByTeam,
+          interestByTeam: () => stageInterest6912(chaseGroup.rider_ids),
         })
       : teamOrders;
     const resting6912 = rules6912?.assess ? restingTeams6912({ orders: parsedOrders, state: state.breakaway_hold_6912, reactingTeamIds: new Set(gcSetup?.reactionsByChaseGroup.get(chaseGroup.id)?.keys() ?? []), fromKm: ctx.segment.from_km }) : null;
@@ -2575,7 +2576,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     if (rules6912?.hold) {
       const held = holdDistance6912({
         groups, breakaway, harmless: harmless6912, formationKm, entryGapOf: entrySeparation, descentFinish: v3DescentBook !== null, segment: ctx.segment, entrants: ctx.entrants, riders: state.riders,
-        favourites: dayFavourites,
+        favourites: dayFavourites, interestByTeam: stageInterest6912,
         ownAheadTeamIds, letGoTeamIds: letGoOrderTeams, grownSeconds: grown - separation, workOf,
         engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), fieldEngine: collectiveAbility(fieldRiderIds, ctx.entrants, CHASE_ENGINE_KEYS),
         state: state.breakaway_hold_6912,

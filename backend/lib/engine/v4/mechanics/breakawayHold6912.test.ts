@@ -22,6 +22,8 @@ import {
 } from "./breakawayHold6912.ts";
 import { parseBreakawayOrders } from "./breakaway.ts";
 import { TEAMS_6912, holdEvents6912, holdStageInput6912, runHoldStage6912 } from "../testUtils/holdField6912.ts";
+import { simulateStageV4 } from "../index.ts";
+import { stageInputForRulesRevision } from "../s5Profiles.ts";
 import type { Entrant, GcContext, RaceGroup, RiderState, StageInput, TimelineEvent } from "../types.ts";
 
 type Role = Entrant["role"];
@@ -47,7 +49,7 @@ function hold(gap: number, over: Partial<HoldInput> & { fresh?: Record<string, n
   return holdDistance6912({
     groups: [breakaway, ...(peloton ?? [group("peloton-0", "peloton", PELOTON, gap)])], breakaway, harmless: true, formationKm: 0, entryGapOf: () => gap, descentFinish: false,
     segment: { from_km: 50, to_km: 70 }, entrants: ENTRANTS, riders: racing(Object.keys(ENTRANTS), fresh), favourites: () => FAVOURITES,
-    ownAheadTeamIds: new Set(["D", "E"]), letGoTeamIds: new Set(), grownSeconds: 0, workOf: () => 1, engineOf: () => 60, fieldEngine: 60, state: undefined, ...rest,
+    interestByTeam: () => new Map(), ownAheadTeamIds: new Set(["D", "E"]), letGoTeamIds: new Set(), grownSeconds: 0, workOf: () => 1, engineOf: () => 60, fieldEngine: 60, state: undefined, ...rest,
   });
 }
 const gapOf = (r: ReturnType<typeof hold>, id = "peloton-0") => r.groups.find((g) => g.id === id)!.gap_seconds;
@@ -63,6 +65,12 @@ test("#6912: kun med kontakten, kun s5_profiles_v3 og kun paa bjerg", () => {
     assert.deepEqual(breakawayHold6912For(input(over)), {}, JSON.stringify(over));
   }
   for (const profile_type of ["flat", "rolling", "hilly", "medium_mountain", "itt"]) assert.deepEqual(breakawayHold6912For(input({ route: { profile_type } })), {}, profile_type);
+});
+
+test("#6912: i et endagsloeb vurderer holdene ikke selv jagten, den er som foer (ejer 27/10: ingen forvaerring)", () => {
+  const parts = (status: string) => breakawayHold6912For({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route: { profile_type: "mountain" }, gc_context: { status } } as unknown as StageInput).breakawayHold6912;
+  assert.deepEqual(parts("one_day"), { hold: true, lastHelper: true, assess: false });
+  assert.deepEqual(parts("standings"), { hold: true, lastHelper: true, assess: true });
 });
 
 // ── Ét hold holder afstanden ────────────────────────────────────────────────
@@ -95,18 +103,42 @@ test("#6912 hold: foererens hold foerst; Lad gaa fritager, Neutral goer ikke, og
   assert.equal(hold(900, { ownAheadTeamIds: new Set(["A", "B"]) }).state?.span?.team_id, "C");
 });
 
-test("#6912 hold: blandt favoritholdene den stoerste arbejdskraft, saa bedste placering", () => {
+test("#6912 hold: det staerkeste favorithold er det med den bedste chance for etapen, saa bedste placering", () => {
   const noLeader = { ownAheadTeamIds: new Set(["A"]) };
   assert.equal(hold(900, noLeader).state?.span?.team_id, "B", "lige staerke: bedst placerede");
-  assert.equal(hold(900, { ...noLeader, engineOf: (id) => (id.startsWith("C") ? 90 : 60) }).state?.span?.team_id, "C", "staerkere hjaelpere");
+  const chance = { interestByTeam: () => new Map([["A", 9], ["B", 1], ["C", 2], ["D", 5]]) };
+  assert.equal(hold(900, { ...noLeader, ...chance }).state?.span?.team_id, "C", "D har en god klatrer, men ingen af klassementets forreste");
+  assert.equal(hold(900, { ...noLeader, ...chance, fresh: { C2: 0.8, C3: 0.8, C4: 0.8 } }).state?.span?.team_id, "C", "lidt friskere hjaelpere hos B aendrer det ikke");
+  assert.equal(hold(900, { interestByTeam: () => new Map([["C", 2]]) }).state?.span?.team_id, "A", "foererens hold er altid foerst");
 });
+
+const workers = (r: ReturnType<typeof hold>) => [...(r.work?.byRider.keys() ?? [])].sort();
 
 test("#6912 hold: et begraenset antal hjaelpere, aldrig kaptajnen, og kun et hold med friske nok", () => {
   const r = hold(2000);
-  assert.deepEqual([...r.work!.byRider.keys()].sort(), ["A2", "A3", "A4"]);
+  assert.deepEqual(workers(r), ["A3", "A4"]);
   const onlyOne = hold(900, { fresh: { A2: T.minFreshness - 0.01, A3: T.minFreshness - 0.01 } });
   assert.equal(onlyOne.state?.span?.team_id, "B", "A har kun én frisk hjaelper");
   for (const w of r.work!.byRider.values()) assert.ok(w >= T.minIntensity && w <= 1);
+});
+
+test("#6912 hold: én frisk hjaelper bliver altid hos kaptajnen, helst den bedste klatrer", () => {
+  const two = [group("peloton-0", "peloton", PELOTON.filter((id) => id !== "A4"), 2000)];
+  assert.deepEqual(workers(hold(2000, { peloton: two })), ["A3"], "to hjaelpere: den ene arbejder, den anden bliver");
+  const one = [group("peloton-0", "peloton", PELOTON.filter((id) => id !== "A3" && id !== "A4"), 2000)];
+  assert.equal(hold(2000, { peloton: one }).state?.span?.team_id, "B", "den sidste hjaelper holder aldrig afstanden");
+  const climber = { ...ENTRANTS, A4: entrant("A4", "A", "helper", 75) };
+  assert.deepEqual(workers(hold(2000, { entrants: climber })), ["A2", "A3"], "den bedste klatrer bliver");
+  assert.deepEqual(workers(hold(2000, { entrants: climber, fresh: { A2: 0.8, A3: 0.9 } })), ["A2", "A3"], "ogsaa naar de andre bliver traette");
+  const worn = hold(2000, { fresh: { A3: T.minFreshness - 0.01, A4: T.minFreshness - 0.01 } });
+  assert.equal(worn.state?.span?.team_id, "B", "er de andre brugt op, overtager han ikke arbejdet");
+});
+
+test("#6912 hold: en rytter der er sat til at spare sig, arbejder aldrig (ejer 21/12), men taeller som den der bliver", () => {
+  const saving = (...ids: string[]) => ({ workOf: (id: string) => (ids.includes(id) ? 0.5 : 1) });
+  assert.deepEqual(workers(hold(2000, saving("A2", "A3"))), ["A4"]);
+  assert.deepEqual(workers(hold(2000, saving("A2"))), ["A3", "A4"]);
+  assert.equal(hold(2000, saving("A2", "A3", "A4")).state?.span?.team_id, "B", "alle sparer sig: holdet er fritaget");
 });
 
 test("#6912 hold: kan holdet ikke mere, afloeses det, og et brugt hold udpeges aldrig igen", () => {
@@ -126,13 +158,12 @@ test("#6912 hold: kan holdet ikke mere, afloeses det, og et brugt hold udpeges a
   assert.deepEqual(paramsOf(events).filter((p) => p.reason === "relief" && p.phase === "start").map((p) => p.relieved_team_id), ["A", "B"]);
 });
 
-test("#6912 hold: kan ingen, stoppes kun vaeksten, og ingen betaler", () => {
-  const none = { letGoTeamIds: new Set(["A", "B", "C"]) };
-  const r = hold(1500, { ...none, grownSeconds: 200 });
-  assert.equal(r.state?.span?.team_id, null);
+test("#6912 hold: kan ingen, koerer udbruddet videre: uden arbejde stopper intet det, og ingen betaler", () => {
+  const r = hold(1500, { letGoTeamIds: new Set(["A", "B", "C"]), grownSeconds: 200 });
+  assert.equal(gapOf(r), 1500, "ingen usynlig mur");
   assert.equal(r.work, null);
-  assert.equal(gapOf(r), 1300);
-  assert.equal(gapOf(hold(1500, none)), 1500, "terraenets del bliver staaende");
+  assert.equal(r.state?.span?.team_id, null);
+  assert.deepEqual(paramsOf(r.events).map((p) => `${p.phase}:${p.reason}:${p.team_id}`), ["start:none_left:null"], "men det bliver meldt");
 });
 
 test("#6912 hold: slipper under slip-graensen, men foerst efter det mindste stykke", () => {
@@ -353,6 +384,17 @@ test("#6912 motoren: deterministisk, og slaaet fra (udeladt, false, aeldre revis
   }
   const off = holdStageInput6912({ seed: "s1", hold: false });
   assert.equal("breakaway_hold_6912" in off, false);
+});
+
+test("#6912 motoren: et mellembjerg er ikke en bjergetape, heller ikke naar motoren regner det som bjerg", () => {
+  const input = (hold: boolean, profile_type: string) => {
+    const base = holdStageInput6912({ seed: "s1", hold });
+    return { ...base, route: { ...base.route, profile_type, finale_type: "long_climb" } } as StageInput;
+  };
+  const run = (hold: boolean, profile: string) => JSON.stringify(simulateStageV4(input(hold, profile)));
+  assert.equal(stageInputForRulesRevision(input(true, "medium_mountain")).route.profile_type, "mountain", "ellers proever testen intet");
+  assert.notEqual(run(true, "mountain"), run(false, "mountain"), "paa bjerg flytter reglerne den samme etape");
+  assert.equal(run(true, "medium_mountain"), run(false, "medium_mountain"));
 });
 
 test("#6912 motoren: haendelsen baerer hvem, hvorfor, hvor og afstanden, og aldrig motorens tal", () => {
