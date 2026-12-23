@@ -106,7 +106,7 @@ type MatrixSnapshot =
       readOnly: boolean;
       races: Array<RouteGridRace & TimelineRace>;
       riders: RouteGridRider[];
-      savedRaceIds: string[];
+      pickedByRace: Record<string, number>;
       dayDates: Array<{ gameDay: number; date: string }>;
     };
 
