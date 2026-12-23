@@ -47,9 +47,10 @@ export function changeHasStarted(status: SeasonChangeStatus, nowMs: number): boo
 }
 
 /** Hvornår en side, der står åben, skal spørge igen: når skiftet begynder, og så hvert andet minut, til serveren
- * melder det færdigt. Ellers ville "i gang" blive stående. */
+ * melder det færdigt. Ellers ville "i gang" blive stående. Højst et døgn: går uret forkert, må tallet ikke løbe over
+ * browserens grænse for en timer, for så spørger den uafbrudt. */
 export function nextStatusCheck(status: SeasonChangeStatus | null | undefined, nowMs: number): number | false {
-  return status ? Math.max(Date.parse(status.changeAt) - nowMs, RUNNING_CHECK_MS) : false;
+  return status ? Math.min(Math.max(Date.parse(status.changeAt) - nowMs, RUNNING_CHECK_MS), DAY_MS) : false;
 }
 
 /** Fristen nævner dagen, indtil den er i dag; ellers læses "kl. 17:00" som i dag. */

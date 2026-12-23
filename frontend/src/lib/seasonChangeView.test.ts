@@ -148,4 +148,5 @@ test("#9785 en åben side spørger igen, når skiftet begynder, og hvert andet m
   assert.equal(nextStatusCheck(status, at("2026-12-26T15:59:59Z")), 120_000);
   assert.equal(nextStatusCheck(status, at("2026-12-26T16:20:00Z")), 120_000);
   assert.equal(nextStatusCheck(null, at("2026-12-26T16:20:00Z")), false, "er der intet skifte, spørges der ikke");
+  assert.equal(nextStatusCheck(status, at("2025-12-26T16:00:00Z")), 24 * 60 * 60_000, "et ur, der går et år bagud, må ikke løbe over browserens grænse og spørge hele tiden");
 });
