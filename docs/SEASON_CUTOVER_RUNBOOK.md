@@ -831,6 +831,37 @@ Kontakten `gradual_aging_8531` er slukket som udgangspunkt. Slukket falder hele 
 2. **Claude** følger alarmerne under skiftet og finder årsagen, hvis den samme fejl kommer to gange i træk. Der ændres ikke data i hånden, og deploy venter, til skiftet er færdigt: et deploy genstarter serveren og koster op til 30 minutter.
 3. **Ejeren** skal kun ind over, hvis samme fejl bliver ved, eller hvis sæson 7 ikke er åben kl. 18. Så vælger ejeren mellem en rettelse nu og at slukke for skiftet, mens fejlen bliver fundet. Slukkes det undervejs, bliver sæson 6 stående som den aktive sæson, men op- og nedrykning kan allerede være lavet.
 
+## S6 → S7 (26/12 2026): kopi før skiftet og optælling efter (#9302)
+
+Stopper skiftet midt i aldringen og bliver genoptaget, kan pensionsbeskeder og punkter på udviklingskurven mangle. Rettelsen bygges for sig. Optællingen her er sikkerhed oveni: den viser, om alle fik det, de skulle. Begge trin læser kun, og filerne ligger privat i `balance-internals/9302`, aldrig på GitHub.
+
+**Reglen mellem et stop og genoptagelsen: skift ingen kontakter, og læg ingen ny serverkode ud.** De ryttere, der allerede er ældet, bliver ikke ældet igen. Ændres en kontakt eller koden imellem, får resten en anden regel end de første. Den eneste undtagelse er ejerens eget valg i punkt 3 ovenfor.
+
+| Hvornår | Hvem | Hvad |
+|---|---|---|
+| Lørdag kl. 16.50 | Claude | Tag kopien (kommando 1). Skriv filnavnet ned. Scriptet nægter, hvis skiftet er begyndt. |
+| Når sæson 7 er åben | Claude | Tæl (kommando 2) med det samme. En spiller kan selv slette en besked, så en sen optælling kan vise en mangel, der ikke er en fejl. |
+| Når alle etapeløb fra før skiftet er slut | Claude | Tæl igen, hvis første optælling viste ryttere, der venter på et etapeløb. De får først beskeden der. |
+| Hvis noget mangler | Ejeren | Ser listen og siger ja eller nej. **Intet sendes eller rettes før det.** |
+
+```powershell
+infisical run --env=prod --silent -- node backend/scripts/countAfterSeasonSwitch.mjs --before --season=7
+```
+
+```powershell
+infisical run --env=prod --silent -- node backend/scripts/countAfterSeasonSwitch.mjs --after --copy=<filnavn fra kommando 1>
+```
+
+**Forventet: 0 i alle fire linjer:** mangler besked, dobbelte beskeder, mangler punkt på kurven og aldrig ældet. Skærmen viser kun antal. Listen med hold og ryttere ligger i filen.
+
+| Afslutning | Betyder |
+|---|---|
+| 0 | Intet mangler. |
+| 1 | Noget mangler. Vis ejeren listen. |
+| 2 | Kan ikke afgøres endnu: sæsonen er ikke åben, en rytter venter på et etapeløb, eller læsningen fejlede. |
+
+Ryttere uden en manager får ingen pensionsbesked, og det samme gælder en rytter, hvis kontrakt udløb i samme skifte. De tæller ikke som mangler.
+
 ## Reference
 
 ### Løbsdags-dry-run (#5904)
