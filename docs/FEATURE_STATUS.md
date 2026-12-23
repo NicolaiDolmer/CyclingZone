@@ -35,6 +35,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |A won auction always goes through (`auction-no-fall`)|building|-|[doc](superpowers/specs/2026-12-20-9390-auktion-kan-ikke-falde-design.md)|#9390|2026-12-20|Nøgle auction_no_fall_9390 uden række (off). Før tænding: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607).|
+|Auctions across season change (`auctions-across-season-change`)|building|`auctions_cross_season_8875`|[doc](TRANSFER_MARKET_RULES.md)|#8875|2026-12-22|Slukket.|
 |AI and unsolicited bids (`ai-unsolicited-bids`)|idea|-|[doc](TRANSFER_MARKET_RULES.md)|#1310|2026-09-06|Findes ikke i kode.|
 
 ## squad

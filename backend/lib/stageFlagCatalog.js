@@ -46,6 +46,9 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "board_profile_abilities_9545", area: "board", label: "Bestyrelse — holdprofil fra evnerne" },
   // #7250: indbakke-påmindelsen 7 dage og 48 timer før sæsonskiftet. Seedet off; kun "on" tænder (cron uden viewer). Ejer-only flip.
   { key: "season_transition_reminder_enabled", area: "economy", label: "Påmindelse før sæsonskiftet (7 dage / 48 timer)" },
+  // #8875: auktioner hen over sæsonskiftet, pause mens sæsonen gøres klar, intet nødlån ved skiftet. Kun "on" tænder
+  // ("beta" = slukket). Databasen afviser den sammen med auction_no_fall_9390. Ejer-only flip, før skiftet starter.
+  { key: "auctions_cross_season_8875", area: "market", label: "Auktioner hen over sæsonskiftet" },
   { key: "daily_training_enabled", area: "training", label: "Daglig træning" },
   // #7801: træthed lige nu på fladerne, i træningens regler og i assistentens udtagelse. Ikke seedet = off;
   // kun "on" tænder, "beta" læses som off (riderFatigueNowFlag.js). Ejer-only flip.
@@ -469,6 +472,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "season_transition_reminder_enabled",
   // #9248: Hjaelp skifter "Traen nu"-teksten paa denne kontakt (binaert som databasen: "beta" = slukket).
   "training_race_slot_guard_9248",
+  // #8875: Hjaelp, Regler og Finansers rundvisning skifter tekst paa denne kontakt (binaert som databasen: "beta" = slukket).
+  "auctions_cross_season_8875",
 ]);
 
 // #3564: spiller-synlige flag som serveren selv laeser binaert (kun "on" taender,
@@ -481,4 +486,4 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
 //  - training_midnight_settlement: dagens dato afregnes kl. 24 (training_midnight_from naaet).
 export const PLAYER_DERIVED_FLAG_KEYS = Object.freeze(["training_midnight_settlement"]);
 
-export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248"]);
+export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248", "auctions_cross_season_8875"]);
