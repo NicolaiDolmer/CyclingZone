@@ -22,6 +22,9 @@ export const NATION_VAR = "--table-nation";
 /** Ændringens afstand til venstre kant (placeringen). */
 export const RANK_VAR = "--table-rank";
 
+/** En kolonne, der altid kan ses: dens afstand til hver side, når den bliver stående. */
+export const keepVar = (key: string, side: "left" | "right"): string => `--table-keep-${side}-${key}`;
+
 /** Fordeler pladsen fra den kolonne, der ellers ville blive skåret over, på kolonnerne før den. */
 function airFor(heads: HTMLElement[], widths: Map<string, number>, room: number): Map<string, number> {
   const air = new Map<string, number>();
@@ -30,10 +33,15 @@ function airFor(heads: HTMLElement[], widths: Map<string, number>, room: number)
   if (keys.reduce((total, _, i) => total + width(i), 0) <= room + 0.5) return air;
   const last = heads.length - 1;
   const fixedEnd = heads[last].dataset.colPin === "end";
-  const edge = room - (fixedEnd ? width(last) : 0);
+  // Kolonner, der altid kan ses, står i højre side, indtil deres egen plads er rullet frem.
+  let edge = room - (fixedEnd ? width(last) : 0) - heads.reduce((total, th, i) => total + (th.dataset.colKeep != null ? width(i) : 0), 0);
   let left = 0;
   let cut = 0;
-  while (cut < heads.length && left + width(cut) <= edge + 0.5) left += width(cut++);
+  for (; cut < heads.length; cut += 1) {
+    if (heads[cut].dataset.colKeep != null) edge += width(cut);
+    if (left + width(cut) > edge + 0.5) break;
+    left += width(cut);
+  }
   // De faste kolonner forrest beholder deres bredde, så navnet ikke flytter sig.
   const loose = keys.filter((_, i) => i < cut && !heads[i].dataset.colSlot?.match(/^(rank|rank_change|nation|name)$/));
   const spare = Math.floor(edge - left);
@@ -108,5 +116,19 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     for (const [name, px] of [[RANK_VAR, rank], [NATION_VAR, nation], [LEAD_VAR, nation + widthOf("nation")]] as const) {
       if (table.style.getPropertyValue(name) !== `${px}px`) table.style.setProperty(name, `${px}px`);
     }
+    // Kolonner, der altid kan ses, står ved siden af det faste navn eller den faste kolonne til højre.
+    const full = (th: HTMLElement) => (widths.get(keyOf(th)) ?? 0) + (held.current.air.get(keyOf(th)) ?? 0);
+    const place = (list: HTMLElement[], side: "left" | "right", from: number) => {
+      let px = from;
+      for (const th of list) {
+        if (th.dataset.colKeep == null) continue;
+        const name = keepVar(keyOf(th), side);
+        if (table.style.getPropertyValue(name) !== `${px}px`) table.style.setProperty(name, `${px}px`);
+        px += full(th);
+      }
+    };
+    place(heads, "left", nation + widthOf("nation") + widthOf("name"));
+    place([...heads].reverse(), "right", heads.at(-1)?.dataset.colPin === "end" ? full(heads[heads.length - 1]) : 0);
+    table.toggleAttribute("data-table-scrolls", enabled && held.current.total > room + 0.5);
   });
 }

@@ -983,8 +983,11 @@ export default function StandingsPage() {
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-4">
-                <span className="inline-flex items-center gap-1.5 text-cz-accent-t">
-                  <span className="h-2 w-2 rounded-sm bg-cz-accent" /> {t("legendStrong", { n: STRONG_THRESHOLD })}
+                {/* #9329: forklaringen viser tallet, som det står i tabellen: fed tekst, ikke guld. */}
+                <span className={`inline-flex items-center gap-1.5 ${standardRows ? "" : "text-cz-accent-t"}`}>
+                  {standardRows
+                    ? <span className={`font-data ${strongClass}`} aria-hidden="true">{STRONG_THRESHOLD}</span>
+                    : <span className="h-2 w-2 rounded-sm bg-cz-accent" />} {t("legendStrong", { n: STRONG_THRESHOLD })}
                 </span>
                 <span className="ms-auto">{t("strengthHint")}</span>
               </div>

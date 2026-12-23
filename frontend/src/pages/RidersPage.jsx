@@ -188,6 +188,7 @@ function AbilityLegend({ t, tRider }) {
 // #9329: den færdige tabel giver selv listen (`sortable`): alle viste kolonner med hele deres navn.
 function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, potentialSortOn, potentialLabel, sortable = null }) {
   const typeColumnLabel = useTypeColumnLabel(); // #6853: samme naturlige rolle-label som desktop
+  const { t: tTypes } = useTranslation("riderTypes");
   // Samme nøgler + rækkefølge som desktop-kolonnerne (RidersPage's `columns`).
   // Labels genbruger table.*-nøglerne; stat-options bruger de internationale
   // korte evne-labels (oversættes ikke, jf. #487).
@@ -198,6 +199,8 @@ function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, p
     { key: "team_id", label: t("table.team") },
     { key: "is_u25", label: t("table.badges") },
     { key: "primary_type", label: typeColumnLabel },
+    // Valgt på computeren og gemt: så har den også et navn her.
+    ...(sort === "best_role" ? [{ key: "best_role", label: tTypes("bestRole.label") }] : []),
     { key: "value", label: t("table.value") },
     ...(potentialSortOn ? [{ key: "potential", label: potentialLabel }] : []),
     { key: "salary", label: t("table.salary") },
@@ -694,7 +697,7 @@ export default function RidersPage() {
       sortKey: "best_role",
       render: (r) => {
         const { role } = riderBestRole(r);
-        return role ? <span className="text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+        return role ? <span className="text-cz-2" title={tTypes("bestRole.title", { role: tTypes(`types.${role}`) })}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
       },
     }] : []),
     // #5292: keep value and the shared scout action beside rating, before
@@ -735,7 +738,6 @@ export default function RidersPage() {
           pendingTeam={r.pending_team}
           pendingTitle={r.pending_team ? t("table.pendingTransfer", { team: r.pending_team.name }) : ""}
           stopPropagation
-          {...(standardOn ? { freeClassName: "text-cz-2 text-xs" } : null)}
         />
       ),
     },

@@ -409,7 +409,7 @@ export default function WatchlistPage() {
       ...sheet.best_role, header: tTypes("bestRole.label"), sortKey: "_bestRoleRank",
       render: (entry) => {
         const word = bestRoleWord(entry.rider);
-        return word ? <span className="whitespace-nowrap text-cz-2">{word}</span> : <span className="text-cz-3">—</span>;
+        return word ? <span className="whitespace-nowrap text-cz-2" title={tTypes("bestRole.title", { role: word })}>{word}</span> : <span className="text-cz-3">—</span>;
       },
     }] : []),
     {

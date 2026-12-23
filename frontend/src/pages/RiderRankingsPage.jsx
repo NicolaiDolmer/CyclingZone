@@ -129,13 +129,6 @@ function rankingCountry(rider) {
   return getCountryCode3(rider.nationality_code) ? <RankingCountryFlag code={rider.nationality_code} /> : null;
 }
 
-// #9329 (kontrol af PR #9444): i tabelstandarden er flaget uden knap. Tabellens
-// pil op og ned fokuserer cellens første knap eller link, og det skal være
-// rytteren, ikke flaget. Landets navn står stadig som billedtekst og titel.
-function standardCountry(rider) {
-  return getCountryCode3(rider.nationality_code) ? <Flag code={rider.nationality_code} title={undefined} /> : null;
-}
-
 export default function RiderRankingsPage() {
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
@@ -353,7 +346,7 @@ export default function RiderRankingsPage() {
       sortKey: "nationality_code",
       fold: !standard,
       foldValue: rankingCountry,
-      render: standard ? standardCountry : rankingCountry,
+      render: rankingCountry,
     },
     {
       key: "badges",
@@ -559,7 +552,6 @@ export default function RiderRankingsPage() {
         <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={t("rankings.noActiveSeason")} />
       ) : (
         <EngineDataTable
-          key={standard ? view : undefined}
           /* Telefonen bruger fortsat DataTable og den eksisterende D-047-nøgle. */
           engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
           standardProps={{

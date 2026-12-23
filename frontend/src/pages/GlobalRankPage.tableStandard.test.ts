@@ -85,7 +85,7 @@ test("rækkerne tegnes først, når motoren er valgt", () => {
 
 test("navnecellens klasser står ordret, så Tailwind finder dem", () => {
   assert.match(code, /const NAME_CELL = "flex flex-wrap items-center gap-2";/, "navnecellen med slukket kontakt og på telefon er som før");
-  assert.match(code, /const NAME_CELL_STANDARD = "flex h-\[18px\] items-center gap-2 whitespace-nowrap";/);
+  assert.match(code, /const NAME_CELL_STANDARD = "flex items-center gap-2 whitespace-nowrap leading-tight";/);
 });
 
 test("division og søgning ligger i tabellens ramme med tændt kontakt på computer (#9447)", () => {
@@ -97,12 +97,8 @@ test("division og søgning ligger i tabellens ramme med tændt kontakt på compu
   assert.match(code, /testId: "global-rank-search"/);
 });
 
-test("valg A (#9447): holdnavnet afkortes kun i standardrækken, med hele navnet i title", () => {
-  assert.ok(code.includes('const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-none";'));
-  assert.ok(code.includes("<span title={row.name} className={NAME_TRUNCATE}>"));
-  assert.match(
-    code,
-    /\{standardRows \? \(\s*(?:\/\/[^\n]*\n\s*)*<span title=\{row\.name\} className=\{NAME_TRUNCATE\}>/,
-    "afkortningen gælder kun med tændt kontakt på computer",
-  );
+test("holdnavnet skæres aldrig af: hele navnet på højst to linjer i standardrækken (ejer 23/12)", () => {
+  assert.doesNotMatch(code, /NAME_TRUNCATE/);
+  assert.match(code, /className="font-medium text-cz-1"><TwoLines text=\{row\.name\} \/><\/TeamLink>/);
+  assert.match(code, /const FRAME_MIN = 400;/, "1024 px med sidepanelet er stadig computerens tabel");
 });

@@ -32,8 +32,11 @@ export const ROW_PX = 33;
 export const TOUCH_ROW_PX = 45;
 /** Telefonens rækker (navn + tre kolonner), stregen med (ejer 17/12). */
 export const PHONE_ROW_PX = 44;
-/** Over så mange rækker tegnes kun de synlige. */
-export const VIRTUAL_ROWS_OVER = 100;
+/**
+ * Over så mange rækker tegnes kun de synlige. Så højt, at markedets opslag alle er på siden og kan
+ * findes med browserens egen søgning som i den gamle tabel; Rytterranglisten har flere tusinde.
+ */
+export const VIRTUAL_ROWS_OVER = 400;
 
 export interface StandardColumnShape {
   key: string;

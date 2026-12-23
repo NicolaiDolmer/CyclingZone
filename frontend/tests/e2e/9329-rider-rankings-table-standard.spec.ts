@@ -31,6 +31,8 @@ async function openRankings(
 ) {
   await stabilizePage(page);
   await installNetworkMocks(page);
+  // Små labels som i drift; versaler er bredere.
+  await page.addInitScript(() => localStorage.setItem("cz_sentence_case_8725", "1"));
   // Kontoens visningsvalg (GET/PUT /api/me/ui-prefs). Kaldene logges, så testene kan se,
   // hvad siden gemmer på kontoen, og at den slukkede side ikke spørger.
   const serverPrefs: Record<string, unknown> = { ...(accountPrefs ?? {}) };
@@ -49,7 +51,7 @@ async function openRankings(
   await page.route("**/api/feature-flags**", (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    return json(route, { flags: { tanstack_table_9074: shared, table_rider_rankings_9329: typeof engine === "function" ? engine() : engine } });
+    return json(route, { flags: { sentence_case_8725: true, tanstack_table_9074: shared, table_rider_rankings_9329: typeof engine === "function" ? engine() : engine } });
   });
   await page.route("**/api/rankings/riders?**", (route) => {
     const request = route.request();
@@ -81,6 +83,8 @@ async function openRankings(
 async function reloadWithEngine(page: Page) {
   await page.reload();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("cz-table-standard:rider_rankings"))).toBe("1");
+  // Kommer svaret, efter at rækkerne er vist, bliver den gamle tabel stående til næste besøg.
+  await page.reload();
 }
 
 async function checkWidths(table: Locator) {

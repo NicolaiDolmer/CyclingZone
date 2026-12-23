@@ -1839,8 +1839,8 @@ export default function TransfersPage() {
           );
         }
         return (
-          // #9329: 26 px kontrol med tabelstandarden (30 px uden).
-          <span className={standardDesktop ? "contents [&_button]:py-1" : "contents"}>
+          // #9329: 26 px kontrol, hvor tabelstandarden bruger den lille tekst (ellers 30 px).
+          <span className={standardDesktop ? "contents in-data-[table-text=small]:[&_button]:py-1" : "contents"}>
             <Button
               variant="secondary"
               size="sm"
@@ -2198,6 +2198,7 @@ export default function TransfersPage() {
                   // rammen fyldt ved 1440 px: pilene må ikke skubbe de sidste evner ud.
                   shrink: true,
                   tightHeads: autoAccept,
+                  fitText: true,
                   columns: standardDesktop ? standardMarketColumns(marketColumns) : marketColumns,
                   legacyColumns: legacyMarketHidden,
                   columnGroups: MARKET_COLUMN_GROUPS.map((key) => ({ key, label: t(`marketColumns.groups.${key}`) })),
@@ -2206,16 +2207,17 @@ export default function TransfersPage() {
                     // Tællelinjen med Markér alle skal kunne nås uden at rulle til sidste opslag.
                     "[&>div:has(>[data-market-count])]:sticky [&>div:has(>[data-market-count])]:bottom-0",
                     "[&>div:has(>[data-market-count])]:z-table-head [&_[data-table-frame]]:[--cz-mobile-nav-offset:2rem]",
-                    "[&_th]:tracking-tight [&_td]:text-xs [&_:is(td,th)]:px-1",
+                    // Den lille tekst og de smalle felter kun, når kolonnerne ellers ikke kan være der (ejer 23/12).
+                    "data-[table-text=small]:[&_th]:tracking-tight data-[table-text=small]:[&_td]:text-xs data-[table-text=small]:[&_:is(td,th)]:px-1",
                     // Evnernes navne må ikke røre hinanden, og matrixen skal stå fri af naboerne (ejer 23/12).
                     // Med auto-pris har alle overskrifter evnernes størrelse, så sorteringspilen kan stå ved ordet.
-                    autoAccept ? "[&_th]:text-3xs" : "[&_th.text-center]:text-3xs",
+                    autoAccept ? "data-[table-text=small]:[&_th]:text-3xs" : "data-[table-text=small]:[&_th.text-center]:text-3xs",
                     // Med auto-pris er rammen fyldt ved 1440 px, så dér 3 px mellem evnerne, ellers 4.
-                    autoAccept ? "[&_:is(td,th).text-center]:px-[1.5px]" : "[&_:is(td,th).text-center]:px-0.5",
+                    autoAccept ? "data-[table-text=small]:[&_:is(td,th).text-center]:px-[1.5px]" : "data-[table-text=small]:[&_:is(td,th).text-center]:px-0.5",
                     "[&_:not(.text-center)+.text-center]:pl-1 [&_.text-center+:not(.text-center)]:pl-1.5",
-                    "[&_[data-ability-value]]:min-w-5 [&_[data-ability-value]]:px-0.5",
-                    "[&_td]:font-data [&_td_button]:px-1 [&_td_button]:gap-0.5 [&_[data-potential-value]]:mx-0",
-                    !autoAccept && "[&_td[data-cell=name]]:text-sm",
+                    "data-[table-text=small]:[&_[data-ability-value]]:min-w-5 data-[table-text=small]:[&_[data-ability-value]]:px-0.5",
+                    "data-[table-text=small]:[&_td]:font-data data-[table-text=small]:[&_td_button]:px-1 data-[table-text=small]:[&_td_button]:gap-0.5 data-[table-text=small]:[&_[data-potential-value]]:mx-0",
+                    !autoAccept && "data-[table-text=small]:[&_td[data-cell=name]]:text-sm",
                   ].filter(Boolean).join(" "),
                 }}
                 // Ejer 4/12 (afv-01): lave rækker, som før.

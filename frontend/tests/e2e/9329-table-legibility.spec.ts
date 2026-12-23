@@ -20,6 +20,19 @@ test.describe("Brede tabeller kan læses (#9329)", () => {
       });
     }
 
+    if (["auctions", "transfers"].includes(name)) {
+      test(`${name}: den lille tekst bruges kun, hvor pladsen kræver det (ejer 23/12)`, async ({ page }) => {
+        const small = page.locator("[data-table-text='small']");
+        await page.setViewportSize({ width: 1920, height: 900 });
+        await openTable(page, name, true);
+        await expect(small).toHaveCount(0);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect(small).toHaveCount(1);
+        await page.setViewportSize({ width: 1920, height: 900 });
+        await expect(small).toHaveCount(0);
+      });
+    }
+
     test(`${name}, 1440 px: også på engelsk, spansk, fransk og hollandsk`, async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: 1440, height: 900 });

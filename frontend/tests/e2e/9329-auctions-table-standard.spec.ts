@@ -249,6 +249,46 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect.poll(sideways).toBeLessThanOrEqual(0);
 });
 
+test("pris, status og tid tilbage kan altid ses ved Byd, uanset bredde, rul og Live bud (ejer 23/12)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
+  test.setTimeout(90_000);
+  await mockFlag(page, true);
+  await mockUiPrefs(page);
+  await mockManyAuctions(page, 16, true);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  const feed = page.getByTestId("auctions-sidebar-feed");
+  const covered = () => visibleTable(page).evaluate((table: HTMLTableElement) => {
+    const frame = table.parentElement!.getBoundingClientRect();
+    const row = table.tBodies[0].rows[1];
+    return [...table.tHead!.rows[0].cells].flatMap((head, i) => {
+      const key = head.dataset.colKey!;
+      if (!["highestBid", "bidStatus", "timeLeft"].includes(key)) return [];
+      return [head, row.cells[i]].flatMap((cell) => {
+        const box = cell.getBoundingClientRect();
+        const y = box.top + box.height / 2;
+        const open = [box.left + 3, box.left + box.width / 2, box.right - 3].every((x) =>
+          x > frame.left && x < frame.right && cell.contains(document.elementFromPoint(x, y)));
+        return open ? [] : [`${cell.tagName} ${key}`];
+      });
+    });
+  });
+  for (const open of [false, true]) {
+    if (((await feed.count()) > 0) !== open) await page.getByRole("button", { name: "Live bud" }).click();
+    await expect(feed).toHaveCount(open ? 1 : 0);
+    for (const width of [1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const share of [0, 0.5, 1]) {
+        await visibleTable(page).evaluate((table, part) => {
+          const box = table.parentElement!;
+          box.scrollLeft = (box.scrollWidth - box.clientWidth) * part;
+        }, share);
+        await expect.poll(covered, `${width} px, Live bud ${open ? "åbent" : "lukket"}, rullet ${share}`).toEqual([]);
+      }
+    }
+  }
+});
+
 test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre, Byd fast til højre, skinnen nederst på skærmen", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
   await mockFlag(page, true);

@@ -53,6 +53,7 @@ import {
   sortChoices,
   type StandardSlot,
 } from "./standardColumns.ts";
+import TwoLines from "../TwoLines.tsx";
 import { HEAD_TEXT, headWrap, bodyCellClass, headCellClass, pinStyle, type Pin, type TableForm } from "./standardStyles.ts";
 import { SCROLL_BOX_QUERY, ariaRowCount, assertUniqueSortKeys, frameBoxed, sortingStateFor } from "./tanstackTableModel.ts";
 import { useColumnWidths } from "./useColumnWidths.ts";
@@ -81,6 +82,11 @@ export interface StandardColumn {
   tight?: boolean | "matrix";
   /** Står fast i højre kant på computer (rækkehandling, byd). */
   stickyEnd?: boolean;
+  /**
+   * Kan altid ses på computer: kolonnen står på sin plads og ruller med, indtil den når det faste
+   * navn eller den faste kolonne til højre, og bliver så stående dér (pris, status og tid på Auktioner).
+   */
+  keep?: boolean;
   /** Kan ikke skjules. Navnet er altid låst. */
   locked?: boolean;
   defaultHidden?: boolean;
@@ -107,6 +113,13 @@ export interface StandardDataTableProps {
    * til pilen ved siden af ordet. De andres svage pil (ved peg og fokus) står under ordet.
    */
   tightHeads?: boolean;
+  /**
+   * Tabellen har to tekststørrelser: den almindelige, og en mindre, der kun bruges, når kolonnerne
+   * ellers ikke kan være i rammen. Siden giver den lille form med `data-[table-text=small]:`.
+   */
+  fitText?: boolean;
+  /** Så smal må rammen være, før telefonens form bruges. Kun for en tabel med få kolonner. */
+  frameMin?: number;
   /** Tabellen fylder hele pladsen, også når kolonnerne er smallere (ranglisterne, ejer 23/12). */
   fill?: boolean;
   columns: StandardColumn[];
@@ -179,7 +192,7 @@ const BLEED = "max-sm:mx-[calc(-1*var(--page-gutter,1rem))] max-sm:w-[calc(100%+
  * computerens form, bruges den, også på en tablet. Bredden er med, så alt, der er målt i en
  * bredde, måles igen i en anden (en drejet telefon, et foldet panel).
  */
-function useFrame(ref: RefObject<HTMLElement | null>): { narrow: boolean; width: number } {
+function useFrame(ref: RefObject<HTMLElement | null>, min: number): { narrow: boolean; width: number } {
   const phoneScreen = useIsMobileViewport();
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -195,7 +208,7 @@ function useFrame(ref: RefObject<HTMLElement | null>): { narrow: boolean; width:
     observer.observe(el);
     return () => observer.disconnect();
   }, [ref]);
-  return { narrow: phoneScreen || (width > 0 && width < TABLE_FRAME_MIN), width };
+  return { narrow: phoneScreen || (width > 0 && width < min), width };
 }
 
 /** Skriften kan ændre bredderne, når den er hentet. */
@@ -257,6 +270,8 @@ export function StandardDataTable({
   shrink = false,
   fill = false,
   tightHeads = false,
+  fitText = false,
+  frameMin = TABLE_FRAME_MIN,
   columns: pageColumns,
   rows,
   rowKey,
@@ -279,7 +294,7 @@ export function StandardDataTable({
 }: StandardDataTableProps) {
   const { t, i18n } = useTranslation("common");
   const outerRef = useRef<HTMLDivElement | null>(null);
-  const { narrow, width: frameWidth } = useFrame(outerRef);
+  const { narrow, width: frameWidth } = useFrame(outerRef, frameMin);
   const touch = useMediaQuery("(pointer: coarse)");
   const [fullTable, setFullTable] = useState(false);
   const form: TableForm = !narrow ? "table" : fullTable ? "full" : "phone";
@@ -398,13 +413,25 @@ export function StandardDataTable({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const tableRef = useRef<HTMLTableElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const contentKey = `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}`;
+  const [smallFor, setSmallFor] = useState("");
+  const smallText = fitText && form === "table" && smallFor === contentKey;
   useColumnWidths(
     tableRef,
     form === "table",
     hasRows,
-    `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}|${tightHeads || touch ? sort : ""}`,
+    `${contentKey}|${smallText}|${tightHeads || touch ? sort : ""}`,
     { shrink: shrink || fill, virtual: virtualize && rows.length > VIRTUAL_ROWS_OVER, rows: rows.length },
   );
+
+  // Den lille tekst kun, hvor pladsen kræver det (ejer 23/12). Efter breddemålingen, og uden
+  // afhængigheder med vilje: enhver tegning kan have bragt bredere indhold.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const frame = tableRef.current?.parentElement;
+    if (!fitText || form !== "table" || smallText || !hasRows || !frame) return;
+    if (frame.scrollWidth > frame.clientWidth + 1) setSmallFor(contentKey);
+  });
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
   const [message, setMessage] = useState("");
@@ -436,11 +463,15 @@ export function StandardDataTable({
   const drag = useReorderDrag({
     axis: "x",
     scroller: scrollerRef,
-    slots: () =>
-      Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-movable]") ?? [], (th) => {
-        const box = th.getBoundingClientRect();
-        return { key: th.dataset.colKey ?? "", start: box.left, end: box.right };
-      }),
+    // Kolonnens plads i rækken, også når den står fast et andet sted (`keep`).
+    slots: () => {
+      let end = tableRef.current?.getBoundingClientRect().left ?? 0;
+      return Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-col-key]") ?? [], (th) => {
+        const start = end;
+        end += th.getBoundingClientRect().width;
+        return { key: th.dataset.colKey ?? "", start, end, movable: th.dataset.movable != null };
+      }).filter((slot) => slot.movable);
+    },
     onDrop: (key, before) => moveInHeader(key, moveBefore(order, key, before), false),
   });
 
@@ -448,12 +479,17 @@ export function StandardDataTable({
   const nameId = useId();
   const pinOf = (c: StandardColumn): Pin =>
     c.slot === "name" ? "name" : isLead(c) ? "lead" : c.stickyEnd ? "end" : null;
+  const keeps = (c: StandardColumn) => form === "table" && Boolean(c.keep) && !pinOf(c);
   // Telefonen: overskriften «Navn» dækker flag og navn og begynder, hvor flaget begynder.
   // #9329 (ejer 20/12): kan Nation sorteres, står dens egen trykflade over flagene som i den
   // gamle tabel, og «Navn» begynder over navnet.
   const nationSortable = typeof onSort === "function" && lead.some((c) => c.slot === "nation" && c.sortKey != null);
   const overFlag = form === "table" || nationSortable || !lead.some((c) => c.slot === "nation") ? "" : dense && form === "phone" ? "relative -left-[25px]" : "relative -left-[27px]";
-  const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), slot: c.slot, numeric: c.numeric, tight: c.tight, dense: form === "phone" && dense });
+  const keepEdge = (c: StandardColumn, step: -1 | 1) => {
+    const next = visibleCols[visibleCols.indexOf(c) + step];
+    return keeps(c) && !(next && keeps(next));
+  };
+  const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), keep: keeps(c) ? c.key : undefined, keepStart: keepEdge(c, -1), keepEnd: keepEdge(c, 1), slot: c.slot, numeric: c.numeric, tight: c.tight, dense: form === "phone" && dense });
 
   const arrowBelow = (c: StandardColumn, active: boolean) => c.tight === "matrix" || form === "phone" || (tightHeads && !active);
 
@@ -464,6 +500,8 @@ export function StandardDataTable({
         const active = sortable && sort === col.sortKey;
         const movable = form === "table" && !isFixed(col);
         const head = form === "phone" && col.phoneHeader ? col.phoneHeader : col.header;
+        // Tre ord eller flere ville ellers fylde tre linjer, når kolonnen er smal (ejer 23/12: højst to).
+        const longHead = form === "table" && typeof head === "string" && head.trim().split(/\s+/).length > 2;
         return (
           <th
             key={col.key}
@@ -471,6 +509,7 @@ export function StandardDataTable({
             data-col-key={col.key}
             data-col-slot={col.slot}
             data-col-pin={pinOf(col) ?? undefined}
+            data-col-keep={keeps(col) ? "" : undefined}
             data-movable={movable ? "" : undefined}
             aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}
             className={headCellClass({ ...shape(col), movable, dragging: drag.dragging === col.key, fixedHead })}
@@ -517,8 +556,8 @@ export function StandardDataTable({
                 aria-keyshortcuts={movable ? "Shift+ArrowLeft Shift+ArrowRight" : undefined}
                 className={`${SORT_BUTTON} ${col.slot === "name" ? overFlag : ""} ${movable ? "cursor-[inherit]!" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
               >
-                <span className={`${HEAD_TEXT} ${headWrap(typeof head === "string" ? head : col.sheetLabel)}`}>
-                  {head}
+                <span className={`${HEAD_TEXT} ${headWrap(typeof head === "string" ? head : col.sheetLabel)} ${longHead ? "max-w-none!" : ""}`}>
+                  {longHead ? <TwoLines text={head} /> : head}
                   {/* Pilen står ved siden af ordet og kan ikke brydes ned på sin egen linje. Under ordet
                       står den kun i de smalle evnekolonner (TASTE P22) og i telefonens tre kolonner. */}
                   {!arrowBelow(col, active) && <span aria-hidden="true">{"\u2060"}</span>}
@@ -716,7 +755,7 @@ export function StandardDataTable({
   const layoutKey = `${visibleKeys}|${modelRows.length}`;
   const pageHead = frameMode === "page";
   return (
-    <div ref={outerRef} className={`@container w-full ${BLEED} ${className}`} data-table-engine="standard" data-table-form={form}>
+    <div ref={outerRef} className={`@container w-full ${BLEED} ${className}`} data-table-engine="standard" data-table-form={form} data-table-text={smallText ? "small" : undefined}>
       <div className={`${WRAP} max-sm:rounded-none max-sm:border-x-0 ${form === "table" ? (fill ? "w-full" : "w-fit min-w-[min(100%,40rem)] max-w-full") : ""}`}>
         {/* Titellinjen må ikke gøre rammen bredere end tabellen (w-0 min-w-full). */}
         {bar && <div className="w-0 min-w-full">{bar}</div>}

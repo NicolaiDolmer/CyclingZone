@@ -290,7 +290,7 @@ export default function TeamProfilePage() {
     {
       key: "nation",
       slot: "nation",
-      header: standard ? <span className="sr-only">{t("profile.thNation")}</span> : t("profile.thNation"),
+      header: t("profile.thNation"),
       sortKey: "nationality_code",
       compact: true,
       tight: standard,
@@ -448,10 +448,10 @@ export default function TeamProfilePage() {
   // #5831: sekundær besked-knap; AI/bank har ingen manager, egen-hold skjules af knappen selv.
   const canMessageManager = Boolean(team.manager_name) && !team.is_ai && !team.is_bank;
 
-  // T3 wide på truppen alene. Hold hoved, faner og tabel på samme kanter.
-  const profileWidth = standard && activeTab === "squad"
-    ? "max-w-[1600px] px-4"
-    : "max-w-5xl px-4 md:px-8";
+  // T3 wide til truppens tabel. Hoved og faner har samme bredde på alle faner, så siden ikke
+  // springer, når man skifter. De andre faners indhold er lige så bredt som før (ejer 23/12).
+  const profileWidth = standard ? "max-w-[1600px] px-4" : "max-w-5xl px-4 md:px-8";
+  const tabWidth = standard && activeTab !== "squad" ? "max-w-[60rem]" : "";
 
   const TAB_LABELS = {
     squad: t("profile.tabSquad", { count: currentRiders.length }),
@@ -533,7 +533,7 @@ export default function TeamProfilePage() {
       </div>
 
       <div className={`${profileWidth} mx-auto pt-5 pb-24 md:pb-16`}>
-        <div className="flex flex-col gap-[14px]">
+        <div className={`flex flex-col gap-[14px] ${tabWidth}`.trim()}>
 
           {activeTab === "results" && (
             <TeamResultsTab teamId={id} isOwnTeam={isMyTeam} />

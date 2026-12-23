@@ -210,7 +210,8 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
             ? t("rider:scouting.scoutBusy", { minutes: nextFreeCountdown.minutes })
             : t("rider:scouting.scoutBusyNow"))
           : t("rider:scouting.noSlots"))
-        : t("rider:scouting.scoutTitle")}
+        // Vises kun luppen, siger forklaringen også, hvad knappen gør.
+        : `${compactRescout && level > 0 ? `${t("rider:scouting.rescout")}. ` : ""}${t("rider:scouting.scoutTitle")}`}
       className={`inline-flex items-center gap-1 text-2xs px-2 py-0.5 rounded-cz border border-cz-border text-cz-2 hover:bg-cz-subtle disabled:opacity-40 disabled:cursor-not-allowed transition-colors sm:whitespace-nowrap ${compactRescout && level > 0 ? "relative after:absolute after:inset-y-0 after:-inset-x-2 after:content-['']" : ""}`}
       {...(compactRescout && level > 0 && !busy ? { "aria-label": t("rider:scouting.rescout"), "data-compact": "" } : {})}
     >
