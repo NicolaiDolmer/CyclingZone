@@ -353,7 +353,7 @@ const SECTION_DEFS = [
       { id: "abilitiesExplained", kind: "rows" },
       { id: "riderType", kind: "text" },
       { id: "riderTypeXp", kind: "text" }, // #6110 XP (HELP_BLOCK_FLAGS.riders)
-      { id: "typeOverview", kind: "textRows" },
+      { id: "typeOverview", kind: "textRows", stackOnPhone: true }, // #8965
       { id: "development", kind: "text" },
       // #6499: den nye aldring er eneste regel (ugatet); AI/frie ryttere følger
       // stadig development_v2_aging_enabled (HELP_BLOCK_FLAGS.riders).
@@ -811,6 +811,8 @@ function buildSections(t, vars, flags) {
             return {
               title,
               text: t(`${blockBase}.text`, vars),
+              // #8965: long cells do not fit three columns on a phone, so each row stacks there.
+              stackOnPhone: block.stackOnPhone === true,
               rows: interpolateHelp(t(`${blockBase}.rows`, { returnObjects: true }), vars),
             };
           }
@@ -1123,8 +1125,8 @@ export default function HelpPage() {
                       )}
                       {block.rows && (
                         <div className="overflow-x-auto mt-2">
-                          <table data-sort-exempt="Statisk hjaelpe-reference (i18n rows)" className="w-full text-sm">
-                            <thead>
+                          <table data-sort-exempt="Statisk hjaelpe-reference (i18n rows)" className={`w-full text-sm ${block.stackOnPhone ? "max-sm:block" : ""}`}>
+                            <thead className={block.stackOnPhone ? "max-sm:hidden" : undefined}>
                               <tr className="border-b border-cz-border">
                                 {block.rows[0].map((h, j) => (
                                   <th
@@ -1136,11 +1138,24 @@ export default function HelpPage() {
                                 ))}
                               </tr>
                             </thead>
-                            <tbody>
+                            <tbody className={block.stackOnPhone ? "max-sm:block" : undefined}>
                               {block.rows.slice(1).map((row, j) => (
-                                <tr key={j} className="border-b border-cz-border last:border-0">
+                                <tr
+                                  key={j}
+                                  className={`border-b border-cz-border last:border-0 ${block.stackOnPhone ? "max-sm:block max-sm:py-3" : ""}`}
+                                >
                                   {row.map((cell, k) => (
-                                    <td key={k} className="px-3 py-2 text-cz-2">
+                                    <td
+                                      key={k}
+                                      className={`px-3 py-2 text-cz-2 ${
+                                        block.stackOnPhone
+                                          ? `max-sm:block max-sm:px-0 max-sm:py-0.5 ${k === 0 ? "max-sm:font-semibold max-sm:text-cz-1" : ""}`
+                                          : ""
+                                      }`}
+                                    >
+                                      {block.stackOnPhone && k > 0 && (
+                                        <span className="sm:hidden text-cz-3">{block.rows[0][k]}: </span>
+                                      )}
                                       {cell}
                                     </td>
                                   ))}

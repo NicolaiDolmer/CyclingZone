@@ -110,6 +110,13 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       single() { cardinality = "one"; return this; },
       update(values) { operation = "update"; payload = values; return this; },
       insert(values) { operation = "insert"; payload = values; return this; },
+      upsert(values, options) {
+        assert.equal(table, "notifications");
+        assert.deepEqual(options, { onConflict: "user_id,season_cutover_key", ignoreDuplicates: true });
+        operation = "upsert";
+        payload = values;
+        return this;
+      },
       async then(resolve, reject) {
         calls.push({ operation, table, columns, params: [...params] });
         try {
@@ -133,13 +140,16 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
           }
           let sql;
           switch (operation) {
+            case "upsert":
             case "insert": {
               const records = Array.isArray(payload) ? payload : [payload];
               const fields = Object.keys(records[0]);
               const values = records.map((row) => "(" + fields.map((key) =>
                 param(Array.isArray(row[key]) ? JSON.stringify(row[key]) : row[key] ?? null)).join(", ") + ")");
               sql = "INSERT INTO " + tableSql + " (" + fields.map(identifier).join(", ")
-                + ") VALUES " + values.join(", ") + (returning ? " RETURNING " + projection() : "");
+                + ") VALUES " + values.join(", ")
+                + (operation === "upsert" ? " ON CONFLICT (user_id, season_cutover_key) DO NOTHING" : "")
+                + (returning ? " RETURNING " + projection() : "");
               break;
             }
             case "update":

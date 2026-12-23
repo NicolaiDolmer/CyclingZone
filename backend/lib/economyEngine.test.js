@@ -4974,6 +4974,7 @@ test("#2301 · processTeamSeasonPayroll: nødlån-streak >= 2 fryser transfers v
         return {
           select() { return q; },
           insert(row) { notifications.push(row); return Promise.resolve({ data: row, error: null }); },
+          upsert(row) { notifications.push(row); return { select: () => Promise.resolve({ data: [{ id: "new" }], error: null }) }; }, // #9566
         };
       }
 
@@ -5423,6 +5424,7 @@ test("#2301 · processTeamSeasonPayroll kørt to gange giver præcis ét nødlå
         return {
           select() { return q; },
           insert(row) { notifications.push(row); return Promise.resolve({ data: row, error: null }); },
+          upsert(row) { notifications.push(row); return { select: () => Promise.resolve({ data: [{ id: "new" }], error: null }) }; }, // #9566
         };
       }
 
@@ -7030,6 +7032,7 @@ function createDebtClusterSupabase({ teamId, balance = 999_999, enforceIdempoten
         return {
           select() { return q; },
           insert(row) { notifications.push(row); return Promise.resolve({ data: row, error: null }); },
+          upsert(row) { notifications.push(row); return { select: () => Promise.resolve({ data: [{ id: "new" }], error: null }) }; }, // #9566
         };
       }
       if (table === "races") return noActiveStageRaces(racingRiderIds); // #9258
@@ -7939,6 +7942,7 @@ function createMultiTeamPayrollSupabase({ teams, failNotificationForUserIds = []
             notifications.push(row);
             return Promise.resolve({ data: row, error: null });
           },
+          upsert(row) { return { select: () => this.insert(row).then(({ data, error }) => ({ data: data && [{ id: "new" }], error })) }; }, // #9566
         };
       }
       throw new Error(`Unexpected table in multi-team payroll test: ${table}`);

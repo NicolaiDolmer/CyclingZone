@@ -1,4 +1,6 @@
 {
+  "version": "7.688",
+  "date": "2026-12-23",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Tryk Enter for at vælge et land",
         "body": "Når kun ét land passer til det, du skriver i landefilteret, vælger Enter det nu. Det samme gælder Udført på telefonen."
       },
-      "refs": [9447]
+      "refs": [
+        9447
+      ]
     }
   ]
 }
