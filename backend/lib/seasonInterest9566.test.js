@@ -373,6 +373,8 @@ test("#9670 covered purchases settle after uninterrupted and resumed payroll", a
           assert.deepEqual(await snapshot(db), reference);
         }
         if (emergencies === 2) {
+          // Without the key, only a rerun within 24 hours is caught (notificationService).
+          assert.equal(reference.messages.filter(m => m.season_cutover_key?.includes(":emergency-loan:")).length, 1);
           // Simulate a completed older season run without a key for this notice.
           await db.query("UPDATE notifications SET season_cutover_key=NULL WHERE season_cutover_key LIKE '%:emergency-loan:%'");
           const legacy = await snapshot(db);

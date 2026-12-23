@@ -683,10 +683,10 @@ async function announceAutoAcceptAuction({ supabase, logActivity, result, calcul
 /**
  * Registrerer de to ruter. Kaldes een gang fra api.js (minimal kobling).
  * deps: { supabase, requireAuth, marketWriteLimiter, assertMarketOpen,
- *         getAuctionConfig, getActiveSeasonNumber, logActivity, notifyBuilt }
+ *         assertAccountMayBuy, getAuctionConfig, getActiveSeasonNumber, logActivity, notifyBuilt }
  */
 export function registerAutoAcceptRoutes(router, deps) {
-  const { supabase, requireAuth, marketWriteLimiter, assertMarketOpen } = deps;
+  const { supabase, requireAuth, marketWriteLimiter, assertMarketOpen, assertAccountMayBuy } = deps;
   router.get("/market/auto-accept-config", autoAcceptRouteGate(supabase), requireAuth, async (req, res) => {
     if (!(await isAutoAcceptEnabled(supabase, { teamId: req.team?.id, userId: req.user?.id }))) return res.status(404).json(DISABLED);
     if (!(await isMarketTransportEnabled2176(supabase))) return res.status(404).json(DISABLED);
@@ -701,6 +701,7 @@ export function registerAutoAcceptRoutes(router, deps) {
   const setPrice = makeSetAutoAcceptPriceHandler(deps);
   router.post("/transfers/:id/auto-accept", autoAcceptRouteGate(supabase), requireAuth, marketWriteLimiter, async (req, res) => {
     if (!(await assertMarketOpen(req, res, "auction"))) return;
+    if (!assertAccountMayBuy(req, res)) return;
     return start(req, res);
   });
   router.put("/transfers/:id/auto-accept-price", autoAcceptRouteGate(supabase), requireAuth, marketWriteLimiter, async (req, res) => {

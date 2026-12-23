@@ -39,7 +39,7 @@ test("#9670: auto-accept checks available money with a pre-existing debt marker"
     assert.equal(path, "/transfers/:id/auto-accept");
     handle = handlers.at(-1);
   } }, {
-    supabase, now: () => now, assertMarketOpen: async () => true,
+    supabase, now: () => now, assertMarketOpen: async () => true, assertAccountMayBuy: () => true,
     getAuctionConfig: async () => DEFAULT_AUCTION_CONFIG, getActiveSeasonNumber: async () => 1,
     marketState: async () => ({ squad_limits: { max: 30 } }), atRiskRiders: async () => [],
     signingAllowed: async () => null, seasonBoundary: async () => null,

@@ -863,8 +863,9 @@ En tredje gate (auktions-adgang for nye konti, #3134) er fjernet i #7336; dens
 
 - **Dækkede køb (#9670).** Et hold kan byde, ændre sit autobud og købe en rytter,
   også ved gæld over loftet eller gentagne nødlån. Det gælder ligeledes ved en
-  eksisterende `transfer_frozen`-markering. Dækning efter reservationer, kontospærring
-  (`is_frozen`), markedspause og øvrige uafhængige krav gælder fortsat.
+  eksisterende `transfer_frozen`-markering. Dækning efter reservationer, markedspause og
+  øvrige uafhængige krav gælder fortsat. Er kontoen også spærret (`is_frozen`), kan holdet
+  stadig ikke købe. Ruterne til bud og tilbud tjekker ikke `is_frozen` alene.
   `transfer_frozen` begrænser stadig nye salgsopslag og lån. Ved nye bytteforslag
   er det kun den part, der selv tilbyder betaling for den anden rytter, der
   får åbnet for køb. Forslag uden egen betaling følger hidtidige regler.
