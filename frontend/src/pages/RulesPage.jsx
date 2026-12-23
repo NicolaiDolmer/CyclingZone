@@ -187,7 +187,7 @@ export default function RulesPage() {
           )}
 
           <div className="flex flex-col gap-[14px]">
-            {currentDef.blocks.filter((block) => block.crossSeason === undefined || block.crossSeason === crossSeason).map((block) => {
+            {currentDef.blocks.filter((block) => typeof block === "string" || !("crossSeason" in block) || block.crossSeason === crossSeason).map((block) => {
               const id = typeof block === "string" ? block : block.id;
               const kind = typeof block === "string" ? "text" : block.kind;
               const base = `sections.${currentDef.key}.blocks.${id}`;
