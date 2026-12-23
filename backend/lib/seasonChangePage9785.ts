@@ -204,13 +204,14 @@ async function firstStageAt(supabase: SupabaseClient, seasonId: string | null, s
 
 async function loadTimeline(supabase: SupabaseClient, { plannedAt, to, toId }: Change, isBetaTester: boolean): Promise<SeasonChangeTimeline> {
   const [trainNow, movementSkipped, form, fatigueReset, injury, wageMode, auctionsContinue, midnightFrom, senior, u23, junior] = await Promise.all([
-    readFlagStage(supabase, TRAIN_NOW_FLAG_KEY).then((stage: unknown) => evaluateFlagStage(stage, { isBetaTester })),
+    readFlagStage(supabase, TRAIN_NOW_FLAG_KEY).then((stage) => evaluateFlagStage(stage, { isBetaTester })),
     isSeasonEndDivisionMovementSkipped(supabase),
     readSeasonFormResetConfig(supabase, { strict: true }),
     isSeasonFatigueResetEnabled(supabase),
     readSeasonInjuryResetConfig(supabase, { strict: true }),
     readWageDeductionMode(supabase),
-    readFlagStage(supabase, AUCTIONS_CROSS_SEASON_FLAG).then((stage: unknown) => evaluateFlagStage(stage)),
+    // strict: en læsefejl må ikke blive til "slukket", for så ville siden love de gamle regler.
+    readFlagStage(supabase, AUCTIONS_CROSS_SEASON_FLAG, { strict: true }).then((stage) => evaluateFlagStage(stage)),
     readTrainingMidnightFrom(supabase),
     ...["senior", "u23", "junior"].map((squad) => firstStageAt(supabase, toId, squad, plannedAt)),
   ]);

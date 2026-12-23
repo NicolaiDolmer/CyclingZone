@@ -252,6 +252,20 @@ test("kontakterne læses, som skiftet læser dem", async () => {
   assert.equal((await timeline(beta())).train_now, false, "uden knappen Træn nu er der ingen linje om den");
 });
 
+test("kan auktionernes kontakt ikke læses, fejler siden i stedet for at gætte på de gamle regler", async () => {
+  type Query = { eq: (column: string, value: unknown) => unknown };
+  const db = createFakeSupabase(world()) as unknown as { from: (table: string) => { select: (columns: string) => Query } };
+  const failing = { maybeSingle: async () => ({ data: null, error: { message: "nede" } }) };
+  const from = (table: string) => ({
+    select: (columns: string) => {
+      const query = db.from(table).select(columns), eq = query.eq.bind(query);
+      query.eq = (column, value) => (value === "auctions_cross_season_8875" ? failing : eq(column, value));
+      return query;
+    },
+  });
+  await assert.rejects(load({ from }), /auctions_cross_season_8875/);
+});
+
 test("en plads i en nedlagt gruppe er ingen plads", async () => {
   const page = await load(createFakeSupabase(world({ league_divisions: [{ id: 1, squad: "junior", pool_index: 0, retired_at: "2026-12-01T10:00:00Z" }] })));
   assert.deepEqual(page.visible && page.todo?.map((row) => row.key), ["contracts", "wages"]);
