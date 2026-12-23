@@ -42,7 +42,7 @@ function harness({ statuses, presses, failStatusAfter = Infinity }: { statuses: 
     setTimeout: () => 0, clearTimeout: () => {},
   });
   const api = hook({ now });
-  return { api, sent, status: () => states[0] as state.TrainNowStatus };
+  return { api, sent, status: () => states[0] as state.TrainNowStatus, error: () => states[2] };
 }
 
 const base = { enabled: true, available: true, todayRaces: [], instant: false };
@@ -211,6 +211,18 @@ useTrainNow`, {
   authed = true;
   await api.press();
   assert.deepEqual(plain(sent), [[]]);
+});
+
+test('#9704 the season cutover begins after the page was opened: the press shows the state, not an error', async () => {
+  const opening = { enabled: true, available: false, reason: 'season_opening', openingSeason: 7, todayRaces: [], instant: false };
+  const h = harness({
+    statuses: [{ ...base, shortRaces: [], cannotStartRaceIds: [] }, opening],
+    presses: [{ ok: false, status: 409, data: { error: 'season_opening', openingSeason: 7 } }],
+  });
+  await h.api.reload();
+  assert.deepEqual(plain(await h.api.press()), { ok: false, error: 'season_opening' });
+  assert.deepEqual([h.status().reason, h.status().openingSeason], ['season_opening', 7]);
+  assert.equal(h.error(), null);
 });
 
 test('#8936 Codex: a race the fresh check no longer calls unstartable is asked about, not carried into the retry', async () => {

@@ -4,7 +4,7 @@ import {
   TRAINING_FOCUS_ABILITIES, TRAINING_FOCUS_KEYS, TRAINING_INTENSITIES,
   isValidFocus, isValidIntensity, injuryDaysLeft,
   isRiderInjured, flattenCondition, CONDITION_SELECT,
-  injuryTimeLeft, injuryBadgeMessage,
+  injuryTimeLeft, injuredSlotsToday, injuryBadgeMessage,
 } from "./training.js";
 
 test("fokus-nøgler matcher abilities-mappens nøgler", () => {
@@ -140,7 +140,7 @@ test("CONDITION_SELECT embedder kun skade-felterne (ikke form/fatigue)", () => {
 // ── #5462: skadesvarighed i loebsdage (ejer-laast 15/9, §13.3 pkt. 7) ────────
 
 test("#5462 injuryTimeLeft: med loebsdags-tallet svares der i LOEBSDAGE + en ca.-dato", () => {
-  const injury = injuryTimeLeft({ injured_until: "2026-06-13", injury_race_days_left: 3 });
+  const injury = injuryTimeLeft({ injured_until: "2026-06-13", injury_race_days_left: 3 }, new Date("2026-06-13T08:00:00+02:00"));
   assert.equal(injury.unit, "race_day");
   assert.equal(injury.count, 3);
   assert.equal(injury.approxDate, "2026-06-13", "datoen er altid et skoen — derfor 'ca.' i teksten");
@@ -164,6 +164,20 @@ test('#5462 rollback: stale race days cannot resurrect a cleared injury', () => 
   for (const injured_until of [null, undefined, '']) {
     assert.equal(injuryTimeLeft({ injured_until, injury_race_days_left: 15 }, today).count, 0);
   }
+});
+
+test("#9302 injuryTimeLeft: en udloebet dato er RASK, selv om loebsdags-tallet stadig staar der", () => {
+  // Datoen er spaerren i loeb og traening. Mister en skadet rytter sit hold, bliver tallet staaende.
+  const today = new Date("2026-06-22T08:00:00+02:00");
+  for (const left of [1, 7]) {
+    const injury = injuryTimeLeft({ injured_until: "2026-06-21", injury_race_days_left: left }, today);
+    assert.equal(injury.count, 0);
+    assert.equal(injury.unit, "race_day");
+  }
+  // Sidste skadedag er uaendret: han er stadig ude i dag, og tallet staar.
+  assert.equal(injuryTimeLeft({ injured_until: "2026-06-22", injury_race_days_left: 2 }, today).count, 2);
+  assert.equal(injuryTimeLeft({ injured_until: "2026-06-25", injury_race_days_left: 7 }, today).count, 7);
+  assert.deepEqual(injuredSlotsToday({ injured_until: "2026-06-21", injury_race_days_left: 7 }, today), []);
 });
 
 test("#5462 injuryTimeLeft: et loebsdags-tal paa 0 er RASK, ogsaa hvis datoen er i dag", () => {

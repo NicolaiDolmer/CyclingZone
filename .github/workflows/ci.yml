@@ -280,7 +280,28 @@ jobs:
             exit 1
           fi
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
-          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
+          node --test --test-reporter=spec --test-concurrency=1 lib/trainingRaceSlot9248.pg17.test.js lib/youthSeasonRun8931.pg17.test.js
+
+      # #8531: aldringens fald mod traening og skifte paa to samtidige forbindelser. Samme opsaetning som ovenfor.
+      - name: Test gradual aging with concurrent writers on PostgreSQL 17 (#8531)
+        if: matrix.shard == 2
+        timeout-minutes: 10
+        env:
+          GRADUAL_AGING_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          bin=/usr/lib/postgresql/17/bin
+          data=$(mktemp -d)
+          GRADUAL_AGING_PG_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          export GRADUAL_AGING_PG_PORT
+          "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
+          if ! "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $GRADUAL_AGING_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start; then
+            echo "::group::server.log"; cat "$data/server.log" || true; echo "::endgroup::"
+            exit 1
+          fi
+          trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
+          node --test --test-reporter=spec lib/gradualAging8531.pg17.test.js
 
       # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
       - name: Run auction no-fall races on PostgreSQL 17 (#9390)
@@ -289,6 +310,13 @@ jobs:
           CZ9390_PG_BIN: /usr/lib/postgresql/17/bin
           CZ9390_REQUIRE_NATIVE: "1"
         run: node --test --test-reporter=spec lib/testdb/auctionNoFall9390.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Et tryk paa "Traen nu" og skiftets claim venter paa hinanden (#9704).
+      - name: Run season cutover next to training on PostgreSQL 17 (#9704)
+        if: matrix.shard == 2
+        env:
+          CZ9704_PG_BIN: /usr/lib/postgresql/17/bin
+        run: node --test --test-reporter=spec lib/cutoverTraining9704.pg17.test.js
 
       - name: Lint backend
         if: matrix.shard == 2
@@ -1465,6 +1493,10 @@ jobs:
       # en relativ sti gav exit 127 fra frontend/ eller et andet worktree, og vagterne koerte ikke.
       - name: Test hooks run from any working directory (#8206)
         run: node --test scripts/hook-paths.test.mjs
+      # #8331: startbeskeder kommer ikke igen, naar en samtale forkortes, og close-out har
+      # overtaget de to ugentlige opgaver.
+      - name: Test start messages (#8331)
+        run: node --test scripts/start-messages.test.mjs
       # #7837 (Codex-review #7839): arkivet gemmer staged og ikke-staged arbejde, upushede
       # commits uanset base-ref, og giver Ok=false ved enhver ukendt git-status.
       - name: Test worktree archive (#7837)
@@ -1490,6 +1522,11 @@ jobs:
         run: |
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
+
+      # #9302: generalproeven af saesonskiftet koerer paa rigtige spillerdata i et
+      # offentligt repo. Proeverne holder loggen, hemmeligheden og spaerringen fast.
+      - name: Season cutover rehearsal safety (#9302)
+        run: node --test scripts/season-rehearsal/rehearsal.test.mjs
 
       - name: Test CodeQL PR gate + kraevede checks i toget (#9079)
         run: node --test scripts/codeql-pr-gate.test.mjs scripts/lib/pr-checks.test.mjs

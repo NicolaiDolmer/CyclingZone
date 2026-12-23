@@ -858,13 +858,13 @@ test("XP: cachen regner og læser en rytter én gang på tværs af hold, med sam
   const sb = xpClient();
   const reads = counting(sb);
   const cache = new Map();
-  const first = await loadExpectedTops(sb, ["r1"], XP, { cache });
-  const second = await loadExpectedTops(sb, ["r1", "r1"], XP, { cache });
+  const first = await loadExpectedTops(sb, ["r1"], XP, { cache, now: new Date(NOW) });
+  const second = await loadExpectedTops(sb, ["r1", "r1"], XP, { cache, now: new Date(NOW) });
   const { lowest } = first.get("r1");
   assert.ok(lowest < xpTruth(), "bunden er lavere end det sande tal");
   assert.deepEqual([...second], [["r1", { top: xpTruth(), lowest }]]);
   assert.deepEqual(reads, { riders: 1, rider_derived_abilities: 1 });
-  const uncached = await loadExpectedTops(sb, ["r1"], XP);
+  const uncached = await loadExpectedTops(sb, ["r1"], XP, { now: new Date(NOW) });
   assert.deepEqual(uncached.get("r1"), { top: xpTruth(), lowest });
   assert.equal(reads.riders, 2, "uden cache læses der som før");
 });
@@ -891,7 +891,7 @@ const estimateRow = (team_id, value, patch = {}) => ({
 });
 
 test("bunden: det daglige løft retter kun skøn under rytterens lavest mulige top, og kun tallet", async () => {
-  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP)).get("r1").lowest;
+  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP, { now: new Date(NOW) })).get("r1").lowest;
   const sb = xpClient({ [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", probe - 9), estimateRow("t2", probe), estimateRow("t3", probe + 4)] });
   const run = () => raiseEstimatesToLowest({ supabase: sb, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) });
   assert.deepEqual(await run(), { checked: 3, raised: 1 });
@@ -903,7 +903,7 @@ test("bunden: det daglige løft retter kun skøn under rytterens lavest mulige t
 });
 
 test("bunden afhænger ikke af det skjulte potentiale, og løftet læser det aldrig", async () => {
-  const lowest = async (potentiale) => (await loadExpectedTops(xpClient({ riders: [{ ...XP_RIDER, potentiale }] }), ["r1"], XP)).get("r1").lowest;
+  const lowest = async (potentiale) => (await loadExpectedTops(xpClient({ riders: [{ ...XP_RIDER, potentiale }] }), ["r1"], XP, { now: new Date(NOW) })).get("r1").lowest;
   assert.equal(await lowest(1), await lowest(6));
   const src = readFileSync(new URL("./potentialEstimateWriter.js", import.meta.url), "utf8");
   const body = src.slice(src.indexOf("export async function raiseEstimatesToLowest"), src.indexOf("/** Hold der kan se et skøn"));
@@ -918,7 +918,7 @@ test("bunden: slukket skrivning eller ingen XP-model retter intet", async () => 
 });
 
 test("bunden: et samtidigt kig, der ændrer ordet og beholder tallet, får ikke historikken overskrevet (#9511 P1)", async () => {
-  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP)).get("r1").lowest;
+  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP, { now: new Date(NOW) })).get("r1").lowest;
   const sb = xpClient({ [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", probe - 9)] });
   // Kigget lander mellem løftets læsning og dets skrivning: nyt ord, samme tal.
   const from = sb.from.bind(sb);

@@ -43,7 +43,7 @@
 #      i sit eget job bagefter og alarmerer (PR-kommentar + Discord-ops) men
 #      stopper ALDRIG koeen (ejer 18/10). Er jobbet "Release checks" i en
 #      overdraget koersel endt roed, stopper koeen foer naeste merge.
-#      #6859 merge-tog (standard): op til -MaxBatch PR'er (default 5) merges i
+#      #6859 merge-tog (standard): op til -MaxBatch PR'er (default 8) merges i
 #      raekke med EEN verifikation efter toget. Roed = STOP, og koeen peger selv
 #      den skyldige PR ud (scripts/merge-queue-train.mjs). -NoBatch = undtagelse.
 #   6. Er CI eller Deploy verify roed for den nye HEAD: STOPPER koeen (roed
@@ -101,8 +101,8 @@ param(
   [switch] $NoBatch,
   # Review #6357: hoejst saa mange PR'er i en raekke (faerre Railway-deploys i
   # traek og fejlen kan stadig peges ud til en lille gruppe). #6859 (ejer
-  # 18/10): merge-tog som standard, 3 -> 5; den skyldige peges ud automatisk.
-  [int] $MaxBatch = 5,
+  # 18/10): merge-tog som standard, 3 -> 5 (ejer 23/12: 8); den skyldige peges ud automatisk.
+  [int] $MaxBatch = 8,
   # Codex P2 (#6861): saa laenge venter koeen paa en overdraget koersels Release checks
   # foer naeste merge (og ved koeens slutning). Haenger de laengere, stopper koeen.
   [int] $ReleaseChecksWaitMinutes = 15,
@@ -133,7 +133,7 @@ param(
   # Ejer 23/10: op til saa mange deploy-PR'er (backend/Railway/Vercel) i eet tog med EEN
   # deploy-verifikation. Migrationer og race-motoren (merge-queue-files.mjs solo) koerer
   # altid alene. Roedt tog = STOP + skyldig PR (merge-queue-train.mjs). 1 = gammel adfaerd.
-  [int] $MaxDeployBatch = 3,
+  [int] $MaxDeployBatch = 5,
   # #8505: een faelles hovedkontrol pr. tog styres af scripts/ci/train-check.json (skygge som
   # standard). Denne kontakt slaar baade skygge og faelles kontrol fra i netop denne koe.
   [switch] $NoSharedCheck

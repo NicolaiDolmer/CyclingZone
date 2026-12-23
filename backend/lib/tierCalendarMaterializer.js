@@ -47,11 +47,11 @@ import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { withSeniorSquadScope } from "./squads.js";
 // #5644 (Y5): en trups kalender (u23/junior) bygges fra truppens eget katalog med sin egen
 // lille pakker og sin egen taethed (SQUAD_CALENDAR). Senior er default og bit-identisk.
-import { SQUAD_CALENDAR, CALENDAR_SQUADS, calendarPlacementRulesForSeason, s7CalendarRulesApply, FIXED_CALENDAR_SEED } from "./calendarTierCaps.js";
+import { SQUAD_CALENDAR, youthRaceProgramForSeason, CALENDAR_SQUADS, calendarPlacementRulesForSeason, s7CalendarRulesApply, FIXED_CALENDAR_SEED } from "./calendarTierCaps.js";
 import { detectSeasonPlacementRuleViolations } from "./calendarPlacementGates.js";
 import { packSquadCalendar, squadSlotsForDate } from "./squadCalendarPacker.js";
 // #7471: ungdommens mini-udgaver af seniorloebene (samme dage som seniorens D1).
-import { calendarDayZero, isMiniEditionRow, withMiniEditionRoutes, packMiniEditionCalendar, loadSeniorMiniAnchors, parseMiniEditionExternalId } from "./youthMiniEditions7471.js";
+import { calendarDayZero, isMiniEditionRow, withMiniEditionRoutes, packMiniEditionCalendar, loadSeniorMiniAnchors, parseMiniEditionExternalId, measureYouthCalendar, detectYouthProgramViolations, youthRiderTypeGoals, youthRiderTypeGoalViolations } from "./youthMiniEditions7471.js";
 // #6367: hvilken profil-model en saeson SKAL genereres med (v5 til og med S4, "s5" fra S5).
 // Afledt af saesonnummeret, aldrig af et flag - samme kilde som benchmark-gaten bruger.
 import {
@@ -246,7 +246,7 @@ import {
 } from "./calendarPlanningWindow.js";
 export { TIER_STAGE_SLOTS };
 
-function isRealManagerRow(t) {
+export function isRealManagerRow(t) {
   return t.is_ai === false && !t.is_bank && !t.is_frozen && !t.is_test_account;
 }
 function editionYearFrom(startDate) {
@@ -468,10 +468,10 @@ export function detectPoolSignatureMismatch({ tier, pools = [] } = {}) {
 function buildSquadTierPlan({
   tier, tierPools, squad, squadCfg, catalog, catalogById, from, realDays, raceDayTarget, seed,
   usedRaceNamesBeforeTier, seasonFractionOf, seasonTransitionAt, previousSeasonLastStageAtByTier, lastRaceDay,
-  usedRaceIds, usedRaceNamesRunning, miniEditionAnchors = null,
+  usedRaceIds, usedRaceNamesRunning, miniEditionAnchors = null, seasonNumber = null,
 }) {
   const packed = miniEditionAnchors
-    ? packMiniEditionCalendar({ squad, anchors: miniEditionAnchors, miniCatalog: catalog, from, days: realDays, seasonLastRaceDay: lastRaceDay })
+    ? packMiniEditionCalendar({ squad, anchors: miniEditionAnchors, miniCatalog: catalog, from, days: realDays, seasonLastRaceDay: lastRaceDay, seasonNumber })
     : packSquadCalendar({
       squad, catalog, days: realDays, racesPerWeek: squadCfg.racesPerWeek, maxRacingDayShare: squadCfg.maxRacingDayShare,
       raceDayTarget, seed, usedNames: usedRaceNamesBeforeTier, seasonFractionOf,
@@ -518,8 +518,15 @@ function buildSquadTierPlan({
     stageRows: stageRows.map((s) => ({ pool_race_id: s.race_id, stage_number: s.stage_number, scheduled_at: s.scheduled_at, game_day: s.game_day })),
   }));
 
+  // #9164: maalt paa de faerdige raekker, ikke paa pakkerens egne tal.
+  const measured = measureYouthCalendar(poolPlans[0]);
   const calendarViolations = [
     ...packed.violations,
+    // Hver gruppe doemmes for sig: et brud i én gruppe stopper, foer noget skrives.
+    ...new Set(poolPlans.flatMap((pool) => detectYouthProgramViolations({
+      squad, seasonNumber, raceRows: pool.raceRows, stageRows: pool.stageRows,
+      externalIdOf: (id) => catalogById.get(id)?.external_id ?? null,
+    }))),
     // Ingen klasse-kaskade for en trup: kataloget ER truppens (race_pool.squad), og alle
     // truppens grupper ligger i samme tier. Navne-dedup'en gaelder stadig inden for truppen.
     ...detectCalendarViolations({ tier, placements: packed.placements, catalogById, classWhitelist: {}, usedRaceNamesBeforeTier }),
@@ -536,7 +543,8 @@ function buildSquadTierPlan({
     racingDates: packed.racingDates,
     racesPerWeek: squadCfg.racesPerWeek,
     load: null, emptyDays: realDays - packed.racingDates, underfilledDays: 0,
-    overlapDays: 0, maxOverlap: packed.raceCount ? 1 : 0, overlapHistogram: null,
+    overlapDays: measured.overlapDays, maxOverlap: measured.maxOverlap, overlapHistogram: null,
+    youthCalendar: measured,
     timelineLength: packed.timelineLength,
     raceDayTarget: raceDayTarget != null ? Number(raceDayTarget) : null,
     raceDayAxisLength: packed.timelineLength,
@@ -794,7 +802,7 @@ export function buildTierMaterializationPlan({
         tier, tierPools, squad, squadCfg, catalog: availableCatalog, catalogById, from, realDays,
         raceDayTarget, seed: (baseSeed ^ tier) >>> 0, usedRaceNamesBeforeTier, seasonFractionOf,
         seasonTransitionAt, previousSeasonLastStageAtByTier, lastRaceDay,
-        usedRaceIds, usedRaceNamesRunning, miniEditionAnchors,
+        usedRaceIds, usedRaceNamesRunning, miniEditionAnchors, seasonNumber,
       }));
       continue;
     }
@@ -1278,6 +1286,24 @@ export async function materializeTierCalendars({
         tierPlan.realismDraw = { attempt: draw.attempt, exhausted: draw.exhausted, firstDrawFailures: draw.firstDrawFailures };
         if (draw.attempt > 0) log(`  tier ${tierPlan.tier}: kanonisk parcours-træk brød realisme-båndene (${draw.firstDrawFailures.join(" · ")}) → deterministisk gen-træk ${draw.attempt} (#3347)`);
         if (draw.exhausted) log(`  ⚠ tier ${tierPlan.tier}: alle ${draw.attemptsTried} gen-træk brød realisme-båndene — bruger det kanoniske træk; realisme-scorecardet vil melde NO-GO (#3347)`);
+      } else if (youthRaceProgramForSeason(squad, resolvedSeasonNumber)) {
+        // #9164 (ejer 22/12): hver ryttertype skal have mål i mindst to løb, talt på de etaper der
+        // skrives. Første træk der holder reglen, bruges. Holder intet, er det et brud uden override.
+        const goalsOf = (/** @type {number} */ variant) => youthRiderTypeGoals({
+          raceRows: repPool.raceRows,
+          profilesByPoolRaceId: coverageProfilesFor(drawRows, { externalIdByPoolRace, archetypeByPoolRace, identityByPoolRace, seasonId, seasonVariant: variant, seasonNumber: resolvedSeasonNumber, squad, archetypeProfiles: archetypeProfilesForTier, profileModel, generate: tierGenerate }),
+        });
+        const firstDrawFailures = youthRiderTypeGoalViolations(squad, goalsOf(0));
+        let attempt = 0;
+        while (attempt < S7_MAX_DRAW_ATTEMPTS && youthRiderTypeGoalViolations(squad, goalsOf(attempt)).length) attempt += 1;
+        const exhausted = attempt === S7_MAX_DRAW_ATTEMPTS;
+        seasonVariant = exhausted ? 0 : attempt;
+        tierPlan.realismDraw = { attempt: seasonVariant, exhausted, firstDrawFailures };
+        tierPlan.riderTypeGoals = goalsOf(seasonVariant);
+        if (exhausted) {
+          tierPlan.calendarViolations = [...(tierPlan.calendarViolations ?? []),
+            ...firstDrawFailures.map((v) => `${v}: no route draw met the rule in ${S7_MAX_DRAW_ATTEMPTS} attempts`)];
+        }
       }
 
       const profileContext = { externalIdByPoolRace, archetypeByPoolRace, identityByPoolRace, seasonId, seasonVariant, seasonNumber: resolvedSeasonNumber, squad, archetypeProfiles: archetypeProfilesForTier, profileModel, generate: tierGenerate };
