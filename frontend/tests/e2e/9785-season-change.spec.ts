@@ -119,6 +119,18 @@ test("er skiftet færdigt, forsvinder linjen af sig selv på en forside, der st�
   await expect(line(page)).toHaveCount(0);
 });
 
+test("kan kontakterne ikke læses, mens skiftet kører, bliver linjen stående", async ({ page }) => {
+  const { failFlags, answerWith } = await open(page, "/dashboard", { now: new Date("2026-12-26T16:20:00Z"), ticking: true });
+  await expect(line(page)).toContainText("Sæsonskiftet er i gang");
+  failFlags();
+  answerWith(null);
+  const asked = page.waitForResponse((response) => response.url().includes("/api/feature-flags") && response.status() === 503);
+  await page.clock.fastForward(121_000);
+  await asked;
+  await page.clock.runFor(1_000);
+  await expect(line(page)).toContainText("Sæsonskiftet er i gang");
+});
+
 for (const lang of ["en", "da", "fr", "es", "nl"]) {
   test(`siden passer på en smal telefon på ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });

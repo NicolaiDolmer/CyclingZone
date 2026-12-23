@@ -98,6 +98,14 @@ export function parseSeasonChangeStatus(value: unknown): SeasonChangeStatus | nu
   };
 }
 
+/** Kontakten er undefined, når den ikke kunne læses. Så beholdes det, siden ved: linjen må ikke forsvinde midt i skiftet. */
+export async function statusBehindFlag(
+  flag: boolean | undefined, known: SeasonChangeStatus | null, read: () => Promise<SeasonChangeStatus | null>,
+): Promise<SeasonChangeStatus | null> {
+  if (flag === undefined) return known;
+  return flag ? read() : null;
+}
+
 export function parseSeasonChangePage(value: unknown): SeasonChangePage | null {
   const status = parseSeasonChangeStatus(value);
   if (!status) return null;

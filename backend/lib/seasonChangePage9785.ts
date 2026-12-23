@@ -278,7 +278,7 @@ async function loadTodo({ supabase, teamId, from, to, now, loadSwitchState = loa
     loadSwitchState({ supabase, teamId }), loadTeamYouthState(supabase, { teamId, from, to, now }), loadLockedSalesForTeam(supabase, teamId, { now }),
   ]);
   if (!state || state.currentSeasonNumber !== from) throw new Error(`#9785: holdets sæson er ikke ${from}`);
-  if (!isHumanTeam(youth.teams[0])) return []; // skiftet springer frosne hold og testkonti over
+  if (!isHumanTeam(youth.teams[0])) return []; // et frosset hold og en testkonto har ikke noget at nå
   const contracts = contractsEnding(state);
   const bought = youth.riders.filter((r) => r.pending_team_id === teamId);
   const gap = wageGap(settle(afterDeliveries(state, bought, lockedSales.total)));

@@ -34,6 +34,7 @@ export async function installSeasonChange(page: Page, { on = true, answer = PAGE
   else await page.clock.setFixedTime(now);
   const calls = { status: 0, page: 0 };
   let current: Answer = answer;
+  let flagsFail = false;
   const reply = (route: Route, body: unknown, status = 200) => {
     const headers = corsHeaders(route.request());
     return route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers })
@@ -44,8 +45,8 @@ export async function installSeasonChange(page: Page, { on = true, answer = PAGE
     if (typeof current === "number") return reply(route, { error: "season_change_failed" }, current);
     return reply(route, current ? pick(current) : { visible: false });
   };
-  await page.route("**/api/feature-flags**", (route) => reply(route, { flags: { season_change_page_9785: on } }));
+  await page.route("**/api/feature-flags**", (route) => (flagsFail ? reply(route, {}, 503) : reply(route, { flags: { season_change_page_9785: on } })));
   await page.route("**/api/season-change", (route) => send(route, "page", (sample) => sample));
   await page.route("**/api/season-change/status", (route) => send(route, "status", seasonChangeSampleStatus));
-  return { calls, answerWith: (next: Answer) => { current = next; } };
+  return { calls, answerWith: (next: Answer) => { current = next; }, failFlags: () => { flagsFail = true; } };
 }

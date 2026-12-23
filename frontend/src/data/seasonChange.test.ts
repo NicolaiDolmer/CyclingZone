@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSeasonChangePage, parseSeasonChangeStatus } from "./seasonChange.ts";
+import { parseSeasonChangePage, parseSeasonChangeStatus, statusBehindFlag } from "./seasonChange.ts";
 
 const STATUS = { visible: true, started: false, change_at: "2026-12-26T16:00:00.000Z", from_season: 6, to_season: 7 };
 const TIMELINE = {
@@ -19,6 +19,17 @@ test("#9785 status: et ufuldstændigt svar er en fejl, aldrig et gæt", () => {
   for (const bad of [null, {}, [], { ...STATUS, change_at: "lørdag" }, { ...STATUS, to_season: null }, { ...STATUS, started: "nej" }]) {
     invalid(() => parseSeasonChangeStatus(bad));
   }
+});
+
+test("#9785 status: kan kontakten ikke læses, beholdes det, siden ved, så linjen ikke forsvinder midt i skiftet", async () => {
+  const known = { started: true, changeAt: STATUS.change_at, fromSeason: 6, toSeason: 7 };
+  const fresh = { ...known, started: false };
+  let asked = 0;
+  const read = async () => { asked += 1; return fresh; };
+  assert.equal(await statusBehindFlag(undefined, known, read), known);
+  assert.equal(await statusBehindFlag(false, known, read), null, "slukket: linjen er væk");
+  assert.equal(asked, 0, "serveren spørges kun, når kontakten er tændt");
+  assert.equal(await statusBehindFlag(true, known, read), fresh);
 });
 
 test("#9785 side: holdets linjer og rækkefølgen læses", () => {
