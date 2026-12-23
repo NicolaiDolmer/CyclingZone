@@ -16,7 +16,8 @@
     "neutral": "Decidir en carrera",
     "let_go": "Dejarlo a otros",
     "reacts": "Reacciona si la escapada amenaza la general de {name}.",
-    "reactsNoLeader": "Reacciona si la escapada amenaza tu general."
+    "reactsNoLeader": "Reacciona si la escapada amenaza tu general.",
+    "reactsOneDay": "El equipo decide cuándo perseguir para ganar."
   },
   "plan": {
     "gc": "Todos corren para tu líder de la general y lo mantienen fuera de problemas.",
