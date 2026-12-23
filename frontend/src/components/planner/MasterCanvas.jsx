@@ -17,12 +17,15 @@ import { StarIcon, FlagIcon, CheckIcon, ArrowDownIcon } from "../ui";
 import TerrainTypeGlyph from "../race/TerrainTypeGlyph.jsx";
 import { terrainDisplayType } from "../../lib/terrainTypeIcons";
 import { bucketProfileType } from "../../lib/racePeek.ts";
-import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, formatRaceDateLabel, formatOrdinalShort } from "./plannerShared";
+import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, formatRaceDateLabel, formatOrdinalShort, placeAxisLabels } from "./plannerShared";
 import { isPeakTargetOpen, isYouthPlannerRider } from "./plannerSquadModel";
 
-const VBW = 940, RAIL = 246, RRAIL = 132;
+const VBW = 940, RAIL = 246, RRAIL = 164;
+// Status-maerket i hoejre skinne: bredt nok til den laengste tekst paa alle fem sprog.
+const CHIP_W = RRAIL - 12;
 // Navnet har ca. 146 px foer rating-feltet; laengere navne afkortes med prikker, hele navnet staar i titlen.
 const fitRailName = (name) => (name.length > 22 ? `${name.slice(0, 21).trimEnd()}…` : name);
+const MONTH_Y = 10, GLYPH_Y = 15, DATE_ROW_H = 14;
 const CX = RAIL, CW = VBW - RAIL - RRAIL;
 // #2519: AXIS +12px (fra 36) for at give plads til en dato-label pr. løbshoved
 // (item 1 i spec) uden at flytte månedsticks/NOW-markør's relative placering.
@@ -30,7 +33,9 @@ const CX = RAIL, CW = VBW - RAIL - RRAIL;
 // tilsvarende. Brættets formål er overblik over HELE truppen, og med 88 fyldte
 // 20 ryttere ~2000px lodret — man scrollede i stedet for at overskue. 64 giver
 // ~1400px for samme trup uden at gøre form-kurverne uaflæselige.
-const AXIS = 48, LANE = 64, TOP_PAD = 10, BOT_PAD = 12;
+// #8419: hovedet har faste raekker, saa intet ligger oven i hinanden: maaneder, terraen, to raekker datoer
+// ("I dag" og loebenes datoer deler dem, se placeAxisLabels).
+const AXIS = 66, LANE = 64, TOP_PAD = 10, BOT_PAD = 12;
 
 export default function MasterCanvas({ riders: allRiders, races, today, leadupDays, filter, selectedRaceId, selectedRiderId, onSelectRace, onSelectRider, onRetarget, onCreatePeak }) {
   const { t } = useTranslation(["planner", "riderTypes", "races"]);
@@ -128,6 +133,19 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
     if (chosen) planningTarget = visRaces.find((r) => r.id === chosen.targetRaceId) || null;
   }
 
+  // Datoerne over kurverne: "I dag" foerst, saa valgt loeb, saa loeb med en formtop, saa resten. En dato uden
+  // plads vises ikke oven i en anden; den staar i loebets tooltip og i listen nedenfor.
+  const isTargeted = (raceId) => (riders || []).some((rd) => rd.peaks.some((p) => !p.isSuggestion && p.targetRaceId === raceId));
+  const labelWidth = (label) => label.length * 4.8 + 8;
+  const placed = placeAxisLabels([
+    ...(nowOrd != null ? [{ id: "today", x: x(nowOrd), w: labelWidth(t("today")), priority: 0 }] : []),
+    ...visRaces.map((r) => ({
+      id: r.id, x: x(r.ord), w: labelWidth(formatRaceDateLabel(r, months)),
+      priority: r.id === selectedRaceId ? 1 : isTargeted(r.id) ? 2 : 3,
+    })),
+  ], { min: CX, max: VBW });
+  const labelY = (row) => AXIS - 6 - row * DATE_ROW_H;
+
   return (
     <div>
       {/* Fast indikator-strip: kun synlig mens et peak-token trækkes/vælges (item 2). */}
@@ -152,7 +170,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
       {ticks.map((tk, i) => (
         <g key={`m${i}`}>
           <line x1={x(tk.ord)} y1={AXIS} x2={x(tk.ord)} y2={H} stroke={CZ.border} strokeWidth="1" />
-          <text x={x(tk.ord) + 3} y={AXIS - 10} fontSize="10" fill={CZ.t3} style={{ fontFamily: "Inter Tight, monospace" }}>{tk.label}</text>
+          <text x={x(tk.ord) + 3} y={MONTH_Y} fontSize="10" fill={CZ.t3} style={{ fontFamily: "Inter Tight, monospace" }}>{tk.label}</text>
         </g>
       ))}
 
@@ -161,7 +179,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
         const rx = x(r.ord);
         // #4212: et forslag er ikke manageren mål endnu — kun ÆGTE peaks tegner
         // løbet som "targeted" (gyldne markør).
-        const targeted = (riders || []).some((rd) => rd.peaks.some((p) => !p.isSuggestion && p.targetRaceId === r.id));
+        const targeted = isTargeted(r.id);
         const gap = i === 0 || rx - x(visRaces[i - 1].ord) > 34;
         const active = r.id === selectedRaceId;
         // #6683: r.terrainProfile er løbets dominerende profile_type fra samme kalender-model
@@ -178,7 +196,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
                 aria-label (typens navn); hit-området nedenfor bærer stadig den fulde
                 navn · dato · terræn-label. */}
             {gap && (
-              <foreignObject x={rx - 11} y={AXIS - 30} width="22" height="18" pointerEvents="none">
+              <foreignObject x={rx - 11} y={GLYPH_Y} width="22" height="18" pointerEvents="none">
                 <div
                   xmlns="http://www.w3.org/1999/xhtml"
                   title={terrainLabel}
@@ -191,24 +209,21 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
                 </div>
               </foreignObject>
             )}
-            {/* #2519 item 1 (rev. 2): kalenderen er så tæt (~4px/dag på 618px
-                sæsons-spænd) at "label hvor der er plads" (gap) næsten aldrig
-                fires. Datoen skal derfor være garanteret på de løb manageren
-                faktisk kigger på: valgt løb + løb med peaks får ALTID en
-                dato-chip (med baggrund så den kan læses oven på naboer);
-                gap-labels beholdes for de spredte regioner. Resten dækkes af
-                hover-tooltip på hit-området nedenfor. */}
-            {(gap || active || targeted) && (() => {
+            {/* #2519 item 1 / #8419: valgt løb og løb med peaks får pladsen først
+                (placeAxisLabels); resten vises, hvor der er plads, og ellers i
+                hover-tooltippen på hit-området nedenfor. */}
+            {placed.has(r.id) && (() => {
               const label = formatRaceDateLabel(r, months);
-              const w = label.length * 4.8 + 8;
+              const w = labelWidth(label);
+              const { x: lx, row } = placed.get(r.id);
               const emphasized = active || targeted;
               return (
                 <g pointerEvents="none">
                   {emphasized && (
-                    <rect x={rx - w / 2} y={AXIS - 14} width={w} height="12" rx="2"
+                    <rect x={lx - w / 2} y={labelY(row) - 9} width={w} height="12" rx="2"
                       fill={CZ.card} stroke={active ? CZ.goldDeep : CZ.border} strokeWidth="0.8" opacity="0.95" />
                   )}
-                  <text x={rx} y={AXIS - 5} textAnchor="middle" fontSize={10}
+                  <text x={lx} y={labelY(row)} textAnchor="middle" fontSize={10}
                     fill={active ? CZ.goldDeep : emphasized ? CZ.t2 : CZ.t3}
                     fontWeight={active ? 600 : 400}
                     style={{ fontFamily: "Inter Tight, monospace" }}>
@@ -238,14 +253,14 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
           efter løb-markørerne (over de tynde per-løb streger) men under
           NOW-markøren, så begge forbliver læsbare hvis de falder sammen. */}
       {planningTarget && (
-        <line x1={x(planningTarget.ord)} y1={AXIS - 30} x2={x(planningTarget.ord)} y2={H} stroke={CZ.goldDeep} strokeWidth="2" opacity="0.45" />
+        <line x1={x(planningTarget.ord)} y1={AXIS} x2={x(planningTarget.ord)} y2={H} stroke={CZ.goldDeep} strokeWidth="2" opacity="0.45" />
       )}
 
       {/* NOW-markør */}
       {nowOrd != null && (
         <g>
           <line x1={x(nowOrd)} y1={AXIS - 4} x2={x(nowOrd)} y2={H} stroke={CZ.goldDeep} strokeWidth="1.4" />
-          <text x={x(nowOrd) + 3} y={AXIS - 22} fontSize="10" fill={CZ.goldDeep} style={{ fontFamily: "Inter Tight, monospace" }}>{t("today").toUpperCase()}</text>
+          <text x={placed.get("today").x} y={labelY(0)} textAnchor="middle" fontSize="10" fontWeight="600" fill={CZ.goldDeep} style={{ fontFamily: "Inter Tight, monospace" }}>{t("today")}</text>
           <circle cx={x(nowOrd)} cy={AXIS - 4} r="2.5" fill={CZ.goldDeep} />
         </g>
       )}
@@ -379,7 +394,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
                           onPointerDown={(e) => { if (!p.locked) { e.currentTarget.setPointerCapture?.(e.pointerId); setDrag({ planId: p.id, riderId: rd.id, previewOrd: (p.startO + p.endO) / 2 }); } }}
                         />
                       ))}
-                      {p.locked && <text x={bx + bw / 2} y={top + 8} textAnchor="middle" fontSize="10" fill={CZ.t2} style={{ fontFamily: "Inter Tight, monospace" }}>{t("status.locked").toUpperCase()}</text>}
+                      {p.locked && <text x={bx + bw / 2} y={top + 8} textAnchor="middle" fontSize="10" fill={CZ.t2} style={{ fontFamily: "Inter Tight, monospace" }}>{t("status.locked")}</text>}
                       {/* #2849 bølge 6: ✦-emoji erstattet af StarIcon (stroke-ikonsæt,
                           audit-fund F9) — samme stjerne-sti som ui/icons/StarIcon,
                           indlejret via foreignObject (samme mønster som Flag ovenfor). */}
@@ -409,45 +424,29 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
                 />
               );
             })}
-            {peaks.length > 0 && (
-              <g>
-                <rect
-                  x={rx0} y={y0 + 40} width="118" height="18" rx="9"
-                  fill={hasSuggestion ? "none" : (chip.tone === "good" ? CZ.gold : "none")}
-                  stroke={hasSuggestion ? CZ.goldDeep : (chip.tone === "good" ? "none" : CZ.goldDeep)}
-                  strokeWidth="1" strokeDasharray={hasSuggestion ? "2 2" : undefined}
-                  opacity={chip.tone === "good" && !hasSuggestion ? 0.92 : 1}
-                />
-                {hasSuggestion ? (
-                  <foreignObject x={rx0} y={y0 + 40} width="118" height="18" pointerEvents="none">
-                    <div xmlns="http://www.w3.org/1999/xhtml" style={{
-                      display: "flex", alignItems: "center", gap: "3px", height: "100%",
-                      paddingLeft: "9px", fontFamily: "'DM Sans', sans-serif", fontSize: "10px", color: CZ.goldDeep,
-                    }}>
-                      <StarIcon size={10} aria-hidden="true" />
-                      {/* #4212: "1 peak + 1 suggestion", aldrig "2 peaks" — kun når
-                          der reelt findes en ægte peak VED SIDEN AF forslaget. */}
-                      {used > 0
-                        ? t("assistant.badgeMixed", { real: used, count: suggestionCount })
-                        : t("assistant.badge")}
-                    </div>
-                  </foreignObject>
-                ) : (
-                  <>
-                    {chip.icon && (
-                      <g style={{ color: chip.tone === "good" ? "var(--on-accent)" : CZ.goldDeep }}>
-                        {chip.icon === "check"
-                          ? <CheckIcon x={rx0 + 9} y={y0 + 44} size={10} aria-hidden="true" />
-                          : <ArrowDownIcon x={rx0 + 9} y={y0 + 44} size={10} aria-hidden="true" />}
-                      </g>
-                    )}
-                    <text x={rx0 + (chip.icon ? 21 : 9)} y={y0 + 52.5} fontSize="10" fill={chip.tone === "good" ? "var(--on-accent)" : CZ.goldDeep} style={{ fontFamily: "'DM Sans', sans-serif" }}>
-                      {chip.glyph ? `${chip.glyph} ` : ""}{t(`status.${chip.key}`)}
-                    </text>
-                  </>
-                )}
-              </g>
-            )}
+            {peaks.length > 0 && (() => {
+              const good = chip.tone === "good" && !hasSuggestion;
+              // #4212: "1 peak + 1 suggestion", aldrig "2 peaks", og kun når der reelt
+              // findes en ægte peak VED SIDEN AF forslaget.
+              const text = hasSuggestion
+                ? (used > 0 ? t("assistant.badgeMixed", { real: used, count: suggestionCount }) : t("assistant.badge"))
+                : `${chip.glyph ? `${chip.glyph} ` : ""}${t(`status.${chip.key}`)}`;
+              return (
+                <foreignObject x={rx0} y={y0 + 40} width={CHIP_W} height="18">
+                  <div xmlns="http://www.w3.org/1999/xhtml" title={text} style={{
+                    display: "inline-flex", alignItems: "center", gap: "3px", boxSizing: "border-box", maxWidth: "100%", height: "18px",
+                    padding: "0 8px", borderRadius: "9px", whiteSpace: "nowrap", fontFamily: "'DM Sans', sans-serif", fontSize: "10px", lineHeight: 1,
+                    border: `1px ${hasSuggestion ? "dashed" : "solid"} ${good ? CZ.gold : CZ.goldDeep}`,
+                    background: good ? CZ.gold : "transparent", color: good ? "var(--on-accent)" : CZ.goldDeep,
+                  }}>
+                    {hasSuggestion ? <StarIcon size={10} className="shrink-0" aria-hidden="true" />
+                      : chip.icon === "check" ? <CheckIcon size={10} className="shrink-0" aria-hidden="true" />
+                        : chip.icon ? <ArrowDownIcon size={10} className="shrink-0" aria-hidden="true" /> : null}
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", lineHeight: "16px" }}>{text}</span>
+                  </div>
+                </foreignObject>
+              );
+            })()}
           </g>
         );
       })}

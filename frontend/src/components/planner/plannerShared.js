@@ -50,6 +50,22 @@ export function monthTicks(startOrd, endOrd, monthsLabels) {
   return ticks;
 }
 
+// Fordel datoerne over kurverne paa faste raekker (0 = taettest paa kurverne), saa to aldrig ligger oven i
+// hinanden. Laveste `priority` faar pladsen foerst; en etiket uden plads udelades. `x` er midten.
+export function placeAxisLabels(items, { min, max, rows = 2, gap = 3 }) {
+  const taken = Array.from({ length: rows }, () => []);
+  const placed = new Map();
+  for (const it of [...items].sort((a, b) => a.priority - b.priority || a.x - b.x)) {
+    const cx = Math.min(Math.max(it.x, min + it.w / 2), max - it.w / 2);
+    const from = cx - it.w / 2, to = cx + it.w / 2;
+    const row = taken.findIndex((r) => r.every((s) => to + gap <= s.from || from >= s.to + gap));
+    if (row < 0) continue;
+    taken[row].push({ from, to });
+    placed.set(it.id, { x: cx, row });
+  }
+  return placed;
+}
+
 // Kort dansk/engelsk dato "12 Jun" fra ordinal (til peak-vindue-labels i skuffen).
 export function formatOrdinalShort(ord, monthsLabels) {
   if (ord == null) return "";

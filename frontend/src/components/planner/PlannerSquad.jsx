@@ -176,9 +176,10 @@ function PeakSlot({ rider, slot, races, todayOrd, months, paybackDays, busy, dis
       </span>
       {/* min-h[44px] på mobil (#2883 accept-kriterie: alle interaktive mål på
           /planner ≥44×44px — en select under det er et for lille tap-mål).
-          Desktop-rækkerne beholder deres tættere rytme (md:min-h-0). */}
+          Desktop-rækkerne beholder deres tættere rytme (md:min-h-0). w-0: den
+          længste valgmulighed må ikke gøre tabellen bredere end kortet. */}
       <select
-        className={`min-h-[44px] min-w-0 flex-1 rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] text-cz-1 disabled:opacity-50 md:min-h-0 ${peak ? "border-cz-border" : "border-dashed border-cz-border text-cz-3"}`}
+        className={`min-h-[44px] w-0 min-w-0 flex-1 rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] text-cz-1 disabled:opacity-50 md:min-h-0 ${peak ? "border-cz-border" : "border-dashed border-cz-border text-cz-3"}`}
         value={currentTargetId ?? ""}
         disabled={selectDisabled}
         aria-label={t("squad.pickRace", { name: riderFullName(rider) })}
@@ -217,7 +218,7 @@ function SuggestionGhostRow({ rider, suggestion, race, busy, disabled, onAcceptS
   return (
     <div className="flex items-center gap-1.5 rounded-cz border border-dashed border-cz-accent-t bg-cz-subtle px-2 py-1.5">
       <StarIcon size={12} className="shrink-0 text-cz-accent-t" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-2xs text-cz-2">
+      <span className="w-0 min-w-0 flex-1 truncate text-2xs text-cz-2">
         {/* Loebets egen dato, som i listen over loeb. Formtoppens start (windowStart) ligner loebets startdato, men er dagen foer eller to foer. */}
         {[race ? formatRaceDateLabel(race, months) : null, suggestion.targetRaceName || "—"].filter(Boolean).join(" · ")}
       </span>
