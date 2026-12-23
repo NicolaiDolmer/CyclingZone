@@ -91,11 +91,12 @@ export const BLOCK_RELATIVE = join('.claude', 'run', 'merge-autotrain-block.json
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024;
 // #8665: 'pending' er deploy-verify's SLUTSVAR for et attempt og aendrer sig aldrig af sig selv.
 // Et laast tog spoerger derfor igen (gh run rerun) i stedet for at laese det samme svar hvert
-// 5. minut (natten til 23/12: 7 timer). Loftet holder et reelt doedt deploy fra at koere i ring.
+// 5. minut. Loftet holder et reelt doedt deploy fra at koere i ring.
 export const DEPLOY_MAX_ATTEMPTS = 12;
-// Railway melder normalt et deploy til GitHub inden for et minut efter merge. Er der gaaet saa
-// lang tid uden, har Railway overset merget, og en genkoersel alene kan ikke hjaelpe.
-export const MISSED_DEPLOY_MINUTES = 10;
+// Et pending-attempt har ventet ca. 40 min. Mangler Railways deployment stadig efter det andet,
+// har Railway overset merget (natten til 23/12), og flere genkoersler hjaelper ikke. Foerst fra
+// attempt 2: GitHubs liste kan halte efter Railway (#5489), saa der spoerges altid een gang til.
+export const MISSED_MIN_ATTEMPTS = 2;
 export const RAILWAY_ENVIRONMENT = 'fantastic-connection / production';
 
 // Labels der altid holder en PR ude af toget.
@@ -845,21 +846,21 @@ export function mainVerifiedFromRuns({ headSha, ciRuns = [], deploy = null }) {
  *   'none'   = koerer stadig, loftet er naaet, eller beviset er ulaeseligt (roer intet).
  * needsRailway=null (ukendt) giver aldrig 'missed'. Funktionen udlaegger aldrig noget selv.
  */
-export function pendingDeployAction({ verified, deployments, needsRailway = null, now = new Date() }) {
+export function pendingDeployAction({ verified, deployments, needsRailway = null }) {
   const run = verified?.run;
   if (verified?.deployState !== 'pending' || run?.status !== 'completed' || !Number.isSafeInteger(run?.id)) return 'none';
-  const ageMin = (now.getTime() - Date.parse(run.created_at)) / 60_000;
-  if (needsRailway === true && Array.isArray(deployments) && ageMin >= MISSED_DEPLOY_MINUTES
+  if (!Number.isSafeInteger(run.run_attempt)) return 'none';
+  if (needsRailway === true && Array.isArray(deployments) && run.run_attempt >= MISSED_MIN_ATTEMPTS
     && !deployments.some((d) => d?.environment === RAILWAY_ENVIRONMENT)) return 'missed';
-  if (!Number.isSafeInteger(run.run_attempt) || run.run_attempt >= DEPLOY_MAX_ATTEMPTS) return 'none';
-  return 'rerun';
+  return run.run_attempt >= DEPLOY_MAX_ATTEMPTS ? 'none' : 'rerun';
 }
 
 /**
- * Den eneste skrivende handling er `gh run rerun` af Deploy verify, som kun observerer.
+ * Den eneste skrivende handling er `gh run rerun` af Deploy verify, som
+ * venter paa deployet og smoke-tester det, men aldrig udlaegger.
  * Fail-soft: kan beviset ikke hentes, gaettes der ikke paa et overset deploy, og laasen staar.
  */
-export function healPendingDeploy({ repo, verified, now = new Date(), dryRun = false, log = () => {}, gh = runGhRaw }) {
+export function healPendingDeploy({ repo, verified, dryRun = false, log = () => {}, gh = runGhRaw }) {
   if (verified?.deployState !== 'pending' || verified?.run?.status !== 'completed') return 'none';
   const json = (args) => {
     const res = gh(args);
@@ -870,7 +871,7 @@ export function healPendingDeploy({ repo, verified, now = new Date(), dryRun = f
   // GitHub afkorter fillisten ved 300; en tom eller afkortet liste er ukendt, ikke "nej".
   const files = Array.isArray(commit?.files) && commit.files.length > 0 && commit.files.length < 300 ? commit.files : null;
   const needsRailway = files ? deployImpact(files.map((f) => f?.filename)).needRailway : null;
-  const action = pendingDeployAction({ verified, deployments, needsRailway, now });
+  const action = pendingDeployAction({ verified, deployments, needsRailway });
   const { id, run_attempt: attempt } = verified.run;
   if (action === 'missed') {
     log(`  OVERSET UDLAEGNING: Railway har ikke registreret ${verified.headSha.slice(0, 7)}. Toget udlaegger aldrig selv; udlaegningen kraever ejerens ja. Genkoer derefter Deploy verify (run ${id}).`);
@@ -1002,7 +1003,7 @@ export async function run({
     const verified = checkMain({ repo: opts.repo });
     if (!verified.ok) {
       log(`  LAAST: #${block.pr} sluttede med exit ${block.exit} (${block.at}); main er ikke verificeret (${verified.reason}). Ingen nye merges.`);
-      try { healDeploy({ repo: opts.repo, verified, now, dryRun: opts.dryRun, log }); } catch (err) { log(`  Genforespoergslen fejlede (${err?.message ?? err}); laasen staar.`); }
+      try { healDeploy({ repo: opts.repo, verified, dryRun: opts.dryRun, log }); } catch (err) { log(`  Genforespoergslen fejlede (${err?.message ?? err}); laasen staar.`); }
     } else {
       log(`  Laasen fra #${block.pr} haeves: ${verified.reason}.`);
       if (!opts.dryRun) { try { unlinkSync(blockPath); } catch { /* allerede vaek */ } }
