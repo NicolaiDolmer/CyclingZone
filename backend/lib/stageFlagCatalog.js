@@ -46,6 +46,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "board_profile_abilities_9545", area: "board", label: "Bestyrelse — holdprofil fra evnerne" },
   // #7250: indbakke-påmindelsen 7 dage og 48 timer før sæsonskiftet. Seedet off; kun "on" tænder (cron uden viewer). Ejer-only flip.
   { key: "season_transition_reminder_enabled", area: "economy", label: "Påmindelse før sæsonskiftet (7 dage / 48 timer)" },
+  // #9785: siden "Sæsonskiftet" og linjen til den på forsiden og i kalenderen. Kun visning, ingen regler. Ikke seedet = off. Ejer-only flip.
+  { key: "season_change_page_9785", area: "season", label: "Siden Sæsonskiftet, med linjen på forsiden og i kalenderen" },
   { key: "daily_training_enabled", area: "training", label: "Daglig træning" },
   // #7801: træthed lige nu på fladerne, i træningens regler og i assistentens udtagelse. Ikke seedet = off;
   // kun "on" tænder, "beta" læses som off (riderFatigueNowFlag.js). Ejer-only flip.
@@ -459,6 +461,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "season_digest_9514",
   // #9329: hver tabel vaelger den faerdige faelles tabel paa sin egen kontakt (kun visning; beta = beta-testerne).
   ...TABLE_FLAG_KEYS,
+  // #9785: siden "Sæsonskiftet" og linjen til den hentes kun, når kontakten er tændt (kun visning; beta = beta-testerne).
+  "season_change_page_9785",
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).
   "keyboard_shortcuts_6915",
   // #3854: patch-noten 7.597 laeser spejderkapacitetens kontakt herfra (binaert som motoren: "beta" = slukket).
