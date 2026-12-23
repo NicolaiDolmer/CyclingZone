@@ -1299,7 +1299,7 @@
       },
       "typeOverview": {
         "title": "Los 8 tipos de ciclista",
-        "text": "Cada tipo se construye en torno a un conjunto de habilidades de especialidad, que crecen más rápido cuando las trabajas con la sesión adecuada en un día de Entrenamiento o de Técnica (consulta Entrenamiento diario). El tipo amplio de aspirante a la general no tiene una sola sesión correcta; usa varias.",
+        "text": "Cada tipo se construye en torno a un conjunto de habilidades de especialidad, que crecen más rápido cuando las trabajas con la sesión adecuada en un día de Entrenamiento (consulta Entrenamiento diario). Cada tipo tiene dos sesiones duras. Después del nombre de cada sesión puedes ver qué habilidades entrena.",
         "rows": [
           [
             "Tipo",
@@ -1309,42 +1309,42 @@
           [
             "Sprinter",
             "Velocidad explosiva para un sprint masivo en llano.",
-            "Sprint (Sprint, Aceleración)"
+            "Sprint: Sprint, Aceleración. Lanzamiento: Aceleración, Llano, Colocación."
           ],
           [
             "Contrarrelojista",
             "Correr en solitario contra el reloj, sin ayuda del pelotón.",
-            "Umbral (Contrarreloj, Tempo)"
+            "Contrarrelojes cortas: Contrarreloj, Llano. Contrarrelojes largas: Contrarreloj, Resistencia."
           ],
           [
             "Escalador",
             "Subidas largas y ritmo sostenido en montaña.",
-            "Intervalos de escalada (Escalada, Tempo)"
+            "Intervalos de montaña: Escalada, Tempo. Subidas largas: Escalada, Tempo, Resistencia."
           ],
           [
             "Puncheur",
             "Esfuerzos cortos y empinados y finales ondulados.",
-            "Intervalos de punch (Punch, Tempo)"
+            "VO2max (punch): Punch, Tempo. Umbral: Tempo, Resistencia."
           ],
           [
             "Especialista en adoquines",
             "Potencia y manejo sobre adoquines.",
-            "Técnica (Adoquines)"
+            "Sectores de adoquines: Adoquines, Durabilidad, Colocación. Clásica de adoquines: Adoquines, Resistencia."
           ],
           [
             "Baroudeur",
             "Instinto de ataque, en la escapada todo el día.",
-            "Lectura de carrera (Agresividad)"
+            "VO2max (punch): Punch, Tempo. Repeticiones de ataque: Agresividad, Punch, Aceleración."
           ],
           [
             "Rouleur",
             "Machaca el terreno llano para el equipo.",
-            "Tempo (Llano)"
+            "Ejercicios de abanicos: Llano, Colocación, Durabilidad. Contrarrelojes cortas: Contrarreloj, Llano."
           ],
           [
             "Aspirante a la general",
             "El paquete completo: escalada, contrarreloj y recuperación a lo largo de semanas.",
-            "Intervalos y Umbral juntos"
+            "Intervalos de montaña: Escalada, Tempo. Contrarrelojes largas: Contrarreloj, Resistencia."
           ]
         ]
       },
@@ -1378,11 +1378,11 @@
       },
       "trainingFocus": {
         "title": "Enfoque de entrenamiento",
-        "text": "Desde el perfil de uno de tus propios ciclistas puedes fijar un enfoque de entrenamiento para toda la temporada: una dirección (VO2max, Umbral/CRI, Sprint, Resistencia, Técnica, Aerodinámica o Lectura de carrera). El esfuerzo viene con el tipo de sesión y no es una elección aparte: los intervalos, el umbral y el sprint son duros, el tempo es medio y el resto son suaves. Las habilidades entrenadas se desarrollan más rápido hacia su techo mediante el entrenamiento diario que se ejecuta cada día, mientras que las demás habilidades crecen algo más despacio. Las sesiones duras acumulan más fatiga pero no conllevan ningún riesgo de perder progreso. Puedes fijar un enfoque de entrenamiento en tantos ciclistas como quieras; cambiar un enfoque existente no cuesta nada. El entrenamiento es gratuito y no cuesta dinero. Los ciclistas que corren se desarrollan con la carrera en lugar de con su sesión prevista, incluidas las carreras de un día. Los ciclistas seleccionados que no toman la salida siguen su programa, salvo lesiones. La fatiga, la forma y el riesgo de lesión por entrenamiento se evalúan a partir de la actividad combinada de carrera y entrenamiento del día en la actualización diaria. Los huecos entre etapas no añaden recuperación extra. El entrenamiento duro sigue siendo más cansado que el normal."
+        "text": "Desde el perfil de uno de tus propios ciclistas puedes fijar un enfoque de entrenamiento para toda la temporada: una dirección (por ejemplo Intervalos de montaña, Umbral, Contrarrelojes largas, Sprint, Salida larga, Técnica, Aerodinámica o Lectura de carrera). El esfuerzo viene con el tipo de sesión y no es una elección aparte: la salida larga, la técnica, la aerodinámica y la lectura de carrera son suaves, el tempo es medio y todas las demás son duras. Las habilidades entrenadas se desarrollan más rápido hacia su techo mediante el entrenamiento diario que se ejecuta cada día, mientras que las demás habilidades crecen algo más despacio. Las sesiones duras acumulan más fatiga pero no conllevan ningún riesgo de perder progreso. Puedes fijar un enfoque de entrenamiento en tantos ciclistas como quieras; cambiar un enfoque existente no cuesta nada. El entrenamiento es gratuito y no cuesta dinero. Los ciclistas que corren se desarrollan con la carrera en lugar de con su sesión prevista, incluidas las carreras de un día. Los ciclistas seleccionados que no toman la salida siguen su programa, salvo lesiones. La fatiga, la forma y el riesgo de lesión por entrenamiento se evalúan a partir de la actividad combinada de carrera y entrenamiento del día en la actualización diaria. Los huecos entre etapas no añaden recuperación extra. El entrenamiento duro sigue siendo más cansado que el normal."
       },
       "trainingFocusXp": {
         "title": "Enfoque de entrenamiento",
-        "text": "Desde el perfil de uno de tus propios ciclistas puedes fijar un enfoque de entrenamiento para toda la temporada: una dirección (VO2max, Umbral/CRI, Sprint, Resistencia, Técnica, Aerodinámica o Lectura de carrera). Cada tipo de sesión tiene un esfuerzo estándar: los intervalos, el umbral y el sprint son duros, el tempo es medio y el resto son suaves. Puedes elegir tú mismo Suave, Medio o Duro para cualquier sesión: Duro entrena más pero cansa más, y solo Duro conlleva riesgo de lesión. Las habilidades entrenadas ganan XP más rápido mediante el entrenamiento diario que se ejecuta cada día, mientras que las demás habilidades crecen algo más despacio. Las sesiones duras acumulan más fatiga pero no conllevan ningún riesgo de perder progreso. Puedes fijar un enfoque de entrenamiento en tantos ciclistas como quieras; cambiar un enfoque existente no cuesta nada. El entrenamiento es gratuito y no cuesta dinero. Los ciclistas que corren se desarrollan con la carrera en lugar de con su sesión prevista, incluidas las carreras de un día. Los ciclistas seleccionados que no toman la salida siguen su programa, salvo lesiones. La fatiga, la forma y el riesgo de lesión por entrenamiento se evalúan a partir de la actividad combinada de carrera y entrenamiento del día en la actualización diaria. Los huecos entre etapas no añaden recuperación extra. El entrenamiento duro sigue siendo más cansado que el normal."
+        "text": "Desde el perfil de uno de tus propios ciclistas puedes fijar un enfoque de entrenamiento para toda la temporada: una dirección (por ejemplo Intervalos de montaña, Umbral, Contrarrelojes largas, Sprint, Salida larga, Técnica, Aerodinámica o Lectura de carrera). Cada tipo de sesión tiene un esfuerzo estándar: la salida larga, la técnica, la aerodinámica y la lectura de carrera son suaves, el tempo es medio y todas las demás son duras. Puedes elegir tú mismo Suave, Medio o Duro para cualquier sesión: Duro entrena más pero cansa más, y solo Duro conlleva riesgo de lesión. Las habilidades entrenadas ganan XP más rápido mediante el entrenamiento diario que se ejecuta cada día, mientras que las demás habilidades crecen algo más despacio. Las sesiones duras acumulan más fatiga pero no conllevan ningún riesgo de perder progreso. Puedes fijar un enfoque de entrenamiento en tantos ciclistas como quieras; cambiar un enfoque existente no cuesta nada. El entrenamiento es gratuito y no cuesta dinero. Los ciclistas que corren se desarrollan con la carrera en lugar de con su sesión prevista, incluidas las carreras de un día. Los ciclistas seleccionados que no toman la salida siguen su programa, salvo lesiones. La fatiga, la forma y el riesgo de lesión por entrenamiento se evalúan a partir de la actividad combinada de carrera y entrenamiento del día en la actualización diaria. Los huecos entre etapas no añaden recuperación extra. El entrenamiento duro sigue siendo más cansado que el normal."
       },
       "scoutingEstimate": {
         "title": "Ojear el potencial",
@@ -1420,7 +1420,7 @@
         "steps": [
           "Ve a Entrenamiento diario en la navegación.",
           "Busca a un ciclista y elige qué tipo de día es: Descanso, Recuperación activa, un Día de técnica o Entrenamiento.",
-          "En un día de entrenamiento, elige la sesión: Salida larga (suave), Tempo (media), o Intervalos mixtos, Intervalos de escalada, Intervalos de punch, Umbral, Sprint, Sectores de adoquines, Ejercicios de abanicos o Repeticiones de ataque (duras). En un día de técnica: Técnica, Aerodinámica o Lectura de carrera.",
+          "En un día de entrenamiento, elige la sesión: Salida larga (suave), Tempo (media), o Intervalos mixtos, Intervalos de montaña, VO2max (punch), Umbral, Sprint, Sectores de adoquines, Ejercicios de abanicos, Repeticiones de ataque, Subidas largas, Lanzamiento, Contrarrelojes cortas, Contrarrelojes largas o Clásica de adoquines (duras). En un día de técnica: Técnica, Aerodinámica o Lectura de carrera.",
           "Guarda. El día se ejecuta todos los días hasta que lo cambies.",
           "No hay tope en cuántos ciclistas pueden tener un programa: puedes fijar uno para toda tu plantilla.",
           "En Programa, cambia el Tipo de plan a Rotación y ordena las sesiones como quieras realizarlas. Una carrera, una lesión o el descanso por el límite de fatiga detienen la secuencia. Si la misma sesión se realiza con esfuerzo suave, la rotación avanza.",
@@ -1439,11 +1439,11 @@
       },
       "focusAbilities": {
         "title": "Qué entrena cada sesión",
-        "text": "Cada sesión desarrolla un conjunto concreto de habilidades más rápido hacia su techo, mientras que las demás habilidades del ciclista siguen mejorando algo más despacio. La Salida larga entrena Resistencia, Recuperación y Durabilidad. El Tempo entrena Tempo, Llano y Durabilidad. Los Intervalos mixtos entrenan Escalada, Punch y Tempo a partes iguales. Los Intervalos de escalada entrenan Escalada y Tempo, y la Escalada gana más que en la sesión mixta, pero el Punch no se entrena en absoluto. Los Intervalos de punch son la imagen especular: Punch y Tempo, con el Punch ganando más y la Escalada fuera. Las tres cubren la misma cantidad de trabajo, así que elegir una en lugar de otra mueve tus ganancias, no las aumenta. El Umbral entrena Contrarreloj y Tempo. El Sprint entrena Sprint y Aceleración. Los Sectores de adoquines entrenan Adoquines, Durabilidad y Colocación, con los Adoquines ganando más. Los Ejercicios de abanicos entrenan Llano, Colocación y Durabilidad, con el Llano ganando más. Las Repeticiones de ataque entrenan Agresividad, Punch y Aceleración, con la Agresividad ganando más. La Técnica entrena Descenso y Adoquines. La Aerodinámica entrena Contrarreloj y Llano. La Lectura de carrera entrena Colocación, Táctica y Agresividad. El esfuerzo viene con la sesión y no es una elección aparte: una salida larga es suave, el tempo es medio, y los intervalos, el umbral, el sprint, los Sectores de adoquines, los Ejercicios de abanicos y las Repeticiones de ataque son todos duros; la técnica, la aerodinámica y la lectura de carrera son todas suaves. Las sesiones duras acumulan más fatiga que las suaves, pero no conllevan ningún riesgo de perder progreso."
+        "text": "Cada sesión desarrolla un conjunto concreto de habilidades más rápido hacia su techo, mientras que las demás habilidades del ciclista siguen mejorando algo más despacio. La Salida larga entrena Resistencia, Recuperación y Durabilidad. El Tempo entrena Tempo, Llano y Durabilidad. Los Intervalos mixtos entrenan Escalada, Punch y Tempo a partes iguales. Los Intervalos de montaña entrenan Escalada y Tempo, y la Escalada gana más que en la sesión mixta, pero el Punch no se entrena en absoluto. VO2max (punch) es la imagen especular: Punch y Tempo, con el Punch ganando más y la Escalada fuera. Las tres cubren la misma cantidad de trabajo, así que elegir una en lugar de otra mueve tus ganancias, no las aumenta. El Umbral entrena Tempo y Resistencia, con el Tempo ganando más. El Sprint entrena Sprint y Aceleración, con el Sprint ganando más. Las ocho siguientes dan el mismo peso a cada una de sus habilidades. Los Sectores de adoquines entrenan Adoquines, Durabilidad y Colocación. Los Ejercicios de abanicos entrenan Llano, Colocación y Durabilidad. Las Repeticiones de ataque entrenan Agresividad, Punch y Aceleración. Las Subidas largas entrenan Escalada, Tempo y Resistencia. El Lanzamiento entrena Aceleración, Llano y Colocación. Las Contrarrelojes cortas entrenan Contrarreloj y Llano. Las Contrarrelojes largas entrenan Contrarreloj y Resistencia. La Clásica de adoquines entrena Adoquines y Resistencia. La Técnica entrena Descenso y Adoquines. La Aerodinámica entrena Contrarreloj y Llano. La Lectura de carrera entrena Colocación, Táctica y Agresividad. El esfuerzo viene con la sesión y no es una elección aparte: una salida larga es suave, el tempo es medio, la técnica, la aerodinámica y la lectura de carrera son suaves, y todas las demás son duras. Las sesiones duras acumulan más fatiga que las suaves, pero no conllevan ningún riesgo de perder progreso."
       },
       "focusAbilitiesXp": {
         "title": "Qué entrena cada sesión",
-        "text": "Cada sesión da más XP a un conjunto concreto de habilidades, y un poco al resto de habilidades del ciclista. La Salida larga entrena Resistencia, Recuperación y Durabilidad. El Tempo entrena Tempo, Llano y Durabilidad. Los Intervalos mixtos entrenan Escalada, Punch y Tempo a partes iguales. Los Intervalos de escalada entrenan Escalada y Tempo, y la Escalada gana más que en la sesión mixta, pero el Punch no se entrena en absoluto. Los Intervalos de punch son la imagen especular: Punch y Tempo, con el Punch ganando más y la Escalada fuera. Las tres cubren la misma cantidad de trabajo, así que elegir una en lugar de otra mueve tus ganancias, no las aumenta. El Umbral entrena Contrarreloj y Tempo. El Sprint entrena Sprint y Aceleración. Los Sectores de adoquines entrenan Adoquines, Durabilidad y Colocación, con los Adoquines ganando más. Los Ejercicios de abanicos entrenan Llano, Colocación y Durabilidad, con el Llano ganando más. Las Repeticiones de ataque entrenan Agresividad, Punch y Aceleración, con la Agresividad ganando más. La Técnica entrena Descenso y Adoquines. La Aerodinámica entrena Contrarreloj y Llano. La Lectura de carrera entrena Colocación, Táctica y Agresividad. Cada sesión tiene un esfuerzo estándar: una salida larga es suave, el tempo es medio, y los intervalos, el umbral, el sprint, los Sectores de adoquines, los Ejercicios de abanicos y las Repeticiones de ataque son todos duros; la técnica, la aerodinámica y la lectura de carrera son todas suaves. Puedes elegir tú mismo Suave, Medio o Duro para cualquier sesión: Duro entrena más pero cansa más, y solo Duro conlleva riesgo de lesión. Las sesiones duras acumulan más fatiga que las suaves, pero no conllevan ningún riesgo de perder progreso."
+        "text": "Cada sesión da más XP a un conjunto concreto de habilidades, y un poco al resto de habilidades del ciclista. La Salida larga entrena Resistencia, Recuperación y Durabilidad. El Tempo entrena Tempo, Llano y Durabilidad. Los Intervalos mixtos entrenan Escalada, Punch y Tempo a partes iguales. Los Intervalos de montaña entrenan Escalada y Tempo, y la Escalada gana más que en la sesión mixta, pero el Punch no se entrena en absoluto. VO2max (punch) es la imagen especular: Punch y Tempo, con el Punch ganando más y la Escalada fuera. Las tres cubren la misma cantidad de trabajo, así que elegir una en lugar de otra mueve tus ganancias, no las aumenta. El Umbral entrena Tempo y Resistencia, con el Tempo ganando más. El Sprint entrena Sprint y Aceleración, con el Sprint ganando más. Las ocho siguientes dan el mismo peso a cada una de sus habilidades. Los Sectores de adoquines entrenan Adoquines, Durabilidad y Colocación. Los Ejercicios de abanicos entrenan Llano, Colocación y Durabilidad. Las Repeticiones de ataque entrenan Agresividad, Punch y Aceleración. Las Subidas largas entrenan Escalada, Tempo y Resistencia. El Lanzamiento entrena Aceleración, Llano y Colocación. Las Contrarrelojes cortas entrenan Contrarreloj y Llano. Las Contrarrelojes largas entrenan Contrarreloj y Resistencia. La Clásica de adoquines entrena Adoquines y Resistencia. La Técnica entrena Descenso y Adoquines. La Aerodinámica entrena Contrarreloj y Llano. La Lectura de carrera entrena Colocación, Táctica y Agresividad. Cada sesión tiene un esfuerzo estándar: una salida larga es suave, el tempo es medio, la técnica, la aerodinámica y la lectura de carrera son suaves, y todas las demás son duras. Puedes elegir tú mismo Suave, Medio o Duro para cualquier sesión: Duro entrena más pero cansa más, y solo Duro conlleva riesgo de lesión. Las sesiones duras acumulan más fatiga que las suaves, pero no conllevan ningún riesgo de perder progreso."
       },
       "typeGating": {
         "title": "¿Por qué un enfoque crece más rápido en unos ciclistas que en otros?",
@@ -1535,7 +1535,7 @@
       },
       "smartDefault": {
         "title": "¿Qué entrena un ciclista sin enfoque fijado?",
-        "text": "Un ciclista sin enfoque elegido no se queda sin entrenar: el asistente lo entrena hacia un enfoque que encaje con su tipo, por ejemplo un Sprinter por defecto va a Sprint y un Escalador a VO2max. Verás una pequeña nota “Asistente: ... (auto)” bajo el desplegable de enfoque cuando se aplique. Fijar tu propio enfoque siempre lo anula. Para aplicar un enfoque acorde con el tipo a varios ciclistas a la vez, selecciónalos y elige “Enfoque inteligente (según el tipo de ciclista)” en la barra de aplicación en bloque; los ciclistas que ya tienen un enfoque fijado se omiten, así que tus elecciones existentes nunca se sobrescriben."
+        "text": "Un ciclista sin enfoque elegido no se queda sin entrenar: el asistente lo entrena hacia un enfoque que encaje con su tipo, por ejemplo un Sprinter por defecto va a Sprint y un Escalador a Intervalos mixtos. Verás una pequeña nota “Asistente: ... (auto)” bajo el desplegable de enfoque cuando se aplique. Fijar tu propio enfoque siempre lo anula. Para aplicar un enfoque acorde con el tipo a varios ciclistas a la vez, selecciónalos y elige “Enfoque inteligente (según el tipo de ciclista)” en la barra de aplicación en bloque; los ciclistas que ya tienen un enfoque fijado se omiten, así que tus elecciones existentes nunca se sobrescriben."
       },
       "assistantSuggestions": {
         "title": "Pedir sugerencias al asistente",
@@ -2192,7 +2192,7 @@
     },
     "flatCobblesHardTrainingFaq": {
       "q": "¿Puedo entrenar Llano o Adoquines con intensidad Dura?",
-      "a": "Sí, con Sectores de adoquines y Ejercicios de abanicos. Los Sectores de adoquines entrenan los Adoquines con más dureza, con la Durabilidad y la Colocación mejorando de propina. Los Ejercicios de abanicos entrenan el Llano con más dureza, con la Colocación y la Durabilidad mejorando del mismo modo. Las sesiones Duras más antiguas siguen dejando fuera a ambos: Intervalos mixtos (Escalada, Punch, Tempo), Intervalos de escalada (Escalada, Tempo), Intervalos de punch (Punch, Tempo), Umbral (Contrarreloj, Tempo) y Sprint (Sprint, Aceleración). El Tempo (Normal), la Aerodinámica y la Técnica (ambas Suaves) también siguen funcionando, solo que a menor intensidad."
+      "a": "Sí. Para Adoquines tienes Sectores de adoquines (Adoquines, Durabilidad, Colocación) y Clásica de adoquines (Adoquines, Resistencia). Para Llano tienes Ejercicios de abanicos (Llano, Colocación, Durabilidad), Lanzamiento (Aceleración, Llano, Colocación) y Contrarrelojes cortas (Contrarreloj, Llano). Las demás sesiones duras no entrenan ninguna de las dos. El Tempo y la Aerodinámica también entrenan Llano, y la Técnica también entrena Adoquines, pero su esfuerzo estándar es menor: el Tempo es Medio, y la Aerodinámica y la Técnica son Suaves."
     },
     "scoutNetworkOwnRidersEstimateFaq": {
       "q": "¿Una mejor red de ojeo también mejora lo bien que veo a mis propios ciclistas?",

@@ -56,11 +56,89 @@ try {
   $notRepo = Join-Path $tmp 'not-a-repo'; New-Item -ItemType Directory -Force -Path $notRepo | Out-Null
   $r = Save-WorktreeUnversioned -WorktreePath $notRepo
   Check (-not $r.Ok) 'ukendt status: Ok=false'
+
+  # 5. En levende session i mappen (eller en undermappe) stopper enhver fjernelse (#8331).
+  $sessions = Join-Path $tmp 'sessions'; New-Item -ItemType Directory -Force -Path $sessions | Out-Null
+  $env:CZ_CLAUDE_SESSIONS_DIR = $sessions
+  function Set-Session([int]$ProcessId, [string]$Cwd) {
+    [IO.File]::WriteAllText((Join-Path $sessions "$ProcessId.json"), (@{ pid = $ProcessId; cwd = $Cwd; name = 'proeve' } | ConvertTo-Json))
+  }
+  function Clear-Sessions { Get-ChildItem -LiteralPath $sessions -File | ForEach-Object { [IO.File]::Delete($_.FullName) } }
+  $dead = 2147483600  # intet system uddeler saa hoejt et proces-id
+  $now = [datetime]::new(2030, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+  $old = $now.AddHours(-3)
+  function New-Orphan([string]$Name, [hashtable]$Files = @{}) {
+    $o = Join-Path $tmp "orphans/$Name"; New-Item -ItemType Directory -Force -Path $o | Out-Null
+    foreach ($k in $Files.Keys) {
+      $f = Join-Path $o $k; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f) | Out-Null
+      [IO.File]::WriteAllText($f, $Files[$k])
+    }
+    foreach ($e in @(Get-ChildItem -LiteralPath $o -Recurse -Force) + @(Get-Item -LiteralPath $o)) { $e.LastWriteTimeUtc = $old }
+    return $o
+  }
+  function Get-ArchiveCount([string]$Name) { return @(Get-ChildItem -LiteralPath $arch -Recurse -Directory -Filter "$Name-*").Count }
+
+  $wt = Join-Path $tmp 'wt-session'; G worktree add -q $wt -b claude/session
+  Set-Session $PID (Join-Path $wt 'frontend')
+  $r = Remove-WorktreeSafely -WorktreePath $wt -RepoRoot $repo -BaseRef 'HEAD'
+  Check (-not $r.Ok -and (Test-Path -LiteralPath (Join-Path $wt '.git'))) 'worktree med levende session: beholdt og uroert'
+  Clear-Sessions; Set-Session $dead $wt
+  $r = Remove-WorktreeSafely -WorktreePath $wt -RepoRoot $repo -BaseRef 'HEAD'
+  Check ($r.Ok -and -not (Test-Path -LiteralPath $wt)) 'worktree med afsluttet session: fjernet'
+  Clear-Sessions
+
+  # 6. Foraeldreloese mapper: arkiv foer sletning, og ved tvivl roeres intet.
+  $o = New-Orphan 'indhold' @{ 'noter/æøå maaling.md' = 'vigtigt'; 'a.txt' = 'a' }
+  $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
+  Check ($r.Ok -and -not (Test-Path -LiteralPath $o)) 'orphan med indhold: fjernet'
+  $out = Join-Path $tmp 'udpakket'; Expand-Archive -LiteralPath (Join-Path $r.ArchiveDir 'files.zip') -DestinationPath $out
+  Check ((Get-Content -LiteralPath (Join-Path $out 'noter/æøå maaling.md') -Raw) -eq 'vigtigt') 'orphan med indhold: filen kan hentes frem igen'
+
+  $o = New-Orphan 'tom'; $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
+  Check ($r.Ok -and -not (Test-Path -LiteralPath $o) -and (Get-ArchiveCount 'tom') -eq 0) 'tom orphan: fjernet uden arkiv'
+
+  $o = New-Orphan 'levende' @{ 'a.txt' = 'a' }; Set-Session $PID $o
+  $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
+  Check (-not $r.Ok -and (Test-Path -LiteralPath (Join-Path $o 'a.txt'))) 'orphan med levende session: beholdt'
+  Clear-Sessions; [IO.File]::WriteAllText((Join-Path $sessions "$PID.json"), '{"pid":')
+  $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
+  Check (-not $r.Ok -and (Test-Path -LiteralPath $o)) 'ulaeselig fil for en levende session: beholdt'
+  Clear-Sessions
+  Check ((Get-ArchiveCount 'levende') -eq 0) 'orphan med session: intet arkiv oprettet'
+
+  $o = New-Orphan 'frisk' @{ 'a.txt' = 'a' }; (Get-Item -LiteralPath (Join-Path $o 'a.txt')).LastWriteTimeUtc = $now.AddMinutes(-5)
+  Check (-not (Remove-OrphanDirSafely -Path $o -NowUtc $now).Ok -and (Test-Path -LiteralPath $o)) 'orphan aendret for 5 min siden: beholdt'
+  $o = New-Orphan 'hemmelig' @{ '.env' = 'X=1'; 'a.txt' = 'a' }
+  Check (-not (Remove-OrphanDirSafely -Path $o -NowUtc $now).Ok -and (Test-Path -LiteralPath (Join-Path $o 'a.txt'))) 'orphan med fil der ikke maa arkiveres: beholdt'
+  $o = New-Orphan 'stor' @{ 'a.txt' = 'a'; 'b.txt' = 'b'; 'c.txt' = 'c' }
+  Check (-not (Remove-OrphanDirSafely -Path $o -NowUtc $now -MaxFiles 2).Ok -and (Test-Path -LiteralPath $o)) 'stor orphan: beholdt'
+
+  $target = New-Orphan 'maal' @{ 'vigtig.txt' = 'v' }; $o = New-Orphan 'med-link'
+  New-Item -ItemType $(if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }) -Path (Join-Path $o 'link') -Target $target | Out-Null
+  (Get-Item -LiteralPath $o).LastWriteTimeUtc = $old
+  Check (-not (Remove-OrphanDirSafely -Path $o -NowUtc $now).Ok -and (Test-Path -LiteralPath (Join-Path $target 'vigtig.txt'))) 'orphan med link: beholdt, linkets maal uroert'
+
+  $o = New-Orphan 'intet-arkiv' @{ 'a.txt' = 'a' }
+  $spaerret = Join-Path $tmp 'spaerret'; [IO.File]::WriteAllText($spaerret, 'en fil, ikke en mappe')
+  $env:CZ_WORKTREE_ARCHIVE_ROOT = $spaerret
+  Check (-not (Remove-OrphanDirSafely -Path $o -NowUtc $now).Ok -and (Test-Path -LiteralPath (Join-Path $o 'a.txt'))) 'arkivet kan ikke skrives: beholdt'
+  $env:CZ_WORKTREE_ARCHIVE_ROOT = $arch
+
+  if ($IsWindows) {
+    # Et program uden sessionsfil (terminal, Codex) staar i mappen: Windows naegter at flytte den.
+    $o = New-Orphan 'i-brug' @{ 'a.txt' = 'a' }
+    $p = Start-Process -FilePath "$env:SystemRoot\System32\ping.exe" -ArgumentList '-n', '60', '127.0.0.1' -WorkingDirectory $o -WindowStyle Hidden -PassThru
+    try {
+      $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
+      Check (-not $r.Ok -and (Test-Path -LiteralPath (Join-Path $o 'a.txt')) -and (Get-ArchiveCount 'i-brug') -eq 0) 'orphan i brug af et andet program: beholdt, intet arkiv'
+    } finally { $p.Kill(); $p.WaitForExit() }
+  }
 } catch {
   Write-Host "FAIL undtagelse: $($_.Exception.Message) ($($_.InvocationInfo.ScriptLineNumber))" -ForegroundColor Red; $fails++
 } finally {
   Remove-Item Env:\CZ_WORKTREE_ARCHIVE_ROOT -ErrorAction SilentlyContinue
-  # Kun den midlertidige testmappe (ingen links i den); git-objekter er skrivebeskyttede.
+  Remove-Item Env:\CZ_CLAUDE_SESSIONS_DIR -ErrorAction SilentlyContinue
+  # Kun den midlertidige testmappe (.NET sletter et link, ikke dets maal); git-objekter er skrivebeskyttede.
   Get-ChildItem -LiteralPath $tmp -Recurse -Force -File | ForEach-Object { $_.IsReadOnly = $false }
   [IO.Directory]::Delete($tmp, $true)
 }

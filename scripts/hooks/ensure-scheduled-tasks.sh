@@ -12,8 +12,13 @@
 
 set -u
 
+# #8331: ikke igen, naar samtalen bare forkortes.
+# shellcheck source=lib/hook-source.sh
+. "$(dirname "$0")/lib/hook-source.sh"
+hook_started_by_compact && exit 0
+
 # #8206: relativt til scriptet, ikke til hook-cwd.
-CONFIG_DIR="$(dirname "$0")/../scheduled-tasks"
+CONFIG_DIR="${CZ_SCHEDULED_TASKS_DIR:-$(dirname "$0")/../scheduled-tasks}"
 SCHED_DIR="$HOME/.claude/scheduled-tasks"
 
 [ -d "$CONFIG_DIR" ] || exit 0
