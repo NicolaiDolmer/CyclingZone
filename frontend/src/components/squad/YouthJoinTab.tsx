@@ -10,7 +10,8 @@ import { AcademyIcon, ChevronRightIcon, ExchangeIcon, GavelIcon, Section } from 
 import { buttonClass } from "../ui/buttonStyles.js";
 import { formatClock24 } from "../../lib/intlLocale.ts";
 import { shortRaceDay } from "../../lib/shortRaceDay.ts";
-import { RiderLink, SectionAction, SectionHeader, TeamLink } from "./squadUi.ts";
+import RiderNameCell from "../rider/RiderNameCell";
+import { SectionAction, SectionHeader, TeamLink } from "./squadUi.ts";
 import { youthRacesHref } from "./youthRoutes.ts";
 import { listedRaces, waysToFind, type FindWay, type JoinView, type YouthSeat } from "./youthJoinModel.ts";
 import type { SeatAction } from "../../data/useYouthSeat.ts";
@@ -75,7 +76,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
           <SubList title={t("join.unavailable.title")}>
             {seat.unavailable.map((rider) => (
               <li key={rider.id} className={ROW}>
-                <RiderLink id={rider.id} className="min-w-0 text-cz-1 hover:underline">{rider.name}</RiderLink>
+                <RiderNameCell id={rider.id} name={rider.name} wrap className="text-cz-1 hover:underline" />
                 <span className="text-right text-cz-2">
                   {rider.reason === "leaving" ? t("join.unavailable.leaving") : t(`join.unavailable.tooOld.${seat.squad}`)}
                 </span>
