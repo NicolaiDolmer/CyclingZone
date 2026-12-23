@@ -72,7 +72,8 @@ async function world(t, { on = true, noFall = false, aging = null } = {}) {
     await assert.doesNotReject(async () => db.exec(sql), name);
   }
   await db.exec(`INSERT INTO app_config(key,value) VALUES ('market_commitment_6181','"on"'), ('academy_enabled','true'), ('season_transition_planned_at','"${CHANGE}"')
-      ${on ? `, ('auctions_cross_season_8875','"on"')` : ""}${noFall ? `, ('auction_no_fall_9390','"on"')` : ""};
+      ${on ? `, ('auctions_cross_season_8875','"on"')` : ""}${noFall ? `, ('auction_no_fall_9390','"on"')` : ""}
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
     INSERT INTO seasons(id,number,status,start_date) VALUES ('${S6}',6,'active','2099-11-29'), ('${S7}',7,'upcoming','2099-12-27');`);
   if (aging) {
     await db.query("UPDATE app_config SET value=$1::jsonb WHERE key='gradual_aging_8531'", [JSON.stringify(aging)]);
@@ -91,8 +92,9 @@ async function world(t, { on = true, noFall = false, aging = null } = {}) {
   const team = async (name, row = {}) => { const teamId = id(next++); await insert("users", { id: teamId }); await insert("teams", { id: teamId, user_id: teamId, name, division: 3, junior_league_division_id: 2, balance: 1_000_000, ...row }); return teamId; };
   const rider = async (row = {}) => { const riderId = id(next++); await insert("riders", { id: riderId, firstname: "Test", lastname: `R${next}`, birthdate: born(27), squad: "senior",
     salary: 1000, contract_length: 2, contract_end_season: 8, market_value: 50_000, base_value: 50_000, current_production_value: 4000, potentiale: 4, primary_type: "climber", ...row }); return riderId; };
-  const auction = async (riderId, end, row = {}) => { const auctionId = id(next++); await insert("auctions", { id: auctionId, rider_id: riderId, status: "active", starting_price: 100, current_price: 100,
-    calculated_end: end, requested_start: "2099-12-25T10:00:00Z", created_at: new Date().toISOString(), ...row }); return auctionId; };
+  // The change compares created_at with its own start, which is the database's clock.
+  const auction = async (riderId, end, row = {}) => { const auctionId = id(next++); const { now } = (await db.query("SELECT clock_timestamp() AS now")).rows[0]; await insert("auctions", { id: auctionId, rider_id: riderId, status: "active", starting_price: 100, current_price: 100,
+    calculated_end: end, requested_start: "2099-12-25T10:00:00Z", created_at: now.toISOString(), ...row }); return auctionId; };
   const get = async (table, rowId) => (await supabase.from(table).select("*").eq("id", rowId).single()).data;
   return { db, connect, supabase, insert, team, rider, auction, get };
 }

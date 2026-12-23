@@ -8,6 +8,7 @@ import {
 } from "./auctionSeasonChange8875.ts";
 import { countAuctionsBlockingSeasonChange } from "./auctionSeasonBlockers8875.ts";
 import { applyLeaderShiftExtension, DEFAULT_AUCTION_CONFIG } from "./auctionEngine.js";
+import { readFileSync } from "node:fs";
 import { listSeasonCutoverBlockers } from "./seasonCutoverStart9435.js";
 import { LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
 
@@ -128,6 +129,21 @@ test("#8875 (16): nothing is settled in the pause, and a settlement that fails k
   assert.match((await run(null, never, { code: "57014", message: "timeout" })).result.message, /timeout/);
 });
 
+test("#8875: the auction engine pulls in no package; the frontend's type check follows it without the backend's packages", () => {
+  const seen = new Set(), packages = new Set(), queue = [new URL("./auctionEngine.js", import.meta.url).href];
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, from] of readFileSync(new URL(file), "utf8").matchAll(/(?:^import\s*|^(?:import|export)\s[^;"']*?\sfrom\s*|\bimport\()["']([^"']+)["']/gm)) {
+      if (from.startsWith(".")) queue.push(new URL(from, file).href);
+      else if (!from.startsWith("node:")) packages.add(`${file.split("/").at(-1)}: ${from}`);
+    }
+  }
+  assert.ok(seen.size > 5, "the walk follows the imports");
+  assert.deepEqual([...packages], []);
+});
+
 test("#8875 (13): during the change a bid gets one fixed answer; otherwise the marker is removed when the answer is sent", async () => {
   const request = async (gate) => {
     const answer = { status: 200, body: null, finish: null, went: false };
@@ -149,8 +165,13 @@ test("#8875 (13): during the change a bid gets one fixed answer; otherwise the m
   const gate = outsideSeasonChange(off, { clock: () => now });
   for (now of [0, 29_999, 30_000]) assert.equal((await request(gate)).went, true);
   assert.equal(off.calls.length, 2, "switched off costs one question every 30 seconds");
-  const [broken] = await quiet(() => request(outsideSeasonChange(db(null, { code: "57014", message: "timeout" }))));
-  assert.equal(broken.went, true, "the database still refuses in the pause");
+  const failed = (options) => quiet(() => request(outsideSeasonChange(fakeDb({ ...options, rpc: { begin_auction_write_8875: () => ({ data: null, error: { code: "57014", message: "timeout" } }) } }))));
+  for (const options of [{ on: true }, { fail: { app_config: "down" } }]) {
+    const [refused] = await failed(options);
+    assert.deepEqual([refused.status, refused.body?.errorCode, refused.went], [503, "team_lookup_failed", false], "no marker, no bid: the change could start between its writes");
+  }
+  const [asToday] = await failed({ on: false });
+  assert.deepEqual([asToday.status, asToday.went], [200, true], "switched off: as today");
 });
 
 test("#8875 (5): the winner of a rider whose contract ran out gets a new contract; every other contract is inherited", () => {

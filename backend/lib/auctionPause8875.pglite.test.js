@@ -33,9 +33,12 @@ async function setup(t, { on = true } = {}) {
   await db.exec(await file("2026-12-08-9302-season-cutover.sql"));
   await db.exec(await file("2026-12-08-9302-season-resume.sql"));
   const migration = await file("2026-12-23-8875-auctions-across-season-change.sql");
+  await db.exec("ALTER TABLE app_config ADD COLUMN description text");
   await db.exec(migration);
+  assert.equal(await one(db, "SELECT value FROM app_config WHERE key='auctions_cross_season_8875'"), "off", "the migration creates the switch, off");
+  if (on) await db.exec(`UPDATE app_config SET value='"on"' WHERE key='auctions_cross_season_8875'`);
   await db.exec(migration); // idempotent
-  if (on) await db.exec(`INSERT INTO app_config VALUES('auctions_cross_season_8875','"on"')`);
+  assert.equal(await one(db, "SELECT public.auctions_cross_season_8875_on()"), on, "a second run leaves the switch as it is");
   await db.exec(`INSERT INTO seasons(id,number,status,start_date) VALUES('${S6}',6,'active','2099-11-29'),('${S7}',7,'upcoming','2099-12-27');
     INSERT INTO teams(id,balance) VALUES('${TEAM}',1000000);`);
   return db;
@@ -161,7 +164,7 @@ test("#8875: the emergency way out in the runbook opens the market and gives end
   await db.query("UPDATE season_cutover_readiness SET worker_token=NULL, worker_expires_at=NULL");
   await db.exec(sql);
   await bid(db, later);
-  assert.ok(Date.parse(await endOf(db, ended)) > Date.now(), "an auction that ran out does not close at once");
+  assert.equal(await one(db, "SELECT calculated_end > clock_timestamp() FROM auctions WHERE id=$1", [ended]), true, "an auction that ran out does not close at once");
   assert.equal(await endOf(db, later), "2099-12-27T12:00:00.000Z");
 });
 
@@ -184,7 +187,7 @@ test("#8875: switch off, the change and the auctions behave exactly as today", a
   await autobid(db, running);
   await auction(db, "2099-12-27T12:00:00Z");
   // Turned on in the middle of a change: no pause starts, and none ends.
-  await db.exec(`INSERT INTO app_config VALUES('auctions_cross_season_8875','"on"')`);
+  await db.exec(`UPDATE app_config SET value='"on"' WHERE key='auctions_cross_season_8875'`);
   await bid(db, running);
   await open(db);
   assert.equal(await endOf(db, running), "2099-12-26T16:05:00.000Z");

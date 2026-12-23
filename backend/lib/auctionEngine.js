@@ -35,7 +35,7 @@
  *   Bid 22:55 → ends next-open + 05  (e.g. Fri 22:55 → Sat 08:05)
  */
 import { fetchSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
-import { seasonChangeLimit } from "./auctionSeasonChange8875.ts";
+import { seasonChangeLimit } from "./auctionSeasonLimit8875.ts";
 
 const GAME_TIMEZONE = "Europe/Copenhagen";
 

@@ -38,13 +38,12 @@ import { SEASON_RIDER_PROGRESSION_ENABLED } from "./economyConstants.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import {
-  developRiderSeasonV2, buildCapsForRider, sameCaps, resolveSeasonRetirement, xpAgingConfig,
+  developRiderSeasonV2, buildCapsForRider, sameCaps, xpAgingConfig,
 } from "./riderProgression.js";
 import { loadSeasonDevelopmentLoad } from "./seasonDevelopmentLoad.js";
 import { loadRiderWear, addWear, ABILITY_WEAR_PATCH_KEY } from "./riderWear6110.js";
 import {
   RETIREMENT_NOTICE_COLUMNS,
-  frozenNoticeFor,
   isInSeededWindow,
   noticeFreezePatch,
 } from "./retirementNotice.js";
@@ -60,14 +59,11 @@ import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 // en renheds-kontrakt derfor ikke kunne importere den. Se riderSeasonAge.js for de to
 // bugs duplikaterne kostede (#3071, #3081).
 export { LAUNCH_REFERENCE_YEAR, ageForSeason } from "./riderSeasonAge.js";
-import { ageForSeason } from "./riderSeasonAge.js";
+// Pensionsspørgsmålet bor i seasonStartRetirement.ts, så auktionskoden kan stille det uden motoren (#8875).
+export { SEASON_RIDER_COLUMNS, seasonStartRetirementInputs, willRetireAtSeasonStart } from "./seasonStartRetirement.ts";
+import { SEASON_RIDER_COLUMNS, seasonStartRetirementInputs, willRetireAtSeasonStart } from "./seasonStartRetirement.ts";
 
 
-// #5842: kun de felter udviklingen, aldringen og pensionen bruger.
-// valuation_type og base_value hentes ikke længere: motoren regner ingen
-// værdi (se headeren). secondary_type er med for evne-loftet (buildCapsForRider).
-export const SEASON_RIDER_COLUMNS =
-  "id, primary_type, secondary_type, potentiale, birthdate, is_u25, is_retired, team_id, firstname, lastname";
 
 // #5073: varsel-kolonnerne SKAL med — cutover læser det svar spilleren allerede
 // har set i stedet for at rulle et nyt (se resolveSeasonRetirement).
@@ -99,42 +95,6 @@ async function fetchRidersForSeason(supabase, teamId = null) {
     );
     return load(SEASON_RIDER_COLUMNS);
   }
-}
-
-/**
- * #4153 · Motorens pensions-input for ÉN rytter ved sæsonstart `seasonNumber`.
- * Det ENESTE sted input'et sammensættes: developRidersForSeason bruger det selv,
- * og willRetireAtSeasonStart (sæson-payrollens spørgsmål) bruger det også.
- *
- * Returnerer null når motoren springer rytteren over (mangler type, potentiale
- * eller en alder) — en sådan rytter pensioneres ikke i skiftet.
- *
- * `endingSeason` er null ved kald uden sæsonnummer (tests/orchestrator), og så
- * er der intet frosset varsel at læse (#5073).
- */
-export function seasonStartRetirementInputs(riderRow, seasonNumber) {
-  if (!riderRow?.primary_type || riderRow.potentiale == null) return null;
-  const age = ageForSeason(riderRow.birthdate, seasonNumber);
-  if (age == null) return null;
-  const endingSeason = seasonNumber != null ? Number(seasonNumber) - 1 : null;
-  const frozenRetirementNotice = endingSeason != null ? frozenNoticeFor(riderRow, endingSeason) : null;
-  return { age, endingSeason, frozenRetirementNotice };
-}
-
-/**
- * #4153 · Pensioneres rytteren af motoren, når sæson `seasonNumber` starter?
- * Samme input (seasonStartRetirementInputs) og samme regel
- * (riderProgression.resolveSeasonRetirement) som developRiderSeasonV2 bruger i
- * developRidersForSeason — ingen kopi af reglen.
- */
-export function willRetireAtSeasonStart(riderRow, seasonNumber) {
-  const inputs = seasonStartRetirementInputs(riderRow, seasonNumber);
-  if (!inputs) return false;
-  return resolveSeasonRetirement(
-    { id: riderRow.id, frozenRetirementNotice: inputs.frozenRetirementNotice },
-    inputs.age,
-    seasonNumber,
-  ).retire;
 }
 
 /**

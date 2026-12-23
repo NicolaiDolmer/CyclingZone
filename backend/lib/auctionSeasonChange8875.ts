@@ -4,9 +4,11 @@
 // side, behind the same switch: app_config auctions_cross_season_8875. Off = the old rules.
 import { randomUUID } from "node:crypto";
 import { contractOnAcquirePatch } from "./contractSeed.js";
+import { type Db, isAuctionsCrossSeasonOn } from "./auctionSeasonLimit8875.ts";
 import { readAll, readAllIn } from "./readAll.ts";
 
-export const AUCTIONS_CROSS_SEASON_FLAG = "auctions_cross_season_8875";
+export * from "./auctionSeasonLimit8875.ts";
+
 export const AUCTIONS_PAUSED_CODE = "auctions_paused_season_change";
 export const SETTLEMENT_BUSY_CODE = "auction_settlement_busy";
 export const OPEN_STATUSES = ["active", "extended"];
@@ -14,60 +16,7 @@ const NO_SUCH_FUNCTION = new Set<string | undefined>(["PGRST202", "42883"]);
 /** How long a server may believe that the switch is off before it asks again on a bid. */
 const OFF_CACHE_MS = 30_000;
 
-// The Supabase client is untyped in the backend (same convention as the rest of the core).
-export type Db = any;
 type DbError = { code?: string; message?: string } | null | undefined;
-
-/** Throws on a read error; every caller has its own safe answer to that. */
-export async function isAuctionsCrossSeasonOn(supabase: Db): Promise<boolean> {
-  const { data, error } = await supabase.from("app_config")
-    .select("value").eq("key", AUCTIONS_CROSS_SEASON_FLAG).maybeSingle();
-  if (error) throw new Error(`auctionSeasonChange8875: flag lookup failed: ${error.message}`);
-  return data?.value === true || data?.value === "on";
-}
-
-/** Which of these riders the engine retires when `seasonNumber` starts. The engine's own rule. */
-export async function retiringAmong(supabase: Db, riderIds: string[], seasonNumber: number): Promise<Set<string>> {
-  if (riderIds.length === 0) return new Set();
-  // Dynamic: keeps the season engine out of the auction code's static graph (and the frontend's type check).
-  const [{ SEASON_RIDER_COLUMNS, willRetireAtSeasonStart }, { RETIREMENT_NOTICE_COLUMNS }] = await Promise.all([
-    import("./riderProgressionEngine.js"), import("./retirementNotice.js"),
-  ]);
-  const riders: any[] = await readAllIn([...new Set(riderIds)], "id", () => supabase.from("riders")
-    .select(`${SEASON_RIDER_COLUMNS}, ${RETIREMENT_NOTICE_COLUMNS}`));
-  const found = new Set(riders.map((rider) => rider.id));
-  const missing = riderIds.filter((id) => !found.has(id));
-  if (missing.length > 0) throw new Error(`auctionSeasonChange8875: riders not found: ${missing.length}`);
-  return new Set(riders.filter((rider) => willRetireAtSeasonStart(rider, seasonNumber)).map((rider) => rider.id));
-}
-
-/** "rider_retires": the rider retires at the change. "season_change": the old rule, for everyone. */
-export type SeasonChangeLimit = "rider_retires" | "season_change" | null;
-
-/**
- * Why must this rider's auction end before the season change? null = it may cross. Ask only when
- * the end would cross. With the switch off, or when the answer cannot be read, the old rule holds.
- */
-export async function seasonChangeLimit(supabase: Db, riderId: string): Promise<SeasonChangeLimit> {
-  try {
-    if (!(await isAuctionsCrossSeasonOn(supabase))) return "season_change";
-    const { data: season, error } = await supabase.from("seasons").select("number").eq("status", "active").maybeSingle();
-    if (error || !Number.isInteger(season?.number)) throw new Error(error?.message ?? "no active season");
-    return (await retiringAmong(supabase, [riderId], season.number + 1)).has(riderId) ? "rider_retires" : null;
-  } catch (error) {
-    console.error("auctionSeasonChange8875: the rider's auction may not cross the change:", error instanceof Error ? error.message : error);
-    return "season_change";
-  }
-}
-
-/** The 400 body for an end that is too late. `boundaryText` is locale-neutral ("26/12 17:00"). */
-export function seasonChangeLimitBody(limit: Exclude<SeasonChangeLimit, null>, boundaryText: string) {
-  return limit === "rider_retires"
-    ? { error: `The rider retires at the season change, so the auction must end before ${boundaryText}`,
-      errorCode: "auction_rider_retires_at_season_change", errorParams: { boundaryAt: boundaryText } }
-    : { error: `Auctions can't end after the season change (${boundaryText})`,
-      errorCode: "auction_end_crosses_season_transition", errorParams: { boundaryAt: boundaryText } };
-}
 
 /**
  * Which of these riders are on an open auction the season change must leave alone: not released
@@ -201,6 +150,9 @@ export async function releaseExpiredAfterAuctions(
 /** The database refused an auction, bid or autobid because the season is changing right now. */
 export const isAuctionsPausedError = (error: DbError): boolean => String(error?.message ?? "").includes(AUCTIONS_PAUSED_CODE);
 
+/** The neutral text every page already has in five languages; the code is older than this use of it. */
+const SERVER_ERROR_BODY = Object.freeze({ error: "The server returned an error. Try again shortly", errorCode: "team_lookup_failed" });
+
 export const AUCTIONS_PAUSED_RESPONSE = Object.freeze({
   status: 409,
   body: Object.freeze({
@@ -242,8 +194,9 @@ export async function settleOutsideSeasonChange<T>(
 /**
  * Express middleware for the routes that write bids, autobids and auctions. A bid is several
  * writes; the marker keeps the season change from starting between them. While the season
- * changes, the player gets one fixed answer. If the marker cannot be written the request goes on:
- * the database still refuses every write in the pause.
+ * changes, the player gets one fixed answer. If the marker cannot be written the bid is refused: the
+ * change could start between its writes, and the leader it saves would not be the one who leads. With
+ * the switch off nothing can pause, so the request goes on as always.
  */
 export function outsideSeasonChange(supabase: Db, { clock = () => Date.now() }: { clock?: () => number } = {}) {
   let offUntil = 0;
@@ -251,7 +204,11 @@ export function outsideSeasonChange(supabase: Db, { clock = () => Date.now() }: 
     if (clock() < offUntil) return next();
     const token = randomUUID();
     const { data: state, error } = await supabase.rpc("begin_auction_write_8875", { p_token: token });
-    if (error && !NO_SUCH_FUNCTION.has(error.code)) console.error("auctionSeasonChange8875: bid marker failed:", error.message);
+    if (error && !NO_SUCH_FUNCTION.has(error.code)) {
+      console.error("auctionSeasonChange8875: bid marker failed:", error.message);
+      const on = await isAuctionsCrossSeasonOn(supabase).catch(() => true);
+      return on ? res.status(503).json(SERVER_ERROR_BODY) : next();
+    }
     if (state === "paused") return res.status(AUCTIONS_PAUSED_RESPONSE.status).json(AUCTIONS_PAUSED_RESPONSE.body);
     if (state === "open") {
       res.once("finish", async () => {

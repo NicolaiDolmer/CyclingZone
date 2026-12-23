@@ -3,7 +3,8 @@
 --
 -- This file holds what only the database can guarantee: the auction pause while the change
 -- runs. Everything is behind ONE switch, app_config.auctions_cross_season_8875 ("on"/true).
--- The switch is NOT seeded here; missing = off = no pause ever starts and every write passes.
+-- The switch is created here, off, and an existing value is left alone. Off or missing = no pause
+-- ever starts and every write passes.
 --
 --   1. The pause starts in the same transaction as the change's own claim row and ends in the
 --      same transaction that opens the next season. It is a row, not a process: a crashed
@@ -26,6 +27,10 @@
 -- Idempotent. No existing rows are changed by the migration itself.
 BEGIN;
 SET LOCAL lock_timeout = '3s';
+
+INSERT INTO public.app_config (key, value, description)
+VALUES ('auctions_cross_season_8875', '"off"'::jsonb, '#8875: "on" = auctions run across the season change, and the wage message goes out before it. Owner switches it on. Never on over a season change together with auction_no_fall_9390.')
+ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.auctions_cross_season_8875_on()
 RETURNS boolean
