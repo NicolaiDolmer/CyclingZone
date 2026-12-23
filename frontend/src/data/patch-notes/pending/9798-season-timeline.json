@@ -8,11 +8,11 @@
       "area": "races",
       "en": {
         "title": "Your whole season on one line",
-        "body": "On the new planning page, Season now starts with all your races on one line. The colour and the number show which races still need riders. Pick a race to open it."
+        "body": "On the new planning page, Season now starts with all your races on one line. Pick a race to open it."
       },
       "da": {
         "title": "Hele din sæson på én linje",
-        "body": "På den nye planlægningsside begynder Sæson nu med alle dine løb på én linje. Farven og antallet viser, hvilke løb der mangler ryttere. Vælg et løb for at åbne det."
+        "body": "På den nye planlægningsside begynder Sæson nu med alle dine løb på én linje. Vælg et løb for at åbne det."
       },
       "refs": [
         9798
