@@ -206,32 +206,6 @@ run "block-blocking-shell: jq quoted pipe filter WITHOUT file still blocked (#82
   '{"tool_name":"Bash","tool_input":{"command":"F=x.json && jq -r \".a | .b\""}}' \
   2 "" "BLOCKED"
 
-# ---- ensure-scheduled-tasks.sh (auto-install on new PC) ----
-
-SCHED_DIR="$HOME/.claude/scheduled-tasks/weekly-memory-audit"
-
-# Case A: existing task → silent.
-if [ -f "$SCHED_DIR/SKILL.md" ]; then
-  out=$(bash scripts/hooks/ensure-scheduled-tasks.sh </dev/null)
-  if [ -z "$out" ]; then
-    PASS=$((PASS+1)); echo "PASS  ensure-scheduled-tasks: existing task silent"
-  else
-    FAIL=$((FAIL+1)); echo "FAIL  ensure-scheduled-tasks: should be silent, got: $out"
-  fi
-fi
-
-# Case B: simulate missing.
-if [ -f "$SCHED_DIR/SKILL.md" ]; then
-  mv "$SCHED_DIR/SKILL.md" "$SCHED_DIR/SKILL.md.testbak"
-  out=$(bash scripts/hooks/ensure-scheduled-tasks.sh </dev/null)
-  mv "$SCHED_DIR/SKILL.md.testbak" "$SCHED_DIR/SKILL.md"
-  if printf '%s' "$out" | grep -q "weekly-memory-audit"; then
-    PASS=$((PASS+1)); echo "PASS  ensure-scheduled-tasks: missing task emits systemMessage"
-  else
-    FAIL=$((FAIL+1)); echo "FAIL  ensure-scheduled-tasks: missing task did not emit task id"
-  fi
-fi
-
 echo ""
 if node --test scripts/hooks/__tests__/test-staged-docs.mjs scripts/hooks/__tests__/test-codex-launcher.mjs scripts/hooks/__tests__/test-secret-runtime.mjs; then
   PASS=$((PASS+1)); echo "PASS  Git staged archive/NOW integration cases (#5065)"

@@ -2,11 +2,11 @@
 # cycling-manager: SessionStart self-heal
 # - Pulls main if behind origin (FF-only, never destructive)
 # - Removes stale claude/* worktrees that are fully merged to origin/main
-# - Removes orphan disk dirs in .claude/worktrees/ (with OneDrive-lock retry)
+# - Removes orphan disk dirs in .claude/worktrees/ (unused ones only, contents archived first)
 # - Removes merged local feature branches without worktrees (claude/* feat/* fix/* chore/* docs/* ci/* refactor/*)
 # - Skips the current session's own worktree (impossible to remove from inside)
-# - Skips dirs with activity in last 30 min (likely concurrent session)
-# - Emits a one-line systemMessage summarizing what was cleaned (visible to user)
+# - Skips dirs a live session works in, and dirs with activity in last 30 min
+# - Writes one line to .claude/run/worktree-cleanup.log; never a message in the session
 # Always exits 0; never blocks Claude session start.
 #
 # Cross-PC: REPO root is detected via `git rev-parse --show-toplevel` from CWD,
@@ -26,6 +26,11 @@ set +e
 
 # Kraever bash 4+ (declare -A, printf %(%s)T). Fail-open: et hook maa aldrig blokere paa gammel bash.
 [ "${BASH_VERSINFO[0]:-0}" -ge 4 ] || exit 0
+
+# #8331: ikke igen, naar samtalen bare forkortes.
+# shellcheck source=lib/hook-source.sh
+. "$(dirname "$0")/lib/hook-source.sh"
+hook_started_by_compact && exit 0
 
 CWD="$PWD"
 # Sikkerhed (Codex/Vercel 16/11): loggen skal have et unikt, sikkert navn pr. kørsel.
@@ -52,23 +57,22 @@ esac
 REMOVED_WTS=0
 REMOVED_DIRS=0
 REMOVED_BRANCHES=0
-SKIPPED_LOCKED=0
 
 # Current worktree top = REPO (rev-parse ovenfor koerte fra CWD).
 CURRENT_WT="$REPO"
 
 cd "$REPO" || exit 0
 
-# Helper: rm with retry for OneDrive file-locks. 3 tries, 1s apart.
-rm_with_retry() {
-  local target="$1"
-  local i
-  for i in 1 2 3; do
-    rm -rf "$target" 2>>"$LOG"
-    [ ! -e "$target" ] && return 0
-    sleep 1
-  done
-  return 1
+# Helper: fjern flere mapper i EEN pwsh (#8240). $1 = PowerShell-kaldet, hvor $p er stien;
+# resten er stierne. Skriver "REMOVED <indeks>" for hver fjernet mappe: indekset, ikke
+# stien, saa konsol-kodning aldrig kan forvanske svaret. Stierne gives som PowerShell-
+# strenge med fordoblede apostroffer, og stdin lukkes, saa pwsh aldrig laeser hookens input.
+ps_q() { local s="${1//\'/\'\'}"; printf "'%s'" "$s"; }
+remove_batch() {
+  local call="$1" list="" p
+  shift
+  for p in "$@"; do list="${list:+$list,}$(ps_q "$p")"; done
+  pwsh -NoProfile -NonInteractive -Command ". $(ps_q "$REPO/scripts/lib/archive-worktree-unversioned.ps1"); \$l = @($list); for (\$i = 0; \$i -lt \$l.Count; \$i++) { \$p = \$l[\$i]; if (($call).Ok) { [Console]::Out.WriteLine('REMOVED ' + \$i) } }" </dev/null 2>>"$LOG"
 }
 
 # Helper: convert C:/foo/bar -> /c/foo/bar for MSYS stat/rm compatibility.
@@ -154,16 +158,7 @@ done
 if [ "${#REMOVE_PATHS[@]}" -gt 0 ]; then
   # #6687/#7446: links ud foerst, ellers foelger '--force' en junction og toemmer maalet.
   # #7837: links ud + arkiv af alt ikke-versioneret (ogsaa ignorerede filer) foer fjernelse.
-  # EEN pwsh for alle kandidater (#8240); stierne gives som PowerShell-strenge
-  # med fordoblede apostroffer, og svaret er kandidatens indeks (ikke stien),
-  # saa konsol-kodning aldrig kan forvanske svaret. stdin lukkes, saa pwsh
-  # aldrig laeser af hookens input.
-  ps_q() { local s="${1//\'/\'\'}"; printf "'%s'" "$s"; }
-  PS_LIST=""
-  for wt in "${REMOVE_PATHS[@]}"; do
-    PS_LIST="${PS_LIST:+$PS_LIST,}$(ps_q "$wt")"
-  done
-  PS_CMD=". $(ps_q "$REPO/scripts/lib/archive-worktree-unversioned.ps1"); \$l = @($PS_LIST); for (\$i = 0; \$i -lt \$l.Count; \$i++) { if ((Remove-WorktreeSafely -WorktreePath \$l[\$i] -RepoRoot $(ps_q "$REPO")).Ok) { [Console]::Out.WriteLine('REMOVED ' + \$i) } }"
+  # #8331: funktionen naegter selv, hvis en levende session arbejder i mappen.
   while IFS= read -r line; do
     line="${line%$'\r'}"
     case "$line" in
@@ -181,7 +176,7 @@ if [ "${#REMOVE_PATHS[@]}" -gt 0 ]; then
         fi
         ;;
     esac
-  done < <(pwsh -NoProfile -NonInteractive -Command "$PS_CMD" </dev/null 2>>"$LOG")
+  done < <(remove_batch "Remove-WorktreeSafely -WorktreePath \$p -RepoRoot $(ps_q "$REPO")" "${REMOVE_PATHS[@]}")
 
   # 2b skal se worktree-listen EFTER fjernelserne (som foer).
   TRACKED=()
@@ -191,9 +186,11 @@ if [ "${#REMOVE_PATHS[@]}" -gt 0 ]; then
 fi
 
 # 2b. Sweep orphan disk dirs in .claude/worktrees/ — dirs without valid .git link.
-# Safe because: a dir without .git file (or with .git pointing to a missing admin
-# record) cannot host an active git/Claude session — it's a phantom from a
-# previous session that crashed before cleanup. No activity guard needed.
+# #8331: en mappe uden .git KAN vaere i brug (22/12 arbejdede en session i en, der var
+# toemt under den). Remove-OrphanDirSafely fjerner derfor kun en mappe, som ingen session
+# eller andet program bruger, og som har ligget stille; indhold arkiveres og kontrolleres
+# foerst (regel 38). Resten bliver liggende og vises af close-out-cleanup.ps1.
+ORPHANS=()
 for d in "$REPO"/.claude/worktrees/*/; do
   [ -d "$d" ] || continue
   d_clean="${d%/}"
@@ -216,12 +213,13 @@ for d in "$REPO"/.claude/worktrees/*/; do
     fi
   fi
 
-  if rm_with_retry "$d_clean"; then
-    REMOVED_DIRS=$((REMOVED_DIRS + 1))
-  else
-    SKIPPED_LOCKED=$((SKIPPED_LOCKED + 1))
-  fi
+  ORPHANS+=("$d_norm")
 done
+if [ "${#ORPHANS[@]}" -gt 0 ]; then
+  while IFS= read -r line; do
+    case "$line" in "REMOVED "*) REMOVED_DIRS=$((REMOVED_DIRS + 1)) ;; esac
+  done < <(remove_batch "Remove-OrphanDirSafely -Path \$p -NowUtc ([DateTimeOffset]::FromUnixTimeSeconds($NOW_EPOCH).UtcDateTime) -QuietMinutes $((ACTIVITY_GUARD_SEC / 60))" "${ORPHANS[@]}")
+fi
 
 # 2c. Sweep merged local feature branches with no worktree attached.
 # Common prefixes for branches that ship via PR and become orphans.
@@ -245,22 +243,9 @@ fi
 # 3. Clean admin records for already-deleted worktree directories.
 git worktree prune
 
-# 4. Emit summary as systemMessage so user sees the hook fired.
-TOTAL=$((REMOVED_WTS + REMOVED_DIRS + REMOVED_BRANCHES))
-if [ "$TOTAL" -gt 0 ] || [ "$SKIPPED_LOCKED" -gt 0 ]; then
-  PARTS=""
-  [ "$REMOVED_WTS" -gt 0 ] && PARTS="$PARTS$REMOVED_WTS worktree(s), "
-  [ "$REMOVED_DIRS" -gt 0 ] && PARTS="$PARTS$REMOVED_DIRS orphan dir(s), "
-  [ "$REMOVED_BRANCHES" -gt 0 ] && PARTS="$PARTS$REMOVED_BRANCHES branch(es), "
-  PARTS="${PARTS%, }"
-  if [ "$TOTAL" -gt 0 ] && [ "$SKIPPED_LOCKED" -gt 0 ]; then
-    MSG="Worktree-cleanup: ryddet $PARTS. ${SKIPPED_LOCKED} dir(s) blokeret af OneDrive-lock — selv-rydder næste session."
-  elif [ "$TOTAL" -gt 0 ]; then
-    MSG="Worktree-cleanup: ryddet $PARTS."
-  else
-    MSG="Worktree-cleanup: ${SKIPPED_LOCKED} dir(s) blokeret af OneDrive-lock — selv-rydder næste session."
-  fi
-  printf '{"systemMessage": "%s"}\n' "$MSG"
+# 4. Spor i en lokal logfil, ingen besked i samtalen (#8331): der er intet, ejeren skal goere.
+if [ $((REMOVED_WTS + REMOVED_DIRS + REMOVED_BRANCHES)) -gt 0 ] && mkdir -p "$REPO/.claude/run"; then
+  printf '%(%F %T)T ryddet: %d worktree(s), %d mappe(r), %d gren(e)\n' "$NOW_EPOCH" "$REMOVED_WTS" "$REMOVED_DIRS" "$REMOVED_BRANCHES" >>"$REPO/.claude/run/worktree-cleanup.log"
 fi
 
 exit 0
