@@ -34,9 +34,11 @@ await run(async () => {
   const planned = Object.fromEntries((await db.query(`SELECT rider_id || ':' || ability AS name, count(*)::int AS points
     FROM rider_aging_plan WHERE season_id = '${S7}' GROUP BY 1`)).map(({ name, points }) => [name, points]));
   result('I12', Object.keys(planned).length ? 0 : 1);
-  // Off = what falls at once + what is planned, for every rider and ability.
+  // Off = what falls at once + what is planned, for every ability of every rider from before the cutover.
+  // A rider made by the cutover has another random id in the other run, so he cannot be found there.
   if (off) {
-    const names = new Set([...Object.keys(off), ...Object.keys(now), ...Object.keys(planned)]);
+    const known = new Set((await db.query('SELECT rider_id FROM rehearsal.rider_derived_abilities_before')).map((row) => row.rider_id));
+    const names = new Set([...Object.keys(off), ...Object.keys(now), ...Object.keys(planned).filter((name) => known.has(name.split(':')[0]))]);
     result('I13', [...names].filter((name) => (off[name] ?? 0) !== (now[name] ?? 0) + (planned[name] ?? 0)).length);
   }
   result('I14', Object.keys(planned).filter((name) => (now[name] ?? 0) > 0).length);

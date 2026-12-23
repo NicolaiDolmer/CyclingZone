@@ -17,7 +17,9 @@ const NEW_FINANCE = 'NOT EXISTS (SELECT 1 FROM rehearsal.finance_before b WHERE 
 const NEW_NOTICE = 'NOT EXISTS (SELECT 1 FROM rehearsal.notifications_before b WHERE b.id = t.id)';
 const RACED = "t.race_id IN (SELECT r.id FROM races r WHERE r.season_id = '00000000-0000-0000-0000-000000000007')";
 // How many rows a new rider gets here follows from his random id. That he is in one of them does not.
+// The difference in his rows is shown for information only: M21 for wear and M22 for plans, marked as not tried.
 const AGED = ['rider_wear', 'rider_aging_plan'];
+const BY_CHANCE = { M21: 'rider_wear:new', M22: 'rider_aging_plan:new' };
 export const NEW_AGED = `SELECT count(DISTINCT a.rider_id) FROM (${AGED.map((table) => `SELECT rider_id FROM ${table}`).join(' UNION ALL ')}) a
   WHERE NOT EXISTS (SELECT 1 FROM rehearsal.riders_before b WHERE b.id = a.rider_id)`;
 const AREAS = {
@@ -65,11 +67,11 @@ async function fingerprints(db, area, [table, where = 'true']) {
   const rows = await db.query(`SELECT CASE WHEN ${comparable(area, table, links.map(({ name }) => name))} THEN md5((to_jsonb(t) - $1::text[])::text) ELSE 'new' END AS print, count(*)::int AS n FROM public.${table} t WHERE ${where} GROUP BY 1`,
     [columns.map(({ name }) => name)]);
   if (!rows.length) console.error('empty', table);
-  return Object.fromEntries(rows.filter(({ print }) => countsNew(table) || print !== 'new').map(({ print, n }) => [`${table}:${print}`, n]));
+  return Object.fromEntries(rows.map(({ print, n }) => [`${table}:${print}`, n]));
 }
 
-/** May the number of new riders' rows in this table be compared between two cutovers? */
-export const countsNew = (table) => !AGED.includes(table);
+/** The same prints without the new riders' rows whose number is chance. Every known rider's row stays. */
+export const withoutChance = (prints) => Object.fromEntries(Object.entries(prints).filter(([print]) => !Object.values(BY_CHANCE).includes(print)));
 
 /** Rows found in one run only. A changed row is missing on one side and extra on the other: one difference. */
 export function countDifferences(one, other) {
@@ -94,6 +96,11 @@ if (process.argv[1]?.endsWith('digest.mjs')) {
     if (area === 'season') prints.M02['riders:new, aged'] = await db.count(NEW_AGED);
     if (argument('part') === 'save') { writeFileSync(file, JSON.stringify(prints)); return; }
     const saved = JSON.parse(readFileSync(file, 'utf8'));
-    for (const check of Object.keys(prints)) result(check, countDifferences(prints[check], saved[check]));
+    const compared = area === 'season' ? withoutChance : (all) => all;
+    for (const check of Object.keys(prints)) result(check, countDifferences(compared(prints[check]), compared(saved[check])));
+    if (area === 'season') {
+      const [now, before] = [prints, saved].map((all) => Object.assign({}, ...Object.values(all)));
+      for (const [check, print] of Object.entries(BY_CHANCE)) result(check, Math.abs((now[print] ?? 0) - (before[print] ?? 0)), 0, 'skip');
+    }
   });
 }

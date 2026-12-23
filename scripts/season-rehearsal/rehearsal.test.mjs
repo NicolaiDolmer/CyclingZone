@@ -15,7 +15,7 @@ import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } f
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
-import { comparable, countDifferences, countsNew, NEW_AGED } from './inner/digest.mjs';
+import { comparable, countDifferences, NEW_AGED, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
@@ -220,7 +220,8 @@ test('two outcomes are compared row for row: a changed row, a missing row and a 
   assert.equal(comparable('races', 'rider_condition', ['rider_id']), 'true');
   // A new rider retires by his random id: then he has a wear row and no plan. Known riders are still compared
   // row for row in both tables, and a new rider who aged must be in one of them.
-  assert.deepEqual(['rider_wear', 'rider_aging_plan', 'rider_condition', 'riders', 'rider_derived_abilities'].filter((table) => !countsNew(table)), ['rider_wear', 'rider_aging_plan']);
+  assert.deepEqual(withoutChance({ 'rider_wear:new': 5, 'rider_wear:a1': 1, 'rider_aging_plan:new': 9, 'rider_aging_plan:b2': 2, 'rider_condition:new': 3, 'riders:new': 4 }),
+    { 'rider_wear:a1': 1, 'rider_aging_plan:b2': 2, 'rider_condition:new': 3, 'riders:new': 4 });
   assert.match(NEW_AGED, /count\(DISTINCT a\.rider_id\).*rider_wear UNION ALL SELECT rider_id FROM rider_aging_plan/);
 });
 
