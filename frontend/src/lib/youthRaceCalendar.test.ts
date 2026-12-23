@@ -24,6 +24,14 @@ test("#5843: kalender = ikke afsluttede løb efter start, resultater = afslutted
   assert.deepEqual(results.map((r) => r.id), ["d", "c"]);
 });
 
+test("#8931: løb, gruppen gik glip af, før den åbnede, er hverken i kalenderen eller resultaterne", () => {
+  const cancelled = { status: "completed", stages_completed: 0, cancelled_at: "2027-01-05T19:00:00Z" };
+  const { calendar, results } = buildYouthRaceItems([
+    ...races, { ...races[0], id: "x", ...cancelled, cancel_reason: "group_not_open" }, { ...races[0], id: "y", ...cancelled, cancel_reason: "no_field" },
+  ], schedule, []);
+  assert.deepEqual([...calendar, ...results].map((r) => r.id).sort(), ["a", "b", "c", "d", "y"]);
+});
+
 test("#5843: holdets udtagelse er manuel, auto eller ingen", () => {
   const { calendar } = buildYouthRaceItems(races, schedule, [
     { race_id: "b", is_auto_filled: true },

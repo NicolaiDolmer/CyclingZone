@@ -53,6 +53,24 @@ SELECT d.squad, d.id, d.retired_at IS NOT NULL AS lukket, count(t.id) AS hold
  WHERE d.squad IN ('u23', 'junior') GROUP BY 1, 2, 3 ORDER BY 1, 2;
 ```
 
+## Åbn en lukket gruppe midt i sæsonen
+
+Bruges, når pladserne til managere er ved at slippe op. Kræver ejerens ja. Kommandoen køres som ovenfor, med `backend/scripts/openYouthGroup8931.mjs`:
+
+| Trin | Kommando | Hvad der skal ses |
+|---|---|---|
+| Prøvekørsel | `--squad=junior` eller `--squad=u23` | 24 computerhold, antal nye ryttere, løb tilbage. Ingen linje med `STOP`. En kode på 12 tegn nederst |
+| Ejerens ja | vis ham gruppen og de tre tal | ja til netop den kode |
+| Skriv | `--squad=<trup> --apply --owner-go --approve=<kode>` | "Åbnet: 24 hold" |
+
+Kør den, når dagens sidste ungdomsløb er slut. Begynder et af gruppens løb mellem prøvekørslen og skrivningen, bliver det også taget ud. Koden ændrer sig ikke af det. Tæl efter med forespørgslen ovenfor.
+
+Afbrydes kørslen, er gruppen urørt. Lav en ny prøvekørsel, og få et nyt ja. De ryttere, der blev færdige, tæller med, og de halvfærdige tælles aldrig med.
+
+Stopper den med `teams_changed`, `team_cannot_start`, `group_not_empty` eller `groups_changing`, har noget ændret sig imens. Gruppen er urørt. Lav en ny prøvekørsel. `no_races_left` betyder, at gruppen ikke har flere løb i sæsonen; vent til sæsonskiftet.
+
+En åben gruppe kan ikke lukkes igen med scriptet. Den kan blive stående med computerhold til næste sæsonskifte.
+
 ## Hvis noget går galt
 
 | Situation | Gør dette |
