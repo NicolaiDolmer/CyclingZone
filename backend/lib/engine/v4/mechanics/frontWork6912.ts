@@ -86,7 +86,8 @@ export function noteFrontWork6912<S extends FrontState6912>(input: {
     chasingTeamIds: readonly string[];
     work: readonly FrontWork6912[];
     fromKm: number;
-    gapBefore: number;
+    /** Forspringet til disse ryttere, hvor stykket begyndte. */
+    gapBeforeOf: (riderIds: readonly string[]) => number;
     gapAfter: number;
   } | null;
   toKm: number;
@@ -105,10 +106,11 @@ export function noteFrontWork6912<S extends FrontState6912>(input: {
   for (const teamId of [...front.chasingTeamIds].sort(compareIds)) {
     if (!chases[teamId]) {
       const riderIds = [...new Set(front.work.flatMap((w) => [...w.byRider.keys()]))].filter((id) => input.teamOf(id) === teamId).sort(compareIds);
-      chases[teamId] = { group_id: front.breakawayId, from_km: front.fromKm, gap_before: front.gapBefore, last_km: toKm, last_gap: front.gapAfter, front_km: {} };
+      const gapBefore = front.gapBeforeOf(riderIds);
+      chases[teamId] = { group_id: front.breakawayId, from_km: front.fromKm, gap_before: gapBefore, last_km: toKm, last_gap: front.gapAfter, front_km: {} };
       events.push({
         km: round2(front.fromKm), type: "front_chase_6912",
-        params: { phase: "start", group_id: front.breakawayId, team_id: teamId, rider_ids: riderIds, from_km: round2(front.fromKm), gap_before_seconds: round2(front.gapBefore) },
+        params: { phase: "start", group_id: front.breakawayId, team_id: teamId, rider_ids: riderIds, from_km: round2(front.fromKm), gap_before_seconds: round2(gapBefore) },
       });
     }
     chases[teamId] = { ...chases[teamId], last_km: toKm, last_gap: front.gapAfter };

@@ -56,6 +56,22 @@ test("#6912 haendelse: et hold der jager, melder hvor det begynder og slutter, m
   }
 });
 
+test("#6912 haendelse: forspringet ved starten er det, holdets ryttere har dér, ogsaa naar grupper er delt, samlet og har skiftet navn", () => {
+  let checked = 0;
+  for (const profileType of ["mountain", "high_mountain"] as const) for (const oneDay of [false, true]) for (const seed of SEEDS) {
+    const output = runHoldStage6912({ seed, profileType, oneDay, distanceKm: 230, rows: jag(...TEAMS_6912) });
+    for (const { params: s } of chaseEvents(output).filter((e) => e.params.phase === "start")) {
+      const there = output.groupSnapshots!.find((q) => Math.abs(q.km - s.from_km) < 0.01);
+      if (!there) continue; // udbruddet blev dannet midt i stykket
+      const riding = (g: { rider_ids: readonly string[] }) => g.rider_ids.filter((id) => s.rider_ids!.includes(id)).length;
+      const gap = [...there.groups].sort((a, b) => riding(b) - riding(a))[0].gap_seconds - Math.min(...there.groups.map((g) => g.gap_seconds));
+      assert.ok(Math.abs(s.gap_before_seconds - gap) < 0.02, `${profileType}${oneDay ? ", endagsloeb" : ""}, ${seed}, km ${s.from_km}: ${s.gap_before_seconds} mod ${gap}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 0, "ellers proever testen intet");
+});
+
 test("#6912 haendelse: siger kun det, alle kan se paa vejen, og det samme med og uden en ordre (ejer 21/12: andres ordrer er skjulte)", () => {
   const visible = new Set(["phase", "group_id", "team_id", "rider_ids", "from_km", "to_km", "gap_before_seconds", "gap_after_seconds", "front_km", "exact_km", "exact_time"]);
   const fields = (output: StageOutput) => new Set(chaseEvents(output).flatMap((e) => Object.keys(e.params)));
@@ -84,7 +100,7 @@ function pieces(list: Piece[], holder: string | null = null) {
   const first = list[0], span = { team_id: holder, group_id: "breakaway-0", reason: "leader" as const, from_km: first.from, gap_before: 0, last_km: list.at(-1)!.to, last_gap: 0 };
   let state: HoldState6912 = { span: holder ? span : null, tired_team_ids: [] }; const events: TimelineEvent[] = [];
   for (const p of list) {
-    const noted: { state: HoldState6912; events: TimelineEvent[] } = noteFrontWork6912({ state, front: p.work ? { breakawayId: p.group ?? "breakaway-0", chasingTeamIds: p.chasing ?? [], work: p.work, fromKm: p.from, gapBefore: 600 - p.from, gapAfter: 600 - p.to } : null, toKm: p.to, teamOf: team });
+    const noted: { state: HoldState6912; events: TimelineEvent[] } = noteFrontWork6912({ state, front: p.work ? { breakawayId: p.group ?? "breakaway-0", chasingTeamIds: p.chasing ?? [], work: p.work, fromKm: p.from, gapBeforeOf: () => 600 - p.from, gapAfter: 600 - p.to } : null, toKm: p.to, teamOf: team });
     state = noted.state; events.push(...noted.events);
   }
   const closed = closeHold6912(state);

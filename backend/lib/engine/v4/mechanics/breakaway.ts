@@ -2097,7 +2097,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   const teamOrders = chaseOrders(ctx);
   const letGoOrderTeams = letGoOrderTeamIds(teamOrders); // #7557
   const holdWork: FrontWork6912[] = []; // #6912
-  let front6912: { breakawayId: string; groupId: string; chasingTeamIds: string[]; work: FrontWork6912[]; fromKm: number; gapBefore: number } | null = null; // #6912
+  let front6912: { breakawayId: string; groupId: string; chasingTeamIds: string[]; work: FrontWork6912[]; fromKm: number; gapBeforeOf: (riderIds: readonly string[]) => number } | null = null; // #6912
   const workByChaseGroup = new Map<string, { plan: ReturnType<typeof teamChasePlan>; km: number }>();
   const pursuitByBreakaway = new Map<string, string[]>();
   const pursuitKey = (breakawayId: string, chaseId: string): string => JSON.stringify([breakawayId, chaseId]);
@@ -2624,7 +2624,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     }
     const work6912 = mergeFrontWork6912(ownWork, heldWork);
     holdWork.push(...work6912);
-    if (work6912.length > 0) front6912 = { breakawayId: breakaway.id, groupId: work6912[0].groupId, chasingTeamIds, work: work6912, fromKm: Math.max(ctx.segment.from_km, formationKm), gapBefore: entrySeparation(work6912[0].groupId) };
+    if (work6912.length > 0) front6912 = { breakawayId: breakaway.id, groupId: work6912[0].groupId, chasingTeamIds, work: work6912, fromKm: Math.max(ctx.segment.from_km, formationKm), gapBeforeOf: entryGap6912 };
     // #6199 (KUN official_times_v2): where this chase meets the break (exactPlace.ts).
     if (ctx.sharedGroupTime !== undefined && ordersGcV3) {
       const contactKm = pursuitContactKm({ toKm: ctx.segment.to_km, chaseKm, floorKm, netClosingSeconds: chaseClosingSeconds, floorClosingSeconds: floorClosingSeconds + curveFloorExtra, closingSeconds, separationSeconds: grown });
