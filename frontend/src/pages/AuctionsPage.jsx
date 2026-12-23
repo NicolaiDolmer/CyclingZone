@@ -284,7 +284,7 @@ function BidStatusTag({ auction, myTeamId, t, className = "", mineOnly = false, 
     const name = getAuctionLeaderName(auction);
     if (!name && auction.current_bidder_id) return null;
     // Ejer 23/12: i den færdige tabel står byderens hele navn, på højst to linjer.
-    if (full) return <span className={`text-3xs text-cz-3 ${className}`}><TwoLines text={name ?? t("auctions:leader.none")} /></span>;
+    if (full) return <span className={`inline-block text-3xs leading-tight text-cz-3 ${className}`}><TwoLines text={name ?? t("auctions:leader.none")} /></span>;
     return <span title={name ?? t("auctions:leader.none")} className={`min-w-0 truncate text-3xs text-cz-3 ${name ? "max-w-[4.5rem]" : ""} ${className}`}>{name ?? t("auctions:leader.none")}</span>;
   }
   return (
@@ -1938,7 +1938,7 @@ function AuctionsContent(props) {
 
   return (
     <div className={showFeed ? (tableEngine.standard
-      ? "md:grid md:grid-cols-[minmax(0,1fr)_180px] md:gap-2 xl:-mx-4 min-[97.5rem]:mx-0 min-[97.5rem]:grid-cols-[minmax(0,1fr)_280px] min-[97.5rem]:gap-4"
+      ? "md:grid md:grid-cols-[minmax(0,1fr)_180px] md:gap-2 min-[97.5rem]:grid-cols-[minmax(0,1fr)_280px] min-[97.5rem]:gap-4"
       : "md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-4") : ""}>
       <div className={`@container/auctions min-w-0 ${showFeed && tableEngine.standard ? "[container-name:auctions_with-feed]!" : ""}`}>
         <EngineDataTable
@@ -1951,9 +1951,9 @@ function AuctionsContent(props) {
               "@max-[73rem]/with-feed:[&[data-table-form=table]_th]:text-3xs",
               // #9442: samme rækkehøjde som den gamle tabel med Live bud ved siden af.
               "pointer-fine:@max-[73rem]/with-feed:[&[data-table-form=table]_td]:h-[43px]",
-              "@max-[73rem]/auctions:[&[data-table-form=table]_:is(th,td):first-child]:pl-2",
-              "@max-[73rem]/auctions:[&[data-table-form=table]_:is(th,td):last-child]:pr-0.5",
-              "@max-[73rem]/auctions:[&[data-table-form=table]_:is(th,td):not(:first-child,:last-child)]:px-0.5",
+              "@max-[84rem]/auctions:[&[data-table-form=table]_:is(th,td):first-child]:pl-2",
+              "@max-[84rem]/auctions:[&[data-table-form=table]_:is(th,td):last-child]:pr-0.5",
+              "@max-[84rem]/auctions:[&[data-table-form=table]_:is(th,td):not(:first-child,:last-child)]:px-0.5",
             ].join(" "),
             legacyColumns,
             onVisibleColumns: ({ viewport, keys }) => {
@@ -1964,6 +1964,8 @@ function AuctionsContent(props) {
             columnGroups: AUCTION_GROUPS.map(key => ({ key, label: t(`columnGroups.${key}`) })),
             // Keep each unsent bid mounted even when the row scrolls out of view.
             virtualize: false,
+            // Ejer 23/12: kolonnerne bruger pladsen først; er den for lille, står lange navne på to linjer.
+            shrink: true,
           }}
           // Ejer 4/12 (afv-01): rækkerne må ikke være højere end før.
           dense

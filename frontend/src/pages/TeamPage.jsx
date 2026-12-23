@@ -821,7 +821,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     compact: true,
     render: (r) => {
       const { role } = riderBestRole(r);
-      return role && standard ? <span data-best-role="" className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines text={tTypes(`types.${role}`)} /></span>
+      return role && standard ? <span data-best-role="" className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines short text={tTypes(`types.${role}`)} /></span>
         : role ? <span data-best-role="" className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
     },
   };
@@ -1012,7 +1012,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: "contract_end_season",
       compact: true,
       render: (r) => (standard && r.contract_end_season != null && !isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? (
-        <span className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines text={t("squad.headers.contractUntil", { season: r.contract_end_season })} /></span>
+        <span className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines short text={t("squad.headers.contractUntil", { season: r.contract_end_season })} /></span>
       ) : (
         <span className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>
           {r.contract_end_season == null ? "—"
@@ -1033,7 +1033,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         // over knappens een-linjes-form.
         <button onClick={(e) => { e.stopPropagation(); onSelectRider(r); }}
           className={`${standard ? "px-2 group-data-[two-lines]/table:px-1.5 h-[26px] group-data-[two-lines]/table:h-[34px] pointer-coarse:h-11!" : "px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px]"} bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal ${WRAP_WHEN_TIGHT}`}>
-          {standard ? <span className={TWO_LINE_TEXT}><TwoLines text={t("squad.actionButton")} /></span> : t("squad.actionButton")}
+          {standard ? <span className={TWO_LINE_TEXT}><TwoLines short text={t("squad.actionButton")} /></span> : t("squad.actionButton")}
         </button>
       ) : null),
     },

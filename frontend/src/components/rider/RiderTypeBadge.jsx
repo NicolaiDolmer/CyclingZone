@@ -60,9 +60,9 @@ export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm"
       // får den fulde tekst via sr-only, de synlige linjer er aria-hidden.
       <span title={full} className={`inline-block ${wrap ? "whitespace-normal break-words hyphens-auto max-sm:text-xs" : "whitespace-nowrap"} text-cz-2 ${className}`}>
         <span className="sr-only">{full}</span>
-        <span aria-hidden="true">{twoLines ? <TwoLines text={primaryLabel} /> : primaryLabel}</span>
+        <span aria-hidden="true">{twoLines ? <TwoLines short text={primaryLabel} /> : primaryLabel}</span>
         {secondaryLabel && (
-          <span aria-hidden="true" className="block text-2xs leading-tight text-cz-3">{twoLines ? <TwoLines text={secondaryLabel} /> : secondaryLabel}</span>
+          <span aria-hidden="true" className="block text-2xs leading-tight text-cz-3">{twoLines ? <TwoLines short text={secondaryLabel} /> : secondaryLabel}</span>
         )}
       </span>
     );

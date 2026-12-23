@@ -144,19 +144,19 @@ test.describe("computer", () => {
     ));
     expect(clipped).toEqual([]);
 
-    // scrollWidth opdager ikke tekst skjult bag en fast kolonne. Tilsammen skal
-    // de to ender af rullefladen vise hele indholdet i hver kolonne.
+    // scrollWidth opdager ikke tekst skjult bag en fast kolonne. Tilsammen skal begyndelsen,
+    // et enkelt ryk og enden af rullefladen vise hele indholdet i hver kolonne.
     const covered = await page.locator("table").evaluate(table => {
       const scroller = table.parentElement!;
       const missed: string[] = [];
-      for (const end of [false, true]) {
-        scroller.scrollLeft = end ? scroller.scrollWidth : 0;
+      // Uden rul til og med Værdi, så Løn og Potentiale, til sidst første evne til Note.
+      for (const [scroll, from, to] of [[0, 2, 11], [300, 11, 13], [scroller.scrollWidth, 13, -1]]) {
+        scroller.scrollLeft = scroll;
         for (const row of table.querySelectorAll("tr")) {
           const cells = [...row.cells];
           const left = cells[1].getBoundingClientRect().right;
           const right = cells.at(-1)!.getBoundingClientRect().left;
-          // Første udsnit til og med Potentiale, sidste fra første evne til Note.
-          for (const cell of end ? cells.slice(13, -1) : cells.slice(2, 13)) {
+          for (const cell of cells.slice(from, to)) {
             const range = document.createRange();
             range.selectNodeContents(cell);
             if ([...range.getClientRects()].some(r => r.left < left - 0.5 || r.right > right + 0.5)) {
@@ -169,6 +169,9 @@ test.describe("computer", () => {
       return missed;
     });
     expect(covered).toEqual([]);
+    // Den faste handling dækker helt ud til kanten, så intet titter frem ved siden af den.
+    const widths = await page.locator("thead th").evaluateAll(ths => ths.map(th => th.getBoundingClientRect().width));
+    expect(widths.filter(width => Math.abs(width - Math.round(width)) > 0.01)).toEqual([]);
 
     const start = page.getByRole("button", { name: "Start auktion" }).first();
     await expect(start).toBeInViewport({ ratio: 1 });

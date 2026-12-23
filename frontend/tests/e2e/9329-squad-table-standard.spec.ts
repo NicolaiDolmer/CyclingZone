@@ -97,6 +97,9 @@ test.describe("computer", () => {
     expect(await rows(page).evaluateAll((trs) => [...new Set(trs.map((tr) => Math.round(tr.getBoundingClientRect().height)))])).toEqual([33]);
     const sums = await standard(page).locator("tfoot td [data-sum-text]").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))));
     expect(sums).toEqual([1, 1, 1]);
+    // Hele px: en evne bag Handling må ikke skinne igennem i den sidste brøkdel af en pixel.
+    const widths = await standard(page).locator("thead th").evaluateAll((ths) => ths.map((th) => th.getBoundingClientRect().width));
+    for (const width of widths) expect(Math.abs(width - Math.round(width))).toBeLessThan(0.02);
   });
 
   test("statusmærkerne står med pris, bud og udløb, og tallene er rene", async ({ page }) => {

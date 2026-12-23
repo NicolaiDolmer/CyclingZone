@@ -44,6 +44,13 @@ function roomLeft(table: HTMLTableElement, heads: HTMLElement[]): number {
  * den næste evne begynder helt bag rulningen.
  */
 function hideHalfAbility(table: HTMLTableElement, heads: HTMLElement[], widths: Map<string, number>): void {
+  if (table.getBoundingClientRect().width <= (table.parentElement?.clientWidth ?? 0) + 0.5) return;
+  // Sumlinjens tal kan gøre en kolonne en brøkdel af en px bredere end sin låste bredde, og så
+  // skinner en evne igennem ved siden af den faste kolonne. Hele px dækker helt.
+  const real = heads.map((th) => th.getBoundingClientRect().width);
+  heads.forEach((th, i) => {
+    if (real[i] - Math.floor(real[i]) > 0.01) th.style.minWidth = `${Math.ceil(real[i])}px`;
+  });
   const abilities = heads.filter(isAbility);
   const name = heads.find((th) => th.dataset.colSlot === "name");
   if (!name || !abilities.length) return;
@@ -58,7 +65,7 @@ function hideHalfAbility(table: HTMLTableElement, heads: HTMLElement[], widths: 
   name.style.minWidth = `${width}px`;
 }
 
-export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string, exact = false, twoLines = false): void {
+export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string, twoLines = false): void {
   const held = useRef<{ resetKey: string; widths: Map<string, number> }>({ resetKey: "", widths: new Map() });
   // Uden afhængigheder med vilje: enhver tegning kan have bragt bredere indhold.
   useLayoutEffect(() => {
@@ -82,13 +89,19 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     }
     const { widths } = held.current;
     // Læs alt først, skriv bagefter: ét layout i stedet for ét pr. kolonne.
+    // Hele px, så en fast kolonne dækker helt, når de andre ruller ind under den. Fylder tabellen
+    // lige akkurat rammen, bruges den præcise bredde (browseren regner i 1/64 px): rundet op ville
+    // 18 kolonner gøre den op til 18 px for bred.
     // Uden sumlinjens tal: de kræver selv deres plads og må ikke låse kolonnen bredere end rækkerne.
-    let now: number[] = [];
+    let exact: number[] = [];
     withoutSums(table, () => {
-      // `exact`: hele pixels rundet op på 20 kolonner gør en tabel, der lige passer, 3-4 px bredere
-      // end sin ramme, og så kommer der en scrollbar uden noget at rulle til.
-      now = heads.map((th) => (exact ? Math.floor(th.getBoundingClientRect().width * 64) / 64 : Math.ceil(th.getBoundingClientRect().width)));
+      exact = heads.map((th) => th.getBoundingClientRect().width);
     });
+    const whole = exact.map(Math.ceil);
+    const room = table.parentElement?.clientWidth ?? 0;
+    const sum = (list: number[]) => list.reduce((total, width) => total + width, 0);
+    const fitsExactly = sum(exact) <= room + 0.5 && sum(whole) > room;
+    const now = fitsExactly ? exact.map((width) => Math.floor(width * 64) / 64) : whole;
     heads.forEach((th, i) => {
       const key = th.dataset.colKey ?? "";
       const width = Math.max(now[i], widths.get(key) ?? 0);

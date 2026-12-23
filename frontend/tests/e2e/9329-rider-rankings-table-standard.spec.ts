@@ -97,7 +97,10 @@ const firstRiderHref = (table: ReturnType<Page["getByRole"]>) =>
   table.locator("tbody tr").first().getByRole("link").first();
 
 test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
-  test("1440 px: dagens kolonner i samme orden og ingen afskårne celler", async ({ page }) => {
+  // Ejer 23/12: pladsen har sin egen kolonne allerførst, og flaget står før navnet.
+  const standardOrder = ([rider, nation, ...rest]: string[]) => ["Plads", nation, rider, ...rest];
+
+  test("1440 px: dagens kolonner plus Plads, flag før navn og ingen afskårne celler", async ({ page }) => {
     test.skip(isPhone(page), "kun computer");
     await page.setViewportSize({ width: 1440, height: 900 });
     let enabled = false;
@@ -117,8 +120,8 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     enabled = true;
     await reloadWithEngine(page);
     await expect(page.locator('[data-table-engine="standard"] tbody tr')).toHaveCount(RIDERS.length);
-    await expect(table.getByRole("columnheader")).toHaveCount(overview.length);
-    expect(await headers()).toEqual(overview);
+    await expect(table.getByRole("columnheader")).toHaveCount(overview.length + 1);
+    expect(await headers()).toEqual(standardOrder(overview));
     await checkWidths(table);
     expect((await heights()).every((height, i) => height <= before[i])).toBe(true);
     const region = page.locator("[data-table-frame] [role=region]");
@@ -129,10 +132,10 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
       await sheet.getByRole("button", { name: `Vis ${day}`, exact: true }).click();
     }
     await page.keyboard.press("Escape");
-    await expect(table.getByRole("columnheader")).toHaveCount(19);
+    await expect(table.getByRole("columnheader")).toHaveCount(20);
     await checkWidths(table);
     await view.selectOption("wins");
-    expect(await headers()).toEqual(wins);
+    expect(await headers()).toEqual(standardOrder(wins));
     expect((await heights()).every((height, i) => height <= beforeWins[i])).toBe(true);
     await checkWidths(table);
     expect(await region.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
@@ -143,12 +146,12 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openRankings(page, { engine: true });
     const table = page.locator('[data-table-engine="standard"] table');
-    for (const [lang, rider] of Object.entries({ en: "Rider", es: "Ciclista", fr: "Coureur", nl: "Renner" })) {
+    for (const [lang, rank] of Object.entries({ en: "Rank", es: "Puesto", fr: "Rang", nl: "Plaats" })) {
       await page.evaluate(code => sessionStorage.setItem("e2e_lang", code), lang);
       await page.reload();
       await expect(table.locator("tbody tr")).toHaveCount(RIDERS.length);
-      await expect(table.locator("th").first()).toHaveText(rider);
-      await expect(table.locator("th")).toHaveCount(15);
+      await expect(table.locator("th").first()).toHaveText(rank);
+      await expect(table.locator("th")).toHaveCount(16);
       await checkWidths(table);
       const region = page.locator("[data-table-frame] [role=region]");
       expect(await region.evaluate(el => el.scrollWidth - el.clientWidth), lang).toBeLessThanOrEqual(0);
@@ -271,7 +274,7 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     expect(headTop).toBeLessThanOrEqual(2);
 
     // Navneblokken står fast ved rul til siden (skinnen flytter tabellen).
-    const nameCell = table.locator("tbody tr").nth(30).locator("td").first();
+    const nameCell = table.locator("tbody tr").nth(30).locator("td").nth(2);
     const flag = table.locator("tbody tr").nth(30).locator("td").nth(1);
     const flagLeft = await flag.evaluate(td => td.getBoundingClientRect().left);
     const before = await nameCell.evaluate((td) => td.getBoundingClientRect().left);
@@ -300,7 +303,7 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     const rows = table.locator("tbody tr");
     // Navneblokken har intet fokusmål før rytteren: flaget er et billede uden knap,
     // og landets navn står stadig som billedtekst.
-    await expect(rows.first().locator("td").first().getByRole("button")).toHaveCount(0);
+    for (const cell of [0, 1, 2]) await expect(rows.first().locator("td").nth(cell).getByRole("button")).toHaveCount(0);
     await expect(rows.first().locator("td").nth(1).getByRole("img", { name: "Danmark" })).toHaveCount(1);
 
     await rows.first().getByRole("link", { name: /.+/ }).first().focus();
@@ -319,7 +322,7 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     const prefsLog: UiPrefsLog = { gets: 0, puts: [] };
     const table = await openRankings(page, { engine: true, prefsLog });
     const open = page.getByTestId("table-columns-open");
-    await expect(open).toContainText("15/19");
+    await expect(open).toContainText("16/20");
 
     await open.click();
     const sheet = page.getByRole("dialog");
@@ -333,7 +336,7 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     await sheet.getByRole("button", { name: "Vis Gule dage", exact: true }).click();
     await page.keyboard.press("Escape");
 
-    await expect(open).toContainText("15/19");
+    await expect(open).toContainText("16/20");
     await expect(table.getByRole("columnheader", { name: "Hold", exact: true })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toBeVisible();
     // Kontoen får de skjulte kolonner i tabellens rækkefølge; det gamle enhedsvalg røres ikke.
@@ -343,10 +346,10 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
 
     // «Sejre»: kun navneblokken, status, hold og de tre sejrstal; valget for hold følger med.
     await page.getByRole("combobox", { name: "Visning", exact: true }).selectOption("wins");
-    await expect(open).toContainText("6/7");
+    await expect(open).toContainText("7/8");
     const headers = await table.getByRole("columnheader").allInnerTexts();
     // Overskrifterne står med store bogstaver (CSS), så sammenligningen er uden hensyn til det.
-    expect(headers.slice(2).map((text) => text.replace(/[^\p{L} ]/gu, "").replace(/\s+/g, " ").trim().toLowerCase()))
+    expect(headers.slice(3).map((text) => text.replace(/[^\p{L} ]/gu, "").replace(/\s+/g, " ").trim().toLowerCase()))
       .toEqual(["status", "samlet", "klassikere", "sejre i alt"]);
     await expect(page.locator('[data-table-engine="standard"]')).toHaveCount(1);
   });
@@ -374,7 +377,7 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
       engine: true,
       legacyColumns: { top3: false, top10: true, yellow_days: true, green_days: false, polka_days: false, white_days: false },
     });
-    await expect(page.getByTestId("table-columns-open")).toContainText("15/19");
+    await expect(page.getByTestId("table-columns-open")).toContainText("16/20");
     await expect(table.getByRole("columnheader", { name: "Top 3", exact: true })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "Top 10", exact: true })).toBeVisible();
     await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toBeVisible();
@@ -387,7 +390,7 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
       legacyColumns: { top3: false },
       accountPrefs: { [ACCOUNT_KEY]: "top10,+yellow_days" },
     });
-    await expect(page.getByTestId("table-columns-open")).toContainText("15/19");
+    await expect(page.getByTestId("table-columns-open")).toContainText("16/20");
     await expect(table.getByRole("columnheader", { name: "Top 3", exact: true })).toBeVisible();
     await expect(table.getByRole("columnheader", { name: "Top 10", exact: true })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toBeVisible();

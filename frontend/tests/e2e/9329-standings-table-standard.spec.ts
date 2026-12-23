@@ -246,8 +246,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       const scroller = table.parentElement!;
       return {
         overflowX: scroller.scrollWidth - scroller.clientWidth,
-        nameLeft: table.querySelector("tbody tr td")!.getBoundingClientRect().left,
-        secondLeft: table.querySelector("tbody tr td:nth-child(2)")!.getBoundingClientRect().left,
+        nameLeft: table.querySelector("tbody tr td:nth-child(2)")!.getBoundingClientRect().left,
+        secondLeft: table.querySelector("tbody tr td:nth-child(3)")!.getBoundingClientRect().left,
         firstRowTop: table.querySelector("tbody tr")!.getBoundingClientRect().top,
       };
     });
@@ -290,9 +290,9 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       document.querySelector("table")!.parentElement!.scrollLeft = 120;
     });
     await expect
-      .poll(() => page.evaluate(() => document.querySelector("table tbody tr td:nth-child(2)")!.getBoundingClientRect().left))
+      .poll(() => page.evaluate(() => document.querySelector("table tbody tr td:nth-child(3)")!.getBoundingClientRect().left))
       .toBeLessThan(before.secondLeft - 60);
-    const nameLeft = await page.evaluate(() => document.querySelector("table tbody tr td")!.getBoundingClientRect().left);
+    const nameLeft = await page.evaluate(() => document.querySelector("table tbody tr td:nth-child(2)")!.getBoundingClientRect().left);
     expect(Math.abs(nameLeft - before.nameLeft), "navnekolonnen står fast").toBeLessThanOrEqual(1);
   });
 

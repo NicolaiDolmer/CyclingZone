@@ -74,9 +74,16 @@ async function mockManyAuctions(page: Page, count: number, longValues = false) {
 const visibleTable = (page: Page) => page.locator("table[data-sortable]").filter({ visible: true });
 /** Antal tekstlinjer i et element. */
 const lineCount = (el: Element) => {
+  // Kun teksten: feltet omkring den har sin egen højde og er ikke en linje.
+  const tops = new Set<number>();
+  const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
-  range.selectNodeContents(el);
-  return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top / 4))).size;
+  while (text.nextNode()) {
+    if (!text.currentNode.textContent?.trim()) continue;
+    range.selectNodeContents(text.currentNode);
+    for (const rect of range.getClientRects()) if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+  }
+  return tops.size;
 };
 const headerTexts = async (page: Page) =>
   (await visibleTable(page).locator("thead th").allTextContents()).map((text) => text.replace(/\u2060/g, "").trim());
@@ -104,6 +111,8 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await page.evaluate(() => document.fonts.ready);
   // Sammenlign alle rækker med den almindelige, lave række fra dagens visning.
   const legacyHeight = (await row.boundingBox())!.height;
+  const sideways = () => visibleTable(page).evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth);
+  const legacyScroll = await sideways();
   await mockFlag(page, true);
   await page.reload();
   await expect(row).toBeVisible();
@@ -148,22 +157,21 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   expect(panel.y + panel.height).toBeGreaterThan(frame.y);
   await expect(longRow.last().getByRole("textbox")).toHaveValue("6175001");
   await expect(longRow.last().getByRole("button", { name: /Autobud/ })).toBeVisible();
-  // Sticky cells can cover a neighbour even when its own scrollWidth fits.
-  // Nothing may be cut off, the rider name included.
+  // Nothing may be cut off inside its own cell, the rider name included. Since 23/12 the names
+  // are whole and the best role is a column, so with the live feed open at 1440 px the table
+  // scrolls sideways (far less than the old one). Flag, name and bid must always be in view.
   const violations = await visibleTable(page).evaluate((table: HTMLTableElement) => {
     const scroller = table.parentElement!;
     const frame = scroller.getBoundingClientRect();
     const errors: string[] = [];
-    if (scroller.scrollWidth > scroller.clientWidth) errors.push(`table ${scroller.scrollWidth} > ${scroller.clientWidth}`);
     for (const row of table.rows) {
-      let right = Math.max(0, frame.left);
       for (const cell of row.cells) {
         const box = cell.getBoundingClientRect();
         const key = table.rows[0].cells[cell.cellIndex].dataset.colKey;
         const label = `row ${row.rowIndex} ${key}`;
-        if (!box.width || box.left < right - 1 || box.right > Math.min(innerWidth, frame.right) + 1 ||
-          cell.scrollWidth > cell.clientWidth + 1) errors.push(label);
-        right = box.right;
+        const pinned = key === "nation" || key === "name" || key === "bid";
+        if (!box.width || cell.scrollWidth > cell.clientWidth + 1 ||
+          (pinned && (box.left < frame.left - 1 || box.right > Math.min(innerWidth, frame.right) + 1))) errors.push(label);
         if (key === "bid" && row.rowIndex > 0) {
           const controls = [...cell.querySelectorAll("input, button")].filter(el => el.getBoundingClientRect().width);
           const input = cell.querySelector("input");
@@ -194,6 +202,14 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
     return errors;
   });
   expect(violations).toEqual([]);
+  expect(await sideways()).toBeLessThan(legacyScroll / 2);
+
+  // Ejer 23/12: ved 1920 px bruger kolonnerne pladsen, så intet ligger uden for rammen,
+  // og tabellen begynder ved sidens egen kant.
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await expect.poll(sideways).toBeLessThanOrEqual(0);
+  const left = async (selector: string) => (await page.locator(selector).filter({ visible: true }).first().boundingBox())!.x;
+  expect(Math.abs((await left("[data-table-engine='standard']")) - (await left("main h1")))).toBeLessThanOrEqual(1);
 });
 
 test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre, Byd fast til højre, skinnen nederst på skærmen", async ({ page }, testInfo) => {

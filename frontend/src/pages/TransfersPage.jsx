@@ -2193,6 +2193,10 @@ export default function TransfersPage() {
                 engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
                 standardProps={{
                   tableId: "transfers",
+                  // Overskrifter på flere ord brydes, før tabellen ruller til siden. Med auto-pris er
+                  // rammen fyldt ved 1440 px: pilene må ikke skubbe de sidste evner ud.
+                  shrink: true,
+                  tightHeads: autoAccept,
                   columns: standardDesktop ? standardMarketColumns(marketColumns) : marketColumns,
                   legacyColumns: legacyMarketHidden,
                   columnGroups: MARKET_COLUMN_GROUPS.map((key) => ({ key, label: t(`marketColumns.groups.${key}`) })),
