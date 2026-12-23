@@ -26,7 +26,7 @@ export type FrontWork6912 = { groupId: string; byRider: Map<string, number>; km:
 /** Kilometer forrest pr. rytter. */
 export type FrontKm6912 = Readonly<Record<string, number>>;
 
-/** Et holds jagt lige nu: hvor den begyndte, det seneste stykke, og hvor langt rytterne har koert forrest. */
+/** Et holds jagt lige nu: de forreste, den gaelder, hvor den begyndte, det seneste stykke, og hvor langt rytterne har koert forrest. */
 export type FrontChase6912 = { group_id: string; from_km: number; gap_before: number; last_km: number; last_gap: number; front_km: FrontKm6912 };
 
 export type FrontState6912 = {
@@ -98,7 +98,8 @@ export function noteFrontWork6912<S extends FrontState6912>(input: {
   const events: TimelineEvent[] = [];
   const chases: Record<string, FrontChase6912> = {};
   for (const [teamId, chase] of Object.entries(state.front_chases ?? {}).sort((a, b) => compareIds(a[0], b[0]))) {
-    if (front && front.chasingTeamIds.includes(teamId) && chase.group_id === front.breakawayId) chases[teamId] = chase;
+    // Koerer nogle af udbryderne fra resten, er det stadig den samme jagt: holdet har ikke sluppet foeringen.
+    if (front?.chasingTeamIds.includes(teamId)) chases[teamId] = chase;
     else events.push(endEvent(teamId, chase));
   }
   if (!front) return events.length > 0 ? { state: { ...state, front_chases: {} }, events } : { state, events };
@@ -114,7 +115,7 @@ export function noteFrontWork6912<S extends FrontState6912>(input: {
         params: { phase: "start", group_id: front.breakawayId, team_id: teamId, rider_ids: riderIds, from_km: round2(front.fromKm), gap_before_seconds: round2(gapBefore) },
       });
     }
-    chases[teamId] = { ...chases[teamId], last_km: toKm, last_gap: front.gapAfter };
+    chases[teamId] = { ...chases[teamId], group_id: front.breakawayId, last_km: toKm, last_gap: front.gapAfter };
   }
   for (const w of front.work) for (const id of w.byRider.keys()) {
     const teamId = input.teamOf(id);

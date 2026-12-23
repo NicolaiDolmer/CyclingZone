@@ -50,7 +50,7 @@ test("#6912 haendelse: et hold der jager, melder hvor det begynder og slutter, m
       assert.equal(km, s.from_km);
       assert.equal(ends[i].km, e.to_km);
       assert.ok(s.rider_ids!.length > 0 && s.rider_ids!.every((id) => teamOf.get(id) === team), `${seed}: kun holdets egne`);
-      assert.ok(e.from_km === s.from_km && e.gap_before_seconds === s.gap_before_seconds && e.group_id === s.group_id, `${seed}: samme stykke`);
+      assert.ok(e.from_km === s.from_km && e.gap_before_seconds === s.gap_before_seconds, `${seed}: samme stykke`);
       assert.ok(e.to_km! > e.from_km && e.to_km! <= footKm + 0.01, `${seed}: slutter senest ved foden af den sidste stigning`);
       assert.ok(e.gap_after_seconds! >= 0);
     }
@@ -118,15 +118,28 @@ function pieces(list: Piece[], holder: string | null = null) {
   return [...events, ...closed.events].map((e) => ({ type: e.type as string, ...(e.params as unknown as ChaseParams) }));
 }
 
-test("#6912 haendelse: stykker i traek er ét arbejde, en pause eller et nyt udbrud er et nyt", () => {
+test("#6912 haendelse: stykker i traek er ét arbejde, ogsaa naar udbruddet deler sig; en pause er et nyt", () => {
   const spans = (...list: Piece[]) => pieces(list).filter((e) => e.phase === "end").map((e) => [e.team_id, e.from_km, e.to_km, e.gap_before_seconds, e.gap_after_seconds]);
   const a = (from: number, to: number, group?: string): Piece => ({ from, to, chasing: ["A"], work: [work(to - from, "A2", "A3")], group });
   assert.deepEqual(spans(a(20, 30), a(30, 42)), [["A", 20, 42, 580, 558]]);
   assert.deepEqual(spans(a(20, 30), { from: 30, to: 40 }, a(40, 50)), [["A", 20, 30, 580, 570], ["A", 40, 50, 560, 550]], "en pause");
-  assert.deepEqual(spans(a(20, 30), a(30, 40, "breakaway-9")).length, 2, "et nyt udbrud foran");
+  assert.deepEqual(spans(a(20, 30), a(30, 40, "breakaway-9")), [["A", 20, 40, 580, 560]], "nogle af udbryderne koerer fra resten: holdet har ikke sluppet foeringen");
+  assert.deepEqual(pieces([a(20, 30), a(30, 40, "breakaway-9")]).map((e) => e.group_id), ["breakaway-0", "breakaway-9"], "de forreste, da jagten begyndte, og da den sluttede");
   assert.deepEqual(spans(a(20, 30), { from: 30, to: 40, chasing: ["B"], work: [work(10, "B2")] }).map((s) => s[0]), ["A", "B"], "et andet hold tager over");
   const two = pieces([{ from: 20, to: 30, chasing: ["B", "A"], work: [work(10, "A2", "B2", "A3")] }]).filter((e) => e.phase === "start");
   assert.deepEqual(two.map((e) => [e.team_id, e.rider_ids]), [["A", ["A2", "A3"]], ["B", ["B2"]]], "to hold: hver sine ryttere");
+});
+
+test("#6912 haendelse: i hele motoren er det stadig den samme jagt, naar udbruddet deler sig undervejs", () => {
+  let split = 0;
+  for (const seed of ["s0", "s7"]) {
+    const events = chaseEvents(runHoldStage6912({ seed, oneDay: true, breakers: 4, rows: jag(...TEAMS_6912) })).map((e) => e.params), starts = events.filter((e) => e.phase === "start");
+    for (const e of events.filter((q) => q.phase === "end")) {
+      assert.ok(!starts.some((s) => s.team_id === e.team_id && s.from_km === e.to_km), `${seed}: ${e.team_id} slipper og begynder igen ved ${e.to_km} km`);
+      if (starts.some((s) => s.team_id === e.team_id && s.from_km === e.from_km && s.group_id !== e.group_id)) split++;
+    }
+  }
+  assert.ok(split > 0, "ellers proever testen intet");
 });
 
 test("#6912 pris: hver kilometer staar i én haendelse, ogsaa naar holdet baade jager og holder afstanden", () => {
