@@ -22,10 +22,9 @@ import { copenhagenDaysUntil } from "./seasonTransitionReminder7250.js";
 import { isMidnightSettledDate, readTrainingMidnightFrom } from "./trainingMidnight.js";
 import { TRAIN_NOW_FLAG_KEY } from "./trainNow.js";
 import { isDailyWageMode, readWageDeductionMode } from "./wageDeductionConfig.js";
-import {
-  YOUTH_PLAN_SQUADS, youthTeamsForSeason, type RiderRow, type TeamRow, type YouthSeasonState,
-} from "./youthSeasonState8931.ts";
+import { YOUTH_PLAN_SQUADS, type RiderRow, type TeamRow, type YouthSeasonState } from "./youthSeasonState8931.ts";
 import type { YouthSquad } from "./youthSeasonGroups8931.ts";
+import { youthTeamsAtRisk } from "./youthSeatNotice8931.ts";
 
 export const SEASON_CHANGE_PAGE_FLAG = "season_change_page_9785";
 /** Under en uge, så en ugedag på siden ("lørdag kl. 17:00") kun kan betyde én dato. */
@@ -100,20 +99,13 @@ export function contractsEnding({ currentSeasonNumber, riders, retiringRiderIds,
     && !retiringRiderIds.has(rider.id) && !waitingReleaseRiderIds.has(rider.id)).length;
 }
 
-/**
- * Trupper, der har en plads i ungdomsløbene i dag og ikke kan køre i den nye sæson, hvis intet ændres.
- * En købt rytter, der venter på levering, tæller hos køberen, når kontrakten når ind i den nye sæson.
- */
+/** Trupper, der har en plads i ungdomsløbene i dag og ikke beholder den. Samme beregning som beskeden til holdene (#8931). */
 export function youthTodo(state: YouthSeasonState, teamId: string): SeasonChangeTodo[] {
-  const riders = state.riders.map((r) => (r.pending_team_id === null ? r : { ...r, team_id: r.pending_team_id, pending_team_id: null }));
-  return YOUTH_PLAN_SQUADS.flatMap((squad): SeasonChangeTodo[] => {
-    const team = youthTeamsForSeason({ ...state, riders }, squad).find((t) => t.id === teamId);
-    if (!team || team.isAi || team.poolId === null) return [];
-    return [
-      ...(team.riders < MIN_RACE_ENTRIES ? [{ key: "youth_riders" as const, squad, riders: team.riders, needed: MIN_RACE_ENTRIES }] : []),
-      ...(team.trainOnly && state.targetSeason === YOUTH_REGROUP_SEASON ? [{ key: "youth_train_only" as const, squad }] : []),
-    ];
-  });
+  const squads = youthTeamsAtRisk(state).find((team) => team.teamId === teamId)?.squads ?? [];
+  return squads.flatMap(({ squad, riders, trainOnly }): SeasonChangeTodo[] => [
+    ...(riders < MIN_RACE_ENTRIES ? [{ key: "youth_riders" as const, squad, riders, needed: MIN_RACE_ENTRIES }] : []),
+    ...(trainOnly && state.targetSeason === YOUTH_REGROUP_SEASON ? [{ key: "youth_train_only" as const, squad }] : []),
+  ]);
 }
 
 interface Settlement {
