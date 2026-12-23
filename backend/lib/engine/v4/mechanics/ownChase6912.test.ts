@@ -355,6 +355,24 @@ test("#6912 Jag: staar ordren stille for en egen rytter mellem udbruddet og favo
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, from: 150 }), [], "paa den sidste stigning jager ingen hold");
 });
 
+test("#6912 delt udbrud: staar ordren stille for en egen rytter, jager holdet heller ikke den anden del i den almindelige jagt (ejer 5/10, #6187)", () => {
+  // Ogsaa naar E1 truer kaptajnen: et hold jager aldrig et udbrud med egne ryttere i for at beskytte ham. 150 er den sidste stigning.
+  for (const deficits of [{}, { E1: 300 }] as Array<Record<string, number>>) for (const from of [60, 100, 140, 150]) {
+    for (const [where, split, breakers] of [["bagerst", 4, ["E1", "F1", "A6", "H1"]], ["forrest", 10, ["A6", "E1", "G1", "H1"]]] as Array<[string, number, string[]]>) {
+      const r = stretch({ from, deficits, split, breakers, jag: ["A", "B"] }), what = `${where}, fra ${from} km, ${JSON.stringify(deficits)}`;
+      for (const id of ["A2", "A3", "A4", "A5"]) assert.equal(r.paid(id), 0, `${what}: ${id}`);
+      assert.ok(r.paid("B2") > 0, `${what}: B har ingen rytter foran og jager`);
+      assert.deepEqual(r.events.filter((e) => e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.params.rider_ids]), [["A", ["A6"]]], what);
+    }
+  }
+});
+
+test("#6912 Jag: rytteren mellem udbruddet og favoritterne maa stadig selv koere op til de forreste", () => {
+  const alone = (ownChase: boolean) => stretch({ from: 140, between: ["A5"], betweenGap: 30, jag: ["A"], ownChase }).paid("A5");
+  assert.ok(alone(false) > 0, "ellers proever testen intet");
+  assert.equal(alone(true), alone(false));
+});
+
 test("#6912 Jag: koerer holdet forrest, siger filmen ikke samtidig, at det ikke jager", () => {
   // A6 er sat af de forreste og naesten hentet, saa ordren gaelder. Truer H1 kaptajnen, sidder A6 desuden paa hjul i sin gruppe.
   for (const deficits of [{}, { H1: 300 }] as Array<Record<string, number>>) for (const split of [160, 290]) {
