@@ -64,7 +64,8 @@ import TrainNowNote from "../components/training/TrainNowNote.tsx";
 import FatigueForecast from "../components/training/FatigueForecast.tsx";
 import { useFatigueForecast } from "../components/training/FatigueForecastData.ts";
 import { useTrainingWeek } from "../components/training/r5/useTrainingWeek.ts"; // #8580
-import { useTodayChoices, useTodaySaves } from "../components/training/r5/useTodayChoices.ts"; // #9173
+import { useTodayChoices } from "../data/useTodayChoices.ts"; // #9173
+import { useTodaySaves } from "../components/training/r5/useTodaySaves.ts"; // #9173
 import { choiceToday, conditionToday, onOwnProgram, programPlanToday, sessionOfPlan } from "../components/training/r5/todayChoiceModel.ts"; // #9173
 import RaceSessionNote from "../components/training/settleAfterStage7982/RaceSessionNote.tsx";
 import TrainingMobileRiderCard from "../components/training/mobile/TrainingMobileRiderCard.tsx";

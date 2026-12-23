@@ -1,99 +1,12 @@
-// #9173 og #8026 · Dagens valg på I dag (ejer 16/12: med eget program gælder en ændring kun i dag).
+// #9173 og #8026 · Hvad et tryk på I dag gemmes som (ejer 16/12: med eget program gælder en ændring kun i dag).
 //
-// `useTodayChoices` henter holdets dagsvalg én gang og er sidens ene kilde til dem. `useTodaySaves` er
-// stedet, hvor det afgøres, om et tryk er dagens valg (rytteren har eget program) eller hans faste valg
-// (uden program), så alle knapper på siden følger samme regel. Et gem er først færdigt, når prognosen er
-// hentet igen: så viser rækken, hvad der trænes, i samme øjeblik som "Gemt".
-import { useCallback, useEffect, useRef, useState } from "react";
-import { authHeaders } from "../../../lib/supabase";
-import { apiFetch } from "../../../lib/apiFetch.ts";
-import { saveResultOf } from "../../../lib/previousDateSettling.ts";
-import type { RecentOverride } from "./dayOverrideModel.ts";
-import {
-  choicesOn, inChunks, withSavedChoices, withoutChoices, writeForPlanToday, type ChoiceRow, type TodayCall, type TodayChoices, type TodayWrite,
-} from "./todayChoiceModel.ts";
+// Her afgøres det, om et tryk er dagens valg (rytteren har eget program) eller rytterens faste valg (uden program), så
+// alle knapper på siden følger samme regel. Et gem er først færdigt, når prognosen er hentet igen: så viser rækken,
+// hvad der trænes, i samme øjeblik som "Gemt". Valgene hentes og gemmes i src/data/useTodayChoices.ts.
+import { useState } from "react";
+import type { SaveResult, TodayChoicesState } from "../../../data/useTodayChoices.ts";
+import { inChunks, writeForPlanToday, type TodayCall, type TodayWrite } from "./todayChoiceModel.ts";
 import { PROGRAM_CHOICE, type EffortLevel } from "./todayR5Model.ts";
-
-const API = "/api/training/programs/day-overrides";
-const SOURCE = { source: "training-day-override" };
-
-export type SaveResult = { ok: boolean; error?: string };
-type Answer = { enabled?: boolean; today?: string; overrides?: ChoiceRow[]; recent?: RecentOverride[] } | null;
-type Loaded = { enabled: boolean | null; today: string | null; choices: TodayChoices | null; recent: RecentOverride[] };
-
-export type TodayChoicesState = Loaded & {
-  /** Datoen, siden viser, og den eneste, et tryk gemmes for (ID-38). */
-  date: string | null;
-  /** Valgene og datoen lige nu. Er de ikke hentet endnu, ventes der på dem; kunne de ikke hentes, prøves der igen. */
-  latest: () => Promise<{ choices: TodayChoices | null; date: string | null }>;
-  save: (riderIds: string[], write: TodayWrite | null, date: string | null) => Promise<SaveResult>;
-  reload: () => Promise<void>;
-};
-
-const WAITING: Loaded = { enabled: null, today: null, choices: null, recent: [] };
-
-/** `forecastDate` er prognosens dato: den bruges, til serveren har svaret, og et skifte dér henter valgene igen. */
-export function useTodayChoices({ forecastDate }: { forecastDate: string | null | undefined }): TodayChoicesState {
-  const [loaded, setLoaded] = useState<Loaded>(WAITING);
-  const now = useRef<Loaded>(WAITING);
-  // Et svar, der blev bedt om før et gem eller en nyere hentning, er gammelt og smides væk.
-  const version = useRef(0);
-  const apply = useCallback((next: Loaded) => { now.current = next; setLoaded(next); }, []);
-
-  const reload = useCallback(async () => {
-    const mine = ++version.current;
-    const headers = await authHeaders();
-    if (!headers) return;
-    const res = await apiFetch(API, { headers }, SOURCE);
-    if (mine !== version.current) return;
-    const data = res.data as Answer;
-    if (!res.ok || typeof data?.enabled !== "boolean") {
-      // Kunne ikke hentes: knapperne virker stadig, serveren afgør trykket, og valgene læses fra prognosen.
-      if (now.current.enabled === null) apply({ ...WAITING, enabled: true });
-      return;
-    }
-    const today = data.today ?? null;
-    apply({
-      enabled: data.enabled, today, choices: data.enabled && today ? choicesOn(data.overrides, today) : new Map(),
-      recent: Array.isArray(data.recent) ? data.recent : [],
-    });
-  }, [apply]);
-
-  const first = useRef<Promise<void> | null>(null);
-  useEffect(() => { first.current = reload(); }, [reload]);
-  useEffect(() => {
-    if (forecastDate && now.current.today && forecastDate !== now.current.today) void reload();
-  }, [forecastDate, reload]);
-
-  const latest = useCallback(async () => {
-    await first.current;
-    if (!now.current.choices) await reload();
-    return { choices: now.current.choices, date: now.current.today ?? forecastDate ?? null };
-  }, [forecastDate, reload]);
-
-  /** Gem ét valg for rytterne på `date`, eller fjern det (null). */
-  const save = useCallback(async (riderIds: string[], write: TodayWrite | null, date: string | null): Promise<SaveResult> => {
-    if (!date) return { ok: false, error: "failed" };
-    version.current += 1;
-    const headers = await authHeaders();
-    if (!headers) return { ok: false, error: "auth" };
-    const res = await apiFetch(API, {
-      method: write ? "PUT" : "DELETE", headers, body: JSON.stringify({ riderIds, date, ...(write ?? {}) }),
-    }, SOURCE);
-    const result = saveResultOf(res);
-    version.current += 1;
-    const { choices, today } = now.current;
-    // Kender siden ikke valgene, eller siger serveren, at datoen ikke gælder mere, hentes dagen og valgene igen.
-    if (!choices || !today || result.error === "invalid_date") await reload();
-    else if (result.ok && today === date) {
-      const rows = (res.data as { overrides?: ChoiceRow[] } | null)?.overrides ?? [];
-      apply({ ...now.current, choices: write ? withSavedChoices(choices, rows, date) : withoutChoices(choices, riderIds) });
-    }
-    return result;
-  }, [apply, reload]);
-
-  return { ...loaded, date: loaded.today ?? forecastDate ?? null, latest, save, reload };
-}
 
 /** Sidens gemme-kald for det faste valg og køen (useTraining). */
 export type PlanWrites = {
