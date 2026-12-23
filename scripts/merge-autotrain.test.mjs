@@ -18,9 +18,6 @@ import {
   QUEUE_CI_TIMEOUT_MINUTES,
   TRAIN_MAX_BATCH,
   TRAIN_MAX_DEPLOY,
-  DEPLOY_MAX_ATTEMPTS,
-  RAILWAY_ENVIRONMENT,
-  pendingDeployAction,
   classifyForTrain,
   codexReviewCandidates,
   completeFileList,
@@ -501,39 +498,6 @@ describe('run (IO injiceret)', () => {
     const lifted = await run({ ...base, checkMain: () => ({ ok: true, reason: 'groen' }), runQueue: ({ train }) => { calls.push(train); return 0; } });
     assert.equal(lifted.action, 'queue');
     assert.ok(!existsSync(blockFile), 'laasen haeves foerst ved positiv verifikation');
-  });
-
-  it('#8665: et laast tog afhjaelper et ventende deploy hver koersel, og laasen staar imens', async () => {
-    const blockFile = join(dir, 'b-heal.json');
-    writeFileSync(blockFile, JSON.stringify({ pr: 61, exit: 75, at: NOW.toISOString() }));
-    const seen = [];
-    const verified = { ok: false, reason: 'deploy aaaaaaa: pending', deployState: 'pending' };
-    const base = {
-      argv: [], now: NOW, repoRoot: dir, blockFile, out: quiet, readMarker: () => null, evaluate: () => [],
-      checkMain: () => verified, runQueue: () => { throw new Error('maa ikke kaldes'); },
-    };
-    assert.equal((await run({ ...base, healDeploy: (a) => { seen.push(a.verified); return 'rerun'; } })).action, 'blocked');
-    assert.equal((await run({ ...base, healDeploy: () => { throw new Error('gh nede'); } })).action, 'blocked', 'fail-soft');
-    assert.deepEqual(seen, [verified]);
-    assert.ok(existsSync(blockFile));
-  });
-
-  it('#8665 pendingDeployAction: overset udlaegning kalder paa hjaelp, ellers genkoeres der op til loftet', () => {
-    const created = new Date(NOW.getTime() - 40 * 60_000).toISOString();
-    const deployRun = { id: 7, status: 'completed', run_attempt: 1, created_at: created };
-    const verified = { ok: false, deployState: 'pending', headSha: 'a'.repeat(40), run: deployRun };
-    const railway = [{ environment: RAILWAY_ENVIRONMENT }];
-    const act = (over = {}) => pendingDeployAction({ verified, deployments: railway, needsRailway: true, now: NOW, ...over });
-    assert.equal(act(), 'rerun');
-    assert.equal(act({ deployments: [{ environment: 'Production – cycling-zone' }] }), 'missed', 'natten til 23/12');
-    assert.equal(act({ deployments: [], needsRailway: false }), 'rerun', 'kun hjemmesiden: Railway skal ikke melde noget');
-    assert.equal(act({ deployments: [], needsRailway: null }), 'rerun', 'ukendt er ikke bevis for en overset udlaegning');
-    assert.equal(act({ deployments: null }), 'rerun', 'ulaeseligt svar er ikke bevis');
-    const young = { ...verified, run: { ...deployRun, created_at: new Date(NOW.getTime() - 5 * 60_000).toISOString() } };
-    assert.equal(act({ verified: young, deployments: [] }), 'rerun', 'for tidligt at kalde den overset');
-    assert.equal(act({ verified: { ...verified, run: { ...deployRun, run_attempt: DEPLOY_MAX_ATTEMPTS } } }), 'none', 'loftet');
-    assert.equal(act({ verified: { ...verified, run: { ...deployRun, status: 'in_progress' } } }), 'none', 'koerer stadig');
-    for (const deployState of ['failed', 'unknown', 'waiting', undefined]) assert.equal(act({ verified: { ...verified, deployState } }), 'none');
   });
 
   it('mainVerifiedFromRuns: CI skal vaere groen, og en deploy skal vaere released med groenne release checks', () => {

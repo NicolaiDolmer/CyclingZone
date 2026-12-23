@@ -89,14 +89,6 @@ export const QUEUE_EXIT_BUSY = 3;
 // laaser toget paa tvaers af koersler, til main's HEAD er positivt verificeret.
 export const BLOCK_RELATIVE = join('.claude', 'run', 'merge-autotrain-block.json');
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024;
-// #8665: 'pending' er deploy-verify's SLUTSVAR for et attempt og aendrer sig aldrig af sig selv.
-// Et laast tog spoerger derfor igen (gh run rerun), i stedet for at laese det samme svar hvert
-// 5. minut (natten til 23/12: 7 timer). Loftet holder et reelt dodt deploy fra at koere i ring.
-export const DEPLOY_MAX_ATTEMPTS = 12;
-// Railway melder normalt et deploy til GitHub inden for et minut efter merge. Er der gaaet saa
-// lang tid uden, har Railway overset merget, og en genkoersel alene kan ikke hjaelpe.
-export const MISSED_DEPLOY_MINUTES = 10;
-export const RAILWAY_ENVIRONMENT = 'fantastic-connection / production';
 
 // Labels der altid holder en PR ude af toget.
 export const HOLD_LABELS = Object.freeze(['claude:blocked', 'codex:blocked-access', 'do-not-merge', 'hold']);
@@ -831,53 +823,11 @@ export function mainVerifiedFromRuns({ headSha, ciRuns = [], deploy = null }) {
   if (ci.status !== 'completed' || ci.conclusion !== 'success') return { ok: false, reason: `CI (main) ${headSha.slice(0, 7)}: ${ci.status}/${ci.conclusion || '-'}` };
   if (deploy) {
     const state = deploymentAttemptState(deploy.run, deploy.jobs, headSha, 1);
-    if (state !== 'released') return { ok: false, reason: `deploy ${headSha.slice(0, 7)}: ${state}`, deployState: state, run: deploy.run, headSha };
+    if (state !== 'released') return { ok: false, reason: `deploy ${headSha.slice(0, 7)}: ${state}` };
     const verdict = handedOffRunVerdict(deploy.run, deploy.jobs);
     if (verdict !== 'ok') return { ok: false, reason: `release checks ${headSha.slice(0, 7)}: ${verdict}` };
   }
   return { ok: true, reason: `main ${headSha.slice(0, 7)} groen${deploy ? ' og released' : ''}` };
-}
-
-/**
- * #8665: hvad skal et laast tog goere ved et deploy, der stod 'pending', da attemptet sluttede?
- *   'missed' = Railway har aldrig registreret merget (ingen deployment for SHA'en): kald paa hjaelp;
- *   'rerun'  = deployet findes, saa et nyt attempt kan give det rigtige svar;
- *   'none'   = koerer stadig, loftet er naaet, eller beviset er ulaeseligt (roer intet).
- * needsRailway=null (ukendt) giver aldrig 'missed'. Funktionen udlaegger aldrig noget selv.
- */
-export function pendingDeployAction({ verified, deployments, needsRailway = null, now = new Date() }) {
-  const run = verified?.run;
-  if (verified?.deployState !== 'pending' || run?.status !== 'completed' || !Number.isSafeInteger(run?.id)) return 'none';
-  const ageMin = (now.getTime() - Date.parse(run.created_at)) / 60_000;
-  if (needsRailway === true && Array.isArray(deployments) && ageMin >= MISSED_DEPLOY_MINUTES
-    && !deployments.some((d) => d?.environment === RAILWAY_ENVIRONMENT)) return 'missed';
-  if (!Number.isSafeInteger(run.run_attempt) || run.run_attempt >= DEPLOY_MAX_ATTEMPTS) return 'none';
-  return 'rerun';
-}
-
-/** Fail-soft: kan beviset ikke hentes, roeres intet, og laasen staar. */
-function defaultHealDeploy({ repo, verified, now, dryRun, log }) {
-  if (verified?.deployState !== 'pending' || verified?.run?.status !== 'completed') return 'none';
-  const json = (args) => {
-    const res = runGhRaw(args);
-    return res.status === 0 ? JSON.parse(res.stdout || 'null') : null;
-  };
-  const deployments = json(['api', `repos/${repo}/deployments?sha=${verified.headSha}&per_page=100`]);
-  const commit = json(['api', `repos/${repo}/commits/${verified.headSha}`]);
-  // GitHub afkorter fillisten ved 300; en tom eller afkortet liste er ukendt, ikke "nej".
-  const files = Array.isArray(commit?.files) && commit.files.length > 0 && commit.files.length < 300 ? commit.files : null;
-  const needsRailway = files ? deployImpact(files.map((f) => f?.filename)).needRailway : null;
-  const action = pendingDeployAction({ verified, deployments, needsRailway, now });
-  if (action === 'missed') {
-    log(`  OVERSET UDLAEGNING: Railway har ikke registreret ${verified.headSha.slice(0, 7)}. Laeg praecis den SHA ud, og genkoer derefter Deploy verify (run ${verified.run.id}). Ejerens faste ja 23/12: aldrig 23.00-00.30 eller under et opdateringsstop.`);
-  } else if (action === 'rerun') {
-    if (dryRun) { log(`  DRY-RUN: ville genkoere Deploy verify (run ${verified.run.id}).`); return action; }
-    const res = runGhRaw(['run', 'rerun', String(verified.run.id), '--repo', repo]);
-    log(res.status === 0
-      ? `  Genkoerer Deploy verify (run ${verified.run.id}, attempt ${verified.run.run_attempt + 1} af hoejst ${DEPLOY_MAX_ATTEMPTS}).`
-      : `  Deploy verify (run ${verified.run.id}) kunne ikke genkoeres; proever igen naeste koersel.`);
-  }
-  return action;
 }
 
 function defaultCheckMain({ repo }) {
@@ -966,7 +916,6 @@ export async function run({
   reevaluate = (n, opts) => reevaluatePr(n, opts),
   runQueue = defaultRunQueue,
   checkMain = defaultCheckMain,
-  healDeploy = defaultHealDeploy,
   blockFile = null,
   guard = runMergeGuard,
   notifyStalls = runStallComments,
@@ -996,7 +945,6 @@ export async function run({
     const verified = checkMain({ repo: opts.repo });
     if (!verified.ok) {
       log(`  LAAST: #${block.pr} sluttede med exit ${block.exit} (${block.at}); main er ikke verificeret (${verified.reason}). Ingen nye merges.`);
-      try { healDeploy({ repo: opts.repo, verified, now, dryRun: opts.dryRun, log }); } catch (err) { log(`  Laasen kunne ikke afhjaelpes (${err?.message ?? err}).`); }
     } else {
       log(`  Laasen fra #${block.pr} haeves: ${verified.reason}.`);
       if (!opts.dryRun) { try { unlinkSync(blockPath); } catch { /* allerede vaek */ } }
