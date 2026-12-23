@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 
 import { OWN_CHASE_6912_TUNING as T, chasingTeams6912, ownChase6912 } from "./ownChase6912.ts";
 import { breakawayHold6912For, outOfChase6912 } from "./breakawayHold6912.ts";
-import { smallBreakPaceV3 } from "./breakawayPermission.ts";
 import { finalClimbStartIndex } from "./mountainSelection.ts";
 import { makeHookCtx } from "../testUtils/makeHookCtx.ts";
 import { RACE_V4_TUNING } from "../tuning.ts";
@@ -75,12 +74,16 @@ test("#6912 Jag: jagten koerer aldrig forbi udbruddet, heller ikke hvis den var 
   assert.equal(JSON.stringify(groups), before);
 });
 
-test("#6912 Jag: naar jagten selv helt op, sker det foerst ved foden, saa haendelsen staar det rigtige sted", () => {
-  // Det staerkeste der findes: alle hold paa Jag mod en enlig udbryder, paa det sidste stykke.
-  const all = { teams: ["A", "B", "C"], closingScale: smallBreakPaceV3(1)!.closingScale };
-  const to = (to_km: number, gap: number) => gapOf(chase(gap, { ...all, segment: { from_km: FOOT - 10, to_km } }));
-  assert.equal(to(FOOT, 10), 0, "ellers proever testen intet");
-  for (const gap of [1, 10, 60]) assert.ok(to(FOOT - 1, gap) > 0, `${gap} sekunder foran, en km foer foden`);
+test("#6912 Jag: jagten henter altid mindst saa hurtigt, som hjaelperne betaler for, saa et udbrud lige foran ikke bliver haengende", () => {
+  const km = 10, full = T.closingSecondsPerKm * km; // ét hold med friske hjaelpere paa et stykke midt paa etapen
+  for (const gap of [1, 5, 20, 60, 200, FAR]) {
+    const r = chase(gap), share = Math.max(...r.work!.byRider.values());
+    assert.ok(share >= T.minIntensity);
+    assert.ok(Math.abs(gap - gapOf(r) - Math.min(gap, share * full)) < 1e-9, `${gap} sekunder foran: hentede ${gap - gapOf(r)} for ${share}`);
+  }
+  let gap = 20;
+  for (let from_km = 60; from_km < FOOT - 40 && gap > 0; from_km += km) gap = gapOf(chase(gap, { segment: { from_km, to_km: from_km + km } }));
+  assert.equal(gap, 0, "tyve sekunder foran, og et helt hold jager: det er hentet laenge foer foden");
 });
 
 test("#6912 Jag: kaptajnen koerer aldrig forrest, og de friskeste hjaelpere tager foeringerne", () => {

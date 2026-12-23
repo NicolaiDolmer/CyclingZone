@@ -10,7 +10,8 @@
 // Hvor:  i favoritgruppen, fra udbruddet er dannet, til den sidste stigning begynder. Dér afgoer
 //        klatrerne etapen.
 // Fart:  efter behov. Fuld fart, naar forspringet er stort for de km, der er tilbage til stigningen, og
-//        roligere, jo taettere udbruddet er. Der er ingen graense, hvor en ordre om Jag intet goer.
+//        roligere, jo taettere udbruddet er, men aldrig langsommere, end hjaelperne betaler for: et udbrud lige
+//        foran bliver hentet i stedet for at haenge. Der er ingen graense, hvor en ordre om Jag intet goer.
 // Kraft: hjaelpernes antal, friskhed og motor mod udbrydernes. Et hold mere hjaelper, men mindre end det
 //        foerste: der er kun plads til faa forrest. Er hjaelperne brugt op, stopper jagten.
 //
@@ -140,7 +141,7 @@ export function ownChase6912(input: {
 
   const full = crews.reduce((sum, c, i) => sum + c.pull * t.nextTeamShare ** i, 0) * t.closingSecondsPerKm * km * input.scale * input.closingScale;
   const farAway = t.secondsPerKmToFoot * Math.max(0, input.footKm - (startKm + segment.to_km) / 2) * input.scale;
-  const closed = Math.min(gap, full * (gap >= farAway ? 1 : gap / farAway));
+  const closed = Math.min(gap, full * Math.max(t.minIntensity, gap >= farAway ? 1 : gap / farAway));
   const target = ref.gap_seconds - closed;
   const share = Math.max(t.minIntensity, Math.min(1, closed / full));
   // Som i holdreglen: grupper mellem udbruddet og favoritgruppen koeres op af den. Den del der kun standser
