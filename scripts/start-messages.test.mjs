@@ -117,7 +117,7 @@ test('hukommelsestjekket: lokalt målepunkt, vækst og dubletter', (t) => {
   const memory = join(dir, 'memory');
   const baseline = join(dir, 'sub', 'baseline.json');
   mkdirSync(memory);
-  const env = { ...process.env, CZ_MEMORY_DIR: memory, CZ_MEMORY_BASELINE: baseline };
+  const env = { ...process.env, CZ_MEMORY_DIR: memory, CZ_MEMORY_BASELINE: baseline, CZ_MEMORY_NOW: '2026-01-05T12:00:00.000Z' };
   const growth = () => JSON.parse(execFileSync(process.execPath, [join(ROOT, 'scripts/audit-memory-dir.mjs'), '--growth'], { env, encoding: 'utf8' }));
   const note = (name, description, size) => writeFileSync(join(memory, name), `---\nname: ${name}\ndescription: ${description}\n---\n${'x'.repeat(size)}\n`);
 
@@ -127,14 +127,16 @@ test('hukommelsestjekket: lokalt målepunkt, vækst og dubletter', (t) => {
   note('a.md', 'holdets trøjer og farver', 4000);
   assert.equal(growth().growthPct, null);
   const first = readFileSync(baseline, 'utf8');
+  assert.equal(JSON.parse(first).timestamp, env.CZ_MEMORY_NOW);
 
+  env.CZ_MEMORY_NOW = '2026-01-12T11:59:59.000Z';
   note('b.md', 'noget helt andet om vejret i juli', 1000);
   const grown = growth();
   assert.ok(grown.growthPct > 10, String(grown.growthPct));
   assert.deepEqual(grown.duplicates, []);
   assert.equal(readFileSync(baseline, 'utf8'), first, 'et nyt målepunkt samme uge ville skjule langsom vækst');
 
-  writeFileSync(baseline, JSON.stringify({ ...JSON.parse(first), timestamp: new Date(Date.now() - 8 * 86400000).toISOString() }));
+  env.CZ_MEMORY_NOW = '2026-01-12T12:00:00.000Z';
   assert.ok(growth().growthPct > 10, 'meldes en gang til, når målepunktet er en uge gammelt');
   assert.equal(growth().growthPct, 0, 'derefter måles fra det nye punkt');
 

@@ -123,10 +123,11 @@ $codexStatus = if ($codexFileTotal -gt $FailTokens) { "FAIL" } elseif ($codexFil
 Add-Result $results "claude-context-files" $claudeStatus "$claudeFileTotal approx tokens (Claude Code auto-load: CLAUDE.md + NOW.md + GUARDRAILS_CORE.md)"
 Add-Result $results "codex-context-files" $codexStatus "$codexFileTotal approx tokens (Codex auto-load: ovenstaaende + AGENTS.md + SESSION_CONTEXT.md)"
 
-$memoryCandidates = @(
+# Ydre @(): findes kun een af filerne, skal det stadig vaere en liste (.Count under StrictMode).
+$memoryCandidates = @(@(
   (Join-Path $env:USERPROFILE ".claude\projects\C--dev-CyclingZone\memory\MEMORY.md"),
   (Join-Path $env:OneDrive "CyclingZone-context\memory\MEMORY.md")
-) | Where-Object { $_ -and (Test-Path $_) }
+) | Where-Object { $_ -and (Test-Path $_) })
 $memoryTokens = 0
 if ($memoryCandidates.Count -gt 0) {
   $memoryPath = $memoryCandidates[0]
@@ -174,7 +175,7 @@ if (Test-Path $prefetchPath) {
 $memoryDirTokens = 0
 if ($memoryCandidates.Count -gt 0) {
   $memoryDir = Split-Path $memoryCandidates[0] -Parent
-  $memoryFiles = Get-ChildItem $memoryDir -Filter "*.md" -ErrorAction SilentlyContinue
+  $memoryFiles = @(Get-ChildItem $memoryDir -Filter "*.md" -ErrorAction SilentlyContinue)
   foreach ($f in $memoryFiles) {
     $memoryDirTokens += [math]::Ceiling($f.Length / 4)
   }

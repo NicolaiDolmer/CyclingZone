@@ -145,7 +145,9 @@ function findRot(files) {
 }
 
 const files = loadFiles(MEMORY_DIR);
-const now = Date.now();
+// CZ_MEMORY_NOW (ISO) gives the tests a fixed clock (AGENTS.md rule 16).
+const now = process.env.CZ_MEMORY_NOW ? Date.parse(process.env.CZ_MEMORY_NOW) : Date.now();
+if (!Number.isFinite(now)) throw new Error("CZ_MEMORY_NOW is not a valid timestamp");
 const totalTokens = files.reduce((s, f) => s + approxTokens(f.content), 0);
 
 const stale = findStale(files, now);
@@ -153,7 +155,7 @@ const duplicates = findDuplicates(files);
 const rot = findRot(files);
 
 const report = {
-  generated: new Date().toISOString(),
+  generated: new Date(now).toISOString(),
   memoryDir: MEMORY_DIR,
   totals: {
     files: files.length,
