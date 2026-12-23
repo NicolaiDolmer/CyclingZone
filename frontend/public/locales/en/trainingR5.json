@@ -352,7 +352,13 @@
       "emptyTitle": "Make your first group",
       "emptyBody": "A group shares one week plan. Each rider can still get his own.",
       "offTitle": "Groups are not open yet",
-      "offBody": "Plan each rider's week in Program."
+      "offBody": "Plan each rider's week in Program.",
+      "assistant": "Assistant",
+      "fixedChoice": "Fixed choice",
+      "add": "Add",
+      "move": "Move",
+      "type": "Type",
+      "nation": "Nation"
     },
     "lockedPass": "Locked",
     "takenByRace": "Taken by race:",

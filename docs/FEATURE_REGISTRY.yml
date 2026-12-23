@@ -858,7 +858,7 @@ features:
     flag: table_rider_database_9329
     epic: 9329
     verified: 2026-12-17
-    note: "Ni kontakter, table_<id>_9329 (tableRegistry.js)"
+    note: "Ti kontakter, table_<id>_9329 (tableRegistry.js)"
     decision: ejer-beslutning
     decide_by: 2027-01-31
 

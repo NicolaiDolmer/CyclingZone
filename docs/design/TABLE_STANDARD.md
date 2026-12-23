@@ -155,6 +155,11 @@ Erstatter §3 og §5 punkt 1. Filerne ligger i `frontend/src/components/ui/dataT
 | Ønskestjerne / Sammenlign / Hold | `slot: "watch"` / `slot: "compare"` / `slot: "team"` |
 | Kort overskrift (evner) | `header` har hele ordet til skærmlæser og hover, `phoneHeader` viser det på telefon |
 | Navnet på telefon | `<RiderNameCell nameOnly={ctx.form !== "table"} />` |
+| Rækker delt i grupper (træningsgrupper, #9253) | `sections={[{ key, label, rows, header, actions, empty }]}`: hver gruppe får sin egen linje i samme tabel. Rækkerne sorteres inden for gruppen. Uden «Fuld tabel» |
+| Rækkens knap på telefonen | `phoneAlways: true` og `alignEnd: true`: kolonnen viger aldrig, når pladsen er lille |
+| Tabel med knapper i en smal ramme | `phoneBelow={680}`: telefonens form, før en knap ryger ud til højre |
+| Celle, der selv viger på en smal telefon | `render(row, i, { form, fit })`: `fit` 0 = god plads, 1 = mindre luft, 2-3 = en kolonne færre. Oplysningen i en kolonne, der viger, skal stå et andet sted i rækken |
+| Flag uden egen overskrift | Udelad `header` på flagkolonnen: navnets overskrift dækker begge |
 | Kant til kant | Sker af sig selv. Har siden en anden luft end 16 px om tabellen, sætter den `--page-gutter` |
 
 Eksemplerne ses i Storybook under `TASTE/Standard table`.

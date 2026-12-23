@@ -352,7 +352,13 @@
       "emptyBody": "Een groep deelt één weekplan. Elke renner kan nog steeds zijn eigen krijgen.",
       "offTitle": "Groepen zijn nog niet open",
       "offBody": "Plan de week van elke renner in Programma.",
-      "loadErrorTitle": "De groepen konden niet worden geladen"
+      "loadErrorTitle": "De groepen konden niet worden geladen",
+      "assistant": "Assistent",
+      "fixedChoice": "Vaste keuze",
+      "add": "Toevoegen",
+      "move": "Verplaatsen",
+      "type": "Type",
+      "nation": "Land"
     },
     "lockedPass": "Vergrendeld",
     "takenByRace": "Vervallen door wedstrijd:",

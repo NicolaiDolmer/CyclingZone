@@ -28,6 +28,7 @@ export default function TrainingGroupDialog({
   onDelete,
   extra = null, // #8560: Program R5 laegger gruppens traethedsgraense her
   canSave = true,
+  initialRiderIds = [],
 }: {
   open: boolean;
   group: TrainingGroup | null;
@@ -40,12 +41,14 @@ export default function TrainingGroupDialog({
   onDelete?: () => Promise<boolean>;
   extra?: ReactNode;
   canSave?: boolean;
+  /** #9253: ryttere, der er valgt fra start i en ny gruppe ("Tilføj til gruppe" uden en gruppe). */
+  initialRiderIds?: string[];
 }) {
   const { t } = useTranslation("training");
   const tTypes = useTranslation("riderTypes").t;
   const [name, setName] = useState(group?.name ?? "");
   const [startType, setStartType] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(group?.members.map((m) => m.riderId) ?? []));
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(group?.members.map((m) => m.riderId) ?? initialRiderIds));
   const [error, setError] = useState<string | null>(null);
   const types = useMemo(() => riderTypesInSquad(riders), [riders]);
   const otherGroupOf = useMemo(() => {
@@ -60,7 +63,7 @@ export default function TrainingGroupDialog({
 
   function pickType(type: string | null) {
     setStartType(type);
-    if (type) setSelected(new Set(riders.filter((r) => r.type === type).map((r) => r.id)));
+    if (type) setSelected(new Set([...(group ? [] : initialRiderIds), ...riders.filter((r) => r.type === type).map((r) => r.id)]));
     if (type && !trimmed) setName(tTypes(`types.${type}`));
   }
 
