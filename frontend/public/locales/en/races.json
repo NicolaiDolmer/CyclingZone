@@ -1901,7 +1901,7 @@
       "title": "Abandons",
       "crash": "Crash",
       "mechanical": "Mechanical",
-      "injury": "Non-starter",
+      "injury": "Injured, did not start",
       "illness": "Ill, did not start",
       "withdrawal": "Climbed off, too far behind",
       "time_limit": "Outside time limit",
