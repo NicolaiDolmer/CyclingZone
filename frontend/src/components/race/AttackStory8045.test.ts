@@ -55,7 +55,7 @@ async function i18nFor(lng: string) {
 }
 
 const PHASES: Array<Record<string, unknown>> = [
-  { phase: "started" }, { phase: "away" }, { phase: "bridged" }, { phase: "caught" },
+  { phase: "started" }, { phase: "away" }, { phase: "bridged" }, { phase: "caught" }, { phase: "caught", at: "finish" },
   ...["first", "growing", "shrinking", "steady"].map((trend) => ({ phase: "checkpoint", trend: trend === "first" ? null : trend })),
   ...["cracked", "out_of_strength", "outpaced"].map((cause) => ({ phase: "dropped", cause })),
   ...["top", "finish"].flatMap((at) => [{ phase: "held", at }, { phase: "level", at }]),
@@ -95,6 +95,32 @@ test("#8045: afstand i fulde ord, aldrig forkortet", async () => {
   assert.equal(gapWords(724, en), "12 minutes 4 seconds");
   assert.equal(gapWords(61, da), "1 minut og 1 sekund");
   assert.equal(gapWords(705, da), "11 minutter og 45 sekunder");
+});
+
+test("#8045: linjen om at blive hentet siger grunden, når loggen har den, og dømmer ham aldrig færdig", async () => {
+  const line = (over: Record<string, unknown> = {}) => ({ phase: "caught", rider_ids: ["a"], climb_name: null, group: "peloton",
+    cause: null, at: null, trend: null, gap_seconds: null, outnumbered: null, ...over }) as never as AttackStoryLine;
+  const en = (await i18nFor("en")).getFixedT("en");
+  const da = (await i18nFor("da")).getFixedT("da");
+  assert.equal(attackStoryText(line(), cast, en), "Whitfield has been caught by the peloton.");
+  assert.equal(attackStoryText(line(), cast, da), "Whitfield er hentet af feltet.");
+  assert.equal(attackStoryText(line({ outnumbered: 1 }), cast, en), "Whitfield has been caught by the peloton. He was alone against a big group.");
+  assert.equal(attackStoryText(line({ outnumbered: 1 }), cast, da), "Whitfield er hentet af feltet. Han var alene mod en stor gruppe.");
+  assert.equal(attackStoryText(line({ outnumbered: 3 }), cast, da), "Whitfield er hentet af feltet. De var kun 3 mod en stor gruppe.");
+  assert.equal(attackStoryText(line({ at: "finish", outnumbered: 1 }), cast, da),
+    "Whitfield bliver hentet af feltet lige før målstregen. Han var alene mod en stor gruppe.");
+  for (const lng of LANGS) {
+    const t = (await i18nFor(lng)).getFixedT(lng);
+    const plain = attackStoryText(line(), cast, t);
+    for (const outnumbered of [1, 2, 3]) {
+      const text = attackStoryText(line({ outnumbered }), cast, t);
+      assert.ok(text.startsWith(`${plain} `) && text.length > plain.length + 10, `${lng}: ${text}`);
+      assert.doesNotMatch(text, /attackStory|\{|\}/, lng);
+      if (outnumbered > 1) assert.ok(text.includes(String(outnumbered)), `${lng}: ${text}`);
+    }
+    // En hentet rytter kan stadig vinde etapen.
+    assert.doesNotMatch(plain, /slut|over\b|fini|acab|voorbij/, `${lng}: ${plain}`);
+  }
 });
 
 const cast = {

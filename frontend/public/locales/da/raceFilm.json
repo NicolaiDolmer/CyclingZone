@@ -85,8 +85,16 @@
       "many": "{riders} er kørt op til {group}."
     },
     "caught": {
-      "one": "Det er slut for {rider}. Han er hentet af {group} igen.",
-      "many": "Det er slut for {riders}. De er hentet af {group} igen."
+      "one": "{rider} er hentet af {group}.",
+      "many": "{riders} er hentet af {group}."
+    },
+    "caughtFinish": {
+      "one": "{rider} bliver hentet af {group} lige før målstregen.",
+      "many": "{riders} bliver hentet af {group} lige før målstregen."
+    },
+    "caughtWhy": {
+      "alone": "Han var alene mod en stor gruppe.",
+      "few": "De var kun {count} mod en stor gruppe."
     },
     "dropped": {
       "cracked": {

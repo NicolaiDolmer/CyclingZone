@@ -85,8 +85,16 @@
       "many": "{riders} zijn overgestoken naar {group}."
     },
     "caught": {
-      "one": "Het is voorbij voor {rider}. Hij is weer ingelopen door {group}.",
-      "many": "Het is voorbij voor {riders}. Ze zijn weer ingelopen door {group}."
+      "one": "{rider} is ingelopen door {group}.",
+      "many": "{riders} zijn ingelopen door {group}."
+    },
+    "caughtFinish": {
+      "one": "{rider} wordt vlak voor de finish ingelopen door {group}.",
+      "many": "{riders} worden vlak voor de finish ingelopen door {group}."
+    },
+    "caughtWhy": {
+      "alone": "Hij reed alleen tegen een grote groep.",
+      "few": "Ze waren maar met {count} tegen een grote groep."
     },
     "dropped": {
       "cracked": {

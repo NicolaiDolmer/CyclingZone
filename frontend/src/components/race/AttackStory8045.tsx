@@ -35,6 +35,8 @@ export interface AttackStoryLine {
   at: "top" | "finish" | null;
   gap_seconds: number | null;
   trend: "growing" | "shrinking" | "steady" | null;
+  /** Hvor få de var foran, når det forklarer, at en stor gruppe hentede dem. */
+  outnumbered: number | null;
 }
 
 export function isAttackStoryLine(line: { kind: string }): line is AttackStoryLine {
@@ -320,6 +322,7 @@ export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause"
     case "dropped": return `${base}.dropped.${line.cause ?? "outpaced"}.${n}`;
     case "held": return `${base}.held.${line.at ?? "finish"}.${n}`;
     case "level": return `${base}.level.${line.at ?? "finish"}.${n}`;
+    case "caught": return `${base}.${line.at === "finish" ? "caughtFinish" : "caught"}.${n}`;
     default: return `${base}.${line.phase}.${n}`;
   }
 }
@@ -332,13 +335,15 @@ export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunc
     return t("stagePageV2.story.line.attack", { names, count });
   }
   const group = line.group ? t(`raceFilm:attackStory.group.${line.group}.${many ? "many" : "one"}`) : "";
-  return t(attackStoryCopyKey(line), {
+  const text = t(attackStoryCopyKey(line), {
     rider: many ? "" : riderNames(line.rider_ids, cast, t),
     riders: t("stagePageV2.story.group.riders", { count: line.rider_ids.length }),
     climb: line.climb_name ?? "",
     group,
     gap: line.gap_seconds != null ? gapWords(line.gap_seconds, t) : "",
   });
+  if (line.phase !== "caught" || !line.outnumbered) return text;
+  return `${text} ${t(`raceFilm:attackStory.caughtWhy.${line.outnumbered === 1 ? "alone" : "few"}`, { count: line.outnumbered })}`;
 }
 
 /** Hændelsen hopper i filmen. Navnelistens egen kontrol ændrer kun listen. */
