@@ -1,0 +1,40 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season",
+      "area": "races",
+      "en": {
+        "title": "The Season page shows your team's real points",
+        "body": "The points chart now follows the points in the standings, and prize money counts for the team the rider raced for."
+      },
+      "da": {
+        "title": "Sæsonsiden viser dit holds rigtige point",
+        "body": "Pointgrafen følger nu pointene i stillingen, og præmiepenge tæller for det hold, rytteren kørte for."
+      },
+      "refs": [
+        9461
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race page",
+      "area": "races",
+      "en": {
+        "title": "Clearer results for sprints and climbs",
+        "body": "Points and bonus seconds are now written out in full, and climbs show their name and category."
+      },
+      "da": {
+        "title": "Tydeligere resultater for spurter og stigninger",
+        "body": "Point og bonussekunder er nu skrevet helt ud, og stigninger vises med navn og kategori."
+      },
+      "refs": [
+        7860
+      ]
+    }
+  ]
+}

@@ -229,6 +229,22 @@ test("computerhold fyldes op til 7 juniorer og 6 U23-ryttere, og aldrig over klu
   assert.deepEqual([fill(20), fill(49), fill(56)], [[7, 6], [7, 4], [4, 0]]);
 });
 
+test("en skadet junior erstattes, så hans plads trækkes fra, før U23 får nye ryttere", () => {
+  // Født 2015 er 17 (junior), født 2012 er 20 (U23) i sæson 7.
+  const added = (seniors: number, juniors: number, hurt: number, u23: number) => {
+    const young = riders("c", juniors), all = [...riders("c", seniors, { squad: "senior", birthdate: "2000-01-01" }), ...young, ...riders("c", u23, { squad: "u23", birthdate: "2012-05-05" })];
+    const s: YouthSeasonState = { ...state({ teams: [teamRow("c", { is_ai: true })], riders: all }), injuredIds: new Set(young.slice(0, hurt).map((r) => r.id)) };
+    const [j, u] = (["junior", "u23"] as const).map((squad) => byTeam(s, squad).get("c")!);
+    return { junior: Math.min(j.fillable, Math.max(0, 7 - j.riders)), u23: Math.min(u.fillable, Math.max(0, 6 - u.riders)), before: all.length };
+  };
+  assert.deepEqual(added(47, 7, 2, 5), { junior: 1, u23: 0, before: 59 });
+  assert.deepEqual(added(40, 7, 2, 5), { junior: 2, u23: 1, before: 52 });
+  for (let seniors = 40; seniors <= 50; seniors += 1) for (let hurt = 0; hurt <= 7; hurt += 1) for (let u23 = 0; u23 <= 3; u23 += 1) {
+    const a = added(seniors, 7, hurt, u23);
+    assert.ok(a.before + a.junior + a.u23 <= 60, `${seniors} seniorer, ${hurt} skadede, ${u23} U23: ${JSON.stringify(a)}`);
+  }
+});
+
 test("hele vejen: rapporten viser før og efter uden id'er og siger STOP ved brud", () => {
   const teams = [teamRow("hemmeligt-hold"), ...Array.from({ length: 95 }, (_, i) => teamRow(`ai${i}`, { is_ai: true, junior_league_division_id: null }))];
   const u23Pools: YouthPool[] = Array.from({ length: 6 }, (_, index) => ({ id: 16 + index, index, squad: "u23" }));

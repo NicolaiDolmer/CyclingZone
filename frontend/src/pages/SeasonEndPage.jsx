@@ -19,7 +19,7 @@ import { fetchAllRows } from "../lib/supabasePagination";
 import { divColor } from "../lib/divisionColors.js";
 import { normalizeHonours, isMissingFunctionError } from "../lib/seasonHonours";
 import { pickDefaultSeason } from "../lib/seasonEndDefault.js";
-import { resolveSeasonMovement, pickRecapHighlights, pickMyClassicKing } from "../lib/seasonRecapData.js";
+import { buildTeamPointSeries, resolveSeasonMovement, pickRecapHighlights, pickMyClassicKing } from "../lib/seasonRecapData.js";
 import { isMissingTableError, buildDocumentaryCardStats } from "../lib/seasonDocumentaryData.js";
 import { exportSeasonDocumentaryPng, downloadBlob } from "../lib/seasonDocumentaryExport.js";
 import SeasonRecapHero from "../components/SeasonRecapHero.jsx";
@@ -162,7 +162,9 @@ export default function SeasonEndPage() {
   // #9447: "Kræver 2 løb" må kun stå, når kalenderen faktisk er hentet.
   const [racesLoaded, setRacesLoaded] = useState(false);
   const [racePoints, setRacePoints] = useState([]);
-  const [pointsByTeam, setPointsByTeam] = useState({});
+  // #9461 · {team_id: [{ name, total }]}, ét punkt pr. løb holdet har resultater i.
+  // null = ikke hentet, så hverken en kurve eller "Kræver 2 løb" vises på et gæt.
+  const [pointsByTeam, setPointsByTeam] = useState(/** @type {Record<string, Array<{name: string, total: number}>> | null} */ (null));
   // #6961 · trøjevindere pr. hold. null = ikke hentet / fejlet → kolonnen skjules
   // i stedet for at vise et forkert 0 (best-effort, vælter aldrig resten af siden).
   const [jerseyByTeam, setJerseyByTeam] = useState(/** @type {Record<string, any> | null} */ (null));
@@ -343,6 +345,7 @@ export default function SeasonEndPage() {
     loadDocumentary(season);
     loadBoardVerdict(season);
     setRacesLoaded(false);
+    setPointsByTeam(null);
     try {
       const [standingsRes, racesRes, racePointsRes] = await Promise.all([
         supabase.from("season_standings")
@@ -354,7 +357,7 @@ export default function SeasonEndPage() {
           .eq("season_id", season.id)
           .order("division").order("total_points", { ascending: false }),
         supabase.from("races")
-          .select(`id, name, race_type, race_class, stages, stages_completed, status, edition_year, squad, pool_race:pool_race_id(date_text), ${GROUP_CLOSED_EMBED}`)
+          .select(`id, name, race_type, race_class, stages, stages_completed, status, edition_year, squad, scheduled_for, pool_race:pool_race_id(date_text), ${GROUP_CLOSED_EMBED}`)
           .eq("season_id", season.id)
           .order("name"),
         supabase.from("race_points").select("race_class, result_type, rank, points"),
@@ -369,8 +372,7 @@ export default function SeasonEndPage() {
 
       // Kalenderen sorteres kronologisk (efter løbsdato), ikke alfabetisk (#823).
       // Datoen ligger i pool_race.date_text ("D/M…") → sortér klient-side som på
-      // dashboardet. Samme rækkefølge bruges til pointudviklings-grafen nedenfor,
-      // så graf-labels (races.map(r => r.name)) ikke desynker fra data-punkterne.
+      // dashboardet. Pointgrafen følger i stedet det tidspunkt, løbet blev kørt.
       const sortedRaces = (racesRes.data || []).filter(r => !isClosedGroupRace(r)).sort(
         (a, b) => dateTextToDayOfYear(a.pool_race?.date_text) - dateTextToDayOfYear(b.pool_race?.date_text)
       );
@@ -392,6 +394,9 @@ export default function SeasonEndPage() {
 
       // { race_id: { team_id: prize } } — allerede i opslags-form fra serveren.
       const prizeByRace = recap?.team_race_prize || {};
+      // #9461: point pr. hold pr. løb, samme form. Mangler nøglen, vises ingen
+      // kurve; præmiepenge må aldrig stå under et navn, der lover point.
+      const teamRacePoints = recap?.team_race_points ?? null;
       const stageKings = recap?.stage_kings || [];
       // #5390 · samme "top 5 sorteret faldende"-kontrakt som stage_kings, bare
       // for klassikersejre (endagsløb). team_classic_wins/team_classic_king er
@@ -403,23 +408,7 @@ export default function SeasonEndPage() {
       const teamClassicWins = recap?.team_classic_wins || {};
       const teamClassicKing = recap?.team_classic_king || {};
 
-      if (racesRes.data?.length) {
-        const prog = {};
-        const cumulative = {};
-        standings.forEach(s => { prog[s.team_id] = []; cumulative[s.team_id] = 0; });
-
-        sortedRaces.forEach(race => {
-          // Løb uden resultater for menneskehold har ingen nøgle → flad kurve,
-          // men stadig ét punkt, så graf-labels (races.map) ikke desynker.
-          const racePrize = prizeByRace[race.id] || {};
-          standings.forEach(s => {
-            cumulative[s.team_id] = (cumulative[s.team_id] || 0) + (Number(racePrize[s.team_id]) || 0);
-            if (prog[s.team_id]) prog[s.team_id].push(cumulative[s.team_id]);
-          });
-        });
-
-        setPointsByTeam(prog);
-      }
+      setPointsByTeam(teamRacePoints ? buildTeamPointSeries(sortedRaces, teamRacePoints) : null);
 
       // Vindere
       const teamMeta = Object.fromEntries(allStandings.map(s => [s.team_id, s.team]));
@@ -529,8 +518,8 @@ export default function SeasonEndPage() {
 
         // Etapekonge PÅ MIT HOLD: stageKings er allerede sorteret faldende efter
         // wins (RPC'ens ORDER BY), så første match herunder er mit holds bedste
-        // — selv når det ikke er sæsonens overordnede nr. 1. "Nuværende hold"-
-        // semantik, samme som #2891-RPC'en selv bruger for team_race_prize.
+        // — selv når det ikke er sæsonens overordnede nr. 1. Her tæller
+        // rytterens nuværende hold, for stage_kings bærer ikke holdet fra løbet.
         let myStageKing = null;
         if (stageKings.length) {
           // pagination-safe: stage_kings har LIMIT 5 i get_season_recap, så
@@ -716,6 +705,7 @@ export default function SeasonEndPage() {
     );
   }
 
+  const myPoints = (myTeamId && pointsByTeam?.[myTeamId]) || [];
   return (
     <div className="max-w-4xl mx-auto">
       <PageHeader
@@ -970,7 +960,7 @@ export default function SeasonEndPage() {
                       const isPromotion = isCompleted && i < 2 && div > RULES_NUMBERS.minDivision;
                       const isRelegation = isCompleted && i >= divStandings.length - 2 && div < RULES_NUMBERS.maxDivision;
                       const isLeader = i === 0;
-                      const prog = pointsByTeam[s.team_id] || [];
+                      const prog = (pointsByTeam?.[s.team_id] || []).map(p => p.total);
                       // #2795-opfoelgning: baade zone-bjaelken og "dig"-ringen laa som
                       // box-shadow paa <tr> og blev malet under cellernes egen
                       // baggrund - begge var i praksis usynlige. De sidder nu paa
@@ -1039,7 +1029,7 @@ export default function SeasonEndPage() {
                               </span>
                             </Td>
                             <Td numeric className="hidden md:table-cell">
-                              <MiniLineChart data={prog} color={color} emptyLabel={racesLoaded ? t("table.progressionEmpty") : null} />
+                              <MiniLineChart data={prog} color={color} emptyLabel={racesLoaded && pointsByTeam ? t("table.progressionEmpty") : null} />
                             </Td>
                           </tr>
                           {/* Separator after promotion zone */}
@@ -1060,12 +1050,11 @@ export default function SeasonEndPage() {
           })}
 
           {/* Full point progression for my team */}
-          {myTeamId && pointsByTeam[myTeamId]?.length > 1 && races.length > 1 && (
+          {myPoints.length > 1 && (
             <Section>
               <SectionHeader title={t("myProgression")} />
               <PointChart
-                data={pointsByTeam[myTeamId]}
-                labels={races.map(r => r.name)}
+                points={myPoints}
                 color="rgb(var(--accent))" />
             </Section>
           )}
@@ -1097,14 +1086,15 @@ function WinnerCard({ icon: Icon, title, primary, secondary, onClick, hasData })
   );
 }
 
-function PointChart({ data, labels, color }) {
-  if (!data || data.length < 2) return null;
+function PointChart({ points, color }) {
+  if (!points || points.length < 2) return null;
+  const data = points.map(p => p.total);
   const max = Math.max(...data, 1);
   const w = 100, h = 80, padX = 5, padY = 8;
   const pts = data.map((v, i) => {
     const x = padX + (i / (data.length - 1)) * (w - padX * 2);
     const y = h - padY - (v / max) * (h - padY * 2);
-    return { x, y, v, label: labels[i] };
+    return { x, y, v, label: points[i].name };
   });
   const polyline = pts.map(p => `${p.x},${p.y}`).join(" ");
 
@@ -1122,29 +1112,17 @@ function PointChart({ data, labels, color }) {
           points={`${pts[0].x},${h - padY} ${polyline} ${pts[pts.length-1].x},${h - padY}`}
           fill={color} fillOpacity="0.08" />
         {/* Line */}
-        <polyline points={polyline} fill="none" stroke={color} strokeWidth="1.5"
-          strokeLinecap="round" strokeLinejoin="round" />
-        {/* Dots */}
-        {pts.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r="2" fill={color} />
-        ))}
+        <polyline points={polyline} fill="none" stroke={color} strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
-      {/* X-axis labels */}
-      <div className="flex justify-between mt-1 px-1">
-        {labels.map((l, i) => (
-          <span key={i} className="font-data text-3xs text-cz-3 truncate max-w-16 text-center"
-            style={{ width: `${100 / labels.length}%` }}>
-            {l.length > 8 ? l.slice(0, 8) + "…" : l}
-          </span>
-        ))}
-      </div>
-      {/* Values */}
-      <div className="flex justify-between mt-2">
-        {data.map((v, i) => (
-          <span key={i} className="text-3xs font-mono text-center text-cz-1"
-            style={{ width: `${100 / data.length}%` }}>
-            {v > 0 ? formatNumber(v) : ""}
-          </span>
+      {/* #9461: kun holdets første og seneste løb. Et navn og et tal pr. løb lå oven i
+          hinanden, når sæsonen har flere hundrede løb, og gjorde siden for bred. */}
+      <div className="flex justify-between gap-4 mt-2 text-xs text-cz-3">
+        {[pts[0], pts[pts.length - 1]].map((p, i) => (
+          <div key={i} className={`min-w-0 ${i === 1 ? "text-right" : ""}`}>
+            <p className="text-cz-1 font-data tabular-nums">{formatNumber(p.v)}</p>
+            <p className="truncate">{p.label}</p>
+          </div>
         ))}
       </div>
     </div>

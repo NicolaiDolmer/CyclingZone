@@ -42,6 +42,12 @@ test("U23-ryttere er 19-22 år og skrives på U23-truppen, og samme hold kan få
   assert.equal(new Set(create.map((c) => c.id)).size, 46, "samme hold og plads i to trupper er to forskellige ryttere");
 });
 
+test("ingen ny kontrakt løber længere end næste sæson, og længden passer med slutsæsonen", () => {
+  const { create } = plan({ needed: [{ teamId: T[0], squad: "u23", count: 40 }] });
+  assert.deepEqual([...new Set(create.map((c) => c.contractEndSeason))], [8]);
+  assert.ok(create.every((c) => c.contractLength === 2));
+});
+
 test("mangler der managerryttere på en alder at måle mod, stopper planen", () => {
   assert.throws(() => plan({ ceilingByAge: new Map([[19, 40]]) }), /Ingen managerryttere på 18 år/);
 });
