@@ -41,13 +41,18 @@ export function isAttackStoryLine(line: { kind: string }): line is AttackStoryLi
   return line.kind === "attackStory";
 }
 
-/** Kontakten for viewerens konto (fejl eller intet svar = slukket). */
+/** Kun svaret true tænder. Alt andet, også en fejl eller intet svar, er slukket. */
+export function attackStoryAnswer8045(flags: unknown): boolean {
+  return (flags as Record<string, unknown> | null | undefined)?.[ATTACK_STORY_8045_FLAG_KEY] === true;
+}
+
+/** Kontakten for viewerens konto. */
 export function useAttackStory8045Enabled(): boolean {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let alive = true;
     fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => {
-      if (alive) setEnabled(flags?.[ATTACK_STORY_8045_FLAG_KEY] === true);
+      if (alive) setEnabled(attackStoryAnswer8045(flags));
     });
     return () => { alive = false; };
   }, []);
@@ -214,7 +219,9 @@ export function attackReportSource(story: RaceStory, attack: readonly AttackStor
     })) return false;
     return !attack.some((a) => (a.phase === "started" || (split && a.phase === "away"))
       && a.km === km && a.time === time && ids.every((id) => typeof id === "string" && a.rider_ids.includes(id)));
-  });
+  // Ingen angriber og vinder tid i samme øjeblik, heller ikke på en nedkørsel: hullet står ved næste måling.
+  }).map((m) => m.key === "story.finale_attack" && m.data.direction === "descent"
+    ? { ...m, data: { ...m.data, gained_seconds: undefined } } : m);
   return { ...story, moments };
 }
 

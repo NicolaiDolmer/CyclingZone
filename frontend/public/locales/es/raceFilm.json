@@ -59,8 +59,8 @@
       "many": "¡{riders} atacan en {climb}!"
     },
     "away": {
-      "one": "{rider} se ha ido de {group}.",
-      "many": "{riders} se han ido de {group}."
+      "one": "{rider} ha dejado atrás {group}.",
+      "many": "{riders} han dejado atrás {group}."
     },
     "checkpoint": {
       "first": {
@@ -98,8 +98,8 @@
         "many": "{riders} no tienen más fuerzas y pierden contacto con {group}."
       },
       "outpaced": {
-        "one": "{rider} no puede seguir el ritmo de {group}.",
-        "many": "{riders} no pueden seguir el ritmo de {group}."
+        "one": "{rider} no aguanta el ritmo y {group} se le va.",
+        "many": "{riders} no aguantan el ritmo y {group} se les va."
       }
     },
     "held": {

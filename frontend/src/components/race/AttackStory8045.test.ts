@@ -78,6 +78,14 @@ test("#8045: hver tekstnøgle findes i alle fem sprog, for én og for flere rytt
   }
 });
 
+test("#8045: kun svaret true fra kontakten giver den nye film", () => {
+  assert.equal(mod.attackStoryAnswer8045({ attack_story_8045: true }), true);
+  for (const answer of [undefined, null, {}, "true", { attack_story_8045: false }, { attack_story_8045: null },
+    { attack_story_8045: "true" }, { attack_story_8045: 1 }, { attack_story_8045: { on: true } }, { error: true }]) {
+    assert.equal(mod.attackStoryAnswer8045(answer), false, JSON.stringify(answer));
+  }
+});
+
 test("#8045: afstand i fulde ord, aldrig forkortet", async () => {
   const en = (await i18nFor("en")).getFixedT("en");
   const da = (await i18nFor("da")).getFixedT("da");
@@ -94,6 +102,17 @@ const cast = {
   rankOf: (id: string) => ({ a: 1, b: 2, c: 3, d: 4, e: 5, m: 14 } as Record<string, number>)[id] ?? null,
   mine: new Set(["m"]),
 };
+
+test("#8045: gruppens navn passer ind i hver sætning på fransk, spansk og nederlandsk", async () => {
+  const wrong = { fr: /\b(?:de|à) les?\b/, es: /\b(?:de|a) el\b/, nl: /(?:groep|vlucht), dat\b/ };
+  for (const [lng, pattern] of Object.entries(wrong)) {
+    const t = (await i18nFor(lng)).getFixedT(lng);
+    for (const p of PHASES) for (const group of GROUPS) for (const rider_ids of [["a"], ["a", "b"]]) {
+      const line = { cause: null, at: null, trend: null, climb_name: null, gap_seconds: 45, mineIds: [], ...p, group, rider_ids };
+      assert.doesNotMatch(attackStoryText(line as never, cast, t), pattern);
+    }
+  }
+});
 
 test("#8045: navnelisten følger hændelsen uden at røbe slutstillingen", async () => {
   const da = (await i18nFor("da")).getFixedT("da");
@@ -404,6 +423,19 @@ test("#8846: et sent angreb efter toppen bevares én gang i det samlede referat"
   assert.deepEqual(report.filter((line) => line.km === 88), attack);
   const summary = buildReport(story, mod.attackSummaryLines(usual, attack), { ...cast, finishers: [] });
   assert.deepEqual(summary.filter((s) => s.key === "attack").map((s) => s.params.names), ["Maes"]);
+});
+
+test("#8045: et angreb på en nedkørsel siger, hvem der angriber, aldrig en gevinst i samme øjeblik", () => {
+  const events = [{ type: "finale_attack", km: 88, params: { kind: "descent", direction: "descent", rider_ids: ["a", "b"],
+    group_id: "g", exact_km: 86, exact_time: 860, gained_seconds: 10 } }];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2 }));
+  assert.ok(story);
+  const today = curateMoments(story, { ...cast, finishers: [] });
+  assert.deepEqual(today.map((l) => [l.kind, l.km, l.data.gain]), [["attack", 86, 10]], "sådan siger filmen det i dag");
+  const usual = curateMoments(mod.attackReportSource(story, [], events), { ...cast, finishers: [] });
+  assert.deepEqual(usual, today.map((l) => ({ ...l, data: { ...l.data, gain: null } })), "samme linje uden gevinsten");
+  const summary = buildReport(story, mod.attackSummaryLines(usual, []), { ...cast, finishers: [] });
+  assert.deepEqual(summary.map((s) => s.key), ["attack"], "teksten under filmen heller ikke");
 });
 
 test("#8846: et manglende sted bliver ikke til et angreb ved km nul i det fulde referat", () => {
