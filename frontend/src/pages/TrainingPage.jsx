@@ -374,12 +374,14 @@ export default function TrainingPage() {
   // #8580: dagsvælgerens uge; serveren afgør kontakten (available:false = ingen vælger).
   const trainingWeek = useTrainingWeek({ enabled: true });
   const reloadForecast = fatigueForecast.reload;
+  const reloadWeek = trainingWeek.reload;
+  const reloadDays = useCallback(() => { reloadWeek(); reloadForecast(); }, [reloadWeek, reloadForecast]);
   useEffect(() => { reloadForecast(); }, [reloadForecast, riderWeekPlans, weekPlan, training.plans, todayRun]);
   const forecastFor = (riderId) => fatigueForecast.entryFor(riderId);
   // #4854/#5620: traethedsgraensen. Hentes her (ikke i panelet), fordi Today-
   // fanens overblik viser samme regel som een linje (#5932, mockup pin 8).
   // Panelet og linjen tegner selv intet foer reglen er aaben (data.enabled).
-  const fatigueRules = useFatigueRules();
+  const fatigueRules = useFatigueRules({ onChanged: reloadDays });
   const setSub = (sub) =>
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -448,7 +450,7 @@ export default function TrainingPage() {
   const choiceFor = (riderId) => choiceToday(todayChoices.choices, riderId, forecastFor(riderId)?.dateOverride);
   const todaySaves = useTodaySaves({
     choices: todayChoices, plans: training, onProgram, hasToday: (riderId) => choiceFor(riderId) !== null,
-    reloadForecast, reloadWeek: trainingWeek.reload,
+    reloadForecast, reloadWeek,
   });
   const bulkApplying = training.bulkApplying || todaySaves.teamBusy;
   // Med eget program kan dagen kun ændres som dagens valg: er det slået fra, eller er dagen trænet, er der ingen knap, og knappen venter, til siden ved det.
@@ -1241,7 +1243,7 @@ export default function TrainingPage() {
     overrideStatus: todayChoices.enabled && todayChoices.today ? { recent: todayChoices.recent } : null, // #8592
     onOpenPlan: openOwnPlan, onOpenPrograms: () => setSub("programs"), onEditFatigueRule: openFatigueRule,
     week: trainingWeek.week, onEditWeekday: openProgramWeekday, // #8580
-    onWeekChanged: () => { trainingWeek.reload(); reloadForecast(); }, // #8592
+    onWeekChanged: reloadDays, // #8592
     onOpenAssistant: handleOpenAssistantPanel, renderCard: renderRiderCard,
     effortLevels: training.effortLevels === true, // #7947 PR 3: Let/Mellem/Haard (training_effort_levels)
   };

@@ -12,6 +12,7 @@ import { API, server } from "./support/server.ts";
 import { renderUi } from "./support/render.tsx";
 import { useTraining } from "../../src/lib/useTraining.js";
 import { useFatigueForecast } from "../../src/components/training/FatigueForecastData.ts";
+import { useFatigueRules } from "../../src/components/training/useFatigueRules.ts";
 import { useTodayChoices } from "../../src/data/useTodayChoices.ts";
 import { useTodaySaves } from "../../src/components/training/r5/useTodaySaves.ts";
 import { choiceToday, onOwnProgram } from "../../src/components/training/r5/todayChoiceModel.ts";
@@ -284,6 +285,40 @@ describe("#9173 gemningen", () => {
     expect(result).toEqual({ ok: false, error: "train_now_locked" });
     expect(page().choiceFor("a")).toEqual({ session: "tempo" });
     expect([...world.log].sort()).toEqual(["GET choices", "GET forecast", "GET me", "PUT a"]);
+  });
+
+  it("svarer serveren med en fejl, efter at valget er gemt, viser rækken det, der er gemt", async () => {
+    const { page } = await openPage();
+    world.refuse = (write) => {
+      world.choices.a = { session: write.session ?? null };
+      return { status: 500, error: "app_config" };
+    };
+    let result;
+    await act(async () => { result = await page().saves.saveToday("a", { session: "sprint" }); });
+    expect(result).toMatchObject({ ok: false });
+    expect(page().choiceFor("a")).toEqual({ session: "sprint" });
+  });
+
+  it("en ændret træthedsgrænse henter dagens prognose igen, og en afvist gør ikke", async () => {
+    startServer();
+    let refuse = false;
+    server.use(
+      http.get(`${API}/api/training/fatigue-rules`, () => HttpResponse.json({ enabled: true })),
+      http.put(`${API}/api/training/fatigue-rules/team`, () =>
+        (refuse ? HttpResponse.json({ error: "previous_date_settling" }, { status: 409 }) : HttpResponse.json({ ok: true }))),
+    );
+    const { result } = renderHook(() => {
+      const forecast = useFatigueForecast({ enabled: true });
+      return { forecast, rules: useFatigueRules({ onChanged: forecast.reload }) };
+    });
+    await waitFor(() => { expect(result.current.forecast.forecast).not.toBeNull(); expect(result.current.rules.enabled).toBe(true); });
+    world.log.length = 0;
+    await act(async () => { await result.current.rules.save("/team", { enabled: false }); });
+    await waitFor(() => expect(world.log).toEqual(["GET forecast"]));
+    refuse = true;
+    world.log.length = 0;
+    await act(async () => { await result.current.rules.save("/team", { enabled: true }); });
+    expect(world.log).toEqual([]);
   });
 
   it("ID-43: er dagens valg slukket, gemmes intet for en rytter med program, heller ikke som fast valg", async () => {

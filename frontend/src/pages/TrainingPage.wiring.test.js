@@ -12,6 +12,11 @@ test("#9173 F3: Dagens beslutning ser på det, rytteren træner i dag, som hans 
   assert.match(src, /condition: \(id\) => conditionToday\(condition\[id\] \?\? \{\}, choiceFor\(id\), forecastFor\(id\)\),/);
 });
 
+test("#9173 F3: en ændret træthedsgrænse henter dagens og ugens prognose igen, så ordet om skaderisiko følger den", () => {
+  assert.match(src, /const reloadDays = useCallback\(\(\) => \{ reloadWeek\(\); reloadForecast\(\); \}, \[reloadWeek, reloadForecast\]\);/);
+  assert.match(src, /useFatigueRules\(\{ onChanged: reloadDays \}\)/);
+});
+
 test("#1480.1 roster-query henter ryttertype-kolonnerne", () => {
   assert.match(
     src,
