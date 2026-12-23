@@ -144,6 +144,23 @@ test("#8875: the auction engine pulls in no package; the frontend's type check f
   assert.deepEqual([...packages], []);
 });
 
+test("#8875: an auction that got more time after the run read its list is left open; an admin may still settle early", async () => {
+  const ENDED_BY = new Date("2026-12-26T16:20:00Z");
+  const run = async ({ state = "claimed", end = "2026-12-26T16:30:00Z", options = { endedBy: ENDED_BY }, fail } = {}) => {
+    let settled = 0;
+    const supabase = fakeDb({ fail, auctions: [open("a", "free", end)], rpc: { begin_auction_settlement_8875: () => ({ data: state, error: null }), end_auction_settlement_8875: () => ({ data: null, error: null }) } });
+    const result = await settleOutsideSeasonChange(supabase, "a", async () => { settled += 1; return { ok: true }; }, options).catch((thrown) => thrown);
+    return { result, settled, ended: supabase.calls.filter(([name]) => name.startsWith("end_")).map(([, args]) => args.p_failed) };
+  };
+  assert.deepEqual(await run(), { result: { ok: false, code: "auction_end_moved", auction_id: "a" }, settled: 0, ended: [false] }, "not closed, and the marker is gone");
+  assert.deepEqual(await run({ end: ENDED_BY.toISOString() }), { result: { ok: true }, settled: 1, ended: [false] }, "the same limit as the list");
+  assert.equal((await run({ options: {} })).settled, 1, "an admin");
+  assert.equal((await run({ state: "off", fail: { auctions: "not asked" } })).settled, 1, "switched off: as today, and nothing extra is read");
+  const unread = await run({ fail: { auctions: "timeout" } });
+  assert.match(unread.result.message, /timeout/);
+  assert.deepEqual([unread.settled, unread.ended], [0, [true]], "an unread end settles nothing, and the next run tries again");
+});
+
 test("#8875 (13): during the change a bid gets one fixed answer; otherwise the marker is removed when the answer is sent", async () => {
   const request = async (gate) => {
     const answer = { status: 200, body: null, finish: null, went: false };

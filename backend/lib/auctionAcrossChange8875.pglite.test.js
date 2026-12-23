@@ -146,7 +146,7 @@ const runs = (w) => {
   let clock = Date.parse(CHANGE);
   return {
     advance: (supabase = w.supabase) => quietly(() => advanceSeasonCutover({ supabase, fromSeasonId: S6, now: new Date(CHANGE), clock: () => new Date(clock += 1000) })),
-    settle: (at) => quietly(() => finalizeExpiredAuctions({ supabase: w.supabase, now: new Date(at), notifyTeamOwner: async () => {} })),
+    settle: (at, supabase = w.supabase) => quietly(() => finalizeExpiredAuctions({ supabase, now: new Date(at), notifyTeamOwner: async () => {} })),
   };
 };
 const codes = (results) => Object.fromEntries(results.map((result) => [result.auction_id, result.error ?? result.code]));
@@ -225,8 +225,17 @@ for (const noFall of [false, true]) {
     assert.deepEqual(codes(await settle("2099-12-26T16:07:00Z")), { [cast.free.auctionId]: "auctions_paused_season_change" });
     assert.deepEqual(await open(), before);
 
-    // The change goes on where it stopped, and opens the season.
-    assert.equal((await advance()).status, "published");
+    // The change goes on where it stopped, and opens the season. Meanwhile a run has read its list in the
+    // pause, and reaches the auction when the season is open: it has got its extra time and is left open.
+    let opening = null;
+    const slow = Object.assign(Object.create(supabase), { rpc: async (name, args) => {
+      if (name === "begin_auction_settlement_8875") opening ??= await advance();
+      return supabase.rpc(name, args);
+    } });
+    assert.deepEqual(codes(await settle("2099-12-26T16:07:00Z", slow)), { [cast.free.auctionId]: "auction_end_moved" });
+    assert.equal(opening.status, "published");
+    assert.deepEqual([(await get("auctions", cast.free.auctionId)).status, (await get("riders", cast.free.riderId)).team_id, await paid(teams.buyer)], ["active", null, []]);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM auction_settlement_marks_8875")).rows[0].n, 0, "the marker is gone");
     assert.equal((await get("seasons", S7)).status, "active");
     assert.equal((await advance()).status, "already_published");
     assert.equal((await auctionSeasonState(supabase, new Date("2099-12-26T16:30:00Z"))).paused, false);

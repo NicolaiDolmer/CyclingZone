@@ -1953,7 +1953,7 @@ async function finalizeAuctionRecord({
  * @param {any} options
  */
 export async function finalizeAuctionById(options) {
-  return settleOutsideSeasonChange(options.supabase, options.auctionId, () => settleAuctionById(options));
+  return settleOutsideSeasonChange(options.supabase, options.auctionId, () => settleAuctionById(options), { endedBy: options.endedBy });
 }
 
 /**
@@ -2062,6 +2062,7 @@ export async function finalizeExpiredAuctions({
         awardXP,
         squadLimits,
         now,
+        endedBy: now, // #8875: saesonen kan aabne undervejs og give auktionen mere tid
       }));
     } catch (error) {
       onError({ auctionId: auction.id, error });

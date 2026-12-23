@@ -11,6 +11,8 @@ export * from "./auctionSeasonLimit8875.ts";
 
 export const AUCTIONS_PAUSED_CODE = "auctions_paused_season_change";
 export const SETTLEMENT_BUSY_CODE = "auction_settlement_busy";
+/** The auction had ended when the run read its list, and has got more time since. */
+export const AUCTION_END_MOVED_CODE = "auction_end_moved";
 export const OPEN_STATUSES = ["active", "extended"];
 const NO_SUCH_FUNCTION = new Set<string | undefined>(["PGRST202", "42883"]);
 /** How long a server may believe that the switch is off before it asks again on a bid. */
@@ -161,13 +163,24 @@ export const AUCTIONS_PAUSED_RESPONSE = Object.freeze({
   }),
 });
 
+async function endsAfter(supabase: Db, auctionId: string, time: Date): Promise<boolean> {
+  const { data, error } = await supabase.from("auctions").select("calculated_end").eq("id", auctionId).maybeSingle();
+  if (error) throw new Error(`auctionSeasonChange8875: the auction's end could not be read: ${error.message}`);
+  return data != null && new Date(data.calculated_end).getTime() > time.getTime();
+}
+
 /**
  * Settles one auction under a marker, so the season change never starts between its payments and
  * no auction is settled while the season changes. A settlement that throws keeps the marker: the
  * change waits until the next run has finished it.
+ *
+ * `endedBy` is for the run through the ended auctions: the time it read its list with. The season may
+ * have opened since and given the auction more time, so its end is read again under the marker, where
+ * the opening can no longer move it. Same time as the list, so the next run takes what this one leaves.
+ * An admin who settles one auction may do it before its end, and passes no time.
  */
 export async function settleOutsideSeasonChange<T>(
-  supabase: Db, auctionId: string, settle: () => Promise<T>,
+  supabase: Db, auctionId: string, settle: () => Promise<T>, { endedBy }: { endedBy?: Date } = {},
 ): Promise<T | { ok: false; code: string; auction_id: string }> {
   const token = randomUUID();
   const { data: state, error } = await supabase.rpc("begin_auction_settlement_8875", { p_auction_id: auctionId, p_token: token });
@@ -182,7 +195,8 @@ export async function settleOutsideSeasonChange<T>(
     if (endError) console.error("auctionSeasonChange8875: marker was not removed:", auctionId, endError.message);
   };
   try {
-    const result = await settle();
+    const moved = endedBy ? await endsAfter(supabase, auctionId, endedBy) : false;
+    const result = moved ? { ok: false as const, code: AUCTION_END_MOVED_CODE, auction_id: auctionId } : await settle();
     await end(false);
     return result;
   } catch (settleError) {
