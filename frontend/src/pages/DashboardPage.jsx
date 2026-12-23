@@ -40,6 +40,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery.ts"; // #9447
 import { useMarketBalance } from "../data/marketBalance.ts"; // #9447 (ejer 17/12 aften): saldolinjen på telefon
 import { LockedSalesAmount, useLockedSalesStatus } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
 import {
+  ridersExpiringAtTransition,
   readContractExpiryDismissed, writeContractExpiryDismissed, shouldShowContractExpiryNotice,
 } from "../lib/contractExpiryNotice"; // #4387
 // Forum-synlighed (#3199, variant B): kompakt to-rækkers "From the forum"-
@@ -67,7 +68,6 @@ import { useLockWarnings7866 } from "../hooks/useLockWarnings7866.ts"; // #7866
 import RiderLink from "../components/RiderLink";
 import RaceLink from "../components/RaceLink";
 import { recentResultStage } from "../lib/recentResultLink.js";
-import { isContractExpiringAtTransition } from "../lib/riderAge";
 import { Flag } from "../components/Flag";
 import useDashboardLayout from "../lib/useDashboardLayout";
 import {
@@ -548,9 +548,7 @@ export default function DashboardPage() {
   // #9447: fristen er en række i "Næste træk" (PAGE_TEMPLATES "No banners", ejer 12/11).
   // Ejer 17/12 aften: rækken kan lukkes for sæsonen igen med "Forstået, lad dem udløbe",
   // som boksen på main (#4387). Kommer en ny rytter ind i vinduet, står den igen.
-  const expiringRiders = riders.filter(
-    (r) => isContractExpiringAtTransition(r.contract_end_season, seasonInfo?.number)
-  );
+  const expiringRiders = ridersExpiringAtTransition(core?.roster ?? EMPTY_LIST, seasonInfo?.number); // #9785: alle trupper
   const expiringContractCount = expiringRiders.length;
   const showContractExpiryNotice = shouldShowContractExpiryNotice(
     expiringRiders.map((r) => r.id),
