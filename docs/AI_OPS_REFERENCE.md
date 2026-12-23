@@ -186,6 +186,7 @@ _Flyttet hertil fra `AGENTS.md` regel 9 den 2026-09-17 per [#5331](https://githu
 - **Nøgler + skema:** registret i `backend/lib/privateConfig.ts` (`PRIVATE_CONFIG_KEYS`). En ny nøgle = en parser dér + test. Læs med `readPrivateConfig(supabase, key, { strict })` (60 s cache; ugyldig = null + advarsel, `strict` kaster).
 - **Sæt en værdi, kun på ejerens ordrette go:** læg JSON-filen uden for repoet (`balance-internals/`, gitignoreret), kør fra `backend/` `infisical run --env=prod -- node scripts/ops/setPrivateConfig.mjs --key <nøgle> --file <fil> --dry-run`, vis ejeren hash + felterne der ændres, og kør igen uden `--dry-run` efter "kør". Scriptet validerer, skriver med service-rollen, læser tilbage og bekræfter hashen. Værdierne skrives aldrig i chat, issues, PR'er eller logs.
 - **Talentmærker (#7879):** læser `talent_marks_params` (andele, vinduer, vægt; form i `backend/lib/talentMarksParams.js`). Mangler rækken eller er den ugyldig, beregnes der ingen mærker, og loggen advarer uden at nævne tallene. Værdierne sættes af dirigenten efter merge, aldrig i repoet.
+- **Nye ungdomskuld (#8521):** læser `potential_p_params` (fordelingen af potentiale). Virker inden for 60 sekunder, når rækken er skrevet. Slettes rækken, trækkes nye kuld igen med den gamle fordeling; ryttere, der allerede er skabt, ændres ikke.
 - **Kurve B:** læser KUN `development_curve_b_params` (#7390). Railway-reserven `DEVELOPMENT_CURVE_B_PARAMS` er fjernet fra koden; variablen kan slettes i Railway (ejer). Mangler rækken eller er den ugyldig: dagens model + advarsel i loggen.
 
 ---

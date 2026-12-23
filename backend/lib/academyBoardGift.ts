@@ -35,6 +35,8 @@ import { notifyTeamOwner } from "./notificationService.js";
 import { ageForReferenceYear } from "./riderSeasonAge.js";
 import { effectiveSquad, SQUAD_CAPS } from "./squads.js";
 import { BOARD_GIFT_SOURCE, isMissingSchemaError } from "./academyIntakeSource.ts";
+import type { PotentialPParams } from "./potentialP6110.js";
+import { loadAcademyPotentialP } from "./potentialP6110Load.js";
 
 export {
   BOARD_GIFT_SOURCE,
@@ -365,6 +367,7 @@ function newTeamEntry(team: TeamRow, profile: TeamProfile, claimed: Set<string>,
  * @param {Map<string,{nations:(string|null)[],junior:number,u23:number}>} data.profiles
  * @param {Set<string>} data.claimed
  * @param {Set<string>} data.existingNames   (muteres)
+ * @param {PotentialPParams|null} [data.potentialP]  #8521: den aftalte fordeling; null = den gamle
  */
 export function planBoardGift(data: {
   season: { number: number };
@@ -373,6 +376,7 @@ export function planBoardGift(data: {
   profiles: Map<string, TeamProfile>;
   claimed: Set<string>;
   existingNames: Set<string>;
+  potentialP?: PotentialPParams | null;
 }, {
   batch = BOARD_GIFT_BATCH,
   seed = BOARD_GIFT_SEED,
@@ -398,6 +402,7 @@ export function planBoardGift(data: {
         existingNames: data.existingNames,
         countOverride: part.countOverride,
         ...part.generatorOptions,
+        potentialP: data.potentialP ?? null,
       });
       for (const c of candidates) entry.offers.push(summarizeCandidate(c, part.squad));
     }
@@ -432,6 +437,7 @@ export async function runBoardThankYouGift(supabase: Db, {
   deriveRiders = deriveForRiderIds,
   notify = notifyTeamOwner,
   seedCohortFn = seedAcademyCohortForTeam,
+  loadPotentialP = loadAcademyPotentialP,
   log = () => {},
 }: {
   dryRun?: boolean;
@@ -443,6 +449,7 @@ export async function runBoardThankYouGift(supabase: Db, {
   deriveRiders?: (sb: Db, ids: string[], opts: { dryRun: boolean }) => Promise<unknown>;
   notify?: (args: any) => Promise<unknown>;
   seedCohortFn?: (sb: Db, args: any) => Promise<string[]>;
+  loadPotentialP?: (args: { supabase: Db }) => Promise<PotentialPParams | null>;
   log?: (msg: string) => void;
 } = {}): Promise<GiftRun> {
   if (!supabase?.from) throw new Error("Supabase client required");
@@ -468,7 +475,10 @@ export async function runBoardThankYouGift(supabase: Db, {
 
   if (dryRun) {
     return {
-      ...planBoardGift({ season, referenceYear, recipients, profiles, claimed, existingNames }, { batch, seed, topTalentMin, nationProfileMode }),
+      ...planBoardGift(
+        { season, referenceYear, recipients, profiles, claimed, existingNames, potentialP: await loadPotentialP({ supabase }) },
+        { batch, seed, topTalentMin, nationProfileMode },
+      ),
       schemaMissing,
     };
   }

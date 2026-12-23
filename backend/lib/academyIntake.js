@@ -18,6 +18,7 @@ import { deriveForRiderIds } from "./backfillCores.js";
 import { ageForSeason, seasonReferenceYear, LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
 import { academyIntakePlacementSquads, squadCapRpcArgs, SQUAD_CAPS } from "./squads.js";
 import { isMissingSchemaError, signingFeeForSource } from "./academyIntakeSource.ts";
+import { loadAcademyPotentialP } from "./potentialP6110Load.js";
 
 // Deterministisk 32-bit hash (FNV-1a) — samme algoritme som
 // starterSquadAllocator.hashStringToSeed, bevidst dupliceret (få linjer) for ikke
@@ -146,6 +147,8 @@ export { fetchExistingFoldedRiderNames };
  *   (5844) source: academy_intake.source; null = kolonnen sendes IKKE
  *   (DB-default 'intake'), så de eksisterende stier skriver præcis samme payload
  *   som før migrationen.
+ *   (8521) loadPotentialP: henter den aftalte fordeling af potentiale. Kernen gør det
+ *   selv, så intet kuld kan blive trukket uden den; null = den gamle fordeling.
  * @returns {Promise<string[]>} de nyindsatte akademi-rytteres id'er
  */
 export async function seedAcademyCohortForTeam(supabase, {
@@ -159,6 +162,7 @@ export async function seedAcademyCohortForTeam(supabase, {
   generatorOptions = null,
   atomicSeasonIntake = false,
   source = /** @type {string|null} */ (null), // #6155: "pull" fra ugens hent-knap
+  loadPotentialP = loadAcademyPotentialP,
 }) {
   const candidates = generateAcademyCandidates({
     rng,
@@ -167,6 +171,7 @@ export async function seedAcademyCohortForTeam(supabase, {
     identityBasis: identityBasis || null,
     countOverride,
     ...(generatorOptions ?? {}),
+    potentialP: await loadPotentialP({ supabase }),
   });
 
   // #2064/#2493: generation_tag = 's<sæsonnummer>' på alle ungdoms-genererede ryttere.
@@ -232,6 +237,7 @@ export async function seedAcademyCohortForTeam(supabase, {
  * @param {number}  [opts.seed=2026]
  * @param {Function} [opts.getManagerTeams]  DI-hook til tests (returnerer hold med season_1_identity_basis)
  * @param {Function} [opts.deriveRiders]     DI-hook til tests; default deriveForRiderIds (afled-pipeline)
+ * @param {Function} [opts.loadPotentialP]   DI-hook til tests; default loadAcademyPotentialP (#8521)
  * @returns {Promise<{dryRun, teams, candidates} | {dryRun, teams, candidates, note}>}
  */
 export async function runAcademyIntake(supabase, {
@@ -239,6 +245,7 @@ export async function runAcademyIntake(supabase, {
   seed = 2026,
   getManagerTeams,
   deriveRiders = deriveForRiderIds,
+  loadPotentialP = loadAcademyPotentialP,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
 
@@ -295,6 +302,8 @@ export async function runAcademyIntake(supabase, {
   let totalTeams = 0;
   let totalCandidates = 0;
   const insertedRiderIds = []; // alle nyindsatte akademi-ryttere (til afled-pipeline)
+  // #8521: prøvekørslen trækker med samme fordeling som den rigtige kørsel, ellers tæller de forskelligt.
+  const previewPotentialP = dryRun ? await loadPotentialP({ supabase }) : null;
 
   for (const team of teams) {
     if (seededTeamIds.has(team.id)) continue; // allerede behandlet
@@ -308,6 +317,7 @@ export async function runAcademyIntake(supabase, {
         referenceYear,
         existingNames,
         identityBasis: team.season_1_identity_basis || null,
+        potentialP: previewPotentialP,
       });
       totalTeams++;
       totalCandidates += candidates.length;
@@ -321,6 +331,7 @@ export async function runAcademyIntake(supabase, {
       existingNames,
       rng,
       identityBasis: team.season_1_identity_basis || null,
+      loadPotentialP,
     });
     totalTeams++;
     totalCandidates += newIds.length;

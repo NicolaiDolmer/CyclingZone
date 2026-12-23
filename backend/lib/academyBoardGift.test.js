@@ -328,6 +328,22 @@ test("dry-run skriver intet (ingen claim, ingen seed)", async () => {
   assert.equal(run.batch, BOARD_GIFT_BATCH);
 });
 
+// #8521: prøvekørslen skal vise de samme talenter, som den rigtige kørsel trækker.
+test("dry-run bruger den aftalte fordeling af potentiale", async () => {
+  // Opdigtede tal: alle trin er lige sandsynlige, så forskellen er tydelig.
+  const agreed = {
+    anchors: { 1: [5, 14], 1.5: [15, 22], 2: [23, 30], 2.5: [31, 38], 3: [39, 46], 3.5: [47, 54], 4: [55, 62], 4.5: [63, 69], 5: [70, 75], 5.5: [76, 80], 6: [81, 84] },
+    academyDecay: 1,
+  };
+  const teams = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, ...HUMAN }));
+  const average = async (potentialP) => {
+    const run = await runBoardThankYouGift(makeApplyDb({ teams }).supabase, { dryRun: true, loadPotentialP: async () => potentialP });
+    const stars = run.teams.flatMap((t) => t.offers.map((o) => o.potentiale));
+    return stars.reduce((sum, v) => sum + v, 0) / stars.length;
+  };
+  assert.ok(await average(agreed) > await average(null) + 0.8);
+});
+
 // ── Ejer-rettelser 28/9: B-profil + realistisk nationsfordeling ─────────────
 import { REAL_CYCLING_NATION_WEIGHTS } from "./cyclingNationWeights.js";
 import { DEFAULT_NATION_PROFILE_MODE } from "./academyBoardGift.ts";

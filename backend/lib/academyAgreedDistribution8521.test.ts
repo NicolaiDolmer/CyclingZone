@@ -1,0 +1,214 @@
+// #8521: den aftalte fordeling af potentiale skal bruges, hver gang et nyt ungdomskuld trækkes.
+//
+// Fordelingen var bygget og læst fra private_config, men ingen kaldte læseren, så kuldene blev
+// ved med at blive trukket med den gamle fordeling. Prøverne her låser koblingen: kernen henter
+// selv tallene, og intet sted må trække et kuld uden at tage stilling til dem.
+//
+// Alle tal er OPDIGTEDE testfixtures, ikke kalibrering (hard rule 17).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { generateAcademyCandidates } from "./academyGenerator.js";
+import { runAcademyIntake, seedAcademyCohortForTeam } from "./academyIntake.js";
+import { makeRng } from "./fictionalRiderGenerator.js";
+import { anchorFor, POTENTIAL_P_PARAMS_KEY, validatePotentialPParams } from "./potentialP6110.js";
+import { clearPrivateConfigCache, privateConfigSpec, validatePrivateConfigValue } from "./privateConfig.ts";
+
+const AGREED = Object.freeze({
+  anchors: {
+    "1": [5, 14], "1.5": [15, 22], "2": [23, 30], "2.5": [31, 38], "3": [39, 46], "3.5": [47, 54],
+    "4": [55, 62], "4.5": [63, 69], "5": [70, 75], "5.5": [76, 80], "6": [81, 84],
+  } as Record<string, [number, number]>,
+  academyDecay: 0.8,
+});
+const SEASON = { id: "s-6", number: 6, start_date: "2026-11-30" };
+const REFERENCE_YEAR = 2031;
+
+type Row = Record<string, unknown>;
+interface Seen { riders: Row[]; atomic: Row[] }
+
+/** Database med kontakten og de private tal. `privateValue: null` = tallene er ikke skrevet endnu. */
+function database({ flag = "on", privateValue = AGREED as unknown, readError = null as string | null } = {}) {
+  const seen: Seen = { riders: [], atomic: [] };
+  const client = {
+    from(table: string) {
+      let key: unknown = null;
+      const chain = {
+        select: () => chain,
+        eq: (_column: string, value: unknown) => { key = value; return chain; },
+        maybeSingle: async () => {
+          if (table === "app_config") return { data: key === "development_xp_model" ? { value: flag } : null, error: null };
+          if (table === "private_config") {
+            if (readError) return { data: null, error: { message: readError } };
+            return { data: key === POTENTIAL_P_PARAMS_KEY && privateValue ? { value: privateValue } : null, error: null };
+          }
+          if (table === "seasons") return { data: SEASON, error: null };
+          return { data: null, error: null };
+        },
+        insert(rows: Row[]) {
+          if (table !== "riders") return Promise.resolve({ error: null });
+          seen.riders.push(...rows);
+          return { select: () => Promise.resolve({ data: rows.map((_, i) => ({ id: `rider-${i}` })), error: null }) };
+        },
+      };
+      return chain;
+    },
+    rpc: async (_name: string, args: { p_candidates: { rider: Row }[] }) => {
+      seen.atomic.push(...args.p_candidates.map((c) => c.rider));
+      return { data: args.p_candidates.map((_, i) => `rider-${i}`), error: null };
+    },
+  };
+  return { client, seen };
+}
+
+async function seedCohort(db: ReturnType<typeof database>, extra: Record<string, unknown> = {}) {
+  clearPrivateConfigCache();
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await seedAcademyCohortForTeam(db.client as never, {
+      teamId: "team-1", season: SEASON, referenceYear: REFERENCE_YEAR, existingNames: new Set<string>(),
+      rng: makeRng(8521), countOverride: 40, ...extra,
+    } as never);
+  } finally {
+    console.warn = warn;
+  }
+}
+
+const drawn = (potentialP: unknown, extra: Record<string, unknown> = {}) => generateAcademyCandidates({
+  rng: makeRng(8521), referenceYear: REFERENCE_YEAR, existingNames: new Set<string>(), countOverride: 40, potentialP, ...extra,
+} as never) as unknown as { rider: Row }[];
+const talent = (rows: Row[]) => rows.map((r) => ({ potentiale: r.potentiale, base_talent: r.base_talent, talent_ceiling: r.talent_ceiling }));
+
+test("#8521: et nyt ungdomskuld trækkes med den aftalte fordeling, og P gemmes sammen med stjernerne", async () => {
+  const db = database();
+  await seedCohort(db);
+  assert.equal(db.seen.riders.length, 40);
+  assert.deepEqual(talent(db.seen.riders), talent(drawn(AGREED).map((c) => c.rider)));
+  for (const rider of db.seen.riders) {
+    const [lo, hi] = anchorFor(AGREED, rider.potentiale as number);
+    assert.ok((rider.base_talent as number) >= lo && (rider.base_talent as number) <= hi, "P skal ligge i stjernernes interval");
+    assert.equal(rider.talent_ceiling, rider.base_talent);
+  }
+});
+
+test("#8521: kuldet ved et sæsonskifte bruger samme fordeling", async () => {
+  const db = database();
+  await seedCohort(db, { atomicSeasonIntake: true });
+  assert.equal(db.seen.riders.length, 0);
+  assert.deepEqual(talent(db.seen.atomic), talent(drawn(AGREED).map((c) => c.rider)));
+});
+
+test("#8521: uden de private tal, med slukket kontakt eller ved læsefejl er kuldet præcis som før", async () => {
+  const before = drawn(null).map((c) => c.rider);
+  for (const [why, db] of [
+    ["tallene mangler", database({ privateValue: null })],
+    ["kontakten er slukket", database({ flag: "off" })],
+    ["tallene er ugyldige", database({ privateValue: { anchors: AGREED.anchors } })],
+    ["læsefejl", database({ readError: "timeout" })],
+  ] as const) {
+    await seedCohort(db);
+    assert.equal(db.seen.riders.length, before.length, why);
+    db.seen.riders.forEach((rider, i) => {
+      assert.ok(!("base_talent" in rider) && !("talent_ceiling" in rider), `${why}: P må ikke skrives`);
+      for (const [column, value] of Object.entries(before[i])) assert.deepEqual(rider[column], value, `${why}: ${column}`);
+    });
+  }
+});
+
+test("#8521: tallene hentes én gang pr. kuld og aldrig pr. rytter", async () => {
+  const db = database();
+  let reads = 0;
+  await seedCohort(db, { loadPotentialP: async () => { reads++; return AGREED; } });
+  assert.equal(reads, 1);
+});
+
+test("#8521: prøvekørslen af alle hold tæller kandidater med samme træk som den rigtige kørsel", async () => {
+  const calls: unknown[] = [];
+  const db = database();
+  const from = db.client.from;
+  db.client.from = ((table: string) => {
+    if (table !== "riders" && table !== "academy_intake") return from(table);
+    const empty = { select: () => empty, eq: () => empty, order: () => empty, gte: () => empty, gt: () => empty, lt: () => empty,
+      limit: async () => ({ data: [], error: null }), range: async () => ({ data: [], error: null }) };
+    return empty;
+  }) as never;
+  const result = await runAcademyIntake(db.client as never, {
+    dryRun: true, seed: 5, getManagerTeams: async () => [{ id: "a", season_1_identity_basis: null }, { id: "b", season_1_identity_basis: null }],
+    loadPotentialP: async (args: unknown) => { calls.push(args); return AGREED; },
+  } as never);
+  const rng = makeRng(5);
+  const names = new Set<string>();
+  const expected = [0, 1].reduce((sum) => sum + (generateAcademyCandidates({ rng, referenceYear: REFERENCE_YEAR, existingNames: names, potentialP: AGREED } as never) as unknown[]).length, 0);
+  assert.equal(calls.length, 1);
+  assert.equal(result.candidates, expected);
+});
+
+test("#8521: typer, lande og alder er uændrede, og startevnerne er ens ved samme stjerner", () => {
+  const cohort = (potentialP: unknown) => generateAcademyCandidates({
+    rng: makeRng(20261223), referenceYear: REFERENCE_YEAR, existingNames: new Set<string>(), countOverride: 6000, potentialP,
+  } as never) as unknown as { rider: Row; archetypeDraw: { primary: string }; birthAbilities: Record<string, number> }[];
+  const before = cohort(null);
+  const after = cohort(AGREED);
+  const share = (rows: typeof before, of: (row: (typeof before)[number]) => unknown) => {
+    const counts = new Map<string, number>();
+    for (const row of rows) counts.set(String(of(row)), (counts.get(String(of(row))) ?? 0) + 1 / rows.length);
+    return counts;
+  };
+  for (const [what, of] of [
+    ["type", (r: (typeof before)[number]) => r.archetypeDraw.primary],
+    ["land", (r: (typeof before)[number]) => r.rider.nationality_code],
+    ["alder", (r: (typeof before)[number]) => String(r.rider.birthdate).slice(0, 4)],
+  ] as const) {
+    const a = share(before, of);
+    const b = share(after, of);
+    for (const key of new Set([...a.keys(), ...b.keys()])) {
+      assert.ok(Math.abs((a.get(key) ?? 0) - (b.get(key) ?? 0)) < 0.025, `${what} ${key}: andelen flyttede sig`);
+    }
+  }
+  const level = (rows: typeof before) => {
+    const pool = rows.filter((r) => r.rider.potentiale === 1.5).map((r) => Math.max(...Object.values(r.birthAbilities)));
+    return pool.reduce((sum, v) => sum + v, 0) / pool.length;
+  };
+  assert.ok(Math.abs(level(before) - level(after)) < 0.6, "samme stjerner skal give samme startevner");
+});
+
+test("#8521: indstillingen kan skrives med husets eget program: kendt, privat og kontrolleret", () => {
+  const spec = privateConfigSpec(POTENTIAL_P_PARAMS_KEY);
+  assert.ok(spec, "nøglen skal stå i registret, ellers afviser skriveprogrammet den");
+  assert.equal(spec.private, true);
+  assert.ok(validatePrivateConfigValue(spec.parse, AGREED).ok);
+  assert.ok(!validatePrivateConfigValue(spec.parse, { anchors: AGREED.anchors }).ok, "uden akademiets faktor ville kuldene stille blive ved den gamle fordeling");
+  assert.ok(!validatePrivateConfigValue(spec.parse, { academyDecay: 0.8 }).ok);
+  assert.ok(validatePotentialPParams(AGREED));
+});
+
+// Fejlen var, at koden fandtes uden en kalder. Derfor skal hvert sted, der trækker et kuld i spillet,
+// nævne fordelingen. Computerholdenes ungdom er en egen beslutning og står som undtagelse.
+const WITHOUT_AGREED_DISTRIBUTION: Record<string, string> = {
+  "scripts/generateYouthSquadsS4.js": "computerholdenes ungdomstrupper",
+  "scripts/youthSeasonRiders8931.ts": "computerholdenes ungdomstrupper",
+};
+
+test("#8521: intet sted i spillet trækker et ungdomskuld uden den aftalte fordeling", () => {
+  const backend = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const files = ["lib", "routes", "cron", "scripts"].flatMap((dir) => {
+    try {
+      return readdirSync(join(backend, dir), { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.(js|mjs|ts)$/.test(f) && !/\.test\./.test(f) && !/(^|[\\/])dev[\\/]/.test(f)).map((f) => join(backend, dir, f));
+    } catch { return []; }
+  });
+  const callers = files.filter((f) => /\bgenerateAcademyCandidates\s*\(\{/.test(readFileSync(f, "utf8").replace(/export function generateAcademyCandidates\s*\(\{/, "")));
+  const rel = (f: string) => relative(backend, f).replaceAll("\\", "/");
+  const game = callers.filter((f) => rel(f).startsWith("lib/") || rel(f) in WITHOUT_AGREED_DISTRIBUTION);
+  assert.ok(game.some((f) => rel(f) === "lib/academyIntake.js"), "scanneren skal finde de kendte kaldere");
+  for (const file of game) {
+    if (rel(file) in WITHOUT_AGREED_DISTRIBUTION) continue;
+    const source = readFileSync(file, "utf8");
+    const calls = source.match(/\bgenerateAcademyCandidates\s*\(\{[\s\S]*?\n\s*\}\)/g) ?? [];
+    assert.ok(calls.length > 0, rel(file));
+    for (const call of calls) assert.match(call, /potentialP/, `${rel(file)} trækker et kuld uden at sende fordelingen med`);
+  }
+});
