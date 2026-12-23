@@ -144,7 +144,11 @@ før salget. Et afdrag fra manageren kræver stadig dækning.
 Kendt afgrænsning ved et stop midt i et tvangssalg: betaler manageren selv ned
 under loftet, før kørslen genoptages, falder bruddet væk, og salget gøres ikke
 færdigt, og salgsbeskeden sendes ikke. Optager manageren et nyt lån, mens salget er
-stoppet, kan resten af salgets penge gå til det.
+stoppet, kan resten af salgets penge gå til det. Stopper samme sæsonstart to gange,
+anden gang lige efter en rytter er flyttet, afdrages hans beløb ikke, og der kan blive
+solgt én rytter for meget. Kommer en krediteret, men ikke flyttet rytter i etapeløb
+under stoppet, sælges en anden i stedet, og en senere genkørsel kan standse med
+"Incomplete forced sale history".
 
 **Præmieberettigelse (ejer præciseret 9/9, #4753/#5066):** AI- og bank-hold modtager
 ingen kontant præmie, heller ikke når `race_results.team_id` er udfyldt. `prizePayoutEngine`
