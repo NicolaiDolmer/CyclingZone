@@ -120,7 +120,7 @@ De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og 
 | `B09` | Holdet uden penge er ikke under nul, eller dets bud blev ikke afvist på grund af pengene |
 | `B10` | Mindst ét hold fik spærret transfers uden at være over gældsloftet, eller fik beskeden om det (ja eller nej, ikke hvor mange) |
 | `B11` | Auktioner, der ikke blev afregnet, hvor vinderen ikke har rytteren, eller hvor en fører mistede handlen af anden grund end plads i truppen eller sælgerens minimum |
-| `B12` | Auktioner, hvor køberen ikke betalte netop én gang, sælgeren ikke fik pengene netop én gang, eller penge gik til et forkert hold, med et forkert beløb eller uden et salg |
+| `B12` | Auktioner, hvor køberen ikke betalte netop én gang, sælgeren ikke fik pengene netop én gang, bankens garantipris eller prisen for et udløbet akademitilbud mangler, eller penge gik til et forkert hold, med et forkert beløb eller uden et salg |
 | `B13` | Kontrakter, der udløb under auktionen: solgt uden ny kontrakt, eller usolgt og stadig på holdet |
 | `B14` | Afregningen en gang til ændrede noget |
 | `B15` | Mindst én rytter, der ikke var på auktion, skiftede hold, blev fri eller fik ny kontrakt, mens auktionerne blev gjort op, eller da 10-minutters-oprydningen kørte bagefter (ja eller nej, ikke hvor mange) |
@@ -147,4 +147,4 @@ De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og 
 - Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke mellem to skifter. I `RT` starter løbene fra det samme åbnede skifte, så dér sammenlignes alle. `K02`-`K04` er uden computerhold.
 - `RT` kører kun første etape af fire seniorløb, og uden beskeder til spillerne. Følger databasens ur ikke med (`U01`), er spærringerne for dagens startliste ikke prøvet.
 - `G8` prøver ni hold på knappen og alle hold om natten.
-- `G12` byder gennem databasen og ikke gennem knappen på siden. De ryttere, spillet pensionerer ved skiftet, er ikke på auktion i prøven.
+- `G12` byder gennem databasen og ikke gennem knappen på siden. De ryttere, spillet pensionerer ved skiftet, er ikke på auktion i prøven. Garantisalg til banken lægges ikke til, for spillet opretter dem ikke længere; har produktionen en åben, kontrolleres betalingen.

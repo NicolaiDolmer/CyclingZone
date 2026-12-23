@@ -17,7 +17,7 @@ const PRICE = 10_000;
 const PLAIN = 12;
 const AT_LEAST_OPEN = 20;
 const PAUSED = 'auctions_paused_season_change';
-const KINDS = ['free', 'own', 'expiredSold', 'expiredUnsold', 'poor'];
+const KINDS = ['free', 'intake', 'own', 'expiredSold', 'expiredUnsold', 'poor'];
 const OPEN = `('active', 'extended')`;
 /** Yes or no as a number: how many teams or riders it is does not belong in a public log. */
 const any = (count) => (count > 0 ? 1 : 0);
@@ -79,15 +79,15 @@ export async function seed(db, supabase) {
 
   const [buyer, poor] = (await db.query(BUYERS)).map(({ id }) => id);
   const taken = [buyer, poor].filter(Boolean);
-  const free = (await db.query(FREE, [leaving]))[0];
+  const [free, young] = await db.query(FREE, [leaving]);
   const [expiredSold, expiredUnsold] = await db.query(SELLERS, [6, leaving, taken]);
   taken.push(...[expiredSold, expiredUnsold].filter(Boolean).map((rider) => rider.team_id));
   const [own, sold, spare, ...plain] = [...await db.query(SELLERS, [7, leaving, taken]), ...await db.query(SELLERS, [8, leaving, taken])]
     .filter((rider, index, all) => all.findIndex((one) => one.team_id === rider.team_id) === index);
 
-  const open = async (kind, rider, end, winner) => {
+  const open = async (kind, rider, end, winner, more = {}) => {
     if (!rider || (KINDS.includes(kind) && !buyer)) return;
-    const { data, error } = await supabase.from('auctions').insert(newAuction(rider.id, rider.team_id ?? buyer, end)).select('id').single();
+    const { data, error } = await supabase.from('auctions').insert({ ...newAuction(rider.id, rider.team_id ?? buyer, end), ...more }).select('id').single();
     if (error) throw error;
     if (winner) {
       const refused = await bid(supabase, data.id, winner, PRICE);
@@ -99,6 +99,8 @@ export async function seed(db, supabase) {
   };
   await open('free', free, IN_THE_PAUSE, buyer);
   await open('own', own, SUNDAY, buyer);
+  // An academy offer that ran out: nobody sells, and the price goes to the team that had the offer.
+  if (own) await open('intake', young, SUNDAY, buyer, { seller_team_id: null, is_youth: true, expired_intake_team_id: own.team_id });
   await open('expiredSold', expiredSold, SUNDAY, buyer);
   await open('expiredUnsold', expiredUnsold, SUNDAY);
   if (poor) {
@@ -197,6 +199,8 @@ export async function opened(db, supabase) {
 const SOLD = "COALESCE(a.status = 'completed' AND a.current_bidder_id IS NOT NULL, false)";
 // Every buyer pays once. Money comes in for three reasons only, each once, to the right team and with the right amount:
 // the seller's price, the bank's guaranteed price, and the price to the team whose academy offer ran out.
+// Each of the three must also be there when the game owes it; money that never came is a breach too. The bank
+// owes it when nobody bid and the seller had the rider, and the academy price is owed when the rider is sold.
 export const PAYMENTS = `SELECT count(*) FROM (SELECT ${SOLD} AS sold, o.team_id AS seller, a.current_bidder_id AS buyer, m.* FROM rehearsal.auctions_before b
     LEFT JOIN auctions a ON a.id = b.id LEFT JOIN rehearsal.riders_before o ON o.id = b.rider_id CROSS JOIN LATERAL (
       SELECT count(*) FILTER (WHERE f.amount < 0) AS payments, count(*) FILTER (WHERE f.amount = -a.current_price AND f.team_id = a.current_bidder_id) AS paid,
@@ -204,9 +208,12 @@ export const PAYMENTS = `SELECT count(*) FROM (SELECT ${SOLD} AS sold, o.team_id
           WHEN 'auction_seller_payout' THEN ${SOLD} AND f.amount = a.current_price AND f.team_id = o.team_id AND o.team_id <> a.current_bidder_id
           WHEN 'auction_guaranteed_bank_sale' THEN NOT ${SOLD} AND a.is_guaranteed_sale AND f.amount = a.guaranteed_price AND f.team_id = o.team_id
           WHEN 'intake_expiry_auction_compensation' THEN ${SOLD} AND f.amount = a.current_price AND f.team_id = a.expired_intake_team_id END) AS lawful,
-        count(*) FILTER (WHERE f.reason_code = 'auction_seller_payout') AS received
+        count(*) FILTER (WHERE f.reason_code = 'auction_seller_payout') AS received,
+        (count(*) FILTER (WHERE f.reason_code = 'auction_guaranteed_bank_sale') <> 1 AND NOT ${SOLD} AND b.is_guaranteed_sale AND b.current_bidder_id IS NULL
+          AND a.current_bidder_id IS NULL AND b.seller_team_id = o.team_id AND EXISTS (SELECT 1 FROM teams t WHERE t.is_bank)) AS bank_owes,
+        (count(*) FILTER (WHERE f.reason_code = 'intake_expiry_auction_compensation') <> 1 AND ${SOLD} AND b.is_youth AND b.expired_intake_team_id IS NOT NULL) AS academy_owed
       FROM finance_transactions f WHERE f.related_entity_id::text = b.id::text AND NOT EXISTS (SELECT 1 FROM rehearsal.finance_before x WHERE x.id = f.id)) m) x
-  WHERE payments <> sold::int OR paid <> sold::int OR income <> lawful
+  WHERE payments <> sold::int OR paid <> sold::int OR income <> lawful OR bank_owes OR academy_owed
     OR (sold AND seller <> buyer AND received <> 1 AND EXISTS (SELECT 1 FROM teams t WHERE t.id = seller AND ${MANAGER}))`;
 // A leader at the close gets the rider. The game's own rules on room in the two squads are the only lawful no ($1).
 const NO_ROOM = ['squad_full', 'club_roster_full', 'academy_full', 'seller_squad_floor'];
