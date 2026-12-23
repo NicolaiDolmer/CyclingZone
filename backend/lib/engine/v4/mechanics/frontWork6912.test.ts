@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mergeFrontWork6912, noteFrontWork6912, pulledKm6912, type FrontWork6912 } from "./frontWork6912.ts";
 import { closeHold6912, type HoldState6912 } from "./breakawayHold6912.ts";
 import { finalClimbStartIndex } from "./mountainSelection.ts";
+import { stretch6912 } from "../testUtils/holdStretch6912.ts";
 import { TEAMS_6912, holdEvents6912, holdStageInput6912, runHoldStage6912, type HoldRunOptions } from "../testUtils/holdField6912.ts";
 import { simulateStageV4 } from "../index.ts";
 import type { StageOutput, TimelineEvent } from "../types.ts";
@@ -70,6 +71,15 @@ test("#6912 haendelse: forspringet ved starten er det, holdets ryttere har dér,
     }
   }
   assert.ok(checked > 0, "ellers proever testen intet");
+});
+
+test("#6912 haendelse: begynder jagten midt i et stykke, er forspringet det, alle kan se dér", () => {
+  const start = stretch6912({ from: 30, gap: 400, stances: { A: "chase" } }).events.find((e) => e.type === "front_chase_6912")!.params as unknown as ChaseParams;
+  assert.ok(start.from_km > 30 && start.from_km < 40, "ellers proever testen intet");
+  // Uden Jag faar udbruddet lige meget plads hele stykket igennem, saa forspringet kan laeses ved hver kilometer.
+  const perKm = (stretch6912({ from: 30, gap: 400 }).gap - 400) / 10;
+  assert.ok(perKm > 0);
+  assert.ok(Math.abs(start.gap_before_seconds - (400 + perKm * (start.from_km - 30))) < 0.5, `${start.gap_before_seconds} ved km ${start.from_km}`);
 });
 
 test("#6912 haendelse: siger kun det, alle kan se paa vejen, og det samme med og uden en ordre (ejer 21/12: andres ordrer er skjulte)", () => {

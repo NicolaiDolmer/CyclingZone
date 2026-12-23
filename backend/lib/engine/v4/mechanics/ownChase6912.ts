@@ -7,8 +7,9 @@
 //
 // Hvem:  hold hvis manager har valgt Jag, og ét hold der selv gaar i gang (selfTeamIds). Det venter, naar
 //        et hold paa Jag har hjaelpere nok: andres arbejde taeller med (ejer 22/12).
-// Hvor:  i favoritgruppen, fra udbruddet er dannet, til den sidste stigning begynder. Dér afgoer
-//        klatrerne etapen.
+// Hvor:  i favoritgruppen, fra feltet holder op med at give udbruddet plads, til den sidste stigning begynder.
+//        Dér afgoer klatrerne etapen. Saa laenge et hold jager, giver feltet ikke mere plads, og et ufarligt
+//        udbrud faar ikke mere end andre: ellers koerte hjaelperne forrest i et felt, der lod udbruddet koere.
 // Fart:  efter behov. Fuld fart, naar forspringet er stort for de km, der er tilbage til stigningen, og
 //        roligere, jo taettere udbruddet er, men aldrig langsommere, end hjaelperne betaler for: et udbrud lige
 //        foran bliver hentet i stedet for at haenge. Der er ingen graense, hvor en ordre om Jag intet goer.
@@ -52,16 +53,20 @@ export type OwnChaseResult6912 = {
 
 type StanceOrder = { team_id: string; breakaway_stance: "chase" | "neutral" | "let_go"; own_stance_6912?: true };
 
-/** Hvem der jager udbruddet. Et hold med en rytter i det jager det aldrig (#6187). */
+/**
+ * Hvem der jager udbruddet. Et hold med en rytter i det jager det aldrig. Er han hentet eller sat af de
+ * forreste, gaelder ordren igen (ejer 5/10, #6187).
+ */
 export function chasingTeams6912(input: {
   orders: readonly StanceOrder[];
-  ownAheadTeamIds: ReadonlySet<string> | undefined;
+  /** Hold med en rytter i den gruppe, der jages. */
+  ownAheadTeamIds: ReadonlySet<string>;
   /** Ét hold maa selv gaa i gang (se selfStart i HoldParts6912). "Lad gaa" er et nej. */
   selfStart: boolean;
   /** Holdenes chance for etapen: samme maal som vurderingen af jagten (assignChase6912). */
   interestByTeam: () => ReadonlyMap<string, number>;
 }): { teamIds: Set<string>; selfTeamIds: string[] } {
-  const free = (teamId: string) => !input.ownAheadTeamIds?.has(teamId);
+  const free = (teamId: string) => !input.ownAheadTeamIds.has(teamId);
   const teamIds = new Set(input.orders.filter((o) => o.breakaway_stance === "chase" && o.own_stance_6912 === true && free(o.team_id)).map((o) => o.team_id));
   if (!input.selfStart) return { teamIds, selfTeamIds: [] };
   const letGo = new Set(input.orders.filter((o) => o.breakaway_stance === "let_go").map((o) => o.team_id));
@@ -72,11 +77,11 @@ export function chasingTeams6912(input: {
   return { teamIds, selfTeamIds };
 }
 
-/** Ét stykke af etapen for dagens forreste udbrud. */
-export function ownChase6912(input: {
-  groups: RaceGroup[];
-  /** Dagens forreste udbrud (frontBreakaway6912). */
-  breakaway: RaceGroup;
+/** Et holds hjaelpere, der koerer forrest, og deres kraft mod udbrydernes (0..1). */
+type Crew6912 = { teamId: string; riderIds: string[]; pull: number };
+
+/** Holdene der vil jage dagens forreste udbrud, og loebet, som det er i stykket. */
+export type Chase6912 = {
   /** Hold hvis manager har valgt Jag, og som ikke selv har en rytter i udbruddet. */
   teamIds: ReadonlySet<string>;
   /** Hold uden ordre, der maa tage jagten selv, stoerst chance for etapen foerst. Kun det foerste, der kan, koerer. */
@@ -88,35 +93,19 @@ export function ownChase6912(input: {
   /** Hvor den sidste stigning begynder. */
   footKm: number;
   segment: { from_km: number; to_km: number };
-  /** Hvor udbruddet blev dannet (kun relevant i dannelsens eget stykke). */
-  formationKm: number;
-  /** Nedkoerslen mod maal har sit eget loft (timeModel.ts); reglen lukker ikke oven i det. */
-  descentFinish: boolean;
   entrants: Readonly<Record<string, Entrant>>;
   riders: Readonly<Record<string, RiderState>>;
   favourites: () => readonly { rider_id: string; rank: number }[];
-  /** Loebets egen skala for forspring (endagsloebets loft), se progressChase. */
-  scale: number;
-  /** Faa mand foran er lettere at hente (smallBreakPaceV3). */
-  closingScale: number;
   workOf: (riderId: string) => number;
   engineOf: (riderId: string) => number;
   breakEngine: number;
-  /** Hvor meget udbruddets forspring voksede i stykket, foer nogen jagede. */
-  grownSeconds: number;
-}, t: TuningOf6912<typeof OWN_CHASE_6912_TUNING> = OWN_CHASE_6912_TUNING): OwnChaseResult6912 {
-  const { groups, segment } = input;
-  const none: OwnChaseResult6912 = { groups, work: null, teamIds: [], closed: 0 };
-  if (input.teamIds.size + input.selfTeamIds.length === 0) return none;
-  if (input.descentFinish || segment.to_km > input.footKm + KM_EPSILON) return none;
-  const front = groups.find((g) => g.id === input.breakaway.id);
-  if (!front) return none;
-  const ref = favouriteGroup6912(groups, input.favourites());
-  if (!ref) return none;
-  const startKm = Math.max(segment.from_km, input.formationKm);
-  const km = segment.to_km - startKm;
-  const gap = ref.gap_seconds - front.gap_seconds;
-  if (!(gap > 0) || !(km > 0)) return none;
+};
+
+/** Holdene der koerer forrest i stykket, staerkest foerst, og gruppen de koerer i. Null, naar ingen vil eller kan. */
+export function chasingCrews6912(input: Chase6912 & { groups: readonly RaceGroup[] }, t: TuningOf6912<typeof OWN_CHASE_6912_TUNING> = OWN_CHASE_6912_TUNING): { ref: RaceGroup; crews: Crew6912[] } | null {
+  if (input.teamIds.size + input.selfTeamIds.length === 0 || input.segment.to_km > input.footKm + KM_EPSILON) return null;
+  const ref = favouriteGroup6912(input.groups, input.favourites());
+  if (!ref) return null;
 
   const fresh = (id: string): number => {
     const f = input.riders[id]?.team_cp_factor;
@@ -138,10 +127,37 @@ export function ownChase6912(input: {
   const enough = ordered.some((c) => c.riderIds.length >= t.enoughHelpers);
   const self = enough ? undefined : input.selfTeamIds.filter((id) => !input.teamIds.has(id)).map((id) => crewOf(id, input.keepsClimber)).find((c) => c.pull > 0);
   const crews = [...ordered, ...(self ? [self] : [])].filter((c) => c.pull > 0).sort((a, b) => b.pull - a.pull || compareIds(a.teamId, b.teamId));
-  if (crews.length === 0) return none;
+  return crews.length > 0 ? { ref, crews } : null;
+}
+
+/** Ét stykke af etapen for dagens forreste udbrud. */
+export function ownChase6912(input: Chase6912 & {
+  groups: RaceGroup[];
+  /** Dagens forreste udbrud (frontBreakaway6912). */
+  breakaway: RaceGroup;
+  /** Hvor jagten begynder i stykket: feltet giver ikke laengere udbruddet plads. */
+  fromKm: number;
+  /** Nedkoerslen mod maal har sit eget loft (timeModel.ts); reglen lukker ikke oven i det. */
+  descentFinish: boolean;
+  /** Loebets egen skala for forspring (endagsloebets loft), se progressChase. */
+  scale: number;
+  /** Faa mand foran er lettere at hente (smallBreakPaceV3). */
+  closingScale: number;
+  /** Hvor meget udbruddets forspring voksede i stykket, foer nogen jagede. */
+  grownSeconds: number;
+}, t: TuningOf6912<typeof OWN_CHASE_6912_TUNING> = OWN_CHASE_6912_TUNING): OwnChaseResult6912 {
+  const { groups, segment } = input;
+  const none: OwnChaseResult6912 = { groups, work: null, teamIds: [], closed: 0 };
+  const front = groups.find((g) => g.id === input.breakaway.id);
+  const chase = input.descentFinish || !front ? null : chasingCrews6912(input, t);
+  if (!front || !chase) return none;
+  const { ref, crews } = chase;
+  const km = segment.to_km - input.fromKm;
+  const gap = ref.gap_seconds - front.gap_seconds;
+  if (!(gap > 0) || !(km > 0)) return none;
 
   const full = crews.reduce((sum, c, i) => sum + c.pull * t.nextTeamShare ** i, 0) * t.closingSecondsPerKm * km * input.scale * input.closingScale;
-  const farAway = t.secondsPerKmToFoot * Math.max(0, input.footKm - (startKm + segment.to_km) / 2) * input.scale;
+  const farAway = t.secondsPerKmToFoot * Math.max(0, input.footKm - (input.fromKm + segment.to_km) / 2) * input.scale;
   const closed = Math.min(gap, full * Math.max(t.minIntensity, gap >= farAway ? 1 : gap / farAway));
   const target = ref.gap_seconds - closed;
   const share = Math.max(t.minIntensity, Math.min(1, closed / full));

@@ -85,8 +85,9 @@ export function noteFrontWork6912<S extends FrontState6912>(input: {
     /** Hold der jager (ownChase6912.ts). Holdet der holder afstanden, har sin egen haendelse. */
     chasingTeamIds: readonly string[];
     work: readonly FrontWork6912[];
+    /** Hvor jagten begyndte i stykket. */
     fromKm: number;
-    /** Forspringet til disse ryttere, hvor stykket begyndte. */
+    /** Forspringet til disse ryttere dér. */
     gapBeforeOf: (riderIds: readonly string[]) => number;
     gapAfter: number;
   } | null;

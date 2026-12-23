@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 
 import { OWN_CHASE_6912_TUNING as T, chasingTeams6912, ownChase6912 } from "./ownChase6912.ts";
 import { breakawayHold6912For, outOfChase6912 } from "./breakawayHold6912.ts";
+import { s5V3RealisticLeadCeilingSeconds } from "./breakawayV3_6804.ts";
 import { finalClimbStartIndex } from "./mountainSelection.ts";
+import { simulateStageV4 } from "../index.ts";
 import { makeHookCtx } from "../testUtils/makeHookCtx.ts";
 import { RACE_V4_TUNING } from "../tuning.ts";
 import { TEAMS_6912, holdStageInput6912, runHoldStage6912, type HoldRunOptions } from "../testUtils/holdField6912.ts";
@@ -38,7 +40,7 @@ function chase(gap: number, over: Partial<Omit<Input, "teamIds">> & { teams?: st
   const spared = outOfChase6912({ entrants: rest.entrants ?? ENTRANTS, workOf: rest.workOf ?? (() => 1) });
   return ownChase6912({
     groups: [breakaway, ...(behind ?? [group("peloton-0", "peloton", PELOTON, gap)])], breakaway, teamIds: new Set(teams), selfTeamIds: [], keepsClimber: false, spared, grownSeconds: 0,
-    footKm: FOOT, segment: { from_km: 60, to_km: 70 }, formationKm: 5, descentFinish: false, entrants: ENTRANTS, riders: racing(Object.keys(ENTRANTS), fresh),
+    footKm: FOOT, segment: { from_km: 60, to_km: 70 }, fromKm: 60, descentFinish: false, entrants: ENTRANTS, riders: racing(Object.keys(ENTRANTS), fresh),
     favourites: () => FAVOURITES, scale: 1, closingScale: 1, workOf: () => 1, engineOf: () => 60, breakEngine: 60, ...rest,
   }, tuning);
 }
@@ -157,10 +159,12 @@ test("#6912 Jag: farten foelger behovet: er udbruddet taet paa, koerer holdet ro
   assert.ok(closedBy(120) < closedBy(FAR));
 });
 
-test("#6912 Jag: der maales fra dannelsen, ikke fra straekningens start", () => {
-  const half = chase(FAR, { formationKm: 65 });
+test("#6912 Jag: holdet henter og betaler kun fra det sted i stykket, hvor jagten begynder", () => {
+  const half = chase(FAR, { fromKm: 65 });
   assert.equal(half.work?.km, 5);
   assert.ok(FAR - gapOf(half) < closedBy(FAR));
+  // Hvor stykket selv begynder, betyder intet, heller ikke naar farten foelger behovet.
+  for (const gap of [FAR, FAR / 2]) assert.deepEqual(chase(gap, { fromKm: 65 }), chase(gap, { fromKm: 65, segment: { from_km: 65, to_km: 70 } }));
 });
 
 test("#6912 Jag: grupper imellem koeres op, ingen gruppe overhales, og grupper bagved staar stille", () => {
@@ -234,6 +238,42 @@ test("#6912 motoren kender foden: jagten slutter, hvor den sidste stigning begyn
   assert.equal(extra(150), 0, "paa stigningen");
 });
 
+test("#6912 Jag: holdet gaar foerst frem, naar feltet holder op med at give udbruddet plads", () => {
+  const started = (o: Stretch6912Options) => { const r = stretch({ ...o, jag: ["A"] }); return { r, start: r.events.find((e) => e.type === "front_chase_6912" && e.params.phase === "start") }; };
+  const early = started({ from: 12, gap: 100 });
+  assert.equal(early.start, undefined, "feltet giver stadig plads: ingen koerer forrest");
+  assert.deepEqual(early.r.workers, [], "og ingen betaler");
+  assert.equal(started({ from: 12, gap: s5V3RealisticLeadCeilingSeconds("mountain", true) }).start?.km, 12, "forspringet er saa stort, som feltet tillader");
+  const during = started({ from: 30, gap: 400 }), after = started({ from: 60, gap: 400 });
+  assert.ok(during.start!.km > 30 && during.start!.km < 40, `midt i stykket: ${during.start?.km}`);
+  assert.equal(after.start!.km, 60);
+  assert.ok(during.r.paid("A2") > 0 && during.r.paid("A2") < after.r.paid("A2"), "holdet betaler kun for det, det koerer");
+});
+
+test("#6912 Jag: saa laenge et hold jager, giver feltet ikke udbruddet mere plads", () => {
+  // Et ufarligt udbrud, og et med E1, som klassementsholdene foerst passer paa, naar forspringet er stoerre.
+  for (const deficits of [{}, { E1: 300 }] as Array<Record<string, number>>) {
+    const o = { from: 12, gap: 100, deficits, jag: ["D"] };
+    assert.ok(stretch(o).gap > 100, "ellers proever testen intet: feltet giver plads, indtil nogen jager");
+    assert.ok(stretch({ ...o, chasing: ["D"] }).gap < 100, JSON.stringify(deficits));
+  }
+  // Saa er hele stykket jagt, ogsaa for klassementsholdene: de betaler det samme som senere paa etapen.
+  const guard = (from: number, chasing: string[]) => stretch({ from, gap: 300, deficits: { E1: 300 }, jag: ["D"], chasing }).paid("A2");
+  assert.ok(guard(12, []) < guard(100, []), "ellers proever testen intet");
+  assert.ok(Math.abs(guard(12, ["D"]) - guard(100, [])) < 1e-9, `${guard(12, ["D"])} mod ${guard(100, [])}`);
+});
+
+test("#6912 Jag: jager et hold, faar et ufarligt udbrud ikke mere plads end andre udbrud", () => {
+  const ceiling = s5V3RealisticLeadCeilingSeconds("mountain", true);
+  for (const from of [30, 40]) {
+    const gap = ceiling - 40, free = stretch({ from, gap }), chased = stretch({ from, gap, jag: ["A"] });
+    assert.ok(free.gap > ceiling, "ellers proever testen intet: uden Jag faar et ufarligt udbrud lov at koere");
+    assert.ok(chased.gap < ceiling, `fra ${from} km: ${chased.gap}`);
+    const save = ["A2", "A3", "A4", "A5"];
+    assert.equal(stretch({ from, gap, jag: ["A"], save }).gap, stretch({ from, gap, save }).gap, "kan ingen hjaelper koere, jager holdet ikke");
+  }
+});
+
 test("#6912 pris: hjaelperne paa Jag betaler for det, de koerer, og ingen andre goer", () => {
   const without = stretch(), chased = stretch({ jag: ["A"] });
   assert.ok(chased.gap < without.gap);
@@ -267,13 +307,35 @@ test("#6912 naar ét hold jager, og et andet holder afstanden, taber ryttere bag
   }
 });
 
-test("#6912 delt udbrud: koerer den ene del forbi den anden undervejs, jager holdet stadig kun én gang i stykket", () => {
-  const closed = (o: Stretch6912Options) => stretch({ ...o, jag: ["A"], ownChase: false }).gap - stretch({ ...o, jag: ["A"] }).gap;
-  for (const from of [12, 30, 60, 100]) for (const gap of [300, 500]) {
-    const inOrder = closed({ from, gap, split: 10 });
-    // E1 truer klassementet, saa hans gruppe faar ikke mere plads, og den anden del koerer forbi den.
-    const passed = closed({ from, gap, split: 10, deficits: { E1: 100 } });
-    assert.ok(passed <= inOrder + 0.01, `fra ${from} km, ${gap} sekunder foran: hentede ${passed.toFixed(1)}, og ${inOrder.toFixed(1)}, naar delene ikke bytter plads`);
+test("#6912 delt udbrud: holdet jager kun de forreste, og det henter og betaler det samme, hvad enten to mand mere ligger lige bag dem eller ej", () => {
+  for (const from of [12, 40, 60, 100]) for (const gap of [300, 500]) {
+    // Uden E1 i klassementet er alle fire ufarlige. Med ham faar hans del mindre plads, og den anden del kan koere forbi den.
+    for (const deficits of [{}, { E1: 100 }] as Array<Record<string, number>>) for (const chasing of [[], ["D"]]) {
+      const own = (o: Stretch6912Options) => {
+        const base = { from, gap, chasing, deficits: { D1: 2300, ...deficits }, jag: ["D"], ...o }, chased = stretch(base);
+        return { closed: stretch({ ...base, ownChase: false }).gap - chased.gap, paid: chased.paid("D2") };
+      };
+      const alone = own({ breakers: ["E1", "F1"] }), split = own({ split: 10 });
+      const where = `fra ${from} km, ${gap} sekunder foran, ${JSON.stringify(deficits)}, ${chasing.length} jager`;
+      if (from >= 60) assert.ok(alone.closed > 0 && alone.paid > 0, "ellers proever testen intet");
+      assert.ok(Math.abs(split.closed - alone.closed) < 0.01, `${where}: henter ${split.closed} mod ${alone.closed}`);
+      assert.ok(split.paid <= alone.paid + 1e-9, `${where}: betaler ${split.paid} mod ${alone.paid}`);
+    }
+  }
+});
+
+test("#6912 delt udbrud: en egen rytter blandt de forreste slaar Jag fra, og er han sat af dem, gaelder ordren igen (ejer 5/10, #6187)", () => {
+  const paid = (breakers: string[]) => stretch({ split: 60, breakers, jag: ["A"] }).paid("A2");
+  assert.equal(paid(["A6", "F1", "G1", "H1"]), 0, "han koerer forrest");
+  assert.ok(paid(["E1", "F1", "A6", "H1"]) > 0, "han er sat af");
+});
+
+test("#6912 delt udbrud: jager et hold, faar ingen af delene mere plads, end feltet ellers giver", () => {
+  const ceiling = s5V3RealisticLeadCeilingSeconds("mountain", true);
+  for (const from of [30, 40]) {
+    const o = { from, gap: ceiling - 40, split: 10 }, free = stretch(o), chased = stretch({ ...o, jag: ["A"] });
+    assert.ok(Math.min(free.gap, free.gapBack!) > ceiling, "ellers proever testen intet");
+    assert.ok(Math.max(chased.gap, chased.gapBack!) < ceiling, `fra ${from} km: ${chased.gap} og ${chased.gapBack}`);
   }
 });
 
@@ -339,6 +401,33 @@ test("#6912 motoren: to hold paa Jag henter mere end ét, og Jag giver aldrig ud
     if (free.length > 1 && profileType === "mountain") assert.ok(two.gapAtFoot < one.gapAtFoot, `${seed}: ${two.gapAtFoot} mod ${one.gapAtFoot}`);
     for (const chased of [one, two, all]) assert.ok(!chased.breakWins || without.breakWins, `${profileType} ${seed}: Jag gav udbruddet sejren`);
   }
+});
+
+test("#6912 motoren: Jag giver aldrig udbruddet mere plads, heller ikke naar klassementsholdene passer paa en udbryder", () => {
+  let watched = 0;
+  for (const seed of SEEDS) {
+    const breakers = runHoldStage6912({ seed }).timeline.events.find((e) => e.type === "breakaway_formed")!.params!.rider_ids as string[];
+    // Den foerste udbryder ligger taet nok paa i klassementet til, at feltet kun taaler et vist forspring.
+    const near = (input: StageInput): StageInput => {
+      const gc = input.gc_context;
+      if (gc?.status !== "standings") throw new Error("etapeloeb uden klassement");
+      const standings = gc.standings.map((r) => (r.rider_id === breakers[0] ? { ...r, gap_seconds: 800 } : r)).sort((a, b) => a.gap_seconds - b.gap_seconds).map((r, i) => ({ ...r, rank: i + 1 }));
+      return { ...input, gc_context: { ...gc, standings } };
+    };
+    const run = (rows: HoldRunOptions["rows"]) => {
+      const input = near(holdStageInput6912({ seed, rows })), output = simulateStageV4(input);
+      const footKm = input.route.segments[finalClimbStartIndex(input.route.segments)].from_km;
+      return { output, teamOf: new Map(input.startlist.map((r) => [r.rider_id, r.team_id as string])), lead: output.groupSnapshots!.filter((s) => s.km <= footKm + 1e-6).map((s) => s.groups.find((g) => g.kind !== "breakaway")!.gap_seconds) };
+    };
+    const without = run([]);
+    if (without.output.timeline.events.some((e) => e.type === "gc_reaction")) watched++;
+    const ahead = new Set(breakers.map((id) => without.teamOf.get(id)));
+    for (const team of TEAMS_6912.filter((id) => !ahead.has(id))) {
+      const chased = run(jag(team));
+      assert.ok(Math.max(...chased.lead) < Math.max(...without.lead) + 10, `${seed}, ${team}: ${Math.max(...chased.lead)} mod ${Math.max(...without.lead)}`);
+    }
+  }
+  assert.ok(watched > 0, "ellers proever testen intet");
 });
 
 test("#6912 motoren: uden et hold paa Jag aendrer reglen intet i et etapeloeb", () => {
