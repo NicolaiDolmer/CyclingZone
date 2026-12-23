@@ -27,6 +27,11 @@ set +e
 # Kraever bash 4+ (declare -A, printf %(%s)T). Fail-open: et hook maa aldrig blokere paa gammel bash.
 [ "${BASH_VERSINFO[0]:-0}" -ge 4 ] || exit 0
 
+# #8331: ikke igen, naar samtalen bare forkortes.
+# shellcheck source=lib/hook-source.sh
+. "$(dirname "$0")/lib/hook-source.sh"
+hook_started_by_compact && exit 0
+
 CWD="$PWD"
 # Sikkerhed (Codex/Vercel 16/11): loggen skal have et unikt, sikkert navn pr. kørsel.
 # Et fast navn i en delt tmp-mappe kan peges om via et symlink og tømme en anden fil.

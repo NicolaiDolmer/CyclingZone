@@ -1,5 +1,7 @@
 # Canonical scheduled-tasks for CyclingZone
 
+**Ingen aktive opgaver** (ejer 23/12, #8331). De to ugentlige ligger i [`arkiv/`](arkiv/), som hook'en ikke læser: hukommelsestjekket kører nu ved close-out (`check-agent-token-hygiene.ps1`), og gamle worktrees dækkes af `close-out-cleanup.ps1`. En ny opgave kræver ejerens ja.
+
 Hver `*.json`-fil her beskriver én scheduled task der bør findes på **alle** PCs hvor der arbejdes med dette repo. SessionStart-hook'en [`scripts/hooks/ensure-scheduled-tasks.sh`](../hooks/ensure-scheduled-tasks.sh) tjekker hver session om de tilsvarende SKILL.md-filer findes i `~/.claude/scheduled-tasks/<taskId>/`. Hvis nogen mangler, beder den den aktive Claude-session registrere dem via `mcp__scheduled-tasks__create_scheduled_task` (en MCP-tool-call).
 
 ## Schema

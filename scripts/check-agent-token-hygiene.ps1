@@ -178,20 +178,23 @@ if ($memoryCandidates.Count -gt 0) {
   }
   Add-Result $results "memory-dir-total" "INFO" "$memoryDirTokens approx tokens across $($memoryFiles.Count) memory files (on-demand)"
 
-  # Memory-dir growth check vs rolling baseline (#380)
-  $memBaselinePath = "docs/metrics/memory-baseline.json"
-  if (Test-Path $memBaselinePath) {
-    try {
-      $memBaseline = Get-Content $memBaselinePath -Raw | ConvertFrom-Json
-      if ($memBaseline.previous -and $memBaseline.previous.approxTokens -gt 0) {
-        $prevTokens = [int]$memBaseline.previous.approxTokens
-        $delta = $memoryDirTokens - $prevTokens
-        $pct = if ($prevTokens -gt 0) { [math]::Round(($delta / $prevTokens) * 100, 1) } else { 0 }
-        $growthStatus = if ($pct -gt 10) { "WARN" } elseif ($pct -gt 5) { "INFO" } else { "OK" }
-        Add-Result $results "memory-dir-growth" $growthStatus "+$delta tok ($pct% vs previous baseline $($memBaseline.previous.timestamp))"
-      }
-    } catch {
-      Add-Result $results "memory-baseline-parse" "WARN" "Kunne ikke parse $memBaselinePath"
+  # Vaekst og dubletter (#380/#8331). Afloeser den ugentlige opgave: koeres her ved close-out,
+  # kun lokalt, og melder kun ved over 10 % vaekst paa en uge eller ved dubletter.
+  $memAudit = $null
+  try { $memAudit = & node (Join-Path $PSScriptRoot "audit-memory-dir.mjs") --growth | ConvertFrom-Json } catch { $memAudit = $null }
+  if (-not $memAudit) {
+    Add-Result $results "memory-dir-growth" "WARN" "audit-memory-dir.mjs --growth gav intet svar"
+  } else {
+    if ($null -eq $memAudit.growthPct) {
+      Add-Result $results "memory-dir-growth" "OK" "ny maaling startet ($($memAudit.approxTokens) tok)"
+    } else {
+      $growthStatus = if ($memAudit.growthPct -gt 10) { "WARN" } else { "OK" }
+      Add-Result $results "memory-dir-growth" $growthStatus "$($memAudit.growthPct)% siden $($memAudit.since)"
+    }
+    $dups = @($memAudit.duplicates)
+    if ($dups.Count -gt 0) {
+      $pairs = ($dups | Select-Object -First 5 | ForEach-Object { "$($_.a) = $($_.b)" }) -join "; "
+      Add-Result $results "memory-dir-duplicates" "WARN" "$($dups.Count) par ligner hinanden, saml dem: $pairs"
     }
   }
 

@@ -22,6 +22,10 @@ Dette repo har **tre lag** af Claude Code settings/hooks (per [#385](https://git
 
 ## Project-level hooks (`.claude/settings.json`)
 
+### Kun ved start, ikke når samtalen forkortes (#8331)
+
+`SessionStart` fyrer også, når en samtale forkortes (`source: compact`). Hooks med startbeskeder, GitHub-opslag eller oprydning sourcer `scripts/hooks/lib/hook-source.sh` og stopper der. `set-active-sessions.sh` gør det **ikke**: advarslen om andre sessioner skal overleve en forkortelse. Filteret ligger i scriptet og ikke i `matcher`, så det følger repoet til alle maskiner og også gælder de user-level hooks, der kalder scripts herfra. Ny startbesked: brug filteret.
+
 ### `SessionStart` → `bash scripts/session-prefetch-issue.sh`
 
 **Hvad:** Læser `docs/NOW.md`, finder det aktive issue (`#N` i "🎯 Next action"-linjen, med Discord-tag-filter), henter issue + comments via `gh`, og skriver et bounded struktureret resumé til `.codex.local/SESSION_CONTEXT.md`.
@@ -92,7 +96,7 @@ Flagger:
 
 **Tilføj path:** redigér `scripts/hooks/archived-paths.txt` (én glob per linje, `#` for kommentar). Understøtter `*` (path-segment) og `**` (recursive). Absolutte Windows-paths normaliseres til repo-relativ form før match.
 
-**Verifikation:** `bash scripts/hooks/__tests__/test-hooks.sh` dækker alle 3 PreToolUse-hooks + ensure-scheduled-tasks (16 cases).
+**Verifikation:** `bash scripts/hooks/__tests__/test-hooks.sh` dækker alle 3 PreToolUse-hooks. Startbeskederne dækkes af `node --test scripts/start-messages.test.mjs`, som også kører i CI.
 
 ### `SessionStart` → `bash scripts/hooks/ensure-scheduled-tasks.sh`
 
@@ -102,27 +106,13 @@ Flagger:
 
 ---
 
-## Memory audit (scheduled-tasks, ikke project-hook)
+## Memory audit (close-out, ikke hook)
 
-### `node scripts/audit-memory-dir.mjs` — [#380](https://github.com/NicolaiDolmer/CyclingZone/issues/380)
+### `node scripts/audit-memory-dir.mjs` ([#380](https://github.com/NicolaiDolmer/CyclingZone/issues/380))
 
-**Hvad:** Scanner `~/.claude/projects/C--dev-CyclingZone/memory/*.md` for:
-- Stale entries (>=30 dage uændret)
-- Duplikater (frontmatter `description` Levenshtein ≥0.82)
-- Frontmatter-rot (manglende felter, ukendt `type`)
+**Hvad:** Scanner `~/.claude/projects/C--dev-CyclingZone/memory/*.md` for gamle entries (>=30 dage), dubletter (`description` Levenshtein ≥0.82) og frontmatter-rot. Uden flag: læselig rapport. `--json`: samme som JSON.
 
-**Output:** Markdown-rapport til stdout. JSON-form: `--json`. Rolling baseline: `--baseline-out docs/metrics/memory-baseline.json` (gemmer previous-snapshot til growth-diff).
-
-**Growth-WARN:** `scripts/check-agent-token-hygiene.ps1` indlæser `memory-baseline.json` og advarer hvis week-over-week growth >10%.
-
-**Scheduling — auto-install cross-PC:** scheduled-tasks MCP er user-scoped (per-PC), og MCP-serveren har egen state for cron-firing. For at gøre nye PCs plug-and-play:
-
-- Canonical task-config bor i `scripts/scheduled-tasks/<taskId>.json` + `scripts/scheduled-tasks/<taskId>-prompt.md`.
-- SessionStart-hook'en `scripts/hooks/ensure-scheduled-tasks.sh` (registreret i `.claude/settings.json`) tjekker hver session om `~/.claude/scheduled-tasks/<taskId>/SKILL.md` eksisterer. Hvis nogen mangler, emit'er den en systemMessage med præcise MCP-parametre, så Claude registrerer dem via `mcp__scheduled-tasks__create_scheduled_task`.
-- Idempotent: når task'en er live på PC'en, er hook'en stille.
-- Tilføj ny task: drop en `.json`-fil + tilhørende prompt-fil i `scripts/scheduled-tasks/`, commit, push. På næste session-start på enhver PC bliver Claude bedt om at registrere den.
-
-Se [`scripts/scheduled-tasks/README.md`](../scripts/scheduled-tasks/README.md) for schema.
+**Ved close-out:** `scripts/check-agent-token-hygiene.ps1` kører `--growth` og melder kun ved over 10 % vækst eller ved dubletter. Målepunktet ligger kun på maskinen (`~/.claude/memory-audit-baseline.json`) og flyttes, når det er en uge gammelt. Intet skrives på GitHub. Afløste den ugentlige opgave 23/12 (#8331).
 
 ---
 
@@ -188,12 +178,12 @@ Installeret via `pwsh -File scripts/install-user-hooks.ps1`. Idempotent — beva
 
 ### `SessionStart` → `bash scripts/check-stale-branches.sh`
 
-**Hvad:** Lister lokale branches der har "gone" upstream (origin-branchen er slettet, fx efter PR-merge). Output én linje per stale branch med foreslået `git branch -D <name>` cleanup-kommando. **Sletter aldrig automatisk** — kun rapport.
+**Hvad:** Skriver én linje med antallet af lokale branches, der har "gone" upstream (origin-branchen er slettet, fx efter PR-merge). Sletter aldrig og foreslår ikke sletning; listen er `git branch -vv`. Før 23/12 var det en linje pr. branch, 22 KB ved hver start (#8331).
 
 **Edge cases:**
 - Ikke et git-repo (cwd udenfor worktree) → exit 0 tomt
 - Ingen stale branches → exit 0 tomt (ingen output)
-- Branch checked out i anden worktree (`+` prefix i `git branch -vv`) → strippes via sed; vises som almindelig stale branch
+- Branch checked out i anden worktree (`+` prefix i `git branch -vv`) → strippes via sed; tælles som almindelig stale branch
 
 ### `Stop` → `bash scripts/cross-pc-stop-check.sh`
 
