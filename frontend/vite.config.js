@@ -306,9 +306,18 @@ export default defineConfig({
               // These primitives already share the entry preload graph. Grouping
               // preserves lazy page boundaries while sharing their gzip dictionary.
               name: "ui-primitives",
-              test: /src[\\/]components[\\/]ui[\\/](Button|buttonStyles|fieldStyles|SortableTh|DataTable|Segmented|Section|Tabs|Textarea|EmptyState|Modal)\.[jt]sx?$/,
+              test: /src[\\/]components[\\/]ui[\\/](Button|buttonStyles|fieldStyles|SortableTh|DataTable|Segmented|Section|Tabs|Textarea|EmptyState)\.[jt]sx?$/,
               includeDependenciesRecursively: false,
               priority: 25,
+            },
+            {
+              // #8737: håndbyggede vinduer i første indlæsning deler disse to med
+              // ui/Modal. Uden egen gruppe havner de sammen med React Aria, som så
+              // hentes af alle ved første besøg.
+              name: "dialog-shared",
+              test: /src[\\/](hooks[\\/]useModalA11y|components[\\/]ui[\\/]modalStyles)\.js$/,
+              includeDependenciesRecursively: false,
+              priority: 26,
             },
             {
               name: "react-vendor",

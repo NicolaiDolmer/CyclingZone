@@ -229,7 +229,7 @@ test("#6876 season read error preserves the existing best-effort Boardroom paylo
       return {
         select(columns, options) {
           const builder = query.select(columns, options);
-          if (columns === "id, number") {
+          if (columns === "id, number, start_date") {
             builder.maybeSingle = async () => ({
               data: null, error: { code: "57014", message: "query canceled" },
             });
@@ -1504,9 +1504,88 @@ test("deriveBonusOffer: et tilbud fra en ANDEN saeson bliver ikke staaende paa s
   assert.equal(offer, null);
 });
 
-test("deriveBonusOffer: expires_at_season_id=null (indloeseligt naeste saeson) taeller altid med", () => {
+test("deriveBonusOffer: AKTIVT tilbud med expires_at_season_id=null (indloeseligt naeste saeson) taeller altid med", () => {
   const offer = deriveBonusOffer({ rows: [{ ...BONUS_ROW, expires_at_season_id: null }], currentSeasonId: "s3" });
   assert.equal(offer.id, "bo-1");
+});
+
+// #9047 · Et tilbud accepteret mellem saesonslut og stampUnscopedBonusOffers
+// beholder expires_at_season_id = null. Det maa kun vises i den saeson, det blev
+// accepteret i (dansk dato), ikke i alle de foelgende.
+const ACCEPTED_UNSCOPED = { ...BONUS_ROW, status: "accepted", expires_at_season_id: null };
+const S3 = { currentSeasonId: "s3", currentSeasonStartDate: "2026-07-31" };
+
+test("#9047 deriveBonusOffer: accepteret uden saeson-id foer den aktive saesons start -> skjult", () => {
+  // 21:59Z er 23:59 dansk sommertid dagen foer starten.
+  const row = { ...ACCEPTED_UNSCOPED, resolved_at: "2026-07-30T21:59:00Z" };
+  assert.equal(deriveBonusOffer({ rows: [row], ...S3 }), null);
+});
+
+test("#9047 deriveBonusOffer: accepteret uden saeson-id paa startdagen (dansk tid) eller senere -> vist", () => {
+  // 22:00Z den 30. er midnat den 31. i Danmark, altsaa startdagen.
+  for (const resolved_at of ["2026-07-30T22:00:00Z", "2026-07-31T12:00:00Z", "2026-08-20T12:00:00Z"]) {
+    const offer = deriveBonusOffer({ rows: [{ ...ACCEPTED_UNSCOPED, resolved_at }], ...S3 });
+    assert.equal(offer?.id, "bo-1", resolved_at);
+    assert.equal(offer.acceptedAt, resolved_at);
+  }
+});
+
+test("#9047 deriveBonusOffer: accepteret uden saeson-id og uden brugbar resolved_at -> skjult", () => {
+  for (const resolved_at of [null, "ikke-en-dato"]) {
+    assert.equal(deriveBonusOffer({ rows: [{ ...ACCEPTED_UNSCOPED, resolved_at }], ...S3 }), null);
+  }
+});
+
+test("#9047 deriveBonusOffer: AKTIVT tilbud uden saeson-id vises stadig, ogsaa bag en gammel accept", () => {
+  const old = { ...ACCEPTED_UNSCOPED, id: "bo-0", resolved_at: "2026-07-20T12:00:00Z" };
+  const active = { ...BONUS_ROW, expires_at_season_id: null };
+  assert.equal(deriveBonusOffer({ rows: [old, active], ...S3 })?.id, "bo-1");
+});
+
+test("#9047 deriveBonusOffer: raekker MED saeson-id afgoeres kun af id'et, ikke af datoen", () => {
+  const early = { ...BONUS_ROW, status: "accepted", resolved_at: "2026-07-20T12:00:00Z" };
+  assert.equal(deriveBonusOffer({ rows: [early], ...S3 })?.id, "bo-1");
+  const other = { ...early, expires_at_season_id: "s2", resolved_at: "2026-08-20T12:00:00Z" };
+  assert.equal(deriveBonusOffer({ rows: [other], ...S3 }), null);
+});
+
+test("#9047 deriveBonusOffer: ukendt saesonstart -> som foer (raekken vises)", () => {
+  const row = { ...ACCEPTED_UNSCOPED, resolved_at: "2026-07-20T12:00:00Z" };
+  for (const currentSeasonStartDate of [undefined, null, "", "ikke-en-dato"]) {
+    assert.equal(deriveBonusOffer({ rows: [row], currentSeasonId: "s3", currentSeasonStartDate })?.id, "bo-1");
+  }
+});
+
+test("#9047 buildBoardRoomPayload: sidste saesons accept forsvinder ved to aktive saesoner og efter skiftet", async () => {
+  const row = { ...ACCEPTED_UNSCOPED, resolved_at: "2026-10-24T18:00:00Z" };
+  for (const [s4, s5, expected] of [
+    ["active", "upcoming", "bo-1"],
+    ["active", "active", null],
+    ["completed", "active", null],
+    ["completed", "upcoming", "bo-1"], // ingen aktiv saeson: som foer
+  ]) {
+    const supabase = makeSupabase(baseTables({
+      seasons: [
+        { id: "s4", number: 4, status: s4, start_date: "2026-09-27" },
+        { id: "s5", number: 5, status: s5, start_date: "2026-10-25" },
+      ],
+      board_consequences: [row],
+    }));
+    const payload = await buildBoardRoomPayload({ supabase, teamId: TEAM_ID });
+    assert.equal(payload.bonusOffer?.id ?? null, expected, `s4=${s4}, s5=${s5}`);
+  }
+});
+
+test("#9047 buildBoardRoomPayload: mange gamle accepter skubber ikke et nyt tilbud ud af opslaget", async () => {
+  const old = Array.from({ length: 8 }, (_, i) => ({
+    ...ACCEPTED_UNSCOPED, id: `old-${i}`,
+    created_at: `2026-07-1${i}T10:00:00Z`, resolved_at: `2026-07-1${i}T12:00:00Z`,
+  }));
+  const fresh = { ...BONUS_ROW, expires_at_season_id: null };
+  const withFresh = makeSupabase(baseTables({ board_consequences: [...old, fresh] }));
+  assert.equal((await buildBoardRoomPayload({ supabase: withFresh, teamId: TEAM_ID })).bonusOffer?.id, "bo-1");
+  const onlyOld = makeSupabase(baseTables({ board_consequences: old }));
+  assert.equal((await buildBoardRoomPayload({ supabase: onlyOld, teamId: TEAM_ID })).bonusOffer, null);
 });
 
 test("deriveBonusOffer: et AKTIVT tilbud vinder over et accepteret (der er kun ét at handle paa)", () => {

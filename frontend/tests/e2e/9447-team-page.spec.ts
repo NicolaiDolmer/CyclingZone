@@ -77,7 +77,7 @@ for (const tanstack of [false, true]) {
     const buttons = line.getByRole("button");
 
     await expect(page.getByRole("tab", { name: "Trup 25/30" })).toBeVisible();
-    await expect(page.getByText(/^Manager: .+ · Division \d$/)).toBeVisible();
+    await expect(page.getByText(/^Manager: .+ · Division \d · \d+\/60 i klubben$/)).toBeVisible();
     await expect(places).toContainText("5");
     await expect(buttons).toHaveCount(2);
     await expect(buttons.nth(0)).toContainText("3");
