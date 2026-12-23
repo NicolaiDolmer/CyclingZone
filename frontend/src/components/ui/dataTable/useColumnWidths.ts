@@ -43,7 +43,7 @@ function airFor(heads: HTMLElement[], widths: Map<string, number>, room: number)
 }
 
 export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string, { shrink = false, virtual = false, rows = 0 } = {}): void {
-  const held = useRef<{ resetKey: string; widths: Map<string, number>; air: Map<string, number>; total: number; rows: number; order: string }>({ resetKey: "", widths: new Map(), air: new Map(), total: 0, rows: 0, order: "" });
+  const held = useRef<{ resetKey: string; widths: Map<string, number>; air: Map<string, number>; total: number; rows: number; order: string; room: number }>({ resetKey: "", widths: new Map(), air: new Map(), total: 0, rows: 0, order: "", room: 0 });
   // Uden afhængigheder med vilje: enhver tegning kan have bragt bredere indhold.
   useLayoutEffect(() => {
     const table = tableRef.current;
@@ -51,7 +51,7 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     if (!table || !heads.length) return;
     if (!enabled || held.current.resetKey !== resetKey) {
       for (const th of heads) th.style.minWidth = "";
-      held.current = { resetKey, widths: new Map(), air: new Map(), total: 0, rows, order: "" };
+      held.current = { resetKey, widths: new Map(), air: new Map(), total: 0, rows, order: "", room: 0 };
     }
     if (enabled && !hasRows) return;
     // Læs alt først, skriv bagefter: ét layout i stedet for ét pr. kolonne.
@@ -71,7 +71,7 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
       const { widths, air } = held.current;
       const same = (th: HTMLElement, i: number) => Math.abs(exact[i] - (widths.get(keyOf(th)) ?? 0) - (air.get(keyOf(th)) ?? 0)) <= 0.5;
       // Står alt som sidst, er der intet at gøre (en auktions ur tegner hvert sekund).
-      if (rows === held.current.rows && order === held.current.order && heads.every(same)) return;
+      if (rows === held.current.rows && order === held.current.order && room === held.current.room && heads.every(same)) return;
       // Luften fra sidst er ikke indhold: tag den af, før der måles igen.
       for (const th of heads) th.style.minWidth = `${widths.get(keyOf(th)) ?? 0}px`;
       exact = measure();
@@ -100,6 +100,7 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     held.current.total = sum([...widths.values()]);
     held.current.rows = rows;
     held.current.order = order;
+    held.current.room = room;
     if (at && frame && frame.scrollLeft !== at) frame.scrollLeft = at;
     const widthOf = (slot: string) => widths.get(heads.find((th) => th.dataset.colSlot === slot)?.dataset.colKey ?? "") ?? 0;
     const rank = widthOf("rank");
