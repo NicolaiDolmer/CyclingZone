@@ -2452,7 +2452,7 @@
     },
     "attackStoryFaq": {
       "q": "Comment le film de la course raconte-t-il une attaque ?",
-      "a": "Le film de la course suit une attaque au moment où elle se produit. D'abord vient l'attaque elle-même, là où le journal de course montre que le coureur part. Un ordre seul n'est pas une attaque : si le journal ne montre aucun démarrage, le film n'en annonce pas. Si la course prend un pointage pendant qu'il est devant, tu vois l'écart avec le groupe dont il est parti, puis s'il augmente ou diminue. À la fin, tu vois comment cela s'est terminé, là où c'est arrivé : il est repris, il est lâché, ou il est toujours devant au sommet ou à l'arrivée. À l'arrivée, l'écart est le même que dans les résultats, à la seconde près. Si le journal ne montre pas comment cela s'est terminé, le film ne le dit pas. Rien n'est raconté avant d'être arrivé."
+      "a": "Le film de la course suit une attaque au moment où elle se produit. D'abord vient l'attaque elle-même, là où le journal de course montre que le coureur part. Un ordre seul n'est pas une attaque : si le journal ne montre aucun démarrage, le film n'en annonce pas. Si la course prend un pointage pendant qu'il est devant, tu vois l'écart avec le groupe dont il est parti, puis s'il augmente ou diminue. À la fin, tu vois comment cela s'est terminé, là où c'est arrivé : il est repris, il est lâché, ou il est toujours devant au sommet ou à l'arrivée. À l'arrivée, l'écart est le même que dans les résultats, à la seconde près. Si le journal ne montre pas comment cela s'est terminé, le film ne le dit pas."
     },
     "filmOwnTimeFaq": {
       "q": "Quand un message apparaît-il dans le film de la course ?",
