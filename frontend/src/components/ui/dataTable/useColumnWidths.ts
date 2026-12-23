@@ -15,7 +15,50 @@ export const NATION_VAR = "--table-nation";
 /** Ændringens afstand til venstre kant (placeringen). */
 export const RANK_VAR = "--table-rank";
 
-export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string, exact = false): void {
+const isAbility = (th: HTMLElement) => th.dataset.colSlot === "abilities";
+
+/**
+ * Er der plads i rammen til alt undtagen evnerne, når hver celle står på én linje, og summen
+ * også gør? Ellers ét trin ad gangen, til det passer:
+ * 1. `data-two-lines`: cellerne må bruge to linjer.
+ * 2. `data-sums="split"`: summens enhed (år, CZ$) må falde ned under tallet.
+ * 3. `data-two-lines="small"`: lidt mindre tekst (lange ord på es og nl).
+ */
+const FIT_STEPS = [["twoLines", ""], ["sums", "split"], ["twoLines", "small"]] as const;
+
+/** Rammens plads til evnerne, når alt andet har sin fulde bredde. Negativ: alt andet er for bredt. */
+function roomLeft(table: HTMLTableElement, heads: HTMLElement[]): number {
+  const sums = table.tFoot?.rows[0];
+  const fit = sums?.dataset.fit;
+  if (sums) sums.dataset.fit = "wide"; // kræv hele summens bredde
+  const width = heads.reduce((sum, th) => (isAbility(th) ? sum : sum + th.getBoundingClientRect().width), 0);
+  if (sums) {
+    if (fit === undefined) delete sums.dataset.fit;
+    else sums.dataset.fit = fit;
+  }
+  return (table.parentElement?.clientWidth ?? 0) - width;
+}
+
+/**
+ * En evne står aldrig halvt ved siden af den faste kolonne: resten af pladsen går til navnet, så
+ * den næste evne begynder helt bag rulningen.
+ */
+function hideHalfAbility(table: HTMLTableElement, heads: HTMLElement[], widths: Map<string, number>): void {
+  const abilities = heads.filter(isAbility);
+  const name = heads.find((th) => th.dataset.colSlot === "name");
+  if (!name || !abilities.length) return;
+  const each = abilities[0].getBoundingClientRect().width;
+  const room = roomLeft(table, heads);
+  const rest = room % each;
+  // Er der plads til dem alle, er der intet at skjule. En rest på under 1 px er afrunding.
+  if (room < 1 || room >= each * abilities.length || rest < 1 || rest > each - 1) return;
+  const key = name.dataset.colKey ?? "";
+  const width = (widths.get(key) ?? 0) + rest;
+  widths.set(key, width);
+  name.style.minWidth = `${width}px`;
+}
+
+export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string, exact = false, twoLines = false): void {
   const held = useRef<{ resetKey: string; widths: Map<string, number> }>({ resetKey: "", widths: new Map() });
   // Uden afhængigheder med vilje: enhver tegning kan have bragt bredere indhold.
   useLayoutEffect(() => {
@@ -25,8 +68,18 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     if (!enabled || held.current.resetKey !== resetKey) {
       for (const th of heads) th.style.minWidth = "";
       held.current = { resetKey, widths: new Map() };
+      for (const [name] of FIT_STEPS) delete table.dataset[name];
     }
     if (enabled && !hasRows) return;
+    // Skifter kun én vej, til kolonner, sprog eller ramme er nye: rækkerne hopper ikke under et filter.
+    for (const [name, value] of enabled && twoLines ? FIT_STEPS : []) {
+      const now = table.dataset[name];
+      if (now === value || now === "small") continue;
+      if (roomLeft(table, heads) >= -1) break;
+      table.dataset[name] = value;
+      for (const th of heads) th.style.minWidth = "";
+      held.current.widths.clear();
+    }
     const { widths } = held.current;
     // Læs alt først, skriv bagefter: ét layout i stedet for ét pr. kolonne.
     // Uden sumlinjens tal: de kræver selv deres plads og må ikke låse kolonnen bredere end rækkerne.
@@ -42,6 +95,7 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
       widths.set(key, width);
       if (enabled && th.style.minWidth !== `${width}px`) th.style.minWidth = `${width}px`;
     });
+    if (enabled && twoLines) hideHalfAbility(table, heads, widths);
     const widthOf = (slot: string) => widths.get(heads.find((th) => th.dataset.colSlot === slot)?.dataset.colKey ?? "") ?? 0;
     const rank = widthOf("rank");
     const nation = rank + widthOf("rank_change");

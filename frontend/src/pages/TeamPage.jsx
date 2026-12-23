@@ -64,6 +64,7 @@ import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader
 import { controlClass } from "../components/ui/fieldStyles.js";
 import { EngineDataTable, useTableEngine, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import TableTitleBar from "../components/ui/TableTitleBar.tsx"; // #9329
+import TwoLines from "../components/ui/TwoLines.tsx"; // #9329
 import { SQUAD_ABILITIES_VIEW_HIDDEN, standardSquadColumns } from "../components/team/squadStandardColumns.ts"; // #9329
 import { buttonClass } from "../components/ui/buttonStyles.js";
 
@@ -606,7 +607,7 @@ function OwnAuctionBadge({ auction }) {
       to="/auctions?tab=my-situation"
       onClick={e => e.stopPropagation()}
       title={t("team:squad.ownAuctionTooltip", { price: formatNumber(auction.current_price), timeLeft })}
-      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
+      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap group-data-[two-lines]/table:flex-wrap group-data-[two-lines]/table:shrink text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
     >
       {t("rider:badges.label.auction")}
       <span className="font-mono normal-case tracking-normal">{formatNumber(auction.current_price)}</span>
@@ -629,7 +630,7 @@ function OwnTransferListingBadge({ listing }) {
       to="/transfers?tab=market"
       onClick={e => e.stopPropagation()}
       title={t("team:squad.ownTransferListingTooltip", { price: formatNumber(listing.asking_price) })}
-      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
+      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap group-data-[two-lines]/table:flex-wrap group-data-[two-lines]/table:shrink text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
     >
       {t("rider:badges.label.listed")}
       <span className="font-mono normal-case tracking-normal">{formatNumber(listing.asking_price)}</span>
@@ -641,8 +642,11 @@ function OwnTransferListingBadge({ listing }) {
 // ville rulle vandret (data-sums="split", useRolesFit), må enheden falde ned under tallet.
 // Selve tallet har ingen mellemrum, der kan brydes ved, så det står altid i ét stykke.
 const SUM_ONE_LINE = "whitespace-nowrap group-data-[sums=split]/squad:whitespace-normal";
-// #9329: samme regel på den fælles tabel, som selv ved, om den er bredere end sin ramme (data-fit).
-const SUM_ONE_LINE_STANDARD = "whitespace-nowrap group-data-[fit=wide]/sum:whitespace-normal";
+// #9329: samme regel på den fælles tabel. Den sætter selv data-two-lines og data-sums, når alt
+// undtagen evnerne ikke kan være i rammen på én linje (useColumnWidths).
+const SUM_ONE_LINE_STANDARD = "whitespace-nowrap group-data-[sums=split]/table:whitespace-normal";
+/** En tekst, der må stå på to linjer dér (Kontrakt, Bedste rolle nu, knappen). */
+const TWO_LINE_TEXT = "inline-block leading-tight group-data-[two-lines]/table:w-min group-data-[two-lines=small]/table:text-xs";
 function SumCz({ children, line = SUM_ONE_LINE }) {
   return <span className={`max-sm:text-[13px] ${line}`}>{children}</span>;
 }
@@ -817,7 +821,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     compact: true,
     render: (r) => {
       const { role } = riderBestRole(r);
-      return role ? <span data-best-role="" className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+      return role && standard ? <span data-best-role="" className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines text={tTypes(`types.${role}`)} /></span>
+        : role ? <span data-best-role="" className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
     },
   };
 
@@ -836,11 +841,11 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     // Én linje, når der er plads, ellers under hinanden (useRolesFit sætter data-roles).
     render: (r) => (
       <>
-        <span className="group-data-[roles=stacked]/squad:hidden">
+        <span className="group-data-[roles=stacked]/squad:hidden group-data-[two-lines]/table:hidden">
           <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" className="sm:whitespace-nowrap" />
         </span>
-        <span className="hidden group-data-[roles=stacked]/squad:inline">
-          <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" className="group-data-[wrap=tight]/squad:whitespace-normal!" />
+        <span className="hidden group-data-[roles=stacked]/squad:inline group-data-[two-lines]/table:inline">
+          <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" twoLines={standard} className={`group-data-[wrap=tight]/squad:whitespace-normal! ${standard ? TWO_LINE_TEXT : ""}`} />
         </span>
       </>
     ),
@@ -962,7 +967,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: reputationOn ? "reputation" : "popularity",
       numeric: !reputationOn, // ordet står til venstre som anden tekst
       compact: true,
-      render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} />,
+      render: (r) => <span className="group-data-[two-lines=small]/table:text-xs"><ReputationValue rider={r} enabled={reputationOn} t={t} /></span>,
     },
     // #1482: Status — alder + ind-/udgående som skanbare badges.
     // #1531: skade-badge når rytteren er skadet (injured_until i fremtiden).
@@ -976,7 +981,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       header: t("squad.headers.badges"),
       compact: true,
       render: (r) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={`flex flex-wrap items-center gap-1 ${standard ? "group-data-[two-lines]/table:w-min group-data-[two-lines]/table:min-w-[4.25rem] group-data-[two-lines=small]/table:min-w-16 group-data-[two-lines]/table:gap-0.5" : ""}`}>
           <RiderBadges badges={[
             isRiderInjured(r.injured_until) && "injured",
             r.is_academy && "academy",
@@ -1006,14 +1011,16 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       header: t("squad.headers.contract"),
       sortKey: "contract_end_season",
       compact: true,
-      render: (r) => (
+      render: (r) => (standard && r.contract_end_season != null && !isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? (
+        <span className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines text={t("squad.headers.contractUntil", { season: r.contract_end_season })} /></span>
+      ) : (
         <span className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>
           {r.contract_end_season == null ? "—"
             : isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? t("squad.headers.contractExpired") /* #6638 */
             // Brydes kontrakten, bliver sæsonnummeret hos ordet foran ("Til / sæson 7").
             : t("squad.headers.contractUntil", { season: r.contract_end_season }).replace(/ (\S+)$/, "\u00a0$1")}
         </span>
-      ),
+      )),
     },
     {
       key: "action",
@@ -1025,8 +1032,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         // navnet brød midt i et ord. "Navnet er helligt" (ejer 25/7) vinder
         // over knappens een-linjes-form.
         <button onClick={(e) => { e.stopPropagation(); onSelectRider(r); }}
-          className={`${standard ? "px-2 h-[26px] pointer-coarse:h-11" : "px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px]"} bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal ${WRAP_WHEN_TIGHT}`}>
-          {t("squad.actionButton")}
+          className={`${standard ? "px-2 group-data-[two-lines]/table:px-1.5 h-[26px] group-data-[two-lines]/table:h-[34px] pointer-coarse:h-11!" : "px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px]"} bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal ${WRAP_WHEN_TIGHT}`}>
+          {standard ? <span className={TWO_LINE_TEXT}><TwoLines text={t("squad.actionButton")} /></span> : t("squad.actionButton")}
         </button>
       ) : null),
     },
@@ -1199,6 +1206,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
             columnGroups: [{ key: "abilities", label: t("squad.mode.abilities") }],
             views: standardViews,
             titleBar: standardTitleBar,
+            twoLinesWhenNarrow: true,
           }}
         />
       )}

@@ -133,6 +133,12 @@ export interface StandardDataTableProps {
    * den eneste side med en sumlinje, Mit hold, har sin egen tabel på telefonen.
    */
   summaryLabel?: ReactNode;
+  /**
+   * Alt undtagen evnerne skal kunne ses uden vandret rul (Mit hold, ejer 23/12). Er rammen for
+   * smal til én linje pr. celle, sættes `data-two-lines` på tabellen (`group/table`), og siden
+   * lader sine lange celler bruge to linjer ("small": også lidt mindre tekst).
+   */
+  twoLinesWhenNarrow?: boolean;
   /** Et ældre valg på enheden, der bruges, til kontoen har et. */
   legacyColumns?: LegacyColumns | null;
   onVisibleColumns?: ((info: { viewport: string; keys: string[] }) => void) | null;
@@ -156,6 +162,8 @@ const FIRST_ROWS = 30;
 const FOCUSABLE = "a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])";
 const FOCUS_RING =
   "[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1";
+// To linjer pr. celle: 42 px rækker, og flag og navn har samme luft til siderne som de andre.
+const TWO_LINE_TABLE = "group/table [&[data-two-lines]_tbody_td]:h-[42px] pointer-coarse:[&[data-two-lines]_tbody_td]:h-[45px] [&[data-two-lines]_:is(th,td):first-child]:pl-2 [&[data-two-lines]_:is([data-cell=name],[data-col-slot=name])]:px-2";
 // Piletasterne ruller selve rækken frem; samme plads som SUMMARY_FOCUS_ROOM.
 const ROW_FOCUS_ROOM = "[&_tr]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_6rem)]";
 
@@ -276,6 +284,7 @@ export function StandardDataTable({
   legacyPhoneOrder,
   views = null,
   summaryLabel = null,
+  twoLinesWhenNarrow = false,
   legacyColumns = null,
   onVisibleColumns = null,
 }: StandardDataTableProps) {
@@ -406,6 +415,7 @@ export function StandardDataTable({
     hasRows,
     `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}`,
     Boolean(views?.computer),
+    twoLinesWhenNarrow,
   );
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
@@ -730,7 +740,7 @@ export function StandardDataTable({
         {form === "table" && (
           <div ref={wrapRef} className="relative">
             <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={layoutKey}>
-              <table ref={tableRef} className="relative w-max min-w-full border-collapse" data-sortable {...tableProps}>
+              <table ref={tableRef} className={`relative w-max min-w-full border-collapse ${twoLinesWhenNarrow ? TWO_LINE_TABLE : ""}`} data-sortable {...tableProps}>
                 <thead>{headerRow(visibleCols, true)}</thead>
                 {body(visibleCols, "all")}
                 {hasSummary && (

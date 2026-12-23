@@ -10,6 +10,8 @@ const LAST = ["Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"];
 const ROLES = ["gc", "brostensrytter", "tt", "climber", "sprinter", "puncheur", "rouleur"];
 const WORDS = [12, 35, 55, 75, 95];
 
+const INJURED_UNTIL = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+
 type SquadRow = Record<string, unknown> & { id: string; firstname: string; lastname: string };
 
 function rider(i: number, over: Record<string, unknown> = {}): SquadRow {
@@ -37,11 +39,13 @@ function rider(i: number, over: Record<string, unknown> = {}): SquadRow {
 
 /** 20 seniorer, 3 U23 og 2 juniorer; nr. 3 er på vej ud, og én er på vej ind. */
 export const SQUAD: SquadRow[] = [
-  ...Array.from({ length: 20 }, (_, i) => rider(i, i === 3 ? { pending_team_id: "team-other" } : {})),
+  ...Array.from({ length: 20 }, (_, i) => rider(i, i === 3 ? { pending_team_id: "team-other" } : i === 9 ? { rider_condition: { injured_until: INJURED_UNTIL } } : {})),
   ...Array.from({ length: 3 }, (_, i) => rider(20 + i, { is_academy: true, squad: "u23", is_u25: true, birthdate: `200${4 + i}-05-02` })),
   ...Array.from({ length: 2 }, (_, i) => rider(23 + i, { is_academy: true, squad: "junior", is_u25: true, birthdate: `2008-05-0${2 + i}` })),
 ];
 export const INCOMING: SquadRow[] = [rider(40, { firstname: "Bonaventure Alexander", lastname: "Kommende", team_id: "team-other", pending_team_id: TEST_TEAM.id })];
+/** Tre mærker på én rytter: skadet, 35+ og udløb. */
+export const THREE_MARKS = SQUAD[9];
 export const LISTED = SQUAD[1];
 export const ON_AUCTION = SQUAD[4];
 export const ASKING_PRICE = 1_250_000;

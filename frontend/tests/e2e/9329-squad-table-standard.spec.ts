@@ -4,7 +4,7 @@
 import { expect, test } from "./e2e-base.js";
 import type { Page } from "@playwright/test";
 import { ABILITY_KEYS } from "../../src/lib/generated/abilityRegistry.js";
-import { ASKING_PRICE, CURRENT_BID, LISTED, ON_AUCTION, SQUAD, openSquad } from "./9329-squad-table.fixture.ts";
+import { ASKING_PRICE, CURRENT_BID, LISTED, ON_AUCTION, SQUAD, THREE_MARKS, openSquad } from "./9329-squad-table.fixture.ts";
 
 const standard = (page: Page) => page.locator('[data-table-engine="standard"]');
 const rows = (page: Page) => page.locator("main table tbody tr");
@@ -19,6 +19,14 @@ const clipped = (page: Page) => standard(page).locator("table").evaluate((el) =>
   .filter((cell) => cell.clientWidth > 0 && cell.scrollWidth > cell.clientWidth + 1)
   .map((cell) => cell.textContent));
 
+async function openLanguage(page: Page, lang: string): Promise<void> {
+  await page.evaluate((l) => sessionStorage.setItem("e2e_lang", l), lang);
+  await page.goto("/team");
+  await expect(rows(page)).toHaveCount(SQUAD.length);
+  await expect(page.locator("html")).toHaveAttribute("lang", lang);
+  await page.evaluate(() => document.fonts.ready);
+}
+
 test.describe("computer", () => {
   test.skip(({ isMobile }) => isMobile, "standardens form gælder computeren");
 
@@ -32,29 +40,66 @@ test.describe("computer", () => {
     await expect(page.locator("main tfoot")).toContainText("CZ$");
   });
 
-  test("tændt: standardens rækkefølge med alle evner sidst, og hver række er 33 px", async ({ page }) => {
+  test("tændt: standardens rækkefølge med alle evner sidst, og rækkerne er 42 px, hvor der er smalt", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openSquad(page, { tableSwitch: true });
     await expect(standard(page)).toHaveAttribute("data-table-form", "table");
     expect(await headKeys(page)).toEqual([...LEADING, ...ABILITIES, "action"]);
     const heights = await rows(page).evaluateAll((trs) => [...new Set(trs.map((tr) => Math.round(tr.getBoundingClientRect().height * 10) / 10))]);
-    expect(heights).toEqual([33]);
+    expect(heights).toEqual([42]);
     expect(await clipped(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
-  test("1440 px: kontrakten og «Sælg / Auktion» ses uden vandret rul", async ({ page }) => {
+  // Ejer 23/12: kolonner som i dag, intet skåret af. Kun evnerne må ligge bag rulningen.
+  test("1440 px: alt fra Nation til Omdømme og Handling ses uden vandret rul på alle fem sprog", async ({ page }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openSquad(page, { tableSwitch: true });
-    const action = (await page.getByRole("button", { name: "Sælg / Auktion" }).first().boundingBox())!;
-    const contract = (await standard(page).locator('th[data-col-key="contract"]').boundingBox())!;
-    const frame = (await standard(page).boundingBox())!;
-    expect(action.x + action.width).toBeLessThanOrEqual(frame.x + frame.width);
-    expect(action.height).toBe(26);
-    expect(contract.x + contract.width).toBeLessThanOrEqual(action.x);
+    for (const lang of ["da", "en", "es", "fr", "nl"]) {
+      await openLanguage(page, lang);
+      const at = await standard(page).locator("table").evaluate((el) => {
+        const box = (key: string) => el.querySelector(`th[data-col-key="${key}"]`)!.getBoundingClientRect();
+        const frame = el.parentElement!.getBoundingClientRect();
+        return { left: frame.left, right: frame.left + el.parentElement!.clientWidth, nation: box("nation").left, reputation: box("popularity").right, action: box("action"),
+          half: [...el.querySelectorAll('th[data-col-slot="abilities"]')].map((th) => th.getBoundingClientRect()).filter((b) => b.left < box("action").left - 1 && b.right > box("action").left + 1).length };
+      });
+      expect(at.half, `${lang}: ingen evne stikker halvt frem ved Handling`).toBe(0);
+      expect(at.nation, lang).toBeGreaterThanOrEqual(at.left - 1);
+      expect(at.reputation, `${lang}: Omdømme går fri af Handling`).toBeLessThanOrEqual(at.action.left + 1);
+      expect(at.action.right, `${lang}: Handling er inden for rammen`).toBeLessThanOrEqual(at.right + 1);
+      expect(await clipped(page), lang).toEqual([]);
+      // I dag er rækkerne 57-90 px.
+      expect(await rows(page).evaluateAll((trs) => Math.max(...trs.map((tr) => tr.getBoundingClientRect().height))), lang).toBeLessThanOrEqual(52);
+    }
   });
 
-  test("statusmærkerne står på én linje med pris, bud og udløb, og tallene er rene", async ({ page }) => {
+  test("tre mærker på samme rytter står hele i Status og gør ikke rækken højere", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSquad(page, { tableSwitch: true });
+    const line = row(page, THREE_MARKS);
+    const cell = line.locator("td").nth(LEADING.indexOf("badges"));
+    const marks = cell.locator("[title]");
+    await expect(marks).toHaveCount(3);
+    const inside = await cell.evaluate((td) => {
+      const c = td.getBoundingClientRect();
+      const boxes = [...td.querySelectorAll("[title]")].map((m) => m.getBoundingClientRect());
+      const apart = boxes.every((a, i) => boxes.every((b, k) => k <= i || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      return { held: boxes.every((b) => b.left >= c.left && b.right <= c.right && b.top >= c.top && b.bottom <= c.bottom), apart };
+    });
+    expect(inside).toEqual({ held: true, apart: true });
+    expect((await line.boundingBox())!.height).toBeCloseTo(42, 0);
+  });
+
+  test("1920 px: rækkerne er 33 px, og summerne står på én linje", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await openSquad(page, { tableSwitch: true });
+    expect(await rows(page).evaluateAll((trs) => [...new Set(trs.map((tr) => Math.round(tr.getBoundingClientRect().height)))])).toEqual([33]);
+    const sums = await standard(page).locator("tfoot td [data-sum-text]").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))));
+    expect(sums).toEqual([1, 1, 1]);
+  });
+
+  test("statusmærkerne står med pris, bud og udløb, og tallene er rene", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openSquad(page, { tableSwitch: true });
     await expect(row(page, LISTED).getByRole("link", { name: /LISTE/i })).toContainText(amount(ASKING_PRICE));
@@ -138,13 +183,9 @@ test.describe("computer", () => {
     test.info().annotations.push({ type: "evner synlige ved 1920 px", description: String(seen) });
     expect(seen).toBeGreaterThanOrEqual(5);
     for (const lang of ["en", "es", "fr", "nl"]) {
-      await page.evaluate((l) => sessionStorage.setItem("e2e_lang", l), lang);
-      await page.goto("/team");
-      await expect(rows(page)).toHaveCount(SQUAD.length);
-      await expect(page.locator("html")).toHaveAttribute("lang", lang);
-      await page.evaluate(() => document.fonts.ready);
+      await openLanguage(page, lang);
       expect(await clipped(page), lang).toEqual([]);
-      expect(await rows(page).evaluateAll((trs) => Math.max(...trs.map((tr) => tr.getBoundingClientRect().height))), lang).toBeLessThanOrEqual(33.1);
+      expect(await rows(page).evaluateAll((trs) => Math.max(...trs.map((tr) => tr.getBoundingClientRect().height))), lang).toBeLessThanOrEqual(["es", "fr"].includes(lang) ? 52 : 33.1);
     }
   });
 });

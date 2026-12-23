@@ -249,6 +249,8 @@ export function summaryCellClass({ label = false, numeric = false, sticky = fals
     sticky ? "group-data-[fit=wide]/sum:z-table-corner" : "",
     stickyEnd ? "right-0" : "",
     "before:absolute before:inset-0 before:-z-10 before:border-t before:border-cz-table-sum-rule before:bg-cz-table-sum before:content-['']",
+    // #9329: brudte kolonnebredder gav lyse streger mellem cellerne; fladen når ind over naboen.
+    space && !last ? "before:-right-px" : "",
     floating && first ? "before:rounded-tl-cz before:border-l" : "",
     floating && last ? "before:rounded-tr-cz before:border-r" : "",
   ]

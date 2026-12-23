@@ -23,13 +23,12 @@ const browser = await chromium.launch({ args: ["--font-render-hinting=none"], ig
 const measured: Record<string, unknown>[] = [];
 try {
   for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const) {
-    // Tredje billede, kun på computer: spilleren har selv flyttet Status hen efter navnet.
-    for (const look of width < 640 ? ["foer", "efter"] : ["foer", "efter", "efter-status-foerst"]) {
+    for (const look of ["foer", "efter"]) {
       const tableSwitch = look !== "foer";
       const phone = width < 640;
       const context = await browser.newContext({ baseURL: base, viewport: { width, height }, locale: "da-DK", isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
       const page = await context.newPage();
-      await openSquad(page, { tableSwitch, ...(look === "efter-status-foerst" ? { prefs: { table_column_order_team: "badges,rating,best_role,potential,prognosis,type,age,value,salary,contract,popularity" } } : {}) });
+      await openSquad(page, { tableSwitch });
       for (const view of ["Overblik", "Evner"]) {
         await page.getByRole("button", { name: view, exact: true }).click();
         await page.waitForTimeout(400);
