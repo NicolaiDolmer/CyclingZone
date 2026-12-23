@@ -3,7 +3,9 @@
   "subtitle": {
     "season": "Season {number}",
     "needSquad": "{count, plural, one {# race needs a squad in the next 8 days} other {# races need a squad in the next 8 days}}",
-    "allReady": "Every race in the next 8 days has a full squad"
+    "allReady": "Every race in the next 8 days has a full squad",
+    "needSquadShort": "{count, plural, one {# race needs a squad} other {# races need a squad}}",
+    "nextDeadline": "next deadline {when}"
   },
   "mode": {
     "label": "Show",
@@ -328,5 +330,19 @@
     "showOnProfile": "Show on the profile: {text}",
     "mobileFacts": "Km {from}-{to} · {length} km · {toFinish} km to the finish",
     "full": "{kind} · {name} · {length} km · km {from}-{to} · {toFinish} km to the finish"
+  },
+  "tour": {
+    "pickRace": {
+      "title": "Pick a race",
+      "body": "The label shows if the squad is ready or how many riders are missing. Tap the race to choose riders, captain and tactics. With empty places, your captain has fewer riders to help him."
+    },
+    "assistant": {
+      "title": "Let the assistant fill up",
+      "body": "Under Actions, the assistant fills the empty places in one race or in many. Your own picks stay. Nothing counts until you save."
+    },
+    "ahead": {
+      "title": "Look further ahead",
+      "body": "Season shows every rider in every race, and Month is the calendar. In Team strategy you choose your captains for each terrain once, and the assistant uses them every time it picks."
+    }
   }
 }

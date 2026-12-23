@@ -33,7 +33,9 @@ import RaceSheet from "../components/planning/RaceSheet.tsx";
 import { usePeakBoardData } from "../components/planning/PeakView.tsx";
 import { BulkMenu, BulkDraftBar, BulkRowMark, BulkOpenRaceNote, CheckedCount, type BulkPlan } from "../components/planning/BulkActions.tsx";
 import { formatShortDate } from "../components/planning/planningUi.tsx";
-import SelectionDeadlineReminder from "../components/planning/SelectionDeadlineReminder.tsx";
+import PlanningHeadLine from "../components/planning/PlanningHeadLine.tsx";
+import OnboardingTour from "../components/OnboardingTour.jsx";
+import { planningTourSteps } from "../components/planning/planningTour.ts";
 import { useSelectionReminder, refreshSelectionReminder } from "../hooks/useSelectionReminder.ts";
 import { usePlanningWorkbenchFlag } from "../lib/usePlanningWorkbenchFlag.ts";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
@@ -659,7 +661,7 @@ function Workbench() {
     setRaceWithdrawn(raceId, isOut);
     refreshSelectionReminder();
   }, [bulk, setRaceWithdrawn]);
-  // Samme fristboks som /planning: hvilke trupper mangler, og hvor lang tid er der til start.
+  // #8339: fristen staar i sidehovedets ene linje (PlanningHeadLine), samme kilde som menuens maerke.
   const { reminder } = useSelectionReminder();
   const toggleWeek = () => {
     setShowWeek(!showWeek);
@@ -693,14 +695,10 @@ function Workbench() {
     (r) => !isRacePast(r) && (raceStartDate(r, dates) ?? "9999") <= addDays(today, 8) && raceReadiness(r, counts.get(r.id) ?? 0, shownWithdrawn).state === "missing",
   ).length;
   const subtitle =
-    load.state === "ready"
-      ? [
-          payload?.season?.number != null ? t("subtitle.season", { number: payload.season.number }) : null,
-          upcomingNeed > 0 ? t("subtitle.needSquad", { count: upcomingNeed }) : t("subtitle.allReady"),
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : undefined;
+    load.state === "ready" ? (
+      <PlanningHeadLine seasonNumber={payload?.season?.number ?? null} needCount={upcomingNeed} reminder={reminder} />
+    ) : undefined;
+  const tourSteps = useMemo(() => planningTourSteps(t), [t]);
 
   // Et skift vaek fra Uge lader loebet staa (skjult, saa en ugemt kladde overlever). Dags-tavlen og saeson-
   // matrixens egne parametre hoerer kun til dem og ryddes ved hvert skift.
@@ -792,12 +790,14 @@ function Workbench() {
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2" data-testid="planning-head-controls">
-      <Segmented
-        label={t("mode.label")}
-        value={distributing ? null : mode}
-        onChange={(next: PlanningMode) => requestMode(next)}
-        options={PLANNING_MODES.map((m) => ({ value: m, label: t(`mode.${m}`) }))}
-      />
+      <div data-tour="planning-modes">
+        <Segmented
+          label={t("mode.label")}
+          value={distributing ? null : mode}
+          onChange={(next: PlanningMode) => requestMode(next)}
+          options={PLANNING_MODES.map((m) => ({ value: m, label: t(`mode.${m}`) }))}
+        />
+      </div>
       {/* Punkt 2: i Uge kan ugestriben og loebslisten slaas til og fra; valget huskes pr. spiller. */}
       {weekShown && (
         <>
@@ -1067,7 +1067,10 @@ function Workbench() {
   return (
     <div className="mx-auto max-w-[1600px]" data-testid="planning-workbench-page" data-mode={distributing ? "distribute" : mode}>
       <PageHeader title={t("title")} subtitle={subtitle} actions={actions} />
-      {weekShown && <SelectionDeadlineReminder reminder={reminder} />}
+      {/* "Din foerste dag" sender hertil. Ankrene findes kun i Uge med listen fremme, aldrig bag telefonens ark. */}
+      {weekShown && load.state === "ready" && allRaces.length > 0 && !(useSheet && sheetOpen) && (
+        <OnboardingTour pageKey="races" steps={tourSteps} />
+      )}
       <div hidden={!weekShown}>{content}</div>
       {other}
     </div>

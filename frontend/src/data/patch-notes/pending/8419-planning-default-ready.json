@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Your next deadline on the new planning page",
+        "body": "The line under the page title now shows how many races need a squad and how long you have until the next deadline. It turns yellow with less than a day to go."
+      },
+      "da": {
+        "title": "Din næste frist på den nye planlægningsside",
+        "body": "Linjen under sidens navn viser nu, hvor mange løb der mangler en trup, og hvor længe der er til den næste frist. Den bliver gul, når der er under et døgn."
+      },
+      "refs": [
+        8339,
+        8419
+      ]
+    }
+  ]
+}

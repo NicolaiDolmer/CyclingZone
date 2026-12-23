@@ -16,6 +16,7 @@ import {
   installNetworkMocks, stabilizePage, login, json, corsHeaders, TEST_TEAM, makeBoardStatus,
 } from "./fixtures.js";
 import { TOUR_PAGE_BY_STEP } from "../../src/lib/onboardingTour.js";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
 
 // Trænings-fladen har ingen /api/training/me i standard-fixturen — uden den er
 // rosteret tomt og fokus-/progress-ankrene findes ikke.
@@ -125,3 +126,44 @@ for (const [step, { route, anchor }] of TOURED_STEPS) {
     await expect(tip).not.toContainText("tour.");
   });
 }
+
+// #8419: med den nye planlægningsside som standard fører samme trin til /planning/workbench. Hele rundvisningen
+// skal kunne gås igennem dér, også på telefon, og hvert af de tre trin skal pege på noget synligt.
+test("tour for first_squad_selected runs on the new planning page when it is the default", async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`));
+  const answer = (pattern, body) => page.route(pattern, (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    return json(route, body(new URL(request.url())));
+  });
+  await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true } }));
+  await answer("**/api/races/selection/season**", () => PLANNING_SEASON_SEED);
+  await answer("**/api/races/*/selection", (url) => planningSelectionSeed(url.pathname.split("/").at(-2)));
+  await page.addInitScript((p) => {
+    if (sessionStorage.getItem("tour-seeded")) return;
+    sessionStorage.setItem("tour-seeded", "1");
+    window.localStorage.setItem("cz-onboarding-tour-step", JSON.stringify({ page: p, step: 0 }));
+  }, TOUR_PAGE_BY_STEP.first_squad_selected);
+
+  await page.goto(STEP_ROUTE_AND_FIRST_ANCHOR.first_squad_selected.route);
+  await expect(page).toHaveURL(/\/planning\/workbench/);
+
+  const anchors = ["planning-race", "planning-actions", "planning-modes"];
+  for (const [i, anchor] of anchors.entries()) {
+    const tip = page.getByRole("dialog").filter({ hasText: `${i + 1}/3` });
+    await expect(tip).toBeVisible();
+    await expect(tip).not.toContainText("tour.");
+    await expect(page.locator(`[data-tour="${anchor}"]`).locator("visible=true").first()).toBeInViewport();
+    // Boksen må ikke ligge oven på det, den peger på.
+    await expect.poll(async () => {
+      const t = await tip.boundingBox();
+      const a = await page.locator(`[data-tour="${anchor}"]`).locator("visible=true").first().boundingBox();
+      return !!t && !!a && (t.y >= a.y + a.height || t.y + t.height <= a.y || t.x >= a.x + a.width || t.x + t.width <= a.x);
+    }).toBe(true);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/rundvisning-${i + 1}-${isMobile ? 390 : 1440}.png` });
+    await tip.getByRole("button", { name: i === 2 ? "Færdig" : /Næste/ }).click();
+  }
+  await expect(page.getByRole("dialog").filter({ hasText: "/3" })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("cz-onboarding-tour-step"))).toBeNull();
+});

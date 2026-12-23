@@ -79,6 +79,7 @@ function RaceRow({
       onClick={() => onSelect(race.id)}
       aria-pressed={selected}
       data-testid="planning-race-row"
+      data-tour="planning-race"
       className={`grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 py-2.5 pr-3.5 text-left ${
         check ? "pl-1" : "border-b border-cz-border pl-3.5 last:border-b-0"
       } ${selected ? "bg-cz-subtle" : "hover:bg-cz-subtle"}`}

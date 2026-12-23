@@ -3,7 +3,9 @@
   "subtitle": {
     "season": "Sæson {number}",
     "needSquad": "{count, plural, one {# løb mangler en trup de næste 8 dage} other {# løb mangler en trup de næste 8 dage}}",
-    "allReady": "Alle løb de næste 8 dage har en fuld trup"
+    "allReady": "Alle løb de næste 8 dage har en fuld trup",
+    "needSquadShort": "{count, plural, one {# løb mangler en trup} other {# løb mangler en trup}}",
+    "nextDeadline": "næste frist {when}"
   },
   "mode": {
     "label": "Vis",
@@ -328,5 +330,19 @@
     "showOnProfile": "Vis på profilen: {text}",
     "mobileFacts": "Km {from}-{to} · {length} km · {toFinish} km til mål",
     "full": "{kind} · {name} · {length} km · km {from}-{to} · {toFinish} km til mål"
+  },
+  "tour": {
+    "pickRace": {
+      "title": "Vælg et løb",
+      "body": "Mærket viser, om truppen er klar, eller hvor mange ryttere der mangler. Tryk på løbet for at vælge ryttere, kaptajn og taktik. Er der tomme pladser, har din kaptajn færre til at hjælpe sig."
+    },
+    "assistant": {
+      "title": "Lad assistenten fylde op",
+      "body": "Under Handlinger fylder assistenten de tomme pladser i ét løb eller i mange. Dine egne valg bliver. Intet tæller, før du gemmer."
+    },
+    "ahead": {
+      "title": "Se længere frem",
+      "body": "Sæson viser alle ryttere i alle løb, og Måned er kalenderen. I Holdstrategi vælger du én gang dine kaptajner til hvert terræn, og assistenten bruger dem, hver gang den udtager."
+    }
   }
 }

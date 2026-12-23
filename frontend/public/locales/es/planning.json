@@ -3,7 +3,9 @@
   "subtitle": {
     "season": "Temporada {number}",
     "needSquad": "{count, plural, one {# carrera necesita equipo en los próximos 8 días} other {# carreras necesitan equipo en los próximos 8 días}}",
-    "allReady": "Todas las carreras de los próximos 8 días tienen equipo completo"
+    "allReady": "Todas las carreras de los próximos 8 días tienen equipo completo",
+    "needSquadShort": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",
+    "nextDeadline": "próximo cierre {when}"
   },
   "mode": {
     "label": "Mostrar",
@@ -328,5 +330,19 @@
     "showOnProfile": "Mostrar en el perfil: {text}",
     "mobileFacts": "Km {from}-{to} · {length} km · {toFinish} km hasta la meta",
     "full": "{kind} · {name} · {length} km · km {from}-{to} · {toFinish} km hasta la meta"
+  },
+  "tour": {
+    "pickRace": {
+      "title": "Elige una carrera",
+      "body": "La etiqueta muestra si el equipo está listo o cuántos corredores faltan. Toca la carrera para elegir corredores, jefe de filas y táctica. Con plazas vacías, tu jefe de filas tiene menos ayuda."
+    },
+    "assistant": {
+      "title": "Deja que el asistente complete",
+      "body": "En Acciones, el asistente rellena las plazas vacías de una carrera o de muchas. Tus elecciones se quedan. Nada cuenta hasta que guardas."
+    },
+    "ahead": {
+      "title": "Mira más adelante",
+      "body": "Temporada muestra a todos los corredores en todas las carreras, y Mes es el calendario. En Estrategia del equipo eliges una vez a tus jefes de filas para cada terreno, y el asistente los usa cada vez que elige."
+    }
   }
 }

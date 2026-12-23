@@ -116,7 +116,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, lo
 
   const body = (
     <>
-      <p className="px-2.5 pb-1 pt-1.5 font-data text-2xs uppercase tracking-wide text-cz-3">{t("bulk.scopeLabel")}</p>
+      <p className="px-2.5 pb-1 pt-1.5 font-data text-xs text-cz-3">{t("bulk.scopeLabel")}</p>
       <div role="group" aria-label={t("bulk.scopeLabel")}>
         {BULK_SCOPES.map((s) => {
           const active = s === scope;
@@ -154,7 +154,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, lo
   );
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" data-tour="planning-actions">
       <Button
         variant="secondary"
         size="sm"
@@ -223,7 +223,7 @@ export function CheckedCount({ count, onClear }: { count: number; onClear: () =>
   const { t } = useTranslation("planning");
   return (
     <span className="inline-flex items-center gap-1">
-      <span className="font-data text-2xs uppercase tracking-wide tabular-nums text-cz-3" data-testid="planning-bulk-checked">
+      <span className="font-data text-xs tabular-nums text-cz-3" data-testid="planning-bulk-checked">
         {t("bulk.checkedCount", { count })}
       </span>
       {count > 0 && (
