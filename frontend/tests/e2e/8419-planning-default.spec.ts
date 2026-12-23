@@ -68,11 +68,59 @@ for (const [name, tone, hours, text, cls] of [
 
 test("Formtop bruger almindelige bogstaver, ikke små versaler (TASTE)", async ({ page }) => {
   await setup(page, true);
-  await page.goto("/planning");
+  await page.goto("/planning?show=list");
   await page.getByTestId("planning-race-row").filter({ hasText: "Tour de Preview" }).first().click();
   await page.getByTestId("planning-workbench").getByText("Formtop", { exact: true }).locator("visible=true").first().click();
   const rows = page.getByTestId("planning-peak-row");
   await expect(rows.filter({ hasText: /Formtop \d/ }).first()).toBeVisible();
   const caps = await rows.evaluateAll((els) => els.flatMap((el) => [...el.querySelectorAll("*")]).filter((el) => getComputedStyle(el).textTransform === "uppercase").length);
   expect(caps).toBe(0);
+});
+
+// Ejerens valg 23/12: på telefonen åbner siden på det næste løb, med ét valg øverst.
+test.describe("telefonens ene vælger", () => {
+  test.beforeEach(async ({ page }) => {
+    test.skip(!test.info().project.name.startsWith("mobile"), "kun telefon");
+    await setup(page, true);
+  });
+  const modes = (page: Page) => page.locator('[data-tour="planning-modes"]');
+  const nav = (page: Page) => page.getByTestId("planning-race-nav");
+
+  test("siden åbner på løbet, pilene skifter løb, og valget huskes", async ({ page }) => {
+    await page.goto("/planning/workbench");
+    await expect(nav(page)).toBeVisible();
+    await expect(page.getByTestId("planning-race-row")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const first = await page.getByTestId("planning-sheet-title").innerText();
+    await nav(page).getByRole("button").last().click();
+    await expect(page.getByTestId("planning-sheet-title")).not.toHaveText(first);
+    await expect(page.getByTestId("planning-squad-row").first()).toBeVisible();
+
+    await modes(page).getByRole("button", { name: "Liste" }).click();
+    await expect(page.getByTestId("planning-race-row").first()).toBeVisible();
+    await expect(nav(page)).toHaveCount(0);
+    await page.goto("/planning/workbench");
+    await expect(modes(page).getByRole("button", { name: "Liste" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("planning-race-row").first()).toBeVisible();
+  });
+
+  test("et link til et løb viser løbet, også når en anden visning er husket", async ({ page }) => {
+    await page.goto("/planning/workbench");
+    await modes(page).getByRole("button", { name: "Måned" }).click();
+    await expect(page.getByTestId("planning-workbench-page")).toHaveAttribute("data-mode", "month");
+    await page.goto("/planning/workbench?race=wb-dender");
+    await expect(nav(page)).toContainText("Omloop van de Denderstreek");
+  });
+
+  test("en ugemt trup overlever en tur til Liste og Sæson", async ({ page }) => {
+    await page.goto("/planning/workbench?race=wb-dender");
+    await page.getByRole("button", { name: "Ryd udtagelse" }).click();
+    await expect(page.getByTestId("planning-unsaved-marker")).toBeVisible();
+    await modes(page).getByRole("button", { name: "Liste" }).click();
+    await modes(page).getByRole("button", { name: "Sæson" }).click();
+    await expect(page.getByTestId("planning-workbench-page")).toHaveAttribute("data-mode", "season");
+    await modes(page).getByRole("button", { name: "Løb" }).click();
+    await expect(page.getByTestId("planning-unsaved-marker")).toBeVisible();
+    await expect(nav(page)).toContainText("Omloop van de Denderstreek");
+  });
 });

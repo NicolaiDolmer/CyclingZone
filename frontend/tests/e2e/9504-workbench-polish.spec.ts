@@ -31,9 +31,12 @@ async function setup(page: Page, flags: Record<string, boolean>, flagDelay = 0) 
   await login(page);
 }
 
-async function openRace(page: Page) {
+/** På telefonen står løbslisten og Handlinger i visningen Liste (#8419); på computeren er begge altid i Uge. */
+const LIST = "/planning/workbench?show=list";
+
+async function openRace(page: Page, path = LIST) {
   await setup(page, { planning_workbench: true, tanstack_table_9074: true });
-  await page.goto("/planning/workbench");
+  await page.goto(path);
   await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
   const bench = page.getByTestId("planning-workbench");
   // Løbets egen overskrift: det forrige løb nævner også navnet ("Deler løbsdage med").
@@ -72,8 +75,7 @@ test.beforeEach(async ({ page }) => {
 
 test("ugeoversigten viser løbsdagen som resten af spillet og i ental (#9504)", async ({ page }) => {
   await setup(page, { planning_workbench: true });
-  await page.goto("/planning/workbench");
-  await expect(page.getByTestId("planning-race-row").first()).toBeVisible();
+  await page.goto("/planning/workbench?show=week");
   const labels = page.locator('span[title^="Løbsdag"]');
   await shot(page, "uge", [labels]);
   await expect(page.locator(`span[title="Løbsdag ${TODAY_SHOWN}"]`)).toBeVisible();
@@ -215,7 +217,7 @@ test("ugemte ændringer: alle veje væk fra siden spørger først: Holdstrategi,
   await setup(page, { planning_workbench: true });
   await page.goto("/dashboard");
   await page.evaluate(() => {
-    history.pushState({ idx: ((history.state as { idx?: number } | null)?.idx ?? 0) + 1 }, "", "/planning/workbench");
+    history.pushState({ idx: ((history.state as { idx?: number } | null)?.idx ?? 0) + 1 }, "", "/planning/workbench?show=list");
     dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
   });
   await page.getByTestId("planning-bulk-menu").click();
@@ -254,7 +256,7 @@ test("en husket kladde gælder som ugemt, også mens løbet hentes igen (#9504)"
 
 test("en kladde fra Handlinger: linket væk spørger også først (#9504)", async ({ page }) => {
   await setup(page, { planning_workbench: true });
-  await page.goto("/planning/workbench");
+  await page.goto(LIST);
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
@@ -277,7 +279,7 @@ test("ugemte ændringer: Log ud spørger, før der logges ud; nej bliver logget 
   await expect(page.getByTestId("planning-unsaved-marker")).toBeVisible();
   // På telefonen dækker arket menuen: kladden fra Handlinger er ugemt uden et åbent ark.
   if (mobile()) {
-    await page.goto("/planning/workbench");
+    await page.goto(LIST);
     await page.getByTestId("planning-bulk-menu").click();
     await page.getByTestId("planning-bulk-scope-season").click();
     await page.getByTestId("planning-bulk-clear").click();
@@ -489,7 +491,7 @@ for (const failure of ["500", "afbrudt"]) {
       ? route.fulfill({ status: 500, headers: corsHeaders(route.request()), contentType: "application/json", body: "{}" })
       : route.abort("connectionreset"));
     await setup(page, { planning_workbench: true });
-    await page.goto("/planning/workbench");
+    await page.goto(LIST);
     await page.getByTestId("planning-bulk-menu").click();
     await page.getByTestId("planning-bulk-scope-season").click();
     await page.getByTestId("planning-bulk-clear").click();
@@ -516,7 +518,7 @@ test("kender appen ikke svaret endnu, vises den gamle side straks, ikke langsomm
 
 test("en taktik-kladde overlever et skift fra computer til telefon (#9504)", async ({ page }) => {
   test.skip(mobile(), "skiftet starter paa computeren");
-  const bench = await openRace(page);
+  const bench = await openRace(page, "/planning/workbench");
   await page.getByTestId("planning-race-row").filter({ hasText: "Omloop van de Denderstreek" }).click();
   await expect(bench).toContainText("Omloop van de Denderstreek");
   await bench.getByText("Taktik", { exact: true }).click();
@@ -551,7 +553,7 @@ test("Log ud: overlever sessionen, ser spilleren en fejl, og næste Log ud spør
     });
   });
   await setup(page, { planning_workbench: true });
-  await page.goto("/planning/workbench");
+  await page.goto(LIST);
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();

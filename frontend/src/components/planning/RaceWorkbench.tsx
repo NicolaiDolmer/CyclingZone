@@ -168,6 +168,8 @@ interface RaceWorkbenchProps {
   raceStart?: string | null;
   /** Mobil-arket: hovedet staar i arket selv, saa fladen viser ikke sit eget navn igen. */
   inSheet?: boolean;
+  /** Kompakt, men direkte paa siden (telefonens visning Loeb): fanerne ruller med, og gem-linjen staar over bundmenuen. */
+  onPage?: boolean;
 }
 
 interface SaveError {
@@ -211,6 +213,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     today = "",
     raceStart = null,
     inSheet = false,
+    onPage = false,
     boardDay = null,
   },
   ref,
@@ -769,7 +772,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // mobil-arket fast oeverst (punkt 2). Ingen forklaringstekst ved fanerne (punkt 9): kun Match-vaelgeren.
   const viewSwitch = onView ? (
     <div
-      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${inSheet ? "sticky -top-2 z-sticky border-b border-cz-border bg-cz-card px-3 py-2" : ""}`}
+      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${inSheet ? `${onPage ? "" : "sticky -top-2 z-sticky "}border-b border-cz-border bg-cz-card px-3 py-2` : ""}`}
       data-testid="planning-view-switch"
     >
       <Segmented
@@ -1075,7 +1078,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
       {body}
       {inSheet && primaryButton && (
-        <div className="sticky bottom-0 z-sticky border-t border-cz-border bg-cz-card px-3 py-2" data-testid="planning-sheet-save">
+        <div className={`sticky z-sticky ${onPage ? "bottom-[var(--cz-mobile-nav-offset,0px)]" : "bottom-0"} border-t border-cz-border bg-cz-card px-3 py-2`} data-testid="planning-sheet-save">
           {primaryButton}
         </div>
       )}

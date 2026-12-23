@@ -9,6 +9,8 @@
   },
   "mode": {
     "label": "Toon",
+    "race": "Koers",
+    "list": "Lijst",
     "week": "Week",
     "season": "Seizoen",
     "month": "Maand"

@@ -9,6 +9,8 @@
   },
   "mode": {
     "label": "Afficher",
+    "race": "Course",
+    "list": "Liste",
     "week": "Semaine",
     "season": "Saison",
     "month": "Mois"

@@ -9,6 +9,8 @@
   },
   "mode": {
     "label": "Mostrar",
+    "race": "Carrera",
+    "list": "Lista",
     "week": "Semana",
     "season": "Temporada",
     "month": "Mes"

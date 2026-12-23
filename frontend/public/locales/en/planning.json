@@ -9,6 +9,8 @@
   },
   "mode": {
     "label": "Show",
+    "race": "Race",
+    "list": "List",
     "week": "Week",
     "season": "Season",
     "month": "Month"

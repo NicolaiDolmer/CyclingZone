@@ -9,6 +9,8 @@
   },
   "mode": {
     "label": "Vis",
+    "race": "Løb",
+    "list": "Liste",
     "week": "Uge",
     "season": "Sæson",
     "month": "Måned"

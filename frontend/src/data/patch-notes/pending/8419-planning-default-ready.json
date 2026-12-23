@@ -18,6 +18,24 @@
         8339,
         8419
       ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Your next race first on your phone",
+        "body": "On a phone, the new planning page opens on your next race. Use the arrows to move between races, or pick List, Week, Season or Month at the top. The page remembers your last choice."
+      },
+      "da": {
+        "title": "Dit næste løb først på telefonen",
+        "body": "På telefonen åbner den nye planlægningsside på dit næste løb. Brug pilene til at skifte løb, eller vælg Liste, Uge, Sæson eller Måned øverst. Siden husker dit sidste valg."
+      },
+      "refs": [
+        8419
+      ]
     }
   ]
 }

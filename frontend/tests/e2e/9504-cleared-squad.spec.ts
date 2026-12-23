@@ -18,7 +18,7 @@ type Body = { rider_ids?: string[]; cleared?: boolean; changes?: Array<{ raceId:
  * `answers`: prøvens egne svar, sat op FØR siden åbnes. Åbn aldrig siden og genindlæs den straks for at få dem med:
  * WebKit husker de afbrudte filer som fejlede, og appens chunk-reparation genindlæser så siden midt i prøven.
  */
-async function openPage(page: Page, { path = "/planning/workbench", cleared = [] as string[], unknown = false, answers = async () => {} } = {}): Promise<Body[]> {
+async function openPage(page: Page, { path = "/planning/workbench?show=list", cleared = [] as string[], unknown = false, answers = async () => {} } = {}): Promise<Body[]> {
   const saves: Body[] = [];
   const marks = new Set(cleared);
   const raceOf = (route: Route) => new URL(route.request().url()).pathname.split("/").at(-2)!;
