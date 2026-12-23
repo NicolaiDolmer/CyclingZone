@@ -41,6 +41,8 @@ import {
 } from "./starterSquadAllocator.js";
 import { generateFictionalRiders } from "./fictionalRiderGenerator.js";
 import { seasonReferenceYear } from "./riderSeasonAge.js";
+import { oldestAgeSafeFromRetirement } from "./riderProgression.js";
+import { resolveContractSeasonNumber } from "./contractSeed.js";
 import { deriveForRiderIds, deriveNewRiderRows } from "./backfillCores.js";
 import { loadValuationModel, loadProductionValueModel } from "./riderValuationModelSelect.js";
 import { readPrimaryTypeMode } from "./primaryTypeModeFlag.js";
@@ -143,7 +145,7 @@ export async function withPoolRetiredColumn(run) {
 // Indsæt ÉT AI-hold i en pulje (deterministisk navn + seed), allokér dets 8-rytter-
 // trup. allocateSquadForTeam er injicérbar (test bruger en DB-fri fake; prod bruger
 // defaultAllocateSquadForTeam = den svage pulje-mekanik + derive-kæden).
-async function createAiTeam(supabase, { pool, ordinal, baseSeed, usedNames, allocateSquadForTeam }) {
+async function createAiTeam(supabase, { pool, ordinal, baseSeed, usedNames, allocateSquadForTeam, openingSeasonNumber }) {
   const name = makeAiTeamName({ baseSeed, poolId: pool.id, ordinal, usedNames });
   const { data, error } = await supabase
     .from("teams")
@@ -158,7 +160,7 @@ async function createAiTeam(supabase, { pool, ordinal, baseSeed, usedNames, allo
   if (error) throw new Error(`AI-team insert (pulje ${pool.id}): ${error.message}`);
   const teamId = (data && data[0] && data[0].id) || null;
   if (!teamId) throw new Error(`AI-team insert returnerede intet id (pulje ${pool.id})`);
-  await allocateSquadForTeam(supabase, teamId, { pool, baseSeed, ordinal });
+  await allocateSquadForTeam(supabase, teamId, { pool, baseSeed, ordinal, openingSeasonNumber });
   return teamId;
 }
 
@@ -508,10 +510,11 @@ export async function clearAllAiTeams(supabase) {
  * @param {object}   args
  * @param {object}   args.supabase  Supabase-klient (service-role i prod-stien).
  * @param {number}  [args.seed]     Basis-seed (default LAUNCH_POPULATION.seed).
+ * @param {number|null} [args.openingSeasonNumber]  se defaultAllocateSquadForTeam (#9808).
  * @param {object}  [args.deps]     { allocateSquadForTeam } — injicérbar for test.
  * @returns {Promise<{created:number, removed:number, pools:object[]}>}
  */
-export async function generateAndAllocateAiTeams({ supabase, seed = LAUNCH_POPULATION.seed, deps = {}, now = new Date() } = {}) {
+export async function generateAndAllocateAiTeams({ supabase, seed = LAUNCH_POPULATION.seed, openingSeasonNumber = null, deps = {}, now = new Date() } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   const allocateSquadForTeam = deps.allocateSquadForTeam || defaultAllocateSquadForTeam;
   const baseSeed = (Number(seed) >>> 0);
@@ -553,6 +556,7 @@ export async function generateAndAllocateAiTeams({ supabase, seed = LAUNCH_POPUL
           baseSeed,
           usedNames,
           allocateSquadForTeam,
+          openingSeasonNumber,
         });
         created++;
       }
@@ -586,8 +590,9 @@ export async function generateAndAllocateAiTeams({ supabase, seed = LAUNCH_POPUL
 // `generate` er kun en test-søm (#5327); produktionen bruger altid den ægte generator.
 function generateAiSquadPayload({
   pool, ordinal, baseSeed, teamId, referenceYear, existingFoldedNames,
-  valuationModel, primaryTypeMode, generate,
+  valuationModel, primaryTypeMode, generate: generateRiders, maxAge,
 }) {
+  const generate = maxAge == null ? generateRiders : (/** @type {any} */ opts) => generateRiders({ ...opts, maxAge });
   const tierFractions = aiTierFractionsForTier(pool.tier);
   let poolPayload;
   if (tierFractions) {
@@ -617,10 +622,15 @@ function generateAiSquadPayload({
   return poolPayload;
 }
 
+// #9808: alder, evner, type, værdi og loft regnes alle af SAMME sæson. `openingSeasonNumber` er den
+// sæson, et sæsonskifte er ved at åbne; dér ældes truppen straks efter, så ingen laves så gammel, at
+// han kan gå på pension, før han har kørt. Uden den bruges den sæson, der er i gang.
 async function defaultAllocateSquadForTeam(supabase, teamId, {
-  pool, baseSeed, ordinal, generate = generateFictionalRiders,
+  pool, baseSeed, ordinal, openingSeasonNumber = null, generate = generateFictionalRiders,
 }) {
-  const referenceYear = LAUNCH_POPULATION.referenceYear;
+  const seasonNumber = openingSeasonNumber ?? await resolveContractSeasonNumber(supabase);
+  const referenceYear = seasonReferenceYear(seasonNumber);
+  const maxAge = openingSeasonNumber == null ? null : oldestAgeSafeFromRetirement();
   const existingFoldedNames = await fetchExistingFoldedNamesForAi(supabase);
 
   // #5443: modellen læses ÉN gang for HELE denne allokering og sendes til
@@ -636,7 +646,7 @@ async function defaultAllocateSquadForTeam(supabase, teamId, {
 
   const poolPayload = generateAiSquadPayload({
     pool, ordinal, baseSeed, teamId, referenceYear, existingFoldedNames,
-    valuationModel, primaryTypeMode, generate,
+    valuationModel, primaryTypeMode, generate, maxAge,
   });
 
   const insertedIds = [];
@@ -648,7 +658,7 @@ async function defaultAllocateSquadForTeam(supabase, teamId, {
   }
   // Data-hale-garanti. #5443: SAMME model som cap-gaten ovenfor brugte.
   await deriveForRiderIds(supabase, insertedIds, {
-    dryRun: false, valuationModel, productionValuationModel,
+    dryRun: false, valuationModel, productionValuationModel, seasonNumber,
   });
   return insertedIds;
 }
@@ -672,10 +682,11 @@ async function defaultAllocateSquadForTeam(supabase, teamId, {
  * @param {object}  args.supabase  Supabase-klient (service-role i prod-stien).
  * @param {string|number} args.poolId  league_divisions.id for puljen der skal reconciles.
  * @param {number} [args.seed]      Basis-seed (default LAUNCH_POPULATION.seed) — kun brugt ved top-up.
+ * @param {number|null} [args.openingSeasonNumber]  se defaultAllocateSquadForTeam (#9808).
  * @param {object} [args.deps]      { allocateSquadForTeam } — injicérbar for test.
  * @returns {Promise<{created:number, removed:number, poolId:(string|number), tier:(number|null), realManagers:number, targetAi:number, aiBefore:number, delta:number}>}
  */
-export async function reconcileAiTeamsForPool({ supabase, poolId, seed = LAUNCH_POPULATION.seed, deps = {}, now = new Date() } = {}) {
+export async function reconcileAiTeamsForPool({ supabase, poolId, seed = LAUNCH_POPULATION.seed, openingSeasonNumber = null, deps = {}, now = new Date() } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (poolId == null) throw new Error("poolId required");
   const allocateSquadForTeam = deps.allocateSquadForTeam || defaultAllocateSquadForTeam;
@@ -724,6 +735,7 @@ export async function reconcileAiTeamsForPool({ supabase, poolId, seed = LAUNCH_
         baseSeed,
         usedNames,
         allocateSquadForTeam,
+        openingSeasonNumber,
       });
       created++;
     }
