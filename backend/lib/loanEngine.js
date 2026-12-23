@@ -9,6 +9,7 @@
 import { computeWorstCaseCommitment } from "./auctionRules.ts";
 import { notifyTeamOwner as notifyTeamOwnerShared } from "./notificationService.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
+import { isMissingColumnError } from "./missingColumnError.js";
 import {
   FINANCE_ACTOR_TYPE,
   FINANCE_REASON,
@@ -816,7 +817,7 @@ export async function repayLoansFromForcedSale(teamId, creditAmount, supabaseCli
 // (loans.accrued_interest, database/2026-07-10-loans-accrued-interest.sql) —
 // UI viser tallet direkte i stedet for at læne sig på en ledger-linje.
 //
-// #535: Returnerer { charged: [{ loan_id, interest, skipped }] } så
+// #535: Returnerer { charged: [{ loan_id, interest, skipped }], seasonInterest } så
 // payroll-summary kan aggregere counts + totaler. Charged-array er backward
 // compatible — callers der ignorerer return-værdien påvirkes ikke.
 export async function processLoanInterest(teamId, seasonId, supabaseClient = null) {
@@ -845,7 +846,7 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
     // last_interest_season_id enten er NULL eller afviger fra denne sæson
     // opdateres — en 2. cron-kørsel for samme sæson rammer 0 rows og skipper
     // stille i stedet for at dobbelt-charge.
-    const { data: updatedRows, error: updateError } = await client
+    const charge = (/** @type {Record<string, unknown>} */ extra) => client
       .from("loans")
       .update({
         amount_remaining: newRemaining,
@@ -853,10 +854,16 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
         last_interest_season_id: seasonId,
         seasons_remaining: newSeasonsRemaining,
         updated_at: new Date().toISOString(),
+        ...extra,
       })
       .eq("id", loan.id)
       .or(`last_interest_season_id.is.null,last_interest_season_id.neq.${seasonId}`)
       .select("id");
+    let { data: updatedRows, error: updateError } = await charge({ last_interest_amount: interest });
+    // #9566 · Kolonnen lægges på efter merge: indtil da lægges renten på som før.
+    if (isMissingColumnError(updateError, "last_interest_amount")) {
+      ({ data: updatedRows, error: updateError } = await charge({}));
+    }
     if (updateError) throw updateError;
 
     if (!updatedRows || updatedRows.length === 0) {
@@ -870,7 +877,17 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
     charged.push({ loan_id: loan.id, interest, skipped: false });
   }
 
-  return { charged };
+  // #9566 · Sæsonens rente er den samme, uanset hvor mange gange sæsonstarten køres.
+  // En genkørsel læser det beløb, der blev lagt på, også på lån, der er betalt ud siden.
+  let seasonInterest = charged.reduce((sum, { interest }) => sum + interest, 0);
+  if (charged.some(({ skipped }) => skipped)) {
+    const { data: seasonLoans, error: seasonLoansError } = await client
+      .from("loans").select("*").eq("team_id", teamId).eq("last_interest_season_id", seasonId);
+    if (seasonLoansError) throw seasonLoansError;
+    seasonInterest = (seasonLoans || []).reduce((sum, loan) => sum + (Number(loan.last_interest_amount) || 0), 0);
+  }
+
+  return { charged, seasonInterest };
 }
 
 // ── Intern helper ─────────────────────────────────────────────────────────────
