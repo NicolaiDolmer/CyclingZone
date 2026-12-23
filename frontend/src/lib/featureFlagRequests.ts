@@ -60,7 +60,9 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
       if (result === null && cache.get(authorization) === request) cache.delete(authorization);
       // A role or account switch can leave a request for the old viewer in flight.
       const current = cache === entries && entriesGeneration === generation ? result : null;
-      if (current !== null) settled = { authorization, value: current, generation };
+      // Kun et svar til den spiller, der laeste sidst: et svar uden login eller fra et tidligere login maa hverken
+      // styre hans side eller goere hans eget svar ukendt. Layout laeser ogsaa uden login, og det svar kommer tit sidst.
+      if (current !== null && authorization && authorization === previousAuthorization) settled = { authorization, value: current, generation };
       return current;
     });
     cache.set(authorization, request);
@@ -71,8 +73,7 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
    * null = ukendt (kalderen opfoerer sig som foer svaret kom).
    */
   const peek = (): T | null => {
-    // Kun et logget ind svar: et anonymt svar fra foer login maa aldrig styre en spillers side.
-    if (!settled || !settled.authorization || settled.generation !== generation || settled.authorization !== previousAuthorization) return null;
+    if (!settled || settled.generation !== generation || settled.authorization !== previousAuthorization) return null;
     const age = now() - (startedAt.get(settled.authorization) ?? -Infinity);
     return age < SESSION_READ_TTL_MS ? settled.value : null;
   };
