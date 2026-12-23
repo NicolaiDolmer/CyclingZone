@@ -4,6 +4,8 @@ param(
   [int]$MaxTranscriptBytes = 900000,
   [int]$HarnessTokensEstimate = 5700,
   [switch]$FailOnWarning,
+  # Pre-push: maal ikke hukommelsens vaekst. Den maales ved close-out, og maalepunktet flyttes derfra.
+  [switch]$SkipMemoryGrowth,
   [string]$BaselineOut = ""
 )
 
@@ -180,9 +182,18 @@ if ($memoryCandidates.Count -gt 0) {
 
   # Vaekst og dubletter (#380/#8331). Afloeser den ugentlige opgave: koeres her ved close-out,
   # kun lokalt, og melder kun ved over 10 % vaekst paa en uge eller ved dubletter.
+  # CZ_MEMORY_DIR: samme mappe som linjerne ovenfor, ogsaa naar kun OneDrive-kopien findes.
   $memAudit = $null
-  try { $memAudit = & node (Join-Path $PSScriptRoot "audit-memory-dir.mjs") --growth | ConvertFrom-Json } catch { $memAudit = $null }
-  if (-not $memAudit) {
+  if (-not $SkipMemoryGrowth) {
+    $previousMemoryDir = $env:CZ_MEMORY_DIR
+    try {
+      if (-not $previousMemoryDir) { $env:CZ_MEMORY_DIR = $memoryDir }
+      $memAudit = & node (Join-Path $PSScriptRoot "audit-memory-dir.mjs") --growth | ConvertFrom-Json
+    } catch { $memAudit = $null } finally { $env:CZ_MEMORY_DIR = $previousMemoryDir }
+  }
+  if ($SkipMemoryGrowth) {
+    Add-Result $results "memory-dir-growth" "INFO" "springes over her, maales ved close-out"
+  } elseif (-not $memAudit) {
     Add-Result $results "memory-dir-growth" "WARN" "audit-memory-dir.mjs --growth gav intet svar"
   } else {
     if ($null -eq $memAudit.growthPct) {

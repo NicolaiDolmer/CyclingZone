@@ -21,6 +21,10 @@ Hver `*.json`-fil her beskriver én scheduled task der bør findes på **alle** 
 
 `~/.claude/scheduled-tasks/` er user-scoped (per-PC) og scheduler-staten (cron-firing) lever inde i MCP-serverens egen state. At kopiere en SKILL.md-fil registrerer **ikke** cron-jobbet — vi skal kalde `create_scheduled_task` for at MCP'en ved den skal fyre. Derfor det indirekte mønster: canonical config i repo + hook der beder Claude registrere.
 
+## Arkiverede opgaver
+
+[`arkiv/`](arkiv/) læses ikke af hook'en. Arkivering afregistrerer ikke en opgave, der allerede er oprettet på en PC. Findes den der, så slet den i appens liste over planlagte opgaver; ellers bliver den ved med at køre (den ene slettede gamle samtaler).
+
 ## Tilføj ny task
 
 1. Skriv `scripts/scheduled-tasks/<taskId>.json` (følg schema over).
