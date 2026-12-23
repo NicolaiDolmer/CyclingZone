@@ -139,6 +139,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "season_transition_reminder_enabled", // #7250 Hjaelp: paamindelsen foer saesonskiftet (binaert, off)
   "training_midnight_settlement", // #9435 afledt: afregning kl. 24 (off; ?midnight=1 viser kl. 24-teksterne)
   "training_race_slot_guard_9248", // #9248 Hjaelp: Traen nu i loebsdagsraekkefoelge (binaert, off)
+  "auctions_cross_season_8875", // #8875 Hjaelp, Regler og Finanser (binaert, off; ?crossSeason=1 viser de nye tekster)
 ];
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
@@ -153,7 +154,7 @@ export const TRAINING_PROD_ON_KEYS = [
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854", "training_race_slot_guard_9248"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854", "training_race_slot_guard_9248", "auctions_cross_season_8875"];
 
 // #5319: træningskatalog v3 er ON på preview (som i prod siden 11/2026); ?catalogV3=off
 // viser vælgerne uden de nye sessioner. Huskes i localStorage
@@ -292,6 +293,18 @@ export function previewMidnightSettlementEnabled() {
 
 // #9074: rytterdatabasen og Trup paa den faelles TanStack-tabel. OFF paa preview (som i prod);
 // ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
+// #8875: hjaelp, regler og rundvisning som i prod (off); ?crossSeason=1 viser de nye tekster (huskes), ?crossSeason=0 slukker.
+function previewCrossSeasonEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("crossSeason");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_cross_season_8875", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_cross_season_8875", "0");
+    return localStorage.getItem("cz_mock_cross_season_8875") === "1";
+  } catch {
+    return false;
+  }
+}
+
 // #6915: tastaturgenvejene er off som i prod; ?shortcuts=1 taender dem paa preview (huskes).
 export function previewShortcutsEnabled() {
   try {
@@ -391,6 +404,7 @@ function playerFlags() {
     if (key === "season_change_page_9785") return [key, previewSeasonChangeMode() !== null];
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
+    if (key === "auctions_cross_season_8875") return [key, previewCrossSeasonEnabled()];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
     // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.
     if (key === "development_xp_model") return [key, previewXpLinesActive()];

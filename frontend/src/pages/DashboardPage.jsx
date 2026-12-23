@@ -39,9 +39,11 @@ import { useRealtimeRefetch } from "../hooks/useRealtimeRefetch";
 import { useActionSummary } from "../hooks/useActionSummary";
 import NextActionsCard from "../components/NextActionsCard";
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"; // #9447
+import { useAuctionSeasonChange } from "../data/auctionSeasonChange.ts";
 import { useMarketBalance } from "../data/marketBalance.ts"; // #9447 (ejer 17/12 aften): saldolinjen på telefon
 import { LockedSalesAmount, useLockedSalesStatus } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
 import {
+  ridersExpiringAtTransition,
   readContractExpiryDismissed, writeContractExpiryDismissed, shouldShowContractExpiryNotice,
 } from "../lib/contractExpiryNotice"; // #4387
 // Forum-synlighed (#3199, variant B): kompakt to-rækkers "From the forum"-
@@ -69,7 +71,6 @@ import { useLockWarnings7866 } from "../hooks/useLockWarnings7866.ts"; // #7866
 import RiderLink from "../components/RiderLink";
 import RaceLink from "../components/RaceLink";
 import { recentResultStage } from "../lib/recentResultLink.js";
-import { isContractExpiringAtTransition } from "../lib/riderAge";
 import { Flag } from "../components/Flag";
 import useDashboardLayout from "../lib/useDashboardLayout";
 import {
@@ -227,6 +228,7 @@ export default function DashboardPage() {
   } = dashboard;
   const seasonInfo = dashboard.season;
   const core = dashboard.core;
+  const auctionsPaused = useAuctionSeasonChange()?.paused; // #8875
   const marketBalance = useMarketBalance(); // #9447: samme tal som menuen
   // Kontrol af 9864365f, punkt 2: de låste salg hentes med det samme (samme delte
   // hentning som menuen), så saldolinjen kan vises på én gang.
@@ -551,9 +553,7 @@ export default function DashboardPage() {
   // #9447: fristen er en række i "Næste træk" (PAGE_TEMPLATES "No banners", ejer 12/11).
   // Ejer 17/12 aften: rækken kan lukkes for sæsonen igen med "Forstået, lad dem udløbe",
   // som boksen på main (#4387). Kommer en ny rytter ind i vinduet, står den igen.
-  const expiringRiders = riders.filter(
-    (r) => isContractExpiringAtTransition(r.contract_end_season, seasonInfo?.number)
-  );
+  const expiringRiders = ridersExpiringAtTransition(core?.roster ?? EMPTY_LIST, seasonInfo?.number); // #9785: alle trupper
   const expiringContractCount = expiringRiders.length;
   const showContractExpiryNotice = shouldShowContractExpiryNotice(
     expiringRiders.map((r) => r.id),
@@ -1174,12 +1174,12 @@ export default function DashboardPage() {
                   const diff = new Date(a.calculated_end) - new Date();
                   const h = Math.floor(diff / 3600000);
                   const m = Math.floor((diff % 3600000) / 60000);
-                  const timeLeft = diff < 0
+                  const timeLeft = auctionsPaused ? t("dashboard:cards.auctions.paused") : diff < 0
                     ? t("dashboard:cards.auctions.expired")
                     : h > 0
                       ? t("dashboard:cards.auctions.timeLeftHm", { h, m })
                       : t("dashboard:cards.auctions.timeLeftM", { m });
-                  const urgent = diff > 0 && diff < 600000;
+                  const urgent = !auctionsPaused && diff > 0 && diff < 600000;
                   return (
                     <div key={a.id} onClick={() => navigate("/auctions")}
                       className="flex items-center justify-between py-2 border-b border-cz-border last:border-0 cursor-pointer hover:bg-cz-subtle rounded px-1 -mx-1 transition-all">

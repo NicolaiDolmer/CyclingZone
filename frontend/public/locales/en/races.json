@@ -564,13 +564,13 @@
       "title": "What changes at season changeover",
       "items": {
         "age": "Riders age +1",
-        "form": "Form decays toward 50 (about 25% carries over)",
-        "fatigue": "Fatigue resets to 0",
-        "injuries": "Injuries are not reset",
-        "peaks": "Peak plans stay unchanged",
-        "wages": "Wages and rider values update Sunday"
+        "form": "Form moves towards 50 (about 25% carries over)",
+        "fatigue": "Everyone starts with a little fatigue",
+        "injuries": "Injuries are cleared",
+        "peaks": "You can set peaks for the new season once it opens",
+        "wages": "Wages are paid at the changeover. Rider values update Sunday"
       },
-      "firstRaceDay": "Racing starts the day after the changeover, at least 24 hours after the old season's last race.",
+      "firstRaceDay": "Check the calendar for the first race.",
       "readMore": "Full details in Help"
     },
     "errorTitle": "Season calendar could not be loaded"
@@ -1003,10 +1003,11 @@
   },
   "selection": {
     "title": "Team selection",
-    "subtitle": "Pick up to {max} riders for this race. You can save a partial team, and your assistant fields the rest when the race runs. No penalty.",
+    "subtitle": "Pick up to {max} riders for this race. You can save a partial team, and your assistant fills up to {min} riders when the race runs. No penalty.",
     "count": "{count}/{max} selected",
     "partialHint": "{open, plural, one {1 spot open. Your assistant fills it when the race runs.} other {# spots open. Your assistant fills them when the race runs.}}",
-    "partialHintShort": "{open, plural, one {1 spot open} other {# spots open}}, {free, plural, one {1 rider free} other {# riders free}} for this race. Your assistant fills what it can.",
+    "partialHintToMin": "{open, plural, one {1 spot open} other {# spots open}}. Your assistant fills up to {min} riders when the race runs.",
+    "partialHintStarts": "{open, plural, one {1 spot open} other {# spots open}}. Your team starts with {starters} unless you fill {open, plural, one {it} other {them}} yourself.",
     "assistantFillsEmpty": "No riders selected. Your assistant picks the squad when the race runs.",
     "clearedOutcome": "{count, plural, one {Your team will not start the race, and your assistant will not fill it.} other {Your team will not start # races, and your assistant will not fill them.}}",
     "clearHint": "Clear selection: your team will not start the race, and your assistant will not fill it.",
@@ -2412,9 +2413,6 @@
   "selectionReminder": {
     "title": "Squad selection missing",
     "titleUrgent": "Your team will not start",
-    "body": "{count, plural, one {# race starts} other {# races start}} without a full squad.",
-    "bodyUrgent": "{count, plural, one {# race is} other {# races are}} below the minimum to start.",
-    "picked": "{picked}/{target} picked",
     "deadlinePassed": "deadline passed",
     "in": {
       "minutes": "in {count} min",

@@ -1,8 +1,8 @@
 #!/bin/bash
 # SessionStart hook. For hver canonical task-konfiguration i
 # scripts/scheduled-tasks/*.json: tjek om SKILL.md findes under
-# ~/.claude/scheduled-tasks/<taskId>/. Hvis nogen mangler, emit en
-# systemMessage til Claude med præcise MCP-instruktioner til at registrere
+# ~/.claude/scheduled-tasks/<taskId>/. Hvis nogen mangler, giv
+# Claude (ikke ejeren) en besked med præcise MCP-instruktioner til at registrere
 # dem via `mcp__scheduled-tasks__create_scheduled_task`.
 #
 # Idempotent: gør intet hvis alle tasks allerede er registreret.
@@ -50,5 +50,7 @@ done
 
 MSG="${MSG}\\nEfter registrering kører hook'en stille på alle fremtidige sessioner — denne besked vises kun indtil tasksene er live."
 
-printf '{"systemMessage": "%s"}\n' "$MSG"
+# shellcheck source=lib/tell-agent.sh
+. "$(dirname "$0")/lib/tell-agent.sh"
+printf '%b\n\n%s' "$MSG" "$AGENT_HANDLES" | tell_agent SessionStart
 exit 0

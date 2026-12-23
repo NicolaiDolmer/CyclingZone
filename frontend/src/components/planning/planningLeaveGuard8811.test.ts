@@ -93,7 +93,7 @@ test("ledninger: siden spoerger foer vaelgeren, 'Tilbage til ugen' og et loeb fr
   assert.match(page, /const openRaceFromSeason = \(id: string\) => \{\s*if \(!confirmLeave\(null\)\) return;/);
   assert.match(page, /window\.confirm\(tr\(key\)\)/);
   // Fladerne melder deres kladde op.
-  assert.match(page, /<SeasonMatrixView onOpenRace=\{openRaceFromSeason\} onDirtyChange=\{setSeasonDirty\} needSquadCount=\{upcomingNeed\} \/>/);
+  assert.match(page, /<SeasonMatrixView onOpenRace=\{openRaceFromSeason\} onDirtyChange=\{setSeasonDirty\} needSquadCount=\{upcomingNeed\} riderDetails=\{riderDetails\} \/>/);
   assert.match(page, /<RaceHubBoard onDirtyChange=\{setBoardDirty\} rememberClears \/>/);
   // Den gamle Saeson-visning (uden linser) er ikke laengere monteret paa den nye side.
   assert.doesNotMatch(page, /racehub\/SeasonView\.jsx/);
@@ -124,6 +124,6 @@ test("#9504: et trup-gem eller en genlæsning genmonterer aldrig taktik-fanen, m
   assert.match(src, /if \(!hasTacticsDraft\(\)\) setSquadVersion\(\(v\) => v \+ 1\);/);
   const page = read("../../pages/PlanningWorkbenchPage.tsx");
   assert.match(page, /sheet: useSheet && sheetOpen && tacticsDraft,/);
-  assert.match(page, /if \(useSheet !== wantSheet && !tacticsDraft\) setUseSheet\(wantSheet\);/);
+  assert.match(page, /if \(useSheet !== wantSheet && !tacticsDraft && !searchParams\.has\("day"\)\) setUseSheet\(wantSheet\);/);
   assert.match(page, /onTacticsDraftChange=\{setTacticsDraft\}/);
 });
