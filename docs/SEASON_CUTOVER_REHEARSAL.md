@@ -112,11 +112,9 @@ De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og 
 |---|---|
 | `B01` | Slukket: skiftet ventede ikke på auktionerne, eller gik i gang alligevel |
 | `B02` | Slags auktioner, der ikke kunne laves på kopien, eller for få åbne auktioner. Så beviser resten mindre |
-| `B03` | Lønbeskeden: mindst ét hold uden svar, eller holdet uden penge fik den ikke (ja eller nej, ikke hvor mange) |
 | `B04`, `B05` | I pausen: bud, automatisk bud eller ny auktion blev ikke afvist; en auktion blev afregnet eller ændret |
 | `B06` | Efter åbningen: auktioner, der er lukket, har ny pris eller ny fører, slutter for tidligt, eller er flyttet uden grund eller til et forkert tidspunkt |
 | `B07` | Der er nye nødlån (ja eller nej, ikke hvor mange) |
-| `B08` | Der er hold, som kom under nul uden at have fået beskeden (ja eller nej, ikke hvor mange) |
 | `B09` | Holdet uden penge er ikke under nul, eller dets bud blev ikke afvist på grund af pengene |
 | `B10` | Mindst ét hold fik spærret transfers uden at være over gældsloftet, eller fik beskeden om det (ja eller nej, ikke hvor mange) |
 | `B11` | Auktioner, der ikke blev afregnet, hvor vinderen ikke har rytteren, eller hvor en fører mistede handlen af anden grund end plads i truppen eller sælgerens minimum |

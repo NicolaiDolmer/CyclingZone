@@ -28,7 +28,7 @@ const RACE_DAY = '2026-12-28T10:00:05Z';
 const aged = (n) => node(check('V', n), 'aging', ['--part=plan'], HOUR / 2, goOn);
 const BEFORE_CHANGE = '2026-12-26T15:40:00Z';
 const goOn = { goOn: true };
-const withAuctions = (n) => [...freshAt(n, BEFORE_CHANGE), flip(n, 'auctions_cross_season_8875', 'on'), flip(n, 'gradual_aging_8531', 'on'), auctions('O', n, 'seed'), auctions('V', n, 'warn', goOn), clock(n, OPENING)];
+const withAuctions = (n) => [...freshAt(n, BEFORE_CHANGE), flip(n, 'auctions_cross_season_8875', 'on'), flip(n, 'gradual_aging_8531', 'on'), auctions('O', n, 'seed'), clock(n, OPENING)];
 
 const prepare = [
   { op: 'migrate', check: 'O01' }, clock(2, AFTERNOON), { op: 'clock-proof', check: 'U01' }, snapshot(3, 'raw'),

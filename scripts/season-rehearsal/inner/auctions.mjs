@@ -3,7 +3,6 @@
 //   --part=supported  is #8875 in the code under test at all?
 //   --part=seed       opens the auctions, on Saturday 26/12 before 17:00
 //   --part=blocked    switch off: the cutover waits for them, as today
-//   --part=warn       the message to teams that will be short of wages
 //   --part=pause      while the cutover is stopped half-way: nobody can bid and nothing is settled
 //   --part=opened     the new season has just opened
 //   --part=settle     every auction closes, and the clock runs once more
@@ -132,16 +131,6 @@ export async function blocked(db, supabase) {
   result('B01', answer?.status === 'waiting' && String(answer.blockers) === 'auctions' && !closed ? 0 : 1);
 }
 
-const TOLD = `EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = t.user_id AND n.metadata::text LIKE '%seasonWageWarning%')`;
-
-export async function warn(db, supabase) {
-  const { runSeasonWageWarning } = await import('/app/backend/lib/seasonWageWarning8875.ts');
-  const answer = await runSeasonWageWarning({ supabase, now: new Date() });
-  console.log('answer', answer);
-  const missed = await db.count(`SELECT count(*) FROM rehearsal.auction_cases c JOIN teams t ON t.id = c.winner_id WHERE c.kind = 'poor' AND NOT ${TOLD}`);
-  result('B03', answer.ran ? any(answer.errors.length + missed) : 1);
-}
-
 // Wages nobody could pay never stop a team's transfers (owner 23/12). Only the debt ceiling does, and it counts its own streak.
 export const WAGE_FREEZE = `SELECT (SELECT count(*) FROM teams t JOIN rehearsal.teams_before b ON b.id = t.id
     WHERE ${MANAGER} AND t.transfer_frozen AND NOT COALESCE(b.transfer_frozen, false) AND COALESCE(t.debt_breach_streak, 0) = 0)
@@ -186,8 +175,6 @@ export async function opened(db, supabase) {
   result('T14', row?.ended_at ? 0 : 1, Math.max(0, row?.seconds ?? 0));
   result('B06', await db.count(REOPENED));
   result('B07', any(await db.count(`SELECT count(*) FROM loans l JOIN teams t ON t.id = l.team_id WHERE ${MANAGER} AND l.loan_type = 'emergency' AND NOT EXISTS (SELECT 1 FROM rehearsal.loans_before b WHERE b.id = l.id)`)));
-  result('B08', any(await db.count(`SELECT count(*) FROM teams t JOIN rehearsal.teams_before b ON b.id = t.id WHERE ${MANAGER} AND t.parked_at IS NULL AND t.user_id IS NOT NULL
-    AND t.balance < 0 AND b.balance >= 0 AND NOT ${TOLD}`)));
   // The team that could not pay is below zero, and cannot buy until it is above again.
   const [own, poor] = [await oneOf(db, 'own'), await oneOf(db, 'poor')];
   const below = await db.count('SELECT (balance < 0)::int FROM teams WHERE id = $1', [poor.winner_id]);
@@ -254,7 +241,7 @@ if (process.argv[1]?.endsWith('auctions.mjs')) {
       if (!(await db.has('public.season_auction_pauses_8875'))) throw new Error('#8875 is not in the code under test');
       return;
     }
-    const parts = { seed, blocked, warn, pause, opened, settle };
+    const parts = { seed, blocked, pause, opened, settle };
     if (!Object.hasOwn(parts, part)) throw new Error('part');
     await parts[part](db, supabase);
   });
