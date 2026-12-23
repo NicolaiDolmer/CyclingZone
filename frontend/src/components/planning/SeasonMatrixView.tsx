@@ -34,6 +34,9 @@ import PlannerSquadBase from "../planner/PlannerSquad.jsx";
 import PlannerStatusLineBase from "../planner/PlannerStatusLine.jsx";
 import PlannerAssistantCardBase from "../planner/PlannerAssistantCard.jsx";
 import { formatShortDate } from "./planningUi.tsx";
+import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
+import type { RiderDetail } from "../../lib/planningWorkbenchData.ts";
+import RiderNameCellBase from "../rider/RiderNameCell.jsx";
 import {
   SEASON_LENSES,
   buildRouteMatchGrid,
@@ -57,6 +60,7 @@ import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts";
 type AnyComponent = (props: any) => any;
 const SeasonMatrix = SeasonMatrixBase as AnyComponent;
 const SeasonPicker = SeasonPickerBase as AnyComponent;
+const RiderNameCell = RiderNameCellBase as AnyComponent;
 const I18nReadyGate = I18nReadyGateBase as AnyComponent;
 const MasterCanvas = MasterCanvasBase as AnyComponent;
 const MobileLanes = MobileLanesBase as AnyComponent;
@@ -111,14 +115,22 @@ export default function SeasonMatrixView({
   onOpenRace,
   onDirtyChange,
   needSquadCount,
+  riderDetails,
 }: {
   onOpenRace?: (raceId: string) => void;
   /** #8811: matrixens ugemte kladde meldes til siden, saa et skift af visning kan spoerge foerst. */
   onDirtyChange?: (dirty: boolean) => void;
   /** #8848: sidehovedets "X loeb mangler en trup", saa linjen under matrixen siger det samme. */
   needSquadCount?: number;
+  /** Skadesdato pr. rytter, saa en skadet rytters celle siger, hvornaar han er rask igen. */
+  riderDetails?: Map<string, RiderDetail>;
 }) {
   const { t } = useTranslation(["races", "planner", "common"]);
+  const { t: tRider, i18n } = useTranslation("rider");
+  const injuryNote = (riderId: string) => {
+    const fitAgain = injuryFitAgainDate(riderDetails?.get(riderId)?.injuredUntil);
+    return fitAgain ? tRider("condition.fitAgain", { date: formatShortDate(fitAgain, i18n.language, false) }) : null;
+  };
   const [lens, setLens] = useState<SeasonLens>(() => readStoredLens(safeLocalStorage()));
   const [problemsOnly, setProblemsOnly] = useState(false);
   // null = den aktive saeson (backend-default), ellers et eksplicit valg fra saesonvaelgeren.
@@ -165,13 +177,13 @@ export default function SeasonMatrixView({
           value={lens}
           onChange={changeLens}
           options={SEASON_LENSES.map((key) => ({ value: key, label: t(`matrix.lens.${key}`) }))}
-          className="w-full sm:w-auto [&>button]:min-h-8 [&>button]:flex-1 [&>button]:px-1.5 sm:[&>button]:flex-none sm:[&>button]:px-3"
+          className="w-full sm:w-auto [&>button]:min-h-11 sm:[&>button]:min-h-8 [&>button]:flex-1 [&>button]:px-1.5 sm:[&>button]:flex-none sm:[&>button]:px-3"
         />
         <Tooltip label={t(`matrix.lensHelp.${lens}`, { max: planner.maxPerRider ?? 2 })}>
           <button
             type="button"
             aria-label={t("matrix.lensHelpAria")}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-cz text-cz-3 hover:text-cz-1"
+            className="inline-flex h-11 w-11 items-center justify-center sm:h-8 sm:w-8 rounded-cz text-cz-3 hover:text-cz-1"
           >
             <InfoIcon size={14} aria-hidden="true" />
           </button>
@@ -181,7 +193,7 @@ export default function SeasonMatrixView({
             type="button"
             aria-pressed={problemsOnly}
             onClick={() => setProblemsOnly((v) => !v)}
-            className={`inline-flex min-h-8 items-center gap-1 rounded-cz border px-3 text-xs font-medium transition-colors duration-150 ${
+            className={`inline-flex min-h-11 items-center gap-1 rounded-cz border px-3 sm:min-h-8 text-xs font-medium transition-colors duration-150 ${
               problemsOnly ? "bg-cz-danger-bg text-cz-danger border-cz-danger/40" : "border-cz-border bg-cz-card text-cz-2 hover:text-cz-1"
             }`}
           >
@@ -208,6 +220,7 @@ export default function SeasonMatrixView({
           onDirtyChange={setMatrixDirty}
           onData={onData}
           needSquadCount={seasonChoice == null ? needSquadCount : undefined}
+          injuryNote={injuryNote}
         />
       </div>
 
@@ -290,7 +303,7 @@ export function RouteMatchLens({ snapshot, onOpenRace }: { snapshot: MatrixSnaps
           {grid.rows.map(({ rider, cells }) => (
             <tr key={rider.id} className="group">
               <td className="sticky left-0 z-sticky border-b border-r border-cz-border bg-cz-card px-3 py-1.5 text-left group-hover:bg-cz-subtle">
-                <span className="block truncate text-xs font-medium text-cz-1">{rider.name}</span>
+                <RiderNameCell id={rider.id} name={rider.name} className="text-xs font-medium text-cz-1 hover:text-cz-accent-t hover:underline" />
               </td>
               {cells.map((cell, col) => {
                 const race = grid.races[col];
@@ -413,6 +426,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
               value={filter}
               onChange={setFilter}
               options={["mine", "all"].map((f) => ({ value: f, label: t(`filter.${f}`) }))}
+              className="[&>button]:min-h-11 sm:[&>button]:min-h-0"
             />
           )}
           {viewFilter === "all" && divisionOptions.length > 1 && (
@@ -421,7 +435,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
               value={activeDivision ?? ""}
               onChange={(e: any) => setDivisionChoice(e.target.value === "" ? null : Number(e.target.value))}
               aria-label={t("planner:expectedDivision.label")}
-              className="w-48"
+              className="min-h-11 w-48 sm:min-h-0"
             >
               <option value="">{t("planner:expectedDivision.all")}</option>
               {divisionOptions.map((d) => (

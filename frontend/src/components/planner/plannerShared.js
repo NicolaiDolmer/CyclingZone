@@ -50,6 +50,23 @@ export function monthTicks(startOrd, endOrd, monthsLabels) {
   return ticks;
 }
 
+// Fordel datoerne over kurverne paa faste raekker (0 = taettest paa kurverne), saa to aldrig ligger oven i
+// hinanden. Laveste `priority` faar pladsen foerst; en etiket uden plads udelades. `x` er midten.
+export function placeAxisLabels(items, { min, max, rows = 2, gap = 3 }) {
+  /** @type {Array<Array<{ from: number, to: number }>>} */
+  const taken = Array.from({ length: rows }, () => []);
+  const placed = new Map();
+  for (const it of [...items].sort((a, b) => a.priority - b.priority || a.x - b.x)) {
+    const cx = Math.min(Math.max(it.x, min + it.w / 2), max - it.w / 2);
+    const from = cx - it.w / 2, to = cx + it.w / 2;
+    const row = taken.findIndex((r) => r.every((s) => to + gap <= s.from || from >= s.to + gap));
+    if (row < 0) continue;
+    taken[row].push({ from, to });
+    placed.set(it.id, { x: cx, row });
+  }
+  return placed;
+}
+
 // Kort dansk/engelsk dato "12 Jun" fra ordinal (til peak-vindue-labels i skuffen).
 export function formatOrdinalShort(ord, monthsLabels) {
   if (ord == null) return "";
@@ -164,8 +181,19 @@ export function statusMeta(status) {
   }
 }
 
-// Kort visningsnavn "L. Vermeulen" (fornavn-initial + efternavn).
-export function riderShortName(rider) {
-  const fn = rider?.firstname ? `${rider.firstname.slice(0, 1)}.` : "";
-  return `${fn} ${rider?.lastname ?? ""}`.trim();
+// Hele navnet: ingen forkortelser i spillet (#8419).
+export function riderFullName(rider) {
+  return `${rider?.firstname ?? ""} ${rider?.lastname ?? ""}`.trim();
+}
+
+/** Navnet i formplanens venstre kolonne: op til `max` tegn på én linje, ellers delt så jævnt som muligt på to. Aldrig afkortet. */
+export function railNameLines(name, max = 22) {
+  if (name.length <= max) return [name];
+  let cut = -1;
+  let shortest = Infinity;
+  for (let i = name.indexOf(" "); i !== -1; i = name.indexOf(" ", i + 1)) {
+    const longest = Math.max(i, name.length - i - 1);
+    if (longest < shortest) { cut = i; shortest = longest; }
+  }
+  return cut === -1 ? [name] : [name.slice(0, cut), name.slice(cut + 1)];
 }

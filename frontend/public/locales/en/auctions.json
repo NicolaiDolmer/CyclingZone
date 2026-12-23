@@ -72,6 +72,7 @@
     "filterAll": "All",
     "filterBought": "Bought ({count})",
     "filterSold": "Sold ({count})",
+    "totalsError": "Could not load the totals.",
     "emptyWon": "You haven't won any auctions yet",
     "emptySold": "You haven't sold any riders yet",
     "emptyLost": "No lost auctions in your history",
@@ -172,6 +173,13 @@
   },
   "list": {
     "countLine": "Showing {shown} of {total} auctions"
+  },
+  "seasonChange": {
+    "paused": "Season {season} is being prepared. Auctions are paused and continue when it opens. Your bids still count.",
+    "pausedNoSeason": "The new season is being prepared. Auctions are paused and continue when it opens. Your bids still count.",
+    "pausedTimer": "Pause",
+    "retireeBefore": "He retires when the season ends, so his auction must finish before {day} {time}.",
+    "retireeTooLate": "He retires when the season ends. It is too late to auction him."
   },
   "timer": {
     "completed": "Completed",

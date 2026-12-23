@@ -97,8 +97,13 @@ test("kolonnearket følger computerens kolonner og låser rytteren", () => {
 
 test("købt og solgt afgøres af vinderen, aldrig af hvor rytteren står i dag (#9447)", () => {
   assert.doesNotMatch(code, /getAuctionLeaderId|isAuctionSeller|rider\?\.team_id/, "rytterens hold i dag siger intet om historikken");
-  assert.match(code, /function isMyPurchase\(auction, teamId\) \{\s*return Boolean\(teamId\) && auction\?\.current_bidder_id === teamId && auction\?\.seller_team_id !== teamId;/);
-  assert.match(code, /function isMySale\(auction, teamId\) \{\s*return Boolean\(teamId\) && auction\?\.seller_team_id === teamId\s*&& Boolean\(auction\?\.current_bidder_id\) && auction\.current_bidder_id !== teamId;/);
+  // #9690: reglen er fælles med Aktivitet og står kun i lib/auctionOutcome.ts.
+  assert.match(code, /import \{ isMyPurchase, isMySale, isSelfPurchase \} from "\.\.\/lib\/auctionOutcome\.ts";/);
+  assert.doesNotMatch(code, /function (isMyPurchase|isMySale|isSelfPurchase)\(/, "siden har ingen egen kopi af reglen");
+  const outcome = readFileSync(join(here, "..", "lib", "auctionOutcome.ts"), "utf8");
+  assert.doesNotMatch(outcome.replace(/^\s*\/\/.*$/gm, ""), /rider\?\.team_id|getAuctionLeaderId|isAuctionSeller/, "rytterens hold i dag siger intet om historikken");
+  assert.match(outcome, /function isMyPurchase\(auction: Auction, teamId: TeamId\): boolean \{\s*return Boolean\(teamId\) && auction\?\.current_bidder_id === teamId && auction\?\.seller_team_id !== teamId;/);
+  assert.match(outcome, /function isMySale\(auction: Auction, teamId: TeamId\): boolean \{\s*return Boolean\(teamId\) && auction\?\.seller_team_id === teamId\s*&& Boolean\(auction\?\.current_bidder_id\) && auction\?\.current_bidder_id !== teamId;/);
   assert.match(code, /query = query\.eq\("seller_team_id", myTeamId\)\.not\("current_bidder_id", "is", null\);/, "«Solgt» er mine auktioner, som nogen vandt");
 });
 

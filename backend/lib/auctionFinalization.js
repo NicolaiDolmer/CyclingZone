@@ -16,7 +16,7 @@ import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 import { saleEscrowPayment, saleEscrowStatusForDeal, squadRestoreImage } from "./saleEscrowFlow6181.js";
 import { isSaleLockedForDeal } from "./saleEscrowView6181.js";
-import { contractOnAcquirePatch, computeFrozenSalary, cappedContractTerm } from "./contractSeed.js";
+import { computeFrozenSalary, cappedContractTerm } from "./contractSeed.js";
 import { notifyIfContractExpiresThisSeason, buildKeyedNotification, notifyAndClearWatchlistForRiders } from "./notificationService.js";
 import { ACADEMY } from "./academyFlag.js";
 import { resolvePendingGraduationOnSale } from "./academyGraduation.js";
@@ -24,6 +24,8 @@ import { applySeniorSquadFilter, seniorSquadPatch, youthSquadPatch, academyPlace
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
 import { safeReconcileOrphanPausedListings, safeResumePausedTransferListings } from "./auctionTransferListPause.ts";
+import { auctionContractPatch, isAuctionsCrossSeasonOn, leadHeldThroughSeasonChange, releaseExpiredAfterAuctions, settleOutsideSeasonChange } from "./auctionSeasonChange8875.ts";
+import { captureException } from "./sentry.js";
 import { isAuctionNoFall9390On, claimAuctionFinalization9390, settleDeferredCharges9390, settleAllDeferredCharges9390 } from "./auctionNoFall9390.ts";
 import {
   FINANCE_ACTOR_TYPE,
@@ -34,6 +36,12 @@ import {
 export const AUCTION_SQUAD_LIMITS = MARKET_SQUAD_LIMITS;
 
 const FINALIZABLE_STATUSES = ["active", "extended"];
+
+// Database rows and the Supabase client are untyped in the backend; the callers inject the callbacks.
+/** @typedef {(...args: any[]) => any} Callback */
+/** @typedef {Record<number, any>} SquadLimits */
+
+/** @type {Callback} */
 const NOOP = async () => {};
 
 // #4734 · Auktions-notifikationer baerer noegle + parametre.
@@ -47,6 +55,14 @@ const NOOP = async () => {};
 // notifyTeamOwner-signaturen her er positionel (teamId, type, title, message,
 // relatedId, metadata) og injiceres af kalderen, saa helperen leverer de tre
 // felter i den raekkefoelge frem for at aendre alle kaldsteder til objekt-form.
+/**
+ * @param {Callback} notifyTeamOwner
+ * @param {string} teamId
+ * @param {string} type
+ * @param {any} keys
+ * @param {string} relatedId
+ * @param {Record<string, unknown>} [metadata]
+ */
 function auctionNotify(notifyTeamOwner, teamId, type, keys, relatedId, metadata = {}) {
   const payload = buildKeyedNotification({ ...keys, metadata });
   return notifyTeamOwner(teamId, type, payload.title, payload.message, relatedId, payload.metadata);
@@ -73,10 +89,12 @@ export function riderAlreadyWithAuctionWinner(auction) {
   );
 }
 
+/** @param {{ user_id?: string | null, is_ai?: boolean | null } | null | undefined} team */
 function isHumanManagedTeam(team) {
   return Boolean(team?.user_id) && !team?.is_ai;
 }
 
+/** @param {any} auction @param {boolean} sellerOwned */
 function getHistorySellerTeamId(auction, sellerOwned) {
   return sellerOwned ? auction.seller_team_id : null;
 }
@@ -98,6 +116,15 @@ function getHistorySellerTeamId(auction, sellerOwned) {
 // fejlet berigelses-notifikation må ALDRIG kunne rulle en allerede-committet
 // finalisering tilbage, så hele funktionen er indpakket i try/catch og
 // fejler stille (logget, ikke kastet).
+/**
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {Callback} args.notifyTeamOwner
+ * @param {any} args.auction
+ * @param {any} args.rider
+ * @param {string} args.winnerId
+ * @param {number} args.price
+ */
 async function notifyLosingAuctionBidders({
   supabase,
   notifyTeamOwner,
@@ -165,11 +192,20 @@ async function notifyLosingAuctionBidders({
     // må ALDRIG kunne rulle den allerede-committede finalisering tilbage.
     console.error(
       `  ⚠️  notifyLosingAuctionBidders fejlede for auktion ${auction?.id} (ikke-fatal):`,
-      e.message
+      /** @type {any} */ (e).message
     );
   }
 }
 
+/**
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {any} args.auction
+ * @param {string} args.status
+ * @param {string} args.actualEnd
+ * @param {boolean} args.sellerOwned
+ * @param {string | null} [args.currentBidderId]
+ */
 async function closeAuction({
   supabase,
   auction,
@@ -178,6 +214,7 @@ async function closeAuction({
   sellerOwned,
   currentBidderId,
 }) {
+  /** @type {Record<string, unknown>} */
   const payload = {
     status,
     actual_end: actualEnd,
@@ -208,6 +245,7 @@ async function closeAuction({
 // #4484): en ældre 'sold'-række der aldrig blev restemplet må ikke gøre en
 // senere frivillig auktion til en graduate-auktion. Kaster ved læsefejl
 // (expectMaybeSingle) — kalderen ligger før enhver skrivning.
+/** @param {{ supabase: any, auction: any }} args */
 async function resolveAuctionSellerContext({ supabase, auction }) {
   // #6474: rytteren er allerede hos vinderen (afbrudt tidligere kørsel). Den
   // nuværende ejer er køberen og må aldrig udbetales som sælger. Den egentlige
@@ -290,6 +328,7 @@ async function resolveAuctionSellerContext({ supabase, auction }) {
   };
 }
 
+/** @param {any} auction @param {boolean} sellerOwned @returns {string | null} */
 function getEffectiveAuctionBidderId(auction, sellerOwned) {
   if (auction.current_bidder_id) {
     return auction.current_bidder_id;
@@ -343,6 +382,7 @@ function getEffectiveAuctionBidderId(auction, sellerOwned) {
 //
 // Bemærk: riders-FK'en fra auctions er ON DELETE CASCADE, så den lukkede
 // auktionsrække (og dens bud) følger med rytteren ud.
+/** @param {{ supabase: any, rider: any }} args */
 async function deleteUnsoldYouthRider({ supabase, rider }) {
   // #2627/ejer-beslutning 18/7: en rytter hvis intake-tilbud UDLØB (inaktiv
   // manager svarede aldrig) slettes IKKE ved usolgt auktion — han forbliver i
@@ -404,6 +444,15 @@ async function deleteUnsoldYouthRider({ supabase, rider }) {
 // Udtrukket (#2754) så BÅDE akademi-placeringen OG senior-fallbacken krediterer
 // ens — kompensationen afhænger af HVEM der mistede rytteren, ikke af hvor han
 // endte. idempotency_key gør cron-retries sikre (23505 no-op'er, ingen dobbelt-credit).
+/**
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {any} args.auction
+ * @param {any} args.rider
+ * @param {number} args.price
+ * @param {string} args.activeSeasonId
+ * @param {Callback} args.notifyTeamOwner
+ */
 async function creditIntakeExpiryCompensationIfNeeded({
   supabase,
   auction,
@@ -551,6 +600,21 @@ async function getMarketYouthLandingViolation(supabase, auction, bidderId, buyer
   return used + 1 > SQUAD_CAPS[squad] ? { scope: "squad", squad, maxRiders: SQUAD_CAPS[squad] } : null;
 }
 
+/**
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {any} args.auction
+ * @param {any} args.rider
+ * @param {string} args.bidderId
+ * @param {number} args.price
+ * @param {string} args.actualEnd
+ * @param {number} args.activeSeasonNumber
+ * @param {string} args.activeSeasonId
+ * @param {Callback} args.notifyTeamOwner
+ * @param {Callback} args.logActivity
+ * @param {Callback} args.awardXP
+ * @param {SquadLimits} [args.squadLimits]
+ */
 async function tryPlaceYouthWinnerOnSenior({
   supabase,
   auction,
@@ -565,7 +629,7 @@ async function tryPlaceYouthWinnerOnSenior({
   awardXP,
   squadLimits = AUCTION_SQUAD_LIMITS,
 }) {
-  const winnerContractPatch = contractOnAcquirePatch(rider, activeSeasonNumber);
+  const winnerContractPatch = auctionContractPatch(rider, activeSeasonNumber);
   // On retry the delivered rider already occupies the place. Continue into
   // the idempotent debit without treating the delivery as another acquisition.
   if (!riderAlreadyWithAuctionWinner(auction) || rider.is_academy) {
@@ -574,7 +638,9 @@ async function tryPlaceYouthWinnerOnSenior({
       ...baseBuyerState,
       squad_limits: squadLimits[baseBuyerState.division || 3] || baseBuyerState.squad_limits,
     };
-    if (buyer.balance < price) return { placed: false, reason: "insufficient_balance" };
+    if (buyer.balance < price && !(await leadHeldThroughSeasonChange(supabase, auction.id, bidderId))) { // #8875
+      return { placed: false, reason: "insufficient_balance" };
+    }
     const squadViolation = await getAuctionIncomingSquadViolation(supabase, auction, bidderId, buyer);
     if (squadViolation) {
       return { placed: false, reason: squadViolation.scope === "club" ? "club_full" : "squad_full" };
@@ -592,12 +658,12 @@ async function tryPlaceYouthWinnerOnSenior({
             ...winnerContractPatch,
           })
           .eq("id", rider.id),
-        { context: `youth_senior_placement auction=${auction.id} rider=${rider.id}` }
+        /** @type {any} */ ({ context: `youth_senior_placement auction=${auction.id} rider=${rider.id}` })
       );
     } catch (error) {
-      if (error?.message === "club_roster_full") return { placed: false, reason: "club_full" };
+      if (/** @type {any} */ (error)?.message === "club_roster_full") return { placed: false, reason: "club_full" };
       // The locked database gate also sees places reserved by other auctions.
-      if (error?.message === "squad_full") return { placed: false, reason: "squad_full" };
+      if (/** @type {any} */ (error)?.message === "squad_full") return { placed: false, reason: "squad_full" };
       throw error;
     }
   }
@@ -727,6 +793,17 @@ async function cancelYouthAuctionNoRoom({ supabase, auction, actualEnd, bidderId
   return { ok: true, code, auction_id: auction.id, rider_deleted: riderDeleted };
 }
 
+/**
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {any} args.auction
+ * @param {Callback} args.notifyTeamOwner
+ * @param {Callback} [args.logActivity]
+ * @param {Callback} [args.awardXP]
+ * @param {string} args.actualEnd
+ * @param {string} args.activeSeasonId
+ * @param {number} args.activeSeasonNumber
+ */
 async function finalizeYouthAuctionRecord({
   supabase,
   auction,
@@ -769,22 +846,22 @@ async function finalizeYouthAuctionRecord({
 
   // #2701 SENIOR-FØRST: forsøg senior-placering før akademiet. Har vinderen plads
   // på senior (+ råd), lander rytteren dér med senior-kontrakt.
-  const senior = auction.reservation_squad && auction.reservation_squad !== "senior"
-    ? { placed: false, reason: "squad_full" }
-    : await tryPlaceYouthWinnerOnSenior({
-        supabase,
-        auction,
-        rider,
-        bidderId,
-        price,
-        actualEnd,
-        activeSeasonNumber,
-        activeSeasonId,
-        notifyTeamOwner,
-        logActivity,
-        awardXP,
-      });
-  if (senior.placed) {
+  const tryPlaceOnSenior = () => tryPlaceYouthWinnerOnSenior({
+    supabase,
+    auction,
+    rider,
+    bidderId,
+    price,
+    actualEnd,
+    activeSeasonNumber,
+    activeSeasonId,
+    notifyTeamOwner,
+    logActivity,
+    awardXP,
+  });
+  const reservedYouthSeat = auction.reservation_squad && auction.reservation_squad !== "senior";
+  const senior = reservedYouthSeat ? { placed: false, reason: "squad_full" } : await tryPlaceOnSenior();
+  const completeOnSenior = async () => {
     await creditIntakeExpiryCompensationIfNeeded({
       supabase,
       auction,
@@ -802,7 +879,8 @@ async function finalizeYouthAuctionRecord({
       currentBidderId: auction.current_bidder_id ? null : bidderId,
     });
     return { ok: true, code: "youth_completed_senior", auction_id: auction.id, academy: false, senior: true };
-  }
+  };
+  if (senior.placed) return completeOnSenior();
 
   // Ingen råd → hverken senior eller akademi kan gennemføres (samme pris begge
   // steder) → annullér + slet (#2456; en holdløs ungdomsrytter = spøgelsesrytter).
@@ -903,6 +981,11 @@ async function finalizeYouthAuctionRecord({
   // Bemærk: bud-gaten (#2701, api.js) blokerer normalt bud når begge er fulde, så
   // dette er nu primært en race-backstop (plads fyldt efter buddet blev afgivet).
   if (acq?.code === "academy_full") {
+    // #8875/#8721: blev han ét år ældre ved skiftet, er hans nye ungdomstrup måske fuld. Har vinderen
+    // en seniorplads, lander han dér, før handlen annulleres.
+    if (reservedYouthSeat && (await isAuctionsCrossSeasonOn(supabase)) && (await tryPlaceOnSenior()).placed) {
+      return completeOnSenior();
+    }
     return cancelYouthAuctionNoRoom({ supabase, auction, actualEnd, bidderId, rider, notifyTeamOwner, slots: squadArgs.p_squad_cap, code: "academy_full" });
   }
 
@@ -1036,6 +1119,17 @@ async function finalizeYouthAuctionRecord({
   return { ok: true, code: "youth_completed", auction_id: auction.id, academy: true };
 }
 
+/**
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {any} args.auction
+ * @param {Callback} args.notifyTeamOwner
+ * @param {Callback} [args.discordNotify]
+ * @param {Callback} [args.logActivity]
+ * @param {Callback} [args.awardXP]
+ * @param {SquadLimits} [args.squadLimits]
+ * @param {Date} [args.now]
+ */
 async function finalizeAuctionRecord({
   supabase,
   auction,
@@ -1265,7 +1359,9 @@ async function finalizeAuctionRecord({
     // Den første kørsel nåede kun dertil, fordi saldo- og trup-tjekket var
     // bestået; et nyt afslag her ville lukke auktionen UDEN betaling, mens
     // køberen beholder rytteren. Retry'en gennemfører derfor betalingen.
-    if (!buyer || (!riderAlreadyWithWinner && buyer.balance < price)) {
+    // #8875: førte holdet auktionen, da skiftet startede, står handlen, også når lønnen tog pengene.
+    if (!buyer || (!riderAlreadyWithWinner && buyer.balance < price
+      && !(await leadHeldThroughSeasonChange(supabase, auction.id, effectiveBidderId)))) {
       await closeAuction({
         supabase,
         auction,
@@ -1393,10 +1489,11 @@ async function finalizeAuctionRecord({
     // som buyer-squad_full ovenfor), så et brud aldrig kan kræve refundering
     // — pengene har simpelthen ikke bevæget sig endnu.
     if (sellerOwned) {
+      /** @type {any} */
       const sellerState = await getTeamMarketState(supabase, actualSellerTeamId);
-      sellerState.at_risk_count = await fetchAtRiskCount(supabase, actualSellerTeamId, activeSeasonNumber, {
+      sellerState.at_risk_count = await fetchAtRiskCount(supabase, actualSellerTeamId, activeSeasonNumber, /** @type {any} */ ({
         excludeRiderIds: [auction.rider.id],
-      });
+      }));
       const sellerFloorViolation =
         getOutgoingSquadViolation(sellerState) ||
         getSquadRiskViolation(sellerState, { outgoingCount: 1 });
@@ -1456,7 +1553,7 @@ async function finalizeAuctionRecord({
     // Skrives både ved åbent vindue (team_id nu) og lukket vindue (pending_team_id),
     // fordi den generiske pending-flush ved vindue-åbning kun flytter team_id og
     // IKKE rører kontraktfelterne.
-    const winnerContractPatch = contractOnAcquirePatch(auction.rider, activeSeasonNumber);
+    const winnerContractPatch = auctionContractPatch(auction.rider, activeSeasonNumber);
     // #932: en graduate-salgs-auktion (akademirytter solgt af sit eget hold) skal
     // lande hos vinderen som SENIOR — ikke i vinderens akademi.
     // #4619: patchen sætter BEGGE trup-felter. Et bart is_academy=false ville
@@ -1515,7 +1612,7 @@ async function finalizeAuctionRecord({
               }
         )
         .eq("id", auction.rider.id),
-      { context: `auction=${auction.id} rider=${auction.rider.id}` }
+      /** @type {any} */ ({ context: `auction=${auction.id} rider=${auction.rider.id}` })
     );
 
     // #2793 (bølge 3-følgefund): rytteren graduerede lige (graduatePatch ovenfor)
@@ -1523,9 +1620,9 @@ async function finalizeAuctionRecord({
     // academy_graduation-row hos sælgeren så academyGraduationSweep ikke senere
     // finder den og forsøger at auto-resolve en rytter der allerede er solgt.
     if (riderGraduatesOnSale && auction.seller_team_id) {
-      await resolvePendingGraduationOnSale(supabase, {
+      await resolvePendingGraduationOnSale(supabase, /** @type {any} */ ({
         teamId: auction.seller_team_id, riderId: auction.rider.id, now: new Date(actualEnd),
-      });
+      }));
     }
 
     // #1906 defense-in-depth: rytteren er solgt — ryd hans fremtidige race_entries
@@ -1745,7 +1842,7 @@ async function finalizeAuctionRecord({
           team_id: bankTeam.id,
           pending_team_id: null,
           acquired_at: actualEnd,
-          ...contractOnAcquirePatch(auction.rider, activeSeasonNumber),
+          ...auctionContractPatch(auction.rider, activeSeasonNumber),
           // #932/#4495: samme graduate-flip som vinder-stien. En akademirytter
           // der ryger til banken paa en garanteret handel skal lande som SENIOR
           // — banken har intet akademi, og en is_academy=true rytter hos banken
@@ -1754,7 +1851,7 @@ async function finalizeAuctionRecord({
           ...(auction.rider?.is_academy ? seniorSquadPatch() : {}),
         })
         .eq("id", auction.rider.id),
-      { context: `guaranteed_bank_sale auction=${auction.id} rider=${auction.rider.id}` }
+      /** @type {any} */ ({ context: `guaranteed_bank_sale auction=${auction.id} rider=${auction.rider.id}` })
     );
 
     // #1906 defense-in-depth: rytteren forlod sælgeren (solgt til banken) — ryd hans
@@ -1851,7 +1948,26 @@ async function finalizeAuctionRecord({
   };
 }
 
-export async function finalizeAuctionById({
+/**
+ * #8875: gjort op under et mærke, saa saesonskiftet aldrig starter mellem to af opgoerelsens skrivninger.
+ * @param {any} options
+ */
+export async function finalizeAuctionById(options) {
+  return settleOutsideSeasonChange(options.supabase, options.auctionId, () => settleAuctionById(options), { endedBy: options.endedBy });
+}
+
+/**
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {string} args.auctionId
+ * @param {Callback} args.notifyTeamOwner
+ * @param {Callback} [args.discordNotify]
+ * @param {Callback} [args.logActivity]
+ * @param {Callback} [args.awardXP]
+ * @param {SquadLimits} [args.squadLimits]
+ * @param {Date} [args.now]
+ */
+async function settleAuctionById({
   supabase,
   auctionId,
   notifyTeamOwner,
@@ -1904,6 +2020,17 @@ export async function finalizeAuctionById({
   return result;
 }
 
+/**
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {Callback} args.notifyTeamOwner
+ * @param {Callback} [args.discordNotify]
+ * @param {Callback} [args.logActivity]
+ * @param {Callback} [args.awardXP]
+ * @param {SquadLimits} [args.squadLimits]
+ * @param {Date} [args.now]
+ * @param {Callback} [args.onError]
+ */
 export async function finalizeExpiredAuctions({
   supabase,
   notifyTeamOwner,
@@ -1935,6 +2062,7 @@ export async function finalizeExpiredAuctions({
         awardXP,
         squadLimits,
         now,
+        endedBy: now, // #8875: saesonen kan aabne undervejs og give auktionen mere tid
       }));
     } catch (error) {
       onError({ auctionId: auction.id, error });
@@ -1942,11 +2070,17 @@ export async function finalizeExpiredAuctions({
         ok: false,
         code: "error",
         auction_id: auction.id,
-        error: error.message,
+        error: /** @type {any} */ (error).message,
       });
     }
   }
   await safeReconcileOrphanPausedListings(supabase); // #4211: forladte pauser
+  // #8875: usolgte ryttere, hvis kontrakt udloeb ved skiftet, er fri nu.
+  try {
+    await releaseExpiredAfterAuctions(supabase, { closed: results.some((result) => result.ok), now });
+  } catch (error) {
+    captureException(error, { tags: { flow: "auction-finalization", stage: "release-expired-8875" } });
+  }
   // #9390: pay waiting fixed expenses for every team whose money is free now.
   try {
     if (await isAuctionNoFall9390On(supabase)) await settleAllDeferredCharges9390(supabase);

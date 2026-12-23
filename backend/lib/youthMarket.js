@@ -6,6 +6,7 @@
 
 import { calculateAuctionEnd, DEFAULT_AUCTION_CONFIG, FREE_AGENT_MIN_DURATION_HOURS, getAuctionSeasonBoundaryIssue } from "./auctionEngine.js";
 import { fetchSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
+import { isAuctionsPausedError, seasonChangeLimit } from "./auctionSeasonChange8875.ts";
 import { calculateRiderMarketValue } from "./marketUtils.js";
 import { readYouthAuctionStartRateOverride } from "./marketValueLevelCorrectionConfig.js";
 
@@ -144,7 +145,7 @@ export async function listRejectedAsYouthAuction(supabase, {
   // kaldere tolererer allerede en falsy auction (se JSDoc). Rytteren afvises
   // ikke permanent — en efterfølgende kørsel efter grænsen opretter naturligt.
   const seasonTransitionBoundary = await fetchSeasonTransitionBoundary(supabase, { now });
-  if (getAuctionSeasonBoundaryIssue(calculatedEnd, seasonTransitionBoundary)) {
+  if (getAuctionSeasonBoundaryIssue(calculatedEnd, seasonTransitionBoundary) && await seasonChangeLimit(supabase, riderId)) {
     console.log(`listRejectedAsYouthAuction: skipped rider ${riderId} — calculated end ${calculatedEnd.toISOString()} crosses season transition boundary ${seasonTransitionBoundary.toISOString()}`);
     return null;
   }
@@ -165,6 +166,7 @@ export async function listRejectedAsYouthAuction(supabase, {
     })
     .select()
     .single();
+  if (isAuctionsPausedError(insErr)) return null; // #8875: skiftet koerer; som sprunget over ovenfor
   if (insErr) {
     // TOCTOU-race: to afvisninger i sub-sekund-vindue består begge pre-tjekket og
     // når frem til insert; den anden rammer unique-indexet (23505). Behandl det

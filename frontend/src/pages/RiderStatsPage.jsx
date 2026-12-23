@@ -29,6 +29,9 @@ import { RacePriceModal } from "../components/RacePriceModal";
 import { ConfettiModal } from "../components/ConfettiModal";
 import OverbidToast from "../components/OverbidToast";
 import CountdownRing from "../components/CountdownRing";
+import { AuctionPauseNotice, RetireeAuctionNotice } from "../components/AuctionSeasonNotice.tsx";
+import { useAuctionSeasonChange } from "../data/auctionSeasonChange.ts";
+import { retireeAuctionLimit } from "../lib/auctionSeasonChange.ts";
 import {
   isManagerSeller,
   getAuctionLeaderId,
@@ -42,7 +45,7 @@ import { createLatestLoadGate } from "../lib/latestLoadGate.ts";
 import { fetchAcademySquadCounts, EMPTY_SQUAD_COUNTS } from "../lib/squadCaps.ts"; // #5568
 import { BidRoomBlockNotice } from "../components/AuctionBidRoomNotice";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
-import { FREE_AGENT_MIN_HOURS, formatHour } from "../lib/auctionEndTime.js";
+import { DEFAULT_MIN_HOURS, FREE_AGENT_MIN_HOURS, formatHour } from "../lib/auctionEndTime.js";
 import { isOverbidEvent, shouldFlashPrice } from "../lib/auctionsRealtime";
 import { logEvent, logFirstEvent } from "../lib/logEvent";
 import { ABILITY_KEYS, topAbilityKey } from "../lib/abilities.js";
@@ -212,6 +215,8 @@ function SwapOfferButton({ rider, myTeamId }) {
           <div className="flex items-center gap-2">
             <label className="text-cz-3 text-xs shrink-0">{t("swapOffer.cashLabel")}</label>
             <AmountInput value={cash} onValueChange={(v, meta) => { setCash(v ?? 0); setCashValid(meta.isValid); }}
+              allowNegative
+              inputMode="text" /* #9413: iPhones taltastatur har intet minustegn */
               wrapperClassName="flex-1"
               className="w-full min-h-[44px] bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base sm:text-sm focus:outline-hidden focus:border-cz-accent" />
           </div>
@@ -602,8 +607,10 @@ function TransferListButton({ rider, onChanged }) {
 // #9181: samme beregning i første render og hvert sekund derefter. Før var
 // teksten tom i første billede, og linjen voksede 14 px et billede senere.
 // urgent: null = uændret (en afsluttet/udløbet auktion beholder sin farve).
-function countdownState(end, status, t) {
+/** @param {any} end @param {any} status @param {any} t @param {boolean} [paused] */
+function countdownState(end, status, t, paused = false) {
   if (status === "completed") return { text: t("countdown.completed"), urgent: null, msLeft: null };
+  if (paused) return { text: t("countdown.paused"), urgent: false, msLeft: null }; // #8875
   const diff = new Date(end) - new Date();
   if (diff <= 0) return { text: t("countdown.expired"), urgent: null, msLeft: diff };
   const h = Math.floor(diff / 3600000);
@@ -613,16 +620,17 @@ function countdownState(end, status, t) {
   return { text, urgent: diff < 600000, msLeft: diff };
 }
 
-function AuctionCountdown({ end, status }) {
+/** @param {{ end: any, status: any, paused?: boolean }} props */
+function AuctionCountdown({ end, status, paused = false }) {
   const { t } = useTranslation("rider");
   // #2577: sidste 10s vises som countdown-ring i stedet for tekst (msLeft).
   const [{ text, urgent, msLeft }, setCountdown] = useState(() => {
-    const first = countdownState(end, status, t);
+    const first = countdownState(end, status, t, paused);
     return { ...first, urgent: first.urgent ?? false };
   });
   useEffect(() => {
     const update = () => setCountdown((prev) => {
-      const next = countdownState(end, status, t);
+      const next = countdownState(end, status, t, paused);
       return {
         text: next.text,
         urgent: next.urgent ?? prev.urgent,
@@ -634,7 +642,7 @@ function AuctionCountdown({ end, status }) {
     if (status === "completed") return undefined;
     const id = setInterval(update, 1000);
     return () => clearInterval(id);
-  }, [end, status, t]);
+  }, [end, status, t, paused]);
   if (status !== "completed" && msLeft != null && msLeft > 0 && msLeft <= 10000) {
     return <CountdownRing closesAt={end} />;
   }
@@ -657,6 +665,8 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
   // viste "Du fører" og "Hæv" til alle, indtil holdet kom.
   const teamKnown = myTeamId != null;
   const isMyRider = teamKnown && r?.team_id === myTeamId;
+  const seasonChange = useAuctionSeasonChange(); // #8875
+  const paused = Boolean(seasonChange?.paused) && auction.status !== "completed";
   const isSeller  = teamKnown && isManagerSeller(auction, myTeamId);
   const imWinning = teamKnown && getAuctionLeaderId(auction) === myTeamId;
   const canBid    = !isMyRider && auction.status !== "completed";
@@ -707,12 +717,14 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
         </div>
         <div className="bg-cz-card rounded-cz px-3 py-2">
           <p className={`text-cz-3 text-3xs uppercase tracking-wider ${SENTENCE_CASE}`}>{t("auctionPanel.timeLeft")}</p>
-          <AuctionCountdown end={auction.calculated_end} status={auction.status} />
+          <AuctionCountdown end={auction.calculated_end} status={auction.status} paused={paused} />
           <p className="text-cz-3 text-3xs truncate">{t("auctionPanel.sellerPrefix", { name: getAuctionSellerLabel(auction) })}</p>
         </div>
       </div>
 
-      {!canBid ? (
+      {canBid && paused && seasonChange ? (
+        <AuctionPauseNotice change={seasonChange} />
+      ) : !canBid ? (
         <p className="text-cz-3 text-xs text-center py-2">
           {isSeller ? t("auctionPanel.cannotBidOwn") : t("auctionPanel.fallbackDash")}
         </p>
@@ -837,7 +849,8 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
   );
 }
 
-function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
+/** @param {{ rider: any, auctionLabel: any, onStart: any, ddActive: any, isOwnRider: any, mustEndBefore?: string | null }} props */
+function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider, mustEndBefore = null }) {
   // "errors" tilføjet til de fire delte errors:api.auction_end_*-tekster —
   // samme strenge som holdsidens vælger (#2884), ikke en ny kopi.
   const { t } = useTranslation(["rider", "errors"]);
@@ -859,7 +872,10 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
   // vælge den. active=open: intet netværkskald før panelet rent faktisk er
   // foldet ud.
   const { auctionWindow, endWall, setEndWall, endTimeIssue, endHours, endsAtIso } =
-    useAuctionEndTimeSelector({ active: open, minHours: rider?.team_id ? null : FREE_AGENT_MIN_HOURS });
+    useAuctionEndTimeSelector({ active: open, minHours: rider?.team_id ? null : FREE_AGENT_MIN_HOURS, mustEndBefore });
+  // #8875: ingen knap, der altid vil fejle. En flash-auktion (30 min) kan nås længst.
+  const seasonChange = useAuctionSeasonChange();
+  const retiree = retireeAuctionLimit(mustEndBefore, { minHours: rider?.team_id ? (ddActive ? 0.5 : DEFAULT_MIN_HOURS) : FREE_AGENT_MIN_HOURS });
 
   // Egne ryttere: pris må være mellem 0 og Værdi (ikke over). AI/fri rytter: Værdi er gulvet.
   // price === null (ugyldigt/ikke-parsbart format, #3495) tælles altid som fejl
@@ -895,6 +911,10 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
     submitAuction();
   }
 
+  // Below the other buttons, so the row stays whole.
+  if (seasonChange?.paused) return <AuctionPauseNotice change={seasonChange} className="order-last" />;
+  if (retiree && !retiree.possible) return <RetireeAuctionNotice limit={retiree} className="order-last" />;
+
   return (
     <div className="contents">
       <button type="button" onClick={() => setOpen(!open)} className={triggerClass(open)}>
@@ -902,6 +922,7 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
       </button>
       {open && (
         <div className={ACTION_PANEL}>
+          {retiree && <RetireeAuctionNotice limit={retiree} className="mb-3" />}
           {/* #7220: flash (30 min) findes ikke for fri-transfer-ryttere. */}
           {ddActive && rider?.team_id && (
             <label className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-3 cursor-pointer select-none">
@@ -944,6 +965,7 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
                     maxHours: endTimeIssue.maxHours,
                     openHour: formatHour(endTimeIssue.openHour),
                     closeHour: formatHour(endTimeIssue.closeHour),
+                    boundaryAt: endTimeIssue.boundaryAt,
                   })}
                 </p>
               )}
@@ -2395,12 +2417,12 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
                           senior hos køberen ved handlens gennemførelse (backend:
                           executeTransferOffer / auctionFinalization.js). */}
                       {isMyRider && <TransferListButton rider={rider} onChanged={loadTransferListing} />}
-                      {canAuction && !activeAuction && <AuctionButton rider={rider} auctionLabel={auctionLabel} onStart={startAuction} ddActive={ddActive} isOwnRider={isMyRider} />}
+                      {canAuction && !activeAuction && <AuctionButton rider={rider} auctionLabel={auctionLabel} onStart={startAuction} ddActive={ddActive} isOwnRider={isMyRider} mustEndBefore={retirementStatus?.auction_must_end_before} />}
                     </>
                   }
                 />
               ) : (
-                canAuction && !activeAuction && <AuctionButton rider={rider} auctionLabel={auctionLabel} onStart={startAuction} ddActive={ddActive} isOwnRider={isMyRider} />
+                canAuction && !activeAuction && <AuctionButton rider={rider} auctionLabel={auctionLabel} onStart={startAuction} ddActive={ddActive} isOwnRider={isMyRider} mustEndBefore={retirementStatus?.auction_must_end_before} />
               )}
               {canDirectOffer && <DirectOfferButton rider={rider} seasonYear={seasonYear} />}
               {canDirectOffer && <SwapOfferButton rider={rider} myTeamId={myTeamId} />}

@@ -3,6 +3,7 @@
     "fallbackTitle": "Mit Hold",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "Trup-cap er {cap} senior-ryttere. Akademiryttere tæller ikke med.",
+    "clubCount": "{count}/{cap} i klubben",
     "ownAuctionsLine": "{count, plural, one {# rytter på auktion} other {# ryttere på auktion}}",
     "stats": {
       "salaryPerSeason": "Løn/sæson"

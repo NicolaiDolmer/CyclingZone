@@ -583,13 +583,13 @@
       "title": "Qué cambia en el cambio de temporada",
       "items": {
         "age": "Los ciclistas cumplen un año más",
-        "form": "La forma decae hacia 50 (se conserva alrededor del 25 %)",
-        "fatigue": "La fatiga se restablece a 0",
-        "injuries": "Las lesiones no se restablecen",
-        "peaks": "Los planes de pico de forma no cambian",
-        "wages": "Los salarios y los valores de los ciclistas se actualizan el domingo"
+        "form": "La forma se acerca a 50 (se conserva alrededor del 25 %)",
+        "fatigue": "Todos empiezan con un poco de fatiga",
+        "injuries": "Las lesiones desaparecen",
+        "peaks": "Puedes fijar picos para la nueva temporada cuando se abra",
+        "wages": "Los salarios se pagan en el cambio. Los valores de los ciclistas se actualizan el domingo"
       },
-      "firstRaceDay": "Las carreras empiezan el día después del cambio, al menos 24 horas después de la última carrera de la temporada anterior.",
+      "firstRaceDay": "Consulta la primera carrera en el calendario.",
       "readMore": "Todos los detalles en Ayuda"
     },
     "errorTitle": "No se pudo cargar el calendario de la temporada"
@@ -1022,10 +1022,11 @@
   },
   "selection": {
     "title": "Selección del equipo",
-    "subtitle": "Elige hasta {max} ciclistas para esta carrera. Puedes guardar un equipo incompleto, y tu asistente pone al resto cuando se corra la carrera. Sin penalización.",
+    "subtitle": "Elige hasta {max} ciclistas para esta carrera. Puedes guardar un equipo incompleto, y tu asistente completa hasta {min} ciclistas cuando se corra la carrera. Sin penalización.",
     "count": "{count}/{max} seleccionados",
     "partialHint": "{open, plural, one {Queda 1 plaza libre. Tu asistente la rellena cuando se corra la carrera.} other {Quedan # plazas libres. Tu asistente las rellena cuando se corra la carrera.}}",
-    "partialHintShort": "{open, plural, one {1 plaza libre} other {# plazas libres}}, {free, plural, one {1 ciclista libre} other {# ciclistas libres}} para esta carrera. Tu asistente rellena lo que pueda.",
+    "partialHintToMin": "{open, plural, one {Queda 1 plaza libre} other {Quedan # plazas libres}}. Tu asistente completa hasta {min} ciclistas cuando se corra la carrera.",
+    "partialHintStarts": "{open, plural, one {Queda 1 plaza libre} other {Quedan # plazas libres}}. Tu equipo sale con {starters} si no {open, plural, one {la} other {las}} rellenas tú.",
     "assistantFillsEmpty": "No hay ciclistas seleccionados. Tu asistente elige la plantilla cuando se corra la carrera.",
     "clearedOutcome": "{count, plural, one {Tu equipo no tomará la salida en la carrera y tu asistente no la rellenará.} other {Tu equipo no tomará la salida en # carreras y tu asistente no las rellenará.}}",
     "clearHint": "Borrar selección: tu equipo no tomará la salida en la carrera y tu asistente no la rellenará.",
@@ -1635,6 +1636,46 @@
     "divisions": {
       "title": "Por las divisiones"
     },
+    "v2": {
+      "openPlanning": "Abrir planificación",
+      "pickRiders": "Elegir ciclistas",
+      "kmToGo": "Quedan {km} km",
+      "startsAt": "{day} a las {time}",
+      "notRiding": "Tu equipo no participa",
+      "noNextRace": "Tu equipo no tiene próximas carreras",
+      "nextError": "No se pudo cargar tu próxima carrera.",
+      "mark": {
+        "breakaway": "Escapada",
+        "front": "Grupo delantero"
+      },
+      "gap": {
+        "breakaway": "La escapada va {gap} por delante del pelotón",
+        "breakawayKm": "La escapada va {gap} ({km} km) por delante del pelotón",
+        "front": "El grupo delantero va {gap} por delante del pelotón",
+        "frontKm": "El grupo delantero va {gap} ({km} km) por delante del pelotón"
+      },
+      "riders": {
+        "title": "Tus ciclistas",
+        "peloton": "En el pelotón",
+        "latest": "Último suceso",
+        "ahead": "Por delante del pelotón: {names}",
+        "behind": "Por detrás del pelotón: {names}",
+        "out": "Fuera de carrera: {names}",
+        "allInPeloton": "Todos en el pelotón",
+        "none": "Ninguno de tus ciclistas"
+      },
+      "rest": {
+        "title": "El resto de tu día"
+      },
+      "follow": {
+        "title": "También sigues",
+        "choose": "Elegir divisiones",
+        "empty": "Elige las divisiones que quieres seguir.",
+        "noneToday": "Hoy no hay carreras en las divisiones que sigues.",
+        "senior": "Sénior",
+        "notSaved": "Tu elección no se guardó."
+      }
+    },
     "error": {
       "title": "No se pudieron cargar las carreras de hoy",
       "body": "No se ha perdido nada. Tus alineaciones y resultados están a salvo.",
@@ -1699,7 +1740,10 @@
       "sprint": "Sprint intermedio",
       "category": "cat. {cat}",
       "points": "{count} pts",
-      "bonus": "+{count} s"
+      "climbCategory": "categoría {cat}",
+      "sprintPoints": "{count, plural, one {{count} punto} other {{count} puntos}}",
+      "komPoints": "{count, plural, one {{count} punto de montaña} other {{count} puntos de montaña}}",
+      "bonusSeconds": "{count, plural, one {{count} segundo de bonificación} other {{count} segundos de bonificación}}"
     },
     "classification": {
       "gc": "General (GC)",
@@ -1791,8 +1835,8 @@
         "stage_start_ttt": "Los equipos salen uno a uno a lo largo de {distance} km contra el reloj.",
         "breakaway_formed": "{riders} {count, plural, one {se marcha} other {se marchan}} por delante.",
         "kom_passage": "{name} (cat. {category}): {rider} pasa primero por la cima.",
-        "intermediate_sprint": "{name}: {rider} se lleva el sprint intermedio.",
-        "intermediate_sprint_hunted": "{name}: {rider} se lleva el sprint intermedio. {count, plural, one {{hunters} fue} other {{hunters} fueron}} a por los puntos.",
+        "intermediate_sprint": "{rider} se lleva el sprint intermedio.",
+        "intermediate_sprint_hunted": "{rider} se lleva el sprint intermedio. {count, plural, one {{hunters} fue} other {{hunters} fueron}} a por los puntos.",
         "kom_passage_hunted": "{name} (cat. {category}): {rider} pasa primero por la cima. {count, plural, one {{hunters} fue} other {{hunters} fueron}} a por los puntos.",
         "breakaway_caught": "{riders} {count, plural, one {es alcanzado} other {son alcanzados}} por el grupo perseguidor.",
         "breakaway_caught_by_teams": "{riders} {count, plural, one {es alcanzado} other {son alcanzados}}. {teamCount, plural, =1 {{teamLast}} other {{teamsHead} y {teamLast}}} hicieron la persecución.",
@@ -1917,7 +1961,7 @@
       "title": "Abandonos",
       "crash": "Caída",
       "mechanical": "Problema mecánico",
-      "injury": "No tomó la salida",
+      "injury": "Lesionado, no tomó la salida",
       "illness": "Enfermo, no tomó la salida",
       "withdrawal": "Se bajó de la bici, demasiado rezagado",
       "time_limit": "Fuera de control",
@@ -2428,9 +2472,6 @@
   "selectionReminder": {
     "title": "Falta la selección de la plantilla",
     "titleUrgent": "Tu equipo no saldrá",
-    "body": "{count, plural, one {# carrera empieza} other {# carreras empiezan}} sin una plantilla completa.",
-    "bodyUrgent": "{count, plural, one {# carrera está} other {# carreras están}} por debajo del mínimo para salir.",
-    "picked": "{picked}/{target} elegidos",
     "deadlinePassed": "plazo vencido",
     "in": {
       "minutes": "en {count} min",

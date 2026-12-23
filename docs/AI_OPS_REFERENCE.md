@@ -38,7 +38,7 @@ Stablede PR'er (#7911): før en base-PR merges, finder køen åbne PR'er med den
 
 **Altid, på alle PR'er:** `pwsh -File scripts/preflight-pr.ps1` FØR push. Den spejler CI's billige vagter lokalt (i18n-keys, swallowed-catch, dropped-supabase-error, unchecked-mutation, unguarded-fetch); PR-body-kravene står i scriptets header.
 
-**Rørte du `frontend/`:** build + warning-budget + i18n-keys + `npm run lint` + frontend unit-tests (`node --test` kørt i `frontend/`). Genvej for backend+frontend-tests+build i ét: `scripts/verify-local.ps1`.
+**Rørte du `frontend/`:** build + warning-budget + i18n-keys + `npm run lint` + frontend unit-tests (`node --test` kørt i `frontend/`). Genvej for berørte backend-tests, alle frontend-tests og build i ét: `scripts/verify-local.ps1` (`-Full` = hele backend-pakken).
 
 - `node --test` i `frontend/` er **obligatorisk**: Vite/esbuild tilgiver extensionless imports, Node's ESM-loader (som CI bruger) gør ikke, så en manglende `.js` fejler først i CI ([#803](https://github.com/NicolaiDolmer/CyclingZone/issues/803)).
 - `npm run lint` er også obligatorisk: hverken `verify-local` eller vite-build kører ESLint, men CI's frontend-build gør (react-hooks/purity + refs), oveni warning-budget, perf-gate (bundle) og `check-verification`.
@@ -50,7 +50,7 @@ Automatisk låsning på Windows kræver PowerShell 7 (`pwsh` på PATH), også n�
 | Tier | Hvornår | Lokalt krav |
 |---|---|---|
 | TARGETED | Små UI-diffs | `node scripts/verify-affected.mjs` finder de relevante specs; CI bærer den fulde suite |
-| FULL | Backend, delte lib-hooks, i18n, config eller >6 filer | Fuld lokal suite |
+| FULL | Backend, delte lib-hooks, i18n, config eller >6 filer | `scripts/verify-local.ps1`: de backend-tests, diffen kan ramme (`npm test --prefix backend -- --affected`), alle frontend-tests og build. GitHub kører hele backend-pakken før merge (ejer 22/12, #9303). `-Full` kører hele pakken lokalt |
 | E2E FULD | Frontend/i18n-PR'er | HELE `npm run test:e2e` (alle 3 projekter) lokalt før push — ejer-krav 7/8, CI kører ALLE specs |
 | **WAVE** (ejer 6/9) | Workers i en bølge (natbølge, byg-bølge med orkestrator) | Kun målrettede tests for de rørte filer + `tsc` + `preflight-pr.ps1`; `verify-affected.mjs` for UI. **CI er den fulde gate**, intet merges uden grøn CI. Harness: én baseline pr. main (orkestratoren), laner kører kun egen branch. Fuld e2e lokalt kun ved markup/snapshot-ændringer. **Loft (opdateret 11/9, #5142): 4 laner + verifikations-semafor 2** (`scripts/verify-lock.ps1`) — afløser "maks 3 samtidige byg-workers pr. PC". Detaljer: `NIGHT_WAVE_RUNBOOK.md` §Agent-regler |
 
@@ -145,13 +145,13 @@ Hvis valgfri CodeRabbit CLI-review bruges, kan det fx køres med `coderabbit rev
 
 ## Backend-tests: fordeling efter målt køretid ([#6864](https://github.com/NicolaiDolmer/CyclingZone/issues/6864))
 
-Det påkrævede check `backend-tests` er et samle-job over tre dele (`backend-test-shard 1/3`..`3/3`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
+Det påkrævede check `backend-tests` er et samle-job over fem dele (`backend-test-shard 1/5`..`5/5`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
 
 - **Tidslisten** er `scripts/ci/backend-test-durations.json` (ms pr. testfil, `defaultMs` til filer uden post, `overheadMs` for de ekstra CI-trin pr. del, `parallelism` = hvor mange filer node:test kører ad gangen, når tiderne er rå CI-målinger). Fordelingen er en simpel, deterministisk greedy i `scripts/ci/backend-test-assign.mjs`: tungeste fil først til den letteste del (node:test sorterer selv filerne i en del efter navn, så rækkefølgen inden for en del styres ikke).
-- **Nye og ukendte filer** får `defaultMs` (gennemsnittet) og falder aldrig ud: alle tre dele udregner den samme fordeling af hele listen af testfiler.
+- **Nye og ukendte filer** får `defaultMs` (gennemsnittet) og falder aldrig ud: alle dele udregner den samme fordeling af hele listen af testfiler.
 - **Beviset** står på hver kørsel: `backend-tests` er rødt, hvis en testfil mangler, kører to gange, kører i en anden del end tidslisten tildeler den, eller hvis en del-log mangler. Job-summary viser forventet og målt filtid pr. del.
-- **Fornyelse:** hent artefakterne `backend-test-files-*` fra en grøn main-kørsel (de bærer nu filtiden) og kør `node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write`. Gør det, når job-summary viser, at en del afviger tydeligt fra de to andre, eller når mange nye testfiler er kommet til. En forældet liste er aldrig farlig, kun mindre balanceret.
-- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/3` kører kun del 2 (samme fordeling som CI).
+- **Fornyelse:** hent artefakterne `backend-test-files-*` fra en grøn main-kørsel (de bærer nu filtiden) og kør `node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write`. Gør det, når job-summary viser, at en del afviger tydeligt fra de andre, eller når mange nye testfiler er kommet til. En forældet liste er aldrig farlig, kun mindre balanceret.
+- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/5` kører kun del 2 (samme fordeling som CI).
 
 ---
 

@@ -51,6 +51,12 @@ Proben gentages også ved genbrug af et worktree.
 
 Tunge tests skal stadig wrappes i `verify-lock.ps1 -Max 2`; wrapperen finder hovedrepoet via git-common-dir. Frys beregnes med `wave-freeze.mjs` ud fra observeret branch-aktivitet. Afbrudte eller fejlede spor bliver aldrig meldt klar. Dirty worktrees, upushet arbejde og private proceslogs bevares til recovery; runneren resetter, stasher eller sletter dem ikke.
 
+**Let plads (ejer 22/12):** preflight og lint før push har deres egen ene plads
+(`-Light` / `CZ_VERIFY_LANE=light`, mappen `verify-slots-light`), så de ikke venter bag
+hele suiter. Den bruges kun med mindst 6 GB ledig hukommelse; ellers går kørslen i den
+almindelige kø. De to tunge pladser er uændrede. `-Status -Light` viser den lette plads.
+Et bølgespor i kø (`pendingTracks`) holder ingen filer mod et merge, før en lane har taget det.
+
 **Runtime-fordeling (#6226):** `verify-lock.ps1 -Runtime codex|claude|manual` registrerer
 runtime/worktree i plads- og ventefiler; `-Status` viser ogsaa pladsens alder.
 Codex-runneren sætter altid `CZ_VERIFY_RUNTIME=codex` på child-processer, også

@@ -72,6 +72,7 @@
     "filterAll": "Todas",
     "filterBought": "Compras ({count})",
     "filterSold": "Ventas ({count})",
+    "totalsError": "No se pudieron cargar los totales.",
     "emptyWon": "Todavía no has ganado ninguna subasta",
     "emptySold": "Todavía no has vendido a ningún ciclista",
     "emptyLost": "No hay subastas perdidas en tu historial",
@@ -172,6 +173,13 @@
   },
   "list": {
     "countLine": "Mostrando {shown} de {total} subastas"
+  },
+  "seasonChange": {
+    "paused": "Se está preparando la temporada {season}. Las subastas están en pausa y continúan cuando empiece. Tus pujas siguen contando.",
+    "pausedNoSeason": "Se está preparando la nueva temporada. Las subastas están en pausa y continúan cuando empiece. Tus pujas siguen contando.",
+    "pausedTimer": "Pausa",
+    "retireeBefore": "Se retira al final de la temporada, así que su subasta debe terminar antes del {day} a las {time}.",
+    "retireeTooLate": "Se retira al final de la temporada. Es demasiado tarde para subastarlo."
   },
   "timer": {
     "completed": "Terminada",

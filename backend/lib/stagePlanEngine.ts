@@ -74,7 +74,12 @@ import {
 import { luxuryHelperDefaultPlans } from "./engine/v4/mechanics/luxuryHelper5982.ts"; // #5982
 import { STAGE_PLAN_DROPPED_7635_TUNING } from "./engine/v4/tuning.ts"; // #7635
 import { LONG_ATTACK_7884_AFTER_CAUGHT_TASK, enginePlaces7884, launchLongAttack7884, longAttackCaught7884, type EnginePlace7884 } from "./engine/v4/mechanics/longAttack7884.ts"; // #8828
+import { isFinalKmBoundary7383 } from "./engine/v4/adapters/finalKmBoundary7383.ts";
 import { isPlaceTrigger7884, placeForTrigger7884, validateStagePlan7884 } from "./tacticAttackTrigger7884.js"; // #8828
+
+import { launchAtFoot8828, sourceAtFoot8828, type LaunchPlan8828 } from "./engine/v4/mechanics/attackLaunch8828.ts";
+import { takeWheel8828 } from "./engine/v4/mechanics/followWheel8828.ts";
+import { round2 } from "./engine/v4/timeline.ts";
 
 export const STAGE_PLAN_ORDER_KIND = "stage_plan";
 export const STAGE_PLAN_LEG_EVENT = "stage_plan_leg";
@@ -99,7 +104,7 @@ type ResolvedLeg = {
   fromDropped: boolean;
   routeReason: "kom" | "final_km" | "long_attack" | null;
   /** #8828 (KUN kontakten): "Angrib paa" et sted. Angrebet holder til `untilKm` (toppen, eller maal). Udeladt = som foer. */
-  longAttack?: { untilKm: number };
+  longAttack?: { untilKm: number; kind: EnginePlace7884["kind"] };
 };
 
 /**
@@ -112,6 +117,7 @@ type ResolvedLeg = {
  *  - entryGroups: gruppebilledet ved segmentets start, efter afsaettet (til "hentet").
  */
 export type LongAttack7884State = {
+  launch?: LaunchPlan8828;
   pending: string[];
   active: Map<string, number>;
   caught: Map<string, number>;
@@ -200,7 +206,7 @@ function resolveLegs(legs: readonly StagePlanLeg[], route: StagePlanRoute, place
     // #8828: et sted ("Angrib paa") skifter ved foden; planen er valideret mod de samme steder.
     const place = places7884 && i > 0 && isPlaceTrigger7884(from) ? (placeForTrigger7884(from, places7884) as EnginePlace7884 | null) : null;
     if (place) {
-      return { task: leg.task, effort: TASK_EFFORT[leg.task] as EffortLevel, hunt: legHuntTask(leg), fromKm: place.foot_km, fromDropped: false, routeReason: "long_attack", longAttack: { untilKm: place.until_km } };
+      return { task: leg.task, effort: TASK_EFFORT[leg.task] as EffortLevel, hunt: legHuntTask(leg), fromKm: place.foot_km, fromDropped: false, routeReason: "long_attack", longAttack: { untilKm: place.until_km, kind: place.kind } };
     }
     if (from?.at === "final_km") {
       fromKm = Math.max(0, route.distance_km - STAGE_PLAN_FINAL_KM);
@@ -221,7 +227,7 @@ export function createStagePlanRuntime(
   orders: readonly TeamOrder[],
   route: RouteV2,
   entrants: Readonly<Record<string, Entrant>>,
-  opts: { droppedFront7635?: boolean; jerseyHunt7855?: boolean; longAttack7884?: boolean } = {},
+  opts: { droppedFront7635?: boolean; jerseyHunt7855?: boolean; longAttack7884?: boolean; launch?: LaunchPlan8828 } = {},
 ): StagePlanRuntime | null {
   const planRoute = stagePlanRouteFromV4(route, { jerseyHunt7855: opts.jerseyHunt7855 === true }); // #7855 (slukket)
   const legs = new Map<string, ResolvedLeg[]>();
@@ -275,7 +281,7 @@ export function createStagePlanRuntime(
   if (opts.droppedFront7635 === true) rt.front7635 = { prevGroupOf: null, seen: new Set(), attackGroups: new Set(), streak: new Map() };
   if (opts.jerseyHunt7855 === true) rt.huntRoute7855 = planRoute; // #7855
   if (huntFallback.length > 0) rt.huntFallback7855 = huntFallback.sort(); // #7855
-  if (longAttackRiders > 0) rt.longAttack7884 = { pending: [], active: new Map(), caught: new Map(), entryGroups: null }; // #8828
+  if (longAttackRiders > 0) rt.longAttack7884 = { ...(opts.launch ? { launch: opts.launch } : {}), pending: [], active: new Map(), caught: new Map(), entryGroups: null }; // #8828
   // #7855 valg 3 (ejer 13/11): den forsigtige laesning (dommerens S5, S6, S7 er aabne ejer-valg):
   // kun hjaelperen og kun "Hent point" paa udbrudsleddet; kun traetheden efter etapen aendres.
   if (opts.jerseyHunt7855 === true) {
@@ -569,9 +575,25 @@ export function advanceStagePlan(
       next = droppedIdx;
       reason = breakawayLeg ? (rt.everInEscape.has(riderId) ? "caught" : "missed_break") : "dropped";
     } else {
-      while (next + 1 < legs.length && legs[next + 1].fromKm !== null && switchesNow(legs[next + 1]) && !holdsForHunt(legs[next], legs[next + 1].fromKm as number) && !holdsForLongAttack(riderId, next, legs[next])) {
-        next += 1;
-        reason = legs[next].routeReason;
+      for (let i = cur + 1; i < legs.length; i++) {
+        const candidate = legs[i];
+        if (candidate.fromKm === null || !switchesNow(candidate) || holdsForHunt(legs[next], candidate.fromKm) || holdsForLongAttack(riderId, next, legs[next])) break;
+        if (la?.launch && candidate.longAttack) {
+          // Et forpasset sted kan aldrig udløses senere. Forrige opgave gælder fortsat.
+          const foot = candidate.longAttack.kind === "climb" ? candidate.fromKm : round2(candidate.fromKm);
+          // Ruten genbruger en nærliggende finalegrænse på begge sider af punktet (#7383).
+          const atFinale = candidate.longAttack.kind === "finale" && isFinalKmBoundary7383(segment.from_km, foot);
+          if (!atFinale && foot > segment.from_km) break;
+          if (!atFinale && foot < segment.from_km) continue;
+          // På nedkørslen skal også uheld ved selve indgangen være kendt før afsættet.
+          if (candidate.longAttack.kind === "finale" && segment.kind === "descent") break;
+          const source = sourceAtFoot8828(state, riderId, la.launch);
+          if (!source) continue;
+          la.launch.pending.set(riderId, { leg: i, source });
+          break;
+        }
+        next = i;
+        reason = candidate.routeReason;
       }
     }
     if (next === cur || reason === null) continue;
@@ -623,12 +645,14 @@ export function advanceStagePlanAtFinish(
     // #8828 (KUN kontakten): et aktivt "Angrib paa" der holder til maal, skifter ikke foer finalen.
     const la = rt.longAttack7884;
     const holds = (idx: number) => la !== undefined && la.active.get(riderId) === idx && legs[idx].longAttack !== undefined && segment.to_km <= (legs[idx].longAttack as { untilKm: number }).untilKm;
-    while (next + 1 < legs.length && legs[next + 1].fromKm !== null && (legs[next + 1].fromKm as number) <= segment.to_km && !holds(next)) next += 1;
+    for (let i = cur + 1; i < legs.length && legs[i].fromKm !== null && (legs[i].fromKm as number) <= segment.to_km && !holds(next); i++) {
+      if (!la?.launch || !legs[i].longAttack) next = i;
+    }
     if (next === cur) continue;
     rt.current.set(riderId, next);
     rt.ridden.get(riderId)?.add(next);
     la?.active.delete(riderId); // #8828: et led der foerst begynder i finalen, saetter ikke af (det er "Alt ud" i finalen)
-    const km = Math.max(segment.from_km, legs[cur + 1].fromKm as number);
+    const km = Math.max(segment.from_km, legs[la?.launch ? next : cur + 1].fromKm as number);
     events.push({
       km: Math.round(km * 100) / 100,
       type: STAGE_PLAN_LEG_EVENT,
@@ -692,10 +716,68 @@ export function stagePlanLongAttackStart7884(rt: StagePlanRuntime | null, groups
   return out;
 }
 
+/** #7383 beholder nedkørslen hel. Find kun de finaleordrer der skal prøves undervejs.
+ * De øvrige opgaver, herunder "sat", afgøres stadig én gang ved segmentgrænsen. */
+export function descentFinale8828(rt: StagePlanRuntime | null, segment: Segment) {
+  const plan = rt?.longAttack7884?.launch;
+  if (!rt || !plan || segment.kind !== "descent") return null;
+  const legs = new Map<string, number>();
+  let km = 0;
+  for (const id of rt.riderIds) {
+    const orders = rt.legs.get(id)!;
+    const current = rt.current.get(id) ?? 0;
+    const leg = orders.findIndex((order, i) => i > current && order.longAttack?.kind === "finale");
+    if (leg < 0) continue;
+    const at = round2(orders[leg].fromKm!);
+    if (at >= segment.to_km || (at < segment.from_km && !isFinalKmBoundary7383(segment.from_km, at))) continue;
+    km = Math.max(at, segment.from_km);
+    legs.set(id, leg);
+  }
+  if (!legs.size) return null;
+  return {
+    km,
+    prepare(state: EngineState) {
+      for (const [id, leg] of legs) {
+        const source = sourceAtFoot8828(state, id, plan);
+        if (source) plan.pending.set(id, { leg, source });
+      }
+      return plan.pending.size > 0;
+    },
+  };
+}
+
+/** Kun gennemførte afsæt bliver til aktive angreb og tæller i efterbelastningen. */
+export function stagePlanLaunch8828(
+  rt: StagePlanRuntime, state: EngineState, entrants: Readonly<Record<string, Entrant>>,
+  segmentIndex: number, km: number, frontSeconds: number,
+) {
+  const la = rt.longAttack7884!;
+  const plan = la.launch!;
+  const follow = takeWheel8828(plan, state, entrants, id =>
+    !la.active.has(id) && !!rt.legs.get(id)?.some((leg, index) =>
+      index > (rt.current.get(id) ?? 0) && leg.longAttack?.kind === "climb" && (leg.fromKm ?? 0) > km));
+  const { groups, starts, follower } = launchAtFoot8828(state.groups, plan, segmentIndex, km, frontSeconds, follow);
+  const events: TimelineEvent[] = [];
+  for (const { id, leg, event } of starts) {
+    rt.current.set(id, leg);
+    rt.ridden.get(id)?.add(leg);
+    la.active.set(id, leg);
+    events.push({
+      km: event.km, type: STAGE_PLAN_LEG_EVENT,
+      params: { rider_id: id, leg, task: "attack", reason: "long_attack", exact_km: event.km, exact_time: event.params.exact_time },
+    }, event);
+  }
+  plan.pending.clear();
+  la.entryGroups = groups;
+  if (follower) plan.followed = follower;
+  return { groups, events, follower };
+}
+
 /** #7380: den opgave hver rytter med plan koerer segmentet med (samme led som stagePlanEntrants). */
-export function stagePlanCurrentTasks(rt: StagePlanRuntime): Record<string, StagePlanTask> {
+export function stagePlanCurrentTasks(rt: StagePlanRuntime, follower?: string): Record<string, StagePlanTask> {
   const out: Record<string, StagePlanTask> = {};
   for (const riderId of rt.riderIds) out[riderId] = longAttackLeg7884(rt, riderId)?.task ?? rt.legs.get(riderId)![rt.current.get(riderId) ?? 0].task;
+  if (follower) out[follower] = "follow_moves";
   return out;
 }
 
@@ -782,6 +864,8 @@ export function stagePlanLoadEfforts(rt: StagePlanRuntime): Record<string, Effor
       const huntEffort = TASK_EFFORT[legs[0].hunt as StagePlanTask] as EffortLevel;
       if (EFFORT_RANK[huntEffort] > EFFORT_RANK[best]) best = huntEffort;
     }
+    const wheelEffort = TASK_EFFORT.follow_moves as EffortLevel;
+    if (rt.longAttack7884?.launch?.followed === riderId && EFFORT_RANK[wheelEffort] > EFFORT_RANK[best]) best = wheelEffort;
     out[riderId] = best;
   }
   return out;

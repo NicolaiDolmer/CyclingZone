@@ -193,6 +193,8 @@ export interface RouteOptions {
   delay?: (url: string) => number;
   /** Sand: historikkens rækkekald (ikke nøgletallene) svarer med 500. */
   failRows?: () => boolean;
+  /** Sand: nøgletallenes kald (købt og solgt) svarer med 500. */
+  failTotals?: () => boolean;
 }
 
 /** Sidens rækkekald (ikke nøgletallenes): det eneste, der beder om ryttere. */
@@ -210,6 +212,9 @@ export async function routeHistory(page: Page, data: HistoryData, options: Route
       "access-control-allow-credentials": "true",
       "access-control-expose-headers": "Content-Range",
     };
+    if (options.failTotals?.() && request.url().includes("/auctions?") && !isRowsRequest(request.url())) {
+      return route.fulfill({ status: 500, contentType: "application/json", headers, body: JSON.stringify({ message: "e2e" }) });
+    }
     if (options.failRows?.() && isRowsRequest(request.url())) {
       return route.fulfill({ status: 500, contentType: "application/json", headers, body: JSON.stringify({ message: "e2e" }) });
     }

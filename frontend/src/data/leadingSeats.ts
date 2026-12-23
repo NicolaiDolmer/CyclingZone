@@ -4,9 +4,9 @@
 // Mit hold er endnu ikke flyttet til datalaget (#6494); siden kalder funktionen fra sin egen
 // indlæsning, og opslaget bor her, så UI-filerne ikke selv slår op (check-data-access.mjs).
 import { supabase } from "../lib/supabase.ts";
-import { leadingSeniorSeats, type LeadingAuction } from "../components/team/squadActionModel.ts";
+import { leadingSeatsOf, type LeadingAuction, type LeadingSeats } from "../components/team/squadActionModel.ts";
 
-export async function fetchLeadingSeats(teamId: string): Promise<number | null> {
+export async function fetchLeadingSeats(teamId: string): Promise<LeadingSeats | null> {
   try {
     // pagination-safe: et hold kan kun føre så mange auktioner, som klubloftet tillader (CLUB_RIDER_CAP).
     const { data, error } = await supabase
@@ -14,7 +14,7 @@ export async function fetchLeadingSeats(teamId: string): Promise<number | null> 
       .select("id, is_youth, reservation_squad")
       .eq("current_bidder_id", teamId)
       .in("status", ["active", "extended"]);
-    return error ? null : leadingSeniorSeats((data || []) as LeadingAuction[]);
+    return error ? null : leadingSeatsOf((data || []) as LeadingAuction[]);
   } catch {
     return null;
   }

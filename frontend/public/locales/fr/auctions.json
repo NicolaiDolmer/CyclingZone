@@ -72,6 +72,7 @@
     "filterAll": "Tout",
     "filterBought": "Achetés ({count})",
     "filterSold": "Vendus ({count})",
+    "totalsError": "Impossible de charger les totaux.",
     "emptyWon": "Tu n'as encore remporté aucune enchère",
     "emptySold": "Tu n'as encore vendu aucun coureur",
     "emptyLost": "Aucune enchère perdue dans ton historique",
@@ -172,6 +173,13 @@
   },
   "list": {
     "countLine": "Affichage de {shown} enchères sur {total}"
+  },
+  "seasonChange": {
+    "paused": "La saison {season} se prépare. Les enchères sont en pause et reprennent à son ouverture. Tes offres comptent toujours.",
+    "pausedNoSeason": "La nouvelle saison se prépare. Les enchères sont en pause et reprennent à son ouverture. Tes offres comptent toujours.",
+    "pausedTimer": "Pause",
+    "retireeBefore": "Il prend sa retraite à la fin de la saison, son enchère doit donc se terminer avant {day} {time}.",
+    "retireeTooLate": "Il prend sa retraite à la fin de la saison. Il est trop tard pour le mettre aux enchères."
   },
   "timer": {
     "completed": "Terminée",

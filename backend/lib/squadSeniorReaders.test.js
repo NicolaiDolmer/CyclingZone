@@ -60,6 +60,10 @@ const YOUTH_MEMBERSHIP_MAINTENANCE = new Set([
   "2026-10-22-7039-youth-retire-vacate-fallback.sql",
 ]);
 
+// #8931: only installs functions; the groups move later, by a script the owner approves. The gate
+// checks that nothing outside the function bodies touches a youth group.
+const YOUTH_FUNCTIONS_ONLY = new Set(["2026-12-23-8931-youth-season-groups.sql"]);
+
 // ── Kilde-scanner ────────────────────────────────────────────────────────────────
 
 const toPosix = (p) => p.split(sep).join("/");
@@ -196,6 +200,10 @@ const KNOWN_UNSCOPED_LEAGUE_READERS = Object.freeze({
   "frontend/src/data/dashboardData.ts": {
     count: 1, blocksYouthSeed: true,
     reason: "Dashboardets core-opslag (#6494, flyttet fra DashboardPage.jsx); pulje-etiketter/-træ uden squad-filter (spec §7).",
+  },
+  "frontend/src/data/raceCentreData.ts": {
+    count: 1, blocksYouthSeed: false,
+    reason: "Det nye Løbscenter (#9723) viser alle tre trupper: hver pulje hentes med sin squad, og divisionsvælgeren deler dem op i Senior, U23 og Junior.",
   },
   "frontend/src/pages/RaceCentrePage.jsx": {
     count: 1, blocksYouthSeed: true,
@@ -340,6 +348,11 @@ function stripSqlComments(sql) {
   return sql.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
+/** What the migration itself runs: function bodies are installed, not executed. */
+function withoutFunctionBodies(sql) {
+  return stripSqlComments(sql).replace(/\bAS\s+\$\$[\s\S]*?\$\$/g, "AS ''");
+}
+
 function youthSeedStatements(sql) {
   const hits = [];
   for (const raw of stripSqlComments(sql).split(";")) {
@@ -364,6 +377,13 @@ test("#5517 seed-gate: ingen auto-migration seeder ungdomspuljer før de blokere
       assert.doesNotMatch(stripSqlComments(sql), /\b(?:INSERT\s+INTO|UPDATE)\s+(?:public\.)?league_divisions\b/i);
       continue;
     }
+    if (YOUTH_FUNCTIONS_ONLY.has(file)) {
+      const runs = withoutFunctionBodies(sql);
+      assert.match(runs, /CREATE OR REPLACE FUNCTION public\.apply_youth_season_groups\(/);
+      assert.deepEqual(youthSeedStatements(runs), [], `${file} moves youth teams while migrating`);
+      assert.doesNotMatch(runs, /(?:^|;)\s*(?:DO|SELECT|CALL|WITH|INSERT|DELETE)\b/i, `${file} may not call its functions`);
+      continue;
+    }
     for (const stmt of youthSeedStatements(sql)) seeds.push(`${file}: ${stmt}`);
   }
   const blocking = Object.entries(KNOWN_UNSCOPED_LEAGUE_READERS).filter(([, e]) => e.blocksYouthSeed).map(([rel]) => rel);
@@ -378,6 +398,10 @@ test("#5517 seed-gate: ingen auto-migration seeder ungdomspuljer før de blokere
 test("#5517 seed-gaten ville genkende en seed (selvtest)", () => {
   assert.equal(youthSeedStatements("INSERT INTO public.league_divisions (squad, tier, pool_index, label) VALUES ('u23', 1, 0, 'U23 Division 1');").length, 1);
   assert.equal(youthSeedStatements("UPDATE teams SET u23_league_division_id = 42 WHERE id = 'x';").length, 1);
+  // #8931: a function body is only installed, but the same statement outside it is a seed.
+  const move = "UPDATE public.teams SET u23_league_division_id = 42 WHERE id = 'x';";
+  assert.deepEqual(youthSeedStatements(withoutFunctionBodies(`CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN ${move} END; $$;`)), []);
+  assert.equal(youthSeedStatements(withoutFunctionBodies(`CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN END; $$; ${move}`)).length, 1);
   // A2's egen DDL (CHECK/COMMENT nævner 'u23') er IKKE en seed.
   assert.deepEqual(youthSeedStatements(readFileSync(join(DATABASE_DIR, MIGRATION_FILE), "utf8")), []);
   assert.deepEqual(youthSeedStatements("INSERT INTO league_divisions (tier, pool_index, label) VALUES (1, 0, 'Division 1');"), []);

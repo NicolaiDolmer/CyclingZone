@@ -72,6 +72,7 @@
     "filterAll": "Alle",
     "filterBought": "Gekocht ({count})",
     "filterSold": "Verkocht ({count})",
+    "totalsError": "De totalen konden niet worden geladen.",
     "emptyWon": "Je hebt nog geen veilingen gewonnen",
     "emptySold": "Je hebt nog geen renners verkocht",
     "emptyLost": "Geen verloren veilingen in je geschiedenis",
@@ -172,6 +173,13 @@
   },
   "list": {
     "countLine": "{shown} van {total} veilingen getoond"
+  },
+  "seasonChange": {
+    "paused": "Seizoen {season} wordt klaargezet. Veilingen staan op pauze en gaan verder zodra het opent. Je biedingen blijven gelden.",
+    "pausedNoSeason": "Het nieuwe seizoen wordt klaargezet. Veilingen staan op pauze en gaan verder zodra het opent. Je biedingen blijven gelden.",
+    "pausedTimer": "Pauze",
+    "retireeBefore": "Hij stopt aan het einde van het seizoen, dus zijn veiling moet klaar zijn vóór {day} {time}.",
+    "retireeTooLate": "Hij stopt aan het einde van het seizoen. Het is te laat om hem te veilen."
   },
   "timer": {
     "completed": "Afgerond",

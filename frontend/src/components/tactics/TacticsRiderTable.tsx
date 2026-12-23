@@ -12,6 +12,7 @@
 import { useState, type ReactNode } from "react";
 import { RiderLink } from "../race/stagePageV2/ui.ts";
 import { Flag as FlagJs } from "../Flag.jsx";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
 import { AlertTriangleIcon as AlertTriangleIconJs, ArrowDownIcon as ArrowDownIconJs, ArrowUpIcon as ArrowUpIconJs, ChevronDownIcon as ChevronDownIconJs, LockIcon as LockIconJs } from "../ui/index.js";
 import { statPlateStyle as statPlateStyleJs } from "../../lib/statColor.js";
 import { RouteMatchPlate } from "../planning/SquadTable.tsx";
@@ -46,7 +47,6 @@ export interface TacticsRiderRow {
   id: string;
   name: string | null;
   /** "R. Yamada" til telefonens tids-akse. */
-  shortName: string;
   nation: string | null;
   /** Mestertrøje og talentmærke ved navnet (rytterens egne komponenter), eller null. */
   marks: ReactNode | null;
@@ -94,7 +94,7 @@ export interface TacticsRiderTableProps {
 
 type SortKey = "rider" | "role" | "rating" | "form" | "match" | "fatigue";
 
-const TH = "px-1.5 py-1.5 text-left text-2xs font-medium uppercase tracking-wider text-cz-3 whitespace-nowrap";
+const TH = `px-1.5 py-1.5 text-left text-2xs font-medium uppercase tracking-wider text-cz-3 whitespace-nowrap ${SENTENCE_CASE}`;
 const TD = "px-1.5 py-2 align-top";
 
 function NumPlate({ value, scale = "rating" }: { value: number | null; scale?: string }) {
@@ -201,7 +201,7 @@ function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string
   const active = sort?.key === sortKey;
   return (
     <th className={`${TH} ${right ? "text-right" : ""}`} aria-sort={active ? (sort!.dir === 1 ? "ascending" : "descending") : "none"}>
-      <button type="button" onClick={() => onSort(sortKey)} className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-cz-1 ${active ? "text-cz-1" : ""}`}>
+      <button type="button" onClick={() => onSort(sortKey)} className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-cz-1 ${active ? "text-cz-1" : ""} ${SENTENCE_CASE}`}>
         {label}
         {active && (sort!.dir === 1 ? <ArrowUpIcon size={10} aria-hidden="true" /> : <ArrowDownIcon size={10} aria-hidden="true" />)}
       </button>
@@ -301,7 +301,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     )}
                   </td>
                   <td className={TD}><LockButton lock={row.lock} /></td>
-                  <td className={TD}><DayLoadCell load={row.dayLoad} label={words.dayLoad} /></td>
+                  <td className={TD}>{!row.abandoned && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}</td>
                 </tr>,
                 row.rolePicker ? (
                   <tr key={`${row.id}-role`} className="border-b border-cz-border bg-cz-subtle">
@@ -327,7 +327,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
 
       {/* Telefon / smalt panel: wireframets tids-akse (Rider | rutedelene) og et åbent kort pr. rytter. */}
       <div className="@4xl:hidden" data-tactics-timeline>
-        <div className={`grid items-end gap-x-2 border-b border-cz-border pb-1.5 text-2xs font-medium uppercase tracking-wider text-cz-3`} style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${Math.max(1, partLabels.length)}, minmax(0,1fr))` }}>
+        <div className={`grid items-end gap-x-2 border-b border-cz-border pb-1.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${Math.max(1, partLabels.length)}, minmax(0,1fr))` }}>
           <span>{columns.rider}</span>
           {partLabels.length ? partLabels.map((label) => <span key={label} className="leading-tight">{label}</span>) : <span>{columns.effort}</span>}
         </div>
@@ -346,7 +346,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-cz-1">
                       {row.nation && <Flag code={row.nation} className="shrink-0" />}
-                      <span className="truncate">{row.shortName}</span>
+                      <span className="min-w-0 break-words">{row.name || "—"}</span>
                     </span>
                     <span className="text-2xs text-cz-3">
                       {row.roleLabel}{row.dayLoad ? " · " : ""}{row.dayLoad && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}

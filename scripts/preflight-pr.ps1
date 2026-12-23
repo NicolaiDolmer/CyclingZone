@@ -26,7 +26,7 @@ if (Test-AutomaticVerifyLock) {
   $scriptArgs = @()
   if ($PrTitle) { $scriptArgs += @("-PrTitle", $PrTitle) }
   if ($PrBodyFile) { $scriptArgs += @("-PrBodyFile", $PrBodyFile) }
-  & $pwsh -NoProfile -File (Join-Path $PSScriptRoot "verify-lock.ps1") -Automatic -Label "preflight-pr" -- $pwsh -NoProfile -File $PSCommandPath @scriptArgs
+  & $pwsh -NoProfile -File (Join-Path $PSScriptRoot "verify-lock.ps1") -Automatic -Light -Label "preflight-pr" -- $pwsh -NoProfile -File $PSCommandPath @scriptArgs
   exit $LASTEXITCODE
 }
 $root = (& git rev-parse --show-toplevel).Trim()
