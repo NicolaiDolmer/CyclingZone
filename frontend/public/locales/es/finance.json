@@ -192,7 +192,8 @@
   "tour": {
     "balance": {
       "title": "Tu saldo y tu flujo de caja",
-      "body": "El saldo cambia con el patrocinio (ingreso al inicio de la temporada), los salarios (se pagan al inicio de la temporada siguiente, después de que llegue el patrocinio), los fichajes y los premios en metálico (continuos). Los números rojos indican saldo negativo, y el mecanismo de préstamo de emergencia entra en juego al inicio de la próxima temporada si el patrocinio y el saldo no cubren el salario y los intereses."
+      "body": "El saldo cambia con el patrocinio (ingreso al inicio de la temporada), los salarios (se pagan al inicio de la temporada siguiente, después de que llegue el patrocinio), los fichajes y los premios en metálico (continuos). Los números rojos indican saldo negativo, y el mecanismo de préstamo de emergencia entra en juego al inicio de la próxima temporada si el patrocinio y el saldo no cubren el salario y los intereses.",
+      "bodyCrossSeason": "El saldo cambia con el patrocinio (ingreso al inicio de la temporada), los salarios (se pagan al inicio de la temporada siguiente, después de que llegue el patrocinio), los fichajes y los premios en metálico (continuos). Los números rojos indican saldo negativo. Si el dinero del patrocinio y tu saldo no cubren los salarios, tu saldo baja de cero y no puedes comprar ciclistas hasta que vuelva a estar por encima de cero."
     },
     "debtCeiling": {
       "title": "Tope de deuda por división",

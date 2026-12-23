@@ -20,10 +20,11 @@
 // Funktionerne er dem, der koerer i prod: md5(prosrc) er laest i prod 13/11 (kun laesning) og
 // tjekkes her. Kolonnetyperne for evner, tilstand og score er prods (smallint), ikke fixturens.
 // PGlite har én forbindelse: laase og samtidighed proeves ikke her (se trainNowInstant7737.pg17).
-import { test, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { closePgliteAfterTest } from "./testdb/closePgliteAfterTest.ts";
 import { SCENARIOS, seedState, createFake, canon, firstDifference } from "./trainNowSameResult7982.harness.js";
 
 const file = async (name) => (await readFile(new URL(`../../database/${name}`, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
@@ -45,7 +46,7 @@ const REPLAYED = new Set(["register_training_date_work", "freeze_train_now_date_
 const ABILITY_COLUMNS = ["climbing", "time_trial", "sprint", "punch", "endurance", "cobblestone", "acceleration", "recovery", "tactics", "positioning", "prolog", "flat", "tempo", "durability", "descending", "aggression", "hidden_potential", "teamwork", "leadership"];
 
 async function newDb() {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(await readFile(new URL("./__fixtures__/trainingHeldSchema.sql", import.meta.url), "utf8"));
   for (const name of ["2026-09-29-5928-training-condition-date.sql", "2026-09-29-5928-training-condition-partial.sql", "2026-09-29-5928-training-condition-recovery.sql", "2026-09-29-5928-training-condition-initialization.sql"]) await db.exec(await file(name));
   await db.exec("ALTER TABLE race_results ADD COLUMN rider_id uuid; ALTER TABLE training_day_runs ADD COLUMN id uuid DEFAULT gen_random_uuid(); ALTER TABLE app_config ADD COLUMN description text");
@@ -176,11 +177,9 @@ function tableDifferences(table, keys, fakeRows, dbRows, shared) {
   return out;
 }
 
-const dbs = [];
-after(async () => { for (const db of dbs) await db.close(); });
 
 test("databasens funktioner er dem, der koerer i prod (md5 af kildeteksten)", async () => {
-  const db = await newDb(); dbs.push(db);
+  const db = await newDb();
   for (const [name, md5] of Object.entries(PROD_SOURCE_MD5)) {
     const { rows } = await db.query("SELECT md5(p.prosrc) AS md5 FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname=$1", [name]);
     assert.ok(rows.some((row) => row.md5 === md5), `${name}: repoets funktion er ikke den, der koerte i prod 13/11`);
@@ -197,7 +196,7 @@ export async function replayScenario(name, { log = null, stopBefore = null } = {
   const scenario = SCENARIOS[name];
   const state = seedState(scenario.seed);
   const fake = createFake(state, { failRpc: (ctx) => scenario.fail?.(ctx) === true });
-  const db = await newDb(); dbs.push(db);
+  const db = await newDb();
   const columns = {};
   for (const table of [...new Set([...Object.keys(INPUT), ...Object.keys(COMPARED)])]) columns[table] = await columnsOf(db, table);
   // Tilstanden tages, som den ville se ud efter en tur over nettet (JSON): en noegle uden vaerdi
@@ -274,7 +273,7 @@ for (const name of CASES) {
 // maa trykket kalde den faerre gange i trin 4a (saettet taeller den ikke som en skrivning).
 test("en genregistrering af en registreret dato aendrer intet i databasen", async () => {
   const state = seedState(SCENARIOS.lille_hold_uden_loeb.seed);
-  const db = await newDb(); dbs.push(db);
+  const db = await newDb();
   for (const table of ["riders", "rider_condition", "rider_derived_abilities", "app_config"]) await replace(db, table, state[table], await columnsOf(db, table));
   const args = { p_team_id: state.teams[0].id, p_season_id: state.seasons[0].id, p_tick_date: "2026-11-09", p_game_days: [41, 42, 43, 44, 45], p_expected_rider_ids: state.riders.map((row) => row.id), p_deadline_at: "2026-11-10T01:00:00Z", p_registered_at: "2026-11-09T06:00:00Z" };
   const first = await call(db, "register_training_date_work", args);

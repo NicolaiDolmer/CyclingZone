@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Portal from "./Portal.jsx";
 import { toastClass } from "./toastStyles.js";
+import { createToastTimers } from "./toastTimers.ts";
 import { XIcon, InfoIcon, CheckIcon, AlertTriangleIcon } from "./icons/index.jsx";
 
 const TONE_ICON = {
@@ -45,11 +46,13 @@ export function Toast({ tone = "info", title, description, onClose, closeLabel =
 // via onDismiss(id). Konsoliderer OverbidToast-positioneringen.
 /** @param {{ toasts?: Array<{ id: string, tone?: string, title: string, description?: string }>, onDismiss?: (id: string) => void, duration?: number }} props */
 export function ToastViewport({ toasts = [], onDismiss, duration = 4000 }) {
+  // #9701: urene lever på tværs af renders. En ny besked må ikke starte de andres forfra.
+  const timersRef = useRef(/** @type {ReturnType<typeof createToastTimers> | null} */ (null));
   useEffect(() => {
-    if (!toasts.length) return undefined;
-    const timers = toasts.map((t) => setTimeout(() => onDismiss?.(t.id), duration));
-    return () => timers.forEach(clearTimeout);
+    timersRef.current ??= createToastTimers();
+    timersRef.current.sync(toasts.map((t) => t.id), duration, onDismiss);
   }, [toasts, onDismiss, duration]);
+  useEffect(() => () => timersRef.current?.clear(), []);
 
   if (!toasts.length) return null;
   return (

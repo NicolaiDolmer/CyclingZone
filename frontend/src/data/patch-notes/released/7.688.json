@@ -1,0 +1,24 @@
+{
+  "version": "7.688",
+  "date": "2026-12-23",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Press Enter to pick a country",
+        "body": "When only one country matches what you type in the country filter, Enter now picks it. The same goes for Done on your phone."
+      },
+      "da": {
+        "title": "Tryk Enter for at vælge et land",
+        "body": "Når kun ét land passer til det, du skriver i landefilteret, vælger Enter det nu. Det samme gælder Udført på telefonen."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

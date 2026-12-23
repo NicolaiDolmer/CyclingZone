@@ -56,9 +56,17 @@
           "title": "Debt ceiling",
           "text": "Each division has a maximum debt: Division 1 {debtD1} CZ$, Division 2 {debtD2} CZ$, Division 3 {debtD3} CZ$, Division 4 {debtD4} CZ$. New loans are rejected if the loan plus its fee would push you over the ceiling. Automatic emergency loans can exceed it, but you get a warning and must cut costs."
         },
+        "debtCeilingCrossSeason": {
+          "title": "Debt ceiling",
+          "text": "Each division has a maximum debt: Division 1 {debtD1} CZ$, Division 2 {debtD2} CZ$, Division 3 {debtD3} CZ$, Division 4 {debtD4} CZ$. New loans are rejected if the loan plus its fee would push you over the ceiling."
+        },
         "emergencyLoan": {
           "title": "Emergency loans",
           "text": "Emergency loans carry a fee and interest set in the loan configuration (currently around 15% each). These rates are admin-configurable and may change; the loan form on the Finance page always shows the current numbers."
+        },
+        "emergencyLoanCrossSeason": {
+          "title": "When you cannot cover salaries",
+          "text": "If your money does not cover salaries at the season change, your balance goes below zero. You get no automatic loan, and you cannot buy riders until your balance is above zero again. An emergency loan from an earlier season runs on until you have paid it back."
         },
         "divisionBonus": {
           "title": "Division bonus (season end)",

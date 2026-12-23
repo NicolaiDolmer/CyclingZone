@@ -44,7 +44,8 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { needsVerifyLock, runVerification } from "../../scripts/run-verification.mjs";
-import { testArgumentBatches } from "./run-tests-args.mjs";
+import { localConcurrencyArgs, testArgumentBatches } from "./run-tests-args.mjs";
+import { selectAffectedTests } from "./affected-tests.mjs";
 import { selectShardFiles } from "../../scripts/ci/backend-test-assign.mjs";
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -82,7 +83,7 @@ function findTestFiles(dir, out) {
 function runNodeTest(extraArgs, files, isolationArgs = []) {
   const batches = testArgumentBatches(
     process.execPath,
-    ["--test", "--import", "./test-setup.js", ...isolationArgs, ...extraArgs],
+    ["--test", "--import", "./test-setup.js", ...isolationArgs, ...localConcurrencyArgs(extraArgs), ...extraArgs],
     files
   );
   // Every batch runs even after a failure, so CI reports all failing tests as the
@@ -101,7 +102,11 @@ function runNodeTest(extraArgs, files, isolationArgs = []) {
 // #6864: --backend-shard=i/N kører kun denne dels filer (flaget går ikke videre til node:test).
 const SHARD_FLAG = "--backend-shard=";
 const shardArg = process.argv.slice(2).find((arg) => arg.startsWith(SHARD_FLAG));
-const extraArgs = process.argv.slice(2).filter((arg) => arg !== shardArg);
+// #9303: --affected koerer kun de tests, aendringerne kan ramme. Hele pakken er
+// standard uden flaget og koerer altid paa GitHub.
+const AFFECTED_FLAG = "--affected";
+const onlyAffected = process.argv.slice(2).includes(AFFECTED_FLAG);
+const extraArgs = process.argv.slice(2).filter((arg) => arg !== shardArg && arg !== AFFECTED_FLAG);
 const isolatedAbsolute = path.join(backendRoot, ISOLATED_RELATIVE);
 const allTestFilesAbsolute = findTestFiles(backendRoot, []).sort();
 
@@ -120,7 +125,19 @@ if (!allTestFilesAbsolute.includes(isolatedAbsolute)) {
 const toPosix = (file) => path.relative(backendRoot, file).split(path.sep).join("/");
 const shardFiles =
   shardArg === undefined ? null : new Set(selectShardFiles(shardArg.slice(SHARD_FLAG.length), allTestFilesAbsolute.map(toPosix)));
-const inShard = (file) => !shardFiles || shardFiles.has(toPosix(file));
+const affected = onlyAffected
+  ? selectAffectedTests(allTestFilesAbsolute, { repoRoot: path.resolve(backendRoot, "..") })
+  : null;
+const affectedFiles = affected?.files ? new Set(affected.files) : null;
+if (affected) {
+  console.log(
+    affectedFiles
+      ? `[run-tests] ${affectedFiles.size} af ${allTestFilesAbsolute.length} testfiler er beroert (${affected.reason}). GitHub koerer hele pakken.`
+      : `[run-tests] Koerer alle testfiler: ${affected.reason}.`
+  );
+}
+const inShard = (file) =>
+  (!shardFiles || shardFiles.has(toPosix(file))) && (!affectedFiles || affectedFiles.has(file));
 
 // Relative paths reduce argv size; bounded batches also keep a growing suite
 // below Windows's CreateProcess limit, including flags and quoting (#6737).
@@ -140,5 +157,6 @@ if (inShard(isolatedAbsolute)) {
 }
 
 console.log(`\n[run-tests] Pass 2/2: remaining ${restFilesRelative.length} backend test files\n`);
-const restStatus = runNodeTest(extraArgs, restFilesRelative);
+// Uden filer ville `node --test` selv lede efter tests og koere alt.
+const restStatus = restFilesRelative.length ? runNodeTest(extraArgs, restFilesRelative) : 0;
 process.exit(restStatus);
