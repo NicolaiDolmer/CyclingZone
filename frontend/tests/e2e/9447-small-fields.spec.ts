@@ -76,3 +76,16 @@ test("træningens vælgere har plads til den større skrift på 360 px", async (
     .filter((f) => f.room < f.need));
   expect.soft(cut, "afskåret tekst").toEqual([]);
 });
+
+test("formplanens valgte løb vises i samme størrelse som før, så teksten ikke skæres mere af", async ({ page }) => {
+  await page.goto("/planning?tab=form");
+  const field = page.getByRole("combobox", { name: /Peak target for|Peak-mål for/ }).first();
+  await expect(field).toBeVisible();
+  const label = field.locator("xpath=following-sibling::span");
+  if (!(await touch(page))) return void (await expect(label).toBeHidden());
+  await expect(label).toBeVisible();
+  const chosen = await field.evaluate((el: HTMLSelectElement) => el.selectedOptions[0].textContent ?? "");
+  await expect(label).toHaveText(chosen);
+  expect(await label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(12.5);
+  expect(await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(16);
+});

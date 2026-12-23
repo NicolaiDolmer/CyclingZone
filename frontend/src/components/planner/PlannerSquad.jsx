@@ -177,17 +177,27 @@ function PeakSlot({ rider, slot, races, todayOrd, months, paybackDays, busy, dis
       {/* min-h[44px] på mobil (#2883 accept-kriterie: alle interaktive mål på
           /planner ≥44×44px — en select under det er et for lille tap-mål).
           Desktop-rækkerne beholder deres tættere rytme (md:min-h-0). */}
-      <select
-        className={`min-h-[44px] min-w-0 flex-1 rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] text-cz-1 disabled:opacity-50 md:min-h-0 ${peak ? "border-cz-border" : "border-dashed border-cz-border text-cz-3"}`}
-        value={currentTargetId ?? ""}
-        disabled={selectDisabled}
-        aria-label={t("squad.pickRace", { name: riderShortName(rider) })}
-        title={lockedTitle ?? undefined}
-        onChange={onChange}
-      >
-        <option value="">{t("squad.noPeak")}</option>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-      </select>
+      {/* #9447: på berøring er selve vælgeren 16 px, så iPhone ikke zoomer ind. Det valgte løb
+          vises oven på den i den gamle størrelse; ellers skæres "match 53" af på en telefon. */}
+      <span className="relative flex min-w-0 flex-1">
+        <select
+          className={`min-h-[44px] w-full min-w-0 rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] text-cz-1 disabled:opacity-50 pointer-coarse:text-transparent md:min-h-0 [&>option]:text-cz-1 ${peak ? "border-cz-border" : "border-dashed border-cz-border text-cz-3"}`}
+          value={currentTargetId ?? ""}
+          disabled={selectDisabled}
+          aria-label={t("squad.pickRace", { name: riderShortName(rider) })}
+          title={lockedTitle ?? undefined}
+          onChange={onChange}
+        >
+          <option value="">{t("squad.noPeak")}</option>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 start-[13px] end-[26px] hidden items-center text-[12.5px] pointer-coarse:flex ${peak ? "text-cz-1" : "text-cz-3"} ${selectDisabled ? "opacity-50" : ""}`}
+        >
+          <span className="truncate">{options.find((o) => o.id === currentTargetId)?.label ?? t("squad.noPeak")}</span>
+        </span>
+      </span>
       {peak && !isSuggestion && (
         <button
           type="button"
