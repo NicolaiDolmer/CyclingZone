@@ -1,16 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openPglite, source } from "../lib/__fixtures__/trainingRaceSlot9248Schema.js";
-import { deadlineProblem, formatRecipients, parseArgs, sendNotices } from "./notifyYouthSeat8931.mjs";
+import { deadlineProblem, formatRecipients, listCode, listEntries, onlyApproved, parseArgs, readApprovedList, saveList, sendNotices } from "./notifyYouthSeat8931.mjs";
 
 const user = (n) => `00000000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`;
 const recipient = (n, extra = {}) => ({ teamId: `team-${n}`, teamName: `Hold ${n}`, userId: user(n), title: "T", message: "a\n\nlinje\n\nb", squads: [{ squad: "junior" }], ...extra });
 
-test("uden --send sker der intet, og --send kræver ejerens antal", () => {
-  assert.deepEqual(parseArgs([]), { send: false, max: null });
-  assert.deepEqual(parseArgs(["--send", "--max=12"]), { send: true, max: 12 });
-  assert.throws(() => parseArgs(["--send"]), /kræver --max=N/);
-  assert.throws(() => parseArgs(["--sned"]), /Brug:/);
+test("uden --send sker der intet, og --send kræver koden for ejerens liste", () => {
+  assert.deepEqual(parseArgs([]), { send: false, approve: null });
+  assert.deepEqual(parseArgs(["--send", "--approve=0123456789ab"]), { send: true, approve: "0123456789ab" });
+  assert.throws(() => parseArgs(["--send"]), /kræver koden/);
+  for (const argv of [["--sned"], ["--approve=0123456789ab"], ["--send", "--approve=kort"], ["--send", "--send"]]) assert.throws(() => parseArgs(argv), /Brug:/);
 });
 
 test("beskeden sendes ikke, hvis skiftet er flyttet, ukendt eller fristen er overskredet", () => {
@@ -21,10 +24,24 @@ test("beskeden sendes ikke, hvis skiftet er flyttet, ukendt eller fristen er ove
   assert.match(deadlineProblem({ plannedAt: "2026-12-26T16:00:00Z", now: new Date("2026-12-26T16:00:00Z") }), /overskredet/);
 });
 
-test("flere modtagere, end ejeren har sagt ja til: intet sendes", async () => {
-  let calls = 0;
-  await assert.rejects(sendNotices({ supabase: {}, recipients: [recipient(1), recipient(2)], max: 1, notify: async () => { calls += 1; } }), /2 modtagere, men ejeren har sagt ja til 1/);
-  assert.equal(calls, 0);
+test("kun hold på ejerens liste får beskeden, også når listen har ændret sig", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pladsbesked-"));
+  const both = [{ squad: "u23" }, { squad: "junior" }];
+  const shown = [recipient(1), recipient(2, { squads: both }), recipient(3), recipient(4)];
+  const code = saveList(listEntries(shown), dir);
+  assert.match(code, /^[0-9a-f]{12}$/);
+  assert.equal(listCode(listEntries([...shown].reverse())), code, "rækkefølgen betyder intet");
+  assert.notEqual(listCode(listEntries(shown.slice(1))), code);
+
+  // Hold 1 har rettet op. Hold 2 mangler nu kun U23. Hold 3 er nu også ramt i U23. Hold 5 er nyt.
+  const now = [recipient(2, { squads: [{ squad: "u23" }] }), recipient(3, { squads: both }), recipient(4), recipient(5)];
+  const { recipients, added } = onlyApproved(now, readApprovedList(code, dir));
+  assert.deepEqual(recipients.map((r) => r.teamId), ["team-2", "team-4"]);
+  assert.deepEqual(added.map((r) => r.teamId), ["team-3", "team-5"]);
+
+  writeFileSync(join(dir, `pladsbesked-${code}.json`), JSON.stringify(listEntries(now)));
+  assert.throws(() => readApprovedList(code, dir), /passer ikke til koden/);
+  assert.throws(() => readApprovedList("ffffffffffff", dir), /ENOENT/);
 });
 
 test("højst én besked pr. hold, også når afsendelsen fejler midtvejs, og tallene ændrer sig før næste kørsel", async (t) => {
@@ -49,11 +66,11 @@ test("højst én besked pr. hold, også når afsendelsen fejler midtvejs, og tal
     return { data: rows, error: null };
   } }) }) };
   const recipients = [recipient(1), recipient(2), recipient(3)];
-  const first = await sendNotices({ supabase, recipients, max: 3 });
+  const first = await sendNotices({ supabase, recipients });
   assert.deepEqual([first.delivered, first.already, first.failed.map((f) => `${f.teamId}: ${f.error}`)], [2, 0, ["team-2: forbindelsen røg"]]);
 
   failFor = null;
-  const again = await sendNotices({ supabase, recipients: recipients.map((r) => ({ ...r, message: "nye tal" })), max: 3 });
+  const again = await sendNotices({ supabase, recipients: recipients.map((r) => ({ ...r, message: "nye tal" })) });
   assert.deepEqual([again.delivered, again.already, again.failed], [1, 2, []]);
   const { rows } = await db.query("SELECT user_id, type, count(*)::int AS n FROM public.notifications GROUP BY 1, 2 ORDER BY 1");
   assert.deepEqual(rows, [1, 2, 3].map((n) => ({ user_id: user(n), type: "admin_notice", n: 1 })));
