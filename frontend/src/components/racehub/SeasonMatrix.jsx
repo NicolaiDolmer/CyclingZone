@@ -582,7 +582,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
                               HVORFOR den bevarede opstilling står tonet ned. Samme
                               ord som Race Hub-kolonnen (selection.status.withdrawn). */}
                           {race.withdrawn && <LockIcon size={9} className="shrink-0 text-cz-3" aria-hidden="true" />}
-                          <span className={!embedded ? "truncate" : g.colSpan > 1 ? "break-words" : `max-sm:sr-only ${VERTICAL_TEXT}`}>{race.name}</span>
+                          <span className={!embedded ? "truncate" : g.colSpan > 1 ? "break-words" : VERTICAL_TEXT}>{race.name}</span>
                           <span className={`tabular-nums text-cz-3 shrink-0 ${embedded && g.colSpan === 1 && race.withdrawn ? VERTICAL_TEXT : ""}`}>
                             {race.withdrawn
                               ? t(race.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn")
