@@ -378,9 +378,9 @@ export async function developRidersForSeason({
     // #5842: ingen base_value/current_production_value her. Søndagskørslen
     // regner begge ud fra de nye evner og den nye sæson-alder, efter skiftet er
     // fuldført. Én kaldevej til værdikolonnerne; vagt i valuationRatingParity.test.js.
-    // #8531: med kontakten tændt gemmes faldet som en plan og falder gennem sæsonen. Ryttere på
-    // AI-hold og ryttere, der går på pension nu, får hele faldet med det samme, som før.
-    const gradual = gradualAging && !retirement.retire && !gradualAging.aiTeamIds.has(r.team_id);
+    // #8531: med kontakten tændt gemmes faldet som en plan og falder gennem sæsonen, ens for alle
+    // ryttere, også på AI-hold (ejer 23/12). Kun den, der stopper nu, får faldet med det samme.
+    const gradual = gradualAging && !retirement.retire;
     const levels = gradual
       ? Object.fromEntries(Object.entries(abilities).map(([key, value]) => [key, Math.round(value)])) : next;
     const abilityPatch = gradual ? {} : { ...next };
