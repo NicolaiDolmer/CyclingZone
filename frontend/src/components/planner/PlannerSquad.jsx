@@ -35,7 +35,7 @@ const ROW = "block md:table-row border-t border-cz-border md:border-t-0 py-3 md:
 // Eksporteret: PlannerDrawer's rytter-skuffe genbruger PRÆCIS samme kort-linje
 // (#4212/#4271 "kortet som kontrakt") — to formler for samme tal er
 // #3071-fejlklassen, så tallene skal komme fra ét sted.
-export function PeakValue({ peak, paybackDays, months, plainWindow = false }) {
+export function PeakValue({ peak, paybackDays, months }) {
   const { t } = useTranslation("planner");
   const value = peak?.value;
   if (!value || value.ceiling == null) return null;
@@ -95,7 +95,7 @@ export function PeakValue({ peak, paybackDays, months, plainWindow = false }) {
         )
       )}
       {!peak.isSuggestion && peak.windowStart && (
-        <div className={`mt-1 font-data text-3xs tabular-nums text-cz-3 ${plainWindow ? "" : "uppercase tracking-wider"}`}>
+        <div className="mt-1 font-data text-3xs tabular-nums text-cz-3">
           {t("squad.window", {
             start: formatOrdinalShort(dateToOrdinal(peak.windowStart), months),
             end: formatOrdinalShort(dateToOrdinal(peak.windowEnd), months),
@@ -277,10 +277,10 @@ export default function PlannerSquad({
         <table className="block w-full border-collapse md:table" data-sort-exempt="Rangeret efter rating; input-raekker, ikke en sammenlignings-tabel">
           <thead className="hidden md:table-header-group">
             <tr>
-              <th className="bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3">{t("squad.colRider")}</th>
-              <th className="bg-cz-card px-2 py-3 text-right font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3">{t("squad.colForm")}</th>
-              <th className="w-[38%] bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3">{t("squad.colTarget")}</th>
-              <th className="bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3">{t("squad.colValue")}</th>
+              <th className="bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold text-cz-3">{t("squad.colRider")}</th>
+              <th className="bg-cz-card px-2 py-3 text-right font-data text-2xs font-semibold text-cz-3">{t("squad.colForm")}</th>
+              <th className="w-[38%] bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold text-cz-3">{t("squad.colTarget")}</th>
+              <th className="bg-cz-card px-4 py-3 text-left font-data text-2xs font-semibold text-cz-3">{t("squad.colValue")}</th>
             </tr>
           </thead>
           <tbody className="block md:table-row-group">
@@ -309,14 +309,14 @@ export default function PlannerSquad({
                           {rider.nationality && <Flag code={rider.nationality} className="text-[11px]" />}
                           {rider.primaryType && <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} size="sm" />}
                           {rider.age != null && (
-                            <span className="whitespace-nowrap font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3">{t("squad.age", { age: rider.age })}</span>
+                            <span className="whitespace-nowrap font-data text-3xs tabular-nums text-cz-3">{t("squad.age", { age: rider.age })}</span>
                           )}
                           {/* #2772: sæson-belastning — en peak er kun troværdig hvis
                               rytteren ikke også er kørt træt i optakten. Tallet gør
                               opportunity cost synlig, uden en opfundet farve-tærskel. */}
                           {load.raceDays > 0 && (
                             <span
-                              className="whitespace-nowrap font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3"
+                              className="whitespace-nowrap font-data text-3xs tabular-nums text-cz-3"
                               title={t("squad.loadTitle", { races: load.races, days: load.raceDays })}
                             >{t("squad.load", { days: load.raceDays })}</span>
                           )}
@@ -396,7 +396,7 @@ function YouthPeaksSection({ riders, races, months, busy, onRemovePeak }) {
             <div className="flex min-w-0 items-center gap-1.5 md:w-[34%]">
               {rider.nationality && <Flag code={rider.nationality} className="text-2xs" />}
               <span className="truncate text-[13.5px] font-medium text-cz-1">{riderFullName(rider)}</span>
-              <span className="whitespace-nowrap font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3">{t(`squad.youth.squad.${rider.squad}`)}</span>
+              <span className="whitespace-nowrap font-data text-3xs tabular-nums text-cz-3">{t(`squad.youth.squad.${rider.squad}`)}</span>
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               {(rider.peaks || []).filter((p) => !p.isSuggestion && p.targetRaceId).map((p) => (

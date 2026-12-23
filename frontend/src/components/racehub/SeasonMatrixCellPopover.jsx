@@ -189,7 +189,7 @@ export default function SeasonMatrixCellPopover({
           {/* Rute-match (kontrakt 2d) — samme FitBar-mønster som AddRiderPopover. */}
           {fit != null && (
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-cz-border pt-2">
-              <span className="text-3xs uppercase tracking-wide text-cz-3">{t("matrix.lens.routeMatch")}</span>
+              <span className="text-3xs text-cz-3">{t("matrix.lens.routeMatch")}</span>
               <FitBar score={fit} />
             </div>
           )}

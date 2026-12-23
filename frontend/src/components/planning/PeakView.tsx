@@ -415,7 +415,7 @@ function TargetCell({ row, board, locked, onRemove }: { row: PeakRow; board: Pea
           <div className="min-w-0">
             <span className="font-semibold text-cz-accent-t">{t("peak.here")}</span>
             {/* Form-fanens egen linje: maalets vaerdi, payback efter toppen og en kollision med et andet loeb. */}
-            <PeakValue plainWindow peak={row.here} paybackDays={board.paybackDays} months={Array.isArray(months) ? months : undefined} />
+            <PeakValue peak={row.here} paybackDays={board.paybackDays} months={Array.isArray(months) ? months : undefined} />
           </div>
           {row.here.id && !row.here.locked && (
             <Button variant="ghost" size="sm" disabled={locked} onClick={() => onRemove(String(row.here?.id))}>

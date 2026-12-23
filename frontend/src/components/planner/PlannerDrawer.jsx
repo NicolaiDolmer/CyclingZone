@@ -116,7 +116,7 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
 
       {demands.length > 0 && (
         <div className="text-3xs text-cz-3 mb-2">
-          <span className="uppercase tracking-wide">{t("drawer.race.demands")}:</span>{" "}
+          <span>{t("drawer.race.demands")}:</span>{" "}
           {demands.map((d, i) => <span key={d.ability}>{i > 0 ? " · " : ""}{d.ability.replace(/_/g, " ")}</span>)}
         </div>
       )}
@@ -154,7 +154,7 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
         </>
       )}
 
-      <div className="text-3xs text-cz-3 uppercase tracking-wide mb-1.5">{t("drawer.race.rankedTitle")}</div>
+      <div className="text-3xs text-cz-3 mb-1.5">{t("drawer.race.rankedTitle")}</div>
       <div className="flex flex-col gap-1.5">
         {ranked.map(({ rider, score, contributions }) => {
           const peaking = peakingSet.has(rider.id);
@@ -256,7 +256,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
         </div>
       </div>
 
-      <div className="text-3xs text-cz-3 uppercase tracking-wide mb-1.5">{t("drawer.rider.abilities")}</div>
+      <div className="text-3xs text-cz-3 mb-1.5">{t("drawer.rider.abilities")}</div>
       <AbilityBars abilities={rider.abilities} />
 
       <div className="mt-4 flex flex-col gap-3">
@@ -356,7 +356,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
 
         {canAddPeak && targetable.length > 0 && (
           <label className="flex flex-col gap-1 mt-1">
-            <span className="text-3xs text-cz-3 uppercase tracking-wide">{t("drawer.rider.pickRace")}</span>
+            <span className="text-3xs text-cz-3">{t("drawer.rider.pickRace")}</span>
             <select
               className="bg-cz-card border border-cz-border rounded-cz px-2 py-1.5 text-[12px] text-cz-1"
               value="" disabled={busy}
