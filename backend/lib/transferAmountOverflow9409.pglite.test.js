@@ -287,10 +287,16 @@ test("#9670: marked buyer can bid, raise a proxy and offer a paid swap up to the
 
   const swap = cash_adjustment => postOffer({ offered_rider_id: id(501), requested_rider_id: RIDER.id,
     cash_adjustment }, marked, "/transfers/swaps");
-  for (const cash of [0, -100]) assert.equal((await swap(cash)).body.errorCode, "team_transfer_frozen");
   assert.equal((await swap(50_001)).body.errorCode, "cannot_afford_cash_adjustment");
   assert.equal((await swap(50_000)).code, 201);
   assert.deepEqual((await db.query("SELECT cash_adjustment FROM swap_offers")).rows, [{ cash_adjustment: 50_000 }]);
+  // Også uden egen betaling, og når holdet selv beder om penge (ejer 23/12).
+  for (const cash of [0, -100]) {
+    await db.exec("TRUNCATE swap_offers");
+    const res = await swap(cash);
+    assert.equal(res.code, 201, JSON.stringify(res.body));
+    assert.deepEqual((await db.query("SELECT cash_adjustment FROM swap_offers")).rows, [{ cash_adjustment: cash }]);
+  }
 });
 
 test("#9670: debt markers do not block acquiring or listing a rider, borrowing keeps its own restriction", async () => {
@@ -316,12 +322,13 @@ test("#9670: a frozen account with a debt marker still cannot buy or list", asyn
     [{ max_amount: 12_000 }, "/auctions/:id/proxy", "patch"],
     [{ rider_id: RIDER.id, offer_amount: 1200 }, "/transfers/offer", "post"],
     [{ offered_rider_id: id(501), requested_rider_id: RIDER.id, cash_adjustment: 1200 }, "/transfers/swaps", "post"],
+    [{ offered_rider_id: id(501), requested_rider_id: RIDER.id }, "/transfers/swaps", "post"],
     [{}, "/transfers/:id/auto-accept", "post"],
     [{ rider_id: id(501), asking_price: 1000 }, "/transfers", "post"],
   ];
   for (const [body, path, method] of trades) {
     const res = await postOffer(body, frozen, path, method, id(710));
-    assert.deepEqual([path, res.code, res.body?.errorCode], [path, 403, "team_transfer_frozen"]);
+    assert.deepEqual([path, res.code, res.body?.errorCode], [path, 403, "team_account_paused"]);
   }
   assert.deepEqual(await allOffers(), []);
   assert.deepEqual(otherWrites, []);

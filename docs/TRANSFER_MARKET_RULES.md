@@ -883,9 +883,8 @@ En tredje gate (auktions-adgang for nye konti, #3134) er fjernet i #7336; dens
   øvrige uafhængige krav gælder fortsat. Holdet kan også sælge på auktion og sætte ryttere
   på transferlisten (ejer 23/12). Er kontoen også spærret (`is_frozen`), kan holdet stadig
   hverken købe eller oprette salgsopslag. Ruterne tjekker ikke `is_frozen` alene.
-  `transfer_frozen` lukker stadig for nye lån. Ved nye bytteforslag
-  er det kun den part, der selv tilbyder betaling for den anden rytter, der
-  får åbnet for køb. Forslag uden egen betaling følger hidtidige regler.
+  Bytte er åbent, også uden egen betaling (ejer 23/12). `transfer_frozen` lukker kun
+  for nye lån.
 - **Markeds-pause** (`marketPause.js`): tre niveauer `none`/`auctions`/`all`. Ved genstart
   skubbes alle auktioners `calculated_end` frem med pausens varighed, så budgivere beholder
   deres resttid (`shiftCalculatedEnd`, `:31-36`). Målt 30/8: `market_pause_level = 'none'`.

@@ -124,7 +124,7 @@ Begge 14/8-specs (`vaerdi-og-loen-fundament-design.md` §5, `oekonomi-designkrit
 
 **Køb og salg med gæld (#9670).** Gæld over loftet og tidligere nødlån, også gentagne,
 må ikke alene forhindre et køb (ejer 21/12) eller et salg, hverken på auktion eller
-transferlisten (ejer 23/12). Bundne midler tæller fortsat ikke som fri dækning.
+transferlisten, eller et bytte (ejer 23/12). Bundne midler tæller fortsat ikke som fri dækning.
 Gæld, afdrag, tvangssalg og spærringen for nye lån består.
 Se [markedsreglerne §11.5](TRANSFER_MARKET_RULES.md#115-gæld-og-pause).
 Ved genoptagelse har en eskalering efter nødlån sin egen beskednøgle pr. hold og sæson.

@@ -1363,7 +1363,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       const riders = forcedSaleRiderNames.join(", ");
       await notifyManagerSafe(team.id, "board_critical",
         "The board forced a sale",
-        `Your debt of ${interestExcludedDebt} CZ$ stayed over your division cap of ${debtCeiling} CZ$ for ${breachStreak} seasons in a row, so the board sold ${riders} for ${proceeds} CZ$ and put the money straight into your loans. Your debt is now ${debtAfterForcedSales} CZ$ and transfers stay frozen until you are back under the cap. If you are still over it at the next season change, the board will sell again. Repay loans, sell riders yourself, or cut wages before then.`,
+        `Your debt of ${interestExcludedDebt} CZ$ stayed over your division cap of ${debtCeiling} CZ$ for ${breachStreak} seasons in a row, so the board sold ${riders} for ${proceeds} CZ$ and put the money straight into your loans. Your debt is now ${debtAfterForcedSales} CZ$. You can't take new loans until you are under the cap at a season change. If you are still over it at the next season change, the board will sell again. Repay loans, sell riders yourself, or cut wages before then.`,
         noticeOptions(resumeDebt && prior.ordered ? `debt-sale-${forcedSaleRiderNames.length}` : null),
         {
           titleCode: "notif.debtCeilingForcedSale.title",
@@ -1382,8 +1382,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       );
     } else if (transferFrozen && !alreadyFrozenBeforeDebtBranch) {
       await notifyManagerSafe(team.id, "board_critical",
-        "Transfers frozen: debt over the cap",
-        `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$. The board freezes transfers until you are back under the cap. Repay debt or sell riders before the next season, or the board will force a sale.`,
+        "Your debt is over the cap",
+        `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$. You can't take new loans until you are back under it at a season change. You can still buy riders with money you have, and sell riders at auction or on the transfer list. If you are still over the cap at the next season change, the board will sell riders for you.`,
         noticeOptions("debt-cap"),
         {
           titleCode: "notif.debtCeilingFreeze.title",
@@ -1397,7 +1397,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       // #9566: en genkørsel advarer kun igen, når den ved, hvad første forsøg skulle sende. Nøglen sikrer én besked.
       await notifyManagerSafe(team.id, "board_critical",
         "One season before a forced sale",
-        `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$, and transfers are already frozen. If you are still over the cap at the next season change, the board will sell your most valuable riders to close the gap. Repay loans, sell riders yourself, or cut wages before then.`,
+        `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$. If you are still over the cap at the next season change, the board will sell your most valuable riders to close the gap. Repay loans, sell riders yourself, or cut wages before then.`,
         noticeOptions("debt-cap"),
         {
           titleCode: "notif.debtCeilingFinalWarning.title",

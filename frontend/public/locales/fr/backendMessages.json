@@ -135,16 +135,16 @@
       "message": "Ton équipe a eu besoin d'un emprunt d'urgence {streak} saisons de suite. La direction gèle les transferts jusqu'à ce que tes finances se stabilisent."
     },
     "debtCeilingFreeze": {
-      "title": "Transferts gelés : dette au-dessus du plafond",
-      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. La direction gèle les transferts tant que tu n'es pas repassé sous le plafond. Rembourse ta dette ou vends des coureurs avant la saison prochaine, sinon la direction forcera une vente."
+      "title": "Ta dette dépasse le plafond",
+      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. Tu ne peux pas contracter de nouvel emprunt tant que tu n'es pas repassé sous le plafond lors d'un changement de saison. Tu peux toujours acheter des coureurs avec l'argent que tu as et vendre des coureurs aux enchères ou sur la liste des transferts. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra des coureurs pour toi."
     },
     "debtCeilingFinalWarning": {
       "title": "Une saison avant une vente forcée",
-      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$, et les transferts sont déjà gelés. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra tes coureurs les plus précieux pour combler l'écart. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
+      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra tes coureurs les plus précieux pour combler l'écart. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
     },
     "debtCeilingForcedSale": {
       "title": "La direction a forcé une vente",
-      "message": "Ta dette de {debt} CZ$ est restée au-dessus du plafond de ta division de {ceiling} CZ$ pendant {streak} saisons de suite, la direction a donc vendu {riders} pour {proceeds} CZ$ et a versé l'argent directement sur tes emprunts. Ta dette est maintenant de {remainingDebt} CZ$ et les transferts restent gelés tant que tu n'es pas repassé sous le plafond. Si tu es toujours au-dessus au prochain changement de saison, la direction revendra. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
+      "message": "Ta dette de {debt} CZ$ est restée au-dessus du plafond de ta division de {ceiling} CZ$ pendant {streak} saisons de suite, la direction a donc vendu {riders} pour {proceeds} CZ$ et a versé l'argent directement sur tes emprunts. Ta dette est maintenant de {remainingDebt} CZ$. Tu ne peux pas contracter de nouvel emprunt tant que tu n'es pas repassé sous le plafond lors d'un changement de saison. Si tu es toujours au-dessus au prochain changement de saison, la direction revendra. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
     },
     "loanPaidOff": {
       "title": "Emprunt remboursé",

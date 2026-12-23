@@ -135,16 +135,16 @@
       "message": "Tu equipo ha necesitado un préstamo de emergencia {streak} temporadas seguidas. La directiva congela los fichajes hasta que tus finanzas se estabilicen."
     },
     "debtCeilingFreeze": {
-      "title": "Fichajes congelados: deuda por encima del tope",
-      "message": "Tu deuda de {debt} CZ$ supera el tope de tu división, de {ceiling} CZ$. La directiva congela los fichajes hasta que vuelvas a estar por debajo del tope. Devuelve deuda o vende ciclistas antes de la próxima temporada, o la directiva forzará una venta."
+      "title": "Tu deuda supera el tope",
+      "message": "Tu deuda de {debt} CZ$ supera el tope de tu división, de {ceiling} CZ$. No puedes pedir nuevos préstamos hasta que estés por debajo del tope en un cambio de temporada. Aún puedes comprar ciclistas con el dinero que tienes y vender ciclistas en subasta o en la lista de traspasos. Si sigues por encima del tope en el próximo cambio de temporada, la directiva venderá ciclistas por ti."
     },
     "debtCeilingFinalWarning": {
       "title": "Una temporada antes de una venta forzosa",
-      "message": "Tu deuda de {debt} CZ$ supera el tope de tu división, de {ceiling} CZ$, y los fichajes ya están congelados. Si sigues por encima del tope en el próximo cambio de temporada, la directiva venderá a tus ciclistas más valiosos para cerrar la diferencia. Devuelve préstamos, vende ciclistas tú mismo o recorta salarios antes de entonces."
+      "message": "Tu deuda de {debt} CZ$ supera el tope de tu división, de {ceiling} CZ$. Si sigues por encima del tope en el próximo cambio de temporada, la directiva venderá a tus ciclistas más valiosos para cerrar la diferencia. Devuelve préstamos, vende ciclistas tú mismo o recorta salarios antes de entonces."
     },
     "debtCeilingForcedSale": {
       "title": "La directiva ha forzado una venta",
-      "message": "Tu deuda de {debt} CZ$ se mantuvo por encima del tope de tu división, de {ceiling} CZ$, durante {streak} temporadas seguidas, así que la directiva vendió a {riders} por {proceeds} CZ$ y destinó el dinero directamente a tus préstamos. Tu deuda es ahora de {remainingDebt} CZ$ y los fichajes siguen congelados hasta que vuelvas a estar por debajo del tope. Si sigues por encima en el próximo cambio de temporada, la directiva volverá a vender. Devuelve préstamos, vende ciclistas tú mismo o recorta salarios antes de entonces."
+      "message": "Tu deuda de {debt} CZ$ se mantuvo por encima del tope de tu división, de {ceiling} CZ$, durante {streak} temporadas seguidas, así que la directiva vendió a {riders} por {proceeds} CZ$ y destinó el dinero directamente a tus préstamos. Tu deuda es ahora de {remainingDebt} CZ$. No puedes pedir nuevos préstamos hasta que estés por debajo del tope en un cambio de temporada. Si sigues por encima en el próximo cambio de temporada, la directiva volverá a vender. Devuelve préstamos, vende ciclistas tú mismo o recorta salarios antes de entonces."
     },
     "loanPaidOff": {
       "title": "Préstamo devuelto",
