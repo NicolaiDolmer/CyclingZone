@@ -140,6 +140,12 @@ export async function warn(db, supabase) {
   result('B03', answer.ran ? any(answer.errors.length + missed) : 1);
 }
 
+// Wages nobody could pay never stop a team's transfers (owner 23/12). Only the debt ceiling does, and it counts its own streak.
+export const WAGE_FREEZE = `SELECT (SELECT count(*) FROM teams t JOIN rehearsal.teams_before b ON b.id = t.id
+    WHERE ${MANAGER} AND t.transfer_frozen AND NOT COALESCE(b.transfer_frozen, false) AND COALESCE(t.debt_breach_streak, 0) = 0)
+  + (SELECT count(*) FROM notifications n WHERE n.metadata::text LIKE '%emergencyLoanEscalation%'
+    AND NOT EXISTS (SELECT 1 FROM rehearsal.notifications_before b WHERE b.id = n.id))`;
+
 const auctionsNow = (db) => db.query('SELECT id, status, calculated_end, current_price, current_bidder_id FROM auctions ORDER BY id').then((rows) => JSON.stringify(rows));
 const settleAt = async (supabase, now) => {
   const { finalizeExpiredAuctions } = await import('/app/backend/lib/auctionFinalization.js');
@@ -185,10 +191,7 @@ export async function opened(db, supabase) {
   const below = await db.count('SELECT (balance < 0)::int FROM teams WHERE id = $1', [poor.winner_id]);
   const refused = await bid(supabase, own.auction_id, poor.winner_id, 2 * PRICE);
   result('B09', (below ? 0 : 1) + (String(refused?.message ?? '').includes('market_gate_6181:insufficient_available_balance') ? 0 : 1));
-  // The board may only stop a team that was short of wages the season before too.
-  result('B10', any(await db.count(`SELECT count(*) FROM notifications n JOIN teams t ON t.user_id = n.user_id JOIN rehearsal.teams_before o ON o.id = t.id
-    WHERE n.metadata::text LIKE '%emergencyLoanEscalation.messageNoLoan%' AND COALESCE(o.emergency_loan_streak, 0) = 0
-    AND NOT EXISTS (SELECT 1 FROM rehearsal.notifications_before b WHERE b.id = n.id)`)));
+  result('B10', any(await db.count(WAGE_FREEZE)));
 }
 
 const SOLD = "COALESCE(a.status = 'completed' AND a.current_bidder_id IS NOT NULL, false)";

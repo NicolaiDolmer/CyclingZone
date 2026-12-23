@@ -118,7 +118,7 @@ De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og 
 | `B07` | Der er nye nødlån (ja eller nej, ikke hvor mange) |
 | `B08` | Der er hold, som kom under nul uden at have fået beskeden (ja eller nej, ikke hvor mange) |
 | `B09` | Holdet uden penge er ikke under nul, eller dets bud blev ikke afvist på grund af pengene |
-| `B10` | Bestyrelsen frøs mindst ét hold, der ikke også manglede penge til løn sæsonen før (ja eller nej, ikke hvor mange) |
+| `B10` | Mindst ét hold fik spærret transfers uden at være over gældsloftet, eller fik beskeden om det (ja eller nej, ikke hvor mange) |
 | `B11` | Auktioner, der ikke blev afregnet, hvor vinderen ikke har rytteren, eller hvor en fører mistede handlen af anden grund end plads i truppen eller sælgerens minimum |
 | `B12` | Auktioner, hvor køberen ikke betalte netop én gang, sælgeren ikke fik pengene netop én gang, eller penge gik til et forkert hold, med et forkert beløb eller uden et salg |
 | `B13` | Kontrakter, der udløb under auktionen: solgt uden ny kontrakt, eller usolgt og stadig på holdet |
