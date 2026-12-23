@@ -129,6 +129,7 @@ test("Fjern udtagelser i Handlinger: antallet af løb står i sætningen, og lø
   expect(count).toBeGreaterThan(1);
   await shot(page, "fjern-menu", [item]);
   await item.click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await expect(page.getByTestId("planning-bulk-clear-outcome")).toHaveText(`Holdet stiller ikke op i ${count} løb, og assistenten fylder dem ikke.`);
   await shot(page, "fjern-kladde", [page.getByTestId("planning-bulk-draft")]);
   await page.getByTestId("planning-bulk-save").click();
@@ -246,6 +247,7 @@ test("et løb ryddet i Handlinger-kladden: arbejdsfladen siger ikke samtidig, at
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await openRace(page, SMALL_RACE);
   await expect(page.getByTestId("planning-bulk-open-note")).toBeVisible();
   await expect(bench.getByText(/Assistenten fylder|assistenten fylder det ikke\.$/).filter({ hasNotText: "Ryd udtagelse:" })).toHaveCount(0);
@@ -440,6 +442,7 @@ test("Afmeld uden svar, og serveren har ikke afmeldt: løbet bliver i Handlinger
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   const draft = page.getByTestId("planning-bulk-draft");
   const before = (await draft.textContent()) ?? "";
   expect(before).toContain("fjernet i");
@@ -462,6 +465,7 @@ test("Massegem med trupper og afmeldinger, svaret på afmeldingerne går tabt: t
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-next").click();
   await page.getByTestId("planning-bulk-withdraw").click();
@@ -493,6 +497,7 @@ test("Massegem med trupper og afmeldinger uden svar, og sæsonen kan ikke hentes
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-next").click();
   await page.getByTestId("planning-bulk-withdraw").click();
@@ -534,6 +539,7 @@ for (const seasonReads of [true, false]) {
     await page.getByTestId("planning-bulk-menu").click();
     await page.getByTestId("planning-bulk-scope-season").click();
     await page.getByTestId("planning-bulk-clear").click();
+    await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
     await page.getByTestId("planning-bulk-save").click();
     await expect(page.getByTestId("planning-bulk-draft")).not.toContainText("Intet blev gemt");
     await page.getByTestId("planning-bulk-undo").click();
@@ -611,6 +617,7 @@ test("en kladde tæller ikke som gemt i sidehovedet, og gemmet kvitterer (#8419)
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   const draft = page.getByTestId("planning-bulk-draft");
   await expect(draft).toContainText("Kladde.");
   await expect(head).toHaveText(before);

@@ -40,6 +40,8 @@ export default function Tooltip({ label, side = "top", open = false, dismissOnEs
     // teksten ellers anderledes end ved målingen, og top beregnes ud fra en
     // forkert højde (Codex-review på #6734). Gælder også ved resize.
     bubble.style.maxWidth = `${tooltipMaxWidth(window.innerWidth)}px`;
+    // Et vindue ligger over de almindelige bobler (z-modal): en boble fra et anker i vinduet skal over det (#8419).
+    bubble.style.zIndex = anchor.closest('[aria-modal="true"]') ? "var(--z-index-toast)" : "";
     const b = bubble.getBoundingClientRect();
     setPos(placeTooltip(anchor.getBoundingClientRect(), side, { width: b.width, height: b.height },
       { width: window.innerWidth, height: window.innerHeight }));

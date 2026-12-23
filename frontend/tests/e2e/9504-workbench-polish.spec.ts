@@ -223,6 +223,7 @@ test("ugemte ændringer: alle veje væk fra siden spørger først: Holdstrategi,
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await expect(page.getByTestId("planning-bulk-draft")).toBeVisible();
   const asked = refuseToLeave(page);
   const question = "Du har ugemte ændringer. Forlad uden at gemme?";
@@ -281,6 +282,7 @@ test("en kladde fra Handlinger: linket væk spørger også først (#9504)", asyn
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await expect(page.getByTestId("planning-bulk-draft")).toBeVisible();
   await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
   const asked = refuseToLeave(page);
@@ -304,6 +306,7 @@ test("ugemte ændringer: Log ud spørger, før der logges ud; nej bliver logget 
     await page.getByTestId("planning-bulk-menu").click();
     await page.getByTestId("planning-bulk-scope-season").click();
     await page.getByTestId("planning-bulk-clear").click();
+    await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
     await page.getByRole("button", { name: "Åbn menu" }).click();
   }
   const asked: string[] = [];
@@ -521,6 +524,7 @@ for (const failure of ["500", "afbrudt"]) {
     await page.getByTestId("planning-bulk-menu").click();
     await page.getByTestId("planning-bulk-scope-season").click();
     await page.getByTestId("planning-bulk-clear").click();
+    await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
     if (mobile()) await page.getByRole("button", { name: "Åbn menu" }).click();
     const asked: string[] = [];
     page.on("dialog", (dialog) => {
@@ -583,6 +587,7 @@ test("Log ud: overlever sessionen, ser spilleren en fejl, og næste Log ud spør
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   const asked: string[] = [];
   page.on("dialog", (dialog) => {
     asked.push(dialog.message());

@@ -93,13 +93,13 @@ function RaceRow({
         {/* Linje 1: navnet (status staar til hoejre). */}
         <span className="block break-words text-[13.5px] leading-snug font-medium text-cz-1">{race.name}</span>
         {/* Linje 2: dato, klasse og terraen (etape-striben; et etapeloeb viser hver etapes terraen). */}
-        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-cz-3" data-testid="planning-race-meta">
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-cz-3" data-testid="planning-race-meta">
           <span className="shrink-0 tabular-nums">
             {[when, cls || null].filter(Boolean).join(" · ")}
           </span>
           {types.length > 0 && (
             <>
-              <span aria-hidden="true">·</span>
+              {race.stages <= 1 && <span aria-hidden="true">·</span>}
               <StageStrip types={types} max={race.stages > 1 ? 7 : 1} size={12} className="min-w-0 overflow-hidden" />
             </>
           )}
