@@ -32,8 +32,8 @@ test("the 18 desktop defaults leave the remaining abilities available in the pic
   const visible = choices.filter(c => !hidden.has(c.key));
   assert.equal(visible.length, 18);
   assert.deepEqual([...start, ...visible.filter(c => !c.fixed).map(c => c.key), ...end], [
-    "nation", "name", "watch", "rating", "best_role", "potential", "age", "value", "salary",
-    "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
+    "nation", "name", "watch", "age", "rating", "best_role", "potential", "status", "value", "salary",
+    "highestBid", "bidStatus", "timeLeft", "seller", "climbing", "tempo", "punch", "bid",
   ]);
   const optional = ABILITY_KEYS.filter(key => !["climbing", "tempo", "punch"].includes(key));
   assert.deepEqual(hidden, new Set(optional));
@@ -60,8 +60,8 @@ test("phone keeps age, combined cells and the displayed order of both saved swap
 
 test("auction order keeps Status next to price and independent of rider badges", () => {
   assert.deepEqual(columns.map(c => c.key), [
-    "nation", "name", "watch", "rating", "best_role", "potential", "age", "value", "salary",
-    "highestBid", "bidStatus", "timeLeft", "status", "seller", "bid", "climbing", "sprint",
+    "nation", "name", "watch", "age", "rating", "best_role", "potential", "status", "value", "salary",
+    "highestBid", "bidStatus", "timeLeft", "seller", "bid", "climbing", "sprint",
   ]);
   assert.deepEqual(pinnedColumns(columns), { start: ["nation", "name"], end: ["bid"] });
   const status = columns.find(c => c.key === "bidStatus");

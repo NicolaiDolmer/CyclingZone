@@ -129,6 +129,9 @@ function rankingCountry(rider) {
   return getCountryCode3(rider.nationality_code) ? <RankingCountryFlag code={rider.nationality_code} /> : null;
 }
 
+// De tekster, der afgør kolonnernes bredde, så tallene ikke flytter sig under rul (#9329).
+const widestText = (rider) => [`${rider.firstname ?? ""} ${rider.lastname ?? ""}`, rider.team?.name];
+
 export default function RiderRankingsPage() {
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
@@ -558,6 +561,7 @@ export default function RiderRankingsPage() {
             tableId: "rider_rankings",
             // Overskrifter på flere ord brydes, før tabellen ruller til siden.
             shrink: true,
+            widest: widestText,
             phoneDefaults,
             legacyColumns,
             columnGroups: Object.entries(COLUMN_GROUP_LABEL_KEYS).map(([key, label]) => ({ key, label: t(label) })),

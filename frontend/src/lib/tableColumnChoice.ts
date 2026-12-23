@@ -108,8 +108,10 @@ export function serializeOrder(
   defaultOrder: readonly string[],
   previous: string | null | undefined = "",
 ): string {
-  if (order.length === defaultOrder.length && order.every((key, i) => key === defaultOrder[i])) return "";
-  return insertMissing(order, tokens(previous)).join(",");
+  const stored = tokens(previous);
+  // En anden visning af samme tabel kan have gemt sin egen rækkefølge: den slettes ikke.
+  if (stored.every((key) => defaultOrder.includes(key)) && order.length === defaultOrder.length && order.every((key, i) => key === defaultOrder[i])) return "";
+  return insertMissing(order, stored).join(",");
 }
 
 /**
@@ -211,7 +213,10 @@ export function legacyShownMap(storageKey: string): LegacyColumns {
     const value = readJson(storage, storageKey);
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const shown = value as Record<string, unknown>;
-    return new Set(columns.filter((c) => (typeof shown[c.key] === "boolean" ? !shown[c.key] : c.defaultHidden)).map((c) => c.key));
+    const known = new Set(columns.map((c) => c.key));
+    // Kolonner, den viste visning ikke har, føres med, så valget i den anden visning ikke går tabt.
+    const others = Object.keys(shown).filter((key) => !known.has(key) && typeof shown[key] === "boolean").map((key) => (shown[key] ? `+${key}` : key));
+    return new Set([...columns.filter((c) => (typeof shown[c.key] === "boolean" ? !shown[c.key] : c.defaultHidden)).map((c) => c.key), ...others]);
   };
 }
 
@@ -261,7 +266,7 @@ export function useTableColumnChoice(
   const orderText = orderKnown ? storedOrder : deviceOrder;
   // Læses én gang: det gamle valg er kun et startpunkt, til kontoen har et.
   const [fromDevice] = useState(() => legacy?.(deviceStorage(), columns) ?? null);
-  const deviceText = fromDevice ? serializeHidden(fromDevice, columns) : "";
+  const deviceText = fromDevice ? serializeHidden(fromDevice, columns, [...fromDevice].join(",")) : "";
   const hiddenText = known ? storedHidden : deviceText;
 
   const signature = columns.map((c) => `${c.key}${c.locked ? "!" : ""}${c.defaultHidden ? "-" : ""}`).join(",");

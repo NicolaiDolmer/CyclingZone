@@ -309,10 +309,8 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     test.skip(isPhone(page), "piletasterne hører til computerens tabel");
     const table = await openRankings(page, { engine: true });
     const rows = table.locator("tbody tr");
-    // Navneblokken har intet fokusmål før rytteren: flaget er et billede uden knap,
-    // og landets navn står stadig som billedtekst.
-    for (const cell of [0, 1, 2]) await expect(rows.first().locator("td").nth(cell).getByRole("button")).toHaveCount(0);
-    await expect(rows.first().locator("td").nth(1).getByRole("img", { name: "Danmark" })).toHaveCount(1);
+    // Flaget er en knap til landet som i dag, men piletasterne går fra rytter til rytter.
+    await expect(rows.first().locator("td").nth(1).getByRole("button")).toHaveCount(1);
 
     await rows.first().getByRole("link", { name: /.+/ }).first().focus();
     await page.keyboard.press("ArrowDown");

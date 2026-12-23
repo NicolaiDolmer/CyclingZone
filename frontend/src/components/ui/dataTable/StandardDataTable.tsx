@@ -62,6 +62,27 @@ import type { VirtualRowsApi } from "./StandardVirtualRows.tsx";
 
 const StandardVirtualRows = lazyWithRetry(() => import("./StandardVirtualRows.tsx"));
 
+/** Rækken med den længste af hver tekst. */
+function longestRows(texts: (readonly (string | null | undefined)[])[]): number[] {
+  const best: { index: number; length: number }[] = [];
+  texts.forEach((list, index) => list.forEach((text, i) => {
+    if (text && text.length > (best[i]?.length ?? 0)) best[i] = { index, length: text.length };
+  }));
+  return [...new Set(best.filter(Boolean).map(({ index }) => index))];
+}
+
+/** Overskrifternes plads i rækken, og hvor de er tegnet, når de står fast (`keep`). */
+function headPlaces(table: HTMLTableElement | null) {
+  let end = table?.getBoundingClientRect().left ?? 0;
+  return Array.from(table?.querySelectorAll<HTMLElement>("thead th[data-col-key]") ?? [], (th) => {
+    const { left, right, width } = th.getBoundingClientRect();
+    const start = end;
+    end += width;
+    const stuck = th.dataset.colKeep == null || Math.abs(left - start) <= 1 ? null : left > start ? "left" : "right";
+    return { key: th.dataset.colKey ?? "", start, end, left, right, stuck, movable: th.dataset.movable != null };
+  });
+}
+
 // Rækkens form er sidens egen.
 type Row = any;
 type RowProps = Record<string, any>;
@@ -103,6 +124,8 @@ export interface StandardDataTableProps {
   tableId: TableId;
   /** Disable for rows with unsaved input that must stay mounted while scrolling. */
   virtualize?: boolean;
+  /** En lang tabel: rækkens tekster, der kan gøre en kolonne bred (fx navn og hold). Rækken med den længste af hver er altid tegnet. */
+  widest?: (row: Row) => readonly (string | null | undefined)[];
   /**
    * Er rammen for smal til alt på én linje, må celler med almindelig ombrydning (TwoLines)
    * bryde, før tabellen ruller til siden. Uden dette er hver kolonne altid så bred som sit indhold.
@@ -267,6 +290,7 @@ function useNameRoom(layerRef: RefObject<HTMLElement | null>, active: boolean, r
 export function StandardDataTable({
   tableId,
   virtualize = true,
+  widest,
   shrink = false,
   fill = false,
   tightHeads = false,
@@ -463,14 +487,13 @@ export function StandardDataTable({
   const drag = useReorderDrag({
     axis: "x",
     scroller: scrollerRef,
-    // Kolonnens plads i rækken, også når den står fast et andet sted (`keep`).
+    // Kolonnens plads i rækken. En kolonne, der står fast et andet sted (`keep`), er ikke et mål,
+    // og det er de kolonner, den dækker, heller ikke: man kan kun slippe der, hvor man kan se.
     slots: () => {
-      let end = tableRef.current?.getBoundingClientRect().left ?? 0;
-      return Array.from(tableRef.current?.querySelectorAll<HTMLElement>("thead th[data-col-key]") ?? [], (th) => {
-        const start = end;
-        end += th.getBoundingClientRect().width;
-        return { key: th.dataset.colKey ?? "", start, end, movable: th.dataset.movable != null };
-      }).filter((slot) => slot.movable);
+      const places = headPlaces(tableRef.current);
+      const from = Math.max(-Infinity, ...places.filter((p) => p.stuck === "left").map((p) => p.right));
+      const to = Math.min(Infinity, ...places.filter((p) => p.stuck === "right").map((p) => p.left));
+      return places.filter((p) => p.movable && !p.stuck && (p.start + p.end) / 2 > from && (p.start + p.end) / 2 < to);
     },
     onDrop: (key, before) => moveInHeader(key, moveBefore(order, key, before), false),
   });
@@ -514,7 +537,10 @@ export function StandardDataTable({
             aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}
             className={headCellClass({ ...shape(col), movable, dragging: drag.dragging === col.key, fixedHead })}
             style={pinStyle(shape(col))}
-            onPointerDown={movable ? (e) => drag.onPointerDown(col.key, e) : undefined}
+            // En kolonne, der står fast et andet sted, kan kun sorteres; den flyttes i kolonnevalget.
+            onPointerDown={movable ? (e) => {
+              if (!headPlaces(tableRef.current).some((p) => p.key === col.key && p.stuck)) drag.onPointerDown(col.key, e);
+            } : undefined}
             onKeyDown={
               movable
                 ? (e) => {
@@ -663,12 +689,14 @@ export function StandardDataTable({
     focusRow();
   };
 
+  const always = widest && virtualize && modelRows.length > VIRTUAL_ROWS_OVER ? longestRows(modelRows.map((row) => widest(row.original))) : [];
   const body = (cols: StandardColumn[], part: Part) => (
     <StandardBody
       key={form}
       cols={Math.max(1, cols.length)}
       count={modelRows.length}
       virtualize={virtualize}
+      always={always}
       scroll={boxed ? "box" : "window"}
       scrollerRef={scrollerRef}
       rowPx={rowPx}
@@ -820,6 +848,7 @@ export function StandardDataTable({
 
 interface StandardBodyProps {
   virtualize: boolean;
+  always: readonly number[];
   cols: number;
   count: number;
   scroll: "window" | "box";
@@ -833,7 +862,7 @@ interface StandardBodyProps {
   empty: ReactNode;
 }
 
-function StandardBody({ virtualize, cols, count, scroll, scrollerRef, rowPx, measured, getKey, apiRef, renderRow, onKeyDown, empty }: StandardBodyProps) {
+function StandardBody({ virtualize, always, cols, count, scroll, scrollerRef, rowPx, measured, getKey, apiRef, renderRow, onKeyDown, empty }: StandardBodyProps) {
   const bodyRef = useRef<HTMLTableSectionElement | null>(null);
   const firstRows = (n: number) => Array.from({ length: n }, (_, index) => renderRow(index));
   return (
@@ -867,6 +896,7 @@ function StandardBody({ virtualize, cols, count, scroll, scrollerRef, rowPx, mea
               rowPx={rowPx}
               measured={measured}
               colSpan={cols}
+              always={always}
               apiRef={apiRef}
               renderRow={renderRow}
             />

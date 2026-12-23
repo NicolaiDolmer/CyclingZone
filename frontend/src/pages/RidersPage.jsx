@@ -733,6 +733,8 @@ export default function RidersPage() {
       sortKey: "team_id",
       render: (r) => (
         <TeamCell
+          // Samme farve som i dag, men i fuld styrke, så ordet kan læses (kontrast 4,5).
+          {...(standardOn ? { freeClassName: "text-cz-accent-t text-xs" } : null)}
           team={r.team}
           freeLabel={t("table.teamFree")}
           pendingTeam={r.pending_team}

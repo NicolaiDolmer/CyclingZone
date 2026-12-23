@@ -52,6 +52,8 @@ test("en kolonne, tabellen ikke kender nu, bliver stående i det gemte valg", ()
   const order = parseOrder("value,seasonal,rating", ORDER);
   assert.equal(order.includes("seasonal"), false);
   assert.match(serializeOrder(order, ORDER, "value,seasonal,rating"), /value,seasonal/);
+  // Også når denne visning er tilbage i standarden: den anden visnings orden slettes ikke.
+  assert.match(serializeOrder(ORDER, ORDER, "value,seasonal,rating"), /seasonal/);
 });
 
 test("en ny kolonne sættes ind efter sin nabo i standarden, spillerens orden består", () => {
@@ -84,6 +86,8 @@ test("gamle valg på enheden: listen over synlige og { nøgle: vist }", () => {
   assert.equal(list({ getItem: () => "{ødelagt" }, COLUMNS), null);
   const map = legacyShownMap("x");
   assert.deepEqual([...(map(storage({ age: false, wins: true }), COLUMNS) ?? [])], ["age"]);
+  // Kolonner fra tabellens anden visning føres med, så et valg dér ikke går tabt.
+  assert.deepEqual([...(map(storage({ wins: true, top3: false, jersey: true }), COLUMNS) ?? [])], ["top3", "+jersey"]);
 });
 
 test("et klik ændrer kun sin egen kolonne i det, kontoen allerede har", () => {

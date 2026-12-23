@@ -127,8 +127,8 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect(engine.locator("[data-table-frame] table[data-sortable]")).toHaveCount(1);
   const heads = visibleTable(page).locator("thead th");
   expect(await heads.evaluateAll(cells => cells.map(c => c.getAttribute("data-col-key")))).toEqual([
-    "nation", "name", "watch", "rating", "best_role", "potential", "age", "value", "salary",
-    "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
+    "nation", "name", "watch", "age", "rating", "best_role", "potential", "status", "value", "salary",
+    "highestBid", "bidStatus", "timeLeft", "seller", "climbing", "tempo", "punch", "bid",
   ]);
   await page.evaluate(() => document.fonts.ready);
   await expect(rows).toHaveCount(16);
@@ -287,6 +287,28 @@ test("pris, status og tid tilbage kan altid ses ved Byd, uanset bredde, rul og L
       }
     }
   }
+});
+
+test("ved 1024 px ses alder, rating og bedste rolle uden at rulle, og et klik med en lille bevægelse på en fast kolonne flytter den ikke (ejer 23/12)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
+  await mockFlag(page, true);
+  await mockUiPrefs(page);
+  await mockManyAuctions(page, 16);
+  await login(page);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto("/auctions?tab=all");
+  const keys = () => visibleTable(page).locator("thead th").evaluateAll((heads) => heads.map((head) => (head as HTMLElement).dataset.colKey));
+  await expect.poll(() => visibleTable(page).evaluate((table: HTMLTableElement) => [...table.tHead!.rows[0].cells].filter((head) => {
+    const box = head.getBoundingClientRect();
+    return [box.left + 3, box.right - 3].every((x) => head.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+  }).map((head) => head.dataset.colKey))).toEqual(expect.arrayContaining(["name", "watch", "age", "rating", "best_role"]));
+  const before = await keys();
+  const box = (await visibleTable(page).locator("thead th[data-col-key=highestBid] button").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 14, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  expect(await keys()).toEqual(before);
 });
 
 test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre, Byd fast til højre, skinnen nederst på skærmen", async ({ page }, testInfo) => {
@@ -596,14 +618,14 @@ test("tændt i boks-formen (Safari/Firefox) med over 100 auktioner: et indtastet
   await expect(row.getByRole("textbox")).toHaveValue(/987[.,\s]?654/);
 });
 
-for (const count of [100, 101]) {
+for (const count of [400, 401]) {
   test(`standard table without override: ${count} rows`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-chromium");
     await openRiders(page, { flags: STANDARD_ON, riders: count });
     const table = page.locator("[data-table-engine=standard] table");
     await expect(table).toHaveAttribute("aria-rowcount", String(count + 1));
     const rendered = table.locator("tbody tr[data-row-index]");
-    if (count === 100) {
+    if (count === 400) {
       await expect(rendered).toHaveCount(count);
       await expect(table.locator("[data-virtual-spacer]")).toHaveCount(0);
     } else {

@@ -269,7 +269,7 @@ export default function TableTitleBar({
           </div>
         )}
         <div data-testid="table-choices" className={`${compactChoices
-          ? "flex min-w-0 flex-1 items-center max-sm:flex-wrap sm:overflow-hidden"
+          ? `flex min-w-0 flex-1 items-center max-sm:flex-wrap ${standard ? "sm:flex-auto sm:flex-wrap" : "sm:overflow-hidden"}`
           // Den færdige tabel: er der ikke plads, går valgene ned på næste linje i stedet for at skæres af.
           : standard ? "flex min-w-0 flex-1 items-center max-sm:overflow-hidden sm:flex-auto sm:flex-wrap" : "flex min-w-0 flex-1 items-center overflow-hidden"
         }${choiceRow ? " max-sm:order-last max-sm:basis-full max-sm:pt-1" : ""}`}>

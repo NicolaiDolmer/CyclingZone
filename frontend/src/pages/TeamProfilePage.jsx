@@ -314,7 +314,7 @@ export default function TeamProfilePage() {
           </RiderLink>
           {/* #1531: skade-badget bliver ved navnet — Status-kolonnen scroller
               væk på mobil, og en skade skal kunne ses uden at scrolle. */}
-          {isRiderInjured(r.injured_until) && <RiderBadges badges={["injured"]} />}
+          {isRiderInjured(r.injured_until) && <span className={standard ? "ms-2" : "contents"}><RiderBadges badges={["injured"]} /></span>}
         </>
       ),
     },

@@ -41,6 +41,8 @@ export const VIRTUAL_ROWS_OVER = 400;
 export interface StandardColumnShape {
   key: string;
   slot?: StandardSlot;
+  /** Pladsen i rækken, når ejeren har valgt en anden for netop den side end `slot` giver. */
+  place?: StandardSlot;
   stickyEnd?: boolean;
   locked?: boolean;
   defaultHidden?: boolean;
@@ -52,7 +54,7 @@ const rank = (slot: StandardSlot | undefined): number =>
 
 /** Sidens kolonner i standardrækkefølgen. Samme slot (evnerne) beholder sidens orden. */
 export function inStandardOrder<C extends StandardColumnShape>(columns: readonly C[]): C[] {
-  return [...columns].sort((a, b) => rank(a.slot) - rank(b.slot));
+  return [...columns].sort((a, b) => rank(a.place ?? a.slot) - rank(b.place ?? b.slot));
 }
 
 /** Placering, ændring, flag og navn: altid først og i den orden. */
