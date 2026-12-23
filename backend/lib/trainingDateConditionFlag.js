@@ -14,6 +14,6 @@ export async function isTrainingConditionPerDateEnabled(supabase) {
 export async function readConditionWriterFlag(supabase, key, opts = {}) {
   const { data, error } = await supabase.from('app_config').select('value')
     .eq('key', key).maybeSingle();
-  if (error) throw new Error(`flag read ${key}: ${error.message ?? error}`);
+  if (error) throw new Error(`training condition ownership: ${error.message ?? error}`);
   return evaluateFlagStage(data?.value ?? null, opts);
 }
