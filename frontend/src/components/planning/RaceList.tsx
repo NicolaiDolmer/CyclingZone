@@ -79,6 +79,7 @@ function RaceRow({
       onClick={() => onSelect(race.id)}
       aria-pressed={selected}
       data-testid="planning-race-row"
+      data-tour="planning-race"
       className={`grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 py-2.5 pr-3.5 text-left ${
         check ? "pl-1" : "border-b border-cz-border pl-3.5 last:border-b-0"
       } ${selected ? "bg-cz-subtle" : "hover:bg-cz-subtle"}`}
@@ -129,6 +130,9 @@ interface RaceListProps {
   dates: Map<number, string>;
   counts: Map<string, number>;
   withdrawn: Set<string>;
+  /** Det gemte (uden Handlinger-kladden): ugens "x mangler" taeller det, raekkerne viser kladden. */
+  savedCounts?: Map<string, number>;
+  savedWithdrawn?: Set<string>;
   terrain: Map<string, string[]>;
   selectedId?: string | null;
   onSelect: (id: string) => void;
@@ -150,6 +154,8 @@ export default function RaceList({
   dates,
   counts,
   withdrawn,
+  savedCounts = counts,
+  savedWithdrawn = withdrawn,
   terrain,
   selectedId,
   onSelect,
@@ -206,7 +212,7 @@ export default function RaceList({
       ) : (
         groups.map((group) => {
           const open = isOpen(group.monday);
-          const missing = group.races.filter((r) => raceReadiness(r, counts.get(r.id) ?? 0, withdrawn).state === "missing").length;
+          const missing = group.races.filter((r) => raceReadiness(r, savedCounts.get(r.id) ?? 0, savedWithdrawn).state === "missing").length;
           return (
             <section key={group.key} aria-label={t("raceList.weekLabel", { week: group.week })}>
               <button

@@ -168,9 +168,11 @@ export const MIN_RACE_ENTRIES = 6;
 //
 //   "willNotStart"             — under gulvet, og assistenten kan ikke nå det med de frie
 //                                ryttere holdet har tilbage. Holdet stiller ikke op.
-//   "assistantFills"           — pladser åbne, og der er frie ryttere nok til dem alle.
-//   "assistantFillsWhatItCan"  — pladser åbne, færre frie ryttere end pladser, men gulvet
-//                                nås stadig, så holdet stiller op.
+//   "assistantFills"           — under gulvet, og feltet er seks: assistenten fylder alle pladser.
+//   "assistantFillsToMin"      — under gulvet i et felt på syv eller otte: assistenten fylder
+//                                op til seks, resten af pladserne forbliver tomme (#9791).
+//   "startsAsPicked"           — seks eller flere valgt, pladser åbne: assistenten gør intet,
+//                                holdet starter med { starters } ryttere (#9791).
 //   null                       — intet at sige (fuld trup, urørt panel, eller et løb der
 //                                allerede er i gang).
 //
@@ -222,8 +224,13 @@ export function partialSquadOutlook({ selected, injured = 0, free = 0, fieldMax,
     return { kind: "willNotStart", open, free: freeLeft, min: MIN_RACE_ENTRIES };
   }
   if (open === 0) return null;
+  // #9791: motoren fylder kun op til gulvet (raceRunner.fillMissingTeamEntries), aldrig til feltets
+  // loft. Med seks eller flere sker der intet, og holdet starter med dem, der er valgt.
+  if (picked >= MIN_RACE_ENTRIES) {
+    return { kind: "startsAsPicked", open, free: freeLeft, starters: picked, min: MIN_RACE_ENTRIES };
+  }
   return {
-    kind: freeLeft >= open ? "assistantFills" : "assistantFillsWhatItCan",
+    kind: picked + open > MIN_RACE_ENTRIES ? "assistantFillsToMin" : "assistantFills",
     open, free: freeLeft, min: MIN_RACE_ENTRIES,
   };
 }

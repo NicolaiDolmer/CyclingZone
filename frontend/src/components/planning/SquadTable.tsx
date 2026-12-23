@@ -396,7 +396,7 @@ export default function SquadTable({
                             data-testid="planning-season-load"
                             title={tRaces("racehub.pool.loadTitle", { races: load.races, days: load.raceDays })}
                           >
-                            {tRaces("racehub.pool.loadShort", { days: load.raceDays })}
+                            {t("squad.seasonLoad", { days: load.raceDays })}
                           </span>
                         )}
                       </span>

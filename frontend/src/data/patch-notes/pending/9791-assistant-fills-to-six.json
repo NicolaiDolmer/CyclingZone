@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "See how many riders your team starts with",
+        "body": "In races with room for seven or eight riders, the squad page now shows how many riders your team starts with if you leave spots open. Your assistant fills up to six."
+      },
+      "da": {
+        "title": "Se, hvor mange ryttere dit hold starter med",
+        "body": "I løb med plads til syv eller otte ryttere kan du nu se på holdudtagelsen, hvor mange dit hold starter med, hvis du lader pladser stå åbne. Assistenten fylder op til seks."
+      },
+      "refs": [
+        9791
+      ]
+    }
+  ]
+}
