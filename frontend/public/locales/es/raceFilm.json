@@ -2,6 +2,7 @@
   "title": "Película de la carrera",
   "meta": "Un reproductor · la ruta es la línea de tiempo",
   "play": "Reproducir",
+  "notTimed": "Sin medir",
   "chaptersAria": "Capítulos",
   "chapter": {
     "start": "Salida",

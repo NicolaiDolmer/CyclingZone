@@ -311,7 +311,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const groupName = (g: ReplayGroup) => (g.peloton
     ? t("stagePageV2.story.group.peloton")
     : namesList(g.riderIds, cast, 2, g.size) || t("stagePageV2.story.group.riders", { count: g.size ?? 0 }));
-  const groupGap = (g: ReplayGroup) => (g.front ? t("stagePageV2.story.group.leads") : `+${formatClock(g.gapS)}`);
+  const groupGap = (g: ReplayGroup) => (g.front ? t("stagePageV2.story.group.leads") : g.unmeasured ? t("raceFilm:notTimed") : `+${formatClock(g.gapS)}`);
   const markedGroup = groups.find((g) => g.groupId === marked);
   const filmTitle = t("raceFilm:title");
   const reportTitle = t("raceFilm:report.title");

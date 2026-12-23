@@ -4,15 +4,17 @@
 // GRUPPEN selv passerede stedet. For en gruppe længere tilbage er det fremtid. Her bliver de samme
 // oplysninger vendt om: hvor er hver gruppe, og hvem kører i den, når uret viser en bestemt tid?
 //
-// Kilden er kun løbshistorien (story) og løbsloggens egne tider (params.exact_time). Intet opfindes:
+// Kilden er kun løbshistorien (story) og løbsloggen (events). Intet opfindes:
+//   - Afstandene er motorens egne. Den måler alle grupper ved hvert målested, men skriver kun en afstand, når
+//     den har ændret sig siden sidst, og den skriver aldrig fronten. Er loggen tavs om en gruppe, er afstanden
+//     altså den, der sidst blev skrevet. Mellem to målesteder er den jævnt fordelt.
 //   - Uret er historiens førerlinje. Mellem to målinger er den en ret linje, og ligger der både flad vej
-//     og en stigning imellem, kan den være minutter forkert. Den rettes derfor, hvor en gruppe ved
-//     fronten har sin egen tid (hentet, kørt fra eller sat). Små afvigelser rettes ikke. En gruppe længere
-//     tilbage retter kun uret, når dens afstand er målt på begge sider af stedet.
-//   - En gruppes afstand kendes ved loggens egne målinger og ved dens egne hændelser; derimellem jævnt
-//     fordelt. En afstand, historien bærer videre fra en tidligere måling, er ikke en måling.
+//     og en stigning imellem, kan den være minutter forkert. Den rettes derfor, hvor loggen har en tid for en
+//     hændelse (hentet, kørt fra eller sat). Sker den bag fronten, var fronten der så meget før, som gruppen er
+//     efter. Små afvigelser rettes ikke, og en afstand, der kun er kendt på den ene side af stedet, retter ikke.
 //   - Loggens tid for en hændelse kan være umulig: en gruppe bliver sat, minutter før dens egen gruppe er
-//     nået frem. Modsiger gruppens egne målinger tiden, er den ukendt og bruges ingen steder.
+//     nået frem. Modsiger gruppens egne målinger tiden, er den ukendt og bruges ingen steder. Så sker det i
+//     filmen, når gruppen efter sine egne målinger er på stedet.
 //   - En gruppe, der er gået op i en anden, findes ikke mere, heller ikke når loggen bruger dens navn igen.
 //   - Hvem der kører i gruppen, er replayets eget svar (groupMembersAt) på det sted, gruppen er nået til.
 import { groupMembersAt, groupOfRider, leaderKmAt, mainGroupId, type Cast, type GroupSpan, type RaceStory, type ReplayGroup } from "../stagePageV2/raceStoryModel.ts";
@@ -28,11 +30,15 @@ export interface V6FilmClock {
   groupsAt(time: number, cast: Cast): ReplayGroup[];
   /** Kan loggens egen tid for en hændelse på stedet passe? Nej, når gruppens egne målinger modsiger den. */
   isPossible(km: number, time: number): boolean;
+  /** Hvornår grupperne i filmen skifter: loggens egen tid eller, kan den ikke passe, når gruppen selv er på stedet. */
+  happens(km: number, time: number): number;
 }
 
 interface Point { km: number; time: number }
-/** Hvad loggen ved om en gruppe på et sted: dens egen tid, eller dens afstand til fronten. */
-type Known = { km: number; time: number; gap?: undefined } | { km: number; gap: number; time?: undefined };
+/** En gruppes afstand til fronten på et sted. */
+interface Known { km: number; gap: number }
+/** Alle gruppernes afstande ved et målested. */
+interface Measure { km: number; gaps: Map<Track, number> }
 
 /** En gruppes tur på vejen: fra den bliver til, til den går op i en anden. */
 interface Track {
@@ -58,7 +64,7 @@ interface Step { time: number; track: Track | null | "rest" }
 const EPS = 1e-6;
 /** Loggens tider er afrundet til hundrededele. */
 const TIME_EPS = 0.006;
-/** Uret rettes først, når loggens egen tid afviger mere end dette. */
+/** Uret og loggens egen tid er enige, når de ikke er længere fra hinanden end dette. */
 const CLOCK_TOLERANCE_S = 5;
 /** Tættere end dette på et kendt punkt ændres uret ikke. */
 const SAME_PLACE_KM = 0.006;
@@ -72,6 +78,8 @@ const MAX_KMH = 100;
 // Motorens bogføring på stregen er ingen hændelse på vejen (som i raceStory.js).
 const BOOKKEEPING = new Set(["stage_decided", "placement_gap", "gap_survived"]);
 const PARTS = new Set(["breakaway_formed", "peloton_splits", "breakaway_dropped", "finale_attack"]);
+/** Hændelser, motoren altid stempler med et målested, også når den ingen afstand skriver der. */
+const AT_MEASURE = new Set(["finale_attack", "kom_passage", "gc_reaction", "bad_day"]);
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -126,6 +134,42 @@ function ownTimes(events: readonly V6ClockEvent[], distanceKm: number) {
   return { starts, ends, passages, passed, merges };
 }
 
+/**
+ * Motorens regnskab over gruppernes afstande: den skriver kun en afstand, når den har ændret sig, så tier den,
+ * gælder den sidste. En gruppe, der er gået op i en anden, er dér, hvor den anden er. Spørg om stederne i rutens
+ * rækkefølge. here: skrevet på stedet.
+ */
+function ledger(events: readonly V6ClockEvent[], distanceKm: number, winnerTime: number) {
+  const log = events.filter((e) => e.type === "gap_update" || e.type === "group_merged")
+    .map((e) => ({ e, km: num(e.km) ?? placeOf(e) })).sort((x, y) => x.km - y.km);
+  const last = new Map<string, number>(), joined = new Map<string, string>();
+  let next = 0;
+  return (km: number) => {
+    const here = new Map<string, number>();
+    for (; next < log.length && log[next].km <= km + BEFORE_LINE_KM + EPS; next++) {
+      const { e, km: at } = log[next], p = e.params ?? {};
+      const id = str(p.group_id), gap = num(p.gap_seconds), time = num(p.exact_time);
+      if (!id) continue;
+      if (e.type === "gap_update") {
+        if (gap == null) continue;
+        joined.delete(id);
+        last.set(id, gap);
+        here.set(id, gap);
+      } else if (at < distanceKm - SAME_PLACE_KM) {
+        joined.set(id, str(p.into_group_id) ?? id);
+      } else if (time != null) {
+        // På stregen deler motoren grupperne efter ankomst. Den første af gruppens ryttere er gruppens ankomst.
+        here.set(id, Math.min(here.get(id) ?? Infinity, Math.max(0, time - winnerTime)));
+      }
+    }
+    const gapOf = (id: string, seen = 0): number => {
+      const into = here.has(id) || seen > joined.size ? undefined : joined.get(id);
+      return into ? gapOf(into, seen + 1) : here.get(id) ?? last.get(id) ?? 0;
+    };
+    return { here, gapOf };
+  };
+}
+
 export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | null | undefined): V6FilmClock | null {
   const D = story.distance_km;
   if (!story.precise_times || story.time_trial || D == null || (story.leader_line ?? []).length < 2) return null;
@@ -133,13 +177,6 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   const times = ownTimes(events ?? [], D);
   // Målets grupper fra resultatet er facit på stregen, ikke en måling på vejen.
   const measured = story.snapshots.filter((s) => !s.groups.some((g) => g.gap_source === "result"));
-  /**
-   * De afstande, loggen selv har målt. En gruppe uden en måling bærer i historien sin seneste afstand videre
-   * eller får nul, og det er ingen måling. Fronten måles aldrig: den er den eneste på nul.
-   */
-  const gapsAt = new Map(measured.map((s) => [s, s.groups.filter((g) => g.gap_source === "reported"
-    || times.passages.get(g.group_id)?.some((p) => Math.abs(p.km - s.km) < BEFORE_LINE_KM + EPS)
-    || (g.gap_s === 0 && !s.groups.some((o) => o !== g && o.gap_s === 0)))]));
 
   // ── Gruppernes ture ──
   const tracks: Track[] = [];
@@ -182,41 +219,67 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     }
     return track?.into ? track : null;
   };
-  for (const s of measured) {
-    const gaps = gapsAt.get(s) ?? [];
-    for (const g of s.groups) {
-      const track = trackOf(g.group_id, s.km) ?? newTrack({ group_id: g.group_id, from_km: s.km, to_km: null, source_group_id: null, into_group_id: null, rider_ids: g.rider_ids });
-      if (track.id === g.group_id && gaps.includes(g)) addKnown(track.known, { km: s.km, gap: g.gap_s });
+
+  // ── Gruppernes afstande ved målestederne ──
+  /** Historiens målesteder og dem, hvor loggen har hændelser, men ingen ny afstand. */
+  const silent = new Set((events ?? []).filter((e) => AT_MEASURE.has(e.type)).map((e) => round2(num(e.km) ?? 0)));
+  const checkpoints: Array<{ km: number; groups: RaceStory["snapshots"][number]["groups"] | null }> = [
+    ...measured.map((s) => ({ km: s.km, groups: s.groups })),
+    ...[...silent].filter((km) => km > 0 && km < D - SAME_PLACE_KM && !measured.some((s) => Math.abs(s.km - km) < SAME_PLACE_KM)).map((km) => ({ km, groups: null })),
+  ].sort((x, y) => x.km - y.km);
+  const firstOf = (gaps: Map<Track, number>): Track | null => [...gaps].find(([, gap]) => gap === 0)?.[0] ?? null;
+  const read = ledger(events ?? [], D, timeOn(front, D));
+  const measures: Measure[] = [];
+  let ledBy: Track | null = null;
+  for (const { km, groups } of checkpoints) {
+    const { here, gapOf } = read(km);
+    const present = groups?.flatMap((g) => {
+      const track = trackOf(g.group_id, km) ?? newTrack({ group_id: g.group_id, from_km: km, to_km: null, source_group_id: null, into_group_id: null, rider_ids: g.rider_ids });
+      return track.id === g.group_id ? [track] : [];
+    }) ?? tracks.filter((t) => t.from < km - EPS && (t.to == null || t.to > km + EPS));
+    const gaps = new Map(present.map((t) => [t, gapOf(t.id)]));
+    if (gaps.size && !firstOf(gaps)) {
+      // Fronten skriver motoren ikke, så regnskabet har dens gamle afstand. Det er den, der førte sidst, eller
+      // den, der har hentet den. Er den selv skrevet bagud her, er det den nærmeste af de tavse.
+      const unwritten = [...gaps.keys()].filter((t) => !here.has(t.id)).sort((x, y) => (gaps.get(x) as number) - (gaps.get(y) as number));
+      const same = trackOf(ledBy?.id ?? null, km, true);
+      const first = unwritten.find((t) => t === same) ?? unwritten[0];
+      if (first) gaps.set(first, 0);
     }
+    ledBy = firstOf(gaps) ?? ledBy;
+    measures.push({ km, gaps });
+    for (const [track, gap] of gaps) addKnown(track.known, { km, gap });
   }
   // Går en gruppe op i en anden, dér hvor den anden er målt, er de lige langt efter. Loggen skriver ingen tid,
   // når den sene halvdel af et split når sin gruppe (#7734).
   for (const track of tracks) if (track.to != null && track.end == null) {
     const { to } = track;
     const there = trackOf(track.into, to, true)?.known.find((p) => Math.abs(p.km - to) < BEFORE_LINE_KM + EPS);
-    if (there) addKnown(track.known, there);
+    if (there) addKnown(track.known, { km: to, gap: there.gap });
   }
 
   /** Gruppens afstand til fronten ved km: jævnt mellem de to nærmeste målinger. null før den første. */
   const gapAt = (track: Track, km: number): number | null => {
     let a: Known | null = null, b: Known | null = null;
     for (const p of track.known) if (p.km <= km + EPS) a = p; else { b = p; break; }
-    const gapOn = (p: Known) => p.gap ?? Math.max(0, p.time - timeOn(front, p.km));
     if (!a) return null;
-    return b ? gapOn(a) + ((gapOn(b) - gapOn(a)) * (km - a.km)) / (b.km - a.km) : gapOn(a);
+    return b ? a.gap + ((b.gap - a.gap) * (km - a.km)) / (b.km - a.km) : a.gap;
   };
   const passes = (track: Track | null, km: number): number | null => {
     const gap = track ? gapAt(track, km) : null;
     return gap == null ? null : timeOn(front, km) + gap;
   };
-  /** Er gruppens afstand kendt på begge sider af stedet, mellem de samme to målinger af fronten? Ellers er den et gæt. */
-  const isMeasuredAround = (track: Track, km: number) => {
-    const from = story.leader_line.findLast((p) => p.km <= km + EPS)?.km, to = story.leader_line.find((p) => p.km >= km - EPS)?.km;
-    return from != null && to != null && track.known.some((p) => p.km >= from - EPS && p.km <= km + EPS) && track.known.some((p) => p.km >= km - EPS && p.km <= to + EPS);
-  };
-  /** Retter uret på ét sted, hvis afvigelsen er stor nok, og rækkefølgen holder. */
-  const setClock = (km: number, time: number) => {
-    if (Math.abs(timeOn(front, km) - time) <= CLOCK_TOLERANCE_S) return;
+  /**
+   * Gruppens afstand på et sted, hvor loggen har en tid for den. Er afstanden kendt på begge sider af stedet,
+   * gælder den. Ellers er tiden det eneste, loggen siger om, hvor langt efter gruppen var.
+   */
+  const gapBy = (track: Track | null, km: number, time: number): number => (
+    track && track.known.some((p) => p.km <= km + EPS) && track.known.some((p) => p.km >= km - EPS)
+      ? gapAt(track, km) as number : Math.max(0, time - timeOn(front, km)));
+  /** Holder uret fast på ét sted: på loggens tid eller, er de to enige, hvor det var. Kun når rækkefølgen holder. */
+  const setClock = (km: number, logged: number) => {
+    const now = timeOn(front, km);
+    const time = Math.abs(now - logged) <= CLOCK_TOLERANCE_S ? now : logged;
     const next = front.findIndex((p) => p.km > km);
     const a = front[next - 1], b = front[next];
     if (!a || !b || km - a.km < SAME_PLACE_KM || b.km - km < SAME_PLACE_KM || time <= a.time || time >= b.time) return;
@@ -224,7 +287,7 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   };
 
   // ── Loggens umulige tider ──
-  const impossible = new Set<string>();
+  const impossible = new Map<string, { track: Track; begins: boolean }>();
   const moment = (km: number, time: number) => `${round2(km)}|${round2(time)}`;
   /** Sekunder, en gruppe mindst er om det stykke vej. */
   const atLeast = (km: number) => (km * 3600) / MAX_KMH - ROUNDED_S;
@@ -245,36 +308,31 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       for (const group of together ? [track, other] : [track]) if (group) times.passed(group.id, km, time);
       continue;
     }
-    impossible.add(moment(km, time));
+    impossible.set(moment(km, time), { track, begins });
     if (begins) track.start = null; else track.end = null;
   }
 
   // ── Uret og gruppernes egne tider, i rutens rækkefølge ──
   /** Er gruppen foran den anden ved næste måling? Uden en måling af begge: den, der selv kørte væk. */
   const ends = (track: Track, other: Track, km: number): boolean => {
-    for (const s of measured) if (s.km > km + EPS) {
-      const gaps = [track, other].map((t) => gapsAt.get(s)?.find((g) => g.group_id === t.id)?.gap_s);
-      if (gaps[0] != null && gaps[1] != null && gaps[0] !== gaps[1]) return gaps[0] < gaps[1];
-      break;
-    }
-    return track.attack;
+    const next = measures.find((m) => m.km > km + EPS)?.gaps;
+    const own = next?.get(track), its = next?.get(other);
+    return own != null && its != null && own !== its ? own < its : track.attack;
   };
   const marks = tracks.flatMap((track) => [
     ...(track.start != null && track.from < D - SAME_PLACE_KM ? [{ km: track.from, order: 0, track }] : []),
     ...(track.end != null && track.to != null && track.to < D - SAME_PLACE_KM ? [{ km: track.to, order: 1, track }] : []),
   ]).sort((x, y) => x.km - y.km || x.order - y.order);
-  let lead = trackOf(measured[0]?.groups[0]?.group_id ?? null, 0);
+  let lead = measures.length ? firstOf(measures[0].gaps) : null;
   let seen = 0;
   /**
    * Fører en ældre gruppe ved næste måling, og er den samlede gruppe målt bag den, førte den også her. Loggen
    * skriver ikke, når en angriber bliver passeret af det udbrud, han kørte fra.
    */
   const leadsAlready = (group: Track | null, km: number): Track | null => {
-    const next = measured.find((s) => s.km > km + EPS);
-    const gaps = (next && gapsAt.get(next)) ?? [];
-    const first = gaps.find((g) => g.gap_s === 0);
-    const track = next && first ? trackOf(first.group_id, next.km) : null;
-    return track && track !== group && track.from < km - SAME_PLACE_KM && gaps.some((g) => g.group_id === group?.id && g.gap_s > 0) ? track : null;
+    const next = measures.find((m) => m.km > km + EPS)?.gaps;
+    const first = next ? firstOf(next) : null;
+    return first && first !== group && first.from < km - SAME_PLACE_KM && group && (next?.get(group) ?? 0) > 0 ? first : null;
   };
   /** Grupperne, der samles på stedet. Er en af dem forrest, er det også frontens tid. */
   const merge = (km: number, merged: Track[]) => {
@@ -283,15 +341,16 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       const first = group.find((t) => t === lead) ?? group.find((t) => t.into === into?.id) ?? group[0];
       if (lead === into || lead === first) lead = leadsAlready(into, km) ?? lead;
       const atFront = lead != null && (lead === into || lead === first);
-      if (atFront) { setClock(km, first.end as number); lead = into; }
-      if (into) addKnown(into.known, atFront ? { km, gap: 0 } : { km, time: first.end as number });
-      for (const t of group) addKnown(t.known, atFront ? { km, gap: 0 } : { km, time: t.end as number });
+      if (atFront) lead = into;
+      const gap = atFront ? 0 : gapBy(into, km, first.end as number);
+      setClock(km, (first.end as number) - gap);
+      for (const t of into ? [into, ...group] : group) addKnown(t.known, { km, gap });
     }
   };
   for (const [i, { km, order, track }] of marks.entries()) {
-    for (; seen < measured.length && measured[seen].km < km - EPS; seen++) {
-      const first = (gapsAt.get(measured[seen]) ?? []).filter((g) => g.gap_s === 0).map((g) => trackOf(g.group_id, measured[seen].km));
-      if (first.length && !first.includes(lead)) lead = first[0];
+    for (; seen < measures.length && measures[seen].km < km - EPS; seen++) {
+      const { gaps } = measures[seen];
+      if (!lead || gaps.get(lead) !== 0) lead = firstOf(gaps) ?? lead;
     }
     if (order === 1) {
       const here = (m: (typeof marks)[number] | undefined) => m?.order === 1 && Math.abs(m.km - km) < EPS;
@@ -299,30 +358,32 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       continue;
     }
     const time = track.start as number;
-    const other = trackOf(track.source, km);
-    if (!track.inside || !other) {
-      addKnown(track.known, { km, time });
-    } else if (other === lead) {
-      setClock(km, time);
-      const ahead = ends(track, other, km);
-      addKnown(other.known, { km, gap: 0 });
-      addKnown(track.known, ahead ? { km, gap: 0 } : { km, time });
-      if (ahead) lead = track;
-    } else {
-      const gap = gapAt(other, km);
-      if (gap != null && isMeasuredAround(other, km)) setClock(km, time - gap);
-      addKnown(other.known, { km, time });
-      addKnown(track.known, { km, time });
-    }
+    // Er tiden gruppens egen ankomst til målestedet, siger den kun noget om gruppen selv.
+    const other = track.inside ? trackOf(track.source, km) : null;
+    const atFront = other != null && other === lead;
+    const gap = atFront ? 0 : gapBy(other, km, time);
+    setClock(km, time - gap);
+    if (atFront && ends(track, other, km)) lead = track;
+    for (const t of other ? [other, track] : [track]) addKnown(t.known, { km, gap });
   }
-  // Ingen gruppe kan være foran fronten. Er loggens tid umulig, gælder frontens passage af stedet.
-  for (const { km, order, track } of marks) {
-    const time = (order === 0 ? track.start : track.end) as number;
-    if (time < timeOn(front, km)) setClock(km, time);
+  // Skilles to grupper og samles igen, uden at der var et målested imellem, siger loggen kun, at de var hver for
+  // sig. Så er den ene gruppes afstand ukendt så længe: den, der kom fra den anden. Er det den, der er foran, er
+  // det den anden.
+  const loose = new Map<Track, Array<{ from: number; to: number }>>();
+  for (const track of tracks) for (const together of [track.to, trackOf(track.source, track.from)?.to]) {
+    const { from } = track, left = trackOf(track.source, from);
+    if (together == null || !left || together <= from + EPS || (track.to != null && track.to < together - EPS)) continue;
+    if (trackOf(left.id, together, true) !== trackOf(track.id, together, true) || measures.some((m) => m.km > from + EPS && m.km < together - EPS)) continue;
+    const atFront = [from, together - EPS].every((km) => gapAt(left, km) === 0);
+    for (const group of atFront ? [track, left] : [track]) loose.set(group, [...(loose.get(group) ?? []), { from, to: together }]);
   }
+  const isLoose = (track: Track, km: number) => loose.get(track)?.some((x) => km >= x.from - EPS && km < x.to - EPS) ?? false;
+  // Ingen gruppe kan være foran fronten. Nogle få sekunder er afrunding; mere end det er en umulig tid.
   for (const { km, order, track } of marks) {
-    if (order === 0) track.start = Math.max(track.start as number, timeOn(front, km));
-    else track.end = Math.max(track.end as number, timeOn(front, km));
+    const begins = order === 0, logged = (begins ? track.start : track.end) as number, first = timeOn(front, km);
+    const fitting = logged >= first - CLOCK_TOLERANCE_S ? Math.max(logged, first) : null;
+    if (fitting == null) impossible.set(moment(km, logged), { track, begins });
+    if (begins) track.start = fitting; else track.end = fitting;
   }
 
   // ── Rytternes grupper i rækkefølge ──
@@ -335,8 +396,9 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   const last = (steps: readonly Step[] | undefined): Step | null => steps?.[steps.length - 1] ?? null;
   /** Kender loggen ikke tiden, begynder gruppen, når den gruppe, den kom fra, er på stedet. */
   const begin = (track: Track, from: Track | null, km: number) => {
-    track.start = passes(trackOf(track.source, km), km) ?? passes(from, km) ?? timeOn(front, km);
-    addKnown(track.known, { km, time: track.start });
+    const gap = [trackOf(track.source, km), from].map((t) => (t ? gapAt(t, km) : null)).find((g) => g != null) ?? 0;
+    track.start = timeOn(front, km) + gap;
+    addKnown(track.known, { km, gap });
   };
   for (const km of places) {
     const members = groupMembersAt(story, km + EPS);
@@ -411,6 +473,11 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     timeAt: (km) => timeOn(front, km),
     kmAt,
     isPossible: (km, time) => !impossible.has(moment(km, time)),
+    happens(km, time) {
+      const event = impossible.get(moment(km, time));
+      if (!event) return time;
+      return (event.begins ? event.track.start : passes(trackOf(event.track.into, km, true), km)) ?? timeOn(front, km);
+    },
     groupsAt(time, cast) {
       const riders = new Map<Track, string[]>();
       const rest = stepAt(restPath, time)?.track as Track | null | undefined;
@@ -439,6 +506,7 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       return rows.map((row): ReplayGroup => ({
         groupId: row.track.id, km: row.km, gapS: row === leader ? 0 : row.gap - first, size: row.size, front: row === leader,
         peloton: row.track.id === main, mine: row.mine, riderIds: row.ids, includesRest: row.track === rest,
+        unmeasured: row !== leader && isLoose(row.track, row.km),
       })).sort((x, y) => Number(y.front) - Number(x.front) || x.gapS - y.gapS || x.groupId.localeCompare(y.groupId));
     },
   };

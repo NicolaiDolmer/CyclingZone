@@ -2,6 +2,7 @@
   "title": "Film de la course",
   "meta": "Un seul lecteur · le parcours est la ligne du temps",
   "play": "Lecture",
+  "notTimed": "Non mesuré",
   "chaptersAria": "Chapitres",
   "chapter": {
     "start": "Départ",

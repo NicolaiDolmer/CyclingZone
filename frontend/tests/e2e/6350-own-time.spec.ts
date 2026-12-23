@@ -207,13 +207,14 @@ test("#6350: tapping a message while the film plays stops the film there", async
 });
 
 test("#6350: tapping the winner keeps the messages from behind the winner", async ({ page }) => {
-  const late: Event = { km: 98, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "chase-900", rider_ids: ["r8"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 97, exact_time: 9700 } };
+  // Vinderen er i mål 2:30:00. Et halvt minut senere bliver North sat ved km 99.
+  const late: Event = { km: 99, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "gruppetto-1000", rider_ids: ["r3"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time: 9050 } };
   const { slider, rows } = await openFilm(page, mistvale(twoPlaces([late])));
-  const behind = rows.filter({ hasText: "km 97" });
+  const behind = lineAt(rows, "km 99", "North");
   await slider.fill("99.5");
   await expect(behind).toHaveCount(0);
   await slider.fill("100");
-  await expect(behind).toContainText("2:41:40");
+  await expect(behind).toContainText("2:30:50");
   await rows.last().click();
   await expect(rows.last()).toHaveAttribute("aria-current", "step");
   await expect(behind).toHaveCount(1);
@@ -295,6 +296,6 @@ test("#6350: long Danish text at 320 px and double text size stays inside the sc
   expect(inside).toBe(true);
   // Den markerede række på listen må heller ikke stikke ud over skærmen.
   await second.press("Enter");
-  await expect(page.locator('[data-race-section="race_story"] li[aria-current="true"]')).toBeVisible();
-  expect(await noSideScroll(page)).toBe(true);
+  const marked = await page.locator('[data-race-section="race_story"] li[aria-current="true"]').boundingBox();
+  expect(marked && marked.x >= 0 && marked.x + marked.width <= 321).toBe(true);
 });

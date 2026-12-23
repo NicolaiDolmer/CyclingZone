@@ -2,6 +2,7 @@
   "title": "Løbsfilm",
   "meta": "Én afspiller · ruten er tidslinjen",
   "play": "Afspil",
+  "notTimed": "Ikke målt",
   "chaptersAria": "Kapitler",
   "chapter": {
     "start": "Start",

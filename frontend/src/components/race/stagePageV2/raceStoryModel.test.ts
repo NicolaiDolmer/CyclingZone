@@ -358,6 +358,9 @@ test("#6350: den valgte meldings gruppe staar altid paa listen, og listen bliver
 test("#6350: den, der foerer, staar oeverst, ogsaa naar en anden gruppe er lige saa langt fremme", () => {
   const groups = ["a", "b", "c"].map((groupId, i) => ({ groupId, gapS: i === 2 ? 30 : 0, size: 3, front: groupId === "b", mine: [] }));
   assert.deepEqual(pickGroups(groups, 2).shown.map((g) => g.groupId), ["b", "a", "c"]);
+  // En gruppe, loggen ikke har maalt (#6350), taeller med i de samlede, men giver dem ikke et tal.
+  const many = [0, 10, 20, 30, 40, 50, 60].map((gapS, i) => ({ groupId: `g${i}`, gapS, size: 1, front: i === 0, mine: [] as string[], unmeasured: i === 3 || i === 6 }));
+  assert.deepEqual(pickGroups(many, 2).rest, { groups: 4, riders: 4, minGap: 40, maxGap: 50 });
 });
 
 test("enkeltstart: ingen gruppehistorie, ingen replay, ingen Final 5 km", () => {
