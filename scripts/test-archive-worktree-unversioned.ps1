@@ -76,7 +76,7 @@ try {
     foreach ($e in @(Get-ChildItem -LiteralPath $o -Recurse -Force) + @(Get-Item -LiteralPath $o)) { $e.LastWriteTimeUtc = $old }
     return $o
   }
-  function Archives([string]$Name) { @(Get-ChildItem -LiteralPath $arch -Recurse -Directory -Filter "$Name-*") }
+  function Get-ArchiveCount([string]$Name) { return @(Get-ChildItem -LiteralPath $arch -Recurse -Directory -Filter "$Name-*").Count }
 
   $wt = Join-Path $tmp 'wt-session'; G worktree add -q $wt -b claude/session
   Set-Session $PID (Join-Path $wt 'frontend')
@@ -95,7 +95,7 @@ try {
   Check ((Get-Content -LiteralPath (Join-Path $out 'noter/æøå maaling.md') -Raw) -eq 'vigtigt') 'orphan med indhold: filen kan hentes frem igen'
 
   $o = New-Orphan 'tom'; $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
-  Check ($r.Ok -and -not (Test-Path -LiteralPath $o) -and (Archives 'tom').Count -eq 0) 'tom orphan: fjernet uden arkiv'
+  Check ($r.Ok -and -not (Test-Path -LiteralPath $o) -and (Get-ArchiveCount 'tom') -eq 0) 'tom orphan: fjernet uden arkiv'
 
   $o = New-Orphan 'levende' @{ 'a.txt' = 'a' }; Set-Session $PID $o
   $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
@@ -104,7 +104,7 @@ try {
   $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
   Check (-not $r.Ok -and (Test-Path -LiteralPath $o)) 'ulaeselig fil for en levende session: beholdt'
   Clear-Sessions
-  Check ((Archives 'levende').Count -eq 0) 'orphan med session: intet arkiv oprettet'
+  Check ((Get-ArchiveCount 'levende') -eq 0) 'orphan med session: intet arkiv oprettet'
 
   $o = New-Orphan 'frisk' @{ 'a.txt' = 'a' }; (Get-Item -LiteralPath (Join-Path $o 'a.txt')).LastWriteTimeUtc = $now.AddMinutes(-5)
   Check (-not (Remove-OrphanDirSafely -Path $o -NowUtc $now).Ok -and (Test-Path -LiteralPath $o)) 'orphan aendret for 5 min siden: beholdt'
@@ -130,7 +130,7 @@ try {
     $p = Start-Process -FilePath "$env:SystemRoot\System32\ping.exe" -ArgumentList '-n', '60', '127.0.0.1' -WorkingDirectory $o -WindowStyle Hidden -PassThru
     try {
       $r = Remove-OrphanDirSafely -Path $o -NowUtc $now
-      Check (-not $r.Ok -and (Test-Path -LiteralPath (Join-Path $o 'a.txt')) -and (Archives 'i-brug').Count -eq 0) 'orphan i brug af et andet program: beholdt, intet arkiv'
+      Check (-not $r.Ok -and (Test-Path -LiteralPath (Join-Path $o 'a.txt')) -and (Get-ArchiveCount 'i-brug') -eq 0) 'orphan i brug af et andet program: beholdt, intet arkiv'
     } finally { $p.Kill(); $p.WaitForExit() }
   }
 } catch {
