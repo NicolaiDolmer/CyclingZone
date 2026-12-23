@@ -15,6 +15,7 @@ const OLD = { withTeams: id(601), empty: id(602) };
 const MANAGERS = 20, TEAMS = 130, JUNIOR_READY = 94, U23_READY = 119;
 
 const LATER = ["2026-09-15-5268-mental-abilities.sql", "2026-09-25-4620-youth-season-standings.sql", "2026-10-01-5944-youth-race-opt-out.sql"];
+const SEATS = ["2026-12-24-8931-youth-seat-requests.sql", "2026-12-27-8931-youth-seat-standing.sql"]; // "Deltag": planen læser, hvem der venter
 
 async function world(t) {
   const db = await openPglite(t, { now: NOW });
@@ -25,6 +26,7 @@ async function world(t) {
       ADD COLUMN IF NOT EXISTS pending_removal_at timestamptz;
     ALTER TABLE public.riders ADD COLUMN IF NOT EXISTS generation_tag text, ADD COLUMN IF NOT EXISTS valuation_type text, ADD COLUMN IF NOT EXISTS archetype_draw jsonb;
     CREATE TABLE IF NOT EXISTS public.pending_rider_releases (id uuid PRIMARY KEY, rider_id uuid, status text);`);
+  for (const file of SEATS) await db.exec(await source(file));
   await db.exec(`TRUNCATE public.teams, public.riders, public.races, public.seasons CASCADE;
     INSERT INTO public.league_divisions(id,tier,pool_index,label,squad) VALUES (100,1,90,'S','senior'),
       ${JUNIOR.map((g, i) => `(${g},4,${60 + i},'J${i}','junior')`).join(",")}, ${U23.map((g, i) => `(${g},4,${60 + i},'U${i}','u23')`).join(",")};
@@ -111,4 +113,16 @@ test("hele vejen: plan, kode og skrivning giver grupperne, også efter en opgive
     GROUP BY 1, 2 ORDER BY 2`);
   assert.deepEqual(rows, [...JUNIOR.slice(0, 4), ...U23].map((pool) => ({ squad: pool < 210 ? "junior" : "u23", pool, teams: 24, ready: true, trainer: false })));
   assert.equal((await db.query("SELECT count(*)::int n FROM public.riders r JOIN public.teams t ON t.id=r.team_id WHERE r.generation_tag='s7' AND NOT t.is_ai")).rows[0].n, 0);
+});
+
+test("et hold på Kun træning, der venter i juniorkøen, får sin juniorplads i omlægningen, men ingen U23-plads", async (t) => {
+  const db = await world(t), trainer = team(MANAGERS);
+  await db.query("INSERT INTO public.youth_seat_requests(team_id,squad,season_id,status) VALUES ($1,'junior',$2,'waiting')", [trainer, S6]);
+  const built = await build(db);
+  assert.deepEqual(built.violations, []);
+  await startRun({ supabase: client(db), built, approve: built.code, now });
+  assert.equal((await go(db, built)).applied, true);
+  const { rows: [seat] } = await db.query("SELECT junior_league_division_id::int AS junior, u23_league_division_id AS u23 FROM public.teams WHERE id=$1", [trainer]);
+  assert.ok(JUNIOR.slice(0, 4).includes(seat.junior), "holdet sidder i en af de fire juniorgrupper");
+  assert.equal(seat.u23, null);
 });
