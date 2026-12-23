@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { attackStory8045, attackStoryLines8045, gapParts8045, lastClimb8045 } from "./raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, gapParts8045, lastClimb8045, provenClimbGains8045 } from "./raceAttackStory8045.js";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./raceAttackStory8045.fixture.json", import.meta.url), "utf8"));
 
@@ -803,4 +803,50 @@ test("#8045: linjer, der bliver kendt samtidig i mål, står efter rytternes egn
   assert.equal(new Set(lines.map((l) => l.known_time)).size, 1, "alle fire kendes, når gruppen er i mål");
   const times = lines.map((l) => l.time);
   assert.deepEqual(times, [...times].sort((a, b) => a - b));
+});
+
+// Motoren skriver all_out_gain, når ordren gjorde tabet mindre end ellers. Det siger ikke, at rytteren vandt tid på nogen.
+// Stigningen går fra km 90 til mål i km 100; feltet er r1-r12.
+const GAIN_CLIMBS = [{ name: "Col Test", crest_km: 100, length_km: 10 }];
+const gainEvent = (id) => ({ km: 100, type: "all_out_gain", params: { rider_id: id, exact_km: 100, exact_time: 9000 } });
+const splitEvent = (km, riders, over = {}) => ({ km: 100, type: "peloton_splits", params: {
+  source_group_id: "peloton-0", group_id: `g-${riders[0]}`, rider_ids: riders, cause: "climb_deficit", gap_seconds: 30, exact_km: km, exact_time: 8000 + km, ...over } });
+const provenGains = (events, opts = {}) => provenClimbGains8045(
+  [{ km: 0, type: "stage_start", params: { distance_km: 100, field_count: 12 } }, ...events], { timelineVersion: 2, climbs: GAIN_CLIMBS, ...opts });
+
+test("#8045: rytteren vandt tid, når andre blev sat af hans gruppe, og ingen kørte fra den", () => {
+  assert.deepEqual(provenGains([splitEvent(93, ["r5", "r6"]), gainEvent("r1")]), ["r1"]);
+});
+
+test("#8045: rytteren vandt ikke tid, når han selv blev sat, selv om andre blev sat hårdere", () => {
+  assert.deepEqual(provenGains([splitEvent(92, ["r5", "r6"]), splitEvent(94, ["r1", "r2"], { gap_seconds: 5 }), gainEvent("r1")]), []);
+});
+
+test("#8045: rytteren vandt ikke tid, når en anden kørte fra hans gruppe", () => {
+  const dropped = splitEvent(92, ["r5"]);
+  assert.deepEqual(provenGains([dropped, splitEvent(94, ["r2"], { gap_seconds: -12 }), gainEvent("r1")]), []);
+  const late = { km: 95, type: "finale_attack", params: { kind: "late_attack", rider_id: "r2", source_group_id: "peloton-0", group_id: "solo-1", gained_seconds: 14 } };
+  assert.deepEqual(provenGains([dropped, late, gainEvent("r1")]), []);
+});
+
+test("#8045: uden et split fra hans egen gruppe på stigningen viser loggen ingen gevinst", () => {
+  assert.deepEqual(provenGains([gainEvent("r1")]), [], "gruppen var samlet");
+  assert.deepEqual(provenGains([splitEvent(60, ["r5"]), gainEvent("r1")]), [], "splittet kom før stigningen");
+  assert.deepEqual(provenGains([splitEvent(93, ["r5"], { source_group_id: "breakaway-0" }), gainEvent("r1")]), [], "splittet skete i en anden gruppe");
+  assert.deepEqual(provenGains([splitEvent(93, ["r5"], { gap_seconds: undefined }), gainEvent("r1")]), [], "retningen er ukendt");
+});
+
+test("#8045: gruppen følger loggen, også når den er kørt op i en anden", () => {
+  const away = splitEvent(40, ["r1", "r2"], { group_id: "chase-1" });
+  const joined = { km: 70, type: "group_merged", params: { group_id: "chase-1", into_group_id: "peloton-0", rider_ids: ["r1", "r2"] } };
+  assert.deepEqual(provenGains([away, joined, splitEvent(93, ["r5"]), gainEvent("r1")]), ["r1"]);
+  assert.deepEqual(provenGains([away, splitEvent(93, ["r5"]), gainEvent("r1")]), []);
+  assert.deepEqual(provenGains([away, splitEvent(93, ["r2"], { source_group_id: "chase-1", group_id: "g-2" }), gainEvent("r1")]), ["r1"]);
+});
+
+test("#8045: ingen gevinst uden en kendt stigning eller i en ældre log", () => {
+  const events = [splitEvent(93, ["r5"]), gainEvent("r1")];
+  assert.deepEqual(provenGains(events, { climbs: [] }), []);
+  assert.deepEqual(provenGains(events, { timelineVersion: 1 }), []);
+  assert.deepEqual(provenClimbGains8045(null), []);
 });

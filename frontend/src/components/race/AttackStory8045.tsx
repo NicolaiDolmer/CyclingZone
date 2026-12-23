@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
 import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
@@ -110,6 +110,20 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
     ...line,
     mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)),
   }));
+}
+
+/** Linjerne om vundet tid på stigningen, som loggen viser. En ordre alene er hverken et angreb eller vundet tid. */
+export function provenGainLines<T extends { phase: string; held: boolean; riderIds: readonly string[] }>(lines: readonly T[], events: readonly unknown[] | null | undefined, opts: {
+  timelineVersion?: number | null;
+  climbs?: readonly ClimbLike[] | null;
+  distanceKm?: number | null;
+} = {}): T[] {
+  const gains = lines.filter((line) => line.phase === "outcome" && line.held);
+  if (!gains.length) return [];
+  const proven = new Set(provenClimbGains8045(events as unknown[] ?? [], {
+    timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null,
+  }));
+  return gains.filter((line) => line.riderIds.every((id) => proven.has(id)));
 }
 
 /** Den gamle gruppevisning kender split, men ikke et selvstændigt afsæt.

@@ -33,7 +33,7 @@ import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
 import AttackStoryReportLine, {
-  OWN_MARK_8045, atAttackCursor, attackCheckpoints, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackSummaryLines, attackTeams,
+  OWN_MARK_8045, atAttackCursor, attackCheckpoints, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackSummaryLines, attackTeams, provenGainLines,
   isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackGroupFrame, type AttackStoryLine,
 } from "../AttackStory8045.tsx"; // #8045
 import {
@@ -184,6 +184,13 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     });
     return { attackStory, groupFrames };
   }, [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
+  // En rytter med et fortalt angreb har allerede sit udfald. De øvrige beholder linjen om vundet tid, når loggen viser den.
+  const gainLines = useMemo(() => {
+    if (!attackStoryOn) return [];
+    const told = new Set(attackStory.flatMap((line) => line.rider_ids));
+    return provenGainLines(attackLines, narrative.events, { timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null })
+      .filter((line) => !line.riderIds.some((id) => told.has(id)));
+  }, [attackStoryOn, attackStory, attackLines, narrative, timelineVersion, profile, D]);
   const story = useMemo(() => attackCheckpoints(originalStory, groupFrames), [originalStory, groupFrames]);
   const highlights = useMemo(() => {
     if (timeTrial) return [];
@@ -221,10 +228,10 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // filmen, og målet er ikke en af dem, så de åbnes, når filmen er i mål.
   const splitLines = useMemo(() => (timeTrial || spoiler.active ? [] : v6SplitLines(story, cast.mine)), [timeTrial, spoiler.active, story, cast.mine]);
   const lines = useMemo<Array<V6FilmLine | AttackStoryLine | V6SplitLine>>(() => {
-    const baseLines = attackStoryOn ? highlights : v6ReportLines(storyLines, attackLines);
+    const baseLines = attackStoryOn ? v6ReportLines(highlights, gainLines) : v6ReportLines(storyLines, attackLines);
     const withSplits = v6WithSplitLines(baseLines, splitLines);
     return attackStoryOn ? reportLinesWithAttackStory(withSplits, attackStory) : withSplits;
-  }, [attackStoryOn, storyLines, highlights, attackStory, attackLines, splitLines]);
+  }, [attackStoryOn, storyLines, highlights, attackStory, attackLines, gainLines, splitLines]);
   const filmBelowFinish = useRef(false);
   useEffect(() => {
     if (!spoiler.active) { filmBelowFinish.current = false; return; }

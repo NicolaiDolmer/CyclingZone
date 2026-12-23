@@ -595,6 +595,52 @@ function chronology(a, b) {
     || PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase);
 }
 
+// Hændelserne, der flytter ryttere til en ny gruppe.
+const GROUP_STARTS = new Set(["breakaway_formed", "breakaway_dropped", "peloton_splits", "finale_attack"]);
+
+/**
+ * Rytterne, hvis `all_out_gain` også er vundet tid på andre. Motoren skriver hændelsen, når ordren gjorde
+ * tabet mindre end ellers, også om en rytter, der selv blev sat. Vundet er den kun, når han blev i sin gruppe
+ * op ad stigningen, andre blev sat af den, og ingen kørte fra den.
+ *
+ * @param {any[] | null | undefined} events  race_stage_timelines.events
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
+ * @returns {string[]}
+ */
+export function provenClimbGains8045(events, { timelineVersion = null, climbs = null, distanceKm = null } = {}) {
+  if (!Array.isArray(events) || (timelineVersion != null && num(timelineVersion) !== 2)) return [];
+  const start = events.find((e) => e?.type === "stage_start");
+  const route = stageClimbs(climbs, num(distanceKm) ?? num(start?.params?.distance_km));
+  const proven = [];
+  for (const gain of events) {
+    const id = gain?.type === "all_out_gain" ? gain.params?.rider_id : null;
+    const top = placeKm(gain);
+    const climb = validId(id) && route.find((c) => top > c.foot && top <= c.crest + EPS_KM);
+    if (!climb) continue;
+    const road = new Road(num(start?.params?.field_count) ?? 0);
+    let dropped = false;
+    let beaten = false;
+    // Medlemskabet følger loggens rækkefølge; stedet er hændelsens eget.
+    for (const e of events) {
+      const { group_id: grp, into_group_id: into, source_group_id: src } = e?.params ?? {};
+      if (!validId(grp) || isFinaleGroup(grp)) continue;
+      const riders = [...idsOf(e.params.rider_ids), ...(validId(e.params.rider_id) ? [e.params.rider_id] : [])];
+      if (e.type === "group_merged" && validId(into) && !isFinaleGroup(into)) road.merge(grp, into, riders);
+      if (!GROUP_STARTS.has(e.type) || !riders.length) continue;
+      if (placeKm(e) >= climb.foot && placeKm(e) <= top) {
+        if (riders.includes(id)) beaten = true;
+        else if (validId(src) && src === road.groupOf(id)) {
+          if (num(e.params.gap_seconds) > 0) dropped = true;
+          else beaten = true;
+        }
+      }
+      for (const r of riders) road.move(r, grp);
+    }
+    if (dropped && !beaten) proven.push(id);
+  }
+  return proven;
+}
+
 /**
  * Filmens linjer: hændelser, der skete på samme sted, samme tid og med samme udfald,
  * bliver én linje med flere navne (fx tre ryttere, der kører fra feltet sammen).
