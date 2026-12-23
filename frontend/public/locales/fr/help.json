@@ -1041,12 +1041,12 @@
         "title": "Ce qui arrive à tes coureurs au changement de saison",
         "steps": [
           "Chaque coureur prend un an.",
-          "La forme décroît vers 50 : environ 25 % de la forme de fin de saison de chaque coureur sont reportés dans la nouvelle saison.",
-          "La fatigue repasse à 0 pour chaque coureur.",
+          "La forme se rapproche de 50 : environ 25 % de la forme de fin de saison de chaque coureur sont reportés dans la nouvelle saison.",
+          "Chaque nouvelle saison commence avec un peu de fatigue de base pour tous les coureurs. Avant la première course, le repos fait baisser la forme, un entraînement normal la maintient et un entraînement dur la fait monter.",
           "Toutes les blessures et maladies sont effacées. Chaque coureur commence la nouvelle saison en forme.",
-          "Les plans de pic ne sont pas touchés par le changement.",
-          "Les salaires de la saison sont payés pendant le changement. Les valeurs des coureurs se mettent à jour une fois, juste après la fin du changement, puis lors de la mise à jour normale du dimanche.",
-          "La nouvelle saison commence après une courte pause entre les saisons, votée par les managers. La date de la première étape figure au calendrier des courses, tu as donc le temps de choisir tes équipes."
+          "Les plans de pic valent pour les courses d'une seule saison. Tu peux en fixer de nouveaux une fois que la nouvelle saison est ouverte.",
+          "Les salaires de la saison sont payés pendant le changement. Les valeurs des coureurs se mettent à jour le dimanche, comme d'habitude.",
+          "L'entraînement continue chaque jour entre les saisons et compte pour la nouvelle saison. Le programme que tu as choisi reste valable, l'entraînement manqué est rattrapé automatiquement, et S'entraîner maintenant fonctionne aussi avant la première course. La première course figure au calendrier."
         ]
       }
     },

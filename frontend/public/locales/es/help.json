@@ -1041,12 +1041,12 @@
         "title": "Qué pasa con tus ciclistas en el cambio de temporada",
         "steps": [
           "Cada ciclista cumple un año más.",
-          "La forma decae hacia 50: alrededor del 25 % de la forma de final de temporada de cada ciclista pasa a la nueva temporada.",
-          "La fatiga se restablece a 0 para todos los ciclistas.",
+          "La forma se acerca a 50: alrededor del 25 % de la forma de final de temporada de cada ciclista pasa a la nueva temporada.",
+          "Cada nueva temporada empieza con un poco de fatiga de base para todos los ciclistas. Antes de la primera carrera, el descanso baja la forma, el entrenamiento normal la mantiene y el entrenamiento duro la sube.",
           "Todas las lesiones y enfermedades se eliminan. Todos los corredores empiezan la nueva temporada sanos.",
-          "Los planes de pico de forma no se ven afectados por el cambio.",
-          "Los salarios de la temporada se pagan durante el cambio. Los valores de los ciclistas se actualizan una vez, justo después de que termine el cambio, y luego en la actualización normal del domingo.",
-          "La nueva temporada empieza tras una breve pausa entre temporadas, que los mánagers votaron. La fecha de la primera etapa está en el calendario de carreras, así que tienes tiempo para elegir tus equipos."
+          "Los planes de pico de forma valen para las carreras de una sola temporada. Puedes fijar otros nuevos cuando se abra la nueva temporada.",
+          "Los salarios de la temporada se pagan durante el cambio. Los valores de los ciclistas se actualizan el domingo, como siempre.",
+          "El entrenamiento continúa cada día entre temporadas y cuenta para la nueva temporada. El programa que elegiste sigue en vigor, el entrenamiento perdido se recupera automáticamente y Entrenar ahora también funciona antes de la primera carrera. Consulta la primera carrera en el calendario."
         ]
       }
     },
