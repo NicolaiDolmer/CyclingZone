@@ -22,6 +22,21 @@ Dette repo har **tre lag** af Claude Code settings/hooks (per [#385](https://git
 
 ## Project-level hooks (`.claude/settings.json`)
 
+### Beskeder går til Claude, aldrig til ejeren (#8331, ejer 23/12)
+
+Skriv aldrig `systemMessage` i et hook-script. Brug `tell_agent <event>` fra `scripts/hooks/lib/tell-agent.sh`. Afprøvet 23/12 i rigtige sessioner ved `Stop`:
+
+| Output | Claude fortsætter | Ejeren ser |
+|---|---|---|
+| `hookSpecificOutput.additionalContext` | ja | intet |
+| `decision: block` + `reason` | ja | "Stop hook feedback" og "stop hook problem" |
+| `systemMessage` | nej | hele teksten |
+| exit-kode forskellig fra 0 | nej | "stop hook problem" |
+
+Er `stop_hook_active` sat, siger scriptet intet og husker ikke punktet som vist. Det kommer så efter næste tur. Teksten beder Claude selv håndtere punktet og kun spørge ejeren med AskUserQuestion, når noget er ejerens beslutning. Codex beholder `decision: block` ved `Stop`, for dets dokumentation nævner ikke `additionalContext` dér.
+
+**Test:** `node --test scripts/stop-hook-noise.test.mjs` fejler, hvis et hook-script igen sender `systemMessage`.
+
 ### Kun ved start, ikke når samtalen forkortes (#8331)
 
 `SessionStart` fyrer også, når en samtale forkortes (`source: compact`). Hooks med startbeskeder, GitHub-opslag eller oprydning sourcer `scripts/hooks/lib/hook-source.sh` og stopper der. `set-active-sessions.sh` gør det **ikke**: advarslen om andre sessioner skal overleve en forkortelse. Filteret ligger i scriptet og ikke i `matcher`, så det følger repoet til alle maskiner og også gælder de user-level hooks, der kalder scripts herfra. Ny startbesked: brug filteret.
@@ -75,7 +90,7 @@ cat .codex.local/SESSION_CONTEXT.md
 
 ### `PreToolUse` → `bash scripts/hooks/lint-gh-issue.sh` (matcher: `Bash`) — [#73](https://github.com/NicolaiDolmer/CyclingZone/issues/73)
 
-**Hvad:** Scanner `gh issue ...` Bash-kommandoer for token-spildende mønstre. **Warning-only** (exit 0 + `systemMessage`).
+**Hvad:** Scanner `gh issue ...` Bash-kommandoer for token-spildende mønstre. **Warning-only** (exit 0; tippet går kun til Claude).
 
 Flagger:
 - `gh issue view N` uden `--json` → foreslår `--json title,body,labels,state`
@@ -102,7 +117,7 @@ Flagger:
 
 ### `SessionStart` → `bash scripts/hooks/ensure-scheduled-tasks.sh`
 
-**Hvad:** Sikrer at scheduled-tasks defineret i `scripts/scheduled-tasks/*.json` er registreret på den aktuelle PC. Hvis en SKILL.md mangler under `~/.claude/scheduled-tasks/<taskId>/`, emit'er hook'en en `systemMessage` med præcise MCP-parametre — Claude registrerer dem så via `mcp__scheduled-tasks__create_scheduled_task` i sessionen.
+**Hvad:** Sikrer at scheduled-tasks defineret i `scripts/scheduled-tasks/*.json` er registreret på den aktuelle PC. Hvis en SKILL.md mangler under `~/.claude/scheduled-tasks/<taskId>/`, giver hook'en Claude en besked med præcise MCP-parametre — Claude registrerer dem så via `mcp__scheduled-tasks__create_scheduled_task` i sessionen.
 
 **Hvorfor:** scheduled-tasks MCP er user-scoped (per-PC); MCP-serveren har egen state der ikke kan synces via filsystemet alene. Derfor det indirekte mønster: canonical config i repo + hook der nudge'r Claude til at registrere via MCP-tool-call. Idempotent — stille når alt er på plads.
 

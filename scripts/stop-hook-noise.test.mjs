@@ -1,13 +1,14 @@
 // Stop-hookens falske linjer (#8331, ejer 23/12):
 //  - "Spoerg ejeren nu" for PR'er paa hold gik til alle sessioner, mens merge-sessionen koerte.
 //  - "ikke pushet" kom, mens den paakraevede kontrol foer push stadig koerte.
-// Alt andet skal stadig vises, og ved enhver tvivl vises linjen.
+// Alt andet skal stadig vises for Claude, og ved enhver tvivl vises linjen.
+//  - Ejeren saa hver eneste hook-besked. De gaar nu kun til Claude (nederst).
 //
 // Tests: node --test scripts/stop-hook-noise.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -35,10 +36,10 @@ function setup(t) {
   return { home, repo };
 }
 
-function run(ctx, script, sessionId, extraEnv = {}) {
+function run(ctx, script, sessionId, extraEnv = {}, extraInput = {}) {
   const env = { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, OneDrive: join(ctx.home, 'od'), CHECK_NOW_MD_NOW_EPOCH: String(NOW_S), ...extraEnv };
   delete env.MERGE_GUARD_FILE;
-  const input = JSON.stringify(sessionId ? { session_id: sessionId, cwd: ctx.repo } : { cwd: ctx.repo });
+  const input = JSON.stringify({ ...(sessionId ? { session_id: sessionId } : {}), cwd: ctx.repo, ...extraInput });
   const res = spawnSync('bash', [hook(script)], { cwd: ctx.repo, input, encoding: 'utf8', env, timeout: 60_000 });
   assert.ifError(res.error);
   assert.equal(res.status, 0, res.stderr);
@@ -160,4 +161,98 @@ test('ugemt arbejde vises stadig under forhaandstjekket', (t) => {
   const out = stop(ctx);
   assert.match(out, /uncommitted/);
   assert.doesNotMatch(out, /ikke pushet/);
+});
+
+// ── Ejeren ser intet; Claude faar teksten (ejer 23/12) ─────────────────────
+//
+// systemMessage vises for ejeren, og decision:block giver ejeren "stop hook problem".
+// Kun hookSpecificOutput.additionalContext gaar til Claude alene.
+
+function claudeOnly(out, event) {
+  const parsed = JSON.parse(out);
+  assert.deepEqual(Object.keys(parsed), ['hookSpecificOutput'], 'kun feltet, ejeren ikke ser');
+  assert.deepEqual(Object.keys(parsed.hookSpecificOutput).sort(), ['additionalContext', 'hookEventName']);
+  assert.equal(parsed.hookSpecificOutput.hookEventName, event);
+  return parsed.hookSpecificOutput.additionalContext;
+}
+
+test('close-out-beskeden gaar kun til Claude, som selv haandterer den', (t) => {
+  const ctx = setup(t);
+  guardState(ctx, [RED, HOLD]);
+  const text = claudeOnly(run(ctx, 'check-now-md.sh', 's1'), 'Stop');
+  assert.deepEqual(shown(text), [102, 101]);
+  assert.match(text, /AskUserQuestion/);
+  assert.match(text, /Ejeren ser ikke denne besked/);
+  assert.doesNotMatch(text, /Spoerg ejeren nu/);
+});
+
+test('beskeden om lokalt arbejde gaar kun til Claude, ogsaa med danske tegn i grenens navn', (t) => {
+  const ctx = aheadRepo(t);
+  git(ctx.repo, 'checkout', '-q', '-b', 'æ-gren', '--track', 'origin/main');
+  git(ctx.repo, 'commit', '-q', '--allow-empty', '-m', 'mere');
+  const text = claudeOnly(stop(ctx), 'Stop');
+  assert.match(text, /æ-gren er \d+ commit\(s\) ahead/);
+  assert.match(text, /AskUserQuestion/);
+});
+
+for (const [script, prepare] of [
+  ['check-now-md.sh', (t) => { const ctx = setup(t); guardState(ctx, [RED]); return ctx; }],
+  ['cross-pc-stop-check.sh', (t) => aheadRepo(t)],
+]) {
+  test(`${script}: tavs, naar Claude allerede fortsatte, og punktet kommer efter naeste tur`, (t) => {
+    const ctx = prepare(t);
+    const env = { CROSS_PC_STOP_CHECK: 'always' };
+    assert.equal(run(ctx, script, 's1', env, { stop_hook_active: true }), '');
+    claudeOnly(run(ctx, script, 's1', env), 'Stop');
+    assert.equal(run(ctx, script, 's1', env), '', 'een gang pr. session');
+  });
+}
+
+test('Codex beholder sit eget format ved afslutning', (t) => {
+  const ctx = setup(t);
+  guardState(ctx, [RED]);
+  const out = JSON.parse(run(ctx, 'check-now-md.sh', 's1', { CZ_HOOK_RUNTIME: 'codex' }));
+  assert.deepEqual(Object.keys(out), ['decision', 'reason']);
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /MERGE-VAGT: #102/);
+  assert.match(readFileSync(hook('hooks/run-codex-hook.ps1'), 'utf8'), /Environment\['CZ_HOOK_RUNTIME'\] = 'codex'/);
+});
+
+test('vagten om andre sessioner gaar kun til Claude', (t) => {
+  const python = ['python3', 'python'].find((p) => spawnSync(p, ['-c', '0']).status === 0);
+  if (!python) { t.skip('python findes ikke'); return; }
+  const ctx = setup(t);
+  session(ctx, { id: 'anden', name: 'En anden session' });
+  const file = join(ctx.home, '.claude', 'sessions', `${process.pid}.json`);
+  writeFileSync(file, JSON.stringify({ pid: process.pid, sessionId: 'anden', name: 'En anden session', cwd: ctx.repo, startedAt: Date.now() - 60_000 }));
+  const res = spawnSync(python, [hook('hooks/lib/active_sessions_engine.py'), '--mode', 'start', '--repo-root', ctx.repo], {
+    input: '{"session_id":"mig"}', encoding: 'utf8', env: { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, PYTHONIOENCODING: 'utf-8' },
+  });
+  const text = claudeOnly(res.stdout, 'SessionStart');
+  assert.match(text, /MULTI-AI GATE[\s\S]*En anden session/);
+  assert.match(text, /AskUserQuestion/);
+});
+
+test('manglende opgaver paa computeren meldes kun til Claude', (t) => {
+  const ctx = setup(t);
+  const tasks = join(ctx.home, 'tasks');
+  mkdirSync(tasks);
+  writeFileSync(join(tasks, 'ny.json'), JSON.stringify({ taskId: 'ny-opgave', description: 'Et "citat"', cronExpression: '0 7 * * 1', promptFile: 'ny.md' }));
+  const text = claudeOnly(run(ctx, 'hooks/ensure-scheduled-tasks.sh', 's1', { CZ_SCHEDULED_TASKS_DIR: tasks.replaceAll('\\', '/') }), 'SessionStart');
+  assert.match(text, /\n- \*\*taskId\*\*: `ny-opgave`\n/);
+});
+
+test('tip om dyre gh-opslag gaar kun til Claude', (t) => {
+  const ctx = setup(t);
+  const text = claudeOnly(run(ctx, 'hooks/lint-gh-issue.sh', 's1', {}, { tool_name: 'Bash', tool_input: { command: 'gh issue view 154 --comments' } }), 'PreToolUse');
+  assert.match(text, /gh-lint[\s\S]*--jq "\.comments/);
+});
+
+test('intet hook-script i repoet sender systemMessage', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const files = spawnSync('git', ['ls-files', 'scripts/hooks', '.claude/hooks', '.githooks', 'scripts/*.sh', 'scripts/wave-policy.mjs'], { cwd: root, encoding: 'utf8' })
+    .stdout.split('\n').filter((f) => f && !f.includes('__tests__') && !f.includes('.test.'));
+  assert.ok(files.includes('scripts/check-now-md.sh') && files.includes('scripts/hooks/lib/active_sessions_engine.py'));
+  const offenders = files.filter((f) => readFileSync(join(root, f), 'utf8').split('\n').some((l) => /systemMessage/.test(l) && !/^\s*(#|\/\/|\*)/.test(l)));
+  assert.deepEqual(offenders, []);
 });

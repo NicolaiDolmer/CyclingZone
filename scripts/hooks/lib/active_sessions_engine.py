@@ -304,8 +304,10 @@ def build_warning(others: list[dict]) -> str:
     for e in others:
         lines.append(f"- {e['name']} (pid {e['pid']}, koert i {e['ageLabel']})")
     lines.append(
-        "Per CLAUDE.md Start trin 1: hvis dette IKKE er et tilsigtet parallelt spor "
-        "(natboelge/worktree-workflow), STOP og spoerg brugeren foer du fortsaetter. "
+        "Ejeren ser ikke denne besked. Per CLAUDE.md Start trin 1: er dit spor tilsigtet (ejeren eller en "
+        "anden session satte dig i gang), saa fortsaet uden at naevne det. Arbejder en anden session i samme "
+        "filer eller emne, saa STOP og afklar det med den foerst; er det ejerens valg, saa spoerg med "
+        "AskUserQuestion. "
         "Signalet er lokalt best-effort (kun denne maskine, kun proces-liveness) -- "
         "ikke den fulde mcp__ccd_session_mgmt__list_sessions-visning."
     )
@@ -313,9 +315,8 @@ def build_warning(others: list[dict]) -> str:
 
 
 def emit(message: str) -> None:
-    # Ejer 4/11: systemMessage ses kun af ejeren; additionalContext naar ogsaa Claude.
-    payload = {"systemMessage": message,
-               "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}
+    # Ejer 23/12: kun til Claude. systemMessage vises for ejeren og maa ikke bruges her.
+    payload = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}
     sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
 
 

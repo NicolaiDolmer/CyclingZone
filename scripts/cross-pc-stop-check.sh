@@ -31,12 +31,11 @@
 #                         off   = advar aldrig (transcript-sync koerer stadig)
 #   CROSS_PC_ACTIVE_DAYS  vindue for "anden PC er aktiv", i dage (default 14)
 #
-# Output: systemMessage til Claude Code via JSON paa stdout. Exit altid 0 (non-blocking).
-
-# Ejer 4/11: advarslen skal ogsaa naa Claude (systemMessage ses kun af ejeren). Ved
-# stop_hook_active=true (Claude fortsatte allerede pga. en Stop-hook) blokeres ikke igen.
+# Output: besked kun til Claude, aldrig til ejeren (ejer 23/12, hooks/lib/tell-agent.sh).
+# Exit altid 0. Ved stop_hook_active=true (Claude fortsatte allerede pga. en Stop-hook) siges
+# intet, og fundet gemmes ikke som vist, saa det kommer efter naeste tur.
 #
-# EN GANG PR. SESSION (ejer 5/11): Stop fyrer efter HVER tur, og "decision: block"
+# EN GANG PR. SESSION (ejer 5/11): Stop fyrer efter HVER tur, og beskeden
 # vaekker Claude igen. En session der var faerdig og havde faaet besked paa at stoppe
 # blev derfor vaekket efter hvert svar af den samme advarsel og brugte tokens paa at
 # svare hooken. Hver slags fund har nu en noegle; en noegle der er vist i sessionen
@@ -173,7 +172,7 @@ if [ -d ".codex.local" ]; then
   fi
 fi
 
-if [ ${#issues[@]} -eq 0 ]; then
+if [ ${#issues[@]} -eq 0 ] || [ -n "$STOP_ACTIVE" ]; then
   exit 0
 fi
 
@@ -205,11 +204,7 @@ else
   msg="$msg | Anden PC kan ikke fortsaette uden disse aendringer (CROSS_PC_STOP_CHECK=always)."
 fi
 
-# Escape til JSON (escape backslash og quote)
-msg_json=$(echo "$msg" | sed 's/\\/\\\\/g; s/"/\\"/g')
-if [ -z "$STOP_ACTIVE" ]; then
-  echo "{\"systemMessage\": \"$msg_json\", \"decision\": \"block\", \"reason\": \"$msg_json | Push nu, eller skriv kort hvorfor ikke (fx et merge-tog verificerer main).\"}"
-else
-  echo "{\"systemMessage\": \"$msg_json\"}"
-fi
+# shellcheck source=hooks/lib/tell-agent.sh
+. "$(dirname "$0")/hooks/lib/tell-agent.sh"
+printf '%s\n%s\n%s' "$msg" "Er forhaandstjekket groent, saa push dit eget arbejde. Venter det med vilje (fx paa et merge-tog), saa lad det ligge." "$AGENT_HANDLES" | tell_agent Stop
 exit 0

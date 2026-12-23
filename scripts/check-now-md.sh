@@ -8,9 +8,10 @@
 #
 # Refs: GitHub issues #75, #76, #750, #1097, #7587 (udskydelse under et merge-tog).
 #
+# KUN TIL CLAUDE (ejer 23/12): ejeren ser aldrig beskederne, se hooks/lib/tell-agent.sh.
+#
 # EN GANG PR. SESSION (ejer 15/10): Stop fyrer efter HVER tur, ikke kun ved
-# session-slut, og systemMessage vises for ejeren. Uden dedupe blev samme
-# paamindelse gentaget efter hvert svar ("spam"). Hver advarsel har derfor en
+# session-slut. Uden dedupe blev samme paamindelse gentaget efter hvert svar ("spam"). Hver advarsel har derfor en
 # stabil noegle; en noegle der allerede er vist i denne session (session_id fra
 # hook-input paa stdin) springes over. Ny SHA/nyt issue = ny noegle = vises igen.
 # Uden session_id (fx tests med </dev/null) opfoerer hooken sig som foer.
@@ -19,6 +20,8 @@
 # repo-roden; hook-cwd kan vaere en undermappe eller ligge uden for repoet.
 # shellcheck source=hooks/lib/hook-cwd.sh
 . "$(dirname "$0")/hooks/lib/hook-cwd.sh"
+# shellcheck source=hooks/lib/tell-agent.sh
+. "$(dirname "$0")/hooks/lib/tell-agent.sh"
 HOOK_ROOT=$(hook_repo_root) && cd "$HOOK_ROOT" 2>/dev/null
 
 WARNINGS=()
@@ -28,7 +31,7 @@ STOP_ACTIVE=""
 SESSION_ID=""
 if [ ! -t 0 ]; then
   HOOK_INPUT=$(cat 2>/dev/null || true)
-  # Ejer 4/11: Claude fortsatte allerede pga. denne hook -> blokér ikke igen.
+  # Ejer 4/11: Claude fortsatte allerede pga. en Stop-hook -> ingen ny besked nu (vaern mod loekker).
   if printf '%s' "$HOOK_INPUT" | grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true'; then STOP_ACTIVE=1; fi
   SESSION_ID=$(printf '%s' "$HOOK_INPUT" | grep -Eo '"session_id"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 | sed -E 's/.*"([^"]+)"$/\1/' | tr -cd 'A-Za-z0-9_-')
 fi
@@ -101,7 +104,7 @@ if [ -d ".git" ]; then
     if [ -z "$TRAIN_ACTIVE" ] && [ "$MAIN_AGE" -lt 1800 ] && [ "$GAP" -gt 300 ]; then
       LATEST_MAIN_MSG=$(git log origin/main -1 --format=%s 2>/dev/null | head -c 80)
       LATEST_MAIN_SHA=$(git log origin/main -1 --format=%h 2>/dev/null)
-      add "main-closeout:$LATEST_MAIN_SHA" "main blev opdateret \\\"$LATEST_MAIN_MSG\\\" - har du koert close-out? (NOW.md entry, FEATURE_STATUS.md hvis kontrakt-aendring, learnings hvis bugfix, issue-kommentar m. commit-SHA)"
+      add "main-closeout:$LATEST_MAIN_SHA" "main blev opdateret \"$LATEST_MAIN_MSG\" - har du koert close-out? (NOW.md entry, FEATURE_STATUS.md hvis kontrakt-aendring, learnings hvis bugfix, issue-kommentar m. commit-SHA)"
     fi
 
     # (3) Refs #N reminder: seneste commit på main har Refs #N men issue mangler en
@@ -131,8 +134,8 @@ if [ -n "$PLAN_SHA" ] && [ $((${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)} - ${PLAN_TS
 fi
 
 # (5) #8331: merge-vagten (scripts/merge-guard.mjs, skrevet af auto-toget) melder PR'er med
-# ejerens markoer, der har staaet stille to koersler i traek. Claude skal spoerge ejeren med
-# det samme. Een linje pr. alert; noeglen bevarer "een gang pr. session" og STOP_ACTIVE.
+# ejerens markoer, der har staaet stille to koersler i traek. Vagten skriver "Spoerg ejeren nu";
+# det fjernes her, for agenten haandterer selv punktet (AGENT_HANDLES). Een linje pr. alert; noeglen bevarer "een gang pr. session" og STOP_ACTIVE.
 GUARD_JS="$(dirname "$0")/merge-guard.mjs"
 if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
   # Etiketten "hold" er sat med vilje, og merge-sessionen foelger den. Mens den koerer, faar
@@ -148,24 +151,13 @@ if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
       fi
       [ "$HOLD_HANDLED" = yes ] && continue
     fi
-    add "$GUARD_KEY" "$GUARD_TEXT"
+    add "$GUARD_KEY" "${GUARD_TEXT% Spoerg ejeren nu.}"
   done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" 2>/dev/null)
 fi
 
-# Output samlet warning
-if [ "${#WARNINGS[@]}" -gt 0 ]; then
-  if [ -n "$SEEN_FILE" ]; then printf '%s
-' "${KEYS[@]}" >> "$SEEN_FILE" 2>/dev/null || true; fi
-  # Warning text can contain quotes/backslashes (e.g. gh --body "...").
-  # Serialize it rather than interpolating it into JSON; policy stays advisory.
-  # Ejer 4/11: "decision: block" + reason sender advarslen til Claude (systemMessage ses kun
-  # af ejeren), som retter den foer turen slutter. Hver noegle vises kun een gang pr.
-  # session, og ved stop_hook_active blokeres ikke igen, saa det kan ikke loope.
-  printf '%s\0' "${WARNINGS[@]}" | STOP_ACTIVE="$STOP_ACTIVE" node -e '
-    const warnings = require("fs").readFileSync(0, "utf8").split("\0").filter(Boolean);
-    const text = "CLOSE-OUT REMINDER:\n" + warnings.map(w => "- " + w).join("\n");
-    const out = { systemMessage: text };
-    if (!process.env.STOP_ACTIVE) { out.decision = "block"; out.reason = text + "\nRet punkterne nu (eller skriv kort hvorfor et punkt ikke gaelder), foer turen slutter."; }
-    console.log(JSON.stringify(out));
-  '
+# Output samlet warning. Fortsatte Claude allerede pga. en Stop-hook, siges intet, og noeglerne
+# gemmes ikke, saa et nyt punkt kommer efter naeste tur i stedet for at gaa tabt.
+if [ "${#WARNINGS[@]}" -gt 0 ] && [ -z "$STOP_ACTIVE" ]; then
+  if [ -n "$SEEN_FILE" ]; then printf '%s\n' "${KEYS[@]}" >> "$SEEN_FILE" 2>/dev/null || true; fi
+  { echo "CLOSE-OUT REMINDER:"; printf -- '- %s\n' "${WARNINGS[@]}"; printf '%s' "$AGENT_HANDLES"; } | tell_agent Stop
 fi
