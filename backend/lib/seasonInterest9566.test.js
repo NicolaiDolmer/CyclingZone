@@ -73,7 +73,8 @@ async function setup(db) {
     ALTER TABLE teams ADD name text, ADD is_test_account boolean DEFAULT false,
       ADD debt_breach_streak int DEFAULT 0, ADD emergency_loan_streak int DEFAULT 0;
     ALTER TABLE loans ADD season_id uuid, ADD loan_type text DEFAULT 'short', ADD interest_rate numeric,
-      ADD seasons_remaining int DEFAULT 4, ADD last_interest_season_id uuid, ADD created_at timestamptz;
+      ADD seasons_remaining int DEFAULT 4, ADD IF NOT EXISTS principal bigint,
+      ADD IF NOT EXISTS origination_fee bigint, ADD IF NOT EXISTS seasons_total int, ADD last_interest_season_id uuid, ADD created_at timestamptz;
     CREATE TABLE races (id uuid, race_type text, status text, stages_completed integer);
     CREATE TABLE race_entries (race_id uuid, rider_id uuid, team_id uuid);
     CREATE TABLE race_withdrawals (race_id uuid, team_id uuid);
@@ -87,6 +88,8 @@ async function setup(db) {
     CREATE TABLE notifications (id serial PRIMARY KEY, user_id uuid, type text, title text, message text,
       related_id uuid, metadata jsonb, created_at timestamptz DEFAULT '${now.toISOString()}',
       season_cutover_key text, UNIQUE (user_id, season_cutover_key));
+    CREATE TABLE loan_config (division int, loan_type text, origination_fee_pct numeric, interest_rate_pct numeric, debt_ceiling bigint);
+    INSERT INTO loan_config VALUES (${division}, 'short', 0.05, 0.1, ${cap}), (${division}, 'emergency', 0.15, 0.15, ${cap});
     INSERT INTO seasons VALUES ('${previous}', 'completed', 0), ('${season}', 'active', 1);
   `);
   await db.exec(sql("2026-12-18-9561-debt-breach-season.sql"));
@@ -96,6 +99,8 @@ async function setup(db) {
   await db.exec("SET check_function_bodies = off");
   await db.exec(readFileSync(new URL("./__fixtures__/auctionNoFall9390Prod.sql", import.meta.url), "utf8"));
   await db.exec("RESET check_function_bodies");
+  await db.exec(sql("2026-12-23-9566-forced-sale-repayment.sql"));
+  await db.exec(sql("2026-07-10-emergency-loan-idempotency.sql"));
   const migration = sql("2026-12-20-9390-auction-no-fall.sql");
   for (const part of migration.split(/^(?=CREATE INDEX CONCURRENTLY)/m)) await db.exec(part);
 }
@@ -115,6 +120,9 @@ async function seed(db) {
 }
 
 const rpcQueries = {
+  create_emergency_loan_atomic: (p) => [`SELECT CASE WHEN l.id IS NULL THEN NULL ELSE to_jsonb(l) END AS result
+    FROM create_emergency_loan_atomic($1,$2,$3,$4,$5,$6) l`,
+  [p.p_team_id, p.p_amount_needed, p.p_origination_fee_pct, p.p_interest_rate, p.p_debt_ceiling, p.p_season_id]],
   repay_loan_atomic: (p) => ["SELECT repay_loan_atomic($1,$2,$3,$4) AS result",
     [p.p_loan_id, p.p_team_id, p.p_amount, p.p_finance_payload]],
   increment_balance_with_audit: (p) => ["SELECT increment_balance_with_audit($1,$2,$3) AS result",
@@ -316,4 +324,107 @@ test("#9566 a resumed run that sells one more rider tells the manager, the same 
   const after = await snapshot(db);
   await run(db);
   assert.deepEqual(await snapshot(db), after);
+});
+
+test("#9566 sales booked by the code before saleOrder resume in the order they were booked", async (t) => {
+  const db = await database(t);
+  await setup(db);
+  const prepare = async () => {
+    await seed(db);
+    await db.exec(`
+      UPDATE teams SET debt_breach_streak = 1, debt_breach_season_id = '${previous}', transfer_frozen = true WHERE id = '${id(3)}';
+      UPDATE loans SET amount_remaining = ${cap + 1000}, interest_rate = 0 WHERE id = '${id(13)}';
+      UPDATE loans SET amount_remaining = 100, interest_rate = 0 WHERE id = '${id(3)}';
+      UPDATE riders SET firstname = 'A', lastname = 'Fixture', market_value = 900 WHERE id = '${id(3)}';
+      INSERT INTO riders (id, team_id, salary, market_value, firstname, lastname)
+        VALUES ('${id(4)}', '${id(3)}', 0, 600, 'B', 'Fixture'), ('${id(5)}', '${id(3)}', 0, 500, 'C', 'Fixture');
+    `);
+  };
+  await prepare();
+  const { commits } = await run(db);
+  const reference = await snapshot(db);
+  assert.equal(reference.messages[0].metadata.messageParams.riders, "A Fixture, B Fixture");
+  for (let stop = 1; stop <= commits; stop++) {
+    await prepare();
+    await assert.rejects(run(db, stop), /interrupted after commit/);
+    // Two bookings are never in the same millisecond over the network, as they can be here.
+    await db.exec(`UPDATE finance_transactions SET created_at = created_at + (metadata->>'saleOrder')::int * interval '1 second',
+      metadata = metadata - 'saleOrder' WHERE type = 'forced_debt_sale'`);
+    await run(db);
+    assert.deepEqual(await snapshot(db), reference, `stopped after write ${stop}`);
+  }
+});
+
+test("#9566 a season counted before the frozen state was stored stays unknown on every rerun", async (t) => {
+  const db = await database(t);
+  await setup(db);
+  await seed(db);
+  await run(db);
+  await db.exec("UPDATE teams SET debt_breach_was_frozen = NULL");
+  const before = await snapshot(db);
+  await run(db);
+  await run(db);
+  assert.deepEqual(await snapshot(db), before);
+});
+
+test("#9566 a manager who pays the debt down during a stopped sale is not told he is over the cap", async (t) => {
+  const db = await database(t);
+  await setup(db);
+  let moved = false;
+  for (let stop = 1; !moved; stop++) {
+    await seed(db);
+    await db.exec(`
+      UPDATE teams SET debt_breach_streak = 1, debt_breach_season_id = '${previous}', transfer_frozen = true WHERE id = '${id(3)}';
+      UPDATE loans SET amount_remaining = ${cap + 50}, interest_rate = 0 WHERE id = '${id(13)}';
+      UPDATE loans SET amount_remaining = 100, interest_rate = 0 WHERE id = '${id(3)}';
+      UPDATE riders SET firstname = 'A', lastname = 'Fixture', market_value = 600 WHERE id = '${id(3)}';
+    `);
+    await assert.rejects(run(db, stop), /interrupted after commit/);
+    moved = (await snapshot(db)).riders.find((r) => r.id === id(3)).team_id === null;
+  }
+  await db.exec(`UPDATE loans SET amount_remaining = ${cap - 500} WHERE id = '${id(13)}'`);
+  await run(db);
+  const after = await snapshot(db);
+  assert.equal(after.teams.find((team) => team.id === id(3)).debt_breach_streak, 0);
+  assert.deepEqual(after.messages, []);
+});
+
+test("#9566 a forced sale pays the loan also when the wages left the team below zero (#2303)", async (t) => {
+  const db = await database(t);
+  await setup(db);
+  const prepare = async () => {
+    await seed(db);
+    // At the cap there is no room for an emergency loan, so the wages end below zero.
+    await db.exec(`
+      UPDATE teams SET debt_breach_streak = 1, debt_breach_season_id = '${previous}', transfer_frozen = true WHERE id = '${id(3)}';
+      UPDATE loans SET amount_remaining = ${cap + 50000}, interest_rate = 0 WHERE id = '${id(13)}';
+      UPDATE loans SET amount_remaining = 100, interest_rate = 0 WHERE id = '${id(3)}';
+      UPDATE riders SET firstname = 'A', lastname = 'Fixture', market_value = 100000, salary = 600000 WHERE id = '${id(3)}';
+      INSERT INTO riders (id, team_id, salary, market_value, firstname, lastname)
+        VALUES ('${id(4)}', '${id(3)}', 0, 90000, 'B', 'Fixture');
+    `);
+  };
+  await prepare();
+  const { commits } = await run(db);
+  const reference = await snapshot(db);
+  const entries = reference.journal.filter((r) => r.team_id === id(3));
+  const wages = entries.find((r) => r.type === "salary");
+  assert.ok(wages.after_balance < 0);
+  assert.equal(entries.filter((r) => r.type === "forced_debt_sale").length, 1);
+  assert.equal(entries.filter((r) => r.type === "loan_repayment").reduce((sum, r) => sum + r.amount, 0), -100000);
+  assert.equal(entries.filter((r) => r.type === "loan_repayment").at(0).after_balance, wages.after_balance);
+  assert.equal(reference.riders.find((r) => r.id === id(4)).team_id, id(3), "one sale is enough");
+  assert.equal(reference.messages[0].metadata.messageParams.remainingDebt, cap - 49900);
+  for (let stop = 1; stop <= commits; stop++) {
+    await prepare();
+    await assert.rejects(run(db, stop), /interrupted after commit/);
+    await run(db);
+    assert.deepEqual(await snapshot(db), reference, `stopped after write ${stop}`);
+  }
+
+  // A repayment the manager asks for still needs the money.
+  await prepare();
+  for (const reason of ["loan_repayment", null]) {
+    await assert.rejects(db.query("SELECT repay_loan_atomic($1,$2,$3,$4)", [id(13), id(3), 101, { reason_code: reason }]), /Ikke nok midler/);
+  }
 });

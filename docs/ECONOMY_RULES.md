@@ -130,6 +130,15 @@ afdragene fra de bogførte salgs- og afdragsbilag. Den oprindelige afgørelse og
 den tilhørende gældsbesked bevares ved genoptagelse. En genkørsel må aldrig
 medføre endnu et salg, afdrag eller en ekstra besked for samme hændelse.
 
+Pengene fra et tvangssalg går direkte til lånene, ældste først (ejer 10/7, #2303),
+også når lønnen har bragt kassen i minus. Kassen bliver ikke lavere, end den var
+før salget. Et afdrag fra manageren kræver stadig dækning.
+
+Kendt afgrænsning ved et stop midt i et tvangssalg: betaler manageren selv ned
+under loftet, før kørslen genoptages, falder bruddet væk, og salget gøres ikke
+færdigt. Stopper samme sæsonstart to gange, og bliver en ny rytter klar til salg
+imellem, kan der blive solgt én rytter for meget.
+
 **Præmieberettigelse (ejer præciseret 9/9, #4753/#5066):** AI- og bank-hold modtager
 ingen kontant præmie, heller ikke når `race_results.team_id` er udfyldt. `prizePayoutEngine`
 filtrerer dem før balance-RPC'en. Løb med kun ikke-berettigede resultater afsluttes som

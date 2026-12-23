@@ -745,7 +745,9 @@ export async function repayLoan(loanId, teamId, amount, supabaseClient = null, a
 // betale gæld med penge der er låst i aktive bud — irrelevant her, da
 // provenuet lige er krediteret FRA selve salget (season-start-cron-kontekst,
 // ingen spiller-handling), og en preflight-fejl her ville forhindre selve
-// gældsafdraget bruddet skal løse. Springer også repayLoan's loan_paid_off
+// gældsafdraget bruddet skal løse. Af samme grund kræver RPC'en ikke dækning for
+// FORCED_DEBT_REPAYMENT (#9566): er kassen i minus efter lønnen, går pengene stadig til
+// lånet. Springer også repayLoan's loan_paid_off
 // "Congratulations!"-notifikation over — uegnet tone under et tvangssalg.
 //
 // metadata_code_final/metadata_code_remaining lader RPC'en (se
