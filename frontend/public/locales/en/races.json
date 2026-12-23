@@ -1003,10 +1003,11 @@
   },
   "selection": {
     "title": "Team selection",
-    "subtitle": "Pick up to {max} riders for this race. You can save a partial team, and your assistant fields the rest when the race runs. No penalty.",
+    "subtitle": "Pick up to {max} riders for this race. You can save a partial team, and your assistant fills up to {min} riders when the race runs. No penalty.",
     "count": "{count}/{max} selected",
     "partialHint": "{open, plural, one {1 spot open. Your assistant fills it when the race runs.} other {# spots open. Your assistant fills them when the race runs.}}",
-    "partialHintShort": "{open, plural, one {1 spot open} other {# spots open}}, {free, plural, one {1 rider free} other {# riders free}} for this race. Your assistant fills what it can.",
+    "partialHintToMin": "{open, plural, one {1 spot open} other {# spots open}}. Your assistant fills up to {min} riders when the race runs.",
+    "partialHintStarts": "{open, plural, one {1 spot open} other {# spots open}}. Your team starts with {starters} unless you fill {open, plural, one {it} other {them}} yourself.",
     "assistantFillsEmpty": "No riders selected. Your assistant picks the squad when the race runs.",
     "clearedOutcome": "{count, plural, one {Your team will not start the race, and your assistant will not fill it.} other {Your team will not start # races, and your assistant will not fill them.}}",
     "clearHint": "Clear selection: your team will not start the race, and your assistant will not fill it.",

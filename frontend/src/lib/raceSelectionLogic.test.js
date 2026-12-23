@@ -125,20 +125,30 @@ test("partialSquadOutlook: under gulvet MED frie ryttere nok → assistenten fyl
   // Samme 4 valgte, men 3 frie: 4+3 = 7 ≥ gulvet, så holdet stiller op. At sige
   // 'stiller ikke op' her ville være løgn — det er præcis den fejl #4295 lukkede.
   const out = partialSquadOutlook({ selected: 4, free: 3, fieldMax: 7 });
-  assert.equal(out.kind, "assistantFills");
+  assert.equal(out.kind, "assistantFillsToMin");
   assert.equal(out.open, 3);
+});
+
+// #9791: teksten lovede at fylde alle pladser, men motoren fylder kun op til seks.
+test("partialSquadOutlook: løftet om assistenten følger motoren i felter på 6, 7 og 8", () => {
+  const kind = (selected, fieldMax) => partialSquadOutlook({ selected, free: 20, fieldMax })?.kind ?? null;
+  assert.deepEqual([3, 5].map((n) => kind(n, 6)), ["assistantFills", "assistantFills"]);
+  assert.deepEqual([3, 5].map((n) => kind(n, 8)), ["assistantFillsToMin", "assistantFillsToMin"]);
+  assert.deepEqual([6, 7, 8].map((n) => kind(n, 8)), ["startsAsPicked", "startsAsPicked", null]);
+  assert.equal(partialSquadOutlook({ selected: 7, free: 20, fieldMax: 8 }).starters, 7);
 });
 
 test("partialSquadOutlook: over gulvet men under feltet → færre frie end pladser er stadig en start", () => {
   // Grand Tour (8): 6 valgte er på gulvet, 1 fri til 2 åbne pladser.
   const out = partialSquadOutlook({ selected: 6, free: 1, fieldMax: 8 });
-  assert.equal(out.kind, "assistantFillsWhatItCan");
+  assert.equal(out.kind, "startsAsPicked");
+  assert.equal(out.starters, 6);
   assert.equal(out.open, 2);
   assert.equal(out.free, 1);
 });
 
 test("partialSquadOutlook: gulvet er fladt — 6 til en Grand Tour stiller op", () => {
-  assert.equal(partialSquadOutlook({ selected: 6, free: 0, fieldMax: 8 }).kind, "assistantFillsWhatItCan");
+  assert.equal(partialSquadOutlook({ selected: 6, free: 0, fieldMax: 8 }).kind, "startsAsPicked");
   assert.equal(partialSquadOutlook({ selected: 6, free: 0, fieldMax: 6 }), null, "fuld trup → intet at sige");
 });
 
@@ -179,7 +189,7 @@ test("partialSquadOutlook: regel B, skade efter udtagelsen -> startsShort (#6740
   // 2 skadede, 1 fri: assistenten fylder delvist, 5 starter.
   assert.equal(partialSquadOutlook({ selected: 4, injured: 2, free: 1, fieldMax: 7 }).starters, 5);
   // Frie nok til gulvet: almindelig opfyldning, ikke startsShort.
-  assert.equal(partialSquadOutlook({ selected: 5, injured: 1, free: 3, fieldMax: 7 }).kind, "assistantFills");
+  assert.equal(partialSquadOutlook({ selected: 5, injured: 1, free: 3, fieldMax: 7 }).kind, "assistantFillsToMin");
   // Havde aldrig gulvet: gulvet gælder.
   assert.equal(partialSquadOutlook({ selected: 4, injured: 1, free: 0, fieldMax: 7 }).kind, "willNotStart");
   // Alle skadede og ingen frie: ingen at starte med.

@@ -400,7 +400,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       : outlook.kind === "startsShort"
         ? tr("selection.startsShort", { injured: outlook.injured, starters: outlook.starters })
         : sel.riderIds.length > 0
-          ? tr(outlook.kind === "assistantFills" ? "selection.partialHint" : "selection.partialHintShort", { open: outlook.open, free: outlook.free })
+          ? tr(outlook.kind === "assistantFills" ? "selection.partialHint" : outlook.kind === "assistantFillsToMin" ? "selection.partialHintToMin" : "selection.partialHintStarts", { open: outlook.open, min: outlook.min, starters: outlook.starters })
           : dirty && outlook.kind === "assistantFills"
             ? tr("selection.assistantFillsEmpty") // alle taget ud ét for ét: ikke ryddet, assistenten udtager
             : null;

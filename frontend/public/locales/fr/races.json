@@ -1022,10 +1022,11 @@
   },
   "selection": {
     "title": "Sélection de l'équipe",
-    "subtitle": "Choisis jusqu'à {max} coureurs pour cette course. Tu peux enregistrer une équipe partielle, et ton assistant complète le reste au lancement de la course. Sans pénalité.",
+    "subtitle": "Choisis jusqu'à {max} coureurs pour cette course. Tu peux enregistrer une équipe partielle, et ton assistant complète jusqu'à {min} coureurs au lancement de la course. Sans pénalité.",
     "count": "{count}/{max} sélectionnés",
     "partialHint": "{open, plural, one {# place libre. Ton assistant la remplit au lancement de la course.} other {# places libres. Ton assistant les remplit au lancement de la course.}}",
-    "partialHintShort": "{open, plural, one {# place libre} other {# places libres}}, {free, plural, one {# coureur disponible} other {# coureurs disponibles}} pour cette course. Ton assistant remplit ce qu'il peut.",
+    "partialHintToMin": "{open, plural, one {# place libre} other {# places libres}}. Ton assistant complète jusqu'à {min} coureurs au lancement de la course.",
+    "partialHintStarts": "{open, plural, one {# place libre} other {# places libres}}. Ton équipe part avec {starters} coureurs si tu ne {open, plural, one {la} other {les}} remplis pas toi-même.",
     "assistantFillsEmpty": "Aucun coureur sélectionné. Ton assistant compose l'effectif au lancement de la course.",
     "clearedOutcome": "{count, plural, one {Ton équipe ne prendra pas le départ de la course, et ton assistant ne la remplira pas.} other {Ton équipe ne prendra pas le départ de # courses, et ton assistant ne les remplira pas.}}",
     "clearHint": "Effacer la sélection : ton équipe ne prendra pas le départ de la course, et ton assistant ne la remplira pas.",
