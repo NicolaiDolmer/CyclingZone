@@ -171,7 +171,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
         {row.timeLimitMark}
         <div className="flex items-start justify-between gap-3 border-b border-cz-border pb-3">
           <div className="flex min-w-0 flex-col gap-0.5">{label("col.today")}<span className="text-sm font-semibold text-cz-1">{row.today}</span></div>
-          <div className="flex shrink-0 flex-col items-end gap-0.5">{label("col.dayLoad")}<DayLoadCell load={row.dayLoad} label={(l) => t(`dayLoad.${l}`)} /></div>
+          {!row.abandoned && <div className="flex shrink-0 flex-col items-end gap-0.5">{label("col.dayLoad")}<DayLoadCell load={row.dayLoad} label={(l) => t(`dayLoad.${l}`)} /></div>}
         </div>
         {row.parts?.map((part) => (
           <div key={part.label} className="flex flex-col gap-1">

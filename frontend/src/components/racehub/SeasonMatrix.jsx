@@ -25,7 +25,7 @@ import TrainNowLockBanner from "./TrainNowLockBanner.tsx"; // #6383
 import { trainNowLockCopy } from "../training/trainNowClock.ts";
 import { Spinner, EmptyState, ErrorState, Button, Segmented, FlagIcon, LockIcon, AlertTriangleIcon } from "../ui";
 import SeasonMatrixCellPopover from "./SeasonMatrixCellPopover.jsx";
-import RiderLink from "../RiderLink";
+import RiderNameCell from "../rider/RiderNameCell.jsx";
 import {
   ROLE_LETTER, buildDraftsFromEntries, roleOf, dirtyRaceIds, roleBadgeClass,
   buildDayColumns, buildDateBands, buildRaceHeaderGroups, buildRiderRowSegments, countProblems,
@@ -74,7 +74,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
   const capsClass = embedded ? "" : "uppercase tracking-wide";
   // Paa planlaegningssiden foerer navnet til rytteren, som i trup-tabellen.
   const riderLabel = (rider) => embedded
-    ? <RiderLink id={rider.id} className="text-cz-1 hover:text-cz-accent-t hover:underline">{rider.name}</RiderLink>
+    ? <RiderNameCell id={rider.id} name={rider.name} className="text-cz-1 hover:text-cz-accent-t hover:underline" />
     : rider.name;
   const openDayColumn = (raceId, date) => {
     if (onOpenRace) onOpenRace(raceId);

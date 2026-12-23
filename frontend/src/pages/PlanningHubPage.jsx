@@ -77,7 +77,7 @@ export default function PlanningHubPage() {
   // URL'en ER fane-tilstanden (#3102 etape 2-læringen) — ingen useState-kopi,
   // så browserens tilbage/frem flytter fanen med.
   const tabParam = searchParams.get("tab");
-  const tab = VALID_TABS.includes(tabParam) ? tabParam : "selection";
+  const tab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "selection";
 
   function changeTab(next) {
     setSearchParams(prev => {

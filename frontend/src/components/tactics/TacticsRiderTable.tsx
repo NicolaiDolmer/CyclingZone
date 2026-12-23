@@ -301,7 +301,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     )}
                   </td>
                   <td className={TD}><LockButton lock={row.lock} /></td>
-                  <td className={TD}><DayLoadCell load={row.dayLoad} label={words.dayLoad} /></td>
+                  <td className={TD}>{!row.abandoned && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}</td>
                 </tr>,
                 row.rolePicker ? (
                   <tr key={`${row.id}-role`} className="border-b border-cz-border bg-cz-subtle">

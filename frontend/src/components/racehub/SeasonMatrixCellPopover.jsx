@@ -43,7 +43,7 @@ const GAP = 6;
 const PANEL_WIDTH = 240;
 
 export default function SeasonMatrixCellPopover({
-  anchorEl, onClose, rider, race, fixed, currentRole, lockedReasonText, conflict, injuredText = null, onSelectRole, onRemove, coCaptainNeedsCaptain = false,
+  anchorEl, onClose, rider, race, fixed, currentRole, lockedReasonText, conflict, injuredText = /** @type {string | null} */ (null), onSelectRole, onRemove, coCaptainNeedsCaptain = false,
 }) {
   const { t } = useTranslation("races");
   const [coords, setCoords] = useState(null);

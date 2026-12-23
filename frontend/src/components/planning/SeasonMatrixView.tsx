@@ -36,7 +36,7 @@ import PlannerAssistantCardBase from "../planner/PlannerAssistantCard.jsx";
 import { formatShortDate } from "./planningUi.tsx";
 import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
 import type { RiderDetail } from "../../lib/planningWorkbenchData.ts";
-import { RiderLink } from "../race/stagePageV2/ui.ts";
+import RiderNameCellBase from "../rider/RiderNameCell.jsx";
 import {
   SEASON_LENSES,
   buildRouteMatchGrid,
@@ -60,6 +60,7 @@ import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts";
 type AnyComponent = (props: any) => any;
 const SeasonMatrix = SeasonMatrixBase as AnyComponent;
 const SeasonPicker = SeasonPickerBase as AnyComponent;
+const RiderNameCell = RiderNameCellBase as AnyComponent;
 const I18nReadyGate = I18nReadyGateBase as AnyComponent;
 const MasterCanvas = MasterCanvasBase as AnyComponent;
 const MobileLanes = MobileLanesBase as AnyComponent;
@@ -302,7 +303,7 @@ export function RouteMatchLens({ snapshot, onOpenRace }: { snapshot: MatrixSnaps
           {grid.rows.map(({ rider, cells }) => (
             <tr key={rider.id} className="group">
               <td className="sticky left-0 z-sticky border-b border-r border-cz-border bg-cz-card px-3 py-1.5 text-left group-hover:bg-cz-subtle">
-                <RiderLink id={rider.id} className="block truncate text-xs font-medium text-cz-1 hover:text-cz-accent-t hover:underline">{rider.name}</RiderLink>
+                <RiderNameCell id={rider.id} name={rider.name} className="text-xs font-medium text-cz-1 hover:text-cz-accent-t hover:underline" />
               </td>
               {cells.map((cell, col) => {
                 const race = grid.races[col];

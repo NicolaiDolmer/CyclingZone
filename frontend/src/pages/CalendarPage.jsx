@@ -313,7 +313,7 @@ export default function CalendarPage({ embedded = false }) {
     );
   }
 
-  const monthLabel = cursor ? formatMonth(cursor, i18n.language) : "";
+  const monthLabel = cursor ? formatMonth(cursor, i18n.language, !embedded) : "";
   const divisionTree = data.divisions || [];
   // #2756: puljerne i den valgte division — kun til pulje-vælgeren.
   const tierPools = division != null ? (divisionTree.find((d) => d.division === division)?.pools || []) : [];
@@ -817,13 +817,13 @@ function ymOfToday() {
   return { year: +iso.slice(0, 4), month: +iso.slice(5, 7) };
 }
 
-function formatMonth({ year, month }, locale) {
+function formatMonth({ year, month }, locale, caps) {
   const label = new Intl.DateTimeFormat(locale || "en", {
     timeZone: "Europe/Copenhagen",
     month: "long",
     year: "numeric",
   }).format(new Date(Date.UTC(year, month - 1, 15)));
-  return label.toUpperCase();
+  return caps ? label.toUpperCase() : label;
 }
 
 // #2756: dag-modalens titel. Bygger datoen fra "YYYY-MM-DD"-strengen selv (aldrig

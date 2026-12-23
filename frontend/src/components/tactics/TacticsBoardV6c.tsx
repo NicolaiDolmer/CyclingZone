@@ -245,7 +245,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       today: [...r.today.map(todayText), ...(attackPlaceOf(r) ? [t("attack7884.today", { place: placeTitle(attackPlaceOf(r)!) })] : [])].join(" · "), // #8828
       effort: level(false),
       effortMobile: level(true),
-      effortPhone: level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
+      effortPhone: r.abandoned ? <span className="text-xs text-cz-2">{r.today.map(todayText).join(" · ")}</span> : level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
       parts: r.parts?.map((part, index) => {
         const opt = ({ choice, error }: Pick<PartTaskChoice, "choice" | "error">) => ({
           value: taskChoiceKey(choice),

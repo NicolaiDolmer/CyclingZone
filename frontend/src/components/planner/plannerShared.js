@@ -53,6 +53,7 @@ export function monthTicks(startOrd, endOrd, monthsLabels) {
 // Fordel datoerne over kurverne paa faste raekker (0 = taettest paa kurverne), saa to aldrig ligger oven i
 // hinanden. Laveste `priority` faar pladsen foerst; en etiket uden plads udelades. `x` er midten.
 export function placeAxisLabels(items, { min, max, rows = 2, gap = 3 }) {
+  /** @type {Array<Array<{ from: number, to: number }>>} */
   const taken = Array.from({ length: rows }, () => []);
   const placed = new Map();
   for (const it of [...items].sort((a, b) => a.priority - b.priority || a.x - b.x)) {
