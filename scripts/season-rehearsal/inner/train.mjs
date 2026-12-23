@@ -63,7 +63,7 @@ export const NIGHT_TEAMS = `SELECT m.id, w.status,
       AND NOT COALESCE(b.contract_end_season <= 6, false) AND NOT COALESCE(r.is_retired, false)) AS all_left_by_rule,
     -- The game waits for a team only when the assistant could still have entered one of its riders (trainingAutopickCandidates).
     m.assistant_autopick_enabled AND EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x WHERE x.league_division_id = m.league_division_id)
-      AND EXISTS (SELECT 1 FROM riders r WHERE r.team_id = m.id AND NOT r.is_retired AND r.pending_team_id IS NULL AND r.squad = 'senior') AS must_wait,
+      AND EXISTS (SELECT 1 FROM riders r WHERE r.team_id = m.id AND NOT r.is_retired AND r.pending_team_id IS NULL AND r.squad = 'senior' AND NOT r.is_academy) AS must_wait,
     -- The game's own reason, rider by rider: only races without a start list, and nobody set aside for another reason.
     EXISTS (SELECT 1 FROM training_condition_settlements s CROSS JOIN LATERAL jsonb_array_elements(s.missing_evidence) e
       WHERE s.team_id = m.id AND s.season_id = '${S6}' AND s.tick_date = DATE '${DAY}')
