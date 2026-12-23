@@ -189,7 +189,8 @@ test("happy path: 2 hold, hver får SUNDAY_DRIP_COUNT kandidater, ét samlet der
 
 // ─── Idempotens: allerede claimet ───────────────────────────────────────────────
 
-test("#8521: samme hold og dato trækker hver gang sine egne tal", async () => {
+test("#8521: samme hold og dato trækker hver gang sine egne tal", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-07-19T10:00:00Z") });
   const draw = async () => {
     let value;
     await runSundayIntakeTick({

@@ -285,7 +285,8 @@ test("pullWeeklyAcademyIntake (#6666): uden profil og uden facilitet = niveau 0,
   assert.equal(seen[0].generatorOptions, null);
 });
 
-test("#8521: hver hentning trækker sine egne tal, og et frø giver de samme tal igen", async () => {
+test("#8521: hver hentning trækker sine egne tal, og et frø giver de samme tal igen", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-08-19T10:00:00Z") });
   const draws = async (opts = {}) => {
     let input;
     await pullWeeklyAcademyIntake(buildMockSupabase({

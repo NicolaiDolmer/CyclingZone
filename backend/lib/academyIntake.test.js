@@ -472,7 +472,8 @@ test("runAcademyIntakeForTeam: null identity-basis genererer stadig et kuld (pos
   assert.equal(supabase._academyIntakeInserts.length, res.candidates);
 });
 
-test("#8521: et nyt holds første kuld er sit eget, og et frø giver det samme kuld igen", async () => {
+test("#8521: et nyt holds første kuld er sit eget, og et frø giver det samme kuld igen", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-06-21T10:00:00Z") });
   const cohort = async (opts = {}) => {
     const supabase = makeIntakeSupabase({
       activeSeason: { id: "season-1", number: 1, start_date: "2026-06-20" }, academyIntakeTeamIds: [], existingRiders: [],

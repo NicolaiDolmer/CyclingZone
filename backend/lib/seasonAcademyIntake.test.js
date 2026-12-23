@@ -189,7 +189,8 @@ test("seeder kuld pr. hold ud fra ledig kapacitet, og afleder dem i ÉT kald", a
   assert.equal(derivedWith.length, 3, "afled-pipelinen skal køre for alle nye ryttere");
 });
 
-test("#8521: samme hold og sæson trækker hver gang sine egne tal, og et frø giver de samme igen", async () => {
+test("#8521: samme hold og sæson trækker hver gang sine egne tal, og et frø giver de samme igen", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-06-21T10:00:00Z") });
   const draw = async (opts = {}) => {
     let value;
     const { supabase } = buildMockSupabase({ teams: [{ id: "t-tom", season_1_identity_basis: null }] });
