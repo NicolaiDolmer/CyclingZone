@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { formatNumber } from "../lib/intl.js";
 import { RULES_NUMBERS } from "../lib/rulesNumbers.js";
 import { useAcademy } from "../lib/useAcademy.js";
+import { useAuctionsCrossSeason } from "../lib/auctionsCrossSeasonFlag.ts";
 import { useDocumentHead } from "../hooks/useDocumentHead.js";
 import { documentLang } from "../i18n/languages.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
@@ -33,6 +34,7 @@ import {
 
 // Section → block ids + block kind. "table" blocks render rules[].rows; the rest
 // render a single interpolated paragraph. Order here is the display order.
+// #8875: `crossSeason` blocks follow auctions_cross_season_8875: never both twins, neither until it is known.
 const SECTION_DEFS = [
   { key: "squad", icon: TeamIcon, blocks: ["cap", "enforcement", "academyExempt"] },
   {
@@ -44,8 +46,10 @@ const SECTION_DEFS = [
       "upkeep",
       "salary",
       "negativeInterest",
-      "debtCeiling",
-      "emergencyLoan",
+      { id: "debtCeiling", crossSeason: false },
+      { id: "debtCeilingCrossSeason", crossSeason: true },
+      { id: "emergencyLoan", crossSeason: false },
+      { id: "emergencyLoanCrossSeason", crossSeason: true },
       { id: "divisionBonus", kind: "table" },
     ],
   },
@@ -97,6 +101,7 @@ export default function RulesPage() {
   // relaunch. We still render the section (the numbers are final) but show a
   // "launches at relaunch" note while disabled.
   const { enabled: academyEnabled } = useAcademy();
+  const crossSeason = useAuctionsCrossSeason();
 
   if (!ready) return <PageLoader />;
 
@@ -182,7 +187,7 @@ export default function RulesPage() {
           )}
 
           <div className="flex flex-col gap-[14px]">
-            {currentDef.blocks.map((block) => {
+            {currentDef.blocks.filter((block) => block.crossSeason === undefined || block.crossSeason === crossSeason).map((block) => {
               const id = typeof block === "string" ? block : block.id;
               const kind = typeof block === "string" ? "text" : block.kind;
               const base = `sections.${currentDef.key}.blocks.${id}`;
