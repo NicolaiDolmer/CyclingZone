@@ -158,8 +158,11 @@
       },
       "short": "Te {count, plural, one {falta # ciclista} other {faltan # ciclistas}}",
       "waiting": "Tu plaza en el grupo {group} está reservada",
+      "signedUp": "Tu inscripción está hecha",
+      "signedUpShort": "Tu inscripción está hecha, pero te {count, plural, one {falta # ciclista} other {faltan # ciclistas}}",
       "withdrawn": "Ya no tienes la inscripción activa",
-      "full": "Todas las plazas están ocupadas esta temporada",
+      "full": "Ahora mismo todas las plazas están ocupadas",
+      "preparing": "Los grupos aún no están listos",
       "in": "Estás en el grupo {group}"
     },
     "have": {
@@ -178,10 +181,17 @@
     "alsoTraining": "El equipo también está en Solo entrenar. Pasa a Participar en carreras cuando te inscribes.",
     "waiting": {
       "race": "{race} está en curso en tu grupo. Entras después de la última etapa, {date}, sin que tengas que hacer nada.",
-      "notFree": "La plaza aún no está libre. Entras en cuanto se libere, sin que tengas que hacer nada."
+      "notFree": "La plaza aún no está libre. Entras en cuanto se libere, sin que tengas que hacer nada.",
+      "riders": "Tendrás la próxima plaza libre en cuanto tengas {required}, y mientras tanto conservas tu turno.",
+      "places": "Ahora mismo todas las plazas están ocupadas y {count, plural, =0 {tu equipo va primero en la cola} one {hay # equipo por delante de ti} other {hay # equipos por delante de ti}}. Entras en cuanto se libere una plaza, aunque sea la próxima temporada.",
+      "groups": "Los grupos aún no están listos. Entras en cuanto lo estén, sin que tengas que hacer nada."
     },
     "withdrawn": "Puedes inscribirte de nuevo cuando quieras.",
-    "full": "Los grupos se vuelven a formar con el cambio de temporada.",
+    "signUp": {
+      "short": "Inscríbete ahora y tendrás la próxima plaza libre en cuanto tengas {required}.",
+      "full": "Inscríbete ahora y tendrás la próxima plaza que se libere.",
+      "preparing": "Inscríbete ahora y tendrás una plaza en cuanto lo estén."
+    },
     "action": {
       "join": "Participar en carreras",
       "withdraw": "Cancelar inscripción",

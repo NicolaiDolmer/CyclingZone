@@ -158,8 +158,11 @@
       },
       "short": "Il te manque {count, plural, one {# coureur} other {# coureurs}}",
       "waiting": "Ta place dans le groupe {group} est réservée",
+      "signedUp": "Tu es inscrit",
+      "signedUpShort": "Tu es inscrit, mais il te manque {count, plural, one {# coureur} other {# coureurs}}",
       "withdrawn": "Tu n'es plus inscrit",
-      "full": "Toutes les places sont prises cette saison",
+      "full": "Toutes les places sont prises pour l'instant",
+      "preparing": "Les groupes ne sont pas encore prêts",
       "in": "Tu es dans le groupe {group}"
     },
     "have": {
@@ -178,10 +181,17 @@
     "alsoTraining": "L'équipe est aussi en Entraînement uniquement. Elle passe à Engager en course quand tu participes.",
     "waiting": {
       "race": "{race} est en cours dans ton groupe. Tu y entres après la dernière étape, {date}, sans rien faire de plus.",
-      "notFree": "La place n'est pas encore libre. Tu entres dans le groupe dès qu'elle se libère, sans rien faire de plus."
+      "notFree": "La place n'est pas encore libre. Tu entres dans le groupe dès qu'elle se libère, sans rien faire de plus.",
+      "riders": "Tu auras la prochaine place libre dès que tu en as {required}, et tu gardes ton tour d'ici là.",
+      "places": "Toutes les places sont prises pour l'instant, et {count, plural, =0 {tu es premier dans la file} one {# équipe est devant toi} other {# équipes sont devant toi}}. Tu entres dans un groupe dès qu'une place se libère, même si c'est seulement la saison prochaine.",
+      "groups": "Les groupes ne sont pas encore prêts. Tu y entres dès qu'ils le sont, sans rien faire de plus."
     },
     "withdrawn": "Tu peux te réinscrire quand tu veux.",
-    "full": "Les groupes sont recomposés au changement de saison.",
+    "signUp": {
+      "short": "Inscris-toi maintenant et tu auras la prochaine place libre dès que tu en as {required}.",
+      "full": "Inscris-toi maintenant et tu auras la prochaine place qui se libère.",
+      "preparing": "Inscris-toi maintenant et tu auras une place dès qu'ils le sont."
+    },
     "action": {
       "join": "Participer aux courses",
       "withdraw": "Annuler l'inscription",

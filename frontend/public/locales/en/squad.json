@@ -158,8 +158,11 @@
       },
       "short": "You need {count, plural, one {# more rider} other {# more riders}}",
       "waiting": "Your place in group {group} is reserved",
+      "signedUp": "You're signed up",
+      "signedUpShort": "You're signed up, but need {count, plural, one {# more rider} other {# more riders}}",
       "withdrawn": "You're no longer signed up",
-      "full": "Every place is taken this season",
+      "full": "Every place is taken right now",
+      "preparing": "The groups aren't ready yet",
       "in": "You're in group {group}"
     },
     "have": {
@@ -178,10 +181,17 @@
     "alsoTraining": "The team is also on Train only. It switches to Enter races when you join.",
     "waiting": {
       "race": "{race} is under way in your group. You join after the last stage on {date}, and it happens by itself.",
-      "notFree": "The place isn't free yet. You join as soon as it is, and it happens by itself."
+      "notFree": "The place isn't free yet. You join as soon as it is, and it happens by itself.",
+      "riders": "You get the next free place once you have {required}, and you keep your turn until then.",
+      "places": "Every place is taken right now, and {count, plural, =0 {you're first in the queue} one {# team is ahead of you} other {# teams are ahead of you}}. You join as soon as a place comes free, even if that isn't until next season.",
+      "groups": "The groups aren't ready yet. You join as soon as they are, and it happens by itself."
     },
     "withdrawn": "You can sign up again whenever you like.",
-    "full": "The groups are put together again at the season change.",
+    "signUp": {
+      "short": "Sign up now, and you get the next free place once you have {required}.",
+      "full": "Sign up now, and you get the next place that comes free.",
+      "preparing": "Sign up now, and you get a place as soon as they are."
+    },
     "action": {
       "join": "Join races",
       "withdraw": "Cancel sign-up",

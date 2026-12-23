@@ -1813,7 +1813,7 @@
       },
       "joinRaces": {
         "title": "Mi equipo juvenil no tiene plaza en un grupo. ¿Cómo participo?",
-        "text": "Abre la página del equipo sub-23 o júnior y pulsa Participar en carreras en la pestaña Participar. Necesitas al menos 6 ciclistas en ese equipo con edad para sus carreras. Los lesionados cuentan; un ciclista que se va a otro equipo, no. Ocupas la plaza de un equipo IA y empiezas con 0 puntos. Si hay una carrera en curso en el grupo, tu plaza queda reservada y entras cuando termine. Puedes cancelar mientras esperas. Un equipo en Solo entrenar pasa a Participar en carreras cuando consigue su plaza."
+        "text": "Abre la página del equipo sub-23 o júnior y pulsa Participar en carreras en la pestaña Participar. Siempre puedes inscribirte, y tu inscripción sigue en pie hasta que consigas una plaza o la canceles. Para conseguir la plaza necesitas al menos 6 ciclistas en ese equipo con edad para sus carreras. Los lesionados cuentan; un ciclista que se va a otro equipo, no. Ocupas la plaza de un equipo IA y empiezas con 0 puntos. Si hay una carrera en curso en el grupo, tu plaza queda reservada y entras cuando termine. Si todas las plazas están ocupadas, tendrás la próxima que se libere, y quien lleva más tiempo esperando va primero. Puedes cancelar mientras esperas. Un equipo en Solo entrenar pasa a Participar en carreras cuando consigue su plaza."
       }
     },
     "facilities": {

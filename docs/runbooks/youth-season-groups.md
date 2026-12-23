@@ -12,7 +12,7 @@ Alt, der skriver, kræver ejerens ja. Kørslen tager først `lock_youth_seats()`
 4. Første ungdomsløb i den nye sæson er ikke begyndt. Efter det tidspunkt afviser databasen både omlægning og tilbagelægning.
 5. `balance-internals/youth-level-policy.json` findes på maskinen.
 6. Ingen ungdomsrytter på et hold mangler sin kontrakt. En rytter uden `contract_end_season` tælles ikke som startklar, så et managerhold kunne ellers miste pladsen uden grund. Tallet skal være 0.
-7. "Deltag" (`youth_join`) er slukket fra før prøvekørslen, til grupperne er lagt om og talt efter. Ellers kan et hold få plads, efter at planen er regnet ud, og så stopper omlægningen med `groups_differ_from_plan`. Er planen først gemt, giver databasen selv ingen nye pladser.
+7. "Deltag" (`youth_join`) er slukket fra før prøvekørslen, til grupperne er lagt om og talt efter. Ellers kan et hold få plads, efter at planen er regnet ud, og så stopper omlægningen med `groups_differ_from_plan`. Er planen først gemt, giver databasen selv ingen nye pladser. Et hold, der allerede venter i køen, tæller i planen som Kør løb, også når truppen står på "Kun træning".
 
 ```sql
 -- Punkt 2: løb pr. gruppe i den nye sæson. Ingen må være 0.
@@ -58,7 +58,7 @@ SELECT d.squad, d.id, d.retired_at IS NOT NULL AS lukket, count(t.id) AS hold
 
 Kontakten tændes kun med ejerens ja, og først når kørslen står som `applied`, hver åben gruppe er talt op til 24, og siden, hjælpeteksten og patch noten er live. Fra den første plads er givet, kan grupperne ikke længere lægges tilbage.
 
-Slukkes den igen, står køen stille. Ventende tilmeldinger bliver liggende og fortsætter, når den tændes; ved næste sæson gælder de ikke længere.
+Slukkes den igen, står køen stille. Ventende tilmeldinger bliver liggende og fortsætter, når den tændes, også i en ny sæson. Mens den er slukket, kan managerne hverken tilmelde sig, se eller fortryde en tilmelding.
 
 ## Hvis noget går galt
 

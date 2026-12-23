@@ -36,6 +36,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
   const heading = useRef<HTMLHeadingElement>(null);
   const acted = useRef(false);
   const races = listedRaces(seat);
+  const missesRiders = view.kind === "short" || seat.waitingFor === "riders";
 
   // Knappen skifter eller forsvinder efter et tryk: flyt fokus til det nye svar, så det også læses højt.
   useEffect(() => {
@@ -72,7 +73,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
             {races.map((race) => <RaceRow key={race.id} race={race} />)}
           </SubList>
         )}
-        {view.kind === "short" && seat.unavailable.length > 0 && (
+        {missesRiders && seat.unavailable.length > 0 && (
           <SubList title={t("join.unavailable.title")}>
             {seat.unavailable.map((rider) => (
               <li key={rider.id} className={ROW}>
@@ -86,7 +87,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
         )}
       </Section>
 
-      {view.kind === "short" && <FindRiders seat={seat} />}
+      {missesRiders && <FindRiders seat={seat} />}
       {seat.group && <Rivals squad={seat.squad} group={seat.group} />}
     </div>
   );

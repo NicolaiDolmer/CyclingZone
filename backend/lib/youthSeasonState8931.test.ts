@@ -41,6 +41,15 @@ test("Train only læses for begge trupper, også når samme hold har valgt begge
   assert.equal(state.activeSeason, 6);
 });
 
+test("en ventende tilmelding tæller som Kør løb, når pladserne lægges; en lukket gør ikke", async () => {
+  const state = await loadYouthSeasonState({ supabase: fake({
+    seasons,
+    team_youth_race_opt_outs: [{ team_id: "a", squad: "junior" }, { team_id: "a", squad: "u23" }, { team_id: "b", squad: "junior" }],
+    youth_seat_requests: [{ id: "q1", team_id: "a", squad: "junior", status: "waiting" }, { id: "q2", team_id: "b", squad: "junior", status: "withdrawn" }],
+  }), targetSeason: 7, now });
+  assert.deepEqual([...state.trainOnly].sort(), ["a|u23", "b|junior"]);
+});
+
 test("planen kan kun regnes lige før eller efter skiftet", async () => {
   await assert.rejects(loadYouthSeasonState({ supabase: fake({ seasons }), targetSeason: 8, now }), /kun planlægges lige før eller efter/);
 });

@@ -27,7 +27,8 @@ async function openSquad(page: Page, squad: YouthSquad, mock: SeatMock) {
     mock.calls.push(`${method} ${new URL(request.url()).pathname}`);
     if (mock.lost) { mock.state = mock.lost; return route.abort("timedout"); }
     if (mock.fail) return json(route, { error: "youth_seat" }, mock.fail);
-    return json(route, previewSeatAnswer(squad, method));
+    const answer = previewSeatAnswer(squad, method, mock.state);
+    return json(route, answer);
   });
   const { state } = mock;
   if (state) await page.route("**/api/youth-squads", (route: Route) => route.request().method() === "OPTIONS"
@@ -85,15 +86,32 @@ for (const squad of ["junior", "u23"] as const) {
   });
 }
 
-test("#8931 mangler ryttere: ingen knap, men veje til flere", async ({ page }) => {
-  await openSquad(page, "junior", { state: "training-short", calls: [] });
+test("#8931 mangler ryttere: tilmeld dig nu, og se vejene til flere, også mens du venter", async ({ page }) => {
+  const mock: SeatMock = { state: "training-short", calls: [] };
+  await openSquad(page, "junior", mock);
   const join = page.getByTestId("youth-join");
   await expect(join.getByRole("heading", { level: 2 }).first()).toHaveText(/You need 2 more riders|Du mangler 2 ryttere/);
-  await expect(join.getByRole("button")).toHaveCount(0);
+  await expect(join.getByRole("button")).toHaveCount(1);
   await expect(join.locator('a[href="/squads/u23"]')).toBeVisible();
   await expect(join.locator('a[href="/academy"]')).toBeVisible();
   await expect(join.locator('a[href="/auctions"]')).toBeVisible();
   await expect(join.locator('a[href="/team"]')).toHaveCount(0);
+  await join.getByRole("button", { name: /Join races|Deltag i løb/ }).click();
+  await expect(join).toHaveAttribute("data-state", "waiting");
+  expect(mock.calls).toEqual(["POST /api/youth-seat/junior"]);
+  await expect(join.getByRole("heading", { level: 2 }).first()).toHaveText(/signed up, but need 2 more riders|tilmeldt, men mangler 2 ryttere/);
+  await expect(join.locator('a[href="/auctions"]')).toBeVisible();
+});
+
+test("#8931 alt fyldt: tilmeld dig, se din plads i køen, og fortryd", async ({ page }) => {
+  await openSquad(page, "junior", { state: "full", calls: [] });
+  const join = page.getByTestId("youth-join");
+  await expect(join).toHaveAttribute("data-state", "full");
+  await join.getByRole("button", { name: /Join races|Deltag i løb/ }).click();
+  await expect(join).toHaveAttribute("data-state", "waiting");
+  await expect(join).toContainText(/2 teams are ahead of you|2 hold er foran dig/);
+  await join.getByRole("button", { name: /Cancel sign-up|Fortryd tilmelding/ }).click();
+  await expect(join).toHaveAttribute("data-state", "full");
 });
 
 test("#8931 venter: tilmeldingen kan fortrydes, og man kan melde sig igen", async ({ page }) => {

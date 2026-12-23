@@ -1,12 +1,13 @@
 // #8931: preview- og prøvedata til fanen "Deltag". Hold, ryttere og løb er opdigtede eksempler.
 //
 // Slukket som standard, ligesom kontakten youth_join: siden er som i dag. På preview tændes en
-// tilstand med ?youthSeat=ready (short, training, training-short, waiting, full, in, off); valget huskes.
+// tilstand med ?youthSeat=ready (se SEAT_STATES; off slukker); valget huskes.
 import type { YouthSeat } from "../components/squad/youthJoinModel.ts";
 import { previewYouthSquadsPayload } from "./youthSquadsMock.ts";
 import type { YouthSquad } from "../lib/youthSquadPages.ts";
 
-export const SEAT_STATES = ["ready", "short", "training", "training-short", "waiting", "full", "in"] as const;
+export const SEAT_STATES = ["ready", "short", "training", "training-short", "waiting", "full", "preparing",
+  "waiting-riders", "waiting-places", "waiting-groups", "in"] as const;
 export type SeatState = (typeof SEAT_STATES)[number];
 
 const RIVALS = ["Brabant Wielerclub", "Costa Verde", "Étoile du Léman", "Nordkyst Racing", "Team Alderbrook"];
@@ -24,13 +25,14 @@ const RACES: Record<YouthSquad, YouthSeat["nextRaces"]> = {
 };
 
 export function previewYouthSeat(squad: YouthSquad, state: SeatState, over: Partial<YouthSeat> = {}): YouthSeat {
-  const short = state === "short" || state === "training-short";
-  const placed = !short && state !== "full";
+  const short = state === "short" || state === "training-short" || state === "waiting-riders";
+  const queued = state === "waiting-riders" ? "riders" : state === "waiting-places" ? "places" : state === "waiting-groups" ? "groups" : null;
+  const placed = !short && !queued && state !== "full" && state !== "preparing";
   const races = RACES[squad];
   const startable = short ? 4 : squad === "junior" ? 7 : 9;
   return {
-    squad, required: 6, startable, startsNow: state !== "waiting",
-    status: short ? "short" : state === "in" ? "seated" : state === "training" ? "ready" : state,
+    squad, required: 6, startable, startsNow: state !== "waiting", waitingFor: queued,
+    status: queued || state === "waiting" ? "waiting" : short ? "short" : state === "in" ? "seated" : state === "training" ? "ready" : state as YouthSeat["status"],
     trainOnly: state === "training" || state === "training-short",
     joinedThisSeason: state === "in", hasRaced: false,
     group: placed ? {
@@ -39,7 +41,8 @@ export function previewYouthSeat(squad: YouthSquad, state: SeatState, over: Part
       rivals: RIVALS.map((name, i) => ({ id: `youth-rival-${i + 1}`, name })),
     } : null,
     nextRaces: !placed ? [] : state === "waiting" ? races.slice(2) : races,
-    wait: state === "waiting" ? { ahead: 0, raceId: races[1].id, raceName: races[1].name, until: "2027-01-05T14:20:00Z" } : null,
+    wait: state === "waiting" ? { ahead: 0, raceId: races[1].id, raceName: races[1].name, until: "2027-01-05T14:20:00Z" }
+      : queued ? { ahead: queued === "places" ? 2 : 0, raceId: null, raceName: null, until: null } : null,
     unavailable: !short ? [] : [squad === "junior"
       ? { id: "youth-jun-2", name: "Théo Garnier", reason: "leaving" }
       : { id: "youth-u23-3", name: "Mateo Ferrer", reason: "leaving" }],
@@ -57,8 +60,16 @@ export function previewSeatSquads(state: SeatState) {
   return previewYouthSquadsPayload({ u23: size("u23"), junior: size("junior") });
 }
 
+/** Før og efter tilmeldingen, når der ikke er en plads nu. */
+const QUEUES: SeatState[][] = [["short", "waiting-riders", "training-short"], ["full", "waiting-places"], ["preparing", "waiting-groups"]];
+
 /** Et tryk på knappen, som serveren ville svare. */
-export function previewSeatAnswer(squad: YouthSquad, method: string) {
+export function previewSeatAnswer(squad: YouthSquad, method: string, state: SeatState | null = null) {
+  const queue = QUEUES.find((pair) => state !== null && pair.includes(state));
+  if (queue) {
+    return method === "DELETE" ? { outcome: { status: "withdrawn" }, seat: previewYouthSeat(squad, queue[0]) }
+      : { outcome: { status: "waiting", groupId: null }, seat: previewYouthSeat(squad, queue[1]) };
+  }
   return method === "DELETE"
     ? { outcome: { status: "withdrawn" }, seat: previewYouthSeat(squad, "ready", { startsNow: false }) }
     : { outcome: { status: "accepted" }, seat: previewYouthSeat(squad, "in") };

@@ -506,7 +506,7 @@ export function installPreviewMock() {
       if (youthSeat) {
         const state = previewSeatState(window.location.search, localStorage);
         const squad = youthSeat[1] || youthSeat[2];
-        if (method !== "GET") return state ? jsonResponse(previewSeatAnswer(squad, method)) : jsonResponse({ error: "youth_join_closed" }, 409);
+        if (method !== "GET") return state ? jsonResponse(previewSeatAnswer(squad, method, state)) : jsonResponse({ error: "youth_join_closed" }, 409);
         return jsonResponse(state ? { available: true, ...previewYouthSeat(squad, state) } : { available: false });
       }
       if (method === "GET" && /\/api\/season\/signup-status$/.test(url)) {
