@@ -227,10 +227,12 @@ function heldCauses(events: readonly NarrativeEvent[], w: Window, chaseId: strin
   if (short === "tired") causes.push({ kind: "chase_tired" });
   if (short === "outgunned") causes.push({ kind: "chase_outgunned" });
   if (short === "too_few") causes.push({ kind: "chase_too_few" });
+  // #6912: koerte holdet forrest paa et andet tidspunkt (rytteren var sat af), har det jaget eller holdt afstanden.
+  const rode = new Set(slice.filter((e) => e?.type === "front_chase_6912" || e?.type === "breakaway_hold_6912").map((e) => str(e?.params?.team_id)));
   const ownAhead = uniq(slice
     .filter((e) => e?.type === "own_riders_ahead" && (inGroup(w, e) || ids(e.params?.rider_ids).some((id) => w.riders.has(id))))
     .map((e) => str(e?.params?.team_id))
-    .filter((id): id is string => id !== null));
+    .filter((id): id is string => id !== null && !rode.has(id)));
   if (ownAhead.length) causes.push({ kind: "own_riders_ahead", team_ids: ownAhead });
   const reactions = reactionsOnBreak(slice, w.riders);
   const spent = teamsWith(reactions, "exhausted");

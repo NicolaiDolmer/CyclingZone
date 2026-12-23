@@ -355,6 +355,32 @@ test("#6912 Jag: staar ordren stille for en egen rytter mellem udbruddet og favo
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, from: 150 }), [], "paa den sidste stigning jager ingen hold");
 });
 
+test("#6912 Jag: koerer holdet forrest, siger filmen ikke samtidig, at det ikke jager", () => {
+  // A6 er sat af de forreste og naesten hentet, saa ordren gaelder. Truer H1 kaptajnen, sidder A6 desuden paa hjul i sin gruppe.
+  for (const deficits of [{}, { H1: 300 }] as Array<Record<string, number>>) for (const split of [160, 290]) {
+    const o: Stretch6912Options = { split, breakers: ["E1", "F1", "A6", "H1"], deficits };
+    const types = (r: ReturnType<typeof stretch>) => r.events.filter((e) => e.params.team_id === "A").map((e) => e.type).sort();
+    assert.deepEqual(types(stretch({ ...o, jag: ["A"] })), ["front_chase_6912"], `${split} sekunder efter de forreste, ${JSON.stringify(deficits)}`);
+    if (deficits.H1) assert.deepEqual(types(stretch(o)), ["own_riders_ahead"], "uden ordren siger filmen stadig, at han sidder paa hjul");
+  }
+});
+
+test("#6912 Jag: er udbruddet koert forbi af favoritterne, siger filmen ikke, at holdet har egne ryttere foran", () => {
+  const lines = (o: Stretch6912Options) => stretch({ jag: ["A"], ...o }).events.filter((e) => e.type === "own_riders_ahead");
+  assert.equal(lines({ between: ["A5"], betweenGap: 30 }).length, 1, "ellers proever testen intet");
+  for (const gap of [-30, -300]) for (const breakers of [undefined, ["A6", "F1", "G1", "H1"]]) assert.deepEqual(lines({ gap, breakers }), [], `${-gap} sekunder bag favoritterne`);
+});
+
+test("#6912 Jag: er udbruddet koert forbi af favoritterne, jager holdet det ikke, og det mister heller ikke sin plads", () => {
+  const ceiling = s5V3RealisticLeadCeilingSeconds("mountain", true);
+  const o: Stretch6912Options = { from: 30, gap: -60, late: ["C", "D"].flatMap((t) => [1, 2, 3, 4, 5].map((n) => `${t}${n}`)), lateGap: ceiling + 20 };
+  const lead = (r: ReturnType<typeof stretch>) => r.behind! + r.gap; // til gruppen bag udbruddet
+  const free = stretch(o), ordered = stretch({ ...o, jag: ["A"] });
+  assert.ok(lead(free) > ceiling, "ellers proever testen intet");
+  assert.equal(lead(ordered), lead(free));
+  assert.deepEqual(ordered.workers, free.workers);
+});
+
 test("#6912 en egen rytter lige bag de forreste: holdet gaar heller ikke selv i gang og holder ikke afstanden, men et andet hold goer", () => {
   const teams = (r: ReturnType<typeof stretch>) => [...new Set(r.field.filter((id) => r.paid(id) > 0).map((id) => id[0]))];
   for (const [what, o] of Object.entries({ "selv i gang": { oneDay: true }, "holder afstanden": { gap: 900 } } as Record<string, Stretch6912Options>)) {

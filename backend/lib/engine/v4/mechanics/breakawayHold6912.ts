@@ -406,10 +406,11 @@ export function frontBreakaway6912(groups: readonly RaceGroup[]): RaceGroup | nu
 /**
  * Hvor en egen rytter er foran, saa hans hold ikke koerer forrest mod ham (ejer 5/10, #6187): blandt de forreste, og
  * i enhver gruppe der er taettere paa dem end paa favoritterne. Dem ville jagten hente foerst. Er han taettere paa
- * favoritterne, er han sat af, og holdet maa koere igen.
+ * favoritterne, er han sat af, og holdet maa koere igen. Er udbruddet selv koert forbi af favoritterne, er ingen foran.
  */
 export function aheadGroups6912(front: RaceGroup, groups: readonly RaceGroup[], favourites: readonly Ranked[]): RaceGroup[] {
   const behind = favouriteGroup6912(groups, favourites)?.gap_seconds ?? front.gap_seconds;
+  if (front.gap_seconds > behind) return [];
   return groups.filter((g) => g.id === front.id || g.gap_seconds - front.gap_seconds < behind - g.gap_seconds);
 }
 

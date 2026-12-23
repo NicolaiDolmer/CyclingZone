@@ -25,8 +25,9 @@ export type Stretch6912Options = {
   /** Ryttere i en gruppe mellem udbruddet og feltet, og hvor langt den er efter udbruddet. Udeladt = midt imellem. */
   between?: string[];
   betweenGap?: number;
-  /** Ryttere i en gruppe to minutter bag feltet. */
+  /** Ryttere i en gruppe bag feltet, og hvor langt den er efter feltet. Udeladt = to minutter. */
   late?: string[];
+  lateGap?: number;
   /** Klassementet: sekunder efter foereren. Udeladt = kaptajnerne taet foran, alle andre 40 minutter efter. */
   deficits?: Record<string, number>;
   roles?: Record<string, Entrant["role"]>;
@@ -42,13 +43,13 @@ export type Stretch6912Options = {
   parts?: Partial<HoldParts6912>;
 };
 
-export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, late = [], deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, chasing = [], oneDay = false, parts = {} }: Stretch6912Options = {}) {
+export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, chasing = [], oneDay = false, parts = {} }: Stretch6912Options = {}) {
   const groups = [
     { id: "breakaway-0", kind: "breakaway", origin: "breakaway", rider_ids: split === undefined ? breakers : breakers.slice(0, 2), gap_seconds: 0, cohesion: 1 },
     ...(split === undefined ? [] : [{ id: "breakaway-9", kind: "breakaway", origin: "breakaway", rider_ids: breakers.slice(2), gap_seconds: split, cohesion: 1 }]),
     ...(between.length > 0 ? [{ id: "between-0", kind: "chase", rider_ids: between, gap_seconds: betweenGap, cohesion: 1 }] : []),
     { id: "peloton-0", kind: "peloton", rider_ids: FIELD.filter((id) => !late.includes(id) && !between.includes(id)), gap_seconds: gap, cohesion: 1 },
-    ...(late.length > 0 ? [{ id: "late-0", kind: "chase", rider_ids: late, gap_seconds: gap + 120, cohesion: 1 }] : []),
+    ...(late.length > 0 ? [{ id: "late-0", kind: "chase", rider_ids: late, gap_seconds: gap + lateGap, cohesion: 1 }] : []),
   ] as unknown as RaceGroup[];
   const entrants: Record<string, Entrant> = {}, riders: Record<string, RiderState> = {};
   for (const g of groups) for (const id of g.rider_ids) {

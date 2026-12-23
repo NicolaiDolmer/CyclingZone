@@ -2145,8 +2145,10 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   const planByBreakaway = new Map<string, ReturnType<typeof teamChasePlan>>();
   const announcedTeams = new Set(state.own_rider_ahead_teams ?? []);
   const ownAheadEvents: TimelineEvent[] = [];
+  let chase6912: Chase6912 | null = null; // #6912 (KUN kontakten): holdene der vil koere forrest, fundet nedenfor
   const announce = (teamId: string, groupId: string, riderIds: readonly string[], reason: "gc_reaction" | "chase_order" | "on_wheel", protectedRiderId: string | null) => {
-    if (announcedTeams.has(teamId) || riderIds.length === 0) return;
+    // #6912: et hold paa Jag, der maa koere forrest, "jagter", ogsaa naar en egen rytter er sat af de forreste.
+    if (announcedTeams.has(teamId) || riderIds.length === 0 || chase6912?.teamIds.has(teamId)) return;
     announcedTeams.add(teamId);
     // Aldrig foer udbruddet er dannet (linjen ville staa foer "udbrud dannet" i filmen).
     ownAheadEvents.push(ownRiderAheadEvent(round2(Math.max(ctx.segment.from_km, formationKm)), teamId, groupId, riderIds, reason, protectedRiderId));
@@ -2180,8 +2182,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   // Et hold med en rytter foran koerer ikke forrest mod ham, heller ikke naar udbruddet er delt (ejer 5/10, #6187).
   const ahead6912 = break6912 ? aheadGroups6912(break6912, state.groups, dayFavourites()) : [];
   const ownAhead6912 = new Set(ahead6912.flatMap((g) => [...racingTeamIdsIn(g, state.riders, ctx.entrants)]));
-  let chase6912: Chase6912 | null = null;
-  if (rules6912?.ownChase && break6912) {
+  if (rules6912?.ownChase && break6912 && ahead6912.length > 0) {
     const footIndex = finalClimbStartIndex(ctx.route.segments), footKm = footIndex >= 0 ? ctx.route.segments[footIndex].from_km : ctx.route.distance_km;
     const favourites = favouriteGroup6912(state.groups, dayFavourites());
     const { stoppedTeamIds, ...chasers } = chasingTeams6912({ orders: teamOrders, ownAheadTeamIds: ownAhead6912, selfStart: normalizedGc?.status === "one_day" || rules6912.selfStart === "all", interestByTeam: () => stageInterest6912(favourites?.rider_ids ?? []) });
