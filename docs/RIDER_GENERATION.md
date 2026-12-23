@@ -35,6 +35,7 @@ Finder du en påstand her uden kilde, så stol ikke på den — verificér den o
 | `lib/aiTeamGenerator.js` | AI-fyld-politik ([#1688](https://github.com/NicolaiDolmer/CyclingZone/issues/1688)) | produktion |
 | `lib/aiTeamNames.js` | AI-holdenes navne | produktion |
 | `lib/academyGenerator.js` | ungdomskandidater til akademiet ([#1308](https://github.com/NicolaiDolmer/CyclingZone/issues/1308)); genbruger generatorens PRNG og navne-logik | produktion |
+| `lib/juniorCohort9835.ts` + `lib/riderNations/` | juniorer uden hold, landelisten og navnetraditionerne ([#9835](https://github.com/NicolaiDolmer/CyclingZone/issues/9835), [#8746](https://github.com/NicolaiDolmer/CyclingZone/issues/8746)), se §8b5 | produktion, køres i hånden |
 | `lib/riderTypes.js` + `riderTypesBaseline*.json` | **klassifikation**, ikke skabelse: udleder type af `ability_caps` | derive-kæden |
 | `lib/riderValuationModelV4.json` | værdimodellen der prissætter en nyskabt rytter | produktion, se §5 |
 | `lib/fictionalRiderMixPresets.js` | komposition-presets ([#1420](https://github.com/NicolaiDolmer/CyclingZone/issues/1420)) | **kun dev-tooling** (`race:cockpit`), ikke en produktionsregel |
@@ -308,6 +309,23 @@ Kontrakten i §8b2/§8b3 (U23-båndet for U23, akademibåndet for juniorer) er i
 Gruppernes størrelse (`seedYouthPools.js --regroup`) ændrer ikke hvordan ryttere fødes og er beskrevet i `YOUTH_RULES.md`.
 
 S5-rettelsen til #6668: `--lift-existing` afgrænser både nye kuld og eksisterende løft til truppens egen aktive ungdomsgruppe. Rangordenen planlægges stærkest først, og de eksisterende markørers evneloft kan bruges på alle søgte voksen-tiers, så diskrete kandidater ikke driver ranggulvet op over værdiloftet. Uden en lovlig kandidat bevares rytteren uændret og tælles særskilt i dry-run. Værdiloftet ændres ikke; gruppemålinger gemmes privat med `--out`.
+
+### 8b5. Juniorer uden hold ([#9835](https://github.com/NicolaiDolmer/CyclingZone/issues/9835), ejer 23/12)
+
+`backend/lib/juniorCohort9835.ts` lægger et kuld juniorer uden hold, som managerne kan byde på. `backend/scripts/juniorCohort9835.ts` skriver det. Kuldet er lille, så almindelig lodtrækning kunne give én type alle de store talenter. Derfor er antallene givet på forhånd, og kun rækkefølgen er tilfældig.
+
+| Regel | Hvordan |
+|---|---|
+| Type | Fast andel pr. type efter `DEFAULT_DISTRIBUTION`. Typerne deles ud fra det største talent til det mindste i en rækkefølge, hvor hvert udsnit følger andelene, så hver type får sin del af både store og små talenter (`balancedSequence`) |
+| Potentiale | Den aftalte fordeling fra #6110/#8521 (private tal) som faste antal pr. trin. `base_talent` og `talent_ceiling` er spredt jævnt over trinnets interval |
+| Startevner | Ungdomsbåndet (§8b, markør-tier `youth`) uændret. Hver rytter får den af flere fødsler, der ligger på dens plads i rækken, og pladserne er jævnt fordelt. Kuldet får båndets egen fordeling uden at svinge fra kuld til kuld |
+| Alder | Givet antal pr. alder, fordelt lige inden for hver type. Kun juniorernes alder i den aktive sæson |
+| Land | `lib/riderNations/riderNations.ts`. Landene fra `cyclingNationWeights.js` beholder deres vægt, og de nye er små. Antallet pr. land er det hele tal lige under eller over det forventede, så et lille land har en chance, der svarer til vægten. Kun lande med en dato i `namesReviewed` kan trækkes |
+| Navn | Fornavn og efternavn kommer fra samme tradition (fx flamsk eller vallonsk i Belgien) og deles ud som et spil kort. Er et navn taget, trækker kun den ene rytter om (#9659). Aldrig et ekstra bogstav i midten, aldrig navnet på en kendt rytter, højst 25 tegn |
+| Land og evner | Land og navn trækkes fra deres egne strømme. En anden landeliste giver præcis de samme evner, typer og potentialer (#844, låst af en prøve) |
+| Skrivning | Første trin læser kun og lægger færdige rækker i `balance-internals/` med et sha256-mærke. Andet trin kræver `--owner-go` og mærket og opretter præcis den fil. Rækkerne har faste id'er, så en afbrudt skrivning kan gøres færdig, og en rytter, der er købt imens, røres ikke |
+
+Navnelisterne i `lib/riderNations/names/` bruges kun af dette kuld. Akademiet og de andre veje bruger stadig §2, indtil ejeren har set dem dér (#8746).
 
 ## 8c. Den synlige test af generatoren ([#5283](https://github.com/NicolaiDolmer/CyclingZone/issues/5283))
 
