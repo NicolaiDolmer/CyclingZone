@@ -571,7 +571,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
                       {race ? (
                         // Ejer 27/11 (#8826): paa den nye planlaegningsside bryder datoer og navne paa loeb over flere
                         // dage over linjer i stedet for at blive skaaret af; et endagsloeb har sit fulde navn i tooltip'en.
-                        <span className={embedded && g.colSpan > 1 ? "flex flex-col items-start gap-0.5 leading-tight" : "flex items-center justify-between gap-1"}>
+                        <span className={embedded && g.colSpan > 1 ? "flex flex-col items-start gap-0.5 leading-tight" : "relative flex items-center justify-between gap-1"}>
                           {hasError && <AlertTriangleIcon size={10} className="shrink-0" aria-hidden="true" />}
                           {/* #5301: afmeldt løb bærer sit eget mærke i headeren, så
                               spilleren ser det uden at klikke en celle op — og ser

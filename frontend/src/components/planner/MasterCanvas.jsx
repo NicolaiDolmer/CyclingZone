@@ -259,9 +259,9 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
       {/* NOW-markør */}
       {nowOrd != null && (
         <g>
-          <line x1={x(nowOrd)} y1={AXIS - 4} x2={x(nowOrd)} y2={H} stroke={CZ.goldDeep} strokeWidth="1.4" />
+          <line x1={x(nowOrd)} y1={AXIS} x2={x(nowOrd)} y2={H} stroke={CZ.goldDeep} strokeWidth="1.4" />
           <text x={placed.get("today").x} y={labelY(0)} textAnchor="middle" fontSize="10" fontWeight="600" fill={CZ.goldDeep} style={{ fontFamily: "Inter Tight, monospace" }}>{t("today")}</text>
-          <circle cx={x(nowOrd)} cy={AXIS - 4} r="2.5" fill={CZ.goldDeep} />
+          <circle cx={x(nowOrd)} cy={AXIS} r="2.5" fill={CZ.goldDeep} />
         </g>
       )}
 
@@ -434,7 +434,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
               return (
                 <foreignObject x={rx0} y={y0 + 40} width={CHIP_W} height="18">
                   <div xmlns="http://www.w3.org/1999/xhtml" title={text} style={{
-                    display: "inline-flex", alignItems: "center", gap: "3px", boxSizing: "border-box", maxWidth: "100%", height: "18px",
+                    display: "flex", width: "fit-content", alignItems: "center", gap: "3px", boxSizing: "border-box", maxWidth: "100%", height: "18px",
                     padding: "0 8px", borderRadius: "9px", whiteSpace: "nowrap", fontFamily: "'DM Sans', sans-serif", fontSize: "10px", lineHeight: 1,
                     border: `1px ${hasSuggestion ? "dashed" : "solid"} ${good ? CZ.gold : CZ.goldDeep}`,
                     background: good ? CZ.gold : "transparent", color: good ? "var(--on-accent)" : CZ.goldDeep,

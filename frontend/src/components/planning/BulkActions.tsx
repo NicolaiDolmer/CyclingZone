@@ -138,7 +138,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = 
               data-testid={`planning-bulk-scope-${s}`}
             >
               <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 shrink-0 rounded-cz-pill border ${active ? "border-cz-1 bg-cz-1" : "border-cz-3"}`} />
-              <span className="min-w-0 flex-1 truncate tabular-nums">{scopeLabel(s)}</span>
+              <span className="min-w-0 flex-1 whitespace-normal break-words text-start tabular-nums">{scopeLabel(s)}</span>
             </MenuItem>
           );
         })}
