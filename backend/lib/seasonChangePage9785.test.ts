@@ -103,10 +103,11 @@ test("en udløbende kontrakt tæller ikke med, og en rytter, der bliver for gamm
 });
 
 test("en købt junior, der venter på levering, tæller hos køberen, når kontrakten når ind i den nye sæson", () => {
-  const bought = youthRider("købt", { team_id: "sælger", pending_team_id: "t" });
+  const bought = ["købt 1", "købt 2"].map((id) => youthRider(id, { team_id: "sælger", pending_team_id: "t" }));
   const tooShort = youthRider("kort", { team_id: "sælger", pending_team_id: "t", contract_end_season: 6 });
+  const noEnd = youthRider("uden slutår", { team_id: "sælger", pending_team_id: "t", contract_end_season: null });
   const sold = youthRider("solgt", { pending_team_id: "andet" });
-  assert.deepEqual(youthTodo(youthState({ riders: [...juniors(4), bought, tooShort, sold] }), "t"), [
+  assert.deepEqual(youthTodo(youthState({ riders: [...juniors(3), ...bought, tooShort, noEnd, sold] }), "t"), [
     { key: "youth_riders", squad: "junior", riders: 5, needed: 6 },
   ]);
 });
@@ -199,7 +200,8 @@ function world(over: Record<string, unknown[]> = {}) {
     seasons: [{ id: "s6", number: 6, start_date: "2026-11-30" }, { id: "s7", number: 7, start_date: "2026-12-27" }],
     admin_log: [],
     race_stage_schedule: [
-      stage("senior", "2026-12-26T14:00:00Z", "s6"), stage("senior", "2026-12-28T11:00:00Z"), stage("senior", "2026-12-28T10:00:00Z"),
+      stage("senior", "2026-12-26T14:00:00Z", "s6"), stage("senior", "2026-12-26T15:00:00Z"),
+      stage("senior", "2026-12-28T11:00:00Z"), stage("senior", "2026-12-28T10:00:00Z"),
       stage("u23", "2026-12-28T14:10:00Z"), stage("junior", "2026-12-28T14:20:00Z"),
     ],
     teams: [{ id: "t", is_ai: false, is_bank: false, is_frozen: false, is_test_account: false, parked_at: null, retired_at: null, pending_removal_at: null, junior_league_division_id: 1, u23_league_division_id: null }],
@@ -228,8 +230,31 @@ test("siden samler holdets linjer og rækkefølgen i ét svar", async () => {
     { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
     { key: "wages", missing: 300, emergency_loan: true },
   ]);
-  assert.equal(page.timeline.first_race_at, "2026-12-28T10:00:00Z");
+  assert.equal(page.timeline.first_race_at, "2026-12-28T10:00:00Z", "den nye sæsons første løb efter skiftet");
+  assert.equal(page.timeline.first_junior_race_at, "2026-12-28T14:20:00Z", "juniorernes eget løb og ikke seniorernes");
   assert.equal(page.timeline.auctions_continue, false, "uden kontakten gælder de gamle regler");
+});
+
+test("kontakterne læses, som skiftet læser dem", async () => {
+  const withConfig = (key: string, value: string) => createFakeSupabase(world({
+    app_config: [...world().app_config.filter((row) => (row as { key: string }).key !== key), { key, value }],
+  }));
+  const timeline = async (db: unknown, over = {}) => {
+    const page = await load(db, over);
+    assert.ok(page.visible);
+    return page.timeline;
+  };
+  assert.equal((await timeline(createFakeSupabase(world()))).divisions, true);
+  assert.equal((await timeline(withConfig("season_end_skip_division_movement", "on"))).divisions, false, "springes op og ned over, loves det ikke");
+  assert.equal((await timeline(withConfig("auctions_cross_season_8875", "on"))).auctions_continue, true);
+  const beta = () => withConfig("training_train_now", "beta");
+  assert.equal((await timeline(beta(), { isBetaTester: true })).train_now, true);
+  assert.equal((await timeline(beta())).train_now, false, "uden knappen Træn nu er der ingen linje om den");
+});
+
+test("en plads i en nedlagt gruppe er ingen plads", async () => {
+  const page = await load(createFakeSupabase(world({ league_divisions: [{ id: 1, squad: "junior", pool_index: 0, retired_at: "2026-12-01T10:00:00Z" }] })));
+  assert.deepEqual(page.visible && page.todo?.map((row) => row.key), ["contracts", "wages"]);
 });
 
 test("fejler holdets tal, står rækkefølgen der stadig, og fejlen meldes", async () => {

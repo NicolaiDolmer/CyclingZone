@@ -103,9 +103,7 @@ export function contractsEnding({ currentSeasonNumber, riders, retiringRiderIds,
  * En købt rytter, der venter på levering, tæller hos køberen, når kontrakten når ind i den nye sæson.
  */
 export function youthTodo(state: YouthSeasonState, teamId: string): SeasonChangeTodo[] {
-  const riders = state.riders
-    .filter((r) => r.pending_team_id === null || (r.contract_end_season ?? 0) >= state.targetSeason)
-    .map((r) => (r.pending_team_id === null ? r : { ...r, team_id: r.pending_team_id, pending_team_id: null }));
+  const riders = state.riders.map((r) => (r.pending_team_id === null ? r : { ...r, team_id: r.pending_team_id, pending_team_id: null }));
   return YOUTH_PLAN_SQUADS.flatMap((squad): SeasonChangeTodo[] => {
     const team = youthTeamsForSeason({ ...state, riders }, squad).find((t) => t.id === teamId);
     if (!team || team.isAi || team.poolId === null) return [];
