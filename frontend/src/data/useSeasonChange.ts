@@ -6,7 +6,7 @@ import { viewerKey } from "./queryRuntime.ts";
 import {
   parseSeasonChangePage, parseSeasonChangeStatus, statusBehindFlag, type SeasonChangePage, type SeasonChangeStatus,
 } from "./seasonChange.ts";
-import { apiRead, useDataScope } from "./useDataScope.ts";
+import { apiRead, useViewerScope } from "./useDataScope.ts";
 
 // #9785: kontakten (off | beta | on), evalueret af serveren for den enkelte spiller.
 const FLAG = "season_change_page_9785";
@@ -16,7 +16,7 @@ const STATUS_STALE_MS = 5 * 60_000;
 /** Linjen på forsiden og i Kalender. Slukket kontakt og intet skifte giver null: ingen linje. En fejl lader det
  * gamle svar stå. Er kontakten slukket, spørges serveren slet ikke. */
 export function useSeasonChangeStatus(): { status: SeasonChangeStatus | null; settled: boolean } {
-  const { runtime, scope } = useDataScope();
+  const { runtime, scope } = useViewerScope();
   const viewerId = scope.viewerId;
   const query = useQuery({
     queryKey: viewerKey(scope, "season-change:status"),
@@ -33,7 +33,7 @@ export function useSeasonChangeStatus(): { status: SeasonChangeStatus | null; se
 
 /** Siden selv. Serveren kender kontakten, så et svar uden skifte er altid et rigtigt svar og aldrig en skjult fejl. */
 export function useSeasonChangePage() {
-  const { runtime, scope } = useDataScope();
+  const { runtime, scope } = useViewerScope();
   const query = useQuery<SeasonChangePage | null>({
     queryKey: viewerKey(scope, "season-change:page"),
     enabled: scope.ready && scope.viewerId !== null,

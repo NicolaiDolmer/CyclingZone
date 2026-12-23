@@ -65,7 +65,8 @@ test("er den nye planlægningsside standard, står linjen over kalenderen dér o
   const planning = page.getByTestId("planning-workbench-page");
   await expect(planning).toHaveAttribute("data-mode", "month");
   await expect(line(page)).toHaveAttribute("href", PATH);
-  await page.goto("/planning/workbench?mode=week");
+  // Et klik og ikke en ny indlæsning: så er svaret allerede husket, og en linje i Uge ville stå der med det samme.
+  await page.locator("[data-tour=\"planning-modes\"]").getByRole("button", { name: "Uge", exact: true }).click();
   await expect(planning).toHaveAttribute("data-mode", "week");
   await expect(line(page)).toHaveCount(0);
 });
