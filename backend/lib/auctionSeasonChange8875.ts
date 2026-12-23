@@ -157,9 +157,10 @@ async function sellersOverTheChange(supabase: Db, fromSeason: number): Promise<M
   const { data: from, error } = await supabase.from("seasons").select("id").eq("number", fromSeason).maybeSingle();
   if (error) throw new Error(`auctionSeasonChange8875: season lookup failed: ${error.message}`);
   if (!from) return sellers;
-  const { data: pause, error: pauseError } = await supabase.from("season_auction_pauses_8875")
-    .select("started_at").eq("from_season_id", from.id).maybeSingle();
+  const { data: pauses, error: pauseError } = await supabase.from("season_auction_pauses_8875")
+    .select("started_at").eq("from_season_id", from.id).limit(1); // the primary key: one or none
   if (pauseError) throw new Error(`auctionSeasonChange8875: pause lookup failed: ${pauseError.message}`);
+  const pause = pauses?.[0];
   if (!pause) return sellers;
   const rows: Array<{ rider_id: string; seller_team_id: string }> = await readAll(() => supabase.from("auctions")
     .select("id, rider_id, seller_team_id").not("seller_team_id", "is", null)

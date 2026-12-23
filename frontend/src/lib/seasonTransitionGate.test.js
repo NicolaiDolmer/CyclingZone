@@ -82,7 +82,7 @@ test("#7282: advarsler vises som gul linje og blokerer ikke", () => {
 });
 
 test("#8875: en kontrol med sin egen tekst vises med den; ellers den faste tekst", () => {
-  const label = (check) => summarizeTransitionReadiness(readinessWith({ no_active_auctions: check })).rows.find((row) => row.key === "no_active_auctions").label;
+  const label = (check) => summarizeTransitionReadiness(readinessWith({ no_active_auctions: check })).rows.find((row) => row.key === "no_active_auctions")?.label;
   assert.equal(label({ ok: true, critical: true, detail: null }), "Ingen aktive auktioner");
   assert.equal(label({ ok: true, critical: true, detail: null, label: "Egen tekst" }), "Egen tekst");
 });
