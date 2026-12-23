@@ -6,7 +6,8 @@
 // heller ikke hold paa Jag. Reglen ligger oven i den almindelige jagt og holdreglen (additivt, 11/10).
 //
 // Hvem:  hold hvis manager har valgt Jag, og ét hold der selv gaar i gang (selfTeamIds). Det venter, naar
-//        et hold paa Jag har hjaelpere nok: andres arbejde taeller med (ejer 22/12).
+//        holdene paa Jag allerede jager mindst saa staerkt, som det selv ville: andres arbejde taeller med
+//        (ejer 22/12), og en ordre om Jag goer aldrig jagten svagere.
 // Hvor:  i favoritgruppen, fra feltet holder op med at give udbruddet plads, til den sidste stigning begynder.
 //        Dér afgoer klatrerne etapen. Saa laenge et hold jager, giver feltet ikke mere plads, og et ufarligt
 //        udbrud faar ikke mere end andre: ellers koerte hjaelperne forrest i et felt, der lod udbruddet koere.
@@ -35,7 +36,6 @@ export const OWN_CHASE_6912_TUNING = Object.freeze({
   /** Motorens egen graense for en hjaelper, der er brugt op. */
   minFreshness: TEAM_REACTION_TUNING.minWorkerFreshness,
   minIntensity: 0.4,
-  enoughHelpers: 2,
   relativeEngineBounds: [0.5, 1.5] as readonly [number, number],
 });
 
@@ -84,10 +84,11 @@ type Crew6912 = { teamId: string; riderIds: string[]; pull: number };
 export type Chase6912 = {
   /** Hold hvis manager har valgt Jag, og som ikke selv har en rytter i udbruddet. */
   teamIds: ReadonlySet<string>;
-  /** Hold uden ordre, der maa tage jagten selv, stoerst chance for etapen foerst. Kun det foerste, der kan, koerer. */
+  /**
+   * Hold uden ordre, der maa tage jagten selv, stoerst chance for etapen foerst. Kun det foerste, der kan,
+   * koerer, og den bedste klatrer blandt dets friske hjaelpere bliver hos kaptajnen.
+   */
   selfTeamIds: readonly string[];
-  /** Gaar et hold selv i gang, bliver den bedste klatrer blandt dets friske hjaelpere hos kaptajnen. */
-  keepsClimber: boolean;
   /** Dem der ikke jager i dag: fri rolle, bedt om at spare sig, og kaptajnens sidste hjaelper (aldrig paa et hold med managerens Jag). */
   spared: { has(riderId: string): boolean };
   /** Hvor den sidste stigning begynder. */
@@ -100,6 +101,10 @@ export type Chase6912 = {
   engineOf: (riderId: string) => number;
   breakEngine: number;
 };
+
+const strongestFirst = (crews: readonly Crew6912[]) => crews.filter((c) => c.pull > 0).sort((a, b) => b.pull - a.pull || compareIds(a.teamId, b.teamId));
+/** Holdenes samlede kraft, staerkest foerst. Der er kun plads til faa forrest, saa hvert hold mere hjaelper mindre. */
+const strengthOf = (crews: readonly Crew6912[], share: number) => crews.reduce((sum, c, i) => sum + c.pull * share ** i, 0);
 
 /** Holdene der koerer forrest i stykket, staerkest foerst, og gruppen de koerer i. Null, naar ingen vil eller kan. */
 export function chasingCrews6912(input: Chase6912 & { groups: readonly RaceGroup[] }, t: TuningOf6912<typeof OWN_CHASE_6912_TUNING> = OWN_CHASE_6912_TUNING): { ref: RaceGroup; crews: Crew6912[] } | null {
@@ -114,19 +119,18 @@ export function chasingCrews6912(input: Chase6912 & { groups: readonly RaceGroup
   const climbing = (id: string) => input.entrants[id].abilities.climbing ?? 0;
   const [lo, hi] = t.relativeEngineBounds;
   const engine = (id: string) => (input.breakEngine > 0 ? Math.max(lo, Math.min(hi, input.engineOf(id) / input.breakEngine)) : 1);
-  const crewOf = (teamId: string, keepsClimber: boolean) => {
+  const crewOf = (teamId: string, ordered: boolean): Crew6912 => {
     const able = ref.rider_ids
       .filter((id) => input.entrants[id]?.team_id === teamId && input.riders[id]?.status === "racing" && !LEADER_ROLES.has(input.entrants[id].role)
         && input.workOf(id) >= 1 && fresh(id) >= t.minFreshness && !input.spared.has(id))
       .sort((a, b) => fresh(b) - fresh(a) || compareIds(a, b));
-    const stays = keepsClimber ? [...able].sort((a, b) => climbing(b) - climbing(a) || compareIds(a, b))[0] : undefined;
+    const stays = ordered ? undefined : [...able].sort((a, b) => climbing(b) - climbing(a) || compareIds(a, b))[0];
     const riderIds = able.filter((id) => id !== stays).slice(0, t.maxWorkers);
     return { teamId, riderIds, pull: Math.min(1, riderIds.reduce((sum, id) => sum + fresh(id) * engine(id), 0) / t.maxWorkers) };
   };
-  const ordered = [...input.teamIds].map((id) => crewOf(id, false));
-  const enough = ordered.some((c) => c.riderIds.length >= t.enoughHelpers);
-  const self = enough ? undefined : input.selfTeamIds.filter((id) => !input.teamIds.has(id)).map((id) => crewOf(id, input.keepsClimber)).find((c) => c.pull > 0);
-  const crews = [...ordered, ...(self ? [self] : [])].filter((c) => c.pull > 0).sort((a, b) => b.pull - a.pull || compareIds(a.teamId, b.teamId));
+  const ordered = strongestFirst([...input.teamIds].map((id) => crewOf(id, true)));
+  const self = input.selfTeamIds.map((id) => crewOf(id, false)).find((c) => c.pull > 0);
+  const crews = self && strengthOf(ordered, t.nextTeamShare) < self.pull ? strongestFirst([...ordered, self]) : ordered;
   return crews.length > 0 ? { ref, crews } : null;
 }
 
@@ -156,7 +160,7 @@ export function ownChase6912(input: Chase6912 & {
   const gap = ref.gap_seconds - front.gap_seconds;
   if (!(gap > 0) || !(km > 0)) return none;
 
-  const full = crews.reduce((sum, c, i) => sum + c.pull * t.nextTeamShare ** i, 0) * t.closingSecondsPerKm * km * input.scale * input.closingScale;
+  const full = strengthOf(crews, t.nextTeamShare) * t.closingSecondsPerKm * km * input.scale * input.closingScale;
   const farAway = t.secondsPerKmToFoot * Math.max(0, input.footKm - (input.fromKm + segment.to_km) / 2) * input.scale;
   const closed = Math.min(gap, full * Math.max(t.minIntensity, gap >= farAway ? 1 : gap / farAway));
   const target = ref.gap_seconds - closed;
