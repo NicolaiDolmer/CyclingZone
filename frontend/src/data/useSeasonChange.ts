@@ -13,20 +13,18 @@ const FLAG = "season_change_page_9785";
 // Linjen til siden ændrer sig kun, når skiftet flyttes, går i gang eller er færdigt.
 const STATUS_STALE_MS = 5 * 60_000;
 
-/** Linjen på forsiden og i Kalender. Slukket kontakt og intet skifte giver null: ingen linje. En fejl ændrer intet.
- * Er kontakten slukket, spørges serveren slet ikke. */
+/** Linjen på forsiden og i Kalender. Slukket kontakt og intet skifte giver null: ingen linje. En fejl lader det
+ * gamle svar stå. Er kontakten slukket, spørges serveren slet ikke. */
 export function useSeasonChangeStatus(): { status: SeasonChangeStatus | null; settled: boolean } {
   const { runtime, scope } = useDataScope();
   const viewerId = scope.viewerId;
-  const queryKey = viewerKey(scope, "season-change:status");
   const query = useQuery({
-    queryKey,
+    queryKey: viewerKey(scope, "season-change:status"),
     enabled: scope.ready && viewerId !== null,
     staleTime: STATUS_STALE_MS,
     queryFn: async (context): Promise<SeasonChangeStatus | null> => {
       const flags: Record<string, boolean | undefined> = await fetchPlayerFeatureFlags();
-      return statusBehindFlag(flags[FLAG], runtime.client.getQueryData<SeasonChangeStatus | null>(queryKey) ?? null,
-        () => apiRead(runtime, scope, "/api/season-change/status", parseSeasonChangeStatus)(context));
+      return statusBehindFlag(flags[FLAG], () => apiRead(runtime, scope, "/api/season-change/status", parseSeasonChangeStatus)(context));
     },
     refetchInterval: (current) => nextStatusCheck(current.state.data, Date.now()),
   }, runtime.client);

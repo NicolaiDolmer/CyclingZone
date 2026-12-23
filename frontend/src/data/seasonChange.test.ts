@@ -21,15 +21,14 @@ test("#9785 status: et ufuldstændigt svar er en fejl, aldrig et gæt", () => {
   }
 });
 
-test("#9785 status: kan kontakten ikke læses, beholdes det, siden ved, så linjen ikke forsvinder midt i skiftet", async () => {
-  const known = { started: true, changeAt: STATUS.change_at, fromSeason: 6, toSeason: 7 };
-  const fresh = { ...known, started: false };
+test("#9785 status: kan kontakten ikke læses, er det en fejl og ikke 'slukket', så det gamle svar bliver stående", async () => {
+  const status = { started: true, changeAt: STATUS.change_at, fromSeason: 6, toSeason: 7 };
   let asked = 0;
-  const read = async () => { asked += 1; return fresh; };
-  assert.equal(await statusBehindFlag(undefined, known, read), known);
-  assert.equal(await statusBehindFlag(false, known, read), null, "slukket: linjen er væk");
+  const read = async () => { asked += 1; return status; };
+  await assert.rejects(statusBehindFlag(undefined, read), { name: "DataError" });
+  assert.equal(await statusBehindFlag(false, read), null, "slukket: linjen er væk");
   assert.equal(asked, 0, "serveren spørges kun, når kontakten er tændt");
-  assert.equal(await statusBehindFlag(true, known, read), fresh);
+  assert.equal(await statusBehindFlag(true, read), status);
 });
 
 test("#9785 side: holdets linjer og rækkefølgen læses", () => {

@@ -24,23 +24,23 @@ export function createSeasonChangeRouter({ supabase, requireAuth, isViewerBetaTe
   const router = Router();
 
   // Beta-opslaget spares, når kontakten er tændt for alle: linjen hentes hver gang, forsiden åbnes.
-  // `strict`: siden må ikke sige "intet sæsonskifte", fordi kontakten ikke kunne læses. Linjen udelades bare.
-  async function isOpenFor(req: Request, strict: boolean): Promise<boolean> {
-    const stage = await readFlagStage(supabase, SEASON_CHANGE_PAGE_FLAG, { strict });
+  // `strict`: "intet sæsonskifte" må aldrig betyde, at kontakten ikke kunne læses. Så forsvandt linjen midt i skiftet.
+  async function isOpenFor(req: Request): Promise<boolean> {
+    const stage = await readFlagStage(supabase, SEASON_CHANGE_PAGE_FLAG, { strict: true });
     return evaluateFlagStage(stage) || (evaluateFlagStage(stage, { isBetaTester: true }) && await isViewerBetaTester(req));
   }
 
-  const answer = (route: string, strict: boolean, load: (req: Request) => Promise<unknown>): RequestHandler => async (req, res) => {
+  const answer = (route: string, load: (req: Request) => Promise<unknown>): RequestHandler => async (req, res) => {
     try {
-      res.json(await isOpenFor(req, strict) ? await load(req) : { visible: false });
+      res.json(await isOpenFor(req) ? await load(req) : { visible: false });
     } catch (error) {
       reportError(error, { tags: { route } });
       res.status(500).json({ error: "season_change_failed" });
     }
   };
 
-  router.get("/status", requireAuth, readLimiter, answer("/season-change/status", false, () => loadSeasonChangeStatus(supabase, { now: now() })));
-  router.get("/", requireAuth, readLimiter, answer("/season-change", true, async (req) => loadSeasonChangePage({
+  router.get("/status", requireAuth, readLimiter, answer("/season-change/status", () => loadSeasonChangeStatus(supabase, { now: now() })));
+  router.get("/", requireAuth, readLimiter, answer("/season-change", async (req) => loadSeasonChangePage({
     supabase, teamId: (req as TeamRequest).team?.id ?? null, isBetaTester: await isViewerBetaTester(req), now: now(),
     reportError: (error) => reportError(error, { tags: { route: "/season-change", part: "todo" } }),
   })));

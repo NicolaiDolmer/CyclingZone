@@ -60,11 +60,10 @@ test("tændt: linjen kræver intet beta-opslag, og siden svarer også uden et ho
   assert.deepEqual([page.visible, page.todo], [true, []]);
 });
 
-test("kan sidens kontakt ikke læses, siger siden det og ikke 'intet skifte', og forsiden er bare uden linje", async (t) => {
+test("kan kontakten ikke læses, er det en fejl og ikke 'intet skifte', for så ville linjen forsvinde midt i skiftet", async (t) => {
   const { get, seen } = await serve(t, { supabase: db("on", { errors: { app_config: { select: "nede" } } }) });
-  assert.deepEqual(await get("/"), { status: 500, body: { error: "season_change_failed" } });
-  assert.equal(seen.errors.length, 1);
-  assert.deepEqual(await get("/status"), { status: 200, body: { visible: false } });
+  for (const path of ["/", "/status"]) assert.deepEqual(await get(path), { status: 500, body: { error: "season_change_failed" } });
+  assert.equal(seen.errors.length, 2);
 });
 
 test("en læsefejl er en fejl og ikke 'intet skifte', og uden login er der intet svar", async (t) => {

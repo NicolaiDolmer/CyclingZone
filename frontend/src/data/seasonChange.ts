@@ -98,11 +98,12 @@ export function parseSeasonChangeStatus(value: unknown): SeasonChangeStatus | nu
   };
 }
 
-/** Kontakten er undefined, når den ikke kunne læses. Så beholdes det, siden ved: linjen må ikke forsvinde midt i skiftet. */
+/** Kontakten er undefined, når den ikke kunne læses. Det er en fejl og ikke "slukket": så bliver det gamle svar
+ * stående, og linjen forsvinder ikke midt i skiftet. */
 export async function statusBehindFlag(
-  flag: boolean | undefined, known: SeasonChangeStatus | null, read: () => Promise<SeasonChangeStatus | null>,
+  flag: boolean | undefined, read: () => Promise<SeasonChangeStatus | null>,
 ): Promise<SeasonChangeStatus | null> {
-  if (flag === undefined) return known;
+  if (flag === undefined) throw new DataError("http");
   return flag ? read() : null;
 }
 
