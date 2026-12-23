@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -40,7 +40,7 @@ function run(ctx, script, sessionId, extraEnv = {}, extraInput = {}) {
   const env = { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, OneDrive: join(ctx.home, 'od'), CHECK_NOW_MD_NOW_EPOCH: String(NOW_S), ...extraEnv };
   delete env.MERGE_GUARD_FILE;
   const input = JSON.stringify({ ...(sessionId ? { session_id: sessionId } : {}), cwd: ctx.repo, ...extraInput });
-  const res = spawnSync('bash', [hook(script)], { cwd: ctx.repo, input, encoding: 'utf8', env, timeout: 60_000 });
+  const res = spawnSync('bash', [script.includes(':') || script.startsWith('/') ? script : hook(script)], { cwd: ctx.repo, input, encoding: 'utf8', env, timeout: 60_000 });
   assert.ifError(res.error);
   assert.equal(res.status, 0, res.stderr);
   return res.stdout;
@@ -186,6 +186,14 @@ test('close-out-beskeden gaar kun til Claude, som selv haandterer den', (t) => {
   assert.doesNotMatch(text, /Spoerg ejeren nu/);
 });
 
+test('uden en anden merge-session skal Claude selv foelge op paa merge-vagten', (t) => {
+  const ctx = setup(t);
+  guardState(ctx, [RED]);
+  assert.match(run(ctx, 'check-now-md.sh', 's1'), /Ingen anden merge-session koerer: foelg selv op/);
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs' });
+  assert.doesNotMatch(run(ctx, 'check-now-md.sh', 's2'), /foelg selv op/);
+});
+
 test('beskeden om lokalt arbejde gaar kun til Claude, ogsaa med danske tegn i grenens navn', (t) => {
   const ctx = aheadRepo(t);
   git(ctx.repo, 'checkout', '-q', '-b', 'æ-gren', '--track', 'origin/main');
@@ -205,6 +213,23 @@ for (const [script, prepare] of [
     assert.equal(run(ctx, script, 's1', env, { stop_hook_active: true }), '');
     claudeOnly(run(ctx, script, 's1', env), 'Stop');
     assert.equal(run(ctx, script, 's1', env), '', 'een gang pr. session');
+  });
+}
+
+// Mangler den faelles fil (eller node), maa ejeren ikke se en fejlkode, og punktet maa ikke gaa tabt.
+for (const [script, prepare] of [
+  ['check-now-md.sh', (t) => { const ctx = setup(t); mkdirSync(join(ctx.repo, 'docs')); writeFileSync(join(ctx.repo, 'docs', 'NOW.md'), 'linje\n'.repeat(31)); return ctx; }],
+  ['cross-pc-stop-check.sh', (t) => aheadRepo(t)],
+]) {
+  test(`${script}: kan beskeden ikke sendes, er exit 0, og punktet kommer naeste gang`, (t) => {
+    const ctx = prepare(t);
+    const env = { CROSS_PC_STOP_CHECK: 'always' };
+    const copy = join(ctx.home, 'kopi');
+    mkdirSync(join(copy, 'hooks', 'lib'), { recursive: true });
+    copyFileSync(hook(script), join(copy, script));
+    copyFileSync(hook('hooks/lib/hook-cwd.sh'), join(copy, 'hooks', 'lib', 'hook-cwd.sh'));
+    assert.equal(run(ctx, join(copy, script).replaceAll('\\', '/'), 's1', env), '');
+    claudeOnly(run(ctx, script, 's1', env), 'Stop');
   });
 }
 
@@ -250,9 +275,9 @@ test('tip om dyre gh-opslag gaar kun til Claude', (t) => {
 
 test('intet hook-script i repoet sender systemMessage', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const files = spawnSync('git', ['ls-files', 'scripts/hooks', '.claude/hooks', '.githooks', 'scripts/*.sh', 'scripts/wave-policy.mjs'], { cwd: root, encoding: 'utf8' })
+  const files = spawnSync('git', ['ls-files', 'scripts/hooks', '.claude/hooks', '.githooks', 'scripts/*.sh', 'scripts/*.ps1', 'scripts/*.mjs', 'scripts/*.cjs', '.claude/settings.json', '.codex/hooks.json'], { cwd: root, encoding: 'utf8' })
     .stdout.split('\n').filter((f) => f && !f.includes('__tests__') && !f.includes('.test.'));
-  assert.ok(files.includes('scripts/check-now-md.sh') && files.includes('scripts/hooks/lib/active_sessions_engine.py'));
+  assert.ok(files.includes('scripts/check-now-md.sh') && files.includes('scripts/link-onedrive-context.ps1') && files.includes('.claude/settings.json') && files.includes('scripts/hooks/lib/active_sessions_engine.py'));
   const offenders = files.filter((f) => readFileSync(join(root, f), 'utf8').split('\n').some((l) => /systemMessage/.test(l) && !/^\s*(#|\/\/|\*)/.test(l)));
   assert.deepEqual(offenders, []);
 });

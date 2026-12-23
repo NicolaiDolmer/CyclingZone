@@ -159,13 +159,21 @@ if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
   while IFS=$'\t' read -r GUARD_KEY GUARD_TEXT; do
     [ -n "$GUARD_KEY" ] && [ -n "$GUARD_TEXT" ] || continue
     [[ "$GUARD_TEXT" =~ $HOLD_RE ]] && merge_session_elsewhere && continue
-    add "$GUARD_KEY" "${GUARD_TEXT% Spoerg ejeren nu.}"
+    GUARD_TEXT=${GUARD_TEXT% Spoerg ejeren nu.}
+    merge_session_elsewhere || GUARD_TEXT="$GUARD_TEXT Ingen anden merge-session koerer: foelg selv op, og spoerg ejeren med AskUserQuestion, hvis der mangler et ejer-valg."
+    add "$GUARD_KEY" "$GUARD_TEXT"
   done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" 2>/dev/null)
 fi
 
 # Output samlet warning. Fortsatte Claude allerede pga. en Stop-hook, siges intet, og noeglerne
-# gemmes ikke, saa et nyt punkt kommer efter naeste tur i stedet for at gaa tabt.
+# gemmes ikke, saa et nyt punkt kommer efter naeste tur i stedet for at gaa tabt. Det samme
+# gaelder, hvis beskeden ikke kunne sendes (node eller tell-agent.sh mangler).
 if [ "${#WARNINGS[@]}" -gt 0 ] && [ -z "$STOP_ACTIVE" ]; then
-  if [ -n "$SEEN_FILE" ]; then printf '%s\n' "${KEYS[@]}" >> "$SEEN_FILE" 2>/dev/null || true; fi
-  { echo "CLOSE-OUT REMINDER:"; printf -- '- %s\n' "${WARNINGS[@]}"; printf '%s' "$AGENT_HANDLES"; } | tell_agent Stop
+  OUT=$({ echo "CLOSE-OUT REMINDER:"; printf -- '- %s\n' "${WARNINGS[@]}"; printf '%s' "$AGENT_HANDLES"; } | tell_agent Stop 2>/dev/null)
+  if [ -n "$OUT" ]; then
+    if [ -n "$SEEN_FILE" ]; then printf '%s\n' "${KEYS[@]}" >> "$SEEN_FILE" 2>/dev/null || true; fi
+    printf '%s\n' "$OUT"
+  fi
 fi
+# En anden kode end 0 viser ejeren "stop hook problem".
+exit 0

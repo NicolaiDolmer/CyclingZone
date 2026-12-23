@@ -80,7 +80,7 @@ cat .codex.local/SESSION_CONTEXT.md
 1. **NOW.md budget-warning** hvis >~1.200 tok (primær gate, jf. #1275) eller >30 linjer — reminder om at trimme gamle close-out-blokke direkte. Auto-archive til `docs/archive/NOW-*.md` er FJERNET per #750 (ejer-beslutning: historik bevares i git-log + issue-tråde; mappen er #684-deny-beskyttet). Hooken muterer aldrig NOW.md.
 2. **CLAUDE.md / MEMORY.md budget**-warning hvis over linje-target.
 3. **Close-out-detektion** hvis `origin/main` har commits nyere end `docs/NOW.md` indenfor 30 min.
-4. **Refs #N reminder** (issue [#75](https://github.com/NicolaiDolmer/CyclingZone/issues/75)) — hvis seneste main-commit har `Refs #N` men det refererede issue ikke har en kommentar med commit-SHA, mind brugeren om manuel close-out.
+4. **Refs #N reminder** (issue [#75](https://github.com/NicolaiDolmer/CyclingZone/issues/75)) — hvis seneste main-commit har `Refs #N` men det refererede issue ikke har en kommentar med commit-SHA, mindes Claude om close-out.
 
 **Hvorfor:** Token-disciplin + sikrer at session-historik bevares som issue-comments (cross-tool tilgængelig).
 
@@ -210,7 +210,7 @@ Installeret via `pwsh -File scripts/install-user-hooks.ps1`. Idempotent — beva
 
 **Betinget siden [#3654](https://github.com/NicolaiDolmer/CyclingZone/issues/3654).** Advarslen er **tavs** medmindre der reelt er en cross-PC-situation: en anden PC end denne skal have synket ind i `~/OneDrive/CyclingZone-context/claude-transcripts-<PC>/` eller `codex-sessions-<PC>/` indenfor de sidste 14 dage. Det er samme sibling-PC-discovery som `scripts/time-tracker/report.mjs` bruger. Gaten spejler `AGENTS.md` §LOKAL: rutinen er ikke længere en per-session-gate, kun ad hoc ved mistanke om drift.
 
-**Én gang pr. session (ejer 5/11).** Samme slags fund blokerer kun én gang pr. `session_id`. Stop fyrer efter hver tur, og en gentaget blokering vækkede en færdig session og brugte tokens. Kun en ny slags fund vises igen.
+**Én gang pr. session (ejer 5/11).** Claude får samme slags fund kun én gang pr. `session_id`. Stop fyrer efter hver tur, og en gentaget besked vækkede en færdig session og brugte tokens. Kun en ny slags fund vises igen.
 
 **Under forhåndstjekket (#8331):** "ikke pushet" vises ikke, mens `preflight-pr` kører eller venter i kø for samme mappe. Linjen kommer bagefter, hvis grenen stadig ikke er pushet.
 

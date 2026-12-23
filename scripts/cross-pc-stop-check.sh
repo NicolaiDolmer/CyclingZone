@@ -177,19 +177,18 @@ if [ ${#issues[@]} -eq 0 ] || [ -n "$STOP_ACTIVE" ]; then
 fi
 
 # Allerede vist i denne session: kun en ny slags fund maa vaekke Claude igen.
+new_keys=()
 if [ -n "$SESSION_ID" ]; then
   mkdir -p .claude/run 2>/dev/null || true
   seen_file=".claude/run/cross-pc-stop-$SESSION_ID.seen"
   find .claude/run -maxdepth 1 -name "cross-pc-stop-*.seen" -mtime +7 -delete 2>/dev/null || true
   if touch "$seen_file" 2>/dev/null; then
-    new_keys=()
     for k in "${keys[@]}"; do
       grep -qxF "$k" "$seen_file" 2>/dev/null || new_keys+=("$k")
     done
     if [ ${#new_keys[@]} -eq 0 ]; then
       exit 0
     fi
-    for k in "${new_keys[@]}"; do echo "$k" >> "$seen_file" 2>/dev/null || true; done
   fi
 fi
 
@@ -205,6 +204,12 @@ else
 fi
 
 # shellcheck source=hooks/lib/tell-agent.sh
-. "$(dirname "$0")/hooks/lib/tell-agent.sh"
-printf '%s\n%s\n%s' "$msg" "Er forhaandstjekket groent, saa push dit eget arbejde. Venter det med vilje (fx paa et merge-tog), saa lad det ligge." "$AGENT_HANDLES" | tell_agent Stop
+. "$(dirname "$0")/hooks/lib/tell-agent.sh" 2>/dev/null
+out=$(printf '%s\n%s\n%s' "$msg" "Er forhaandstjekket groent, saa push dit eget arbejde. Venter det med vilje (fx paa et merge-tog), saa lad det ligge." "$AGENT_HANDLES" | tell_agent Stop 2>/dev/null)
+# Husk foerst fundet som vist, naar beskeden er sendt.
+if [ -n "$out" ]; then
+  if [ ${#new_keys[@]} -gt 0 ]; then printf '%s\n' "${new_keys[@]}" >> "$seen_file" 2>/dev/null || true; fi
+  printf '%s\n' "$out"
+fi
+
 exit 0
