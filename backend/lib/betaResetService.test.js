@@ -782,11 +782,13 @@ const CUTOVER_MIGRATIONS = [
   "2026-12-08-9302-season-cutover.sql",
   "2026-12-08-9302-board-season-end.sql",
   "2026-12-08-9302-season-resume.sql",
+  "2026-12-23-8931-youth-season-groups.sql",
 ];
-const RECEIPTS_MIGRATION = "2026-12-16-9407-beta-reset-cutover-receipts.sql";
+// I den rækkefølge, de er kørt i driften. Den nyeste udgave af funktionen gælder.
+const RESET_RPC_MIGRATIONS = ["2026-12-16-9407-beta-reset-cutover-receipts.sql", "2026-12-23-9407-beta-reset-youth-season-runs.sql"];
 const SEASONS_RPC = "delete_seasons_for_beta_reset";
 const FIXED_TIME = "2026-12-01T12:00:00Z";
-const CUTOVER_TABLES = ["global_rank_rollover_claims", "season_cutover_board_replay", "season_cutover_readiness"];
+const CUTOVER_TABLES = ["global_rank_rollover_claims", "season_cutover_board_replay", "season_cutover_readiness", "youth_season_runs"];
 const uuid = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const OUTGOING = uuid(6);
 const INCOMING = uuid(7);
@@ -822,14 +824,13 @@ async function cutoverDatabase(t, { withReceiptsRpc = true } = {}) {
   `);
   for (const name of CUTOVER_MIGRATIONS) await db.exec(tableDdl(name));
   if (withReceiptsRpc) {
-    // To gange: migrationen skal kunne genafspilles.
-    await db.exec(migrationSql(RECEIPTS_MIGRATION));
-    await db.exec(migrationSql(RECEIPTS_MIGRATION));
+    // Hver to gange: en migration skal kunne genafspilles.
+    for (const name of RESET_RPC_MIGRATIONS) for (let i = 0; i < 2; i += 1) await db.exec(migrationSql(name));
   }
   return db;
 }
 
-// Sæsonskiftets spor: to sæsoner, en kvittering i hver af de tre tabeller og de
+// Sæsonskiftets spor: to sæsoner, en række i hver af de fire lukkede tabeller og de
 // øvrige sæson-rækker, der også skal ryddes eller nulles.
 async function seedCutover(db) {
   await db.exec(`
@@ -842,6 +843,8 @@ async function seedCutover(db) {
     INSERT INTO season_cutover_board_replay (board_id, season_id, basis) VALUES ('${BOARD}', '${OUTGOING}', '{}');
     INSERT INTO season_cutover_readiness (from_season_id, to_season_id, opened_at)
       VALUES ('${OUTGOING}', '${INCOMING}', '${FIXED_TIME}');
+    INSERT INTO youth_season_runs (id, season_id, status, plan, before_state)
+      VALUES ('${uuid(51)}', '${INCOMING}', 'applied', '{}', '{}');
   `);
 }
 
@@ -920,7 +923,7 @@ test("#9407 resetBetaSeasons sletter sæsonskiftets kvitteringer sammen med seas
   for (const table of CUTOVER_TABLES) assert.equal(await rowCount(db, table), 0, `${table} er tom igen`);
 });
 
-test("#9407 hver af de tre tabeller blokerer sletning af seasons, hvis den ikke ryddes", async (t) => {
+test("#9407 hver af de fire tabeller blokerer sletning af seasons, hvis den ikke ryddes", async (t) => {
   for (const table of CUTOVER_TABLES) {
     const db = await cutoverDatabase(t, { withReceiptsRpc: false });
     await seedCutover(db);
@@ -935,7 +938,7 @@ test("#9407 hver af de tre tabeller blokerer sletning af seasons, hvis den ikke 
       END $$`);
     await assert.rejects(resetBetaSeasons(serviceRoleClient(db)), new RegExp(`foreign key constraint.*on table "${table}"`));
     assert.equal(await rowCount(db, "seasons"), 2, "sæsonerne står urørt");
-    // Samme transaktion: de to andre kvitteringer er rullet tilbage, ikke slettet.
+    // Samme transaktion: de tre andre er rullet tilbage, ikke slettet.
     for (const name of CUTOVER_TABLES) assert.equal(await rowCount(db, name), 1, `${name} er rullet tilbage`);
   }
 });
@@ -1007,7 +1010,7 @@ test("#9407 mangler funktionen, stopper runFullBetaReset før marked, saldoer og
   }
 });
 
-test("#9407 sæsonskiftets fire nøgler findes i den rigtige DDL og står i BLOCKING_FK_BASELINE", async (t) => {
+test("#9407 de lukkede tabellers fem nøgler findes i den rigtige DDL og står i BLOCKING_FK_BASELINE", async (t) => {
   const db = await cutoverDatabase(t);
   const { rows: fkRows } = await db.query(`
     SELECT c.conname AS constraint_name, c.conrelid::regclass::text AS child_table, a.attname AS child_column,
@@ -1018,6 +1021,6 @@ test("#9407 sæsonskiftets fire nøgler findes i den rigtige DDL og står i BLOC
   const { blocking, critical } = classifyResetFkFindings({
     fkRows, deleteTargets: RESET_DELETE_TARGETS, baseline: BLOCKING_FK_BASELINE,
   });
-  assert.equal(blocking.filter((row) => CUTOVER_TABLES.includes(row.child_table)).length, 4);
+  assert.equal(blocking.filter((row) => CUTOVER_TABLES.includes(row.child_table)).length, 5);
   assert.deepEqual(critical, []);
 });
