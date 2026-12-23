@@ -61,6 +61,8 @@ test.describe("computer", () => {
     await expect(row(page, ON_AUCTION).getByRole("link", { name: /AUK/i })).toContainText(amount(CURRENT_BID));
     await expect(row(page, SQUAD[2]).getByText("UDLØB", { exact: true })).toBeVisible();
     await expect(row(page, SQUAD[3]).getByText("UD", { exact: true })).toBeVisible();
+    const dot = (await row(page, SQUAD[3]).getByTestId("squad-outgoing-dot").boundingBox())!;
+    expect([dot.width, dot.height], "prikken ved navnet er synlig").toEqual([8, 8]);
     await expect(rows(page).filter({ hasText: "CZ$" })).toHaveCount(0);
   });
 
@@ -90,12 +92,14 @@ test.describe("computer", () => {
     await expect(rows(page)).toHaveCount(5);
     await groups.nth(0).click();
     await page.getByRole("button", { name: /^Næste sæson/ }).click();
-    await expect(page.getByRole("link", { name: "Karl Kommende" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Bonaventure Alexander Kommende" })).toBeVisible();
+    expect(await clipped(page), "også et meget langt navn står helt").toEqual([]);
 
     await page.getByRole("button", { name: "Evner", exact: true }).click();
     await expect.poll(() => headKeys(page)).toEqual(["nation", "name", "rating", "best_role", "type", ...ABILITIES]);
-    const box = standard(page).locator("[data-table-frame] , table").first();
-    expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth), "alle evner uden vandret rul").toBeLessThanOrEqual(1);
+    // Rulleområdet er tabellens egen ramme, og skinnen er kun der, når der er noget at rulle til.
+    await expect.poll(() => standard(page).locator("table").evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth), "alle evner uden vandret rul").toBeLessThanOrEqual(1);
+    await expect(standard(page).locator("[data-table-rail]")).toHaveCount(0);
     await page.getByRole("button", { name: "Overblik", exact: true }).click();
     await expect.poll(() => headKeys(page)).toEqual([...LEADING, ...ABILITIES, "action"]);
   });

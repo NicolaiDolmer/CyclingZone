@@ -15,8 +15,9 @@ type SquadRow = Record<string, unknown> & { id: string; firstname: string; lastn
 function rider(i: number, over: Record<string, unknown> = {}): SquadRow {
   return {
     id: `sq-rider-${i}`,
-    // Også et langt navn, der stadig skal stå helt og på én linje.
-    firstname: i === 5 ? "Bonaventure Alexander" : FIRST[i % FIRST.length],
+    // Også et langt navn (22 tegn), der stadig skal stå helt og på én linje. Et endnu
+    // længere (30 tegn) er på vej ind og ses under Næste sæson.
+    firstname: i === 5 ? "Bonaventure" : FIRST[i % FIRST.length],
     lastname: i === 5 ? "Zeremariam" : `${LAST[i % LAST.length]}sen`,
     birthdate: `${1991 + (i % 9)}-03-0${1 + (i % 9)}`,
     nationality_code: ["dk", "se", "no", "nl", "fr", "it", "es"][i % 7],
@@ -40,7 +41,7 @@ export const SQUAD: SquadRow[] = [
   ...Array.from({ length: 3 }, (_, i) => rider(20 + i, { is_academy: true, squad: "u23", is_u25: true, birthdate: `200${4 + i}-05-02` })),
   ...Array.from({ length: 2 }, (_, i) => rider(23 + i, { is_academy: true, squad: "junior", is_u25: true, birthdate: `2008-05-0${2 + i}` })),
 ];
-export const INCOMING: SquadRow[] = [rider(40, { firstname: "Karl", lastname: "Kommende", team_id: "team-other", pending_team_id: TEST_TEAM.id })];
+export const INCOMING: SquadRow[] = [rider(40, { firstname: "Bonaventure Alexander", lastname: "Kommende", team_id: "team-other", pending_team_id: TEST_TEAM.id })];
 export const LISTED = SQUAD[1];
 export const ON_AUCTION = SQUAD[4];
 export const ASKING_PRICE = 1_250_000;

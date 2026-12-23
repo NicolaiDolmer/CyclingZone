@@ -641,8 +641,10 @@ function OwnTransferListingBadge({ listing }) {
 // ville rulle vandret (data-sums="split", useRolesFit), må enheden falde ned under tallet.
 // Selve tallet har ingen mellemrum, der kan brydes ved, så det står altid i ét stykke.
 const SUM_ONE_LINE = "whitespace-nowrap group-data-[sums=split]/squad:whitespace-normal";
-function SumCz({ children }) {
-  return <span className={`max-sm:text-[13px] ${SUM_ONE_LINE}`}>{children}</span>;
+// #9329: samme regel på den fælles tabel, som selv ved, om den er bredere end sin ramme (data-fit).
+const SUM_ONE_LINE_STANDARD = "whitespace-nowrap group-data-[fit=wide]/sum:whitespace-normal";
+function SumCz({ children, line = SUM_ONE_LINE }) {
+  return <span className={`max-sm:text-[13px] ${line}`}>{children}</span>;
 }
 
 // Kolonnerne yderst i Overblik og navnet holder 8 px luft; resten holder 4 px på hver side.
@@ -754,6 +756,9 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // egen faste kolonne foran navnet, og hver celle har én værdi på én linje.
   const standard = tableEngine.standard === true;
   const flagAtName = tableMode === "overview" && !isMobile && !standard;
+  const sumLine = standard ? SUM_ONE_LINE_STANDARD : SUM_ONE_LINE;
+  // Navnecellen på den fælles tabel er almindelig tekst, så prikken skal have sin egen form dér.
+  const dot = `w-2 h-2 rounded-full shrink-0 ${standard ? "inline-block me-1.5" : ""}`;
   const nameColumn = {
     key: "name",
     header: t("squad.headers.rider"),
@@ -768,8 +773,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         {/* #9447 (ejer 17/12): på computer står flaget ved navnet i Overblik. Flaget bærer
             landets navn som title og aria-label. Evner har stadig sin egen kolonne. */}
         {flagAtName && <NationCell code={r.nationality_code} flagOnly className="shrink-0" />}
-        {r._isIncoming && <span className="w-2 h-2 rounded-full bg-cz-success shrink-0" />}
-        {r._isOutgoing && <span className="w-2 h-2 rounded-full bg-cz-danger shrink-0" />}
+        {r._isIncoming && <span className={`${dot} bg-cz-success`} />}
+        {r._isOutgoing && <span className={`${dot} bg-cz-danger`} data-testid="squad-outgoing-dot" />}
         <RiderLink id={r.id} stopPropagation
           className="text-cz-1 hover:text-cz-accent-t transition-colors">
           {r.firstname} {r.lastname}
@@ -918,7 +923,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       summary: (rows) => {
         const age = averageAge(rows.map((r) => getRiderAge(r.birthdate, seasonYear)));
         return age == null ? null : (
-          <span className={`font-normal text-cz-2 ${SUM_ONE_LINE}`}>
+          <span className={`font-normal text-cz-2 ${sumLine}`}>
             {t("squad.summary.averageAge", { age: formatNumber(age, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
           </span>
         );
@@ -934,7 +939,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       // #9447: aldrig guld-tal (TASTE P3). CZ$ står kun i sumlinjen (ejer 17/12).
       render: (r) => <span className="text-cz-1 font-semibold">{formatNumber(getRiderMarketValue(r))}</span>,
       summaryKeep: true,
-      summary: (rows) => <SumCz>{formatCz(sumOf(rows.map((r) => getRiderMarketValue(r))))}</SumCz>,
+      summary: (rows) => <SumCz line={sumLine}>{formatCz(sumOf(rows.map((r) => getRiderMarketValue(r))))}</SumCz>,
     },
     {
       key: "salary",
@@ -944,7 +949,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       compact: true,
       render: (r) => <span className="text-cz-2">{formatNumber(r.salary || 0)}</span>,
       summaryKeep: true,
-      summary: (rows) => <SumCz>{formatCz(sumOf(rows.map((r) => r.salary)))}</SumCz>,
+      summary: (rows) => <SumCz line={sumLine}>{formatCz(sumOf(rows.map((r) => r.salary)))}</SumCz>,
     },
     // #3956: popularitet var kun synlig på markedet/rytterprofilen (#3622) —
     // spillere efterspurgte den på holdoversigten (samme rå riders.popularity-
