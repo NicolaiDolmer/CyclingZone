@@ -602,12 +602,6 @@
       "load": "Race days per rider this season."
     },
     "formRacesLabel": "Races",
-    "timeline": {
-      "label": "The season's races on one line",
-      "today": "Today",
-      "stageRace": "Stage race",
-      "monument": "Monument"
-    },
     "routeGrid": {
       "rider": "Rider",
       "cellAria": "{rider}, {race}: route match {score}",

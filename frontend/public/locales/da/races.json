@@ -602,12 +602,6 @@
       "load": "Løbsdage pr. rytter i sæsonen."
     },
     "formRacesLabel": "Løb",
-    "timeline": {
-      "label": "Sæsonens løb på én linje",
-      "today": "I dag",
-      "stageRace": "Etapeløb",
-      "monument": "Monument"
-    },
     "routeGrid": {
       "rider": "Rytter",
       "cellAria": "{rider}, {race}: rutematch {score}",

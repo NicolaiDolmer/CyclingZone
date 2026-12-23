@@ -621,12 +621,6 @@
       "load": "Koersdagen per renner dit seizoen."
     },
     "formRacesLabel": "Koersen",
-    "timeline": {
-      "label": "De koersen van het seizoen op één lijn",
-      "today": "Vandaag",
-      "stageRace": "Etappekoers",
-      "monument": "Monument"
-    },
     "routeGrid": {
       "rider": "Renner",
       "cellAria": "{rider}, {race}: parcoursmatch {score}",
