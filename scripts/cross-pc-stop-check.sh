@@ -132,7 +132,9 @@ fi
 upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)
 if [ -n "$upstream" ]; then
   ahead=$(git rev-list --count "@{u}..HEAD" 2>/dev/null || echo "0")
-  if [ "$ahead" -gt 0 ]; then
+  # #8331: grenen maa ikke pushes, foer forhaandstjekket er groent. Koerer det nu for denne
+  # mappe, er "ikke pushet" ikke en fejl. Noeglen gemmes ikke, saa linjen kommer bagefter.
+  if [ "$ahead" -gt 0 ] && ! node "$(dirname "$0")/hooks/lib/running-work.mjs" preflight 2>/dev/null; then
     branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
     issues+=("$branch er $ahead commit(s) ahead af $upstream (ikke pushet)")
     keys+=("ahead")

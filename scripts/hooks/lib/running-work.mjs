@@ -1,0 +1,53 @@
+// Svarer Stop-hooks paa, om noget allerede er i gang (#8331). Exit 0 = ja. Exit 1 = nej
+// eller ukendt, og saa viser hooken sin linje som foer.
+//
+//   node running-work.mjs merge-session --session-id <id>  koerer en ANDEN session som merge-session?
+//   node running-work.mjs preflight                        koerer eller venter preflight-pr for denne mappe?
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+
+const readJsonFiles = (dir, pattern) => {
+  let names = [];
+  try { names = readdirSync(dir).filter((f) => pattern.test(f)); } catch { return []; }
+  return names.flatMap((f) => {
+    try { return [JSON.parse(readFileSync(join(dir, f), 'utf8'))]; } catch { return []; }
+  });
+};
+
+const alive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; }
+};
+
+/** Merge-sessionen kendes paa navnet ("Merge og til dørs"). Kender hooken ikke sin egen session: nej. */
+function otherMergeSession(ownId) {
+  if (!ownId) return false;
+  const merge = readJsonFiles(join(homedir(), '.claude', 'sessions'), /^\d+\.json$/)
+    .filter((s) => s?.sessionId && /^merge\b/i.test(String(s.name ?? '')) && alive(s.pid));
+  return merge.length > 0 && !merge.some((s) => s.sessionId === ownId);
+}
+
+/** scripts/verify-lock.ps1 skriver en fil pr. koersel i hoved-repoet: slot-* koerer, waiting-* venter. */
+function preflightHere() {
+  const git = (...args) => execFileSync('git', ['rev-parse', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const key = (p) => {
+    const abs = resolve(String(p ?? ''));
+    return process.platform === 'win32' ? abs.toLowerCase() : abs;
+  };
+  const here = key(git('--show-toplevel'));
+  const runDir = join(dirname(resolve(git('--git-common-dir'))), '.claude', 'run');
+  return ['verify-slots-light', 'verify-slots']
+    .flatMap((dir) => readJsonFiles(join(runDir, dir), /^(slot|waiting)-.*\.json$/))
+    .some((s) => s?.label === 'preflight-pr' && s.worktree && key(s.worktree) === here && alive(s.pid));
+}
+
+let yes = false;
+try {
+  const [cmd, flag, value] = process.argv.slice(2);
+  if (cmd === 'merge-session') yes = otherMergeSession(flag === '--session-id' ? value : '');
+  else if (cmd === 'preflight') yes = preflightHere();
+} catch { /* ukendt: vis linjen */ }
+process.exitCode = yes ? 0 : 1;

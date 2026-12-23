@@ -65,7 +65,9 @@ cat .codex.local/SESSION_CONTEXT.md
 
 **Hvorfor:** Token-disciplin + sikrer at session-historik bevares som issue-comments (cross-tool tilgængelig).
 
-**Verifikation:** `bash scripts/hooks/__tests__/test-stop-hook.sh` (selv-cleaner; bevarer NOW.md uændret efter test).
+**PR'er på hold (#8331):** merge-vagtens linje om en PR med etiketten `hold` vises kun i merge-sessionen (navnet begynder med "Merge"), mens den kører. Kører den ikke, eller er sessionen ukendt, vises linjen for alle. Røde tjek, konflikter og manglende review vises altid.
+
+**Verifikation:** `bash scripts/hooks/__tests__/test-stop-hook.sh` (selv-cleaner; bevarer NOW.md uændret efter test) og `node --test scripts/stop-hook-noise.test.mjs`.
 
 ### `PreToolUse` → `bash scripts/hooks/lint-gh-issue.sh` (matcher: `Bash`) — [#73](https://github.com/NicolaiDolmer/CyclingZone/issues/73)
 
@@ -202,6 +204,8 @@ Installeret via `pwsh -File scripts/install-user-hooks.ps1`. Idempotent — beva
 **Betinget siden [#3654](https://github.com/NicolaiDolmer/CyclingZone/issues/3654).** Advarslen er **tavs** medmindre der reelt er en cross-PC-situation: en anden PC end denne skal have synket ind i `~/OneDrive/CyclingZone-context/claude-transcripts-<PC>/` eller `codex-sessions-<PC>/` indenfor de sidste 14 dage. Det er samme sibling-PC-discovery som `scripts/time-tracker/report.mjs` bruger. Gaten spejler `AGENTS.md` §LOKAL: rutinen er ikke længere en per-session-gate, kun ad hoc ved mistanke om drift.
 
 **Én gang pr. session (ejer 5/11).** Samme slags fund blokerer kun én gang pr. `session_id`. Stop fyrer efter hver tur, og en gentaget blokering vækkede en færdig session og brugte tokens. Kun en ny slags fund vises igen.
+
+**Under forhåndstjekket (#8331):** "ikke pushet" vises ikke, mens `preflight-pr` kører eller venter i kø for samme mappe. Linjen kommer bagefter, hvis grenen stadig ikke er pushet.
 
 Transcript-syncen kører **altid**, uafhængigt af gaten. Den er selve målingen gaten hviler på.
 

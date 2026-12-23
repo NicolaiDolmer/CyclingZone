@@ -135,8 +135,20 @@ fi
 # det samme. Een linje pr. alert; noeglen bevarer "een gang pr. session" og STOP_ACTIVE.
 GUARD_JS="$(dirname "$0")/merge-guard.mjs"
 if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
+  # Etiketten "hold" er sat med vilje, og merge-sessionen foelger den. Mens den koerer, faar
+  # andre sessioner ikke linjen. Den huskes ikke som vist, saa den kommer, hvis den stopper.
+  HOLD_RE='\(anden aarsag: label hold; [^()]* koersler i traek\)\. Forslag: [^()]*$'
+  HOLD_HANDLED=""
   while IFS=$'\t' read -r GUARD_KEY GUARD_TEXT; do
-    [ -n "$GUARD_KEY" ] && [ -n "$GUARD_TEXT" ] && add "$GUARD_KEY" "$GUARD_TEXT"
+    [ -n "$GUARD_KEY" ] && [ -n "$GUARD_TEXT" ] || continue
+    if [[ "$GUARD_TEXT" =~ $HOLD_RE ]]; then
+      if [ -z "$HOLD_HANDLED" ]; then
+        HOLD_HANDLED=no
+        node "$(dirname "$0")/hooks/lib/running-work.mjs" merge-session --session-id "$SESSION_ID" 2>/dev/null && HOLD_HANDLED=yes
+      fi
+      [ "$HOLD_HANDLED" = yes ] && continue
+    fi
+    add "$GUARD_KEY" "$GUARD_TEXT"
   done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" 2>/dev/null)
 fi
 
