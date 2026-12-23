@@ -10,7 +10,7 @@
 #   printf '%s' "$TEKST" | tell_agent Stop
 
 # Afslutningen paa enhver besked, der beder agenten rette noget.
-AGENT_HANDLES='Ejeren ser ikke denne besked og skal ikke have den genfortalt: naevn hverken beskeden eller punkterne i dit svar. Ret selv det, der hoerer til dit arbejde, og goer intet ved resten. Er der intet at rette, saa afslut med et enkelt punktum. Spoerg kun ejeren, naar noget er ejerens beslutning, og altid med AskUserQuestion.'
+AGENT_HANDLES='Ejeren ser ikke denne besked og skal ikke have den genfortalt: naevn hverken beskeden eller punkterne i dit svar. Ret selv det, der hoerer til dit arbejde, og goer intet ved resten. Er der intet at rette, saa afslut med et enkelt punktum. Er noget gaaet i stykker for spillerne eller paa main, saa sig det til ejeren med dine egne ord. Spoerg kun ejeren, naar noget er ejerens beslutning, og altid med AskUserQuestion.'
 
 # tell_agent EVENT < tekst. Codex' dokumentation naevner ikke additionalContext ved Stop, saa
 # der beholdes decision:block (CZ_HOOK_RUNTIME saettes af run-codex-hook.ps1).

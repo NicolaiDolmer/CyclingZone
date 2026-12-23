@@ -62,10 +62,10 @@ function guardState(ctx, alerts) {
     JSON.stringify({ version: 1, updatedAt: at, alerts: alerts.map((a) => ({ since: at, runs: 2, suggestion: 's', ...a })) }));
 }
 
-function session(ctx, { id, name, pid = process.pid, file = pid }) {
+function session(ctx, { id, name, pid = process.pid, file = pid, ...rest }) {
   const dir = join(ctx.home, '.claude', 'sessions');
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${file}.json`), JSON.stringify({ pid, sessionId: id, name }));
+  writeFileSync(join(dir, `${file}.json`), JSON.stringify({ pid, sessionId: id, name, ...rest }));
 }
 
 const shown = (out) => [...out.matchAll(/MERGE-VAGT: #(\d+)/g)].map((m) => Number(m[1])).filter((n, i, all) => all.indexOf(n) === i);
@@ -107,6 +107,27 @@ test('i tvivl vises hold: ingen sessionsliste, eller hookens egen session er uke
   assert.deepEqual(shown(run(ctx, 'check-now-md.sh', 'primaer')), [101]);
   session(ctx, { id: 'merge-1', name: 'Merge og til dørs' });
   assert.deepEqual(shown(run(ctx, 'check-now-md.sh', '')), [101]);
+});
+
+// Merge-sessionen staar "idle", hver gang den venter paa toget. En fane, der bare er aaben, taeller ikke.
+test('en merge-session, der venter, taeller i 30 minutter; en efterladt fane goer ikke', (t) => {
+  const ctx = setup(t);
+  guardState(ctx, [HOLD]);
+  const idle = (minutes) => ({ status: 'idle', updatedAt: NOW_S * 1000 - minutes * 60_000 });
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs', ...idle(29) });
+  assert.equal(run(ctx, 'check-now-md.sh', 's1'), '');
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs', ...idle(31) });
+  assert.deepEqual(shown(run(ctx, 'check-now-md.sh', 's1')), [101]);
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs', status: 'idle' });
+  assert.deepEqual(shown(run(ctx, 'check-now-md.sh', 's2')), [101], 'ukendt tid: vis linjen');
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs', status: 'busy', updatedAt: NOW_S * 1000 - 4 * 3_600_000 });
+  assert.equal(run(ctx, 'check-now-md.sh', 's3'), '', 'en lang tur er stadig i gang');
+});
+
+test('en PR paa hold beder aldrig andre sessioner foelge op', (t) => {
+  const ctx = setup(t);
+  guardState(ctx, [HOLD]);
+  assert.doesNotMatch(run(ctx, 'check-now-md.sh', 's1'), /foelg selv op/);
 });
 
 // ── "ikke pushet" under forhaandstjekket ───────────────────────────────────
@@ -183,6 +204,7 @@ test('close-out-beskeden gaar kun til Claude, som selv haandterer den', (t) => {
   assert.deepEqual(shown(text), [102, 101]);
   assert.match(text, /AskUserQuestion/);
   assert.match(text, /Ejeren ser ikke denne besked/);
+  assert.match(text, /gaaet i stykker for spillerne eller paa main, saa sig det til ejeren/);
   assert.doesNotMatch(text, /Spoerg ejeren nu/);
 });
 
@@ -247,14 +269,12 @@ test('vagten om andre sessioner gaar kun til Claude', (t) => {
   const python = ['python3', 'python'].find((p) => spawnSync(p, ['-c', '0']).status === 0);
   if (!python) { t.skip('python findes ikke'); return; }
   const ctx = setup(t);
-  session(ctx, { id: 'anden', name: 'En anden session' });
-  const file = join(ctx.home, '.claude', 'sessions', `${process.pid}.json`);
-  writeFileSync(file, JSON.stringify({ pid: process.pid, sessionId: 'anden', name: 'En anden session', cwd: ctx.repo, startedAt: Date.now() - 60_000 }));
+  session(ctx, { id: 'anden', name: 'En anden session', cwd: ctx.repo, startedAt: NOW_S * 1000 - 5 * 60_000 });
   const res = spawnSync(python, [hook('hooks/lib/active_sessions_engine.py'), '--mode', 'start', '--repo-root', ctx.repo], {
-    input: '{"session_id":"mig"}', encoding: 'utf8', env: { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, PYTHONIOENCODING: 'utf-8' },
+    input: '{"session_id":"mig"}', encoding: 'utf8', env: { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, PYTHONIOENCODING: 'utf-8', CHECK_NOW_MD_NOW_EPOCH: String(NOW_S) },
   });
   const text = claudeOnly(res.stdout, 'SessionStart');
-  assert.match(text, /MULTI-AI GATE[\s\S]*En anden session/);
+  assert.match(text, /MULTI-AI GATE[\s\S]*En anden session \(pid \d+, koert i 5m\)/);
   assert.match(text, /AskUserQuestion/);
 });
 

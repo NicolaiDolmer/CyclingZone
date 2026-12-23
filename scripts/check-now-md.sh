@@ -158,9 +158,10 @@ if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
   HOLD_RE='\(anden aarsag: label hold; [^()]* koersler i traek\)\. Forslag: [^()]*$'
   while IFS=$'\t' read -r GUARD_KEY GUARD_TEXT; do
     [ -n "$GUARD_KEY" ] && [ -n "$GUARD_TEXT" ] || continue
-    [[ "$GUARD_TEXT" =~ $HOLD_RE ]] && merge_session_elsewhere && continue
+    ON_HOLD=""
+    if [[ "$GUARD_TEXT" =~ $HOLD_RE ]]; then ON_HOLD=1; merge_session_elsewhere && continue; fi
     GUARD_TEXT=${GUARD_TEXT% Spoerg ejeren nu.}
-    merge_session_elsewhere || GUARD_TEXT="$GUARD_TEXT Ingen anden merge-session koerer: foelg selv op, og spoerg ejeren med AskUserQuestion, hvis der mangler et ejer-valg."
+    [ -n "$ON_HOLD" ] || merge_session_elsewhere || GUARD_TEXT="$GUARD_TEXT Ingen anden merge-session koerer: foelg selv op, og spoerg ejeren med AskUserQuestion, hvis der mangler et ejer-valg."
     add "$GUARD_KEY" "$GUARD_TEXT"
   done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" 2>/dev/null)
 fi

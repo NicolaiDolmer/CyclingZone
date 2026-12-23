@@ -157,7 +157,8 @@ def collect_sessions(repo_root: str, exclude_session_id: str, now_ms: int | None
     repo_root_norm = norm_path(repo_root)
     worktrees_root_norm = repo_root_norm + "-worktrees"
     if now_ms is None:
-        now_ms = int(datetime.now().timestamp() * 1000)
+        # Uret kan injiceres (AGENTS.md regel 16), samme variabel som Stop-hooken.
+        now_ms = int(float(os.environ.get("CHECK_NOW_MD_NOW_EPOCH") or datetime.now().timestamp()) * 1000)
 
     alive = []
     for s in read_registry(sessions_dir):
