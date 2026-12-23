@@ -18,6 +18,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { closePgliteAfterTest } from "./testdb/closePgliteAfterTest.ts";
 
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { clearFlagStageCache } from "./featureStage.js";
@@ -58,7 +59,7 @@ async function balanceRpc() {
 }
 
 async function database() {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(SCHEMA);
   await db.exec(await balanceRpc());
   for (const migration of MIGRATIONS) await db.exec(await file(migration));

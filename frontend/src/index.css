@@ -24,6 +24,7 @@
    tailwind.config.test.mjs fails if a file under src/ carries
    className/class= without being covered here. */
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import './styles/modernCss.css'; /* #9327: ekstra lag bag @supports */
 @source '../index.html';
 @source './**/*.{js,jsx,ts,tsx}';
 
@@ -1029,6 +1030,9 @@ tr:hover .sticky-name-cell {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+/* #8737: ui/Modal skal se ud som før React Aria, der reserverer rullepanelets
+   plads og ellers efterlader en lys stribe til højre for det mørke lag. */
+html:has([data-cz-window]) { scrollbar-gutter: auto !important; }
 .cz-overlay-backdrop { animation: cz-overlay-fade var(--dur) var(--ease); }
 .cz-overlay-panel    { animation: cz-overlay-pop var(--dur-slow) var(--ease); }
 .cz-menu-panel       { animation: cz-overlay-pop var(--dur-fast) var(--ease); }

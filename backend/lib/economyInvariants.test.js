@@ -180,6 +180,7 @@ function createIdempotencySupabase({
                   filters[col] = val;
                   return query;
                 },
+                order() { return query; }, limit() { return query; }, // #9566 · readAll
                 then(resolve, reject) {
                   let rows = state.loans;
                   if (filters.team_id) rows = rows.filter((l) => l.team_id === filters.team_id);
@@ -270,6 +271,7 @@ function createIdempotencySupabase({
           return { select() { return query; } };
         }
 
+        if (table === "app_config") return switchOff8875();
         throw new Error(`Unexpected table: ${table}`);
       },
     },
@@ -291,6 +293,9 @@ function matchUniqueViolation(row, uniqueViolations, existingRows) {
 // ───────────────────────────────────────────────────────────────────────────────
 // 1. payDivisionBonuses — eksisterende app-niveau check (skal PASS allerede)
 // ───────────────────────────────────────────────────────────────────────────────
+
+/** #8875: app_config uden række = kontakten er slukket. */
+const switchOff8875 = () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) });
 
 test("payDivisionBonuses skipper team der allerede har bonus-row for sæsonen", async () => {
   const supabase = createIdempotencySupabase({
@@ -728,6 +733,7 @@ test("processSeasonStart bruger variabel sponsor fra forrige sæsons standings f
         const query = { eq() { return query; }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } };
         return { select() { return query; } };
       }
+      if (table === "app_config") return switchOff8875();
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -817,6 +823,7 @@ test("processSeasonStart tvinger sponsor-modifier til 1.0 i board test-mode", as
           const query = { eq() { return query; }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } };
           return { select() { return query; } };
         }
+        if (table === "app_config") return switchOff8875();
         throw new Error(`Unexpected table: ${table}`);
       },
     };
@@ -911,6 +918,7 @@ test("processSeasonStart krediterer sponsor til ALLE hold før runSeasonPayroll 
         const query = { eq() { return query; }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } };
         return { select() { return query; } };
       }
+      if (table === "app_config") return switchOff8875();
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -1083,6 +1091,7 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
         const filters = {};
         const query = {
           select(_cols) { return query; },
+          order() { return query; }, limit() { return query; }, // #9566 · readAll
           eq(col, val) { filters[col] = val; return query; },
           then(resolve, reject) {
             const rows = loans.filter((l) =>
@@ -1294,6 +1303,7 @@ test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i c
         let orFilter = null;
         const query = {
           select: () => query,
+          order() { return query; }, limit() { return query; }, // #9566 · readAll
           eq(col, val) { eqFilters[col] = val; return query; },
           or(expr) { orFilter = expr; return query; },
           then: (r) => Promise.resolve({ data: [loan], error: null }).then(r),

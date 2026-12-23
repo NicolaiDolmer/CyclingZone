@@ -1004,7 +1004,7 @@ test("#2176: en auktion der starter under byttet stopper det før betaling", asy
 });
 
 for (const [dbCode, responseCode, messageCode, text] of [
-  ["club_roster_full", "swap_club_roster_full", "swapClubRosterFull", "One of the clubs has no free places for this swap."],
+  ["club_roster_full", "swap_club_roster_full", "swapClubRosterFull", "One of the clubs has reached its limit for riders across all squads, so the swap can't go through."],
   ["swap_pending_registration", "swap_pending_registration", "swapPendingRegistration", "Wait for the earlier rider move to be registered before proposing this swap again."],
 ]) {
   test(`#8034: ${dbCode} cancels the swap and notifies both parties with the swap-specific reason`, async () => {

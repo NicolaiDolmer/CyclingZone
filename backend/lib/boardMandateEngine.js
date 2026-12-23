@@ -48,6 +48,7 @@ import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 import { generateBoardMemberNames } from "./boardMandateNames.js";
+import { boardFullRiderSelectFor, resolveBoardFullRiderSelect } from "./boardProfileAbilities9545.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -948,11 +949,13 @@ export async function countStaleActiveMandates(supabase) {
  * fejlende mandat må ikke vælte tilbagevenden.
  *
  * @param {any} supabase
- * @param {any} [args] { teamId, seasonNumber, now, captureExceptionFn }
+ * @param {any} [args] { teamId, seasonNumber, abilitiesOn, now, captureExceptionFn }.
+ *   `abilitiesOn`: kontakten fra #9545, når kalderen allerede har læst den (sæsonskiftet).
  */
 export async function ensureMandateForReturningTeam(supabase, {
   teamId,
   seasonNumber = null,
+  abilitiesOn,
   now = new Date(),
   captureExceptionFn = captureException,
 } = {}) {
@@ -974,7 +977,7 @@ export async function ensureMandateForReturningTeam(supabase, {
     if (!target.found) return { skipped: "target_season_not_found", season_number: number };
 
     const closed = await closeEndedSeasonMandates(supabase, /** @type {any} */ ({ teamId, endedSeasonNumber: number - 1, now }));
-    const proposal = await ensureMandateForTeamFormation(supabase, /** @type {any} */ ({ teamId, seasonNumber: number, now, captureExceptionFn }));
+    const proposal = await ensureMandateForTeamFormation(supabase, /** @type {any} */ ({ teamId, seasonNumber: number, abilitiesOn, now, captureExceptionFn }));
     return { closed, proposal };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -1475,8 +1478,14 @@ export async function proposeMandateForNewTeam(supabase, {
  *
  * Best-effort pr. felt: en fejlende delforespørgsel degraderer til null/[]
  * (færre stempler på målene), den vælter ikke holddannelsen.
+ *
+ * @param {any} supabase
+ * @param {string} teamId
+ * @param {boolean} [abilitiesOn] kontakten, når kalderen allerede har læst den
  */
-async function loadTeamFormationContext(supabase, teamId) {
+async function loadTeamFormationContext(supabase, teamId, abilitiesOn) {
+  // #9545 · Samme rytterdata som årsmødet: evnerne følger kun med, når kontakten er tændt.
+  const riderSelect = abilitiesOn === undefined ? await resolveBoardFullRiderSelect(supabase) : boardFullRiderSelectFor(abilitiesOn);
   const [teamRes, riders, membersRes] = await Promise.all([
     supabase.from("teams")
       .select("id, name, division, balance, sponsor_income, team_dna_key")
@@ -1485,7 +1494,7 @@ async function loadTeamFormationContext(supabase, teamId) {
     // tavst ved 1000 rækker). En trup er i praksis langt under, men vi
     // paginerer alligevel — en "provably bounded"-antagelse er præcis dét der
     // brast to gange før.
-    fetchAllRows(() => supabase.from("riders").select("*").eq("team_id", teamId).order("id")),
+    fetchAllRows(() => supabase.from("riders").select(riderSelect).eq("team_id", teamId).order("id")),
     supabase.from("team_board_members")
       .select("archetype_key, selection_kind, alignment_score, is_chairman")
       .eq("team_id", teamId),
@@ -1530,6 +1539,7 @@ async function loadTeamFormationContext(supabase, teamId) {
 export async function ensureMandateForTeamFormation(supabase, {
   teamId,
   seasonNumber = null,
+  abilitiesOn = /** @type {boolean | undefined} */ (undefined),
   now = new Date(),
   captureExceptionFn = captureException,
 } = {}) {
@@ -1552,7 +1562,7 @@ export async function ensureMandateForTeamFormation(supabase, {
     }
     if (!isSeasonNumber(number)) return { skipped: "no_active_season" };
 
-    const { team, riders, assignedMembers } = await loadTeamFormationContext(supabase, teamId);
+    const { team, riders, assignedMembers } = await loadTeamFormationContext(supabase, teamId, abilitiesOn);
 
     return await proposeMandateForNewTeam(supabase, {
       teamId,

@@ -245,5 +245,5 @@ test("HelpPage filtrerer FAQ'en gennem gaten og husker den aabne FAQ paa id", ()
   assert.match(source, /buildFaq\(t, helpNumbers, playerFlags\)/, "buildFaq faar ikke flag-svaret");
   // Listen filtreres nu, saa en plads i listen er ikke laengere et stabilt id.
   assert.doesNotMatch(source, /FAQ_KEYS\.indexOf\(faqParam\)/, "dyb-linket bruger stadig listens plads");
-  assert.match(source, /faqOpen === f\.id/, "den aabne FAQ huskes ikke paa id");
+  assert.match(source, /openFaqId === f\.id/, "den aabne FAQ huskes ikke paa id");
 });

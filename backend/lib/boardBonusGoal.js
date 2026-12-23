@@ -88,6 +88,60 @@ export async function loadActiveSeasonNumber({ supabase } = {}) {
 }
 
 /**
+ * #9702 · Sæsonen TILBUDDET gjaldt. Et sæsonslut-tilbud gælder den næste sæson
+ * og kan accepteres, før den er aktiv; den aktive sæson på accept-tidspunktet
+ * ville da stemple målet med en sæson, der allerede er dømt, og årsmødet ville
+ * fjerne det igen.
+ *
+ *   * Stemplet tilbud: `expires_at_season_id` ER sæsonen.
+ *   * Ustemplet tilbud (skiftets hook har ikke kørt endnu): sæsonen efter
+ *     planens seneste sæsonslut-snapshot, dog aldrig før den aktive sæson.
+ *
+ * Best-effort som loadActiveSeasonNumber: kan tilbuddets sæson ikke slås op,
+ * bruges den aktive sæson (adfærden før #9702).
+ */
+export async function loadBonusOfferSeasonNumber({ supabase, offerId } = {}) {
+  const toNumber = (value) => (value != null && Number.isFinite(Number(value)) ? Number(value) : null);
+  const activeSeasonNumber = await loadActiveSeasonNumber({ supabase });
+  if (!offerId) return activeSeasonNumber;
+  try {
+    const { data: offer, error: offerError } = await supabase
+      .from("board_consequences")
+      .select("id, expires_at_season_id, source_board_id")
+      .eq("id", offerId)
+      .maybeSingle();
+    if (offerError) throw new Error(offerError.message);
+
+    if (offer?.expires_at_season_id) {
+      const { data: season, error } = await supabase
+        .from("seasons")
+        .select("id, number")
+        .eq("id", offer.expires_at_season_id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return toNumber(season?.number) ?? activeSeasonNumber;
+    }
+
+    if (offer?.source_board_id) {
+      const { data: snapshot, error } = await supabase
+        .from("board_plan_snapshots")
+        .select("season_number")
+        .eq("board_id", offer.source_board_id)
+        .order("season_number", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const lastJudged = toNumber(snapshot?.season_number);
+      if (lastJudged != null) return Math.max(lastJudged + 1, activeSeasonNumber ?? 0);
+    }
+  } catch (error) {
+    // best-effort: et fejlet opslag må aldrig koste spilleren et allerede betalt bonusmål.
+    console.warn(`  ⚠️  bonus goal: offer season lookup failed (#9702): ${error?.message}`);
+  }
+  return activeSeasonNumber;
+}
+
+/**
  * Har et mål-array allerede dette tilbuds ekstra-mål?
  * Ældre rækker (skrevet før #4856) bærer ikke `bonus_offer_id`; for dem falder
  * vi tilbage til type+target+source, så en reparation/retry på et gammelt
@@ -124,6 +178,7 @@ export async function computeBonusGoalBaseline({
   planStartSeasonNumber = null,
   extraGoal,
   reputationEnabled = false,
+  goalSeasonNumber = null,
   loadGoalContext = loadGoalContextForBoard,
 } = {}) {
   ensureSupabase(supabase);
@@ -150,6 +205,9 @@ export async function computeBonusGoalBaseline({
       .maybeSingle();
     if (error) throw new Error(`seasons (bonus-offer baseline): ${error.message}`);
     if (!activeSeason?.id) return 0;
+    // #9702 · Målets sæson er ikke begyndt: podier fra den aktive sæson ligger
+    // uden for målets vindue og må ikke trækkes fra.
+    if (goalSeasonNumber != null && activeSeason.number != null && goalSeasonNumber > activeSeason.number) return 0;
     const context = await loadGoalContext({
       supabase,
       teamId,
@@ -183,6 +241,29 @@ export async function loadCompletedOneYearBoard({ supabase, teamId } = {}) {
 }
 
 /**
+ * #9702 · Sæsonslut sætter 1yr-planen til `pending` og ruller den frem til næste
+ * sæson. Accepteres et tilbud mellem sæsonslut og årsmødets underskrift, findes
+ * der ingen `completed` plan, og målet gik tabt, selv om beløbet var udbetalt.
+ * Målet lægges i stedet på den ventende række, og underskriften bærer det med
+ * (preserveExternalGoals). Kun når planen gælder målets sæson: et mål for en
+ * allerede dømt sæson hører ikke til i den næste plan.
+ */
+export async function loadPendingOneYearBoard({ supabase, teamId, seasonNumber } = {}) {
+  ensureSupabase(supabase);
+  if (seasonNumber == null) return null;
+  const { data, error } = await supabase
+    .from("board_profiles")
+    .select("id, current_goals, plan_type, plan_start_season_number, negotiation_status")
+    .eq("team_id", teamId)
+    .eq("plan_type", "1yr")
+    .eq("negotiation_status", "pending")
+    .maybeSingle();
+  if (error) throw new Error(`board_profiles pending lookup failed: ${error.message}`);
+  const planStart = data?.plan_start_season_number;
+  return planStart != null && Number(planStart) <= Number(seasonNumber) ? data : null;
+}
+
+/**
  * Den gamle sti (uændret adfærd): ekstra-målet på holdets `completed` 1yr-plan.
  * `current_goals` er en JSON-STRENG i `board_profiles` — ikke jsonb som
  * mandatets `goals`.
@@ -200,6 +281,25 @@ export async function appendBonusGoalToBoardProfile({ supabase, teamId, goal, of
 
   if (hasBonusGoalForOffer(existingGoals, { offerId, extraGoal: goal })) {
     return { written: false, reason: "already_present", boardId: oneYrBoard.id };
+  }
+
+  if (oneYrBoard.negotiation_status === "pending") {
+    // #9702 · To forskelle fra den underskrevne plan nedenfor:
+    //   * `updated_at` røres ikke. På en ventende plan er den forhandlingens
+    //     åbningstid (resolveNegotiationOpenedAt), og et nyt stempel ville
+    //     starte fristen forfra.
+    //   * Skrivningen gælder kun, så længe planen venter. Er den underskrevet
+    //     imens, læses den igen, så de nye mål ikke overskrives af de gamle.
+    const { data: updated, error: pendingError } = await supabase.from("board_profiles")
+      .update({ current_goals: JSON.stringify([...existingGoals, goal]) })
+      .eq("id", oneYrBoard.id)
+      .eq("negotiation_status", "pending")
+      .select("id");
+    if (pendingError) throw new Error(`board_profiles pending goal update failed: ${pendingError.message}`);
+    if ((updated || []).length) return { written: true, boardId: oneYrBoard.id };
+    return appendBonusGoalToBoardProfile({
+      supabase, teamId, goal, offerId, board: await loadCompletedOneYearBoard({ supabase, teamId }),
+    });
   }
 
   const { error: updateError } = await supabase.from("board_profiles")
@@ -244,7 +344,8 @@ export async function appendBonusGoalToActiveMandate({ supabase, teamId, goal, o
     .maybeSingle();
   // Samme fallback som boardRoom.js: et fejlet sæson-opslag giver nyeste
   // sæsons mandat, ikke et tabt ekstra-mål.
-  const seasonNumber = seasonError ? null : (activeSeason?.number ?? null);
+  // #9702 · Et stemplet mål hører til sin egen sæsons mandat, ikke den aktives.
+  const seasonNumber = goal?.season_number ?? (seasonError ? null : (activeSeason?.number ?? null));
 
   // #6773 (Codex P1): optimistisk lås på updated_at. Goals skrives som hele
   // arrayet, så en samtidig skriver (fx reparations-scriptets flytning af
@@ -294,7 +395,7 @@ export async function applyAcceptedBonusGoal({
   extraGoal,
   loadGoalContext = loadGoalContextForBoard,
   isMandateModelEnabled = isBoardMandateModelEnabled,
-  loadSeasonNumber = loadActiveSeasonNumber,
+  loadSeasonNumber = loadBonusOfferSeasonNumber,
 } = {}) {
   ensureSupabase(supabase);
   if (!teamId) throw new Error("teamId is required");
@@ -308,7 +409,9 @@ export async function applyAcceptedBonusGoal({
 
   // Ét opslag: samme række bærer BÅDE skrivemålet for den gamle sti og det
   // board_id monument_podium-baselinen måles imod (uændret fra api.js).
-  const oneYrBoard = await loadCompletedOneYearBoard({ supabase, teamId });
+  const seasonNumber = await loadSeasonNumber({ supabase, offerId });
+  const oneYrBoard = await loadCompletedOneYearBoard({ supabase, teamId })
+    ?? await loadPendingOneYearBoard({ supabase, teamId, seasonNumber });
   const reputationEnabled = isReputationReadEnabled(await readReputationStage(supabase));
 
   const baseline = await computeBonusGoalBaseline({
@@ -318,10 +421,10 @@ export async function applyAcceptedBonusGoal({
     planStartSeasonNumber: oneYrBoard?.plan_start_season_number ?? null,
     extraGoal,
     reputationEnabled,
+    goalSeasonNumber: seasonNumber,
     loadGoalContext,
   });
 
-  const seasonNumber = await loadSeasonNumber({ supabase });
   const goal = buildBonusExtraGoal({ extraGoal, baseline, offerId, reputationEnabled, seasonNumber });
 
   const profile = await appendBonusGoalToBoardProfile({ supabase, teamId, goal, offerId, board: oneYrBoard });
@@ -333,5 +436,63 @@ export async function applyAcceptedBonusGoal({
     mandate = await appendBonusGoalToActiveMandate({ supabase, teamId, goal, offerId });
   }
 
+  // #9702 · Blev årsmødet underskrevet, mens målet blev lagt på den ventende
+  // plan, kan underskriften have skrevet planen uden målet. Mandatet har det da
+  // allerede (ovenfor); her kommer det tilbage på planen. Ellers sker intet.
+  if (oneYrBoard?.negotiation_status === "pending") {
+    await appendBonusGoalToBoardProfile({ supabase, teamId, goal, offerId });
+  }
+
   return { goal, profile, mandate };
+}
+
+/**
+ * #9702 · De accepterede bonusmål på holdets 1-årsplan, som gælder `seasonNumber`.
+ * Årsmødets underskrift lægger dem på mandatet, så et mål, der tæller i
+ * bestyrelsens dom, også står på listen. Mål uden sæson-stempel (før #8118)
+ * tæller stadig i dommen og er derfor med; et mål for en anden sæson er ikke.
+ */
+export async function loadPlanBonusGoals({ supabase, teamId, seasonNumber = null } = {}) {
+  ensureSupabase(supabase);
+  const { data, error } = await supabase
+    .from("board_profiles")
+    .select("id, current_goals")
+    .eq("team_id", teamId)
+    .eq("plan_type", "1yr")
+    .maybeSingle();
+  if (error) throw new Error(`board_profiles bonus goal lookup failed: ${error.message}`);
+  return bonusGoalsForSeason(data?.current_goals, seasonNumber);
+}
+
+function bonusGoalsForSeason(rawGoals, seasonNumber) {
+  const goals = typeof rawGoals === "string" && rawGoals.trim() ? JSON.parse(rawGoals) : rawGoals;
+  if (!Array.isArray(goals)) return [];
+  return goals.filter((goal) => goal?.source === "bonus_offer"
+    && (goal.season_number == null || seasonNumber == null || Number(goal.season_number) === Number(seasonNumber)));
+}
+
+/**
+ * #9702 · Sidste skridt i årsmødets underskrift: planen (det, der dømmes) og
+ * mandatet (det, spilleren ser) skal bære de samme bonusmål, også når et tilbud
+ * blev accepteret, mens underskriften kørte. Begge skrivninger er idempotente på
+ * tilbuddets id, så intet sker, når de allerede er ens.
+ */
+export async function alignSignedBonusGoals({ supabase, teamId, mandateId, seasonNumber } = {}) {
+  ensureSupabase(supabase);
+  const planGoals = await loadPlanBonusGoals({ supabase, teamId, seasonNumber });
+  const { data: mandate, error } = await supabase
+    .from("board_mandates")
+    .select("id, goals")
+    .eq("id", mandateId)
+    .maybeSingle();
+  if (error) throw new Error(`board_mandates bonus goal lookup failed: ${error.message}`);
+  const mandateGoals = bonusGoalsForSeason(mandate?.goals, seasonNumber);
+
+  const missingFrom = (list) => (goal) => !hasBonusGoalForOffer(list, { offerId: goal.bonus_offer_id, extraGoal: goal });
+  for (const goal of planGoals.filter(missingFrom(mandateGoals))) {
+    await appendBonusGoalToActiveMandate({ supabase, teamId, goal, offerId: goal.bonus_offer_id });
+  }
+  for (const goal of mandateGoals.filter(missingFrom(planGoals))) {
+    await appendBonusGoalToBoardProfile({ supabase, teamId, goal, offerId: goal.bonus_offer_id });
+  }
 }

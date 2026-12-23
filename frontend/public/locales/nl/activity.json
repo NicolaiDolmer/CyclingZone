@@ -8,6 +8,7 @@
   "refreshing": "Vernieuwen...",
   "refreshTitle": "Gegevens vernieuwen",
   "countdown": {
+    "paused": "Pauze",
     "ended": "Afgelopen"
   },
   "tabs": {

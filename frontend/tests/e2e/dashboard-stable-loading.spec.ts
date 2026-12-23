@@ -479,8 +479,9 @@ test('#8022 a dependent-row timeout on realtime refresh retains a known ongoing 
   await expect.poll(() => typeof refresh).toBe('function');
   refresh!();
   await expect.poll(() => dependentReads).toBe(2);
-  // Exhaust the SDK's three retries, then observe its error/data:null result.
-  await expect.poll(() => dependentReads).toBe(5);
+  // Exhaust the SDK's three retries (1 + 2 + 4 s, more than the local 5 s default),
+  // then observe its error/data:null result.
+  await expect.poll(() => dependentReads, { timeout: 10_000 }).toBe(5);
   await page.waitForTimeout(100);
   await expect(known).toBeVisible();
 });
@@ -710,8 +711,8 @@ test('#8022 failed finished-stage details keep the reserved status line empty', 
   const stage = page.locator('a[href="/races/race-live-1?stage=4"]');
   await expect(stage).toBeVisible();
   await expect.poll(() => failed).toBe(true);
-  // Enrichment has settled when the pending skeleton disappears.
-  await expect(stage.locator('.cz-skeleton-static')).toHaveCount(0);
+  // Enrichment has settled when the pending skeleton disappears, after the SDK's 7 s of 503 retries.
+  await expect(stage.locator('.cz-skeleton-static')).toHaveCount(0, { timeout: 10_000 });
   await expect.poll(() => stage.evaluate(el => {
     const line = Array.from(el.querySelectorAll('div')).find(node => node.classList.contains('min-h-[18px]'))!;
     return { text: line.textContent?.trim(), minHeight: getComputedStyle(line).minHeight };

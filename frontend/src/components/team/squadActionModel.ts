@@ -6,6 +6,7 @@
 // Et punkt uden noget at sige findes ikke i listen; er listen tom, er linjen væk.
 import { isContractAwaitingRelease } from "../../../../backend/lib/contractOfferEligibility.js";
 import { contractExpiringBadgeKey } from "../../lib/riderAge.js";
+import { CLUB_RIDER_CAP } from "../../lib/squadCaps.ts";
 
 /** De punkter, der filtrerer tabellen. */
 export type SquadFilterKey = "contracts" | "listed";
@@ -28,10 +29,16 @@ export interface SquadActionContext {
   /** Egne ryttere med en åben annonce: { [riderId]: annonce }. */
   listings: Record<string, unknown>;
   /**
-   * Aktive auktioner, holdet fører, der kan tage en seniorplads (leadingSeniorSeats).
-   * null = ukendt (opslaget fejlede): så nævnes ledige pladser ikke.
+   * Aktive auktioner, holdet fører (leadingSeatsOf).
+   * null = ukendt (opslaget fejlede): så nævnes ledige pladser kun, når klubben er fuld uden dem.
    */
-  leadingSeats?: number | null;
+  leadingSeats?: LeadingSeats | null;
+}
+
+/** Pladser, som førende bud reserverer: i seniortruppen og i hele klubben. */
+export interface LeadingSeats {
+  senior: number;
+  club: number;
 }
 
 /** Auktion som holdet fører: kolonnerne fra auctions, som Mit hold henter. */
@@ -49,6 +56,11 @@ export interface LeadingAuction {
  */
 export function leadingSeniorSeats(auctions: LeadingAuction[]): number {
   return auctions.filter((a) => a.reservation_squad == null || a.reservation_squad === "senior").length;
+}
+
+/** Klubloftet tæller alle førende auktioner, uanset trup (getAuctionBidRoomBlock). */
+export function leadingSeatsOf(auctions: LeadingAuction[]): LeadingSeats {
+  return { senior: leadingSeniorSeats(auctions), club: auctions.length };
 }
 
 export interface SquadAction {
@@ -78,6 +90,26 @@ export function freeSeniorSeats(riders: SquadActionRider[], squadCap: number, le
   return Math.max(0, squadCap - base - leadingSeats);
 }
 
+/** #9366: klubbens ryttere som på serveren (club_count): alle trupper plus ryttere på vej ind. */
+export function clubRiderCount(riders: SquadActionRider[]): number {
+  return new Set(riders.map((r) => r.id)).size;
+}
+
+/** #9366: pladser under klubloftet, når et nyt bud tjekkes. Er der 0, afviser serveren med klubloftet. */
+export function freeClubSeats(riders: SquadActionRider[], leadingSeats: number): number {
+  return Math.max(0, CLUB_RIDER_CAP - clubRiderCount(riders) - leadingSeats);
+}
+
+/**
+ * Ledige pladser (ejer 22/12, #9366): det laveste af pladser i truppen og i klubben.
+ * null = punktet vises ikke: truppen er fuld, eller antallet er ukendt. Er klubben fuld, er svaret 0.
+ */
+export function freePlaces(riders: SquadActionRider[], squadCap: number, leading: LeadingSeats | null | undefined): number | null {
+  if (freeClubSeats(riders, leading?.club ?? 0) === 0) return 0;
+  if (leading == null) return null;
+  return Math.min(freeSeniorSeats(riders, squadCap, leading.senior), freeClubSeats(riders, leading.club)) || null;
+}
+
 /** Kontrakten udløber efter denne sæson: mærket "Udløber", men ikke den, der allerede er udløbet. */
 export function expiresAfterSeason(rider: SquadActionRider, seasonNumber: number | null): boolean {
   return countsTowardCap(rider)
@@ -99,12 +131,13 @@ export function matchesSquadAction(key: SquadFilterKey, rider: SquadActionRider,
 export function squadActions(riders: SquadActionRider[], ctx: SquadActionContext): SquadAction[] {
   // En helt tom trup har sin egen tomme tilstand med knapper til markedet.
   if (riders.length === 0) return [];
-  const all: SquadAction[] = [
-    { key: "places", count: ctx.leadingSeats == null ? 0 : freeSeniorSeats(riders, ctx.squadCap, ctx.leadingSeats) },
+  const places = freePlaces(riders, ctx.squadCap, ctx.leadingSeats);
+  const filters: SquadAction[] = [
     { key: "contracts", count: riders.filter((r) => expiresAfterSeason(r, ctx.seasonNumber)).length },
     { key: "listed", count: riders.filter((r) => isOnTransferList(r, ctx.listings)).length },
   ];
-  return all.filter((action) => action.count > 0);
+  const shown = filters.filter((action) => action.count > 0);
+  return places === null ? shown : [{ key: "places", count: places }, ...shown];
 }
 
 /** Det aktive filter, eller null når dets punkt er forsvundet (fx annoncen er trukket). */
