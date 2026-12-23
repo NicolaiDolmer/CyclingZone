@@ -4,7 +4,7 @@
 // dagens løb og holdets egne ryttere samtidig. Udtagelse, etapeprofil og næste løb
 // hentes bagefter og kun, når de vises. Placeringer hentes ikke: siden viser ingen
 // vindere, løbssiden gør.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
 import { copenhagenDayKey, copenhagenDayRange } from "../lib/raceCentre.js";
@@ -59,18 +59,18 @@ async function readOwnRows(teamId: string, stages: readonly SlotRow[], nowMs: nu
     if (!begun.length) return { riders, abandons: [] };
     const begunRaces = [...new Set(begun.map((r) => r.race_id))];
     const begunRiders = [...new Set(begun.map((r) => r.rider_id))];
-    const earlier = begunRaces.filter((id) => startedEarlier.has(id));
-    // Hændelserne læses EFTER skaderne ovenfor: motoren skriver styrtet før skaden, så et
-    // styrt på dagens etape kan aldrig ligne en rytter, der ikke startede.
+    // Hændelser og resultater læses EFTER skaderne ovenfor: begge skrives før den skade, et styrt
+    // eller træningen bagefter giver, så en rytter, der startede, kan aldrig ligne en, der ikke gjorde.
     const [incidentRes, firstStageRes] = await Promise.all([
       // pagination-safe: kun holdets egne ryttere i de løb, de er i gang med.
       supabase.from("race_incidents").select("race_id, rider_id, stage_number, kind, outcome").in("race_id", begunRaces).in("rider_id", begunRiders).abortSignal(signal),
-      // pagination-safe: højst én række pr. egen rytter pr. løb. Placeringen hentes ikke.
-      earlier.length ? supabase.from("race_results").select("race_id, rider_id").eq("result_type", "stage").eq("stage_number", 1)
-        .in("race_id", earlier).in("rider_id", begunRiders).abortSignal(signal) : { data: [], error: null },
+      // pagination-safe: højst én række pr. egen rytter pr. løb: et etapeløbs 1. etape står som
+      // "stage", et endagsløb kun som "gc" (#5601). Placeringen hentes ikke.
+      supabase.from("race_results").select("race_id, rider_id").in("result_type", ["stage", "gc"]).eq("stage_number", 1)
+        .in("race_id", begunRaces).in("rider_id", begunRiders).abortSignal(signal),
     ]);
     const incidents = rowsOf<IncidentRow>(incidentRes);
-    const absent = nonStarters(begun, incidents, rowsOf<{ race_id: string; rider_id: string | null }>(firstStageRes), startedToday, startedEarlier, copenhagenDayKey(nowMs) ?? "");
+    const absent = nonStarters(begun, incidents, rowsOf<{ race_id: string; rider_id: string | null }>(firstStageRes), startedToday, copenhagenDayKey(nowMs) ?? "");
     return { riders, abandons: [...incidents.filter((i) => i.outcome === "abandon"), ...absent] };
   };
   const [own, withdrawals] = await Promise.all([
@@ -175,11 +175,17 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
     return { status: failed ? "error" : "loading" };
   }, [schedule.data, divisions.data, races.data, ownRows, squads, teamRow, failed]);
 
+  // Ved midnat hentes en ny dag. Den gamle bliver stående, til den nye er klar, så siden ikke
+  // tømmes, og en åben vælger ikke lukkes. Kun for den samme konto.
+  const [kept, setKept] = useState<{ viewerId: string | null; day: DayState } | null>(null);
+  if (day.status === "ready" && (kept?.day !== day || kept.viewerId !== scope.viewerId)) setKept({ viewerId: scope.viewerId, day });
+  const shown = day.status === "loading" && signedIn && kept?.viewerId === scope.viewerId ? kept.day : day;
+
   const reload = () => {
     if (teamError) void runtime.resync(scope);
     for (const query of [schedule, divisions, races, own, trainOnly]) if (query.isError) void query.refetch();
   };
-  return { day, reload };
+  return { day: shown, reload };
 }
 
 export type NextRaceState = { status: "loading" | "error" | "none" } | { status: "ready"; slot: CentreSlot };
