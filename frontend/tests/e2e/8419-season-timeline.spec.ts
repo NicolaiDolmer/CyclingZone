@@ -23,18 +23,40 @@ test.beforeEach(async ({ page }) => {
   await stabilizePage(page);
 });
 
-test("tidslinjen viser alle holdets løb i fuld længde og scroller kun i sin egen ramme", async ({ page }) => {
+const uncut = (page: Page) => page.getByTestId("season-timeline").getByRole("button").evaluateAll((els) => els.flatMap((el) => {
+  const box = el.getBoundingClientRect();
+  return [...el.children].filter((line) => {
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    const text = range.getBoundingClientRect();
+    return text.left < box.left || text.right > box.right || text.top < box.top || text.bottom > box.bottom;
+  }).map((line) => line.textContent);
+}));
+
+test("tidslinjen viser hvert løb med hele navnet og ruller kun i sin egen ramme", async ({ page }) => {
   await open(page);
   const line = page.getByTestId("season-timeline");
   await expect(line.getByRole("button")).toHaveCount(PLANNING_SEASON_SEED.races.length);
-  const cut = await line.getByRole("button").evaluateAll((els) => els
-    .map((el) => el.firstElementChild as HTMLElement)
-    .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
-    .map((el) => el.textContent));
-  expect(cut).toEqual([]);
+  expect(await uncut(page)).toEqual([]);
   for (const box of await line.getByRole("button").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await expect(line.getByText("I dag", { exact: true })).toBeInViewport();
+});
+
+test("på computer fylder linjen rammen uden at rulle, og etaperne står under navnet", async ({ page, isMobile }) => {
+  test.skip(isMobile, "på telefon ruller linjen med vilje");
+  for (const width of [1240, 1536]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    const line = page.getByTestId("season-timeline");
+    await expect(line.getByRole("button").first()).toBeVisible();
+    const frame = line.locator(".overflow-x-auto");
+    await expect.poll(() => frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await uncut(page)).toEqual([]);
+    const stageRace = line.getByRole("button", { name: /, \d+ etaper$/ }).first();
+    await expect(stageRace.locator("span")).toHaveCount(2);
+    await expect(stageRace.locator("span").last()).toHaveText(/^\d+ etaper$/);
+  }
 });
 
 test("tidslinjen bliver stående i alle fire visninger, og et løb åbner i Uge", async ({ page }) => {
