@@ -78,6 +78,17 @@ export async function withdrawYouthSeat(supabase: Supabase, { teamId, squad, now
   return call<SeatAnswer>(supabase, "withdraw_youth_seat", { p_team_id: teamId, p_squad: squad, p_now: now.toISOString() });
 }
 
+/** Står holdet i køen? Et nyt hold kan komme i den uden selv at have trykket. */
+export async function hasWaitingSeat(supabase: Supabase, { teamId, squad }: { teamId: string; squad: YouthSquad }): Promise<boolean> {
+  return (await one<{ id: string }>(supabase.from("youth_seat_requests").select("id")
+    .eq("team_id", teamId).eq("squad", squad).eq("status", "waiting").maybeSingle(), "youth_seat_requests")) != null;
+}
+
+/** Hold, databasen altid afviser (samme regel som request_youth_seat). De skal ikke se en knap. */
+const TEAM_STATE = "is_ai, is_bank, is_frozen, is_test_account, parked_at, retired_at";
+const isActiveTeam = (t: Record<string, unknown>) => t.is_ai !== true && t.is_bank !== true && t.is_frozen !== true
+  && t.is_test_account !== true && t.parked_at == null && t.retired_at == null;
+
 /**
  * Køen: prøv hver ventende tilmelding igen, ældste først. Én transaktion pr. tilmelding, så en fejl
  * på ét hold hverken stopper eller ruller de andre tilbage. Kørt to gange giver det samme. Uret læses
@@ -174,7 +185,7 @@ async function loadNextRaces(supabase: Supabase, { groupId, squad, seasonId, aft
 export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, rules = RULES }: SeatCall) {
   const column = youthSeatColumn(squad);
   const [team, seasons, trainOnly] = await Promise.all([
-    one<Record<string, number | null>>(supabase.from("teams").select(`id, ${column}`).eq("id", teamId).maybeSingle(), "teams"),
+    one<Record<string, unknown>>(supabase.from("teams").select(`id, ${column}, ${TEAM_STATE}`).eq("id", teamId).maybeSingle(), "teams"),
     loadSeasons(supabase),
     isTeamSquadTrainOnly(supabase, { teamId, squad }),
   ]);
@@ -192,7 +203,7 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
       .eq("team_id", teamId).eq("squad", squad).eq("season_id", season.id)),
     readAll(() => supabase.from("youth_season_standings").select("id, races").eq("team_id", teamId).eq("squad", squad).eq("season_id", season.id)),
   ]);
-  const seat = team[column] ?? null;
+  const seat = (team[column] ?? null) as number | null;
   const open = seat == null ? requests.find((r) => r.status === "waiting") : undefined;
   const mine = { ...base, ...riders, joinedThisSeason: requests.some((r) => r.status === "accepted"), hasRaced: standings.some((s) => Number(s.races) > 0) };
   const inGroup = async (groupId: number, after = now) => {
@@ -202,6 +213,7 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
     return { group, nextRaces };
   };
   if (seat != null) return { ...mine, status: "seated" as const, ...await inGroup(seat) };
+  if (!isActiveTeam(team)) return { ...mine, status: "closed" as const };
   if (open) {
     const wait = await call<typeof base.wait>(supabase, "youth_seat_wait", { p_request_id: open.id, p_now: now.toISOString() });
     // Løb, der begynder, mens holdet venter, når det ikke.
@@ -214,6 +226,9 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
   const pick = await call<{ groupId: number; openNow: boolean } | null>(supabase, "pick_youth_group", {
     p_squad: squad, p_now: now.toISOString(), p_group_size: rules.groupSize,
   });
-  if (!pick) return { ...mine, status: "full" as const };
+  if (!pick) {
+    const race = await one<{ id: string }>(supabase.from("races").select("id").eq("season_id", season.id).eq("squad", squad).limit(1).maybeSingle(), "races");
+    return { ...mine, status: race ? "full" as const : "closed" as const };
+  }
   return { ...mine, status: "ready" as const, startsNow: pick.openNow, ...await inGroup(pick.groupId) };
 }

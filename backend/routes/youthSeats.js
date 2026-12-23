@@ -5,28 +5,30 @@
 //   DELETE /:squad            → { outcome, seat }   fortryd, så længe holdet venter
 //
 // Reglerne bor i lib/youthSeats.ts og databasen. outcome.status siger, hvad der skete; seat er den
-// nye tilstand (null, hvis den ikke kunne læses, efter at ændringen var gemt).
+// nye tilstand (null, hvis den ikke kunne læses, efter at ændringen var gemt, eller siden ikke længere er åben).
 import express from "express";
 import { isOptOutSquad } from "../lib/youthRaceOptOut.ts";
 import { isYouthJoinOpen } from "../lib/youthJoinFlag.ts";
-import { loadYouthSeat, requestYouthSeat, withdrawYouthSeat } from "../lib/youthSeats.ts";
+import { hasWaitingSeat, loadYouthSeat, requestYouthSeat, withdrawYouthSeat } from "../lib/youthSeats.ts";
 
 const PASS = (_req, _res, next) => next();
-const SEATS = { load: loadYouthSeat, request: requestYouthSeat, withdraw: withdrawYouthSeat };
+const SEATS = { isWaiting: hasWaitingSeat, load: loadYouthSeat, request: requestYouthSeat, withdraw: withdrawYouthSeat };
 
 export function createYouthSeatsRouter({
   supabase, requireAuth, isViewerBetaTester = async () => false, writeLimiter = PASS, readLimiter = PASS,
   captureExceptionFn = () => {}, clock = () => new Date(), isOpen = isYouthJoinOpen, seats = SEATS,
 }) {
   const router = express.Router();
-  const open = async (req) => isOpen(supabase, { isBetaTester: await isViewerBetaTester(req) });
+  // Kun for testere: nye hold og comebacks kommer alligevel i køen, så den, der venter, kan se og fortryde det.
+  const open = async (req, squad) => await isOpen(supabase, { isBetaTester: await isViewerBetaTester(req) })
+    || (await isOpen(supabase, { engineWrite: true }) && await seats.isWaiting(supabase, { teamId: req.team.id, squad }));
 
   router.get("/", requireAuth, readLimiter, async (req, res) => {
     if (!req.team) return res.status(400).json({ error: "No team found" });
     const { squad } = req.query;
     if (!isOptOutSquad(squad)) return res.status(400).json({ error: "invalid_squad" });
     try {
-      if (!(await open(req))) return res.json({ available: false });
+      if (!(await open(req, squad))) return res.json({ available: false });
       res.json({ available: true, ...await seats.load(supabase, { teamId: req.team.id, squad, now: clock() }) });
     } catch (err) {
       captureExceptionFn(err);
@@ -41,13 +43,14 @@ export function createYouthSeatsRouter({
     const args = { teamId: req.team.id, squad, now: clock() };
     let outcome;
     try {
-      if (!(await open(req))) return res.status(409).json({ error: "youth_join_closed" });
+      if (!(await open(req, squad))) return res.status(409).json({ error: "youth_join_closed" });
       outcome = await seats[action](supabase, args);
     } catch (err) {
       captureExceptionFn(err);
       return res.status(500).json({ error: "youth_seat_save_failed" });
     }
-    const seat = await seats.load(supabase, args).catch((err) => { captureExceptionFn(err); return null; });
+    const seat = await open(req, squad).then((ok) => (ok ? seats.load(supabase, args) : null))
+      .catch((err) => { captureExceptionFn(err); return null; });
     res.json({ outcome, seat });
   };
   router.post("/:squad", requireAuth, writeLimiter, change("request"));
