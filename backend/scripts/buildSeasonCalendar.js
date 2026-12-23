@@ -610,6 +610,7 @@ export async function runSquadCalendar({
   supabase, squad, seasonId, seasonNumber, seasonRow, writeGate, replacement, existingRaces,
   apply, replaceExisting, snapshotDir, firstDay, window, plan, materializeArgs,
   materialize = materializeTierCalendars, log = (m) => console.log(m), logError = (m) => console.error(m),
+  now = /** @type {Date | undefined} */ (undefined),
 }) {
   for (const line of formatSquadPlanReport({ plan, squad })) log(line);
   const blocking = [];
@@ -660,7 +661,7 @@ export async function runSquadCalendar({
 
   const applied = await materialize({ supabase, seasonId, dryRun: false, log, squad, ...materializeArgs });
   log(`\n  ${applied.racesInserted} ${squad}-løb · ${applied.stageProfiles} etape-profiler · ${applied.stageSchedules} etape-tider indsat.`);
-  const v = await postVerify({ supabase, seasonId, squad, planTiers: plan?.planTiers ?? [] });
+  const v = await postVerify({ supabase, seasonId, squad, now, planTiers: plan?.planTiers ?? [] });
   log(`  POST-VERIFY: ${squad}-løb=${v.raceCount} · profiler=${v.profileCount} · etape-tider=${v.scheduleCount} · i fortiden=${v.pastStages}`);
   for (const line of formatShortfalls(v.shortfalls)) logError(line);
   process.exitCode = v.pastStages > 0 || v.raceCount === 0 || v.shortfalls.length ? 1 : 0;

@@ -10,7 +10,8 @@ const { postVerify, runSquadCalendar } = await import("../scripts/buildSeasonCal
 type Row = Record<string, unknown>;
 const GROUPS = [901, 902];
 const RACES = [{ name: "Endagsløb", stages: 1 }, { name: "Etapeløb", stages: 4 }];
-const LATER = "2099-01-01T12:00:00Z";
+const NOW = new Date("2026-12-23T12:00:00Z");
+const LATER = "2026-12-28T12:00:00Z";
 const planTiers = [{
   tier: 1, raceCount: 2, calendarViolations: [], weeklyRaceStarts: [1, 1], racesPerWeek: { min: 1, max: 2 }, racingDates: 5, realDays: 28,
   raceDayAxisLength: 140, trainingGameDayCount: 126,
@@ -40,7 +41,7 @@ async function apply(spoil: (state: Record<string, Row[]>) => void) {
   try {
     await runSquadCalendar({
       supabase, squad: "junior", seasonId: "s7", seasonNumber: 7, seasonRow: { status: "upcoming" }, writeGate: { allowed: true, code: "upcoming" },
-      replacement: { mode: "fresh" }, existingRaces: [], apply: true, replaceExisting: false, snapshotDir: null, firstDay: "2026-12-28",
+      replacement: { mode: "fresh" }, existingRaces: [], apply: true, replaceExisting: false, snapshotDir: null, firstDay: "2026-12-28", now: NOW,
       window: { derived: false }, plan, materializeArgs: {}, log: () => {}, logError: (line: string) => { errors.push(line); },
       materialize: async () => {
         for (const [table, rows] of Object.entries(writtenRows("junior", spoil))) await supabase.from(table).insert(rows);
@@ -82,10 +83,13 @@ for (const [what, spoil, expected] of [
 
 test("seniorens skrivning dømmes af samme kontrol", async () => {
   const supabase = writableCalendarSupabase(writtenRows("senior", drop("race_stage_profiles", 0)));
-  const result = await postVerify({ supabase, seasonId: "s7", planTiers });
+  const result = await postVerify({ supabase, seasonId: "s7", now: NOW, planTiers });
   assert.deepEqual(result.shortfalls, ["gruppe 901, Endagsløb: profil mangler på etape 1"]);
   assert.equal(result.profileCount, 9);
   assert.equal(result.pastStages, 0);
+  // Etaper, der allerede er kørt, tælles efter det ur, der sendes med, ikke maskinens.
+  const later = await postVerify({ supabase, seasonId: "s7", now: new Date(LATER), planTiers });
+  assert.equal(later.pastStages, 10);
 });
 
 test("lange lister forkortes, men antallet står der", () => {
