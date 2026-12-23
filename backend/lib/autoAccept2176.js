@@ -28,6 +28,7 @@ import { readTransferPriceBandConfig, getPriceBandViolation } from "./transferPr
 import { buildAtRiskErrorParams, fetchAtRiskRiders } from "./squadRiskGuard.js";
 import { assertSigningAllowed } from "./boardConsequences.js";
 import { fetchSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
+import { seasonChangeLimit, seasonChangeLimitBody } from "./auctionSeasonChange8875.ts";
 import { notifyNewAuction, notifyWatchlistRiderAuction } from "./discordNotifier.js";
 import { applySeniorSquadFilter } from "./squads.js";
 import { captureException } from "./sentry.js";
@@ -574,15 +575,12 @@ export function makeStartAutoAcceptHandler({
       return res.status(changed.status).json(changed.body);
     }
     const boundaryIssue = getAuctionSeasonBoundaryIssue(calculatedEnd, boundary);
-    if (boundaryIssue) {
+    const limit = boundaryIssue && await seasonChangeLimit(supabase, listing.rider_id); // #8875
+    if (limit) {
       const boundaryText = new Intl.DateTimeFormat("en-GB", {
         timeZone: "Europe/Copenhagen", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
       }).format(new Date(boundaryIssue.boundary)).replace(",", "");
-      return res.status(400).json({
-        error: `Auctions can't end after the season change (${boundaryText})`,
-        errorCode: "auction_end_crosses_season_transition",
-        errorParams: { boundaryAt: boundaryText },
-      });
+      return res.status(400).json(seasonChangeLimitBody(limit, boundaryText));
     }
     const atRisk = await atRiskRiders(supabase, listing.seller_team_id, seasonNumber, {
       excludeRiderIds: [listing.rider_id],
@@ -682,11 +680,11 @@ async function announceAutoAcceptAuction({ supabase, logActivity, result, calcul
 
 /**
  * Registrerer de to ruter. Kaldes een gang fra api.js (minimal kobling).
- * deps: { supabase, requireAuth, marketWriteLimiter, assertMarketOpen,
+ * deps: { supabase, requireAuth, marketWriteLimiter, auctionsOpen (#8875), assertMarketOpen,
  *         assertAccountMayTrade, getAuctionConfig, getActiveSeasonNumber, logActivity, notifyBuilt }
  */
 export function registerAutoAcceptRoutes(router, deps) {
-  const { supabase, requireAuth, marketWriteLimiter, assertMarketOpen, assertAccountMayTrade } = deps;
+  const { supabase, requireAuth, marketWriteLimiter, auctionsOpen, assertMarketOpen, assertAccountMayTrade } = deps;
   router.get("/market/auto-accept-config", autoAcceptRouteGate(supabase), requireAuth, async (req, res) => {
     if (!(await isAutoAcceptEnabled(supabase, { teamId: req.team?.id, userId: req.user?.id }))) return res.status(404).json(DISABLED);
     if (!(await isMarketTransportEnabled2176(supabase))) return res.status(404).json(DISABLED);
@@ -699,7 +697,7 @@ export function registerAutoAcceptRoutes(router, deps) {
   });
   const start = makeStartAutoAcceptHandler(deps);
   const setPrice = makeSetAutoAcceptPriceHandler(deps);
-  router.post("/transfers/:id/auto-accept", autoAcceptRouteGate(supabase), requireAuth, marketWriteLimiter, async (req, res) => {
+  router.post("/transfers/:id/auto-accept", autoAcceptRouteGate(supabase), requireAuth, marketWriteLimiter, auctionsOpen, async (req, res) => {
     if (!(await assertMarketOpen(req, res, "auction"))) return;
     if (!assertAccountMayTrade(req, res)) return;
     return start(req, res);

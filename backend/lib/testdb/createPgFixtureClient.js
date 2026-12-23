@@ -74,6 +74,10 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       lte(key, value) { return filter(key, " <= ", value); },
       is(key, value) { assert.equal(value, null); where.push("t." + identifier(key) + " IS NULL"); return this; },
       not(key, op, value) {
+        if (op === "in") { // PostgREST's "(a,b)"
+          where.push("t." + identifier(key) + " <> ALL(" + param(value.slice(1, -1).split(",")) + ")");
+          return this;
+        }
         assert.equal(op, "is");
         assert.equal(value, null);
         where.push("t." + identifier(key) + " IS NOT NULL");

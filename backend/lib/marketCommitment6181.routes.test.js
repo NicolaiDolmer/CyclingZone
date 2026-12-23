@@ -12,6 +12,7 @@ import { getSquadRiskViolation, MIN_RIDERS_FOR_RACE, SELLER_SQUAD_FLOOR, sellerF
 import { computeReleaseBuyoutFee } from './contractSeed.js';
 import { getParkedRiderReleaseIssue } from './parkedRiderGuard6181.js';
 import { auctionNoFallCode, FROZEN_START_CODE } from './auctionNoFall9390.ts'; // #9390
+import { isRiderLeftTeamError } from "./auctionSeasonChange8875.ts";
 import { releaseDeferContext8153, getPendingReleaseTradeIssue, getPendingReleaseForRider, pendingReleaseTradeIssue, isPendingReleaseGuardError, countPendingReleasesForTeam, orderPendingRelease } from './riderReleaseDefer8153.js'; // #8153: aegte vagter, kontakten er slukket i fixturen
 import { releaseFeeAvailableResponse6181 } from './releaseFeeGate6181.js';
 import { isLateBidTriggerError } from './auctionEngine.js';
@@ -145,7 +146,7 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
     ...rules,...market,...autoAccept,...betaMarket,...moneyAmount,Date:FixedDate,console,isLateBidTriggerError,buildKeyedNotification,
     FINANCE_ACTOR_TYPE,FINANCE_REASON,FINANCE_RELATED_ENTITY,MIN_RIDERS_FOR_RACE,SELLER_SQUAD_FLOOR,sellerFloorRiskIds,
     countSellerAuctionOutgoing:async()=>{autoOutgoingReads.push(1);return autoFlag==='on' ? outgoing : 0;},
-    supabase:client, requireAuth(){},bidLimiter(){},marketWriteLimiter(){},
+    isRiderLeftTeamError,supabase:client, requireAuth(){},bidLimiter(){},marketWriteLimiter(){},auctionsOpen8875(){},
     assertMarketOpen:async()=>true,assertTeamNotTransferFrozen:()=>true, assertAccountMayTrade: () => true,
     isAuctionExpired:end=>Date.parse(end)<=NOW,
     fetchTeamCommitment:async()=>({leadingAuctions:[],allMyProxies:[]}),
@@ -491,6 +492,13 @@ for (const flag of ['off','on','beta']) {
     assert.equal(f.bids.length,0);
   });
 }
+
+test('#8875: blev rytteren fri, mens auktionen blev oprettet, faar manageren samme svar som for en solgt rytter',async()=>{
+  const f=fixture({startError:{code:'P0001',message:`rider_left_team_8875: rider ${RIDER} was released`}});
+  f.rider.team_id=TEAM;
+  const out=await route('post','/auctions',f)({rider_id:RIDER,starting_price:100});
+  assert.deepEqual([out.status,out.body.errorCode,f.bids.length],[409,'rider_state_changed',0]);
+});
 
 test('#9258: managerens egen frigivelse af en rytter, der allerede venter, afvises uden gebyr, ogsaa med slukket kontakt',async()=>{
   const f=fixture({pendingRelease:PENDING_RELEASE});f.rider.team_id=TEAM;

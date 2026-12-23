@@ -192,7 +192,8 @@
   "tour": {
     "balance": {
       "title": "Din balance og pengestrømme",
-      "body": "Balance ændrer sig ved sponsor (ind, ved sæsonstart), løn (ud, ved næste sæsonstart efter sponsor), transfers og præmier (løbende). Røde tal = negativ balance, og nødlån-mekanismen kicker ind ved næste sæsonstart hvis sponsor og balance ikke dækker løn og renter."
+      "body": "Balance ændrer sig ved sponsor (ind, ved sæsonstart), løn (ud, ved næste sæsonstart efter sponsor), transfers og præmier (løbende). Røde tal = negativ balance, og nødlån-mekanismen kicker ind ved næste sæsonstart hvis sponsor og balance ikke dækker løn og renter.",
+      "bodyCrossSeason": "Balance ændrer sig ved sponsor (ind, ved sæsonstart), løn (ud, ved næste sæsonstart efter sponsor), transfers og præmier (løbende). Røde tal = negativ balance. Kan sponsorpengene og din saldo ikke dække lønnen, går saldoen under nul, og du kan ikke købe ryttere, før den er over nul igen."
     },
     "debtCeiling": {
       "title": "Gældsloft per division",
