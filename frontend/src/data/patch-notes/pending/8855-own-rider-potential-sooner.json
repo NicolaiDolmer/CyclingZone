@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "training",
+      "en": {
+        "title": "Know your own riders' potential sooner",
+        "body": "The estimate for your own riders is now Fair after 7 training days and Confident after 14. It used to take 12 and 20. Good coaches and facilities still make it faster. You will see the new numbers from Sunday 27 December."
+      },
+      "da": {
+        "title": "Du kender hurtigere dine egne rytteres potentiale",
+        "body": "Skønnet på dine egne ryttere er nu rimeligt sikkert efter 7 træningsdage og sikkert efter 14. Før tog det 12 og 20. Gode trænere og faciliteter gør det stadig hurtigere. Du ser de nye tal fra søndag 27. december."
+      },
+      "refs": [8855]
+    }
+  ]
+}
