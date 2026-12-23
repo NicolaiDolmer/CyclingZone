@@ -67,7 +67,7 @@ export function pendingMigrations(files, applied) {
 /** inner/clock.mjs answers this when the clock follows but a timeout does not. */
 const CLOCK_FOLLOWS = 3;
 
-const TIMED = /^(T\d\d|J0[4-9])$/;
+const TIMED = /^(T\d\d|J0[4-9]|J1[45])$/;
 /**
  * What one step may show: each known number once, and seconds only where time is the answer.
  * The tested code chooses the counts, so this keeps the log from carrying anything else.
@@ -78,7 +78,7 @@ export function readResults(lines) {
   for (const line of lines) {
     let result = null;
     try { result = JSON.parse(line); } catch { /* counted below */ }
-    if (!isValidResult(result) || shown.has(result.check) || !/^[ACDEFGHIJKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
+    if (!isValidResult(result) || shown.has(result.check) || !/^[ABCDEFGHIJKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
     shown.set(result.check, { check: result.check, verdict: result.verdict, violations: result.violations, seconds: TIMED.test(result.check) ? result.seconds : 0 });
   }
   return { shown: [...shown.values()], rejected };

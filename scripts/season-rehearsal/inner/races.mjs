@@ -1,15 +1,21 @@
-// RT: races the first stage of three races in the new season, one flat, one in the mountains and
-// one time trial, the way the scheduler does (cron.js: runAdminSimulateStage). digest.mjs then
+// RT: races the first stage of four races in the new season, one flat, one in the mountains, one time
+// trial and one one-day race, the way the scheduler does (cron.js: runAdminSimulateStage). digest.mjs then
 // compares the outcome with the switch off and on; here we prove that the switch did something.
 //   --track=on | off   what rider_track_8737 is set to
+import { readFileSync, writeFileSync } from 'node:fs';
 import { argument, notTried, openDatabase, openGame, result, run, S7 } from './lib.mjs';
 
-const KINDS = [['J04', 'J07', ['flat']], ['J05', 'J08', ['mountain', 'high_mountain', 'medium_mountain']], ['J06', 'J09', ['itt', 'itt_hilly']]];
+const CLIMBS = ['mountain', 'high_mountain', 'medium_mountain'];
+// The last is a one-day race: its first stage is also its last, so the race's own ending is run too.
+const KINDS = [['J04', 'J07', ['flat']], ['J05', 'J08', CLIMBS], ['J06', 'J09', ['itt', 'itt_hilly']], ['J14', 'J15', ['flat', 'rolling', 'hilly', 'cobbles', ...CLIMBS], 1]];
 const FIRST = `SELECT r.id FROM races r JOIN race_stage_profiles p ON p.race_id = r.id AND p.stage_number = 1 JOIN race_stage_schedule s ON s.race_id = r.id AND s.stage_number = 1
-  WHERE r.season_id = '${S7}' AND COALESCE(r.squad, 'senior') = 'senior' AND r.status <> 'completed' AND COALESCE(r.stages_completed, 0) = 0 AND p.profile_type = ANY($1)
+  WHERE r.season_id = '${S7}' AND COALESCE(r.squad, 'senior') = 'senior' AND r.status <> 'completed' AND COALESCE(r.stages_completed, 0) = 0 AND p.profile_type = ANY($1) AND ($2::int IS NULL OR r.stages = $2)
     AND EXISTS (SELECT 1 FROM teams t WHERE t.league_division_id = r.league_division_id AND NOT t.is_ai)
   ORDER BY s.scheduled_at, r.id LIMIT 1`;
 const WRITES = 100;
+// The track may make a stage at most 0.1 s slower to save. Between two stages production spends 12-23 s.
+const SLOWER = 0.1 * WRITES;
+const WRITE_TIMES = '/out/races-write-times.json';
 
 await run(async () => {
   const track = argument('track');
@@ -18,12 +24,15 @@ await run(async () => {
   const { runAdminSimulateStage } = await import('/app/backend/lib/adminSimulateRace.js');
   const { makeEnsureSeasonStandings } = await import('/app/backend/lib/seasonStandingsBootstrap.js');
   const { updateStandings } = await import('/app/backend/lib/economyEngine.js');
+  const { riderTrackSamples } = await import('/app/backend/lib/riderTrack8737.ts');
   const ensureSeasonStandings = makeEnsureSeasonStandings(supabase);
 
   const raced = [];
+  const written = {};
   let timeTrial = null;
-  for (const [stageTime, writeTime, kinds] of KINDS) {
-    const [race] = await db.query(FIRST, [kinds]);
+  let broken = 0;
+  for (const [stageTime, writeTime, kinds, stages = null] of KINDS) {
+    const [race] = await db.query(FIRST, [kinds, stages]);
     if (!race) { console.error('no race', kinds); continue; }
     const started = performance.now();
     const answer = await runAdminSimulateStage({ supabase, raceId: race.id, runSource: 'scheduler', expectedStageIndex: 0, ensureSeasonStandings, updateStandings });
@@ -37,12 +46,22 @@ await run(async () => {
     const { data: rows, error } = await supabase.from('race_stage_timelines').select('*').eq('race_id', race.id);
     if (error) throw error;
     if (!rows.length) continue;
+    // The film must be able to use the track: it ends at the finish, and the game's own reader finds riders there.
+    if (track === 'on' && stageTime !== 'J06' && !rows.every(({ rider_track: t }) => t?.version === 1 && t.frames.at(-1).km === t.distance_km
+      && riderTrackSamples(t, { windowKm: 10, stepKm: 0.1 }).at(-1)?.riders.length > 0)) broken += 1;
     if (track === 'off') for (const row of rows) delete row.rider_track;
     const writing = performance.now();
     for (let time = 0; time < WRITES; time += 1) {
       for (const { error: failed } of [await supabase.from('race_stage_timelines').delete().eq('race_id', race.id), await supabase.from('race_stage_timelines').insert(rows)]) if (failed) throw failed;
     }
-    result(writeTime, 0, (performance.now() - writing) / 1000);
+    written[writeTime] = (performance.now() - writing) / 1000;
+    result(writeTime, 0, written[writeTime]);
+  }
+  if (track === 'off') writeFileSync(WRITE_TIMES, JSON.stringify(written));
+  else {
+    const without = JSON.parse(readFileSync(WRITE_TIMES, 'utf8'));
+    result('J16', KINDS.filter(([, writeTime]) => !(written[writeTime] - without[writeTime] <= SLOWER)).length);
+    result('J17', broken);
   }
 
   // Work the game started without waiting for it belongs to the outcome too.

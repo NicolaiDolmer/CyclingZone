@@ -31,6 +31,7 @@ test("new visitor can reject optional consent through the lazy banner", async ({
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Kun nødvendige", exact: true }).click();
   await expect(dialog).toBeHidden();
-  const consent = await page.evaluate(() => JSON.parse(localStorage.getItem("cz_consent_v1")!));
-  expect(consent).toMatchObject({ necessary: true, analytics: false, marketing: false, email_marketing: false });
+  // Valget gemmes under en lås mellem faner (#9624), et øjeblik efter at banneret lukker.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("cz_consent_v1") ?? "null")))
+    .toMatchObject({ necessary: true, analytics: false, marketing: false, email_marketing: false });
 });

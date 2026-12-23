@@ -15,7 +15,7 @@ import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } f
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
-import { countDifferences } from './inner/digest.mjs';
+import { comparable, countDifferences } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
@@ -214,11 +214,15 @@ test('two outcomes are compared row for row: a changed row, a missing row and a 
   assert.equal(countDifferences({ a: 1, b: 1 }, { a: 1, c: 1 }), 1);
   assert.equal(countDifferences({ a: 1 }, { a: 1, b: 1 }), 1);
   assert.equal(countDifferences({ a: 2 }, { a: 1 }), 1);
+  // New riders have random ids in two cutovers, but not in two runs of races from the same opened season.
+  assert.match(comparable('season', 'rider_condition', ['rider_id']), /t\.rider_id IN \(SELECT id FROM rehearsal\.riders_before\)/);
+  assert.match(comparable('training', 'teams', ['id']), /rehearsal\.teams_before/);
+  assert.equal(comparable('races', 'rider_condition', ['rider_id']), 'true');
 });
 
 test('the tested code cannot fill the log: known numbers once per step, small counts, time only as time', () => {
   const line = (check, more = {}) => JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 0, ...more });
-  assert.deepEqual(readResults([line('A01', { seconds: 77 }), line('A01'), line('T01', { seconds: 77 }), line('A02', { violations: 10_000 }), line('B01'), line('N01'), line('A49'), 'x']),
+  assert.deepEqual(readResults([line('A01', { seconds: 77 }), line('A01'), line('T01', { seconds: 77 }), line('A02', { violations: 10_000 }), line('W01'), line('N01'), line('A49'), 'x']),
     { shown: [{ check: 'A01', verdict: 'pass', violations: 0, seconds: 0 }, { check: 'T01', verdict: 'pass', violations: 0, seconds: 77 }], rejected: 6 });
 });
 
@@ -226,11 +230,11 @@ test('every number the case scripts report gets through, and time only where tim
   const inner = path.join(HERE, 'inner');
   const numbers = new Set(readdirSync(inner).filter((name) => name.endsWith('.mjs') && name !== 'p0.mjs')
     .flatMap((name) => [...readFileSync(path.join(inner, name), 'utf8').replace(/\/\/ .*$|\/\*[^]*?\*\//gm, '').matchAll(/['"\s]([A-Z]\d\d)\b(?=['":])/g)].map(([, check]) => check)));
-  for (const check of ['A01', 'H02', 'J01', 'J04', 'J09', 'K22', 'M30', 'T11']) assert.ok(numbers.has(check), check);
+  for (const check of ['A01', 'B15', 'H02', 'J01', 'J04', 'J09', 'J15', 'J17', 'K22', 'M30', 'M35', 'T11', 'T14']) assert.ok(numbers.has(check), check);
   for (const check of numbers) {
     const { shown, rejected } = readResults([JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 7 })]);
     assert.equal(rejected, 0, check);
-    assert.equal(shown[0].seconds, /^T|^J0[4-9]/.test(check) ? 7 : 0, check);
+    assert.equal(shown[0].seconds, /^T|^J0[4-9]|^J1[45]/.test(check) ? 7 : 0, check);
   }
 });
 
@@ -251,7 +255,9 @@ test('two branches that changed the same test file can be rehearsed together, tw
   };
   git('init', '-q', '-b', 'main', source);
   const commit = (files) => {
-    for (const [name, text] of Object.entries(files)) writeFileSync(path.join(source, name), text);
+    for (const [name, text] of Object.entries(files)) {
+      if (text === null) rmSync(path.join(source, name)); else writeFileSync(path.join(source, name), text);
+    }
     git('-C', source, 'add', '.');
     git('-C', source, 'commit', '-qm', 'x');
   };
@@ -261,6 +267,7 @@ test('two branches that changed the same test file can be rehearsed together, tw
     two: { 'a.test.js': 'two', 'two.js': '2' },
     three: { 'a.js': 'three' },
     four: { 'a.js': 'four', 'a.test.js': 'four' },
+    five: { 'a.test.js': null, 'five.js': '5' },
   };
   for (const [name, files] of Object.entries(branches)) {
     git('-C', source, 'checkout', '-q', '-b', name, 'main');
@@ -272,6 +279,12 @@ test('two branches that changed the same test file can be rehearsed together, tw
   const both = merge('one two', 'both');
   assert.equal(both.status, 0, both.stderr);
   assert.deepEqual(['a.test.js', 'one.js', 'two.js'].map((name) => readFileSync(path.join(root, 'both', name), 'utf8')), ['one', '1', '2']);
+  // One of them deleted the test file: what the first in the list has stays, also when that is no file.
+  for (const [refs, target, files] of [['one five', 'kept', ['a.js', 'a.test.js', 'five.js', 'one.js']], ['five one', 'deleted', ['a.js', 'five.js', 'one.js']]]) {
+    const merged = merge(refs, target);
+    assert.equal(merged.status, 0, merged.stderr);
+    assert.deepEqual(readdirSync(path.join(root, target)).filter((name) => name !== '.git').sort(), files);
+  }
   const code = merge('one three four', 'code');
   assert.equal(code.status, 1);
   assert.match(code.stderr, /git merge failed/);

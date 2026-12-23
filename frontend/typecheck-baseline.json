@@ -1097,7 +1097,7 @@
     "TS4104": 1
   },
   "src/hooks/useModalA11y.js": {
-    "TS2339": 3
+    "TS2339": 2
   },
   "src/hooks/useMyTeamId.js": {
     "TS18047": 1,
@@ -2250,7 +2250,7 @@
   "src/pages/SeasonEndPage.jsx": {
     "TS18047": 1,
     "TS2322": 11,
-    "TS2339": 98,
+    "TS2339": 97,
     "TS2345": 11,
     "TS2353": 4
   },
