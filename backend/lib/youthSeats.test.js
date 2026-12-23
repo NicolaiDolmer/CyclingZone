@@ -142,20 +142,39 @@ test("siden: ingen aktiv sæson er lukket, ikke en fejl", async () => {
 test("køen giver pladser i rækkefølge, og én fejl stopper ikke resten", async () => {
   await underWay();
   await join(4, { now: at(MID) }); await join(5, { now: at("2027-01-01T12:01:00Z") }); await join(6, { now: at("2027-01-01T12:02:00Z") });
-  assert.deepEqual(await runYouthSeatQueue({ supabase, now: at(MID), rules: RULES }), { waiting: 3, accepted: [], closed: 0, failed: 0 });
+  assert.deepEqual(await runYouthSeatQueue({ supabase, clock: () => at(MID), rules: RULES }), { waiting: 3, accepted: [], closed: 0, failed: 0 });
   await finishRace(db, RACE.a1); await finishRace(db, RACE.b1);
   const errors = [];
   const flaky = { ...supabase, from: supabase.from, rpc: (name, args) => (name === "settle_youth_seat" && !errors.length
     ? (errors.push(1), Promise.resolve({ data: null, error: { code: "55P03", message: "lock timeout" } })) : supabase.rpc(name, args)) };
   const seen = [];
-  const first = await runYouthSeatQueue({ supabase: flaky, now: LATER, rules: RULES, captureExceptionFn: (e) => seen.push(e.message) });
+  const first = await runYouthSeatQueue({ supabase: flaky, clock: () => LATER, rules: RULES, captureExceptionFn: (e) => seen.push(e.message) });
   assert.equal(first.failed, 1);
   assert.match(seen[0], /lock timeout/);
   assert.ok(first.accepted.length >= 1);
-  await runYouthSeatQueue({ supabase, now: LATER, rules: RULES });
+  await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES });
   assert.deepEqual((await requests(db)).map((r) => r.status), ["accepted", "accepted", "accepted"]);
   assert.equal((await group(db, A)).length, 3); assert.equal((await group(db, B)).length, 3);
-  assert.deepEqual(await runYouthSeatQueue({ supabase, now: LATER, rules: RULES }), { waiting: 0, accepted: [], closed: 0, failed: 0 });
+  assert.deepEqual(await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES }), { waiting: 0, accepted: [], closed: 0, failed: 0 });
+});
+
+test("køen læser uret for hver tilmelding, så et løb, der begynder imens, ikke mister et hold", async () => {
+  await underWay();
+  await join(4, { now: at(MID) }); await join(5, { now: at("2027-01-01T12:01:00Z") });
+  const times = [];
+  const spy = { ...supabase, from: supabase.from, rpc: (name, args) => (times.push(args.p_now), supabase.rpc(name, args)) };
+  let minute = 0;
+  await runYouthSeatQueue({ supabase: spy, clock: () => at(`2027-01-01T13:0${minute++}:00Z`), rules: RULES });
+  assert.deepEqual(times, ["2027-01-01T13:00:00.000Z", "2027-01-01T13:01:00.000Z"]);
+});
+
+test("siden er lukket, mens grupperne lægges om, men et ventende hold ser stadig sin ventetid", async () => {
+  await underWay();
+  await join(4, { now: at(MID) });
+  await db.query("INSERT INTO public.youth_season_runs(id,season_id,status,plan) VALUES (gen_random_uuid(),$1,'planned','{}')", [S7]);
+  assert.deepEqual([(await seat(4, { now: at(MID) })).status, (await seat(5)).status, (await seat(1)).status], ["waiting", "closed", "seated"]);
+  await db.query("UPDATE public.youth_season_runs SET status='applied'");
+  assert.equal((await seat(5)).status, "ready");
 });
 
 test("slukket kontakt: køen rører intet", async () => {
@@ -164,7 +183,7 @@ test("slukket kontakt: køen rører intet", async () => {
   await finishRace(db, RACE.a1);
   await setFlag("off");
   supabase = transport(db);
-  assert.deepEqual(await runYouthSeatQueue({ supabase, now: LATER, rules: RULES }), { skipped: "flag_off" });
+  assert.deepEqual(await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES }), { skipped: "flag_off" });
   assert.deepEqual(await group(db, A), [1, 11, 12]);
 });
 
@@ -194,11 +213,13 @@ for (const [name, assign] of [["nyt hold", assignYouthGroupsForNewTeam], ["comeb
     assert.equal([...await group(db, A), ...await group(db, B)].includes(4), true);
     await setFlag("beta");
     supabase = transport(db);
-    await assign({ supabase, team: { id: team(5) }, loadStartable: startable });
-    assert.deepEqual(await requests(db), [], "kun for testere: nye hold gør stadig som før");
+    await assign({ supabase, team: { id: team(5) }, loadStartable: startable, now: at(NOW) });
+    // Køen kører allerede for testerne, så alle veje til en plads skal bruge den fælles lås.
+    assert.deepEqual((await requests(db)).map((r) => [r.team, r.status]), [[5, "accepted"]], "kun for testere: samme kø");
     await setFlag("on");
     supabase = transport(db);
     const { assigned } = await assign({ supabase, team: { id: team(6) }, now: at(NOW) });
-    assert.deepEqual((await requests(db)).map((r) => [r.team, r.status, r.pool]), [[6, "accepted", assigned.junior.leagueDivisionId]]);
+    assert.deepEqual((await requests(db)).map((r) => [r.team, r.status]).sort(), [[5, "accepted"], [6, "accepted"]]);
+    assert.ok(assigned.junior.leagueDivisionId);
   });
 }

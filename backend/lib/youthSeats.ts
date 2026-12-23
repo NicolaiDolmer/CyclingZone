@@ -80,10 +80,11 @@ export async function withdrawYouthSeat(supabase: Supabase, { teamId, squad, now
 
 /**
  * Køen: prøv hver ventende tilmelding igen, ældste først. Én transaktion pr. tilmelding, så en fejl
- * på ét hold hverken stopper eller ruller de andre tilbage. Kørt to gange giver det samme.
+ * på ét hold hverken stopper eller ruller de andre tilbage. Kørt to gange giver det samme. Uret læses
+ * for hver tilmelding: et løb kan begynde, mens køen gennemløbes.
  */
-export async function runYouthSeatQueue({ supabase, now, rules = RULES, captureExceptionFn = () => {} }: {
-  supabase: Supabase; now: Date; rules?: SeatRules; captureExceptionFn?: (err: unknown, context?: unknown) => void;
+export async function runYouthSeatQueue({ supabase, clock = () => new Date(), rules = RULES, captureExceptionFn = () => {} }: {
+  supabase: Supabase; clock?: () => Date; rules?: SeatRules; captureExceptionFn?: (err: unknown, context?: unknown) => void;
 }) {
   if (!(await isYouthJoinOpen(supabase, { engineWrite: true }))) return { skipped: "flag_off" as const };
   const rows = (await readAll(() => supabase.from("youth_seat_requests").select("id, team_id, squad, created_at").eq("status", "waiting"))) as
@@ -96,7 +97,7 @@ export async function runYouthSeatQueue({ supabase, now, rules = RULES, captureE
     try {
       if (!orders.has(row.squad)) orders.set(row.squad, await loadAiLeaveOrder(supabase, row.squad));
       const answer = await call<SeatAnswer>(supabase, "settle_youth_seat", {
-        p_request_id: row.id, p_now: now.toISOString(), p_group_size: rules.groupSize, p_ai_order: orders.get(row.squad),
+        p_request_id: row.id, p_now: clock().toISOString(), p_group_size: rules.groupSize, p_ai_order: orders.get(row.squad),
       });
       if (answer.status === "accepted") accepted.push({ teamId: row.team_id, squad: row.squad, groupId: answer.groupId });
       if (answer.status === "closed") closed += 1;
@@ -207,6 +208,8 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
     const after = wait?.until ? new Date(Math.max(now.getTime(), Date.parse(wait.until))) : now;
     return { ...mine, status: "waiting" as const, wait, ...await inGroup(Number(open.league_division_id), after) };
   }
+  // Samme svar som request_youth_seat, mens grupperne lægges om: ingen tilmelding, så heller ingen knap.
+  if (await call<boolean>(supabase, "youth_groups_changing", { p_season_id: season.id })) return { ...mine, status: "closed" as const };
   if (riders.startable < MIN_RACE_ENTRIES) return { ...mine, status: "short" as const };
   const pick = await call<{ groupId: number; openNow: boolean } | null>(supabase, "pick_youth_group", {
     p_squad: squad, p_now: now.toISOString(), p_group_size: rules.groupSize,

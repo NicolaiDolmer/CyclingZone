@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { openServer } from "./__fixtures__/trainingRaceSlot9248Schema.js";
 import {
-  A, B, MID, NOW, RACE, REQUEST, SIZE, addRiders, enter, entered, finishRace, group, migrate, request, requestArgs, requests,
+  A, B, MID, NOW, RACE, REQUEST, S7, SIZE, addRiders, enter, entered, finishRace, group, migrate, request, requestArgs, requests,
   seed, setTrainOnly, startRace, team, trainOnly, waiting, withdraw,
 } from "./__fixtures__/youthSeats8931World.js";
 
@@ -132,6 +132,18 @@ test("tilmeldingen venter på omlægningen af grupperne, og omvendt", { skip }, 
   assert.deepEqual(await requests(db), []);
   await a.query("COMMIT");
   assert.equal((await joining).rows[0].r.status, "accepted");
+}));
+
+test("en plan, der gemmes og lægges imens, får ingen nye hold, og grupperne passer stadig", { skip }, (t) => withWorld(t, async ({ db, connect, blocked }) => {
+  const a = await connect(), b = await connect();
+  await a.query("BEGIN");
+  await a.query("SELECT public.lock_youth_seats()");
+  await a.query("INSERT INTO public.youth_season_runs(id,season_id,status,plan) VALUES (gen_random_uuid(),$1,'riders','{}')", [S7]);
+  const asked = b.query(REQUEST, requestArgs(4));
+  await blocked();
+  await a.query("COMMIT");
+  assert.deepEqual((await asked).rows[0].r, { status: "closed", reason: "groups_changing" });
+  assert.deepEqual(await group(db, A), [1, 11, 12]);
 }));
 
 test("en udtagelse, der gemmes imens, bliver ikke liggende hos det hold, der viger", { skip }, (t) => withWorld(t, async ({ db, connect }) => {
