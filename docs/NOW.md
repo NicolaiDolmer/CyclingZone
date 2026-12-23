@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (23/12 kl. 21.30):** **Merge-køen (ejer-ja):** #9814 alene kl. 23 (label hold til da) · #9834, #9833, #9830, #9831 · slukket: #9739, #9696, #9697. **24/12:** juniorliste til ejeren kl. 15, samlet generalprøve om aftenen (#9808 med), Økonomi. **25/12:** #8875 formiddag og #8531 før lørdag kl. 17, begge kun ved helt grønne prøver · #8419 for alle senest kl. 12 med nyt ja · #9240 · go/no-go kl. 18. **26/12:** frys kl. 15, skifte kl. 17 (#9258). **27/12:** #9784, #9666, #9686, Deltag slukket, #8810-tekst før kl. 14. **28/12:** første løb kl. 11, så #9685, #9651, #9719. **29/12:** #9615. **30/12:** Deltag (nyt ja). **Tabeller #9329:** Transfers og Holdprofil er beta; resten vises ejeren først. Ingen nye opgaver før nytår.
+> **🎯 Next action (23/12 kl. 22.30):** **Merge-kø (ejer-ja), i nat efter 00.30:** #9808 alene, så #9697, #9833, #9830, #9834. Kl. 00.15: kontrol af første træning kl. 24 (#9722). **24/12:** juniorliste til ejeren kl. 15, samlet generalprøve om aftenen på endelig main (#9808 med), Økonomi. **25/12:** #8875 formiddag og #8531 før lørdag kl. 17, begge kun ved helt grøn G11 og G12 · #9796 for alle inden kl. 12 · #8419 for alle med nyt ja · #9240 · go/no-go kl. 18. **26/12:** frys kl. 15, skifte kl. 17 (#9258). **27/12:** #9784, #9666, #9686, Deltag slukket (#9774, #9792, #9811 én ad gangen), #8810-tekst før kl. 14. **28/12:** første løb kl. 11; løbskoden er låst til da, så #9685, #9651, #9719; Node (#9040) om aftenen. **29/12:** #9615. **30/12:** Deltag (nyt ja). **Tabeller #9329:** Transfers og Holdprofil er beta; resten vises ejeren først. Ingen nye opgaver før nytår.
 >
 > **🤖 Working agent:** Claude (NDolmerPC) er dirigent; bølge og spor kører. Codex fører sine egne PR'er.
 
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **23/12** · slukket: #9762 `ac753ace0` auktioner over skiftet · #9804 `8b255b5ce` aldring. Ude: #9802 `18d0bd52a` planlægning · #9832 `ffe1185ca` · #9773 `3d3096141` skader · kalender S7 skrevet · træning kl. 24 fra i nat (#9722).
+- **23/12** · Seniorkalenderen for sæson 7 er skrevet og kontrolleret kl. 15.27 fra 2fe4621f9: 355 løb, 999 etaper, 11 grupper (#9431). Junior og U23 mangler (#9164). · Tændt: træning kl. 24 (#9588), holdidentitet (#9545), genveje for alle (#6915). · Slukket på main: #9762, #9804, #9739 `55ee86663`. Ude: #9802, #9832, #9773.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
