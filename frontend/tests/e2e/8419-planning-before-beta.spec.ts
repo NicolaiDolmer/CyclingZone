@@ -95,6 +95,30 @@ test("Form: lange rytternavne står helt fri af ratingen", async ({ page }) => {
   await expect.poll(() => names.evaluateAll((els, left) => els.filter((el) => el.getBoundingClientRect().right > left).map((el) => el.textContent), ratingLeft)).toEqual([]);
 });
 
+test("Form: optakt, kurve og formtop holder sig mellem ratingen og status", async ({ page }) => {
+  test.skip(isPhone(), "telefonens visning af Form har ingen kurve");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  await page.goto("/planning/workbench?mode=season");
+  await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
+  await expect(page.getByTestId("planner-leadup").first()).toBeVisible();
+  // Målene er lagenes egne, før de klippes: kurven er den, der begynder ved diagrammets kant.
+  const lanes = await page.getByTestId("planner-lane-layers").evaluateAll((groups) => groups.map((group) => {
+    const side = (el: Element) => { const box = el.getBoundingClientRect(); return [box.left, box.right]; };
+    const curve = side(group.querySelector("path")!);
+    const layers = [...group.querySelectorAll("rect, path")].map(side);
+    return { left: Math.min(...layers.map(([left]) => left)) - curve[0], right: Math.max(...layers.map(([, right]) => right)) - curve[1] };
+  }));
+  expect(lanes.length).toBeGreaterThan(1);
+  for (const lane of lanes) {
+    expect(lane.left).toBeGreaterThanOrEqual(-1);
+    expect(lane.right).toBeLessThanOrEqual(1);
+  }
+  const ratingRight = await page.getByTestId("planner-rail-rating").first().evaluate((el) => el.getBoundingClientRect().right);
+  const leadups = await page.getByTestId("planner-leadup").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+  expect(Math.min(...leadups)).toBeGreaterThan(ratingRight);
+});
+
 test("Sæson: den fulde tabel viser hele navnet på et endagsløb på en smal skærm", async ({ page }) => {
   test.skip(!isPhone(), "computeren er dækket af 8419-planning-choices.spec.ts");
   await setup(page); // season_matrix_mobile er slukket: telefonen får den fulde tabel

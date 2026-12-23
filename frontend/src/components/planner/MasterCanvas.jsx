@@ -7,7 +7,7 @@
 // rytter-navne er tastatur-fokuserbare (åbner skuffen); peak-brackets kan trækkes
 // for at om-målrette (snap til nærmeste løb, respekterer lås) — al mutation er også
 // tilgængelig via skuffens knapper (a11y: drag er en mus/touch-forbedring).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sampleFormCurves } from "../../lib/plannerCurve";
 import { statColor, statTextColor } from "../../lib/statColor";
@@ -80,6 +80,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
     return { startOrd: lo - pad, endOrd: hi + pad };
   }, [visRaces, riders, nowOrd]);
 
+  const clipId = useId();
   const span = Math.max(1, endOrd - startOrd);
   const x = (ord) => CX + ((ord - startOrd) / span) * CW;
   const ordFromClientX = (clientX) => {
@@ -179,6 +180,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
         onPointerUp={dragEnd}
         onPointerLeave={() => { if (drag) dragEnd(); }}
       >
+      <defs><clipPath id={clipId}><rect x={CX} y="0" width={CW} height={H} /></clipPath></defs>
       {/* Måneds-ticks (tids-proportional akse) */}
       {ticks.map((tk, i) => (
         <g key={`m${i}`}>
@@ -370,11 +372,14 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
             {peaks.length === 0 ? (
               <text x={x((startOrd + endOrd) / 2)} y={yFor(baseline) - 6} textAnchor="middle" fontSize="10" fill={CZ.t3} style={{ fontFamily: "'DM Sans', sans-serif" }}>{t("lane.noPeaks")}</text>
             ) : (
-              <>
+              // Intet lag maa gaa ind over navnet eller status, heller ikke mens en formtop traekkes.
+              <g clipPath={`url(#${clipId})`} data-testid="planner-lane-layers">
                 {/* Build/taper-skygge (optakts-vinduet) */}
-                {peaks.map((p) => (
-                  <rect key={`b${p.id}`} x={x(p.startO - leadupDays)} y={top} width={Math.max(0, x(p.startO) - x(p.startO - leadupDays))} height={bot - top} fill={CZ.ink} opacity="0.08" />
-                ))}
+                {peaks.map((p) => {
+                  // Optakten kan begynde foer kurvens foerste dag; skyggen begynder saa dér, hvor kurven begynder.
+                  const from = x(Math.max(startOrd, p.startO - leadupDays));
+                  return <rect key={`b${p.id}`} data-testid="planner-leadup" x={from} y={top} width={Math.max(0, x(p.startO) - from)} height={bot - top} fill={CZ.ink} opacity="0.08" />;
+                })}
                 {/* Realiseret areal + potentiel (stiplet) + realiseret (fyldt streg) —
                     #4212: kun når der findes mindst én ÆGTE peak (curve er null for
                     en rytter med kun et uaccepteret forslag: en flad baseline er den
@@ -425,7 +430,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
                     </g>
                   );
                 })}
-              </>
+              </g>
             )}
 
             {/* Højre skinne: peak-tokens (#4212: udelukkende ÆGTE peaks — et
