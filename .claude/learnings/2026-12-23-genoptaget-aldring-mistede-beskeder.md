@@ -14,3 +14,5 @@ Koden til sæsonskiftet blev læst igennem, da generalprøven skulle stoppe midt
 
 ## Læring
 Et trin, der kan genoptages, må ikke bygge sit efterarbejde af det, den enkelte kørsel har i hukommelsen. Byg det af det, der er gemt.
+
+En prøve, der springes over lokalt, er ikke bestået. Rettelsen læser en ny kolonne, og en håndskrevet tabel i `scripts/seasonTransitionRank9302.pg.test.mjs` manglede den. Det blev først set på GitHub, fordi PostgreSQL 17-prøverne springes over uden en lokal server. Tabellen læses nu fra migrationen. Rører en ændring skiftet, så kør også trinnene med PostgreSQL 17 i `ci.yml` før push.
