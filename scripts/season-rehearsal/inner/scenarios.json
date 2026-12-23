@@ -155,7 +155,7 @@
       {"op":"node","check":"P21","script":"cutover.mjs","args":["--expect=resumed"],"timeoutS":7200,"goOn":true},
       {"op":"node","check":"V21","script":"aging.mjs","args":["--part=more"],"timeoutS":1800,"goOn":true},
       {"op":"node","check":"V21","script":"checks.mjs","args":[],"timeoutS":1800,"goOn":true},
-      {"op":"node","check":"R21","script":"digest.mjs","args":["--part=compare","--name=whole","--area=season"],"timeoutS":1800,"goOn":true},
+      {"op":"node","check":"R21","script":"digest.mjs","args":["--part=compare","--name=whole","--area=season","--stopped=aging"],"timeoutS":1800,"goOn":true},
       {"op":"clock","check":"O22","at":"2026-12-26T16:00:05Z","goOn":true},
       {"op":"fresh","check":"O22","name":"base","goOn":true},
       {"op":"node","check":"L22","script":"cutover.mjs","args":["--expect=stopped","--kill=middle:movement"],"timeoutS":7200,"exit":137,"goOn":true},
@@ -222,7 +222,7 @@
       {"op":"node","check":"V16","script":"aging.mjs","args":["--part=more"],"timeoutS":1800,"goOn":true},
       {"op":"node","check":"V16","script":"checks.mjs","args":[],"timeoutS":1800,"goOn":true},
       {"op":"node","check":"V17","script":"aging.mjs","args":["--part=plan"],"timeoutS":1800,"goOn":true},
-      {"op":"node","check":"R17","script":"digest.mjs","args":["--part=compare","--name=aged","--area=season"],"timeoutS":1800}
+      {"op":"node","check":"R17","script":"digest.mjs","args":["--part=compare","--name=aged","--area=season","--stopped=aging"],"timeoutS":1800,"goOn":true}
     ],
     "G12": [
       {"op":"node","check":"O10","script":"auctions.mjs","args":["--part=supported"],"timeoutS":1800},

@@ -62,6 +62,8 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 
 `G6` (11-17) og `G6B` (17-22): 10 hel kørsel. Stoppet efter: 11 stilling, 12 op- og nedrykning, 13 sæsonafslutning, 14 sæsonstart, 15 åbning, 16 træthed, 17 i `G6` midt i sæsonstart (efter aldringen), 17 i `G6B` skader, 18 form, 19 sponsormål. Midt i: 20 sæsonafslutning, 21 aldringen, 22 op- og nedrykning. Aldringen ligger før trætheden, så stoppet hedder `middle:fatigue`; `I11` kræver, at nogle ryttere var ældet ved stoppet og flere efter genoptagelsen. `G11` (14-17) gør det samme med gradvis aldring tændt.
 
+**Rød af kendt grund:** spillet skriver først rytternes historik og beskeden om pension efter den sidste rytter, og kun for dem, der blev ældet i samme kørsel. Efter et stop midt i aldringen (`G6B` 21 og `G11` 17) må `M12` og `M20` derfor være røde, men kun for ryttere fra før stoppet. `I10` tæller alt, der har en anden grund, og skal være grøn. Alt andet rødt er en ny fejl.
+
 ### Skiftet
 
 | Nummer | Betydning |
@@ -108,7 +110,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 
 De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og én af hver slags lægges til. `D01` tæller her kun udløbne kontrakter uden åben auktion, og `F01` kun auktioner med en pensioneret rytter. Når alle auktioner er afregnet, kontrolleres `D01`, `K06` og `K07` igen uden undtagelser. Aldringens `I12` og `I14`-`I16` kontrolleres også; `I13` kræver en kørsel med slukket aldring og hører til `G11`.
 
-Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de stopper med det samme (slid) eller får en aldringsplan. `M03` og `M04` måler derfor slid og planer for de ryttere, der fandtes før skiftet, og `M02` tæller, om lige mange nye ryttere har enten slid eller plan. Når to skift sammenlignes, er `M20` rytternes historik fra skiftet, og den skal være ens. `M21` (slid) og `M22` (planer) viser, hvor meget de nye rytteres rækker afviger. De to er kun til oplysning og står altid som "ikke prøvet". `I13` regner også kun på ryttere fra før skiftet.
+Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de stopper med det samme (slid) eller får en aldringsplan. `M03` og `M04` måler derfor slid og planer for de ryttere, der fandtes før skiftet, og `M02` tæller, om lige mange nye ryttere har enten slid eller plan. Når to skift sammenlignes, er `M20` rytternes historik fra skiftet, og den skal være ens. `M21` (slid) og `M22` (planer) viser, hvor meget de nye rytteres rækker afviger. De to er kun til oplysning og står altid som "ikke prøvet". `I13` regner også kun på ryttere fra før skiftet. I `G8` betyder de samme tre numre det, der står i tabellen ovenfor.
 
 | Nummer | Betydning |
 |---|---|

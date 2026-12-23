@@ -15,7 +15,7 @@ import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } f
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
-import { comparable, countDifferences, NEW_AGED, withoutChance } from './inner/digest.mjs';
+import { comparable, countDifferences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
@@ -211,6 +211,14 @@ test('G6B and G11 stop in the middle of the aging, and prove that they did', () 
     assert.ok(stop > 0 && middle > stop && more > middle, name);
     assert.ok(steps.slice(middle, more).some((step) => step.includes('--expect=resumed')), name);
   }
+});
+
+test('after a stop in the middle of the aging, only the riders from before it may lack history and notice', () => {
+  const stop = { aged: ['a', 'b', 'c'], told: 1 };
+  assert.equal(otherReasons({ M12: 1, M20: 3 }, stop), 0);
+  assert.equal(otherReasons({ M12: 0, M20: 0 }, stop), 0); // the game no longer loses them
+  assert.equal(otherReasons({ M12: 1, M20: 4 }, stop), 1);
+  assert.equal(otherReasons({ M12: 2, M20: 2 }, stop), 2);
 });
 
 test('every control has a public number, and the planted breaches belong to controls', () => {

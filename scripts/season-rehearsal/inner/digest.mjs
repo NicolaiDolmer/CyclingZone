@@ -7,6 +7,7 @@
 //   --part=save --name=whole      keeps this run's fingerprints for the rest of the job
 //   --part=compare --name=whole   reports how many rows differ, per area
 //   --area=season | training | races
+//   --stopped=aging  the other run was not stopped, this one was, in the middle of the aging: are M12 and M20 only the riders from before the stop?
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argument, openDatabase, result, run } from './lib.mjs';
 
@@ -71,6 +72,9 @@ async function fingerprints(db, area, [table, where = 'true']) {
   return Object.fromEntries(rows.map(({ print, n }) => [`${table}:${print}`, n]));
 }
 
+/** Red for the known reason: exactly the riders from before the stop lack their history (M20) and their notice (M12), or nobody does. */
+export const otherReasons = (found, stop) => [[found.M20, stop.aged.length], [found.M12, stop.told]].filter(([rows, missed]) => rows && rows !== missed).length;
+
 /** The same prints without the new riders' rows whose number is chance. Every known rider's row stays. */
 export const withoutChance = (prints) => Object.fromEntries(Object.entries(prints).filter(([print]) => !Object.values(BY_CHANCE).includes(print)));
 
@@ -98,7 +102,9 @@ if (process.argv[1]?.endsWith('digest.mjs')) {
     if (argument('part') === 'save') { writeFileSync(file, JSON.stringify(prints)); return; }
     const saved = JSON.parse(readFileSync(file, 'utf8'));
     const compared = area === 'season' ? withoutChance : (all) => all;
-    for (const check of Object.keys(prints)) result(check, countDifferences(compared(prints[check]), compared(saved[check])));
+    const found = Object.fromEntries(Object.keys(prints).map((check) => [check, countDifferences(compared(prints[check]), compared(saved[check]))]));
+    for (const [check, rows] of Object.entries(found)) result(check, rows);
+    if (argument('stopped') === 'aging') result('I10', otherReasons(found, JSON.parse(readFileSync('/out/aging-middle.json', 'utf8'))));
     if (area === 'season') {
       const [now, before] = [prints, saved].map((all) => Object.assign({}, ...Object.values(all)));
       for (const [check, print] of Object.entries(BY_CHANCE)) result(check, Math.abs((now[print] ?? 0) - (before[print] ?? 0)), 0, 'skip');
