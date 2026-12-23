@@ -590,7 +590,7 @@ export async function generateAndAllocateAiTeams({ supabase, seed = LAUNCH_POPUL
 // `generate` er kun en test-søm (#5327); produktionen bruger altid den ægte generator.
 function generateAiSquadPayload({
   pool, ordinal, baseSeed, teamId, referenceYear, existingFoldedNames,
-  valuationModel, primaryTypeMode, generate: generateRiders, maxAge,
+  valuationModel, primaryTypeMode, generate: generateRiders, maxAge = null,
 }) {
   const generate = maxAge == null ? generateRiders : (/** @type {any} */ opts) => generateRiders({ ...opts, maxAge });
   const tierFractions = aiTierFractionsForTier(pool.tier);

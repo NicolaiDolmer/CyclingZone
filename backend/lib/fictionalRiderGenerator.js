@@ -494,7 +494,7 @@ export function makeUniqueName(rng, cluster, usedFolded) {
  * @param {number} opts.seed               heltal — styrer al tilfældighed deterministisk
  * @param {number} opts.count              antal ryttere
  * @param {number} opts.referenceYear      år som alder/U25 beregnes mod
- * @param {number} [opts.maxAge]           #9808: ældste alder; default 39. Alt andet trækkes uændret.
+ * @param {number} [opts.maxAge]           ældste alder; default 39. Alt andet trækkes uændret (#9808).
  * @param {Set<string>} [opts.existingFoldedNames]  foldNameNordic af alle eksisterende DB-navne.
  *        MUTERES: alle genererede navne føjes til settet, så FLERE kald der deler samme
  *        set aldrig kan trække samme navn (#3416 — kerne+hale-kaldene i buildWeakStarterPool
