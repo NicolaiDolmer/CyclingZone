@@ -82,7 +82,7 @@ export default function GroupsTable({
         const phone = form === "phone";
         const link = (
           <RiderNameCell id={r.id} firstname={r.firstname} lastname={r.lastname} nameOnly
-            className={`text-sm font-normal text-cz-1 transition-colors hover:text-cz-accent-t ${phone ? "after:absolute after:inset-0" : ""}`} />
+            className={`${fit === 3 ? "text-[13px]" : "text-sm"} font-normal text-cz-1 transition-colors hover:text-cz-accent-t ${phone ? "after:absolute after:inset-0" : ""}`} />
         );
         // Telefonen: hele feltet er trykfladen, ikke kun bogstaverne.
         return phone ? (

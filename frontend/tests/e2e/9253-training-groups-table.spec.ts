@@ -37,14 +37,14 @@ export const GROUPS = (): Group[] => [
   { id: "g-empty", name: "Unge", programKey: null, days: week("rest"), members: [] },
 ];
 
-export async function openGroups(page: Page, { groups: seed = [] as Group[], lang = "en", dark = false } = {}) {
+export async function openGroups(page: Page, { groups: seed = [] as Group[], lang = "en", dark = false, on = true } = {}) {
   let groups = seed;
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
   await stabilizePage(page);
   await page.clock.setFixedTime(new Date("2026-12-23T12:00:00Z"));
   await installNetworkMocks(page);
   await page.route("**/api/feature-flags", (route) => json(route, { flags: {
-    training_groups: true, training_programs: true, training_program_cells: true, training_w1_v2: true, sentence_case_8725: true, table_training_groups_9329: true,
+    training_groups: true, training_programs: true, training_program_cells: true, training_w1_v2: true, sentence_case_8725: true, table_training_groups_9329: on,
   } }));
   await page.route("**/rest/v1/riders**", (route) => route.request().method() === "OPTIONS"
     ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, squad));
@@ -71,6 +71,7 @@ export async function openGroups(page: Page, { groups: seed = [] as Group[], lan
     if (d) window.localStorage.setItem("cz-theme", "dark");
   }, [lang, dark ? "1" : ""]);
   await page.goto("/training?tab=groups");
+  if (!on) { await expect(page.getByTestId("groups-v2")).toBeVisible(); return writes; }
   await expect(page.locator('[data-table-engine="standard"]')).toBeVisible();
   await expect(page.getByTestId("groups-v2-rider")).toHaveCount(squad.length);
   return writes;
@@ -111,6 +112,12 @@ test("uden grupper: én Ny gruppe-knap, og Add to group virker på alle ryttere"
   await page.getByTestId("training-group-save").click();
   await expect(page.getByTestId("groups-v2-group")).toHaveCount(1);
   expect(writes[0].body.riderIds).toContain(id("Bizimana"));
+});
+
+test("slukket kontakt: den gamle visning, uden tabellen", async ({ page }) => {
+  await openGroups(page, { on: false });
+  await expect(page.locator('[data-table-engine="standard"]')).toHaveCount(0);
+  await expect(page.getByText("Make your first group")).toBeVisible();
 });
 
 test("navnet åbner profilen, og programmet åbner ugen", async ({ page }) => {
@@ -237,7 +244,6 @@ test("billeder med grupper", async ({ page }, info) => {
   await openGroups(page, { lang: "da", dark: true, groups: GROUPS() });
   // Som på tegningen: alle fire kolonner ved 390 px, også med holdets længste navne og typer.
   await expect.soft(page.getByRole("columnheader")).toHaveText(["Nation", "Rytter", "Type", "Program", "Gruppe"]);
-  console.log("BREDDER", info.project.name, await page.evaluate(() => { const t = document.querySelector('[data-table-engine="standard"] table') as HTMLElement; t.style.width = "1px"; const w = [...t.querySelectorAll("thead th")].map((h) => Math.round((h as HTMLElement).offsetWidth)); t.style.width = ""; return w.join(); }));
   await shot(page, info, "med-grupper");
   await page.setViewportSize(isPhone(info) ? { width: 320, height: 640 } : { width: 1024, height: 768 });
   await page.reload();
