@@ -809,7 +809,7 @@ function Workbench() {
           </Toggle>
         </>
       )}
-      <Link to="/planning?tab=strategy" className="px-1 text-xs font-medium text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline" data-testid="planning-strategy-link">
+      <Link to="/planning?tab=strategy" className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-cz-2 underline-offset-2 sm:min-h-0 hover:text-cz-1 hover:underline" data-testid="planning-strategy-link">
         {t("teamStrategy")}
       </Link>
     </div>
@@ -1058,7 +1058,7 @@ function Workbench() {
     other = (
       <Suspense fallback={loader}>
         <I18nReadyGate ns="calendar">
-          <CalendarPage />
+          <CalendarPage embedded />
         </I18nReadyGate>
       </Suspense>
     );

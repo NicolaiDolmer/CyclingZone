@@ -152,7 +152,8 @@
       "fatigue": "Hoe moe de renner is. Hoger is vermoeider.",
       "load": "Hoe zwaar de koers naar verwachting wordt bij normale inzet: licht, gemiddeld of zwaar.",
       "routeMatch": "Hoe goed de renner bij het parcours past. In een etappekoers kies je de hele koers of één etappe."
-    }
+    },
+    "seasonLoad": "{days, plural, one {# koersdag} other {# koersdagen}}"
   },
   "role": {
     "captain": "Kopman",

@@ -165,13 +165,13 @@ export default function SeasonMatrixView({
           value={lens}
           onChange={changeLens}
           options={SEASON_LENSES.map((key) => ({ value: key, label: t(`matrix.lens.${key}`) }))}
-          className="w-full sm:w-auto [&>button]:min-h-8 [&>button]:flex-1 [&>button]:px-1.5 sm:[&>button]:flex-none sm:[&>button]:px-3"
+          className="w-full sm:w-auto [&>button]:min-h-11 sm:[&>button]:min-h-8 [&>button]:flex-1 [&>button]:px-1.5 sm:[&>button]:flex-none sm:[&>button]:px-3"
         />
         <Tooltip label={t(`matrix.lensHelp.${lens}`, { max: planner.maxPerRider ?? 2 })}>
           <button
             type="button"
             aria-label={t("matrix.lensHelpAria")}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-cz text-cz-3 hover:text-cz-1"
+            className="inline-flex h-11 w-11 items-center justify-center sm:h-8 sm:w-8 rounded-cz text-cz-3 hover:text-cz-1"
           >
             <InfoIcon size={14} aria-hidden="true" />
           </button>
@@ -181,7 +181,7 @@ export default function SeasonMatrixView({
             type="button"
             aria-pressed={problemsOnly}
             onClick={() => setProblemsOnly((v) => !v)}
-            className={`inline-flex min-h-8 items-center gap-1 rounded-cz border px-3 text-xs font-medium transition-colors duration-150 ${
+            className={`inline-flex min-h-11 items-center gap-1 rounded-cz border px-3 sm:min-h-8 text-xs font-medium transition-colors duration-150 ${
               problemsOnly ? "bg-cz-danger-bg text-cz-danger border-cz-danger/40" : "border-cz-border bg-cz-card text-cz-2 hover:text-cz-1"
             }`}
           >
@@ -413,6 +413,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
               value={filter}
               onChange={setFilter}
               options={["mine", "all"].map((f) => ({ value: f, label: t(`filter.${f}`) }))}
+              className="[&>button]:min-h-11 sm:[&>button]:min-h-0"
             />
           )}
           {viewFilter === "all" && divisionOptions.length > 1 && (
@@ -421,7 +422,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
               value={activeDivision ?? ""}
               onChange={(e: any) => setDivisionChoice(e.target.value === "" ? null : Number(e.target.value))}
               aria-label={t("planner:expectedDivision.label")}
-              className="w-48"
+              className="min-h-11 w-48 sm:min-h-0"
             >
               <option value="">{t("planner:expectedDivision.all")}</option>
               {divisionOptions.map((d) => (

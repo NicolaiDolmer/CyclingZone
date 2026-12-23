@@ -152,7 +152,8 @@
       "fatigue": "La fatigue du coureur. Plus c'est haut, plus il est fatigué.",
       "load": "La difficulté attendue de la course avec un effort normal : légère, moyenne ou dure.",
       "routeMatch": "À quel point le coureur convient au parcours. Dans une course par étapes, vous pouvez choisir toute la course ou une étape."
-    }
+    },
+    "seasonLoad": "{days, plural, one {# jour de course} other {# jours de course}}"
   },
   "role": {
     "captain": "Leader",

@@ -9,7 +9,8 @@
   },
   "seasonMenu": {
     "label": "Sæson",
-    "option": "S{number}"
+    "option": "S{number}",
+    "optionLong": "Sæson {number}"
   },
   "notGenerated": {
     "title": "Sæson {number}s kalender er ikke klar endnu",

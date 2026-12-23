@@ -72,7 +72,7 @@ test("Formtop bruger almindelige bogstaver, ikke små versaler (TASTE)", async (
   await page.getByTestId("planning-race-row").filter({ hasText: "Tour de Preview" }).first().click();
   await page.getByTestId("planning-workbench").getByText("Formtop", { exact: true }).locator("visible=true").first().click();
   const rows = page.getByTestId("planning-peak-row");
-  await expect(rows.filter({ hasText: "Optakt" }).first()).toBeVisible();
+  await expect(rows.filter({ hasText: /Formtop \d/ }).first()).toBeVisible();
   const caps = await rows.evaluateAll((els) => els.flatMap((el) => [...el.querySelectorAll("*")]).filter((el) => getComputedStyle(el).textTransform === "uppercase").length);
   expect(caps).toBe(0);
 });

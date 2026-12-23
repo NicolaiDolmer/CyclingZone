@@ -21,7 +21,7 @@ import { statStyle } from "../../lib/statColor";
 import { Flag } from "../Flag";
 import RiderTypeBadge from "../rider/RiderTypeBadge";
 import { Section, SectionHeader, SectionStack, StarIcon, FlagIcon, AlertTriangleIcon, LockIcon, XIcon, ChevronRightIcon } from "../ui";
-import { formatOrdinalShort, formatRaceDateLabel, riderShortName, dateToOrdinal, statusMeta } from "./plannerShared";
+import { formatOrdinalShort, formatRaceDateLabel, riderFullName, dateToOrdinal, statusMeta } from "./plannerShared";
 import { squadSlots, riderPendingSuggestions, targetableRacesFor, paybackRiskRaceIds, locksImmediatelyRaceIds, riderSeasonLoad, splitPlannerSquads } from "./plannerSquadModel";
 
 // Tabellen bliver til en kort-liste under md. Cellerne beholder deres semantik
@@ -181,7 +181,7 @@ function PeakSlot({ rider, slot, races, todayOrd, months, paybackDays, busy, dis
         className={`min-h-[44px] min-w-0 flex-1 rounded-cz border bg-cz-card px-2 py-1.5 text-[12.5px] text-cz-1 disabled:opacity-50 md:min-h-0 ${peak ? "border-cz-border" : "border-dashed border-cz-border text-cz-3"}`}
         value={currentTargetId ?? ""}
         disabled={selectDisabled}
-        aria-label={t("squad.pickRace", { name: riderShortName(rider) })}
+        aria-label={t("squad.pickRace", { name: riderFullName(rider) })}
         title={lockedTitle ?? undefined}
         onChange={onChange}
       >
@@ -211,24 +211,25 @@ function PeakSlot({ rider, slot, races, todayOrd, months, paybackDays, busy, dis
 // besat. Accept = samme createPeak-kald som en manuel peak (forslaget har
 // ingen egen plan-id); "Nulstil til blank" fjerner ALLE rytterens forslag
 // denne sæson (samme dismiss-mekanisme som rytter-skuffen).
-function SuggestionGhostRow({ rider, suggestion, busy, disabled, onAcceptSuggestion, onDismissSuggestion }) {
+function SuggestionGhostRow({ rider, suggestion, race, busy, disabled, onAcceptSuggestion, onDismissSuggestion }) {
   const { t } = useTranslation("planner");
   const months = t("months", { returnObjects: true });
   return (
     <div className="flex items-center gap-1.5 rounded-cz border border-dashed border-cz-accent-t bg-cz-subtle px-2 py-1.5">
       <StarIcon size={12} className="shrink-0 text-cz-accent-t" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate text-2xs text-cz-2">
-        {formatOrdinalShort(dateToOrdinal(suggestion.windowStart), months)} · {suggestion.targetRaceName || "—"}
+        {/* Loebets egen dato, som i listen over loeb. Formtoppens start (windowStart) ligner loebets startdato, men er dagen foer eller to foer. */}
+        {[race ? formatRaceDateLabel(race, months) : null, suggestion.targetRaceName || "—"].filter(Boolean).join(" · ")}
       </span>
       <button
         type="button"
-        className="shrink-0 text-3xs text-cz-accent-t hover:underline disabled:opacity-40"
+        className="min-h-11 shrink-0 px-1 text-2xs text-cz-accent-t hover:underline md:min-h-0 md:px-0 md:text-3xs disabled:opacity-40"
         disabled={busy || disabled}
         onClick={() => onAcceptSuggestion(rider.id, suggestion.targetRaceId)}
       >{t("assistant.accept")}</button>
       <button
         type="button"
-        className="shrink-0 text-3xs text-cz-3 hover:text-cz-1 disabled:opacity-40"
+        className="min-h-11 shrink-0 px-1 text-2xs text-cz-3 hover:text-cz-1 md:min-h-0 md:px-0 md:text-3xs disabled:opacity-40"
         disabled={busy || disabled}
         onClick={() => onDismissSuggestion(rider.id)}
       >{t("assistant.reset")}</button>
@@ -243,6 +244,7 @@ export default function PlannerSquad({
 }) {
   const { t } = useTranslation("planner");
   const todayOrd = dateToOrdinal(today);
+  const raceById = useMemo(() => new Map((races || []).map((r) => [r.id, r])), [races]);
 
   // Bedste ryttere først: det er dem en manager bruger sine peaks på, og det er
   // den rækkefølge truppen ellers vises i på tværs af appen. #2772: belastningen
@@ -297,10 +299,10 @@ export default function PlannerSquad({
                       <div className="min-w-0">
                         <button
                           type="button"
-                          className="flex items-center gap-1.5 text-left text-[13.5px] font-medium text-cz-1 hover:text-cz-accent-t"
+                          className="flex min-h-11 items-center gap-1.5 text-left text-[13.5px] md:min-h-0 font-medium text-cz-1 hover:text-cz-accent-t"
                           onClick={() => onSelectRider(rider.id)}
                         >
-                          <span className="truncate">{riderShortName(rider)}</span>
+                          <span className="truncate">{riderFullName(rider)}</span>
                           <ChevronRightIcon size={13} aria-hidden="true" className="shrink-0 text-cz-3" />
                         </button>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -344,7 +346,7 @@ export default function PlannerSquad({
                       {suggestions.map((s) => (
                         <SuggestionGhostRow
                           key={s.id}
-                          rider={rider} suggestion={s} busy={busy} disabled={divisionPending}
+                          rider={rider} suggestion={s} race={raceById.get(s.targetRaceId)} busy={busy} disabled={divisionPending}
                           onAcceptSuggestion={onAcceptSuggestion} onDismissSuggestion={onDismissSuggestion}
                         />
                       ))}
@@ -393,7 +395,7 @@ function YouthPeaksSection({ riders, races, months, busy, onRemovePeak }) {
           <li key={rider.id} className="flex flex-col gap-1.5 py-2.5 md:flex-row md:items-center md:gap-4">
             <div className="flex min-w-0 items-center gap-1.5 md:w-[34%]">
               {rider.nationality && <Flag code={rider.nationality} className="text-2xs" />}
-              <span className="truncate text-[13.5px] font-medium text-cz-1">{riderShortName(rider)}</span>
+              <span className="truncate text-[13.5px] font-medium text-cz-1">{riderFullName(rider)}</span>
               <span className="whitespace-nowrap font-data text-3xs uppercase tracking-wider tabular-nums text-cz-3">{t(`squad.youth.squad.${rider.squad}`)}</span>
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">

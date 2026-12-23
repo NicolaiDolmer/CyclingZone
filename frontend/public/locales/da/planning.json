@@ -152,7 +152,8 @@
       "fatigue": "Hvor træt rytteren er. Højere er mere træt.",
       "load": "Hvor hårdt løbet ventes at blive ved normal indsats: let, mellem eller hård.",
       "routeMatch": "Hvor godt rytteren passer til ruten. I et etapeløb kan du vælge hele løbet eller én etape."
-    }
+    },
+    "seasonLoad": "{days, plural, one {# løbsdag} other {# løbsdage}}"
   },
   "role": {
     "captain": "Kaptajn",

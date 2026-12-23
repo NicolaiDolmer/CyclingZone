@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateToOrdinal, monthTicks, formatOrdinalShort, formatRaceDateLabel, statusMeta, riderShortName, nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces } from "./plannerShared.js";
+import { dateToOrdinal, monthTicks, formatOrdinalShort, formatRaceDateLabel, statusMeta, riderFullName, nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces } from "./plannerShared.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -37,9 +37,9 @@ test("statusMeta: redundant glyf pr. status (ikke kun farve)", () => {
   assert.equal(statusMeta("unknown").key, "pending");
 });
 
-test("riderShortName: initial + efternavn", () => {
-  assert.equal(riderShortName({ firstname: "Lars", lastname: "Vermeulen" }), "L. Vermeulen");
-  assert.equal(riderShortName({ lastname: "Novak" }), "Novak");
+test("riderFullName: hele navnet, ingen initialer", () => {
+  assert.equal(riderFullName({ firstname: "Lars", lastname: "Vermeulen" }), "Lars Vermeulen");
+  assert.equal(riderFullName({ lastname: "Novak" }), "Novak");
 });
 
 // #2883: sæson-nudge — planneren viste ingen proaktiv besked om at S2 kunne

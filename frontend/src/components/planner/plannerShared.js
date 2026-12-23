@@ -164,8 +164,7 @@ export function statusMeta(status) {
   }
 }
 
-// Kort visningsnavn "L. Vermeulen" (fornavn-initial + efternavn).
-export function riderShortName(rider) {
-  const fn = rider?.firstname ? `${rider.firstname.slice(0, 1)}.` : "";
-  return `${fn} ${rider?.lastname ?? ""}`.trim();
+// Hele navnet: ingen forkortelser i spillet (#8419).
+export function riderFullName(rider) {
+  return `${rider?.firstname ?? ""} ${rider?.lastname ?? ""}`.trim();
 }

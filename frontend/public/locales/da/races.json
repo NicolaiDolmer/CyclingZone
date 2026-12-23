@@ -567,7 +567,7 @@
         "form": "Formen decayer mod 50 (cirka 25% følger med)",
         "fatigue": "Træthed nulstilles til 0",
         "injuries": "Skader nulstilles ikke",
-        "peaks": "Peak-planer er uændrede",
+        "peaks": "Planlagte formtoppe er uændrede",
         "wages": "Løn og rytterværdier opdateres søndag"
       },
       "firstRaceDay": "Løbene starter dagen efter sæsonskiftet, mindst 24 timer efter den gamle sæsons sidste løb.",
@@ -588,7 +588,7 @@
     "lens": {
       "entries": "Udtagelser",
       "routeMatch": "Rutematch",
-      "formPeak": "Form og peak",
+      "formPeak": "Form og formtop",
       "load": "Belastning",
       "form": "Form"
     },
@@ -625,8 +625,8 @@
     "cellFilledAria": "{rider}, {race}: {role}. Klik for at skifte.",
     "squadCount": "{count}/{max}",
     "loadSuffix": "{count, plural, one {# løbsdag} other {# løbsdage}}",
-    "peakWindow": "Peak-vindue · sigter mod {race}",
-    "peakWindowNoTarget": "Peak-vindue",
+    "peakWindow": "Formtop · sigter mod {race}",
+    "peakWindowNoTarget": "Formtop",
     "peakLocked": "låst",
     "backToMatrix": "Tilbage til sæsonmatrix",
     "cellPopover": {
@@ -713,8 +713,8 @@
       "remove": "Fjern rytter",
       "openRace": "Åbn {name}",
       "peaksHere": "Topper her: {names}",
-      "paybackHere": "Payback-hul her: {names} ({points} form)",
-      "paybackHereNoPoints": "Payback-hul her: {names}",
+      "paybackHere": "Formhul efter formtop her: {names} ({points} form)",
+      "paybackHereNoPoints": "Formhul efter formtop her: {names}",
       "clearSelection": "Ryd udtagelse",
       "sharesDay": "Deler løbsdag {day} med {race}",
       "sharesDays": "Deler løbsdagene {start}-{end} med {race}",

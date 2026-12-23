@@ -152,7 +152,8 @@
       "fatigue": "Lo cansado que está el corredor. Más alto es más cansado.",
       "load": "Lo dura que se espera la carrera con un esfuerzo normal: ligera, media o dura.",
       "routeMatch": "Lo bien que encaja el corredor con el recorrido. En una carrera por etapas puedes elegir toda la carrera o una etapa."
-    }
+    },
+    "seasonLoad": "{days, plural, one {# día de carrera} other {# días de carrera}}"
   },
   "role": {
     "captain": "Jefe de filas",

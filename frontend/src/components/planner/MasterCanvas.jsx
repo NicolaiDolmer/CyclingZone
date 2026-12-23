@@ -17,10 +17,12 @@ import { StarIcon, FlagIcon, CheckIcon, ArrowDownIcon } from "../ui";
 import TerrainTypeGlyph from "../race/TerrainTypeGlyph.jsx";
 import { terrainDisplayType } from "../../lib/terrainTypeIcons";
 import { bucketProfileType } from "../../lib/racePeek.ts";
-import { CZ, dateToOrdinal, monthTicks, statusMeta, riderShortName, formatRaceDateLabel, formatOrdinalShort } from "./plannerShared";
+import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, formatRaceDateLabel, formatOrdinalShort } from "./plannerShared";
 import { isPeakTargetOpen, isYouthPlannerRider } from "./plannerSquadModel";
 
-const VBW = 940, RAIL = 190, RRAIL = 132;
+const VBW = 940, RAIL = 246, RRAIL = 132;
+// Navnet har ca. 146 px foer rating-feltet; laengere navne afkortes med prikker, hele navnet staar i titlen.
+const fitRailName = (name) => (name.length > 22 ? `${name.slice(0, 21).trimEnd()}…` : name);
 const CX = RAIL, CW = VBW - RAIL - RRAIL;
 // #2519: AXIS +12px (fra 36) for at give plads til en dato-label pr. løbshoved
 // (item 1 i spec) uden at flytte månedsticks/NOW-markør's relative placering.
@@ -317,10 +319,10 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
             )}
             <text
               x="50" y={y0 + 24} fontSize="13.5" fill={CZ.ink} style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 500, cursor: "pointer" }}
-              tabIndex={0} role="button" aria-label={riderShortName(rd)}
+              tabIndex={0} role="button" aria-label={riderFullName(rd)}
               onClick={() => onSelectRider(rd.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelectRider(rd.id); } }}
-            >{riderShortName(rd)}</text>
+            >{fitRailName(riderFullName(rd))}<title>{riderFullName(rd)}</title></text>
             <text x="50" y={y0 + 39} fontSize="10" fill={CZ.t2} style={{ fontFamily: "'DM Sans', sans-serif" }}>{typeLabel}</text>
             {/* #2447: OVR-badge farvet efter samme evne-gradient (statColor/statTextColor,
                 SSOT for ALLE rating-visninger) i stedet for en fast ink/gold-kombination

@@ -9,7 +9,8 @@
   },
   "seasonMenu": {
     "label": "Season",
-    "option": "S{number}"
+    "option": "S{number}",
+    "optionLong": "Season {number}"
   },
   "notGenerated": {
     "title": "Season {number}'s calendar isn't ready yet",

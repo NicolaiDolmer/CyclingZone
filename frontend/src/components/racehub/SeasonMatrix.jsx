@@ -436,7 +436,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
             id="season-matrix-mobile-race"
             value={selectedMobileRace.id}
             onChange={(e) => { setMobileRaceId(e.target.value); setMobileStart(0); }}
-            className="w-full min-w-0 rounded-cz border border-cz-border bg-cz-card min-h-8 px-2 py-1.5 text-xs text-cz-1"
+            className="w-full min-w-0 rounded-cz border border-cz-border bg-cz-card min-h-11 px-2 py-1.5 text-xs text-cz-1"
           >
             {races.map((race) => <option key={race.id} value={race.id}>{race.name}</option>)}
           </select>
@@ -445,11 +445,11 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
               vinduet faktisk kan flytte sig. */}
           {(mobileWindow.canEarlier || mobileWindow.canLater) && (
           <div className="flex items-center justify-between gap-2 text-2xs text-cz-2">
-            <button type="button" disabled={!mobileWindow.canEarlier} onClick={() => setMobileStart((start) => shiftMobileRaceWindow(start, -1, mobileWindow.total))} className="min-h-8 rounded-cz border border-cz-border bg-cz-card px-3 text-xs font-medium text-cz-2 transition-colors duration-150 hover:text-cz-1 disabled:cursor-not-allowed disabled:opacity-40">
+            <button type="button" disabled={!mobileWindow.canEarlier} onClick={() => setMobileStart((start) => shiftMobileRaceWindow(start, -1, mobileWindow.total))} className="min-h-11 rounded-cz border border-cz-border bg-cz-card px-3 text-xs font-medium text-cz-2 transition-colors duration-150 hover:text-cz-1 disabled:cursor-not-allowed disabled:opacity-40">
               {t("matrix.mobile.earlier")}
             </button>
             <span className="tabular-nums text-center">{t("matrix.mobile.windowStatus", { first: mobileWindow.start + 1, last: mobileWindow.start + mobileWindow.days.length, total: mobileWindow.total })}</span>
-            <button type="button" disabled={!mobileWindow.canLater} onClick={() => setMobileStart((start) => shiftMobileRaceWindow(start, 1, mobileWindow.total))} className="min-h-8 rounded-cz border border-cz-border bg-cz-card px-3 text-xs font-medium text-cz-2 transition-colors duration-150 hover:text-cz-1 disabled:cursor-not-allowed disabled:opacity-40">
+            <button type="button" disabled={!mobileWindow.canLater} onClick={() => setMobileStart((start) => shiftMobileRaceWindow(start, 1, mobileWindow.total))} className="min-h-11 rounded-cz border border-cz-border bg-cz-card px-3 text-xs font-medium text-cz-2 transition-colors duration-150 hover:text-cz-1 disabled:cursor-not-allowed disabled:opacity-40">
               {t("matrix.mobile.later")}
             </button>
           </div>
@@ -502,7 +502,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
                       role == null ? t("matrix.cellEmptyAria", { rider: rider.name, race: selectedMobileRace.name }) : t("matrix.cellFilledAria", { rider: rider.name, race: selectedMobileRace.name, role: t(`tacticsOrders.roleLabel.${role}`) }),
                       trainedToday ? trainNowCopyFor(selectedMobileRace.id).rider : null,
                     ].filter(Boolean).join(" · ")}
-                    className={`w-full min-h-10 px-1 text-xs tabular-nums ${role == null ? "text-cz-3" : roleBadgeClass(role)} ${selectedMobileRace.withdrawn ? "opacity-40" : ""} ${trainedToday ? "text-cz-3" : ""}`}
+                    className={`w-full min-h-11 px-1 text-xs tabular-nums ${role == null ? "text-cz-3" : roleBadgeClass(role)} ${selectedMobileRace.withdrawn ? "opacity-40" : ""} ${trainedToday ? "text-cz-3" : ""}`}
                     style={trainedToday ? LOCK_HATCH : undefined}
                   >
                     {role == null ? (trainedToday ? <LockIcon size={11} className="mx-auto" aria-hidden="true" /> : (fit ?? "+")) : (selectedMobileRace.restGameDays?.includes(day.gameDay) ? <LockIcon size={11} className="mx-auto" /> : <>{ROLE_LETTER[role]}{fit != null && <span className={`ms-1 ${FIT_TEXT[fitTier(fit)]}`}>{fit}</span>}</>)}

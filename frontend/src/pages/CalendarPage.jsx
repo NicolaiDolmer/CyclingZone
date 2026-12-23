@@ -57,7 +57,7 @@ function copenhagenTodayISO() {
 }
 
 
-export default function CalendarPage() {
+export default function CalendarPage({ embedded = false }) {
   const { t, i18n } = useTranslation(["calendar", "common"]);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(/** @type {any} */ (null));
@@ -276,6 +276,7 @@ export default function CalendarPage() {
     return (
       <div>
         <CalendarControls
+          embedded={embedded}
           t={t} division={division} onDivision={setDivision} data={data}
           availableSeasons={availableSeasons} seasonNumber={displaySeasonNumber} onSeasonChange={onSeasonChange}
         />
@@ -298,6 +299,7 @@ export default function CalendarPage() {
     return (
       <div>
         <CalendarControls
+          embedded={embedded}
           t={t} division={division} onDivision={setDivision} data={data}
           availableSeasons={availableSeasons} seasonNumber={displaySeasonNumber} onSeasonChange={onSeasonChange}
         />
@@ -327,6 +329,7 @@ export default function CalendarPage() {
           (ellers var den virkningsløs på Mit hold / Alle hold — CodeRabbit #14). */}
       {!libraryV2 && (
         <CalendarControls
+          embedded={embedded}
           t={t}
           eyebrow={eyebrow}
           division={division}
@@ -390,10 +393,10 @@ export default function CalendarPage() {
           <CalendarViewSwitch t={t} view={view} onChange={setView} />
           <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-2">
             {view === "calendar" && (
-              <MonthNav t={t} label={monthLabel} onStep={stepCursor} />
+              <MonthNav embedded={embedded} t={t} label={monthLabel} onStep={stepCursor} />
             )}
             {availableSeasons.length > 1 && (
-              <SeasonSelect t={t} availableSeasons={availableSeasons} seasonNumber={displaySeasonNumber} onSeasonChange={onSeasonChange} />
+              <SeasonSelect t={t} availableSeasons={availableSeasons} seasonNumber={displaySeasonNumber} onSeasonChange={onSeasonChange} embedded={embedded} />
             )}
             {eyebrow && <span className="text-[13px] text-cz-2">{eyebrow}</span>}
           </div>
@@ -418,7 +421,7 @@ export default function CalendarPage() {
           ))}
         </div>
 
-        <MonthNav t={t} label={monthLabel} onStep={stepCursor} />
+        <MonthNav embedded={embedded} t={t} label={monthLabel} onStep={stepCursor} />
       </div>
 
       {/* Division dropdown only matters on the "divisions" tab */}
@@ -570,7 +573,7 @@ export default function CalendarPage() {
 // ("Sæson N · X løbsdage") flyttede fra den nedlagte PageHeader-subtitle herind
 // som venstre side af kontrolrækken; selects er T2's filterbar-slot
 // (docs/design/PAGE_TEMPLATES.md).
-function CalendarControls({ t, eyebrow = null, division, onDivision, data, availableSeasons = [], seasonNumber = null, onSeasonChange }) {
+function CalendarControls({ embedded = false, t, eyebrow = null, division, onDivision, data, availableSeasons = [], seasonNumber = null, onSeasonChange }) {
   const divisionTree = data?.divisions || [];
   if (!eyebrow && availableSeasons.length <= 1 && divisionTree.length === 0) return null;
   return (
@@ -580,7 +583,7 @@ function CalendarControls({ t, eyebrow = null, division, onDivision, data, avail
         {/* #2449: sæson-vælger — kun vist når der findes mere end én oprettet sæson
             (S1/S2/...), så managers kan planlægge mod næste sæsons program FØR den starter. */}
         {availableSeasons.length > 1 && (
-          <SeasonSelect t={t} availableSeasons={availableSeasons} seasonNumber={seasonNumber} onSeasonChange={onSeasonChange} />
+          <SeasonSelect t={t} availableSeasons={availableSeasons} seasonNumber={seasonNumber} onSeasonChange={onSeasonChange} embedded={embedded} />
         )}
         {/* Top-right division selector (mirrors the wireframe's "Division 1 ▾"). */}
         {divisionTree.length > 0 && (
@@ -602,31 +605,32 @@ function CalendarControls({ t, eyebrow = null, division, onDivision, data, avail
   );
 }
 
-function SeasonSelect({ t, availableSeasons, seasonNumber, onSeasonChange }) {
+function SeasonSelect({ t, availableSeasons, seasonNumber, onSeasonChange, embedded = false }) {
   return (
     <Select
       size="sm"
       value={seasonNumber ?? ""}
       onChange={(e) => onSeasonChange?.(e.target.value === "" ? null : Number(e.target.value))}
-      className="w-24"
+      className={embedded ? "w-36" : "w-24"}
       aria-label={t("seasonMenu.label")}
     >
       {availableSeasons.map((s) => (
-        <option key={s.id} value={s.number}>{t("seasonMenu.option", { number: s.number })}</option>
+        <option key={s.id} value={s.number}>{t(embedded ? "seasonMenu.optionLong" : "seasonMenu.option", { number: s.number })}</option>
       ))}
     </Select>
   );
 }
 
 // #7461: måned-pilene deles af fanerækken (flag off) og "Vis"-linjen (race_library_v2).
-function MonthNav({ t, label, onStep }) {
+function MonthNav({ t, label, onStep, embedded = false }) {
+  const target = embedded ? "inline-flex h-11 w-11 items-center justify-center sm:h-8 sm:w-8" : "p-1.5";
   return (
     <div className="flex items-center gap-1">
       <button
         type="button"
         onClick={() => onStep(-1)}
         aria-label={t("prevMonth")}
-        className="rounded-cz p-1.5 text-cz-2 hover:bg-cz-subtle hover:text-cz-1 transition-colors"
+        className={`rounded-cz ${target} text-cz-2 hover:bg-cz-subtle hover:text-cz-1 transition-colors`}
       >
         <ChevronLeftIcon size={18} aria-hidden="true" />
       </button>
@@ -637,7 +641,7 @@ function MonthNav({ t, label, onStep }) {
         type="button"
         onClick={() => onStep(1)}
         aria-label={t("nextMonth")}
-        className="rounded-cz p-1.5 text-cz-2 hover:bg-cz-subtle hover:text-cz-1 transition-colors"
+        className={`rounded-cz ${target} text-cz-2 hover:bg-cz-subtle hover:text-cz-1 transition-colors`}
       >
         <ChevronRightIcon size={18} aria-hidden="true" />
       </button>

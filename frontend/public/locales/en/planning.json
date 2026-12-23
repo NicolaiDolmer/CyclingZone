@@ -152,7 +152,8 @@
       "fatigue": "How tired the rider is. Higher is more tired.",
       "load": "How hard the race is expected to be at normal effort: light, medium or hard.",
       "routeMatch": "How well the rider suits the route. In a stage race you can choose the whole race or one stage."
-    }
+    },
+    "seasonLoad": "{days, plural, one {# race day} other {# race days}}"
   },
   "role": {
     "captain": "Captain",

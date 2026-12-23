@@ -17,7 +17,7 @@ import {
   Section, StarIcon, ExternalLinkIcon, ChartLineIcon, ChevronUpIcon, ChevronDownIcon,
   XIcon, CheckIcon, ArrowUpIcon, ArrowDownIcon, BlockedNote,
 } from "../ui";
-import { formatOrdinalShort, formatRaceDateLabel, riderShortName, dateToOrdinal } from "./plannerShared";
+import { formatOrdinalShort, formatRaceDateLabel, riderFullName, dateToOrdinal } from "./plannerShared";
 // #4212/#4271 "kortet som kontrakt": genbrug PRÆCIS samme værdi-linje som
 // Trup-fanen (effekt/dip/vindue/lås) — to formler for samme tal er
 // #3071-fejlklassen.
@@ -169,7 +169,7 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
               <span className="w-6 shrink-0 flex items-center justify-center">
                 {rider.nationality ? <Flag code={rider.nationality} className="text-[12px]" /> : <span className="font-mono text-3xs text-cz-2">—</span>}
               </span>
-              <span className="text-[12px] text-cz-1 w-28 truncate" title={top}>{riderShortName(rider)}</span>
+              <span className="text-[12px] text-cz-1 w-28 break-words leading-tight sm:w-40" title={top}>{riderFullName(rider)}</span>
               <span className="flex-1 h-2 bg-cz-subtle rounded-cz-pill overflow-hidden" title={top}>
                 <span className="block h-full rounded-cz-pill" style={{ width: `${score}%`, background: score > 70 ? "var(--text-1)" : score > 45 ? "var(--text-2)" : "var(--text-3)" }} />
               </span>
@@ -242,7 +242,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
     <div>
       <div className="flex justify-between items-center border-b border-cz-border pb-2 mb-3">
         <div>
-          <div className="text-[15px] font-semibold text-cz-1">{riderShortName(rider)}</div>
+          <div className="text-[15px] font-semibold text-cz-1">{riderFullName(rider)}</div>
           <div className="flex items-center gap-2 mt-1.5">
             {rider.primaryType && <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} size="sm" />}
             {rider.nationality && <Flag code={rider.nationality} className="text-[14px]" />}
