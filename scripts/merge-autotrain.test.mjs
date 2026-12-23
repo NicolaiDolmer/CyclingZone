@@ -176,22 +176,22 @@ describe('evaluatePr (udvaelgelse)', () => {
 });
 
 describe('#8331 eet samlet tog + deploy-reglen', () => {
-  it('op til TRAIN_MAX_BATCH (5) PR\'er i eet tog, aeldste foerst', () => {
-    const list = [1, 2, 3, 4, 5, 6, 7].map((n) => evalWith({ number: n }));
-    assert.equal(TRAIN_MAX_BATCH, 5);
-    assert.deepEqual(selectTrain(list), [1, 2, 3, 4, 5]);
+  it('op til TRAIN_MAX_BATCH (8) PR\'er i eet tog, aeldste foerst', () => {
+    const list = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => evalWith({ number: n }));
+    assert.equal(TRAIN_MAX_BATCH, 8);
+    assert.deepEqual(selectTrain(list), [1, 2, 3, 4, 5, 6, 7, 8]);
   });
-  it('op til TRAIN_MAX_DEPLOY (3) deploy-PR\'er (de aeldste), sidst i toget (ejer 20/11)', () => {
+  it('op til TRAIN_MAX_DEPLOY (5) deploy-PR\'er (de aeldste), sidst i toget (ejer 23/12)', () => {
     const list = [
       evalWith({ number: 10 }, { deploy: DEPLOYS }),
       evalWith({ number: 11 }),
       evalWith({ number: 12 }, { deploy: DEPLOYS }),
       evalWith({ number: 13 }),
       evalWith({ number: 14 }, { deploy: DEPLOYS }),
-      evalWith({ number: 15 }, { deploy: DEPLOYS }),
+      ...[15, 16, 17].map((number) => evalWith({ number }, { deploy: DEPLOYS })),
     ];
-    assert.equal(TRAIN_MAX_DEPLOY, 3);
-    assert.deepEqual(selectTrain(list), [11, 13, 10, 12, 14]);
+    assert.equal(TRAIN_MAX_DEPLOY, 5);
+    assert.deepEqual(selectTrain(list), [11, 13, 10, 12, 14, 15, 16]);
     assert.deepEqual(selectTrain(list, { maxDeploy: 1 }), [11, 13, 10]);
   });
   it('en solo-PR (migration/motor) er eneste deploy-PR i toget', () => {
@@ -202,8 +202,8 @@ describe('#8331 eet samlet tog + deploy-reglen', () => {
     assert.deepEqual(selectTrain(later), [30, 32], 'solo venter til et tog for sig selv');
   });
   it('fuldt tog: deploy-PR\'en faar sin plads, de stille venter', () => {
-    const list = [evalWith({ number: 1 }, { deploy: DEPLOYS }), ...[2, 3, 4, 5, 6].map((n) => evalWith({ number: n }))];
-    assert.deepEqual(selectTrain(list), [2, 3, 4, 5, 1]);
+    const list = [evalWith({ number: 1 }, { deploy: DEPLOYS }), ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => evalWith({ number: n }))];
+    assert.deepEqual(selectTrain(list), [2, 3, 4, 5, 6, 7, 8, 1]);
     assert.deepEqual(selectTrain(list, { maxBatch: 1 }), [1]);
   });
   it('ukendt deploy-status taeller som deploy (fail-safe)', () => {
@@ -383,7 +383,7 @@ describe('run (IO injiceret)', () => {
   });
 
   it('#5271 (Opus P1-2): afviste PR\'er giver plads; toget vaelges igen og skrives paa PR\'en', async () => {
-    const selected = [61, 62, 63, 64, 65, 66, 67].map((number) => evalWith({ number }));
+    const selected = [61, 62, 63, 64, 65, 66, 67, 68, 69, 70].map((number) => evalWith({ number }));
     const guardCalls = [];
     let notified = null;
     const calls = [];
@@ -398,9 +398,9 @@ describe('run (IO injiceret)', () => {
       notifyGuardRejections: ({ rejected }) => { notified = rejected.map((r) => [r.number, r.headSha]); },
       runQueue: ({ train }) => { calls.push(train); return 0; },
     });
-    assert.deepEqual(guardCalls, [[61, 62, 63, 64, 65], [63, 64, 65, 66, 67]]);
-    assert.deepEqual(calls, [[63, 64, 65, 66, 67]]);
-    assert.deepEqual(res.queued, [63, 64, 65, 66, 67]);
+    assert.deepEqual(guardCalls, [[61, 62, 63, 64, 65, 66, 67, 68], [63, 64, 65, 66, 67, 68, 69, 70]]);
+    assert.deepEqual(calls, [[63, 64, 65, 66, 67, 68, 69, 70]]);
+    assert.deepEqual(res.queued, [63, 64, 65, 66, 67, 68, 69, 70]);
     assert.deepEqual(notified, [[61, HEAD], [62, HEAD]]);
   });
 
