@@ -167,7 +167,7 @@
       "u23": "You have {count, plural, one {# U23 rider} other {# U23 riders}}, and you start on 0 points."
     },
     "nextRace": "The next race in your group is {race} on {date}.",
-    "underWay": "A race is under way in that group, so you join when it finishes.",
+    "notFree": "The place isn't free yet. Sign up now, and you join as soon as it is.",
     "noRaces": "There are no more races in your group this season.",
     "needs": {
       "junior": "A team needs {required} juniors, and injured riders count too. You have {count}.",
@@ -178,7 +178,7 @@
     "alsoTraining": "The team is also on Train only. It switches to Enter races when you join.",
     "waiting": {
       "race": "{race} is under way in your group. You join after the last stage on {date}, and it happens by itself.",
-      "unknown": "A race is under way in your group. You join when it finishes, and it happens by itself."
+      "notFree": "The place isn't free yet. You join as soon as it is, and it happens by itself."
     },
     "withdrawn": "You can sign up again whenever you like.",
     "full": "The groups are put together again at the season change.",

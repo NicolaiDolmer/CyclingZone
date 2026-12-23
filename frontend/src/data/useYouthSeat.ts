@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../lib/apiFetch.ts";
 import type { YouthSquad } from "../lib/youthSquadPages.ts";
-import { parseYouthSeat, type YouthSeat } from "../components/squad/youthJoinModel.ts";
+import { parseYouthSeat, tookEffect, type YouthSeat } from "../components/squad/youthJoinModel.ts";
 import { queryKeys } from "./queryKeys.ts";
 import { queryOptions } from "./queryPolicy.ts";
 import { apiRead, scopedHeaders, useDataScope } from "./useDataScope.ts";
@@ -14,13 +14,12 @@ import { apiRead, scopedHeaders, useDataScope } from "./useDataScope.ts";
 export type SeatAction = "join" | "withdraw";
 
 export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
-  const { runtime, scope, ready, team, bootstrapLoading, error } = useDataScope();
+  const { runtime, scope, ready, team } = useDataScope();
   const { client } = runtime;
-  const enabled = ready && team !== null;
   const query = useQuery({
     ...queryOptions("live"),
     queryKey: queryKeys.squad.youthSeat(scope, squad),
-    enabled,
+    enabled: ready && team !== null,
     queryFn: apiRead(runtime, scope, `/api/youth-seat?squad=${squad}`, parseYouthSeat, { source: "youth-seat" }),
   }, client);
   const [withdrawn, setWithdrawn] = useState(false);
@@ -36,6 +35,7 @@ export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
     setSaving(true);
     setFailed(null);
     let refetch = false;
+    let unanswered = false;
     let finish: (() => void) | undefined;
     try {
       finish = runtime.beginWrite(scope);
@@ -54,21 +54,23 @@ export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
         // Pladsen har ændret sig siden sidst: vis det, der gælder nu.
         refetch = true;
       } else {
-        setFailed(action);
+        unanswered = true;
       }
     } catch {
-      setFailed(action);
+      unanswered = true;
     } finally {
       // Læsninger venter på skrivningen, så den slutter før genindlæsningen.
       finish?.();
-      if (refetch) await reload();
+      if (refetch || unanswered) await reload();
+      if (unanswered) {
+        setFailed(action);
+        onChanged?.();
+      }
       setSaving(false);
     }
   }, [client, runtime, scope, squad, reload, onChanged]);
 
-  return {
-    loading: !error && (bootstrapLoading || (enabled && query.isPending)),
-    seat: query.data ?? null,
-    withdrawn, saving, failed, act, reload,
-  };
+  const seat = query.data ?? null;
+  // Var trykket lykkedes alligevel, viser pladsen det, og så er der ingen fejl at melde.
+  return { seat, withdrawn, saving, failed: failed && !tookEffect(failed, seat) ? failed : null, act, reload };
 }

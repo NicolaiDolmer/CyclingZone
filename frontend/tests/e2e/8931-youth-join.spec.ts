@@ -6,18 +6,26 @@ import { installOptOutMocks } from "./5944-mocks.ts";
 import { previewSeatAnswer, previewSeatSquads, previewYouthSeat, type SeatState } from "../../src/preview/youthSeatMock.ts";
 import type { YouthSquad } from "../../src/lib/youthSquadPages.ts";
 
-interface SeatMock { state: SeatState | null; calls: string[]; fail?: number }
+interface SeatMock {
+  state: SeatState | null; calls: string[]; fail?: number;
+  /** GET svarer først, når denne er færdig. */
+  hold?: Promise<void>;
+  /** Skrivningen lykkes på serveren, men svaret når aldrig frem. */
+  lost?: SeatState;
+}
 
 async function openSquad(page: Page, squad: YouthSquad, mock: SeatMock) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await installOptOutMocks(page, { available: true, trainOnly: false, puts: [] });
-  await page.route("**/api/youth-seat**", (route: Route) => {
+  await page.route("**/api/youth-seat**", async (route: Route) => {
     const request = route.request();
     const method = request.method();
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    if (method === "GET" && mock.hold) await mock.hold;
     if (method === "GET") return json(route, mock.state ? { available: true, ...previewYouthSeat(squad, mock.state) } : { available: false });
     mock.calls.push(`${method} ${new URL(request.url()).pathname}`);
+    if (mock.lost) { mock.state = mock.lost; return route.abort("timedout"); }
     if (mock.fail) return json(route, { error: "youth_seat" }, mock.fail);
     return json(route, previewSeatAnswer(squad, method));
   });
@@ -38,6 +46,23 @@ test("#8931 slukket: ingen fane, truppen er åben, og løbsvalget er der", async
   await expect(page.getByTestId("youth-join")).toHaveCount(0);
   await expect(tabs(page)).toHaveCount(6);
   await expect(races(page).filter({ visible: true })).toHaveCount(1);
+});
+
+test("#8931 et langsomt svar om pladsen holder ikke siden tilbage", async ({ page }) => {
+  let release = () => {};
+  const mock: SeatMock = { state: "ready", calls: [], hold: new Promise<void>((done) => { release = done; }) };
+  await openSquad(page, "junior", mock);
+  await expect(page.getByRole("link", { name: "Oskar Lind" })).toBeVisible();
+  release();
+  await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "ready");
+});
+
+test("#8931 svaret går tabt, men holdet er med: siden siger ikke, at det gik galt", async ({ page }) => {
+  await openSquad(page, "junior", { state: "ready", calls: [], lost: "in" });
+  const join = page.getByTestId("youth-join");
+  await join.getByRole("button", { name: /Join races|Deltag i løb/ }).click();
+  await expect(join).toHaveAttribute("data-state", "in");
+  await expect(join.getByRole("alert")).toHaveCount(0);
 });
 
 for (const squad of ["junior", "u23"] as const) {

@@ -167,7 +167,7 @@
       "u23": "Du har {count, plural, one {# U23-rytter} other {# U23-ryttere}}, og du starter på 0 point."
     },
     "nextRace": "Næste løb i din gruppe er {race} {date}.",
-    "underWay": "Et løb er i gang i den gruppe, så du kommer med, når det er slut.",
+    "notFree": "Pladsen er ikke fri endnu. Tilmeld dig nu, så kommer du med, så snart den er det.",
     "noRaces": "Der er ikke flere løb i din gruppe i denne sæson.",
     "needs": {
       "junior": "Et hold skal have {required} juniorer, og skadede tæller med. Du har {count}.",
@@ -178,7 +178,7 @@
     "alsoTraining": "Holdet står også på Kun træning. Det skifter til Kør løb, når du deltager.",
     "waiting": {
       "race": "{race} er i gang i din gruppe. Du kommer med efter sidste etape {date}, helt af sig selv.",
-      "unknown": "Et løb er i gang i din gruppe. Du kommer med, når det er slut, helt af sig selv."
+      "notFree": "Pladsen er ikke fri endnu. Du kommer med, så snart den er det, helt af sig selv."
     },
     "withdrawn": "Du kan tilmelde dig igen, når du vil.",
     "full": "Grupperne bliver sat sammen igen ved sæsonskiftet.",

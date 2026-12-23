@@ -13,7 +13,7 @@ export interface YouthSeat {
   /** Ryttere, der tæller med til de 6 (skadede tæller med). */
   startable: number;
   trainOnly: boolean;
-  /** Får holdet pladsen med det samme? Nej, når et løb er i gang i gruppen. */
+  /** Får holdet pladsen med det samme? Nej, når ingen plads i gruppen er fri endnu. */
   startsNow: boolean;
   /** Egne ryttere på andre trupper og tilbud i akademiet, der kan hjælpe; kun når holdet mangler ryttere. */
   find: { junior: number; u23: number; senior: number; offers: number } | null;
@@ -38,6 +38,10 @@ export function parseYouthSeat(data: unknown): YouthSeat | null {
 export const hasNoPlace = (seat: YouthSeat | null) =>
   seat != null && (seat.status === "ready" || seat.status === "short" || seat.status === "waiting" || seat.status === "full");
 
+/** Et tryk uden svar (netfejl, timeout) kan være lykkedes alligevel. Pladsen afgør det. */
+export const tookEffect = (action: "join" | "withdraw", seat: YouthSeat | null) =>
+  seat != null && (action === "join" ? seat.status === "seated" || seat.status === "waiting" : seat.status !== "waiting");
+
 export interface Sentence { key: string; params?: Record<string, string | number> }
 export interface JoinView {
   kind: "ready" | "training" | "withdrawn" | "short" | "waiting" | "in" | "full";
@@ -52,10 +56,11 @@ interface ViewOptions {
   day: (iso: string, endsSentence: boolean) => string;
 }
 
-/** Løbene under teksten. Et ventende hold ser kun det næste, når det er med; er et løb i gang, kendes det ikke endnu. */
+/** Løbene under teksten. Et ventende hold ser kun det næste, når det er med, og kun når datoen er kendt. */
 export function listedRaces(seat: YouthSeat): SeatRace[] {
   if (seat.status === "ready" && !seat.startsNow) return [];
-  return seat.status === "waiting" ? seat.nextRaces.slice(0, 1) : seat.nextRaces;
+  if (seat.status === "waiting") return seat.wait?.until ? seat.nextRaces.slice(0, 1) : [];
+  return seat.nextRaces;
 }
 
 /** null = ingen fane. */
@@ -79,12 +84,12 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
     case "waiting": {
       const { raceName, until } = seat.wait ?? {};
       return { kind: "waiting", title: { key: "join.title.waiting", params: { group } }, action: "withdraw",
-        text: [[raceName && until ? { key: "join.waiting.race", params: { race: raceName, date: day(until, false) } } : { key: "join.waiting.unknown" }]] };
+        text: [[raceName && until ? { key: "join.waiting.race", params: { race: raceName, date: day(until, false) } } : { key: "join.waiting.notFree" }]] };
     }
     case "full":
       return { kind: "full", title: { key: "join.title.full" }, action: null, text: [[{ key: "join.full" }]] };
     default: {
-      const start = seat.startsNow ? nextRace : [{ key: "join.underWay" }];
+      const start = seat.startsNow ? nextRace : [{ key: "join.notFree" }];
       const switches = [{ key: "join.switch" }, ...start];
       if (withdrawn) {
         return { kind: "withdrawn", title: { key: "join.title.withdrawn" }, action: "join",

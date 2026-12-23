@@ -167,7 +167,7 @@
       "u23": "Tienes {count, plural, one {# ciclista sub-23} other {# ciclistas sub-23}} y empiezas con 0 puntos."
     },
     "nextRace": "La próxima carrera de tu grupo es {race}, {date}.",
-    "underWay": "Hay una carrera en curso en ese grupo, así que entras cuando termine.",
+    "notFree": "La plaza aún no está libre. Inscríbete ahora y entras en cuanto se libere.",
     "noRaces": "No quedan más carreras en tu grupo esta temporada.",
     "needs": {
       "junior": "Un equipo necesita {required} júniors, y los lesionados también cuentan. Tienes {count}.",
@@ -178,7 +178,7 @@
     "alsoTraining": "El equipo también está en Solo entrenar. Pasa a Participar en carreras cuando te inscribes.",
     "waiting": {
       "race": "{race} está en curso en tu grupo. Entras después de la última etapa, {date}, sin que tengas que hacer nada.",
-      "unknown": "Hay una carrera en curso en tu grupo. Entras cuando termine, sin que tengas que hacer nada."
+      "notFree": "La plaza aún no está libre. Entras en cuanto se libere, sin que tengas que hacer nada."
     },
     "withdrawn": "Puedes inscribirte de nuevo cuando quieras.",
     "full": "Los grupos se vuelven a formar con el cambio de temporada.",

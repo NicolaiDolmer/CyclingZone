@@ -97,7 +97,8 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
       onChange={(mode) => { void optOut.setMode(mode); }} />
   );
 
-  if (status === "loading" || (status === "ready" && join.loading)) return <PageLoader />;
+  // Siden venter ikke på pladsen: kommer svaret senere, kommer fanen, når det er der.
+  if (status === "loading") return <PageLoader />;
   if (status === "disabled") return <Navigate to="/team" replace />;
 
   const title = team?.name

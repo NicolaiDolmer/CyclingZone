@@ -167,7 +167,7 @@
       "u23": "Je hebt {count, plural, one {# U23-renner} other {# U23-renners}} en je begint met 0 punten."
     },
     "nextRace": "De volgende koers in je groep is {race} op {date}.",
-    "underWay": "Er is een koers bezig in die groep, dus je doet mee zodra die klaar is.",
+    "notFree": "De plek is nog niet vrij. Schrijf je nu in, dan doe je mee zodra die vrijkomt.",
     "noRaces": "Er zijn dit seizoen geen koersen meer in je groep.",
     "needs": {
       "junior": "Een team heeft {required} junioren nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}.",
@@ -178,7 +178,7 @@
     "alsoTraining": "Het team staat ook op Alleen trainen. Het gaat naar Aan koersen deelnemen zodra je deelneemt.",
     "waiting": {
       "race": "{race} is bezig in je groep. Je doet mee na de laatste etappe op {date}, helemaal vanzelf.",
-      "unknown": "Er is een koers bezig in je groep. Je doet mee zodra die klaar is, helemaal vanzelf."
+      "notFree": "De plek is nog niet vrij. Je doet mee zodra die vrijkomt, helemaal vanzelf."
     },
     "withdrawn": "Je kunt je weer inschrijven wanneer je wilt.",
     "full": "De groepen worden bij de seizoenswisseling opnieuw samengesteld.",
