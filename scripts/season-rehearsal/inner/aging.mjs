@@ -12,13 +12,12 @@ const ABILITIES = ['climbing', 'time_trial', 'flat', 'tempo', 'sprint', 'acceler
 const FILE = '/out/aging-off.json';
 const MIDDLE = '/out/aging-middle.json';
 
-/** The known riders who are aged at the stop, and how many of them have retired from a manager's team: he is told after the last rider. */
+/** The riders who are aged at the stop, new ones too, and how many of them have retired from a manager's team: he is told after the last rider. */
 export const AT_THE_STOP = `SELECT COALESCE(json_agg(l.rider_id), '[]') AS aged,
     count(*) FILTER (WHERE l.retired_this_season AND r.is_retired AND t.user_id IS NOT NULL) AS told
-  FROM rider_development_log l JOIN rehearsal.riders_before b ON b.id = l.rider_id JOIN riders r ON r.id = l.rider_id LEFT JOIN teams t ON t.id = r.team_id
+  FROM rider_development_log l JOIN riders r ON r.id = l.rider_id LEFT JOIN teams t ON t.id = r.team_id
   WHERE l.season_id = '${S7}'`;
 export const NO_HISTORY = `SELECT count(*) FROM rider_development_log l WHERE l.season_id = '${S7}' AND l.rider_id <> ALL($1::uuid[])
-  AND EXISTS (SELECT 1 FROM rehearsal.riders_before b WHERE b.id = l.rider_id)
   AND NOT EXISTS (SELECT 1 FROM rider_derived_ability_history h WHERE h.rider_id = l.rider_id AND h.source = 'season_transition' AND h.season_number = 7)`;
 
 /** rider:ability -> points lost in this cutover (a gain is negative). */
@@ -42,15 +41,14 @@ if (process.argv[1]?.endsWith('aging.mjs')) await run(async () => {
   }
   if (['middle', 'more'].includes(argument('part'))) {
     // A stop before or after the aging would prove nothing about the middle of it.
-    const agedRiders = await db.count(`SELECT count(*) FROM rider_development_log WHERE season_id = '${S7}'`);
+    const [{ aged, told }] = await db.query(AT_THE_STOP);
     if (argument('part') === 'middle') {
-      result('I11', agedRiders ? 0 : 1);
-      const [{ aged, told }] = await db.query(AT_THE_STOP);
-      writeFileSync(MIDDLE, JSON.stringify({ agedRiders, aged, told: Number(told) }));
+      result('I11', aged.length ? 0 : 1);
+      writeFileSync(MIDDLE, JSON.stringify({ aged, told: Number(told) }));
       return;
     }
     const stop = JSON.parse(readFileSync(MIDDLE, 'utf8'));
-    result('I11', agedRiders > stop.agedRiders ? 0 : 1);
+    result('I11', aged.length > stop.aged.length ? 0 : 1);
     // The game writes the history after the last rider, for those aged in the same run. Only the riders from before the stop may lack it.
     result('I10', await db.count(NO_HISTORY, [stop.aged]));
     return;

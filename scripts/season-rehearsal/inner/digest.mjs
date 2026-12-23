@@ -72,20 +72,28 @@ async function fingerprints(db, area, [table, where = 'true']) {
   return Object.fromEntries(rows.map(({ print, n }) => [`${table}:${print}`, n]));
 }
 
-/** Red for the known reason: exactly the riders from before the stop lack their history (M20) and their notice (M12), or nobody does. */
-export const otherReasons = (found, stop) => [[found.M20, stop.aged.length], [found.M12, stop.told]].filter(([rows, missed]) => rows && rows !== missed).length;
+/** Red for the known reason: exactly the riders from before the stop lack their history (M20) and their notice (M12), or nobody does.
+ *  A row too many is never the known reason: a notice sent twice must not hide behind one that is missing. */
+export const otherReasons = (found, stop) => [[found.M20, stop.aged.length], [found.M12, stop.told]]
+  .filter(([{ extra, missing }, expected]) => extra || (missing && missing !== expected)).length;
 
 /** The same prints without the new riders' rows whose number is chance. Every known rider's row stays. */
 export const withoutChance = (prints) => Object.fromEntries(Object.entries(prints).filter(([print]) => !Object.values(BY_CHANCE).includes(print)));
 
-/** Rows found in one run only. A changed row is missing on one side and extra on the other: one difference. */
-export function countDifferences(one, other) {
+/** Rows found in one run only: extra are only in the first, missing are only in the other. */
+export function differences(one, other) {
   let extra = 0;
   let missing = 0;
   for (const print of new Set([...Object.keys(one), ...Object.keys(other)])) {
     const difference = (one[print] ?? 0) - (other[print] ?? 0);
     if (difference > 0) extra += difference; else missing -= difference;
   }
+  return { extra, missing };
+}
+
+/** A changed row is missing on one side and extra on the other: one difference. */
+export function countDifferences(one, other) {
+  const { extra, missing } = differences(one, other);
   return Math.max(extra, missing);
 }
 
@@ -102,9 +110,9 @@ if (process.argv[1]?.endsWith('digest.mjs')) {
     if (argument('part') === 'save') { writeFileSync(file, JSON.stringify(prints)); return; }
     const saved = JSON.parse(readFileSync(file, 'utf8'));
     const compared = area === 'season' ? withoutChance : (all) => all;
-    const found = Object.fromEntries(Object.keys(prints).map((check) => [check, countDifferences(compared(prints[check]), compared(saved[check]))]));
-    for (const [check, rows] of Object.entries(found)) result(check, rows);
-    if (argument('stopped') === 'aging') result('I10', otherReasons(found, JSON.parse(readFileSync('/out/aging-middle.json', 'utf8'))));
+    for (const check of Object.keys(prints)) result(check, countDifferences(compared(prints[check]), compared(saved[check])));
+    const [M12, M20] = argument('stopped') === 'aging' ? ['M12', 'M20'].map((check) => differences(prints[check], saved[check])) : [];
+    if (M12) result('I10', otherReasons({ M12, M20 }, JSON.parse(readFileSync('/out/aging-middle.json', 'utf8'))));
     if (area === 'season') {
       const [now, before] = [prints, saved].map((all) => Object.assign({}, ...Object.values(all)));
       for (const [check, print] of Object.entries(BY_CHANCE)) result(check, Math.abs((now[print] ?? 0) - (before[print] ?? 0)), 0, 'skip');

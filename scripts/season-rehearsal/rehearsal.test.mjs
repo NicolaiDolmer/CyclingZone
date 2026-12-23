@@ -15,7 +15,7 @@ import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } f
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
-import { comparable, countDifferences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
+import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
@@ -215,10 +215,19 @@ test('G6B and G11 stop in the middle of the aging, and prove that they did', () 
 
 test('after a stop in the middle of the aging, only the riders from before it may lack history and notice', () => {
   const stop = { aged: ['a', 'b', 'c'], told: 1 };
-  assert.equal(otherReasons({ M12: 1, M20: 3 }, stop), 0);
-  assert.equal(otherReasons({ M12: 0, M20: 0 }, stop), 0); // the game no longer loses them
-  assert.equal(otherReasons({ M12: 1, M20: 4 }, stop), 1);
-  assert.equal(otherReasons({ M12: 2, M20: 2 }, stop), 2);
+  const same = { extra: 0, missing: 0 };
+  const lacks = (missing, extra = 0) => ({ extra, missing });
+  assert.equal(otherReasons({ M12: lacks(1), M20: lacks(3) }, stop), 0);
+  assert.equal(otherReasons({ M12: same, M20: same }, stop), 0); // the game no longer loses them
+  assert.equal(otherReasons({ M12: lacks(1), M20: lacks(4) }, stop), 1);
+  assert.equal(otherReasons({ M12: lacks(0, 1), M20: lacks(2) }, stop), 2);
+  // Three known and four new riders were aged before the stop: all seven lack their history.
+  const whole = { 'h:a': 1, 'h:b': 1, 'h:c': 1, 'h:d': 1, 'h:new': 9 };
+  assert.equal(otherReasons({ M12: same, M20: differences({ 'h:d': 1, 'h:new': 5 }, whole) }, { aged: Array(7).fill('x'), told: 0 }), 0);
+  // Two notices are missing and two others are sent twice: M12 shows 2, as expected, but it is not the known reason.
+  const notices = [{ 'n:c': 2, 'n:d': 2 }, { 'n:a': 1, 'n:b': 1, 'n:c': 1, 'n:d': 1 }];
+  assert.equal(countDifferences(...notices), 2);
+  assert.equal(otherReasons({ M12: differences(...notices), M20: same }, { aged: [], told: 2 }), 1);
 });
 
 test('every control has a public number, and the planted breaches belong to controls', () => {
