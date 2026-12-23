@@ -1958,7 +1958,7 @@
       },
       "assistantFill": {
         "title": "Cuándo rellena el asistente una alineación",
-        "text": "El asistente nunca sobrescribe una alineación que hayas fijado tú, y nunca toca un día de carrera que vaciaste a propósito. Lo que hace por su cuenta depende del ajuste que yo tenga puesto: puede dejarte todas las alineaciones a ti, puede rellenar una carrera que dejaste completamente vacía poco antes de que empiece, o puedes activarlo para tu equipo y dejar que elija. Sea cual sea el ajuste, un equipo que está vacío o por debajo de seis ciclistas cuando empieza la carrera se rellena igualmente hasta seis para que tomes la salida. Si tu plantilla estaba completamente vacía y el asistente la rellenó por ti, recibes un mensaje en tu bandeja de entrada para que puedas revisar las elecciones y cambiarlas si quieres."
+        "text": "El asistente nunca sobrescribe una alineación que hayas fijado tú, y nunca toca un día de carrera que vaciaste a propósito. Lo que hace por su cuenta depende del ajuste que yo tenga puesto: puede dejarte todas las alineaciones a ti, puede rellenar una carrera que dejaste completamente vacía poco antes de que empiece, o puedes activarlo para tu equipo y dejar que elija. Sea cual sea el ajuste, tu asistente ayuda cuando empieza la carrera: si tu equipo está completamente vacío, elige una plantilla completa. Si elegiste menos de seis ciclistas, completa hasta seis. Si tienes muy pocos ciclistas libres, puede que tu equipo no tome la salida. Si tu plantilla estaba completamente vacía y el asistente la rellenó por ti, recibes un mensaje en tu bandeja de entrada para que puedas revisar las elecciones y cambiarlas si quieres."
       },
       "scouting": {
         "title": "Ojear otras divisiones",

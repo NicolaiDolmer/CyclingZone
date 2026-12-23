@@ -1958,7 +1958,7 @@
       },
       "assistantFill": {
         "title": "Wanneer de assistent een opstelling invult",
-        "text": "De assistent overschrijft nooit een opstelling die je zelf hebt ingesteld, en raakt nooit een koersdag aan die je bewust hebt gewist. Wat hij uit zichzelf doet, hangt af van de instelling die ik draai: hij kan elke opstelling aan jou overlaten, hij kan een koers die je helemaal leeg liet kort voor de start invullen, of je kunt hem voor je team aanzetten en hem laten kiezen. Welke instelling ook, een team dat leeg is of onder zes renners zit wanneer de koers start, wordt nog steeds tot zes aangevuld zodat je aan de start komt. Als je selectie helemaal leeg was en de assistent hem voor je invulde, krijg je een bericht in je inbox zodat je de keuzes kunt controleren en ze kunt wijzigen als je wilt."
+        "text": "De assistent overschrijft nooit een opstelling die je zelf hebt ingesteld, en raakt nooit een koersdag aan die je bewust hebt gewist. Wat hij uit zichzelf doet, hangt af van de instelling die ik draai: hij kan elke opstelling aan jou overlaten, hij kan een koers die je helemaal leeg liet kort voor de start invullen, of je kunt hem voor je team aanzetten en hem laten kiezen. Welke instelling ook, je assistent helpt wanneer de koers start: is je team helemaal leeg, dan kiest hij een volledige selectie. Heb je minder dan zes renners gekozen, dan vult hij aan tot zes. Heb je te weinig vrije renners, dan kan het zijn dat je team niet start. Als je selectie helemaal leeg was en de assistent hem voor je invulde, krijg je een bericht in je inbox zodat je de keuzes kunt controleren en ze kunt wijzigen als je wilt."
       },
       "scouting": {
         "title": "Andere divisies scouten",
