@@ -65,7 +65,7 @@ async function readFlagRows(supabase, keys) {
  * læses de afledte forudsætninger samtidig. Svar og fejlmeldinger er de samme som én ad gangen.
  */
 // `today` (dansk dato) injiceres i tests (AGENTS.md regel 16); i drift er det dagens dato i Koebenhavn.
-export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, reportError = () => {}, onDegraded = () => {}, today = copenhagenDateString } = {}) {
+export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, reportError = () => {}, onDegraded = () => {}, today = copenhagenDateString, now = Date.now } = {}) {
   const keys = PLAYER_VISIBLE_FLAG_KEYS;
   const readingRows = settle(readFlagRows(supabase, keys));
   const viewerIsBeta = await isBetaTester;
@@ -90,8 +90,8 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
   const fatigueOn = flags[FATIGUE_NOW_7801_FLAG_KEY] && evaluateFatigueNow7801Flag(stages.get(FATIGUE_NOW_7801_FLAG_KEY));
   const start = (needed, read) => (needed ? settle(read()) : null);
   const [curveB, xp, conditionV2, market] = await Promise.all([
-    start(flags[DEVELOPMENT_CURVE_B_FLAG_KEY], () => readDevelopmentCurveBParams({ supabase })),
-    start(flags[DEVELOPMENT_XP_FLAG_KEY], async () => loadDevelopmentXp({ supabase, tickDate: today(), log: { warn() {}, error() {} } })),
+    start(flags[DEVELOPMENT_CURVE_B_FLAG_KEY], () => readDevelopmentCurveBParams({ supabase, now })),
+    start(flags[DEVELOPMENT_XP_FLAG_KEY], async () => loadDevelopmentXp({ supabase, now, tickDate: today(), log: { warn() {}, error() {} } })),
     start(flags[RACE_DATE_TRAINING_DAY_FLAG_KEY] || fatigueOn, () => isConditionModelV2Enabled(supabase)),
     start(flags.auto_accept_enabled, () => isMarketTransportEnabled2176(supabase)),
   ]);
@@ -146,7 +146,7 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
  * @param {Function} deps.isViewerBetaTester (req) => Promise<boolean>, api.js' laese-gate
  * @param {Function} [deps.reportError]      (error, context) — captureException i prod
  */
-export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError = () => {} }) {
+export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError = () => {}, today = copenhagenDateString, now = Date.now }) {
   const router = express.Router();
 
   // Offentligt endpoint → et direkte rateLimit()-kald (ikke buildLimiter-
@@ -181,7 +181,7 @@ export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTe
     try {
       const isBetaTester = authenticated && isViewerBetaTester(req).then((beta) => beta === true);
       let degraded = false;
-      const flags = await readPlayerFeatureFlags(supabase, { isBetaTester, reportError, onDegraded: () => { degraded = true; } });
+      const flags = await readPlayerFeatureFlags(supabase, { isBetaTester, reportError, onDegraded: () => { degraded = true; }, today, now });
       // Svaret afhaenger af viewerens beta-status og af et flag ejeren kan
       // flippe naar som helst: ingen cache, heller ikke i browseren.
       res.set("Cache-Control", "no-store");

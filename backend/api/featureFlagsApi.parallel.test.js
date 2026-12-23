@@ -12,6 +12,7 @@ const FATIGUE = "fatigue_now_7801", MARKET = "auto_accept_enabled", MIDNIGHT = "
 const DERIVED = [CURVE, XP, RACE_DATE, FATIGUE, MARKET];
 const CHAIN = { training_tick_per_race_day: "on", training_condition_per_date: "on", condition_model_v2: "on" };
 const TODAY = "2026-12-24";
+const CLOCK = { today: () => TODAY, now: () => Date.parse("2026-12-24T12:00:00Z") };
 const CURVE_B_TEST_PARAMS = Object.freeze({
   rate: 10, levelExponent: 2, capExponent: 0.5,
   load: { fromAge: 16, fullAge: 24, floor: 0.5 },
@@ -43,7 +44,7 @@ async function read(rows, { fail, ...options } = {}) {
   const reports = [];
   let done = false, waits = 0;
   const result = readPlayerFeatureFlags(supabase, {
-    today: () => TODAY, reportError: (error, context) => reports.push([error.message, context.tags.read]), ...options,
+    ...CLOCK, reportError: (error, context) => reports.push([error.message, context.tags.read]), ...options,
   }).finally(() => { done = true; });
   result.catch(() => {});
   while (!done) {
@@ -109,7 +110,9 @@ test("endpointet læser beta-status og kontakterne samtidig efter login-tjekket"
   let sawFlags;
   const flagsStarted = new Promise((resolve) => { sawFlags = resolve; });
   const app = express();
+  const clock = { today: t.mock.fn(CLOCK.today), now: CLOCK.now };
   app.use(createFeatureFlagsRouter({
+    ...clock,
     supabase: { from: (table) => { sawFlags(); return supabase.from(table); } },
     requireAuth: async (_req, _res, next) => { order.push("login"); await next(); },
     // Svarer først, når kontakterne er i gang. Kørte de efter hinanden, ville kaldet hænge.
@@ -121,6 +124,7 @@ test("endpointet læser beta-status og kontakterne samtidig efter login-tjekket"
   const response = await fetch(`http://127.0.0.1:${server.address().port}/`, { headers: { authorization: "Bearer x" }, signal: AbortSignal.timeout(5000) });
   assert.equal((await response.json()).flags.tactics_ready_7864, true);
   assert.deepEqual(order, ["login", "kontakter"]);
+  assert.ok(clock.today.mock.callCount() > 0, "ruten bruger det ur, den får");
 });
 
 test("beta-status bestemmer stadig, hvad en tester ser", async () => {
@@ -134,7 +138,7 @@ test("fejler beta-status, kastes den fejl, og en samtidig fejl i kontakterne mel
   const degraded = [];
   const supabase = steppedSupabase({}, { fail: ["batch"] });
   const result = readPlayerFeatureFlags(supabase, {
-    isBetaTester: Promise.reject(new Error("beta nede")), reportError: (error) => reports.push(error), onDegraded: () => degraded.push(1),
+    ...CLOCK, isBetaTester: Promise.reject(new Error("beta nede")), reportError: (error) => reports.push(error), onDegraded: () => degraded.push(1),
   });
   supabase.release();
   await assert.rejects(result, /beta nede/);
