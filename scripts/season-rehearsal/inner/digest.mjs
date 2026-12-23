@@ -1,7 +1,9 @@
 // Is this run's outcome the same as an earlier one's? Every row the player can feel is turned into
 // a fingerprint without times and technical ids, and the two sets are compared row for row.
 // Teams and riders made by the cutover get random ids, so between two cutovers their rows are
-// counted, not compared. The races start from one and the same opened season: there every row is compared.
+// counted, not compared. Whether a new rider retires is drawn from his random id, and that decides if he loses
+// his points at once (rider_wear) or gets a plan (rider_aging_plan): there the new riders who aged are counted.
+// The races start from one and the same opened season: there every row is compared.
 //   --part=save --name=whole      keeps this run's fingerprints for the rest of the job
 //   --part=compare --name=whole   reports how many rows differ, per area
 //   --area=season | training | races
@@ -14,6 +16,10 @@ const TECHNICAL = ['source_board_id', 'related_entity_id', 'related_id', 'actor_
 const NEW_FINANCE = 'NOT EXISTS (SELECT 1 FROM rehearsal.finance_before b WHERE b.id = t.id)';
 const NEW_NOTICE = 'NOT EXISTS (SELECT 1 FROM rehearsal.notifications_before b WHERE b.id = t.id)';
 const RACED = "t.race_id IN (SELECT r.id FROM races r WHERE r.season_id = '00000000-0000-0000-0000-000000000007')";
+// How many rows a new rider gets here follows from his random id. That he is in one of them does not.
+const AGED = ['rider_wear', 'rider_aging_plan'];
+export const NEW_AGED = `SELECT count(DISTINCT a.rider_id) FROM (${AGED.map((table) => `SELECT rider_id FROM ${table}`).join(' UNION ALL ')}) a
+  WHERE NOT EXISTS (SELECT 1 FROM rehearsal.riders_before b WHERE b.id = a.rider_id)`;
 const AREAS = {
   season: {
     M01: [['teams']],
@@ -59,8 +65,11 @@ async function fingerprints(db, area, [table, where = 'true']) {
   const rows = await db.query(`SELECT CASE WHEN ${comparable(area, table, links.map(({ name }) => name))} THEN md5((to_jsonb(t) - $1::text[])::text) ELSE 'new' END AS print, count(*)::int AS n FROM public.${table} t WHERE ${where} GROUP BY 1`,
     [columns.map(({ name }) => name)]);
   if (!rows.length) console.error('empty', table);
-  return Object.fromEntries(rows.map(({ print, n }) => [`${table}:${print}`, n]));
+  return Object.fromEntries(rows.filter(({ print }) => countsNew(table) || print !== 'new').map(({ print, n }) => [`${table}:${print}`, n]));
 }
+
+/** May the number of new riders' rows in this table be compared between two cutovers? */
+export const countsNew = (table) => !AGED.includes(table);
 
 /** Rows found in one run only. A changed row is missing on one side and extra on the other: one difference. */
 export function countDifferences(one, other) {
@@ -82,6 +91,7 @@ if (process.argv[1]?.endsWith('digest.mjs')) {
     for (const [check, tables] of Object.entries(AREAS[area])) {
       prints[check] = Object.assign({}, ...await Promise.all(tables.map((table) => fingerprints(db, area, table))));
     }
+    if (area === 'season') prints.M02['riders:new, aged'] = await db.count(NEW_AGED);
     if (argument('part') === 'save') { writeFileSync(file, JSON.stringify(prints)); return; }
     const saved = JSON.parse(readFileSync(file, 'utf8'));
     for (const check of Object.keys(prints)) result(check, countDifferences(prints[check], saved[check]));
