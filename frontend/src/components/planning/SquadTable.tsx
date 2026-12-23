@@ -521,13 +521,13 @@ function useRoleHint(role: RoleKey, terrain: string | null): string | null {
   return t(roleHint(role, terrain)?.descKey ?? `racePage.tactics.roleWhy.${role}`);
 }
 
-/** Telefonen har ingen hover: samme ?-ikon som ved kolonnerne, ved rytterens rolle. */
+/** Telefonen har ingen hover: samme ?-ikon som ved kolonnerne, ved rytterens rolle. Boblen åbner under vælgeren, så navn og rolle kan ses. */
 function RoleHelp({ role, terrain }: { role: RoleKey; terrain: string | null }) {
   const { t } = useTranslation("planning");
   const hint = useRoleHint(role, terrain);
   if (!hint) return null;
   return (
-    <Tooltip label={hint}>
+    <Tooltip label={hint} side="bottom">
       <button
         type="button"
         aria-label={t("squad.helpAria", { column: t(`role.${role}`) })}

@@ -168,6 +168,25 @@ test("delt kaptajn og luksushjælper forklares også", async ({ page, isMobile }
     })).toBeGreaterThanOrEqual(0);
     expect(await page.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await shot(page, `rolle-${value}`);
+    if (isMobile) {
+      // Boblen dækker hverken rytterens navn eller rollevælgeren, heller ikke når rækken står nederst på skærmen.
+      const clear = async () => {
+        const bubble = (await page.getByRole("tooltip").boundingBox())!;
+        const select = (await role.boundingBox())!;
+        expect(bubble.y).toBeGreaterThanOrEqual(select.y + select.height);
+        expect(bubble.x + bubble.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      };
+      await clear();
+      const help = row.getByTestId("planning-role-help");
+      // Så langt ned, at knappen lige netop kan trykkes over bjælken med Gem trup.
+      await help.evaluate((el) => {
+        const hit = () => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.left + b.width / 2, b.bottom - 2)); };
+        while (hit() && window.scrollY > 0) { const y = window.scrollY; window.scrollBy({ top: -4, behavior: "instant" }); if (window.scrollY === y) break; }
+        if (!hit()) window.scrollBy({ top: 4, behavior: "instant" });
+      });
+      await expect(page.getByRole("tooltip")).toHaveText(text);
+      await clear();
+    }
     if (isMobile) await page.keyboard.press("Escape");
   }
 });
