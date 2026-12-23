@@ -4,7 +4,7 @@ import type { Comeback } from "../components/ComebackGuideCard.tsx";
 import { supabase } from "../lib/supabase.ts";
 import { apiFetch } from "../lib/apiFetch.ts";
 import { timeoutSignal } from "../lib/timeoutSignal.ts";
-import { fetchSquadCountInputs } from "../lib/dashboardSquadStats.js";
+import { fetchSquadCountInputs, ridersTowardsCap } from "../lib/dashboardSquadStats.js";
 import { mergeStandings } from "../lib/standingsMerge.js";
 import { computeOverallBoardSatisfaction } from "../lib/boardUtils.js";
 import { hasSignedBoardPlan } from "../lib/boardCopy.js";
@@ -143,7 +143,7 @@ async function readCore(runtime: DataRuntime, scope: DataScope, team: Row, activ
   return {
     pools: poolsRes.data || [],
     poolStages: poolStageTotals(poolRacesRes.data || []),
-    riders: roster.filter((r) => r.is_academy === false), // #1308: academy riders never count towards the squad cap
+    riders: ridersTowardsCap(roster),
     roster,
     seniorRosterReady: !ridersRes.error,
     pendingIncomingCount: squadCountInputs.pendingIncomingCount,
