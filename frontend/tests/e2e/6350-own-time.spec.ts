@@ -1,0 +1,251 @@
+// #6350 · Meldingen kommer, når gruppen selv er fremme, og siger så hvorfor den tabte tid.
+// Settimana Preview etape 2 er ejerens prøveløb. "Tour of Mistvale" er en fiktiv etape med to grupper,
+// der deles samme sted med ti minutter imellem.
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./e2e-base.js";
+import { evidenceShotPath, installNetworkMocks, json, login, raceResultsRoute, stabilizePage, TEST_TEAM, TEST_USER } from "./fixtures.js";
+import { buildRaceStory } from "../../../backend/lib/raceStory.js";
+import { FILM_7861_ELEVATION_PROFILE, FILM_7861_STAGE_ROWS, FILM_7861_TIMELINE } from "../../src/preview/raceFilm7861PreviewMock.ts";
+
+type Event = { type: string; km: number; params: object };
+interface Stage { id: string; name: string; stage: number; rows: unknown[]; profile: Record<string, unknown>; log: { timeline_version: number; events: unknown; story: unknown } }
+
+const settimana: Stage = {
+  id: "race-live-1", name: "Settimana Preview", stage: 2, rows: FILM_7861_STAGE_ROWS as unknown[], log: FILM_7861_TIMELINE,
+  profile: { profile_type: "hilly", distance_km: 168, elevation_gain_m: 1980, elevation_profile: FILM_7861_ELEVATION_PROFILE,
+    climbs: [{ name: "Colle di Anteprima", category: "2", crest_km: 121, length_km: 6.4, avg_gradient: 6.1, summit_finish: false }],
+    sprints: [{ name: "Intermediate Sprint", km: 70, kind: "intermediate" }, { name: "Finish", km: 168, kind: "finish" }], sectors: [] },
+};
+
+const names = ["Vale", "Orris", "Miro", "North", "Sorel", "Ashby", "Brook", "Calder", "Pike", "Dunmore", "Falk", "Tarrow"];
+const OWN = ["r3", "r7"];
+const mistvaleRows = names.map((lastname, i) => {
+  const id = "r" + i;
+  const team = { id: OWN.includes(id) ? TEST_TEAM.id : "alias-" + (i % 4), name: "Team " + "ABCD"[i % 4] };
+  return { id: "result-" + id, rider_id: id, rider_name: lastname, rider: { id, lastname, team }, team_id: team.id, team_name: team.name,
+    stage_number: 1, result_type: "stage", rank: i + 1, finish_time: i ? "+2:00" : "2:30:00" };
+});
+/** Udbruddet er foran, feltet to minutter efter, en gruppe ti minutter bag feltet. Feltet og gruppen deles begge på km 50. */
+const twoPlaces = (extra: Event[] = []): Event[] => [
+  { km: 0, type: "stage_start", params: { field_count: 12, distance_km: 100, profile_type: "mountain", exact_km: 0, exact_time: 0 } },
+  { km: 10, type: "breakaway_formed", params: { group_id: "breakaway-0", rider_ids: ["r0", "r1"], exact_km: 10, exact_time: 900 } },
+  { km: 30, type: "peloton_splits", params: { group_id: "chase-900", source_group_id: "peloton-0", rider_ids: ["r6", "r7", "r8"], cause: "mixed", gap_seconds: 300, exact_km: 20, exact_time: 1880 } },
+  { km: 40, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 40, exact_time: 3600 } },
+  { km: 40, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 120, exact_km: 40, exact_time: 3720 } },
+  { km: 40, type: "gap_update", params: { group_id: "chase-900", gap_seconds: 720, exact_km: 40, exact_time: 4320 } },
+  { km: 60, type: "peloton_splits", params: { group_id: "gruppetto-1000", source_group_id: "peloton-0", rider_ids: ["r3", "r4"], cause: "climb_deficit", gap_seconds: 40, exact_km: 50, exact_time: 4622 } },
+  { km: 60, type: "peloton_splits", params: { group_id: "gruppetto-1001", source_group_id: "chase-900", rider_ids: ["r7"], cause: "wprime_depleted", gap_seconds: 60, exact_km: 50, exact_time: 5222 } },
+  { km: 60, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 60, exact_time: 5400 } },
+  { km: 60, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 120, exact_km: 60, exact_time: 5520 } },
+  { km: 60, type: "gap_update", params: { group_id: "gruppetto-1000", gap_seconds: 160, exact_km: 60, exact_time: 5560 } },
+  { km: 60, type: "gap_update", params: { group_id: "chase-900", gap_seconds: 720, exact_km: 60, exact_time: 6120 } },
+  { km: 60, type: "gap_update", params: { group_id: "gruppetto-1001", gap_seconds: 780, exact_km: 60, exact_time: 6180 } },
+  ...extra,
+  { km: 100, type: "finish", params: { exact_km: 100, exact_time: 9000, win_type: "solo_win", top: names.map((_, i) => ({ rider_id: "r" + i, rank: i + 1, gap: i ? 120 : 0 })) } },
+];
+const mistvale = (events = twoPlaces(), timelineVersion = 2): Stage => ({
+  id: "race-e2e-6350", name: "Tour of Mistvale", stage: 1, rows: mistvaleRows,
+  log: { timeline_version: timelineVersion, events, story: buildRaceStory({ events: events as never, timelineVersion, results: mistvaleRows, startlist: names.map((_, i) => "r" + i) } as never) },
+  profile: { profile_type: "mountain", distance_km: 100, elevation_gain_m: 1500, sprints: [], sectors: [],
+    elevation_profile: { v: 1, step_km: 5, h: [180, 236, 320, 220, 280, 430, 496, 540, 402, 620, 875, 487, 274, 365, 233, 345, 320, 610, 840, 620, 480] },
+    climbs: [{ name: "Windvale Rise", category: "2", crest_km: 52, length_km: 8, avg_gradient: 5.7 }] },
+});
+
+async function openFilm(page: Page, stage: Stage, { own = true, attack = false, theme = "light", lang = "en", signedIn = false }: { own?: boolean; attack?: boolean; theme?: "light" | "dark"; lang?: string; signedIn?: boolean } = {}) {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  const race = { id: stage.id, name: stage.name, race_type: "stage_race", race_class: "ProSeries", stages: 3, stages_completed: stage.stage, edition_year: 2026, status: "scheduled", season: { id: "season-e2e", number: 1 } };
+  await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: true, attack_story_8045: attack, film_own_time_6350: own } }));
+  await page.route("**/rest/v1/races**", (route) => json(route, route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
+  await page.route("**/rest/v1/race_results**", raceResultsRoute(stage.rows));
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [1, 2, 3].map((stage_number) => ({ stage_number, ...stage.profile }))));
+  await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
+  await page.route("**/api/races/*/timeline**", (route) => json(route, { ...stage.log, created_at: "2026-11-30T16:00:00Z" }));
+  await page.route("**/api/races/*/stage-roles**", (route) => json(route, { riders: [], overrides: [] }));
+  await page.route("**/api/races/*/team-orders**", (route) => json(route, { orders: [] }));
+  if (!signedIn) await login(page);
+  await page.evaluate(({ mode, userId, lng }) => {
+    sessionStorage.setItem("e2e_lang", lng);
+    localStorage.setItem("cz-theme", mode);
+    localStorage.setItem("cz_race_page_v6_last", JSON.stringify({ userId, on: true }));
+  }, { mode: theme, userId: TEST_USER.id, lng: lang });
+  await page.goto(`/races/${stage.id}?stage=${stage.stage}&tab=stage`);
+  const slider = page.locator("[data-film-surface] input[type=range]");
+  await expect(slider).toBeVisible();
+  const film = page.locator("[data-film-surface]");
+  return {
+    slider,
+    film,
+    rows: page.locator('ol:has(> li > button[aria-current]) > li > button'),
+    /** Grupperne på vejen under ruten. */
+    groups: film.locator("..").locator("ul > li"),
+    ring: film.locator("[data-film-marked]"),
+  };
+}
+
+const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+const lineAt = (rows: Locator, km: string, text: string | RegExp) => rows.filter({ hasText: km }).filter({ hasText: text });
+
+async function shot(page: Page, project: string, name: string) {
+  if (process.env.CZ_6350_SHOTS !== "1" || project === "mobile-webkit") return;
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: evidenceShotPath(`pr-screens/6350/${project}-${name}.png`), scale: "css", fullPage: true });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`#6350: the split is told when the group gets there, then why, then your riders (${theme})`, async ({ page }, info) => {
+    const { slider, film, rows, groups, ring } = await openFilm(page, settimana, { theme });
+    const split = lineAt(rows, "km 119.5", "A group splits off");
+    await slider.fill("119");
+    await expect(rows.first()).toBeVisible();
+    await expect(split).toHaveCount(0);
+    await expect(rows.filter({ hasText: /Halvorsen|Damgaard/ })).toHaveCount(0);
+    await slider.fill("119.5");
+    await expect(split).toHaveCount(1);
+    await expect(split).toContainText("2:50:05");
+    // Ejerens rækkefølge (2A): hændelsen, gruppens forklaring, dine ryttere.
+    await expect(split).toHaveText(/A group splits off.*The pace on the climb was too high\..*You.*Halvorsen, Damgaard/i);
+    await slider.fill("168");
+    await split.click();
+    await expect(slider).toHaveValue("119.5");
+    await expect(film).toContainText("km 119.5 · 2:50:05");
+    await expect(split).toHaveAttribute("aria-current", "step");
+    await expect(split).toBeFocused();
+    await expect(rows.last()).toHaveAttribute("aria-current", "step");
+    await expect(groups.and(page.locator('[aria-current="true"]'))).toHaveCount(1);
+    await expect(groups.and(page.locator('[aria-current="true"]'))).toContainText("Halvorsen, Damgaard");
+    await expect(ring).toHaveCount(1);
+    expect(await noSideScroll(page)).toBe(true);
+    await shot(page, info.project.name, `split-${theme}`);
+    // Tilbagespoling røber intet, og et nyt stop på samme sted viser det samme igen.
+    await slider.fill("119");
+    await expect(split).toHaveCount(0);
+    await expect(ring).toHaveCount(0);
+    await expect(groups.and(page.locator('[aria-current="true"]'))).toHaveCount(0);
+    await expect(groups.filter({ hasText: /Halvorsen/ })).toHaveCount(0);
+    await slider.fill("119.5");
+    await expect(split).toHaveCount(1);
+  });
+}
+
+test("#6350: two groups split at the same place, and each is told at its own time", async ({ page }, info) => {
+  const { slider, film, rows, groups, ring } = await openFilm(page, mistvale());
+  const first = lineAt(rows, "km 50", "North");
+  const second = lineAt(rows, "km 50", "Calder");
+  const marked = groups.and(page.locator('[aria-current="true"]'));
+  await slider.fill("50"); // udbruddet er på km 50, feltet er to minutter efter
+  await expect(rows.filter({ hasText: "km 50" })).toHaveCount(0);
+  await slider.fill("52");
+  await expect(first).toContainText("1:17:02");
+  await expect(first).toContainText("The pace on the climb was too high.");
+  await expect(second).toHaveCount(0);
+  await slider.fill("58");
+  await expect(second).toHaveCount(0);
+  await slider.fill("58.5");
+  await expect(second).toContainText("1:27:02");
+  await expect(second).not.toContainText("The pace on the climb");
+  // Den bageste gruppe: fronten er samtidig længere fremme, og filmen står ved den præcise tid.
+  await second.press("Enter");
+  await expect(film).toContainText("km 58 · 1:27:02");
+  await expect(marked).toContainText("Calder");
+  await expect(ring).toHaveCount(1);
+  await expect(first).toHaveCount(1);
+  await shot(page, info.project.name, "two-groups");
+  await first.click();
+  await expect(film).toContainText("km 51.4 · 1:17:02");
+  await expect(second).toHaveCount(0);
+  await expect(marked).toContainText("North");
+  await expect(rows.last()).toHaveAttribute("aria-current", "step");
+});
+
+test("#6350: play goes on from a chosen message, and the film can start over", async ({ page }) => {
+  const { slider, rows, ring } = await openFilm(page, mistvale());
+  await slider.fill("100");
+  const first = lineAt(rows, "km 50", "North");
+  await first.click();
+  await expect(lineAt(rows, "km 50", "Calder")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(ring).toHaveCount(0);
+  await expect(lineAt(rows, "km 50", "Calder")).toHaveCount(1);
+  await expect(first).toHaveCount(1);
+  await expect(rows.last()).toContainText("km 100");
+  await page.getByRole("button", { name: /^Play/ }).click(); // forfra
+  await expect(lineAt(rows, "km 50", "North")).toHaveCount(0);
+});
+
+test("#6350: a message without a time of its own follows the kilometre and shows no time", async ({ page }) => {
+  const events = twoPlaces().map((e) => (e.type === "peloton_splits" && e.km === 60 ? { ...e, params: { ...e.params, exact_time: undefined } } : e));
+  const { slider, rows, ring, groups } = await openFilm(page, mistvale(events));
+  const split = lineAt(rows, "km 50", "North");
+  await slider.fill("49.5");
+  await expect(split).toHaveCount(0);
+  await slider.fill("50");
+  await expect(split).toHaveCount(1);
+  await expect(split).not.toContainText(/\d:\d\d/);
+  await split.click();
+  await expect(slider).toHaveValue("50");
+  await expect(ring).toHaveCount(0);
+  await expect(groups.and(page.locator('[aria-current="true"]'))).toHaveCount(0);
+});
+
+test("#6350: an older log without precise times gives the same film with the switch on and off", async ({ page }) => {
+  const old = twoPlaces().map((e) => ({ ...e, params: Object.fromEntries(Object.entries(e.params).filter(([key]) => !key.startsWith("exact_"))) }));
+  const seen: string[] = [];
+  for (const own of [false, true]) {
+    const { slider, rows } = await openFilm(page, mistvale(old as Event[], 1), { own, signedIn: seen.length > 0 });
+    await slider.fill("100");
+    await expect(rows.first()).toBeVisible();
+    seen.push(await page.locator('[data-race-section="race_story"]').innerHTML());
+  }
+  expect(seen[1]).toBe(seen[0]);
+});
+
+test("#6350: with the switch off the film is today's: the message comes with the front's kilometre", async ({ page }, info) => {
+  const { slider, rows, ring } = await openFilm(page, mistvale(), { own: false });
+  await slider.fill("50");
+  const both = lineAt(rows, "km 50", "North, Calder");
+  await expect(both).toHaveCount(1);
+  await expect(both).not.toContainText("The pace on the climb");
+  await shot(page, info.project.name, "off");
+  await both.click();
+  await expect(ring).toHaveCount(0);
+});
+
+test("#6350: together with the attack film, an attacker leaves his group at his own time", async ({ page }) => {
+  const attack: Event[] = [
+    { km: 80, type: "attack_story", params: { phase: "started", rider_id: "r4", exact_km: 70, exact_time: 6480, reference_group_id: "peloton-0", group_id: "solo-1" } },
+    { km: 80, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 80, exact_time: 7200 } },
+    { km: 80, type: "gap_update", params: { group_id: "solo-1", gap_seconds: 100, exact_km: 80, exact_time: 7300 } },
+    { km: 80, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 130, exact_km: 80, exact_time: 7330 } },
+  ];
+  const events = twoPlaces(attack).filter((e) => !(e.type === "peloton_splits" && e.km === 60));
+  const { slider, film, rows } = await openFilm(page, mistvale(events.filter((e) => !["gruppetto-1000", "gruppetto-1001"].includes(String((e.params as { group_id?: string }).group_id)))), { attack: true });
+  const started = page.locator('[data-film-line="attack-story-started"]');
+  await slider.fill("71"); // fronten er på km 71, men feltet, han kører fra, er der ikke endnu
+  await expect(rows.first()).toBeVisible();
+  await expect(started).toHaveCount(0);
+  await slider.fill("72.5");
+  await expect(started).toContainText("Sorel");
+  await expect(started).toContainText("1:48:00");
+  await started.click();
+  await expect(film).toContainText("km 72 · 1:48:00");
+});
+
+test("#6350: long Danish text at 320 px and double text size stays inside the screen", async ({ page }, info) => {
+  test.skip(info.project.name === "desktop-chromium", "telefon");
+  await page.setViewportSize({ width: 320, height: 720 });
+  const { slider, rows } = await openFilm(page, mistvale(), { lang: "da" });
+  await slider.fill("100");
+  const second = lineAt(rows, "km 50", "Calder");
+  await expect(second).toBeVisible();
+  expect(await noSideScroll(page)).toBe(true);
+  await shot(page, info.project.name, "320");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await second.scrollIntoViewIfNeeded();
+  await expect(second).toBeVisible();
+  const box = await second.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 321 && box.height >= 44).toBe(true);
+  const inside = await second.evaluate((el) => [...el.querySelectorAll("span")].every((s) => s.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1));
+  expect(inside).toBe(true);
+});

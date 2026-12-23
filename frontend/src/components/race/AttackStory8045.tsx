@@ -107,8 +107,6 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   }));
 }
 
-/** Den gamle gruppevisning kender split, men ikke et selvstændigt afsæt.
- * Flyt kun en navngiven rytter, hvis gruppen på vejen modsiger stemplet. */
 export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: AttackGroupFrame[],
   km: number, time: number | null | undefined, mine: ReadonlySet<string>): ReplayGroup[] {
   const frame = frames.findLast((f) => f.km < km || (f.km === km && (time == null || f.time == null || f.time <= time)));
@@ -118,8 +116,39 @@ export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: 
   const later = new Set(snapshot?.groups.filter(g => g.time_s != null && time != null && g.time_s > time
     && g.gap_source !== "carried").map(g => g.group_id));
   const visible = (rows: ReplayGroup[]) => later.size ? rows.filter(g => !later.has(g.groupId)) : rows;
-  if (!frame?.riders.length) return visible(groups);
-  const members = groupMembersAt(story, km);
+  return visible(moveAttackers(groups, frame?.riders ?? [], groupMembersAt(story, km), km, mine));
+}
+
+type Members = ReturnType<typeof groupMembersAt>;
+type ApartRider = AttackGroupFrame["riders"][number];
+
+/** #6350: grupperne på filmens ur. En angriber flyttes først, når hans eget skift er sket: en anden
+ * angriber længere fremme på vejen siger intet om, hvor langt han selv er. */
+export function attackGroupsNow(groups: ReplayGroup[], frames: readonly AttackGroupFrame[], { time, km, mine, timeAt }: {
+  time: number; km: number; mine: ReadonlySet<string>;
+  /** Frontens passage af et sted. Bruges, når loggen ikke har en tid for skiftet. */
+  timeAt: (km: number) => number;
+}): ReplayGroup[] {
+  const logged = new Map<string, ApartRider | null>();
+  const now = new Map<string, ApartRider | null>();
+  for (const frame of frames) {
+    const happened = (frame.time ?? timeAt(frame.km)) <= time + 0.006;
+    const riders = new Map(frame.riders.map((r) => [r.id, r]));
+    for (const id of new Set([...logged.keys(), ...riders.keys()])) {
+      const next = riders.get(id) ?? null, before = logged.get(id) ?? null;
+      if (next?.mine === before?.mine && next?.ref === before?.ref && next?.mineGap === before?.mineGap && next?.refGap === before?.refGap) continue;
+      logged.set(id, next);
+      if (happened) now.set(id, next);
+    }
+  }
+  const members: Members = new Map(groups.map((g) => [g.groupId, { riders: new Set(g.riderIds), includesRest: g.includesRest ?? false }]));
+  return moveAttackers(groups, [...now.values()].filter((r) => r != null), members, km, mine);
+}
+
+/** Den gamle gruppevisning kender split, men ikke et selvstændigt afsæt.
+ * Flyt kun en navngiven rytter, hvis gruppen på vejen modsiger stemplet. */
+function moveAttackers(groups: ReplayGroup[], riders: readonly ApartRider[], members: Members, km: number, mine: ReadonlySet<string>): ReplayGroup[] {
+  if (!riders.length) return groups;
   const rows = new Map(groups.map((g) => [g.groupId, g]));
   const unmeasured = new Set<string>();
   const updateGap = (id: string, gap: number | undefined) => {
@@ -130,7 +159,7 @@ export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: 
     rows.set(id, { ...row, front: gap === 0, gapS: gap,
       km: gap === 0 ? km : gap === row.gapS ? row.km : null });
   };
-  for (const r of frame.riders) {
+  for (const r of riders) {
     const current = groupOfRider(members, r.id);
     if (current === r.mine || !current) continue;
     const old = rows.get(current);
@@ -147,7 +176,7 @@ export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: 
   const corrected = [...rows.values()].filter((g) => !unmeasured.has(g.groupId));
   const main = mainGroupId(corrected.map((g) => ({ group_id: g.groupId, size: g.size,
     includes_rest: members.get(g.groupId)?.includesRest ?? false, gap_s: g.gapS })));
-  return visible(corrected.map((g) => ({ ...g, peloton: g.groupId === main })));
+  return corrected.map((g) => ({ ...g, peloton: g.groupId === main }));
 }
 
 // Før curateMoments samler højdepunkter, kender vi stadig handlingens art,

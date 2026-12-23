@@ -14,7 +14,8 @@
     "title": "What happened",
     "meta": "Click a line to jump",
     "empty": "Press Play or pick a chapter. The report follows the film, so nothing is given away before you get there.",
-    "ahead": "The rest of the stage follows as the film plays."
+    "ahead": "The rest of the stage follows as the film plays.",
+    "climbPace": "The pace on the climb was too high."
   },
   "climb": {
     "gained": "{rider} gains time on the climb.",

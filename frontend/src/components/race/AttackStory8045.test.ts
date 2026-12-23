@@ -263,6 +263,27 @@ test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. See
   assert.deepEqual(v6VisibleLines(a, 82), attackStoryFilmLines([launch], { ...settings, mine: cast.mine }));
 });
 
+test("#6350: på filmens ur flyttes en angriber først, når hans egen tid er nået, også når en anden er længere fremme", () => {
+  const row = (groupId: string, riderIds: string[], size: number, extra = {}) => ({ groupId, riderIds, size, km: 91, gapS: 0, front: false, peloton: false, mine: [], ...extra });
+  const rows = [row("breakaway-0", ["a", "b"], 2, { front: true }), row("peloton-0", [], 18, { gapS: 60, km: 90, peloton: true, includesRest: true })];
+  const a = { id: "a", mine: "solo-1", ref: "breakaway-0" }, p = { id: "p", mine: "solo-2", ref: "peloton-0" };
+  // Loggen står i kilometerens rækkefølge: feltets angriber (km 90) kommer før udbruddets (km 91), men er der senere.
+  const frames: AttackGroupFrame[] = [
+    { km: 90, time: 5000, riders: [p] }, { km: 91, time: 4900, riders: [p, a] },
+    { km: 92, time: 4990, riders: [p, { ...a, mineGap: 0, refGap: 9 }] }, { km: 93, time: 5100, riders: [p] },
+  ];
+  const at = (time: number, mine: string[] = []) => mod.attackGroupsNow(rows, frames, { time, km: 91, mine: new Set(mine), timeAt: (km: number) => km * 50 })
+    .map((g) => [g.groupId, g.size, g.gapS, g.mine]);
+  assert.deepEqual(at(4899), [["breakaway-0", 2, 0, []], ["peloton-0", 18, 60, []]]);
+  assert.deepEqual(at(4900), [["peloton-0", 18, 60, []]], "afstanden mellem de to er ikke målt endnu, så ingen af dem får et tal");
+  assert.deepEqual(at(4990, ["a"]), [["breakaway-0", 1, 9, []], ["peloton-0", 18, 60, []], ["solo-1", 1, 0, ["a"]]]);
+  assert.deepEqual(at(5000), [["breakaway-0", 1, 9, []], ["solo-1", 1, 0, []]], "nu er feltets angriber også kørt");
+  assert.deepEqual(at(5100), [["breakaway-0", 2, 0, []]], "han er tilbage i gruppen");
+  const untimed: AttackGroupFrame[] = [{ km: 91, time: null, riders: [{ ...a, mineGap: 0, refGap: 9 }] }];
+  const early = (time: number) => mod.attackGroupsNow(rows, untimed, { time, km: 91, mine: new Set(), timeAt: (km: number) => km * 50 }).length;
+  assert.deepEqual([early(4549), early(4550)], [2, 3], "uden en tid gælder frontens passage af stedet");
+});
+
 test("#8846 #8828: en dokumenteret ny gruppe vises først med afstand ved målingen", () => {
   const start = { type: "attack_story", km: 85, params: { phase: "started", rider_id: "a", attack_id: "try-a",
     source: "long_attack_7884", exact_km: 82, exact_time: 400, reference_group_id: "peloton-0", group_id: "g" } };

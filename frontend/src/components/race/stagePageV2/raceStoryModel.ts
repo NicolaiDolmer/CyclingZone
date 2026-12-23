@@ -268,7 +268,8 @@ export type LineKind =
   | "formed" | "caught" | "survived" | "attack" | "incident" | "climb" | "gap"
   | "split" | "dropped" | "joined" | "gcLead" | "crack" | "finish";
 
-export interface StoryNarrative { key: string; params: Record<string, unknown> }
+/** km og riderIds: den haendelse forklaringen hoerer til (#6350), saa den foelger sin egen del af en samlet linje. */
+export interface StoryNarrative { key: string; params: Record<string, unknown>; km?: number; riderIds?: string[] }
 export interface StoryNarrativeContext {
   profileType?: string | null;
   /** #7965: etapeprofilens stigninger, saa et angreb paa sidste stigning faar sin fod. */
@@ -297,6 +298,10 @@ export interface StoryLine {
   mineIds: string[];
   priority: number;
   data: Record<string, string | number | boolean | null>;
+  /** #6350: gruppen og den tid loggen selv skrev for haendelsen (null = kun foererens tid paa stedet). */
+  log?: { time: number | null; groupId: string | null };
+  /** #6350: de enkelte haendelser, en samlet linje bestaar af. */
+  parts?: StoryLine[];
 }
 
 /** Hoejst saa mange linjer (ejer 15/10: "vis hoejst ca. 8"). */
@@ -327,6 +332,7 @@ function baseLine(m: StoryMoment, kind: LineKind, priority: number, cast: Cast, 
     mineIds: riderIds.filter((id) => cast.mine.has(id)),
     priority,
     data,
+    log: { time: m.time_source === "event" ? m.race_time_s : null, groupId: typeof m.data.group_id === "string" ? m.data.group_id : null },
   };
 }
 
@@ -357,9 +363,10 @@ function cluster(lines: StoryLine[], kind: LineKind, priority: number): StoryLin
       last.riderIds = ids;
       last.mineIds = [...new Set([...last.mineIds, ...line.mineIds])];
       last.data.riders = ids.length;
+      last.parts?.push(line);
       continue;
     }
-    out.push({ ...line, kind, priority, id: `${kind}-${line.km}`, count: 1, data: { ...line.data, riders: line.riderIds.length } });
+    out.push({ ...line, kind, priority, id: `${kind}-${line.km}`, count: 1, data: { ...line.data, riders: line.riderIds.length }, parts: [line] });
   }
   return out;
 }
@@ -400,7 +407,7 @@ function attachNarratives(lines: StoryLine[], story: RaceStory, cast: Cast, cont
     const description = describeEvent(event, { riderNameById: names, teamNameById: context.teamNameById });
     if (!description) continue;
     const id = matches[0].id;
-    extra.set(id, [...(extra.get(id) ?? []), description]);
+    extra.set(id, [...(extra.get(id) ?? []), { ...description, km: at, riderIds: riders }]);
   }
   return lines.map(line => extra.has(line.id) ? { ...line, narratives: extra.get(line.id) } : line);
 }
@@ -977,6 +984,8 @@ export interface ReplayGroup {
   peloton: boolean;
   mine: string[];
   riderIds: string[];
+  /** Gruppen rummer ogsaa feltets unavngivne ryttere, som ikke staar i riderIds (#6350). */
+  includesRest?: boolean;
 }
 
 /** Gruppernes plads paa profilen ved km, med dine ryttere og medlemmerne. */
@@ -1007,7 +1016,7 @@ export function replayGroupsAt(story: RaceStory, frames: ReplayFrame[], km: numb
  * hoejst `extra` andre i hul-orden. Resten samles (antal grupper, ryttere,
  * hul-spaend). Dine ryttere i senere grupper staar i den samlede linje.
  */
-export function pickGroups<T extends { groupId: string; gapS: number; size: number | null; front: boolean; mine: string[] }>(groups: T[], extra = 3): { shown: T[]; rest: { groups: number; riders: number; minGap: number; maxGap: number } | null } {
+export function pickGroups<T extends { groupId: string; gapS: number; size: number | null; front: boolean; mine: string[] }>(groups: T[], extra = 3, keep: string | null = null): { shown: T[]; rest: { groups: number; riders: number; minGap: number; maxGap: number } | null } {
   const sorted = [...groups].sort((a, b) => a.gapS - b.gapS || a.groupId.localeCompare(b.groupId));
   const shown: T[] = [];
   const front = sorted.find((g) => g.front) ?? sorted[0];
@@ -1015,6 +1024,9 @@ export function pickGroups<T extends { groupId: string; gapS: number; size: numb
   const mineFirst = sorted.find((g) => g.mine.length);
   if (mineFirst && mineFirst !== front) shown.push(mineFirst);
   let added = 0;
+  // #6350: gruppen til en valgt melding er med og tager en af de oevrige pladser.
+  const kept = sorted.find((g) => g.groupId === keep);
+  if (kept && !shown.includes(kept) && extra > 0) { shown.push(kept); added += 1; }
   for (const g of sorted) {
     if (added >= extra) break;
     if (shown.includes(g)) continue;

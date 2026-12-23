@@ -178,6 +178,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "patch_notes_v2_8049", area: "onboarding", label: "Patch notes: ny side efter område og uge" },
   // #8045: løbsfilmen fortæller angrebet, mens det sker. Kun visning, seedet off.
   { key: "attack_story_8045", area: "race-day", label: "Løbsfilm: angrebet fortalt mens det sker (forspring, hentet eller holder)" },
+  // #6350: meldingen kommer, når gruppen selv er fremme, og siger hvorfor den tabte tid. Kun visning, ikke seedet = off.
+  { key: "film_own_time_6350", area: "race-day", label: "Løbsfilm: meldingen på det tidspunkt, gruppen selv er fremme" },
 
   // ── Motorer og batch-jobs (spilleren ser resultatet, ikke kontakten) ──────
   { key: "race_engine_v2_enabled", area: "race-engine", label: "Løbsmotor v2" },
@@ -416,6 +418,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "patch_notes_v2_8049",
   // #8045: loebsfilmen fortaeller angrebet kronologisk paa dette flag.
   "attack_story_8045",
+  // #6350: loebsfilmens meldinger foelger gruppens egen tid paa dette flag.
+  "film_own_time_6350",
   // #7725: Hjaelp viser svaret om dagsformen i ord paa dette flag (binaert, som motoren).
   "day_words_7725",
   // #7801: Hjaelp viser traethed lige nu og regel-teksten paa dette flag (binaert, som motoren).

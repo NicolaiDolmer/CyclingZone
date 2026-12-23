@@ -637,6 +637,18 @@ features:
     decision: ejer-beslutning
     decide_by: 2026-12-10
 
+  - id: race-film-own-time-6350
+    area: race-day
+    title_en: Race film tells each group's news when that group gets there
+    title_da: Løbsfilmen fortæller en hændelse, når gruppen selv er fremme
+    state: building
+    ssot: docs/superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md
+    epic: 6350
+    verified: 2026-12-23
+    note: "Kun visning."
+    decision: ejer-beslutning
+    decide_by: 2027-01-05
+
   - id: spoiler-shield
     area: race-day
     title_en: Spoiler shield

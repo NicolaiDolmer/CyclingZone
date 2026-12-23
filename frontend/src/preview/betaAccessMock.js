@@ -121,6 +121,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_train_now_bonus", // #7741 bonusmaerket og teksterne (on; ?trainNowBonus=off skjuler dem)
   "patch_notes_v2_8049", // #8049 (off; ?patchNotesV2=on paa preview)
   "attack_story_8045", // #8045 (off; ?attackStory=on paa preview)
+  "film_own_time_6350", // #6350 (off; ?filmOwnTime=on paa preview)
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
   "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, on; ?xp=0 slukker)
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, on)
@@ -236,6 +237,19 @@ function previewAttackStory8045Enabled() {
   }
 }
 previewAttackStory8045Enabled();
+
+// #6350: meldingen på gruppens eget tidspunkt er OFF på preview (som i prod); ?filmOwnTime=on viser det.
+function previewFilmOwnTime6350Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("filmOwnTime");
+    if (param === "on") localStorage.setItem("cz_mock_film_own_time_6350", "1");
+    if (param === "off") localStorage.setItem("cz_mock_film_own_time_6350", "0");
+    return localStorage.getItem("cz_mock_film_own_time_6350") === "1";
+  } catch {
+    return false;
+  }
+}
+previewFilmOwnTime6350Enabled();
 
 // #7741: Træn nu-bonussen er ON på preview (som i prod); ?trainNowBonus=off skjuler mærket og teksterne.
 export function previewTrainNowBonusEnabled() {
@@ -376,6 +390,7 @@ function playerFlags() {
     if (key === "scouting_v2_9119") return [key, previewScoutV2Enabled()];
     if (key === "patch_notes_v2_8049") return [key, previewPatchNotesV2Enabled()];
     if (key === "attack_story_8045") return [key, previewAttackStory8045Enabled()];
+    if (key === "film_own_time_6350") return [key, previewFilmOwnTime6350Enabled()];
     // #8298: holdplanerne (Today's plan) foelger ?stagePlan=1 paa preview; i prod er kontakten taendt.
     if (key === "tactics_ready_7864" && stagePlanPreviewActive()) return [key, true];
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];

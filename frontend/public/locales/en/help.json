@@ -2454,6 +2454,10 @@
       "q": "How does the race film tell an attack?",
       "a": "The race film follows an attack while it happens. First comes the attack itself, at the place where the race log shows the rider going. An order alone is not an attack, so if the log shows no move, the film doesn't claim one. When the race takes a time check while he is away, you see the gap to the group he attacked from, and later whether it is growing or coming down. Last you see how it ended, at the place where it happened: he is caught, he is dropped, or he is still clear at the top or the finish. At the finish the gap is the same, to the second, as in the results. If the log doesn't show how it ended, the film leaves that out. Nothing is told before it has happened."
     },
+    "filmOwnTimeFaq": {
+      "q": "When does a message appear in the race film?",
+      "a": "A message about a group appears when that group gets there, not when the front of the race passes the same spot. If two groups split at the same place at different times, you get two messages, each with its own race time. When the race log knows why the group lost time, the reason stands in the same message. It is about the group, never about how one rider felt. Tap a message, and the film stops at that exact race time. The group it is about gets a gold ring on the route, so you can see where it was and where the front was at the same moment. If the race log has no exact time for something, the message follows the front of the race and shows no time. Older races without exact times look the same as before."
+    },
     "whyButtonFaq": {
       "q": "What does the Why? button next to my riders tell me?",
       "a": "After a stage, Why? next to your riders gives one short sentence about what decided that rider's result, always in words and never in numbers. It only says what the race actually shows. On the road that is where he lost contact or what went right. In a time trial it is a crash or mechanical, how his day went, the weather when it gave him a bad day, and whether the course suited him. If nothing in the race explains the result, it tells you that instead of guessing."

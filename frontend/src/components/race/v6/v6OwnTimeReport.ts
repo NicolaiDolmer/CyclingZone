@@ -1,0 +1,180 @@
+// #6350 · Referatet fortæller en hændelse på det tidspunkt, gruppen selv er fremme.
+//
+// Ejerens valg 21/12: 1A først det rigtige tidspunkt i den film, der findes, så forklaringen;
+// 2A hændelsen, gruppens forklaring, egne ryttere; 3A et tryk viser filmen ved den præcise løbstid.
+//
+// Én regel bærer det hele: tiden på linjen = filmens ur, når linjen kommer = uret efter et tryk.
+//   - En linje kommer, når fronten har passeret stedet, og loggens egen tid er nået.
+//   - Kender loggen ikke tiden, følger linjen kilometeren, og der står ingen tid. Kun det,
+//     fronten selv passerer (en top, et udbrud der bliver til, mål), har frontens tid.
+//   - En samlet linje fortæller kun de hændelser, der er sket. Ligger de langt fra hinanden i
+//     tid, bliver de til flere linjer. Grupper med dine ryttere står for sig, én linje pr. årsag;
+//     de øvrige samles og forklares kun, når loggen har den samme årsag til dem alle.
+// Udvalget af linjer (højst otte) og ordene er de samme som før.
+import type { AttackStoryLine } from "../AttackStory8045.tsx";
+import type { ReplayGroup, StoryLine, StoryNarrative } from "../stagePageV2/raceStoryModel.ts";
+import type { V6ClockEvent, V6FilmClock } from "./v6FilmClock.ts";
+import type { V6FilmLine, V6SplitLine } from "./v6RaceFilmModel.ts";
+
+type ReportLine = V6FilmLine | V6SplitLine | AttackStoryLine;
+
+/** Årsagerne, filmen har ord for. */
+const REASONS = ["climb_deficit", "wprime_depleted", "mixed", "grupetto", "cobbles_sector"] as const;
+export type SplitReason = (typeof REASONS)[number];
+
+export type V6OwnTimeLine<T = ReportLine> = T & {
+  /** Løbstiden, hvor hændelsen kendes; null = loggen kender den ikke, så linjen følger kilometeren. */
+  known: number | null;
+  /** Motorens årsag til, at gruppen tabte tid. null = ingen dokumentation, så ingen forklaring. */
+  reason: SplitReason | null;
+  /** En rytter i gruppen, hændelsen handler om (den seneste, når linjen samler flere). */
+  riderId: string | null;
+};
+
+export interface V6OwnTimeReport {
+  /** Linjerne, der er sket, når fronten er ved km, og uret viser tiden (Infinity = i mål). */
+  at(km: number, time: number): V6OwnTimeLine[];
+  /** Er der mere at fortælle senere? */
+  more(km: number, time: number): boolean;
+  /** Hvor filmen står, når linjen lige er sket: frontens samtidige sted og løbstiden. */
+  film(line: V6OwnTimeLine): { km: number; known_time: number | null };
+  /** Udbruddet og indhentningerne, dér hvor filmen skal stå for at vise dem. */
+  chapters: Array<Pick<StoryLine, "kind" | "km">>;
+}
+
+/** En hændelse og det, loggen ved om, hvornår den skete. */
+interface Part { line: ReportLine; km: number; known: number | null; time: number | null; reason: SplitReason | null; at: number }
+interface Entry { id: string; order: number; base: ReportLine; parts: Part[] }
+
+/** Loggens tider er afrundet til hundrededele. */
+const TIME_EPS = 0.006;
+const KM_EPS = 1e-6;
+/** Er loggens egen tid mere end dette før fronten kan være på stedet, modsiger loggen sig selv. */
+const IMPOSSIBLE_S = 5;
+/** Er gruppen længere væk end dette fra hændelsens sted, passer loggens tid og sted ikke sammen. */
+const MARK_KM = 1;
+/** Hændelser af samme slags er én linje, når der højst er så lang tid imellem dem. */
+const SAME_LINE_S = 120;
+/** Det fronten selv passerer: linjens tid er frontens. */
+const FRONT_KINDS = new Set(["formed", "climb", "gcLead", "finish", "splitTime"]);
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const placeOf = (line: ReportLine) => line.kmTo ?? line.km;
+const ridersOf = (line: ReportLine): string[] => ("riderIds" in line ? line.riderIds : line.rider_ids);
+
+/** Årsagen til hvert split, slået op på gruppe og sted. Kun for en gruppe, der tabte tid. */
+function documentedReasons(events: readonly V6ClockEvent[]): Map<string, SplitReason> {
+  const out = new Map<string, SplitReason>();
+  for (const e of events) {
+    const p = e.params ?? {};
+    const km = num(p.exact_km) ?? num(e.km);
+    const reason = REASONS.find((r) => r === p.cause);
+    if (e.type !== "peloton_splits" || km == null || !reason || !((num(p.gap_seconds) ?? 0) > 0)) continue;
+    out.set(`${String(p.group_id)}|${round2(km)}`, reason);
+  }
+  return out;
+}
+
+export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock, events: readonly V6ClockEvent[] | null | undefined, distanceKm: number): V6OwnTimeReport {
+  const reasons = documentedReasons(events ?? []);
+  const nobody = { nameOf: () => null, rankOf: () => null, finishers: [] };
+  const riderLed = (riderId: string | undefined, time: number) => riderId != null
+    && clock.groupsAt(time, { ...nobody, mine: new Set([riderId]) }).some((g) => g.front && g.mine.length > 0);
+
+  /** Loggens egen tid for hændelsen; null når den ikke kender den. */
+  const ownTime = (line: ReportLine, passes: number): number | null => {
+    if (line.kind === "attackStory") return line.known_time ?? line.time;
+    if (line.kind === "climbAttack") return line.time;
+    if (line.kind === "splitTime") return null;
+    // Afstanden er målt, da den bageste gruppe kom frem.
+    if (line.kind === "gap") return passes + Number(line.data.after);
+    return line.log?.time ?? null;
+  };
+  const reasonOf = (line: ReportLine, km: number): SplitReason | null => {
+    if (line.kind !== "split" && line.kind !== "dropped") return null;
+    const reason = reasons.get(`${line.log?.groupId}|${round2(km)}`) ?? null;
+    // Ordren om at køre i grupetto er holdets egen. Andres må ikke kunne læses i referatet.
+    return reason === "grupetto" && line.mineIds.length < line.riderIds.length ? null : reason;
+  };
+  const partOf = (line: ReportLine): Part => {
+    const km = placeOf(line);
+    const passes = clock.timeAt(km);
+    const own = ownTime(line, passes);
+    const known = own != null && own >= passes - IMPOSSIBLE_S ? own : null;
+    const front = FRONT_KINDS.has(line.kind) || (line.kind === "survived" && km >= distanceKm - 0.01)
+      || (line.kind === "incident" && riderLed(line.riderIds[0], passes));
+    return { line, km, known, time: known ?? (front && own == null ? passes : null), reason: reasonOf(line, km), at: Math.max(passes, known ?? -Infinity) };
+  };
+
+  const entries: Entry[] = [];
+  lines.forEach((base, order) => {
+    const parts = ("parts" in base && base.parts?.length ? base.parts : [base]).map(partOf).sort((a, b) => a.at - b.at);
+    const open = new Map<string, Entry>();
+    let count = 0;
+    for (const part of parts) {
+      const key = part.line.kind === "split" && part.line.mineIds.length ? `mine-${part.reason}` : "others";
+      let entry = open.get(key);
+      if (!entry || part.at - entry.parts[entry.parts.length - 1].at > SAME_LINE_S) {
+        entry = { id: count === 0 ? base.id : `${base.id}~${count}`, order, base, parts: [] };
+        count += 1;
+        open.set(key, entry);
+        entries.push(entry);
+      }
+      entry.parts.push(part);
+    }
+  });
+
+  const happened = (part: Part, km: number, time: number) => part.km <= km + KM_EPS && (part.known == null || part.known <= time + TIME_EPS);
+  /** Linjen med de hændelser, der er sket. Sted og tid er den senestes. */
+  const told = ({ id, base, parts }: Entry, known: Part[]): V6OwnTimeLine => {
+    const latest = known[known.length - 1];
+    const seen = { id, time: latest.time, known: latest.known, riderId: ridersOf(latest.line)[0] ?? null,
+      reason: known.every((p) => p.reason === latest.reason) ? latest.reason : null };
+    if (!("parts" in base) || !base.parts?.length) return { ...base, ...seen };
+    const of = known.map((p) => p.line as StoryLine);
+    const riderIds = [...new Set(of.flatMap(ridersOf))];
+    const narratives = base.narratives?.filter((n: StoryNarrative) => n.km == null
+      ? known.length === parts.length
+      : known.some((p) => Math.abs(p.km - (n.km as number)) < KM_EPS && (n.riderIds ?? []).every((r) => ridersOf(p.line).includes(r))));
+    return {
+      ...base, ...seen, km: latest.km, kmTo: null, span: false, count: known.length, riderIds,
+      mineIds: [...new Set(of.flatMap((l) => l.mineIds))], data: { ...base.data, riders: riderIds.length }, narratives,
+    };
+  };
+  const at = (km: number, time: number) => entries
+    .flatMap((entry) => {
+      const known = entry.parts.filter((p) => happened(p, km, time));
+      return known.length ? [{ line: told(entry, known), when: known[known.length - 1].at, order: entry.order }] : [];
+    })
+    .sort((a, b) => Number(a.line.kind === "finish") - Number(b.line.kind === "finish") || a.when - b.when || a.order - b.order)
+    .map(({ line }) => line);
+  const film = (line: Pick<V6OwnTimeLine, "km" | "known">) => ({
+    km: Math.min(distanceKm, Math.max(line.km, line.known != null ? clock.kmAt(line.known) : 0)),
+    known_time: line.known,
+  });
+
+  return {
+    at,
+    more: (km, time) => entries.some((entry) => entry.parts.some((p) => !happened(p, km, time))),
+    film: (line) => film({ km: placeOf(line), known: line.known }),
+    chapters: entries.filter(({ base }) => base.kind === "formed" || base.kind === "caught").sort((a, b) => a.parts[0].at - b.parts[0].at)
+      .map(({ base, parts }) => ({ kind: base.kind as StoryLine["kind"], km: film(parts[0]).km })),
+  };
+}
+
+function groupOf(line: V6OwnTimeLine, groups: readonly ReplayGroup[]): ReplayGroup | undefined {
+  if (line.kind === "gap") return groups.find((g) => g.groupId === line.log?.groupId);
+  if (line.riderId == null) return line.kind === "splitTime" ? groups.find((g) => g.front) : undefined;
+  return groups.find((g) => g.riderIds.includes(line.riderId as string)) ?? groups.find((g) => g.includesRest);
+}
+
+/**
+ * 3A: gruppen, en linje handler om, blandt grupperne på vejen lige nu. Kun for en linje med tid, og kun
+ * når gruppen er ved hændelsens sted: ellers ville markeringen pege et forkert sted hen.
+ */
+export function v6MarkedGroup(line: V6OwnTimeLine | null | undefined, groups: readonly ReplayGroup[]): string | null {
+  if (!line || line.time == null || (line.kind === "incident" && line.data.outcome === "abandoned")) return null;
+  const group = groupOf(line, groups);
+  return group && (group.km == null || Math.abs(group.km - placeOf(line)) <= MARK_KM) ? group.groupId : null;
+}
