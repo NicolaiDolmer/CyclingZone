@@ -368,11 +368,12 @@ test("#8875: efter skiftet frigives kun den, der var på auktion hen over det og
   const over = { status: "completed", created_at: "2026-10-31T12:00:00Z", calculated_end: "2026-11-02T11:00:00Z" };
   const world = (auction, pauses = [{ from_season_id: "s4", started_at: "2026-11-01T16:00:00Z" }], teams = seed().teams) => makeDb({ ...seed(), teams, app_config: ON, pauses,
     seasons: [{ id: "s4", number: 4, status: "completed" }, { id: "s5", number: 5, status: "active" }], auctions: auction ? [{ id: "a1", rider_id: "h-sen-exp", seller_team_id: "H", ...over, ...auction }] : [] });
-  const sweep = async (db) => (await releaseExpiredAfterAuctions(db.supabase, { closed: true, now: NOW,
+  let later = NOW.getTime();
+  const sweep = async (db, closed = true) => (await releaseExpiredAfterAuctions(db.supabase, { closed, now: new Date(later += 11 * 60_000),
     release: (args) => releaseExpiredContractRiders({ ...args, notify: notifyRecorder().notify }) })).released;
   assert.equal(await sweep(world({})), 1, "usolgt over skiftet");
   for (const [why, db] of [
-    ["ingen auktion: fx en oprykket ung på et computerhold", world(null)],
+    ["ingen auktion", world(null)],
     ["solgt eller leveret: han er hos et andet hold end sælgeren", world({ seller_team_id: "OTHER" })],
     ["auktionen begyndte efter skiftet", world({ created_at: "2026-11-01T18:00:00Z" })],
     ["auktionen var slut før skiftet", world({ calculated_end: "2026-11-01T12:00:00Z" })],
@@ -380,7 +381,9 @@ test("#8875: efter skiftet frigives kun den, der var på auktion hen over det og
     ["computerhold", world({}, undefined, seed().teams.map((team) => team.id === "H" ? { ...team, is_ai: true } : team))],
   ]) {
     assert.equal(await sweep(db), 0, why);
+    assert.equal(await sweep(db, false), 0, `${why}, også når jobbet selv ser efter`);
     assert.equal(db.rider("h-sen-exp").team_id, "H", why);
+    assert.equal(db.rider("ai-sen-exp").team_id, "AI", `${why}: computerholdets oprykkede rytter bliver`);
   }
 });
 
