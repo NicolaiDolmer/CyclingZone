@@ -198,14 +198,16 @@ function Sync-SessionLocks {
   # ogsaa gamle kopier af oprydningen i andre worktrees lader den staa. Andres laase roeres
   # aldrig, og er en levende sessions mappe ukendt, fjernes ingen laase.
   param([Parameter(Mandatory)][string]$RepoRoot)
-  $live = Get-LiveSessions
-  if (-not $live.Found -or $live.Error) { return }
-  $unsure = @($live.Sessions | Where-Object { $_.Error }).Count -gt 0
+  # Mapperne laeses FOER sessionerne: en laas, en anden start naar at saette imens, ses saa ikke
+  # her og kan ikke blive fjernet paa en session, vi endnu ikke kender.
   $trees = [Collections.Generic.List[object]]::new()
   foreach ($line in @(& git -C $RepoRoot worktree list --porcelain 2>$null)) {
     if ($line.StartsWith('worktree ')) { $trees.Add([pscustomobject]@{ Path = $line.Substring(9); Lock = $null }) }
     elseif ($line -eq 'locked' -or $line.StartsWith('locked ')) { $trees[$trees.Count - 1].Lock = $line.Substring(6).Trim() }
   }
+  $live = Get-LiveSessions
+  if (-not $live.Found -or $live.Error) { return }
+  $unsure = @($live.Sessions | Where-Object { $_.Error }).Count -gt 0
   foreach ($t in $trees) {
     if ($t.Path -notmatch '/\.claude/worktrees/[^/]+$') { continue }
     $key = ConvertTo-FolderKey $t.Path
