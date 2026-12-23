@@ -35,7 +35,7 @@ const prepare = [
   ...calendar(4), node('O05', 'settle', [], HOUR), snapshot(6, 'base'),
 ];
 
-// The riders are aged one by one before the fatigue reset is recorded. The step season_start is only the last second.
+// The riders are aged one by one before the fatigue reset is recorded. The step season_start comes after the aging.
 const AGING = 'middle:fatigue';
 const middleOfAging = (n, part) => node(check('V', n), 'aging', [`--part=${part}`], HOUR / 2, goOn);
 
@@ -70,7 +70,7 @@ export const scenarios = {
     G5: [
       fresh(10, 'raw'), node('O11', 'settle', ['--calendar=none'], HOUR), clock(12, OPENING), cutover(12, 'not-open'), ...calendar(13), wait(14, 1), cutover(14), controls(14),
     ],
-    G6: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.slice(0, 6).flatMap((stop, index) => stopped(11 + index, stop))],
+    G6: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...[...STOPS.slice(0, 6), 'middle:season_start'].flatMap((stop, index) => stopped(11 + index, stop))],
     // The other half, so that both fit in a job. The two can run at the same time.
     G6B: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...STOPS.slice(6).flatMap((stop, index) => stopped(17 + index, stop))],
     G8: [

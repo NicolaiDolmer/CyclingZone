@@ -60,7 +60,7 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 
 Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget trin, `L` stoppet med vilje, `U` prøvet igen med det samme, `P` skiftet, `V` kontrollerne, `R` sammenlignet med den hele kørsel. Rækkefølgen står i `make-scenarios.mjs`. Linjerne fra et trin står lige over trinnets egen linje.
 
-`G6` (11-16) og `G6B` (17-22): 10 hel kørsel. Stoppet efter: 11 stilling, 12 op- og nedrykning, 13 sæsonafslutning, 14 sæsonstart, 15 åbning, 16 træthed, 17 skader, 18 form, 19 sponsormål. Midt i: 20 sæsonafslutning, 21 aldringen, 22 op- og nedrykning. Aldringen ligger før trætheden, så stoppet hedder `middle:fatigue`; `I11` kræver, at nogle ryttere var ældet ved stoppet og flere efter genoptagelsen. `G11` (14-17) gør det samme med gradvis aldring tændt.
+`G6` (11-17) og `G6B` (17-22): 10 hel kørsel. Stoppet efter: 11 stilling, 12 op- og nedrykning, 13 sæsonafslutning, 14 sæsonstart, 15 åbning, 16 træthed, 17 i `G6` midt i sæsonstart (efter aldringen), 17 i `G6B` skader, 18 form, 19 sponsormål. Midt i: 20 sæsonafslutning, 21 aldringen, 22 op- og nedrykning. Aldringen ligger før trætheden, så stoppet hedder `middle:fatigue`; `I11` kræver, at nogle ryttere var ældet ved stoppet og flere efter genoptagelsen. `G11` (14-17) gør det samme med gradvis aldring tændt.
 
 ### Skiftet
 

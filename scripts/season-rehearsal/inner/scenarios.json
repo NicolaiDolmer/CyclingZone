@@ -100,7 +100,15 @@
       {"op":"clock","check":"O16","plusMinutes":31,"goOn":true},
       {"op":"node","check":"P16","script":"cutover.mjs","args":["--expect=resumed"],"timeoutS":7200,"goOn":true},
       {"op":"node","check":"V16","script":"checks.mjs","args":[],"timeoutS":1800,"goOn":true},
-      {"op":"node","check":"R16","script":"digest.mjs","args":["--part=compare","--name=whole","--area=season"],"timeoutS":1800,"goOn":true}
+      {"op":"node","check":"R16","script":"digest.mjs","args":["--part=compare","--name=whole","--area=season"],"timeoutS":1800,"goOn":true},
+      {"op":"clock","check":"O17","at":"2026-12-26T16:00:05Z","goOn":true},
+      {"op":"fresh","check":"O17","name":"base","goOn":true},
+      {"op":"node","check":"L17","script":"cutover.mjs","args":["--expect=stopped","--kill=middle:season_start"],"timeoutS":7200,"exit":137,"goOn":true},
+      {"op":"node","check":"U17","script":"cutover.mjs","args":["--expect=busy"],"timeoutS":1800,"goOn":true},
+      {"op":"clock","check":"O17","plusMinutes":31,"goOn":true},
+      {"op":"node","check":"P17","script":"cutover.mjs","args":["--expect=resumed"],"timeoutS":7200,"goOn":true},
+      {"op":"node","check":"V17","script":"checks.mjs","args":[],"timeoutS":1800,"goOn":true},
+      {"op":"node","check":"R17","script":"digest.mjs","args":["--part=compare","--name=whole","--area=season"],"timeoutS":1800,"goOn":true}
     ],
     "G6B": [
       {"op":"clock","check":"O10","at":"2026-12-26T16:00:05Z"},
