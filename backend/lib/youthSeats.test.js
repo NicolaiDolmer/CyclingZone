@@ -115,6 +115,26 @@ test("siden: venter, med hvad der ventes på, og løbene derefter", async () => 
   assert.deepEqual(s.nextRaces.map((r) => r.id), [RACE.a2]);
 });
 
+test("siden: står et andet hold foran i køen, lover den ikke pladsen med det samme", async () => {
+  await underWay();
+  await join(4, { now: at(MID) });
+  await db.query("UPDATE public.races SET status='completed', stages_completed=stages WHERE id=$1", [RACE.b1]);
+  assert.deepEqual([(await seat(5, { now: at(MID) })).status, (await seat(5, { now: at(MID) })).startsNow], ["ready", false]);
+});
+
+test("siden: et frosset eller parkeret hold ser sin tilmelding og kan fortryde den, men kan ikke tilmelde sig", async () => {
+  await underWay();
+  for (const set of ["is_frozen=true", "parked_at=now()"]) {
+    await join(4, { now: at(MID) });
+    await db.query(`UPDATE public.teams SET ${set} WHERE id=$1`, [team(4)]);
+    const s = await seat(4, { now: at(MID) });
+    assert.deepEqual([s.status, s.waitingFor, s.group, s.wait], ["waiting", "team", null, null], set);
+    assert.deepEqual(await withdrawYouthSeat(supabase, { teamId: team(4), squad: "junior", now: at(MID) }), { status: "withdrawn" });
+    assert.equal((await seat(4, { now: at(MID) })).status, "closed");
+    await db.query("UPDATE public.teams SET is_frozen=false, parked_at=NULL WHERE id=$1", [team(4)]);
+  }
+});
+
 test("siden: under 6 ryttere kan man tilmelde sig og ser, hvad der mangler, og hvor de kan findes", async () => {
   await db.query("UPDATE public.riders SET is_retired=true WHERE id=$1", [rider(4, 1)]);
   assert.equal((await seat(4)).status, "short");

@@ -126,3 +126,29 @@ test("et hold på Kun træning, der venter i juniorkøen, får sin juniorplads i
   assert.ok(JUNIOR.slice(0, 4).includes(seat.junior), "holdet sidder i en af de fire juniorgrupper");
   assert.equal(seat.u23, null);
 });
+
+test("køen holder rækkefølgen gennem omlægningen, også når holdene var lovet en gruppe, der blev lukket", async (t) => {
+  const db = await world(t), [second, first, fresh] = [18, 19, MANAGERS].map(team), CLOSED = JUNIOR[4];
+  await db.query("UPDATE public.teams SET junior_league_division_id=NULL WHERE id=ANY($1)", [[first, second]]);
+  await db.query("UPDATE public.riders SET is_retired=true WHERE squad='junior' AND team_id=ANY($1)", [[first, second]]); // for få, da planen lægges
+  for (const [who, at] of [[first, "2026-12-20T12:00:00Z"], [second, "2026-12-21T12:00:00Z"]]) {
+    await db.query("INSERT INTO public.youth_seat_requests(team_id,squad,season_id,status,created_at,league_division_id) VALUES ($1,'junior',$2,'waiting',$3,$4)", [who, S6, at, CLOSED]);
+  }
+  const built = await build(db);
+  assert.deepEqual(built.violations, []);
+  await startRun({ supabase: client(db), built, approve: built.code, now });
+  assert.equal((await go(db, built)).applied, true);
+  assert.deepEqual((await db.query("SELECT retired_at IS NOT NULL AS closed FROM public.league_divisions WHERE id=$1", [CLOSED])).rows, [{ closed: true }]);
+
+  await db.query("UPDATE public.riders SET is_retired=false WHERE squad='junior' AND team_id=ANY($1)", [[first, second]]);
+  // Kun ét computerhold er tilbage, så der er én plads til tre hold.
+  await db.exec(`UPDATE public.teams SET is_ai=false WHERE junior_league_division_id IS NOT NULL AND is_ai
+    AND id <> (SELECT min(id::text)::uuid FROM public.teams WHERE junior_league_division_id IS NOT NULL AND is_ai)`);
+  const rules = [NOW, 24, [], 6, "2014-01-01"];
+  const settle = async (who) => (await db.query("SELECT public.settle_youth_seat(q.id,$2,$3,$4,$5,$6) AS r FROM public.youth_seat_requests q WHERE q.team_id=$1 AND q.status='waiting'", [who, ...rules])).rows[0].r;
+  const press = (await db.query("SELECT public.request_youth_seat($1,'junior',$2,6,'2014-01-01',24,'{}') AS r", [fresh, NOW])).rows[0].r;
+  assert.equal(press.status, "waiting", "et nyt hold tager ikke pladsen lige efter omlægningen");
+  assert.equal((await settle(second)).status, "waiting");
+  assert.equal((await settle(first)).status, "accepted");
+  assert.deepEqual([(await settle(second)).status, (await settle(fresh)).status], ["waiting", "waiting"]);
+});

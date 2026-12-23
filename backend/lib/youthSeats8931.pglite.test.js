@@ -184,6 +184,7 @@ test("er der ikke længere plads i den lovede gruppe, søges der i de andre", as
 });
 
 test("den, der har ventet længst i gruppen, får pladsen først", async () => {
+  await enter(db, RACE.b1, 12, 2); // efter a1 kan kun hold 11 vige
   await stageRacesUnderWay();
   for (const t of [4, 5, 6]) await request(db, t, { now: `2027-01-01T12:0${t}:00Z` });
   const inA = (await db.query("SELECT id, team_id FROM public.youth_seat_requests WHERE league_division_id=$1 ORDER BY created_at", [A])).rows;
@@ -191,7 +192,50 @@ test("den, der har ventet længst i gruppen, får pladsen først", async () => {
   const late = "2027-01-02T19:00:00Z";
   assert.equal((await settle(db, inA[1].id, { now: late })).status, "waiting");
   assert.equal((await settle(db, inA[0].id, { now: late })).status, "accepted");
+  await finishRace(db, RACE.b1);
   assert.equal((await settle(db, inA[1].id, { now: late })).status, "accepted");
+});
+
+test("en plads, der bliver fri i en anden gruppe, går til den, der har ventet længst, ikke til et nyt hold", async () => {
+  await stageRacesUnderWay();
+  assert.equal((await request(db, 4, { now: MID })).groupId, A);
+  await finishRace(db, RACE.b1); // hold 13 i B kan vige nu, men hold 4 er lovet A, hvor alle kører endnu
+  const later = { now: "2027-01-01T13:00:00Z" };
+  assert.equal((await request(db, 5, later)).status, "waiting", "et nyt hold springer ikke over");
+  const [first, second] = await waiting(db);
+  assert.equal((await settle(db, second, later)).status, "waiting", "heller ikke, hvis det bliver prøvet først");
+  assert.deepEqual(await settle(db, first, later), { status: "accepted", groupId: B, replacedAiTeamId: team(13) });
+  assert.deepEqual(await settle(db, second, later), { status: "waiting", groupId: A });
+  await finishRace(db, RACE.a1);
+  assert.equal((await settle(db, second, later)).status, "accepted");
+});
+
+test("er der ledige pladser til alle, der har ventet længere, får et nyt hold sin med det samme", async () => {
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await finishRace(db, RACE.b1);
+  await db.query("UPDATE public.teams SET junior_league_division_id=NULL WHERE id=$1", [team(2)]);
+  assert.equal((await request(db, 5, { now: "2027-01-01T13:00:00Z" })).groupId, B);
+  assert.deepEqual(await settle(db, (await waiting(db))[0]), { status: "accepted", groupId: B, replacedAiTeamId: team(13) });
+});
+
+test("et hold uden ryttere nok holder ikke på en plads for de andre", async () => {
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID }); await lose(4);
+  await finishRace(db, RACE.b1);
+  assert.equal((await request(db, 5, { now: "2027-01-01T13:00:00Z" })).status, "accepted");
+});
+
+test("en gammel lovet gruppe koster ikke holdet dets tur, når køen har stået stille", async () => {
+  // Som efter en omlægning med slukket kontakt: løftet er fra sidste sæson og peger på en lukket gruppe.
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await db.query("UPDATE public.youth_seat_requests SET season_id=$1, league_division_id=$2", [S6, C]);
+  await finishRace(db, RACE.a1); await finishRace(db, RACE.b1);
+  await db.query("UPDATE public.teams SET is_ai=false WHERE id=ANY($1)", [[team(12), team(13)]]); // én plads tilbage
+  const now = "2027-01-03T12:00:00Z";
+  assert.deepEqual(await request(db, 5, { now }), WAITING, "et nyt hold tager ikke den sidste plads");
+  assert.deepEqual(await settle(db, (await waiting(db))[0], { now }), { status: "accepted", groupId: A, replacedAiTeamId: team(11) });
 });
 
 test("en tilmelding i ventetid kan fortrydes, og en givet plads kan ikke", async () => {
@@ -363,6 +407,24 @@ test("nummer to i køen venter på det næste computerhold, ikke på det første
   assert.deepEqual(await wait(5), { ahead: 1, raceId: long, raceName: "Løb 699", until: "2027-01-04T18:00:00+00:00" });
 });
 
+test("i den fælles kø tæller alle klare hold, der har ventet længere, også dem med en lovet gruppe", async () => {
+  await stageRacesUnderWay();
+  for (const t of [4, 5, 6, 7]) await request(db, t, { now: `2027-01-01T12:0${t}:00Z` });
+  assert.equal((await wait(7)).ahead, 3);
+});
+
+test("ingen dato, når et hold i en anden gruppe har ventet længere og kan nå at tage pladsen", async () => {
+  await stageRacesUnderWay();
+  await db.query("UPDATE public.race_stage_schedule SET scheduled_at='2027-01-04T18:00:00Z' WHERE race_id=$1 AND stage_number=3", [RACE.b1]);
+  await request(db, 4, { now: MID }); await request(db, 5, { now: "2027-01-01T12:05:00Z" });
+  assert.deepEqual((await requests(db)).map((r) => r.pool), [A, A]);
+  await db.query("UPDATE public.youth_seat_requests SET league_division_id=$1 WHERE team_id=$2", [B, team(4)]);
+  assert.equal((await wait(4)).until, "2027-01-04T18:00:00+00:00");
+  assert.deepEqual(await wait(5), { ahead: 0, raceId: null, raceName: null, until: null });
+  await db.query("UPDATE public.race_stage_schedule SET scheduled_at='2027-01-02T17:00:00Z' WHERE race_id=$1 AND stage_number=3", [RACE.b1]);
+  assert.equal((await wait(5)).until, "2027-01-02T18:00:00+00:00", "er det andet hold på plads forinden, holder datoen");
+});
+
 test("er der intet løb at vente på, gives pladsen ved næste gennemløb", async () => {
   await stageRacesUnderWay();
   await request(db, 4, { now: MID });
@@ -388,8 +450,8 @@ test("kun serveren må kalde funktionerne og skrive; manageren ser kun egne ræk
   const { rows } = await db.query(`SELECT p.proname, has_function_privilege('authenticated', p.oid, 'EXECUTE') a, has_function_privilege('anon', p.oid, 'EXECUTE') n,
       has_function_privilege('service_role', p.oid, 'EXECUTE') s FROM pg_proc p
      WHERE p.pronamespace='public'::regnamespace AND p.proname = ANY($1)`,
-  [["request_youth_seat", "withdraw_youth_seat", "settle_youth_seat", "take_youth_seat", "pick_youth_group", "youth_seat_blocked_until", "youth_races_under_way", "youth_seat_wait", "youth_squad_startable", "youth_team_ready"]]);
-  assert.equal(rows.length, 10, "præcis én udgave af hver");
+  [["request_youth_seat", "withdraw_youth_seat", "settle_youth_seat", "take_youth_seat", "pick_youth_group", "youth_seat_blocked_until", "youth_races_under_way", "youth_seat_wait", "youth_squad_startable", "youth_team_ready", "youth_seats_ahead"]]);
+  assert.equal(rows.length, 11, "præcis én udgave af hver");
   for (const r of rows) assert.deepEqual([r.a, r.n, r.s], [false, false, true], r.proname);
   const [t] = (await db.query(`SELECT relrowsecurity rls, has_table_privilege('authenticated', oid, 'INSERT') i, has_table_privilege('authenticated', oid, 'UPDATE') u,
       has_table_privilege('authenticated', oid, 'DELETE') d, has_table_privilege('anon', oid, 'SELECT') s FROM pg_class WHERE oid='public.youth_seat_requests'::regclass`)).rows;

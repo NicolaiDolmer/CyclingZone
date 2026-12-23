@@ -70,6 +70,8 @@ test("venter uden en gruppe: teksten siger, hvad der mangler, og nævner aldrig 
   assert.deepEqual([riders?.title, riders?.action], [{ key: "join.title.signedUpShort", params: { count: 2 } }, "withdraw"]);
   assert.deepEqual(riders?.text, [[{ key: "join.needs.junior", params: { count: 4, required: 6 } }], [{ key: "join.waiting.riders", params: { required: 6 } }]]);
   assert.deepEqual(keys(view({ ...queued, waitingFor: "groups" })), [["join.waiting.groups"]]);
+  const frozen = view({ ...queued, waitingFor: "team" });
+  assert.deepEqual([frozen!.title.key, keys(frozen), frozen!.action], ["join.title.signedUp", [], "withdraw"]);
   assert.deepEqual([view(queued)?.title.key, keys(view(queued))], ["join.title.signedUp", [["join.waiting.notFree"]]]);
 });
 

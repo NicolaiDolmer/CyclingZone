@@ -244,7 +244,7 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
     squad, required: MIN_RACE_ENTRIES, trainOnly, startsNow: false, group: null as Awaited<ReturnType<typeof loadGroup>> | null,
     nextRaces: [] as Awaited<ReturnType<typeof loadNextRaces>>, wait: null as null | { ahead: number; raceId: string | null; raceName: string | null; until: string | null },
     startable: 0, unavailable: [] as Awaited<ReturnType<typeof loadRiders>>["unavailable"], joinedThisSeason: false, hasRaced: false,
-    find: null as Awaited<ReturnType<typeof loadWaysToFind>> | null, waitingFor: null as "riders" | "places" | "groups" | null,
+    find: null as Awaited<ReturnType<typeof loadWaysToFind>> | null, waitingFor: null as "riders" | "places" | "groups" | "team" | null,
   };
   const season = seatSeason(seasons);
   if (!team || !season) return { ...base, status: "closed" as const };
@@ -266,13 +266,17 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
     return { group, nextRaces };
   };
   if (seat != null) return { ...mine, status: "seated" as const, ...await inGroup(seat) };
-  if (!isActiveTeam(team)) return { ...mine, status: "closed" as const };
+  if (!isActiveTeam(team)) {
+    // Et parkeret eller frosset hold springes over i køen, men beholder sin tilmelding og kan fortryde den.
+    const keeps = open && team.is_ai !== true && team.is_bank !== true && team.retired_at == null;
+    return keeps ? { ...mine, status: "waiting" as const, waitingFor: "team" as const } : { ...mine, status: "closed" as const };
+  }
   const short = ids.length < MIN_RACE_ENTRIES;
   const find = short ? await loadWaysToFind(supabase, { teamId, squad, seasonNumber: season.number }) : null;
   // Mellem to sæsoner og mens grupperne lægges om, gives der ingen pladser, og en gruppe kan ændre sig.
   const preparing = season.status !== "active" || await call<boolean>(supabase, "youth_groups_changing", { p_season_id: season.id });
   const pick = preparing || short ? null : await call<{ groupId: number; openNow: boolean } | null>(supabase, "pick_youth_group", {
-    p_squad: squad, p_now: now.toISOString(), p_group_size: rules.groupSize,
+    p_squad: squad, p_now: now.toISOString(), p_group_size: rules.groupSize, ...readyRules(squad, season), p_request_id: open?.id ?? null,
   });
   const noPlace = async () => {
     if (preparing) return "groups" as const;

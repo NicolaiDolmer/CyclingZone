@@ -191,3 +191,15 @@ test("en plads bliver fri, mens et nyt hold trykker: den, der har ventet længst
   assert.deepEqual(late, { status: "waiting", groupId: null });
   await assertGroups(db);
 }));
+
+test("en plads bliver fri i en anden gruppe, mens et nyt hold trykker: den, der er lovet en optaget gruppe, får den altid", { skip }, (t) => withWorld(t, async ({ db }) => {
+  for (const [raceId, n] of [[RACE.a1, 11], [RACE.a1, 12], [RACE.b1, 13]]) await enter(db, raceId, n);
+  await db.query("UPDATE public.races SET stages_completed=1, status='active' WHERE id=ANY($1)", [[RACE.a1, RACE.b1]]);
+  assert.equal((await request(db, 4)).status, "waiting");
+  const [open] = await waiting(db);
+  await db.query("UPDATE public.races SET stages_completed=stages, status='completed' WHERE id=$1", [RACE.b1]);
+  const [settled, late] = await Promise.all([db.query(SETTLE, settleArgs(open, { now: LATER })), request(db, 8, { now: LATER })]);
+  assert.equal(settled.rows[0].r.status, "accepted");
+  assert.equal(late.status, "waiting");
+  await assertGroups(db);
+}));

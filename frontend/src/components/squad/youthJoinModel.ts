@@ -19,9 +19,9 @@ export interface YouthSeat {
   find: { junior: number; u23: number; senior: number; offers: number } | null;
   group: { id: number; name: string | null; letter: string | null; managers: number; computerTeams: number; rivals: { id: string; name: string }[] } | null;
   nextRaces: SeatRace[];
-  /** Hvorfor et ventende hold ikke har en gruppe: mangler ryttere, alt er fyldt, eller grupperne lægges om. */
-  waitingFor: "riders" | "places" | "groups" | null;
-  /** ahead: hold foran i gruppen eller, uden en gruppe, i truppens fælles kø. */
+  /** Hvorfor et ventende hold ikke har en gruppe: mangler ryttere, alt er fyldt, grupperne lægges om, eller holdet er frosset. */
+  waitingFor: "riders" | "places" | "groups" | "team" | null;
+  /** ahead: klare hold foran i gruppen eller, uden en gruppe, i hele truppens kø. */
   wait: { ahead: number; raceId: string | null; raceName: string | null; until: string | null } | null;
   unavailable: { id: string; name: string; reason: "leaving" | "too_old" }[];
   joinedThisSeason: boolean;
@@ -89,6 +89,8 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
         text: [[needs], [{ key: "join.signUp.short", params: { required } }], ...alsoTraining] };
     case "waiting": {
       const { raceName, until } = seat.wait ?? {};
+      // Et frosset hold springes over i køen: vis tilmeldingen og fortrydelsen, og lov ingen plads.
+      if (seat.waitingFor === "team") return { kind: "waiting", title: { key: "join.title.signedUp" }, action: "withdraw", text: [] };
       if (seat.waitingFor === "riders") {
         return { kind: "waiting", title: { key: "join.title.signedUpShort", params: { count: missing } }, action: "withdraw",
           text: [[needs], [{ key: "join.waiting.riders", params: { required } }]] };
