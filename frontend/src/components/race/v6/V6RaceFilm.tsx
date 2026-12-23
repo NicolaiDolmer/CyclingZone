@@ -33,7 +33,7 @@ import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
 import AttackStoryReportLine, {
-  atAttackCursor, attackCheckpoints, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackSummaryLines, attackTeams,
+  OWN_MARK_8045, atAttackCursor, attackCheckpoints, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackSummaryLines, attackTeams,
   isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackGroupFrame, type AttackStoryLine,
 } from "../AttackStory8045.tsx"; // #8045
 import {
@@ -381,7 +381,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                 ? <SplitTimeReportLine key={l.id} line={l} selectedTime={selected?.km === l.km ? knownTime : null} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km, attackStoryOn && l.time != null ? { km: l.km, id: l.id, known_time: l.time } : null)} />
                 : isClimbAttackLine(l)
                 ? <ClimbAttackReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
-                : <ReportLine key={l.id} uniqueExplanations={attackStoryOn} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
+                : <ReportLine key={l.id} attackStoryOn={attackStoryOn} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
             </ol>
           )}
           {!timeTrial && spoiler.active ? <SpoilerFinaleAhead /> : !timeTrial && ahead && visible.length > 0 && (
@@ -536,7 +536,7 @@ function SplitTimeReportLine({ line, selectedTime, current, cast, text, onJump }
   );
 }
 
-function ReportLine({ line, current, text, onJump, uniqueExplanations }: { uniqueExplanations: boolean; line: StoryLine; current: boolean; text: ReturnType<typeof useStoryText>; onJump: () => void }) {
+function ReportLine({ line, current, text, onJump, attackStoryOn }: { attackStoryOn: boolean; line: StoryLine; current: boolean; text: ReturnType<typeof useStoryText>; onJump: () => void }) {
   const { t } = useTranslation("races");
   const note = text.mineNote(line);
   return (
@@ -555,12 +555,12 @@ function ReportLine({ line, current, text, onJump, uniqueExplanations }: { uniqu
           {text.lineText(line)}
           {note !== null && (
             <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
-              <span className="rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body">{t("stagePageV2.story.you")}</span>
+              <span className={attackStoryOn ? OWN_MARK_8045 : "rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body"}>{t("stagePageV2.story.you")}</span>
               {note && <span className="text-xs font-semibold text-cz-1">{note}</span>}
             </span>
           )}
           {line.narratives?.map(n => t("detail.film.event." + n.key, n.params))
-            .filter((message, index, list) => !uniqueExplanations || list.indexOf(message) === index)
+            .filter((message, index, list) => !attackStoryOn || list.indexOf(message) === index)
             .map((message, index) => (
             <span key={index} className="mt-1 block text-sm text-cz-2">{message}</span>
           ))}

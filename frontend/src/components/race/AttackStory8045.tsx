@@ -73,11 +73,12 @@ export function attackSummaryLines(lines: StoryLine[], attacks: AttackStoryLine[
 }
 
 /** Hvis mellemtiden placerer en kendt angriber i den forkerte gruppe,
- * behold kun selve passageoplysningen. Ingen beregnet tid for rytteren. */
+ * behold kun selve passageoplysningen. Ingen beregnet tid for rytteren.
+ * På et bjergmål er toppens grupper resultatlisten, så de står fast. */
 export function attackCheckpoints(story: RaceStory, frames: AttackGroupFrame[]): RaceStory {
   if (!frames.length) return story;
   const checkpoints = story.checkpoints.flatMap<RaceStory["checkpoints"][number]>((c) => {
-    if (c.kind === "finish") return [c];
+    if (c.kind === "finish" || c.groups.some((g) => g.gap_source === "result")) return [c];
     const frame = frames.findLast((f) => f.km < c.km
       || (f.km === c.km && (c.leader_time_s == null || f.time == null || f.time <= c.leader_time_s)));
     if (!frame?.riders.some((r) => checkpointGapForRider(c, r.id)?.group_id !== r.mine)) return [c];
@@ -228,7 +229,7 @@ export function atAttackCursor<T extends FilmLine>(lines: T[], selected: Pick<At
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
- * mellemtider flettes med angreb efter km og observationstid. Målet står sidst.
+ * mellemtider flettes med angreb efter km, observationstid og linjens egen tid. Målet står sidst.
  */
 export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T[], attack: readonly AttackStoryLine[]): Array<T | AttackStoryLine> {
   if (!attack.length) return [...story];
@@ -237,9 +238,13 @@ export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T
     .sort((a, b) => (a.line.kmTo ?? a.line.km) - (b.line.kmTo ?? b.line.km)
       || Number(a.line.kind === "finish") - Number(b.line.kind === "finish")
       || (a.line.known_time ?? a.line.time ?? -1) - (b.line.known_time ?? b.line.time ?? -1)
+      || (a.line.time ?? -1) - (b.line.time ?? -1)
       || a.i - b.i)
     .map(({ line }) => line);
 }
+
+/** Mærket ved dine ryttere, ens på alle linjer i referatet med angrebets forløb (TASTE: ingen små versaler). */
+export const OWN_MARK_8045 = "rounded-cz bg-cz-1 px-1.5 py-0.5 text-xs font-semibold text-cz-body";
 
 type StoryCast = Pick<Cast, "nameOf" | "mine"> & { teamOf?: (id: string) => string | null };
 
@@ -332,9 +337,7 @@ export default function AttackStoryReportLine({ line, current, cast, kmLabel, on
       <span key={id} className="flex flex-wrap items-baseline gap-x-1.5">
         {many && <span>{cast.nameOf(id) || t("raceFilm:attackStory.aRider")}</span>}
         {cast.mine.has(id) && (
-          <span className="rounded-cz bg-cz-1 px-1.5 py-0.5 text-xs font-semibold text-cz-body">
-            {t("stagePageV2.story.you")}
-          </span>
+          <span className={OWN_MARK_8045}>{t("stagePageV2.story.you")}</span>
         )}
         {team && <span className="text-xs text-cz-2">{team}</span>}
       </span>

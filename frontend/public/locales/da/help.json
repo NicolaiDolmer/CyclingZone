@@ -2451,8 +2451,8 @@
       "a": "Efter en etape kan referatet sige, hvordan dagen gik for dine egne ryttere, der kom i mål. En rytter kan have en rigtig god dag, en god dag eller en dårlig dag, og en dårlig dag får sin årsag: træthed, manglende form, sygdom eller vejret. Ordene beskriver kun den dagsform, løbet allerede havde givet ham, så de ændrer aldrig resultatet. Du ser dem kun for dine egne ryttere, ikke for andre holds ryttere. En enkeltstart har intet referat, så sætningerne står under ruten dér."
     },
     "attackStoryFaq": {
-      "q": "Hvordan fortæller løbsfilmen et angreb på den sidste stigning?",
-      "a": "Når en rytter angriber på den sidste stigning, følger løbsfilmen angrebet, mens det sker. Først selve angrebet, dér hvor løbet lader ham gå. Så øjeblikket, hvor han kører fra gruppen, han angreb fra. Tager løbet en tidsmåling, mens han er væk, ser du forspringet dér, og om det vokser eller skrumper. Til sidst kommer udfaldet, dér hvor det sker: han bliver hentet, han bliver sat, fordi han er træt eller ikke kan følge tempoet, eller han holder til toppen eller målet med det forspring, han faktisk havde. Hver linje står på det sted og den løbstid, hvor det skete, og ingen linje fortæller noget, før det er sket. Er gruppen, han angreb fra, gået i stykker ved toppen, måles forspringet til de nærmeste forfølgere bag ham."
+      "q": "Hvordan fortæller løbsfilmen et angreb?",
+      "a": "Løbsfilmen følger et angreb, mens det sker. Først kommer selve angrebet, dér hvor løbsloggen viser, at rytteren kører. En ordre alene er ikke et angreb, så viser loggen intet ryk, påstår filmen det heller ikke. Tager løbet en tidsmåling, mens han er væk, ser du afstanden til gruppen, han angreb fra, og senere om den vokser eller skrumper. Til sidst ser du, hvordan det endte, dér hvor det skete: han bliver hentet, han bliver sat, eller han er stadig foran på toppen eller i mål. I mål er afstanden den samme på sekundet som i resultaterne. Viser loggen ikke, hvordan det endte, siger filmen det ikke. Intet fortælles, før det er sket."
     },
     "whyButtonFaq": {
       "q": "Hvad fortæller Hvorfor?-knappen ved mine ryttere?",

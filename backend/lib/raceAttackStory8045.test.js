@@ -704,3 +704,12 @@ for (const [name, groupRider, expected, orderOnly] of [
     for (const id of orderOnly) assert.ok(behindWinner(id) >= behindWinner(groupRider), `${id} kom aldrig foran gruppen`);
   });
 }
+
+test("#8045: linjer, der bliver kendt samtidig i mål, står efter rytternes egne tider", () => {
+  const stage = FIXTURE["summit-eight-orders"];
+  const lines = attackStoryLines8045(story(stage)).filter((l) => l.km === stage.distance_km);
+  assert.deepEqual(lines.map((l) => l.phase), ["held", "held", "caught", "caught"]);
+  assert.equal(new Set(lines.map((l) => l.known_time)).size, 1, "alle fire kendes, når gruppen er i mål");
+  const times = lines.map((l) => l.time);
+  assert.deepEqual(times, [...times].sort((a, b) => a - b));
+});

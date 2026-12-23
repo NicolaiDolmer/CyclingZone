@@ -9,7 +9,7 @@ import { transformSync } from "rolldown/utils";
 import { ATTACK_STORY_8045_EVENTS, ATTACK_STORY_8045_PROFILE } from "../../preview/attackStory8045PreviewData.ts";
 import { buildRaceStory } from "../../../../backend/lib/raceStory.js";
 import { asStory, buildReport, curateMoments, lineDisplayKm, replayGroupsAt, wholeStageFrames } from "./stagePageV2/raceStoryModel.ts";
-import type { AttackGroupFrame } from "./AttackStory8045.tsx";
+import type { AttackGroupFrame, AttackStoryLine } from "./AttackStory8045.tsx";
 import { v6SplitLines, v6VisibleLines, v6WithSplitLines } from "./v6/v6RaceFilmModel.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -231,6 +231,27 @@ test("#8846: toppen kan ikke placere angriberen bag sin egen passage", () => {
   assert.equal(line.myGap, null);
 });
 
+test("#8045: på et bjergmål er tiden på toppen resultatlistens, også når et angreb holder hjem", () => {
+  const events = [
+    { type: "stage_start", km: 0, params: { distance_km: 90, field_count: 3, exact_time: 0 } },
+    { type: "attack_story", km: 90, params: { phase: "started", rider_id: "a",
+      reference_group_id: "peloton-0", group_id: "solo-1", exact_km: 85, exact_time: 850 } },
+    { type: "gap_update", km: 90, params: { group_id: "solo-1", exact_time: 900, gap_seconds: 0 } },
+    { type: "gap_update", km: 90, params: { group_id: "peloton-0", exact_time: 920, gap_seconds: 20 } },
+    { type: "kom_passage", km: 90, params: { exact_time: 900, top: [{ rider_id: "a" }] } },
+    { type: "finish", km: 90, params: { exact_time: 900, top: [{ rider_id: "a", rank: 1, gap: 0 }] } },
+  ];
+  const results = [{ rider_id: "a", rank: 1, gap_s: 0 }, { rider_id: "b", rank: 2, gap_s: 20 }, { rider_id: "m", rank: 3, gap_s: 20 }];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2, results, startlist: ["a", "b", "m"] }));
+  assert.ok(story);
+  const frames: AttackGroupFrame[] = [];
+  const lines = attackStoryFilmLines(events, { ...settings, onGroups: (f) => frames.push(f) });
+  assert.deepEqual(lines.map((l) => [l.phase, l.at, l.gap_seconds]), [["started", null, null], ["held", "finish", 20]]);
+  assert.ok(frames.length, "filmen kender angriberens gruppe undervejs");
+  const [top] = v6SplitLines(mod.attackCheckpoints(story, frames), cast.mine);
+  assert.deepEqual([top.km, top.riderIds, top.myGap?.gapS], [90, ["a"], 20]);
+});
+
 test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. Seeren ændrer ikke hændelserne", () => {
   const events = [launch, { type: "peloton_splits", km: 90, params: { rider_ids: ["a"], group_id: "g", source_group_id: "peloton-0", gap_seconds: -5, exact_km: 84.5, exact_time: 456 } }];
   const a = attackStoryFilmLines(events, { ...settings, mine: cast.mine });
@@ -326,6 +347,13 @@ test("#8846: den faktiske toppassage står før det kendte hul og samlingen på 
   ];
   assert.deepEqual(mod.atAttackCursor(observations, cursor), observations.slice(0, 2));
   assert.deepEqual(mod.atAttackCursor(observations, null), observations);
+});
+
+test("#8045: samme kendte tid i mål giver rækkefølge efter rytternes egne tider, og vinderen står sidst", () => {
+  const line = (phase: string, time: number) => ({ id: phase + time, kind: "attackStory", phase, km: 90, kmTo: null, time, known_time: 977 });
+  const attack = [line("caught", 977), line("held", 966), line("held", 876)] as never as AttackStoryLine[];
+  const merged = reportLinesWithAttackStory([{ kind: "splitTime", km: 90, time: 757 }, { kind: "finish", km: 90, time: 757 }], attack);
+  assert.deepEqual(merged.map((l) => [l.kind, l.time]), [["splitTime", 757], ["attackStory", 876], ["attackStory", 966], ["attackStory", 977], ["finish", 757]]);
 });
 
 test("#8846: det samlede referat gentager ikke afsættet som et split uden ur", () => {

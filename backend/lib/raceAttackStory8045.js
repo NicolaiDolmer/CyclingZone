@@ -557,7 +557,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
 const PHASE_ORDER = ["started", "away", "checkpoint", "bridged", "caught", "dropped", "held", "level"];
 
 function chronology(a, b) {
+  // Bliver flere udfald kendt samtidig (gruppen når målet), står de efter rytternes egne tider.
   return a.km - b.km || (a.known_time ?? a.time ?? -1) - (b.known_time ?? b.time ?? -1)
+    || (a.time ?? -1) - (b.time ?? -1)
     || PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase);
 }
 

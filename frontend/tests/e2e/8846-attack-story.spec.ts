@@ -335,3 +335,25 @@ test("#8045: with the switch off, a click on a split time moves the film as it d
   await expect(split.locator('[data-split-mine]')).toContainText("North");
   await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
 });
+
+for (const enabled of [false, true]) {
+  test("#8045: the mark on your own riders has one look in the whole report, switch " + (enabled ? "on" : "off"), async ({ page }) => {
+    const slider = await openFilm(page, enabled, "light", [
+      start,
+      { type: "breakaway_formed", km: 12, params: { group_id: "breakaway-0", rider_ids: ["r4", "r5"], exact_km: 12, exact_time: 1200 } },
+      { type: "group_merged", km: 40, params: { group_id: "breakaway-0", into_group_id: "peloton-0", rider_ids: ["r4", "r5"], exact_km: 40, exact_time: 4000 } },
+      { type: "attack_story", km: 90, params: { phase: "started", rider_id: "r5", reference_group_id: "peloton-0", group_id: "solo-1", exact_km: 84, exact_time: 8800 } },
+      finish,
+    ]);
+    await slider.fill("100");
+    const report = page.locator('[aria-label="What happened"] ol');
+    await expect(report.locator('[data-film-line="attack-story-started"]')).toHaveCount(enabled ? 1 : 0);
+    const looks = await report.getByText("You", { exact: true }).evaluateAll((marks) => marks.map((mark) => {
+      const { textTransform, fontSize, fontWeight, letterSpacing, padding } = getComputedStyle(mark);
+      return [textTransform, fontSize, fontWeight, letterSpacing, padding].join(" ");
+    }));
+    expect(looks.length).toBeGreaterThan(enabled ? 1 : 0);
+    expect(new Set(looks).size).toBe(1);
+    expect(looks[0].startsWith(enabled ? "none" : "uppercase")).toBe(true);
+  });
+}

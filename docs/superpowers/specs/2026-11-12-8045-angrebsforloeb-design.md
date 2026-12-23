@@ -18,6 +18,17 @@ Private kalibreringstal (tuning, tærskler, knæk-risiko) står ikke her. Alle t
 * Gruppelinjen venter på måling mod fronten, hvis den gamle gruppevisning modsiger et afsæt. Ved modstridende medlemskab kan mellemtiden stadig vise den første over toppen. Slutreferatet læser samme dokumenterede startsteder som filmen, også efter afkortning af de øvrige højdepunkter.
 * Seeren bestemmer kun markering og rækkefølge i navnelisten. Eget hold og op til tre andre vises først. Resten kan foldes ud uden at flytte afspilningen. Hold vises kun fra et entydigt opslag på etapen. Ingen ny spillertekst. Kontakten `attack_story_8045` forbliver slukket.
 
+### Tilføjet 23/12 (#8045)
+
+* **Kun svaret ja giver den nye film.** Mens kontakten ikke har svaret, og hvis svaret fejler, står dagens film. Klik på en mellemtid går først til den præcise passage, når kontakten er tændt. Slukket er filmen tegn for tegn den samme som før: 785 etaper fra sæson 6, hver tegnet seks steder på ruten.
+* **Hele sekunder som i resultatlisten.** Gruppelinjen og resultatlisten runder hver gruppes afstand til fronten. Angrebets afstand er forskellen mellem de samme hele tal, aldrig en afrunding af forskellen. På de samme 785 etaper passer alle 65 afstande i mål med resultatlisten.
+* **Bjergmål.** Ligger toppen på målstregen, er toppens grupper resultatlisten selv (`gap_source: "result"`). De bliver stående, også når et angreb holder hjem, så din bedste rytters tid ikke forsvinder.
+* **Rækkefølge.** Kilometer, så det tidspunkt hvor noget er kendt, så linjens egen tid. Kommer en gruppe i mål, bliver flere udfald kendt på én gang; de står efter rytternes egne tider. Vinderen står sidst.
+* **Mærket ved dine ryttere** ser ens ud på alle referatets linjer, som på den godkendte tegning.
+* **To faste prøver** (`summit-eight-orders` og `summit-four-away`) er to afviklede etaper uden navne med resultatlisten som facit.
+* **Hvor tit ses det?** 127 af de 785 etaper har et forløb, 118 af dem med selve afsættet. Mest på kuperede etaper, brosten og bjerge, næsten aldrig på flade.
+* **Hvad filmen ikke kan fortælle endnu.** Motoren stempler kun afsættet for ordren om at angribe et bestemt sted. Et forsøg på »Alt ud«, som loggen ikke viser som et ryk, får ingen linje, heller ikke dér hvor dagens film siger »vinder tid«. Hvorfor et angreb blev hentet, står heller ikke i loggen. Begge dele kræver et stempel fra motoren.
+
 ## Kort konklusion (oprindelig måling)
 
 1. Motoren afgør i dag den afgørende stigning **i ét stykke, ved toppen**. En delt stigning (#7383) får én selektion på halen for hele stigningen (`segmentLoop.ts:1174-1184`, `adapters/finalKmBoundary7383.ts:13-24`). Der findes derfor ingen motor-tilstand "midt på stigningen efter angrebet", og dermed intet sandt "15 s foran ... nu 45 s foran" at fortælle i dag.
