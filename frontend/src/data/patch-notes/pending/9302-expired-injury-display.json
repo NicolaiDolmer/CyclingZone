@@ -1,0 +1,19 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "area": "interface",
+      "en": {
+        "title": "Recovered riders no longer show as injured",
+        "body": "A rider who left his team while injured could keep the injured badge after he had recovered. It now disappears when the injury ends."
+      },
+      "da": {
+        "title": "Raske ryttere står ikke længere som skadede",
+        "body": "En rytter, der forlod sit hold som skadet, kunne beholde skademærket, efter at han var blevet rask. Nu forsvinder det, når skaden er slut."
+      },
+      "refs": [9302]
+    }
+  ]
+}
