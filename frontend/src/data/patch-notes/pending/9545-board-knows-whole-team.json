@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "The board knows your whole team",
+        "body": "The board now looks at all your riders when it judges your team identity. Some newer riders did not count before. You can see the identity on the Board page, and your season 7 goals follow it."
+      },
+      "da": {
+        "title": "Bestyrelsen kender hele dit hold",
+        "body": "Bestyrelsen ser nu på alle dine ryttere, når den vurderer din holdidentitet. Før talte nogle nyere ryttere ikke med. Du kan se identiteten på bestyrelsessiden, og målene for sæson 7 følger den."
+      },
+      "refs": [9545]
+    }
+  ]
+}

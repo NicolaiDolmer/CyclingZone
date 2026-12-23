@@ -121,7 +121,9 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
 $$;
 
 -- Hvad venter tilmeldingen på? Nummer to i køen venter på det andet computerhold, der bliver færdigt.
--- raceId NULL = intet løb i vejen; pladsen gives ved næste gennemløb af køen.
+-- raceId NULL = ingen dato at love: der er intet løb i vejen, grupperne lægges om, eller et andet løb i
+-- gruppen begynder, før computerholdet er færdigt, så det kan blive optaget igen. Timen er luft til, at
+-- sidste etape bliver kørt, og køen når forbi.
 CREATE OR REPLACE FUNCTION public.youth_seat_wait(p_request_id uuid, p_now timestamptz)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
   WITH req AS (
@@ -138,6 +140,12 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
     SELECT r.id, r.name, n.until FROM next_out n, req,
            LATERAL public.youth_races_under_way(req.squad, p_now) w JOIN public.races r ON r.id = w.race_id
      WHERE w.until = n.until AND EXISTS (SELECT 1 FROM public.race_entries e WHERE e.race_id = r.id AND e.team_id = n.id)
+       AND NOT public.youth_groups_changing(req.season_id)
+       AND NOT EXISTS (
+         SELECT 1 FROM public.races o JOIN public.race_stage_schedule s ON s.race_id = o.id AND s.stage_number = 1
+          WHERE o.league_division_id = req.league_division_id AND o.squad = req.squad AND o.status = 'scheduled'
+            AND coalesce(o.stages_completed, 0) = 0
+            AND s.scheduled_at > p_now + interval '1 minute' AND s.scheduled_at <= n.until + interval '1 hour')
      ORDER BY r.id LIMIT 1
   )
   SELECT pg_catalog.jsonb_build_object('ahead', req.ahead, 'raceId', race.id, 'raceName', race.name,
@@ -286,7 +294,13 @@ BEGIN
   END IF;
 
   v_group := (public.pick_youth_group(p_squad, p_now, p_group_size) ->> 'groupId')::integer;
-  IF v_group IS NULL THEN RETURN pg_catalog.jsonb_build_object('status', 'full'); END IF;
+  IF v_group IS NULL THEN
+    -- Fuldt er kun sandt, når sæsonens ungdomsløb findes. Uden dem er der ingen grupper at være med i.
+    IF NOT EXISTS (SELECT 1 FROM public.races r WHERE r.season_id = v_season AND r.squad = p_squad) THEN
+      RETURN pg_catalog.jsonb_build_object('status', 'closed', 'reason', 'no_calendar');
+    END IF;
+    RETURN pg_catalog.jsonb_build_object('status', 'full');
+  END IF;
   INSERT INTO public.youth_seat_requests (team_id, squad, season_id, league_division_id, created_at)
     VALUES (p_team_id, p_squad, v_season, v_group, p_now) RETURNING id INTO v_open;
   RETURN public.take_youth_seat(v_open, p_now, p_group_size, p_ai_order);

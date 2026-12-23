@@ -5,15 +5,16 @@ import test from "node:test";
 import express from "express";
 import { createYouthSeatsRouter } from "./youthSeats.js";
 
-async function fixture(t, { open = true, team = { id: "t1" }, seats = {}, beta = false } = {}) {
+async function fixture(t, { open = true, team = { id: "t1" }, seats = {}, beta = false, stage = null, waiting = false } = {}) {
   const calls = [], errors = [];
   const app = express();
   app.use(express.json());
   app.use("/youth-seat", createYouthSeatsRouter({
     supabase: {}, requireAuth: (req, _res, next) => { req.team = team; next(); },
     isViewerBetaTester: async () => beta, captureExceptionFn: (e) => errors.push(e.message), clock: () => new Date("2026-12-29T12:00:00Z"),
-    isOpen: async (_s, opts) => { calls.push(["open", opts]); return open; },
+    isOpen: async (_s, opts) => { calls.push(["open", opts]); return stage === "beta" ? opts.isBetaTester === true || opts.engineWrite === true : open; },
     seats: {
+      isWaiting: async (_s, args) => { calls.push(["isWaiting", args]); return typeof waiting === "function" ? waiting() : waiting; },
       load: async (_s, args) => { calls.push(["load", args]); return { status: "ready", squad: args.squad }; },
       request: async (_s, args) => { calls.push(["request", args]); return { status: "waiting", groupId: 7 }; },
       withdraw: async (_s, args) => { calls.push(["withdraw", args]); return { status: "withdrawn" }; },
@@ -35,8 +36,17 @@ test("slukket kontakt: siden får at vide, at den ikke findes, og intet kan ænd
   assert.deepEqual(await go("GET", "?squad=junior"), [200, { available: false }]);
   assert.deepEqual(await go("POST", "/junior"), [409, { error: "youth_join_closed" }]);
   assert.deepEqual(await go("DELETE", "/junior"), [409, { error: "youth_join_closed" }]);
-  assert.deepEqual(calls.map(([name]) => name), ["open", "open", "open"]);
+  assert.deepEqual(calls.filter(([name]) => name !== "open"), [], "intet læses eller ændres");
   assert.deepEqual(calls[0][1], { isBetaTester: true });
+});
+
+test("kun for testere: et nyt hold i køen kan se og fortryde sin tilmelding, og derefter er siden som før", async (t) => {
+  let waiting = true;
+  const { go } = await fixture(t, { stage: "beta", waiting: () => waiting, seats: { withdraw: async () => { waiting = false; return { status: "withdrawn" }; } } });
+  assert.deepEqual(await go("GET", "?squad=junior"), [200, { available: true, status: "ready", squad: "junior" }]);
+  assert.deepEqual(await go("DELETE", "/junior"), [200, { outcome: { status: "withdrawn" }, seat: null }]);
+  assert.deepEqual(await go("GET", "?squad=junior"), [200, { available: false }]);
+  assert.deepEqual(await go("POST", "/junior"), [409, { error: "youth_join_closed" }]);
 });
 
 test("GET giver holdets eget svar", async (t) => {

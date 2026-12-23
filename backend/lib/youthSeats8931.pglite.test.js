@@ -276,6 +276,20 @@ test("er der intet løb at vente på, gives pladsen ved næste gennemløb", asyn
   assert.deepEqual(await wait(4), { ahead: 0, raceId: null, raceName: null, until: null });
 });
 
+test("ingen dato, når et andet løb i gruppen begynder, før computerholdet er færdigt", async () => {
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await addRace(db, "00000000-0000-0000-0000-000000000698", "junior", A, ["2027-01-02T17:00:00Z"], 3);
+  assert.deepEqual(await wait(4), { ahead: 0, raceId: null, raceName: null, until: null });
+});
+
+test("ingen dato, mens grupperne lægges om, for så står køen stille", async () => {
+  await stageRacesUnderWay();
+  await request(db, 4, { now: MID });
+  await seasonRun("planned");
+  assert.deepEqual(await wait(4), { ahead: 0, raceId: null, raceName: null, until: null });
+});
+
 test("kun serveren må kalde funktionerne og skrive; manageren ser kun egne rækker", async () => {
   const { rows } = await db.query(`SELECT p.proname, has_function_privilege('authenticated', p.oid, 'EXECUTE') a, has_function_privilege('anon', p.oid, 'EXECUTE') n,
       has_function_privilege('service_role', p.oid, 'EXECUTE') s FROM pg_proc p
@@ -320,4 +334,10 @@ test("en gruppe uden løb i sæsonen får aldrig et hold", async () => {
   await db.query("DELETE FROM public.races WHERE league_division_id=$1", [A]);
   assert.equal((await request(db, 4)).groupId, B);
   assert.deepEqual(await request(db, 5), { status: "full" });
+});
+
+test("mangler hele kalenderen, er der lukket, ikke fuldt", async () => {
+  await db.query("DELETE FROM public.races WHERE squad='junior'");
+  assert.deepEqual(await request(db, 4), { status: "closed", reason: "no_calendar" });
+  assert.deepEqual(await requests(db), []);
 });

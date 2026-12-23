@@ -9,7 +9,7 @@ import {
 import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { raceAgeBirthdateFloor } from "./riderEligibility.js";
 import {
-  joinYouthGroupsForTeam, loadAiLeaveOrder, loadYouthSeat, requestYouthSeat, runYouthSeatQueue, withdrawYouthSeat,
+  hasWaitingSeat, joinYouthGroupsForTeam, loadAiLeaveOrder, loadYouthSeat, requestYouthSeat, runYouthSeatQueue, withdrawYouthSeat,
 } from "./youthSeats.ts";
 import { YOUTH_JOIN_FLAG_KEY } from "./youthJoinFlag.ts";
 import { assignYouthGroupsForNewTeam } from "./teamProfileEngine.js";
@@ -218,6 +218,28 @@ test("siden er lukket, mens grupperne lægges om, men et ventende hold ser stadi
   assert.deepEqual([(await seat(4, { now: at(MID) })).status, (await seat(5)).status, (await seat(1)).status], ["waiting", "closed", "seated"]);
   await db.query("UPDATE public.youth_season_runs SET status='applied'");
   assert.equal((await seat(5)).status, "ready");
+});
+
+test("siden: et hold, databasen altid afviser, får ingen knap", async () => {
+  for (const set of ["is_frozen=true", "is_test_account=true", "parked_at=now()", "retired_at=now()", "is_bank=true"]) {
+    await seed(db);
+    await db.query(`UPDATE public.teams SET ${set} WHERE id=$1`, [team(4)]);
+    assert.deepEqual([(await join(4)).status, (await seat(4)).status], ["closed", "closed"], set);
+  }
+});
+
+test("siden er lukket, når hele kalenderen mangler", async () => {
+  await db.query("DELETE FROM public.races WHERE squad='junior'");
+  assert.equal((await seat(4)).status, "closed");
+});
+
+test("hasWaitingSeat: kun en tilmelding, der venter, i den rigtige trup", async () => {
+  await underWay();
+  await join(4, { now: at(MID) });
+  const has = (t, squad = "junior") => hasWaitingSeat(supabase, { teamId: team(t), squad });
+  assert.deepEqual([await has(4), await has(4, "u23"), await has(5)], [true, false, false]);
+  await withdrawYouthSeat(supabase, { teamId: team(4), squad: "junior", now: at(MID) });
+  assert.equal(await has(4), false);
 });
 
 test("slukket kontakt: køen rører intet", async () => {
