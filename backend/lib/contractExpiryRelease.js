@@ -48,7 +48,7 @@ import { captureException } from "./sentry.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
 import { refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 import { buildContractRosterNotification } from "./contractNoticeRoster.js";
-import { ridersOnCrossingAuctions } from "./auctionSeasonChange8875.ts";
+import { crossingAuctionCheck } from "./auctionSeasonChange8875.ts";
 
 export const CONTRACT_EXPIRED_RELEASE_TYPE = "contract_expired_release";
 
@@ -216,10 +216,10 @@ export async function releaseExpiredContractRiders({
 
   // Kan løbene ikke læses, kastes der: ingen frigives, før vi ved, hvem der kører.
   let raceByRider;
-  let onAuction;
+  let isOnAuction;
   try {
     raceByRider = await getActiveStageRaceByRider(supabase, candidates.map((/** @type {any} */ r) => r.id));
-    onAuction = await ridersOnCrossingAuctions(supabase, candidates.map((/** @type {any} */ r) => r.id));
+    isOnAuction = await crossingAuctionCheck(supabase, candidates.map((/** @type {any} */ r) => r.id));
   } catch (err) {
     /** @type {any} */ (err).partialStats = { ...stats };
     throw err;
@@ -229,7 +229,7 @@ export async function releaseExpiredContractRiders({
     try {
       // #9258: handlen er aftalt og betalt. Også når løbet lige er slut: flushen flytter ham.
       if (rider.pending_team_id) { stats.deferredByTrade += 1; continue; }
-      if (onAuction.has(rider.id)) { stats.deferredByAuction += 1; continue; }
+      if (await isOnAuction(rider.id)) { stats.deferredByAuction += 1; continue; }
       const raceId = raceByRider.get(rider.id);
       if (raceId !== undefined) {
         const waiting = await deferSystemReleaseUntilRaceEnds(supabase, {

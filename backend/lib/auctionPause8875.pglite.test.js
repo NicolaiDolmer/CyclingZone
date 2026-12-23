@@ -151,6 +151,14 @@ test("#8875: the emergency way out in the runbook opens the market and gives end
   const runbook = await readFile(new URL("../../docs/SEASON_CUTOVER_RUNBOOK.md", import.meta.url), "utf8");
   const sql = /```sql\s+(BEGIN;(?:(?!```)[\s\S])*season_auction_pauses_8875[\s\S]*?COMMIT;)/.exec(runbook)?.[1];
   assert.ok(sql, "the runbook has the emergency SQL");
+  const flag = (value) => db.query("INSERT INTO app_config(key,value) VALUES('season_cutover_enabled',$1::jsonb) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [value]);
+  const refused = async (why) => { await assert.rejects(db.exec(sql), why); await db.exec("ROLLBACK"); };
+  await flag('"on"');
+  await refused(/Sluk season_cutover_enabled/);
+  await flag('"off"');
+  await refused(/saesonskifte er i gang/);
+  assert.equal(await one(db, "SELECT auctions_paused_8875()"), true, "a refusal changes nothing");
+  await db.query("UPDATE season_cutover_readiness SET worker_token=NULL, worker_expires_at=NULL");
   await db.exec(sql);
   await bid(db, later);
   assert.ok(Date.parse(await endOf(db, ended)) > Date.now(), "an auction that ran out does not close at once");

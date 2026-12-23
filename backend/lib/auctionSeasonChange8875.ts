@@ -75,9 +75,24 @@ export function seasonChangeLimitBody(limit: Exclude<SeasonChangeLimit, null>, b
  */
 export async function ridersOnCrossingAuctions(supabase: Db, riderIds: string[]): Promise<Set<string>> {
   if (riderIds.length === 0 || !(await isAuctionsCrossSeasonOn(supabase))) return new Set();
+  return openAmong(supabase, riderIds);
+}
+
+async function openAmong(supabase: Db, riderIds: string[]): Promise<Set<string>> {
   const rows: Array<{ rider_id: string }> = await readAllIn([...new Set(riderIds)], "rider_id",
     () => supabase.from("auctions").select("id, rider_id").in("status", OPEN_STATUSES));
   return new Set(rows.map((row) => row.rider_id));
+}
+
+/**
+ * The same question for a loop that releases riders one by one. The answer asks again for each
+ * rider, right before his turn: his manager may put him up again while the loop runs, and a rider
+ * who is set free during an open auction costs the buyer money the seller never gets. Off: always no.
+ */
+export async function crossingAuctionCheck(supabase: Db, riderIds: string[]): Promise<(riderId: string) => Promise<boolean>> {
+  if (riderIds.length === 0 || !(await isAuctionsCrossSeasonOn(supabase))) return async () => false;
+  const first = await openAmong(supabase, riderIds);
+  return async (riderId) => first.has(riderId) || (await openAmong(supabase, [riderId])).has(riderId);
 }
 
 /** Did the rider's contract run out before this season? */
