@@ -22,6 +22,7 @@ import { loadWeeklyAgeFocus } from "./academyAgeFocus.ts";
 import { isAcademyIntakePullEnabled } from "./academyIntakePullFlag.ts";
 import { makeRng } from "./fictionalRiderGenerator.js";
 import { deriveForRiderIds } from "./backfillCores.js";
+import { loadAcademyPotentialP } from "./potentialP6110Load.js";
 import {
   buildProfileGeneratorOptions,
   candidatesForTier,
@@ -117,6 +118,7 @@ export async function pullWeeklyAcademyIntake(supabase, {
   isEnabled = isAcademyIntakePullEnabled,
   seedCohortFn = seedAcademyCohortForTeam,
   loadProfileState = loadAcademyProfileState,
+  loadPotentialP = loadAcademyPotentialP,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!teamId) throw new Error("teamId required");
@@ -127,6 +129,8 @@ export async function pullWeeklyAcademyIntake(supabase, {
   if (!season) return { ok: false, reason: "no_active_season" };
 
   const weekKey = currentIntakeWeekKey(now);
+  // #8521: fordelingen læses, før ugen reserveres. Fejler læsningen, er ugen ikke brugt.
+  const potentialP = await loadPotentialP({ supabase });
 
   // Claim-FØRST (samme TOCTOU-forsvar som sundayIntakeTick): PK-kollision på
   // (team_id, tick_date) betyder "allerede hentet denne uge" — idempotent mod
@@ -180,6 +184,7 @@ export async function pullWeeklyAcademyIntake(supabase, {
       countOverride: candidatesForTier(profileState.tier),
       generatorOptions,
       source: INTAKE_PULL_SOURCE, // #6155: kortet viser kun 'provisional value' på pull-kandidater
+      loadPotentialP: async () => potentialP,
     });
 
     if (newIds.length > 0) {

@@ -214,10 +214,12 @@ async function main() {
   const existingNames = await fetchExistingFoldedRiderNames(sb);
   console.log(`Navne-dedup: ${existingNames.size} eksisterende rytternavne indlæst\n`);
 
+  // #8521: samme fordeling til prøvekørslen og den rigtige kørsel, læst før noget hold reserveres.
+  const potentialP = await loadAcademyPotentialP({ supabase: sb });
+
   if (!APPLY) {
     // ── DRY-RUN: generér + derivér in-memory, byg scorecard ──────────────────
     const rows = [];
-    const potentialP = await loadAcademyPotentialP({ supabase: sb }); // #8521: som den rigtige kørsel
     for (const p of todo) {
       const rng = makeRng(((COMP_SEED_BASE ^ hashStringToSeed(`${p.team.id}:${TICK_DATE}`)) >>> 0));
       const candidates = generateAcademyCandidates({
@@ -264,6 +266,7 @@ async function main() {
         rng,
         identityBasis: p.team.season_1_identity_basis || null,
         countOverride: p.count,
+        loadPotentialP: async () => potentialP,
       });
       seededTeams += 1;
       allNewIds.push(...newIds);

@@ -5,7 +5,7 @@
 // selv tallene, og intet sted må trække et kuld uden at tage stilling til dem.
 //
 // Alle tal er OPDIGTEDE testfixtures, ikke kalibrering (hard rule 17).
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -25,6 +25,10 @@ const AGREED = Object.freeze({
 });
 const SEASON = { id: "s-6", number: 6, start_date: "2026-11-30" };
 const REFERENCE_YEAR = 2031;
+
+// Kernen læser tallene med sin egen læser, og den gemmer dem kort. Uret står stille, så prøverne aldrig
+// afhænger af klokken, og læseren er stadig den rigtige.
+mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 23, 12) });
 
 type Row = Record<string, unknown>;
 interface Seen { riders: Row[]; atomic: Row[] }
@@ -137,7 +141,7 @@ test("#8521: tallene hentes én gang pr. kuld og aldrig pr. rytter", async () =>
   assert.equal(reads, 1);
 });
 
-test("#8521: prøvekørslen af alle hold tæller kandidater med samme træk som den rigtige kørsel", async () => {
+test("#8521: prøvekørslen og den rigtige kørsel af alle hold bruger begge den aftalte fordeling", async () => {
   // Seedet er valgt, så de to fordelinger giver hvert sit antal; ellers ville prøven bestå uden koblingen.
   const seed = 11;
   const count = (potentialP: unknown) => {
@@ -147,21 +151,33 @@ test("#8521: prøvekørslen af alle hold tæller kandidater med samme træk som 
   };
   assert.notEqual(count(AGREED), count(null));
   const calls: unknown[] = [];
-  const db = database();
-  const from = db.client.from;
-  db.client.from = ((table: string) => {
-    if (table !== "riders" && table !== "academy_intake") return from(table);
-    const empty = { select: () => empty, eq: () => empty, order: () => empty, gte: () => empty, gt: () => empty, lt: () => empty,
-      limit: async () => ({ data: [], error: null }), range: async () => ({ data: [], error: null }) };
-    return empty;
-  }) as never;
+  let db = database();
+  const withEmptyLists = (fresh: ReturnType<typeof database>) => {
+    const from = fresh.client.from;
+    fresh.client.from = ((table: string) => {
+      if (table !== "riders" && table !== "academy_intake") return from(table);
+      const empty = { select: () => empty, eq: () => empty, order: () => empty, gte: () => empty, gt: () => empty, lt: () => empty,
+        limit: async () => ({ data: [], error: null }), range: async () => ({ data: [], error: null }),
+        insert: (rows: Row[]) => from(table).insert(rows) };
+      return empty;
+    }) as never;
+    return fresh;
+  };
   const teams = ["a", "b", "c"].map((id) => ({ id, season_1_identity_basis: null }));
   const run = (dryRun: boolean) => runAcademyIntake(db.client as never, {
     dryRun, seed, getManagerTeams: async () => teams, deriveRiders: async () => {},
     loadPotentialP: async (args: unknown) => { calls.push(args); return AGREED; },
   } as never);
+  db = withEmptyLists(database());
   assert.equal((await run(true)).candidates, count(AGREED));
   assert.equal(calls.length, 1, "én læsning pr. kørsel, så alle hold får samme fordeling");
+  assert.equal(db.seen.riders.length, 0);
+
+  db = withEmptyLists(database());
+  assert.equal((await run(false)).candidates, count(AGREED));
+  assert.equal(calls.length, 2, "den rigtige kørsel læser også kun én gang");
+  assert.equal(db.seen.riders.length, count(AGREED));
+  assert.ok(db.seen.riders.every((rider) => typeof rider.base_talent === "number"), "alle ryttere skal være trukket med den aftalte fordeling");
 });
 
 test("#8521: typer, lande og alder er uændrede, og startevnerne er ens ved samme stjerner", () => {
@@ -220,10 +236,10 @@ const WITHOUT_AGREED_DISTRIBUTION: Record<string, string> = {
   "scripts/simYouthClassificationFix3458.js": "måling: opretter ingen ryttere",
 };
 
-/** Kaldene til generatoren i en fil, med deres argumenter. Selve funktionen og kommentarer tæller ikke. */
-function cohortCalls(source: string): string[] {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/export function generateAcademyCandidates\s*\(/, "");
-  return [...code.matchAll(/\bgenerateAcademyCandidates\s*\(/g)].map((m) => {
+/** Kaldene til en funktion i en fil, med deres argumenter. Selve funktionen og kommentarer tæller ikke. */
+function callsTo(name: string, source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(new RegExp(`function (${name})\\s*\\(`), "");
+  return [...code.matchAll(new RegExp(`\\b(${name})\\s*\\(`, "g"))].map((m) => {
     let depth = 0;
     const start = m.index + m[0].length - 1;
     for (let i = start; i < code.length; i++) {
@@ -234,26 +250,47 @@ function cohortCalls(source: string): string[] {
   });
 }
 
-test("#8521: intet sted på serveren trækker et ungdomskuld uden at tage stilling til fordelingen", () => {
-  const backend = join(dirname(fileURLToPath(import.meta.url)), "..");
-  // scripts/dev er engangsmålinger; det ene, der har skrevet ryttere, er med.
-  const files = [
+const backend = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Alle serverens filer. scripts/dev er engangsmålinger; det ene, der har skrevet ryttere, er med. */
+function serverFiles(): string[] {
+  return [
     ...readdirSync(backend, { encoding: "utf8" }),
     ...readdirSync(backend, { encoding: "utf8", withFileTypes: true })
       .filter((d) => d.isDirectory() && d.name !== "node_modules")
       .flatMap((d) => readdirSync(join(backend, d.name), { recursive: true, encoding: "utf8" }).map((f) => join(d.name, f))),
   ].map((f) => f.replaceAll("\\", "/")).filter((f) => /\.(js|mjs|ts)$/.test(f) && !/\.test\.|(^|\/)node_modules\//.test(f)
     && (!f.startsWith("scripts/dev/") || f === "scripts/dev/compensationIntake3576.mjs"));
+}
+
+test("#8521: intet sted på serveren trækker et ungdomskuld uden at tage stilling til fordelingen", () => {
   const found = new Set<string>();
   const silent: string[] = [];
-  for (const file of files) {
+  for (const file of serverFiles()) {
     const source = readFileSync(join(backend, file), "utf8");
     if (!source.includes("generateAcademyCandidates")) continue;
-    const calls = cohortCalls(source);
+    const calls = callsTo("generateAcademyCandidates", source);
     if (calls.length > 0) found.add(file);
     if (!(file in WITHOUT_AGREED_DISTRIBUTION) && calls.some((call) => !/\bpotentialP\b/.test(call))) silent.push(file);
   }
   for (const known of ["lib/academyIntake.js", "lib/academyBoardGift.ts", "scripts/dev/compensationIntake3576.mjs"]) assert.ok(found.has(known), `scanneren skal finde ${known}`);
   assert.deepEqual(silent, []);
   assert.deepEqual(Object.keys(WITHOUT_AGREED_DISTRIBUTION).filter((f) => !found.has(f)), [], "undtagelsen findes ikke længere og skal fjernes");
+});
+
+// Et hold eller en uge bliver reserveret, før kuldet trækkes. Fejler læsningen først derefter, kan
+// holdet miste sit kuld. Derfor læser hvert sted fordelingen før reservationen og giver den videre.
+test("#8521: hvert sted, der bruger kernen, har læst fordelingen, før noget er reserveret", () => {
+  const readsInTheCore: Record<string, number> = {};
+  const handedOver: string[] = [];
+  for (const file of serverFiles()) {
+    const calls = callsTo("seedAcademyCohortForTeam|seedCohortFn", readFileSync(join(backend, file), "utf8"));
+    const inTheCore = calls.filter((call) => !/\bloadPotentialP: async \(\) => potentialP\b/.test(call)).length;
+    if (inTheCore > 0) readsInTheCore[file] = inTheCore;
+    if (calls.length > inTheCore) handedOver.push(file);
+  }
+  // Nye hold får først deres mærke, når kuldet er oprettet, så dér kan kernen selv læse.
+  assert.deepEqual(readsInTheCore, { "lib/academyIntake.js": 1 });
+  assert.deepEqual(handedOver.sort(), ["lib/academyBoardGift.ts", "lib/academyIntake.js", "lib/academyIntakePull.js", "lib/seasonAcademyIntake.js",
+    "lib/sundayIntakeTick.js", "scripts/dev/compensationIntake3576.mjs"]);
 });

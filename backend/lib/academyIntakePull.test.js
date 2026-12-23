@@ -452,6 +452,21 @@ test("pullWeeklyAcademyIntake (#6666): genkørbar — efter en fejl kan samme ug
   assert.equal(third.alreadyPulled, true, "efter et vellykket forsøg er ugen hentet");
 });
 
+test("pullWeeklyAcademyIntake (#8521): kan fordelingen ikke læses, er ugen ikke brugt, og næste forsøg giver et kuld", async () => {
+  const supabase = buildMockSupabase();
+  await assert.rejects(pullWeeklyAcademyIntake(supabase, pullOpts({ loadPotentialP: async () => { throw new Error("timeout"); } })), /timeout/);
+  assert.equal(supabase._capture.upserts.length, 0, "ugen må ikke være reserveret, når læsningen fejler");
+
+  const agreed = { anchors: {}, academyDecay: 0.8 }; // opdigtet: kun til at se, at samme tal gives videre
+  let handedOver = null;
+  const retry = await pullWeeklyAcademyIntake(supabase, pullOpts({
+    loadPotentialP: async () => agreed,
+    seedCohortFn: async (_sb, input) => { handedOver = await input.loadPotentialP(); return ["rider-1"]; },
+  }));
+  assert.equal(retry.alreadyPulled, false);
+  assert.equal(handedOver, agreed, "kuldet trækkes med de tal, der blev læst først");
+});
+
 test("pullWeeklyAcademyIntake (#6666): fejler oprydningen af kuldet, BEHOLDES claimet (intet dobbelt-kuld)", async () => {
   const supabase = buildMockSupabase({ failRiderDelete: true });
   await assert.rejects(
