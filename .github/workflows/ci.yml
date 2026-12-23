@@ -26,6 +26,11 @@ concurrency:
 permissions:
   contents: read
 
+# #9764: er PowerShells faelles opstartsfil oedelagt, kan ingen pwsh starte i resten af jobbet.
+# Tallet (hex) slaar filen fra i alle jobs: den bliver hverken laest eller skrevet.
+env:
+  DOTNET_MultiCoreJitMinNumCpus: '7fffffff'
+
 jobs:
   # Kun en enkelt, verificeret nummerering må undlade den tunge main-CI.
   # Commitbeskeden bruges til at finde kandidater, og selve Git-diffet
@@ -1410,10 +1415,6 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    # #9764: samtidige pwsh-opstarter oedelagde den faelles opstartsfil, og saa kunne ingen pwsh
-    # starte i resten af jobbet. Tallet (hex) slaar filen fra: baade laesning og skrivning.
-    env:
-      DOTNET_MultiCoreJitMinNumCpus: '7fffffff'
     permissions:
       contents: read
     # #5092: scripts/monday-numbers.test.mjs fandtes, men koerte ingen steder i
