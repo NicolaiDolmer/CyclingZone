@@ -3,6 +3,7 @@
 // klassementets top og fire hjaelpere (2-5), og et udbrud paa fire mand fra andre hold. Uden andet er
 // udbryderne langt efter, saa udbruddet er ufarligt. Syntetisk felt, ingen balance-tal.
 import { breakawayHook } from "../mechanics/breakaway.ts";
+import { chaseWithFollower8828 } from "../mechanics/followWheel8828.ts";
 import { breakawayHold6912For, type HoldParts6912 } from "../mechanics/breakawayHold6912.ts";
 import { makeHookCtx } from "./makeHookCtx.ts";
 import { RACE_V4_TUNING } from "../tuning.ts";
@@ -25,6 +26,8 @@ export type Stretch6912Options = {
   /** Ryttere i en gruppe mellem udbruddet og feltet, og hvor langt den er efter udbruddet. Udeladt = midt imellem. */
   between?: string[];
   betweenGap?: number;
+  /** Gruppen imellem er et senere angreb og ikke en gruppe, der er sat af fra udbruddet eller feltet. */
+  betweenAttacks?: boolean;
   /** Ryttere i en gruppe bag feltet, og hvor langt den er efter feltet. Udeladt = to minutter. */
   late?: string[];
   lateGap?: number;
@@ -39,15 +42,17 @@ export type Stretch6912Options = {
   stances?: Record<string, "chase" | "neutral" | "let_go">;
   /** Hold der allerede koerte forrest og jagede, da stykket begyndte. */
   chasing?: string[];
+  /** En udbryder, der efter managerens ordre foelger et hjul (#8828). */
+  follower?: string;
   oneDay?: boolean;
   parts?: Partial<HoldParts6912>;
 };
 
-export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, chasing = [], oneDay = false, parts = {} }: Stretch6912Options = {}) {
+export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, betweenAttacks = false, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, chasing = [], follower, oneDay = false, parts = {} }: Stretch6912Options = {}) {
   const groups = [
     { id: "breakaway-0", kind: "breakaway", origin: "breakaway", rider_ids: split === undefined ? breakers : breakers.slice(0, 2), gap_seconds: 0, cohesion: 1 },
     ...(split === undefined ? [] : [{ id: "breakaway-9", kind: "breakaway", origin: "breakaway", rider_ids: breakers.slice(2), gap_seconds: split, cohesion: 1 }]),
-    ...(between.length > 0 ? [{ id: "between-0", kind: "chase", rider_ids: between, gap_seconds: betweenGap, cohesion: 1 }] : []),
+    ...(between.length > 0 ? [{ id: "between-0", kind: betweenAttacks ? "breakaway" : "chase", rider_ids: between, gap_seconds: betweenGap, cohesion: 1 }] : []),
     { id: "peloton-0", kind: "peloton", rider_ids: FIELD.filter((id) => !late.includes(id) && !between.includes(id)), gap_seconds: gap, cohesion: 1 },
     ...(late.length > 0 ? [{ id: "late-0", kind: "chase", rider_ids: late, gap_seconds: gap + lateGap, cohesion: 1 }] : []),
   ] as unknown as RaceGroup[];
@@ -69,7 +74,8 @@ export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, 
   const ctx = { ...makeHookCtx({ segment: route.segments[1], segmentIndex: 1, route, entrants, tuning: RACE_V4_TUNING, orders }), rulesRevision: "orders_gc_v1", ordersGcV3: true, s5ProfilesV1: true, s5ProfilesV2: true, s5ProfilesV3: true,
     breakawayHold6912: { ...on, ...parts }, gcContext, sharedGroupTime: { entryGroups: groups, timeModelGeneration: 3 } } as unknown as Parameters<typeof breakawayHook>[1];
   const front_chases = Object.fromEntries(chasing.map((team) => [team, { group_id: "breakaway-0", from_km: from - 10, gap_before: gap, last_km: from, last_gap: gap, front_km: {} }]));
-  const result = breakawayHook({ km: from, groups, riders, virtual_gc: {}, ...(chasing.length > 0 ? { breakaway_hold_6912: { span: null, tired_team_ids: [], front_chases } } : {}) } as unknown as EngineState, ctx);
+  const hook: typeof breakawayHook = follower ? (state, c) => chaseWithFollower8828(breakawayHook, state, c, follower) : breakawayHook;
+  const result = hook({ km: from, groups, riders, virtual_gc: {}, ...(chasing.length > 0 ? { breakaway_hold_6912: { span: null, tired_team_ids: [], front_chases } } : {}) } as unknown as EngineState, ctx);
   const at = (id: string) => result.state.groups.find((g) => g.id === id)!.gap_seconds;
   return {
     field: FIELD,

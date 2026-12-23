@@ -373,6 +373,22 @@ test("#6912 delt udbrud: staar ordren stille for en egen rytter, jager holdet he
   }
 });
 
+test("#6912 Jag: et senere angreb uden egne ryttere jages som foer, ogsaa naar ordren staar stille over for dagens udbrud", () => {
+  const paid = (ownChase: boolean) => stretch({ breakers: ["A6", "E1", "G1", "H1"], between: ["C5"], betweenAttacks: true, jag: ["A"], ownChase }).paid("A2");
+  assert.ok(paid(false) > 0, "ellers proever testen intet");
+  assert.equal(paid(true), paid(false));
+});
+
+test("#6912 delt udbrud: filmen naevner holdets egen rytter, ogsaa naar en anden gruppe jager ham", () => {
+  // Paa den sidste stigning: C5 jager A6 foran, og feltet med hold A er naermest den anden del, hvor holdet ingen har.
+  const events = stretch({ from: 150, breakers: ["A6", "E1", "G1", "H1"], split: 10, between: ["C5"], betweenGap: 5, jag: ["A"] }).events;
+  assert.deepEqual(events.filter((e) => e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.params.group_id, e.params.rider_ids]), [["A", "breakaway-0", ["A6"]]]);
+});
+
+test("#6912: at foelge et hjul (#8828) giver stadig ingen linje om, at holdet ikke jager", () => {
+  assert.deepEqual(stretch({ breakers: ["A6", "E1", "G1", "H1"], follower: "A6" }).events.filter((e) => e.type === "own_riders_ahead"), []);
+});
+
 test("#6912 Jag: rytteren mellem udbruddet og favoritterne maa stadig selv koere op til de forreste", () => {
   const alone = (ownChase: boolean) => stretch({ from: 140, between: ["A5"], betweenGap: 30, jag: ["A"], ownChase }).paid("A5");
   assert.ok(alone(false) > 0, "ellers proever testen intet");
