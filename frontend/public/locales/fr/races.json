@@ -583,13 +583,13 @@
       "title": "Ce qui change au changement de saison",
       "items": {
         "age": "Les coureurs prennent 1 an",
-        "form": "La forme se rapproche de 50 et environ 25 % de l'écart est conservé",
-        "fatigue": "Tous les coureurs commencent la saison avec 20 de fatigue",
-        "injuries": "Les blessures et les maladies sont effacées",
-        "peaks": "Les plans de pic restent inchangés",
-        "wages": "Les salaires sont payés au changement et les valeurs des coureurs sont mises à jour juste après"
+        "form": "La forme se rapproche de 50 (environ 25 % sont conservés)",
+        "fatigue": "Tous les coureurs commencent avec un peu de fatigue",
+        "injuries": "Les blessures disparaissent",
+        "peaks": "Tu peux fixer des pics pour la nouvelle saison une fois qu'elle est ouverte",
+        "wages": "Les salaires sont payés au changement. Les valeurs des coureurs se mettent à jour dimanche"
       },
-      "firstRaceDay": "Consultez la date de la première course dans le calendrier.",
+      "firstRaceDay": "La première course figure au calendrier.",
       "readMore": "Tous les détails dans l'aide"
     },
     "errorTitle": "Impossible de charger le calendrier de la saison"

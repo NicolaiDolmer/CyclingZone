@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateToOrdinal, monthTicks, formatOrdinalShort, formatRaceDateLabel, statusMeta, riderFullName, nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces, placeAxisLabels } from "./plannerShared.js";
+import { dateToOrdinal, monthTicks, formatOrdinalShort, formatRaceDateLabel, statusMeta, riderFullName, railNameLines, nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces, placeAxisLabels } from "./plannerShared.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -49,6 +49,16 @@ test("statusMeta: redundant glyf pr. status (ikke kun farve)", () => {
   assert.equal(statusMeta("at_risk").icon, "down");
   assert.equal(statusMeta("pending").glyph, "•");
   assert.equal(statusMeta("unknown").key, "pending");
+});
+
+test("railNameLines: lange navne deles på to linjer og afkortes aldrig", () => {
+  assert.deepEqual(railNameLines("Lars Vermeulen"), ["Lars Vermeulen"]);
+  assert.deepEqual(railNameLines("Maximiliaan van den Broecke"), ["Maximiliaan", "van den Broecke"]);
+  for (const name of ["Jean-Christophe de la Rochefoucauld", "Enmellemrumsløsogmegetlangnavn"]) {
+    const lines = railNameLines(name);
+    assert.equal(lines.join(" "), name);
+    assert.ok(lines.length <= 2);
+  }
 });
 
 test("riderFullName: hele navnet, ingen initialer", () => {

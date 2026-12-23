@@ -56,7 +56,7 @@ import {
   paramsForPhoneView,
   phoneViewFrom,
   phoneViewOf,
-  planningModeFrom,
+  shownMode,
   PHONE_VIEWS,
   PLANNING_MODES,
   type EmbeddedSurface,
@@ -207,7 +207,10 @@ function Workbench() {
   const [seasonLoad, setSeasonLoad] = useState<Record<string, SeasonLoad>>({});
   // Ugeoversigten staar fremme som i wireframet (#7535); spillerens eget valg huskes derefter.
   const [showWeek, setShowWeek] = useState(() => readPref("week", true));
-  const [showList, setShowList] = useState(() => readPref("list", true));
+  // Rundvisningen peger paa loebslisten og Handlinger: er den i gang, starter siden med listen fremme og i Trup
+  // (Taktik skjuler listen). Spillerens huskede valg roeres ikke.
+  const [touring] = useState(() => readTour()?.page === "races");
+  const [showList, setShowList] = useState<boolean>(() => touring || readPref("list", true));
   // "Skjul profil" huskes for alle loeb (punkt 4 D). Mobil-arket har sit eget valg, foldet som standard
   // (punkt 2, kompakt), saa rytterne staar tidligt paa en lille skaerm.
   const [profileHidden, setProfileHidden] = useState(() => readPref("profileHidden", false));
@@ -221,7 +224,7 @@ function Workbench() {
   // Visningen under ruteprofilen (Trup | Taktik | Formtop | Startlister): spillerens sidste valg huskes.
   const [view, setView] = useState<PlanningView>(() => {
     const saved = readPref<unknown>("view", "squad");
-    return isPlanningView(saved) ? saved : "squad";
+    return !touring && isPlanningView(saved) ? saved : "squad";
   });
   const changeView = useCallback((next: PlanningView) => {
     setView(next);
@@ -238,7 +241,7 @@ function Workbench() {
   const [settledPick, setSettledPick] = useState(0);
   // Telefonens visning. En rundvisning peger paa loebslisten, saa den aabner Liste (uden at det huskes).
   const [remembered, setRemembered] = useState<PhoneView>(() =>
-    readTour()?.page === "races" ? "list" : phoneViewOf(readPref<unknown>("phoneView", "race")),
+    touring ? "list" : phoneViewOf(readPref<unknown>("phoneView", "race")),
   );
   const phoneView = phoneViewFrom(searchParams, remembered);
   const [dirty, setDirty] = useState(false);
@@ -315,7 +318,7 @@ function Workbench() {
 
   // #8419 punkt 1: sidehovedets vaelger Uge · Saeson · Maaned staar i adressen (tilbage/frem virker).
   // Paa telefonen kan den huskede visning vaere Saeson eller Maaned, foer adressen er sat.
-  const mode: PlanningMode = narrow && (phoneView === "season" || phoneView === "month") ? phoneView : planningModeFrom(searchParams.get("mode"));
+  const mode = shownMode(searchParams, narrow ? remembered : null);
   // "Fordel ryttere" (punkt 4) og et klik paa en dag i saesonmatrixen aabner den gamle dags-tavle (?day=N).
   const boardDay = Number.parseInt(searchParams.get("day") ?? "", 10);
   const distributing = Number.isFinite(boardDay);
@@ -545,6 +548,9 @@ function Workbench() {
       const id = pendingId;
       setPendingId(null);
       selectRace(id);
+    } else if (narrow && phoneView !== "race" && !useSheetRef.current) {
+      // Blev intet gemt, staar grunden paa loebet selv, og det er skjult bag oversigten: vis det (bjaelken bliver).
+      setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
     }
   };
 
@@ -813,12 +819,13 @@ function Workbench() {
   const placeOf = (params: URLSearchParams) => {
     const day = Number.parseInt(params.get("day") ?? "", 10);
     const asked = params.get("race");
+    const placeMode = shownMode(params, narrow ? remembered : null);
     return {
-      surface: embeddedSurface(planningModeFrom(params.get("mode")), Number.isFinite(day)),
+      surface: embeddedSurface(placeMode, Number.isFinite(day)),
       day: Number.isFinite(day) ? day : null,
       scope: params.get("scope") ?? "mine",
       raceId: (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null,
-      week: planningModeFrom(params.get("mode")) === "week" && !Number.isFinite(day),
+      week: placeMode === "week" && !Number.isFinite(day),
     };
   };
   const mayMove = (search: string) => {

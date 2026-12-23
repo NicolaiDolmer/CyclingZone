@@ -564,13 +564,13 @@
       "title": "Hvad ændrer sig ved sæsonskiftet",
       "items": {
         "age": "Ryttere bliver ét år ældre",
-        "form": "Formen trækkes mod 50, og cirka 25% af forskellen følger med",
-        "fatigue": "Alle ryttere starter sæsonen med 20 i træthed",
-        "injuries": "Skader og sygdomme nulstilles",
-        "peaks": "Planlagte formtoppe er uændrede",
-        "wages": "Lønnen betales ved skiftet, og rytterværdierne opdateres lige efter"
+        "form": "Formen trækkes mod 50 (cirka 25% følger med)",
+        "fatigue": "Alle starter med lidt træthed",
+        "injuries": "Skader forsvinder",
+        "peaks": "Du kan sætte formtoppe for den nye sæson, når den er åbnet",
+        "wages": "Lønnen trækkes ved skiftet. Rytterværdierne opdateres søndag"
       },
-      "firstRaceDay": "Se datoen for det første løb i kalenderen.",
+      "firstRaceDay": "Se det første løb i kalenderen.",
       "readMore": "Fuld forklaring i Hjælp"
     },
     "errorTitle": "Sæsonkalenderen kunne ikke hentes"

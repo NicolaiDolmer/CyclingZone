@@ -33,7 +33,7 @@
 
 import { buildAgingPlan, prepareSeasonAging } from "./gradualAging8531.ts"; // #8531
 import { fetchAllRows } from "./supabasePagination.js";
-import { readAllIn } from "./readAll.ts";
+import { readAll, readAllIn } from "./readAll.ts";
 import { SEASON_RIDER_PROGRESSION_ENABLED } from "./economyConstants.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
@@ -50,6 +50,7 @@ import {
 } from "./retirementNotice.js";
 import { notifyTeamOwner } from "./notificationService.js";
 import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
+import { captureException } from "./sentry.js";
 
 // Sæson 1 = launch-året (2026). Alder er SÆSON-drevet (ikke real-world-tid), så
 // ryttere ældes troværdigt over sæsoner. ageForSeason(birthdate, N) = år N − fødselsår.
@@ -249,14 +250,34 @@ export async function developRidersForSeason({
   supabase, seasonId, seasonNumber,
   notify = true, now = new Date(),
   notifyTeamOwnerFn = notifyTeamOwner,
-  seasonLoadByRider: seasonLoadByRiderArg,
+  seasonLoadByRider,
   loadSeasonDevelopmentLoadFn = loadSeasonDevelopmentLoad,
   loadAgingCfgFn = loadXpAgingCfg,
   ridersInActiveStageRaceFn = getRidersInActiveStageRace,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!seasonId) throw new Error("seasonId required");
+  const finish = () => finishSeasonDevelopment({ supabase, seasonId, seasonNumber, notify, now, notifyTeamOwnerFn });
+  let summary;
+  try {
+    summary = await ageRidersForSeason({
+      supabase, seasonId, seasonNumber, now, seasonLoadByRider, loadSeasonDevelopmentLoadFn, loadAgingCfgFn, ridersInActiveStageRaceFn,
+    });
+  } catch (err) {
+    // De, der nåede at blive ældet, gøres færdige nu. Aldringens egen fejl kommer uændret ud.
+    await finish();
+    throw err;
+  }
+  // Et svar med error stopper skiftet før frigivelsen (throwOnFailedCutoverPhase), og næste kørsel prøver igen.
+  const error = await finish();
+  return error ? { ...summary, error } : summary;
+}
 
+async function ageRidersForSeason({
+  supabase, seasonId, seasonNumber, now,
+  seasonLoadByRider: seasonLoadByRiderArg,
+  loadSeasonDevelopmentLoadFn, loadAgingCfgFn, ridersInActiveStageRaceFn,
+}) {
   // #8531: resten af sidste sæsons gradvise fald trækkes, før noget læses, så den nye aldring
   // regnes af rytterens rigtige niveau. null = kontakten er slukket (hele faldet nu, som før).
   const gradualAging = await prepareSeasonAging({ supabase, seasonId, seasonNumber: Number(seasonNumber), now });
@@ -315,7 +336,7 @@ export async function developRidersForSeason({
   const abilityByRider = new Map(abilityRows.map((a) => [a.rider_id, a]));
 
   const perRider = [];         // { id, abilityPatch, riderPatch, logPayload } → apply_rider_development RPC
-  const notifications = [];    // { teamId, riderId, name }
+  const retiringOnTeam = [];   // id'er; beskederne bygges af loggen (finishSeasonDevelopment)
   const summary = {
     season_id: seasonId, season_number: seasonNumber,
     candidates: 0, skipped_already_done: 0, developed: 0,
@@ -378,9 +399,9 @@ export async function developRidersForSeason({
     // #5842: ingen base_value/current_production_value her. Søndagskørslen
     // regner begge ud fra de nye evner og den nye sæson-alder, efter skiftet er
     // fuldført. Én kaldevej til værdikolonnerne; vagt i valuationRatingParity.test.js.
-    // #8531: med kontakten tændt gemmes faldet som en plan og falder gennem sæsonen. Ryttere på
-    // AI-hold og ryttere, der går på pension nu, får hele faldet med det samme, som før.
-    const gradual = gradualAging && !retirement.retire && !gradualAging.aiTeamIds.has(r.team_id);
+    // #8531: med kontakten tændt gemmes faldet som en plan og falder gennem sæsonen, ens for alle
+    // ryttere, også på AI-hold (ejer 23/12). Kun den, der stopper nu, får faldet med det samme.
+    const gradual = gradualAging && !retirement.retire;
     const levels = gradual
       ? Object.fromEntries(Object.entries(abilities).map(([key, value]) => [key, Math.round(value)])) : next;
     const abilityPatch = gradual ? {} : { ...next };
@@ -432,7 +453,7 @@ export async function developRidersForSeason({
     });
 
     if (retirement.retire && r.team_id) {
-      notifications.push({ teamId: r.team_id, riderId: r.id, name: `${r.firstname} ${r.lastname}`.trim(), age });
+      retiringOnTeam.push(r.id);
     }
     summary.developed++;
   }
@@ -441,9 +462,8 @@ export async function developRidersForSeason({
   // (retired_this_season), men is_retired og beskeden venter, til retirementRelease.js
   // og løbets afslutning har frigivet ham. Kan løbene ikke læses, venter de alle;
   // frigivelses-fasen spørger igen og frigiver dem, der ikke kører.
-  const held = await holdRetirementsDuringRace(supabase, notifications.map((n) => n.riderId), ridersInActiveStageRaceFn);
+  const held = await holdRetirementsDuringRace(supabase, retiringOnTeam, ridersInActiveStageRaceFn);
   for (const p of perRider) if (held.has(p.id)) delete p.riderPatch.is_retired;
-  const retiredNow = notifications.filter((n) => !held.has(n.riderId));
   if (held.size) summary.retirement_held_by_race = held.size;
 
   // ── Skriv (ATOMISK PR. RYTTER, #2361) ─────────────────────────────────────────
@@ -456,7 +476,6 @@ export async function developRidersForSeason({
   // RPC-kald, kaster vi straks: alle FORUDGÅENDE ryttere i dette loop er allerede
   // committet atomisk (logget OG anvendt sammen), så en re-run kun genoptager de
   // reelt uafsluttede — ingen dobbelt-udvikling, ingen "logget men ikke anvendt".
-  const appliedForHistory = [];
   await runBatched(perRider, 25, async ({ id, abilityPatch, riderPatch, logPayload, agingPlan }) => {
     const { data, error } = await supabase.rpc(agingPlan ? "apply_rider_development_gradual" : "apply_rider_development", {
       p_rider_id: id,
@@ -471,66 +490,101 @@ export async function developRidersForSeason({
     if (data === false) {
       summary.skipped_already_done++;
       summary.developed--;
-      return;
     }
-    appliedForHistory.push({ rider_id: id, abilities: logPayload.abilities });
   });
 
-  // #2000 Udvikling-fane: season-snapshot af evnevektoren for ALLE FAKTISK udviklede
-  // ryttere (dækker AI/free-agents + giver ejede ryttere et rent sæson-grænsepunkt).
-  // Kører EFTER RPC-loopet og KUN for appliedForHistory (ikke race-skippede — deres
-  // evner blev aldrig anvendt, et snapshot ville være vildledende). Best-effort: en
-  // historik-fejl må ALDRIG kaste her (season-transition er kritisk spil-state;
-  // historik er afledt visning). Idempotent via UNIQUE(rider_id,snapshot_date,source).
-  if (appliedForHistory.length) {
-    const snapshotDate = copenhagenDateString(now);
-    const historyRows = appliedForHistory.map((lr) => {
-      const abilities = {};
-      for (const k of VISIBLE_ABILITIES) abilities[k] = lr.abilities?.[k];
-      return {
-        rider_id: lr.rider_id,
-        snapshot_date: snapshotDate,
-        source: "season_transition",
-        season_number: seasonNumber ?? null,
-        abilities,
-      };
-    });
-    try {
-      for (let i = 0; i < historyRows.length; i += 500) {
-        const { error } = await supabase
-          .from("rider_derived_ability_history")
-          .upsert(historyRows.slice(i, i + 500), { onConflict: "rider_id,snapshot_date,source", ignoreDuplicates: true });
-        if (error) throw new Error(error.message);
-      }
-    } catch (histErr) {
-      console.error(`  ⚠️ ability-history snapshot (season) fejlede:`, histErr.message);
-    }
-  }
-
-  // ── Retirement-notifikationer (fire-and-forget pr. ejer) ──────────────────────
-  if (notify && retiredNow.length) {
-    await runBatched(retiredNow, 10, ({ teamId, riderId, name, age }) =>
-      notifyTeamOwnerFn({
-        supabase, teamId, type: "rider_retired", relatedId: riderId, now,
-        title: `${name} has retired`,
-        // #2748: pensionen frigiver nu OGSÅ trup-pladsen (retirementRelease.js kører
-        // som egen fase lige efter denne motor) — beskeden skal sige det, ellers
-        // gætter manageren på om han selv skal rydde op.
-        message: `${name} has retired from professional cycling at age ${age}. His place in your squad is now free.`,
-        metadata: {
-          // Koderne hed før `notification.rider_retired.*`, som IKKE følger
-          // `notif.`-konventionen i backendMessages-namespacet — de fandtes derfor
-          // ikke som nøgler, og renderBackendMessage faldt altid tilbage til den
-          // engelske råtekst. Danske managere fik aldrig en oversat besked.
-          titleCode: "notif.riderRetired.title",
-          titleParams: { name },
-          messageCode: "notif.riderRetired.message",
-          messageParams: { name, age },
-        },
-      }).catch(() => { /* notifikation må aldrig vælte transitionen */ }));
-  }
-
   return summary;
+}
+
+/**
+ * #9302 · Historik og pensionsbeskeder for ALLE ryttere i sæsonens udviklingslog, ikke kun dem, denne kørsel
+ * nåede. Stoppes skiftet midt i aldringen, springer genoptagelsen de færdige over, og loggen er det eneste,
+ * der husker dem. Kan køres igen og igen: ét punkt pr. rytter (UNIQUE rider_id,snapshot_date,source) og én
+ * besked pr. rytter (season_cutover_key). Alle punkter får samme dato, den første i loggen, også når midnat
+ * passeres undervejs eller før en genoptagelse.
+ *
+ * Beskeden går til det hold, rytteren stadig står på: retirementRelease.js frigiver ham først bagefter.
+ * En pension, der venter på et etapeløb (#9258), er ikke sat endnu; den besked sender frigivelsen.
+ *
+ * Kaster aldrig. Kan loggen eller de pensionerede ikke læses, er svaret fejlens tekst: efter frigivelsen findes
+ * modtagerne ikke længere. En enkelt besked eller historikken, der ikke kan skrives, meldes, men stopper intet.
+ *
+ * @returns {Promise<string|null>}
+ */
+async function finishSeasonDevelopment({ supabase, seasonId, seasonNumber, notify, now, notifyTeamOwnerFn }) {
+  try {
+    const log = await readAll(() => supabase
+      .from("rider_development_log")
+      .select("rider_id, age, abilities, retired_this_season, created_at")
+      .eq("season_id", seasonId), { key: "rider_id" }); // UNIQUE (rider_id, season_id)
+    await saveDevelopmentHistory({ supabase, log, seasonNumber, now }).catch(reportUnfinished);
+    if (notify) await notifyRetirements({ supabase, log, seasonId, now, notifyTeamOwnerFn });
+    return null;
+  } catch (err) {
+    reportUnfinished(err);
+    return err?.message || String(err);
+  }
+}
+
+function reportUnfinished(err) {
+  console.error("  ⚠️ #9302: historik eller pensionsbeskeder fejlede:", err?.message || err);
+  captureException(err, { tags: { flow: "season-transition", stage: "rider-progression-finish" } });
+}
+
+// #2000 Udvikling-fane: season-snapshot af evnevektoren for ALLE udviklede ryttere (dækker
+// AI/free-agents + giver ejede ryttere et rent sæson-grænsepunkt).
+async function saveDevelopmentHistory({ supabase, log, seasonNumber, now }) {
+  const first = log.reduce((earliest, row) => (row.created_at ? Math.min(earliest, Date.parse(row.created_at)) : earliest), Infinity);
+  const snapshotDate = copenhagenDateString(Number.isFinite(first) ? new Date(first) : now);
+  const rows = log.map((row) => {
+    const abilities = {};
+    for (const k of VISIBLE_ABILITIES) abilities[k] = row.abilities?.[k];
+    return {
+      rider_id: row.rider_id,
+      snapshot_date: snapshotDate,
+      source: "season_transition",
+      season_number: seasonNumber ?? null,
+      abilities,
+    };
+  });
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await supabase
+      .from("rider_derived_ability_history")
+      .upsert(rows.slice(i, i + 500), { onConflict: "rider_id,snapshot_date,source", ignoreDuplicates: true });
+    if (error) throw new Error(`ability history (season): ${error.message}`);
+  }
+}
+
+async function notifyRetirements({ supabase, log, seasonId, now, notifyTeamOwnerFn }) {
+  const ageByRider = new Map(log.filter((row) => row.retired_this_season).map((row) => [row.rider_id, row.age]));
+  const riders = await readAllIn([...ageByRider.keys()], "id", () => supabase
+    .from("riders")
+    .select("id, firstname, lastname, team_id")
+    .eq("is_retired", true));
+  const onTeam = riders.filter((rider) => rider.team_id && ageByRider.has(rider.id));
+  await runBatched(onTeam, 10, (rider) => {
+    const name = `${rider.firstname} ${rider.lastname}`.trim();
+    const age = ageByRider.get(rider.id);
+    return notifyTeamOwnerFn({
+      supabase, teamId: rider.team_id, type: "rider_retired", relatedId: rider.id, now,
+      cutoverKey: `rider_retired:${seasonId}:${rider.id}`,
+      title: `${name} has retired`,
+      // #2748: pensionen frigiver nu OGSÅ trup-pladsen (retirementRelease.js kører
+      // som egen fase lige efter denne motor) — beskeden skal sige det, ellers
+      // gætter manageren på om han selv skal rydde op.
+      message: `${name} has retired from professional cycling at age ${age}. His place in your squad is now free.`,
+      metadata: {
+        // Koderne hed før `notification.rider_retired.*`, som IKKE følger
+        // `notif.`-konventionen i backendMessages-namespacet — de fandtes derfor
+        // ikke som nøgler, og renderBackendMessage faldt altid tilbage til den
+        // engelske råtekst. Danske managere fik aldrig en oversat besked.
+        titleCode: "notif.riderRetired.title",
+        titleParams: { name },
+        messageCode: "notif.riderRetired.message",
+        messageParams: { name, age },
+      },
+    }).catch(reportUnfinished);
+  });
 }
 
 async function holdRetirementsDuringRace(supabase, riderIds, ridersInActiveStageRaceFn) {

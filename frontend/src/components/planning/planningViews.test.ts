@@ -14,7 +14,7 @@ import {
   PLANNING_MODES,
   PLANNING_VIEWS,
 } from "./planningViews.ts";
-import { PHONE_VIEWS, paramsForPhoneView, phoneViewFrom, phoneViewOf } from "./planningViews.ts";
+import { PHONE_VIEWS, paramsForPhoneView, phoneViewFrom, phoneViewOf, shownMode } from "./planningViews.ts";
 import type { SeasonRace } from "../../lib/planningWorkbench.ts";
 
 const race = (id: string, start: number, end: number, extra: Partial<SeasonRace> = {}): SeasonRace => ({
@@ -124,4 +124,14 @@ test("telefonen: et skift af visning beholder loebet og rydder de andre visninge
   const prev = new URLSearchParams("race=r1&mode=season&view=form&day=4");
   assert.equal(paramsForPhoneView(prev, "list").toString(), "race=r1&show=list");
   for (const v of PHONE_VIEWS) assert.equal(phoneViewFrom(paramsForPhoneView(prev, v), "race"), v);
+});
+
+test("shownMode: en husket Sæson eller Måned tæller, også før adressen siger det, men kun på telefonen", () => {
+  const bare = new URLSearchParams("");
+  assert.equal(shownMode(bare, "season"), "season");
+  assert.equal(shownMode(bare, "month"), "month");
+  assert.equal(shownMode(bare, "list"), "week");
+  assert.equal(shownMode(bare, null), "week");
+  assert.equal(shownMode(new URLSearchParams("race=r1"), "season"), "week", "et link til et løb vinder");
+  assert.equal(shownMode(new URLSearchParams("mode=season"), null), "season");
 });

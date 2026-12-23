@@ -353,8 +353,7 @@
   },
   "../backend/lib/riderProgressionEngine.js": {
     "TS1127": 3,
-    "TS18046": 1,
-    "TS2339": 9
+    "TS2339": 5
   },
   "../backend/lib/riderSeasonAge.js": {
     "TS18049": 5

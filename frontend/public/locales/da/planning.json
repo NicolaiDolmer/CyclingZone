@@ -298,7 +298,7 @@
       "inSquad": "I truppen · {count}",
       "outside": "Ikke udtaget · {count}"
     },
-    "notPicked": "{name} formtopper til {race}, men er ikke udtaget. Uden løbet går formtoppen til spilde.",
+    "notPicked": "{name} har formtop til {race}, men er ikke udtaget. Uden løbet går formtoppen til spilde.",
     "pickForRace": "Udtag til løbet"
   },
   "sheet": {

@@ -564,13 +564,13 @@
       "title": "What changes at season changeover",
       "items": {
         "age": "Riders age +1",
-        "form": "Form moves toward 50, and about 25% of the difference carries over",
-        "fatigue": "Every rider starts the season with 20 fatigue",
-        "injuries": "Injuries and illnesses are cleared",
-        "peaks": "Peak plans stay unchanged",
-        "wages": "Wages are paid at the changeover, and rider values update right after"
+        "form": "Form moves towards 50 (about 25% carries over)",
+        "fatigue": "Everyone starts with a little fatigue",
+        "injuries": "Injuries are cleared",
+        "peaks": "You can set peaks for the new season once it opens",
+        "wages": "Wages are paid at the changeover. Rider values update Sunday"
       },
-      "firstRaceDay": "See the date of the first race in the calendar.",
+      "firstRaceDay": "Check the calendar for the first race.",
       "readMore": "Full details in Help"
     },
     "errorTitle": "Season calendar could not be loaded"

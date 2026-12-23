@@ -17,14 +17,12 @@ import { StarIcon, FlagIcon, CheckIcon, ArrowDownIcon } from "../ui";
 import TerrainTypeGlyph from "../race/TerrainTypeGlyph.jsx";
 import { terrainDisplayType } from "../../lib/terrainTypeIcons";
 import { bucketProfileType } from "../../lib/racePeek.ts";
-import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, formatRaceDateLabel, formatOrdinalShort, placeAxisLabels } from "./plannerShared";
+import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, railNameLines, formatRaceDateLabel, formatOrdinalShort, placeAxisLabels } from "./plannerShared";
 import { isPeakTargetOpen, isYouthPlannerRider } from "./plannerSquadModel";
 
 const VBW = 940, RAIL = 246, RRAIL = 164;
 // Status-maerket i hoejre skinne: bredt nok til den laengste tekst paa alle fem sprog.
 const CHIP_W = RRAIL - 12;
-// Navnet har ca. 146 px foer rating-feltet; laengere navne afkortes med prikker, hele navnet staar i titlen.
-const fitRailName = (name) => (name.length > 22 ? `${name.slice(0, 21).trimEnd()}…` : name);
 const MONTH_Y = 10, GLYPH_Y = 15, DATE_ROW_H = 14;
 const CX = RAIL, CW = VBW - RAIL - RRAIL;
 // #2519: AXIS +12px (fra 36) for at give plads til en dato-label pr. løbshoved
@@ -315,6 +313,9 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
         const suggestionCount = peaks.filter((p) => p.isSuggestion).length;
         const hasSuggestion = suggestionCount > 0;
         const rx0 = VBW - RRAIL + 8;
+        // Et langt navn staar paa to linjer; typen rykker ned, saa intet daekker hinanden.
+        const nameLines = railNameLines(riderFullName(rd));
+        const twoLines = nameLines.length > 1;
 
         return (
           <g key={rd.id}>
@@ -333,12 +334,12 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
               </foreignObject>
             )}
             <text
-              x="50" y={y0 + 24} fontSize="13.5" fill={CZ.ink} style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 500, cursor: "pointer" }}
+              x="50" y={y0 + (twoLines ? 18 : 24)} fontSize="13.5" fill={CZ.ink} style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 500, cursor: "pointer" }}
               tabIndex={0} role="button" aria-label={riderFullName(rd)}
               onClick={() => onSelectRider(rd.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelectRider(rd.id); } }}
-            >{fitRailName(riderFullName(rd))}<title>{riderFullName(rd)}</title></text>
-            <text x="50" y={y0 + 39} fontSize="10" fill={CZ.t2} style={{ fontFamily: "'DM Sans', sans-serif" }}>{typeLabel}</text>
+            >{nameLines.map((line, i) => <tspan key={i} x="50" dy={i ? 15 : 0}>{line}</tspan>)}</text>
+            <text x="50" y={y0 + (twoLines ? 47 : 39)} fontSize="10" fill={CZ.t2} style={{ fontFamily: "'DM Sans', sans-serif" }}>{typeLabel}</text>
             {/* #2447: OVR-badge farvet efter samme evne-gradient (statColor/statTextColor,
                 SSOT for ALLE rating-visninger) i stedet for en fast ink/gold-kombination
                 der blev ulæselig i dark mode (--text-1 er næsten hvid der → gult tal på

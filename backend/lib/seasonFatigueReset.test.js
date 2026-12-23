@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 import {
   seasonResetFatigue,
@@ -298,12 +297,4 @@ test("gen-kørsel rører ikke form/injured_until — heller ikke i første kørs
   assert.equal(state.get("r1").form, 72, "form må ikke være rørt");
   assert.equal(state.get("r1").injured_until, "2026-08-01", "injured_until må ikke være rørt");
   assert.equal(state.get("r1").fatigue, START);
-});
-
-test("boksen om sæsonskiftet viser den starttræthed, spillet bruger, på alle sprog (#4124)", () => {
-  for (const lang of ["en", "da", "es", "fr", "nl"]) {
-    const races = JSON.parse(readFileSync(new URL(`../../frontend/public/locales/${lang}/races.json`, import.meta.url), "utf8"));
-    const numbers = races.seasonView.changeover.items.fatigue.match(/\d+/g);
-    assert.deepEqual(numbers, [String(SEASON_FATIGUE_RESET.SEASON_START_FATIGUE)], lang);
-  }
 });

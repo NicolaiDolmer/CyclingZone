@@ -236,6 +236,27 @@ test("ugemte ændringer: alle veje væk fra siden spørger først: Holdstrategi,
   await expect(page.getByTestId("planning-bulk-draft")).toBeVisible();
 });
 
+test("telefon: fejler \"Gem og åbn\" fra Liste, vises løbet med grunden (#8419)", async ({ page }) => {
+  test.skip(!mobile(), "på computeren står løbet ved siden af listen");
+  await setup(page, { planning_workbench: true, tanstack_table_9074: true });
+  await page.route("**/api/races/*/selection", (route) => route.request().method() === "PUT"
+    ? route.fulfill({ status: 400, contentType: "application/json", headers: corsHeaders(route.request()), body: JSON.stringify({ error: "selection_race_started" }) })
+    : route.fallback());
+  await page.goto("/planning/workbench?race=wb-preview");
+  const bench = page.getByTestId("planning-workbench");
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
+  const views = page.getByTestId("planning-head-controls");
+  await views.getByRole("button", { name: "Liste", exact: true }).click();
+  await expect(bench).toBeHidden();
+  await page.getByTestId("planning-race-row").filter({ hasText: "Omloop van de Denderstreek" }).click();
+  await page.getByRole("button", { name: "Gem og åbn" }).click();
+  // Intet er gemt: løbet kommer frem igen med fejlen, og kladden er der stadig.
+  await expect(bench).toBeVisible();
+  await expect(bench).toContainText("Løbet er gået i gang, så truppen er låst.");
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
+});
+
 test("en husket kladde gælder som ugemt, også mens løbet hentes igen (#9504)", async ({ page }) => {
   const bench = await openRace(page);
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
@@ -348,7 +369,9 @@ test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async (
   await expect(skeleton.getByRole("heading", { name: "Planlægning" })).toBeVisible();
   await expect(skeleton).toHaveAttribute("aria-busy", "true");
   await expect(page.locator("main .animate-spin")).toHaveCount(0);
-  const before = await skeleton.getByRole("heading", { level: 1 }).boundingBox();
+  // Samme grund som `after` nedenfor: elementet kan skiftes ud midt i maalingen.
+  let before = await skeleton.getByRole("heading", { level: 1 }).boundingBox();
+  await expect.poll(async () => (before ??= await skeleton.getByRole("heading", { level: 1 }).boundingBox()) !== null).toBe(true);
   await shot(page, "vent", [skeleton]);
   await expect(page.getByTestId("planning-workbench-page")).toBeVisible();
   await expect(skeleton).toHaveCount(0);
