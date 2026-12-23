@@ -26,6 +26,7 @@
 import type { Entrant, GcContext, ProfileType, RaceGroup, RiderState, StageInput, TimelineEvent } from "../types.ts";
 import { isS5ProfilesV3OrLater } from "../../../raceEngineRulesRevision.ts";
 import { compareIds } from "../../../compareIds.ts";
+import { TEAM_REACTION_TUNING } from "./teamChaseReaction.ts";
 
 export type HoldParts6912 = Readonly<{ hold: boolean; lastHelper: boolean; assess: boolean }>;
 
@@ -38,7 +39,8 @@ export const BREAKAWAY_HOLD_6912_TUNING = Object.freeze({
   targetSeconds: 840,
   releaseSeconds: 720,
   minHoldKm: 10,
-  minFreshness: 0.75,
+  /** Motorens egen graense for en traet hjaelper. Alle hjaelpere bliver traette af at passe deres kaptajn, ogsaa de der aldrig koerte forrest. */
+  minFreshness: TEAM_REACTION_TUNING.minWorkerFreshness,
   maxWorkers: 4,
   closingSecondsPerKm: 16,
   minIntensity: 0.4,
@@ -66,9 +68,8 @@ export function breakawayHold6912For(input: Pick<StageInput, "rules_revision" | 
 }
 
 /**
- * Holdene vurderer kun selv jagten i etapeloeb. I et endagsloeb er hvert udbrud farligt, og naar
- * jagten skal afgoere loebet, er ingen hjaelper frisk nok til at blive valgt. Derfor koerer den
- * automatiske jagt dér som foer (ejer 27/10: ingen forvaerring i endagsloeb).
+ * Holdene vurderer kun selv jagten i etapeloeb. I et endagsloeb er der ingen etape i morgen at spare til, og
+ * hvert udbrud kan vinde loebet: dér koerer den automatiske jagt som foer (ejer 27/10: ingen forvaerring i endagsloeb).
  */
 export function assessesChase6912(gc: { status?: string } | null | undefined): boolean {
   return gc?.status !== "one_day";
@@ -93,12 +94,15 @@ function freshnessOf(rider: RiderState | undefined): number {
 type Riders = Readonly<Record<string, RiderState>>;
 type Entrants = Readonly<Record<string, Entrant>>;
 
-/** Holdenes koerende ledere og hjaelpere i én gruppe. */
+/**
+ * Holdenes koerende ledere og hjaelpere i én gruppe. En rytter i fri rolle er ingen af delene: han koerer sit
+ * eget loeb og hverken hjaelper eller betaler (samme skel som WORKER_ROLES i teamPlay.ts og hjaelpeteksten).
+ */
 function squadsIn(riderIds: readonly string[], entrants: Entrants, riders: Riders): Map<string, { leaders: number; helpers: string[] }> {
   const out = new Map<string, { leaders: number; helpers: string[] }>();
   for (const id of [...riderIds].sort(compareIds)) {
     const teamId = teamOf(entrants[id]);
-    if (!teamId || riders[id]?.status !== "racing") continue;
+    if (!teamId || riders[id]?.status !== "racing" || entrants[id].role === "free_role") continue;
     const squad = out.get(teamId) ?? { leaders: 0, helpers: [] };
     if (LEADER_ROLES.has(entrants[id].role)) squad.leaders++;
     else squad.helpers.push(id);
@@ -116,6 +120,21 @@ export function releaseAutoChase6912<T extends StanceOrder>(orders: readonly T[]
   return orders.map((o) => (o.breakaway_stance === "chase" && o.own_stance_6912 !== true ? { ...o, breakaway_stance: "neutral" as const, auto_chase_6912: true as const } : o));
 }
 
+// ── Hvem der aldrig jager ────────────────────────────────────────────────────
+
+/**
+ * rider_id -> team_id for dem der aldrig jager for holdet: en rytter i fri rolle, og en rytter der er bedt om at
+ * spare sig. Den ordre gaelder altid (ejer 21/12), ogsaa naar manageren har valgt Jag for holdet, eller sejren er truet.
+ */
+export function outOfChase6912(input: { entrants: Entrants; workOf: (riderId: string) => number }): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const id of Object.keys(input.entrants)) {
+    const teamId = teamOf(input.entrants[id]), work = input.workOf(id);
+    if (teamId && (input.entrants[id].role === "free_role" || (work > 0 && work < 1))) out.set(id, teamId);
+  }
+  return out;
+}
+
 // ── Kaptajnens sidste hjaelper ───────────────────────────────────────────────
 
 /** rider_id -> team_id for hver sidste hjaelper der spares. Et hold hvis manager har valgt Jag, er undtaget. */
@@ -131,11 +150,12 @@ export function sparedLastHelpers6912(input: { groups: readonly RaceGroup[]; ent
 }
 
 /**
- * Holdets samlede sejr er truet: en alvorlig trussel mod en af dagens forreste favoritter
- * (favourites6912). Paa foerste etape staar alle lige i klassementet, og favoritterne findes paa evne.
+ * Holdets samlede sejr er truet: en rytter foran er foran en af dagens forreste favoritter (favourites6912)
+ * i klassementet eller taet paa, regnet med det han kan vinde paa resten. `threat` er motorens vurdering uden
+ * snorens loft. Paa foerste etape staar alle lige i klassementet, og favoritterne findes paa evne.
  */
 export function overallWinThreatened6912(threat: { severity: string; protected_rider_id: string | null }, gc: GcContext | null | undefined, favourites: () => readonly Ranked[], t: Tuning = BREAKAWAY_HOLD_6912_TUNING): boolean {
-  if (threat.severity !== "serious" || gc?.status !== "standings") return false;
+  if ((threat.severity !== "serious" && threat.severity !== "moderate") || gc?.status !== "standings") return false;
   const row = favourites().find((f) => f.rider_id === threat.protected_rider_id);
   return row !== undefined && row.rank <= t.overallWinRanks;
 }
@@ -248,9 +268,9 @@ export function noteChases6912(input: { state: HoldState6912 | undefined; orders
 
 export type HoldReason6912 =
   | "leader" // klassementsfoererens hold
-  | "favourite" // et hold med en af klassementets forreste
-  | "relief" // afloeste et hold der ikke kunne mere
-  | "none_left"; // intet hold kunne, saa udbruddet koerer videre
+  | "favourite" // et hold med en af klassementets forreste eller en af dagens bedste
+  | "relief" // tog over efter et andet hold
+  | "no_team"; // intet hold koerer foran, saa udbruddet koerer videre. Hvorfor staar der ikke: det kan vaere et skjult valg
 
 export type HoldEventParams6912 = {
   phase: "start" | "end";
@@ -402,10 +422,12 @@ export function holdDistance6912(input: {
       if (teamId && inRef.has(f.rider_id) && !rankByTeam.has(teamId)) rankByTeam.set(teamId, f.rank);
     }
     const leaderTeam = teamOf(input.entrants[favourites[0]?.rider_id]);
-    // Foererens hold foerst, ellers det staerkeste favorithold: det med den bedste chance for etapen.
+    // Foererens hold foerst, ellers det staerkeste favorithold: det med den bedste chance for etapen. Kan eller vil
+    // intet hold med en af klassementets forreste, gaar det videre til de oevrige hold med en af dagens bedste.
     const interest = input.interestByTeam(ref.rider_ids);
-    const able = [...rankByTeam.keys()].filter(canHold)
-      .sort((a, b) => Number(b === leaderTeam) - Number(a === leaderTeam) || (interest.get(b) ?? 0) - (interest.get(a) ?? 0) || rankByTeam.get(a)! - rankByTeam.get(b)! || compareIds(a, b));
+    const others = [...interest.keys()].filter((id) => !rankByTeam.has(id));
+    const able = [...rankByTeam.keys(), ...others].filter(canHold)
+      .sort((a, b) => Number(b === leaderTeam) - Number(a === leaderTeam) || Number(rankByTeam.has(b)) - Number(rankByTeam.has(a)) || (interest.get(b) ?? 0) - (interest.get(a) ?? 0) || (rankByTeam.get(a) ?? 0) - (rankByTeam.get(b) ?? 0) || compareIds(a, b));
     const next = able[0] ?? null;
     if (!span || next !== span.team_id) {
       if (span) events.push(endEvent(span, next));
@@ -415,7 +437,7 @@ export function holdDistance6912(input: {
       const gapBefore = span ? span.last_gap : input.entryGapOf(ref.id);
       span = {
         team_id: next, group_id: front.id,
-        reason: next === null ? "none_left" : relieved ? "relief" : next === leaderTeam ? "leader" : "favourite",
+        reason: next === null ? "no_team" : relieved ? "relief" : next === leaderTeam ? "leader" : "favourite",
         from_km: fromKm, gap_before: gapBefore,
         ...(relieved ? { relieved_team_id: relieved } : {}),
         last_km: fromKm, last_gap: gapBefore,
@@ -431,8 +453,13 @@ export function holdDistance6912(input: {
   const capacity = Math.min(1, pullOf(crew) / t.maxWorkers) * t.closingSecondsPerKm * segKm;
   const closed = crew.length === 0 ? 0 : Math.min(need, growth + capacity);
   const target = ref.gap_seconds - closed;
-  // Grupper mellem maalet og favoritgruppen koeres op af den.
-  const moved = closed > 0 ? groups.map((g) => (g.kind !== "breakaway" && g.gap_seconds > target && g.gap_seconds <= ref.gap_seconds ? { ...g, gap_seconds: target } : g)) : groups;
+  // Grupper mellem maalet og favoritgruppen koeres op af den. Den del der kun standser vaeksten, er ikke et
+  // ryk: feltet foelger udbruddets fart, saa ryttere bag favoritterne beholder deres afstand til dem.
+  const kept = Math.min(closed, growth);
+  const moved = closed > 0 ? groups.map((g) => {
+    if (g.kind === "breakaway" || g.gap_seconds <= target) return g;
+    return { ...g, gap_seconds: g.gap_seconds <= ref.gap_seconds ? target : g.gap_seconds - kept };
+  }) : groups;
   let work: HoldResult6912["work"] = null;
   if (span.team_id !== null) {
     const intensity = Math.max(t.minIntensity, Math.min(1, Math.max(0, need - growth) / Math.max(1e-9, capacity)));

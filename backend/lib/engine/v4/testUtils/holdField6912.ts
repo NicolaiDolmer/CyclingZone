@@ -19,12 +19,28 @@ const isCaptain = (role: string) => role === "captain" || role === "co_captain";
 const RANKED = [...FIELD_6912].sort((a, b) => Number(isCaptain(b.role)) - Number(isCaptain(a.role)) || (a.rider_id < b.rider_id ? -1 : 1));
 const CAPTAINS = RANKED.filter((r) => isCaptain(r.role)).length;
 
+/**
+ * Feltet hvor kun de foerste `breakers` frie ryttere koerer deres eget loeb (resten er hjaelpere). Et udbrud
+ * dannes kun af dem, saa det bliver lille.
+ */
+function fieldWith(breakers: number | undefined): typeof FIELD_6912 {
+  if (breakers === undefined) return FIELD_6912;
+  let free = 0;
+  return FIELD_6912.map((r) => (r.role === "free_role" && ++free > breakers ? { ...r, role: "helper" as const } : r));
+}
 
-export type HoldRunOptions = { seed: string; profileType?: "mountain" | "high_mountain" | "hilly" | "flat"; rows?: Array<Omit<TeamOrderRow, "stage_number">>; hold?: true | false | HoldParts6912; revision?: string };
+export type HoldRunOptions = {
+  seed: string; profileType?: "mountain" | "high_mountain" | "hilly" | "flat"; rows?: Array<Omit<TeamOrderRow, "stage_number">>; hold?: true | false | HoldParts6912; revision?: string;
+  /** Etapens laengde. Udeladt = mindst 190 kilometer. */
+  distanceKm?: number;
+  /** Antal frie ryttere (se fieldWith). Udeladt = feltets egne. */
+  breakers?: number;
+};
 
-export function holdStageInput6912({ seed, profileType = "mountain", rows = [], hold = true, revision = "s5_profiles_v3" }: HoldRunOptions): StageInput {
+export function holdStageInput6912({ seed, profileType = "mountain", rows = [], hold = true, revision = "s5_profiles_v3", distanceKm, breakers }: HoldRunOptions): StageInput {
   const row = frozenStages().find((r) => r.profile_type === profileType)!;
-  const route = routeFromStageProfileRow({ ...row, distance_km: Math.max(Number(row.distance_km), 190) } as Parameters<typeof routeFromStageProfileRow>[0]);
+  const field = fieldWith(breakers);
+  const route = routeFromStageProfileRow({ ...row, distance_km: distanceKm ?? Math.max(Number(row.distance_km), 190) } as Parameters<typeof routeFromStageProfileRow>[0]);
   const gc_context = normalizeGcContext({
     status: "standings", stage_number: STAGE, leader_id: RANKED[0].rider_id, threat_model: "s5", stages_remaining: 8,
     standings: RANKED.map((r, i) => ({ rider_id: r.rider_id, rank: i + 1, gap_seconds: i < CAPTAINS ? i * 15 : 3600 + i * 30 })),
@@ -32,10 +48,10 @@ export function holdStageInput6912({ seed, profileType = "mountain", rows = [], 
   const plan = buildStageOrderPlan({
     rows: rows.map((r) => ({ ...r, stage_number: STAGE })),
     stageNumber: STAGE,
-    roster: FIELD_6912.map((r) => ({ team_id: r.team_id as string, rider_id: r.rider_id, role: r.role, is_ai: false, abilities: r.abilities })),
+    roster: field.map((r) => ({ team_id: r.team_id as string, rider_id: r.rider_id, role: r.role, is_ai: false, abilities: r.abilities })),
     context: { route: { profile_type: route.profile_type, finale_type: route.finale_type ?? null }, race: { is_stage_race: true, later_stages: [] }, rules_revision: revision, ...(hold ? { breakaway_hold_6912: true } : {}) },
   } as Parameters<typeof buildStageOrderPlan>[0]);
-  return { route, startlist: FIELD_6912, orders: plan.orders, seed, tuning: RACE_V4_TUNING, rules_revision: revision, gc_context, ...(hold ? { breakaway_hold_6912: hold } : {}) } as StageInput;
+  return { route, startlist: field, orders: plan.orders, seed, tuning: RACE_V4_TUNING, rules_revision: revision, gc_context, ...(hold ? { breakaway_hold_6912: hold } : {}) } as StageInput;
 }
 
 export function runHoldStage6912(options: HoldRunOptions): StageOutput {

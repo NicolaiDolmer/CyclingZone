@@ -216,7 +216,7 @@ function heldCauses(events: readonly NarrativeEvent[], w: Window, chaseId: strin
   const holds = slice.filter((e) => e?.type === "breakaway_hold_6912" && inGroup(w, e));
   const holders = uniq(holds.map((e) => str(e?.params?.team_id)).filter((id): id is string => id !== null));
   if (holders.length) causes.push({ kind: "distance_held", team_ids: holders });
-  if (holds.some((e) => e?.params?.reason === "none_left")) causes.push({ kind: "distance_unheld" });
+  if (holds.some((e) => e?.params?.reason === "no_team")) causes.push({ kind: "distance_unheld" });
   const unchased = holds.length ? [] : slice.filter((e) => e?.type === "breakaway_unchased" && inGroup(w, e));
   if (unchased.some((e) => e?.params?.reason === undefined || e?.params?.reason === null)) causes.push({ kind: "unchased" });
   if (unchased.some((e) => e?.params?.reason === "no_riders")) causes.push({ kind: "no_chasers" });

@@ -22,6 +22,7 @@ import {
 } from "./breakawayHold6912.ts";
 import { parseBreakawayOrders } from "./breakaway.ts";
 import { TEAMS_6912, holdEvents6912, holdStageInput6912, runHoldStage6912 } from "../testUtils/holdField6912.ts";
+import { stretch6912 } from "../testUtils/holdStretch6912.ts";
 import { simulateStageV4 } from "../index.ts";
 import { stageInputForRulesRevision } from "../s5Profiles.ts";
 import type { Entrant, GcContext, RaceGroup, RiderState, StageInput, TimelineEvent } from "../types.ts";
@@ -141,6 +142,29 @@ test("#6912 hold: en rytter der er sat til at spare sig, arbejder aldrig (ejer 2
   assert.equal(hold(2000, saving("A2", "A3", "A4")).state?.span?.team_id, "B", "alle sparer sig: holdet er fritaget");
 });
 
+test("#6912 hold: en rytter i fri rolle koerer sit eget loeb: han holder aldrig afstanden og er heller ikke hjaelperen der bliver", () => {
+  const free = { entrants: { ...ENTRANTS, A4: entrant("A4", "A", "free_role", 75) } };
+  assert.deepEqual(workers(hold(2000, free)), ["A3"], "af de to hjaelpere arbejder den ene, og den anden bliver");
+  const oneHelper = [group("peloton-0", "peloton", PELOTON.filter((id) => id !== "A3"), 2000)];
+  assert.equal(hold(2000, { ...free, peloton: oneHelper }).state?.span?.team_id, "B", "én hjaelper og en fri rytter: holdet kan ikke undvaere ham");
+  assert.deepEqual(workers(hold(2000, { entrants: { ...ENTRANTS, A4: entrant("A4", "A", "hunter") } })), ["A3", "A4"], "en udbrudsjaeger arbejder for holdet, naar han ikke er i udbruddet");
+});
+
+test("#6912 hold: overlader alle hold i toppen det til andre, holder det hold der har stoerst chance for etapen", () => {
+  const teams = Object.fromEntries(["F", "G"].flatMap((t) => [entrant(`${t}1`, t, "captain", 75), entrant(`${t}2`, t), entrant(`${t}3`, t)]).map((e) => [e.rider_id, e]));
+  const entrants = { ...ENTRANTS, ...teams };
+  const holder = (letGo: string[], chances: [string, number][], over: Parameters<typeof hold>[1] = {}) => hold(2000, {
+    entrants, riders: racing(Object.keys(entrants)), peloton: [group("peloton-0", "peloton", [...PELOTON, ...Object.keys(teams)], 2000)],
+    letGoTeamIds: new Set(letGo), interestByTeam: () => new Map(chances), ...over,
+  }).state?.span?.team_id;
+  const chances: [string, number][] = [["F", 1], ["G", 2]];
+  assert.equal(holder(["A", "B", "C"], chances), "G");
+  assert.equal(holder(["A", "B", "C", "G"], chances), "F", "Overlad det til andre fritager ogsaa her");
+  assert.equal(holder(["A", "B"], chances), "C", "et hold i toppen, der ikke har sagt fra, gaar stadig foran");
+  assert.equal(holder(["A", "B", "C"], []), null, "uden en af dagens bedste har et hold ingen grund til at holde afstanden");
+  assert.equal(holder(["A", "B", "C"], chances, { ownAheadTeamIds: new Set(["D", "E", "G"]) }), "F", "og aldrig et hold med en rytter foran");
+});
+
 test("#6912 hold: kan holdet ikke mere, afloeses det, og et brugt hold udpeges aldrig igen", () => {
   let state: HoldState6912 | undefined;
   const teams: Array<string | null> = [];
@@ -153,7 +177,7 @@ test("#6912 hold: kan holdet ikke mere, afloeses det, og et brugt hold udpeges a
   }
   assert.deepEqual(teams, ["A", "B", "C", null, null, null]);
   assert.deepEqual(paramsOf(events).map((p) => `${p.phase}:${p.reason}:${p.team_id}`), [
-    "start:leader:A", "end:leader:A", "start:relief:B", "end:relief:B", "start:relief:C", "end:relief:C", "start:none_left:null",
+    "start:leader:A", "end:leader:A", "start:relief:B", "end:relief:B", "start:relief:C", "end:relief:C", "start:no_team:null",
   ]);
   assert.deepEqual(paramsOf(events).filter((p) => p.reason === "relief" && p.phase === "start").map((p) => p.relieved_team_id), ["A", "B"]);
 });
@@ -163,7 +187,7 @@ test("#6912 hold: kan ingen, koerer udbruddet videre: uden arbejde stopper intet
   assert.equal(gapOf(r), 1500, "ingen usynlig mur");
   assert.equal(r.work, null);
   assert.equal(r.state?.span?.team_id, null);
-  assert.deepEqual(paramsOf(r.events).map((p) => `${p.phase}:${p.reason}:${p.team_id}`), ["start:none_left:null"], "men det bliver meldt");
+  assert.deepEqual(paramsOf(r.events).map((p) => `${p.phase}:${p.reason}:${p.team_id}`), ["start:no_team:null"], "det bliver meldt uden at sige hvorfor: andres valg er skjulte (ejer 21/12)");
 });
 
 test("#6912 hold: slipper under slip-graensen, men foerst efter det mindste stykke", () => {
@@ -202,6 +226,20 @@ test("#6912 hold: hullet maales til gruppen med flest favoritter, og grupper ime
   assert.ok(gapOf(r, "chase-1") <= gapOf(r, "favs"), "ingen gruppe overhales");
 });
 
+test("#6912 hold: en rytter bag favoritterne taber ikke den tid, holdet kun bruger paa at foelge udbruddets fart; det ekstra det lukker, er favoritgruppens eget", () => {
+  // Kaptajnen C1 er lige bag favoritterne efter et uheld, og en lille gruppe, der ikke arbejder, koerer imellem.
+  const run = (gap: number, grownSeconds: number) => {
+    const r = hold(0, { peloton: [group("mid", "chase", ["D2"], 400), group("favs", "peloton", PELOTON.filter((id) => id !== "D2" && id !== "C1"), gap), group("late", "chase", ["C1"], gap + 25)], grownSeconds });
+    return { mid: gapOf(r, "mid"), favs: gapOf(r, "favs"), late: gapOf(r, "late") };
+  };
+  assert.deepEqual(run(T.targetSeconds + 60, 60), { mid: 400, favs: T.targetSeconds, late: T.targetSeconds + 25 }, "feltet holder kun farten: afstanden bagud er den samme");
+  assert.deepEqual(run(T.targetSeconds + 60, 0), { mid: 400, favs: T.targetSeconds, late: T.targetSeconds + 85 }, "holdets egen lukning flytter kun favoritterne, som en almindelig jagt");
+  assert.deepEqual(run(T.targetSeconds + 60, 20), { mid: 400, favs: T.targetSeconds, late: T.targetSeconds + 65 }, "foerst vaeksten, saa resten");
+  assert.deepEqual(run(T.targetSeconds + 10, 60), { mid: 400, favs: T.targetSeconds, late: T.targetSeconds + 25 }, "aldrig mere end holdet standser");
+  const nobody = hold(0, { peloton: [group("favs", "peloton", PELOTON.filter((id) => id !== "C1"), 900), group("late", "chase", ["C1"], 925)], grownSeconds: 60, letGoTeamIds: new Set(["A", "B", "C"]) });
+  assert.deepEqual([gapOf(nobody, "favs"), gapOf(nobody, "late")], [900, 925], "uden et hold sker intet");
+});
+
 test("#6912 hold: en haendelse staar aldrig foer udbruddets dannelse", () => {
   assert.equal(hold(900, { formationKm: 56 }).events[0].km, 56);
   assert.equal(hold(900, { formationKm: 12 }).events[0].km, 50);
@@ -229,14 +267,41 @@ test("#6912 sidste hjaelper: kun den ene der er tilbage hos en kaptajn i samme g
   assert.deepEqual([...sparedLastHelpers6912({ groups, entrants: ENTRANTS, riders, orders: [own("A", "neutral")] })], [["A2", "A"]]);
 });
 
-test("#6912 samlet sejr truet: kun en alvorlig trussel mod en af de forreste", () => {
+test("#6912 sidste hjaelper: en rytter i fri rolle taeller ikke som hjaelper", () => {
+  const groups = [group("g1", "peloton", ["A1", "A2", "A4"], 0)], riders = racing(Object.keys(ENTRANTS));
+  const spared = (entrants: Record<string, Entrant>) => [...sparedLastHelpers6912({ groups, entrants, riders, orders: [] })];
+  assert.deepEqual(spared(ENTRANTS), [], "to hjaelpere");
+  assert.deepEqual(spared({ ...ENTRANTS, A4: entrant("A4", "A", "free_role") }), [["A2", "A"]]);
+});
+
+test("#6912 jagten: en rytter manageren har bedt spare sig, eller sat i fri rolle, jager aldrig (ejer 21/12: ordren gaelder altid)", () => {
+  // Managerens Jag, en automatisk jagt paa et farligt udbrud, og en reaktion, hvor den samlede sejr er truet.
+  const others = { B: "let_go", C: "let_go", D: "let_go" } as const;
+  const chases = {
+    jag: { from: 120, stances: { ...others, A: "chase" as const } },
+    farligt: { from: 90, deficits: { E1: 160 }, climbing: { E1: 78 }, gap: 120, stances: others },
+    truet: { from: 90, deficits: { E1: 160 }, climbing: { E1: 78 }, gap: 220, stances: others },
+  };
+  for (const [name, chase] of Object.entries(chases)) {
+    assert.ok(stretch6912(chase).paid("A2") > 0, `${name}: ellers proever testen intet`);
+    for (const over of [{ save: ["A2"] }, { roles: { A2: "free_role" as const } }]) {
+      const r = stretch6912({ ...chase, ...over });
+      assert.equal(r.paid("A2"), 0, `${name}: ${JSON.stringify(over)}`);
+      assert.ok(r.paid("A3") > 0, `${name}: resten af holdet jager stadig`);
+    }
+  }
+  assert.equal(stretch6912({ ...chases.truet, late: ["A3", "A4", "A5"], save: ["A2"] }).paid("A2"), 0, "heller ikke som sidste hjaelper, naar sejren er truet");
+});
+
+test("#6912 samlet sejr truet: kun en trussel mod en af de forreste", () => {
   const standings = Array.from({ length: 6 }, (_, i) => ({ rider_id: `r${i + 1}`, rank: i + 1, gap_seconds: i }));
   const gc = { status: "standings", stage_number: 5, leader_id: "r1", standings } as GcContext;
   const threat = (rider: string, severity = "serious") => ({ severity, protected_rider_id: rider });
   const favs = () => favourites6912({ gc, entrants: {}, abilityOf: () => 0 });
   assert.equal(overallWinThreatened6912(threat(`r${T.overallWinRanks}`), gc, favs), true);
   assert.equal(overallWinThreatened6912(threat(`r${T.overallWinRanks + 1}`), gc, favs), false);
-  assert.equal(overallWinThreatened6912(threat("r1", "minor"), gc, favs), false);
+  assert.equal(overallWinThreatened6912(threat("r1", "moderate"), gc, favs), true, "taet paa er ogsaa truet: holdet skal reagere tidligt (ejer 21/12)");
+  assert.equal(overallWinThreatened6912(threat("r1", "none"), gc, favs), false);
   assert.equal(overallWinThreatened6912(threat("r1"), { status: "one_day" }, favs), false);
   assert.equal(overallWinThreatened6912({ severity: "serious", protected_rider_id: null }, gc, favs), false);
   // Foerste etape: alle staar som nummer 1, saa kun de staerkeste paa evne taeller, aldrig hvert hold.
@@ -245,6 +310,18 @@ test("#6912 samlet sejr truet: kun en alvorlig trussel mod en af de forreste", (
   const first = { status: "standings", stage_number: 1, leader_id: null, standings: ids.map((rider_id) => ({ rider_id, rank: 1, gap_seconds: 0 })), threat_model: "s5", first_stage: true } as unknown as GcContext;
   const byAbility = () => favourites6912({ gc: first, entrants: field, abilityOf: (e) => e.abilities.climbing ?? 0 });
   assert.deepEqual(ids.filter((id) => overallWinThreatened6912(threat(id), first, byAbility)), ids.slice(0, T.overallWinRanks));
+});
+
+test("#6912 sidste hjaelper: jager kun, naar udbryderen reelt kan tage den samlede sejr, ikke bare fordi han er i top ti (ejer 22/12)", () => {
+  // Kaptajnen A1 foerer og har én hjaelper hos sig. Resten er to minutter bagude, og de andre hold overlader det til andre.
+  const alone = { late: ["A3", "A4", "A5"], stances: { B: "let_go", C: "let_go", D: "let_go" }, from: 90 } as const;
+  const paid = (climbing: number, deficit: number, gap: number, over: object = {}) => stretch6912({ ...alone, late: [...alone.late], ...over, climbing: { E1: climbing }, deficits: { E1: deficit }, gap }).paid("A2");
+  assert.ok(paid(78, 160, 120) > 0, "2:40 efter og 2:00 foran: hjaelperen arbejder, foer troejen er vaek");
+  for (const climbing of [60, 78]) for (const [deficit, gap] of [[540, 180], [650, 180], [540, 240]]) {
+    assert.equal(paid(climbing, deficit, gap), 0, `klatrer ${climbing}, ${deficit} sekunder efter og ${gap} foran: han spares`);
+    assert.ok(paid(climbing, deficit, gap, { late: [] }) > 0, "ellers proever testen intet: med flere hjaelpere jager holdet ham");
+  }
+  assert.ok(paid(78, 540, 520) > 0, "9:00 efter og 8:40 foran: nu er sejren truet");
 });
 
 // ── Vurderingen af jagten ───────────────────────────────────────────────────
@@ -374,6 +451,20 @@ test("#6912 motoren: et ufarligt udbrud holdes ved graensen, hvor det foer loeb 
     assert.equal(holdEvents6912(off).length, 0);
     assert.ok(on.timeline.events.some((e) => e.type === "breakaway_survived"), `${seed}: udbruddet kan stadig holde hjem`);
   }
+});
+
+const breakSize = (output: ReturnType<typeof runHoldStage6912>) => ((output.timeline.events.find((e) => e.type === "breakaway_formed")?.params?.rider_ids as string[] | undefined) ?? []).length;
+
+test("#6912 motoren: ogsaa et udbrud paa en eller to mand holdes ved graensen, hele vejen til det holder op med at vokse", () => {
+  // Et lille udbruds forspring vokser langsommere og derfor laengere, til hjaelperne er traette af at passe deres kaptajn.
+  const sizes = new Set<number>();
+  for (const breakers of [1, 2]) for (const seed of ["s0", "s3", "s4", "s6"]) for (const distanceKm of [120, 140, 160]) {
+    const run = { seed, breakers, distanceKm }, off = runHoldStage6912({ ...run, hold: false });
+    if (maxGap(off) <= T.targetSeconds) continue;
+    sizes.add(breakSize(off));
+    assert.ok(maxGap(runHoldStage6912(run)) <= T.targetSeconds + 1, `${seed}, ${distanceKm} km, ${breakSize(off)} mand`);
+  }
+  assert.deepEqual([...sizes].sort(), [1, 2], "ellers proever testen intet");
 });
 
 test("#6912 motoren: deterministisk, og slaaet fra (udeladt, false, aeldre revision, andre profiler) aendrer intet", () => {

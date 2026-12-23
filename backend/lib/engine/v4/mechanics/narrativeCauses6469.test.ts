@@ -43,7 +43,7 @@ test("#6912: holdt et hold afstanden, er det grunden, aldrig at jagten kom for s
   const [story] = deriveBreakawayStories(relay);
   assert.deepEqual(story.causes, [{ kind: "distance_held", team_ids: ["t-a", "t-b"] }]);
   assert.deepEqual(kinds([formed, sep(60, 900), hold(60, "start", "leader", "t-a"), ev(99, "breakaway_chase_short", { group_id: "breakaway-0", reason: "nobody_wanted" }), survived()]), ["distance_held"]);
-  assert.deepEqual(kinds([formed, sep(60, 900), hold(60, "start", "none_left", null), sep(120, 700), survived()]), ["distance_unheld"]);
+  assert.deepEqual(kinds([formed, sep(60, 900), hold(60, "start", "no_team", null), sep(120, 700), survived()]), ["distance_unheld"]);
   assert.deepEqual(kinds([formed, sep(60, 900), hold(60, "start", "leader", "t-a", "breakaway-9"), sep(120, 700), survived()]), ["chase_too_late"], "et andet udbrud forklarer ikke dette");
 });
 
