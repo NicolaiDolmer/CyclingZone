@@ -13,6 +13,7 @@ import { Link } from "react-router";
 import { supabase, authHeaders } from "../../lib/supabase.ts";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import { registerViewerCache } from "../../lib/viewerCacheRegistry.ts";
+import { divisionLabel } from "../../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 import {
   raceTerrain, bucketProfileType, raceDateRange, teamFit, selectionHref, raceDetailHref,
   type CalendarEntryLike, type FitRider, type RaceStatus, type RaceTerrain, type StageProfileLike,
@@ -141,7 +142,7 @@ export default function RacePeekCard({ entry, status, days, seasonNumber, t, loc
   const meta = [
     isStageRace ? t("peek.stages", { count: entry.stages }) : t("peek.oneDay"),
     range ? formatRange(range, locale) : null,
-    entry.poolLabel,
+    divisionLabel(entry.poolLabel),
   ].filter(Boolean).join(" · ");
 
   const raceHref = raceDetailHref(entry.id, isStageRace ? stage : null);

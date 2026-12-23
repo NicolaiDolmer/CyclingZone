@@ -170,6 +170,12 @@ export function useScouting() {
     }
   }, [flushEstimates]);
 
+  // #9568: hent skønnet igen, når holdet har fået et nyt kig på rytteren.
+  const reloadEstimate = useCallback((riderId) => {
+    requestedRef.current.delete(riderId);
+    requestEstimates([riderId]);
+  }, [requestEstimates]);
+
   // undefined = ikke hentet, null = intet potentiale, ellers { lo, hi, exact, level }.
   const estimateFor = useCallback((riderId) => (riderId ? estimates[riderId] : undefined), [estimates]);
 
@@ -282,6 +288,6 @@ export function useScouting() {
     slots, maxLevel, levels, teamId, loading, scoutingId, scoutSystemEnabled, ownRidersLearnOnly,
     jobCapacity, jobActiveCount, jobConfig,
     nextFreeAt, // #5852
-    scout, refresh, levelFor, looksFor, pendingFor, requestEstimates, estimateFor, estimates, adoptReport,
+    scout, refresh, levelFor, looksFor, pendingFor, requestEstimates, estimateFor, estimates, adoptReport, reloadEstimate,
   };
 }

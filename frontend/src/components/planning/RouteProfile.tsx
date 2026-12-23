@@ -15,6 +15,9 @@
 // #8857: under finaledetaljerne staar alle etapens stigninger (StageClimbList, genbrugelig under enhver
 // etapeprofil); et klik paa en raekke vaelger stigningen paa profilen og omvendt.
 //
+// #8419 (ejer 23/12): paa computerens fane Trup staar stigningernes tal ikke under profilen (showClimbs), saa
+// rytterne staar lige under den. De findes stadig under Taktik, og laengde og stigning staar paa selve profilen.
+//
 // #8609: etapens brostens- og grussektorer staar under stigningerne (StageSectorList) med fuld tekst;
 // profilen tegner dem i forvejen (StageProfileV2), og et klik paa en sektor rammer den ind paa profilen.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -127,7 +130,7 @@ function IntermediateSprints({ profile }: { profile: StageProfile }) {
 }
 
 /** Den store profil for én etape (etape-fanens tegning), med den sidste stigning valgt som dér. */
-function BigProfile({ profile, tactics }: { profile: StageProfile; tactics: boolean }) {
+function BigProfile({ profile, tactics, showClimbs }: { profile: StageProfile; tactics: boolean; showClimbs: boolean }) {
   const series = useMemo(() => elevationSeries(profile), [profile]);
   const climbs = useMemo(() => sortedClimbs(profile), [profile]);
   const [selectedClimb, setSelectedClimb] = useState(() => Math.max(0, climbs.length - 1));
@@ -148,8 +151,12 @@ function BigProfile({ profile, tactics }: { profile: StageProfile; tactics: bool
         overlay={sectorRow ? (geo) => <SectorHighlight geo={geo} row={sectorRow} /> : undefined}
       />
       {tactics && <IntermediateSprints profile={profile} />}
-      <ClimbFacts profile={profile} series={series} climb={climbs[index] ?? null} />
-      <StageClimbList profile={profile} series={series} climbs={climbs} selected={index} onSelect={setSelectedClimb} />
+      {showClimbs && (
+        <>
+          <ClimbFacts profile={profile} series={series} climb={climbs[index] ?? null} />
+          <StageClimbList profile={profile} series={series} climbs={climbs} selected={index} onSelect={setSelectedClimb} />
+        </>
+      )}
       <StageSectorList rows={sectors} selected={selectedSector} onSelect={setSelectedSector} />
     </div>
   );
@@ -163,6 +170,7 @@ export default function RouteProfile({
   onToggleHidden,
   hasClassifications,
   tactics = false,
+  showClimbs = true,
   index: controlledIndex,
   onIndex,
 }: {
@@ -173,6 +181,8 @@ export default function RouteProfile({
   onToggleHidden: () => void;
   hasClassifications: boolean;
   tactics?: boolean;
+  /** Stigningernes tal og tabel under profilen. */
+  showClimbs?: boolean;
   /** Den viste etape (0-baseret), naar fladen selv styrer den (Taktik foelger profilens etape). */
   index?: number;
   onIndex?: (index: number) => void;
@@ -251,7 +261,7 @@ export default function RouteProfile({
           ) : !profile ? (
             <p className="text-[13px] text-cz-2">{t("profile.unavailable")}</p>
           ) : big ? (
-            <BigProfile key={`${raceId}-${safe}`} profile={profile as StageProfile} tactics={tactics} />
+            <BigProfile key={`${raceId}-${safe}`} profile={profile as StageProfile} tactics={tactics} showClimbs={showClimbs} />
           ) : hasRouteData(profile) ? (
             <>
               <StageProfileCard
@@ -262,8 +272,12 @@ export default function RouteProfile({
                 hasClassifications={hasClassifications && !tactics}
               />
               {tactics && <IntermediateSprints profile={profile as StageProfile} />}
-              <ClimbFacts profile={profile as StageProfile} series={null} climb={sortedClimbs(profile as StageProfile).at(-1) ?? null} />
-              <StageClimbList profile={profile as StageProfile} climbs={sortedClimbs(profile as StageProfile)} />
+              {showClimbs && (
+                <>
+                  <ClimbFacts profile={profile as StageProfile} series={null} climb={sortedClimbs(profile as StageProfile).at(-1) ?? null} />
+                  <StageClimbList profile={profile as StageProfile} climbs={sortedClimbs(profile as StageProfile)} />
+                </>
+              )}
               <StageSectorList rows={sectorRows(profile as StageProfile)} />
             </>
           ) : (

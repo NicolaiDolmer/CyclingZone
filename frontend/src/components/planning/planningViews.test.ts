@@ -14,6 +14,7 @@ import {
   PLANNING_MODES,
   PLANNING_VIEWS,
 } from "./planningViews.ts";
+import { PHONE_VIEWS, paramsForPhoneView, phoneViewFrom, phoneViewOf, shownMode } from "./planningViews.ts";
 import type { SeasonRace } from "../../lib/planningWorkbench.ts";
 
 const race = (id: string, start: number, end: number, extra: Partial<SeasonRace> = {}): SeasonRace => ({
@@ -102,4 +103,35 @@ test("TASTE: ingen smaa versaler paa sidens egne flader", () => {
     const src = readFileSync(new URL(file, import.meta.url), "utf8");
     assert.doesNotMatch(src, /\buppercase\b/, file);
   }
+});
+
+// #8419 (ejer 23/12): telefonens ene vaelger, Loeb · Liste · Uge · Saeson · Maaned.
+const phone = (query: string, last = "race") => phoneViewFrom(new URLSearchParams(query), phoneViewOf(last));
+
+test("telefonen: uden noget i adressen aabner den huskede visning, foerste gang Loeb", () => {
+  assert.equal(phone("", "ukendt"), "race");
+  for (const v of PHONE_VIEWS) assert.equal(phone("", v), v);
+});
+
+test("telefonen: et link til et loeb eller en visning vinder over den huskede visning", () => {
+  assert.equal(phone("race=r1", "season"), "race");
+  assert.equal(phone("race=r1&show=list", "month"), "list");
+  assert.equal(phone("mode=month", "list"), "month");
+  assert.equal(phone("race=r1&mode=season&show=week"), "season");
+});
+
+test("telefonen: et skift af visning beholder loebet og rydder de andre visningers parametre", () => {
+  const prev = new URLSearchParams("race=r1&mode=season&view=form&day=4");
+  assert.equal(paramsForPhoneView(prev, "list").toString(), "race=r1&show=list");
+  for (const v of PHONE_VIEWS) assert.equal(phoneViewFrom(paramsForPhoneView(prev, v), "race"), v);
+});
+
+test("shownMode: en husket Sæson eller Måned tæller, også før adressen siger det, men kun på telefonen", () => {
+  const bare = new URLSearchParams("");
+  assert.equal(shownMode(bare, "season"), "season");
+  assert.equal(shownMode(bare, "month"), "month");
+  assert.equal(shownMode(bare, "list"), "week");
+  assert.equal(shownMode(bare, null), "week");
+  assert.equal(shownMode(new URLSearchParams("race=r1"), "season"), "week", "et link til et løb vinder");
+  assert.equal(shownMode(new URLSearchParams("mode=season"), null), "season");
 });

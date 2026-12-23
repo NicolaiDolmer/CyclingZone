@@ -6,7 +6,7 @@ import { statStyle } from "../../lib/statColor";
 import { Flag } from "../Flag";
 import RiderTypeBadge from "../rider/RiderTypeBadge";
 import { StarIcon, FlagIcon, ChevronRightIcon, CheckIcon, ArrowDownIcon } from "../ui";
-import { dateToOrdinal, formatRaceDateLabel, statusMeta, riderShortName } from "./plannerShared";
+import { dateToOrdinal, formatRaceDateLabel, statusMeta, riderFullName } from "./plannerShared";
 import { isYouthPlannerRider } from "./plannerSquadModel";
 
 export default function MobileLanes({ riders: allRiders, races, filter, today, selectedRaceId, selectedRiderId, onSelectRace, onSelectRider }) {
@@ -92,7 +92,7 @@ export default function MobileLanes({ riders: allRiders, races, filter, today, s
                 {ovr ?? "—"}
               </span>
               <span className="flex-1 min-w-0">
-                <span className="block text-[13px] text-cz-1 font-medium truncate">{riderShortName(rd)}</span>
+                <span className="block text-[13px] text-cz-1 font-medium break-words">{riderFullName(rd)}</span>
                 {rd.primaryType && (
                   <span className="block mt-0.5">
                     <RiderTypeBadge primaryType={rd.primaryType} secondaryType={rd.secondaryType} size="sm" />

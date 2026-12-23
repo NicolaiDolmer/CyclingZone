@@ -19,12 +19,16 @@ import { getRiderAge, retirementRiskBadgeKey, contractExpiringBadgeKey, seasonNu
 import { isContractAwaitingRelease } from "../../../backend/lib/contractOfferEligibility.js"; // #6638
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { getRiderMarketValue, detectStartPriceTypo, formatCz } from "../lib/marketValues.js";
-import { formatHour } from "../lib/auctionEndTime.js";
+import { DEFAULT_MIN_HOURS, formatHour } from "../lib/auctionEndTime.js";
+import { retireeAuctionLimit } from "../lib/auctionSeasonChange.ts";
+import { useAuctionSeasonChange, useRiderAuctionMustEndBefore } from "../data/auctionSeasonChange.ts";
+import { AuctionPauseNotice, RetireeAuctionNotice } from "../components/AuctionSeasonNotice.tsx";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
 import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal";
 import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { getSquadLimits } from "../lib/dashboardSquadStats.js";
+import { CLUB_RIDER_CAP } from "../lib/squadCaps.ts"; // #9366
 import { formatNumber } from "../lib/intl";
 import MoveSquadDialog from "../components/MoveSquadDialog.tsx"; // #5748
 import LeavingAfterRaceBadge, { ReleasePendingLine } from "../components/rider/LeavingAfterRaceBadge.tsx"; // #8153
@@ -54,7 +58,7 @@ import SquadPhoneLine from "../components/team/SquadPhoneLine.tsx"; // #9447
 import { bestRoleRanks } from "../components/team/bestRoleRank.ts"; // #9447
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
 import { fetchLeadingSeats } from "../data/leadingSeats.ts"; // #9492
-import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
+import { activeSquadAction, averageAge, clubRiderCount, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
@@ -98,8 +102,11 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
   // #2884/#3786: sælgeren vælger et konkret sluttidspunkt i stedet for at arve
   // den globale varighed. Delt hook (useAuctionEndTimeSelector) — samme
   // vindues-fetch + validering som rytterprofilens AuctionButton bruger.
+  const seasonChange = useAuctionSeasonChange(); // #8875
+  const mustEndBefore = useRiderAuctionMustEndBefore(rider.id, seasonChange != null);
   const { auctionWindow, endWall, setEndWall, endTimeIssue, endHours, endsAtIso } =
-    useAuctionEndTimeSelector();
+    useAuctionEndTimeSelector({ mustEndBefore });
+  const retiree = retireeAuctionLimit(mustEndBefore, { minHours: ddActive ? 0.5 : DEFAULT_MIN_HOURS });
   // #3184: tastefejl-værn — ciffer-drop-mønster mellem startpris og Værdi.
   // { suspected, pattern, suggestedValue } fra detectStartPriceTypo, eller null
   // når dialogen ikke er vist. Non-blocking: sælgeren kan altid fortsætte.
@@ -127,6 +134,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
   // errorParams.maxSeason fra den EKSISTERENDE extend-quote-route.
   const [extendCapped, setExtendCapped] = useState(false);
   const [extendCapSeason, setExtendCapSeason] = useState(null);
+  const [extendImpossible, setExtendImpossible] = useState(false); // #8875, se RiderManageActions
   // #3186 (Sentry CYCLINGZONE-45): rytter-profilens ækvivalente knap havde et
   // race-vindue — fanen startede ENABLED mens tjekket ovenfor stadig var i
   // flight, så et hurtigt klik kunne stadig nå en dømt-til-afvisning request.
@@ -146,6 +154,8 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
         else if (data?.errorCode === "contract_extension_cap_reached") {
           setExtendCapped(true);
           setExtendCapSeason(data?.errorParams?.maxSeason ?? null);
+        } else if (/** @type {any} */ (data)?.errorCode === "rider_on_auction_contract_expired") {
+          setExtendImpossible(true);
         }
       } catch { /* stille — fane-skiftet forsøger igen og viser den rigtige fejl */ }
       finally { if (!cancelled) setExtendCapChecking(false); }
@@ -296,7 +306,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
     extend: t("actionModal.tabs.extend"),
     move: t("actionModal.tabs.move"),
   };
-  const tabKeys = ["auction", "transfer", "extend", "release", ...(canMoveSquad ? ["move"] : [])];
+  const tabKeys = ["auction", "transfer", ...(extendImpossible ? [] : ["extend"]), "release", ...(canMoveSquad ? ["move"] : [])];
 
   return (
     <div className="fixed inset-0 z-modal flex items-center justify-center p-4">
@@ -353,7 +363,9 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
               );
             })}
           </div>
-          {activeTab === "auction" && (
+          {activeTab === "auction" && seasonChange?.paused && <AuctionPauseNotice change={seasonChange} />}
+          {activeTab === "auction" && !seasonChange?.paused && retiree && <RetireeAuctionNotice limit={retiree} className={retiree.possible ? "mb-3" : ""} />}
+          {activeTab === "auction" && !seasonChange?.paused && retiree?.possible !== false && (
             <div>
               <p className="text-cz-2 text-xs mb-3">{t("actionModal.auction.description")}</p>
               {/* #778: flash-auktion på egne ryttere fra holdsiden — kun under Deadline Day */}
@@ -396,6 +408,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
                         maxHours: endTimeIssue.maxHours,
                         openHour: formatHour(endTimeIssue.openHour),
                         closeHour: formatHour(endTimeIssue.closeHour),
+                        boundaryAt: endTimeIssue.boundaryAt,
                       })}
                     </p>
                   )}
@@ -564,10 +577,12 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
 // til "Min situation"-fanen, hvor rytteren står som sælger.
 function OwnAuctionBadge({ auction }) {
   const { t } = useTranslation(["team", "auctions", "rider"]);
+  const paused = useAuctionSeasonChange()?.paused; // #8875
   const [timeLeft, setTimeLeft] = useState("");
 
   useEffect(() => {
     function update() {
+      if (paused) { setTimeLeft(t("auctions:seasonChange.pausedTimer")); return; }
       const diff = new Date(auction.calculated_end) - new Date();
       if (diff <= 0) { setTimeLeft(t("auctions:timer.expired")); return; }
       const h = Math.floor(diff / 3600000);
@@ -582,7 +597,7 @@ function OwnAuctionBadge({ auction }) {
     update();
     const tick = setInterval(update, 1000);
     return () => clearInterval(tick);
-  }, [auction.calculated_end, t]);
+  }, [auction.calculated_end, t, paused]);
 
   return (
     <Link
@@ -1383,6 +1398,7 @@ export function TeamPage() {
   // ungdomsrytterne i tabellens gruppefilter og ind-/udgående i dens visningsvælger.
   const seniorCount  = currentRiders.filter(countsTowardCap).length;
   const squadCap     = getSquadLimits(team?.division).max;
+  const clubCount    = clubRiderCount(riders); // #9366
 
   if (loading) return (
     <PageLoader />
@@ -1430,6 +1446,7 @@ export function TeamPage() {
         subtitle={[
           team?.manager_name && t("page.managerLabel", { name: team.manager_name }),
           team?.division && t("manager.division", { n: team.division }),
+          team && t("page.clubCount", { count: clubCount, cap: CLUB_RIDER_CAP }),
         ].filter(Boolean).join(" · ") || undefined}
       />
       {/* #2183: egne ryttere på auktion skal stadig kunne ses uden at gå til

@@ -53,6 +53,12 @@
 #   pwsh -File scripts/verify-lock.ps1 -Max 2 -Timeout 1800 -- node --test scripts/foo.test.mjs
 #   pwsh -File scripts/verify-lock.ps1 -- npm run build
 #   pwsh -File scripts/verify-lock.ps1 -Status          # hvem holder slottene
+#   pwsh -File scripts/verify-lock.ps1 -Status -Light   # samme for den lette plads
+#
+# Let plads (ejer 22/12): -Light eller CZ_VERIFY_LANE=light giver EEN ekstra plads
+# til preflight og lint foer push, saa de ikke venter bag hele suiter. Den har sin
+# egen mappe (<slot-mappe>-light) og bruges kun med mindst $LightMinFreeGb ledig
+# hukommelse; ellers gaar koerslen i den almindelige koe som foer.
 #
 # Exit-kode = kommandoens exit-kode. Timeout uden ledigt slot -> exit 75
 # (EX_TEMPFAIL: "proev igen", saa en caller kan skelne koe-timeout fra testfejl).
@@ -97,6 +103,8 @@ $Label = ""
 $Status = $false
 $Runtime = ""
 $Automatic = $false
+$Light = $env:CZ_VERIFY_LANE -ieq 'light'
+$LightMinFreeGb = 6
 $Worktree = [System.IO.Path]::GetFullPath($PWD.ProviderPath)
 $cmd = @()
 
@@ -137,6 +145,7 @@ while ($i -lt $argv.Count) {
   if ($a -ieq '-Label' -and ($i + 1) -lt $argv.Count) { $Label = [string]$argv[$i + 1]; $i += 2; continue }
   if ($a -ieq '-Runtime' -and ($i + 1) -lt $argv.Count) { $Runtime = [string]$argv[$i + 1]; $i += 2; continue }
   if ($a -ieq '-Automatic') { $Automatic = $true; $i++; continue }
+  if ($a -ieq '-Light') { $Light = $true; $i++; continue }
   if ($a -ieq '-Status') { $Status = $true; $i++; continue }
   # Alt andet = starten paa kommandoen (saa "-- " kan udelades).
   while ($i -lt $argv.Count) { $cmd += [string]$argv[$i]; $i++ }
@@ -168,6 +177,19 @@ $machineMax = if ($capacity.ContainsKey($machine)) { $capacity[$machine] } else 
 if ($machineMax -notin @(1, 2)) { Write-Fail 'verify-lock: machine capacity must be 1 or 2.'; exit 2 }
 $Max = [Math]::Min($Max, $machineMax)
 
+# Ledig hukommelse i GB; -1 = kan ikke maales, og saa bruges den lette plads ikke.
+# Testsoem: "8;8;5" giver een vaerdi pr. maaling, og den sidste gentages.
+$script:testFreeGb = @("$env:CZ_VERIFY_TEST_FREE_GB" -split ';' | Where-Object { $_ })
+function Get-FreeMemoryGb {
+  if ($script:testFreeGb.Count -gt 0) {
+    $reading = $script:testFreeGb[0]
+    if ($script:testFreeGb.Count -gt 1) { $script:testFreeGb = @($script:testFreeGb | Select-Object -Skip 1) }
+    return [double]::Parse($reading, [cultureinfo]::InvariantCulture)
+  }
+  try { return (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory / 1MB } catch { return -1 }
+}
+if ($Light -and -not $Status -and (Get-FreeMemoryGb) -lt $LightMinFreeGb) { $Light = $false }
+
 # --- Slot-mappe --------------------------------------------------------------
 if (-not $SlotDir) {
   if ($env:CZ_VERIFY_SLOT_DIR) {
@@ -192,9 +214,15 @@ if (-not $SlotDir) {
     $SlotDir = Join-Path $root ".claude\run\verify-slots"
   }
 }
-if (-not (Test-Path $SlotDir)) { New-Item -ItemType Directory -Path $SlotDir -Force | Out-Null }
 # Absolut sti, saa egne filer genkendes ens uanset hvordan stien blev skrevet.
-$SlotDir = (Resolve-Path -LiteralPath $SlotDir).ProviderPath
+function Initialize-SlotDir([string]$path) {
+  if (-not (Test-Path $path)) { New-Item -ItemType Directory -Path $path -Force | Out-Null }
+  return (Resolve-Path -LiteralPath $path).ProviderPath
+}
+$heavySlotDir = $SlotDir
+$heavyMax = $Max
+if ($Light) { $SlotDir = $SlotDir.TrimEnd('\', '/') + '-light'; $Max = 1 }
+$SlotDir = Initialize-SlotDir $SlotDir
 
 # Starttider der afviger mindre end dette (hele sekunder) er samme proces.
 $StartTimeToleranceSec = 2
@@ -484,13 +512,17 @@ $exit = 1
 # Inherited ownership is only meaningful for this same slot map. Private
 # fixture maps stay independent. Nested commands fail fast instead of waiting
 # for a place held by their own parent.
-if ($env:CZ_VERIFY_LOCK_HELD_SLOT) {
+function Test-NestedInSlotDir {
   $held = $env:CZ_VERIFY_LOCK_HELD_SLOT
-  if ([System.IO.Path]::GetDirectoryName($held) -eq $SlotDir -and (Test-Path -LiteralPath $held)) {
-    try { $owner = Read-SlotInfo $held; if (Test-SlotOwnerAlive $owner.pid $owner.startedAt) { Write-Fail 'verify-lock: nested verification in the same slot map; run it under the existing outer command.'; exit 75 } }
-    catch { Write-Fail 'verify-lock: nested ownership could not be verified.'; exit 75 }
-  }
+  if (-not $held -or [System.IO.Path]::GetDirectoryName($held) -ne $SlotDir -or -not (Test-Path -LiteralPath $held)) { return $false }
+  try {
+    $owner = Read-SlotInfo $held
+    if (-not (Test-SlotOwnerAlive $owner.pid $owner.startedAt)) { return $false }
+    Write-Fail 'verify-lock: nested verification in the same slot map; run it under the existing outer command.'
+  } catch { Write-Fail 'verify-lock: nested ownership could not be verified.' }
+  return $true
 }
+if (Test-NestedInSlotDir) { exit 75 }
 
 function Update-WaitingTicket([string]$path) {
   $now = [DateTime]::UtcNow
@@ -514,6 +546,19 @@ try {
   $waitingFile = Update-WaitingTicket
   while ($true) {
     Clear-Pending 1
+
+    # Faldt hukommelsen, mens vi ventede paa den lette plads, stiller vi os i den
+    # almindelige koe i stedet for at vente paa hukommelse. Fristen er den samme.
+    if ($Light -and (Get-FreeMemoryGb) -lt $LightMinFreeGb) {
+      if (-not (Remove-SlotFile $waitingFile)) { Add-Pending $waitingFile }
+      $waitingFile = $null
+      $Light = $false
+      $SlotDir = Initialize-SlotDir $heavySlotDir
+      $Max = $heavyMax
+      if (Test-NestedInSlotDir) { $exit = 75; break }
+      Write-Host "[verify-lock] under $LightMinFreeGb GB ledig hukommelse; skifter til den almindelige koe." -ForegroundColor DarkGray
+      $waitingFile = Update-WaitingTicket
+    }
 
     $gate = $null
     $inUse = 0

@@ -60,6 +60,9 @@ export const CASES = [
     row: completed("Storm", { seller: RIVAL, winner: NORTH, riderTeam: NORTH.id, price: 260000 }), name: "en auktion jeg tabte" },
   { rider: "Johan", badge: DA.badge.bought, detail: `Fra: ${MY_TEAM.name}`, amount: "90.000 CZ$",
     row: completed("Johan", { seller: MY_TEAM, winner: MY_TEAM, riderTeam: ME, price: 90000 }), name: "intern handel (jeg købte min egen rytter tilbage)" },
+  // Et køb uden sælger har ingen Fra-linje.
+  { rider: "Emil", badge: DA.badge.bought, detail: "", amount: "75.000 CZ$",
+    row: completed("Emil", { seller: null, winner: MY_TEAM, riderTeam: ME, price: 75000 }), name: "mit køb af en rytter uden sælger" },
 ];
 
 export const ACTIVE = [

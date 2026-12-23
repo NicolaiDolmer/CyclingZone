@@ -17,12 +17,15 @@ import {
   Section, StarIcon, ExternalLinkIcon, ChartLineIcon, ChevronUpIcon, ChevronDownIcon,
   XIcon, CheckIcon, ArrowUpIcon, ArrowDownIcon, BlockedNote,
 } from "../ui";
-import { formatOrdinalShort, formatRaceDateLabel, riderShortName, dateToOrdinal } from "./plannerShared";
+import { formatOrdinalShort, formatRaceDateLabel, riderFullName, dateToOrdinal } from "./plannerShared";
 // #4212/#4271 "kortet som kontrakt": genbrug PRÆCIS samme værdi-linje som
 // Trup-fanen (effekt/dip/vindue/lås) — to formler for samme tal er
 // #3071-fejlklassen.
 import { PeakValue } from "./PlannerSquad";
 import { isPeakTargetOpen, isYouthPlannerRider } from "./plannerSquadModel";
+
+// Evnens navn, som det staar paa rytterprofilen, i stedet for den engelske noegle.
+const abilityName = (t, key) => t(`rider:racePreview.derived.${key}`, { defaultValue: key.replace(/_/g, " ") });
 
 // #3012: egen komponent — useBlockedAction er et hook og kan ikke kaldes
 // betinget inde i .map()/en renderet-gren uden at bryde rules-of-hooks. Hver
@@ -62,7 +65,7 @@ function StageMini({ terrain, summit }) {
 }
 
 function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak, busy, divisionPending }) {
-  const { t } = useTranslation("planner");
+  const { t } = useTranslation(["planner", "rider"]);
   const months = t("months", { returnObjects: true });
   const [showProfiles, setShowProfiles] = useState(false);
   const summary = race.profileSummary || { stages: race.stages ?? 1, summitFinishes: 0 };
@@ -116,8 +119,8 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
 
       {demands.length > 0 && (
         <div className="text-3xs text-cz-3 mb-2">
-          <span className="uppercase tracking-wide">{t("drawer.race.demands")}:</span>{" "}
-          {demands.map((d, i) => <span key={d.ability}>{i > 0 ? " · " : ""}{d.ability.replace(/_/g, " ")}</span>)}
+          <span>{t("drawer.race.demands")}:</span>{" "}
+          {demands.map((d, i) => <span key={d.ability}>{i > 0 ? " · " : ""}{abilityName(t, d.ability)}</span>)}
         </div>
       )}
 
@@ -154,7 +157,7 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
         </>
       )}
 
-      <div className="text-3xs text-cz-3 uppercase tracking-wide mb-1.5">{t("drawer.race.rankedTitle")}</div>
+      <div className="text-3xs text-cz-3 mb-1.5">{t("drawer.race.rankedTitle")}</div>
       <div className="flex flex-col gap-1.5">
         {ranked.map(({ rider, score, contributions }) => {
           const peaking = peakingSet.has(rider.id);
@@ -163,13 +166,13 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
           // ikke blokere manageren fra at acceptere (=oprette) det via denne knap.
           const realPeakCount = (rider.peaks || []).filter((p) => !p.isSuggestion).length;
           const maxed = realPeakCount >= maxPerRider;
-          const top = contributions.slice(0, 2).map((c) => `${c.ability.replace(/_/g, " ")} ${c.value}`).join(" · ");
+          const top = contributions.slice(0, 2).map((c) => `${abilityName(t, c.ability)} ${c.value}`).join(" · ");
           return (
             <div key={rider.id} className="flex items-center gap-2.5">
               <span className="w-6 shrink-0 flex items-center justify-center">
                 {rider.nationality ? <Flag code={rider.nationality} className="text-[12px]" /> : <span className="font-mono text-3xs text-cz-2">—</span>}
               </span>
-              <span className="text-[12px] text-cz-1 w-28 truncate" title={top}>{riderShortName(rider)}</span>
+              <span className="text-[12px] text-cz-1 w-28 break-words leading-tight sm:w-40" title={top}>{riderFullName(rider)}</span>
               <span className="flex-1 h-2 bg-cz-subtle rounded-cz-pill overflow-hidden" title={top}>
                 <span className="block h-full rounded-cz-pill" style={{ width: `${score}%`, background: score > 70 ? "var(--text-1)" : score > 45 ? "var(--text-2)" : "var(--text-3)" }} />
               </span>
@@ -209,12 +212,13 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
 }
 
 function AbilityBars({ abilities }) {
+  const { t } = useTranslation(["planner", "rider"]);
   const entries = Object.entries(abilities || {}).map(([k, v]) => ({ k, v: Number(v) || 0 })).sort((a, b) => b.v - a.v).slice(0, 6);
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
       {entries.map(({ k, v }) => (
         <div key={k} className="flex items-center gap-2">
-          <span className="text-2xs text-cz-2 w-20 capitalize truncate">{k.replace(/_/g, " ")}</span>
+          <span className="w-24 text-2xs leading-tight text-cz-2 sm:w-28">{abilityName(t, k)}</span>
           <span className="flex-1 h-1.5 bg-cz-subtle rounded-cz-pill overflow-hidden"><span className="block h-full rounded-cz-pill" style={{ width: `${v}%`, background: "var(--text-1)" }} /></span>
           <span className="font-mono text-2xs text-cz-1 w-6 text-right">{v}</span>
         </div>
@@ -224,7 +228,7 @@ function AbilityBars({ abilities }) {
 }
 
 function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, onCreatePeak, onRemovePeak, onAccept, onAcceptSuggestion, onDismissSuggestion, busy }) {
-  const { t } = useTranslation("planner");
+  const { t } = useTranslation(["planner", "rider"]);
   // #5321: samme server-beregnede rating som resten af appen — se MasterCanvas
   // for hvorfor den aldrig regnes lokalt af `rider.abilities`.
   const ovr = rider.rating;
@@ -242,7 +246,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
     <div>
       <div className="flex justify-between items-center border-b border-cz-border pb-2 mb-3">
         <div>
-          <div className="text-[15px] font-semibold text-cz-1">{riderShortName(rider)}</div>
+          <div className="text-[15px] font-semibold text-cz-1">{riderFullName(rider)}</div>
           <div className="flex items-center gap-2 mt-1.5">
             {rider.primaryType && <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} size="sm" />}
             {rider.nationality && <Flag code={rider.nationality} className="text-[14px]" />}
@@ -256,7 +260,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
         </div>
       </div>
 
-      <div className="text-3xs text-cz-3 uppercase tracking-wide mb-1.5">{t("drawer.rider.abilities")}</div>
+      <div className="text-3xs text-cz-3 mb-1.5">{t("drawer.rider.abilities")}</div>
       <AbilityBars abilities={rider.abilities} />
 
       <div className="mt-4 flex flex-col gap-3">
@@ -356,7 +360,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
 
         {canAddPeak && targetable.length > 0 && (
           <label className="flex flex-col gap-1 mt-1">
-            <span className="text-3xs text-cz-3 uppercase tracking-wide">{t("drawer.rider.pickRace")}</span>
+            <span className="text-3xs text-cz-3">{t("drawer.rider.pickRace")}</span>
             <select
               className="bg-cz-card border border-cz-border rounded-cz px-2 py-1.5 text-[12px] text-cz-1"
               value="" disabled={busy}
@@ -375,7 +379,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
 }
 
 export default function PlannerDrawer({ mode, race, rider, riders, races, maxPerRider, months, today, paybackDays, onClose, onCreatePeak, onRemovePeak, onAccept, onAcceptSuggestion, onDismissSuggestion, busy, divisionPending }) {
-  const { t } = useTranslation("planner");
+  const { t } = useTranslation(["planner", "rider"]);
   return (
     <Section className="relative">
       <button className="absolute top-3 right-3 text-cz-2 hover:text-cz-1" aria-label={t("drawer.close")} onClick={onClose}>

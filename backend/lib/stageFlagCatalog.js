@@ -46,6 +46,9 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "board_profile_abilities_9545", area: "board", label: "Bestyrelse — holdprofil fra evnerne" },
   // #7250: indbakke-påmindelsen 7 dage og 48 timer før sæsonskiftet. Seedet off; kun "on" tænder (cron uden viewer). Ejer-only flip.
   { key: "season_transition_reminder_enabled", area: "economy", label: "Påmindelse før sæsonskiftet (7 dage / 48 timer)" },
+  // #8875: auktioner hen over sæsonskiftet, pause mens sæsonen gøres klar, intet nødlån ved skiftet. Kun "on" tænder
+  // ("beta" = slukket). Databasen afviser den sammen med auction_no_fall_9390. Ejer-only flip, før skiftet starter.
+  { key: "auctions_cross_season_8875", area: "market", label: "Auktioner hen over sæsonskiftet" },
   { key: "daily_training_enabled", area: "training", label: "Daglig træning" },
   // #7801: træthed lige nu på fladerne, i træningens regler og i assistentens udtagelse. Ikke seedet = off;
   // kun "on" tænder, "beta" læses som off (riderFatigueNowFlag.js). Ejer-only flip.
@@ -81,6 +84,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "training_train_now", area: "training", label: "Træn nu (uden bonus)" },
   // #7737: træning med det samme for ryttere med løb senere samme dag. "on" = alle, "beta" = kun beta-testere. Ejer-only flip.
   { key: "training_train_now_instant", area: "training", label: "Træn nu med det samme (løbsryttere)" },
+  // #8531: aldringens fald fordeles over saesonens loebsdatoer. Seedet off; kun "on" taender. Ejer-only flip, foer saesonskiftet.
+  { key: "gradual_aging_8531", area: "training", label: "Aldring falder gradvist gennem sæsonen (#8531, kun on)" },
   // #9248: databasevaern + loebsdagsraekkefoelge. Seedet off; kun "on" taender, "beta" laeses som off. Ejer-only flip.
   { key: "training_race_slot_guard_9248", area: "training", label: "Én løbsdag, én brug: træning og løb i rækkefølge (#9248, kun on)" },
   { key: "training_settle_race_session", area: "training", label: "Løbets session afregnes efter etapen (#7982, kun on)" },
@@ -164,6 +169,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "calm_inbox_9514", area: "notifications", label: "Indbakken: ens beskeder samles (underskrifter med akademiet)" },
   // #9514: sæsonskiftets beskeder bliver til højst tre, også som push. Seedet off.
   { key: "season_digest_9514", area: "notifications", label: "Indbakken: sæsonskiftet samles i højst tre beskeder" },
+  // #9723: det nye Løbscenter (løbet først, resten af dagen, valgte divisioner). Kun visning, seedet off.
+  { key: "race_centre_v2_9723", area: "race-day", label: "Løbscenter: løbet først, resten af dagen og valgte divisioner" },
   // #9329: hver tabel har sin egen kontakt til den færdige fælles tabel. Kun visning, seedet off; beta en dag før alle.
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
@@ -455,6 +462,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // #9514: Indbakken og menuens ulaest-tal samler ens beskeder paa dette flag (kun visning).
   "calm_inbox_9514",
   "season_digest_9514",
+  // #9723: Løbscenteret vaelger den nye side paa dette flag (kun visning; beta = beta-testerne).
+  "race_centre_v2_9723",
   // #9329: hver tabel vaelger den faerdige faelles tabel paa sin egen kontakt (kun visning; beta = beta-testerne).
   ...TABLE_FLAG_KEYS,
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).
@@ -467,6 +476,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "season_transition_reminder_enabled",
   // #9248: Hjaelp skifter "Traen nu"-teksten paa denne kontakt (binaert som databasen: "beta" = slukket).
   "training_race_slot_guard_9248",
+  // #8875: Hjaelp, Regler og Finansers rundvisning skifter tekst paa denne kontakt (binaert som databasen: "beta" = slukket).
+  "auctions_cross_season_8875",
 ]);
 
 // #3564: spiller-synlige flag som serveren selv laeser binaert (kun "on" taender,
@@ -479,4 +490,4 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
 //  - training_midnight_settlement: dagens dato afregnes kl. 24 (training_midnight_from naaet).
 export const PLAYER_DERIVED_FLAG_KEYS = Object.freeze(["training_midnight_settlement"]);
 
-export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248"]);
+export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248", "auctions_cross_season_8875"]);

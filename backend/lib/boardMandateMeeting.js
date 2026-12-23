@@ -50,7 +50,9 @@ import { resolveGoalOwnerArchetypeKey } from "./boardMembers.js";
 import { generateBoardMemberNames } from "./boardMandateNames.js";
 import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
 import { buildBoardRoomPayload } from "./boardRoom.js";
+import { alignSignedBonusGoals, loadPlanBonusGoals } from "./boardBonusGoal.js";
 import { isMandateSeasonEnded } from "./boardMandateEngine.js";
+import { boardFullRiderSelectFor, isBoardProfileAbilitiesEnabled } from "./boardProfileAbilities9545.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 
@@ -67,12 +69,19 @@ function ensureSupabase(supabase) {
   if (!supabase?.from) throw new Error("Supabase client is required");
 }
 
+/**
+ * @param {any} supabase
+ * @param {string} teamId
+ */
 async function loadMeetingContext(supabase, teamId) {
+  // #9545 · Tændt følger evnerne med, så årsmødet ser samme holdtype som resten af
+  // bestyrelsen. Slukket er forespørgslen uændret.
+  const abilitiesOn = await isBoardProfileAbilitiesEnabled(supabase);
   const [teamRes, ridersRes, standingRes, membersRes, relationRes] = await Promise.all([
     supabase.from("teams")
       .select("id, balance, sponsor_income, team_dna_key, season_1_identity_basis")
       .eq("id", teamId).maybeSingle(),
-    supabase.from("riders").select("*").eq("team_id", teamId),
+    supabase.from("riders").select(boardFullRiderSelectFor(abilitiesOn)).eq("team_id", teamId),
     supabase.from("season_standings").select("*").eq("team_id", teamId)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("team_board_members")
@@ -82,10 +91,16 @@ async function loadMeetingContext(supabase, teamId) {
   ]);
   if (teamRes.error) throw new Error(`teams lookup failed: ${teamRes.error.message}`);
   if (relationRes.error) throw new Error(`board_relations lookup failed: ${relationRes.error.message}`);
+  // Uden rytterne ville nyt fokus gemme mål for et tomt hold. Slukket er uændret.
+  if (abilitiesOn && ridersRes.error) throw new Error(`riders lookup failed: ${ridersRes.error.message}`);
 
+  const riders = ridersRes.error ? [] : (ridersRes.data ?? []);
+  const team = teamRes.data ?? null;
   return {
-    team: teamRes.data ?? null,
-    riders: ridersRes.error ? [] : (ridersRes.data ?? []),
+    // Anmodningerne læser rytterne fra holdet (som POST /board/request). Slukket mangler
+    // de som før, så svarene først ændrer sig, når kontakten tændes.
+    team: abilitiesOn && team ? { ...team, riders } : team,
+    riders,
     standing: standingRes.error ? null : (standingRes.data ?? null),
     assignedMembers: membersRes.error ? [] : (membersRes.data ?? []),
     relation: relationRes.data ?? null,
@@ -603,6 +618,16 @@ export async function signMandate(supabase, {
     }
   }
 
+  // #9702 · Et bonusmål, der er accepteret før årsmødet, venter på 1-årsplanen og
+  // tæller i bestyrelsens dom. Det lægges på mandatet her, så spilleren også kan
+  // se det. Bonusmålet er ikke til forhandling og kommer derfor på efter
+  // justeringer og anmodning.
+  const signedGoals = preserveExternalGoals({
+    rebuiltGoals: goalsAfterRequest,
+    previousGoals: await loadPlanBonusGoals({ supabase, teamId, seasonNumber: mandate.season_number }),
+    seasonNumber: mandate.season_number,
+  });
+
   // A7 vision-slot (§4.4): accept opretter milepælen + lukker slottet,
   // decline lukker kun slottet. Regenereret deterministisk — se modul-
   // headerens fortolkning 2.
@@ -670,7 +695,7 @@ export async function signMandate(supabase, {
     .update({
       status: "active",
       focus: finalFocus,
-      goals: goalsAfterRequest,
+      goals: signedGoals,
       adjustments_used: adjustmentsUsed,
       request_used: Boolean(request?.type),
       signed_at: nowIso,
@@ -759,7 +784,7 @@ export async function signMandate(supabase, {
       satisfaction_after: confidenceNow,
       satisfaction_delta: 0,
       goals_met: 0,
-      goals_total: goalsAfterRequest.length,
+      goals_total: signedGoals.length,
       reason_category: signedVia === "auto_accept" ? "mandate.auto_signed" : "mandate.signed",
     });
     // "kvittering for alt" (spec §2): en manglende kvittering er en RIGTIG
@@ -787,10 +812,11 @@ export async function signMandate(supabase, {
     seasonId: mandate.season_id ?? null,
     seasonNumber: mandate.season_number,
     focus: finalFocus,
-    goals: goalsAfterRequest,
+    goals: signedGoals,
     team,
     signedVia,
   });
+  await alignSignedBonusGoals({ supabase, teamId, mandateId, seasonNumber: mandate.season_number });
 
   const payload = await buildBoardRoomPayload({ supabase, teamId });
   return { ...payload, request_outcome: requestOutcome, vision_slot_outcome: visionSlotOutcome };

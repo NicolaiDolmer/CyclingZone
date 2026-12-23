@@ -397,6 +397,25 @@ export function buildWelcomeEmail({ teamName, unsubscribeUrl, language }) {
   };
 }
 
+// The next season's start date as it reads inside a sentence (#8681):
+// "Monday, January 4" / "mandag 4. januar". seasons.start_date is a calendar
+// date with no clock, so it is read and formatted in UTC, the same way the
+// dashboard's pause row reads next_season_start (frontend/src/lib/
+// firstRaceCardModel.js). The date is a parameter formatted by Intl, never
+// written into the copy (docs/TONE_OF_VOICE.md). Missing or unreadable: null,
+// and the caller renders the variant without a date.
+function formatSeasonStartDate(value, lang) {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  return new Intl.DateTimeFormat(lang === "da" ? "da" : "en", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date(ms));
+}
+
 /**
  * D1 nudge email, sent 20-30h after signup for accounts that have not come back.
  *
@@ -411,9 +430,17 @@ export function buildWelcomeEmail({ teamName, unsubscribeUrl, language }) {
  * — the #3310/#3912 per-race/per-stage deep link this template used to build
  * from an optional latestRaceId/latestStageNumber is dropped along with it
  * (emailDay1Sweep.js no longer looks those columns up either).
- * @param {{teamName: string, hasResults: boolean, unsubscribeUrl: string, language?: string}} args
+ *
+ * #8681: a third truthful variant for a season pause, where no race is on the
+ * team's calendar. The no-results copy above says "your first race is on the
+ * calendar", which is an invented claim for a team created between two
+ * seasons. The caller decides seasonPause (emailDay1Sweep.js, the same rule
+ * the dashboard's first-race card uses) and passes the next season's start
+ * date when one is known. Copy owner-approved 4/12 (issue #8681), verbatim.
+ * hasResults wins over seasonPause: a team with results gets the results mail.
+ * @param {{teamName: string, hasResults: boolean, seasonPause?: boolean, nextSeasonStart?: string|null, unsubscribeUrl: string, language?: string}} args
  */
-export function buildDay1Email({ teamName, hasResults, unsubscribeUrl, language }) {
+export function buildDay1Email({ teamName, hasResults, seasonPause = false, nextSeasonStart = null, unsubscribeUrl, language }) {
   const lang = normalizeLanguage(language);
   const copy = copyFor(lang);
   const name = escapeHtml(teamName) || copy.fallbackTeamNameCap;
@@ -439,6 +466,40 @@ export function buildDay1Email({ teamName, hasResults, unsubscribeUrl, language 
     `.trim();
 
     const bodyText = [copy.greeting, linePlain, `${copy.dashboardButton}: ${dashboardUrl}`].join("\n\n");
+
+    return {
+      subject,
+      html: wrapHtml({ eyebrow, bodyHtml, unsubscribeUrl, language: lang }),
+      text: wrapText({ bodyText, unsubscribeUrl, language: lang }),
+    };
+  }
+
+  if (seasonPause) {
+    const date = formatSeasonStartDate(nextSeasonStart, lang);
+    // Unknown date (no upcoming season row, or no start date on it): the
+    // second sentence loses its date clause. The subject is the same either
+    // way (owner, 17/12 on #9482).
+    const subject = lang === "da" ? "Din første dag: gør holdet klar" : "Day 1: get your team ready";
+    const pauseLine = (teamLabel) => {
+      if (lang === "da") {
+        const firstRace = date
+          ? `Næste sæson starter ${date}, og dit første løb dukker op på dit dashboard, så snart det er sat i kalenderen.`
+          : "Dit første løb dukker op på dit dashboard, så snart det er sat i kalenderen.";
+        return `${teamLabel} er klar. ${firstRace} Indtil da træner dine ryttere hver dag, og det tæller med i den nye sæson. I dag: tjek de auktioner, der lukker i aften, og byg den trup, du vil starte med.`;
+      }
+      const firstRace = date
+        ? `The next season starts on ${date}, and your first race shows up on your dashboard as soon as it is on the calendar.`
+        : "Your first race shows up on your dashboard as soon as it is on the calendar.";
+      return `${teamLabel} is ready. ${firstRace} Until then your riders train every day, and it counts toward the new season. Today: check the auctions closing tonight and build the squad you want to start with.`;
+    };
+
+    const bodyHtml = `
+      <p style="margin:0 0 16px;">${copy.greeting}</p>
+      <p style="margin:0 0 16px;">${pauseLine(name)}</p>
+      <p style="margin:0 0 8px;">${primaryButtonHtml(dashboardUrl, copy.dashboardButton)}</p>
+    `.trim();
+
+    const bodyText = [copy.greeting, pauseLine(plainName), `${copy.dashboardButton}: ${dashboardUrl}`].join("\n\n");
 
     return {
       subject,
