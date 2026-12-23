@@ -1022,10 +1022,11 @@
   },
   "selection": {
     "title": "Sélection de l'équipe",
-    "subtitle": "Choisis jusqu'à {max} coureurs pour cette course. Tu peux enregistrer une équipe partielle, et ton assistant complète le reste au lancement de la course. Sans pénalité.",
+    "subtitle": "Choisis jusqu'à {max} coureurs pour cette course. Tu peux enregistrer une équipe partielle, et ton assistant complète jusqu'à {min} coureurs au lancement de la course. Sans pénalité.",
     "count": "{count}/{max} sélectionnés",
     "partialHint": "{open, plural, one {# place libre. Ton assistant la remplit au lancement de la course.} other {# places libres. Ton assistant les remplit au lancement de la course.}}",
-    "partialHintShort": "{open, plural, one {# place libre} other {# places libres}}, {free, plural, one {# coureur disponible} other {# coureurs disponibles}} pour cette course. Ton assistant remplit ce qu'il peut.",
+    "partialHintToMin": "{open, plural, one {# place libre} other {# places libres}}. Ton assistant complète jusqu'à {min} coureurs au lancement de la course.",
+    "partialHintStarts": "{open, plural, one {# place libre} other {# places libres}}. Ton équipe part avec {starters} coureurs si tu ne {open, plural, one {la} other {les}} remplis pas toi-même.",
     "assistantFillsEmpty": "Aucun coureur sélectionné. Ton assistant compose l'effectif au lancement de la course.",
     "clearedOutcome": "{count, plural, one {Ton équipe ne prendra pas le départ de la course, et ton assistant ne la remplira pas.} other {Ton équipe ne prendra pas le départ de # courses, et ton assistant ne les remplira pas.}}",
     "clearHint": "Effacer la sélection : ton équipe ne prendra pas le départ de la course, et ton assistant ne la remplira pas.",
@@ -1635,6 +1636,46 @@
     "divisions": {
       "title": "Autour des divisions"
     },
+    "v2": {
+      "openPlanning": "Ouvrir la planification",
+      "pickRiders": "Choisir les coureurs",
+      "kmToGo": "Encore {km} km",
+      "startsAt": "{day} à {time}",
+      "notRiding": "Ton équipe ne participe pas",
+      "noNextRace": "Aucune course à venir pour ton équipe",
+      "nextError": "Impossible de charger ta prochaine course.",
+      "mark": {
+        "breakaway": "Échappée",
+        "front": "Groupe de tête"
+      },
+      "gap": {
+        "breakaway": "L'échappée a {gap} d'avance sur le peloton",
+        "breakawayKm": "L'échappée a {gap} ({km} km) d'avance sur le peloton",
+        "front": "Le groupe de tête a {gap} d'avance sur le peloton",
+        "frontKm": "Le groupe de tête a {gap} ({km} km) d'avance sur le peloton"
+      },
+      "riders": {
+        "title": "Tes coureurs",
+        "peloton": "Dans le peloton",
+        "latest": "Dernier événement",
+        "ahead": "Devant le peloton : {names}",
+        "behind": "Derrière le peloton : {names}",
+        "out": "Hors course : {names}",
+        "allInPeloton": "Tous dans le peloton",
+        "none": "Aucun de tes coureurs"
+      },
+      "rest": {
+        "title": "Le reste de ta journée"
+      },
+      "follow": {
+        "title": "Tu suis aussi",
+        "choose": "Choisir les divisions",
+        "empty": "Choisis les divisions que tu veux suivre.",
+        "noneToday": "Aucune course aujourd'hui dans les divisions que tu suis.",
+        "senior": "Senior",
+        "notSaved": "Ton choix n'a pas été enregistré."
+      }
+    },
     "error": {
       "title": "Impossible de charger les courses du jour",
       "body": "Rien n'a été perdu. Tes compositions et résultats sont en sécurité.",
@@ -1794,8 +1835,8 @@
         "stage_start_ttt": "Les équipes s'élancent une par une sur {distance} km contre la montre.",
         "breakaway_formed": "{riders} {count, plural, one {s'échappe} other {s'échappent}} à l'avant.",
         "kom_passage": "{name} (cat. {category}) : {rider} passe en tête au sommet.",
-        "intermediate_sprint": "{name} : {rider} remporte le sprint intermédiaire.",
-        "intermediate_sprint_hunted": "{name} : {rider} remporte le sprint intermédiaire. {count, plural, one {{hunters} a chassé} other {{hunters} ont chassé}} les points.",
+        "intermediate_sprint": "{rider} remporte le sprint intermédiaire.",
+        "intermediate_sprint_hunted": "{rider} remporte le sprint intermédiaire. {count, plural, one {{hunters} a chassé} other {{hunters} ont chassé}} les points.",
         "kom_passage_hunted": "{name} (cat. {category}) : {rider} passe en tête au sommet. {count, plural, one {{hunters} a chassé} other {{hunters} ont chassé}} les points.",
         "breakaway_caught": "{riders} {count, plural, one {est repris} other {sont repris}} par le groupe de poursuite.",
         "breakaway_caught_by_teams": "{riders} {count, plural, one {est repris} other {sont repris}}. {teamCount, plural, =1 {{teamLast} a mené la chasse} other {{teamsHead} et {teamLast} ont mené la chasse}}.",
@@ -2431,9 +2472,6 @@
   "selectionReminder": {
     "title": "Sélection de l'effectif manquante",
     "titleUrgent": "Ton équipe ne prendra pas le départ",
-    "body": "{count, plural, one {# course démarre} other {# courses démarrent}} sans effectif complet.",
-    "bodyUrgent": "{count, plural, one {# course est} other {# courses sont}} sous le minimum pour prendre le départ.",
-    "picked": "{picked}/{target} choisis",
     "deadlinePassed": "date limite dépassée",
     "in": {
       "minutes": "dans {count} min",

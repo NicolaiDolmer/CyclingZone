@@ -525,8 +525,14 @@ const ROLE_FROM_ENTRY: Record<string, RoleKey> = {
 export type TrainNowLocks = Record<string, { riderIds?: string[] } | undefined>;
 
 export type BulkKind = "auto" | "clear" | "withdraw";
-export type BulkScope = "next" | "checked" | "shown" | "season";
-export const BULK_SCOPES: BulkScope[] = ["next", "checked", "shown", "season"];
+export type BulkScope = "next" | "missing" | "checked" | "shown" | "season";
+export const BULK_SCOPES: BulkScope[] = ["next", "missing", "checked", "shown", "season"];
+
+/** Handlinger-menuens omfang: spillerens valg, ellers det foerste loeb der mangler ryttere, ellers naeste loeb. */
+export function effectiveBulkScope(choice: BulkScope | null, hasMissing: boolean): BulkScope {
+  if (choice && (choice !== "missing" || hasMissing)) return choice;
+  return hasMissing ? "missing" : "next";
+}
 export const BULK_KINDS: BulkKind[] = ["auto", "clear", "withdraw"];
 
 /** Kladden: hvad hver handling goer ved hvert loeb (sidste handling paa et loeb vinder). */
@@ -605,14 +611,20 @@ const byCalendar = (a: SeasonRace, b: SeasonRace) => a.gameDayStart - b.gameDayS
 /** De loeb et omfang daekker, i kalenderens raekkefoelge. Kun kommende loeb kan aendres. */
 export function scopeRaces(
   scope: BulkScope,
-  ctx: { allRaces: SeasonRace[]; listRaces: SeasonRace[]; checked: Set<string>; withdrawn: Set<string> },
+  ctx: { allRaces: SeasonRace[]; listRaces: SeasonRace[]; checked: Set<string>; withdrawn: Set<string>; counts?: Map<string, number> },
 ): SeasonRace[] {
   const open = ctx.allRaces.filter((r) => !isRacePast(r));
   if (scope === "season") return [...open].sort(byCalendar);
   if (scope === "shown") return ctx.listRaces.filter((r) => !isRacePast(r));
   if (scope === "checked") return open.filter((r) => ctx.checked.has(r.id)).sort(byCalendar);
   // "Naeste loeb": det foerste kommende loeb, holdet stadig kan aendre i.
-  const next = [...open].sort(byCalendar).find((r) => !r.lineupLocked && !ctx.withdrawn.has(r.id));
+  const editable = [...open].sort(byCalendar).filter((r) => !r.lineupLocked && !ctx.withdrawn.has(r.id));
+  const next = editable[0];
+  if (scope === "missing") {
+    // Det foerste loeb, der mangler ryttere. Er det selve "naeste loeb", er omfanget tomt: det staar der allerede.
+    const missing = ctx.counts ? editable.find((r) => raceReadiness(r, ctx.counts?.get(r.id) ?? 0, ctx.withdrawn).missing > 0) : undefined;
+    return missing && missing !== next ? [missing] : [];
+  }
   return next ? [next] : [];
 }
 

@@ -22,6 +22,21 @@ Dette repo har **tre lag** af Claude Code settings/hooks (per [#385](https://git
 
 ## Project-level hooks (`.claude/settings.json`)
 
+### Beskeder går til Claude, aldrig til ejeren (#8331, ejer 23/12)
+
+Skriv aldrig `systemMessage` i et hook-script. Brug `tell_agent <event>` fra `scripts/hooks/lib/tell-agent.sh`. Afprøvet 23/12 i rigtige sessioner ved `Stop`:
+
+| Output | Claude fortsætter | Ejeren ser |
+|---|---|---|
+| `hookSpecificOutput.additionalContext` | ja | intet |
+| `decision: block` + `reason` | ja | "Stop hook feedback" og "stop hook problem" |
+| `systemMessage` | nej | hele teksten |
+| exit-kode forskellig fra 0 | nej | "stop hook problem" |
+
+Er `stop_hook_active` sat, siger scriptet intet og husker ikke punktet som vist. Det kommer så efter næste tur. Teksten beder Claude selv håndtere punktet og kun spørge ejeren med AskUserQuestion, når noget er ejerens beslutning. Codex beholder `decision: block` ved `Stop`, for dets dokumentation nævner ikke `additionalContext` dér.
+
+**Test:** `node --test scripts/stop-hook-noise.test.mjs` fejler, hvis et hook-script igen sender `systemMessage`.
+
 ### Kun ved start, ikke når samtalen forkortes (#8331)
 
 `SessionStart` fyrer også, når en samtale forkortes (`source: compact`). Hooks med startbeskeder, GitHub-opslag eller oprydning sourcer `scripts/hooks/lib/hook-source.sh` og stopper der. `set-active-sessions.sh` gør det **ikke**: advarslen om andre sessioner skal overleve en forkortelse. Filteret ligger i scriptet og ikke i `matcher`, så det følger repoet til alle maskiner og også gælder de user-level hooks, der kalder scripts herfra. Ny startbesked: brug filteret.
@@ -65,15 +80,19 @@ cat .codex.local/SESSION_CONTEXT.md
 1. **NOW.md budget-warning** hvis >~1.200 tok (primær gate, jf. #1275) eller >30 linjer — reminder om at trimme gamle close-out-blokke direkte. Auto-archive til `docs/archive/NOW-*.md` er FJERNET per #750 (ejer-beslutning: historik bevares i git-log + issue-tråde; mappen er #684-deny-beskyttet). Hooken muterer aldrig NOW.md.
 2. **CLAUDE.md / MEMORY.md budget**-warning hvis over linje-target.
 3. **Close-out-detektion** hvis `origin/main` har commits nyere end `docs/NOW.md` indenfor 30 min.
-4. **Refs #N reminder** (issue [#75](https://github.com/NicolaiDolmer/CyclingZone/issues/75)) — hvis seneste main-commit har `Refs #N` men det refererede issue ikke har en kommentar med commit-SHA, mind brugeren om manuel close-out.
+4. **Refs #N reminder** (issue [#75](https://github.com/NicolaiDolmer/CyclingZone/issues/75)) — hvis seneste main-commit har `Refs #N` men det refererede issue ikke har en kommentar med commit-SHA, mindes Claude om close-out.
 
 **Hvorfor:** Token-disciplin + sikrer at session-historik bevares som issue-comments (cross-tool tilgængelig).
 
-**Verifikation:** `bash scripts/hooks/__tests__/test-stop-hook.sh` (selv-cleaner; bevarer NOW.md uændret efter test).
+**Main blev opdateret (#8331, ejer 23/12):** linjerne om close-out og manglende SHA-kommentar ser på den seneste ændring, som merge-køen ikke selv har lavet (`chore(patch-notes): nummerer ...` springes over). Mens merge-sessionen kører, får kun den linjerne. Kører den ikke, eller er sessionen ukendt, får Claude dem i alle sessioner. En merge-session, der venter (`idle`), tæller som i gang i 30 minutter efter sin seneste tur.
+
+**PR'er på hold (#8331):** merge-vagtens linje om en PR med etiketten `hold` vises kun i merge-sessionen (navnet begynder med "Merge"), mens den kører. Kører den ikke, eller er sessionen ukendt, vises linjen for alle. Alle andre årsager vises altid. Toget melder dog kun "label hold" for en PR på hold, også når den har røde tjek, så dem ser kun merge-sessionen.
+
+**Verifikation:** `bash scripts/hooks/__tests__/test-stop-hook.sh` (selv-cleaner; bevarer NOW.md uændret efter test) og `node --test scripts/check-now-md.test.mjs scripts/stop-hook-noise.test.mjs`.
 
 ### `PreToolUse` → `bash scripts/hooks/lint-gh-issue.sh` (matcher: `Bash`) — [#73](https://github.com/NicolaiDolmer/CyclingZone/issues/73)
 
-**Hvad:** Scanner `gh issue ...` Bash-kommandoer for token-spildende mønstre. **Warning-only** (exit 0 + `systemMessage`).
+**Hvad:** Scanner `gh issue ...` Bash-kommandoer for token-spildende mønstre. **Warning-only** (exit 0; tippet går kun til Claude).
 
 Flagger:
 - `gh issue view N` uden `--json` → foreslår `--json title,body,labels,state`
@@ -100,7 +119,7 @@ Flagger:
 
 ### `SessionStart` → `bash scripts/hooks/ensure-scheduled-tasks.sh`
 
-**Hvad:** Sikrer at scheduled-tasks defineret i `scripts/scheduled-tasks/*.json` er registreret på den aktuelle PC. Hvis en SKILL.md mangler under `~/.claude/scheduled-tasks/<taskId>/`, emit'er hook'en en `systemMessage` med præcise MCP-parametre — Claude registrerer dem så via `mcp__scheduled-tasks__create_scheduled_task` i sessionen.
+**Hvad:** Sikrer at scheduled-tasks defineret i `scripts/scheduled-tasks/*.json` er registreret på den aktuelle PC. Hvis en SKILL.md mangler under `~/.claude/scheduled-tasks/<taskId>/`, giver hook'en Claude en besked med præcise MCP-parametre — Claude registrerer dem så via `mcp__scheduled-tasks__create_scheduled_task` i sessionen.
 
 **Hvorfor:** scheduled-tasks MCP er user-scoped (per-PC); MCP-serveren har egen state der ikke kan synces via filsystemet alene. Derfor det indirekte mønster: canonical config i repo + hook der nudge'r Claude til at registrere via MCP-tool-call. Idempotent — stille når alt er på plads.
 
@@ -191,7 +210,9 @@ Installeret via `pwsh -File scripts/install-user-hooks.ps1`. Idempotent — beva
 
 **Betinget siden [#3654](https://github.com/NicolaiDolmer/CyclingZone/issues/3654).** Advarslen er **tavs** medmindre der reelt er en cross-PC-situation: en anden PC end denne skal have synket ind i `~/OneDrive/CyclingZone-context/claude-transcripts-<PC>/` eller `codex-sessions-<PC>/` indenfor de sidste 14 dage. Det er samme sibling-PC-discovery som `scripts/time-tracker/report.mjs` bruger. Gaten spejler `AGENTS.md` §LOKAL: rutinen er ikke længere en per-session-gate, kun ad hoc ved mistanke om drift.
 
-**Én gang pr. session (ejer 5/11).** Samme slags fund blokerer kun én gang pr. `session_id`. Stop fyrer efter hver tur, og en gentaget blokering vækkede en færdig session og brugte tokens. Kun en ny slags fund vises igen.
+**Én gang pr. session (ejer 5/11).** Claude får samme slags fund kun én gang pr. `session_id`. Stop fyrer efter hver tur, og en gentaget besked vækkede en færdig session og brugte tokens. Kun en ny slags fund vises igen.
+
+**Under forhåndstjekket (#8331):** "ikke pushet" vises ikke, mens `preflight-pr` kører eller venter i kø for samme mappe. Linjen kommer bagefter, hvis grenen stadig ikke er pushet.
 
 Transcript-syncen kører **altid**, uafhængigt af gaten. Den er selve målingen gaten hviler på.
 
