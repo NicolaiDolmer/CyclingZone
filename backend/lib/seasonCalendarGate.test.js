@@ -12,7 +12,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import {
   evaluateSeasonCalendarWriteGate,
@@ -197,6 +197,41 @@ test("FK-katalogen dækker HVER FK→races i database/schema-snapshot.json (#540
     `FK→races uden plads i RACE_DEPENDENCY_TABLES: ${missing.join(", ")}. ` +
     "Placér hver i 'calendar' (er kalenderen), 'gameplay' (stopper en erstatning) eller 'ui' (nulles).",
   );
+});
+
+/**
+ * Hver kolonne i database/*.sql, der peger på races(id), læst direkte af migrationerne.
+ * `references` er alle henvisninger, så en form parseren ikke kender, kan ses på tallet.
+ */
+function raceReferencesInMigrations() {
+  const dir = new URL("../../database/", import.meta.url);
+  const found = new Set();
+  let references = 0, parsed = 0;
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql"))) {
+    const sql = readFileSync(new URL(file, dir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/--.*$/gm, "");
+    for (const statement of sql.split(";")) {
+      references += [...statement.matchAll(/\breferences\s+(?:public\.)?"?races"?\s*\(/gi)].length;
+      const table = [...statement.matchAll(/\b(?:create\s+table|alter\s+table)\s+(?:if\s+(?:not\s+)?exists\s+)?(?:only\s+)?(?:public\.)?"?(\w+)"?/gi)].at(-1)?.[1];
+      for (const m of statement.matchAll(/(?:foreign\s+key\s*\(\s*"?(\w+)"?\s*\)|\b(\w+)\s+uuid\b[^,;]*?)\s*\breferences\s+(?:public\.)?"?races"?\s*\(/gi)) {
+        parsed += 1;
+        found.add(`${table}.${m[1] ?? m[2]}`);
+      }
+    }
+  }
+  return { found, references, parsed };
+}
+
+test("#9164: FK-katalogen dækker HVER tabel, en migration har knyttet til races, uden at vente på et nyt snapshot", () => {
+  // Tre tabeller med ON DELETE CASCADE stod uden for porten, fordi snapshottet var ældre end dem.
+  // En ny tabel kommer altid med en migration, så migrationerne er kilden, der ikke kan være bagud.
+  const { found, references, parsed } = raceReferencesInMigrations();
+  assert.equal(parsed, references, "en henvisning til races(id) er skrevet i en form, prøven ikke læser");
+  const known = new Set(RACE_DEPENDENCY_TABLES.map(dependencyKey));
+  assert.deepEqual(
+    [...found].filter((key) => !known.has(key)).sort(), [],
+    "Placér hver i RACE_DEPENDENCY_TABLES: 'calendar' (er kalenderen), 'gameplay' (stopper en erstatning) eller 'ui' (nulles).",
+  );
+  assert.ok(found.size >= 20, `kun ${found.size} fundet: prøven læser ikke længere migrationerne`);
 });
 
 test("FK-katalogen er intern konsistent: unikke nøgler, kendte grupper, mindst én pr. gruppe", () => {

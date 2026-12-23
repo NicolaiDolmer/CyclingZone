@@ -33,7 +33,7 @@ import {
 
 type Translate = { (key: string): string; (key: string, opts: Record<string, unknown>): string };
 
-const EDITION_COLUMNS = "id, name, race_type, season_id, league_division_id, status, stages, stages_completed, season:season_id(number, status), division:league_division_id(tier, pool_index, label)";
+const EDITION_COLUMNS = "id, name, race_type, season_id, league_division_id, status, stages, stages_completed, season:season_id(number, status), division:league_division_id(tier, pool_index, label, retired_at)";
 
 interface EditionData {
   raceId: string;
