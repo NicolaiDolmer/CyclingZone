@@ -98,12 +98,6 @@ export const EXPIRED_ON_AUCTION_RESPONSE = {
 };
 
 /**
- * Do wages the team could not cover count towards the board's transfer freeze (two seasons in a
- * row, #9543), now that the emergency loan is gone? The owner decides; false = they never freeze.
- */
-export const UNCOVERED_WAGES_FREEZE = true;
-
-/**
  * What open auctions change in the payroll of the season that starts (owner 22/12):
  * `notForSale`: riders on auction are not sold by force. `unpaid`: his contract ran out, so he has
  * no wages for the new season; without the auction he would have been released already.

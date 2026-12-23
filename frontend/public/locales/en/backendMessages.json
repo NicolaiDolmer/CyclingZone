@@ -132,8 +132,7 @@
     },
     "emergencyLoanEscalation": {
       "title": "The board freezes transfers",
-      "message": "Your team has needed an emergency loan {streak} seasons in a row. The board freezes transfers until your finances stabilize.",
-      "messageNoLoan": "Your team could not cover its wages {streak} seasons in a row. The board freezes transfers until the next season change."
+      "message": "Your team has needed an emergency loan {streak} seasons in a row. The board freezes transfers until your finances stabilize."
     },
     "debtCeilingFreeze": {
       "title": "Transfers frozen: debt over the cap",

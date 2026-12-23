@@ -7193,25 +7193,27 @@ test("#2919 · gældsgrenen må ikke ophæve nødlåns-grenens frysning i samme 
   assert.equal(ctx.notifications[0].metadata.titleCode, "notif.emergencyLoanEscalation.title");
 });
 
-for (const [name, deps, frozen] of [
-  ["udækket løn to sæsoner i træk fryser, med en tekst uden nødlån", {}, true],
-  ["slået fra: udækket løn fryser aldrig", { uncoveredWagesFreeze: false }, false],
+// Hold, der allerede er spærret, følger gældsloftet præcis som i dag.
+for (const [name, already, debt, frozen] of [
+  ["udækket løn to sæsoner i træk spærrer aldrig", false, 0, false],
+  ["spærret over gældsloftet: spærringen bliver", true, 700_000, true],
+  ["spærret, men nu under gældsloftet: spærringen ophæves som i dag", true, 0, false],
 ]) {
   test(`#8875 · uden nødlån: ${name}`, async () => {
     const ctx = createDebtClusterSupabase({ teamId: "team-8875", balance: 0 });
     const team = { id: "team-8875", name: "Short FC", division: 3, balance: 0, emergency_loan_streak: 1, debt_breach_streak: 0,
-      transfer_frozen: false, riders: [{ id: "rider-1", salary: 50_000 }] };
+      transfer_frozen: already, riders: [{ id: "rider-1", salary: 50_000 }] };
     await processTeamSeasonPayroll(team, "season-8875", {
-      supabase: ctx.supabase, noEmergencyLoan: true, ...deps,
+      supabase: ctx.supabase, noEmergencyLoan: true,
       processLoanInterest: async () => ({ charged: [] }),
       createEmergencyLoan: async () => { throw new Error("intet nødlån"); },
       deriveEmergencyLoanStreak: async () => 2,
-      getTotalDebt: async () => 0,
+      getTotalDebt: async () => debt,
     });
     assert.equal(ctx.teamUpdates.findLast((u) => "transfer_frozen" in u.payload).payload.transfer_frozen, frozen);
-    assert.equal(ctx.teamUpdates.findLast((u) => "emergency_loan_streak" in u.payload).payload.emergency_loan_streak, frozen ? 2 : 0);
+    assert.equal(ctx.teamUpdates.findLast((u) => "emergency_loan_streak" in u.payload).payload.emergency_loan_streak, 0);
     const codes = ctx.notifications.map((n) => n.metadata.messageCode).filter((code) => code.startsWith("notif.emergencyLoanEscalation"));
-    assert.deepEqual(codes, frozen ? ["notif.emergencyLoanEscalation.messageNoLoan"] : []);
+    assert.deepEqual(codes, []);
   });
 }
 

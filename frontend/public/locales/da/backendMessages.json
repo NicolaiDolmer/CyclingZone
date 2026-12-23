@@ -132,8 +132,7 @@
     },
     "emergencyLoanEscalation": {
       "title": "Bestyrelsen fryser transfers",
-      "message": "Dit hold har haft brug for et nødlån {streak} sæsoner i træk. Bestyrelsen fryser transfers indtil din økonomi stabiliseres.",
-      "messageNoLoan": "Dit hold kunne ikke dække lønnen {streak} sæsoner i træk. Bestyrelsen fryser transfers indtil næste sæsonskifte."
+      "message": "Dit hold har haft brug for et nødlån {streak} sæsoner i træk. Bestyrelsen fryser transfers indtil din økonomi stabiliseres."
     },
     "debtCeilingFreeze": {
       "title": "Transfers frosset: gæld over loftet",
