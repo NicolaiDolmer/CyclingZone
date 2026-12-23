@@ -44,14 +44,15 @@ CREATE INDEX IF NOT EXISTS youth_seat_requests_replaced ON public.youth_seat_req
 COMMENT ON TABLE public.youth_seat_requests IS
   'Managers joining the youth races (#8931): one open request per team and squad, and what became of it. Written by the server only.';
 
+-- data-api-access: {"table":"public.youth_seat_requests","roles":{"anon":[],"authenticated":["SELECT"],"service_role":["SELECT","INSERT","UPDATE"]},"reason":"Youth race sign-ups (#8931); RLS shows a manager only their own, and only the backend writes"}
 ALTER TABLE public.youth_seat_requests ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS youth_seat_requests_own_select ON public.youth_seat_requests;
 CREATE POLICY youth_seat_requests_own_select ON public.youth_seat_requests
   FOR SELECT TO authenticated
   USING (team_id IN (SELECT teams.id FROM public.teams WHERE teams.user_id = (SELECT auth.uid())));
-REVOKE ALL ON public.youth_seat_requests FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.youth_seat_requests TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.youth_seat_requests TO service_role;
+REVOKE ALL ON TABLE public.youth_seat_requests FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.youth_seat_requests TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.youth_seat_requests TO service_role;
 
 -- Truppens ungdomsløb, der er i gang, og hvornår sidste etape køres ('infinity', hvis planen mangler).
 -- Et løb er begyndt, når etape 1's starttid er nået (samme lås som udtagelsen, raceStartLock.js).
