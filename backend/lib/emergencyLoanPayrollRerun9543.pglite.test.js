@@ -363,8 +363,11 @@ async function auctionWorld(t, { on = true, ...options } = {}) {
   const { db, client } = world;
   await addSeasonStartWorld(db, ON_AUCTION);
   await db.exec(`
-    CREATE TABLE auctions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid, status text, calculated_end timestamptz);
-    INSERT INTO auctions (rider_id, status) VALUES ('${ON_AUCTION}', 'active');
+    CREATE TABLE auctions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid, seller_team_id uuid, status text, created_at timestamptz, calculated_end timestamptz);
+    CREATE TABLE season_auction_pauses_8875 (from_season_id uuid PRIMARY KEY, started_at timestamptz);
+    INSERT INTO season_auction_pauses_8875 SELECT id, '2099-12-26T16:00:00Z' FROM seasons WHERE number = 5;
+    INSERT INTO auctions (rider_id, seller_team_id, status, created_at, calculated_end)
+      VALUES ('${ON_AUCTION}', '${TEAM}', 'active', '2099-12-25T12:00:00Z', '2099-12-27T12:00:00Z');
     ALTER TABLE riders ADD COLUMN IF NOT EXISTS pending_academy_signing boolean DEFAULT false;
     ${on ? "INSERT INTO app_config VALUES ('auctions_cross_season_8875', '\"on\"');" : ""}`);
   await db.exec("CREATE ROLE anon");

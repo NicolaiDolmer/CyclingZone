@@ -142,11 +142,31 @@ export async function leadHeldThroughSeasonChange(supabase: Db, auctionId: strin
 const RELEASE_SWEEP_MS = 10 * 60_000;
 let lastReleaseSweep = Number.NEGATIVE_INFINITY;
 
+/** Riders who were on auction when `fromSeason` ended, each with the teams that had put him up. */
+async function sellersOverTheChange(supabase: Db, fromSeason: number): Promise<Map<string, Set<string>>> {
+  const sellers = new Map<string, Set<string>>();
+  const { data: from, error } = await supabase.from("seasons").select("id").eq("number", fromSeason).maybeSingle();
+  if (error) throw new Error(`auctionSeasonChange8875: season lookup failed: ${error.message}`);
+  if (!from) return sellers;
+  const { data: pause, error: pauseError } = await supabase.from("season_auction_pauses_8875")
+    .select("started_at").eq("from_season_id", from.id).maybeSingle();
+  if (pauseError) throw new Error(`auctionSeasonChange8875: pause lookup failed: ${pauseError.message}`);
+  if (!pause) return sellers;
+  const rows: Array<{ rider_id: string; seller_team_id: string }> = await readAll(() => supabase.from("auctions")
+    .select("id, rider_id, seller_team_id").not("seller_team_id", "is", null)
+    .lt("created_at", pause.started_at).gte("calculated_end", pause.started_at));
+  for (const row of rows) sellers.set(row.rider_id, (sellers.get(row.rider_id) ?? new Set()).add(row.seller_team_id));
+  return sellers;
+}
+
 /**
  * A rider whose contract ran out at the change, and who was not sold, is free once his auction has
- * closed. The change's own release does it, one more time: it may run any number of times, and it
- * still leaves riders on open auctions alone. After every tick that closed something, and every ten
- * minutes in case a server died in between.
+ * closed. The change's own release does it, one more time, but only for riders who were on auction
+ * over the change and are still with the manager who put them up. Everyone else with an old contract
+ * keeps his team until the next change, as today: a computer team's rider who moved up to the senior
+ * squad, and a rider delivered to his buyer. It may run any number of times, and it still leaves
+ * riders on open auctions alone. After every tick that closed something, and every ten minutes in
+ * case a server died in between.
  */
 export async function releaseExpiredAfterAuctions(
   supabase: Db, { closed, now = new Date(), release }: { closed: boolean; now?: Date; release?: (args: any) => Promise<any> },
@@ -157,8 +177,13 @@ export async function releaseExpiredAfterAuctions(
   const { data: season, error } = await supabase.from("seasons").select("number").eq("status", "active").maybeSingle();
   if (error) throw new Error(`auctionSeasonChange8875: active season lookup failed: ${error.message}`);
   if (!Number.isInteger(season?.number)) return null;
-  const run = release ?? (await import("./contractExpiryRelease.js")).releaseExpiredContractRiders;
-  const stats = await run({ supabase, seasonNumber: season.number - 1, now });
+  const sellers = await sellersOverTheChange(supabase, season.number - 1);
+  const engine = await import("./contractExpiryRelease.js");
+  const stats = await (release ?? engine.releaseExpiredContractRiders)({
+    supabase, seasonNumber: season.number - 1, now,
+    fetchExpiredContractRiders: async (args: { supabase: Db; seasonNumber: number }) => sellers.size === 0 ? []
+      : (await engine.defaultFetchExpiredContractRiders(args)).filter((rider) => !rider.team?.is_ai && sellers.get(rider.id)?.has(rider.team_id)),
+  });
   lastReleaseSweep = now.getTime();
   return stats;
 }

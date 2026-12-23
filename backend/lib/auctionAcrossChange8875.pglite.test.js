@@ -33,7 +33,7 @@ const NO_ROLES = SCHEMA.replace(/CREATE ROLE \w+;/g, "");
 const KEYS = { seasons: "number", season_end_claims: "season_id", training_plans: "team_id,rider_id,season_id", rider_condition: "rider_id",
   rider_derived_abilities: "rider_id", season_standings: "season_id,team_id", training_date_work: "team_id,tick_date",
   season_form_reset_runs: "season_id", academy_season_intake_runs: "season_id,team_id", global_rank_season_start_snapshot: "season_id,team_id",
-  board_profiles: "team_id,plan_type", training_rider_ticks: "rider_id,tick_date,game_day" };
+  board_profiles: "team_id,plan_type", academy_graduation: "rider_id,season_id", training_rider_ticks: "rider_id,tick_date,game_day" };
 const MIGRATIONS = [
   "2026-11-24-7323-season-squad-promotion.sql", "2026-12-08-9302-season-parking.sql",
   "2026-12-08-9302-season-cutover.sql", "2026-12-08-9302-season-resume.sql", "2026-12-08-9302-season-transition-delivery.sql", "2026-12-08-9302-season-transition-indexes.sql",
@@ -62,7 +62,7 @@ async function world(t, { on = true, noFall = false, aging = null } = {}) {
   await db.exec(`SET check_function_bodies = off; ${await readFile(new URL("./__fixtures__/auctionNoFall9390Prod.sql", import.meta.url), "utf8")}; RESET check_function_bodies;`);
   await db.exec(PROD_TRIGGERS);
   await db.exec(Object.entries(KEYS).map(([table, key]) => `CREATE UNIQUE INDEX ON ${table}(${key});`).join(""));
-  await db.exec("ALTER TABLE training_train_now_locks ADD COLUMN IF NOT EXISTS instant_at timestamptz; CREATE TABLE IF NOT EXISTS sale_escrows(id uuid PRIMARY KEY, status text, deal_type text, deal_id uuid)"); // newer than the types
+  await db.exec("ALTER TABLE training_train_now_locks ADD COLUMN IF NOT EXISTS instant_at timestamptz; ALTER TABLE riders ADD COLUMN IF NOT EXISTS promotion_pending_to text, ADD COLUMN IF NOT EXISTS promotion_pending_since timestamptz; CREATE TABLE IF NOT EXISTS sale_escrows(id uuid PRIMARY KEY, status text, deal_type text, deal_id uuid)"); // newer than the types
   // The ranking has its own tests (#9302); here its two steps only have to exist.
   await db.exec("CREATE FUNCTION apply_global_rank_season_rollover(uuid) RETURNS text LANGUAGE sql AS $$ SELECT 'applied' $$");
   if (aging) await db.exec(`CREATE SCHEMA IF NOT EXISTS auth; CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT 'service_role'::text $$;
@@ -71,7 +71,7 @@ async function world(t, { on = true, noFall = false, aging = null } = {}) {
     const sql = (await file(name)).replaceAll("INDEX CONCURRENTLY", "INDEX"); // several statements at once run in a transaction
     await assert.doesNotReject(async () => db.exec(sql), name);
   }
-  await db.exec(`INSERT INTO app_config(key,value) VALUES ('market_commitment_6181','"on"'), ('season_transition_planned_at','"${CHANGE}"')
+  await db.exec(`INSERT INTO app_config(key,value) VALUES ('market_commitment_6181','"on"'), ('academy_enabled','true'), ('season_transition_planned_at','"${CHANGE}"')
       ${on ? `, ('auctions_cross_season_8875','"on"')` : ""}${noFall ? `, ('auction_no_fall_9390','"on"')` : ""};
     INSERT INTO seasons(id,number,status,start_date) VALUES ('${S6}',6,'active','2099-11-29'), ('${S7}',7,'upcoming','2099-12-27');`);
   if (aging) {
@@ -92,7 +92,7 @@ async function world(t, { on = true, noFall = false, aging = null } = {}) {
   const rider = async (row = {}) => { const riderId = id(next++); await insert("riders", { id: riderId, firstname: "Test", lastname: `R${next}`, birthdate: born(27), squad: "senior",
     salary: 1000, contract_length: 2, contract_end_season: 8, market_value: 50_000, base_value: 50_000, current_production_value: 4000, potentiale: 4, primary_type: "climber", ...row }); return riderId; };
   const auction = async (riderId, end, row = {}) => { const auctionId = id(next++); await insert("auctions", { id: auctionId, rider_id: riderId, status: "active", starting_price: 100, current_price: 100,
-    calculated_end: end, requested_start: "2099-12-25T10:00:00Z", ...row }); return auctionId; };
+    calculated_end: end, requested_start: "2099-12-25T10:00:00Z", created_at: new Date().toISOString(), ...row }); return auctionId; };
   const get = async (table, rowId) => (await supabase.from(table).select("*").eq("id", rowId).single()).data;
   return { db, connect, supabase, insert, team, rider, auction, get };
 }
@@ -158,6 +158,10 @@ for (const noFall of [false, true]) {
     const { advance, settle } = runs(w);
     const money = async (teamId) => (await db.query("SELECT type, amount::float8 AS amount, related_entity_id FROM finance_transactions WHERE team_id=$1 ORDER BY amount", [teamId])).rows;
     const paid = async (teamId) => (await money(teamId)).filter((row) => Object.values(cast).some((one) => one.auctionId === row.related_entity_id)).map((row) => row.amount);
+
+    // Not on auction: a computer team's young rider whose contract has run out. He moves up to the senior squad and stays, as today.
+    const computer = await w.team("Computer", { is_ai: true, user_id: null });
+    const movesUp = await rider({ team_id: computer, squad: "u23", is_academy: true, birthdate: born(24), contract_end_season: 6 });
 
     // (1, 2) Everyone may cross the change, except the rider who retires at it.
     const retiree = await sale({ team_id: teams.seller, birthdate: born(41) }, LATER, teams.buyer, 10_000);
@@ -248,12 +252,20 @@ for (const noFall of [false, true]) {
     if (!noFall) assert.ok((await get("teams", teams.poor)).balance < 0);
     assert.match((await bid(cast.promo.auctionId, teams.poor, 46_000, "2099-12-26T17:00:00Z")).message, /market_gate_6181/);
 
+    // A change that runs through leaves the computer team's rider with his old contract; the one that stopped here gave him a new one.
+    await supabase.from("riders").update({ contract_end_season: 6 }).eq("id", movesUp);
+    // Traded before the change and delivered after it, with the contract he had (#9258): he stays with his buyer.
+    const delivered = await rider({ team_id: teams.buyer, contract_end_season: 6 });
+
     // Sunday: every auction closes as it was led when the change started.
     const settled = codes(await settle("2099-12-27T12:01:00Z"));
     assert.deepEqual(Object.fromEntries(Object.entries(cast).filter(([name]) => name !== "free").map(([name, one]) => [name, settled[one.auctionId]])),
       { own: "completed", youth: "youth_completed_senior", expiredSold: "completed", expiredUnsold: "no_bids", poor: "completed", turns19: "youth_completed_senior", promo: "completed" });
     const owner = Object.fromEntries(await Promise.all(Object.entries(cast).map(async ([name, one]) => [name, (await get("riders", one.riderId)).team_id])));
     assert.deepEqual(owner, { free: teams.buyer, own: teams.buyer, youth: teams.buyer, expiredSold: teams.buyer, expiredUnsold: null, poor: teams.poor, turns19: teams.full, promo: teams.promo });
+    // Only the unsold rider is let go when the auctions have closed.
+    assert.deepEqual([(await get("riders", movesUp)).squad, (await get("riders", movesUp)).team_id], ["senior", computer]);
+    assert.equal((await get("riders", delivered)).team_id, teams.buyer);
     // (5) The buyer of the expired contract has a new one that covers season 7. The others keep theirs.
     assert.ok((await get("riders", cast.expiredSold.riderId)).contract_end_season >= 7);
     assert.equal((await get("riders", cast.own.riderId)).contract_end_season, 8);

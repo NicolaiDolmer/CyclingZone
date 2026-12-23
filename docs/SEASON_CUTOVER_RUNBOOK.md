@@ -811,7 +811,7 @@ Kontakten `gradual_aging_8531` er slukket som udgangspunkt. Slukket falder hele 
 
 Kontakten `auctions_cross_season_8875` er slukket som udgangspunkt. Slukket venter skiftet på alle åbne auktioner, som altid.
 
-1. **Tænding (ejer-only):** efter migrationen `2026-12-23-8875-auctions-across-season-change.sql` er kørt. Lønbeskeden sendes kun, mens kontakten er tændt, to dage før skiftet og på selve dagen.
+1. **Tænding (ejer-only):** efter migrationen `2026-12-23-8875-auctions-across-season-change.sql` er kørt, og før skiftet starter. Tændes den midt i et skifte, er der ingen pause. Lønbeskeden sendes kun, mens kontakten er tændt, to dage før skiftet og på selve dagen.
 2. **Ikke sammen med `auction_no_fall_9390`.** Den udskyder lønnen for et hold, der fører en auktion. Så behandles to ens hold forskelligt, og lønbeskeden bliver forkert. `auction_no_fall_9390` må først tændes, når alle auktioner fra før skiftet er lukket.
 3. **Under skiftet:** pausen begynder og slutter af sig selv. Stopper skiftet halvvejs, bliver pausen stående. Den rigtige vej er at rette årsagen og køre skiftet igen; åbningen slutter pausen og flytter de auktioner, der løb ud. At slukke kontakten slutter **ikke** pausen.
 4. **Nødvej (ejer-only), kun hvis skiftet er opgivet:** slutter pausen i hånden. Brug den aldrig, mens et skifte er halvt færdigt og skal genoptages, for så kan auktioner blive gjort op midt i det. Begge linjer skal med, ellers lukker de udløbne auktioner med det samme:
