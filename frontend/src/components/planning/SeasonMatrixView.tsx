@@ -107,6 +107,7 @@ type MatrixSnapshot =
       races: Array<RouteGridRace & TimelineRace>;
       riders: RouteGridRider[];
       pickedByRace: Record<string, number>;
+      withdrawnIds: string[];
       dayDates: Array<{ gameDay: number; date: string }>;
     };
 

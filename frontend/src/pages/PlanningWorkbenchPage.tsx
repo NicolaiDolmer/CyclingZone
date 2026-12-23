@@ -481,7 +481,7 @@ function Workbench() {
       // Paa en smal skaerm aabner et tryk altid arket (ogsaa paa det valgte loeb eller med bjaelken for ugemte aendringer).
       // Skifter loebet ("go"), aabner selectRace arket sammen med det nye loeb.
       // Staar loebet skjult paa siden med noget ugemt, viser et tryk paa det samme loeb det igen.
-      if (step === "none" && narrow && phoneView !== "race" && !useSheetRef.current) setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
+      if (step === "none" && !toWeek && narrow && phoneView !== "race" && !useSheetRef.current) setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
       else if (step !== "go" && useSheetRef.current) setSheetOpen(true);
       if (step === "queue") setQueuedId(id);
       else if (step === "ask") setPendingId(id);
@@ -751,10 +751,10 @@ function Workbench() {
     },
     [setSearchParams],
   );
-  // Et loeb aabnet fra Saeson, uden at loebet skifter: Uge paa computeren, Loeb paa telefonen.
+  // Et loeb aabnet fra Saeson, uden at loebet skifter: Uge paa computeren, Loeb paa telefonen. Et nyt trin i
+  // historikken, saa browserens tilbage foerer til Saeson, ligesom naar loebet skifter.
   const showWeekRace = () => {
-    if (narrow) setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
-    else changeMode("week");
+    setSearchParams((prev) => (narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week")));
   };
 
   // #8811 (Codex P1 paa #8790): Saeson-matrixen og dags-tavlen melder deres ugemte kladde hertil. Et skift,

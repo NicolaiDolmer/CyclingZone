@@ -201,9 +201,9 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
     if (loadError) onData({ state: "error" });
     else if (!d?.enabled || !d?.season) onData({ state: "off" });
     else {
-      // Tidslinjen (#9798): de gemte ryttere pr. loeb, aldrig en ugemt kladde.
+      // Tidslinjen (#9798): de gemte ryttere og afmeldinger, aldrig en ugemt kladde.
       const pickedByRace = Object.fromEntries(races.map((r) => [r.id, serverByRace.get(r.id)?.rider_ids?.length ?? 0]));
-      onData({ state: "ready", seasonNumber: d.season.number, readOnly: !!d.readOnly, races, riders, dayDates: d.dayDates ?? [], pickedByRace });
+      onData({ state: "ready", seasonNumber: d.season.number, readOnly: !!d.readOnly, races, riders, dayDates: d.dayDates ?? [], pickedByRace, withdrawnIds: d.withdrawnRaceIds ?? [] });
     }
   }, [onData, loading, loadError, data, races, riders, serverByRace]);
   useEffect(() => {

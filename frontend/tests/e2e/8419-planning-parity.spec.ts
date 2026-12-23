@@ -60,6 +60,16 @@ test("et løb åbnet fra Sæson: browserens tilbage fører til Sæson igen", asy
   await expect(page.getByTestId("season-timeline")).toBeVisible();
 });
 
+test("er løbet allerede valgt, fører browserens tilbage også til Sæson igen", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season&race=wb-rovigo");
+  await page.getByTestId("season-timeline").getByRole("button", { name: "Gran Premio di Rovigo" }).click();
+  await expect(page.getByTestId("season-matrix-view")).toHaveCount(0);
+  await expect(page.getByTestId("planning-workbench")).toHaveAccessibleName("Gran Premio di Rovigo");
+  await page.goBack();
+  await expect(page).toHaveURL(/mode=season/);
+  await expect(page.getByTestId("season-timeline")).toBeVisible();
+});
+
 test("etapens tal ligger aldrig oven i etapeknapperne, og en tidskørsel nævnes én gang", async ({ page, isMobile }) => {
   test.skip(isMobile, "bredden af panelet på computer");
   const stages = ["itt", "ttt", "itt_hilly", "itt"].map((type, i) => ({
@@ -93,6 +103,12 @@ test("en kommende sæson siger, hvornår den starter, og at divisionen kun er fo
   await expect(page).toHaveURL(/season=2/);
   await expect(page.getByTestId("season-starts-on")).toHaveText(/^Starter \d+\. \S+/);
   await expect(page.getByTestId("season-expected-division")).toHaveText("Viser division 3, som du er i nu. Din division i sæson 2 afgøres ved sæsonskiftet.");
+  // Skrivebeskyttet: intet løb beder om ryttere endnu.
+  const future = page.getByTestId("season-timeline");
+  await expect(future.locator('button[data-state="planned"]').first()).toBeVisible();
+  await expect(future.locator('button[data-state="missing"]')).toHaveCount(0);
+  await expect(future.getByText("0/6", { exact: true })).toHaveCount(0);
+  await expect(future.getByText("Mangler ryttere", { exact: true })).toHaveCount(0);
   await shot(page, "saeson2");
   await page.reload();
   await expect(page.getByTestId("season-expected-division")).toBeVisible();
@@ -125,6 +141,21 @@ test("rollen forklares i løbets terræn: hover og tastatur på computer, ?-knap
   await expect(bubble).toHaveCount(0);
   await captain.getByRole("combobox", { name: /^Rolle for/ }).focus();
   await expect(bubble).toHaveText(text);
+});
+
+test("uden et tydeligt terræn og for delt kaptajn forklares rollen stadig", async ({ page, isMobile }) => {
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, []));
+  await open(page, "/planning/workbench?race=wb-preview");
+  const row = page.getByTestId("planning-squad-row").filter({ has: page.locator("select").locator("visible=true").filter({ has: page.locator('option[value="captain"]:checked') }) }).first();
+  const explain = async (scope: typeof row) => {
+    if (isMobile) await scope.getByTestId("planning-role-help").click();
+    else await scope.getByRole("combobox", { name: /^Rolle for/ }).hover();
+  };
+  await explain(row);
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await expect(page.getByRole("tooltip")).not.toHaveText(/roleWhy|roleCard/);
+  if (isMobile) await expect(page.getByTestId("planning-role-help").locator("visible=true")).toHaveCount(await page.getByTestId("planning-squad-row").getByRole("combobox", { name: /^Rolle for/ }).locator("visible=true").count());
+  await shot(page, "rolle-uden-terraen");
 });
 
 test("Topper her og Formhul her står på rytterens linje, uden at linjen bliver højere på computer", async ({ page, isMobile }) => {
