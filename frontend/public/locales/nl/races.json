@@ -583,13 +583,13 @@
       "title": "Wat er verandert bij de seizoenswissel",
       "items": {
         "age": "Renners worden 1 jaar ouder",
-        "form": "Vorm zakt richting 50 (ongeveer 25% blijft over)",
-        "fatigue": "Vermoeidheid gaat terug naar 0",
-        "injuries": "Blessures worden niet gereset",
-        "peaks": "Piekplannen blijven ongewijzigd",
-        "wages": "Lonen en rennerswaarden worden zondag bijgewerkt"
+        "form": "De vorm beweegt richting 50 (ongeveer 25% blijft over)",
+        "fatigue": "Iedereen start met een beetje vermoeidheid",
+        "injuries": "Blessures verdwijnen",
+        "peaks": "Je kunt pieken voor het nieuwe seizoen instellen zodra het open is",
+        "wages": "Lonen worden bij de wissel betaald. Rennerswaarden worden zondag bijgewerkt"
       },
-      "firstRaceDay": "Het koersen begint de dag na de wissel, minstens 24 uur na de laatste koers van het oude seizoen.",
+      "firstRaceDay": "Bekijk de eerste koers in de kalender.",
       "readMore": "Alle details in Help"
     },
     "errorTitle": "De seizoenskalender kon niet worden geladen"
@@ -1022,10 +1022,11 @@
   },
   "selection": {
     "title": "Teamselectie",
-    "subtitle": "Kies maximaal {max} renners voor deze koers. Je kunt een gedeeltelijk team opslaan, en je assistent vult de rest in wanneer de koers draait. Geen straf.",
+    "subtitle": "Kies maximaal {max} renners voor deze koers. Je kunt een gedeeltelijk team opslaan, en je assistent vult aan tot {min} renners wanneer de koers draait. Geen straf.",
     "count": "{count}/{max} geselecteerd",
     "partialHint": "{open, plural, one {1 plek open. Je assistent vult hem in wanneer de koers draait.} other {# plekken open. Je assistent vult ze in wanneer de koers draait.}}",
-    "partialHintShort": "{open, plural, one {1 plek open} other {# plekken open}}, {free, plural, one {1 renner vrij} other {# renners vrij}} voor deze koers. Je assistent vult in wat kan.",
+    "partialHintToMin": "{open, plural, one {1 plek open} other {# plekken open}}. Je assistent vult aan tot {min} renners wanneer de koers draait.",
+    "partialHintStarts": "{open, plural, one {1 plek open} other {# plekken open}}. Je team start met {starters} als je {open, plural, one {hem} other {ze}} niet zelf invult.",
     "assistantFillsEmpty": "Geen renners geselecteerd. Je assistent kiest de selectie wanneer de koers draait.",
     "clearedOutcome": "{count, plural, one {Je team start niet in de koers en je assistent vult hem niet in.} other {Je team start niet in # koersen en je assistent vult ze niet in.}}",
     "clearHint": "Selectie wissen: je team start niet in de koers en je assistent vult hem niet in.",
@@ -1636,6 +1637,46 @@
     "divisions": {
       "title": "Rond de divisies"
     },
+    "v2": {
+      "openPlanning": "Planning openen",
+      "pickRiders": "Renners kiezen",
+      "kmToGo": "Nog {km} km",
+      "startsAt": "{day} om {time}",
+      "notRiding": "Je team rijdt niet mee",
+      "noNextRace": "Je team heeft geen komende koersen",
+      "nextError": "Je volgende koers kon niet worden geladen.",
+      "mark": {
+        "breakaway": "Ontsnapping",
+        "front": "Kopgroep"
+      },
+      "gap": {
+        "breakaway": "De ontsnapping ligt {gap} voor op het peloton",
+        "breakawayKm": "De ontsnapping ligt {gap} ({km} km) voor op het peloton",
+        "front": "De kopgroep ligt {gap} voor op het peloton",
+        "frontKm": "De kopgroep ligt {gap} ({km} km) voor op het peloton"
+      },
+      "riders": {
+        "title": "Jouw renners",
+        "peloton": "In het peloton",
+        "latest": "Laatste gebeurtenis",
+        "ahead": "Voor het peloton: {names}",
+        "behind": "Achter het peloton: {names}",
+        "out": "Uit koers: {names}",
+        "allInPeloton": "Allemaal in het peloton",
+        "none": "Geen van je renners"
+      },
+      "rest": {
+        "title": "De rest van je dag"
+      },
+      "follow": {
+        "title": "Je volgt ook",
+        "choose": "Divisies kiezen",
+        "empty": "Kies de divisies die je wilt volgen.",
+        "noneToday": "Vandaag geen koersen in de divisies die je volgt.",
+        "senior": "Senioren",
+        "notSaved": "Je keuze is niet opgeslagen."
+      }
+    },
     "error": {
       "title": "De koersen van vandaag konden niet worden geladen",
       "body": "Er is niets verloren gegaan. Je opstellingen en uitslagen zijn veilig.",
@@ -1700,7 +1741,10 @@
       "sprint": "Tussensprint",
       "category": "cat. {cat}",
       "points": "{count} pnt",
-      "bonus": "+{count}s"
+      "climbCategory": "categorie {cat}",
+      "sprintPoints": "{count, plural, one {{count} punt} other {{count} punten}}",
+      "komPoints": "{count, plural, one {{count} bergpunt} other {{count} bergpunten}}",
+      "bonusSeconds": "{count, plural, one {{count} bonificatieseconde} other {{count} bonificatieseconden}}"
     },
     "classification": {
       "gc": "Algemeen klassement",
@@ -1792,8 +1836,8 @@
         "stage_start_ttt": "De ploegen gaan een voor een van start over {distance} km tegen de klok.",
         "breakaway_formed": "{riders} {count, plural, one {rijdt} other {rijden}} weg aan de kop.",
         "kom_passage": "{name} (cat. {category}): {rider} is als eerste boven.",
-        "intermediate_sprint": "{name}: {rider} pakt de tussensprint.",
-        "intermediate_sprint_hunted": "{name}: {rider} pakt de tussensprint. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
+        "intermediate_sprint": "{rider} pakt de tussensprint.",
+        "intermediate_sprint_hunted": "{rider} pakt de tussensprint. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
         "kom_passage_hunted": "{name} (cat. {category}): {rider} is als eerste boven. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
         "breakaway_caught": "{riders} {count, plural, one {wordt} other {worden}} gegrepen door de achtervolgende groep.",
         "breakaway_caught_by_teams": "{riders} {count, plural, one {wordt} other {worden}} gegrepen. {teamCount, plural, =1 {{teamLast}} other {{teamsHead} en {teamLast}}} deed het achtervolgingswerk.",
@@ -1918,7 +1962,7 @@
       "title": "Opgaven",
       "crash": "Valpartij",
       "mechanical": "Materiaalpech",
-      "injury": "Niet gestart",
+      "injury": "Geblesseerd, niet gestart",
       "illness": "Ziek, niet gestart",
       "withdrawal": "Afgestapt, te ver achter",
       "time_limit": "Buiten tijd",
@@ -2429,9 +2473,6 @@
   "selectionReminder": {
     "title": "Selectie ontbreekt",
     "titleUrgent": "Je team start niet",
-    "body": "{count, plural, one {# koers start} other {# koersen starten}} zonder volledige selectie.",
-    "bodyUrgent": "{count, plural, one {# koers zit} other {# koersen zitten}} onder het minimum om te starten.",
-    "picked": "{picked}/{target} gekozen",
     "deadlinePassed": "deadline verstreken",
     "in": {
       "minutes": "over {count} min",

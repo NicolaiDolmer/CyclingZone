@@ -1568,6 +1568,94 @@ function cannedForStage(race, extra = {}) {
     ...extra,
   });
 }
+import { decodeSnapshot } from "./engineInputSnapshot1857.js";
+
+for (const reason of ["spent", "settled"]) test("#9667: a released " + reason + " captain no longer blocks the normal role", async () => {
+  const race = { ...STAGE_RACE, id: "released", season_id: "season", race_class: "ProSeries", stages_completed: 0 };
+  const data = cannedField();
+  data.race_entries = data.race_entries.filter(e => e.team_id === "B");
+  data.race_entries.push({ rider_id: "out", team_id: "A", race_role: "captain" });
+  data.riders.push({ id: "out", team_id: "A" });
+  data.teams = ["A", "B"].map(id => ({ id, is_ai: false, is_frozen: false }));
+  const supabase = cannedForStage(race, data);
+  supabase.rpc = async name => ({ data: name === "find_spent_race_days" && reason === "spent"
+    ? [{ rider_id: "out", game_day: 1, race_id: "previous" }] : [], error: null });
+  await loadEntrantsForRace({ supabase, race, today: "2026-10-28",
+    loadSettledRiderIds: async () => new Set(reason === "settled" ? ["out"] : []) });
+  const supplement = supabase.__writes.find(w => w.table === "race_entries" && w.op === "insert");
+  assert.equal(supplement.rows.filter(e => e.team_id === "A" && e.race_role === "captain").length, 1);
+  assert.ok(!supplement.rows.some(e => e.start_rescue_role));
+});
+
+test("#9667: later injury cannot promote a helper if the original also started", async () => {
+  const race = { ...STAGE_RACE, stages_completed: 1 };
+  const data = cannedField();
+  const [starter, original] = data.race_entries.filter(e => e.team_id === "A");
+  Object.assign(starter, { race_role: "helper", start_rescue_role: "captain" });
+  original.race_role = "captain";
+  data.rider_condition = [{ rider_id: original.rider_id, injured_until: "2999-01-01" }];
+  const supabase = cannedForStage(race, data);
+  const field = await loadEntrantsForRace({ supabase, race, today: "2026-10-28", allowAutofill: false,
+    readStartField: async () => ({ stage_number: 1, entrant_snapshot: data.race_entries.map(e => e.rider_id) }) });
+  assert.equal(field.find(e => e.rider_id === starter.rider_id)?.race_role, "helper");
+});
+
+test("#9667: spent injured captain, interrupted start, retry and next stage", async () => {
+  const race = { ...STAGE_RACE, id: "rescue", season_id: "season", race_class: "ProSeries", stages_completed: 0 };
+  const data = cannedField();
+  data.race_entries = data.race_entries.filter(e => e.team_id === "B");
+  const original = { rider_id: "out", team_id: "A", race_role: "captain" };
+  data.race_entries.push(original);
+  data.riders.push({ id: "out", team_id: "A", firstname: "Original", lastname: "" });
+  data.teams = ["A", "B"].map(id => ({ id, is_ai: false, is_frozen: false }));
+  data.rider_condition = [{ rider_id: "out", injured_until: "2999-01-01" }];
+  const now = new Date("2026-10-28T15:00:00Z");
+  const commits = [];
+  const attempt = async stageIndex => {
+    const supabase = cannedForStage(race, data);
+    const from = supabase.from;
+    supabase.from = table => {
+      const q = from(table);
+      q.lt = q.lte = q.neq = q.not = () => q;
+      if (table === "race_entries") q.insert = async rows => {
+        if (rows.some(e => e.team_id === "A" && e.race_role === "captain")) throw Error("uq_race_entries_captain");
+        data.race_entries.push(...structuredClone(rows));
+        throw Error("stop after supplement");
+      };
+      return q;
+    };
+    supabase.rpc = async name => ({ data: name === "find_spent_race_days"
+      ? [{ rider_id: "out", game_day: 1, race_id: "previous" }] : null, error: null });
+    const result = await simulateStageByIndex({ supabase, race: { ...race, stages_completed: stageIndex }, now,
+      stageIndex, ...STAGE_DEPS, applyStageResult: async (_, p) => {
+        commits.push(p.stageNumber);
+        assert.ok(!p.resultRows.some(r => r.rider_id === "out"));
+        data.race_results = p.resultRows;
+        return { lockWon: true, rowsImported: p.resultRows.length };
+      } });
+    const run = supabase.__writes.find(w => w.table === "race_simulation_runs" && w.op === "insert");
+    assert.ok(run);
+    const input = supabase.__writes.find(w => w.table === "race_stage_engine_inputs" && w.op === "upsert");
+    const actual = decodeSnapshot(input.obj.find(row => row.stage_number === stageIndex + 1)).args.entrants;
+    assert.equal(actual.find(e => e.rider_id === rescue.rider_id)?.race_role, "captain");
+    if (!stageIndex) data.race_simulation_runs = run.rows;
+    const field = await loadEntrantsForRace({ supabase, race, allowAutofill: false,
+      persist: false, today: "2026-10-28", startField: stageIndex ? run.rows[0].entrant_snapshot : null });
+    assert.equal(field.find(e => e.rider_id === rescue.rider_id)?.race_role, "captain");
+    return result;
+  };
+  await assert.rejects(attempt(0), /stop after supplement/);
+  const rescue = data.race_entries.find(e => e.start_rescue_role === "captain");
+  assert.ok(rescue);
+  assert.equal((await attempt(0)).entrants, 12);
+  assert.equal(data.race_simulation_runs[0].entrant_snapshot.length, 12);
+  data.rider_condition = [];
+  assert.equal((await attempt(1)).entrants, 12);
+  assert.deepEqual(commits, [1, 2]);
+  assert.equal(original.race_role, "captain");
+  assert.equal(data.race_entries.length, 13);
+});
+
 const STAGE_DEPS = {
   recomputeRaceDays: async () => 12,
   processBoardWeekend: async () => ({}),

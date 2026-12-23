@@ -18,6 +18,14 @@
       "destination": "https://eu.i.posthog.com/:path"
     },
     {
+      "source": "/guides/getting-started",
+      "destination": "https://cycling-zone-marketing.vercel.app/guides/getting-started"
+    },
+    {
+      "source": "/da/guides/kom-i-gang",
+      "destination": "https://cycling-zone-marketing.vercel.app/da/guides/kom-i-gang"
+    },
+    {
       "source": "/how-it-works",
       "destination": "https://cycling-zone-marketing.vercel.app/how-it-works"
     },

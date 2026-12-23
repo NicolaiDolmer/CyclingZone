@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as transport from './tacticsStageSave7864.ts';
 
+import {PGlite} from '@electric-sql/pglite';
+import {prepareTacticsDatabase7864,tacticsId7864 as id} from './__fixtures__/tacticsStage7864Db.ts';
+import {prepareFillStage7864} from './raceTacticsBulk7864.js';
+import * as ordersApi from './raceTeamOrdersApi.js';
+import * as rolesApi from './raceStageRolesApi.js';
+import {resolveWriteScope} from './stageRolesWriteScope.ts';
+
 const source=readFileSync(new URL('../routes/api.js',import.meta.url),'utf8');
 const fixed='2026-11-11T10:00:00Z';
 class FixedDate extends Date {constructor(value:string|number=fixed){super(value);}static now(){return Date.parse(fixed);}}
@@ -13,7 +20,7 @@ function fixture({stage='on',flagError=null,raceError=null,markerError=null,mark
  const chain=(result:unknown,shouldThrow=false)=>({select(){return this;},eq(){return this;},async maybeSingle(){if(shouldThrow)throw new Error('read unavailable');return result;},then(resolve:(v:unknown)=>unknown,reject?:(e:unknown)=>unknown){return Promise.resolve(result).then(resolve,reject);}});
  const race={id:'race',status:'scheduled',stages:1,stages_completed:0};
  const supabase={from(table:string){reads.push(table);return chain(table==='races'?{data:race,error:raceError}:table==='app_config'?{data:stage===undefined?null:{value:stage},error:flagError}:{data:markerData,error:markerError},table==='app_config'&&throwFlag);},async rpc(){writes.push('rpc');return {data:{applied:[1],preserved:[],locked:[]},error:null};}};
- const ctx={stage_count:1,stages_completed:0,race_completed:false,teamRiderIds:new Set(['rider']),baseRoleByRider:new Map([['rider','captain']]),abandonedRiderIds:new Set(),overrides:[],timeLockedStages:new Set(),stage_versions:{1:'empty'},scheduleByStage:new Map(),profileTypeByStage:new Map(),orders:[{stage_number:1,breakaway_stance:'neutral',riders:[]}],default_order:{breakaway_stance:'neutral',riders:[]}};
+ const ctx={rawRoleByRider:new Map([['rider','captain']]),rawOverrides:[],stage_count:1,stages_completed:0,race_completed:false,teamRiderIds:new Set(['rider']),baseRoleByRider:new Map([['rider','captain']]),abandonedRiderIds:new Set(),overrides:[],timeLockedStages:new Set(),stage_versions:{1:'empty'},scheduleByStage:new Map(),profileTypeByStage:new Map(),orders:[{stage_number:1,breakaway_stance:'neutral',riders:[]}],default_order:{breakaway_stance:'neutral',riders:[]}};
  const deps={...transport,supabase,Date:FixedDate,captureException:(e:unknown)=>captured.push(e),getStageRolesContext:async()=>ctx,getTeamOrdersContext:async()=>ctx,
   resolveWriteScope:()=>({ok:true,stages:[1],overrides:[]}),validateStageRoleOverrides:()=>({ok:true}),raceAllowsCoCaptain:()=>false,
   saveStageRoleOverrides:async()=>{writes.push('legacy-roles');},saveTeamOrder:async()=>{writes.push('legacy-orders');return ctx.default_order;},
@@ -22,13 +29,14 @@ function fixture({stage='on',flagError=null,raceError=null,markerError=null,mark
   fillRaceTactics7864:async()=>{if(failure)throw failure;return {applied:[1],preserved:[],locked:[]};},
   ...(failure?{writeTacticsStages7864:async()=>{throw failure;}}:{}),
  };
- async function invoke(method:string,path:string){
+ async function invoke(method:string,path:string,bindings:Record<string,unknown>={},request?:unknown){
+  const injected={...deps,...bindings};
   const start=source.indexOf(`router.${method}("${path}"`);assert.ok(start>=0);
   const callback=source.indexOf('async (req, res) => {',start),end=source.indexOf('\n});',callback);assert.ok(callback>start&&end>callback);
   // Execute the production callback with explicit dependencies and clock.
-  const handler=new Function(...Object.keys(deps),`return (${source.slice(callback,end+2)});`)(...Object.values(deps));
+  const handler=new Function(...Object.keys(injected),`return (${source.slice(callback,end+2)});`)(...Object.values(injected));
   const response={statusCode:200,body:null as any,status(code:number){this.statusCode=code;return this;},json(body:unknown){this.body=body;return this;}};
-  await handler({team:{id:'team'},params:{raceId:'race',stageNumber:'1'},body:{overrides:[],stages:[1],base_versions:{1:'empty'}}},response);
+  await handler(request??{team:{id:'team'},params:{raceId:'race',stageNumber:'1'},body:{overrides:[],stages:[1],base_versions:{1:'empty'}}},response);
   return response;
  }
  return {invoke,reads,captured,writes,ctx};
@@ -72,4 +80,99 @@ test('GET team-orders keeps existing orders/defaults when optional capability me
   assert.equal(response.statusCode,200);assert.equal(response.body.atomic_stage_save,false);assert.deepEqual(response.body.saved_stage_numbers,[]);
   assert.deepEqual(response.body.orders,f.ctx.orders);assert.deepEqual(response.body.default_order,f.ctx.default_order);
  }
+});
+
+test('#9667 stage two saves compare the stored selection, not the replacement on the road',async t=>{
+ const db=new PGlite();
+ t.after(()=>db.close());
+ const team=id(1),race=id(2),original=id(3),starter=id(5);
+ await prepareTacticsDatabase7864({exec:sql=>db.exec(sql),riderEntries:[
+  {rider_id:original,race_role:'captain'},{rider_id:starter,race_role:'helper'}]});
+ await db.exec('ALTER TABLE race_entries ADD COLUMN is_auto_filled boolean, ADD COLUMN auto_filled_source text; UPDATE races SET stages_completed=1;');
+ const directory=process.env.CZ_RESCUE_SCHEMA_DIR??new URL('../../database/',import.meta.url);
+ await db.exec(readFileSync(new URL('../../database/2026-06-12-race-entries-roles.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('2026-12-21-9667-start-rescue-role.sql',directory),'utf8'));
+ const raceRow={id:race,status:'scheduled',stages:3,stages_completed:1};
+ let before='',failure='',calls=0;
+ const supabase={
+  from(table:string){
+   const filters:Array<(row:any)=>boolean>=[];
+   async function read(){
+    const rows:any[]=table==='race_entries'?(await db.query('SELECT * FROM race_entries')).rows:
+     table==='race_stage_roles'?(await db.query('SELECT * FROM race_stage_roles')).rows:
+     table==='race_simulation_runs'?[{race_id:race,stage_number:1,entrant_snapshot:[starter]}]:[];
+    return {data:rows.filter(r=>filters.every(fn=>fn(r))),error:null};
+   }
+   const q={select:()=>q,order:()=>q,or:()=>q,is:()=>q,range:()=>read(),
+    eq:(k:string,v:unknown)=>{filters.push(r=>r[k]===v);return q;},
+    in:(k:string,v:unknown[])=>{filters.push(r=>v.includes(r[k]));return q;},
+    maybeSingle:async()=>({data:table==='races'?raceRow:{value:'on'}}),
+    then:(resolve:any,reject:any)=>read().then(resolve,reject)};
+   return q;
+  },
+  async rpc(name:string,args:any){
+   if(name!=='save_race_tactics_7864')return {data:[],error:null};
+   calls++;failure='';
+   if(before)await db.exec(before);
+   try{
+    const result=await db.query<{receipt:unknown}>('SELECT save_race_tactics_7864($1,$2,$3,$4::jsonb,$5::timestamptz) AS receipt',
+     [args.p_team_id,args.p_race_id,args.p_mode,JSON.stringify(args.p_plans),fixed]);
+    return {data:result.rows[0].receipt,error:null};
+   }catch(error){failure=(error as Error).message;return {error:{message:failure}};}
+  }
+ };
+ const request=async(mode:'orders'|'roles')=>{
+  const f=fixture();
+  const body=mode==='orders'?{breakaway_stance:'chase',riders:[{rider_id:starter,effort:'normal',try_break:false,leadout:false}]}:
+    {stages:[2],overrides:[{rider_id:starter,stage_number:2,race_role:'helper',effort:'normal'}]};
+  const prior=calls;
+  const [method,path]=routes[mode==='orders'?1:0];
+  const res=await f.invoke(method,path,{...ordersApi,...rolesApi,supabase,resolveWriteScope},
+    {team:{id:team},params:{raceId:race,stageNumber:'2'},body});
+  assert.equal(calls,prior+1,JSON.stringify([res.body,...f.captured.map(String)]));
+  return res;
+ };
+ const clear=async()=>{before='';await db.exec('DELETE FROM race_stage_roles; DELETE FROM race_team_orders; DELETE FROM race_tactics_stage_state;');};
+ for(const mode of ['orders','roles'] as const)await t.test('control '+mode,async()=>{
+  await clear();assert.equal((await request(mode)).statusCode,200,failure);
+ });
+ await db.exec(`UPDATE race_entries SET is_auto_filled=true,auto_filled_source='start_rescue',start_rescue_role='captain' WHERE rider_id='${starter}'`);
+ for(const mode of ['orders','roles'] as const){
+  await t.test('replacement '+mode,async()=>{
+   await clear();
+   const res=await request(mode);
+   assert.equal(res.statusCode,200,JSON.stringify([res.body,failure]));
+   const stored=await db.query(mode==='orders'?'SELECT riders FROM race_team_orders WHERE stage_number=2':'SELECT rider_id FROM race_stage_roles WHERE stage_number=2');
+   assert.equal(stored.rows.length,1);
+   assert.ok(JSON.stringify(stored.rows).includes(starter));
+  });
+  await t.test('preserve existing nonstarter role '+mode,async()=>{
+   await clear();
+   await db.exec(`INSERT INTO race_stage_roles(race_id,stage_number,rider_id,race_role,effort) VALUES('${race}',2,'${original}','helper','save')`);
+   assert.equal((await request(mode)).statusCode,200,failure);
+   assert.equal((await db.query("SELECT * FROM race_stage_roles WHERE effort='save'")).rows.length,1);
+  });
+  for(const kind of ['entry','override'])await t.test('concurrent '+kind+' '+mode,async()=>{
+   await clear();
+   before=kind==='entry'?`UPDATE race_entries SET race_role='helper' WHERE rider_id='${original}'`:
+    `INSERT INTO race_stage_roles(race_id,stage_number,rider_id,race_role,effort) VALUES('${race}',2,'${original}','helper','save')`;
+   const res=await request(mode);
+   assert.equal(res.statusCode,409);
+   assert.equal(res.body.error,'stage_roles_conflict');
+   assert.equal(failure,kind==='entry'?'tactics_context_changed':'stage_roles_conflict');
+   assert.equal((await db.query('SELECT * FROM race_tactics_stage_state')).rows.length,0);
+   assert.equal((await db.query('SELECT * FROM race_stage_roles')).rows.length,kind==='entry'?0:1);
+   await db.exec(`UPDATE race_entries SET race_role='captain' WHERE rider_id='${original}'`);
+  });
+ }
+ await clear();
+ const context=await rolesApi.getStageRolesContext({supabase,race:raceRow,teamId:team,now:new FixedDate(),forWrite:true});
+ assert.deepEqual(context.riders.map(r=>[r.rider_id,r.race_role]),[[starter,'captain']]);
+ const ordersCtx=await ordersApi.getTeamOrdersContext({supabase,race:raceRow,teamId:team});
+ const fill=prepareFillStage7864({rolesCtx:context,ordersCtx,race:raceRow,now:new FixedDate(),
+  coCaptainAllowed:false,jerseyHunt:false,profile:{stage_number:2,distance_km:160,profile_type:'flat',climbs:[],sprints:[]},
+  plan:{stage_number:2,overrides:[],order:{breakaway_stance:'neutral',
+   riders:[{rider_id:starter,effort:'normal',try_break:false,leadout:false}]}}});
+ const receipt=await transport.writeTacticsStages7864({supabase,teamId:team,raceId:race,mode:'fill',plans:[fill],now:new FixedDate()});
+ assert.deepEqual(receipt,{applied:[2],locked:[],preserved:[]});
 });

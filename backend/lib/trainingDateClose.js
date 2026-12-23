@@ -12,6 +12,7 @@ import { TRANSITION_PHASE_LOG_SOURCE, TRANSITION_PHASE_STATUS } from './seasonTr
 import { createTrainNowPressMemory } from './trainNowPressMemory.js';
 import { evaluateFlagStage } from './featureStage.js';
 import { isMidnightSettledDate, readTrainingMidnightFrom } from './trainingMidnight.js';
+import { finalDateCutoff, isSeasonLocked, isTrainingLockedByCutover, loadTrainingCutoverState, seasonOpenedAfter } from './trainingCutoverState9704.ts';
 
 /**
  * #6490 B: the evening run settles a team's five race days with the train-now press's
@@ -72,12 +73,6 @@ async function checked(query, label) {
 }
 
 // A full timestamp inside the final date (not a planned date-only value).
-function instantWithin(value, { start, end }) {
-  if (value == null || String(value).length <= 10) return null;
-  const at = new Date(value);
-  return Number.isFinite(at.getTime()) && at >= start && at < end ? at : null;
-}
-
 /**
  * #6924 (owner decision B, 20/10 on #6898): the final training date of a season
  * that has just left `active`. Only the latest completed season, and only while
@@ -103,6 +98,11 @@ function instantWithin(value, { start, end }) {
  * freeze a pre-reset opening condition, and commit_training_date_tick would then
  * quarantine those riders (unsafe_current_state). Season-end alone (status
  * `completed`, next season not yet active) therefore waits for the transition.
+ *
+ * #9704: a cutover with a database receipt says itself when the new season opened
+ * (`openedAt`). Its resets and the dates' new opening conditions are committed by then, so
+ * the date settles at once and does not wait for the messages and boards that follow. A
+ * cutover that opened late gives the date its usual night from the opening instead.
  */
 // #7470: is this the most recently completed season (the one whose cutover may be running)?
 async function isLatestCompletedSeason(supabase, seasonId) {
@@ -111,12 +111,15 @@ async function isLatestCompletedSeason(supabase, seasonId) {
   return season?.id === seasonId;
 }
 
-export async function loadJustCompletedFinalTrainingDate({ supabase, today, dueEnd }) {
+export async function loadJustCompletedFinalTrainingDate({ supabase, today, dueEnd, cutoverState = null }) {
   const [season] = await checked(supabase.from('seasons').select('id,number,start_date,end_date,status')
     .eq('status', 'completed').order('number', { ascending: false }).range(0, 0), 'completed season') ?? [];
   if (season?.status !== 'completed') return null;
   const tickDate = await loadFinalTrainingDate({ supabase, seasonId: season.id });
-  if (!tickDate || tickDate > dueEnd || tickDate < previousCivilDate(today)) return null;
+  const openedAt = seasonOpenedAfter(cutoverState, season.id);
+  const openedDate = openedAt ? copenhagenDateString(openedAt) : null;
+  const recent = tickDate >= previousCivilDate(today) || (openedDate !== null && openedDate >= previousCivilDate(today));
+  if (!tickDate || tickDate > dueEnd || !recent) return null;
   const [claim, transitionRows, next] = await Promise.all([
     checked(supabase.from('season_end_claims').select('claimed_at').eq('season_id', season.id).maybeSingle(), 'season end claim'),
     // Earliest first: a retried transition's first attempt already started the cutover.
@@ -128,12 +131,9 @@ export async function loadJustCompletedFinalTrainingDate({ supabase, today, dueE
   const rows = transitionRows ?? [];
   const phase = status => rows.some(row => row.meta?.source === TRANSITION_PHASE_LOG_SOURCE && row.meta?.status === status);
   const finished = phase(TRANSITION_PHASE_STATUS.COMPLETED) || rows.some(row => row.action_type === ADMIN_ACTION_TYPE.SEASON_TRANSITION);
-  if (phase(TRANSITION_PHASE_STATUS.STARTED) && !finished) return null;
-  const bounds = trainingDateBounds(tickDate);
-  const marks = [claim?.claimed_at, ...rows.map(row => row.meta?.transition_at)]
-    .map(value => instantWithin(value, bounds)).filter(Boolean);
-  const cutoff = marks.length ? new Date(Math.min(...marks.map(Number))) : bounds.end;
-  return { season, tickDate, cutoff };
+  if (!openedAt && phase(TRANSITION_PHASE_STATUS.STARTED) && !finished) return null;
+  const cutoff = finalDateCutoff({ tickDate, claimedAt: claim?.claimed_at, transitionMetas: rows.map(row => row.meta) });
+  return { season, tickDate, cutoff, ...(openedAt ? { openedAt } : {}) };
 }
 
 // #6924: the team's division during the season. Season-end promotion/relegation
@@ -159,6 +159,9 @@ function existedAt(row, cutoff, keys) {
 
 export async function loadTrainingDateIndex({ supabase, now }) {
   const today = copenhagenDateString(now);
+  // #9704: read before the seasons, so a cutover that opens in between makes the outgoing dates
+  // wait one sweep (locked) and never settle on a guess. A failed read retries in 5 min.
+  const cutoverState = await loadTrainingCutoverState(supabase);
   const [active, activation, unfinished, midnightFrom] = await Promise.all([
     checked(supabase.from('seasons').select('id,number,start_date,end_date').eq('status', 'active').maybeSingle(), 'active season'),
     checked(supabase.from('app_config').select('value').eq('key', 'training_condition_activation_date').maybeSingle(), 'condition activation date'),
@@ -205,13 +208,19 @@ export async function loadTrainingDateIndex({ supabase, now }) {
   // #6924: the last date of a season that has just left `active` is still settled
   // as an ordinary date, not quarantined as historical. Exactly once is the durable
   // work's job (complete/needs_reconciliation are skipped, receipts per race day).
-  const final = await loadJustCompletedFinalTrainingDate({ supabase, today, dueEnd: end });
+  const final = await loadJustCompletedFinalTrainingDate({ supabase, today, dueEnd: end, cutoverState });
   if (final && final.season.id !== active?.id) {
     const key = `${final.season.id}:${final.tickDate}`;
     const job = jobs.get(key) ?? { season: final.season, tickDate: final.tickDate };
-    jobs.set(key, { ...job, finalSeasonDate: { cutoff: final.cutoff } });
+    jobs.set(key, { ...job, finalSeasonDate: { cutoff: final.cutoff, ...(final.openedAt ? { openedAt: final.openedAt } : {}) } });
   }
-  return { jobs: [...jobs.values()].sort((a, b) => a.tickDate.localeCompare(b.tickDate)), today, activeSeasonId: active?.id ?? null, midnightFrom };
+  // #9704: the outgoing season's other open dates got the same new opening conditions at the
+  // opening, so they settle like the final date instead of being quarantined as historical.
+  // Registered work only: a date nobody registered stays as it is.
+  for (const [key, job] of jobs) {
+    if (!job.finalSeasonDate && seasonOpenedAfter(cutoverState, job.season.id)) jobs.set(key, { ...job, carriedSeasonDate: true });
+  }
+  return { jobs: [...jobs.values()].sort((a, b) => a.tickDate.localeCompare(b.tickDate)), today, activeSeasonId: active?.id ?? null, midnightFrom, cutoverState };
 }
 
 export async function registerTrainingDateWork({ supabase, teamId, seasonId, tickDate, gameDays, riderIds, now, nonBlocking = false, lateBridge = false, lateDate = false }) {
@@ -466,7 +475,8 @@ export async function runNormalizedTrainingDateSweep({
   let healed = null;
   try { healed = await healQuarantine({ supabase, now, logger }); } catch (error) {
     // best-effort: the quarantine stays exactly as before; logged, and retried next sweep.
-    logger.error?.('[training-date:heal] quarantine retry failed', error.message);
+    // #9704: closed for the season cutover is expected, not a failure.
+    if (!isTrainingLockedByCutover(error)) logger.error?.('[training-date:heal] quarantine retry failed', error.message);
   }
   // #6490 B: one switch read per sweep, and only when a team reaches its race days, so a
   // sweep with nothing to settle asks nothing more than before.
@@ -487,6 +497,11 @@ export async function runNormalizedTrainingDateSweep({
   const closingDates = new Set();
   for (const job of index.jobs) {
     const dateKey = `${job.season.id}:${job.tickDate}`;
+    // #9704: the season is closed while its cutover runs; the date waits, untouched.
+    if (isSeasonLocked(index.cutoverState ?? null, job.season.id)) {
+      summary.awaitingCutover = (summary.awaitingCutover ?? 0) + 1;
+      continue;
+    }
     const cached = completedDates.get(dateKey);
     if (cached && !job.forceRetry) {
       if (!cached.open) continue;
@@ -523,17 +538,20 @@ export async function runNormalizedTrainingDateSweep({
     // the cutoff: the pools the teams raced in, and teams the season-end parking
     // sweep parked afterwards (their work is registered like any other team's).
     const final = job.finalSeasonDate ?? null;
+    // #9704: an older open date of the season the cutover left. Settled with that season's
+    // divisions, for registered teams only.
+    const carried = !final && job.carriedSeasonDate === true;
     // #7470 (Fable hul A): the latest completed season's final date while its transition
     // has not finished (no final-date context yet, the next season already active) waits
     // instead of quarantining every registered rider as historical. It is retried on the
     // next run, and settles once the cutover is complete. Older dates are unchanged.
-    if (!final && index.activeSeasonId !== undefined && index.activeSeasonId !== job.season.id &&
+    if (!final && !carried && index.activeSeasonId !== undefined && index.activeSeasonId !== job.season.id &&
         job.tickDate >= previousCivilDate(index.today) && await isLatestCompletedSeason(supabase, job.season.id)) {
       summary.awaitingCutover = (summary.awaitingCutover ?? 0) + 1;
       continue;
     }
-    const [seasonDivisions, parkedAfterCutoff] = final
-      ? await Promise.all([loadSeasonDivisions({ supabase, seasonId: job.season.id }), loadParkedTeams({ supabase, cutoff: final.cutoff })])
+    const [seasonDivisions, parkedAfterCutoff] = final || carried
+      ? await Promise.all([loadSeasonDivisions({ supabase, seasonId: job.season.id }), final ? loadParkedTeams({ supabase, cutoff: final.cutoff }) : []])
       : [new Map(), []];
     const registeredTeamIds = [...new Set([...workRows.map(row => row.team_id), ...parkedAfterCutoff])];
     const context = await loadContext({ supabase, ...job, loadDaySpans, registeredTeamIds });
@@ -545,8 +563,8 @@ export async function runNormalizedTrainingDateSweep({
     }
     const riderById = new Map((context.riders ?? []).map(rider => [rider.id, rider]));
     await forEachTeamBounded(context.teams, teamConcurrency, async (team) => {
-      const unsafeSeason = !final && index.activeSeasonId !== undefined && index.activeSeasonId !== job.season.id;
-      if (unsafeSeason && !workByTeam.has(team.id)) return;
+      const unsafeSeason = !final && !carried && index.activeSeasonId !== undefined && index.activeSeasonId !== job.season.id;
+      if ((unsafeSeason || carried) && !workByTeam.has(team.id)) return;
       if (retryOnly && !['pending', 'partial'].includes(workByTeam.get(team.id)?.status)) return;
       if (workByTeam.get(team.id)?.status === 'needs_reconciliation') return;
       if (final && !workByTeam.has(team.id) && !existedAt(team, final.cutoff, ['created_at', 'comeback_at'])) return;
@@ -561,7 +579,7 @@ export async function runNormalizedTrainingDateSweep({
       // Not on a season's final date (#6924) or a historical season, and not for bank, frozen
       // or test teams (they keep the alarm path), and only until the date's deadline (the RPC
       // refuses later, so an old date never costs a call per restart).
-      const admissible = !final && !unsafeSeason && !team.is_bank && !team.is_frozen && !team.is_test_account
+      const admissible = !final && !carried && !unsafeSeason && !team.is_bank && !team.is_frozen && !team.is_test_account
         && now < trainingDateDeadline(job.tickDate);
       // #6439: a rider in another team's roster for the date trains there, so he is never a candidate.
       const lateFor = work => (admissible ? lateRiderIds(work, currentIds).filter(id => (rosterOwner.get(id) ?? team.id) === team.id) : []);
@@ -574,7 +592,7 @@ export async function runNormalizedTrainingDateSweep({
         if (registered8614) reportFrozenAiWorkSkipped({ teamId: team.id, tickDate: job.tickDate, logger });
         return;
       }
-      const divisionId = final ? (seasonDivisions.get(team.id) ?? team.league_division_id) : team.league_division_id;
+      const divisionId = final || carried ? (seasonDivisions.get(team.id) ?? team.league_division_id) : team.league_division_id;
       const days = workByTeam.get(team.id)?.game_days ?? context.gameDaysByDivision.get(divisionId);
       // Division-less teams use the calendar-day fallback (isLegacyCalendarTickTeam). A parked team
       // never ticks (#6536). Switch off: an unparked human team without a division still ticks;
@@ -603,10 +621,12 @@ export async function runNormalizedTrainingDateSweep({
         // evening run) keeps its date: the late RPC keeps the opening snapshot when
         // nothing has trained the riders since, so the date settles instead of quarantine.
         // Not a season's final date (#6924): the transition's season-start resets have
-        // already moved the riders, which the late RPC cannot see.
+        // already moved the riders, which the late RPC cannot see. #9704: after a cutover that
+        // opened late (openedAt) those resets ARE the date's opening, so it uses the late RPC too;
+        // the RPC still refuses when anything has trained the riders since.
         const late = !workByTeam.has(team.id) && now >= trainingDateDeadline(job.tickDate);
         const lateBridge = late && days.every(day => day < 0);
-        let work = workByTeam.get(team.id) ?? await registerWork({ supabase, teamId: team.id, seasonId: job.season.id, tickDate: job.tickDate, gameDays: days, riderIds: currentIds, now, lateBridge, lateDate: late && !lateBridge && !final });
+        let work = workByTeam.get(team.id) ?? await registerWork({ supabase, teamId: team.id, seasonId: job.season.id, tickDate: job.tickDate, gameDays: days, riderIds: currentIds, now, lateBridge, lateDate: late && !lateBridge && (!final || Boolean(final.openedAt)) });
         if (!work) { deferredLateTeams.add(team.id); waitingForDate = true; return; }
         tracked = true;
         // #8606: a rider who joined after the date was registered (in no roster on the date)
@@ -664,6 +684,13 @@ export async function runNormalizedTrainingDateSweep({
           ? { pressReads: true, pressMemory: createTrainNowPressMemory(),
             pressRuns: work.game_days.map(gameDay => ({ gameDay, riderIds: [...readiness.eligibleRiderIds] })) }
           : null;
+        // #9704: after the opening the player's plans live in the new season (copied there). AI
+        // teams have no copy, so they keep the plans of the date's own season.
+        const planSeason = (final?.openedAt || carried) && team.is_ai !== true && index.activeSeasonId
+          ? { planSeasonId: index.activeSeasonId } : null;
+        // The cutover has moved the team to its next division, so the races ridden on the date are
+        // found by the date itself.
+        const racesByDate = final?.openedAt || carried ? { racesByDate: true } : null;
         for (const gameDay of work.game_days) {
           failingGameDay = gameDay;
           allDays.add(gameDay); summary.planned++;
@@ -672,12 +699,20 @@ export async function runNormalizedTrainingDateSweep({
             now, tickDateOverride: job.tickDate, gameDay, dateGameDays: work.game_days, executedBy: 'assistant',
             eligibleRiderIds: readiness.eligibleRiderIds, unresolvedSlotsByRider: readiness.unresolvedSlotsByRider,
             deadlineAt: readiness.deadlineAt.toISOString(), deadlineReached: readiness.deadlineReached,
-            ...memory,
+            ...memory, ...planSeason, ...racesByDate,
           });
           summary.ran = true;
           if (result?.alreadyRan) summary.alreadyRan++; else summary.swept++;
         }
       } catch (error) {
+        // #9704: the cutover started while this sweep was running. Nothing was written for the
+        // team, and nothing is wrong: the date waits for the opening like the rest.
+        if (isTrainingLockedByCutover(error)) {
+          waitingForDate = true;
+          if (!tracked) untrackedFailure = true; // the next full pass must still register the team
+          summary.awaitingCutover = (summary.awaitingCutover ?? 0) + 1;
+          return;
+        }
         // best-effort per team: retain durable work and continue unaffected teams.
         summary.failed++; summary.failures.push({ teamId: team.id, tickDate: job.tickDate, gameDay: failingGameDay ?? (days.length === 1 ? days[0] : days.join(",")), message: error.message });
         if (!tracked) untrackedFailure = true;

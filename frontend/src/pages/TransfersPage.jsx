@@ -30,6 +30,9 @@ import { cycleSortState } from "../lib/riderSort.js";
 // .tsx-modul importeret som .js (TypeScripts egen konvention — samme mønster som
 // ReportTradeDialog.js i TeamTransferHistoryTab.jsx).
 import TradeListPage from "./TradeListPage.js"; // #5257: "Alle handler"-fanens krop
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
+import ListedRiders from "../components/emptyStates/ListedRiders.tsx";
+import { otherListings } from "../components/emptyStates/otherListings.ts";
 import {
   AmountInput, EmptyState, ErrorState, ExchangeIcon, InboxIcon, PageLoader,
   PageHeader, Section, Button, Select, Tabs, TabList, Tab, BlockedNote,
@@ -47,7 +50,9 @@ import TeamCell from "../components/rider/TeamCell";
 import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
-import { DataTable, MoreIcon } from "../components/ui";
+import { MoreIcon } from "../components/ui";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { legacyMarketHidden, MARKET_COLUMN_GROUPS, standardMarketColumns } from "../components/transfers/marketColumnChoice.ts";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import SavedFilters, { useHideSavedFilters } from "../components/filters/SavedFilters.tsx";
 import { riderOverallRating } from "../lib/riderRating";
@@ -70,6 +75,11 @@ import {
 
 // Numeriske kolonner + evner starter faldende ved første header-klik ("bedst/
 // dyrest øverst"), som resten af sidens tabeller (riderSort-konventionen).
+// #9329: med tabelstandarden tændt findes alle evner altid i kolonnesættet;
+// kolonnearket skjuler dem (TanStacks kolonnesynlighed), i stedet for at siden
+// fjerner dem fra sættet.
+const ALL_ABILITY_KEYS = new Set(ABILITY_KEYS);
+
 const MARKET_SORT_DESC_FIRST_KEYS = new Set(["age", "listed", "value", "salary", "price", "autoPrice", "rating", ...ABILITY_KEYS]);
 
 // #9162: auto-prisen som tal, eller null naar opslaget ingen har (eller serveren
@@ -1289,12 +1299,17 @@ export default function TransfersPage() {
   // handlinger bor i et ark (bundark på telefon, panel på computer).
   const [sheetListingId, setSheetListingId] = useState(/** @type {string | null} */ (null));
   const isMobile = useIsMobileViewport();
+  // #9447: tomme faner som rolig linje bag kontakten empty_states_9447.
+  const emptyLine = /** @type {{ variant: "card" | "line", framed: boolean }} */ (
+    useEmptyStatesEnabled() ? { variant: "line", framed: false } : { variant: "card", framed: true });
   const scouting = useScouting();
-  // Skills A (ejer 4/12): alle 15 evner vises som standard og kan skjules.
+  // Den gamle tabel starter med alle evner. Bevar sættet til telefonens lagernøgle.
   const {
     visibleStats: marketStats, toggleStat: toggleMarketStat, showAll: showAllMarketStats, hideAll: hideAllMarketStats,
   } = useStatsToggle({ storageKey: "cz-market-visible-stats", defaultVisible: ABILITY_KEYS });
-  const marketAbilityCols = useAbilityColumns(marketStats);
+  const tableEngine = useTableEngine("transfers");
+  const standardDesktop = tableEngine.standard && !isMobile;
+  const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
   const [marketList, setMarketList] = useState("all");
   // Gemte filtre gemmes på kontoen (SavedFilters, #9116).
@@ -1798,7 +1813,8 @@ export default function TransfersPage() {
         const price = listingAutoPrice(l);
         return price == null
           ? <span className="text-cz-3">—</span>
-          : <span className="font-medium text-cz-accent-t" data-testid={`market-auto-price-col-${l.id}`}>{formatNumber(price)}</span>;
+          // #9329: tabelstandarden har ét guld-element pr. visning; tal står i tekstfarven.
+          : <span className={standardDesktop ? "font-medium text-cz-1" : "font-medium text-cz-accent-t"} data-testid={`market-auto-price-col-${l.id}`}>{formatNumber(price)}</span>;
       },
     }] : []),
     ...marketAbilityCols,
@@ -1828,16 +1844,19 @@ export default function TransfersPage() {
           );
         }
         return (
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-haspopup="dialog"
-            data-testid={`market-action-${l.id}`}
-            aria-label={isOwn ? t("marketRow.manageAria", { riderName }) : t("marketRow.offerAria", { riderName })}
-            onClick={() => setSheetListingId(l.id)}
-          >
-            {isOwn ? t("marketRow.manage") : t("marketRow.offer")}
-          </Button>
+          // #9329: 26 px kontrol med tabelstandarden (30 px uden).
+          <span className={standardDesktop ? "contents [&_button]:py-1" : "contents"}>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-haspopup="dialog"
+              data-testid={`market-action-${l.id}`}
+              aria-label={isOwn ? t("marketRow.manageAria", { riderName }) : t("marketRow.offerAria", { riderName })}
+              onClick={() => setSheetListingId(l.id)}
+            >
+              {isOwn ? t("marketRow.manage") : t("marketRow.offer")}
+            </Button>
+          </span>
         );
       },
     },
@@ -1846,16 +1865,14 @@ export default function TransfersPage() {
   function marketNameCell(l) {
     const rider = l.rider;
     return (
-      <>
-        <RiderNameCell
-          id={rider?.id}
-          firstname={rider?.firstname}
-          lastname={rider?.lastname}
-          stopPropagation
-          wrap={isMobile}
-          className="text-cz-1 transition-colors hover:text-cz-accent-t"
-        />
-      </>
+      <RiderNameCell
+        id={rider?.id}
+        firstname={rider?.firstname}
+        lastname={rider?.lastname}
+        stopPropagation
+        wrap={isMobile}
+        className="text-cz-1 transition-colors hover:text-cz-accent-t"
+      />
     );
   }
 
@@ -2034,6 +2051,7 @@ export default function TransfersPage() {
                   {/* #4628 (TASTE fork 4): titlen er en handling, ikke en beskrivelse
                       af hvad der mangler, og der er én knap der foerer derhen. */}
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.received")}
                     description={t("empty.receivedHint")}
@@ -2069,6 +2087,7 @@ export default function TransfersPage() {
               {sentOffers.length === 0 && sentSwaps.length === 0 ? (
                 <Section>
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.sent")}
                     description={t("empty.sentHint")}
@@ -2078,6 +2097,9 @@ export default function TransfersPage() {
                       </Button>
                     }
                   />
+                  {emptyLine.variant === "line" && otherListings(listings, myTeamId).length > 0 ? (
+                    <ListedRiders listings={otherListings(listings, myTeamId)} seasonYear={seasonYear} />
+                  ) : null}
                 </Section>
               ) : (
                 sentOffers.map(o => (
@@ -2103,6 +2125,7 @@ export default function TransfersPage() {
               {archivedCount === 0 ? (
                 <Section>
                   <EmptyState
+                    {...emptyLine}
                     icon={<InboxIcon size={26} aria-hidden="true" />}
                     title={t("empty.archive")}
                     description={t("empty.archiveHint")}
@@ -2177,13 +2200,33 @@ export default function TransfersPage() {
               {/* #9011 (ejer 4/12, wireframe 02b): rytterdatabasens TASTE-tabel.
                   Titellinjen bærer listevalg, søg, filtre og kolonner; telefonen
                   har chip-rækken (Filtre N, aktive filtre, Gemte filtre sidst). */}
-              <DataTable
+              <EngineDataTable
+                // Telefonen beholder DataTable og lagernøglen for sit eget kolonnesæt.
+                engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
+                standardProps={{
+                  tableId: "transfers",
+                  columns: standardDesktop ? standardMarketColumns(marketColumns) : marketColumns,
+                  legacyColumns: legacyMarketHidden,
+                  columnGroups: MARKET_COLUMN_GROUPS.map((key) => ({ key, label: t(`marketColumns.groups.${key}`) })),
+                  // Bevar skriftstørrelsen på evnerne og giv alle 17 plads i T2-rammen.
+                  className: [
+                    // Tællelinjen med Markér alle skal kunne nås uden at rulle til sidste opslag.
+                    "[&>div:has(>[data-market-count])]:sticky [&>div:has(>[data-market-count])]:bottom-0",
+                    "[&>div:has(>[data-market-count])]:z-table-head [&_[data-table-frame]]:[--cz-mobile-nav-offset:2rem]",
+                    "[&_th]:tracking-tight [&_td]:text-xs [&_:is(td,th)]:px-0.5",
+                    "[&_th.text-center]:text-3xs [&_:is(td,th).text-center]:px-px",
+                    "[&_[data-ability-value]]:min-w-5 [&_[data-ability-value]]:px-0.5",
+                    "[&_td]:font-data [&_td_button]:px-1 [&_td_button]:gap-0.5 [&_[data-potential-value]]:mx-0",
+                    !autoAccept && "[&_td[data-cell=name]]:text-sm [&_:is(td,th):not(.text-center)]:px-1",
+                  ].filter(Boolean).join(" "),
+                }}
                 // Ejer 4/12 (afv-01): lave rækker, som før.
                 dense
                 mobileNameMinClass="min-w-20"
                 label={t("modes.market")}
                 columns={marketColumns}
-                rows={filteredListings}
+                // Rækkerne tegnes først, når tabellen er valgt (EngineDataTable.tsx).
+                rows={tableEngine.ready ? filteredListings : []}
                 rowKey={(l) => l.id}
                 rowProps={(l) => (selectedListingIds.has(l.id)
                   ? { className: "bg-cz-subtle" }
@@ -2249,8 +2292,12 @@ export default function TransfersPage() {
                     }
                   />
                 )}
-                empty={listings.length === 0 ? (
+                empty={!tableEngine.ready ? (
+                  <SkeletonLines lines={4} />
+                ) : listings.length === 0 ? (
                   <EmptyState
+                    {...emptyLine}
+                    inTable
                     icon={<BikeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoListings")}
                     description={t("empty.marketNoListingsHint")}
@@ -2262,6 +2309,8 @@ export default function TransfersPage() {
                   />
                 ) : (
                   <EmptyState
+                    {...emptyLine}
+                    inTable
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoMatches")}
                     description={t("empty.marketNoMatchesHint")}
@@ -2272,8 +2321,11 @@ export default function TransfersPage() {
                     }
                   />
                 )}
-                count={filteredListings.length > 0 ? (
-                  <span className="flex flex-wrap items-center justify-between gap-2">
+                count={tableEngine.ready && filteredListings.length > 0 ? (
+                  <span
+                    data-market-count={standardDesktop ? "" : undefined}
+                    className={`flex flex-wrap items-center justify-between gap-2${standardDesktop ? " min-h-8 border-t border-cz-border bg-cz-card px-2" : ""}`}
+                  >
                     <span>{t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}</span>
                     {/* #2451: "Markér alle" er en stille kontrol, kun når der er egne opslag blandt de viste. */}
                     {selectedListingIds.size === 0 && myVisibleListings.length > 0 && (

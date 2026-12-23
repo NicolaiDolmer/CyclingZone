@@ -1,0 +1,23 @@
+{
+  "version": "7.685",
+  "date": "2026-12-22",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "area": "interface",
+      "en": {
+        "title": "Corner notifications now close on their own time",
+        "body": "A new one no longer keeps the older ones on screen."
+      },
+      "da": {
+        "title": "Beskederne i hjørnet lukker nu hver til sin tid",
+        "body": "En ny besked holder ikke længere de gamle fast på skærmen."
+      },
+      "refs": [
+        9701
+      ]
+    }
+  ]
+}

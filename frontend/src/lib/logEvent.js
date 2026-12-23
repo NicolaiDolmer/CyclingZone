@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { hasAnalyticsConsent } from "./consent.jsx";
 import { getAuthedUser } from "./getAuthedUser.js";
 import { isSquadDrafted, isTeamNewlyCreated } from "./teamDrafted.js";
 import { getSessionId } from "./sessionId.js";
@@ -18,8 +19,6 @@ import { registerViewerCache } from "./viewerCacheRegistry.ts";
 //
 // Master-listen KNOWN_EVENTS er Detector E's reference for hvilke events der
 // bør have impressions. Tilføj nye events her samtidig med at de instrumenteres.
-
-const CONSENT_KEY = "cz_consent_v1";
 
 /** @type {string | null} */
 let cachedUserId = null;
@@ -42,17 +41,6 @@ export function resetLogEventIdentity() {
   identityGeneration += 1;
 }
 registerViewerCache(resetLogEventIdentity);
-
-function hasAnalyticsConsent() {
-  try {
-    const raw = localStorage.getItem(CONSENT_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    return parsed?.analytics === true;
-  } catch {
-    return false;
-  }
-}
 
 async function lookupIdentity() {
   const user = await getAuthedUser();
@@ -328,7 +316,8 @@ async function _logEvent(name, data, expectedUserId, onSent) {
   // ikke sendt og markeres ikke som sendt (#9537-kontrol 5).
   if (mirrorToPosthog(name, data, identity.userId)) onSent?.();
   if (!toPostgres) return;
-  if (!found.current()) return; // sidste tjek lige før afsendelsen (#9537-kontrol 3)
+  // Både konto og samtykke kan have ændret sig under identitetsopslaget.
+  if (!found.current() || !hasAnalyticsConsent()) return;
   const { error } = await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,
@@ -442,7 +431,7 @@ async function _logFirstEvent(name, data) {
     mirrorToPosthog(name, data, identity.userId);
   }
   if (!toPostgres) return;
-  if (!found.current()) return; // sidste tjek lige før afsendelsen (#9537-kontrol 3)
+  if (!found.current() || !hasAnalyticsConsent()) return;
   await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,
@@ -519,22 +508,23 @@ async function _flushPendingSignup() {
   if (pending !== PENDING_SIGNUP && pending !== PENDING_SIGNUP_POSTHOG_SENT) return;
   // Postgres venter på consent — markøren bevares til consent gives (samme gate
   // som øvrige events). PostHog følger sin egen gate.
-  const { toPostgres, toPosthog } = activeSinks();
+  const { toPostgres: allowedAtStart, toPosthog } = activeSinks();
   const posthogDue = toPosthog && pending === PENDING_SIGNUP;
-  if (!toPostgres && !posthogDue) return;
+  if (!allowedAtStart && !posthogDue) return;
   const found = await identityForSend();
   if (!found || !found.current()) return;
   const { identity } = found;
-  if (posthogDue) {
-    mirrorToPosthog("signup", {}, identity.userId);
-    if (!toPostgres) {
+  if (posthogDue) mirrorToPosthog("signup", {}, identity.userId);
+  const toPostgres = allowedAtStart && hasAnalyticsConsent();
+  if (!toPostgres) {
+    if (posthogDue) {
       try {
         localStorage.setItem(PENDING_SIGNUP_KEY, PENDING_SIGNUP_POSTHOG_SENT);
       } catch {
         // best-effort
       }
-      return;
     }
+    return;
   }
   if (!found.current()) return;
   await supabase.from("player_events").insert({

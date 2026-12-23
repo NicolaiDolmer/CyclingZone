@@ -65,8 +65,6 @@
   },
   "history": {
     "subtitle": "Your completed auctions: bought, sold and lost bids.",
-    "tabActive": "Active",
-    "tabHistory": "History ({count})",
     "statBought": "Bought",
     "statSold": "Sold",
     "statSpent": "Spent",
@@ -74,6 +72,7 @@
     "filterAll": "All",
     "filterBought": "Bought ({count})",
     "filterSold": "Sold ({count})",
+    "totalsError": "Could not load the totals.",
     "emptyWon": "You haven't won any auctions yet",
     "emptySold": "You haven't sold any riders yet",
     "emptyLost": "No lost auctions in your history",
@@ -85,13 +84,22 @@
     "colPrice": "Price",
     "colTime": "Time",
     "noBids": "No bids",
+    "bidWarBadge": "Bid war · {bids, plural, one {1 bid} other {# bids}}, {teams, plural, one {1 team} other {# teams}}",
     "bidsCount": "{count, plural, one {1 bid} other {# bids}}",
     "bidsUniqueBidders": "{count, plural, one {1 team} other {# teams}}",
-    "bidWarBadge": "Bid war · {bids, plural, one {1 bid} other {# bids}}, {teams, plural, one {1 team} other {# teams}}",
     "pageOf": "Page {page} of {total}",
     "prev": "Previous",
     "next": "Next",
-    "viewBidWar": "View bid war"
+    "viewBidWar": "View bid war",
+    "activeAuctions": "Active auctions",
+    "badgeBought": "Bought",
+    "badgeSold": "Sold",
+    "badgeSelf": "Internal trade",
+    "bidWar": "Bid war",
+    "noSeller": "No seller",
+    "notSold": "Not sold",
+    "unknownTeam": "Unknown team",
+    "noEndTime": "No end time"
   },
   "bidWar": {
     "title": "Bid war: {rider}",
@@ -165,6 +173,13 @@
   },
   "list": {
     "countLine": "Showing {shown} of {total} auctions"
+  },
+  "seasonChange": {
+    "paused": "Season {season} is being prepared. Auctions are paused and continue when it opens. Your bids still count.",
+    "pausedNoSeason": "The new season is being prepared. Auctions are paused and continue when it opens. Your bids still count.",
+    "pausedTimer": "Pause",
+    "retireeBefore": "He retires when the season ends, so his auction must finish before {day} {time}.",
+    "retireeTooLate": "He retires when the season ends. It is too late to auction him."
   },
   "timer": {
     "completed": "Completed",

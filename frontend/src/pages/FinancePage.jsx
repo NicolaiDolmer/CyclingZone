@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
+import { useAuctionsCrossSeason } from "../lib/auctionsCrossSeasonFlag.ts";
 import { formatNumber } from "../lib/intl";
 import LockedSaleEscrows, { LockedSalesLine } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
 import { renderBackendMessage } from "../lib/backendMessage";
@@ -148,11 +149,12 @@ export default function FinancePage() {
   // sidehovedets "Vis mig rundt" (første-besøgs-kortet over indholdet er væk, TASTE
   // F3: tip bor i rundvisningen); kortets løn- og lån-forklaring er to trin her. #986: tour peger nu på Overblik-fanens elementer
   // (balance-grid + gældsloft); transaktionshistorik flyttede til Historik-fanen.
+  const crossSeason = useAuctionsCrossSeason(); // #8875
   const tourSteps = useMemo(() => [
     {
       target: "[data-tour='finance-balance']",
       title: t("tour.balance.title"),
-      body: t("tour.balance.body"),
+      body: t(crossSeason ? "tour.balance.bodyCrossSeason" : "tour.balance.body"),
     },
     {
       target: "[data-tour='finance-debt-ceiling']",
@@ -169,7 +171,7 @@ export default function FinancePage() {
       title: t("hint.loans.title"),
       body: t("hint.loans.body"),
     },
-  ], [t]);
+  ], [t, crossSeason]);
 
   useEffect(() => {
     if (!forecastLoading && forecast) logEvent("feature_finance_forecast_card_viewed");
@@ -576,6 +578,11 @@ export default function FinancePage() {
   // #1012: max_principal/max_fee/max_total_debt kommer fra backend (samme formel
   // som serverens loft-validering — ingen klient-kopi der kan drifte).
   const maxPrincipal = selectedConfig?.max_principal ?? null;
+  // #1012: max_total_debt er kun det nye lån med gebyr. Teksten siger, hvor stor gælden
+  // bliver, så den nuværende gæld lægges til. Mangler et af tallene, vises linjen ikke.
+  const debtNow = /** @type {any} */ (loanData)?.total_debt;
+  const newLoanDebt = selectedConfig?.max_total_debt;
+  const debtAtMaxLoan = Number.isFinite(debtNow) && Number.isFinite(newLoanDebt) ? debtNow + newLoanDebt : null;
   const exceedsMax = maxPrincipal != null && loanAmountNum > maxPrincipal;
   // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
   const maxLoan = maxLoanNow(configs);
@@ -905,14 +912,18 @@ export default function FinancePage() {
                     <div className="flex items-center justify-between gap-2 -mt-2 mb-4">
                       <p className="text-cz-3 text-xs leading-snug">
                         {t("loans.take.maxBorrowable", { value: formatNumber(maxPrincipal) })}
-                        <br />
-                        <span className="text-cz-2">
-                          {t("loans.take.maxBorrowableDetail", {
-                            fee: formatNumber(selectedConfig.max_fee || 0),
-                            total: formatNumber(selectedConfig.max_total_debt || 0),
-                            ceiling: formatNumber(selectedConfig.debt_ceiling || 0),
-                          })}
-                        </span>
+                        {debtAtMaxLoan != null && (
+                          <>
+                            <br />
+                            <span className="text-cz-2">
+                              {t("loans.take.maxBorrowableDetail", {
+                                fee: formatNumber(selectedConfig.max_fee || 0),
+                                total: formatNumber(debtAtMaxLoan),
+                                ceiling: formatNumber(selectedConfig.debt_ceiling || 0),
+                              })}
+                            </span>
+                          </>
+                        )}
                       </p>
                       {/* #2815: nedtonet fra en fremtrædende secondary-knap til en
                           tekst-agtig ghost-knap — max-lånbart-tallet er stadig ét klik

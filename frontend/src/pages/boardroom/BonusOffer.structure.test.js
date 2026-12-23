@@ -41,7 +41,7 @@ test("#4557 bonus: ekstra-maalets titel gaar gennem den kanoniske resolver (aldr
 });
 
 test("#4557 bonus: en fejlet accept siger det, i stedet for at se ud som om intet skete (#2718-klassen)", () => {
-  assert.match(source, /setFailed\(true\)/);
+  assert.match(source, /setFailed\(\{ errorCode: data\?\.errorCode \?\? null \}\)/);
   assert.match(source, /t\("boardroom\.bonusOffer\.actionFailed"\)/);
 });
 

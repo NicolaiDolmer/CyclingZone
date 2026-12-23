@@ -39,10 +39,14 @@ import {
   Tab,
   TeamIcon,
   ChevronLeftIcon,
-  DataTable,
   Segmented,
   HeroStats,
+  SkeletonLines,
 } from "../components/ui";
+import AbilityValue from "../components/ui/AbilityValue.tsx";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import TableTitleBar from "../components/ui/TableTitleBar.tsx";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { TEAM_PROFILE_TABS as TABS, resolveTeamProfileTab } from "../lib/teamProfileTabs.js";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 
@@ -76,7 +80,12 @@ export default function TeamProfilePage() {
   // #4628: ryttertypen foldes ind i navnecellens underlinje på mobil og skal
   // dér være TEKST — samme kilde som Akademiets fold bruger.
   const { t: tTypes } = useTranslation("riderTypes");
+  const { t: tRider } = useTranslation("rider");
   const typeColumnLabel = useTypeColumnLabel(); // #5435
+  // #9329: telefonen beholder D-047 og sit lokale kolonnevalg.
+  const tableEngine = useTableEngine("team_profile");
+  const isMobile = useIsMobileViewport();
+  const standard = tableEngine.standard && !isMobile;
   // #3071: sæson-referenceår til alders-visning/badges (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
   const [team, setTeam] = useState(null);
@@ -224,7 +233,7 @@ export default function TeamProfilePage() {
   // #2849 bølge 5c: T3-kort-anatomi (ejer-revision 24/7) — hero'en er et kort
   // med back-link OVER sig, ikke et full-bleed-bånd. Layout's full-bleed-route-
   // bucket giver stadig ingen padding/cap, så loading/fejl/not-found-grenene
-  // sætter selv den samme ydre max-w-5xl-container som happy-path'en.
+  // bruger profilens normale bredde, indtil truppen kan vises.
   if (loading) return (
     <div className="max-w-5xl mx-auto pt-4 md:pt-6 px-4 md:px-8">
       <PageLoader />
@@ -279,22 +288,26 @@ export default function TeamProfilePage() {
   const squadColumns = [
     {
       key: "nation",
+      slot: "nation",
       header: t("profile.thNation"),
       sortKey: "nationality_code",
       compact: true,
+      tight: standard,
       fold: true,
       foldValue: (r) => getCountryCode3(r.nationality_code) || "—",
       render: (r) => <NationCell code={r.nationality_code} />,
     },
     {
       key: "name",
+      slot: "name",
       header: t("profile.thRider"),
       sticky: true,
+      compact: standard,
       sortKey: "firstname",
       render: (r) => (
         <>
           <RiderLink id={r.id} stopPropagation
-            className="text-cz-1 hover:text-cz-accent-t transition-colors">
+            className={`text-cz-1 hover:text-cz-accent-t transition-colors${standard ? " inline-block max-w-32 whitespace-normal wrap-anywhere" : ""}`}>
             {r.firstname} {r.lastname}
           </RiderLink>
           {/* #1531: skade-badget bliver ved navnet — Status-kolonnen scroller
@@ -309,6 +322,7 @@ export default function TeamProfilePage() {
       // #1755: Status sortérbar på alders-tier — som på eget hold (#1482).
       sortKey: "is_u25",
       compact: true,
+      tight: standard,
       render: (r) => (
         <div className="flex flex-wrap items-center gap-1">
           <RiderBadges badges={[
@@ -327,6 +341,7 @@ export default function TeamProfilePage() {
       sortKey: "birthdate",
       numeric: true,
       compact: true,
+      tight: standard,
       fold: true,
       foldValue: (r) => String(getRiderAge(r.birthdate, seasonYear) ?? "—"),
       render: (r) => <span className="text-cz-2">{getRiderAge(r.birthdate, seasonYear) ?? "—"}</span>,
@@ -344,7 +359,11 @@ export default function TeamProfilePage() {
         const hasSecondary = r.secondary_type && r.secondary_type !== r.primary_type;
         return hasSecondary ? `${primary}/${tTypes(`types.${r.secondary_type}`)}` : primary;
       },
-      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />,
+      // #9447: almindelig tekst. Lange oversættelser må bryde mellem ord,
+      // så fx to spanske roller ikke skubber evnerne ud af rammen.
+      render: (r) => (standard
+        ? <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" className="inline-block w-max max-w-56 whitespace-normal" />
+        : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />),
     },
     {
       key: "value",
@@ -353,12 +372,26 @@ export default function TeamProfilePage() {
       numeric: true,
       compact: true,
       render: (r) => (
-        <span className="text-cz-accent-t font-bold">
+        // #9329 + #9447: ingen guldtal på standarden; værdien står som i rytterdatabasen.
+        <span className={standard ? "text-cz-1 font-semibold" : "text-cz-accent-t font-bold"}>
           {formatCz(getRiderMarketValue(r)).replace(" CZ$", "")}
         </span>
       ),
     },
-    ...STATS.map(({ key, label }) => ({
+    // #9329 + TASTE P22 (ejer 4/12): på standarden står evnerne som én matrix
+    // med den fælles brik (AbilityValue) og evnens fulde navn i overskriftens
+    // tooltip, som i rytterdatabasen. Slukket: kolonnerne er som før.
+    ...STATS.map(({ key, label }) => (standard ? {
+      key,
+      slot: "abilities",
+      group: "abilities",
+      sheetLabel: tRider(`racePreview.derived.${key}`),
+      header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
+      sortKey: key,
+      numeric: true,
+      tight: "matrix",
+      render: (r) => <AbilityValue value={r[key]} />,
+    } : {
       key,
       header: label,
       sortKey: key,
@@ -371,7 +404,21 @@ export default function TeamProfilePage() {
         </span>
       ),
     })),
+  ].map((column) => {
+    // Kun flag, navn og evner får faste pladser. Resten beholder profilens
+    // rækkefølge (Status, Alder, Naturlig rolle, Værdi) i standardtabellen.
+    if (!standard || column.slot === "abilities") return column;
+    return { ...column, group: "rider", sheetLabel: column.header };
+  });
+
+  const squadViewOptions = [
+    { value: "current", label: t("profile.viewCurrent", { count: currentRiders.length }) },
+    { value: "upcoming", label: t("profile.viewUpcoming", { count: upcomingCount }) },
   ];
+  const squadLabel = t("profile.squadTitle", { count: currentRiders.length });
+  const squadPicker = hasTransfers && (
+    <Segmented label={squadLabel} value={squadView} onChange={setSquadView} options={squadViewOptions} />
+  );
 
   // #2849 bølge 5: hero stat-række — de fire altid-kendte holdtal + (hvis en
   // sæsonplacering findes) point/etapesejre/GC-sejre. Erstatter de to separate
@@ -399,6 +446,11 @@ export default function TeamProfilePage() {
   // #5831: sekundær besked-knap; AI/bank har ingen manager, egen-hold skjules af knappen selv.
   const canMessageManager = Boolean(team.manager_name) && !team.is_ai && !team.is_bank;
 
+  // T3 wide på truppen alene. Hold hoved, faner og tabel på samme kanter.
+  const profileWidth = standard && activeTab === "squad"
+    ? "max-w-[1600px] px-4"
+    : "max-w-5xl px-4 md:px-8";
+
   const TAB_LABELS = {
     squad: t("profile.tabSquad", { count: currentRiders.length }),
     results: t("profile.tabResults"),
@@ -413,7 +465,7 @@ export default function TeamProfilePage() {
           igen, ikke et full-bleed-bånd. Guldlinjen (T3-signatur) følger kortets
           afrundede topkant, back-linket ligger over kortet, og tabs står under
           kortet på sidens baggrund (rytterprofil-mønstret, RiderStatsPage). */}
-      <div className="max-w-5xl mx-auto pt-4 md:pt-6 px-4 md:px-8">
+      <div className={`${profileWidth} mx-auto pt-4 md:pt-6`}>
         <button type="button" onClick={() => navigate(-1)}
           className="cz-profile-back-target inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors">
           <ChevronLeftIcon size={16} />{t("profile.back")}
@@ -478,7 +530,7 @@ export default function TeamProfilePage() {
         </Tabs>
       </div>
 
-      <div className="max-w-5xl mx-auto pt-5 px-4 md:px-8 pb-24 md:pb-16">
+      <div className={`${profileWidth} mx-auto pt-5 pb-24 md:pb-16`}>
         <div className="flex flex-col gap-[14px]">
 
           {activeTab === "results" && (
@@ -514,10 +566,25 @@ export default function TeamProfilePage() {
               {displayRiders.length === 0 ? (
                 <EmptyState icon={<TeamIcon size={26} aria-hidden="true" />} title={t("profile.noRiders")} />
               ) : (
-                <DataTable
-                  label={t("profile.squadTitle", { count: currentRiders.length })}
+                <EngineDataTable
+                  engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
+                  standardProps={{
+                    tableId: "team_profile",
+                    columnGroups: [
+                      { key: "rider", label: t("profile.thRider") },
+                      { key: "abilities", label: t("squad.mode.abilities") },
+                    ],
+                    titleBar: (columns) => (
+                      <div className="flex items-center justify-between border-b border-cz-border">
+                        {squadPicker && <div className="flex ps-4 py-2.5">{squadPicker}</div>}
+                        <TableTitleBar page="team_profile" columns={columns} className="ms-auto border-b-0! [&_[data-testid=table-columns-open]>span:first-of-type]:not-sr-only! [&_[data-testid=table-columns-open]>span:first-of-type]:text-xs" />
+                      </div>
+                    ),
+                  }}
+                  label={squadLabel}
                   columns={squadColumns}
-                  rows={displayRiders}
+                  rows={tableEngine.ready ? displayRiders : []}
+                  empty={tableEngine.ready ? null : <SkeletonLines lines={4} />}
                   rowKey={(r) => r.id}
                   /* D-047 (#5102): et fremmed hold laeses paa vaerdi + de to
                      evner der afgoer flest loeb; resten via chips/"Fuld tabel". */
@@ -528,17 +595,7 @@ export default function TeamProfilePage() {
                   sort={tableSort.key}
                   sortDir={tableSort.dir}
                   onSort={handleSort}
-                  toolbar={hasTransfers && (
-                    <Segmented
-                      label={t("profile.squadTitle", { count: currentRiders.length })}
-                      value={squadView}
-                      onChange={setSquadView}
-                      options={[
-                        { value: "current", label: t("profile.viewCurrent", { count: currentRiders.length }) },
-                        { value: "upcoming", label: t("profile.viewUpcoming", { count: upcomingCount }) },
-                      ]}
-                    />
-                  )}
+                  toolbar={squadPicker}
                 />
               )}
             </Section>

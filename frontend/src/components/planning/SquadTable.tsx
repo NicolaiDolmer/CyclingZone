@@ -310,7 +310,7 @@ export default function SquadTable({
     </div>
     <div
       ref={wrapRef}
-      className={`overflow-x-clip sm:overflow-x-auto ${compact ? "[&_td]:px-1 [&_th]:px-1 sm:[&_td:first-child]:ps-3 sm:[&_th:first-child]:ps-3 sm:[&_td:last-child]:pe-3 sm:[&_th:last-child]:pe-3" : ""}`}
+      className={`@container/squad overflow-x-clip sm:overflow-x-auto ${compact ? "[&_td]:px-1 [&_th]:px-1 sm:[&_td:first-child]:ps-3 sm:[&_th:first-child]:ps-3 sm:[&_td:last-child]:pe-3 sm:[&_th:last-child]:pe-3" : ""}`}
       data-testid="planning-squad-table"
       data-compact={compact ? "true" : undefined}
     >
@@ -396,7 +396,7 @@ export default function SquadTable({
                             data-testid="planning-season-load"
                             title={tRaces("racehub.pool.loadTitle", { races: load.races, days: load.raceDays })}
                           >
-                            {tRaces("racehub.pool.loadShort", { days: load.raceDays })}
+                            {t("squad.seasonLoad", { days: load.raceDays })}
                           </span>
                         )}
                       </span>
@@ -433,10 +433,10 @@ export default function SquadTable({
                     <span className="text-cz-3">-</span>
                   )}
                 </td>
-                <td className="hidden px-1.5 py-[3px] text-left text-[13px] text-cz-2 sm:table-cell">
+                {/* I en smal ramme er der plads til to linjer på 12 px inden for rækkens 33 px. */}
+                <td className="hidden px-1.5 py-[3px] text-left text-[13px] text-cz-2 sm:table-cell @max-[48rem]/squad:text-xs @max-[48rem]/squad:leading-none @max-[48rem]/squad:[&>span]:whitespace-normal">
                   {type ? (
-                    // Ryttertypen som maerket paa de andre tabeller; aldrig afkortet.
-                    <RiderTypeBadge primaryType={row.type} secondaryType={null} />
+                    <RiderTypeBadge primaryType={row.type} secondaryType={null} appearance="text" />
                   ) : (
                     <span className="text-cz-3">-</span>
                   )}

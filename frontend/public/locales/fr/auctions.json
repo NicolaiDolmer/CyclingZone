@@ -65,8 +65,6 @@
   },
   "history": {
     "subtitle": "Tes enchères terminées : achats, ventes et enchères perdues.",
-    "tabActive": "En cours",
-    "tabHistory": "Historique ({count})",
     "statBought": "Achetés",
     "statSold": "Vendus",
     "statSpent": "Dépensé",
@@ -74,6 +72,7 @@
     "filterAll": "Tout",
     "filterBought": "Achetés ({count})",
     "filterSold": "Vendus ({count})",
+    "totalsError": "Impossible de charger les totaux.",
     "emptyWon": "Tu n'as encore remporté aucune enchère",
     "emptySold": "Tu n'as encore vendu aucun coureur",
     "emptyLost": "Aucune enchère perdue dans ton historique",
@@ -85,13 +84,22 @@
     "colPrice": "Prix",
     "colTime": "Heure",
     "noBids": "Aucune enchère",
+    "bidWarBadge": "Guerre d'enchères · {bids, plural, one {# enchère} other {# enchères}}, {teams, plural, one {# équipe} other {# équipes}}",
     "bidsCount": "{count, plural, one {# enchère} other {# enchères}}",
     "bidsUniqueBidders": "{count, plural, one {# équipe} other {# équipes}}",
-    "bidWarBadge": "Guerre d'enchères · {bids, plural, one {# enchère} other {# enchères}}, {teams, plural, one {# équipe} other {# équipes}}",
     "pageOf": "Page {page} sur {total}",
     "prev": "Précédent",
     "next": "Suivant",
-    "viewBidWar": "Voir la guerre d'enchères"
+    "viewBidWar": "Voir la guerre d'enchères",
+    "activeAuctions": "Enchères actives",
+    "badgeBought": "Acheté",
+    "badgeSold": "Vendu",
+    "badgeSelf": "Transaction interne",
+    "bidWar": "Guerre d'enchères",
+    "noSeller": "Aucun vendeur",
+    "notSold": "Non vendu",
+    "unknownTeam": "Équipe inconnue",
+    "noEndTime": "Aucune heure de fin"
   },
   "bidWar": {
     "title": "Guerre d'enchères : {rider}",
@@ -165,6 +173,13 @@
   },
   "list": {
     "countLine": "Affichage de {shown} enchères sur {total}"
+  },
+  "seasonChange": {
+    "paused": "La saison {season} se prépare. Les enchères sont en pause et reprennent à son ouverture. Tes offres comptent toujours.",
+    "pausedNoSeason": "La nouvelle saison se prépare. Les enchères sont en pause et reprennent à son ouverture. Tes offres comptent toujours.",
+    "pausedTimer": "Pause",
+    "retireeBefore": "Il prend sa retraite à la fin de la saison, son enchère doit donc se terminer avant {day} {time}.",
+    "retireeTooLate": "Il prend sa retraite à la fin de la saison. Il est trop tard pour le mettre aux enchères."
   },
   "timer": {
     "completed": "Terminée",

@@ -88,6 +88,26 @@ test("the sponsor payout in the inbox is recorded as the way in", async ({ page 
   ]);
 });
 
+test("an unknown sponsor gives dashes, never a number or a risk (#8966)", async ({ page }) => {
+  await page.route("**/api/me/finance-forecast*", (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(req) });
+    const body = structuredClone(apiResponse("/api/me/finance-forecast")) as Record<string, unknown> & { inputs: Record<string, unknown> };
+    for (const key of ["projected_sponsor", "projected_sponsor_base", "projected_sponsor_variable",
+      "projected_division_adjustment", "projected_net", "confidence_low", "confidence_high", "risk_tier"]) body[key] = null;
+    Object.assign(body, { warnings: [] });
+    Object.assign(body.inputs, { sponsor_breakdown: null, sponsor_source: null, sponsor_unavailable: true });
+    return json(route, body);
+  });
+  await login(page);
+  await page.goto("/finance");
+  const card = page.locator("div.bg-cz-card", { has: page.getByRole("heading", { name: "Næste sæson · prognose" }) }).last();
+  await expect(card).toBeVisible();
+  await expect(card.locator(".text-2xl")).toHaveText("–");
+  await expect(card.locator(".rounded-full.border").filter({ hasText: /Sund|Stram|Risiko/ })).toHaveCount(0);
+  await expect(card.getByText(/Fallback/)).toHaveCount(0);
+});
+
 test("a closed market gives the reason instead of a loan amount", async ({ page }) => {
   await page.route("**/api/finance/loans", (route) => {
     const req = route.request();

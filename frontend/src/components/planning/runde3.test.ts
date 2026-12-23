@@ -70,6 +70,8 @@ test("load (punkt 5): only known words land on rows, unknown is null, and it sor
 });
 
 test("mobile columns (punkt 2): at most three, at least one, invalid falls back", () => {
+  assert.deepEqual(DEFAULT_MOBILE_COLUMNS, ["routeMatch", "form", "fatigue"]);
+  assert.deepEqual(normalizeMobileColumns(["form", "load", "rating"]), ["form", "load", "rating"]);
   assert.deepEqual(normalizeMobileColumns(null), DEFAULT_MOBILE_COLUMNS);
   assert.deepEqual(normalizeMobileColumns(["nope"]), DEFAULT_MOBILE_COLUMNS);
   assert.deepEqual(normalizeMobileColumns(["form", "routeMatch"]), ["routeMatch", "form"]);
@@ -239,10 +241,10 @@ test("squad table headers stay on one line with the full word in the title (#753
   assert.match(src, /const td = "[^"]*tabular-nums/);
 });
 
-test("squad table type is the shared badge, never truncated (#7535 A)", () => {
+test("squad table type is the shared badge as plain text (#9447), never truncated (#7535 A)", () => {
   const src = readFileSync(new URL("./SquadTable.tsx", import.meta.url), "utf8");
   assert.match(src, /import RiderTypeBadge from "..\/rider\/RiderTypeBadge\.jsx"/);
-  assert.match(src, /<RiderTypeBadge primaryType=\{row\.type\} secondaryType=\{null\} \/>/);
+  assert.match(src, /<RiderTypeBadge primaryType=\{row\.type\} secondaryType=\{null\} appearance="text" \/>/);
   const typeCell = src.slice(src.indexOf("<RiderTypeBadge primaryType") - 250, src.indexOf("<RiderTypeBadge primaryType") + 100);
   assert.doesNotMatch(typeCell, /truncate|max-w-\[4rem\]/);
 });

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { createSupabaseFetchWithRetry } from "../lib/supabaseFetchRetry.js";
 import { AUTH_FAILURE_RESPONSES } from "../lib/authTokenVerification.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -33,7 +34,7 @@ function loadRequireAuth(supabase, setSentryUser) {
 
 function clientReturning(result) {
   return {
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => result }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ abortSignal() { return this; }, maybeSingle: async () => result }) }) }),
   };
 }
 
@@ -87,4 +88,29 @@ test("#7917 fundet hold sættes på requestet", async () => {
   const { req, nextCalls } = await run({ data: team, error: null, status: 200 });
   assert.equal(nextCalls, 1);
   assert.equal(req.team, team);
+});
+
+test("#7659 a stalled GET aborts the real PostgREST request once and returns the existing 503", async t => {
+  const { createClient } = await import("@supabase/supabase-js");
+  const controller = new AbortController();
+  const timeout = t.mock.method(AbortSignal, "timeout", () => controller.signal);
+  t.mock.method(console, "warn", () => {});
+  let attempts = 0;
+  const supabase = createClient("https://unit.invalid", "test", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: createSupabaseFetchWithRetry(async (_url, {signal}) => {
+      attempts++;
+      assert.equal(signal, controller.signal);
+      controller.abort(new DOMException("deadline", "TimeoutError"));
+      signal.throwIfAborted();
+    }, {rowCapReport: null}) },
+  });
+  const auth = loadRequireAuth(supabase, () => assert.fail("unexpected user"));
+  const req = { headers: {authorization: "Bearer valid"}, method: "GET", originalUrl: "/api/club/facilities" };
+  const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
+  await auth(req, res, () => assert.fail("must stop before handler"));
+  assert.equal(attempts, 1);
+  assert.equal(timeout.mock.calls[0].arguments[0], 8000);
+  assert.equal(res.code, 503);
+  assert.deepEqual(res.body, AUTH_FAILURE_RESPONSES.teamLookupFailed.body);
 });

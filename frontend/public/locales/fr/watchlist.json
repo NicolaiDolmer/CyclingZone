@@ -20,6 +20,11 @@
   "thPotential": "Potentiel",
   "thNote": "Note",
   "thAction": "Action",
+  "columnGroups": {
+    "level": "Niveau",
+    "economy": "Économie",
+    "abilities": "Aptitudes"
+  },
   "teamFree": "Agent libre",
   "notePlaceholder": "Note...",
   "addNote": "+ note",
@@ -31,5 +36,17 @@
   "pagination": "Affichage de {from}–{to} sur {total}",
   "prev": "Précédent",
   "next": "Suivant",
-  "auctionStarted": "Enchère lancée.\n\nNote : tu mènes maintenant des enchères équivalant à {total} coureurs (maximum {max}). Le plafond est une limite stricte, tu ne peux donc pas remporter plus de coureurs que ton effectif ne peut en accueillir."
+  "auctionStarted": "Enchère lancée.\n\nNote : tu mènes maintenant des enchères équivalant à {total} coureurs (maximum {max}). Le plafond est une limite stricte, tu ne peux donc pas remporter plus de coureurs que ton effectif ne peut en accueillir.",
+  "suggestions": {
+    "title": "Tu ne suis encore aucun coureur.",
+    "titleShort": "Tu ne suis encore personne.",
+    "body": "Voici ceux qui sont aux enchères en ce moment. Touche l'étoile pour en suivre un.",
+    "bodyShort": "Voici ceux qui sont aux enchères en ce moment.",
+    "searchAll": "Chercher parmi tous les coureurs",
+    "searchAllShort": "Tous les coureurs",
+    "follow": "Suivre",
+    "more": "{count, plural, one {# autre coureur aux enchères} other {# autres coureurs aux enchères}}",
+    "following": "{count, plural, one {Tu suis # coureur.} other {Tu suis # coureurs.}}",
+    "showList": "Voir ma liste de suivi"
+  }
 }

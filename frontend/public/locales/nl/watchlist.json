@@ -20,6 +20,11 @@
   "thPotential": "Potentieel",
   "thNote": "Notitie",
   "thAction": "Actie",
+  "columnGroups": {
+    "level": "Niveau",
+    "economy": "Economie",
+    "abilities": "Vaardigheden"
+  },
   "teamFree": "Transfervrij",
   "notePlaceholder": "Notitie...",
   "addNote": "+ notitie",
@@ -31,5 +36,17 @@
   "pagination": "{from}–{to} van {total} getoond",
   "prev": "Vorige",
   "next": "Volgende",
-  "auctionStarted": "Veiling gestart.\n\nLet op: je staat nu aan de leiding in veilingen voor {total} renners (max. {max}). Het plafond is een harde grens, dus je kunt niet meer renners winnen dan je selectie kan bevatten."
+  "auctionStarted": "Veiling gestart.\n\nLet op: je staat nu aan de leiding in veilingen voor {total} renners (max. {max}). Het plafond is een harde grens, dus je kunt niet meer renners winnen dan je selectie kan bevatten.",
+  "suggestions": {
+    "title": "Je volgt nog geen renners.",
+    "titleShort": "Je volgt nog niemand.",
+    "body": "Dit zijn de renners die nu geveild worden. Tik op de ster om er een te volgen.",
+    "bodyShort": "Deze renners worden nu geveild.",
+    "searchAll": "Zoeken in alle renners",
+    "searchAllShort": "Alle renners",
+    "follow": "Volgen",
+    "more": "{count, plural, one {Nog # renner in de veiling} other {Nog # renners in de veiling}}",
+    "following": "{count, plural, one {Je volgt # renner.} other {Je volgt # renners.}}",
+    "showList": "Mijn volglijst tonen"
+  }
 }

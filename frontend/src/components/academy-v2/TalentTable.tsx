@@ -12,6 +12,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import NationCell from "../rider/NationCell.jsx";
+import { useIsMobileViewport } from "../../hooks/useMediaQuery.ts";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
 import AcademyPrognosisCell, { type AcademyPrognosis } from "../rider/AcademyPrognosisCell.tsx";
 import PotentialEstimate from "../rider/PotentialEstimate.tsx";
@@ -77,6 +78,7 @@ export default function TalentTable({ roster, seasonYear, emptyAction }: {
   seasonYear: number | null;
   emptyAction: ReactNode;
 }) {
+  const mobile = useIsMobileViewport();
   const { t } = useTranslation(["academy", "academyV2"]);
   const typeColumnLabel = useTypeColumnLabel();
 
@@ -118,7 +120,7 @@ export default function TalentTable({ roster, seasonYear, emptyAction }: {
       mobileLabel: t("academyV2:v2.talents.colType"),
       sortKey: "primary_type",
       compact: true,
-      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />,
+      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance={mobile ? "badge" : "text"} stacked={mobile} wrap={!mobile} className={mobile ? "" : "leading-tight"} />,
     },
     {
       key: "squad",

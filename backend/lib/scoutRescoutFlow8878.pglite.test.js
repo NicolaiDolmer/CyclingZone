@@ -243,6 +243,24 @@ test("#9584: to samtidige skrivninger af samme opgave giver ét kig uden RPC-pro
   assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
 });
 
+test("#9632: genkald efter første gemte kig fortsætter nummereringen på samme opgave", async (t) => {
+  const db = await setup(t);
+  await db.query("DELETE FROM scout_actions WHERE team_id = $1", [TEAM]);
+  const { assignment } = await start(db, NOW);
+  await db.query("UPDATE scout_assignments SET target_level = 2 WHERE id = $1", [assignment.id]);
+  const looks = async () => (await db.query(
+    "SELECT look_no FROM scout_actions WHERE assignment_id = $1 ORDER BY look_no", [assignment.id],
+  )).rows;
+
+  let attempts = 0;
+  await assert.rejects(mature(db, LATER, { beforeLook: () => {
+    if (++attempts === 2) throw new Error("afbrudt efter første kig");
+  } }), /afbrudt efter første kig/);
+  assert.deepEqual(await looks(), [{ look_no: 0 }]);
+  assert.equal((await mature(db, LATER)).completed, 1);
+  assert.deepEqual(await looks(), [{ look_no: 0 }, { look_no: 1 }]);
+});
+
 test("#9584: en konflikt på en anden nøgle afbryder modningen og kan genoptages", async (t) => {
   const db = await setup(t);
   await start(db, NOW);

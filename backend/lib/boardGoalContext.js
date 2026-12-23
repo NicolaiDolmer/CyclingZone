@@ -147,11 +147,20 @@ function onlySeniorRaceRows(rows) {
  * 5-årsplanens S5-snapshot trak 1-årsplanens dom ned. Filteret gør også en
  * genkørsel af sæsonslut idempotent (planens eget snapshot tæller aldrig med).
  *
+ * #9603 · ÉN definition af hukommelsen for alle veje, der regner samme tal:
+ * sæsonslut-dommen (economyEngine), prognosen og forhandlingen (/board/status +
+ * /board/request i api.js) kalder denne loader med den aktive sæson; weekend-
+ * kørslen (boardWeekendFinalization) har allerede holdets rækker i hukommelsen
+ * og bruger JS-tvillingen `pickBoardMemorySnapshots` med samme prædikat og
+ * samme rækkefølge. Før læste prognosen pr. plan (board_id) og kunne vise et
+ * andet tal end den senere dom for et hold med flere planer.
+ * `id` er andennøgle, så rækker med samme created_at altid vælges ens.
+ *
  * @param {any} supabase
  * @param {{ teamId: string, seasonId?: string | null, limit?: number }} opts
  * @returns {Promise<{ data: any, error: any }>}
  */
-export async function loadSeasonEndRecentSnapshots(supabase, { teamId, seasonId = null, limit = 3 }) {
+export async function loadSeasonEndRecentSnapshots(supabase, { teamId, seasonId = null, limit = BOARD_MEMORY_SNAPSHOT_LIMIT }) {
   let query = supabase
     .from("board_plan_snapshots")
     .select("goals_met, goals_total, satisfaction_delta")
@@ -159,8 +168,63 @@ export async function loadSeasonEndRecentSnapshots(supabase, { teamId, seasonId 
   if (seasonId != null) query = query.neq("season_id", seasonId);
   const { data, error } = await query
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(limit);
   return { data: data ?? [], error: error ?? null };
+}
+
+/** Antal snapshots bestyrelsens hukommelse ser (applyBoardMemory bruger højst 3). */
+export const BOARD_MEMORY_SNAPSHOT_LIMIT = 3;
+
+/**
+ * #9603 · JS-tvilling til `loadSeasonEndRecentSnapshots` for kaldere, der
+ * allerede har holdets board_plan_snapshots-rækker (weekend-prefetchen).
+ * Samme prædikat og rækkefølge som SQL'en:
+ *   team_id = teamId AND season_id <> seasonId
+ *   ORDER BY created_at DESC (NULLS FIRST), id DESC LIMIT 3
+ * Postgres: `NULL <> x` er NULL, så en række uden season_id falder ud, når der
+ * filtreres. PGlite-prøven `boardMemoryHistory9603.pglite.test.js` holder de to
+ * ens på samme data.
+ *
+ * @param {Array<{ team_id?: string|null, season_id?: string|null, created_at?: string|null, id?: string|number|null, goals_met?: number|null, goals_total?: number|null, satisfaction_delta?: number|null }>} rows
+ * @param {{ teamId: string, seasonId?: string | null, limit?: number }} opts
+ * @returns {Array<{ goals_met: any, goals_total: any, satisfaction_delta: any }>}
+ */
+export function pickBoardMemorySnapshots(rows, { teamId, seasonId = null, limit = BOARD_MEMORY_SNAPSHOT_LIMIT }) {
+  return (rows || [])
+    .filter((row) => row?.team_id === teamId)
+    .filter((row) => seasonId == null || (row?.season_id != null && row.season_id !== seasonId))
+    .sort(compareBoardMemoryRows)
+    .slice(0, limit)
+    .map((row) => ({
+      goals_met: row.goals_met,
+      goals_total: row.goals_total,
+      satisfaction_delta: row.satisfaction_delta,
+    }));
+}
+
+/**
+ * Postgres-paritet for `ORDER BY created_at DESC, id DESC` (DESC = NULLS FIRST).
+ * @param {{ created_at?: string|null, id?: string|number|null }} a
+ * @param {{ created_at?: string|null, id?: string|number|null }} b
+ */
+function compareBoardMemoryRows(a, b) {
+  return compareDescNullsFirst(a?.created_at, b?.created_at)
+    || compareDescNullsFirst(a?.id, b?.id);
+}
+
+/**
+ * @param {any} a
+ * @param {any} b
+ */
+function compareDescNullsFirst(a, b) {
+  const aNull = a == null;
+  const bNull = b == null;
+  if (aNull && bNull) return 0;
+  if (aNull) return -1;
+  if (bNull) return 1;
+  if (a === b) return 0;
+  return a > b ? -1 : 1;
 }
 
 export function buildBoardEvalContext({

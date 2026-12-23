@@ -1,0 +1,172 @@
+[
+  {
+    "file": "1-scoutrapporter-foer-1440.png",
+    "url": "/scouting?tab=reports",
+    "roles": 3,
+    "goldBoxes": 3,
+    "plainText": 0,
+    "first": [
+      "ClimberGC contender",
+      "Climber",
+      "Sprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "1-scoutrapporter-foer-390.png",
+    "url": "/scouting?tab=reports",
+    "roles": 3,
+    "goldBoxes": 3,
+    "plainText": 0,
+    "first": [
+      "ClimberGC contender",
+      "Climber",
+      "Sprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "2-holdets-udvikling-foer-1440.png",
+    "url": "/team?tab=development",
+    "roles": 1,
+    "goldBoxes": 1,
+    "plainText": 0,
+    "first": [
+      "SprinterRouleur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "2-holdets-udvikling-foer-390.png",
+    "url": "/team?tab=development",
+    "roles": 1,
+    "goldBoxes": 1,
+    "plainText": 0,
+    "first": [
+      "SprinterRouleur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "3-akademi-talenter-foer-1440.png",
+    "url": "/academy",
+    "roles": 2,
+    "goldBoxes": 2,
+    "plainText": 0,
+    "first": [
+      "ClimberGC contender",
+      "Sprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "3-akademi-talenter-foer-390.png",
+    "url": "/academy",
+    "roles": 2,
+    "goldBoxes": 2,
+    "plainText": 0,
+    "first": [
+      "ClimberGC contender",
+      "Sprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "4-ungdomstrup-foer-1440.png",
+    "url": "/squads/u23",
+    "roles": 3,
+    "goldBoxes": 3,
+    "plainText": 0,
+    "first": [
+      "ClimberGC contender",
+      "RouleurTime-trialist",
+      "Puncheur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "4-ungdomstrup-foer-390.png",
+    "url": "/squads/u23",
+    "roles": 3,
+    "goldBoxes": 3,
+    "plainText": 0,
+    "first": [
+      "ClimberGC contender",
+      "RouleurTime-trialist",
+      "Puncheur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "5-planlaegning-trup-foer-1440.png",
+    "url": "/planning/workbench?race=wb-dender",
+    "roles": 16,
+    "goldBoxes": 16,
+    "plainText": 0,
+    "first": [
+      "Cobbles specialist",
+      "Puncheur",
+      "Puncheur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "5-planlaegning-trup-foer-390.png",
+    "url": "/planning/workbench?race=wb-dender",
+    "roles": 0,
+    "goldBoxes": 0,
+    "plainText": 0,
+    "first": [],
+    "hScroll": false
+  },
+  {
+    "file": "6-holdudtagelse-foer-1440.png",
+    "url": "/races/race-free-1?tab=team",
+    "roles": 5,
+    "goldBoxes": 5,
+    "plainText": 0,
+    "first": [
+      "Sprinter/Rouleur",
+      "Rouleur",
+      "Rouleur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "6-holdudtagelse-foer-390.png",
+    "url": "/races/race-free-1?tab=team",
+    "roles": 5,
+    "goldBoxes": 5,
+    "plainText": 0,
+    "first": [
+      "Sprinter/Rouleur",
+      "Rouleur",
+      "Rouleur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "7-traening-udvikling-foer-1440.png",
+    "url": "/training?tab=development&xp=1",
+    "roles": 12,
+    "goldBoxes": 12,
+    "plainText": 0,
+    "first": [
+      "Climber",
+      "Climber",
+      "Sprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "7-traening-udvikling-foer-390.png",
+    "url": "/training?tab=development&xp=1",
+    "roles": 1,
+    "goldBoxes": 1,
+    "plainText": 0,
+    "first": [
+      "Climber/GC contender"
+    ],
+    "hScroll": false
+  }
+]

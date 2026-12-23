@@ -1,0 +1,16 @@
+{
+  "verdensrangliste-1024-valg-a-foer": {
+    "tabelBredde": 467,
+    "rammeBredde": 439,
+    "vandretRul": true,
+    "pointAfskaaret": 50,
+    "pointCeller": 50,
+    "afkortedeNavne": 0,
+    "pointKolonne": {
+      "x": 627,
+      "y": 296,
+      "w": 53,
+      "h": 401
+    }
+  }
+}
