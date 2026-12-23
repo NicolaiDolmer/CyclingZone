@@ -161,7 +161,8 @@ test("#6350: two groups split at the same place, and each is told at its own tim
   await expect(film).toContainText("km 58 · 1:27:02");
   await expect(marked).toContainText("Calder");
   await expect(ring).toHaveCount(1);
-  await expect(status).toHaveText("km 58 · 1:27:02. Calder +12:02");
+  // Loggen har målt hans gruppe 12:00 efter fronten både før og efter stedet.
+  await expect(status).toHaveText("km 58 · 1:27:02. Calder +12:00");
   // Rækken har en kant i tekstens farve, også når systemet bestemmer farverne. En baggrund alene ses næsten ikke.
   for (const forcedColors of ["none", "active"] as const) {
     await page.emulateMedia({ forcedColors });

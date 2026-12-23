@@ -19,7 +19,7 @@
 import type { TimelineEvent } from "../../../lib/stageSplitTimes.ts";
 import type { AttackStoryLine } from "../AttackStory8045.tsx";
 import {
-  groupMembersAt, groupOfRider, type CaughtLater, type GroupSpan, type RaceStory, type ReplayGroup, type StoryLine, type StoryMoment, type StoryNarrative,
+  groupMembersAt, groupOfRider, type CaughtLater, type GroupSpan, type RaceStory, type ReplayGroup, type StoryLine, type StoryMoment,
 } from "../stagePageV2/raceStoryModel.ts";
 import type { V6ClockEvent, V6FilmClock } from "./v6FilmClock.ts";
 import type { V6FilmLine, V6SplitLine } from "./v6RaceFilmModel.ts";
@@ -206,8 +206,9 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     // En blandet årsag er gruppens. Hvilken del der gjaldt en enkelt rytter, siger loggen ikke.
     if (!split?.reason || !line.mineIds.length || (split.reason === "mixed" && ridersOf(line).length < 2)) return null;
     if (split.riders.length && split.riders.every((id) => mine.has(id))) return split.reason;
-    // Er andre hold med, står der aldrig en årsag, når din egen rytter havde ordre om grupetto: deres ordrer er private.
-    const silent = !ownOrders || split.reason === "grupetto" || line.mineIds.some((id) => inGrupetto(id, split.toKm));
+    // Er andre hold med, står der aldrig en årsag, når en af dine i gruppen havde ordre om grupetto: deres ordrer er private.
+    const own = [...line.mineIds, ...split.riders.filter((id) => mine.has(id))];
+    const silent = !ownOrders || split.reason === "grupetto" || own.some((id) => inGrupetto(id, split.toKm));
     return silent ? null : split.reason;
   };
   /** caught: rytterne blev først hentet dér. Hvornår de derefter blev sat, siger loggen ikke, så linjen får ingen tid. */
@@ -252,16 +253,15 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
 
   const happened = (part: Part, km: number, time: number) => part.km <= km + KM_EPS && (part.known == null || part.known <= time + TIME_EPS);
   /** Linjen med de hændelser, der er sket. Sted og tid er den senestes. */
-  const told = ({ id, base, parts }: Entry, known: Part[]): V6OwnTimeLine => {
+  const told = ({ id, base }: Entry, known: Part[]): V6OwnTimeLine => {
     const latest = known[known.length - 1];
     const seen = { id, time: latest.time, known: latest.known, latest: ridersOf(latest.line), alone: known.length === 1 && latest.alone,
       reason: known.every((p) => p.reason === latest.reason) ? latest.reason : null };
     if (!("parts" in base) || !base.parts?.length) return { ...base, ...seen };
     const of = known.map((p) => p.line as StoryLine);
     const riderIds = [...new Set(of.flatMap(ridersOf))];
-    const narratives = base.narratives?.filter((n: StoryNarrative) => n.km == null
-      ? known.length === parts.length
-      : known.some((p) => Math.abs(p.km - (n.km as number)) < KM_EPS && (n.riderIds ?? []).every((r) => ridersOf(p.line).includes(r))));
+    const narratives = base.narratives?.filter(({ km, riderIds: named = [] }) =>
+      known.some((p) => km != null && Math.abs(p.km - km) < KM_EPS && named.every((r) => ridersOf(p.line).includes(r))));
     return {
       ...base, ...seen, km: latest.km, kmTo: null, span: false, count: known.length, riderIds,
       mineIds: [...new Set(of.flatMap((l) => l.mineIds))], data: { ...base.data, riders: riderIds.length }, narratives,
@@ -299,8 +299,8 @@ function groupOf(line: V6OwnTimeLine, groups: readonly ReplayGroup[]): ReplayGro
 }
 
 /**
- * 3A: gruppen, en linje handler om, blandt grupperne på vejen lige nu. Kun for en linje med tid, og kun
- * når gruppen er ved hændelsens sted: ellers ville markeringen pege et forkert sted hen. En angribers
+ * 3A: gruppen, en linje handler om, blandt grupperne på vejen lige nu. Kun når filmen kender linjens
+ * øjeblik, og gruppen er ved hændelsens sted: ellers ville markeringen pege et forkert sted hen. En angribers
  * afstand kendes først, når gruppen bagved er målt, så dér er han kørt videre fra stedet.
  */
 export function v6MarkedGroup(line: V6OwnTimeLine | null | undefined, groups: readonly ReplayGroup[]): string | null {

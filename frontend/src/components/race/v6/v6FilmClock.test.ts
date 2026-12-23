@@ -85,6 +85,15 @@ test("et målested er også en måling, når loggen slet ingen afstand skriver d
   assert.deepEqual([40, 50, 55, 60].map((km) => behindAt(clock, "peloton-0", km)), [120, 120, 180, 240]);
 });
 
+test("en top midt i en brostensvej er ikke et målested: den, der lige er sat, står ikke på nul", () => {
+  // Motoren regner vejen fra km 40 til 60 under ét og skriver derfor først splittet ved km 60. Toppen er ved km 50.
+  const top: V6ClockEvent = { km: 50, type: "kom_passage", params: { name: "Col", category: "3", top: [{ rider_id: "b1", points: 2 }], exact_km: 50 } };
+  const lost: V6ClockEvent = { km: 60, type: "peloton_splits", params: { group_id: "gruppetto-1000", source_group_id: "peloton-0", rider_ids: ["p1", "p2"], cause: "cobbles_sector", gap_seconds: 105, exact_km: 45, exact_time: 45 * 90 + 135 } };
+  const { clock } = clockOf([...BEHIND.slice(0, 4), top, lost, gap(60, "breakaway-0", 0), gap(60, "peloton-0", 180), gap(60, "gruppetto-1000", 285), FINISH]);
+  assert.deepEqual([45, 50, 55, 60].map((km) => behindAt(clock, "gruppetto-1000", km)), [135, 185, 235, 285]);
+  assert.deepEqual([40, 50, 55, 60].map((km) => behindAt(clock, "peloton-0", km)), [120, 150, 165, 180]);
+});
+
 test("får et nyt udbrud samme forspring som det forrige, står feltet ikke pludselig på nul", () => {
   // Feltet henter udbruddet ved km 48 og fører ved km 50. Ved km 60 er det igen 120 sekunder efter: det samme som sidst, så loggen tier.
   const caught = { group_id: "breakaway-0", rider_ids: ["b1", "b2"], exact_km: 48, exact_time: 48 * 90 };
@@ -147,6 +156,16 @@ test("den sene halvdel af et split taber tid undervejs, ikke i ét hop, når den
   assert.deepEqual([Math.round((late(6960)?.km ?? 0) * 10) / 10, Math.round(late(6960)?.gapS ?? 0)], [75, 210]);
   assert.ok(Math.abs((late(7490)?.gapS ?? 0) - 297) < 4, "og når sin gruppe uden et hop");
   assert.equal(at(clock, 7500).get("gruppetto-2000")?.size, 3);
+});
+
+test("den sene halvdel af et split er lige så langt efter i mål som resten af gruppen", () => {
+  // p5 og p6 bliver sat ved km 85, p8 ved km 90. I mål skriver loggen kun gruppens eget navn, fem minutter efter vinderen.
+  const split = (rider_ids: string[], exact_km: number, more = {}): V6ClockEvent => ({ km: 100, type: "peloton_splits", params: { group_id: "gruppetto-2000", source_group_id: "peloton-0", rider_ids, cause: "climb_deficit", gap_seconds: 180, exact_km, ...more } });
+  const results = [["b1", 0], ["b2", 0], ["p1", 120], ["p2", 120], ["p5", 300], ["p6", 300], ["p8", 300]].map(([rider_id, gap_s], i) => ({ rider_id: String(rider_id), rank: i + 1, gap_s: Number(gap_s) }));
+  const { clock } = clockOf([...BEHIND.slice(0, 7), gap(80, "breakaway-0", 0), gap(80, "peloton-0", 120), split(["p5", "p6"], 85), split(["p8"], 90, { joined_late: true, own_line: true }),
+    gap(100, "peloton-0", 120), gap(100, "gruppetto-2000", 300), FINISH], results);
+  assert.deepEqual([90, 95, 98].map((km) => behindAt(clock, "gruppetto-2000-late", km)), [120, 210, 264]);
+  assert.equal(at(clock, clock.timeAt(98)).get("gruppetto-2000-late")?.unmeasured, false);
 });
 
 test("en log uden præcise tider har intet filmur", () => {
@@ -231,8 +250,8 @@ test("en tid i loggen, som fronten umuligt kan nå, sætter ingen gruppe foran f
   for (let time = 3500; time <= 5400; time += 20) for (const g of clock.groupsAt(time, cast())) {
     assert.ok((g.km ?? 0) <= clock.kmAt(time) + 1e-9, `${g.groupId} kl. ${time}`);
   }
-  // Feltet er på km 50 et minut efter fronten: midt mellem 0 sekunder på km 40 og 120 på km 60.
-  assert.deepEqual([4400, 4501, 4559, 4561].map((time) => at(clock, time).get("gruppetto-1000")?.size), [undefined, undefined, undefined, 2]);
+  // Udbruddet kørte fra feltet på km 10, og på km 60 er feltet 120 sekunder efter. Jævnt imellem er det 96 på km 50.
+  assert.deepEqual([4400, 4501, 4595, 4597].map((time) => at(clock, time).get("gruppetto-1000")?.size), [undefined, undefined, undefined, 2]);
 });
 
 /** Udbruddet hentes ved foden af en stigning. Målingerne ligger før og efter, så den jævne linje er 16 minutter forkert. */
@@ -316,6 +335,110 @@ test("hentes et udbrud, før loggen har målt det, er feltets afstand ukendt så
   assert.deepEqual([9, 11, 15, 19, 35].map(field), [[true, false], [false, true], [false, true], [true, false], [false, false]]);
 });
 
+/** Rytteren angriber alene ved km 50 og styrter ved km 55. Motoren giver ham et nyt gruppenavn, som loggen ikke forklarer. */
+const attackAndCrash = (rider: string, behind: number, measured: number): V6ClockEvent[] => [
+  { km: measured, type: "finale_attack", params: { group_id: "solo-1000", rider_ids: [rider], exact_km: 50, exact_time: 4500 + behind } },
+  { km: 55, type: "incident", params: { rider_id: rider, kind: "crash", outcome: "time_loss", time_loss_seconds: 40, exact_km: 55 } },
+];
+
+test("har loggen aldrig skrevet en gruppe, der ikke fører, er dens afstand ukendt og ikke nul", () => {
+  // p1 angriber fra feltet, godt to minutter efter fronten. Ved km 60 skriver loggen ham som solo-1001.
+  const { clock } = clockOf([...BEHIND.slice(0, 4), ...attackAndCrash("p1", 135, 60),
+    gap(60, "breakaway-0", 0), gap(60, "peloton-0", 150), gap(60, "solo-1001", 200), gap(80, "breakaway-0", 0), gap(80, "peloton-0", 200), FINISH]);
+  for (const time of [clock.timeAt(60), clock.timeAt(70), clock.timeAt(90)]) {
+    const groups = at(clock, time);
+    assert.equal(groups.get("breakaway-0")?.front, true);
+    const old = groups.get("solo-1000");
+    assert.deepEqual([old?.front, old?.unmeasured, Math.round(old?.gapS ?? 0)], [false, true, 135], `kl. ${time}`);
+  }
+});
+
+test("et uheld giver kun et nyt gruppenavn, når det koster tid, og rytteren kører alene", () => {
+  // Feltet har hentet b1, så han er den eneste rytter dér, loggen har nævnt. p1 kører alene foran.
+  const alone: V6ClockEvent = { ...BEHIND[1], params: { ...BEHIND[1].params, rider_ids: ["b1"] } };
+  const race = (rider_id: string, outcome: string) => clockOf([BEHIND[0], alone, ...BEHIND.slice(2, 4), gap(45, "breakaway-0", 0), gap(45, "peloton-0", 100),
+    { km: 48, type: "group_merged", params: { group_id: "breakaway-0", into_group_id: "peloton-0", rider_ids: ["b1"], exact_km: 48, exact_time: 48 * 90 + 100 } },
+    { km: 60, type: "finale_attack", params: { group_id: "solo-1000", source_group_id: "peloton-0", rider_ids: ["p1"], exact_km: 50, exact_time: 4500 } },
+    gap(60, "peloton-0", 30), { km: 65, type: "incident", params: { rider_id, kind: "crash", outcome, time_loss_seconds: 40, exact_km: 65 } }, gap(80, "peloton-0", 60), FINISH]).clock;
+  const row = (clock: ReturnType<typeof race>, id: string) => { const g = at(clock, clock.timeAt(70)).get(id); return [g?.front, g?.unmeasured, Math.round(g?.gapS ?? 0)]; };
+  assert.deepEqual([row(race("p1", "none"), "solo-1000"), row(race("p1", "none"), "peloton-0")], [[true, false, 0], [false, false, 44]], "uden tidstab fører han stadig");
+  assert.deepEqual(row(race("p1", "time_loss"), "solo-1000"), [false, true, 0], "han havde en afstand før styrtet, men ikke efter");
+  assert.deepEqual([row(race("b1", "time_loss"), "solo-1000"), row(race("b1", "time_loss"), "peloton-0")], [[true, false, 0], [false, false, 44]], "resten af feltet kører videre");
+});
+
+test("en gruppe, der blev sat og aldrig er målt, fører ikke og får intet tal", () => {
+  // Feltet sætter p1 og p2 ved km 50. Loggen måler kun feltet ved km 60, og fronten skriver den ikke.
+  const { clock } = clockOf([...BEHIND.slice(0, 5), gap(60, "peloton-0", 120), gap(80, "peloton-0", 200), FINISH]);
+  for (const km of [60, 70, 85]) {
+    const groups = at(clock, clock.timeAt(km)), dropped = groups.get("gruppetto-1000");
+    assert.equal(groups.get("breakaway-0")?.front, true, `km ${km}`);
+    assert.deepEqual([dropped?.front, dropped?.unmeasured], [false, true], `km ${km}`);
+  }
+});
+
+test("er alle grupper, loggen kender, bag fronten, fører ingen af dem", () => {
+  // b1 angriber fra udbruddet, styrter og fører stadig. Fronten skriver loggen aldrig, så hans nye navn står der ikke.
+  const { story, clock } = clockOf([...BEHIND.slice(0, 4), ...attackAndCrash("b1", 0, 52), gap(52, "breakaway-0", 10), gap(52, "peloton-0", 130),
+    gap(60, "breakaway-0", 40), gap(60, "peloton-0", 160), gap(80, "breakaway-0", 60), gap(80, "peloton-0", 180), FINISH]);
+  assert.deepEqual(story.snapshots.find((s) => s.km === 60)?.groups.map((g) => [g.group_id, g.gap_s]), [["breakaway-0", 40], ["peloton-0", 160]]);
+  for (const [km, break0, peloton] of [[60, 40, 160], [70, 50, 170], [80, 60, 180]]) {
+    const groups = clock.groupsAt(clock.timeAt(km), cast());
+    assert.deepEqual(groups.filter((g) => g.front), [], `ingen fører ved km ${km}`);
+    assert.deepEqual([behindAt(clock, "breakaway-0", km), behindAt(clock, "peloton-0", km)], [break0, peloton]);
+    assert.ok(Math.abs((groups.find((g) => g.groupId === "breakaway-0")?.gapS ?? 0) - break0) < 6, `udbruddets afstand ved km ${km}`);
+  }
+  assert.equal(at(clock, clock.timeAt(51)).get("solo-1000")?.front, true, "b1 fører, da han kører væk");
+  const crashed = at(clock, clock.timeAt(57)).get("solo-1000");
+  assert.deepEqual([crashed?.front, crashed?.unmeasured], [false, true], "efter styrtet er han ikke længere målt");
+});
+
+test("fører en gruppe ved et målested, var den der: en senere tid for dens afsæt er umulig", () => {
+  // Loggen siger, at b2 kørte væk ved km 50 kl. 5300. Men han fører ved km 60, og dér var fronten kl. 5400.
+  const { clock } = clockOf([...BEHIND.slice(0, 4),
+    { km: 60, type: "peloton_splits", params: { group_id: "solo-1000", source_group_id: "breakaway-0", rider_ids: ["b2"], cause: "climb_deficit", gap_seconds: -300, exact_km: 50, exact_time: 5300 } },
+    gap(60, "breakaway-0", 300), gap(60, "peloton-0", 420), FINISH]);
+  assert.equal(clock.isPossible(50, 5300), false);
+  assert.deepEqual([49, 51, 55, 60].map((km) => clock.groupsAt(clock.timeAt(km), cast()).find((g) => g.front)?.groupId), ["breakaway-0", "solo-1000", "solo-1000", "solo-1000"]);
+});
+
+test("mangler tiden for et afsæt, er stedet, gruppen han kom fra, og retningen stadig kendt", () => {
+  // b2 kører fra udbruddet ved km 50. Loggen har ingen tid for det, men måler udbruddet 300 sekunder bag ham ved km 60.
+  const { clock } = clockOf([...BEHIND.slice(0, 4),
+    { km: 60, type: "finale_attack", params: { group_id: "solo-1000", source_group_id: "breakaway-0", rider_ids: ["b2"], exact_km: 50 } },
+    gap(60, "breakaway-0", 300), gap(60, "peloton-0", 420), FINISH]);
+  assert.deepEqual([49, 51, 60].map((km) => clock.groupsAt(clock.timeAt(km), cast()).find((g) => g.front)?.groupId), ["breakaway-0", "solo-1000", "solo-1000"]);
+  assert.ok(Math.abs((behindAt(clock, "breakaway-0", 51) ?? 0) - 30) < 2, "udbruddet taber de 300 sekunder jævnt fra km 50");
+});
+
+test("når feltet en gruppe på stregen, er de lige hurtige, også når loggen kun nævner gruppen dér", () => {
+  // Fra km 95 kalder loggen udbruddet ved målgruppens navn. Det bliver aldrig målt under det navn, kun nået.
+  const results = [["b1", 0], ["b2", 0], ["p1", 0], ["p2", 0]].map(([rider_id, gap_s], i) => ({ rider_id: String(rider_id), rank: i + 1, gap_s: Number(gap_s) }));
+  const { clock } = clockOf([...BEHIND.slice(0, 7), gap(90, "breakaway-0", 0), gap(90, "peloton-0", 40),
+    { km: 100, type: "group_merged", params: { group_id: "breakaway-0", into_group_id: "finale-bunch-0", rider_ids: ["b1", "b2"], exact_km: 95, exact_time: 8550 } },
+    home("peloton-0", "finale-bunch-0", ["p1", "p2"], 0), FINISH], results);
+  const groups = at(clock, clock.timeAt(98));
+  assert.deepEqual(["finale-bunch-0", "peloton-0"].map((id) => [groups.get(id)?.front, groups.get(id)?.unmeasured]), [[true, false], [false, false]]);
+});
+
+test("vinder feltet, fører det på de sidste meter, også når historien allerede har delt det på stregen", () => {
+  // Feltet er siden km 50 slået sammen med p4 og hedder som ham. p1 fører alene ved km 90, feltet når ham på
+  // stregen, p2 vinder, og resten kommer tre sekunder efter. p20 kører under et navn, historien ikke kender.
+  const field = Array.from({ length: 18 }, (_, i) => `p${i + 3}`);
+  const over = (group_id: string, into_group_id: string, rider_ids: string[], late: number): V6ClockEvent => ({
+    km: 100, type: "group_merged", params: { group_id, into_group_id, rider_ids, exact_km: 100, exact_time: 9000 + late },
+  });
+  const events: V6ClockEvent[] = [BEHIND[0],
+    { km: 40, type: "peloton_splits", params: { group_id: "solo-5", source_group_id: "peloton-0", rider_ids: ["p4"], cause: "climb_deficit", gap_seconds: 20, exact_km: 30, exact_time: 2700 } }, gap(40, "solo-5", 20),
+    { km: 50, type: "group_merged", params: { group_id: "peloton-0", into_group_id: "solo-5", rider_ids: ["p1", "p2", ...field.filter((id) => id !== "p4")], exact_km: 50, exact_time: 4500 } },
+    { km: 90, type: "finale_attack", params: { group_id: "solo-1000", source_group_id: "solo-5", rider_ids: ["p1"], exact_km: 80, exact_time: 7200 } }, gap(90, "solo-5", 16), gap(90, "solo-m10-8-0", 25),
+    over("solo-5", "finale-winner-0", ["p2"], 0), over("solo-5", "finale-tier-1", field.filter((id) => id !== "p20"), 3), over("solo-1000", "finale-tier-1", ["p1"], 3), over("solo-m10-8-0", "finale-tier-1", ["p20"], 3), FINISH];
+  const results = ["p2", "p1", ...field].map((rider_id, i) => ({ rider_id, rank: i + 1, gap_s: i ? 3 : 0 }));
+  const { story, clock } = clockOf(events, results);
+  assert.deepEqual(story.snapshots.find((s) => s.km === 99.99)?.groups.map((g) => g.group_id), ["solo-1000"], "historien har delt feltet");
+  assert.equal(clock.groupsAt(clock.timeAt(90), cast()).find((g) => g.front)?.groupId, "solo-1000");
+  assert.equal(clock.groupsAt(clock.timeAt(99.9), cast()).find((g) => g.front)?.groupId, "solo-5");
+});
+
 test("en angriber, hans gamle udbrud har passeret, fører ikke, når feltet henter ham", () => {
   // b1 kører fra udbruddet ved km 41 og fører ved km 42. Ved km 54 henter feltet ham, og ved km 60 fører udbruddet igen.
   const caught = { group_id: "solo-4000", rider_ids: ["b1"], exact_km: 54, exact_time: 54 * 90 + 116 };
@@ -337,6 +460,40 @@ test("en angriber, hans gamle udbrud har passeret, fører ikke, når feltet hent
   assert.deepEqual([Math.round((now.get("peloton-0")?.km ?? 0) * 100) / 100, Math.round(now.get("peloton-0")?.gapS ?? 0)], [54, 112]);
   // Henter hans eget udbrud ham, er det forrest, og så er tiden også frontens.
   assert.equal(clockOf(events("breakaway-0")).clock.timeAt(54), caught.exact_time);
+});
+
+test("feltet henter en angriber og går selv op i en anden gruppe ved næste målested: udbruddet fører stadig", () => {
+  // b1 kører fra udbruddet ved km 47 og fører ved km 50. Feltet, fire minutter efter, henter ham ved km 68 og bliver ved km 70 hentet af resten.
+  const field = Array.from({ length: 16 }, (_, i) => `p${i + 3}`);
+  const merged = (group_id: string, into_group_id: string, rider_ids: string[], km: number, behind: number): V6ClockEvent => ({ km, type: "group_merged", params: { group_id, into_group_id, rider_ids, exact_km: km, exact_time: km * 90 + behind } });
+  const { clock } = clockOf([...BEHIND.slice(0, 4),
+    { km: 50, type: "peloton_splits", params: { group_id: "gruppetto-3000", source_group_id: "peloton-0", rider_ids: ["p1", "p2"], cause: "climb_deficit", gap_seconds: 40, exact_km: 45, exact_time: 4200 } },
+    { km: 50, type: "finale_attack", params: { group_id: "solo-4000", rider_ids: ["b1"], exact_km: 47, exact_time: 4230 } },
+    gap(50, "breakaway-0", 15), gap(50, "peloton-0", 270), gap(50, "gruppetto-3000", 320),
+    merged("solo-4000", "peloton-0", ["b1"], 68, 260), merged("peloton-0", "gruppetto-3000", ["b1", ...field], 70, 256),
+    gap(70, "breakaway-0", 0), gap(70, "gruppetto-3000", 256), FINISH]);
+  for (const km of [66, 67.9, 68.5]) {
+    const groups = at(clock, clock.timeAt(km));
+    assert.equal(groups.get("breakaway-0")?.front, true, `udbruddet fører ved km ${km}`);
+    assert.ok((groups.get("peloton-0")?.gapS ?? 0) > 240, `feltet er fire minutter efter ved km ${km}: ${groups.get("peloton-0")?.gapS}`);
+  }
+});
+
+test("har loggen skrevet gruppens afstand, dér hvor den blev til, står afstanden der", () => {
+  // Udbruddet fører hele vejen. p1 og p2 kører fra feltet lige ved målestedet og er hentet, før loggen måler igen.
+  const away: V6ClockEvent = { km: 60, type: "finale_attack", params: { group_id: "chase-1000", source_group_id: "peloton-0", rider_ids: ["p1", "p2"], exact_km: 60, exact_time: 5450 } };
+  const back: V6ClockEvent = { km: 70, type: "group_merged", params: { group_id: "chase-1000", into_group_id: "peloton-0", rider_ids: ["p1", "p2"], exact_km: 70, exact_time: 6420 } };
+  const race = (written: V6ClockEvent[]) => clockOf([...BEHIND.slice(0, 4), away, gap(60, "breakaway-0", 0), ...written, gap(60, "peloton-0", 120), back, gap(70, "breakaway-0", 0), FINISH]).clock;
+  const seen = (written: V6ClockEvent[]) => { const clock = race(written); return at(clock, clock.timeAt(65)).get("chase-1000")?.unmeasured; };
+  assert.deepEqual([seen([gap(60, "chase-1000", 50)]), seen([])], [false, true]);
+});
+
+test("er de to grupper målt, mens de kørte hver for sig, har begge en afstand, også når loggen ikke skriver den, der fører", () => {
+  // b1 kører fra udbruddet ved km 50, fører ved km 60 og er hentet igen ved km 70.
+  const { clock } = clockOf([...BEHIND.slice(0, 4), { km: 60, type: "finale_attack", params: { group_id: "solo-1000", source_group_id: "breakaway-0", rider_ids: ["b1"], exact_km: 50, exact_time: 4500 } },
+    gap(60, "breakaway-0", 40), gap(60, "peloton-0", 160), { km: 70, type: "group_merged", params: { group_id: "solo-1000", into_group_id: "breakaway-0", rider_ids: ["b1"], exact_km: 70, exact_time: 6300 } }, gap(70, "breakaway-0", 0), FINISH]);
+  const groups = at(clock, clock.timeAt(60));
+  assert.deepEqual(["solo-1000", "breakaway-0"].map((id) => [groups.get(id)?.front, groups.get(id)?.unmeasured]), [[true, false], [false, false]]);
 });
 
 test("feltet fører, til udbruddet bliver til, selv om det er langt efter ved næste måling", () => {
@@ -579,6 +736,17 @@ test("den, der kører væk forrest, fører med det samme", () => {
   ]);
   const [first, second] = clock.groupsAt(8105, cast());
   assert.deepEqual([first.groupId, first.front, first.gapS, second.groupId, second.front], ["solo-1", true, 0, "peloton-0", false]);
+});
+
+test("kører to væk efter hinanden før næste målested, er det frontens egen tid begge gange", () => {
+  // b1 og b2 kører fra b3 ved km 50, og b1 fra b2 ved km 52, et minut senere end den jævne linje. Begge er hentet, før loggen måler igen.
+  const away = (group_id: string, source_group_id: string, rider_ids: string[], exact_km: number, exact_time: number): V6ClockEvent => ({ km: 60, type: "finale_attack", params: { group_id, source_group_id, rider_ids, exact_km, exact_time } });
+  const back = (group_id: string, rider_ids: string[]): V6ClockEvent => ({ km: 60, type: "group_merged", params: { group_id, into_group_id: "breakaway-0", rider_ids, exact_km: 55, exact_time: 4980 } });
+  const formed: V6ClockEvent = { ...BEHIND[1], params: { ...BEHIND[1].params, rider_ids: ["b1", "b2", "b3"] } };
+  const { clock } = clockOf([BEHIND[0], formed, ...BEHIND.slice(2, 4), away("solo-1000", "breakaway-0", ["b1", "b2"], 50, 4500), away("solo-1001", "solo-1000", ["b1"], 52, 4740),
+    back("solo-1000", ["b2"]), back("solo-1001", ["b1"]), gap(60, "breakaway-0", 0), gap(60, "peloton-0", 120), FINISH]);
+  assert.equal(clock.timeAt(52), 4740);
+  assert.equal(clock.groupsAt(4800, cast()).find((g) => g.front)?.groupId, "solo-1001");
 });
 
 test("deles den forreste gruppe, fører den del, der er foran om lidt, også i det øjeblik, de skilles", () => {

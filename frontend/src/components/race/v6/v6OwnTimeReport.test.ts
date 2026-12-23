@@ -148,6 +148,10 @@ test("kører din rytter sammen med andre, afhænger forklaringen kun af din egen
   // Kører to af dine med en fra et andet hold, er én ordre om grupetto nok.
   const two = (orders: V6OwnOrders) => only(shownAt(reportOf(twoPlaces({ first: { rider_ids: ["p1", "p2", "p3"] } }), ["p1", "p2"], { orders }), 5000), "split").map(story).find((l) => l.km === 50)?.reason;
   assert.deepEqual([two(NO_ORDERS), two(new Map([["p2", "grupetto"]]))], ["climb_deficit", null]);
+  // Også når den ene først blev hentet og derfor har sin egen linje: det er stadig samme gruppe.
+  const apart = (orders: V6OwnOrders) => only(shownAt(reportOf(caughtThenDropped(["b1", "p5", "p6"]), ["b1", "p5"], { orders }), 9000), "split").map(story).map((l) => [l.mineIds, l.reason]);
+  assert.deepEqual(apart(NO_ORDERS), [[["p5"], "climb_deficit"], [["b1"], "climb_deficit"]]);
+  for (const id of ["b1", "p5"]) assert.deepEqual(apart(new Map([[id, "grupetto"]])), [[["p5"], null], [["b1"], null]], `${id} har ordren`);
 });
 
 test("en blandet årsag forklarer gruppen, aldrig en enkelt rytter", () => {
@@ -296,6 +300,16 @@ test("skriver loggen et split i to halvdele, er det én gruppe: også ryttere i 
     assert.deepEqual(halves(cause, ["p2"]), [[["p2"], null]], cause);
     assert.deepEqual(halves(cause, ["p1", "p2"]).map(([, reason]) => reason), [cause, cause], "alle er dine");
   }
+});
+
+test("bliver to af dine sat af udbruddet af hver sin grund, står den enes årsag aldrig for dem begge", () => {
+  const drop = (group_id: string, rider: string, cause: string, exact_km: number): V6ClockEvent[] => ["peloton_splits", "breakaway_dropped"].map((type) => ({
+    km: 60, type, params: { group_id, source_group_id: "breakaway-0", rider_ids: [rider], cause, gap_seconds: 40, exact_km, exact_time: exact_km * 90 },
+  }));
+  const [start, formed, front, field, ...rest] = twoPlaces().filter((e) => !JSON.stringify(e).includes("chase-900") && !JSON.stringify(e).includes("gruppetto"));
+  const film = reportOf([start, { ...formed, params: { ...formed.params, rider_ids: ["b1", "b2", "b3"] } }, front, field, ...drop("chase-1000", "b2", "climb_deficit", 50), ...drop("chase-1001", "b3", "wprime_depleted", 51), ...rest], ["b2", "b3"]);
+  const dropped = (time: number) => only(shownAt(film, time), "dropped").map(story).map((l) => [l.count, l.reason]);
+  assert.deepEqual([dropped(4500), dropped(4590)], [[[1, "climb_deficit"]], [[2, null]]]);
 });
 
 test("den, der først blev hentet og så sat, får sin egen linje, også når andre blev sat kort før", () => {
@@ -531,6 +545,10 @@ test("der er mere, så længe en gruppe længere tilbage mangler at nå stedet",
   const { report } = reportOf(twoPlaces(), ["p1", "p5"]);
   assert.equal(report.more(50, 4622), true);
   assert.equal(report.more(0, 0), true);
+  // Også når det er den sidste gruppe på en linje, der allerede står der.
+  const events = twoPlaces({ second: { source_group_id: "peloton-0", rider_ids: ["p3"], exact_time: 4672 } }), { clock, today } = reportOf(events, ["p1", "p3"]);
+  const split = v6OwnTimeReport(today.filter((l) => l.kind === "split" && l.km === 50), clock, events, 100, NO_ORDERS);
+  assert.deepEqual([4650, 4680].map((time) => [split.at(50, time).map(story).map((l) => l.count), split.more(50, time)]), [[[1], true], [[2], false]]);
 });
 
 test("kapitlerne begynder, når udbruddet bliver til, og når det bliver hentet", () => {
