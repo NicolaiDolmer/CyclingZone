@@ -27,11 +27,12 @@ before(async () => {
   await migrate(db);
   await db.exec("CREATE TABLE IF NOT EXISTS public.app_config (key text PRIMARY KEY, value jsonb); ALTER TABLE public.app_config ADD COLUMN IF NOT EXISTS description text;");
   await db.exec(await source("2026-09-25-4620-youth-season-standings.sql"));
+  await db.exec("CREATE TABLE IF NOT EXISTS public.academy_intake(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid, rider_id uuid, season_id uuid, status text)");
   await db.exec(await source("2026-12-24-8931-youth-join-flag.sql"));
 });
 after(async () => { for (const close of closing) await close(); });
 beforeEach(async () => {
-  await db.exec("TRUNCATE public.youth_season_standings");
+  await db.exec("TRUNCATE public.youth_season_standings, public.academy_intake");
   await seed(db);
   supabase = transport(db); // ny klient pr. prøve, så kontaktens korte hukommelse ikke deles
   await setFlag("on");
@@ -88,8 +89,8 @@ test("siden: klar, med gruppe, rivaler og de næste løb", async () => {
   const s = await seat(4);
   assert.equal(s.status, "ready");
   assert.deepEqual([s.startable, s.required, s.trainOnly, s.startsNow], [6, MIN_RACE_ENTRIES, false, true]);
-  assert.deepEqual(s.group, { id: A, name: "A", managers: 1, computerTeams: 2, rivals: [{ id: team(1), name: "Hold 1" }] });
-  assert.deepEqual(s.nextRaces.map((r) => r.id), [RACE.a1, RACE.a2]);
+  assert.deepEqual(s.group, { id: A, name: "A", letter: "A", managers: 1, computerTeams: 2, rivals: [{ id: team(1), name: "Hold 1" }] });
+  assert.deepEqual(s.nextRaces.map((r) => [r.id, r.stages]), [[RACE.a1, 3], [RACE.a2, 1]]);
   assert.equal(Date.parse(s.nextRaces[0].startsAt), Date.parse("2026-12-31T18:00:00Z"));
   assert.deepEqual(s.unavailable, []);
 });
@@ -132,6 +133,64 @@ test("siden: med, fuldt og fortrudt", async () => {
   await join(5); await join(6);
   assert.deepEqual([(await seat(7)).status, (await seat(7)).group], ["full", null]);
   assert.deepEqual(await withdrawYouthSeat(supabase, { teamId: team(7), squad: "junior", now: at(NOW) }), { status: "none" });
+});
+
+test("siden: hvor mange der er raske på første løbsdag; skaden slutter dagen før, på dagen og efter", async () => {
+  const hurt = (i, until) => db.query("INSERT INTO public.rider_condition(rider_id,injured_until) VALUES ($1,$2)", [rider(4, i), until]);
+  assert.equal((await seat(4)).fit, 6);
+  await hurt(1, "2026-12-30"); // rask igen til løbet 31/12
+  assert.equal((await seat(4)).fit, 6);
+  await hurt(2, "2026-12-31"); await hurt(3, "2027-01-09");
+  const s = await seat(4);
+  assert.deepEqual([s.status, s.startable, s.fit], ["ready", 6, 4]);
+});
+
+test("siden: uden et løb i gruppen er der ingen dag at være rask til", async () => {
+  await db.query("UPDATE public.races SET status='completed'");
+  const s = await seat(4);
+  assert.deepEqual([s.status, s.nextRaces, s.fit], ["ready", [], null]);
+});
+
+test("siden: mangler ryttere, og vejene til flere tæller kun dem, der må køre truppens løb", async () => {
+  await db.query("DELETE FROM public.riders WHERE team_id=$1", [team(4)]);
+  await addRiders(db, 4, 4);                                                                    // juniorerne selv
+  await addRiders(db, 4, 2, { squad: "u23", from: 11 });                                        // U23, unge nok til junior
+  await addRiders(db, 4, 1, { squad: "u23", from: 21, birthdate: "2010-05-05" });               // U23, for gammel til junior
+  await addRiders(db, 4, 1, { squad: "senior", from: 31 });
+  await addRiders(db, 4, 1, { squad: "senior", from: 41, birthdate: "2000-05-05" });
+  await db.query("UPDATE public.riders SET pending_team_id=$2 WHERE id=$1", [rider(4, 11), team(5)]); // på vej væk
+  // Tilbud: to unge, og én der er sagt nej til.
+  await db.query("UPDATE public.riders SET team_id=NULL WHERE id = ANY($1)", [[1, 2, 3].map((i) => rider(8, i))]);
+  for (const [i, status] of [[1, "offered"], [2, "offered"], [3, "rejected"]]) {
+    await db.query("INSERT INTO public.academy_intake(team_id,rider_id,season_id,status) VALUES ($1,$2,$3,$4)", [team(4), rider(8, i), S7, status]);
+  }
+  const junior = await seat(4);
+  assert.deepEqual([junior.status, junior.startable, junior.find], ["short", 4, { junior: 0, u23: 1, senior: 1, offers: 2 }]);
+  const u23 = await seat(4, { squad: "u23" });
+  assert.deepEqual([u23.status, u23.startable, u23.find], ["short", 2, { junior: 4, u23: 0, senior: 1, offers: 0 }]);
+  await db.query("UPDATE public.riders SET birthdate='2010-05-05' WHERE id=$1", [rider(8, 1)]);
+  assert.deepEqual([(await seat(4)).find.offers, (await seat(4, { squad: "u23" })).find.offers], [1, 1], "et talent tæller for den trup, han skrives på");
+  assert.equal((await seat(5)).find, null, "et klart hold skal ikke lede");
+});
+
+test("køen skriver til holdet, når det har fået sin plads, og en fejl i beskeden tager ikke pladsen tilbage", async () => {
+  await underWay();
+  await join(4, { now: at(MID) }); await join(5, { now: at("2027-01-01T12:01:00Z") });
+  await finishRace(db, RACE.a1); await finishRace(db, RACE.b1);
+  const sent = [], errors = [];
+  const notify = async ({ supabase: _s, now: _n, ...payload }) => {
+    if (payload.teamId === team(5)) throw new Error("indbakken svarer ikke");
+    sent.push(payload);
+  };
+  const result = await runYouthSeatQueue({ supabase, now: LATER, rules: RULES, notify, captureExceptionFn: (e) => errors.push(e.message) });
+  assert.deepEqual([result.accepted.length, result.failed, errors], [2, 0, ["indbakken svarer ikke"]]);
+  assert.deepEqual(sent, [{
+    teamId: team(4), type: "admin_notice", title: "You're in junior group A", message: "Your first race is Løb 602 on Tue 5 Jan.",
+    metadata: { youthSquad: "junior", titleCode: "notif.youthSeat.title.junior", titleParams: { group: "A" },
+      messageCode: "notif.youthSeat.message", messageParams: { race: "Løb 602", raceDate: "2027-01-05" } },
+  }]);
+  await runYouthSeatQueue({ supabase, now: LATER, rules: RULES, notify });
+  assert.equal(sent.length, 1, "næste gennemløb skriver ikke igen");
 });
 
 test("siden: ingen aktiv sæson er lukket, ikke en fejl", async () => {

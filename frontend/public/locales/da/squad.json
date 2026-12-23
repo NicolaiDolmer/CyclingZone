@@ -147,5 +147,93 @@
       "u23": "Dit hold er ikke i en U23-gruppe denne sæson, så der er ingen U23-løb at udtage til.",
       "junior": "Dit hold er ikke i en juniorgruppe denne sæson, så der er ingen juniorløb at udtage til."
     }
+  },
+  "join": {
+    "tab": "Deltag",
+    "title": {
+      "ready": "Der er plads til dig i gruppe {group}",
+      "training": {
+        "junior": "Dit juniorhold står på Kun træning",
+        "u23": "Dit U23-hold står på Kun træning"
+      },
+      "short": "Du mangler {count, plural, one {# rytter} other {# ryttere}}",
+      "waiting": "Din plads i gruppe {group} er reserveret",
+      "withdrawn": "Du er ikke længere tilmeldt",
+      "full": "Alle pladser er taget i denne sæson",
+      "in": "Du er med i gruppe {group}"
+    },
+    "have": {
+      "junior": "Du har {count, plural, one {# junior} other {# juniorer}}, og du starter på 0 point.",
+      "u23": "Du har {count, plural, one {# U23-rytter} other {# U23-ryttere}}, og du starter på 0 point."
+    },
+    "firstRace": "Dit første løb er {race} {date}.",
+    "underWay": "Et løb er i gang i den gruppe, så du kommer med, når det er slut.",
+    "noRaces": "Der er ikke flere løb i din gruppe i denne sæson.",
+    "fit": {
+      "junior": "{count, plural, =0 {Ingen af dine juniorer er raske} one {Kun # af dine juniorer er rask} other {Kun # af dine juniorer er raske}} til dit første løb. Du skal bruge {required} til start.",
+      "u23": "{count, plural, =0 {Ingen af dine U23-ryttere er raske} one {Kun # af dine U23-ryttere er rask} other {Kun # af dine U23-ryttere er raske}} til dit første løb. Du skal bruge {required} til start."
+    },
+    "needs": {
+      "junior": "Et hold skal have {required} juniorer, og skadede tæller med. Du har {count}.",
+      "u23": "Et hold skal have {required} U23-ryttere, og skadede tæller med. Du har {count}."
+    },
+    "trainingPlace": "Hold på Kun træning starter sæsonen uden plads. Der er plads til dig i gruppe {group}.",
+    "switch": "Når du deltager, skifter holdet til Kør løb og starter på 0 point.",
+    "alsoTraining": "Holdet står også på Kun træning. Det skifter til Kør løb, når du deltager.",
+    "waiting": {
+      "race": "{race} er i gang i din gruppe. Du kommer med efter sidste etape {date}, helt af sig selv.",
+      "unknown": "Et løb er i gang i din gruppe. Du kommer med, når det er slut, helt af sig selv."
+    },
+    "withdrawn": "Du kan tilmelde dig igen, når du vil.",
+    "full": "Grupperne bliver sat sammen igen ved sæsonskiftet.",
+    "action": {
+      "join": "Deltag i løb",
+      "withdraw": "Fortryd tilmelding",
+      "pick": "Udtag ryttere"
+    },
+    "failed": {
+      "join": "Du blev ikke tilmeldt. Prøv igen.",
+      "withdraw": "Din tilmelding blev ikke fortrudt. Prøv igen."
+    },
+    "races": {
+      "next": "Næste løb",
+      "first": "Dit første løb",
+      "stages": "{count, plural, one {# etape} other {# etaper}}"
+    },
+    "rivals": {
+      "title": "Dine rivaler i gruppe {group}",
+      "see": "Se gruppen",
+      "none": "Ingen andre managere i gruppen endnu."
+    },
+    "unavailable": {
+      "title": "Tæller ikke med",
+      "leaving": "På vej til et andet hold",
+      "tooOld": {
+        "junior": "For gammel til juniorløb",
+        "u23": "For gammel til U23-løb"
+      }
+    },
+    "find": {
+      "title": "Find ryttere",
+      "move": {
+        "junior": "Flyt en rytter fra dit juniorhold",
+        "u23": "Flyt en rytter fra dit U23-hold",
+        "senior": "Flyt en rytter fra dit seniorhold"
+      },
+      "moveMeta": {
+        "junior": "{count, plural, one {# af dem} other {# af dem}} kan køre som junior",
+        "u23": "{count, plural, one {# af dem} other {# af dem}} kan køre U23-løb"
+      },
+      "academy": "Signér et talent i dit akademi",
+      "academyMeta": "{count, plural, one {# tilbud venter} other {# tilbud venter}}",
+      "auctions": {
+        "junior": "Byd på en junior",
+        "u23": "Byd på en U23-rytter"
+      },
+      "auctionsMeta": {
+        "junior": "Flyt ham til juniorholdet, når du har vundet ham",
+        "u23": "Flyt ham til U23-holdet, når du har vundet ham"
+      }
+    }
   }
 }

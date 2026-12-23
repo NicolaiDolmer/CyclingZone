@@ -34,6 +34,7 @@ import {
 } from "./seedData.js";
 import { SEED_SURVEY } from "./surveyMock.js";
 import { previewYouthSquadsPayload, previewYouthRiderRows } from "./youthSquadsMock.ts"; // #5519
+import { previewSeatAnswer, previewSeatSquads, previewSeatState, previewYouthSeat } from "./youthSeatMock.ts"; // #8931
 import { NPS_MIN_RACE_DAYS } from "../lib/npsGating.js";
 import { buildMockSurveyResults } from "./surveyResultsMock.js"; // #4943
 import { stagePlanPreviewActive, stagePlanPreviewTimeline, withStagePlanPreview } from "../components/race/StagePlanPreviewMock.ts"; // #7003
@@ -495,9 +496,18 @@ export function installPreviewMock() {
       // #5519: trup-sidernes rytter-id'er. 409 når kontakten er slået fra med
       // ?youthSquads=off, præcis som serveren svarer med flaget slukket.
       if (method === "GET" && /\/api\/youth-squads$/.test(url)) {
+        const seatState = previewSeatState(window.location.search, localStorage); // #8931
         return previewYouthSquadsEnabled()
-          ? jsonResponse(previewYouthSquadsPayload())
+          ? jsonResponse(seatState ? previewSeatSquads(seatState) : previewYouthSquadsPayload())
           : jsonResponse({ error: "youth_squad_pages_disabled" }, 409);
+      }
+      // #8931: fanen "Deltag". Slukket, medmindre ?youthSeat=<tilstand> er valgt.
+      const youthSeat = url.match(/\/api\/youth-seat(?:\/(u23|junior)|\?squad=(u23|junior))/);
+      if (youthSeat) {
+        const state = previewSeatState(window.location.search, localStorage);
+        const squad = youthSeat[1] || youthSeat[2];
+        if (method !== "GET") return state ? jsonResponse(previewSeatAnswer(squad, method)) : jsonResponse({ error: "youth_join_closed" }, 409);
+        return jsonResponse(state ? { available: true, ...previewYouthSeat(squad, state) } : { available: false });
       }
       if (method === "GET" && /\/api\/season\/signup-status$/.test(url)) {
         return jsonResponse({

@@ -802,6 +802,14 @@
       "plannedTitle": "En spilleridé er planlagt",
       "liveTitle": "En spilleridé er live",
       "archivedTitle": "Din idé er arkiveret"
+    },
+    "youthSeat": {
+      "title": {
+        "junior": "Du er med i juniorgruppe {group}",
+        "u23": "Du er med i U23-gruppe {group}"
+      },
+      "message": "Dit første løb er {race} {raceDate}.",
+      "messageNoRace": "Der er ikke flere løb i din gruppe i denne sæson."
     }
   },
   "error": {

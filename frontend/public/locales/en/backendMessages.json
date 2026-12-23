@@ -802,6 +802,14 @@
       "plannedTitle": "A player idea is planned",
       "liveTitle": "A player idea is live",
       "archivedTitle": "Your idea was archived"
+    },
+    "youthSeat": {
+      "title": {
+        "junior": "You're in junior group {group}",
+        "u23": "You're in U23 group {group}"
+      },
+      "message": "Your first race is {race} on {raceDate}.",
+      "messageNoRace": "There are no more races in your group this season."
     }
   },
   "error": {

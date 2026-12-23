@@ -1,0 +1,112 @@
+// #8931: fanen "Deltag" på U23 team- og Junior team-siden (ejerens valg 23/12, forslag 2).
+import { test, expect } from "./e2e-base.js";
+import type { Page, Route } from "@playwright/test";
+import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
+import { installOptOutMocks } from "./5944-mocks.ts";
+import { previewSeatAnswer, previewSeatSquads, previewYouthSeat, type SeatState } from "../../src/preview/youthSeatMock.ts";
+import type { YouthSquad } from "../../src/lib/youthSquadPages.ts";
+
+interface SeatMock { state: SeatState | null; calls: string[]; fail?: number }
+
+async function openSquad(page: Page, squad: YouthSquad, mock: SeatMock) {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await installOptOutMocks(page, { available: true, trainOnly: false, puts: [] });
+  await page.route("**/api/youth-seat**", (route: Route) => {
+    const request = route.request();
+    const method = request.method();
+    if (method === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    if (method === "GET") return json(route, mock.state ? { available: true, ...previewYouthSeat(squad, mock.state) } : { available: false });
+    mock.calls.push(`${method} ${new URL(request.url()).pathname}`);
+    if (mock.fail) return json(route, { error: "youth_seat" }, mock.fail);
+    return json(route, previewSeatAnswer(squad, method));
+  });
+  const { state } = mock;
+  if (state) await page.route("**/api/youth-squads", (route: Route) => route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, previewSeatSquads(state)));
+  await login(page);
+  await page.goto(`/squads/${squad}`);
+  await expect(page.getByTestId(`squad-page-${squad}`)).toBeVisible();
+}
+
+const tabs = (page: Page) => page.getByRole("tablist").getByRole("tab");
+const races = (page: Page) => page.locator('[data-testid^="youth-race-opt-out-"]');
+
+test("#8931 slukket: ingen fane, truppen er åben, og løbsvalget er der", async ({ page }) => {
+  await openSquad(page, "junior", { state: null, calls: [] });
+  await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("youth-join")).toHaveCount(0);
+  await expect(tabs(page)).toHaveCount(6);
+  await expect(races(page).filter({ visible: true })).toHaveCount(1);
+});
+
+for (const squad of ["junior", "u23"] as const) {
+  test(`#8931 ${squad}: klar, deltag og udtag ryttere`, async ({ page }) => {
+    const mock: SeatMock = { state: "ready", calls: [] };
+    await openSquad(page, squad, mock);
+    const join = page.getByTestId("youth-join");
+    await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
+    await expect(join).toHaveAttribute("data-state", "ready");
+    await expect(races(page), "uden plads er der intet løbsvalg").toHaveCount(0);
+
+    const button = join.getByRole("button", { name: /Join races|Deltag i løb/ });
+    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) <= 640 ? 44 : 28);
+    await button.click();
+    await expect(join).toHaveAttribute("data-state", "in");
+    expect(mock.calls).toEqual([`POST /api/youth-seat/${squad}`]);
+    await expect(join.getByRole("heading", { level: 2 }).first()).toBeFocused();
+    await expect(join.getByRole("link", { name: /Pick riders|Udtag ryttere/ })).toHaveAttribute("href", /^\/races\/youth-race-[ju]1\?tab=team$/);
+    await expect(races(page).filter({ visible: true })).toHaveCount(1);
+  });
+}
+
+test("#8931 mangler ryttere: ingen knap, men veje til flere", async ({ page }) => {
+  await openSquad(page, "junior", { state: "training-short", calls: [] });
+  const join = page.getByTestId("youth-join");
+  await expect(join.getByRole("heading", { level: 2 }).first()).toHaveText(/You need 2 more riders|Du mangler 2 ryttere/);
+  await expect(join.getByRole("button")).toHaveCount(0);
+  await expect(join.locator('a[href="/squads/u23"]')).toBeVisible();
+  await expect(join.locator('a[href="/academy"]')).toBeVisible();
+  await expect(join.locator('a[href="/auctions"]')).toBeVisible();
+  await expect(join.locator('a[href="/team"]')).toHaveCount(0);
+});
+
+test("#8931 venter: tilmeldingen kan fortrydes, og man kan melde sig igen", async ({ page }) => {
+  const mock: SeatMock = { state: "waiting", calls: [] };
+  await openSquad(page, "junior", mock);
+  const join = page.getByTestId("youth-join");
+  await expect(join).toContainText("Giro della Penisola");
+  await join.getByRole("button", { name: /Cancel sign-up|Fortryd tilmelding/ }).click();
+  await expect(join).toHaveAttribute("data-state", "withdrawn");
+  expect(mock.calls).toEqual(["DELETE /api/youth-seat/junior"]);
+  await expect(join.getByRole("button", { name: /Join races|Deltag i løb/ })).toBeVisible();
+});
+
+test("#8931 fejl ved tryk: siden siger det, og knappen er der stadig", async ({ page }) => {
+  await openSquad(page, "junior", { state: "ready", calls: [], fail: 500 });
+  const join = page.getByTestId("youth-join");
+  const button = join.getByRole("button", { name: /Join races|Deltag i løb/ });
+  await button.click();
+  await expect(join.getByRole("alert")).toBeVisible();
+  await expect(button).toBeEnabled();
+  await expect(join).toHaveAttribute("data-state", "ready");
+});
+
+test("#8931 pladsen har ændret sig: siden viser det, der gælder nu", async ({ page }) => {
+  const mock: SeatMock = { state: "ready", calls: [], fail: 409 };
+  await openSquad(page, "junior", mock);
+  const join = page.getByTestId("youth-join");
+  await expect(join).toHaveAttribute("data-state", "ready");
+  mock.state = "full";
+  await join.getByRole("button", { name: /Join races|Deltag i løb/ }).click();
+  await expect(join).toHaveAttribute("data-state", "full");
+  await expect(join.getByRole("alert")).toHaveCount(0);
+});
+
+test("#8931 manageren kan skifte til Trup, og alt kan ses uden at rulle sidelæns", async ({ page }) => {
+  await openSquad(page, "junior", { state: "training", calls: [] });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await tabs(page).nth(1).click();
+  await expect(page.getByTestId("youth-join")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Oskar Lind" })).toBeVisible();
+});

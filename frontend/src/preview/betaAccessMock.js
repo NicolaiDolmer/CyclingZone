@@ -81,6 +81,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_tick_per_race_day",
   "training_score_visible", // #5274
   "youth_squad_pages", // #5519
+  "youth_join", // #8931
   "training_fatigue_rules", // #4854
   "season_matrix_mobile", // #5124
   "training_groups", // #6000

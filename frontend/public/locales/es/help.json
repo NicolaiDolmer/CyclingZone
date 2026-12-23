@@ -1810,6 +1810,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "¿Cuánto costaron mis plantillas juveniles en el cambio de esta temporada?",
         "text": "Nada. Los corredores sub-23 y júnior no tienen coste de mantenimiento, y desde la temporada 5 tampoco hay coste de academia."
+      },
+      "joinRaces": {
+        "title": "Mi equipo juvenil no tiene plaza en un grupo. ¿Cómo participo?",
+        "text": "Abre la página del equipo sub-23 o júnior y pulsa Participar en carreras en la pestaña Participar. Necesitas al menos 6 ciclistas en ese equipo con edad para sus carreras. Los lesionados cuentan; un ciclista que se va a otro equipo, no. Ocupas la plaza de un equipo IA y empiezas con 0 puntos. Si hay una carrera en curso en el grupo, tu plaza queda reservada y entras cuando termine. Puedes cancelar mientras esperas. Un equipo en Solo entrenar pasa a Participar en carreras cuando consigue su plaza."
       }
     },
     "facilities": {

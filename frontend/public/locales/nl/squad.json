@@ -147,5 +147,93 @@
       "u23": "Je team zit dit seizoen niet in een U23-groep, dus er zijn geen U23-koersen om voor te kiezen.",
       "junior": "Je team zit dit seizoen niet in een juniorengroep, dus er zijn geen juniorenkoersen om voor te kiezen."
     }
+  },
+  "join": {
+    "tab": "Deelnemen",
+    "title": {
+      "ready": "Er is een plek voor je in groep {group}",
+      "training": {
+        "junior": "Je juniorenteam staat op Alleen trainen",
+        "u23": "Je U23-team staat op Alleen trainen"
+      },
+      "short": "Je hebt nog {count, plural, one {# renner} other {# renners}} nodig",
+      "waiting": "Je plek in groep {group} is gereserveerd",
+      "withdrawn": "Je bent niet meer ingeschreven",
+      "full": "Alle plekken zijn dit seizoen bezet",
+      "in": "Je zit in groep {group}"
+    },
+    "have": {
+      "junior": "Je hebt {count, plural, one {# junior} other {# junioren}} en je begint met 0 punten.",
+      "u23": "Je hebt {count, plural, one {# U23-renner} other {# U23-renners}} en je begint met 0 punten."
+    },
+    "firstRace": "Je eerste koers is {race} op {date}.",
+    "underWay": "Er is een koers bezig in die groep, dus je doet mee zodra die klaar is.",
+    "noRaces": "Er zijn dit seizoen geen koersen meer in je groep.",
+    "fit": {
+      "junior": "{count, plural, =0 {Geen van je junioren is} one {Maar # van je junioren is} other {Maar # van je junioren zijn}} fit voor je eerste koers. Je hebt er {required} nodig aan de start.",
+      "u23": "{count, plural, =0 {Geen van je U23-renners is} one {Maar # van je U23-renners is} other {Maar # van je U23-renners zijn}} fit voor je eerste koers. Je hebt er {required} nodig aan de start."
+    },
+    "needs": {
+      "junior": "Een team heeft {required} junioren nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}.",
+      "u23": "Een team heeft {required} U23-renners nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}."
+    },
+    "trainingPlace": "Teams op Alleen trainen beginnen het seizoen zonder plek. Er is er een voor je in groep {group}.",
+    "switch": "Als je deelneemt, gaat het team naar Aan koersen deelnemen en begint het met 0 punten.",
+    "alsoTraining": "Het team staat ook op Alleen trainen. Het gaat naar Aan koersen deelnemen zodra je deelneemt.",
+    "waiting": {
+      "race": "{race} is bezig in je groep. Je doet mee na de laatste etappe op {date}, helemaal vanzelf.",
+      "unknown": "Er is een koers bezig in je groep. Je doet mee zodra die klaar is, helemaal vanzelf."
+    },
+    "withdrawn": "Je kunt je weer inschrijven wanneer je wilt.",
+    "full": "De groepen worden bij de seizoenswisseling opnieuw samengesteld.",
+    "action": {
+      "join": "Deelnemen aan koersen",
+      "withdraw": "Inschrijving annuleren",
+      "pick": "Renners kiezen"
+    },
+    "failed": {
+      "join": "Je inschrijving is niet gelukt. Probeer het opnieuw.",
+      "withdraw": "Je inschrijving is niet geannuleerd. Probeer het opnieuw."
+    },
+    "races": {
+      "next": "Volgende koersen",
+      "first": "Je eerste koers",
+      "stages": "{count, plural, one {# etappe} other {# etappes}}"
+    },
+    "rivals": {
+      "title": "Je rivalen in groep {group}",
+      "see": "Bekijk de groep",
+      "none": "Nog geen andere managers in de groep."
+    },
+    "unavailable": {
+      "title": "Telt niet mee",
+      "leaving": "Op weg naar een ander team",
+      "tooOld": {
+        "junior": "Te oud voor juniorenkoersen",
+        "u23": "Te oud voor U23-koersen"
+      }
+    },
+    "find": {
+      "title": "Renners vinden",
+      "move": {
+        "junior": "Verplaats een renner uit je juniorenteam",
+        "u23": "Verplaats een renner uit je U23-team",
+        "senior": "Verplaats een renner uit je seniorenteam"
+      },
+      "moveMeta": {
+        "junior": "{count, plural, one {# van hen kan} other {# van hen kunnen}} als junior koersen",
+        "u23": "{count, plural, one {# van hen kan} other {# van hen kunnen}} bij U23 koersen"
+      },
+      "academy": "Contracteer een talent in je academie",
+      "academyMeta": "{count, plural, one {# aanbod wacht} other {# aanbiedingen wachten}}",
+      "auctions": {
+        "junior": "Bied op een junior",
+        "u23": "Bied op een U23-renner"
+      },
+      "auctionsMeta": {
+        "junior": "Verplaats hem naar je juniorenteam nadat je hem hebt gewonnen",
+        "u23": "Verplaats hem naar je U23-team nadat je hem hebt gewonnen"
+      }
+    }
   }
 }

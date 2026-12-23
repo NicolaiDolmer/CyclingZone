@@ -802,6 +802,14 @@
       "plannedTitle": "Une idée de joueur est prévue",
       "liveTitle": "Une idée de joueur est disponible",
       "archivedTitle": "Ton idée a été archivée"
+    },
+    "youthSeat": {
+      "title": {
+        "junior": "Tu es dans le groupe {group} juniors",
+        "u23": "Tu es dans le groupe {group} U23"
+      },
+      "message": "Ta première course est {race}, {raceDate}.",
+      "messageNoRace": "Il n'y a plus de courses dans ton groupe cette saison."
     }
   },
   "error": {

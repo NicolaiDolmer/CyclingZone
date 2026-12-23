@@ -6,7 +6,7 @@
 // greb som GraduationDayPage.tsx: kontrakten skrives ned her, læst direkte af
 // DataTable.jsx, EmptyState.jsx, ErrorState.jsx, PageHeader.jsx, Tabs.jsx og
 // RiderLink.jsx, og castes ét sted.
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ElementType, ReactNode } from "react";
 import type TableTitleBar from "../ui/TableTitleBar.tsx";
 import type { TitleBarColumns } from "../ui/tableTitleBar.ts";
 import {
@@ -19,8 +19,11 @@ import {
   Tab as TabJs,
   Segmented as SegmentedJs,
   Select as SelectJs,
+  SectionHeader as SectionHeaderJs,
 } from "../ui/index.js";
+import { SectionAction as SectionActionJs } from "../ui/Section.jsx";
 import RiderLinkJs from "../RiderLink.jsx";
+import TeamLinkJs from "../TeamLink.jsx";
 import RiderBadgesJs from "../rider/RiderBadges.jsx";
 import { WithBestRole as WithBestRoleJs } from "../rider/BestRoleTag.jsx";
 
@@ -81,6 +84,10 @@ interface SelectProps {
   "aria-label"?: string;
   id?: string;
 }
+// #8931: Section.jsx (overskrift med handling) og TeamLink.jsx, læst direkte fra filerne.
+interface SectionHeaderProps { title: ReactNode; action?: ReactNode; meta?: ReactNode; className?: string }
+interface SectionActionProps { as?: ElementType; to?: string; className?: string; children: ReactNode }
+interface TeamLinkProps { id: string; className?: string; tab?: string; children: ReactNode }
 interface RiderBadgesProps { badges: Array<string | false | null | undefined> }
 
 export const DataTable = DataTableJs as unknown as <Row>(props: DataTableProps<Row>) => ReactNode;
@@ -95,3 +102,6 @@ export const WithBestRole = WithBestRoleJs as unknown as (props: WithBestRolePro
 export const Segmented = SegmentedJs as unknown as (props: SegmentedProps) => ReactNode;
 export const Select = SelectJs as unknown as (props: SelectProps) => ReactNode;
 export const RiderBadges = RiderBadgesJs as unknown as (props: RiderBadgesProps) => ReactNode;
+export const SectionHeader = SectionHeaderJs as unknown as (props: SectionHeaderProps) => ReactNode;
+export const SectionAction = SectionActionJs as unknown as (props: SectionActionProps) => ReactNode;
+export const TeamLink = TeamLinkJs as unknown as (props: TeamLinkProps) => ReactNode;

@@ -6,13 +6,16 @@
 // gennemløb og svaret til siden. Reglerne står i docs/YOUTH_RULES.md §2.3.
 import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { readAll, readAllIn } from "./readAll.ts";
-import { isEligibleRider, raceAgeBirthdateFloor } from "./riderEligibility.js";
+import { applyInjuredFilter, isEligibleRider, isWithinRaceAgeLimit, raceAgeBirthdateFloor } from "./riderEligibility.js";
+import { copenhagenDateString } from "./copenhagenTime.js";
 import { hasScheduledStartPassed } from "./raceStartLock.js";
+import { academyPlacementSquad } from "./squads.js";
 import { youthSeatColumn } from "./youthSeatPlan.js";
-import { YOUTH_GROUP_SIZE, YOUTH_POOL_SQUADS } from "./youthPoolAssignment.js";
+import { groupLetter, YOUTH_GROUP_SIZE, YOUTH_POOL_SQUADS } from "./youthPoolAssignment.js";
 import { youthStrengths, type StandingRow, type YouthSquad } from "./youthSeasonGroups8931.ts";
 import { isTeamSquadTrainOnly } from "./youthRaceOptOut.ts";
 import { isYouthJoinOpen } from "./youthJoinFlag.ts";
+import { notifyYouthSeat } from "./youthSeatNotice.ts";
 
 // Samme løse kontrakt som youthRaceOptOut.ts: kun den del af supabase-js, modulet bruger.
 type Supabase = { from: (table: string) => any; rpc: (name: string, args: Record<string, unknown>) => any };
@@ -82,8 +85,9 @@ export async function withdrawYouthSeat(supabase: Supabase, { teamId, squad, now
  * Køen: prøv hver ventende tilmelding igen, ældste først. Én transaktion pr. tilmelding, så en fejl
  * på ét hold hverken stopper eller ruller de andre tilbage. Kørt to gange giver det samme.
  */
-export async function runYouthSeatQueue({ supabase, now, rules = RULES, captureExceptionFn = () => {} }: {
+export async function runYouthSeatQueue({ supabase, now, rules = RULES, captureExceptionFn = () => {}, notify }: {
   supabase: Supabase; now: Date; rules?: SeatRules; captureExceptionFn?: (err: unknown, context?: unknown) => void;
+  notify?: (payload: any) => Promise<unknown>;
 }) {
   if (!(await isYouthJoinOpen(supabase, { engineWrite: true }))) return { skipped: "flag_off" as const };
   const rows = (await readAll(() => supabase.from("youth_seat_requests").select("id, team_id, squad, created_at").eq("status", "waiting"))) as
@@ -98,7 +102,12 @@ export async function runYouthSeatQueue({ supabase, now, rules = RULES, captureE
       const answer = await call<SeatAnswer>(supabase, "settle_youth_seat", {
         p_request_id: row.id, p_now: now.toISOString(), p_group_size: rules.groupSize, p_ai_order: orders.get(row.squad),
       });
-      if (answer.status === "accepted") accepted.push({ teamId: row.team_id, squad: row.squad, groupId: answer.groupId });
+      if (answer.status === "accepted") {
+        accepted.push({ teamId: row.team_id, squad: row.squad, groupId: answer.groupId });
+        // Pladsen er givet og gemt. En fejl i beskeden må hverken tælle som en fejl i køen eller stoppe den.
+        await tellSeatedTeam(supabase, { teamId: row.team_id, squad: row.squad, now, notify })
+          .catch((err) => captureExceptionFn(err, { tags: { cron: "youth-seat-queue" }, extra: { requestId: row.id } }));
+      }
       if (answer.status === "closed") closed += 1;
     } catch (err) {
       failed += 1;
@@ -106,6 +115,16 @@ export async function runYouthSeatQueue({ supabase, now, rules = RULES, captureE
     }
   }
   return { waiting: queue.length, accepted, closed, failed };
+}
+
+/** Indbakkebeskeden, når ventetiden er slut: gruppen og det første løb. */
+async function tellSeatedTeam(supabase: Supabase, { teamId, squad, now, notify }: SeatCall & { notify?: (payload: any) => Promise<unknown> }) {
+  const { group, nextRaces } = await loadYouthSeat(supabase, { teamId, squad, now });
+  const race = nextRaces[0];
+  await notifyYouthSeat({
+    supabase, teamId, squad, now, group: group?.letter ?? group?.name ?? "",
+    race: race ? { name: race.name, date: copenhagenDateString(new Date(race.startsAt)) } : null, ...(notify ? { notify } : {}),
+  });
 }
 
 /** Nye hold og comebacks: samme regler og samme kø som "Deltag". En trup på "Train only" lades i fred. */
@@ -128,44 +147,69 @@ export async function joinYouthGroupsForTeam({ supabase, team, now, rules = RULE
 type RiderRow = { id: string; firstname: string | null; lastname: string | null; birthdate: string | null; squad: string;
   team_id: string; is_retired: boolean | null; pending_team_id: string | null };
 
+const RIDER_COLUMNS = "id, firstname, lastname, birthdate, squad, team_id, is_retired, pending_team_id";
+
 /** Truppens ryttere, der tæller med til "Deltag". Skadede tæller med (ejer 23/12); samme regel som request_youth_seat. */
 async function loadRiders(supabase: Supabase, { teamId, squad, seasonNumber }: { teamId: string; squad: YouthSquad; seasonNumber: number }) {
   const riders = (await readAll(() => supabase.from("riders")
-    .select("id, firstname, lastname, birthdate, squad, team_id, is_retired, pending_team_id")
+    .select(RIDER_COLUMNS)
     .eq("team_id", teamId).eq("squad", squad))) as unknown as RiderRow[];
   const active = riders.filter((r) => r.is_retired !== true);
   const out = active.filter((r) => r.pending_team_id != null || !isEligibleRider(r, { squad, seasonNumber }));
   return {
-    startable: active.length - out.length,
+    ids: active.filter((r) => !out.includes(r)).map((r) => r.id),
     unavailable: out.map((r) => ({
       id: r.id, name: [r.firstname, r.lastname].filter(Boolean).join(" "), reason: r.pending_team_id != null ? "leaving" as const : "too_old" as const,
     })).sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)),
   };
 }
 
+/** Hvor mange af rytterne, der er raske på løbsdagen: samme regel, som løbet selv bruger ved start. */
+async function countFit(supabase: Supabase, ids: readonly string[], raceDate: string) {
+  const injured = await readAllIn(ids, "rider_id", () => applyInjuredFilter(supabase.from("rider_condition").select("rider_id"), raceDate), { key: "rider_id" });
+  return ids.length - injured.length;
+}
+
+/** Vejene til flere ryttere: egne ryttere på andre trupper og tilbud i akademiet, der er unge nok til truppens løb. */
+async function loadWaysToFind(supabase: Supabase, { teamId, squad, seasonNumber }: { teamId: string; squad: YouthSquad; seasonNumber: number }) {
+  const [own, offers] = await Promise.all([
+    readAll(() => supabase.from("riders").select(RIDER_COLUMNS).eq("team_id", teamId)),
+    readAll(() => supabase.from("academy_intake").select("id, rider_id").eq("team_id", teamId).eq("status", "offered")),
+  ]);
+  const offered = await readAllIn(offers.map((o) => String(o.rider_id)), "id", () => supabase.from("riders").select(RIDER_COLUMNS));
+  const youngEnough = (rows: unknown) => (rows as RiderRow[]).filter((r) =>
+    r.is_retired !== true && r.pending_team_id == null && isWithinRaceAgeLimit(r, { squad, seasonNumber }));
+  const movable = youngEnough(own).filter((r) => r.squad !== squad);
+  const on = (from: string) => movable.filter((r) => r.squad === from).length;
+  return { junior: on("junior"), u23: on("u23"), senior: on("senior"),
+    // Et talent på 18 eller yngre skrives på juniorholdet og hjælper derfor ikke U23.
+    offers: youngEnough(offered).filter((r) => academyPlacementSquad(r.birthdate, seasonNumber) === squad).length };
+}
+
 async function loadGroup(supabase: Supabase, { groupId, squad, teamId }: { groupId: number; squad: YouthSquad; teamId: string }) {
   const [division, teams] = await Promise.all([
-    one<{ label: string | null }>(supabase.from("league_divisions").select("label").eq("id", groupId).maybeSingle(), "league_divisions"),
+    one<{ label: string | null; pool_index: number | null }>(supabase.from("league_divisions").select("label, pool_index").eq("id", groupId).maybeSingle(), "league_divisions"),
     readAll(() => supabase.from("teams").select("id, name, is_ai").eq(youthSeatColumn(squad), groupId)),
   ]);
   const managers = teams.filter((t) => t.is_ai !== true);
   return {
-    id: groupId, name: division?.label ?? null, managers: managers.length, computerTeams: teams.length - managers.length,
+    id: groupId, name: division?.label ?? null, letter: division?.pool_index != null ? groupLetter(division.pool_index) as string : null,
+    managers: managers.length, computerTeams: teams.length - managers.length,
     rivals: managers.filter((t) => t.id !== teamId).map((t) => ({ id: String(t.id), name: String(t.name) })).sort((a, b) => a.name.localeCompare(b.name, "en")),
   };
 }
 
 /** Gruppens næste løb, der ikke er begyndt på tidspunktet `after`. */
 async function loadNextRaces(supabase: Supabase, { groupId, squad, seasonId, after }: { groupId: number; squad: YouthSquad; seasonId: string; after: Date }) {
-  const races = await readAll(() => supabase.from("races").select("id, name, stages_completed")
+  const races = await readAll(() => supabase.from("races").select("id, name, stages, stages_completed")
     .eq("season_id", seasonId).eq("league_division_id", groupId).eq("squad", squad).eq("status", "scheduled"));
   const open = races.filter((r) => !(Number(r.stages_completed) > 0));
   // Unik nøgle: der er kun én etape 1 pr. løb.
   const starts = await readAllIn(open.map((r) => String(r.id)), "race_id",
     () => supabase.from("race_stage_schedule").select("race_id, scheduled_at").eq("stage_number", 1), { key: "race_id" });
   const startOf = new Map(starts.map((s) => [String(s.race_id), s.scheduled_at as string | null]));
-  return open.map((r) => ({ id: String(r.id), name: String(r.name), startsAt: startOf.get(String(r.id)) ?? null }))
-    .filter((r): r is { id: string; name: string; startsAt: string } => r.startsAt != null && !hasScheduledStartPassed(r.startsAt, after))
+  return open.map((r) => ({ id: String(r.id), name: String(r.name), stages: Number(r.stages ?? 1), startsAt: startOf.get(String(r.id)) ?? null }))
+    .filter((r): r is { id: string; name: string; stages: number; startsAt: string } => r.startsAt != null && !hasScheduledStartPassed(r.startsAt, after))
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)).slice(0, 3);
 }
 
@@ -181,6 +225,7 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
     squad, required: MIN_RACE_ENTRIES, trainOnly, startsNow: false, group: null as Awaited<ReturnType<typeof loadGroup>> | null,
     nextRaces: [] as Awaited<ReturnType<typeof loadNextRaces>>, wait: null as null | { ahead: number; raceId: string | null; raceName: string | null; until: string | null },
     startable: 0, unavailable: [] as Awaited<ReturnType<typeof loadRiders>>["unavailable"], joinedThisSeason: false, hasRaced: false,
+    fit: null as number | null, find: null as Awaited<ReturnType<typeof loadWaysToFind>> | null,
   };
   const season = activeSeason(seasons);
   if (!team || !season) return { ...base, status: "closed" as const };
@@ -193,12 +238,14 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
   ]);
   const seat = team[column] ?? null;
   const open = seat == null ? requests.find((r) => r.status === "waiting") : undefined;
-  const mine = { ...base, ...riders, joinedThisSeason: requests.some((r) => r.status === "accepted"), hasRaced: standings.some((s) => Number(s.races) > 0) };
+  const { ids, unavailable } = riders;
+  const mine = { ...base, startable: ids.length, unavailable, joinedThisSeason: requests.some((r) => r.status === "accepted"), hasRaced: standings.some((s) => Number(s.races) > 0) };
   const inGroup = async (groupId: number, after = now) => {
     const [group, nextRaces] = await Promise.all([
       loadGroup(supabase, { groupId, squad, teamId }), loadNextRaces(supabase, { groupId, squad, seasonId: season.id, after }),
     ]);
-    return { group, nextRaces };
+    const first = nextRaces[0];
+    return { group, nextRaces, fit: first ? await countFit(supabase, ids, copenhagenDateString(new Date(first.startsAt))) : null };
   };
   if (seat != null) return { ...mine, status: "seated" as const, ...await inGroup(seat) };
   if (open) {
@@ -207,7 +254,9 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
     const after = wait?.until ? new Date(Math.max(now.getTime(), Date.parse(wait.until))) : now;
     return { ...mine, status: "waiting" as const, wait, ...await inGroup(Number(open.league_division_id), after) };
   }
-  if (riders.startable < MIN_RACE_ENTRIES) return { ...mine, status: "short" as const };
+  if (ids.length < MIN_RACE_ENTRIES) {
+    return { ...mine, status: "short" as const, find: await loadWaysToFind(supabase, { teamId, squad, seasonNumber: season.number }) };
+  }
   const pick = await call<{ groupId: number; openNow: boolean } | null>(supabase, "pick_youth_group", {
     p_squad: squad, p_now: now.toISOString(), p_group_size: rules.groupSize,
   });

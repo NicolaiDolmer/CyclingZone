@@ -1810,6 +1810,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "What did my youth squads cost at this season's changeover?",
         "text": "Nothing. U23 and junior riders have no running cost, and from season 5 there is no academy upkeep either."
+      },
+      "joinRaces": {
+        "title": "My youth team has no place in a group. How do I join?",
+        "text": "Open the U23 team or Junior team page and press Join races on the Join tab. You need at least 6 riders on that team who are young enough for its races. Injured riders count, a rider leaving for another team doesn't. You take an AI team's place and start on 0 points. If a race is under way in the group, your place is reserved and you join when it finishes. You can cancel while you wait. A team on Train only switches to Enter races when it gets its place."
       }
     },
     "facilities": {

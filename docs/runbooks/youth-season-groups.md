@@ -67,6 +67,6 @@ SELECT d.squad, d.id, d.retired_at IS NOT NULL AS lukket, count(t.id) AS hold
 | `seat_changed`, `groups_differ_from_plan`, `team_cannot_start` eller hold, der ikke kan starte | Intet er flyttet. `--abandon --owner-go`, og begynd forfra med en ny prøvekørsel |
 | Kørslen er opgivet, mens rytterne blev skrevet | De nye ryttere bliver på computerholdene. De halvfærdige har ingen kontrakt og tælles aldrig med som startklare. Evnerne skrives før kontrakten, så en halvfærdig rytter kan godt blive udtaget til et løb. En ny kørsel laver nye. Oprydning kræver ejerens ja |
 | Grupperne skal tilbage | `--restore --owner-go` før første ungdomsløb. Pladser, udtagelser og lukkede grupper bliver præcis som før. De nye ryttere bliver på computerholdene |
-| `groups_differ_from_plan` ved `--restore` | En plads er givet eller byttet siden omlægningen, fx med "Deltag". Intet er rørt. Hold derfor "Deltag" slukket, så længe grupperne skal kunne lægges tilbage |
+| `groups_differ_from_plan` ved `--restore` | En plads er givet eller byttet siden omlægningen, fx med "Deltag". Intet er rørt. Tænd derfor først "Deltag" (`youth_join`), når grupperne er talt efter og godkendt af ejeren. Derefter kan de ikke lægges tilbage, når det første hold har fået en plads |
 
 Kørslen står i tabellen `youth_season_runs`, som kun serveren kan læse.

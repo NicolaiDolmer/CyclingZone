@@ -802,6 +802,14 @@
       "plannedTitle": "Een idee van een speler is gepland",
       "liveTitle": "Een idee van een speler is live",
       "archivedTitle": "Je idee is gearchiveerd"
+    },
+    "youthSeat": {
+      "title": {
+        "junior": "Je zit in juniorengroep {group}",
+        "u23": "Je zit in U23-groep {group}"
+      },
+      "message": "Je eerste koers is {race} op {raceDate}.",
+      "messageNoRace": "Er zijn dit seizoen geen koersen meer in je groep."
     }
   },
   "error": {

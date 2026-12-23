@@ -24,3 +24,6 @@ export function youthRacesHref(squad: YouthSquad, pool: number | null = null): s
   if (pool != null) query.set("pool", String(pool));
   return `${YOUTH_RACES_PATH}?${query.toString()}`;
 }
+
+/** Truppens egen side (U23 team / Junior team). */
+export const youthSquadHref = (squad: YouthSquad): string => `/squads/${squad}`;

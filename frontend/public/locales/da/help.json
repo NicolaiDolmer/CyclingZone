@@ -1810,6 +1810,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "Hvad kostede mine ungdomstrupper ved dette sæsonskifte?",
         "text": "Ingenting. U23- og juniorryttere har ingen driftsudgift, og fra sæson 5 er der heller ingen udgift til akademiet."
+      },
+      "joinRaces": {
+        "title": "Mit ungdomshold har ingen plads i en gruppe. Hvordan kommer jeg med?",
+        "text": "Åbn siden for U23-holdet eller Juniorholdet, og tryk på Deltag i løb under fanen Deltag. Du skal have mindst 6 ryttere på holdet, der er unge nok til dets løb. Skadede tæller med, en rytter på vej til et andet hold gør ikke. Du overtager pladsen fra et AI-hold og starter på 0 point. Er et løb i gang i gruppen, er din plads reserveret, og du kommer med, når løbet er slut. Du kan fortryde, mens du venter. Et hold på Kun træning skifter til Kør løb, når det får sin plads."
       }
     },
     "facilities": {
