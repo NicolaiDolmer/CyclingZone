@@ -209,12 +209,13 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const cracks = new Map();
   // Motoren kan skrive en samling, før rytteren angriber eller hentes, og stemple den med et sted længere fremme.
   // Stedet er hændelsens eget; hvem der sad hvor, og hvad gruppen hed, følger loggens rækkefølge.
-  const logNr = new Map(events.map((e, i) => [e, i]));
-  const beforeAttack = (id, e) => state.get(id)?.phase === "racing" && logNr.get(e) < state.get(id).logNr;
+  const logOrder = new Map(events.map((e, i) => [e, i]));
+  const logNr = (e) => logOrder.get(e) ?? -1;
+  const beforeAttack = (id, e) => state.get(id)?.phase === "racing" && logNr(e) < state.get(id).logNr;
   const renames = events.filter((e) => e?.type === "group_merged" && validId(e.params?.group_id)
     && validId(e.params?.into_group_id) && !isFinaleGroup(e.params.into_group_id));
   const refNameAt = (s, e) => renames.reduce((name, r) => (
-    r.params.group_id === name && logNr.get(r) > s.logNr && logNr.get(r) < logNr.get(e) ? r.params.into_group_id : name), s.ref);
+    r.params.group_id === name && logNr(r) > s.logNr && logNr(r) < logNr(e) ? r.params.into_group_id : name), s.ref);
   const emit = (s, phase, km, time, extra = {}) => {
     if (time != null && s.time != null && time < s.time) return;
     if (time != null) s.time = time;
@@ -241,7 +242,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       // En ny gruppe uden kilde siger ikke, hvem rytteren angreb fra.
       const ref = source ?? (explicit || validId(e.params.group_id) ? null : road.groupOf(id));
       const s = {
-        id, climb, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e), logNr: logNr.get(e),
+        id, climb, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e), logNr: logNr(e),
         attackId: e.params.attack_id ?? linked?.attack_id ?? `${id}:${km}:${out.length}`,
         startGroup: e.params.group_id, recordedId: e.params.attack_id,
         phase: "racing", away: false, lastGap: null, cracked: false,
