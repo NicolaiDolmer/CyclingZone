@@ -15,6 +15,8 @@
 //              jagten hvert stykke: er udbruddet farligt eller vaerd at hente, og arbejder andre
 //              ikke allerede nok? Ligger i jagten, ikke i aiTactics.ts, saa holdenes egne
 //              udbrudsforsoeg er uaendrede. Kun i etapeloeb (assessesChase6912).
+//  ownChase    Et hold paa Jag koerer forrest og henter paa ethvert udbrud, ogsaa et ufarligt. Uden en
+//              ordre gaar ét hold selv i gang dér, hvor selfStart siger det (ownChase6912.ts).
 //
 // Fast raekkefoelge pr. hold: (1) managerens egen ordre, (2) egen rytter foran: jag ikke den
 // gruppe, (3) samlet sejr truet: arbejd, ogsaa med sidste hjaelper, (4) ellers spares han,
@@ -28,9 +30,12 @@ import { isS5ProfilesV3OrLater } from "../../../raceEngineRulesRevision.ts";
 import { compareIds } from "../../../compareIds.ts";
 import { TEAM_REACTION_TUNING } from "./teamChaseReaction.ts";
 
-export type HoldParts6912 = Readonly<{ hold: boolean; lastHelper: boolean; assess: boolean }>;
+export type HoldParts6912 = Readonly<{ hold: boolean; lastHelper: boolean; assess: boolean; ownChase?: boolean; selfStart?: SelfStart6912 }>;
 
-const ALL_PARTS: HoldParts6912 = Object.freeze({ hold: true, lastHelper: true, assess: true });
+/** Hvor ét hold uden ordre selv maa jage udbruddet: kun i endagsloeb, eller i alle loeb. */
+export type SelfStart6912 = "one_day" | "all";
+
+const ALL_PARTS: HoldParts6912 = Object.freeze({ hold: true, lastHelper: true, assess: true, ownChase: true, selfStart: "one_day" });
 
 /** Reglernes knapper. Belaeg og maalinger er private (balance-internals). */
 export const BREAKAWAY_HOLD_6912_TUNING = Object.freeze({
@@ -54,7 +59,9 @@ export const BREAKAWAY_HOLD_6912_TUNING = Object.freeze({
   stalledClosingSeconds: 10,
   stalledRestKm: 10,
 });
-type Tuning = typeof BREAKAWAY_HOLD_6912_TUNING;
+/** Knapperne med tal, der maa vaere andre end standardens (ungdom, proever). */
+export type TuningOf6912<T> = { readonly [K in keyof T]: T[K] extends number ? number : T[K] };
+type Tuning = TuningOf6912<typeof BREAKAWAY_HOLD_6912_TUNING>;
 
 /** Adapteren (teamOrdersAdapter.ts) markerer den stance manageren selv har valgt for etapen. */
 export const OWN_STANCE_6912_PARAM = "own_stance_6912";

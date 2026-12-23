@@ -61,7 +61,7 @@ const paramsOf = (events: readonly TimelineEvent[]) => events.map((e) => e.param
 
 test("#6912: kun med kontakten, kun s5_profiles_v3 og kun paa bjerg", () => {
   const input = (over: object) => ({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route: { profile_type: "mountain" }, ...over }) as unknown as StageInput;
-  assert.deepEqual(breakawayHold6912For(input({})), { breakawayHold6912: { hold: true, lastHelper: true, assess: true } });
+  assert.deepEqual(breakawayHold6912For(input({})), { breakawayHold6912: { hold: true, lastHelper: true, assess: true, ownChase: true, selfStart: "one_day" } });
   assert.ok(breakawayHold6912For(input({ route: { profile_type: "high_mountain" } })).breakawayHold6912);
   for (const over of [{ breakaway_hold_6912: undefined }, { breakaway_hold_6912: false }, { breakaway_hold_6912: null }, { rules_revision: "s5_profiles_v2" }, { rules_revision: undefined }]) {
     assert.deepEqual(breakawayHold6912For(input(over)), {}, JSON.stringify(over));
@@ -71,8 +71,8 @@ test("#6912: kun med kontakten, kun s5_profiles_v3 og kun paa bjerg", () => {
 
 test("#6912: i et endagsloeb vurderer holdene ikke selv jagten, den er som foer (ejer 27/10: ingen forvaerring)", () => {
   const parts = (status: string) => breakawayHold6912For({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route: { profile_type: "mountain" }, gc_context: { status } } as unknown as StageInput).breakawayHold6912;
-  assert.deepEqual(parts("one_day"), { hold: true, lastHelper: true, assess: false });
-  assert.deepEqual(parts("standings"), { hold: true, lastHelper: true, assess: true });
+  assert.deepEqual(parts("one_day"), { hold: true, lastHelper: true, assess: false, ownChase: true, selfStart: "one_day" });
+  assert.deepEqual(parts("standings"), { hold: true, lastHelper: true, assess: true, ownChase: true, selfStart: "one_day" });
 });
 
 // ── Ét hold holder afstanden ────────────────────────────────────────────────

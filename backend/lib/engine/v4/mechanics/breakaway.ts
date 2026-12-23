@@ -123,10 +123,11 @@ import {
   type TeamReactionPlan,
 } from "./teamChaseReaction.ts";
 import type { EngineTuning, GcContext, RouteV2, TeamReactionState } from "../types.ts";
-import { mountainSelectionKnobsFor, phaseChaseClosingScale, phaseLetGoMaxGapScale, preFinalChaseClosingScale6912 } from "./mountainSelection.ts";
+import { finalClimbStartIndex, mountainSelectionKnobsFor, phaseChaseClosingScale, phaseLetGoMaxGapScale, preFinalChaseClosingScale6912 } from "./mountainSelection.ts";
 import { MANAGER_CHASE_6912_PARAM, addWork, breakawayCurve6912Applies, curveAppliesToBreak, curveChaseWork, curveClosingCapSeconds, curveControlActive, curveControlledClosing, curveFloorExtraSeconds, curveLetGoSplitKm, curvePeakSeconds, curveScaledGrowthSeconds, curveTargetSeconds, curveTopKm, curvePreFinalLift, curveUpperBoundApplies } from "./breakawayCurve6912.ts"; // #6912
 import { rollingLetGoBalance } from "./rollingBreakaway.ts";
 import { OWN_STANCE_6912_PARAM, assignChase6912, closeHold6912, favourites6912, gapToRiders6912, holdDistance6912, noteChases6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
+import { chasingTeams6912, frontWork6912, ownChase6912, type FrontWork6912 } from "./ownChase6912.ts"; // #6912
 import { lateAttack } from "./lateAttack.ts";
 import { hillyFinish8189ChaseScale, hillyFinish8189LetGoScale } from "./hillyFinish8189.ts"; // #8189
 import { s5V3AutoChaseIntensity, s5V3ClimbChaseApplies, s5V3ClimbChaseClosing, s5V3ClimbChaseIntensity, s5V3ClimbChaseLeashSeconds, s5V3ControlledClosing, s5V3ControlTargetSeconds, s5V3FinaleWeightScale, s5V3HillyChaseApplies, s5V3InControlFinale, s5V3InterestedTeamIds, s5V3LetGoMaxGapScale, s5V3PreFinalChaseClosingScale, s5V3RealisticLeadApplies, s5V3RealisticLeadCeilingSeconds } from "./breakawayV3_6804.ts";
@@ -2094,7 +2095,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   const fieldRiderIds = state.groups.flatMap((g) => g.rider_ids);
   const teamOrders = chaseOrders(ctx);
   const letGoOrderTeams = letGoOrderTeamIds(teamOrders); // #7557
-  const holdWork: Array<NonNullable<ReturnType<typeof holdDistance6912>["work"]>> = []; // #6912
+  const holdWork: FrontWork6912[] = []; // #6912
   const workByChaseGroup = new Map<string, { plan: ReturnType<typeof teamChasePlan>; km: number }>();
   const pursuitByBreakaway = new Map<string, string[]>();
   const pursuitKey = (breakawayId: string, chaseId: string): string => JSON.stringify([breakawayId, chaseId]);
@@ -2588,19 +2589,37 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     }
     // #6912 (KUN kontakten): jagten der er gaaet i staa, og holdet der holder afstanden.
     if (rules6912?.assess) state = { ...state, breakaway_hold_6912: noteChases6912({ state: state.breakaway_hold_6912, orders: parsedOrders, groupId: breakaway.id, chaseKm, toKm: ctx.segment.to_km, gapBefore: grown, gapAfter: newChaseGap - newBreakawayGap }) };
+    // #6912 (KUN kontakten): holdet der koerer forrest og henter paa udbruddet, oven i den almindelige jagt.
+    let ownWork: FrontWork6912 | null = null, ownClosed = 0;
+    if (rules6912?.ownChase) {
+      const oneDay = normalizedGc?.status === "one_day";
+      const footIndex = finalClimbStartIndex(ctx.route.segments);
+      const own = ownChase6912({
+        ...chasingTeams6912({ orders: parsedOrders, ownAheadTeamIds, selfStart: oneDay || rules6912.selfStart === "all", interestByTeam: () => stageInterest6912(chaseGroup.rider_ids) }),
+        groups, breakaway, keepsClimber: !oneDay, spared: spared ?? new Map(), footKm: footIndex >= 0 ? ctx.route.segments[footIndex].from_km : ctx.route.distance_km, segment: ctx.segment, formationKm, descentFinish: v3DescentBook !== null,
+        entrants: ctx.entrants, riders: state.riders, favourites: dayFavourites, scale: oneDayScale, closingScale: smallPace?.closingScale ?? 1, workOf,
+        engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), breakEngine: collectiveAbility(breakaway.rider_ids, ctx.entrants, CHASE_ENGINE_KEYS),
+        grownSeconds: grown - separation,
+      });
+      groups = own.groups;
+      ownWork = own.work;
+      ownClosed = own.closed;
+    }
+    let heldWork: FrontWork6912 | null = null;
     if (rules6912?.hold) {
       const held = holdDistance6912({
         groups, breakaway, harmless: harmless6912, formationKm, entryGapOf: entryGap6912, descentFinish: v3DescentBook !== null, segment: ctx.segment, entrants: ctx.entrants, riders: state.riders,
         favourites: dayFavourites, interestByTeam: stageInterest6912,
-        ownAheadTeamIds, letGoTeamIds: letGoOrderTeams, grownSeconds: grown - separation, workOf,
+        ownAheadTeamIds, letGoTeamIds: letGoOrderTeams, grownSeconds: grown - separation - ownClosed, workOf,
         engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), fieldEngine: collectiveAbility(fieldRiderIds, ctx.entrants, CHASE_ENGINE_KEYS),
         state: state.breakaway_hold_6912,
       });
       groups = held.groups;
       events.push(...held.events);
       if (held.state !== state.breakaway_hold_6912) state = { ...state, breakaway_hold_6912: held.state };
-      if (held.work && held.work.km > 0) holdWork.push(held.work);
+      if (held.work && held.work.km > 0) heldWork = held.work;
     }
+    holdWork.push(...frontWork6912(ownWork, heldWork));
     // #6199 (KUN official_times_v2): where this chase meets the break (exactPlace.ts).
     if (ctx.sharedGroupTime !== undefined && ordersGcV3) {
       const contactKm = pursuitContactKm({ toKm: ctx.segment.to_km, chaseKm, floorKm, netClosingSeconds: chaseClosingSeconds, floorClosingSeconds: floorClosingSeconds + curveFloorExtra, closingSeconds, separationSeconds: grown });

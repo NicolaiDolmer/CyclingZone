@@ -59,8 +59,11 @@ export function stretch6912({ gap = 300, from = 60, late = [], deficits = {}, ro
   const result = breakawayHook({ km: from, groups, riders, virtual_gc: {} } as unknown as EngineState, ctx);
   const at = (id: string) => result.state.groups.find((g) => g.id === id)!.gap_seconds;
   return {
+    field: FIELD,
     /** Udbruddets forspring til feltet efter stykket. */
     gap: at("peloton-0") - at("breakaway-0"),
+    /** Hvor langt gruppen bagved er efter feltet efter stykket. */
+    behind: late.length > 0 ? at("late-0") - at("peloton-0") : null,
     /** Hvor stor en del af sine kraefter rytteren har brugt paa at koere forrest. */
     paid: (id: string) => (fresh[id] ?? 1) - (result.state.riders[id].team_cp_factor as number),
     workers: everyone.filter((id) => (result.state.riders[id].team_cp_factor as number) < (fresh[id] ?? 1)),
