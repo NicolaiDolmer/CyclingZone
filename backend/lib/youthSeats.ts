@@ -6,10 +6,9 @@
 // gennemløb og svaret til siden. Reglerne står i docs/YOUTH_RULES.md §2.3.
 import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { readAll, readAllIn } from "./readAll.ts";
-import { raceAgeBirthdateFloor } from "./riderEligibility.js";
+import { isEligibleRider, raceAgeBirthdateFloor } from "./riderEligibility.js";
 import { hasScheduledStartPassed } from "./raceStartLock.js";
-import { copenhagenDateString } from "./copenhagenTime.js";
-import { isRaceEligibleYouthRider, youthSeatColumn } from "./youthSeatPlan.js";
+import { youthSeatColumn } from "./youthSeatPlan.js";
 import { YOUTH_GROUP_SIZE, YOUTH_POOL_SQUADS } from "./youthPoolAssignment.js";
 import { youthStrengths, type StandingRow, type YouthSquad } from "./youthSeasonGroups8931.ts";
 import { isTeamSquadTrainOnly } from "./youthRaceOptOut.ts";
@@ -129,23 +128,18 @@ export async function joinYouthGroupsForTeam({ supabase, team, now, rules = RULE
 type RiderRow = { id: string; firstname: string | null; lastname: string | null; birthdate: string | null; squad: string;
   team_id: string; is_retired: boolean | null; pending_team_id: string | null };
 
-async function loadRiders(supabase: Supabase, { teamId, squad, seasonNumber, todayStr }: { teamId: string; squad: YouthSquad; seasonNumber: number; todayStr: string }) {
+/** Truppens ryttere, der tæller med til "Deltag". Skadede tæller med (ejer 23/12); samme regel som request_youth_seat. */
+async function loadRiders(supabase: Supabase, { teamId, squad, seasonNumber }: { teamId: string; squad: YouthSquad; seasonNumber: number }) {
   const riders = (await readAll(() => supabase.from("riders")
     .select("id, firstname, lastname, birthdate, squad, team_id, is_retired, pending_team_id")
     .eq("team_id", teamId).eq("squad", squad))) as unknown as RiderRow[];
   const active = riders.filter((r) => r.is_retired !== true);
-  const conditions = await readAllIn(active.map((r) => r.id), "rider_id",
-    () => supabase.from("rider_condition").select("rider_id, injured_until"), { key: "rider_id" });
-  const injured = new Map(conditions.map((c) => [String(c.rider_id), c.injured_until as string | null]));
-  // JavaScript-funktionens standardværdi (null) skjuler, at en dato er lovlig.
-  const can = (r: RiderRow, injuredUntil: string | null) => isRaceEligibleYouthRider(r, { squad, seasonNumber, todayStr, injuredUntil: injuredUntil as null });
-  const out = active.filter((r) => !can(r, injured.get(r.id) ?? null));
+  const out = active.filter((r) => r.pending_team_id != null || !isEligibleRider(r, { squad, seasonNumber }));
   return {
     startable: active.length - out.length,
-    unavailable: out.map((r) => {
-      const reason = r.pending_team_id != null ? "leaving" : can(r, null) ? "injured" : "too_old";
-      return { id: r.id, name: [r.firstname, r.lastname].filter(Boolean).join(" "), reason, until: reason === "injured" ? injured.get(r.id) ?? null : null };
-    }).sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)),
+    unavailable: out.map((r) => ({
+      id: r.id, name: [r.firstname, r.lastname].filter(Boolean).join(" "), reason: r.pending_team_id != null ? "leaving" as const : "too_old" as const,
+    })).sort((a, b) => a.name.localeCompare(b.name, "en") || (a.id < b.id ? -1 : 1)),
   };
 }
 
@@ -192,7 +186,7 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
   if (!team || !season) return { ...base, status: "closed" as const };
 
   const [riders, requests, standings] = await Promise.all([
-    loadRiders(supabase, { teamId, squad, seasonNumber: season.number, todayStr: copenhagenDateString(now) }),
+    loadRiders(supabase, { teamId, squad, seasonNumber: season.number }),
     readAll(() => supabase.from("youth_seat_requests").select("id, status, league_division_id")
       .eq("team_id", teamId).eq("squad", squad).eq("season_id", season.id)),
     readAll(() => supabase.from("youth_season_standings").select("id, races").eq("team_id", teamId).eq("squad", squad).eq("season_id", season.id)),

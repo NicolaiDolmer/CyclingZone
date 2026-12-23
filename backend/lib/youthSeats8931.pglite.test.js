@@ -63,14 +63,15 @@ for (const [why, sql] of [
   ["for gammel til truppen", "UPDATE public.riders SET birthdate='2013-12-31' WHERE id=$1"],
   ["uden fødselsdato", "UPDATE public.riders SET birthdate=NULL WHERE id=$1"],
   ["i en anden trup", "UPDATE public.riders SET squad='u23' WHERE id=$1"],
-  ["skadet til og med i dag", "INSERT INTO public.rider_condition(rider_id,injured_until) VALUES ($1,'2026-12-29') ON CONFLICT (rider_id) DO UPDATE SET injured_until=EXCLUDED.injured_until"],
 ]) test(`en rytter tæller ikke med: ${why}`, async () => {
   await db.query(sql, [rider(4, 1)]);
   assert.equal((await request(db, 4)).startable, 5);
 });
 
-test("en rytter, der blev rask i går, tæller med", async () => {
-  await db.query("INSERT INTO public.rider_condition(rider_id,injured_until) VALUES ($1,'2026-12-28') ON CONFLICT (rider_id) DO UPDATE SET injured_until=EXCLUDED.injured_until", [rider(4, 1)]);
+test("skadede ryttere tæller med: 6 på truppen er nok, også når alle er skadet (ejer 23/12)", async () => {
+  for (let n = 1; n <= 6; n += 1) {
+    await db.query("INSERT INTO public.rider_condition(rider_id,injured_until) VALUES ($1,'2027-01-20') ON CONFLICT (rider_id) DO UPDATE SET injured_until=EXCLUDED.injured_until", [rider(4, n)]);
+  }
   assert.equal((await request(db, 4)).status, "accepted");
 });
 

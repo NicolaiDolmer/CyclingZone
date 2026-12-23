@@ -71,10 +71,9 @@ test("SQL og JavaScript er enige om, hvem der er startklar", async () => {
   const r1 = rider(4, 1);
   const injury = (until) => ["INSERT INTO public.rider_condition(rider_id,injured_until) VALUES ($1,$2) ON CONFLICT (rider_id) DO UPDATE SET injured_until=EXCLUDED.injured_until", [r1, until]];
   const born = (date) => ["UPDATE public.riders SET birthdate=$2 WHERE id=$1", [r1, date]];
-  // 23.30 UTC den 29. er den 30. i Danmark: begge skal bruge den danske dato.
   const evening = at("2026-12-29T23:30:00Z");
   for (const [name, change, expected] of [
-    ["alle raske", null, 6], ["skadet til og med i går", injury("2026-12-29"), 6], ["skadet til og med i dag", injury("2026-12-30"), 5],
+    ["alle raske", null, 6], ["skadet til og med i dag", injury("2026-12-30"), 6], ["skadet længe", injury("2027-02-01"), 6],
     ["på aldersgrænsen", born("2014-01-01"), 6], ["en dag for gammel", born("2013-12-31"), 5], ["uden fødselsdato", born(null), 5],
     ["på vej væk", ["UPDATE public.riders SET pending_team_id=$2 WHERE id=$1", [r1, team(5)]], 5],
   ]) {
@@ -95,17 +94,16 @@ test("siden: klar, med gruppe, rivaler og de næste løb", async () => {
   assert.deepEqual(s.unavailable, []);
 });
 
-test("siden: for få ryttere, med årsag for hver, og uden gruppe", async () => {
+test("siden: for få ryttere, med årsag for hver, og uden gruppe; den skadede tæller med og står ikke på listen", async () => {
   await setTrainOnly(db, 4);
   await db.query("INSERT INTO public.rider_condition(rider_id,injured_until) VALUES ($1,'2027-01-04')", [rider(4, 1)]);
   await db.query("UPDATE public.riders SET pending_team_id=$2 WHERE id=$1", [rider(4, 2), team(5)]);
   await db.query("UPDATE public.riders SET birthdate='2005-01-01' WHERE id=$1", [rider(4, 3)]);
   const s = await seat(4);
-  assert.deepEqual([s.status, s.startable, s.trainOnly, s.group, s.nextRaces], ["short", 3, true, null, []]);
+  assert.deepEqual([s.status, s.startable, s.trainOnly, s.group, s.nextRaces], ["short", 4, true, null, []]);
   assert.deepEqual(s.unavailable, [
-    { id: rider(4, 1), name: "Test 1", reason: "injured", until: "2027-01-04" },
-    { id: rider(4, 2), name: "Test 2", reason: "leaving", until: null },
-    { id: rider(4, 3), name: "Test 3", reason: "too_old", until: null },
+    { id: rider(4, 2), name: "Test 2", reason: "leaving" },
+    { id: rider(4, 3), name: "Test 3", reason: "too_old" },
   ]);
 });
 

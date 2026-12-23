@@ -4,8 +4,8 @@
 -- Kontakten youth_join (slukket) kommer i 2026-12-24-8931-youth-join-flag.sql; mangler den, er alt slukket.
 -- Kræver lock_youth_seats fra 2026-12-23-8931-youth-season-groups.sql.
 --
--- Reglerne (ejer 21/12 og 22/12): junior og U23 hver for sig. Mindst 6 startklare for at tilmelde sig;
--- skade og salg bagefter ophæver ikke tilmeldingen. Et løb, der er i gang, afbrydes aldrig: tilmeldingen
+-- Reglerne (ejer 21/12, 22/12 og 23/12): junior og U23 hver for sig. Mindst 6 ryttere, der må køre truppens
+-- løb, for at tilmelde sig; skadede tæller med. Salg bagefter ophæver ikke tilmeldingen. Et løb, der er i gang, afbrydes aldrig: tilmeldingen
 -- venter, og pladsen gives ved første sikre tidspunkt. Managerhold flyttes aldrig.
 --
 -- Låserækkefølge i alle funktioner, der skriver:
@@ -258,12 +258,10 @@ BEGIN
   v_seat := CASE p_squad WHEN 'u23' THEN v_team.u23_league_division_id ELSE v_team.junior_league_division_id END;
   IF v_seat IS NOT NULL THEN RETURN pg_catalog.jsonb_build_object('status', 'accepted', 'groupId', v_seat, 'already', true); END IF;
 
-  -- Samme regel som countStartableBySquad (youthSeatPlan.js): rigtig trup og alder, ikke på vej væk, rask i dag.
+  -- Rigtig trup og alder, ikke på vej væk. Skadede tæller med (ejer 23/12), som når sæsonens pladser lægges.
   SELECT count(*) INTO v_ready FROM public.riders r
    WHERE r.team_id = p_team_id AND r.squad = p_squad AND r.is_retired IS NOT TRUE AND r.pending_team_id IS NULL
-     AND r.birthdate >= p_birthdate_floor
-     AND NOT EXISTS (SELECT 1 FROM public.rider_condition c
-                      WHERE c.rider_id = r.id AND c.injured_until >= (p_now AT TIME ZONE 'Europe/Copenhagen')::date);
+     AND r.birthdate >= p_birthdate_floor;
   IF v_ready < p_min_starters THEN
     RETURN pg_catalog.jsonb_build_object('status', 'not_ready', 'startable', v_ready, 'required', p_min_starters);
   END IF;
