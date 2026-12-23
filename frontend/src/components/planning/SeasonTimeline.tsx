@@ -1,18 +1,18 @@
 // #8419 (ejer 23/12): tidslinjen fra den gamle Saeson, uden den gule boks med naeste loebsdag.
-// Farverne er de samme. Paa computer fylder linjen rammen; paa telefon ruller den i sin egen ramme og
+// Farven foelger truppen med loebslistens regel, ogsaa paa etapeloeb (ejer 23/12). Paa computer fylder linjen rammen; paa telefon ruller den i sin egen ramme og
 // aabner ved i dag. Navnene maales, saa et baand aldrig er smallere end sit navn (#9798).
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { copenhagenToday } from "../../lib/planningWorkbench.ts";
+import { copenhagenToday, type ReadinessState } from "../../lib/planningWorkbench.ts";
 import { formatShortDate } from "./planningUi.tsx";
-import { buildSeasonTimeline, layoutTimeline, type TimelineKind, type TimelineRace } from "./seasonTimelineModel.ts";
+import { buildSeasonTimeline, layoutTimeline, squadCount, COUNT_GAP, type TimelineRace } from "./seasonTimelineModel.ts";
 
 type Snapshot = {
   state: string;
   seasonNumber?: number;
   races?: TimelineRace[];
   dayDates?: Array<{ gameDay: number; date: string }>;
-  savedRaceIds?: string[];
+  pickedByRace?: Record<string, number>;
 };
 
 const LANE = 44; // ogsaa traefladen paa telefon
@@ -20,12 +20,15 @@ const LANE_GAP = 4;
 const PHONE_WIDTH = 640; // smallere end det faar linjen sin egen bredde og ruller
 const SCROLL_WIDTH = 1000;
 
-const BAND: Record<TimelineKind, string> = {
-  monument: "bg-cz-sidebar text-cz-accent outline-solid outline-2 -outline-offset-2 outline-cz-accent",
-  stageRace: "bg-cz-sidebar text-cz-sidebar-1",
-  saved: "border border-cz-accent/50 bg-[color-mix(in_srgb,rgb(var(--accent))_10%,var(--bg-card))] text-cz-1",
-  open: "border border-cz-border bg-cz-subtle text-cz-2",
+const CLOSED = "border border-cz-border bg-cz-subtle text-cz-2";
+const BAND: Record<ReadinessState, string> = {
+  ready: "border border-cz-success/50 bg-[color-mix(in_srgb,rgb(var(--success))_14%,var(--bg-card))] text-cz-1",
+  missing: "border border-cz-warning/50 bg-[color-mix(in_srgb,rgb(var(--warning))_14%,var(--bg-card))] text-cz-1",
+  locked: CLOSED,
+  withdrawn: CLOSED,
 };
+const COUNT: Record<ReadinessState, string> = { ready: "text-cz-success-t", missing: "text-cz-warning-t", locked: "text-cz-2", withdrawn: "text-cz-2" };
+const MONUMENT = "outline-solid outline-2 -outline-offset-2 outline-cz-accent";
 
 /** Rammens bredde og en maaler i navnenes egen skrift. Maaler igen, naar bredden eller skriften skifter. */
 function useNameMeasure(frame: RefObject<HTMLDivElement | null>, ready: boolean) {
@@ -55,17 +58,18 @@ function useNameMeasure(frame: RefObject<HTMLDivElement | null>, ready: boolean)
 
 export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Snapshot | undefined; onOpenRace?: (raceId: string) => void }) {
   const { t, i18n } = useTranslation("races");
+  const { t: tp } = useTranslation("planning");
   const frame = useRef<HTMLDivElement>(null);
   const openedSeason = useRef<number | undefined>(undefined);
   const model = useMemo(
     () => (snapshot?.state === "ready"
-      ? buildSeasonTimeline(snapshot.races ?? [], snapshot.dayDates ?? [], snapshot.savedRaceIds ?? [], copenhagenToday())
+      ? buildSeasonTimeline(snapshot.races ?? [], snapshot.dayDates ?? [], snapshot.pickedByRace ?? {}, copenhagenToday())
       : null),
     [snapshot],
   );
   const { width, measure } = useNameMeasure(frame, model != null);
   const lineWidth = width >= PHONE_WIDTH ? width : SCROLL_WIDTH;
-  const layout = useMemo(() => (model && width && measure ? layoutTimeline(model, lineWidth, measure) : null), [model, width, lineWidth, measure]);
+  const layout = useMemo(() => (model && width && measure ? layoutTimeline(model, lineWidth, measure, (count) => t("seasonView.stagesOnly", { count })) : null), [model, width, lineWidth, measure, t]);
   const seasonNumber = snapshot?.seasonNumber;
   const todayX = model?.today != null && layout ? (model.today + 0.5) * layout.dayWidth : null;
 
@@ -81,13 +85,13 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
   if (snapshot === undefined) return <div aria-hidden="true" className="mb-4 h-60 rounded-cz border border-cz-border bg-cz-card" />;
   if (!model) return null;
 
-  const legend: Array<[TimelineKind, string]> = [
-    ["stageRace", t("matrix.timeline.stageRace")],
-    ["monument", t("matrix.timeline.monument")],
-    ["saved", t("seasonView.legend.selected")],
-    ["open", t("seasonView.legend.none")],
+  const states = new Set(model.spans.map((b) => b.readiness.state));
+  const legend: Array<[string, string]> = [
+    ...([["ready", tp("status.ready")], ["missing", t("racehub.popover.understaffed")], ["locked", tp("status.locked")], ["withdrawn", tp("status.withdrawn")]] as Array<[ReadinessState, string]>)
+      .filter(([state]) => states.has(state))
+      .map(([state, label]): [string, string] => [BAND[state], label]),
+    ...(model.spans.some((b) => b.monument) ? [[MONUMENT, t("matrix.timeline.monument")] as [string, string]] : []),
   ];
-  const kinds = new Set(model.spans.map((b) => b.kind));
 
   return (
     <section aria-label={t("matrix.timeline.label")} data-testid="season-timeline" className="mb-4 rounded-cz border border-cz-border bg-cz-card p-3 sm:p-4">
@@ -116,19 +120,23 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
               {todayX != null && <div className="absolute inset-y-0 w-px bg-cz-accent/60" style={{ left: todayX }} aria-hidden="true" />}
               {layout.bands.map((band) => {
                 const stages = band.stages > 1 ? t("seasonView.stagesOnly", { count: band.stages }) : null;
+                const { state, missing } = band.readiness;
+                const count = squadCount(band);
+                const status = state === "missing" ? tp("status.missing", { count: missing }) : tp(`status.${state}`);
+                const countMark = count && <span className={COUNT[state]} style={band.countInline || stages ? { marginInlineStart: COUNT_GAP } : undefined}>{count}</span>;
                 return (
                   <button
                     key={band.id}
                     type="button"
-                    data-kind={band.kind}
+                    data-state={state}
                     disabled={!onOpenRace}
-                    aria-label={stages ? `${band.name}, ${stages}` : band.name}
+                    aria-label={[band.name, stages, count, status, band.monument && t("matrix.timeline.monument")].filter(Boolean).join(", ")}
                     onClick={() => onOpenRace?.(band.id)}
-                    className={`absolute flex flex-col justify-center overflow-hidden whitespace-nowrap rounded-cz px-2 text-left text-xs font-medium leading-4 transition-opacity enabled:hover:opacity-85 ${BAND[band.kind]}`}
+                    className={`absolute flex flex-col justify-center overflow-hidden whitespace-nowrap rounded-cz px-2 text-left text-xs font-medium leading-4 transition-opacity enabled:hover:opacity-85 ${BAND[state]} ${band.monument ? MONUMENT : ""}`}
                     style={{ left: band.left, width: band.width, top: band.lane * (LANE + LANE_GAP), height: LANE }}
                   >
-                    {band.lines.map((line) => <span key={line} className="block">{line}</span>)}
-                    {stages && <span className="block font-normal">{stages}</span>}
+                    {band.lines.map((line, i) => <span key={line} className="block">{line}{i > 0 && countMark}</span>)}
+                    {!band.countInline && (stages || countMark) && <span className="block font-normal">{stages}{countMark}</span>}
                   </button>
                 );
               })}
@@ -137,10 +145,10 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
         )}
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-cz-border pt-2.5 text-xs text-cz-2">
-        {legend.filter(([kind]) => kinds.has(kind)).map(([kind, label]) => (
-          <li key={kind} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={`inline-block h-3 w-3 rounded-cz ${BAND[kind]}`} />
-            {label}
+        {legend.map(([look, label]) => (
+          <li key={label} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={`inline-block h-3 w-3 rounded-cz ${look}`} />
+            {label.charAt(0).toLocaleUpperCase(i18n.language) + label.slice(1)}
           </li>
         ))}
       </ul>

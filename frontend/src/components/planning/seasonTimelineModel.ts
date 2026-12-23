@@ -1,6 +1,7 @@
 // #8419 (ejer 23/12): saesonens loeb paa en linje, oeverst i Saeson paa den nye planlaegningsside.
 // Ren beregning oven paa lib/seasonTimeline.js; data er matrixens eget svar, saa intet hentes igen.
 import { buildWeekTicks, dayIndex, seasonRange } from "../../lib/seasonTimeline.js";
+import { isRacePast, raceReadiness, type Readiness, type ReadinessState, type SeasonRace } from "../../lib/planningWorkbench.ts";
 
 export interface TimelineRace {
   id: string;
@@ -9,15 +10,19 @@ export interface TimelineRace {
   stages?: number;
   gameDayStart?: number | null;
   gameDayEnd?: number | null;
+  sizeMax?: number;
+  status?: string;
+  lineupLocked?: boolean;
+  withdrawn?: boolean;
 }
-
-export type TimelineKind = "monument" | "stageRace" | "saved" | "open";
 
 export interface TimelineSpan {
   id: string;
   name: string;
   stages: number;
-  kind: TimelineKind;
+  /** Klar, mangler, laast eller afmeldt: loebslistens egen regel (raceReadiness). */
+  readiness: Readiness;
+  monument: boolean;
   /** Foerste dag paa linjen (0 = saesonens foerste loebsdag). */
   day: number;
   days: number;
@@ -36,6 +41,8 @@ export interface TimelineBand extends TimelineSpan {
   width: number;
   /** Navnet, delt paa hoejst to linjer. Et etapeloeb staar altid paa een, saa etaperne kan staa under. */
   lines: string[];
+  /** Antallet staar paa sidste linje efter navnet; ellers paa sin egen linje under. */
+  countInline: boolean;
 }
 
 export interface TimelineLayout {
@@ -44,27 +51,43 @@ export interface TimelineLayout {
   dayWidth: number;
 }
 
+/** "3/6": gemte ryttere af pladserne. Et afmeldt loeb har intet antal. */
+export const squadCount = ({ readiness }: Pick<TimelineSpan, "readiness">): string | null =>
+  readiness.state === "withdrawn" || !readiness.target ? null : `${readiness.picked}/${readiness.target}`;
+
+/**
+ * Loebslistens regel, saa siderne aldrig er uenige om en trup. Et koert loeb er laast, ogsaa hvis svaret
+ * ikke siger det: der er intet at goere.
+ */
+function readinessOf(race: TimelineRace, picked: number): Readiness {
+  const readiness = raceReadiness(race as SeasonRace, picked, race.withdrawn ? new Set([race.id]) : undefined);
+  const past = race.status != null && isRacePast(race as SeasonRace);
+  const state: ReadinessState = readiness.state === "withdrawn" ? "withdrawn" : past ? "locked" : readiness.state;
+  return { ...readiness, state };
+}
+
 /** Luft i baandet: 8 px i hver side, kant og 2 px til afrunding. */
 const BAND_PADDING = 20;
 const BAND_GAP = 2;
+/** Luft mellem navnet og antallet paa samme linje. */
+export const COUNT_GAP = 6;
 /** Dagene fylder mindst saa stor en del af linjen, ogsaa naar det sidste loeb har et langt navn. */
 const MIN_RAIL_SHARE = 0.6;
 
 export function buildSeasonTimeline(
   races: TimelineRace[],
   dayDates: Array<{ gameDay: number; date: string }>,
-  savedRaceIds: string[],
+  pickedByRace: Record<string, number>,
   todayIso: string,
 ): TimelineModel | null {
   const dateOf = new Map(dayDates.map((d) => [d.gameDay, d.date]));
-  const saved = new Set(savedRaceIds);
   const dated = races.flatMap((race) => {
     const startDate = race.gameDayStart != null ? dateOf.get(race.gameDayStart) : undefined;
     const endDate = race.gameDayEnd != null ? dateOf.get(race.gameDayEnd) : startDate;
     if (!startDate || !endDate) return [];
     const stages = race.stages ?? 1;
-    const kind: TimelineKind = race.raceClass === "Monuments" ? "monument" : stages > 1 ? "stageRace" : saved.has(race.id) ? "saved" : "open";
-    return [{ id: race.id, name: race.name, stages, kind, startDate, endDate }];
+    const readiness = readinessOf(race, pickedByRace[race.id] ?? 0);
+    return [{ id: race.id, name: race.name, stages, readiness, monument: race.raceClass === "Monuments", startDate, endDate }];
   });
   const season = seasonRange(dated);
   if (!season) return null;
@@ -79,14 +102,15 @@ export function buildSeasonTimeline(
   };
 }
 
-/** Den deling i to linjer, der giver det smalleste baand. Der deles kun ved mellemrum. */
-export function twoLines(name: string, measure: (text: string) => number): string[] {
+/** Den deling i to linjer, der giver det smalleste baand, naar `tail` px skal staa efter sidste linje. Kun ved mellemrum. */
+export function twoLines(name: string, measure: (text: string) => number, tail = 0): string[] {
   const words = name.split(" ");
   let best = [name];
+  // Uden deling staar antallet paa linjen under og koster ingen bredde.
   let bestWidth = measure(name);
   for (let i = 1; i < words.length; i++) {
     const lines = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
-    const width = Math.max(...lines.map(measure));
+    const width = Math.max(measure(lines[0]), measure(lines[1]) + tail);
     if (width < bestWidth) [best, bestWidth] = [lines, width];
   }
   return best;
@@ -97,10 +121,18 @@ export function twoLines(name: string, measure: (text: string) => number): strin
  * navnet, og loeb, der saa roerer hinanden, faar hver sin bane. Har det sidste loeb brug for mere plads end
  * sine dage, bliver dagene lidt smallere, saa linjen stadig slutter ved kanten. Startdagen er altid den rigtige.
  */
-export function layoutTimeline(model: TimelineModel, width: number, measure: (text: string) => number): TimelineLayout {
+export function layoutTimeline(
+  model: TimelineModel,
+  width: number,
+  measure: (text: string) => number,
+  stagesText: (stages: number) => string = String,
+): TimelineLayout {
   const sized = model.spans.map((span) => {
-    const short = span.stages > 1 ? [span.name] : twoLines(span.name, measure);
-    return { ...span, short, need: Math.ceil(Math.max(...short.map(measure))) + BAND_PADDING };
+    const count = squadCount(span);
+    const tail = count ? COUNT_GAP + measure(count) : 0;
+    const short = span.stages > 1 ? [span.name] : twoLines(span.name, measure, tail);
+    const under = span.stages > 1 ? measure(stagesText(span.stages)) + tail : short.length > 1 ? measure(short[1]) + tail : tail;
+    return { ...span, short, need: Math.ceil(Math.max(measure(short[0]), under)) + BAND_PADDING };
   });
   const rail = sized.reduce((min, b) => (b.day > 0 ? Math.min(min, ((width - b.need) * model.dayCount) / b.day) : min), width);
   const dayWidth = Math.max(rail, width * MIN_RAIL_SHARE) / model.dayCount;
@@ -114,7 +146,7 @@ export function layoutTimeline(model: TimelineModel, width: number, measure: (te
       const lane = free === -1 ? lanes.push([]) - 1 : free;
       lanes[lane].push([left, left + outer]);
       const lines = measure(span.name) + BAND_PADDING <= outer - BAND_GAP ? [span.name] : short;
-      return { ...span, lane, left, width: outer - BAND_GAP, lines };
+      return { ...span, lane, left, width: outer - BAND_GAP, lines, countInline: lines.length > 1 };
     });
   return { bands: bands.sort((a, b) => a.left - b.left || a.lane - b.lane), laneCount: lanes.length, dayWidth };
 }

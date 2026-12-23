@@ -605,7 +605,6 @@
     "timeline": {
       "label": "The season's races on one line",
       "today": "Today",
-      "stageRace": "Stage race",
       "monument": "Monument"
     },
     "routeGrid": {

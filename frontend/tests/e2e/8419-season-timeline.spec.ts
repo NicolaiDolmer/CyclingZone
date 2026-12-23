@@ -4,14 +4,14 @@ import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./
 import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
 
 // #9798 (ejer 23/12): tidslinjen øverst i Sæson.
-async function open(page: Page) {
+async function open(page: Page, seed: object = PLANNING_SEASON_SEED) {
   const answer = (pattern: string, body: (url: URL) => unknown) => page.route(pattern, (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     return json(route, body(new URL(request.url())));
   });
   await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true } }));
-  await answer("**/api/races/selection/season**", () => PLANNING_SEASON_SEED);
+  await answer("**/api/races/selection/season**", () => seed);
   await answer("**/api/races/*/selection", (url) => planningSelectionSeed(url.pathname.split("/").at(-2)!));
   await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`));
   await login(page);
@@ -53,9 +53,9 @@ test("på computer fylder linjen rammen uden at rulle, og etaperne står under n
     const frame = line.locator(".overflow-x-auto");
     await expect.poll(() => frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     await expect.poll(() => uncut(page)).toEqual([]);
-    const stageRace = line.getByRole("button", { name: /, \d+ etaper$/ }).first();
-    await expect(stageRace.locator("span")).toHaveCount(2);
-    await expect(stageRace.locator("span").last()).toHaveText(/^\d+ etaper$/);
+    const stageRace = line.getByRole("button", { name: /, \d+ etaper, / }).first();
+    await expect(stageRace.locator("span")).toHaveCount(3);
+    await expect(stageRace.locator(":scope > span").last()).toHaveText(/^\d+ etaper\d\/8$/);
   }
 });
 
@@ -86,4 +86,30 @@ test("tidslinjen bliver stående i alle fire visninger, og et løb åbner i Uge"
   }
   await line.getByRole("button").first().click();
   await expect(page).toHaveURL(/race=/);
+});
+
+test("farve, antal og navn til skærmlæseren følger truppen som i løbslisten", async ({ page }) => {
+  const picked: Record<string, number> = { "wb-preview": 8, "wb-navarra": 5, "wb-wallonie": 3, "wb-piceno": 6, "wb-dender": 4 };
+  const riders = PLANNING_SEASON_SEED.riders as Array<{ id: string }>;
+  await open(page, {
+    ...PLANNING_SEASON_SEED,
+    races: PLANNING_SEASON_SEED.races.map((race) => (race.id === "wb-dender" ? { ...race, lineupLocked: true } : race)),
+    entries: Object.entries(picked).flatMap(([raceId, count]) => riders.slice(0, count).map((rider) => ({ raceId, riderId: rider.id, raceRole: null }))),
+  });
+  const line = page.getByTestId("season-timeline");
+  for (const [name, state] of [
+    ["Tour de Preview, 4 etaper, 8/8, Klar", "ready"],
+    ["Vuelta a Navarra, 5 etaper, 5/8, 3 mangler", "missing"],
+    ["Grand Prix de Wallonie, 3/6, 3 mangler", "missing"],
+    ["Giro del Piceno, 6/6, Klar", "ready"],
+    ["Omloop van de Denderstreek, 4/6, Låst", "locked"],
+  ]) await expect(line.getByRole("button", { name, exact: true })).toHaveAttribute("data-state", state);
+  await expect(line.getByRole("button", { name: /Wallonie/ })).toContainText("3/6");
+  await expect(line.getByRole("listitem")).toHaveText(["Klar", "Mangler ryttere", "Låst"]);
+  const look = (name: RegExp) => line.getByRole("button", { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await look(/Navarra/)).toBe(await look(/Wallonie/));
+  expect(await look(/Preview, 4/)).toBe(await look(/Piceno/));
+  expect(new Set([await look(/Navarra/), await look(/Piceno/), await look(/Denderstreek/)]).size).toBe(3);
+  expect(await uncut(page)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/tidslinje-${test.info().project.name}.png` });
 });
