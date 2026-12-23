@@ -198,7 +198,7 @@ export function transport(connection) {
     },
     from(table) {
       const qualified = 'public.' + identifier(table);
-      let fields = '*', single = false, patch = null, offset = null, limit = null;
+      let fields = '*', single = false, patch = null, fresh = null, offset = null, limit = null;
       const where = [], order = [], values = [];
       const value = input => { values.push(input); return '$' + values.length; };
       const filter = (col, op, rhs) => where.push(identifier(col) + ' ' + op + ' ' + value(rhs));
@@ -206,6 +206,7 @@ export function transport(connection) {
         // The one embed the season gate reads: a stage, limited to the races of one season.
         select(cols) { fields = cols.replace(',races!inner(season_id)', ''); return query; },
         update(next) { patch = next; return query; },
+        insert(row) { fresh = row; return query; },
         eq(col, rhs) {
           if (col === 'races.season_id') where.push('race_id IN (SELECT id FROM public.races WHERE season_id = ' + value(rhs) + ')');
           else filter(col, '=', rhs);
@@ -225,6 +226,11 @@ export function transport(connection) {
         maybeSingle() { single = true; return query; },
         then(done, failed) {
           return apiResult(async () => {
+            if (fresh) {
+              const cols = Object.keys(fresh);
+              await sql('INSERT INTO ' + qualified + '(' + cols.map(identifier).join(',') + ') VALUES (' + cols.map(col => value(fresh[col])).join(',') + ')', values);
+              return null;
+            }
             const predicate = where.length ? ' WHERE ' + where.join(' AND ') : '';
             const orderBy = order.length ? ' ORDER BY ' + order.join(',') : '';
             const pagination = (limit === null ? '' : ' LIMIT ' + value(limit)) + (offset === null ? '' : ' OFFSET ' + value(offset));

@@ -88,3 +88,13 @@ export const entered = async (db, raceId) => (await db.query("SELECT DISTINCT te
 export const trainOnly = async (db, t, squad = "junior") => (await db.query(
   "SELECT 1 FROM public.team_youth_race_opt_outs WHERE team_id=$1 AND squad=$2", [team(t), squad])).rows.length === 1;
 export const setTrainOnly = (db, t, squad = "junior") => db.query("INSERT INTO public.team_youth_race_opt_outs(team_id,squad) VALUES ($1,$2)", [team(t), squad]);
+
+/** Ungdomsstillingen, som driften har den. auth.role() er Supabases egen; her kalder serveren altid. */
+export async function migrateStandings(db) {
+  await db.exec("CREATE SCHEMA IF NOT EXISTS auth; CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT 'service_role' $$;");
+  await db.exec(await source("2026-09-25-4620-youth-season-standings.sql"));
+}
+export const result = (db, raceId, t, rank, points) => db.query(
+  "INSERT INTO public.race_results(race_id,team_id,rider_id,result_type,rank,points_earned) VALUES ($1,$2,$3,'gc',$4,$5)", [raceId, team(t), rider(t, 1), rank, points]);
+export const RECOMPUTE = "SELECT public.recompute_youth_season_standings($1,$2)";
+export const recompute = (db, squad = "junior") => db.query(RECOMPUTE, [S7, squad]);

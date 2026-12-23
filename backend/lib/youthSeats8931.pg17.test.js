@@ -2,9 +2,10 @@
 // PGlite har kun én forbindelse. Køres i CI på samme engangsserver som #9248 (ci.yml).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { openServer } from "./__fixtures__/trainingRaceSlot9248Schema.js";
+import { openServer, transport } from "./__fixtures__/trainingRaceSlot9248Schema.js";
+import { showSeatInStandings } from "./youthSeatStanding.ts";
 import {
-  A, B, MID, NOW, RACE, REQUEST, S7, SETTLE, SIZE, addRiders, enter, entered, finishRace, group, migrate, request, requestArgs, requests,
+  A, B, MID, NOW, RACE, RECOMPUTE, REQUEST, S7, SETTLE, SIZE, addRiders, enter, entered, finishRace, group, migrate, migrateStandings, recompute, request, requestArgs, requests, result,
   seed, setTrainOnly, settleArgs, startRace, team, trainOnly, waiting, withdraw,
 } from "./__fixtures__/youthSeats8931World.js";
 
@@ -203,3 +204,47 @@ test("en plads bliver fri i en anden gruppe, mens et nyt hold trykker: den, der 
   assert.equal(late.status, "waiting");
   await assertGroups(db);
 }));
+
+/** Stillingen lige efter de første løb. Et andet løb er netop afgjort, og udregningen kører, da hold 4 får computerhold 11's plads. */
+async function standingsWhileRecomputing(t, lockedTeam, run) {
+  await withWorld(t, async ({ db, connect, blocked }) => {
+    await migrateStandings(db);
+    for (const [n, race, rank, points] of [[1, RACE.a1, 1, 40], [12, RACE.a1, 2, 20], [11, RACE.a1, 3, 5], [2, RACE.b1, 1, 30], [3, RACE.b1, 2, 10], [13, RACE.b1, 3, 8]]) {
+      await result(db, race, n, rank, points);
+    }
+    await recompute(db);
+    const holder = await connect(), race = await connect();
+    await holder.query("BEGIN");
+    await holder.query("SELECT 1 FROM public.youth_season_standings WHERE team_id=$1 FOR UPDATE", [team(lockedTeam)]);
+    const running = race.query(RECOMPUTE, [S7, "junior"]);
+    await blocked();
+    const seat = await request(db, 4, { order: [team(11)] });
+    assert.deepEqual([seat.status, seat.groupId, seat.replacedAiTeamId], ["accepted", A, team(11)]);
+    const shown = showSeatInStandings(transport(db), { teamId: team(4), squad: "junior", seasonId: S7, groupId: A, replacedAiTeamId: team(11) });
+    const table = async () => Object.fromEntries((await db.query(
+      "SELECT team_id, league_division_id g, total_points p, rank_in_pool r FROM public.youth_season_standings WHERE squad='junior' ORDER BY team_id")).rows
+      .map((row) => [Number(row.team_id.slice(-3)) - 100, [row.g, row.p, row.r]]));
+    await run({ db, blocked, shown, running, finish: () => holder.query("COMMIT"), table });
+    // Uanset rækkefølgen: ingen andre hold er ændret, og næste løb giver den fulde stilling.
+    const now = await table();
+    assert.deepEqual([1, 2, 3, 12, 13].map((n) => now[n]), [[A, 40, 1], [B, 30, 1], [B, 10, 2], [A, 20, 2], [B, 8, 3]]);
+    await recompute(db);
+    const after = await table();
+    assert.deepEqual([after[4], after[11].slice(0, 2)], [[A, 0, 3], [null, 5]]);
+  });
+}
+
+test("stillingen: udregningen har skrevet computerholdet, da pladsen gives: pladsen venter og får det sidste ord", { skip }, (t) =>
+  standingsWhileRecomputing(t, 13, async ({ blocked, shown, running, finish, table }) => {
+    await blocked(2);
+    await finish(); await running; await shown;
+    const now = await table();
+    assert.deepEqual([now[4], now[11]], [[A, 0, null], [null, 5, null]]);
+  }));
+
+test("stillingen: pladsen skrives, før udregningen når computerholdet: det nye hold bliver stående", { skip }, (t) =>
+  standingsWhileRecomputing(t, 1, async ({ shown, running, finish, table }) => {
+    await shown;
+    await finish(); await running;
+    assert.deepEqual((await table())[4], [A, 0, null]);
+  }));

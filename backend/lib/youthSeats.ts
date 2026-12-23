@@ -16,6 +16,8 @@ import { youthStrengths, type StandingRow, type YouthSquad } from "./youthSeason
 import { isTeamSquadTrainOnly } from "./youthRaceOptOut.ts";
 import { isYouthJoinOpen } from "./youthJoinFlag.ts";
 import { notifyYouthSeat } from "./youthSeatNotice.ts";
+import { showSeatInStandings } from "./youthSeatStanding.ts";
+import { captureException } from "./sentry.js";
 
 // Samme løse kontrakt som youthRaceOptOut.ts: kun den del af supabase-js, modulet bruger.
 type Supabase = { from: (table: string) => any; rpc: (name: string, args: Record<string, unknown>) => any };
@@ -69,17 +71,29 @@ export async function loadAiLeaveOrder(supabase: Supabase, squad: YouthSquad, se
     (points.get(a) ?? 0) - (points.get(b) ?? 0) || strength(a) - strength(b) || (a < b ? 1 : -1));
 }
 
-interface SeatCall { teamId: string; squad: YouthSquad; now: Date; rules?: SeatRules }
+type Capture = (err: unknown, context?: unknown) => void;
+interface SeatCall { teamId: string; squad: YouthSquad; now: Date; rules?: SeatRules; captureExceptionFn?: Capture }
+
+/** Pladsen er givet og gemt. En fejl i stillingen må ikke koste den; næste ungdomsløb regner stillingen ud igen. */
+async function putInStandings(supabase: Supabase, answer: SeatAnswer, { teamId, squad, seasonId, captureExceptionFn }: {
+  teamId: string; squad: YouthSquad; seasonId: string; captureExceptionFn: Capture;
+}) {
+  if (answer.status !== "accepted" || answer.groupId == null) return;
+  await showSeatInStandings(supabase, { teamId, squad, seasonId, groupId: answer.groupId, replacedAiTeamId: answer.replacedAiTeamId })
+    .catch((err) => captureExceptionFn(err, { tags: { lib: "youth-seat-standing" }, extra: { teamId, squad } }));
+}
 
 /** Tryk på "Deltag". Tilmeldingen står, til holdet får en plads eller fortryder. Et ekstra tryk giver samme svar. */
-export async function requestYouthSeat(supabase: Supabase, { teamId, squad, now, rules = RULES }: SeatCall): Promise<SeatAnswer> {
+export async function requestYouthSeat(supabase: Supabase, { teamId, squad, now, rules = RULES, captureExceptionFn = captureException }: SeatCall): Promise<SeatAnswer> {
   const seasons = await loadSeasons(supabase);
   const season = seatSeason(seasons);
   if (!season) return { status: "closed", reason: "no_season" };
-  return call<SeatAnswer>(supabase, "request_youth_seat", {
+  const answer = await call<SeatAnswer>(supabase, "request_youth_seat", {
     p_team_id: teamId, p_squad: squad, p_now: now.toISOString(), ...readyRules(squad, season), p_group_size: rules.groupSize,
     p_ai_order: await loadAiLeaveOrder(supabase, squad, seasons),
   });
+  await putInStandings(supabase, answer, { teamId, squad, seasonId: season.id, captureExceptionFn });
+  return answer;
 }
 
 /** Fortryd en tilmelding, der venter. Er pladsen lige givet, siger svaret det. */
@@ -105,7 +119,7 @@ const isActiveTeam = (t: Record<string, unknown>) => t.is_ai !== true && t.is_ba
  * for hver tilmelding: et løb kan begynde, mens køen gennemløbes.
  */
 export async function runYouthSeatQueue({ supabase, clock = () => new Date(), rules = RULES, captureExceptionFn = () => {}, notify }: {
-  supabase: Supabase; clock?: () => Date; rules?: SeatRules; captureExceptionFn?: (err: unknown, context?: unknown) => void;
+  supabase: Supabase; clock?: () => Date; rules?: SeatRules; captureExceptionFn?: Capture;
   notify?: (payload: any) => Promise<unknown>;
 }) {
   if (!(await isYouthJoinOpen(supabase, { engineWrite: true }))) return { skipped: "flag_off" as const };
@@ -126,6 +140,7 @@ export async function runYouthSeatQueue({ supabase, clock = () => new Date(), ru
       });
       if (answer.status === "accepted") {
         accepted.push({ teamId: row.team_id, squad: row.squad, groupId: answer.groupId });
+        await putInStandings(supabase, answer, { teamId: row.team_id, squad: row.squad, seasonId: season.id, captureExceptionFn });
         // Pladsen er givet og gemt. En fejl i beskeden må hverken tælle som en fejl i køen eller stoppe den.
         await tellSeatedTeam(supabase, { teamId: row.team_id, squad: row.squad, now: clock(), notify })
           .catch((err) => captureExceptionFn(err, { tags: { cron: "youth-seat-queue" }, extra: { requestId: row.id } }));
