@@ -24,7 +24,7 @@ import {
   type HoldState6912,
 } from "./breakawayHold6912.ts";
 import { parseBreakawayOrders } from "./breakaway.ts";
-import { TEAMS_6912, holdEvents6912, holdStageInput6912, runHoldStage6912 } from "../testUtils/holdField6912.ts";
+import { NO_FRONT_CHASE_6912, TEAMS_6912, holdEvents6912, holdStageInput6912, runHoldStage6912 } from "../testUtils/holdField6912.ts";
 import { stretch6912 } from "../testUtils/holdStretch6912.ts";
 import { simulateStageV4 } from "../index.ts";
 import { stageInputForRulesRevision } from "../s5Profiles.ts";
@@ -63,7 +63,7 @@ const paramsOf = (events: readonly TimelineEvent[]) => events.map((e) => e.param
 
 test("#6912: kun med kontakten, kun s5_profiles_v3 og kun paa bjerg", () => {
   const input = (over: object) => ({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route: { profile_type: "mountain" }, ...over }) as unknown as StageInput;
-  assert.deepEqual(breakawayHold6912For(input({})), { breakawayHold6912: { hold: true, lastHelper: true, assess: true, ownChase: true, selfStart: "one_day" } });
+  assert.deepEqual(breakawayHold6912For(input({})), { breakawayHold6912: { hold: true, lastHelper: true, assess: true, ownChase: true } });
   assert.ok(breakawayHold6912For(input({ route: { profile_type: "high_mountain" } })).breakawayHold6912);
   for (const over of [{ breakaway_hold_6912: undefined }, { breakaway_hold_6912: false }, { breakaway_hold_6912: null }, { rules_revision: "s5_profiles_v2" }, { rules_revision: undefined }]) {
     assert.deepEqual(breakawayHold6912For(input(over)), {}, JSON.stringify(over));
@@ -83,7 +83,7 @@ test("#6912 forrest: dagens udbrud, naar intet andet ligger foran, og er det del
 });
 
 test("#6912 delt udbrud: holdet holder afstanden til den forreste del, og kun én gang i stykket", () => {
-  const whole = stretch6912({ gap: 900 }), split = stretch6912({ gap: 900, split: 10 });
+  const alone = { gap: 900, parts: { ownChase: false } }, whole = stretch6912(alone), split = stretch6912({ ...alone, split: 10 });
   assert.equal(split.events.filter((e) => e.type === "breakaway_hold_6912").length, 1);
   assert.equal(split.gap, whole.gap);
   for (const id of whole.field) assert.equal(split.paid(id), whole.paid(id), id);
@@ -91,8 +91,8 @@ test("#6912 delt udbrud: holdet holder afstanden til den forreste del, og kun é
 
 test("#6912: i et endagsloeb vurderer holdene ikke selv jagten, den er som foer (ejer 27/10: ingen forvaerring)", () => {
   const parts = (status: string) => breakawayHold6912For({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route: { profile_type: "mountain" }, gc_context: { status } } as unknown as StageInput).breakawayHold6912;
-  assert.deepEqual(parts("one_day"), { hold: true, lastHelper: true, assess: false, ownChase: true, selfStart: "one_day" });
-  assert.deepEqual(parts("standings"), { hold: true, lastHelper: true, assess: true, ownChase: true, selfStart: "one_day" });
+  assert.deepEqual(parts("one_day"), { hold: true, lastHelper: true, assess: false, ownChase: true });
+  assert.deepEqual(parts("standings"), { hold: true, lastHelper: true, assess: true, ownChase: true });
 });
 
 const partsFor = (squad?: string | null, status = "standings") => breakawayHold6912For({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route: { profile_type: "mountain" }, gc_context: { status }, squad } as unknown as StageInput).breakawayHold6912!;
@@ -450,11 +450,11 @@ test("#6912 soegning: vurderingen og den sidste hjaelper aendrer aldrig en ordre
 });
 
 test("#6912 soegning gennem motoren: Jag og Lad gaa naar frem uaendret, Vurder undervejs er som ingen ordre, Lad gaa arbejder aldrig, og hoejst ét hold holder ad gangen", () => {
-  let holds = 0, letGo = 0, judging = 0;
+  let holds = 0, chases = 0, letGo = 0, judging = 0;
   for (let n = 0; n < 60; n++) {
     const next = sequence(1000 + n);
     const rows = TEAMS_6912.flatMap((team_id) => (next() < 0.2 ? [] : [{ team_id, breakaway_stance: pick(next, ["chase", "neutral", "let_go"]), riders: [] }]));
-    const options = { seed: `soeg-${n}`, profileType: n % 5 === 0 ? "high_mountain" as const : "mountain" as const, rows };
+    const options = { seed: `soeg-${n}`, profileType: n % 5 === 0 ? "high_mountain" as const : "mountain" as const, rows, hold: n % 2 === 0 ? true as const : NO_FRONT_CHASE_6912 };
     const ordersOf = (saved: typeof rows) => new Map(parseBreakawayOrders(holdStageInput6912({ ...options, rows: saved }).orders).map((o) => [o.team_id, o]));
     const orders = ordersOf(rows), unsaved = ordersOf([]);
     for (const row of rows) {
@@ -473,6 +473,10 @@ test("#6912 soegning gennem motoren: Jag og Lad gaa naar frem uaendret, Vurder u
       if (e.type === "gc_reaction" && p.status === "started") {
         assert.equal(refused.has(p.team_id as string), false, `soegning ${n}: Lad gaa reagerede`);
       }
+      if (e.type === "front_chase_6912") {
+        assert.equal(refused.has(p.team_id as string), false, `soegning ${n}: Lad gaa koerte forrest`);
+        chases++;
+      }
       if (e.type === "breakaway_hold_6912") {
         assert.equal(refused.has(p.team_id as string), false, `soegning ${n}: Lad gaa holdt afstanden`);
         if (p.phase === "start") { assert.equal(active, undefined, `soegning ${n}: to hold paa én gang`); active = p.team_id as string | null; holds++; }
@@ -484,18 +488,20 @@ test("#6912 soegning gennem motoren: Jag og Lad gaa naar frem uaendret, Vurder u
     }
     assert.equal(active, undefined, `soegning ${n}: hvert hold der begynder, slutter ogsaa`);
   }
-  assert.ok(holds > 0 && letGo > 0 && judging > 0, "soegningen rammer reglen, ordren og et hold der selv vurderer");
+  assert.ok(holds > 0 && chases > 0 && letGo > 0 && judging > 0, "soegningen rammer begge regler, ordren og et hold der selv vurderer");
 });
 
 // ── Gennem hele motoren ─────────────────────────────────────────────────────
+// Holdreglen proeves for sig selv (NO_FRONT_CHASE_6912): koerer et hold forrest og jager, naar udbruddet sjaeldent ud til graensen.
 
 const maxGap = (output: ReturnType<typeof runHoldStage6912>) => Math.max(0, ...output.timeline.events.filter((e) => e.type === "gap_update").map((e) => Number(e.params?.separation_seconds ?? 0)));
 
 test("#6912 motoren: et ufarligt udbrud holdes ved graensen, hvor det foer loeb vaek", () => {
   for (const seed of ["s0", "s1", "s2", "s3"]) {
-    const off = runHoldStage6912({ seed, hold: false }), on = runHoldStage6912({ seed });
+    const off = runHoldStage6912({ seed, hold: false }), on = runHoldStage6912({ seed, hold: NO_FRONT_CHASE_6912 });
     assert.ok(maxGap(off) > T.targetSeconds, `${seed}: ellers proever testen intet`);
     assert.ok(maxGap(on) <= T.targetSeconds + 1, seed);
+    assert.ok(maxGap(runHoldStage6912({ seed })) <= T.targetSeconds + 1, `${seed}: med alle reglerne`);
     assert.ok(holdEvents6912(on).some((e) => e.params.team_id !== null), seed);
     assert.equal(holdEvents6912(off).length, 0);
     assert.ok(on.timeline.events.some((e) => e.type === "breakaway_survived"), `${seed}: udbruddet kan stadig holde hjem`);
@@ -504,9 +510,10 @@ test("#6912 motoren: et ufarligt udbrud holdes ved graensen, hvor det foer loeb 
 
 test("#6912 motoren: i et ungdomsloeb holdes udbruddet ved ungdommens egen graense", () => {
   for (const squad of ["u23", "junior"] as const) for (const seed of ["s0", "s1", "s2", "s3"]) {
-    const limit = tuningFor(squad).targetSeconds, on = runHoldStage6912({ seed, squad });
+    const limit = tuningFor(squad).targetSeconds, on = runHoldStage6912({ seed, squad, hold: { ...partsFor(squad), ownChase: false } });
     assert.ok(maxGap(runHoldStage6912({ seed, squad, hold: false })) > T.targetSeconds, `${seed}: ellers proever testen intet`);
     assert.ok(limit < T.targetSeconds && maxGap(on) <= limit + 1, `${squad} ${seed}: ${maxGap(on)}`);
+    assert.ok(maxGap(runHoldStage6912({ seed, squad })) <= limit + 1, `${squad} ${seed}: med alle reglerne`);
     assert.ok(holdEvents6912(on).some((e) => e.params.team_id !== null), `${squad} ${seed}`);
   }
 });
@@ -520,7 +527,7 @@ test("#6912 motoren: ogsaa et udbrud paa en eller to mand holdes ved graensen, h
     const run = { seed, breakers, distanceKm }, off = runHoldStage6912({ ...run, hold: false });
     if (maxGap(off) <= T.targetSeconds) continue;
     sizes.add(breakSize(off));
-    assert.ok(maxGap(runHoldStage6912(run)) <= T.targetSeconds + 1, `${seed}, ${distanceKm} km, ${breakSize(off)} mand`);
+    for (const hold of [NO_FRONT_CHASE_6912, true] as const) assert.ok(maxGap(runHoldStage6912({ ...run, hold })) <= T.targetSeconds + 1, `${seed}, ${distanceKm} km, ${breakSize(off)} mand`);
   }
   assert.deepEqual([...sizes].sort(), [1, 2], "ellers proever testen intet");
 });
@@ -549,7 +556,7 @@ test("#6912 motoren: et mellembjerg er ikke en bjergetape, heller ikke naar moto
 test("#6912 motoren: forspringet i start-haendelsen er det, alle kan se paa vejen dér, ogsaa naar grupper er samlet eller har skiftet navn", () => {
   let checked = 0;
   for (const seed of ["s0", "s1", "s2", "s3", "s7"]) {
-    const output = runHoldStage6912({ seed, distanceKm: 210, breakers: 2 });
+    const output = runHoldStage6912({ seed, distanceKm: 210, breakers: 2, hold: NO_FRONT_CHASE_6912 });
     for (const { params: s } of holdEvents6912(output).filter((e) => e.params.phase === "start")) {
       const there = output.groupSnapshots!.find((q) => Math.abs(q.km - s.from_km) < 0.01);
       if (!there) continue; // udbruddet blev dannet midt i stykket
@@ -562,7 +569,7 @@ test("#6912 motoren: forspringet i start-haendelsen er det, alle kan se paa veje
 });
 
 test("#6912 motoren: haendelsen baerer hvem, hvorfor, hvor og afstanden, og aldrig motorens tal", () => {
-  const events = holdEvents6912(runHoldStage6912({ seed: "s2" }));
+  const events = holdEvents6912(runHoldStage6912({ seed: "s2", hold: NO_FRONT_CHASE_6912 }));
   assert.ok(events.length >= 2);
   const allowed = new Set(["phase", "group_id", "team_id", "reason", "relieved_team_id", "relieved_by_team_id", "from_km", "to_km", "gap_before_seconds", "gap_after_seconds", "front_km", "exact_km", "exact_time"]);
   for (const e of events) {

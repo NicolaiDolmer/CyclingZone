@@ -11,6 +11,9 @@ import { frozenField, frozenStages } from "./oldRevisionDigests6199.ts";
 import type { HoldEventParams6912, HoldParts6912 } from "../mechanics/breakawayHold6912.ts";
 import type { StageInput, StageOutput } from "../types.ts";
 
+/** Reglerne uden den, hvor et hold koerer forrest og jager (ownChase6912.ts), hverken paa Jag eller af sig selv. */
+export const NO_FRONT_CHASE_6912: HoldParts6912 = Object.freeze({ hold: true, lastHelper: true, assess: true, ownChase: false });
+
 const STAGE = 9;
 const FIELD_6912 = frozenField();
 export const TEAMS_6912 = [...new Set(FIELD_6912.map((r) => r.team_id as string))].sort();

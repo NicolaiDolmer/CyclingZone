@@ -2191,7 +2191,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   const ownAhead6912 = new Set(ahead6912.flatMap((g) => [...racingTeamIdsIn(g, state.riders, ctx.entrants)]));
   if (rules6912?.ownChase && ahead6912.length > 0) {
     const footIndex = finalClimbStartIndex(ctx.route.segments), footKm = footIndex >= 0 ? ctx.route.segments[footIndex].from_km : ctx.route.distance_km;
-    const { stoppedTeamIds, ...chasers } = chasingTeams6912({ orders: teamOrders, ownAheadTeamIds: ownAhead6912, selfStart: normalizedGc?.status === "one_day" || rules6912.selfStart === "all", interestByTeam: () => stageInterest6912(favourites?.rider_ids ?? []) });
+    const { stoppedTeamIds, ...chasers } = chasingTeams6912({ orders: teamOrders, ownAheadTeamIds: ownAhead6912, interestByTeam: () => stageInterest6912(favourites?.rider_ids ?? []) });
     if (break6912) chase6912 = {
       ...chasers,
       spared: spared ?? new Map(), footKm, segment: ctx.segment,

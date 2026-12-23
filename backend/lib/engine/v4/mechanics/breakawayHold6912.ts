@@ -15,8 +15,8 @@
 //              jagten hvert stykke: er udbruddet farligt eller vaerd at hente, og arbejder andre
 //              ikke allerede nok? Ligger i jagten, ikke i aiTactics.ts, saa holdenes egne
 //              udbrudsforsoeg er uaendrede. Kun i etapeloeb (assessesChase6912).
-//  ownChase    Et hold paa Jag koerer forrest og henter paa ethvert udbrud, ogsaa et ufarligt. Uden en
-//              ordre gaar ét hold selv i gang dér, hvor selfStart siger det (ownChase6912.ts).
+//  ownChase    Et hold paa Jag koerer forrest og henter paa ethvert udbrud, ogsaa et ufarligt. Ét hold maa
+//              ogsaa selv gaa i gang uden en ordre, i etapeloeb og endagsloeb (ejer 23/12, ownChase6912.ts).
 //
 // Fast raekkefoelge pr. hold: (1) managerens egen ordre, (2) egen rytter foran: jag ikke den
 // gruppe, (3) samlet sejr truet: arbejd, ogsaa med sidste hjaelper, (4) ellers spares han,
@@ -31,12 +31,9 @@ import { compareIds } from "../../../compareIds.ts";
 import { TEAM_REACTION_TUNING } from "./teamChaseReaction.ts";
 import { closeFrontChases6912, frontKmParam6912, type FrontKm6912, type FrontState6912, type FrontWork6912 } from "./frontWork6912.ts";
 
-export type HoldParts6912 = Readonly<{ hold: boolean; lastHelper: boolean; assess: boolean; ownChase?: boolean; selfStart?: SelfStart6912; /** Udeladt = seniorernes. */ limits?: HoldLimits6912 }>;
+export type HoldParts6912 = Readonly<{ hold: boolean; lastHelper: boolean; assess: boolean; ownChase?: boolean; /** Udeladt = seniorernes. */ limits?: HoldLimits6912 }>;
 
-/** Hvor ét hold uden ordre selv maa jage udbruddet: kun i endagsloeb, eller i alle loeb. */
-export type SelfStart6912 = "one_day" | "all";
-
-const ALL_PARTS: HoldParts6912 = Object.freeze({ hold: true, lastHelper: true, assess: true, ownChase: true, selfStart: "one_day" });
+const ALL_PARTS: HoldParts6912 = Object.freeze({ hold: true, lastHelper: true, assess: true, ownChase: true });
 
 /** Reglernes knapper. Belaeg og maalinger er private (balance-internals). */
 export const BREAKAWAY_HOLD_6912_TUNING = Object.freeze({

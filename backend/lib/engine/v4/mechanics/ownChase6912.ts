@@ -5,9 +5,9 @@
 // Ejer 3/11: "en spillers egen jag-ordre virker altid". Foer jagede ingen et ufarligt udbrud paa bjerg,
 // heller ikke hold paa Jag. Reglen ligger oven i den almindelige jagt og holdreglen (additivt, 11/10).
 //
-// Hvem:  hold hvis manager har valgt Jag, og ét hold der selv gaar i gang (selfTeamIds). Det venter, naar
-//        holdene paa Jag allerede jager mindst saa staerkt, som det selv ville: andres arbejde taeller med
-//        (ejer 22/12), og en ordre om Jag goer aldrig jagten svagere.
+// Hvem:  hold hvis manager har valgt Jag, og ét hold der selv gaar i gang, i etapeloeb og endagsloeb (ejer 23/12,
+//        selfTeamIds). Det venter, naar holdene paa Jag allerede jager mindst saa staerkt, som det selv ville:
+//        andres arbejde taeller med (ejer 22/12), og en ordre om Jag goer aldrig jagten svagere.
 // Hvor:  i favoritgruppen, fra feltet holder op med at give udbruddet plads, til den sidste stigning begynder.
 //        Dér afgoer klatrerne etapen. Kan et hold jage, faar et ufarligt udbrud ikke mere plads end andre, og
 //        koerer holdet foerst forrest, giver feltet slet ikke mere: ellers koerte hjaelperne forrest i et felt,
@@ -54,19 +54,19 @@ export type OwnChaseResult6912 = {
 
 type StanceOrder = { team_id: string; breakaway_stance: "chase" | "neutral" | "let_go"; own_stance_6912?: true };
 
-/** Hvem der jager udbruddet. Et hold med en rytter foran jager det aldrig (se aheadGroups6912): en ordre om Jag staar stille (stoppedTeamIds). */
+/**
+ * Hvem der jager udbruddet: holdene paa Jag, og dem der selv maa gaa i gang, stoerst chance for etapen foerst ("Lad gaa" er et nej).
+ * Et hold med en rytter foran jager det aldrig (se aheadGroups6912): en ordre om Jag staar stille (stoppedTeamIds).
+ */
 export function chasingTeams6912(input: {
   orders: readonly StanceOrder[];
   ownAheadTeamIds: ReadonlySet<string>;
-  /** Ét hold maa selv gaa i gang (se selfStart i HoldParts6912). "Lad gaa" er et nej. */
-  selfStart: boolean;
   /** Holdenes chance for etapen: samme maal som vurderingen af jagten (assignChase6912). */
   interestByTeam: () => ReadonlyMap<string, number>;
 }): { teamIds: Set<string>; stoppedTeamIds: string[]; selfTeamIds: string[] } {
   const free = (teamId: string) => !input.ownAheadTeamIds.has(teamId);
   const ordered = input.orders.filter((o) => o.breakaway_stance === "chase" && o.own_stance_6912 === true).map((o) => o.team_id);
   const teamIds = new Set(ordered.filter(free)), stoppedTeamIds = ordered.filter((id) => !free(id));
-  if (!input.selfStart) return { teamIds, stoppedTeamIds, selfTeamIds: [] };
   const letGo = new Set(input.orders.filter((o) => o.breakaway_stance === "let_go").map((o) => o.team_id));
   const selfTeamIds = [...input.interestByTeam()]
     .filter(([id, interest]) => interest > 0 && !letGo.has(id) && !teamIds.has(id) && free(id))
