@@ -1106,6 +1106,16 @@ tr:hover .sticky-name-cell {
   }
 }
 
+/* #9447: iPhone zoomer ind, når et felt med skrift under 16 px får fokus. Derfor har alle
+   skrivefelter og vælgere 16 px på berøringsskærme, også dem, der er skrevet direkte på en
+   side. Reglen står uden for lagene, så den vinder over text-xs og de andre skriftklasser.
+   Skal et felt være mindre med vilje, står det i koden: pointer-coarse:text-xs! */
+@media (pointer: coarse) {
+  :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+
 /* P16: native fields keep their DOM/ref/label contracts. Component-layer
    defaults let explicit larger utility minima (e.g. FilterBar's min-w-36)
    remain larger instead of a responsive 44px utility replacing them. */

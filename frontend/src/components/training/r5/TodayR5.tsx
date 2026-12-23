@@ -323,7 +323,7 @@ function TrainingPicker({ value, onPick, disabled, label, full = false, prefix =
       full ? "w-full" : "max-w-[232px]"} ${disabled ? "opacity-50" : ""}`} data-testid={testId}>
       {prefix && <span className="shrink-0 text-cz-2">{tR5("training.label")}</span>}
       <select value={value} disabled={disabled} aria-label={label} aria-describedby={describedBy} onChange={(e) => onPick(e.target.value)}
-        className="min-w-0 flex-1 cursor-pointer appearance-none truncate bg-transparent py-1 font-medium text-cz-1 outline-hidden disabled:cursor-default">
+        className="min-w-0 flex-1 cursor-pointer appearance-none truncate bg-transparent py-1 pointer-coarse:py-0.5 pointer-coarse:leading-5 font-medium text-cz-1 outline-hidden disabled:cursor-default">
         {programSession
           ? <optgroup label={tR5("training.program")}><option value={PROGRAM_CHOICE}>{name(programSession)}</option></optgroup>
           : <option value={PROGRAM_CHOICE}>{tR5("training.program")}</option>}
@@ -1111,11 +1111,11 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   const renderMobileList = () => (
     <div className="@container">
       <div className="flex items-center gap-2 border-b border-cz-border px-3 py-2 text-xs" data-testid="r5-mobile-tools">
-        <label className="flex min-h-11 flex-1 items-center gap-1.5 text-cz-2">
+        <label className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 text-cz-2">
           <SortIcon size={13} aria-hidden="true" className="shrink-0 text-cz-3" />
           <span className="sr-only">{t("mobileSort.label")}</span>
           <select value={sort?.key ?? "rider"} onChange={(e) => setSort(nextSort(null, e.target.value as SortKey))}
-            className="min-h-9 flex-1 rounded-cz border border-cz-border bg-cz-card px-2 text-xs text-cz-1">
+            className="min-h-9 min-w-0 flex-1 rounded-cz border border-cz-border bg-cz-card px-2 text-xs text-cz-1">
             {sortKeys.map((k) => <option key={k} value={k}>{tR5("sortBy", { col: sortLabel[k] })}</option>)}
           </select>
         </label>
