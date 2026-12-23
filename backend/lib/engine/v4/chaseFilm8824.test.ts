@@ -92,3 +92,22 @@ test("arbejdet er først kendt, når den sidste førende rytter har passeret må
   assert.equal(project(clocks, [end.groups[0], { ...end.groups[1], gap_seconds: -1 }]).known_time, undefined);
   for (const front of [[], [300, NaN], [300, -1]]) assert.equal(project(front).known_time, undefined);
 });
+
+test("et ekstra målepunkt midt på en nedkørsel flytter ikke jagtens målepunkter", () => {
+  const observation: ChaseEvidence8824 = {
+    from_km: 73, to_km: 80, segment_index: 1,
+    turns: [{ role: "chase", rider_id: "a", team_id: "t", group_id: "chase", entry_time_seconds: 300, ahead_group_id: "target" }],
+    gaps: [{ group_id: "chase", ahead_group_id: "target", from_gap_seconds: 12, to_gap_seconds: 8, trend: "narrowing" }],
+  };
+  const point = (km: number, gap: number): SegmentGroupSnapshot => ({ km, groups: [
+    { group_id: "target", gap_seconds: 0, rider_ids: ["b"], kind: "solo" },
+    { group_id: "chase", gap_seconds: gap, rider_ids: ["a"], kind: "chase" },
+  ] });
+  const plain = chaseFilmEvents8824([], [observation], [point(73, 12), point(80, 8)], false, [300, 450]);
+  const split = chaseFilmEvents8824([], [observation], [point(70, 14), point(73, 12), point(80, 8)], false, [200, 300, 450]);
+  assert.equal(plain[0].params.known_time, 458);
+  assert.equal(plain[0].params.to_gap_seconds, 8);
+  assert.deepEqual(split, plain);
+  // Et afsæt helt øverst på næste nedkørsel kan have samme afrundede kilometer som stykkets slutning.
+  assert.deepEqual(chaseFilmEvents8824([], [observation], [point(73, 12), point(80, 8), point(80, 5)], false, [300, 450, 451]), plain);
+});

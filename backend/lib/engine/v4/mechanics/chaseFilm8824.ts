@@ -44,9 +44,12 @@ export function chaseFilmEvents8824(
     return e;
   });
   for (const observation of observations) {
-    const { segment_index: index, to_km: km, turns, gaps } = observation;
+    const { to_km: km, turns, gaps } = observation;
+    // Et afsæt midt på en nedkørsel giver et ekstra målepunkt, så stykkets nummer passer ikke altid på listen.
+    // Dalens stykke deles aldrig: dets slutning er det første punkt på kilometeren, og punktet før er dets start.
+    const index = snapshots.findIndex(s => s.km === km);
     const end = snapshots[index];
-    if (!end || end.km !== km) continue;
+    if (!end) continue;
     // Rytterne gør arbejdet på det afsluttede stykke. Gruppen kan siden være delt.
     const groups = new Map<string, typeof turns>();
     for (const turn of turns) {
