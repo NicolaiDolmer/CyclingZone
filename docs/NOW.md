@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (22/12 kl. 23):** **Merge-køen (ejer-ja):** #9742, #9750, #9746, #9757; slukket: #9739, #9696, #9759, #9720, #9698, #9697, #9719; #9703 når den er grøn. **Kalender S7** skrives, når G5 er grøn (#9431). **Gør det begyndte færdigt før nyt; mål CPU/RAM/SSD før ny opgave.** **#8810:** potentialet ligger stille, prognosen er det dynamiske tal; 30+ får rettet tal; live før søndag 27/12, vis prøvetal først. **#8531:** gradvis aldring er fast regel også fra S8; ja før tænding. **#9545:** ejer-ja, tændes før skiftet, senest 25/12, når hullet er lukket. **#8931:** kun startklare hold har plads. **#5115:** egen sponsor nu, sponsor to senere; briller B; efter skiftet. **#8698:** IBM Plex Sans; ja før live. **#9704/#9588:** træning og skifte skilles ad; kl. 24 kræver nyt ja 23/12, før 19.55. **Efter 26/12:** #7964, #9734 (mailen). **#9580** kan tages. **Frister:** 23/12 kl. 18 generalprøve · 24/12 #8531 · 25/12 #6912 · 26/12 kl. 17 #9258. Codex: #9685, #9666/#9686, #9651, #9693, #9479.
+> **🎯 Next action (23/12 kl. 21.30):** **Merge-køen (ejer-ja):** #9814 alene kl. 23 (label hold til da) · #9834, #9833, #9830, #9831 · slukket: #9739, #9696, #9697. **24/12:** juniorliste til ejeren kl. 15, samlet generalprøve om aftenen (#9808 med), Økonomi. **25/12:** #8875 formiddag og #8531 før lørdag kl. 17, begge kun ved helt grønne prøver · #8419 for alle senest kl. 12 med nyt ja · #9240 · go/no-go kl. 18. **26/12:** frys kl. 15, skifte kl. 17 (#9258). **27/12:** #9784, #9666, #9686, Deltag slukket, #8810-tekst før kl. 14. **28/12:** første løb kl. 11, så #9685, #9651, #9719. **29/12:** #9615. **30/12:** Deltag (nyt ja). **Tabeller #9329:** Transfers og Holdprofil er beta; resten vises ejeren først. Ingen nye opgaver før nytår.
 >
 > **🤖 Working agent:** Claude (NDolmerPC) er dirigent; bølge og spor kører. Codex fører sine egne PR'er.
 
@@ -16,8 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **22/12** · slukket: #9740 `9af9b820c` gradvis aldring · #9722 `441dca34c` træning kl. 24. · 7.684: #9749 `19f2a89a7` bonustilbud skjult under skiftet · #9745 `899ca4187` sidste sæsons bonus væk.
-- **22/12** · 7.683: #9721 `80384d279` kalender S7 kender grupperne · #9717 `81d8a3e19` søgbart land · #9747 `fe64e1439` generalprøve. · 7.682: #9714, #9716, #9712, #9741, #9482 (#8681 åben).
+- **23/12** · slukket: #9762 `ac753ace0` auktioner over skiftet · #9804 `8b255b5ce` aldring. Ude: #9802 `18d0bd52a` planlægning · #9832 `ffe1185ca` · #9773 `3d3096141` skader · kalender S7 skrevet · træning kl. 24 fra i nat (#9722).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
