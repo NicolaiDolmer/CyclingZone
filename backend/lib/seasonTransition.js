@@ -1339,6 +1339,7 @@ export async function runSeasonTransitionSteps({
 
   // #9302: kontrakterne gøres op, før de unge rykkes op. Har et afbrudt forsøg allerede rykket
   // dem op, er kontrakterne gjort op, og de oprykkede ville nu blive taget for seniorer med udløb.
+  // Oprykningen er ét databasekald: enten er alle rykket op, eller ingen.
   const readPromotionsFn = deps.readSeasonSquadPromotions ?? readSeasonSquadPromotions;
   const contractsSettled = publish && (await readPromotionsFn(supabase, plan.to_season.id)).length > 0
     ? async () => ({ skipped: true, reason: "settled_before_resume" })
