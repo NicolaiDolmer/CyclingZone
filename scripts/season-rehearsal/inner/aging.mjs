@@ -1,6 +1,7 @@
 // G11: gradual aging (#8531) off and on.
 //   --part=off  after a cutover with the switch off: no plan, and the whole fall is remembered
 //   --part=on   after a cutover with the switch on: the same fall is planned and has not happened yet
+//   --part=plan the same for another scenario (G12), which has no run with the switch off to compare with
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argument, openDatabase, result, run, S7 } from './lib.mjs';
 
@@ -28,14 +29,16 @@ await run(async () => {
     return;
   }
   if (!planTable) throw new Error('#8531 is not in the code under test');
-  const off = JSON.parse(readFileSync(FILE, 'utf8'));
+  const off = argument('part') === 'on' ? JSON.parse(readFileSync(FILE, 'utf8')) : null;
   const now = await losses(db);
   const planned = Object.fromEntries((await db.query(`SELECT rider_id || ':' || ability AS name, count(*)::int AS points
     FROM rider_aging_plan WHERE season_id = '${S7}' GROUP BY 1`)).map(({ name, points }) => [name, points]));
   result('I12', Object.keys(planned).length ? 0 : 1);
-  const names = new Set([...Object.keys(off), ...Object.keys(now), ...Object.keys(planned)]);
   // Off = what falls at once + what is planned, for every rider and ability.
-  result('I13', [...names].filter((name) => (off[name] ?? 0) !== (now[name] ?? 0) + (planned[name] ?? 0)).length);
+  if (off) {
+    const names = new Set([...Object.keys(off), ...Object.keys(now), ...Object.keys(planned)]);
+    result('I13', [...names].filter((name) => (off[name] ?? 0) !== (now[name] ?? 0) + (planned[name] ?? 0)).length);
+  }
   result('I14', Object.keys(planned).filter((name) => (now[name] ?? 0) > 0).length);
   result('I15', await db.count(`SELECT count(*) FROM rider_aging_plan p JOIN riders r ON r.id = p.rider_id LEFT JOIN teams t ON t.id = r.team_id
     WHERE p.season_id = '${S7}' AND (r.is_retired OR t.is_ai)`));
