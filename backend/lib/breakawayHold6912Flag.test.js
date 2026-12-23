@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { BREAKAWAY_HOLD_6912_FLAG_KEY, bindBreakawayHold6912, evaluateBreakawayHold6912Flag, isBreakawayHold6912Enabled } from "./breakawayHold6912Flag.js";
+import { BREAKAWAY_HOLD_6912_FLAG_KEY, bindBreakawayHold6912, breakawayHold6912OpenForRace, evaluateBreakawayHold6912Flag, isBreakawayHold6912Enabled } from "./breakawayHold6912Flag.js";
 import { resolveRaceEngineV4, v4BreakawayHold6912Arg } from "./raceRunner.js";
 import { ENGINE_VERSION_V4, loadRaceEngineV4 } from "./raceEngineV4Bridge.js";
 import { findStageFlag, isStageFlagKey } from "./stageFlagCatalog.js";
@@ -182,6 +182,26 @@ test("#6912 stempel: kanter (aeldre revision, manglende kolonne, DB-fejl, dryRun
   const offUnstamped = await bindBreakawayHold6912({ supabase: db, race: RACE, v4Engine: ENGINE, rulesRevision: "s5_profiles_v3", firstStageClaim: true });
   assert.equal(offUnstamped, ENGINE, "slukket og ikke stemplet: samme objekt, intet skrives");
   assert.equal(db.writes.length, 0);
+});
+
+// ── Taktiksidens tekster (ejer 23/12): siden maa kun love det, loebet goer ──
+
+test("#6912 tekster: siden faar reglernes tekster i praecis de loeb, motoren koerer med dem", async () => {
+  for (const value of ["on", "off", "stop", null, "opslagsfejl"]) for (const stamp of [null, true]) for (const stagesCompleted of [0, 2]) for (const missingColumn of [false, true]) {
+    const readStage = async () => { if (value === "opslagsfejl") throw new Error("db"); return value; };
+    const race = { ...RACE, stages_completed: stagesCompleted };
+    const db = racesStub({ stamp, stagesCompleted, missingColumn });
+    const shown = await breakawayHold6912OpenForRace({ supabase: db, race, readStage });
+    const engine = evaluateBreakawayHold6912Flag(value) ? { ...ENGINE, breakawayHold6912: true } : ENGINE;
+    const bound = await bindBreakawayHold6912({ supabase: racesStub({ stamp, stagesCompleted, missingColumn }), race, v4Engine: engine, rulesRevision: "s5_profiles_v3", firstStageClaim: stagesCompleted === 0, readStage });
+    assert.equal(shown, bound.breakawayHold6912 === true, JSON.stringify({ value, stamp, stagesCompleted, missingColumn }));
+    assert.equal(db.writes.length, 0, "at aabne siden stempler aldrig loebet");
+  }
+});
+
+test("#6912 tekster: kan loebets stempel ikke laeses, staar dagens tekster, og databasens etapetal gaelder", async () => {
+  assert.equal(await breakawayHold6912OpenForRace({ supabase: racesStub({ stamp: true, readError: { code: "57014", message: "timeout" } }), race: RACE, readStage: readOn }), false);
+  assert.equal(await breakawayHold6912OpenForRace({ supabase: racesStub({ stagesCompleted: 1 }), race: { ...RACE, stages_completed: 0 }, readStage: readOn }), false, "loebet er startet, selv om siden siger nul");
 });
 
 // ── Slukket = bit-identisk med merge-basen ─────────────────────

@@ -40,6 +40,7 @@ import { stagePlanPreviewActive, stagePlanPreviewTimeline, withStagePlanPreview 
 import { luxuryHelperPreviewActive, withLuxuryHelperSelection, withLuxuryHelperStageRoles, withSeasonRoles } from "./luxuryHelperPreviewMock.ts"; // #5982
 import { film7861Profiles, film7861Results, film7861Timeline } from "./raceFilm7861PreviewMock.ts"; // #7861
 import { longAttackPreviewActive, withLongAttackPreview } from "./longAttack7884PreviewMock.ts"; // #8828
+import { breakawayRulesPreviewActive } from "./breakawayRules6912PreviewMock.ts"; // #6912
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
 import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
 import { withRaceCancelled9205Preview } from "./raceCancelled9205PreviewMock.ts"; // #9205
@@ -462,7 +463,8 @@ export function installPreviewMock() {
         const raceId = decodeURIComponent(teamOrdersMatch[1]);
         const body = SEED_TEAM_ORDERS_BY_RACE[raceId] ?? SEED_TEAM_ORDERS;
         const planned = stagePlanPreviewActive() ? withStagePlanPreview(body) : body; // #7003: ?stagePlan=1
-        const orders = planned !== body && longAttackPreviewActive() ? withLongAttackPreview(planned, raceId) : planned; // #8828: ?longAttack=1
+        const attacks = planned !== body && longAttackPreviewActive() ? withLongAttackPreview(planned, raceId) : planned; // #8828: ?longAttack=1
+        const orders = breakawayRulesPreviewActive() ? { ...attacks, breakaway_hold_6912: true } : attacks; // #6912: ?breakawayRules=1
         return jsonResponse(lockWarningPreviewActive() ? lockWarningTeamOrders(orders, raceId) : orders); // #7866: ?lockWarning=1
       }
       if (method === "GET" && stagePlanPreviewActive() && /\/api\/races\/race-live-1\/timeline\?stage=2(?:&|$)/.test(url)) {

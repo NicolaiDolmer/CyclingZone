@@ -346,6 +346,15 @@ test("#8298: låste ryttere beholder planen, og det valgte kort afledes af rytte
   has(panelV6c, "if (!tacticsTextReady) {");
 });
 
+test("#6912: computer og telefon viser den samme linje under holdets valg, og serveren afgør, om løbet har reglerne", () => {
+  const adapter = readFileSync(join(__dirname, "../../lib/tacticsOrdersAdapter.js"), "utf8");
+  has(adapter, "breakawayHold6912: body.breakaway_hold_6912 === true,");
+  has(panelV6c, "mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname })");
+  has(panelV6c, "{stanceNote(order.breakaway_stance)}");
+  has(panelV6c, "note: stanceNote(stance)");
+  assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "dagens linje står ét sted");
+});
+
 test("#8297: panelet har præcis én guldknap, og den gemmer", () => {
   assert.equal((panel.match(/variant="primary"/g) || []).length, 1);
   assert.match(panel, /<Button variant="primary"[^>]*onClick=\{footer\.onSave\}/);

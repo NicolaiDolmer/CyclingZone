@@ -14,8 +14,8 @@
 // genafspilningen (#1857 engine_input_snapshots) genskaber den.
 
 import { readFlagStage } from "./featureStage.js";
-import { isS5ProfilesV3OrLater } from "./raceEngineRulesRevision.ts";
-import { isRaceStampEmergencyStop, readRaceStamp, stampRaceAtFirstClaim } from "./raceStartStamp.js";
+import { isS5ProfilesV3OrLater, raceHasStarted } from "./raceEngineRulesRevision.ts";
+import { RACE_STAMP_EMERGENCY_STOP, isRaceStampEmergencyStop, readRaceStamp, stampRaceAtFirstClaim } from "./raceStartStamp.js";
 
 export const BREAKAWAY_HOLD_6912_FLAG_KEY = "breakaway_hold_6912";
 
@@ -26,6 +26,22 @@ export function evaluateBreakawayHold6912Flag(value) {
 
 export async function isBreakawayHold6912Enabled(supabase) {
   return evaluateBreakawayHold6912Flag(await readFlagStage(supabase, BREAKAWAY_HOLD_6912_FLAG_KEY));
+}
+
+/**
+ * Koerer loebet med udbrudsreglerne? Taktiksiden viser kun deres tekster, naar svaret er ja, saa den aldrig
+ * lover noget, loebet ikke goer (ejer 23/12). Samme svar, som bindBreakawayHold6912 giver motoren ved naeste
+ * etape: stemplet og ikke "stop", eller kontakten "on" og loebet ikke startet. Kalderen tjekker revisionen.
+ * Skriver aldrig. Kan stemplet ikke laeses, er svaret nej: dagens tekster.
+ */
+export async function breakawayHold6912OpenForRace({ supabase, race, readStage = readFlagStage }) {
+  const [value, stamp] = await Promise.all([
+    Promise.resolve().then(() => readStage(supabase, BREAKAWAY_HOLD_6912_FLAG_KEY)).catch(() => null), // catch-ok: som motoren, et stemplet loeb beholder reglerne
+    readRaceStamp({ supabase, race, column: BREAKAWAY_HOLD_6912_FLAG_KEY }).catch(() => null), // catch-ok: fail closed, dagens tekster
+  ]);
+  if (!stamp || stamp.missingColumn) return false;
+  if (stamp.stamped) return value !== RACE_STAMP_EMERGENCY_STOP;
+  return evaluateBreakawayHold6912Flag(value) && !raceHasStarted({ id: race.id, stages_completed: stamp.stagesCompleted });
 }
 
 function withoutMarker(v4Engine) {

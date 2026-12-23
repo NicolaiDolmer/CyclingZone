@@ -142,6 +142,7 @@ import TacticsSaveStatus from "./TacticsSaveStatus.tsx"; // #7327
 import { useV6TacticsSaved } from "./v6/v6TacticsSaved.ts"; // #7778: løbssiden v6 får besked om et lykket gem
 // #8297: det fælles taktikpanel (wireframe v6c). Kun løbssiden v6 vælger det; ellers som før.
 import { useTacticsLayout, useTacticsRoute } from "../tactics/tacticsLayout.ts";
+import { mountainStanceNote6912 } from "../tactics/stanceNote6912.ts"; // #6912
 import { saveBadge } from "../tactics/tacticsPanelModel.ts";
 import { otherUnsavedStages } from "../tactics/mobile/tacticsPhoneModel.ts"; // #8386
 // Panelets dele hentes foerst, naar panelet vises (kun under v6): den gamle sides stykke vokser ikke.
@@ -1488,6 +1489,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
 
     const teamShown = showOrders && roadOrdersAvailable(stageProfileType);
     const captainSurname = surname(captain?.name ?? null);
+    // Linjen under holdets valg, den samme på computer og telefon. På bjerg i et løb med udbrudsreglerne siger den også prisen (#6912).
+    const stanceNote = (stance) => {
+      const mountain = mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname });
+      if (mountain) return tt(mountain.key, mountain.params);
+      if (stance === "neutral") return captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");
+      const why = teamPlanKey(stance, captain?.name ?? null);
+      return /** @type {string} */ (t(why.key, why.params));
+    };
     const teamBar = teamShown ? (
       <>
         <b className="font-semibold text-cz-1">{tt("team.label")}</b>
@@ -1509,9 +1518,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           ))}
         </div>
         <span className="text-xs text-cz-3">
-          {order.breakaway_stance === "neutral"
-            ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader"))
-            : /** @type {string} */ (t(plan.key, plan.params))}
+          {stanceNote(order.breakaway_stance)}
         </span>
       </>
     ) : null;
@@ -1521,10 +1528,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       planValue: selectedTeamPlan ? planName(selectedTeamPlan, readyPlans[selectedTeamPlan]) : tt("phone.planNone"),
       team: teamShown ? {
         label: tt("team.label"), question: tt("team.question"), value: order.breakaway_stance, disabled: stageLocked || saving,
-        options: BREAKAWAY_STANCES.map((stance) => {
-          const why = teamPlanKey(stance, captain?.name ?? null);
-          return { value: stance, label: tt(`team.${stance}`), note: stance === "neutral" ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader")) : /** @type {string} */ (t(why.key, why.params)) };
-        }),
+        options: BREAKAWAY_STANCES.map((stance) => ({ value: stance, label: tt(`team.${stance}`), note: stanceNote(stance) })),
         onPick: (stance) => updateOrder((o) => setBreakawayStance(o, stance)),
       } : null,
       unsavedStages: otherUnsavedStages({ activeStage, draftMatrix, initialMatrix, ordersByStage, initialOrdersByStage, includeOrders: showOrders, bulkStages: Object.keys(bulkDrafts) }),
