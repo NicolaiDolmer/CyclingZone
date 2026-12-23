@@ -26,6 +26,11 @@ concurrency:
 permissions:
   contents: read
 
+# #9764: er PowerShells faelles opstartsfil oedelagt, kan ingen pwsh starte i resten af jobbet.
+# Tallet (hex) slaar filen fra i alle jobs: den bliver hverken laest eller skrevet.
+env:
+  DOTNET_MultiCoreJitMinNumCpus: '7fffffff'
+
 jobs:
   # Kun en enkelt, verificeret nummerering må undlade den tunge main-CI.
   # Commitbeskeden bruges til at finde kandidater, og selve Git-diffet
@@ -1454,6 +1459,9 @@ jobs:
 
       - name: Test patch-note Discord sentence boundaries
         run: node --test scripts/patch-notes-discord.test.mjs scripts/patch-notes-number.test.mjs scripts/merge-queue-closeout.test.mjs
+
+      - name: Test PowerShell startup cache is off (#9764)
+        run: node --test scripts/pwsh-startup-cache.test.mjs
 
       - name: Test shared wave admission and Codex lifecycle fixtures
         run: |
