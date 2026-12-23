@@ -1492,7 +1492,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     // Linjen under holdets valg, den samme på computer og telefon. På bjerg i et løb med udbrudsreglerne siger den også prisen (#6912).
     const stanceNote = (stance) => {
       const mountain = mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname });
-      if (mountain) return tt(mountain.key, mountain.params);
+      if (mountain) return tt(mountain.key, mountain.params ?? {});
       if (stance === "neutral") return captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");
       const why = teamPlanKey(stance, captain?.name ?? null);
       return /** @type {string} */ (t(why.key, why.params));
