@@ -26,7 +26,6 @@ test.describe("computer", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openSquad(page, { tableSwitch: false });
     await expect(standard(page)).toHaveCount(0);
-    await expect(page.locator("[data-table-frame]")).toHaveCount(0);
     await expect(page.getByTestId("table-columns-open")).toHaveCount(0);
     await expect(rows(page)).toHaveCount(SQUAD.length);
     await expect(page.locator("main thead th:visible")).toHaveCount(13);

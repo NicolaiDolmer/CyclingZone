@@ -34,6 +34,11 @@ test("navnet og «Sælg / Auktion» kan hverken skjules eller flyttes", () => {
   assert.deepEqual(choice.filter((c) => c.fixed).map((c) => c.key), ["nation", "name", "action"]);
 });
 
+test("tal og ord har tæt luft, så Kontrakt ses uden vandret rul ved 1440 px (ejer 17/12)", () => {
+  const roomy = columns.filter((c) => !c.tight).map((c) => c.key);
+  assert.deepEqual(roomy, ["nation", "name", "action"]);
+});
+
 test("evnerne er en matrix med hele ordet i kolonnevælgeren", () => {
   const abilities = columns.filter((c) => c.slot === "abilities");
   assert.deepEqual(abilities.map((c) => c.key), ABILITY_KEYS);

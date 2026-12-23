@@ -41,6 +41,9 @@ export function standardSquadColumns(columns: readonly SquadPageColumn[], abilit
     const { key } = column;
     if (!(key in SLOTS)) return { ...column, slot: "abilities", group: "abilities", sheetLabel: abilityName(key) };
     const action = key === "action";
-    return { ...column, slot: SLOTS[key], sheetLabel: column.mobileLabel ?? String(column.header), stickyEnd: action, locked: action };
+    const slot = SLOTS[key];
+    // Tæt luft som på markedet, så Kontrakt ses uden vandret rul ved 1440 px (ejer 17/12).
+    const tight = !action && slot !== "nation" && slot !== "name";
+    return { ...column, slot, tight, sheetLabel: column.mobileLabel ?? String(column.header), stickyEnd: action, locked: action };
   });
 }
