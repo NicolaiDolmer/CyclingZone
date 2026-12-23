@@ -59,6 +59,13 @@ test.describe("Tilbage lukker ét lag (#9465)", () => {
     release();
     await expect(contact(page)).toHaveCount(1);
     await expect(phoneMenu(page)).toHaveCount(1);
+    // Vinduet ligger øverst; menuen under det er inaktiv.
+    await expect.poll(() => contact(page).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 24));
+    })).toBe(true);
+    expect(await phoneMenu(page).evaluate((el) => el.closest("[inert]") !== null)).toBe(true);
+    expect(await contact(page).evaluate((el) => el.closest("[inert]") === null)).toBe(true);
 
     const layers = async () => await phoneMenu(page).count() + await contact(page).count();
     await platformBack(page);

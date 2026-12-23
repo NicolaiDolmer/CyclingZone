@@ -300,7 +300,8 @@ test.describe("Telefonens navigation (#9465)", () => {
     await expect(error).toHaveCount(0);
   });
 
-  test("samtykkebjælken dækker ikke den åbne menu", async ({ page, isMobile }) => {
+  // Bjælker ligger over menuen som over alle vinduer (#8737) og kan bruges imens.
+  test("samtykkebjælken kan bruges over den åbne menu, og menuens sidste punkt kan nås", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");
     await mockJson(page, "**/api/feature-flags**", flags(true));
     await login(page);
@@ -308,10 +309,26 @@ test.describe("Telefonens navigation (#9465)", () => {
     await page.reload();
     const banner = page.getByRole("dialog", { name: "Jeg bruger data til at gøre spillet bedre" });
     await expect(banner).toBeVisible();
-    const box = (await banner.boundingBox())!;
     await menuButton(page).click();
     await expect(menu(page)).toBeVisible();
-    expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest("[data-phone-menu]")), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
+    await expect(page.locator("[data-phone-menu]")).toHaveCSS("translate", "none");
+    expect(await banner.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }), "bjælken ligger øverst").toBe(true);
+
+    const scroller = page.locator("[data-phone-menu-scroll]");
+    const lastItem = menu(page).getByRole("button", { name: /^Konto og hjælp/ });
+    await expect.poll(async () => {
+      await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      const [item, bar] = [await lastItem.boundingBox(), await banner.boundingBox()];
+      return item!.y + item!.height <= bar!.y;
+    }).toBe(true);
+
+    await banner.getByRole("button", { name: "Kun nødvendige" }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(menu(page)).toBeVisible();
+    await expect(scroller).toHaveCSS("padding-bottom", "8px");
   });
 
   test("bundstregen lægges til under knapperne, og siden publicerer den samlede højde", async ({ page, context, isMobile, browserName }) => {

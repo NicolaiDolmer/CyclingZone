@@ -12,10 +12,11 @@
 //
 // Hentes doven fra Layout, så React Aria ikke lander i hovedpakken.
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
+  KeepAboveWindowsUsable,
   Menu,
   MenuItem,
   MenuTrigger,
@@ -47,6 +48,7 @@ import { resolveNavDotTone, type SelectionReminderTone } from "../../lib/selecti
 import { isGroupOpen, summarizeGroupSignals } from "../../lib/navOpenGroups.ts";
 import { DESKTOP_NAV_QUERY, groupsOpenAtStart } from "../../lib/phoneNav.ts";
 import { useCloseOnPlatformBack } from "./closeOnPlatformBack.ts";
+import { BANNER_CLEARANCE_VAR, useBannerClearance } from "./useBannerClearance.ts";
 
 export interface PhoneMenuItem {
   to: string;
@@ -221,6 +223,12 @@ function BalanceHeader({ team, balance, marketBalance }: Pick<PhoneMenuSheetProp
   );
 }
 
+/** Står sidst i menuen, så rulleområdet er monteret, når der måles. */
+function BannerClearance({ scroller }: { scroller: RefObject<HTMLElement | null> }) {
+  useBannerClearance(scroller);
+  return null;
+}
+
 export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
   const {
     onClose, navBar, navGroups, bottomItems, accountGroupKey, badgeCounts, dotFlags, dotTones,
@@ -237,6 +245,7 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
   const searchId = useId();
   const [searchOpen, setSearchOpen] = useState(false);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   // Drejes telefonen, så computerens menu tager over, skal arket væk: skjult med
   // CSS alene ville det stadig holde resten af siden inaktiv.
@@ -279,17 +288,18 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
     </Group>
   );
 
-  // z-toast: samtykke- og opdateringsbjælken står i samme lag tidligere i siden, så
-  // arket ligger over dem. Ellers dækkede de menuens nederste punkter.
+  // z-modal som alle vinduer: bjælker og beskeder (z-toast) ligger over og kan bruges,
+  // og et vindue, der åbner senere, lægger sig øverst.
   return (
     <OverlayScrim
       isOpen
       isDismissable
       onOpenChange={(open) => { if (!open) onClose(); }}
-      className="cz-overlay-backdrop fixed inset-0 z-toast flex flex-col overscroll-contain bg-black/60 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden"
+      className="cz-overlay-backdrop fixed inset-0 z-modal flex flex-col overscroll-contain bg-black/60 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden"
     >
       <OverlayModal className="flex min-h-0 flex-1 flex-col outline-hidden">
         <OverlayDialog aria-label={t("nav.item.menu")} className="flex min-h-0 flex-1 flex-col outline-hidden">
+          <KeepAboveWindowsUsable />
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* Fast højde: en gruppe, der foldes ud, flytter aldrig det, man lige trykkede på. */}
             <div
@@ -318,7 +328,12 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
                 </button>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
+              <div
+                ref={scrollRef}
+                data-phone-menu-scroll=""
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+                style={{ paddingBottom: `calc(0.5rem + var(${BANNER_CLEARANCE_VAR}, 0px))` }}
+              >
                 {searchOpen && (
                   <div id={searchId} className="pt-2" onKeyDownCapture={keepEscapeInSearch}>
                     <SidebarSearch onNavigate={onClose} onClose={closeSearch} />
@@ -345,6 +360,7 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
             </div>
           </div>
           <PhoneNavBar {...navBar} menuOpen onToggleMenu={onClose} onNavigate={onClose} />
+          <BannerClearance scroller={scrollRef} />
         </OverlayDialog>
       </OverlayModal>
     </OverlayScrim>
