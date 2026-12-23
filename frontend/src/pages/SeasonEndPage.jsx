@@ -34,6 +34,7 @@ import {
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import Badge from "../components/ui/Badge.tsx";
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "../components/ui/sentenceCase.ts";
+import { GROUP_CLOSED_EMBED, isClosedGroupRace } from "../lib/closedGroupRaces.ts";
 
 // #2908: division-farven kommer nu fra den delte anti-drift-vokabular
 // (divisionColors.js, #671) i stedet for en lokal DIV_COLORS der stoppede ved 3 —
@@ -356,7 +357,7 @@ export default function SeasonEndPage() {
           .eq("season_id", season.id)
           .order("division").order("total_points", { ascending: false }),
         supabase.from("races")
-          .select("id, name, race_type, race_class, stages, status, edition_year, squad, scheduled_for, pool_race:pool_race_id(date_text)")
+          .select(`id, name, race_type, race_class, stages, stages_completed, status, edition_year, squad, scheduled_for, pool_race:pool_race_id(date_text), ${GROUP_CLOSED_EMBED}`)
           .eq("season_id", season.id)
           .order("name"),
         supabase.from("race_points").select("race_class, result_type, rank, points"),
@@ -372,7 +373,7 @@ export default function SeasonEndPage() {
       // Kalenderen sorteres kronologisk (efter løbsdato), ikke alfabetisk (#823).
       // Datoen ligger i pool_race.date_text ("D/M…") → sortér klient-side som på
       // dashboardet. Pointgrafen følger i stedet det tidspunkt, løbet blev kørt.
-      const sortedRaces = [...(racesRes.data || [])].sort(
+      const sortedRaces = (racesRes.data || []).filter(r => !isClosedGroupRace(r)).sort(
         (a, b) => dateTextToDayOfYear(a.pool_race?.date_text) - dateTextToDayOfYear(b.pool_race?.date_text)
       );
       setRaces(sortedRaces);

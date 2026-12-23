@@ -62,6 +62,7 @@ Læs disse docs på behov — de auto-loader ikke. Indekset er flyttet hertil fr
 | `docs/AI_OPS_COST_MODEL.md` | Cost-baseline ved 5k/10k brugere |
 | `scripts/agent-doctor.ps1` (`install-parity` check) | Lockfile vs `node_modules` drift på direct deps. Fanger #616-mønstret (`npm install` lyver "up to date"). Fix: `npm run sync-deps`. Snapshots i `docs/metrics/install-snapshot-*.json` |
 | `docs/RUNBOOK_RESTORE_DRILL.md` | Supabase backup restore-drill cadence, procedure og smoke-tests |
+| `docs/runbooks/youth-season-groups.md` | Læg ungdomsgrupperne om til en ny sæson: prøvekørsel, ejerens ja, genoptag og fortryd (#8931) |
 | `docs/runbooks/GSC_SERVICE_ACCOUNT.md` | Ejer-guide: Google service-konto der giver `scripts/gsc-report.mjs` læseadgang til Search Console (#3797) |
 | `docs/SEASON_TRANSITION_CHECKLIST.md` | Admin-checklist for sæson N→N+1 (sæt closes_at, cron-chain-tider, verifikation, abort-procedure) |
 | `docs/slices/<slug>.md` | Slice har dedikeret brief |
