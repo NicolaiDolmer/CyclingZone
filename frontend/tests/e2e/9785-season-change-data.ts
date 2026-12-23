@@ -32,8 +32,8 @@ type Answer = SeasonChangeSample | null | number;
 
 /** Svarer på kontakten, linjens opslag og siden. Alt andet er fællesmockens. Tæller opslagene.
  * `ticking` lader uret gå, så en prøve kan spole frem. */
-export async function installSeasonChange(page: Page, { on = true, answer = PAGE_TODAY, now = NOW, ticking = false }: {
-  on?: boolean; answer?: Answer; now?: Date; ticking?: boolean;
+export async function installSeasonChange(page: Page, { on = true, answer = PAGE_TODAY, now = NOW, ticking = false, flags = {} }: {
+  on?: boolean; answer?: Answer; now?: Date; ticking?: boolean; flags?: Record<string, boolean>;
 } = {}) {
   if (ticking) await page.clock.install({ time: now });
   else await page.clock.setFixedTime(now);
@@ -50,7 +50,7 @@ export async function installSeasonChange(page: Page, { on = true, answer = PAGE
     if (typeof current === "number") return reply(route, { error: "season_change_failed" }, current);
     return reply(route, current ? pick(current) : { visible: false });
   };
-  await page.route("**/api/feature-flags**", (route) => (flagsFail ? reply(route, {}, 503) : reply(route, { flags: { season_change_page_9785: on } })));
+  await page.route("**/api/feature-flags**", (route) => (flagsFail ? reply(route, {}, 503) : reply(route, { flags: { season_change_page_9785: on, ...flags } })));
   await page.route("**/api/season-change", (route) => send(route, "page", (sample) => sample));
   await page.route("**/api/season-change/status", (route) => send(route, "status", seasonChangeSampleStatus));
   return { calls, answerWith: (next: Answer) => { current = next; }, failFlags: () => { flagsFail = true; } };

@@ -60,6 +60,16 @@ test("linjen står også øverst i Kalender og ikke på de andre faner", async (
   await expect(line(page)).toHaveCount(0);
 });
 
+test("er den nye planlægningsside standard, står linjen over kalenderen dér og ikke i Uge", async ({ page }) => {
+  await open(page, "/planning?tab=calendar", { flags: { planning_workbench: true, planning_v2_default_8419: true } });
+  const planning = page.getByTestId("planning-workbench-page");
+  await expect(planning).toHaveAttribute("data-mode", "month");
+  await expect(line(page)).toHaveAttribute("href", PATH);
+  await page.goto("/planning/workbench?mode=week");
+  await expect(planning).toHaveAttribute("data-mode", "week");
+  await expect(line(page)).toHaveCount(0);
+});
+
 test("har holdet styr på det hele, vises kun rækkefølgen", async ({ page }) => {
   await open(page, PATH, { answer: PAGE_NOTHING_TO_DO });
   await expect(steps(page)).toBeVisible();

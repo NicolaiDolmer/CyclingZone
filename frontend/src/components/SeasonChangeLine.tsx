@@ -27,7 +27,7 @@ export default function SeasonChangeLine({ status, nowMs, className = "" }: {
   );
 }
 
-/** Samme linje øverst under fanen Kalender. */
+/** Samme linje øverst i kalenderen, både under fanen Kalender og på den nye planlægningsside. */
 export function SeasonChangeCalendarLine() {
   const { status } = useSeasonChangeStatus();
   return <SeasonChangeLine status={status} nowMs={useMinuteNow()} className="mb-4" />;

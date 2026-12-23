@@ -38,6 +38,7 @@ const SCENES: Record<string, Scene> = {
   forside: { path: "/dashboard", wait: line, options: { answer: PAGE_TODAY } },
   "forside-slukket": { path: "/dashboard", wait: "[data-dashboard-card-root]", options: { on: false } },
   kalender: { path: "/planning?tab=calendar", wait: line, options: { answer: PAGE_TODAY } },
+  "kalender-ny-side": { path: "/planning?tab=calendar", wait: line, options: { answer: PAGE_TODAY, flags: { planning_workbench: true, planning_v2_default_8419: true } } },
   "kalender-slukket": { path: "/planning?tab=calendar", wait: "text=Grand Prix de Namur", options: { on: false }, themes: ["light"] },
 };
 const SCREENS = [
