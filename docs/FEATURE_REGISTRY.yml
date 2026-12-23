@@ -1806,14 +1806,12 @@ features:
     area: board
     title_en: Board team profile from abilities
     title_da: Bestyrelsens holdprofil fra evnerne
-    state: building
+    state: live
     flag: board_profile_abilities_9545
     ssot: docs/BOARD_RULES.md
     epic: 9545
-    verified: 2026-12-18
-    note: "Off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12."
-    decision: taend
-    decide_by: 2026-12-25
+    verified: 2026-12-23
+    note: "On i prod siden 23/12-2026 kl. 12.46 (ejer-ja samme dag); måles igen før og efter sæsonskiftet 26/12."
 
   - id: board-firing-and-review
     area: board
