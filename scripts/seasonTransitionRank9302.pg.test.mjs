@@ -577,7 +577,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     CREATE TABLE rider_condition (rider_id uuid PRIMARY KEY, updated_at timestamptz,
       form smallint, fatigue smallint, injured_until date, injury_cause text,
       injury_end_game_day integer, injury_season_id uuid, injury_race_days_left integer);
-    CREATE TABLE loans (id uuid, team_id uuid, amount_remaining bigint, status text, loan_type text, season_id uuid);
+    CREATE TABLE loans (id uuid, team_id uuid, amount_remaining bigint, status text, loan_type text, season_id uuid, last_interest_season_id uuid);
     ALTER TABLE races ADD COLUMN race_type text;
     ALTER TABLE board_consequences ADD COLUMN expires_at_season_id uuid, ADD COLUMN resolved_at timestamptz,
       ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();

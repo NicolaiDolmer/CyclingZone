@@ -15,7 +15,6 @@ export async function setupPurchases(t, db, sql) {
   ];
   await db.exec(`
     ALTER TABLE riders ADD acquired_at timestamptz;
-    ALTER TABLE loans ADD principal bigint, ADD origination_fee bigint;
     ALTER TABLE transfer_listings ADD id uuid, ADD seller_team_id uuid, ADD auto_accept_price bigint;
     CREATE TABLE sale_escrows (deal_type text, deal_id uuid);
     INSERT INTO app_config VALUES ('auction_no_fall_9390','"on"'),('market_commitment_6181','"on"'),('auto_accept_enabled','"on"');

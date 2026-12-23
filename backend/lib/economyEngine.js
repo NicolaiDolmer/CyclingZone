@@ -858,9 +858,9 @@ export async function salaryAlreadyBooked(client, teamId, seasonId) {
  * @param {string} seasonId
  */
 async function readSeasonSales(client, team, seasonId) {
-  /** @type {Array<{type: string, amount: number, source_path: string, idempotency_key: string|null, metadata: {params: {riderName: string}, saleOrder: number}}>} */
+  /** @type {Array<{type: string, amount: number, created_at: string, source_path: string, idempotency_key: string|null, metadata: {params: {riderName: string}, saleOrder?: number}}>} */
   const rows = await readAll(() => client.from("finance_transactions")
-    .select("id, type, amount, source_path, idempotency_key, metadata")
+    .select("id, type, amount, created_at, source_path, idempotency_key, metadata")
     .eq("team_id", team.id).eq("season_id", seasonId)
     .in("type", ["forced_debt_sale", "loan_repayment"]));
   const owned = new Set((team.riders || []).map((r) => r.id));
@@ -874,13 +874,15 @@ async function readSeasonSales(client, team, seasonId) {
     } else if (row.type === "forced_debt_sale" && row.idempotency_key?.startsWith(prefix)) {
       const riderId = row.idempotency_key.slice(prefix.length);
       if (owned.has(riderId)) continue;
-      sales.push({ riderId, name: row.metadata.params.riderName, order: row.metadata.saleOrder });
+      sales.push({ riderId, name: row.metadata.params.riderName, order: row.metadata.saleOrder, bookedAt: Date.parse(row.created_at) });
       proceeds += Number(row.amount);
     }
   }
-  // Timestamps can tie, including across two separately committed sales.
-  sales.sort((a, b) => a.order - b.order);
-  if (paid > proceeds || sales.some((sale, i) => sale.order !== i)) {
+  // Timestamps can tie, including across two separately committed sales, so the stored order decides.
+  // Sales booked before it was stored only have their timestamps: a season start must not stop on them.
+  const ordered = sales.every((sale) => sale.order !== undefined);
+  sales.sort((a, b) => (ordered ? Number(a.order) - Number(b.order) : a.bookedAt - b.bookedAt));
+  if (paid > proceeds || (ordered && sales.some((sale, i) => sale.order !== i))) {
     throw new Error(`Incomplete forced sale history for team ${team.id}`);
   }
   return { sales, paid, proceeds };
@@ -1116,7 +1118,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     let transferFrozen = team.transfer_frozen || frozenEarlierThisRun || false;
 
     // #2976 · Notifikations-materiale for tvangssalget. Samles i loopet og
-    // afsendes ÉN gang efter breach-opdateringen (ét hold kan miste flere
+    // afsendes ÉN gang, før breach-opdateringen (ét hold kan miste flere
     // ryttere i samme kørsel; det er én begivenhed for manageren, ikke N).
     const forcedSaleRiderNames = prior.sales.map((sale) => sale.name);
     let debtAfterForcedSales = Math.max(0, currentDebt - seasonInterest);
@@ -1130,6 +1132,9 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     const breachAlreadyCounted = Boolean(seasonId) && breachCountedSeasonId === seasonId;
     const alreadyFrozenBeforeDebtBranch = breachAlreadyCounted
       ? (team.debt_breach_was_frozen ?? transferFrozen) : transferFrozen;
+    // Talt, før tilstanden blev gemt: den er ukendt og må ikke blive gemt som et gæt.
+    const frozenStateToStore = breachAlreadyCounted
+      ? (team.debt_breach_was_frozen ?? null) : alreadyFrozenBeforeDebtBranch;
 
     if (interestExcludedDebt > debtCeiling) {
       if (!breachAlreadyCounted) breachStreak += 1;
@@ -1260,8 +1265,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
 
           forcedSaleCount += 1;
           forcedSaleTotal += credit;
-          // #2976: kun ryttere der FAKTISK forlod holdet i denne kørsel nævnes
-          // i beskeden.
+          // #2976: kun ryttere, der FAKTISK har forladt holdet, nævnes i beskeden:
+          // dem fra denne kørsel og dem fra et stoppet forsøg i samme sæson (#9566).
           forcedSaleRiderNames.push(`${rider.firstname} ${rider.lastname}`);
 
           // #2303: provenuet afdrager lånene DIREKTE (ældste lån først) i
@@ -1318,7 +1323,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       supabase: supabaseClient, now: /** @type {{now?: Date}} */ (deps).now,
       cutoverBoardId: seasonId ? cutoverBoardId : null,
     });
-    if (forcedSaleRiderNames.length > 0) {
+    // Betalte manageren selv ned under loftet, mens et salg var stoppet midt i, passer salgs-beskeden ikke.
+    if (forcedSaleRiderNames.length > 0 && interestExcludedDebt > debtCeiling) {
       const proceeds = prior.proceeds + forcedSaleTotal;
       const riders = forcedSaleRiderNames.join(", ");
       await notifyManagerSafe(team.id, "board_critical",
@@ -1381,7 +1387,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       .from("teams")
       .update(writeBreachMarker ? {
         ...breachUpdate, debt_breach_season_id: breachMarker,
-        ...(resumeDebt ? { debt_breach_was_frozen: breachMarker ? alreadyFrozenBeforeDebtBranch : null } : {}),
+        ...(resumeDebt ? { debt_breach_was_frozen: breachMarker ? frozenStateToStore : null } : {}),
       } : breachUpdate)
       .eq("id", team.id);
     if (breachUpdateError && writeBreachMarker && isMissingColumnError(breachUpdateError, "debt_breach_season_id")) {
