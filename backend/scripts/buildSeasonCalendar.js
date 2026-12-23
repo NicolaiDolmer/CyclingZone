@@ -342,6 +342,23 @@ export async function countRaceDependencies({ supabase, raceIds }) {
 }
 
 /**
+ * Alle etape-rækker for løbene. race_stage_schedule har ingen id-kolonne, så rækkefølgen er
+ * nøglen (race_id, stage_number); kun race_id ville give huller mellem siderne.
+ *
+ * @param {any} supabase
+ * @param {"race_stage_profiles" | "race_stage_schedule"} table
+ * @param {string[]} raceIds
+ * @param {string} columns
+ * @returns {Promise<any[]>}
+ */
+function fetchStageRows(supabase, table, raceIds, columns) {
+  return fetchAllRowsChunkedIn(raceIds, (chunk) => (
+    supabase.from(table).select(columns).in("race_id", chunk)
+      .order("race_id", { ascending: true }).order("stage_number", { ascending: true })
+  ));
+}
+
+/**
  * #5405: REN ERSTATNING af en `upcoming` sæsons kalender. Kaldes KUN efter at begge gates
  * har sagt ja, og KUN med --apply.
  *
@@ -359,10 +376,8 @@ export async function replaceSeasonCalendarRows({ supabase, seasonId, seasonNumb
   const raceIds = races.map((r) => r.id);
   if (!raceIds.length) return { snapshotPath: null, deletedRaces: 0 };
 
-  const profiles = await fetchAllRowsChunkedIn(raceIds, (chunk) =>
-    supabase.from("race_stage_profiles").select("*").in("race_id", chunk).order("race_id"));
-  const schedules = await fetchAllRowsChunkedIn(raceIds, (chunk) =>
-    supabase.from("race_stage_schedule").select("*").in("race_id", chunk).order("race_id"));
+  const profiles = await fetchStageRows(supabase, "race_stage_profiles", raceIds, "*");
+  const schedules = await fetchStageRows(supabase, "race_stage_schedule", raceIds, "*");
   const seenTeams = await fetchAllRowsChunkedIn(raceIds, (chunk) =>
     supabase.from("teams").select("id, my_result_seen_race_id").in("my_result_seen_race_id", chunk).order("id"));
 
@@ -575,12 +590,8 @@ export async function postVerify({ supabase, seasonId, squad = "senior", now = n
     scopeRacesToSquad(supabase.from("races").select("id, name, league_division_id, stages").eq("season_id", seasonId), squad).order("id"));
   const raceIds = (races || []).map((r) => r.id);
 
-  const stageRows = (/** @type {string} */ table, /** @type {string} */ columns) => fetchAllRowsChunkedIn(raceIds, (chunk) => (
-    supabase.from(table).select(columns).in("race_id", chunk)
-      .order("race_id", { ascending: true }).order("stage_number", { ascending: true })
-  ));
-  const profiles = await stageRows("race_stage_profiles", "race_id, stage_number");
-  const schedule = await stageRows("race_stage_schedule", "race_id, stage_number, scheduled_at");
+  const profiles = await fetchStageRows(supabase, "race_stage_profiles", raceIds, "race_id, stage_number");
+  const schedule = await fetchStageRows(supabase, "race_stage_schedule", raceIds, "race_id, stage_number, scheduled_at");
   const pastStages = schedule.filter((s) => s.scheduled_at !== null && Date.parse(s.scheduled_at) <= now.getTime()).length;
 
   const poolCounts = new Map();
