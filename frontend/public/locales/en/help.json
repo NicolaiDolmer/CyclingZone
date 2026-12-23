@@ -196,6 +196,10 @@
         "title": "When does an auction expire?",
         "text": "When you list your own rider you pick the exact time the auction ends, from 1 to 48 hours ahead. Free agent auctions (started by the bank, or through the youth market) run for at least 12 active hours, so you don't miss a young talent just because you were asleep or at work. Night hours don't count: the active window is 08:00 to 24:00 every day, and trading pauses 00:00 to 08:00. If you bid at 19:40, the auction ends the same evening at 20:40. If you bid at 23:30, the remaining time carries over the night and the auction ends the next morning at 08:30. Auctions also can't be created to run past the season change, so a sale can never get caught mid-way through it."
       },
+      "whenExpiresCrossSeason": {
+        "title": "When does an auction expire?",
+        "text": "When you list your own rider you pick the exact time the auction ends, from 1 to 48 hours ahead. Free agent auctions (started by the bank, or through the youth market) run for at least 12 active hours, so you don't miss a young talent just because you were asleep or at work. Night hours don't count: the active window is 08:00 to 24:00 every day, and trading pauses 00:00 to 08:00. If you bid at 19:40, the auction ends the same evening at 20:40. If you bid at 23:30, the remaining time carries over the night and the auction ends the next morning at 08:30. Auctions can run across the season change. While the new season is being prepared, all auctions are paused: nobody can bid, and no auction ends. When the season opens, they continue, and there are always at least 10 minutes left to bid. A rider who retires at the season change must be sold before it."
+      },
       "flashAuction": {
         "title": "Flash Auction (Deadline Day)",
         "text": "During Deadline Day you can choose Flash Auction when starting an auction. A Flash Auction lasts exactly 30 minutes from the start time, regardless of active windows. The option only shows up on the rider's stats page when Deadline Day is active."
@@ -554,6 +558,15 @@
         "steps": [
           "Admin closes the transfer window and starts a new season.",
           "At season start: pending transfers are processed, sponsor money is paid out first, then loan interest and salaries are deducted (each salary is frozen at signing and does not change until you sign or extend again). An emergency loan is created only if sponsor + balance can't cover the shortfall.",
+          "Races are run by the Cycling Zone race engine, which simulates each stage and writes the results automatically.",
+          "At season end: points are tallied, division bonus is paid out, promotion/relegation is decided (every season), and board plans are evaluated. Salaries and interest are no longer deducted at season end. They moved to the next season's start (v3.78)."
+        ]
+      },
+      "seasonFlowCrossSeason": {
+        "title": "Season flow",
+        "steps": [
+          "Admin closes the transfer window and starts a new season.",
+          "At season start: pending transfers are processed, sponsor money is paid out first, then loan interest and salaries are deducted (each salary is frozen at signing and does not change until you sign or extend again). If sponsor money and your balance do not cover the salaries, your balance goes below zero, and you cannot buy riders until it is above zero again.",
           "Races are run by the Cycling Zone race engine, which simulates each stage and writes the results automatically.",
           "At season end: points are tallied, division bonus is paid out, promotion/relegation is decided (every season), and board plans are evaluated. Salaries and interest are no longer deducted at season end. They moved to the next season's start (v3.78)."
         ]
@@ -1041,11 +1054,11 @@
         "title": "What happens to your riders at season changeover",
         "steps": [
           "Every rider ages up by one year.",
-          "Form decays toward 50: about 25% of each rider's end-of-season form carries into the new season.",
+          "Form moves towards 50: about 25% of each rider's end-of-season form carries into the new season.",
           "New seasons start with a little base fatigue for every rider. Before the first race, rest lowers form, normal training holds it and hard training raises it.",
           "All injuries and illnesses are cleared. Every rider starts the new season fit.",
-          "Peak plans are unaffected by the changeover.",
-          "Season wages are paid during the changeover. Rider values update once, right after the changeover has finished, and then at the normal Sunday update.",
+          "Peak plans belong to races in one season. You can set new ones once the new season opens.",
+          "Season wages are paid during the changeover. Rider values update on Sunday, as usual.",
           "Training continues every day between seasons and counts toward the new season. Your chosen program still applies, missed training is picked up automatically, and Train now also works before the first race. Check the calendar for the first race."
         ]
       }
@@ -1190,6 +1203,10 @@
         "title": "Salary",
         "text": "Each rider's annual salary is set at signing based on what the rider is expected to produce in the current season, and is then frozen: it does not change automatically as the rider develops. Value and salary answer two different questions: value is the price of the rider's future, salary is the cost of what he delivers right now. Young talents are therefore cheap to keep on the payroll, while established stars earn wages that match their output. The salary is visible as a separate column in the Rider Database and on the watchlist. Salaries are paid automatically at the start of the next season, right after sponsor money lands. If sponsor + your existing balance can't cover the salaries, the system automatically takes an emergency loan."
       },
+      "salaryCrossSeason": {
+        "title": "Salary",
+        "text": "Each rider's annual salary is set at signing based on what the rider is expected to produce in the current season, and is then frozen: it does not change automatically as the rider develops. Value and salary answer two different questions: value is the price of the rider's future, salary is the cost of what he delivers right now. Young talents are therefore cheap to keep on the payroll, while established stars earn wages that match their output. The salary is visible as a separate column in the Rider Database and on the watchlist. Salaries are paid automatically at the start of the next season, right after sponsor money lands. If sponsor money and your balance do not cover the salaries, your balance goes below zero, and you cannot buy riders until it is above zero again."
+      },
       "reputation": {
         "title": "Rider reputation",
         "text": "Reputation has five levels: Unknown below 20, Known from 20, Profile from 45, Star from 70 and Legend from 90. Race results move a rider's reputation, including one-day results, stage-race overall and stage results, and jerseys. Wins and big races count most."
@@ -1299,7 +1316,7 @@
       },
       "typeOverview": {
         "title": "The 8 rider types",
-        "text": "Each type is built around a set of specialty abilities, which grow fastest when you hit them with the right session on a Training or Skill day (see Daily training). The broad GC contender type doesn't have just one right session; he uses several.",
+        "text": "Each type is built around a set of specialty abilities, which grow fastest when you hit them with the right session on a Training day (see Daily training). Each type has two hard sessions. After each session name, you can see which abilities it trains.",
         "rows": [
           [
             "Type",
@@ -1309,42 +1326,42 @@
           [
             "Sprinter",
             "Explosive speed for a flat bunch sprint.",
-            "Sprint (Sprint, Acceleration)"
+            "Sprint: Sprint, Acceleration. Lead-out: Acceleration, Flat, Positioning."
           ],
           [
             "Time-trialist",
             "Solo racing against the clock, no help from the peloton.",
-            "Threshold (Time trial, Tempo)"
+            "Short time trials: Time trial, Flat. Long time trials: Time trial, Endurance."
           ],
           [
             "Climber",
             "Long climbs and sustained mountain tempo.",
-            "Climbing intervals (Climbing, Tempo)"
+            "Mountain intervals: Climbing, Tempo. Long climbs: Climbing, Tempo, Endurance."
           ],
           [
             "Puncheur",
             "Short, steep efforts and hilly finales.",
-            "Punch intervals (Punch, Tempo)"
+            "VO2max (punch): Punch, Tempo. Threshold: Tempo, Endurance."
           ],
           [
             "Cobbles specialist",
             "Power and handling on cobblestones.",
-            "Technique (Cobbles)"
+            "Cobbled Sectors: Cobbles, Durability, Positioning. Cobbled classic: Cobbles, Endurance."
           ],
           [
             "Baroudeur",
             "Attacking instinct, in the breakaway all day.",
-            "Race craft (Aggression)"
+            "VO2max (punch): Punch, Tempo. Attack Repeats: Aggression, Punch, Acceleration."
           ],
           [
             "Rouleur",
             "Grinds out flat terrain for the team.",
-            "Tempo (Flat)"
+            "Echelon Drills: Flat, Positioning, Durability. Short time trials: Time trial, Flat."
           ],
           [
             "GC contender",
             "The complete package: climbing, time trial and recovery over weeks.",
-            "Intervals and Threshold together"
+            "Mountain intervals: Climbing, Tempo. Long time trials: Time trial, Endurance."
           ]
         ]
       },
@@ -1378,11 +1395,11 @@
       },
       "trainingFocus": {
         "title": "Training focus",
-        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (VO2max, Threshold/TT, Sprint, Endurance, Technique, Aero or Race craft). The effort comes with the session type and is not a separate choice: intervals, threshold and sprint are hard, tempo is medium, the rest are easy. Trained abilities develop faster toward their ceiling through the daily training that runs every day, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the daily update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
+        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (for example Mountain intervals, Threshold, Long time trials, Sprint, Long ride, Technique, Aero or Race craft). The effort comes with the session type and is not a separate choice: long ride, technique, aero and race craft are easy, tempo is medium, and all the others are hard. Trained abilities develop faster toward their ceiling through the daily training that runs every day, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the daily update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
       },
       "trainingFocusXp": {
         "title": "Training focus",
-        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (VO2max, Threshold/TT, Sprint, Endurance, Technique, Aero or Race craft). Each session type has a standard effort: intervals, threshold and sprint are hard, tempo is medium, the rest are easy. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Trained abilities earn XP faster through the daily training that runs every day, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the daily update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
+        "text": "From the profile of one of your own riders you can set a season-long training focus: a direction (for example Mountain intervals, Threshold, Long time trials, Sprint, Long ride, Technique, Aero or Race craft). Each session type has a standard effort: long ride, technique, aero and race craft are easy, tempo is medium, and all the others are hard. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Trained abilities earn XP faster through the daily training that runs every day, while other abilities grow a little more slowly. Hard sessions build more fatigue but carry no risk of losing progress. You can set a training focus on as many of your riders as you like; changing an existing focus costs nothing. Training is free and does not cost money. Riders who race develop from the race instead of their planned session, including single-day races. Selected riders who do not start follow their programme, subject to injuries. Fatigue, form and training injury risk are assessed from the day's combined race and training activity at the daily update. Gaps between stages do not add extra recovery. Hard training remains more tiring than normal training."
       },
       "scoutingEstimate": {
         "title": "Scouting potential",
@@ -1420,7 +1437,7 @@
         "steps": [
           "Go to Daily Training in the navigation.",
           "Find a rider and choose what kind of day it is: Rest, Active recovery, a Skill day or Training.",
-          "On a training day, pick the session: Long ride (easy), Tempo (medium), or Mixed intervals, Climbing intervals, Punch intervals, Threshold, Sprint, Cobbled Sectors, Echelon Drills or Attack Repeats (hard). On a skill day: Technique, Aero or Race craft.",
+          "On a training day, pick the session: Long ride (easy), Tempo (medium), or Mixed intervals, Mountain intervals, VO2max (punch), Threshold, Sprint, Cobbled Sectors, Echelon Drills, Attack Repeats, Long climbs, Lead-out, Short time trials, Long time trials or Cobbled classic (hard). On a skill day: Technique, Aero or Race craft.",
           "Save. The day runs every day until you change it.",
           "There is no cap on how many riders can have a program: you can set one for your entire squad.",
           "In Program, set Plan type to Rotation and put the passes in the order you want them to run. A race, an injury or rest from the fatigue limit pauses the sequence. If the same pass runs on Light, the rotation moves on.",
@@ -1439,11 +1456,11 @@
       },
       "focusAbilities": {
         "title": "What each session trains",
-        "text": "Each session develops a specific set of abilities faster toward their ceiling, while a rider's other abilities keep improving a little more slowly. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Climbing intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. Punch intervals are the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Time trial and Tempo. Sprint trains Sprint and Acceleration. Cobbled Sectors trains Cobbles, Durability and Positioning, with Cobbles gaining most. Echelon Drills trains Flat, Positioning and Durability, with Flat gaining most. Attack Repeats trains Aggression, Punch and Acceleration, with Aggression gaining most. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. The effort comes with the session and is not a separate choice: a long ride is easy, tempo is medium, and intervals, threshold, sprint, Cobbled Sectors, Echelon Drills and Attack Repeats are all hard; technique, aero and race craft are all easy. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
+        "text": "Each session develops a specific set of abilities faster toward their ceiling, while a rider's other abilities keep improving a little more slowly. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Mountain intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. VO2max (punch) is the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Tempo and Endurance, with Tempo gaining most. Sprint trains Sprint and Acceleration, with Sprint gaining most. The next eight put equal weight on each of their abilities. Cobbled Sectors trains Cobbles, Durability and Positioning. Echelon Drills trains Flat, Positioning and Durability. Attack Repeats trains Aggression, Punch and Acceleration. Long climbs trains Climbing, Tempo and Endurance. Lead-out trains Acceleration, Flat and Positioning. Short time trials trains Time trial and Flat. Long time trials trains Time trial and Endurance. Cobbled classic trains Cobbles and Endurance. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. The effort comes with the session and is not a separate choice: a long ride is easy, tempo is medium, technique, aero and race craft are easy, and all the others are hard. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
       },
       "focusAbilitiesXp": {
         "title": "What each session trains",
-        "text": "Each session gives the most XP to a specific set of abilities, and a little to the rest of the rider's abilities. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Climbing intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. Punch intervals are the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Time trial and Tempo. Sprint trains Sprint and Acceleration. Cobbled Sectors trains Cobbles, Durability and Positioning, with Cobbles gaining most. Echelon Drills trains Flat, Positioning and Durability, with Flat gaining most. Attack Repeats trains Aggression, Punch and Acceleration, with Aggression gaining most. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. Each session has a standard effort: a long ride is easy, tempo is medium, and intervals, threshold, sprint, Cobbled Sectors, Echelon Drills and Attack Repeats are all hard; technique, aero and race craft are all easy. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
+        "text": "Each session gives the most XP to a specific set of abilities, and a little to the rest of the rider's abilities. Long ride trains Endurance, Recovery and Durability. Tempo trains Tempo, Flat and Durability. Mixed intervals train Climbing, Punch and Tempo at an even share. Mountain intervals train Climbing and Tempo, and Climbing gains more than it does in the mixed session, but Punch is not trained at all. VO2max (punch) is the mirror image: Punch and Tempo, with Punch gaining more and Climbing left out. The three cover the same amount of work, so picking one over another moves your gains, it does not add any. Threshold trains Tempo and Endurance, with Tempo gaining most. Sprint trains Sprint and Acceleration, with Sprint gaining most. The next eight put equal weight on each of their abilities. Cobbled Sectors trains Cobbles, Durability and Positioning. Echelon Drills trains Flat, Positioning and Durability. Attack Repeats trains Aggression, Punch and Acceleration. Long climbs trains Climbing, Tempo and Endurance. Lead-out trains Acceleration, Flat and Positioning. Short time trials trains Time trial and Flat. Long time trials trains Time trial and Endurance. Cobbled classic trains Cobbles and Endurance. Technique trains Descending and Cobbles. Aero trains Time trial and Flat. Race craft trains Positioning, Tactics and Aggression. Each session has a standard effort: a long ride is easy, tempo is medium, technique, aero and race craft are easy, and all the others are hard. You can choose Easy, Medium or Hard for any session yourself: Hard trains more but tires more, and only Hard carries an injury risk. Hard sessions build more fatigue than easy ones, but carry no risk of losing progress."
       },
       "typeGating": {
         "title": "Why does a focus grow faster for some riders?",
@@ -1535,7 +1552,7 @@
       },
       "smartDefault": {
         "title": "What trains a rider with no focus set?",
-        "text": "A rider with no focus chosen is not left untrained: the assistant trains them toward a focus that suits their type, for example a Sprinter defaults to Sprint and a Climber to VO2max. You'll see a small 'Assistant: ... (auto)' note under the focus dropdown when this applies. Setting your own focus always overrides it. To apply a type-matched focus to several riders at once, select them and choose 'Smart focus (by rider type)' in the bulk-apply bar; riders who already have a focus set are skipped so your existing choices are never overwritten."
+        "text": "A rider with no focus chosen is not left untrained: the assistant trains them toward a focus that suits their type, for example a Sprinter defaults to Sprint and a Climber to Mixed intervals. You'll see a small 'Assistant: ... (auto)' note under the focus dropdown when this applies. Setting your own focus always overrides it. To apply a type-matched focus to several riders at once, select them and choose 'Smart focus (by rider type)' in the bulk-apply bar; riders who already have a focus set are skipped so your existing choices are never overwritten."
       },
       "assistantSuggestions": {
         "title": "Get suggestions from the assistant",
@@ -1691,6 +1708,10 @@
       "contractOnTrade": {
         "title": "Contracts follow the rider",
         "text": "When a rider is traded, their contract transfers unchanged to the new team. The buyer inherits the existing salary and the remaining contract length. The contract is never reset or renegotiated on trade."
+      },
+      "contractOnTradeCrossSeason": {
+        "title": "Contracts follow the rider",
+        "text": "When a rider is traded, their contract transfers unchanged to the new team. The buyer inherits the existing salary and the remaining contract length. The contract is never reset or renegotiated on trade. There is one exception. If his contract runs out at the season change while he is on auction, it cannot be extended, and the winner gives him a new contract. If nobody buys him, he becomes a free agent."
       },
       "extendContract": {
         "title": "Extending a contract",
@@ -1898,7 +1919,7 @@
       },
       "planningPage": {
         "title": "The planning page",
-        "text": "The planning page has one switch at the top: Week, Season and Month. Week shows the week board, where a stage race is one bar across the days it runs, the race list and the race you picked. You can switch the week board and the race list off, and the page remembers it. On a day with more than one race, Assign riders opens that day's races side by side. Each race has four tabs: Squad, Tactics, Peak form and Start lists. Start lists show only the teams riding that race. In a stage race, Match can show the whole race or one stage, and the route profile follows the stage you pick, with the finale under it: the length and gradient of the climb and the distance to the finish. Every column has a ? that says what it means. Season is the selection matrix for the whole season, Month is the calendar, and Team strategy sits next to the switch."
+        "text": "The planning page has one switch at the top: Week, Season and Month. Week shows the week board, where a stage race is one bar across the days it runs, the race list and the race you picked. You can switch the week board and the race list off, and the page remembers it. On a phone the switch has five choices: Race, List, Week, Season and Month. Race shows your next race, and the arrows move between races. The page opens on the choice you used last. On a day with more than one race, Assign riders opens that day's races side by side. Each race has four tabs: Squad, Tactics, Peak form and Start lists. Start lists show only the teams riding that race. In a stage race, Match can show the whole race or one stage, and the route profile follows the stage you pick, with the finale under it: the length and gradient of the climb and the distance to the finish. On the Squad tab on a computer the riders sit right under the profile, and the climb numbers are under Tactics. Every column has a ? that says what it means. Season is the selection matrix for the whole season, Month is the calendar, and Team strategy sits next to the switch."
       },
       "stagesPerDay": {
         "title": "Why a stage race can finish in fewer days than it has stages",
@@ -1958,7 +1979,7 @@
       },
       "assistantFill": {
         "title": "When the assistant fills a line-up",
-        "text": "The assistant never overwrites a line-up you set yourself, and it never touches a race day you cleared on purpose. What it does on its own depends on the setting I run: it can leave every line-up to you, it can fill a race you left completely empty shortly before it starts, or you can switch it on for your team and let it pick. Whatever the setting, a team that is empty or below six riders when the race starts is still filled up to six so you take the start. If your squad was completely empty and the assistant filled it for you, you get a message in your inbox so you can check the picks and change them if you want."
+        "text": "The assistant never overwrites a line-up you set yourself, and it never touches a race day you cleared on purpose. What it does on its own depends on the setting I run: it can leave every line-up to you, it can fill a race you left completely empty shortly before it starts, or you can switch it on for your team and let it pick. Whatever the setting, your assistant helps when the race starts: if your team is completely empty, it picks a full squad. If you picked fewer than six riders, it fills up to six. If you have too few free riders, your team may not start. If your squad was completely empty and the assistant filled it for you, you get a message in your inbox so you can check the picks and change them if you want."
       },
       "scouting": {
         "title": "Scouting other divisions",
@@ -2192,7 +2213,7 @@
     },
     "flatCobblesHardTrainingFaq": {
       "q": "Can I train Flat or Cobbles at Hard intensity?",
-      "a": "Yes, with Cobbled Sectors and Echelon Drills. Cobbled Sectors trains Cobbles hardest, with Durability and Positioning coming along for the price. Echelon Drills trains Flat hardest, with Positioning and Durability coming along the same way. The older Hard sessions still leave both out: Mixed intervals (Climbing, Punch, Tempo), Climbing intervals (Climbing, Tempo), Punch intervals (Punch, Tempo), Threshold (Time trial, Tempo) and Sprint (Sprint, Acceleration). Tempo (Normal), Aero and Technique (both Easy) still work too, just at a lower intensity."
+      "a": "Yes. For Cobbles there are Cobbled Sectors (Cobbles, Durability, Positioning) and Cobbled classic (Cobbles, Endurance). For Flat there are Echelon Drills (Flat, Positioning, Durability), Lead-out (Acceleration, Flat, Positioning) and Short time trials (Time trial, Flat). The other hard sessions train neither of the two. Tempo and Aero also train Flat, and Technique also trains Cobbles, but their standard effort is lower: Tempo is Medium, Aero and Technique are Easy."
     },
     "scoutNetworkOwnRidersEstimateFaq": {
       "q": "Does a better scouting network also improve how well I see my own riders?",
@@ -2226,6 +2247,10 @@
       "q": "What happens to my money at the season change?",
       "a": "Everything happens at the start of the new season, in one batch. Your sponsor contract renews first, then sponsor money is paid out, and right after that the season's payroll follows: loan interest, rider salaries, interest on any balance still negative after that, academy upkeep (if you have academy riders), club upkeep, facility upkeep and staff salaries, in that order. If your club upkeep is paid per race day as Travel & staff, it is not part of this batch (see 'What are the Travel & staff lines in my finances?'). Nothing is deducted when the old season ends; salaries and interest moved to season start in v3.78. If your sponsor income and balance can't cover the payroll, the system automatically takes an emergency loan for the shortfall (see 'What happens if I can't pay the salaries?'). If your sponsor deal also has a per-stage rate, that part is paid separately as you complete races during the season; it is not part of the season-change batch. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
     },
+    "seasonChangeMoneyFaqCrossSeason": {
+      "q": "What happens to my money at the season change?",
+      "a": "Everything happens at the start of the new season, in one batch. Your sponsor contract renews first, then sponsor money is paid out, and right after that the season's payroll follows: loan interest, rider salaries, interest on any balance still negative after that, academy upkeep (if you have academy riders), club upkeep, facility upkeep and staff salaries, in that order. If your club upkeep is paid per race day as Travel & staff, it is not part of this batch (see 'What are the Travel & staff lines in my finances?'). Nothing is deducted when the old season ends; salaries and interest moved to season start in v3.78. If sponsor money and your balance do not cover the salaries, your balance goes below zero, and you cannot buy riders until it is above zero again. If your sponsor deal also has a per-stage rate, that part is paid separately as you complete races during the season; it is not part of the season-change batch. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
+    },
     "upkeepPerRaceDayFaq": {
       "q": "What were the Travel & staff lines in my finances?",
       "a": "Travel & staff was the club upkeep paid per race day in season 4. From season 5 it is removed: your team pays no running costs per race day or at the season change. Old lines stay in your history."
@@ -2234,9 +2259,17 @@
       "q": "What happens if I can't pay the salaries?",
       "a": "Salaries are deducted at season start AFTER sponsor money is paid out. If your balance + sponsor minus loan interest doesn't cover the salaries, the system automatically takes an emergency loan for the shortfall. Interest on the emergency loan is added at the next season's start."
     },
+    "salaryShortfallCrossSeason": {
+      "q": "What happens if I can't pay the salaries?",
+      "a": "Salaries are deducted at season start, after sponsor money is paid out. If your money does not cover them, your balance goes below zero. You get no automatic loan. You pay 10% interest on what is missing, and you cannot buy riders until your balance is above zero again. Auctions you lead when the season changes still stand if you win them."
+    },
     "debtCeiling": {
       "q": "What is the debt ceiling, and when does it apply?",
       "a": "Each division has a maximum debt amount: Division 1: 1,200,000 CZ$, Division 2: 900,000 CZ$, Division 3: 600,000 CZ$, Division 4: 400,000 CZ$. New short-term and long-term loans are rejected if the loan plus its fee would push your total debt over the ceiling. The fee counts towards the cap, so the max you can borrow is a bit less than the room under the cap. The loan form on the Finances page shows your current max, plus what next season's interest would add to your debt if you repay nothing. If a loan would push your debt to 50% or more of the ceiling, you get a confirmation step showing the same numbers before it goes through, so you always see the season cost up front. Automatic emergency loans can exceed the ceiling, but you get a warning and must cut costs. Loan interest is added at season start on top of existing debt (moved from season end in v3.78)."
+    },
+    "debtCeilingCrossSeason": {
+      "q": "What is the debt ceiling, and when does it apply?",
+      "a": "Each division has a maximum debt amount: Division 1: 1,200,000 CZ$, Division 2: 900,000 CZ$, Division 3: 600,000 CZ$, Division 4: 400,000 CZ$. New short-term and long-term loans are rejected if the loan plus its fee would push your total debt over the ceiling. The fee counts towards the cap, so the max you can borrow is a bit less than the room under the cap. The loan form on the Finances page shows your current max, plus what next season's interest would add to your debt if you repay nothing. If a loan would push your debt to 50% or more of the ceiling, you get a confirmation step showing the same numbers before it goes through, so you always see the season cost up front. Loan interest is added at season start on top of existing debt (moved from season end in v3.78)."
     },
     "prizeMoneyFaq": {
       "q": "What is prize money, and when is it paid out?",
@@ -2277,6 +2310,10 @@
     "forecastCalculation": {
       "q": "How is the forecast for next season on the Finances page computed?",
       "a": "The forecast shows one line per income/cost source instead of a single net number, so you can see where the total comes from. (1) Sponsor: the guaranteed amount in your sponsor contract for that season. A deal you have chosen counts for every season it runs. If you have no contract for a season, I count with the safe deal you get when you don't choose. For later seasons I use today's price for that deal, so it is an estimate: the real offer can change with your division and results. If I can't look that deal up, sponsor and net result show a dash instead of a number. A parked team gets no sponsor. (2) Board: the board's confidence raises or lowers the guarantee, and a sponsor pullout lowers it. (3) I show prize money as my estimate for your team, plus/minus 20%. This is an estimate, not a measured range or a guarantee. (4) Salary: for a season 1 or 2 forecast it's the sum of your current riders' salaries as priced today, because contracts are frozen at signing; from season 3 onward it's the salary in each rider's contract, because contracts are not re-priced at the season change. A rider whose contract runs out before that season is shown at the salary he gets if you extend him: a fixed share of his current production value, never of his market value. A rider who retires at the season change is not counted. (5) Division upkeep: a running cost set by your division, not by your squad, charged at season start. If it shows as Travel & staff, you pay it per senior race day your team starts instead, and the line shows the rate times the expected number of race days. It is a separate line because you cannot change it by hiring or building. (6) Staff & facilities: only what you have chosen to pay for, namely facility upkeep for any tracks you've built and salaries for any staff you've hired. Loan interest (interest on your active loans' outstanding debt) shows as an extra line when you have an active loan, but it's not part of the net total above it: the interest is added to the loan itself rather than deducted from your balance, so it's shown for visibility, not counted in. Academy drift (the per-slot running cost of any academy riders) shows as its own extra line too, and unlike loan interest it IS part of the net. Not included, because none of it can be reliably predicted ahead of time: the season's variable per-stage sponsor income and sponsor bonus clauses (result/objective/signing bonus), since these depend on results you haven't earned yet; one-off events like promotion/relegation bonuses, the relegation parachute, or a debt-ceiling forced sale; and anything that depends on a decision you haven't made yet, such as buying or selling riders, new facility construction, hiring or firing staff, academy signings, scout missions, taking out a loan or an emergency loan, or repaying loan principal beyond the interest already shown separately above. A handful of rare, non-gameplay entries (balance corrections made by the game's administrators, squad-rule fines, automatic squad top-ups) are excluded too. None of this is silently folded into the numbers above: if a stream can't be forecast, it's left out rather than guessed at, and it will show up in your transaction history once it actually happens. The risk badge is green if net is at least +50,000 and debt is under 50% of the ceiling, yellow if net is between -50,000 and +50,000 or debt is between 50% and 80% of the ceiling, and red if net is below -50,000, debt is over 80% of the ceiling, or your deficit hits the debt ceiling within 2 seasons. If I can't read your balance, there is no badge and no debt warning. The forecast assumes your current squad, no transfers, and the wage system currently in effect: it is not a contract, and numbers can change if you sell riders, take loans, score more points, negotiate a new board plan, or change your facility/staff/academy investments. Division upkeep, Travel & staff, facility upkeep and academy upkeep only count while those costs are switched on. When they are switched off, those lines don't appear."
+    },
+    "forecastCalculationCrossSeason": {
+      "q": "How is the forecast for next season on the Finances page computed?",
+      "a": "The forecast shows one line per income/cost source instead of a single net number, so you can see where the total comes from. (1) Sponsor: the guaranteed amount in your sponsor contract for that season. A deal you have chosen counts for every season it runs. If you have no contract for a season, I count with the safe deal you get when you don't choose. For later seasons I use today's price for that deal, so it is an estimate: the real offer can change with your division and results. If I can't look that deal up, sponsor and net result show a dash instead of a number. A parked team gets no sponsor. (2) Board: the board's confidence raises or lowers the guarantee, and a sponsor pullout lowers it. (3) I show prize money as my estimate for your team, plus/minus 20%. This is an estimate, not a measured range or a guarantee. (4) Salary: for a season 1 or 2 forecast it's the sum of your current riders' salaries as priced today, because contracts are frozen at signing; from season 3 onward it's the salary in each rider's contract, because contracts are not re-priced at the season change. A rider whose contract runs out before that season is shown at the salary he gets if you extend him: a fixed share of his current production value, never of his market value. A rider who retires at the season change is not counted. (5) Division upkeep: a running cost set by your division, not by your squad, charged at season start. If it shows as Travel & staff, you pay it per senior race day your team starts instead, and the line shows the rate times the expected number of race days. It is a separate line because you cannot change it by hiring or building. (6) Staff & facilities: only what you have chosen to pay for, namely facility upkeep for any tracks you've built and salaries for any staff you've hired. Loan interest (interest on your active loans' outstanding debt) shows as an extra line when you have an active loan, but it's not part of the net total above it: the interest is added to the loan itself rather than deducted from your balance, so it's shown for visibility, not counted in. Academy drift (the per-slot running cost of any academy riders) shows as its own extra line too, and unlike loan interest it IS part of the net. Not included, because none of it can be reliably predicted ahead of time: the season's variable per-stage sponsor income and sponsor bonus clauses (result/objective/signing bonus), since these depend on results you haven't earned yet; one-off events like promotion/relegation bonuses, the relegation parachute, or a debt-ceiling forced sale; and anything that depends on a decision you haven't made yet, such as buying or selling riders, new facility construction, hiring or firing staff, academy signings, scout missions, taking out a loan, or repaying loan principal beyond the interest already shown separately above. A handful of rare, non-gameplay entries (balance corrections made by the game's administrators, squad-rule fines, automatic squad top-ups) are excluded too. None of this is silently folded into the numbers above: if a stream can't be forecast, it's left out rather than guessed at, and it will show up in your transaction history once it actually happens. The risk badge is green if net is at least +50,000 and debt is under 50% of the ceiling, yellow if net is between -50,000 and +50,000 or debt is between 50% and 80% of the ceiling, and red if net is below -50,000, debt is over 80% of the ceiling, or your deficit hits the debt ceiling within 2 seasons. If I can't read your balance, there is no badge and no debt warning. The forecast assumes your current squad, no transfers, and the wage system currently in effect: it is not a contract, and numbers can change if you sell riders, take loans, score more points, negotiate a new board plan, or change your facility/staff/academy investments. Division upkeep, Travel & staff, facility upkeep and academy upkeep only count while those costs are switched on. When they are switched off, those lines don't appear."
     },
     "standingsUpdate": {
       "q": "When are the season standings updated?",
@@ -2374,6 +2411,10 @@
       "q": "What happens at the transition from season 0 to season 1?",
       "a": "Season 0 is the opening phase with no races, points or salaries. When season 1 starts you already hold your founding budget, so the system does not pay a season-1 sponsor on top (that would be double income at the start), and running costs (upkeep) are held back until the season is actually underway. From season 2 onwards the normal cycle runs at season start: 1) sponsor is paid out, 2) loan interest is deducted, 3) salaries are deducted, 4) upkeep is deducted (unless it is paid per race day as Travel & staff), 5) an emergency loan is taken if there's still a shortfall. Season end only handles division bonus, promotion/relegation and board plan evaluation. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
     },
+    "season0To1SpecialCrossSeason": {
+      "q": "What happens at the transition from season 0 to season 1?",
+      "a": "Season 0 is the opening phase with no races, points or salaries. When season 1 starts you already hold your founding budget, so the system does not pay a season-1 sponsor on top (that would be double income at the start), and running costs (upkeep) are held back until the season is actually underway. From season 2 onwards the normal cycle runs at season start: 1) sponsor is paid out, 2) loan interest is deducted, 3) salaries are deducted, 4) upkeep is deducted (unless it is paid per race day as Travel & staff), 5) if there is still a shortfall, your balance goes below zero. Season end only handles division bonus, promotion/relegation and board plan evaluation. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
+    },
     "season1RaceCalendarFaq": {
       "q": "Which races run in season 1?",
       "a": "Season 1's calendar is designed before the window closes and is published under Planning -> Team selection. WorldTour races (Tour de France, Giro, Vuelta, monuments) are not run in season 1 by decision in the opening phase, so managers can find their footing in ProSeries and lower classes first. The full list shows up in the Races tab as soon as admin has approved the calendar."
@@ -2413,6 +2454,10 @@
     "newPlayerEconomyFaq": {
       "q": "How much money do I start with, and when should I take a loan?",
       "a": "You start with a {startingBalance} CZ$ budget in Division 3 or 4. Prize money from races, sponsor payouts at season start and rider sales all add income; salaries and loan interest are deducted automatically at the start of each season, and so is upkeep unless it is paid per race day as Travel & staff. If your balance and sponsor income can't cover that season's salaries, the game takes an automatic emergency loan to cover the shortfall, so you're never blocked from paying wages. You can also take a loan yourself from the Finances page if you want to bid big on a rider before your income catches up. Each division has a debt ceiling (Division 4: 400,000 CZ$) that caps how much you can borrow at once. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
+    },
+    "newPlayerEconomyFaqCrossSeason": {
+      "q": "How much money do I start with, and when should I take a loan?",
+      "a": "You start with a {startingBalance} CZ$ budget in Division 3 or 4. Prize money from races, sponsor payouts at season start and rider sales all add income; salaries and loan interest are deducted automatically at the start of each season, and so is upkeep unless it is paid per race day as Travel & staff. If sponsor money and your balance do not cover the salaries, your balance goes below zero, and you cannot buy riders until it is above zero again. You can also take a loan yourself from the Finances page if you want to bid big on a rider before your income catches up. Each division has a debt ceiling (Division 4: 400,000 CZ$) that caps how much you can borrow at once. From season 5 upkeep, Travel & staff, facility upkeep and academy upkeep are removed, so those lines no longer appear."
     },
     "academyIntakeScoutingFaq": {
       "q": "How often do I get new Academy prospects, and does scouting reset?",
@@ -2469,6 +2514,10 @@
     "contractExpiryRetirementFaq": {
       "q": "What happens to expiring contracts and older riders at the season change?",
       "a": "When a season ends, riders whose contract has run out are released as free agents, and riders aged 36 or older may decide to retire. Retirement cannot be prevented, but an expiring contract can: extend it from the rider's profile, or several at once from the Contracts tab on My Team, before the change. If your squad is affected you get a warning notification before the season changes. Selling, releasing or auctioning riders is never blocked by squad size: the game may warn you first, but the choice is yours. Six senior riders are needed to start a race. Your squad page shows a 'contract expiring' or 'retirement risk' badge next to every rider who counts toward that risk."
+    },
+    "contractExpiryRetirementFaqCrossSeason": {
+      "q": "What happens to expiring contracts and older riders at the season change?",
+      "a": "When a season ends, riders whose contract has run out are released as free agents, and riders aged 36 or older may decide to retire. A rider on auction stays until his auction has ended. Retirement cannot be prevented, but an expiring contract can: extend it from the rider's profile, or several at once from the Contracts tab on My Team, before the change. If your squad is affected you get a warning notification before the season changes. Selling, releasing or auctioning riders is never blocked by squad size: the game may warn you first, but the choice is yours. Six senior riders are needed to start a race. Your squad page shows a 'contract expiring' or 'retirement risk' badge next to every rider who counts toward that risk."
     },
     "seniorStartReminderFaq": {
       "q": "Why does my dashboard say I need more senior riders to start?",

@@ -17,6 +17,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 import { sanitizeForPglite } from "./testdb/sanitizeForPglite.js";
 import { runRaceEntryGenerator } from "./raceEntryGenerator.js";
+import { loadEntrantsForRace } from "./raceRunner.js";
 
 const BASE_DDL = `
 CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
@@ -42,6 +43,7 @@ CREATE TABLE race_entries (
   race_id UUID NOT NULL REFERENCES races(id) ON DELETE CASCADE, rider_id UUID NOT NULL, team_id UUID,
   binding_span int4range, race_role TEXT NOT NULL DEFAULT 'helper',
   is_auto_filled BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  start_rescue_role TEXT, -- læses ved løbsstart
   PRIMARY KEY (race_id, rider_id)
 );
 -- database/2026-06-12-race-entries-roles.sql, ordret (resten af filen rører tabeller uden for testen).
@@ -67,9 +69,10 @@ const MIGRATIONS = [
   "2026-09-30-5860-spent-race-days.sql",
   "2026-10-28-7153-manager-selection-rejoin.sql",
   "2026-11-01-7445-race-entries-inflight-guard.sql",
+  "2026-12-17-9504-clear-mark-in-selection-rpc.sql",
   "2026-12-18-9504-clear-mark-in-unit-batch.sql",
 ];
-const REAL_TABLES = new Set(["races", "race_stage_schedule", "race_entries", "race_day_participation"]);
+const REAL_TABLES = new Set(["races", "race_stage_schedule", "race_entries", "race_day_participation", "race_entry_clears"]);
 
 const u = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const SEASON = u(1);
@@ -125,7 +128,7 @@ function fixtures() {
 async function seed() {
   await db.exec(`
     SET session_replication_role = replica;
-    TRUNCATE race_day_participation, race_entry_days, race_entries, race_simulation_runs, race_results,
+    TRUNCATE race_entry_clears, race_day_participation, race_entry_days, race_entries, race_simulation_runs, race_results,
       race_stage_schedule, races CASCADE;
     SET session_replication_role = DEFAULT;`);
   for (const [id, name] of [[TOUR, "Tour"], [ONEDAY, "Endagsløb"]]) {
@@ -413,4 +416,51 @@ test("#9411: løbet fryser efter læsningen: batchen afvises, enheden planlægge
   assert.equal(res3.failed_units, 0);
   assert.equal(third.rejected.length, 0);
   assert.equal(third.writes.filter((w) => w.op !== "batch" || w.rows.inserted || w.rows.removed || w.rows.role_updated).length, 0, "tredje sweep skriver ingenting");
+});
+
+// #9504/#8419: hele forløbet for en trup, spilleren har ryddet og gemt på den nye planlægningsside:
+// gem (den rigtige RPC) → assistentens kørsler → løbsstart. Kontrollen uden mærket viser, at
+// assistenten ellers ville have fyldt præcis det samme løb.
+const saveEmpty = (cleared) => db.query(
+  "SELECT replace_manager_race_selections($1::uuid, $2::jsonb, '[]'::jsonb, $3::timestamptz)",
+  [MANAGER_TEAM, JSON.stringify([{ race_id: ONEDAY, rider_ids: [], roles: [], ...(cleared ? { cleared: true } : {}) }]), "2027-01-10T09:00:00Z"],
+);
+const START = { race: { id: ONEDAY, race_type: "single", race_class: "Class2", league_division_id: 5, season_id: SEASON }, stages: [flatProfile(ONEDAY, 1)] };
+const starters = async (client) => (await loadEntrantsForRace({ supabase: client, ...START, persist: true, today: "2027-01-10", loadSettledRiderIds: async () => new Set() }))
+  .filter((e) => e.team_id === MANAGER_TEAM).map((e) => e.rider_id).sort();
+const MANAGER_FREE_SIX = [6, 7, 8, 9, 10, 11].map(MGR);
+
+test("#9504: en ryddet trup er stadig tom efter to af assistentens kørsler og ved løbsstart; de andre løb er urørt", async () => {
+  await saveEmpty(true);
+  const tourBefore = (await managerRows()).filter((r) => r.race_id === TOUR);
+  assert.equal(tourBefore.length, 6);
+  for (const round of [1, 2]) {
+    const client = makeClient();
+    const res = await sweep(client);
+    assert.equal(res.failed_units, 0, `kørsel ${round}: ingen fejl (${(res.errors || []).join("; ")})`);
+    assert.deepEqual(await field(ONEDAY, MANAGER_TEAM), [], `kørsel ${round}: den ryddede trup er tom`);
+  }
+  assert.deepEqual(await starters(makeClient()), [], "ved løbsstart fylder assistenten den heller ikke");
+  assert.deepEqual(await field(ONEDAY, MANAGER_TEAM), []);
+  assert.deepEqual((await managerRows()).filter((r) => r.race_id === TOUR), tourBefore, "holdets andet løb er urørt");
+});
+
+test("#9504 kontrol: er truppen tom uden mærket, fylder assistentens kørsel den", async () => {
+  await saveEmpty(false);
+  await sweep(makeClient());
+  assert.deepEqual(await field(ONEDAY, MANAGER_TEAM), MANAGER_FREE_SIX);
+});
+
+test("#9504 kontrol: er truppen tom uden mærket ved løbsstart, fylder assistenten den", async () => {
+  await saveEmpty(false);
+  assert.deepEqual(await starters(makeClient()), MANAGER_FREE_SIX);
+});
+
+test("#9504: ryddes truppen, mens assistentens kørsel er i gang, er den stadig tom bagefter", async () => {
+  await saveEmpty(false);
+  const client = makeClient();
+  client.beforeBatch = () => saveEmpty(true); // alt er læst; rydningen når ind før første skrivning
+  const res = await sweep(client);
+  assert.equal(res.failed_units, 0, (res.errors || []).join("; "));
+  assert.deepEqual(await field(ONEDAY, MANAGER_TEAM), []);
 });

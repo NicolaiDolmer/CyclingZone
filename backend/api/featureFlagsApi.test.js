@@ -197,6 +197,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
+    race_centre_v2_9723: false, // #9723
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
     titles_tabcounts_9447: false, // #9447
@@ -205,6 +206,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
     training_race_slot_guard_9248: false, // #9248 binaert: "beta" = slukket
+    auctions_cross_season_8875: false, // #8875 binaert: "beta" = slukket
   });
   assert.equal(f.betaLookups(), 0, "en anonym forespoergsel maa ikke slaa en bruger op");
 });
@@ -300,6 +302,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
+    race_centre_v2_9723: false, // #9723
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
     titles_tabcounts_9447: false, // #9447
@@ -308,6 +311,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
     training_race_slot_guard_9248: false, // #9248 binaert: "beta" = slukket
+    auctions_cross_season_8875: false, // #8875 binaert: "beta" = slukket
   });
 });
 
@@ -411,6 +415,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
+    race_centre_v2_9723: false, // #9723
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
     titles_tabcounts_9447: false, // #9447
@@ -419,6 +424,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
     training_race_slot_guard_9248: false, // #9248 binaert: "beta" = slukket
+    auctions_cross_season_8875: false, // #8875 binaert: "beta" = slukket
   });
   assert.deepEqual(await readPlayerFeatureFlags(supabase, { isBetaTester: true }), {
     auto_accept_enabled: false,
@@ -483,6 +489,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
+    race_centre_v2_9723: false, // #9723
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
     titles_tabcounts_9447: false, // #9447
@@ -491,6 +498,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
     training_race_slot_guard_9248: false, // #9248 binaert: "beta" = slukket
+    auctions_cross_season_8875: false, // #8875 binaert: "beta" = slukket
   });
 });
 

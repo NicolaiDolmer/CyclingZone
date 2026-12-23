@@ -36,7 +36,7 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
   let entries = new Map<string, Promise<T | null>>();
   const startedAt = new Map<string, number>();
   // #9504: det seneste svar, der er kommet, for det login, der laeste sidst. peek() giver det uden at vente.
-  let settled: { authorization: string; value: T; generation: number } | null = null;
+  let settled: { authorization: string; value: T; generation: number; startedAt: number } | null = null;
   let entriesGeneration = -1;
   let previousAuthorization = "";
   const readNow = (headers: Headers): Promise<T | null> => {
@@ -53,14 +53,17 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
     const existing = cache.get(authorization);
     const age = now() - (startedAt.get(authorization) ?? -Infinity);
     if (existing && age < SESSION_READ_TTL_MS) return existing;
-    startedAt.set(authorization, now());
+    const started = now();
+    startedAt.set(authorization, started);
 
     // catch-ok: a failed network read is unknown and is removed from the cache.
     const request = read(headers).catch(() => null).then((result) => {
       if (result === null && cache.get(authorization) === request) cache.delete(authorization);
       // A role or account switch can leave a request for the old viewer in flight.
       const current = cache === entries && entriesGeneration === generation ? result : null;
-      if (current !== null) settled = { authorization, value: current, generation };
+      // Kun et svar til den spiller, der laeste sidst: et svar uden login eller fra et tidligere login maa hverken
+      // styre hans side eller goere hans eget svar ukendt. Layout laeser ogsaa uden login, og det svar kommer tit sidst.
+      if (current !== null && authorization && authorization === previousAuthorization) settled = { authorization, value: current, generation, startedAt: started };
       return current;
     });
     cache.set(authorization, request);
@@ -71,10 +74,10 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
    * null = ukendt (kalderen opfoerer sig som foer svaret kom).
    */
   const peek = (): T | null => {
-    // Kun et logget ind svar: et anonymt svar fra foer login maa aldrig styre en spillers side.
-    if (!settled || !settled.authorization || settled.generation !== generation || settled.authorization !== previousAuthorization) return null;
-    const age = now() - (startedAt.get(settled.authorization) ?? -Infinity);
-    return age < SESSION_READ_TTL_MS ? settled.value : null;
+    if (!settled || settled.generation !== generation || settled.authorization !== previousAuthorization) return null;
+    // Alderen er svarets egen. Regnet fra den sidst startede laesning saa et gammelt svar nyt ud, naar en senere
+    // laesning fejlede, og saa sendte de to planlaegningssider spilleren frem og tilbage uden stop.
+    return now() - settled.startedAt < SESSION_READ_TTL_MS ? settled.value : null;
   };
   return Object.assign(readNow, { peek });
 }

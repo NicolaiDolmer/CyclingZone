@@ -71,6 +71,15 @@ export const queryKeys = Object.freeze({
     /** Holdets udtagelse og taktik til løbet: holdbunden. */
     teamEntry: team("race:team-entry"),
   }),
+  raceCentre: Object.freeze({
+    schedule: open("race-centre:schedule"),
+    races: open("race-centre:races"),
+    divisions: open("race-centre:divisions"),
+    profile: open("race-centre:profile"),
+    ownRows: team("race-centre:own-rows"),
+    trainOnly: team("race-centre:train-only"),
+    next: team("race-centre:next"),
+  }),
   squad: Object.freeze({
     riders: team("squad:riders"),
     summary: team("squad:summary"),

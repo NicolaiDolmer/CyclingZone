@@ -56,9 +56,17 @@
           "title": "Schuldenplafond",
           "text": "Elke divisie heeft een maximale schuld: Divisie 1 {debtD1} CZ$, Divisie 2 {debtD2} CZ$, Divisie 3 {debtD3} CZ$, Divisie 4 {debtD4} CZ$. Nieuwe leningen worden afgewezen als de lening plus de kosten je boven het plafond zouden brengen. Automatische noodleningen kunnen het overschrijden, maar dan krijg je een waarschuwing en moet je kosten verlagen."
         },
+        "debtCeilingCrossSeason": {
+          "title": "Schuldenplafond",
+          "text": "Elke divisie heeft een maximale schuld: Divisie 1 {debtD1} CZ$, Divisie 2 {debtD2} CZ$, Divisie 3 {debtD3} CZ$, Divisie 4 {debtD4} CZ$. Nieuwe leningen worden afgewezen als de lening plus de kosten je boven het plafond zouden brengen."
+        },
         "emergencyLoan": {
           "title": "Noodleningen",
           "text": "Noodleningen hebben kosten en rente die in de leningconfiguratie zijn ingesteld (nu ongeveer 15% elk). Deze tarieven kan een beheerder instellen en ze kunnen veranderen. Het leningformulier op de pagina Financiën toont altijd de huidige getallen."
+        },
+        "emergencyLoanCrossSeason": {
+          "title": "Als je de salarissen niet kunt dekken",
+          "text": "Als je geld de salarissen bij de seizoenswissel niet dekt, zakt je saldo onder nul. Je krijgt geen automatische lening, en je kunt geen renners kopen tot je saldo weer boven nul staat. Een noodlening uit een eerder seizoen loopt door tot je haar hebt terugbetaald."
         },
         "divisionBonus": {
           "title": "Divisiebonus (einde seizoen)",
