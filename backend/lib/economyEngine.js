@@ -1243,6 +1243,10 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // allerede bogført når vi når hertil, og payroll-loopet i
     // defaultRunSeasonPayroll har ingen per-hold-grænse — en throw ville koste
     // de resterende hold deres sæsonskifte for at redde én besked.
+    // #9566 · Frysning og sidste varsel har en fast nøgle pr. hold og sæson: en genkørsel sender
+    // dem ikke igen, heller ikke når gælden og dermed teksten er ændret siden første forsøg.
+    // Salgs-beskeden har ingen: sælger en genkørsel flere ryttere, skal manageren vide det.
+    const debtNoticeDeps = { supabase: supabaseClient, cutoverBoardId: seasonId ? "debt-cap" : null };
     if (forcedSaleRiderNames.length > 0) {
       const riders = forcedSaleRiderNames.join(", ");
       await notifyManagerSafe(team.id, "board_critical",
@@ -1268,7 +1272,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       await notifyManagerSafe(team.id, "board_critical",
         "Transfers frozen: debt over the cap",
         `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$. The board freezes transfers until you are back under the cap. Repay debt or sell riders before the next season, or the board will force a sale.`,
-        { supabase: supabaseClient },
+        debtNoticeDeps,
         {
           titleCode: "notif.debtCeilingFreeze.title",
           titleParams: {},
@@ -1281,7 +1285,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       await notifyManagerSafe(team.id, "board_critical",
         "One season before a forced sale",
         `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$, and transfers are already frozen. If you are still over the cap at the next season change, the board will sell your most valuable riders to close the gap. Repay loans, sell riders yourself, or cut wages before then.`,
-        { supabase: supabaseClient },
+        debtNoticeDeps,
         {
           titleCode: "notif.debtCeilingFinalWarning.title",
           titleParams: {},
@@ -1293,7 +1297,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     }
 
     // #9566 · Gemmes EFTER beskeden: stopper kørslen imellem dem, er holdet ikke talt endnu,
-    // så genkørslen fryser det og sender samme besked, som notifyUser kun lader komme én gang.
+    // så genkørslen fryser det. Beskedens faste nøgle sørger for, at den kun kommer én gang.
     // #9561 · Tæller og markør i samme UPDATE, så de aldrig kan skilles ad ved et nedbrud.
     // Over loftet: markøren er sæsonen. Under loftet nulstilles begge, så et nyt brud
     // i samme sæson tælles igen og frysning og tæller altid passer sammen.

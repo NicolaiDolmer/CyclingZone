@@ -37,7 +37,8 @@ async function debtFixture(t, loans, { migrated = true } = {}) {
     );
     CREATE TABLE notifications (
       id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id uuid, type text, title text, message text,
-      related_id uuid, metadata jsonb, created_at timestamptz DEFAULT now(), read boolean DEFAULT false
+      related_id uuid, metadata jsonb, created_at timestamptz DEFAULT now(), read boolean DEFAULT false,
+      season_cutover_key text, UNIQUE (user_id, season_cutover_key)
     );
     INSERT INTO seasons VALUES ('${PREVIOUS}', 6, 'completed'), ('${SEASON}', 7, 'upcoming');
     INSERT INTO teams (id, user_id, name, division) VALUES ('${TEAM}', gen_random_uuid(), 'Fixture', 2);
@@ -128,6 +129,7 @@ test("#9566 migrationen kan køres flere gange", async (t) => {
 test("#9566 stop mellem besked og frysning: genkørslen fryser holdet, og beskeden er der én gang", async (t) => {
   const whole = await debtFixture(t, [[950_000, 0.1]]);
   await whole.run();
+  assert.equal((await whole.outcome()).transfer_frozen, true);
   const stopped = await debtFixture(t, [[950_000, 0.1]]);
   await assert.rejects(stopped.run({ stopAtFreeze: true }), /stoppet/);
   assert.equal((await stopped.outcome()).transfer_frozen, false);
@@ -135,3 +137,15 @@ test("#9566 stop mellem besked og frysning: genkørslen fryser holdet, og besked
   await stopped.run();
   assert.deepEqual(await stopped.outcome(), await whole.outcome());
 });
+
+for (const [what, frozen] of [["frysning", false], ["sidste varsel til et frosset hold", true]]) {
+  test(`#9566 stop efter besked om ${what}, og spilleren betaler af imens: stadig kun én besked`, async (t) => {
+    const { db, run, outcome } = await debtFixture(t, [[950_000, 0.1]]);
+    await db.query("UPDATE teams SET transfer_frozen = $1", [frozen]);
+    await assert.rejects(run({ stopAtFreeze: true }), /stoppet/);
+    await db.exec("UPDATE loans SET amount_remaining = amount_remaining - 10000");
+    await run();
+    await run();
+    assert.deepEqual(await outcome(), { transfer_frozen: true, debt_breach_streak: 1, debt_breach_season_id: SEASON, debt: 1_035_000, notices: 1 });
+  });
+}
