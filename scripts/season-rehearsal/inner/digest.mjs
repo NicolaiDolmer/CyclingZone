@@ -1,6 +1,7 @@
 // Is this run's outcome the same as an earlier one's? Every row the player can feel is turned into
 // a fingerprint without times and technical ids, and the two sets are compared row for row.
-// Teams and riders made by the cutover get random ids, so their rows are counted, not compared.
+// Teams and riders made by the cutover get random ids, so between two cutovers their rows are
+// counted, not compared. The races start from one and the same opened season: there every row is compared.
 //   --part=save --name=whole      keeps this run's fingerprints for the rest of the job
 //   --part=compare --name=whole   reports how many rows differ, per area
 //   --area=season | training | races
@@ -38,17 +39,24 @@ const AREAS = {
     M31: [['race_stage_timelines', RACED]],
     M32: [['race_incidents', RACED], ['rider_condition']],
     M33: [['race_entries', RACED], ['season_standings']],
+    M34: [['races', "t.season_id = '00000000-0000-0000-0000-000000000007'"], ['race_simulation_runs', RACED]],
+    M35: ['race_stage_moments', 'race_stage_passages', 'race_day_participation', 'training_race_loads', 'rider_career_events', 'rider_reputation_events'].map((table) => [table, RACED]),
   },
 };
 
-async function fingerprints(db, [table, where = 'true']) {
+/** SQL: which rows of a table can be compared with the other run's, given the area and the table's links. */
+export function comparable(area, table, links) {
+  if (area === 'races') return 'true';
+  return links.map((name) => `(t.${name} IS NULL OR t.${name} IN (SELECT id FROM rehearsal.${(name === 'id' ? table : name).includes('team') ? 'teams' : 'riders'}_before))`).join(' AND ') || 'true';
+}
+
+async function fingerprints(db, area, [table, where = 'true']) {
   const columns = await db.query(`SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1
     AND (udt_name IN ('timestamptz', 'timestamp') OR column_name = ANY($2) OR (column_name = 'id' AND column_default ~ 'uuid' AND table_name NOT IN ('teams', 'riders')))`,
   [table, TECHNICAL]);
   const links = await db.query(`SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND udt_name = 'uuid'
     AND (column_name ~ '(^|_)(team|rider)_id$' OR (column_name = 'id' AND table_name IN ('teams', 'riders'))) ORDER BY 1`, [table]);
-  const known = links.map(({ name }) => `(t.${name} IS NULL OR t.${name} IN (SELECT id FROM rehearsal.${(name === 'id' ? table : name).includes('team') ? 'teams' : 'riders'}_before))`).join(' AND ') || 'true';
-  const rows = await db.query(`SELECT CASE WHEN ${known} THEN md5((to_jsonb(t) - $1::text[])::text) ELSE 'new' END AS print, count(*)::int AS n FROM public.${table} t WHERE ${where} GROUP BY 1`,
+  const rows = await db.query(`SELECT CASE WHEN ${comparable(area, table, links.map(({ name }) => name))} THEN md5((to_jsonb(t) - $1::text[])::text) ELSE 'new' END AS print, count(*)::int AS n FROM public.${table} t WHERE ${where} GROUP BY 1`,
     [columns.map(({ name }) => name)]);
   if (!rows.length) console.error('empty', table);
   return Object.fromEntries(rows.map(({ print, n }) => [`${table}:${print}`, n]));
@@ -70,8 +78,9 @@ if (process.argv[1]?.endsWith('digest.mjs')) {
     const db = await openDatabase();
     const file = `/out/digest-${argument('name')}.json`;
     const prints = {};
-    for (const [check, tables] of Object.entries(AREAS[argument('area')])) {
-      prints[check] = Object.assign({}, ...await Promise.all(tables.map((table) => fingerprints(db, table))));
+    const area = argument('area');
+    for (const [check, tables] of Object.entries(AREAS[area])) {
+      prints[check] = Object.assign({}, ...await Promise.all(tables.map((table) => fingerprints(db, area, table))));
     }
     if (argument('part') === 'save') { writeFileSync(file, JSON.stringify(prints)); return; }
     const saved = JSON.parse(readFileSync(file, 'utf8'));
