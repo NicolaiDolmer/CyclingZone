@@ -1460,9 +1460,9 @@ jobs:
       # koere i CI, ellers er den usynlig ligesom monday-numbers var (#5092).
       - name: Test Railway deploy-status classifier (#5489)
         run: node --test scripts/railway-deploy-status.test.mjs
-      # #8331: Stop-hooken tier om hold og ikke-pushet, mens andre allerede har det i gang.
+      # #8331: hook-beskeder gaar kun til Claude, og Stop-hooken tier om det, andre allerede har i gang.
       - name: Test Stop-hook noise (#8331)
-        run: node --test scripts/stop-hook-noise.test.mjs
+        run: node --test scripts/stop-hook-noise.test.mjs scripts/check-now-md.test.mjs
       # #7837: worktrees maa kun fjernes via de sikre scripts (links ud + arkiv af alt
       # ikke-versioneret). Testen fanger ogsaa nye scripts med raa `worktree remove`.
       - name: Test unsafe-delete guard (#7837)
