@@ -180,7 +180,8 @@ const PRELOAD_TABLE = [
   ["/sponsors", SponsorsPage], ["/notifications", NotificationsPage], ["/forum", ForumPage],
   ["/forum/:postId", ForumPostPage], ["/compare", RiderComparePage], ["/profile", ProfilePage],
   ["/pro", ProUpgradePage], ["/watchlist", WatchlistPage], ["/planning", PlanningHubPage],
-  ["/planning/workbench", PlanningWorkbenchPage], ["/races/:raceId", RaceDetailPage], ["/seasons", SeasonEndPage],
+  ["/planning/workbench", PlanningWorkbenchPage], ["/planning/season-change", SeasonChangePage], // #9785
+  ["/races/:raceId", RaceDetailPage], ["/seasons", SeasonEndPage],
   ["/races/strategy", {}], // redirect: må ikke blive opfattet som et løb
   ["/seasons/:seasonId", SeasonEndPage], ["/seasons/:seasonId/finance/:teamId", SeasonFinanceReport], ["/resultater", ResultaterPage],
   ["/race-centre", RaceCentrePage], ["/race-archive/:raceSlug", RaceHistoryPage], ["/finance", FinancePage],
