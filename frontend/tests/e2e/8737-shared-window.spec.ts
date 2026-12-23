@@ -97,13 +97,14 @@ const DISTRIBUTION = {
 };
 
 async function openPlanning(page: Page) {
+  await page.clock.setFixedTime(new Date(NOW));
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.route("**/api/races/distribution**", (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     const preview = request.url().includes("clear-preview");
-    return json(route, preview ? { ok: true, races: [{ id: "race-a", name: "Tour Belge", startAt: Date.now() + 15_120_000 }] } : DISTRIBUTION);
+    return json(route, preview ? { ok: true, races: [{ id: "race-a", name: "Tour Belge", startAt: Date.parse(NOW) + 15_120_000 }] } : DISTRIBUTION);
   });
   await login(page);
   await page.goto("/planning");
