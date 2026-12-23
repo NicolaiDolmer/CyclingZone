@@ -1508,7 +1508,7 @@ jobs:
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.
       - name: Test Dependabot dev-lockfil-klassifikation (#9188)
-        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs scripts/merge-autotrain.test.mjs
+        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs scripts/merge-autotrain.test.mjs scripts/merge-guard-hold.test.mjs
 
   migration-idempotency:
     needs: patch-notes-mode

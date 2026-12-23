@@ -131,13 +131,22 @@ if [ -n "$PLAN_SHA" ] && [ $((${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)} - ${PLAN_TS
 fi
 
 # (5) #8331: merge-vagten (scripts/merge-guard.mjs, skrevet af auto-toget) melder PR'er med
-# ejerens markoer, der har staaet stille to koersler i traek. Claude skal spoerge ejeren med
-# det samme. Een linje pr. alert; noeglen bevarer "een gang pr. session" og STOP_ACTIVE.
+# ejerens markoer, der har staaet stille to koersler i traek, og PR'er paa hold, der kan
+# fortsaette. Een linje pr. alert; noeglen bevarer "een gang pr. session" og STOP_ACTIVE.
+# Kun merge-sessionen og sessionen paa PR'ens egen gren faar linjen. Grenen laeses i
+# hook-inputtets cwd (#8206). Tom tekst = PR'en er merget, lukket eller af hold i mellemtiden:
+# husk kun noeglen, saa opslaget ikke gentages efter hver tur.
 GUARD_JS="$(dirname "$0")/merge-guard.mjs"
 if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
+  GUARD_BRANCH=$(hook_enter_cwd "${HOOK_INPUT:-}"; git branch --show-current 2>/dev/null)
   while IFS=$'\t' read -r GUARD_KEY GUARD_TEXT; do
-    [ -n "$GUARD_KEY" ] && [ -n "$GUARD_TEXT" ] && add "$GUARD_KEY" "$GUARD_TEXT"
-  done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" 2>/dev/null)
+    [ -n "$GUARD_KEY" ] || continue
+    if [ -n "$GUARD_TEXT" ]; then
+      add "$GUARD_KEY" "$GUARD_TEXT"
+    elif [ -n "$SEEN_FILE" ] && ! seen "$GUARD_KEY"; then
+      printf '%s\n' "$GUARD_KEY" >> "$SEEN_FILE" 2>/dev/null || true
+    fi
+  done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" --session-id "$SESSION_ID" --branch "$GUARD_BRANCH" --seen-file "$SEEN_FILE" 2>/dev/null)
 fi
 
 # Output samlet warning

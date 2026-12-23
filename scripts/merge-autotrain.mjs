@@ -65,7 +65,7 @@ import { deploymentAttemptState, handedOffRunVerdict } from './ci/deploy-verific
 import { GUARD_MAX_ROUNDS, notifyMergeResultRejections, runMergeResultGuard } from './merge-result-guard.mjs';
 import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel } from './merge-queue-files.mjs';
 import { createAffectedCronJobs } from './ci/cron-deploy-verification.mjs';
-import { latestOwnerMarkerSha, runMergeGuard } from './merge-guard.mjs';
+import { holdOf, latestOwnerMarkerSha, runMergeGuard } from './merge-guard.mjs';
 import { evaluateOwnerGo, ownerMarkers, reviewMarkers } from './lib/owner-go-sha.mjs';
 import { checkPr } from './owner-go-check.mjs';
 import { runStallComments } from './merge-stall-comment.mjs';
@@ -214,6 +214,8 @@ export function evaluatePr(pr, { requiredChecks, allChecks, classification, owne
     reason: '',
     // Merge-vagten (#8331): seneste ejer-markoer uanset hoved.
     ownerMarkerSha: latestOwnerMarkerSha(pr?.comments, ownerLogin),
+    branch: String(pr?.headRefName ?? ''),
+    hold: holdOf(pr, ownerLogin),
   };
   const no = (reason) => ({ ...out, reason });
   const pre = precheck(pr, { baseBranch });
@@ -510,7 +512,7 @@ function ghText(args) {
   return res.stdout;
 }
 
-const PR_FIELDS = 'number,title,body,labels,author,comments,isDraft,mergeable,baseRefName,headRefOid,baseRefOid,changedFiles,isCrossRepository';
+const PR_FIELDS = 'number,title,body,labels,author,comments,isDraft,mergeable,baseRefName,headRefName,headRefOid,baseRefOid,changedFiles,isCrossRepository';
 
 const waitForMergeability = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 

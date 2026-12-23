@@ -19,15 +19,26 @@
 //      samme aarsag, og logger "MERGE-VAGT: #N ...". Stop-hooken
 //      (scripts/check-now-md.sh) laeser alerts og beder Claude spoerge ejeren.
 //
+// Maerket `hold` (ejer 23/12): en PR paa hold er ikke gaaet i staa. Den, der saetter
+// maerket, skriver hvorfor i en kommentar (eller i PR-teksten) med ejerens konto:
+//   <!-- hold: venter paa #N -->     (#N = PR eller issue; flere numre = alle)
+//   <!-- hold: ejeren tester loerdag -->
+// Vagten er tavs, til det, den venter paa, er faerdigt; saa melder den "kan fortsaette
+// nu". Uden begrundelse melder den efter 24 timer. Den beder aldrig om at spoerge ejeren.
+//
 // CLI (til Stop-hooken; exit altid 0):
 //   node scripts/merge-guard.mjs hook-lines [--file <sti>] [--now-epoch <sek>]
+//        [--session-id <id>] [--branch <gren>] [--seen-file <sti>]
 //   skriver "noegle<TAB>tekst" pr. aktuel alert. Uden --file: MERGE_GUARD_FILE
-//   eller <hoved-checkout>/.claude/run/merge-guard.json.
+//   eller <hoved-checkout>/.claude/run/merge-guard.json. En alert vises kun i
+//   merge-sessionen og paa PR'ens egen gren (visibleAlerts), og PR'ens status slaas
+//   op lige foer visning. Tom tekst = ikke laengere aktuel: hooken husker kun noeglen.
 //
 // Tests: node --test scripts/merge-autotrain.test.mjs
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -47,6 +58,11 @@ export const HOOK_MAX_AGE_MS = 6 * 60 * 60_000;
 export const RESTART_MEMORY_MS = 30 * 24 * 60 * 60_000;
 // En fejlet genaabning meldes, til PR'en ses aaben igen, dog hoejst saa laenge.
 export const REOPEN_ALERT_MS = 7 * 24 * 60 * 60_000;
+// Saa laenge maa en PR staa paa hold uden begrundelse, foer vagten melder det.
+export const HOLD_REASON_GRACE_MS = 24 * 60 * 60_000;
+// Opslaget lige foer visning maa ikke holde Stop-hooken; ved timeout vises linjen.
+export const LIVE_LOOKUP_TIMEOUT_MS = 5_000;
+export const HOLD_LABEL = 'hold';
 
 export const REASON = Object.freeze({
   DRAFT: 'kladde',
@@ -57,6 +73,10 @@ export const REASON = Object.freeze({
   STALE_MARKER: 'gammel-markoer',
   PENDING: 'checks-afventer',
   REOPEN_FAILED: 'genaabning-fejlede',
+  HOLD: 'hold',
+  HOLD_READY: 'hold-kan-fortsaette',
+  HOLD_CLOSED: 'hold-grund-lukket',
+  HOLD_NO_REASON: 'hold-uden-grund',
   OTHER: 'andet',
 });
 
@@ -69,6 +89,10 @@ const LABEL = Object.freeze({
   [REASON.STALE_MARKER]: 'markoer paa gammelt commit',
   [REASON.PENDING]: 'checks afventer',
   [REASON.REOPEN_FAILED]: 'lukket af vagten, men IKKE genaabnet',
+  [REASON.HOLD]: 'paa hold med vilje',
+  [REASON.HOLD_READY]: 'kan fortsaette nu',
+  [REASON.HOLD_CLOSED]: 'det, den venter paa, er lukket uden merge',
+  [REASON.HOLD_NO_REASON]: 'paa hold uden begrundelse',
   [REASON.OTHER]: 'anden aarsag',
 });
 
@@ -81,13 +105,23 @@ const SUGGESTION = Object.freeze({
   [REASON.STALE_MARKER]: 'vis ejeren det nye hoved; nyt "merge" giver en ny markoer (vagten flytter aldrig en markoer)',
   [REASON.PENDING]: 'vent paa CI',
   [REASON.REOPEN_FAILED]: 'genaabn PR\'en straks: gh pr reopen',
+  [REASON.HOLD]: 'vent',
+  [REASON.HOLD_READY]: 'fjern maerket hold, hvis intet andet holder den',
+  [REASON.HOLD_CLOSED]: 'afgoer, om PR\'en stadig skal vente; ret hold-linjen eller fjern maerket',
+  [REASON.HOLD_NO_REASON]: 'skriv hvorfor i en kommentar, fx <!-- hold: venter paa #N -->, eller fjern maerket',
   [REASON.OTHER]: 'se auto-togets log for aarsagen',
 });
 
 // Checks der afventer er normalt (CI kan staa i GitHubs koe i over en time): ingen alert.
-const SILENT = new Set([REASON.PENDING]);
+// En PR paa hold med en begrundelse er heller ikke gaaet i staa.
+const SILENT = new Set([REASON.PENDING, REASON.HOLD]);
+const HOLD_REASONS = new Set([REASON.HOLD, REASON.HOLD_READY, REASON.HOLD_CLOSED, REASON.HOLD_NO_REASON]);
+// Meldes ved foerste koersel: et opslag har vist, at ventetiden er slut.
+const AT_ONCE = new Set([REASON.HOLD_READY, REASON.HOLD_CLOSED]);
 
 const OWNER_MARKER_GLOBAL_RE = /<!--\s*merge-autotrain:\s*ejer-merge\s+sha=([0-9a-f]{7,40})\s*-->/gi;
+
+const HOLD_LINE_RE = /<!--\s*hold:\s*([\s\S]*?)\s*-->/gi;
 
 const lower = (s) => String(s ?? '').toLowerCase();
 const sha7 = (s) => String(s ?? '').slice(0, 7);
@@ -106,6 +140,35 @@ export function latestOwnerMarkerSha(comments, ownerLogin) {
   return latest;
 }
 
+/**
+ * PR'ens hold: null uden maerket, ellers { text, waitsFor }. Seneste linje i ejerens
+ * kommentarer vinder; ellers PR-teksten, hvis ejeren har skrevet PR'en. Andres linjer taeller ikke.
+ */
+export function holdOf(pr, ownerLogin) {
+  const labels = (pr?.labels ?? []).map((l) => lower(typeof l === 'string' ? l : l?.name));
+  if (!labels.includes(HOLD_LABEL)) return null;
+  const owner = lower(ownerLogin);
+  const byOwner = (x) => owner !== '' && lower(x?.author?.login) === owner;
+  let text = '';
+  for (const source of [pr, ...(pr?.comments ?? [])].filter(byOwner)) {
+    for (const m of String(source.body ?? '').matchAll(HOLD_LINE_RE)) text = m[1];
+  }
+  const waitsFor = [...new Set([...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))].filter((n) => n !== Number(pr?.number));
+  return { text, waitsFor };
+}
+
+/** Aarsagen for en PR paa hold. `waits` = { [nummer]: 'done'|'closed'|'open'|'missing' }; mangler = ukendt, vent. */
+export function classifyHold(hold, waits = {}) {
+  const list = (state) => hold.waitsFor.filter((n) => waits[n] === state).map((n) => `#${n}`).join(', ');
+  if (!hold.text) return { reason: REASON.HOLD_NO_REASON, detail: '' };
+  if (list('missing')) return { reason: REASON.HOLD_NO_REASON, detail: `${list('missing')} findes ikke` };
+  if (list('closed')) return { reason: REASON.HOLD_CLOSED, detail: list('closed') };
+  if (hold.waitsFor.length && hold.waitsFor.every((n) => waits[n] === 'done')) {
+    return { reason: REASON.HOLD_READY, detail: `${list('done')} er faerdig` };
+  }
+  return { reason: REASON.HOLD, detail: hold.text };
+}
+
 /** Kraever klassifikationen CI-fakta (koersler + commit-tid)? Kun naar checks ikke er groenne. */
 export function needsCiFacts(e) {
   return Boolean(e?.ownerMarkerSha) && !e?.eligible && String(e?.reason ?? '').startsWith('checks:');
@@ -119,7 +182,8 @@ export function ciNotStarted(facts, now) {
 }
 
 /** Aarsagen til at en PR med ejer-markoer ikke er eligible. */
-export function classifyStall(e, facts, now) {
+export function classifyStall(e, facts, now, waits) {
+  if (e?.hold) return classifyHold(e.hold, waits);
   const reason = String(e?.reason ?? '');
   if (reason === 'draft') return { reason: REASON.DRAFT, detail: '' };
   if (/^mergeable=(CONFLICTING|DIRTY)/i.test(reason)) return { reason: REASON.CONFLICT, detail: reason };
@@ -143,8 +207,9 @@ export function classifyStall(e, facts, now) {
 /**
  * Fund: hver PR med ejer-markoer, der ikke er eligible i denne koersel.
  * `ciFacts` = { [pr]: { ciRuns, headCommittedAt } } for PR'er hvor needsCiFacts er sand.
+ * `waits` = status for de numre, PR'er paa hold venter paa (classifyHold).
  */
-export function guardFindings({ evaluations, ciFacts = {}, now = new Date() }) {
+export function guardFindings({ evaluations, ciFacts = {}, waits = {}, now = new Date() }) {
   return (evaluations ?? [])
     .filter((e) => e?.ownerMarkerSha && !e.eligible && Number.isSafeInteger(e.number))
     .map((e) => ({
@@ -152,7 +217,8 @@ export function guardFindings({ evaluations, ciFacts = {}, now = new Date() }) {
       title: String(e.title ?? ''),
       headSha: String(e.headSha ?? ''),
       markerSha: e.ownerMarkerSha,
-      ...classifyStall(e, ciFacts[e.number], now),
+      branch: String(e.branch ?? ''),
+      ...classifyStall(e, ciFacts[e.number], now, waits),
     }));
 }
 
@@ -166,6 +232,7 @@ export function alertFor(entry) {
   return {
     pr: entry.pr,
     title: entry.title,
+    branch: entry.branch ?? '',
     reason: entry.reason,
     label: LABEL[entry.reason] ?? entry.reason,
     detail: entry.detail ?? '',
@@ -195,6 +262,7 @@ export function nextGuardState(prev, findings, { now = new Date(), openNumbers =
       pr: f.pr,
       title: f.title,
       headSha: f.headSha,
+      branch: f.branch ?? '',
       reason: f.reason,
       detail: f.detail ?? '',
       since: same ? old.since : at,
@@ -213,10 +281,18 @@ export function nextGuardState(prev, findings, { now = new Date(), openNumbers =
   return withAlerts(state);
 }
 
-/** alerts = vedvarende fejlede genaabninger + PR'er sprunget over ALERT_AFTER_RUNS gange i traek. */
+function isDue(entry, now) {
+  if (SILENT.has(entry.reason)) return false;
+  if (AT_ONCE.has(entry.reason)) return true;
+  if (entry.reason === REASON.HOLD_NO_REASON) return now - Date.parse(entry.since) >= HOLD_REASON_GRACE_MS;
+  return entry.count >= ALERT_AFTER_RUNS;
+}
+
+/** alerts = vedvarende fejlede genaabninger + PR'er, der er sprunget over laenge nok (isDue). */
 export function withAlerts(state) {
+  const now = Date.parse(state.updatedAt);
   const stalled = Object.values(state.entries ?? {})
-    .filter((e) => e.count >= ALERT_AFTER_RUNS && !SILENT.has(e.reason))
+    .filter((e) => isDue(e, now))
     .map(alertFor);
   state.alerts = [...Object.values(state.reopenFailed ?? {}), ...stalled].sort((a, b) => a.pr - b.pr);
   return state;
@@ -228,16 +304,43 @@ const clean = (s, max = 80) => String(s ?? '').replace(/[\t\r\n]+/g, ' ').replac
 export function alertLine(a) {
   const since = Number.isFinite(Date.parse(a?.since)) ? COPENHAGEN.format(new Date(a.since)) : '?';
   const detail = a?.detail ? `: ${clean(a.detail, 120)}` : '';
+  if (HOLD_REASONS.has(a?.reason)) return `MERGE-VAGT: #${a?.pr} "${clean(a?.title)}" har staaet paa hold siden ${since}, ${a?.label}${detail}. Forslag: ${a?.suggestion ?? ''}.`;
   return `MERGE-VAGT: #${a?.pr} "${clean(a?.title)}" har ejerens markoer, men staar stille siden ${since} (${a?.label ?? a?.reason}${detail}; ${a?.runs ?? '?'} koersler i traek). Forslag: ${a?.suggestion ?? ''}.`;
 }
 
+/**
+ * Hvilke alerts skal DENNE session se? Merge-sessionen ser alle; andre kun PR'en paa deres
+ * egen gren. Er sessionen ukendt, eller koerer der ingen merge-session, vises alle: en
+ * advarsel maa ikke forsvinde, fordi modtageren mangler. mergeSessions = null: ukendt.
+ */
+export function visibleAlerts(alerts, { sessionId = '', branch = '', mergeSessions = null } = {}) {
+  if (!sessionId || !mergeSessions?.length || mergeSessions.includes(sessionId)) return alerts;
+  return alerts.filter((a) => branch && a?.branch === branch);
+}
+
+/**
+ * Er alerten stadig sand? `live` = { state, labels } hentet lige nu; mangler = ukendt, vis som foer.
+ * En fejlet genaabning er netop en LUKKET PR, saa den er foerst loest, naar PR'en er aaben igen.
+ */
+export function stillCurrent(alert, live) {
+  if (!live) return true;
+  if (alert?.reason === REASON.REOPEN_FAILED) return live.state === 'CLOSED';
+  if (live.state !== 'OPEN') return false;
+  return live.labels.includes(HOLD_LABEL) === HOLD_REASONS.has(alert?.reason);
+}
+
 /** Linjer til Stop-hooken: "noegle<TAB>tekst". Tom, hvis tilstanden er for gammel eller ugyldig. */
-export function hookLines(state, { now = new Date() } = {}) {
+export function hookLines(state, { now = new Date(), viewer = {}, seen = new Set(), lookup = () => ({}) } = {}) {
   const updated = Date.parse(String(state?.updatedAt ?? ''));
   if (!Number.isFinite(updated) || now.getTime() - updated > HOOK_MAX_AGE_MS) return [];
-  return (Array.isArray(state?.alerts) ? state.alerts : []).map((a) => {
-    const key = `merge-guard:${a?.pr}:${a?.reason}:${a?.since}`.replace(/\s+/g, '');
-    return `${key}\t${alertLine(a)} Spoerg ejeren nu.`;
+  const fresh = visibleAlerts(Array.isArray(state?.alerts) ? state.alerts : [], viewer)
+    .map((a) => ({ a, key: `merge-guard:${a?.pr}:${a?.reason}:${a?.since}`.replace(/\s+/g, '') }))
+    .filter(({ key }) => !seen.has(key));
+  if (!fresh.length) return [];
+  const live = lookup(fresh.map(({ a }) => a.pr));
+  return fresh.map(({ a, key }) => {
+    if (!stillCurrent(a, live[a.pr])) return `${key}\t`;
+    return `${key}\t${alertLine(a)}${HOLD_REASONS.has(a.reason) ? '' : ' Spoerg ejeren nu.'}`;
   });
 }
 
@@ -259,8 +362,8 @@ export function writeGuardState(file, state) {
   renameSync(tmp, file);
 }
 
-function defaultGh(args) {
-  const res = spawnSync('gh', args, { encoding: 'utf8', windowsHide: true, timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
+function defaultGh(args, { timeout = 60_000 } = {}) {
+  const res = spawnSync('gh', args, { encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 16 * 1024 * 1024 });
   if (res.error) return { status: -1, stdout: '', stderr: String(res.error.message ?? res.error) };
   return { status: res.status, stdout: String(res.stdout ?? ''), stderr: String(res.stderr ?? '') };
 }
@@ -273,6 +376,50 @@ export function fetchCiFacts({ repo, headSha, gh = defaultGh }) {
   if (commit.status !== 0) throw new Error(`gh api commits exit ${commit.status}: ${commit.stderr.trim().slice(0, 160)}`);
   const list = JSON.parse(runs.stdout || '[]');
   return { ciRuns: Array.isArray(list) ? list.length : 0, headCommittedAt: commit.stdout.trim() };
+}
+
+/** Status for det, en PR paa hold venter paa. Issue-API'et svarer for baade PR'er og issues. null = ukendt. */
+export function fetchWaitState({ repo, number, gh = defaultGh }) {
+  const res = gh(['api', `repos/${repo}/issues/${number}`, '--jq', '[.state, (.pull_request != null), (.pull_request.merged_at != null)] | join(",")']);
+  if (res.status !== 0) return /HTTP 404/.test(res.stderr) ? 'missing' : null;
+  const [state, isPr, merged] = res.stdout.trim().split(',');
+  if (state === 'open') return 'open';
+  if (state !== 'closed') return null;
+  return isPr === 'true' && merged !== 'true' ? 'closed' : 'done';
+}
+
+/** PR'ernes status lige nu i EET kald: { [pr]: { state, labels } }. Fejl eller timeout = {} (vis som foer). */
+export function fetchLive({ repo, numbers, gh = defaultGh }) {
+  const [owner, name] = String(repo ?? '').split('/');
+  const wanted = numbers.filter(Number.isSafeInteger);
+  if (!/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(name ?? '') || !wanted.length) return {};
+  const fields = wanted.map((n) => `p${n}: pullRequest(number: ${n}) { state labels(first: 100) { nodes { name } } }`).join(' ');
+  const res = gh(['api', 'graphql', '-f', `query={ repository(owner: "${owner}", name: "${name}") { ${fields} } }`], { timeout: LIVE_LOOKUP_TIMEOUT_MS });
+  const live = {};
+  try {
+    const found = JSON.parse(res.stdout)?.data?.repository ?? {};
+    for (const n of wanted) {
+      const p = found[`p${n}`];
+      if (p?.state && Array.isArray(p.labels?.nodes)) live[n] = { state: p.state, labels: p.labels.nodes.map((l) => lower(l?.name)) };
+    }
+  } catch { /* intet brugbart svar: alle linjer vises */ }
+  return live;
+}
+
+/** Levende merge-sessioner: navnet begynder med "Merge" (fx "Merge og til dørs"). null = listen kan ikke laeses. */
+export function liveMergeSessions(dir = process.env.CZ_CLAUDE_SESSIONS_DIR || join(homedir(), '.claude', 'sessions')) {
+  let files;
+  try { files = readdirSync(dir).filter((f) => /^\d+\.json$/.test(f)); } catch { return null; }
+  const ids = [];
+  for (const f of files) {
+    try {
+      const s = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      if (!s.sessionId || !/^merge\b/i.test(String(s.name ?? ''))) continue;
+      process.kill(Number(s.pid), 0);
+      ids.push(s.sessionId);
+    } catch { /* doed proces eller halvskrevet fil */ }
+  }
+  return ids;
 }
 
 /** Luk + genaabn (som manuelt 20/11). Genaabningen proeves to gange; en lukket PR maa ikke blive liggende. */
@@ -300,9 +447,15 @@ export function runMergeGuard({ evaluations, repo, repoRoot, now = new Date(), d
       log(`  vagt: #${e.number}: CI-fakta kunne ikke hentes (${err?.message ?? err}).`);
     }
   }
-  const findings = guardFindings({ evaluations, ciFacts, now });
+  const waits = {};
+  for (const n of new Set((evaluations ?? []).filter((e) => e?.ownerMarkerSha).flatMap((e) => e.hold?.waitsFor ?? []))) {
+    waits[n] = fetchWaitState({ repo, number: n, gh });
+    if (!waits[n]) log(`  vagt: #${n} (en PR paa hold venter paa den) kunne ikke slaas op.`);
+  }
+  const findings = guardFindings({ evaluations, ciFacts, waits, now });
   for (const f of findings) log(`  vagt: #${f.pr} har ejer-markoer, men er ikke klar: ${LABEL[f.reason] ?? f.reason}${f.detail ? ` (${f.detail})` : ''}.`);
   const state = nextGuardState(prev, findings, { now, openNumbers: (evaluations ?? []).map((e) => e?.number) });
+  state.repo = repo;
   const restarted = [];
   for (const f of restartCandidates(findings, prev)) {
     if (dryRun) { log(`  DRY-RUN: MERGE-VAGT ville lukke+genaabne #${f.pr} (CI ikke startet paa ${sha7(f.headSha)}).`); continue; }
@@ -328,10 +481,13 @@ export function runMergeGuard({ evaluations, repo, repoRoot, now = new Date(), d
 }
 
 function parseCli(argv) {
-  const out = { cmd: argv[0], file: process.env.MERGE_GUARD_FILE || null, nowEpoch: null };
+  const out = { cmd: argv[0], file: process.env.MERGE_GUARD_FILE || null, nowEpoch: null, sessionId: '', branch: '', seenFile: null };
   for (let i = 1; i < argv.length; i++) {
     if (argv[i] === '--file') out.file = argv[++i] ?? null;
     else if (argv[i] === '--now-epoch') out.nowEpoch = Number(argv[++i]);
+    else if (argv[i] === '--session-id') out.sessionId = argv[++i] ?? '';
+    else if (argv[i] === '--branch') out.branch = argv[++i] ?? '';
+    else if (argv[i] === '--seen-file') out.seenFile = argv[++i] || null;
   }
   return out;
 }
@@ -342,7 +498,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     if (cli.cmd === 'hook-lines') {
       const file = cli.file ?? join(gitCommonRoot(process.cwd()) ?? process.cwd(), GUARD_RELATIVE);
       const now = Number.isFinite(cli.nowEpoch) && cli.nowEpoch > 0 ? new Date(cli.nowEpoch * 1000) : new Date();
-      for (const line of hookLines(readGuardState(file), { now })) process.stdout.write(`${line}\n`);
+      const state = readGuardState(file);
+      let seen = new Set();
+      try { if (cli.seenFile) seen = new Set(readFileSync(cli.seenFile, 'utf8').split(/\r?\n/)); } catch { /* ingen liste: intet er set */ }
+      // MERGE_GUARD_LIVE_FILE erstatter opslaget i testene (samme form som fetchLive).
+      const lookup = (numbers) => (process.env.MERGE_GUARD_LIVE_FILE
+        ? JSON.parse(readFileSync(process.env.MERGE_GUARD_LIVE_FILE, 'utf8'))
+        : fetchLive({ repo: state.repo, numbers }));
+      const viewer = { sessionId: cli.sessionId, branch: cli.branch, mergeSessions: liveMergeSessions() };
+      for (const line of hookLines(state, { now, viewer, seen, lookup })) process.stdout.write(`${line}\n`);
     }
   } catch { /* fail-soft: hooken maa aldrig fejle pga. vagten */ }
   process.exitCode = 0;
