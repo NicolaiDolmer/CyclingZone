@@ -54,7 +54,7 @@ export type OwnChaseResult6912 = {
 
 type StanceOrder = { team_id: string; breakaway_stance: "chase" | "neutral" | "let_go"; own_stance_6912?: true };
 
-/** Hvem der jager udbruddet. Et hold med en rytter foran jager det aldrig (se aheadGroups6912). */
+/** Hvem der jager udbruddet. Et hold med en rytter foran jager det aldrig (se aheadGroups6912): en ordre om Jag staar stille (stoppedTeamIds). */
 export function chasingTeams6912(input: {
   orders: readonly StanceOrder[];
   ownAheadTeamIds: ReadonlySet<string>;
@@ -62,16 +62,17 @@ export function chasingTeams6912(input: {
   selfStart: boolean;
   /** Holdenes chance for etapen: samme maal som vurderingen af jagten (assignChase6912). */
   interestByTeam: () => ReadonlyMap<string, number>;
-}): { teamIds: Set<string>; selfTeamIds: string[] } {
+}): { teamIds: Set<string>; stoppedTeamIds: string[]; selfTeamIds: string[] } {
   const free = (teamId: string) => !input.ownAheadTeamIds.has(teamId);
-  const teamIds = new Set(input.orders.filter((o) => o.breakaway_stance === "chase" && o.own_stance_6912 === true && free(o.team_id)).map((o) => o.team_id));
-  if (!input.selfStart) return { teamIds, selfTeamIds: [] };
+  const ordered = input.orders.filter((o) => o.breakaway_stance === "chase" && o.own_stance_6912 === true).map((o) => o.team_id);
+  const teamIds = new Set(ordered.filter(free)), stoppedTeamIds = ordered.filter((id) => !free(id));
+  if (!input.selfStart) return { teamIds, stoppedTeamIds, selfTeamIds: [] };
   const letGo = new Set(input.orders.filter((o) => o.breakaway_stance === "let_go").map((o) => o.team_id));
   const selfTeamIds = [...input.interestByTeam()]
     .filter(([id, interest]) => interest > 0 && !letGo.has(id) && !teamIds.has(id) && free(id))
     .sort((a, b) => b[1] - a[1] || compareIds(a[0], b[0]))
     .map(([id]) => id);
-  return { teamIds, selfTeamIds };
+  return { teamIds, stoppedTeamIds, selfTeamIds };
 }
 
 /** Et holds hjaelpere, der koerer forrest, og deres kraft mod udbrydernes (0..1). */

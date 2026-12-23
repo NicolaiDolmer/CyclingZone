@@ -221,6 +221,8 @@ const teams = (orders: Order[], over: Partial<Parameters<typeof chasingTeams6912
 test("#6912 hvem jager: kun managerens egen Jag, aldrig med en rytter i udbruddet", () => {
   assert.deepEqual(teams([own("A", "chase"), own("B", "neutral"), own("C", "let_go"), own("D", "chase"), auto("E", "chase")]), { ordered: ["A"], self: [] });
   assert.deepEqual(teams([auto("A", "chase"), auto("B", "neutral")]), { ordered: [], self: [] }, "computerholdenes jagt er den almindelige");
+  const { stoppedTeamIds } = chasingTeams6912({ orders: [own("A", "chase"), own("D", "chase"), auto("E", "chase")], ownAheadTeamIds: new Set(["D", "E"]), selfStart: false, interestByTeam: () => new Map() });
+  assert.deepEqual(stoppedTeamIds, ["D"], "kun en ordre fra manageren staar stille");
 });
 
 test("#6912 hvem jager: holdene, der selv maa gaa i gang, staar efter deres chance for etapen", () => {
@@ -349,6 +351,8 @@ test("#6912 Jag: staar ordren stille for en egen rytter mellem udbruddet og favo
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 280 }), [], "han er sat af, og holdet jager");
   assert.deepEqual(lines({ between: ["B5"], betweenGap: 30 }), [], "det er en andens rytter");
   assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, jag: [] }), [], "holdet har ingen ordre om Jag");
+  assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, late: ["A1", "A2", "A3", "A4"] }), [], "holdet kunne alligevel ikke jage: resten er sat af");
+  assert.deepEqual(lines({ between: ["A5"], betweenGap: 30, from: 150 }), [], "paa den sidste stigning jager ingen hold");
 });
 
 test("#6912 en egen rytter lige bag de forreste: holdet gaar heller ikke selv i gang og holder ikke afstanden, men et andet hold goer", () => {

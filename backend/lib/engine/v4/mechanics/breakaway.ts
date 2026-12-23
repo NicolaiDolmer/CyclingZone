@@ -2184,17 +2184,18 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   if (rules6912?.ownChase && break6912) {
     const footIndex = finalClimbStartIndex(ctx.route.segments), footKm = footIndex >= 0 ? ctx.route.segments[footIndex].from_km : ctx.route.distance_km;
     const favourites = favouriteGroup6912(state.groups, dayFavourites());
+    const { stoppedTeamIds, ...chasers } = chasingTeams6912({ orders: teamOrders, ownAheadTeamIds: ownAhead6912, selfStart: normalizedGc?.status === "one_day" || rules6912.selfStart === "all", interestByTeam: () => stageInterest6912(favourites?.rider_ids ?? []) });
     chase6912 = {
-      ...chasingTeams6912({ orders: teamOrders, ownAheadTeamIds: ownAhead6912, selfStart: normalizedGc?.status === "one_day" || rules6912.selfStart === "all", interestByTeam: () => stageInterest6912(favourites?.rider_ids ?? []) }),
+      ...chasers,
       spared: spared ?? new Map(), footKm, segment: ctx.segment,
       entrants: ctx.entrants, riders: state.riders, favourites: dayFavourites, workOf,
       engineOf: (id) => collectiveAbility([id], ctx.entrants, CHASE_ENGINE_KEYS), breakEngine: collectiveAbility(break6912.rider_ids, ctx.entrants, CHASE_ENGINE_KEYS),
     };
     // Filmen siger, hvorfor en ordre om Jag staar stille, ogsaa naar egen rytter er mellem de forreste og favoritterne.
     const rides = (group: RaceGroup | null | undefined, teamId: string) => group != null && teamRacingRiderIds(group, teamId, state.riders, ctx.entrants).length > 0;
-    for (const o of ctx.segment.to_km <= footKm ? teamOrders : []) {
-      const group = o.own_stance_6912 === true && o.breakaway_stance === "chase" && rides(favourites, o.team_id) ? ahead6912.find((g) => rides(g, o.team_id)) : undefined;
-      if (group) announceOrder(o.team_id, group);
+    for (const teamId of ctx.segment.to_km <= footKm ? stoppedTeamIds : []) {
+      const group = rides(favourites, teamId) ? ahead6912.find((g) => rides(g, teamId)) : undefined;
+      if (group) announceOrder(teamId, group);
     }
   }
   const canChase6912 = chase6912 !== null && chasingCrews6912({ ...chase6912, groups }) !== null;
