@@ -39,6 +39,7 @@
 | `OnboardingProgressCard` | Over "Næste træk" | [#2288 B](https://github.com/NicolaiDolmer/CyclingZone/issues/2288) |
 | `SeasonWrapNudgeCard` | Før "Næste træk" ved sæson-lukning | [#2752](https://github.com/NicolaiDolmer/CyclingZone/issues/2752) / [#2361](https://github.com/NicolaiDolmer/CyclingZone/issues/2361) |
 | `SeasonStartGuideCard` | Over "Næste træk" ved sæsonstart | [#2925](https://github.com/NicolaiDolmer/CyclingZone/issues/2925) |
+| Linjen til "Sæsonskiftet" (`SeasonChangeLine`) | Én linje tekst med link lige under sidehovedet (på telefon under saldolinjen), over spørgeskemaet. Vises fra seks dage før skiftet, til det er færdigt, og ellers ikke. Den er en frist ved sidehovedet, ikke et modul: ingen boks, ingen guld-knap, ikke en nudge og ikke i Tilpas. Første visning venter på svaret inden for det samme 1500 ms-budget; fejler opslaget, er linjen der ikke. Kontakt: `season_change_page_9785` | [#9785](https://github.com/NicolaiDolmer/CyclingZone/issues/9785), ejer-go 23/12 |
 
 ---
 

@@ -1,0 +1,50 @@
+{
+  "title": "Changement de saison",
+  "subtitle": "{date} à {time}, heure danoise",
+  "todo": {
+    "titleDay": "À faire avant {day} à {time}",
+    "titleToday": "À faire avant {time}",
+    "contracts": "{count, plural, one {# contrat expire} other {# contrats expirent}}",
+    "juniorRiders": "{riders} juniors sur {needed} pour les courses",
+    "u23Riders": "{riders} coureurs U23 sur {needed} pour les courses",
+    "juniorTrainOnly": "L'équipe juniors est réglée sur Entraînement uniquement et perd sa place dans les courses",
+    "u23TrainOnly": "L'équipe U23 est réglée sur Entraînement uniquement et perd sa place dans les courses",
+    "wages": "Il te manque environ {amount} pour les salaires",
+    "wagesLoan": "Il te manque environ {amount} pour les salaires et tu recevras un emprunt d'urgence",
+    "errorTitle": "Impossible de charger les chiffres de ton équipe"
+  },
+  "steps": {
+    "title": "Comment ça se passe",
+    "train": "Si tu entraînes maintenant, c'est la forme actuelle de tes coureurs qui compte",
+    "ends": "La saison {season} se termine",
+    "divisions": "Des équipes montent et descendent",
+    "contracts": "Des contrats expirent",
+    "formAndFatigue": "La forme se rapproche de {form} et tous les coureurs commencent avec {fatigue} de fatigue",
+    "form": "La forme se rapproche de {form}",
+    "fatigue": "Tous les coureurs commencent avec {fatigue} de fatigue",
+    "injuries": "Les blessures disparaissent",
+    "sponsorAndWages": "L'argent des sponsors arrive, les salaires partent",
+    "sponsor": "L'argent des sponsors arrive",
+    "opensAuctionsContinue": "La saison {season} commence. Les enchères continuent",
+    "opensAuctionsAgain": "La saison {season} commence et tu peux de nouveau lancer des enchères",
+    "midnight": "Si tu n'as pas entraîné, le jeu entraîne pour toi",
+    "raceFree": "Pas de courses",
+    "raceFreeYouthReady": "Pas de courses. Les groupes de jeunes sont prêts",
+    "firstRace": "Première course de la saison {season}",
+    "firstJuniorRace": "Première course juniors"
+  },
+  "when": {
+    "before": "{day} avant {time}",
+    "after": "Juste après"
+  },
+  "error": {
+    "title": "Impossible de charger le changement de saison",
+    "description": "Réessaie dans un instant.",
+    "retry": "Réessayer"
+  },
+  "empty": {
+    "title": "Pas de changement de saison pour le moment",
+    "description": "Le prochain s'affichera ici à l'approche de la date.",
+    "action": "Ouvrir le calendrier"
+  }
+}

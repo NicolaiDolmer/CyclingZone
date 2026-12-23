@@ -1,0 +1,129 @@
+// #9785 · Siden "Sæsonskiftet" og linjen til den bag kontakten season_change_page_9785.
+import type { Page } from "@playwright/test";
+import { expect, test } from "./e2e-base.js";
+import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
+import {
+  installSeasonChange, PAGE_AUCTIONS_ON, PAGE_NO_CALENDAR, PAGE_NOTHING_TO_DO, PAGE_TODAY, PAGE_TRAIN_ONLY,
+} from "./9785-season-change-data.ts";
+
+const PATH = "/planning/season-change";
+const line = (page: Page) => page.getByTestId("season-change-line");
+const todo = (page: Page) => page.getByTestId("season-change-todo");
+const steps = (page: Page) => page.getByTestId("season-change-steps");
+
+async function open(page: Page, path: string, options: Parameters<typeof installSeasonChange>[1] = {}) {
+  await installNetworkMocks(page);
+  const mock = await installSeasonChange(page, options);
+  await stabilizePage(page);
+  await login(page);
+  if (path !== "/dashboard") await page.goto(path);
+  return mock;
+}
+
+test("linjen på forsiden fører til siden, som har holdets frister øverst og rækkefølgen under", async ({ page }) => {
+  await open(page, "/dashboard");
+  await expect(line(page)).toContainText("Sæsonskiftet er lørdag kl. 17:00");
+  await line(page).click();
+  await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+
+  await expect(page.getByRole("heading", { level: 1, name: "Sæsonskiftet" })).toBeVisible();
+  await expect(page.getByText("Lørdag 26. december kl. 17:00")).toBeVisible();
+  await expect(todo(page).getByRole("heading")).toHaveText("Nå det inden lørdag kl. 17:00");
+  await expect(todo(page).getByRole("link")).toHaveText([
+    /^4 kontrakter udløber\s*Kontrakter$/, /^3 af 6 juniorer til løbene\s*Juniorhold$/, /^Du mangler cirka 300\.000 CZ\$ til løn og får et nødlån\s*Økonomi$/,
+  ]);
+  const targets = await todo(page).getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(targets).toEqual(["/team?tab=contracts", "/squads/junior", "/finance"]);
+
+  await expect(steps(page).locator("ol > li")).toHaveText([
+    /^lør\. før 17:00Træner du nu/i, /^lør\. 17:00Sæson 6 slutter.*Hold rykker op og ned.*Kontrakter udløber.*Skader forsvinder.*Sponsorpenge ind, løn ud$/i,
+    /^Lige efterSæson 7 åbner, og du kan starte nye auktioner igen$/, /^lør\. 24:00Har du ikke trænet, træner spillet for dig$/i,
+    /^søndagIngen løb\. Ungdomsgrupperne er klar$/i, /^man\. 11:00Første løb i sæson 7$/i, /^man\. 15:20Første juniorløb$/i,
+  ]);
+});
+
+test("er kontakten slukket, er der ingen linje, og serveren spørges ikke", async ({ page }) => {
+  const { calls } = await open(page, "/dashboard", { on: false, answer: { visible: false } });
+  await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
+  await expect(line(page)).toHaveCount(0);
+  expect(calls).toEqual({ status: 0, page: 0 });
+  await page.goto(PATH);
+  await expect(page.getByText("Intet sæsonskifte lige nu")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Åbn kalenderen" })).toHaveAttribute("href", "/planning?tab=calendar");
+});
+
+test("linjen står også øverst i Kalender og ikke på de andre faner", async ({ page }) => {
+  await open(page, "/planning?tab=calendar");
+  await expect(line(page)).toHaveAttribute("href", PATH);
+  await page.goto("/planning?tab=strategy");
+  await expect(page.getByRole("tab", { name: "Strategi" })).toHaveAttribute("aria-selected", "true");
+  await expect(line(page)).toHaveCount(0);
+});
+
+test("har holdet styr på det hele, vises kun rækkefølgen", async ({ page }) => {
+  await open(page, PATH, { answer: PAGE_NOTHING_TO_DO });
+  await expect(steps(page)).toBeVisible();
+  await expect(todo(page)).toHaveCount(0);
+});
+
+test("med auktioner hen over skiftet loves der hverken et stop eller et nødlån", async ({ page }) => {
+  await open(page, PATH, { answer: PAGE_AUCTIONS_ON });
+  await expect(steps(page)).toContainText("Sæson 7 åbner. Auktionerne fortsætter");
+  await expect(todo(page)).toContainText("Du mangler cirka 300.000 CZ$ til løn");
+  await expect(page.getByText(/nødlån|nye auktioner igen/)).toHaveCount(0);
+});
+
+test("Kun træning og ental har deres egne ord", async ({ page }) => {
+  await open(page, PATH, { answer: PAGE_TRAIN_ONLY });
+  await expect(todo(page).getByRole("link")).toHaveText([
+    /^1 kontrakt udløber/, /^Juniorholdet står på Kun træning og mister pladsen i løbene/, /^5 af 6 U23-ryttere til løbene/,
+  ]);
+});
+
+test("uden den nye sæsons kalender er der ingen gæt på løb", async ({ page }) => {
+  await open(page, PATH, { answer: PAGE_NO_CALENDAR });
+  await expect(steps(page).locator("ol > li")).toHaveCount(4);
+  await expect(steps(page)).not.toContainText(/Første|Ingen løb/);
+});
+
+test("fejler opslaget, er forsiden uden linje, og siden kan prøves igen", async ({ page }) => {
+  const { answerWith } = await open(page, "/dashboard", { answer: { status: 500 } });
+  await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
+  await expect(line(page)).toHaveCount(0);
+  await page.goto(PATH);
+  await expect(page.getByText("Kunne ikke hente sæsonskiftet")).toBeVisible();
+  answerWith(PAGE_TODAY);
+  await page.getByRole("button", { name: "Prøv igen" }).click();
+  await expect(todo(page)).toBeVisible();
+});
+
+test("kan holdets tal ikke hentes, siger siden det og viser stadig rækkefølgen", async ({ page }) => {
+  await open(page, PATH, { answer: { ...PAGE_TODAY, todo: null } });
+  await expect(todo(page)).toContainText("Kunne ikke hente dit holds tal");
+  await expect(steps(page).locator("ol > li")).toHaveCount(7);
+});
+
+test("kl. 17 forsvinder fristerne af sig selv", async ({ page }) => {
+  await open(page, PATH, { now: new Date("2026-12-26T15:59:30Z"), ticking: true });
+  await expect(todo(page).getByRole("heading")).toHaveText("Nå det inden kl. 17:00");
+  await page.clock.fastForward(61_000);
+  await expect(todo(page)).toHaveCount(0);
+  await expect(steps(page)).not.toContainText("Træner du nu");
+});
+
+for (const lang of ["en", "da", "fr", "es", "nl"]) {
+  test(`siden passer på en smal telefon på ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await open(page, "/dashboard", { answer: { ...PAGE_TODAY, todo: [...PAGE_TODAY.todo, ...PAGE_TRAIN_ONLY.todo.slice(1)] } });
+    await page.evaluate((value) => window.sessionStorage.setItem("e2e_lang", value), lang);
+    for (const path of ["/dashboard", PATH]) {
+      await page.goto(path);
+      await expect(path === PATH ? steps(page) : line(page)).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      const text = await page.locator("main").innerText();
+      expect(text).not.toMatch(/seasonChange|[{}]|\btodo\.|\bsteps\.|\bwhen\./);
+    }
+    for (const link of await todo(page).getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+}

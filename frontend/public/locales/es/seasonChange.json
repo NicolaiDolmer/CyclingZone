@@ -1,0 +1,50 @@
+{
+  "title": "Cambio de temporada",
+  "subtitle": "{date} a las {time}, hora danesa",
+  "todo": {
+    "titleDay": "Haz esto antes del {day} a las {time}",
+    "titleToday": "Haz esto antes de las {time}",
+    "contracts": "{count, plural, one {# contrato caduca} other {# contratos caducan}}",
+    "juniorRiders": "{riders} de {needed} júniors para las carreras",
+    "u23Riders": "{riders} de {needed} ciclistas sub-23 para las carreras",
+    "juniorTrainOnly": "El equipo júnior está en Solo entrenar y pierde su plaza en las carreras",
+    "u23TrainOnly": "El equipo sub-23 está en Solo entrenar y pierde su plaza en las carreras",
+    "wages": "Te faltan unos {amount} para los salarios",
+    "wagesLoan": "Te faltan unos {amount} para los salarios y recibirás un préstamo de emergencia",
+    "errorTitle": "No se pudieron cargar los números de tu equipo"
+  },
+  "steps": {
+    "title": "Así funciona",
+    "train": "Si entrenas ahora, cuenta la forma que tus ciclistas tienen hoy",
+    "ends": "Termina la temporada {season}",
+    "divisions": "Hay equipos que suben y bajan",
+    "contracts": "Caducan contratos",
+    "formAndFatigue": "La forma se acerca a {form} y todos empiezan con fatiga {fatigue}",
+    "form": "La forma se acerca a {form}",
+    "fatigue": "Todos empiezan con fatiga {fatigue}",
+    "injuries": "Las lesiones desaparecen",
+    "sponsorAndWages": "Entra el dinero de patrocinio, salen los salarios",
+    "sponsor": "Entra el dinero de patrocinio",
+    "opensAuctionsContinue": "Empieza la temporada {season}. Las subastas continúan",
+    "opensAuctionsAgain": "Empieza la temporada {season} y puedes volver a iniciar subastas",
+    "midnight": "Si no has entrenado, el juego entrena por ti",
+    "raceFree": "Sin carreras",
+    "raceFreeYouthReady": "Sin carreras. Los grupos juveniles están listos",
+    "firstRace": "Primera carrera de la temporada {season}",
+    "firstJuniorRace": "Primera carrera júnior"
+  },
+  "when": {
+    "before": "{day} antes de las {time}",
+    "after": "Justo después"
+  },
+  "error": {
+    "title": "No se pudo cargar el cambio de temporada",
+    "description": "Vuelve a intentarlo en un momento.",
+    "retry": "Reintentar"
+  },
+  "empty": {
+    "title": "No hay cambio de temporada ahora",
+    "description": "El próximo aparecerá aquí cuando se acerque.",
+    "action": "Abrir el calendario"
+  }
+}

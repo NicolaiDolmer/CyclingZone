@@ -13,9 +13,9 @@ const at = (iso: string) => new Date(iso);
 
 // ---------------------------------------------------------------- hvornår siden vises
 
-test("siden vises fra syv dage før skiftet og ikke før", () => {
-  assert.equal(seasonChangeWindow({ plannedAt: PLANNED, now: at("2026-12-18T22:59:00Z") }).visible, false);
-  assert.equal(seasonChangeWindow({ plannedAt: PLANNED, now: at("2026-12-18T23:01:00Z") }).visible, true);
+test("siden vises fra seks dage før skiftet, så \"lørdag\" aldrig kan være lørdagen før", () => {
+  assert.equal(seasonChangeWindow({ plannedAt: PLANNED, now: at("2026-12-19T22:59:00Z") }).visible, false);
+  assert.equal(seasonChangeWindow({ plannedAt: PLANNED, now: at("2026-12-19T23:01:00Z") }).visible, true);
 });
 
 test("fristen er åben til kl. 17 og lukket fra kl. 17", () => {

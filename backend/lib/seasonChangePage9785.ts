@@ -26,8 +26,8 @@ import {
 import type { YouthSquad } from "./youthSeasonGroups8931.ts";
 
 export const SEASON_CHANGE_PAGE_FLAG = "season_change_page_9785";
-/** Samme dag som den første påmindelse i indbakken (#7250). */
-export const VISIBLE_DAYS_BEFORE = 7;
+/** Under en uge, så en ugedag på siden ("lørdag kl. 17:00") kun kan betyde én dato. */
+export const VISIBLE_DAYS_BEFORE = 6;
 /** Grupperne lægges om lige efter skiftet til sæson 7, og kun der koster "Kun træning" pladsen (#8931). */
 export const YOUTH_REGROUP_SEASON = 7;
 /** #8875: tændt fortsætter auktionerne hen over skiftet. Slukket slutter de alle før det. */
