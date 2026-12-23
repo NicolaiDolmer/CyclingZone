@@ -272,7 +272,7 @@
     "saveFirst": "Du har ugemt taktik. Gem den med \"Gem taktik\", før du gemmer truppen, ellers går den tabt."
   },
   "peak": {
-    "target": "Formtop-mål: {race}, starter {date}. Kryds ryttere af og anvend.",
+    "target": "Formtop-mål: {race} ({date}). Kryds ryttere af og anvend.",
     "targetClosed": "{race} kan ikke længere være formtop-mål (løbet er startet eller ikke i din kalender).",
     "selected": "{count, plural, =0 {Ingen valgt} other {# valgt}}",
     "col": {

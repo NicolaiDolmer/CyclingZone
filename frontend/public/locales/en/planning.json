@@ -272,7 +272,7 @@
     "saveFirst": "You have unsaved tactics. Save them with \"Save tactics\" before saving the squad, or they are lost."
   },
   "peak": {
-    "target": "Peak target: {race}, starts {date}. Tick riders and apply.",
+    "target": "Peak target: {race} ({date}). Tick riders and apply.",
     "targetClosed": "{race} can no longer be a peak target (it has started or is not in your calendar).",
     "selected": "{count, plural, =0 {None selected} other {# selected}}",
     "col": {

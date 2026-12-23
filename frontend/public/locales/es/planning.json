@@ -272,7 +272,7 @@
     "saveFirst": "Tienes táctica sin guardar. Guárdala con \"Guardar táctica\" antes de guardar el equipo, o se perderá."
   },
   "peak": {
-    "target": "Objetivo de pico: {race}, empieza el {date}. Marca corredores y aplica.",
+    "target": "Objetivo de pico: {race} ({date}). Marca corredores y aplica.",
     "targetClosed": "{race} ya no puede ser objetivo de pico (ha empezado o no está en tu calendario).",
     "selected": "{count, plural, =0 {Ninguno seleccionado} one {# seleccionado} other {# seleccionados}}",
     "col": {
