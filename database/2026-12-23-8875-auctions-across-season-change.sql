@@ -23,6 +23,9 @@
 --
 --   5. Salary at the change may take a team below zero (owner 22/12: no emergency loan). A lead it
 --      held when the change started still stands at that price. Every other bid needs full cover.
+--   6. After the opening the release of riders with an old contract runs while managers trade. The
+--      check for an open auction and the release are one step that holds the rider, and so does a
+--      new auction. Whoever comes second sees what the first one did.
 --
 -- Idempotent. No existing rows are changed by the migration itself.
 BEGIN;
@@ -468,6 +471,67 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.finalize_academy_acquisition(uuid, uuid, bigint, bigint, integer, integer, timestamptz, jsonb, text, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finalize_academy_acquisition(uuid, uuid, bigint, bigint, integer, integer, timestamptz, jsonb, text, integer) TO service_role;
+
+-- ── 6. released or on auction, never both ────────────────────────────────────
+-- 'released', 'on_auction', or 'changed': no longer the rider the caller read (sold, moved, extended).
+-- FOR UPDATE waits for a new auction that is being written, because its insert holds the rider FOR KEY
+-- SHARE; the auctions are read afterwards, in a statement of their own. The team lock comes first, as in
+-- defer_system_release_9258 and create_market_auction_2176. A rider in a stage race goes through the
+-- former. The fields are buildContractReleasePatch in backend/lib/contractExpiryRelease.js.
+CREATE OR REPLACE FUNCTION public.release_expired_rider_8875(p_rider_id uuid, p_team_id uuid, p_season_number integer)
+RETURNS text
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF p_rider_id IS NULL OR p_team_id IS NULL OR p_season_number IS NULL THEN
+    RAISE EXCEPTION 'Missing rider release input' USING ERRCODE = '22023';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_team_id::text, 0));
+  PERFORM 1 FROM public.riders
+    WHERE id = p_rider_id AND team_id = p_team_id AND pending_team_id IS NULL AND contract_end_season <= p_season_number
+    FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN 'changed';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.auctions WHERE rider_id = p_rider_id AND status IN ('active', 'extended')) THEN
+    RETURN 'on_auction';
+  END IF;
+  UPDATE public.riders
+    SET team_id = NULL, pending_team_id = NULL, salary = NULL, contract_length = NULL, contract_end_season = NULL,
+        acquired_at = NULL, is_academy = CASE WHEN is_academy THEN false ELSE is_academy END
+    WHERE id = p_rider_id;
+  RETURN 'released';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.release_expired_rider_8875(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.release_expired_rider_8875(uuid, uuid, integer) TO service_role;
+
+-- The other order: the rider was set free after the request read him as the team's own. An auction with
+-- a seller and no first bid is a team selling its own rider; a free agent always has a first bid.
+CREATE OR REPLACE FUNCTION public.refuse_auction_of_released_rider_8875()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF public.auctions_cross_season_8875_on() THEN
+    -- Wait for a release that is being written, before the rider is read. The guard of #9258 takes the
+    -- same lock just before; this one does not depend on that.
+    PERFORM 1 FROM public.riders WHERE id = NEW.rider_id FOR KEY SHARE;
+    IF EXISTS (SELECT 1 FROM public.riders WHERE id = NEW.rider_id AND team_id IS NULL) THEN
+      RAISE EXCEPTION 'rider_left_team_8875: rider % was released', NEW.rider_id USING ERRCODE = 'P0001';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.refuse_auction_of_released_rider_8875() FROM PUBLIC, anon, authenticated, service_role;
+
+-- "zz" sorts last: the triggers that lock a team come before the rider is locked.
+CREATE OR REPLACE TRIGGER zz_rider_left_team_8875 BEFORE INSERT ON public.auctions
+  FOR EACH ROW WHEN (NEW.status IN ('active', 'extended') AND NEW.seller_team_id IS NOT NULL AND NEW.current_bidder_id IS NULL)
+  EXECUTE FUNCTION public.refuse_auction_of_released_rider_8875();
 
 -- ── 1 + 4. the pause follows the change ──────────────────────────────────────
 -- 10 minutes from p_opened_at inside the opening hours; after closing time (or before opening

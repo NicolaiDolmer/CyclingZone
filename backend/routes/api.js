@@ -46,7 +46,7 @@ import {
   FREE_AGENT_MIN_DURATION_HOURS,
 } from "../lib/auctionEngine.js";
 import { fetchSeasonTransitionBoundary } from "../lib/seasonTransitionBoundary.js";
-import { AUCTIONS_PAUSED_CODE, AUCTIONS_PAUSED_RESPONSE, EXPIRED_ON_AUCTION_RESPONSE, SETTLEMENT_BUSY_CODE, expiredOnAuction, outsideSeasonChange, seasonChangeLimit, seasonChangeLimitBody } from "../lib/auctionSeasonChange8875.ts";
+import { AUCTIONS_PAUSED_CODE, AUCTIONS_PAUSED_RESPONSE, EXPIRED_ON_AUCTION_RESPONSE, SETTLEMENT_BUSY_CODE, expiredOnAuction, isRiderLeftTeamError, outsideSeasonChange, seasonChangeLimit, seasonChangeLimitBody } from "../lib/auctionSeasonChange8875.ts";
 import { auctionSeasonState, riderAuctionMustEndBefore } from "../lib/auctionSeasonState8875.ts";
 import { applyNameSearch } from "../lib/riderNameSearch.js";
 import { splitGcWinsSafe } from "../lib/dashboardRiderRankingGcSplit.js";
@@ -8133,6 +8133,9 @@ router.post("/auctions", requireAuth, marketWriteLimiter, auctionsOpen8875, asyn
     if (isPendingReleaseGuardError(error)) { // #9258: frigivelsen blev skrevet mellem tjekket ovenfor og oprettelsen
       const issue = await getPendingReleaseTradeIssue(supabase, rider.id) ?? pendingReleaseTradeIssue(null);
       return res.status(issue.status).json(issue.body);
+    }
+    if (isRiderLeftTeamError(error)) { // #8875: samme svar som rider_state_changed ovenfor
+      return res.status(409).json({ error: "This rider is no longer on your team", errorCode: "rider_state_changed" });
     }
     // Unique-violation på uniq_auctions_one_active_per_rider betyder en parallel
     // request (typisk dobbeltklik) lige nåede at oprette auktion på samme rytter

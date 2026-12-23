@@ -48,7 +48,7 @@ import { captureException } from "./sentry.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
 import { refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 import { buildContractRosterNotification } from "./contractNoticeRoster.js";
-import { crossingAuctionCheck } from "./auctionSeasonChange8875.ts";
+import { crossingRelease } from "./auctionSeasonChange8875.ts";
 
 export const CONTRACT_EXPIRED_RELEASE_TYPE = "contract_expired_release";
 
@@ -216,10 +216,10 @@ export async function releaseExpiredContractRiders({
 
   // Kan løbene ikke læses, kastes der: ingen frigives, før vi ved, hvem der kører.
   let raceByRider;
-  let isOnAuction;
+  let crossing;
   try {
     raceByRider = await getActiveStageRaceByRider(supabase, candidates.map((/** @type {any} */ r) => r.id));
-    isOnAuction = await crossingAuctionCheck(supabase, candidates.map((/** @type {any} */ r) => r.id));
+    crossing = await crossingRelease(supabase, candidates.map((/** @type {any} */ r) => r.id));
   } catch (err) {
     /** @type {any} */ (err).partialStats = { ...stats };
     throw err;
@@ -229,7 +229,7 @@ export async function releaseExpiredContractRiders({
     try {
       // #9258: handlen er aftalt og betalt. Også når løbet lige er slut: flushen flytter ham.
       if (rider.pending_team_id) { stats.deferredByTrade += 1; continue; }
-      if (await isOnAuction(rider.id)) { stats.deferredByAuction += 1; continue; }
+      if (await crossing?.isOnAuction(rider.id)) { stats.deferredByAuction += 1; continue; }
       const raceId = raceByRider.get(rider.id);
       if (raceId !== undefined) {
         const waiting = await deferSystemReleaseUntilRaceEnds(supabase, {
@@ -244,7 +244,10 @@ export async function releaseExpiredContractRiders({
       // #7246: trg_record_rider_team_exit snapshots OLD contract fields into event.meta
       // in this same UPDATE. Do not insert a second ownership event here (#6504).
       const patch = buildContractReleasePatch(rider);
-      const { data: released, error } = await supabase
+      // #8875: tændt handles der, mens frigivelsen kører, så tjek og frigivelse er ét skridt i databasen.
+      const atomic = crossing ? await crossing.release(rider, seasonNumber) : null;
+      if (atomic?.status === "on_auction") { stats.deferredByAuction += 1; continue; }
+      const { data: released, error } = atomic ? { data: atomic.status === "released" ? [rider] : [], error: atomic.error } : await supabase
         .from("riders")
         .update(patch)
         .eq("id", rider.id)

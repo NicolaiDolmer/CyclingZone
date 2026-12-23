@@ -35,16 +35,35 @@ async function openAmong(supabase: Db, riderIds: string[]): Promise<Set<string>>
   return new Set(rows.map((row) => row.rider_id));
 }
 
-/**
- * The same question for a loop that releases riders one by one. The answer asks again for each
- * rider, right before his turn: his manager may put him up again while the loop runs, and a rider
- * who is set free during an open auction costs the buyer money the seller never gets. Off: always no.
- */
-export async function crossingAuctionCheck(supabase: Db, riderIds: string[]): Promise<(riderId: string) => Promise<boolean>> {
-  if (riderIds.length === 0 || !(await isAuctionsCrossSeasonOn(supabase))) return async () => false;
-  const first = await openAmong(supabase, riderIds);
-  return async (riderId) => first.has(riderId) || (await openAmong(supabase, [riderId])).has(riderId);
+/** Set free, on an open auction, or no longer as the caller read him (sold, moved, extended). */
+type ReleaseStatus = "released" | "on_auction" | "changed";
+export interface CrossingRelease {
+  isOnAuction: (riderId: string) => Promise<boolean>;
+  release: (rider: { id: string; team_id: string }, seasonNumber: number) => Promise<{ status: ReleaseStatus | null; error: DbError }>;
 }
+
+/**
+ * For the loop that releases riders one by one while managers trade: a rider who is set free during
+ * an open auction costs the buyer money the seller never gets. `isOnAuction` asks again for each
+ * rider, right before his turn. `release` is the check and the release in one step in the database,
+ * so a new auction in the same moment is either seen or refused. Off: null, release as before.
+ */
+export async function crossingRelease(supabase: Db, riderIds: string[]): Promise<CrossingRelease | null> {
+  if (riderIds.length === 0 || !(await isAuctionsCrossSeasonOn(supabase))) return null;
+  const first = await openAmong(supabase, riderIds);
+  return {
+    isOnAuction: async (riderId) => first.has(riderId) || (await openAmong(supabase, [riderId])).has(riderId),
+    release: async (rider, seasonNumber) => {
+      const { data, error } = await supabase.rpc("release_expired_rider_8875", {
+        p_rider_id: rider.id, p_team_id: rider.team_id, p_season_number: seasonNumber });
+      if (!error && !["released", "on_auction", "changed"].includes(data)) throw new Error(`auctionSeasonChange8875: unknown release status: ${data}`);
+      return { status: error ? null : data, error };
+    },
+  };
+}
+
+/** The rider was set free between the request's own check and the insert. The database refused the auction. */
+export const isRiderLeftTeamError = (error: DbError): boolean => String(error?.message ?? "").includes("rider_left_team_8875");
 
 /** Did the rider's contract run out before this season? */
 const contractRanOut = (rider: any, seasonNumber: number): boolean =>

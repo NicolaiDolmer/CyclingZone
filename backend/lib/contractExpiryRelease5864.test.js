@@ -127,6 +127,14 @@ function makeDb(seed) {
 
   // #9258: databasen skriver hoejst een ventende frigivelse pr. rytter (defer_system_release_9258).
   async function rpc(name, args) {
+    // #8875: tjek og frigivelse i ét skridt; den ægte funktion prøves i auctionAcrossChange8875.pglite.test.js.
+    if (name === "release_expired_rider_8875") {
+      const row = tables.riders.find((r) => r.id === args.p_rider_id && r.team_id === args.p_team_id && r.contract_end_season <= args.p_season_number);
+      if (!row) return { data: "changed", error: null };
+      if (tables.auctions.some((a) => a.rider_id === row.id && ["active", "extended"].includes(a.status))) return { data: "on_auction", error: null };
+      Object.assign(row, buildContractReleasePatch(row));
+      return { data: "released", error: null };
+    }
     if (name !== "defer_system_release_9258") throw new Error(`fake: rpc ${name} unsupported`);
     const known = tables.pending_rider_releases.some((r) => r.rider_id === args.p_rider_id);
     if (!known) tables.pending_rider_releases.push({ rider_id: args.p_rider_id, team_id: args.p_team_id, status: "pending" });
@@ -416,6 +424,25 @@ test("#8875: sættes en rytter til salg igen, mens frigivelsen kører, bliver ha
   const off = await run([]);
   assert.equal(off.reads, 0, "slukket spørges der slet ikke til auktioner");
   assert.ok(RELEASED(off.db.rider("h-sen-exp")));
+});
+
+test("#8875: åbner auktionen efter det sidste tjek, afgør databasen det; en anden fejl tælles som fejl", async () => {
+  const run = async (answer) => {
+    const db = makeDb({ ...seed(), app_config: ON });
+    const { notify, calls } = notifyRecorder();
+    const rpc = async (name, args) => (args.p_rider_id === "h-sen-exp" && answer(db)) || db.supabase.rpc(name, args);
+    const stats = await releaseExpiredContractRiders({ now: NOW, supabase: { ...db.supabase, rpc }, seasonNumber: 4, notify });
+    return { db, stats, told: JSON.stringify(calls).includes("h-sen-exp") };
+  };
+  const late = await run((db) => { db.tables.auctions.push({ id: "a2", rider_id: "h-sen-exp", seller_team_id: "H", status: "active" }); });
+  assert.deepEqual([late.db.rider("h-sen-exp").team_id, late.stats.deferredByAuction, late.stats.failed, late.told], ["H", 1, 0, false]);
+  const extended = await run((db) => { db.rider("h-sen-exp").contract_end_season = 6; });
+  assert.deepEqual([extended.db.rider("h-sen-exp").team_id, extended.stats.failed, extended.told], ["H", 0, false], "forlænget imens");
+  for (const answer of [{ data: null, error: { message: "timeout" } }, { data: "noget nyt", error: null }]) {
+    const { db, stats } = await run(() => answer);
+    assert.deepEqual([db.rider("h-sen-exp").team_id, stats.failed], ["H", 1]);
+    assert.ok(RELEASED(db.rider("h-jun-exp")), "de andre frigives");
+  }
 });
 
 test("#8875 (19): slukket frigives han ved skiftet som i dag, og auktionsjobbet frigiver ingen", async () => {

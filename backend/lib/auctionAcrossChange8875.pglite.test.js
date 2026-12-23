@@ -131,7 +131,7 @@ async function everyKind(w) {
   for (let i = 0; i < 2; i++) await rider({ team_id: teams.promo, squad: "u23", is_academy: true, birthdate: born(23) });
   const { seller, buyer, poor, full, promo } = teams;
   const cast = {
-    free: await sale({ team_id: null }, SOON, buyer, 50_000, { seller_team_id: buyer }),
+    free: await sale({ team_id: null }, SOON, buyer, 50_000, { seller_team_id: buyer, current_bidder_id: buyer }),
     own: await sale({ team_id: seller }, LATER, buyer, 60_000),
     youth: await sale(youth(18), LATER, buyer, 30_000, junior),
     expiredSold: await sale({ team_id: seller, contract_end_season: 6 }, LATER, buyer, 40_000),
@@ -458,6 +458,64 @@ test("#8875 + #8531 (21): an auction settles while its rider declines, in both o
   assert.deepEqual((await decline.result).value.rows[0].result, { riders: 1, points: 1 });
   assert.equal((await levels(w, riders)).turns31.climbing, after.turns31.climbing - 1);
   assert.equal((await w.get("riders", riders.turns31)).team_id, teams.full);
+});
+
+test("#8875: a rider is set free or put up for auction again, never both, in both orders", twoConnections, async (t) => {
+  const w = await world(t);
+  const { db, supabase } = w, other = await w.connect();
+  const { cast, teams } = await everyKind(w);
+  const { advance, settle } = runs(w);
+  const { riderId } = cast.expiredUnsold;
+  const relist = (seller, bidder = null, rider = riderId) => other.query(`INSERT INTO auctions(id, rider_id, seller_team_id, current_bidder_id, status, starting_price, current_price, min_increment, calculated_end)
+    VALUES (gen_random_uuid(), $1, $2, $3, 'active', 1000, 1000, 1, '2099-12-29T12:00:00Z') RETURNING id`, [rider, seller, bidder]);
+  const openOn = async (rider = riderId) => (await db.query("SELECT count(*)::int AS n FROM auctions WHERE rider_id=$1 AND status IN ('active','extended')", [rider])).rows[0].n;
+  assert.equal((await advance()).status, "published");
+  assert.equal((await w.get("riders", riderId)).team_id, teams.seller, "on auction at the change, so he stayed");
+
+  // The new auction came first and is not finished yet: the release waits for it, and then leaves him alone.
+  await db.query("UPDATE auctions SET status='completed' WHERE id=$1", [cast.expiredUnsold.auctionId]);
+  await other.exec("BEGIN");
+  const { rows: [auction] } = await relist(teams.seller);
+  const release = await waits(settle(LATER));
+  await other.exec("COMMIT");
+  assert.equal((await release.result).error, undefined);
+  assert.deepEqual([(await w.get("riders", riderId)).team_id, await openOn()], [teams.seller, 1]);
+
+  // Unsold again. The release came first: the new auction waits for it, and is refused because he has left.
+  await db.query("UPDATE auctions SET status='completed' WHERE id=$1", [auction.id]);
+  await db.exec("BEGIN");
+  await db.query("SELECT release_expired_rider_8875($1,$2,6)", [riderId, teams.seller]);
+  const late = await waits(relist(teams.seller));
+  await db.exec("COMMIT");
+  assert.match((await late.result).error.message, /rider_left_team_8875/);
+  const free = await w.get("riders", riderId);
+  assert.deepEqual([free.team_id, await openOn()], [null, 0]);
+  // Anyone may still put the free agent up, with the first bid, as always.
+  await relist(teams.buyer, teams.buyer);
+  assert.equal(await openOn(), 1);
+
+  // The release writes what the change's own release writes, and nothing when the rider is no longer as it was read.
+  const { buildContractReleasePatch } = await import("./contractExpiryRelease.js");
+  const status = async (rider, team) => (await supabase.rpc("release_expired_rider_8875", { p_rider_id: rider, p_team_id: team, p_season_number: 6 })).data;
+  for (const more of [{}, { squad: "u23", is_academy: true, birthdate: born(20) }]) {
+    const rider = await w.rider({ team_id: teams.seller, contract_end_season: 6, ...more });
+    const before = await w.get("riders", rider);
+    assert.equal(await status(rider, teams.buyer), "changed", "another team's rider");
+    for (const change of [{ contract_end_season: 8 }, { pending_team_id: teams.buyer }]) {
+      await supabase.from("riders").update(change).eq("id", rider);
+      assert.equal(await status(rider, teams.seller), "changed", JSON.stringify(change));
+      await supabase.from("riders").update({ contract_end_season: 6, pending_team_id: null }).eq("id", rider);
+    }
+    assert.deepEqual(await w.get("riders", rider), before);
+    assert.equal(await status(rider, teams.seller), "released");
+    assert.deepEqual(await w.get("riders", rider), { ...before, ...buildContractReleasePatch(before) });
+  }
+
+  // Switch off: a new auction is written exactly as today.
+  await db.exec("UPDATE app_config SET value='\"off\"' WHERE key='auctions_cross_season_8875'");
+  const loose = await w.rider({ team_id: null });
+  await relist(teams.seller, null, loose);
+  assert.equal(await openOn(loose), 1);
 });
 
 const TOKEN = id(501);
