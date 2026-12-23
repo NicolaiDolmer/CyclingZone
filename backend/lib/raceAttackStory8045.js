@@ -207,6 +207,14 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const outOfRace = new Set();
   const out = [];
   const cracks = new Map();
+  // Motoren kan skrive en samling, før rytteren angriber eller hentes, og stemple den med et sted længere fremme.
+  // Stedet er hændelsens eget; hvem der sad hvor, og hvad gruppen hed, følger loggens rækkefølge.
+  const logNr = new Map(events.map((e, i) => [e, i]));
+  const beforeAttack = (id, e) => state.get(id)?.phase === "racing" && logNr.get(e) < state.get(id).logNr;
+  const renames = events.filter((e) => e?.type === "group_merged" && validId(e.params?.group_id)
+    && validId(e.params?.into_group_id) && !isFinaleGroup(e.params.into_group_id));
+  const refNameAt = (s, e) => renames.reduce((name, r) => (
+    r.params.group_id === name && logNr.get(r) > s.logNr && logNr.get(r) < logNr.get(e) ? r.params.into_group_id : name), s.ref);
   const emit = (s, phase, km, time, extra = {}) => {
     if (time != null && s.time != null && time < s.time) return;
     if (time != null) s.time = time;
@@ -233,7 +241,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       // En ny gruppe uden kilde siger ikke, hvem rytteren angreb fra.
       const ref = source ?? (explicit || validId(e.params.group_id) ? null : road.groupOf(id));
       const s = {
-        id, climb, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e),
+        id, climb, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e), logNr: logNr.get(e),
         attackId: e.params.attack_id ?? linked?.attack_id ?? `${id}:${km}:${out.length}`,
         startGroup: e.params.group_id, recordedId: e.params.attack_id,
         phase: "racing", away: false, lastGap: null, cracked: false,
@@ -269,6 +277,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   function onSplit(e) {
     const { source_group_id: src, group_id: grp, cause } = e.params ?? {};
     const riders = idsOf(e.params?.rider_ids).filter((id) => {
+      // Splittet, der skabte gruppen, han angreb fra, kan ikke sætte ham tilbage i den.
+      if (state.get(id)?.ref === grp && beforeAttack(id, e)) return false;
       const start = startForUntimedSplit8045(e, id, starts);
       if (!start) return true;
       linkedSplits.set(start, e.params);
@@ -356,9 +366,10 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       return;
     }
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
-    road.merge(from, into, idsOf(riders));
+    const refAtContact = new Map([...state.values()].map((s) => [s.id, refNameAt(s, e)]));
+    road.merge(from, into, idsOf(riders).filter((id) => !beforeAttack(id, e)));
     for (const s of state.values()) {
-      const refBefore = s.ref;
+      const refBefore = refAtContact.get(s.id), wasApart = mineBefore.get(s.id) !== s.ref;
       if (s.ref === from) {
         s.ref = into;
         s.untimedRefKm = placeTime(e) == null ? placeKm(e) : null;
@@ -368,7 +379,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const mine = mineBefore.get(s.id);
       if (mine !== road.groupOf(s.id)) s.untimedMoveKm = placeTime(e) == null ? placeKm(e) : null;
       const contact = { group: labelOf(road, into), from_group_id: from, into_group_id: into };
-      if ((mine === from && into === refBefore) || (mine === into && from === refBefore)) {
+      const together = wasApart && road.groupOf(s.id) === s.ref;
+      if ((mine === from && into === refBefore) || (mine === into && from === refBefore) || together) {
         if (s.away && afterStart(s, placeKm(e), placeTime(e))) emit(s, "caught", placeKm(e), placeTime(e), contact);
         s.phase = "done";
       } else if (mine === from && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
@@ -471,7 +483,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
       let pair = pairs.get(s);
       if (!pair || pair.mine !== mine || pair.ref !== s.ref) {
-        pair = { mine, ref: s.ref };
+        // Får gruppen, han angreb fra, et nyt navn i mål bagefter, er hans egen måltid den samme.
+        const own = pair?.mine === mine && !pair.measured ? { tA: pair.tA, mineGap: pair.mineGap } : null;
+        pair = { mine, ref: s.ref, ...own };
         pairs.set(s, pair);
       }
       if (pair.measured) continue;

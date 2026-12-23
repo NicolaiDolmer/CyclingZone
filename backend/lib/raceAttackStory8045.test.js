@@ -675,6 +675,67 @@ test("#8846: et sent angreb uden kildegruppe låner hverken feltets ur eller en 
   }
 });
 
+// ── Motoren skriver et stykkes sammenkørsler før det sene angreb, men stempler dem med et senere sted (dommen 23/12) ──
+const logged = (type, km, time, params = {}, segmentKm = km) => ({ type, km: segmentKm, params: { exact_km: km, exact_time: time, ...params } });
+const merged = (km, time, from, into, riders, segmentKm = km) => logged("group_merged", km, time, { group_id: from, into_group_id: into, rider_ids: riders }, segmentKm);
+const lateAttack = (km, time, from, group, rider, segmentKm = km) => logged("finale_attack", km, time, { kind: "late_attack", source_group_id: from, group_id: group, rider_ids: [rider], gained_seconds: 14 }, segmentKm);
+const clock = (km, front, gaps) => Object.entries(gaps).map(([group, gap]) => logged("gap_update", km, front + gap, { group_id: group, gap_seconds: gap }));
+const told = (events) => attackStory8045([logged("stage_start", 0, 0, { distance_km: 100, field_count: 40 }), ...events], { timelineVersion: 2, distanceKm: 100 })
+  .map((e) => [e.rider_id, e.phase, e.km, e.time, e.gap_seconds ?? null]);
+const group = ["a", "b", "c"];
+const apart = [logged("peloton_splits", 60, 5400, { source_group_id: "peloton-0", group_id: "g-1", rider_ids: group, cause: "cobbles_sector", gap_seconds: 9 }), ...clock(65, 5800, { "peloton-0": 0, "g-1": 9 })];
+
+test("#8045: en sammenkørsel, der er skrevet før angrebet, henter ikke angriberen, selv om den er stemplet længere fremme", () => {
+  assert.deepEqual(told([...apart,
+    merged(80, 7215, "g-1", "peloton-0", group),
+    lateAttack(72, 6500, "peloton-0", "solo-1", "a", 80), ...clock(80, 7201, { "solo-1": 0, "peloton-0": 14 }),
+    merged(84, 7560, "solo-1", "peloton-0", ["a"]),
+  ]), [["a", "started", 72, 6500, null], ["a", "checkpoint", 80, 7201, 14], ["a", "caught", 84, 7560, null]]);
+});
+
+test("#8045: på samme sted og tid gælder loggens rækkefølge: først kører grupperne sammen, så angriber rytteren", () => {
+  assert.deepEqual(told([...apart,
+    merged(80, 7200, "g-1", "peloton-0", group), merged(80, 7200, "peloton-0", "g-2", [...group, "d", "e"]),
+    lateAttack(80, 7200, "g-2", "solo-1", "a"), ...clock(90, 8100, { "solo-1": 0, "g-2": 35 }),
+  ]), [["a", "started", 80, 7200, null], ["a", "checkpoint", 90, 8100, 35]]);
+});
+
+test("#8045: et split, der er skrevet før angrebet, sætter ikke angriberen tilbage i den gruppe, han lige er kørt fra", () => {
+  assert.deepEqual(told([
+    logged("peloton_splits", 72, 6500, { source_group_id: "peloton-0", group_id: "g-1", rider_ids: group, cause: "cobbles_sector", gap_seconds: 20 }, 80),
+    lateAttack(72, 6500, "g-1", "solo-1", "a", 80), ...clock(80, 7201, { "solo-1": 0, "g-1": 14, "peloton-0": 34 }),
+  ]), [["a", "started", 72, 6500, null], ["a", "checkpoint", 80, 7201, 14]]);
+});
+
+test("#8045: skiftede gruppen, han angreb fra, navn, før han blev hentet, er han hentet dér, hvor loggen siger det", () => {
+  assert.deepEqual(told([...apart,
+    lateAttack(70, 6300, "peloton-0", "solo-1", "d"), ...clock(75, 6750, { "solo-1": 0, "peloton-0": 14, "g-1": 25 }),
+    merged(95, 8600, "peloton-0", "g-1", ["e", "f"]), merged(82, 7400, "solo-1", "g-1", ["d"], 95), ...clock(95, 8600, { "g-1": 0 }),
+  ]), [["d", "started", 70, 6300, null], ["d", "checkpoint", 75, 6750, 14], ["d", "caught", 82, 7400, null]]);
+});
+
+test("#8045: rytteren beholder sin egen måltid, når gruppen, han angreb fra, først får sit navn bagefter", () => {
+  assert.deepEqual(told([
+    lateAttack(90, 8100, "peloton-0", "solo-1", "a"),
+    merged(100, 9073, "peloton-0", "g-2", ["b", "c"]), merged(100, 9000, "solo-1", "finale-winner-0", ["a"]),
+    logged("gap_update", 100, 9073, { group_id: "g-2", gap_seconds: 73 }),
+    logged("finish", 100, 9000, { top: [{ rider_id: "a", rank: 1 }] }),
+  ]), [["a", "started", 90, 8100, null], ["a", "held", 100, 9000, 73]]);
+});
+
+// De tre rigtige etaper fra dommen, uden navne: filmen sagde "hentet" ved det forkerte sted.
+for (const [name, expected] of [
+  ["late-attack-merge-logged-first", [["started", 172.43], ["caught", 184.08]]],
+  ["late-attack-hilly-merge-logged-first", [["started", 179.65], ["checkpoint", 190, 12], ["caught", 193.8]]],
+  ["attack-from-a-renamed-group", [["started", 158.2], ["held", 161, 16], ["checkpoint", 163.5, 13], ["caught", 164.51]]],
+]) {
+  test(`#8045: ${name}: angriberen er hentet dér, hvor loggen siger det`, () => {
+    const stage = FIXTURE[name];
+    const mine = story(stage).filter((e) => e.rider_id === stage.attacker);
+    assert.deepEqual(mine.map((e) => [e.phase, e.km, ...(e.gap_seconds == null ? [] : [e.gap_seconds])]), expected);
+  });
+}
+
 // #8045 · Dommen 5/12 pegede på to rigtige etaper fra sæson 6, hvor filmen fortalte forkert. Her ligger de uden
 // navne. `official` er tiderne fra resultatlisten: et facit, der ikke kommer fra loggen eller læseren.
 const officialSeconds = (gap) => {

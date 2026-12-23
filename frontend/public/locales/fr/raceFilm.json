@@ -99,8 +99,8 @@
         "many": "{riders} n'ont plus rien et perdent le contact avec {group}."
       },
       "outpaced": {
-        "one": "{rider} ne peut pas suivre le rythme de {group}.",
-        "many": "{riders} ne peuvent pas suivre le rythme de {group}."
+        "one": "{rider} ne peut pas suivre {group}.",
+        "many": "{riders} ne peuvent pas suivre {group}."
       }
     },
     "held": {

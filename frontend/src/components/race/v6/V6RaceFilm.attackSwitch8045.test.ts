@@ -1,0 +1,103 @@
+// #8045 · Kontakten attack_story_8045 og hele løbsfilmen, tegnet uden browser.
+// Slukket er filmen den, spillerne har i dag. Etapen er fiktiv og valgt, så hver af filmens tre porte
+// (referatet, grupperne på vejen og forklaringen under en linje) ville kunne ses, hvis den faldt væk.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { transformSync } from "rolldown/utils";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createInstance } from "i18next";
+import ICU from "i18next-icu";
+import { I18nextProvider } from "react-i18next";
+import { buildRaceStory } from "../../../../../backend/lib/raceStory.js";
+
+type Film = { h: typeof createElement; log: unknown; km: number; on: boolean };
+const film = ((globalThis as Record<string, unknown>).__czFilm = { h: createElement, log: null, km: 0, on: false } as Film);
+
+// Netværk, kit og links er stubbet. Filmens start og kontaktens svar sættes af prøven; resten er spillets egen kode.
+const STUB_PREFIX = "cz-stub:";
+const own = (file: string) => new URL(file, import.meta.url).href;
+const box = (...names: string[]) => `const { h } = globalThis.__czFilm; const b = (p) => h("div", null, p.title, p.meta, p.action, p.children); ${names.map((n) => `export const ${n} = b;`).join(" ")}`;
+const STUBS: Array<{ name: string; match: RegExp; source: string }> = [
+  { name: "timeline", match: /\/useStageTimeline(\.[jt]s)?$/, source: "export const useStageTimeline = () => ({ timeline: globalThis.__czFilm.log, loading: false, error: false });" },
+  { name: "orders", match: /\/tacticsOrdersAdapter(\.[jt]s)?$/, source: "export const fetchTeamOrders = () => new Promise(() => {});" },
+  { name: "flags", match: /\/playerFeatureFlags(\.[jt]s)?$/, source: "export const fetchPlayerFeatureFlags = () => new Promise(() => {});" },
+  { name: "gate", match: /\/I18nReadyGate(\.jsx)?$/, source: "export default (p) => p.children;" },
+  { name: "supabase", match: /\/supabase(\.[jt]s)?$/, source: "export const supabase = {};" },
+  { name: "links", match: /\/(RiderLink|Flag|TerrainTypeGlyph)\.jsx$/, source: `${box("Flag")} export default b;` },
+  { name: "kit", match: /\/ui(\/index(\.js)?)?$/, source: `${box("Section", "SectionHeader", "SectionStack", "Button", "Segmented", "SkeletonLines", "Skeleton", "Tabs", "TabList", "Tab", "Toggle", "EmptyState", "PageLoader", "Modal", "HeroStats", "Tooltip", "Card")} const i = () => null; ${["Check", "Info", "Minus", "X", "ChevronDown", "ChevronUp", "ChevronLeft", "ChevronRight", "Flag", "ArrowRight", "Plus", "Lock", "Star", "Play", "Pause"].map((n) => `export const ${n}Icon = i;`).join(" ")}` },
+  { name: "model", match: /\/v6StoryExtrasModel\.ts$/, source: `export * from "${own("./v6StoryExtrasModel.ts")}?film"; export const v6FilmStartKm = () => globalThis.__czFilm.km;` },
+  { name: "attack", match: /\/AttackStory8045\.tsx$/, source: `export * from "${own("../AttackStory8045.tsx")}?film"; export { default } from "${own("../AttackStory8045.tsx")}?film"; export const useAttackStory8045Enabled = () => globalThis.__czFilm.on;` },
+];
+const loader = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const stub = STUBS.find((s) => s.match.test(specifier));
+    if (stub) return { url: `${STUB_PREFIX}${stub.name}`, shortCircuit: true };
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url.startsWith(STUB_PREFIX)) return { format: "module", shortCircuit: true, source: STUBS.find((s) => s.name === url.slice(STUB_PREFIX.length))!.source };
+    const file = url.replace(/\?film$/, "");
+    if (file.startsWith("file:") && /\.(tsx|jsx)$/.test(file)) return {
+      format: "module", shortCircuit: true,
+      source: transformSync(new URL(file).pathname, readFileSync(new URL(file), "utf8"), {
+        lang: file.endsWith(".tsx") ? "tsx" : "jsx", jsx: { runtime: "automatic" }, define: { "import.meta.env.DEV": "false", "import.meta.env": "({})" },
+      }).code,
+    };
+    return nextLoad(url, context);
+  },
+});
+const { default: V6RaceFilm } = await import("./V6RaceFilm.tsx");
+loader.deregister();
+
+const riders = Array.from({ length: 12 }, (_, i) => `r${i}`);
+const at = (km: number, exact_time: number, type: string, params: Record<string, unknown> = {}) => ({ km, type, params: { exact_km: km, exact_time, ...params } });
+const events = [
+  at(0, 0, "stage_start", { field_count: 12, distance_km: 100, profile_type: "hilly" }),
+  at(40, 3600, "breakaway_formed", { group_id: "breakaway-0", rider_ids: ["r0", "r1"] }),
+  at(50, 4500, "gc_reaction", { team_id: "t-2", protected_rider_id: "r2", rider_ids: ["r0", "r1"], status: "started", reason: "threat" }),
+  at(60, 5400, "gap_update", { group_id: "breakaway-0", gap_seconds: 0 }),
+  at(60, 5520, "gap_update", { group_id: "peloton-0", gap_seconds: 120 }),
+  at(70, 6300, "breakaway_caught", { group_id: "breakaway-1", rider_ids: ["r1"] }),
+  at(70, 6300, "group_merged", { group_id: "breakaway-1", into_group_id: "peloton-0", rider_ids: ["r1"] }),
+  at(71, 6390, "breakaway_caught", { group_id: "breakaway-0", rider_ids: ["r0"] }),
+  at(71, 6390, "group_merged", { group_id: "breakaway-0", into_group_id: "peloton-0", rider_ids: ["r0"] }),
+  at(80, 7200, "finale_attack", { kind: "descent", direction: "descent", group_id: "g-1", rider_ids: ["r3"], gained_seconds: 10 }),
+  at(90, 8100, "finale_attack", { kind: "late_attack", source_group_id: "peloton-0", group_id: "solo-1", rider_ids: ["r6"], gained_seconds: 14 }),
+  at(100, 9000, "finish", { win_type: "solo_win", top: riders.map((id, i) => ({ rider_id: id, rank: i + 1, gap: i ? 20 : 0 })) }),
+];
+const rows = riders.map((id, i) => ({ rider_id: id, rider_name: `Rider ${i}`, team_id: `t-${i % 4}`, team_name: `Team ${"ABCD"[i % 4]}`,
+  stage_number: 1, result_type: "stage", rank: i + 1, finish_time: i ? "+0:20" : "2:30:00" }));
+const log = { timeline_version: 2, events, created_at: "2026-12-01T12:00:00Z", story: buildRaceStory({ events, timelineVersion: 2, results: rows, startlist: riders } as never) };
+const locale = (ns: string) => JSON.parse(readFileSync(new URL(`../../../../public/locales/en/${ns}.json`, import.meta.url), "utf8"));
+const i18n = createInstance();
+await i18n.use(ICU).init({ lng: "en", initAsync: false, fallbackLng: false, interpolation: { escapeValue: false }, resources: { en: { races: locale("races"), raceFilm: locale("raceFilm") } } });
+
+/** Filmens tekst med filmen stillet på `km`. */
+function text(on: boolean, km: number) {
+  Object.assign(film, { log, km, on });
+  const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(V6RaceFilm as never, {
+    raceId: "race-8045", stageNumber: 1, isStageRace: true, results: rows, myTeamId: "t-3", stageRoles: null, onShowResults() {},
+    profile: { profile_type: "hilly", distance_km: 100, climbs: [], sprints: [], sectors: [] },
+  })));
+  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+}
+const REASON = /Team C chased because/g;
+
+test("#8045: slukket er filmen den, spillerne har i dag", () => {
+  const end = text(false, 100);
+  assert.match(end, /km 80 2:00:00 3 attacks and gains 0:10 You km 90 2:15:00 6 attacks and gains 0:14 km 100/, "referatet");
+  assert.match(end, /6 attacked at km 90 and gained 0:14 on the bunch\./, "teksten under filmen");
+  assert.equal(end.match(REASON)?.length, 2, "forklaringen under linjen");
+  assert.match(text(false, 20), /Peloton You: 3, 7 \+1 \+0:40/, "grupperne på vejen");
+});
+
+test("#8045: tændt er det samme løb fortalt med angrebets forløb", () => {
+  const end = text(true, 100);
+  assert.match(end, /km 80 2:00:00 3 attacks You km 90 2:15:00 6 attacks Team C km 100/);
+  assert.match(end, /6 attacked at km 90\. 0 won/);
+  assert.equal(end.match(REASON)?.length, 1);
+  assert.match(text(true, 20), /Peloton You: 3, 7 \+1 Leads/);
+});

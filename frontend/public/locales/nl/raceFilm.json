@@ -73,8 +73,8 @@
         "many": "{riders} hebben nu {gap} voorsprong op {group} en winnen nog steeds tijd."
       },
       "shrinking": {
-        "one": "{rider} heeft nog maar {gap} over op {group}, dat dichterbij komt.",
-        "many": "{riders} hebben nog maar {gap} over op {group}, dat dichterbij komt."
+        "one": "{rider} heeft nog maar {gap} over en {group} komt dichterbij.",
+        "many": "{riders} hebben nog maar {gap} over en {group} komt dichterbij."
       },
       "steady": {
         "one": "{rider} heeft nog steeds {gap} voorsprong op {group}.",

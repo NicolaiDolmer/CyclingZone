@@ -1468,6 +1468,10 @@ jobs:
       # en relativ sti gav exit 127 fra frontend/ eller et andet worktree, og vagterne koerte ikke.
       - name: Test hooks run from any working directory (#8206)
         run: node --test scripts/hook-paths.test.mjs
+      # #8331: startbeskeder kommer ikke igen, naar en samtale forkortes, og close-out har
+      # overtaget de to ugentlige opgaver.
+      - name: Test start messages (#8331)
+        run: node --test scripts/start-messages.test.mjs
       # #7837 (Codex-review #7839): arkivet gemmer staged og ikke-staged arbejde, upushede
       # commits uanset base-ref, og giver Ok=false ved enhver ukendt git-status.
       - name: Test worktree archive (#7837)
