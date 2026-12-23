@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { runRiderHistoryCheck } from "./riderHistoryCheck2490.ts";
 import { transport } from "./__fixtures__/trainingRaceSlot9248Schema.js";
 import {
-  ANNA, HISTORY_FLAG, S6, S7, at, chooseFixed, choiceStory, openHistoryPglite, seedWorld, setHistory, type Db,
+  ANNA, BO, HISTORY_FLAG, S6, S7, at, chooseFixed, choiceStory, openHistoryPglite, seedWorld, setHistory, startSeason, type Db,
 } from "./__fixtures__/riderHistory2490World.ts";
 
 /** Serverens klient. `calls` viser, hvad databasen blev spurgt om. */
@@ -63,8 +63,8 @@ test("#2490 valg, der ikke fulgte med ind i en ny sæson, ophører uden besked",
   await setHistory(db, "on");
   await at(db, "2026-12-20T10:00:00Z");
   await chooseFixed(db, [ANNA], "sprint", "hard", { season: S6 });
-  await db.exec(`UPDATE public.seasons SET status = 'completed' WHERE id = '${S6}'; UPDATE public.seasons SET status = 'active' WHERE id = '${S7}';
-    INSERT INTO public.training_plans(team_id, rider_id, season_id, focus, intensity) SELECT team_id, id, '${S7}', 'tempo', 'easy' FROM public.riders WHERE id <> '${ANNA}'`);
+  await startSeason(db, S6, S7);
+  await chooseFixed(db, [BO], "tempo", "easy");
   assert.deepEqual(await run(), { on: true, potential: 0, prognosis: 0, choices: 0, ended: 1 });
   assert.deepEqual(alerts, []);
 });

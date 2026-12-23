@@ -8,7 +8,7 @@ import * as training from "./__fixtures__/trainingRaceSlot9248World.js";
 import {
   ANNA, AWAY, BO, CARL, HIDDEN, HISTORY_FLAG, HISTORY_TABLES, HOME, MANAGER, NOTHING, S5, S6, S7, type Db, type Row,
   appClient, at, carryFixed, changeSeason, check, chooseDay, chooseFixed, choiceStory, clearDays, clearFixed, clearWeek, createPotential, historyCounts, historyDdl,
-  openHistoryPglite, potential, potentialStory, prognosis, prognosisStory, saveWeek, seedWorld, setHistory, startSeason, updatePotential, weekOf,
+  openHistoryPglite, potential, potentialStory, prognosis, prognosisStory, raisePotential, saveWeek, seedWorld, setHistory, startSeason, updatePotential, weekOf,
 } from "./__fixtures__/riderHistory2490World.ts";
 
 const DAY1 = "2026-12-28T04:10:00Z", DAY2 = "2026-12-29T04:10:00Z", DAY3 = "2026-12-30T04:10:00Z", DAY4 = "2026-12-31T04:10:00Z", DAY5 = "2027-01-01T04:10:00Z";
@@ -257,22 +257,21 @@ test("#9664 salg og tilbagekøb: perioden slutter, en ny begynder, og det nye ho
 test("#2490 potentialet: hver ændring af tal eller ord med tidspunkt og grund; samme tal igen er intet", async (t) => {
   const db = await world(t);
   await at(db, DAY1);
-  await createPotential(db, [potential(ANNA, 60, DAY1, { certainty: "unsure", reason: "new_knowledge" })]);
+  await createPotential(db, [potential(ANNA, 50, DAY1, { certainty: "unsure", reason: "new_knowledge" })]);
   await at(db, DAY2);
-  await updatePotential(db, potential(ANNA, 60, DAY2, { certainty: "unsure" })); // samme tal, ny beregning
+  await updatePotential(db, potential(ANNA, 50, DAY2, { certainty: "unsure" })); // samme tal, ny beregning
   await at(db, "2026-12-29T19:00:00Z");
-  await updatePotential(db, potential(ANNA, 60, "2026-12-29T19:00:00Z", { certainty: "fair", reason: "new_knowledge" })); // kun ordet
+  await updatePotential(db, potential(ANNA, 50, "2026-12-29T19:00:00Z", { certainty: "fair", reason: "new_knowledge" })); // kun ordet
   await at(db, DAY3);
-  // raiseEstimatesToLowest: tallet løftes uden en ny beregning.
-  await appClient(db).from("rider_potential_estimates").update({ value: 63, previous_value: 60, previous_certainty: "fair", changed_at: DAY3 }).eq("rider_id", ANNA).eq("team_id", HOME);
+  assert.deepEqual(await raisePotential(db, DAY3), { checked: 1, raised: 1 }); // tallet løftes uden en ny beregning
   await appClient(db).from("rider_potential_estimates").update({ acquired_basis: "bought_scouted" }).eq("rider_id", ANNA).eq("team_id", HOME);
   await at(db, DAY4);
-  await updatePotential(db, potential(ANNA, 63, DAY4, { method: "test-p2" }));
+  await updatePotential(db, potential(ANNA, 55, DAY4, { method: "test-p2" }));
   assert.deepEqual((await potentialStory(db, ANNA)).map((row) => [row.valid_from, row.previous_measured_at, row.value, row.certainty, row.reason, row.method]), [
-    ["12-28 04:10", null, 60, "unsure", "new_knowledge", "test-p1"],
-    ["12-29 19:00", "12-29 04:10", 60, "fair", "new_knowledge", "test-p1"],
-    ["12-30 04:10", "12-29 19:00", 63, "fair", "raised", "test-p1"],
-    ["12-31 04:10", "12-29 19:00", 63, "fair", "sunday", "test-p2"], // ny metode, samme tal: bruddet har en dato
+    ["12-28 04:10", null, 50, "unsure", "new_knowledge", "test-p1"],
+    ["12-29 19:00", "12-29 04:10", 50, "fair", "new_knowledge", "test-p1"],
+    ["12-30 04:10", "12-29 19:00", 55, "fair", "raised", "test-p1"],
+    ["12-31 04:10", "12-30 04:10", 55, "fair", "sunday", "test-p2"], // ny metode, samme tal; 55 gjaldt fra løftet den 30., ikke den 29.
   ]);
 });
 
@@ -329,7 +328,39 @@ test("#2490 sæsonskiftets kopi er ikke et nyt valg; det første valg i den nye 
   // En sen gemning i en afsluttet sæson er ikke et valg, der gælder, hverken som rettelse eller ny række.
   await db.query("UPDATE public.training_plans SET focus = 'tempo' WHERE season_id = $1", [S6]);
   await chooseFixed(db, [ANNA], "tempo", "easy", { season: S5 });
+  await clearFixed(db, ANNA, { season: S6 });
   assert.equal((await choiceStory(db, ANNA)).length, 2);
+});
+
+test("#2490 gik et valg tabt lige før sæsonskiftet, finder kontrollen det bag kopien med spillerens egen dato", async (t) => {
+  const db = await openHistoryPglite(t);
+  await seedWorld(db, { active: 6 });
+  await setHistory(db, "on");
+  await at(db, "2026-12-20T10:00:00Z");
+  await chooseFixed(db, [ANNA], "sprint", "hard", { season: S6 });
+  await db.exec("ALTER TABLE public.training_choice_history RENAME TO vaek");
+  await chooseFixed(db, [ANNA], "climbing", "hard", { season: S6, savedAt: "2026-12-26T09:00:00Z" });
+  await db.exec("ALTER TABLE public.vaek RENAME TO training_choice_history");
+  await at(db, "2026-12-26T16:00:00Z");
+  await startSeason(db, S6, S7);
+  await carryFixed(db, S6, S7);
+  assert.equal((await choiceStory(db, ANNA)).length, 1, "kopien selv er ikke et valg truffet i skiftet");
+  assert.deepEqual(await check(db), { ...NO_GAPS, choices: 1 });
+  assert.deepEqual((await choiceStory(db, ANNA)).map((row) => [row.valid_from, row.choice.focus, row.found]), [["12-20 10:00", "sprint", false], ["12-26 09:00", "climbing", true]]);
+});
+
+test("#2490 købt tilbage efter et sæsonskifte: det samme valg igen er spillerens, med sin egen dato", async (t) => {
+  const db = await openHistoryPglite(t);
+  await seedWorld(db, { active: 6 });
+  await setHistory(db, "on");
+  await at(db, "2026-12-20T10:00:00Z");
+  await chooseFixed(db, [ANNA], "sprint", "hard", { season: S6 });
+  await db.query("UPDATE public.riders SET team_id = $1 WHERE id = $2", [AWAY, ANNA]);
+  await changeSeason(db, S6, S7);
+  await db.query("UPDATE public.riders SET team_id = $1 WHERE id = $2", [HOME, ANNA]);
+  await at(db, DAY1);
+  await chooseFixed(db, [ANNA], "sprint", "hard");
+  assert.deepEqual((await choiceStory(db, ANNA)).map((row) => [row.valid_from, row.season_number, row.choice.focus]), [["12-20 10:00", 6, "sprint"], ["12-28 04:10", 7, "sprint"]]);
 });
 
 test("#2490 kopien er heller ikke et nyt valg, når den nye sæson allerede er begyndt", async (t) => {
@@ -461,6 +492,49 @@ test("#2490 en funden række lægges efter den seneste, også når den selv bær
   assert.deepEqual(await check(db), NO_GAPS, "ellers ville hullet blive fundet igen hver dag");
   assert.equal((await choiceStory(db, ANNA)).at(-1)!.choice.focus, "climbing");
   assert.deepEqual([(await prognosisStory(db, ANNA)).at(-1)!.value, (await potentialStory(db, ANNA)).at(-1)!.value], [64, 65]);
+
+  // Et ophør, der findes, lige efter at en gemning nåede at få en senere tid end kontrollens.
+  await at(db, DAY4);
+  await publish(db, [prognosis(BO, 70, DAY4)]);
+  await setHistory(db, "off");
+  await leaveTeam(db, HOME, [BO]);
+  await at(db, DAY3);
+  await setHistory(db, "on");
+  assert.deepEqual((await prognosisStory(db, BO)).map((row) => row.value), [70, null]);
+});
+
+test("#2490 det, der ændrede sig, mens lageret var slukket, får sin egen dato, også når tallet er det samme", async (t) => {
+  const db = await world(t);
+  await at(db, DAY1);
+  await createPotential(db, [potential(ANNA, 60, DAY1)]);
+  await publish(db, [prognosis(ANNA, 60, DAY1)]);
+  const missed = async (time: string, estimate: Row, forecast: Row) => {
+    await setHistory(db, "off");
+    await updatePotential(db, potential(ANNA, 60, time, estimate));
+    await publish(db, [prognosis(ANNA, 60, time, forecast)]);
+    await at(db, time);
+    await setHistory(db, "on");
+  };
+  const types = { climber: 41 };
+  await missed(DAY2, { method: "test-p2" }, { types });
+  await missed(DAY3, { method: "test-p2" }, { types, learning: true });
+  await missed(DAY4, { method: "test-p2", certainty: "sure", changed_at: DAY4 }, { types, learning: true, horizon: "year" });
+  await missed(DAY5, { method: "test-p2", certainty: "sure", changed_at: DAY4 }, { types, learning: true, horizon: "year", model: "test-v2" });
+  assert.deepEqual((await potentialStory(db, ANNA)).map((row) => [row.valid_from, row.certainty, row.method]), [
+    ["12-28 04:10", "fair", "test-p1"], ["12-29 04:10", "fair", "test-p2"], ["12-31 04:10", "sure", "test-p2"]]);
+  assert.deepEqual((await prognosisStory(db, ANNA)).map((row) => [row.valid_from, row.types.climber, row.learning, row.horizon, row.method]), [
+    ["12-28 04:10", 48, false, "top", "test-v1"], ["12-29 04:10", 41, false, "top", "test-v1"], ["12-30 04:10", 41, true, "top", "test-v1"],
+    ["12-31 04:10", 41, true, "year", "test-v1"], ["01-01 04:10", 41, true, "year", "test-v2"]]);
+});
+
+test("#2490 en funden række får aldrig en dato i fremtiden", async (t) => {
+  const db = await world(t, { on: false });
+  await createPotential(db, [potential(ANNA, 62, DAY4, { changed_at: DAY4 })]);
+  await publish(db, [prognosis(ANNA, 60, DAY4)]);
+  await chooseFixed(db, [ANNA], "sprint", "hard", { savedAt: DAY4 });
+  await at(db, DAY2);
+  await setHistory(db, "on");
+  for (const story of [potentialStory, prognosisStory, choiceStory]) assert.deepEqual((await story(db, ANNA)).map((row) => row.valid_from), ["12-29 04:10"]);
 });
 
 test("#2490 et fast valg, der ikke fulgte med ind i den nye sæson, er ophørt", async (t) => {
@@ -469,8 +543,8 @@ test("#2490 et fast valg, der ikke fulgte med ind i den nye sæson, er ophørt",
   await setHistory(db, "on");
   await at(db, "2026-12-20T10:00:00Z");
   await chooseFixed(db, [ANNA], "sprint", "hard", { season: S6 });
-  await db.exec(`UPDATE public.seasons SET status = 'completed' WHERE id = '${S6}'; UPDATE public.seasons SET status = 'active' WHERE id = '${S7}';`);
-  await chooseFixed(db, [BO], "tempo", "easy", { season: S7 });
+  await startSeason(db, S6, S7);
+  await chooseFixed(db, [BO], "tempo", "easy");
   await at(db, DAY1);
   assert.deepEqual(await check(db), { on: true, potential: 0, prognosis: 0, choices: 0, ended: 1 });
   assert.deepEqual(choices(await choiceStory(db, ANNA)), [["12-20 10:00", { focus: "sprint", intensity: "hard" }], ["12-28 04:10", null]]);
@@ -535,6 +609,9 @@ test("#2490 kun serveren kan læse, og ingen kan rette eller slette en gemt ræk
       await assert.rejects(db.query(`SELECT 1 FROM public.${table}`), /permission denied/);
       await db.query("RESET ROLE");
     }
+    const { rows: ids } = await db.query(`SELECT bool_or(has_sequence_privilege(role, pg_get_serial_sequence($1, 'id'), privilege)) AS any
+      FROM unnest(ARRAY['anon','authenticated','service_role']) AS role, unnest(ARRAY['USAGE','SELECT','UPDATE']) AS privilege`, [`public.${table}`]);
+    assert.equal(ids[0].any, false, `nummerserien for ${table}`);
     await db.query("SET ROLE service_role");
     assert.equal((await db.query(`SELECT count(*)::int AS n FROM public.${table}`)).rows[0].n, 1);
     await assert.rejects(db.query(`INSERT INTO public.${table}(team_id, rider_id, valid_from) VALUES ('${HOME}', '${ANNA}', now())`), /permission denied/);

@@ -39,7 +39,7 @@ ON CONFLICT (key) DO NOTHING;
 --   valid_from            naar det begyndte at gaelde
 --   season_number         den aktive saeson, da raekken blev skrevet i oejeblikket. NULL paa fundne raekker,
 --                         hvor kun datoen er kendt
---   previous_measured_at  hvornaar det forrige tal sidst blev regnet (den rigtige foer-dato i et par)
+--   previous_measured_at  den seneste dag, det forrige tal vides at have gaeldt (den rigtige foer-dato i et par)
 --   found                 skrevet af startbilledet eller den daglige kontrol. valid_from er saa den dato, den
 --                         levende raekke selv baerer; er noget vaek, er det tidspunktet, det blev opdaget
 -- Ingen fremmednoegler: en rytter eller et hold skal kunne slettes, uden at historikken staar i vejen.
@@ -158,9 +158,9 @@ BEGIN
       INSERT INTO public.rider_potential_history (team_id, rider_id, valid_from, season_number, value, certainty, reason, method)
       SELECT n.team_id, n.rider_id, v_now, v_season, n.value, n.certainty, n.write_reason, n.params_version FROM new_rows n;
     ELSE
-      -- raiseEstimatesToLowest loefter tallet uden en ny beregning og lader den gamle grund staa.
+      -- raiseEstimatesToLowest loefter tallet uden en ny beregning: den gamle grund staar, og kun changed_at flytter sig.
       INSERT INTO public.rider_potential_history (team_id, rider_id, valid_from, previous_measured_at, season_number, value, certainty, reason, method)
-      SELECT n.team_id, n.rider_id, v_now, o.computed_at, v_season, n.value, n.certainty,
+      SELECT n.team_id, n.rider_id, v_now, GREATEST(o.computed_at, o.changed_at), v_season, n.value, n.certainty,
         CASE WHEN n.computed_at IS DISTINCT FROM o.computed_at THEN n.write_reason ELSE 'raised' END, n.params_version
       FROM new_rows n JOIN old_rows o USING (team_id, rider_id)
       WHERE (n.value, n.certainty, n.params_version) IS DISTINCT FROM (o.value, o.certainty, o.params_version);
@@ -221,15 +221,13 @@ BEGIN
       WHERE c.key = 'rider_history_2490' AND c.value = '"on"'::jsonb;
     IF NOT FOUND THEN RETURN NULL; END IF;
     IF TG_OP = 'INSERT' THEN
-      -- Et fast valg gemmes pr. saeson. Kopien ind i en ny saeson er det samme valg.
+      -- Et fast valg gemmes pr. saeson. Saesonskiftets kopi er oprettet og gemt i samme oejeblik, det er en
+      -- spillers gemning aldrig. Kopien er det samme valg og skrives ikke igen.
       INSERT INTO public.training_choice_history (team_id, rider_id, valid_from, season_number, kind, for_date, choice)
       SELECT n.team_id, n.rider_id, v_now, v_season, v_kind, (to_jsonb(n)->>'override_date')::date, public.training_choice_2490(v_kind, to_jsonb(n))
       FROM new_rows n
       WHERE v_kind <> 'fixed' OR ((to_jsonb(n)->>'season_id')::uuid = v_season_id
-        AND public.training_choice_2490(v_kind, to_jsonb(n)) IS DISTINCT FROM (
-          SELECT h.choice FROM public.training_choice_history h
-          WHERE h.team_id = n.team_id AND h.rider_id = n.rider_id AND h.kind = v_kind
-          ORDER BY h.valid_from DESC, h.id DESC LIMIT 1));
+        AND to_jsonb(n)->'updated_at' IS DISTINCT FROM to_jsonb(n)->'created_at');
     ELSIF TG_OP = 'UPDATE' THEN
       INSERT INTO public.training_choice_history (team_id, rider_id, valid_from, season_number, kind, for_date, choice)
       SELECT n.team_id, n.rider_id, v_now, v_season, v_kind, (to_jsonb(n)->>'override_date')::date, public.training_choice_2490(v_kind, to_jsonb(n))
@@ -311,8 +309,10 @@ BEGIN
   v_now := clock_timestamp();
   v_today := (v_now AT TIME ZONE 'Europe/Copenhagen')::date;
 
+  -- Er tal og ord de samme og kun metoden ny, er datoen beregningens og ikke den dag, tallet aendrede sig.
   INSERT INTO public.rider_potential_history (team_id, rider_id, valid_from, value, certainty, method, found)
-  SELECT e.team_id, e.rider_id, GREATEST(LEAST(COALESCE(e.changed_at, e.created_at), v_now), last.valid_from), e.value, e.certainty, e.params_version, true
+  SELECT e.team_id, e.rider_id, GREATEST(LEAST(CASE WHEN (e.value, e.certainty) = (last.value, last.certainty) THEN e.computed_at
+    ELSE COALESCE(e.changed_at, e.created_at) END, v_now), last.valid_from), e.value, e.certainty, e.params_version, true
   FROM public.rider_potential_estimates e LEFT JOIN LATERAL (
     SELECT h.valid_from, h.value, h.certainty, h.method FROM public.rider_potential_history h
     WHERE h.team_id = e.team_id AND h.rider_id = e.rider_id ORDER BY h.valid_from DESC, h.id DESC LIMIT 1) last ON true
@@ -341,8 +341,7 @@ BEGIN
   -- Har den aktive saeson slet ingen faste valg, er de ikke kopieret endnu, og ingen har fjernet deres.
   v_has_fixed := EXISTS (SELECT 1 FROM public.training_plans p WHERE p.season_id = v_season_id);
   WITH live AS (
-    -- Saesonskiftets kopi er oprettet og gemt i samme oejeblik; det er en spillers gemning aldrig. Datoen
-    -- er derfor den seneste gemning bag kopierne, naar den har samme indhold.
+    -- Er raekken saesonskiftets kopi, er datoen den seneste gemning bag kopierne, naar den har samme indhold.
     SELECT p.team_id, p.rider_id, 'fixed' AS kind, NULL::date AS for_date, public.training_choice_2490('fixed', to_jsonb(p)) AS choice,
       COALESCE((SELECT CASE WHEN (q.focus, q.intensity) = (p.focus, p.intensity) THEN q.updated_at END
         FROM public.training_plans q JOIN public.seasons s ON s.id = q.season_id

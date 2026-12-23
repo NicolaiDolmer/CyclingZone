@@ -1,6 +1,11 @@
 // #2490: rytterens gemte historie prøvet på den ægte databasekæde (PGlite eller PostgreSQL 17).
 // Samme kæde som #9248 plus de migrationer, der former de fem levende tabeller. Alle tal er opdigtede.
+import { VISIBLE_ABILITIES } from "../abilityDerivation.js";
+import { validateDevelopmentXpParams } from "../developmentXp.ts";
+import { raiseEstimatesToLowest } from "../potentialEstimateWriter.js";
 import { carryTrainingPlans } from "../seasonCarryOver.js";
+import { createFakeSupabase } from "../testUtils/fakeSupabase.js";
+import { XP_TEST_PARAMS } from "./developmentXpOffScenarios.js";
 import { openPglite, openPgliteDump, openServer, source, transport } from "./trainingRaceSlot9248Schema.js";
 
 export type Row = Record<string, any>;
@@ -29,6 +34,13 @@ const TEST_CLOCK = `
   INSERT INTO public.test_time VALUES ('${CHAIN_NOW}');
   CREATE FUNCTION public.test_clock() RETURNS timestamptz LANGUAGE sql STABLE SET search_path = '' AS 'SELECT at FROM public.test_time';`;
 
+/** Som i driften (læst 23/12): alt nyt i public er åbent for klientrollerne, til migrationen selv lukker det. */
+const SUPABASE_DEFAULTS = `
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anon, authenticated;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;`;
+
 /** Migrationen, som den er. Prøven stiller kun uret (hard rule 16). */
 export const historyDdl = async ({ testClock = true } = {}): Promise<string> => {
   const ddl = await source(HISTORY_MIGRATION);
@@ -40,6 +52,7 @@ async function extend(db: Db, { history, testClock }: { history: boolean; testCl
     try { await db.exec(await source(name)); } catch (error: any) { throw new Error(`${name}: ${error.message}`, { cause: error }); }
   }
   if (testClock) await db.exec(TEST_CLOCK);
+  await db.exec(SUPABASE_DEFAULTS);
   if (history) await db.exec(await historyDdl({ testClock }));
   return db;
 }
@@ -232,6 +245,17 @@ export const createPotential = (db: Db, rows: Row[]) =>
 /** Ændringen: én betinget update pr. rytter, som persistRows. */
 export const updatePotential = (db: Db, row: Row) =>
   appClient(db).from("rider_potential_estimates").update(row).eq("rider_id", row.rider_id).eq("team_id", row.team_id);
+
+/** Den daglige kontrol af bunden (potentialEstimateWriter.js): løfter hvert skøn under rytterens lavest mulige top, her 55. */
+export async function raisePotential(db: Db, now: string) {
+  await appClient(db).from("app_config").upsert({ key: "potential_estimate_writes", value: "on" }, { onConflict: "key" });
+  const { rows } = await db.query("SELECT id FROM public.riders");
+  const abilities = createFakeSupabase({
+    rider_derived_abilities: rows.map((row) => ({ rider_id: row.id, ...Object.fromEntries(VISIBLE_ABILITIES.map((ability) => [ability, 45])) })),
+  });
+  const supabase = { from: (table: string) => (table === "rider_derived_abilities" ? abilities : transport(db)).from(table) };
+  return raiseEstimatesToLowest({ supabase, developmentXp: validateDevelopmentXpParams(XP_TEST_PARAMS), seasonNumber: 7, now: new Date(now) } as any);
+}
 
 // ── Aflæsning ────────────────────────────────────────────────────
 
