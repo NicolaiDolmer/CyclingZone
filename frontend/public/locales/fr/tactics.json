@@ -59,7 +59,7 @@
     "tryBreak": "Tenter l'échappée",
     "sprintTrain": "Train du sprint",
     "notForRole": "Pas pour ce rôle.",
-    "noSprintCaptain": "Ton équipe n'a pas de capitaine de sprint.",
+    "noSprintCaptain": "Ton équipe n'a pas de sprinteur.",
     "trainAfterBreak": "Un coureur dans l'échappée ne peut pas lancer le sprint.",
     "quickNoOpeningTask": "Le plan commence par une tâche de fin d’étape.",
     "quickInvalidPlan": "Ce choix rendrait le plan d’étape invalide.",

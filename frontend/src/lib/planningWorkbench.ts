@@ -1392,6 +1392,38 @@ export function nextPeakByRider(rows: PeakRow[]): Map<string, PeakNext> {
   return out;
 }
 
+/** Rytterens form i netop dette loeb: han topper her, eller han er i hullet efter en anden formtop. */
+export interface FormMark {
+  kind: "peak" | "dip";
+  /** Formhullets pris i formpoint (negativt tal), naar serveren har oplyst den. */
+  points: number | null;
+}
+
+/**
+ * Samme regel som serverens raceCardPeakOverlay (backend/lib/plannerBoard.js), der tegner den gamle sides
+ * "Topper her" og "Formhul her": hullet er dagene efter vinduets sidste dag, maalt til loebets startdag. En
+ * rytter, der topper her, er aldrig ogsaa i hul her, og assistentens forslag og planer uden loeb taeller ikke.
+ */
+export function formMarksForRace(args: { riders: PeakBoardRider[]; races: PeakBoardRace[]; raceId: string; paybackDays: number }): Map<string, FormMark> {
+  const out = new Map<string, FormMark>();
+  const date = args.races.find((r) => r.id === args.raceId)?.date ?? null;
+  for (const rider of args.riders) {
+    const targets = (rider.peaks ?? []).filter((p) => !p.isSuggestion && p.targetRaceId);
+    if (targets.some((p) => p.targetRaceId === args.raceId)) {
+      out.set(rider.id, { kind: "peak", points: null });
+      continue;
+    }
+    const dip = targets.find((p) => {
+      const after = date && p.windowEnd ? daysBetween(p.windowEnd, date) : 0;
+      return after >= 1 && after <= args.paybackDays;
+    });
+    if (!dip) continue;
+    const payback = (dip.value as { payback?: unknown } | null | undefined)?.payback;
+    out.set(rider.id, { kind: "dip", points: typeof payback === "number" ? payback : null });
+  }
+  return out;
+}
+
 /** Antal ryttere med en formtop mod hvert loeb (punkt 3, loebslistens formtop-maerke). */
 export function peakCountsByRace(riders: PeakBoardRider[] | null | undefined): Map<string, number> {
   const out = new Map<string, number>();
