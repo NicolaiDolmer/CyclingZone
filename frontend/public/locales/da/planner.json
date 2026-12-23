@@ -79,7 +79,7 @@
   "assistant": {
     "cardTitle": "Assistenten har udkastet {peaks, plural, one {# formtop} other {# formtoppe}} til {riders, plural, one {# rytter} other {# ryttere}}",
     "cardWhy": "Hver enkelt er valgt ud fra rytterens egen løbskalender, type og alder. Acceptér det hele, eller ret dem enkeltvis i listen nedenfor.",
-    "cardRule": "Hver rytter kan formtoppe til op til {max} løb pr. sæson, så vælg, hvor det gør en forskel.",
+    "cardRule": "Hver rytter kan have formtop til højst {max} løb pr. sæson, så vælg dem, hvor det gør en forskel.",
     "acceptAll": "Acceptér alle",
     "acceptedAll": "{count, plural, one {# formtop sat} other {# formtoppe sat}}. Ret dem enkeltvis i listen.",
     "acceptedPartial": "{created} sat, {skipped} kunne ikke sættes. Listen viser hvad der landede.",
