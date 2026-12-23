@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { closePgliteAfterTest } from './testdb/closePgliteAfterTest.ts';
 
 const file = async name => (await readFile(new URL(`../../database/${name}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const MIGRATION = '2026-12-18-9435-training-midnight-from.sql';
@@ -17,7 +18,7 @@ const DATE = '2026-12-22', DAYS = 'ARRAY[-5,-4,-3,-2,-1]';
 const AT = { evening: "'2026-12-22T18:00:00Z'", afterMidnight: "'2026-12-22T23:30:00Z'", afterDeadline: "'2026-12-23T01:30:00Z'" };
 
 async function database() {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(await readFile(new URL('./__fixtures__/trainingHeldSchema.sql', import.meta.url), 'utf8'));
   for (const name of ['2026-09-29-5928-training-condition-date.sql', '2026-09-29-5928-training-condition-partial.sql',
     '2026-09-29-5928-training-condition-recovery.sql', '2026-09-29-5928-training-condition-initialization.sql']) await db.exec(await file(name));

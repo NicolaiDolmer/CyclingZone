@@ -1,0 +1,24 @@
+{
+  "version": "7.672",
+  "date": "2026-12-21",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "Riders finish stage races before leaving your team",
+        "body": "If a rider’s contract expires or he retires at the season change, he’ll finish any stage race he’s already riding for your team. If the contract expires during the race, an agreed transfer still goes through after the final stage."
+      },
+      "da": {
+        "title": "Ryttere kører etapeløbet færdigt, før de forlader dit hold",
+        "body": "Udløber en rytters kontrakt, eller går han på pension ved sæsonskiftet, kører han først det igangværende etapeløb færdigt for dit hold. Udløber kontrakten under løbet, gennemføres en allerede aftalt handel efter sidste etape."
+      },
+      "refs": [
+        9258
+      ]
+    }
+  ]
+}

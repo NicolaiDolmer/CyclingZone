@@ -29,6 +29,7 @@ import { applySeniorSquadFilter, filterSeniorSquadRows, withActiveSeniorPools } 
 import UpdatedAtLine from "../components/rankings/UpdatedAtLine.tsx"; // #7664
 import { startFreshnessProbe } from "../lib/rankingFreshness.ts";
 import { loadRankingFreshness } from "../lib/rankingFreshnessApi.ts";
+import { divisionLabel } from "../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 
 // #1608/#1688 4-tier-pyramide: divisions-fanerne dækker tier 1..MAX_DIVISION (4).
 // Tier-tallet hentes fra den delte konstant-mirror (rulesNumbers), så frontend ikke
@@ -813,7 +814,7 @@ export default function StandingsPage() {
         { value: POOL_ALL, label: t("poolAll") },
         ...tierPools.map((pool) => {
           const count = standings.filter((row) => row.team?.division === divTab && rowPoolId(row) === pool.id).length;
-          return { value: pool.id, label: `${pool.label} (${count})` };
+          return { value: pool.id, label: `${divisionLabel(pool.label)} (${count})` };
         }),
       ],
     }] : []),

@@ -5,6 +5,7 @@
 // allerede staar i den godkendte landing (roster, live-auktioner, akademi,
 // taktik, divisioner) - intet nyt er opdigtet (TASTE P11).
 
+import { guidePaths, guideCopy } from "./guide-copy";
 import { buttonClass } from "./landing/button-styles";
 import { AppLink } from "./app-link";
 import { SiteHeader, SiteFooter, Kicker, type NavCopy, type PathPair } from "./site-chrome";
@@ -50,6 +51,9 @@ export default function HowItWorksPage({ lang, copy }: { lang: "en" | "da"; copy
             {copy.h1}
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-relaxed text-cz-2 sm:text-lg">{copy.intro}</p>
+          <a className="mt-2 inline-flex min-h-11 items-center underline underline-offset-4" href={guidePaths[lang]}>
+            {guideCopy[lang].h1}
+          </a>
         </section>
 
         <section className="border-t border-cz-border">

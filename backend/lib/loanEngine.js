@@ -9,6 +9,8 @@
 import { computeWorstCaseCommitment } from "./auctionRules.ts";
 import { notifyTeamOwner as notifyTeamOwnerShared } from "./notificationService.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
+import { isMissingColumnError } from "./missingColumnError.js";
+import { readAll } from "./readAll.ts";
 import {
   FINANCE_ACTOR_TYPE,
   FINANCE_REASON,
@@ -135,6 +137,31 @@ export function computeMaxLoanPrincipal({ currentDebt, debtCeiling, originationF
   }
   const fee = computeLoanFee(principal, feePct);
   return { principal, fee, totalDebt: principal + fee, headroom };
+}
+
+/**
+ * Nødlånet ved sæsonskiftet, når lønnen mangler `amountNeeded` (#8966). Spejler
+ * databasens create_emergency_loan_atomic i hele tal: den runder ned og kan derfor
+ * give 1 mindre end computeMaxLoanPrincipal. Kun til visning; selve lånet udstedes
+ * af databasen. Null = ingen plads under loftet.
+ *
+ * @param {{ configs: Array<{ loan_type: string, debt_ceiling?: number|null, origination_fee_pct?: number|null }>, currentDebt: number, amountNeeded: number }} args
+ * @returns {{ principal: number, fee: number } | null}
+ */
+export function previewEmergencyLoan({ configs, currentDebt, amountNeeded }) {
+  const config = configs.find((c) => c.loan_type === "emergency");
+  if (!config) throw new Error("loan_config has no emergency row");
+  const headroom = Math.max(0, (emergencyDebtCeiling(configs, config) ?? 0) - currentDebt);
+  const scale = 1_000_000;
+  const feeUnits = Math.round(Number(config.origination_fee_pct ?? 0) * scale);
+  const principal = Math.min(amountNeeded, Math.floor((headroom * scale) / (scale + feeUnits)));
+  return principal > 0 ? { principal, fee: Math.round((principal * feeUnits) / scale) } : null;
+}
+
+function emergencyDebtCeiling(configs, config) {
+  return configs.find((c) => c.loan_type === "short")?.debt_ceiling
+    ?? configs.find((c) => c.loan_type === "long")?.debt_ceiling
+    ?? config.debt_ceiling;
 }
 
 // #3134 · ung-konto-lånespærre: bygger den strukturerede Error (samme
@@ -454,10 +481,7 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
   // er emergency-rækken aligned, men short/long er primær SSOT for loftet).
   // Clamp-not-throw: nødlån udstedes automatisk af cron til løndækning — et kast
   // ville crashe payroll. Udsted hvad der passer, eller null (0 headroom).
-  const effectiveCeiling =
-    configs.find(c => c.loan_type === "short")?.debt_ceiling ??
-    configs.find(c => c.loan_type === "long")?.debt_ceiling ??
-    config.debt_ceiling;
+  const effectiveCeiling = emergencyDebtCeiling(configs, config);
 
   // Prøv atomisk RPC først (serialiserer concurrent calls via pg_advisory_xact_lock).
   // RPC returnerer clamped loans-row, eller NULL hvis ingen headroom.
@@ -794,36 +818,24 @@ export async function repayLoansFromForcedSale(teamId, creditAmount, supabaseCli
 // (loans.accrued_interest, database/2026-07-10-loans-accrued-interest.sql) —
 // UI viser tallet direkte i stedet for at læne sig på en ledger-linje.
 //
-// #9566: Gældskontrollen skal kende den faktiske postering ved genoptagelse.
-// Der er intet beløb at udlede af den samlede rente efter ældre sæsoner og afdrag.
-function bookedInterest(loan, seasonId) {
-  if (!loan || loan.last_interest_season_id !== seasonId) {
-    throw new Error("Cannot verify the season of the loan interest charge");
-  }
-  const amount = loan.last_interest_amount;
-  if (amount == null && loan.interest_rate != null && Number(loan.interest_rate) === 0) return 0;
-  if (amount == null || !Number.isSafeInteger(Number(amount)) || Number(amount) < 0) {
-    throw new Error(`Missing or invalid booked interest for loan ${loan.id} in season ${seasonId}`);
-  }
-  return Number(amount);
-}
-
-// #535: Returnerer { charged: [{ loan_id, interest, skipped }] } så
+// #535: Returnerer { charged: [{ loan_id, interest, skipped }], seasonInterest } så
 // payroll-summary kan aggregere counts + totaler. Charged-array er backward
 // compatible — callers der ignorerer return-værdien påvirkes ikke.
 export async function processLoanInterest(teamId, seasonId, supabaseClient = null) {
   const client = supabaseClient ?? await getDefaultSupabaseClient();
   // A forced repayment can have closed a loan between two attempts. Its
   // original charge still belongs to this season's assessment.
-  const query = client.from("loans").select("*").eq("team_id", teamId);
-  const { data: loans, error: loansError } = await (seasonId
-    ? query.or(`status.eq.active,last_interest_season_id.eq.${seasonId}`)
-    : query.eq("status", "active"));
-  if (loansError) throw loansError;
+  /** @type {any[]} */
+  const loans = await readAll(() => {
+    const query = client.from("loans").select("*").eq("team_id", teamId);
+    return seasonId
+      ? query.or(`status.eq.active,last_interest_season_id.eq.${seasonId}`)
+      : query.eq("status", "active");
+  });
 
   const charged = [];
 
-  for (const loan of loans || []) {
+  for (const loan of loans) {
     // #9543 · Et lån fra den sæson, der køres (sæsonens nødlån), har ingen rente
     // til gode endnu. Første kørsel oprettede det efter rentetrinnet; en genkørsel
     // må ikke tilskrive rente på det.
@@ -842,19 +854,24 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
     // last_interest_season_id enten er NULL eller afviger fra denne sæson
     // opdateres — en 2. cron-kørsel for samme sæson rammer 0 rows og skipper
     // stille i stedet for at dobbelt-charge.
-    const { data: updatedRows, error: updateError } = await client
+    const charge = (/** @type {Record<string, unknown>} */ extra) => client
       .from("loans")
       .update({
         amount_remaining: newRemaining,
         accrued_interest: newAccruedInterest,
         last_interest_season_id: seasonId,
-        last_interest_amount: interest,
         seasons_remaining: newSeasonsRemaining,
         updated_at: new Date().toISOString(),
+        ...extra,
       })
       .eq("id", loan.id)
       .or(`last_interest_season_id.is.null,last_interest_season_id.neq.${seasonId}`)
       .select("id");
+    let { data: updatedRows, error: updateError } = await charge({ last_interest_amount: interest });
+    // #9566 · Kolonnen lægges på efter merge: indtil da lægges renten på som før.
+    if (isMissingColumnError(updateError, "last_interest_amount")) {
+      ({ data: updatedRows, error: updateError } = await charge({}));
+    }
     if (updateError) throw updateError;
 
     if (!updatedRows || updatedRows.length === 0) {
@@ -870,7 +887,23 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
     charged.push({ loan_id: loan.id, interest, skipped: false });
   }
 
-  return { charged };
+  // #9566 · Sæsonens rente er den samme, uanset hvor mange gange sæsonstarten køres:
+  // `charged` har også de lån, der fik renten i et tidligere forsøg eller er betalt ud siden.
+  const seasonInterest = charged.reduce((sum, { interest }) => sum + interest, 0);
+  return { charged, seasonInterest };
+}
+
+// #9566 · Den rente, lånet fik lagt på i sæsonen. Er beløbet ukendt (lagt på, før kolonnen
+// fandtes), regnes det som 0 og logges: det kan ikke udledes af den samlede rente.
+function bookedInterest(loan, seasonId) {
+  if (loan.last_interest_season_id !== seasonId) {
+    throw new Error("Cannot verify the season of the loan interest charge");
+  }
+  const amount = Number(loan.last_interest_amount);
+  if (loan.last_interest_amount == null && Number(loan.interest_rate) !== 0) {
+    console.warn(`[economy] loan ${loan.id}: interest for season ${seasonId} is unknown, counted as 0`);
+  }
+  return Number.isSafeInteger(amount) ? amount : 0;
 }
 
 // ── Intern helper ─────────────────────────────────────────────────────────────

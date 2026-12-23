@@ -31,6 +31,7 @@
 // da RPC'en forhindrer dobbelt-anvendelse rammes determinismen aldrig af en
 // re-run (en allerede-committet rytter genudvikles aldrig fra sin NYE evne).
 
+import { buildAgingPlan, prepareSeasonAging } from "./gradualAging8531.ts"; // #8531
 import { fetchAllRows } from "./supabasePagination.js";
 import { readAllIn } from "./readAll.ts";
 import { SEASON_RIDER_PROGRESSION_ENABLED } from "./economyConstants.js";
@@ -256,6 +257,10 @@ export async function developRidersForSeason({
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!seasonId) throw new Error("seasonId required");
 
+  // #8531: resten af sidste sæsons gradvise fald trækkes, før noget læses, så den nye aldring
+  // regnes af rytterens rigtige niveau. null = kontakten er slukket (hele faldet nu, som før).
+  const gradualAging = await prepareSeasonAging({ supabase, seasonId, seasonNumber: Number(seasonNumber), now });
+
   // #6110 (ejervalg 19/11, kandidat B): er XP tændt for skiftets dato, og har talfilen en
   // aldring, ældes kroppen efter den. Ellers dagens AGING_V2_CONFIG, bit-identisk.
   // Læses strengt FØR noget skrives: en fejlet læsning kaster, og skiftet kan køres igen
@@ -373,12 +378,17 @@ export async function developRidersForSeason({
     // #5842: ingen base_value/current_production_value her. Søndagskørslen
     // regner begge ud fra de nye evner og den nye sæson-alder, efter skiftet er
     // fuldført. Én kaldevej til værdikolonnerne; vagt i valuationRatingParity.test.js.
-    const abilityPatch = { ...next };
+    // #8531: med kontakten tændt gemmes faldet som en plan og falder gennem sæsonen, ens for alle
+    // ryttere, også på AI-hold (ejer 23/12). Kun den, der stopper nu, får faldet med det samme.
+    const gradual = gradualAging && !retirement.retire;
+    const levels = gradual
+      ? Object.fromEntries(Object.entries(abilities).map(([key, value]) => [key, Math.round(value)])) : next;
+    const abilityPatch = gradual ? {} : { ...next };
     if (capsChanged) abilityPatch.ability_caps = caps;
 
     // #8522: det aldringen tog i dette skifte lægges til rytterens slid. RPC'en skriver
     // det i samme transaktion som evnerne, så slid og fald altid følges ad.
-    if (wearByRider) {
+    if (wearByRider && !gradual) { // #8531: med en plan tilskrives slid, når pointet falder
       const drops = {};
       let added = 0;
       for (const k of VISIBLE_ABILITIES) {
@@ -416,7 +426,9 @@ export async function developRidersForSeason({
       abilityPatch,
       riderPatch,
       // #5842: base_value i dev-loggen er null; motoren regner ingen værdi længere.
-      logPayload: { age, abilities: next, base_value: null, retired_this_season: retirement.retire },
+      logPayload: { age, abilities: levels, base_value: null, retired_this_season: retirement.retire },
+      ...(gradual ? { agingPlan: buildAgingPlan({ riderId: r.id, seasonNumber: Number(seasonNumber), before: levels, after: next,
+        dates: gradualAging.dates, addsWear: Boolean(wearByRider) }) } : {}),
     });
 
     if (retirement.retire && r.team_id) {
@@ -445,14 +457,15 @@ export async function developRidersForSeason({
   // committet atomisk (logget OG anvendt sammen), så en re-run kun genoptager de
   // reelt uafsluttede — ingen dobbelt-udvikling, ingen "logget men ikke anvendt".
   const appliedForHistory = [];
-  await runBatched(perRider, 25, async ({ id, abilityPatch, riderPatch, logPayload }) => {
-    const { data, error } = await supabase.rpc("apply_rider_development", {
+  await runBatched(perRider, 25, async ({ id, abilityPatch, riderPatch, logPayload, agingPlan }) => {
+    const { data, error } = await supabase.rpc(agingPlan ? "apply_rider_development_gradual" : "apply_rider_development", {
       p_rider_id: id,
       p_season_id: seasonId,
       p_season_number: seasonNumber ?? null,
       p_ability_patch: abilityPatch,
       p_rider_patch: riderPatch,
       p_log: logPayload,
+      ...(agingPlan ? { p_plan: agingPlan } : {}),
     });
     if (error) throw new Error(`apply_rider_development ${id}: ${error.message}`);
     if (data === false) {

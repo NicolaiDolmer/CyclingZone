@@ -4,8 +4,9 @@
 // snapshot — så den kan kaldes fra en 24h-cron (dagligt tjek, ugentlig effekt),
 // samme mønster som andre 24h-jobs i cron.js.
 //
-// BEST-EFFORT: fejler stille (samme disciplin som refreshRankingMatviewsSafe) —
-// en manglende snapshot betyder blot at bevægelses-pilen viser "NEW" en dag
+// Best effort: cron registrerer false som fejl. Vent på næste kørsel, da to
+// overlappende kald kan læse samme gamle reference inden skrivningen.
+// Et manglende snapshot betyder blot at bevægelses-pilen viser "NEW" en dag
 // længere, ikke at leaderboardet går i stykker.
 export async function takeGlobalRankWeeklySnapshotSafe(supabase) {
   try {

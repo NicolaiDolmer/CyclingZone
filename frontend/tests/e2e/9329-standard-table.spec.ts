@@ -11,7 +11,10 @@ const keys = (page: Page) =>
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 640;
 /** Siden uden Reacts løbenumre (id'er), som skifter for hver tegning. */
 const pageHtml = async (page: Page) =>
-  (await page.locator("[data-tour='riders-list']").innerHTML()).replace(/_r_[0-9a-z]+_/g, "_r_");
+  (await page.locator("[data-tour='riders-list']").innerHTML())
+    .replace(/_r_[0-9a-z]+_/g, "_r_")
+    // #9447: React Arias id'er har desuden et tilfældigt tal pr. sideindlæsning.
+    .replace(/react-aria\d+-/g, "react-aria-");
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
 async function openColumns(page: Page) {

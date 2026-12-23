@@ -45,6 +45,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "peak_planner_enabled",
   "race_stage_timeline",
   "race_finalize_resumable_enabled",
+  "race_stage_atomic_resume_9615",
   "day_form_6649",
   "day_words_7725",
   "queen_stage_gap_7236",
@@ -83,6 +84,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "race_day_catchup_enabled",
   "fatigue_now_7801", // #7801: træningens regler og assistentens udtagelse på live-tallet
   "training_settle_race_session", // #7982: løbets session afregnes efter etapen
+  "gradual_aging_8531", // #8531: aldringen falder gennem saesonen, og traeningen vaerner om faldet
   "training_race_slot_guard_9248", // #9248: et loebsfelt bruges hoejst én gang, traening foer etapen foerst (databasens vaern)
   "training_peak_from_ticks_6490", // #6490 trin c: peak-signalets kilde (motorens input)
   "training_calendar_tick_ai_only", // #6110 ejer 19/11: hold uden division traener ikke (motorens input)
@@ -120,12 +122,12 @@ async function queryFlagValue(supabase, key) {
   try {
     const { data, error } = await supabase
       .from("app_config").select("value").eq("key", key).maybeSingle();
-    if (error) return { ok: false, value: null };
+    if (error) return { ok: false, value: null, error };
     return { ok: true, value: data?.value ?? null }; // boolean | "off"|"beta"|"on" | null
-  } catch {
+  } catch (error) {
     // catch-ok: en kastet fejl er et opslagsfejl og giver null (= off), som før.
     // Den caches ikke (regel 1), så næste kald prøver igen.
-    return { ok: false, value: null };
+    return { ok: false, value: null, error };
   }
 }
 
@@ -154,7 +156,7 @@ export async function readFlagStage(supabase, key, { fresh = false, strict = fal
   if (strict) {
     if (!supabase?.from) throw new Error(`Cannot read feature flag: ${key}`);
     const result = await queryFlagValue(supabase, key);
-    if (!result.ok) throw new Error(`Cannot read feature flag: ${key}`);
+    if (!result.ok) throw new Error(`Cannot read feature flag: ${key}`, { cause: result.error });
     return result.value;
   }
   if (!supabase?.from) return null;

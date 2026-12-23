@@ -21,11 +21,13 @@ test("ingen INDEXNOW_KEY → no-op, public/ forbliver tom", () => {
   }
 });
 
-test("INDEXNOW_KEY sat → skriver <key>.txt med nøglen som indhold", () => {
+test("INDEXNOW_KEY sat → skriver <key>.txt med nøglen som indhold", (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), "indexnow-"));
   const key = "abc123DEF456-key"; // gitleaks:allow - test-fixture, ikke en secret (#5493)
   try {
+    const log = t.mock.method(console, "log", () => {});
     main({ INDEXNOW_KEY: key }, dir);
+    assert.equal(JSON.stringify(log.mock.calls.map(call => call.arguments)).includes(key), false);
     const target = resolveIndexNowKeyPath(dir, key);
     assert.equal(readFileSync(target, "utf-8"), key);
     assert.deepEqual(readdirSync(dir), [`${key}.txt`]);
