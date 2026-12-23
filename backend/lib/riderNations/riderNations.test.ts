@@ -7,9 +7,9 @@ import { riderNameMatches } from "../../../frontend/src/lib/riderNameSearch.js";
 import { REAL_CYCLING_NATION_WEIGHTS } from "../cyclingNationWeights.js";
 import { foldNameNordic } from "../pcmRiderMatcher.js";
 import { applyNameSearch } from "../riderNameSearch.js";
-import { KNOWN_RIDER_NAMES } from "./knownRiders.ts";
+import { KNOWN_NAMES } from "./knownNames.ts";
 import { MAX_FULL_NAME_LENGTH } from "./nameDealer.ts";
-import { drawableNations, RIDER_NATIONS } from "./riderNations.ts";
+import { RIDER_NATIONS } from "./riderNations.ts";
 
 const traditions = new Map(RIDER_NATIONS.flatMap((n) => n.traditions.map((t) => [t.names, n.iso2] as const)));
 const names = [...traditions].flatMap(([t, iso2]) => [...t.first, ...t.last].map((name) => ({ iso2, name })));
@@ -30,11 +30,6 @@ test("de lande, spillet havde i forvejen, beholder deres vægt, og de nye er sm�
   const all = RIDER_NATIONS.reduce((sum, n) => sum + n.weight, 0);
   assert.ok(added.reduce((sum, n) => sum + n.weight, 0) / all < 0.1);
   for (const n of added) assert.ok(n.weight > 0 && n.weight <= 5, n.iso2);
-});
-
-test("kun lande med gennemgåede navne kan trækkes", () => {
-  assert.deepEqual(drawableNations(), RIDER_NATIONS.filter((n) => n.namesReviewed !== null));
-  for (const n of drawableNations()) assert.match(n.namesReviewed as string, /^2026-12-\d\d$/, n.iso2);
 });
 
 test("andelene i et land summer til én, og hver liste har navne nok uden gentagelser", () => {
@@ -76,9 +71,12 @@ test("hvert navn kan findes uden de særlige bogstaver, både på siden og på s
   }
 });
 
-test("listen over kendte ryttere er foldet og rammer mindst ét navn fra listerne", () => {
-  assert.ok(KNOWN_RIDER_NAMES.size > 200);
-  for (const name of KNOWN_RIDER_NAMES) assert.equal(name, foldNameNordic(name));
+test("de kendte navne er hele navne, foldet som i resten af spillet", () => {
+  assert.ok(KNOWN_NAMES.has(foldNameNordic("Mads Pedersen")) && KNOWN_NAMES.has(foldNameNordic("Marco Rubio")));
+  for (const name of KNOWN_NAMES) {
+    assert.equal(name, foldNameNordic(name));
+    assert.match(name, /\S \S/);
+  }
 });
 
 // Land og navn må aldrig røre evner, type eller potentiale (#844).

@@ -6,7 +6,7 @@
 //   potentiale (#844), og derfor læser ingen anden kode end navne- og landetrækket denne fil.
 // - De 45 lande, der var med i forvejen, beholder vægten fra cyclingNationWeights.js. De nye er små,
 //   så de store cykelnationer stadig fylder mest.
-// - `namesReviewed` er datoen, hvor navnene blev gennemgået. Et land uden dato bliver aldrig trukket.
+// - Navnene er gennemgået 23/12 2026. Et nyt land kommer først på listen, når dets navne er gennemgået.
 
 import type { NameTradition } from "./nameTradition.ts";
 import { REAL_CYCLING_NATION_WEIGHTS } from "../cyclingNationWeights.js";
@@ -28,7 +28,6 @@ export interface RiderNation {
   readonly federation: string;
   readonly weight: number;
   readonly traditions: readonly TraditionShare[];
-  readonly namesReviewed: string | null;
 }
 
 const EXISTING_WEIGHT: ReadonlyMap<string, number> = new Map(
@@ -45,15 +44,15 @@ function traditionShares(names: Names): readonly TraditionShare[] {
 }
 
 /** Et land, spillet allerede laver ryttere fra: vægten hentes ét sted, så de to tabeller ikke kan skride. */
-function existing(iso2: string, federation: string, names: Names, namesReviewed: string | null = null): RiderNation {
+function existing(iso2: string, federation: string, names: Names): RiderNation {
   const weight = EXISTING_WEIGHT.get(iso2);
   if (weight === undefined) throw new Error(`riderNations: ${iso2} is missing in REAL_CYCLING_NATION_WEIGHTS`);
-  return Object.freeze({ iso2, federation, weight, traditions: traditionShares(names), namesReviewed });
+  return Object.freeze({ iso2, federation, weight, traditions: traditionShares(names) });
 }
 
 /** Et nyt land. */
-function added(iso2: string, federation: string, weight: number, names: Names, namesReviewed: string | null = null): RiderNation {
-  return Object.freeze({ iso2, federation, weight, traditions: traditionShares(names), namesReviewed });
+function added(iso2: string, federation: string, weight: number, names: Names): RiderNation {
+  return Object.freeze({ iso2, federation, weight, traditions: traditionShares(names) });
 }
 
 export const RIDER_NATIONS: readonly RiderNation[] = Object.freeze([
@@ -75,7 +74,7 @@ export const RIDER_NATIONS: readonly RiderNation[] = Object.freeze([
   existing("LU", "LUX", western.LUXEMBOURGISH),
   existing("DE", "GER", western.GERMAN),
   existing("AT", "AUT", western.AUSTRIAN),
-  existing("CH", "SUI", [[0.66, western.SWISS_GERMAN], [0.24, western.SWISS_FRENCH], [0.1, western.SWISS_ITALIAN]]),
+  existing("CH", "SUI", [[0.7, western.SWISS_GERMAN], [0.24, western.SWISS_FRENCH], [0.06, western.SWISS_ITALIAN]]),
   added("LI", "LIE", 0.7, western.LIECHTENSTEIN),
   existing("GB", "GBR", [[0.8, western.ENGLISH], [0.11, western.SCOTTISH], [0.09, western.WELSH]]),
   existing("IE", "IRL", western.IRISH),
@@ -94,12 +93,12 @@ export const RIDER_NATIONS: readonly RiderNation[] = Object.freeze([
   existing("SI", "SLO", eastern.SLOVENIAN),
   existing("HR", "CRO", eastern.CROATIAN),
   added("RS", "SRB", 2, eastern.SERBIAN),
-  added("BA", "BIH", 1, [[0.5, eastern.BOSNIAK], [0.3, eastern.SERBIAN], [0.2, eastern.CROATIAN]]),
+  added("BA", "BIH", 1, [[0.53, eastern.BOSNIAK], [0.31, eastern.SERBIAN], [0.16, eastern.CROATIAN]]),
   added("ME", "MNE", 0.7, eastern.MONTENEGRIN),
   added("MK", "MKD", 0.7, [[0.75, eastern.MACEDONIAN], [0.25, eastern.ALBANIAN]]),
   added("AL", "ALB", 0.7, eastern.ALBANIAN),
   added("BG", "BUL", 2, eastern.BULGARIAN),
-  added("RO", "ROU", 4, eastern.ROMANIAN),
+  added("RO", "ROU", 2, eastern.ROMANIAN),
   added("MD", "MDA", 1, eastern.MOLDOVAN),
   added("HU", "HUN", 5, eastern.HUNGARIAN),
   existing("PL", "POL", eastern.POLISH),
@@ -136,8 +135,10 @@ export const RIDER_NATIONS: readonly RiderNation[] = Object.freeze([
   existing("RW", "RWA", africa.RWANDAN),
   added("UG", "UGA", 1, africa.UGANDAN),
   added("KE", "KEN", 1, africa.KENYAN),
-  existing("ZA", "RSA", [[0.5, africa.AFRIKAANS], [0.3, africa.SOUTH_AFRICAN_ENGLISH], [0.2, africa.NGUNI_SOTHO]]),
-  added("NA", "NAM", 1.5, [[0.35, africa.NAMIBIAN_GERMAN], [0.3, africa.AFRIKAANS], [0.35, africa.OVAMBO]]),
+  existing("ZA", "RSA", [
+    [0.5, africa.AFRIKAANS], [0.3, africa.SOUTH_AFRICAN_ENGLISH], [0.13, africa.NGUNI], [0.07, africa.SOTHO_TSWANA],
+  ]),
+  added("NA", "NAM", 1.5, [[0.25, africa.NAMIBIAN_GERMAN], [0.35, africa.AFRIKAANS], [0.4, africa.OVAMBO]]),
   added("BF", "BUR", 1.5, africa.BURKINABE),
   added("CI", "CIV", 1, [[0.6, africa.IVORIAN], [0.4, africa.AKAN_IVORIAN]]),
   added("CM", "CMR", 1, africa.CAMEROONIAN),
@@ -158,9 +159,9 @@ export const RIDER_NATIONS: readonly RiderNation[] = Object.freeze([
   added("PE", "PER", 1.5, americas.PERUVIAN),
   added("BO", "BOL", 1.5, americas.BOLIVIAN),
   added("UY", "URU", 2.5, americas.URUGUAYAN),
-  added("CR", "CRC", 3, americas.COSTA_RICAN),
+  added("CR", "CRC", 2, americas.COSTA_RICAN),
   added("GT", "GUA", 2.5, americas.GUATEMALAN),
-  added("PA", "PAN", 3, americas.PANAMANIAN),
+  added("PA", "PAN", 1.5, americas.PANAMANIAN),
   added("DO", "DOM", 1.5, americas.DOMINICAN),
   added("CU", "CUB", 1.5, americas.CUBAN),
 
@@ -168,8 +169,3 @@ export const RIDER_NATIONS: readonly RiderNation[] = Object.freeze([
   existing("AU", "AUS", americas.AUSTRALIAN),
   existing("NZ", "NZL", [[0.88, americas.NEW_ZEALAND], [0.12, americas.MAORI]]),
 ]);
-
-/** De lande, nye ryttere må komme fra: kun dem, hvor navnene er gennemgået. */
-export function drawableNations(): readonly RiderNation[] {
-  return RIDER_NATIONS.filter((nation) => nation.namesReviewed !== null);
-}

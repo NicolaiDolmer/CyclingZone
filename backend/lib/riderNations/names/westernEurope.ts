@@ -13,7 +13,8 @@ export const FRENCH = tradition(
    Bourgeois, Renaud, Lemoine, Picard, Gaillard, Leclercq, Lacroix, Fabre, Dupuis, Hubert, Guillot, Rivière, Le Gall,
    Rey, Moulin, Berger, Lecomte, Ménard, Fleury, Deschamps, Carpentier, Maillard, Marchal, Aubry, Vasseur, Le Roux,
    Jacquet, Collet, Prévost, Poirier, Charpentier, Royer, Huet, Baron, Dupuy, Pons, Carré, Breton, Schneider, Le Goff,
-   Kervella, Guégan, Delorme, Bouvier, Chauvin, Pichon, Tessier, Navarro, Cordier`,
+   Kervella, Guégan, Delorme, Bouvier, Chauvin, Pichon, Tessier, Navarro, Cordier, Martin, Petit, Robert, Richard,
+   Michel`,
 );
 
 export const WALLOON = tradition(
@@ -30,7 +31,7 @@ export const FLEMISH = tradition(
   `Noah, Arthur, Lucas, Louis, Jules, Victor, Finn, Mathis, Vic, Lars, Mats, Lowie, Kobe, Seppe, Senne, Robbe, Arne,
    Stan, Ferre, Lander, Jasper, Warre, Jelle, Thibo, Brent, Siebe, Milan, Tuur, Cas, Cyriel, Gust, Emiel, Kamiel, Jef,
    Sam, Simon, Xander, Tibo, Niels, Ruben, Stijn, Dries, Maarten, Bram, Daan, Rune, Vince, Nand, Mauro, Basiel, Wannes,
-   Jarne, Yorben, Toon, Briek, Jens, Pieter, Tijl, Joren, Michiel`,
+   Jarne, Yorben, Toon, Briek, Jens, Pieter, Tijl, Joren, Michiel, Liam, Leon, Elias, Matteo, Wout`,
   `Peeters, Janssens, Maes, Jacobs, Mertens, Willems, Claes, Goossens, Wouters, De Smet, Vermeulen, Pauwels, Hermans,
    Aerts, Michiels, Lambrechts, Desmet, De Backer, Van Damme, Martens, Stevens, Segers, De Clercq, Coppens, Smets,
    Van den Broeck, Verhoeven, Bogaert, Cools, De Cock, Verbeke, Vandenberghe, Baert, Lemmens, Thijs, De Wilde,
@@ -53,12 +54,12 @@ export const DUTCH = tradition(
    Huisman, de Jonge, Kuipers, van Veen, Post, Veenstra, Kramer, van den Brink, Scholten, van Wijk, Postma, Martens,
    Vink, de Ruiter, Timmermans, Groen, Gerritsen, Jonker, van Loon, Willemsen, Smeets, de Lange, Bosch, van Dongen,
    Schipper, de Koning, van der Laan, Driessen, Evers, Zijlstra, Hofman, Roos, Wiersma, Kamphuis, Wolters, Boersma,
-   Rietveld, van Rossum, Hoogland, ter Haar, van 't Hof, Nijland, Overbeek, van Zanten`,
+   Rietveld, van Rossum, ter Haar, van 't Hof, Nijland, Overbeek, van Zanten`,
 );
 
 export const LUXEMBOURGISH = tradition(
-  `Luca, Ben, Tom, Noah, Gabriel, Leo, Louis, Felix, Max, Charel, Yannick, Kevin, Pol, Loïc, Philippe, Jeff, Sven, Alex,
-   Michel, Raphaël, Ken, Gilles, Mats, Theo, Nicolas, Laurent, Jacques, Christophe`,
+  `Luca, Ben, Tom, Noah, Gabriel, Leo, Louis, Felix, Max, Charel, Yannick, Kevin, Pol, Loïc, Philippe, Sven, Alex,
+   Michel, Raphaël, Gilles, Mats, Theo, Nicolas, Laurent, Jacques, Liam, Henri, Matteo, Samuel, Emil`,
   `Schmit, Weber, Muller, Hoffmann, Wagner, Thill, Schmitz, Schroeder, Reuter, Klein, Becker, Kieffer, Kremer, Faber,
    Meyer, Schneider, Weis, Simon, Krier, Welter, Goedert, Hansen, Theisen, Steffen, Biver, Kayser, Feltes, Reding,
    Lentz, Nilles, Thoma, Origer, Schiltz, Pauly, Hames, Kirch`,
@@ -73,9 +74,9 @@ export const GERMAN = tradition(
    Klein, Wolf, Schröder, Neumann, Schwarz, Zimmermann, Braun, Krüger, Hofmann, Hartmann, Lange, Schmitt, Werner,
    Schmitz, Krause, Meier, Lehmann, Schmid, Schulze, Maier, Köhler, Herrmann, König, Walter, Mayer, Huber, Kaiser,
    Fuchs, Peters, Lang, Scholz, Möller, Jung, Hahn, Schubert, Vogel, Friedrich, Keller, Günther, Frank, Berger, Winkler,
-   Roth, Beck, Lorenz, Baumann, Franke, Albrecht, Schuster, Simon, Ludwig, Böhm, Winter, Kraus, Schumacher, Krämer,
-   Vogt, Stein, Jäger, Otto, Sommer, Seidel, Heinrich, Brandt, Haas, Graf, Schreiber, Dietrich, Ziegler, Kuhn, Pohl,
-   Engel, Horn, Busch, Bergmann, Sauer, Arnold, Pfeiffer, Wolff, Lindner, Ernst, Petersen, Reuter, Ritter`,
+   Roth, Beck, Lorenz, Baumann, Franke, Albrecht, Schuster, Simon, Ludwig, Böhm, Winter, Kraus, Krämer, Vogt, Stein,
+   Jäger, Otto, Sommer, Seidel, Heinrich, Brandt, Haas, Graf, Schreiber, Dietrich, Ziegler, Kuhn, Pohl, Engel, Horn,
+   Busch, Bergmann, Sauer, Arnold, Pfeiffer, Wolff, Lindner, Ernst, Petersen, Reuter, Ritter`,
 );
 
 export const AUSTRIAN = tradition(
@@ -92,7 +93,7 @@ export const AUSTRIAN = tradition(
 export const SWISS_GERMAN = tradition(
   `Noah, Luca, Leon, Levin, Elias, Nico, Jonas, Tim, Fabian, Simon, Nils, Julian, Lukas, Lars, Dario, Joel, Jan, Livio,
    Gian, Andrin, Janis, Silvan, Reto, Marco, Flurin, Yannick, Severin, Loris, Ramon, Cyrill, Timo, Pascal, Remo, Sandro,
-   Samuel, Benjamin, Beat, Urs`,
+   Samuel, Benjamin, Leo, Matteo, David, Finn, Lian, Laurin`,
   `Müller, Meier, Schmid, Keller, Weber, Huber, Schneider, Meyer, Steiner, Fischer, Gerber, Brunner, Baumann, Frei,
    Zimmermann, Moser, Widmer, Wyss, Graf, Roth, Suter, Baumgartner, Bachmann, Studer, Bucher, Berger, Kaufmann, Kunz,
    Hofer, Bühler, Lüthi, Lehmann, Christen, Marti, Egli, Frey, Koch, Arnold, Hofmann, Ziegler, Stalder, Zürcher,
@@ -131,7 +132,7 @@ export const ENGLISH = tradition(
    Bennett, Cook, Ellis, Bailey, Parker, Miller, Collins, Richardson, Marshall, Carter, Palmer, Webb, Rogers, Stevens,
    Holmes, Barker, Mills, Fletcher, Pearson, Dixon, Barnes, Butler, Fisher, Russell, Howard, Reynolds, Whitehead,
    Atkinson, Lawson, Booth, Hartley, Sutcliffe, Ashworth, Hodgson, Thornton, Blackburn, Haigh, Crossley, Gibbs, Parsons,
-   Saunders, Bradshaw, Chapman, Pickles, Greenwood, Lister, Naylor, Fielding, Spencer, Barrett`,
+   Saunders, Bradshaw, Chapman, Greenwood, Lister, Naylor, Fielding, Spencer, Barrett`,
 );
 
 export const SCOTTISH = tradition(

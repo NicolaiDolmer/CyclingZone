@@ -1,8 +1,9 @@
 // #8746, #9659: navne til et kuld nye ryttere.
 //
 // Navnene deles ud som et spil kort pr. navnetradition, så et efternavn først kommer igen, når alle er
-// brugt. Rammer en rytter et navn, der er optaget, trækker kun den rytter om, fra sin egen strøm. Derfor
-// ændrer et optaget navn aldrig resten af kuldet, og ingen får et ekstra bogstav i midten.
+// brugt. Rammer en rytter et navn, der er optaget, trækker kun den rytter om, fra sin egen strøm. Et optaget
+// navn ændrer derfor ikke resten af kuldet (kun i en meget kort navneliste kan en rytter mere få et andet
+// navn), og ingen får et ekstra bogstav i midten.
 
 import { makeRng } from "../fictionalRiderGenerator.js";
 import { foldNameNordic } from "../pcmRiderMatcher.js";
@@ -36,7 +37,7 @@ export function dealNames(slots: readonly NameSlot[], { taken, avoid, seed }: {
   seed: number;
 }): RiderName[] {
   const allowed = (name: RiderName): boolean =>
-    name.firstname !== name.lastname
+    foldNameNordic(name.firstname) !== foldNameNordic(name.lastname)
     && `${name.firstname} ${name.lastname}`.length <= MAX_FULL_NAME_LENGTH
     && !taken.has(fold(name)) && !avoid.has(fold(name));
 

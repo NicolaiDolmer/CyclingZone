@@ -17,23 +17,23 @@ export const DANISH = tradition(
 export const NORWEGIAN = tradition(
   `Jakob, Emil, Noah, Oliver, Filip, William, Lucas, Henrik, Oskar, Aksel, Theodor, Elias, Kasper, Magnus, Isak, Jonas,
    Tobias, Sander, Mathias, Sondre, Håkon, Sindre, Even, Eirik, Lars, Martin, Odin, Vetle, Ulrik, Trym, Herman, Ola,
-   Sverre, Jørgen, Kristian, Anders, Ludvig, Iver, Olav, Eskil, Mikkel, Simen, Brage, Halvor, Fredrik, Torbjørn,
-   Vegard, Syver, Johannes, Andreas`,
+   Sverre, Jørgen, Kristian, Anders, Ludvig, Iver, Olav, Eskil, Mikkel, Simen, Brage, Halvor, Fredrik, Torbjørn, Vegard,
+   Syver, Johannes, Andreas`,
   `Hansen, Johansen, Olsen, Larsen, Andersen, Nilsen, Kristiansen, Jensen, Karlsen, Johnsen, Pettersen, Eriksen, Berg,
    Haugen, Hagen, Johannessen, Jacobsen, Halvorsen, Lund, Moen, Bakken, Solberg, Strand, Lie, Nygård, Dahl, Iversen,
    Bakke, Aas, Haugland, Kvamme, Tveit, Sæther, Myhre, Ødegård, Holm, Eide, Lunde, Moe, Vik, Ruud, Solheim, Berge,
-   Fjeld, Sandvik, Brekke, Nordby, Aune, Hovland, Rønning, Tangen, Gundersen, Sørlie, Engen, Bøe, Skaar, Fosse,
-   Helland, Grønli, Øien, Løken, Viken, Myklebust, Stokke, Lien, Kolstad, Tveten, Furuseth, Nesse, Aasen, Skogen`,
+   Fjeld, Sandvik, Brekke, Nordby, Aune, Hovland, Rønning, Tangen, Gundersen, Sørlie, Engen, Bøe, Skaar, Fosse, Helland,
+   Grønli, Øien, Løken, Viken, Myklebust, Stokke, Lien, Kolstad, Tveten, Furuseth, Nesse, Aasen, Skogen, Pedersen,
+   Andreassen, Henriksen, Martinsen, Mathisen, Fredriksen`,
 );
 
 export const SWEDISH = tradition(
-  `William, Noah, Hugo, Lucas, Adam, Oliver, Oscar, Elias, Walter, Vincent, Alexander, Leo, Nils, Alfred, Ludvig,
-   Arvid, Axel, Isak, Filip, Viktor, Olle, Gustav, Emil, Theo, Edvin, Melvin, Anton, Albin, Sixten, Viggo, Måns, Linus,
-   Simon, Jonathan, Erik, Malte, Elis, Valter, Kasper, Rasmus, Johan, Tim, Jakob, Samuel, Algot, Folke, Sigge, Hampus,
-   Jesper, Anders`,
+  `William, Noah, Hugo, Lucas, Adam, Oliver, Oscar, Elias, Walter, Vincent, Alexander, Leo, Nils, Alfred, Ludvig, Arvid,
+   Axel, Isak, Filip, Viktor, Olle, Gustav, Emil, Theo, Edvin, Melvin, Anton, Albin, Sixten, Viggo, Måns, Linus, Simon,
+   Jonathan, Erik, Malte, Elis, Valter, Kasper, Rasmus, Johan, Tim, Jakob, Samuel, Algot, Folke, Sigge, Hampus, Jesper`,
   `Andersson, Johansson, Karlsson, Nilsson, Eriksson, Larsson, Olsson, Persson, Svensson, Gustafsson, Pettersson,
-   Jonsson, Jansson, Hansson, Bengtsson, Lindberg, Jakobsson, Magnusson, Lindström, Olofsson, Lindqvist,
-   Lindgren, Axelsson, Berg, Bergström, Lundberg, Lind, Lundgren, Lundqvist, Mattsson, Berglund, Fredriksson, Sandberg,
+   Jonsson, Jansson, Hansson, Bengtsson, Lindberg, Jakobsson, Magnusson, Lindström, Olofsson, Lindqvist, Lindgren,
+   Axelsson, Berg, Bergström, Lundberg, Lind, Lundgren, Lundqvist, Mattsson, Berglund, Fredriksson, Sandberg,
    Henriksson, Forsberg, Sjöberg, Wallin, Engström, Eklund, Danielsson, Lundin, Håkansson, Björk, Bergman, Gunnarsson,
    Holm, Wikström, Samuelsson, Isaksson, Fransson, Bergqvist, Nyström, Holmberg, Arvidsson, Löfgren, Söderberg, Nyberg,
    Blomqvist, Claesson, Nordström, Mårtensson, Lundström, Viklund, Björklund, Eliasson, Berggren, Sandström, Nordin,
@@ -56,7 +56,7 @@ export const FINNISH = tradition(
 export const ICELANDIC = tradition(
   `Aron, Jón, Emil, Jökull, Alexander, Guðmundur, Kári, Óliver, Matthías, Viktor, Dagur, Sigurður, Gunnar, Birkir,
    Tristan, Daníel, Kristján, Ísak, Baldur, Hilmar, Bjarki, Sindri, Ragnar, Andri, Einar, Magnús, Ólafur, Stefán,
-   Haukur, Tómas, Arnar, Logi, Benedikt, Egill`,
+   Haukur, Tómas, Arnar, Logi, Benedikt, Egill, Kristófer, Gabríel, Mikael, Róbert, Adam`,
   `Jónsson, Sigurðsson, Guðmundsson, Gunnarsson, Ólafsson, Einarsson, Magnússon, Kristjánsson, Stefánsson, Jóhannsson,
    Björnsson, Arnarsson, Bjarnason, Árnason, Helgason, Halldórsson, Pétursson, Ragnarsson, Gíslason, Guðjónsson,
    Karlsson, Sveinsson, Davíðsson, Friðriksson, Hauksson, Haraldsson, Óskarsson, Tómasson, Steinarsson, Egilsson,
@@ -76,7 +76,7 @@ export const FAROESE = tradition(
 export const ESTONIAN = tradition(
   `Rasmus, Robin, Hugo, Oliver, Markus, Kristofer, Mattias, Henri, Oskar, Martin, Sander, Karl, Romet, Robert, Johannes,
    Kaspar, Andreas, Sebastian, Siim, Rauno, Mihkel, Tanel, Joosep, Madis, Uku, Ott, Kaarel, Taavi, Jakob, Gregor,
-   Hendrik, Priit, Tõnis, Ralf, Lennart, Marten, Erki, Rait`,
+   Hendrik, Tõnis, Ralf, Lennart, Marten, Mark, Richard, Herman, Lukas, Albert, August`,
   `Tamm, Saar, Sepp, Mägi, Kask, Kukk, Rebane, Ilves, Pärn, Koppel, Oja, Raudsepp, Kuusk, Kaasik, Luik, Põder, Vaher,
    Lepik, Jõgi, Kivi, Laur, Peterson, Kuusik, Lõhmus, Allik, Parts, Teder, Kallas, Toom, Mets, Kool, Rand, Saks, Kull,
    Leppik, Kangur, Lill, Orav, Kütt, Uibo, Rätsep, Käär, Õunapuu, Arro, Valk, Hunt, Pihlak, Sild`,
@@ -84,8 +84,8 @@ export const ESTONIAN = tradition(
 
 export const LATVIAN = tradition(
   `Roberts, Gustavs, Markuss, Artūrs, Adrians, Emīls, Kārlis, Dāvids, Daniels, Rihards, Jēkabs, Ralfs, Kristaps, Jānis,
-   Edgars, Toms, Mārtiņš, Reinis, Ernests, Oskars, Matīss, Niklāvs, Andrejs, Rūdolfs, Haralds, Mārcis, Aleksis, Raivis,
-   Kaspars, Miks, Eduards, Renārs, Krišjānis, Valters, Olivers, Ādams, Edvards, Sandis`,
+   Edgars, Toms, Mārtiņš, Reinis, Ernests, Oskars, Matīss, Niklāvs, Andrejs, Rūdolfs, Haralds, Mārcis, Aleksis, Kaspars,
+   Miks, Eduards, Renārs, Krišjānis, Valters, Olivers, Ādams, Edvards, Kristers, Dominiks, Hugo, Aleksandrs`,
   `Bērziņš, Kalniņš, Ozoliņš, Jansons, Ozols, Liepiņš, Krūmiņš, Balodis, Eglītis, Zariņš, Pētersons, Vītols, Kļaviņš,
    Kārkliņš, Vanags, Āboliņš, Siliņš, Grīnbergs, Lācis, Krastiņš, Riekstiņš, Zālītis, Upītis, Auziņš, Strazdiņš,
    Rozītis, Sproģis, Freimanis, Liepa, Apinis, Kronbergs, Miezis, Puriņš, Rudzītis, Saulītis, Vilks, Zvirbulis, Gailis,

@@ -44,12 +44,12 @@ test("flere ryttere end navne: stadig ingen ens, og er listen brugt op, stopper 
 });
 
 test("aldrig en kendt rytter, aldrig ens for- og efternavn og aldrig et for langt navn", () => {
-  const names = tradition("Aron, Gil, Christoffer-Emmanuel, Bo", "Gil, Aron, Vandenbroucke-Lefebvre, Lund, Berg, Falk");
+  const names = tradition("Aron, Gíl, Christoffer-Emmanuel, Bo", "Gil, Aron, Vandenbroucke-Lefebvre, Lund, Berg, Falk");
   const avoid = new Set([foldNameNordic("Bo Lund")]);
   for (let seed = 0; seed < 60; seed++) {
     for (const name of dealNames([0, 1, 2, 3, 4].map((i) => ({ key: `${i}`, names })), { taken: new Set(), avoid, seed })) {
       assert.notEqual(full(name), "Bo Lund");
-      assert.notEqual(name.firstname, name.lastname);
+      assert.notEqual(foldNameNordic(name.firstname), foldNameNordic(name.lastname));
       assert.ok(full(name).length <= MAX_FULL_NAME_LENGTH, full(name));
     }
   }

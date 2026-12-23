@@ -4,7 +4,7 @@ import test from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RiderNation } from "../lib/riderNations/riderNations.ts";
 import { tradition } from "../lib/riderNations/nameTradition.ts";
-import { parseArgs, prepareCohort, sealCohort, writeCohort, type Cohort } from "./juniorCohort9835.ts";
+import { approvedCohort, parseArgs, prepareCohort, sealCohort, writeCohort, type Cohort } from "./juniorCohort9835.ts";
 
 // Opdigtede tal: den rigtige fordeling er privat.
 const PARAMS = {
@@ -13,7 +13,7 @@ const PARAMS = {
 };
 const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const NATIONS: RiderNation[] = [{
-  iso2: "DK", federation: "DEN", weight: 1, namesReviewed: "2026-12-24",
+  iso2: "DK", federation: "DEN", weight: 1,
   traditions: [{ share: 1, names: tradition(letters.map((l) => `${l}uno`).join(), letters.map((l) => `${l}elsen`).join()) }],
 }];
 
@@ -28,6 +28,8 @@ function fakeDb(tables: Record<string, Row[]>, failOn = Infinity) {
       eq: (c: string, v: unknown) => { rows = rows.filter((r) => r[c] === v); return q; },
       in: (c: string, vs: unknown[]) => { rows = rows.filter((r) => vs.includes(r[c])); return q; },
       gt: (c: string, v: string) => { rows = rows.filter((r) => String(r[c]) > v); return q; },
+      gte: (c: string, v: string) => { rows = rows.filter((r) => String(r[c]) >= v); return q; },
+      lte: (c: string, v: string) => { rows = rows.filter((r) => String(r[c]) <= v); return q; },
       order: (c: string) => { rows.sort((a, b) => (String(a[c]) < String(b[c]) ? -1 : 1)); return q; },
       limit: async (n: number) => ({ data: rows.slice(0, n), error: null }),
       range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }),
@@ -49,7 +51,9 @@ const SEASON = { id: "s", number: 6, status: "active" };
 const emptyDb = (failOn?: number) => fakeDb({ seasons: [{ ...SEASON }], app_config: [], riders: [], rider_physiology_profiles: [], rider_derived_abilities: [] }, failOn);
 
 const SPEC = { runId: "proeve", seasonNumber: 6, ages: [{ age: 16, count: 60 }, { age: 17, count: 60 }], params: PARAMS as never, nations: NATIONS };
-const prepare = (db = emptyDb()): Promise<Cohort> => prepareCohort(db.client, SPEC, { now: "2026-12-24T12:00:00.000Z" });
+const NOW = "2026-12-24T12:00:00.000Z";
+const SECRET = "5b0c9d0e-0000-4000-8000-000000000000";
+const prepare = (db = emptyDb(), secret = SECRET): Promise<Cohort> => prepareCohort(db.client, SPEC, { now: NOW, secret });
 
 test("kuldet har færdige rækker: evner, type, værdi og bedste rolle fra spillets egen beregning", async () => {
   const cohort = await prepare();
@@ -60,8 +64,26 @@ test("kuldet har færdige rækker: evner, type, værdi og bedste rolle fra spill
     assert.equal(rider.primary_type, (rider.archetype_draw as { primary: string }).primary, "typen er den, der blev trukket");
     assert.ok((rider.base_value as number) > 0 && (rider.current_production_value as number) > 0);
     assert.ok(rider.best_role && rider.valuation_type);
-    assert.deepEqual([rider.team_id, rider.is_academy, rider.acquired_at], [null, false, null]);
+    assert.deepEqual([rider.team_id, rider.is_academy, rider.acquired_at, rider.is_u25], [null, false, null, true]);
   });
+});
+
+test("hver tørkørsel får sin egen tilfældige nøgle, og den står ikke i filen", async () => {
+  const [a, b] = await Promise.all([1, 2].map(() => prepareCohort(emptyDb().client, SPEC, { now: NOW })));
+  const ids = new Set(a!.riders.map((rider) => rider.id));
+  assert.ok(b!.riders.every((rider) => !ids.has(rider.id)));
+  assert.ok(!sealCohort(await prepare()).json.includes(SECRET));
+});
+
+test("kendte navne og navne, der er i spillet, bliver ikke givet til en ny rytter", async () => {
+  const db = emptyDb();
+  db.tables.riders!.push({ id: "00000000-0000-4000-8000-000000000001", firstname: "Ebbe", lastname: "Toft" });
+  const nations = [{ ...NATIONS[0]!, traditions: [{ share: 1, names: tradition("Mads, Ebbe, Folke", "Pedersen, Ovesen, Toft") }] }];
+  for (let i = 0; i < 4; i++) {
+    const cohort = await prepareCohort(db.client, { ...SPEC, nations, ages: [{ age: 16, count: 7 }] }, { now: NOW, secret: SECRET.replace(/0$/, String(i)) });
+    assert.deepEqual(cohort.riders.map((r) => `${r.firstname} ${r.lastname}`).sort(),
+      ["Ebbe Ovesen", "Ebbe Pedersen", "Folke Ovesen", "Folke Pedersen", "Folke Toft", "Mads Ovesen", "Mads Toft"]);
+  }
 });
 
 test("skrivningen opretter alt én gang og kan gentages uden at ændre noget", async () => {
@@ -81,6 +103,8 @@ test("en afbrudt skrivning gøres færdig, uanset hvor den stopper", async () =>
   for (let failOn = 1; failOn <= whole.writes; failOn++) {
     const db = emptyDb(failOn);
     await assert.rejects(writeCohort(db.client, cohort), /forbindelsen røg/);
+    const withoutAbilities = db.tables.riders!.length - db.tables.rider_derived_abilities!.length;
+    assert.ok(withoutAbilities >= 0 && withoutAbilities <= 50, `${withoutAbilities} ryttere kan ses uden evner`);
     const again = fakeDb(db.tables);
     await writeCohort(again.client, cohort);
     for (const table of ["riders", "rider_physiology_profiles", "rider_derived_abilities"]) {
@@ -113,13 +137,44 @@ test("er et navn taget siden listen, eller er sæsonen en anden, skrives intet",
   assert.equal(later.writes, 0);
 });
 
-test("listen er låst: samme indhold giver samme mærke, og en ændring giver et andet", async () => {
+// Kun den fil, ejeren har godkendt, må skrives.
+test("en fil, der er ændret siden godkendelsen, bliver afvist", async () => {
   const cohort = await prepare();
-  const sealed = sealCohort(cohort);
-  assert.equal(sealCohort(JSON.parse(sealed.json) as Cohort).sha256, sealed.sha256);
-  const other = structuredClone(cohort);
-  other.riders[0]!.lastname = "Andet";
-  assert.notEqual(sealCohort(other).sha256, sealed.sha256);
+  const { json, sha256 } = sealCohort(cohort);
+  assert.deepEqual(approvedCohort(json, sha256), JSON.parse(json));
+  assert.throws(() => approvedCohort(json.replace(cohort.riders[0]!.lastname, "Andet"), sha256), /ikke den, der blev godkendt/);
+  assert.throws(() => approvedCohort(json, "a".repeat(64)), /ikke den, der blev godkendt/);
+});
+
+test("to lister med samme navn kan ikke begge blive skrevet", async () => {
+  const approved = await prepare();
+  const other = await prepare(emptyDb(), SECRET.replace(/0$/, "9"));
+  const db = emptyDb();
+  await writeCohort(db.client, approved);
+  const stored = structuredClone(db.tables);
+  await assert.rejects(writeCohort(db.client, other), /anden liste/);
+  await assert.rejects(prepare(db), /120 ryttere/);
+  assert.deepEqual(db.tables, stored);
+});
+
+test("mangler der rækker til sidst, melder programmet det", async () => {
+  const cohort = await prepare();
+  const db = emptyDb();
+  const deaf = { from: (table: string) => (table === "rider_derived_abilities"
+    ? Object.assign(db.client.from(table), { upsert: async () => ({ data: null, error: null }) })
+    : db.client.from(table)) } as unknown as SupabaseClient;
+  await assert.rejects(writeCohort(deaf, cohort), /rider_derived_abilities har 0 af 120/);
+});
+
+test("er listen skrevet halvt, siger fejlen, hvor mange der findes", async () => {
+  const cohort = await prepare();
+  const half = emptyDb(4);
+  await assert.rejects(writeCohort(half.client, cohort), /forbindelsen røg/);
+  const db = fakeDb(half.tables);
+  const missing = cohort.riders.find((rider) => !db.tables.riders!.some((row) => row.id === rider.id))!;
+  db.tables.riders!.push({ id: "00000000-0000-4000-8000-000000000001", firstname: missing.firstname, lastname: missing.lastname });
+  await assert.rejects(writeCohort(db.client, cohort), /50 af 120/);
+  assert.equal(db.writes, 0);
 });
 
 test("kommandoen læser kun, medmindre alle fire dele af godkendelsen er med", () => {

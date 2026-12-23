@@ -21,7 +21,7 @@ export const CASTILIAN = tradition(
   `Hugo, Daniel, Martín, Pablo, Alejandro, Lucas, Álvaro, Adrián, Mateo, David, Diego, Javier, Mario, Sergio, Marcos,
    Manuel, Izan, Jorge, Carlos, Iván, Miguel, Antonio, Gonzalo, Juan, Ángel, Rodrigo, Rubén, Víctor, Samuel, Héctor,
    José, Francisco, Guillermo, Gabriel, Raúl, Jaime, Ismael, Alberto, Óscar, Luis, Fernando, Rafael, Ignacio, Andrés,
-   Enrique, Nicolás, Joaquín, Juan José, José Luis, Miguel Ángel, José Antonio, Jesús`,
+   Enrique, Nicolás, Joaquín, Juan José, José Luis, Miguel Ángel, José Antonio, Jesús, Leo, Bruno, Marco`,
   `García, González, Rodríguez, Fernández, López, Martínez, Sánchez, Pérez, Gómez, Martín, Jiménez, Ruiz, Hernández,
    Díaz, Moreno, Muñoz, Álvarez, Romero, Alonso, Gutiérrez, Navarro, Torres, Domínguez, Vázquez, Ramos, Gil, Ramírez,
    Serrano, Blanco, Molina, Morales, Suárez, Ortega, Castro, Ortiz, Rubio, Marín, Sanz, Núñez, Iglesias, Medina,
@@ -34,7 +34,7 @@ export const CASTILIAN = tradition(
 export const BASQUE = tradition(
   `Unai, Iker, Jon, Ander, Mikel, Aitor, Markel, Beñat, Julen, Oier, Eneko, Xabier, Gorka, Asier, Iñigo, Aimar, Ibai,
    Urko, Ekaitz, Peio, Haritz, Egoitz, Joseba, Imanol, Kepa, Ugaitz, Xabat, Aritz, Oihan, Eñaut`,
-  `Etxeberria, Agirre, Garmendia, Goikoetxea, Zabala, Mendizabal, Otxoa, Arrieta, Elizalde, Ibarra, Urrutia, Olaizola,
+  `Etxeberria, Agirre, Garmendia, Goikoetxea, Zabala, Mendizabal, Arrieta, Elizalde, Ibarra, Urrutia, Olaizola,
    Larrañaga, Lasa, Azpiazu, Iturbe, Ugarte, Arregi, Bengoetxea, Uriarte, Etxaniz, Aizpurua, Mendia, Zubiri, Galarza,
    Gorostiaga, Arruabarrena, Alberdi, Eizagirre, Mujika, Sarasola, Loidi, Egaña, Murua, Oiarzabal, Arana, Basterretxea,
    Zuloaga, Iriarte, Urbieta`,
@@ -82,7 +82,7 @@ export const CYPRIOT = tradition(
 
 export const MALTESE = tradition(
   `Luca, Jake, Matthew, Luke, Zak, Nathan, Karl, Andrea, Kieran, Julian, Gabriel, Isaac, Miguel, Etienne, Daniel, Aidan,
-   Neil, Mark, Gianluca, Jean Paul, Clayton, Shaun, Kurt, Nicholai`,
+   Neil, Mark, Gianluca, Jean Paul, Kurt, Nicholai, Liam, Jacob, Benjamin, Thomas, Kai`,
   `Borg, Camilleri, Vella, Farrugia, Zammit, Galea, Micallef, Grech, Attard, Spiteri, Azzopardi, Mifsud, Caruana,
    Muscat, Agius, Fenech, Schembri, Abela, Sammut, Gauci, Debono, Cassar, Bonnici, Pace, Buttigieg, Cauchi, Formosa,
    Portelli, Xuereb, Bugeja, Cutajar, Ellul, Psaila, Scicluna`,

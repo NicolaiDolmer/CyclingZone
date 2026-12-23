@@ -6,10 +6,12 @@
 // Trin 2 opretter præcis den fil, ejeren har godkendt, og intet andet:
 //   node scripts/juniorCohort9835.ts --apply --owner-go --manifest=<filen> --sha=<mærket>
 //
-// Filen har spillernes skjulte tal og må kun ligge i balance-internals/ (hard rule 17).
+// Hver tørkørsel får sin egen tilfældige nøgle, så to lister aldrig er ens, og en liste kan ikke regnes ud af
+// koden. Stopper trin 2 halvvejs, så kør samme kommando igen. Filen har spillernes skjulte tal og må kun
+// ligge i balance-internals/ (hard rule 17).
 // Kræver SUPABASE_URL og SUPABASE_SERVICE_KEY (infisical run --env=prod).
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,13 +19,13 @@ import { fileURLToPath } from "node:url";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { deriveNewRiderRows } from "../lib/backfillCores.js";
-import { planJuniorCohort, type CohortSpec, type PotentialPParams } from "../lib/juniorCohort9835.ts";
+import { cohortIdPrefix, planJuniorCohort, type CohortSpec, type PotentialPParams } from "../lib/juniorCohort9835.ts";
 import { foldNameNordic } from "../lib/pcmRiderMatcher.js";
-import { readAllIn, type PagedQuery } from "../lib/readAll.ts";
+import { readAll, readAllIn, type PagedQuery } from "../lib/readAll.ts";
 import { bestRoleForAbilities } from "../lib/riderBestRoleCache.js";
 import { fetchExistingFoldedRiderNames } from "../lib/riderNamePool.js";
-import { KNOWN_RIDER_NAMES } from "../lib/riderNations/knownRiders.ts";
-import { drawableNations } from "../lib/riderNations/riderNations.ts";
+import { KNOWN_NAMES } from "../lib/riderNations/knownNames.ts";
+import { RIDER_NATIONS } from "../lib/riderNations/riderNations.ts";
 import { assertBalanceInternalsPath } from "./generateYouthSquadsS4.js";
 
 const BATCH = 50;
@@ -37,13 +39,23 @@ export interface Cohort {
   readonly abilities: Row[];
 }
 
+/** De ryttere i databasen, der har dette kulds mærke, uanset hvilken liste de kom fra. */
+async function storedCohortIds(supabase: SupabaseClient, runId: string): Promise<string[]> {
+  const prefix = cohortIdPrefix(runId);
+  const rows = await readAll<{ id: string }>(() => supabase.from("riders").select("id")
+    .gte("id", `${prefix}-0000-0000-0000-000000000000`).lte("id", `${prefix}-ffff-ffff-ffff-ffffffffffff`) as unknown as PagedQuery);
+  return rows.map((row) => row.id);
+}
+
 /** Hele kuldet i hukommelsen, regnet af samme funktion, der giver alle andre nye ryttere evner, type og værdi. */
 export async function prepareCohort(
   supabase: SupabaseClient,
-  spec: Omit<CohortSpec, "takenNames" | "avoidNames">,
-  { now }: { now: string },
+  spec: Omit<CohortSpec, "secret" | "takenNames" | "avoidNames">,
+  { now, secret = randomUUID() }: { now: string; secret?: string },
 ): Promise<Cohort> {
-  const plan = planJuniorCohort({ ...spec, takenNames: await fetchExistingFoldedRiderNames(supabase), avoidNames: KNOWN_RIDER_NAMES });
+  const begun = (await storedCohortIds(supabase, spec.runId)).length;
+  if (begun > 0) throw new Error(`Kuldet ${spec.runId} er begyndt: ${begun} ryttere findes. Gør det færdigt med den godkendte fil, eller vælg et andet navn`);
+  const plan = planJuniorCohort({ ...spec, secret, takenNames: await fetchExistingFoldedRiderNames(supabase), avoidNames: KNOWN_NAMES });
   // Aldrig ejet, så ingen købsdato (kolonnen ville ellers få dags dato), og under 25 fra første dag.
   const born = plan.map(({ id, row }) => ({ id, ...row, acquired_at: null, is_u25: true }));
   const { profiles, abilities, riderUpdates } = await deriveNewRiderRows(supabase, born, { seasonNumber: spec.seasonNumber, now });
@@ -56,9 +68,17 @@ export async function prepareCohort(
   return { runId: spec.runId, seasonNumber: spec.seasonNumber, riders, profiles, abilities };
 }
 
+const seal = (json: string): string => createHash("sha256").update(json).digest("hex");
+
 export function sealCohort(cohort: Cohort): { json: string; sha256: string } {
   const json = JSON.stringify(cohort);
-  return { json, sha256: createHash("sha256").update(json).digest("hex") };
+  return { json, sha256: seal(json) };
+}
+
+/** Kuldet fra den fil, ejeren har godkendt. Er bare ét tegn ændret, bliver den afvist. */
+export function approvedCohort(json: string, sha256: string): Cohort {
+  if (seal(json) !== sha256) throw new Error("Filen er ikke den, der blev godkendt. Intet er skrevet");
+  return JSON.parse(json) as Cohort;
 }
 
 /**
@@ -74,11 +94,17 @@ export async function writeCohort(supabase: SupabaseClient, cohort: Cohort): Pro
   const storedIds = async (table: string, key: string): Promise<Set<unknown>> =>
     new Set((await readAllIn<Row>(ids, key, () => supabase.from(table).select(key) as unknown as PagedQuery, { key })).map((row) => row[key]));
   const existing = await storedIds("riders", "id");
+  if ((await storedCohortIds(supabase, cohort.runId)).some((id) => !existing.has(id))) {
+    throw new Error(`Der findes allerede ryttere fra en anden liste med navnet ${cohort.runId}. Intet er skrevet`);
+  }
   const missing = cohort.riders.filter((rider) => !existing.has(rider.id));
   if (missing.length > 0) {
     const taken = await fetchExistingFoldedRiderNames(supabase);
     const clashes = missing.filter((rider) => taken.has(foldNameNordic(`${rider.firstname} ${rider.lastname}`))).length;
-    if (clashes > 0) throw new Error(`${clashes} navn(e) er taget, siden listen blev lavet. Lav listen igen. Intet er skrevet`);
+    if (clashes > 0) {
+      throw new Error(`${clashes} navn(e) er taget, siden listen blev lavet. ${existing.size} af ${ids.length} ryttere er oprettet, og nu blev intet skrevet. `
+        + (existing.size > 0 ? "Lav en liste med et nyt navn til resten" : "Lav listen igen"));
+    }
   }
 
   const insert = async (table: string, rows: Row[], onConflict: string): Promise<void> => {
@@ -133,8 +159,7 @@ async function main(): Promise<void> {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) throw new Error("SUPABASE_URL og SUPABASE_SERVICE_KEY mangler (infisical run --env=prod)");
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
   if (args.mode === "apply") {
-    const cohort = JSON.parse(readFileSync(assertBalanceInternalsPath(args.manifest, { flag: "--manifest" }), "utf8")) as Cohort;
-    if (sealCohort(cohort).sha256 !== args.sha) throw new Error("Filen er ikke den, der blev godkendt. Intet er skrevet");
+    const cohort = approvedCohort(readFileSync(assertBalanceInternalsPath(args.manifest, { flag: "--manifest" }), "utf8"), args.sha);
     const { created, existing } = await writeCohort(supabase, cohort);
     console.log(`Oprettet: ${created}. Fandtes i forvejen: ${existing}.`);
     return;
@@ -142,9 +167,9 @@ async function main(): Promise<void> {
   const out = assertBalanceInternalsPath(args.out);
   const params = JSON.parse(readFileSync(assertBalanceInternalsPath(args.params, { flag: "--params" }), "utf8")) as PotentialPParams;
   const { runId, seasonNumber, ages } = args;
-  const cohort = await prepareCohort(supabase, { runId, seasonNumber, ages, params, nations: drawableNations() }, { now: new Date().toISOString() });
+  const cohort = await prepareCohort(supabase, { runId, seasonNumber, ages, params, nations: RIDER_NATIONS }, { now: new Date().toISOString() });
   const { json, sha256 } = sealCohort(cohort);
-  writeFileSync(out, json);
+  writeFileSync(out, json, { flag: "wx" }); // En godkendt liste må aldrig blive skrevet over.
   console.log(`Tørkørsel: ${cohort.riders.length} ryttere fra ${new Set(cohort.riders.map((r) => r.nationality_code)).size} lande. Intet er skrevet i databasen.\nFil: ${out}\nMærke: ${sha256}`);
 }
 

@@ -4,11 +4,12 @@ import test from "node:test";
 import { DEFAULT_DISTRIBUTION } from "./archetypeDistribution.js";
 import { generateAcademyCandidates } from "./academyGenerator.js";
 import { makeRng } from "./fictionalRiderGenerator.js";
-import { planJuniorCohort, type CohortSpec, type JuniorRider } from "./juniorCohort9835.ts";
+import { cohortIdPrefix, planJuniorCohort, type CohortSpec, type JuniorRider } from "./juniorCohort9835.ts";
 import { foldNameNordic } from "./pcmRiderMatcher.js";
 import { ageForSeason, seasonReferenceYear } from "./riderSeasonAge.js";
 import { deriveBirthAbilities } from "./riderBirthPriors.js";
 import { RIDER_TYPES } from "./riderTypes.js";
+import { hashStringToSeed } from "./starterSquadAllocator.js";
 import { quota } from "./riderNations/balancedDraw.ts";
 import { tradition } from "./riderNations/nameTradition.ts";
 import type { RiderNation } from "./riderNations/riderNations.ts";
@@ -21,11 +22,12 @@ const PARAMS = {
 const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const names = (prefix: string) => tradition(letters.map((l) => `${l}${prefix}o`).join(), letters.map((l) => `${l}${prefix}sen`).join());
 const nation = (iso2: string, weight: number, prefix: string): RiderNation =>
-  ({ iso2, federation: `${iso2}X`, weight, traditions: [{ share: 1, names: names(prefix) }], namesReviewed: "2026-12-24" });
+  ({ iso2, federation: `${iso2}X`, weight, traditions: [{ share: 1, names: names(prefix) }] });
 const NATIONS = [nation("DK", 5, "un"), nation("FR", 9, "el"), nation("CO", 3, "ar"), nation("FO", 0.4, "oy")];
 
+const secret = (i: number): string => `5b0c9d0e-0000-4000-8000-${String(i).padStart(12, "0")}`;
 const plan = (over: Partial<CohortSpec> = {}): JuniorRider[] => planJuniorCohort({
-  runId: "proeve", seasonNumber: 6, ages: [{ age: 16, count: 60 }, { age: 17, count: 61 }],
+  runId: "proeve", secret: secret(0), seasonNumber: 6, ages: [{ age: 16, count: 60 }, { age: 17, count: 61 }],
   params: PARAMS as unknown as CohortSpec["params"], nations: NATIONS, takenNames: new Set(), avoidNames: new Set(), ...over,
 });
 const count = <T>(items: readonly T[], key: (item: T) => string | number) => {
@@ -33,6 +35,7 @@ const count = <T>(items: readonly T[], key: (item: T) => string | number) => {
   for (const item of items) out[key(item)] = (out[key(item)] ?? 0) + 1;
   return out;
 };
+const mean = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
 const STARS = Object.keys(PARAMS.anchors).map(Number).sort((a, b) => a - b);
 
 test("antallet pr. alder, type og potentiale er givet på forhånd", () => {
@@ -50,13 +53,13 @@ test("antallet pr. alder, type og potentiale er givet på forhånd", () => {
 test("hver type får sin del af både store og små talenter", () => {
   const shares = DEFAULT_DISTRIBUTION as Record<string, number>;
   const all = Object.values(shares).reduce((a, b) => a + b, 0);
-  for (const runId of ["a", "b", "c", "d", "e", "f"]) {
-    const riders = plan({ runId, ages: [{ age: 16, count: 330 }] });
+  for (const i of [1, 2, 3, 4, 5, 6]) {
+    const riders = plan({ secret: secret(i), ages: [{ age: 16, count: 330 }] });
     for (const from of STARS) {
       const top = riders.filter((r) => r.row.potentiale >= from);
       const byType = count(top, (r) => r.row.archetype_draw.primary);
       for (const [type, share] of Object.entries(shares)) {
-        assert.ok(Math.abs((byType[type] ?? 0) - (top.length * share) / all) < 2, `${runId}: ${type} fra ${from} stjerner`);
+        assert.ok(Math.abs((byType[type] ?? 0) - (top.length * share) / all) < 2, `${i}: ${type} fra ${from} stjerner`);
       }
     }
   }
@@ -82,10 +85,37 @@ test("land og navn rører intet sportsligt", () => {
   assert.deepEqual(plan().map(sporting), plan({ nations: other }).map(sporting));
 });
 
-test("samme kørsel giver de samme ryttere, og en ny kørsel giver andre", () => {
-  assert.deepEqual(plan(), plan());
-  const ids = new Set(plan().map((r) => r.id));
-  assert.ok(plan({ runId: "en anden" }).every((r) => !ids.has(r.id)));
+const fullName = ({ row }: JuniorRider): string => `${row.firstname} ${row.lastname}`;
+
+// Koden er offentlig. Uden nøglen må den ikke kunne bruges til at regne ud, hvem der er et stort talent.
+test("med en anden nøgle er intet ved rytterne til at regne ud", () => {
+  assert.deepEqual(plan(), plan(), "samme nøgle giver de samme ryttere");
+  const guess = plan({ secret: secret(1) });
+  const real = plan();
+  const ids = new Set(real.map((r) => r.id));
+  assert.ok(guess.every((r) => !ids.has(r.id)));
+  const known = new Set(real.map((r) => [fullName(r), r.row.nationality_code, r.row.height, r.row.archetype_draw.primary].join()));
+  assert.equal(guess.filter((r) => known.has([fullName(r), r.row.nationality_code, r.row.height, r.row.archetype_draw.primary].join())).length, 0);
+  assert.throws(() => plan({ secret: "" }), /nøgle/);
+});
+
+// Spillets egne tilfældige tal har 32 bit. Så få kan en computer prøve igennem og genkende kuldet på navnene.
+test("kuldet bruger hele nøglen, ikke kun 32 bit af den", () => {
+  const seen = new Map<number, string>();
+  let twins: string[] | undefined;
+  for (let i = 0; !twins; i++) {
+    const key = secret(i);
+    const short = hashStringToSeed(`proeve:${key}`);
+    if (seen.has(short)) twins = [seen.get(short)!, key];
+    seen.set(short, key);
+  }
+  const [a, b] = twins.map((key) => plan({ secret: key }).map(({ row }) => [row.height, row.weight, row.archetype_draw.secondary].join()).sort());
+  assert.notDeepEqual(a, b);
+});
+
+test("alle id'er i et kuld begynder med kuldets mærke, og et andet navn giver et andet mærke", () => {
+  for (const { id } of plan()) assert.equal(id.slice(0, 8), cohortIdPrefix("proeve"));
+  assert.notEqual(cohortIdPrefix("proeve"), cohortIdPrefix("en anden"));
 });
 
 // #9659
@@ -98,12 +128,15 @@ test("et optaget navn ændrer kun den ene rytters navn", () => {
   assert.deepEqual(sporting(after[7]!), sporting(hit));
 });
 
-// Rækkefølgen kan ses i lister uden sortering. Den må ikke røbe, hvem der er et stort talent.
+// Rækkefølgen kan ses i lister uden sortering. Den må ikke røbe, hvem der er et stort talent, og derfor følger
+// både rækkerne, landene og navnene id'et, som er tilfældigt i forhold til talentet.
 test("rækkefølgen røber ikke potentialet", () => {
+  const ids = plan().map((r) => r.id);
+  assert.deepEqual(ids, [...ids].sort());
   let place = 0;
   const runs = 40;
   for (let i = 0; i < runs; i++) {
-    const riders = plan({ runId: `r${i}` });
+    const riders = plan({ secret: secret(i) });
     const top = riders.flatMap((r, index) => (r.row.potentiale >= 4 ? [index / riders.length] : []));
     place += top.reduce((a, b) => a + b, 0) / top.length / runs;
   }
@@ -117,12 +150,11 @@ const best = (row: object, age: number) => {
 };
 
 test("startniveauet er spillets eget, men svinger mindre fra kuld til kuld", () => {
-  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
   const spread = (xs: readonly number[]) => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)));
   const planned: number[] = [];
   const natural: number[] = [];
   for (let i = 0; i < 40; i++) {
-    planned.push(mean(plan({ runId: `n${i}`, ages: [{ age: 16, count: 60 }] }).map((r) => best({ ...r.row, id: r.id }, 16))));
+    planned.push(mean(plan({ secret: secret(i), ages: [{ age: 16, count: 60 }] }).map((r) => best({ ...r.row, id: r.id }, 16))));
     const drawn = generateAcademyCandidates({
       rng: makeRng(i), referenceYear: seasonReferenceYear(6), existingNames: new Set(), countOverride: 60, ageBand: { min: 16, max: 16 }, potentialP: PARAMS,
     } as never) as unknown as { rider: object; archetypeDraw: object }[];
@@ -132,20 +164,46 @@ test("startniveauet er spillets eget, men svinger mindre fra kuld til kuld", () 
   assert.ok(spread(planned) < spread(natural), `${spread(planned)} mod ${spread(natural)}`);
 });
 
+// Ejer 23/12: rigtigt fordelt på evner og potentiale. #844: og på lande.
+test("hverken land, alder eller startniveau følger talentet", () => {
+  const riders = plan({ nations: [nation("DK", 1, "un"), nation("FR", 1, "el")], ages: [{ age: 16, count: 165 }, { age: 17, count: 165 }] })
+    .sort((a, b) => b.row.base_talent - a.row.base_talent);
+  /** Ligger rytteren i den øverste halvdel af de startniveauer, spillet kunne have givet ham? */
+  const startsHigh = ({ id, row }: JuniorRider): boolean => {
+    const { birth } = row.archetype_draw;
+    const others = Array.from({ length: 15 }, (_, k) => best({ ...row, id, archetype_draw: { ...row.archetype_draw, birth: { ...birth, seed: 1000 + k } } }, birth.age!));
+    return best({ ...row, id }, birth.age!) > others.sort((a, b) => a - b)[7]!;
+  };
+  for (const [what, is] of [
+    ["land", (r) => r.row.nationality_code === "DK"], ["alder", (r) => r.row.archetype_draw.birth.age === 16], ["startniveau", startsHigh],
+  ] as [string, (r: JuniorRider) => boolean][]) {
+    const share = (group: readonly JuniorRider[]) => group.filter(is).length / group.length;
+    assert.ok(Math.abs(share(riders.slice(0, 110)) - share(riders.slice(-110))) < 0.2, `${what}: ${share(riders.slice(0, 110))} mod ${share(riders.slice(-110))}`);
+  }
+});
+
+test("en høj rytter er hverken tungere eller lettere bygget end en lav", () => {
+  const riders = plan({ ages: [{ age: 16, count: 330 }] }).sort((a, b) => a.row.height - b.row.height);
+  const build = (group: readonly JuniorRider[]) => mean(group.map(({ row }) => row.weight / (row.height / 100) ** 2));
+  const [short, tall] = [build(riders.slice(0, 110)), build(riders.slice(-110))];
+  assert.ok(Math.abs(short - tall) < 0.5, `${short} mod ${tall}`);
+});
+
 test("rytteren er en ledig junior uden hold og kontrakt og født efter spillets regler", () => {
   for (const { id, row } of plan()) {
     assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
     assert.deepEqual([row.team_id, row.is_academy, row.squad, row.pcm_id, row.generation_tag], [null, false, "junior", null, "s6"]);
     assert.match(row.birthdate, /^\d{4}-06-15$/);
     assert.ok(row.height >= 165 && row.height <= 196);
+    const bmi = row.weight / (row.height / 100) ** 2;
+    assert.ok(bmi > 18 && bmi < 25, `${row.weight} kg og ${row.height} cm`);
     assert.notEqual(row.archetype_draw.secondary, row.archetype_draw.primary);
     assert.equal(row.archetype_draw.birth.age, ageForSeason(row.birthdate, 6));
     assert.ok(!("contract_length" in row) && !("salary" in row));
   }
 });
 
-test("et kuld uden gennemgåede lande eller for gamle ryttere bliver afvist", () => {
+test("et kuld uden lande eller med en forkert alder bliver afvist", () => {
   assert.throws(() => plan({ nations: [] }), /lande/);
-  assert.throws(() => plan({ nations: [{ ...NATIONS[0]!, namesReviewed: null }] }), /gennemgået/);
-  assert.throws(() => plan({ ages: [{ age: 19, count: 3 }] }), /junior/);
+  for (const age of [15, 19]) assert.throws(() => plan({ ages: [{ age, count: 3 }] }), /16-18/);
 });

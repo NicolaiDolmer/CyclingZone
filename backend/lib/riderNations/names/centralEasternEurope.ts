@@ -6,9 +6,9 @@ export const CZECH = tradition(
    Patrik, Sebastian, Radek, Richard, Oliver, Viktor, Karel, Denis, Milan, Zdeněk`,
   `Novák, Svoboda, Novotný, Dvořák, Černý, Procházka, Kučera, Veselý, Horák, Němec, Marek, Pospíšil, Pokorný, Hájek,
    Král, Jelínek, Růžička, Beneš, Fiala, Sedláček, Doležal, Zeman, Kolář, Navrátil, Čermák, Vaněk, Urban, Blažek, Kříž,
-   Kovář, Kratochvíl, Bartoš, Vlček, Polák, Kopecký, Musil, Šimek, Konečný, Malý, Čech, Holub, Staněk, Kadlec,
-   Štěpánek, Dostál, Soukup, Šťastný, Mareš, Moravec, Sýkora, Tichý, Valenta, Vávra, Matoušek, Bláha, Ševčík, Bureš,
-   Hruška, Mašek, Dušek, Pavlík, Hladík, Janda, Toman, Vondráček, Havlíček, Strnad`,
+   Kovář, Kratochvíl, Bartoš, Vlček, Polák, Musil, Šimek, Konečný, Malý, Čech, Holub, Staněk, Kadlec, Štěpánek, Dostál,
+   Soukup, Šťastný, Mareš, Moravec, Sýkora, Tichý, Valenta, Vávra, Matoušek, Bláha, Ševčík, Bureš, Hruška, Mašek, Dušek,
+   Pavlík, Hladík, Janda, Toman, Vondráček, Havlíček, Strnad`,
 );
 
 export const SLOVAK = tradition(
@@ -46,16 +46,16 @@ export const SERBIAN = tradition(
   `Luka, Stefan, Lazar, Nikola, Aleksa, Filip, Vuk, Marko, Đorđe, Mihajlo, Pavle, Petar, Strahinja, Uroš, Ognjen, Jovan,
    Miloš, Dušan, Veljko, Viktor, Relja, Andrej, Aleksandar, Matija, David, Vasilije, Danilo, Konstantin, Nemanja,
    Bogdan, Teodor, Igor, Vladimir, Dimitrije, Milan`,
-  `Jovanović, Petrović, Nikolić, Marković, Đorđević, Stojanović, Ilić, Stanković, Pavlović, Milošević, Popović,
-   Todorović, Ristić, Kostić, Lukić, Simić, Savić, Radovanović, Živković, Tomić, Stevanović, Mitrović, Janković,
-   Stefanović, Filipović, Vasić, Milovanović, Lazić, Obradović, Jović, Cvetković, Đurić, Pešić, Stamenković, Vuković,
-   Nedeljković, Milenković, Milić, Tasić, Radosavljević, Vasiljević, Antić, Blagojević, Zdravković, Krstić, Đukić,
-   Arsić, Gajić, Rakić, Mladenović`,
+  `Jovanović, Petrović, Nikolić, Marković, Đorđević, Stojanović, Ilić, Stanković, Pavlović, Popović, Todorović, Ristić,
+   Kostić, Lukić, Simić, Savić, Radovanović, Živković, Tomić, Stevanović, Mitrović, Janković, Stefanović, Filipović,
+   Vasić, Milovanović, Lazić, Obradović, Jović, Cvetković, Đurić, Pešić, Stamenković, Vuković, Nedeljković, Milenković,
+   Milić, Tasić, Radosavljević, Vasiljević, Antić, Blagojević, Zdravković, Krstić, Đukić, Arsić, Gajić, Rakić,
+   Mladenović`,
 );
 
 export const BOSNIAK = tradition(
   `Adin, Tarik, Amar, Harun, Hamza, Ahmed, Emir, Faris, Imran, Ajdin, Kenan, Mirza, Armin, Haris, Edin, Davud, Vedad,
-   Nedim, Admir, Emin, Jasmin, Eldin, Muhamed, Samir`,
+   Nedim, Admir, Emin, Eldin, Muhamed, Samir, Kerim, Bakir, Daris, Ismail, Benjamin, Omar`,
   `Hodžić, Hadžić, Čengić, Delić, Demirović, Subašić, Muhić, Begić, Halilović, Hasanović, Mehmedović, Omerović,
    Imamović, Husić, Alić, Karić, Softić, Smajić, Mujić, Salihović, Avdić, Osmanović, Bašić, Selimović, Zukić, Kurtović,
    Dizdarević, Mešić, Suljić, Memić`,
@@ -70,18 +70,18 @@ export const MONTENEGRIN = tradition(
 
 export const MACEDONIAN = tradition(
   `Filip, Luka, Stefan, David, Martin, Petar, Marko, Kristijan, Aleksandar, Nikola, Daniel, Andrej, Mihail, Jovan,
-   Bojan, Viktor, Teodor, Dimitar, Damjan, Goran, Darko, Vlatko, Blagoj, Ilija`,
+   Bojan, Viktor, Teodor, Dimitar, Damjan, Ilija, Matej, Jakov, Lazar, Kiril, Hristijan`,
   `Nikolovski, Stojanovski, Petrovski, Trajkovski, Jovanovski, Ristovski, Angelovski, Popovski, Atanasovski,
    Georgievski, Todorovski, Mitrevski, Bogdanovski, Ivanovski, Spasovski, Trajanovski, Velkovski, Cvetkovski, Kostovski,
    Mladenovski, Naumovski, Pavlovski, Simonovski, Risteski, Dimovski, Markovski`,
 );
 
 export const ALBANIAN = tradition(
-  `Ardit, Erion, Luan, Arben, Besnik, Dritan, Endrit, Gent, Ilir, Klajdi, Kristi, Lorik, Mergim, Noel, Rron, Aron, Dion,
-   Florian, Valon, Blerim, Arbër, Agon, Drilon, Altin, Albion, Jon, Erjon, Andi, Egzon, Flamur`,
-  `Hoxha, Shehu, Hysa, Dervishi, Gjoka, Krasniqi, Berisha, Gashi, Kelmendi, Bytyqi, Morina, Shala, Kastrati, Beqiri,
-   Leka, Marku, Prifti, Kola, Basha, Hasani, Zeneli, Murati, Halili, Bajrami, Ahmeti, Osmani, Gjini, Lleshi, Dedaj,
-   Cani, Çela, Toska, Rexhepi, Zogaj, Islami, Shabani, Tahiri, Sejdiu`,
+  `Ardit, Erion, Luan, Endrit, Gent, Klajdi, Lorik, Mergim, Noel, Rron, Aron, Dion, Florian, Valon, Arbër, Agon, Drilon,
+   Altin, Albion, Jon, Erjon, Andi, Egzon, Joel, Enea, Leon, Samuel, Mateo, Ergi`,
+  `Hoxha, Shehu, Hysa, Dervishi, Gjoka, Krasniqi, Berisha, Gashi, Morina, Shala, Kastrati, Beqiri, Leka, Marku, Prifti,
+   Kola, Basha, Hasani, Zeneli, Murati, Halili, Bajrami, Ahmeti, Osmani, Gjini, Lleshi, Dedaj, Cani, Çela, Toska,
+   Rexhepi, Zogaj, Islami, Shabani, Tahiri, Sejdiu, Gjoni, Duka, Doda, Lika, Muça, Hysi`,
 );
 
 export const BULGARIAN = tradition(
@@ -105,7 +105,8 @@ export const ROMANIAN = tradition(
 
 export const MOLDOVAN = tradition(
   `Andrei, Ion, Alexandru, Maxim, Artiom, Mihail, Dumitru, Nicolae, Vasile, Denis, Daniel, Victor, Cristian, Sergiu,
-   Eugeniu, Vladislav, Ilie, Pavel, Igor, Gheorghe, Radu, Constantin, Marin, Valeriu`,
+   Eugeniu, Vladislav, Ilie, Pavel, Igor, Gheorghe, Radu, Constantin, Marin, David, Matei, Bogdan, Gabriel, Damian,
+   Nichita`,
   `Ceban, Rusu, Munteanu, Țurcan, Lungu, Rotaru, Cojocari, Ciobanu, Sîrbu, Popa, Ursu, Guțu, Moraru, Botnari, Cebotari,
    Balan, Railean, Melnic, Cazacu, Grosu, Crețu, Bejan, Negru, Spînu`,
 );

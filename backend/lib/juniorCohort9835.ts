@@ -5,13 +5,14 @@
 // type får sin del af både store og små talenter. Alt andet følger spillets egne regler for en
 // ungdomsrytter: startevner fra ungdomsbåndet, samme krop og samme fødselsdato som akademiets.
 //
-// Planen er ren og fast: samme kørsel og samme indstillinger giver de samme ryttere, også deres id.
+// Planen er ren og fast: samme nøgle og samme indstillinger giver de samme ryttere, også deres id. Nøglen er
+// hemmelig, for koden er offentlig: uden den kunne en spiller køre planen og se, hvem de største talenter er.
 // Land og navn trækkes fra deres egne strømme og kan ikke røre noget sportsligt (#844).
 
 import { createHash } from "node:crypto";
 
 import { ARCHETYPE_TYPES, DEFAULT_DISTRIBUTION, drawSecondaryArchetype } from "./archetypeDistribution.js";
-import { gaussian, makeRng } from "./fictionalRiderGenerator.js";
+import { gaussian } from "./fictionalRiderGenerator.js";
 import { academyStarWeights, anchorFor, STAR_STEPS, validatePotentialPParams } from "./potentialP6110.js";
 import { drawYouthBirthAbilities, makeBirthRng, makeYouthBirthMarker } from "./riderBirthPriors.js";
 import { balancedSequence, quota, shuffled, systematicCounts, type Rng } from "./riderNations/balancedDraw.ts";
@@ -21,9 +22,8 @@ import type { RiderNation } from "./riderNations/riderNations.ts";
 import { seasonReferenceYear } from "./riderSeasonAge.js";
 import { RIDER_TYPES } from "./riderTypes.js";
 import { SQUAD_MAX_AGE } from "./squads.js";
-import { deriveTeamSeed } from "./starterSquadAllocator.js";
 
-const SEED = 9835;
+const YOUNGEST = 16;
 /** Fødsler pr. rytter at vælge imellem. Rytteren får den, der ligger på hans plads i rækken. */
 const BIRTHS_PER_RIDER = 9;
 const GOLDEN_RATIO = 0.6180339887498949;
@@ -34,8 +34,10 @@ const CLASSIFIER_WEIGHTS = Object.fromEntries(
 export type PotentialPParams = ReturnType<typeof validatePotentialPParams>;
 
 export interface CohortSpec {
-  /** Kørslens faste navn. Et nyt navn giver nye ryttere. */
+  /** Kuldets navn, fx datoen. Et navn kan kun bruges én gang (se cohortIdPrefix). */
   readonly runId: string;
+  /** Et tilfældigt uuid, som ingen steder bliver gemt eller vist. */
+  readonly secret: string;
   /** Den aktive sæson, når rytterne bliver oprettet. Alderen regnes i den. */
   readonly seasonNumber: number;
   readonly ages: readonly { readonly age: number; readonly count: number }[];
@@ -70,10 +72,24 @@ export interface JuniorRow {
 }
 export interface JuniorRider { readonly id: string; readonly row: JuniorRow }
 
-function riderId(runId: string, index: number): string {
-  const h = createHash("sha256").update(`junior_cohort_9835:${runId}:${index}`).digest("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+const digest = (text: string): string => createHash("sha256").update(`junior_cohort_9835:${text}`).digest("hex");
+
+/** Kuldets mærke: de første otte tegn i alle dets id'er, så et andet kuld med samme navn kan ses i databasen. */
+export const cohortIdPrefix = (runId: string): string => digest(runId).slice(0, 8);
+
+function riderId({ runId, secret }: CohortSpec, slot: number): string {
+  const h = digest(`${runId}:${secret}:${slot}`);
+  return `${cohortIdPrefix(runId)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
+
+/**
+ * Tilfældige tal, der kun kan regnes ud med hele nøglen. Spillets egen makeRng har 32 bit, og så få kan en
+ * computer prøve igennem.
+ */
+const keyedStreams = (key: string) => (purpose: string): Rng => {
+  let drawn = 0;
+  return () => createHash("sha256").update(`${key}:${purpose}:${drawn++}`).digest().readUIntBE(0, 6) / 2 ** 48;
+};
 
 const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
 
@@ -82,15 +98,15 @@ const repeated = <T>(values: readonly T[], counts: readonly number[]): T[] =>
   values.flatMap((value, i) => Array.from({ length: counts[i]! }, () => value));
 
 export function planJuniorCohort(spec: CohortSpec): JuniorRider[] {
-  const { runId, seasonNumber, ages, nations } = spec;
+  const { runId, secret, seasonNumber, ages, nations } = spec;
   const params = validatePotentialPParams(spec.params);
   if (nations.length === 0) throw new Error("Der er ingen lande at trække fra");
-  if (nations.some((nation) => nation.namesReviewed === null)) throw new Error("Et land, hvis navne ikke er gennemgået, må ikke trækkes");
-  if (ages.some(({ age }) => age > SQUAD_MAX_AGE.junior)) throw new Error("Kuldet må kun have ryttere i juniorernes alder");
+  if (!/^[0-9a-f-]{36}$/.test(secret)) throw new Error("Kuldet skal have en tilfældig nøgle");
+  if (ages.some(({ age }) => age < YOUNGEST || age > SQUAD_MAX_AGE.junior)) throw new Error(`Rytterne skal være ${YOUNGEST}-${SQUAD_MAX_AGE.junior} år`);
   const referenceYear = seasonReferenceYear(seasonNumber);
   if (referenceYear === null) throw new Error("Ukendt sæson");
   const n = ages.reduce((sum, { count }) => sum + count, 0);
-  const stream = (purpose: string): Rng => makeRng(deriveTeamSeed(SEED, `${runId}:${purpose}`));
+  const stream = keyedStreams(`${runId}:${secret}`);
 
   // Pladserne går fra det største talent til det mindste. Typerne deles ud i en rækkefølge, hvor hvert
   // udsnit følger andelene, så hver type får sin del af både toppen og bunden.
@@ -117,12 +133,17 @@ export function planJuniorCohort(spec: CohortSpec): JuniorRider[] {
   const firstLevel = stream("startniveau")();
   byType.forEach((slot, k) => { levelOf[slot] = (firstLevel + k * GOLDEN_RATIO) % 1; });
 
-  const home = drawHomes(nations, n, stream);
-  const names = dealNames(home.map(({ names: tradition }, slot) => ({ key: `${runId}:${slot}`, names: tradition })), {
-    taken: spec.takenNames, avoid: spec.avoidNames, seed: deriveTeamSeed(SEED, `${runId}:navne`),
+  // Pladserne følger talentet, og id'erne er tilfældige. Derfor bliver land og navn delt ud i id-orden, og
+  // rækkerne ligger i id-orden i databasen, så hverken navne eller lister uden sortering røber et talent.
+  const ids = stars.map((_, slot) => riderId(spec, slot));
+  const order = ids.map((_, slot) => slot).sort((a, b) => (ids[a]! < ids[b]! ? -1 : 1));
+  const homes = drawHomes(nations, n, stream);
+  const names = dealNames(homes.map((home, i) => ({ key: ids[order[i]!]!, names: home.names })), {
+    taken: spec.takenNames, avoid: spec.avoidNames, seed: Math.floor(stream("navne")() * 2 ** 32),
   });
 
-  const riders = stars.map((potentiale, slot): JuniorRider => {
+  return order.map((slot, i): JuniorRider => {
+    const potentiale = stars[slot]!;
     const age = ageOf[slot]!;
     const primary = types[slot]!;
     const rng = stream(`rytter:${slot}`);
@@ -131,10 +152,10 @@ export function planJuniorCohort(spec: CohortSpec): JuniorRider[] {
     const height = Math.round(clamp(gaussian(rng, 180, 5), 165, 196));
     const bmi = clamp(gaussian(rng, 21.5, 1), 18.5, 24.5);
     return {
-      id: riderId(runId, slot),
+      id: ids[slot]!,
       row: {
-        ...names[slot]!,
-        nationality_code: home[slot]!.iso2,
+        ...names[i]!,
+        nationality_code: homes[i]!.iso2,
         birthdate: `${referenceYear - age}-06-15`,
         pcm_id: null, team_id: null, is_academy: false, squad: "junior", generation_tag: `s${seasonNumber}`,
         potentiale, base_talent: talent[slot]!, talent_ceiling: talent[slot]!,
@@ -143,11 +164,9 @@ export function planJuniorCohort(spec: CohortSpec): JuniorRider[] {
       },
     };
   });
-  // Rækkefølgen i databasen kan ses i lister uden sortering, så den må ikke følge talentet.
-  return shuffled(riders, stream("rækkefølge"));
 }
 
-/** Land og navnetradition pr. plads. Fordelingen er uafhængig af alt sportsligt. */
+/** Land og navnetradition til hver rytter. Fordelingen er uafhængig af alt sportsligt. */
 function drawHomes(nations: readonly RiderNation[], n: number, stream: (purpose: string) => Rng): { iso2: string; names: NameTradition }[] {
   const rng = stream("land");
   const perNation = systematicCounts(nations.map((nation) => nation.weight), n, rng);
