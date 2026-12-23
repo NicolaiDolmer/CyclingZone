@@ -32,6 +32,13 @@
 > erstatter IKKE staging-gaten ovenfor. Grænser, kilder og aflæsning: se
 > [Løbsdags-dry-run](#løbsdags-dry-run-5904) under Reference.
 
+> **Teksterne om skiftet (#9785). Læses igennem før hvert skifte, og samme dag en regel om
+> skiftet ændres.** Spilleren får det forklaret tre steder: boksen under Planlægning →
+> Holdudtagelse → Sæson (`races.json`, `seasonView.changeover`), Hjælp → Sæson (`help.json`,
+> `seasonChangeover`) og siden Sæsonskiftet (`seasonChange.json`, læser selv kontakterne). Hold
+> dem op mod kontakterne for form, træthed, skader og løn, og mod ugedagen: rytterværdierne
+> opdateres kun om søndagen (`backend/lib/sundayValueSweep.js`). Alle fem sprog.
+
 ---
 
 ## Hvad er anderledes end S1→S2 (læs dette først)

@@ -1041,11 +1041,11 @@
         "title": "What happens to your riders at season changeover",
         "steps": [
           "Every rider ages up by one year.",
-          "Form decays toward 50: about 25% of each rider's end-of-season form carries into the new season.",
+          "Form moves towards 50: about 25% of each rider's end-of-season form carries into the new season.",
           "New seasons start with a little base fatigue for every rider. Before the first race, rest lowers form, normal training holds it and hard training raises it.",
           "All injuries and illnesses are cleared. Every rider starts the new season fit.",
-          "Peak plans are unaffected by the changeover.",
-          "Season wages are paid during the changeover. Rider values update once, right after the changeover has finished, and then at the normal Sunday update.",
+          "Peak plans belong to races in one season. You can set new ones once the new season opens.",
+          "Season wages are paid during the changeover. Rider values update on Sunday, as usual.",
           "Training continues every day between seasons and counts toward the new season. Your chosen program still applies, missed training is picked up automatically, and Train now also works before the first race. Check the calendar for the first race."
         ]
       }
