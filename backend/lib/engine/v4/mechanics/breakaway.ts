@@ -2149,9 +2149,10 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   // med gruppen hvor deres egen forreste rytter er.
   let chase6912: Chase6912 | null = null;
   const stopped6912 = new Map<string, RaceGroup>();
+  const atFront6912 = new Set<string>(); // holdene, der koerer forrest paa stykket, ogsaa det der selv er gaaet i gang
   const announce = (teamId: string, groupId: string, riderIds: readonly string[], reason: "gc_reaction" | "chase_order" | "on_wheel", protectedRiderId: string | null) => {
     // #6912: et hold paa Jag, der maa koere forrest, "jagter", ogsaa naar en egen rytter er sat af de forreste.
-    if (announcedTeams.has(teamId) || riderIds.length === 0 || chase6912?.teamIds.has(teamId)) return;
+    if (announcedTeams.has(teamId) || riderIds.length === 0 || chase6912?.teamIds.has(teamId) || atFront6912.has(teamId)) return;
     announcedTeams.add(teamId);
     // Aldrig foer udbruddet er dannet (linjen ville staa foer "udbrud dannet" i filmen).
     // #6912: med kontakten kommer "chase_order" kun fra en managers eget valg af Jag, og alle hold kan hente linjen. Saa siger den ikke, om det var en ordre.
@@ -2159,14 +2160,6 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   };
   // En jagt-ordre, der ikke koeres, fordi holdet har egen rytter i gruppen foran.
   const announceOrder = (teamId: string, group: RaceGroup) => announce(teamId, group.id, teamRacingRiderIds(group, teamId, state.riders, ctx.entrants), "chase_order", gcContext ? protectedRiderForTeam({ gcContext, teamId, entrants: ctx.entrants }) : null);
-  if (ordersGcV3 && gcSetup) {
-    for (const d of gcSetup.decisions) {
-      // Kun naar holdet ellers ville have reageret (neutral, med hjaelpere).
-      if (d.threat.reason !== "own_rider_ahead" || d.stance !== "neutral" || d.workers.length === 0) continue;
-      const group = state.groups.find((g) => g.id === d.threat.own_rider_group_id);
-      if (group) announce(d.teamId, group.id, teamRacingRiderIds(group, d.teamId, state.riders, ctx.entrants), "gc_reaction", d.threat.protected_rider_id);
-    }
-  }
 
   // #6912: the field and an intermediate group keep their own active chase.
   // Only the field gives let-go room; each pursuit pays and books its own closure.
@@ -2205,7 +2198,16 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       if (ctx.segment.to_km <= footKm && rides(favourites, teamId)) announceOrder(teamId, group);
     }
   }
-  const canChase6912 = chase6912 !== null && chasingCrews6912({ ...chase6912, groups }) !== null;
+  const crews6912 = chase6912 !== null ? chasingCrews6912({ ...chase6912, groups })?.crews ?? null : null, canChase6912 = crews6912 !== null;
+  for (const crew of crews6912 ?? []) atFront6912.add(crew.teamId);
+  if (ordersGcV3 && gcSetup) {
+    for (const d of gcSetup.decisions) {
+      // Kun naar holdet ellers ville have reageret (neutral, med hjaelpere).
+      if (d.threat.reason !== "own_rider_ahead" || d.stance !== "neutral" || d.workers.length === 0) continue;
+      const group = state.groups.find((g) => g.id === d.threat.own_rider_group_id);
+      if (group) announce(d.teamId, group.id, teamRacingRiderIds(group, d.teamId, state.riders, ctx.entrants), "gc_reaction", d.threat.protected_rider_id);
+    }
+  }
   const chasing6912 = Object.keys(state.breakaway_hold_6912?.front_chases ?? {}).length > 0; // et hold koerer allerede forrest
   for (const { breakaway, chaseGroup, flatLead, allowLetGo } of pursuits) {
     const ownAheadTeamIds = ordersGcV3 ? racingTeamIdsIn(breakaway, state.riders, ctx.entrants) : undefined;

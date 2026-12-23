@@ -405,6 +405,14 @@ test("#6912 Jag: koerer holdet forrest, siger filmen ikke samtidig, at det ikke 
   }
 });
 
+test("#6912 Jag: er holdets hjaelpere brugt, siger filmen ikke, at det er en egen rytter, der holder det tilbage", () => {
+  // A6 er sat af de forreste, saa ordren gaelder.
+  const told = (freshness: number) => stretch({ split: 160, breakers: ["E1", "F1", "A6", "H1"], jag: ["A"], fresh: Object.fromEntries(["A2", "A3", "A4", "A5"].map((id) => [id, freshness])) })
+    .events.filter((e) => e.params.team_id === "A").map((e) => e.type);
+  assert.deepEqual(told(1), ["front_chase_6912"], "ellers proever testen intet");
+  assert.deepEqual(told(T.minFreshness - 0.01), []);
+});
+
 test("#6912 Jag: er udbruddet koert forbi af favoritterne, siger filmen ikke, at holdet har egne ryttere foran", () => {
   const lines = (o: Stretch6912Options) => stretch({ jag: ["A"], ...o }).events.filter((e) => e.type === "own_riders_ahead");
   assert.equal(lines({ between: ["A5"], betweenGap: 30 }).length, 1, "ellers proever testen intet");
@@ -457,6 +465,23 @@ test("#6912 endagsloeb: ryttere mellem udbruddet og favoritterne aendrer ikke, h
   const alone = team([]);
   assert.equal(alone.length, 1, "ellers proever testen intet");
   for (const between of [["C5"], ["C1"], ["C5", "D5"]]) assert.deepEqual(team(between), alone, between.join(" og "));
+});
+
+test("#6912 endagsloeb: koerer et hold selv forrest, siger filmen ikke samtidig, at det ikke jager", () => {
+  // En hjaelper er med i et senere angreb lige foran feltet. Hold A gaar selv i gang mod dagens udbrud, hold B goer ikke.
+  const told = (rider: string, ownChase?: boolean) => stretch({ oneDay: true, automatic: ["A", "B", "C", "D"], between: [rider], betweenGap: 250, betweenAttacks: true, ownChase })
+    .events.filter((e) => e.type === "front_chase_6912" || e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.type]).sort();
+  assert.deepEqual(told("A5", false), [["A", "own_riders_ahead"]], "ellers proever testen intet");
+  assert.deepEqual(told("A5"), [["A", "front_chase_6912"]]);
+  assert.deepEqual(told("B5"), [["A", "front_chase_6912"], ["B", "own_riders_ahead"]], "B koerer ikke forrest, saa linjen er sand");
+});
+
+test("#6912 etapeloeb: gaar et hold ogsaa selv i gang dér, faar det heller ikke linjen, naar en rytter i angrebet truer dets kaptajn", () => {
+  // B2 er taet paa i klassementet og med i et senere angreb sammen med A5. A reagerer ikke paa ham, fordi A5 er med.
+  const told = (selfStart: "one_day" | "all") => stretch({ between: ["A5", "B2"], betweenGap: 250, betweenAttacks: true, deficits: { B2: 90 }, parts: { selfStart } })
+    .events.filter((e) => e.params.team_id === "A").map((e) => e.type).sort();
+  assert.deepEqual(told("one_day"), ["own_riders_ahead"], "ellers proever testen intet");
+  assert.deepEqual(told("all"), ["front_chase_6912"]);
 });
 
 test("#6912 endagsloeb: jager et hold paa Jag mindst saa staerkt, venter de andre hold", () => {

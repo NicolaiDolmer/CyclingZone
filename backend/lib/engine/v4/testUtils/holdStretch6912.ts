@@ -40,6 +40,8 @@ export type Stretch6912Options = {
   save?: string[];
   /** Managerens eget valg pr. hold. Udeladt = intet valg. */
   stances?: Record<string, "chase" | "neutral" | "let_go">;
+  /** Hold uden eget valg, der faar Jag af sig selv, som i dag. */
+  automatic?: string[];
   /** Hold der allerede koerte forrest og jagede, da stykket begyndte. */
   chasing?: string[];
   /** En udbryder, der efter managerens ordre foelger et hjul (#8828). */
@@ -48,7 +50,7 @@ export type Stretch6912Options = {
   parts?: Partial<HoldParts6912>;
 };
 
-export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, betweenAttacks = false, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, chasing = [], follower, oneDay = false, parts = {} }: Stretch6912Options = {}) {
+export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, between = [], betweenGap = gap / 2, betweenAttacks = false, late = [], lateGap = 120, deficits = {}, roles = {}, climbing = {}, fresh = {}, save = [], stances = {}, automatic = [], chasing = [], follower, oneDay = false, parts = {} }: Stretch6912Options = {}) {
   const groups = [
     { id: "breakaway-0", kind: "breakaway", origin: "breakaway", rider_ids: split === undefined ? breakers : breakers.slice(0, 2), gap_seconds: 0, cohesion: 1 },
     ...(split === undefined ? [] : [{ id: "breakaway-9", kind: "breakaway", origin: "breakaway", rider_ids: breakers.slice(2), gap_seconds: split, cohesion: 1 }]),
@@ -68,7 +70,10 @@ export function stretch6912({ gap = 300, from = 60, breakers = BREAKERS, split, 
   const everyone = [...FIELD, ...breakers];
   const deficitOf = (id: string) => deficits[id] ?? (isCaptain(id) ? FIELD.filter(isCaptain).indexOf(id) * 20 : 2400 + everyone.indexOf(id));
   const standings = [...everyone].sort((a, b) => deficitOf(a) - deficitOf(b)).map((rider_id, i) => ({ rider_id, rank: i + 1, gap_seconds: deficitOf(rider_id) }));
-  const orders = Object.entries(stances).map(([team_id, breakaway_stance]) => ({ team_id, kind: "team_tactics", params: { breakaway_stance, own_stance_6912: true, riders: [] } }));
+  const orders = [
+    ...Object.entries(stances).map(([team_id, breakaway_stance]) => ({ team_id, kind: "team_tactics", params: { breakaway_stance, own_stance_6912: true, riders: [] } })),
+    ...automatic.map((team_id) => ({ team_id, kind: "team_tactics", params: { breakaway_stance: "chase", riders: [] } })),
+  ];
   const gcContext = oneDay ? { status: "one_day" } : { status: "standings", stage_number: 6, leader_id: standings[0].rider_id, standings, threat_model: "s5", stages_remaining: 3 };
   const on = breakawayHold6912For({ rules_revision: "s5_profiles_v3", breakaway_hold_6912: true, route, gc_context: gcContext } as unknown as StageInput).breakawayHold6912!;
   const ctx = { ...makeHookCtx({ segment: route.segments[1], segmentIndex: 1, route, entrants, tuning: RACE_V4_TUNING, orders }), rulesRevision: "orders_gc_v1", ordersGcV3: true, s5ProfilesV1: true, s5ProfilesV2: true, s5ProfilesV3: true,
