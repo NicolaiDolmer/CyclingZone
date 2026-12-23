@@ -52,7 +52,7 @@ async function mockManyAuctions(page: Page, count: number, longValues = false) {
     id: `auction-9329-${i}`,
     rider_id: `rider-9329-${i}`,
     current_bidder_id: i === 1 ? TEST_TEAM.id : "other-team",
-    current_bidder: i === 1 ? TEST_TEAM : { id: "other-team", name: "Alpine CC" },
+    current_bidder: i === 1 ? TEST_TEAM : { id: "other-team", name: i === 2 && longValues ? "Team Hansen Pro Cycling" : "Alpine CC" },
     current_price: 50000 + i * 5000,
     ...(longValues && i === 1 ? { seller: { id: first.seller_team_id, name: "Vandenbroek Cycling" }, current_price: 6175000, is_flash: true } : {}),
     rider: {
@@ -98,7 +98,6 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await mockFlag(page, false);
   await mockUiPrefs(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  // Keep the live feed at its initial setting. It must not squeeze the last columns out.
   await mockManyAuctions(page, 16, true);
   await login(page);
   await page.goto("/auctions?tab=all");
@@ -133,6 +132,24 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   ]);
   await page.evaluate(() => document.fonts.ready);
   await expect(rows).toHaveCount(16);
+  // Ejer 23/12: på en almindelig skærm er Live bud lukket fra start. Så står hele navnet på én
+  // linje, og alt til og med Mærker kan ses, uden at Byd dækker det.
+  const feed = page.getByTestId("auctions-sidebar-feed");
+  const feedButton = page.getByRole("button", { name: "Live bud" });
+  await expect(feed).toHaveCount(0);
+  await expect(feedButton).toHaveAttribute("aria-pressed", "false");
+  const riderName = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td").nth(1).getByRole("link");
+  expect(await riderName.evaluate(lineCount)).toBe(1);
+  const headBox = async (key: string) => (await visibleTable(page).locator(`thead th[data-col-key=${key}]`).boundingBox())!;
+  const badges = await headBox("status");
+  expect(badges.x + badges.width).toBeLessThanOrEqual((await headBox("bid")).x + 1);
+  // Knappen åbner feltet, og enheden husker det.
+  await feedButton.click();
+  await expect(feed).toBeVisible();
+  await page.reload();
+  await expect(rows).toHaveCount(16);
+  await expect(feed).toBeVisible();
+  await expect(feedButton).toHaveAttribute("aria-pressed", "true");
   const heights = await rows.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().height));
   expect([...new Set(heights)]).toEqual([legacyHeight]);
   const longRow = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td");
@@ -140,6 +157,10 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   // Ejer 23/12: hele navnet, på højst to linjer, aldrig afkortet.
   await expect(longRow.nth(1)).toHaveText(fullName);
   expect(await longRow.nth(1).getByRole("link").evaluate(lineCount)).toBe(2);
+  // Byderens navn: hele navnet på højst to linjer.
+  const bidder = visibleTable(page).locator("[data-auction-row='auction-9329-2'] td").nth(10);
+  await expect(bidder).toHaveText("Team Hansen Pro Cycling");
+  expect(await bidder.evaluate(lineCount)).toBeLessThanOrEqual(2);
   await expect(longRow.nth(4)).toHaveText("Bjergrytter");
   await expect(longRow.nth(7)).toHaveText("12.345.678");
   await expect(longRow.nth(8)).toHaveText("1.234.567");
@@ -148,7 +169,6 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
     "Rating", "Bedste rolle nu", "Potentiale", "Alder", "Værdi", "Løn", "Højeste bud", "Status", "Tid tilbage",
     "Mærker", "Sælger", "CLM", "TMP", "PCH", "Byd",
   ]);
-  const feed = page.getByTestId("auctions-sidebar-feed");
   await expect(feed).toBeInViewport({ ratio: 1 });
   const panel = (await feed.boundingBox())!;
   const frame = (await engine.locator("[data-table-frame]").boundingBox())!;
@@ -208,8 +228,25 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   // og tabellen begynder ved sidens egen kant.
   await page.setViewportSize({ width: 1920, height: 900 });
   await expect.poll(sideways).toBeLessThanOrEqual(0);
+  // På den brede skærm gælder dagens valg: Live bud står åbent ved siden af hele tabellen.
+  await expect(feed).toBeInViewport({ ratio: 1 });
   const left = async (selector: string) => (await page.locator(selector).filter({ visible: true }).first().boundingBox())!.x;
   expect(Math.abs((await left("[data-table-engine='standard']")) - (await left("main h1")))).toBeLessThanOrEqual(1);
+
+  // Bredder målt på få, korte rækker må ikke få tabellen til at rulle, når alle rækker vises.
+  const search = page.getByTestId("table-title-bar").getByRole("searchbox").filter({ visible: true });
+  await search.fill("Hansen 5");
+  await expect(rows).toHaveCount(1);
+  // En ny rammebredde måler forfra, nu kun på den ene korte række.
+  const frameWidth = () => visibleTable(page).evaluate((table) => table.parentElement!.clientWidth);
+  const wide = await frameWidth();
+  await page.setViewportSize({ width: 1800, height: 900 });
+  await expect.poll(frameWidth).toBeLessThan(wide);
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await expect.poll(frameWidth).toBe(wide);
+  await search.fill("");
+  await expect(rows).toHaveCount(16);
+  await expect.poll(sideways).toBeLessThanOrEqual(0);
 });
 
 test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre, Byd fast til højre, skinnen nederst på skærmen", async ({ page }, testInfo) => {

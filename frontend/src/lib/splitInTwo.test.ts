@@ -13,3 +13,12 @@ test("et kort navn deles aldrig", () => {
   assert.deepEqual(splitInTwo("  Ada   Pedersen "), ["Ada Pedersen", ""]);
   assert.deepEqual(splitInTwo("Mikkel Hansen Holm"), ["Mikkel Hansen Holm", ""]);
 });
+
+test("et meget langt ord uden mellemrum deles midt i, så det ikke skubber de andre kolonner ud", () => {
+  const word = "Supercalifragilisticexpialidocious";
+  const [first, second] = splitInTwo(word);
+  assert.equal(first + second, word);
+  assert.equal(first.length, second.length);
+  assert.deepEqual(splitInTwo("Donaudampfschifffahrt"), ["Donaudampfschifffahrt", ""]);
+  assert.deepEqual(splitInTwo("Vandenbroucke-Testenbergherinnen"), ["Vandenbroucke-", "Testenbergherinnen"]);
+});

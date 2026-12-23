@@ -10,6 +10,7 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 import { rankingRiders, rankingStats } from "./9329-rider-rankings.data.ts";
+import { tableLegibility } from "./lib/table-legibility";
 
 const RIDERS = rankingRiders(60);
 const STATS = rankingStats(RIDERS);
@@ -111,6 +112,9 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     await page.evaluate(() => document.fonts.ready);
     const before = await heights();
     const overview = await headers();
+    const region = page.locator("[data-table-frame] [role=region]");
+    const sideways = () => table.evaluate(el => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+    const beforeScroll = await sideways();
     expect(overview).toHaveLength(15);
     await view.selectOption("wins");
     const beforeWins = await heights();
@@ -124,8 +128,8 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     expect(await headers()).toEqual(standardOrder(overview));
     await checkWidths(table);
     expect((await heights()).every((height, i) => height <= before[i])).toBe(true);
-    const region = page.locator("[data-table-frame] [role=region]");
-    expect(await region.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // Ejer 23/12: hele ord og luft går forud; tabellen må rulle, men aldrig længere end i dag.
+    expect(await sideways()).toBeLessThanOrEqual(beforeScroll);
     await page.getByTestId("table-columns-open").click();
     const sheet = page.getByRole("dialog");
     for (const day of ["Gule dage", "Grønne dage", "Prikdage", "Hvide dage"]) {
@@ -153,8 +157,8 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
       await expect(table.locator("th").first()).toHaveText(rank);
       await expect(table.locator("th")).toHaveCount(16);
       await checkWidths(table);
-      const region = page.locator("[data-table-frame] [role=region]");
-      expect(await region.evaluate(el => el.scrollWidth - el.clientWidth), lang).toBeLessThanOrEqual(0);
+      const { cut, tight, brokenHeads } = await tableLegibility(page);
+      expect({ cut, tight, brokenHeads }, lang).toEqual({ cut: [], tight: [], brokenHeads: [] });
     }
   });
 

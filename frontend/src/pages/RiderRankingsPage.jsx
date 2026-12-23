@@ -447,7 +447,6 @@ export default function RiderRankingsPage() {
     })
     : columns;
 
-  // Giv de lange sammensatte overskrifter et brud mellem ordene (da/nl).
   // #9329 (ejer 23/12): Plads er sin egen smalle kolonne allerførst, kun i den færdige tabel.
   const rankColumn = {
     key: RANK_COLUMN_KEY,
@@ -457,14 +456,12 @@ export default function RiderRankingsPage() {
   };
   const tableColumns = standard ? rankingStandardColumns(showWins, t).map(meta => {
     const col = meta.sourceKey === RANK_COLUMN_KEY ? rankColumn : columns.find(c => c.key === meta.sourceKey);
-    const parts = meta.sheetLabel.match(/^(.+)(klassement)$/u);
     return {
       ...col,
       ...meta,
       tight: true,
-      header: meta.sheetLabel.length > 12
-        ? <span className="inline-block max-w-[8.5ch] align-bottom hyphens-auto">{parts ? <>{parts[1]}<wbr />{parts[2]}</> : meta.sheetLabel}</span>
-        : col?.header,
+      // Hele ordet, aldrig delt midt over (ejer 23/12); flere ord må stå på to linjer.
+      header: meta.sheetLabel,
     };
   }) : visibleColumns;
 
@@ -557,9 +554,7 @@ export default function RiderRankingsPage() {
     : t("rankings.noActiveSeason");
 
   return (
-    <div
-      className={standard ? "[&_th]:normal-case [&_th]:tracking-normal" : undefined}
-    >
+    <div>
       {!season ? (
         <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={t("rankings.noActiveSeason")} />
       ) : (

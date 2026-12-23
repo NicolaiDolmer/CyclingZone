@@ -290,13 +290,14 @@ export default function TeamProfilePage() {
     {
       key: "nation",
       slot: "nation",
-      header: t("profile.thNation"),
+      header: standard ? <span className="sr-only">{t("profile.thNation")}</span> : t("profile.thNation"),
       sortKey: "nationality_code",
       compact: true,
       tight: standard,
       fold: true,
       foldValue: (r) => getCountryCode3(r.nationality_code) || "—",
-      render: (r) => <NationCell code={r.nationality_code} />,
+      // Ejer 23/12: kun flaget, som i de andre tabeller. Landets navn er flagets titel og billedtekst.
+      render: (r) => <NationCell code={r.nationality_code} flagOnly={standard} />,
     },
     {
       key: "name",
@@ -325,7 +326,7 @@ export default function TeamProfilePage() {
       compact: true,
       tight: standard,
       render: (r) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={`flex ${standard ? "flex-nowrap" : "flex-wrap"} items-center gap-1`}>
           <RiderBadges badges={[
             isRiderInjured(r.injured_until) && "injured",
             r.is_academy && "academy",
@@ -409,7 +410,7 @@ export default function TeamProfilePage() {
     // Kun flag, navn og evner får faste pladser. Resten beholder profilens
     // rækkefølge (Status, Alder, Naturlig rolle, Værdi) i standardtabellen.
     if (!standard || column.slot === "abilities") return column;
-    return { ...column, group: "rider", sheetLabel: column.header };
+    return { ...column, group: "rider", sheetLabel: column.key === "nation" ? t("profile.thNation") : column.header };
   });
 
   const squadViewOptions = [
@@ -581,7 +582,7 @@ export default function TeamProfilePage() {
                     titleBar: (columns) => (
                       <div className="flex items-center justify-between border-b border-cz-border">
                         {squadPicker && <div className="flex ps-4 py-2.5">{squadPicker}</div>}
-                        <TableTitleBar page="team_profile" columns={columns} className="ms-auto border-b-0! [&_[data-testid=table-columns-open]>span:first-of-type]:not-sr-only! [&_[data-testid=table-columns-open]>span:first-of-type]:text-xs" />
+                        <TableTitleBar page="team_profile" columns={columns} className="ms-auto border-b-0!" />
                       </div>
                     ),
                   }}

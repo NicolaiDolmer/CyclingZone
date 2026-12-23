@@ -208,6 +208,7 @@ function GlobalRankBody() {
   const standardProps = {
     tableId: "global_rank",
     columns: [...rankColumns, ...columns].map(column => ({ ...column, sheetLabel: column.header })),
+    fill: true,
   };
 
   // #9329 (#9447): division og søgning i tabellens ramme, kun med kontakten tændt på computer.

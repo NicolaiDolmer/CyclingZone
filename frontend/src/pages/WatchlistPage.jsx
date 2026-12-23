@@ -341,7 +341,7 @@ export default function WatchlistPage() {
   const columns = [
     {
       ...sheet.nation, header: t("thNation"), sortKey: "nationality_code",
-      render: (entry) => <NationCell code={entry.rider.nationality_code} />,
+      render: (entry) => <NationCell code={entry.rider.nationality_code} flagOnly={standard} />,
     },
     {
       ...sheet.rider, header: t("thRider"), sticky: true, sortKey: "firstname",
@@ -464,8 +464,9 @@ export default function WatchlistPage() {
         <RiderTypeBadge
           primaryType={entry.rider.primary_type}
           secondaryType={entry.rider.secondary_type}
-          appearance={standard ? "line" : "badge"}
-          className={standard ? "whitespace-nowrap" : ""}
+          // Ejer 23/12: to linjer, så Værdi kan ses uden at rulle ved 1440 px.
+          appearance={standard ? "text" : "badge"}
+          className={standard ? "text-xs leading-tight" : ""}
         />
       ),
     },

@@ -55,7 +55,9 @@ async function setup(page: Page, { flagOn, sharedOnly, autoPrice, storedPrefs, l
   }
   await page.route("**/api/transfers", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : route.request().method() === "GET" ? json(route, listings) : route.fallback()));
   await page.route("**/api/transfers/swaps", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : json(route, { sent: [], received: [] })));
-  const flags = sharedOnly ? { tanstack_table_9074: true } : { table_transfers_9329: flagOn, auto_accept_enabled: !!autoPrice };
+  // Små labels er tændt for alle i drift; versaler er bredere og måler ikke det, spillerne ser.
+  await page.addInitScript(() => localStorage.setItem("cz_sentence_case_8725", "1"));
+  const flags = sharedOnly ? { tanstack_table_9074: true } : { table_transfers_9329: flagOn, auto_accept_enabled: !!autoPrice, sentence_case_8725: true };
   await page.route("**/api/feature-flags", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : json(route, { flags })));
   await page.route("**/api/me/ui-prefs", (route) => {
     const request = route.request();

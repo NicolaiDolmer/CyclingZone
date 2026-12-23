@@ -75,8 +75,9 @@ export function PotentialCell({ rider, scouting, compact = false }: { rider: Rid
     compact ? (
       // Ejer 4/12 (lave rækker): telefonens stablede celle. Knappen er synligt
       // lav (24 px); trykfladen er stadig 44 px via et usynligt ::after, som den
-      // kompakte lup allerede bruger i bredden (MOBILE_TASTE: 44 × 44 trykflade).
-      <span className="contents [&_button]:relative [&_button]:min-h-6 [&_button]:px-1.5 [&_button]:after:absolute [&_button]:after:-inset-y-2.5 [&_button]:after:content-[''] [&_button:not([data-compact])]:after:inset-x-0 [&_button:not([data-potential-value]):not([data-compact])]:min-w-11">
+      // kompakte lup allerede bruger i bredden (MOBILE_TASTE: 44 × 44 trykflade). Med mus er fladen
+      // knappen selv: rækken er 33 px, så en højere flade ville ramme naboens Scout.
+      <span className="contents [&_button]:relative [&_button]:min-h-6 [&_button]:px-1.5 [&_button]:after:absolute [&_button]:after:inset-y-0 [@media(max-width:640px),(pointer:coarse)]:[&_button]:after:-inset-y-2.5 [&_button]:after:content-[''] [@media(min-width:641px)_and_(pointer:fine)]:[&_[data-compact]]:after:inset-x-0 [&_button:not([data-compact])]:after:inset-x-0 [&_button:not([data-potential-value]):not([data-compact])]:min-w-11">
         <ScoutablePotentiale rider={rider} scouting={scouting} showScout compactRescout />
       </span>
     ) : (

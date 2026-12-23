@@ -80,7 +80,7 @@ function MiniSparkline({ points, color, compact = false }) {
     return `${x},${y}`;
   }).join(" ");
   return (
-    <svg width={w} height={h} className={compact ? "ms-auto block" : undefined}>
+    <svg width={w} height={h} className={compact ? "block" : undefined}>
       <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
     </svg>
   );
@@ -942,6 +942,7 @@ export default function StandingsPage() {
           engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
           standardProps={{
             tableId: "standings",
+            fill: true,
             phoneDefaults: mobileDefaults,
             columns: [rankColumn, ...columns].map((column) => ({ ...column, sheetLabel: column.header })),
           }}

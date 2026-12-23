@@ -107,6 +107,8 @@ export interface StandardDataTableProps {
    * til pilen ved siden af ordet. De andres svage pil (ved peg og fokus) står under ordet.
    */
   tightHeads?: boolean;
+  /** Tabellen fylder hele pladsen, også når kolonnerne er smallere (ranglisterne, ejer 23/12). */
+  fill?: boolean;
   columns: StandardColumn[];
   rows: Row[];
   rowKey?: (row: Row, index: number) => string | number;
@@ -253,6 +255,7 @@ export function StandardDataTable({
   tableId,
   virtualize = true,
   shrink = false,
+  fill = false,
   tightHeads = false,
   columns: pageColumns,
   rows,
@@ -399,7 +402,8 @@ export function StandardDataTable({
     tableRef,
     form === "table",
     hasRows,
-    `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}|${tightHeads ? sort : ""}`,
+    `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}|${tightHeads || touch ? sort : ""}`,
+    { shrink: shrink || fill, virtual: virtualize && rows.length > VIRTUAL_ROWS_OVER, rows: rows.length },
   );
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
@@ -466,6 +470,7 @@ export function StandardDataTable({
             scope="col"
             data-col-key={col.key}
             data-col-slot={col.slot}
+            data-col-pin={pinOf(col) ?? undefined}
             data-movable={movable ? "" : undefined}
             aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}
             className={headCellClass({ ...shape(col), movable, dragging: drag.dragging === col.key, fixedHead })}
@@ -712,7 +717,7 @@ export function StandardDataTable({
   const pageHead = frameMode === "page";
   return (
     <div ref={outerRef} className={`@container w-full ${BLEED} ${className}`} data-table-engine="standard" data-table-form={form}>
-      <div className={`${WRAP} max-sm:rounded-none max-sm:border-x-0 ${form === "table" ? "w-fit min-w-[min(100%,40rem)] max-w-full" : ""}`}>
+      <div className={`${WRAP} max-sm:rounded-none max-sm:border-x-0 ${form === "table" ? (fill ? "w-full" : "w-fit min-w-[min(100%,40rem)] max-w-full") : ""}`}>
         {/* Titellinjen må ikke gøre rammen bredere end tabellen (w-0 min-w-full). */}
         {bar && <div className="w-0 min-w-full">{bar}</div>}
         {!panelOpen && (
