@@ -3,6 +3,7 @@
 // EFTER (så er begge dele allerede sket i databasen).
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { AI_JUNIOR_TARGET } from "./youthSeatPlan.js";
+import { PENDING_RELEASES_TABLE } from "./riderReleaseDefer8153.js";
 import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { CLUB_RIDER_CAP, SQUAD_CAPS, squadForSeason } from "./squads.js";
 import { readAll, type PagedQuery } from "./readAll.ts";
@@ -12,6 +13,11 @@ import type { StandingRow, YouthPool, YouthSeasonPlan, YouthSquad, YouthTeam } f
 
 /** Ejer 16/12: "4 juniorgrupper og 5 U23". */
 export const YOUTH_GROUP_COUNT_S7: Readonly<Record<YouthSquad, number>> = Object.freeze({ junior: 4, u23: 5 });
+/**
+ * Så mange raske ryttere fyldes et computerhold op til, hvis det skal bruges. Juniorer: én over
+ * minimum. U23: kun minimum, så der kun laves ryttere, når der mangler startklare hold (ejer 22/12).
+ */
+export const AI_FILL_TARGET: Readonly<Record<YouthSquad, number>> = Object.freeze({ junior: AI_JUNIOR_TARGET, u23: MIN_RACE_ENTRIES });
 export const YOUTH_PLAN_SQUADS: readonly YouthSquad[] = Object.freeze(["junior", "u23"]);
 
 export interface TeamRow {
@@ -31,18 +37,25 @@ export interface YouthSeasonState {
   teams: TeamRow[];
   riders: RiderRow[];
   injuredIds: Set<string>;
+  /** Ryttere, hvis udløb eller pension er afgjort, men som først forlader holdet, når deres løb slutter. */
+  leavingIds: Set<string>;
   trainOnly: Set<string>;
   standings: StandingRow[];
+  /** Kun til prognosen før skiftet: regn, som om managerne forlænger alle kontrakter, der udløber. */
+  allExtended?: boolean;
 }
 
 const SEAT_COLUMN = { u23: "u23_league_division_id", junior: "junior_league_division_id" } as const;
 
 /** Truppen rytteren kører for i målsæsonen, eller null, når han ikke er på holdet til den tid. */
-function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonState, "activeSeason" | "targetSeason">): string | null {
-  if (rider.is_retired === true || rider.pending_team_id !== null) return null;
+function squadInSeason(rider: RiderRow, isAi: boolean, state: Pick<YouthSeasonState, "activeSeason" | "targetSeason" | "allExtended" | "leavingIds">): string | null {
+  if (rider.is_retired === true || rider.pending_team_id !== null || state.leavingIds.has(rider.id)) return null;
+  // Kontrakten skrives til sidst (youthSeasonRiders8931.ts). Uden den er rytteren kun halvt færdig efter
+  // en opgivet kørsel, har måske ingen evner og kan ikke stille op.
+  if (rider.contract_end_season === null) return null;
   if (state.activeSeason < state.targetSeason) {
     // Computerholdenes kontrakter forlænges ved skiftet (ai_contract_auto_renewal); managernes gør ikke.
-    if (!isAi && rider.contract_end_season !== null && rider.contract_end_season < state.targetSeason) return null;
+    if (!isAi && !state.allExtended && rider.contract_end_season < state.targetSeason) return null;
   }
   const byAge = squadForSeason(rider.birthdate, state.targetSeason);
   if (rider.squad === "senior" || byAge === "senior") return "senior";
@@ -57,22 +70,34 @@ export function youthTeamsForSeason(state: YouthSeasonState, squad: YouthSquad):
   const activePools = new Set(state.pools.filter((p) => p.squad === squad).map((p) => p.id));
   const isAi = new Map(state.teams.map((t) => [t.id, t.is_ai === true]));
   const total = new Map<string, number>(), inSquad = new Map<string, number>(), healthy = new Map<string, number>();
+  const juniors = new Map<string, number>(), healthyJuniors = new Map<string, number>();
   const add = (map: Map<string, number>, id: string) => map.set(id, (map.get(id) ?? 0) + 1);
   for (const rider of state.riders) {
     if (rider.is_retired !== true) add(total, rider.team_id);
-    if (squadInSeason(rider, isAi.get(rider.team_id) === true, state) !== squad) continue;
+    const next = squadInSeason(rider, isAi.get(rider.team_id) === true, state);
+    if (next === "junior") {
+      add(juniors, rider.team_id);
+      if (!state.injuredIds.has(rider.id)) add(healthyJuniors, rider.team_id);
+    }
+    if (next !== squad) continue;
     add(inSquad, rider.team_id);
     if (!state.injuredIds.has(rider.id)) add(healthy, rider.team_id);
   }
   return state.teams.filter((t) => isEligibleManagerTeam(t) || isEligibleAiTeam(t)).map((t) => {
     const ai = t.is_ai === true, seat = t[SEAT_COLUMN[squad]];
-    const room = Math.min(SQUAD_CAPS.junior - (inSquad.get(t.id) ?? 0), CLUB_RIDER_CAP - (total.get(t.id) ?? 0));
+    const clubRoom = CLUB_RIDER_CAP - (total.get(t.id) ?? 0);
+    // Et hold kan få ryttere i begge trupper. Juniorerne regnes først, så klubloftet holder tilsammen.
+    // Der sættes plads af til dem, planen højst kan give: en skadet junior fylder i klubben, men tæller
+    // ikke med som startklar, så han bliver erstattet.
+    const forJuniors = squad === "u23"
+      ? Math.max(0, Math.min(clubRoom, SQUAD_CAPS.junior - (juniors.get(t.id) ?? 0), AI_FILL_TARGET.junior - (healthyJuniors.get(t.id) ?? 0)))
+      : 0;
+    const room = Math.min(SQUAD_CAPS[squad] - (inSquad.get(t.id) ?? 0), clubRoom - forJuniors);
     return {
       id: t.id, isAi: ai, poolId: seat !== null && activePools.has(seat) ? seat : null,
       trainOnly: state.trainOnly.has(`${t.id}|${squad}`),
       riders: (ai ? healthy : inSquad).get(t.id) ?? 0,
-      // Kun juniorholdene fyldes op; U23 har ryttere nok (ejer 16/12).
-      fillable: ai && squad === "junior" ? Math.max(0, Math.min(room, AI_JUNIOR_TARGET)) : 0,
+      fillable: ai ? Math.max(0, Math.min(room, AI_FILL_TARGET[squad])) : 0,
     };
   });
 }
@@ -101,7 +126,7 @@ export function planYouthSeason(state: YouthSeasonState): { plans: YouthSeasonPl
     before[squad] = { groups, spreadPct: strengthSpreadPct(groups) };
     return buildYouthSeasonPlan({
       squad, pools: state.pools, teams, ineligibleSeats, strengths, groupCount: YOUTH_GROUP_COUNT_S7[squad],
-      groupSize: YOUTH_GROUP_SIZE, minStarters: MIN_RACE_ENTRIES, aiTarget: AI_JUNIOR_TARGET,
+      groupSize: YOUTH_GROUP_SIZE, minStarters: MIN_RACE_ENTRIES, aiTarget: AI_FILL_TARGET[squad],
     });
   });
   return { plans, before };
@@ -126,12 +151,13 @@ export async function loadYouthSeasonState({ supabase, targetSeason, now = new D
   // Et hold kan have valgt "Train only" for begge trupper, så holdet er kun en entydig nøgle pr. trup.
   const optOutsFor = (squad: YouthSquad) => readAll<{ team_id: string; squad: string }>(
     () => from("team_youth_race_opt_outs", "team_id, squad").eq("squad", squad), { key: "team_id" });
-  const [seasons, pools, teams, riders, injured, standings, ...optOuts] = await Promise.all([
+  const [seasons, pools, teams, riders, injured, leaving, standings, ...optOuts] = await Promise.all([
     readAll<{ id: string; number: number; status: string }>(() => from("seasons", "id, number, status")),
     readAll<{ id: number; pool_index: number; squad: YouthSquad }>(() => from("league_divisions", "id, squad, pool_index, retired_at").in("squad", YOUTH_PLAN_SQUADS).is("retired_at", null)),
     readAll<TeamRow>(() => from("teams", "id, is_ai, is_bank, is_frozen, is_test_account, parked_at, retired_at, pending_removal_at, u23_league_division_id, junior_league_division_id")),
     readAll<RiderRow>(() => from("riders", "id, team_id, squad, birthdate, is_retired, pending_team_id, contract_end_season").not("team_id", "is", null)),
     readAll<{ rider_id: string }>(() => from("rider_condition", "rider_id").gte("injured_until", today), { key: "rider_id" }),
+    readAll<{ id: string; rider_id: string }>(() => from(PENDING_RELEASES_TABLE, "id, rider_id").eq("status", "pending")),
     readAll<StandingRow>(() => from("youth_season_standings", "id, team_id, squad, season_id, total_points, races")),
     ...YOUTH_PLAN_SQUADS.map(optOutsFor),
   ]);
@@ -146,6 +172,7 @@ export async function loadYouthSeasonState({ supabase, targetSeason, now = new D
     seasonNumberById: new Map(seasons.map((s) => [s.id, Number(s.number)])),
     pools: pools.map((p) => ({ id: p.id, index: p.pool_index, squad: p.squad })),
     injuredIds: new Set(injured.map((r) => r.rider_id)),
+    leavingIds: new Set(leaving.map((r) => r.rider_id)),
     trainOnly: new Set(optOuts.flat().map((o) => `${o.team_id}|${o.squad}`)),
   };
 }
