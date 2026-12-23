@@ -103,11 +103,12 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## board
 
+**live:** Board team profile from abilities (`board-profile-abilities`) 2026-12-23
+
 **arkiv:** `board-mandate-model`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Board team profile from abilities (`board-profile-abilities`)|building|`board_profile_abilities_9545`|[doc](BOARD_RULES.md)|#9545|2026-12-18|Off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12.|
 |Firing and season review (`board-firing-and-review`)|idea|-|[doc](BOARD_RULES.md)|-|2026-09-06|Findes ikke i kode.|
 
 ## social

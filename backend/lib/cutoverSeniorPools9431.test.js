@@ -226,7 +226,9 @@ for (const [label, interrupted] of /** @type {Array<[string, any]>} */ ([
     // Skriv kalenderen, FØR sæsonskiftet.
     const written = await materializeTierCalendars({ ...calendarArgs(client, cutover.retireIds), dryRun: false });
     assert.ok(written.racesInserted > 0);
-    assert.deepEqual((await postVerify({ supabase: client, seasonId: S7, now: NOW })).pools.map(([id]) => Number(id)), ORDINARY);
+    const verified = await postVerify({ supabase: client, seasonId: S7, now: NOW, planTiers: plan.planTiers });
+    assert.deepEqual(verified.pools.map(([id]) => Number(id)), ORDINARY);
+    assert.deepEqual(verified.shortfalls, [], "hele seniorkalenderen er skrevet, så kontrollen finder ingen mangler (#9164)");
 
     // Det rigtige sæsonskifte på samme kopi.
     if (interrupted) {
