@@ -1739,7 +1739,10 @@
       "sprint": "Sprint intermédiaire",
       "category": "cat. {cat}",
       "points": "{count} pts",
-      "bonus": "+{count} s"
+      "climbCategory": "catégorie {cat}",
+      "sprintPoints": "{count, plural, one {{count} point} other {{count} points}}",
+      "komPoints": "{count, plural, one {{count} point de la montagne} other {{count} points de la montagne}}",
+      "bonusSeconds": "{count, plural, one {{count} seconde de bonification} other {{count} secondes de bonification}}"
     },
     "classification": {
       "gc": "Général (CG)",
