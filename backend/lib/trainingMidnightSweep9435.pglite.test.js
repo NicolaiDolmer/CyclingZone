@@ -136,6 +136,8 @@ function client(db) {
   return {
     calls,
     async rpc(name, args) {
+      // #9704: the world before the cutover migration; everything behaves as before.
+      if (name === 'training_cutover_state') return { data: null, error: { code: 'PGRST202', message: 'function not found' } };
       calls.push(name);
       const keys = Object.keys(args);
       const result = await answer(async () => (await db.query(

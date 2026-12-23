@@ -13,5 +13,5 @@ await run(async () => {
   let stopped = false;
   try { await db.query("SET statement_timeout = '2s'"); await db.query('SELECT pg_sleep(20)'); } catch { stopped = true; }
   const seconds = (performance.now() - started) / 1000;
-  if (!stopped || seconds < 1.5 || seconds > 6) throw new Error('timeouts do not follow real time');
+  if (!stopped || seconds < 1.5 || seconds > 6) process.exit(3); // the clock itself is fine: outer/run.mjs tells the two apart
 });

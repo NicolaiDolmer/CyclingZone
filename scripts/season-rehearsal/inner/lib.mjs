@@ -41,29 +41,44 @@ export async function openDatabase() {
   return db;
 }
 
+// The game often wraps a database error in a sentence of its own, and the code is lost. The answers
+// that were errors are kept here, so that errorClass can find the code again by its text.
+const refused = new Map();
+export function rememberErrors(baseFetch) {
+  return async (input, init) => {
+    const response = await baseFetch(input, init);
+    if (!response.ok) {
+      const { code, message } = await response.clone().json().catch(() => ({}));
+      if (code && message) refused.set(String(message), String(code));
+    }
+    return response;
+  };
+}
+
 /** The same client the scheduler in production uses, against the local API. */
 export async function openGame() {
   const { createClient } = await import(fromBackend.resolve('@supabase/supabase-js'));
   const { createSupabaseFetchWithRetry } = await import('/app/backend/lib/supabaseFetchRetry.js');
   return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: createSupabaseFetchWithRetry() },
+    auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: createSupabaseFetchWithRetry(rememberErrors(globalThis.fetch)) },
   });
 }
 
 /** What kind of error stopped the script: a fixed number instead of its text. */
 export function errorClass(error) {
-  const code = String(error?.code ?? error?.cause?.code ?? '');
   const text = String(error?.message ?? '');
+  const code = String(error?.code ?? error?.cause?.code ?? [...refused].findLast(([message]) => text.includes(message))?.[1] ?? '');
   if (code === 'REHEARSAL_NETWORK') return 'S01';
   if (code === '57014' || /statement timeout/.test(text)) return 'S02';
   if (['55P03', '40P01', '40001'].includes(code)) return 'S03';
   if (code === '23505') return 'S04';
   if (code.startsWith('23')) return 'S05';
-  if (code.startsWith('42')) return 'S06';
+  if (/^(42|3F)/.test(code)) return 'S06'; // 3F: a schema that is not there
   if (/^(P0|55|22)/.test(code)) return 'S07';
   if (code.startsWith('PGRST')) return 'S08';
   if (code === 'ERR_MODULE_NOT_FOUND' || error instanceof SyntaxError) return 'S09';
   if (error instanceof TypeError || error instanceof ReferenceError) return 'S10';
+  if (code === 'training_calendar_invalid') return 'S12';
   return 'S11';
 }
 

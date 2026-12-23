@@ -60,6 +60,8 @@ const pgError = error => ({ code: error.code, message: error.message });
 function client(db, state) {
   return {
     async rpc(name, args) {
+      // #9704: the world before the cutover migration; everything behaves as before.
+      if (name === 'training_cutover_state') return { data: null, error: { code: 'PGRST202', message: 'function not found' } };
       try {
         const { rows } = await db.query(`SELECT public.${name}($1::uuid,$2::uuid,$3::date,$4::int[],$5::uuid[],$6::timestamptz,$7::timestamptz) AS w`,
           [args.p_team_id, args.p_season_id, args.p_tick_date, `{${args.p_game_days.join(',')}}`, `{${args.p_expected_rider_ids.join(',')}}`, args.p_deadline_at, args.p_registered_at]);

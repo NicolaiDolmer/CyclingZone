@@ -130,58 +130,16 @@ test("#2891 RPC-fejl kastes, den sluges ikke til en tom recap", () => {
   );
 });
 
-// ── Paritet: aggregerings-logikken skal give samme tal som den gamle JS ────────
-//
-// Den gamle kode byggede progression ved at filtrere ALLE rå rækker pr. løb og
-// summere prize_money pr. rytterens team_id. Den nye bygger et race_id → team_id
-// → prize-opslag ud af RPC'ens allerede-aggregerede rækker. Herunder køres begge
-// veje mod samme datasæt og sammenlignes.
+test("#9461 kurven bygges af point, aldrig af præmiepenge", () => {
+  const calls = [...code.matchAll(/setPointsByTeam\(([^;]*)\);/g)].map((m) => m[1]).sort();
+  assert.deepEqual(calls, ["null", "teamRacePoints ? buildTeamPointSeries(sortedRaces, teamRacePoints) : null"]);
+  assert.match(code, /const teamRacePoints = recap\?\.team_race_points \?\? null;/);
+  assert.match(code, /squad, scheduled_for, pool_race/, "kurven kræver løbets starttid");
+});
 
-function progressionFromRawRows(sortedRaces, standings, rawRows) {
-  const prog = {};
-  const cumulative = {};
-  standings.forEach((s) => { prog[s.team_id] = []; cumulative[s.team_id] = 0; });
-  sortedRaces.forEach((race) => {
-    const racePoints = {};
-    rawRows.filter((r) => r.race_id === race.id).forEach((r) => {
-      if (r.rider?.team_id) {
-        racePoints[r.rider.team_id] = (racePoints[r.rider.team_id] || 0) + (r.prize_money || 0);
-      }
-    });
-    standings.forEach((s) => {
-      cumulative[s.team_id] = (cumulative[s.team_id] || 0) + (racePoints[s.team_id] || 0);
-      if (prog[s.team_id]) prog[s.team_id].push(cumulative[s.team_id]);
-    });
-  });
-  return prog;
-}
+// ── Præmie-lederen summeres af RPC'ens aggregat ────────────────────────────────
+// Pointkurvernes egne prøver ligger i ../lib/seasonRecapData.test.js.
 
-function progressionFromAggregate(sortedRaces, standings, prizeByRace) {
-  const prog = {};
-  const cumulative = {};
-  standings.forEach((s) => { prog[s.team_id] = []; cumulative[s.team_id] = 0; });
-  sortedRaces.forEach((race) => {
-    const racePrize = prizeByRace[race.id] || {};
-    standings.forEach((s) => {
-      cumulative[s.team_id] = (cumulative[s.team_id] || 0) + (Number(racePrize[s.team_id]) || 0);
-      if (prog[s.team_id]) prog[s.team_id].push(cumulative[s.team_id]);
-    });
-  });
-  return prog;
-}
-
-const RACES = [{ id: "r1" }, { id: "r2" }, { id: "r3" }];
-const STANDINGS = [{ team_id: "tA" }, { team_id: "tB" }];
-const RAW = [
-  { race_id: "r1", prize_money: 100, rider: { team_id: "tA" } },
-  { race_id: "r1", prize_money: 50, rider: { team_id: "tA" } },
-  { race_id: "r1", prize_money: 70, rider: { team_id: "tB" } },
-  // r2: kun tB scorer — tA skal stadig få et punkt (fladt), ikke et hul.
-  { race_id: "r2", prize_money: 30, rider: { team_id: "tB" } },
-  { race_id: "r3", prize_money: 10, rider: { team_id: "tA" } },
-  // rytter uden hold falder ud begge veje (joinet i SQL, if-guarden i JS)
-  { race_id: "r3", prize_money: 999, rider: { team_id: null } },
-];
 // Serverens form: { race_id: { team_id: prize } }. Bemærk at r2 IKKE har tA som
 // nøgle — sådan ser et løb ud hvor holdet ikke scorede (321 af 423 løb i sæson 1
 // har overhovedet en nøgle).
@@ -190,40 +148,6 @@ const AGGREGATE = {
   r2: { tB: 30 },
   r3: { tA: 10 },
 };
-
-test("#2891 progression: aggregeret vej giver samme kurver som rå rækker", () => {
-  assert.deepEqual(
-    progressionFromAggregate(RACES, STANDINGS, AGGREGATE),
-    progressionFromRawRows(RACES, STANDINGS, RAW),
-  );
-});
-
-test("#2891 progression er kumulativ og har ét punkt pr. løb, også uden score", () => {
-  const prog = progressionFromAggregate(RACES, STANDINGS, AGGREGATE);
-  assert.deepEqual(prog.tA, [150, 150, 160], "tA scorer ikke i r2 → kurven skal være flad, ikke mangle et punkt");
-  assert.deepEqual(prog.tB, [70, 100, 100]);
-  assert.equal(prog.tA.length, RACES.length, "grafens labels er races.map(...) — punkter og labels må aldrig desynke");
-});
-
-test("#2891 et løb helt uden data giver flad kurve, ikke et hul", () => {
-  const prog = progressionFromAggregate(
-    [{ id: "r1" }, { id: "ukendt" }, { id: "r3" }],
-    [{ team_id: "tA" }],
-    AGGREGATE,
-  );
-  assert.deepEqual(prog.tA, [150, 150, 160]);
-});
-
-test("#2891 prize kan komme som streng fra jsonb uden at blive strengsammensat", () => {
-  // jsonb kan levere bigint som streng. "150" + "10" = "15010" ville være en
-  // tavs katastrofe i et pengetal, derfor Number() omkring opslaget.
-  const prog = progressionFromAggregate(
-    [{ id: "r1" }, { id: "r2" }],
-    [{ team_id: "tA" }],
-    { r1: { tA: "150" }, r2: { tA: "10" } },
-  );
-  assert.deepEqual(prog.tA, [150, 160]);
-});
 
 test("#2891 præmie-leder summerer aggregatet og respekterer menneskehold-filteret", () => {
   const humanTeamIds = new Set(["tA", "tB"]);
