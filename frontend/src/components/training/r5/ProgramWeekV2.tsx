@@ -1028,9 +1028,11 @@ function PassV2({
       <span className="flex items-center gap-1.5">{head}{lockMark}{dot}</span>
       {editable ? (
         <div className="relative min-w-0">
+          {/* #9447: 16 px paa telefon (ingen zoom). I ugens syv smalle kolonner bliver skriften 12 px,
+              ellers skaeres passets navn af paa en bred beroeringsskaerm. */}
           <select value={session ?? ""} onChange={(e) => onSession(e.target.value)}
             aria-label={label} title={session ? sessionLabel(session) : undefined} data-testid="program-w1-session"
-            className={`${controlClass({ size: "sm" })} min-h-11 cursor-pointer appearance-none truncate pe-6 ps-2 sm:min-h-9 ${session ? "text-cz-1" : "text-cz-3"}`}>
+            className={`${controlClass({ size: "sm" })} ${mobile ? "" : "pointer-coarse:text-xs!"} min-h-11 cursor-pointer appearance-none truncate pe-6 ps-2 sm:min-h-9 ${session ? "text-cz-1" : "text-cz-3"}`}>
             {!session && <option value="" disabled>{tR5("programW1.noSession")}</option>}
             {sessionOrder.map((s) => <option key={s} value={s}>{sessionLabel(s)}</option>)}
           </select>

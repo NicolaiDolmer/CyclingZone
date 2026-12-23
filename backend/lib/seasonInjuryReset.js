@@ -22,7 +22,10 @@
 //
 // Modes (designnotens A/B/C):
 //   "off"   → identitet. Nuværende adfærd, bit for bit.
-//   "clear" → A: alle aktive skader og sygdomme forsvinder ved skiftet.
+//   "clear" → A: alle aktive skader og sygdomme forsvinder ved skiftet. Det gør resten af
+//             en udløbet skade også (#9302): datoen er passeret, men "løbsdage tilbage"
+//             står der endnu, og fladerne viser den. Ingen rytter går ind i sæsonen med
+//             skadefelter. "cap" og "light" rører ikke resterne.
 //   "cap"   → B: skaden afkortes, så den højst rækker et loft ind i den nye sæson.
 //   "light" → C: kun de korte skader forsvinder; de lange løber uændret videre.
 //
@@ -132,13 +135,27 @@ const CLEARED = Object.freeze({
   injury_race_days_left: null,
 });
 
+const INJURY_FIELDS = Object.freeze(Object.keys(CLEARED));
+
+function isActiveInjury(until, today) {
+  if (typeof until !== "string" || !DATE_RE.test(until)) return false;
+  return !(today && DATE_RE.test(today) && until < today);
+}
+
+/** Resten af en udløbet skade: ingen aktiv skadedato, men mindst ét skadefelt er stadig sat. */
+export function isInjuryLeftover({ condition, today = null } = {}) {
+  return !isActiveInjury(condition?.injured_until ?? null, today)
+    && INJURY_FIELDS.some((field) => condition?.[field] != null);
+}
+
 /**
  * REN KERNE — skade-kolonnerne en rytter går ind i den nye sæson med.
  * Deterministisk, ingen DB, ingen Date.now.
  *
  * @param {{condition: object|null, mode?: string, seasonStartDate: string,
  *   today?: string|null, capDays?: number, lightMaxDays?: number}} args
- *   `today` = skiftets danske dato; en skade der allerede er udløbet før i dag, røres ikke.
+ *   `today` = skiftets danske dato; en skade der allerede er udløbet før i dag, røres kun
+ *   af "clear" (se isInjuryLeftover).
  * @returns {object|null} de skade-kolonner der skal skrives, eller null = uændret.
  */
 export function seasonResetInjury({
@@ -153,9 +170,8 @@ export function seasonResetInjury({
   if (mode === "off") return null;
 
   const until = condition?.injured_until ?? null;
-  if (typeof until !== "string" || !DATE_RE.test(until)) return null;
-  // En skade der er udløbet før skiftet, ejer træningsmotoren stadig (den rydder den).
-  if (today && DATE_RE.test(today) && until < today) return null;
+  if (mode === "clear" && isInjuryLeftover({ condition, today })) return { ...CLEARED };
+  if (!isActiveInjury(until, today)) return null;
   if (typeof seasonStartDate !== "string" || !DATE_RE.test(seasonStartDate)) {
     throw new Error("seasonResetInjury: seasonStartDate (YYYY-MM-DD) is required");
   }
@@ -223,10 +239,11 @@ async function writeAppliedSeason(supabase, toSeasonId, nowIso) {
 }
 
 /**
- * Anvend sæsonskiftets skade-regel på alle aktive skader.
+ * Anvend sæsonskiftets skade-regel på alle aktive skader og, i "clear", på resten af
+ * udløbne skader (`leftovers`, talt for sig).
  *
  * @returns {Promise<{ran:boolean, reason?:string, mode?:string, dryRun?:boolean,
- *   seasonStartDate?:string, injured?:number, cleared?:number, shortened?:number, changed?:number}>}
+ *   seasonStartDate?:string, injured?:number, cleared?:number, leftovers?:number, shortened?:number, changed?:number}>}
  */
 export async function applySeasonInjuryReset({
   supabase,
@@ -249,25 +266,29 @@ export async function applySeasonInjuryReset({
   // er opstået I den nye sæson. Logges (ikke flag_off), så operatøren ser springet.
   if (started) return { ran: false, reason: "season_already_started", mode: cfg.mode, seasonStartDate };
 
-  const { data: rows, error } = await fetchAllPaged(() =>
-    supabase.from("rider_condition")
-      .select("rider_id, injured_until, injury_cause, injury_end_game_day, injury_season_id, injury_race_days_left")
-      .gte("injured_until", today)
-      .order("rider_id")
-  );
+  const clear = cfg.mode === "clear";
+  const { data: rows, error } = await fetchAllPaged(() => {
+    const query = supabase.from("rider_condition")
+      .select("rider_id, injured_until, injury_cause, injury_end_game_day, injury_season_id, injury_race_days_left");
+    // "clear" henter enhver rytter med et skadefelt sat, også resten af en udløbet skade.
+    return (clear ? query.or(INJURY_FIELDS.map((field) => `${field}.not.is.null`).join(",")) : query.gte("injured_until", today))
+      .order("rider_id");
+  });
   if (error) throw new Error(`season injury reset: rider_condition load: ${error.message}`);
 
   const nowIso = now instanceof Date ? now.toISOString() : String(now);
   const upserts = [];
   let cleared = 0;
   let shortened = 0;
+  let leftovers = 0;
   for (const c of rows ?? []) {
     const next = seasonResetInjury({
       condition: c, mode: cfg.mode, seasonStartDate, today,
       capDays: cfg.capDays, lightMaxDays: cfg.lightMaxDays,
     });
     if (!next) continue;
-    if (next.injured_until === null) cleared++;
+    if (isInjuryLeftover({ condition: c, today })) leftovers++;
+    else if (next.injured_until === null) cleared++;
     else shortened++;
     upserts.push({ rider_id: c.rider_id, ...next, updated_at: nowIso });
   }
@@ -279,8 +300,9 @@ export async function applySeasonInjuryReset({
     seasonStartDate,
     ...(cfg.mode === "cap" ? { capDays: cfg.capDays } : {}),
     ...(cfg.mode === "light" ? { lightMaxDays: cfg.lightMaxDays } : {}),
-    injured: rows?.length ?? 0,
+    injured: (rows?.length ?? 0) - leftovers,
     cleared,
+    ...(clear ? { leftovers } : {}),
     shortened,
     changed: upserts.length,
   };

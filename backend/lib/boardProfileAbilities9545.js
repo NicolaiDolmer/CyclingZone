@@ -100,6 +100,25 @@ export function boardIdentityRiderSelectFor(enabled, { prefix = "" } = {}) {
   return enabled ? withBoardAbilitiesEmbed(base) : base;
 }
 
+/**
+ * Til bestyrelsesveje, der henter hele rytterrækken (årsmødet og holddannelsen).
+ * Slukket (eller opslagsfejl) = præcis "*" som før; tændt = "*" plus evnerne.
+ * @param {any} supabase
+ * @param {{ now?: () => number }} [options]
+ * @returns {Promise<string>}
+ */
+export async function resolveBoardFullRiderSelect(supabase, { now } = {}) {
+  return boardFullRiderSelectFor(await isBoardProfileAbilitiesEnabled(supabase, { now }));
+}
+
+/**
+ * Ren variant til kald, der allerede har læst kontakten.
+ * @param {boolean} enabled
+ */
+export function boardFullRiderSelectFor(enabled) {
+  return enabled ? withBoardAbilitiesEmbed("*") : "*";
+}
+
 /** Den joinede evne-række (PostgREST giver objekt ved 1:1, array ellers). Null hvis ingen. */
 export function readBoardAbilities(rider) {
   const value = rider?.[BOARD_ABILITIES_ALIAS];

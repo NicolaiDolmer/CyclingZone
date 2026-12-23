@@ -201,7 +201,7 @@ test.describe("computer", () => {
     for (const id of ["table-saved-open", "table-filters-open", "table-columns-open"]) {
       await expect(after.getByTestId(id)).toBeInViewport({ ratio: 1 });
     }
-    await expect(after.getByTestId("table-title-bar").locator("input:visible")).toBeInViewport({ ratio: 1 });
+    await expect(after.getByTestId("table-title-bar").getByRole("searchbox")).toBeInViewport({ ratio: 1 });
     await expect(after.locator("[data-testid^='market-action-']")).toHaveCount(LISTINGS.length);
     await checkDesktopFit(after);
     const selectAll = after.getByTestId("market-select-all");
@@ -400,7 +400,8 @@ test("telefon 390 x 844: tabellen er præcis den samme med kontakten tændt som 
       const card = (table.closest("[data-table-engine]") ?? table.closest("div.rounded-cz")?.parentElement ?? table.parentElement) as HTMLElement;
       const rows = [...table.querySelectorAll("tbody tr")];
       return {
-        html: (table.closest("div.rounded-cz") as HTMLElement).outerHTML,
+        // React Aria giver landefeltet nye id'er ved hver indlæsning.
+        html: (table.closest("div.rounded-cz") as HTMLElement).outerHTML.replace(/="react-aria[^"]*"/g, '="react-aria"'),
         engine: card.getAttribute("data-table-engine"),
         frames: document.querySelectorAll("[data-table-frame], [data-table-rail]").length,
         rowHeights: [...new Set(rows.map((r) => Math.round(r.getBoundingClientRect().height)))],

@@ -20,6 +20,7 @@ import {
   approxTokens,
   parseRegistry,
   render,
+  summarize,
   validate,
 } from "./generate-feature-status.mjs";
 
@@ -252,7 +253,7 @@ test("afviklede poster staar kun med id i arkivet; registret beholder resten", (
   const markdown = render(entries);
   assert.match(markdown, /\*\*arkiv:\*\* `gone`/);
   assert.doesNotMatch(markdown, /Gone Feature|Afloest/);
-  assert.match(markdown, /retired 1/);
+  assert.match(summarize(entries), /retired 1/);
 });
 
 test("render er stabil (samme input giver samme output)", () => {
@@ -368,4 +369,18 @@ test("validate afviser decide_by der ikke er en aegte kalenderdato (#6708)", () 
   for (const ok of ["2026-12-31", "2028-02-29"]) {
     assert.deepEqual(validate(mk(ok)), [], ok);
   }
+});
+
+test("to nye raekker fra hver sin PR kan flettes: en ny post tilfoejer kun linjer, og filen har ingen optaelling", () => {
+  const entries = parseRegistry(readFileSync(join(ROOT, "docs", "FEATURE_REGISTRY.yml"), "utf8"));
+  const newest = entries.map((e) => e.verified).sort().at(-1);
+  const row = (id) => ({ id, area: "squad", title_en: id, title_da: id, state: "building", verified: newest, note: "Off." });
+  const base = render(entries).split("\n");
+  for (const id of ["aaa-guard-row", "zzz-guard-row"]) {
+    const next = render([...entries, row(id)]).split("\n");
+    assert.equal(next.length, base.length + 1);
+    assert.deepEqual(next.filter((l) => !l.includes(`\`${id}\``)), base);
+  }
+  assert.doesNotMatch(render(entries), /\d+ poster/);
+  assert.match(summarize(entries), new RegExp(`^${entries.length} poster: live \\d+`));
 });
