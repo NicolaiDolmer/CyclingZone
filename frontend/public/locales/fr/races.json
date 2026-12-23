@@ -1641,6 +1641,46 @@
     "divisions": {
       "title": "Autour des divisions"
     },
+    "v2": {
+      "openPlanning": "Ouvrir la planification",
+      "pickRiders": "Choisir les coureurs",
+      "kmToGo": "Encore {km} km",
+      "startsAt": "{day} à {time}",
+      "notRiding": "Ton équipe ne participe pas",
+      "noNextRace": "Aucune course à venir pour ton équipe",
+      "nextError": "Impossible de charger ta prochaine course.",
+      "mark": {
+        "breakaway": "Échappée",
+        "front": "Groupe de tête"
+      },
+      "gap": {
+        "breakaway": "L'échappée a {gap} d'avance sur le peloton",
+        "breakawayKm": "L'échappée a {gap} ({km} km) d'avance sur le peloton",
+        "front": "Le groupe de tête a {gap} d'avance sur le peloton",
+        "frontKm": "Le groupe de tête a {gap} ({km} km) d'avance sur le peloton"
+      },
+      "riders": {
+        "title": "Tes coureurs",
+        "peloton": "Dans le peloton",
+        "latest": "Dernier événement",
+        "ahead": "Devant le peloton : {names}",
+        "behind": "Derrière le peloton : {names}",
+        "out": "Hors course : {names}",
+        "allInPeloton": "Tous dans le peloton",
+        "none": "Aucun de tes coureurs"
+      },
+      "rest": {
+        "title": "Le reste de ta journée"
+      },
+      "follow": {
+        "title": "Tu suis aussi",
+        "choose": "Choisir les divisions",
+        "empty": "Choisis les divisions que tu veux suivre.",
+        "noneToday": "Aucune course aujourd'hui dans les divisions que tu suis.",
+        "senior": "Senior",
+        "notSaved": "Ton choix n'a pas été enregistré."
+      }
+    },
     "error": {
       "title": "Impossible de charger les courses du jour",
       "body": "Rien n'a été perdu. Tes compositions et résultats sont en sécurité.",
@@ -1800,8 +1840,8 @@
         "stage_start_ttt": "Les équipes s'élancent une par une sur {distance} km contre la montre.",
         "breakaway_formed": "{riders} {count, plural, one {s'échappe} other {s'échappent}} à l'avant.",
         "kom_passage": "{name} (cat. {category}) : {rider} passe en tête au sommet.",
-        "intermediate_sprint": "{name} : {rider} remporte le sprint intermédiaire.",
-        "intermediate_sprint_hunted": "{name} : {rider} remporte le sprint intermédiaire. {count, plural, one {{hunters} a chassé} other {{hunters} ont chassé}} les points.",
+        "intermediate_sprint": "{rider} remporte le sprint intermédiaire.",
+        "intermediate_sprint_hunted": "{rider} remporte le sprint intermédiaire. {count, plural, one {{hunters} a chassé} other {{hunters} ont chassé}} les points.",
         "kom_passage_hunted": "{name} (cat. {category}) : {rider} passe en tête au sommet. {count, plural, one {{hunters} a chassé} other {{hunters} ont chassé}} les points.",
         "breakaway_caught": "{riders} {count, plural, one {est repris} other {sont repris}} par le groupe de poursuite.",
         "breakaway_caught_by_teams": "{riders} {count, plural, one {est repris} other {sont repris}}. {teamCount, plural, =1 {{teamLast} a mené la chasse} other {{teamsHead} et {teamLast} ont mené la chasse}}.",
