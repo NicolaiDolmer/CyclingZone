@@ -169,6 +169,9 @@ test.describe("computer", () => {
       return missed;
     });
     expect(covered).toEqual([]);
+    // Den faste handling dækker helt ud til kanten, så intet titter frem ved siden af den.
+    const widths = await page.locator("thead th").evaluateAll(ths => ths.map(th => th.getBoundingClientRect().width));
+    expect(widths.filter(width => Math.abs(width - Math.round(width)) > 0.01)).toEqual([]);
 
     const start = page.getByRole("button", { name: "Start auktion" }).first();
     await expect(start).toBeInViewport({ ratio: 1 });
