@@ -185,3 +185,14 @@ export function statusMeta(status) {
 export function riderFullName(rider) {
   return `${rider?.firstname ?? ""} ${rider?.lastname ?? ""}`.trim();
 }
+
+/** Navnet i formplanens venstre kolonne: op til `max` tegn på én linje, ellers delt så jævnt som muligt på to. Aldrig afkortet. */
+export function railNameLines(name, max = 22) {
+  if (name.length <= max) return [name];
+  let best = null;
+  for (let i = name.indexOf(" "); i !== -1; i = name.indexOf(" ", i + 1)) {
+    const longest = Math.max(i, name.length - i - 1);
+    if (!best || longest < best.longest) best = { i, longest };
+  }
+  return best ? [name.slice(0, best.i), name.slice(best.i + 1)] : [name];
+}

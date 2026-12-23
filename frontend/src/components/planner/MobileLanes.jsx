@@ -92,7 +92,7 @@ export default function MobileLanes({ riders: allRiders, races, filter, today, s
                 {ovr ?? "—"}
               </span>
               <span className="flex-1 min-w-0">
-                <span className="block text-[13px] text-cz-1 font-medium truncate">{riderFullName(rd)}</span>
+                <span className="block text-[13px] text-cz-1 font-medium break-words">{riderFullName(rd)}</span>
                 {rd.primaryType && (
                   <span className="block mt-0.5">
                     <RiderTypeBadge primaryType={rd.primaryType} secondaryType={rd.secondaryType} size="sm" />

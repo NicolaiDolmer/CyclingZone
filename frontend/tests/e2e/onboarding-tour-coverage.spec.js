@@ -144,6 +144,9 @@ test("tour for first_squad_selected runs on the new planning page when it is the
     if (sessionStorage.getItem("tour-seeded")) return;
     sessionStorage.setItem("tour-seeded", "1");
     window.localStorage.setItem("cz-onboarding-tour-step", JSON.stringify({ page: p, step: 0 }));
+    // Det sværeste udgangspunkt: spilleren stod sidst på Taktik med løbslisten slået fra, så trin 1 og 2 var skjult.
+    window.localStorage.setItem("cz-planning-view", JSON.stringify("tactics"));
+    window.localStorage.setItem("cz-planning-list", "false");
   }, TOUR_PAGE_BY_STEP.first_squad_selected);
 
   await page.goto(STEP_ROUTE_AND_FIRST_ANCHOR.first_squad_selected.route);

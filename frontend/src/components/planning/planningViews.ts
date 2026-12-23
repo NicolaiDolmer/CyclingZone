@@ -125,6 +125,15 @@ export function phoneViewFrom(params: URLSearchParams, remembered: PhoneView): P
   return params.has("race") || params.has("day") || params.has("mode") ? "race" : remembered;
 }
 
+/**
+ * Den visning, adressen faktisk viser. Paa telefonen (`remembered` er sat) kan det vaere en husket Saeson eller Maaned,
+ * foer adressen siger det; vagten for ugemt arbejde skal se det samme som spilleren.
+ */
+export function shownMode(params: URLSearchParams, remembered: PhoneView | null): PlanningMode {
+  const view = remembered === null ? null : phoneViewFrom(params, remembered);
+  return view === "season" || view === "month" ? view : planningModeFrom(params.get("mode"));
+}
+
 /** Adressen for en visning paa telefonen. */
 export function paramsForPhoneView(prev: URLSearchParams, next: PhoneView): URLSearchParams {
   if (next === "season" || next === "month") return paramsForMode(prev, next);
