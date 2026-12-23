@@ -1,4 +1,5 @@
 import { trainingDateRpc } from "./trainingDateRpc.js";
+import { loadPlansAfterOpening } from "./trainingCutoverState9704.ts"; // #9704
 import {
   countsProvisionalNow, hasEarlierReceipts, isChronologicalDate, notWaitingRiders, raceSlotRejection,
 } from "./trainingRaceSlot9248.ts"; // #9248
@@ -621,9 +622,9 @@ async function readRaceDayIntentions({ supabase, raceDayDevelopmentOn, raceRoleY
 }
 
 /** #7982 trin 4a: every race lookup of one race day, in the order a day field makes them. */
-async function readRaceDayFacts({ supabase, teamId, seasonId, raceDay, riderIds, conditionPerDate, raceDayDevelopmentOn, raceRoleYield }) {
+async function readRaceDayFacts({ supabase, teamId, seasonId, raceDay, riderIds, conditionPerDate, raceDayDevelopmentOn, raceRoleYield, raceDate = null }) {
   const [raceDayResult, boundRidersResult] = await Promise.all([
-    loadRaceDayStagesByRider({ supabase, teamId, seasonId, gameDay: raceDay, riderIds, withProfiles: raceDayDevelopmentOn }),
+    loadRaceDayStagesByRider({ supabase, teamId, seasonId, gameDay: raceDay, riderIds, withProfiles: raceDayDevelopmentOn, raceDate }),
     loadBoundRiderIdsForRaceDay({ supabase, riderIds, seasonId, gameDay: raceDay, releaseDns: conditionPerDate }),
   ]);
   const facts = raceDayFactsFrom({ teamId, raceDay, raceDayResult, boundRidersResult });
@@ -812,7 +813,7 @@ export function planPressDay(selection, { raceDay, eligibleRiderIds, unresolvedS
  */
 async function prefetchPressRaceDays({
   supabase, teamId, seasonId, raceDay, conditionPerDate, raceDayDevelopmentOn, raceRoleYield, pressRuns,
-  selection, unresolvedSlotsByRider, deadlineReached,
+  selection, unresolvedSlotsByRider, deadlineReached, raceDate = null,
 }) {
   const later = [];
   for (const run of pressRuns ?? []) {
@@ -822,7 +823,7 @@ async function prefetchPressRaceDays({
     if (plan) later.push({ day, riderIds: plan.riders.map((rider) => rider.id) });
   }
   const facts = await readTogether(true, later.map(({ day, riderIds }) => () => readRaceDayFacts({
-    supabase, teamId, seasonId, raceDay: day, riderIds, conditionPerDate, raceDayDevelopmentOn, raceRoleYield,
+    supabase, teamId, seasonId, raceDay: day, riderIds, conditionPerDate, raceDayDevelopmentOn, raceRoleYield, raceDate,
   })));
   return new Map(later.map(({ day, riderIds }, i) => [day, { key: riderIds.join(","), facts: facts[i] }]));
 }
@@ -837,7 +838,7 @@ async function prefetchPressRaceDays({
  */
 async function runPressDayFromMemory({
   supabase, teamId, seasonId, seasonNumber, executedBy, now, gameDay, dateGameDays, tickDate, squadKey,
-  eligibleRiderIds, unresolvedSlotsByRider, deadlineReached, instantPress, pressMemory, pressTimer,
+  eligibleRiderIds, unresolvedSlotsByRider, deadlineReached, instantPress, pressMemory, pressTimer, raceDate = null,
 }) {
   const held = pressMemory.dayInput();
   const raceDay = Number(gameDay);
@@ -866,7 +867,7 @@ async function runPressDayFromMemory({
   const ahead = pressMemory.raceFacts.get(raceDay);
   const race = ahead?.key === riderIds.join(",") ? ahead.facts : await readRaceDayFacts({
     supabase, teamId, seasonId, raceDay, riderIds, conditionPerDate: true,
-    raceDayDevelopmentOn: held.raceDayDevelopmentOn, raceRoleYield: held.raceRoleYield,
+    raceDayDevelopmentOn: held.raceDayDevelopmentOn, raceRoleYield: held.raceRoleYield, raceDate,
   });
   // #7737 + #7982 (Fable-dom 15/11, fund 1): a stage may be settled since the press fetched, and
   // every day field before trin 4a read the race loads again. A day field that counts a stamped
@@ -987,6 +988,10 @@ async function runTeamTrainingDayOnce({
   pressMemory = null, pressRuns = null, pressTimer = null,
   // #7982 (afregning efter etapen): riders whose race session settles now, at their stage. null = never.
   raceSessionRiderIds = null,
+  // #9704: an outgoing season's date settled after the next season opened reads the plans there. null = this season's.
+  planSeasonId = null,
+  // #9704: ... and finds the races by the date, because the team may have changed division since. false = as always.
+  racesByDate = false,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!teamId) throw new Error("teamId required");
@@ -998,6 +1003,7 @@ async function runTeamTrainingDayOnce({
 
   const tickDate = tickDateOverride ?? copenhagenDateString(now);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tickDate) || new Date(`${tickDate}T12:00:00Z`).toISOString().slice(0,10)!==tickDate) throw new Error('Valid logical training date required');
+  const raceDate = racesByDate ? tickDate : null;
   const squadKey = typeof squad === "string" && squad.trim() ? squad.trim() : TRAINING_DAY_RUN_DEFAULT_SQUAD;
   // ── #4847: truppen er KLAR I NOEGLEN, men ikke i rytter-udvaelgelsen ─────────
   // Migrationen (database/2026-09-15-4847-*.sql) lader et hold have én raekke pr.
@@ -1023,7 +1029,7 @@ async function runTeamTrainingDayOnce({
   if (pressMemory?.ready && raceSessionRiderIds == null) {
     const fromMemory = await runPressDayFromMemory({
       supabase, teamId, seasonId, seasonNumber, executedBy, now, gameDay, dateGameDays, tickDate, squadKey,
-      eligibleRiderIds, unresolvedSlotsByRider, deadlineReached, instantPress, pressMemory, pressTimer,
+      eligibleRiderIds, unresolvedSlotsByRider, deadlineReached, instantPress, pressMemory, pressTimer, raceDate,
     });
     if (fromMemory) return fromMemory;
   }
@@ -1434,10 +1440,12 @@ async function runTeamTrainingDayOnce({
     boundRidersResult,
   ] = await Promise.all([
     supabase.from("rider_derived_abilities").select("*").in("rider_id", riderIds),
-    supabase.from("training_plans")
-      .select("rider_id, focus, intensity")
-      .eq("team_id", teamId)
-      .eq("season_id", seasonId),
+    planSeasonId != null && planSeasonId !== seasonId
+      ? loadPlansAfterOpening({ supabase, teamId, seasonId, planSeasonId, riders })
+      : supabase.from("training_plans")
+        .select("rider_id, focus, intensity")
+        .eq("team_id", teamId)
+        .eq("season_id", seasonId),
     supabase.from("rider_condition").select("*").in("rider_id", riderIds),
     // #1895: holdets ugentlige rytme (rider_id IS NULL) OG pr-rytter-overrides
     // (rider_id sat) hentes i ÉT kald — begge lever i samme tabel, splittes i JS.
@@ -1465,7 +1473,7 @@ async function runTeamTrainingDayOnce({
     // beholder sit imported_at-opslag uroert.
     useRaceDayKey
       ? loadRaceDayStagesByRider({
-        supabase, teamId, seasonId, gameDay: raceDay, riderIds, withProfiles: raceDayDevelopmentOn,
+        supabase, teamId, seasonId, gameDay: raceDay, riderIds, withProfiles: raceDayDevelopmentOn, raceDate,
       })
       : raceDayDevelopmentOn
         ? loadRacedRiderIdsToday(supabase, riderIds, now, tickDate)
@@ -1627,7 +1635,7 @@ async function runTeamTrainingDayOnce({
     prefetchedRaceFacts = await prefetchPressRaceDays({
       supabase, teamId, seasonId, raceDay, conditionPerDate, raceDayDevelopmentOn, raceRoleYield, pressRuns,
       selection: { rosterRows, dateWork, eligibleIds, waitingIds, riderIds, instantRiderIds, trainNowBonusRiderIds, dateReceipts },
-      unresolvedSlotsByRider, deadlineReached,
+      unresolvedSlotsByRider, deadlineReached, raceDate,
     });
   }] : []),
   ]);

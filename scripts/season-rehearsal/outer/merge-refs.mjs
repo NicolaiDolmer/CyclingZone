@@ -40,8 +40,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         // not stop it: the version already there stays. Any other conflict does stop it.
         const conflicts = git(target, 'diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
         if (!conflicts.length || conflicts.some((file) => !/\.test\.[cm]?[jt]sx?$/.test(file))) throw error;
-        git(target, 'checkout', '--ours', '--', ...conflicts);
-        git(target, 'add', '--', ...conflicts);
+        // A branch may have deleted the file. Then the version already there can be no file at all.
+        const kept = git(target, 'ls-tree', '-r', '--name-only', 'HEAD', '--', ...conflicts).split('\n').filter(Boolean);
+        const gone = conflicts.filter((file) => !kept.includes(file));
+        if (kept.length) git(target, 'checkout', 'HEAD', '--', ...kept);
+        if (gone.length) git(target, 'rm', '--quiet', '--', ...gone);
         git(target, ...as, 'commit', '--no-edit');
         console.log(`! ${conflicts.length} test file(s) in conflict, not used here`);
       }
