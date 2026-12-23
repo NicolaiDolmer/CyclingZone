@@ -83,8 +83,9 @@ export async function withdrawYouthSeat(supabase: Supabase, { teamId, squad, now
 
 /** Står holdet i køen? Et nyt hold kan komme i den uden selv at have trykket. */
 export async function hasWaitingSeat(supabase: Supabase, { teamId, squad }: { teamId: string; squad: YouthSquad }): Promise<boolean> {
-  return (await one<{ id: string }>(supabase.from("youth_seat_requests").select("id")
-    .eq("team_id", teamId).eq("squad", squad).eq("status", "waiting").maybeSingle(), "youth_seat_requests")) != null;
+  const rows = await one<{ id: string }[]>(supabase.from("youth_seat_requests").select("id")
+    .eq("team_id", teamId).eq("squad", squad).eq("status", "waiting").limit(1), "youth_seat_requests");
+  return (rows?.length ?? 0) > 0;
 }
 
 /** Hold, databasen altid afviser (samme regel som request_youth_seat). De skal ikke se en knap. */
