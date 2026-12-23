@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateAcademyCandidates } from "../lib/academyGenerator.js";
 import { deriveForRiderIds } from "../lib/backfillCores.js";
-import { computeContractEndSeason, computeFrozenSalary, pickStarterContractLength } from "../lib/contractSeed.js";
+import { cappedContractTerm, computeFrozenSalary, pickStarterContractLength } from "../lib/contractSeed.js";
 import { BIRTH_MODE_OWN_PRIORS, makeRng } from "../lib/fictionalRiderGenerator.js";
 import { U23_BIRTH_AGE_MAX, U23_BIRTH_AGE_MIN } from "../lib/riderBirthPriors.js";
 import { foldNameNordic } from "../lib/pcmRiderMatcher.js";
@@ -89,9 +89,10 @@ export function planYouthSeasonRiders({ runId, needed, tierByTeam, targetSeason,
       const ranked = rankBirthCandidates({ row: payload, seed: draw.birth.seed, age, target });
       const pick = chooseBirth({ payload, candidates: ranked, valueCap, mirrorOpts, idHint: id, levelCeiling });
       if (!pick || pick.overValueCap) throw new Error("En ny rytter kan ikke holdes under lofterne for niveau og værdi; intet er skrevet");
-      const contractLength: number = pickStarterContractLength(contractRng);
+      // Samme loft som alle andre nye kontrakter: højst til udgangen af næste sæson (#7138).
+      const term: { contract_length: number; contract_end_season: number } = cappedContractTerm(targetSeason, pickStarterContractLength(contractRng));
       create.push({
-        id, teamId, squad, contractLength, contractEndSeason: computeContractEndSeason(targetSeason, contractLength),
+        id, teamId, squad, contractLength: term.contract_length, contractEndSeason: term.contract_end_season,
         payload: { ...payload, archetype_draw: pick.draw },
         // rider-type-write-ok: kun forventningen, der efterprøves mod det, derive skriver.
         expected: { base_value: pick.mirror.base_value, primary_type: pick.mirror.primary_type },

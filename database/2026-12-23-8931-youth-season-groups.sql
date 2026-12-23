@@ -31,9 +31,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS youth_season_runs_one_live
 COMMENT ON TABLE public.youth_season_runs IS
   'Youth group layout per season (#8931): the approved plan, its progress and the exact state before it. Service role only.';
 
+-- data-api-access: {"table":"public.youth_season_runs","roles":{"anon":[],"authenticated":[],"service_role":["SELECT","INSERT","UPDATE"]},"reason":"Youth group plan and its undo state (#8931); only the owner-approved script reads and writes it"}
 ALTER TABLE public.youth_season_runs ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.youth_season_runs FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.youth_season_runs TO service_role;
+REVOKE ALL ON TABLE public.youth_season_runs FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.youth_season_runs TO service_role;
 
 -- Fælles stop: sæsonen skal være aktiv, tidligere sæsoners ungdomsløb kørt færdigt, og intet
 -- ungdomsløb i den nye sæson må være gået i gang. Løb i en gruppe uden hold kan aldrig køres og
