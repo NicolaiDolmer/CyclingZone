@@ -43,7 +43,7 @@ test("linjen på forsiden fører til siden, som har holdets frister øverst og r
 });
 
 test("er kontakten slukket, er der ingen linje, og serveren spørges ikke", async ({ page }) => {
-  const { calls } = await open(page, "/dashboard", { on: false, answer: { visible: false } });
+  const { calls } = await open(page, "/dashboard", { on: false, answer: null });
   await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
   await expect(line(page)).toHaveCount(0);
   expect(calls).toEqual({ status: 0, page: 0 });
@@ -87,7 +87,7 @@ test("uden den nye sæsons kalender er der ingen gæt på løb", async ({ page }
 });
 
 test("fejler opslaget, er forsiden uden linje, og siden kan prøves igen", async ({ page }) => {
-  const { answerWith } = await open(page, "/dashboard", { answer: { status: 500 } });
+  const { answerWith } = await open(page, "/dashboard", { answer: 500 });
   await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
   await expect(line(page)).toHaveCount(0);
   await page.goto(PATH);
@@ -114,7 +114,7 @@ test("kl. 17 forsvinder fristerne af sig selv", async ({ page }) => {
 for (const lang of ["en", "da", "fr", "es", "nl"]) {
   test(`siden passer på en smal telefon på ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
-    await open(page, "/dashboard", { answer: { ...PAGE_TODAY, todo: [...PAGE_TODAY.todo, ...PAGE_TRAIN_ONLY.todo.slice(1)] } });
+    await open(page, "/dashboard", { answer: { ...PAGE_TODAY, todo: [...PAGE_TODAY.todo!, ...PAGE_TRAIN_ONLY.todo!.slice(1)] } });
     await page.evaluate((value) => window.sessionStorage.setItem("e2e_lang", value), lang);
     for (const path of ["/dashboard", PATH]) {
       await page.goto(path);
