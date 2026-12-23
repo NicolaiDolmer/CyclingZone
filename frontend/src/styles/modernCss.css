@@ -18,9 +18,10 @@
 }
 
 /* 2. Rul over et vindue fortsætter ikke ned i siden bagved. Laget skal være en rullecontainer
-   (`overflow: hidden`) for at kunne holde på rullet. */
+   (`overflow: hidden`) for at kunne holde på rullet.
+   Undtaget: små opslag, der skal lukke, når siden ruller (`data-closes-on-scroll`). */
 @supports (overscroll-behavior: contain) {
-  [role="dialog"][aria-modal="true"],
+  [role="dialog"][aria-modal="true"]:not([data-closes-on-scroll]),
   .fixed.inset-0:has(> [aria-modal="true"]) {
     overscroll-behavior: contain;
   }
