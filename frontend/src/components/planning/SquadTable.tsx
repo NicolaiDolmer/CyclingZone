@@ -468,7 +468,7 @@ export default function SquadTable({
                     readOnly ? (
                       <span className="text-[13px] text-cz-2">{t(`role.${roleOf(selection, row.id)}`)}</span>
                     ) : (
-                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} terrain={terrain} className={`h-[26px] py-0! ${compact ? "min-w-[6.25rem] pe-7!" : "min-w-[8rem]"}`} />
+                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} terrain={terrain} className={`h-[26px] py-0! ${compact ? "min-w-[8.25rem] pe-7!" : "min-w-[8rem]"}`} />
                     )
                   ) : (
                     <span className="text-cz-3">-</span>

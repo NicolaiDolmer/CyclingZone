@@ -159,6 +159,13 @@ test("delt kaptajn og luksushjælper forklares også", async ({ page, isMobile }
     if (isMobile) await row.getByTestId("planning-role-help").click();
     else { await page.mouse.move(2, 2); await row.getByRole("combobox", { name: /^Rolle for/ }).hover(); }
     await expect(page.getByRole("tooltip")).toHaveText(text);
+    // Rollens navn skal kunne ses helt i vælgeren.
+    expect(await role.evaluate((el: HTMLSelectElement) => {
+      const css = getComputedStyle(el);
+      const pen = document.createElement("canvas").getContext("2d")!;
+      pen.font = css.font;
+      return el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - pen.measureText(el.selectedOptions[0].text).width;
+    })).toBeGreaterThanOrEqual(0);
     await shot(page, `rolle-${value}`);
     if (isMobile) await page.keyboard.press("Escape");
   }
