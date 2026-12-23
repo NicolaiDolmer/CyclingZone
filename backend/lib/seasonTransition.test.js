@@ -2016,6 +2016,7 @@ async function runCutoverUntilPayroll9258(deps) {
     deps: {
       evaluateSeasonObjectives: async () => ({ evaluated: 0, paid: 0 }),
       expireAndRenewContracts: async () => {},
+      readSeasonSquadPromotions: async () => [],
       renewExpiringAiContracts: async () => ({ failed: 0 }),
       releaseExpiredContractRiders: async () => { calls.push("release"); return { released: 0, failed: 0 }; },
       processSeasonStart: async () => { calls.push("payroll"); throw new Error("payroll reached"); },
@@ -2032,6 +2033,22 @@ test("#9258 · en fejlet frigivelse stopper skiftet FØR lønnen trækkes, og ge
   const thrown = await runCutoverUntilPayroll9258({ releaseExpiredContractRiders: async () => { throw new Error("timeout"); } });
   assert.deepEqual(thrown, ["Season cutover phase failed: contract_expiry_release: timeout"]);
   assert.deepEqual(await runCutoverUntilPayroll9258({}), ["release", "payroll", "payroll reached"]);
+});
+
+test("#9302 · er de unge allerede rykket op, gøres kontrakterne ikke op igen, når skiftet genoptages", async () => {
+  // De oprykkede står nu som seniorer med udløbet kontrakt. Fornyelsen ville give dem en ny.
+  const contracts = [];
+  const deps = {
+    renewExpiringAiContracts: async () => { contracts.push("renew"); return { failed: 0 }; },
+    releaseExpiredContractRiders: async () => { contracts.push("release"); return { released: 0, failed: 0 }; },
+  };
+  const resumed = await runCutoverUntilPayroll9258({ ...deps,
+    readSeasonSquadPromotions: async (_client, seasonId) => (seasonId === computeSeasonUuid(7) ? [{ rider_id: "r1" }] : []),
+  });
+  assert.deepEqual(resumed, ["payroll", "payroll reached"]);
+  assert.deepEqual(contracts, []);
+  await runCutoverUntilPayroll9258(deps);
+  assert.deepEqual(contracts, ["renew", "release"], "et skifte, der ikke er nået til oprykningen, gør kontrakterne op");
 });
 
 test("#8531 · fejler aldringen, stopper skiftet dér, og genkørslen fortsætter", async () => {

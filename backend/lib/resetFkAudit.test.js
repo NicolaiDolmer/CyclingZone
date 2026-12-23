@@ -112,13 +112,14 @@ test("BLOCKING_FK_BASELINE indeholder alle fire 18/6-FK'er", () => {
   }
 });
 
-test("BLOCKING_FK_BASELINE indeholder sæsonskiftets fire FK-nøgler (#9407)", () => {
+test("BLOCKING_FK_BASELINE indeholder de lukkede tabellers fem FK-nøgler (#9407, #8931)", () => {
   const keys = new Set(BLOCKING_FK_BASELINE.map((e) => fkKey(e.child, e.column, e.parent)));
   for (const k of [
     "global_rank_rollover_claims.completed_season_id -> seasons",
     "season_cutover_board_replay.season_id -> seasons",
     "season_cutover_readiness.from_season_id -> seasons",
     "season_cutover_readiness.to_season_id -> seasons",
+    "youth_season_runs.season_id -> seasons",
   ]) {
     assert.ok(keys.has(k), `mangler FK i baseline: ${k}`);
   }

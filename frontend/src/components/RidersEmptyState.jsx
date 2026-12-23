@@ -10,11 +10,39 @@
 // stedet for et "•"-tegn foran hver linje (TASTE P7: tekst-glyffer er ikke UI).
 import { Trans, useTranslation } from "react-i18next";
 import { formatNumber } from "../lib/intl";
-import { BikeIcon, Button, Section } from "./ui";
+import { BikeIcon, Button, EmptyState, Section } from "./ui";
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
 
 export default function RidersEmptyState({ balance, onFilterByBudget, onStartTour }) {
   const { t } = useTranslation("riders");
   const balanceLabel = formatNumber(balance ?? 0);
+  const emptyStates = useEmptyStatesEnabled();
+
+  if (emptyStates === null) return null;
+  // #9447 (ejer 22/12): tabellen under er det rigtige indhold, så her står kun
+  // én rolig linje. Saldoen står allerede i menuen.
+  if (emptyStates) {
+    return (
+      <EmptyState
+        variant="line"
+        className="mb-4"
+        title={t("emptyState.title")}
+        description={t("emptyState.intro")}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={onFilterByBudget}>
+              {t("emptyState.ctaFindFirst", { balance: balanceLabel })}
+            </Button>
+            {onStartTour && (
+              <Button variant="ghost" size="sm" onClick={onStartTour}>
+                {t("emptyState.ctaTour")}
+              </Button>
+            )}
+          </div>
+        }
+      />
+    );
+  }
 
   return (
     <Section className="mb-4">

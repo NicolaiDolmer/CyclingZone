@@ -170,6 +170,10 @@ export const STAGE_FLAGS = Object.freeze([
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
   { key: "keyboard_shortcuts_6915", area: "squad", label: "Design: tastaturgenveje (? oversigt, / søgning, G + bogstav)" },
+  // #9447: sidetitler som menuen og tal i faner kun for det, der venter. Kun visning, seedet off.
+  { key: "titles_tabcounts_9447", area: "squad", label: "Design: sidetitler som menuen og tal i faner kun for det, der venter" },
+  // #9447: tomme sider med rigtigt indhold, ellers én rolig linje. Kun visning, seedet off.
+  { key: "empty_states_9447", area: "squad", label: "Design: tomme sider med rigtigt indhold (Ønskeliste, Transfers, rytterdatabasen)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.
@@ -465,6 +469,10 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   ...TABLE_FLAG_KEYS,
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).
   "keyboard_shortcuts_6915",
+  // #9447: PageHeader og fanerækkerne vælger titel og fanetal på dette flag (kun visning; beta = beta-testerne).
+  "titles_tabcounts_9447",
+  // #9447: de tomme sider vælger den nye udgave på dette flag (kun visning; beta = beta-testerne).
+  "empty_states_9447",
   // #3854: patch-noten 7.597 laeser spejderkapacitetens kontakt herfra (binaert som motoren: "beta" = slukket).
   "scout_per_staff_3854",
   // #9357: Hjaelp skifter forklaringen af holdklassementet paa denne kontakt (binaert som motoren: "beta" = slukket).

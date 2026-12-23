@@ -131,7 +131,8 @@ before(async () => {
     await execute(sql);
     await execute(sql);
     const overflow = await readFile(new URL("../../database/2026-12-08-9307-smart-signup-z-overflow.sql", import.meta.url), "utf8")
-      + await readFile(new URL("../../database/2026-12-22-9700-extra-pool-race-day-axis.sql", import.meta.url), "utf8");
+      + await readFile(new URL("../../database/2026-12-22-9700-extra-pool-race-day-axis.sql", import.meta.url), "utf8")
+      + await readFile(new URL("../../database/2026-12-23-9302-ai-retirement-entry-lookup.sql", import.meta.url), "utf8");
     await execute(overflow);
     await execute(overflow);
   }

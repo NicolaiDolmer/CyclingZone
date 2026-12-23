@@ -66,6 +66,8 @@ await run(async () => {
   if (argument('calendar') === 'none') await db.query(`DELETE FROM races WHERE season_id = '${S7}'`);
   await db.query('BEGIN');
   await db.query('SET LOCAL session_replication_role = replica');
+  // The auctions that were open today: G12 opens them again.
+  await db.query(`CREATE TABLE rehearsal.auctions_open AS SELECT * FROM auctions WHERE status IN ('active', 'extended')`);
   await db.query(SETTLE);
   const lastDay = apart ? '2026-12-25' : '2026-12-26';
   await db.query(TRAINING, [lastDay]);

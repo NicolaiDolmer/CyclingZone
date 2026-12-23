@@ -6,6 +6,9 @@ import { useAuctionData, useAuctionEvents } from "../data/auctionData.ts";
 import { Link, NavLink, useSearchParams } from "react-router";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { useClientRiderFilters } from "../lib/useRiderFilters";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { stripTabCount } from "../lib/titlesTabCounts.ts";
+import { TabCount } from "../components/ui/Tabs.jsx";
 import { ABILITY_STATS } from "../lib/abilities";
 import { ConfettiModal } from "../components/ConfettiModal";
 import { RacePriceModal } from "../components/RacePriceModal";
@@ -780,6 +783,7 @@ export default function AuctionsPage() {
   // dækker alle kolonner. Valget gemmes på kontoen; det gamle valg på enheden
   // (kun evnerne) er startpunktet, så ingen mister det.
   const tableEngine = auctionTableEngine(useTableEngine("auctions"), isMobile);
+  const titlesTabCounts = useTitlesTabCounts();
   const { visibleStats, toggleStat, showAll, hideAll } = deviceStats;
   const { t: tCommon } = useTranslation("common");
   const { t: tRider } = useTranslation("rider");
@@ -1227,7 +1231,7 @@ export default function AuctionsPage() {
   });
 
   const FILTER_TABS = [
-    { key: "my-situation", label: t("auctions:filter.mySituation", { count: mySituationCount }) },
+    { key: "my-situation", label: t("auctions:filter.mySituation", { count: mySituationCount }), waiting: mySituationCount },
     { key: "all",          label: t("auctions:filter.all", { count: auctions.length }) },
     { key: "other",        label: t("auctions:filter.otherManagers", { count: otherManagerCount }) },
   ];
@@ -1378,7 +1382,9 @@ export default function AuctionsPage() {
         <Tabs value={displayFilter} onChange={pickFilter} className="mb-3">
           <TabList label={t("auctions:page.title")}>
             {FILTER_TABS.map(tab => (
-              <Tab key={tab.key} value={tab.key} className="tabular-nums">{tab.label}</Tab>
+              <Tab key={tab.key} value={tab.key} className="tabular-nums">
+                {titlesTabCounts ? <>{stripTabCount(tab.label)}{tab.waiting ? <TabCount value={tab.waiting} /> : null}</> : tab.label}
+              </Tab>
             ))}
           </TabList>
         </Tabs>
