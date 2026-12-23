@@ -130,6 +130,8 @@ export type GiftRun = {
   seed: number;
   topTalentMin: number;
   nationProfileMode: NationProfileMode;
+  /** #8521: hvilken fordeling af potentiale kuldene er trukket med. */
+  distribution: "agreed" | "old";
   seasonNumber: number;
   referenceYear: number;
   recipients: number;
@@ -355,10 +357,13 @@ function newTeamEntry(team: TeamRow, profile: TeamProfile, claimed: Set<string>,
   };
 }
 
+const distributionOf = (potentialP: PotentialPParams | null | undefined): GiftRun["distribution"] => (potentialP ? "agreed" : "old");
+
 /**
  * REN dry-run-kerne (ingen I/O): generér hvert holds kuld i hukommelsen med
  * præcis samme seed/plan som apply-stien. Bruges af runBoardThankYouGift og af
- * scriptets --snapshot-tilstand (read-only prod-udtræk).
+ * scriptets --snapshot-tilstand (read-only prod-udtræk). Udtrækket har ikke de private
+ * tal, så det viser altid den gamle fordeling, og resultatet siger det (`distribution`).
  *
  * @param {object} data
  * @param {{number:number}} data.season
@@ -414,6 +419,7 @@ export function planBoardGift(data: {
     seed,
     topTalentMin,
     nationProfileMode,
+    distribution: distributionOf(data.potentialP),
     seasonNumber: data.season.number,
     referenceYear: data.referenceYear,
     recipients: data.recipients.length,
@@ -472,11 +478,14 @@ export async function runBoardThankYouGift(supabase: Db, {
 
   const profiles = await fetchTeamRiderProfiles(supabase, recipients.map((t) => t.id), { referenceYear });
   const existingNames = await fetchExistingFoldedRiderNames(supabase);
+  // #8521: læses én gang og før det første claim, så alle hold får samme fordeling, og en
+  // læsefejl stopper hele kørslen, før noget hold har fået et halvt kuld.
+  const potentialP = await loadPotentialP({ supabase });
 
   if (dryRun) {
     return {
       ...planBoardGift(
-        { season, referenceYear, recipients, profiles, claimed, existingNames, potentialP: await loadPotentialP({ supabase }) },
+        { season, referenceYear, recipients, profiles, claimed, existingNames, potentialP },
         { batch, seed, topTalentMin, nationProfileMode },
       ),
       schemaMissing,
@@ -513,6 +522,7 @@ export async function runBoardThankYouGift(supabase: Db, {
           countOverride: part.countOverride,
           generatorOptions: part.generatorOptions,
           source: BOARD_GIFT_SOURCE,
+          loadPotentialP: async () => potentialP,
         });
         for (const id of ids) newIds.push(id);
       }
@@ -555,6 +565,7 @@ export async function runBoardThankYouGift(supabase: Db, {
     seed,
     topTalentMin,
     nationProfileMode,
+    distribution: distributionOf(potentialP),
     seasonNumber: season.number,
     referenceYear,
     schemaMissing,

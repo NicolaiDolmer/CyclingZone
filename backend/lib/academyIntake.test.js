@@ -62,12 +62,13 @@ function makeIntakeSupabase({
         return api;
       }
 
-      if (table === "seasons") {
+      // app_config: ingen række, så kontakten for den aftalte fordeling (#8521) er slukket her.
+      if (table === "seasons" || table === "app_config") {
         const api = {
           select() { return api; },
           eq() { return api; },
           maybeSingle() {
-            return Promise.resolve({ data: activeSeason, error: null });
+            return Promise.resolve({ data: table === "seasons" ? activeSeason : null, error: null });
           },
         };
         return api;
@@ -1188,11 +1189,11 @@ test("seedAcademyCohortForTeam (#5844): source sendes kun når den er sat", asyn
     },
   });
   const season = { id: "s4", number: 4 };
-  await seedAcademyCohortForTeam(mk(), { teamId: "t", season, referenceYear: 2029, existingNames: new Set(), rng: makeRng(1), countOverride: 2 });
+  await seedAcademyCohortForTeam(mk(), { loadPotentialP: async () => null, teamId: "t", season, referenceYear: 2029, existingNames: new Set(), rng: makeRng(1), countOverride: 2 });
   const plain = inserts.find((x) => x.table === "academy_intake").rows;
   assert.ok(plain.every((r) => !("source" in r)), "eksisterende stier skriver præcis samme payload som før");
   inserts.length = 0;
-  await seedAcademyCohortForTeam(mk(), { teamId: "t", season, referenceYear: 2029, existingNames: new Set(), rng: makeRng(1), countOverride: 2, source: "board_gift", generatorOptions: { ageBand: { min: 19, max: 21 } } });
+  await seedAcademyCohortForTeam(mk(), { loadPotentialP: async () => null, teamId: "t", season, referenceYear: 2029, existingNames: new Set(), rng: makeRng(1), countOverride: 2, source: "board_gift", generatorOptions: { ageBand: { min: 19, max: 21 } } });
   const gift = inserts.find((x) => x.table === "academy_intake").rows;
   assert.ok(gift.every((r) => r.source === "board_gift" && r.status === "offered"));
   const riders = inserts.find((x) => x.table === "riders").rows;

@@ -28,6 +28,7 @@ import {
 import { makeRng } from "./fictionalRiderGenerator.js";
 import { deriveForRiderIds } from "./backfillCores.js";
 import { notifyTeamOwner } from "./notificationService.js";
+import { loadAcademyPotentialP } from "./potentialP6110Load.js";
 import { fetchAllPaged } from "./dbChunk.js";
 import { captureException } from "./sentry.js";
 import { LAUNCH_REFERENCE_YEAR, seasonReferenceYear } from "./riderSeasonAge.js";
@@ -127,6 +128,7 @@ export async function runSeasonAcademyIntake({
   seedCohortFn = seedAcademyCohortForTeam,
   deriveRiders = deriveForRiderIds,
   notify = notifyTeamOwner,
+  loadPotentialP = loadAcademyPotentialP,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   // EGET flag først: er mekanikken slukket, må vi hverken læse videre eller lægge
@@ -196,6 +198,8 @@ export async function runSeasonAcademyIntake({
 
   const identityByTeam = new Map(teams.map((t) => [t.id, t.season_1_identity_basis || null]));
   const existingNames = await fetchExistingFoldedRiderNames(supabase);
+  // #8521: læses én gang og før det første claim, så en læsefejl ikke koster holdene sæsonens kuld.
+  const potentialP = await loadPotentialP({ supabase });
   const allNewIds = [];
   const errors = [];
   let teamsSeeded = 0;
@@ -229,6 +233,7 @@ export async function runSeasonAcademyIntake({
         rng,
         identityBasis: identityByTeam.get(entry.teamId),
         countOverride: entry.count,
+        loadPotentialP: async () => potentialP,
         ...(atomicSeasonIntake ? { atomicSeasonIntake: true } : {}),
       });
       if (atomicSeasonIntake && newIds.length === 0) continue;

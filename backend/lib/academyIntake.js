@@ -302,8 +302,9 @@ export async function runAcademyIntake(supabase, {
   let totalTeams = 0;
   let totalCandidates = 0;
   const insertedRiderIds = []; // alle nyindsatte akademi-ryttere (til afled-pipeline)
-  // #8521: prøvekørslen trækker med samme fordeling som den rigtige kørsel, ellers tæller de forskelligt.
-  const previewPotentialP = dryRun ? await loadPotentialP({ supabase }) : null;
+  // #8521: fordelingen læses én gang pr. kørsel, så alle hold får den samme, og prøvekørslen
+  // trækker med samme fordeling som den rigtige kørsel.
+  const potentialP = await loadPotentialP({ supabase });
 
   for (const team of teams) {
     if (seededTeamIds.has(team.id)) continue; // allerede behandlet
@@ -317,7 +318,7 @@ export async function runAcademyIntake(supabase, {
         referenceYear,
         existingNames,
         identityBasis: team.season_1_identity_basis || null,
-        potentialP: previewPotentialP,
+        potentialP,
       });
       totalTeams++;
       totalCandidates += candidates.length;
@@ -331,7 +332,7 @@ export async function runAcademyIntake(supabase, {
       existingNames,
       rng,
       identityBasis: team.season_1_identity_basis || null,
-      loadPotentialP,
+      loadPotentialP: async () => potentialP,
     });
     totalTeams++;
     totalCandidates += newIds.length;

@@ -11,8 +11,10 @@ Skriveprogrammet `setPrivateConfig.mjs` ville også have afvist tallene, fordi n
 ## Fix
 Kernen for alle nye kuld til managerhold, `seedAcademyCohortForTeam`, henter nu selv fordelingen. Ingen af vejene (ugens hold, nye hold, sæsonskiftet, bestyrelsens gave) kan derfor glemme den. Nøglen står i registret og bliver afvist, hvis akademiets faktor mangler.
 
+Den uafhængige kontrol fandt en fejl i første udgave: ved en læsefejl fik holdet stille den gamle fordeling, og et kuld er blivende. Nu stopper hentningen, før noget er skrevet, og den kan prøves igen. Kørsler for mange hold læser fordelingen, før det første hold reserveres.
+
 ## Forhindret-fremover
-`backend/lib/academyAgreedDistribution8521.test.ts` går gennem spillets kode og fejler, hvis et sted trækker et ungdomskuld uden at sende fordelingen med. Den prøver også hele vejen fra indstillingen til den gemte rytter.
+`backend/lib/academyAgreedDistribution8521.test.ts` går gennem al kode på serveren og fejler, hvis et sted trækker et ungdomskuld uden at sende fordelingen med eller stå på listen over undtagelser med en grund. Den prøver også hele vejen fra indstillingen til den gemte rytter.
 
 ## Læring
-En læser uden kalder er ikke en færdig funktion. Prøv vejen fra indstilling til gemt række, og luk først sagen, når virkningen er set i driften.
+En læser uden kalder er ikke en færdig funktion. Prøv vejen fra indstilling til gemt række, og luk først sagen, når virkningen er set i driften. En reserve ved læsefejl må ikke bruges til noget, der ikke kan laves om.

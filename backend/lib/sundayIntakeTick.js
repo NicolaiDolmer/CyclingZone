@@ -22,6 +22,7 @@ import {
 import { makeRng } from "./fictionalRiderGenerator.js";
 import { deriveForRiderIds } from "./backfillCores.js";
 import { notifyTeamOwner } from "./notificationService.js";
+import { loadAcademyPotentialP } from "./potentialP6110Load.js";
 
 export const SUNDAY_DRIP_COUNT = 2;
 const DRIP_SEED_BASE = 2064;
@@ -45,6 +46,7 @@ export async function runSundayIntakeTick({
   seedCohortFn = seedAcademyCohortForTeam,
   deriveRiders = deriveForRiderIds,
   notify = notifyTeamOwner,
+  loadPotentialP = loadAcademyPotentialP,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!isCopenhagenSunday(now)) return { ran: false, reason: "not_sunday" };
@@ -69,6 +71,9 @@ export async function runSundayIntakeTick({
   if (!teams?.length) return { ran: true, tickDate, teams: 0, candidates: 0 };
 
   const existingNames = await fetchExistingFoldedRiderNames(supabase);
+  // #8521: læses én gang og før det første claim. En læsefejl kaster, mens intet hold er claimet,
+  // så næste tick kan prøve igen.
+  const potentialP = await loadPotentialP({ supabase });
 
   let teamsSeeded = 0;
   const allNewIds = [];
@@ -100,6 +105,7 @@ export async function runSundayIntakeTick({
         rng,
         identityBasis: team.season_1_identity_basis || null,
         countOverride: SUNDAY_DRIP_COUNT,
+        loadPotentialP: async () => potentialP,
       });
       teamsSeeded += 1;
       for (const id of newIds) allNewIds.push(id);

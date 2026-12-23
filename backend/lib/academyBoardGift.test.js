@@ -344,6 +344,42 @@ test("dry-run bruger den aftalte fordeling af potentiale", async () => {
   assert.ok(await average(agreed) > await average(null) + 0.8);
 });
 
+test("den rigtige kørsel giver de samme ryttere som prøvekørslen, og begge siger hvilken fordeling", async () => {
+  const agreed = {
+    anchors: { 1: [5, 14], 1.5: [15, 22], 2: [23, 30], 2.5: [31, 38], 3: [39, 46], 3.5: [47, 54], 4: [55, 62], 4.5: [63, 69], 5: [70, 75], 5.5: [76, 80], 6: [81, 84] },
+    academyDecay: 1,
+  };
+  const teams = ["t1", "t2", "t3"].map((id) => ({ id, ...HUMAN }));
+  for (const [potentialP, distribution] of [[agreed, "agreed"], [null, "old"]]) {
+    const preview = await runBoardThankYouGift(makeApplyDb({ teams }).supabase, { dryRun: true, loadPotentialP: async () => potentialP });
+    const db = makeApplyDb({ teams });
+    const written = [];
+    let reads = 0;
+    const supabase = {
+      from(table) {
+        const api = db.supabase.from(table);
+        api.insert = (rows) => {
+          if (table !== "riders") return Promise.resolve({ error: null });
+          written.push(...rows);
+          return { select: async () => ({ data: rows.map((_, i) => ({ id: `${written.length}-${i}` })), error: null }) };
+        };
+        return api;
+      },
+    };
+    const real = await runBoardThankYouGift(supabase, {
+      dryRun: false, loadPotentialP: async () => { reads++; return potentialP; }, deriveRiders: async () => {}, notify: async () => {},
+    });
+    assert.equal(written.length, 30);
+    assert.deepEqual(
+      written.map((r) => [r.nationality_code, r.potentiale]),
+      preview.teams.flatMap((t) => t.offers.map((o) => [o.nationality, o.potentiale])),
+    );
+    assert.ok(written.every((r) => ("base_talent" in r) === (potentialP !== null)));
+    assert.equal(reads, 1, "fordelingen læses én gang, før det første hold får sit kuld");
+    assert.deepEqual([preview.distribution, real.distribution], [distribution, distribution]);
+  }
+});
+
 // ── Ejer-rettelser 28/9: B-profil + realistisk nationsfordeling ─────────────
 import { REAL_CYCLING_NATION_WEIGHTS } from "./cyclingNationWeights.js";
 import { DEFAULT_NATION_PROFILE_MODE } from "./academyBoardGift.ts";

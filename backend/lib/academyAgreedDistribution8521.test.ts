@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
 interface Seen { riders: Row[]; atomic: Row[] }
 
 /** Database med kontakten og de private tal. `privateValue: null` = tallene er ikke skrevet endnu. */
-function database({ flag = "on", privateValue = AGREED as unknown, readError = null as string | null } = {}) {
+function database({ flag = "on", privateValue = AGREED as unknown, readError = null as string | null, flagError = null as string | null } = {}) {
   const seen: Seen = { riders: [], atomic: [] };
   const client = {
     from(table: string) {
@@ -39,6 +39,7 @@ function database({ flag = "on", privateValue = AGREED as unknown, readError = n
         select: () => chain,
         eq: (_column: string, value: unknown) => { key = value; return chain; },
         maybeSingle: async () => {
+          if (table === "app_config" && flagError) return { data: null, error: { message: flagError } };
           if (table === "app_config") return { data: key === "development_xp_model" ? { value: flag } : null, error: null };
           if (table === "private_config") {
             if (readError) return { data: null, error: { message: readError } };
@@ -101,13 +102,11 @@ test("#8521: kuldet ved et sæsonskifte bruger samme fordeling", async () => {
   assert.deepEqual(talent(db.seen.atomic), talent(drawn(AGREED).map((c) => c.rider)));
 });
 
-test("#8521: uden de private tal, med slukket kontakt eller ved læsefejl er kuldet præcis som før", async () => {
+test("#8521: uden de private tal eller med slukket kontakt er kuldet præcis som før", async () => {
   const before = drawn(null).map((c) => c.rider);
   for (const [why, db] of [
     ["tallene mangler", database({ privateValue: null })],
     ["kontakten er slukket", database({ flag: "off" })],
-    ["tallene er ugyldige", database({ privateValue: { anchors: AGREED.anchors } })],
-    ["læsefejl", database({ readError: "timeout" })],
   ] as const) {
     await seedCohort(db);
     assert.equal(db.seen.riders.length, before.length, why);
@@ -115,6 +114,19 @@ test("#8521: uden de private tal, med slukket kontakt eller ved læsefejl er kul
       assert.ok(!("base_talent" in rider) && !("talent_ceiling" in rider), `${why}: P må ikke skrives`);
       for (const [column, value] of Object.entries(before[i])) assert.deepEqual(rider[column], value, `${why}: ${column}`);
     });
+  }
+});
+
+// Et kuld er blivende, og ugens hentning kan kun bruges én gang. En læsefejl må derfor ikke stille
+// give holdet den gamle fordeling: hentningen stopper, før noget er skrevet, og kan prøves igen.
+test("#8521: ved en læsefejl eller ugyldige tal stopper kuldet, før noget er skrevet", async () => {
+  for (const [why, db] of [
+    ["tallene kan ikke læses", database({ readError: "timeout" })],
+    ["kontakten kan ikke læses", database({ flagError: "timeout" })],
+    ["tallene er ugyldige", database({ privateValue: { anchors: AGREED.anchors } })],
+  ] as const) {
+    await assert.rejects(seedCohort(db), why);
+    assert.equal(db.seen.riders.length, 0, why);
   }
 });
 
@@ -126,6 +138,14 @@ test("#8521: tallene hentes én gang pr. kuld og aldrig pr. rytter", async () =>
 });
 
 test("#8521: prøvekørslen af alle hold tæller kandidater med samme træk som den rigtige kørsel", async () => {
+  // Seedet er valgt, så de to fordelinger giver hvert sit antal; ellers ville prøven bestå uden koblingen.
+  const seed = 11;
+  const count = (potentialP: unknown) => {
+    const rng = makeRng(seed);
+    const names = new Set<string>();
+    return [0, 1, 2].reduce((sum) => sum + (generateAcademyCandidates({ rng, referenceYear: REFERENCE_YEAR, existingNames: names, potentialP } as never) as unknown[]).length, 0);
+  };
+  assert.notEqual(count(AGREED), count(null));
   const calls: unknown[] = [];
   const db = database();
   const from = db.client.from;
@@ -135,15 +155,13 @@ test("#8521: prøvekørslen af alle hold tæller kandidater med samme træk som 
       limit: async () => ({ data: [], error: null }), range: async () => ({ data: [], error: null }) };
     return empty;
   }) as never;
-  const result = await runAcademyIntake(db.client as never, {
-    dryRun: true, seed: 5, getManagerTeams: async () => [{ id: "a", season_1_identity_basis: null }, { id: "b", season_1_identity_basis: null }],
+  const teams = ["a", "b", "c"].map((id) => ({ id, season_1_identity_basis: null }));
+  const run = (dryRun: boolean) => runAcademyIntake(db.client as never, {
+    dryRun, seed, getManagerTeams: async () => teams, deriveRiders: async () => {},
     loadPotentialP: async (args: unknown) => { calls.push(args); return AGREED; },
   } as never);
-  const rng = makeRng(5);
-  const names = new Set<string>();
-  const expected = [0, 1].reduce((sum) => sum + (generateAcademyCandidates({ rng, referenceYear: REFERENCE_YEAR, existingNames: names, potentialP: AGREED } as never) as unknown[]).length, 0);
-  assert.equal(calls.length, 1);
-  assert.equal(result.candidates, expected);
+  assert.equal((await run(true)).candidates, count(AGREED));
+  assert.equal(calls.length, 1, "én læsning pr. kørsel, så alle hold får samme fordeling");
 });
 
 test("#8521: typer, lande og alder er uændrede, og startevnerne er ens ved samme stjerner", () => {
@@ -185,30 +203,57 @@ test("#8521: indstillingen kan skrives med husets eget program: kendt, privat og
   assert.ok(validatePotentialPParams(AGREED));
 });
 
-// Fejlen var, at koden fandtes uden en kalder. Derfor skal hvert sted, der trækker et kuld i spillet,
-// nævne fordelingen. Computerholdenes ungdom er en egen beslutning og står som undtagelse.
+// Fejlen var, at koden fandtes uden en kalder. Derfor skal hvert sted, der trækker et kuld, sende
+// fordelingen med eller stå her med en grund. Et nyt sted fejler, til der er taget stilling.
 const WITHOUT_AGREED_DISTRIBUTION: Record<string, string> = {
-  "scripts/generateYouthSquadsS4.js": "computerholdenes ungdomstrupper",
-  "scripts/youthSeasonRiders8931.ts": "computerholdenes ungdomstrupper",
+  "scripts/generateYouthSquadsS4.js": "computerholdenes ungdomstrupper er en egen beslutning",
+  "scripts/youthSeasonRiders8931.ts": "computerholdenes ungdomstrupper er en egen beslutning",
+  "scripts/byggRacePopulationer3709.mjs": "måling: opretter ingen ryttere",
+  "scripts/diagArchetypeBootstrap3458.js": "måling: opretter ingen ryttere",
+  "scripts/diagCapsClassification3458.js": "måling: opretter ingen ryttere",
+  "scripts/fitRiderTypesBaselineYouth.js": "måling: opretter ingen ryttere",
+  "scripts/generatorVisibleTest5283.js": "måling: opretter ingen ryttere",
+  "scripts/rytterudviklingScorecard.js": "måling: opretter ingen ryttere",
+  "scripts/simArchetypeCalibration3458.js": "måling: opretter ingen ryttere",
+  "scripts/simArchetypeGeneration3458.js": "måling: opretter ingen ryttere",
+  "scripts/simSecondaryArchetype3632.js": "måling: opretter ingen ryttere",
+  "scripts/simYouthClassificationFix3458.js": "måling: opretter ingen ryttere",
 };
 
-test("#8521: intet sted i spillet trækker et ungdomskuld uden den aftalte fordeling", () => {
-  const backend = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const files = ["lib", "routes", "cron", "scripts"].flatMap((dir) => {
-    try {
-      return readdirSync(join(backend, dir), { recursive: true, encoding: "utf8" })
-        .filter((f) => /\.(js|mjs|ts)$/.test(f) && !/\.test\./.test(f) && !/(^|[\\/])dev[\\/]/.test(f)).map((f) => join(backend, dir, f));
-    } catch { return []; }
+/** Kaldene til generatoren i en fil, med deres argumenter. Selve funktionen og kommentarer tæller ikke. */
+function cohortCalls(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/export function generateAcademyCandidates\s*\(/, "");
+  return [...code.matchAll(/\bgenerateAcademyCandidates\s*\(/g)].map((m) => {
+    let depth = 0;
+    const start = m.index + m[0].length - 1;
+    for (let i = start; i < code.length; i++) {
+      if (code[i] === "(") depth++;
+      else if (code[i] === ")" && --depth === 0) return code.slice(start, i + 1);
+    }
+    return code.slice(start);
   });
-  const callers = files.filter((f) => /\bgenerateAcademyCandidates\s*\(\{/.test(readFileSync(f, "utf8").replace(/export function generateAcademyCandidates\s*\(\{/, "")));
-  const rel = (f: string) => relative(backend, f).replaceAll("\\", "/");
-  const game = callers.filter((f) => rel(f).startsWith("lib/") || rel(f) in WITHOUT_AGREED_DISTRIBUTION);
-  assert.ok(game.some((f) => rel(f) === "lib/academyIntake.js"), "scanneren skal finde de kendte kaldere");
-  for (const file of game) {
-    if (rel(file) in WITHOUT_AGREED_DISTRIBUTION) continue;
-    const source = readFileSync(file, "utf8");
-    const calls = source.match(/\bgenerateAcademyCandidates\s*\(\{[\s\S]*?\n\s*\}\)/g) ?? [];
-    assert.ok(calls.length > 0, rel(file));
-    for (const call of calls) assert.match(call, /potentialP/, `${rel(file)} trækker et kuld uden at sende fordelingen med`);
+}
+
+test("#8521: intet sted på serveren trækker et ungdomskuld uden at tage stilling til fordelingen", () => {
+  const backend = join(dirname(fileURLToPath(import.meta.url)), "..");
+  // scripts/dev er engangsmålinger; det ene, der har skrevet ryttere, er med.
+  const files = [
+    ...readdirSync(backend, { encoding: "utf8" }),
+    ...readdirSync(backend, { encoding: "utf8", withFileTypes: true })
+      .filter((d) => d.isDirectory() && d.name !== "node_modules")
+      .flatMap((d) => readdirSync(join(backend, d.name), { recursive: true, encoding: "utf8" }).map((f) => join(d.name, f))),
+  ].map((f) => f.replaceAll("\\", "/")).filter((f) => /\.(js|mjs|ts)$/.test(f) && !/\.test\.|(^|\/)node_modules\//.test(f)
+    && (!f.startsWith("scripts/dev/") || f === "scripts/dev/compensationIntake3576.mjs"));
+  const found = new Set<string>();
+  const silent: string[] = [];
+  for (const file of files) {
+    const source = readFileSync(join(backend, file), "utf8");
+    if (!source.includes("generateAcademyCandidates")) continue;
+    const calls = cohortCalls(source);
+    if (calls.length > 0) found.add(file);
+    if (!(file in WITHOUT_AGREED_DISTRIBUTION) && calls.some((call) => !/\bpotentialP\b/.test(call))) silent.push(file);
   }
+  for (const known of ["lib/academyIntake.js", "lib/academyBoardGift.ts", "scripts/dev/compensationIntake3576.mjs"]) assert.ok(found.has(known), `scanneren skal finde ${known}`);
+  assert.deepEqual(silent, []);
+  assert.deepEqual(Object.keys(WITHOUT_AGREED_DISTRIBUTION).filter((f) => !found.has(f)), [], "undtagelsen findes ikke længere og skal fjernes");
 });

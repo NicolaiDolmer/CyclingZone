@@ -28,6 +28,7 @@ import { generateAcademyCandidates } from "../../lib/academyGenerator.js";
 import { fetchAllRows } from "../../lib/supabasePagination.js";
 import { seedAcademyCohortForTeam, fetchActiveSeason, fetchExistingFoldedRiderNames, hashStringToSeed, referenceYearForSeason } from "../../lib/academyIntake.js";
 import { makeRng } from "../../lib/fictionalRiderGenerator.js";
+import { loadAcademyPotentialP } from "../../lib/potentialP6110Load.js";
 import { seedPhysiologyFromLegacy } from "../../lib/physiologySeeding.js";
 import { deriveAbilities, VISIBLE_ABILITIES } from "../../lib/abilityDerivation.js";
 import { buildCapsForRider, buildYouthCaps } from "../../lib/riderProgression.js";
@@ -216,6 +217,7 @@ async function main() {
   if (!APPLY) {
     // ── DRY-RUN: generér + derivér in-memory, byg scorecard ──────────────────
     const rows = [];
+    const potentialP = await loadAcademyPotentialP({ supabase: sb }); // #8521: som den rigtige kørsel
     for (const p of todo) {
       const rng = makeRng(((COMP_SEED_BASE ^ hashStringToSeed(`${p.team.id}:${TICK_DATE}`)) >>> 0));
       const candidates = generateAcademyCandidates({
@@ -224,6 +226,7 @@ async function main() {
         existingNames,
         identityBasis: p.team.season_1_identity_basis || null,
         countOverride: p.count,
+        potentialP,
       });
       for (const c of candidates) rows.push({ teamId: p.team.id, ...deriveCandidateInMemory(c, season.number) });
     }

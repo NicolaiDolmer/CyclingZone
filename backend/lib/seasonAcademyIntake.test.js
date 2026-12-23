@@ -92,6 +92,11 @@ function buildMockSupabase({
         const api = { select: () => api, eq: () => api, maybeSingle: () => Promise.resolve({ data: season, error: null }) };
         return api;
       }
+      // Kontakten for den aftalte fordeling (#8521): ingen række = slukket.
+      if (table === "app_config") {
+        const api = { select: () => api, eq: () => api, maybeSingle: () => Promise.resolve({ data: null, error: null }) };
+        return api;
+      }
       if (table === "teams") {
         const chain = {
           eq() { return chain; },
@@ -235,6 +240,38 @@ test("ét holds fejl isoleres — de andre hold får stadig deres kuld", async (
   assert.equal(res.candidates, 3);
   assert.equal(res.errors.length, 1);
   assert.match(res.errors[0], /^a: insert failed$/);
+});
+
+// Holdet reserveres, før kuldet trækkes, og sæsonens kuld kan kun gives én gang. Fordelingen skal
+// derfor være læst, før det første hold reserveres.
+test("#8521: kan fordelingen ikke læses, reserveres intet hold", async () => {
+  const { supabase, capture } = buildMockSupabase({ teams: [{ id: "a" }, { id: "b" }] });
+  let seedCalls = 0;
+  await assert.rejects(runSeasonAcademyIntake({
+    supabase, isEnabled: ON, academyEnabled: ON,
+    loadPotentialP: async () => { throw new Error("timeout"); },
+    seedCohortFn: async () => { seedCalls++; return []; },
+    deriveRiders: async () => {},
+    notify: async () => {},
+  }), /timeout/);
+  assert.equal(capture.claims.length, 0);
+  assert.equal(seedCalls, 0);
+});
+
+test("#8521: fordelingen læses én gang, og alle hold får den samme", async () => {
+  const { supabase } = buildMockSupabase({ teams: [{ id: "a" }, { id: "b" }] });
+  const agreed = { academyDecay: 1 };
+  let reads = 0;
+  const seen = [];
+  await runSeasonAcademyIntake({
+    supabase, isEnabled: ON, academyEnabled: ON,
+    loadPotentialP: async () => { reads++; return agreed; },
+    seedCohortFn: async (sb, args) => { seen.push(await args.loadPotentialP({ supabase: sb })); return [`${args.teamId}-1`]; },
+    deriveRiders: async () => {},
+    notify: async () => {},
+  });
+  assert.equal(reads, 1);
+  assert.deepEqual(seen, [agreed, agreed]);
 });
 
 test("dryRun returnerer planen uden at claime eller seede", async () => {

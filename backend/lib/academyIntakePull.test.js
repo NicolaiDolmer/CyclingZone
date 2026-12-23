@@ -489,6 +489,7 @@ test("seedAcademyCohortForTeam (#6666): fejler intake-indsættelsen, slettes de 
       existingNames: new Set(),
       rng: () => 0.5,
       countOverride: 2,
+      loadPotentialP: async () => null,
     }),
     /intake boom/,
   );
