@@ -19,6 +19,7 @@ import SeasonTimeline from "./SeasonTimeline.tsx";
 import type { TimelineRace } from "./seasonTimelineModel.ts";
 import SeasonPickerBase, { neighborSeasons as neighborSeasonsBase } from "../racehub/SeasonPicker.jsx";
 import I18nReadyGateBase from "../I18nReadyGate.jsx";
+import { useSeasonOptions } from "../../lib/useSeasonOptions.ts";
 import { usePlanner as usePlannerBase } from "../../lib/usePlanner.js";
 import {
   effectivePlannerFilter as effectivePlannerFilterBase,
@@ -44,7 +45,6 @@ import RiderNameCellBase from "../rider/RiderNameCell.jsx";
 import {
   SEASON_LENSES,
   buildRouteMatchGrid,
-  lensShowsMatrix,
   lensUsesProblemsFilter,
   matrixLensFor,
   pendingSuggestionCount,
@@ -112,6 +112,17 @@ type MatrixSnapshot =
       dayDates: Array<{ gameDay: number; date: string }>;
     };
 
+/** Matrixens celler til et andet gitter: rolle, farver og vinduet, hvor rytteren udtages. */
+interface MatrixCells {
+  roleOf: (raceId: string, riderId: string) => string | null;
+  roleLetter: (role: string) => string;
+  roleLabel: (role: string) => string;
+  roleClass: (role: string) => string;
+  fitClass: (score: number) => string;
+  isDraft: (raceId: string) => boolean;
+  open: (event: unknown, cell: { kind: "empty" | "filled"; raceId: string; riderId: string }) => void;
+}
+
 function safeLocalStorage(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;
@@ -150,8 +161,7 @@ export default function SeasonMatrixView({
   const [snapshot, setSnapshot] = useState<MatrixSnapshot | undefined>(undefined);
   const planner = usePlanner(seasonChoice);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
-  const seasons: SeasonOption[] = planner.availableSeasons || [];
+  const seasons = useSeasonOptions(planner.availableSeasons, planner.loading);
   const activeNumber = activeSeasonNumber(seasons);
   const pickerSeasons = useMemo(() => neighborSeasons(seasons, activeNumber), [seasons, activeNumber]);
   const current = viewedSeason(seasonChoice, seasons);
@@ -202,6 +212,7 @@ export default function SeasonMatrixView({
       <SeasonTimeline snapshot={snapshot} onOpenRace={openRace} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented
+          arrowKeys
           label={t("matrix.lensLabel")}
           value={lens}
           onChange={changeLens}
@@ -262,8 +273,9 @@ export default function SeasonMatrixView({
         </p>
       )}
 
-      {/* Matrixen er altid monteret: kladden overlever et skift til Rutematch eller Form. */}
-      <div hidden={!lensShowsMatrix(lens)} data-testid="season-matrix-entries">
+      {/* Matrixen er altid monteret: kladden overlever et skift til Form. Rutematch er et andet gitter i den samme
+          matrix, saa kladde, "Gem plan", fejl og "Proev igen" er ens. */}
+      <div hidden={lens === "form"} data-testid="season-matrix-entries">
         <SeasonMatrix
           seasonNumber={seasonChoice ?? undefined}
           lens={matrixLensFor(lens)}
@@ -274,10 +286,10 @@ export default function SeasonMatrixView({
           onData={onData}
           needSquadCount={seasonChoice == null ? needSquadCount : undefined}
           injuryNote={injuryNote}
+          renderGrid={lens === "routeMatch" ? (cells: MatrixCells) => <RouteMatchLens snapshot={snapshot} cells={cells} onOpenRace={openRace} /> : undefined}
         />
       </div>
 
-      {lens === "routeMatch" && <RouteMatchLens snapshot={snapshot} onOpenRace={openRace} />}
       {lens === "form" && (
         <I18nReadyGate ns="planner">
           {/* key: et divisionsvalg foelger aldrig med over i en anden saeson (samme regel som Formplan-fanen). */}
@@ -296,7 +308,7 @@ const NAME_COL = 148;
 // staar side om side. Paa en telefon scroller gitteret vandret bag den faste navnekolonne (tidsakse).
 const RACE_COL = 88;
 
-export function RouteMatchLens({ snapshot, onOpenRace }: { snapshot: MatrixSnapshot | undefined; onOpenRace?: (raceId: string) => void }) {
+export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapshot: MatrixSnapshot | undefined; cells: MatrixCells; onOpenRace?: (raceId: string) => void }) {
   const { t, i18n } = useTranslation("races");
   const grid = useMemo(
     () => (snapshot?.state === "ready" ? buildRouteMatchGrid(snapshot.races, snapshot.riders) : null),
@@ -308,9 +320,6 @@ export function RouteMatchLens({ snapshot, onOpenRace }: { snapshot: MatrixSnaps
   );
 
   if (snapshot === undefined) return <div className="flex justify-center py-8"><Spinner size={20} /></div>;
-  if (snapshot.state === "error") {
-    return <ErrorState title={t("matrix.errorTitle")} description={t("seasonView.error")} />;
-  }
   if (!grid || !grid.races.length) {
     return <EmptyState icon={<FlagIcon size={22} />} title={t("matrix.empty")} />;
   }
@@ -364,20 +373,33 @@ export function RouteMatchLens({ snapshot, onOpenRace }: { snapshot: MatrixSnaps
               {cells.map((cell, col) => {
                 const race = grid.races[col];
                 const inactive = race.withdrawn || race.didNotStart;
-                const label = cell.score == null
+                const role = matrix.roleOf(race.id, rider.id);
+                const matchLabel = cell.score == null
                   ? t("matrix.routeGrid.noScore", { rider: rider.name, race: race.name })
                   : t(cell.best ? "matrix.routeGrid.bestAria" : "matrix.routeGrid.cellAria", { rider: rider.name, race: race.name, score: cell.score });
+                const label = role ? `${matchLabel} · ${matrix.roleLabel(role)}` : matchLabel;
                 return (
                   <td
                     key={cell.raceId}
-                    title={label}
-                    aria-label={label}
                     data-best={cell.best ? "true" : undefined}
-                    className={`border-b border-l border-cz-border px-2 py-1.5 text-right font-data text-xs tabular-nums ${
-                      cell.best ? "bg-cz-subtle font-semibold text-cz-1 ring-1 ring-inset ring-cz-border-strong" : "text-cz-2"
-                    } ${inactive ? "opacity-50" : ""}`}
+                    className={`border-b border-l border-cz-border p-0 font-data text-xs tabular-nums ${
+                      cell.best ? "bg-cz-subtle font-semibold text-cz-1 ring-1 ring-inset ring-cz-border-strong" : cell.score != null ? matrix.fitClass(cell.score) : "text-cz-2"
+                    } ${inactive ? "opacity-50" : ""} ${matrix.isDraft(race.id) && role ? "outline-1 -outline-offset-1 outline-dashed outline-cz-accent-t" : ""}`}
                   >
-                    {cell.score ?? ""}
+                    <button
+                      type="button"
+                      title={label}
+                      aria-label={label}
+                      onClick={(e) => matrix.open(e, { kind: role ? "filled" : "empty", raceId: race.id, riderId: rider.id })}
+                      className="flex min-h-11 w-full items-center justify-end gap-1.5 px-2 py-1.5 hover:bg-cz-subtle sm:min-h-8"
+                    >
+                      {role && (
+                        <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-cz px-1 text-3xs font-semibold ${matrix.roleClass(role)}`}>
+                          {matrix.roleLetter(role)}
+                        </span>
+                      )}
+                      <span>{cell.score ?? ""}</span>
+                    </button>
                   </td>
                 );
               })}
@@ -469,11 +491,13 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
     });
   };
 
+  const pendingSeason = season?.number ?? seasonChoice;
   const suggestionCount = pendingSuggestionCount(riders);
   const statusSummary = plannerStatusSummary({ riders, today, leadupDays });
 
   return (
-    <div data-testid="season-form-lens">
+    // Samme bredde som den gamle Formplan (ejerens feedback 25/7): kurven bliver ikke forstoerret paa brede skaerme.
+    <div data-testid="season-form-lens" className="max-w-6xl">
       {(!divisionPending || (viewFilter === "all" && divisionOptions.length > 1)) && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {!divisionPending && (
@@ -509,7 +533,15 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
       {divisionPending && (
         <p className="mb-3 flex items-start gap-1.5 text-[13px] text-cz-2">
           <InfoIcon size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-cz-3" />
-          <span>{t("divisionPending.title", { number: season?.number ?? seasonChoice })}</span>
+          <span>
+            <span className="block font-semibold text-cz-1">{t("divisionPending.title", { number: pendingSeason })}</span>
+            <span className="block">
+              {expectedDivision != null
+                ? t("planner:expectedDivision.plannerBody", { number: pendingSeason, n: expectedDivision })
+                : t("divisionPending.body", { number: pendingSeason })}
+            </span>
+            <span className="block text-xs text-cz-3">{t("divisionPending.hint", { number: pendingSeason })}</span>
+          </span>
         </p>
       )}
 
@@ -566,21 +598,9 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
         />
       </div>
 
-      {/* Maalene: op til maxPerRider pr. rytter, assistentens udkast med acceptér og nulstil. */}
-      <PlannerSquad
-        riders={riders} races={races} maxPerRider={maxPerRider} months={months}
-        today={today} paybackDays={paybackDays} busy={busy} divisionPending={divisionPending}
-        selectedRiderId={selected?.mode === "rider" ? selected.id : null}
-        onCreatePeak={onCreatePeak}
-        onRetarget={onRetarget}
-        onRemovePeak={onRemovePeak}
-        onSelectRider={(id: string) => setSelected({ mode: "rider", id })}
-        onAcceptSuggestion={onAcceptSuggestion}
-        onDismissSuggestion={onDismissSuggestion}
-      />
-
+      {/* Detaljerne lige under kurven, som paa den gamle Formplan: spilleren ser dem dér, hvor der trykkes. */}
       {(selectedRace || selectedRider) && (
-        <div className="mt-[14px]">
+        <div className="mb-[14px]">
           <PlannerDrawer
             mode={selectedRace ? "race" : "rider"}
             race={selectedRace} rider={selectedRider}
@@ -596,6 +616,19 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
           />
         </div>
       )}
+
+      {/* Maalene: op til maxPerRider pr. rytter, assistentens udkast med acceptér og nulstil. */}
+      <PlannerSquad
+        riders={riders} races={races} maxPerRider={maxPerRider} months={months}
+        today={today} paybackDays={paybackDays} busy={busy} divisionPending={divisionPending}
+        selectedRiderId={selected?.mode === "rider" ? selected.id : null}
+        onCreatePeak={onCreatePeak}
+        onRetarget={onRetarget}
+        onRemovePeak={onRemovePeak}
+        onSelectRider={(id: string) => setSelected({ mode: "rider", id })}
+        onAcceptSuggestion={onAcceptSuggestion}
+        onDismissSuggestion={onDismissSuggestion}
+      />
     </div>
   );
 }

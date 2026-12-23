@@ -26,6 +26,8 @@ export interface TimelineSpan {
   /** Klar, mangler, laast eller afmeldt: loebslistens egen regel (raceReadiness). */
   readiness: Omit<Readiness, "state"> & { state: TimelineState };
   monument: boolean;
+  /** Grand Tour: "21 etaper · GT", som paa den gamle Saeson. */
+  gt: boolean;
   /** Foerste dag paa linjen (0 = saesonens foerste loebsdag). */
   day: number;
   days: number;
@@ -98,7 +100,7 @@ export function buildSeasonTimeline(
     if (!startDate || !endDate) return [];
     const stages = race.stages ?? 1;
     const readiness = readinessOf(race, pickedByRace[race.id] ?? 0, options);
-    return [{ id: race.id, name: race.name, stages, readiness, monument: race.raceClass === "Monuments", startDate, endDate }];
+    return [{ id: race.id, name: race.name, stages, readiness, monument: race.raceClass === "Monuments", gt: race.raceClass === "TourFrance" || race.raceClass === "GiroVuelta", startDate, endDate }];
   });
   const season = seasonRange(dated);
   if (!season) return null;
@@ -136,13 +138,13 @@ export function layoutTimeline(
   model: TimelineModel,
   width: number,
   measure: (text: string) => number,
-  stagesText: (stages: number) => string = String,
+  stagesText: (stages: number, gt: boolean) => string = String,
 ): TimelineLayout {
   const sized = model.spans.map((span) => {
     const count = squadCount(span);
     const tail = count ? COUNT_GAP + measure(count) : 0;
     const short = span.stages > 1 ? [span.name] : twoLines(span.name, measure, tail);
-    const under = span.stages > 1 ? measure(stagesText(span.stages)) + tail : short.length > 1 ? measure(short[1]) + tail : tail;
+    const under = span.stages > 1 ? measure(stagesText(span.stages, span.gt)) + tail : short.length > 1 ? measure(short[1]) + tail : tail;
     return { ...span, short, need: Math.ceil(Math.max(measure(short[0]), under)) + BAND_PADDING };
   });
   const rail = sized.reduce((min, b) => (b.day > 0 ? Math.min(min, ((width - b.need) * model.dayCount) / b.day) : min), width);

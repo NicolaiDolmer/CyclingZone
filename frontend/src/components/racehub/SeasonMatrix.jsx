@@ -55,15 +55,17 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
 //   lens / problemsOnly  styret udefra (ellers egen tilstand)
 //   embedded             skjuler matrixens egen linse-raekke og overskrift; overskrifter uden versaler
 //   onOpenRace(raceId)   loebsdag-knapperne aabner loebet i stedet for dags-boardet
+//   renderGrid(cells)    et andet gitter i stedet for matrixen (Rutematch): samme kladde, popover og "Gem plan"
 //   onData(snapshot)     loeb og ryttere til visningens Rutematch-linse (ingen ekstra hentning)
 // #8848 (kun indlejret): gitteret aabner ved i dag, linjen under matrixen naevner sidens "mangler en
 // trup" (needSquadCount, samme tal som sidehovedet), og rollebogstaverne forklares paa fladen.
 /**
  * @param {{ seasonNumber?: number, onOpenDay?: (date: string) => void, onDirtyChange?: (dirty: boolean) => void,
  *   lens?: string, problemsOnly?: boolean, embedded?: boolean, onOpenRace?: (raceId: string) => void,
- *   onData?: (snapshot: any) => void, needSquadCount?: number, injuryNote?: (riderId: string) => string | null }} props
+ *   onData?: (snapshot: any) => void, needSquadCount?: number, injuryNote?: (riderId: string) => string | null,
+ *   renderGrid?: (cells: any) => any }} props
  */
-export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote }) {
+export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote, renderGrid }) {
   const { t, i18n } = useTranslation("races");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -309,7 +311,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
       </div>
     );
   }
-  if (!data?.enabled || !data?.season) return null;
+  if (!data?.enabled || !data?.season) return embedded ? <div className="mt-4"><EmptyState icon={<FlagIcon size={22} />} title={t("seasonView.empty")} /></div> : null;
   if (!races.length) {
     return <div className="mt-4"><EmptyState icon={<FlagIcon size={22} />} title={t("matrix.empty")} /></div>;
   }
@@ -379,6 +381,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
   const legendRoles = embedded
     ? rolesInMatrix(races.flatMap((race) => visibleRiders.map((r) => roleOf(draftByRace.get(race.id), r.id))), Object.keys(ROLE_LETTER))
     : [];
+  const phoneLegend = mobileView && !renderGrid;
   const footerParts = embedded && needSquadCount !== undefined ? matrixFooterParts(problems.count, needSquadCount) : null;
 
   return (
@@ -444,7 +447,16 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
       {/* #5124, ejerens A-go 28/9: mobil beholder rytter × løbsdag, men ét løb
           og tre løbsdage ad gangen. Dato og game_day vises hver for sig.
           Samme draft, popover og Save plan bruges på begge layouts. */}
-      {mobileView && (
+      {renderGrid?.({
+        roleOf: (raceId, riderId) => roleOf(draftByRace.get(raceId), riderId),
+        roleLetter: (role) => ROLE_LETTER[role],
+        roleLabel: (role) => t(`tacticsOrders.roleLabel.${role}`),
+        roleClass: roleBadgeClass,
+        fitClass: (score) => FIT_TEXT[fitTier(score)],
+        isDraft: (raceId) => dirtyIdSet.has(raceId),
+        open: openCellPopover,
+      })}
+      {mobileView && !renderGrid && (
       <div data-testid="season-matrix-mobile" className="sm:hidden rounded-cz border border-cz-border bg-cz-card min-w-0">
         <div className="px-3 py-3 border-b border-cz-border space-y-2">
           <label htmlFor="season-matrix-mobile-race" className={`block text-2xs ${capsClass} text-cz-3`}>
@@ -535,7 +547,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
 
       {/* Flag off/ikke-beta: den fulde tabel paa ALLE bredder, praecis som foer
           #5124 (sticky navnekolonne + kontaineret vandret scroll, #1146). */}
-      <div ref={desktopRef} data-testid="season-matrix-desktop" className={`${mobileView ? "hidden sm:block " : ""}rounded-cz border border-cz-border bg-cz-card overflow-x-auto`}>
+      <div ref={desktopRef} hidden={!!renderGrid} data-testid="season-matrix-desktop" className={`${mobileView ? "hidden sm:block " : ""}rounded-cz border border-cz-border bg-cz-card overflow-x-auto`}>
         <table
           data-sort-exempt="rytter x loebsdag-gitter, ikke en sorterbar liste"
           className="border-collapse"
@@ -753,7 +765,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
 
       {/* #8848: cellernes bogstaver og "+" forklaret paa fladen med fuld tekst (ogsaa paa mobil, hvor
           der ingen tooltip er). Kun de roller der staar i matrixen. */}
-      {embedded && (legendRoles.length > 0 || mobileView) && (
+      {embedded && (legendRoles.length > 0 || phoneLegend) && (
         <div data-testid="season-matrix-legend" className={`${legendRoles.length ? "" : "sm:hidden "}mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-2xs text-cz-2`}>
           <span className="text-cz-3">{t("planning:seasonMatrix.legendLabel")}</span>
           {legendRoles.map((role) => (
@@ -762,7 +774,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
               {t(`tacticsOrders.roleLabel.${role}`)}
             </span>
           ))}
-          {mobileView && (
+          {phoneLegend && (
             <span className="inline-flex items-center gap-1.5 sm:hidden">
               <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-cz border border-cz-border px-1 text-3xs text-cz-3">+</span>
               {t("planning:seasonMatrix.legendEmpty")}

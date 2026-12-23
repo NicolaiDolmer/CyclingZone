@@ -27,7 +27,7 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { passNextMove, useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
-import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx";
+import PlanningSkeleton, { PlanningSkeletonBody } from "../components/planning/PlanningSkeleton.tsx";
 import WeekBoard from "../components/planning/WeekBoard.tsx";
 import RaceList from "../components/planning/RaceList.tsx";
 import RaceWorkbench, { type RaceWorkbenchHandle, type RereadRace } from "../components/planning/RaceWorkbench.tsx";
@@ -115,6 +115,7 @@ import {
   mondayOf,
   pickedCounts,
   raceReadiness,
+  DEFAULT_SQUAD_SORT,
   raceEndDate,
   raceStartDate,
   replaceRaceEntries,
@@ -252,6 +253,8 @@ function Workbench() {
   );
   const phoneView = phoneViewFrom(searchParams, remembered);
   const [dirty, setDirty] = useState(false);
+  // Trup-tabellens sortering foelger med fra loeb til loeb.
+  const [squadSort, setSquadSort] = useState(DEFAULT_SQUAD_SORT);
   // I Liste og Uge aabner loebet i et ark; i Loeb staar det paa siden. Har loebet paa siden noget ugemt, bliver det
   // staaende (skjult), naar spilleren skifter til en oversigt, og et andet loeb spoerger foerst.
   // Et skift mellem computer og telefon flytter fladen (og genmonterer den): med en taktik-kladde bliver
@@ -865,11 +868,35 @@ function Workbench() {
     requestMode(back);
   };
 
+  // "Handlinger" staar i loebslistens hoved; er listen skjult (Taktik, listen slaaet fra, telefonens Loeb og Uge),
+  // staar den i sidehovedet.
+  const bulkMenu = (
+  <BulkMenu
+    scope={bulkScope}
+    onScope={setBulkScope}
+    scopeCounts={scopeCounts}
+    nextName={nextName}
+    missingName={missingName}
+    plans={plans}
+    max={SELECTION_BULK_MAX}
+    locked={writing !== null}
+    assisting={writing === "assist"}
+    onRun={runAction}
+      canCheck={listColumn}
+  />
+  );
+  // Holdstrategi og tilbage igen: loebet og visningen foelger med i adressen.
+  const strategyParams = new URLSearchParams(searchParams);
+  strategyParams.delete("day");
+  strategyParams.set("tab", "strategy");
+  if (selected && weekShown) strategyParams.set("race", selected.id);
+
   const actions = (
     <div className="flex flex-wrap items-center gap-2" data-testid="planning-head-controls">
       <div data-tour="planning-modes">
         {narrow ? (
           <Segmented
+            arrowKeys
             label={t("mode.label")}
             value={distributing ? null : phoneView}
             onChange={(next: PhoneView) => requestPhoneView(next)}
@@ -877,6 +904,7 @@ function Workbench() {
           />
         ) : (
           <Segmented
+            arrowKeys
             label={t("mode.label")}
             value={distributing ? null : mode}
             onChange={(next: PlanningMode) => requestMode(next)}
@@ -895,7 +923,8 @@ function Workbench() {
           </Toggle>
         </>
       )}
-      <Link to="/planning?tab=strategy" className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-cz-2 underline-offset-2 sm:min-h-0 hover:text-cz-1 hover:underline" data-testid="planning-strategy-link">
+      {weekShown && !listColumn && load.state === "ready" && allRaces.length > 0 && bulkMenu}
+      <Link to={`/planning?${strategyParams.toString()}`} className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-cz-2 underline-offset-2 sm:min-h-0 hover:text-cz-1 hover:underline" data-testid="planning-strategy-link">
         {t("teamStrategy")}
       </Link>
     </div>
@@ -960,6 +989,10 @@ function Workbench() {
           onView={changeView}
           today={today}
           raceStart={raceStartDate(selected, dates)}
+          raceEnd={raceEndDate(selected, dates)}
+          sort={squadSort}
+          onSort={setSquadSort}
+          onOpenRace={stepRace}
           inSheet={compact}
           onPage={!useSheet}
           boardDay={boardDayFor(raceStartDate(selected, dates) ?? "", dates)}
@@ -982,9 +1015,7 @@ function Workbench() {
   let content;
   if (load.state === "loading") {
     content = (
-      <div className="rounded-cz border border-cz-border bg-cz-card p-4">
-        <SkeletonLines lines={6} />
-      </div>
+      <PlanningSkeletonBody />
     );
   } else if (load.state === "error") {
     content = (
@@ -1077,18 +1108,7 @@ function Workbench() {
               headerAction={
                 <>
                   {bulkScope === "checked" && <CheckedCount count={checked.size} onClear={() => setChecked(new Set())} />}
-                  <BulkMenu
-                    scope={bulkScope}
-                    onScope={setBulkScope}
-                    scopeCounts={scopeCounts}
-                    nextName={nextName}
-                    missingName={missingName}
-                    plans={plans}
-                    max={SELECTION_BULK_MAX}
-                    locked={writing !== null}
-                    assisting={writing === "assist"}
-                    onRun={runAction}
-                  />
+                  {bulkMenu}
                 </>
               }
               checks={bulkScope === "checked" ? { checked, onToggle: toggleCheck } : null}
@@ -1177,7 +1197,7 @@ function Workbench() {
 
   return (
     <div className="mx-auto max-w-[1600px]" data-testid="planning-workbench-page" data-mode={distributing ? "distribute" : mode}>
-      <PageHeader title={t("title")} subtitle={subtitle} actions={actions} />
+      <PageHeader title={t("title")} subtitle={subtitle || (load.state === "loading" ? "\u00a0" : subtitle)} actions={actions} />
       {/* "Din foerste dag" sender hertil. Ankrene findes kun i Uge med listen fremme, aldrig bag telefonens ark. */}
       {weekShown && load.state === "ready" && allRaces.length > 0 && !(useSheet && sheetOpen) && (
         <OnboardingTour pageKey="races" steps={tourSteps} />

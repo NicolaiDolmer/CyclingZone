@@ -15,6 +15,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { RaceTacticsTab, Button } from "./primitives.ts";
+import { V6TacticsSavedContext } from "../race/v6/v6TacticsSaved.ts";
 import { TacticsLayoutContext } from "../tactics/tacticsLayout.ts";
 import type { StageProfileRow } from "../../lib/planningWorkbenchData.ts";
 
@@ -42,6 +43,8 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   onCanSave?: (canSave: boolean) => void;
   /** Har fanen en ugemt taktik-kladde? Ogsaa naar dens gem ikke kan trykkes (#9504). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Taktikken er gemt: etapestriben hentes igen. Skal vaere stabil. */
+  onSaved?: () => void;
 }>(function TacticsView({
   raceId,
   profiles,
@@ -53,6 +56,7 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   onShowSquad,
   onCanSave,
   onDirtyChange,
+  onSaved,
 }, ref) {
   const boxRef = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => ({
@@ -80,7 +84,7 @@ const TacticsView = forwardRef<TacticsViewHandle, {
       onCanSave(false);
     };
   }, [onCanSave, savedCount]);
-  return <TacticsBody boxRef={boxRef} {...{ raceId, profiles, stageIndex, isStageRace, squadDirty, savedCount, squadVersion, onShowSquad, onDirtyChange }} />;
+  return <TacticsBody boxRef={boxRef} {...{ raceId, profiles, stageIndex, isStageRace, squadDirty, savedCount, squadVersion, onShowSquad, onDirtyChange, onSaved }} />;
 });
 
 export default TacticsView;
@@ -96,6 +100,7 @@ function TacticsBody({
   squadVersion,
   onShowSquad,
   onDirtyChange,
+  onSaved,
 }: {
   boxRef: RefObject<HTMLDivElement | null>;
   /** Taeller op ved hvert gemt trup-skift, saa fanen henter den nye trup. */
@@ -110,6 +115,7 @@ function TacticsBody({
   savedCount: number;
   onShowSquad: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onSaved?: () => void;
 }) {
   const { t } = useTranslation("planning");
   const profileByStage = useMemo(() => {
@@ -149,7 +155,7 @@ function TacticsBody({
       <div hidden={squadDirty}>
         <p className="border-b border-cz-border px-4 py-2 text-2xs leading-snug text-cz-3">{t("tactics.shared")}</p>
         {/* #8350: samme faelles taktik-komponent som loebssiden v6 (wireframe v6c, #8297), ikke den gamle. */}
-        <TacticsLayoutContext.Provider value="v6c">
+        <TacticsLayoutContext.Provider value="v6c"><V6TacticsSavedContext.Provider value={onSaved ?? null}>
           <RaceTacticsTab
             key={`${raceId}:${squadVersion}`}
             raceId={raceId}
@@ -158,7 +164,7 @@ function TacticsBody({
             hideStagePicker={isStageRace}
             onDirtyChange={onDirtyChange}
           />
-        </TacticsLayoutContext.Provider>
+        </V6TacticsSavedContext.Provider></TacticsLayoutContext.Provider>
       </div>
     </div>
   );

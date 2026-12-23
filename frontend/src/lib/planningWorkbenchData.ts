@@ -14,6 +14,8 @@
 import { authHeaders } from "./supabase";
 import { apiFetch } from "./apiFetch.ts";
 import { supabase } from "./supabase";
+import { fetchTeamOrders } from "./tacticsOrdersAdapter.js";
+import type { RoleOverride, RoleRider, ScheduleRow } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 
 const API = import.meta.env.VITE_API_URL;
@@ -41,6 +43,35 @@ export async function loadRaceSelection(raceId: string, options?: RequestInit) {
 
 export async function saveRaceSelection(raceId: string, body: unknown) {
   return authed(`/api/races/${encodeURIComponent(raceId)}/selection`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+export interface TacticsStages {
+  riders: RoleRider[];
+  overrides: RoleOverride[];
+  schedule: ScheduleRow[];
+  teamOrders: Awaited<ReturnType<typeof fetchTeamOrders>>;
+  /** Hvornaar svaret kom: en etape, der starter senere, flytter ikke spillerens valgte etape. */
+  loadedAt: number;
+}
+
+/** Etapestriben paa Taktik: roller, tider og gemte planer pr. etape (samme to kald som taktik-fanen). */
+export async function loadTacticsStages(raceId: string): Promise<TacticsStages | null> {
+  try {
+    const [roles, teamOrders] = await Promise.all([
+      authed(`/api/races/${encodeURIComponent(raceId)}/stage-roles`),
+      fetchTeamOrders({ raceId }).catch(() => null), // catch-ok: uden svaret staar striben uden tid og plan
+    ]);
+    if (!roles.ok && !teamOrders) return null;
+    return {
+      riders: roles.data?.riders ?? [],
+      overrides: roles.data?.overrides ?? [],
+      schedule: teamOrders?.stages ?? [],
+      teamOrders,
+      loadedAt: Date.now(),
+    };
+  } catch {
+    return null; // catch-ok: etaperne kan stadig vaelges, kun tid og plan mangler
+  }
 }
 
 /** Starttidspunktet pr. kommende loeb til dialogen foer en stor rydning (samme svar som den gamle "Ryd alt"). */

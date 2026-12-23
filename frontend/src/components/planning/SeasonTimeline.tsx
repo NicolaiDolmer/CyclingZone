@@ -73,7 +73,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
   );
   const { width, measure } = useNameMeasure(frame, model != null);
   const lineWidth = width >= PHONE_WIDTH ? width : SCROLL_WIDTH;
-  const layout = useMemo(() => (model && width && measure ? layoutTimeline(model, lineWidth, measure, (count) => t("seasonView.stagesOnly", { count })) : null), [model, width, lineWidth, measure, t]);
+  const layout = useMemo(() => (model && width && measure ? layoutTimeline(model, lineWidth, measure, (count, gt) => t(gt ? "seasonView.stagesGt" : "seasonView.stagesOnly", { count })) : null), [model, width, lineWidth, measure, t]);
   const seasonNumber = snapshot?.seasonNumber;
   const todayX = model?.today != null && layout ? (model.today + 0.5) * layout.dayWidth : null;
 
@@ -94,7 +94,8 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
     ...([["ready", tp("status.ready")], ["missing", t("racehub.popover.understaffed")], ["locked", tp("status.locked")], ["withdrawn", tp("status.withdrawn")], ["didNotStart", t("racehub.status.didNotStart")]] as Array<[TimelineState, string]>)
       .filter(([state]) => states.has(state))
       .map(([state, label]): [string, string] => [BAND[state], label]),
-    ...(model.spans.some((b) => b.monument) ? [[MONUMENT, t("matrix.timeline.monument")] as [string, string]] : []),
+    ...(model.spans.some((b) => b.monument) ? [[MONUMENT, t("seasonView.monument")] as [string, string]] : []),
+    ...(model.spans.some((b) => b.gt) ? [["", t("seasonView.legend.gt")] as [string, string]] : []),
   ];
 
   return (
@@ -123,7 +124,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
             <div className="relative" style={{ height: layout.laneCount * (LANE + LANE_GAP) }}>
               {todayX != null && <div className="absolute inset-y-0 w-px bg-cz-accent/60" style={{ left: todayX }} aria-hidden="true" />}
               {layout.bands.map((band) => {
-                const stages = band.stages > 1 ? t("seasonView.stagesOnly", { count: band.stages }) : null;
+                const stages = band.stages > 1 ? t(band.gt ? "seasonView.stagesGt" : "seasonView.stagesOnly", { count: band.stages }) : null;
                 const { state, missing } = band.readiness;
                 const count = squadCount(band);
                 const status = state === "planned" ? null : state === "didNotStart" ? t("racehub.status.didNotStart") : state === "missing" ? tp("status.missing", { count: missing }) : tp(`status.${state}`);
@@ -134,7 +135,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
                     type="button"
                     data-state={state}
                     disabled={!onOpenRace}
-                    aria-label={[band.name, stages, count, status, band.monument && t("matrix.timeline.monument")].filter(Boolean).join(", ")}
+                    aria-label={[band.name, stages, count, status, band.monument && t("seasonView.monument")].filter(Boolean).join(", ")}
                     onClick={() => onOpenRace?.(band.id)}
                     className={`absolute flex flex-col justify-center overflow-hidden whitespace-nowrap rounded-cz px-2 text-left text-xs font-medium leading-4 transition-opacity enabled:hover:opacity-85 ${BAND[state]} ${band.monument ? MONUMENT : ""}`}
                     style={{ left: band.left, width: band.width, top: band.lane * (LANE + LANE_GAP), height: LANE }}
@@ -151,7 +152,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
       {legend.length > 0 && <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-cz-border pt-2.5 text-xs text-cz-2">
         {legend.map(([look, label]) => (
           <li key={label} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={`inline-block h-3 w-3 rounded-cz ${look}`} />
+            {look ? <span aria-hidden="true" className={`inline-block h-3 w-3 rounded-cz ${look}`} /> : <span aria-hidden="true" className="font-data text-2xs font-semibold text-cz-1">GT</span>}
             {label.charAt(0).toLocaleUpperCase(i18n.language) + label.slice(1)}
           </li>
         ))}

@@ -1,6 +1,7 @@
 // #7535 · Smaa faelles dele til planlaegningssiden: etape-stribe, klar-maerke og datoformat.
 // Alle farver og ikoner kommer fra spillets egne komponenter (TerrainTypeGlyph, statusBadgeClass).
 import { useTranslation } from "react-i18next";
+import { intlLocale } from "../../lib/intlLocale.ts";
 import { TerrainTypeGlyph, statusBadgeClass } from "./primitives.ts";
 
 import type { Readiness } from "../../lib/planningWorkbench.ts";
@@ -13,7 +14,7 @@ const READINESS_TONE: Record<string, string> = { ready: "won", missing: "closing
 export function formatShortDate(date: string | null | undefined, language: string, withWeekday = true): string {
   if (!date) return "";
   try {
-    return new Intl.DateTimeFormat(language, {
+    return new Intl.DateTimeFormat(intlLocale(language), {
       ...(withWeekday ? { weekday: "short" } : {}),
       day: "numeric",
       month: "short",
@@ -29,8 +30,8 @@ export function formatDayHeader(date: string, language: string): { weekday: stri
   try {
     const d = new Date(`${date}T00:00:00Z`);
     return {
-      weekday: new Intl.DateTimeFormat(language, { weekday: "short", timeZone: "UTC" }).format(d),
-      day: new Intl.DateTimeFormat(language, { day: "numeric", month: "short", timeZone: "UTC" }).format(d),
+      weekday: new Intl.DateTimeFormat(intlLocale(language), { weekday: "short", timeZone: "UTC" }).format(d),
+      day: new Intl.DateTimeFormat(intlLocale(language), { day: "numeric", month: "short", timeZone: "UTC" }).format(d),
     };
   } catch {
     return { weekday: "", day: date };

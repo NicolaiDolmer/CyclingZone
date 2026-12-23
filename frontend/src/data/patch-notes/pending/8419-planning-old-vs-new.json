@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "More from the old planning page on the new one",
+        "body": "Tactics opens on the next stage you can still plan, with the time and state of every stage. In Route match you can see who is picked and pick riders right there. A race shows its end date, and you can jump to a race that shares race days."
+      },
+      "da": {
+        "title": "Mere fra den gamle planlægningsside på den nye",
+        "body": "Taktik åbner på den næste etape, du stadig kan planlægge, med tid og status for hver etape. I Rutematch kan du se, hvem der er udtaget, og udtage ryttere direkte. Et løb viser sin slutdato, og du kan hoppe til et løb, der deler løbsdage."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

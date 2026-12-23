@@ -22,7 +22,7 @@
     "titleOn": "Répartir les coureurs · {date}",
     "back": "Retour à la semaine",
     "backSeason": "Retour à la saison",
-    "unsaved": "Vous avez des modifications non enregistrées sur cette course. Les abandonner et ouvrir la journée ?"
+    "unsaved": "Tu as des modifications non enregistrées sur cette course. Les abandonner et ouvrir la journée ?"
   },
   "match": {
     "label": "Match",
@@ -32,7 +32,7 @@
   "startlists": {
     "unavailable": "La liste de départ de cette course n'est pas encore disponible ici.",
     "grossOnly": "Équipes et coureurs seulement, sans rôles",
-    "yourTeam": "Votre équipe"
+    "yourTeam": "Ton équipe"
   },
   "toggles": {
     "weekBoard": "Vue semaine",
@@ -157,7 +157,7 @@
       "form": "La forme du jour. Une date en dessous indique son prochain pic de forme.",
       "fatigue": "La fatigue du coureur. Plus c'est haut, plus il est fatigué.",
       "load": "La difficulté attendue de la course avec un effort normal : légère, moyenne ou dure.",
-      "routeMatch": "À quel point le coureur convient au parcours. Dans une course par étapes, vous pouvez choisir toute la course ou une étape."
+      "routeMatch": "À quel point le coureur convient au parcours. Dans une course par étapes, tu peux choisir toute la course ou une étape."
     },
     "seasonLoad": "{days, plural, one {# jour de course} other {# jours de course}}"
   },
@@ -264,25 +264,25 @@
     "tactics": "Tactique",
     "peak": "Pic de forme",
     "hint": {
-      "squad": "Choisissez des coureurs et donnez-leur un rôle · chaque colonne se trie",
+      "squad": "Choisis des coureurs et donne-leur un rôle · chaque colonne se trie",
       "tactics": "Le plan suit l'étape du profil",
-      "peak": "Cochez des coureurs et appliquez le pic de forme à cette course"
+      "peak": "Coche des coureurs et applique le pic de forme à cette course"
     },
     "startlists": "Listes de départ"
   },
   "tactics": {
     "noSquad": {
-      "title": "Enregistrez d'abord une équipe",
+      "title": "Enregistre d'abord une équipe",
       "description": "La tactique se règle pour les coureurs de l'équipe enregistrée."
     },
     "squadUnsaved": "L'équipe a des modifications non enregistrées. \"Enregistrer l'équipe et la tactique\" l'enregistre et affiche la tactique.",
     "shared": "Même tactique que sur la page de la course : un plan enregistré ici y apparaît, et inversement.",
-    "saveInTab": "Vous avez une tactique non enregistrée. Enregistrez-la d'abord avec \"Enregistrer la tactique\".",
-    "saveFirst": "Vous avez une tactique non enregistrée. Enregistrez-la avec \"Enregistrer la tactique\" avant l'équipe, sinon elle est perdue."
+    "saveInTab": "Tu as une tactique non enregistrée. Enregistre-la d'abord avec \"Enregistrer la tactique\".",
+    "saveFirst": "Tu as une tactique non enregistrée. Enregistre-la avec \"Enregistrer la tactique\" avant l'équipe, sinon elle est perdue."
   },
   "peak": {
-    "target": "Objectif de pic : {race} ({date}). Cochez des coureurs et appliquez.",
-    "targetClosed": "{race} ne peut plus être un objectif de pic (elle a commencé ou n'est pas dans votre calendrier).",
+    "target": "Objectif de pic : {race} ({date}). Coche des coureurs et applique.",
+    "targetClosed": "{race} ne peut plus être un objectif de pic (elle a commencé ou n'est pas dans ton calendrier).",
     "selected": "{count, plural, =0 {Aucun sélectionné} one {# sélectionné} other {# sélectionnés}}",
     "col": {
       "target": "Objectif de pic",
@@ -313,7 +313,7 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cases :",
-    "legendEmpty": "Non sélectionné. Touchez pour sélectionner"
+    "legendEmpty": "Non sélectionné. Touche pour sélectionner"
   },
   "climbList": {
     "title": "Les ascensions",

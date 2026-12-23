@@ -5,6 +5,7 @@
 //   - Match pr. etape i et etapeloeb (punkt 7): "Hele loebet" eller én etape.
 //   - "Fordel ryttere" kun paa dage med mere end ét loeb (punkt 4), og dagens nummer i den gamle dags-tavle.
 //   - #8811: et skift vaek fra Saeson eller dags-tavlen med en ugemt kladde spoerger foerst.
+import { v6StageOpenForTactics } from "../race/v6/racePageV6Model.ts";
 import { WORKBENCH_VIEWS, isRacePast, type WorkbenchView, type SeasonRace } from "../../lib/planningWorkbench.ts";
 
 export const PLANNING_MODES = ["week", "season", "month"] as const;
@@ -162,6 +163,23 @@ export function paramsForPhoneView(prev: URLSearchParams, next: PhoneView): URLS
 
 /** Match-vaelgeren: hele loebet eller en etape (0-baseret indeks i etape-profilerne). */
 export type MatchScope = "race" | number;
+
+/**
+ * Etapen (0-baseret), Taktik aabner paa: den foerste, der stadig kan faa taktik, som paa loebssiden. Er
+ * ingen aaben, den naeste ukoerte, ellers den sidste.
+ */
+export function tacticsStartIndex({ total, stagesCompleted, raceFinished, schedule = [], nowMs }: {
+  total: number;
+  stagesCompleted: number;
+  raceFinished: boolean;
+  schedule?: Parameters<typeof v6StageOpenForTactics>[0]["schedule"];
+  nowMs: number;
+}): number {
+  for (let stage = stagesCompleted + 1; stage <= total; stage += 1) {
+    if (v6StageOpenForTactics({ stage, stagesCompleted, totalStages: total, raceFinished, schedule, nowMs })) return stage - 1;
+  }
+  return Math.max(0, Math.min(stagesCompleted, total - 1));
+}
 
 /**
  * Raekkernes Match for det valgte omfang. Hele loebet er serverens tal; en etape er rytterens

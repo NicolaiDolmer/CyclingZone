@@ -16,6 +16,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SortableTh, Select, StarIcon, AlertTriangleIcon, RiderNameCell, RiderBadges, Flag, isU23, injuryTimeLeft, statPlateStyle, RIDER_TYPE_KEYS } from "./primitives.ts";
 import { formatShortDate } from "./planningUi.tsx";
+import { intlLocale } from "../../lib/intlLocale.ts";
 import TableTitleBar from "../ui/TableTitleBar.tsx";
 import TooltipBase from "../ui/Tooltip.jsx";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
@@ -58,7 +59,7 @@ function HelpGlyph() {
 }
 
 /** ?-ikonet ved en kolonne (#8419 punkt 9): kort forklaring i en boble; tryk eller hover viser den. */
-function ColumnHelp({ text, column }: { text: string; column: string }) {
+export function ColumnHelp({ text, column }: { text: string; column: string }) {
   const { t } = useTranslation("planning");
   return (
     <Tooltip label={text}>
@@ -98,16 +99,23 @@ function FormMarkBadge({ mark }: { mark: FormMark }) {
 function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = false, reasonOnly = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
+  const { t: tRaces } = useTranslation("races");
   // U23 som paa holdsiden (RiderBadges "u23", samme aldersregel); skadet med "Rask igen <dato>" som paa rytterprofilen.
   const u23 = !reasonOnly && detail ? isU23(detail.birthdate, seasonYear) : false;
-  const badges = [row.injured && "injured", row.outgoing && "outgoing"];
   const fitAgain = row.injured && detail ? injuryFitAgainDate(detail.injuredUntil) : null;
   const approx = detail ? injuryTimeLeft({ injured_until: detail.injuredUntil, injury_race_days_left: detail.injuryRaceDaysLeft }).unit === "race_day" : false;
   return (
     // Paa pc staar maerker og "Rask igen <dato>" paa én linje (ejer 14/11); paa mobil maa de bryde under navnet.
     <span className="inline-flex flex-wrap items-center gap-1 sm:flex-nowrap">
       <RiderBadges badges={[u23 && "u23"]} />
-      <RiderBadges badges={badges} appearance="badge" />
+      <RiderBadges badges={[row.injured && "injured"]} appearance="badge" />
+      {row.outgoing && (
+        <Tooltip label={tRaces("racehub.lockOutgoing")}>
+          <button type="button" aria-label={tRaces("racehub.lockOutgoing")} className="relative inline-flex after:absolute after:inset-x-0 after:-inset-y-4 sm:after:hidden" data-testid="planning-outgoing">
+            <RiderBadges badges={["outgoing"]} appearance="badge" />
+          </button>
+        </Tooltip>
+      )}
       {fitAgain && (() => {
         const date = formatShortDate(fitAgain, i18n.language, false);
         const full = tRider(approx ? "condition.fitAgainApprox" : "condition.fitAgain", { date });
@@ -173,7 +181,7 @@ function LoadCell({ value }: { value: LoadWord | null | undefined }) {
 /** Dato som tal (fx 22.11.), saa formtop-maerket under formtallet er smalt. */
 function numericDate(date: string, language: string): string {
   try {
-    return new Intl.DateTimeFormat(language, { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+    return new Intl.DateTimeFormat(intlLocale(language), { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
   } catch {
     return date;
   }
@@ -200,7 +208,6 @@ interface SquadTableProps {
   selection: Selection;
   sort: SquadSort;
   onSort: (key: SquadSortKey) => void;
-  max: number;
   readOnly: boolean;
   sprintLeaderAllowed: boolean;
   onToggle: (riderId: string) => void;
@@ -229,7 +236,6 @@ export default function SquadTable({
   selection,
   sort,
   onSort,
-  max,
   readOnly,
   sprintLeaderAllowed,
   onToggle,
@@ -249,7 +255,6 @@ export default function SquadTable({
   const { t: tRaces } = useTranslation("races");
   const { t: tTypes } = useTranslation("riderTypes");
   const picked = new Set(selection.riderIds);
-  const atMax = selection.riderIds.length >= max;
   const roles = availableRoles(sprintLeaderAllowed);
   const typeLabel = (type: string | null | undefined) => (type && TYPES.has(type) ? tTypes(`types.${type}`) : null);
 
@@ -356,7 +361,22 @@ export default function SquadTable({
           {/* Hver kolonne sorterer: th() bygger en SortableTh med onSort (guard: tableSortIntent.test.js). */}
           <tr>
             {th("pick", compact ? <span className="sr-only">{t("squad.pick")}</span> : t("squad.pick"), { numeric: false, title: t("squad.pick") })}
-            {th("name", t("squad.rider"), { numeric: false, visibility: "table-cell" })}
+            {th("name", t("squad.rider"), {
+              numeric: false,
+              visibility: "table-cell",
+              // Telefonen har afkrydsningen i navnecellen: her samles de valgte ryttere oeverst.
+              help: (
+                <button
+                  type="button"
+                  aria-pressed={sort.key === "pick"}
+                  onClick={() => onSort("pick")}
+                  className={`relative ms-2 px-1 after:absolute after:-inset-x-2 after:-inset-y-3 sm:hidden ${sort.key === "pick" ? "text-cz-1 underline underline-offset-4" : ""}`}
+                  data-testid="planning-sort-picked"
+                >
+                  {t("squad.pick")}
+                </button>
+              ),
+            })}
             {th("status", t("squad.status"), { numeric: false, visibility: showStatus ? "hidden sm:table-cell" : "hidden", help: helpFor("status", t("squad.status")) })}
             {th("role", t("squad.role"), { numeric: false, help: helpFor("role", t("squad.role")) })}
             {th("type", t("squad.type"), { numeric: false, help: helpFor("type", t("squad.type")) })}
@@ -382,7 +402,7 @@ export default function SquadTable({
           {rows.map((row) => {
             const checked = picked.has(row.id);
             // En Train now-laast rytter kan hverken tages ind eller ud (serveren afviser begge).
-            const disabled = readOnly || row.trainNowLocked || (!checked && (!row.selectable || atMax));
+            const disabled = readOnly || row.trainNowLocked || (!checked && !row.selectable);
             const dim = !row.selectable && !checked;
             const detail = details?.get(row.id);
             const load = seasonLoad?.[row.id] ?? null;
@@ -397,7 +417,7 @@ export default function SquadTable({
                 className={`border-t border-cz-border sm:h-[33px] ${checked ? "bg-cz-subtle" : ""} ${dim ? "text-cz-3" : ""}`}
               >
                 <td className={`hidden px-1.5 py-[3px] sm:table-cell ${edge("pick")}`}>
-                  <label className={`flex items-center justify-center ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                  <label className={`flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
                     <input
                       type="checkbox"
                       className="h-4 w-4 accent-cz-accent disabled:cursor-not-allowed"
@@ -423,14 +443,14 @@ export default function SquadTable({
                     </label>
                     <div className="min-w-0 pt-2.5 sm:pt-0">
                       {/* Navnecellens faste raekkefoelge (TASTE P12): nation, navn, derefter status. */}
-                      <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 sm:flex-nowrap">
+                      <span className={`inline-flex max-w-full flex-wrap items-center gap-x-1.5 ${compact ? "" : "sm:flex-nowrap"}`}>
                         <span className="inline-flex min-w-0 items-center gap-1.5">
                           {detail?.nationality && <Flag code={detail.nationality} className="shrink-0 text-2xs" />}
                           <RiderNameCell id={row.id} name={row.name} wrap className="text-[13.5px] font-medium text-cz-1 hover:text-cz-accent-t sm:whitespace-nowrap" />
                         </span>
-                        {load != null && load.raceDays > 0 && !compact && (
+                        {load != null && load.raceDays > 0 && (
                           <span
-                            className="hidden shrink-0 whitespace-nowrap font-mono text-3xs tabular-nums text-cz-3 sm:inline"
+                            className={`shrink-0 whitespace-nowrap font-mono text-3xs tabular-nums text-cz-3 ${compact ? "sm:basis-full sm:leading-none" : ""}`}
                             data-testid="planning-season-load"
                             title={tRaces("racehub.pool.loadTitle", { races: load.races, days: load.raceDays })}
                           >
