@@ -103,6 +103,7 @@ function makeSupabase(db) {
         if (team) team.balance += params.p_delta;
         return Promise.resolve({ data: team?.balance ?? 0, error: null });
       }
+      if (name === "begin_auction_settlement_8875") return Promise.resolve({ data: "off", error: null }); // #8875 slukket
       if (name === "hold_sale_escrow") {
         // Efterligner M1: koeber traekkes, beloebet laases, saelger faar intet endnu.
         const payer = teams.find((t) => t.id === params.p_payer_team_id);

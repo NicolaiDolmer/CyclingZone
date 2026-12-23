@@ -779,7 +779,7 @@ describe('merge-vagt: Stop-hooken (check-now-md.sh)', () => {
     assert.deepEqual(hookLines(null, { now: new Date('2026-11-20T10:05:00Z') }), []);
   });
 
-  it('hooken blokerer med alert-linjen, og respekterer stop_hook_active', () => {
+  it('hooken giver Claude alert-linjen, og tier ved stop_hook_active', () => {
     const dir = mkdtempSync(join(tmpdir(), 'guard-hook-'));
     try {
       assert.equal(spawnSync('git', ['init', '-q'], { cwd: dir }).status, 0);
@@ -790,14 +790,10 @@ describe('merge-vagt: Stop-hooken (check-now-md.sh)', () => {
       const runHook = (input) => {
         const res = spawnSync('bash', [hook], { cwd: dir, input, encoding: 'utf8', env, timeout: 60_000 });
         assert.equal(res.status, 0, res.stderr);
-        return JSON.parse(res.stdout.trim());
+        return res.stdout.trim();
       };
-      const blocked = runHook('');
-      assert.equal(blocked.decision, 'block');
-      assert.match(blocked.reason, /MERGE-VAGT: #8315 /);
-      const active = runHook('{"stop_hook_active": true}');
-      assert.equal(active.decision, undefined);
-      assert.match(active.systemMessage, /MERGE-VAGT: #8315 /);
+      assert.match(JSON.parse(runHook('')).hookSpecificOutput.additionalContext, /MERGE-VAGT: #8315 /);
+      assert.equal(runHook('{"stop_hook_active": true}'), '');
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

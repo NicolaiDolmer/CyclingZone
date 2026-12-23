@@ -146,7 +146,7 @@ for (const locked of [false, true]) {
     // Helpers have no badge by design. Their role card must still translate.
     if (!locked) {
       await race.getByRole("button", { name: "Role Rider 4", exact: true }).click();
-      await expect(race.getByText("Hjælper", { exact: true })).toBeVisible();
+      await expect(race.getByRole("button", { name: /^Hjælper Ingen særlig rolle/ })).toBeVisible();
       await race.getByRole("button", { name: "Role Rider 4", exact: true }).click();
     }
     await expect(race).not.toContainText(/selection\.|tacticsOrders\.|racehub\.roleCard\./i);
@@ -154,7 +154,7 @@ for (const locked of [false, true]) {
     const languageButton = page.getByRole("button", { name: /Skift sprog/ }).filter({ visible: true }).first();
     await languageButton.click();
     await page.getByRole("option", { name: /^English$/ }).click();
-    for (const label of ["Captain", "Sprint captain", "Breakaway hunter", "Free role"]) {
+    for (const label of ["Captain", "Sprinter", "Breakaway hunter", "Free role"]) {
       await expect(race.getByText(label, { exact: true })).toBeVisible();
     }
     await expect(race).not.toContainText(/selection\.|tacticsOrders\.|racehub\.roleCard\./i);

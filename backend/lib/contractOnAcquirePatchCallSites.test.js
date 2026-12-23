@@ -35,7 +35,7 @@ function listJsFiles(dir) {
     const full = join(dir, entry);
     const st = statSync(full);
     if (st.isDirectory()) out.push(...listJsFiles(full));
-    else if (entry.endsWith(".js") && !entry.endsWith(".test.js")) out.push(full);
+    else if (/\.[jt]s$/.test(entry) && !/\.test\.[jt]s$/.test(entry)) out.push(full);
   }
   return out;
 }
@@ -45,7 +45,8 @@ function findCallSites() {
   const hits = [];
   for (const file of files) {
     const src = readFileSync(file, "utf8");
-    if (src.includes("contractOnAcquirePatch(") && !file.endsWith("contractSeed.js")) {
+    // #8875: auctionContractPatch er samme regel for auktioner; de to filer, der definerer dem, tæller ikke.
+    if (/contractOnAcquirePatch\(|auctionContractPatch\(/.test(src) && !/(contractSeed\.js|auctionSeasonChange8875\.ts)$/.test(file)) {
       hits.push({ file, src });
     }
   }
