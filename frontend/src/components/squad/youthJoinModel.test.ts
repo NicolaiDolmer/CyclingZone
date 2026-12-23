@@ -1,7 +1,7 @@
 // #8931 "Deltag": hvornår fanen vises, og hvad den siger i hver tilstand.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasNoPlace, joinView, listedRaces, parseYouthSeat, showsGroup, tookEffect, waysToFind, type YouthSeat } from "./youthJoinModel.ts";
+import { hasNoPlace, joinView, listedRaces, parseYouthSeat, tookEffect, waysToFind, type YouthSeat } from "./youthJoinModel.ts";
 
 const RACES = [
   { id: "r1", name: "De Vlaamse Ronde", stages: 1, startsAt: "2026-12-31T18:20:00Z" },
@@ -9,7 +9,7 @@ const RACES = [
 ];
 const seat = (over: Partial<YouthSeat> = {}): YouthSeat => ({
   squad: "junior", status: "ready", required: 6, startable: 7, trainOnly: false, startsNow: true, find: null, waitingFor: null,
-  group: { id: 12, name: "Junior Group B", letter: "B", managers: 1, computerTeams: 19, rivals: [{ id: "t1", name: "Nordkyst Racing" }] },
+  group: { id: 12, name: "Junior Group B", letter: "B" },
   nextRaces: RACES, wait: null, unavailable: [], joinedThisSeason: false, hasRaced: false, ...over,
 });
 const day = (iso: string) => iso.slice(0, 10);
@@ -61,8 +61,7 @@ test("venter: hvad der ventes på, og det kan fortrydes", () => {
   assert.deepEqual(v?.text, [[{ key: "join.waiting.race", params: { race: "Giro della Penisola", group: "B", date: "2027-01-05" } }]]);
   assert.deepEqual(keys(view({ status: "waiting", wait, group: null })), [["join.waiting.notFree"]], "uden en gruppe nævnes ingen gruppe");
   assert.deepEqual(keys(view({ status: "waiting", wait: { ...wait, until: null } })), [["join.waiting.notFree"]]);
-  assert.deepEqual(listedRaces(seat({ status: "waiting", wait })).map((r) => r.id), ["r1"], "kun det næste løb");
-  assert.deepEqual(listedRaces(seat({ status: "waiting", wait: { ...wait, until: null } })), [], "uden en dato vides det ikke, hvilket løb holdet når");
+  assert.deepEqual(listedRaces(seat({ status: "waiting", wait })), [], "holdet kan stadig få plads i en anden gruppe");
 });
 
 test("venter uden en gruppe: teksten siger, hvad der mangler, og nævner aldrig en gruppe", () => {
@@ -109,12 +108,6 @@ test("alt fyldt, eller grupperne er ikke klar: man kan altid tilmelde sig", () =
   const preparing = view({ ...none, status: "preparing" });
   assert.deepEqual([preparing?.kind, preparing?.title.key, preparing?.action, keys(preparing)], ["preparing", "join.title.preparing", "join", [["join.signUp.preparing"]]]);
   assert.deepEqual(keys(view({ ...none, status: "full", trainOnly: true })), [["join.have.junior", "join.signUp.full"], ["join.alsoTraining"]]);
-});
-
-test("rivalerne vises kun, når det er til at sige, hvilken gruppe holdet kommer i", () => {
-  const wait = { ahead: 0, raceId: "r2", raceName: "Giro della Penisola", until: "2027-01-05T14:20:00Z" };
-  assert.deepEqual([showsGroup(seat()), showsGroup(seat({ status: "seated", startsNow: false })), showsGroup(seat({ status: "waiting", startsNow: false, wait }))], [true, true, true]);
-  assert.deepEqual([showsGroup(seat({ startsNow: false })), showsGroup(seat({ status: "waiting", wait: { ...wait, until: null } })), showsGroup(seat({ status: "full", group: null }))], [false, false, false]);
 });
 
 test("holdet uden plads har ikke noget løbsvalg at vise", () => {

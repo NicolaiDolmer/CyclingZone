@@ -84,11 +84,11 @@ test("SQL og JavaScript er enige om, hvem der er startklar", async () => {
   }
 });
 
-test("siden: klar, med gruppe, rivaler og de næste løb", async () => {
+test("siden: klar, med gruppe og de næste løb", async () => {
   const s = await seat(4);
   assert.equal(s.status, "ready");
   assert.deepEqual([s.startable, s.required, s.trainOnly, s.startsNow], [6, MIN_RACE_ENTRIES, false, true]);
-  assert.deepEqual(s.group, { id: A, name: "A", letter: "A", managers: 1, computerTeams: 2, rivals: [{ id: team(1), name: "Hold 1" }] });
+  assert.deepEqual(s.group, { id: A, name: "A", letter: "A" });
   assert.deepEqual(s.nextRaces.map((r) => [r.id, r.stages]), [[RACE.a1, 3], [RACE.a2, 1]]);
   assert.equal(Date.parse(s.nextRaces[0].startsAt), Date.parse("2026-12-31T18:00:00Z"));
   assert.deepEqual(s.unavailable, []);
@@ -174,8 +174,7 @@ test("siden: venter stadig, selv om truppen er kommet under 6 efter tilmeldingen
 test("siden: med, fuldt og fortrudt", async () => {
   await join(4);
   const s = await seat(4);
-  assert.deepEqual([s.status, s.group.id, s.group.managers, s.joinedThisSeason, s.hasRaced], ["seated", A, 2, true, false]);
-  assert.deepEqual(s.group.rivals.map((r) => r.name), ["Hold 1"], "eget hold er ikke en rival");
+  assert.deepEqual([s.status, s.group.id, s.joinedThisSeason, s.hasRaced], ["seated", A, true, false]);
   assert.deepEqual([(await seat(1)).status, (await seat(1)).joinedThisSeason], ["seated", false]);
   await join(5); await join(6);
   assert.deepEqual([(await seat(7)).status, (await seat(7)).group], ["full", null]);

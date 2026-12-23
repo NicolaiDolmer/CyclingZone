@@ -175,8 +175,8 @@
       "u23": "Een team heeft {required} U23-renners nodig, en geblesseerde renners tellen ook mee. Je hebt er {count}."
     },
     "trainingPlace": "Teams op Alleen trainen beginnen het seizoen zonder plek. Er is er een voor je in groep {group}.",
-    "switch": "Als je deelneemt, gaat het team naar Aan koersen deelnemen en begint het met 0 punten.",
-    "alsoTraining": "Het team staat ook op Alleen trainen. Het gaat naar Aan koersen deelnemen zodra je deelneemt.",
+    "switch": "Als het team zijn plek krijgt, gaat het naar Aan koersen deelnemen en begint het met 0 punten.",
+    "alsoTraining": "Het team staat ook op Alleen trainen. Het gaat naar Aan koersen deelnemen zodra het zijn plek krijgt.",
     "waiting": {
       "race": "{race} is bezig in groep {group}. Naar verwachting doe je mee na de laatste etappe op {date}, of eerder als er een andere plek vrijkomt.",
       "notFree": "Er is nu geen plek vrij. Je doet mee zodra je aan de beurt bent in de rij.",
@@ -202,13 +202,7 @@
     },
     "races": {
       "next": "Volgende koersen",
-      "after": "Volgende koers zodra je meedoet",
       "stages": "{count, plural, one {# etappe} other {# etappes}}"
-    },
-    "rivals": {
-      "title": "Je rivalen in groep {group}",
-      "see": "Bekijk de groep",
-      "none": "Nog geen andere managers in de groep."
     },
     "unavailable": {
       "title": "Telt niet mee",

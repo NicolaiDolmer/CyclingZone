@@ -1,7 +1,7 @@
 // #8931: fanen "Deltag" på U23 team- og Junior team-siden (ejerens valg 23/12, forslag 2).
 //
 // Første fane og åben, så længe holdet ikke har en plads, og til det har kørt sit første løb.
-// Venstre: svaret, den ene knap og løbene. Højre: rivalerne, eller vejene til flere ryttere.
+// Venstre: svaret, den ene knap og løbene. Højre: vejene til flere ryttere, når holdet mangler nogen.
 // Hvad der vises i hver tilstand, står i youthJoinModel.ts.
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -11,9 +11,8 @@ import { buttonClass } from "../ui/buttonStyles.js";
 import { formatClock24 } from "../../lib/intlLocale.ts";
 import { shortRaceDay } from "../../lib/shortRaceDay.ts";
 import RiderNameCell from "../rider/RiderNameCell";
-import { SectionAction, SectionHeader, TeamLink } from "./squadUi.ts";
-import { youthRacesHref } from "./youthRoutes.ts";
-import { listedRaces, showsGroup, waysToFind, type FindWay, type JoinView, type YouthSeat } from "./youthJoinModel.ts";
+import { SectionHeader } from "./squadUi.ts";
+import { listedRaces, waysToFind, type FindWay, type JoinView, type YouthSeat } from "./youthJoinModel.ts";
 import type { SeatAction } from "../../data/useYouthSeat.ts";
 
 const PRIMARY = `${buttonClass({ variant: "primary", size: "sm" })} mt-4 max-sm:w-full`;
@@ -69,7 +68,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
         {failed && <p role="alert" className="mt-3 text-[13px] text-cz-danger">{t(`join.failed.${failed}`)}</p>}
 
         {races.length > 0 && (
-          <SubList title={t(view.kind === "waiting" ? "join.races.after" : "join.races.next")}>
+          <SubList title={t("join.races.next")}>
             {races.map((race) => <RaceRow key={race.id} race={race} />)}
           </SubList>
         )}
@@ -88,7 +87,6 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
       </Section>
 
       {missesRiders && <FindRiders seat={seat} />}
-      {seat.group && showsGroup(seat) && <Rivals squad={seat.squad} group={seat.group} />}
     </div>
   );
 }
@@ -112,30 +110,6 @@ function RaceRow({ race }: { race: YouthSeat["nextRaces"][number] }) {
         {race.stages > 1 ? `${when} · ${t("join.races.stages", { count: race.stages })}` : when}
       </span>
     </li>
-  );
-}
-
-function Rivals({ squad, group }: { squad: YouthSeat["squad"]; group: NonNullable<YouthSeat["group"]> }) {
-  const { t } = useTranslation("squad");
-  return (
-    <Section>
-      <SectionHeader
-        title={t("join.rivals.title", { group: group.letter ?? group.name ?? "" })}
-        action={<SectionAction as={Link} to={youthRacesHref(squad, group.id)}>{t("join.rivals.see")}</SectionAction>}
-      />
-      {group.rivals.length === 0
-        ? <p className="text-[13px] text-cz-2">{t("join.rivals.none")}</p>
-        : (
-          <ol className="divide-y divide-cz-border">
-            {group.rivals.map((team, i) => (
-              <li key={team.id} className="flex items-baseline gap-3 py-2.5 text-[13px]">
-                <span aria-hidden="true" className="w-5 text-right font-data tabular-nums text-cz-3">{i + 1}</span>
-                <TeamLink id={team.id} className="min-w-0 text-cz-1 hover:underline">{team.name}</TeamLink>
-              </li>
-            ))}
-          </ol>
-        )}
-    </Section>
   );
 }
 

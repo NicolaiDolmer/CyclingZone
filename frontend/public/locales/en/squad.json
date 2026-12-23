@@ -175,8 +175,8 @@
       "u23": "A team needs {required} U23 riders, and injured riders count too. You have {count}."
     },
     "trainingPlace": "Teams on Train only start the season without a place. There's one for you in group {group}.",
-    "switch": "When you join, the team switches to Enter races and starts on 0 points.",
-    "alsoTraining": "The team is also on Train only. It switches to Enter races when you join.",
+    "switch": "When the team gets its place, it switches to Enter races and starts on 0 points.",
+    "alsoTraining": "The team is also on Train only. It switches to Enter races when it gets its place.",
     "waiting": {
       "race": "{race} is under way in group {group}. You're set to join after the last stage on {date}, or sooner if another place comes free.",
       "notFree": "No place is free right now. You join when it's your turn in the queue.",
@@ -202,13 +202,7 @@
     },
     "races": {
       "next": "Next races",
-      "after": "Next race once you're in",
       "stages": "{count, plural, one {# stage} other {# stages}}"
-    },
-    "rivals": {
-      "title": "Your rivals in group {group}",
-      "see": "See the group",
-      "none": "No other managers in the group yet."
     },
     "unavailable": {
       "title": "Doesn't count",

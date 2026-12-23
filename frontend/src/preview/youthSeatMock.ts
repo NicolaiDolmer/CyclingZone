@@ -10,7 +10,6 @@ export const SEAT_STATES = ["ready", "short", "training", "training-short", "wai
   "waiting-riders", "waiting-places", "waiting-groups", "waiting-team", "in"] as const;
 export type SeatState = (typeof SEAT_STATES)[number];
 
-const RIVALS = ["Brabant Wielerclub", "Costa Verde", "Étoile du Léman", "Nordkyst Racing", "Team Alderbrook"];
 const RACES: Record<YouthSquad, YouthSeat["nextRaces"]> = {
   junior: [
     { id: "youth-race-j1", name: "De Vlaamse Ronde", stages: 1, startsAt: "2026-12-31T18:20:00Z" },
@@ -38,8 +37,6 @@ export function previewYouthSeat(squad: YouthSquad, state: SeatState, over: Part
     joinedThisSeason: state === "in", hasRaced: false,
     group: placed ? {
       id: squad === "junior" ? 912 : 922, name: squad === "junior" ? "Junior Group B" : "U23 Group B", letter: "B",
-      managers: RIVALS.length + (state === "in" ? 1 : 0), computerTeams: 24 - RIVALS.length,
-      rivals: RIVALS.map((name, i) => ({ id: `youth-rival-${i + 1}`, name })),
     } : null,
     nextRaces: !placed ? [] : state === "waiting" ? races.slice(2) : races,
     wait: state === "waiting" ? { ahead: 0, raceId: races[1].id, raceName: races[1].name, until: "2027-01-05T14:20:00Z" }

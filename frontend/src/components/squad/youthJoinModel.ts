@@ -17,7 +17,7 @@ export interface YouthSeat {
   startsNow: boolean;
   /** Egne ryttere på andre trupper og tilbud i akademiet, der kan hjælpe; kun når holdet mangler ryttere. */
   find: { junior: number; u23: number; senior: number; offers: number } | null;
-  group: { id: number; name: string | null; letter: string | null; managers: number; computerTeams: number; rivals: { id: string; name: string }[] } | null;
+  group: { id: number; name: string | null; letter: string | null; } | null;
   nextRaces: SeatRace[];
   /** Hvorfor et ventende hold ikke har en gruppe: mangler ryttere, alt er fyldt, grupperne lægges om, eller holdet er på pause. */
   waitingFor: "riders" | "places" | "groups" | "team" | null;
@@ -59,16 +59,10 @@ interface ViewOptions {
   day: (iso: string, endsSentence: boolean) => string;
 }
 
-/** Løbene under teksten. Et ventende hold ser kun det næste, når det er med, og kun når datoen er kendt. */
+/** Løbene under teksten. Et ventende hold ser ingen: det kan stadig få plads i en anden gruppe. */
 export function listedRaces(seat: YouthSeat): SeatRace[] {
-  if (seat.status === "ready" && !seat.startsNow) return [];
-  if (seat.status === "waiting") return seat.wait?.until ? seat.nextRaces.slice(0, 1) : [];
-  return seat.nextRaces;
+  return seat.status === "waiting" || (seat.status === "ready" && !seat.startsNow) ? [] : seat.nextRaces;
 }
-
-/** Rivalerne vises kun, når det er til at sige, hvilken gruppe holdet kommer i. */
-export const showsGroup = (seat: YouthSeat): boolean => seat.group != null
-  && (seat.status === "seated" || (seat.status === "waiting" ? seat.wait?.until != null : seat.startsNow));
 
 /** null = ingen fane. */
 export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions): JoinView | null {

@@ -175,8 +175,8 @@
       "u23": "Il faut {required} coureurs U23 dans une équipe, et les blessés comptent aussi. Tu en as {count}."
     },
     "trainingPlace": "Les équipes en Entraînement uniquement commencent la saison sans place. Il y en a une pour toi dans le groupe {group}.",
-    "switch": "Quand tu participes, l'équipe passe à Engager en course et part avec 0 point.",
-    "alsoTraining": "L'équipe est aussi en Entraînement uniquement. Elle passe à Engager en course quand tu participes.",
+    "switch": "Quand l'équipe obtient sa place, elle passe à Engager en course et part avec 0 point.",
+    "alsoTraining": "L'équipe est aussi en Entraînement uniquement. Elle passe à Engager en course quand elle obtient sa place.",
     "waiting": {
       "race": "{race} est en cours dans le groupe {group}. Tu devrais entrer après la dernière étape, {date}, ou plus tôt si une autre place se libère.",
       "notFree": "Aucune place n'est libre pour l'instant. Tu entres quand vient ton tour dans la file.",
@@ -202,13 +202,7 @@
     },
     "races": {
       "next": "Prochaines courses",
-      "after": "Prochaine course une fois dans le groupe",
       "stages": "{count, plural, one {# étape} other {# étapes}}"
-    },
-    "rivals": {
-      "title": "Tes rivaux dans le groupe {group}",
-      "see": "Voir le groupe",
-      "none": "Pas encore d'autres managers dans le groupe."
     },
     "unavailable": {
       "title": "Ne compte pas",

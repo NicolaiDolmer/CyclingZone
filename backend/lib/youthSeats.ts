@@ -205,17 +205,10 @@ async function loadWaysToFind(supabase: Supabase, { teamId, squad, seasonNumber 
     offers: youngEnough(offered).filter((r) => academyPlacementSquad(r.birthdate, seasonNumber) === squad).length };
 }
 
-async function loadGroup(supabase: Supabase, { groupId, squad, teamId }: { groupId: number; squad: YouthSquad; teamId: string }) {
-  const [division, teams] = await Promise.all([
-    one<{ label: string | null; pool_index: number | null }>(supabase.from("league_divisions").select("label, pool_index").eq("id", groupId).maybeSingle(), "league_divisions"),
-    readAll(() => supabase.from("teams").select("id, name, is_ai").eq(youthSeatColumn(squad), groupId)),
-  ]);
-  const managers = teams.filter((t) => t.is_ai !== true);
-  return {
-    id: groupId, name: division?.label ?? null, letter: division?.pool_index != null ? groupLetter(division.pool_index) as string : null,
-    managers: managers.length, computerTeams: teams.length - managers.length,
-    rivals: managers.filter((t) => t.id !== teamId).map((t) => ({ id: String(t.id), name: String(t.name) })).sort((a, b) => a.name.localeCompare(b.name, "en")),
-  };
+async function loadGroup(supabase: Supabase, groupId: number) {
+  const division = await one<{ label: string | null; pool_index: number | null }>(
+    supabase.from("league_divisions").select("label, pool_index").eq("id", groupId).maybeSingle(), "league_divisions");
+  return { id: groupId, name: division?.label ?? null, letter: division?.pool_index != null ? groupLetter(division.pool_index) as string : null };
 }
 
 /** Gruppens næste løb, der ikke er begyndt på tidspunktet `after`. */
@@ -261,7 +254,7 @@ export async function loadYouthSeat(supabase: Supabase, { teamId, squad, now, ru
   const mine = { ...base, startable: ids.length, unavailable, joinedThisSeason: requests.some((r) => r.status === "accepted" && r.season_id === season.id), hasRaced: standings.some((s) => Number(s.races) > 0) };
   const inGroup = async (groupId: number, after = now) => {
     const [group, nextRaces] = await Promise.all([
-      loadGroup(supabase, { groupId, squad, teamId }), loadNextRaces(supabase, { groupId, squad, seasonId: season.id, after }),
+      loadGroup(supabase, groupId), loadNextRaces(supabase, { groupId, squad, seasonId: season.id, after }),
     ]);
     return { group, nextRaces };
   };

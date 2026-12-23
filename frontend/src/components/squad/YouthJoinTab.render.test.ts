@@ -1,4 +1,4 @@
-// #8931 "Deltag": fanen må kun vise rivalerne, når youthJoinModel siger, at gruppen er sikker nok.
+// #8931 "Deltag": fanen lover ikke en gruppe eller et løb, før holdet er med.
 // Modellen prøves i youthJoinModel.test.ts; her renderes den rigtige fane med de rigtige tekster.
 // Samme load-hook som RiderScoutingTab.render.test.ts (node --test har ingen JSX-loader).
 import test from "node:test";
@@ -47,7 +47,7 @@ const i18n = createInstance();
 await i18n.use(ICU).init({ lng: "da", initAsync: false, fallbackLng: false, ns: ["squad"], defaultNS: "squad",
   resources: { da: { squad: squadTexts("da") } }, interpolation: { escapeValue: false } });
 
-const GROUP: NonNullable<YouthSeat["group"]> = { id: 12, name: "Junior Group B", letter: "B", managers: 1, computerTeams: 19, rivals: [{ id: "t1", name: "Nordkyst Racing" }] };
+const GROUP: NonNullable<YouthSeat["group"]> = { id: 12, name: "Junior Group B", letter: "B" };
 const WAIT = { ahead: 0, raceId: "r2", raceName: "Giro della Penisola", until: "2027-01-05T14:20:00Z" };
 
 function html(over: Partial<YouthSeat>) {
@@ -60,16 +60,13 @@ function html(over: Partial<YouthSeat>) {
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(MemoryRouter, null,
     createElement(YouthJoinTab, { seat, view, saving: false, failed: null, onAct: async () => {} }))));
 }
-const showsRivals = (over: Partial<YouthSeat>) => /Nordkyst Racing/.test(html(over));
 
-test("rivalerne vises, når holdet kan få pladsen nu eller er med", () => {
-  assert.equal(showsRivals({}), true);
-  assert.equal(showsRivals({ status: "seated", joinedThisSeason: true }), true);
-});
-
-test("rivalerne skjules, når gruppen ikke er til at sige endnu", () => {
-  assert.equal(showsRivals({ startsNow: false }), false, "ingen plads kan gives nu");
-  assert.equal(showsRivals({ status: "waiting", wait: { ...WAIT, until: null } }), false, "venter uden en dato");
+test("fanen har aldrig en liste over gruppens hold, og næste løb vises først, når holdet er med", () => {
+  const nextRaces = [{ id: "r9", name: "L'Enfer du Nord", stages: 1, startsAt: "2027-01-08T18:20:00Z" }];
+  const seated = html({ status: "seated", joinedThisSeason: true, nextRaces });
+  assert.match(seated, /Næste løb/);
+  assert.doesNotMatch(html({ status: "waiting", wait: WAIT, nextRaces }), /Næste løb|Enfer du Nord/);
+  for (const page of [html({ nextRaces }), seated]) assert.doesNotMatch(page, /<ol|rival|Se gruppen/i);
 });
 
 test("venter uden en gruppe: teksten nævner ingen gruppe", () => {

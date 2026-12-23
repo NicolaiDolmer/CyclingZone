@@ -175,8 +175,8 @@
       "u23": "Et hold skal have {required} U23-ryttere, og skadede tæller med. Du har {count}."
     },
     "trainingPlace": "Hold på Kun træning starter sæsonen uden plads. Der er plads til dig i gruppe {group}.",
-    "switch": "Når du deltager, skifter holdet til Kør løb og starter på 0 point.",
-    "alsoTraining": "Holdet står også på Kun træning. Det skifter til Kør løb, når du deltager.",
+    "switch": "Når holdet får sin plads, skifter det til Kør løb og starter på 0 point.",
+    "alsoTraining": "Holdet står også på Kun træning. Det skifter til Kør løb, når det får sin plads.",
     "waiting": {
       "race": "{race} er i gang i gruppe {group}. Du står til at komme med efter sidste etape {date}, eller før, hvis en anden plads bliver fri.",
       "notFree": "Der er ingen ledig plads lige nu. Du kommer med, når det bliver din tur i køen.",
@@ -202,13 +202,7 @@
     },
     "races": {
       "next": "Næste løb",
-      "after": "Næste løb, når du er med",
       "stages": "{count, plural, one {# etape} other {# etaper}}"
-    },
-    "rivals": {
-      "title": "Dine rivaler i gruppe {group}",
-      "see": "Se gruppen",
-      "none": "Ingen andre managere i gruppen endnu."
     },
     "unavailable": {
       "title": "Tæller ikke med",
