@@ -850,3 +850,47 @@ test("#8045: ingen gevinst uden en kendt stigning eller i en ældre log", () => 
   assert.deepEqual(provenGains(events, { timelineVersion: 1 }), []);
   assert.deepEqual(provenClimbGains8045(null), []);
 });
+
+const mergeEvent = (km, from, into, riders) => ({ km: 100, type: "group_merged", params: { group_id: from, into_group_id: into, rider_ids: riders, exact_km: km } });
+
+test("#8045: rytteren vandt ikke tid, når de satte var tilbage senest på toppen", () => {
+  const split = splitEvent(92, ["r5", "r6"]);
+  assert.deepEqual(provenGains([split, gainEvent("r1"), mergeEvent(100, "g-r5", "peloton-0", ["r5", "r6"])]), []);
+  assert.deepEqual(provenGains([split, splitEvent(93, ["r7"]), gainEvent("r1"), mergeEvent(97, "g-r5", "peloton-0", ["r5", "r6"])]), ["r1"], "r7 er stadig bagved");
+});
+
+test("#8045: et split før han kørte op til gruppen er ikke hans gevinst", () => {
+  // Motoren skriver samlingen ved km 97 før splittet ved km 92, der skete først.
+  const start = splitEvent(40, ["r5", "r6", "r7"], { group_id: "grup-1", gap_seconds: 90 });
+  const joined = mergeEvent(97, "peloton-0", "grup-1", ["r1", "r2"]);
+  const split = splitEvent(92, ["r5"], { source_group_id: "grup-1", group_id: "g-5" });
+  assert.deepEqual(provenGains([start, joined, split, gainEvent("r1")]), []);
+  assert.deepEqual(provenGains([start, { ...joined, params: { ...joined.params, exact_km: 91 } }, split, gainEvent("r1")]), ["r1"]);
+});
+
+test("#8045: de andre skal også have siddet i gruppen, da den blev delt", () => {
+  const chasers = splitEvent(40, ["r5", "r6"], { group_id: "chase-1" });
+  const joined = mergeEvent(97, "chase-1", "peloton-0", ["r5", "r6"]);
+  assert.deepEqual(provenGains([chasers, joined, splitEvent(92, ["r5"]), gainEvent("r1")]), []);
+  // Hele feltet kører op uden, at loggen nævner hver rytter.
+  const front = splitEvent(40, ["r5", "r6", "r7"], { group_id: "grup-1", gap_seconds: 90 });
+  assert.deepEqual(provenGains([front, mergeEvent(97, "peloton-0", "grup-1", ["r2"]),
+    splitEvent(92, ["r5"], { source_group_id: "grup-1", group_id: "g-5" }), gainEvent("r1")]), []);
+});
+
+test("#8045: det, der sker efter toppen, ændrer ikke gevinsten på stigningen", () => {
+  const climbs = [{ name: "Col Test", crest_km: 95, length_km: 10 }];
+  const top = { ...gainEvent("r1"), km: 95, params: { rider_id: "r1", exact_km: 95, exact_time: 8500 } };
+  const events = [splitEvent(92, ["r5"]), top, mergeEvent(98, "g-r5", "peloton-0", ["r5"]), splitEvent(99, ["r1"])];
+  assert.deepEqual(provenGains(events, { climbs }), ["r1"]);
+});
+
+test("#8045: målets trin afgør, om nogen fra gruppen kom foran", () => {
+  const split = splitEvent(92, ["r5"]);
+  const tier = (into, riders) => mergeEvent(100, "peloton-0", into, riders);
+  assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-winner-0", ["r2"]), tier("finale-tier-1", ["r1"])]), [], "r2 kørte fra ham");
+  assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-winner-0", ["r1", "r2"])]), ["r1"], "samme tid som vinderen");
+  assert.deepEqual(provenGains([gainEvent("r1"), tier("finale-winner-0", ["r1"]), tier("finale-tier-1", ["r2"])]), ["r1"], "r1 kørte fra r2");
+  assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-winner-0", ["r1"]), mergeEvent(100, "g-r5", "finale-winner-0", ["r5"])]), [], "r5 fik samme tid");
+  assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-tier-1", ["r2"])]), [], "r2 kom i mål foran resten af gruppen");
+});
