@@ -11,6 +11,7 @@ import {
   closeHold6912,
   favouriteGroup6912,
   favourites6912,
+  gapToRiders6912,
   holdDistance6912,
   noteChases6912,
   restingTeams6912,
@@ -243,6 +244,15 @@ test("#6912 hold: en rytter bag favoritterne taber ikke den tid, holdet kun brug
 test("#6912 hold: en haendelse staar aldrig foer udbruddets dannelse", () => {
   assert.equal(hold(900, { formationKm: 56 }).events[0].km, 56);
   assert.equal(hold(900, { formationKm: 12 }).events[0].km, 50);
+});
+
+test("#6912 haendelse: forspringet foelger rytterne, ikke gruppernes navne, og maales fra dannelsen, naar udbruddet er koert i stykket", () => {
+  const standing = [group("x", "breakaway", ["E1", "E2", "E3"], 0), group("y", "chase", ["A2"], 90), group("z", "peloton", ["A1", "A3", "A4", "B1"], 240)];
+  assert.equal(gapToRiders6912([standing], ["E3"], ["A2", "A3", "A4"]), 240, "gruppen hvor flest af dem sad");
+  assert.equal(gapToRiders6912([standing], ["E3"], ["A2"]), 90);
+  const start = [group("p", "peloton", ["E1", "A1", "A2"], 0)], formed = [group("b", "breakaway", ["E1"], 0), group("p", "peloton", ["A1", "A2"], 25)];
+  assert.equal(gapToRiders6912([start, formed], ["E1"], ["A2"]), 25, "sad de sammen, da stykket begyndte, maales lige efter, udbruddet koerte");
+  assert.equal(gapToRiders6912([undefined, start], ["E1"], ["A2"]), null);
 });
 
 test("#6912 favoritter: klassementet, og paa foerste etape klassementsevnen", () => {
@@ -486,6 +496,21 @@ test("#6912 motoren: et mellembjerg er ikke en bjergetape, heller ikke naar moto
   assert.equal(stageInputForRulesRevision(input(true, "medium_mountain")).route.profile_type, "mountain", "ellers proever testen intet");
   assert.notEqual(run(true, "mountain"), run(false, "mountain"), "paa bjerg flytter reglerne den samme etape");
   assert.equal(run(true, "medium_mountain"), run(false, "medium_mountain"));
+});
+
+test("#6912 motoren: forspringet i start-haendelsen er det, alle kan se paa vejen dér, ogsaa naar grupper er samlet eller har skiftet navn", () => {
+  let checked = 0;
+  for (const seed of ["s0", "s1", "s2", "s3", "s7"]) {
+    const output = runHoldStage6912({ seed, distanceKm: 210, breakers: 2 });
+    for (const { params: s } of holdEvents6912(output).filter((e) => e.params.phase === "start")) {
+      const there = output.groupSnapshots!.find((q) => Math.abs(q.km - s.from_km) < 0.01);
+      if (!there) continue; // udbruddet blev dannet midt i stykket
+      const field = [...there.groups].sort((x, y) => y.rider_ids.length - x.rider_ids.length)[0].gap_seconds, front = Math.min(...there.groups.map((g) => g.gap_seconds));
+      assert.ok(Math.abs(s.gap_before_seconds - (field - front)) < 0.02, `${seed}, km ${s.from_km}: ${s.gap_before_seconds} mod ${field - front}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 0, "ellers proever testen intet");
 });
 
 test("#6912 motoren: haendelsen baerer hvem, hvorfor, hvor og afstanden, og aldrig motorens tal", () => {

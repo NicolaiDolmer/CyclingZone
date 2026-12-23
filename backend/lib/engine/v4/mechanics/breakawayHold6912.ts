@@ -343,6 +343,22 @@ export type HoldResult6912 = {
 };
 
 /**
+ * Forspringet fra udbryderne til disse ryttere i den foerste stilling, hvor de ikke sad i samme gruppe. Kun til
+ * haendelserne. Grupper deles, samles og skifter navn undervejs, saa det er rytterne, der foelges: gruppen, hvor
+ * flest af dem sad. null = de sad sammen i alle stillinger.
+ */
+export function gapToRiders6912(standings: ReadonlyArray<readonly RaceGroup[] | undefined>, frontIds: readonly string[], riderIds: readonly string[]): number | null {
+  const holding = (groups: readonly RaceGroup[], ids: ReadonlySet<string>) => groups.map((g) => ({ g, n: g.rider_ids.filter((id) => ids.has(id)).length })).filter((q) => q.n > 0)
+    .sort((a, b) => b.n - a.n || a.g.gap_seconds - b.g.gap_seconds || compareIds(a.g.id, b.g.id))[0]?.g;
+  const ahead = new Set(frontIds), behind = new Set(riderIds);
+  for (const groups of standings) {
+    const front = holding(groups ?? [], ahead), chase = holding(groups ?? [], behind);
+    if (front && chase && front.id !== chase.id) return Math.max(0, chase.gap_seconds - front.gap_seconds);
+  }
+  return null;
+}
+
+/**
  * Ét stykke af etapen for dagens forreste udbrud. `grownSeconds` er det lad-gaa-fasen lagde til i
  * stykket: holdet i front stopper foerst den vaekst og lukker saa mod maalet, aldrig under det.
  * Uden et hold sker intet: ingen afstand holdes uden ryttere, der betaler for det.
@@ -353,8 +369,8 @@ export function holdDistance6912(input: {
   harmless: boolean;
   /** Hvor udbruddet blev dannet (kun relevant i dannelsens eget stykke): en haendelse staar aldrig foer det. */
   formationKm: number;
-  /** Hullet fra gruppen til udbruddet ved stykkets start (hvor en haendelse skrives). */
-  entryGapOf: (groupId: string) => number;
+  /** Udbruddets forspring til disse ryttere, hvor stykket begynder (hvor en haendelse skrives). Se gapToRiders6912. */
+  entryGapOf: (riderIds: readonly string[]) => number;
   /** Nedkoerslen mod maal har sit eget loft (timeModel.ts); reglen lukker ikke oven i det. */
   descentFinish: boolean;
   segment: { from_km: number; to_km: number };
@@ -434,7 +450,7 @@ export function holdDistance6912(input: {
       // Ingen kan tage over, men hullet er under graensen: der er intet at holde lige nu.
       if (next === null && gap < t.startSeconds) return { ...unchanged, state: { ...prior, span: null, tired_team_ids: [...tired].sort(compareIds) }, events };
       const fromKm = Math.max(segment.from_km, input.formationKm);
-      const gapBefore = span ? span.last_gap : input.entryGapOf(ref.id);
+      const gapBefore = span ? span.last_gap : input.entryGapOf(ref.rider_ids);
       span = {
         team_id: next, group_id: front.id,
         reason: next === null ? "no_team" : relieved ? "relief" : next === leaderTeam ? "leader" : "favourite",
