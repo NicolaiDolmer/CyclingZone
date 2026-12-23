@@ -348,9 +348,9 @@ function renderNotificationTitle(notification, tBackend) {
   return notification.title;
 }
 
-// #7337: kun kontraktvarsler (liste med én rytter pr. linje) har linjeskift i
-// beskeden. Øvrige typer, fx squadEnforced, vises som før uden pre-line.
-const LINE_BREAK_MESSAGE_TYPES = new Set(["contract_expiring", "contract_expired_release"]);
+// #7337: kontraktvarsler (liste med én rytter pr. linje) og beskeder fra spillet
+// (#8931, afsnit) har linjeskift. Øvrige typer, fx squadEnforced, vises uden pre-line.
+const LINE_BREAK_MESSAGE_TYPES = new Set(["contract_expiring", "contract_expired_release", "admin_notice"]);
 function messageBreaksLines(notification) {
   return LINE_BREAK_MESSAGE_TYPES.has(notification?.type);
 }

@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Mobile",
+      "area": "mobile",
+      "en": {
+        "title": "Key figures are easier to tell apart on Android phones",
+        "body": "In Chrome on Android, thin lines now separate the key figures on pages like races, riders, the academy and sponsors."
+      },
+      "da": {
+        "title": "Nøgletal er lettere at skelne på Android-telefoner",
+        "body": "I Chrome på Android adskiller tynde streger nu nøgletallene på bl.a. løb, ryttere, ungdom og sponsorer."
+      },
+      "refs": [
+        9327
+      ]
+    }
+  ]
+}
