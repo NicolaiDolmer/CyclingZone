@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season change",
+      "area": "help",
+      "en": {
+        "title": "The season change is now explained correctly",
+        "body": "The box under Planning and Help were out of date. Everyone starts with a little fatigue, injuries are cleared, and wages are paid at the changeover."
+      },
+      "da": {
+        "title": "Sæsonskiftet er forklaret rigtigt",
+        "body": "Boksen under Planlægning og Hjælp var forældede. Alle starter med lidt træthed, skader forsvinder, og lønnen trækkes ved skiftet."
+      },
+      "refs": [
+        9785
+      ]
+    }
+  ]
+}

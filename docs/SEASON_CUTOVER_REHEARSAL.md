@@ -60,7 +60,9 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 
 Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget trin, `L` stoppet med vilje, `U` prøvet igen med det samme, `P` skiftet, `V` kontrollerne, `R` sammenlignet med den hele kørsel. Rækkefølgen står i `make-scenarios.mjs`. Linjerne fra et trin står lige over trinnets egen linje.
 
-`G6` (11-16) og `G6B` (17-22): 10 hel kørsel. Stoppet efter: 11 stilling, 12 op- og nedrykning, 13 sæsonafslutning, 14 sæsonstart, 15 åbning, 16 træthed, 17 skader, 18 form, 19 sponsormål. Midt i: 20 sæsonafslutning, 21 sæsonstart, 22 op- og nedrykning.
+`G6` (11-17) og `G6B` (17-22): 10 hel kørsel. Stoppet efter: 11 stilling, 12 op- og nedrykning, 13 sæsonafslutning, 14 sæsonstart, 15 åbning, 16 træthed, 17 i `G6` midt i sæsonstart (efter aldringen), 17 i `G6B` skader, 18 form, 19 sponsormål. Midt i: 20 sæsonafslutning, 21 aldringen, 22 op- og nedrykning. Aldringen ligger før trætheden, så stoppet hedder `middle:fatigue`; `I11` kræver, at nogle ryttere var ældet ved stoppet og flere efter genoptagelsen. `G11` (14-17) gør det samme med gradvis aldring tændt.
+
+**Rød af kendt grund:** spillet skriver først rytternes historik og beskeden om pension efter den sidste rytter, og kun for dem, der blev ældet i samme kørsel. Efter et stop midt i aldringen (`G6B` 21 og `G11` 17) må `M12` og `M20` derfor være røde, men kun for ryttere fra før stoppet. `I10` tæller alt, der har en anden grund, og skal være grøn: antallet af manglende rækker skal passe præcis med rytterne fra før stoppet, nye computerryttere medregnet, og der må ikke være en eneste række for meget, fx en besked sendt to gange. Alt andet rødt er en ny fejl.
 
 ### Skiftet
 
@@ -96,17 +98,19 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 
 | Nummer | Betydning |
 |---|---|
-| `K20`-`K21` | Tryk før skiftet: gik ikke igennem; et tryk mere ændrede noget |
+| `K20`-`K21` | Tryk før skiftet: gik ikke igennem; et tryk mere ændrede noget, eller trykket ændrede ryttere på andre hold |
 | `K22` | Tryk under skiftet, der ikke fik svaret "sæsonen åbner" |
 | `K23`-`K24` | Tryk efter åbningen: som `K20`-`K21` |
-| `K25`-`K28` | Efter natten: hold ikke færdige; træning i forkert sæson; ryttere, der ikke har dagens løbsdage præcis én gang; ingen trænede |
-| `M20`-`M22` | Evner, form og karakterer er anderledes, end hvis ingen havde trykket |
+| `K25`-`K28` | Efter natten: hold, der ikke har fået det, delprøven kræver (se "Natten i `G8`"); træning i forkert sæson; ryttere, der er glemt eller ikke har dagens løbsdage præcis én gang; ingen trænede |
+| `M20`-`M22` | Evner, form og karakterer er anderledes, end hvis ingen havde trykket. De tre hold, der trykkede før skiftet, skal være anderledes og tælles kun, hvis de ikke er (se "Natten i `G8`") |
 | `I10`-`I11` | Aldring slukket: planer findes alligevel; intet fald at sammenligne med |
 | `I12`-`I16` | Aldring tændt: ingen plan; fald nu plus plan er ikke faldet ved slukket; faldet for tidligt; plan for pensionerede eller computerhold; datoer uden for sæsonen |
 
 ### Auktioner (`G12`)
 
 De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og én af hver slags lægges til. `D01` tæller her kun udløbne kontrakter uden åben auktion, og `F01` kun auktioner med en pensioneret rytter. Når alle auktioner er afregnet, kontrolleres `D01`, `K06` og `K07` igen uden undtagelser. Aldringens `I12` og `I14`-`I16` kontrolleres også; `I13` kræver en kørsel med slukket aldring og hører til `G11`.
+
+Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de stopper med det samme (slid) eller får en aldringsplan. `M03` og `M04` måler derfor slid og planer for de ryttere, der fandtes før skiftet, og `M02` tæller, om lige mange nye ryttere har enten slid eller plan. Når to skift sammenlignes, er `M20` rytternes historik fra skiftet, og den skal være ens. `M21` (slid) og `M22` (planer) viser, hvor meget de nye rytteres rækker afviger. De to er kun til oplysning og står altid som "ikke prøvet". `I13` regner også kun på ryttere fra før skiftet. I `G8` betyder de samme tre numre det, der står i tabellen ovenfor.
 
 | Nummer | Betydning |
 |---|---|
@@ -135,6 +139,22 @@ De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og 
 | `J12`, `J13` | Hold, hvis point i stillingen ikke er dem fra løbene; der var uheld at sammenligne (ellers "ikke prøvet") |
 | `J16`, `J17` | Kontakten tændt: etaper, hvor tidslinjen er over 0,1 s langsommere at skrive pr. gang; etaper, hvor sporet ikke når mål eller ikke kan læses |
 | `M30`-`M35` | Rækker, der er anderledes med kontakten tændt: resultater, tidslinje, uheld og form, startlister og stilling, løbet selv og motorens input, øjeblikke, passager, løbsdage, træningsbelastning, karriere og omdømme. Er tallet ikke 0, køres den slukkede prøve to gange, før sporet får skylden |
+
+### Natten i `G8`
+
+`K25` stiller ét krav til hvert hold med en manager, der var aktiv, da sæsonen sluttede. Hold, som skiftet selv parkerer, er med: de skal også have sæsonens sidste træning.
+
+| Trin | Situation | Krav |
+|---|---|---|
+| `V11`, `V16` | Normal nat kl. 00.05, alle startlister er gemt | Alle hold med ryttere er helt færdige |
+| `V12`, `V20` | Hold uden ryttere efter skiftet | Hver rytter er væk, fordi kontrakten udløb, eller rytteren stoppede. Ingen træning står åben for holdet |
+| `V17` | Kl. 00.05, én division mangler startlister | Dens hold venter, hvis assistenten kunne have udtaget en af deres ryttere. Alle andre er færdige, også de parkerede |
+| `V18` | Kl. 02.05, samme nat | Alle har trænet, og ingen to gange |
+| `V19` | Samme nat | Netop de hold, der ventede, skal gennemgås, og kun af den grund. Ingen andre |
+
+Et tryk på "Træn nu" før kl. 17 regnes fra formen før nulstillingen, og natten regnes fra formen efter. Ejeren har accepteret forskellen (23/12). `M20`-`M22` kræver derfor, at hvert af de tre hold, der trykkede før skiftet, har en forskel i form, træthed eller skader, og at ingen andre ryttere har nogen forskel. En rask rytter, der stadig er på et af de tre hold, skal have sine rækker begge gange; hvor stor forskellen er, bliver ikke bedømt. Prøven stopper, hvis dagens træning ikke er sat til at blive afregnet kl. 24.
+
+**Åbent:** `G8` er ikke bestået endnu. Både den normale nat og natten med manglende startlister skal først være vist på en kopi.
 
 ## Kendte huller
 
