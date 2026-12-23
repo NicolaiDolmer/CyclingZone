@@ -18,6 +18,7 @@ import { supabase } from "../lib/supabase";
 import { fetchAllRows } from "../lib/supabasePagination";
 import { buildSeasonHistory, teamCareerTotals, groupHallOfFame } from "../lib/teamPalmares.js";
 import { formatNumber } from "../lib/intl";
+import { divisionLabel } from "../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 import { ArrowUpIcon, ArrowDownIcon } from "./ui/icons/index.jsx";
 
 async function loadTeamPalmares(teamId) {
@@ -179,7 +180,7 @@ export default function TeamPalmaresTab({ teamId }) {
                       <span className="text-cz-1 whitespace-nowrap">{t("profile.division", { n: row.division })}</span>
                       {row.pool?.label && (
                         <span className="font-mono text-3xs font-bold tracking-[0.03em] px-1.5 py-px rounded bg-cz-subtle text-cz-2 whitespace-nowrap">
-                          {row.pool.label}
+                          {divisionLabel(row.pool.label)}
                         </span>
                       )}
                       <MovementBadge movement={row.movement} t={t} />

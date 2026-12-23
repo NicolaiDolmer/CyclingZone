@@ -7,6 +7,7 @@ import { sortRacesByDateDesc } from "../../lib/raceCalendarSort";
 import { deriveRaceStatus } from "../../lib/raceHubLogic.js";
 import { useSortState, sortRows } from "../../lib/useTableSort.js";
 import { RACE_CLASS_OPTIONS, RACE_STATUS_OPTIONS } from "../../lib/raceFilterOptions.js";
+import { GROUP_CLOSED_EMBED, isClosedGroupRace } from "../../lib/closedGroupRaces.ts";
 import {
   Card, Input, Select, EmptyState, FlagIcon, Section, DataTable, SkeletonLines, ErrorState, Button,
   ChevronRightIcon,
@@ -60,7 +61,7 @@ export default function RaceArchiveTable() {
       const [racesRes, seasonsRes, myTeamRes] = await Promise.all([
         supabase
           .from("races")
-          .select("id, name, race_type, race_class, stages, stages_completed, status, edition_year, league_division_id, pool_race:pool_race_id(date_text), season:season_id(id, number, status)")
+          .select(/** @type {const} */ (`id, name, race_type, race_class, stages, stages_completed, status, edition_year, league_division_id, pool_race:pool_race_id(date_text), season:season_id(id, number, status), ${GROUP_CLOSED_EMBED}`))
           .order("name"),
         // #2763: sæson 0 (bogførings-sæson, 0 løb) filtreres ud af sæson-
         // vælgeren — samme diskriminator som #2600 (.gt("number", 0)).
@@ -80,7 +81,7 @@ export default function RaceArchiveTable() {
       // som et tomt arkiv (samme klasse som #2849 bølge 3-fundene).
       if (racesRes.error) { setLoadError(true); return; }
 
-      setRaces(racesRes.data || []);
+      setRaces((racesRes.data || []).filter(r => !isClosedGroupRace(r)));
       setSeasons(seasonsRes.data || []);
       setMyPoolId(myTeamRes.data?.league_division_id ?? null);
     } catch (e) {

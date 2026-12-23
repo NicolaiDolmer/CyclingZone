@@ -1459,6 +1459,8 @@ export async function runSeasonTransitionSteps({
   if (seasonStartResult && typeof seasonStartResult === "object" && seasonStartResult.progression) {
     log.push({ phase: "rider_progression", ...seasonStartResult.progression });
   }
+  // #8531: sæsonstarten melder en fejlet aldring i sit svar. Stop her, før flere faser bygger på den.
+  if (publish) throwOnFailedCutoverPhase(log);
 
   // Phase 6e (#2748, ejer-beslutning 23/7): pension → fri trup-plads. Ryttere som
   // rytterudviklingen netop har sat is_retired på beholdt indtil nu deres team_id og

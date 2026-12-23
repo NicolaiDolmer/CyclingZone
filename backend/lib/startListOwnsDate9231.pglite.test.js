@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { PGlite } from '@electric-sql/pglite';
+import { closePgliteAfterTest } from './testdb/closePgliteAfterTest.ts';
 
 const id = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const SEASON = id(900), TEAM = id(1), OTHER_TEAM = id(2), A = id(11);
@@ -23,7 +24,7 @@ function frozenMigrationSql(sql) {
 }
 
 async function database({ withTriggers = true } = {}) {
-  const db = new PGlite();
+  const db = closePgliteAfterTest(new PGlite());
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE TABLE riders (id uuid PRIMARY KEY, team_id uuid, is_retired boolean DEFAULT false);

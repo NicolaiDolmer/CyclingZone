@@ -73,16 +73,25 @@ Tre typer findes i kode (`TEMPLATE_TYPES`, `emailTemplates.js:137`); en fjerde e
 | Type | Flag-nøgle | Trigger og kandidat-regel | Dedupe-nøgle | Kadence | Status 8/9 |
 |---|---|---|---|---|---|
 | `welcome` | `email_loop_welcome` | Menneskehold oprettet inden for 48 t (`WELCOME_WINDOW_MS`); `is_ai/is_bank/is_frozen/is_test_account = false`, `user_id` sat | `welcome:<userId>` | cron hvert 5. min | **on** ✅ (sat 18:07 dansk tid) |
-| `day1` | `email_loop_day1` | Samme holdfilter, oprettet 20-30 t siden (vinduet er bredt nok til at en times-cron aldrig springer et hold over); pr. hold tjekkes om der findes `race_results`, så teksten ikke påstår resultater der ikke findes | `day1:<userId>` | cron hver 60. min | **on** ✅ (sat 18:07 dansk tid) |
+| `day1` | `email_loop_day1` | Samme holdfilter, oprettet for 20-30 t siden. Resultater, aktiv sæson og holdets kalender afgør, hvilken mail der sendes (se nedenfor). | `day1:<userId>` | cron hver 60. min | **on** ✅ (sat 18:07 dansk tid) |
 | `race_digest` | `email_loop_race_digest` | Kun i 19-timen dansk tid; `users.last_seen` ældre end 3 døgn; højst 2 pr. fraværsperiode (talt siden brugerens nuværende `last_seen`); højst 1 pr. ISO-uge; kun resultater importeret siden sidste besøg; ingen resultater = ingen mail; kræver `consent_preferences.email_marketing === true` | `digest:<userId>:<ISO-uge>` | cron hver 60. min | **off** ✅ |
 | `winback` ❓ | `email_loop_winback` (foreslået) | Findes ikke i kode. Foreslået segment: sovende >30 d, eksplicit `email_marketing = true`, ikke afmeldt. Se §4.3 | foreslået: én pr. bruger pr. 60 d | ikke bygget | ikke bygget |
+
+**Valg af dag 1-mail** (`emailDay1Sweep.js`, #8681)
+
+1. Har holdet `race_results`, får det resultatvarianten uanset kalenderen.
+2. Uden resultater skal der være præcis én aktiv sæson. Ellers springer kørslen holdet over.
+3. Kan holdet stadig udtage ryttere til et løb i sin pulje, eller deltager det i et igangværende løb, får det den almindelige variant uden resultater. Reglen følger dashboardets første løbskort.
+4. Ellers får holdet pausevarianten med den tidligste `start_date` blandt kommende sæsoner. Dagens dato i København er gyldig. Mangler datoen, eller er den passeret, bruges varianten uden dato. Kørslen melder det til Sentry én gang samlet for de berørte hold.
+
+Fejler et opslag, tæller holdet som fejlet. Næste time kan kørslen prøve igen inden for tidsvinduet. For gensendelse efter en afsendelsesfejl, se §5.3.
 
 Samtykke-hjemmel og tekst-kilde pr. type:
 
 | Type | Hjemmel | Hvorfor | Tekst-kilde | Patch note / help.json |
 |---|---|---|---|---|
 | `welcome` | Kontoservice (vurdering: GDPR art. 6(1)(b), ikke juridisk efterprøvet) ❓ | Sendes én gang, lige efter manageren selv har oprettet den konto mailen handler om. Banner-teksten siger eksplicit at transaktionelle mails ikke afhænger af `email_marketing`-valget | `docs/drafts/mailtekster-2853-v2-dolmer-2026-09-02.md` §1 (låst af ejeren 2/9) | Patch note v7.266 ✅. Ingen help.json-ændring: ingen ny spilmekanik |
-| `day1` | Kontoservice (samme vurdering) ❓ | Samme onboarding-forløb, ét døgn efter | Samme dokument §2 | Samme patch note ✅ |
+| `day1` | Kontoservice (samme vurdering) ❓ | Samme onboarding-forløb, ét døgn efter | Samme dokument §2. Pausevariantens brødtekst (4/12) og emne (17/12) står i [#8681](https://github.com/NicolaiDolmer/CyclingZone/issues/8681). | Samme patch note ✅. Ingen særskilt note for pausevarianten efter ejerens valg 17/12. |
 | `race_digest` | Samtykke: `consent_preferences.email_marketing === true` 📄 (artikel-henvisning 6(1)(a) er vurdering ❓) | Modtageren har været væk 3+ døgn; mailen understøtter ingen igangværende handling. Gaten blev tilføjet i #4654 (`emailRaceDigestSweep.js:195`) | Samme dokument §3 | Ingen (typen er off) |
 | `winback` ❓ | Samtykke, samme gate | Tydeligere markedsføring end de tre ovenfor | `docs/audits/winback-consent-audit-2026-09-02.md` §3 (udkast, ikke godkendt) | Ingen |
 
@@ -189,7 +198,11 @@ Handling ved brud: se runbookens §6.5.
 
 ### 5.3 Retry-skema 📄
 
-`5 min, 15 min, 1 t, 3 t, 6 t, 8 t, 8 t` (sidste værdi gentages), i alt 8 forsøg (`MAX_EMAIL_ATTEMPTS`), horisont ca. 27 t. Klassifikation: 429, netværksfejl og 5xx er retryable; 4xx er permanent og prøves aldrig igen. Permanente fejl alarmerer straks (Sentry + samlet ops-alarm); retryable fejl alarmerer først når drainen giver op.
+`5 min, 15 min, 1 t, 3 t, 6 t, 8 t, 8 t` (sidste værdi gentages), i alt 8 forsøg (`MAX_EMAIL_ATTEMPTS`), horisont ca. 27 t. Ved 429, netværksfejl og 5xx prøver systemet igen. Øvrige 4xx er permanente med undtagelsen nedenfor. Permanente fejl alarmerer straks (Sentry + samlet ops-alarm). Ved midlertidige fejl kommer alarmen først, når systemet opgiver at gensende.
+
+**Dag 1 i sæsonpausen (#8681).** Ved en midlertidig fejl på en pausemail med dato gemmer `sendLoopEmail` også versionen uden dato i `retry_payload.fallback`. `emailRetrySweep.js` bruger originalen til og med `validThrough` i København og versionen uden dato fra næste midnat. Uden `fallback` bruges altid originalen.
+
+Svarer Resend med 409 `invalid_idempotent_request` på versionen uden dato, gentager systemet den oprindelige forespørgsel med samme `dedupe_key`. Dermed kan det hente det tidligere svar og registrere `sent` med `provider_id`, hvis Resend allerede accepterede originalen.
 
 ### 5.4 Webhook-idempotens 📄
 
