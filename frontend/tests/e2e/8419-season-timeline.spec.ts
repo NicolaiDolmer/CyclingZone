@@ -3,7 +3,7 @@ import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
 
-// #8419 (ejer 23/12): tidslinjen øverst i Sæson og boksen om sæsonskiftet nederst.
+// #9798 (ejer 23/12): tidslinjen øverst i Sæson.
 async function open(page: Page) {
   const answer = (pattern: string, body: (url: URL) => unknown) => page.route(pattern, (route: Route) => {
     const request = route.request();
@@ -45,18 +45,32 @@ test("tidslinjen viser hvert løb med hele navnet og ruller kun i sin egen ramme
 
 test("på computer fylder linjen rammen uden at rulle, og etaperne står under navnet", async ({ page, isMobile }) => {
   test.skip(isMobile, "på telefon ruller linjen med vilje");
+  await open(page);
+  const line = page.getByTestId("season-timeline");
   for (const width of [1240, 1536]) {
     await page.setViewportSize({ width, height: 900 });
-    await open(page);
-    const line = page.getByTestId("season-timeline");
     await expect(line.getByRole("button").first()).toBeVisible();
     const frame = line.locator(".overflow-x-auto");
     await expect.poll(() => frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    expect(await uncut(page)).toEqual([]);
+    await expect.poll(() => uncut(page)).toEqual([]);
     const stageRace = line.getByRole("button", { name: /, \d+ etaper$/ }).first();
     await expect(stageRace.locator("span")).toHaveCount(2);
     await expect(stageRace.locator("span").last()).toHaveText(/^\d+ etaper$/);
   }
+});
+
+test("stregen ved i dag går aldrig hen over et løbsnavn", async ({ page }) => {
+  await open(page);
+  const bands = page.getByTestId("season-timeline").getByRole("button");
+  await expect(bands.first()).toBeVisible();
+  // Gennemsigtig bund = stregen kan ses gennem baandet.
+  const alphas = await bands.evaluateAll((els) => els.map((el) => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.fillStyle = getComputedStyle(el).backgroundColor;
+    ctx.fillRect(0, 0, 1, 1);
+    return ctx.getImageData(0, 0, 1, 1).data[3];
+  }));
+  expect(new Set(alphas)).toEqual(new Set([255]));
 });
 
 test("tidslinjen bliver stående i alle fire visninger, og et løb åbner i Uge", async ({ page }) => {
@@ -72,12 +86,4 @@ test("tidslinjen bliver stående i alle fire visninger, og et løb åbner i Uge"
   }
   await line.getByRole("button").first().click();
   await expect(page).toHaveURL(/race=/);
-});
-
-test("boksen om sæsonskiftet er lukket, til man åbner den", async ({ page }) => {
-  await open(page);
-  const box = page.locator("details").filter({ hasText: "Hvad ændrer sig ved sæsonskiftet" });
-  await expect(box).not.toHaveAttribute("open", "");
-  await box.locator("summary").click();
-  await expect(box.getByRole("link")).toBeVisible();
 });

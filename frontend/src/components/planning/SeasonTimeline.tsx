@@ -23,7 +23,7 @@ const SCROLL_WIDTH = 1000;
 const BAND: Record<TimelineKind, string> = {
   monument: "bg-cz-sidebar text-cz-accent outline-solid outline-2 -outline-offset-2 outline-cz-accent",
   stageRace: "bg-cz-sidebar text-cz-sidebar-1",
-  saved: "border border-cz-accent/50 bg-cz-accent/10 text-cz-1",
+  saved: "border border-cz-accent/50 bg-[color-mix(in_srgb,rgb(var(--accent))_10%,var(--bg-card))] text-cz-1",
   open: "border border-cz-border bg-cz-subtle text-cz-2",
 };
 
