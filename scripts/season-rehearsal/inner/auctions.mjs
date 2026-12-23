@@ -19,7 +19,7 @@ const AT_LEAST_OPEN = 20;
 const PAUSED = 'auctions_paused_season_change';
 const KINDS = ['free', 'own', 'expiredSold', 'expiredUnsold', 'poor'];
 const OPEN = `('active', 'extended')`;
-/** Yes or no as a number: how many teams it is does not belong in a public log. */
+/** Yes or no as a number: how many teams or riders it is does not belong in a public log. */
 const any = (count) => (count > 0 ? 1 : 0);
 
 const NOT_BUSY = `AND NOT r.is_retired AND NOT COALESCE(r.is_academy, false) AND COALESCE(r.squad, 'senior') = 'senior' AND r.pending_team_id IS NULL
@@ -233,7 +233,7 @@ export async function settle(db, supabase) {
   // Late enough for the job that runs every ten minutes, also when nothing has closed.
   const again = await settleAt(supabase, Date.parse(ALL_CLOSED) + 11 * 60_000);
   result('B14', again.length + (await outcome() === once ? 0 : 1));
-  result('B15', await db.count(BYSTANDERS));
+  result('B15', any(await db.count(BYSTANDERS)));
 }
 
 if (process.argv[1]?.endsWith('auctions.mjs')) {

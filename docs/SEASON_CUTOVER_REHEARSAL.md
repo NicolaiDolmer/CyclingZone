@@ -123,7 +123,7 @@ De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og 
 | `B12` | Auktioner, hvor køberen ikke betalte netop én gang, sælgeren ikke fik pengene netop én gang, eller penge gik til et forkert hold, med et forkert beløb eller uden et salg |
 | `B13` | Kontrakter, der udløb under auktionen: solgt uden ny kontrakt, eller usolgt og stadig på holdet |
 | `B14` | Afregningen en gang til ændrede noget |
-| `B15` | Ryttere, der ikke var på auktion, men skiftede hold, blev fri eller fik ny kontrakt, mens auktionerne blev gjort op |
+| `B15` | Mindst én rytter, der ikke var på auktion, skiftede hold, blev fri eller fik ny kontrakt, mens auktionerne blev gjort op, eller da 10-minutters-oprydningen kørte bagefter (ja eller nej, ikke hvor mange) |
 | `T14` | Hvor længe auktionerne var lukket |
 
 ### Løb (`RT`)
