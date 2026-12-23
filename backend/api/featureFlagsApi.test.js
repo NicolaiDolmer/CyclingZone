@@ -200,6 +200,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     race_centre_v2_9723: false, // #9723
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
+    empty_states_9447: false, // #9447
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
@@ -303,6 +304,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     race_centre_v2_9723: false, // #9723
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
+    empty_states_9447: false, // #9447
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
@@ -414,6 +416,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     race_centre_v2_9723: false, // #9723
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
+    empty_states_9447: false, // #9447
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
@@ -486,6 +489,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     race_centre_v2_9723: false, // #9723
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
+    empty_states_9447: false, // #9447
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
