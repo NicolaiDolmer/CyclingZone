@@ -10,6 +10,7 @@ import { computeWorstCaseCommitment } from "./auctionRules.ts";
 import { notifyTeamOwner as notifyTeamOwnerShared } from "./notificationService.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { isMissingColumnError } from "./missingColumnError.js";
+import { readAll } from "./readAll.ts";
 import {
   FINANCE_ACTOR_TYPE,
   FINANCE_REASON,
@@ -881,10 +882,9 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
   // En genkørsel læser det beløb, der blev lagt på, også på lån, der er betalt ud siden.
   let seasonInterest = charged.reduce((sum, { interest }) => sum + interest, 0);
   if (charged.some(({ skipped }) => skipped)) {
-    const { data: seasonLoans, error: seasonLoansError } = await client
-      .from("loans").select("*").eq("team_id", teamId).eq("last_interest_season_id", seasonId);
-    if (seasonLoansError) throw seasonLoansError;
-    seasonInterest = (seasonLoans || []).reduce((sum, loan) => sum + (Number(loan.last_interest_amount) || 0), 0);
+    const seasonLoans = await readAll(() => client
+      .from("loans").select("*").eq("team_id", teamId).eq("last_interest_season_id", seasonId));
+    seasonInterest = seasonLoans.reduce((sum, loan) => sum + (Number(loan.last_interest_amount) || 0), 0);
   }
 
   return { charged, seasonInterest };
