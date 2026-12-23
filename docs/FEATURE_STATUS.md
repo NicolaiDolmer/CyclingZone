@@ -44,6 +44,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |Keyboard shortcuts (`keyboard-shortcuts-6915`)|beta|`keyboard_shortcuts_6915`|-|#6915|2026-12-18|Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12.|
+|Empty pages with real content (`empty-states-9447`)|building|`empty_states_9447`|-|#9447|2026-12-22|Slukket. Ønskeliste, Transfers og rytterdatabasen først.|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|#5327 indgår i #8696 (ejer 25/11). Eksisterende ryttere ændres ikke.|
 |Shared table (`table-foundation-9329`)|building|`table_rider_database_9329`|-|#9329|2026-12-17|Ni kontakter, table_<id>_9329 (tableRegistry.js)|
@@ -103,11 +104,12 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## board
 
+**live:** Board team profile from abilities (`board-profile-abilities`) 2026-12-23
+
 **arkiv:** `board-mandate-model`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Board team profile from abilities (`board-profile-abilities`)|building|`board_profile_abilities_9545`|[doc](BOARD_RULES.md)|#9545|2026-12-18|Off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12.|
 |Firing and season review (`board-firing-and-review`)|idea|-|[doc](BOARD_RULES.md)|-|2026-09-06|Findes ikke i kode.|
 
 ## social
