@@ -195,7 +195,7 @@ test("mangler der rækker til sidst, melder programmet det", async () => {
 
 test("er listen skrevet halvt, og er et navn i resten taget, får de oprettede deres evner, og fejlen siger, hvor mange de er", async () => {
   const cohort = await prepare();
-  const half = emptyDb(2);
+  const half = emptyDb(3); // låsen og 50 ryttere, men ikke deres profiler
   await assert.rejects(writeCohort(half.client, cohort), /forbindelsen røg/);
   const db = fakeDb(half.tables);
   const missing = cohort.riders.find((rider) => !db.tables.riders!.some((row) => row.id === rider.id))!;

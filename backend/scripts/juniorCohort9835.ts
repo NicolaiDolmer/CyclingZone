@@ -86,6 +86,23 @@ export function approvedCohort(json: string, sha256: string): Cohort {
   return JSON.parse(json) as Cohort;
 }
 
+const OTHER_LIST = (runId: string): string => `Navnet ${runId} hører til en anden liste. Intet er skrevet`;
+
+/**
+ * Giver navnet til denne liste, før den første rytter skrives. Nøglen kan kun findes én gang i databasen, så af to
+ * lister på samme tid får kun den ene navnet. Den samme liste får det igen, når den køres færdig.
+ */
+async function claimRun(supabase: SupabaseClient, cohort: Cohort): Promise<void> {
+  const key = `rider_cohort_${cohortIdPrefix(cohort.runId)}`;
+  const { sha256 } = sealCohort(cohort);
+  const { error } = await supabase.from("private_config")
+    .upsert([{ key, value: { run: cohort.runId, sha256 }, updated_by: "juniorCohort9835" }], { onConflict: "key", ignoreDuplicates: true });
+  if (error) throw new Error(`private_config: ${error.message}`);
+  const { data, error: readError } = await supabase.from("private_config").select("value").eq("key", key).maybeSingle();
+  if (readError) throw new Error(`private_config: ${readError.message}`);
+  if ((data?.value as { sha256?: string } | undefined)?.sha256 !== sha256) throw new Error(OTHER_LIST(cohort.runId));
+}
+
 /**
  * Opret kuldet. Kan køres igen efter en afbrydelse på et hvilket som helst sted: rækkerne har faste id'er,
  * og det, der allerede findes, bliver aldrig skrevet over, heller ikke hvis rytteren er købt i mellemtiden.
@@ -101,7 +118,7 @@ export async function writeCohort(supabase: SupabaseClient, cohort: Cohort): Pro
   const taken = await fetchExistingFoldedRiderNames(supabase);
   const stored = new Set(await storedCohortIds(supabase, cohort.runId));
   if ([...stored].some((id) => !planned.has(id))) {
-    throw new Error(`Der findes allerede ryttere fra en anden liste med navnet ${cohort.runId}. Intet er skrevet`);
+    throw new Error(OTHER_LIST(cohort.runId));
   }
 
   const insert = async (table: string, rows: Row[], onConflict: string): Promise<void> => {
@@ -118,13 +135,13 @@ export async function writeCohort(supabase: SupabaseClient, cohort: Cohort): Pro
     }
   };
   const missing = cohort.riders.flatMap((rider, i) => (stored.has(rider.id) ? [] : [i]));
+  const clashes = missing.filter((i) => taken.has(foldNameNordic(`${cohort.riders[i]!.firstname} ${cohort.riders[i]!.lastname}`))).length;
+  const nameTaken = `${clashes} navn(e) er taget, siden listen blev lavet. ${stored.size} af ${ids.length} ryttere er oprettet, og ingen nye blev skrevet. `;
+  if (clashes > 0 && stored.size === 0) throw new Error(`${nameTaken}Lav listen igen`);
+  await claimRun(supabase, cohort);
   // En afbrudt kørsel gøres færdig først, så dens ryttere får deres evner, selv om resten må have nye navne.
   await write(ids.flatMap((id, i) => (stored.has(id) ? [i] : [])));
-  const clashes = missing.filter((i) => taken.has(foldNameNordic(`${cohort.riders[i]!.firstname} ${cohort.riders[i]!.lastname}`))).length;
-  if (clashes > 0) {
-    throw new Error(`${clashes} navn(e) er taget, siden listen blev lavet. ${stored.size} af ${ids.length} ryttere er oprettet, og ingen nye blev skrevet. `
-      + (stored.size > 0 ? "Lav en liste med et nyt navn til resten" : "Lav listen igen"));
-  }
+  if (clashes > 0) throw new Error(`${nameTaken}Lav en liste med et nyt navn til resten`);
   await write(missing);
 
   for (const [table, key] of [["riders", "id"], ["rider_physiology_profiles", "rider_id"], ["rider_derived_abilities", "rider_id"]] as const) {
