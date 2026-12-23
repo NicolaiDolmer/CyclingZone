@@ -25,6 +25,7 @@ export interface TodoRow {
 const DAY_MS = 86_400_000;
 const CLOCK_DAYS_AFTER = 2;
 const RUNNING_CHECK_MS = 2 * 60_000;
+const UPCOMING_CHECK_MS = 10 * 60_000;
 
 function inDanishTime(at: string, language: string, options: Intl.DateTimeFormatOptions): string {
   const date = new Date(at.length === 10 ? `${at}T12:00:00Z` : at);
@@ -46,11 +47,10 @@ export function changeHasStarted(status: SeasonChangeStatus, nowMs: number): boo
   return status.started || nowMs >= Date.parse(status.changeAt);
 }
 
-/** Hvornår en side, der står åben, skal spørge igen: når skiftet begynder, og så hvert andet minut, til serveren
- * melder det færdigt. Ellers ville "i gang" blive stående. Højst et døgn: går uret forkert, må tallet ikke løbe over
- * browserens grænse for en timer, for så spørger den uafbrudt. */
+/** Hvornår en side, der står åben, skal spørge igen: hvert tiende minut, så et flyttet skifte ikke bliver stående med
+ * det gamle tidspunkt, når skiftet begynder, og så hvert andet minut, til serveren melder det færdigt. */
 export function nextStatusCheck(status: SeasonChangeStatus | null | undefined, nowMs: number): number | false {
-  return status ? Math.min(Math.max(Date.parse(status.changeAt) - nowMs, RUNNING_CHECK_MS), DAY_MS) : false;
+  return status ? Math.min(Math.max(Date.parse(status.changeAt) - nowMs, RUNNING_CHECK_MS), UPCOMING_CHECK_MS) : false;
 }
 
 /** Fristen nævner dagen, indtil den er i dag; ellers læses "kl. 17:00" som i dag. */

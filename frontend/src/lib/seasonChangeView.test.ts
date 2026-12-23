@@ -142,11 +142,12 @@ test("#9785 hver tekst findes på alle fem sprog med de samme værdier", () => {
   }
 });
 
-test("#9785 en åben side spørger igen, når skiftet begynder, og hvert andet minut, til det er færdigt", () => {
+test("#9785 en åben side spørger igen: hvert tiende minut før skiftet, når det begynder, og så hvert andet, til det er færdigt", () => {
   const status = { started: false, changeAt: CHANGE, fromSeason: 6, toSeason: 7 };
-  assert.equal(nextStatusCheck(status, at("2026-12-26T15:00:00Z")), 60 * 60_000, "en time før: først når skiftet begynder");
+  assert.equal(nextStatusCheck(status, at("2026-12-23T12:00:00Z")), 600_000, "flyttes skiftet, må en åben side ikke blive ved med at vise det gamle tidspunkt");
+  assert.equal(nextStatusCheck(status, at("2026-12-26T15:55:00Z")), 300_000, "fem minutter før: når skiftet begynder");
   assert.equal(nextStatusCheck(status, at("2026-12-26T15:59:59Z")), 120_000);
   assert.equal(nextStatusCheck(status, at("2026-12-26T16:20:00Z")), 120_000);
   assert.equal(nextStatusCheck(null, at("2026-12-26T16:20:00Z")), false, "er der intet skifte, spørges der ikke");
-  assert.equal(nextStatusCheck(status, at("2025-12-26T16:00:00Z")), 24 * 60 * 60_000, "et ur, der går et år bagud, må ikke løbe over browserens grænse og spørge hele tiden");
+  assert.equal(nextStatusCheck(status, at("2025-12-26T16:00:00Z")), 600_000, "et ur, der går et år bagud, må ikke løbe over browserens grænse og spørge hele tiden");
 });
