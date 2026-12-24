@@ -12,26 +12,7 @@
 -- Old and new workers can overlap, both when the switch is turned on and when it is turned off:
 -- see keep_stage_lease_9684 and keep_stage_claim_9684. No worker has to be drained by hand.
 BEGIN;
--- Eighteen busy tables get a trigger. Take every lock first, in one statement with one limit for all
--- of them: races last, because the game asks for it all the time. The limit is below the
--- database's deadlock_timeout (1s), so if a game transaction and this one wait for each other, it is
--- always this one that gives up. Nothing is left behind then, and the file can simply be run again.
 SET LOCAL lock_timeout = '800ms';
-SET LOCAL statement_timeout = '800ms';
-DO $$
-BEGIN
-  LOCK TABLE public.seasons, public.race_entries, public.race_withdrawals, public.race_simulation_runs,
-    public.race_simulation_rider_scores, public.race_stage_engine_inputs, public.race_stage_passages,
-    public.race_stage_moments, public.race_stage_timelines, public.race_incidents, public.rider_condition,
-    public.training_race_loads, public.rider_career_events, public.rider_reputation_events, public.board_profiles,
-    public.board_satisfaction_events, public.notifications IN SHARE ROW EXCLUSIVE MODE;
-  LOCK TABLE public.race_stage_claims IN ACCESS EXCLUSIVE MODE;
-  LOCK TABLE public.races IN SHARE ROW EXCLUSIVE MODE;
-END;
-$$;
-SET LOCAL statement_timeout TO DEFAULT;
-
-ALTER TABLE public.race_stage_claims ADD COLUMN IF NOT EXISTS lease_id uuid;
 
 CREATE OR REPLACE FUNCTION public.try_stage_claim_9684(
   p_race_id uuid, p_stage_index integer, p_host text, p_lease_ms integer
@@ -152,14 +133,6 @@ BEGIN
 END;
 $$;
 
--- Fires before the #4753 trigger (triggers run in the order of their names).
-CREATE OR REPLACE TRIGGER keep_stage_lease_9684 BEFORE UPDATE ON public.race_stage_claims
-  FOR EACH ROW WHEN (OLD.lease_id IS NOT NULL AND NEW.claimed_at IS DISTINCT FROM OLD.claimed_at)
-  EXECUTE FUNCTION public.keep_stage_lease_9684();
-CREATE OR REPLACE TRIGGER keep_stage_claim_9684 BEFORE DELETE ON public.race_stage_claims
-  FOR EACH ROW WHEN (OLD.lease_id IS NOT NULL)
-  EXECUTE FUNCTION public.keep_stage_claim_9684();
-
 -- A step with many requests can outlive its lease. Check at each statement, before a stale
 -- DELETE or INSERT can touch the successor's stage. The locks are shared, so one worker's
 -- parallel writes do not wait for each other.
@@ -194,17 +167,42 @@ REVOKE ALL ON FUNCTION public.guard_stage_write_9684() FROM PUBLIC, anon, authen
 GRANT EXECUTE ON FUNCTION public.try_stage_claim_9684(uuid,integer,text,integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.stage_claim_write_9684(uuid,integer,uuid,text,jsonb) TO service_role;
 
--- The same list as STAGE_WRITE_TABLES in backend/lib/stageClaim.js (a test compares them).
+-- Everything that touches a table, in one statement, so the locks are held for as short as possible.
+-- The game writes to these tables all the time. NOWAIT: this never waits for the game while it holds
+-- a lock, so it can never be part of a deadlock. If one table is busy it lets go of them all and
+-- tries again. If it never gets them, nothing is left behind and the file can be run again.
 DO $$
 DECLARE
-  target text;
-BEGIN
-  FOREACH target IN ARRAY ARRAY[
+  -- The same list as STAGE_WRITE_TABLES in backend/lib/stageClaim.js (a test compares them).
+  tables text[] := ARRAY[
     'races','seasons','race_entries','race_withdrawals','race_simulation_runs',
     'race_simulation_rider_scores','race_stage_engine_inputs','race_stage_passages','race_stage_moments',
     'race_stage_timelines','race_incidents','rider_condition','training_race_loads','rider_career_events',
     'rider_reputation_events','board_profiles','board_satisfaction_events','notifications'
-  ] LOOP
+  ];
+  target text;
+BEGIN
+  FOR attempt IN 1..100 LOOP
+    BEGIN
+      EXECUTE 'LOCK TABLE ' || (SELECT string_agg(format('public.%I',name),', ') FROM unnest(tables) AS name)
+        || ' IN SHARE ROW EXCLUSIVE MODE NOWAIT';
+      LOCK TABLE public.race_stage_claims IN ACCESS EXCLUSIVE MODE NOWAIT;
+      EXIT;
+    EXCEPTION WHEN lock_not_available THEN
+      IF attempt = 100 THEN RAISE; END IF;
+    END;
+    PERFORM pg_sleep(0.1);
+  END LOOP;
+
+  ALTER TABLE public.race_stage_claims ADD COLUMN IF NOT EXISTS lease_id uuid;
+  -- Fires before the #4753 trigger (triggers run in the order of their names).
+  CREATE OR REPLACE TRIGGER keep_stage_lease_9684 BEFORE UPDATE ON public.race_stage_claims
+    FOR EACH ROW WHEN (OLD.lease_id IS NOT NULL AND NEW.claimed_at IS DISTINCT FROM OLD.claimed_at)
+    EXECUTE FUNCTION public.keep_stage_lease_9684();
+  CREATE OR REPLACE TRIGGER keep_stage_claim_9684 BEFORE DELETE ON public.race_stage_claims
+    FOR EACH ROW WHEN (OLD.lease_id IS NOT NULL)
+    EXECUTE FUNCTION public.keep_stage_claim_9684();
+  FOREACH target IN ARRAY tables LOOP
     EXECUTE format('CREATE OR REPLACE TRIGGER guard_stage_write_9684 BEFORE INSERT OR UPDATE OR DELETE ON public.%I
       FOR EACH STATEMENT EXECUTE FUNCTION public.guard_stage_write_9684()',target);
   END LOOP;

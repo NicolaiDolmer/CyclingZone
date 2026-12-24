@@ -26,7 +26,7 @@ const oldRelease = db => db.query("DELETE FROM race_stage_claims WHERE race_id=$
 
 test("#9684: the migration and the code have the same list of tables", async () => {
   const sql = await file(MIGRATION);
-  const list = sql.match(/FOREACH target IN ARRAY ARRAY\[([\s\S]*?)\]/)[1].match(/'(\w+)'/g).map(name => name.slice(1, -1));
+  const list = sql.match(/tables text\[\] := ARRAY\[([\s\S]*?)\]/)[1].match(/'(\w+)'/g).map(name => name.slice(1, -1));
   assert.deepEqual(list, [...STAGE_WRITE_TABLES]);
 });
 
@@ -317,7 +317,7 @@ test("#9684 PG17: one worker's parallel writes do not wait for each other", nati
   await Promise.all(workers.map(worker => worker.exec("COMMIT")));
 });
 
-const GAVE_UP = err => ["55P03", "57014"].includes(err.code);
+const GAVE_UP = { code: "55P03" };
 test("#9684 PG17: a game transaction that meets the migration always wins", native, async t => {
   for (const [first, then] of [["race_incidents", "races"], ["races", "notifications"], ["race_stage_claims", "races"]]) {
     for (const delay of [50, 600]) await t.test(`${first}, then ${then}, after ${delay} ms`, async t => {
@@ -334,10 +334,30 @@ test("#9684 PG17: a game transaction that meets the migration always wins", nati
       await write(then);
       await game.exec("COMMIT");
       const outcome = await migration;
-      assert.ok(outcome === "done" || GAVE_UP(outcome), outcome.code);
+      assert.ok(outcome === "done" || outcome.code === GAVE_UP.code, outcome.code);
       t.diagnostic(outcome === "done" ? "both went through" : "the migration gave up");
     });
   }
+});
+
+// The dangerous case: a game transaction that already waited when the migration came. PostgreSQL
+// looks for a deadlock one second after a wait began, so a time limit alone does not save it.
+test("#9684 PG17: two game transactions that wait for each other's rows survive the migration", native, async t => {
+  for (const headStart of [300, 700, 900]) await t.test(`${headStart} ms`, async t => {
+    const { db, connect } = await openClaimDb(t, { migration: "" });
+    await db.exec("INSERT INTO rider_condition(note) VALUES('shared')");
+    const [first, second] = [await connect(), await connect()];
+    await first.exec("BEGIN; UPDATE rider_condition SET note='first'");
+    await second.exec("BEGIN; INSERT INTO notifications(note) VALUES('second')");
+    const waiting = second.exec("UPDATE rider_condition SET note='second'").then(() => "done", err => err.code);
+    await new Promise(resolve => setTimeout(resolve, headStart));
+    const migration = db.exec(await file(MIGRATION)).then(() => "done", err => err.code);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    await first.exec(`INSERT INTO race_incidents(note) VALUES('first'); COMMIT`);
+    assert.equal(await waiting, "done");
+    await second.exec("COMMIT");
+    assert.equal(await migration, "done");
+  });
 });
 
 test("#9684 PG17: tables that get free one by one never keep the races waiting", native, async t => {

@@ -15,6 +15,6 @@ Et forsøg på en etape, der har været tavst i 15 minutter, kan overtages af et
 `backend/lib/stageClaim9684.pglite.test.js` kører på en rigtig PostgreSQL 17 i CI: ni forbindelser arbejder om det samme løb, og kontrolprøven med den forkerte rækkefølge skal finde fastlåsningen, ellers er prøven for svag. En ny tabel, som etapens egne moduler skriver til uden at være dækket, får prøven til at fejle. Længere nede i koden giver den kun en advarsel i loggen.
 
 ## Læring
-En migration, der rører mange tabeller, skal have ét samlet loft på ventetiden, ikke ét pr. tabel. Loftet skal ligge under databasens egen grænse for fastlåsning (ét sekund), ellers kan det blive spillets skrivning, der bliver afbrudt.
+En migration, der rører mange tabeller, må aldrig vente på spillet, mens den selv holder låse. En tidsgrænse er ikke nok: en skrivning, der allerede ventede, kan blive afbrudt i stedet. Tag alle låse på én gang med `NOWAIT`, slip dem alle, hvis én er optaget, og prøv igen.
 
 En lås skal prøves med flere forbindelser på én gang, og med den gamle udgave kørende ved siden af. En prøve, der ikke først har fundet fejlen, beviser ikke, at den er væk.
