@@ -385,9 +385,9 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               {visible.map((l) => (isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km, l)} />
                 : isSplitTimeLine(l)
-                ? <SplitTimeReportLine key={l.id} line={l} selectedTime={selected?.km === l.km ? knownTime : null} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km, attackStoryOn && l.time != null ? { km: l.km, id: l.id, known_time: l.time } : null)} />
+                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km, l.time != null && l.km < D && attackStory.some((a) => a.km === l.km) ? { km: l.km, id: l.id, known_time: l.time } : null)} />
                 : isClimbAttackLine(l)
-                ? <ClimbAttackReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
+                ? <ClimbAttackReportLine key={l.id} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
                 : <ReportLine key={l.id} attackStoryOn={attackStoryOn} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
             </ol>
           )}
@@ -447,8 +447,12 @@ function FilmRoute({ profile, km, groups }: { profile: StageProfile; km: number;
   );
 }
 
+/** Dagens mærke ved dine ryttere, når angrebsfilmen er slukket. */
+const OWN_MARK_TODAY = "rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body";
+
 /** #7965: angrebet ved foden og dets udfald (to linjer), eller én linje uden topankomst. */
-function ClimbAttackReportLine({ line, current, cast, text, onJump }: {
+function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
+  ownMark: string;
   line: V6ClimbAttackLine;
   current: boolean;
   cast: ReturnType<typeof castFrom>;
@@ -475,7 +479,7 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump }: {
           {t(v6ClimbAttackCopyKey(line), { rider, climb: line.climbName ?? "" })}
           {line.mineIds.length > 0 && (
             <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
-              <span className="rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body">{t("stagePageV2.story.you")}</span>
+              <span className={ownMark}>{t("stagePageV2.story.you")}</span>
             </span>
           )}
         </span>
@@ -485,9 +489,8 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump }: {
 }
 
 /** #8343: en top eller mellemspurt i referatet: hvem der fører, og hvor din bedste ligger. */
-function SplitTimeReportLine({ line, selectedTime, current, cast, text, onJump }: {
+function SplitTimeReportLine({ line, current, cast, text, onJump }: {
   line: V6SplitLine;
-  selectedTime: number | null | undefined;
   current: boolean;
   cast: ReturnType<typeof castFrom>;
   text: ReturnType<typeof useStoryText>;
@@ -512,10 +515,7 @@ function SplitTimeReportLine({ line, selectedTime, current, cast, text, onJump }
     ? t("stagePageV2.story.splitLine.firstOver", { name: firstName })
     : "";
   let mine = "";
-  // Afstanden til vores første rytter kendes først, når han selv er fremme.
-  const ownPassageKnown = selectedTime == null || line.myGap?.inFront ||
-    (line.time != null && line.myGap && Math.round((line.time + line.myGap.gapS) * 100) <= Math.round(selectedTime * 100));
-  if (mineName && line.myGap && ownPassageKnown) {
+  if (mineName && line.myGap) {
     mine = line.myGap.inFront || line.myGap.gapS <= 0
       ? t("stagePageV2.story.splitLine.mineFront", { name: mineName })
       : t("stagePageV2.story.splitLine.mineBehind", { name: mineName, gap: formatClock(line.myGap.gapS) });
@@ -562,7 +562,7 @@ function ReportLine({ line, current, text, onJump, attackStoryOn }: { attackStor
           {text.lineText(line)}
           {note !== null && (
             <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
-              <span className={attackStoryOn ? OWN_MARK_8045 : "rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body"}>{t("stagePageV2.story.you")}</span>
+              <span className={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY}>{t("stagePageV2.story.you")}</span>
               {note && <span className="text-xs font-semibold text-cz-1">{note}</span>}
             </span>
           )}

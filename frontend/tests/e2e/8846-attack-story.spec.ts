@@ -248,7 +248,7 @@ test("#8846: the summit comes before the measured lead and catch on the same kil
   await expect(rows).toHaveCount(4);
 });
 
-test("#8846: choosing the first crossing hides a later group time and the manager's own split", async ({ page }) => {
+test("#8846: a click on a split time keeps the group times and the manager's own split, as today", async ({ page }) => {
   const slider = await openFilm(page, true, "light", [
     start,
     { type: "peloton_splits", km: 22, params: { cause: "other", source_group_id: "peloton-0", group_id: "solo-1",
@@ -266,8 +266,8 @@ test("#8846: choosing the first crossing hides a later group time and the manage
   await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
   await split.click();
   await expect(split).toHaveAttribute("aria-current", "step");
-  await expect(mine).toHaveCount(0);
-  await expect(section.getByText("+0:26", { exact: true })).toHaveCount(0);
+  await expect(mine).toContainText("North");
+  await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
   await slider.fill("36");
   await expect(mine).toContainText("North");
   await slider.fill("35");

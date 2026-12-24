@@ -469,7 +469,7 @@ order by t.division, pool_label;
 "@
 Write-Host $sqlActivePerPool
 
-$manual += "Readiness-gate (API, ikke SQL): GET /api/admin/season-transition/preview -- alle checks groenne undtagen evt. no_active_auctions (kryds-tjek mod pensions-listen ovenfor foer force=true)."
+$manual += "Readiness-gate (API, ikke SQL): GET /api/admin/season-transition/preview -- alle checks groenne undtagen evt. no_active_auctions (med auctions_cross_season_8875 taendt taeller kun auktioner paa pensionister; kryds-tjek mod pensions-listen ovenfor foer force=true)."
 
 # --- Summary + JSON-state ---
 Write-Section "Sammenfatning"

@@ -28,8 +28,8 @@ function fakeSupabase({ row = null, readError = null, writeError = null, rpc = {
   };
 }
 
-test("allowlisten har ruten og tabellernes kolonnevalg og intet andet", () => {
-  assert.deepEqual([...UI_PREF_KEYS], ["race_route_hidden", ...TABLE_PREF_KEYS]);
+test("allowlisten har ruten, Løbscenterets divisioner og tabellernes kolonnevalg og intet andet", () => {
+  assert.deepEqual([...UI_PREF_KEYS], ["race_route_hidden", "race_centre_divisions", ...TABLE_PREF_KEYS]);
 });
 
 test("#9466: skjulte kolonner og rækkefølge kan gemmes for alle tabeller", () => {
@@ -44,6 +44,15 @@ test("#9466: skjulte kolonner og rækkefølge kan gemmes for alle tabeller", () 
     const reset = { [tableHiddenPrefKey(id)]: "", [tableOrderPrefKey(id)]: "" };
     assert.deepEqual(sanitizeUiPrefsPatch({ prefs: reset }), { ok: true, patch: reset }, id);
   }
+});
+
+test("#9723: Løbscenterets divisioner gemmes som kommaseparerede id'er, og valget kan tømmes", () => {
+  for (const value of ["2,24,31", ""]) {
+    const prefs = { race_centre_divisions: value };
+    assert.deepEqual(sanitizeUiPrefsPatch({ prefs }), { ok: true, patch: prefs });
+    assert.deepEqual(publicUiPrefs(prefs), prefs);
+  }
+  assert.equal(sanitizeUiPrefsPatch({ prefs: { race_centre_divisions: [2] } }).errorCode, "ui_prefs_invalid_value");
 });
 
 test("#9466: kun kolonnenøgler er gyldig tekst", () => {
