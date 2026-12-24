@@ -17,7 +17,7 @@ const CATEGORIES = [
 ];
 
 // Samme udseende på de to links under knapperne; 44 px at ramme (P16).
-const LINK = "inline-flex min-h-11 items-center text-xs font-medium text-cz-2 underline underline-offset-2 hover:text-cz-1";
+const LINK = "inline-flex min-h-11 items-center text-sm font-medium text-cz-2 underline underline-offset-2 hover:text-cz-1";
 
 export default function CookieBanner() {
   const { t, i18n } = useTranslation("banners");
@@ -119,10 +119,10 @@ export default function CookieBanner() {
       <div className="mx-auto flex max-h-[calc(100dvh-var(--cz-mobile-nav-offset,0px)-2.25rem)] max-w-3xl flex-col overflow-y-auto rounded-cz border border-cz-border bg-cz-card px-4 pb-1 pt-3 sm:px-5 sm:py-4">
         <div className="flex shrink-0 items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="cookie-banner-title" className="text-sm font-semibold text-cz-1 sm:text-base">
+            <h2 id="cookie-banner-title" className="text-base font-semibold text-cz-1 sm:text-lg">
               {t("consent.title")}
             </h2>
-            <p className="mt-0.5 text-xs text-cz-2 sm:text-sm">{t("consent.intro")}</p>
+            <p className="mt-0.5 text-sm text-cz-2">{t("consent.intro")}</p>
           </div>
           {hasResponded && (
             <button

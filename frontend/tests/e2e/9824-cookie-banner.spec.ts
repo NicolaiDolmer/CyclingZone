@@ -51,7 +51,9 @@ for (const [lang, names] of Object.entries(REJECT)) {
 
 test("banneret fylder cirka en femtedel af en telefon", async ({ page }) => {
   await open(page, "da", 390, 844);
-  expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(844 * 0.23);
+  expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(844 * 0.26);
+  const small = await banner(page).locator("p, a, button").evaluateAll((all) => all.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 14).map((el) => el.textContent));
+  expect(small).toEqual([]);
 });
 
 // Før #9824: 174 px på dansk ved 1440x900, og linksene nederst på login-siden var fri.

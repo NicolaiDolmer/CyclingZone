@@ -432,6 +432,7 @@ Række 6 ovenfor er rettet til D-047 (ordlyd godkendt ved merge af #8070-forslag
 - "Kun nødvendige" og "Accepter alle" er to ens knapper ved siden af hinanden: samme farve, størrelse og lag. Ingen guld, heller ikke på "Gem mine valg".
 - "Tilpas" og privatlivspolitikken er links på linjen under.
 - Banneret fylder højst cirka en femtedel af en telefonskærm (390 x 844), og det er væk, mens telefonens menu er åben.
+- Teksten og de to links er mindst 14 px, også på telefon. Banneret gøres aldrig lavere med mindre skrift.
 - Et felt med tastaturfokus må aldrig være helt skjult bag banneret.
 
 ### Ejer-beslutninger 26/11 (navigationsmenuen, efter billeder, #8816)
