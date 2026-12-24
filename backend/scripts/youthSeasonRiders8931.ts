@@ -21,7 +21,7 @@ import { ageForSeason, seasonReferenceYear } from "../lib/riderSeasonAge.js";
 import { SQUAD_MAX_AGE } from "../lib/squads.js";
 import { aiValueCapForTier, deriveTeamSeed } from "../lib/starterSquadAllocator.js";
 import type { YouthSquad } from "../lib/youthSeasonGroups8931.ts";
-import { chooseBirth, levelQuantile, rankBirthCandidates } from "./generateYouthSquadsS4.js";
+import { chooseBirth, levelQuantile, mirrorDerive, rankBirthCandidates } from "./generateYouthSquadsS4.js";
 
 const SEED = 8931;
 const LEVEL_OFFSET = 6668;
@@ -101,6 +101,27 @@ export function planYouthSeasonRiders({ runId, needed, tierByTeam, targetSeason,
     });
   }
   return { create };
+}
+
+/** En rytter, en afbrudt kørsel nåede at indsætte uden kontrakt. */
+export interface UnfinishedRider {
+  id: string; team_id: string; squad: YouthSquad; birthdate: string; potentiale: number | null; valuation_type: string | null;
+  height: number | null; weight: number | null; generation_tag: string; archetype_draw: { primary: string; secondary: string | null; birth: object };
+}
+
+/** Rækken rummer hele lodtrækningen, så rytteren kan gøres færdig som den, han var tænkt som. Kun kontraktens længde trækkes igen. */
+export function planUnfinishedRider(row: UnfinishedRider, { targetSeason, valuationModel, productionValuationModel }: {
+  targetSeason: number; valuationModel: object; productionValuationModel: object;
+}): NewRider {
+  const mirror = mirrorDerive(row, { seasonNumber: targetSeason, valuationModel, productionValuationModel });
+  const term: { contract_length: number; contract_end_season: number } =
+    cappedContractTerm(targetSeason, pickStarterContractLength(makeRng(deriveTeamSeed(SEED + CONTRACT_OFFSET, row.id))));
+  return {
+    id: row.id, teamId: row.team_id, squad: row.squad, contractLength: term.contract_length, contractEndSeason: term.contract_end_season,
+    payload: { ...row },
+    // rider-type-write-ok: kun forventningen, der efterprøves mod det, derive skriver.
+    expected: { base_value: mirror.base_value, primary_type: mirror.primary_type },
+  };
 }
 
 export interface RiderWriteResult { created: number }
