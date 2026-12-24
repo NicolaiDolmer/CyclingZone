@@ -217,6 +217,7 @@ test("#6350: a tapped split time keeps your own gap when you could already read 
   expect(Number(await slider.inputValue())).toBeLessThan(62);
   await expect(mine).toContainText("2:40");
   // Kommer man dertil uden at have læst det, står det først, når North selv er fremme.
+  await slider.fill("50");
   await slider.fill("60");
   await expect(split).toHaveCount(1);
   await expect(mine).toHaveCount(0);
