@@ -20,7 +20,7 @@ test.describe("Brede tabeller kan læses (#9329)", () => {
       });
     }
 
-    if (["auctions", "transfers"].includes(name)) {
+    if (["Auktioner", "Transfers"].includes(name)) {
       test(`${name}: den lille tekst bruges kun, hvor pladsen kræver det (ejer 23/12)`, async ({ page }) => {
         const small = page.locator("[data-table-text='small']");
         await page.setViewportSize({ width: 1920, height: 900 });
