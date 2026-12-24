@@ -7,7 +7,7 @@
 // rytter-navne er tastatur-fokuserbare (åbner skuffen); peak-brackets kan trækkes
 // for at om-målrette (snap til nærmeste løb, respekterer lås) — al mutation er også
 // tilgængelig via skuffens knapper (a11y: drag er en mus/touch-forbedring).
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sampleFormCurves } from "../../lib/plannerCurve";
 import { statColor, statTextColor } from "../../lib/statColor";
@@ -17,7 +17,7 @@ import { StarIcon, FlagIcon, CheckIcon, ArrowDownIcon } from "../ui";
 import TerrainTypeGlyph from "../race/TerrainTypeGlyph.jsx";
 import { terrainDisplayType } from "../../lib/terrainTypeIcons";
 import { bucketProfileType } from "../../lib/racePeek.ts";
-import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, railNameLines, formatRaceDateLabel, formatOrdinalShort, placeAxisLabels } from "./plannerShared";
+import { CZ, dateToOrdinal, monthTicks, statusMeta, riderFullName, railName, formatRaceDateLabel, formatOrdinalShort, placeAxisLabels } from "./plannerShared";
 import { isPeakTargetOpen, isYouthPlannerRider } from "./plannerSquadModel";
 
 const VBW = 940, RAIL = 246, RRAIL = 164;
@@ -33,11 +33,26 @@ const CX = RAIL, CW = VBW - RAIL - RRAIL;
 // ~1400px for samme trup uden at gøre form-kurverne uaflæselige.
 // #8419: hovedet har faste raekker, saa intet ligger oven i hinanden: maaneder, terraen, to raekker datoer
 // ("I dag" og loebenes datoer deler dem, se placeAxisLabels).
+// Navnet i venstre skinne: fra flaget til lidt før ratingen.
+const NAME_X = 50, NAME_ROOM = RAIL - 44 - NAME_X - 6, NAME_FONT = "'DM Sans', sans-serif";
 const AXIS = 66, LANE = 64, TOP_PAD = 10, BOT_PAD = 12;
 
 export default function MasterCanvas({ riders: allRiders, races, today, leadupDays, filter, selectedRaceId, selectedRiderId, onSelectRace, onSelectRider, onRetarget, onCreatePeak }) {
   const { t } = useTranslation(["planner", "riderTypes", "races"]);
   const svgRef = useRef(null);
+  const [measureName, setMeasureName] = useState(() => () => 0);
+  useEffect(() => {
+    let live = true;
+    const readFont = () => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      if (!live || !ctx) return;
+      ctx.font = `500 13.5px ${NAME_FONT}`;
+      setMeasureName(() => (text) => ctx.measureText(text).width);
+    };
+    readFont();
+    void document.fonts?.ready.then(readFont);
+    return () => { live = false; };
+  }, []);
   const [drag, setDrag] = useState(null); // { planId, riderId, previewOrd }
   const months = t("months", { returnObjects: true });
 
@@ -65,6 +80,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
     return { startOrd: lo - pad, endOrd: hi + pad };
   }, [visRaces, riders, nowOrd]);
 
+  const clipId = useId();
   const span = Math.max(1, endOrd - startOrd);
   const x = (ord) => CX + ((ord - startOrd) / span) * CW;
   const ordFromClientX = (clientX) => {
@@ -164,6 +180,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
         onPointerUp={dragEnd}
         onPointerLeave={() => { if (drag) dragEnd(); }}
       >
+      <defs><clipPath id={clipId}><rect x={CX} y="0" width={CW} height={H} /></clipPath></defs>
       {/* Måneds-ticks (tids-proportional akse) */}
       {ticks.map((tk, i) => (
         <g key={`m${i}`}>
@@ -314,8 +331,9 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
         const hasSuggestion = suggestionCount > 0;
         const rx0 = VBW - RRAIL + 8;
         // Et langt navn staar paa to linjer; typen rykker ned, saa intet daekker hinanden.
-        const nameLines = railNameLines(riderFullName(rd));
-        const twoLines = nameLines.length > 1;
+        const { lines: nameLines, size: nameSize } = railName(riderFullName(rd), measureName, NAME_ROOM);
+        // Tre linjer staar taettere, saa de og typen stadig er inden for raekken.
+        const [nameY, nameStep, typeY] = nameLines.length > 2 ? [14, 13, 53] : nameLines.length > 1 ? [18, 15, 47] : [24, 0, 39];
 
         return (
           <g key={rd.id}>
@@ -334,17 +352,17 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
               </foreignObject>
             )}
             <text
-              x="50" y={y0 + (twoLines ? 18 : 24)} fontSize="13.5" fill={CZ.ink} style={{ fontFamily: "'DM Sans', sans-serif", fontWeight: 500, cursor: "pointer" }}
+              data-testid="planner-rail-name" x={NAME_X} y={y0 + nameY} fontSize={nameSize} fill={CZ.ink} style={{ fontFamily: NAME_FONT, fontWeight: 500, cursor: "pointer" }}
               tabIndex={0} role="button" aria-label={riderFullName(rd)}
               onClick={() => onSelectRider(rd.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelectRider(rd.id); } }}
-            >{nameLines.map((line, i) => <tspan key={i} x="50" dy={i ? 15 : 0}>{line}</tspan>)}</text>
-            <text x="50" y={y0 + (twoLines ? 47 : 39)} fontSize="10" fill={CZ.t2} style={{ fontFamily: "'DM Sans', sans-serif" }}>{typeLabel}</text>
+            >{nameLines.map((line, i) => <tspan key={i} x={NAME_X} dy={i ? nameStep : 0}>{line}</tspan>)}</text>
+            <text x="50" y={y0 + typeY} fontSize="10" fill={CZ.t2} style={{ fontFamily: "'DM Sans', sans-serif" }}>{typeLabel}</text>
             {/* #2447: OVR-badge farvet efter samme evne-gradient (statColor/statTextColor,
                 SSOT for ALLE rating-visninger) i stedet for en fast ink/gold-kombination
                 der blev ulæselig i dark mode (--text-1 er næsten hvid der → gult tal på
                 hvid bund). */}
-            <rect x={RAIL - 44} y={y0 + 15} width="36" height="22" rx="2" fill={statColor(ovr, { scale: "rating" })} />
+            <rect data-testid="planner-rail-rating" x={RAIL - 44} y={y0 + 15} width="36" height="22" rx="2" fill={statColor(ovr, { scale: "rating" })} />
             <text x={RAIL - 26} y={y0 + 30} textAnchor="middle" fontSize="14" fill={statTextColor(ovr, { scale: "rating" })} style={{ fontFamily: "Inter Tight, monospace", fontWeight: 500 }}>{ovr ?? "—"}</text>
             <text x={RAIL - 26} y={y0 + 45} textAnchor="middle" fontSize="10" fill={CZ.t3} style={{ fontFamily: "Inter Tight, monospace" }}>{t("ovr.label")}</text>
 
@@ -354,11 +372,14 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
             {peaks.length === 0 ? (
               <text x={x((startOrd + endOrd) / 2)} y={yFor(baseline) - 6} textAnchor="middle" fontSize="10" fill={CZ.t3} style={{ fontFamily: "'DM Sans', sans-serif" }}>{t("lane.noPeaks")}</text>
             ) : (
-              <>
+              // Intet lag maa gaa ind over navnet eller status, heller ikke mens en formtop traekkes.
+              <g clipPath={`url(#${clipId})`} data-testid="planner-lane-layers">
                 {/* Build/taper-skygge (optakts-vinduet) */}
-                {peaks.map((p) => (
-                  <rect key={`b${p.id}`} x={x(p.startO - leadupDays)} y={top} width={Math.max(0, x(p.startO) - x(p.startO - leadupDays))} height={bot - top} fill={CZ.ink} opacity="0.08" />
-                ))}
+                {peaks.map((p) => {
+                  // Optakten kan begynde foer kurvens foerste dag; skyggen begynder saa dér, hvor kurven begynder.
+                  const from = x(Math.max(startOrd, p.startO - leadupDays));
+                  return <rect key={`b${p.id}`} data-testid="planner-leadup" x={from} y={top} width={Math.max(0, x(p.startO) - from)} height={bot - top} fill={CZ.ink} opacity="0.08" />;
+                })}
                 {/* Realiseret areal + potentiel (stiplet) + realiseret (fyldt streg) —
                     #4212: kun når der findes mindst én ÆGTE peak (curve er null for
                     en rytter med kun et uaccepteret forslag: en flad baseline er den
@@ -409,7 +430,7 @@ export default function MasterCanvas({ riders: allRiders, races, today, leadupDa
                     </g>
                   );
                 })}
-              </>
+              </g>
             )}
 
             {/* Højre skinne: peak-tokens (#4212: udelukkende ÆGTE peaks — et

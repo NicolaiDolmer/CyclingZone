@@ -134,6 +134,24 @@ export function shownMode(params: URLSearchParams, remembered: PhoneView | null)
   return view === "season" || view === "month" ? view : planningModeFrom(params.get("mode"));
 }
 
+/** Det sted, adressen viser. `raceIdOf` finder loebet: det valgte, hvis det findes, ellers sidens eget valg. */
+export function planningPlaceFrom(
+  params: URLSearchParams,
+  remembered: PhoneView | null,
+  raceIdOf: (asked: string | null) => string | null,
+): PlanningPlace {
+  const day = Number.parseInt(params.get("day") ?? "", 10);
+  const distributing = Number.isFinite(day);
+  const mode = shownMode(params, remembered);
+  return {
+    surface: embeddedSurface(mode, distributing),
+    day: distributing ? day : null,
+    scope: params.get("scope") ?? "mine",
+    raceId: raceIdOf(params.get("race")),
+    week: mode === "week" && !distributing,
+  };
+}
+
 /** Adressen for en visning paa telefonen. */
 export function paramsForPhoneView(prev: URLSearchParams, next: PhoneView): URLSearchParams {
   if (next === "season" || next === "month") return paramsForMode(prev, next);

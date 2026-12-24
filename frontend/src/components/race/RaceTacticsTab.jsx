@@ -1489,6 +1489,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
 
     const teamShown = showOrders && roadOrdersAvailable(stageProfileType);
     const captainSurname = surname(captain?.name ?? null);
+    // Linjen under holdets valg, den samme på computer og telefon. Et endagsløb har intet klassement (#8355).
+    const stanceNote = (stance) => {
+      if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");
+      const why = teamPlanKey(stance, captain?.name ?? null);
+      return /** @type {string} */ (t(why.key, why.params));
+    };
     const teamBar = teamShown ? (
       <>
         <b className="font-semibold text-cz-1">{tt("team.label")}</b>
@@ -1510,9 +1516,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           ))}
         </div>
         <span className="text-xs text-cz-3">
-          {order.breakaway_stance === "neutral"
-            ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader"))
-            : /** @type {string} */ (t(plan.key, plan.params))}
+          {stanceNote(order.breakaway_stance)}
         </span>
       </>
     ) : null;
@@ -1522,10 +1526,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       planValue: selectedTeamPlan ? planName(selectedTeamPlan, readyPlans[selectedTeamPlan]) : tt("phone.planNone"),
       team: teamShown ? {
         label: tt("team.label"), question: tt("team.question"), value: order.breakaway_stance, disabled: stageLocked || saving,
-        options: BREAKAWAY_STANCES.map((stance) => {
-          const why = teamPlanKey(stance, captain?.name ?? null);
-          return { value: stance, label: tt(`team.${stance}`), note: stance === "neutral" ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader")) : /** @type {string} */ (t(why.key, why.params)) };
-        }),
+        options: BREAKAWAY_STANCES.map((stance) => ({ value: stance, label: tt(`team.${stance}`), note: stanceNote(stance) })),
         onPick: (stance) => updateOrder((o) => setBreakawayStance(o, stance)),
       } : null,
       unsavedStages: otherUnsavedStages({ activeStage, draftMatrix, initialMatrix, ordersByStage, initialOrdersByStage, includeOrders: showOrders, bulkStages: Object.keys(bulkDrafts) }),
