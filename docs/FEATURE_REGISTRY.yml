@@ -254,7 +254,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7417
     verified: 2026-12-24
-    note: "Nøgle choose_when_7417 uden række (off). Kun taktiksiden; motor og gemning er uændrede. Venter på ejerens ja til tekster og tænding."
+    note: "Slukket. Kun taktiksiden."
     decision: ejer-beslutning
     decide_by: 2026-12-30
 
