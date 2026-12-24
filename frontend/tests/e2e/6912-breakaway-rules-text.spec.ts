@@ -22,7 +22,7 @@ async function expectLines(page: Page, stage: number, mobile: boolean, lines: Re
       await expect(page.getByTestId("tactics-phone-chase-sheet").getByRole("radio", { name: `${name} ${line}`, exact: true })).toBeVisible();
     } else {
       await panel.getByRole("button", { name, exact: true }).click();
-      await expect(panel.getByText(line, { exact: true })).toBeVisible();
+      await expect(panel.getByText(line, { exact: true }).filter({ visible: true })).toHaveCount(1); // de andre valgs linjer holder pladsen usynligt
     }
   }
 }
