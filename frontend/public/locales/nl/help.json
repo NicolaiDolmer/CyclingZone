@@ -2155,6 +2155,10 @@
       "q": "Wat is de lijn op het tabblad Ontwikkeling?",
       "a": "Dat is de curve van zijn rating van vandaag naar je schatting van zijn potentieel, dezelfde die je overal ziet. Rivalen die je niet hebt gescout, en je eigen jeugdrenners vóór hun eerste 5 trainingen, hebben geen lijn: je ziet alleen de geregistreerde curve."
     },
+    "potentialDate8810Faq": {
+      "q": "Waarom daalde het potentieel van mijn renner op 27 december?",
+      "a": "Vóór die zondag steeg het potentieel van een renner tijdens het seizoen en zakte het weer als er een nieuw begon. Vanaf 27 december 2026 verandert de datum het niet meer. Veel cijfers dalen die dag nog één keer een beetje. De correctie maakt je renners niet slechter. Daarna staat het potentieel bijna stil en beweegt het alleen een beetje als je scout meer weet, of als je renner beter of slechter traint dan normaal. Het cijfer om te volgen is zijn prognose: die stijgt als hij goed traint en daalt als hij minder traint."
+    },
     "developmentProjectionFaq": {
       "q": "Wat is de verwachting op het tabblad Ontwikkeling?",
       "a": "Het is een voorspelling van waar een renner naartoe gaat: een gestreepte lijn van zijn huidige typerating richting een gearceerde doelband, met een grove schatting van na hoeveel seizoenen en op welke leeftijd hij die bereikt. Het is altijd een bereik, nooit een exact getal, omdat niemand het exacte doel van een renner kent. De band is bewust wazig zodat hij niet kan worden teruggerekend naar zijn verborgen potentieel, en hij blijft verborgen voor renners van rivalen die je niet hebt gescout. Twee aparte dingen kunnen hier allebei leeftijd noemen, en ze beantwoorden verschillende vragen: 'Leeftijd bij het doel' is wanneer deze verwachting zijn huidige groei de doelband laat bereiken, wat ruim vóór zijn carrièrehoogtepunt (27-28 jaar) kan gebeuren als hij nog jaren ontwikkelruimte heeft. Een renner wiens niveau nog ver van zijn doel ligt, krijgt een eerlijke regel 'Grote afstand tot het doel' in plaats van een valse 'Nadert het doel', die is gereserveerd voor renners die echt dichtbij zijn."

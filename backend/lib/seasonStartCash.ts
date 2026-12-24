@@ -12,7 +12,7 @@ import {
   UPKEEP_BEFORE_FIRST_RACE_ENABLED,
   UPKEEP_BY_DIVISION,
 } from "./economyConstants.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { getFacilityUpkeepTotal } from "./facilityEngine.js";
 import { previewEmergencyLoan } from "./loanEngine.js";
 import { isParkedTeam } from "./managerParking.js";

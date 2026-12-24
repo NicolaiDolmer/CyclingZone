@@ -92,7 +92,8 @@ Migration: `database/2026-09-22-5443-best-role-data.sql`, nullable kolonner uden
 | Gulv | 1 (aldrig 0) | `computeFrozenSalary` |
 | Loft | Intet | — |
 | Frysning | Ved signering/erhvervelse (auktion, transfer, akademi-promote, seed); rører sig ikke før forlængelse | #1309 |
-| Fri agent (visning) | Samme formel, kun UI-estimat, ryttere uden hold har `salary = NULL` i DB | `marketUtils.resolveRiderSalary` + frontend `marketValues.js` (parity-test `salaryRateParity.test.js`) |
+| Fri agent (visning) | Samme formel som ved køb, kun UI-estimat, når `salary` er NULL, eller når kontrakten er udløbet (`contract_end_season` før den aktive sæson) eller mangler et slut. Løber kontrakten stadig, vises den gemte løn | `isSalaryEstimate` + `getRiderSalary` i frontend `marketValues.js`; søgningens filter og sortering: `salaryBranches` i `salaryFilter.js` (parity-test `salaryRateParity.test.js`). Samme regel som `contractRanOut` i backend `auctionSeasonChange8875.ts` |
+| Undtagelser i visningen | En stoppet rytter beholder sin gemte løn. Er sæsonen ukendt, eller har siden ikke hentet `team_id` og `contract_end_season`, vises den gemte løn | `isSalaryEstimate` |
 | Akademi/ungdom | **Samme `computeFrozenSalary`-formel som senior** siden #3989 (verificeret: `academyIntake.js`, `academyTransfer.js` importerer `computeFrozenSalary`, ikke `ACADEMY.SALARY_RATE`) | — |
 
 **Fælles kontraktloft (#7138, ejer 23/10 + 26/11, valg A).** Enhver ny kontrakt løber

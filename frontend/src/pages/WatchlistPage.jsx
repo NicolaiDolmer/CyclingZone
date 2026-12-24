@@ -10,7 +10,7 @@ import RiderNameCell from "../components/rider/RiderNameCell";
 import RiderBadges from "../components/rider/RiderBadges";
 import RiderTypeBadge from "../components/rider/RiderTypeBadge";
 import TeamCell from "../components/rider/TeamCell";
-import { ageBadgeKey, getRiderAge } from "../lib/riderAge";
+import { ageBadgeKey, getRiderAge, seasonNumberFromReferenceYear } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { useIsMobileViewport } from "../hooks/useMediaQuery";
 import { statStyle, statPlateStyle } from "../lib/statColor";
@@ -138,7 +138,7 @@ export default function WatchlistPage() {
       .from("rider_watchlist")
       .select(`id, note, created_at,
         rider:rider_id(id, firstname, lastname, birthdate, market_value, is_u25,
-          salary, current_production_value, team_id, nationality_code, primary_type, secondary_type, prize_earnings_bonus, ${ABILITY_SELECT},
+          salary, contract_end_season, current_production_value, team_id, nationality_code, primary_type, secondary_type, prize_earnings_bonus, ${ABILITY_SELECT},
           team:team_id(id, name))`)
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
@@ -487,7 +487,7 @@ export default function WatchlistPage() {
     },
     {
       ...sheet.salary, tight: standard, header: t("thSalary"), numeric: true, sortKey: "salary",
-      render: (entry) => formatNumber(getRiderSalary(entry.rider)),
+      render: (entry) => formatNumber(getRiderSalary(entry.rider, seasonNumberFromReferenceYear(seasonYear))),
     },
     {
       ...sheet.potential, header: t("thPotential"), sortKey: "_scoutMid",

@@ -82,7 +82,7 @@ import { runAdminSimulateStage, buildRaceSimEmbed } from "./lib/adminSimulateRac
 import { makeEnsureSeasonStandings } from "./lib/seasonStandingsBootstrap.js";
 import { updateStandings } from "./lib/economyEngine.js";
 import { runStarterSquadHealSweep } from "./lib/starterSquadHealSweep.js";
-import { runAcademyHealSweep } from "./lib/academyHealSweep.js";
+import { runAcademyHealSweep } from "./lib/academyHealSweep.ts";
 import { runRiderDeriveHealSweep } from "./lib/riderDeriveHealSweep.js";
 import { runAiTeamTrimHealSweep } from "./lib/aiTeamTrimHealSweep.js";
 import { singleFlight } from "./lib/singleFlight.js";

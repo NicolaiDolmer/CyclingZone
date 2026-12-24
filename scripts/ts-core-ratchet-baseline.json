@@ -60,19 +60,19 @@
       "globs": [
         "lib/academy*"
       ],
-      "jsFileCount": 11,
-      "tsErrorCount": 216,
+      "jsFileCount": 8,
+      "tsErrorCount": 202,
       "files": {
         "lib/academyAgeFocus.ts": 0,
         "lib/academyBoardGift.ts": 0,
         "lib/academyDisclosure.ts": 0,
         "lib/academyDriftFlag.ts": 0,
-        "lib/academyFlag.js": 4,
+        "lib/academyFlag.ts": 0,
         "lib/academyGenerator.js": 28,
         "lib/academyGraduation.js": 79,
         "lib/academyGraduationRelease.ts": 0,
-        "lib/academyGraduationSweep.js": 6,
-        "lib/academyHealSweep.js": 4,
+        "lib/academyGraduationSweep.ts": 0,
+        "lib/academyHealSweep.ts": 0,
         "lib/academyIntake.js": 56,
         "lib/academyIntake2View.ts": 0,
         "lib/academyIntakeExpiryFlag.ts": 0,
@@ -155,7 +155,7 @@
     }
   },
   "totals": {
-    "jsFileCount": 20,
-    "tsErrorCount": 546
+    "jsFileCount": 17,
+    "tsErrorCount": 532
   }
 }

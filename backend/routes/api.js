@@ -364,7 +364,7 @@ import { injuryRisk } from "../lib/riderCondition.js";
 import { resolveProgram } from "../lib/dailyTraining.js";
 import { copenhagenDateString } from "../lib/copenhagenTime.js";
 import { buildNextScheduledUpdates } from "../lib/nextScheduledUpdates.js";
-import { ACADEMY, isAcademyEnabled } from "../lib/academyFlag.js";
+import { ACADEMY, isAcademyEnabled } from "../lib/academyFlag.ts";
 import { isSeasonSignupEnabled } from "../lib/seasonSignupFlag.js";
 import { isDormantManager } from "../lib/managerActivity.js";
 import { intakeOfferExpiryDaysFor, signingFeeForSource, isMissingSchemaError as isMissingIntakeSourceSchema } from "../lib/academyIntakeSource.ts";
@@ -4093,6 +4093,14 @@ async function resolveTeamDivisionForSeason({ teamId, season, currentDivisionId 
   return { divisionId: data?.league_division_id ?? null, pending: false };
 }
 
+// #8419: sæsonmatrixens pulje. En tidligere sæson følger divisionen dengang, som kalenderen (#6875).
+// En kommende sæson viser fortsat løbene i den nuværende division, som siden selv kalder "forventet".
+async function resolveSeasonMatrixPoolId({ team, season }) {
+  const currentDivisionId = team?.league_division_id ?? null;
+  const { divisionId, pending } = await resolveTeamDivisionForSeason({ teamId: team.id, season, currentDivisionId });
+  return pending ? currentDivisionId : divisionId;
+}
+
 // Guard: mål-løbet er i holdets kalender = holdets division + aktiv sæson. Ejeren
 // planlægger peaks FORUD (før trup-udtagelse), så vi kræver IKKE en race_entries-
 // række (division-tilhør er "dit holds løb", addendum §8 Q3-kandidat). Returnerer
@@ -5502,17 +5510,17 @@ router.get("/races/selection/season", requireAuth, async (req, res) => {
     const seasonNumber = Number(seasonNumberRaw);
     const wantsExplicitSeason =
       Number.isFinite(seasonNumber) && seasonNumberRaw !== undefined && seasonNumberRaw !== "";
-    const seasonQuery = supabase.from("seasons").select("id, number");
+    const seasonQuery = supabase.from("seasons").select("id, number, status");
     const [{ data: season, error: seasonErr }, { data: activeSeasonRow, error: activeErr }] = await Promise.all([
       wantsExplicitSeason ? seasonQuery.eq("number", seasonNumber).maybeSingle() : seasonQuery.eq("status", "active").maybeSingle(),
       supabase.from("seasons").select("number").eq("status", "active").maybeSingle(),
     ]);
     if (seasonErr) throw new Error(`seasons (selection/season): ${seasonErr.message}`);
     if (activeErr) throw new Error(`seasons (active check, selection/season): ${activeErr.message}`);
-    const ownPoolId = req.team?.league_division_id ?? null;
     if (!season) {
-      return res.json({ enabled: true, season: null, ownPoolId, readOnly: false, races: [], riders: [], entries: [], withdrawnRaceIds: [], dayDates: [] });
+      return res.json({ enabled: true, season: null, ownPoolId: req.team.league_division_id ?? null, readOnly: false, races: [], riders: [], entries: [], withdrawnRaceIds: [], dayDates: [] });
     }
+    const ownPoolId = await resolveSeasonMatrixPoolId({ team: req.team, season });
     const readOnly = activeSeasonRow != null && season.number !== activeSeasonRow.number;
 
     // #5517: seniorløbene (squads.withSeniorSquadScope).

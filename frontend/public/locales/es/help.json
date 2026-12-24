@@ -2155,6 +2155,10 @@
       "q": "¿Qué es la línea de la pestaña Desarrollo?",
       "a": "Es la curva desde su valoración de hoy hacia tu estimación de su potencial, la misma que ves en todas partes. Los rivales que no has ojeado, y tus ciclistas jóvenes antes de sus primeros 5 entrenamientos, no tienen línea: solo ves la curva registrada."
     },
+    "potentialDate8810Faq": {
+      "q": "¿Por qué bajó el potencial de mi ciclista el 27 de diciembre?",
+      "a": "Antes de ese domingo, el potencial de un ciclista subía durante la temporada y volvía a bajar al empezar una nueva. Desde el 27 de diciembre de 2026 la fecha ya no lo mueve. Muchos números bajan un poco por última vez ese día. La corrección no hace peores a tus ciclistas. Después, el potencial casi no se mueve: solo cambia un poco cuando tu ojeador sabe más o cuando tu ciclista entrena mejor o peor de lo normal. El número que debes seguir es su pronóstico: sube cuando entrena bien y baja cuando entrena menos."
+    },
     "developmentProjectionFaq": {
       "q": "¿Qué es la proyección de la pestaña Desarrollo?",
       "a": "Es un pronóstico de hacia dónde se encamina un ciclista: una línea discontinua desde su valoración de tipo actual hacia una banda objetivo sombreada, con una estimación aproximada de cuántas temporadas y a qué edad llega. Es siempre un rango, nunca un número exacto, porque nadie conoce el objetivo exacto de un ciclista. La banda es deliberadamente difusa para que no pueda deducirse su potencial oculto, y permanece oculta para los ciclistas rivales que no has ojeado. Aquí dos cosas distintas pueden mencionar la edad, y responden a preguntas diferentes: “Edad objetivo” es cuándo espera esta proyección que su crecimiento actual llegue a su banda objetivo, lo que puede ocurrir bastante antes de su pico de carrera (27-28 años) si aún le quedan años de margen de desarrollo. A un ciclista cuyo nivel sigue lejos de su objetivo se le muestra una honesta línea “Mucha distancia al objetivo” en lugar de un falso “Acercándose al objetivo”, reservado para ciclistas que están realmente cerca."
