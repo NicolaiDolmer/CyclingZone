@@ -70,7 +70,7 @@ for (const width of [360, 390]) {
 
 // Vælger spilleren selv tre lange kolonner, må lange ord deles, men kun i få stykker,
 // og ingen kolonne må skubbes ud over skærmen.
-const CHOSEN = { mellemlange: ["stage_wins", "gc_wins", "classic_wins"], længste: ["pts_wins", "mtn_wins", "young_wins"] };
+const CHOSEN = { mellemlange: ["stage_wins", "gc_wins", "classic_wins"], længste: ["pts_wins", "mtn_wins", "young_wins"], præmie: ["prize_earned", "pts_wins", "mtn_wins"] };
 for (const lang of ["da", "en", "nl", "fr", "es"]) {
   test(`#9495 tre selvvalgte lange kolonner er læselige og inden for skærmen på 360 px (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 844 });
@@ -91,8 +91,18 @@ for (const lang of ["da", "en", "nl", "fr", "es"]) {
       await rankingTable(page).locator("thead th button").last().click();
       await page.evaluate(() => document.fonts.ready);
       // Før stod de længste ord på op til 18 linjer.
-      expect((await headerWordLines(page)).filter(({ lines }) => lines > 3), name).toEqual([]);
+      expect((await headerWordLines(page)).filter(({ lines }) => lines > 4), name).toEqual([]);
       expect(await rankingTable(page).evaluate((node) => node.getBoundingClientRect().right), name).toBeLessThanOrEqual(360 - 16 + 1);
+      // Et langt efternavn på plads 100 må ikke kortes af: der er ingen vej til hele navnet på telefon.
+      expect(await rankingTable(page).locator("tbody tr").first().evaluate((row) => {
+        const name = [...row.querySelectorAll("a, a *")].find((el) => !el.children.length && el.textContent!.trim())!;
+        const rank = [...row.querySelectorAll("span")].find((el) => el.textContent!.trim() === "1")!;
+        rank.textContent = "100";
+        name.textContent = "Mikkel Christophersen";
+        let el: Element | null = name;
+        while (el && getComputedStyle(el).textOverflow !== "ellipsis") el = el.parentElement;
+        return el ? el.scrollWidth - el.clientWidth : 0;
+      }), name).toBeLessThanOrEqual(0);
     }
   });
 }

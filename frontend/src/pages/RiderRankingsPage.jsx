@@ -91,14 +91,17 @@ const OWNER_FILTERS = [
 // #9495: på telefon må en overskrift aldrig falde sammen til et bogstav pr. linje.
 // Visningen Sejre har tre faste kolonner, og de er målt: her står alle ord hele, og
 // rytterkolonnen giver pladsen. Vælger spilleren selv kolonner, kan alle tre være
-// lange. Så må ord over 8 bogstaver deles, men aldrig i stykker under 7-8 tegns bredde,
-// ellers skubber de den sidste kolonne ud over skærmen eller korter rytterens navn af.
+// lange. Så må ord over 8 bogstaver deles, men aldrig i stykker under 6-8 tegns bredde,
+// og kolonnen får smal luft. Ellers skubber de den sidste kolonne ud over skærmen eller
+// tager så meget plads, at et langt efternavn bliver kortet af.
 const WHOLE_WORD_MAX = 8;
+/** @param {string} label */
+const hasLongWord = (label) => label.split(/\s+/).some(word => word.length > WHOLE_WORD_MAX);
 /** @param {string} label @param {boolean} whole */
 function phoneHeader(label, whole) {
-  return whole || label.split(/\s+/).every(word => word.length <= WHOLE_WORD_MAX)
+  return whole || !hasLongWord(label)
     ? <span className="hyphens-none wrap-normal">{label}</span>
-    : <span className="inline-block min-w-[7ch] min-[380px]:min-w-[8ch] hyphens-auto wrap-anywhere">{label}</span>;
+    : <span className="inline-block min-w-[6ch] min-[380px]:min-w-[8ch] hyphens-auto wrap-anywhere">{label}</span>;
 }
 
 /** @param {string} label @param {boolean} [whole] */
@@ -412,6 +415,7 @@ export default function RiderRankingsPage() {
       key: col.key,
       ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
+      tight: isMobile && hasLongWord(t(col.labelKey)),
       sortKey: col.key,
       render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} hot={hotNumber} />,
     })),
@@ -444,6 +448,7 @@ export default function RiderRankingsPage() {
       key: col.key,
       ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
+      tight: isMobile && hasLongWord(t(col.labelKey)),
       sortKey: col.key,
       render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} hot={hotNumber} />,
     })),
