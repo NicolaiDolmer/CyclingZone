@@ -221,6 +221,7 @@
   "divisionPending": {
     "title": "Je divisie voor seizoen {number} wordt bepaald bij de seizoenswissel",
     "body": "Promotie en degradatie worden vastgesteld wanneer het huidige seizoen sluit, dus ik kan je nog niet zeggen welke kalender de jouwe is. Hieronder staan de koersen van seizoen {number} voor elke divisie, zodat je de route toch al kunt bestuderen.",
+    "routes": "Onder Seizoen kun je de routes van alle divisies bekijken.",
     "hint": "Pieken voor seizoen {number} gaan open zodra je divisie vaststaat."
   },
   "expectedDivision": {

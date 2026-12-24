@@ -98,3 +98,10 @@ test("#7239: den delte kaptajn huskes i udkastet og nulstilles hvis han faldt ud
   assert.equal(reconcileSelectionDraft(draft, [{ id: "r1" }, { id: "r4" }]).coCaptainId, "r4");
   assert.equal(reconcileSelectionDraft(draft, [{ id: "r1" }]).coCaptainId, null);
 });
+
+test("#8419: et fravalg af kaptajnen huskes i udkastet", () => {
+  rememberSelectionDraft("race-declined", { ...DRAFT, declinedCaptainIds: ["r2"] });
+  assert.deepEqual(readSelectionDraft("race-declined")?.declinedCaptainIds, ["r2"]);
+  assert.deepEqual(reconcileSelectionDraft(readSelectionDraft("race-declined"), [{ id: "r1" }, { id: "r2" }]).declinedCaptainIds, ["r2"]);
+  forgetSelectionDraft("race-declined");
+});
