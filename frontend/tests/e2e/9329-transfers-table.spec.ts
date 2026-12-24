@@ -418,6 +418,21 @@ test.describe("computer", () => {
         await expect(page.getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
       }
     }
+    // Er et land valgt, kan ordet være langt: så er titellinjen som uden teksten, og teksten står i tællelinjen.
+    const country = page.getByTestId("table-title-bar").getByRole("combobox").first();
+    await expect(country).toHaveValue("Alle landen");
+    await country.click();
+    await page.getByRole("option").nth(1).click();
+    await expect(country).not.toHaveValue("Alle landen");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    for (const width of [1400, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(height, { message: `land valgt ${width}` }).toBeLessThan(50);
+      await expect(page.locator("[data-market-count]").getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
+    }
+    await country.click();
+    await page.getByRole("option").first().click();
+    await expect(country).toHaveValue("Alle landen");
     // Den længste udgave: sorteret efter en skjult kolonne med langt navn, og knappen tilbage til de nyeste.
     await page.locator('th[data-col-key="bestRole"] button').click();
     await page.getByTestId("table-columns-open").click();

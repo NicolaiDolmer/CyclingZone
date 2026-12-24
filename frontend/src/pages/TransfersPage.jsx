@@ -1922,17 +1922,19 @@ export default function TransfersPage() {
   const canSortNewest = standardDesktop && marketShown && !marketShown.includes("listed") && !(marketSort === "listed" && marketSortDir === "desc");
 
   // Titellinjen må ikke få en linje mere; ellers står teksten i tællelinjen, der altid kan ses. Målt på fem sprog:
-  // fra 1600 px er der altid plads, fra 1400 px kun uden knappen og uden de længere spanske og franske ord.
-  const noteInBar = widestBar || (roomyBar && !canSortNewest && !/^(es|fr)/.test(i18n.language));
+  // fra 1600 px er der plads, fra 1400 px kun på dansk og engelsk uden knappen. Er et land eller
+  // en rolle valgt, kan ordet være langt, og så er titellinjen præcis som uden teksten.
+  const { nationality_code: country, rider_type: naturalRole, best_role: bestRole } = riderFilters.filters;
+  const noteInBar = !country && !naturalRole && !bestRole && (widestBar || (roomyBar && !canSortNewest && /^(da|en)/.test(i18n.language)));
   const sortNote = (hiddenSort || canSortNewest) ? (
-    <>
+    <span className="inline-flex items-center gap-3">
       {hiddenSort && <span ref={sortNoteRef} tabIndex={-1} className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>}
       {canSortNewest && (
         <button type="button" data-testid="market-sort-newest" onClick={sortNewestFirst} className="min-h-7 whitespace-nowrap text-xs text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">
           {t("marketSort.newest")}
         </button>
       )}
-    </>
+    </span>
   ) : null;
 
   function marketNameCell(l) {
