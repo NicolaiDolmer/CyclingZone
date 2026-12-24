@@ -78,6 +78,7 @@ export function sqlClient(db) {
         await db.exec("COMMIT");
         return url.pathname.includes("/rpc/") ? Response.json(rows[0].value) : new Response(null, { status: 204 });
       } catch (error) {
+        // best-effort: nothing is hidden. The error is the response, as PostgREST sends it.
         await db.exec("ROLLBACK");
         return Response.json({ code: error.code, message: error.message }, { status: 400 });
       }
