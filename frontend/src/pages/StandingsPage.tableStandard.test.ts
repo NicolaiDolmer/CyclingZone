@@ -73,6 +73,13 @@ test("ingen egen sortering eller kolonnevisning: stillingen har fast rækkefølg
   assert.doesNotMatch(code, /hiddenColumns|useAccountColumnChoice/, "ingen egen kolonnevisning ved siden af tabellen");
 });
 
+test("ejer 23/12: Plads er sin egen kolonne i begge visninger, og Sammenlign følger med", () => {
+  assert.match(code, /key: "rank", slot: "rank", header: t\("thRank"\), numeric: true, locked: true,\s+render: \(s\) => <span className="flex justify-end">\{renderRankButton\(s\)\}<\/span>/);
+  assert.match(code, /columns: \[rankColumn, \.\.\.columns\]\.map\(/);
+  assert.match(code, /\{!standardRows && renderRankButton\(s\)\}/, "slukket og på telefon står pladsen i navnecellen som før");
+  assert.equal(code.match(/toggleSelect\(s\.team_id, e\)/g)?.length, 1, "én knap til Sammenlign pr. hold");
+});
+
 test("op- og nedrykning, mig-markering og FLIP går uændret gennem tabellens props", () => {
   assert.match(code, /rowZone=\{\(s\) => \(isPromotionRow\(s\) \? "success" : isRelegationRow\(s\) \? "danger" : null\)\}/);
   assert.match(code, /rowProps=\{rowProps\}/);

@@ -1,0 +1,23 @@
+{
+  "version": "7.713",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "area": "interface",
+      "en": {
+        "title": "Rider rankings: headings are readable on phones",
+        "body": "In the Wins view, the Classics heading ran down the screen one letter per line. It now fits on one line."
+      },
+      "da": {
+        "title": "Rytterranglisten: overskrifterne kan læses på telefon",
+        "body": "I visningen Sejre stod overskriften Klassikere med ét bogstav pr. linje. Nu står den på én linje."
+      },
+      "refs": [
+        9495
+      ]
+    }
+  ]
+}

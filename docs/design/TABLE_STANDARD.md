@@ -99,7 +99,7 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 | Ingen rækker | Ingen sumlinje | Ingen sumlinje |
 
 - **Teknik:** linjen er tabellens `<tfoot>` (`dataTable/SummaryRow.tsx`), så den har rækkernes kolonnebredder. Pladsen er almindelig CSS (`summaryTextClass`): feltet er `minmax(0, max-content)`, altså et ønske om bredde uden et krav. Kun to spørgsmål måles: kan tabellen rulle vandret (`data-fit="wide"`), og støder to tekster sammen (`data-fit="rows"`)? Der måles, når kolonnesættet skifter, og når rammen, en overskrift eller en tekst på linjen får en ny størrelse, ikke ved hver gentegning. Linjen virker i både `TanstackDataTable` og den gamle `DataTable`, altså med `tanstack_table_9074` både tændt og slukket.
-- **Over 100 rækker:** den virtualiserede krop låser kolonnerne til deres målte bredde. Den måler uden summerne (`withoutSums`), så linjen aldrig låses med. Kolonnerne læses og låses én ad gangen; uden sumlinje er tabellen derfor den samme som før, uanset antal rækker.
+- **Virtualiseret (over 400 rækker i `StandardDataTable`, 100 i `TanstackDataTable`):** den virtualiserede krop låser kolonnerne til deres målte bredde. Den måler uden summerne (`withoutSums`), så linjen aldrig låses med. Kolonnerne læses og låses én ad gangen; uden sumlinje er tabellen derfor den samme som før, uanset antal rækker.
 - **Afviger fra tegningen:** tegningen viser telefonens linje på 40 px med tal og CZ$ på samme linje. Den er 52 px, fordi navnekolonnen og rækkerne skal være uændrede.
 - **CZ$ kun i sumlinjen (ejer 17/12, #9447):** beløb i rækkerne er rene tal (`formatNumber`), summen har `CZ$` (`formatCz`). Gælder Værdi og Løn på Mit hold og Løn på Klub.
 - **Farver:** `--table-sum` og `--table-sum-rule`. Topkanten er en hairline, aldrig en skygge. Tal i `--text-1` med vægt 650, aldrig guld (P3).
@@ -109,12 +109,23 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 
 - Spilleren kan flytte, vise og skjule kolonner i **alle** tabeller, gemt på kontoen. Telefon og computer har hver sin rækkefølge og hvert sit valg. Navnet står altid først. Computer: træk og tastatur. Telefon: pile i kolonnearket. Én knap sætter alt tilbage.
 - Standardrækkefølge: Navn, Rating (kun tallet, også på telefon), Bedste rolle nu (én rolle, hele ordet), Potentiale, Naturlig rolle (på én linje), Alder, Værdi, Løn, Kontrakt, Form, Træthed, Status, Evner. Begge roller er synlige fra start på computer. En side må udelade kolonner, aldrig bytte om. Ønskestjernen og Sammenlign er smalle kolonner lige efter navnet, Hold står efter Alder; andre kolonner uden for listen (Omdømme) står efter Status. Ved 1440 px kan de ses uden rul på dansk, engelsk og hollandsk; på spansk og fransk skubber de lange rollenavne Hold ud.
-- Ranglister: placeringen har sin egen smalle kolonne «Plads» allerførst; verdensranglisten også «Ændring». Den grå bjælke under holdnavnet i Stilling fjernes.
-- Auktioner på computer (ejer 21/12, #9442) viser som standard Nation, Rytter, ønskestjerne, Rating, Potentiale, Alder, Værdi, Løn, Højeste bud, Status, Tid tilbage, Mærker, Sælger, CLM, TMP, PCH og Byd. De øvrige evner vælges i kolonnearket. Status kan sorteres og viser bl.a. «Du fører» / «Overbudt». Ved 1440 px skal alle 17 kolonner stå helt med Live bud til højre. Ved denne bredde har almindelige rækker med mus samme højde som med kontakten slukket (43 px med Live bud til højre). Rytternavnet står på én linje med ellipsis og fuldt navn i title. Budfelt, Byd, + Autobud og menu står på én linje. Rollen kan stå under ratingen.
+- Ranglister på computer: placeringen har sin egen smalle kolonne «Plads» allerførst; verdensranglisten også «Ændring» lige efter (ejer 23/12). Derefter flag, så navn. Telefonen har dagens tabel. Den grå bjælke under holdnavnet i Stilling fjernes.
+- Auktioner på computer (ejer 21/12, #9442) viser som standard Nation, Rytter, ønskestjerne, Rating, Potentiale, Alder, Værdi, Løn, Højeste bud, Status, Tid tilbage, Mærker, Sælger, CLM, TMP, PCH og Byd. De øvrige evner vælges i kolonnearket. Status kan sorteres og viser bl.a. «Du fører» / «Overbudt». Ved 1440 px skal alle 17 kolonner stå helt med Live bud til højre. Ved denne bredde har almindelige rækker med mus samme højde som med kontakten slukket (43 px med Live bud til højre). Budfelt, Byd, + Autobud og menu står på én linje.
+- Auktioner og Ønskeliste på computer (ejer 23/12) afløser to valg fra 21/12: rytternavnet skæres aldrig af (hele navnet, på to linjer når pladsen ikke rækker), og «Bedste rolle nu» er sin egen kolonne med hele ordet efter Rating. Byderens og sælgerens navn fylder også højst to linjer. Kolonnerne bruger pladsen, før noget brydes. Live bud er lukket fra start på skærme under 1800 px, og knappen «Live bud» åbner det (huskes på enheden); på bredere skærme står det som før. Med feltet lukket står navnet på én linje, og Sælger og evnerne ses ved at rulle; Byd står fast.
+- Auktioner på computer (ejer 23/12): højeste bud, status og tid tilbage kan altid ses ved budfeltet, ved alle bredder, også når der rulles, og når Live bud er åbent. Kolonnerne har `keep`: de står på deres plads i rækkefølgen, men glider aldrig ud bag navnet eller Byd. Live bud er 280 px bredt som før; under 1024 px står det under tabellen.
+- Auktioner på computer (ejer 23/12): rækkefølgen er ønskestjerne, Alder, Rating, Bedste rolle nu, Potentiale, Mærker, Værdi, Løn, så de første også kan ses i et smalt vindue. Siden vælger pladsen med `place`; `slot` og den fælles rækkefølge er uændret. I den lille tekst står FLASH og U25 under hinanden.
+- En fast kolonne (`keep`), der dækker andre, kan sorteres, men ikke trækkes; den flyttes i kolonnevalget. `widest` på en lang tabel holder rækkerne med de længste navne tegnet, så kolonnerne ikke bliver bredere under rul.
+- Tekststørrelsen (ejer 23/12): en tabel med `fitText` (Auktioner, Transfers) har dagens størrelse, når kolonnerne kan være der. Er der for lidt plads, bliver knapper og mærker først smallere (`data-table-snug`); den lille tekst kommer kun, når tabellen ellers stadig skulle rulle.
+- Navne skæres aldrig af, heller ikke holdnavne på Verden. Er der ikke plads til valgene i titellinjen, går de ned på næste linje.
+- Nation er kun flaget på computer, også på Holdprofil (ejer 23/12); landets navn er flagets titel og billedtekst. Kolonneknappen viser ikon og antal, ikke ordet.
+- Luft og hele ord (ejer 23/12): mindst 8 px mellem indholdet i to nabokolonner og 3 px mellem evnernes navne; intet skæres af i en celle, der kan ses; overskrifter fylder højst to linjer og deler aldrig et ord. Skal tabellen rulle, vises kun hele kolonner fra start: den kolonne, kanten ville skære over, skubbes helt ud, og pladsen bliver luft. Alt, der kunne ses uden at rulle i den gamle tabel ved 1440 px, kan ses i den nye. Målt af `tests/e2e/9329-table-legibility.spec.ts` for alle brede tabeller.
+- Ønskelisten har Naturlig rolle på to linjer på computer (ejer 23/12), så Værdi kan ses ved 1440 px. En besked i Byd-kolonnen på Auktioner fylder højst 12rem.
+- Rytterdatabasen på telefon er præcis dagens tabel, også med kontakten tændt (ejer 20/12 og 23/12).
+- Sorteringspilen står ved siden af overskriftens tekst. Kun i de smalle evnekolonner (TASTE P22) og i telefonens tre kolonner står den under.
 - Auktioner på telefon (ejer 21/12, #9442) bruger ved højst 640 px den hidtidige tabel i begge kontaktstillinger, med mærket over beløbet, samme filterlinje, 2/5-vælger og uændrede valg på enheden.
 - Telefon: kantet skifter mellem visninger (Overblik | Evner) til venstre i tabellens top og knappen Kolonner med navn til højre. Ingen runde knapper.
 - Telefon, navn: flag og hele navnet på én linje, efternavnet fremhævet (600), intet andet i feltet. Det brydes kun, når der ikke er plads, og forkortes aldrig, heller ikke i Fuld tabel. Trøje- og talentmærker står i Status, ikke i navnefeltet. Tabellen går helt ud til skærmens kanter (ingen ramme i siderne, ingen radius), rækker 44 px.
-- Formen følger pladsen, ikke enheden: fra 480 px ramme vises computerens form, også på en tablet. En telefonskærm (højst 640 px) har altid telefonens.
+- Formen følger pladsen, ikke enheden: fra 460 px ramme vises computerens form, også på en tablet. En telefonskærm (højst 640 px) har altid telefonens.
 - Et valg skrives aldrig, før kontoens eget er læst; ændringen flettes ind. Kan det ikke gemmes, siger tabellen det, prøver igen og melder ikke «skjult» til skærmlæseren.
 - Hver tabel har sin **egen** kontakt, `table_<id>_9329`. Beta får den én dag før alle.
 
@@ -128,7 +139,7 @@ Erstatter §3 og §5 punkt 1. Filerne ligger i `frontend/src/components/ui/dataT
 | `standardColumns.ts` | Standardrækkefølgen og telefonens kolonner (rene regler) |
 | `standardStyles.ts` | Rækkehøjde (33 px; 44 px i telefonens form; 45 px ved touch ellers), fast placering, flag og navn |
 | `ColumnPanel.tsx`, `useReorderDrag.ts`, `reorderModel.ts` | Kolonnevælgeren og træk |
-| `useColumnWidths.ts`, `StandardVirtualRows.tsx` | Stabil bredde; kun synlige rækker tegnes over 100 |
+| `useColumnWidths.ts`, `StandardVirtualRows.tsx` | Stabil bredde; kun synlige rækker tegnes over 400, så markedets opslag alle kan findes med browserens søgning |
 | `lib/tableColumnChoice.ts`, `lib/userUiPrefs.ts` | Valget på kontoen: `table_hidden_columns_<id>` og `table_column_order_<id>`, på telefon `table_phone_hidden_columns_<id>` og `table_phone_column_order_<id>` |
 | `lib/tableRegistry.ts` + `backend/lib/tableRegistry.js` | Listen over tabeller, kontakter og nøgler |
 
@@ -143,16 +154,20 @@ Erstatter §3 og §5 punkt 1. Filerne ligger i `frontend/src/components/ui/dataT
 
 `TanstackDataTable`, `accountColumnChoice.ts` og `columnSheet.ts` arkiveres, når den sidste tabel er skiftet.
 
-**Kolonnevælgeren (ejer 17/12):** «Vises» øverst i tabellens rækkefølge (navnet «Altid først», kryds skjuler, træk på computer, pile på telefon), «Skjult» nederst (plus viser). Antal ved hver overskrift, «Færdig» øverst, «Sæt tilbage til standard» i arkets faste bund.
+**Kolonnevælgeren (ejer 17/12):** «Vises» øverst i tabellens rækkefølge (navnet «Altid først», kryds skjuler, træk på computer, pile på telefon), «Skjult» nederst (plus viser). Øverst kan hver gruppe, fx alle evner, skjules eller vises med ét tryk (23/12). Antal ved hver overskrift, «Færdig» øverst, «Sæt tilbage til standard» i arkets faste bund.
 
 **Sådan bruges valgene fra 17/12 på en side:**
 
 | Valg | Sådan |
 |---|---|
-| «Plads» / «Ændring» | `slot: "rank"` / `slot: "rank_change"`. Plads står fast allerførst, Ændring lige efter navnet |
+| «Plads» / «Ændring» | `slot: "rank"` / `slot: "rank_change"`. Begge står fast forrest, før flag og navn. Plads låses med `locked: true`; Ændring kan skjules |
 | Status for sig på computer, mærket under beløbet på telefon | Kolonnen får `slot: "status"`, `sortKey` og `phoneColumn: false`; beløbet tegner mærket, når `ctx.form === "phone"` |
-| Skifter mellem visninger | `views={{ label, value, onChange, options: [{ value, label, hidden }] }}`, hvor `hidden` er de kolonner, visningen udelader. Kun telefon; computeren viser alt |
+| Skifter mellem visninger | `views={{ label, value, onChange, options: [{ value, label, hidden, shown }] }}`. `hidden` er de kolonner, visningen udelader; `shown` vises altid i den, også når spilleren har skjult dem i en anden visning. Kun telefon, medmindre siden selv har et skift på computer (`computer: true`) |
 | Ønskestjerne / Sammenlign / Hold | `slot: "watch"` / `slot: "compare"` / `slot: "team"` |
+| Navne på højst to linjer | `shrink: true` i `standardProps` og `<TwoLines text={navn} />` (eller `<RiderNameCell twoLines />`) i cellen. Én linje, når der er plads |
+| Rammen er lige akkurat fyldt | `tightHeads: true`: kun den kolonne, der sorteres efter, får plads til pilen ved siden af ordet. De andres svage pil står under ordet (Transfers med auto-pris) |
+| Tabellen fylder hele pladsen | `fill: true` (Stilling og Verden, ejer 23/12). Ellers er den så bred som sit indhold |
+| Dagens tabel på telefon | `isMobile && engine.standard ? { ...engine.before, standard: false } : engine` |
 | Kort overskrift (evner) | `header` har hele ordet til skærmlæser og hover, `phoneHeader` viser det på telefon |
 | Navnet på telefon | `<RiderNameCell nameOnly={ctx.form !== "table"} />` |
 | Kant til kant | Sker af sig selv. Har siden en anden luft end 16 px om tabellen, sætter den `--page-gutter` |

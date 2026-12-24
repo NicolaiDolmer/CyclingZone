@@ -257,7 +257,7 @@ test.describe("race_library_v2 TIL", () => {
     await expect(dialog.getByText(/Bedste bud: Lei Wu/)).toBeVisible();
     // Den ene guld-knap til udtagelsen + "Aabn loebet" til loebssiden.
     await expect(dialog.getByRole("link", { name: "Åbn løbet" })).toHaveAttribute("href", "/races/lib-namur");
-    await expect(dialog.getByRole("link", { name: "Udtag hold" })).toHaveAttribute("href", /\/planning\?tab=selection&day=\d+$/);
+    await expect(dialog.getByRole("link", { name: "Udtag hold" })).toHaveAttribute("href", /\/planning\?tab=selection&day=\d+&race=lib-namur$/);
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);

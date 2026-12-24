@@ -323,6 +323,13 @@ jobs:
           CZ9704_PG_BIN: /usr/lib/postgresql/17/bin
         run: node --test --test-reporter=spec lib/cutoverTraining9704.pg17.test.js
 
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Sæsonstarten stoppes efter hvert skrivetrin og køres igen (#9566).
+      - name: Run resumed season start on PostgreSQL 17 (#9566)
+        if: matrix.shard == 2
+        env:
+          CZ9566_PG_BIN: /usr/lib/postgresql/17/bin
+        run: node --test --test-reporter=spec lib/seasonInterest9566.test.js
+
       # Bruger PostgreSQL 17 fra #9302-trinnet. Hele saesonskiftet med aabne auktioner, og bud og afvikling samtidig med det (#8875).
       - name: Run auctions across the season change on PostgreSQL 17 (#8875)
         if: matrix.shard == 2
@@ -1670,6 +1677,10 @@ jobs:
 
       - name: Test dependabot-exceptions guard
         run: node --test scripts/check-dependabot-exceptions.test.mjs scripts/dependabot-major-issues.test.mjs
+
+      # #9040: ogsaa vagten for, at de tre laaste Node-steder er enige.
+      - name: Test the Node.js security release check
+        run: node --test scripts/check-node-security-release.test.mjs
 
       - name: Run dependabot-exceptions guard
         run: node scripts/check-dependabot-exceptions.mjs
