@@ -1,0 +1,89 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_auctions_9329",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "See more of every auction without scrolling",
+        "body": "On a computer, rider names and best roles are written in full, and far more of the table fits on the screen. Three abilities show from the start; turn on the rest in the column menu. Live bids starts closed unless your screen is extra wide; press Live bids to open it."
+      },
+      "da": {
+        "title": "Se mere af hver auktion uden at rulle",
+        "body": "På en computer står rytternavn og bedste rolle helt skrevet ud, og meget mere af tabellen kan være på skærmen. Tre evner vises fra start; resten slår du til i kolonnevalget. Live bud er lukket fra start, medmindre skærmen er ekstra bred; tryk på Live bud for at åbne det."
+      },
+      "refs": [9329]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_standings_9329",
+      "topic": "Rankings",
+      "area": "interface",
+      "en": {
+        "title": "Rankings that are quicker to read",
+        "body": "On a computer, rank has its own column in the team standings and the world ranking, and more rows fit on the screen."
+      },
+      "da": {
+        "title": "Ranglister, der er hurtigere at læse",
+        "body": "På en computer har pladsen sin egen kolonne på Stilling og Verden, og der er plads til flere rækker på skærmen."
+      },
+      "refs": [9329]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_watchlist_9329",
+      "topic": "Watchlist",
+      "area": "market",
+      "en": {
+        "title": "Watchlist actions are always in view",
+        "body": "On a computer, the Start auction button is always in view, so you no longer scroll to the end of the table. Best roles are written in full."
+      },
+      "da": {
+        "title": "Handlinger på ønskelisten er altid fremme",
+        "body": "På en computer kan knappen Start auktion altid ses, så du ikke længere skal rulle til enden af tabellen. Bedste rolle står helt skrevet ud."
+      },
+      "refs": [9329]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_rider_database_9329",
+      "topic": "Rider database",
+      "area": "market",
+      "en": {
+        "title": "See twice as many riders at a time",
+        "body": "On a computer, rows in the rider database are lower, so about twice as many riders fit on the screen. Best role now has its own column and is written in full."
+      },
+      "da": {
+        "title": "Se dobbelt så mange ryttere ad gangen",
+        "body": "På en computer er rækkerne i rytterdatabasen lavere, så cirka dobbelt så mange ryttere kan være på skærmen. Bedste rolle nu har sin egen kolonne og står helt skrevet ud."
+      },
+      "refs": [9329]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_team_9329",
+      "topic": "My Team",
+      "area": "interface",
+      "en": {
+        "title": "My Team shows more riders at once",
+        "body": "On a computer, more of your squad now fits on the screen. The flag has its own column, so you can sort by nation in the overview. Scroll right to see your riders' abilities next to their value, salary and contract. You can also choose which columns to show and move them around. Nothing changes on your phone."
+      },
+      "da": {
+        "title": "Mit Hold viser flere ryttere ad gangen",
+        "body": "På computer er der nu plads til flere af dine ryttere på skærmen. Flaget har sin egen kolonne, så du kan sortere efter nation i overblikket. Rul til højre for at se rytternes evner sammen med værdi, løn og kontrakt. Du kan også vælge, hvilke kolonner du vil se, og flytte rundt på dem. På telefonen er alt, som det plejer."
+      },
+      "refs": [9329]
+    }
+  ]
+}
