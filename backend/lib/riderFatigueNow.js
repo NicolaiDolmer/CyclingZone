@@ -13,6 +13,7 @@ import { CONDITION_MODEL_V2_FLAG_KEY, isConditionModelV2Enabled } from "./condit
 import { copenhagenDateString, copenhagenHour, copenhagenWallTimeToUTC } from "./copenhagenTime.js";
 import { medicalBonus } from "./medicalEffects.js";
 import { isFatigueNow7801Enabled } from "./riderFatigueNowFlag.js";
+import { primaryStaff } from "./facilityEngine.js";
 import { captureException } from "./sentry.js";
 import { normalizeLevelBands } from "./staffAbilityConstants.js";
 import { deriveStaffAbilities } from "./staffAbilityDerivation.js";
@@ -377,10 +378,11 @@ async function medicalBonusForView({ supabase, teamId, modelV2, strict, speculat
         .select("staff_id, overall, dimensions, levels").in("staff_id", staffRows.map((r) => r.id));
       if (abilityRes.error) throw new Error(`staff_derived_abilities load: ${abilityRes.error.message}`);
       const abilityByStaffId = new Map((abilityRes.data ?? []).map((a) => [a.staff_id, a]));
-      // Den stærkeste læge, afledt hvis evnerne mangler. Ved lige niveau er bonussen ens: den bruger kun overall.
-      const profiles = staffRows.map((row) => abilityByStaffId.get(row.id)
-        ?? deriveStaffAbilities({ role: row.role, tier: row.tier, name: row.name }));
-      const ab = profiles.reduce((best, p) => ((p.overall ?? 0) > (best.overall ?? 0) ? p : best));
+      // Samme valg som loadTrainingStaffContext (primaryStaff), afledt hvis evnerne mangler.
+      const ab = primaryStaff(staffRows.map((row) => ({
+        ...(abilityByStaffId.get(row.id) ?? deriveStaffAbilities({ role: row.role, tier: row.tier, name: row.name })),
+        id: row.id, slot: row.slot,
+      })));
       staff = { overall: ab.overall, dimensions: ab.dimensions ?? {}, levels: normalizeLevelBands(ab.levels ?? {}) };
     }
     return medicalBonus(facilityTier, staff);

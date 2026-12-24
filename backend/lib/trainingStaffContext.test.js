@@ -105,17 +105,17 @@ test("2 aktive trænings-staff → bruger den stærkeste (højeste overall)", as
 
 // #9302: samme regel som klubsiden (primaryStaff, #6238). Databasen svarer uden fast rækkefølge, så ved
 // lige niveau afgør pladsen, ikke tilfældet, hvem der træner holdet.
-test("to lige stærke trænere: den på laveste plads tæller, uanset databasens rækkefølge", async () => {
-  const climber = { id: "st-b", team_id: TEAM_ID, role: "training", status: "active", tier: 5, name: "Zoe", slot: 1 };
-  const sprinter = { id: "st-a", team_id: TEAM_ID, role: "training", status: "active", tier: 5, name: "Adam", slot: 2 };
+for (const track of ["training", "medical"]) test(`to lige stærke i ${track}: den på laveste plads tæller, uanset databasens rækkefølge`, async () => {
+  const climber = { id: "st-b", team_id: TEAM_ID, role: track, status: "active", tier: 5, name: "Zoe", slot: 1 };
+  const sprinter = { id: "st-a", team_id: TEAM_ID, role: track, status: "active", tier: 5, name: "Adam", slot: 2 };
   const abilities = [
     { staff_id: "st-a", overall: 76, dimensions: { physical: 61, technical: 99 }, levels: { u23: 99, senior: 48 } },
     { staff_id: "st-b", overall: 76, dimensions: { physical: 99, technical: 40 }, levels: { u23: 93, senior: 58 } },
   ];
   for (const team_staff of [[climber, sprinter], [sprinter, climber]]) {
     const ctx = await loadTrainingStaffContext(createSupabaseMock({
-      team_facilities: [{ team_id: TEAM_ID, track: "training", tier: 5 }], team_staff, staff_derived_abilities: abilities,
-    }), TEAM_ID);
+      team_facilities: [{ team_id: TEAM_ID, track, tier: 5 }], team_staff, staff_derived_abilities: abilities,
+    }), TEAM_ID, { track });
     assert.deepEqual(ctx.staff, { overall: 76, dimensions: { physical: 99, technical: 40 }, levels: { u23: 93, senior: 58 } });
   }
 });
