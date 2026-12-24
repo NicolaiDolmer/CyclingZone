@@ -209,6 +209,8 @@ export interface StandardDataTableProps {
    * lader sine lange celler bruge to linjer ("small": også lidt mindre tekst).
    */
   twoLinesWhenNarrow?: boolean;
+  /** Når den skifter, måles kolonner og tekststørrelse forfra (fx nuværende trup og næste sæson). Ikke til filtre: dér skal kolonnerne stå stille. */
+  measureKey?: string;
   /** Et ældre valg på enheden, der bruges, til kontoen har et. */
   legacyColumns?: LegacyColumns | null;
   onVisibleColumns?: ((info: { viewport: string; keys: string[] }) => void) | null;
@@ -234,7 +236,7 @@ const FOCUSABLE = "a[href], button:not([disabled]), [tabindex]:not([tabindex='-1
 const FOCUS_RING =
   "[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1";
 // To linjer pr. celle: 42 px rækker, og flag og navn har samme luft til siderne som de andre.
-const TWO_LINE_TABLE = "group/table [&[data-two-lines]_tbody_td]:h-[42px] pointer-coarse:[&[data-two-lines]_tbody_td]:h-[45px] [&[data-two-lines]_:is(th,td):first-child]:pl-2 [&[data-two-lines]_:is([data-cell=name],[data-col-slot=name])]:px-2 [&[data-two-lines=small]_:is([data-cell=name],[data-col-slot=name])]:pr-1.5! [&[data-two-lines=small]_:is(th,td):last-child]:pl-1.5 [&[data-two-lines=small]_:is(th,td):last-child]:pr-1";
+const TWO_LINE_TABLE = "group/table [&[data-two-lines]_tbody_td]:h-[42px] pointer-coarse:[&[data-two-lines]_tbody_td]:h-[45px] [&[data-two-lines]_:is(th,td):first-child]:pl-2 [&[data-two-lines]_:is([data-cell=name],[data-col-slot=name])]:px-2 [&:is([data-two-lines=tight],[data-two-lines=small])_:is([data-cell=name],[data-col-slot=name])]:pr-1.5! [&:is([data-two-lines=tight],[data-two-lines=small])_:is(th,td):last-child]:pl-1.5 [&:is([data-two-lines=tight],[data-two-lines=small])_:is(th,td):last-child]:pr-1";
 // Piletasterne ruller selve rækken frem; samme plads som SUMMARY_FOCUS_ROOM.
 const ROW_FOCUS_ROOM = "[&_tr]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_6rem)]";
 
@@ -362,6 +364,7 @@ export function StandardDataTable({
   views = null,
   summaryLabel = null,
   twoLinesWhenNarrow = false,
+  measureKey = "",
   legacyColumns = null,
   onVisibleColumns = null,
 }: StandardDataTableProps) {
@@ -498,7 +501,7 @@ export function StandardDataTable({
     tableRef,
     form === "table",
     hasRows,
-    `${contentKey}|${level}|${tightHeads || touch ? sort : ""}`,
+    `${contentKey}|${measureKey}|${level}|${tightHeads || touch ? sort : ""}`,
     { shrink: shrink || fill || twoLinesWhenNarrow, virtual: virtualize && rows.length > VIRTUAL_ROWS_OVER, rows: rows.length, twoLines: twoLinesWhenNarrow },
   );
 

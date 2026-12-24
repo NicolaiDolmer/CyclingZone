@@ -74,6 +74,8 @@ test.describe("computer", () => {
       expect(at.reputation, `${lang}: Omdømme går fri af Handling`).toBeLessThanOrEqual(at.action.left + 1);
       expect(at.action.right, `${lang}: Handling er inden for rammen`).toBeLessThanOrEqual(at.right + 1);
       expect(await clipped(page), lang).toEqual([]);
+      // Dér, hvor dagens tabel kan være der uden at rulle, er teksten 14 px som i dag.
+      if (["da", "en", "fr"].includes(lang)) await expect(standard(page).locator("table"), lang).not.toHaveAttribute("data-two-lines", "small");
       // I dag er rækkerne 57-90 px.
       expect(await rows(page).evaluateAll((trs) => Math.max(...trs.map((tr) => tr.getBoundingClientRect().height))), lang).toBeLessThanOrEqual(52);
     }
@@ -181,7 +183,7 @@ test.describe("computer", () => {
     };
   });
 
-  for (const width of [1440, 1920]) {
+  for (const width of [WITH_SCROLLBAR, 1920]) {
     test(`${width} px uden evnerne: alt kan ses, intet skal rulles, og intet hopper ved sortering`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openSquad(page, { tableSwitch: true, prefs: { table_hidden_columns_team: ABILITIES.join(",") } });
@@ -197,7 +199,7 @@ test.describe("computer", () => {
     });
   }
 
-  for (const width of [1440, 1920]) {
+  for (const width of [WITH_SCROLLBAR, 1920]) {
     test(`${width} px: et filter frem og tilbage får ikke tabellen til at rulle`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openSquad(page, { tableSwitch: true, prefs: { table_hidden_columns_team: ABILITIES.join(",") } });
@@ -271,6 +273,30 @@ test.describe("computer", () => {
     await openSquad(page, { tableSwitch: true, lang: "es" });
     await expect(standard(page).locator("table")).toHaveAttribute("data-two-lines", "");
     expect((await layout(page)).scroll).toBeGreaterThan(100);
+  });
+
+  test("dansk: lidt større tal i Værdi giver mindre luft, ikke mindre tekst", async ({ page }) => {
+    await page.setViewportSize({ width: WITH_SCROLLBAR - 6, height: 900 });
+    await openSquad(page, { tableSwitch: true });
+    await expect(standard(page).locator("table")).toHaveAttribute("data-two-lines", "tight");
+    expect((await layout(page)).reputationSeen).toBe(true);
+    expect(await clipped(page)).toEqual([]);
+  });
+
+  test("spansk: lille tekst måles forfra ved Næste sæson og tilbage", async ({ page }) => {
+    await page.setViewportSize({ width: WITH_SCROLLBAR, height: 900 });
+    await openSquad(page, { tableSwitch: true, lang: "es" });
+    const table = standard(page).locator("table");
+    const seasons = page.getByRole("button", { name: /\(20\)$/ });
+    const [now, next] = [seasons.nth(1), seasons.nth(2)];
+    await expect(table).toHaveAttribute("data-two-lines", "small");
+    const first = await layout(page);
+    await next.click();
+    await expect(page.getByRole("link", { name: "Bonaventure Alexander Kommende" })).toBeVisible();
+    await expect(table, "navnet på 30 tegn kan ikke være der, så teksten er almindelig").toHaveAttribute("data-two-lines", "");
+    await now.click();
+    await expect(table).toHaveAttribute("data-two-lines", "small");
+    expect(await layout(page)).toEqual(first);
   });
 
   test("rækken åbner rytteren, knappen åbner salget, og sorteringen står i adressen", async ({ page }) => {

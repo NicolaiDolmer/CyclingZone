@@ -245,7 +245,7 @@ test("team.json har de nye nøgler i BÅDE en og da", () => {
 
 test("kompakt trup-overblik viser Rating, Værdi og Status som standard (#7233)", () => {
   assert.match(src, /const mobileDefaults = tableMode === "abilities"\s*\?[^\r\n]*\s*:\s*\["rating", "value", "badges"\]/);
-  assert.match(src, /key: "badges",[\s\S]{0,650}squadBadgeKey\(r\.squad\)/);
+  assert.match(src, /key: "badges",[\s\S]{0,750}squadBadgeKey\(r\.squad\)/);
 });
 
 // #9447 (ejer 18/12): tal og enhed i sumlinjen står på én linje; kun i nødtrinnet

@@ -58,9 +58,12 @@ const isAbility = (th: HTMLElement) => th.dataset.colSlot === "abilities";
  * summen også gør? Ellers ét trin ad gangen, til det passer:
  * 1. `data-two-lines`: cellerne må bruge to linjer.
  * 2. `data-sums="split"`: summens enhed (år, CZ$) må falde ned under tallet.
- * 3. `data-two-lines="small"`: lidt mindre tekst (lange ord på es og nl), men kun når alt så kan være der.
+ * 3. `data-two-lines="tight"`: lidt mindre luft om navnet, sidste kolonne og mærkerne; samme tekst.
+ * 4. `data-two-lines="small"`: også lidt mindre tekst (lange ord på es og nl).
+ * De to sidste kun, når alt så kan være der.
  */
-const FIT_STEPS = [["twoLines", ""], ["sums", "split"], ["twoLines", "small"]] as const;
+const FIT_STEPS = [["twoLines", ""], ["sums", "split"], ["twoLines", "tight"], ["twoLines", "small"]] as const;
+const TWO_LINES: (string | undefined)[] = ["", "tight", "small"];
 
 /**
  * Rammens plads til evnerne, når alt andet har sin fulde bredde uden luft. Negativ: alt andet er for
@@ -89,7 +92,7 @@ interface Held {
   rows: number;
   order: string;
   room: number;
-  /** Den lille tekst er prøvet og hjalp ikke. */
+  /** Mindre luft og lille tekst er prøvet og hjalp ikke. */
   smallFailed: boolean;
 }
 const fresh = (resetKey: string, rows: number): Held => ({ resetKey, widths: new Map(), sums: new Map(), air: new Map(), total: 0, rows, order: "", room: 0, smallFailed: false });
@@ -116,8 +119,8 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
     // Skifter kun én vej, til kolonner, sprog eller ramme er nye: rækkerne hopper ikke under et filter.
     for (const [name, value] of enabled && twoLines ? FIT_STEPS : []) {
       const now = table.dataset[name];
-      if (now === value || now === "small") continue;
-      if (value === "small" && held.current.smallFailed) break;
+      if (now === value || (name === "twoLines" && TWO_LINES.indexOf(now) > TWO_LINES.indexOf(value))) continue;
+      if (value !== "" && name === "twoLines" && held.current.smallFailed) break;
       if (roomLeft(table, heads, held.current.air) >= -0.5) break;
       table.dataset[name] = value;
       measureAgain();
