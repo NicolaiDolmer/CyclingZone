@@ -6,6 +6,9 @@ import { useMarketData } from "../data/marketData.ts";
 import AutoAcceptAuctionDialog from "../components/transfers/AutoAcceptAuctionDialog.js";
 import BuyerCard8016 from "../components/transfers/buyerCard8016/BuyerCard8016.js"; // #8016
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { stripTabCount } from "../lib/titlesTabCounts.ts";
+import { TabCount } from "../components/ui/Tabs.jsx";
 import { validTiming, readAutoListing, findCounterAutoListing } from "../lib/autoAccept2176.ts";
 import RiderLink from "../components/RiderLink";
 import MessageManagerButton from "../components/messages/MessageManagerButton.jsx"; // #3200
@@ -1308,6 +1311,7 @@ export default function TransfersPage() {
     visibleStats: marketStats, toggleStat: toggleMarketStat, showAll: showAllMarketStats, hideAll: hideAllMarketStats,
   } = useStatsToggle({ storageKey: "cz-market-visible-stats", defaultVisible: ABILITY_KEYS });
   const tableEngine = useTableEngine("transfers");
+  const titlesTabCounts = useTitlesTabCounts();
   const standardDesktop = tableEngine.standard && !isMobile;
   const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
@@ -1991,7 +1995,8 @@ export default function TransfersPage() {
           {TAB_MODES.map(m => (
             <Tab key={m.key} value={m.key}>
               {t(`modes.${m.key}`)}
-              {modeBadge[m.key] > 0 && (
+              {titlesTabCounts && modeBadge[m.key] > 0 && <TabCount value={modeBadge[m.key]} />}
+              {!titlesTabCounts && modeBadge[m.key] > 0 && (
                 <span className="ms-2 bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full">
                   {modeBadge[m.key]}
                 </span>
@@ -2010,8 +2015,9 @@ export default function TransfersPage() {
               const meta = tabMeta[key];
               return (
                 <Tab key={key} value={key}>
-                  {meta.label}
-                  {meta.badge > 0 && (
+                  {titlesTabCounts ? stripTabCount(meta.label) : meta.label}
+                  {titlesTabCounts && meta.badge > 0 && <TabCount value={meta.badge} />}
+                  {!titlesTabCounts && meta.badge > 0 && (
                     <span className="ms-2 bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full">
                       {meta.badge}
                     </span>
@@ -2123,6 +2129,10 @@ export default function TransfersPage() {
 
           {tab === "archive" && (
             <div className="flex flex-col gap-4 max-w-3xl">
+              {/* #9447: tallet forlod fanen og står her i stedet. */}
+              {titlesTabCounts && archivedCount > 0 && (
+                <p className="order-last font-data text-xs tabular-nums text-cz-3">{t("archiveCount", { count: archivedCount })}</p>
+              )}
               {archivedCount === 0 ? (
                 <Section>
                   <EmptyState

@@ -361,7 +361,7 @@ export async function unparkTeam({
 
   if (unparked && leagueDivisionId != null) {
     try {
-      await reconcileAiTeams({ supabase, poolId: leagueDivisionId });
+      await reconcileAiTeams({ supabase, poolId: leagueDivisionId, openingSeasonNumber: mandateSeasonNumber });
     } catch (err) {
       console.error(`  ⚠️  managerParking: AI-reconcile efter genindplacering af ${teamId} i pulje ${leagueDivisionId} fejlede (ikke-fatal):`, err?.message || err);
       captureException(err, { tags: { flow: "manager_parking", stage: "unpark_reconcile" }, extra: { teamId, poolId: leagueDivisionId } });
