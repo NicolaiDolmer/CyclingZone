@@ -87,6 +87,12 @@ export function keysOf(legs: readonly StagePlanLeg[], route: StagePlanRoute, wan
   return boundariesOf(legs, route, wanted).map((o) => o.key);
 }
 
+/** Samme plan? Databasen gemmer felterne i sin egen rækkefølge, så planerne sammenlignes felt for felt. */
+export function samePlan(a: readonly StagePlanLeg[], b: readonly StagePlanLeg[]): boolean {
+  const place = ({ from }: StagePlanLeg) => (from?.at === "kom" ? `kom:${from.kom_index}` : from?.at);
+  return a.length === b.length && a.every((leg, i) => leg.task === b[i].task && leg.hunt === b[i].hunt && place(leg) === place(b[i]));
+}
+
 /** Lad felt nummer `boundary` slutte et andet sted. Opgaverne følger felterne. null = stedet ligger før feltets begyndelse. */
 export function changeWhen(legs: readonly StagePlanLeg[], boundary: number, key: string, role: StagePlanRole, route: StagePlanRoute, wanted: WantedWhen | null = null): WhenChange | null {
   const options = whenOptions(route), now = boundariesOf(legs, route, wanted), to = options.find((o) => o.key === key);

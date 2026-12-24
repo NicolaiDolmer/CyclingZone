@@ -254,6 +254,8 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
     : rows;
   const hasOrders = (row: TacticsRiderRow) => !!(row.parts?.length || row.extra || row.steps);
   const span = 11;
+  // Smalt panel: uden fælles rutedele (#7417) har hver rytter sine egne, så gitteret følger den rytter, der har flest.
+  const narrowParts = partLabels.length || Math.max(1, ...rows.map((row) => row.parts?.length ?? 0));
 
   return (
     <div className="@container">
@@ -331,9 +333,9 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
 
       {/* Telefon / smalt panel: wireframets tids-akse (Rider | rutedelene) og et åbent kort pr. rytter. */}
       <div className="@4xl:hidden" data-tactics-timeline>
-        <div className={`grid items-end gap-x-2 border-b border-cz-border pb-1.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${Math.max(1, partLabels.length)}, minmax(0,1fr))` }}>
+        <div className={`grid items-end gap-x-2 border-b border-cz-border pb-1.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${narrowParts}, minmax(0,1fr))` }}>
           <span>{columns.rider}</span>
-          {partLabels.length ? partLabels.map((label) => <span key={label} className="leading-tight">{label}</span>) : <span>{columns.effort}</span>}
+          {partLabels.length ? partLabels.map((label) => <span key={label} className="leading-tight">{label}</span>) : <span style={{ gridColumn: `span ${narrowParts}` }}>{columns.effort}</span>}
         </div>
         <ul className="m-0 list-none p-0">
           {sorted.map((row) => {
@@ -345,7 +347,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                   aria-expanded={isOpen}
                   onClick={() => setMobileOpen(isOpen ? null : row.id)}
                   className="grid w-full items-start gap-x-2 py-2 text-left text-xs"
-                  style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${Math.max(1, partLabels.length)}, minmax(0,1fr))` }}
+                  style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${narrowParts}, minmax(0,1fr))` }}
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-cz-1">

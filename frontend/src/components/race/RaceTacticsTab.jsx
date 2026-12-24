@@ -156,7 +156,7 @@ import {
   partChoices, partTaskChoices, partTasks, preservesHuntAndDropped, routeParts, setPartTask, todayTasks, withLockedRiders,
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
-import { changeWhen, keysOf, NO_ROOM, partsOfRider, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
+import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
 import { attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, withJerseyHunt7855 } from "./StagePlanModel.ts";
 import { waypointsFor } from "../../lib/stageRouteProfile.js";
@@ -1439,7 +1439,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             if (!next || next.error) return;
             setWantedWhen((all) => ({ ...all, [whenId]: next.wanted }));
             // Er opgaven ens på begge sider, er planen den samme. Så er der intet at gemme endnu.
-            if (JSON.stringify(next.legs) !== JSON.stringify(shown)) updateOrder((o) => setRiderPlan(o, id, next.legs));
+            if (!samePlan(next.legs, shown)) updateOrder((o) => setRiderPlan(o, id, next.legs));
           },
           // #8828: "Angrib på <sted>" (wireframet). Steder der ikke passer i planens rækkefølge, kan ikke vælges.
           attack: places7884 ? { value: attackPlace ? attackKey : null, places: places7884.places, blocked: new Set(places7884.places.filter((p) => !shown || planWithAttack7884(shown, p, planRoute) === null).map((p) => p.key)), editable } : null,
@@ -1658,6 +1658,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             taskLabel={(task) => t(`stagePlan.task.${task}`)}
             choiceLabel={(choice) => choice.hunt ? t(`stagePlan.huntChoice.${choice.hunt}`) : t(`stagePlan.task.${choice.task}`)}
             choiceReason={(error) => error === "stage_plan_invalid_leg" ? tt("orders.quickInvalidPlan")
+              : !whenOn ? t(`intention.errors.${error}`) // Slukket (#7417): som før.
+              : error === "stage_plan_task_not_for_role" ? tt("orders.notForRole")
               : error === "stage_plan_train_after_breakaway" ? tt("orders.trainAfterBreak")
                 : error === "stage_plan_breakaway_not_first" ? tt("orders.breakNotFirst")
                 : error === "stage_plan_too_many_legs" ? tt("orders.tooManyTasks")

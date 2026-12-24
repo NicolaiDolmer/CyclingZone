@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { StagePlanLeg, StagePlanRoute } from "../race/StagePlanModel.ts";
 import { validateStagePlanLegs } from "../race/StagePlanModel.ts";
-import { changeWhen, keysOf, NO_ROOM, partsOfRider, whenKeyOf, whenOptions, type WhenChange } from "./chooseWhen7417.ts";
+import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions, type WhenChange } from "./chooseWhen7417.ts";
 import { legsFromParts, partTaskChoices, partTasks, routeParts, setPartTask } from "./tacticsV6cModel.ts";
 
 // Etapen fra ejerens billede (23/12): tre stigninger og de sidste 10 km.
@@ -142,4 +142,12 @@ test("#9352: en opgave, der ikke passer i planen, står på listen med sin grund
   assert.ok(!list(false).some(([task]) => task === "sprint_train"));
   assert.deepEqual(list(true).find(([task]) => task === "sprint_train"), ["sprint_train", "stage_plan_train_after_breakaway"]);
   assert.deepEqual(list(true).filter(([, error]) => !error), list(false), "de valg, der virker, er de samme");
+});
+
+test("#7417: en gemt plan er den samme, selv om databasen har skrevet felterne i en anden rækkefølge", () => {
+  const stored = JSON.parse('[{"task":"stay_sheltered"},{"from":{"kom_index":1,"at":"kom"},"task":"follow_moves"}]') as StagePlanLeg[];
+  assert.ok(samePlan(stored, PLAN));
+  assert.ok(!samePlan(stored, [PLAN[0], { task: "follow_moves", from: kom(2) }]), "et andet sted er en anden plan");
+  assert.ok(!samePlan(stored, [PLAN[0]]));
+  assert.ok(!samePlan([{ task: "breakaway", hunt: "hunt_points" }], [{ task: "breakaway" }]), "trøjejagten tæller med");
 });
