@@ -12,16 +12,18 @@
 // #8419 (ejer 26/11): ingen forklaringstekst over tabellen; hver kolonne har et ?-ikon med en kort forklaring
 // (resten staar i Hjaelp). Match kan gaelde én etape (vaelgeren over tabellen); overskriften siger hvilken.
 // Ingen smaa versaler (TASTE): overskrifter og maerker staar i almindelig skrift.
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SortableTh, Select, StarIcon, AlertTriangleIcon, RiderNameCell, RiderBadges, Flag, isU23, injuryTimeLeft, statPlateStyle, RIDER_TYPE_KEYS } from "./primitives.ts";
 import { formatShortDate } from "./planningUi.tsx";
+import { intlLocale } from "../../lib/intlLocale.ts";
 import TableTitleBar from "../ui/TableTitleBar.tsx";
 import TooltipBase from "../ui/Tooltip.jsx";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
 import { OPTIONAL_COLUMNS, readColumnsPref, toggleOptionalColumn, writeColumnsPref, type OptionalColumn } from "./squadColumns.ts";
 import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
 import { roleHint } from "../../lib/roleHint.js";
+import { fitTier } from "../../lib/raceHubLogic.js";
 import type { RiderDetail, SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import {
   availableRoles,
@@ -58,7 +60,7 @@ function HelpGlyph() {
 }
 
 /** ?-ikonet ved en kolonne (#8419 punkt 9): kort forklaring i en boble; tryk eller hover viser den. */
-function ColumnHelp({ text, column }: { text: string; column: string }) {
+export function ColumnHelp({ text, column }: { text: ReactNode; column: string }) {
   const { t } = useTranslation("planning");
   return (
     <Tooltip label={text}>
@@ -87,7 +89,7 @@ function FormMarkBadge({ mark }: { mark: FormMark }) {
   }
   return (
     <Tooltip label={mark.points != null ? t("status.dipTitlePoints", { points: mark.points }) : t("status.dipTitle")}>
-      <button type="button" className="relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs leading-none text-cz-warning after:absolute after:inset-x-0 after:-inset-y-4 sm:after:hidden" data-testid="planning-form-mark">
+      <button type="button" className="relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs leading-none text-cz-warning after:absolute after:inset-x-0 after:-inset-y-4 wide-table:after:hidden" data-testid="planning-form-mark">
         <AlertTriangleIcon size={11} aria-hidden="true" className="shrink-0" />
         {t("status.dipHere")}
       </button>
@@ -95,19 +97,26 @@ function FormMarkBadge({ mark }: { mark: FormMark }) {
   );
 }
 
-function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = false, reasonOnly = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean }) {
+function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = false, reasonOnly = false, inline = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean; inline?: boolean }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
+  const { t: tRaces } = useTranslation("races");
   // U23 som paa holdsiden (RiderBadges "u23", samme aldersregel); skadet med "Rask igen <dato>" som paa rytterprofilen.
   const u23 = !reasonOnly && detail ? isU23(detail.birthdate, seasonYear) : false;
-  const badges = [row.injured && "injured", row.outgoing && "outgoing"];
   const fitAgain = row.injured && detail ? injuryFitAgainDate(detail.injuredUntil) : null;
   const approx = detail ? injuryTimeLeft({ injured_until: detail.injuredUntil, injury_race_days_left: detail.injuryRaceDaysLeft }).unit === "race_day" : false;
   return (
     // Paa pc staar maerker og "Rask igen <dato>" paa én linje (ejer 14/11); paa mobil maa de bryde under navnet.
-    <span className="inline-flex flex-wrap items-center gap-1 sm:flex-nowrap">
+    <span className="inline-flex flex-wrap items-center gap-1 wide-table:flex-nowrap">
       <RiderBadges badges={[u23 && "u23"]} />
-      <RiderBadges badges={badges} appearance="badge" />
+      <RiderBadges badges={[row.injured && "injured"]} appearance="badge" />
+      {row.outgoing && (
+        <Tooltip label={tRaces("racehub.lockOutgoing")}>
+          <button type="button" aria-label={tRaces("racehub.lockOutgoing")} className="relative inline-flex after:absolute after:inset-x-0 after:-inset-y-4 wide-table:after:hidden" data-testid="planning-outgoing">
+            <RiderBadges badges={["outgoing"]} appearance="badge" />
+          </button>
+        </Tooltip>
+      )}
       {fitAgain && (() => {
         const date = formatShortDate(fitAgain, i18n.language, false);
         const full = tRider(approx ? "condition.fitAgainApprox" : "condition.fitAgain", { date });
@@ -121,13 +130,19 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = fa
       {row.overAge && <span className={`${CHIP} ${NEUTRAL}`}>{t("status.overAge")}</span>}
       {row.trainNowLocked && <span className={`${CHIP} ${NEUTRAL}`}>{trainNowLabel ?? t("status.trainNow")}</span>}
       {row.busyIn && (
-        // Hele "I <loeb>" i almindelig skrift; kun et meget langt navn afkortes (titlen har resten).
-        <span
-          className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}
-          title={t("status.busyTitle", { race: row.busyIn })}
-        >
-          {t("status.busy", { race: row.busyIn })}
-        </span>
+        inline ? (
+          // Telefonen: hele loebsnavnet, over flere linjer om noedvendigt.
+          <span className="inline-block rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-tight text-cz-2">
+            {t("status.busy", { race: row.busyIn })}
+          </span>
+        ) : (
+          // Paa pc afkortes et langt navn; hele navnet staar i boblen ved hover, tryk og tastatur.
+          <Tooltip label={t("status.busyTitle", { race: row.busyIn })}>
+            <button type="button" className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}>
+              {t("status.busy", { race: row.busyIn })}
+            </button>
+          </Tooltip>
+        )
       )}
       {mark && <FormMarkBadge mark={mark} />}
     </span>
@@ -138,7 +153,7 @@ function FatigueCell({ value, compact }: { value: number | null; compact: boolea
   if (value == null) return <span className="text-cz-3">-</span>;
   return (
     <span className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
-      {!compact && <span aria-hidden="true" className="hidden h-1 bg-cz-3/50 sm:block" style={{ width: `${Math.max(2, Math.min(20, value * 0.2))}px` }} />}
+      {!compact && <span aria-hidden="true" className="hidden h-1 bg-cz-3/50 wide-table:block" style={{ width: `${Math.max(2, Math.min(20, value * 0.2))}px` }} />}
       <span className="tabular-nums">{value}</span>
     </span>
   );
@@ -146,9 +161,16 @@ function FatigueCell({ value, compact }: { value: number | null; compact: boolea
 
 /** Rute-match paa ratingens gradient-plade (punkt 7): samme farver som ratings, intet guld, ingen bjaelke. */
 export function RouteMatchPlate({ value }: { value: number | null }) {
+  const { t } = useTranslation("races");
   if (value == null) return <span className="text-cz-3">-</span>;
+  // Tallets ord (Staerk, Middel, Svag) ved hover og for skaermlaesere, som paa dags-tavlen (FitBar).
+  const tier = fitTier(value);
+  const label = tier ? `${t("racehub.fit.label")} ${value} · ${t(`racehub.fit.${tier}`)}` : undefined;
   return (
     <span
+      role={label ? "img" : undefined}
+      aria-label={label}
+      title={label}
       className="inline-flex min-w-[2.125rem] items-center justify-center rounded-cz px-1 py-0.5 font-data text-[13px] font-semibold leading-none tabular-nums"
       style={statPlateStyle(value, { scale: "rating" })}
       data-testid="planning-route-match"
@@ -173,7 +195,7 @@ function LoadCell({ value }: { value: LoadWord | null | undefined }) {
 /** Dato som tal (fx 22.11.), saa formtop-maerket under formtallet er smalt. */
 function numericDate(date: string, language: string): string {
   try {
-    return new Intl.DateTimeFormat(language, { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+    return new Intl.DateTimeFormat(intlLocale(language), { day: "numeric", month: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
   } catch {
     return date;
   }
@@ -197,10 +219,11 @@ interface SquadTableProps {
   /** "Traenede i dag" / "Traenede foer": teksten foelger dagen for Traen nu (#7558, #9504). */
   trainNowLabel?: string;
   rows: SquadRow[];
+  /** Saa mange af de foerste raekker er den valgte trup: en tydeligere streg skiller dem fra resten. */
+  squadRows?: number;
   selection: Selection;
   sort: SquadSort;
   onSort: (key: SquadSortKey) => void;
-  max: number;
   readOnly: boolean;
   sprintLeaderAllowed: boolean;
   onToggle: (riderId: string) => void;
@@ -226,10 +249,10 @@ interface SquadTableProps {
 
 export default function SquadTable({
   rows,
+  squadRows = 0,
   selection,
   sort,
   onSort,
-  max,
   readOnly,
   sprintLeaderAllowed,
   onToggle,
@@ -249,7 +272,6 @@ export default function SquadTable({
   const { t: tRaces } = useTranslation("races");
   const { t: tTypes } = useTranslation("riderTypes");
   const picked = new Set(selection.riderIds);
-  const atMax = selection.riderIds.length >= max;
   const roles = availableRoles(sprintLeaderAllowed);
   const typeLabel = (type: string | null | undefined) => (type && TYPES.has(type) ? tTypes(`types.${type}`) : null);
 
@@ -259,6 +281,11 @@ export default function SquadTable({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   const fullWidth = useRef(0);
+  // Naeste trin: er der stadig ikke plads (ca. 640-1100 px), falder Type vaek, saa Rating, Form og Match kan ses uden at rulle.
+  const [tight, setTight] = useState(false);
+  const compactWidth = useRef(0);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpId = useId();
   const [optional, setOptional] = useState<OptionalColumn[]>(readColumnsPref);
   const shown = (key: OptionalColumn) => optional.includes(key);
   // #9504: er en rytter laast, vises Status-kolonnen med grunden, ogsaa naar spilleren har skjult den; saa
@@ -276,6 +303,8 @@ export default function SquadTable({
       lastShape.current = shape;
       if (compact) {
         fullWidth.current = 0;
+        compactWidth.current = 0;
+        setTight(false);
         setCompact(false);
         return undefined;
       }
@@ -287,7 +316,15 @@ export default function SquadTable({
           setCompact(true);
         }
       } else if (box.clientWidth >= fullWidth.current) {
+        setTight(false);
         setCompact(false);
+      } else if (!tight) {
+        if (table.scrollWidth > box.clientWidth + 1) {
+          compactWidth.current = table.scrollWidth;
+          setTight(true);
+        }
+      } else if (box.clientWidth >= compactWidth.current) {
+        setTight(false);
       }
     };
     check();
@@ -295,23 +332,33 @@ export default function SquadTable({
     const ro = new ResizeObserver(check);
     ro.observe(box);
     return () => ro.disconnect();
-  }, [compact, shape]);
+  }, [compact, tight, shape]);
 
   // Paa mobil staar kun de valgte tal-kolonner; paa pc alle.
-  const onMobile = (key: MobileColumn) => (mobileColumns.includes(key) ? "table-cell" : "hidden sm:table-cell");
+  const onMobile = (key: MobileColumn) => (mobileColumns.includes(key) ? "table-cell" : "hidden wide-table:table-cell");
   // Luft til kortets kant (ejer 14/11): foerste og sidste kolonne faar kortets egen indrykning paa pc.
-  const edge = (key: SquadSortKey) => (key === "pick" ? (compact ? "sm:ps-3" : "sm:ps-4") : key === "routeMatch" ? "pe-3 sm:pe-4" : "");
+  const edge = (key: SquadSortKey) => (key === "pick" ? (compact ? "wide-table:ps-3" : "wide-table:ps-4") : key === "routeMatch" ? "pe-3 wide-table:pe-4" : "");
   // Valgfri kolonne paa pc: skjult som standard (kolonnevaelgeren); mobilen styres af chip-raekken.
-  const optionalOnPc = (key: OptionalColumn, mobile: boolean) => `${mobile ? "table-cell" : "hidden"} ${shown(key) ? "sm:table-cell" : "sm:hidden"}`;
+  const optionalOnPc = (key: OptionalColumn, mobile: boolean) => `${mobile ? "table-cell" : "hidden"} ${shown(key) ? "wide-table:table-cell" : "wide-table:hidden"}`;
   // Overskrifterne staar paa én linje (nowrap); de laengste har en kort tekst, og hele ordet staar i title.
-  // ?-ikonet (punkt 9) staar ved overskriften paa pc; i en trang tabel (compact) kun i titlen.
+  // ?-ikonet (punkt 9) staar ved hver overskrift paa pc. Paa telefon og i en trang tabel er der ét ?-ikon ved
+  // "Rytter", som folder alle forklaringerne ud. Rollerne staar side om side begge steder, saa de kan sammenlignes, foer man vaelger.
+  const rolesHelp = terrain ? (
+    <span className="mt-1.5 block" data-testid="planning-roles-help">
+      {roles.map((role) => (
+        <span key={role} className="mt-1 block">
+          <span className="font-semibold">{t(`role.${role}`)}:</span> {tRaces(roleHintKey(role, terrain))}
+        </span>
+      ))}
+    </span>
+  ) : null;
   const helpFor = (key: SquadSortKey, label: string) =>
     compact ? null : (
-      <span className="hidden sm:inline-flex">
-        <ColumnHelp text={t(`squad.help.${key}`)} column={label} />
+      <span className="hidden wide-table:inline-flex">
+        <ColumnHelp text={key === "role" && rolesHelp ? <>{t("squad.help.role")}{rolesHelp}</> : t(`squad.help.${key}`)} column={label} />
       </span>
     );
-  const th = (key: SquadSortKey, label: ReactNode, { numeric = true, visibility = "hidden sm:table-cell", title, help = null }: { numeric?: boolean; visibility?: string; title?: string; help?: ReactNode } = {}) => (
+  const th = (key: SquadSortKey, label: ReactNode, { numeric = true, visibility = "hidden wide-table:table-cell", title, help = null }: { numeric?: boolean; visibility?: string; title?: string; help?: ReactNode } = {}) => (
     <SortableTh
       key={key}
       sortKey={key}
@@ -320,17 +367,17 @@ export default function SquadTable({
       onSort={onSort}
       title={title}
       help={help}
-      className={`whitespace-nowrap align-bottom px-1.5 py-2 font-data text-xs font-semibold leading-tight text-cz-3 sm:px-1.5 ${numeric ? "text-right" : "text-left"} bg-cz-subtle ${visibility} ${edge(key)}`}
+      className={`whitespace-nowrap align-bottom px-1.5 py-2 font-data text-xs font-semibold leading-tight text-cz-3 wide-table:px-1.5 ${numeric ? "text-right" : "text-left"} bg-cz-subtle ${visibility} ${edge(key)}`}
     >
       {label}
     </SortableTh>
   );
-  const td = "px-1.5 py-[7px] sm:py-[3px] font-data text-[13px] tabular-nums";
+  const td = "px-1.5 py-[7px] wide-table:py-[3px] font-data text-[13px] tabular-nums";
 
   return (
     <>
     {/* Kolonnevaelger kun paa pc; mobilens tal-kolonner vaelges i chip-raekken over tabellen. */}
-    <div className="hidden sm:block" data-testid="planning-squad-columns-bar">
+    <div className="hidden wide-table:block" data-testid="planning-squad-columns-bar">
       <TableTitleBar
         page="planning-squad"
         columns={{
@@ -345,21 +392,61 @@ export default function SquadTable({
         }}
       />
     </div>
+    {helpOpen && (
+      <div id={helpId} className={`border-t border-cz-border bg-cz-subtle px-4 py-2.5 text-xs leading-relaxed text-cz-2 ${compact ? "" : "wide-table:hidden"}`} data-testid="planning-table-help">
+        {(["routeMatch", "form", "rating", "fatigue", ...(showLoad ? ["load"] : []), "type", "status", "role"] as const).map((key) => (
+          <p key={key} className="mt-1 first:mt-0">
+            <span className="font-semibold text-cz-1">{t(`squad.${key}`)}:</span> {t(`squad.help.${key}`)}
+          </p>
+        ))}
+        {rolesHelp}
+      </div>
+    )}
     <div
       ref={wrapRef}
-      className={`@container/squad overflow-x-clip sm:overflow-x-auto ${compact ? "[&_td]:px-1 [&_th]:px-1 sm:[&_td:first-child]:ps-3 sm:[&_th:first-child]:ps-3 sm:[&_td:last-child]:pe-3 sm:[&_th:last-child]:pe-3" : ""}`}
+      className={`@container/squad overflow-x-clip wide-table:overflow-x-auto ${compact ? "[&_td]:px-1 [&_th]:px-1 wide-table:[&_td:first-child]:ps-3 wide-table:[&_th:first-child]:ps-3 wide-table:[&_td:last-child]:pe-3 wide-table:[&_th:last-child]:pe-3" : ""}`}
       data-testid="planning-squad-table"
       data-compact={compact ? "true" : undefined}
+      data-tight={tight ? "true" : undefined}
     >
-      <table data-sortable className="w-full border-collapse">
+      {/* Telefoner under 390 px: taettere kolonner, saa Match staar helt inde i kortet. */}
+      <table data-sortable className="w-full border-collapse @max-[22rem]/squad:[&_td]:px-0.5 @max-[22rem]/squad:[&_th]:px-0.5 @max-[22rem]/squad:[&_th]:whitespace-normal">
         <thead>
           {/* Hver kolonne sorterer: th() bygger en SortableTh med onSort (guard: tableSortIntent.test.js). */}
           <tr>
             {th("pick", compact ? <span className="sr-only">{t("squad.pick")}</span> : t("squad.pick"), { numeric: false, title: t("squad.pick") })}
-            {th("name", t("squad.rider"), { numeric: false, visibility: "table-cell" })}
-            {th("status", t("squad.status"), { numeric: false, visibility: showStatus ? "hidden sm:table-cell" : "hidden", help: helpFor("status", t("squad.status")) })}
+            {th("name", t("squad.rider"), {
+              numeric: false,
+              visibility: "table-cell",
+              // Telefonen har afkrydsningen i navnecellen: her samles de valgte ryttere oeverst.
+              help: (
+                <>
+                <button
+                  type="button"
+                  aria-pressed={sort.key === "pick"}
+                  onClick={() => onSort("pick")}
+                  className={`relative ms-2 px-1 after:absolute after:-inset-x-2 after:-inset-y-3 wide-table:hidden ${sort.key === "pick" ? "text-cz-1 underline underline-offset-4" : ""}`}
+                  data-testid="planning-sort-picked"
+                >
+                  {t("squad.pick")}
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={helpOpen}
+                  aria-controls={helpOpen ? helpId : undefined}
+                  aria-label={t("squad.helpAria", { column: t("squad.columns") })}
+                  onClick={() => setHelpOpen((v) => !v)}
+                  className={`relative ms-1.5 inline-flex h-4 w-4 shrink-0 items-center justify-center after:absolute after:-inset-3.5 hover:text-cz-1 ${helpOpen ? "text-cz-1" : "text-cz-3"} ${compact ? "" : "wide-table:hidden"}`}
+                  data-testid="planning-table-help-toggle"
+                >
+                  <HelpGlyph />
+                </button>
+                </>
+              ),
+            })}
+            {th("status", t("squad.status"), { numeric: false, visibility: showStatus ? "hidden wide-table:table-cell" : "hidden", help: helpFor("status", t("squad.status")) })}
             {th("role", t("squad.role"), { numeric: false, help: helpFor("role", t("squad.role")) })}
-            {th("type", t("squad.type"), { numeric: false, help: helpFor("type", t("squad.type")) })}
+            {th("type", t("squad.type"), { numeric: false, visibility: tight ? "hidden" : undefined, help: helpFor("type", t("squad.type")) })}
             {th("rating", t("squad.short.rating"), { visibility: onMobile("rating"), title: t("squad.rating"), help: helpFor("rating", t("squad.rating")) })}
             {th("form", t("squad.form"), { visibility: onMobile("form"), help: helpFor("form", t("squad.form")) })}
             {th("fatigue", t("squad.short.fatigue"), { visibility: optionalOnPc("fatigue", mobileColumns.includes("fatigue")), title: t("squad.fatigue"), help: helpFor("fatigue", t("squad.fatigue")) })}
@@ -379,10 +466,10 @@ export default function SquadTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const checked = picked.has(row.id);
             // En Train now-laast rytter kan hverken tages ind eller ud (serveren afviser begge).
-            const disabled = readOnly || row.trainNowLocked || (!checked && (!row.selectable || atMax));
+            const disabled = readOnly || row.trainNowLocked || (!checked && !row.selectable);
             const dim = !row.selectable && !checked;
             const detail = details?.get(row.id);
             const load = seasonLoad?.[row.id] ?? null;
@@ -394,10 +481,10 @@ export default function SquadTable({
                 key={row.id}
                 data-testid="planning-squad-row"
                 // 33 px paa pc med 26 px kontroller (TASTE), ens for raekker med og uden rollevaelger (ejer 14/11).
-                className={`border-t border-cz-border sm:h-[33px] ${checked ? "bg-cz-subtle" : ""} ${dim ? "text-cz-3" : ""}`}
+                className={`border-t wide-table:h-[33px] ${squadRows > 0 && index === squadRows ? "border-cz-border-strong" : "border-cz-border"} ${checked ? "bg-cz-subtle" : ""} ${dim ? "text-cz-3" : ""}`}
               >
-                <td className={`hidden px-1.5 py-[3px] sm:table-cell ${edge("pick")}`}>
-                  <label className={`flex items-center justify-center ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                <td className={`hidden px-1.5 py-[3px] wide-table:table-cell ${edge("pick")}`}>
+                  <label className={`flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
                     <input
                       type="checkbox"
                       className="h-4 w-4 accent-cz-accent disabled:cursor-not-allowed"
@@ -408,10 +495,10 @@ export default function SquadTable({
                     />
                   </label>
                 </td>
-                <td className="w-full px-1.5 py-1 text-left sm:w-auto sm:py-[3px]">
-                  <div className="flex items-start gap-1 sm:block">
+                <td className="w-full px-1.5 py-1 text-left wide-table:w-auto wide-table:py-[3px]">
+                  <div className="flex items-start gap-1 wide-table:block">
                     {/* Mobil: afkrydsningen i navnecellen med en tommelflade paa 44 x 44. */}
-                    <label className={`-ms-1.5 flex h-11 w-11 shrink-0 items-center justify-center sm:hidden ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <label className={`-ms-1.5 flex h-11 w-11 shrink-0 items-center justify-center @max-[22rem]/squad:-me-3 wide-table:hidden ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
                       <input
                         type="checkbox"
                         className="h-4 w-4 accent-cz-accent disabled:cursor-not-allowed"
@@ -421,16 +508,16 @@ export default function SquadTable({
                         aria-label={t("squad.pickRider", { name: row.name })}
                       />
                     </label>
-                    <div className="min-w-0 pt-2.5 sm:pt-0">
+                    <div className="min-w-0 pt-2.5 wide-table:pt-0">
                       {/* Navnecellens faste raekkefoelge (TASTE P12): nation, navn, derefter status. */}
-                      <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 sm:flex-nowrap">
+                      <span className={`inline-flex max-w-full flex-wrap items-center gap-x-1.5 ${compact ? "" : "wide-table:flex-nowrap"}`}>
                         <span className="inline-flex min-w-0 items-center gap-1.5">
                           {detail?.nationality && <Flag code={detail.nationality} className="shrink-0 text-2xs" />}
-                          <RiderNameCell id={row.id} name={row.name} wrap className="text-[13.5px] font-medium text-cz-1 hover:text-cz-accent-t sm:whitespace-nowrap" />
+                          <RiderNameCell id={row.id} name={row.name} wrap className="text-[13.5px] font-medium text-cz-1 hover:text-cz-accent-t wide-table:whitespace-nowrap" />
                         </span>
-                        {load != null && load.raceDays > 0 && !compact && (
+                        {load != null && load.raceDays > 0 && (
                           <span
-                            className="hidden shrink-0 whitespace-nowrap font-mono text-3xs tabular-nums text-cz-3 sm:inline"
+                            className={`shrink-0 whitespace-nowrap font-mono text-3xs tabular-nums text-cz-3 ${compact ? "wide-table:basis-full wide-table:leading-none" : ""}`}
                             data-testid="planning-season-load"
                             title={tRaces("racehub.pool.loadTitle", { races: load.races, days: load.raceDays })}
                           >
@@ -439,7 +526,7 @@ export default function SquadTable({
                         )}
                       </span>
                       {/* Mobil (kompakt): rollen som lille vaelger ved navnet, ellers typen; status og formtop under. */}
-                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:hidden">
+                      <div className="mt-1 flex min-w-[min(10rem,calc(100cqw-10.5rem))] flex-wrap items-center gap-x-1.5 gap-y-1 wide-table:hidden">
                         {checked && !readOnly ? (
                           <span className="inline-flex items-center">
                             <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className="h-7 min-w-0 py-0 pe-[1.125rem]! ps-1.5! text-2xs" />
@@ -450,20 +537,20 @@ export default function SquadTable({
                         ) : (
                           type && <span className="text-2xs text-cz-3">{type}</span>
                         )}
-                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} />
+                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} inline />
                         {peak && <PeakMark peak={peak} />}
                       </div>
                     </div>
                   </div>
                 </td>
-                <td className={`${showStatus ? "hidden sm:table-cell" : "hidden"} px-1.5 py-[3px] text-left`}>
+                <td className={`${showStatus ? "hidden wide-table:table-cell" : "hidden"} px-1.5 py-[3px] text-left`}>
                   {(shown("status") || lockedRow(row) || mark) && (
                     <div data-testid={lockedRow(row) ? "planning-lock-reason" : undefined}>
                       <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} compact={compact} reasonOnly={!shown("status")} />
                     </div>
                   )}
                 </td>
-                <td className={`hidden py-[3px] text-left sm:table-cell ${compact ? "ps-0.5! pe-0!" : "px-1.5"}`}>
+                <td className={`hidden py-[3px] text-left wide-table:table-cell ${compact ? "ps-0.5! pe-0!" : "px-1.5"}`}>
                   {checked ? (
                     readOnly ? (
                       <span className="text-[13px] text-cz-2">{t(`role.${roleOf(selection, row.id)}`)}</span>
@@ -475,7 +562,7 @@ export default function SquadTable({
                   )}
                 </td>
                 {/* I en smal ramme er der plads til to linjer på 12 px inden for rækkens 33 px. */}
-                <td className="hidden px-1.5 py-[3px] text-left text-[13px] text-cz-2 sm:table-cell @max-[48rem]/squad:text-xs @max-[48rem]/squad:leading-none @max-[48rem]/squad:[&>span]:whitespace-normal">
+                <td className={`hidden px-1.5 py-[3px] text-left text-[13px] text-cz-2 ${tight ? "" : "wide-table:table-cell"} @max-[48rem]/squad:text-xs @max-[48rem]/squad:leading-none @max-[48rem]/squad:[&>span]:whitespace-normal`}>
                   {type ? (
                     <RiderTypeBadge primaryType={row.type} secondaryType={null} appearance="text" />
                   ) : (
@@ -487,7 +574,7 @@ export default function SquadTable({
                   {/* Formtoppen staar under formtallet (pc), saa kolonnen ikke bliver bredere. */}
                   <span className="inline-flex flex-col items-end leading-none">
                     <span>{row.form ?? <span className="text-cz-3">-</span>}</span>
-                    {peak && <span className="hidden sm:inline"><PeakMark peak={peak} /></span>}
+                    {peak && <span className="hidden wide-table:inline"><PeakMark peak={peak} /></span>}
                   </span>
                 </td>
                 <td className={`${optionalOnPc("fatigue", mobileColumns.includes("fatigue"))} whitespace-nowrap text-right ${td}`}>
@@ -515,19 +602,23 @@ export default function SquadTable({
  * Hvad rollen goer i loebets terraen (samme tekster som den gamle sides rollekort). Delt kaptajn og luksushjaelper har
  * intet rollekort; de faar den korte forklaring fra Taktik paa loebssiden. Null uden et tydeligt terraen (ejer 23/12).
  */
+function roleHintKey(role: RoleKey, terrain: string): string {
+  return roleHint(role, terrain)?.descKey ?? `racePage.tactics.roleWhy.${role}`;
+}
+
 function useRoleHint(role: RoleKey, terrain: string | null): string | null {
   const { t } = useTranslation("races");
   if (!terrain) return null;
-  return t(roleHint(role, terrain)?.descKey ?? `racePage.tactics.roleWhy.${role}`);
+  return t(roleHintKey(role, terrain));
 }
 
-/** Telefonen har ingen hover: samme ?-ikon som ved kolonnerne, ved rytterens rolle. */
+/** Telefonen har ingen hover: samme ?-ikon som ved kolonnerne, ved rytterens rolle. Boblen åbner under vælgeren, så navn og rolle kan ses. */
 function RoleHelp({ role, terrain }: { role: RoleKey; terrain: string | null }) {
   const { t } = useTranslation("planning");
   const hint = useRoleHint(role, terrain);
   if (!hint) return null;
   return (
-    <Tooltip label={hint}>
+    <Tooltip label={hint} side="bottom">
       <button
         type="button"
         aria-label={t("squad.helpAria", { column: t(`role.${role}`) })}

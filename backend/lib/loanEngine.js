@@ -745,7 +745,9 @@ export async function repayLoan(loanId, teamId, amount, supabaseClient = null, a
 // betale gæld med penge der er låst i aktive bud — irrelevant her, da
 // provenuet lige er krediteret FRA selve salget (season-start-cron-kontekst,
 // ingen spiller-handling), og en preflight-fejl her ville forhindre selve
-// gældsafdraget bruddet skal løse. Springer også repayLoan's loan_paid_off
+// gældsafdraget bruddet skal løse. Af samme grund kræver RPC'en ikke dækning for
+// FORCED_DEBT_REPAYMENT (#9566): er kassen i minus efter lønnen, går pengene stadig til
+// lånet. Springer også repayLoan's loan_paid_off
 // "Congratulations!"-notifikation over — uegnet tone under et tvangssalg.
 //
 // metadata_code_final/metadata_code_remaining lader RPC'en (se
@@ -823,20 +825,27 @@ export async function repayLoansFromForcedSale(teamId, creditAmount, supabaseCli
 // compatible — callers der ignorerer return-værdien påvirkes ikke.
 export async function processLoanInterest(teamId, seasonId, supabaseClient = null) {
   const client = supabaseClient ?? await getDefaultSupabaseClient();
-  const { data: loans, error: loansError } = await client
-    .from("loans")
-    .select("*")
-    .eq("team_id", teamId)
-    .eq("status", "active");
-  if (loansError) throw loansError;
+  // A forced repayment can have closed a loan between two attempts. Its
+  // original charge still belongs to this season's assessment.
+  /** @type {any[]} */
+  const loans = await readAll(() => {
+    const query = client.from("loans").select("*").eq("team_id", teamId);
+    return seasonId
+      ? query.or(`status.eq.active,last_interest_season_id.eq.${seasonId}`)
+      : query.eq("status", "active");
+  });
 
   const charged = [];
 
-  for (const loan of loans || []) {
+  for (const loan of loans) {
     // #9543 · Et lån fra den sæson, der køres (sæsonens nødlån), har ingen rente
     // til gode endnu. Første kørsel oprettede det efter rentetrinnet; en genkørsel
     // må ikke tilskrive rente på det.
     if (seasonId && loan.season_id === seasonId) continue;
+    if (seasonId && loan.last_interest_season_id === seasonId) {
+      charged.push({ loan_id: loan.id, interest: bookedInterest(loan, seasonId), skipped: true });
+      continue;
+    }
     const interest = Math.round(loan.amount_remaining * loan.interest_rate);
     const newRemaining = loan.amount_remaining + interest;
     const newAccruedInterest = (loan.accrued_interest || 0) + interest;
@@ -868,26 +877,35 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
     if (updateError) throw updateError;
 
     if (!updatedRows || updatedRows.length === 0) {
-      console.warn(
-        `[economy] loan-interest already charged for loan ${loan.id} season ${seasonId} — skip`
-      );
-      charged.push({ loan_id: loan.id, interest, skipped: true });
+      // En anden kørsel kan have vundet den betingede skrivning efter vores læsning.
+      const { data: winner, error } = await client.from("loans")
+        .select("*")
+        .eq("id", loan.id).eq("team_id", teamId).single();
+      if (error) throw error;
+      charged.push({ loan_id: loan.id, interest: bookedInterest(winner, seasonId), skipped: true });
       continue;
     }
 
     charged.push({ loan_id: loan.id, interest, skipped: false });
   }
 
-  // #9566 · Sæsonens rente er den samme, uanset hvor mange gange sæsonstarten køres.
-  // En genkørsel læser det beløb, der blev lagt på, også på lån, der er betalt ud siden.
-  let seasonInterest = charged.reduce((sum, { interest }) => sum + interest, 0);
-  if (charged.some(({ skipped }) => skipped)) {
-    const seasonLoans = await readAll(() => client
-      .from("loans").select("*").eq("team_id", teamId).eq("last_interest_season_id", seasonId));
-    seasonInterest = seasonLoans.reduce((sum, loan) => sum + (Number(loan.last_interest_amount) || 0), 0);
-  }
-
+  // #9566 · Sæsonens rente er den samme, uanset hvor mange gange sæsonstarten køres:
+  // `charged` har også de lån, der fik renten i et tidligere forsøg eller er betalt ud siden.
+  const seasonInterest = charged.reduce((sum, { interest }) => sum + interest, 0);
   return { charged, seasonInterest };
+}
+
+// #9566 · Den rente, lånet fik lagt på i sæsonen. Er beløbet ukendt (lagt på, før kolonnen
+// fandtes), regnes det som 0 og logges: det kan ikke udledes af den samlede rente.
+function bookedInterest(loan, seasonId) {
+  if (loan.last_interest_season_id !== seasonId) {
+    throw new Error("Cannot verify the season of the loan interest charge");
+  }
+  const amount = Number(loan.last_interest_amount);
+  if (loan.last_interest_amount == null && Number(loan.interest_rate) !== 0) {
+    console.warn(`[economy] loan ${loan.id}: interest for season ${seasonId} is unknown, counted as 0`);
+  }
+  return Number.isSafeInteger(amount) ? amount : 0;
 }
 
 // ── Intern helper ─────────────────────────────────────────────────────────────

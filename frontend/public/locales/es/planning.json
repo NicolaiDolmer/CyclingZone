@@ -154,10 +154,10 @@
       "role": "La tarea del corredor en esta carrera. Solo los corredores elegidos tienen rol.",
       "type": "El tipo natural del corredor.",
       "rating": "La valoración del corredor en su mejor rol ahora mismo.",
-      "form": "La forma de hoy. Una fecha debajo indica cuándo es su próximo pico de forma.",
+      "form": "La forma de hoy, no un pronóstico. Una fecha debajo indica cuándo es su próximo pico de forma.",
       "fatigue": "Lo cansado que está el corredor. Más alto es más cansado.",
       "load": "Lo dura que se espera la carrera con un esfuerzo normal: ligera, media o dura.",
-      "routeMatch": "Lo bien que encaja el corredor con el recorrido. En una carrera por etapas puedes elegir toda la carrera o una etapa."
+      "routeMatch": "Lo bien que encaja el corredor con el recorrido. En una carrera por etapas puedes elegir toda la carrera o una etapa. Para toda la carrera es la media de las etapas. Un guion significa desconocido."
     },
     "seasonLoad": "{days, plural, one {# día de carrera} other {# días de carrera}}"
   },
@@ -246,7 +246,6 @@
     "retry": "Reintentar"
   },
   "notOpen": {
-    "title": "Abre la página de planificación",
     "description": "La planificación de carreras se abre cuando empieza la temporada.",
     "action": "Volver a planificación"
   },
@@ -303,7 +302,9 @@
       "outside": "No seleccionados · {count}"
     },
     "notPicked": "{name} tiene su pico para {race}, pero no está seleccionado. Sin la carrera el pico se desperdicia.",
-    "pickForRace": "Seleccionar para la carrera"
+    "pickForRace": "Seleccionar para la carrera",
+    "dipRisk": "Riesgo de bajón",
+    "locksNow": "Se bloquea de inmediato"
   },
   "sheet": {
     "prev": "Carrera anterior",

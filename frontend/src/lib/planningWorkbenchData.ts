@@ -14,6 +14,9 @@
 import { authHeaders } from "./supabase";
 import { apiFetch } from "./apiFetch.ts";
 import { supabase } from "./supabase";
+import { fetchTeamOrders } from "./tacticsOrdersAdapter.js";
+import { readAll } from "./readAll.ts";
+import type { ResultRow, RoleOverride, RoleRider, ScheduleRow } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 
 const API = import.meta.env.VITE_API_URL;
@@ -41,6 +44,69 @@ export async function loadRaceSelection(raceId: string, options?: RequestInit) {
 
 export async function saveRaceSelection(raceId: string, body: unknown) {
   return authed(`/api/races/${encodeURIComponent(raceId)}/selection`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+export interface TacticsStages {
+  riders: RoleRider[];
+  overrides: RoleOverride[];
+  schedule: ScheduleRow[];
+  teamOrders: Awaited<ReturnType<typeof fetchTeamOrders>>;
+  /** Hvornaar svaret kom: en etape, der starter senere, flytter ikke spillerens valgte etape. */
+  loadedAt: number;
+}
+
+/** Etapestriben paa Taktik: roller, tider og gemte planer pr. etape (samme to kald som taktik-fanen). */
+export async function loadTacticsStages(raceId: string): Promise<TacticsStages | null> {
+  try {
+    const [roles, teamOrders] = await Promise.all([
+      authed(`/api/races/${encodeURIComponent(raceId)}/stage-roles`),
+      fetchTeamOrders({ raceId }).catch(() => null), // catch-ok: uden svaret staar striben uden tid og plan
+    ]);
+    if (!roles.ok && !teamOrders) return null;
+    return {
+      riders: roles.data?.riders ?? [],
+      overrides: roles.data?.overrides ?? [],
+      schedule: teamOrders?.stages ?? [],
+      teamOrders,
+      loadedAt: Date.now(),
+    };
+  } catch {
+    return null; // catch-ok: etaperne kan stadig vaelges, kun tid og plan mangler
+  }
+}
+
+/** Mit holds id (som loebssiden slaar det op); null uden hold. */
+export async function loadMyTeamId(): Promise<string | null> {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return null;
+  const { data: team } = await supabase.from("teams").select("id").eq("user_id", data.user.id).maybeSingle();
+  return (team as { id?: string } | null)?.id ?? null;
+}
+
+/** Alle etaperaekker i loebet uden navne: vinder og egen bedste pr. koert etape (loebssidens samme opslag). */
+export async function loadRaceStageRows(raceId: string): Promise<ResultRow[]> {
+  return (await readAll(() =>
+    supabase.from("race_results").select("id, stage_number, result_type, rank, rider_id, team_id").eq("race_id", raceId).eq("result_type", "stage"),
+  )) as unknown as ResultRow[];
+}
+
+/** Én koert etapes resultater, naar Taktik viser planen mod det der skete. */
+export async function loadStageResultRows(raceId: string, stageNumber: number): Promise<ResultRow[]> {
+  return (await readAll(() =>
+    supabase
+      .from("race_results")
+      .select("id, stage_number, result_type, rank, rider_id, rider_name, team_id, rider:rider_id(id, firstname, lastname)")
+      .eq("race_id", raceId)
+      .eq("stage_number", stageNumber)
+      .in("result_type", ["stage", "gc"]),
+  )) as unknown as ResultRow[];
+}
+
+/** Starttidspunktet pr. kommende loeb til dialogen foer en stor rydning (samme svar som den gamle "Ryd alt"). */
+export async function loadRaceStartTimes(): Promise<Map<string, number>> {
+  const res = await authed("/api/races/distribution/clear-preview?scope=all");
+  const races: Array<{ id: string; startAt: number }> = res.ok && Array.isArray(res.data?.races) ? res.data.races : [];
+  return new Map(races.map((r) => [r.id, r.startAt]));
 }
 
 /**

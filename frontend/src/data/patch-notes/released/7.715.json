@@ -1,0 +1,44 @@
+{
+  "version": "7.715",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_transfers_9329",
+      "topic": "Transfers",
+      "area": "market",
+      "en": {
+        "title": "More room between the columns on Transfers",
+        "body": "On a computer, the columns on Transfers no longer run together, so names, prices and abilities are easier to tell apart."
+      },
+      "da": {
+        "title": "Mere luft mellem kolonnerne på Transfers",
+        "body": "På en computer løber kolonnerne på Transfers ikke længere sammen, så navne, priser og evner er nemmere at skelne."
+      },
+      "refs": [
+        9329
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_team_profile_9329",
+      "topic": "Team profile",
+      "area": "interface",
+      "en": {
+        "title": "Easier rider names in a team's squad",
+        "body": "On a computer, rider names in a team's squad are no longer split in the middle of a word. The flag stands alone for the country; hover over it to read the name."
+      },
+      "da": {
+        "title": "Nemmere rytternavne i et holds trup",
+        "body": "På en computer deles rytternavne i et holds trup ikke længere midt i et ord. Flaget viser landet alene; hold musen over det for at læse navnet."
+      },
+      "refs": [
+        9329
+      ]
+    }
+  ]
+}

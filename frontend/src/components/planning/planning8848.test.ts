@@ -78,7 +78,7 @@ test("#8848 the legend lists only the roles in the matrix, in the fixed letter o
 
 test("#8848 the legend and scroll only change the embedded matrix (old /planning unchanged)", () => {
   assert.match(matrixSrc, /if \(!embedded \|\| loading \|\| !data\) return undefined;/);
-  assert.match(matrixSrc, /\{embedded && \(legendRoles\.length > 0 \|\| mobileView\) && \(/);
+  assert.match(matrixSrc, /\{embedded && \(legendRoles\.length > 0 \|\| phoneLegend\) && \(/);
   assert.match(matrixSrc, /\(embedded \? raceById\.get\(firstRaceFromToday/);
 });
 

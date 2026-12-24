@@ -167,7 +167,7 @@ test("mens flag-svaret hentes vises ingen af de gatede dele", () => {
   }
   for (const id of Object.keys(HELP_FAQ_FLAGS)) assert.equal(faqVisible(id, null), false, id);
   // Ugatede FAQ'er er altid synlige.
-  assert.equal(faqVisible("seasonPlanner", null), true);
+  assert.equal(faqVisible("constructor", null), true);
   assert.equal(faqVisible("constructor", {}), true);
 });
 
