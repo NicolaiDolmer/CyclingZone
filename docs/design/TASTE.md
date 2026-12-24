@@ -219,7 +219,7 @@ En tabel er så bred, som dens kolonner har brug for, og den strækkes aldrig ud
 ### P24 · Sådan ændres TASTE (ejer 8/12, #9065)
 
 1. **Ejeren vælger, visuelt.** En ny eller ændret TASTE-regel kommer altid som visuelle muligheder side om side. Mindst én mulighed skal skubbe til status quo og grænserne for, hvad der er muligt i genren. Dirigenten anbefaler, og ejeren træffer den endelige beslutning.
-2. **Aldrig dårligere.** Ingen funktion, side eller tabel må blive dårligere, når TASTE opdateres. Den skal være den samme eller bedre, og det vises med før/efter-billeder.
+2. **Aldrig dårligere.** Ingen funktion, side eller tabel må blive dårligere, når TASTE opdateres. Den skal være den samme eller bedre, og det vises med før/efter-billeder. Billeder er ikke nok: ved hver ændring af UI eller UX, og når noget nyt bygges, køres [sammenligningen med i dag](UI_SAMMENLIGNING.md), før ejeren ser det (ejer 23/12).
 3. **UI og UX hører sammen.** En TASTE-ændring beskriver både udseendet (UI) og brugen (UX): hvad spilleren skal gøre, hvor mange tryk, tastatur, skærmlæser, telefon.
 4. **Låst er låst.** En valgt standard for computer og telefon står fast. Den åbnes kun igen, hvis ejeren selv beder om det, eller hvis en måling viser et konkret problem. Så slipper vi for frem og tilbage.
 

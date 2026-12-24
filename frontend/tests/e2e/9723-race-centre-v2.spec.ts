@@ -64,6 +64,13 @@ for (const [scene, title] of [
   });
 }
 
+for (const [scene, title] of [["skadet-efter-start", "etapeløb"], ["endagsloeb-skadet-efter-start", "endagsløb"]] as const) {
+  test(`${title}: startede i dag og blev skadet i træningen bagefter, står stadig som kørende`, async ({ page }) => {
+    const { main } = await open(page, scene);
+    await expect(main.getByRole("region", { name: "Tour de Zone" }).getByText(/Pedersen/)).toBeVisible();
+  });
+}
+
 test("historien skrives lidt efter resultatet: siden henter den selv uden genindlæsning", async ({ page }) => {
   const { main, releaseTimeline } = await open(page, "live", { on: true, lateTimeline: true });
   const lead = main.getByRole("region", { name: "Tour de Zone" });
@@ -74,6 +81,39 @@ test("historien skrives lidt efter resultatet: siden henter den selv uden genind
   // Sidens eget genforsøg efter 15 sekunder; uret spoles, så prøven ikke venter på det.
   await page.clock.fastForward(16_000);
   await expect(lead.locator("[data-km-to-go]")).toHaveText("84 km igen");
+});
+
+test("historien er mere end tre minutter forsinket: siden henter den stadig selv", async ({ page }) => {
+  let asked = 0;
+  page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("/timeline")) asked += 1; });
+  const { main, releaseTimeline } = await open(page, "live", { on: true, lateTimeline: true });
+  const lead = main.getByRole("region", { name: "Tour de Zone" });
+  // Første forsøg og de tolv tætte er brugt; derefter spørges der én gang i minuttet.
+  for (let tries = 1; tries <= 13; tries += 1) {
+    await expect.poll(() => asked).toBe(tries);
+    await page.waitForTimeout(50);
+    if (tries < 13) await page.clock.fastForward(16_000);
+  }
+  await expect(lead.locator("[data-km-to-go]")).toHaveCount(0);
+  releaseTimeline();
+  await page.clock.fastForward(61_000);
+  await expect(lead.locator("[data-km-to-go]")).toHaveText("84 km igen");
+});
+
+test("midnat: den nye dag hentes, og en åben vælger bliver stående", async ({ page }) => {
+  const { main, setScene } = await open(page, "live");
+  await main.getByRole("button", { name: "Vælg divisioner" }).click();
+  const dialog = page.getByRole("dialog", { name: "Vælg divisioner" });
+  await expect(dialog).toBeVisible();
+  setScene("ingen-loeb-i-dag");
+  await page.clock.setFixedTime(new Date("2026-08-17T22:00:30Z"));
+  await page.clock.fastForward(61_000);
+  // Den nye dag er på siden bag vælgeren, og vælgeren virker stadig.
+  await expect(main.getByText("Ronde van Vlaanderen")).toBeAttached();
+  await expect(main.getByText("Tour de Zone")).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("checkbox", { name: "Division 3 B" }).check();
+  await expect(dialog.getByRole("checkbox", { name: "Division 3 B" })).toBeChecked();
 });
 
 test("intet live: holdets næste løb med nedtælling og udtagelsens status", async ({ page }) => {
@@ -130,6 +170,21 @@ test("et valg, der ikke kan gemmes, siges højt", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Vælg divisioner" });
   await dialog.getByRole("checkbox", { name: "Division 3 B" }).check();
   await expect(dialog.getByRole("alert")).toContainText("Dit valg blev ikke gemt.", { timeout: 20_000 });
+});
+
+test("vælgeren lukkes, før gemningen fejler: siden siger det, og Prøv igen gemmer", async ({ page }) => {
+  const { main, saved, allowSave } = await open(page, "live", { on: true, failSave: true });
+  await main.getByRole("button", { name: "Vælg divisioner" }).click();
+  const dialog = page.getByRole("dialog", { name: "Vælg divisioner" });
+  await dialog.getByRole("checkbox", { name: "Division 3 B" }).check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  const alert = main.getByRole("alert");
+  await expect(alert).toContainText("Dit valg blev ikke gemt.", { timeout: 20_000 });
+  allowSave();
+  await alert.getByRole("button").click();
+  await expect.poll(() => saved.at(-1)).toBe("3");
+  await expect(alert).toHaveCount(0);
 });
 
 test("390 px: ingen vandret rulning, og trykfladerne er mindst 44 px på touch", async ({ page }) => {

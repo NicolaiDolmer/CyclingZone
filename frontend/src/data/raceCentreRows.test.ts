@@ -34,18 +34,35 @@ test("skadet ved start på 1. etape: ikke med; styrtet undervejs: står der endn
   const entry = (rider_id: string, injured_until: string | null, race_id = "r") => ({ race_id, rider_id, rider: { rider_condition: { injured_until } } });
   const crash = { race_id: "r", rider_id: "styrtet", stage_number: 1, kind: "crash", outcome: "abandon" };
   const entries = [entry("rask", null), entry("skadet", "2026-08-17"), entry("klar igen", "2026-08-16"), entry("styrtet", "2026-08-25"), entry("skadet", "2026-08-25", "senere"), { race_id: "r", rider_id: "uden tal" }];
-  const out = nonStarters(entries, [crash], [], new Set(["r"]), new Set(), "2026-08-17");
-  assert.deepEqual(out, [{ race_id: "r", rider_id: "skadet", stage_number: 1, kind: "injury" }]);
+  const out = nonStarters(entries, [crash], [], new Set(["r"]), "2026-08-17");
+  assert.deepEqual(out.filter((a) => a.kind === "injury"), [{ race_id: "r", rider_id: "skadet", stage_number: 1, kind: "injury" }]);
   assert.deepEqual(toSlot({ ...row, stage_number: 1 }, race(), { riders: entries, abandons: out, withdrawals: [] }).riderIds, ["rask", "klar igen", "styrtet", "uden tal"]);
+});
+
+test("startede på 1. etape i dag og blev skadet i træningen bagefter: står der endnu", () => {
+  const entries = ["startede", "skadet før"].map((rider_id) => ({ race_id: "r", rider_id, rider: { rider_condition: { injured_until: "2026-08-25" } } }));
+  const out = nonStarters(entries, [], [{ race_id: "r", rider_id: "startede" }], new Set(["r"]), "2026-08-17");
+  assert.deepEqual(toSlot({ ...row, stage_number: 1 }, race(), { riders: entries, abandons: out, withdrawals: [] }).riderIds, ["startede"]);
+});
+
+test("to etaper samme dag: uden spor af start står rytteren på 1. etape, men ikke på 2.", () => {
+  const entries = ["startede", "intet spor"].map((rider_id) => ({ race_id: "r", rider_id }));
+  const own = { riders: entries, withdrawals: [], abandons: nonStarters(entries, [], [{ race_id: "r", rider_id: "startede" }], new Set(["r"]), "2026-08-17") };
+  assert.deepEqual(toSlot({ ...row, stage_number: 1 }, race(), own).riderIds, ["startede", "intet spor"], "en udgået, hvis hændelse ikke er skrevet endnu, røbes ikke");
+  assert.deepEqual(toSlot(row, race(), own).riderIds, ["startede"]);
+  // Før 1. etape er skrevet, ved vi intet om, hvem der startede.
+  assert.deepEqual(nonStarters(entries, [], [], new Set(["r"]), "2026-08-17"), []);
 });
 
 test("senere etaper: den, der aldrig startede, er stadig ude, også når skaden er overstået", () => {
   const entries = ["a", "b", "c"].map((rider_id) => ({ race_id: "r", rider_id }));
   const finished = [{ race_id: "r", rider_id: "a" }];
   const crash = { race_id: "r", rider_id: "b", stage_number: 1, kind: "crash", outcome: "abandon" };
-  const earlier = new Set(["r"]);
-  assert.deepEqual(nonStarters(entries, [crash], finished, new Set(), earlier, "2026-08-17").map((a) => a.rider_id), ["c"]);
-  assert.deepEqual(nonStarters(entries, [crash], [], new Set(), earlier, "2026-08-17"), [], "uden resultater gættes der ikke");
+  const out = (incidents: Parameters<typeof nonStarters>[1], results: Parameters<typeof nonStarters>[2]) => nonStarters(entries, incidents, results, new Set(), "2026-08-17").map((a) => a.rider_id);
+  assert.deepEqual(out([crash], finished), ["c"]);
+  assert.deepEqual(out([crash, { ...crash, rider_id: "a" }], []), ["c"], "alle andre udgik på 1. etape: etapen er kørt");
+  assert.deepEqual(out([], []), [], "uden spor fra 1. etape gættes der ikke");
+  assert.deepEqual(out([{ ...crash, stage_number: 2 }], []), [], "en senere udgåelse siger intet om 1. etapes resultater");
 });
 
 test("en etape uden sit løb udelades i stedet for at stå uden navn", () => {

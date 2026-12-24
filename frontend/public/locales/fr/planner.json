@@ -172,6 +172,7 @@
     }
   },
   "terrain": {
+    "flat": "Plat",
     "sprint": "Sprint",
     "hilly": "Vallonné",
     "mountain": "Montagne",

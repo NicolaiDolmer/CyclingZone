@@ -19,12 +19,14 @@ const API = import.meta.env.VITE_API_URL;
 // docs/superpowers/specs/2026-10-14-race-story-contract.md); svaret faar da et
 // `story`-felt. Uden option er kaldet og svaret praecis som foer.
 //
-// #9723: `{ retry: { everyMs, times } }` henter igen, når tidslinjen mangler eller kaldet
-// fejler (motoren skriver resultatet før tidslinjen). Uden option hentes der én gang som før.
-/** @param {string|null|undefined} raceId @param {number|null|undefined} stageNumber @param {{story?: boolean, retry?: {everyMs: number, times: number}|null}} [options] */
+// #9723: `{ retry: { everyMs, times, thenEveryMs } }` henter igen, når tidslinjen mangler eller
+// kaldet fejler (motoren skriver resultatet før tidslinjen): først `times` gange, derefter i
+// `thenEveryMs`-takt, så længe forbrugeren er på skærmen. Uden option hentes der én gang som før.
+/** @param {string|null|undefined} raceId @param {number|null|undefined} stageNumber @param {{story?: boolean, retry?: {everyMs: number, times: number, thenEveryMs?: number}|null}} [options] */
 export function useStageTimeline(raceId, stageNumber, { story = false, retry = null } = {}) {
   const retryEveryMs = retry?.everyMs ?? 0;
   const retryTimes = retry?.times ?? 0;
+  const retryThenEveryMs = retry?.thenEveryMs ?? 0;
   const [timelineState, setTimelineState] = useState(null);
   const timeline = timelineState && timelineState.raceId === raceId && timelineState.stageNumber === stageNumber && timelineState.story === story ? timelineState.data : null;
   const [loading, setLoading] = useState(false);
@@ -37,7 +39,10 @@ export function useStageTimeline(raceId, stageNumber, { story = false, retry = n
     if (!raceId || !stageNumber) { setTimelineState(null); return undefined; }
 
     const load = async (left) => {
-      const again = () => { if (left > 0 && !cancelled) timer = setTimeout(() => load(left - 1), retryEveryMs); };
+      const again = () => {
+        const wait = left > 0 ? retryEveryMs : retryThenEveryMs;
+        if (wait && !cancelled) timer = setTimeout(() => load(left - 1), wait);
+      };
       // Kun første forsøg viser indlæsning, så teksten ikke blinker ved genforsøg.
       if (left === retryTimes) setLoading(true);
       setError(false);
@@ -65,7 +70,7 @@ export function useStageTimeline(raceId, stageNumber, { story = false, retry = n
     void load(retryTimes);
 
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [raceId, stageNumber, story, retryEveryMs, retryTimes]);
+  }, [raceId, stageNumber, story, retryEveryMs, retryTimes, retryThenEveryMs]);
 
   return { timeline, loading, error };
 }
