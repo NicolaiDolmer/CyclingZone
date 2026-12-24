@@ -34,6 +34,8 @@ import { useCallback, useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useScouting } from "../lib/useScouting.js";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { TabCount } from "../components/ui/Tabs.jsx";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { getRiderMarketValue } from "../lib/marketValues.js";
 import { formatNumber } from "../lib/intl.js";
@@ -69,6 +71,7 @@ export default function SquadPage() {
 function YouthSquadView({ squad }: { squad: YouthSquad }) {
   const { t, i18n } = useTranslation("squad");
   const { t: tTeam } = useTranslation("team");
+  const titlesTabCounts = useTitlesTabCounts();
   const scouting = useScouting();
   const seasonYear = useActiveSeasonYear();
   const { status, team, riders, cap, reload } = useYouthSquad(squad);
@@ -162,7 +165,12 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
           <Tabs value={tab} onChange={(next) => setTab(next as SquadTabKey)} className="mb-5">
             <TabList label={t("tabs.ariaLabel")}>
               {(joinTab ? ["join" as const, ...TAB_ORDER] : TAB_ORDER).map((key) => (
-                <Tab key={key} value={key}>{tabLabel[key]}</Tab>
+                <Tab key={key} value={key}>
+                  {/* #9447: bag titles_tabcounts_9447 står antallet dæmpet mod truploftet. */}
+                  {key === "squad" && titlesTabCounts
+                    ? <>{tTeam("tabs.squadName")}<TabCount value={`${riders.length}/${cap}`} muted /></>
+                    : tabLabel[key]}
+                </Tab>
               ))}
             </TabList>
           </Tabs>
