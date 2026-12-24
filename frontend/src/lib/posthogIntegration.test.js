@@ -519,6 +519,35 @@ test("the real SDK sends first-touch properties and strips click IDs from URLs",
   }
 });
 
+test("#9824: søgetekst og andre felter i adressen bliver aldrig sendt; utm, tab og view bliver", async () => {
+  const env = installFakeBrowser();
+  try {
+    window.location.href = "https://cyclingzone.org/riders?q=Hemmelig+Tekst&min_value=5&tab=all&view=list&utm_source=mail#q=Hemmelig";
+    Object.defineProperty(document, "referrer", { value: "https://cyclingzone.org/riders?q=Hemmelig" });
+    const { PostHog } = await import("posthog-js-lite");
+    const client = createPosthogClient(PostHog, "test-project-key");
+    client.capture("$pageview", {
+      $initial_current_url: "https://cyclingzone.org/riders?q=Hemmelig&tab=all",
+      $session_entry_url: "/riders?q=Hemmelig#Hemmelig",
+      $elements: [{ tag_name: "a", attr__href: "/riders?new_field=Hemmelig", nested: { href: "HTTPS://cyclingzone.org/riders#Hemmelig" } }],
+      $set_once: { $initial_referrer: "https://example.org/?q=Hemmelig" },
+      note: "Hvem? Mig",
+    });
+    client.identify("11111111-1111-1111-1111-111111111111", { $set_once: { $initial_current_url: "https://cyclingzone.org/riders?q=Hemmelig" } });
+    await settle();
+    const bodies = env.sent.map((request) => request.body).filter(Boolean);
+    const event = bodies.flatMap((body) => body.batch || []).find((e) => e.event === "$pageview");
+    assert.equal(event.properties.$current_url, "https://cyclingzone.org/riders?tab=all&view=list&utm_source=mail");
+    assert.equal(event.properties.$referrer, "https://cyclingzone.org/riders");
+    assert.equal(event.properties.$initial_current_url, "https://cyclingzone.org/riders?tab=all");
+    assert.equal(event.properties.$elements[0].attr__href, "/riders");
+    assert.equal(event.properties.note, "Hvem? Mig");
+    assert.doesNotMatch(JSON.stringify(bodies), /Hemmelig/);
+  } finally {
+    env.restore();
+  }
+});
+
 test("the real SDK must never send a Web Vitals payload containing player or personal data", async () => {
   const env = installFakeBrowser();
   try {

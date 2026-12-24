@@ -98,13 +98,13 @@ Alle fire browser-vendors er monteret i `AnalyticsBoundary` (`frontend/src/lib/s
 
 ### 2c. Hvad banneret lover 📄
 
-Ordlyden binder os. Nøglerne i `frontend/public/locales/{en,da}/banners.json`:
+Ordlyden binder os. Nøglerne i `frontend/public/locales/{en,da,es,fr,nl}/banners.json`:
 
 - `consent.categories.analytics.desc`: "I anonymously measure how the game is used: which buttons frustrate players (Microsoft Clarity), where players come from (Google Analytics) and page views (Vercel Web Analytics), so I can fix bad UX. PostHog counts page views, which fields, buttons and columns you use, and key steps in the game without cookies and links them to your account ID once you log in. Text you type or search for is not included. Rejecting analytics turns PostHog off too."
 - `consent.categories.marketing.desc`: "Not used today." Kategorien er reelt ubrugt.
 - `consent.categories.email_marketing.desc`: "Occasional newsletters about major season updates or events."
 
-> **PostHog står i teksten (#4321, 6/10)**, både i banneret og i privatlivspolitikken (`privacy.json` EN+DA: dataTypes, thirdParties, cookies.outro): uden cookies, kobles til konto-id efter login, slukkes ved afvisning af analyse. Ændres gaten, skal begge tekster ændres i samme PR.
+> **PostHog står i teksten (#4321, 6/10)**, både i banneret og i privatlivspolitikken (`privacy.json`, alle fem sprog: dataTypes, thirdParties, cookies.outro): uden cookies, kobles til konto-id efter login, slukkes ved afvisning af analyse. Ændres gaten, skal begge tekster ændres i samme PR. Løftet om skrevet tekst holdes af hvidlisten `URL_KEYS_KEPT` i `posthogClient.js` (#9824): kun utm, `tab` og `view` bliver i adressen, for søgefelter ligger i den (`/riders?q=`).
 
 ### 2d. `email_marketing` gater `race_digest`, ikke resten af mail-loopet 📄
 

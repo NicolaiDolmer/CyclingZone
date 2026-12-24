@@ -54,6 +54,16 @@ test("banneret fylder cirka en femtedel af en telefon", async ({ page }) => {
   expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(844 * 0.23);
 });
 
+// Før #9824: 174 px på dansk ved 1440x900, og linksene nederst på login-siden var fri.
+test("på computer er banneret ikke højere end før, og login-sidens links er fri", async ({ page }) => {
+  await open(page, "da", 1440, 900);
+  const box = (await banner(page).boundingBox())!;
+  expect(box.height).toBeLessThanOrEqual(174);
+  const footer = page.locator('a[href="/privatlivspolitik"]').first();
+  const link = (await footer.boundingBox())!;
+  expect(link.y + link.height).toBeLessThanOrEqual(box.y + 24);
+});
+
 test("et felt med tastaturfokus er aldrig helt skjult bag banneret", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "Safari flytter ikke fokus til links med Tab som standard");
   await open(page, "da", 390, 600);
@@ -69,3 +79,42 @@ test("et felt med tastaturfokus er aldrig helt skjult bag banneret", async ({ pa
     expect(hidden).toBeNull();
   }
 });
+
+test("rulleluften følger med, når bundmenuen løfter banneret", async ({ page }) => {
+  await open(page, "da", 390, 600);
+  await page.evaluate(() => document.documentElement.style.setProperty("--cz-mobile-nav-offset", "57px"));
+  const measure = () => page.evaluate(() => {
+    const covered = window.innerHeight - document.querySelector('[aria-labelledby="cookie-banner-title"]')!.getBoundingClientRect().top;
+    return { covered, room: parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0 };
+  });
+  expect((await measure()).covered).toBeGreaterThan(57);
+  // Luften sættes af en ResizeObserver, altså først efter næste tegning.
+  await expect.poll(async () => { const m = await measure(); return m.room - m.covered; }).toBeGreaterThanOrEqual(-1);
+});
+
+test("Tilpas beholder fokus, og et dobbelttryk bliver på siden", async ({ page }) => {
+  await open(page, "da", 390, 844);
+  const customize = banner(page).getByRole("button", { name: "Tilpas", exact: true });
+  await customize.focus();
+  await page.keyboard.press("Enter");
+  await expect(customize).toBeFocused();
+  await expect(customize).toHaveAttribute("aria-expanded", "true");
+  await expect(banner(page).getByRole("checkbox", { name: "Analyse" })).toBeVisible();
+  await customize.dblclick();
+  await expect(page).toHaveURL(/\/login/);
+});
+
+for (const [name, lang, width, height] of [["lille telefon", "da", 375, 667], ["liggende telefon", "da", 844, 390], ["fransk i spillet", "fr", 360, 640], ["stærkt zoom", "da", 640, 300]] as const) {
+  test(`Tilpas på en lav skærm (${name}): alt kan nås, og intet ryger ud over toppen`, async ({ page }) => {
+    await open(page, lang, width, height);
+    if (name === "fransk i spillet") await page.evaluate(() => document.documentElement.style.setProperty("--cz-mobile-nav-offset", "57px"));
+    await banner(page).locator("button[aria-expanded]").click();
+    expect((await banner(page).boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    const parts = banner(page).locator("li, button, a");
+    for (let i = 0; i < (await parts.count()); i += 1) {
+      await parts.nth(i).scrollIntoViewIfNeeded();
+      await expect(parts.nth(i)).toBeInViewport();
+    }
+    expect((await banner(page).locator("ul").boundingBox())!.height).toBeGreaterThanOrEqual(90);
+  });
+}

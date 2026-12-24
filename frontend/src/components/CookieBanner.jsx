@@ -61,20 +61,23 @@ export default function CookieBanner() {
     const bar = barRef.current;
     if (!visible || !bar || typeof ResizeObserver === "undefined") return undefined;
     // Rulleluften holder feltet fri; luften i bunden giver plads at rulle på, også på en kort side.
-    const root = document.documentElement.style;
-    const body = document.body.style;
-    const before = [root.scrollPaddingBottom, body.paddingBottom];
+    // Bundmenuen flytter banneret uden at ændre dets højde, så dens højde regnes med i CSS.
     const observer = new ResizeObserver(() => {
-      const room = `${Math.ceil(window.innerHeight - bar.getBoundingClientRect().top)}px`;
-      root.scrollPaddingBottom = room;
-      body.paddingBottom = room;
+      const room = `calc(${Math.ceil(bar.offsetHeight)}px + var(--cz-mobile-nav-offset, 0px))`;
+      document.documentElement.style.scrollPaddingBottom = room;
+      document.body.style.paddingBottom = room;
     });
     observer.observe(bar);
-    return () => {
-      observer.disconnect();
-      [root.scrollPaddingBottom, body.paddingBottom] = before;
-    };
+    return () => observer.disconnect();
   }, [visible]);
+  // Luften bliver stående, mens telefonens menu dækker banneret, så siden bagved ikke hopper.
+  useEffect(() => {
+    if (!bannerOpen) return undefined;
+    return () => {
+      document.documentElement.style.scrollPaddingBottom = "";
+      document.body.style.paddingBottom = "";
+    };
+  }, [bannerOpen]);
 
   if (!mounted || !bannerOpen || !slotGranted) return null;
 
@@ -94,8 +97,8 @@ export default function CookieBanner() {
       aria-labelledby="cookie-banner-title"
       className="fixed inset-x-0 bottom-(--cz-mobile-nav-offset,0px) z-toast px-3 pb-3 sm:px-6 sm:pb-6"
     >
-      <div className="mx-auto max-w-3xl rounded-cz border border-cz-border bg-cz-card px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
-        <div className="flex items-start justify-between gap-3">
+      <div className="mx-auto flex max-h-[calc(100dvh-var(--cz-mobile-nav-offset,0px)-2.25rem)] max-w-3xl flex-col overflow-y-auto rounded-cz border border-cz-border bg-cz-card px-4 pb-1 pt-3 sm:px-5 sm:py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="cookie-banner-title" className="text-sm font-semibold text-cz-1 sm:text-base">
               {t("consent.title")}
@@ -115,7 +118,7 @@ export default function CookieBanner() {
         </div>
 
         {expanded && (
-          <ul className="mt-3 max-h-[calc(100dvh-20rem)] space-y-3 overflow-y-auto overscroll-contain border-t border-cz-border pt-3">
+          <ul className="mt-3 min-h-24 space-y-3 overflow-y-auto overscroll-contain border-t border-cz-border pt-3">
             {CATEGORIES.map(cat => {
               const value = cat.locked ? true : draft[cat.key];
               return (
@@ -123,6 +126,7 @@ export default function CookieBanner() {
                   <label className="relative inline-flex items-center cursor-pointer mt-1 shrink-0">
                     <input
                       type="checkbox"
+                      aria-label={t(`consent.categories.${cat.key}.label`)}
                       checked={value}
                       disabled={cat.locked}
                       onChange={() => !cat.locked && toggle(cat.key)}
@@ -131,7 +135,7 @@ export default function CookieBanner() {
                     <span
                       className={
                         // #6768: samme moenster som ui/Toggle (kontrol-tokens, >= 3:1).
-                        "w-10 h-6 rounded-full border transition-colors " +
+                        "w-10 h-6 rounded-full border transition-colors peer-focus-visible:outline-solid peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cz-accent-t " +
                         (cat.locked
                           ? "border-cz-border-strong bg-cz-accent opacity-60"
                           : value
@@ -160,7 +164,8 @@ export default function CookieBanner() {
         )}
 
         {/* Ja og nej er to ens knapper ved siden af hinanden, uden guld (#9824). */}
-        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:flex">
+        <div className="mt-2.5 shrink-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           {expanded && (
             <Button variant="secondary" className="col-span-2 min-h-11" onClick={() => saveConsent(draft)}>
               {t("consent.save")}
@@ -170,10 +175,10 @@ export default function CookieBanner() {
           <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={acceptAll}>{t("consent.acceptAll")}</Button>
         </div>
         <div className="flex flex-wrap items-center gap-x-5">
-          {!expanded && (
-            <button type="button" className={LINK} onClick={() => setExpanded(true)}>{t("consent.customize")}</button>
-          )}
+          {/* Linket bliver stående, så fokus ikke tabes, og et dobbelttryk ikke rammer linket ved siden af. */}
+          <button type="button" className={LINK} aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>{t("consent.customize")}</button>
           <Link to={privacyPath} className={LINK}>{t("consent.privacyLink")}</Link>
+        </div>
         </div>
       </div>
     </div>
