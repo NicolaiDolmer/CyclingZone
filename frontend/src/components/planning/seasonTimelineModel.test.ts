@@ -38,6 +38,7 @@ test("et låst, kørt eller afmeldt løb beder ikke om noget", () => {
   assert.deepEqual(stateOf({ lineupLocked: true }, 3), ["locked", "3/6"]);
   assert.deepEqual(stateOf({ status: "completed" }, 3), ["locked", "3/6"]);
   assert.deepEqual(stateOf({ lineupLocked: true }, 0, { withdrawn: ["r"] }), ["withdrawn", null]);
+  assert.deepEqual(stateOf({ didNotStart: true, lineupLocked: true }, 3, { withdrawn: ["r"] }), ["didNotStart", null]);
 });
 
 test("en kladde ændrer hverken antallet eller afmeldingen: kun det gemte tæller", () => {
@@ -91,7 +92,7 @@ test("i dag vises kun inden for sæsonen, og løb uden dato bliver ikke gættet 
 test("den nye side: ingen versaler, ingen gul boks, og boksen om sæsonskiftet står nederst", () => {
   const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
   const src = read("./SeasonTimeline.tsx");
-  assert.doesNotMatch(src, /uppercase|tracking-|dayPanel/);
+  assert.doesNotMatch(src, /uppercase|tracking-|dayPanel\.(meta|openBoard)/);
   const view = read("./SeasonMatrixView.tsx");
   assert.ok(view.indexOf("<SeasonTimeline ") < view.indexOf("<Segmented"));
   assert.ok(view.indexOf("<FormLens key") < view.indexOf("<SeasonChangeoverNote"));
@@ -112,4 +113,11 @@ test("alle tekster i tidslinjen findes på de fem sprog", () => {
       assert.equal(typeof value, "string", `${lang}/${ns}: ${key}`);
     }
   }
+});
+
+test("løbsdagen tælles fra sæsonens første dag på tværs af puljer, ikke fra holdets eget første løb", () => {
+  const model = buildSeasonTimeline([races[1]], dayDates, {}, "2026-07-04")!;
+  assert.equal(model.spans[0].seasonDay, 5);
+  assert.equal(model.seasonDays, 28);
+  assert.equal(model.dateOf(5), "2026-07-05");
 });

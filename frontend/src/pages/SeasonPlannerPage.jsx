@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { PageLoader, EmptyState, ErrorState, Section, Button, Select, GripVerticalIcon, CalendarIcon, XIcon, Tabs, TabList, Tab, TabPanel } from "../components/ui";
+import { PageLoader, EmptyState, ErrorState, Section, Button, Select, GripVerticalIcon, CalendarIcon, Tabs, TabList, Tab, TabPanel } from "../components/ui";
 import { usePlanner } from "../lib/usePlanner";
 import { nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces } from "../components/planner/plannerShared";
 import { plannerStatusSummary, pendingSuggestionPairs, ridersWithSuggestions } from "../components/planner/plannerSquadModel";
@@ -17,6 +17,7 @@ import PlannerDrawer from "../components/planner/PlannerDrawer";
 import PlannerSquad from "../components/planner/PlannerSquad";
 import PlannerStatusLine from "../components/planner/PlannerStatusLine";
 import PlannerAssistantCard from "../components/planner/PlannerAssistantCard";
+import NextSeasonNudge from "../components/planner/NextSeasonNudge.tsx";
 import { isPreviousDateSettlingError } from "../lib/previousDateSettling.ts"; // #9435
 
 // #3086: Squad er default — listen er indgangen, brættet er overblikket.
@@ -27,43 +28,6 @@ const PLANNER_TABS = ["squad", "season"];
 
 function LegendItem({ children }) {
   return <span className="flex items-center gap-1.5">{children}</span>;
-}
-
-// #2883: tre testere rapporterede 25/7 at planneren var "låst til den aktive
-// sæson" op mod S2-cutover 27/7. Sæson-vælgeren (#2518/#2556) understøtter reelt
-// et vilkårligt sæsonnummer allerede — men den sad som to bare tal ("1"/"2") i et
-// button-par visuelt identisk med "mine/alle"-filteret lige ved siden af, uden
-// nogen forklarende tekst. Dette banner gør muligheden UMULIG at overse i stedet
-// for at stole på at managere selv opdager/forstår sæson-vælgeren — den korteste
-// vej fra "jeg kan ikke rigtigt få lov til det" (Discord-citat) til en synlig,
-// ét-klik CTA. Session-scoped dismiss (ingen persistens — lav-frekvent nok).
-function NextSeasonNudge({ t, nextSeason, onSwitch, onDismiss }) {
-  return (
-    <Section borderClass="border-cz-accent-t" className="mb-[14px] bg-cz-subtle">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2 min-w-0">
-          <CalendarIcon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-cz-accent-t" />
-          <div>
-            <p className="text-[15px] font-semibold text-cz-1">{t("nextSeasonBanner.title", { number: nextSeason.number })}</p>
-            {/* #3018: den oprindelige body lovede "you can set peaks for it now",
-                hvilket ikke er sandt for en sæson hvor divisionen først afgøres
-                ved sæsonskiftet — netop det løfte fik thelamba til at åbne S2 og
-                få den gamle divisions kalender. Vælg copy efter sæson-status. */}
-            <p className="mt-1 text-[13px] text-cz-2">
-              {t(nextSeason.status === "upcoming" ? "nextSeasonBanner.bodyUpcoming" : "nextSeasonBanner.body", { number: nextSeason.number })}
-            </p>
-            <button
-              className="mt-2 text-3xs border border-cz-accent-t text-cz-accent-t rounded-cz px-2.5 py-1.5 hover:bg-cz-subtle"
-              onClick={onSwitch}
-            >{t("nextSeasonBanner.cta", { number: nextSeason.number })}</button>
-          </div>
-        </div>
-        <button className="shrink-0 text-cz-2 hover:text-cz-1" aria-label={t("nextSeasonBanner.dismiss")} onClick={onDismiss}>
-          <XIcon size={14} aria-hidden="true" />
-        </button>
-      </div>
-    </Section>
-  );
 }
 
 // #3018: holdets division for den valgte sæson er ikke afgjort endnu. thelamba

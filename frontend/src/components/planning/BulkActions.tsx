@@ -63,6 +63,8 @@ export interface BulkMenuProps {
   /** Assistenten regner lige nu. */
   assisting: boolean;
   onRun: (kind: BulkKind) => void;
+  /** Kan spilleren krydse loeb af (staar loebslisten fremme)? */
+  canCheck?: boolean;
   /** Kun til billeder/proever: menuen staar aaben fra start. */
   defaultOpen?: boolean;
 }
@@ -73,7 +75,7 @@ const ICONS: Record<BulkKind, (size: number) => ReactNode> = {
   withdraw: (size) => <AlertTriangleIcon size={size} aria-hidden="true" />,
 };
 
-export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = null, plans, max, locked, assisting, onRun, defaultOpen = false }: BulkMenuProps) {
+export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = null, plans, max, locked, assisting, onRun, canCheck = true, defaultOpen = false }: BulkMenuProps) {
   const { t } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
   const [open, setOpen] = useState(defaultOpen);
@@ -121,7 +123,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = 
     <>
       <p className="px-2.5 pb-1 pt-1.5 font-data text-xs text-cz-3">{t("bulk.scopeLabel")}</p>
       <div role="group" aria-label={t("bulk.scopeLabel")}>
-        {BULK_SCOPES.filter((s) => s !== "missing" || missingName).map((s) => {
+        {BULK_SCOPES.filter((s) => (s !== "missing" || missingName) && (s !== "checked" || canCheck || scopeCounts.checked > 0)).map((s) => {
           const active = s === scope;
           return (
             <MenuItem
@@ -173,7 +175,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, missingName = 
       </Button>
       {open && !sheet && (
         // Svaever ud over arbejdsfladen til hoejre (listen er kun 296 px bred), som i designet.
-        <AnchoredPanel className="absolute start-0 top-full z-dropdown mt-2 w-80 max-w-[calc(100vw-2rem)]">
+        <AnchoredPanel className="absolute start-0 top-full z-overlay mt-2 w-80 max-w-[calc(100vw-2rem)]">
           <Menu aria-label={t("bulk.menu")} className="max-h-[80vh] w-full overflow-y-auto" data-testid="planning-bulk-panel">
             {body}
           </Menu>
@@ -277,7 +279,8 @@ export function BulkDraftBar({
       role="region"
       aria-label={t("bulk.draft.label")}
       data-testid="planning-bulk-draft"
-      className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-cz border border-cz-border bg-cz-card px-4 py-2.5"
+      // Med en kladde foelger bjaelken med ned over listen, som dags-tavlens.
+      className={`mb-3 flex flex-wrap items-center justify-between gap-3 rounded-cz border border-cz-border bg-cz-card px-4 py-2.5 ${hasDraft ? "sticky top-2 z-sticky" : ""}`}
     >
       <div className="min-w-0 text-[13px]">
         {hasDraft && (

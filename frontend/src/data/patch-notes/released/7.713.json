@@ -1,4 +1,6 @@
 {
+  "version": "7.713",
+  "date": "2026-12-24",
   "changes": [
     {
       "category": "fixed",
@@ -13,7 +15,9 @@
         "title": "Rytterranglisten: overskrifterne kan læses på telefon",
         "body": "I visningen Sejre stod overskriften Klassikere med ét bogstav pr. linje. Nu står den på én linje."
       },
-      "refs": [9495]
+      "refs": [
+        9495
+      ]
     }
   ]
 }

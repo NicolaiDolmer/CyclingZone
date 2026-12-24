@@ -523,7 +523,8 @@
     "tabForm": "Formplan",
     "tabStrategy": "Strategi",
     "tabCalendar": "Kalender",
-    "tryWorkbench": "Prøv den nye planlægningsside"
+    "tryWorkbench": "Prøv den nye planlægningsside",
+    "backToPlanning": "Tilbage til planlægning"
   },
   "seasonView": {
     "toggleSeason": "Sæson",
