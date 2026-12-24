@@ -74,11 +74,12 @@ import { actionTagKey, lockfileProblem, manifestProblem, usesProblem, versionBum
 
 export const LOG_RELATIVE = join('.claude', 'run', 'merge-autotrain.log');
 // Samme loft som merge-queue.ps1's -MaxBatch (testen laaser de to sammen).
-export const TRAIN_MAX_BATCH = 5;
-// Ejer 20/11: op til 3 deploy-PR'er pr. tog (koeen understoetter det siden 23/10, -MaxDeployBatch);
+// Ejer 23/12: 5 -> 8. I 22 af 26 tog blev klare PR'er tilbage og ventede en hel runde.
+export const TRAIN_MAX_BATCH = 8;
+// Ejer 20/11: op til 3 deploy-PR'er pr. tog, ejer 23/12: 5 (koeen understoetter det siden 23/10, -MaxDeployBatch);
 // togets sidste merge-SHA baerer deploy-verifikationen, og koeen lukker selv toget, hvis den sidste
 // PR ikke daekker togets deploy-maal (Codex P1 #7104). En solo-PR (migration/motor) koerer altid alene.
-export const TRAIN_MAX_DEPLOY = 3;
+export const TRAIN_MAX_DEPLOY = 5;
 // main-CI tog 76-110 min i koe-spidser 16-17/11; sendes eksplicit til koeen.
 export const QUEUE_CI_TIMEOUT_MINUTES = 90;
 // merge-queue.ps1: 2 = nogle PR'er sprunget over, men det merged er verificeret; 3 = en anden koe ejer markoeren.
@@ -88,6 +89,15 @@ export const QUEUE_EXIT_BUSY = 3;
 // laaser toget paa tvaers af koersler, til main's HEAD er positivt verificeret.
 export const BLOCK_RELATIVE = join('.claude', 'run', 'merge-autotrain-block.json');
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024;
+// #8665: 'pending' er deploy-verify's SLUTSVAR for et attempt og aendrer sig aldrig af sig selv.
+// Et laast tog spoerger derfor igen (gh run rerun) i stedet for at laese det samme svar hvert
+// 5. minut. Loftet holder et reelt doedt deploy fra at koere i ring.
+export const DEPLOY_MAX_ATTEMPTS = 12;
+// Et pending-attempt har ventet ca. 40 min. Mangler Railways deployment stadig efter det andet,
+// har Railway overset merget (natten til 23/12), og flere genkoersler hjaelper ikke. Foerst fra
+// attempt 2: GitHubs liste kan halte efter Railway (#5489), saa der spoerges altid een gang til.
+export const MISSED_MIN_ATTEMPTS = 2;
+export const RAILWAY_ENVIRONMENT = 'fantastic-connection / production';
 
 // Labels der altid holder en PR ude af toget.
 export const HOLD_LABELS = Object.freeze(['claude:blocked', 'codex:blocked-access', 'do-not-merge', 'hold']);
@@ -824,11 +834,59 @@ export function mainVerifiedFromRuns({ headSha, ciRuns = [], deploy = null }) {
   if (ci.status !== 'completed' || ci.conclusion !== 'success') return { ok: false, reason: `CI (main) ${headSha.slice(0, 7)}: ${ci.status}/${ci.conclusion || '-'}` };
   if (deploy) {
     const state = deploymentAttemptState(deploy.run, deploy.jobs, headSha, 1);
-    if (state !== 'released') return { ok: false, reason: `deploy ${headSha.slice(0, 7)}: ${state}` };
+    if (state !== 'released') return { ok: false, reason: `deploy ${headSha.slice(0, 7)}: ${state}`, deployState: state, run: deploy.run, headSha };
     const verdict = handedOffRunVerdict(deploy.run, deploy.jobs);
     if (verdict !== 'ok') return { ok: false, reason: `release checks ${headSha.slice(0, 7)}: ${verdict}` };
   }
   return { ok: true, reason: `main ${headSha.slice(0, 7)} groen${deploy ? ' og released' : ''}` };
+}
+
+/**
+ * #8665: hvad skal et laast tog goere ved et deploy, der stod 'pending', da attemptet sluttede?
+ *   'missed' = Railway har aldrig registreret merget (ingen deployment for SHA'en): meld det;
+ *   'rerun'  = spoerg igen, for et nyt attempt kan give det rigtige svar;
+ *   'none'   = koerer stadig, loftet er naaet, eller beviset er ulaeseligt (roer intet).
+ * needsRailway=null (ukendt) giver aldrig 'missed'. Funktionen udlaegger aldrig noget selv.
+ */
+export function pendingDeployAction({ verified, deployments, needsRailway = null }) {
+  const run = verified?.run;
+  if (verified?.deployState !== 'pending' || run?.status !== 'completed' || !Number.isSafeInteger(run?.id)) return 'none';
+  if (!Number.isSafeInteger(run.run_attempt)) return 'none';
+  if (needsRailway === true && Array.isArray(deployments) && run.run_attempt >= MISSED_MIN_ATTEMPTS
+    && !deployments.some((d) => d?.environment === RAILWAY_ENVIRONMENT)) return 'missed';
+  return run.run_attempt >= DEPLOY_MAX_ATTEMPTS ? 'none' : 'rerun';
+}
+
+/**
+ * Den eneste skrivende handling er `gh run rerun` af Deploy verify, som
+ * venter paa deployet og smoke-tester det, men aldrig udlaegger.
+ * Fail-soft: kan beviset ikke hentes, gaettes der ikke paa et overset deploy, og laasen staar.
+ */
+export function healPendingDeploy({ repo, verified, dryRun = false, log = () => {}, gh = runGhRaw }) {
+  if (verified?.deployState !== 'pending' || verified?.run?.status !== 'completed') return 'none';
+  const json = (args) => {
+    const res = gh(args);
+    return res.status === 0 ? JSON.parse(res.stdout || 'null') : null;
+  };
+  const deployments = json(['api', `repos/${repo}/deployments?sha=${verified.headSha}&per_page=100`]);
+  const commit = json(['api', `repos/${repo}/commits/${verified.headSha}`]);
+  // GitHub afkorter fillisten ved 300; en tom eller afkortet liste er ukendt, ikke "nej".
+  const files = Array.isArray(commit?.files) && commit.files.length > 0 && commit.files.length < 300 ? commit.files : null;
+  const needsRailway = files ? deployImpact(files.map((f) => f?.filename)).needRailway : null;
+  const action = pendingDeployAction({ verified, deployments, needsRailway });
+  const { id, run_attempt: attempt } = verified.run;
+  if (action === 'missed') {
+    log(`  OVERSET UDLAEGNING: Railway har ikke registreret ${verified.headSha.slice(0, 7)}. Toget udlaegger aldrig selv; udlaegningen kraever ejerens ja. Genkoer derefter Deploy verify (run ${id}).`);
+  } else if (action === 'rerun' && dryRun) {
+    log(`  DRY-RUN: ville genkoere Deploy verify (run ${id}).`);
+  } else if (action === 'rerun') {
+    log(gh(['run', 'rerun', String(id), '--repo', repo]).status === 0
+      ? `  Genkoerer Deploy verify (run ${id}, attempt ${attempt + 1} af hoejst ${DEPLOY_MAX_ATTEMPTS}).`
+      : `  Deploy verify (run ${id}) kunne ikke genkoeres; proever igen naeste koersel.`);
+  } else if (attempt >= DEPLOY_MAX_ATTEMPTS) {
+    log(`  Deploy verify (run ${id}) er stadig pending efter ${attempt} attempts; toget spoerger ikke mere. Undersoeg udlaegningen.`);
+  }
+  return action;
 }
 
 function defaultCheckMain({ repo }) {
@@ -860,7 +918,7 @@ const SCRIPT_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 /**
  * Argumenterne til merge-queue.ps1 for et samlet tog. -ExpectHead har een SHA pr. PR i
- * samme raekkefoelge (Codex P1 #7657), -MaxDeployBatch TRAIN_MAX_DEPLOY (3, ejer 20/11) lader koeen selv haandhaeve
+ * samme raekkefoelge (Codex P1 #7657), -MaxDeployBatch TRAIN_MAX_DEPLOY (5, ejer 23/12) lader koeen selv haandhaeve
  * deploy-reglen, og -CiTimeoutMinutes er sat eksplicit (#8331).
  */
 export function queueArgs({ script, train, repo, expectHeads }) {
@@ -917,6 +975,7 @@ export async function run({
   reevaluate = (n, opts) => reevaluatePr(n, opts),
   runQueue = defaultRunQueue,
   checkMain = defaultCheckMain,
+  healDeploy = healPendingDeploy,
   blockFile = null,
   guard = runMergeGuard,
   notifyStalls = runStallComments,
@@ -946,6 +1005,7 @@ export async function run({
     const verified = checkMain({ repo: opts.repo });
     if (!verified.ok) {
       log(`  LAAST: #${block.pr} sluttede med exit ${block.exit} (${block.at}); main er ikke verificeret (${verified.reason}). Ingen nye merges.`);
+      try { healDeploy({ repo: opts.repo, verified, dryRun: opts.dryRun, log }); } catch (err) { log(`  Genforespoergslen fejlede (${err?.message ?? err}); laasen staar.`); }
     } else {
       log(`  Laasen fra #${block.pr} haeves: ${verified.reason}.`);
       if (!opts.dryRun) { try { unlinkSync(blockPath); } catch { /* allerede vaek */ } }

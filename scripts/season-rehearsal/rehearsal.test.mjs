@@ -15,7 +15,8 @@ import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } f
 import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
-import { comparable, countDifferences } from './inner/digest.mjs';
+import { verdicts, withoutNames } from './inner/count.mjs';
+import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
@@ -204,6 +205,59 @@ test('the scenarios are what make-scenarios.mjs writes, and only start scripts t
   for (const step of Object.values(PLAN.cases).flat()) assert.equal((step.args ?? []).some((arg) => arg.startsWith('--kill=')), step.exit === 137);
 });
 
+test('G6B and G11 stop in the middle of the aging, and prove that they did', () => {
+  for (const name of ['G6B', 'G11']) {
+    const steps = PLAN.cases[name].map((step) => (step.args ?? []).join(' '));
+    const [stop, middle, more] = [/--kill=middle:fatigue/, /^--part=middle$/, /^--part=more$/].map((wanted) => steps.findIndex((step) => wanted.test(step)));
+    assert.ok(stop > 0 && middle > stop && more > middle, name);
+    assert.ok(steps.slice(middle, more).some((step) => step.includes('--expect=resumed')), name);
+  }
+});
+
+test('the count after the cutover has its copy from before it, also when the aging was stopped on the way', () => {
+  for (const [name, opened] of [['G11', '--expect=resumed'], ['G12', '--expect=published']]) {
+    const steps = PLAN.cases[name].map((step) => `${step.op} ${step.script ?? ''} ${(step.args ?? []).join(' ')}`);
+    const [before, after] = ['before', 'after'].map((part) => steps.indexOf(`node count.mjs --part=${part}`));
+    const between = steps.slice(before + 1, after);
+    assert.ok(before > 0 && after > before && between.some((step) => step.includes(opened)), name);
+    // Another fresh copy in between would count one cutover against the riders of another.
+    assert.equal(between.some((step) => step.startsWith('fresh')), false, name);
+    assert.match(steps.slice(0, before).findLast((step) => /^fresh|cutover\.mjs/.test(step)), /^fresh/, name);
+  }
+});
+
+test('the count fails on anything missing, on nobody counted, and on riders of a closed team it did not see', () => {
+  const none = { missingMessages: [], duplicateMessages: 0, missingPoints: [], neverAged: [], leftWithClosedTeam: [], aged: 9, retired: 2, perTeam: [{}] };
+  const before = [{ willAge: true }, { willAge: false }];
+  const clean = { R01: 0, R02: 0, R03: 0, R05: 0, I10: null, I11: 0 };
+  assert.deepEqual(verdicts(none, 0, 0, before), clean);
+  assert.deepEqual(verdicts({ ...none, leftWithClosedTeam: [1, 2] }, 0, 2, before), { ...clean, I10: 0 });
+  assert.deepEqual(verdicts({ ...none, neverAged: [1, 2] }, 1, 2, before), { ...clean, R05: 2, I10: 2, I11: 1 });
+  assert.deepEqual(verdicts({ ...none, missingMessages: [1], duplicateMessages: 3, missingPoints: [1, 2] }, 1, 0, before), { ...clean, R01: 1, R02: 3, R03: 2, I11: 1 });
+  for (const empty of [{ aged: 0 }, { retired: 0 }, { perTeam: [] }]) assert.equal(verdicts({ ...none, ...empty }, 0, 0, before).I11, 1);
+  assert.equal(verdicts(none, 2, 0, before).I11, 1);
+  // A copy where nobody was due to age makes R05 zero whatever happened.
+  for (const riders of [[], [{ willAge: false }]]) assert.equal(verdicts(none, 0, 0, riders).I11, 1);
+  assert.equal(JSON.stringify(withoutNames({ season: 7, teams: [{ name: 'Hold' }], riders: [{ id: 'a', name: 'Rytter', teamId: 't' }] })).includes('name'), false);
+});
+
+test('after a stop in the middle of the aging, only the riders from before it may lack history and notice', () => {
+  const stop = { aged: ['a', 'b', 'c'], told: 1 };
+  const same = { extra: 0, missing: 0 };
+  const lacks = (missing, extra = 0) => ({ extra, missing });
+  assert.equal(otherReasons({ M12: lacks(1), M20: lacks(3) }, stop), 0);
+  assert.equal(otherReasons({ M12: same, M20: same }, stop), 0); // the game no longer loses them
+  assert.equal(otherReasons({ M12: lacks(1), M20: lacks(4) }, stop), 1);
+  assert.equal(otherReasons({ M12: lacks(0, 1), M20: lacks(2) }, stop), 2);
+  // Three known and four new riders were aged before the stop: all seven lack their history.
+  const whole = { 'h:a': 1, 'h:b': 1, 'h:c': 1, 'h:d': 1, 'h:new': 9 };
+  assert.equal(otherReasons({ M12: same, M20: differences({ 'h:d': 1, 'h:new': 5 }, whole) }, { aged: Array(7).fill('x'), told: 0 }), 0);
+  // Two notices are missing and two others are sent twice: M12 shows 2, as expected, but it is not the known reason.
+  const notices = [{ 'n:c': 2, 'n:d': 2 }, { 'n:a': 1, 'n:b': 1, 'n:c': 1, 'n:d': 1 }];
+  assert.equal(countDifferences(...notices), 2);
+  assert.equal(otherReasons({ M12: differences(...notices), M20: same }, { aged: [], told: 2 }), 1);
+});
+
 test('every control has a public number, and the planted breaches belong to controls', () => {
   for (const check of Object.keys(CONTROLS)) assert.ok(isValidResult({ check, verdict: 'pass', violations: 0, seconds: 0 }), check);
   for (const check of Object.keys(PLANTS)) assert.ok(Object.hasOwn(CONTROLS, check), check);
@@ -218,6 +272,11 @@ test('two outcomes are compared row for row: a changed row, a missing row and a 
   assert.match(comparable('season', 'rider_condition', ['rider_id']), /t\.rider_id IN \(SELECT id FROM rehearsal\.riders_before\)/);
   assert.match(comparable('training', 'teams', ['id']), /rehearsal\.teams_before/);
   assert.equal(comparable('races', 'rider_condition', ['rider_id']), 'true');
+  // A new rider retires by his random id: then he has a wear row and no plan. Known riders are still compared
+  // row for row in both tables, and a new rider who aged must be in one of them.
+  assert.deepEqual(withoutChance({ 'rider_wear:new': 5, 'rider_wear:a1': 1, 'rider_aging_plan:new': 9, 'rider_aging_plan:b2': 2, 'rider_condition:new': 3, 'riders:new': 4 }),
+    { 'rider_wear:a1': 1, 'rider_aging_plan:b2': 2, 'rider_condition:new': 3, 'riders:new': 4 });
+  assert.match(NEW_AGED, /count\(DISTINCT a\.rider_id\).*rider_wear UNION ALL SELECT rider_id FROM rider_aging_plan/);
 });
 
 test('the tested code cannot fill the log: known numbers once per step, small counts, time only as time', () => {

@@ -831,6 +831,7 @@
     "riderNameFallback": "rytter"
   },
   "countdown": {
+    "paused": "Pause",
     "completed": "Afsluttet",
     "expired": "Udløbet",
     "hoursMinutes": "{h}t {m}m",

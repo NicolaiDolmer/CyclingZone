@@ -6,7 +6,7 @@ export const ISO2_TO_IOC = {
   // Europa
   ad: "AND", al: "ALB", am: "ARM", at: "AUT", az: "AZE", ba: "BIH", be: "BEL",
   bg: "BUL", by: "BLR", ch: "SUI", cy: "CYP", cz: "CZE", de: "GER", dk: "DEN",
-  ee: "EST", es: "ESP", fi: "FIN", fr: "FRA", gb: "GBR", ge: "GEO", gr: "GRE",
+  ee: "EST", es: "ESP", fi: "FIN", fo: "FRO", fr: "FRA", gb: "GBR", ge: "GEO", gr: "GRE",
   hr: "CRO", hu: "HUN", ie: "IRL", is: "ISL", it: "ITA", li: "LIE", lt: "LTU",
   lu: "LUX", lv: "LAT", mc: "MON", md: "MDA", me: "MNE", mk: "MKD", mt: "MLT",
   nl: "NED", no: "NOR", pl: "POL", pt: "POR", ro: "ROU", rs: "SRB", ru: "RUS",
@@ -19,10 +19,10 @@ export const ISO2_TO_IOC = {
   // Afrika
   ao: "ANG", bf: "BUR", bj: "BEN", ci: "CIV", cm: "CMR", dz: "ALG", eg: "EGY",
   er: "ERI", et: "ETH", gh: "GHA", ke: "KEN", ma: "MAR", mu: "MRI", na: "NAM",
-  ng: "NGR", rw: "RWA", sn: "SEN", tn: "TUN", za: "RSA", zw: "ZIM",
+  ng: "NGR", rw: "RWA", sn: "SEN", tn: "TUN", ug: "UGA", za: "RSA", zw: "ZIM",
   // Asien & Mellemøsten
   ae: "UAE", bh: "BRN", cn: "CHN", hk: "HKG", id: "INA", il: "ISR", in: "IND",
-  ir: "IRI", jp: "JPN", kr: "KOR", kz: "KAZ", lb: "LBN", my: "MAS", ph: "PHI",
+  ir: "IRI", jp: "JPN", kr: "KOR", kz: "KAZ", lb: "LBN", mn: "MGL", my: "MAS", ph: "PHI",
   qa: "QAT", sa: "KSA", sg: "SGP", th: "THA", tw: "TPE", uz: "UZB", vn: "VIE",
   // Oceanien
   au: "AUS", nz: "NZL",

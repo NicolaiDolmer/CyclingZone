@@ -159,6 +159,20 @@ export function Tab({ value: tabValue, className = "", id = /** @type {string | 
   );
 }
 
+// #9447 (bag titles_tabcounts_9447): det ene udseende for et tal i en fane. Mørkt =
+// noget venter på spilleren. Dæmpet (`muted`) = et loft, fx antal mod truploft.
+// Ingen parenteser, intet guld, ingen farvede mærker.
+export function TabCount({ value, muted = false }) {
+  return (
+    <>
+      {" "}
+      <span className={`ms-0.5 font-data text-[13px] tabular-nums ${muted ? "font-normal text-cz-3" : "font-semibold text-cz-1"}`}>
+        {value}
+      </span>
+    </>
+  );
+}
+
 export function TabPanel({ value: panelValue, className = "", children }) {
   const ctx = useContext(TabsContext);
   if (ctx?.value !== panelValue) return null;

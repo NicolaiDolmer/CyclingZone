@@ -406,8 +406,11 @@ export function fetchLive({ repo, numbers, gh = defaultGh }) {
   return live;
 }
 
+// Samme regel som scripts/hooks/lib/running-work.mjs: en merge-session venter paa toget som "idle". Efter 30 min er den kun en aaben fane.
+const MERGE_SESSION_IDLE_MS = 30 * 60_000;
+
 /** Levende merge-sessioner: navnet begynder med "Merge" (fx "Merge og til dørs"). null = listen kan ikke laeses. */
-export function liveMergeSessions(dir = process.env.CZ_CLAUDE_SESSIONS_DIR || join(homedir(), '.claude', 'sessions')) {
+export function liveMergeSessions(dir = process.env.CZ_CLAUDE_SESSIONS_DIR || join(homedir(), '.claude', 'sessions'), nowMs = Date.now()) {
   let files;
   try { files = readdirSync(dir).filter((f) => /^\d+\.json$/.test(f)); } catch { return null; }
   const ids = [];
@@ -415,6 +418,7 @@ export function liveMergeSessions(dir = process.env.CZ_CLAUDE_SESSIONS_DIR || jo
     try {
       const s = JSON.parse(readFileSync(join(dir, f), 'utf8'));
       if (!s.sessionId || !/^merge\b/i.test(String(s.name ?? ''))) continue;
+      if (String(s.status ?? '').toLowerCase() === 'idle' && !(nowMs - Number(s.updatedAt) < MERGE_SESSION_IDLE_MS)) continue;
       process.kill(Number(s.pid), 0);
       ids.push(s.sessionId);
     } catch { /* doed proces eller halvskrevet fil */ }
@@ -505,7 +509,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
       const lookup = (numbers) => (process.env.MERGE_GUARD_LIVE_FILE
         ? JSON.parse(readFileSync(process.env.MERGE_GUARD_LIVE_FILE, 'utf8'))
         : fetchLive({ repo: state.repo, numbers }));
-      const viewer = { sessionId: cli.sessionId, branch: cli.branch, mergeSessions: liveMergeSessions() };
+      const viewer = { sessionId: cli.sessionId, branch: cli.branch, mergeSessions: liveMergeSessions(undefined, now.getTime()) };
       for (const line of hookLines(state, { now, viewer, seen, lookup })) process.stdout.write(`${line}\n`);
     }
   } catch { /* fail-soft: hooken maa aldrig fejle pga. vagten */ }
