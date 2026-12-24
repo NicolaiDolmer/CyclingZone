@@ -47,7 +47,7 @@ export default function WatchlistSuggestions({
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
   const typeColumnLabel = useTypeColumnLabel();
-  const result = useSuggestedAuctions(SHOWN_PHONE);
+  const result = useSuggestedAuctions(userId, SHOWN_PHONE);
   const [followed, setFollowed] = useState<ReadonlySet<string>>(() => new Set());
   // Skrivninger i gang: ét kald pr. rytter, og listen åbnes først, når de er færdige.
   const writing = useRef(new Set<string>());

@@ -141,8 +141,9 @@ test("tændt: spillerens egne ryttere foreslås ikke, men frie og andres gør", 
   await expect(rowOf(page, "Bravo")).toBeVisible();
   await expect(rowOf(page, "Charlie")).toBeVisible();
   await expect(rowOf(page, "Alfa")).toHaveCount(0);
-  // Listen hentes først, når holdet er kendt, så egne ryttere heller ikke blinker frem.
-  expect(reads).toHaveLength(1);
+  // Hver hentning har filteret med, så egne ryttere heller ikke blinker frem.
+  expect(reads.length).toBeGreaterThan(0);
+  for (const url of reads) expect(new URL(url).searchParams.get("rider.or")).toContain(TEST_TEAM.id);
 });
 
 test("tændt: telefonen viser tid tilbage, og intet ruller vandret", async ({ page, isMobile }) => {

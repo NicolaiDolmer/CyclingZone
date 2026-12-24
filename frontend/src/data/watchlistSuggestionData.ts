@@ -3,12 +3,23 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { privateKey } from "./queryRuntime.ts";
 import { dropEnded, msToNextEnd, type SuggestedAuction, type SuggestedAuctions } from "./suggestedAuctions.ts";
-import { appRuntime, useDataScope } from "./useDataScope.ts";
+import { appRuntime } from "./useDataScope.ts";
 
 // Et kald, der fejler, prøves igen efter et halvt minut.
 const RETRY_MS = 30_000;
 
-async function fetchSuggestions(limit: number, ownTeamId: string | null): Promise<SuggestedAuctions | null> {
+/** Spillerens hold; `null` = har intet, `undefined` = kunne ikke hentes. Bevidst ikke
+ *  `useDataScope`: den henter holdet igen og får saldoen i menuen til at blinke. */
+async function fetchOwnTeamId(userId: string): Promise<string | null | undefined> {
+  const known = appRuntime().scope();
+  if (known.viewerId === userId && known.teamId) return known.teamId;
+  const { data, error } = await supabase.from("teams").select("id").eq("user_id", userId).maybeSingle();
+  return error ? undefined : data?.id ?? null;
+}
+
+async function fetchSuggestions(userId: string, limit: number): Promise<SuggestedAuctions | null> {
+  const ownTeamId = await fetchOwnTeamId(userId);
+  if (ownTeamId === undefined) return null;
   let query = supabase
     .from("auctions")
     .select(
@@ -29,23 +40,18 @@ async function fetchSuggestions(limit: number, ownTeamId: string | null): Promis
   return { auctions, total: count ?? auctions.length };
 }
 
-/** `null`, indtil spillerens hold er kendt, og der er svaret. Fejler det første kald, er listen tom (siden viser
+/** `null`, indtil der er svaret. Fejler det første kald, er listen tom (siden viser
  *  den rolige linje). Når en auktion slutter, falder den ud, og listen hentes igen:
  *  næste auktion rykker op, og en forlænget auktion kommer tilbage med sin nye tid. */
-export function useSuggestedAuctions(limit: number): SuggestedAuctions | null {
+export function useSuggestedAuctions(userId: string, limit: number): SuggestedAuctions | null {
   const [result, setResult] = useState<SuggestedAuctions | null>(null);
-  const { scope, bootstrapLoading, error: teamError } = useDataScope();
-  const ownTeamId = scope.teamId;
   useEffect(() => {
-    if (bootstrapLoading) return;
-    // Uden holdet kan egne ryttere ikke sorteres fra: vis den rolige linje i stedet.
-    if (teamError && !ownTeamId) { setResult({ auctions: [], total: 0 }); return; }
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let shown: SuggestedAuctions = { auctions: [], total: 0 };
     const show = (next: SuggestedAuctions) => { shown = next; setResult(next); };
     const load = async () => {
-      const fresh = await fetchSuggestions(limit, ownTeamId);
+      const fresh = await fetchSuggestions(userId, limit);
       if (!alive) return;
       show(fresh ?? dropEnded(shown, Date.now()));
       const wait = msToNextEnd(shown.auctions, Date.now());
@@ -58,7 +64,7 @@ export function useSuggestedAuctions(limit: number): SuggestedAuctions | null {
     };
     void load();
     return () => { alive = false; clearTimeout(timer); };
-  }, [limit, ownTeamId, bootstrapLoading, teamError]);
+  }, [userId, limit]);
   return result;
 }
 
