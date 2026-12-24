@@ -101,8 +101,16 @@
       "many": "{riders} han enlazado con {group}."
     },
     "caught": {
-      "one": "Se acabó para {rider}. Le ha alcanzado {group}.",
-      "many": "Se acabó para {riders}. Les ha alcanzado {group}."
+      "one": "{rider} ha sido alcanzado por {group}.",
+      "many": "{riders} han sido alcanzados por {group}."
+    },
+    "caughtFinish": {
+      "one": "{rider} es alcanzado por {group} justo antes de la meta.",
+      "many": "{riders} son alcanzados por {group} justo antes de la meta."
+    },
+    "caughtWhy": {
+      "alone": "Iba solo contra un grupo grande.",
+      "few": "El grupo de delante solo tenía {count} corredores contra un grupo grande."
     },
     "dropped": {
       "cracked": {
