@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "planning_v2_default_8419",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "The new planning page is now your default",
+        "body": "Planning now opens on the new page. Choose riders, roles and tactics for each race there, and see your whole season on one line. Your chosen squad stays together at the top of the list. Tactics shows the deadline and lets you compare your plan with what happened on stages already ridden. Form shows your squad's peaks first, and every season is in one menu."
+      },
+      "da": {
+        "title": "Den nye planlægningsside er nu din faste side",
+        "body": "Planlægning åbner nu på den nye side. Her vælger du ryttere, roller og taktik til hvert løb og ser hele sæsonen på én linje. Din valgte trup står samlet øverst på listen. Taktik viser fristen og lader dig sammenligne din plan med det, der skete på kørte etaper. Form viser truppens formtoppe først, og alle sæsoner ligger i én menu."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}
