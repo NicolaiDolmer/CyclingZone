@@ -1,6 +1,7 @@
 // #4025 · Kan holdet selv tage et lån lige nu? Samme spærringer som POST /finance/loans,
 // så GET ikke lover et beløb, der bliver afvist.
 import { evaluateTeamLoanGate, buildLoanGateError } from "./loanEngine.js";
+import { isAuctionsCrossSeasonOn } from "./auctionSeasonLimit8875.ts";
 import { getMarketPauseState, isMarketBlocked } from "./marketPause.js";
 
 export type LoanBlock = { code: string; params: Record<string, unknown> };
@@ -18,7 +19,12 @@ export async function loadLoanBlock({ supabase, team, now }: {
 }): Promise<LoanBlock | null> {
   const market = await getMarketPauseState(supabase);
   if (isMarketBlocked(market.level)) return { code: "error.loanMarketPaused", params: {} };
-  if (team.transfer_frozen) return { code: frozenReason(team), params: {} };
+  if (team.transfer_frozen) {
+    const code = frozenReason(team);
+    // #8875: med kontakten tændt spærrer lønmangel aldrig et hold, så teksten nævner kun gælden.
+    const debtOnly = code === "error.loanTeamFrozenDebt" && await isAuctionsCrossSeasonOn(supabase);
+    return { code: debtOnly ? "error.loanTeamFrozenDebtOnly" : code, params: {} };
+  }
   const gate = await evaluateTeamLoanGate(team.id, supabase, now);
   if (gate.allowed) return null;
   const { code, params } = buildLoanGateError(gate) as unknown as LoanBlock;
