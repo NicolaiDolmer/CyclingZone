@@ -12,12 +12,15 @@
 const BOTH_FULL_KEY = { u23: "auctions:bidGate.bothFullU23", junior: "auctions:bidGate.bothFullJunior" };
 
 /** @param {{ reason?: string, squad?: string | null, max?: number | null, t: (key: string, opts?: object) => string }} props */
-export function BidRoomBlockNotice({ reason, squad = null, max = null, t }) {
+export function BidRoomBlockNotice({ reason, squad = null, max = null, t, twoLines = false }) {
   const key = reason === "both_full"
     ? (BOTH_FULL_KEY[squad] ?? "auctions:bidGate.bothFull")
     : "auctions:bidGate.seniorFull";
   return (
-    <div className="text-2xs text-cz-warning bg-cz-warning-bg rounded-cz px-2 py-1 leading-snug">
+    <div className={twoLines
+      // #9329: i den fælles tabel brydes beskeden, så den ikke skubber andre kolonner ud.
+      ? "text-cz-warning bg-cz-warning-bg rounded-cz max-w-48 px-1.5 py-0.5 text-3xs leading-tight text-balance whitespace-normal"
+      : "text-2xs text-cz-warning bg-cz-warning-bg rounded-cz px-2 py-1 leading-snug"}>
       {t(key, { max })}
     </div>
   );

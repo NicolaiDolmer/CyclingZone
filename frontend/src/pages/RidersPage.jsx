@@ -37,6 +37,7 @@ import { ageBadgeKey, getRiderAge, seasonNumberFromReferenceYear } from "../lib/
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { getRiderMarketValue, getRiderSalary } from "../lib/marketValues.js";
 import RidersEmptyState from "../components/RidersEmptyState";
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
 import OnboardingTour from "../components/OnboardingTour";
 import WatchlistStar from "../components/WatchlistStar";
 import SavedFilters from "../components/filters/SavedFilters.tsx";
@@ -188,6 +189,7 @@ function AbilityLegend({ t, tRider }) {
 // #9329: den færdige tabel giver selv listen (`sortable`): alle viste kolonner med hele deres navn.
 function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, potentialSortOn, potentialLabel, sortable = null }) {
   const typeColumnLabel = useTypeColumnLabel(); // #6853: samme naturlige rolle-label som desktop
+  const { t: tTypes } = useTranslation("riderTypes");
   // Samme nøgler + rækkefølge som desktop-kolonnerne (RidersPage's `columns`).
   // Labels genbruger table.*-nøglerne; stat-options bruger de internationale
   // korte evne-labels (oversættes ikke, jf. #487).
@@ -198,6 +200,8 @@ function MobileSortControl({ sort, sortDir, onSort, statCols, t, reputationOn, p
     { key: "team_id", label: t("table.team") },
     { key: "is_u25", label: t("table.badges") },
     { key: "primary_type", label: typeColumnLabel },
+    // Valgt på computeren og gemt: så har den også et navn her.
+    ...(sort === "best_role" ? [{ key: "best_role", label: tTypes("bestRole.label") }] : []),
     { key: "value", label: t("table.value") },
     ...(potentialSortOn ? [{ key: "potential", label: potentialLabel }] : []),
     { key: "salary", label: t("table.salary") },
@@ -262,6 +266,7 @@ export default function RidersPage() {
   // Ejer 20/12: telefonen har præcis dagens tabel, også med tabellens egen kontakt tændt.
   const engine = useTableEngine("rider_database", { shared: true });
   const tableEngine = isMobile && engine.standard ? { ...engine.before, standard: false } : engine;
+  const emptyStates = useEmptyStatesEnabled(); // #9447
   const standardOn = tableEngine.standard;
   const tanstackOn = tableEngine.on;
   // #9329 (ejer 17/12): telefonens skifter i den færdige tabel, Overblik eller Evner.
@@ -694,7 +699,7 @@ export default function RidersPage() {
       sortKey: "best_role",
       render: (r) => {
         const { role } = riderBestRole(r);
-        return role ? <span className="text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+        return role ? <span className="text-cz-2" title={tTypes("bestRole.title", { role: tTypes(`types.${role}`) })}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
       },
     }] : []),
     // #5292: keep value and the shared scout action beside rating, before
@@ -730,12 +735,13 @@ export default function RidersPage() {
       sortKey: "team_id",
       render: (r) => (
         <TeamCell
+          // Samme farve som i dag, men i fuld styrke, så ordet kan læses (kontrast 4,5).
+          {...(standardOn ? { freeClassName: "text-cz-accent-t text-xs" } : null)}
           team={r.team}
           freeLabel={t("table.teamFree")}
           pendingTeam={r.pending_team}
           pendingTitle={r.pending_team ? t("table.pendingTransfer", { team: r.pending_team.name }) : ""}
           stopPropagation
-          {...(standardOn ? { freeClassName: "text-cz-2 text-xs" } : null)}
         />
       ),
     },
@@ -880,7 +886,10 @@ export default function RidersPage() {
     <EmptyState
       icon={<BikeIcon size={26} aria-hidden="true" />}
       title={tCommon("controls.noFilterResults")}
-      action={<Button size="sm" onClick={onReset}>{tCommon("controls.clearFilters")}</Button>}
+      variant={emptyStates ? "line" : "card"}
+      framed={!emptyStates}
+      inTable
+      action={<Button size="sm" variant={emptyStates ? "secondary" : "primary"} onClick={onReset}>{tCommon("controls.clearFilters")}</Button>}
     />
   ) : null;
 

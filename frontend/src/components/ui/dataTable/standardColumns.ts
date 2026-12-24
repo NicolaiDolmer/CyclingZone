@@ -23,21 +23,26 @@ export type StandardSlot = (typeof STANDARD_COLUMN_ORDER)[number];
 export const PHONE_COLUMNS = 3;
 /**
  * Så meget plads skal rammen have til computerens form: flag, navn, Rating og rollen ved
- * siden af (målt 17/12 på alle fem sprog). Resten rulles frem bag det faste navn. Smallere
- * rammer og telefoner (op til 640 px skærm, D-047) får telefonens form.
+ * siden af (målt 17/12 på alle fem sprog). Sat til 460, så et vindue på 768 px
+ * med synlig rullebjælke stadig er med. Resten rulles frem bag det faste navn. Smallere rammer og telefoner (op til 640 px skærm, D-047) får telefonens form.
  */
-export const TABLE_FRAME_MIN = 480;
+export const TABLE_FRAME_MIN = 460;
 /** Rækkens højde: 33 px med mus; 45 px med finger (en knap på 44 px + stregen), så knapper ikke overlapper naborækker. */
 export const ROW_PX = 33;
 export const TOUCH_ROW_PX = 45;
 /** Telefonens rækker (navn + tre kolonner), stregen med (ejer 17/12). */
 export const PHONE_ROW_PX = 44;
-/** Over så mange rækker tegnes kun de synlige. */
-export const VIRTUAL_ROWS_OVER = 100;
+/**
+ * Over så mange rækker tegnes kun de synlige. Så højt, at markedets opslag alle er på siden og kan
+ * findes med browserens egen søgning som i den gamle tabel; Rytterranglisten har flere tusinde.
+ */
+export const VIRTUAL_ROWS_OVER = 400;
 
 export interface StandardColumnShape {
   key: string;
   slot?: StandardSlot;
+  /** Pladsen i rækken, når ejeren har valgt en anden for netop den side end `slot` giver. */
+  place?: StandardSlot;
   stickyEnd?: boolean;
   locked?: boolean;
   defaultHidden?: boolean;
@@ -49,7 +54,7 @@ const rank = (slot: StandardSlot | undefined): number =>
 
 /** Sidens kolonner i standardrækkefølgen. Samme slot (evnerne) beholder sidens orden. */
 export function inStandardOrder<C extends StandardColumnShape>(columns: readonly C[]): C[] {
-  return [...columns].sort((a, b) => rank(a.slot) - rank(b.slot));
+  return [...columns].sort((a, b) => rank(a.place ?? a.slot) - rank(b.place ?? b.slot));
 }
 
 /** Placering, ændring, flag og navn: altid først og i den orden. */
@@ -108,6 +113,15 @@ export function sortChoices<C extends StandardColumnShape & { sortKey?: string |
   return [...all.filter((c) => !hidden.has(c.key)), ...all.filter((c) => hidden.has(c.key))]
     .filter((c) => !seen.has(c.key) && Boolean(seen.add(c.key)))
     .map((c) => ({ key: c.sortKey as string, label: c.sheetLabel ?? c.key }));
+}
+
+/** De kolonner, den valgte visning altid viser, også når spilleren har skjult dem i en anden visning. */
+export function viewColumnsShown(
+  views: { value: string; computer?: boolean; options: { value: string; shown?: Iterable<string> }[] } | null | undefined,
+  narrow: boolean,
+): Set<string> {
+  if (!views || !(narrow || views.computer)) return new Set();
+  return new Set(views.options.find((option) => option.value === views.value)?.shown ?? []);
 }
 
 /**

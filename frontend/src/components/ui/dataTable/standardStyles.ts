@@ -3,7 +3,7 @@
 // 44 px i telefonens form) og at flaget, navnet og højre kant kan stå fast hver for sig.
 import { ZONES } from "../dataTableStyles.js";
 import { SENTENCE_CASE } from "../sentenceCase.ts";
-import { LEAD_VAR, NATION_VAR, RANK_VAR } from "./useColumnWidths.ts";
+import { keepVar, LEAD_VAR, NATION_VAR, RANK_VAR } from "./useColumnWidths.ts";
 import type { CSSProperties } from "react";
 
 /** table = computer; phone = navn + tre kolonner; full = telefonens Fuld tabel. */
@@ -18,6 +18,11 @@ interface CellOptions {
   tight?: boolean | "matrix";
   /** Telefonen med lange overskrifter: lidt mindre luft, så tre kolonner kan være der. */
   dense?: boolean;
+  /** Kolonnens nøgle, når den altid skal kunne ses (`keep` på kolonnen). */
+  keep?: string;
+  /** Yderst i en gruppe af kolonner, der altid kan ses. */
+  keepStart?: boolean;
+  keepEnd?: boolean;
 }
 
 const join = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -48,12 +53,23 @@ function pinned({ form, pin }: CellOptions): string {
 }
 
 /** Ændringen låses lige til højre for placeringen, så flaget og til sidst navnet. */
-export function pinStyle({ form, pin, slot }: Pick<CellOptions, "form" | "pin" | "slot">): CSSProperties | undefined {
+export function pinStyle({ form, pin, slot, keep }: Pick<CellOptions, "form" | "pin" | "slot" | "keep">): CSSProperties | undefined {
   if (form !== "table") return undefined;
+  if (keep) return { left: `var(${keepVar(keep, "left")}, auto)`, right: `var(${keepVar(keep, "right")}, auto)` };
   if (pin === "name") return { left: `var(${LEAD_VAR}, 0px)` };
   if (slot === "rank_change") return { left: `var(${RANK_VAR}, 0px)` };
   return slot === "nation" ? { left: `var(${NATION_VAR}, 0px)` } : undefined;
 }
+
+/**
+ * Streg om de kolonner, der altid kan ses, når tabellen ruller, så man ser, at de andre ruller
+ * ind under dem. Ikke en kant: den ville ændre kolonnens bredde.
+ */
+const KEEP_START =
+  "in-data-[table-scrolls]:before:absolute in-data-[table-scrolls]:before:inset-y-0 in-data-[table-scrolls]:before:left-0 in-data-[table-scrolls]:before:w-px in-data-[table-scrolls]:before:bg-cz-border in-data-[table-scrolls]:before:content-['']";
+const KEEP_END =
+  "in-data-[table-scrolls]:after:absolute in-data-[table-scrolls]:after:inset-y-0 in-data-[table-scrolls]:after:right-0 in-data-[table-scrolls]:after:w-px in-data-[table-scrolls]:after:bg-cz-border in-data-[table-scrolls]:after:content-['']";
+const keepEdges = (o: CellOptions) => join(o.keepStart && KEEP_START, o.keepEnd && KEEP_END);
 
 export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: boolean; fixedHead?: boolean }): string {
   const sticky = o.fixedHead !== false;
@@ -66,9 +82,11 @@ export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: b
     // Fuld tabel er to lag: to linjer tekst skal kunne være inden for samme faste højde.
     // Evnernes sorteringspil står i luften under ordet (TASTE P22); derfor pb-2.5.
     o.form === "full" ? "h-[45px] py-1 align-middle leading-tight" : "pt-2 pb-2.5 align-bottom",
-    sticky && `sticky top-0 ${o.form === "table" && o.pin ? "z-table-corner" : "z-table-head"}`,
+    sticky && `sticky top-0 ${o.form === "table" && (o.pin || o.keep) ? "z-table-corner" : "z-table-head"}`,
     pinned(o).replace("sticky ", ""),
+    keepEdges(o),
     o.movable && "cursor-grab select-none",
+    o.movable && o.keep && "in-data-[table-scrolls]:cursor-default",
     o.dragging && "opacity-50",
   );
 }
@@ -86,14 +104,18 @@ export const headWrap = (header: string): string =>
 
 export function bodyCellClass(o: CellOptions & { zone?: string | null; edgeTop?: boolean; edgeBottom?: boolean }): string {
   const z = o.zone ? ZONES[o.zone as keyof typeof ZONES] : undefined;
-  const opaque = o.form === "table" && o.pin;
+  const opaque = o.form === "table" && (o.pin || o.keep);
   return join(
     "text-sm text-cz-1 [&>*]:align-middle",
+    // Navnet har samme vægt som i den gamle tabel (telefonen fremhæver selv efternavnet).
+    o.form === "table" && o.pin === "name" && "font-medium",
     o.form === "phone" ? "h-[44px] py-0" : o.form === "full" ? "h-[45px] py-0 whitespace-nowrap" : "h-[33px] py-0 whitespace-nowrap pointer-coarse:h-[45px]",
     gutter(o),
     align(o),
     o.numeric && "font-data tabular-nums",
     pinned(o),
+    o.keep && "sticky",
+    keepEdges(o),
     opaque && "z-table-col",
     z ? (opaque ? z.stickyCell : z.cell) : opaque ? "bg-cz-card group-hover:bg-cz-subtle" : "",
     z && o.edgeTop ? z.edgeTop : "border-t border-cz-border",

@@ -44,6 +44,8 @@ const WATCHLIST_ROWS = Array.from({ length: ROW_COUNT }, (_, i) => {
 async function openWatchlist(page: Page, tableSwitch: boolean, shared = false) {
   await installNetworkMocks(page);
   await stabilizePage(page);
+  // Enheden husker kontakten, som ved ethvert besøg efter det første.
+  if (tableSwitch) await page.addInitScript(() => localStorage.setItem("cz-table-standard:watchlist", "1"));
   await page.route("**/api/feature-flags", (route) => json(route, { flags: { table_watchlist_9329: tableSwitch, tanstack_table_9074: shared } }));
   await page.route("**/rest/v1/rider_watchlist**", (route) => json(route, route.request().method() === "GET" ? WATCHLIST_ROWS : []));
   await page.route("**/rest/v1/auctions**", (route) => json(route, []));
@@ -229,10 +231,9 @@ test.describe("computer", () => {
         actionRight: box(action).right,
         headTop: box(document.querySelector("thead th")!).top,
         railBottom: box(railEl).bottom,
-        // Alle rækker måles. #9329 (ejer valg A): to roller står på én linje
-        // ("Bjergrytter / Rouleur"), så de gør ikke rækken højere.
+        // Alle rækker måles. #9329 (ejer 23/12): to roller står på to linjer, men gør ikke rækken højere.
         rowHeights: rows.map((row) => box(row).height),
-        twoRoleHeights: rows.filter((row) => [...row.querySelectorAll("span[title] > span[aria-hidden]")].some((s) => (s.textContent ?? "").includes(" / "))).map((row) => box(row).height),
+        twoRoleHeights: rows.filter((row) => [...row.querySelectorAll("span[title]")].some((s) => s.querySelectorAll(":scope > span[aria-hidden]").length === 2)).map((row) => box(row).height),
         pageWidthOverflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
@@ -355,7 +356,7 @@ test.describe("computer", () => {
     const role = row.locator('span[title*="Etapeløbsrytter"]');
     await expect(role).toBeVisible();
     await expect(role).not.toHaveClass(/bg-cz-accent/);
-    await expect(role.locator('span[aria-hidden="true"]')).toHaveText("Etapeløbsrytter / Brostensrytter");
+    await expect(role.locator('span[aria-hidden="true"]')).toHaveText(["Etapeløbsrytter", "Brostensrytter"]);
     // Også med to lange roller skal hele værdien stå før den faste handling.
     const value = await row.getByText("1.950.000", { exact: true }).boundingBox();
     const action = await row.locator("td").last().boundingBox();

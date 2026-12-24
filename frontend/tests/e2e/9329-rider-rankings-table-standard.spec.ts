@@ -10,6 +10,7 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 import { rankingRiders, rankingStats } from "./9329-rider-rankings.data.ts";
+import { tableLegibility } from "./lib/table-legibility";
 
 const RIDERS = rankingRiders(60);
 const STATS = rankingStats(RIDERS);
@@ -30,6 +31,11 @@ async function openRankings(
 ) {
   await stabilizePage(page);
   await installNetworkMocks(page);
+  // Enheden husker kontakten, som ved ethvert besøg efter det første. Ellers står den gamle tabel
+  // med vilje, hvis svaret kommer efter rækkerne, og på en travl maskine målte prøven så den forkerte.
+  if (engine === true) await page.addInitScript(() => localStorage.setItem("cz-table-standard:rider_rankings", "1"));
+  // Små labels som i drift; versaler er bredere.
+  await page.addInitScript(() => localStorage.setItem("cz_sentence_case_8725", "1"));
   // Kontoens visningsvalg (GET/PUT /api/me/ui-prefs). Kaldene logges, så testene kan se,
   // hvad siden gemmer på kontoen, og at den slukkede side ikke spørger.
   const serverPrefs: Record<string, unknown> = { ...(accountPrefs ?? {}) };
@@ -48,7 +54,7 @@ async function openRankings(
   await page.route("**/api/feature-flags**", (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    return json(route, { flags: { tanstack_table_9074: shared, table_rider_rankings_9329: typeof engine === "function" ? engine() : engine } });
+    return json(route, { flags: { sentence_case_8725: true, tanstack_table_9074: shared, table_rider_rankings_9329: typeof engine === "function" ? engine() : engine } });
   });
   await page.route("**/api/rankings/riders?**", (route) => {
     const request = route.request();
@@ -80,6 +86,8 @@ async function openRankings(
 async function reloadWithEngine(page: Page) {
   await page.reload();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("cz-table-standard:rider_rankings"))).toBe("1");
+  // Kommer svaret, efter at rækkerne er vist, bliver den gamle tabel stående til næste besøg.
+  await page.reload();
 }
 
 async function checkWidths(table: Locator) {
@@ -111,6 +119,9 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     await page.evaluate(() => document.fonts.ready);
     const before = await heights();
     const overview = await headers();
+    const region = page.locator("[data-table-frame] [role=region]");
+    const sideways = () => table.evaluate(el => el.parentElement!.scrollWidth - el.parentElement!.clientWidth);
+    const beforeScroll = await sideways();
     expect(overview).toHaveLength(15);
     await view.selectOption("wins");
     const beforeWins = await heights();
@@ -124,8 +135,8 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     expect(await headers()).toEqual(standardOrder(overview));
     await checkWidths(table);
     expect((await heights()).every((height, i) => height <= before[i])).toBe(true);
-    const region = page.locator("[data-table-frame] [role=region]");
-    expect(await region.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // Ejer 23/12: hele ord og luft går forud; tabellen må rulle, men aldrig længere end i dag.
+    expect(await sideways()).toBeLessThanOrEqual(beforeScroll);
     await page.getByTestId("table-columns-open").click();
     const sheet = page.getByRole("dialog");
     for (const day of ["Gule dage", "Grønne dage", "Prikdage", "Hvide dage"]) {
@@ -153,8 +164,8 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
       await expect(table.locator("th").first()).toHaveText(rank);
       await expect(table.locator("th")).toHaveCount(16);
       await checkWidths(table);
-      const region = page.locator("[data-table-frame] [role=region]");
-      expect(await region.evaluate(el => el.scrollWidth - el.clientWidth), lang).toBeLessThanOrEqual(0);
+      const { cut, tight, brokenHeads } = await tableLegibility(page);
+      expect({ cut, tight, brokenHeads }, lang).toEqual({ cut: [], tight: [], brokenHeads: [] });
     }
   });
 
@@ -301,10 +312,8 @@ test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
     test.skip(isPhone(page), "piletasterne hører til computerens tabel");
     const table = await openRankings(page, { engine: true });
     const rows = table.locator("tbody tr");
-    // Navneblokken har intet fokusmål før rytteren: flaget er et billede uden knap,
-    // og landets navn står stadig som billedtekst.
-    for (const cell of [0, 1, 2]) await expect(rows.first().locator("td").nth(cell).getByRole("button")).toHaveCount(0);
-    await expect(rows.first().locator("td").nth(1).getByRole("img", { name: "Danmark" })).toHaveCount(1);
+    // Flaget er en knap til landet som i dag, men piletasterne går fra rytter til rytter.
+    await expect(rows.first().locator("td").nth(1).getByRole("button")).toHaveCount(1);
 
     await rows.first().getByRole("link", { name: /.+/ }).first().focus();
     await page.keyboard.press("ArrowDown");

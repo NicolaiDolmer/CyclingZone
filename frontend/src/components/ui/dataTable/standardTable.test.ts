@@ -14,6 +14,7 @@ import {
   sortChoices,
   type StandardColumnShape,
   viewColumnsHidden,
+  viewColumnsShown,
 } from "./standardColumns.ts";
 import { dropTarget, edgeScroll } from "./reorderModel.ts";
 import { bodyCellClass, headCellClass, pinStyle } from "./standardStyles.ts";
@@ -90,6 +91,11 @@ test("træk: kolonnen lander efter midten af sin nabo, og samme plads er intet t
   assert.deepEqual(dropTarget(slots, "a", 160), { before: "c", at: 200 });
   assert.deepEqual(dropTarget(slots, "a", 290), { before: null, at: 300 });
   assert.deepEqual(dropTarget(slots, "c", 20), { before: "a", at: 0 });
+  // En dækket kolonne er ikke et mål, men den, der trækkes hen til kanten, lander foran den.
+  const edge = [...slots.slice(0, 2), { ...slots[2], covered: true }, { key: "d", start: 300, end: 400, covered: true }];
+  assert.deepEqual(dropTarget(edge, "a", 290), { before: "c", at: 200 });
+  assert.deepEqual(dropTarget(edge, "d", 290), { before: "c", at: 200 });
+  assert.equal(dropTarget(edge, "b", 290), null);
   assert.equal(dropTarget(slots, "b", 120), null);
   assert.equal(dropTarget(slots, "ukendt", 120), null);
   assert.equal(edgeScroll(150, 0, 300), 0);
@@ -171,4 +177,14 @@ test("en visning skjuler kun kolonner på computeren, når siden selv beder om d
   assert.deepEqual(hidden("abilities", false, true), ["age", "value"]);
   assert.deepEqual(hidden("overview", false, true), []);
   assert.deepEqual([...viewColumnsHidden(null, true)], []);
+});
+
+test("en visning kan altid vise sine egne kolonner; på computer kun, når siden har skiftet dér", () => {
+  const views = { value: "abilities", options: [{ value: "overview" }, { value: "abilities", hidden: ["salary"], shown: ["climbing"] }] };
+  assert.deepEqual([...viewColumnsShown(views, true)], ["climbing"]);
+  assert.deepEqual([...viewColumnsHidden(views, true)], ["salary"]);
+  assert.deepEqual([...viewColumnsShown(views, false)], []);
+  assert.deepEqual([...viewColumnsShown({ ...views, computer: true }, false)], ["climbing"]);
+  assert.deepEqual([...viewColumnsShown({ ...views, computer: true, value: "overview" }, false)], []);
+  assert.deepEqual([...viewColumnsShown(null, true)], []);
 });

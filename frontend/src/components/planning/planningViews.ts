@@ -97,6 +97,69 @@ export function paramsForMode(prev: URLSearchParams, next: PlanningMode): URLSea
   return p;
 }
 
+// ── Telefonens ene vaelger (#8419, ejer 23/12): Loeb · Liste · Uge · Saeson · Maaned ──────────
+
+/** De tre visninger, Uge bestaar af paa telefonen: ét loeb paa siden, loebslisten eller ugeoversigten. */
+const PHONE_WEEK_VIEWS = ["race", "list", "week"] as const;
+export type PhoneWeekView = (typeof PHONE_WEEK_VIEWS)[number];
+export const PHONE_VIEWS = [...PHONE_WEEK_VIEWS, "season", "month"] as const;
+export type PhoneView = (typeof PHONE_VIEWS)[number];
+
+const isPhoneWeekView = (value: unknown): value is PhoneWeekView => (PHONE_WEEK_VIEWS as readonly unknown[]).includes(value);
+/** Den huskede visning paa enheden; alt ukendt er Loeb. */
+export function phoneViewOf(value: unknown): PhoneView {
+  return (PHONE_VIEWS as readonly unknown[]).includes(value) ? (value as PhoneView) : "race";
+}
+
+/**
+ * Visningen paa telefonen. Adressen bestemmer (?mode= og ?show=), saa et link og en genindlaesning lander rigtigt.
+ * Peger adressen paa et loeb uden ?show=, vises loebet. En adresse uden noget af det aabner den huskede visning.
+ */
+export function phoneViewFrom(params: URLSearchParams, remembered: PhoneView): PhoneView {
+  if (params.has("mode") || params.has("day")) {
+    const mode = planningModeFrom(params.get("mode"));
+    if (mode !== "week") return mode;
+  }
+  const show = params.get("show");
+  if (isPhoneWeekView(show)) return show;
+  return params.has("race") || params.has("day") || params.has("mode") ? "race" : remembered;
+}
+
+/**
+ * Den visning, adressen faktisk viser. Paa telefonen (`remembered` er sat) kan det vaere en husket Saeson eller Maaned,
+ * foer adressen siger det; vagten for ugemt arbejde skal se det samme som spilleren.
+ */
+export function shownMode(params: URLSearchParams, remembered: PhoneView | null): PlanningMode {
+  const view = remembered === null ? null : phoneViewFrom(params, remembered);
+  return view === "season" || view === "month" ? view : planningModeFrom(params.get("mode"));
+}
+
+/** Det sted, adressen viser. `raceIdOf` finder loebet: det valgte, hvis det findes, ellers sidens eget valg. */
+export function planningPlaceFrom(
+  params: URLSearchParams,
+  remembered: PhoneView | null,
+  raceIdOf: (asked: string | null) => string | null,
+): PlanningPlace {
+  const day = Number.parseInt(params.get("day") ?? "", 10);
+  const distributing = Number.isFinite(day);
+  const mode = shownMode(params, remembered);
+  return {
+    surface: embeddedSurface(mode, distributing),
+    day: distributing ? day : null,
+    scope: params.get("scope") ?? "mine",
+    raceId: raceIdOf(params.get("race")),
+    week: mode === "week" && !distributing,
+  };
+}
+
+/** Adressen for en visning paa telefonen. */
+export function paramsForPhoneView(prev: URLSearchParams, next: PhoneView): URLSearchParams {
+  if (next === "season" || next === "month") return paramsForMode(prev, next);
+  const p = paramsForMode(prev, "week");
+  p.set("show", next);
+  return p;
+}
+
 /** Match-vaelgeren: hele loebet eller en etape (0-baseret indeks i etape-profilerne). */
 export type MatchScope = "race" | number;
 

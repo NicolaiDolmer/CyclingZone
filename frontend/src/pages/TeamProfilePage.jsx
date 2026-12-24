@@ -296,7 +296,8 @@ export default function TeamProfilePage() {
       tight: standard,
       fold: true,
       foldValue: (r) => getCountryCode3(r.nationality_code) || "—",
-      render: (r) => <NationCell code={r.nationality_code} />,
+      // Ejer 23/12: kun flaget, som i de andre tabeller. Landets navn er flagets titel og billedtekst.
+      render: (r) => <NationCell code={r.nationality_code} flagOnly={standard} />,
     },
     {
       key: "name",
@@ -313,7 +314,7 @@ export default function TeamProfilePage() {
           </RiderLink>
           {/* #1531: skade-badget bliver ved navnet — Status-kolonnen scroller
               væk på mobil, og en skade skal kunne ses uden at scrolle. */}
-          {isRiderInjured(r.injured_until) && <RiderBadges badges={["injured"]} />}
+          {isRiderInjured(r.injured_until) && <span className={standard ? "ms-2" : "contents"}><RiderBadges badges={["injured"]} /></span>}
         </>
       ),
     },
@@ -325,7 +326,7 @@ export default function TeamProfilePage() {
       compact: true,
       tight: standard,
       render: (r) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={`flex ${standard ? "flex-nowrap" : "flex-wrap"} items-center gap-1`}>
           <RiderBadges badges={[
             isRiderInjured(r.injured_until) && "injured",
             r.is_academy && "academy",
@@ -409,7 +410,7 @@ export default function TeamProfilePage() {
     // Kun flag, navn og evner får faste pladser. Resten beholder profilens
     // rækkefølge (Status, Alder, Naturlig rolle, Værdi) i standardtabellen.
     if (!standard || column.slot === "abilities") return column;
-    return { ...column, group: "rider", sheetLabel: column.header };
+    return { ...column, group: "rider", sheetLabel: column.key === "nation" ? t("profile.thNation") : column.header };
   });
 
   const squadViewOptions = [
@@ -447,10 +448,10 @@ export default function TeamProfilePage() {
   // #5831: sekundær besked-knap; AI/bank har ingen manager, egen-hold skjules af knappen selv.
   const canMessageManager = Boolean(team.manager_name) && !team.is_ai && !team.is_bank;
 
-  // T3 wide på truppen alene. Hold hoved, faner og tabel på samme kanter.
-  const profileWidth = standard && activeTab === "squad"
-    ? "max-w-[1600px] px-4"
-    : "max-w-5xl px-4 md:px-8";
+  // T3 wide til truppens tabel. Hoved og faner har samme bredde på alle faner, så siden ikke
+  // springer, når man skifter. De andre faners indhold er lige så bredt som før (ejer 23/12).
+  const profileWidth = standard ? "max-w-[1600px] px-4" : "max-w-5xl px-4 md:px-8";
+  const tabWidth = standard && activeTab !== "squad" ? "max-w-[60rem]" : "";
 
   const TAB_LABELS = {
     squad: t("profile.tabSquad", { count: currentRiders.length }),
@@ -532,7 +533,7 @@ export default function TeamProfilePage() {
       </div>
 
       <div className={`${profileWidth} mx-auto pt-5 pb-24 md:pb-16`}>
-        <div className="flex flex-col gap-[14px]">
+        <div className={`flex flex-col gap-[14px] ${tabWidth}`.trim()}>
 
           {activeTab === "results" && (
             <TeamResultsTab teamId={id} isOwnTeam={isMyTeam} />
@@ -581,7 +582,7 @@ export default function TeamProfilePage() {
                     titleBar: (columns) => (
                       <div className="flex items-center justify-between border-b border-cz-border">
                         {squadPicker && <div className="flex ps-4 py-2.5">{squadPicker}</div>}
-                        <TableTitleBar page="team_profile" columns={columns} className="ms-auto border-b-0! [&_[data-testid=table-columns-open]>span:first-of-type]:not-sr-only! [&_[data-testid=table-columns-open]>span:first-of-type]:text-xs" />
+                        <TableTitleBar page="team_profile" columns={columns} className="ms-auto border-b-0!" />
                       </div>
                     ),
                   }}

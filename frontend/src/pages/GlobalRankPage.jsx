@@ -1,3 +1,4 @@
+import TwoLines from "../components/ui/TwoLines.tsx";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -27,12 +28,11 @@ const DIV_ALL = "all";
 const PAGE_SIZE = 50;
 
 // Navnecellens linje. Klasserne står ordret (ingen skabelon-streng), ellers
-// finder Tailwinds scanner dem ikke. Standardrækken (#9329) er én linje på 18 px.
+// finder Tailwinds scanner dem ikke.
 const NAME_CELL = "flex flex-wrap items-center gap-2";
-const NAME_CELL_STANDARD = "flex h-[18px] items-center gap-2 whitespace-nowrap";
-// #9447 (valg A): holdnavnets loft i standardrækken. Målt med mock-data: ved 1024 px
-// var tabellen 28 px bredere end rammen, og pointene blev skåret af. Fra 1100 px er der plads.
-const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-none";
+const NAME_CELL_STANDARD = "flex items-center gap-2 whitespace-nowrap leading-tight";
+// Rammen på en smal computer (1024 px med sidepanelet) er 456 px: også dér computerens tabel, som i dag.
+const FRAME_MIN = 400;
 
 function MovementBadge({ movement, t, none = "·" }) {
   if (movement == null) {
@@ -155,11 +155,8 @@ function GlobalRankBody() {
               </>
             )}
             {standardRows ? (
-              // #9447 (valg A): på smal computer afkortes holdnavnet med "…", så pointene
-              // aldrig skæres af. Hele navnet står i title. Loftet følger skærmbredden.
-              <span title={row.name} className={NAME_TRUNCATE}>
-                <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1">{row.name}</TeamLink>
-              </span>
+              // Navne skæres aldrig af (ejer 23/12): hele holdnavnet, på to linjer når pladsen ikke rækker.
+              <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1"><TwoLines text={row.name} /></TeamLink>
             ) : (
               <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1">{row.name}</TeamLink>
             )}
@@ -208,6 +205,9 @@ function GlobalRankBody() {
   const standardProps = {
     tableId: "global_rank",
     columns: [...rankColumns, ...columns].map(column => ({ ...column, sheetLabel: column.header })),
+    fill: true,
+    shrink: true,
+    frameMin: FRAME_MIN,
   };
 
   // #9329 (#9447): division og søgning i tabellens ramme, kun med kontakten tændt på computer.

@@ -240,6 +240,33 @@ test.describe("computer", () => {
     expect(await place("climbing")).toBe("under");
   });
 
+  test("Tab: en overskrift med fokus står aldrig bag de faste kolonner, og musen viser en hånd", async ({ page }) => {
+    await openRiders(page, { flags: STANDARD_ON });
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const heads = table(page).locator("thead th[data-col-key]:not([data-col-pin]) button");
+    await expect(heads.first()).toHaveCSS("cursor", "pointer");
+    const covered = () => page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const box = el.getBoundingClientRect();
+      const open = [box.left + 2, box.right - 2].every((x) => el.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+      return open ? null : el.closest("th")?.dataset.colKey ?? el.tagName;
+    });
+    const count = await heads.count();
+    await heads.first().focus();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let i = 1; i < count; i += 1) {
+        await page.keyboard.press(key);
+        await expect.poll(covered, `${key} ${i}`).toBeNull();
+      }
+    }
+    // Også når overskriften flyttes med tastaturet, helt hen til navnet.
+    await heads.nth(8).focus();
+    for (let i = 0; i < 7; i += 1) {
+      await page.keyboard.press("Shift+ArrowLeft");
+      await expect.poll(covered, `flyttet ${i}`).toBeNull();
+    }
+  });
+
   test("kolonnevælgeren: alle evner skjules og vises med ét tryk", async ({ page }) => {
     await openRiders(page, { flags: STANDARD_ON });
     const sheet = await openColumns(page);
@@ -413,6 +440,18 @@ test.describe("valget gemmes på kontoen eller siger fra", () => {
     await openRiders(page, { flags: STANDARD_ON, prefs: { [other]: "salary,value,age,rating" } });
     expect((await keys(page)).filter((k) => k !== "watchlist" && k !== "compare")[2]).toBe("rating");
   });
+});
+
+test("et vindue på 768 px med synlig rullebjælke har computerens tabel, ikke telefonens", async ({ page }) => {
+  test.skip(isPhone(page), "computerens tabel");
+  await page.setViewportSize({ width: 768, height: 900 });
+  await openRiders(page, { flags: STANDARD_ON });
+  // Prøvebrowserens rullebjælke fylder intet; på Windows tager den op til 17 px af siden.
+  await page.addStyleTag({ content: "#root { padding-right: 17px }" });
+  const frame = () => table(page).evaluate((el) => el.clientWidth);
+  await expect.poll(frame).toBeLessThan(482);
+  await expect(table(page)).toHaveAttribute("data-table-form", "table");
+  await expect(table(page).locator("th[data-col-key='rating']")).toBeInViewport({ ratio: 1 });
 });
 
 test("et aktivt filter fjernes med ét klik", async ({ page }) => {

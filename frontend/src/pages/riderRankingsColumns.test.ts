@@ -135,7 +135,7 @@ const choices = choiceColumns(rankingStandardColumns(false, key => key));
 const legacy = legacyShownMap(COLUMNS_STORAGE_KEY);
 test("tændt: det gamle enhedsvalg er startpunktet, og kun trøjedagene er skjult fra start", () => {
   const hidden = legacy(stored({ top3: false, yellow_days: true }), choices);
-  assert.deepEqual(sorted(hidden ?? []), ["green_days", "polka_days", "top3", "white_days"]);
+  assert.deepEqual(sorted(hidden ?? []), ["+yellow_days", "green_days", "polka_days", "top3", "white_days"]);
   assert.equal(legacy(memoryStorage(), choices), null);
   assert.equal(legacy(memoryStorage({ [COLUMNS_STORAGE_KEY]: "{ikke json" }), choices), null);
   assert.deepEqual(sorted(parseHidden("", choices)), JERSEY_DAYS);

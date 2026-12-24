@@ -129,12 +129,8 @@ function rankingCountry(rider) {
   return getCountryCode3(rider.nationality_code) ? <RankingCountryFlag code={rider.nationality_code} /> : null;
 }
 
-// #9329 (kontrol af PR #9444): i tabelstandarden er flaget uden knap. Tabellens
-// pil op og ned fokuserer cellens første knap eller link, og det skal være
-// rytteren, ikke flaget. Landets navn står stadig som billedtekst og titel.
-function standardCountry(rider) {
-  return getCountryCode3(rider.nationality_code) ? <Flag code={rider.nationality_code} title={undefined} /> : null;
-}
+// De tekster, der afgør kolonnernes bredde, så tallene ikke flytter sig under rul (#9329).
+const widestText = (rider) => [`${rider.firstname ?? ""} ${rider.lastname ?? ""}`, rider.team?.name, String(rider.prize_earned ?? "")];
 
 export default function RiderRankingsPage() {
   const navigate = useNavigate();
@@ -353,7 +349,7 @@ export default function RiderRankingsPage() {
       sortKey: "nationality_code",
       fold: !standard,
       foldValue: rankingCountry,
-      render: standard ? standardCountry : rankingCountry,
+      render: rankingCountry,
     },
     {
       key: "badges",
@@ -447,7 +443,6 @@ export default function RiderRankingsPage() {
     })
     : columns;
 
-  // Giv de lange sammensatte overskrifter et brud mellem ordene (da/nl).
   // #9329 (ejer 23/12): Plads er sin egen smalle kolonne allerførst, kun i den færdige tabel.
   const rankColumn = {
     key: RANK_COLUMN_KEY,
@@ -457,14 +452,12 @@ export default function RiderRankingsPage() {
   };
   const tableColumns = standard ? rankingStandardColumns(showWins, t).map(meta => {
     const col = meta.sourceKey === RANK_COLUMN_KEY ? rankColumn : columns.find(c => c.key === meta.sourceKey);
-    const parts = meta.sheetLabel.match(/^(.+)(klassement)$/u);
     return {
       ...col,
       ...meta,
       tight: true,
-      header: meta.sheetLabel.length > 12
-        ? <span className="inline-block max-w-[8.5ch] align-bottom hyphens-auto">{parts ? <>{parts[1]}<wbr />{parts[2]}</> : meta.sheetLabel}</span>
-        : col?.header,
+      // Hele ordet, aldrig delt midt over (ejer 23/12); flere ord må stå på to linjer.
+      header: meta.sheetLabel,
     };
   }) : visibleColumns;
 
@@ -557,20 +550,18 @@ export default function RiderRankingsPage() {
     : t("rankings.noActiveSeason");
 
   return (
-    <div
-      className={standard ? "[&_th]:normal-case [&_th]:tracking-normal" : undefined}
-    >
+    <div>
       {!season ? (
         <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={t("rankings.noActiveSeason")} />
       ) : (
         <EngineDataTable
-          key={standard ? view : undefined}
           /* Telefonen bruger fortsat DataTable og den eksisterende D-047-nøgle. */
           engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
           standardProps={{
             tableId: "rider_rankings",
             // Overskrifter på flere ord brydes, før tabellen ruller til siden.
             shrink: true,
+            widest: widestText,
             phoneDefaults,
             legacyColumns,
             columnGroups: Object.entries(COLUMN_GROUP_LABEL_KEYS).map(([key, label]) => ({ key, label: t(label) })),

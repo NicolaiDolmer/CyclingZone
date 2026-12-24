@@ -7,7 +7,7 @@ export default function TwoLines({ text, short = false }: { text: string; short?
   return (
     <span className="whitespace-normal">
       <span className="whitespace-nowrap">{first}</span>
-      {second && <> <span className="whitespace-nowrap">{second}</span></>}
+      {second && <>{/\s/.test(text.trim()) ? " " : <wbr />}<span className="whitespace-nowrap">{second}</span></>}
     </span>
   );
 }

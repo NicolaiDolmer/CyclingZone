@@ -88,8 +88,9 @@ test("telefonens kolonner giver samme lagernøgle som før og bevarer valgets r�
   assert.deepEqual(normalizeMobileColumnKeys(saved, all, ["value", "climbing", "sprint"]), saved);
 });
 
-test("kun standardens trup får den brede ramme og kan bryde lange navne", () => {
-  assert.match(code, /const profileWidth = standard && activeTab === "squad"\s+\? "max-w-\[1600px\] px-4"/);
+test("standardens faner har samme brede ramme, og lange navne kan brydes", () => {
+  assert.match(code, /const profileWidth = standard \? "max-w-\[1600px\] px-4" : "max-w-5xl px-4 md:px-8";/);
+  assert.match(code, /const tabWidth = standard && activeTab !== "squad" \? "max-w-\[60rem\]" : "";/);
   // Hele navnet på højst to linjer, aldrig brudt inde i et ord (ejer 23/12).
   assert.match(code, /\{standard \? <TwoLines text=/);
   assert.doesNotMatch(code, /wrap-anywhere/);

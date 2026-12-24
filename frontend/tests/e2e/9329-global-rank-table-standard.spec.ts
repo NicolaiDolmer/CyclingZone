@@ -257,7 +257,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     await expect(page.getByRole("combobox", { name: /Division/i }), "slukket kontakt: vælgeren står over tabellen som før").toHaveCount(1);
   });
 
-  test("kontakten tændt ved 1024 px (valg A, #9447): hele pointtallet står i rammen, navnet afkortes, og overskriften står fast ved rul", async ({ page }) => {
+  test("kontakten tændt ved 1024 px (valg A, #9447): hele pointtallet og hele navnet står i rammen, og overskriften står fast ved rul", async ({ page }) => {
     await openWithSwitch(page, true, NARROW);
     const before = await page.evaluate(() => {
       const table = document.querySelector("table")!;
@@ -265,7 +265,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
       const scroller = table.parentElement!;
       const right = scroller.getBoundingClientRect().right;
       const points = [...table.querySelectorAll("tbody tr td:last-child span")];
-      const names = [...table.querySelectorAll<HTMLElement>("tbody td[data-cell=name] [title]")];
+      const names = [...table.querySelectorAll<HTMLElement>("tbody td[data-cell=name] a")];
       return {
         overflowX: table.scrollWidth - scroller.clientWidth,
         pointsCut: points.filter((el) => el.getBoundingClientRect().right > right + 0.5).length,
@@ -278,8 +278,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     expect(before.points).toBe(PAGE_SIZE);
     expect(before.overflowX, "tabellen er ikke bredere end rammen").toBeLessThanOrEqual(0);
     expect(before.pointsCut, "intet pointtal er skåret af ved rammens kant").toBe(0);
-    expect(before.truncated.length, "lange holdnavne afkortes med …").toBeGreaterThan(0);
-    for (const name of before.truncated) expect(name.title, "hele navnet står i title").toBe(name.text);
+    expect(before.truncated, "et langt holdnavn står på to linjer og skæres ikke af (ejer 23/12)").toEqual([]);
     expect(before.pageOverflowX, "tabellen skubber ikke sidepanelet ud af siden").toBeLessThanOrEqual(0);
 
     // Rul lodret: i sidens rulleflade (standarden) eller i tabellens boks (fallback).

@@ -80,7 +80,7 @@ function MiniSparkline({ points, color, compact = false }) {
     return `${x},${y}`;
   }).join(" ");
   return (
-    <svg width={w} height={h} className={compact ? "ms-auto block" : undefined}>
+    <svg width={w} height={h} className={compact ? "block" : undefined}>
       <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
     </svg>
   );
@@ -942,6 +942,7 @@ export default function StandingsPage() {
           engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
           standardProps={{
             tableId: "standings",
+            fill: true,
             phoneDefaults: mobileDefaults,
             columns: [rankColumn, ...columns].map((column) => ({ ...column, sheetLabel: column.header })),
           }}
@@ -982,8 +983,11 @@ export default function StandingsPage() {
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-4">
-                <span className="inline-flex items-center gap-1.5 text-cz-accent-t">
-                  <span className="h-2 w-2 rounded-sm bg-cz-accent" /> {t("legendStrong", { n: STRONG_THRESHOLD })}
+                {/* #9329: forklaringen viser tallet, som det står i tabellen: fed tekst, ikke guld. */}
+                <span className={`inline-flex items-center gap-1.5 ${standardRows ? "" : "text-cz-accent-t"}`}>
+                  {standardRows
+                    ? <span className={`font-data ${strongClass}`} aria-hidden="true">{STRONG_THRESHOLD}</span>
+                    : <span className="h-2 w-2 rounded-sm bg-cz-accent" />} {t("legendStrong", { n: STRONG_THRESHOLD })}
                 </span>
                 <span className="ms-auto">{t("strengthHint")}</span>
               </div>

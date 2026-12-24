@@ -967,7 +967,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: reputationOn ? "reputation" : "popularity",
       numeric: !reputationOn, // ordet står til venstre som anden tekst
       compact: true,
-      render: (r) => <span className="group-data-[two-lines=small]/table:text-xs"><ReputationValue rider={r} enabled={reputationOn} t={t} /></span>,
+      render: (r) => <span className={`group-data-[two-lines=small]/table:text-xs ${standard ? "inline-block pr-0.5 max-sm:pr-0" : ""}`}><ReputationValue rider={r} enabled={reputationOn} t={t} /></span>,
     },
     // #1482: Status — alder + ind-/udgående som skanbare badges.
     // #1531: skade-badge når rytteren er skadet (injured_until i fremtiden).
@@ -1014,7 +1014,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       render: (r) => (standard && r.contract_end_season != null && !isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? (
         <span className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines short text={t("squad.headers.contractUntil", { season: r.contract_end_season })} /></span>
       ) : (
-        <span className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>
+        <span className={`text-cz-2 ${WRAP_WHEN_TIGHT} group-data-[two-lines=small]/table:text-xs`}>
           {r.contract_end_season == null ? "—"
             : isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? t("squad.headers.contractExpired") /* #6638 */
             // Brydes kontrakten, bliver sæsonnummeret hos ordet foran ("Til / sæson 7").
@@ -1118,15 +1118,17 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   const standardViews = {
     ...squadViewModes,
     computer: true,
-    options: squadViewModes.options.map((option) => (option.value === "abilities" ? { ...option, hidden: SQUAD_ABILITIES_VIEW_HIDDEN } : option)),
+    options: squadViewModes.options.map((option) => (option.value === "abilities" ? { ...option, hidden: SQUAD_ABILITIES_VIEW_HIDDEN, shown: abilityColumns.filter((c) => standardColumns?.some((s) => s.key === c.key && s.slot === "abilities")).map((c) => c.key) } : option)),
   };
   // Samme knapper som i dag, i tabellens egen titellinje.
   const standardTitleBar = (columnsControl) => (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-cz-border ps-4">
-      {groupFilterToolbar}
-      {seasonPicker}
-      <Segmented {...squadViewModes} />
-      <TableTitleBar page="team" columns={columnsControl} className="ms-auto border-b-0!" />
+    <div className="flex items-start gap-x-3 border-b border-cz-border ps-4">
+      <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 py-1.5">
+        {groupFilterToolbar}
+        {seasonPicker}
+        <Segmented {...squadViewModes} />
+      </div>
+      <TableTitleBar page="team" columns={columnsControl} className="shrink-0 border-b-0!" />
     </div>
   );
 

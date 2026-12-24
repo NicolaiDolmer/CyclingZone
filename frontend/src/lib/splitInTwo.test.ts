@@ -18,3 +18,12 @@ test("en smal celle kan dele også en kort tekst", () => {
   assert.deepEqual(splitInTwo("Til sæson 2", 0), ["Til", "sæson 2"]);
   assert.deepEqual(splitInTwo("Sælg / Auktion", 0), ["Sælg /", "Auktion"]);
 });
+
+test("et meget langt ord uden mellemrum deles midt i, så det ikke skubber de andre kolonner ud", () => {
+  const word = "Supercalifragilisticexpialidocious";
+  const [first, second] = splitInTwo(word);
+  assert.equal(first + second, word);
+  assert.equal(first.length, second.length);
+  assert.deepEqual(splitInTwo("Donaudampfschifffahrt"), ["Donaudampfschifffahrt", ""]);
+  assert.deepEqual(splitInTwo("Vandenbroucke-Testenbergherinnen"), ["Vandenbroucke-", "Testenbergherinnen"]);
+});

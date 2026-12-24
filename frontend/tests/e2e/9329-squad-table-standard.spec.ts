@@ -164,6 +164,96 @@ test.describe("computer", () => {
     await expect.poll(() => headKeys(page)).toEqual(own);
   });
 
+  /** Hvor meget der kan rulles, om Omdømme kan ses helt, og hver kolonnes bredde. */
+  const layout = (page: Page) => standard(page).locator("table").evaluate((el) => {
+    const frame = el.parentElement!;
+    const at = (key: string) => el.querySelector(`th[data-col-key="${key}"]`)!.getBoundingClientRect();
+    return {
+      scroll: frame.scrollWidth - frame.clientWidth,
+      reputationSeen: at("popularity").right <= at("action").left + 1,
+      twoLines: (el as HTMLElement).dataset.twoLines ?? null,
+      widths: [...el.querySelectorAll("thead th")].map((th) => Math.round(th.getBoundingClientRect().width)),
+    };
+  });
+
+  for (const width of [1440, 1920]) {
+    test(`${width} px uden evnerne: alt kan ses, intet skal rulles, og intet hopper ved sortering`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openSquad(page, { tableSwitch: true, prefs: { table_hidden_columns_team: ABILITIES.join(",") } });
+      for (const lang of ["da", "en", "es", "fr", "nl"]) {
+        await openLanguage(page, lang);
+        const first = await layout(page);
+        expect.soft({ lang, scroll: first.scroll, seen: first.reputationSeen }).toEqual({ lang, scroll: 0, seen: true });
+        await standard(page).locator('th[data-col-key="rating"] button').first().click();
+        await expect(page).toHaveURL(/sort=/);
+        const after = await layout(page);
+        expect.soft(Math.max(...after.widths.map((w, i) => Math.abs(w - first.widths[i]))), `${lang}: spring ved sortering`).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+
+  test("Omdømme forsvinder ikke i enkelte bredder imellem to, hvor den kan ses", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1460, height: 900 });
+    await openSquad(page, { tableSwitch: true });
+    for (const lang of ["da", "es"]) {
+      await openLanguage(page, lang);
+      const seen: boolean[] = [];
+      for (let width = 1330; width <= 1460; width += 1) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(60);
+        seen.push((await layout(page)).reputationSeen);
+      }
+      const from = seen.indexOf(true);
+      expect.soft(from, lang).toBeGreaterThanOrEqual(0);
+      expect.soft(seen.flatMap((ok, i) => (i > from && !ok ? [1330 + i] : [])), `${lang}: bredder, hvor Omdømme er væk`).toEqual([]);
+    }
+  });
+
+  test("evner, spilleren har skjult i Overblik, vises alle 15 i Evner", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSquad(page, { tableSwitch: true, prefs: { table_hidden_columns_team: ABILITIES.join(",") } });
+    expect(await headKeys(page)).toEqual([...LEADING, "action"]);
+    await page.getByRole("button", { name: "Evner", exact: true }).click();
+    expect((await headKeys(page)).filter((key) => ABILITIES.includes(key ?? ""))).toEqual(ABILITIES);
+    await page.getByRole("button", { name: "Overblik", exact: true }).click();
+    expect(await headKeys(page)).toEqual([...LEADING, "action"]);
+  });
+
+  test("Tab: det, der har fokus, ligger aldrig bag en fast kolonne eller sumlinjen", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await openSquad(page, { tableSwitch: true });
+    await expect.poll(async () => (await layout(page)).scroll).toBeGreaterThan(100);
+    await standard(page).locator("thead button").first().focus();
+    const behind: string[] = [];
+    let inTable = 0;
+    for (let i = 0; i < 140; i += 1) {
+      const seen = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el?.closest("[data-table-engine=standard] table")) return null;
+        const r = el.getBoundingClientRect();
+        const cell = el.closest("th,td");
+        const free = [r.left + 3, r.left + r.width / 2, r.right - 3].every((x) => {
+          const top = document.elementFromPoint(x, r.top + r.height / 2);
+          return Boolean(top && (el.contains(top) || cell?.contains(top)));
+        });
+        return { ok: free, what: `${el.tagName} ${el.textContent?.slice(0, 30)}` };
+      });
+      if (!seen && inTable) break;
+      if (seen) { inTable += 1; if (!seen.ok) behind.push(seen.what); }
+      await page.keyboard.press("Tab");
+    }
+    expect(inTable).toBeGreaterThan(40);
+    expect(behind).toEqual([]);
+  });
+
+  test("lille tekst bruges aldrig, når tabellen alligevel skal rulle", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await openSquad(page, { tableSwitch: true, lang: "es" });
+    await expect(standard(page).locator("table")).toHaveAttribute("data-two-lines", "");
+    expect((await layout(page)).scroll).toBeGreaterThan(100);
+  });
+
   test("rækken åbner rytteren, knappen åbner salget, og sorteringen står i adressen", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openSquad(page, { tableSwitch: true });
