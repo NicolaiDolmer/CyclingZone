@@ -15,11 +15,11 @@ on:
   workflow_dispatch:
     inputs:
       case:
-        description: P0 kører uden hemmelighed og uden rigtige data
+        description: P0 kører uden hemmelighed og uden rigtige data. S1 og S2 kører flere prøver på én kopi
         type: choice
         required: true
         default: P0
-        options: [P0, K1, G5, G6, G6B, G8, G10, G11, G12, RT]
+        options: [P0, K1, G5, G6, G6B, G8, G10, G11, G12, RT, S1, S2]
       refs:
         description: Grene eller fulde SHA'er, der flettes oven på main (adskilt af mellemrum)
         type: string
@@ -42,7 +42,7 @@ jobs:
       CASE: ${{ inputs.case }}
       WORK: /mnt/rehearsal
       REST_IMAGE: postgrest/postgrest:v14.5@sha256:b574528fe109c8343c1247155734d03df8c34b462f342dca0ccc20244fc36ef9
-      NODE_IMAGE: node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
+      NODE_IMAGE: node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
       PG_IMAGE: szr-postgres:local
     steps:
       - &checkout

@@ -86,7 +86,10 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       in(key, values) { where.push("t." + identifier(key) + " = ANY(" + param(values) + ")"); return this; },
       or(value) {
         const nullOrNot = /^(\w+)\.is\.null,\1\.neq\.(.+)$/u.exec(value);
-        if (value === "squad.is.null,squad.eq.senior") {
+        const seasonLoans = /^status\.eq\.active,last_interest_season_id\.eq\.([\da-f-]+)$/u.exec(value);
+        if (table === "loans" && seasonLoans) {
+          where.push("(t.status = 'active' OR t.last_interest_season_id = " + param(seasonLoans[1]) + ")");
+        } else if (value === "squad.is.null,squad.eq.senior") {
           where.push("(t.squad IS NULL OR t.squad = 'senior')");
         } else if (value === "squad.neq.senior,is_academy.eq.true") {
           where.push("(t.squad <> 'senior' OR t.is_academy IS TRUE)");

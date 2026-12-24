@@ -17,6 +17,7 @@ import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #3697
 import SelectionDeadlineLine from "../components/planning/SelectionDeadlineLine.js"; // #4983 → #8069 T01
 import { hasHeaderDeadline } from "../lib/selectionReminder.ts";
 import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #4983
+import { WithSeasonChangeLine } from "../components/SeasonChangeLine.tsx"; // #9785
 
 // #3102 etape 3 (PR 1) — Planlægnings-hubben: Holdudtagelse (11.254 sessions/30
 // dage på /races), Formplan (planneren) og Strategi samlet under ét nav-punkt
@@ -139,7 +140,31 @@ export default function PlanningHubPage() {
   // Formplan og Strategi bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
   const defaultTarget = planningFlags?.v2Default && !flagsLate ? planningDefaultTarget(tab, searchParams) : null;
   if (defaultTarget) return <Navigate to={defaultTarget} replace />;
-  if (!planningFlags && !flagsLate && waitForFlags && planningDefaultTarget(tab, searchParams)) return <PlanningSkeleton />;
+  if (!planningFlags && !flagsLate && waitForFlags && (tab === "strategy" || planningDefaultTarget(tab, searchParams))) return <PlanningSkeleton />;
+
+  // #8419: med den nye side som standard er Holdstrategi sin egen side med en vej tilbage: de gamle faner foerte
+  // til en planlaegning, spilleren ikke har mere. Loeb og visning foelger med tilbage.
+  if (tab === "strategy" && planningFlags?.v2Default && !flagsLate) {
+    const back = new URLSearchParams(searchParams);
+    back.delete("tab");
+    const query = back.toString();
+    return (
+      <div className="max-w-[1600px] mx-auto" data-testid="planning-strategy-page">
+        <div className="mb-3">
+          <Link to={`/planning/workbench${query ? `?${query}` : ""}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+            <ChevronLeftIcon size={14} aria-hidden="true" />
+            {t("hub.backToPlanning")}
+          </Link>
+        </div>
+        <PageHeader
+          title={t("strategy.title")}
+          ownTitle
+          subtitle={hasHeaderDeadline(selectionReminder) ? <SelectionDeadlineLine reminder={selectionReminder} /> : null}
+        />
+        <StrategyPage />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-[1600px] mx-auto">
@@ -198,7 +223,11 @@ export default function PlanningHubPage() {
       )}
       {tab === "form" && <I18nReadyGate ns="planner"><SeasonPlannerPage /></I18nReadyGate>}
       {tab === "strategy" && <StrategyPage />}
-      {tab === "calendar" && <I18nReadyGate ns="calendar"><CalendarPage /></I18nReadyGate>}
+      {tab === "calendar" && (
+        <WithSeasonChangeLine>
+          {(waiting) => <I18nReadyGate ns="calendar"><CalendarPage waiting={waiting} /></I18nReadyGate>}
+        </WithSeasonChangeLine>
+      )}
     </div>
   );
 }

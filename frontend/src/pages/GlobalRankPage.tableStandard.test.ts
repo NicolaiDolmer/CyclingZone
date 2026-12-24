@@ -29,15 +29,23 @@ test("kontakten tændt: ingen gammel DataTable og ingen håndbygget tabel ved si
   assert.doesNotMatch(code, /TanstackDataTable/, "TanStack-tabellen vælges kun gennem EngineDataTable");
 });
 
-test("standarden genbruger de tre kolonner og låser kun navn, uden ekstra standardvalg", () => {
-  const columns = code.slice(code.indexOf("const columns = ["), code.indexOf("const standardProps"));
+test("standarden genbruger de tre kolonner uden ekstra standardvalg", () => {
+  const columns = code.slice(code.indexOf("const columns = ["), code.indexOf("const rankColumns"));
   assert.deepEqual([...columns.matchAll(/key: "([^"]+)"/g)].map((m) => m[1]), ["team", "division", "score"]);
   assert.match(columns, /key: "team",\s+slot: "name",\s+header: t\("thTeam"\),\s+sticky: true/);
   assert.match(columns, /key: "division",\s+header: t\("thDivision"\),\s+fold: true/);
   assert.doesNotMatch(columns, /defaultHidden/);
-  assert.match(code, /tableId: "global_rank",\s+columns: columns\.map\(column => \(\{ \.\.\.column, sheetLabel: column\.header \}\)\)/);
+  assert.match(code, /tableId: "global_rank",\s+columns: \[\.\.\.rankColumns, \.\.\.columns\]\.map\(column => \(\{ \.\.\.column, sheetLabel: column\.header \}\)\)/);
   assert.match(code, /standardProps=\{standardProps\}/);
   assert.doesNotMatch(code, /useTanstackTableEngine|tanstack_table_9074/);
+});
+
+test("ejer 23/12: Plads og Ændring er egne kolonner, og kun i den færdige tabel", () => {
+  const rankColumns = code.slice(code.indexOf("const rankColumns = ["), code.indexOf("const standardProps"));
+  assert.match(rankColumns, /key: "rank", slot: "rank", header: t\("thRank"\), numeric: true, locked: true/);
+  assert.match(rankColumns, /key: "movement", slot: "rank_change", header: t\("thChange"\), numeric: true/);
+  assert.match(code, /columns=\{columns\}/, "telefonen og slukket kontakt får kolonnerne uden de to nye");
+  assert.match(code, /\{!standardRows && \(\s*<>\s*<span className=\{`font-mono font-bold text-sm/, "navnecellen gentager ikke pladsen");
 });
 
 test("ingen egen sortering eller kolonnevisning: ranglisten har fast rækkefølge", () => {
@@ -77,7 +85,7 @@ test("rækkerne tegnes først, når motoren er valgt", () => {
 
 test("navnecellens klasser står ordret, så Tailwind finder dem", () => {
   assert.match(code, /const NAME_CELL = "flex flex-wrap items-center gap-2";/, "navnecellen med slukket kontakt og på telefon er som før");
-  assert.match(code, /const NAME_CELL_STANDARD = "flex h-\[18px\] items-center gap-2 whitespace-nowrap";/);
+  assert.match(code, /const NAME_CELL_STANDARD = "flex items-center gap-2 whitespace-nowrap leading-tight";/);
 });
 
 test("division og søgning ligger i tabellens ramme med tændt kontakt på computer (#9447)", () => {
@@ -89,12 +97,8 @@ test("division og søgning ligger i tabellens ramme med tændt kontakt på compu
   assert.match(code, /testId: "global-rank-search"/);
 });
 
-test("valg A (#9447): holdnavnet afkortes kun i standardrækken, med hele navnet i title", () => {
-  assert.ok(code.includes('const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-none";'));
-  assert.ok(code.includes("<span title={row.name} className={NAME_TRUNCATE}>"));
-  assert.match(
-    code,
-    /\{standardRows \? \(\s*(?:\/\/[^\n]*\n\s*)*<span title=\{row\.name\} className=\{NAME_TRUNCATE\}>/,
-    "afkortningen gælder kun med tændt kontakt på computer",
-  );
+test("holdnavnet skæres aldrig af: hele navnet på højst to linjer i standardrækken (ejer 23/12)", () => {
+  assert.doesNotMatch(code, /NAME_TRUNCATE/);
+  assert.match(code, /className="font-medium text-cz-1"><TwoLines text=\{row\.name\} \/><\/TeamLink>/);
+  assert.match(code, /const FRAME_MIN = 400;/, "1024 px med sidepanelet er stadig computerens tabel");
 });

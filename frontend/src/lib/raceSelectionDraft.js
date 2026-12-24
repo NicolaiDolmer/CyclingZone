@@ -18,7 +18,7 @@
 // ÉT slot: manageren udtager ét løb ad gangen, og et udkast fra et andet løb
 // skal aldrig kunne lægge sig oven i det han står i nu.
 
-/** @typedef {{riderIds: Array<string|number>, captainId: any, sprintCaptainId: any, hunterId: any, freeRoleIds: Array<string|number>, coCaptainId: any, luxuryHelperId?: any, cleared?: boolean}} SelectionDraft */
+/** @typedef {{riderIds: Array<string|number>, captainId: any, sprintCaptainId: any, hunterId: any, freeRoleIds: Array<string|number>, coCaptainId: any, luxuryHelperId?: any, cleared?: boolean, declinedCaptainIds?: any[]}} SelectionDraft */
 
 let slot = null; // { raceId: string, draft: SelectionDraft }
 
@@ -33,6 +33,7 @@ function copy(sel) {
     coCaptainId: sel?.coCaptainId ?? null, // #7239: delt kaptajn
     ...(sel?.luxuryHelperId != null ? { luxuryHelperId: sel.luxuryHelperId } : {}), // #5982: luksushjaelper (kun naar sat; ellers uaendret form)
     ...(sel?.cleared === true ? { cleared: true } : {}), // #9504: spilleren har ryddet loebet
+    ...(sel?.declinedCaptainIds?.length ? { declinedCaptainIds: [...sel.declinedCaptainIds] } : {}), // #8419: fravalgte kaptajner
   };
 }
 

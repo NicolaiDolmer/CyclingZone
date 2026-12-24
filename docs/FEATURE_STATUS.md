@@ -27,7 +27,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |New Race Centre with your live race first (`race-centre-v2`)|building|-|-|#9723|2026-12-22|Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs.|
-|Race film tells the attack as it happens (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-11-26|Kun visning.|
+|Race film tells the attack as it happens (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-12-23|Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren.|
 
 ## market
 
@@ -47,12 +47,13 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
+|Shared table (`table-foundation-9329`)|beta|`table_rider_database_9329`|-|#9329|2026-12-24|Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js).|
 |Empty pages with real content (`empty-states-9447`)|building|`empty_states_9447`|-|#9447|2026-12-22|Slukket. Ønskeliste, Transfers og rytterdatabasen først.|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|#5327 indgår i #8696 (ejer 25/11). Eksisterende ryttere ændres ikke.|
-|Shared table (`table-foundation-9329`)|building|`table_rider_database_9329`|-|#9329|2026-12-17|Ni kontakter, table_<id>_9329 (tableRegistry.js)|
 |Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Off. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen.|
 |Menu titles and tab counts (`titles-tabcounts-9447`)|building|`titles_tabcounts_9447`|-|#9447|2026-12-22|Kun visning. Rest i PR.|
+|Join the youth races (`youth-join`)|building|`youth_join`|[doc](YOUTH_RULES.md)|#8931|2026-12-22|Slukket; siden mangler.|
 
 ## training
 
@@ -88,6 +89,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
+|Season change page (`season-change-page`)|beta|-|[doc](SEASON_TRANSITION_CHECKLIST.md)|#9785|2026-12-24|Beta 24/12 kl. 12.29, kontakt season_change_page_9785 (ejer-ja), set i spillet på ejerens hold. Til alle fredag 25/12 inden kl. 12.|
 |Auto-generated season calendar (`auto-calendar`)|building|-|[doc](CALENDAR_RULES.md)|#5841|2026-11-25|Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off).|
 |New planning page as default (`planning-v2-default-8419`)|building|-|[doc](PLANNING_CENTER_RULES.md)|#8419|2026-11-26|Off; tændes efter ejerens billede-go.|
 |Automatic season transition cron (`season-auto-transition`)|building|-|[doc](CALENDAR_RULES.md)|#9302|2026-12-09|#9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go.|

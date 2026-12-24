@@ -15,10 +15,12 @@ import { contractsBatchMockRoute } from "./contractsBatchMock.ts"; // #6855
 import { previewLockedSalesPayload } from "./lockedSalesMock.ts"; // #6181
 import { boardMeetingMockRoute } from "./boardMeetingMock.js";
 import { betaAccessMockRoute, previewMidnightSettlementEnabled } from "./betaAccessMock.js"; // #5259, #9435
+import { seasonChangePreviewRoute } from "./seasonChange9785PreviewMock.ts"; // #9785
 import { spoilerShieldPreviewRoute } from "./spoilerShieldPreviewMock.ts"; // #8388
-import { trainingProgramsMockRoute, previewSingleRaceDay, PREVIEW_TRAINING_PROGRAMS } from "./trainingProgramsMock.js"; // #4629
+import { trainingProgramsMockRoute, previewSingleRaceDay, seedPreviewWeekBlocks, PREVIEW_TRAINING_PROGRAMS } from "./trainingProgramsMock.js"; // #4629, #9173
 import { trainingGroupsMockRoute } from "../components/training/groups/trainingGroupsPreviewMock.ts"; // #6000
 import { trainingFatigueRulesMockRoute } from "./trainingFatigueRulesMock.js"; // #4854
+import { trainingPlanMockRoute } from "./trainingPlanPreviewMock.ts"; // #9173
 import { withFatigueNowPreview } from "./fatigueNow7801PreviewMock.ts"; // #7801
 import { withXpLinesPreview } from "./xpLinesPreviewMock.ts"; // #7947
 import { trainingReceiptMock } from "./trainingReceiptMock.ts";
@@ -403,6 +405,7 @@ export function installPreviewMock() {
         return jsonResponse(SEED_ONBOARDING_PROGRESS);
       }
       if (method === "GET" && /\/api\/training\/me$/.test(url)) {
+        seedPreviewWeekBlocks(SEED_TRAINING); // #9173
         const receipt = trainingReceiptMock(SEED_TRAINING, new URLSearchParams(window.location.search).get("receipt"));
         if (receipt) return jsonResponse(receipt);
         // #4629: ?raceDays=1 fjerner dayClose, så Program-gitteret kan ses som
@@ -444,6 +447,13 @@ export function installPreviewMock() {
         let body = null;
         if (method !== "GET" && init && init.body) { try { body = JSON.parse(init.body); } catch { body = null; } }
         const res = trainingFatigueRulesMockRoute(method, u.pathname, body);
+        if (res) return jsonResponse(res.body, res.status);
+      }
+      // #9173: rytterens faste valg, statefuldt som i spillet (før svarede preview ok uden at gemme).
+      if (method !== "GET" && /\/api\/training\/[^/?]+\/?$/.test(url)) {
+        let body = null;
+        if (init && init.body) { try { body = JSON.parse(init.body); } catch { body = null; } }
+        const res = trainingPlanMockRoute(method, new URL(url, window.location.origin).pathname, body, SEED_TRAINING);
         if (res) return jsonResponse(res.body, res.status);
       }
 
@@ -642,7 +652,7 @@ export function installPreviewMock() {
       // { ok: true } på POST — og så ville tavlen stå tom og opt-in-kortet
       // aldrig skifte tilstand ved et klik.
       {
-        const betaResponse = betaAccessMockRoute(url, method, init) ?? spoilerShieldPreviewRoute(url, method, init); // #8388: ?spoilerShield=on
+        const betaResponse = betaAccessMockRoute(url, method, init) ?? seasonChangePreviewRoute(url, method) ?? spoilerShieldPreviewRoute(url, method, init); // #9785: ?seasonChange=on · #8388: ?spoilerShield=on
         if (betaResponse) return betaResponse;
       }
 

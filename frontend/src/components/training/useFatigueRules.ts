@@ -5,6 +5,9 @@
 // Program-fanen og en linje i Today-fanens overblik. Serveren afgoer om
 // funktionen findes for viewereren (stadie-flaget `training_fatigue_rules`);
 // `enabled` false = begge flader renderer intet.
+//
+// `onChanged`: graensen tager andre pas efter et gem, saa siden henter prognosen igen (#9173).
+// Der ventes ikke paa den, saa panelet svarer lige saa hurtigt som foer.
 import { useCallback, useEffect, useState } from "react";
 import { authHeaders } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
@@ -15,7 +18,7 @@ const BASE = "/api/training/fatigue-rules";
 
 export type FatigueRulesClient = ReturnType<typeof useFatigueRules>;
 
-export function useFatigueRules() {
+export function useFatigueRules({ onChanged }: { onChanged?: () => Promise<unknown> | void } = {}) {
   const [data, setData] = useState<FatigueRulesResponse | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -37,6 +40,7 @@ export function useFatigueRules() {
     try {
       const res = await apiFetch(`${BASE}${path}`, { method: "PUT", headers, body: JSON.stringify(body) }, { source: "training-fatigue-rules" });
       if (!res.ok) return saveResultOf(res);
+      void onChanged?.();
       await load();
       return { ok: true };
     } catch {
@@ -44,7 +48,7 @@ export function useFatigueRules() {
     } finally {
       setBusy(false);
     }
-  }, [load]);
+  }, [load, onChanged]);
 
   return { data, enabled: data?.enabled === true, busy, save, reload: load };
 }

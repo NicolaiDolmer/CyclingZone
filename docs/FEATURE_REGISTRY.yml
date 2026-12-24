@@ -632,10 +632,10 @@ features:
     state: building
     ssot: docs/superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md
     epic: 8045
-    verified: 2026-11-26
-    note: "Kun visning."
+    verified: 2026-12-23
+    note: "Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren."
     decision: ejer-beslutning
-    decide_by: 2026-12-10
+    decide_by: 2027-01-05
 
   - id: spoiler-shield
     area: race-day
@@ -869,11 +869,13 @@ features:
     area: squad
     title_en: "Shared table"
     title_da: "Fælles tabel"
-    state: building
+    state: beta
     flag: table_rider_database_9329
     epic: 9329
-    verified: 2026-12-17
-    note: "Ni kontakter, table_<id>_9329 (tableRegistry.js)"
+    verified: 2026-12-24
+    note: "Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
+    roadmap_en: "Tables that are easier to read: on a computer, the big tables share one look, show more rows and let you choose your columns."
+    roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
@@ -982,6 +984,19 @@ features:
     epic: 2492
     verified: 2026-09-26
     note: 'Live for alle 26/9 kl. 19:05 (ejer "koer", sammen med tekstrettelsen #5794/PR #5798). Hjaelpetekster #5786 efter skiftet.'
+
+  - id: youth-join
+    area: squad
+    title_en: Join the youth races
+    title_da: Deltag i ungdomsløb
+    state: building
+    flag: youth_join
+    ssot: docs/YOUTH_RULES.md
+    epic: 8931
+    verified: 2026-12-22
+    note: 'Slukket; siden mangler.'
+    decision: goer-faerdigt
+    decide_by: 2027-01-04
 
   - id: rider-primary-type-from-distribution
     area: squad
@@ -1452,6 +1467,18 @@ features:
     epic: 7250
     verified: 2026-12-18
     note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
+
+  - id: season-change-page
+    area: season
+    title_en: Season change page
+    title_da: Siden Sæsonskiftet
+    state: beta
+    ssot: docs/SEASON_TRANSITION_CHECKLIST.md
+    epic: 9785
+    verified: 2026-12-24
+    decision: taend
+    decide_by: 2026-12-25
+    note: "Beta 24/12 kl. 12.29, kontakt season_change_page_9785 (ejer-ja), set i spillet på ejerens hold. Til alle fredag 25/12 inden kl. 12."
 
   - id: season-auto-transition
     area: season
