@@ -1,6 +1,8 @@
-// #9447 (ejer 22/12, fælles valg 6 og 8) · Kontakten titles_tabcounts_9447 (off | beta | on):
-// sidens titel er samme ord som i menuen, og en fane viser kun et tal, når noget
-// venter på spilleren (eller der er et loft). Slukket = siderne står som før.
+// #9447 (ejer 22/12, fælles valg 8) · Kontakten titles_tabcounts_9447 (off | beta | on):
+// sidens titel er samme ord som i menuen. Slukket = siderne står som før.
+//
+// Ejer 25/12: Dashboard beholder holdnavnet som titel, og fanerne beholder deres
+// antal. Kontaktens navn er fra før det valg; den styrer kun titlerne.
 //
 // Filen importerer bevidst intet bibliotek, så den kan testes uden browser.
 
@@ -14,9 +16,8 @@ export type MenuEntry = {
 };
 
 // Kun menuens egne ruter. Sider for en bestemt rytter, et hold eller et løb
-// beholder deres navn. Bestyrelse, Økonomi, Løbscenter og holdprofilen er ikke med.
+// beholder deres navn. Dashboard, Bestyrelse, Økonomi, Løbscenter og holdprofilen er ikke med.
 const MENU_ROUTES: Record<string, string> = {
-  "/dashboard": "dashboard",
   "/notifications": "notifications",
   "/forum": "forum",
   "/team": "team",
@@ -45,7 +46,7 @@ const MENU_ROUTES: Record<string, string> = {
   "/roadmap": "roadmap",
 };
 
-const KEEP_TITLE_KEYS = new Set(["dashboard", "team", "u23Team", "juniorTeam", "seasons"]);
+const KEEP_TITLE_KEYS = new Set(["team", "u23Team", "juniorTeam", "seasons"]);
 
 export function menuEntryFor(pathname: string, search = ""): MenuEntry | null {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
@@ -53,9 +54,4 @@ export function menuEntryFor(pathname: string, search = ""): MenuEntry | null {
   if (!key) return null;
   if (key === "transfers" && new URLSearchParams(search).get("tab") === "market") key = "transferList";
   return { key, keepTitle: KEEP_TITLE_KEYS.has(key) };
-}
-
-/** "Alle (11)" -> "Alle". Fjerner kun et afsluttende tal i parentes. */
-export function stripTabCount(label: string): string {
-  return label.replace(/\s*\(\s*\d[\d.,/\s]*\)\s*$/, "");
 }

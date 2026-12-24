@@ -18,10 +18,11 @@ import Skeleton from "./Skeleton.jsx";
  *   mobileActionsBelow?: boolean,
  *   actionsInTitleRow?: boolean,
  *   ownTitle?: boolean,
+ *   menuDetail?: import("react").ReactNode,
  *   [key: string]: any,
  * }} props
  */
-export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ownTitle = false, ...rest }) {
+export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ownTitle = false, menuDetail = undefined, ...rest }) {
   const menuHeading = useMenuHeading();
   // ownTitle: en underside uden eget menupunkt (Holdstrategi) beholder sit eget navn.
   const menu = ownTitle ? null : menuHeading;
@@ -31,11 +32,9 @@ export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, a
     title = menu.title;
     const isPlaceholder = isValidElement(pageTitle) && pageTitle.type === Skeleton;
     if (menu.keepTitle && pageTitle && pageTitle !== menu.title && !isPlaceholder) {
-      // En pladsholder (data-subtitle-pending) fylder sin egen linje; navnet skal stå på
-      // samme linje, så siden under sidehovedet ikke flytter sig, når data kommer.
-      const pending = Boolean(/** @type {any} */ (pageSubtitle)?.props?.["data-subtitle-pending"]);
-      if (pending) subtitle = <span className="flex h-[1.5em] items-center gap-1"><span className="min-w-0 truncate">{pageTitle} ·</span>{pageSubtitle}</span>;
-      else subtitle = pageSubtitle ? <>{pageTitle} · {pageSubtitle}</> : pageTitle;
+      // menuDetail: når titlen gentager menuens ord ("Holdnavn U23"), står kun resten her.
+      const detail = menuDetail ?? pageTitle;
+      subtitle = pageSubtitle ? <>{detail} · {pageSubtitle}</> : detail;
     }
   }
   // Spor 9: the action sits in the title's own row (top right corner) and the row

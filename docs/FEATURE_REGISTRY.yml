@@ -899,13 +899,13 @@ features:
 
   - id: titles-tabcounts-9447
     area: squad
-    title_en: Menu titles and tab counts
-    title_da: Sidetitler og fanetal
+    title_en: Page titles that match the menu
+    title_da: Sidetitler som menuen
     state: building
     flag: titles_tabcounts_9447
     epic: 9447
     verified: 2026-12-22
-    note: "Kun visning. Rest i PR."
+    note: "Kun titler; fanetal og Dashboard som i dag (ejer 25/12)."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 

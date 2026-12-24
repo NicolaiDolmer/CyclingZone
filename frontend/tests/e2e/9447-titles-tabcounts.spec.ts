@@ -1,6 +1,6 @@
-// #9447 (ejer 22/12, fælles valg 6 og 8) · Kontakten titles_tabcounts_9447.
-// Slukket: siderne står som før. Tændt: titlen er menuens ord, holdnavnet står
-// under titlen, og faner tæller kun det, der venter (eller viser et loft).
+// #9447 (ejer 22/12, fælles valg 8, og 25/12) · Kontakten titles_tabcounts_9447.
+// Slukket: siderne står som før. Tændt: titlen er menuens ord, og holdnavnet står under
+// titlen. Dashboard beholder holdnavnet som titel, og fanerne er ens i begge stillinger.
 //
 // Med TITLES_SHOTS=<mappe> gemmes før/efter-billeder på 1440 og 390 px med rød
 // ramme om titel, undertitel og faner.
@@ -9,7 +9,7 @@ import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, installReceivedOfferMock, json, login, stabilizePage, TEST_TEAM } from "./fixtures.js";
 
 const PAGES = [
-  { id: "dashboard", path: "/dashboard", off: null, on: "Dashboard" },
+  { id: "dashboard", path: "/dashboard", off: null, on: null },
   { id: "ryttere", path: "/riders", off: "Rytterdatabase", on: "Ryttere" },
   { id: "oenskeliste", path: "/watchlist", off: "Talentspejder", on: "Ønskeliste" },
   { id: "mit-hold", path: "/team", off: null, on: "Mit Hold" },
@@ -94,54 +94,20 @@ for (const viewport of VIEWPORTS) {
         const expected = on ? spec.on : spec.off;
         if (expected) await expect(heading).toHaveText(expected);
         else if (spec.id === "dashboard" || spec.id === "mit-hold") await expect(heading).toContainText(TEST_TEAM.name);
-        if (on && (spec.id === "dashboard" || spec.id === "mit-hold")) {
-          await expect(page.locator("main header p").first()).toContainText(TEST_TEAM.name);
-        }
+        if (on && spec.id === "mit-hold") await expect(page.locator("main header p").first()).toContainText(TEST_TEAM.name);
+        // Holdtypen står i titlen og én gang under den, ikke også efter holdnavnet.
+        if (on && spec.id === "u23") await expect(page.locator("main header p").first()).toHaveText(`${TEST_TEAM.name} · U23-hold, ryttere på 22 år og yngre`);
+        if (on && spec.id === "junior") await expect(page.locator("main header p").first()).toHaveText(`${TEST_TEAM.name} · Juniorhold, ryttere på 18 år og yngre`);
         if (spec.id === "auktioner") {
           const all = page.locator("main [role=tab]").nth(1);
-          if (on) await expect(all).toHaveText("Alle");
-          else await expect(all).toHaveText(/^Alle \(\d+\)$/);
+          await expect(all).toHaveText(/^Alle \(\d+\)$/);
         }
-        // Samme tal må ikke stå på to faner: tilbud til besvarelse tælles kun på handlingsfanen.
         if (spec.id === "aktivitet") {
           await expect(page.getByRole("button", { name: /^Kræver handling/ })).toHaveText(/^Kræver handling\s*1$/);
-          await expect(page.getByRole("button", { name: /^Transfers/ })).toHaveText(on ? "Transfers" : /^Transfers\s*1$/);
-        }
-        if (spec.id === "managerprofil" && on) {
-          await expect(page.getByRole("tab", { name: /achievements/i })).toHaveText("Achievements", { useInnerText: false });
+          await expect(page.getByRole("button", { name: /^Transfers/ })).toHaveText(/^Transfers\s*1$/);
         }
         await shoot(page, spec.id, on, viewport.width);
       }
     });
   }
 }
-
-// Holdnavnet må ikke give pladsholderen en ekstra linje: saldolinket på telefon står
-// samme sted før og efter, at dashboardets data er kommet.
-test("tændt kontakt: saldolinket på telefon flytter sig ikke, når dashboardet bliver klar (#9447)", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Testen sætter selv bredden.");
-  await page.setViewportSize({ width: 390, height: 844 });
-  // Sidens ventetid (1,5 s) udløber aldrig; data styrer, hvornår siden bliver klar.
-  await page.addInitScript(() => {
-    const real = window.setTimeout.bind(window);
-    window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) =>
-      ms === 1500 ? 0 : real(fn, ms, ...args)) as typeof window.setTimeout;
-  });
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  await stabilizePage(page);
-  await installNetworkMocks(page);
-  await page.route("**/api/feature-flags**", (route) => json(route, { flags: { titles_tabcounts_9447: true } }));
-  await page.route("**/api/dashboard/my-latest-result", async (route) => { await gate; await route.fallback(); });
-  try {
-    await login(page);
-    const link = page.locator('[data-dashboard-card="balance"]');
-    await expect(page.locator("main header p").first()).toContainText(TEST_TEAM.name);
-    await expect(link).toBeVisible();
-    await expect(page.locator("[data-dashboard-card-root]")).toHaveCount(0);
-    const before = (await link.boundingBox())!.y;
-    release();
-    await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
-    expect((await link.boundingBox())!.y).toBe(before);
-  } finally { release(); }
-});

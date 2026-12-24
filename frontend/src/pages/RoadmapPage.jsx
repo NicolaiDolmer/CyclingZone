@@ -16,8 +16,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "rea
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase";
-import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
-import { TabCount } from "../components/ui/Tabs.jsx";
 import { apiFetch } from "../lib/apiFetch.ts";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { useDocumentHead } from "../hooks/useDocumentHead.js";
@@ -103,11 +101,7 @@ function writeOnlyUnrated(value) {
   }
 }
 
-// #9447: bag titles_tabcounts_9447 viser kun Plan og Stem et tal (det, du mangler at bedømme).
-/** @param {{ label: string, count: number, waiting?: boolean }} props */
-function TabLabel({ label, count, waiting = false }) {
-  const on = useTitlesTabCounts();
-  if (on) return <span>{label}{waiting && count > 0 && <TabCount value={count} />}</span>;
+function TabLabel({ label, count }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       {label}
@@ -505,9 +499,9 @@ export default function RoadmapPage({ isGuest }) {
         <div className="relative min-w-0">
           <div className={tab === "vote" ? "max-sm:pe-12" : undefined}>
             <TabList label={t("tabs.label")} className={tab === "vote" ? "mb-1 sm:mb-4" : "mb-4"}>
-              <Tab value="plan"><TabLabel label={t("tabs.plan")} count={showVoteCounts ? counts.plan : 0} waiting /></Tab>
+              <Tab value="plan"><TabLabel label={t("tabs.plan")} count={showVoteCounts ? counts.plan : 0} /></Tab>
               <Tab value="beta"><TabLabel label={t("tabs.beta")} count={parts.inBeta.length} /></Tab>
-              <Tab value="vote"><TabLabel label={t("tabs.vote")} count={showVoteCounts ? counts.vote : 0} waiting /></Tab>
+              <Tab value="vote"><TabLabel label={t("tabs.vote")} count={showVoteCounts ? counts.vote : 0} /></Tab>
               <PlayerIdeasTab label={t("tabs.ideas")} />
               <Tab value="issues"><TabLabel label={t("tabs.issues")} count={issueParts.confirmed.length} /></Tab>
               <Tab value="done"><TabLabel label={t("tabs.done")} count={recentDoneCount} /></Tab>
