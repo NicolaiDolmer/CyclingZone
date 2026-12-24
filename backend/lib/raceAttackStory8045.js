@@ -384,12 +384,12 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       && behind >= PELOTON_MIN_SIZE && behind >= front * FAR_LARGER ? front : null;
   }
 
-  /** Kom han i mål med tid ned til de fleste fra gruppen, blev han ikke hentet, selv om loggen samler dem på stregen. */
-  function beatGroup(id) {
+  /** Loggen samler grupperne på stregen, før den giver dem tider. Han er kun hentet dér, hvis de fleste fra gruppen fik samme tid. */
+  function sharedFinish(id) {
     const own = finale.get(id);
-    if (!own) return false;
+    if (!own) return true;
     const others = [...finale].filter(([r, f]) => r !== id && f.from === own.from).map(([, f]) => f.tier);
-    return others.filter((tier) => tier > own.tier).length * 2 > others.length;
+    return others.filter((tier) => tier === own.tier).length * 2 > others.length;
   }
 
   function onMerge(e) {
@@ -429,7 +429,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const together = wasApart && road.groupOf(s.id) === s.ref;
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore) || together) {
         const atFinish = placeKm(e) === finishKm;
-        if (s.away && afterStart(s, placeKm(e), placeTime(e)) && !(atFinish && beatGroup(s.id))) {
+        if (s.away && afterStart(s, placeKm(e), placeTime(e)) && (!atFinish || sharedFinish(s.id))) {
           emit(s, "caught", placeKm(e), placeTime(e), { ...contact, ...(atFinish && { at: "finish" }), outnumbered: unknown ? null : outnumbered(placeKm(e), sizeBefore.get(mine), sizeBefore.get(mine === from ? into : from)) });
         }
         s.phase = "done";
