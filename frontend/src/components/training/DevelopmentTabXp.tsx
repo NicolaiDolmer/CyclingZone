@@ -65,10 +65,12 @@ type Props = {
   ageFor?: (riderId: string) => number | null;
   /** #8562: opens the page's one focus choice (FocusPanel) for this rider, as the old tab's button did. */
   onChangeFocus?: (riderId: string) => void;
+  /** #9173: true = his training cannot be changed from here now, so his row has no button. */
+  focusOff?: (riderId: string) => boolean;
   children: ReactNode;
 };
 
-export default function DevelopmentXpSwitch({ runs, roster, estimateFor, seasonGains, racingToday, ageFor, onChangeFocus, children }: Props) {
+export default function DevelopmentXpSwitch({ runs, roster, estimateFor, seasonGains, racingToday, ageFor, onChangeFocus, focusOff, children }: Props) {
   const isPreview = Boolean(import.meta.env.VITE_PREVIEW_MOCK);
   const preview = previewXpDevelopment(isPreview, typeof window === "undefined" ? "" : window.location.search);
   const [flagOn, setFlagOn] = useState(false);
@@ -80,7 +82,7 @@ export default function DevelopmentXpSwitch({ runs, roster, estimateFor, seasonG
   }, [isPreview]);
   const mode = xpDevelopmentMode({ preview, flagOn, hasXp: hasXpFields(runs as never) });
   if (mode === "off") return <>{children}</>;
-  return <DevelopmentTabXp fixture={mode === "fixture"} runs={runs} roster={roster} estimateFor={estimateFor} seasonGains={seasonGains} racingToday={racingToday} ageFor={ageFor} onChangeFocus={onChangeFocus} />;
+  return <DevelopmentTabXp fixture={mode === "fixture"} runs={runs} roster={roster} estimateFor={estimateFor} seasonGains={seasonGains} racingToday={racingToday} ageFor={ageFor} onChangeFocus={onChangeFocus} focusOff={focusOff} />;
 }
 
 const NUM = "font-data tabular-nums";
@@ -92,7 +94,7 @@ const LABEL = "mb-1 font-data text-3xs font-semibold uppercase tracking-[.06em] 
 const RATING_PLATE = `inline-flex min-w-[2.125rem] items-center justify-center rounded-cz border border-cz-border bg-cz-subtle px-1 py-0.5 text-[13px] font-semibold leading-none text-cz-1 ${NUM}`;
 const PHONE_GRID = "grid-cols-[minmax(0,1fr)_2.75rem_3.75rem_5.5rem]";
 
-function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, racingToday, ageFor, onChangeFocus }: Omit<Props, "children"> & { fixture: boolean }) {
+function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, racingToday, ageFor, onChangeFocus, focusOff }: Omit<Props, "children"> & { fixture: boolean }) {
   const { t } = useTranslation("training");
   const desktop = useMediaQuery("(min-width: 1024px)");
   const [open, setOpen] = useState<Set<string>>(() => new Set());
@@ -163,8 +165,8 @@ function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, rac
         </div>
         {desktop
           // Below the content width the table needs, it scrolls sideways instead of clipping columns.
-          ? <div className="overflow-x-auto"><DesktopTable rows={sorted} open={open} toggle={toggle} sort={sort} onSort={onSort} columns={columns} onChangeFocus={onChangeFocus} /></div>
-          : <PhoneList rows={sorted} open={open} toggle={toggle} columns={columns} onChangeFocus={onChangeFocus} />}
+          ? <div className="overflow-x-auto"><DesktopTable rows={sorted} open={open} toggle={toggle} sort={sort} onSort={onSort} columns={columns} onChangeFocus={onChangeFocus} focusOff={focusOff} /></div>
+          : <PhoneList rows={sorted} open={open} toggle={toggle} columns={columns} onChangeFocus={onChangeFocus} focusOff={focusOff} />}
       </div>
       <p className="mt-3 text-2xs text-cz-3">
         {t("developmentXp.footnote")}{" "}
@@ -420,7 +422,7 @@ function useNaturalColumnWidth(ref: React.RefObject<HTMLTableElement | null>, en
   return { width };
 }
 
-function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; sort: SortState; onSort: (k: SortKey) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void }) {
+function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus, focusOff }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; sort: SortState; onSort: (k: SortKey) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void; focusOff?: (riderId: string) => boolean }) {
   const { t } = useTranslation("training");
   const { t: tRider } = useTranslation("rider");
   const { t: tRiders } = useTranslation("riders");
@@ -486,7 +488,7 @@ function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus
               {o && (
                 <tr className="bg-cz-subtle/40">
                   <td />
-                  <td colSpan={colCount - 1} className="px-3 pb-3 pt-1"><div className="max-w-[680px]"><ChangeFocus row={row} onChangeFocus={onChangeFocus} /><Abilities row={row} phone={false} /></div></td>
+                  <td colSpan={colCount - 1} className="px-3 pb-3 pt-1"><div className="max-w-[680px]">{!focusOff?.(row.id) && <ChangeFocus row={row} onChangeFocus={onChangeFocus} />}<Abilities row={row} phone={false} /></div></td>
                 </tr>
               )}
             </Fragment>
@@ -506,7 +508,7 @@ export function phoneRating30Label(t: (key: string) => string) {
     : t("developmentXp.colRating30");
 }
 
-function PhoneList({ rows, open, toggle, columns, onChangeFocus }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void }) {
+function PhoneList({ rows, open, toggle, columns, onChangeFocus, focusOff }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void; focusOff?: (riderId: string) => boolean }) {
   const { t } = useTranslation("training");
   const { t: tRider } = useTranslation("rider");
   const { t: tRiders } = useTranslation("riders");
@@ -544,7 +546,7 @@ function PhoneList({ rows, open, toggle, columns, onChangeFocus }: { rows: DevRo
                     <div><div className={LABEL} title={t("developmentXp.ratingSeasonTitle")}>{t("developmentXp.colRatingSeason")}</div><RatingSeason value={row.ratingSeason} /></div>
                     {columns.has("rating30") && <div><div className={LABEL} title={t("developmentXp.rating30Title")}>{phoneRating30Label(t)}</div><RatingSeason value={row.rating30} testId="development-xp-rating-30" /></div>}
                   </div>
-                  <ChangeFocus row={row} onChangeFocus={onChangeFocus} />
+                  {!focusOff?.(row.id) && <ChangeFocus row={row} onChangeFocus={onChangeFocus} />}
                   <Abilities row={row} phone />
                 </div>
               )}
