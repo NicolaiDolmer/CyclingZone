@@ -3,20 +3,25 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { privateKey } from "./queryRuntime.ts";
 import { dropEnded, msToNextEnd, type SuggestedAuction, type SuggestedAuctions } from "./suggestedAuctions.ts";
-import { appRuntime } from "./useDataScope.ts";
+import { appRuntime, useDataScope } from "./useDataScope.ts";
 
 // Et kald, der fejler, prøves igen efter et halvt minut.
 const RETRY_MS = 30_000;
 
-async function fetchSuggestions(limit: number): Promise<SuggestedAuctions | null> {
-  const { data, count, error } = await supabase
+async function fetchSuggestions(limit: number, ownTeamId: string | null): Promise<SuggestedAuctions | null> {
+  let query = supabase
     .from("auctions")
     .select(
-      "id, current_price, current_bidder_id, calculated_end, rider:rider_id(id, firstname, lastname, birthdate, nationality_code, primary_type, secondary_type)",
+      "id, current_price, current_bidder_id, calculated_end, rider:rider_id!inner(id, firstname, lastname, birthdate, nationality_code, primary_type, secondary_type)",
       { count: "exact" },
     )
     .in("status", ["active", "extended"])
-    .gt("calculated_end", new Date().toISOString())
+    .gt("calculated_end", new Date().toISOString());
+  // Egne ryttere er ikke et forslag. Filteret ligger i databasen, så antallet passer.
+  // Det går på rytterens hold: på en fri rytter er `seller_team_id` den, der startede
+  // auktionen, og ikke en ejer.
+  if (ownTeamId) query = query.or(`team_id.is.null,team_id.neq.${ownTeamId}`, { referencedTable: "rider" });
+  const { data, count, error } = await query
     .order("calculated_end", { ascending: true })
     .limit(limit);
   if (error) return null;
@@ -24,18 +29,23 @@ async function fetchSuggestions(limit: number): Promise<SuggestedAuctions | null
   return { auctions, total: count ?? auctions.length };
 }
 
-/** `null`, indtil der er svaret. Fejler det første kald, er listen tom (siden viser
+/** `null`, indtil spillerens hold er kendt, og der er svaret. Fejler det første kald, er listen tom (siden viser
  *  den rolige linje). Når en auktion slutter, falder den ud, og listen hentes igen:
  *  næste auktion rykker op, og en forlænget auktion kommer tilbage med sin nye tid. */
 export function useSuggestedAuctions(limit: number): SuggestedAuctions | null {
   const [result, setResult] = useState<SuggestedAuctions | null>(null);
+  const { scope, bootstrapLoading, error: teamError } = useDataScope();
+  const ownTeamId = scope.teamId;
   useEffect(() => {
+    if (bootstrapLoading) return;
+    // Uden holdet kan egne ryttere ikke sorteres fra: vis den rolige linje i stedet.
+    if (teamError && !ownTeamId) { setResult({ auctions: [], total: 0 }); return; }
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let shown: SuggestedAuctions = { auctions: [], total: 0 };
     const show = (next: SuggestedAuctions) => { shown = next; setResult(next); };
     const load = async () => {
-      const fresh = await fetchSuggestions(limit);
+      const fresh = await fetchSuggestions(limit, ownTeamId);
       if (!alive) return;
       show(fresh ?? dropEnded(shown, Date.now()));
       const wait = msToNextEnd(shown.auctions, Date.now());
@@ -48,7 +58,7 @@ export function useSuggestedAuctions(limit: number): SuggestedAuctions | null {
     };
     void load();
     return () => { alive = false; clearTimeout(timer); };
-  }, [limit]);
+  }, [limit, ownTeamId, bootstrapLoading, teamError]);
   return result;
 }
 

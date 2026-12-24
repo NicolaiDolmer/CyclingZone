@@ -133,7 +133,7 @@ export default function WatchlistSuggestions({
             value: (
               <>
                 {!auction.current_bidder_id && (
-                  <span className="block text-3xs font-normal text-cz-3">{t("auctions:leader.none")}</span>
+                  <span className="block text-3xs font-normal leading-tight text-cz-3">{t("auctions:leader.none")}</span>
                 )}
                 {formatNumber(auction.current_price ?? 0)}
               </>

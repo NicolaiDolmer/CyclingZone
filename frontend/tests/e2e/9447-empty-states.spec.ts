@@ -5,7 +5,7 @@
 // typekolonnen på computer, uret (samme som på Auktioner) og genhentning, når en
 // auktion slutter. Kun opdigtede ryttere.
 import { expect, test } from "./e2e-base.js";
-import { installNetworkMocks, json, login, stabilizePage, TEST_USER } from "./fixtures.js";
+import { installNetworkMocks, json, login, stabilizePage, TEST_TEAM, TEST_USER } from "./fixtures.js";
 import type { Page, Request } from "@playwright/test";
 
 const NOW = new Date("2026-12-16T12:00:00Z");
@@ -13,9 +13,9 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 
-interface MockAuction { id: string; calculated_end: string; rider: { id: string; lastname: string } }
+interface MockAuction { id: string; calculated_end: string; rider: { id: string; lastname: string; team_id: string | null } }
 
-function auction(id: string, lastname: string, msToEnd: number): MockAuction {
+function auction(id: string, lastname: string, msToEnd: number, teamId: string | null = null): MockAuction {
   return {
     id,
     rider_id: `rider-${id}`,
@@ -33,7 +33,7 @@ function auction(id: string, lastname: string, msToEnd: number): MockAuction {
     rider: {
       id: `rider-${id}`, firstname: "Test", lastname, birthdate: "2000-04-12", nationality_code: "dk",
       primary_type: "climber", secondary_type: "gc", market_value: 100000, salary: 10000,
-      prize_earnings_bonus: 0, is_u25: false, team_id: null,
+      prize_earnings_bonus: 0, is_u25: false, team_id: teamId,
     },
   } as MockAuction;
 }
@@ -58,8 +58,11 @@ async function openWatchlist(page: Page, { on, auctions, onWrite }: Setup) {
   });
   await page.route("**/rest/v1/auctions**", (route) => {
     const url = route.request().url();
-    if (url.includes("calculated_end=gt.")) suggestionReads.push(url);
-    return json(route, auctions());
+    if (!url.includes("calculated_end=gt.")) return json(route, auctions());
+    suggestionReads.push(url);
+    // Som databasen: filteret på rytterens hold afgør, hvem der er med.
+    const excluded = new URL(url).searchParams.get("rider.or")?.match(/^\(team_id\.is\.null,team_id\.neq\.(.+)\)$/)?.[1];
+    return json(route, auctions().filter((a) => !excluded || a.rider.team_id !== excluded));
   });
   await login(page);
   await page.goto("/watchlist");
@@ -128,6 +131,38 @@ test("tændt: typen står i sin egen kolonne på computer og slet ikke på telef
   await expect(cells.filter({ has: page.getByRole("link") })).not.toContainText("Bjergrytter");
 });
 
+test("tændt: spillerens egne ryttere foreslås ikke, men frie og andres gør", async ({ page }) => {
+  const reads = await openWatchlist(page, {
+    on: true,
+    auctions: () => [
+      auction("a", "Alfa", 3 * HOUR, TEST_TEAM.id), auction("b", "Bravo", 4 * HOUR), auction("c", "Charlie", 5 * HOUR, "team-other"),
+    ],
+  });
+  await expect(rowOf(page, "Bravo")).toBeVisible();
+  await expect(rowOf(page, "Charlie")).toBeVisible();
+  await expect(rowOf(page, "Alfa")).toHaveCount(0);
+  // Listen hentes først, når holdet er kendt, så egne ryttere heller ikke blinker frem.
+  expect(reads).toHaveLength(1);
+});
+
+test("tændt: telefonen viser tid tilbage, og intet ruller vandret", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "computeren er dækket af prøven mod Auktioner");
+  await openWatchlist(page, { on: true, auctions: () => [auction("a", "Van der Testenberghe", 25 * MINUTE + 5 * SECOND), auction("b", "Bravo", 50 * HOUR)] });
+  await page.clock.setFixedTime(NOW);
+  await page.goto("/watchlist");
+  await expect(suggestions(page).getByRole("columnheader", { name: "Tid tilbage" })).toBeVisible();
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(rowOf(page, "Van der Testenberghe")).toContainText("25m 5s");
+    await expect(rowOf(page, "Bravo")).toContainText("2d 2t");
+    const over = await page.locator("[data-empty-list]").evaluate((el) => {
+      const box = el.closest(".overflow-hidden") ?? el;
+      return Math.max(el.scrollWidth - el.clientWidth, box.scrollWidth - box.clientWidth, document.documentElement.scrollWidth - innerWidth);
+    });
+    expect(over, `${width} px`).toBeLessThanOrEqual(0);
+  }
+});
+
 test("tændt: når en auktion slutter, hentes listen igen, og en forlænget auktion kommer tilbage", async ({ page }) => {
   let served = [auction("a", "Alfa", 2 * MINUTE), auction("b", "Bravo", 5 * HOUR)];
   const reads = await openWatchlist(page, { on: true, auctions: () => served });
@@ -149,7 +184,7 @@ test("tændt: når en auktion slutter, hentes listen igen, og en forlænget aukt
 });
 
 test("tændt: tid tilbage er ordret den samme som på Auktioner", async ({ page, isMobile }) => {
-  test.skip(!!isMobile, "telefonen viser ikke tid tilbage på den tomme ønskeliste");
+  test.skip(!!isMobile, "på telefon er Auktioner ikke en tabel; telefonens tid har sin egen prøve");
   const rows = [
     auction("a", "Alfa", 45 * SECOND), auction("b", "Bravo", 25 * MINUTE + 5 * SECOND), auction("c", "Charlie", 90 * MINUTE),
     auction("d", "Delta", 7 * HOUR), auction("e", "Echo", 50 * HOUR),
