@@ -131,7 +131,8 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 - Kontakten huskes pr. konto og pr. tabel på enheden (24/12). Havde kontoen den nye tabel sidst, vises den straks. Siger svaret slukket, slettes mindet, og næste indlæsning viser den gamle; tabellen skifter aldrig, mens rækkerne står på skærmen.
   - Det ændrer reglen fra #9516 om, at kun et friskt svar må tænde tabellen. Grunden: svaret tog ofte over 800 ms, så spillere med kontakten tændt fik den gamle tabel ved nogle indlæsninger og den nye ved andre.
   - Uændret fra #9516: enhedens eget minde henter kun koden i forvejen, så en anden konto på samme computer arver aldrig tabellen. Uden login eller lager afgør svaret det som før.
-  - Prisen: slukkes en kontakt, kan en konto se den nye tabel i én indlæsning mere.
+  - Kan kontakterne ikke læses, beholder kontoen sin nye tabel og sit minde: ukendt er ikke det samme som slukket.
+  - Prisen: slukkes en kontakt, kan en konto se den nye tabel, indtil et svar er nået frem én gang; normalt én indlæsning mere.
   - Gælder kun disse kontakter. Kode: `useTableEngine` i `EngineDataTable.tsx`, prøver i `tests/ui/tableChoicePerAccount9329.vitest.tsx`.
 
 ## 8. Den færdige komponent: `StandardDataTable`

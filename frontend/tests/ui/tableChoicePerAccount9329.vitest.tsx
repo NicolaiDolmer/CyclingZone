@@ -5,18 +5,20 @@ import { EngineDataTable, useTableEngine } from "../../src/components/ui/dataTab
 
 let answer: (flags: Record<string, boolean>) => void = () => {};
 let account: string | null = "anna";
+let session: () => Promise<unknown> = async () => ({ data: { session: account ? { user: { id: account } } : null } });
+const normalSession = session;
 vi.mock("../../src/lib/playerFeatureFlags.js", () => ({
   fetchPlayerFeatureFlags: () => new Promise<Record<string, boolean>>((resolve) => { answer = resolve; }),
 }));
 vi.mock("../../src/lib/supabase", () => ({
-  getSession: async () => ({ data: { session: account ? { user: { id: account } } : null } }),
+  getSession: () => session(),
 }));
 vi.mock("../../src/components/ui/dataTable/StandardDataTable.tsx", () => ({ StandardDataTable: () => <p>new table</p> }));
 vi.mock("../../src/components/ui/DataTable.jsx", () => ({ DataTable: () => <p>old table</p> }));
 
 let seen: string[] = [];
-function Page({ rows = true }: { rows?: boolean }) {
-  const engine = useTableEngine("team");
+function Page({ rows = true, table = "team" }: { rows?: boolean; table?: "team" | "watchlist" }) {
+  const engine = useTableEngine(table);
   seen.push(!engine.ready ? "loading" : engine.standard ? "new" : "old");
   if (!engine.ready) return <p>loading</p>;
   return <EngineDataTable engine={engine} rows={rows ? [{ id: 1 }] : []} columns={[]} />;
@@ -24,11 +26,11 @@ function Page({ rows = true }: { rows?: boolean }) {
 const flush = () => act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); await new Promise((r) => setTimeout(r, 5)); });
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 /** Ét besøg på siden; svaret kommer først, når prøven kalder answer(). */
-async function visit(as: string | null, rows = true) {
+async function visit(as: string | null, rows = true, table: "team" | "watchlist" = "team") {
   cleanup();
   account = as;
   seen = [];
-  render(<Page rows={rows} />);
+  render(<Page rows={rows} table={table} />);
   await flush();
 }
 const ON = { table_team_9329: true };
@@ -39,7 +41,7 @@ async function remember(as: string) {
   await flush();
 }
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => { window.localStorage.clear(); session = normalSession; });
 afterEach(() => vi.restoreAllMocks());
 
 describe("den nye tabel huskes pr. konto (#9329)", () => {
@@ -96,6 +98,43 @@ describe("den nye tabel huskes pr. konto (#9329)", () => {
     await visit("anna");
     expect(screen.getByText("new table")).toBeInTheDocument();
     expect(seen).not.toContain("old");
+  });
+
+  it("mindet gælder kun den ene tabel", async () => {
+    await remember("anna");
+    await visit("anna", true, "watchlist");
+    expect(screen.getByText("old table")).toBeInTheDocument();
+    answer({ table_team_9329: true, table_watchlist_9329: false });
+    await flush();
+    await visit("anna");
+    expect(screen.getByText("new table")).toBeInTheDocument();
+  });
+
+  it("går spilleren videre før svaret, gælder slukket stadig ved næste besøg", async () => {
+    await remember("anna");
+    await visit("anna");
+    cleanup();
+    answer(OFF);
+    await flush();
+    await visit("anna");
+    expect(screen.getByText("old table")).toBeInTheDocument();
+    expect(seen).not.toContain("new");
+  });
+
+  it.each([
+    ["hænger", () => new Promise(() => {})],
+    ["afvises", () => Promise.reject(new Error("offline"))],
+  ])("læsningen af kontoen %s: svaret afgør tabellen som før", async (_name, broken) => {
+    await remember("anna");
+    session = broken;
+    await visit("anna", false);
+    answer(ON);
+    await flush();
+    expect(screen.getByText("new table")).toBeInTheDocument();
+    await visit("anna", false);
+    answer(OFF);
+    await flush();
+    expect(screen.getByText("old table")).toBeInTheDocument();
   });
 
   it("uden login huskes intet for nogen konto", async () => {

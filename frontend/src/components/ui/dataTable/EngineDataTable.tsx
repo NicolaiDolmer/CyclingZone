@@ -191,11 +191,9 @@ export function useTableEngine(id: TableId, { shared = false }: { shared?: boole
       if (current) setStandard((prev) => engineAfterCap(prev));
     }, FLAG_WAIT_CAP_MS);
     void fetchPlayerFeatureFlags().then(async (flags: Record<string, boolean>) => {
-      if (!current) return;
       const known = typeof flags[tableFlagKey(id)] === "boolean";
       // Kontakterne kunne ikke læses: har kontoen tabellen, beholdes både den og mindet.
       if (!known && (await remembered)) return;
-      if (!current) return;
       answered = true;
       const on = flags[tableFlagKey(id)] === true;
       writeStandardOn(storage, id, on);
@@ -203,6 +201,8 @@ export function useTableEngine(id: TableId, { shared = false }: { shared?: boole
       void Promise.all([account, currentUserId()]).then(([before, after]) => {
         if (known && before === after) writeAccountStandardOn(storage, id, before, on);
       });
+      // Svaret er gemt, også når spilleren er gået videre; kun en åben side skal tegnes.
+      if (!current) return;
       if (!on) return choose(false);
       return loadStandardDataTable().then(
         () => choose(true),
