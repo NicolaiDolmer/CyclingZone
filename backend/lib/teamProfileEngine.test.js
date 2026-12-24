@@ -1153,7 +1153,11 @@ test("#1739 created===true udløser AI-fyld-trim for den pulje holdet landede i"
   const pools = seedDiv4Pools();
   const supabase = createSupabaseDouble({ leagueDivisions: pools });
   const reconcileCalls = [];
-  const recordingReconcile = async ({ poolId }) => { reconcileCalls.push(poolId); return { created: 0, removed: 1 }; };
+  const recordingReconcile = async ({ poolId, openingSeasonNumber }) => {
+    assert.equal(openingSeasonNumber, undefined, "#9808: et nyt hold åbner ingen sæson, så den aktive bruges");
+    reconcileCalls.push(poolId);
+    return { created: 0, removed: 1 };
+  };
 
   const result = await upsertOwnTeamProfile({
     supabase,

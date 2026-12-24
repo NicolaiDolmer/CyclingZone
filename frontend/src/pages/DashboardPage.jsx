@@ -448,7 +448,7 @@ export default function DashboardPage() {
   );
   // #9447 (kontrol 17/12): pladsholderen fylder en hel tekstlinje (13 px x 1,5), så
   // undertitlen ikke vokser 3,5 px og skubber kortene ned, når truppen kommer.
-  const pendingSubtitle = <span className="flex h-[1.5em] items-center"><Skeleton className="h-4 w-28 max-w-full" /></span>;
+  const pendingSubtitle = <span data-subtitle-pending className="flex h-[1.5em] items-center"><Skeleton className="h-4 w-28 max-w-full" /></span>;
   /** @param {import("react").ReactNode} subtitle */
   const renderDashboardHeader = (subtitle) => (
     <PageHeader
