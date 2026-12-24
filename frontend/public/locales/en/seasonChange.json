@@ -1,0 +1,53 @@
+{
+  "title": "Season change",
+  "subtitle": "{date} at {time} Danish time",
+  "todo": {
+    "titleDay": "Do this before {day} at {time}",
+    "titleToday": "Do this before {time}",
+    "contracts": "{count, plural, one {# contract expires} other {# contracts expire}}",
+    "juniorRiders": "{riders} of {needed} juniors for the races",
+    "u23Riders": "{riders} of {needed} U23 riders for the races",
+    "juniorTrainOnly": "The junior team is set to Train only and loses its place in the races",
+    "u23TrainOnly": "The U23 team is set to Train only and loses its place in the races",
+    "wages": "You are about {amount} short for wages",
+    "wagesLoan": "You are about {amount} short for wages and will get an emergency loan",
+    "wagesBids": "With your bids, you are about {amount} short for wages",
+    "wagesBidsLoan": "With your bids, you are about {amount} short for wages and will get an emergency loan",
+    "errorTitle": "Couldn't load your team's numbers",
+    "partialTitle": "Could not load all your team's numbers"
+  },
+  "steps": {
+    "title": "What happens",
+    "train": "If you train now, it is based on the form your riders have today",
+    "ends": "Season {season} ends",
+    "divisions": "Teams are promoted and relegated",
+    "contracts": "Contracts expire",
+    "formAndFatigue": "Form moves towards {form}, and everyone starts with a little fatigue",
+    "form": "Form moves towards {form}",
+    "fatigue": "Everyone starts with a little fatigue",
+    "injuries": "Injuries are cleared",
+    "sponsorAndWages": "Sponsor money in, wages out",
+    "sponsor": "Sponsor money in",
+    "opensAuctionsContinue": "Season {season} opens. Auctions continue",
+    "opensAuctionsAgain": "Season {season} opens, and you can start new auctions again",
+    "midnight": "If you haven't trained, the game trains for you",
+    "raceFree": "No races",
+    "raceFreeYouthReady": "No races. The youth groups are ready",
+    "firstRace": "First race of season {season}",
+    "firstJuniorRace": "First junior race"
+  },
+  "when": {
+    "before": "{day} before {time}",
+    "after": "Right after"
+  },
+  "error": {
+    "title": "Couldn't load the season change",
+    "description": "Try again in a moment.",
+    "retry": "Try again"
+  },
+  "empty": {
+    "title": "No season change right now",
+    "description": "The next one shows here when it gets close.",
+    "action": "Open the calendar"
+  }
+}

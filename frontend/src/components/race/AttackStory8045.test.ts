@@ -11,6 +11,7 @@ import { buildRaceStory } from "../../../../backend/lib/raceStory.js";
 import { asStory, buildReport, curateMoments, lineDisplayKm, replayGroupsAt, wholeStageFrames } from "./stagePageV2/raceStoryModel.ts";
 import type { AttackGroupFrame, AttackStoryLine } from "./AttackStory8045.tsx";
 import { v6SplitLines, v6VisibleLines, v6WithSplitLines } from "./v6/v6RaceFilmModel.ts";
+import { v6FilmClock } from "./v6/v6FilmClock.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createInstance } from "i18next";
@@ -326,6 +327,45 @@ test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. See
   assert.deepEqual([81, 81.5, 85, 82, 80].map((km) => v6VisibleLines(a, km).map((l) => l.phase)),
     [[], ["started"], ["started", "away"], ["started"], []]);
   assert.deepEqual(v6VisibleLines(a, 82), attackStoryFilmLines([launch], { ...settings, mine: cast.mine }));
+});
+
+test("#6350: på filmens ur flyttes en angriber først, når hans egen tid er nået, også når en anden er længere fremme", () => {
+  const row = (groupId: string, riderIds: string[], size: number, extra = {}) => ({ groupId, riderIds, size, km: 91, gapS: 0, front: false, peloton: false, mine: [], ...extra });
+  const rows = [row("breakaway-0", ["a", "b"], 2, { front: true }), row("peloton-0", [], 18, { gapS: 60, km: 90, peloton: true, includesRest: true })];
+  const a = { id: "a", mine: "solo-1", ref: "breakaway-0" }, p = { id: "p", mine: "solo-2", ref: "peloton-0" };
+  // Loggen står i kilometerens rækkefølge: feltets angriber (km 90) kommer før udbruddets (km 91), men er der senere.
+  const frames: AttackGroupFrame[] = [
+    { km: 90, time: 5000, riders: [p] }, { km: 91, time: 4900, riders: [p, a] },
+    { km: 92, time: 4980, riders: [p, { ...a, mineGap: 0 }] }, { km: 92, time: 4990, riders: [p, { ...a, mineGap: 0, refGap: 9 }] },
+    { km: 93, time: 5100, riders: [p] },
+  ];
+  const at = (time: number, mine: string[] = []) => mod.attackGroupsNow(rows, frames, { time, km: 91, mine: new Set(mine) })
+    .map((g) => [g.groupId, g.size, g.gapS, g.mine]);
+  const together = [["breakaway-0", 2, 0, []], ["peloton-0", 18, 60, []]];
+  assert.deepEqual(at(4899), together);
+  assert.deepEqual(at(4900), together, "afstanden er ikke målt endnu, så han står stadig i gruppen, og ingen forsvinder fra listen");
+  assert.deepEqual(at(4980), together, "kun den ene af de to grupper er målt");
+  assert.deepEqual(at(4990, ["a"]), [["breakaway-0", 1, 9, []], ["peloton-0", 18, 60, []], ["solo-1", 1, 0, ["a"]]]);
+  assert.deepEqual(at(5000), [["breakaway-0", 1, 9, []], ["peloton-0", 18, 60, []], ["solo-1", 1, 0, []]], "feltets angriber er kørt, men ikke målt");
+  assert.deepEqual(at(5100), together, "han er tilbage i gruppen");
+  // Uden en tid i loggen gælder hans egen gruppes passage af stedet, ikke frontens.
+  const untimed = (km: number, rider: AttackGroupFrame["riders"][number]) => mod.attackGroupsNow(rows, [{ km, time: null, riders: [{ ...rider, mineGap: 50, refGap: 60 }] }], { time: 9999, km: 91, mine: new Set() }).length;
+  assert.deepEqual([untimed(90.01, p), untimed(90, p), untimed(91.01, a), untimed(91, a)], [2, 3, 2, 3]);
+});
+
+test("#6350: på et rigtigt løb står alle ryttere på listen hele vejen op, også når loggen mangler angriberens tid", () => {
+  const fx = JSON.parse(readFileSync(new URL("../../../../backend/lib/raceAttackStory8045.fixture.json", import.meta.url), "utf8"))["summit-eight-orders"];
+  const story = asStory(buildRaceStory({ events: fx.events, timelineVersion: fx.timeline_version, results: [], startlist: [] } as never))!;
+  const frames: AttackGroupFrame[] = [];
+  attackStoryFilmLines(fx.events, { timelineVersion: fx.timeline_version, climbs: fx.climbs, distanceKm: fx.distance_km, onGroups: (frame) => frames.push(frame) });
+  assert.ok(frames.some((f) => f.time == null), "to af angrebene har et sted, men ingen tid");
+  const clock = v6FilmClock(story, fx.events)!, cast = { nameOf: (id: string) => id, mine: new Set<string>(), rankOf: () => null, finishers: [] };
+  const riders = (groups: ReturnType<typeof replayGroupsAt>) => groups.reduce((sum, g) => sum + (g.size ?? 0), 0);
+  const times = new Set([...frames.flatMap((f) => [f.time ?? clock.timeAt(f.km)]), ...Array.from({ length: 140 }, (_, i) => clock.timeAt(126 + i / 10))]);
+  for (const time of times) {
+    const groups = clock.groupsAt(time, cast), told = mod.attackGroupsNow(groups, frames, { time, km: clock.kmAt(time), mine: cast.mine });
+    assert.equal(riders(told), riders(groups), `ryttere på listen ved ${time.toFixed(1)}`);
+  }
 });
 
 test("#8846 #8828: en dokumenteret ny gruppe vises først med afstand ved målingen", () => {

@@ -637,6 +637,18 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-05
 
+  - id: race-film-own-time-6350
+    area: race-day
+    title_en: Race film tells each group's news when that group gets there
+    title_da: Løbsfilmen fortæller en hændelse, når gruppen selv er fremme
+    state: building
+    ssot: docs/superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md
+    epic: 6350
+    verified: 2026-12-23
+    note: "Kun visning."
+    decision: ejer-beslutning
+    decide_by: 2027-01-05
+
   - id: spoiler-shield
     area: race-day
     title_en: Spoiler shield
@@ -1452,6 +1464,18 @@ features:
     epic: 7250
     verified: 2026-12-18
     note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
+
+  - id: season-change-page
+    area: season
+    title_en: Season change page
+    title_da: Siden Sæsonskiftet
+    state: building
+    ssot: docs/SEASON_TRANSITION_CHECKLIST.md
+    epic: 9785
+    verified: 2026-12-23
+    decision: taend
+    decide_by: 2026-12-25
+    note: "Off, kontakt season_change_page_9785. Tegning: ejer-ja 23/12. Ejeren ser rigtige billeder før merge og tænder selv."
 
   - id: season-auto-transition
     area: season
