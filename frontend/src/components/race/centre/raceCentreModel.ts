@@ -37,21 +37,27 @@ export interface CentreDay {
   lead: { kind: "live" | "next"; race: CentreRace } | null;
   rest: CentreRace[];
   followed: CentreRace[];
+  /** Dagens øvrige løb i divisioner, spilleren ikke følger. */
+  others: CentreRace[];
   /** Har holdet overhovedet et løb i dag? */
   ownToday: boolean;
 }
 
 export const raceKey = (race: Pick<CentreSlot, "raceId" | "stageNumber">): string => `${race.raceId}:${race.stageNumber}`;
 
+const STATE_ORDER: Record<CentreState, number> = { live: 0, upcoming: 1, finished: 2, cancelled: 2 };
+/** Som på det gamle Løbscenter: live først, så kommende (nærmeste øverst), så kørte (nyeste øverst). */
 const byTime = (a: CentreRace, b: CentreRace) =>
-  a.scheduledMs - b.scheduledMs || SQUADS.indexOf(a.squad) - SQUADS.indexOf(b.squad) || a.raceName.localeCompare(b.raceName);
+  STATE_ORDER[a.state] - STATE_ORDER[b.state] ||
+  (STATE_ORDER[a.state] === 2 ? b.scheduledMs - a.scheduledMs : a.scheduledMs - b.scheduledMs) ||
+  SQUADS.indexOf(a.squad) - SQUADS.indexOf(b.squad) || a.raceName.localeCompare(b.raceName);
 const bySquad = (a: CentreRace, b: CentreRace) =>
   SQUADS.indexOf(a.squad) - SQUADS.indexOf(b.squad) || byTime(a, b);
 
 /**
  * Dagens løb delt i tre: øverst holdets live-løb (senior før U23 før junior), ellers
- * holdets næste løb i dag; derunder resten af holdets dag; til sidst de fulgte
- * divisioner. Et løb står kun ét sted.
+ * holdets næste løb i dag; derunder resten af holdets dag, de fulgte divisioner og
+ * dagens øvrige løb. Et løb står kun ét sted.
  */
 export function buildCentreDay(slots: readonly CentreSlot[], { nowMs, ownDivisionIds, followedIds }: {
   nowMs: number; ownDivisionIds: ReadonlySet<number>; followedIds: ReadonlySet<number>;
@@ -63,6 +69,7 @@ export function buildCentreDay(slots: readonly CentreSlot[], { nowMs, ownDivisio
     riding: card.riderIds.length > 0 && !card.absence && !card.cancelled,
   })).sort(byTime);
   const isOwn = (r: CentreRace) => r.riderIds.length > 0 || r.absence != null || (r.divisionId != null && ownDivisionIds.has(r.divisionId));
+  const isFollowed = (r: CentreRace) => r.divisionId != null && followedIds.has(r.divisionId);
   const own = races.filter(isOwn);
   const live = own.filter((r) => r.state === "live" && r.riding).sort(bySquad)[0];
   const next = own.find((r) => r.state === "upcoming" && !r.absence);
@@ -70,7 +77,8 @@ export function buildCentreDay(slots: readonly CentreSlot[], { nowMs, ownDivisio
   return {
     lead: leadRace ? { kind: live ? "live" : "next", race: leadRace } : null,
     rest: own.filter((r) => r !== leadRace),
-    followed: races.filter((r) => !isOwn(r) && r.divisionId != null && followedIds.has(r.divisionId)),
+    followed: races.filter((r) => !isOwn(r) && isFollowed(r)),
+    others: races.filter((r) => !isOwn(r) && !isFollowed(r)),
     ownToday: own.length > 0,
   };
 }

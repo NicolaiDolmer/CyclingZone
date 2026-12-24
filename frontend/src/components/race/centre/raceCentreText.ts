@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { formatClock24 } from "../../../lib/intlLocale.ts";
 import { divisionLabel } from "../../../lib/divisionLabel.ts";
 import { formatDate } from "../../../lib/intl.js";
-import { RACE_TIMEZONE, relativeDayKey } from "../../../lib/stageScheduleConfig.js";
+import { formatCountdown, RACE_TIMEZONE, relativeDayKey } from "../../../lib/stageScheduleConfig.js";
 import type { CentreDivision } from "../../../data/raceCentreData.ts";
 import type { CentreRace, SelectionStatus } from "./raceCentreModel.ts";
 
@@ -28,22 +28,35 @@ export function startText(ms: number, nowMs: number, t: TFunction): string {
   return t("raceCentre.v2.startsAt", { day: day.charAt(0).toUpperCase() + day.slice(1), time: clockTime(ms) });
 }
 
-/** Linjens status. undefined = udtagelsen hentes stadig. */
-export function rowStatus(race: CentreRace, own: boolean, selection: SelectionStatus | null | undefined, t: TFunction): string | undefined {
+/** Løbets tilstand: altid synlig. Et kommende løb viser nedtællingen, som på det øverste løb. */
+export function rowState(race: CentreRace, nowMs: number, t: TFunction): string {
   if (race.state === "cancelled") return t("detail.cancelledStatus");
-  const absence = own ? race.absence ?? selection?.absence : null;
+  if (race.state === "upcoming") return formatCountdown(race.scheduledMs, nowMs, t);
+  return t(`raceCentre.state.${race.state}`);
+}
+
+/** Holdets egen status under tilstanden. undefined = udtagelsen hentes stadig, null = intet at sige. */
+export function rowDetail(race: CentreRace, own: boolean, selection: SelectionStatus | null | undefined, t: TFunction): string | null | undefined {
+  if (!own || race.state === "cancelled") return null;
+  const absence = race.absence ?? selection?.absence;
   if (absence) return t(`racehub.status.${absence}`);
-  if (own && !race.riding && race.state !== "upcoming") return t("raceCentre.v2.notRiding");
-  if (!own || race.state !== "upcoming") return t(`raceCentre.state.${race.state}`);
+  if (race.state !== "upcoming") return race.riding ? null : t("raceCentre.v2.notRiding");
   if (selection === undefined) return undefined;
-  if (selection === null) return t("raceCentre.state.upcoming");
+  if (selection === null) return t("raceCentre.card.lineupUnknown");
   return t(selection.complete ? "racehub.status.full" : "racehub.status.understaffed", { selected: selection.selected, target: selection.max });
 }
 
-/** Præcis én handling pr. løb. Alle fører til løbets egen side. */
-export function raceAction(race: CentreRace, own: boolean, selection: SelectionStatus | null | undefined, t: TFunction): string {
-  if (race.state === "live") return t("raceCentre.action.watchLive");
+/** Løb uden egne ryttere har en stille indgang (ejer-valg 1A). */
+export const isQuiet = (race: CentreRace, own: boolean): boolean => !own || (race.state !== "upcoming" && race.riderIds.length === 0);
+
+/** Løbets navn er et link som på det gamle Løbscenter; mindst 44 px højt på touch uden at fylde mere. */
+export const NAME_LINK = "hover:text-cz-accent-t pointer-coarse:-my-3 pointer-coarse:py-3";
+
+/** Præcis én handling pr. løb. Alle fører til løbets egen side. undefined = udtagelsen hentes stadig. */
+export function raceAction(race: CentreRace, own: boolean, selection: SelectionStatus | null | undefined, t: TFunction): string | undefined {
   if (race.state === "finished") return t("raceCentre.action.fullResult");
+  if (race.state === "live") return t(isQuiet(race, own) ? "raceCentre.action.viewRace" : "raceCentre.action.watchLive");
   if (race.state === "cancelled" || !own || race.absence || selection?.absence) return t("raceCentre.action.viewRace");
-  return selection && !selection.complete ? t("raceCentre.v2.pickRiders") : t("raceCentre.action.reviewTactics");
+  if (selection === undefined) return undefined;
+  return t(selection && !selection.complete ? "raceCentre.v2.pickRiders" : "raceCentre.action.reviewTactics");
 }

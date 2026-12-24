@@ -5,12 +5,13 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { lazyWithRetry } from "../../../lib/lazyWithRetry.js";
-import { useUiPref } from "../../../lib/userUiPrefs.ts";
-import { EmptyState, ErrorState, PageHeader, PageLoader, SectionAction } from "../../ui/index.js";
+import { useUiPref, useUiPrefsLoad } from "../../../lib/userUiPrefs.ts";
+import { CalendarIcon, EmptyState, ErrorState, PageHeader, PageLoader, SectionAction } from "../../ui/index.js";
 import { buttonClass } from "../../ui/buttonStyles.js";
 import { Button, Section, SectionHeader, SectionStack, SkeletonLines } from "../stagePageV2/ui.ts";
 import { LiveRace, NextRace, NoRaceToday } from "./LeadRace.tsx";
 import NotSaved from "./NotSaved.tsx";
+import OtherDivisions from "./OtherDivisions.tsx";
 import RaceRows from "./RaceRows.tsx";
 import { useCentreDay, useNextOwnRace, useSelectionStatuses, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { buildCentreDay, parseDivisionIds, type CentreRace, type CentreSlot } from "./raceCentreModel.ts";
@@ -23,7 +24,7 @@ function NoNextRace({ title, onRetry }: { title: string; onRetry?: () => void })
     return <ErrorState title={t("raceCentre.v2.nextError")} description={title} action={<Button size="sm" variant="secondary" onClick={onRetry}>{t("raceCentre.error.retry")}</Button>} />;
   }
   return (
-    <EmptyState title={title} description={undefined}
+    <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={title} description={undefined}
       action={<Link to="/planning" className={buttonClass({ variant: "secondary", size: "sm" })}>{t("raceCentre.v2.openPlanning")}</Link>} />
   );
 }
@@ -33,6 +34,7 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
 }) {
   const { t } = useTranslation("races");
   const [stored, , saveState] = useUiPref("race_centre_divisions", "");
+  const { status: prefStatus, reload: reloadPrefs } = useUiPrefsLoad();
   const [picking, setPicking] = useState(false);
   const followed = useMemo(() => new Set(parseDivisionIds(stored)), [stored]);
   const ownDivisionIds = useMemo(() => new Set(ownDivisions), [ownDivisions]);
@@ -47,20 +49,19 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
   const selections = useSelectionStatuses(
     [lead, ...day.rest].filter((r): r is CentreRace => r?.state === "upcoming" && !r.absence).map((r) => r.raceId),
   );
-  const followsAny = choices.some((d) => followed.has(d.id));
 
   return (
     <SectionStack>
       {day.lead?.kind === "live" ? <LiveRace key={day.lead.race.raceId} race={day.lead.race} divisions={divisions} nowMs={nowMs} />
         : lead ? <NextRace race={lead} divisions={divisions} nowMs={nowMs} selection={selections.get(lead.raceId)} today={day.lead !== null || day.ownToday} />
         : next.status === "none" ? <NoNextRace title={t("raceCentre.v2.noNextRace")} />
-        : next.status === "error" ? <NoNextRace title={t("raceCentre.error.body")} onRetry={reloadNext} />
+        : next.status === "error" ? <Section>{!day.ownToday && <NoRaceToday />}<NoNextRace title={t("raceCentre.error.body")} onRetry={reloadNext} /></Section>
         : <Section>{!day.ownToday && <NoRaceToday />}<SkeletonLines lines={4} /></Section>}
 
       {day.rest.length > 0 && (
         <Section>
-          <SectionHeader title={t("raceCentre.v2.rest.title")} />
-          <RaceRows races={day.rest} divisions={divisions} own selections={selections} />
+          <SectionHeader title={t(day.rest.some((r) => r.state === "live" || r.state === "upcoming") ? "raceCentre.v2.rest.title" : "raceCentre.yours.title")} />
+          <RaceRows races={day.rest} divisions={divisions} own selections={selections} nowMs={nowMs} />
         </Section>
       )}
 
@@ -74,8 +75,15 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
         />
         {!picking && <NotSaved saveState={saveState} />}
         {day.followed.length > 0
-          ? <RaceRows races={day.followed} divisions={divisions} own={false} />
-          : <p className="m-0 text-sm text-cz-2">{t(followsAny ? "raceCentre.v2.follow.noneToday" : "raceCentre.v2.follow.empty")}</p>}
+          ? <RaceRows races={day.followed} divisions={divisions} own={false} nowMs={nowMs} />
+          : followed.size > 0 ? <p className="m-0 text-sm text-cz-2">{t("raceCentre.v2.follow.noneToday")}</p>
+          : prefStatus === "failed" ? (
+            <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm text-cz-1">
+              <span>{t("raceCentre.v2.follow.loadError")}</span>
+              <button type="button" className="min-h-11 underline underline-offset-2" onClick={reloadPrefs}>{t("raceCentre.error.retry")}</button>
+            </div>
+          ) : <p className="m-0 min-h-5 text-sm text-cz-2">{prefStatus === "ready" && choices.length > 0 ? t("raceCentre.v2.follow.empty") : null}</p>}
+        {day.others.length > 0 && <OtherDivisions races={day.others} divisions={divisions} nowMs={nowMs} />}
       </Section>
       {picking && (
         <Suspense fallback={null}>
@@ -99,7 +107,7 @@ export default function RaceCentreV2() {
 
   return (
     <div data-race-centre="v2" className="mx-auto w-full max-w-[1600px] pb-16">
-      <PageHeader title={t("raceCentre.title")} />
+      <PageHeader title={t("raceCentre.title")} subtitle={t("raceCentre.subtitle")} />
       {day.status === "loading" ? <PageLoader />
         : day.status === "error" ? (
           <ErrorState title={t("raceCentre.error.title")} description={t("raceCentre.error.body")}

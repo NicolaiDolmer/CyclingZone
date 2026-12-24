@@ -43,6 +43,7 @@ function fenced<T>(runtime: DataRuntime, scope: DataScope, read: (signal: AbortS
 }
 
 const NO_SQUADS: string[] = [];
+const NO_DIVISIONS: CentreDivision[] = [];
 /** Holdets egne ryttere, udgåede og afmeldinger i netop disse etapers løb. En udtagelse bliver
  * stående, når rytteren udgår eller ikke starter, så de læses for sig, og kun i løb, der er begyndt. */
 async function readOwnRows(teamId: string, stages: readonly SlotRow[], nowMs: number, signal: AbortSignal): Promise<OwnRows> {
@@ -161,19 +162,23 @@ export function useCentreDay(nowMs: number): { day: DayState; reload: () => void
 
   const noTeam = !bootstrapLoading && teamRow === null && !teamError;
   const ownRows = noTeam ? NO_ROWS : own.data;
-  const squads = noTeam ? NO_SQUADS : trainOnly.data;
-  const failed = Boolean(teamError) || [schedule, divisions, races, own, trainOnly].some((q) => q.isError && q.data === undefined && !q.isFetching);
+  // Mangler listen over divisioner eller træningsvalget, vises dagens løb alligevel: kun divisionens
+  // navn mangler, og en ungdomstrup, der kun træner, kan have løb stående.
+  const gaveUp = (q: { isError: boolean; isFetching: boolean }) => q.isError && !q.isFetching;
+  const divisionRows = divisions.data ?? (gaveUp(divisions) ? NO_DIVISIONS : undefined);
+  const squads = noTeam ? NO_SQUADS : trainOnly.data ?? (gaveUp(trainOnly) ? NO_SQUADS : undefined);
+  const failed = Boolean(teamError) || [schedule, races, own].some((q) => q.isError && q.data === undefined && !q.isFetching);
   const day = useMemo((): DayState => {
-    if (schedule.data && divisions.data && races.data && ownRows && squads) {
+    if (schedule.data && divisionRows && races.data && ownRows && squads) {
       return {
         status: "ready",
-        divisions: divisions.data,
+        divisions: divisionRows,
         ownDivisionIds: ridingDivisions(teamRow, squads),
         slots: joinSlots(schedule.data, races.data, ownRows),
       };
     }
     return { status: failed ? "error" : "loading" };
-  }, [schedule.data, divisions.data, races.data, ownRows, squads, teamRow, failed]);
+  }, [schedule.data, divisionRows, races.data, ownRows, squads, teamRow, failed]);
 
   // Ved midnat hentes en ny dag. Den gamle bliver stående, til den nye er klar, så siden ikke
   // tømmes, og en åben vælger ikke lukkes. Kun for den samme konto.

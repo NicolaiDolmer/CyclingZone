@@ -2,9 +2,9 @@
 import { test, expect } from "./e2e-base.js";
 import type { Page } from "@playwright/test";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
-import { FROZEN_NOW, installRaceCentre, type SceneName } from "./9723-race-centre-data.ts";
+import { FROZEN_NOW, installRaceCentre, type InstallOptions, type SceneName } from "./9723-race-centre-data.ts";
 
-async function open(page: Page, scene: SceneName, options: { on: boolean; failSave?: boolean; lateTimeline?: boolean } = { on: true }) {
+async function open(page: Page, scene: SceneName, options: InstallOptions = { on: true }) {
   await stabilizePage(page);
   await page.clock.setFixedTime(FROZEN_NOW);
   await installNetworkMocks(page);
@@ -32,12 +32,17 @@ test("live: løbet øverst med profil, mærker, afstand, egne ryttere og sidste 
   expect(await gold(page)).toEqual(["Se live"]);
   await expect(lead.getByRole("link", { name: "Se live" })).toHaveAttribute("href", "/races/race-live?stage=5");
 
-  // Resten af dagen: U23 og junior, én linje og én handling pr. løb, i tidsorden.
+  // Resten af dagen: U23 og junior, én linje og én handling pr. løb; kommende før kørte.
   const rest = main.locator("[data-race-row]");
   await expect(rest).toHaveCount(2);
-  await expect(rest.nth(0)).toContainText("Grand Prix Juniores");
-  await expect(rest.nth(1)).toContainText("Coppa Giovani");
-  for (const row of await rest.all()) await expect(row.getByRole("link")).toHaveCount(1);
+  await expect(rest.nth(0)).toContainText("Coppa Giovani");
+  await expect(rest.nth(1)).toContainText("Grand Prix Juniores");
+  // Handlingen og løbets navn fører samme sted hen.
+  for (const row of await rest.all()) {
+    const hrefs = await row.getByRole("link").evaluateAll((els) => els.map((el) => el.getAttribute("href")));
+    expect(hrefs).toHaveLength(2);
+    expect(new Set(hrefs).size).toBe(1);
+  }
   // Andres løb vises ikke, før en division er valgt.
   await expect(main.getByText("Vuelta Iberica")).toHaveCount(0);
   await expect(main.getByText("Vælg de divisioner, du vil følge.")).toBeVisible();
@@ -195,6 +200,95 @@ test("390 px: ingen vandret rulning, og trykfladerne er mindst 44 px på touch",
   const small = await main.locator("[data-race-centre=v2]").locator("a, button").evaluateAll((els) =>
     (matchMedia("(pointer: coarse)").matches ? els.filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.textContent) : []));
   expect(small).toEqual([]);
+});
+
+// ── Ikke dårligere end det gamle Løbscenter (sammenligningen 24/12) ─────────
+
+test("live først, så kommende, så kørte; tilstanden står altid, også uden egne ryttere", async ({ page }) => {
+  const { main } = await open(page, "blandet-dag");
+  const rows = main.locator("[data-race-row]");
+  await expect(rows).toHaveCount(4);
+  expect(await rows.locator("a[aria-label]").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual([
+    "Se løbet: Tour Sans Nous", expect.stringContaining("Ronde van Vlaanderen"), "Fuldt resultat: GP Middag", "Fuldt resultat: Omloop Vroeg",
+  ]);
+  const unridden = rows.nth(0);
+  await expect(unridden.getByText("Live", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(unridden.getByText("Dit hold kører ikke med")).toBeVisible();
+  // Kun ordet Live er rødt.
+  expect(await unridden.locator(".text-cz-danger").filter({ visible: true }).allTextContents()).toEqual(["Live"]);
+  await expect(unridden.getByRole("progressbar", { name: "Etapens afspilning" })).toBeVisible();
+  await expect(rows.nth(1).getByText("om 2 timer 30 min").filter({ visible: true })).toHaveCount(1);
+  await expect(rows.nth(2).getByText("Afsluttet").filter({ visible: true })).toHaveCount(1);
+  await expect(main.getByRole("heading", { name: "Resten af din dag" })).toBeVisible();
+});
+
+test("live-løbet har fremdrift, starttid og navn som link, også uden historie", async ({ page }) => {
+  const { main } = await open(page, "live-uden-historie");
+  const lead = main.getByRole("region", { name: "Tour de Zone" });
+  await expect(lead.getByRole("progressbar", { name: "Etapens afspilning" })).toHaveAttribute("aria-valuenow", "50");
+  await expect(lead.getByRole("link", { name: "Tour de Zone", exact: true })).toHaveAttribute("href", "/races/race-live?stage=5");
+  await expect(main.getByText("Dagens løb, fra første nedtælling til sidste resultat.")).toBeVisible();
+});
+
+test("starttiden bliver stående, når km igen vises", async ({ page }) => {
+  const { main } = await open(page, "live");
+  const lead = main.getByRole("region", { name: "Tour de Zone" });
+  await expect(lead.locator("[data-km-to-go]")).toBeVisible();
+  await expect(lead.getByText("I dag kl. 16:15")).toBeVisible();
+});
+
+test("ingen løb i dag: det næste løb kan åbnes fra navnet", async ({ page }) => {
+  const { main } = await open(page, "ingen-loeb-i-dag");
+  await expect(main.getByRole("link", { name: "Ronde van Vlaanderen", exact: true })).toHaveAttribute("href", "/races/race-later?stage=1");
+});
+
+test("rundt i divisionerne: foldet sammen med antal, åbnes med tastatur, og valgte løb gentages ikke", async ({ page }) => {
+  const { main } = await open(page, "live");
+  const others = main.locator("[data-other-divisions]");
+  await expect(others.locator("summary")).toHaveText(/Rundt i divisionerne\s*2/);
+  await expect(others.locator("[data-race-row]")).toHaveCount(0);
+  await others.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(others.locator("[data-race-row]")).toHaveCount(2);
+  await expect(others.locator("[data-race-row]").first()).toContainText("Vuelta Iberica");
+  await expect(others.getByRole("link", { name: "Se løbet: Vuelta Iberica" })).toBeVisible();
+  await expect(others.getByRole("progressbar")).toHaveCount(1);
+  await main.getByRole("button", { name: "Vælg divisioner" }).click();
+  await page.getByRole("dialog").getByRole("checkbox", { name: "Division 3 B" }).check();
+  await page.keyboard.press("Escape");
+  await expect(others.locator("[data-race-row]")).toHaveCount(1);
+  await expect(main.getByText("Vuelta Iberica")).toHaveCount(1);
+});
+
+test("udtagelsens status kan ikke hentes: siden siger det i rækken", async ({ page }) => {
+  const { main } = await open(page, "live", { on: true, failSelection: true });
+  await expect(main.locator("[data-race-row=upcoming]").getByText("Opstillings-status er ikke tilgængelig for dette løb.")).toBeVisible({ timeout: 20_000 });
+});
+
+test("divisionsvalget kan ikke hentes: siden siger det og påstår ikke, at intet er valgt", async ({ page }) => {
+  const { main } = await open(page, "live", { on: true, failPrefs: true });
+  await expect(main.getByRole("alert")).toContainText("Dine valgte divisioner kunne ikke hentes.", { timeout: 20_000 });
+  await expect(main.getByText("Vælg de divisioner, du vil følge.")).toHaveCount(0);
+});
+
+test("listen over divisioner fejler: dagens løb vises alligevel", async ({ page }) => {
+  const { main } = await open(page, "live", { on: true, failTables: ["league_divisions", "team_youth_race_opt_outs"] });
+  await expect(main.getByRole("region", { name: "Tour de Zone" })).toBeVisible({ timeout: 20_000 });
+  await expect(main.getByText("Dagens løb kunne ikke hentes")).toHaveCount(0);
+});
+
+test("det øverste kort har samme højde, før og efter historien er hentet", async ({ page, isMobile }) => {
+  test.skip(isMobile, "på telefon står felterne under hinanden og vokser med indholdet");
+  const { main, releaseTimeline } = await open(page, "live", { on: true, lateTimeline: true });
+  const lead = main.getByRole("region", { name: "Tour de Zone" });
+  await expect(lead.getByText("Etapen er i gang.", { exact: false })).toBeVisible();
+  await expect(lead.getByText(/Journal/)).toBeVisible();
+  const before = (await lead.boundingBox())?.height ?? 0;
+  releaseTimeline();
+  await page.clock.fastForward(16_000);
+  await expect(lead.locator("[data-km-to-go]")).toBeVisible();
+  await expect(lead.getByText("Sidste hændelse")).toBeVisible();
+  expect(Math.abs(((await lead.boundingBox())?.height ?? 0) - before)).toBeLessThanOrEqual(30);
 });
 
 test("slukket kontakt: dagens side, og den nye sides kode hentes ikke", async ({ page }) => {

@@ -13,7 +13,7 @@ const build = (slots: CentreSlot[], followed: number[] = []) =>
   buildCentreDay(slots, { nowMs: NOW, ownDivisionIds: new Set([2, 21, 31]), followedIds: new Set(followed) });
 const ids = (races: Array<{ raceId: string }>) => races.map((r) => r.raceId);
 
-test("live: holdets kørende løb står øverst, resten af dagen i tidsorden og uden gentagelse", () => {
+test("live: holdets kørende løb står øverst, resten af dagen live, kommende, kørt og uden gentagelse", () => {
   const day = build([
     slot("aften", "17:00"),
     slot("junior", "14:10", { squad: "junior", divisionId: 31, riderIds: ["j"], stagesCompleted: 1 }),
@@ -22,8 +22,8 @@ test("live: holdets kørende løb står øverst, resten af dagen i tidsorden og 
   ]);
   assert.equal(day.lead?.kind, "live");
   assert.equal(day.lead?.race.raceId, "senior", "senior før junior, når begge er live");
-  assert.deepEqual(ids(day.rest), ["morgen", "junior", "aften"]);
-  assert.deepEqual(day.rest.map((r) => r.state), ["finished", "live", "upcoming"]);
+  assert.deepEqual(ids(day.rest), ["junior", "aften", "morgen"]);
+  assert.deepEqual(day.rest.map((r) => r.state), ["live", "upcoming", "finished"]);
 });
 
 test("et live-løb i holdets division uden egne ryttere kommer ikke øverst", () => {
@@ -52,8 +52,11 @@ test("intet live og ingen flere løb i dag: intet øverst, men dagens kørte lø
 
 test("ingen løb i dag: andres løb vises kun, når divisionen er valgt", () => {
   const other = [slot("andre", "17:00", { divisionId: 7 }), slot("u23", "18:00", { divisionId: 25, squad: "u23" })];
-  assert.deepEqual(build(other), { lead: null, rest: [], followed: [], ownToday: false });
-  assert.deepEqual(ids(build(other, [25]).followed), ["u23"]);
+  const none = build(other);
+  assert.deepEqual([none.lead, none.rest, none.followed, none.ownToday], [null, [], [], false]);
+  assert.deepEqual(ids(none.others), ["andre", "u23"], "de øvrige løb kan stadig nås");
+  const day = build(other, [25]);
+  assert.deepEqual([ids(day.followed), ids(day.others)], [["u23"], ["andre"]]);
 });
 
 test("et løb i en valgt division, holdet selv kører i, gentages ikke", () => {

@@ -84,6 +84,12 @@ export const SCENES = {
     slots: [slot("race-other", "2026-08-17T17:00:00Z", 8), slot("race-withdrawn", "2026-08-18T10:00:00Z"), slot("race-later", "2026-08-20T10:00:00Z")],
     entries: own("race-withdrawn", "race-later"), withdrawn: ["race-withdrawn"], timeline: false, prefs: "",
   },
+  /** Tre kørte løb, to live og et kommende i holdets divisioner; holdet har kun ryttere i det ene live-løb. */
+  "blandet-dag": {
+    races: [LIVE, race("race-early", "Omloop Vroeg", 2, "senior", 1, 1), race("race-noon", "GP Middag", 2, "senior", 1, 1), race("race-unridden", "Tour Sans Nous", 2, "senior", 1, 1), LATER, OTHER, OTHER_U23],
+    slots: [slot("race-early", "2026-08-17T08:00:00Z"), slot("race-noon", "2026-08-17T10:00:00Z"), slot("race-live", "2026-08-17T14:15:00Z", 5), slot("race-unridden", "2026-08-17T14:10:00Z"), slot("race-other", "2026-08-17T14:20:00Z", 7), slot("race-later", "2026-08-17T17:00:00Z"), slot("race-other-u23", "2026-08-17T18:00:00Z")],
+    entries: own("race-live", "race-early", "race-later"), timeline: true, prefs: "",
+  },
   "valgte-divisioner": { ...LIVE_SCENE, prefs: "3,22" },
 } satisfies Record<string, Scene>;
 export type SceneName = keyof typeof SCENES;
@@ -113,16 +119,21 @@ function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Reco
   return out.slice(0, limit);
 }
 
+export interface InstallOptions { on: boolean; failSave?: boolean; lateTimeline?: boolean; delayMs?: number; failTables?: string[]; failPrefs?: boolean; failSelection?: boolean }
 export interface Installed { saved: string[]; setScene(name: SceneName): void; releaseTimeline(): void; allowSave(): void }
 
-export async function installRaceCentre(page: Page, name: SceneName, { on, failSave = false, lateTimeline = false, delayMs = 0 }: { on: boolean; failSave?: boolean; lateTimeline?: boolean; delayMs?: number }): Promise<Installed> {
+export async function installRaceCentre(page: Page, name: SceneName, { on, failSave = false, lateTimeline = false, delayMs = 0, failTables = [], failPrefs = false, failSelection = false }: InstallOptions): Promise<Installed> {
   let scene: Scene = SCENES[name];
   let prefs: Record<string, unknown> = { race_centre_divisions: scene.prefs };
   const saved: string[] = [];
   let failing = failSave;
   const wait = () => (delayMs ? new Promise((done) => setTimeout(done, delayMs)) : null);
   const table = (table: string, rows: () => Array<Record<string, unknown>>) =>
-    page.route(`**/rest/v1/${table}?**`, async (route) => { await wait(); return json(route, filtered(rows(), route.request().url())); });
+    page.route(`**/rest/v1/${table}?**`, async (route) => { await wait();
+      // 400 og ikke 5xx: et svar, klienten ikke selv prøver igen.
+      if (failTables.includes(table)) return json(route, { message: "nede" }, 400);
+      return json(route, filtered(rows(), route.request().url()));
+    });
   const api = (glob: string, answer: (route: Route) => unknown) => page.route(glob, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
@@ -158,6 +169,7 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   await api("**/api/races/*/timeline**", (route) => (scene.timeline && timelineReady && route.request().url().includes("race-live")
     ? json(route, { ...TIMELINE, stage_number: 5 }) : json(route, {}, 404)));
   await api("**/api/races/*/selection", (route) => {
+    if (failSelection) return json(route, { error: "nede" }, 400);
     const chosen = scene.entries[route.request().url().match(/races\/([^/]+)\/selection/)?.[1] ?? ""] ?? [];
     return json(route, { enabled: true, size: { min: 3, max: 4 }, selection: { rider_ids: chosen } });
   });
@@ -168,6 +180,7 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
       prefs = { ...prefs, ...JSON.parse(route.request().postData() ?? "{}").prefs };
       saved.push(String(prefs.race_centre_divisions));
     }
+    if (failPrefs) return json(route, { error: "nede" }, 400);
     return json(route, { ok: true, prefs, available: true });
   });
   return { saved, setScene: (next) => { scene = SCENES[next]; }, releaseTimeline: () => { timelineReady = true; }, allowSave: () => { failing = false; } };
