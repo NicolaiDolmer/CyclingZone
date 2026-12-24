@@ -161,6 +161,7 @@ export interface StandardDataTableProps {
   /**
    * Tabellen har to tekststørrelser: den almindelige, og en mindre, der kun bruges, når kolonnerne
    * ellers ikke kan være i rammen. Siden giver den lille form med `data-[table-text=small]:`.
+   * Før det prøves `data-[table-snug]:`: smallere knapper og mærker, men samme tekststørrelse.
    */
   fitText?: boolean;
   /** Så smal må rammen være, før telefonens form bruges. Kun for en tabel med få kolonner. */
@@ -465,13 +466,15 @@ export function StandardDataTable({
   const tableRef = useRef<HTMLTableElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const contentKey = `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}`;
-  const [smallFor, setSmallFor] = useState("");
-  const smallText = fitText && form === "table" && smallFor === contentKey;
+  // Hvor meget tabellen har måttet klemme sig: 1 = smalle knapper og mærker, 2 = også lille tekst.
+  const [squeeze, setSqueeze] = useState({ key: "", level: 0 });
+  const level = fitText && form === "table" && squeeze.key === contentKey ? squeeze.level : 0;
+  const smallText = level === 2;
   useColumnWidths(
     tableRef,
     form === "table",
     hasRows,
-    `${contentKey}|${smallText}|${tightHeads || touch ? sort : ""}`,
+    `${contentKey}|${level}|${tightHeads || touch ? sort : ""}`,
     { shrink: shrink || fill, virtual: virtualize && rows.length > VIRTUAL_ROWS_OVER, rows: rows.length },
   );
 
@@ -481,7 +484,7 @@ export function StandardDataTable({
   useLayoutEffect(() => {
     const frame = tableRef.current?.parentElement;
     if (!fitText || form !== "table" || smallText || !hasRows || !frame) return;
-    if (frame.scrollWidth > frame.clientWidth + 1) setSmallFor(contentKey);
+    if (frame.scrollWidth > frame.clientWidth + 1) setSqueeze({ key: contentKey, level: level + 1 });
   });
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
@@ -816,7 +819,7 @@ export function StandardDataTable({
   const layoutKey = `${visibleKeys}|${modelRows.length}`;
   const pageHead = frameMode === "page";
   return (
-    <div ref={outerRef} className={`@container w-full ${BLEED} ${className}`} data-table-engine="standard" data-table-form={form} data-table-text={smallText ? "small" : undefined}>
+    <div ref={outerRef} className={`@container w-full ${BLEED} ${className}`} data-table-engine="standard" data-table-form={form} data-table-text={smallText ? "small" : undefined} data-table-snug={level > 0 ? "" : undefined}>
       <div className={`${WRAP} max-sm:rounded-none max-sm:border-x-0 ${form === "table" ? (fill ? "w-full" : "w-fit min-w-[min(100%,40rem)] max-w-full") : ""}`}>
         {/* Titellinjen må ikke gøre rammen bredere end tabellen (w-0 min-w-full). */}
         {bar && <div className="w-0 min-w-full">{bar}</div>}

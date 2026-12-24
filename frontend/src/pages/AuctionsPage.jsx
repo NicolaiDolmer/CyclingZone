@@ -322,7 +322,7 @@ function AuctionBadges({ auction, ctx, isRecommended, t, twoLines = false }) {
   const riderBadges = [ageBadgeKey(r, ctx.seasonYear), retirementRiskBadgeKey(r, ctx.seasonYear)].filter(Boolean);
   if (words.length === 0 && riderBadges.length === 0) return null;
   return (
-    <span className={`inline-flex items-center gap-1.5 ${twoLines ? "in-data-[table-text=small]:flex-col in-data-[table-text=small]:items-start in-data-[table-text=small]:gap-px" : ""}`}>
+    <span className={`inline-flex items-center gap-1.5 ${twoLines ? "in-data-[table-snug]:flex-col in-data-[table-snug]:items-start in-data-[table-snug]:gap-px" : ""}`}>
       {words.length > 0 && <span>{twoLines ? <TwoLines text={words.join(" · ")} /> : words.join(" · ")}</span>}
       {riderBadges.length > 0 && <RiderBadges badges={riderBadges} />}
     </span>
@@ -394,7 +394,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
                 wrapperClassName="contents"
                 feedbackClassName="text-3xs text-cz-danger max-w-[90px] leading-tight"
-                className={`${standard ? "w-20 px-2 in-data-[table-text=small]:w-18 in-data-[table-text=small]:px-1 pointer-coarse:-me-6 pointer-coarse:w-24!" : "w-20 px-2 pointer-coarse:-me-[1.667rem] pointer-coarse:w-[6.667rem]"} ${TOUCH_BID_FIELD} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
+                className={`${standard ? "w-20 px-2 in-data-[table-snug]:w-18 in-data-[table-snug]:px-1 pointer-coarse:-me-6 pointer-coarse:w-24!" : "w-20 px-2 pointer-coarse:-me-[1.667rem] pointer-coarse:w-[6.667rem]"} ${TOUCH_BID_FIELD} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
               />
               {/* #4628: rækkeknapper er aldrig guld (T2); guld er bundarkets ene Byd. */}
               <button
@@ -402,7 +402,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 onClick={handleBid}
                 disabled={bidStatus === "loading"}
                 {...bidBlock.blockedProps}
-                className={`whitespace-nowrap rounded-cz ${standard ? "px-3 in-data-[table-text=small]:px-1" : "px-3"} py-1 text-xs font-semibold transition-colors duration-150
+                className={`whitespace-nowrap rounded-cz ${standard ? "px-3 in-data-[table-snug]:px-1" : "px-3"} py-1 text-xs font-semibold transition-colors duration-150
                   ${bidStatus === "error" ? "border border-cz-danger/30 bg-cz-danger-bg text-cz-danger" :
                     bidStatus === "success" ? "border border-cz-success/30 bg-cz-success-bg text-cz-success" :
                     "border border-cz-border bg-transparent text-cz-1 hover:border-cz-3"}
@@ -432,7 +432,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
               data-proxy-limit={myProxy || undefined}
               onClick={() => onOpenSheet(true)}
               className={standard
-                ? "whitespace-nowrap rounded-cz border border-transparent px-2 in-data-[table-text=small]:px-0.5 py-1 text-xs text-cz-2 transition-colors hover:text-cz-1"
+                ? "whitespace-nowrap rounded-cz border border-transparent px-2 in-data-[table-snug]:px-0.5 py-1 text-xs text-cz-2 transition-colors hover:text-cz-1"
                 : "whitespace-nowrap rounded-cz px-2 py-1 text-xs text-cz-2 transition-colors hover:text-cz-1"}
             >
               {myProxy ? t("auctions:bid.proxy.editButton") : t("auctions:bid.proxy.buttonAdd")}
@@ -449,7 +449,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
             // ··· vejen til buddet. findVisibleTarget vælger det synlige mål.
             data-tour={isFirst ? "auctions-bid-input" : undefined}
             onClick={() => onOpenSheet(false)}
-            className={`ms-auto inline-flex h-7 w-8 ${standard ? "in-data-[table-text=small]:h-6.5 in-data-[table-text=small]:w-6.5" : ""} flex-none items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1`}
+            className={`ms-auto inline-flex h-7 w-8 ${standard ? "in-data-[table-snug]:h-6.5 in-data-[table-snug]:w-6.5" : ""} flex-none items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1`}
           >
             <MoreIcon size={16} aria-hidden="true" />
           </button>

@@ -44,7 +44,7 @@ async function mockUiPrefs(page: Page, initial: Record<string, unknown> = {}) {
 }
 
 /** Flere auktioner end skærmen kan vise, så siden ruller (samme rytterdata, egne id'er). */
-async function mockManyAuctions(page: Page, count: number, longValues = false) {
+async function mockManyAuctions(page: Page, count: number, longValues: boolean | "typical" = false) {
   await page.clock.setFixedTime(new Date(NOW));
   const first = { ...AUCTIONS[0], calculated_end: new Date(NOW + 6 * 3_600_000).toISOString() };
   const rows = Array.from({ length: count }, (_, i) => (i === 0 ? first : {
@@ -54,10 +54,10 @@ async function mockManyAuctions(page: Page, count: number, longValues = false) {
     current_bidder_id: i === 1 ? TEST_TEAM.id : "other-team",
     current_bidder: i === 1 ? TEST_TEAM : { id: "other-team", name: i === 2 && longValues ? "Team Hansen Pro Cycling" : "Alpine CC" },
     current_price: 50000 + i * 5000,
-    ...(longValues && i === 1 ? { seller: { id: first.seller_team_id, name: "Vandenbroek Cycling" }, current_price: 6175000, is_flash: true } : {}),
+    ...(longValues === "typical" ? { seller: { id: first.seller_team_id, name: "Northern Lights Velo Club" }, current_price: 975000, is_flash: i % 6 === 1 } : longValues && i === 1 ? { seller: { id: first.seller_team_id, name: "Vandenbroek Cycling" }, current_price: 6175000, is_flash: true } : {}),
     rider: {
       ...AUCTIONS[0].rider, id: `rider-9329-${i}`, lastname: `Hansen ${i}`,
-      ...(longValues && i === 1 ? {
+      ...(longValues === "typical" ? { firstname: "Bastien", lastname: "van der Heijden", market_value: 4345678, salary: 434567 } : longValues && i === 1 ? {
         firstname: "Maximiliano", lastname: "Vandenbroek Castellet", market_value: 12345678, salary: 1234567,
       } : {}),
     },
@@ -248,6 +248,28 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await search.fill("");
   await expect(rows).toHaveCount(16);
   await expect.poll(sideways).toBeLessThanOrEqual(0);
+});
+
+test("med Live bud åbent ved 1920 px har navn og tal dagens tekststørrelse, uden rul (ejer 23/12)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
+  await mockFlag(page, true);
+  await mockUiPrefs(page);
+  // Beløb som på de dyreste almindelige auktioner. Først større beløb end det må gøre teksten lille.
+  await mockManyAuctions(page, 16, "typical");
+  await login(page);
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/auctions?tab=all");
+  await expect(visibleTable(page).locator("tbody tr[data-auction-row]")).toHaveCount(16);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByTestId("auctions-sidebar-feed")).toBeInViewport({ ratio: 1 });
+  // Knapper og mærker bliver smallere, før teksten gør.
+  await expect(page.locator("[data-table-engine='standard']").filter({ visible: true })).toHaveAttribute("data-table-snug", "");
+  expect(await visibleTable(page).evaluate((table: HTMLTableElement) => ["name", "highestBid", "value"].map((key) => {
+    const cell = table.tBodies[0].rows[1].cells[table.querySelector<HTMLTableCellElement>(`th[data-col-key="${key}"]`)!.cellIndex];
+    const leaf = [...cell.querySelectorAll("*")].find((el) => !el.children.length && /[\p{L}\d]{2}/u.test(el.textContent ?? ""))!;
+    return parseFloat(getComputedStyle(leaf).fontSize);
+  }))).toEqual([14, 14, 14]);
+  expect(await visibleTable(page).evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test("pris, status og tid tilbage kan altid ses ved Byd, uanset bredde, rul og Live bud (ejer 23/12)", async ({ page }, testInfo) => {
