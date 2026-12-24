@@ -998,7 +998,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
           {/* #3810: egen aktiv transferliste-annonce — badge + udbudspris, link til markedet. */}
           {!r._isIncoming && ownTransferListings[r.id] && <OwnTransferListingBadge listing={ownTransferListings[r.id]} />}
           {/* #8153: frigivelsen er bestilt midt i et etapeloeb; han forlader holdet efter sidste etape. */}
-          {!r._isIncoming && <LeavingAfterRaceBadge pending={pendingReleases[r.id]} />}
+          {!r._isIncoming && <LeavingAfterRaceBadge pending={pendingReleases[r.id]} className={standard ? "group-data-[two-lines]/table:whitespace-normal" : ""} />}
         </div>
       ),
     },

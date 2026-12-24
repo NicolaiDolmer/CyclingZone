@@ -48,6 +48,10 @@ export const INCOMING: SquadRow[] = [rider(40, { firstname: "Bonaventure Alexand
 export const THREE_MARKS = SQUAD[9];
 export const LISTED = SQUAD[1];
 export const ON_AUCTION = SQUAD[4];
+/** Med `leaving`: frigivelsen venter på et etapeløb, og en anden rytters kontrakt er udløbet. */
+export const LEAVING = SQUAD[6];
+export const EXPIRED = SQUAD[7];
+export const LEAVING_RACE = "Tour of the Alps";
 export const ASKING_PRICE = 1_250_000;
 export const CURRENT_BID = 980_000;
 
@@ -70,12 +74,13 @@ export interface SquadOptions {
   /** `tanstack_table_9074`, som er den tabel, Trup har i dag, når den er tændt. */
   shared?: boolean;
   lang?: string;
+  leaving?: boolean;
   /** Kontoens gemte valg, fx { table_column_order_team: "value,rating" }. */
   prefs?: Record<string, string>;
 }
 
 /** Ruterne for truppen, med de kontakter og den visning, spillerne har i dag. */
-export async function installSquad(page: Page, { tableSwitch, shared = true, prefs = {} }: SquadOptions): Promise<{ saved: Record<string, string> }> {
+export async function installSquad(page: Page, { tableSwitch, shared = true, leaving = false, prefs = {} }: SquadOptions): Promise<{ saved: Record<string, string> }> {
   const saved: Record<string, string> = { ...prefs };
   const flags = { tanstack_table_9074: shared, sentence_case_8725: true, table_team_9329: tableSwitch };
   const on = (glob: string, answer: (route: Route) => unknown) => page.route(glob, (route) => (preflight(route) ? undefined : answer(route)));
@@ -87,6 +92,7 @@ export async function installSquad(page: Page, { tableSwitch, shared = true, pre
     squads: Object.fromEntries(["u23", "junior"].map((squad) => [squad, { riderIds: SQUAD.filter((r) => r.squad === squad).map((r) => r.id) }])),
     caps: { u23: 30, junior: 30 },
   }));
+  if (leaving) await on("**/api/me/pending-releases", (route) => json(route, [{ riderId: LEAVING.id, raceId: "race-1", raceName: LEAVING_RACE }]));
   await on("**/api/me/ui-prefs", (route) => {
     if (route.request().method() === "GET") return json(route, { prefs: saved, available: true });
     const body = (route.request().postDataJSON() ?? {}) as Record<string, any>;
@@ -99,7 +105,7 @@ export async function installSquad(page: Page, { tableSwitch, shared = true, pre
     : json(route, [{ id: "auction-1", rider_id: ON_AUCTION.id, current_price: CURRENT_BID, calculated_end: new Date(Date.now() + 5 * 3_600_000).toISOString(), status: "active", is_flash: false }])));
   await on("**/rest/v1/riders**", (route) => {
     const url = decodeURIComponent(route.request().url());
-    const rows = url.includes("pending_team_id=eq.") ? INCOMING : url.includes(`team_id=eq.${TEST_TEAM.id}`) ? SQUAD : RIDERS;
+    const rows = url.includes("pending_team_id=eq.") ? INCOMING : url.includes(`team_id=eq.${TEST_TEAM.id}`) ? (leaving ? SQUAD.map((r) => (r === EXPIRED ? { ...r, contract_end_season: 0 } : r)) : SQUAD) : RIDERS;
     return json(route, wantsObject(route.request().headers().accept || "") ? (rows[0] || {}) : rows);
   });
   return { saved };

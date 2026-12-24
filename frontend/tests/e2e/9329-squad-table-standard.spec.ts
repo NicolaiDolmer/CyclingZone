@@ -4,7 +4,7 @@
 import { expect, test } from "./e2e-base.js";
 import type { Page } from "@playwright/test";
 import { ABILITY_KEYS } from "../../src/lib/generated/abilityRegistry.js";
-import { ASKING_PRICE, CURRENT_BID, LISTED, ON_AUCTION, SQUAD, THREE_MARKS, openSquad } from "./9329-squad-table.fixture.ts";
+import { ASKING_PRICE, CURRENT_BID, EXPIRED, LEAVING, LEAVING_RACE, LISTED, ON_AUCTION, SQUAD, THREE_MARKS, openSquad } from "./9329-squad-table.fixture.ts";
 
 const standard = (page: Page) => page.locator('[data-table-engine="standard"]');
 const rows = (page: Page) => page.locator("main table tbody tr");
@@ -96,6 +96,23 @@ test.describe("computer", () => {
     });
     expect(inside).toEqual({ held: true, apart: true });
     expect((await line.boundingBox())!.height).toBeCloseTo(42, 0);
+  });
+
+  // Mærket er det længste i Status. Det brydes som i dag, så det ikke skubber Omdømme bag Handling.
+  test("1440 px: 'Forlader holdet efter løbet' brydes i Status og skubber ingen kolonner ud på fem sprog", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: WITH_SCROLLBAR, height: 900 });
+    await openSquad(page, { tableSwitch: true, leaving: true });
+    for (const lang of ["da", "en", "es", "fr", "nl"]) {
+      await openLanguage(page, lang);
+      const mark = row(page, LEAVING).getByTestId("leaving-after-race-badge");
+      await expect(mark, lang).toContainText(LEAVING_RACE);
+      expect(await mark.evaluate((el) => { const m = el.getBoundingClientRect(); const c = el.closest("td")!.getBoundingClientRect(); return m.left >= c.left && m.right <= c.right && m.top >= c.top && m.bottom <= c.bottom; }), `${lang}: mærket står helt inde i Status`).toBe(true);
+      const at = await standard(page).locator("table").evaluate((el) => { const box = (key: string) => el.querySelector(`th[data-col-key="${key}"]`)!.getBoundingClientRect(); return { reputation: box("popularity").right, action: box("action").left }; });
+      expect(at.reputation, `${lang}: Omdømme går fri af Handling`).toBeLessThanOrEqual(at.action + 1);
+      expect(await clipped(page), lang).toEqual([]);
+      if (lang === "da") await expect(row(page, EXPIRED)).toContainText("Udløbet");
+    }
   });
 
   test("1920 px: rækkerne er 33 px, og summerne står på én linje", async ({ page }) => {
