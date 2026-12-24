@@ -9,6 +9,7 @@ import { STAGE_CLAIM_LEASE_MS, STAGE_WRITE_TABLES, stageClaimProtocol, tryClaimS
 import { file, id, MIGRATION, openClaimDb, REST_IMAGE, restClient, sqlClient, WAY_BACK } from "./__fixtures__/stageClaim9684Db.js";
 
 const RACE = id(1);
+const NOW = new Date("2026-12-24T12:00:00Z"); // the moment the game says it is; leases use the database's own clock
 const LOST = { status: 409, benign: true, stageClaimLost: true };
 const one = async (db, sql, params) => Object.values((await db.query(sql, params)).rows[0] ?? {})[0];
 const addRace = (db, raceId = RACE, { stages = 1, done = 0 } = {}) =>
@@ -59,7 +60,7 @@ async function ownership(db, client) {
     assert.equal((await a.client.from("races").update({ status: "completed" }).eq("id", raceId)).error.code, "P9684");
     await assert.rejects(a.guardCallback(() => assert.fail("sent by the old owner"))(), LOST);
     for (const attempt of [() => a.renew(), () => a.checkpoint(null), () => a.checkpoint({ done: ["stale"] }), () => a.complete(1),
-      () => a.resultClient.rpc("apply_stage_result", resultArgs(raceId)), () => a.cancel("cancel_race_without_field")({ now: new Date() })]) {
+      () => a.resultClient.rpc("apply_stage_result", resultArgs(raceId)), () => a.cancel("cancel_race_without_field")({ now: NOW })]) {
       await assert.rejects(attempt(), LOST);
     }
     await a.release();
@@ -195,10 +196,10 @@ test("#9684: a network error on a renewal does not stop the stage, a lost claim 
 test("#9684: a race without a field is cancelled through the claim", async t => {
   const { db } = await openClaimDb(t);
   await addRace(db);
-  await db.query("INSERT INTO race_stage_schedule VALUES($1,1,now()-interval '1 minute')", [RACE]);
+  await db.query("INSERT INTO race_stage_schedule VALUES($1,1,$2::timestamptz-interval '1 minute')", [RACE, NOW.toISOString()]);
   const owner = await claimStage(db);
-  assert.equal(await owner.cancel("cancel_race_without_field")({ now: new Date() }), "cancelled");
-  assert.equal(await owner.cancel("cancel_race_missed_date")({ now: new Date() }), "already_cancelled");
+  assert.equal(await owner.cancel("cancel_race_without_field")({ now: NOW }), "cancelled");
+  assert.equal(await owner.cancel("cancel_race_missed_date")({ now: NOW }), "already_cancelled");
 });
 
 test("#9684: only \"on\" turns the claim on, and a typing error is said out loud once", t => {
