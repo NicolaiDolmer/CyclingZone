@@ -504,6 +504,8 @@ for (const [tanstack, box] of [[false, false], [true, false], [true, true]] as c
         await sleep(80);
         box.style.width = `${w}px`;
         await sleep(80);
+        // En travl maskine kan være bagud med billederne: aflæs først, når målingen er tegnet.
+        await frames(2);
         const seen = new Set<string>();
         for (let i = 0; i < 8; i += 1) {
           seen.add(state());

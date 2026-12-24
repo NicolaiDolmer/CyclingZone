@@ -16,6 +16,10 @@ const ENGINE_CACHE_KEY = "cz-table-standard:transfers";
 const LISTINGS = buildListings(40);
 const LEGACY_KEY = "cz-market-visible-stats";
 const PREF_KEY = "table_hidden_columns_transfers";
+const ORDER_KEY = "table_column_order_transfers";
+// Ejer 24/12: Sælger og Til salg er slået fra fra start; Bedste rolle nu er ny.
+const TOTAL = 13 + ABILITY_KEYS.length;
+const SHOWN = TOTAL - 2;
 
 interface Setup {
   flagOn: boolean;
@@ -182,7 +186,7 @@ test.describe("computer", () => {
     expect(prefCalls).toEqual([]);
   });
 
-  test("alle dagens kolonner i samme rækkefølge uden klip eller overlap", async ({ page, context }) => {
+  test("dagens kolonner uden Sælger og Til salg og med Bedste rolle nu, uden klip eller overlap", async ({ page, context }) => {
     await setup(page, { flagOn: false });
     await openMarket(page, 1440, 900);
     const before = await marketHeaders(page);
@@ -199,7 +203,10 @@ test.describe("computer", () => {
     await openMarket(after, 1440, 900);
     const result = await measure(after);
     expect(result.engine).toBe("standard");
-    expect(await marketHeaders(after)).toEqual(before);
+    const expected = before.filter((h) => !["Sælger", "Til salg"].includes(h));
+    expected.splice(expected.indexOf("Rating") + 1, 0, "Bedste rolle nu");
+    expect(expected).toHaveLength(SHOWN);
+    expect(await marketHeaders(after)).toEqual(expected);
     expect(result.rowHeights).toEqual([33]);
     expect(Math.max(...result.rowHeights)).toBeLessThanOrEqual(Math.max(...beforeRows));
     expect(await after.getByTestId("table-choices").innerText()).toBe(choices);
@@ -223,7 +230,7 @@ test.describe("computer", () => {
     await expect(page.getByRole("button", { name: "Scout igen", exact: true })).toBeVisible();
     await checkDesktopFit(page);
     // Pilen står ved siden af det ord, der sorteres efter. Den må aldrig skubbe de sidste evner ud.
-    for (const key of ["price", "autoPrice", "rating", "age", "seller"]) {
+    for (const key of ["price", "autoPrice", "rating", "age", "bestRole"]) {
       await page.locator(`table[data-sortable] th[data-col-key="${key}"] button`).click();
       await expect(page.locator(`th[data-col-key="${key}"]`)).toHaveAttribute("aria-sort", /ascending|descending/);
       await checkDesktopFit(page);
@@ -240,8 +247,7 @@ test.describe("computer", () => {
     // Sidens eneste tabel er den fælles TanStack-tabel.
     expect(m.tablesInMain).toBe(1);
     expect(m.tablesInEngine).toBe(1);
-    const total = 12 + ABILITY_KEYS.length;
-    await expect(page.getByTestId("table-columns-open")).toContainText(`${total}/${total}`);
+    await expect(page.getByTestId("table-columns-open")).toContainText(`${SHOWN}/${TOTAL}`);
     await checkDesktopFit(page);
     // Den gamle rulleboks med den faste 240 px bruges ikke.
     expect(m.scrollerClass).not.toContain("table-sticky-offset");
@@ -299,38 +305,36 @@ test.describe("computer", () => {
   test("kontakten tændt: kolonnearket viser alle kolonner i grupper og skjuler gennem tabellens model", async ({ page }) => {
     const { prefCalls } = await setup(page, { flagOn: true });
     await openMarket(page, 1440, 900);
-    const total = 12 + ABILITY_KEYS.length;
     const open = page.getByTestId("table-columns-open");
-    await expect(open).toContainText(`${total}/${total}`);
+    await expect(open).toContainText(`${SHOWN}/${TOTAL}`);
     await open.click();
     const sheet = page.getByRole("dialog");
     for (const key of ["select", "nation", "name", "action"]) {
       await expect(sheet.locator(`[data-panel-key="${key}"]`)).toBeAttached();
       await expect(sheet.locator(`[data-panel-key="${key}"] [data-act="hide"]`)).toHaveCount(0);
     }
-    await sheet.locator('[data-panel-key="seller"] [data-act="hide"]').click();
-    await expect(page.getByRole("columnheader", { name: "Sælger" })).toHaveCount(0);
+    await sheet.locator('[data-panel-key="salary"] [data-act="hide"]').click();
+    await expect(page.getByRole("columnheader", { name: "Løn" })).toHaveCount(0);
     await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
-      prefs: { [PREF_KEY]: "seller" },
+      prefs: { [PREF_KEY]: "salary,std.2" },
       expected: { [PREF_KEY]: null },
     });
     await sheet.locator("#columns-abilities-hide").click();
-    await expect(open).toContainText(`${total - 1 - ABILITY_KEYS.length}/${total}`);
+    await expect(open).toContainText(`${SHOWN - 1 - ABILITY_KEYS.length}/${TOTAL}`);
     expect((await headerNames(page)).some((h) => /^CLM/.test(h.trim()))).toBe(false);
     expect((await measure(page)).rowHeights).toEqual([33]);
     await expect(page.locator("[data-testid^='market-action-']")).toHaveCount(LISTINGS.length);
     await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
-      prefs: { [PREF_KEY]: ["seller", ...ABILITY_KEYS].join(",") },
-      expected: { [PREF_KEY]: "seller" },
+      prefs: { [PREF_KEY]: ["salary", ...ABILITY_KEYS, "std.2"].join(",") },
+      expected: { [PREF_KEY]: "salary,std.2" },
     });
   });
 
   test("kontakten tændt: det gamle valg på enheden er startpunktet, og kontoens valg vinder", async ({ page }) => {
     const [first, second, ...rest] = ABILITY_KEYS as string[];
-    const total = 12 + ABILITY_KEYS.length;
     await setup(page, { flagOn: true, legacyVisible: rest });
     await openMarket(page, 1440, 900);
-    await expect(page.getByTestId("table-columns-open")).toContainText(`${total - 2}/${total}`);
+    await expect(page.getByTestId("table-columns-open")).toContainText(`${TOTAL - 3}/${TOTAL}`);
     await page.getByTestId("table-columns-open").click();
     for (const key of [first, second]) {
       await expect(page.getByTestId("columns-hidden").locator(`[data-panel-key="${key}"]`)).toBeVisible();
@@ -340,9 +344,106 @@ test.describe("computer", () => {
     const other = await page.context().newPage();
     await setup(other, { flagOn: true, legacyVisible: rest, storedPrefs: { [PREF_KEY]: "salary" } });
     await openMarket(other, 1440, 900);
-    await expect(other.getByTestId("table-columns-open")).toContainText(`${total - 1}/${total}`);
+    await expect(other.getByTestId("table-columns-open")).toContainText(`${TOTAL - 2}/${TOTAL}`);
     await expect(other.getByRole("columnheader", { name: "Løn" })).toHaveCount(0);
     await other.close();
+  });
+
+  for (const [name, prefs, hidden] of [
+    ["en skjult kolonne", { [PREF_KEY]: "salary" }, ["Løn"]],
+    ["en ændret rækkefølge", { [ORDER_KEY]: "price,seller,age" }, []],
+    ["skjult Sælger", { [PREF_KEY]: "seller" }, ["Sælger"]],
+  ] as const) {
+    test(`et valg gemt før ændringen viser de samme kolonner: ${name}`, async ({ page }) => {
+      const { prefCalls } = await setup(page, { flagOn: true, storedPrefs: prefs });
+      await openMarket(page, 1440, 900);
+      for (const column of ["Sælger", "Til salg", "Løn", "Alder"]) {
+        await expect(page.locator("table[data-sortable] thead th").filter({ hasText: column })).toHaveCount((hidden as readonly string[]).includes(column) ? 0 : 1);
+      }
+      await expect(page.locator('th[data-col-key="bestRole"]')).toHaveCount(0);
+      // Til salg kan ses, så linjen om sorteringen er der ikke.
+      await expect(page.getByTestId("market-hidden-sort")).toHaveCount(0);
+      expect(prefCalls.filter((c) => c.method === "PUT")).toEqual([]);
+    });
+  }
+
+  test("linjen om sortering står kun, når kolonnen er skjult; sælgerens side og datoen står i arket", async ({ page }) => {
+    await setup(page, { flagOn: true });
+    await openMarket(page, 1440, 900);
+    const line = page.getByTestId("market-hidden-sort");
+    await expect(line).toHaveText("Sorteret: Til salg, nyeste først");
+    await expect(line).toBeInViewport({ ratio: 1 });
+    await checkDesktopFit(page);
+    // En smallere skærm får ikke en linje mere i titellinjen; teksten står i tællelinjen.
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await expect(page.locator("[data-market-count]").getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
+    await expect(line).toHaveCount(1);
+    expect((await page.getByTestId("table-title-bar").boundingBox())!.height).toBeLessThan(50);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByTestId("table-columns-open").click();
+    await page.getByTestId("columns-hidden").locator('[data-panel-key="listed"] [data-act="show"]').click();
+    await expect(page.locator('th[data-col-key="listed"]')).toHaveCount(1);
+    await expect(line).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    const newest = page.getByTestId("market-sort-newest");
+    await expect(newest).toHaveCount(0);
+    await page.locator('th[data-col-key="price"] button').click();
+    await expect(line).toHaveCount(0);
+    // Kan man se Til salg, sorterer man på overskriften; ellers fører knappen tilbage til de nyeste.
+    await expect(newest).toHaveCount(0);
+    await page.getByTestId("table-columns-open").click();
+    await page.locator('[data-panel-key="listed"] [data-act="hide"]').click();
+    await page.keyboard.press("Escape");
+    await newest.click();
+    await expect(line).toHaveText("Sorteret: Til salg, nyeste først");
+    await expect(newest).toHaveCount(0);
+    // Knappen er væk, men tastaturets plads er her stadig.
+    await expect(line).toBeFocused();
+
+    await page.locator("[data-testid^='market-action-']").first().click();
+    const sheet = page.getByTestId("market-listing-sheet");
+    await expect(sheet.locator('a[href^="/teams/"]')).toHaveText(/\S/);
+    await expect(sheet).toContainText("Til salg");
+  });
+
+  test("linjen om sortering giver aldrig titellinjen en linje mere, heller ikke på spansk og fransk", async ({ page }) => {
+    await setup(page, { flagOn: true });
+    await openMarket(page, 1440, 900);
+    const height = async () => (await page.getByTestId("table-title-bar").boundingBox())!.height;
+    for (const lang of ["da", "en", "es", "fr", "nl"]) {
+      await page.evaluate((next) => (window as unknown as { __i18n: { changeLanguage: (l: string) => Promise<unknown> } }).__i18n.changeLanguage(next), lang);
+      for (const width of [1400, 1440, 1600]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect.poll(height, { message: `${lang} ${width}` }).toBeLessThan(50);
+        await expect(page.getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
+      }
+    }
+    // Er et land valgt, kan ordet være langt: så er titellinjen som uden teksten, og teksten står i tællelinjen.
+    const country = page.getByTestId("table-title-bar").getByRole("combobox").first();
+    await expect(country).toHaveValue("Alle landen");
+    await country.click();
+    await page.getByRole("option").nth(1).click();
+    await expect(country).not.toHaveValue("Alle landen");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    for (const width of [1400, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(height, { message: `land valgt ${width}` }).toBeLessThan(50);
+      await expect(page.locator("[data-market-count]").getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
+    }
+    await country.click();
+    await page.getByRole("option").first().click();
+    await expect(country).toHaveValue("Alle landen");
+    // Den længste udgave: sorteret efter en skjult kolonne med langt navn, og knappen tilbage til de nyeste.
+    await page.locator('th[data-col-key="bestRole"] button').click();
+    await page.getByTestId("table-columns-open").click();
+    await page.locator('[data-panel-key="bestRole"] [data-act="hide"]').click();
+    await page.keyboard.press("Escape");
+    for (const width of [1400, 1500, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(height, { message: `skjult rolle ${width}` }).toBeLessThan(50);
+      await expect(page.getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("market-sort-newest")).toBeInViewport({ ratio: 1 });
+    }
   });
 
   test("kontakten tændt: sortering og rækkehandling virker som før", async ({ page }) => {

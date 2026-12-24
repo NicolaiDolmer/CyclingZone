@@ -291,7 +291,11 @@
   "marketSort": {
     "label": "Trier par",
     "ascAria": "Tri croissant",
-    "descAria": "Tri décroissant"
+    "descAria": "Tri décroissant",
+    "newest": "Plus récents d'abord",
+    "hiddenNewest": "Tri : {column}, plus récents d'abord",
+    "hiddenOldest": "Tri : {column}, plus anciens d'abord",
+    "hidden": "Tri : {column}"
   },
   "marketRow": {
     "nation": "Nation",
@@ -317,6 +321,7 @@
     "moreAria": "Plus pour {riderName}",
     "openProfile": "Ouvrir le profil",
     "sheetMeta": "{seller} · {age} ans",
+    "sheetAge": "{age} ans",
     "offerLabel": "Ton offre (CZ$)"
   },
   "bulkPrice": {
