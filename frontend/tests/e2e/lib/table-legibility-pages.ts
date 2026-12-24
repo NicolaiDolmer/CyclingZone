@@ -100,6 +100,10 @@ export interface TablePage {
   nowCalled?: Record<string, string[]>;
 }
 
+// Ejeren 24/12: Sælger og Til salg er skjult fra start, og Bedste rolle nu er kommet til.
+// Begge kan slås til i Kolonner og står i arket (prøvet i 9329-transfers-table.spec.ts).
+const HIDDEN_ON_MARKET = { sælger: [], "til salg": [] };
+
 export const TABLES = {
   Rytterdatabasen: { flag: "rider_database", url: "/riders", nowCalled: { "#2": ["ønskeliste"] } },
   Auktioner: { flag: "auctions", url: "/auctions?tab=all", mock: auctions, nowCalled: { "højeste bud tid tilbage byd": ["højeste bud", "tid tilbage", "byd"] } },
@@ -109,9 +113,9 @@ export const TABLES = {
   Rytterranglisten: { flag: "rider_rankings", url: "/standings?tab=riders", mock: riderRankings },
   Stilling: { flag: "standings", url: "/standings", standings: true },
   Holdprofil: { flag: "team_profile", url: `/teams/${RIVAL_TEAM.id}`, mock: teamProfile },
-  Transfers: { flag: "transfers", url: "/transfers", mock: transfers(null) },
+  Transfers: { flag: "transfers", url: "/transfers", mock: transfers(null), nowCalled: HIDDEN_ON_MARKET },
   "Mit Hold": { flag: "team", url: "/team", open: async (page, on) => { await openSquad(page, { tableSwitch: on }); await tableReady(page, on); } },
-  "Transfers med auto-pris": { flag: "transfers", url: "/transfers", flags: { auto_accept_enabled: true }, mock: transfers(1_750_000) },
+  "Transfers med auto-pris": { flag: "transfers", url: "/transfers", flags: { auto_accept_enabled: true }, mock: transfers(1_750_000), nowCalled: HIDDEN_ON_MARKET },
 } as const satisfies Record<string, TablePage>;
 
 /** Åbner en af tabellerne på dansk med den nye tabel tændt eller slukket. Små labels er tændt som i drift. */
