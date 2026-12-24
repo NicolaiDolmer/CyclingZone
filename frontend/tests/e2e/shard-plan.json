@@ -49,7 +49,9 @@
     "(10 min 4 s) faeldede #9739. desktop-chromium maalte 23 min 59 s, eet sekund",
     "fra at kraeve 5 laner; loeftet til 5. mobile-chromium 20 min 57 s; til 4.",
     "24/12: en enkelt lane (10 min 45 s) faeldede #9784 uden en fejlet test.",
-    "desktop-chromium og mobile-webkit loeftet til 6 som anbefalet."
+    "desktop-chromium og mobile-webkit loeftet til 6 som anbefalet. Proeverne deles i",
+    "alfabetisk orden, saa 6 laner samlede ALLE 9329-tabelproever i lane 3;",
+    "table-legibility.spec.ts (7-9 min i alt) hedder derfor ikke laengere 9329-."
   ],
   "targetSecondsPerShard": 360,
   "ceilingSecondsPerShard": 600,
