@@ -60,15 +60,19 @@ export default function CookieBanner() {
   useEffect(() => {
     const bar = barRef.current;
     if (!visible || !bar || typeof ResizeObserver === "undefined") return undefined;
-    const root = document.documentElement;
-    const before = root.style.scrollPaddingBottom;
+    // Rulleluften holder feltet fri; luften i bunden giver plads at rulle på, også på en kort side.
+    const root = document.documentElement.style;
+    const body = document.body.style;
+    const before = [root.scrollPaddingBottom, body.paddingBottom];
     const observer = new ResizeObserver(() => {
-      root.style.scrollPaddingBottom = `${Math.ceil(window.innerHeight - bar.getBoundingClientRect().top)}px`;
+      const room = `${Math.ceil(window.innerHeight - bar.getBoundingClientRect().top)}px`;
+      root.scrollPaddingBottom = room;
+      body.paddingBottom = room;
     });
     observer.observe(bar);
     return () => {
       observer.disconnect();
-      root.style.scrollPaddingBottom = before;
+      [root.scrollPaddingBottom, body.paddingBottom] = before;
     };
   }, [visible]);
 
