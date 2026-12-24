@@ -106,6 +106,17 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `I10`-`I11` | Aldring slukket: planer findes alligevel; intet fald at sammenligne med |
 | `I12`-`I16` | Aldring tændt: ingen plan; fald nu plus plan er ikke faldet ved slukket; faldet for tidligt; plan for pensionerede eller computerhold; datoer uden for sæsonen |
 
+Optællingen efter skiftet (`countAfterSeasonSwitch.mjs`) køres i `G12` (`V12`, helt skifte) og `G11` (`V18`, stoppet midt i aldringen) med scriptets egne funktioner. Kopien fra før skiftet ligger uden navne i kørslens mappe og forsvinder med maskinen. I de to trin betyder numrene:
+
+| Nummer | Betydning |
+|---|---|
+| `R01`, `R02` | Pensionerede ryttere, hvis manager ikke fik besked; beskeder sendt to gange |
+| `R03`, `R05` | Ældede ryttere uden punkt på kurven; ryttere, der aldrig blev ældet |
+| `I10` | Ryttere fra computerhold, skiftet lukkede: optællingen er uenig med databasen ("ikke prøvet", hvis ingen hold blev lukket) |
+| `I11` | Optællingen svarede ikke 0, eller der var ingen at tælle før eller efter skiftet |
+
+`V18` kræver rettelsen i #9822. Uden den mangler en genoptaget aldring beskeder og punkter, og `R03`, `I11` og måske `R01` bliver røde.
+
 ### Auktioner (`G12`)
 
 De auktioner, der er åbne i produktionen på dagen, åbnes igen på kopien, og én af hver slags lægges til. `D01` tæller her kun udløbne kontrakter uden åben auktion, og `F01` kun auktioner med en pensioneret rytter. Når alle auktioner er afregnet, kontrolleres `D01`, `K06` og `K07` igen uden undtagelser. Aldringens `I12` og `I14`-`I16` kontrolleres også; `I13` kræver en kørsel med slukket aldring og hører til `G11`.

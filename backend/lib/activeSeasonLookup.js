@@ -24,7 +24,7 @@ import { captureException } from "./sentry.js";
  * @param {object} supabase
  * @param {{ select?: string, tag: string, captureExceptionFn?: (err: Error, ctx: object) => void }} opts
  *   `tag` identificerer call-site'et i Sentry-tags/fingerprint (fx "stage-scheduler").
- * @returns {Promise<object|null>} nyeste aktive sæson (efter `number`), eller null hvis ingen.
+ * @returns {Promise<Record<string, any>|null>} nyeste aktive sæson (efter `number`) med kolonnerne i `select`, eller null hvis ingen.
  */
 export async function loadSingleActiveSeason(supabase, { select = "id", tag, captureExceptionFn = captureException } = {}) {
   const { data: season, error } = await supabase
