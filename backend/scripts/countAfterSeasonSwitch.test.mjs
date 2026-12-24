@@ -51,14 +51,14 @@ test("kopien har rytter, hold, alder og pension, og den kan ikke tages, når ski
   const { copy, supabase } = await world(t);
   assert.deepEqual(copy.riders.map((r) => [r.teamId, r.age, r.retired, r.willAge]), [
     [HUMAN, 37, false, true], [HUMAN, 24, false, true], [AI, 37, false, true], [null, null, true, false], [HUMAN, 24, false, false]]);
-  await assert.rejects(takeCopy({ supabase, season: 7 }), /allerede begyndt/);
-  await assert.rejects(takeCopy({ supabase, season: 9 }), /ikke den aktive sæson/);
+  await assert.rejects(takeCopy({ supabase, season: 7, now: BEFORE }), /allerede begyndt/);
+  await assert.rejects(takeCopy({ supabase, season: 9, now: BEFORE }), /ikke den aktive sæson/);
 });
 
 test("kopien nægter også mellem skiftets start og den første ældede rytter", async (t) => {
   const { supabase } = await world(t, { begun: true });
-  await assert.rejects(takeCopy({ supabase, season: 7 }), /allerede begyndt/);
-  await assert.rejects(takeCopy({ supabase, season: 8 }), /ikke den aktive sæson/);
+  await assert.rejects(takeCopy({ supabase, season: 7, now: BEFORE }), /allerede begyndt/);
+  await assert.rejects(takeCopy({ supabase, season: 8, now: BEFORE }), /ikke den aktive sæson/);
 });
 
 test("et computerhold, skiftet lukker, er ikke en mangel, men en ægte mangel ved siden af bliver fundet", async (t) => {
