@@ -1,12 +1,17 @@
 -- #9684: the way back from database/2026-12-24-9684-stage-claim-lease.sql.
 --
 -- Run by hand only, and only if the column and the triggers themselves must go. The first step is
--- always the switch: set CZ_STAGE_CLAIM_9684 to "off" and wait until the new server version is up.
--- With the switch off the triggers let everything through, so there is no hurry with this file.
+-- always the switch: set CZ_STAGE_CLAIM_9684 to "off", and wait until the old server version has
+-- stopped, not only until the new one is up. With the switch off the triggers let everything
+-- through, so there is no hurry with this file. An old server that is still at work with the switch
+-- on would not notice that its lease is gone, and could write over the next attempt.
 --
--- It refuses while an attempt still has its own lease. Then the switch is on, or it was turned off
--- less than 15 minutes ago. Claims, results and every other row are untouched. The file can be run
--- again, and so can the migration afterwards. It lies outside auto-migrate (database/2026-*.sql).
+-- It refuses while a lease is less than 15 minutes old. A finished stage keeps its lease that long,
+-- so this can also happen when nothing is at work: wait, and run it again. Claims, results and every
+-- other row are untouched. The file can be run again.
+--
+-- It lies outside auto-migrate (database/2026-*.sql). To put the migration back, run it by hand:
+-- auto-migrate skips it, because its name is still in schema_migrations.
 BEGIN;
 SET LOCAL lock_timeout = '800ms';
 
@@ -41,7 +46,7 @@ BEGIN
       WHERE lease_id IS NOT NULL AND claimed_at > clock_timestamp() - interval ''15 minutes''' INTO live;
   END IF;
   IF live > 0 THEN
-    RAISE EXCEPTION '#9684: % stage(s) still have a lease. Turn CZ_STAGE_CLAIM_9684 off and wait 15 minutes', live;
+    RAISE EXCEPTION '#9684: % stage(s) have a lease less than 15 minutes old. Turn CZ_STAGE_CLAIM_9684 off, wait 15 minutes and run this again', live;
   END IF;
 
   FOREACH target IN ARRAY tables LOOP
