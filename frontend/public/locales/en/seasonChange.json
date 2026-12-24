@@ -13,7 +13,8 @@
     "wagesLoan": "You are about {amount} short for wages and will get an emergency loan",
     "wagesBids": "With your bids, you are about {amount} short for wages",
     "wagesBidsLoan": "With your bids, you are about {amount} short for wages and will get an emergency loan",
-    "errorTitle": "Couldn't load your team's numbers"
+    "errorTitle": "Couldn't load your team's numbers",
+    "partialTitle": "Could not load all your team's numbers"
   },
   "steps": {
     "title": "What happens",

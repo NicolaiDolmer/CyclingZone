@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 import {
-  installSeasonChange, PAGE_AUCTIONS_ON, PAGE_NO_CALENDAR, PAGE_NOTHING_TO_DO, PAGE_TODAY, PAGE_TRAIN_ONLY, PAGE_WITH_BIDS,
+  installSeasonChange, PAGE_AUCTIONS_ON, PAGE_NO_CALENDAR, PAGE_NO_TODO, PAGE_NOTHING_TO_DO, PAGE_PARTIAL, PAGE_TODAY, PAGE_TRAIN_ONLY, PAGE_WITH_BIDS,
 } from "./9785-season-change-data.ts";
 
 const BASE = process.argv[2] || "http://127.0.0.1:5944";
@@ -30,7 +30,8 @@ const SCENES: Record<string, Scene> = {
   "side-i-gang": { path: PAGE, wait: steps, options: { answer: { ...PAGE_NOTHING_TO_DO, started: true }, now: new Date("2026-12-26T16:05:00Z") }, full: true, themes: ["light"] },
   "side-tom": { path: PAGE, wait: "main h1", options: { answer: null }, themes: ["light"] },
   "side-fejl": { path: PAGE, wait: '[role="alert"]', options: { answer: 500 }, themes: ["light"] },
-  "side-holdets-tal-fejler": { path: PAGE, wait: steps, options: { answer: { ...PAGE_TODAY, todo: null } }, full: true, themes: ["light"] },
+  "side-holdets-tal-fejler": { path: PAGE, wait: steps, options: { answer: PAGE_NO_TODO }, full: true, themes: ["light"] },
+  "side-uden-loen": { path: PAGE, wait: steps, options: { answer: PAGE_PARTIAL }, full: true, themes: ["light"] },
   "side-en": { path: PAGE, wait: steps, options: { answer: PAGE_TODAY }, lang: "en", full: true, themes: ["light"] },
   "side-fr": { path: PAGE, wait: steps, options: { answer: PAGE_TODAY }, lang: "fr", full: true, themes: ["light"] },
   "side-es": { path: PAGE, wait: steps, options: { answer: PAGE_TODAY }, lang: "es", full: true, themes: ["light"] },

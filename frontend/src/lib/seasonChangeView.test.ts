@@ -18,7 +18,7 @@ const NOTHING: SeasonChangeTimeline = {
   first_race_at: null, first_junior_race_at: null,
 };
 const page = (timeline: Partial<SeasonChangeTimeline> = {}, base = FULL): SeasonChangePage => ({
-  started: false, changeAt: CHANGE, fromSeason: 6, toSeason: 7, todo: [], timeline: { ...base, ...timeline },
+  started: false, changeAt: CHANGE, fromSeason: 6, toSeason: 7, todo: [], todoComplete: true, timeline: { ...base, ...timeline },
 });
 const at = (iso: string) => Date.parse(iso);
 

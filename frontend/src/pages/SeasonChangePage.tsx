@@ -23,7 +23,7 @@ function TodoSection({ change, nowMs, retry }: { change: SeasonChange; nowMs: nu
   return (
     <Section data-testid="season-change-todo">
       <SectionHeader title={t(title.key, title.params ?? {})} />
-      {change.todo === null ? <ErrorState title={t("todo.errorTitle")} description={t("error.description")} action={retry} /> : (
+      {change.todo !== null && (
         <ul role="list" className="-my-[13px] divide-y divide-cz-border">
           {todoRows(change.todo).map((row) => (
             <li key={row.id}>
@@ -39,6 +39,11 @@ function TodoSection({ change, nowMs, retry }: { change: SeasonChange; nowMs: nu
             </li>
           ))}
         </ul>
+      )}
+      {!change.todoComplete && (
+        <div className={change.todo === null ? "" : "mt-6"}>
+          <ErrorState title={t(change.todo === null ? "todo.errorTitle" : "todo.partialTitle")} description={t("error.description")} action={retry} />
+        </div>
       )}
     </Section>
   );
@@ -80,12 +85,8 @@ export default function SeasonChangePage() {
 
   let body: ReactNode;
   if (loading) {
-    body = (
-      <Section>
-        <SectionHeader title={t("steps.title")} />
-        <SkeletonLines lines={8} />
-      </Section>
-    );
+    // Uden overskrift: fristerne kommer øverst, og så ville den rykke ned.
+    body = <Section><SkeletonLines lines={8} /></Section>;
   } else if (failed) {
     body = <ErrorState title={t("error.title")} description={t("error.description")} action={retry} />;
   } else if (!change) {

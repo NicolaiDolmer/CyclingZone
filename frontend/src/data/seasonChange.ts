@@ -33,6 +33,8 @@ export interface SeasonChangeTimeline {
 export interface SeasonChangePage extends SeasonChangeStatus {
   /** null = holdets tal kunne ikke hentes; [] = der er intet at nå. */
   todo: SeasonChangeTodo[] | null;
+  /** false = noget af holdets tal kunne ikke hentes, og listen kan mangle en linje. */
+  todoComplete: boolean;
   timeline: SeasonChangeTimeline;
 }
 
@@ -114,6 +116,7 @@ export function parseSeasonChangePage(value: unknown): SeasonChangePage | null {
   return {
     ...status,
     todo: source.todo === null ? null : rows(source.todo).map(parseTodo).filter((item) => item !== null),
+    todoComplete: flag(source, "todo_complete"),
     timeline: parseTimeline(record(source.timeline)),
   };
 }

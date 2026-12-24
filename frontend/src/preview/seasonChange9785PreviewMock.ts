@@ -32,6 +32,7 @@ export function seasonChangeSample(now: Date) {
       { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
       { key: "wages", missing: 291_000, emergency_loan: true, with_bids: false },
     ] as Record<string, unknown>[] | null,
+    todo_complete: true,
     timeline: {
       train_now: true, divisions: true, form_target: 50, fatigue_reset: true, injuries_cleared: true, wages_paid: true,
       auctions_continue: false, midnight_training: true, race_free_day: after(1, "") as string | null, youth_groups_ready: true,

@@ -1,14 +1,16 @@
 // #9785 · Siden "Sæsonskiftet" og linjen til den bag kontakten season_change_page_9785.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 import {
-  installSeasonChange, PAGE_AUCTIONS_ON, PAGE_NO_CALENDAR, PAGE_NOTHING_TO_DO, PAGE_TODAY, PAGE_TRAIN_ONLY,
+  installSeasonChange, PAGE_AUCTIONS_ON, PAGE_NO_CALENDAR, PAGE_NO_TODO, PAGE_NOTHING_TO_DO, PAGE_PARTIAL, PAGE_TODAY, PAGE_TRAIN_ONLY,
 } from "./9785-season-change-data.ts";
 
+const SEASON_CHANGE_HINT_KEY = "cz_season_change_9785"; // src/lib/seasonChangeHint.ts
 const PATH = "/planning/season-change";
 const line = (page: Page) => page.getByTestId("season-change-line");
 const todo = (page: Page) => page.getByTestId("season-change-todo");
+const race = (page: Page) => page.locator("main").getByText("Grand Prix de Namur").first();
 const steps = (page: Page) => page.getByTestId("season-change-steps");
 
 async function open(page: Page, path: string, options: Parameters<typeof installSeasonChange>[1] = {}) {
@@ -19,6 +21,16 @@ async function open(page: Page, path: string, options: Parameters<typeof install
   if (path !== "/dashboard") await page.goto(path);
   return mock;
 }
+
+/** Holder svaret tilbage, til den returnerede funktion kaldes. */
+async function hold(page: Page, url: RegExp): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(url, async (route) => { await held; await route.fallback(); });
+  return release;
+}
+const STATUS_URL = /\/api\/season-change\/status$/;
+const topOf = async (target: Locator) => (await target.boundingBox())!.y;
 
 test("linjen på forsiden fører til siden, som har holdets frister øverst og rækkefølgen under", async ({ page }) => {
   await open(page, "/dashboard");
@@ -71,6 +83,64 @@ test("er den nye planlægningsside standard, står linjen over kalenderen dér o
   await expect(line(page)).toHaveCount(0);
 });
 
+test("kalenderen kommer frem sammen med linjen og rykker derfor ikke", async ({ page }) => {
+  await installNetworkMocks(page);
+  await installSeasonChange(page);
+  await stabilizePage(page);
+  await login(page);
+  await page.evaluate((key) => localStorage.removeItem(key), SEASON_CHANGE_HINT_KEY); // en enhed, der aldrig har set linjen
+  const release = await hold(page, STATUS_URL);
+  const asked = page.waitForRequest(STATUS_URL);
+  await page.goto("/planning?tab=calendar");
+  await asked;
+  await expect(race(page)).toHaveCount(0);
+  release();
+  await expect(line(page)).toBeVisible();
+  await expect(race(page)).toBeVisible();
+});
+
+test("kommer svaret for sent, vises kalenderen uden linjen og rykker ikke bagefter", async ({ page }) => {
+  await installNetworkMocks(page);
+  await installSeasonChange(page);
+  await stabilizePage(page);
+  await login(page);
+  await page.evaluate((key) => localStorage.removeItem(key), SEASON_CHANGE_HINT_KEY);
+  const release = await hold(page, STATUS_URL);
+  await page.goto("/planning?tab=calendar");
+  await expect(race(page)).toBeVisible();
+  const before = await topOf(race(page)), answered = page.waitForResponse(STATUS_URL);
+  release();
+  await answered;
+  await page.waitForTimeout(300); // tid til en linje, der ikke må komme
+  await expect(line(page)).toHaveCount(0);
+  expect(await topOf(race(page))).toBe(before);
+});
+
+for (const [where, path, target] of [
+  ["forsiden", "/dashboard", (page: Page) => page.locator("[data-dashboard-card-root]").first()],
+  ["kalenderen", "/planning?tab=calendar", (page: Page) => race(page)],
+] as const) {
+  test(`har enheden set linjen før, holdes pladsen på ${where}, mens svaret hentes`, async ({ page }) => {
+    await open(page, path);
+    await expect(line(page)).toBeVisible();
+    const release = await hold(page, STATUS_URL);
+    await page.reload();
+    await expect(target(page)).toBeVisible();
+    await expect(line(page)).toHaveCount(0);
+    const before = await topOf(target(page));
+    release();
+    await expect(line(page)).toBeVisible();
+    expect(await topOf(target(page))).toBe(before);
+  });
+}
+
+test("kan kun lønnen ikke hentes, står resten der, og siden siger, at noget mangler", async ({ page }) => {
+  await open(page, PATH, { answer: PAGE_PARTIAL });
+  await expect(todo(page).getByRole("link")).toHaveCount(2);
+  await expect(todo(page).getByRole("alert")).toContainText("Kunne ikke hente alle dit holds tal");
+  await expect(todo(page).getByRole("button", { name: "Prøv igen" })).toBeVisible();
+});
+
 test("har holdet styr på det hele, vises kun rækkefølgen", async ({ page }) => {
   await open(page, PATH, { answer: PAGE_NOTHING_TO_DO });
   await expect(steps(page)).toBeVisible();
@@ -109,13 +179,11 @@ test("fejler opslaget, er forsiden uden linje, og siden kan prøves igen", async
 });
 
 test("kan holdets tal ikke hentes, siger siden det og viser stadig rækkefølgen", async ({ page }) => {
-  const { answerWith } = await open(page, PATH, { answer: { ...PAGE_TODAY, todo: null } });
+  const { answerWith } = await open(page, PATH, { answer: PAGE_NO_TODO });
   await expect(todo(page)).toContainText("Kunne ikke hente dit holds tal");
   await expect(steps(page).locator("ol > li")).toHaveCount(7);
   // Et nyt forsøg skal kunne ses, også når det fejler igen.
-  let release = () => {};
-  const held = new Promise<void>((done) => { release = done; });
-  await page.route(/\/api\/season-change$/, async (route) => { await held; await route.fallback(); });
+  const release = await hold(page, /\/api\/season-change$/);
   const retry = todo(page).getByRole("button", { name: "Prøv igen" });
   await retry.click();
   await expect(retry).toHaveAttribute("aria-busy", "true");

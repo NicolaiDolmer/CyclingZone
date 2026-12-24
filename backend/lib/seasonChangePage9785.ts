@@ -3,6 +3,7 @@
 // hvert tidspunkt fra kalenderen. Mangler noget, udelades det; der gættes aldrig en dato til en spiller.
 // Svaret er nøgler, tal og tidspunkter. Teksterne bor i frontend (seasonChange.json).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
 import { isHumanTeam } from "./humanTeamFilter.js";
@@ -10,16 +11,19 @@ import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { loadLockedSalesForTeam } from "./saleEscrowView6181.js";
 import { leadingBids, seasonChangeMoney } from "./seasonChangeMoney8875.ts";
 import { readPlannedCutoverAt } from "./seasonCutoverStart9435.js";
-import { isSeasonEndDivisionMovementSkipped } from "./seasonEndMovementFlag.js";
-import { isSeasonFatigueResetEnabled } from "./seasonFatigueReset.js";
+import { SEASON_END_SKIP_MOVEMENT_FLAG_KEY } from "./seasonEndMovementFlag.js";
+import { SEASON_FATIGUE_RESET_FLAG_KEY } from "./seasonFatigueReset.js";
 import { readSeasonFormResetConfig } from "./seasonFormReset.js";
 import { readSeasonInjuryResetConfig } from "./seasonInjuryReset.js";
 import { leavesBeforeWages } from "./seasonStartCash.ts";
-import { buildSeasonSwitchSettlement, loadSeasonSwitchState, type SeasonSwitchState } from "./seasonSwitchState.ts";
+import {
+  buildSeasonSwitchSettlement, loadForecastRetiringRiderIds, loadSeasonSwitchState, type SeasonSwitchState,
+} from "./seasonSwitchState.ts";
 import {
   fetchTransitionPhaseAnchors, resolveActiveSeasonTransitionBoundary, SEASON_TRANSITION_EARLY_RUN_TOLERANCE_MS,
 } from "./seasonTransitionBoundary.js";
 import { copenhagenDaysUntil } from "./seasonTransitionReminder7250.js";
+import { loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
 import { isMidnightSettledDate, readTrainingMidnightFrom } from "./trainingMidnight.js";
 import { TRAIN_NOW_FLAG_KEY } from "./trainNow.js";
 import { isDailyWageMode, readWageDeductionMode } from "./wageDeductionConfig.js";
@@ -62,10 +66,13 @@ export type SeasonChangeStatus =
   | { visible: false }
   | { visible: true; started: boolean; change_at: string; from_season: number; to_season: number };
 
-/** `todo` er null, når holdets tal ikke kunne hentes. En tom liste betyder, at holdet har styr på det hele. */
+/**
+ * `todo` er null, når holdets tal ikke kunne hentes. En tom liste betyder, at holdet har styr på det hele.
+ * Kunne kun noget hentes, står det i listen, og `todo_complete` er false.
+ */
 export type SeasonChangePage =
   | { visible: false }
-  | (Extract<SeasonChangeStatus, { visible: true }> & { todo: SeasonChangeTodo[] | null; timeline: SeasonChangeTimeline });
+  | (Extract<SeasonChangeStatus, { visible: true }> & { todo: SeasonChangeTodo[] | null; todo_complete: boolean; timeline: SeasonChangeTimeline });
 
 type Instant = Date | string | null;
 
@@ -93,9 +100,12 @@ export function seasonsAround(seasons: SeasonRow[], plannedAt: Date): { from: nu
 }
 
 /** Kontrakter, spilleren selv kan forlænge: ikke den, der stopper, er solgt eller allerede venter på at forlade holdet. */
-export function contractsEnding({ currentSeasonNumber, riders, retiringRiderIds, waitingReleaseRiderIds }:
-  Pick<SeasonSwitchState, "currentSeasonNumber" | "riders" | "retiringRiderIds" | "waitingReleaseRiderIds">): number {
-  if (currentSeasonNumber === null) throw new Error("#9785: den aktive sæson kendes ikke");
+export function contractsEnding({ currentSeasonNumber, riders, retiringRiderIds, waitingReleaseRiderIds }: {
+  currentSeasonNumber: number;
+  riders: Pick<RiderRow, "id" | "contract_end_season" | "pending_team_id">[];
+  retiringRiderIds: ReadonlySet<unknown>;
+  waitingReleaseRiderIds: ReadonlySet<unknown>;
+}): number {
   return riders.filter((rider) => leavesBeforeWages(rider, currentSeasonNumber)
     && !retiringRiderIds.has(rider.id) && !waitingReleaseRiderIds.has(rider.id)).length;
 }
@@ -193,15 +203,16 @@ async function firstStageAt(supabase: SupabaseClient, seasonId: string | null, s
 }
 
 async function loadTimeline(supabase: SupabaseClient, { plannedAt, to, toId }: Change, isBetaTester: boolean): Promise<SeasonChangeTimeline> {
+  // strict: en læsefejl må ikke blive til "slukket", for så ville siden love noget andet end det, skiftet gør.
+  const isOn = (key: string) => readFlagStage(supabase, key, { strict: true }).then((stage) => evaluateFlagStage(stage));
   const [trainNow, movementSkipped, form, fatigueReset, injury, wageMode, auctionsContinue, midnightFrom, senior, u23, junior] = await Promise.all([
     readFlagStage(supabase, TRAIN_NOW_FLAG_KEY).then((stage) => evaluateFlagStage(stage, { isBetaTester })),
-    isSeasonEndDivisionMovementSkipped(supabase),
+    isOn(SEASON_END_SKIP_MOVEMENT_FLAG_KEY),
     readSeasonFormResetConfig(supabase, { strict: true }),
-    isSeasonFatigueResetEnabled(supabase),
+    isOn(SEASON_FATIGUE_RESET_FLAG_KEY),
     readSeasonInjuryResetConfig(supabase, { strict: true }),
     readWageDeductionMode(supabase),
-    // strict: en læsefejl må ikke blive til "slukket", for så ville siden love de gamle regler.
-    readFlagStage(supabase, AUCTIONS_CROSS_SEASON_FLAG, { strict: true }).then((stage) => evaluateFlagStage(stage)),
+    isOn(AUCTIONS_CROSS_SEASON_FLAG),
     readTrainingMidnightFrom(supabase),
     ...["senior", "u23", "junior"].map((squad) => firstStageAt(supabase, toId, squad, plannedAt)),
   ]);
@@ -257,23 +268,40 @@ type Deps = {
   settle?: typeof buildSeasonSwitchSettlement;
 };
 
-async function loadTodo({ supabase, teamId, from, to, now, loadSwitchState = loadSeasonSwitchState, settle = buildSeasonSwitchSettlement }: Deps & {
-  supabase: SupabaseClient; teamId: string; from: number; to: number; now: Date;
-}): Promise<SeasonChangeTodo[]> {
-  const [state, youth, lockedSales, bids] = await Promise.all([
-    loadSwitchState({ supabase, teamId }), loadTeamYouthState(supabase, { teamId, from, to, now }), loadLockedSalesForTeam(supabase, teamId, { now }),
-    leadingBids(supabase, teamId),
+type Todo = Pick<Extract<SeasonChangePage, { visible: true }>, "todo" | "todo_complete">;
+const NOTHING_TO_DO: Todo = { todo: [], todo_complete: true };
+
+/** Holdets linjer. Lønnen bygger på hele økonomien og hentes for sig, så en fejl dér ikke skjuler kontrakter og ungdom. */
+async function loadTodo({ supabase, teamId, from, to, now, reportError, loadSwitchState = loadSeasonSwitchState, settle = buildSeasonSwitchSettlement }: Deps & {
+  supabase: SupabaseClient; teamId: string; from: number; to: number; now: Date; reportError: (error: unknown) => void;
+}): Promise<Todo> {
+  const squads = Promise.all([
+    loadTeamYouthState(supabase, { teamId, from, to, now }), loadRiderIdsWaitingForRelease(supabase) as Promise<Set<string>>,
+    loadForecastRetiringRiderIds({ supabase, teamId, currentSeasonNumber: from }),
+    loadSingleActiveSeason(supabase, { select: "id, number", tag: "season-change-page" }),
   ]);
-  if (!state || state.currentSeasonNumber !== from) throw new Error(`#9785: holdets sæson er ikke ${from}`);
-  if (!isHumanTeam(youth.teams[0])) return []; // et frosset hold og en testkonto har ikke noget at nå
-  const contracts = contractsEnding(state);
-  const bought = youth.riders.filter((r) => r.pending_team_id === teamId);
-  const wages = wageLine(settle(afterDeliveries(state, bought, lockedSales.total, bids)), bids);
-  return [
+  const economy = Promise.all([loadSwitchState({ supabase, teamId }), loadLockedSalesForTeam(supabase, teamId, { now }), leadingBids(supabase, teamId)]);
+  economy.catch(() => {}); // afventes nedenfor; her kun, så en fejl i trupperne ikke efterlader den ubehandlet
+  const [youth, leaving, retiring, active] = await squads;
+  if (active?.number !== from) throw new Error(`#9785: den aktive sæson er ikke ${from}`);
+  if (!isHumanTeam(youth.teams[0])) return NOTHING_TO_DO; // et frosset hold og en testkonto har ikke noget at nå
+  const own = youth.riders.filter((r) => r.team_id === teamId);
+  const contracts = contractsEnding({ currentSeasonNumber: from, riders: own, retiringRiderIds: retiring, waitingReleaseRiderIds: leaving });
+  const rows: SeasonChangeTodo[] = [
     ...(contracts > 0 ? [{ key: "contracts" as const, count: contracts }] : []),
-    ...youthTodo({ ...youth, leavingIds: state.waitingReleaseRiderIds as Set<string> }, teamId),
-    ...(wages ? [wages] : []),
+    ...youthTodo({ ...youth, leavingIds: leaving }, teamId),
   ];
+  try {
+    const [state, lockedSales, bids] = await economy;
+    if (state?.currentSeasonNumber !== from) throw new Error(`#9785: holdets sæson er ikke ${from}`);
+    const bought = youth.riders.filter((r) => r.pending_team_id === teamId);
+    const wages = wageLine(settle(afterDeliveries(state, bought, lockedSales.total, bids)), bids);
+    return { todo: wages ? [...rows, wages] : rows, todo_complete: true };
+  } catch (error) {
+    // best-effort: fejlen meldes, og siden siger selv, at lønnen mangler. En tom liste ville sige "styr på det hele".
+    reportError(error);
+    return { todo: rows.length > 0 ? rows : null, todo_complete: false };
+  }
 }
 
 /** Hele siden. Fejler holdets egne tal, vises rækkefølgen stadig, og `todo` er null. */
@@ -282,13 +310,13 @@ export async function loadSeasonChangePage({ supabase, teamId, isBetaTester, now
 }): Promise<SeasonChangePage> {
   const change = await readChange(supabase, now);
   if (!change) return { visible: false };
-  const [timeline, todo] = await Promise.all([
+  const [timeline, team] = await Promise.all([
     loadTimeline(supabase, change, isBetaTester),
-    change.started || !teamId ? [] : loadTodo({ supabase, teamId, from: change.from, to: change.to, now, ...deps }).catch((error: unknown) => {
+    change.started || !teamId ? NOTHING_TO_DO : loadTodo({ supabase, teamId, from: change.from, to: change.to, now, reportError, ...deps }).catch((error: unknown): Todo => {
       // best-effort: fejlen meldes, og siden siger selv, at holdets linjer mangler.
       reportError(error);
-      return null;
+      return { todo: null, todo_complete: false };
     }),
   ]);
-  return { ...statusOf(change), todo, timeline };
+  return { ...statusOf(change), ...team, timeline };
 }

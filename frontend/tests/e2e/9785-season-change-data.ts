@@ -17,6 +17,10 @@ export const PAGE_WITH_BIDS: SeasonChangeSample = {
   ...PAGE_TODAY,
   todo: PAGE_TODAY.todo!.map((item) => (item.key === "wages" ? { ...item, with_bids: true } : item)),
 };
+/** Lønnen kunne ikke regnes, men resten er der. */
+export const PAGE_PARTIAL: SeasonChangeSample = { ...PAGE_TODAY, todo: PAGE_TODAY.todo!.filter((item) => item.key !== "wages"), todo_complete: false };
+/** Holdets tal kunne slet ikke hentes. */
+export const PAGE_NO_TODO: SeasonChangeSample = { ...PAGE_TODAY, todo: null, todo_complete: false };
 export const PAGE_NOTHING_TO_DO: SeasonChangeSample = { ...PAGE_TODAY, todo: [] };
 export const PAGE_TRAIN_ONLY: SeasonChangeSample = {
   ...PAGE_TODAY,

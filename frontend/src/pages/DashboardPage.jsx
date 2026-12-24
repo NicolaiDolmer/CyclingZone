@@ -788,7 +788,7 @@ export default function DashboardPage() {
       {balanceLine}
       {/* #9785 (ejer 23/12): én linje til siden "Sæsonskiftet", kun til skiftet er færdigt. En frist er en tekstlinje
           ved sidehovedet, ikke et modul (docs/DASHBOARD_RULES.md §2). Fejler opslaget, er linjen der ikke. */}
-      <SeasonChangeLine status={seasonChange.status} nowMs={nowMs} className="mb-4 max-md:-mt-5 md:-mt-2" />
+      <SeasonChangeLine status={seasonChange.status} expected={seasonChange.expected} nowMs={nowMs} className="mb-4 max-md:-mt-5 md:-mt-2" />
 
       {/* #4943 (ejer-bestilling 8/9): flyttet til TOPPEN af dashboardet, som
           første element under sidehovedet — over squad-/kontrakt-advarslerne.

@@ -13,7 +13,8 @@
     "wagesLoan": "Du mangler cirka {amount} til løn og får et nødlån",
     "wagesBids": "Med dine bud mangler du cirka {amount} til løn",
     "wagesBidsLoan": "Med dine bud mangler du cirka {amount} til løn og får et nødlån",
-    "errorTitle": "Kunne ikke hente dit holds tal"
+    "errorTitle": "Kunne ikke hente dit holds tal",
+    "partialTitle": "Kunne ikke hente alle dit holds tal"
   },
   "steps": {
     "title": "Sådan foregår det",

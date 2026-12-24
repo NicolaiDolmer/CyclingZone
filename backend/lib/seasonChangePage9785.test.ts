@@ -206,7 +206,7 @@ function world(over: Record<string, unknown[]> = {}) {
       { key: "season_fatigue_reset_enabled", value: "on" }, { key: "wage_deduction_mode", value: "season_upfront" },
       { key: "training_midnight_from", value: "2026-12-23" }, { key: "training_train_now", value: "on" },
     ],
-    seasons: [{ id: "s6", number: 6, start_date: "2026-11-30" }, { id: "s7", number: 7, start_date: "2026-12-27" }],
+    seasons: [{ id: "s6", number: 6, start_date: "2026-11-30", status: "active" }, { id: "s7", number: 7, start_date: "2026-12-27", status: "upcoming" }],
     admin_log: [],
     race_stage_schedule: [
       stage("senior", "2026-12-26T14:00:00Z", "s6"), stage("senior", "2026-12-26T15:00:00Z"),
@@ -214,7 +214,7 @@ function world(over: Record<string, unknown[]> = {}) {
       stage("u23", "2026-12-28T14:10:00Z"), stage("junior", "2026-12-28T14:20:00Z"),
     ],
     teams: [{ id: "t", is_ai: false, is_bank: false, is_frozen: false, is_test_account: false, parked_at: null, retired_at: null, pending_removal_at: null, junior_league_division_id: 1, u23_league_division_id: null }],
-    riders: juniors(3),
+    riders: [...juniors(3), ...["a", "b"].map((id) => youthRider(id, { squad: "senior", birthdate: "1998-05-05", contract_end_season: 6 }))],
     league_divisions: [{ id: 1, squad: "junior", pool_index: 0, retired_at: null }],
     team_youth_race_opt_outs: [],
     auctions: [],
@@ -241,6 +241,7 @@ test("siden samler holdets linjer og rækkefølgen i ét svar", async () => {
     { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
     { key: "wages", missing: 300, emergency_loan: true, with_bids: false },
   ]);
+  assert.equal(page.todo_complete, true);
   assert.equal(page.timeline.first_race_at, "2026-12-28T10:00:00Z", "den nye sæsons første løb efter skiftet");
   assert.equal(page.timeline.first_junior_race_at, "2026-12-28T14:20:00Z", "juniorernes eget løb og ikke seniorernes");
   assert.equal(page.timeline.auctions_continue, false, "uden kontakten gælder de gamle regler");
@@ -263,18 +264,20 @@ test("kontakterne læses, som skiftet læser dem", async () => {
   assert.equal((await timeline(beta())).train_now, false, "uden knappen Træn nu er der ingen linje om den");
 });
 
-test("kan auktionernes kontakt ikke læses, fejler siden i stedet for at gætte på de gamle regler", async () => {
+test("kan en kontakt, der ændrer rækkefølgen, ikke læses, fejler siden i stedet for at gætte", async () => {
   type Query = { eq: (column: string, value: unknown) => unknown };
   const db = createFakeSupabase(world()) as unknown as { from: (table: string) => { select: (columns: string) => Query } };
   const failing = { maybeSingle: async () => ({ data: null, error: { message: "nede" } }) };
-  const from = (table: string) => ({
-    select: (columns: string) => {
-      const query = db.from(table).select(columns), eq = query.eq.bind(query);
-      query.eq = (column, value) => (value === "auctions_cross_season_8875" ? failing : eq(column, value));
-      return query;
-    },
-  });
-  await assert.rejects(load({ from }), /auctions_cross_season_8875/);
+  for (const key of ["auctions_cross_season_8875", "season_end_skip_division_movement", "season_fatigue_reset_enabled"]) {
+    const from = (table: string) => ({
+      select: (columns: string) => {
+        const query = db.from(table).select(columns), eq = query.eq.bind(query);
+        query.eq = (column, value) => (value === key ? failing : eq(column, value));
+        return query;
+      },
+    });
+    await assert.rejects(load({ from }), new RegExp(key));
+  }
 });
 
 test("en plads i en nedlagt gruppe er ingen plads", async () => {
@@ -335,40 +338,53 @@ test("et hold, skiftet springer over, har ingen linjer", async () => {
   assert.deepEqual(await todoFor({ is_test_account: true }), []);
 });
 
-test("fejler holdets tal, står rækkefølgen der stadig, og fejlen meldes", async () => {
+/** Svaret, når noget ikke kan hentes, og hvor mange fejl der er meldt. */
+async function broken(db: unknown, over = {}) {
   const errors: unknown[] = [];
-  const page = await load(createFakeSupabase(world()), {
-    loadSwitchState: async () => { throw new Error("nede"); }, reportError: (error: unknown) => errors.push(error),
-  });
-  assert.equal(page.visible && page.todo, null);
-  assert.equal(page.visible && page.timeline.midnight_training, true);
-  assert.equal(errors.length, 1);
+  const page = await load(db, { reportError: (error: unknown) => errors.push(error), ...over });
+  assert.ok(page.visible);
+  return { page, errors, keys: page.todo?.map((row) => row.key) ?? null };
+}
+
+test("kan lønnen ikke regnes, vises kontrakter og juniorer stadig, og siden siger, at noget mangler", async () => {
+  const cases = {
+    "en del af økonomien": await broken(createFakeSupabase(world()), { loadSwitchState: async () => { throw new Error("nede"); } }),
+    "holdets bud": await broken(createFakeSupabase(world(), { errors: { auctions: { select: "nede" } } })),
+    "ukendt saldo": await broken(createFakeSupabase(world()), {
+      loadSwitchState: async () => ({ ...switchState, team: { id: "t", balance: null } }),
+      settle: ({ team }: { team: { balance: number | null } }) => ({ ...settlement, starting_balance: team.balance }) as never,
+    }),
+    "økonomien fra en anden sæson": await broken(createFakeSupabase(world()), { loadSwitchState: async () => ({ ...switchState, currentSeasonNumber: 7 }) }),
+  };
+  for (const [what, { page, errors, keys }] of Object.entries(cases)) {
+    assert.deepEqual(keys, ["contracts", "youth_riders"], what);
+    assert.equal(page.todo_complete, false, what);
+    assert.equal(errors.length, 1, what);
+  }
 });
 
-test("kan holdets bud ikke læses, siger siden det i stedet for at regne uden dem", async () => {
-  const errors: unknown[] = [];
-  const page = await load(createFakeSupabase(world(), { errors: { auctions: { select: "nede" } } }), { reportError: (error: unknown) => errors.push(error) });
-  assert.equal(page.visible && page.todo, null);
-  assert.match(String(errors), /nede/);
+test("mangler noget, og er resten tomt, siger siden, at tallene mangler, og aldrig at holdet har styr på det hele", async () => {
+  const { page, keys } = await broken(createFakeSupabase(world({ riders: juniors(6) })), { loadSwitchState: async () => { throw new Error("nede"); } });
+  assert.deepEqual([keys, page.todo_complete], [null, false]);
 });
 
-test("kendes saldoen ikke, gættes der ikke på lønnen", async () => {
-  const errors: unknown[] = [];
-  const page = await load(createFakeSupabase(world()), {
-    loadSwitchState: async () => ({ ...switchState, team: { id: "t", balance: null } }), reportError: (error: unknown) => errors.push(error),
-    settle: ({ team }: { team: { balance: number | null } }) => ({ ...settlement, starting_balance: team.balance }) as never,
-  });
-  assert.equal(page.visible && page.todo, null);
-  assert.equal(errors.length, 1);
+test("kan holdets ryttere ikke hentes, står rækkefølgen der stadig, og fejlen meldes", async () => {
+  const { page, errors, keys } = await broken(createFakeSupabase(world(), { errors: { riders: { select: "nede" } } }));
+  assert.equal(keys, null);
+  assert.equal(page.timeline.midnight_training, true);
+  assert.match(String(errors[0]), /nede/);
 });
 
-test("er skiftet allerede sket for holdet, gættes der ikke på dets linjer", async () => {
-  const errors: unknown[] = [];
-  const page = await load(createFakeSupabase(world()), {
-    loadSwitchState: async () => ({ ...switchState, currentSeasonNumber: 7 }), reportError: (error: unknown) => errors.push(error),
-  });
-  assert.equal(page.visible && page.todo, null);
-  assert.equal(errors.length, 1);
+test("er skiftet allerede sket, gættes der ikke på holdets linjer", async () => {
+  const seasons = [{ id: "s6", number: 6, start_date: "2026-11-30", status: "completed" }, { id: "s7", number: 7, start_date: "2026-12-27", status: "active" }];
+  const { errors, keys } = await broken(createFakeSupabase(world({ seasons })));
+  assert.equal(keys, null);
+  assert.ok(errors.length > 0);
+});
+
+test("en rytter, der stopper eller allerede forlader holdet, er ikke en kontrakt at nå", async () => {
+  const leaving = await load(createFakeSupabase(world({ pending_rider_releases: [{ id: 1, rider_id: "a", status: "pending" }] })));
+  assert.deepEqual(leaving.visible && leaving.todo?.[0], { key: "contracts", count: 1 });
 });
 
 test("fra kl. 17 er der intet at nå, og en spiller uden hold har ingen linjer", async () => {
