@@ -83,13 +83,12 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## season
 
-**live:** Reminder before the season change (`season-transition-reminder`) 2026-12-18
+**live:** Season change page (`season-change-page`) 2026-12-25 · Reminder before the season change (`season-transition-reminder`) 2026-12-18
 
 **arkiv:** `ai-pool-retirement-v2` · `ai-team-retire` · `development-v2-aging` · `planning-workbench` · `season-end-recap` · `season-matrix-mobile` · `season-signup` · `season-transition`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Season change page (`season-change-page`)|beta|-|[doc](SEASON_TRANSITION_CHECKLIST.md)|#9785|2026-12-24|Beta 24/12 kl. 12.29, kontakt season_change_page_9785 (ejer-ja), set i spillet på ejerens hold. Til alle fredag 25/12 inden kl. 12.|
 |Auto-generated season calendar (`auto-calendar`)|building|-|[doc](CALENDAR_RULES.md)|#5841|2026-11-25|Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off).|
 |New planning page as default (`planning-v2-default-8419`)|building|-|[doc](PLANNING_CENTER_RULES.md)|#8419|2026-11-26|Off; tændes efter ejerens billede-go.|
 |Automatic season transition cron (`season-auto-transition`)|building|-|[doc](CALENDAR_RULES.md)|#9302|2026-12-09|#9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go.|
