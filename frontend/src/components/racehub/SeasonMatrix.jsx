@@ -68,7 +68,7 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
  */
 export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote, renderGrid }) {
   const { t, i18n } = useTranslation("races");
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null); // { kind } | null
   const [draftByRace, setDraftByRace] = useState(new Map());
@@ -93,7 +93,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
   // (seasonMatrix.js) navngiver ALTID det berørte løb når svaret leverer et
   // race_id, så banneret nedenfor OG den markerede kolonne (errorRaceId) peger
   // på PRÆCIS samme løb — ingen tavse fejl.
-  const [saveError, setSaveError] = useState(null);
+  const [saveError, setSaveError] = useState(/** @type {any} */ (null));
   const [peakPlans, setPeakPlans] = useState(null); // Map<riderId, plan[]> | null (lazy, kun formPeak-linsen)
   // Celle-popover (#4323) — erstatter klik-cyklussen. `popover` er `{ kind: "empty",
   // raceId, riderId } | { kind: "filled", raceId, riderId } | null` — akse-
@@ -312,10 +312,10 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
       </div>
     );
   }
-  if (!data?.enabled || !data?.season) return embedded ? <div className="mt-4"><EmptyState icon={<FlagIcon size={22} />} title={t("seasonView.empty")} /></div> : null;
-  if (!races.length) {
-    return <div className="mt-4"><EmptyState icon={<FlagIcon size={22} />} title={t("matrix.empty")} /></div>;
-  }
+  const saveReason = saveError ? String(t([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params)) : "";
+  const emptyNote = (key) => <div className="mt-4"><EmptyState icon={<FlagIcon size={22} />} title={t(key)} /></div>;
+  if (!data?.enabled || !data?.season) return embedded ? emptyNote("seasonView.empty") : null;
+  if (!races.length) return emptyNote("matrix.empty");
 
   const readOnly = !!data.readOnly;
   // #8419: et loeb i en kommende saeson beder ikke om ryttere endnu, saa "0/8" staar der ikke (som i tidslinjen).
@@ -431,9 +431,9 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
                 {saveError.raceName
                   ? t("matrix.saveErrorNamed", {
                       race: saveError.raceName,
-                      reason: t([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params),
+                      reason: saveReason,
                     })
-                  : t([`selection.errors.${saveError.code}`, "selection.errors.generic"], saveError.params)}
+                  : saveReason}
               </span>
             )}
             {isDirty && (

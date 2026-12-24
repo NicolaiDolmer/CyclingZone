@@ -15,7 +15,7 @@ import { authHeaders } from "./supabase";
 import { apiFetch } from "./apiFetch.ts";
 import { supabase } from "./supabase";
 import { fetchTeamOrders } from "./tacticsOrdersAdapter.js";
-import { fetchAllRows } from "./supabasePagination";
+import { readAll } from "./readAll.ts";
 import type { ResultRow, RoleOverride, RoleRider, ScheduleRow } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 
@@ -85,21 +85,20 @@ export async function loadMyTeamId(): Promise<string | null> {
 
 /** Alle etaperaekker i loebet uden navne: vinder og egen bedste pr. koert etape (loebssidens samme opslag). */
 export async function loadRaceStageRows(raceId: string): Promise<ResultRow[]> {
-  return (await fetchAllRows(() =>
-    supabase.from("race_results").select("id, stage_number, result_type, rank, rider_id, team_id").eq("race_id", raceId).eq("result_type", "stage").order("id"),
+  return (await readAll(() =>
+    supabase.from("race_results").select("id, stage_number, result_type, rank, rider_id, team_id").eq("race_id", raceId).eq("result_type", "stage"),
   )) as unknown as ResultRow[];
 }
 
 /** Én koert etapes resultater, naar Taktik viser planen mod det der skete. */
 export async function loadStageResultRows(raceId: string, stageNumber: number): Promise<ResultRow[]> {
-  return (await fetchAllRows(() =>
+  return (await readAll(() =>
     supabase
       .from("race_results")
       .select("id, stage_number, result_type, rank, rider_id, rider_name, team_id, rider:rider_id(id, firstname, lastname)")
       .eq("race_id", raceId)
       .eq("stage_number", stageNumber)
-      .in("result_type", ["stage", "gc"])
-      .order("id"),
+      .in("result_type", ["stage", "gc"]),
   )) as unknown as ResultRow[];
 }
 

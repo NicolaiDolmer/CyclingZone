@@ -11,15 +11,15 @@ import { placeTooltip, tooltipMaxWidth } from "./tooltipPlacement.ts";
 // Hover viser den, fokus (tryk på mobil) viser den, `open` tvinger den åben
 // (kitchen-sink/snapshot).
 export default function Tooltip({ label, side = "top", open = false, dismissOnEscape = false, labelTrigger = false, visualOnly = false, disabled = false, id = /** @type {string | undefined} */ (undefined), className = "", anchorClassName = "inline-flex", children }) {
-  const anchorRef = useRef(null);
-  const bubbleRef = useRef(null);
+  const anchorRef = useRef(/** @type {any} */ (null));
+  const bubbleRef = useRef(/** @type {any} */ (null));
   // Hover og fokus holdes hver for sig, som group-hover/group-focus-within
   // gjorde før: musen der forlader et fokuseret anker må ikke lukke boblen,
   // og blur må ikke lukke den, mens musen stadig er over (Codex-review #6734).
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const [pos, setPos] = useState(null);
+  const [pos, setPos] = useState(/** @type {any} */ (null));
   const visible = !disabled && (!dismissOnEscape || !dismissed) && (hovered || focused || open);
   // Codex-review #6734: boblen findes kun, mens den er åben, så skærmlæsere
   // får teksten fra en altid tilstedeværende sr-only-kopi, som ankeret peger
