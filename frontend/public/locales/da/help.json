@@ -1438,7 +1438,7 @@
           "Gå til Daglig træning i menuen.",
           "Find en rytter og vælg hvad det er for en dag: Hvile, Aktiv restitution, en Færdighedsdag eller Træning.",
           "På en træningsdag vælger du sessionen: Lang tur (let), Tempo (mellem), eller Blandede intervaller, Bjergintervaller, VO2max (punch), Tærskel, Sprint, Brostenssektorer, Vifteøvelser, Angrebsintervaller, Lange stigninger, Lead-out, Korte enkeltstarter, Lange enkeltstarter eller Brostensklassiker (hård). På en færdighedsdag: Teknik, Aero eller Løbslære.",
-          "Gem. Dagen kører hver dag, indtil du ændrer den.",
+          "Gem. Dagen kører hver dag, indtil du ændrer den. Følger rytteren et program, gælder dit valg kun i dag.",
           "Der er ingen grænse for hvor mange ryttere der kan have et program: du kan sætte et for hele truppen.",
           "Under Program sætter du Plantype til Rotation og stiller passene i den rækkefølge, de skal køres. Et løb, en skade eller hvile fra træthedsgrænsen sætter rotationen på pause. Kører samme pas på Let, fortsætter rotationen.",
           "Brug Spring til pas for at ændre rytterens plads. Ved kopiering med samme længde beholder hver rytter sin plads, medmindre du vælger Start fra pas 1. En ny længde starter ved pas 1. En rytters egen rotation vinder over gruppens ugeblokke.",
@@ -2154,6 +2154,10 @@
     "developmentProjectionEstimateFaq": {
       "q": "Hvad er linjen på Udvikling-fanen?",
       "a": "Det er kurven fra hans rating i dag mod dit skøn over hans potentiale, samme skøn som du ser alle andre steder. Rivaler du ikke har scoutet, og dine egne ungdomsryttere før deres første 5 træninger, har ingen linje: du ser kun den registrerede kurve."
+    },
+    "potentialDate8810Faq": {
+      "q": "Hvorfor faldt min rytters potentiale den 27. december?",
+      "a": "Før den søndag steg en rytters potentiale gennem sæsonen og faldt igen, når en ny begyndte. Fra den 27. december 2026 flytter datoen det ikke længere. Mange tal falder lidt en sidste gang den dag. Rettelsen gør ikke dine ryttere dårligere. Bagefter står potentialet næsten stille og flytter sig kun lidt, når din spejder ved mere, eller når rytteren træner bedre eller dårligere end normalt. Det tal, du skal følge, er prognosen: den stiger, når han træner godt, og falder, når han træner mindre."
     },
     "developmentProjectionFaq": {
       "q": "Hvad er projektionen på Udvikling-fanen?",

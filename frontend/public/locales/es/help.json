@@ -1438,7 +1438,7 @@
           "Ve a Entrenamiento diario en la navegación.",
           "Busca a un ciclista y elige qué tipo de día es: Descanso, Recuperación activa, un Día de técnica o Entrenamiento.",
           "En un día de entrenamiento, elige la sesión: Salida larga (suave), Tempo (media), o Intervalos mixtos, Intervalos de montaña, VO2max (punch), Umbral, Sprint, Sectores de adoquines, Ejercicios de abanicos, Repeticiones de ataque, Subidas largas, Lanzamiento, Contrarrelojes cortas, Contrarrelojes largas o Clásica de adoquines (duras). En un día de técnica: Técnica, Aerodinámica o Lectura de carrera.",
-          "Guarda. El día se ejecuta todos los días hasta que lo cambies.",
+          "Guarda. El día se ejecuta todos los días hasta que lo cambies. Si el ciclista sigue un programa, tu elección solo vale para hoy.",
           "No hay tope en cuántos ciclistas pueden tener un programa: puedes fijar uno para toda tu plantilla.",
           "En Programa, cambia el Tipo de plan a Rotación y ordena las sesiones como quieras realizarlas. Una carrera, una lesión o el descanso por el límite de fatiga detienen la secuencia. Si la misma sesión se realiza con esfuerzo suave, la rotación avanza.",
           "Usa Ir a la sesión para cambiar la posición de un ciclista. Copiar una rotación de la misma longitud conserva su posición, salvo que elijas Empezar en la sesión 1. Una longitud distinta reinicia la rotación en la sesión 1. La rotación propia de un ciclista prevalece sobre los bloques semanales del grupo.",
@@ -2154,6 +2154,10 @@
     "developmentProjectionEstimateFaq": {
       "q": "¿Qué es la línea de la pestaña Desarrollo?",
       "a": "Es la curva desde su valoración de hoy hacia tu estimación de su potencial, la misma que ves en todas partes. Los rivales que no has ojeado, y tus ciclistas jóvenes antes de sus primeros 5 entrenamientos, no tienen línea: solo ves la curva registrada."
+    },
+    "potentialDate8810Faq": {
+      "q": "¿Por qué bajó el potencial de mi ciclista el 27 de diciembre?",
+      "a": "Antes de ese domingo, el potencial de un ciclista subía durante la temporada y volvía a bajar al empezar una nueva. Desde el 27 de diciembre de 2026 la fecha ya no lo mueve. Muchos números bajan un poco por última vez ese día. La corrección no hace peores a tus ciclistas. Después, el potencial casi no se mueve: solo cambia un poco cuando tu ojeador sabe más o cuando tu ciclista entrena mejor o peor de lo normal. El número que debes seguir es su pronóstico: sube cuando entrena bien y baja cuando entrena menos."
     },
     "developmentProjectionFaq": {
       "q": "¿Qué es la proyección de la pestaña Desarrollo?",

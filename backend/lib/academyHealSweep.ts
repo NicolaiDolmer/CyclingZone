@@ -23,6 +23,22 @@
 import { runAcademyIntakeForTeam } from "./academyIntake.js";
 import { fetchAllRows } from "./supabasePagination.js";
 
+// Supabase-klienten er utypet i kernen (samme som academyReminder.ts); `any` ved grænsen.
+type Db = any;
+
+type TeamRow = { id: string; created_at: string };
+
+type SeedCohort = (supabase: Db, teamId: string) => Promise<{ teamId?: string; candidates?: number } | null | undefined>;
+
+type HealSweepOptions = {
+  supabase?: Db;
+  now?: Date;
+  minAgeMs?: number;
+  seedCohort?: SeedCohort;
+};
+
+type HealError = { teamId: string; message: string };
+
 // Lad et in-flight signup fuldføre sin synkrone seeding selv, før sweep'en rører
 // holdet — undgår dobbelt-arbejde og en unødig race mod den normale sti. Samme
 // guard-størrelse som starterSquadHealSweep (#1563).
@@ -33,7 +49,7 @@ export async function runAcademyHealSweep({
   now = new Date(),
   minAgeMs = HEAL_MIN_AGE_MS,
   seedCohort = runAcademyIntakeForTeam,
-} = {}) {
+}: HealSweepOptions = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
 
   const cutoffIso = new Date(now.getTime() - minAgeMs).toISOString();
@@ -45,9 +61,9 @@ export async function runAcademyHealSweep({
   // Akademi er KUN en menneske-manager-feature — SAMME diskriminator som academyIntake.js'
   // manager-resolver (is_ai=false, is_bank=false, is_frozen=false, is_test_account=false).
   // Uden dette filter seedede sweep'en academy-kuld for AI-fyld-hold (#1688): efter forever-
-  // relaunchen havde 143 AI-hold markør=NULL → 564 strandede AI-kuld (ikke synlige, ikke i
+  // relaunchen stod AI-hold med markør=NULL og fik strandede kuld (ikke synlige, ikke i
   // marked, men forkert data). AI/bank/frozen/test-hold rekrutterer aldrig fra akademiet.
-  const candidates = await fetchAllRows(() =>
+  const candidates: TeamRow[] = await fetchAllRows(() =>
     supabase
       .from("teams")
       .select("id, created_at")
@@ -61,18 +77,19 @@ export async function runAcademyHealSweep({
 
   let healed = 0;
   let failed = 0;
-  const errors = [];
+  const errors: HealError[] = [];
 
   for (const team of candidates) {
     try {
       const res = await seedCohort(supabase, team.id);
       // skipped (markør nået i mellemtiden / allerede-har-kuld) tæller ikke som heal.
-      if (res?.candidates > 0) healed += 1;
+      if ((res?.candidates ?? 0) > 0) healed += 1;
     } catch (err) {
       failed += 1;
-      errors.push({ teamId: team.id, message: err?.message || String(err) });
+      const thrown = err as { message?: string } | null | undefined;
+      errors.push({ teamId: team.id, message: thrown?.message || String(err) });
       // Per-team isolation: én fejl må ikke stoppe resten af sweep'en.
-      console.error(`[academyHealSweep] hold ${team.id} fejlede:`, err?.message || err);
+      console.error(`[academyHealSweep] hold ${team.id} fejlede:`, thrown?.message || err);
     }
   }
 

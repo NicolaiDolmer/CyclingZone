@@ -62,9 +62,12 @@ export function createSeasonStartMemoryDb(db: Tables) {
       },
       or(expression: string) {
         const interest = /^last_interest_season_id\.is\.null,last_interest_season_id\.neq\.(.+)$/.exec(expression);
+        const seasonLoans = /^status\.eq\.active,last_interest_season_id\.eq\.(.+)$/.exec(expression);
         const test = interest
           ? (r: Row) => r.last_interest_season_id == null || r.last_interest_season_id !== interest[1]
-          : OR_FILTERS[expression];
+          : seasonLoans
+            ? (r: Row) => r.status === "active" || r.last_interest_season_id === seasonLoans[1]
+            : OR_FILTERS[expression];
         if (!test) throw new Error(`Memory db: unsupported or(${expression})`);
         return where(test);
       },

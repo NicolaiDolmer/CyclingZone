@@ -43,7 +43,7 @@ import {
   abilityRoleClass, youthRateForPotential, buildCapsForRider, peakAgeForType,
 } from "./riderProgression.js";
 import { TRAINING_CONFIG } from "./training.js";
-import { youthMultiplier } from "./academyFlag.js";
+import { youthMultiplier } from "./academyFlag.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { DAILY_TRAINING_CONFIG } from "./dailyTraining.js";
 import { expectedCareer } from "./developmentXpExpectedTop.ts";

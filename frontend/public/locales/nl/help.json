@@ -1438,7 +1438,7 @@
           "Ga in de navigatie naar Dagelijkse training.",
           "Zoek een renner en kies wat voor dag het is: Rust, Actief herstel, een Techniekdag of Training.",
           "Kies op een trainingsdag de sessie: Lange rit (licht), Tempo (gemiddeld), of Gemengde intervallen, Bergintervallen, VO2max (punch), Drempel, Sprint, Kasseienstroken, Waaieroefeningen, Aanvalsherhalingen, Lange beklimmingen, Lead-out, Korte tijdritten, Lange tijdritten of Kasseienklassieker (zwaar). Op een techniekdag: Techniek, Aero of Koersinzicht.",
-          "Sla op. De dag draait elke dag tot je hem wijzigt.",
+          "Sla op. De dag draait elke dag tot je hem wijzigt. Volgt de renner een programma, dan geldt je keuze alleen voor vandaag.",
           "Er is geen limiet op hoeveel renners een programma kunnen hebben: je kunt er een instellen voor je hele selectie.",
           "Zet in Programma het Plantype op Rotatie en zet de sessies in de gewenste volgorde. Een wedstrijd, blessure of rust door de vermoeidheidslimiet onderbreekt de reeks. Als de renner dezelfde sessie licht uitvoert, gaat de rotatie verder.",
           "Gebruik Naar sessie om de positie van een renner te veranderen. Een kopie van dezelfde lengte behoudt zijn positie, tenzij je kiest voor Vanaf sessie 1 beginnen. Een andere lengte begint bij sessie 1. De eigen rotatie van een renner gaat vóór de weekblokken van de groep.",
@@ -2154,6 +2154,10 @@
     "developmentProjectionEstimateFaq": {
       "q": "Wat is de lijn op het tabblad Ontwikkeling?",
       "a": "Dat is de curve van zijn rating van vandaag naar je schatting van zijn potentieel, dezelfde die je overal ziet. Rivalen die je niet hebt gescout, en je eigen jeugdrenners vóór hun eerste 5 trainingen, hebben geen lijn: je ziet alleen de geregistreerde curve."
+    },
+    "potentialDate8810Faq": {
+      "q": "Waarom daalde het potentieel van mijn renner op 27 december?",
+      "a": "Vóór die zondag steeg het potentieel van een renner tijdens het seizoen en zakte het weer als er een nieuw begon. Vanaf 27 december 2026 verandert de datum het niet meer. Veel cijfers dalen die dag nog één keer een beetje. De correctie maakt je renners niet slechter. Daarna staat het potentieel bijna stil en beweegt het alleen een beetje als je scout meer weet, of als je renner beter of slechter traint dan normaal. Het cijfer om te volgen is zijn prognose: die stijgt als hij goed traint en daalt als hij minder traint."
     },
     "developmentProjectionFaq": {
       "q": "Wat is de verwachting op het tabblad Ontwikkeling?",

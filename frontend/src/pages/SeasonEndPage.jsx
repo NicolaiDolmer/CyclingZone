@@ -357,7 +357,7 @@ export default function SeasonEndPage() {
           .eq("season_id", season.id)
           .order("division").order("total_points", { ascending: false }),
         supabase.from("races")
-          .select(`id, name, race_type, race_class, stages, stages_completed, status, edition_year, squad, scheduled_for, pool_race:pool_race_id(date_text), ${GROUP_CLOSED_EMBED}`)
+          .select(`id, name, race_type, race_class, stages, stages_completed, status, cancel_reason, edition_year, squad, scheduled_for, pool_race:pool_race_id(date_text), ${GROUP_CLOSED_EMBED}`)
           .eq("season_id", season.id)
           .order("name"),
         supabase.from("race_points").select("race_class, result_type, rank, points"),

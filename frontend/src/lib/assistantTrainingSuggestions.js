@@ -22,11 +22,20 @@ import { SESSION_INTENSITY_V3 } from "./trainingDayTypes.js";
 //   riders            : [{ id, firstname, lastname }]
 //   smartDefaultFocusByRider : { [riderId]: focusKey } — fra useTraining (#1894)
 //   planFor           : (riderId) => { focus, intensity } | null — fra useTraining
+//   hasProgram        : (riderId) => boolean — har rytteren sit eget program (#9173)?
 //
 // Returnerer [{ riderId, name, hasPlan, focus, intensity }], i samme
 // rækkefølge som `riders` (siden sorterer allerede rytterne — vi opfinder
 // ingen ny sortering).
-export function buildAssistantSuggestions({ riders, smartDefaultFocusByRider, planFor } = {}) {
+/**
+ * @param {{
+ *   riders?: { id: string, firstname?: string | null, lastname?: string | null }[] | null,
+ *   smartDefaultFocusByRider?: Record<string, string> | null,
+ *   planFor?: (riderId: string) => { focus?: string | null } | null,
+ *   hasProgram?: (riderId: string) => boolean,
+ * }} [input]
+ */
+export function buildAssistantSuggestions({ riders, smartDefaultFocusByRider, planFor, hasProgram } = {}) {
   const focusByRider = smartDefaultFocusByRider ?? {};
   return (riders ?? [])
     .filter((r) => !!focusByRider[r.id])
@@ -36,7 +45,8 @@ export function buildAssistantSuggestions({ riders, smartDefaultFocusByRider, pl
       return {
         riderId: r.id,
         name: `${r.firstname ?? ""} ${r.lastname ?? ""}`.trim(),
-        hasPlan: !!plan?.focus,
+        // #9173: et eget program er også en plan; et fast valg fra assistenten ville tabe til det.
+        hasPlan: !!plan?.focus || hasProgram?.(r.id) === true,
         focus,
         // #5319: v3-tabellen er en overmængde (dagens sessioner har samme værdi);
         // serveren sender kun en v3-session (fx itt_long) når v3 er åben for viewer.

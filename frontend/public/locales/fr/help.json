@@ -1438,7 +1438,7 @@
           "Va dans Entraînement quotidien dans la navigation.",
           "Trouve un coureur et choisis le genre de jour : Repos, Récupération active, Jour technique ou Entraînement.",
           "Un jour d'entraînement, choisis la séance : Sortie longue (facile), Tempo (moyenne), ou Intervalles mixtes, Intervalles en montagne, VO2max (punch), Seuil, Sprint, Secteurs pavés, Exercices de bordures, Répétitions d'attaques, Longues ascensions, Lancement de sprint, Contre-la-montre courts, Contre-la-montre longs ou Classique pavée (dures). Un jour technique : Technique, Aéro ou Sens de la course.",
-          "Enregistre. Le jour se répète chaque jour jusqu'à ce que tu le changes.",
+          "Enregistre. Le jour se répète chaque jour jusqu'à ce que tu le changes. Si le coureur suit un programme, ton choix ne vaut que pour aujourd'hui.",
           "Il n'y a pas de plafond au nombre de coureurs pouvant avoir un programme : tu peux en fixer un pour tout ton effectif.",
           "Dans Programme, réglez le Type de plan sur Rotation et placez les séances dans l’ordre souhaité. Une course, une blessure ou un repos imposé par la limite de fatigue suspend la rotation. Si la même séance est effectuée avec un effort léger, la rotation avance.",
           "Utilisez Aller à la séance pour changer la position d’un coureur. Copier une rotation de même longueur conserve sa position, sauf si vous choisissez Repartir de la séance 1. Une longueur différente le ramène à la séance 1. La rotation propre à un coureur l’emporte sur les blocs hebdomadaires du groupe.",
@@ -2154,6 +2154,10 @@
     "developmentProjectionEstimateFaq": {
       "q": "Qu'est-ce que la ligne dans l'onglet Progression ?",
       "a": "C'est la courbe de sa note d'aujourd'hui vers ton estimation de son potentiel, la même que partout ailleurs. Les rivaux que tu n'as pas détectés, et tes jeunes coureurs avant leurs 5 premiers entraînements, n'ont pas de ligne : tu vois seulement la courbe enregistrée."
+    },
+    "potentialDate8810Faq": {
+      "q": "Pourquoi le potentiel de mon coureur a-t-il baissé le 27 décembre ?",
+      "a": "Avant ce dimanche, le potentiel d'un coureur montait au fil de la saison et redescendait quand une nouvelle commençait. À partir du 27 décembre 2026, la date ne le fait plus bouger. Beaucoup de chiffres baissent un peu une dernière fois ce jour-là. La correction ne rend pas tes coureurs moins bons. Ensuite, le potentiel ne bouge presque plus : il change un peu seulement quand ton recruteur en apprend davantage, ou quand ton coureur s'entraîne mieux ou moins bien que d'habitude. Le chiffre à suivre est son pronostic : il monte quand il s'entraîne bien et baisse quand il s'entraîne moins."
     },
     "developmentProjectionFaq": {
       "q": "Qu'est-ce que la projection dans l'onglet Progression ?",

@@ -33,8 +33,9 @@ test("#6321: v3-gaten er den samme som den delte kaptajns (raceAllowsCoCaptain)"
   assert.equal(raceAllowsCoCaptain({ engine_rules_revision: "s5_profiles_v3" }), true);
 });
 
-test("#6321: uden kaptajn OG uden spurtkaptajn kraeves stadig en leder", () => {
-  assert.ok(validateSelection({ ...base, captainId: null }).errors.includes("selection_captain_required"));
+test("#6321: uden kaptajn OG uden spurtkaptajn kraeves stadig en leder, og fejlen naevner kun det, loebet tillader", () => {
+  assert.deepEqual(validateSelection({ ...base, captainId: null }).errors, ["selection_captain_required"]);
+  assert.deepEqual(validateSelection({ ...base, captainId: null, sprintLeaderAllowed: true }).errors, ["selection_captain_or_sprinter_required"]);
 });
 
 test("#6321: en spurtkaptajn uden for truppen er stadig en fejl", () => {

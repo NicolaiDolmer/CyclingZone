@@ -82,7 +82,7 @@ import { runAdminSimulateStage, buildRaceSimEmbed } from "./lib/adminSimulateRac
 import { makeEnsureSeasonStandings } from "./lib/seasonStandingsBootstrap.js";
 import { updateStandings } from "./lib/economyEngine.js";
 import { runStarterSquadHealSweep } from "./lib/starterSquadHealSweep.js";
-import { runAcademyHealSweep } from "./lib/academyHealSweep.js";
+import { runAcademyHealSweep } from "./lib/academyHealSweep.ts";
 import { runRiderDeriveHealSweep } from "./lib/riderDeriveHealSweep.js";
 import { runAiTeamTrimHealSweep } from "./lib/aiTeamTrimHealSweep.js";
 import { singleFlight } from "./lib/singleFlight.js";
@@ -95,6 +95,7 @@ import { runAcademyWeeklyPullSweep } from "./lib/academyWeeklyPull.ts";
 import { runAcademyPullReminderSweep } from "./lib/academyReminder.ts";
 import { runSeasonTransitionReminder } from "./lib/seasonTransitionReminder7250.js"; // #7250
 import { runChampionTitlesTick } from "./lib/championTitles7824.js"; // #7824
+import { runYouthSeatQueue } from "./lib/youthSeats.ts"; // #8931
 import { runMarketValueLevelCorrectionGateSweep } from "./lib/marketValueLevelCorrectionGate.js"; // #3449
 import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
 import { runSundayPotentialEstimateTick } from "./lib/sundayPotentialEstimateSweep.js"; // #7685
@@ -2462,6 +2463,9 @@ export function startCron() {
     CRON_MONITOR_SUNDAY_START.wallClock,
     { label: "market-value-level-correction-gate", shouldStop: isCronSchedulingStopped }
   );
+
+  // #8931: ventende "Deltag"-tilmeldinger får plads, når et computerhold er færdigt med sit løb. No-op bag slukket youth_join.
+  setInterval(trackedTick("youth-seat-queue", () => runYouthSeatQueue({ supabase, captureExceptionFn: sentryCapture })), 5 * 60 * 1000);
 
   // #7824: mestertitlerne for sæsonen efter den seneste afsluttede (flag-gated,
   // idempotent pr. sæson). Hver time, så titlerne kommer kort efter et sæsonskifte.

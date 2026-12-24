@@ -136,7 +136,7 @@ export function validateSelection({
   if (riderIds.length === 0) {
     if (captainId) errors.push("selection_captain_not_selected");
   } else {
-    if (!captainId && !(sprintCaptainId && sprintLeaderAllowed)) errors.push("selection_captain_required");
+    if (!captainId && !(sprintCaptainId && sprintLeaderAllowed)) errors.push(sprintLeaderAllowed ? "selection_captain_or_sprinter_required" : "selection_captain_required");
     else if (captainId && !unique.has(captainId)) errors.push("selection_captain_not_selected");
   }
 

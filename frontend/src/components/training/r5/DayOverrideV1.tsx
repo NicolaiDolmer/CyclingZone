@@ -5,7 +5,7 @@
 // #8819: virker også uden program; træthedsgrænsens markering for i morgen vises, og et valg
 // truffet efter den går forud (serveren afgør det); hvad der skete med valget vises i dag og
 // efter datoen.
-import { useCallback, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import ModalBase from "../../ui/Modal.jsx";
 import ButtonBase from "../../ui/Button.jsx";
@@ -18,6 +18,8 @@ import {
   outcomeLineKey, overrideSessionGroups, recentByDate, selectedRiderIds, todayOverrides,
   type DayOverride, type RecentOverride, type RuleMark, type TodayOverride,
 } from "./dayOverrideModel.ts";
+import { todayNotes } from "./todayChoiceModel.ts"; // #9173
+import { effortOfLevel, type EffortLevel } from "./todayR5Model.ts";
 import { isPreviousDateSettlingError, saveResultOf } from "../../../lib/previousDateSettling.ts"; // #9435
 
 const API = "/api/training/programs/day-overrides";
@@ -35,26 +37,10 @@ const Button = ButtonBase as unknown as ComponentType<{
 
 type Rider = { id: string; firstname?: string | null; lastname?: string | null };
 type Group = { id: string; name: string; members: ReadonlyArray<{ riderId: string }> };
-export type DayOverrideStatus = { enabled: boolean; recent: RecentOverride[] };
+/** Kontakten og de seneste valgs udfald (DO-12), hentet ét sted: useTodayChoices. null = ikke svaret endnu eller slukket. */
+export type DayOverrideStatus = { recent: RecentOverride[] };
 
 const riderName = (r: Rider | undefined) => `${r?.firstname ?? ""} ${r?.lastname ?? ""}`.trim();
-
-/** Kontakten og de seneste valgs udfald (DO-12). null = ikke svaret endnu eller slukket. */
-export function useDayOverrideStatus(): DayOverrideStatus | null {
-  const [status, setStatus] = useState<DayOverrideStatus | null>(null);
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const headers = await authHeaders();
-      if (!headers) return;
-      const res = await apiFetch(API, { headers }, { source: "training-day-override" });
-      const data = res.data as { enabled?: boolean; recent?: RecentOverride[] } | null;
-      if (alive && res.ok && data?.enabled === true) setStatus({ enabled: true, recent: Array.isArray(data.recent) ? data.recent : [] });
-    })();
-    return () => { alive = false; };
-  }, []);
-  return status;
-}
 
 // #9435: kaldets egen fejlkode med op, så fladen kan se, om netop dette gem blev afvist lige efter midnat.
 async function send(method: "PUT" | "DELETE", body: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
@@ -137,17 +123,23 @@ export function DayOverrideTodayNotes({
 }) {
   const { t } = useTranslation("trainingR5");
   const byId = useMemo(() => new Map(riders.map((r) => [r.id, r])), [riders]);
-  const today = todayOverrides(todayRiders, riders);
+  // #9173: et valg, der trænes som valgt, står i rytterens egen række. Her står kun det, noget andet tog, ens linjer samlet.
+  const today = todayNotes(todayOverrides(todayRiders, riders).map(({ riderId, ...override }) => ({ riderId, override })));
+  // Kun indsatsen valgt (session null): programmets egne pas på det niveau.
+  const choiceLabel = (session: string | null, effort?: EffortLevel) => {
+    const level = effortOfLevel(effort);
+    return [session ? sessionLabel(session) : null, level ? t(`effort.${level}`) : null].filter(Boolean).join(" · ");
+  };
   const past = recentByDate(recent, riders).map(({ date, entries }) => ({
     date,
     told: entries.filter((e) => outcomeLineKey(e) != null),
     trained: entries.filter((e) => outcomeLineKey(e) == null).length,
   })).filter((d) => d.told.length > 0 || d.trained > 0);
   if (today.length === 0 && past.length === 0) return null;
-  const row = (key: string, name: string, session: string, line: string) => (
+  const row = (key: string, name: string, choice: string, line: string) => (
     <li key={key} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-cz-border px-3 py-2 text-xs first:border-t-0" data-testid="r5-day-override-outcome">
       <span className="text-[13px] font-medium text-cz-1">{name}</span>
-      <span className="text-cz-3">{sessionLabel(session)}</span>
+      <span className="text-cz-3">{choice}</span>
       <span className="basis-full text-cz-2 md:basis-auto">{line}</span>
     </li>
   );
@@ -158,10 +150,8 @@ export function DayOverrideTodayNotes({
         <div>
           <p className="px-3 pt-2 text-xs font-semibold text-cz-2">{t("dayOverride.todayHeading")}</p>
           <ul>
-            {today.map((o) => {
-              const key = outcomeLineKey(o);
-              return row(`today-${o.riderId}`, riderName(byId.get(o.riderId)), o.session, key ? t(key) : t("dayOverride.outcome.trainedToday"));
-            })}
+            {today.map((note) => row(`today-${note.riderIds[0]}`, note.riderIds.map((id) => riderName(byId.get(id))).join(", "),
+              choiceLabel(note.choice.session, note.choice.effort), note.lines.map((key) => t(key)).join(" ")))}
           </ul>
         </div>
       )}
@@ -169,7 +159,7 @@ export function DayOverrideTodayNotes({
         <div key={date} className="border-t border-cz-border">
           <p className="px-3 pt-2 text-xs font-semibold text-cz-2">{t("dayOverride.pastHeading", { day: dateLabel(date) })}</p>
           <ul>
-            {told.map((e) => row(`${date}-${e.riderId}`, riderName(byId.get(e.riderId)), e.session, t(outcomeLineKey(e) as string)))}
+            {told.map((e) => row(`${date}-${e.riderId}`, riderName(byId.get(e.riderId)), choiceLabel(e.session, e.effort), t(outcomeLineKey(e) as string)))}
           </ul>
           {trained > 0 && (
             <p className="px-3 pb-2 pt-1 text-xs text-cz-2" data-testid="r5-day-override-trained-count">
