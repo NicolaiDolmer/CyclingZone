@@ -188,5 +188,5 @@ test("har et andet faneblad nulstillet, tager dette faneblad ikke det gamle valg
   await store.ensureLoaded();
   Object.assign(account, { [HIDDEN]: "", [ORDER]: "" });
   await store.update(HIDDEN, hiddenUpdate(["salary"], true, choices, ORDER));
-  assert.deepEqual([...now(account[HIDDEN], account[ORDER])].sort(), ["listed", "salary", "seller"]);
+  assert.deepEqual([...now(account[HIDDEN] ?? "", account[ORDER] ?? "")].sort(), ["listed", "salary", "seller"]);
 });
