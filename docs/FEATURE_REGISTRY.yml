@@ -877,19 +877,41 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
+  - id: titles-tabcounts-9447
+    area: squad
+    title_en: Menu titles and tab counts
+    title_da: Sidetitler og fanetal
+    state: building
+    flag: titles_tabcounts_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Kun visning. Rest i PR."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: keyboard-shortcuts-6915
     area: squad
     title_en: Keyboard shortcuts
     title_da: Tastaturgenveje
-    state: beta
+    state: live
     flag: keyboard_shortcuts_6915
     epic: 6915
-    verified: 2026-12-18
-    note: "Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12."
-    decision: ejer-beslutning
-    decide_by: 2027-01-17
+    verified: 2026-12-23
+    note: "On for alle siden 23/12-2026 (ejer-ja samme dag); beta fra 18/12."
     roadmap_en: "Get around the game with your keyboard: ? shows every shortcut, / jumps to search."
     roadmap_da: "Kom rundt i spillet med tastaturet: ? viser alle genveje, / hopper til søgning."
+
+  - id: empty-states-9447
+    area: squad
+    title_en: Empty pages with real content
+    title_da: Tomme sider med rigtigt indhold
+    state: building
+    flag: empty_states_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Slukket. Ønskeliste, Transfers og rytterdatabasen først."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
 
   - id: contracts
     area: squad
@@ -1430,6 +1452,18 @@ features:
     epic: 7250
     verified: 2026-12-18
     note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
+
+  - id: season-change-page
+    area: season
+    title_en: Season change page
+    title_da: Siden Sæsonskiftet
+    state: building
+    ssot: docs/SEASON_TRANSITION_CHECKLIST.md
+    epic: 9785
+    verified: 2026-12-23
+    decision: taend
+    decide_by: 2026-12-25
+    note: "Off, kontakt season_change_page_9785. Tegning: ejer-ja 23/12. Ejeren ser rigtige billeder før merge og tænder selv."
 
   - id: season-auto-transition
     area: season
@@ -2038,6 +2072,17 @@ features:
     epic: 9514
     verified: 2026-12-23
     note: "season_digest_9514 (#9520) og calm_inbox_9514 (#9519): on for alle 20/12 efter ejer-ja."
+
+  - id: race-centre-v2
+    area: race-day
+    title_en: New Race Centre with your live race first
+    title_da: Nyt Løbscenter med dit løb først
+    state: building
+    epic: 9723
+    verified: 2026-12-22
+    note: "Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs."
+    decision: ejer-beslutning
+    decide_by: 2026-12-29
 
   - id: discord-player-dm-switch
     area: ops

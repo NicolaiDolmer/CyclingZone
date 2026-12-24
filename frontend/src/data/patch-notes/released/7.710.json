@@ -1,0 +1,24 @@
+{
+  "version": "7.710",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "The new planning page stays open",
+        "body": "A short connection problem no longer sends you back to the old planning page. Long rider names in Form no longer run into the rating."
+      },
+      "da": {
+        "title": "Den nye planlægningsside bliver stående",
+        "body": "Et kort udfald på nettet sender dig ikke længere tilbage til den gamle planlægningsside. Lange rytternavne i Form løber ikke længere ind i ratingen."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

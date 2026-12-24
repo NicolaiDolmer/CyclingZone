@@ -52,6 +52,7 @@ const INLINE_EXEMPT = new Set([
   "profile", // ProfilePage — ready-gate
   "achievements", // ManagerProfilePage — ready-gate
   "seasonEnd", // SeasonEndPage + SeasonExperiencePreviewPage — ready-gate
+  "seasonChange", // #9785 SeasonChangePage — I18nReadyGate i App.jsx
   "scouting", // ScoutingCentralPage — ready-gate
   "roadmap", // RoadmapPage — ready-gate
   "survey", // SurveyPage (#4943) — ready-gate
