@@ -363,7 +363,7 @@ function PayrollSummaryTable({ result }) {
       <p className="text-cz-2 font-medium text-sm mb-2">
         Payroll-summary ({teamsProcessed} hold behandlet)
       </p>
-      <table data-sort-exempt="Payroll-opsummering, fast 4 raekker" className="w-full text-xs">
+      <table data-sort-exempt="Payroll-opsummering, fast 3 raekker" className="w-full text-xs">
         <thead>
           <tr className="text-cz-3 text-left">
             <th className="py-1 pr-2">Kategori</th>
