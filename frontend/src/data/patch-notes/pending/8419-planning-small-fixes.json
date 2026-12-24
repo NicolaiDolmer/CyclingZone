@@ -1,0 +1,21 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Past seasons show the races your team missed",
+        "body": "In the season view, a race your team did not start now says Did not start instead of a rider count. Past seasons and races already ridden no longer offer to add riders."
+      },
+      "da": {
+        "title": "Tidligere sæsoner viser de løb, dit hold ikke kørte",
+        "body": "I sæsonoversigten står der nu Stillede ikke op ved et løb, dit hold ikke startede i, i stedet for et antal ryttere. Tidligere sæsoner og kørte løb tilbyder ikke længere at tilføje ryttere."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

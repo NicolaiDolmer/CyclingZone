@@ -394,7 +394,12 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
   const legendRoles = embedded
     ? rolesInMatrix(races.flatMap((race) => visibleRiders.map((r) => roleOf(draftByRace.get(race.id), r.id))), Object.keys(ROLE_LETTER))
     : [];
-  const phoneLegend = mobileView && !renderGrid;
+  const phoneLegend = mobileView && !renderGrid && !readOnly && !selectedMobileRace?.lineupLocked;
+  // #8419: i en saeson, der kun kan ses, og i et laast loeb lover cellerne ikke, at man kan tilfoeje eller skifte.
+  const isFixed = (race) => readOnly || !!race.lineupLocked;
+  const cellTitle = (rider, race, role) => (isFixed(race)
+    ? `${rider.name}, ${race.name}${role ? `: ${t(`tacticsOrders.roleLabel.${role}`)}` : ""}`
+    : role ? t("matrix.cellFilledAria", { rider: rider.name, race: race.name, role: t(`tacticsOrders.roleLabel.${role}`) }) : t("matrix.cellEmptyAria", { rider: rider.name, race: race.name }));
   const footerParts = embedded && needSquadCount !== undefined ? matrixFooterParts(problems.count, needSquadCount) : null;
 
   return (
@@ -546,15 +551,16 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
                 return <td key={day.key} className={`border-b border-cz-border p-0 text-center ${peak ? "bg-cz-accent/10" : ""} ${hasError ? "outline-solid outline-1 -outline-offset-1 outline-cz-danger" : isDraftCell ? "outline-1 -outline-offset-1 outline-dashed outline-cz-accent-t" : ""}`}>
                   <button
                     type="button"
+                    disabled={readOnly && role == null}
                     onClick={(e) => openCellPopover(e, { kind: role == null ? "empty" : "filled", raceId: selectedMobileRace.id, riderId: rider.id })}
                     title={[
-                      role == null ? t("matrix.cellEmptyAria", { rider: rider.name, race: selectedMobileRace.name }) : t("matrix.cellFilledAria", { rider: rider.name, race: selectedMobileRace.name, role: t(`tacticsOrders.roleLabel.${role}`) }),
+                      cellTitle(rider, selectedMobileRace, role),
                       trainedToday ? trainNowCopyFor(selectedMobileRace.id).rider : null,
                     ].filter(Boolean).join(" · ")}
                     className={`w-full min-h-11 px-1 text-xs tabular-nums ${role == null ? "text-cz-3" : roleBadgeClass(role)} ${selectedMobileRace.withdrawn ? "opacity-40" : ""} ${trainedToday ? "text-cz-3" : ""}`}
                     style={trainedToday ? LOCK_HATCH : undefined}
                   >
-                    {role == null ? (trainedToday ? <LockIcon size={11} className="mx-auto" aria-hidden="true" /> : (fit ?? "+")) : (selectedMobileRace.restGameDays?.includes(day.gameDay) ? <LockIcon size={11} className="mx-auto" /> : <>{ROLE_LETTER[role]}{fit != null && <span className={`ms-1 ${FIT_TEXT[fitTier(fit)]}`}>{fit}</span>}</>)}
+                    {role == null ? (trainedToday ? <LockIcon size={11} className="mx-auto" aria-hidden="true" /> : (fit ?? (isFixed(selectedMobileRace) ? "" : "+"))) : (selectedMobileRace.restGameDays?.includes(day.gameDay) ? <LockIcon size={11} className="mx-auto" /> : <>{ROLE_LETTER[role]}{fit != null && <span className={`ms-1 ${FIT_TEXT[fitTier(fit)]}`}>{fit}</span>}</>)}
                   </button>
                 </td>;
               })}
@@ -607,7 +613,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
                     <th
                       key={g.raceId}
                       colSpan={g.colSpan}
-                      title={race?.name}
+                      title={race?.withdrawn ? `${race.name} · ${t(race.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn")}` : race?.name}
                       className={`border-b px-1 py-1 text-3xs font-medium overflow-hidden ${!embedded ? "whitespace-nowrap" : g.colSpan > 1 ? "whitespace-normal align-top" : "whitespace-nowrap sm:pt-2 sm:align-bottom"} ${
                         hasError ? "border-cz-danger bg-cz-danger/10 text-cz-danger" : `border-cz-border ${race ? raceGroupTint(race) : ""}`
                       }`}
@@ -624,7 +630,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
                               ord som Race Hub-kolonnen (selection.status.withdrawn). */}
                           {race.withdrawn && <LockIcon size={9} className="shrink-0 text-cz-3" aria-hidden="true" />}
                           <span className={!embedded ? "truncate" : g.colSpan > 1 ? "break-words" : VERTICAL_TEXT}>{race.name}</span>
-                          <span className={`tabular-nums text-cz-3 shrink-0 ${embedded && g.colSpan === 1 && race.withdrawn ? VERTICAL_TEXT : ""}`}>
+                          <span className={`tabular-nums text-cz-3 shrink-0 ${g.colSpan === 1 && race.withdrawn ? (embedded ? VERTICAL_TEXT : "sr-only") : ""}`}>
                             {race.withdrawn
                               ? t(race.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn")
                               : squadCount(race)}
@@ -695,10 +701,10 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
                           >
                             <button
                               type="button"
-                              disabled={!race}
+                              disabled={!race || readOnly}
                               onClick={(e) => race && openCellPopover(e, { kind: "empty", raceId: race.id, riderId: rider.id })}
-                              title={[race ? t("matrix.cellEmptyAria", { rider: rider.name, race: race.name }) : null, trainedToday ? trainNowCopyFor(race.id).rider : null, peakTitle(peak)].filter(Boolean).join(" · ") || undefined}
-                              className={`w-full h-7 flex items-center justify-center text-3xs tabular-nums ${race ? "hover:bg-cz-subtle cursor-pointer" : ""} ${trainedToday ? "text-cz-warning" : fit != null ? FIT_TEXT[fitTier(fit)] : "text-transparent"}`}
+                              title={[race ? cellTitle(rider, race, null) : null, trainedToday ? trainNowCopyFor(race.id).rider : null, peakTitle(peak)].filter(Boolean).join(" · ") || undefined}
+                              className={`w-full h-7 flex items-center justify-center text-3xs tabular-nums ${race && !readOnly ? "hover:bg-cz-subtle cursor-pointer" : ""} ${trainedToday ? "text-cz-warning" : fit != null ? FIT_TEXT[fitTier(fit)] : "text-transparent"}`}
                               style={trainedToday ? LOCK_HATCH : undefined}
                             >
                               {trainedToday ? <LockIcon size={10} aria-hidden="true" /> : fit != null ? fit : "·"}
@@ -732,7 +738,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
                             // Tonet ned + afmeldt-teksten i tooltippen; klik åbner stadig
                             // popoveren, der forklarer låsen.
                             title={[
-                              t("matrix.cellFilledAria", { rider: rider.name, race: race.name, role: t(`tacticsOrders.roleLabel.${role}`) }),
+                              cellTitle(rider, race, role),
                               race.withdrawn ? withdrawnHintFor(race) : null,
                               trainedToday ? trainNowCopyFor(race.id).rider : null,
                               peakInfo,
