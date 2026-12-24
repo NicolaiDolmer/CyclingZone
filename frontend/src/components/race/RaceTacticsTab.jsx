@@ -1436,7 +1436,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           } : null,
           onWhen: (index, key) => {
             const next = editable && shown ? changeWhen(shown, index, key, role, planRoute, wanted) : null;
-            if (!next || next.error) return;
+            if (!shown || !next || next.error) return;
             setWantedWhen((all) => ({ ...all, [whenId]: next.wanted }));
             // Er opgaven ens på begge sider, er planen den samme. Så er der intet at gemme endnu.
             if (!samePlan(next.legs, shown)) updateOrder((o) => setRiderPlan(o, id, next.legs));
