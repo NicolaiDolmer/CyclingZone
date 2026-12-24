@@ -127,6 +127,15 @@ export function markStandard(text: string, old: boolean, columns: readonly Choic
   return !text || tokens(text).includes(NEW_MARK) ? text : `${text},${NEW_MARK}`;
 }
 
+/**
+ * Enhedens gamle valg som gemt tekst. Det kender ikke kolonner, der er kommet til siden, så de
+ * tæller som skjulte (deres gamle standard) og ikke som slået til af spilleren.
+ */
+export function deviceHiddenText(fromDevice: ReadonlySet<string>, columns: readonly ChoiceColumn[]): string {
+  const hidden = new Set([...fromDevice, ...columns.filter((c) => c.wasHidden).map((c) => c.key)]);
+  return serializeHidden(hidden, standardFor(true, columns), [...fromDevice].join(","));
+}
+
 // ── Rækkefølge ───────────────────────────────────────────────────────────────
 
 /** Gemt tekst + standarden → rækkefølgen af alle flytbare kolonner. */
@@ -313,7 +322,7 @@ export function useTableColumnChoice(
   const orderText = orderKnown ? storedOrder : deviceOrder;
   // Læses én gang: det gamle valg er kun et startpunkt, til kontoen har et.
   const [fromDevice] = useState(() => legacy?.(deviceStorage(), standardFor(true, pageColumns)) ?? null);
-  const deviceText = fromDevice ? serializeHidden(fromDevice, standardFor(true, pageColumns), [...fromDevice].join(",")) : "";
+  const deviceText = fromDevice ? deviceHiddenText(fromDevice, pageColumns) : "";
   const hiddenText = known ? storedHidden : deviceText;
   const old = usesOldStandard(hiddenText, orderText, pageColumns);
   const columns = standardFor(old, pageColumns);

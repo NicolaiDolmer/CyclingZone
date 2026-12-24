@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ABILITY_KEYS } from "../../lib/abilities.js";
 import { publicUiPrefs, sanitizeUiPrefsPatch } from "../../../../backend/lib/userUiPrefs.js";
 import { createUiPrefsStore, type UiPrefs } from "../../lib/userUiPrefs.ts";
-import { changeHidden, changeOrder, hiddenUpdate, orderUpdate, markStandard, parseHidden, serializeHidden, standardFor, usesOldStandard } from "../../lib/tableColumnChoice.ts";
+import { changeHidden, deviceHiddenText, changeOrder, hiddenUpdate, orderUpdate, markStandard, parseHidden, serializeHidden, standardFor, usesOldStandard } from "../../lib/tableColumnChoice.ts";
 import { tableFlagKey, tableHiddenPrefKey, tableOrderPrefKey } from "../../lib/tableRegistry.ts";
 import { UI_PREF_SCHEMA, UI_PREF_STRING_MAX } from "../../lib/userUiPrefs.ts";
 import { choiceColumns, columnProblems, inStandardOrder, pinnedColumns } from "../ui/dataTable/standardColumns.ts";
@@ -154,4 +154,14 @@ test("et klik, før kontoens valg er hentet, laver ikke et gammelt valg om", asy
   assert.equal(roleShown(...three), false);
   // Har kontoen intet valg, gælder den nye standard.
   assert.deepEqual([...now(...(await run({}, hide("salary"))))].sort(), ["listed", "salary", "seller"]);
+});
+
+test("enhedens evnevalg: alle evner er ikke et valg; skjulte evner bevarer det, spilleren så før", () => {
+  const device = (visible: readonly string[]) =>
+    deviceHiddenText(legacyMarketHidden({ getItem: () => JSON.stringify(visible) }, choices)!, choices);
+  // Siden gemmer selv listen med alle evner ved hvert besøg.
+  assert.equal(device(ABILITY_KEYS), "");
+  const some = device(ABILITY_KEYS.slice(2));
+  assert.deepEqual([...now(some)].sort(), [...ABILITY_KEYS.slice(0, 2)].sort());
+  assert.equal(roleShown(some), false);
 });
