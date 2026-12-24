@@ -66,6 +66,8 @@ export const scenarios = {
       node('O05', 'p0', ['--part=leak'], 120, { exit: 1, rejected: 6 }),
       node('O06', 'p0', ['--part=stop', '--kill=write:3'], 120, { exit: 137 }), node('O07', 'p0', ['--part=stopped'], 120),
       fresh(8), node('O09', 'p0', ['--part=clean'], 120),
+      // The mess, also in the snapshot and the clock. outer/run.mjs plays everything after the first snapshot twice.
+      node('O10', 'p0', ['--part=mess'], 120), snapshot(11, 'base'), wait(12, 600),
     ],
     // The whole cutover, uninterrupted, twice: the second run shows whether two runs can be compared at all.
     K1: [
