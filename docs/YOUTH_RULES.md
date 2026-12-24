@@ -144,7 +144,7 @@ Ejer, ordret: *"Spilleren skal som udgangspunkt selv vælge hvor rytterne er. [.
 
 | Regel | Beslutning |
 |---|---|
-| Altid plads (ejer 23/12) | Et computerhold giver altid sin plads til en manager. Har en trup 24 eller færre pladser tilbage til managere, får vi en advarsel i Sentry (igen ved 10, højst én samlet besked pr. døgn og uden tal), og ejeren bliver spurgt, om en reservegruppe skal åbnes. Reserver i sæson 7: 2 juniorgrupper og 1 U23-gruppe. Ingen gruppe åbner eller lukker af sig selv. Kode: `backend/lib/youthPlacesWatch.ts` |
+| Altid plads (ejer 23/12) | Et computerhold giver altid sin plads til en manager. Har en trup 24 eller færre pladser tilbage til managere, får vi en besked i Sentry (igen ved 10, højst én samlet besked pr. døgn og uden tal), og ejeren bliver spurgt, om en reservegruppe skal åbnes. Reserver i sæson 7: 2 juniorgrupper og 1 U23-gruppe. Ingen gruppe åbner eller lukker af sig selv. Kode: `backend/lib/youthPlacesWatch.ts` |
 | Gruppestørrelse | 24 hold i hver aktiv gruppe, altid. Managerhold først; AI-hold med startbar trup fylder resten og er de samme hele sæsonen |
 | Startbar trup | Mindst `MIN_RACE_ENTRIES` løbsberettigede ryttere i truppen: trup og aldersgrænse som §2.3, ikke pensioneret, intet afventende holdskifte, ikke skadet på dagen. Én regel: `backend/lib/youthSeatPlan.js` (`countStartableBySquad`), samme filter som generatoren og motoren |
 | Aktive managerhold | Flyttes aldrig og smides aldrig ud, heller ikke uden startbar trup. De får besked om, hvad de mangler (særskilt PR) |

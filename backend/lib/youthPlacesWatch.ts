@@ -4,9 +4,10 @@
 // de åbne grupper minus dem, en manager har. Vagten læser kun: ingen gruppe åbner eller lukker af sig
 // selv. Ved 24 eller færre skal ejeren spørges, om en reservegruppe skal åbnes; ved 10 siger den det igen.
 //
-// Beskeden er en advarsel i Sentry, som kun vi kan se: digesten (ownerAlertRouting.js) ender på et
+// Beskeden går til Sentry, som kun vi kan se: digesten (ownerAlertRouting.js) ender på et
 // offentligt GitHub-issue, og antallet af grupper er offentligt, så selv en grænse røber antallet af managere.
-// Den har ingen tal og tagger ingen, og der kommer højst én samlet besked pr. dansk døgn.
+// Den har ingen tal og tagger ingen, og der kommer højst én samlet besked pr. dansk døgn. Sentry siger kun til
+// ved en NY gruppe på fejlniveau, så datoen er med i gruppen; to kørsler på samme tid deler den.
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { readAll } from "./readAll.ts";
 import { shouldAlertOnChange } from "./opsAlertDedupe.js";
@@ -62,7 +63,7 @@ export async function runYouthPlacesWatch({ supabase, captureExceptionFn, now = 
     return limit === undefined ? [] : [`${SQUAD_NAME[squad]}: ${LEVEL_NAME.get(limit)}`];
   });
   captureExceptionFn(new Error(`Ungdomsløb: få pladser tilbage til managere (${low.join(", ")}). Spørg ejeren, om en reservegruppe skal åbnes. Ingen gruppe åbner af sig selv.`),
-    { level: "warning", fingerprint: ["youth-places-watch"], tags: { cron: "youth-places-watch" } });
+    { level: "error", fingerprint: ["youth-places-watch", today], tags: { cron: "youth-places-watch" } });
   for (const { key } of unsaid) await state(key, "low", true);
   return { squads, alerted: [...new Set(unsaid.map((u) => u.squad))] };
 }

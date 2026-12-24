@@ -106,9 +106,9 @@ test("bliver der plads igen, siger vagten til, næste gang der er få", async ()
   assert.equal((await watch(db, day(3))).sent.length, 1);
 });
 
-test("beskeden er en advarsel i én fast gruppe i Sentry og har ingen tal, tags af personer eller links", async () => {
+test("hver dags besked er sin egen gruppe på fejlniveau, så Sentry siger til, og den har ingen tal, tags af personer eller links", async () => {
   const { sent, result, text } = await watch(juniorDb(31));
-  assert.deepEqual([sent[0].level, sent[0].fingerprint], ["warning", ["youth-places-watch"]]);
+  assert.deepEqual([sent[0].level, sent[0].fingerprint], ["error", ["youth-places-watch", "2027-01-01"]]);
   assert.equal(result.squads[0].left, 17);
   assert.doesNotMatch(text.replaceAll("U23", ""), /\d|@|http/);
 });
