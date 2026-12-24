@@ -21,13 +21,13 @@ const PLAN: Order = { breakaway_stance: "let_go", riders: [
   { rider_id: "r2", plan: [{ task: "stay_sheltered" }, { task: "tempo", from: { at: "kom", kom_index: 0 } }, { task: "ride_in", from: { at: "final_km" } }] },
 ] };
 
-async function openTactics(page: Page, on: boolean, language = "da") {
+async function openTactics(page: Page, on: boolean, language = "da", plan: Order = PLAN) {
   const race = {
     id: RACE_ID, name: "Tour des Alpes", race_type: "stage_race", race_class: "OtherWorldTourA", stages: 3, stages_completed: 1,
     edition_year: 2026, status: "active", engine_rules_revision: "s5_profiles_v3", season: { id: "season-e2e", number: 1 },
   };
   const saved: Order[] = [];
-  let order: Order = PLAN;
+  let order: Order = plan;
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(NOW);
@@ -112,6 +112,16 @@ test("#7417: tændt vælger spilleren stigningen, og netop det bliver gemt", asy
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r3")?.plan, "de andre rytteres planer er urørte").toEqual(PLAN.riders[1].plan);
 });
 
+test("#7417: et gemt sted bliver stående, når spilleren trykker på Let", async ({ page }) => {
+  const second: Leg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 1 } }];
+  const { panel, phone } = await openTactics(page, true, "da", { ...PLAN, riders: [{ rider_id: "r1", plan: second }] });
+  const orders = await openRider(page, panel, phone, "r1");
+  const label = orders.getByText("Til Col du Granier", { exact: true });
+  await expect(label).toBeVisible();
+  await (phone ? orders : panel.locator("[data-tactics-rider=r1]")).getByRole("button", { name: /^Let/ }).filter({ visible: true }).first().click();
+  await expect(label).toBeVisible();
+});
+
 test("#7417: med Alle ordrer står hver rytters egne steder hos ham selv", async ({ page }) => {
   const { panel, phone } = await openTactics(page, true);
   await panel.getByRole("button", { name: "Alle ordrer", exact: true }).filter({ visible: true }).click();
@@ -144,6 +154,8 @@ test("#7417: et sted, der ville slette en opgave, er gråt med sin grund, og lis
 
 test("#7417: listen kan åbnes og lukkes fra tastaturet, og den er stor nok til en finger", async ({ page }) => {
   const { panel, phone } = await openTactics(page, true, "en");
+  const tooWide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const before = await tooWide(); // på en smal computerskærm er taktiktabellen selv for bred, også slukket
   const orders = await openRider(page, panel, phone, "r3");
   await expect(orders.getByText("To category 3 at km 113", { exact: true })).toBeVisible();
   const first = when(orders).first();
@@ -151,11 +163,13 @@ test("#7417: listen kan åbnes og lukkes fra tastaturet, og den er stor nok til 
   await page.keyboard.press("Enter");
   const place = orders.locator("[data-when-place]").first();
   await expect(place).toBeVisible();
+  expect(await tooWide(), "listen gør ikke siden bredere").toBeLessThanOrEqual(before);
   if (phone) expect((await place.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // Telefonens ark tager selv Escape, som ved de andre menuer i arket; dér lukker et tryk på knappen listen.
   await page.keyboard.press(phone ? "Enter" : "Escape");
   await expect(place).toHaveCount(0);
   await expect(orders).toBeVisible();
   await expect(first).toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await tooWide()).toBeLessThanOrEqual(before);
+  if (phone) expect(before).toBe(0);
 });

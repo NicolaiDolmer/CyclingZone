@@ -1462,6 +1462,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           onQuickEffort: (picked) => {
             const next = quickPlans.get(picked)?.legs;
             if (!editable || !next) return;
+            keepWhen();
             // #8912: som writeTasks: stedet følger med, når det stadig passer i den nye plans rækkefølge.
             const withAttack = attackPlace ? planWithAttack7884(next, attackPlace, planRoute) : null;
             if (withAttack) { updateOrder((o) => setRiderPlan7884(o, id, withAttack)); return; }
