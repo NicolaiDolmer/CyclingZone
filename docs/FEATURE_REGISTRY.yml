@@ -872,8 +872,8 @@ features:
     state: building
     flag: table_rider_database_9329
     epic: 9329
-    verified: 2026-12-17
-    note: "Ni kontakter, table_<id>_9329 (tableRegistry.js)"
+    verified: 2026-12-24
+    note: "Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
