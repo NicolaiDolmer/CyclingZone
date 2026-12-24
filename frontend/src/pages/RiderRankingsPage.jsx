@@ -38,6 +38,7 @@ import {
   WIN_VIEW_KEYS,
   COLUMNS_STORAGE_KEY,
   COLUMN_GROUP_LABEL_KEYS,
+  RANK_COLUMN_KEY,
   RIDER_COLUMN_KEY,
   loadColumnVisibility,
   rankingStandardColumns,
@@ -65,21 +66,6 @@ function deviceStorage() {
 }
 
 const legacyColumns = legacyShownMap(COLUMNS_STORAGE_KEY);
-const RANK_SLOT = "inline-block min-w-5 me-2 shrink-0 text-end";
-
-// Nation står fast lige efter Rytter. Følg den faktiske bredde, også når
-// søgning, skrifter eller kolonnevalg ændrer den længste synlige navnecelle.
-/** @param {HTMLSpanElement | null} label */
-function pinNation(label) {
-  const header = label?.closest("th");
-  const table = header?.closest("table");
-  if (!header || !table) return;
-  const observer = new ResizeObserver(() => {
-    table.style.setProperty("--rider-width", `${header.getBoundingClientRect().width}px`);
-  });
-  observer.observe(header);
-  return () => observer.disconnect();
-}
 
 const OWNER_FILTERS = [
   { key: "all",     labelKey: "rankings.ownerAll" },
@@ -148,12 +134,8 @@ function rankingCountry(rider) {
   return getCountryCode3(rider.nationality_code) ? <RankingCountryFlag code={rider.nationality_code} /> : null;
 }
 
-// #9329 (kontrol af PR #9444): i tabelstandarden er flaget uden knap. Tabellens
-// pil op og ned fokuserer cellens første knap eller link, og det skal være
-// rytteren, ikke flaget. Landets navn står stadig som billedtekst og titel.
-function standardCountry(rider) {
-  return getCountryCode3(rider.nationality_code) ? <Flag code={rider.nationality_code} title={undefined} /> : null;
-}
+// De tekster, der afgør kolonnernes bredde, så tallene ikke flytter sig under rul (#9329).
+const widestText = (rider) => [`${rider.firstname ?? ""} ${rider.lastname ?? ""}`, rider.team?.name, String(rider.prize_earned ?? "")];
 
 export default function RiderRankingsPage() {
   const navigate = useNavigate();
@@ -348,15 +330,18 @@ export default function RiderRankingsPage() {
   const columns = [
     {
       key: RIDER_COLUMN_KEY,
-      header: standard ? <span ref={pinNation}>{t("rankings.thRider")}</span> : t("rankings.thRider"),
+      header: t("rankings.thRider"),
       sticky: true,
       render: (rider) => {
         const i = rankIndexByRider.get(rider.id) ?? -1;
         return (
           <>
-            <span className={`${standard ? RANK_SLOT : ""} font-data text-xs font-bold ${i === 0 ? hotNumber : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
-              {i + 1}
-            </span>
+            {/* Ejer 23/12: på computeren har pladsen sin egen kolonne (rankColumn). */}
+            {!standard && (
+              <span className={`font-data text-xs font-bold ${i === 0 ? "text-cz-accent-t" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
+                {i + 1}
+              </span>
+            )}
             <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
               className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
           </>
@@ -367,10 +352,9 @@ export default function RiderRankingsPage() {
       key: "nation",
       header: t("rankings.thNation"),
       sortKey: "nationality_code",
-      sticky: standard,
       fold: !standard,
       foldValue: rankingCountry,
-      render: standard ? standardCountry : rankingCountry,
+      render: rankingCountry,
     },
     {
       key: "badges",
@@ -466,17 +450,21 @@ export default function RiderRankingsPage() {
     })
     : columns;
 
-  // Giv de lange sammensatte overskrifter et brud mellem ordene (da/nl).
+  // #9329 (ejer 23/12): Plads er sin egen smalle kolonne allerførst, kun i den færdige tabel.
+  const rankColumn = {
+    key: RANK_COLUMN_KEY,
+    header: t("rankings.thRank"),
+    numeric: true,
+    render: (rider) => <span className="font-bold">{(rankIndexByRider.get(rider.id) ?? -1) + 1}</span>,
+  };
   const tableColumns = standard ? rankingStandardColumns(showWins, t).map(meta => {
-    const col = columns.find(c => c.key === meta.sourceKey);
-    const parts = meta.sheetLabel.match(/^(.+)(klassement)$/u);
+    const col = meta.sourceKey === RANK_COLUMN_KEY ? rankColumn : columns.find(c => c.key === meta.sourceKey);
     return {
       ...col,
       ...meta,
       tight: true,
-      header: meta.sheetLabel.length > 12
-        ? <span className="inline-block max-w-[8.5ch] align-bottom hyphens-auto">{parts ? <>{parts[1]}<wbr />{parts[2]}</> : meta.sheetLabel}</span>
-        : col?.header,
+      // Hele ordet, aldrig delt midt over (ejer 23/12); flere ord må stå på to linjer.
+      header: meta.sheetLabel,
     };
   }) : visibleColumns;
 
@@ -569,24 +557,18 @@ export default function RiderRankingsPage() {
     : t("rankings.noActiveSeason");
 
   return (
-    <div
-      className={standard ? [
-        "[&_th]:normal-case [&_th]:tracking-normal",
-        // Nation følger efter Rytter i dagens rækkefølge. Fast kun på sin oprindelige plads.
-        "[&_th[data-col-key=nation]:nth-child(2)]:left-(--rider-width) [&_th[data-col-key=nation]:nth-child(2)]:z-table-corner",
-        "[&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:sticky [&_td:nth-child(2)]:left-(--rider-width)",
-        "[&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:z-table-col [&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:bg-cz-card",
-      ].join(" ") : undefined}
-    >
+    <div>
       {!season ? (
         <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={t("rankings.noActiveSeason")} />
       ) : (
         <EngineDataTable
-          key={standard ? view : undefined}
           /* Telefonen bruger fortsat DataTable og den eksisterende D-047-nøgle. */
           engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
           standardProps={{
             tableId: "rider_rankings",
+            // Overskrifter på flere ord brydes, før tabellen ruller til siden.
+            shrink: true,
+            widest: widestText,
             phoneDefaults,
             legacyColumns,
             columnGroups: Object.entries(COLUMN_GROUP_LABEL_KEYS).map(([key, label]) => ({ key, label: t(label) })),

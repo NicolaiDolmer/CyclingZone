@@ -1457,13 +1457,13 @@ features:
     area: season
     title_en: Season change page
     title_da: Siden Sæsonskiftet
-    state: building
+    state: beta
     ssot: docs/SEASON_TRANSITION_CHECKLIST.md
     epic: 9785
-    verified: 2026-12-23
+    verified: 2026-12-24
     decision: taend
     decide_by: 2026-12-25
-    note: "Off, kontakt season_change_page_9785. Tegning: ejer-ja 23/12. Ejeren ser rigtige billeder før merge og tænder selv."
+    note: "Beta 24/12 kl. 12.29, kontakt season_change_page_9785 (ejer-ja), set i spillet på ejerens hold. Til alle fredag 25/12 inden kl. 12."
 
   - id: season-auto-transition
     area: season
