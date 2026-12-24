@@ -7,6 +7,8 @@ import { evidenceShotPath, installNetworkMocks, json, login, raceResultsRoute, s
 import { buildRaceStory } from "../../../backend/lib/raceStory.js";
 import { FILM_7861_ELEVATION_PROFILE, FILM_7861_STAGE_ROWS, FILM_7861_TIMELINE } from "../../src/preview/raceFilm7861PreviewMock.ts";
 
+const NOW = new Date("2026-12-01T12:00:00Z");
+
 type Event = { type: string; km: number; params: object };
 interface Stage { id: string; name: string; stage: number; rows: unknown[]; profile: Record<string, unknown>; log: { timeline_version: number; events: unknown; story: unknown } }
 
@@ -54,7 +56,7 @@ const mistvale = (events = twoPlaces(), timelineVersion = 2): Stage => ({
 async function openFilm(page: Page, stage: Stage, { own = true, attack = false, theme = "light", lang = "en", signedIn = false }: { own?: boolean; attack?: boolean; theme?: "light" | "dark"; lang?: string; signedIn?: boolean } = {}) {
   await stabilizePage(page);
   await installNetworkMocks(page);
-  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  await page.clock.setFixedTime(NOW);
   const race = { id: stage.id, name: stage.name, race_type: "stage_race", race_class: "ProSeries", stages: 3, stages_completed: stage.stage, edition_year: 2026, status: "scheduled", season: { id: "season-e2e", number: 1 } };
   await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: true, attack_story_8045: attack, film_own_time_6350: own } }));
   await page.route("**/rest/v1/races**", (route) => json(route, route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
@@ -211,10 +213,16 @@ test("#6350: a tapped split time keeps your own gap when you could already read 
   await expect(mine).toContainText("2:40");
   // Listen viser hullet i netop det øjeblik, mens North endnu er lidt længere nede ad vejen.
   await expect(groups.filter({ hasText: "North" })).toContainText("+2:33");
-  // Heller ikke, når filmen spiller videre derfra.
+  // Heller ikke, når filmen spiller videre derfra. Prøven styrer selv uret: ét trin til km 61, før North er fremme ved km 61,8, uanset hvor længe der går mellem de to tryk.
+  await page.clock.pauseAt(NOW);
   await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(page.getByRole("button", { name: /^Pause/ })).toHaveCount(1);
+  await page.clock.runFor(100);
+  await expect(slider).toHaveValue("61");
+  await expect(mine).toContainText("2:40");
   await page.getByRole("button", { name: /^Pause/ }).click();
-  expect(Number(await slider.inputValue())).toBeLessThan(62);
+  await page.clock.resume();
+  await expect(slider).toHaveValue("61");
   await expect(mine).toContainText("2:40");
   // Kommer man dertil uden at have læst det, står det først, når North selv er fremme.
   await slider.fill("50");
