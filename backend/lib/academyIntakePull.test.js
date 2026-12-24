@@ -285,6 +285,29 @@ test("pullWeeklyAcademyIntake (#6666): uden profil og uden facilitet = niveau 0,
   assert.equal(seen[0].generatorOptions, null);
 });
 
+test("#8521: hver hentning trækker sine egne tal, og et frø giver de samme tal igen", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-08-19T10:00:00Z") });
+  const draws = async (opts = {}) => {
+    let input;
+    await pullWeeklyAcademyIntake(buildMockSupabase({
+      ageRows: [{ age_focus: "17", effective_from: "2026-08-01T00:00:00Z" }], ageShare: { share: 0.4 },
+    }), {
+      teamId: "team-A",
+      now: new Date("2026-08-19T10:00:00Z"),
+      isEnabled: async () => true,
+      loadProfileState: async () => ({ tier: 1, effective: null }),
+      seedCohortFn: async (_sb, cohort) => { input = cohort; return []; },
+      deriveRiders: async () => {},
+      ...opts,
+    });
+    return { cohort: input.rng(), ageFocus: input.generatorOptions.ageFocus.rng() };
+  };
+  const [first, second] = [await draws(), await draws()];
+  assert.notEqual(first.cohort, second.cohort, "samme hold og uge, men hver sit kuld");
+  assert.notEqual(first.ageFocus, second.ageFocus);
+  assert.deepEqual(await draws({ seed: 1 }), await draws({ seed: 1 }));
+});
+
 test("pullWeeklyAcademyIntake (happy path): genererer niveau-0-kuldet, kører derive, sætter provisorisk værdi 1.000-5.000 EFTER derive", async () => {
   const supabase = buildMockSupabase({ claimed: false });
   const derivedCalls = [];
@@ -452,6 +475,21 @@ test("pullWeeklyAcademyIntake (#6666): genkørbar — efter en fejl kan samme ug
   assert.equal(third.alreadyPulled, true, "efter et vellykket forsøg er ugen hentet");
 });
 
+test("pullWeeklyAcademyIntake (#8521): kan fordelingen ikke læses, er ugen ikke brugt, og næste forsøg giver et kuld", async () => {
+  const supabase = buildMockSupabase();
+  await assert.rejects(pullWeeklyAcademyIntake(supabase, pullOpts({ loadPotentialP: async () => { throw new Error("timeout"); } })), /timeout/);
+  assert.equal(supabase._capture.upserts.length, 0, "ugen må ikke være reserveret, når læsningen fejler");
+
+  const agreed = { anchors: {}, academyDecay: 0.8 }; // opdigtet: kun til at se, at samme tal gives videre
+  let handedOver = null;
+  const retry = await pullWeeklyAcademyIntake(supabase, pullOpts({
+    loadPotentialP: async () => agreed,
+    seedCohortFn: async (_sb, input) => { handedOver = await input.loadPotentialP(); return ["rider-1"]; },
+  }));
+  assert.equal(retry.alreadyPulled, false);
+  assert.equal(handedOver, agreed, "kuldet trækkes med de tal, der blev læst først");
+});
+
 test("pullWeeklyAcademyIntake (#6666): fejler oprydningen af kuldet, BEHOLDES claimet (intet dobbelt-kuld)", async () => {
   const supabase = buildMockSupabase({ failRiderDelete: true });
   await assert.rejects(
@@ -489,6 +527,7 @@ test("seedAcademyCohortForTeam (#6666): fejler intake-indsættelsen, slettes de 
       existingNames: new Set(),
       rng: () => 0.5,
       countOverride: 2,
+      loadPotentialP: async () => null,
     }),
     /intake boom/,
   );

@@ -84,8 +84,8 @@ for (const language of ["en", "da"]) {
     }
     const editable = page.locator("#race-col-editable-one-day");
     await editable.getByTestId("race-rider-order").nth(2).click();
-    await editable.getByRole("button", { name: language === "da" ? /Sprint-kaptajn/ : /Sprint captain/ }).click();
-    await expect(editable.getByTestId("race-rider-order").nth(2)).toContainText(language === "da" ? "Sprint-kaptajn" : "Sprint captain");
+    await editable.getByRole("button", { name: language === "da" ? /Sprinter/ : /Sprinter/ }).click();
+    await expect(editable.getByTestId("race-rider-order").nth(2)).toContainText(language === "da" ? "Sprinter" : "Sprinter");
     await page.setViewportSize({ width: 320, height: 844 });
     const narrowOverflow = await editable.evaluate(node => node.scrollWidth - node.clientWidth);
     expect(narrowOverflow).toBeLessThanOrEqual(1);

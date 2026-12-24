@@ -3,7 +3,9 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Tabs, TabList, Tab, ChevronLeftIcon } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
-import { usePlanningFlags } from "../lib/usePlanningWorkbenchFlag.ts"; // #7535, #8419
+import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx"; // #8419
+import { newPlanningWasDefault, usePlanningFlags } from "../lib/usePlanningWorkbenchFlag.ts"; // #7535, #8419
+import { planningDefaultTarget } from "../lib/planningDefaultRoute.ts"; // #8419
 import RaceHubBoard from "../components/racehub/RaceHubBoard.jsx";
 import SeasonView from "../components/racehub/SeasonView.jsx";
 import SeasonDayToggle from "../components/racehub/SeasonDayToggle.jsx";
@@ -65,7 +67,10 @@ export default function PlanningHubPage() {
   const planningFlags = usePlanningFlags();
   // #9504: kendes svaret allerede (appens faelles laesning), aabnes den rigtige side straks. Ellers vises den gamle
   // side med det samme som foer (aldrig en ventetid), og et svar efter FLAG_WAIT_MS flytter ikke spilleren.
+  // #8419: var den nye side standard ved det seneste svar, ventes der (højst FLAG_WAIT_MS) på det nye med et skelet,
+  // så den gamle side ikke blinker frem først.
   const [flagsLate, setFlagsLate] = useState(false);
+  const [waitForFlags] = useState(newPlanningWasDefault);
   useEffect(() => {
     if (planningFlags) return undefined;
     const id = setTimeout(() => setFlagsLate(true), FLAG_WAIT_MS);
@@ -76,7 +81,7 @@ export default function PlanningHubPage() {
   // URL'en ER fane-tilstanden (#3102 etape 2-læringen) — ingen useState-kopi,
   // så browserens tilbage/frem flytter fanen med.
   const tabParam = searchParams.get("tab");
-  const tab = VALID_TABS.includes(tabParam) ? tabParam : "selection";
+  const tab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "selection";
 
   function changeTab(next) {
     setSearchParams(prev => {
@@ -130,15 +135,11 @@ export default function PlanningHubPage() {
     }, { replace: true });
   }
 
-  // #8419: med kontakten planning_v2_default_8419 er den nye side standard for Holdudtagelse. Formplan,
-  // Strategi og Kalender-fanerne bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
-  if (planningFlags?.v2Default && !flagsLate && tab === "selection") {
-    const next = new URLSearchParams(searchParams);
-    if (next.get("view") === "season") next.set("mode", "season");
-    next.delete("view");
-    const qs = next.toString();
-    return <Navigate to={`/planning/workbench${qs ? `?${qs}` : ""}`} replace />;
-  }
+  // #8419: med kontakten planning_v2_default_8419 er den nye side standard for Holdudtagelse og Kalender (Maaned).
+  // Formplan og Strategi bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
+  const defaultTarget = planningFlags?.v2Default && !flagsLate ? planningDefaultTarget(tab, searchParams) : null;
+  if (defaultTarget) return <Navigate to={defaultTarget} replace />;
+  if (!planningFlags && !flagsLate && waitForFlags && planningDefaultTarget(tab, searchParams)) return <PlanningSkeleton />;
 
   return (
     <div className="max-w-[1600px] mx-auto">
@@ -146,14 +147,16 @@ export default function PlanningHubPage() {
           fundet"-fallback giver en escape hvis manageren står på en anden
           fane) — samme afvejning som da den boede på RacesPage. */}
       <OnboardingTour pageKey="races" steps={racesTourSteps} />
-      {/* #7535: knappen findes kun naar kontakten planning_workbench er taendt for spilleren (beta foerst). */}
+      {/* #7535: knappen findes kun naar planning_workbench er taendt for spilleren. Er den nye side standard,
+          er der intet at proeve: fanen Holdudtagelse foerer derhen. Kom svaret for sent til at skifte side, er
+          knappen vejen derhen. */}
       <PageHeader
         title={t("hub.title")}
         // #8069 T01: fristen er én linje i hovedet, ikke en boks før fanerne.
         // Kun en undertitel naar der ER en frist: ellers giver PageHeader et tomt <p>.
         subtitle={hasHeaderDeadline(selectionReminder) ? <SelectionDeadlineLine reminder={selectionReminder} /> : null}
         // @ts-ignore: PageHeader udleder actions som null-only fra sin default
-        actions={workbenchEnabled === true ? (
+        actions={workbenchEnabled === true && (!planningFlags?.v2Default || flagsLate) ? (
           <Link to="/planning/workbench" className={buttonClass({ variant: "secondary", size: "sm" })}>
             {t("hub.tryWorkbench")}
           </Link>

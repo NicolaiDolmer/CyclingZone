@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (22/12 kl. 15.45):** **Live i dag:** #9705 `2d9cbc11d` (tjek dagslukningen efter kl. 20) · #9715 `f9287af48` · #9682 · #9694 · #9689. **Ejer-ja, rettes og merges:** #9714, #9712, #9716, #9717, #9696, #9698 (slukket). **Gør det begyndte færdigt før nyt; mål CPU/RAM/SSD før ny opgave.** **#8810:** potentialet ligger stille, prognosen er det dynamiske tal; 30+ får rettet tal; live før søndag 27/12, prøvetal vises først. **#8531:** gradvis aldring er fast regel også fra S8; særskilt ja før tænding. **#8698:** IBM Plex Sans bygges; ja før live. **#9704/#9588:** træning og skifte skilles ad; kl. 24 tændes 23/12 før kl. 20, hvis grønt. **På vej til merge (ejer-ja):** #9738 lettere lokale tests (#9303) · `fix/9461-points-chart` rigtige point + spurttekster (#7860) · `fix/9464-division-names`. **Efter 26/12:** #7964. **#9580** efter #9717. **#9482/#9734: spørg ejeren igen sidst på dagen 22/12.** **Frister:** 22/12 #9431 · 23/12 generalprøve · 24/12 #8531 · 25/12 #6912 · 26/12 kl. 17 #9258. Codex: #9685, #9666/#9686, #9651, #9693; #9479 på pause til 26/12. PR-kø: #9644.
+> **🎯 Next action (22/12 kl. 23):** **Merge-køen (ejer-ja):** #9742, #9750, #9746, #9757; slukket: #9739, #9696, #9759, #9720, #9698, #9697, #9719; #9703 når den er grøn. **Kalender S7** skrives, når G5 er grøn (#9431). **Gør det begyndte færdigt før nyt; mål CPU/RAM/SSD før ny opgave.** **#8810:** potentialet ligger stille, prognosen er det dynamiske tal; 30+ får rettet tal; live før søndag 27/12, vis prøvetal først. **#8531:** gradvis aldring er fast regel også fra S8; ja før tænding. **#9545:** ejer-ja, tændes før skiftet, senest 25/12, når hullet er lukket. **#8931:** kun startklare hold har plads. **#5115:** egen sponsor nu, sponsor to senere; briller B; efter skiftet. **#8698:** IBM Plex Sans; ja før live. **#9704/#9588:** træning og skifte skilles ad; kl. 24 kræver nyt ja 23/12, før 19.55. **Efter 26/12:** #7964, #9734 (mailen). **#9580** kan tages. **Frister:** 23/12 kl. 18 generalprøve · 24/12 #8531 · 25/12 #6912 · 26/12 kl. 17 #9258. Codex: #9685, #9666/#9686, #9651, #9693, #9479.
 >
-> **🤖 Working agent:** Claude (NDolmerPC) er dirigent; bølge og fem spor kører. Codex fører sine egne PR'er.
+> **🤖 Working agent:** Claude (NDolmerPC) er dirigent; bølge og spor kører. Codex fører sine egne PR'er.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,8 +16,8 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **22/12** · 7.681 `e22e1653c` 197 manglende afgange i rytternes historik (#9634), live.
-- **21/12** · #9526 `98025faaf` prognose efter skiftet følger motoren (#8966), ikke tjekket i spillet.
+- **22/12** · slukket: #9740 `9af9b820c` gradvis aldring · #9722 `441dca34c` træning kl. 24. · 7.684: #9749 `19f2a89a7` bonustilbud skjult under skiftet · #9745 `899ca4187` sidste sæsons bonus væk.
+- **22/12** · 7.683: #9721 `80384d279` kalender S7 kender grupperne · #9717 `81d8a3e19` søgbart land · #9747 `fe64e1439` generalprøve. · 7.682: #9714, #9716, #9712, #9741, #9482 (#8681 åben).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

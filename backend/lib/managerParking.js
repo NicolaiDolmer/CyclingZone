@@ -51,6 +51,7 @@ import { computeIsPro } from "./entitlement.js";
 import { resolveReturningPlacement } from "./returningPlacement.js";
 import { reconcileAiTeamsForPool } from "./aiTeamGenerator.js";
 import { ensureMandateForReturningTeam } from "./boardMandateEngine.js";
+import { readBoardProfileAbilitiesForSeasonEnd } from "./boardProfileAbilitiesSeasonEnd9545.ts";
 import { findSeasonByNumber, SUNDAY_TRANSITION_FROM_SEASON } from "./seasonLookup.js";
 
 // Holdfelterne sweepen, CLI'en og dry-run'et læser. Samlet ét sted, så de tre
@@ -301,7 +302,8 @@ export async function pickReturningDivision(supabase, { teamId, seasonNumber = n
  *
  * @param {{ supabase: object, teamId: string, pickDivision?: Function,
  *           reconcileAiTeams?: Function, mandateSeasonNumber?: number|null,
- *           ensureReturningMandate?: Function, comeback?: SeasonComeback | null }} args
+ *           ensureReturningMandate?: Function, comeback?: SeasonComeback | null,
+ *           abilitiesOn?: boolean }} args
  * @returns {Promise<{ unparked: boolean, division: number, leagueDivisionId: any }>}
  */
 export async function unparkTeam({
@@ -312,6 +314,7 @@ export async function unparkTeam({
   mandateSeasonNumber = null,
   ensureReturningMandate = ensureMandateForReturningTeam,
   comeback = null,
+  abilitiesOn,
 }) {
   const client = /** @type {import("@supabase/supabase-js").SupabaseClient} */ (supabase);
   if (!client?.from) throw new Error("Supabase client required");
@@ -358,7 +361,7 @@ export async function unparkTeam({
 
   if (unparked && leagueDivisionId != null) {
     try {
-      await reconcileAiTeams({ supabase, poolId: leagueDivisionId });
+      await reconcileAiTeams({ supabase, poolId: leagueDivisionId, openingSeasonNumber: mandateSeasonNumber });
     } catch (err) {
       console.error(`  ⚠️  managerParking: AI-reconcile efter genindplacering af ${teamId} i pulje ${leagueDivisionId} fejlede (ikke-fatal):`, err?.message || err);
       captureException(err, { tags: { flow: "manager_parking", stage: "unpark_reconcile" }, extra: { teamId, poolId: leagueDivisionId } });
@@ -366,7 +369,7 @@ export async function unparkTeam({
   }
   // #6773: holdet får et mandat for den sæson det nu spiller (næste sæson ved
   // skiftet, ellers den aktive). Kaster aldrig, så genindplaceringen står.
-  if (unparked) await ensureReturningMandate(supabase, { teamId, seasonNumber: mandateSeasonNumber });
+  if (unparked) await ensureReturningMandate(supabase, { teamId, seasonNumber: mandateSeasonNumber, abilitiesOn });
   return { unparked, division, leagueDivisionId };
 }
 
@@ -378,14 +381,15 @@ export async function unparkTeam({
  *
  * @param {{ supabase: object, teams: object[], pickDivision?: Function,
  *           reconcileAiTeams?: Function, mandateSeasonNumber?: number|null,
- *           ensureReturningMandate?: Function, now?: Date, fill?: typeof fillComebackSquad }} args
+ *           ensureReturningMandate?: Function, now?: Date, fill?: typeof fillComebackSquad,
+ *           abilitiesOn?: boolean }} args
  * @returns {Promise<{ candidates: number, unparked: number, skipped: number,
  *           failedTeamIds: string[], placements: Array<{ teamId: string,
  *           division: number, leagueDivisionId: any }> }>}
  */
 export async function unparkSignedUpTeams({
   supabase, teams, pickDivision, reconcileAiTeams, mandateSeasonNumber = null, ensureReturningMandate,
-  now, fill = fillComebackSquad,
+  now, fill = fillComebackSquad, abilitiesOn,
 }) {
   const candidates = selectTeamsToUnpark({ teams });
   /** @type {Omit<SeasonComeback, "team"> | null} */
@@ -402,7 +406,7 @@ export async function unparkSignedUpTeams({
     try {
       const candidate = /** @type {SeasonComeback["team"]} */ (team);
       const result = await unparkTeam({
-        supabase, teamId: candidate.id, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate,
+        supabase, teamId: candidate.id, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, abilitiesOn,
         comeback: receiving ? { ...receiving, team: candidate } : null,
       });
       if (result.unparked) {
@@ -509,7 +513,10 @@ async function writeSweepMarker(supabase, seasonId, now) {
  *           seasonId: string, now?: Date, days?: number,
  *           teams?: object[], users?: object[], subscriptions?: object[],
  *           pickDivision?: Function, reconcileAiTeams?: Function,
- *           mandateSeasonNumber?: number|null, ensureReturningMandate?: Function }} args
+ *           mandateSeasonNumber?: number|null, ensureReturningMandate?: Function,
+ *           abilitiesOn?: boolean }} args
+ *   `abilitiesOn` (#9545): bestyrelsens kontakt, som processSeasonEnd allerede har læst.
+ *   Mangler den (det manuelle script), læses den strengt her, før noget er skrevet.
  */
 export async function runParkingSweep({
   supabase,
@@ -523,6 +530,7 @@ export async function runParkingSweep({
   reconcileAiTeams,
   mandateSeasonNumber = null,
   ensureReturningMandate,
+  abilitiesOn: knownAbilitiesOn,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (seasonId == null) throw new Error("runParkingSweep: seasonId required (idempotency per season)");
@@ -533,12 +541,13 @@ export async function runParkingSweep({
     return { alreadySwept: true, seasonId, park: null, unpark: null, signupsReset: null, signupsResetError: null };
   }
 
+  const abilitiesOn = knownAbilitiesOn ?? await readBoardProfileAbilitiesForSeasonEnd(supabase);
   const inputs = (teams && users && subscriptions)
     ? { teams, users, subscriptions }
     : await loadParkingInputs({ supabase });
 
   const park = await parkDormantTeams({ supabase, ...inputs, now, days });
-  const unpark = await unparkSignedUpTeams({ supabase, teams: inputs.teams, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, now });
+  const unpark = await unparkSignedUpTeams({ supabase, teams: inputs.teams, pickDivision, reconcileAiTeams, mandateSeasonNumber, ensureReturningMandate, now, abilitiesOn });
 
   /** @type {number|null} */
   let signupsReset = null;

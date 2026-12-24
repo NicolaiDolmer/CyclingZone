@@ -35,6 +35,8 @@ import ScoutJobsTable from "../components/scouting/ScoutJobsTable";
 import MissionSheet from "../components/scouting/MissionSheet";
 import ScoutsOverview from "../components/scouting/ScoutsOverview";
 import { useScoutingV2Flag } from "../lib/useScoutingV2Flag";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { stripTabCount } from "../lib/titlesTabCounts.ts";
 import { buildScoutReportRows } from "../lib/scoutReportRows";
 import { useScouting } from "../lib/useScouting";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear";
@@ -538,6 +540,7 @@ export default function ScoutingCentralPage() {
   // #3657: ryttertype-navne (samme namespace som RiderFilters/RiderScoutingTab)
   // til mission-scope "type" — både i formens dropdown og i queue/shortlist-labels.
   const { t: tTypes } = useTranslation("riderTypes");
+  const titlesTabCounts = useTitlesTabCounts();
   const navigate = useNavigate();
   const central = useScoutingCentral();
   const [cancellingId, setCancellingId] = useState(null);
@@ -639,7 +642,9 @@ export default function ScoutingCentralPage() {
         <Tabs value={tab} onChange={changeTab} className="mb-3">
           <TabList label={t("tabs.label")}>
             <Tab value="jobs">{t("tabs.jobs")}</Tab>
-            <Tab value="reports">{t("tabs.reports", { count: reportCount })}</Tab>
+            <Tab value="reports">
+              {titlesTabCounts ? stripTabCount(t("tabs.reports", { count: reportCount })) : t("tabs.reports", { count: reportCount })}
+            </Tab>
           </TabList>
         </Tabs>
         {/* Tabellen er altid monteret (skjult på Jobs), så fanens tal er det synlige antal fra start. */}

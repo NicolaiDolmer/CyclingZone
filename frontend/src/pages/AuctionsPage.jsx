@@ -6,6 +6,9 @@ import { useAuctionData, useAuctionEvents } from "../data/auctionData.ts";
 import { Link, NavLink, useSearchParams } from "react-router";
 import RiderFilters, { DEFAULT_FILTERS } from "../components/RiderFilters";
 import { useClientRiderFilters } from "../lib/useRiderFilters";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { stripTabCount } from "../lib/titlesTabCounts.ts";
+import { TabCount } from "../components/ui/Tabs.jsx";
 import { ABILITY_STATS } from "../lib/abilities";
 import { ConfettiModal } from "../components/ConfettiModal";
 import { RacePriceModal } from "../components/RacePriceModal";
@@ -24,6 +27,8 @@ import { pickFirstBidRecommendation } from "../lib/firstBidRecommendation";
 import AuctionsSidebarFeed from "../components/AuctionsSidebarFeed";
 import OverbidToast from "../components/OverbidToast";
 import CountdownRing from "../components/CountdownRing";
+import { AuctionPauseNotice } from "../components/AuctionSeasonNotice.tsx";
+import { useAuctionSeasonChange } from "../data/auctionSeasonChange.ts";
 import WatchlistStar from "../components/WatchlistStar";
 import { BidConfirmModal } from "../components/BidConfirmModal";
 import useStatsToggle from "../lib/useStatsToggle";
@@ -170,18 +175,23 @@ function AuctionLeaderLine({ auction, t, className = "" }) {
 // helt fremme ved 1440 px. Førerens navn afkortes (fuldt navn i tooltip).
 const BID_GRID = "grid grid-cols-[9rem_4rem_auto] items-center gap-x-2";
 
+// #9447: på berøringsskærm er skriften 16 px (ellers zoomer iPhone ind), vist i
+// 75 % (= 12 px som på computeren), så rækken og kolonnerne har samme mål som før.
+const TOUCH_BID_FIELD = "pointer-coarse:-my-1 pointer-coarse:origin-left pointer-coarse:scale-75 pointer-coarse:text-base";
+
 function auctionState(auction, ctx) {
   const r = auction.rider;
   const isMyRider = r?.team_id === ctx.myTeamId;
   const isSeller = isManagerSeller(auction, ctx.myTeamId);
   const imWinning = getAuctionLeaderId(auction) === ctx.myTeamId;
   const isOverbid = isOverbidForMe(auction, ctx.myTeamId);
-  const canBid = !isMyRider && auction.status !== "completed";
+  const paused = Boolean(ctx.seasonChange?.paused) && auction.status !== "completed"; // #8875
+  const canBid = !isMyRider && auction.status !== "completed" && !paused;
   // #9158: dine førende senior-bud tæller med i senior-pladserne, og et bud du
   // allerede fører, beholder sin plads (samme logik som main #9169).
   const bidRoom = computeBidRoom({ isYouth: auction.is_youth, seniorCount: ctx.seniorCount, seniorLeads: ctx.seniorLeads ?? 0, leadsThis: imWinning && holdsSeniorSeat(auction), heldSquad: imWinning ? auction.reservation_squad : null, academySquadCounts: ctx.academySquadCounts, birthdate: r?.birthdate, seasonYear: ctx.seasonYear });
   const roomBlocked = canBid && !imWinning && bidRoom.blocked;
-  return { r, isMyRider, isSeller, imWinning, isOverbid, canBid, bidRoom, roomBlocked };
+  return { r, isMyRider, isSeller, imWinning, isOverbid, canBid, bidRoom, roomBlocked, paused };
 }
 
 function useRowBidding(auction, ctx, t) {
@@ -206,7 +216,8 @@ function endTimeLabel(end, lang) {
   return new Date(end).toLocaleTimeString(lang || "en", { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 }
 
-function TimeLeft({ end, status }) {
+/** @param {{ end: any, status: any, paused?: boolean }} props */
+function TimeLeft({ end, status, paused = false }) {
   const { t, i18n } = useTranslation("auctions");
   const [msLeft, setMsLeft] = useState(/** @type {number | null} */ (null));
   // #8290: layout effect, så en forlænget slut-tid når tallet i samme commit som prisen.
@@ -218,6 +229,7 @@ function TimeLeft({ end, status }) {
     return () => clearInterval(tick);
   }, [end, status]);
   if (status === "completed") return <span className="text-xs text-cz-3">{t("timer.completed")}</span>;
+  if (paused) return <span className="text-xs text-cz-3">{t("seasonChange.pausedTimer")}</span>;
   if (msLeft == null) return null;
   if (msLeft <= 0) return <span className="text-xs text-cz-3">{t("timer.expired")}</span>;
   if (msLeft <= 10000) return <CountdownRing closesAt={end} />;
@@ -339,7 +351,7 @@ function SortHeaderButton({ sortKey, label, sort, sortDir, onSort, className = "
 // 26 px høje kontroller; buddet og tiden står i deres egne kolonner.
 function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, standard = false }) {
   const { t } = useTranslation(["auctions", "common"]);
-  const { canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
+  const { canBid, imWinning, isSeller, bidRoom, roomBlocked, paused } = auctionState(auction, ctx);
   const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, resetBidText, handleBid, riderName, myProxy } = useRowBidding(auction, ctx, t);
   return (
     <div className="flex flex-col gap-0.5">
@@ -355,7 +367,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
           </span>
         </span>
         <span className="text-right" data-tour={isFirst ? "auctions-countdown" : undefined}>
-          <TimeLeft end={auction.calculated_end} status={auction.status} />
+          <TimeLeft end={auction.calculated_end} status={auction.status} paused={paused} />
         </span>
         </>)}
         {/* standard: feltet står til venstre i cellen, så felterne flugter ned gennem rækkerne (Byd og Hæv er ikke lige brede); ··· står yderst til højre. */}
@@ -379,7 +391,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
                 wrapperClassName="contents"
                 feedbackClassName="text-3xs text-cz-danger max-w-[90px] leading-tight"
-                className={`${standard ? "w-18 px-1" : "w-20 px-2"} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
+                className={`${standard ? "w-18 px-1 pointer-coarse:-me-6 pointer-coarse:w-24" : "w-20 px-2 pointer-coarse:-me-[1.667rem] pointer-coarse:w-[6.667rem]"} ${TOUCH_BID_FIELD} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
               />
               {/* #4628: rækkeknapper er aldrig guld (T2); guld er bundarkets ene Byd. */}
               <button
@@ -493,7 +505,7 @@ function ProxyControls({ bidding, t }) {
           aria-label={t("auctions:bid.proxy.inputAria")}
           wrapperClassName="min-w-0 flex-1"
           feedbackClassName="text-3xs text-cz-danger leading-tight"
-          className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm text-cz-1 focus:border-cz-accent focus:outline-hidden"
+          className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm pointer-coarse:text-base text-cz-1 focus:border-cz-accent focus:outline-hidden"
         />
         <Button
           variant="secondary" size="sm"
@@ -521,7 +533,7 @@ function ProxyControls({ bidding, t }) {
 function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy = false, startWithBid = false }) {
   const { t, i18n } = useTranslation(["auctions", "common", "riders"]);
   const typeLabel = useTypeColumnLabel();
-  const { r, canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
+  const { r, canBid, imWinning, isSeller, bidRoom, roomBlocked, paused } = auctionState(auction, ctx);
   const bidding = useRowBidding(auction, ctx, t);
   const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, resetBidText, handleBid, riderName } = bidding;
   const age = ageForSeason(r?.birthdate, ctx.seasonYear);
@@ -551,8 +563,8 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
             {age != null ? t("auctions:sheet.meta", { seller: getAuctionSellerLabel(auction), age }) : getAuctionSellerLabel(auction)}
           </span>
           <span className="flex items-center gap-1.5">
-            <TimeLeft end={auction.calculated_end} status={auction.status} />
-            {auction.status !== "completed" && auction.calculated_end && (
+            <TimeLeft end={auction.calculated_end} status={auction.status} paused={paused} />
+            {auction.status !== "completed" && !paused && auction.calculated_end && (
               <span className="whitespace-nowrap text-3xs text-cz-3">{endTimeLabel(auction.calculated_end, i18n.language)}</span>
             )}
             {/* Ønskelisten var på telefonens kort før #9011; den bor nu her. */}
@@ -616,7 +628,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
                   data-testid="auction-sheet-bid-input"
                   wrapperClassName="min-w-0"
                   feedbackClassName="text-2xs text-cz-danger"
-                  className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm text-cz-1 focus:border-cz-accent focus:outline-hidden"
+                  className="min-h-11 w-full rounded-cz border border-cz-border bg-cz-card px-3 py-2 font-mono text-sm pointer-coarse:text-base text-cz-1 focus:border-cz-accent focus:outline-hidden"
                 />
               </label>
               <Button
@@ -646,7 +658,8 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
         ) : (
           // #8784: en afsluttet auktion har intet budfelt og heller ingen tom streg.
           // #9580: din egen rytter uden budfelt viser heller ingen streg; arket slutter bare.
-          isSeller ? <p className="text-xs text-cz-3">{t("auctions:bid.sellerLabel")}</p> : null
+          isSeller ? <p className="text-xs text-cz-3">{t("auctions:bid.sellerLabel")}</p>
+            : paused ? <AuctionPauseNotice change={ctx.seasonChange} /> : null
         )}
         {r?.id && (
           <Link to={`/riders/${r.id}`} className={`${buttonClass({ variant: "secondary", size: "sm" })} w-full justify-center`} data-testid="auction-open-profile">
@@ -673,6 +686,7 @@ function useStoredFlag(key) {
 export default function AuctionsPage() {
   const { t, i18n } = useTranslation(["auctions", "common", "finance", "riders"]);
   const marketBalance = useMarketBalance();
+  const seasonChange = useAuctionSeasonChange(); // #8875
   const reputationOn = useRiderReputation();
   const auctionsTourSteps = useMemo(() => getAuctionsTourSteps(t), [t]);
   // #1162: hoisted hertil (fra AuctionsContent) så rider-listen kan dekoreres med
@@ -776,6 +790,7 @@ export default function AuctionsPage() {
   // dækker alle kolonner. Valget gemmes på kontoen; det gamle valg på enheden
   // (kun evnerne) er startpunktet, så ingen mister det.
   const tableEngine = auctionTableEngine(useTableEngine("auctions"), isMobile);
+  const titlesTabCounts = useTitlesTabCounts();
   const { visibleStats, toggleStat, showAll, hideAll } = deviceStats;
   const { t: tCommon } = useTranslation("common");
   const { t: tRider } = useTranslation("rider");
@@ -1212,7 +1227,7 @@ export default function AuctionsPage() {
   const bidCtx = {
     myTeamId, myBalance, reservedBalance, seniorCount: currentRiderCount, seniorLeads: myLeadingAuctions.filter(holdsSeniorSeat).length, academySquadCounts, seasonYear, scouting,
     handleBid, handleSetProxy, handleRemoveProxy, requestBidConfirm,
-    watchlist, toggleWatchlist, reputationOn,
+    watchlist, toggleWatchlist, reputationOn, seasonChange,
   };
   const [phoneActionKey, setPhoneActionKey] = useState(AUCTION_PHONE_DEFAULTS.at(-1));
   const auctionColumns = buildAuctionColumns({
@@ -1223,7 +1238,7 @@ export default function AuctionsPage() {
   });
 
   const FILTER_TABS = [
-    { key: "my-situation", label: t("auctions:filter.mySituation", { count: mySituationCount }) },
+    { key: "my-situation", label: t("auctions:filter.mySituation", { count: mySituationCount }), waiting: mySituationCount },
     { key: "all",          label: t("auctions:filter.all", { count: auctions.length }) },
     { key: "other",        label: t("auctions:filter.otherManagers", { count: otherManagerCount }) },
   ];
@@ -1365,6 +1380,7 @@ export default function AuctionsPage() {
         }
       />
 
+      {seasonChange?.paused && <AuctionPauseNotice change={seasonChange} className="mb-3" />}
 
       {/* #4628: de tre visnings-filtre er nu kanoniske underline-Tabs
           (PAGE_TEMPLATES: "Tabs are underline-tabs, never buttons"), ikke seks
@@ -1374,7 +1390,9 @@ export default function AuctionsPage() {
         <Tabs value={displayFilter} onChange={pickFilter} className="mb-3">
           <TabList label={t("auctions:page.title")}>
             {FILTER_TABS.map(tab => (
-              <Tab key={tab.key} value={tab.key} className="tabular-nums">{tab.label}</Tab>
+              <Tab key={tab.key} value={tab.key} className="tabular-nums">
+                {titlesTabCounts ? <>{stripTabCount(tab.label)}{tab.waiting ? <TabCount value={tab.waiting} /> : null}</> : tab.label}
+              </Tab>
             ))}
           </TabList>
         </Tabs>
@@ -1658,7 +1676,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
             {form === "phone" && <>
               <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} mineOnly className="leading-none" />
               <span data-tour={a.id === firstAuctionId ? "auctions-countdown" : undefined}>
-                <TimeLeft end={a.calculated_end} status={a.status} />
+                <TimeLeft end={a.calculated_end} status={a.status} paused={ctx.seasonChange?.paused} />
               </span>
             </>}
           </span>
@@ -1683,7 +1701,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
         desktopOnly: true,
         render: (a) => (
           <span data-tour={a.id === firstAuctionId ? "auctions-countdown" : undefined}>
-            <TimeLeft end={a.calculated_end} status={a.status} />
+            <TimeLeft end={a.calculated_end} status={a.status} paused={ctx.seasonChange?.paused} />
           </span>
         ),
       },
@@ -1776,7 +1794,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
             {amount(a.current_price ?? 0)}
           </span>
           <span data-tour={a.id === firstAuctionId ? "auctions-countdown" : undefined}>
-            <TimeLeft end={a.calculated_end} status={a.status} />
+            <TimeLeft end={a.calculated_end} status={a.status} paused={ctx.seasonChange?.paused} />
           </span>
         </span>
       ),

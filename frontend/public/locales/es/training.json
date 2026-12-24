@@ -43,6 +43,7 @@
     "pressResultInstant": "{trained, plural, one {# ciclista entrenado} other {# ciclistas entrenados}} ahora.{waiting, plural, =0 {} one { # de ellos corre hoy; la carrera se liquida tras la etapa.} other { # de ellos corren hoy; la carrera se liquida tras la etapa.}}",
     "settled": "El entrenamiento de hoy está liquidado.",
     "previousOpen": "Se está contando el entrenamiento de ayer. Podrás guardar de nuevo cuando termine.",
+    "seasonOpening": "La temporada {season} está a punto de empezar. El entrenamiento vuelve en unos minutos.",
     "noRaceDay": "Hoy no hay día de carrera, así que no hay nada que bloquear.",
     "error": "No se pudo bloquear hoy. Inténtalo de nuevo.",
     "errorInstant": "Entrenar ahora no se completó. Inténtalo de nuevo.",

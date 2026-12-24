@@ -8,7 +8,7 @@ const fromSeason = { id: 's6', number: 6 };
 const toSeason = { id: 's7', number: 7 };
 
 /** Small query fake: applies the filters, so a wrong filter gives a wrong answer. */
-function fakeDb({ planned = START, plannedError = null, tables = {}, receipt = null } = {}) {
+function fakeDb({ planned = START, plannedError = null, tables = {}, receipt = null, cutoverState = null } = {}) {
   const calls = [];
   const data = {
     app_config: planned == null ? [] : [{ key: 'season_transition_planned_at', value: planned }],
@@ -22,6 +22,8 @@ function fakeDb({ planned = START, plannedError = null, tables = {}, receipt = n
   return { calls, async rpc(name) {
     calls.push(name);
     if (name === 'read_season_cutover_preparation') return { data: receipt, error: null };
+    // #9704: null = the migration has not been applied yet.
+    if (name === 'training_cutover_state') return cutoverState ? { data: cutoverState, error: null } : { data: null, error: { code: 'PGRST202', message: 'function not found' } };
     if (name === 'claim_season_cutover') return { data: { status: 'busy' }, error: null };
     return { data: null, error: { message: `unexpected rpc ${name}` } };
   }, from(table) {
@@ -101,6 +103,32 @@ test('#9435: the list names every open item, and is empty when all is closed', a
   assert.match(blockers[1].detail, /: 2$/);
   assert.match(blockers[4].detail, /: 1$/);
   assert.equal(blockers[0].code, 'held_sale_escrows');
+});
+
+const openTraining = [
+  { season_id: 's6', team_id: 't1', tick_date: '2026-12-25', status: 'partial' },
+  { season_id: 's6', team_id: 't1', tick_date: '2026-12-26', status: 'pending' },
+];
+
+test('#9704: open training holds the cutover back only until the migration is applied', async () => {
+  const list = cutoverState => listSeasonCutoverBlockers({
+    supabase: fakeDb({ cutoverState, tables: { training_date_work: openTraining } }), fromSeason, now: new Date(START) });
+  assert.deepEqual((await list(null)).map(({ reason }) => reason), ['earlier_training_dates', 'final_training']);
+  assert.deepEqual(await list({ supported: true }), [], 'players decide when they train; the cutover does not wait');
+});
+
+test('#9704: with the migration the worker reaches its claim although training is open', async () => {
+  const supabase = fakeDb({ cutoverState: { supported: true }, tables: { training_date_work: openTraining } });
+  assert.deepEqual(await withSeasonCutoverWorker({ supabase, fromSeason, toSeason: { ...toSeason, status: 'upcoming', start_date: '2026-12-27' },
+    now: new Date(START), clock: () => new Date(START), work: async () => assert.fail('no work') }), { status: 'busy' });
+  assert.ok(supabase.calls.includes('claim_season_cutover'));
+});
+
+test('#9704: an unreadable cutover state stops the cutover instead of guessing', async () => {
+  const supabase = fakeDb();
+  const rpc = supabase.rpc;
+  supabase.rpc = async name => name === 'training_cutover_state' ? { data: null, error: { code: '57014', message: 'timeout' } } : rpc(name);
+  await assert.rejects(listSeasonCutoverBlockers({ supabase, fromSeason, now: new Date(START) }), /training cutover state: timeout/);
 });
 
 const runWorker = (supabase, at) => withSeasonCutoverWorker({

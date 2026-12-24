@@ -85,7 +85,7 @@
     },
     "sprint": {
       "name": "Spurt",
-      "description": "Holdet sparer spurteren til målet og kører spurttog de sidste 10 km.",
+      "description": "Holdet sparer sprinteren til målet og kører spurttog de sidste 10 km.",
       "named": "Spurt til {name}"
     },
     "break": {
@@ -113,7 +113,7 @@
       "leaderFinal": "Sparer sig og kører for et resultat på de sidste 10 km. Et angreb vælger du selv.",
       "ownResult": "Kører sit eget løb for et resultat.",
       "breakaway": "Prøver at komme med i udbruddet.",
-      "sprintTrain": "Din spurtkaptajn skal have et tog på de sidste 10 km.",
+      "sprintTrain": "Din sprinter skal have et tog på de sidste 10 km.",
       "sprinter": "Sparer sig til finalen.",
       "sprinterMountain": "Bjergetape: han sparer sig og kører i mål med grupettoen.",
       "helperClimb": "Arbejder for kaptajnen og kører tempo på dagens sidste stigning.",
@@ -564,13 +564,13 @@
       "title": "Hvad ændrer sig ved sæsonskiftet",
       "items": {
         "age": "Ryttere bliver ét år ældre",
-        "form": "Formen decayer mod 50 (cirka 25% følger med)",
-        "fatigue": "Træthed nulstilles til 0",
-        "injuries": "Skader nulstilles ikke",
-        "peaks": "Peak-planer er uændrede",
-        "wages": "Løn og rytterværdier opdateres søndag"
+        "form": "Formen trækkes mod 50 (cirka 25% følger med)",
+        "fatigue": "Alle starter med lidt træthed",
+        "injuries": "Skader forsvinder",
+        "peaks": "Du kan sætte formtoppe for den nye sæson, når den er åbnet",
+        "wages": "Lønnen trækkes ved skiftet. Rytterværdierne opdateres søndag"
       },
-      "firstRaceDay": "Løbene starter dagen efter sæsonskiftet, mindst 24 timer efter den gamle sæsons sidste løb.",
+      "firstRaceDay": "Se det første løb i kalenderen.",
       "readMore": "Fuld forklaring i Hjælp"
     },
     "errorTitle": "Sæsonkalenderen kunne ikke hentes"
@@ -588,7 +588,7 @@
     "lens": {
       "entries": "Udtagelser",
       "routeMatch": "Rutematch",
-      "formPeak": "Form og peak",
+      "formPeak": "Form og formtop",
       "load": "Belastning",
       "form": "Form"
     },
@@ -602,6 +602,11 @@
       "load": "Løbsdage pr. rytter i sæsonen."
     },
     "formRacesLabel": "Løb",
+    "timeline": {
+      "label": "Sæsonens løb på én linje",
+      "today": "I dag",
+      "monument": "Monument"
+    },
     "routeGrid": {
       "rider": "Rytter",
       "cellAria": "{rider}, {race}: rutematch {score}",
@@ -625,8 +630,8 @@
     "cellFilledAria": "{rider}, {race}: {role}. Klik for at skifte.",
     "squadCount": "{count}/{max}",
     "loadSuffix": "{count, plural, one {# løbsdag} other {# løbsdage}}",
-    "peakWindow": "Peak-vindue · sigter mod {race}",
-    "peakWindowNoTarget": "Peak-vindue",
+    "peakWindow": "Formtop · sigter mod {race}",
+    "peakWindowNoTarget": "Formtop",
     "peakLocked": "låst",
     "backToMatrix": "Tilbage til sæsonmatrix",
     "cellPopover": {
@@ -713,8 +718,8 @@
       "remove": "Fjern rytter",
       "openRace": "Åbn {name}",
       "peaksHere": "Topper her: {names}",
-      "paybackHere": "Payback-hul her: {names} ({points} form)",
-      "paybackHereNoPoints": "Payback-hul her: {names}",
+      "paybackHere": "Formhul efter formtop her: {names} ({points} form)",
+      "paybackHereNoPoints": "Formhul efter formtop her: {names}",
       "clearSelection": "Ryd udtagelse",
       "sharesDay": "Deler løbsdag {day} med {race}",
       "sharesDays": "Deler løbsdagene {start}-{end} med {race}",
@@ -737,11 +742,11 @@
     "role": {
       "hint": "Tryk på en ordre for at ændre rytterens rolle",
       "captain": "Kaptajn",
-      "sprintCaptain": "Sprint-kaptajn",
+      "sprintCaptain": "Sprinter",
       "coCaptain": "Delt kaptajn",
       "luxuryHelper": "Luksushjælper",
       "hunter": "Udbrudsjæger",
-      "rider": "Kun rytter"
+      "rider": "Hjælper"
     },
     "roleCard": {
       "heading": "Taktik",
@@ -757,7 +762,7 @@
         }
       },
       "sprint_captain": {
-        "title": "Sprint-kaptajn",
+        "title": "Sprinter",
         "hint": {
           "flat": "Din afslutter til en massespurt. Holdet leder ham ud på det flade.",
           "hilly": "Din afslutter hvis bakkerne ender i en reduceret spurt.",
@@ -777,9 +782,9 @@
         }
       },
       "rider": {
-        "title": "Kun rytter",
+        "title": "Hjælper",
         "hint": {
-          "flat": "Ingen særlig rolle. Kører som hjælper for kaptajn og spurter.",
+          "flat": "Ingen særlig rolle. Kører som hjælper for kaptajn og sprinter.",
           "hilly": "Ingen særlig rolle. Kører som hjælper på stigningerne.",
           "mountain": "Ingen særlig rolle. Trækker og beskytter din leder i bjergene.",
           "cobbles": "Ingen særlig rolle. Hjælper med at placere dine ledere over brostenene.",
@@ -1003,10 +1008,11 @@
   },
   "selection": {
     "title": "Holdudtagelse",
-    "subtitle": "Udtag op til {max} ryttere til løbet. Du kan gemme en delvis trup, og assistenten stiller resten når løbet køres. Ingen straf.",
+    "subtitle": "Udtag op til {max} ryttere til løbet. Du kan gemme en delvis trup, og assistenten fylder op til {min} ryttere, når løbet køres. Ingen straf.",
     "count": "{count}/{max} udtaget",
     "partialHint": "{open, plural, one {1 plads står åben. Assistenten fylder den når løbet køres.} other {# pladser står åbne. Assistenten fylder dem når løbet køres.}}",
-    "partialHintShort": "{open, plural, one {1 plads står åben} other {# pladser står åbne}}, {free, plural, one {1 rytter er fri} other {# ryttere er frie}} til dette løb. Assistenten fylder hvad den kan.",
+    "partialHintToMin": "{open, plural, one {1 plads står åben} other {# pladser står åbne}}. Assistenten fylder op til {min} ryttere, når løbet køres.",
+    "partialHintStarts": "{open, plural, one {1 plads står åben} other {# pladser står åbne}}. Holdet starter med {starters}, hvis du ikke selv fylder {open, plural, one {den} other {dem}}.",
     "assistantFillsEmpty": "Ingen ryttere udtaget. Assistenten udtager en hel trup, når løbet køres.",
     "clearedOutcome": "{count, plural, one {Holdet stiller ikke op i løbet, og assistenten fylder det ikke.} other {Holdet stiller ikke op i # løb, og assistenten fylder dem ikke.}}",
     "clearHint": "Ryd udtagelse: holdet stiller ikke op i løbet, og assistenten fylder det ikke.",
@@ -1018,7 +1024,7 @@
     "startsShortShort": "Skader: starter med {starters}.",
     "minHint": "Mindst {min} ryttere for at stille op.",
     "captain": "Kaptajn",
-    "sprintCaptain": "Spurt-kaptajn (valgfri)",
+    "sprintCaptain": "Sprinter (valgfri)",
     "coCaptain": "Delt kaptajn (valgfri)",
     "coCaptainHint": "Beskyttet som kaptajnen. Kaptajnen får hjælp først.",
     "luxuryHelper": "Luksushjælper (valgfri)",
@@ -1129,7 +1135,7 @@
       "selection_co_captain_not_available": "Delt kaptajn findes ikke i dette løb.",
       "selection_co_captain_requires_captain": "En delt kaptajn kræver en kaptajn. Vælg en kaptajn først.",
       "selection_role_not_selected": "Rolle-ryttere skal være en del af udtagelsen.",
-      "selection_role_overlap": "Kaptajn, spurt-kaptajn og jæger skal være forskellige ryttere.",
+      "selection_role_overlap": "Kaptajn, sprinter og jæger skal være forskellige ryttere.",
       "selection_luxury_helper_not_available": "Luksushjælperen findes ikke i dette løb.",
       "selection_rider_injured": "Skadede ryttere kan ikke udtages.",
       "selection_rider_over_age": "Ryttere over løbets aldersgrænse kan ikke udtages.",
@@ -1235,9 +1241,9 @@
     },
     "roleWord": {
       "captain": "kaptajn",
-      "sprint_captain": "spurtkaptajn",
+      "sprint_captain": "sprinter",
       "co_captain": "delt kaptajn",
-      "helper": "rytter",
+      "helper": "hjælper",
       "hunter": "jæger",
       "free_role": "fri rolle",
       "luxury_helper": "luksushjælper"
@@ -1248,7 +1254,7 @@
       "stage_roles_rider_not_entered": "En af rytterne er ikke tilmeldt dette løb.",
       "stage_roles_invalid_role": "En af rollerne er ugyldig.",
       "stage_roles_invalid_effort": "En af intentionerne er ugyldig.",
-      "stage_roles_role_overlap": "Kun én rytter kan være kaptajn, kun én kan være spurtkaptajn, og kun én kan være udbrudsjæger, pr. etape.",
+      "stage_roles_role_overlap": "Kun én rytter kan være kaptajn, kun én kan være sprinter, og kun én kan være udbrudsjæger, pr. etape.",
       "stage_roles_co_captain_requires_captain": "En delt kaptajn kræver en kaptajn på samme etape.",
       "stage_roles_duplicate": "Samme rytter optræder to gange for samme etape.",
       "stage_roles_rider_abandoned": "En af rytterne er udgået af løbet og kan ikke længere få en intention.",
@@ -1300,7 +1306,7 @@
         "let_go": "Overlad jagten til andre"
       },
       "gcNote": "Holdet reagerer på en alvorlig GC-trussel med de ledige ryttere, medmindre du overlader jagten til andre.",
-      "breakNote": "Kaptajn, spurt-kaptajn og hjælper går kun i morgenudbrud med Forsøg udbrud valgt."
+      "breakNote": "Kaptajn, sprinter og hjælper går kun i morgenudbrud med Forsøg udbrud valgt."
     },
     "breakaway": {
       "chase": "Kør det ind",
@@ -1320,7 +1326,7 @@
     "roleLabel": {
       "captain": "Kaptajn",
       "co_captain": "Delt kaptajn",
-      "sprint_captain": "Spurt-kaptajn",
+      "sprint_captain": "Sprinter",
       "hunter": "Udbrudsjæger",
       "helper": "Hjælper",
       "free_role": "Fri rolle",
@@ -1353,7 +1359,7 @@
     "saveError": "Kunne ikke gemme. Prøv igen.",
     "roleDefault": {
       "captain": "beskyttet kaptajn",
-      "sprint_captain": "spurt-kaptajn",
+      "sprint_captain": "sprinter",
       "hunter": "udbrudsjæger",
       "helper": "hjælper",
       "free_role": "fri rolle",
@@ -1428,7 +1434,7 @@
       },
       "stageMeta": "Etape {number} · låser {time}",
       "sprintTrainRiders": "{count, plural, =0 {Ingen} one {# rytter} other {# ryttere}} for {name}",
-      "sprintTrainNone": "Holdet har ingen spurtkaptajn.",
+      "sprintTrainNone": "Ingen rytter har rollen Sprinter.",
       "locked": "Låst",
       "lockedStage": "Etape {number} låste kl. {time}. Det her sendte du dem ud med.",
       "lockedStageNoTime": "Etape {number} er låst. Det her sendte du dem ud med.",
@@ -1443,8 +1449,8 @@
       "roleScopeLabel": "Gælder for",
       "roleScopeRest": "Etape {number} og løbet ud",
       "roleScopeStageOnly": "Kun etape {number}",
-      "roleExclusiveNote": "Én kaptajn, én spurtkaptajn og én udbrudsjæger ad gangen. Rytteren der havde rollen bliver domestik.",
-      "roleExclusiveNoteScoped": "Én kaptajn, én spurtkaptajn og én udbrudsjæger ad gangen. Rytteren der havde rollen bliver domestik på de samme etaper. Tidligere etaper beholder deres roller.",
+      "roleExclusiveNote": "Én kaptajn, én sprinter og én udbrudsjæger ad gangen. Rytteren der havde rollen bliver hjælper.",
+      "roleExclusiveNoteScoped": "Én kaptajn, én sprinter og én udbrudsjæger ad gangen. Rytteren der havde rollen bliver hjælper på de samme etaper. Tidligere etaper beholder deres roller.",
       "roleWhy": {
         "captain": "Holdet kører for ham, og han får beskyttelsen.",
         "co_captain": "Beskyttet som kaptajnen. Kaptajnen får hjælp først.",
@@ -1533,7 +1539,7 @@
       "help": "Lås en rytter til en rolle hver gang han udtages.",
       "none": "Ingen fast rolle",
       "always_captain": "Altid kaptajn",
-      "always_sprint_captain_if_present": "Altid sprint-kaptajn (hvis udtaget)"
+      "always_sprint_captain_if_present": "Altid sprinter (hvis udtaget)"
     },
     "captains": {
       "title": "Kaptajner pr. terræn",
@@ -1616,6 +1622,46 @@
     "divisions": {
       "title": "Rundt i divisionerne"
     },
+    "v2": {
+      "openPlanning": "Åbn planlægning",
+      "pickRiders": "Udtag ryttere",
+      "kmToGo": "{km} km igen",
+      "startsAt": "{day} kl. {time}",
+      "notRiding": "Dit hold kører ikke med",
+      "noNextRace": "Dit hold har ingen kommende løb",
+      "nextError": "Dit næste løb kunne ikke hentes.",
+      "mark": {
+        "breakaway": "Udbruddet",
+        "front": "Frontgruppen"
+      },
+      "gap": {
+        "breakaway": "Udbruddet er {gap} foran feltet",
+        "breakawayKm": "Udbruddet er {gap} ({km} km) foran feltet",
+        "front": "Frontgruppen er {gap} foran feltet",
+        "frontKm": "Frontgruppen er {gap} ({km} km) foran feltet"
+      },
+      "riders": {
+        "title": "Dine ryttere",
+        "peloton": "I feltet",
+        "latest": "Sidste hændelse",
+        "ahead": "Foran feltet: {names}",
+        "behind": "Bag feltet: {names}",
+        "out": "Udgået: {names}",
+        "allInPeloton": "Alle er i feltet",
+        "none": "Ingen af dine ryttere"
+      },
+      "rest": {
+        "title": "Resten af din dag"
+      },
+      "follow": {
+        "title": "Du følger også",
+        "choose": "Vælg divisioner",
+        "empty": "Vælg de divisioner, du vil følge.",
+        "noneToday": "Ingen løb i dag i de divisioner, du følger.",
+        "senior": "Senior",
+        "notSaved": "Dit valg blev ikke gemt."
+      }
+    },
     "error": {
       "title": "Dagens løb kunne ikke hentes",
       "body": "Intet gik tabt. Dine opstillinger og resultater er sikre.",
@@ -1677,10 +1723,13 @@
     "passages": {
       "title": "Mellemresultater",
       "kom": "Bjergspurt",
-      "sprint": "Mellemsprint",
+      "sprint": "Indlagt spurt",
       "category": "kat. {cat}",
       "points": "{count} point",
-      "bonus": "+{count}s"
+      "climbCategory": "kategori {cat}",
+      "sprintPoints": "{count} point",
+      "komPoints": "{count} bjergpoint",
+      "bonusSeconds": "{count, plural, one {{count} bonussekund} other {{count} bonussekunder}}"
     },
     "classification": {
       "gc": "Samlet (GC)",
@@ -1772,8 +1821,8 @@
         "stage_start_ttt": "Holdene sendes af sted ét ad gangen over {distance} km mod uret.",
         "breakaway_formed": "{riders} rykker væk fra feltet.",
         "kom_passage": "{name} (kat. {category}): {rider} fører over toppen.",
-        "intermediate_sprint": "{name}: {rider} tager mellemsprinten.",
-        "intermediate_sprint_hunted": "{name}: {rider} tager mellemsprinten. {count, plural, one {{hunters} kørte} other {{hunters} kørte}} efter pointene.",
+        "intermediate_sprint": "{rider} tager den indlagte spurt.",
+        "intermediate_sprint_hunted": "{rider} tager den indlagte spurt. {count, plural, one {{hunters} kørte} other {{hunters} kørte}} efter pointene.",
         "kom_passage_hunted": "{name} (kat. {category}): {rider} fører over toppen. {count, plural, one {{hunters} kørte} other {{hunters} kørte}} efter pointene.",
         "breakaway_caught": "{riders} {count, plural, one {bliver} other {bliver}} indhentet af jagtgruppen.",
         "breakaway_caught_by_teams": "{riders} bliver indhentet. {teamCount, plural, =1 {{teamLast}} other {{teamsHead} og {teamLast}}} stod for jagten.",
@@ -1898,7 +1947,7 @@
       "title": "Udgåede",
       "crash": "Styrt",
       "mechanical": "Mekanisk defekt",
-      "injury": "Ikke-starter",
+      "injury": "Skadet, startede ikke",
       "illness": "Syg, startede ikke",
       "withdrawal": "Steg af, for langt efter",
       "time_limit": "Uden for tidsgrænsen",
@@ -2264,7 +2313,7 @@
       },
       "waypoint": {
         "climb": "Kategori {cat}-stigning",
-        "sprint": "Mellemsprint",
+        "sprint": "Indlagt spurt",
         "finish": "Mål",
         "kmMark": "km {km}",
         "gradient": "{length} km @ {gradient} %",
@@ -2395,7 +2444,7 @@
   "tour": {
     "pickRace": {
       "title": "Én kolonne pr. løb i dag",
-      "body": "Chippen viser hvor mange ryttere du har udtaget ud af de pladser løbet giver dig. Kører du underbemandet, har du ingen til at arbejde for din kaptajn. Tryk på en rytter for at gøre ham til kaptajn, sprint-kaptajn eller udbrudsjæger."
+      "body": "Chippen viser hvor mange ryttere du har udtaget ud af de pladser løbet giver dig. Kører du underbemandet, har du ingen til at arbejde for din kaptajn. Tryk på en rytter for at gøre ham til kaptajn, sprinter eller udbrudsjæger."
     },
     "pickRiders": {
       "title": "Dine ryttere bor her",
@@ -2409,9 +2458,6 @@
   "selectionReminder": {
     "title": "Trup mangler",
     "titleUrgent": "Holdet stiller ikke op",
-    "body": "{count, plural, one {# løb starter} other {# løb starter}} uden fuld trup.",
-    "bodyUrgent": "{count, plural, one {# løb er} other {# løb er}} under grænsen for at stille op.",
-    "picked": "{picked}/{target} udtaget",
     "deadlinePassed": "fristen er passeret",
     "in": {
       "minutes": "om {count} min",
