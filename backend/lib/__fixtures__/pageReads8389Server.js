@@ -56,7 +56,8 @@ function condition(row, text) {
   return test(row[text.slice(0, dot)], text.slice(dot + 1));
 }
 
-/** @param {{ tables: Record<string, any[]>, rpcs?: Record<string, (args: any, tables: any) => any>, delayMs?: number }} world */
+/** `engine` (pageReads8389Pg.js) svarer fra en ægte Postgres i stedet for tabellerne i hukommelsen.
+ * @param {{ tables: Record<string, any[]>, rpcs?: Record<string, (args: any, tables: any) => any>, delayMs?: number }} world */
 export async function startFakePostgrest(world) {
   const log = [];
   let doneLevel = 0;
@@ -107,7 +108,8 @@ export async function startFakePostgrest(world) {
       else if (name.startsWith("rpc/")) {
         const args = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
         const fn = state.world.rpcs?.[name.slice(4)];
-        if (!fn) { status = 404; body = { code: "PGRST202", message: `Could not find the function public.${name.slice(4)}`, details: name.slice(4) }; }
+        if (state.world.engine) body = await state.world.engine.rpc(name.slice(4), args, url.searchParams);
+        else if (!fn) { status = 404; body = { code: "PGRST202", message: `Could not find the function public.${name.slice(4)}`, details: name.slice(4) }; }
         else {
           const result = fn(args, state.world.tables);
           if (Array.isArray(result) && [...url.searchParams].length) {
@@ -116,7 +118,7 @@ export async function startFakePostgrest(world) {
           } else body = result;
         }
       } else if (req.method !== "GET" && req.method !== "HEAD") { status = 403; body = { code: "42501", message: "read only" }; }
-      else body = select(name, url.searchParams);
+      else body = state.world.engine ? await state.world.engine.select(name, url.searchParams) : select(name, url.searchParams);
       if (status === 200 && wantsObject) {
         if (body.length === 1) [body] = body;
         else { status = 406; body = { code: "PGRST116", details: `The result contains ${body.length} rows`, message: "JSON object requested, multiple (or no) rows returned" }; }

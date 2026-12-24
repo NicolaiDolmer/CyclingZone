@@ -80,7 +80,7 @@ test("#3643 wiring: /api/training/me laeser flaget med readFlagStage + evaluateF
   const next = apiSource.indexOf("\nrouter.", start + 1);
   assert.ok(next !== -1, "naeste rute efter /training/me skal findes i api.js");
   const block = apiSource.slice(start, next);
-  assert.match(block, /readFlagStage\(supabase, TRAINING_MOBILE_TABLE_FLAG_KEY\)/);
+  assert.match(block, /readFlagStage\(db, TRAINING_MOBILE_TABLE_FLAG_KEY\)/);
   assert.match(block, /const mobileTable = evaluateFlagStage\(mobileTableStage, \{ isBetaTester \}\)/);
   // Feltet skal med i svaret som en BAR boolean — ikke som et betinget spread
   // (klienten skal kunne se "gammel visning" uden at gaette). `[\r\n]` og ikke

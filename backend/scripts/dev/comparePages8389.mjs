@@ -3,7 +3,8 @@
 // verdener med samme ur og sammenligner svarene felt for felt. Ingen rigtig database.
 //
 //   git archive <commit> backend | tar -x -C <mappe>      (og gør node_modules tilgængelig dér)
-//   node backend/scripts/dev/comparePages8389.mjs --before <mappe>/backend [--worlds 40] [--from 1] [--fail]
+//   node backend/scripts/dev/comparePages8389.mjs --before <mappe>/backend [--worlds 40] [--from 1] [--fail] [--postgres]
+// --postgres: verdenerne ligger i en ægte Postgres (PGlite) med spillets kolonner, typer og funktioner.
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { mock } from "node:test";
@@ -12,6 +13,7 @@ import { buildWorld, USER } from "../../lib/__fixtures__/pageReads8389World.js";
 import { startFakePostgrest } from "../../lib/__fixtures__/pageReads8389Server.js";
 
 const args = process.argv.slice(2);
+const engine = args.includes("--postgres") ? await (await import("../../lib/__fixtures__/pageReads8389Pg.js")).startPagePostgres() : null;
 const opt = (name, fallback) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : fallback);
 const worlds = opt("--worlds", 40);
 const beforeDir = args[args.indexOf("--before") + 1];
@@ -52,7 +54,8 @@ for (let seed = opt("--from", 1); seed <= worlds; seed += 1) {
   const now = new Date(`2026-12-${String(10 + (seed % 9)).padStart(2, "0")}T${HOURS[seed % HOURS.length]}:00+01:00`);
   mock.timers.enable({ apis: ["Date"], now });
   const world = buildWorld({ seed, now, kind, riders: [8, 24, 38][seed % 3], switches: seed % 5 === 0 ? "mixed" : seed % 11 === 0 ? "off" : "on" });
-  server.setWorld({ ...world, delayMs: args.includes("--rounds") ? 12 : 0 });
+  if (engine) await engine.load(world);
+  server.setWorld({ ...world, engine, delayMs: args.includes("--rounds") ? 12 : 0 });
   const cases = [["/training/me", {}], ...world.raceIds.map((raceId) => ["/races/:raceId/selection", { raceId }]), ["/races/:raceId/selection", { raceId: "00000000-0000-4000-8000-00000000dead" }]];
   // --fail: ét opslag er nede i hver verden, så også fejlsvarene sammenlignes.
   const down = args.includes("--fail") ? FAILING[seed % FAILING.length] : null;
@@ -76,6 +79,6 @@ for (let seed = opt("--from", 1); seed <= worlds; seed += 1) {
   }
   mock.timers.reset();
 }
-log(JSON.stringify({ compared, differing, codes, sider: Object.fromEntries(Object.entries(totals).map(([p, s]) => [p, Object.fromEntries(Object.entries(s).map(([k, t]) => [k, { opslag: +(t.calls / t.n).toFixed(1), kaede: +(t.rounds / t.n).toFixed(1), laengste_kaede: t.maxRounds, stoerste_svar: t.bytes }]))])) }, null, 1));
+log(JSON.stringify({ database: engine ? "Postgres" : "hukommelse", compared, differing, codes, sider: Object.fromEntries(Object.entries(totals).map(([p, s]) => [p, Object.fromEntries(Object.entries(s).map(([k, t]) => [k, { opslag: +(t.calls / t.n).toFixed(1), kaede: +(t.rounds / t.n).toFixed(1), laengste_kaede: t.maxRounds, stoerste_svar: t.bytes }]))])) }, null, 1));
 await server.close();
 process.exit(differing ? 1 : 0);
