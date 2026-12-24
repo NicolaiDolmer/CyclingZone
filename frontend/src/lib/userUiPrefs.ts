@@ -411,14 +411,16 @@ export function useUiPref<K extends UiPrefKey>(key: K, fallback: UiPrefValue<K>,
 
 /** Er kontoens valg hentet? "failed" = intet svar; `reload` proever igen. */
 export function useUiPrefsLoad(): { status: "loading" | "ready" | "failed"; reload: () => void } {
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">(() => (appStore.isLoaded() ? "ready" : "loading"));
+  // Lageret kan ogsaa blive hentet ad en anden vej (et gem, eller naar nettet er tilbage).
+  const loaded = useSyncExternalStore(appStore.subscribe, appStore.isLoaded, appStore.isLoaded);
+  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let gone = false;
-    void appStore.ensureLoaded().then(() => { if (!gone) setStatus(appStore.isLoaded() ? "ready" : "failed"); });
+    void appStore.ensureLoaded().then(() => { if (!gone) setFailed(!appStore.isLoaded()); });
     return () => { gone = true; };
   }, [attempt]);
-  return { status, reload: () => setAttempt((n) => n + 1) };
+  return { status: loaded ? "ready" : failed ? "failed" : "loading", reload: () => setAttempt((n) => n + 1) };
 }
 
 /** Er valget for nøglen endnu ikke kendt (hverken lokal kopi eller server)? */

@@ -214,8 +214,7 @@ test("live først, så kommende, så kørte; tilstanden står altid, også uden 
   const unridden = rows.nth(0);
   await expect(unridden.getByText("Live", { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(unridden.getByText("Dit hold kører ikke med")).toBeVisible();
-  // Kun ordet Live er rødt.
-  expect(await unridden.locator(".text-cz-danger").filter({ visible: true }).allTextContents()).toEqual(["Live"]);
+  await expect(unridden.getByText("Etapen er i gang.", { exact: false })).toBeVisible();
   await expect(unridden.getByRole("progressbar", { name: "Etapens afspilning" })).toBeVisible();
   await expect(rows.nth(1).getByText("om 2 timer 30 min").filter({ visible: true })).toHaveCount(1);
   await expect(rows.nth(2).getByText("Afsluttet").filter({ visible: true })).toHaveCount(1);
@@ -245,14 +244,19 @@ test("ingen løb i dag: det næste løb kan åbnes fra navnet", async ({ page })
 test("rundt i divisionerne: foldet sammen med antal, åbnes med tastatur, og valgte løb gentages ikke", async ({ page }) => {
   const { main } = await open(page, "live");
   const others = main.locator("[data-other-divisions]");
-  await expect(others.locator("summary")).toHaveText(/Rundt i divisionerne\s*2/);
+  await expect(others.locator("summary")).toContainText(/Rundt i divisionerne\s*2/);
   await expect(others.locator("[data-race-row]")).toHaveCount(0);
+  await expect(others.locator("summary").getByText("Live")).toBeVisible();
   await others.locator("summary").focus();
   await page.keyboard.press("Enter");
   await expect(others.locator("[data-race-row]")).toHaveCount(2);
   await expect(others.locator("[data-race-row]").first()).toContainText("Vuelta Iberica");
   await expect(others.getByRole("link", { name: "Se løbet: Vuelta Iberica" })).toBeVisible();
   await expect(others.getByRole("progressbar")).toHaveCount(1);
+  // Listen er stadig åben, når spilleren kommer tilbage fra et løb.
+  await page.goto("/races/race-other?stage=7");
+  await page.goto("/race-centre");
+  await expect(others.locator("[data-race-row]")).toHaveCount(2);
   await main.getByRole("button", { name: "Vælg divisioner" }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: "Division 3 B" }).check();
   await page.keyboard.press("Escape");
@@ -266,9 +270,19 @@ test("udtagelsens status kan ikke hentes: siden siger det i rækken", async ({ p
 });
 
 test("divisionsvalget kan ikke hentes: siden siger det og påstår ikke, at intet er valgt", async ({ page }) => {
-  const { main } = await open(page, "live", { on: true, failPrefs: true });
+  const { main, allowPrefs } = await open(page, "live", { on: true, failPrefs: true });
   await expect(main.getByRole("alert")).toContainText("Dine valgte divisioner kunne ikke hentes.", { timeout: 20_000 });
   await expect(main.getByText("Vælg de divisioner, du vil følge.")).toHaveCount(0);
+  allowPrefs();
+  await main.getByRole("alert").getByRole("button").click();
+  await expect(main.getByText("Vælg de divisioner, du vil følge.")).toBeVisible();
+  await expect(main.getByRole("alert")).toHaveCount(0);
+});
+
+test("den eneste gemte division er nu holdets egen: siden påstår ikke, at spilleren følger nogen", async ({ page }) => {
+  const { main } = await open(page, "fulgt-er-nu-egen");
+  await expect(main.getByText("Vælg de divisioner, du vil følge.")).toBeVisible();
+  await expect(main.getByText("Ingen løb i dag i de divisioner, du følger.")).toHaveCount(0);
 });
 
 test("listen over divisioner fejler: dagens løb vises alligevel", async ({ page }) => {

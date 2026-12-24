@@ -50,6 +50,10 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
     [lead, ...day.rest].filter((r): r is CentreRace => r?.state === "upcoming" && !r.absence).map((r) => r.raceId),
   );
 
+  // Kun divisioner, der kan vælges til og fra: holdets egen eller en nedlagt division tæller ikke
+  // som fulgt. Mangler listen, ved vi det ikke, og så gælder det gemte.
+  const followsAny = divisions.length > 0 ? choices.some((d) => followed.has(d.id)) : followed.size > 0;
+
   return (
     <SectionStack>
       {day.lead?.kind === "live" ? <LiveRace key={day.lead.race.raceId} race={day.lead.race} divisions={divisions} nowMs={nowMs} />
@@ -76,7 +80,7 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
         {!picking && <NotSaved saveState={saveState} />}
         {day.followed.length > 0
           ? <RaceRows races={day.followed} divisions={divisions} own={false} nowMs={nowMs} />
-          : followed.size > 0 ? <p className="m-0 text-sm text-cz-2">{t("raceCentre.v2.follow.noneToday")}</p>
+          : followsAny ? <p className="m-0 text-sm text-cz-2">{t("raceCentre.v2.follow.noneToday")}</p>
           : prefStatus === "failed" ? (
             <div role="alert" className="flex flex-wrap items-center gap-x-3 text-sm text-cz-1">
               <span>{t("raceCentre.v2.follow.loadError")}</span>

@@ -24,7 +24,7 @@ import RaceLevelBadge from "../RaceLevelBadge.tsx";
 import { asStory, castFrom, formatClock, isTimeTrialStory, namesList, replayGroupsAt, wholeStageFrames, type RaceStory, type ReplayGroup, type StorySnapshot } from "../stagePageV2/raceStoryModel.ts";
 import { Section } from "../stagePageV2/ui.ts";
 import LeadProfile from "./LeadProfile.tsx";
-import { LiveMeter, STORY_RETRY } from "./LiveProgress.tsx";
+import { LiveBadge, LiveMeter, STORY_RETRY } from "./LiveProgress.tsx";
 import { useStageProfile, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { liveGroups, type CentreRace, type SelectionStatus } from "./raceCentreModel.ts";
 import { NAME_LINK, raceAction, raceHref, raceMeta, startText } from "./raceCentreText.ts";
@@ -109,7 +109,7 @@ export function LiveRace({ race, divisions, nowMs }: Shared) {
     <section aria-label={race.raceName}><Section className="border-cz-danger/40!">
       <Heading
         race={race} divisions={divisions}
-        badge={<Badge tone="danger" icon={<span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-cz-danger ring-[3px] ring-cz-danger/20 motion-safe:animate-pulse" />}>{t("raceCentre.state.live")}</Badge>}
+        badge={<LiveBadge />}
         aside={(
           <div>
             {km != null && distanceKm && !timeTrial && <p data-km-to-go className="m-0 font-data text-xl font-bold tabular-nums text-cz-1">{t("raceCentre.v2.kmToGo", { km: formatNumber(Math.max(0, Math.round(distanceKm - km))) })}</p>}

@@ -2,9 +2,10 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { buttonClass } from "../../ui/buttonStyles.js";
+import { PlayIcon } from "../../ui/icons/index.jsx";
 import RaceLevelBadge from "../RaceLevelBadge.tsx";
 import type { CentreDivision } from "../../../data/raceCentreData.ts";
-import LiveRowLine from "./LiveProgress.tsx";
+import LiveRowLine, { LiveBadge } from "./LiveProgress.tsx";
 import { raceKey, type CentreRace, type SelectionStatus } from "./raceCentreModel.ts";
 import { clockTime, isQuiet, NAME_LINK, raceAction, raceHref, raceMeta, rowDetail, rowState } from "./raceCentreText.ts";
 
@@ -22,7 +23,8 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
         const selection = selections?.get(race.raceId);
         const state = rowState(race, nowMs, t);
         const detail = rowDetail(race, own, selection, t);
-        const tone = race.state === "live" ? "font-semibold text-cz-danger" : "text-cz-1";
+        const quiet = isQuiet(race, own);
+        const stateMark = race.state === "live" ? <LiveBadge /> : state;
         const action = raceAction(race, own, selection, t);
         return (
           <li
@@ -32,9 +34,9 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
           >
             <time dateTime={new Date(race.scheduledMs).toISOString()} className="hidden font-data text-sm font-semibold tabular-nums text-cz-1 sm:block">{clockTime(race.scheduledMs)}</time>
             <div className="min-w-0">
-              <p className="m-0 mb-0.5 flex gap-x-2 text-[13px] tabular-nums sm:hidden">
+              <p className="m-0 mb-0.5 flex items-center gap-x-2 text-[13px] tabular-nums sm:hidden">
                 <span className="font-data font-semibold text-cz-1">{clockTime(race.scheduledMs)}</span>
-                <span className={tone}>{state}</span>
+                <span className="text-cz-1">{stateMark}</span>
               </p>
               <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-cz-1">
                 <Link to={raceHref(race)} className={`min-w-0 wrap-anywhere ${NAME_LINK}`}>{race.raceName}</Link>
@@ -44,14 +46,14 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
             </div>
             {/* På telefon står detaljen under løbet i fuld bredde. */}
             <div data-row-status className="min-w-0 text-[13px] tabular-nums max-sm:order-last max-sm:col-span-2">
-              <p className={`m-0 hidden sm:block ${tone}`}>{state}</p>
+              <p className="m-0 hidden text-cz-1 sm:block">{stateMark}</p>
               {detail !== null && <p className="m-0 min-h-5 text-cz-2 max-sm:mt-1">{detail}</p>}
               {race.state === "live" && <LiveRowLine race={race} nowMs={nowMs} />}
             </div>
             {action === undefined
               // Udtagelsen hentes: pladsen holdes, så knappen ikke skifter tekst under fingeren.
               ? <span aria-hidden="true" className={`invisible justify-self-end ${buttonClass({ variant: "secondary", size: "sm" })}`}>{t("raceCentre.action.reviewTactics")}</span>
-              : <Link to={raceHref(race)} aria-label={`${action}: ${race.raceName}`} className={`justify-self-end ${buttonClass({ variant: isQuiet(race, own) ? "ghost" : "secondary", size: "sm" })}`}>{action}</Link>}
+              : <Link to={raceHref(race)} aria-label={`${action}: ${race.raceName}`} className={`justify-self-end ${buttonClass({ variant: quiet ? "ghost" : "secondary", size: "sm" })}`}>{race.state === "live" && !quiet && <PlayIcon size={14} aria-hidden="true" />}{action}</Link>}
           </li>
         );
       })}

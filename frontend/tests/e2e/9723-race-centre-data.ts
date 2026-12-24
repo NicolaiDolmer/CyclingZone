@@ -90,6 +90,8 @@ export const SCENES = {
     slots: [slot("race-early", "2026-08-17T08:00:00Z"), slot("race-noon", "2026-08-17T10:00:00Z"), slot("race-live", "2026-08-17T14:15:00Z", 5), slot("race-unridden", "2026-08-17T14:10:00Z"), slot("race-other", "2026-08-17T14:20:00Z", 7), slot("race-later", "2026-08-17T17:00:00Z"), slot("race-other-u23", "2026-08-17T18:00:00Z")],
     entries: own("race-live", "race-early", "race-later"), timeline: true, prefs: "",
   },
+  /** Den eneste gemte division er nu holdets egen (fx efter en oprykning). */
+  "fulgt-er-nu-egen": { ...LIVE_SCENE, prefs: "2" },
   "valgte-divisioner": { ...LIVE_SCENE, prefs: "3,22" },
 } satisfies Record<string, Scene>;
 export type SceneName = keyof typeof SCENES;
@@ -120,13 +122,14 @@ function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Reco
 }
 
 export interface InstallOptions { on: boolean; failSave?: boolean; lateTimeline?: boolean; delayMs?: number; failTables?: string[]; failPrefs?: boolean; failSelection?: boolean }
-export interface Installed { saved: string[]; setScene(name: SceneName): void; releaseTimeline(): void; allowSave(): void }
+export interface Installed { saved: string[]; setScene(name: SceneName): void; allowPrefs(): void; releaseTimeline(): void; allowSave(): void }
 
 export async function installRaceCentre(page: Page, name: SceneName, { on, failSave = false, lateTimeline = false, delayMs = 0, failTables = [], failPrefs = false, failSelection = false }: InstallOptions): Promise<Installed> {
   let scene: Scene = SCENES[name];
   let prefs: Record<string, unknown> = { race_centre_divisions: scene.prefs };
   const saved: string[] = [];
   let failing = failSave;
+  let prefsDown = failPrefs;
   const wait = () => (delayMs ? new Promise((done) => setTimeout(done, delayMs)) : null);
   const table = (table: string, rows: () => Array<Record<string, unknown>>) =>
     page.route(`**/rest/v1/${table}?**`, async (route) => { await wait();
@@ -180,8 +183,8 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
       prefs = { ...prefs, ...JSON.parse(route.request().postData() ?? "{}").prefs };
       saved.push(String(prefs.race_centre_divisions));
     }
-    if (failPrefs) return json(route, { error: "nede" }, 400);
+    if (prefsDown) return json(route, { error: "nede" }, 400);
     return json(route, { ok: true, prefs, available: true });
   });
-  return { saved, setScene: (next) => { scene = SCENES[next]; }, releaseTimeline: () => { timelineReady = true; }, allowSave: () => { failing = false; } };
+  return { saved, setScene: (next) => { scene = SCENES[next]; }, releaseTimeline: () => { timelineReady = true; }, allowPrefs: () => { prefsDown = false; }, allowSave: () => { failing = false; } };
 }
