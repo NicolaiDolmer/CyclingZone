@@ -797,6 +797,21 @@ test("er gruppen målt på stedet, gælder målingen, og ikke tiden for et split
   assert.equal(Math.round(at(clock, 4560).get("peloton-0")?.gapS ?? 0), 120);
 });
 
+test("deles feltet præcis ved et målested, er de satte bagude, så snart deres gamle gruppe er på stedet", () => {
+  // Loggen stempler splittet med de sattes egen ankomst (120 sekunder senere), men afstanden er målt på stedet.
+  const split: V6ClockEvent = { km: 70, type: "peloton_splits", params: { group_id: "gruppetto-2", source_group_id: "peloton-0", rider_ids: ["p3", "p4"], cause: "climb_deficit", gap_seconds: 120, exact_km: 70, exact_time: 6540 } };
+  const { clock } = clockOf([...BEHIND.slice(0, 8), split, gap(70, "breakaway-0", 0), gap(70, "peloton-0", 120), gap(70, "gruppetto-2", 240),
+    gap(90, "breakaway-0", 0), gap(90, "peloton-0", 120), gap(90, "gruppetto-2", 300), FINISH]);
+  // Feltet er på stedet 6420. Lige før ved loggen intet om et split.
+  assert.equal(at(clock, 6418, ["p3"]).get("peloton-0")?.mine.length, 1);
+  const then = at(clock, 6421, ["p3"]);
+  assert.deepEqual([then.get("peloton-0")?.mine, then.get("gruppetto-2")?.mine, Math.round(then.get("gruppetto-2")?.gapS ?? 0)], [[], ["p3"], 240]);
+  assert.equal(behindAt(clock, "gruppetto-2", 70), 240);
+  // Når gruppen selv når stedet, kører den bare videre.
+  const [before, after] = [6539, 6541].map((time) => at(clock, time).get("gruppetto-2") as { km: number; gapS: number });
+  assert.ok(after.km >= before.km && after.km - before.km < 0.1 && Math.abs(after.gapS - before.gapS) < 2);
+});
+
 test("en gruppe kører hverken baglæns eller springer frem, når loggens målinger modsiger hinanden", () => {
   // Ti minutter efter ved km 40, men kun halvandet ved km 41: så skulle feltet være ved km 41, før det var ved km 40.
   const { clock } = clockOf([...BEHIND.slice(0, 2), gap(40, "breakaway-0", 0), gap(40, "peloton-0", 600), gap(41, "breakaway-0", 0), gap(41, "peloton-0", 90), FINISH]);

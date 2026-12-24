@@ -81,8 +81,7 @@ export default function V6RaceFilm(props: V6RaceFilmProps) {
   return <I18nReadyGate ns="raceFilm" fallback={<FilmSkeleton />}><V6RaceFilmLoaded {...props} /></I18nReadyGate>;
 }
 
-/** ownGapRead: din egen rytters afstand stod på mellemtiden, da den blev klikket (#6350). */
-type PassageCursor = Pick<AttackStoryLine, "id" | "km" | "known_time"> & { ownGapRead?: boolean };
+type PassageCursor = Pick<AttackStoryLine, "id" | "km" | "known_time">;
 
 function V6RaceFilmLoaded({ raceId, stageNumber, isStageRace, profile, results, myTeamId, stageRoles, onShowResults, dnfRows = NO_DNF }: V6RaceFilmProps) {
   const { t } = useTranslation(["races", "raceFilm"]);
@@ -219,6 +218,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const [km, setKm] = useState(() => v6FilmStartKm({ distanceKm: D, spoilerActive: spoiler.active, resultsSeen }));
   const [playing, setPlaying] = useState(false);
   const [passageCursor, setPassageCursor] = useState<PassageCursor | null>(null);
+  // #6350: mellemtiden, man klikkede på, da din egen rytters afstand stod der. Den bliver stående, også når filmen spiller videre.
+  const [ownGapReadId, setOwnGapReadId] = useState<string | null>(null);
   useEffect(() => {
     if (!playing) return undefined;
     const step = v6PlayStep(D);
@@ -257,11 +258,12 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     if (playing) { setPlaying(false); return; }
     // Reduceret bevægelse: Afspil hopper til næste kapitel i stedet for at rulle.
     if (prefersReducedMotion()) { setKm(v6NextChapter(chapters, km)?.km ?? D); return; }
-    if (km >= D) setKm(0);
+    if (km >= D) { setKm(0); setOwnGapReadId(null); }
     setPlaying(true);
   }
-  const jump = (to: number, passage: PassageCursor | null = null) => {
+  const jump = (to: number, passage: PassageCursor | null = null, ownGapRead = false) => {
     setPlaying(false);
+    setOwnGapReadId(ownGapRead && passage ? passage.id : null);
     setPassageCursor(passage);
     setKm(Math.max(0, Math.min(D, to)));
   };
@@ -270,7 +272,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const jumpToLine = (l: FilmReportLine, ownGapRead = false) => {
     if (report) { // #6350: filmen står ved den præcise løbstid, og fronten dér, hvor den var samtidig
       const film = report.film(l as V6OwnTimeLine);
-      return jump(film.km, { id: l.id, ...film, ownGapRead });
+      return jump(film.km, { id: l.id, ...film }, ownGapRead);
     }
     if (isAttackStoryLine(l)) return jump(l.km, l);
     jumpAndMark(l, isSplitTimeLine(l) || isClimbAttackLine(l) ? l.km : lineReplayKm(l, D || null));
@@ -325,7 +327,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const groupGap = (g: ReplayGroup) => (g.front ? t("stagePageV2.story.group.leads") : g.unmeasured ? t("raceFilm:notTimed") : `+${formatClock(g.gapS)}`);
   const markedGroup = groups.find((g) => g.groupId === marked);
   /** Afstanden til din egen rytter kendes først, når han selv er fremme. Har man læst den, forsvinder den ikke af et klik på linjen. */
-  const ownGapShown = (l: V6SplitLine) => time == null || (selected?.id === l.id && selected.ownGapRead === true) || ownPassageKnown(l, time);
+  const ownGapShown = (l: V6SplitLine) => time == null || ownGapReadId === l.id || ownPassageKnown(l, time);
   const filmTitle = t("raceFilm:title");
   const reportTitle = t("raceFilm:report.title");
 

@@ -617,4 +617,26 @@ test("mellemtiden siger det samme om din bedste, som filmen viser, når han er p
   assert.equal(splitAt(reportOf(sprint(), ["b2"], { splits: true })).myGap?.inFront, true);
   const measured = sprint([{ type: "gap_update", km: 50, params: { group_id: "peloton-0", gap_seconds: 90, exact_km: 50, exact_time: 4590 } }]);
   assert.equal(Math.round(splitAt(reportOf(measured, ["m1"], { splits: true })).myGap?.gapS ?? 0), 90);
+  // Linjen siger ikke "b1 og b2 fører" og samtidig, at b2 er efter.
+  const alone = sprint([{ type: "peloton_splits", km: 60, params: { group_id: "gruppetto-1", source_group_id: "breakaway-0", rider_ids: ["b2"], cause: "climb_deficit", gap_seconds: 30, exact_km: 50, exact_time: 4525 } },
+    { type: "gap_update", km: 60, params: { group_id: "gruppetto-1", gap_seconds: 30, exact_km: 60, exact_time: 5430 } }]);
+  const own2 = splitAt(reportOf(alone, ["b2"], { splits: true }));
+  assert.equal(own2.riderIds.includes("b2"), own2.myGap?.inFront);
+});
+
+test("har loggen målt på stedet, står dens eget tal, også når feltet deles præcis dér", () => {
+  const events: V6ClockEvent[] = [
+    { type: "stage_start", km: 0, params: { distance_km: 100, field_count: 8, exact_time: 0 } },
+    { type: "gap_update", km: 40, params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 40, exact_time: 3600 } },
+    { type: "peloton_splits", km: 50, params: { group_id: "gruppetto-1", source_group_id: "peloton-0", rider_ids: ["m1", "m2"], cause: "climb_deficit", gap_seconds: 90, exact_km: 50, exact_time: 4590 } },
+    { type: "gap_update", km: 50, params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 50, exact_time: 4500 } },
+    { type: "gap_update", km: 50, params: { group_id: "gruppetto-1", gap_seconds: 90, exact_km: 50, exact_time: 4590 } },
+    { type: "kom_passage", km: 50, params: { name: "Top", exact_km: 50, top: [{ rider_id: "b1", points: 5 }] } },
+    { type: "finish", km: 100, params: { exact_time: 9000, win_type: "solo_win", top: [{ rider_id: "b1", rank: 1, gap: 0 }] } },
+  ];
+  const film = reportOf(events, ["m1", "m2"], { splits: true });
+  const [today] = v6SplitLines(film.story, new Set(["m1", "m2"]));
+  assert.deepEqual(today.myGap, { gapS: 90, inFront: false });
+  const line = film.report.at(100, Infinity).find((l) => l.kind === "splitTime") as unknown as V6SplitLine;
+  assert.deepEqual([line.mineIds, line.myGap], [today.mineIds, today.myGap]);
 });

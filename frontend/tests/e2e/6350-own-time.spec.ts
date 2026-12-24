@@ -209,7 +209,13 @@ test("#6350: a tapped split time keeps your own gap when you could already read 
   await expect(film).toContainText("km 60 · 1:30:00");
   await expect(split).toHaveAttribute("aria-current", "step");
   await expect(mine).toContainText("2:40");
-  await expect(groups.filter({ hasText: "North" })).toContainText("+2:40");
+  // Listen viser hullet i netop det øjeblik, mens North endnu er lidt længere nede ad vejen.
+  await expect(groups.filter({ hasText: "North" })).toContainText("+2:33");
+  // Heller ikke, når filmen spiller videre derfra.
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  expect(Number(await slider.inputValue())).toBeLessThan(62);
+  await expect(mine).toContainText("2:40");
   // Kommer man dertil uden at have læst det, står det først, når North selv er fremme.
   await slider.fill("60");
   await expect(split).toHaveCount(1);

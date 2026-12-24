@@ -47,6 +47,8 @@ interface Track {
   to: number | null;
   source: string | null;
   into: string | null;
+  /** Hvor gruppen var, da den gruppe, den blev sat af, nåede målestedet, hvor loggen stempler splittet. */
+  dropped: { km: number; time: number } | null;
   riders: ReadonlySet<string>;
   /** Kørte selv væk (udbrud, angreb, en gruppe der kørte frem): foran gruppen den kom fra. */
   attack: boolean;
@@ -193,7 +195,7 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     // Nævner loggen ingen kilde, er det gruppen, rytteren kørte i lige før. Historien gætter på feltet.
     const before = !own?.source && span.from_km > 0 && span.rider_ids?.length ? groupOfRider(groupMembersAt(story, span.from_km - EPS), span.rider_ids[0]) : null;
     const track: Track = {
-      id: span.group_id, from: span.from_km, to: span.to_km, into: span.into_group_id, riders: new Set(span.rider_ids ?? []),
+      id: span.group_id, from: span.from_km, to: span.to_km, into: span.into_group_id, dropped: null, riders: new Set(span.rider_ids ?? []),
       source: own?.source ?? before ?? span.source_group_id,
       attack: own?.attack ?? false, inside: own?.inside ?? false, known: [], start: own?.time ?? null, end: times.ends.get(at(span, span.to_km)) ?? null, line: null,
     };
@@ -447,6 +449,19 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     track.start = timeOn(front, km) + gap;
     addKnown(track.known, { km, gap });
   };
+  /**
+   * Stempler loggen et split ved et målested, er tiden de sattes egen ankomst dertil. Men afstanden er målt på
+   * stedet, så de var allerede bagude, da den gamle gruppe kom forbi. Fra da af kører de for sig.
+   */
+  const drop = (track: Track, km: number) => {
+    if (track.dropped || track.inside || track.attack) return;
+    const gap = track.known.find((p) => Math.abs(p.km - km) < SAME_PLACE_KM)?.gap, time = passes(trackOf(track.source, km), km);
+    if (gap == null || time == null || time >= timeOn(front, km) + gap) return;
+    const back = leaderKmAt(front, time - gap);
+    if (back <= EPS) return;
+    track.dropped = { km: back, time };
+    addKnown(track.known, { km: back, gap });
+  };
   for (const km of places) {
     const members = groupMembersAt(story, km + EPS);
     const snapshot = story.snapshots.findLast((s) => s.km <= km + EPS);
@@ -468,7 +483,8 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       let time: number | null = null;
       if (to && to !== from && Math.abs(to.from - km) < EPS && (to.riders.has(rider) || rider === "")) {
         if (to.start == null) begin(to, from ?? null, km);
-        time = to.start;
+        drop(to, km);
+        time = to.dropped?.time ?? to.start;
       }
       if (time == null && from && from.to != null && Math.abs(from.to - km) < EPS) time = from.end;
       time ??= passes(to ?? from ?? null, km) ?? timeOn(front, km);
@@ -493,8 +509,9 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   // ── Opslag på uret ──
   const lineOf = (track: Track): Point[] => {
     if (track.line) return track.line;
-    const kms = [...new Set([track.from, ...track.known.map((p) => p.km), ...front.map((p) => p.km), track.to ?? D])]
-      .filter((km) => km >= track.from - EPS && km <= (track.to ?? D) + EPS).sort((a, b) => a - b);
+    const from = track.dropped?.km ?? track.from;
+    const kms = [...new Set([from, ...track.known.map((p) => p.km), ...front.map((p) => p.km), track.to ?? D])]
+      .filter((km) => km >= from - EPS && km <= (track.to ?? D) + EPS).sort((a, b) => a - b);
     let latest = -Infinity;
     track.line = kms.flatMap((km) => {
       const time = passes(track, km);
