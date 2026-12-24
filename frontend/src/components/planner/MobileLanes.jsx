@@ -52,7 +52,7 @@ export default function MobileLanes({ riders: allRiders, races, filter, today, s
               onClick={() => onSelectRace(r.id)}
             >
               <div className="text-2xs text-cz-1 font-medium whitespace-nowrap">{r.name}</div>
-              <div className="text-3xs text-cz-2">{formatRaceDateLabel(r, months)} · {t(`terrain.${r.terrain}`)}</div>
+              <div className="text-3xs text-cz-2">{formatRaceDateLabel(r, months)}{r.terrain ? ` · ${t(`terrain.${r.terrain}`)}` : ""}</div>
             </button>
           );
         })}
