@@ -166,14 +166,14 @@ test("køen skriver til holdet, når det har fået sin plads, og en fejl i beske
     if (payload.teamId === team(5)) throw new Error("indbakken svarer ikke");
     sent.push(payload);
   };
-  const result = await runYouthSeatQueue({ supabase, now: LATER, rules: RULES, notify, captureExceptionFn: (e) => errors.push(e.message) });
+  const result = await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES, notify, captureExceptionFn: (e) => errors.push(e.message) });
   assert.deepEqual([result.accepted.length, result.failed, errors], [2, 0, ["indbakken svarer ikke"]]);
   assert.deepEqual(sent, [{
     teamId: team(4), type: "admin_notice", title: "You're in junior group A", message: "The next race in your group is Løb 602 on Tue 5 Jan.",
     metadata: { youthSquad: "junior", titleCode: "notif.youthSeat.title.junior", titleParams: { group: "A" },
       messageCode: "notif.youthSeat.message", messageParams: { race: "Løb 602", raceDate: "2027-01-05" } },
   }]);
-  await runYouthSeatQueue({ supabase, now: LATER, rules: RULES, notify });
+  await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES, notify });
   assert.equal(sent.length, 1, "næste gennemløb skriver ikke igen");
 });
 
