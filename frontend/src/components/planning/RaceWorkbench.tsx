@@ -7,7 +7,7 @@
 // vaelger (Hele loebet / Etape N, punkt 7), og ruteprofilen foelger den valgte etape (punkt 8). Ingen
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -38,6 +38,9 @@ import { matchForScope, PLANNING_VIEWS, type MatchScope, type PlanningView } fro
 import { ReadinessMark } from "./planningUi.tsx";
 import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import { timeoutSignal } from "../../lib/timeoutSignal.ts";
+import { planningLinkState } from "../../lib/planningBackLink.ts";
+import { raceGameDayLabel } from "../../lib/raceHubLogic.js";
+import { leadingTerrain } from "../../lib/stageTerrain.js";
 import { deadlineCountdown } from "../../lib/selectionReminder.ts";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
@@ -53,6 +56,7 @@ import {
   nextSort,
   overlappingRaces,
   nextPeakByRider,
+  formMarksForRace,
   toggleMobileColumn,
   MOBILE_COLUMNS,
   selectionDirty,
@@ -220,6 +224,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 ) {
   const { t, i18n } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
+  const { search } = useLocation();
   const clearHintId = `planning-clear-hint-${race.id}`;
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [data, setData] = useState<SelectionResponse>(null);
@@ -350,6 +355,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     () => profiles.map((p) => p.profile_type).filter((type): type is string => typeof type === "string" && type.length > 0),
     [profiles],
   );
+  const leadTerrain = useMemo(() => leadingTerrain(profiles), [profiles]);
   const rows = useMemo(() => {
     if (!data?.riders) return [];
     const built = withLoad(buildSquadRows(data, stageTypes, (flat) => riderBestRole(flat)), expectedLoad);
@@ -361,6 +367,13 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const peak = usePeakBoard({ data: peakData, raceId: race.id, today, gate });
   // Hvornaar rytteren formtopper (punkt 7): staar ved Form i Trup, aldrig i Status.
   const peakNext = useMemo(() => nextPeakByRider(peak.rows), [peak.rows]);
+  // Topper han her, eller er han i formhul her (ejer 23/12)? Et loeb, holdet ikke koerer, har ingen maerker (#6740).
+  const board = peak.board;
+  const notRacing = data?.withdrawn === true || data?.did_not_start === true;
+  const formMarks = useMemo(
+    () => (notRacing || !board ? undefined : formMarksForRace({ riders: board.riders, races: board.races, raceId: race.id, paybackDays: board.paybackDays })),
+    [notRacing, board, race.id],
+  );
   const sortedRows = useMemo(() => sortSquadRows(rows, sort, sel), [rows, sort, sel]);
 
   const size = data?.size ?? { min: 1, max: race.sizeMax };
@@ -939,9 +952,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               seasonYear={seasonYear}
               showLoad={expectedLoad != null}
               peakNext={peakNext}
+              formMarks={formMarks}
               mobileColumns={mobileColumns}
               trainNowLabel={trainNowLockCopy(tr, data?.trainNowLock?.pressedAt ?? null, i18n.language).rider}
               matchLabel={matchScope === "race" ? null : t("match.stage", { n: matchScope + 1 })}
+              terrain={leadTerrain}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cz-border px-4 py-1.5">
               <p className="py-1 font-data text-xs tabular-nums text-cz-3">
@@ -975,7 +990,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             {inSheet ? (
               <span className="sr-only">{race.name}</span>
             ) : (
-              <Link to={`/races/${race.id}`} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
+              <Link to={`/races/${race.id}`} state={planningLinkState(search, race.id)} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
             )}
             {dirty && (
               <span className="inline-flex items-center gap-1.5 font-data text-2xs font-semibold text-cz-warning" data-testid="planning-unsaved-marker">
@@ -988,6 +1003,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             {[
               start ? t("race.starts", { when: start }) : null,
               countdown,
+              raceGameDayLabel({ start: race.gameDayStart, end: race.gameDayEnd, t: tr }),
               cls || null,
               race.stages > 1 ? t("raceList.stages", { count: race.stages }) : t("raceList.oneDay"),
               state === "ready" ? t("race.picked", { picked: sel.riderIds.length, max: size.max }) : null,

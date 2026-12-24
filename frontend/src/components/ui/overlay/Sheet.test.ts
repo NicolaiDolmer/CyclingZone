@@ -130,10 +130,12 @@ test("React Aria har stadig de kroge, panelet bygger på", () => {
   }
 });
 
-test("PhoneSheet og RaceSheet bruger den fælles del og har ingen egen kopi af træk eller fokus", () => {
-  for (const path of ["../../tactics/mobile/PhoneSheet.tsx", "../../planning/RaceSheet.tsx"]) {
+test("PhoneSheet og RaceSheet vælger den fælles del bag phone_nav_9465, og ellers dagens ark", () => {
+  for (const [path, name] of [["../../tactics/mobile/PhoneSheet.tsx", "PhoneSheet"], ["../../planning/RaceSheet.tsx", "RaceSheet"]]) {
     const source = read(path);
-    assert.match(source, /<BottomSheet/, path);
-    assert.doesNotMatch(source, /useModalA11y|onTouchStart|<Portal/, path);
+    assert.ok(source.includes(`return usePhoneNavAtOpen() ? <${name}FollowingFinger {...props} /> : <${name}Fixed {...props} />;`), path);
+    const following = source.slice(source.indexOf(`function ${name}FollowingFinger`));
+    assert.match(following, /<BottomSheet/, path);
+    assert.doesNotMatch(following, /useModalA11y|onTouchStart|<Portal/, path);
   }
 });

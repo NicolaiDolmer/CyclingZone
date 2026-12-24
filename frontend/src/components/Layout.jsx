@@ -20,6 +20,8 @@ import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 // stedet for chunk_load_error, og #4595's auto-reload trigges aldrig.
 const FeedbackModal = lazyWithRetry(() => import("./FeedbackModal.jsx"));
 import MobileQuickNav from "./MobileQuickNav";
+import PhoneQuickNav from "./navigation/PhoneQuickNav.tsx"; // #9465
+import NavGroupSignal from "./navigation/NavGroupSignal.tsx"; // #9153
 import RaceControlBanner from "./RaceControlBanner";
 import PreviousDateSettlingNotice from "./PreviousDateSettlingNotice.tsx"; // #9435
 import RacePauseInfoBar from "./RacePauseInfoBar.tsx";
@@ -77,6 +79,9 @@ import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
 import { countUnreadMessages } from "../data/unreadMessages.ts"; // #9514
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
+import { DESKTOP_NAV_QUERY, PHONE_NAV_FLAG_KEY, isPhoneNavOn, readCachedPhoneNav, resolvePhoneNav, writeCachedPhoneNav } from "../lib/phoneNav.ts"; // #9465
+import { menuHasNews } from "../lib/phoneMenuNews.ts"; // #9465
+import PhoneMenu, { preloadPhoneMenu } from "./navigation/PhoneMenu.tsx"; // #9465: henter selv menuen (og React Aria), når kontakten er tændt
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 // #6915/#9073: tastaturgenvejene hentes kun, når keyboard_shortcuts_6915 er tændt for spilleren.
 const ShortcutsLayer = lazyWithRetry(() => import("./shortcuts/ShortcutsLayer.tsx"));
@@ -484,33 +489,6 @@ function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClic
 // #9153: Konto og hjælp er en foldbar gruppe som de andre (ejer 4/12).
 export const ACCOUNT_GROUP_KEY = "konto";
 
-// #9153: en lukket gruppe viser samlet, om der er nyt inde i den, så indbakkens
-// tal, ulæst-prikker og udtagelsespåmindelsen ikke forsvinder bag overskriften.
-// Samme pille og prik som punkterne selv (ingen ny stil).
-function NavGroupSignal({ signal, label }) {
-  if (signal.count > 0) {
-    // En gul/rød påmindelse inde i gruppen får sin prik ved siden af tallet, så den
-    // ikke forsvinder i en almindelig guld-pille.
-    const urgentTone = signal.dot && signal.tone !== "none";
-    return (
-      <span className="flex items-center gap-1.5 shrink-0" title={label}>
-        {urgentTone && <span aria-hidden="true" className={`block w-2 h-2 rounded-full ${NAV_DOT_TONE_CLASS[signal.tone]}`} />}
-        <span className="bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full leading-none tabular-nums">
-          {formatNavBadgeCount(signal.count)}
-        </span>
-        <span className="sr-only">{label}</span>
-      </span>
-    );
-  }
-  const toneClass = signal.tone === "none" ? "bg-cz-accent" : NAV_DOT_TONE_CLASS[signal.tone];
-  return (
-    <span className="shrink-0" title={label}>
-      <span aria-hidden="true" className={`block w-2 h-2 rounded-full ${toneClass}`} />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
-}
-
 // #9153: én overskrift for alle foldbare grupper, også den man står i.
 // containsActive: gruppen rummer siden, men er lukket; navnet står så lysere.
 function NavGroupHeader({ label, isOpen, onToggle, controlsId, signal, containsActive, signalLabel }) {
@@ -837,13 +815,22 @@ export default function Layout({ viewerId } = {}) {
     if (Object.keys(flagStages).length === 0) return; // ikke hentet endnu, eller fejlet: behold det huskede
     if (!session) return; // logget ud: overskriv ikke en beta-testers huskede svar
     writeCachedSentenceCase(isSentenceCaseOn(flagStages[SENTENCE_CASE_FLAG_KEY]));
-  }, [flagStages, session]);
+    writeCachedPhoneNav(isPhoneNavOn(flagStages[PHONE_NAV_FLAG_KEY]), viewerId); // #9465
+  }, [flagStages, session, viewerId]);
   // useLayoutEffect: attributten skal stå på <html>, før browseren tegner første gang.
   useLayoutEffect(() => {
     applySentenceCase(sentenceCaseOn);
     // Fjern attributten når Layout unmountes (fx log ud → /login), så beta-stilen ikke hænger ved.
     return () => applySentenceCase(false);
   }, [sentenceCaseOn]);
+  // #9465: telefonens navigation, trin 1. Det huskede svar bruges, til kontakten er hentet (#9156).
+  const [cachedPhoneNav] = useState(() => readCachedPhoneNav(viewerId));
+  const phoneNavOn = resolvePhoneNav(flagStages, cachedPhoneNav);
+  const closePhoneMenu = useCallback(() => setMobileOpen(false), []);
+  useEffect(() => {
+    // Menuen hentes på forhånd på telefonen, så første tryk åbner den uden ventetid.
+    if (phoneNavOn && !window.matchMedia(DESKTOP_NAV_QUERY).matches) void preloadPhoneMenu();
+  }, [phoneNavOn]);
   // #3102 etape 3: peak_planner-nav-gaten (usePlanner) udgik — Formplan er en
   // fane i Planlægnings-hubben, og fanen selv viser tom-staten ved kill-switch.
   const isWideContent = WIDE_CONTENT_ROUTES.has(location.pathname);
@@ -1221,6 +1208,15 @@ export default function Layout({ viewerId } = {}) {
     onOpenFeedback: () => setFeedbackOpen(true),
     contactLabel: t("nav.item.contact"),
   };
+  // #9465: tallet ved Planlægning i telefonens bundmenu = løb, der mangler udtagelse.
+  const phoneNavBar = {
+    unread,
+    planningCount: selectionReminder.tone === "none" ? 0 : selectionReminder.count,
+    planningUrgent: selectionReminder.tone === "urgent",
+    planningLabel: t(selectionReminder.tone === "urgent" ? "a11y.selectionReminderUrgent" : "a11y.selectionReminder"),
+    menuNews: menuHasNews(navGroups, bottomItems, badgeCounts, dotFlags),
+    menuNewsLabel: t("a11y.menuHasNews"),
+  };
 
   return (
     <div className="min-h-screen bg-cz-body flex">
@@ -1250,7 +1246,7 @@ export default function Layout({ viewerId } = {}) {
 
       {/* Mobile sidebar overlay — genuinely transient/dismissible (backdrop +
           click-away), so z-overlay is correct here. */}
-      {mobileOpen && (
+      {mobileOpen && !phoneNavOn && (
         <div className="fixed inset-0 z-overlay md:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
           <aside className="absolute left-0 top-0 h-full w-52 bg-cz-sidebar border-r border-cz-sidebar-border z-10">
@@ -1260,12 +1256,17 @@ export default function Layout({ viewerId } = {}) {
         </div>
       )}
 
+      {/* #9465: telefonens menu nedefra med alle punkter fra computeren (withoutQuickNavItems gælder ikke her). */}
+      {mobileOpen && phoneNavOn && (
+        <PhoneMenu {...sidebarProps} accountGroupKey={ACCOUNT_GROUP_KEY} navBar={phoneNavBar} onClose={closePhoneMenu} />
+      )}
+
       {/* Main content — min-w-0 så flex-child'en kan krympe til viewporten i
           stedet for at vokse med bredt indhold (fx en bred tabel i overflow-x-auto).
           Uden den blæser indholdets min-content MAIN ud over mobil-viewporten →
           horizontal overflow + shrink-to-fit-skalering → klikpunkter rammer
           nabolayout (#1872). */}
-      <main className="flex-1 min-w-0 md:ms-52 min-h-screen">
+      <main className={`flex-1 min-w-0 md:ms-52 min-h-screen${phoneNavOn ? " pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" : ""}`}>
         {/* #3941 — Race Control driftsbanner: øverst på ALLE manager-sider, under
             den (mobile) top-nav og over den paddede indholds-wrapper. Renderer
             intet når der ingen aktive ops_notices er (fetch fejler stille). */}
@@ -1274,8 +1275,10 @@ export default function Layout({ viewerId } = {}) {
         <PreviousDateSettlingNotice />{/* #9435: et gem venter, mens gårsdagen tælles op */}
 
         {/* Mobile topbar — bevidst IKKE sticky: den skal scrolle med indholdet
-            og ikke "følge med op" og stjæle plads på små skærme (#1007). */}
-        <div className="md:hidden flex items-center justify-between px-4 bg-cz-sidebar border-b border-cz-sidebar-border">
+            og ikke "følge med op" og stjæle plads på små skærme (#1007).
+            #9465: væk, når den nye navigation er tændt; menuen, indbakken og
+            sproget nås da fra bunden. */}
+        {!phoneNavOn && <div className="md:hidden flex items-center justify-between px-4 bg-cz-sidebar border-b border-cz-sidebar-border">
           {/* #4983: prikken ved "Planlægning" bor inde i drawer'en, så på mobil
               ville markeringen først være synlig EFTER at manageren selv åbnede
               menuen — og accept-kriteriet i #4983 er netop "uden at skulle
@@ -1317,7 +1320,7 @@ export default function Layout({ viewerId } = {}) {
               </span>
             </NavLink>
           </div>
-        </div>
+        </div>}
 
         {/* #2849 bølge 4: kanonisk side-padding jf. PAGE_TEMPLATES.md — pt-7 px-8
             pb-16 på desktop, 16px sider på mobil. pb-24 på mobil er IKKE spec-drift:
@@ -1333,7 +1336,9 @@ export default function Layout({ viewerId } = {}) {
         </div>
       </main>
 
-      <MobileQuickNav unread={unread} />
+      {phoneNavOn
+        ? <PhoneQuickNav {...phoneNavBar} menuOpen={mobileOpen} onToggleMenu={() => setMobileOpen(true)} />
+        : <MobileQuickNav unread={unread} />}
       {needsSetup && (
         <SetupWizardModal
           onComplete={handleSetupComplete}

@@ -195,6 +195,27 @@ export function AnalyticsBoundary({ children }) {
   );
 }
 
+// Grænse om én afgrænset del af siden, med sin egen besked. Resten af siden bliver
+// stående, og fejlen rapporteres med delens navn (#9465).
+/** @param {{ scope: string, fallback: any, onError?: () => void, onReset?: () => void, children: import("react").ReactNode }} props */
+export function LocalBoundary({ scope: part, fallback, onError, onReset, children }) {
+  return (
+    <Sentry.ErrorBoundary
+      beforeCapture={(scope, error) => {
+        scope.setTag("frontend_error_kind", classifyFrontendError(error));
+        scope.setTag("frontend_error_scope", part);
+        const release = getSentryRelease();
+        if (release) scope.setTag("frontend_release", release);
+      }}
+      onError={onError}
+      onReset={onReset}
+      fallback={fallback}
+    >
+      {children}
+    </Sentry.ErrorBoundary>
+  );
+}
+
 // #1170 slice B-beslutning: boundary-copy herunder er BEVIDST statisk (ingen
 // t()/i18n). Error-boundary kan ramme før i18n er initialiseret eller mens et
 // chunk-load fejler, så den må ikke afhænge af i18n-runtime. EN er default;

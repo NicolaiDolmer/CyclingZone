@@ -147,7 +147,7 @@ function CloseOnPlatformBack({ close }: { close: () => void }) {
 }
 
 /** Layout-fasen: mærket skal sidde der, før React Aria gør baggrunden inaktiv. */
-function KeepAboveWindowsUsable() {
+export function KeepAboveWindowsUsable() {
   useLayoutEffect(() => keepAboveWindowsUsable(), []);
   return null;
 }

@@ -77,7 +77,11 @@
     "busy": "Dans {race}",
     "busyTitle": "Sélectionné pour {race}, qui partage des jours de course",
     "overAge": "Hors limite d'âge",
-    "trainNow": "S'est entraîné aujourd'hui"
+    "trainNow": "S'est entraîné aujourd'hui",
+    "peakHere": "Pic ici",
+    "dipHere": "Creux ici",
+    "dipTitle": "Creux de contrecoup après un pic",
+    "dipTitlePoints": "Creux de contrecoup après un pic ({points} de forme)"
   },
   "race": {
     "unsaved": "Non enregistré",
@@ -146,7 +150,7 @@
     },
     "helpAria": "Que signifie {column} ?",
     "help": {
-      "status": "Pourquoi un coureur ne peut pas être choisi maintenant : blessé, trop âgé, dans une autre course les mêmes jours ou bloqué par Entraîner maintenant.",
+      "status": "Pourquoi un coureur ne peut pas être choisi maintenant : blessé, trop âgé, dans une autre course les mêmes jours ou bloqué par Entraîner maintenant. Indique aussi si le coureur a ici son pic ou son creux de contrecoup.",
       "role": "La mission du coureur dans cette course. Seuls les coureurs choisis ont un rôle.",
       "type": "Le type naturel du coureur.",
       "rating": "La note du coureur dans son meilleur rôle en ce moment.",
@@ -160,11 +164,11 @@
   "role": {
     "captain": "Leader",
     "co_captain": "Co-leader",
-    "sprint_captain": "Leader sprint",
+    "sprint_captain": "Sprinteur",
     "hunter": "Chasseur d'échappée",
     "free_role": "Rôle libre",
     "luxury_helper": "Équipier de luxe",
-    "rider": "Coureur seul"
+    "rider": "Équipier"
   },
   "profile": {
     "title": "Profil du parcours",

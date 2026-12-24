@@ -496,7 +496,7 @@ export default function SurveyPage() {
         </p>
       )}
 
-      <div className="sticky top-0 z-sticky -mx-4 mb-4 bg-cz-body border-b border-cz-border px-4 py-2 sm:-mx-8 sm:px-8">
+      <div className="sticky top-[env(safe-area-inset-top)] z-sticky -mx-4 mb-4 bg-cz-body border-b border-cz-border px-4 py-2 sm:-mx-8 sm:px-8">
         <ProgressMeter
           value={progress.percent}
           label={t("progress.label")}

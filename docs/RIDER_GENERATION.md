@@ -35,16 +35,18 @@ Finder du en påstand her uden kilde, så stol ikke på den — verificér den o
 | `lib/aiTeamGenerator.js` | AI-fyld-politik ([#1688](https://github.com/NicolaiDolmer/CyclingZone/issues/1688)) | produktion |
 | `lib/aiTeamNames.js` | AI-holdenes navne | produktion |
 | `lib/academyGenerator.js` | ungdomskandidater til akademiet ([#1308](https://github.com/NicolaiDolmer/CyclingZone/issues/1308)); genbruger generatorens PRNG og navne-logik | produktion |
+| `lib/juniorCohort9835.ts` + `lib/riderNations/` | juniorer uden hold, landelisten og navnetraditionerne ([#9835](https://github.com/NicolaiDolmer/CyclingZone/issues/9835), [#8746](https://github.com/NicolaiDolmer/CyclingZone/issues/8746)), se §8b5 | produktion, køres i hånden |
 | `lib/riderTypes.js` + `riderTypesBaseline*.json` | **klassifikation**, ikke skabelse: udleder type af `ability_caps` | derive-kæden |
 | `lib/riderValuationModelV4.json` | værdimodellen der prissætter en nyskabt rytter | produktion, se §5 |
 | `lib/fictionalRiderMixPresets.js` | komposition-presets ([#1420](https://github.com/NicolaiDolmer/CyclingZone/issues/1420)) | **kun dev-tooling** (`race:cockpit`), ikke en produktionsregel |
 
 ## 1. Determinisme-kontrakten
 
-Al generering er deterministisk: samme seed giver samme ryttere. Det er en hard rule, fordi relaunch/replay skal kunne reproducere en population.
+Al generering er deterministisk: samme seed giver samme ryttere. Det er en hard rule, fordi relaunch/replay skal kunne reproducere en population. Undtagelsen er juniorerne uden hold (§8b5): nøglen er tilfældig og gemmes ikke, og det er den godkendte fil med færdige rækker, der kan skrives igen.
 
 - Grund-seed: `LAUNCH_POPULATION.seed` i `fictionalLaunchPopulation.js`.
 - Per-hold: `deriveTeamSeed(baseSeed XOR hash("<poolId>:<ordinal>"))`. AI-hold bruger `baseSeed + 1688` for kernen og `baseSeed + 1688 + 7` for halen, så AI-trupper ikke spejler start-trupperne.
+- **Undtagelse:** nye ungdomskuld til managerhold har intet fast seed i driften: tallene kommer fra styresystemet (`cohortRng` i `academyCohortRng.ts`, [#8521](https://github.com/NicolaiDolmer/CyclingZone/issues/8521)), så hvert kuld er sit eget. Prøver og tørkørsler sender et seed med og får det samme kuld igen.
 - **Navne og stats trækker fra ADSKILTE rng-understrømme** ([#4180](https://github.com/NicolaiDolmer/CyclingZone/issues/4180)). `makeUniqueName` bruger `makeRng(seed + 0x6a09e667)`, hovedstrømmen former alt andet. Konsekvens: at udvide, splitte eller omorganisere en navneliste ændrer **kun navne** — ikke én eneste rytters stats, krop, alder eller type. Verificeret med en forward-guard-test i `fictionalRiderGenerator.test.js`, som er kørt rød mod den gamle adfærd (211 af 400 ryttere flyttede sig dengang).
 - Ændrer du derimod et **tier-fraktion, et stat-vindue eller vægtene** i hovedstrømmen, ændres hvilke ryttere en given seed producerer. Det er ufarligt for ryttere der allerede står i DB, men betyder at en re-generering ikke reproducerer den gamle population.
 - Samme mønster findes for bi-typen (`secondaryRng`, [#3634](https://github.com/NicolaiDolmer/CyclingZone/issues/3634)). Reglen er generel: **et domæne der kan vedligeholdes uafhængigt, skal have sin egen understrøm**, ellers bliver vedligehold uforholdsmæssigt dyrt og enhver balance-diff blander to variable sammen.
@@ -261,6 +263,8 @@ En prior-født rytter seeder sin fysiologi fra sine EGNE evner (samme 0-99-skala
 
 ## 8b2. U23-fødselsbåndet ([#5376](https://github.com/NicolaiDolmer/CyclingZone/issues/5376))
 
+**Potentialet i nye ungdomskuld følger den aftalte fordeling ([#8521](https://github.com/NicolaiDolmer/CyclingZone/issues/8521), ejer 21/11 og 23/12).** Kernen for alle kuld til managerhold (`seedAcademyCohortForTeam`) henter selv fordelingen med `loadAcademyPotentialP` og skriver P (1-99) i `base_talent` og `talent_ceiling` sammen med stjernerne. Tallene ligger kun i `private_config` (`potential_p_params`) og bruges kun, når `development_xp_model` er tændt. Mangler rækken, eller er kontakten slukket, trækkes kuldet med den gamle fordeling. Er rækken ugyldig, eller fejler læsningen, stopper hentningen, før noget er skrevet, så et hold aldrig stille får den gamle. Kørsler for mange hold læser fordelingen én gang, før det første hold reserveres. Typer, lande og aldre trækkes som før, og startevnerne er de samme ved samme antal stjerner. Computerholdenes ungdomstrupper bruger endnu ikke fordelingen. `academyAgreedDistribution8521.test.ts` fejler, hvis et kuld bliver trukket uden om den.
+
 **Ryttere fødes stadig som 16-årige i akademiet.** Det her ændrer ikke hvor spillet får sine ryttere fra. Båndet gælder ÉN ting: engangs-genereringen af en U23-trup (6-9 ryttere, 19-22 år) til hvert AI-hold ved S4-cutover (§8b3), så U23-kalenderens løb har køreklare felter fra dag ét ([GDD D-054 §10.4](GAME_DESIGN_DOCUMENT.md), [U23-spec](superpowers/specs/2026-09-15-u23-kalender-og-trup-datamodel-design.md) §4.4 + §10.4). Efter cutover fyldes U23-truppen af akademiet, der graduerer opad — der er ingen løbende U23-fødsel.
 
 **Hvorfor et eget bånd.** Akademiets bånd (`YOUTH_BIRTH_BAND`) er kalibreret til 16-21 år, hvor det er en TILSIGTET invariant at evnerne mætter mod loftet: G5 ([#3561](https://github.com/NicolaiDolmer/CyclingZone/issues/3561)/[#2064](https://github.com/NicolaiDolmer/CyclingZone/issues/2064) §2a) kræver at en ungdomsrytters NUVÆRENDE evne ikke løfter `ability_caps` over det loft hans potentiale tillader. Netop dét loft slår igennem i den øvre ende af U23-intervallet, og generator-rapportens §8b måler det: lånte U23-fødslen akademiets bånd, ville en 19-årig og en 22-årig fødes praktisk talt ens, og alderen holde op med at betyde noget i netop det interval U23-kalenderen kører i.
@@ -308,6 +312,24 @@ Kontrakten i §8b2/§8b3 (U23-båndet for U23, akademibåndet for juniorer) er i
 Gruppernes størrelse (`seedYouthPools.js --regroup`) ændrer ikke hvordan ryttere fødes og er beskrevet i `YOUTH_RULES.md`.
 
 S5-rettelsen til #6668: `--lift-existing` afgrænser både nye kuld og eksisterende løft til truppens egen aktive ungdomsgruppe. Rangordenen planlægges stærkest først, og de eksisterende markørers evneloft kan bruges på alle søgte voksen-tiers, så diskrete kandidater ikke driver ranggulvet op over værdiloftet. Uden en lovlig kandidat bevares rytteren uændret og tælles særskilt i dry-run. Værdiloftet ændres ikke; gruppemålinger gemmes privat med `--out`.
+
+### 8b5. Juniorer uden hold ([#9835](https://github.com/NicolaiDolmer/CyclingZone/issues/9835), ejer 23/12)
+
+`backend/lib/juniorCohort9835.ts` lægger et kuld juniorer uden hold, som managerne kan byde på. `backend/scripts/juniorCohort9835.ts` skriver det. Kuldet er lille, så almindelig lodtrækning kunne give én type alle de store talenter. Derfor er antallene givet på forhånd, og kun rækkefølgen er tilfældig.
+
+| Regel | Hvordan |
+|---|---|
+| Type | Fast andel pr. type efter `DEFAULT_DISTRIBUTION`. Typerne deles ud fra det største talent til det mindste i en rækkefølge, hvor hvert udsnit følger andelene, så hver type får sin del af både store og små talenter (`balancedSequence`) |
+| Potentiale | Den aftalte fordeling fra #6110/#8521 (private tal) som faste antal pr. trin. `base_talent` og `talent_ceiling` er spredt jævnt over trinnets interval |
+| Startevner | Ungdomsbåndet (§8b, markør-tier `youth`) uændret. Hver rytter får den af flere fødsler, der ligger på dens plads i rækken, og pladserne er jævnt fordelt. Kuldet får båndets egen fordeling uden at svinge fra kuld til kuld |
+| Alder | Givet antal pr. alder, fordelt lige inden for hver type. Kun juniorernes alder i den aktive sæson |
+| Land | `lib/riderNations/riderNations.ts`. Landene fra `cyclingNationWeights.js` beholder deres vægt, og de nye er små. Antallet pr. land er det hele tal lige under eller over det forventede, så et lille land har en chance, der svarer til vægten. Et land kommer først på listen, når dets navne er gennemgået (alle 95 er det 23/12 2026) |
+| Navn | Fornavn og efternavn kommer fra samme tradition (fx flamsk eller vallonsk i Belgien) og deles ud som et spil kort. Er et navn taget, trækker kun den ene rytter om (#9659). Aldrig et ekstra bogstav i midten, aldrig det samme navn i to former (Søren Sørensen), aldrig et navn fra `knownNames.ts` (kendte ryttere og andre kendte personer), højst 25 tegn |
+| Land og evner | Land og navn trækkes fra deres egne strømme. En anden landeliste giver præcis de samme evner, typer og potentialer (#844, låst af en prøve) |
+| Tilfældighed | Hver tørkørsel trækker sin egen nøgle og gemmer den ikke, så et kuld kan ikke regnes ud af koden. Land, navn og rækkefølgen i databasen følger id'et, som er tilfældigt i forhold til potentialet |
+| Skrivning | Første trin læser kun og lægger færdige rækker i `balance-internals/` med et sha256-mærke. Andet trin kræver `--owner-go` og mærket og opretter præcis den fil. Rækkerne har faste id'er, så en afbrudt skrivning kan gøres færdig, og en rytter, der er købt imens, røres ikke. De ryttere, der allerede er oprettet, får deres evner først, også når et navn i resten er taget imens. Før den første rytter låses `--run` til listens mærke med én række i `private_config`, så to lister med samme `--run` aldrig begge kan blive skrevet, heller ikke på samme tid |
+
+Navnelisterne i `lib/riderNations/names/` bruges kun af dette kuld. Akademiet og de andre veje bruger stadig §2, indtil ejeren har set dem dér (#8746).
 
 ## 8c. Den synlige test af generatoren ([#5283](https://github.com/NicolaiDolmer/CyclingZone/issues/5283))
 

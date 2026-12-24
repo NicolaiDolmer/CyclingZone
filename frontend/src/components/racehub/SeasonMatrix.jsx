@@ -41,8 +41,9 @@ const FIT_TEXT = { strong: "text-cz-accent-t", average: "text-cz-2", poor: "text
 const BULK_CHUNK = 60;
 const DAY_COL_WIDTH = 30; // px pr. loebsdags-kolonne
 
-// Læses nedefra og op: navnet på et endagsløb over sin smalle kolonne. Kun computer (ejer 23/12, #8419).
-const VERTICAL_TEXT = "whitespace-nowrap sm:rotate-180 sm:[writing-mode:vertical-rl]";
+// Læses nedefra og op: navnet på et endagsløb over sin smalle kolonne (ejer 23/12, #8419). Gælder også, når den
+// fulde tabel vises på en smal skærm: vandret ville navnet løbe ind over nabokolonnerne.
+const VERTICAL_TEXT = "whitespace-nowrap rotate-180 [writing-mode:vertical-rl]";
 
 // #6383: skravering af Train now-låste celler (diagonale streger, 6 px).
 const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
@@ -199,8 +200,12 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
     const d = /** @type {any} */ (data);
     if (loadError) onData({ state: "error" });
     else if (!d?.enabled || !d?.season) onData({ state: "off" });
-    else onData({ state: "ready", seasonNumber: d.season.number, readOnly: !!d.readOnly, races, riders, dayDates: d.dayDates ?? [] });
-  }, [onData, loading, loadError, data, races, riders]);
+    else {
+      // Tidslinjen (#9798): de gemte ryttere og afmeldinger, aldrig en ugemt kladde.
+      const pickedByRace = Object.fromEntries(races.map((r) => [r.id, serverByRace.get(r.id)?.rider_ids?.length ?? 0]));
+      onData({ state: "ready", seasonNumber: d.season.number, readOnly: !!d.readOnly, races, riders, dayDates: d.dayDates ?? [], pickedByRace, withdrawnIds: d.withdrawnRaceIds ?? [] });
+    }
+  }, [onData, loading, loadError, data, races, riders, serverByRace]);
   useEffect(() => {
     if (!isDirty) return;
     const handler = (e) => { e.preventDefault(); e.returnValue = ""; };
