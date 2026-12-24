@@ -59,6 +59,13 @@ export async function prepareCohort(
   const plan = planJuniorCohort({ ...spec, secret, takenNames: await fetchExistingFoldedRiderNames(supabase), avoidNames: KNOWN_NAMES });
   // Aldrig ejet, så ingen købsdato (kolonnen ville ellers få dags dato), og under 25 fra første dag.
   const born = plan.map(({ id, row }) => ({ id, ...row, acquired_at: null, is_u25: true }));
+  return completeCohort(supabase, spec, born, now);
+}
+
+/** Evner, type, værdi og bedste rolle til fødte ryttere. Læser kun. */
+export async function completeCohort(
+  supabase: SupabaseClient, spec: Pick<Cohort, "runId" | "seasonNumber">, born: Cohort["riders"], now: string,
+): Promise<Cohort> {
   const { profiles, abilities, riderUpdates } = await deriveNewRiderRows(supabase, born, { seasonNumber: spec.seasonNumber, now });
   const riders = born.map((rider, i) => {
     const update = riderUpdates[i]!;
