@@ -164,7 +164,7 @@ for (const { id } of stories) {
         const phone = testInfo.project.name.startsWith("mobile-");
         const heads = () => page.locator("[data-table-engine] thead th").evaluateAll((ths) => ths.map((th) => (th as HTMLElement).dataset.colKey));
         if (id.endsWith("--ranking")) {
-          expect(await heads()).toEqual(["place", "team", "change", "points", "wins"]);
+          expect(await heads()).toEqual(["place", "change", "team", "points", "wins"]);
           await expect(page.locator("[data-table-engine] thead th").first()).toHaveAttribute("aria-sort", "ascending");
         }
         if (id.endsWith("--auctions")) {
