@@ -9,6 +9,9 @@ const preflight = (route: Route) => route.fulfill({ status: 204, headers: corsHe
 test.beforeEach(async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
+  // Som hos spillerne: små bogstaver i overskrifterne (sentence_case_8725 er tændt for alle).
+  await page.route("**/api/feature-flags**", (route) =>
+    route.request().method() === "OPTIONS" ? preflight(route) : json(route, { flags: { sentence_case_8725: true } }));
 });
 
 const rankingTable = (page: Page) => page.getByRole("table").first();
@@ -50,6 +53,7 @@ for (const width of [360, 390]) {
     await login(page);
     await page.goto("/standings?tab=riders");
     const table = page.getByRole("table", { name: "Rytterrangliste" });
+    await expect(page.locator("html")).toHaveAttribute("data-sentence-case", "");
     await expect(table.getByRole("columnheader", { name: "Sejre i alt", exact: true })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     expect(await brokenHeaderWords(page)).toEqual([]);
@@ -64,46 +68,31 @@ for (const width of [360, 390]) {
   });
 }
 
-// Tre lange overskrifter samtidig: ingen kolonne må skubbes ud over skærmen.
-for (const lang of ["da", "nl", "fr"]) {
-  test(`#9495 tre lange kolonner bliver inden for skærmen på 375 px (${lang})`, async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 844 });
-    await mockRanking(page);
-    await login(page);
-    await page.addInitScript((lng) => {
-      window.localStorage.setItem("cz_lang", lng);
-      const read = Storage.prototype.getItem;
-      Storage.prototype.getItem = function (key: string) {
-        return key.startsWith("cz:table-cols:") ? JSON.stringify(["stage_wins", "gc_wins", "classic_wins"]) : read.call(this, key);
-      };
-    }, lang);
-    await page.goto("/standings?tab=riders");
-    const label = { da: "Klassikere", nl: "Klassiekers", fr: "Classiques" }[lang]!;
-    const header = page.getByRole("columnheader", { name: label, exact: true });
-    await expect(header).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    expect(await header.evaluate((node) => node.closest("table")!.getBoundingClientRect().right)).toBeLessThanOrEqual(375 - 16 + 1);
-    expect(await brokenHeaderWords(page)).toEqual([]);
-  });
-}
-
-// De længste overskrifter, en spiller kan vælge: et ord må stå på to linjer, aldrig flere.
+// Vælger spilleren selv tre lange kolonner, må lange ord deles, men kun i få stykker,
+// og ingen kolonne må skubbes ud over skærmen.
+const CHOSEN = { mellemlange: ["stage_wins", "gc_wins", "classic_wins"], længste: ["pts_wins", "mtn_wins", "young_wins"] };
 for (const lang of ["da", "en", "nl", "fr", "es"]) {
-  test(`#9495 de tre længste kolonner får højst to linjer pr. ord på 375 px (${lang})`, async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 844 });
+  test(`#9495 tre selvvalgte lange kolonner er læselige og inden for skærmen på 360 px (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 844 });
     await mockRanking(page);
     await login(page);
-    await page.addInitScript((lng) => {
-      window.localStorage.setItem("cz_lang", lng);
-      const read = Storage.prototype.getItem;
-      Storage.prototype.getItem = function (key: string) {
-        return key.startsWith("cz:table-cols:") ? JSON.stringify(["pts_wins", "mtn_wins", "young_wins"]) : read.call(this, key);
-      };
-    }, lang);
-    await page.goto("/standings?tab=riders");
-    await expect(rankingTable(page).getByRole("columnheader")).toHaveCount(4);
-    await page.evaluate(() => document.fonts.ready);
-    expect((await headerWordLines(page)).filter(({ lines }) => lines > 2)).toEqual([]);
-    expect(await rankingTable(page).evaluate((node) => node.getBoundingClientRect().right)).toBeLessThanOrEqual(375 - 16 + 1);
+    for (const [name, columns] of Object.entries(CHOSEN)) {
+      await page.addInitScript(([lng, cols]) => {
+        window.localStorage.setItem("cz_lang", lng);
+        const read = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (key: string) {
+          return key.startsWith("cz:table-cols:") ? cols : read.call(this, key);
+        };
+      }, [lang, JSON.stringify(columns)]);
+      await page.goto("/standings?tab=riders");
+      await expect(page.locator("html")).toHaveAttribute("data-sentence-case", "");
+      await expect(rankingTable(page).getByRole("columnheader")).toHaveCount(4);
+      // Den sorterede kolonne har en pil, som også skal have plads.
+      await rankingTable(page).locator("thead th button").last().click();
+      await page.evaluate(() => document.fonts.ready);
+      // Før stod de længste ord på op til 18 linjer.
+      expect((await headerWordLines(page)).filter(({ lines }) => lines > 3), name).toEqual([]);
+      expect(await rankingTable(page).evaluate((node) => node.getBoundingClientRect().right), name).toBeLessThanOrEqual(360 - 16 + 1);
+    }
   });
 }
