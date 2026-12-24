@@ -22,6 +22,8 @@ export interface StandardVirtualRowsProps {
   /** Rækkerne kan have forskellig højde (telefonen, hvor et navn kan fylde to linjer). */
   measured?: boolean;
   colSpan: number;
+  /** Rækker, der altid er tegnet, fx dem med de længste navne, så kolonnerne ikke bliver bredere under rul. */
+  always?: readonly number[];
   apiRef?: MutableRefObject<VirtualRowsApi | null>;
   renderRow: (index: number, measure?: (el: Element | null) => void) => ReactNode;
 }
@@ -32,7 +34,7 @@ export default function StandardVirtualRows(props: StandardVirtualRowsProps) {
   return props.scroll === "window" ? <WindowRows {...props} /> : <BoxRows {...props} />;
 }
 
-function useShared({ getKey, rowPx, bodyRef }: StandardVirtualRowsProps) {
+function useShared({ getKey, rowPx, bodyRef, always = [] }: StandardVirtualRowsProps) {
   const [focused, setFocused] = useState<number | null>(null);
   useEffect(() => {
     const body = bodyRef.current;
@@ -51,13 +53,14 @@ function useShared({ getKey, rowPx, bodyRef }: StandardVirtualRowsProps) {
       body.removeEventListener("focusout", onBlur);
     };
   }, [bodyRef]);
+  const alwaysKey = always.join();
   const rangeExtractor = useCallback(
     (range: Range) => {
       const shown = defaultRangeExtractor(range);
-      if (focused === null || focused >= range.count || shown.includes(focused)) return shown;
-      return [...shown, focused].sort((a, b) => a - b);
+      const extra = [...(alwaysKey ? alwaysKey.split(",").map(Number) : []), ...(focused === null ? [] : [focused])].filter((index) => index < range.count);
+      return extra.length ? [...new Set([...shown, ...extra])].sort((a, b) => a - b) : shown;
     },
-    [focused],
+    [focused, alwaysKey],
   );
   return { estimateSize: () => rowPx, getItemKey: getKey, overscan: OVERSCAN, rangeExtractor };
 }

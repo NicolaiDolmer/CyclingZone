@@ -542,7 +542,8 @@
     "tabForm": "Plan de forma",
     "tabStrategy": "Estrategia",
     "tabCalendar": "Calendario",
-    "tryWorkbench": "Prueba la nueva página de planificación"
+    "tryWorkbench": "Prueba la nueva página de planificación",
+    "backToPlanning": "Volver a la planificación"
   },
   "seasonView": {
     "toggleSeason": "Temporada",

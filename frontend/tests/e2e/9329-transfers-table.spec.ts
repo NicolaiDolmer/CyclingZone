@@ -55,7 +55,12 @@ async function setup(page: Page, { flagOn, sharedOnly, autoPrice, storedPrefs, l
   }
   await page.route("**/api/transfers", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : route.request().method() === "GET" ? json(route, listings) : route.fallback()));
   await page.route("**/api/transfers/swaps", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : json(route, { sent: [], received: [] })));
-  const flags = sharedOnly ? { tanstack_table_9074: true } : { table_transfers_9329: flagOn, auto_accept_enabled: !!autoPrice };
+  // Små labels er tændt for alle i drift; versaler er bredere og måler ikke det, spillerne ser.
+  await page.addInitScript(() => localStorage.setItem("cz_sentence_case_8725", "1"));
+  // Enheden husker kontakten, som ved ethvert besøg efter det første. Ellers står den gamle tabel med
+  // vilje, hvis svaret kommer efter rækkerne, og på en travl maskine målte prøven så den forkerte.
+  if (flagOn && !sharedOnly) await page.addInitScript(() => localStorage.setItem("cz-table-standard:transfers", "1"));
+  const flags = sharedOnly ? { tanstack_table_9074: true } : { table_transfers_9329: flagOn, auto_accept_enabled: !!autoPrice, sentence_case_8725: true };
   await page.route("**/api/feature-flags", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : json(route, { flags })));
   await page.route("**/api/me/ui-prefs", (route) => {
     const request = route.request();
@@ -217,6 +222,12 @@ test.describe("computer", () => {
     await expect(page.locator('[data-table-engine="standard"] [data-testid^="market-auto-price-col-"]')).toHaveCount(LISTINGS.length);
     await expect(page.getByRole("button", { name: "Scout igen", exact: true })).toBeVisible();
     await checkDesktopFit(page);
+    // Pilen står ved siden af det ord, der sorteres efter. Den må aldrig skubbe de sidste evner ud.
+    for (const key of ["price", "autoPrice", "rating", "age", "seller"]) {
+      await page.locator(`table[data-sortable] th[data-col-key="${key}"] button`).click();
+      await expect(page.locator(`th[data-col-key="${key}"]`)).toHaveAttribute("aria-sort", /ascending|descending/);
+      await checkDesktopFit(page);
+    }
   });
 
   test("kontakten tændt: StandardDataTable tegner tabellen, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
