@@ -108,7 +108,7 @@ test("#8419: et fravalg af kaptajnen huskes i udkastet", () => {
 
 test("#8419: kladden husker, at siden selv valgte kaptajnen", () => {
   rememberSelectionDraft("r1", { riderIds: ["a"], captainId: "a", pageCaptainId: "a" });
-  assert.equal(readSelectionDraft("r1").pageCaptainId, "a");
+  assert.equal(readSelectionDraft("r1")?.pageCaptainId, "a");
   assert.equal(reconcileSelectionDraft(readSelectionDraft("r1"), [{ id: "a" }]).pageCaptainId, "a");
   forgetSelectionDraft("r1");
 });
