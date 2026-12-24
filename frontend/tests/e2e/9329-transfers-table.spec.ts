@@ -397,6 +397,8 @@ test.describe("computer", () => {
     await newest.click();
     await expect(line).toHaveText("Sorteret: Til salg, nyeste først");
     await expect(newest).toHaveCount(0);
+    // Knappen er væk, men tastaturets plads er her stadig.
+    await expect(line).toBeFocused();
 
     await page.locator("[data-testid^='market-action-']").first().click();
     const sheet = page.getByTestId("market-listing-sheet");
