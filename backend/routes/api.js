@@ -46,6 +46,8 @@ import {
   FREE_AGENT_MIN_DURATION_HOURS,
 } from "../lib/auctionEngine.js";
 import { fetchSeasonTransitionBoundary } from "../lib/seasonTransitionBoundary.js";
+import { AUCTIONS_PAUSED_CODE, AUCTIONS_PAUSED_RESPONSE, EXPIRED_ON_AUCTION_RESPONSE, SETTLEMENT_BUSY_CODE, expiredOnAuction, isRiderLeftTeamError, outsideSeasonChange, seasonChangeLimit, seasonChangeLimitBody } from "../lib/auctionSeasonChange8875.ts";
+import { auctionSeasonState, riderAuctionMustEndBefore } from "../lib/auctionSeasonState8875.ts";
 import { applyNameSearch } from "../lib/riderNameSearch.js";
 import { splitGcWinsSafe } from "../lib/dashboardRiderRankingGcSplit.js";
 import { createRankingFreshnessRouter, createRankingReadClient, rankingReadWithFallback7664, readDashboardTopRiders7664, withShadowFallbackReport } from "../lib/rankingRead7664.js"; // #7664
@@ -132,6 +134,7 @@ import { AUTH_FAILURE_RESPONSES, verifyBearerToken } from "../lib/authTokenVerif
 import { normalizeSupabaseErrorMessage, withSupabaseRetry } from "../lib/supabaseErrorNormalize.js";
 import { createSupabaseFetchWithRetry } from "../lib/supabaseFetchRetry.js";
 import { aggregateRiderViews } from "../lib/riderProfileViews.js";
+import { riderForPlayer } from "../lib/riderPlayerView.ts"; // #1162
 import {
   PAUSE_LEVELS,
   buildPauseErrorBody,
@@ -966,6 +969,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_KEY,
   { global: { fetch: createSupabaseFetchWithRetry() } } // #7675
 );
+const auctionsOpen8875 = outsideSeasonChange(supabase); // #8875: bud, autobud og nye auktioner
 
 // #203-logik udtrukket til lib/seasonStandingsBootstrap.js (delt med stage-scheduler-cron).
 // Test-konti udelukkes fra standings — ellers påvirker de leaderboards for ægte managers.
@@ -1559,17 +1563,6 @@ router.get("/riders/:id", requireAuth, async (req, res) => {
   // efter relaunch (#1105). viewerIsAdmin bruges stadig til potentiale-maskering (#1162).
   const viewerIsAdmin = await isViewerAdmin(req);
 
-  // #1162: den sande potentiale forlader aldrig serveren for ikke-admins —
-  // klienter får KUN det viewer-maskerede estimat via POST /scouting/estimates.
-  // (#2594: potentiale fanges FØR maskeringen — v4-previewet beregnes server-side
-  // med den sande potentiale, men kun det færdige TAL forlader serveren.)
-  const riderPotentiale = data.potentiale;
-  if (!viewerIsAdmin) delete data.potentiale;
-  // #3570: archetype_draw (det trukne anlæg, fase 2) er samme oracle-klasse som
-  // potentiale — forlader ALDRIG serveren for ikke-admins (API'et kører
-  // service_role og omgår kolonne-grants, så maskeringen SKAL ske her).
-  if (!viewerIsAdmin) delete data.archetype_draw;
-
   // #1101/#2594: vedhæft den live-beregnede v4 base_value som PREVIEW (beta-chip).
   // null hvis model mangler eller rytter ingen abilities/alder har.
   const valuationModel = await getValuationModel();
@@ -1582,7 +1575,7 @@ router.get("/riders/:id", requireAuth, async (req, res) => {
     const seasonNumber = await getActiveSeasonNumber();
     try {
       data.base_value_preview = predictBaseValue(
-        { ...data, potentiale: riderPotentiale, age: ageForSeason(data.birthdate, seasonNumber) },
+        { ...data, age: ageForSeason(data.birthdate, seasonNumber) },
         ab,
         valuationModel,
         { asOf: valuationModel.fitted_at }
@@ -1593,7 +1586,9 @@ router.get("/riders/:id", requireAuth, async (req, res) => {
     }
   }
 
-  res.json(data);
+  // #1162: API'et kører service_role og ser hele rækken. Prisen ovenfor regnes på den, men en
+  // spiller får kun det, databasen også lader spilleren læse (riderPlayerView.ts).
+  res.json(viewerIsAdmin ? data : riderForPlayer(data));
 });
 
 // POST /api/riders/names — batch-opslag af rytternavne (#2244 Slice C follow-up).
@@ -2087,6 +2082,7 @@ router.get("/riders/:id/extend-quote", requireAuth, async (req, res) => {
   if (result.error) return res.status(result.error.status).json(result.error.body);
   const { rider } = result;
   const currentSeason = await resolveContractSeasonNumber(supabase); // #7138: kommende sæson i pausen
+  if ((await expiredOnAuction(supabase, [rider], currentSeason)).size > 0) return res.status(409).json(EXPIRED_ON_AUCTION_RESPONSE); // #8875
   const next = computeContractExtension({ ...rider, currentSeason });
   const capError = contractExtensionCapError(next, currentSeason);
   // #3186: tælleren skal være synlig FØR spilleren handler — udregnet fra
@@ -2519,6 +2515,7 @@ router.post("/riders/:id/extend-contract", requireAuth, marketWriteLimiter, asyn
   const { rider } = result;
 
   const currentSeason = await resolveContractSeasonNumber(supabase); // #7138: kommende sæson i pausen
+  if ((await expiredOnAuction(supabase, [rider], currentSeason)).size > 0) return res.status(409).json(EXPIRED_ON_AUCTION_RESPONSE); // #8875
   const next = computeContractExtension({ ...rider, currentSeason });
 
   // #3143: hårdt loft — afvis eksplicit i stedet for at clampe stille (se
@@ -7769,7 +7766,7 @@ router.get("/auctions", requireAuth, async (req, res) => {
 // Sælgeren kan ikke gætte hvornår markedet er åbent, og vælgeren skal kunne
 // gråtone natten uden at hardkode tal der driver fra configen.
 router.get("/auctions/window", requireAuth, async (req, res) => {
-  const cfg = await getAuctionConfig();
+  const [cfg, seasonChange] = await Promise.all([getAuctionConfig(), auctionSeasonState(supabase)]);
   const pick = (key) => cfg?.[key] ?? DEFAULT_AUCTION_CONFIG[key];
   res.json({
     weekday_open_hour: pick("weekday_open_hour"),
@@ -7779,10 +7776,11 @@ router.get("/auctions/window", requireAuth, async (req, res) => {
     min_hours: CUSTOM_END_MIN_HOURS,
     max_hours: CUSTOM_END_MAX_HOURS,
     timezone: "Europe/Copenhagen",
+    ...(seasonChange ? { season_change: seasonChange } : {}), // #8875: pause ved saesonskiftet
   });
 });
 
-router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
+router.post("/auctions", requireAuth, marketWriteLimiter, auctionsOpen8875, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
 
@@ -8039,7 +8037,8 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
   // closes_at var død data). Rammer alle tre sluttids-veje
   // (flash/custom/default), da calculatedEnd er fælles for dem.
   const boundaryIssue = getAuctionSeasonBoundaryIssue(calculatedEnd, seasonTransitionBoundary);
-  if (boundaryIssue) {
+  const seasonLimit = boundaryIssue && await seasonChangeLimit(supabase, rider.id); // #8875: kun ryttere, der stopper
+  if (seasonLimit) {
     // Locale-neutral DD/MM HH:mm i dansk tid — samme princip som padHour()
     // ovenfor (auction_end_outside_window): ingen sprogafhængig dato-tekst,
     // så errors.json-strengen kan være identisk på tværs af locale.
@@ -8047,11 +8046,7 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
     const boundaryText = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Europe/Copenhagen", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
     }).format(boundaryDate).replace(",", "");
-    return res.status(400).json({
-      error: `Auctions can't end after the season change (${boundaryText})`,
-      errorCode: "auction_end_crosses_season_transition",
-      errorParams: { boundaryAt: boundaryText },
-    });
+    return res.status(400).json(seasonChangeLimitBody(seasonLimit, boundaryText));
   }
 
   const initialBidderId = getAuctionInitialBidderId({
@@ -8133,6 +8128,9 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
       const issue = await getPendingReleaseTradeIssue(supabase, rider.id) ?? pendingReleaseTradeIssue(null);
       return res.status(issue.status).json(issue.body);
     }
+    if (isRiderLeftTeamError(error)) { // #8875: samme svar som rider_state_changed ovenfor
+      return res.status(409).json({ error: "This rider is no longer on your team", errorCode: "rider_state_changed" });
+    }
     // Unique-violation på uniq_auctions_one_active_per_rider betyder en parallel
     // request (typisk dobbeltklik) lige nåede at oprette auktion på samme rytter
     // mellem vores SELECT-tjek ovenfor og denne INSERT. Returner samme 409 som
@@ -8209,7 +8207,7 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
 });
 
 // POST /api/auctions/:id/bid — place a bid
-router.post("/auctions/:id/bid", requireAuth, bidLimiter, async (req, res) => {
+router.post("/auctions/:id/bid", requireAuth, bidLimiter, auctionsOpen8875, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
   if (!assertTeamNotTransferFrozen(req, res)) return;
@@ -8570,7 +8568,7 @@ router.get("/auctions/:id/proxy", requireAuth, async (req, res) => {
 });
 
 // PATCH /api/auctions/:id/proxy — set or update my proxy max-loft
-router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, async (req, res) => {
+router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, auctionsOpen8875, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
   if (!assertTeamNotTransferFrozen(req, res)) return;
@@ -8871,6 +8869,8 @@ router.post("/auctions/:id/finalize", requireAdmin, adminWriteLimiter, async (re
     if (result.code === "already_completed") {
       return res.status(400).json({ error: "Already completed" });
     }
+    if (result.code === AUCTIONS_PAUSED_CODE) return res.status(AUCTIONS_PAUSED_RESPONSE.status).json(AUCTIONS_PAUSED_RESPONSE.body); // #8875
+    if (result.code === SETTLEMENT_BUSY_CODE) return res.status(409).json({ error: "The auction is already being settled", code: SETTLEMENT_BUSY_CODE });
     return res.status(400).json({ error: "Auction is not active" });
   }
 
@@ -9757,7 +9757,7 @@ router.post("/transfers/:id/offer", requireAuth, marketWriteLimiter, async (req,
 
 
 // #2176 auto-accept: POST /transfers/:id/auto-accept + PUT /transfers/:id/auto-accept-price (bag auto_accept_enabled).
-registerAutoAcceptRoutes(router, { supabase, requireAuth, marketWriteLimiter, assertMarketOpen, assertTeamNotTransferFrozen, getAuctionConfig, getActiveSeasonNumber, logActivity, buildPriceBandErrorBody, notifyBuilt });
+registerAutoAcceptRoutes(router, { supabase, requireAuth, marketWriteLimiter, auctionsOpen: auctionsOpen8875, assertMarketOpen, assertTeamNotTransferFrozen, getAuctionConfig, getActiveSeasonNumber, logActivity, buildPriceBandErrorBody, notifyBuilt });
 
 // ── Swap Offers ───────────────────────────────────────────────────────────────
 
@@ -17794,8 +17794,10 @@ router.get("/riders/:id/retirement-status", requireAuth, async (req, res) => {
   // flytte varslet midt i en sæson, sådan som #4990 gjorde 7/9.
   const seasonNumber = await getActiveSeasonNumber();
   const notice = await resolveRetirementNoticeForDisplay(supabase, rider, seasonNumber);
+  const mustEndBefore = await riderAuctionMustEndBefore(supabase, rider.id); // #8875: null, naar han fortsaetter
   // The notice carries its own season; frontend season reads can be newer.
-  res.json({ announced_retirement: notice.announced, retirement_after_season: notice.announced ? notice.season : null });
+  res.json({ announced_retirement: notice.announced, retirement_after_season: notice.announced ? notice.season : null,
+    ...(mustEndBefore ? { auction_must_end_before: mustEndBefore } : {}) });
 });
 
 // POST /api/riders/:id/view — vis rytter-profil, log besøg (#963) + trigger evt. transferrygte
@@ -19661,18 +19663,13 @@ router.get("/academy/me", requireAuth, async (req, res) => {
       };
     });
 
-    // Roster: defensivt strip af eventuel potentiale.
+    // Roster: samme regel som GET /riders/:id for, hvad en spiller må se.
     // #2796: rækkefølgen var tidligere ikke-deterministisk (ingen .order() i
     // queryen, ingen sort i UI'et), så de 8 pladser kunne bytte plads mellem to
     // loads. Sorteres nu yngste først som stabil default — akademiets pointe er
     // udvikling, og den yngste har flest sæsoner tilbage. Brugeren kan sortere om.
     const roster = (rosterRaw ?? [])
-      .map((r) => {
-        const safe = { ...r };
-        delete safe.potentiale;
-        delete safe.archetype_draw; // #3570: samme skjulte-oracle-klasse som potentiale
-        return safe;
-      })
+      .map((r) => riderForPlayer(r))
       .sort((a, b) => String(b.birthdate ?? "").localeCompare(String(a.birthdate ?? "")));
 
     // #2456: fri-agent-butikken ("frie ungdoms-free-agents") er fjernet — talenter

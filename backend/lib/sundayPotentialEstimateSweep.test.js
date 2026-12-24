@@ -12,6 +12,7 @@ import { validateDevelopmentXpParams } from "./developmentXp.ts";
 import { expectedTopRating } from "./developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { ageForSeason } from "./riderSeasonAge.js";
+import { clearFlagStageCache } from "./featureStage.js";
 
 const PARAMS = Object.freeze({
   salt: "test",
@@ -309,4 +310,43 @@ test("XP: kørslens egen dato vælger model, ikke vægurets", async () => {
   const sb = xpClient({ fromDate: "2026-11-09" });
   assert.equal((await run(sb)).written, 0);
   assert.equal(estimates(sb).length, 0);
+});
+
+// ── #8810: søndag 27/12 før, efter og ved et forsinket skifte ──────────────
+
+const S6 = { id: "s6", number: 6, status: "active", start_date: "2026-11-30" };
+const S7 = { id: "s7", number: 7, status: "active", start_date: "2026-12-27" };
+const sundayTop = async (season, day, tables = {}) => {
+  clearFlagStageCache();
+  const sb = xpClient({ seasons: [season], ...tables });
+  await run(sb, new Date(`${day}T13:30:00.000Z`));
+  return estimates(sb).find((row) => row.rider_id === "r1").ceiling_at_write;
+};
+const topOn = (season, seasonProgress) => expectedTopRating({
+  id: "r1", abilities: XP_ABILITIES, age: ageForSeason("2005-06-01", season.number), potentiale: 4,
+  primaryType: "climber", secondaryType: "puncheur", seasonProgress,
+}, validateDevelopmentXpParams(XP_RAW));
+
+test("#8810: før 27/12 er tallet som i dag, også sent i sæsonen", async () => {
+  assert.equal(await sundayTop(S6, "2026-12-20"), topOn(S6, 0));
+});
+
+test("#8810: 27/12 før skiftet, efter skiftet og ved et forsinket skifte giver samme tal, og derefter ligger det stille", async () => {
+  const before = await sundayTop(S6, "2026-12-27");
+  const after = await sundayTop(S7, "2026-12-27");
+  const delayed = await sundayTop(S6, "2027-01-03");
+  assert.equal(before, topOn(S6, 27 / 28));
+  assert.equal(after, topOn(S7, 0));
+  assert.ok(Math.abs(before - after) <= 1, `${before} → ${after}`);
+  assert.ok(Math.abs(delayed - after) <= 1, `${delayed} → ${after}`);
+  assert.ok(topOn(S6, 0) - after >= 2, "det sidste fald er reelt i prøvens tal");
+  assert.equal(await sundayTop(S7, "2027-01-10"), topOn(S7, 0.5));
+});
+
+test("#8810: gradvis aldring tændt uden plan for sæsonen regner som slukket", async () => {
+  const flags = { app_config: [
+    { key: "potential_estimate_writes", value: "on" }, { key: "development_xp_model", value: "on" },
+    { key: "development_xp_from_date", value: "2026-11-08" }, { key: "gradual_aging_8531", value: "on" },
+  ], rider_aging_plan: [] };
+  assert.equal(await sundayTop(S7, "2026-12-27", flags), topOn(S7, 0));
 });

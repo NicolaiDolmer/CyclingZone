@@ -20,7 +20,7 @@
 // LIVE er deterministisk afspilning (scheduled_at + forløbet tid), ikke realtime
 // — issue-kontrakten forbyder websockets i v1. Et minut-tick driver både
 // nedtælling og afspilnings-position.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
@@ -51,6 +51,11 @@ import {
   stagePodium,
 } from "../lib/raceCentre.js";
 import { planRaceResultQueries, raceStageResultRows } from "../lib/raceWinnerResultType.ts";
+import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { useRaceCentreV2Enabled } from "../components/race/centre/raceCentreV2Flag.ts";
+
+// #9723: den nye side ligger i sin egen fil og hentes kun med kontakten race_centre_v2_9723.
+const RaceCentreV2 = lazyWithRetry(() => import("../components/race/centre/RaceCentreV2.tsx"));
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -94,7 +99,7 @@ function LiveFilmLine({ card, nowMs, riderNameById, children }) {
   return children(described ? { ...described, km: event.km, kmSpan: event.km_span } : null);
 }
 
-export default function RaceCentrePage() {
+function RaceCentreClassic() {
   // races-namespacet bærer løbs-taksonomien OG film-event-teksterne (#3859),
   // som Race Centre genbruger ordret — ingen parallel oversættelse.
   const { t } = useTranslation("races");
@@ -359,4 +364,10 @@ export default function RaceCentrePage() {
       )}
     </div>
   );
+}
+
+export default function RaceCentrePage() {
+  const v2 = useRaceCentreV2Enabled();
+  if (!v2) return <RaceCentreClassic />;
+  return <Suspense fallback={<PageLoader />}><RaceCentreV2 /></Suspense>;
 }
