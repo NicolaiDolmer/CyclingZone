@@ -81,7 +81,8 @@ export default function V6RaceFilm(props: V6RaceFilmProps) {
   return <I18nReadyGate ns="raceFilm" fallback={<FilmSkeleton />}><V6RaceFilmLoaded {...props} /></I18nReadyGate>;
 }
 
-type PassageCursor = Pick<AttackStoryLine, "id" | "km" | "known_time">;
+/** ownGapRead: din egen rytters afstand stod på mellemtiden, da den blev klikket (#6350). */
+type PassageCursor = Pick<AttackStoryLine, "id" | "km" | "known_time"> & { ownGapRead?: boolean };
 
 function V6RaceFilmLoaded({ raceId, stageNumber, isStageRace, profile, results, myTeamId, stageRoles, onShowResults, dnfRows = NO_DNF }: V6RaceFilmProps) {
   const { t } = useTranslation(["races", "raceFilm"]);
@@ -242,7 +243,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     const withSplits = v6WithSplitLines(baseLines, splitLines);
     return attackStoryOn ? reportLinesWithAttackStory(withSplits, attackStory) : withSplits;
   }, [attackStoryOn, storyLines, highlights, attackStory, attackLines, gainLines, splitLines]);
-  const report = useMemo(() => (clock ? v6OwnTimeReport(lines, clock, narrative.events as V6ClockEvent[] | null, D, narrative.effortByRider) : null), [clock, lines, narrative, D]);
+  const report = useMemo(() => (clock ? v6OwnTimeReport(lines, clock, narrative.events as V6ClockEvent[] | null, D, narrative.effortByRider, cast.mine) : null), [clock, lines, narrative, D, cast.mine]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: report?.chapters ?? highlights }), [D, climbs, profile, report, highlights]);
   const filmBelowFinish = useRef(false);
   useEffect(() => {
@@ -264,10 +265,10 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     setPassageCursor(passage);
     setKm(Math.max(0, Math.min(D, to)));
   };
-  const jumpToLine = (l: FilmReportLine) => {
+  const jumpToLine = (l: FilmReportLine, ownGapRead = false) => {
     if (report) { // #6350: filmen står ved den præcise løbstid, og fronten dér, hvor den var samtidig
       const film = report.film(l as V6OwnTimeLine);
-      return jump(film.km, { id: l.id, ...film });
+      return jump(film.km, { id: l.id, ...film, ownGapRead });
     }
     if (isAttackStoryLine(l)) return jump(l.km, l);
     return jump(isSplitTimeLine(l) || isClimbAttackLine(l) ? l.km : lineReplayKm(l, D || null));
@@ -321,6 +322,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     : namesList(g.riderIds, cast, 2, g.size) || t("stagePageV2.story.group.riders", { count: g.size ?? 0 }));
   const groupGap = (g: ReplayGroup) => (g.front ? t("stagePageV2.story.group.leads") : g.unmeasured ? t("raceFilm:notTimed") : `+${formatClock(g.gapS)}`);
   const markedGroup = groups.find((g) => g.groupId === marked);
+  /** Afstanden til din egen rytter kendes først, når han selv er fremme. Har man læst den, forsvinder den ikke af et klik på linjen. */
+  const ownGapShown = (l: V6SplitLine) => time == null || (selected?.id === l.id && selected.ownGapRead === true) || ownPassageKnown(l, time);
   const filmTitle = t("raceFilm:title");
   const reportTitle = t("raceFilm:report.title");
 
@@ -421,7 +424,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               {visible.map((l) => (isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jumpToLine(l)} />
                 : isSplitTimeLine(l)
-                ? <SplitTimeReportLine key={l.id} line={l} filmTime={clock ? time : null} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
+                ? <SplitTimeReportLine key={l.id} line={l} showOwnGap={ownGapShown(l)} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l, ownGapShown(l))} />
                 : isClimbAttackLine(l)
                 ? <ClimbAttackReportLine key={l.id} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
                 : <ReportLine key={l.id} attackStoryOn={attackStoryOn} ownTime={report != null} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />))}
@@ -527,11 +530,15 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
   );
 }
 
+/** #6350: er din bedste rytter selv nået forbi mellemtiden, når filmens ur viser tiden? */
+const ownPassageKnown = ({ time, myGap }: V6SplitLine, filmTime: number) => myGap?.inFront === true
+  || (time != null && myGap != null && Math.round((time + myGap.gapS) * 100) <= Math.round(filmTime * 100));
+
 /** #8343: en top eller mellemspurt i referatet: hvem der fører, og hvor din bedste ligger. */
-function SplitTimeReportLine({ line, filmTime, current, cast, text, onJump }: {
+function SplitTimeReportLine({ line, showOwnGap, current, cast, text, onJump }: {
   line: V6SplitLine;
-  /** #6350: løbstiden på filmens ur; null, når filmen følger kilometeren. */
-  filmTime: number | null;
+  /** #6350: må afstanden til din egen rytter stå der nu? */
+  showOwnGap: boolean;
   current: boolean;
   cast: ReturnType<typeof castFrom>;
   text: ReturnType<typeof useStoryText>;
@@ -556,10 +563,7 @@ function SplitTimeReportLine({ line, filmTime, current, cast, text, onJump }: {
     ? t("stagePageV2.story.splitLine.firstOver", { name: firstName })
     : "";
   let mine = "";
-  // Afstanden til vores første rytter kendes først, når han selv er fremme.
-  const ownPassageKnown = filmTime == null || line.myGap?.inFront ||
-    (line.time != null && line.myGap && Math.round((line.time + line.myGap.gapS) * 100) <= Math.round(filmTime * 100));
-  if (mineName && line.myGap && ownPassageKnown) {
+  if (mineName && line.myGap && showOwnGap) {
     mine = line.myGap.inFront || line.myGap.gapS <= 0
       ? t("stagePageV2.story.splitLine.mineFront", { name: mineName })
       : t("stagePageV2.story.splitLine.mineBehind", { name: mineName, gap: formatClock(line.myGap.gapS) });

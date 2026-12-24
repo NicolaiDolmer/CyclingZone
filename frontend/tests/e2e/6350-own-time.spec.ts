@@ -195,6 +195,33 @@ test("#6350: play goes on from a chosen message, and the film can start over", a
   await expect(lineAt(rows, "km 50", "North")).toHaveCount(0);
 });
 
+for (const attack of [false, true]) {
+test("#6350: a tapped split time keeps your own gap when you could already read it, attack story " + (attack ? "on" : "off"), async ({ page }) => {
+  const top: Event = { km: 60, type: "kom_passage", params: { exact_km: 60, exact_time: 5400, top: [{ rider_id: "r0", points: 5 }] } };
+  const { slider, film, rows, groups } = await openFilm(page, mistvale(twoPlaces([top])), { attack });
+  await slider.fill("100");
+  const split = rows.and(page.locator('[data-film-line="split-time"]')).filter({ hasText: "km 60" });
+  const mine = split.locator("[data-split-mine]");
+  await expect(mine).toContainText("North");
+  await expect(mine).toContainText("2:40");
+  await split.click();
+  // Uret står, da fronten kom forbi. Det, man lige har læst på linjen, bliver stående, som i dag.
+  await expect(film).toContainText("km 60 · 1:30:00");
+  await expect(split).toHaveAttribute("aria-current", "step");
+  await expect(mine).toContainText("2:40");
+  await expect(groups.filter({ hasText: "North" })).toContainText("+2:40");
+  // Kommer man dertil uden at have læst det, står det først, når North selv er fremme.
+  await slider.fill("60");
+  await expect(split).toHaveCount(1);
+  await expect(mine).toHaveCount(0);
+  await split.click();
+  await expect(split).toHaveAttribute("aria-current", "step");
+  await expect(mine).toHaveCount(0);
+  await slider.fill("63");
+  await expect(mine).toContainText("2:40");
+});
+}
+
 test("#6350: tapping a message while the film plays stops the film there", async ({ page }) => {
   const { slider, film, rows } = await openFilm(page, mistvale());
   await slider.fill("60");

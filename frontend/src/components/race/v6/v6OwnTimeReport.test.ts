@@ -8,7 +8,7 @@ import { FILM_7861_TIMELINE } from "../../../preview/raceFilm7861PreviewMock.ts"
 import type { AttackStoryLine } from "../AttackStory8045.tsx";
 import { asStory, curateMoments, formatClock, type Cast, type RaceStory, type StoryLine } from "../stagePageV2/raceStoryModel.ts";
 import { v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts";
-import { v6ClimbAttackLines, v6ReportLines, v6SplitLines, v6WithSplitLines } from "./v6RaceFilmModel.ts";
+import { v6ClimbAttackLines, v6ReportLines, v6SplitLines, v6WithSplitLines, type V6SplitLine } from "./v6RaceFilmModel.ts";
 import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnOrders, type V6OwnTimeLine } from "./v6OwnTimeReport.ts";
 
 const cast = (mine: string[] = []): Cast => ({ nameOf: (id) => id, mine: new Set(mine), rankOf: () => null, finishers: [{ riderId: "b1", rank: 1, gap: null }] });
@@ -589,4 +589,32 @@ test("en top hører til frontens ur, og angrebet på stigningen har sin egen tid
     [[5, clock.timeAt(5), "peloton-0"], [70, top, "breakaway-0"]], "et tryk viser gruppen, der kom først, også når det er et samlet felt uden navne");
   assert.deepEqual(only(report.at(70, top), "climbAttack").map((l) => [l.km, l.time]), [[62, null]], "angrebet ved foden har ingen tid");
   assert.deepEqual(only(report.at(clock.kmAt(6600), 6600), "climbAttack").map((l) => [l.km, l.time]), [[62, null], [70, 6600]]);
+});
+
+test("mellemtiden siger det samme om din bedste, som filmen viser, når han er på stedet", () => {
+  // Feltet er 2:00 efter ved km 40 og 0:20 ved km 60. Spurten ved km 50 er ikke et målested: loggen har kun det gamle tal.
+  const sprint = (more: V6ClockEvent[] = []): V6ClockEvent[] => [
+    { type: "stage_start", km: 0, params: { distance_km: 100, field_count: 8, exact_time: 0 } },
+    { type: "breakaway_formed", km: 10, params: { group_id: "breakaway-0", rider_ids: ["b1", "b2"], exact_km: 10, exact_time: 900 } },
+    ...[[40, 3600, 120], [60, 5400, 20]].flatMap(([km, time, gap]) => [
+      { type: "gap_update", km, params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: km, exact_time: time } },
+      { type: "gap_update", km, params: { group_id: "peloton-0", gap_seconds: gap, exact_km: km, exact_time: time + gap } }]),
+    { type: "intermediate_sprint", km: 50, params: { name: "Sprint", exact_km: 50, top: [{ rider_id: "b1", points: 5 }] } },
+    ...more,
+    { type: "finish", km: 100, params: { exact_time: 9000, win_type: "solo_win", top: [{ rider_id: "b1", rank: 1, gap: 0 }] } },
+  ];
+  const splitAt = (film: ReturnType<typeof reportOf>) =>
+    film.report.at(100, Infinity).find((l) => l.kind === "splitTime") as unknown as V6SplitLine;
+  const film = reportOf(sprint(), ["m1"], { splits: true });
+  assert.equal(v6SplitLines(film.story, new Set(["m1"]))[0].myGap?.gapS, 120, "i dag står det gamle tal");
+  const line = splitAt(film);
+  assert.ok(line.myGap && line.time != null);
+  assert.equal(Math.round(line.myGap.gapS), 70);
+  const own = film.clock.groupsAt(line.time + line.myGap.gapS, cast(["m1"])).find((g) => g.mine.length);
+  assert.ok(own);
+  assert.deepEqual([Math.round(own.gapS), Math.round((own.km ?? 0) * 10) / 10], [70, 50]);
+  // Er han selv i front, siger linjen det, og et sted, hvor loggen har målt, beholder sit tal.
+  assert.equal(splitAt(reportOf(sprint(), ["b2"], { splits: true })).myGap?.inFront, true);
+  const measured = sprint([{ type: "gap_update", km: 50, params: { group_id: "peloton-0", gap_seconds: 90, exact_km: 50, exact_time: 4590 } }]);
+  assert.equal(Math.round(splitAt(reportOf(measured, ["m1"], { splits: true })).myGap?.gapS ?? 0), 90);
 });
