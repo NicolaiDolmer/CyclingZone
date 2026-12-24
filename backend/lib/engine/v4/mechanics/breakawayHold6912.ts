@@ -159,7 +159,7 @@ export function outOfChase6912(input: { entrants: Entrants; workOf: (riderId: st
 
 /** rider_id -> team_id for hver sidste hjaelper der spares. Et hold hvis manager har valgt Jag, er undtaget. */
 export function sparedLastHelpers6912(input: { groups: readonly RaceGroup[]; entrants: Entrants; riders: Riders; orders: readonly StanceOrder[] }): Map<string, string> {
-  const managerChase = new Set(input.orders.filter((o) => o.breakaway_stance === "chase" && o.own_stance_6912 === true).map((o) => o.team_id));
+  const managerChase = orderedChase6912(input.orders);
   const out = new Map<string, string>();
   for (const group of input.groups) {
     for (const [teamId, squad] of squadsIn(group.rider_ids, input.entrants, input.riders)) {
@@ -414,6 +414,21 @@ export function aheadGroups6912(front: RaceGroup, groups: readonly RaceGroup[], 
   const behind = favouriteGroup6912(groups, favourites)?.gap_seconds ?? front.gap_seconds;
   if (front.gap_seconds > behind) return [];
   return groups.filter((g) => g.id === front.id || g.gap_seconds - front.gap_seconds < behind - g.gap_seconds);
+}
+
+/**
+ * Hvor en egen rytter er foran for et hold UDEN en ordre: enhver gruppe foran favoritterne (ejer 23/12: nej, aldrig).
+ * Undtagelsen for en rytter, der er sat af og naesten hentet, gaelder kun managerens egen ordre (aheadGroups6912).
+ */
+export function anyAheadGroups6912(front: RaceGroup, groups: readonly RaceGroup[], favourites: readonly Ranked[]): RaceGroup[] {
+  const behind = favouriteGroup6912(groups, favourites)?.gap_seconds ?? front.gap_seconds;
+  if (front.gap_seconds > behind) return [];
+  return groups.filter((g) => g.id === front.id || g.gap_seconds < behind);
+}
+
+/** Holdene, hvis manager selv har valgt Jag. */
+export function orderedChase6912(orders: readonly StanceOrder[]): Set<string> {
+  return new Set(orders.filter((o) => o.breakaway_stance === "chase" && o.own_stance_6912 === true).map((o) => o.team_id));
 }
 
 /**

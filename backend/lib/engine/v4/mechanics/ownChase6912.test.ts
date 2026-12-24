@@ -420,6 +420,11 @@ test("#6912 uden en ordre: et hold med en egen rytter foran jager heller aldrig 
     for (const [split, breakers] of [[4, ["E1", "F1", "A6", "H1"]], [10, ["A6", "E1", "G1", "H1"]]] as Array<[number, string[]]>) {
       assert.equal(helpers(stretch({ ...o, split, breakers })), 0, `delt udbrud, ${breakers.join(" ")}`);
     }
+    // Undtagelsen "sat af og naesten hentet" er kun for en ordre. Uden en ordre gaelder "aldrig", saa laenge han er foran favoritterne.
+    for (const betweenGap of [420, 600, 800]) {
+      assert.equal(helpers(stretch({ ...o, between: ["A5"], betweenGap })), 0, `${betweenGap} sekunder efter udbruddet`);
+      assert.ok(helpers(stretch({ ...o, between: ["A5"], betweenGap, jag: ["A"] })) > 0, "med en ordre maa holdet koere igen");
+    }
     assert.ok(helpers(stretch({ ...o, between: ["A5"], betweenGap: 900 })) > 0, "han er bag favoritterne, saa holdet jager igen");
   }
 });
@@ -460,7 +465,7 @@ test("#6912 Jag: koerer holdet forrest, siger filmen ikke samtidig, at det ikke 
     const o: Stretch6912Options = { split, breakers: ["E1", "F1", "A6", "H1"], deficits };
     const types = (r: ReturnType<typeof stretch>) => r.events.filter((e) => e.params.team_id === "A").map((e) => e.type).sort();
     assert.deepEqual(types(stretch({ ...o, jag: ["A"] })), ["front_chase_6912"], `${split} sekunder efter de forreste, ${JSON.stringify(deficits)}`);
-    assert.deepEqual(types(stretch(o)), ["front_chase_6912"], "det samme, naar holdet selv gaar i gang");
+    assert.ok(!types(stretch(o)).includes("front_chase_6912"), "uden en ordre gaar holdet aldrig selv i gang, saa laenge han er foran (ejer 23/12: nej, aldrig)");
     if (deficits.H1) assert.deepEqual(types(calm(o)), ["own_riders_ahead"], "koerer det ikke forrest, siger filmen stadig, at han sidder paa hjul");
   }
 });
@@ -560,20 +565,21 @@ test("#6912 selv i gang: ryttere mellem udbruddet og favoritterne aendrer ikke, 
 });
 
 test("#6912 endagsloeb: koerer et hold selv forrest, siger filmen ikke samtidig, at det ikke jager", () => {
-  // En hjaelper er med i et senere angreb lige foran feltet. Hold A gaar selv i gang mod dagens udbrud, hold B goer ikke.
+  // En hjaelper er med i et senere angreb lige foran feltet. Hold A ville ellers selv gaa i gang, men goer det aldrig med sin egen rytter foran.
   const told = (rider: string, ownChase?: boolean) => stretch({ oneDay: true, automatic: ["A", "B", "C", "D"], between: [rider], betweenGap: 250, betweenAttacks: true, ownChase })
     .events.filter((e) => e.type === "front_chase_6912" || e.type === "own_riders_ahead").map((e) => [e.params.team_id, e.type]).sort();
   assert.deepEqual(told("A5", false), [["A", "own_riders_ahead"]], "ellers proever testen intet");
-  assert.deepEqual(told("A5"), [["A", "front_chase_6912"]]);
+  assert.deepEqual(told("A5").filter(([team]) => team === "A"), [["A", "own_riders_ahead"]]);
   assert.deepEqual(told("B5"), [["A", "front_chase_6912"], ["B", "own_riders_ahead"]], "B koerer ikke forrest, saa linjen er sand");
 });
 
-test("#6912 etapeloeb: koerer et hold selv forrest, faar det heller ikke linjen, naar en rytter i angrebet truer dets kaptajn", () => {
+test("#6912 etapeloeb: koerer et hold paa Jag forrest, faar det ikke linjen, naar en rytter i angrebet truer dets kaptajn, og uden en ordre koerer det ikke", () => {
   // B2 er taet paa i klassementet og med i et senere angreb sammen med A5. A reagerer ikke paa ham, fordi A5 er med.
-  const told = (ownChase: boolean) => stretch({ between: ["A5", "B2"], betweenGap: 250, betweenAttacks: true, deficits: { B2: 90 }, ownChase })
+  const told = (ownChase: boolean, jag: string[] = []) => stretch({ between: ["A5", "B2"], betweenGap: 250, betweenAttacks: true, deficits: { B2: 90 }, ownChase, jag })
     .events.filter((e) => e.params.team_id === "A").map((e) => e.type).sort();
   assert.deepEqual(told(false), ["own_riders_ahead"], "ellers proever testen intet");
-  assert.deepEqual(told(true), ["front_chase_6912"]);
+  assert.deepEqual(told(true), ["own_riders_ahead"]);
+  assert.deepEqual(told(true, ["A"]), ["front_chase_6912"]);
 });
 
 test("#6912 hentet: holdet, der koerte forrest, staar som et af dem, der hentede udbruddet", () => {
@@ -586,7 +592,7 @@ test("#6912 hentet: holdet, der koerte forrest, staar som et af dem, der hentede
   // Henter en gruppe foran favoritterne udbruddet, var det ikke holdet, der koerte bagved, som gjorde det.
   assert.deepEqual(caught({ gap: 60, from: 140, between: ["B2", "C2"], betweenGap: 3 }), { front: true, by: [["between-0", undefined]] });
   // Holdet koerer mod dagens udbrud. Rulles dets egen rytter i et senere angreb op imens, har det ikke jaget ham.
-  assert.deepEqual(caught({ gap: 250, between: ["A5"], betweenGap: 246, betweenAttacks: true }), { front: true, by: [["peloton-0", undefined]] });
+  assert.deepEqual(caught({ gap: 250, between: ["A5"], betweenGap: 246, betweenAttacks: true, jag: ["A"] }), { front: true, by: [["peloton-0", undefined]] });
 });
 
 test("#6912 selv i gang: jager et hold paa Jag mindst saa staerkt, venter de andre hold", () => {

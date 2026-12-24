@@ -126,7 +126,7 @@ import type { EngineTuning, GcContext, RouteV2, TeamReactionState } from "../typ
 import { finalClimbStartIndex, mountainSelectionKnobsFor, phaseChaseClosingScale, phaseLetGoMaxGapScale, preFinalChaseClosingScale6912 } from "./mountainSelection.ts";
 import { MANAGER_CHASE_6912_PARAM, addWork, breakawayCurve6912Applies, curveAppliesToBreak, curveChaseWork, curveClosingCapSeconds, curveControlActive, curveControlledClosing, curveFloorExtraSeconds, curveLetGoSplitKm, curvePeakSeconds, curveScaledGrowthSeconds, curveTargetSeconds, curveTopKm, curvePreFinalLift, curveUpperBoundApplies } from "./breakawayCurve6912.ts"; // #6912
 import { rollingLetGoBalance } from "./rollingBreakaway.ts";
-import { OWN_STANCE_6912_PARAM, aheadGroups6912, assignChase6912, closeHold6912, dayBreakaway6912, favouriteGroup6912, favourites6912, frontBreakaway6912, frontOpen6912, gapToRiders6912, holdDistance6912, holdTuning6912, noteChases6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
+import { OWN_STANCE_6912_PARAM, aheadGroups6912, anyAheadGroups6912, assignChase6912, closeHold6912, dayBreakaway6912, favouriteGroup6912, favourites6912, frontBreakaway6912, frontOpen6912, gapToRiders6912, holdDistance6912, holdTuning6912, noteChases6912, orderedChase6912, outOfChase6912, overallWinThreatened6912, releaseAutoChase6912, restingTeams6912, sparedLastHelpers6912 } from "./breakawayHold6912.ts"; // #6912
 import { chasingCrews6912, chasingTeams6912, ownChase6912, type Chase6912 } from "./ownChase6912.ts"; // #6912
 import { mergeFrontWork6912, noteFrontWork6912, type FrontWork6912 } from "./frontWork6912.ts"; // #6912
 import { lateAttack } from "./lateAttack.ts";
@@ -2157,7 +2157,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
     if (announcedTeams.has(teamId) || riderIds.length === 0 || chase6912?.teamIds.has(teamId) || atFront6912.has(teamId)) return;
     announcedTeams.add(teamId);
     // Aldrig foer udbruddet er dannet (linjen ville staa foer "udbrud dannet" i filmen).
-    // #6912: med kontakten kommer "chase_order" kun fra en managers eget valg af Jag, og alle hold kan hente linjen. Saa siger den ikke, om det var en ordre.
+    // #6912: alle hold kan hente linjen, og i et etapeloeb kommer "chase_order" kun fra en managers eget valg af Jag (i et endagsloeb ogsaa fra den automatiske jagt). Saa siger den ikke, om det var en ordre.
     ownAheadEvents.push(ownRiderAheadEvent(round2(Math.max(ctx.segment.from_km, formationKm)), teamId, groupId, riderIds, rules6912 && reason !== "on_wheel" ? null : reason, protectedRiderId));
   };
   // En jagt-ordre, der ikke koeres, fordi holdet har egen rytter i gruppen foran. #6912 (KUN kontakten): er det klassementsrytteren
@@ -2187,8 +2187,16 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   // Han er ogsaa foran i et senere angreb, der ligger foran dagens udbrud; saa koerer ingen hold forrest (break6912 er null).
   const day6912 = rules6912 ? dayBreakaway6912(state.groups) : null;
   const ahead6912 = day6912 ? aheadGroups6912(day6912, state.groups, dayFavourites()) : [];
+  // Hvert hold med en rytter foran og den forreste gruppe, han er i. Uden en ordre taeller enhver gruppe foran favoritterne (ejer 23/12: nej, aldrig).
+  const teamsAhead6912 = new Map<string, RaceGroup>();
+  if (day6912) {
+    const ordered = orderedChase6912(teamOrders), near = new Set(ahead6912.map((g) => g.id));
+    for (const g of anyAheadGroups6912(day6912, state.groups, dayFavourites()).sort((a, b) => a.gap_seconds - b.gap_seconds || compareIds(a.id, b.id))) {
+      for (const teamId of racingTeamIdsIn(g, state.riders, ctx.entrants)) if (!teamsAhead6912.has(teamId) && (near.has(g.id) || !ordered.has(teamId))) teamsAhead6912.set(teamId, g);
+    }
+  }
   const favourites = rules6912 ? favouriteGroup6912(state.groups, dayFavourites()) : null; // gruppen, favoritterne er i
-  const ownAhead6912 = new Set(ahead6912.flatMap((g) => [...racingTeamIdsIn(g, state.riders, ctx.entrants)]));
+  const ownAhead6912 = new Set(teamsAhead6912.keys());
   if (rules6912?.ownChase && ahead6912.length > 0) {
     const footIndex = finalClimbStartIndex(ctx.route.segments), footKm = footIndex >= 0 ? ctx.route.segments[footIndex].from_km : ctx.route.distance_km;
     const { stoppedTeamIds, ...chasers } = chasingTeams6912({ orders: teamOrders, ownAheadTeamIds: ownAhead6912, interestByTeam: () => stageInterest6912(favourites?.rider_ids ?? []) });
@@ -2216,11 +2224,6 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
       const group = state.groups.find((g) => g.id === d.threat.own_rider_group_id);
       if (group) announce(d.teamId, group.id, teamRacingRiderIds(group, d.teamId, state.riders, ctx.entrants), "gc_reaction", d.threat.protected_rider_id);
     }
-  }
-  // Hvert hold med en rytter foran og den forreste gruppe, han er i, ogsaa hold uden en ordre (ejer 23/12: nej, aldrig).
-  const teamsAhead6912 = new Map<string, RaceGroup>();
-  for (const g of [...ahead6912].sort((a, b) => a.gap_seconds - b.gap_seconds || compareIds(a.id, b.id))) {
-    for (const teamId of racingTeamIdsIn(g, state.riders, ctx.entrants)) if (!teamsAhead6912.has(teamId)) teamsAhead6912.set(teamId, g);
   }
   const chasing6912 = Object.keys(state.breakaway_hold_6912?.front_chases ?? {}).length > 0; // et hold koerer allerede forrest
   for (const { breakaway, chaseGroup, flatLead, allowLetGo } of pursuits) {
