@@ -33,6 +33,14 @@ const TEST_CLOCK = `
   CREATE TABLE public.test_time (at timestamptz NOT NULL);
   INSERT INTO public.test_time VALUES ('${CHAIN_NOW}');
   CREATE FUNCTION public.test_clock() RETURNS timestamptz LANGUAGE sql STABLE SET search_path = '' AS 'SELECT at FROM public.test_time';`;
+/**
+ * Uret på den rigtige server: hver aflæsning er ét millisekund senere end den forrige, på tværs af alle forbindelser.
+ * Som et rigtigt ur går det kun frem, også når flere gemmer på samme tid, men det læser aldrig dagens dato.
+ */
+const TICKING_CLOCK = `
+  CREATE SEQUENCE public.test_ticks;
+  CREATE FUNCTION public.test_clock() RETURNS timestamptz LANGUAGE sql VOLATILE SET search_path = ''
+    AS $$ SELECT '${CHAIN_NOW}'::timestamptz + nextval('public.test_ticks') * interval '1 millisecond' $$;`;
 
 /** Som i driften (læst 23/12): alt nyt i public er åbent for klientrollerne, til migrationen selv lukker det. */
 const SUPABASE_DEFAULTS = `
@@ -42,18 +50,16 @@ const SUPABASE_DEFAULTS = `
   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;`;
 
 /** Migrationen, som den er. Prøven stiller kun uret (hard rule 16). */
-export const historyDdl = async ({ testClock = true } = {}): Promise<string> => {
-  const ddl = await source(HISTORY_MIGRATION);
-  return testClock ? ddl.split("clock_timestamp()").join("public.test_clock()") : ddl;
-};
+export const historyDdl = async (): Promise<string> =>
+  (await source(HISTORY_MIGRATION)).split("clock_timestamp()").join("public.test_clock()");
 
-async function extend(db: Db, { history, testClock }: { history: boolean; testClock: boolean }): Promise<Db> {
+async function extend(db: Db, { history, clock }: { history: boolean; clock: string }): Promise<Db> {
   for (const name of BASE) {
     try { await db.exec(await source(name)); } catch (error: any) { throw new Error(`${name}: ${error.message}`, { cause: error }); }
   }
-  if (testClock) await db.exec(TEST_CLOCK);
+  await db.exec(clock);
   await db.exec(SUPABASE_DEFAULTS);
-  if (history) await db.exec(await historyDdl({ testClock }));
+  if (history) await db.exec(await historyDdl());
   return db;
 }
 
@@ -62,16 +68,16 @@ const dumps = new Map<boolean, Promise<unknown>>();
 export async function openHistoryPglite(t: any, { history = true } = {}): Promise<Db> {
   let dump = dumps.get(history);
   if (!dump) {
-    dump = openPglite(t, { now: CHAIN_NOW }).then(async (db: any) => { await extend(db, { history, testClock: true }); return db.dump(); });
+    dump = openPglite(t, { now: CHAIN_NOW }).then(async (db: any) => { await extend(db, { history, clock: TEST_CLOCK }); return db.dump(); });
     dumps.set(history, dump);
   }
   return openPgliteDump(t, await dump) as Promise<Db>;
 }
 
-/** En rigtig server med det rigtige ur, til samtidige gemninger. */
+/** En rigtig server, til samtidige gemninger. */
 export async function openHistoryServer(t: any, port: string): Promise<Db & { connect(): Promise<any> }> {
   const db: any = await openServer(t, port, { now: CHAIN_NOW });
-  await extend(db, { history: true, testClock: false });
+  await extend(db, { history: true, clock: TICKING_CLOCK });
   return db;
 }
 

@@ -50,7 +50,9 @@ test("#2490 to gemmer samme valg på samme tid: begge står i den rækkefølge, 
   await untilBlocked(db);
   await first.query("COMMIT");
   assert.equal(await later, "saved");
-  assert.deepEqual(focusOf(await choiceStory(db, ANNA)), ["tempo", "sprint", "climbing"]);
+  const story = await choiceStory(db, ANNA);
+  assert.deepEqual(focusOf(story), ["tempo", "sprint", "climbing"]);
+  assert.deepEqual([...new Set(story.map((row) => row.valid_from))], ["12-28 04:00"], "prøvens eget ur, ikke serverens dato");
   assert.deepEqual(await check(db), CLEAN);
 });
 
