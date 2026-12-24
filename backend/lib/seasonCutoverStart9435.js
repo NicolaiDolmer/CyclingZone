@@ -8,6 +8,7 @@ import { assessFinalTrainingDateSettlement, assessSeasonEndBlockers, countPendin
 import { fetchAllRows } from './supabasePagination.js';
 import { loadTrainingDateTeams } from './trainingDateReadiness.js';
 import { loadTrainingCutoverState } from './trainingCutoverState9704.ts';
+import { countAuctionsBlockingSeasonChange } from './auctionSeasonBlockers8875.ts';
 
 export const CUTOVER_NOT_DUE = 'season_cutover_not_due';
 export const CUTOVER_TIME_INVALID = 'season_cutover_time_invalid';
@@ -95,7 +96,7 @@ export async function listSeasonCutoverBlockers({ supabase, fromSeason, now }) {
     assessSeasonEndBlockers({ supabase, seasonId: fromSeason.id }),
     countPendingRaceResults(supabase, seasonRaces.map(({ id }) => id)),
     countRows(supabase.from('riders').select('id', { count: 'exact', head: true }).not('pending_team_id', 'is', null)),
-    countRows(supabase.from('auctions').select('id', { count: 'exact', head: true }).in('status', ['active', 'extended'])),
+    countAuctionsBlockingSeasonChange({ supabase, seasonId: fromSeason.id }),
     countActivePendingReleases(supabase),
     waitsForTraining ? countOpenEarlierTrainingDates(supabase, fromSeason.id, finalDate) : 0,
     waitsForTraining ? assessFinalTrainingDateSettlement({ supabase, season: fromSeason, now, strictCutover: true }) : { blocked: false },
@@ -107,6 +108,7 @@ export async function listSeasonCutoverBlockers({ supabase, fromSeason, now }) {
   add(escrows, 'held_sales', `Holdte beløb fra salg: ${escrows}`, 'held_sale_escrows');
   add(races.blocked, 'races', races.detail);
   add(results, 'race_results', `Løb, der mangler resultater: ${results}`);
+  // #8875: with the switch on, only the auctions the change must wait for.
   add(auctions, 'auctions', `Åbne auktioner: ${auctions}`);
   add(transfers, 'pending_transfers', `Ventende handler: ${transfers}`);
   add(releases, 'pending_releases', `Ventende frigivelser: ${releases}`);

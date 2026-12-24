@@ -32,7 +32,8 @@ import path from "node:path";
 
 import { generateYouthStats } from "../../lib/academyGenerator.js";
 import { makeRng } from "../../lib/fictionalRiderGenerator.js";
-import { hashStringToSeed, fetchActiveSeason } from "../../lib/academyIntake.js";
+import { hashStringToSeed } from "../../lib/academyCohortRng.ts";
+import { fetchActiveSeason } from "../../lib/academyIntake.js";
 import { seedPhysiologyFromLegacy } from "../../lib/physiologySeeding.js";
 import { deriveAbilities } from "../../lib/abilityDerivation.js";
 import { buildCapsForRider } from "../../lib/riderProgression.js";
