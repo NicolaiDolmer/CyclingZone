@@ -392,10 +392,42 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     return others.filter((tier) => tier === own.tier).length * 2 > others.length;
   }
 
+  /** Står rytterens egen vej til gruppen længere fremme i loggen? Så er to samlinger stemplet i omvendt rækkefølge. */
+  function ownMergeAhead(id, e) {
+    const reach = new Set([e.params.group_id]), after = new Set([e.params.into_group_id]);
+    for (const x of ordered.slice(ordered.indexOf(e) + 1)) {
+      const { group_id: grp, into_group_id: to, rider_ids: riders, rider_id: one } = x.params ?? {};
+      if (one !== id && !idsOf(riders).includes(id)) continue;
+      if (GROUP_STARTS.has(x.type) || x.type === "attack_story") return false;
+      if (x.type !== "group_merged") continue;
+      if (reach.has(to) || reach.has(road.nowIn(to))) {
+        if (grp === road.groupOf(id)) return true;
+        reach.add(grp);
+      } else if (after.has(grp)) after.add(to);
+      else return false;
+    }
+    return false;
+  }
+
+  /**
+   * En samling nævner dem, der sad i gruppen, som forsvandt. Nævner den en angriber, vi har et andet sted, er det
+   * beviset for, at han sad der. Var det gruppen, han angreb fra, er stedet for kontakten ukendt, og forsøget slutter.
+   */
+  function proveMembers(e) {
+    const { group_id: from, rider_ids: riders } = e.params;
+    for (const id of idsOf(riders)) {
+      const s = state.get(id), mine = road.groupOf(id);
+      if (s?.phase !== "racing" || !mine || mine === from || beforeAttack(id, e) || ownMergeAhead(id, e)) continue;
+      road.move(id, from);
+      if (s.ref === from) s.phase = "done";
+    }
+  }
+
   function onMerge(e) {
     const { group_id: from, into_group_id: named, rider_ids: riders } = e.params ?? {};
     if (!validId(from) || !validId(named) || from === named) return;
     if (isFinaleGroup(named)) {
+      proveMembers(e);
       // Finalens fordeling i mål flytter rytterne, men er ingen indhentning.
       for (const r of idsOf(riders)) {
         const s = state.get(r);
@@ -407,13 +439,17 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     // Loggen står efter sted, så to samlinger kan stå omvendt: gruppen, de når, kan allerede være kørt op i en anden.
     const now = road.nowIn(named);
     const into = now === from ? named : now;
-    // Motoren nævner alle i den nye gruppe. En angriber er først med, når hans egen gruppe samles.
+    proveMembers(e);
+    // Er rytterens egen samling stemplet senere, er han først med, når den kommer.
     const elsewhere = (id) => state.get(id)?.phase === "racing" && road.groupOf(id) !== from;
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
     const refAtContact = new Map([...state.values()].map((s) => [s.id, refNameAt(s, e)]));
     const sizeBefore = new Map([[from, road.size(from)], [into, road.size(into)]]);
-    // Nævner samlingen en, hvis gruppe er ukendt, kan han have siddet foran. Så er antallet ikke sikkert.
-    const unknown = idsOf(riders).some((id) => !outOfRace.has(id) && road.groupOf(id) === null);
+    // Nævner samlingen en, hvis vej til gruppen mangler i loggen, kan han have siddet foran. Så er antallet ikke sikkert.
+    const unknown = idsOf(riders).some((id) => {
+      const g = road.groupOf(id);
+      return !outOfRace.has(id) && (g === null || (g !== from && g !== into && !ownMergeAhead(id, e)));
+    });
     road.merge(from, into, idsOf(riders).filter((id) => !beforeAttack(id, e) && !elsewhere(id)));
     for (const s of state.values()) {
       const refBefore = refAtContact.get(s.id), wasApart = mineBefore.get(s.id) !== s.ref;
@@ -498,6 +534,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const p = e.params ?? {};
       if (e.type === "gap_update" && validId(p.group_id)) {
         times.set(p.group_id, placeTime(e));
+        passage.clocked.add(p.group_id);
         gaps.set(p.group_id, num(p.gap_seconds));
         const gap = gaps.get(p.group_id);
         if (gap != null && gap >= 0) {
@@ -540,8 +577,10 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
       if (pair.measured) continue;
       // Et usikkert gruppeskift ændrer ikke rytterens eget målstempel.
-      if (pair.tA == null || personal.has(s.id)) {
-        pair.tA = personal.get(s.id) ?? (s.untimedMoveKm === km ? null : times.get(mine));
+      // Vinderens egen måltid tæller kun, når loggen også har hans gruppe i mål. Ellers kan han være samlet undervejs.
+      const own = km !== finishKm || isFinaleGroup(mine) || passage.clocked.has(mine) ? personal.get(s.id) : null;
+      if (pair.tA == null || own != null) {
+        pair.tA = own ?? (s.untimedMoveKm === km ? null : times.get(mine));
         pair.mineGap = s.untimedMoveKm !== km && pair.tA === times.get(mine) ? gaps.get(mine) : null;
       }
       if (pair.tR == null) {
@@ -603,7 +642,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
 
   for (let i = 0; i < ordered.length;) {
     const km = placeKm(ordered[i]);
-    const passage = { front: null, pairs: new Map() };
+    const passage = { front: null, pairs: new Map(), clocked: new Set() };
     while (i < ordered.length && placeKm(ordered[i]) === km) {
       const first = i;
       const time = placeTime(ordered[i]);
