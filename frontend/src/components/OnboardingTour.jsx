@@ -11,6 +11,8 @@ import { buttonClass } from "./ui/buttonStyles.js";
 // ikke lægge sig bag den på mobil. Samme breakpoint som Tailwinds md:hidden.
 const MOBILE_BOTTOM_NAV_HEIGHT = 56;
 const MOBILE_BREAKPOINT = 768;
+// #9465: med telefonens bundstreg er menuen højere, så den rigtige højde måles.
+const mobileNavHeight = () => document.querySelector("[data-mobile-quick-nav]")?.getBoundingClientRect().height || MOBILE_BOTTOM_NAV_HEIGHT;
 // #9338: mobilens top-bar (~49px) holdes fri, når målet rulles frem.
 const MOBILE_TOP_BAR_HEIGHT = 56;
 // #9338: antal 250ms-tik pr. trin, hvor touren må rette rulningen (~2 s).
@@ -110,7 +112,7 @@ export default function OnboardingTour({ pageKey, steps, finishLink, onFinish })
       const delta = computeRevealScroll({
         rect: target.getBoundingClientRect(),
         viewportH: window.innerHeight,
-        bottomReserve: mobile ? MOBILE_BOTTOM_NAV_HEIGHT : 0,
+        bottomReserve: mobile ? mobileNavHeight() : 0,
         topReserve: mobile ? MOBILE_TOP_BAR_HEIGHT : 0,
       });
       if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: "auto" });
@@ -153,7 +155,7 @@ export default function OnboardingTour({ pageKey, steps, finishLink, onFinish })
   if (!rect) {
     if (finishLink) {
       return (
-        <div role="dialog" aria-label={t("onboardingTour.ariaLabel")} className="fixed bottom-20 right-4 z-overlay flex items-center gap-3 rounded-cz border border-cz-border bg-cz-card p-3 md:bottom-4">
+        <div role="dialog" aria-label={t("onboardingTour.ariaLabel")} className="fixed bottom-[calc(var(--cz-mobile-nav-offset,3.5rem)+1.5rem)] right-4 z-overlay flex items-center gap-3 rounded-cz border border-cz-border bg-cz-card p-3 md:bottom-4">
           <button type="button" onClick={handleSkip} className={buttonClass({ variant: "secondary", size: "sm" })}>
             {t("onboardingTour.end")}
           </button>
@@ -188,7 +190,7 @@ export default function OnboardingTour({ pageKey, steps, finishLink, onFinish })
   const margin = 12;
   const viewportW = window.innerWidth;
   const viewportH = window.innerHeight;
-  const bottomReserve = viewportW < MOBILE_BREAKPOINT ? MOBILE_BOTTOM_NAV_HEIGHT : 0;
+  const bottomReserve = viewportW < MOBILE_BREAKPOINT ? mobileNavHeight() : 0;
   const { placeBelow, tooltipTop, tooltipLeft, arrowOffset } = computeTooltipPlacement({
     rect, height, viewportW, viewportH, tooltipWidth, margin, bottomReserve,
   });

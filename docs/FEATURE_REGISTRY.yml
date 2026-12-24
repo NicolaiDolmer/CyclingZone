@@ -884,6 +884,19 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
+  - id: phone-navigation-9465
+    area: squad
+    title_en: Phone navigation
+    title_da: Telefonens navigation
+    state: dormant
+    flag: phone_nav_9465
+    ssot: docs/design/TASTE.md
+    epic: 9465
+    verified: 2026-12-22
+    note: "Trin 1. Slukket; ejeren tænder den: først admin (kun ham), så beta, så on."
+    decision: ejer-beslutning
+    decide_by: 2027-01-22
+
   - id: titles-tabcounts-9447
     area: squad
     title_en: Menu titles and tab counts

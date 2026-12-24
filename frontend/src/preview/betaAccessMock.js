@@ -125,6 +125,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
   "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, on; ?xp=0 slukker)
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, on)
+  "phone_nav_9465", // #9465 telefonens navigation (off; ?phoneNav=1 taender den)
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
@@ -263,6 +264,18 @@ function previewSentenceCaseEnabled() {
     if (param === "on") localStorage.setItem("cz_mock_sentence_case", "1");
     if (param === "off") localStorage.setItem("cz_mock_sentence_case", "0");
     return localStorage.getItem("cz_mock_sentence_case") === "1";
+  } catch {
+    return false;
+  }
+}
+
+// #9465: telefonens navigation er off som i prod; ?phoneNav=1 taender den paa preview (huskes).
+export function previewPhoneNavEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("phoneNav");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_phone_nav", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_phone_nav", "0");
+    return localStorage.getItem("cz_mock_phone_nav") === "1";
   } catch {
     return false;
   }
@@ -428,6 +441,7 @@ export function previewTrainingW1Enabled() {
   }
 }
 previewSentenceCaseEnabled();
+previewPhoneNavEnabled();
 previewTrainingW1Enabled();
 previewNewTables();
 
@@ -446,6 +460,7 @@ function playerFlags() {
     if (key === "tactics_ready_7864" && stagePlanPreviewActive()) return [key, true];
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];
     if (key === "training_train_now_bonus") return [key, previewTrainNowBonusEnabled()];
+    if (key === "phone_nav_9465") return [key, previewPhoneNavEnabled()];
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
