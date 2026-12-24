@@ -1,4 +1,6 @@
 {
+  "version": "7.718",
+  "date": "2026-12-24",
   "changes": [
     {
       "category": "improved",
@@ -15,7 +17,9 @@
         "title": "Se mere af hver auktion uden at rulle",
         "body": "På en computer står rytternavn og bedste rolle helt skrevet ud, og meget mere af tabellen kan være på skærmen. Tre evner vises fra start; resten slår du til i kolonnevalget. Live bud er lukket fra start, medmindre skærmen er ekstra bred; tryk på Live bud for at åbne det."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     },
     {
       "category": "improved",
@@ -32,7 +36,9 @@
         "title": "Ranglister, der er hurtigere at læse",
         "body": "På en computer har pladsen sin egen kolonne på Stilling og Verden, og der er plads til flere rækker på skærmen."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     },
     {
       "category": "improved",
@@ -49,7 +55,9 @@
         "title": "Handlinger på ønskelisten er altid fremme",
         "body": "På en computer kan knappen Start auktion altid ses, så du ikke længere skal rulle til enden af tabellen. Bedste rolle står helt skrevet ud."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     },
     {
       "category": "improved",
@@ -66,7 +74,9 @@
         "title": "Se dobbelt så mange ryttere ad gangen",
         "body": "På en computer er rækkerne i rytterdatabasen lavere, så cirka dobbelt så mange ryttere kan være på skærmen. Bedste rolle nu har sin egen kolonne og står helt skrevet ud."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     },
     {
       "category": "improved",
@@ -83,7 +93,9 @@
         "title": "Mit Hold viser flere ryttere ad gangen",
         "body": "På computer er der nu plads til flere af dine ryttere på skærmen. Flaget har sin egen kolonne, så du kan sortere efter nation i overblikket. Rul til højre for at se rytternes evner sammen med værdi, løn og kontrakt. Du kan også vælge, hvilke kolonner du vil se, og flytte rundt på dem. På telefonen er alt, som det plejer."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     }
   ]
 }
