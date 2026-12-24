@@ -384,6 +384,31 @@ test("#3762 · de to dayTypeForProgram-implementeringer er enige om ALLE par", (
   }
 });
 
+// ── #9173 · "Høj skaderisiko" på I dag er motorens egen dagsrisiko ───────────
+// Siden regner tallet bag ordet af de pas, rytteren træner i dag, så ordet følger et tryk med det samme. Her regner
+// motoren selv alle blandinger af pas, så de to ikke kan drive fra hinanden. Prøven bor på serveren, fordi motorens
+// moduler henter serverens pakker, og dem har sidens job i CI ikke.
+import { settleTrainingDateConditionV2 } from "./conditionModelV2.js";
+import { injuryRisk } from "./riderCondition.js";
+import { hardFields, riskToday } from "../../frontend/src/components/training/r5/todayChoiceModel.ts";
+
+test("#9173 · risikoen på I dag er motorens egen, for alle blandinger af hvile, let, mellem, hård og løb", () => {
+  const EFFORT = { rest: "rest", easy: "easy", normal: "medium", hard: "hard", race: null };
+  const kinds = Object.keys(EFFORT);
+  const wrong = [];
+  for (let n = 0; n < kinds.length ** 5; n += 1) {
+    const day = Array.from({ length: 5 }, (_, slot) => kinds[Math.floor(n / kinds.length ** slot) % kinds.length]);
+    for (const fatigue of [50, 80, 100]) {
+      const engine = settleTrainingDateConditionV2({
+        riderId: "a", dateStr: "2026-12-22", condition: { fatigue, form: 50 }, intensities: day, raceLoads: day.map((kind) => (kind === "race" ? 10 : 0)),
+      });
+      const shown = riskToday({ risk_hard: injuryRisk({ intensity: "hard", fatigue }) }, hardFields(day.map((kind) => EFFORT[kind]))) ?? 0;
+      if (Math.abs(engine.risk - shown) > 1e-9) wrong.push(`${day.join(" ")} (træthed ${fatigue})`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
 // ── #4260 · trænings-fokus mangler en oversat label → rå i18n-nøgle i UI ────
 // Målt 25/8 (Discord-sweep, #4260): TRAINING_FOCUS_KEYS fik `tempo` tilføjet af
 // #3762, men `rider.json`'s FLADE `focus_<key>`-liste (bruges af

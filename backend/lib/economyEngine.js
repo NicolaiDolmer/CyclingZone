@@ -1076,13 +1076,17 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     ? await deriveStreakFn(supabaseClient, team.id, seasonId)
     : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
   const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
-  if (emergencyLoanStreakChanged) {
+  const resumeDebt = Boolean(seasonId) && Object.hasOwn(team, "debt_breach_was_frozen");
+  async function saveEmergencyLoanStreak() {
     const { error: streakUpdateError } = await supabaseClient
       .from("teams")
       .update({ emergency_loan_streak: emergencyLoanStreak })
       .eq("id", team.id);
     throwIfSupabaseError(streakUpdateError, `Could not update emergency_loan_streak for team ${team.id}`);
   }
+  // Without keyed notices, preserve the pre-migration checkpoint: a failed
+  // streak write must neither freeze the team nor dispatch an unkeyed notice.
+  if (emergencyLoanStreakChanged && !resumeDebt) await saveEmergencyLoanStreak();
   if (emergencyLoanStreak >= EMERGENCY_LOAN_ESCALATION_STREAK) {
     const { error: freezeError } = await supabaseClient
       .from("teams")
@@ -1094,11 +1098,12 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // #2976: notifikationen må ikke kunne vælte payroll for de resterende hold.
     // Pengene (nødlånet) er allerede bogført og frysningen allerede skrevet på
     // dette punkt, så en throw redder ingenting.
-    // #9543 · En genkørsel med samme tæller sender ikke beskeden igen.
+    // With the migration, save the streak after the notice. A retry reuses
+    // the same key. A completed legacy streak may already have an unkeyed notice.
     if (emergencyLoanStreakChanged) await notifyManagerSafe(team.id, "board_critical",
       "The board freezes transfers",
       `Your team has needed an emergency loan ${emergencyLoanStreak} seasons in a row. The board freezes transfers until your finances stabilize.`,
-      { supabase: supabaseClient },
+      { supabase: supabaseClient, cutoverBoardId: resumeDebt ? "emergency-loan" : null },
       {
         titleCode: "notif.emergencyLoanEscalation.title",
         titleParams: {},
@@ -1108,6 +1113,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       { sourcePath: "processTeamSeasonPayroll.emergencyLoanEscalation", seasonId, captureException: deps.captureException }
     );
   }
+
+  if (emergencyLoanStreakChanged && resumeDebt) await saveEmergencyLoanStreak();
 
   // 2c. B3-eskalering: debt-breach-streak + transfer-fryse + tvunget salg (#1441/#97).
   //     Kører EFTER emergency-lån (gæld er nu finaliseret for sæsonen).
@@ -1131,7 +1138,6 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     //     createLoan) måles fortsat på den rå gæld, så ingen kan låne sig over
     //     loftet. Kun STRAFFEN (fryse + tvangssalg) bruger det rente-eksklusive
     //     mål, fordi man ikke bør straffes for motorens egen kapitalisering.
-    const resumeDebt = Boolean(seasonId) && Object.hasOwn(team, "debt_breach_was_frozen");
     const prior = resumeDebt && team.debt_breach_streak > 0
       ? await readSeasonSales(supabaseClient, team, seasonId)
       : { sales: [], credited: new Map(), paid: 0, proceeds: 0, ordered: true };
@@ -1357,7 +1363,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       const riders = forcedSaleRiderNames.join(", ");
       await notifyManagerSafe(team.id, "board_critical",
         "The board forced a sale",
-        `Your debt of ${interestExcludedDebt} CZ$ stayed over your division cap of ${debtCeiling} CZ$ for ${breachStreak} seasons in a row, so the board sold ${riders} for ${proceeds} CZ$ and put the money straight into your loans. Your debt is now ${debtAfterForcedSales} CZ$ and transfers stay frozen until you are back under the cap. If you are still over it at the next season change, the board will sell again. Repay loans, sell riders yourself, or cut wages before then.`,
+        `Your debt of ${interestExcludedDebt} CZ$ stayed over your division cap of ${debtCeiling} CZ$ for ${breachStreak} seasons in a row, so the board sold ${riders} for ${proceeds} CZ$ and put the money straight into your loans. Your debt is now ${debtAfterForcedSales} CZ$. You can't take new loans until you are under the cap at a season change. If you are still over it at the next season change, the board will sell again. Repay loans, sell riders yourself, or cut wages before then.`,
         noticeOptions(resumeDebt && prior.ordered ? `debt-sale-${forcedSaleRiderNames.length}` : null),
         {
           titleCode: "notif.debtCeilingForcedSale.title",
@@ -1376,8 +1382,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       );
     } else if (transferFrozen && !alreadyFrozenBeforeDebtBranch) {
       await notifyManagerSafe(team.id, "board_critical",
-        "Transfers frozen: debt over the cap",
-        `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$. The board freezes transfers until you are back under the cap. Repay debt or sell riders before the next season, or the board will force a sale.`,
+        "Your debt is over the cap",
+        `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$. You can't take new loans until you are back under it at a season change. You can still buy riders with money you have, and sell riders at auction or on the transfer list. If you are still over the cap at the next season change, the board will sell riders for you.`,
         noticeOptions("debt-cap"),
         {
           titleCode: "notif.debtCeilingFreeze.title",
@@ -1391,7 +1397,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       // #9566: en genkørsel advarer kun igen, når den ved, hvad første forsøg skulle sende. Nøglen sikrer én besked.
       await notifyManagerSafe(team.id, "board_critical",
         "One season before a forced sale",
-        `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$, and transfers are already frozen. If you are still over the cap at the next season change, the board will sell your most valuable riders to close the gap. Repay loans, sell riders yourself, or cut wages before then.`,
+        `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$. If you are still over the cap at the next season change, the board will sell your most valuable riders to close the gap. Repay loans, sell riders yourself, or cut wages before then.`,
         noticeOptions("debt-cap"),
         {
           titleCode: "notif.debtCeilingFinalWarning.title",
