@@ -2338,9 +2338,8 @@
   "src/pages/WatchlistPage.jsx": {
     "TS18047": 1,
     "TS2322": 2,
-    "TS2339": 11,
-    "TS2345": 9,
-    "TS2698": 2,
+    "TS2339": 1,
+    "TS2345": 7,
     "TS2741": 1
   },
   "src/pages/admin/AdminDataTab.jsx": {
