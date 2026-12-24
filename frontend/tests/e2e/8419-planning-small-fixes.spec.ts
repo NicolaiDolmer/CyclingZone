@@ -51,6 +51,7 @@ test("Ugeoversigt: hele løbsdagen kan læses på alle computerbredder", async (
     await page.setViewportSize({ width, height: 900 });
     await expect(board.getByText(/Løbsdage/).locator("visible=true"), `${width}px`).toHaveCount(7);
     // Tallet staar samlet paa én linje, ogsaa naar ordet foer det staar paa linjen over.
+    expect(await board.locator("span.whitespace-nowrap").filter({ visible: true }).count(), `${width}px`).toBeGreaterThanOrEqual(7);
     const split = await board.locator("span.whitespace-nowrap").evaluateAll((els) => els.filter((el) => el.getClientRects().length > 1).map((el) => el.textContent));
     expect(split, `${width}px`).toEqual([]);
     const cut = await board.locator("[title]:not(button), [aria-current=date] span, button[data-testid=planning-distribute-day]").evaluateAll((els) => els
