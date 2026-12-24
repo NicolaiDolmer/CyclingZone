@@ -293,7 +293,7 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
             {/* Fast højde: en gruppe, der foldes ud, flytter aldrig det, man lige trykkede på. */}
             <div
               data-phone-menu=""
-              className="flex min-h-0 flex-1 flex-col rounded-t-cz bg-cz-sidebar text-cz-sidebar-1 transition-transform duration-200 ease-out starting:translate-y-full motion-reduce:transition-none"
+              className="cz-phone-menu-panel flex min-h-0 flex-1 flex-col rounded-t-cz bg-cz-sidebar text-cz-sidebar-1"
             >
               <div className="flex shrink-0 items-start gap-1 border-b border-cz-sidebar-border py-2 pe-2 ps-4">
                 <div className="min-w-0 flex-1">
