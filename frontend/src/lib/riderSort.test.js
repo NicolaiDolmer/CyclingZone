@@ -46,3 +46,7 @@ test("RIDER_SORT_KEYS dækker de kanoniske kerne-attributter (#1755)", () => {
   assert.equal(RIDER_SORT_KEYS.salary, "salary");
   assert.equal(RIDER_SORT_KEYS.nation, "nationality_code");
 });
+
+test("Bedste rolle nu sorteres først fra A, som de andre ord", () => {
+  assert.equal(defaultSortDir("best_role"), "asc");
+});
