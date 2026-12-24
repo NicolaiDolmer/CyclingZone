@@ -1453,7 +1453,7 @@
       },
       "stageMeta": "Etappe {number} · vergrendelt {time}",
       "sprintTrainRiders": "{count, plural, =0 {Niemand} one {# renner} other {# renners}} voor {name}",
-      "sprintTrainNone": "Geen sprinter in dit team.",
+      "sprintTrainNone": "Geen renner heeft de rol Sprinter.",
       "locked": "Vergrendeld",
       "lockedStage": "Etappe {number} vergrendeld om {time}. Dit is waarmee je ze op pad stuurde.",
       "lockedStageNoTime": "Etappe {number} is vergrendeld. Dit is waarmee je ze op pad stuurde.",

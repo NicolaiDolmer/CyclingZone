@@ -14,7 +14,7 @@ import {
   PLANNING_MODES,
   PLANNING_VIEWS,
 } from "./planningViews.ts";
-import { PHONE_VIEWS, paramsForPhoneView, phoneViewFrom, phoneViewOf, shownMode } from "./planningViews.ts";
+import { PHONE_VIEWS, moveConfirmKey, paramsForPhoneView, phoneViewFrom, phoneViewOf, planningPlaceFrom, shownMode } from "./planningViews.ts";
 import type { SeasonRace } from "../../lib/planningWorkbench.ts";
 
 const race = (id: string, start: number, end: number, extra: Partial<SeasonRace> = {}): SeasonRace => ({
@@ -134,4 +134,15 @@ test("shownMode: en husket Sæson eller Måned tæller, også før adressen sige
   assert.equal(shownMode(bare, null), "week");
   assert.equal(shownMode(new URLSearchParams("race=r1"), "season"), "week", "et link til et løb vinder");
   assert.equal(shownMode(new URLSearchParams("mode=season"), null), "season");
+});
+
+test("vagten for ugemt arbejde kender en husket Sæson på telefonen, før adressen siger det", () => {
+  const place = (query: string, remembered: Parameters<typeof planningPlaceFrom>[1]) =>
+    planningPlaceFrom(new URLSearchParams(query), remembered, (asked) => asked ?? "næste");
+  const season = place("", "season");
+  assert.deepEqual(season, { surface: "season", day: null, scope: "mine", raceId: "næste", week: false });
+  assert.deepEqual(place("race=r1", "season"), { surface: null, day: null, scope: "mine", raceId: "r1", week: true });
+  assert.equal(place("day=4&scope=others", null).surface, "distribute");
+  const dirty = { season: true, board: false, race: false, draft: false };
+  assert.equal(moveConfirmKey(season, place("race=r1", "season"), dirty), "matrix.leaveUnsaved", "en ugemt sæsonplan går ikke tabt uden spørgsmål");
 });

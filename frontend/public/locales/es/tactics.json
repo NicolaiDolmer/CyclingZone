@@ -59,7 +59,7 @@
     "tryBreak": "Intentar la escapada",
     "sprintTrain": "Tren de sprint",
     "notForRole": "No para este rol.",
-    "noSprintCaptain": "Tu equipo no tiene sprinter.",
+    "noSprintCaptain": "Ningún ciclista tiene el rol Sprinter.",
     "trainAfterBreak": "Un corredor en la escapada no puede lanzar el sprint.",
     "quickNoOpeningTask": "El plan empieza con una tarea final.",
     "quickInvalidPlan": "Esta opción dejaría el plan de etapa sin validez.",

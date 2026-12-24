@@ -1434,7 +1434,7 @@
       },
       "stageMeta": "Stage {number} · locks {time}",
       "sprintTrainRiders": "{count, plural, =0 {No one} one {# rider} other {# riders}} for {name}",
-      "sprintTrainNone": "No sprinter in this team.",
+      "sprintTrainNone": "No rider has the Sprinter role.",
       "locked": "Locked",
       "lockedStage": "Stage {number} locked at {time}. This is what you sent them out with.",
       "lockedStageNoTime": "Stage {number} is locked. This is what you sent them out with.",
