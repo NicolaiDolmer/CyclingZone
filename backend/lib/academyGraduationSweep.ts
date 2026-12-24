@@ -11,8 +11,10 @@
 // række har deadline = now + DEADLINE_DAYS og bliver derfor IKKE auto-resolveret
 // i samme kørsel — manageren får sit fulde override-vindue.
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import { shouldSweepNow } from "./trainingSweep.js";
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import { fetchAllRows } from "./supabasePagination.js";
 import { defaultResolveGraduate } from "./academyGraduation.js";
 import { runMissedGraduateSweep } from "./missedGraduateSweep.js";
@@ -22,7 +24,36 @@ import { runMissedGraduateSweep } from "./missedGraduateSweep.js";
 // samme ryttere en gang til (dobbeltbesked til 7 managere).
 let sweepInFlight = false;
 
-export async function runAcademyGraduationSweep(args = {}) {
+type ActiveSeason = { id: string; number: number };
+
+type PendingGraduationRow = { team_id: string; rider_id: string; deadline: string };
+
+type BackfillResult = {
+  created: number;
+  duplicates: number;
+  failed: number;
+  checked: number;
+  errors: object[];
+  error?: string;
+};
+
+type SweepArgs = {
+  supabase: SupabaseClient;
+  now?: Date;
+  resolveFn?: (
+    supabase: SupabaseClient,
+    graduate: { teamId: string; riderId: string; seasonNumber: number; now: Date },
+  ) => Promise<unknown>;
+  isEnabled?: (supabase: SupabaseClient) => Promise<boolean>;
+  backfillFn?: (args: {
+    supabase: SupabaseClient;
+    now: Date;
+    season: ActiveSeason;
+    isEnabled: () => Promise<boolean>;
+  }) => Promise<BackfillResult>;
+};
+
+export async function runAcademyGraduationSweep(args: SweepArgs = {} as SweepArgs) {
   if (sweepInFlight) return { processed: 0, skipped: "already_running" };
   sweepInFlight = true;
   try {
@@ -36,7 +67,7 @@ async function runSweepOnce({
   supabase, now = new Date(),
   resolveFn = defaultResolveGraduate, isEnabled = isAcademyEnabled,
   backfillFn = runMissedGraduateSweep,
-} = {}) {
+}: SweepArgs = {} as SweepArgs) {
   if (!shouldSweepNow(now)) return { processed: 0, skipped: "before_window" };
   if (!(await isEnabled(supabase))) return { processed: 0, skipped: "flag_off" };
 
@@ -46,18 +77,19 @@ async function runSweepOnce({
 
   // Flaget er allerede tjekket her, så backfillen får isEnabled injiceret som
   // "ja" i stedet for at slå det op igen.
-  let backfill;
+  let backfill: BackfillResult;
   try {
     backfill = await backfillFn({ supabase, now, season, isEnabled: async () => true });
   } catch (err) {
     // best-effort: backfillen er en TILFØJELSE til sweepet og må aldrig kunne
     // blokere auto-resolveringen af udløbne override-vinduer. Fejlen sluges
     // ikke — den bæres videre i resultatet og captures i cron.js.
-    backfill = { created: 0, duplicates: 0, failed: 0, checked: 0, errors: [], error: err?.message || String(err) };
-    console.error("graduation backfill failed:", err?.message || err);
+    const message = (err as Partial<Error> | null | undefined)?.message;
+    backfill = { created: 0, duplicates: 0, failed: 0, checked: 0, errors: [], error: message || String(err) };
+    console.error("graduation backfill failed:", message || err);
   }
 
-  const pending = await fetchAllRows(() =>
+  const pending: PendingGraduationRow[] = await fetchAllRows(() =>
     supabase.from("academy_graduation")
       .select("team_id, rider_id, deadline").eq("status", "pending").order("created_at"));
 
@@ -66,7 +98,7 @@ async function runSweepOnce({
   // i cron.js bar kun tallet "1 ryttere fejlede", så en rytter der låste sweepet
   // fast 23 nætter i træk krævede en DB-udgravning for at identificere. Spejler
   // starterSquadHealSweep.js's errors[].
-  const errors = [];
+  const errors: { riderId: string; teamId: string; message: string }[] = [];
   for (const g of pending) {
     if (new Date(g.deadline) > now) continue; // override-vinduet ikke udløbet endnu
     try {
@@ -77,8 +109,9 @@ async function runSweepOnce({
       // en anden proces). Det er ikke en fejl, bare ikke længere vores opgave.
       if (err instanceof Error && err.message === "not_pending") { alreadyResolved++; continue; }
       failed++;
-      errors.push({ riderId: g.rider_id, teamId: g.team_id, message: err?.message || String(err) });
-      console.error(`graduation sweep failed (${g.rider_id}):`, err.message);
+      const message = (err as Partial<Error> | null | undefined)?.message;
+      errors.push({ riderId: g.rider_id, teamId: g.team_id, message: message || String(err) });
+      console.error(`graduation sweep failed (${g.rider_id}):`, (err as Error).message);
     }
   }
   return { processed: resolved + failed, resolved, failed, alreadyResolved, errors, backfill };

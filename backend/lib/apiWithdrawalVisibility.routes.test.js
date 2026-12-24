@@ -77,7 +77,7 @@ test("#5301/2: saeson-matrixens endpoint returnerer holdets afmeldte loeb", () =
   // Tom-saeson-grenen returnerer tidligt; den skal have samme felt, ellers er
   // kontrakten betinget af data og klienten maa gaette.
   assert.match(
-    block, /season: null, ownPoolId, readOnly: false, races: \[\], riders: \[\], entries: \[\], withdrawnRaceIds: \[\]/,
+    block, /season: null, ownPoolId: req\.team\.league_division_id \?\? null, readOnly: false, races: \[\], riders: \[\], entries: \[\], withdrawnRaceIds: \[\]/,
     "ogsaa den tidlige tom-saeson-gren skal bære feltet"
   );
 });

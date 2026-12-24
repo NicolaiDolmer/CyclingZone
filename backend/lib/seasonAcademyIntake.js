@@ -18,7 +18,7 @@
 // Flag: season_academy_intake_enabled. FAIL-SAFE off → nuværende adfærd.
 
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
-import { ACADEMY, isAcademyEnabled } from "./academyFlag.js";
+import { ACADEMY, isAcademyEnabled } from "./academyFlag.ts";
 import {
   seedAcademyCohortForTeam,
   fetchActiveSeason,

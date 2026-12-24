@@ -12,7 +12,7 @@
 //
 // Koer: node scripts/trainingRateRecalibration3966.mjs [--snapshot=path] [--json=out.json]
 import { readFileSync, writeFileSync } from "node:fs";
-import { youthMultiplier } from "../lib/academyFlag.js";
+import { youthMultiplier } from "../lib/academyFlag.ts";
 
 function arg(name, def) {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));

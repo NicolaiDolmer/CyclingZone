@@ -83,7 +83,7 @@ import {
   conditionMultiplier,
 } from "../lib/riderCondition.js";
 import { computeRiderTypes } from "../lib/riderTypes.js";
-import { isAcademyAge } from "../lib/academyFlag.js";
+import { isAcademyAge } from "../lib/academyFlag.ts";
 import { LAUNCH_REFERENCE_YEAR } from "../lib/riderSeasonAge.js";
 
 // ── CLI-args (spejler simulateSeasonDryRun.js) ────────────────────────────────

@@ -85,7 +85,7 @@ const NY = {
   progression: await import("../lib/riderProgression.js"),
   daily: await import("../lib/dailyTraining.js"),
   training: await import("../lib/training.js"),
-  academy: await import("../lib/academyFlag.js"),
+  academy: await import("../lib/academyFlag.ts"),
 };
 const GAMMEL = {
   progression: await gl("riderProgression.js"),

@@ -36,7 +36,7 @@ import {
   MIN_RIDERS_FOR_RACE,
   TRANSFER_WINDOW_SOFT_CAP_BUFFER,
 } from "../../../backend/lib/marketUtils.js";
-import { ACADEMY } from "../../../backend/lib/academyFlag.js";
+import { ACADEMY } from "../../../backend/lib/academyFlag.ts";
 import { CLUB_RIDER_CAP, SQUAD_CAPS } from "../../../backend/lib/squads.js";
 
 test("squad numbers match backend constants", () => {

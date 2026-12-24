@@ -160,6 +160,7 @@ Ejer, ordret: *"Spilleren skal som udgangspunkt selv vælge hvor rytterne er. [.
 | Plan og kalender | Planen bruger de laveste eksisterende gruppenumre, fordi kalenderen kun kan skrives før sæsonskiftet. Kode: `backend/lib/youthSeasonGroups8931.ts` og `youthSeasonState8931.ts`; vis planen med `backend/scripts/planYouthSeason8931.mjs` (kun læsning) |
 | Omlægningen (#8931) | Grupperne skrives **efter** sæsonskiftet og før første ungdomsløb, i én transaktion, kun med ejerens ja til præcis de viste grupper. Kan afbrydes, genoptages og lægges tilbage indtil første ungdomsløb. Managerens egne udtagelser stopper omlægningen, medmindre ejeren siger ja til at frigive dem. Trin: `docs/runbooks/youth-season-groups.md` |
 | Lukkede grupper | Deres løb, der ikke er begyndt, bliver aldrig kørt og vises ikke for spillerne. Løb, der er kørt, bliver stående som historik |
+| Åbn en lukket gruppe midt i sæsonen (ejer 23/12) | Kun når pladserne til managere er ved at slippe op, og kun med ejerens ja til de viste tal. Ingen gruppe åbner eller lukker af sig selv. Kun en lukket gruppe, hvis kalender blev skrevet sammen med de andres; en helt ny gruppe laves ved et sæsonskifte. Den åbner med 24 startklare computerhold, der ikke har plads i truppen, og de får nye ryttere, hvis de mangler. Managerne kommer ind via "Deltag" som i alle andre grupper. Løb, gruppen er gået glip af, bliver aldrig kørt og vises ikke. Trin: `docs/runbooks/youth-season-groups.md` |
 | S6-undtagelse | En juniorgruppe med få startbare managerhold accepteres i S6; feltet vokser, når managerne når gulvet |
 
 Alt med prod-tal og hold-id'er fra prøvekørslen ligger i `balance-internals/8931/` (gitignoreret), aldrig i repoet.
@@ -340,7 +341,7 @@ Hver slice = egen spec der citerer denne fil, egen PR, egen sim hvor markeret. I
 
 **Byggestatus:** `docs/FEATURE_STATUS.md` (Academy-afsnittene) · epic [#2492](https://github.com/NicolaiDolmer/CyclingZone/issues/2492) · [#932](https://github.com/NicolaiDolmer/CyclingZone/issues/932) · [#958](https://github.com/NicolaiDolmer/CyclingZone/issues/958) (lukket, superseded)
 
-**Kode (verificér altid mod denne):** `backend/lib/academyFlag.js` · `academyIntake.js` · `academyGraduation.js` · `academyGraduationSweep.js` · `academyTransfer.js` · `stuckAcademyGraduates.js` · `sundayIntakeTick.js` · `academyIntakeExpirySweep.js` · `academyPnl.ts` · `riderSeasonAge.js` · `frontend/src/pages/AcademyPage.jsx` · `database/2026-06-25-academy-promote-demote.sql`
+**Kode (verificér altid mod denne):** `backend/lib/academyFlag.js` · `academyIntake.js` · `academyGraduation.js` · `academyGraduationSweep.ts` · `academyTransfer.js` · `stuckAcademyGraduates.js` · `sundayIntakeTick.js` · `academyIntakeExpirySweep.js` · `academyPnl.ts` · `riderSeasonAge.js` · `frontend/src/pages/AcademyPage.jsx` · `database/2026-06-25-academy-promote-demote.sql`
 
 **Design:** `docs/design/PAGE_TEMPLATES.md` (bindende) · `docs/design/youth-tiers/` (wireframes + brief)
 

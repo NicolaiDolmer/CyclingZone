@@ -92,7 +92,8 @@ Migration: `database/2026-09-22-5443-best-role-data.sql`, nullable kolonner uden
 | Gulv | 1 (aldrig 0) | `computeFrozenSalary` |
 | Loft | Intet | — |
 | Frysning | Ved signering/erhvervelse (auktion, transfer, akademi-promote, seed); rører sig ikke før forlængelse | #1309 |
-| Fri agent (visning) | Samme formel, kun UI-estimat, ryttere uden hold har `salary = NULL` i DB | `marketUtils.resolveRiderSalary` + frontend `marketValues.js` (parity-test `salaryRateParity.test.js`) |
+| Fri agent (visning) | Samme formel som ved køb, kun UI-estimat, når `salary` er NULL, eller når kontrakten er udløbet (`contract_end_season` før den aktive sæson) eller mangler et slut. Løber kontrakten stadig, vises den gemte løn | `isSalaryEstimate` + `getRiderSalary` i frontend `marketValues.js`; søgningens filter og sortering: `salaryBranches` i `salaryFilter.js` (parity-test `salaryRateParity.test.js`). Samme regel som `contractRanOut` i backend `auctionSeasonChange8875.ts` |
+| Undtagelser i visningen | En stoppet rytter beholder sin gemte løn. Er sæsonen ukendt, eller har siden ikke hentet `team_id` og `contract_end_season`, vises den gemte løn | `isSalaryEstimate` |
 | Akademi/ungdom | **Samme `computeFrozenSalary`-formel som senior** siden #3989 (verificeret: `academyIntake.js`, `academyTransfer.js` importerer `computeFrozenSalary`, ikke `ACADEMY.SALARY_RATE`) | — |
 
 **Fælles kontraktloft (#7138, ejer 23/10 + 26/11, valg A).** Enhver ny kontrakt løber
@@ -121,6 +122,13 @@ Begge 14/8-specs (`vaerdi-og-loen-fundament-design.md` §5, `oekonomi-designkrit
 ---
 
 ## 3. Sponsor, upkeep, gæld, præmie
+
+**Køb og salg med gæld (#9670).** Gæld over loftet og tidligere nødlån, også gentagne,
+må ikke alene forhindre et køb (ejer 21/12) eller et salg, hverken på auktion eller
+transferlisten, eller et bytte (ejer 23/12). Bundne midler tæller fortsat ikke som fri dækning.
+Gæld, afdrag, tvangssalg og spærringen for nye lån består.
+Se [markedsreglerne §11.5](TRANSFER_MARKET_RULES.md#115-gæld-og-pause).
+Ved genoptagelse har en eskalering efter nødlån sin egen beskednøgle pr. hold og sæson.
 
 **Genoptaget sæsonstart (#9566).** Ved gældskontrollen tæller tidligere sæsoners
 renter med. Den aktuelle sæsons bogførte rente holdes udenfor, også når en

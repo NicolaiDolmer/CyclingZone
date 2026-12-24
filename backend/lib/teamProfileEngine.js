@@ -4,7 +4,7 @@ import { computeSeasonOneIdentity } from "./boardIdentity.js";
 import { readReputationStage, isReputationReadEnabled } from "./reputationFlag.js";
 import { allocateStarterSquadForTeam } from "./starterSquadAllocator.js";
 import { runAcademyIntakeForTeam } from "./academyIntake.js";
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import { reconcileAiTeamsForPool, withPoolRetiredColumn } from "./aiTeamGenerator.js";
 import { pickNewManagerPool, NEW_MANAGER_TIERS } from "./comebackPlacement.js";
 import { fetchAllRows } from "./supabasePagination.js";

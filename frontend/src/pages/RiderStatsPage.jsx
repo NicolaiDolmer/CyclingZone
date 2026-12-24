@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
 import { getAuthedUser } from "../lib/getAuthedUser.js";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5089: Retry-After-respekt for development-historik
-import { formatCz, getRiderMarketValue, getRiderSalary, detectStartPriceTypo, computeBidValueDelta } from "../lib/marketValues.js";
+import { formatCz, getRiderMarketValue, getRiderSalary, isSalaryEstimate, detectStartPriceTypo, computeBidValueDelta } from "../lib/marketValues.js";
 import { refreshMarketBalance } from "../data/marketBalance.ts";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS, invalidateTransferListings2176, transferListingsKeyForHeaders2176 } from "../lib/sharedRequestCache.js";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
@@ -1667,7 +1667,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       // (2026-06-10-riders-potentiale-column-privilege.sql grantede alt undtagen
       // potentiale), så ingen ny migration er nødvendig.
       supabase.from("riders").select(`id, pcm_id, firstname, lastname, birthdate, height, weight,
-        market_value, base_value, prize_earnings_bonus, salary, contract_length, contract_end_season, is_u25, is_retired, is_academy, squad, pending_team_id,
+        market_value, base_value, prize_earnings_bonus, salary, current_production_value, contract_length, contract_end_season, is_u25, is_retired, is_academy, squad, pending_team_id,
         nationality_code, primary_type, secondary_type, team_id, acquired_at, popularity, reputation,
         team:team_id(id, name, is_ai, is_bank, division),
         pending_team:pending_team_id(id, name)`).eq("id", id).single(),
@@ -2197,11 +2197,10 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
     ? rider.pending_team
     : null;
   // Hero'en sætter selv "Løn"-etiketten — værdien er kun beløbet (~ = estimat
-  // for fri agent). Før gav header.contractSalary ("Salary CZ$") dublet-tekst:
-  // "Salary 42,000 Salary CZ$".
-  const salaryText = rider.contract_length != null
-    ? `${formatNumber(rider.salary)} CZ$`
-    : `~${formatNumber(getRiderSalary(rider))} CZ$`;
+  // for fri agent, også med udløbet kontrakt). Før gav header.contractSalary
+  // ("Salary CZ$") dublet-tekst: "Salary 42,000 Salary CZ$".
+  const salarySeason = seasonNumberFromReferenceYear(seasonYear);
+  const salaryText = `${isSalaryEstimate(rider, salarySeason) ? "~" : ""}${formatNumber(getRiderSalary(rider, salarySeason))} CZ$`;
   // Status-banner: auktion > transfer-listing > sidste sæson (pension) >
   // (#6934: akademi og kontrakt-udløb har ikke længere bjælke — U23/Junior-mærket
   // og Kontrakt-feltet i heroen bærer dem). #2748: "finalSeason" er

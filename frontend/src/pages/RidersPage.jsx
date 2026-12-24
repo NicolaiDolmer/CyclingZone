@@ -435,7 +435,7 @@ export default function RidersPage() {
     // (boardIdentity.calculateRiderStarScore) læser. Klient-grant findes allerede
     // (2026-06-10-riders-potentiale-column-privilege.sql grantede alt undtagen
     // potentiale), så ingen ny migration er nødvendig.
-    const riderSelect = "id, firstname, lastname, birthdate, salary, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
+    const riderSelect = "id, firstname, lastname, birthdate, salary, contract_end_season, team_id, market_value, prize_earnings_bonus, current_production_value, is_u25, nationality_code, primary_type, secondary_type, popularity, reputation, team:team_id(id, name), pending_team:pending_team_id(id, name)";
     try {
       const { rows, count } = await fetchRidersPage(supabase, {
         filters: { ...filters, sort: displaySort }, page: filters.page, pageSize: 50, riderSelect, seasonYear, roleOrder,
@@ -814,7 +814,7 @@ export default function RidersPage() {
       header: t("table.salary"),
       sortKey: "salary",
       numeric: true,
-      render: (r) => <span className="text-cz-2">{formatNumber(getRiderSalary(r))}</span>,
+      render: (r) => <span className="text-cz-2">{formatNumber(getRiderSalary(r, seasonNumberFromReferenceYear(seasonYear)))}</span>,
     },
     // #3622: popularitet var kun synlig i bestyrelsen (star-score-blandingen,
     // boardIdentity.calculateRiderStarScore); den rå værdi (samme kolonne, 0-100)

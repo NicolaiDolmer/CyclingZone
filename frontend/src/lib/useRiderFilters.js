@@ -5,8 +5,8 @@ import { useState, useMemo } from "react";
 import { DEFAULT_FILTERS, STAT_KEYS } from "../components/RiderFilters";
 import { contractFilterMatches, parseContractFilter } from "./contractFilter.ts";
 import { getRiderMarketValue, getRiderSalary } from "./marketValues";
-import { buildSalaryFilterOr } from "./salaryFilter.js";
-import { getRiderAge, isU23, isU25 } from "./riderAge";
+import { buildSalaryFilterOr, salaryBranches } from "./salaryFilter.js";
+import { getRiderAge, isU23, isU25, seasonNumberFromReferenceYear } from "./riderAge";
 import { applyNameSearch, riderNameMatches } from "./riderNameSearch";
 import {
   ABILITY_KEYS, ABILITY_SELECT, ABILITY_SELECT_INNER, ABILITY_TABLE, ABILITY_FILTER_JOIN, flattenAbilities,
@@ -60,6 +60,7 @@ export function useClientRiderFilters(riders = [], seasonYear = null, initialFil
   }
 
   const filtered = useMemo(() => {
+    const seasonNumber = seasonNumberFromReferenceYear(seasonYear);
     let result = riders.filter(r => !r.is_retired);
 
     if (filters.q) {
@@ -70,8 +71,8 @@ export function useClientRiderFilters(riders = [], seasonYear = null, initialFil
     if (filters.max_value) result = result.filter(r => getRiderMarketValue(r) <= parseInt(filters.max_value));
     // #1827: filtrér på den VISTE løn (getRiderSalary) — frossen løn hvis sat,
     // ellers estimatet. Et rå `r.salary`-filter droppede free agents (salary NULL).
-    if (filters.min_salary) result = result.filter(r => getRiderSalary(r) >= parseInt(filters.min_salary));
-    if (filters.max_salary) result = result.filter(r => getRiderSalary(r) <= parseInt(filters.max_salary));
+    if (filters.min_salary) result = result.filter(r => getRiderSalary(r, seasonNumber) >= parseInt(filters.min_salary));
+    if (filters.max_salary) result = result.filter(r => getRiderSalary(r, seasonNumber) <= parseInt(filters.max_salary));
 
     if (filters.min_age || filters.max_age) {
       result = result.filter(r => {
@@ -129,7 +130,7 @@ export function useClientRiderFilters(riders = [], seasonYear = null, initialFil
     }
 
     // Sort
-    result.sort((a, b) => compareRidersByFilter(a, b, filters));
+    result.sort((a, b) => compareRidersByFilter(a, b, filters, seasonNumber));
 
     return result;
   }, [riders, filters, seasonYear]);
@@ -171,7 +172,7 @@ function applyRiderColumnFilters(query, filters, { prefix = "", ref = null } = {
   // #1827: løn-filteret gælder den VISTE løn = COALESCE(salary, market_value*RATE).
   // Rå `salary.gte/lte` droppede stille alle NULL-løn-ryttere (alle free agents +
   // 716 kontraktløse seniorer i prod) → "fri agent + max-løn" gav næsten 0 hits.
-  const salaryOr = buildSalaryFilterOr(filters);
+  const salaryOr = buildSalaryFilterOr(filters, seasonNumberFromReferenceYear(seasonYear));
   if (salaryOr) {
     query = ref ? query.or(salaryOr, { referencedTable: ref }) : query.or(salaryOr);
   }
@@ -280,9 +281,11 @@ async function fetchRidersSortedBySalary(supabase, { filters, from, to, riderSel
     };
   }
 
+  // Udløbet kontrakt uden hold sorteres efter den nye løn, som siden viser.
+  const { stored, estimated } = salaryBranches(seasonNumberFromReferenceYear(seasonYear));
   const [withSalary, withoutSalary] = await Promise.all([
-    fetchAllRows(buildBranchQuery("salary", (q) => q.not("salary", "is", null))),
-    fetchAllRows(buildBranchQuery("current_production_value", (q) => q.is("salary", null))),
+    fetchAllRows(buildBranchQuery("salary", (q) => (stored ? q.not("salary", "is", null).or(stored) : q.not("salary", "is", null)))),
+    fetchAllRows(buildBranchQuery("current_production_value", (q) => q.or(estimated))),
   ]);
 
   const ascending = filters.sort_dir === "asc";
