@@ -230,23 +230,43 @@ test.describe("computer", () => {
     });
   }
 
-  test("Omdømme forsvinder ikke i enkelte bredder imellem to, hvor den kan ses", async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width: 1460, height: 900 });
-    await openSquad(page, { tableSwitch: true });
-    for (const lang of ["da", "es"]) {
+  /**
+   * Om Omdømme kan ses helt, når layoutet er faldet til ro på den nye bredde: vinduet har bredden,
+   * og kolonner, ramme og tekststørrelse er ens i tre billeder i træk (tilpasningen måler i en
+   * ResizeObserver, altså efter det første). Falder det aldrig til ro, fejler prøven.
+   */
+  const reputationSeenAt = (page: Page, width: number) => standard(page).locator("table").evaluate(async (el, wanted) => {
+    const frame = el.parentElement!;
+    const at = (key: string) => el.querySelector(`th[data-col-key="${key}"]`)!.getBoundingClientRect();
+    let last = "";
+    let same = 0;
+    for (let tries = 0; tries < 120; tries += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const reputation = at("popularity").right;
+      const action = at("action").left;
+      const now = [window.innerWidth, frame.clientWidth, frame.scrollWidth, reputation, action, (el as HTMLElement).dataset.twoLines].join();
+      same = now === last && window.innerWidth === wanted ? same + 1 : 0;
+      last = now;
+      if (same === 2) return reputation <= action + 1;
+    }
+    throw new Error(`${wanted} px: tabellen faldt ikke til ro (${last})`);
+  }, width);
+
+  for (const lang of ["da", "es"]) {
+    test(`Omdømme forsvinder ikke i enkelte bredder imellem to, hvor den kan ses (${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1460, height: 900 });
+      await openSquad(page, { tableSwitch: true });
       await openLanguage(page, lang);
       const seen: boolean[] = [];
       for (let width = 1330; width <= 1460; width += 1) {
         await page.setViewportSize({ width, height: 900 });
-        await page.waitForTimeout(60);
-        seen.push((await layout(page)).reputationSeen);
+        seen.push(await reputationSeenAt(page, width));
       }
       const from = seen.indexOf(true);
-      expect.soft(from, lang).toBeGreaterThanOrEqual(0);
-      expect.soft(seen.flatMap((ok, i) => (i > from && !ok ? [1330 + i] : [])), `${lang}: bredder, hvor Omdømme er væk`).toEqual([]);
-    }
-  });
+      expect.soft(from).toBeGreaterThanOrEqual(0);
+      expect.soft(seen.flatMap((ok, i) => (i > from && !ok ? [1330 + i] : [])), "bredder, hvor Omdømme er væk").toEqual([]);
+    });
+  }
 
   test("evner, spilleren har skjult i Overblik, vises alle 15 i Evner", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
