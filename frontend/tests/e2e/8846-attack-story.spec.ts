@@ -241,9 +241,10 @@ test("#8846: the summit comes before the measured lead and catch on the same kil
   await rows.nth(2).click();
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(1)).toHaveAttribute("data-film-line", "split-time");
+  // Et klik på mellemtiden viser hele stedet, som i dag.
   await rows.nth(1).click();
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(slider).toHaveValue("35");
+  await expect(rows).toHaveCount(4);
   await slider.fill("36");
   await expect(rows).toHaveCount(4);
 });
