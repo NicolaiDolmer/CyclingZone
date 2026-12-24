@@ -82,17 +82,17 @@ export async function buildOpening({ supabase, squad, levelPolicy, now = new Dat
   return { squad, targetSeason, groupId: group.id, groupNumber: group.pool_index + 1, teamIds, needed, riders, races: raceCount, violations, code };
 }
 
-/** Skriv den godkendte plan: rytterne først, så gruppen i én transaktion. */
-export async function openGroup({ supabase, built, approve, models, derive, now = new Date() }) {
+/** Skriv den godkendte plan: rytterne først, så gruppen i én transaktion. Tiden tages igen, når rytterne er skrevet: et løb kan være startet imens. */
+export async function openGroup({ supabase, built, approve, models, derive, clock = () => new Date() }) {
   if (built.violations.length) throw new Error(`Gruppen kan ikke åbnes: ${built.violations.join("; ")}`);
   if (approve !== built.code) throw new Error("Tallene er ændret, siden ejeren så dem. Kør prøvekørslen igen, og få et nyt ja");
   if (built.riders.create.length) {
     await writeYouthSeasonRiders(supabase, built.riders, {
-      targetSeason: built.targetSeason, acquiredAt: now.toISOString(), ...(models ?? await loadModels(supabase)), ...(derive ? { derive } : {}),
+      targetSeason: built.targetSeason, acquiredAt: clock().toISOString(), ...(models ?? await loadModels(supabase)), ...(derive ? { derive } : {}),
     });
   }
   const { data, error } = await supabase.rpc("open_youth_group", {
-    p_squad: built.squad, p_group_id: built.groupId, p_team_ids: built.teamIds, p_now: now.toISOString(),
+    p_squad: built.squad, p_group_id: built.groupId, p_team_ids: built.teamIds, p_now: clock().toISOString(),
     p_group_size: YOUTH_GROUP_SIZE, p_min_starters: MIN_RACE_ENTRIES,
   });
   if (error) throw new Error(`open_youth_group: ${error.message}. Gruppen er urørt`);

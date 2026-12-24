@@ -61,7 +61,7 @@ const deriveFrom = (built) => async (supabase, ids) => {
     if (error) throw error;
   }
 };
-const open = (db, built, over = {}) => openGroup({ supabase: client(db), built, approve: built.code, models, derive: deriveFrom(built), now, ...over });
+const open = (db, built, over = {}) => openGroup({ supabase: client(db), built, approve: built.code, models, derive: deriveFrom(built), clock: () => now, ...over });
 const rows = async (db, sql, args = []) => (await db.query(sql, args)).rows;
 const snapshot = (db) => rows(db, `SELECT (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM public.races r) races,
   (SELECT jsonb_agg(to_jsonb(d) ORDER BY d.id) FROM public.league_divisions d) groups,
@@ -89,6 +89,14 @@ test("hele vejen: gruppen åbner med 24 startklare computerhold, og de forpassed
   ]);
   assert.equal((await rows(db, "SELECT count(*)::int n FROM public.teams WHERE junior_league_division_id=$1", [OPEN]))[0].n, 24, "den åbne gruppe er urørt");
   await assert.rejects(open(db, built), /group_not_closed/, "kan ikke åbnes to gange");
+});
+
+test("starter et af gruppens løb, mens rytterne skrives, tages det også ud", async (t) => {
+  const db = await world(t), built = await build(db);
+  let time = now;
+  const derive = async (...args) => { await deriveFrom(built)(...args); time = new Date("2027-01-07T12:03:00Z"); };
+  assert.deepEqual(await open(db, built, { derive, clock: () => time }), { teams: 24, missedRaces: 3, racesLeft: 1 });
+  assert.deepEqual(await rows(db, "SELECT status, cancel_reason FROM public.races WHERE id=$1", [RACE.next]), [{ status: "completed", cancel_reason: "group_not_open" }]);
 });
 
 test("afbrydes kørslen efter rytterne, er gruppen urørt, og en ny prøvekørsel tæller dem med", async (t) => {
