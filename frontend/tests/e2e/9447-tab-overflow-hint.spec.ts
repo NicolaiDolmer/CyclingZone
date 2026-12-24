@@ -41,6 +41,9 @@ test("telefon: en fanerække, der er skaaret af, viser tegn paa mere", async ({ 
   for (const { path, settledTab } of PHONE_PAGES) {
     await test.step(path, async () => {
       await page.goto(path);
+      // Markedet vælger selv en fane, når tilbuddene er hentet, og ruller den frem. Kom svaret lige efter
+      // testens eget rul, blev den rød uden grund.
+      await page.waitForLoadState("networkidle");
       const list = firstTabList(page);
       await expect(list).toBeVisible();
       await expect(list.getByRole("tab", { selected: true })).toHaveText(settledTab);

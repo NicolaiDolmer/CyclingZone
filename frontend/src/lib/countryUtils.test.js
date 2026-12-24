@@ -33,6 +33,12 @@ test("getCountryName — dækker flere regioner på EN og DA", () => {
   }
 });
 
+test("getCountryName — Hongkong hedder Hongkong, ikke \"SAR Hongkong\" (#9835)", () => {
+  const names = ["en", "da", "fr", "es", "nl"].map((locale) => getCountryName("HK", locale));
+  assert.deepEqual(names, ["Hong Kong", "Hongkong", "Hong Kong", "Hong Kong", "Hongkong"]);
+  assert.equal(getCountryName("US", "en"), "United States", "andre lande forkortes ikke");
+});
+
 test("getCountryName — default følger aktiv i18next-locale", () => {
   const originalLanguage = i18n.language;
 

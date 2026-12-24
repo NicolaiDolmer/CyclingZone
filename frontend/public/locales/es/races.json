@@ -1940,7 +1940,9 @@
         "gc_reaction_batch_no_workers": "{count} {scope, select, others {otros equipos} other {equipos}} vieron la amenaza, pero no tenían ciclistas libres en el grupo para reaccionar.",
         "gc_context_missing": "La clasificación general previa a esta etapa no está disponible, así que hoy ningún equipo reacciona a una amenaza en la general.",
         "own_riders_ahead": "El equipo de {rider} no persigue. Tiene a {riders} por delante.",
-        "own_riders_ahead_team": "El equipo de {riders} no persigue. Tiene {count, plural, one {a él} other {a ellos}} por delante."
+        "own_riders_ahead_team": "El equipo de {riders} no persigue. Tiene {count, plural, one {a él} other {a ellos}} por delante.",
+        "own_riders_ahead_self": "El equipo de {rider} no persigue. Lo tiene por delante.",
+        "own_riders_ahead_self_mates": "El equipo de {rider} no persigue. Lo tiene por delante junto a {riders}."
       }
     },
     "recap": {

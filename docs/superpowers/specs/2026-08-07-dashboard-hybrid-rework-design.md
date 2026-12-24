@@ -1,5 +1,7 @@
 # Dashboard-rework: Sportsforsiden — fast rygrad + spillerens board (hybrid)
 
+> **AFLØST PÅ ÉT PUNKT 22/12-2026:** den faste rygrad er erstattet af "Alt er frit". Nyeste aftaler: [den tilpasselige forside](2026-12-22-tilpasselig-forside-design.md).
+>
 > **Status:** Design ejer-godkendt 2026-08-07 (hybrid-split + mockup vist og godkendt = kontrakt). Implementering ikke påbegyndt — plads 3 i rework-køen (efter indbakke-triage og Mandatet, MASTERPLAN pkt. 7).
 > **Forankring:** Epic [#3513](https://github.com/NicolaiDolmer/CyclingZone/issues/3513). Opfylder verdensklasse-planens pkt. 37 ("Dashboard som sportsforside") og [#62](https://github.com/NicolaiDolmer/CyclingZone/issues/62)-konvergensen (doktrinen: "Existing dashboard, notification, and next-action concepts should converge on this surface").
 > **Audit-grundlag:** 6 parallelle research-spor 7/8 (frontend, backend + prod-SQL, GitHub, Discord, docs + Clarity, benchmark). Nøgletal refereret inline.
