@@ -172,6 +172,7 @@
     }
   },
   "terrain": {
+    "flat": "Vlak",
     "sprint": "Sprint",
     "hilly": "Heuvelachtig",
     "mountain": "Bergen",

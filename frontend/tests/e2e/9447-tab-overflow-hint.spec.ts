@@ -15,7 +15,14 @@ import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 import type { Locator, Page } from "@playwright/test";
 
 // Sider fra ejerens gennemgang, hvor mock-dataens faner er bredere end 390 px.
-const PHONE_PAGES = ["/team", "/transfers", "/standings", "/auctions"];
+// `settledTab` er den fane, siden ender på: Transfers og Auktioner skifter selv fane én gang, når data er
+// hentet (#1569), og rækken ruller i samme tegning. Først derefter er den i ro og kan rulles af prøven.
+const PHONE_PAGES = [
+  { path: "/team", settledTab: /^Trup/ },
+  { path: "/transfers", settledTab: /^Marked/ },
+  { path: "/standings", settledTab: /^Liga/ },
+  { path: "/auctions", settledTab: /^Alle/ },
+];
 
 const firstTabList = (page: Page) => page.getByRole("tablist").first();
 const hintFor = (list: Locator) => list.locator("xpath=..").getByTestId("tab-overflow-hint");
@@ -31,11 +38,12 @@ test("telefon: en fanerække, der er skaaret af, viser tegn paa mere", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
 
-  for (const path of PHONE_PAGES) {
+  for (const { path, settledTab } of PHONE_PAGES) {
     await test.step(path, async () => {
       await page.goto(path);
       const list = firstTabList(page);
       await expect(list).toBeVisible();
+      await expect(list.getByRole("tab", { selected: true })).toHaveText(settledTab);
       await expect.poll(() => overflow(list), { message: `${path}: fanerne skal vaere bredere end skaermen` }).toBeGreaterThan(1);
 
       const hint = hintFor(list);
@@ -90,7 +98,7 @@ test("computer: fanerækkerne har intet tegn paa mere", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
 
-  for (const path of PHONE_PAGES) {
+  for (const { path } of PHONE_PAGES) {
     await page.goto(path);
     await expect(firstTabList(page)).toBeVisible();
     await expect(page.getByTestId("tab-overflow-hint")).toBeHidden();

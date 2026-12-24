@@ -3,9 +3,9 @@
 // aabner ved i dag. Navnene maales, saa et baand aldrig er smallere end sit navn (#9798).
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { copenhagenToday, type ReadinessState } from "../../lib/planningWorkbench.ts";
+import { copenhagenToday } from "../../lib/planningWorkbench.ts";
 import { formatShortDate } from "./planningUi.tsx";
-import { buildSeasonTimeline, layoutTimeline, squadCount, COUNT_GAP, type TimelineRace } from "./seasonTimelineModel.ts";
+import { buildSeasonTimeline, layoutTimeline, squadCount, COUNT_GAP, type TimelineRace, type TimelineState } from "./seasonTimelineModel.ts";
 
 type Snapshot = {
   state: string;
@@ -13,6 +13,8 @@ type Snapshot = {
   races?: TimelineRace[];
   dayDates?: Array<{ gameDay: number; date: string }>;
   pickedByRace?: Record<string, number>;
+  withdrawnIds?: string[];
+  readOnly?: boolean;
 };
 
 const LANE = 44; // ogsaa traefladen paa telefon
@@ -21,13 +23,14 @@ const PHONE_WIDTH = 640; // smallere end det faar linjen sin egen bredde og rull
 const SCROLL_WIDTH = 1000;
 
 const CLOSED = "border border-cz-border bg-cz-subtle text-cz-2";
-const BAND: Record<ReadinessState, string> = {
+const BAND: Record<TimelineState, string> = {
   ready: "border border-cz-success/50 bg-[color-mix(in_srgb,rgb(var(--success))_14%,var(--bg-card))] text-cz-1",
   missing: "border border-cz-warning/50 bg-[color-mix(in_srgb,rgb(var(--warning))_14%,var(--bg-card))] text-cz-1",
   locked: CLOSED,
   withdrawn: CLOSED,
+  planned: CLOSED,
 };
-const COUNT: Record<ReadinessState, string> = { ready: "text-cz-success-t", missing: "text-cz-warning-t", locked: "text-cz-2", withdrawn: "text-cz-2" };
+const COUNT: Record<TimelineState, string> = { ready: "text-cz-success-t", missing: "text-cz-warning-t", locked: "text-cz-2", withdrawn: "text-cz-2", planned: "text-cz-2" };
 const MONUMENT = "outline-solid outline-2 -outline-offset-2 outline-cz-accent";
 
 /** Rammens bredde og en maaler i navnenes egen skrift. Maaler igen, naar bredden eller skriften skifter. */
@@ -63,7 +66,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
   const openedSeason = useRef<number | undefined>(undefined);
   const model = useMemo(
     () => (snapshot?.state === "ready"
-      ? buildSeasonTimeline(snapshot.races ?? [], snapshot.dayDates ?? [], snapshot.pickedByRace ?? {}, copenhagenToday())
+      ? buildSeasonTimeline(snapshot.races ?? [], snapshot.dayDates ?? [], snapshot.pickedByRace ?? {}, copenhagenToday(), { withdrawn: snapshot.withdrawnIds, readOnly: snapshot.readOnly })
       : null),
     [snapshot],
   );
@@ -87,7 +90,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
 
   const states = new Set(model.spans.map((b) => b.readiness.state));
   const legend: Array<[string, string]> = [
-    ...([["ready", tp("status.ready")], ["missing", t("racehub.popover.understaffed")], ["locked", tp("status.locked")], ["withdrawn", tp("status.withdrawn")]] as Array<[ReadinessState, string]>)
+    ...([["ready", tp("status.ready")], ["missing", t("racehub.popover.understaffed")], ["locked", tp("status.locked")], ["withdrawn", tp("status.withdrawn")]] as Array<[TimelineState, string]>)
       .filter(([state]) => states.has(state))
       .map(([state, label]): [string, string] => [BAND[state], label]),
     ...(model.spans.some((b) => b.monument) ? [[MONUMENT, t("matrix.timeline.monument")] as [string, string]] : []),
@@ -122,7 +125,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
                 const stages = band.stages > 1 ? t("seasonView.stagesOnly", { count: band.stages }) : null;
                 const { state, missing } = band.readiness;
                 const count = squadCount(band);
-                const status = state === "missing" ? tp("status.missing", { count: missing }) : tp(`status.${state}`);
+                const status = state === "planned" ? null : state === "missing" ? tp("status.missing", { count: missing }) : tp(`status.${state}`);
                 const countMark = count && <span className={COUNT[state]} style={band.countInline || stages ? { marginInlineStart: COUNT_GAP } : undefined}>{count}</span>;
                 return (
                   <button
@@ -144,14 +147,14 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
           </div>
         )}
       </div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-cz-border pt-2.5 text-xs text-cz-2">
+      {legend.length > 0 && <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-cz-border pt-2.5 text-xs text-cz-2">
         {legend.map(([look, label]) => (
           <li key={label} className="flex items-center gap-1.5">
             <span aria-hidden="true" className={`inline-block h-3 w-3 rounded-cz ${look}`} />
             {label.charAt(0).toLocaleUpperCase(i18n.language) + label.slice(1)}
           </li>
         ))}
-      </ul>
+      </ul>}
     </section>
   );
 }
