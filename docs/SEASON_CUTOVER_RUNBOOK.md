@@ -810,6 +810,8 @@ Gældsloftet måles uden den rente, skiftet selv lige har lagt på. Lånet huske
 
 **Før skiftet:** migrationen `2026-12-23-9566-loan-season-interest.sql` skal være kørt. Uden den virker et skifte uden stop som normalt, men et afbrudt skifte kan fryse hold, der er under loftet.
 
+**Nødlån er væk (#9670).** Koden skal være ude, før skiftet starter, og må aldrig lægges ud eller rulles tilbage, mens et skifte er stoppet midtvejs. Har den gamle kode oprettet et nødlån uden at udbetale det, fuldfører den nye kode det ikke, og holdet skylder penge, det ikke fik.
+
 **Før skiftet** skal også `2026-12-21-9670-covered-auction-start.sql` være kørt. Uden den kan et hold med gældsmarkering ikke sætte en fri rytter på auktion.
 
 **Uden PR #9666** er to ting ikke dækket: et lån, der bliver betalt helt ud, mens skiftet er stoppet, og et tvangssalg, der bliver afbrudt midt i. **Med den** skal også `2026-12-21-9566-season-interest.sql` og `2026-12-23-9566-forced-sale-repayment.sql` være kørt. Uden den sidste stopper skiftet for alle hold, hvis et tvangssalg rammer et hold med kassen i minus. Et lån, der bliver optaget, mens skiftet er stoppet, får stadig sæsonens rente.
