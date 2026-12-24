@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { openPglite, source } from "../lib/__fixtures__/trainingRaceSlot9248Schema.js";
 import { S6, S7, client, id, migrate, models, team } from "../lib/__fixtures__/youthSeasonRun8931World.js";
 import { VISIBLE_ABILITIES } from "../lib/abilityDerivation.js";
+import { deriveForRiderIds } from "../lib/backfillCores.js";
 import { buildOpening, countRaces, openGroup, parseArgs } from "./openYouthGroup8931.mjs";
 
 const NOW = "2027-01-05T19:00:00Z", now = new Date(NOW);
@@ -135,6 +136,21 @@ test("afbrydes kørslen, mens rytterne laves, gør den næste dem færdige i ste
   }
   assert.equal((await open(db, third)).teams, 24);
   assert.deepEqual(await juniors(db), { total: 14, unfinished: 0 });
+});
+
+test("med den ægte evneberegning: afbrudt efter nogle af rytterne, og næste kørsel giver dem alle evner, værdi og kontrakt", async (t) => {
+  const db = await world(t), first = await build(db), real = { models: undefined, derive: undefined };
+  const half = async (supabase, ids, opts) => { await deriveForRiderIds(supabase, ids.slice(0, 5), opts); throw new Error("afbrudt"); };
+  await assert.rejects(open(db, first, { ...real, derive: half }), /afbrudt/);
+
+  const again = await build(db);
+  assert.deepEqual([again.newRiders, again.unfinished], [0, 14]);
+  assert.equal((await open(db, again, real)).teams, 24);
+  const stored = await rows(db, `SELECT r.id, r.base_value, r.primary_type, r.salary > 0 paid, r.contract_end_season IS NOT NULL signed,
+      num_nonnulls(${VISIBLE_ABILITIES.map((k) => `a.${k}`).join(",")})::int abilities
+    FROM public.riders r LEFT JOIN public.rider_derived_abilities a ON a.rider_id=r.id WHERE r.generation_tag='s7' ORDER BY r.id`);
+  const planned = first.riders.create.map((r) => ({ id: r.id, ...r.expected, paid: true, signed: true, abilities: VISIBLE_ABILITIES.length }));
+  assert.deepEqual(stored, planned.sort((a, b) => (a.id < b.id ? -1 : 1)), "de samme 14 ryttere, som planen havde fra begyndelsen");
 });
 
 test("afbrydes kørslen midt i kontrakterne, tæller de færdige med, og resten gøres færdige", async (t) => {
