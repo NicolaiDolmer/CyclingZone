@@ -11,7 +11,7 @@
 
 const BOTH_FULL_KEY = { u23: "auctions:bidGate.bothFullU23", junior: "auctions:bidGate.bothFullJunior" };
 
-/** @param {{ reason?: string, squad?: string | null, max?: number | null, t: (key: string, opts?: object) => string }} props */
+/** @param {{ reason?: string, squad?: string | null, max?: number | null, t: (key: string, opts?: object) => string, twoLines?: boolean }} props */
 export function BidRoomBlockNotice({ reason, squad = null, max = null, t, twoLines = false }) {
   const key = reason === "both_full"
     ? (BOTH_FULL_KEY[squad] ?? "auctions:bidGate.bothFull")

@@ -125,7 +125,7 @@ export interface StandardTableEngine extends TableEngine {
   /** Tabellens egen kontakt er tændt, og den færdige tabel er hentet. */
   standard: boolean;
   /** Motoren, som den er uden tabellens egen kontakt. Til en side, hvor telefonen skal være som før. */
-  before?: TableEngine;
+  before: TableEngine;
 }
 
 /**
