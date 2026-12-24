@@ -290,9 +290,10 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
             // Regel 5: en anden enhed har gemt noget andet. Laeg aendringerne oven paa det.
             conflicts += 1;
             if (conflicts > MAX_CONFLICTS) return mark(key, "failed");
-            const now = parseUiPrefs(answer.conflict)[key];
+            const theirs = parseUiPrefs(answer.conflict);
+            const now = theirs[key];
             serverText.set(key, now);
-            const applied = applyChanges(now, pending.get(key) ?? [], state.prefs);
+            const applied = applyChanges(now, pending.get(key) ?? [], { ...state.prefs, ...theirs });
             pending.set(key, applied.kept);
             const prefs = { ...state.prefs, [key]: applied.text };
             writeLocalUiPrefs({ userId: state.userId, prefs }, backend.storage);

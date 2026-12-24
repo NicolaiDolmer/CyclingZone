@@ -171,3 +171,22 @@ test("enhedens evnevalg: alle evner er ikke et valg; skjulte evner bevarer det, 
   assert.deepEqual([...now(some)].sort(), [...ABILITY_KEYS.slice(0, 2)].sort());
   assert.equal(roleShown(some), false);
 });
+
+test("har et andet faneblad nulstillet, tager dette faneblad ikke det gamle valg med tilbage", async () => {
+  const HIDDEN = "table_hidden_columns_transfers", ORDER = "table_column_order_transfers";
+  const account: UiPrefs = { [ORDER]: "price,seller,age" };
+  const store = createUiPrefsStore({
+    storage: null,
+    getUserId: async () => "u",
+    fetchPrefs: async () => ({ ok: true, available: true, prefs: { ...account } }),
+    putPref: async (key, value, expected) => {
+      if (expected !== undefined && (account[key] ?? null) !== expected) return { conflict: { ...account } };
+      Object.assign(account, { [key]: value });
+      return "saved";
+    },
+  }, []);
+  await store.ensureLoaded();
+  Object.assign(account, { [HIDDEN]: "", [ORDER]: "" });
+  await store.update(HIDDEN, hiddenUpdate(["salary"], true, choices, ORDER));
+  assert.deepEqual([...now(account[HIDDEN], account[ORDER])].sort(), ["listed", "salary", "seller"]);
+});
