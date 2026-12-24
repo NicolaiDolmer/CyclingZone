@@ -62,13 +62,27 @@ export default function CookieBanner() {
     if (!visible || !bar || typeof ResizeObserver === "undefined") return undefined;
     // Rulleluften holder feltet fri; luften i bunden giver plads at rulle på, også på en kort side.
     // Bundmenuen flytter banneret uden at ændre dets højde, så dens højde regnes med i CSS.
+    const root = document.documentElement;
+    const body = document.body.style;
+    const addRoom = () => { body.paddingBottom = root.style.scrollPaddingBottom; };
     const observer = new ResizeObserver(() => {
-      const room = `calc(${Math.ceil(bar.offsetHeight)}px + var(--cz-mobile-nav-offset, 0px))`;
-      document.documentElement.style.scrollPaddingBottom = room;
-      document.body.style.paddingBottom = room;
+      root.style.scrollPaddingBottom = `calc(${Math.ceil(bar.offsetHeight)}px + var(--cz-mobile-nav-offset, 0px))`;
+      // Med mus ville luften give en kort side en rullebjælke, så alt rykker sidelæns. Dér venter den på fokus.
+      const scrolls = root.scrollHeight > window.innerHeight;
+      if (scrolls || body.paddingBottom || window.matchMedia("(pointer: coarse)").matches) addRoom();
     });
+    const freeFocused = (event) => {
+      const el = event.target;
+      if (bar.contains(el) || el.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top) return;
+      addRoom();
+      el.scrollIntoView({ block: "nearest" });
+    };
     observer.observe(bar);
-    return () => observer.disconnect();
+    document.addEventListener("focusin", freeFocused);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("focusin", freeFocused);
+    };
   }, [visible]);
   // Luften bliver stående, mens telefonens menu dækker banneret, så siden bagved ikke hopper.
   useEffect(() => {

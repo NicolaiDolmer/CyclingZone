@@ -64,6 +64,13 @@ test("på computer er banneret ikke højere end før, og login-sidens links er f
   expect(link.y + link.height).toBeLessThanOrEqual(box.y);
 });
 
+test("banneret giver ikke login-siden en rullebjælke på computer", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop-chromium", "Kun med mus; en telefons rullebjælke tager ingen plads");
+  await open(page, "da", 1440, 900);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.scrollPaddingBottom)).not.toBe("");
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+});
+
 test("et felt med tastaturfokus er aldrig helt skjult bag banneret", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "Safari flytter ikke fokus til links med Tab som standard");
   await open(page, "da", 390, 600);
