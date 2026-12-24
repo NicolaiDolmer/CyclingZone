@@ -18,12 +18,14 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend-image.yml"
+      - "scripts/ci/backend-image-probe.mjs"
   pull_request:
     # #8802: kladder springer de tunge jobs over; ready_for_review koerer dem paa samme HEAD.
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "backend/**"
       - ".github/workflows/backend-image.yml"
+      - "scripts/ci/backend-image-probe.mjs"
   workflow_dispatch:
     inputs:
       publish_rehearsal:
@@ -107,6 +109,25 @@ jobs:
           [ "$image_user" = "node" ] || { echo "::error::Image koerer som $image_user, forventet node"; exit 1; }
           release=$(docker run --rm "$IMAGE:$GITHUB_SHA" printenv SENTRY_RELEASE)
           [ "$release" = "$GITHUB_SHA" ] || { echo "::error::SENTRY_RELEASE=$release, forventet $GITHUB_SHA"; exit 1; }
+
+      # #9040: en ny Node-version skal kunne starte serveren, genbruge
+      # forbindelser og lukke paent ned. --network none: serveren kan ikke naa
+      # noget uden for containeren. Baggrundsjobbene starter ikke uden en rigtig
+      # noegle; at nedlukningen venter paa dem, proever cron.shutdownGuard.test.js.
+      - name: Start, keep-alive and shutdown test
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          docker run --detach --name backend-probe --network none \
+            -e SUPABASE_URL=http://127.0.0.1:9 -e SUPABASE_SERVICE_KEY=dummy -e SUPABASE_ANON_KEY=dummy \
+            "$IMAGE:$GITHUB_SHA" > /dev/null
+          trap 'docker logs backend-probe 2>&1 | tail -n 40; docker rm --force backend-probe > /dev/null' EXIT
+          docker exec --interactive backend-probe node --input-type=module - < scripts/ci/backend-image-probe.mjs
+          docker kill --signal TERM backend-probe > /dev/null
+          code=$(timeout 150 docker wait backend-probe) || { echo "::error::Serveren lukkede ikke ned inden 150 s efter SIGTERM"; exit 1; }
+          [ "$code" = "0" ] || { echo "::error::Serveren sluttede med kode $code efter SIGTERM"; exit 1; }
+          logs=$(docker logs backend-probe 2>&1)
+          grep -q '\[shutdown\] alle cron-ticks afsluttet' <<< "$logs" || { echo "::error::Serveren naaede ikke hele nedlukningen"; exit 1; }
 
       - name: Log in to GHCR
         if: env.PUSH == 'true'

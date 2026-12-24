@@ -1,6 +1,6 @@
 // #8419 (ejer 23/12): saesonens loeb paa en linje, oeverst i Saeson paa den nye planlaegningsside.
 // Ren beregning oven paa lib/seasonTimeline.js; data er matrixens eget svar, saa intet hentes igen.
-import { buildWeekTicks, dayIndex, seasonRange } from "../../lib/seasonTimeline.js";
+import { buildWeekTicks, dayIndex, isoOfDayIndex, seasonRange } from "../../lib/seasonTimeline.js";
 import { isRacePast, raceReadiness, type Readiness, type ReadinessState, type SeasonRace } from "../../lib/planningWorkbench.ts";
 
 /** `planned`: saesonen er skrivebeskyttet, saa loebet beder ikke om ryttere endnu. */
@@ -16,6 +16,7 @@ export interface TimelineRace {
   sizeMax?: number;
   status?: string;
   lineupLocked?: boolean;
+  didNotStart?: boolean;
 }
 
 export interface TimelineSpan {
@@ -25,9 +26,13 @@ export interface TimelineSpan {
   /** Klar, mangler, laast eller afmeldt: loebslistens egen regel (raceReadiness). */
   readiness: Omit<Readiness, "state"> & { state: TimelineState };
   monument: boolean;
+  /** Grand Tour: "21 etaper · GT", som paa den gamle Saeson. */
+  gt: boolean;
   /** Foerste dag paa linjen (0 = saesonens foerste loebsdag). */
   day: number;
   days: number;
+  /** Loebsdagen i saesonen (1 = saesonens foerste dag paa tvaers af alle puljer), samme tal som paa den gamle side. */
+  seasonDay: number;
 }
 
 export interface TimelineOptions {
@@ -39,6 +44,9 @@ export interface TimelineOptions {
 export interface TimelineModel {
   spans: TimelineSpan[];
   dayCount: number;
+  /** Alle saesonens dage, ogsaa dem hvor kun andre puljer koerer. */
+  seasonDays: number;
+  dateOf: (seasonDay: number) => string;
   ticks: Array<{ iso: string; day: number }>;
   today: number | null;
 }
@@ -61,7 +69,7 @@ export interface TimelineLayout {
 
 /** "3/6": gemte ryttere af pladserne. Et afmeldt loeb og et loeb i en kommende saeson har intet antal. */
 export const squadCount = ({ readiness }: Pick<TimelineSpan, "readiness">): string | null =>
-  readiness.state === "withdrawn" || readiness.state === "planned" || !readiness.target ? null : `${readiness.picked}/${readiness.target}`;
+  readiness.state === "withdrawn" || readiness.state === "didNotStart" || readiness.state === "planned" || !readiness.target ? null : `${readiness.picked}/${readiness.target}`;
 
 /**
  * Loebslistens regel, saa siderne aldrig er uenige om en trup. Et koert loeb er laast, ogsaa hvis svaret
@@ -69,7 +77,7 @@ export const squadCount = ({ readiness }: Pick<TimelineSpan, "readiness">): stri
  */
 function readinessOf(race: TimelineRace, picked: number, { withdrawn, readOnly }: TimelineOptions): TimelineSpan["readiness"] {
   const readiness = raceReadiness(race as SeasonRace, picked, new Set(withdrawn));
-  if (readiness.state === "withdrawn") return readiness;
+  if (readiness.state === "withdrawn" || readiness.state === "didNotStart") return readiness;
   const past = race.status != null && isRacePast(race as SeasonRace);
   const state: TimelineState = past || readiness.state === "locked" ? "locked" : readOnly ? "planned" : readiness.state;
   return { ...readiness, state };
@@ -97,16 +105,20 @@ export function buildSeasonTimeline(
     if (!startDate || !endDate) return [];
     const stages = race.stages ?? 1;
     const readiness = readinessOf(race, pickedByRace[race.id] ?? 0, options);
-    return [{ id: race.id, name: race.name, stages, readiness, monument: race.raceClass === "Monuments", startDate, endDate }];
+    return [{ id: race.id, name: race.name, stages, readiness, monument: race.raceClass === "Monuments", gt: race.raceClass === "TourFrance" || race.raceClass === "GiroVuelta", startDate, endDate }];
   });
   const season = seasonRange(dated);
   if (!season) return null;
   const day = (iso: string) => (dayIndex(iso) ?? 0) - (dayIndex(season.startIso) ?? 0);
   const dayCount = day(season.endIso) + 1;
   const today = day(todayIso);
+  const allDays = dayDates.map((d) => dayIndex(d.date)).filter((d): d is number => d != null);
+  const firstDay = Math.min(...allDays);
   return {
-    spans: dated.map(({ startDate, endDate, ...race }) => ({ ...race, day: day(startDate), days: Math.max(1, day(endDate) - day(startDate) + 1) })),
+    spans: dated.map(({ startDate, endDate, ...race }) => ({ ...race, day: day(startDate), days: Math.max(1, day(endDate) - day(startDate) + 1), seasonDay: (dayIndex(startDate) ?? 0) - firstDay + 1 })),
     dayCount,
+    seasonDays: Math.max(...allDays) - firstDay + 1,
+    dateOf: (seasonDay) => isoOfDayIndex(firstDay + seasonDay - 1),
     ticks: buildWeekTicks(season.startIso, season.endIso).map((tick) => ({ iso: tick.iso, day: day(tick.iso) })),
     today: today >= 0 && today < dayCount ? today : null,
   };
@@ -135,13 +147,13 @@ export function layoutTimeline(
   model: TimelineModel,
   width: number,
   measure: (text: string) => number,
-  stagesText: (stages: number) => string = String,
+  stagesText: (stages: number, gt: boolean) => string = String,
 ): TimelineLayout {
   const sized = model.spans.map((span) => {
     const count = squadCount(span);
     const tail = count ? COUNT_GAP + measure(count) : 0;
     const short = span.stages > 1 ? [span.name] : twoLines(span.name, measure, tail);
-    const under = span.stages > 1 ? measure(stagesText(span.stages)) + tail : short.length > 1 ? measure(short[1]) + tail : tail;
+    const under = span.stages > 1 ? measure(stagesText(span.stages, span.gt)) + tail : short.length > 1 ? measure(short[1]) + tail : tail;
     return { ...span, short, need: Math.ceil(Math.max(measure(short[0]), under)) + BAND_PADDING };
   });
   const rail = sized.reduce((min, b) => (b.day > 0 ? Math.min(min, ((width - b.need) * model.dayCount) / b.day) : min), width);

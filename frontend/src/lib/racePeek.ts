@@ -216,9 +216,10 @@ export function selectionDayOrdinal(startIso: string | null | undefined, days: R
   return Number.isFinite(n) && n >= 1 ? n : null;
 }
 
-export function selectionHref(startIso: string | null | undefined, days: ReadonlyArray<{ date?: string | null }> = []): string {
+export function selectionHref(startIso: string | null | undefined, days: ReadonlyArray<{ date?: string | null }> = [], raceId?: string | number | null): string {
   const day = selectionDayOrdinal(startIso, days);
-  return day != null ? `/planning?tab=selection&day=${day}` : "/planning?tab=selection";
+  // `day` aabner dagen paa den gamle side, `race` loebet paa den nye (planningDefaultTarget).
+  return `/planning?tab=selection${day != null ? `&day=${day}` : ""}${raceId != null ? `&race=${encodeURIComponent(raceId)}` : ""}`;
 }
 
 // Loebsside fra kalender-previewet; en klikket etape (2+) bevares som ?stage=N.

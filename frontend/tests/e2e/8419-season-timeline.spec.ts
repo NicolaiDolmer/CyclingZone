@@ -103,12 +103,16 @@ test("farve, antal og navn til skærmlæseren følger truppen som i løbslisten"
     ["Grand Prix de Wallonie, 3/6, 3 mangler", "missing"],
     ["Giro del Piceno, 6/6, Klar", "ready"],
     ["Omloop van de Denderstreek, 4/6, Låst", "locked"],
-  ]) await expect(line.getByRole("button", { name, exact: true })).toHaveAttribute("data-state", state);
+  ]) {
+    const [race, ...rest] = name.split(", ");
+    // Efter navnet står løbsdagen, som på den gamle side.
+    await expect(line.getByRole("button", { name: new RegExp(`^${race}, Dag \\d+ af 38 · [^,]+, ${rest.join(", ")}$`) })).toHaveAttribute("data-state", state);
+  }
   await expect(line.getByRole("button", { name: /Wallonie/ })).toContainText("3/6");
   await expect(line.getByRole("listitem")).toHaveText(["Klar", "Mangler ryttere", "Låst"]);
   const look = (name: RegExp) => line.getByRole("button", { name }).evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await look(/Navarra/)).toBe(await look(/Wallonie/));
-  expect(await look(/Preview, 4/)).toBe(await look(/Piceno/));
+  expect(await look(/^Tour de Preview,/)).toBe(await look(/Piceno/));
   expect(new Set([await look(/Navarra/), await look(/Piceno/), await look(/Denderstreek/)]).size).toBe(3);
   expect(await uncut(page)).toEqual([]);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/tidslinje-${test.info().project.name}.png` });
