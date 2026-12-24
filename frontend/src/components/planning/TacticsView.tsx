@@ -15,8 +15,25 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { RaceTacticsTab, Button } from "./primitives.ts";
-import { TacticsLayoutContext } from "../tactics/tacticsLayout.ts";
+import { V6TacticsSavedContext, V6TacticsSummaryContext } from "../race/v6/v6TacticsSaved.ts";
+import { V6TacticsResultsHiddenContext } from "../race/v6/v6TacticsSpoiler.ts";
+import { TacticsLayoutContext, TacticsStatusSlotContext } from "../tactics/tacticsLayout.ts";
 import type { StageProfileRow } from "../../lib/planningWorkbenchData.ts";
+
+type SummaryReport = (summary: { stage: number; assistant: number } | null) => void;
+
+/** Det, vaerten giver fanen ud over kladden (stabile vaerdier). */
+export interface TacticsExtras {
+  /** Elementet ved vaertens gem-knap, hvor gem-status og fejl skal staa. Null: panelets egen bund. */
+  statusSlot: HTMLElement | null;
+  /** Telefonen: panelets egen faste gem-bjaelke (med maerket) er den ene gem-knap. */
+  ownSaveBar: boolean;
+  /** Arket ligger over appens menu, saa bjaelken skal helt i bund. */
+  barAtBottom: boolean;
+  /** Spoiler-skjoldet skjuler den viste etape. */
+  resultsHidden: boolean;
+  onSummary: SummaryReport;
+}
 
 export interface TacticsViewHandle {
   /** Tryk fanens eget gem (samme kald og validering som paa loebssiden). False = intet at gemme. */
@@ -42,6 +59,9 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   onCanSave?: (canSave: boolean) => void;
   /** Har fanen en ugemt taktik-kladde? Ogsaa naar dens gem ikke kan trykkes (#9504). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Taktikken er gemt: etapestriben hentes igen. Skal vaere stabil. */
+  onSaved?: () => void;
+  extras?: TacticsExtras;
 }>(function TacticsView({
   raceId,
   profiles,
@@ -53,6 +73,8 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   onShowSquad,
   onCanSave,
   onDirtyChange,
+  onSaved,
+  extras,
 }, ref) {
   const boxRef = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => ({
@@ -80,7 +102,7 @@ const TacticsView = forwardRef<TacticsViewHandle, {
       onCanSave(false);
     };
   }, [onCanSave, savedCount]);
-  return <TacticsBody boxRef={boxRef} {...{ raceId, profiles, stageIndex, isStageRace, squadDirty, savedCount, squadVersion, onShowSquad, onDirtyChange }} />;
+  return <TacticsBody boxRef={boxRef} {...{ raceId, profiles, stageIndex, isStageRace, squadDirty, savedCount, squadVersion, onShowSquad, onDirtyChange, onSaved, extras }} />;
 });
 
 export default TacticsView;
@@ -96,6 +118,8 @@ function TacticsBody({
   squadVersion,
   onShowSquad,
   onDirtyChange,
+  onSaved,
+  extras,
 }: {
   boxRef: RefObject<HTMLDivElement | null>;
   /** Taeller op ved hvert gemt trup-skift, saa fanen henter den nye trup. */
@@ -110,6 +134,8 @@ function TacticsBody({
   savedCount: number;
   onShowSquad: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onSaved?: () => void;
+  extras?: TacticsExtras;
 }) {
   const { t } = useTranslation("planning");
   const profileByStage = useMemo(() => {
@@ -136,7 +162,7 @@ function TacticsBody({
       ref={boxRef}
       // Ruteprofilen staar allerede over visningen: fanens egen tynde profilraekke skjules (etapeplanens
       // profil med stigningsvalg bliver, den er en del af planen). Fanens kort faar ingen ekstra ramme.
-      className="border-t border-cz-border [&_[data-testid=race-stage-profile-row]]:hidden [&_[data-testid=race-tactics-tab]]:rounded-none [&_[data-testid=race-tactics-tab]]:border-0 [&_[data-testid=race-tactics-tab]_button.bg-cz-accent]:hidden"
+      className={`border-t border-cz-border [&_[data-testid=race-stage-profile-row]]:hidden [&_[data-testid=race-tactics-tab]]:rounded-none [&_[data-testid=race-tactics-tab]]:border-0 ${extras?.ownSaveBar ? "" : "[&_[data-testid=race-tactics-tab]_button.bg-cz-accent]:hidden [&_div:has(>[data-tactics-phone-save])]:hidden"} ${extras?.barAtBottom ? "[--cz-mobile-nav-offset:0px]" : ""}`}
       data-testid="planning-tactics"
     >
       {squadDirty && (
@@ -147,9 +173,8 @@ function TacticsBody({
       {/* Mens truppen er ugemt, skjules fanen (den viser den gemte trup), men den forbliver monteret, saa
           en taktik-kladde ikke forsvinder. Et gem af truppen henter fanen paa ny (squadVersion). */}
       <div hidden={squadDirty}>
-        <p className="border-b border-cz-border px-4 py-2 text-2xs leading-snug text-cz-3">{t("tactics.shared")}</p>
         {/* #8350: samme faelles taktik-komponent som loebssiden v6 (wireframe v6c, #8297), ikke den gamle. */}
-        <TacticsLayoutContext.Provider value="v6c">
+        <TacticsLayoutContext.Provider value="v6c"><V6TacticsSavedContext.Provider value={onSaved ?? null}><V6TacticsSummaryContext.Provider value={extras?.onSummary ?? null}><V6TacticsResultsHiddenContext.Provider value={extras?.resultsHidden ?? false}><TacticsStatusSlotContext.Provider value={extras?.statusSlot ?? null}>
           <RaceTacticsTab
             key={`${raceId}:${squadVersion}`}
             raceId={raceId}
@@ -158,7 +183,7 @@ function TacticsBody({
             hideStagePicker={isStageRace}
             onDirtyChange={onDirtyChange}
           />
-        </TacticsLayoutContext.Provider>
+        </TacticsStatusSlotContext.Provider></V6TacticsResultsHiddenContext.Provider></V6TacticsSummaryContext.Provider></V6TacticsSavedContext.Provider></TacticsLayoutContext.Provider>
       </div>
     </div>
   );

@@ -101,6 +101,7 @@ import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
 import { runSundayPotentialEstimateTick } from "./lib/sundayPotentialEstimateSweep.js"; // #7685
 import { runPotentialEstimateTeamChangeTick } from "./lib/potentialEstimateTeamChangeSweep.js"; // #7685
 import { runPrognosisTrendTick } from "./lib/prognosisTrendSweep.js"; // #8604 trend-prognosen
+import { runYouthPlacesWatch } from "./lib/youthPlacesWatch.ts"; // #8931
 import { runTalentMarksDailyTick, TALENT_MARKS_TICK } from "./lib/talentMarks7879.js"; // #7879
 import { runBalanceDriftWatch } from "./lib/balanceDriftWatch.js";
 import { runOwnershipInvariantWatch } from "./lib/ownershipInvariantWatch.ts";
@@ -2496,6 +2497,8 @@ export function startCron() {
     CRON_MONITOR_RIDER_HISTORY_CHECK.wallClock,
     { label: "rider history check", shouldStop: isCronSchedulingStopped }
   );
+  // #8931: få pladser tilbage til managere i ungdomsløbene. Læser kun; alarmen går til os, og ingen gruppe åbner af sig selv.
+  setInterval(trackedTick("youth-places-watch", () => runYouthPlacesWatch({ supabase, captureExceptionFn: sentryCapture })), 60 * 60 * 1000);
   // #7879: talentmærkerne, i et fast natligt vindue (tikket afgør det uden databasekald). Ingen boot-run.
   startClockAlignedInterval(trackedTick("talent-marks-daily", () => runTalentMarksDailyTick({ supabase })), { ...TALENT_MARKS_TICK, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS });
 
@@ -2687,6 +2690,7 @@ export function startCron() {
   trackedTick("growth snapshot", runGrowthSnapshotCron)();
   trackedTick("global rank weekly snapshot", runGlobalRankWeeklySnapshotCron)();
   trackedTick("champion-titles", () => runChampionTitlesTick({ supabase, now: new Date() }))(); // #7824 boot-run: idempotent pr. sæson
+  trackedTick("youth-places-watch", () => runYouthPlacesWatch({ supabase, captureExceptionFn: sentryCapture }))(); // #8931 boot-run: læser kun, højst én besked pr. døgn
   trackedTick("sunday-intake-drip", runSundayIntakeTickCron)(); // boot-run: claim-idempotent, søndags-gated
   trackedTick("market-value-level-correction-gate", monitorCron("market-value-level-correction-gate", runMarketValueLevelCorrectionGateSweepCron, CRON_MONITOR_SUNDAY_START))(); // boot-run: samme, ren måling
   // #6858: indhentning ved boot. Er søndag kl. 14:00 passeret og dagens claim ikke

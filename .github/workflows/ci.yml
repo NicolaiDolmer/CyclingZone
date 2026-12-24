@@ -1692,6 +1692,10 @@ jobs:
       - name: Test dependabot-exceptions guard
         run: node --test scripts/check-dependabot-exceptions.test.mjs scripts/dependabot-major-issues.test.mjs
 
+      # #9040: ogsaa vagten for, at de tre laaste Node-steder er enige.
+      - name: Test the Node.js security release check
+        run: node --test scripts/check-node-security-release.test.mjs
+
       - name: Run dependabot-exceptions guard
         run: node scripts/check-dependabot-exceptions.mjs
 

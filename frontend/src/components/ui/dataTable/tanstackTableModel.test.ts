@@ -73,7 +73,7 @@ test("kontrakt: celler læser den AKTUELLE kolonne, ikke en fanget closure", () 
 test("rytterdatabasen vælger motoren på tanstack_table_9074 og gemmer kolonnevalget på kontoen", () => {
   assert.match(engineTable, /const on = flags\.tanstack_table_9074 === true;/);
   assert.match(engineTable, /return \{ on: engine === true, ready: engine !== null, rowsShown \};/);
-  assert.match(ridersPage, /const tableEngine = useTableEngine\("rider_database", \{ shared: true \}\);/);
+  assert.match(ridersPage, /const engine = useTableEngine\("rider_database", \{ shared: true \}\);\s+const tableEngine = isMobile && engine\.standard \? \{ \.\.\.engine\.before, standard: false \} : engine;/);
   assert.match(ridersPage, /const tanstackOn = tableEngine\.on;/);
   assert.match(ridersPage, /<EngineDataTable\s+engine=\{tableEngine\}/);
   assert.match(ridersPage, /useAccountColumnChoice\(\s*"table_hidden_columns_rider_database"/);
@@ -90,7 +90,8 @@ test("rytterdatabasen vælger motoren på tanstack_table_9074 og gemmer kolonnev
 });
 
 test("Trup bruger samme motor-valg, og kun Trups rækker venter på det", () => {
-  assert.match(teamPage, /const tableEngine = useTanstackTableEngine\(\);/);
+  // #9329: på telefon altid den fælles kontakts tabel; på computer også, når Mit holds egen er slukket.
+  assert.match(teamPage, /const ownTable = useTableEngine\("team", \{ shared: true \}\);\s*const phoneTable = useTanstackTableEngine\(\);\s*const tableEngine = isMobile \? phoneTable : ownTable;/);
   // Slukket = som før: siden og de andre faner venter aldrig på motorvalget (review 6/12).
   assert.match(teamPage, /if \(loading\) return \(\s*<PageLoader \/>/);
   assert.doesNotMatch(teamPage, /!tableEngine\.ready\) return/);
