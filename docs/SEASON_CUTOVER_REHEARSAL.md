@@ -22,6 +22,10 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `G11` | Gradvis aldring tændt og slukket (kræver #9740) |
 | `G12` | Åbne auktioner hen over skiftet: slukket venter skiftet på dem; tændt kører det, helt igennem og stoppet halvvejs, med gradvis aldring tændt samtidig (kræver #8875) |
 | `RT` | `rider_track_8737` tændt og slukket giver samme skifte og samme løb: en flad etape, en bjergetape, en enkeltstart og et endagsløb |
+| `S1` | `G12`, `G11`, `G10`, `G5` og `G8` på én kopi |
+| `S2` | `K1`, `G6` og `G6B` på én kopi |
+
+`S1` og `S2` henter kopien og gør den klar én gang. Derefter begynder hver prøve fra præcis det udgangspunkt: databasen, de gemte kopier, filerne og uret stilles tilbage. En rød prøve, eller en fejl i selve værktøjet, stopper ikke de næste. Hvert resultat står under sin egen prøves navn (`G12-V12`), mens linjer med `S1` eller `S2` gælder kopien og klargøringen. Læs linjerne med `S1` og `S2` først: er én af dem rød, kan prøverne nedenunder ikke stå alene som bevis. Fejler et trin i klargøringen, står alle prøver som "ikke prøvet". Tiderne for `K1` kan være lidt højere her, end når den kører alene. `P0` spiller sine trin to gange og efterlader rod imellem, så den viser, at udgangspunktet stilles tilbage. De to kan køre samtidig, hver med sin egen kopi.
 
 ## Det, den offentlige log viser
 
@@ -50,7 +54,7 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 | `V01`-`V03` | Indlæst uden fejl: tabeller og data; nøgler og regler; stikprøve af indhold og anonymisering |
 | `U01` | Databasens ur følger det flyttede ur. "Ikke prøvet" = kun spillets ur er flyttet |
 | `U02`, `U03` | Databasen kan starte med det flyttede ur; uret følger med. Er begge bestået, men `U01` ikke, er det tidsgrænserne, der ikke virker |
-| `L01`-`L05`, `R01`-`R04` | Kun `P0`. Værktøjet: 1.000 rækker pr. svar, 60 sekunders grænse, net afvist, hårdt stop, frisk kopi. Lækprøven: falske værdier afvist, råbt i den rå log, ikke i den offentlige, ingen databaselog |
+| `L01`-`L06`, `R01`-`R04` | Kun `P0`. Værktøjet: 1.000 rækker pr. svar, 60 sekunders grænse, net afvist, hårdt stop, frisk kopi, rent udgangspunkt i anden runde. Lækprøven: falske værdier afvist, råbt i den rå log, ikke i den offentlige, ingen databaselog |
 | `R05` | De plantede brud, som kontrollerne ikke opdagede |
 | `S01`-`S12` | Hvad stoppede et trin: net, tidsgrænse, lås, dublet, anden databaseregel, SQL-fejl, bevidst afvisning, API, manglende fil, kodefejl, andet, spillet afviste den nye sæsons kalender |
 | `X01` | Kontroller, der ikke kunne køres |

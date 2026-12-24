@@ -9,7 +9,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { formatLine, isValidResult, MAX_COUNT } from './report.mjs';
+import { formatLine, GROUPS, isValidResult, MAX_COUNT } from './report.mjs';
 import { judge } from './network-proof.mjs';
 import { HELPER_SCHEMAS } from './dump.mjs';
 
@@ -105,7 +105,19 @@ const HELPER_ROWS = `SELECT COALESCE(sum((xpath('/row/n/text()', query_to_xml(fo
 // The tables anonymise.sql changes. Postgres keeps the old rows in the files until they are rewritten.
 export const CHANGED_TABLES = ['users', 'teams', 'transfer_offers', 'swap_offers', 'rider_watchlist', 'admin_log'];
 
-class Rehearsal {
+/** The steps every case of this run shares, and the cases that follow, each with its own steps. */
+export function casesOf(run, plan) {
+  if (run === 'P0') {
+    // P0 plays its steps twice, and leaves a mess behind each time: the second round is green only from a clean start.
+    const shared = plan.cases.P0.findIndex(({ op }) => op === 'snapshot') + 1;
+    const steps = validateSteps(plan.cases.P0.slice(shared));
+    return { prepare: validateSteps(plan.cases.P0.slice(0, shared)), cases: [['P0', steps], ['P0', steps]], reset: true };
+  }
+  const names = Object.hasOwn(GROUPS, run) ? GROUPS[run] : [run];
+  return { prepare: validateSteps(plan.prepare), cases: names.map((name) => [name, validateSteps(plan.cases[name])]), reset: Object.hasOwn(GROUPS, run) };
+}
+
+export class Rehearsal {
   constructor({ run, app, work, dump, raw, images }) {
     Object.assign(this, { run, app, work, dump, images });
     this.raw = openSync(raw, 'a', 0o600);
@@ -116,7 +128,7 @@ class Rehearsal {
     this.failed = 0;
     this.rawPath = raw;
     this.dumpMounted = Boolean(dump);
-    this.dirs = Object.fromEntries(['pg', 'snapshots', 'out', 'clock', 'lists'].map((name) => [name, path.join(work, name)]));
+    this.dirs = Object.fromEntries(['pg', 'snapshots', 'out', 'clock', 'lists', 'kept'].map((name) => [name, path.join(work, name)]));
     for (const dir of Object.values(this.dirs)) mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.setOffset(0);
   }
@@ -387,6 +399,48 @@ class Rehearsal {
       if (ok !== null) this.verdict(step.check, ok ? 0 : 1, Math.round((performance.now() - started) / 1000));
       if (ok === false && !step.goOn) stopped = true;
     }
+    return !stopped;
+  }
+
+  skip(steps) { for (const step of steps) this.report({ check: step.check, verdict: 'skip', violations: 0, seconds: 0 }); }
+
+  /** The clean start is what the preparation left: the database as its last snapshot, the snapshots, the files and the time. */
+  keep() {
+    this.copy(this.dirs.snapshots, path.join(this.dirs.kept, 'snapshots'));
+    this.copy(this.dirs.out, path.join(this.dirs.kept, 'out'));
+    this.keptTime = Date.now() + this.offset * 1000;
+  }
+
+  reset() {
+    this.stop();
+    this.copy(path.join(this.dirs.kept, 'snapshots'), this.dirs.snapshots);
+    this.copy(path.join(this.dirs.kept, 'out'), this.dirs.out);
+    this.copy(path.join(this.dirs.snapshots, 'base'), this.dirs.pg);
+    // The clock first: a database that starts with a later clock than it gets plans its cleaning by the later one.
+    this.setOffset((this.keptTime - Date.now()) / 1000);
+    this.start();
+  }
+
+  /**
+   * The cases one after the other. With `reset` each begins at the clean start, so what one case did, or
+   * how it failed, never reaches the next. If the preparation failed there is no clean start, and none is tried.
+   */
+  playCases({ prepare, cases, reset }) {
+    const group = this.run;
+    let ready = this.play(prepare);
+    if (ready && reset) {
+      try { this.keep(); } catch { ready = false; this.verdict('X49', 1); }
+    }
+    for (const [name, steps] of cases) {
+      this.run = name;
+      if (!ready) { this.skip(steps); continue; }
+      try {
+        if (reset) this.reset();
+      } catch { this.verdict('X49', 1); this.skip(steps); continue; }
+      // A crash in the tool itself ends this case and not the others.
+      try { this.play(steps); } catch { this.verdict('X49', 1); }
+    }
+    this.run = group;
   }
 
   main() {
@@ -397,10 +451,10 @@ class Rehearsal {
       if (!this.verdict('P01', bavail * bsize < MIN_FREE_BYTES)) return;
     }
     const plan = JSON.parse(readFileSync(path.join(this.app, INNER, 'scenarios.json'), 'utf8'));
-    const steps = validateSteps(synthetic ? plan.cases.P0 : [...plan.prepare, ...plan.cases[this.run]]);
+    const cases = casesOf(this.run, plan);
     this.seal();
     if (!synthetic) this.restore();
-    this.play(steps);
+    this.playCases(cases);
     if (synthetic) this.verdict('R02', readFileSync(this.rawPath, 'utf8').includes(PLANTED) ? 0 : 1);
     this.verdict('R04', this.docker(['inspect', NAMES.pg]).status === 0 && this.docker(['logs', NAMES.pg]).status !== 0 ? 0 : 1);
     this.prove();
