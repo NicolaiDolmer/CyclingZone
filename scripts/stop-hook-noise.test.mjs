@@ -133,6 +133,16 @@ test('en PR paa hold beder aldrig andre sessioner foelge op', (t) => {
   assert.doesNotMatch(run(ctx, 'check-now-md.sh', 's1'), /foelg selv op/);
 });
 
+test('"kan fortsaette nu" paa hold beder aldrig om at spoerge ejeren', (t) => {
+  const ctx = setup(t);
+  const ready = { pr: 107, title: 'klar', reason: 'hold-kan-fortsaette', label: 'kan fortsaette nu', detail: '#7 er faerdig' };
+  guardState(ctx, [ready]);
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs' });
+  const out = run(ctx, 'check-now-md.sh', 'merge-1');
+  assert.match(out, /#107 .*har staaet paa hold siden .*kan fortsaette nu/);
+  assert.doesNotMatch(out, /foelg selv op/);
+});
+
 // ── "ikke pushet" under forhaandstjekket ───────────────────────────────────
 
 function aheadRepo(t) {

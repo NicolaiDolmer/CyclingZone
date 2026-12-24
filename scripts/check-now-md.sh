@@ -170,6 +170,7 @@ if [ -f "$GUARD_JS" ] && command -v node >/dev/null 2>&1; then
     ON_HOLD=""
     if [[ "$GUARD_TEXT" =~ $HOLD_RE ]]; then ON_HOLD=1; merge_session_elsewhere && continue; fi
     GUARD_TEXT=${GUARD_TEXT% Spoerg ejeren nu.}
+    [[ "$GUARD_TEXT" == *'" har staaet paa hold siden '* ]] && ON_HOLD=1  # hold: bed aldrig om at spoerge ejeren
     [ -n "$ON_HOLD" ] || merge_session_elsewhere || GUARD_TEXT="$GUARD_TEXT Ingen anden merge-session koerer: foelg selv op, og spoerg ejeren med AskUserQuestion, hvis der mangler et ejer-valg."
     add "$GUARD_KEY" "$GUARD_TEXT"
   done < <(node "$GUARD_JS" hook-lines --now-epoch "${CHECK_NOW_MD_NOW_EPOCH:-$(date +%s)}" --session-id "$SESSION_ID" --branch "$GUARD_BRANCH" --seen-file "$SEEN_FILE" 2>/dev/null)
