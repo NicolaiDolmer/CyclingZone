@@ -33,6 +33,7 @@ import {
   squadOnTop,
   normalizeSquadSort,
   withCaptain,
+  withoutPageCaptain,
   chooseRole,
   nextSort,
   DEFAULT_SQUAD_SORT,
@@ -1037,4 +1038,15 @@ test("#8419: en kaptajn, spilleren selv har fravalgt, vaelges ikke igen, foer sp
   assert.equal(again.captainId, "b");
   assert.equal(withCaptain({ ...again, captainId: null }, args).captainId, "b", "vaelger spilleren ham igen, er fravalget glemt");
   assert.equal(selectionDirty({ ...start, declinedCaptainIds: ["a"] }, start), false, "fravalget er ikke i sig selv en aendring");
+});
+
+test("#8419: sidens egen kaptajn viger for en Sprinter, spillerens egen aldrig", () => {
+  const sel = { riderIds: ["a", "b", "c"], captainId: "c", coCaptainId: null, sprintCaptainId: "b", hunterId: null, freeRoleIds: [], luxuryHelperId: null } as any;
+  assert.equal(withoutPageCaptain(sel, "c", true).captainId, null);
+  assert.equal(withoutPageCaptain(sel, "c", true).sprintCaptainId, "b");
+  assert.equal(withoutPageCaptain(sel, "a", true), sel, "kaptajnen er en anden end den, siden valgte");
+  assert.equal(withoutPageCaptain(sel, null, true), sel, "siden har ikke valgt nogen");
+  assert.equal(withoutPageCaptain(sel, "c", false), sel, "loebets regler kraever en kaptajn");
+  const noSprinter = { ...sel, sprintCaptainId: null };
+  assert.equal(withoutPageCaptain(noSprinter, "c", true), noSprinter);
 });

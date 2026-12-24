@@ -1261,6 +1261,15 @@ export function withCaptain(
   return pick != null ? setRiderRole(sel, pick, "captain") : sel;
 }
 
+/**
+ * Koerer holdet for sprinteren alene, viger en kaptajn, som siden selv har valgt (`pageCaptainId`). En kaptajn,
+ * spilleren har valgt eller gemt, roeres ikke, og i loeb, der kraever en kaptajn, aendres intet.
+ */
+export function withoutPageCaptain(sel: Selection, pageCaptainId: string | null, sprintLeaderAllowed: boolean): Selection {
+  if (!sprintLeaderAllowed || !sel.sprintCaptainId || !pageCaptainId || sel.captainId !== pageCaptainId) return sel;
+  return { ...sel, captainId: null };
+}
+
 /** Bedste vaerdi pr. kolonne blandt ledige ryttere (til fremhaevning). */
 export function bestOf(rows: SquadRow[], pick: (row: SquadRow) => number | null): number | null {
   let best: number | null = null;
