@@ -1,7 +1,7 @@
 // #9164 (ejer 24/12, "Noget til alle typer"): U23's korte Grand Tours fra saeson 7.
 // Een tidskoersel (sidste etape), to flade etaper med massespurt, mindst een bakkeetape og
 // resten bjerge efter loebets egen type. Fast regel for alle saesoner fra 7, ingen loeb ved navn.
-// Junior, senior og saeson 6 er uaendrede.
+// Junior, senior og saeson 6 er uaendrede (S3-S6's aftryk ligger i s7CalendarTargets9431.test.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -58,6 +58,12 @@ test("Porten doemmer efter samme regel: den nye rute bestaar, den gamle stoppes"
     const uphill = stagesOf(race, 7, 1).map((/** @type {any} */ s) => (s.profile_type === "flat" ? { ...s, finale_type: "uphill_sprint" } : s));
     const noSprint = checkGrandTour({ ...race, stages: uphill }, { s6: true, s7: true });
     assert.ok(noSprint.violations.some((/** @type {string} */ v) => v.startsWith("massespurter 0")), noSprint.violations.join(" | "));
+    const good = stagesOf(race, 7, 1);
+    const broken = (/** @type {any[]} */ stages) => checkGrandTour({ ...race, stages }, { s6: true, s7: true }).violations.join(" | ");
+    const flat = good.find((/** @type {any} */ s) => s.profile_type === "flat");
+    assert.match(broken(good.map((/** @type {any} */ s) => (s.profile_type === "hilly" ? flat : s))), /bakkeetaper 0, mindst 1/);
+    assert.match(broken([good[6], ...good.slice(0, 6)]), /tidskørslen er ikke sidste etape/);
+    assert.match(broken([]), /massespurter 0, mindst 2/, "manglende etaper er et brud, ikke et kast");
   }
 });
 

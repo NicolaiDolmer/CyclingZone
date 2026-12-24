@@ -369,7 +369,9 @@ export function checkGrandTour(race, { s6 = false, s7 = false } = {}) {
   const juniorMini = isYouthMiniGrandTour(race, n, s6) && race?.squad === "junior";
   // #9164: U23's korte GT fra S7 har sin egen regel, samme kilde som generatoren.
   const u23Short = s7 && isYouthMiniGrandTour(race, n, s6) && race?.squad === "u23" ? U23_SHORT_GRAND_TOUR_FROM_S7 : null;
-  const expected = expectedGrandTourCounts(gtType, n, { maxTimeTrials: juniorMini ? 1 : u23Short?.timeTrials ?? null, minRoadStages: u23Short?.minRoadStages });
+  // En rute med for faa etaper til minimum skal meldes som brud nedenfor, ikke kaste her.
+  const u23MinFits = u23Short && n - u23Short.timeTrials >= Object.values(u23Short.minRoadStages).reduce((s, c) => s + c, 0);
+  const expected = expectedGrandTourCounts(gtType, n, { maxTimeTrials: juniorMini ? 1 : u23Short?.timeTrials ?? null, minRoadStages: u23MinFits ? u23Short.minRoadStages : null });
   // #8830 U23 loesning A (ejer 27/11): en ungdoms-mini-GT ender bevidst paa toppen af alle
   // sine bjergtop-terraener (generatorens regel, raceStageProfileGenerator assignGrandTourFinishes),
   // saa dens bjergtop-kvote er summen af de skalerede bjergtop-terraener, ikke seniorens
