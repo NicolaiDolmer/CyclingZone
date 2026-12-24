@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
 import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
@@ -118,6 +118,26 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
     ...line,
     mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)),
   }));
+}
+
+/** Afstanden undervejs og udfaldet for de tidlige angreb, som filmen allerede har en linje om. Den siger, hvem der angreb,
+ * så uden den er der intet at følge. Står indhentningen der også allerede, gentages den ikke. */
+export function earlyAttackFilmLines(events: readonly unknown[] | null | undefined, shown: readonly StoryLine[], opts: {
+  timelineVersion?: number | null;
+  climbs?: readonly ClimbLike[] | null;
+  distanceKm?: number | null;
+  mine?: ReadonlySet<string>;
+} = {}): AttackStoryLine[] {
+  const attacks = shown.filter((l) => l.kind === "attack");
+  if (!attacks.length) return [];
+  const entries = attackStory8045(events as unknown[] ?? [], {
+    timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null, early: true,
+  });
+  return (earlyAttackLines8045(entries) as Array<Omit<AttackStoryLine, "mineIds"> & { start_km: number }>)
+    .filter((line) => attacks.some((a) => Math.abs(a.km - line.start_km) < 0.051 && line.rider_ids.every((id) => a.riderIds.includes(id))))
+    .filter((line) => line.phase !== "caught" || !shown.some((l) => (l.kind === "caught" || l.kind === "joined")
+      && line.km >= l.km - 0.051 && line.km <= (l.kmTo ?? l.km) + 0.051 && line.rider_ids.every((id) => l.riderIds.includes(id))))
+    .map((line) => ({ ...line, mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)) }));
 }
 
 /** Linjerne om vundet tid på stigningen, som loggen viser. En ordre alene er hverken et angreb eller vundet tid. */

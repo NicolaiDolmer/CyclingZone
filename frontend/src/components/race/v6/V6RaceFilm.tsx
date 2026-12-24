@@ -33,7 +33,7 @@ import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
 import AttackStoryReportLine, {
-  OWN_MARK_8045, atAttackCursor, attackCheckpoints, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackSummaryLines, attackTeams, provenGainLines,
+  OWN_MARK_8045, atAttackCursor, attackCheckpoints, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackSummaryLines, earlyAttackFilmLines, attackTeams, provenGainLines,
   isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackGroupFrame, type AttackStoryLine,
 } from "../AttackStory8045.tsx"; // #8045
 import {
@@ -197,6 +197,9 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     const source = attackStoryOn ? attackReportSource(story, attackStory, narrative.events) : story;
     return curateMoments(source, cast, undefined, narrative);
   }, [timeTrial, attackStoryOn, story, attackStory, cast, narrative]);
+  const earlyAttacks = useMemo(() => (attackStoryOn ? earlyAttackFilmLines(narrative.events, highlights, {
+    timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
+  }) : []), [attackStoryOn, narrative, highlights, timelineVersion, profile, D, cast]);
   const storyLines = useMemo(() => attackSummaryLines(highlights, attackStory), [highlights, attackStory]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: highlights }), [D, climbs, profile, highlights]);
   const frames = useMemo(() => wholeStageFrames(story), [story]);
@@ -230,8 +233,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const lines = useMemo<Array<V6FilmLine | AttackStoryLine | V6SplitLine>>(() => {
     const baseLines = attackStoryOn ? v6ReportLines(highlights, gainLines) : v6ReportLines(storyLines, attackLines);
     const withSplits = v6WithSplitLines(baseLines, splitLines);
-    return attackStoryOn ? reportLinesWithAttackStory(withSplits, attackStory) : withSplits;
-  }, [attackStoryOn, storyLines, highlights, attackStory, attackLines, gainLines, splitLines]);
+    return attackStoryOn ? reportLinesWithAttackStory(withSplits, [...attackStory, ...earlyAttacks]) : withSplits;
+  }, [attackStoryOn, storyLines, highlights, attackStory, earlyAttacks, attackLines, gainLines, splitLines]);
   const filmBelowFinish = useRef(false);
   useEffect(() => {
     if (!spoiler.active) { filmBelowFinish.current = false; return; }

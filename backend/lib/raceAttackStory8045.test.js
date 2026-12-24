@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { attackStory8045, attackStoryLines8045, gapParts8045, lastClimb8045, provenClimbGains8045 } from "./raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, gapParts8045, lastClimb8045, provenClimbGains8045 } from "./raceAttackStory8045.js";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./raceAttackStory8045.fixture.json", import.meta.url), "utf8"));
 
@@ -1027,4 +1027,69 @@ test("#8045: udgåede ryttere og ryttere i andre grupper tæller ikke med i grup
   assert.deepEqual(catchLines({ fieldCount: 20, others: gone(9) }).map((l) => l.outnumbered), [1]);
   const early = { km: 10, type: "breakaway_formed", params: { group_id: "breakaway-0", rider_ids: Array.from({ length: 10 }, (_, i) => `u${i}`), exact_km: 10, exact_time: 500 } };
   assert.deepEqual(catchLines({ fieldCount: 20, others: [early] }).map((l) => l.outnumbered), [null]);
+});
+
+// ── De tidlige angreb: afstanden undervejs (ejer 24/12) ──
+const early = (events, climbs = []) => attackStory8045([
+  { type: "stage_start", km: 0, params: { distance_km: 100, field_count: 20 } }, ...events,
+], { timelineVersion: 2, distanceKm: 100, climbs, early: true });
+const descentAttack = (km, time, riders, group = "attack-1") => ({ type: "finale_attack", km, params: {
+  direction: "descent", rider_ids: riders, group_id: group, gained_seconds: 8, exact_km: km, exact_time: time } });
+const measured = (km, time, gaps) => Object.entries(gaps).map(([group_id, gap]) => (
+  { type: "gap_update", km, params: { group_id, gap_seconds: gap, exact_km: km, exact_time: time + gap } }));
+const joined = (km, time, from, into, riders) => ({ type: "group_merged", km, params: {
+  group_id: from, into_group_id: into, rider_ids: riders, exact_km: km, exact_time: time } });
+const earlyTold = (entries) => entries.map((e) => [e.phase, e.km, e.gap_seconds ?? null, e.trend ?? null]);
+
+test("#8045: et tidligt angreb måles mod gruppen, han kørte fra, til han er hentet", () => {
+  const events = [descentAttack(30, 3000, ["a"]),
+    ...measured(40, 4000, { "attack-1": 0, "peloton-0": 20 }),
+    ...measured(50, 5000, { "attack-1": 0, "peloton-0": 45 }),
+    ...measured(60, 6000, { "attack-1": 0, "peloton-0": 12 }),
+    joined(65, 6500, "attack-1", "peloton-0", ["a"])];
+  assert.deepEqual(earlyTold(early(events)), [
+    ["checkpoint", 40, 20, null], ["checkpoint", 50, 45, "growing"], ["checkpoint", 60, 12, "shrinking"], ["caught", 65, null, null]]);
+  assert.ok(early(events).every((e) => e.start_km === 30 && e.start_time === 3000), "linjen peger på sit eget afsæt");
+  assert.deepEqual(attackStory8045([{ type: "stage_start", km: 0, params: { distance_km: 100, field_count: 20 } }, ...events],
+    { timelineVersion: 2, distanceKm: 100, climbs: [] }), [], "de sene angrebs forløb er uændret");
+});
+
+test("#8045: uden måling af begge grupper står der ingen afstand", () => {
+  assert.deepEqual(earlyTold(early([descentAttack(30, 3000, ["a"]), ...measured(40, 4000, { "peloton-0": 20 }),
+    joined(65, 6500, "attack-1", "peloton-0", ["a"])])), [["caught", 65, null, null]]);
+});
+
+test("#8045: kom angriberne fra flere grupper, siger loggen ikke, hvem de måles mod", () => {
+  assert.deepEqual(early([
+    { type: "breakaway_formed", km: 5, params: { group_id: "breakaway-1", rider_ids: ["b"], exact_km: 5, exact_time: 500 } },
+    descentAttack(30, 3000, ["a", "b"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 20, "breakaway-1": 5 })]), []);
+});
+
+test("#8045: et nyt angreb fra samme rytter afslutter det gamle forløb", () => {
+  const entries = early([descentAttack(30, 3000, ["a"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 20 }),
+    descentAttack(45, 4500, ["a"], "attack-2"), ...measured(50, 5000, { "attack-2": 0, "attack-1": 9, "peloton-0": 40 })]);
+  assert.deepEqual(entries.map((e) => [e.km, e.start_km]), [[40, 30]], "alene i sin gruppe er der ingen at måle mod");
+  assert.deepEqual(early([descentAttack(30, 3000, ["a"]),
+    { type: "attack_story", km: 45, params: { phase: "started", rider_id: "a", group_id: "late-1", reference_group_id: "attack-1", exact_km: 45, exact_time: 4500 } },
+    ...measured(50, 5000, { "late-1": 0, "peloton-0": 40 })]), [], "det sene angreb har sit eget forløb");
+});
+
+test("#8045: et tidligt angreb får den første, den største og den seneste afstand og ét udfald", () => {
+  const gaps = [20, 30, 60, 50, 40, 10];
+  const events = [descentAttack(30, 3000, ["a", "b"]),
+    ...gaps.flatMap((gap, i) => measured(40 + i, 4000 + i * 100, { "attack-1": 0, "peloton-0": gap })),
+    joined(60, 6000, "attack-1", "peloton-0", ["a", "b"])];
+  const lines = earlyAttackLines8045(early(events));
+  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.gap_seconds, l.trend, l.rider_ids.length]), [
+    ["checkpoint", 40, 20, null, 2], ["checkpoint", 42, 60, "growing", 2], ["checkpoint", 45, 10, "shrinking", 2], ["caught", 60, null, null, 2]]);
+  assert.ok(lines.every((l) => l.start_km === 30));
+});
+
+test("#8045: deler angriberne sig, følger linjerne dem, der er længst fremme", () => {
+  const lines = earlyAttackLines8045(early([descentAttack(30, 3000, ["a", "b"]),
+    { type: "peloton_splits", km: 38, params: { source_group_id: "attack-1", group_id: "group-2", rider_ids: ["b"], gap_seconds: 5, exact_km: 38, exact_time: 3800 } },
+    ...measured(40, 4000, { "attack-1": 0, "group-2": 10, "peloton-0": 30 }),
+    joined(50, 5000, "group-2", "peloton-0", ["b"]), joined(55, 5500, "attack-1", "peloton-0", ["a"])]));
+  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.gap_seconds, l.rider_ids.join()]), [
+    ["checkpoint", 40, 30, "a"], ["caught", 55, null, "a"]]);
 });

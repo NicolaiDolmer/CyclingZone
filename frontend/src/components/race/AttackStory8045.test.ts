@@ -599,3 +599,18 @@ test("#8045: kom angriberen i mål før gruppen, siger filmen heller ikke, at de
   assert.equal(kept(joined(["a", "b"], 120), [start]), 1, "b har ingen egen linje");
   assert.equal(kept(joined(["a"], 100), [start]), 1, "på vejen er samlingen sand");
 });
+
+test("#8045: afstanden undervejs følger kun de tidlige angreb, som filmen selv viser", () => {
+  const at = (type: string, km: number, params: Record<string, unknown>) => ({ type, km, params: { ...params, exact_km: km, exact_time: km * 100 } });
+  const attack = (km: number, rider: string, group: string) => at("finale_attack", km, { direction: "descent", rider_ids: [rider], group_id: group, gained_seconds: 8 });
+  const gaps = (km: number, rows: Record<string, number>) => Object.entries(rows).map(([group_id, gap_seconds]) => ({ type: "gap_update", km, params: { group_id, gap_seconds, exact_km: km, exact_time: km * 100 + gap_seconds } }));
+  const events = [at("stage_start", 0, { distance_km: 100, field_count: 20 }), attack(30, "a", "attack-1"), attack(31, "b", "attack-2"),
+    ...gaps(40, { "attack-1": 0, "attack-2": 5, "peloton-0": 20 }),
+    at("group_merged", 60, { group_id: "attack-1", into_group_id: "peloton-0", rider_ids: ["a"] })];
+  const shown = (km: number, id: string, kind = "attack", kmTo: number | null = null) => ({ kind, km, kmTo, riderIds: [id] });
+  const opts = { timelineVersion: 2, distanceKm: 100, mine: new Set(["a"]) };
+  const lines = mod.earlyAttackFilmLines(events, [shown(30, "a")] as never, opts);
+  assert.deepEqual(lines.map((l) => [l.phase, l.km, l.gap_seconds, l.rider_ids.join(), l.mineIds.join()]), [["checkpoint", 40, 20, "a", "a"], ["caught", 60, null, "a", "a"]]);
+  assert.deepEqual(mod.earlyAttackFilmLines(events, [], opts), [], "uden linjen om angrebet er der intet at følge");
+  assert.deepEqual(mod.earlyAttackFilmLines(events, [shown(30, "a"), shown(59, "a", "caught", 61)] as never, opts).map((l) => l.phase), ["checkpoint"], "indhentningen står der allerede");
+});
