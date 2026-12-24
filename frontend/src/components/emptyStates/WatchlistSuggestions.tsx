@@ -47,7 +47,7 @@ export default function WatchlistSuggestions({
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
   const typeColumnLabel = useTypeColumnLabel();
-  const result = useSuggestedAuctions(userId, SHOWN_PHONE);
+  const result = useSuggestedAuctions();
   const [followed, setFollowed] = useState<ReadonlySet<string>>(() => new Set());
   // Skrivninger i gang: ét kald pr. rytter, og listen åbnes først, når de er færdige.
   const writing = useRef(new Set<string>());
@@ -81,10 +81,10 @@ export default function WatchlistSuggestions({
 
   if (!result) return <SkeletonLines lines={6} />;
   const following = followed.size > 0;
-  if (result.auctions.length === 0 && !following) return <>{fallback}</>;
+  if (result.length === 0 && !following) return <>{fallback}</>;
 
-  const shown = result.auctions.slice(0, isMobile ? SHOWN_PHONE : SHOWN_WIDE);
-  const more = Math.max(0, result.total - shown.length);
+  const shown = result.slice(0, isMobile ? SHOWN_PHONE : SHOWN_WIDE);
+  const more = result.length - shown.length;
 
   return (
     <EmptyState

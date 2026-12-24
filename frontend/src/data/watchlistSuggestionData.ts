@@ -1,70 +1,50 @@
 // #9447: data til den tomme ønskeliste (auktionerne lige nu + stjernen).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { privateKey } from "./queryRuntime.ts";
-import { dropEnded, msToNextEnd, type SuggestedAuction, type SuggestedAuctions } from "./suggestedAuctions.ts";
+import { useAuctionData, useAuctionEvents } from "./auctionData.ts";
+import { msToNextEnd, suggestable, type SuggestedAuction } from "./suggestedAuctions.ts";
 import { appRuntime } from "./useDataScope.ts";
 
-// Et kald, der fejler, prøves igen efter et halvt minut.
-const RETRY_MS = 30_000;
+// Sikkerhedsnet under live-kanalen: også når den har været væk, eller en hentning fejlede.
+const REFRESH_MS = 30_000;
+// Holdet hentes ikke igen, bare fordi forslagene vises: så blinker saldoen i menuen.
+const SCOPE = { refetchTeamOnMount: false, freshOnMount: true };
+const ignore = () => {};
 
-/** Spillerens hold; `null` = har intet, `undefined` = kunne ikke hentes. Bevidst ikke
- *  `useDataScope`: den henter holdet igen og får saldoen i menuen til at blinke. */
-async function fetchOwnTeamId(userId: string): Promise<string | null | undefined> {
-  const known = appRuntime().scope();
-  if (known.viewerId === userId && known.teamId) return known.teamId;
-  const { data, error } = await supabase.from("teams").select("id").eq("user_id", userId).maybeSingle();
-  return error ? undefined : data?.id ?? null;
+function refetchAuctions() {
+  const runtime = appRuntime();
+  void runtime.client.invalidateQueries({ queryKey: privateKey(runtime.scope(), "auctions"), exact: true }, { cancelRefetch: false });
 }
 
-async function fetchSuggestions(userId: string, limit: number): Promise<SuggestedAuctions | null> {
-  const ownTeamId = await fetchOwnTeamId(userId);
-  if (ownTeamId === undefined) return null;
-  let query = supabase
-    .from("auctions")
-    .select(
-      "id, current_price, current_bidder_id, calculated_end, rider:rider_id!inner(id, firstname, lastname, birthdate, nationality_code, primary_type, secondary_type)",
-      { count: "exact" },
-    )
-    .in("status", ["active", "extended"])
-    .gt("calculated_end", new Date().toISOString());
-  // Egne ryttere er ikke et forslag. Filteret ligger i databasen, så antallet passer.
-  // Det går på rytterens hold: på en fri rytter er `seller_team_id` den, der startede
-  // auktionen, og ikke en ejer.
-  if (ownTeamId) query = query.or(`team_id.is.null,team_id.neq.${ownTeamId}`, { referencedTable: "rider" });
-  const { data, count, error } = await query
-    .order("calculated_end", { ascending: true })
-    .limit(limit);
-  if (error) return null;
-  const auctions = ((data ?? []) as unknown as SuggestedAuction[]).filter((a) => a.rider);
-  return { auctions, total: count ?? auctions.length };
-}
+/** Samme auktioner og samme live-opdatering som siden Auktioner, så buddene ikke kan være
+ *  uenige. `null`, indtil der er svaret; fejler det første kald, er listen tom (siden
+ *  viser den rolige linje). En auktion falder ud, når den slutter, og kommer tilbage,
+ *  hvis den er forlænget. */
+export function useSuggestedAuctions(): SuggestedAuction[] | null {
+  const { auctions, myTeamId, loading, loadAll, realtime } = useAuctionData(SCOPE);
+  useAuctionEvents(realtime, ignore, ignore, SCOPE);
+  const [result, setResult] = useState<SuggestedAuction[] | null>(null);
+  const [ended, setEnded] = useState(0);
 
-/** `null`, indtil der er svaret. Fejler det første kald, er listen tom (siden viser
- *  den rolige linje). Når en auktion slutter, falder den ud, og listen hentes igen:
- *  næste auktion rykker op, og en forlænget auktion kommer tilbage med sin nye tid. */
-export function useSuggestedAuctions(userId: string, limit: number): SuggestedAuctions | null {
-  const [result, setResult] = useState<SuggestedAuctions | null>(null);
   useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let shown: SuggestedAuctions = { auctions: [], total: 0 };
-    const show = (next: SuggestedAuctions) => { shown = next; setResult(next); };
-    const load = async () => {
-      const fresh = await fetchSuggestions(userId, limit);
-      if (!alive) return;
-      show(fresh ?? dropEnded(shown, Date.now()));
-      const wait = msToNextEnd(shown.auctions, Date.now());
-      if (!fresh) timer = setTimeout(refresh, wait === null ? RETRY_MS : Math.min(wait, RETRY_MS));
-      else if (wait !== null) timer = setTimeout(refresh, wait);
-    };
-    const refresh = () => {
-      show(dropEnded(shown, Date.now()));
-      void load();
-    };
-    void load();
-    return () => { alive = false; clearTimeout(timer); };
-  }, [userId, limit]);
+    if (loading) return;
+    const now = Date.now();
+    const next = suggestable(auctions as unknown as SuggestedAuction[], myTeamId, now);
+    setResult(next);
+    const wait = msToNextEnd(next, now);
+    if (wait === null) return;
+    const timer = setTimeout(() => { setEnded((n) => n + 1); refetchAuctions(); }, wait);
+    return () => clearTimeout(timer);
+  }, [auctions, myTeamId, loading, ended]);
+
+  const refresh = useRef(refetchAuctions);
+  // Kun auktionerne; mangler holdet, hentes det hele, for uden hold hentes ingen auktioner.
+  useEffect(() => { refresh.current = myTeamId ? refetchAuctions : () => void loadAll(); });
+  useEffect(() => {
+    const timer = setInterval(() => { if (!document.hidden) refresh.current(); }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
   return result;
 }
 
@@ -74,8 +54,18 @@ export async function setFollowing(userId: string, riderId: string, follow: bool
     ? await supabase.from("rider_watchlist").insert({ user_id: userId, rider_id: riderId })
     : await supabase.from("rider_watchlist").delete().eq("user_id", userId).eq("rider_id", riderId);
   if (error) return error.message;
-  // Auktionssiden har stjernen i sin cache: markér den forældet, så den hentes igen.
-  const runtime = appRuntime();
-  void runtime.client.invalidateQueries({ queryKey: privateKey(runtime.scope(), "auctions"), exact: true });
+  // Auktionssiden har stjernen i samme cache. Ret den dér, og markér den forældet. En hentning,
+  // der allerede er i gang, kan have læst ønskelisten før trykket, så den begyndes forfra.
+  const { client, scope } = appRuntime();
+  const queryKey = privateKey(scope(), "auctions");
+  client.setQueryData<{ watchlist: Set<string> }>(queryKey, (previous) => {
+    if (!previous) return previous;
+    const watchlist = new Set(previous.watchlist);
+    if (follow) watchlist.add(riderId);
+    else watchlist.delete(riderId);
+    return { ...previous, watchlist };
+  }, { updatedAt: client.getQueryState(queryKey)?.dataUpdatedAt });
+  const reading = client.getQueryState(queryKey)?.fetchStatus === "fetching";
+  void client.invalidateQueries({ queryKey, exact: true, refetchType: reading ? "active" : "none" });
   return null;
 }
