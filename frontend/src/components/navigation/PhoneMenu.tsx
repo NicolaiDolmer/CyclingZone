@@ -11,6 +11,7 @@ import { LocalBoundary } from "../../lib/sentry.jsx";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
 import { useBottomSlot } from "../../lib/bottomSlot.ts";
 import { MOBILE_NAV_OFFSET_VAR } from "../../lib/mobileNavOffset.ts";
+import { useCloseOnDesktop } from "./closeOnDesktop.ts";
 import type { PhoneMenuSheetProps } from "./PhoneMenuSheet.tsx";
 
 const loadSheet = () => lazyWithRetry(() => import("./PhoneMenuSheet.tsx"));
@@ -26,6 +27,7 @@ function PhoneMenuError({ onRetry, onClose }: { onRetry: () => void; onClose: ()
   const openedAt = useRef(key);
   // Beskeden står, hvor bjælkerne står, så de viger for den som for menuen selv.
   useBottomSlot("menu", true);
+  useCloseOnDesktop(onClose);
   // Et tryk i bundmenuen går videre; beskeden bliver ikke hængende på næste side.
   useEffect(() => { if (key !== openedAt.current) onClose(); }, [key, onClose]);
   return (
