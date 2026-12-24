@@ -1253,11 +1253,13 @@ export function withCaptain(
   sel: Selection,
   { rows, sprintLeaderAllowed, preferId = null }: { rows: SquadRow[]; sprintLeaderAllowed: boolean; preferId?: string | null },
 ): Selection {
-  if (sel.captainId || !sel.riderIds.length || (sprintLeaderAllowed && sel.sprintCaptainId)) return sel;
+  // En Sprinter kan lede alene, men ikke sammen med en delt kaptajn: den rolle kraever en kaptajn, ellers kan truppen ikke gemmes.
+  const sprinter = sprintLeaderAllowed && !!sel.sprintCaptainId;
+  if (sel.captainId || !sel.riderIds.length || (sprinter && !sel.coCaptainId)) return sel;
   const declined = sel.declinedCaptainIds ?? [];
   const plain = sel.riderIds.filter((id) => !declined.includes(id) && roleOf(sel, id) === "rider");
   if (preferId && plain.includes(preferId)) return setRiderRole(sel, preferId, "captain");
-  if (sprintLeaderAllowed && sel.coCaptainId && !declined.includes(sel.coCaptainId)) return setRiderRole(sel, sel.coCaptainId, "captain");
+  if (sprintLeaderAllowed && !sprinter && sel.coCaptainId && !declined.includes(sel.coCaptainId)) return setRiderRole(sel, sel.coCaptainId, "captain");
   const match = new Map(rows.map((r) => [r.id, r.routeMatch]));
   const pick = pickFallbackCaptain({ riderIds: plain, suitabilityOf: (id: string) => match.get(id) ?? null });
   return pick != null ? setRiderRole(sel, pick, "captain") : sel;

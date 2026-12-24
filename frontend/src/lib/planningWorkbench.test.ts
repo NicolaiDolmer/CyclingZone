@@ -1056,6 +1056,15 @@ test("#8419: sidens egen kaptajn viger for en Sprinter, spillerens egen aldrig",
   assert.equal(withoutPageCaptain(noSprinter, rules), noSprinter);
 });
 
+test("#8419: Sprinter og derefter delt kaptajn: siden vælger en kaptajn, og den delte bliver delt", () => {
+  const sel = { riderIds: ["a", "b", "c"], captainId: null, coCaptainId: "a", sprintCaptainId: "b", hunterId: null, freeRoleIds: [], luxuryHelperId: null } as any;
+  const rows = [{ id: "a", routeMatch: 90 }, { id: "b", routeMatch: 80 }, { id: "c", routeMatch: 50 }] as any;
+  const filled = withCaptain(sel, { rows, sprintLeaderAllowed: true });
+  assert.deepEqual([filled.captainId, filled.coCaptainId, filled.sprintCaptainId], ["c", "a", "b"]);
+  const alone = { ...sel, coCaptainId: null };
+  assert.equal(withCaptain(alone, { rows, sprintLeaderAllowed: true }), alone, "en Sprinter alene får ingen kaptajn");
+});
+
 test("#8419: en delt kaptajn, siden rykker op, er stadig spillerens leder", () => {
   const before = { riderIds: ["a", "b"], captainId: null, coCaptainId: "a", sprintCaptainId: null, hunterId: null, freeRoleIds: [], luxuryHelperId: null } as any;
   assert.equal(markPageCaptain(before, { ...before, captainId: "a", coCaptainId: null }).pageCaptainId, null);

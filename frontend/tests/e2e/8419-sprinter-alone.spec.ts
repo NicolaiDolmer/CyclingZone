@@ -81,3 +81,16 @@ test("har holdet en delt kaptajn, bliver kaptajnen, og truppen kan gemmes", asyn
   await expect(line(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first()).toBeEnabled();
 });
+
+test("Sprinter først og delt kaptajn bagefter: siden vælger en kaptajn, og truppen kan gemmes", async ({ page }) => {
+  await open(page);
+  await role(page, "Nebiyu Berhane").selectOption("rider");
+  await role(page, "Nebiyu Berhane").selectOption("sprint_captain");
+  await expect.poll(() => roles(page)).not.toContain("captain");
+  await role(page, "Axel Andersson").selectOption("co_captain");
+  await expect.poll(() => roles(page)).toContain("captain");
+  await expect(role(page, "Axel Andersson")).toHaveValue("co_captain");
+  await expect(role(page, "Nebiyu Berhane")).toHaveValue("sprint_captain");
+  await expect(line(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first()).toBeEnabled();
+});
