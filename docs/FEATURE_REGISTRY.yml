@@ -230,7 +230,8 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7715
     verified: 2026-11-07
-    note: "Nøgle time_limit_fatigue_7715 uden række (off)."
+    # Fuld note: Nøgle time_limit_fatigue_7715 uden række (off).
+    note: "time_limit_fatigue_7715 (off)."
     decision: ejer-beslutning
     decide_by: 2026-11-20
 
@@ -307,7 +308,8 @@ features:
     ssot: docs/GAME_INVARIANTS.md
     epic: 9615
     verified: 2026-12-21
-    note: "Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja."
+    # Fuld note: Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja.
+    note: "race_stage_atomic_resume_9615 (off). Kræver ejer-ja."
 
   - id: academy-drift-kill-switch
     area: economy
@@ -319,7 +321,7 @@ features:
     epic: 5741
     verified: 2026-10-26
     # Fuld note: B 18/10 (#6775): slukket i S5. Hjælp må ikke love drift.
-    note: "Slukket siden S5. Hjælp må ikke love drift."
+    note: "Hjælp må ikke love drift."
 
   - id: form-and-fatigue
     area: race-engine
@@ -771,7 +773,7 @@ features:
     decision: ejer-beslutning
     decide_by: 2026-12-25
     # Fuld note: Nøgle auction_no_fall_9390 uden række (off). Før tænding: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607).
-    note: "Nøgle auction_no_fall_9390 (off). Krav før tænding: #9607."
+    note: "auction_no_fall_9390 (off). Krav: #9607."
 
 
   - id: auctions-across-season-change
@@ -1453,7 +1455,7 @@ features:
     epic: 5841
     verified: 2026-11-25
     # Fuld note: Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off).
-    note: "Off. S6 manuelt, automatisk fra S7."
+    note: "Automatisk fra S7."
     decision: goer-faerdigt
     decide_by: 2026-11-28
 
@@ -1676,7 +1678,7 @@ features:
     epic: 9248
     verified: 2026-12-17
     # Fuld note: Nøgle training_race_slot_guard_9248, off. Ejer-ja kræves (#9472).
-    note: "Nøgle training_race_slot_guard_9248, off (#9472)."
+    note: "training_race_slot_guard_9248 (off), #9472."
     decision: taend
     decide_by: 2027-01-15
 
@@ -1762,7 +1764,7 @@ features:
     ssot: docs/TRAINING_RULES.md
     epic: 6110
     # Fuld note: #5950 løsning A (ejer 3/11), underkontakt til race-day-role-yield. Off.
-    note: "Off. Underkontakt til race-day-role-yield."
+    note: "Under race-day-role-yield."
     verified: 2026-11-03
     decision: ejer-beslutning
     decide_by: 2026-11-17
@@ -2109,7 +2111,7 @@ features:
     epic: 9723
     verified: 2026-12-22
     # Fuld note: Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs.
-    note: "Nøgle race_centre_v2_9723 (off)."
+    note: "race_centre_v2_9723 (off)."
     decision: ejer-beslutning
     decide_by: 2026-12-29
 
