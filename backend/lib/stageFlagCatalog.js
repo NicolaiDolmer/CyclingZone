@@ -46,6 +46,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "board_profile_abilities_9545", area: "board", label: "Bestyrelse — holdprofil fra evnerne" },
   // #7250: indbakke-påmindelsen 7 dage og 48 timer før sæsonskiftet. Seedet off; kun "on" tænder (cron uden viewer). Ejer-only flip.
   { key: "season_transition_reminder_enabled", area: "economy", label: "Påmindelse før sæsonskiftet (7 dage / 48 timer)" },
+  // #9785: siden "Sæsonskiftet" og linjen til den på forsiden og i kalenderen. Kun visning, ingen regler. Ikke seedet = off. Ejer-only flip.
+  { key: "season_change_page_9785", area: "season", label: "Siden Sæsonskiftet, med linjen på forsiden og i kalenderen" },
   // #8875: auktioner hen over sæsonskiftet, pause mens sæsonen gøres klar, intet nødlån ved skiftet. Kun "on" tænder
   // ("beta" = slukket). Databasen afviser den sammen med auction_no_fall_9390. Ejer-only flip, før skiftet starter.
   { key: "auctions_cross_season_8875", area: "market", label: "Auktioner hen over sæsonskiftet" },
@@ -470,6 +472,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "race_centre_v2_9723",
   // #9329: hver tabel vaelger den faerdige faelles tabel paa sin egen kontakt (kun visning; beta = beta-testerne).
   ...TABLE_FLAG_KEYS,
+  // #9785: siden "Sæsonskiftet" og linjen til den hentes kun, når kontakten er tændt (kun visning; beta = beta-testerne).
+  "season_change_page_9785",
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).
   "keyboard_shortcuts_6915",
   // #9447: PageHeader og fanerækkerne vælger titel og fanetal på dette flag (kun visning; beta = beta-testerne).
