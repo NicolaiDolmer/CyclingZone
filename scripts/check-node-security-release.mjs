@@ -76,11 +76,12 @@ export function findNewerSecurityReleases(index, pinned) {
     .sort((a, b) => compare(b.version, a.version));
 }
 
-function isReleaseList(index, major) {
+/** Kender listen ikke den låste version, er den forældet eller afkortet og kan ikke bruges. */
+function isReleaseList(index, pinned) {
   if (!Array.isArray(index)) return false;
   const stable = index.filter(isStable);
   return stable.every((r) => typeof r.security === "boolean")
-    && stable.some((r) => r.version.startsWith(`v${major}.`));
+    && stable.some((r) => r.version === `v${pinned}`);
 }
 
 const broken = (message) => ({ status: "broken", exitCode: 1, message });
@@ -103,7 +104,7 @@ export async function checkNodeRelease({ files, fetchImpl = fetch }) {
     if (error instanceof SyntaxError) return broken("svaret fra nodejs.org er ikke JSON");
     return unmeasured(`nodejs.org kunne ikke nås (${error?.name ?? "fejl"})`);
   }
-  if (!isReleaseList(index, parts(version)[0])) return broken("svaret fra nodejs.org ligner ikke listen over udgivelser");
+  if (!isReleaseList(index, version)) return broken(`svaret fra nodejs.org ligner ikke hele listen over udgivelser (${version} mangler)`);
 
   const newer = findNewerSecurityReleases(index, version);
   return newer.length

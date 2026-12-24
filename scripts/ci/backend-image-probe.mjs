@@ -33,7 +33,7 @@ for (;;) {
   try {
     if ((await call("/health")).status === 200) break;
   } catch (error) {
-    if (error.code !== "ECONNREFUSED") throw error;
+    if (error.code !== "ECONNREFUSED" && error.code !== "ECONNRESET") throw error;
   }
   if (Date.now() - started > BOOT_LIMIT_MS) throw new Error("serveren svarede ikke på /health inden 60 s");
   await new Promise((resolve) => setTimeout(resolve, 250));

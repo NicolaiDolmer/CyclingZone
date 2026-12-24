@@ -103,6 +103,8 @@ test("et svar, der ikke er listen, er rødt: ellers ville tjekket være grønt u
     answers([]),
     answers([{ version: "v24.9.0", date: "2027-01-10" }]),
     answers(INDEX.filter((r) => !r.version.startsWith("v24."))),
+    // En forældet eller afkortet liste kender ikke den låste version og kan derfor ikke svare.
+    answers([{ version: "v24.0.0", date: "2026-05-01", security: false }]),
     async () => ({ ok: true, status: 200, json: async () => JSON.parse("<html>") }),
   ];
   for (const fetchImpl of broken) {
