@@ -67,6 +67,23 @@
         "body": "På en computer er rækkerne i rytterdatabasen lavere, så cirka dobbelt så mange ryttere kan være på skærmen. Bedste rolle nu har sin egen kolonne og står helt skrevet ud."
       },
       "refs": [9329]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_team_9329",
+      "topic": "My Team",
+      "area": "interface",
+      "en": {
+        "title": "My Team shows more riders at once",
+        "body": "On a computer, more of your squad now fits on the screen. The flag has its own column, so you can sort by nation in the overview. Scroll right to see your riders' abilities next to their value, salary and contract. You can also choose which columns to show and move them around. Nothing changes on your phone."
+      },
+      "da": {
+        "title": "Mit Hold viser flere ryttere ad gangen",
+        "body": "På computer er der nu plads til flere af dine ryttere på skærmen. Flaget har sin egen kolonne, så du kan sortere efter nation i overblikket. Rul til højre for at se rytternes evner sammen med værdi, løn og kontrakt. Du kan også vælge, hvilke kolonner du vil se, og flytte rundt på dem. På telefonen er alt, som det plejer."
+      },
+      "refs": [9329]
     }
   ]
 }
