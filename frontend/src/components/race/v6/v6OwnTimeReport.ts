@@ -168,8 +168,9 @@ const LATEST_S = 4 * 3600;
 /**
  * Din bedste på en mellemtid mellem to målinger, regnet på filmens ur. Dér har løbshistorien kun det sidst skrevne
  * hul, mens filmen kender vejen dertil, og så ville linjen og grupperne sige hver sit. Tallet er, hvor længe
- * efter fronten hans gruppe er på stedet. Har loggen målt på stedet, er dens tal facit. Det står også, når filmen
- * ikke kender gruppens hul, eller når linjen ellers ville sige imod sig selv om, hvem der fører.
+ * efter fronten hans gruppe er på stedet. Har loggen målt hans gruppe på stedet, er det tal facit. Det står også,
+ * når filmen ikke kender gruppens hul. Er filmen uenig med historien om, hvorvidt han er i front, kommer førerne
+ * på linjen også fra filmen, så linjen ikke siger imod sig selv.
  */
 function withFilmGap(line: V6SplitLine, clock: V6FilmClock, team: ReadonlySet<string>, distanceKm: number): V6SplitLine {
   if (!line.myGap || line.km >= distanceKm - SAME_PLACE_KM) return line;
@@ -187,9 +188,13 @@ function withFilmGap(line: V6SplitLine, clock: V6FilmClock, team: ReadonlySet<st
   }
   if (!group || group.unmeasured) return line;
   const inFront = group.front && time === first;
-  if (inFront !== line.myGap.inFront) return line;
   const id = line.mineIds.find((own) => group.mine.includes(own)) ?? group.mine[0];
-  return { ...line, mineIds: [id], myGap: { gapS: time - first, inFront } };
+  const own = { ...line, mineIds: [id], myGap: { gapS: time - first, inFront } };
+  if (inFront === line.myGap.inFront) return own;
+  const lead = clock.groupsAt(first, nobody).find((g) => g.front);
+  if (!lead || (line.firstId && !lead.includesRest && !lead.riderIds.includes(line.firstId))) return line;
+  const known = line.riderIds.filter((rider) => lead.riderIds.includes(rider));
+  return { ...own, riderIds: [...known, ...lead.riderIds.filter((rider) => !known.includes(rider))], leaderIsPeloton: lead.peloton, leaderSize: lead.size };
 }
 
 /**
@@ -215,7 +220,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
   const splits = documentedSplits(events ?? []);
   const mine = new Set(lines.flatMap((l) => l.mineIds));
   const nobody = { nameOf: () => null, rankOf: () => null, finishers: [] };
-  const isMeasured = (km: number) => (events ?? []).some((e) => e.type === "gap_update" && Math.abs((num(e.params?.exact_km) ?? num(e.km) ?? -1) - km) < SAME_PLACE_KM);
+  const isMeasured = ({ km, myGroupId }: V6SplitLine) => (events ?? []).some((e) => e.type === "gap_update" && e.params?.group_id === myGroupId && Math.abs((num(e.params?.exact_km) ?? num(e.km) ?? -1) - km) < SAME_PLACE_KM);
   const riderLed = (riderId: string | undefined, time: number) => riderId != null
     && clock.groupsAt(time, { ...nobody, mine: new Set([riderId]) }).some((g) => g.front && g.mine.length > 0);
 
@@ -266,7 +271,7 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
 
   const entries: Entry[] = [];
   lines.forEach((line, order) => {
-    const base = line.kind === "splitTime" && !isMeasured(line.km) ? withFilmGap(line, clock, team ?? mine, distanceKm) : line;
+    const base = line.kind === "splitTime" && !isMeasured(line) ? withFilmGap(line, clock, team ?? mine, distanceKm) : line;
     const parts = ("parts" in base && base.parts?.length ? base.parts : [base]).flatMap(partsOf).sort((a, b) => a.at - b.at);
     const open = new Map<string, Entry>();
     let count = 0;

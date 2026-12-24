@@ -617,11 +617,25 @@ test("mellemtiden siger det samme om din bedste, som filmen viser, når han er p
   assert.equal(splitAt(reportOf(sprint(), ["b2"], { splits: true })).myGap?.inFront, true);
   const measured = sprint([{ type: "gap_update", km: 50, params: { group_id: "peloton-0", gap_seconds: 90, exact_km: 50, exact_time: 4590 } }]);
   assert.equal(Math.round(splitAt(reportOf(measured, ["m1"], { splits: true })).myGap?.gapS ?? 0), 90);
-  // Linjen siger ikke "b1 og b2 fører" og samtidig, at b2 er efter.
-  const alone = sprint([{ type: "peloton_splits", km: 60, params: { group_id: "gruppetto-1", source_group_id: "breakaway-0", rider_ids: ["b2"], cause: "climb_deficit", gap_seconds: 30, exact_km: 50, exact_time: 4525 } },
-    { type: "gap_update", km: 60, params: { group_id: "gruppetto-1", gap_seconds: 30, exact_km: 60, exact_time: 5430 } }]);
-  const own2 = splitAt(reportOf(alone, ["b2"], { splits: true }));
-  assert.equal(own2.riderIds.includes("b2"), own2.myGap?.inFront);
+});
+
+test("er kun en anden gruppe målt på stedet, følger både din bedste og førerne på linjen filmen", () => {
+  // Udbruddet kører væk på toppen og er målt dér. Loggen nævner ikke feltet, og historien tror, at det stadig er i front.
+  const gap = (km: number, group_id: string, time: number, gap_seconds: number): V6ClockEvent => ({ type: "gap_update", km, params: { group_id, gap_seconds, exact_km: km, exact_time: time + gap_seconds } });
+  const events: V6ClockEvent[] = [
+    { type: "stage_start", km: 0, params: { distance_km: 100, field_count: 8, exact_time: 0 } },
+    { type: "breakaway_formed", km: 5, params: { group_id: "solo-1", rider_ids: ["s1"], exact_km: 5, exact_time: 450 } },
+    gap(35, "peloton-0", 3150, 0), gap(35, "solo-1", 3150, 40),
+    { type: "breakaway_formed", km: 50, params: { group_id: "breakaway-0", rider_ids: ["b1", "b2"], exact_km: 50, exact_time: 4500 } },
+    gap(50, "breakaway-0", 4500, 0), gap(50, "solo-1", 4500, 60),
+    { type: "kom_passage", km: 50, params: { name: "Top", exact_km: 50, top: [{ rider_id: "b1", points: 5 }] } },
+    gap(60, "breakaway-0", 5400, 0), gap(60, "peloton-0", 5400, 40), gap(60, "solo-1", 5400, 80),
+    { type: "finish", km: 100, params: { exact_time: 9000, win_type: "solo_win", top: [{ rider_id: "b1", rank: 1, gap: 0 }] } },
+  ];
+  const film = reportOf(events, ["m1"], { splits: true });
+  assert.equal(v6SplitLines(film.story, new Set(["m1"]))[0].myGap?.inFront, true, "i dag står feltet i front");
+  const line = film.report.at(100, Infinity).find((l) => l.kind === "splitTime") as unknown as V6SplitLine;
+  assert.deepEqual([line.mineIds, line.myGap?.inFront, line.riderIds, line.leaderSize, line.leaderIsPeloton], [["m1"], false, ["b1", "b2"], 2, false]);
 });
 
 test("har loggen målt på stedet, står dens eget tal, også når feltet deles præcis dér", () => {
