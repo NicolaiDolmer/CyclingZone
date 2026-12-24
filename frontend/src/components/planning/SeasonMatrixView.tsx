@@ -11,8 +11,12 @@
 // Siden (#8419) monterer komponenten under "Saeson" og giver onOpenRace og onDirtyChange (#8811).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import * as ui from "../ui/index.js";
 import SeasonMatrixBase from "../racehub/SeasonMatrix.jsx";
+import SeasonChangeoverNoteBase from "../racehub/SeasonChangeoverNote.jsx";
+import SeasonTimeline from "./SeasonTimeline.tsx";
+import type { TimelineRace } from "./seasonTimelineModel.ts";
 import SeasonPickerBase, { neighborSeasons as neighborSeasonsBase } from "../racehub/SeasonPicker.jsx";
 import I18nReadyGateBase from "../I18nReadyGate.jsx";
 import { usePlanner as usePlannerBase } from "../../lib/usePlanner.js";
@@ -34,6 +38,9 @@ import PlannerSquadBase from "../planner/PlannerSquad.jsx";
 import PlannerStatusLineBase from "../planner/PlannerStatusLine.jsx";
 import PlannerAssistantCardBase from "../planner/PlannerAssistantCard.jsx";
 import { formatShortDate } from "./planningUi.tsx";
+import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
+import type { RiderDetail } from "../../lib/planningWorkbenchData.ts";
+import RiderNameCellBase from "../rider/RiderNameCell.jsx";
 import {
   SEASON_LENSES,
   buildRouteMatchGrid,
@@ -45,6 +52,7 @@ import {
   storeLens,
   activeSeasonNumber,
   viewedSeason,
+  firstRaceDate,
   type RouteGridRace,
   type RouteGridRider,
   type SeasonLens,
@@ -57,6 +65,8 @@ import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts";
 type AnyComponent = (props: any) => any;
 const SeasonMatrix = SeasonMatrixBase as AnyComponent;
 const SeasonPicker = SeasonPickerBase as AnyComponent;
+const SeasonChangeoverNote = SeasonChangeoverNoteBase as AnyComponent;
+const RiderNameCell = RiderNameCellBase as AnyComponent;
 const I18nReadyGate = I18nReadyGateBase as AnyComponent;
 const MasterCanvas = MasterCanvasBase as AnyComponent;
 const MobileLanes = MobileLanesBase as AnyComponent;
@@ -94,8 +104,10 @@ type MatrixSnapshot =
       state: "ready";
       seasonNumber: number;
       readOnly: boolean;
-      races: RouteGridRace[];
+      races: Array<RouteGridRace & TimelineRace>;
       riders: RouteGridRider[];
+      pickedByRace: Record<string, number>;
+      withdrawnIds: string[];
       dayDates: Array<{ gameDay: number; date: string }>;
     };
 
@@ -111,18 +123,28 @@ export default function SeasonMatrixView({
   onOpenRace,
   onDirtyChange,
   needSquadCount,
+  riderDetails,
 }: {
   onOpenRace?: (raceId: string) => void;
   /** #8811: matrixens ugemte kladde meldes til siden, saa et skift af visning kan spoerge foerst. */
   onDirtyChange?: (dirty: boolean) => void;
   /** #8848: sidehovedets "X loeb mangler en trup", saa linjen under matrixen siger det samme. */
   needSquadCount?: number;
+  /** Skadesdato pr. rytter, saa en skadet rytters celle siger, hvornaar han er rask igen. */
+  riderDetails?: Map<string, RiderDetail>;
 }) {
   const { t } = useTranslation(["races", "planner", "common"]);
+  const { t: tRider, i18n } = useTranslation("rider");
+  const injuryNote = (riderId: string) => {
+    const fitAgain = injuryFitAgainDate(riderDetails?.get(riderId)?.injuredUntil);
+    return fitAgain ? tRider("condition.fitAgain", { date: formatShortDate(fitAgain, i18n.language, false) }) : null;
+  };
   const [lens, setLens] = useState<SeasonLens>(() => readStoredLens(safeLocalStorage()));
   const [problemsOnly, setProblemsOnly] = useState(false);
-  // null = den aktive saeson (backend-default), ellers et eksplicit valg fra saesonvaelgeren.
-  const [seasonChoice, setSeasonChoice] = useState<number | null>(null);
+  // null = den aktive saeson (backend-default), ellers valget i adressen (?season=N, som paa den gamle side).
+  const [params, setParams] = useSearchParams();
+  const seasonParam = Number.parseInt(params.get("season") ?? "", 10);
+  const seasonChoice = Number.isFinite(seasonParam) ? seasonParam : null;
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [snapshot, setSnapshot] = useState<MatrixSnapshot | undefined>(undefined);
   const planner = usePlanner(seasonChoice);
@@ -144,7 +166,12 @@ export default function SeasonMatrixView({
   function selectSeason(number: number) {
     if (matrixDirty && !window.confirm(t("matrix.leaveUnsaved"))) return;
     setSnapshot(undefined);
-    setSeasonChoice(activeNumber != null && number === activeNumber ? null : number);
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (activeNumber != null && number === activeNumber) next.delete("season");
+      else next.set("season", String(number));
+      return next;
+    }, { replace: true });
   }
 
   // Siden ejer skiftet vaek fra Saeson (#8811): den faar kladdens tilstand, og en afmonteret visning
@@ -156,22 +183,28 @@ export default function SeasonMatrixView({
 
   const onData = useCallback((next: MatrixSnapshot) => setSnapshot(next), []);
   const readOnly = snapshot?.state === "ready" && snapshot.readOnly;
+  // En kommende saeson: startdatoen, og at divisionen kun er forventet (samme linjer som paa den gamle side).
+  const upcoming = snapshot?.state === "ready" && activeNumber != null && snapshot.seasonNumber > activeNumber ? snapshot : null;
+  const upcomingStart = upcoming ? firstRaceDate(upcoming.races, upcoming.dayDates) : null;
+  const expectedDivision = upcomingStart && planner.divisionPending ? planner.expectedDivision : null;
 
   return (
     <div data-testid="season-matrix-view" data-lens={lens}>
+      {/* #8419 (ejer 23/12): saesonens loeb paa en linje, ens for alle fire visninger. */}
+      <SeasonTimeline snapshot={snapshot} onOpenRace={openRace} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented
           label={t("matrix.lensLabel")}
           value={lens}
           onChange={changeLens}
           options={SEASON_LENSES.map((key) => ({ value: key, label: t(`matrix.lens.${key}`) }))}
-          className="w-full sm:w-auto [&>button]:min-h-8 [&>button]:flex-1 [&>button]:px-1.5 sm:[&>button]:flex-none sm:[&>button]:px-3"
+          className="w-full sm:w-auto [&>button]:min-h-11 sm:[&>button]:min-h-8 [&>button]:flex-1 [&>button]:px-1.5 sm:[&>button]:flex-none sm:[&>button]:px-3"
         />
         <Tooltip label={t(`matrix.lensHelp.${lens}`, { max: planner.maxPerRider ?? 2 })}>
           <button
             type="button"
             aria-label={t("matrix.lensHelpAria")}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-cz text-cz-3 hover:text-cz-1"
+            className="inline-flex h-11 w-11 items-center justify-center sm:h-8 sm:w-8 rounded-cz text-cz-3 hover:text-cz-1"
           >
             <InfoIcon size={14} aria-hidden="true" />
           </button>
@@ -181,7 +214,7 @@ export default function SeasonMatrixView({
             type="button"
             aria-pressed={problemsOnly}
             onClick={() => setProblemsOnly((v) => !v)}
-            className={`inline-flex min-h-8 items-center gap-1 rounded-cz border px-3 text-xs font-medium transition-colors duration-150 ${
+            className={`inline-flex min-h-11 items-center gap-1 rounded-cz border px-3 sm:min-h-8 text-xs font-medium transition-colors duration-150 ${
               problemsOnly ? "bg-cz-danger-bg text-cz-danger border-cz-danger/40" : "border-cz-border bg-cz-card text-cz-2 hover:text-cz-1"
             }`}
           >
@@ -195,7 +228,18 @@ export default function SeasonMatrixView({
           </div>
         )}
       </div>
+      {upcomingStart && (
+        <p className="mb-1 text-xs font-semibold text-cz-1" data-testid="season-starts-on">
+          {t("seasonView.startsOn", { date: formatShortDate(upcomingStart, i18n.language, false) })}
+        </p>
+      )}
       {readOnly && <p className="mb-3 text-xs text-cz-3">{t("seasonView.readOnlyHint")}</p>}
+      {upcoming && expectedDivision != null && (
+        <p className="mb-3 flex items-start gap-1.5 text-[13px] text-cz-2" data-testid="season-expected-division">
+          <InfoIcon size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-cz-3" />
+          <span>{t("common:expectedDivision.note", { n: expectedDivision, number: upcoming.seasonNumber })}</span>
+        </p>
+      )}
 
       {/* Matrixen er altid monteret: kladden overlever et skift til Rutematch eller Form. */}
       <div hidden={!lensShowsMatrix(lens)} data-testid="season-matrix-entries">
@@ -208,6 +252,7 @@ export default function SeasonMatrixView({
           onDirtyChange={setMatrixDirty}
           onData={onData}
           needSquadCount={seasonChoice == null ? needSquadCount : undefined}
+          injuryNote={injuryNote}
         />
       </div>
 
@@ -218,6 +263,9 @@ export default function SeasonMatrixView({
           <FormLens key={seasonChoice ?? "active"} planner={planner} seasonChoice={seasonChoice} />
         </I18nReadyGate>
       )}
+
+      {/* #4124: hvad saesonskiftet aendrer, lukket til man aabner den (ejer 23/12). */}
+      <SeasonChangeoverNote className="mt-4" />
     </div>
   );
 }
@@ -290,7 +338,7 @@ export function RouteMatchLens({ snapshot, onOpenRace }: { snapshot: MatrixSnaps
           {grid.rows.map(({ rider, cells }) => (
             <tr key={rider.id} className="group">
               <td className="sticky left-0 z-sticky border-b border-r border-cz-border bg-cz-card px-3 py-1.5 text-left group-hover:bg-cz-subtle">
-                <span className="block truncate text-xs font-medium text-cz-1">{rider.name}</span>
+                <RiderNameCell id={rider.id} name={rider.name} className="text-xs font-medium text-cz-1 hover:text-cz-accent-t hover:underline" />
               </td>
               {cells.map((cell, col) => {
                 const race = grid.races[col];
@@ -413,6 +461,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
               value={filter}
               onChange={setFilter}
               options={["mine", "all"].map((f) => ({ value: f, label: t(`filter.${f}`) }))}
+              className="[&>button]:min-h-11 sm:[&>button]:min-h-0"
             />
           )}
           {viewFilter === "all" && divisionOptions.length > 1 && (
@@ -421,7 +470,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
               value={activeDivision ?? ""}
               onChange={(e: any) => setDivisionChoice(e.target.value === "" ? null : Number(e.target.value))}
               aria-label={t("planner:expectedDivision.label")}
-              className="w-48"
+              className="min-h-11 w-48 sm:min-h-0"
             >
               <option value="">{t("planner:expectedDivision.all")}</option>
               {divisionOptions.map((d) => (

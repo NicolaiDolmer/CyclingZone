@@ -26,6 +26,11 @@ concurrency:
 permissions:
   contents: read
 
+# #9764: er PowerShells faelles opstartsfil oedelagt, kan ingen pwsh starte i resten af jobbet.
+# Tallet (hex) slaar filen fra i alle jobs: den bliver hverken laest eller skrevet.
+env:
+  DOTNET_MultiCoreJitMinNumCpus: '7fffffff'
+
 jobs:
   # Kun en enkelt, verificeret nummerering må undlade den tunge main-CI.
   # Commitbeskeden bruges til at finde kandidater, og selve Git-diffet
@@ -75,9 +80,9 @@ jobs:
 
   # #7582 (CI-hastighed del 2, punkt 4+5): backend-tests er delt i tre:
   #   backend-changes     afgoer om PR'en kan paavirke backend-testene
-  #   backend-test-shard  koerer testene i 3 parallelle dele, fordelt efter maalt tid (#6864)
+  #   backend-test-shard  koerer testene i 5 parallelle dele, fordelt efter maalt tid (#6864)
   #   backend-tests       samle-jobbet med det PAAKRAEVEDE check-navn
-  # Samle-jobbet er kun groent naar (a) alle 3 dele er groenne OG hver backend-
+  # Samle-jobbet er kun groent naar (a) alle 5 dele er groenne OG hver backend-
   # testfil koerte i praecis een del (talt mod hele listen, se job-summary),
   # eller (b) backend-changes har afgjort at PR'en ikke kan paavirke testene.
   # Almindelige main-pushes og merge_group koerer fuldt. Afgoerelsen og tallene
@@ -146,7 +151,7 @@ jobs:
           record "$RESULT" "diff mod PR #$PR_NUMBER ($FILE_COUNT filer)"
 
   backend-test-shard:
-    name: backend-test-shard ${{ matrix.shard }}/3
+    name: backend-test-shard ${{ matrix.shard }}/5
     needs: backend-changes
     if: ${{ !cancelled() && needs.backend-changes.result == 'success' && needs.backend-changes.outputs.backend == 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
@@ -156,7 +161,7 @@ jobs:
       # Alle dele koerer til ende, saa en roed koersel viser alle fejl.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     env:
       SUPABASE_URL: https://example.supabase.co
       SUPABASE_SERVICE_KEY: test-service-key
@@ -187,7 +192,7 @@ jobs:
       # run-tests.js koerer kun denne dels filer, fordelt efter maalt koeretid
       # (scripts/ci/backend-test-durations.json, #6864). Den ekstra reporter skriver
       # hver koert testfil til $BACKEND_TEST_FILE_LOG, som samle-jobbet taeller.
-      - name: Run backend tests (del ${{ matrix.shard }}/3)
+      - name: Run backend tests (del ${{ matrix.shard }}/5)
         # runner.temp findes kun paa step-niveau, ikke i job-env.
         env:
           BACKEND_TEST_FILE_LOG: ${{ runner.temp }}/backend-test-files/shard-${{ matrix.shard }}.txt
@@ -196,7 +201,7 @@ jobs:
           : > "$BACKEND_TEST_FILE_LOG"
           npm test -- --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout \
-            --backend-shard=${{ matrix.shard }}/3
+            --backend-shard=${{ matrix.shard }}/5
 
       # #5928: offline recovery replay drives the real training engine; a new
       # engine read without a snapshot table failed unnoticed outside CI (12/10).
@@ -1462,6 +1467,9 @@ jobs:
       - name: Test patch-note Discord sentence boundaries
         run: node --test scripts/patch-notes-discord.test.mjs scripts/patch-notes-number.test.mjs scripts/merge-queue-closeout.test.mjs
 
+      - name: Test PowerShell startup cache is off (#9764)
+        run: node --test scripts/pwsh-startup-cache.test.mjs
+
       - name: Test shared wave admission and Codex lifecycle fixtures
         run: |
           node --test scripts/wave-boot-identity.test.mjs scripts/wave-policy.test.mjs scripts/wave-recovery.test.mjs scripts/wave-owner-override.test.mjs scripts/codex-wave.test.mjs scripts/codex-git-write-probe.test.mjs scripts/wave-hook.test.mjs scripts/session-claim.test.mjs scripts/wave-freeze.test.mjs scripts/wave-api-recovery.test.mjs scripts/verify-lock.test.mjs scripts/make-wave-brief.test.mjs
@@ -1474,6 +1482,9 @@ jobs:
       # koere i CI, ellers er den usynlig ligesom monday-numbers var (#5092).
       - name: Test Railway deploy-status classifier (#5489)
         run: node --test scripts/railway-deploy-status.test.mjs
+      # #8331: hook-beskeder gaar kun til Claude, og Stop-hooken tier om det, andre allerede har i gang.
+      - name: Test Stop-hook noise (#8331)
+        run: node --test scripts/stop-hook-noise.test.mjs scripts/check-now-md.test.mjs
       # #7837: worktrees maa kun fjernes via de sikre scripts (links ud + arkiv af alt
       # ikke-versioneret). Testen fanger ogsaa nye scripts med raa `worktree remove`.
       - name: Test unsafe-delete guard (#7837)
@@ -1491,6 +1502,9 @@ jobs:
       - name: Test worktree archive (#7837)
         shell: pwsh
         run: pwsh -NoProfile -File scripts/test-archive-worktree-unversioned.ps1
+      # #8331: oprydningen ved sessionsstart, herunder laasen paa mapper i brug.
+      - name: Test worktree cleanup hook (#8331)
+        run: node --test scripts/hooks/__tests__/test-cycling-manager-cleanup.mjs
 
       # #5508: merge-queue.ps1 printer hard rule 35's kategori (a)/(b)/(c) pr. PR
       # via scripts/merge-queue-classify.mjs. Ren Node, gh er injiceret vaek i

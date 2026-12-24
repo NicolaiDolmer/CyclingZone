@@ -47,7 +47,7 @@ run "lint-gh-issue: non-Bash tool ignored" \
 run "lint-gh-issue: gh issue view without --json warns" \
   scripts/hooks/lint-gh-issue.sh \
   '{"tool_name":"Bash","tool_input":{"command":"gh issue view 154"}}' \
-  0 "systemMessage" ""
+  0 "additionalContext" ""
 
 run "lint-gh-issue: gh issue view with --json is silent" \
   scripts/hooks/lint-gh-issue.sh \

@@ -134,6 +134,7 @@ import { AUTH_FAILURE_RESPONSES, verifyBearerToken } from "../lib/authTokenVerif
 import { normalizeSupabaseErrorMessage, withSupabaseRetry } from "../lib/supabaseErrorNormalize.js";
 import { createSupabaseFetchWithRetry } from "../lib/supabaseFetchRetry.js";
 import { aggregateRiderViews } from "../lib/riderProfileViews.js";
+import { riderForPlayer } from "../lib/riderPlayerView.ts"; // #1162
 import {
   PAUSE_LEVELS,
   buildPauseErrorBody,
@@ -315,6 +316,7 @@ import { attachReceiptSaveOrder7982 } from "../lib/trainingReceiptSaveOrder7982.
 import { createFirstRaceCardRouter } from "./firstRaceCard.js"; // #1140
 import { createRaceLibraryV2Router } from "../lib/raceLibraryV2Flag.js"; // #6514
 import { createPushRouter } from "./pushRoutes.ts"; // #6590
+import { createSeasonChangeRouter } from "./seasonChange.ts";
 import { createSpoilerShieldRouter } from "../lib/spoilerShield7859.ts"; // #7859
 import { TRAINING_MOBILE_TABLE_FLAG_KEY } from "../lib/trainingMobileTableFlag.js";
 import { TRAINING_DECISION_FLAG_KEY } from "../lib/trainingDecisionFlag.js"; // #6110 S26
@@ -1080,6 +1082,7 @@ router.use("/rankings", rankingReadWithFallback7664(supabase, createRankingsRout
 router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError: captureException })); // #4948
 router.use("/academy/v2", createAcademyV2Router({ supabase, requireAuth, writeLimiter: marketWriteLimiter, isViewerBetaTester, reportError: captureException })); // #8081
 router.use(createFirstRaceCardRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #1140
+router.use("/season-change", createSeasonChangeRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #9785
 router.use(createRaceLibraryV2Router({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #6514
 router.use("/push", createPushRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, writeLimiter: marketWriteLimiter, reportError: captureException })); // #6590
 router.use("/me/spoiler-shield", createSpoilerShieldRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, writeLimiter: marketWriteLimiter, reportError: captureException })); // #7859
@@ -1560,17 +1563,6 @@ router.get("/riders/:id", requireAuth, async (req, res) => {
   // efter relaunch (#1105). viewerIsAdmin bruges stadig til potentiale-maskering (#1162).
   const viewerIsAdmin = await isViewerAdmin(req);
 
-  // #1162: den sande potentiale forlader aldrig serveren for ikke-admins —
-  // klienter får KUN det viewer-maskerede estimat via POST /scouting/estimates.
-  // (#2594: potentiale fanges FØR maskeringen — v4-previewet beregnes server-side
-  // med den sande potentiale, men kun det færdige TAL forlader serveren.)
-  const riderPotentiale = data.potentiale;
-  if (!viewerIsAdmin) delete data.potentiale;
-  // #3570: archetype_draw (det trukne anlæg, fase 2) er samme oracle-klasse som
-  // potentiale — forlader ALDRIG serveren for ikke-admins (API'et kører
-  // service_role og omgår kolonne-grants, så maskeringen SKAL ske her).
-  if (!viewerIsAdmin) delete data.archetype_draw;
-
   // #1101/#2594: vedhæft den live-beregnede v4 base_value som PREVIEW (beta-chip).
   // null hvis model mangler eller rytter ingen abilities/alder har.
   const valuationModel = await getValuationModel();
@@ -1583,7 +1575,7 @@ router.get("/riders/:id", requireAuth, async (req, res) => {
     const seasonNumber = await getActiveSeasonNumber();
     try {
       data.base_value_preview = predictBaseValue(
-        { ...data, potentiale: riderPotentiale, age: ageForSeason(data.birthdate, seasonNumber) },
+        { ...data, age: ageForSeason(data.birthdate, seasonNumber) },
         ab,
         valuationModel,
         { asOf: valuationModel.fitted_at }
@@ -1594,7 +1586,9 @@ router.get("/riders/:id", requireAuth, async (req, res) => {
     }
   }
 
-  res.json(data);
+  // #1162: API'et kører service_role og ser hele rækken. Prisen ovenfor regnes på den, men en
+  // spiller får kun det, databasen også lader spilleren læse (riderPlayerView.ts).
+  res.json(viewerIsAdmin ? data : riderForPlayer(data));
 });
 
 // POST /api/riders/names — batch-opslag af rytternavne (#2244 Slice C follow-up).
@@ -19669,18 +19663,13 @@ router.get("/academy/me", requireAuth, async (req, res) => {
       };
     });
 
-    // Roster: defensivt strip af eventuel potentiale.
+    // Roster: samme regel som GET /riders/:id for, hvad en spiller må se.
     // #2796: rækkefølgen var tidligere ikke-deterministisk (ingen .order() i
     // queryen, ingen sort i UI'et), så de 8 pladser kunne bytte plads mellem to
     // loads. Sorteres nu yngste først som stabil default — akademiets pointe er
     // udvikling, og den yngste har flest sæsoner tilbage. Brugeren kan sortere om.
     const roster = (rosterRaw ?? [])
-      .map((r) => {
-        const safe = { ...r };
-        delete safe.potentiale;
-        delete safe.archetype_draw; // #3570: samme skjulte-oracle-klasse som potentiale
-        return safe;
-      })
+      .map((r) => riderForPlayer(r))
       .sort((a, b) => String(b.birthdate ?? "").localeCompare(String(a.birthdate ?? "")));
 
     // #2456: fri-agent-butikken ("frie ungdoms-free-agents") er fjernet — talenter
