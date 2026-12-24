@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "reac
 import { useTranslation } from "react-i18next";
 import { copenhagenToday } from "../../lib/planningWorkbench.ts";
 import { formatShortDate } from "./planningUi.tsx";
-import { buildSeasonTimeline, layoutTimeline, squadCount, COUNT_GAP, type TimelineRace, type TimelineState } from "./seasonTimelineModel.ts";
+import { buildSeasonTimeline, layoutTimeline, squadCount, COUNT_GAP, type TimelineRace, type TimelineSpan, type TimelineState } from "./seasonTimelineModel.ts";
 
 type Snapshot = {
   state: string;
@@ -64,7 +64,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
   const { t, i18n } = useTranslation("races");
   const { t: tp } = useTranslation("planning");
   const frame = useRef<HTMLDivElement>(null);
-  const openedSeason = useRef<number | undefined>(undefined);
+  const opened = useRef<{ frame: HTMLElement; season: number | undefined } | null>(null);
   const model = useMemo(
     () => (snapshot?.state === "ready"
       ? buildSeasonTimeline(snapshot.races ?? [], snapshot.dayDates ?? [], snapshot.pickedByRace ?? {}, copenhagenToday(), { withdrawn: snapshot.withdrawnIds, readOnly: snapshot.readOnly })
@@ -77,11 +77,12 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
   const seasonNumber = snapshot?.seasonNumber;
   const todayX = model?.today != null && layout ? (model.today + 0.5) * layout.dayWidth : null;
 
-  // Start ved i dag, med lidt af fortiden synlig. Kun ved en ny saeson, aldrig efter et gem.
+  // Start ved i dag, med lidt af fortiden synlig. Kun ved en ny saeson eller en ny ramme (saesonen blev skiftet frem
+  // og tilbage, og linjen er tegnet forfra), aldrig efter et gem.
   useLayoutEffect(() => {
     const el = frame.current;
-    if (!el || todayX == null || openedSeason.current === seasonNumber) return;
-    openedSeason.current = seasonNumber;
+    if (!el || todayX == null || (opened.current?.frame === el && opened.current.season === seasonNumber)) return;
+    opened.current = { frame: el, season: seasonNumber };
     el.scrollLeft = todayX - el.clientWidth / 4;
   }, [seasonNumber, todayX]);
 
@@ -89,9 +90,11 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
   if (snapshot === undefined) return <div aria-hidden="true" className="mb-4 h-60 rounded-cz border border-cz-border bg-cz-card" />;
   if (!model) return null;
 
+  // Skaermlaeseren faar loebets plads i saesonen, som paa den gamle side.
+  const dayOf = ({ seasonDay }: TimelineSpan) => t("seasonView.dayPanel.title", { day: seasonDay, total: model.seasonDays, date: formatShortDate(model.dateOf(seasonDay), i18n.language, false) });
   const states = new Set(model.spans.map((b) => b.readiness.state));
   const legend: Array<[string, string]> = [
-    ...([["ready", tp("status.ready")], ["missing", t("racehub.popover.understaffed")], ["locked", tp("status.locked")], ["withdrawn", tp("status.withdrawn")], ["didNotStart", t("racehub.status.didNotStart")]] as Array<[TimelineState, string]>)
+    ...([["ready", tp("status.ready")], ["missing", t("racehub.popover.understaffed")], ["locked", tp("status.locked")], ["planned", t("status.scheduled")], ["withdrawn", tp("status.withdrawn")], ["didNotStart", t("racehub.status.didNotStart")]] as Array<[TimelineState, string]>)
       .filter(([state]) => states.has(state))
       .map(([state, label]): [string, string] => [BAND[state], label]),
     ...(model.spans.some((b) => b.monument) ? [[MONUMENT, t("seasonView.monument")] as [string, string]] : []),
@@ -135,7 +138,7 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
                     type="button"
                     data-state={state}
                     disabled={!onOpenRace}
-                    aria-label={[band.name, stages, count, status, band.monument && t("seasonView.monument")].filter(Boolean).join(", ")}
+                    aria-label={[band.name, dayOf(band), stages, count, status, band.monument && t("seasonView.monument")].filter(Boolean).join(", ")}
                     onClick={() => onOpenRace?.(band.id)}
                     className={`absolute flex flex-col justify-center overflow-hidden whitespace-nowrap rounded-cz px-2 text-left text-xs font-medium leading-4 transition-opacity enabled:hover:opacity-85 ${BAND[state]} ${band.monument ? MONUMENT : ""}`}
                     style={{ left: band.left, width: band.width, top: band.lane * (LANE + LANE_GAP), height: LANE }}

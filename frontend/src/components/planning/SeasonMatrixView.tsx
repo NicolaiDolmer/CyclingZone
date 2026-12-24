@@ -26,6 +26,7 @@ import {
   plannerDivisions as plannerDivisionsBase,
   defaultPlannerDivision as defaultPlannerDivisionBase,
   plannerBoardRaces as plannerBoardRacesBase,
+  nextPlannableSeason as nextPlannableSeasonBase,
 } from "../planner/plannerShared.js";
 import {
   plannerStatusSummary as plannerStatusSummaryBase,
@@ -38,6 +39,7 @@ import PlannerDrawerBase from "../planner/PlannerDrawer.jsx";
 import PlannerSquadBase from "../planner/PlannerSquad.jsx";
 import PlannerStatusLineBase from "../planner/PlannerStatusLine.jsx";
 import PlannerAssistantCardBase from "../planner/PlannerAssistantCard.jsx";
+import NextSeasonNudge, { type NudgeSeason } from "../planner/NextSeasonNudge.tsx";
 import { formatShortDate } from "./planningUi.tsx";
 import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
 import type { RiderDetail } from "../../lib/planningWorkbenchData.ts";
@@ -94,6 +96,7 @@ const effectivePlannerFilter = effectivePlannerFilterBase as (filter: string, di
 const plannerDivisions = plannerDivisionsBase as (races: unknown[]) => number[];
 const defaultPlannerDivision = defaultPlannerDivisionBase as (races: unknown[], opts: Record<string, unknown>) => number | null;
 const plannerBoardRaces = plannerBoardRacesBase as (races: unknown[], opts: { division: number | null }) => unknown[];
+const nextPlannableSeason = nextPlannableSeasonBase as (seasons: unknown, viewing: number | null) => NudgeSeason | null;
 const plannerStatusSummary = plannerStatusSummaryBase as (args: Record<string, unknown>) => unknown;
 const pendingSuggestionPairs = pendingSuggestionPairsBase as (riders: unknown[]) => Array<{ riderId: string; raceId: string }>;
 const ridersWithSuggestions = ridersWithSuggestionsBase as (riders: unknown[]) => number;
@@ -147,6 +150,7 @@ export default function SeasonMatrixView({
 }) {
   const { t } = useTranslation(["races", "planner", "common"]);
   const { t: tRider, i18n } = useTranslation("rider");
+  const { t: tPlanner } = useTranslation("planner");
   const injuryNote = (riderId: string) => {
     const fitAgain = injuryFitAgainDate(riderDetails?.get(riderId)?.injuredUntil);
     return fitAgain ? tRider("condition.fitAgain", { date: formatShortDate(fitAgain, i18n.language, false) }) : null;
@@ -160,6 +164,7 @@ export default function SeasonMatrixView({
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [snapshot, setSnapshot] = useState<MatrixSnapshot | undefined>(undefined);
   const planner = usePlanner(seasonChoice);
+  const [dismissedNudge, setDismissedNudge] = useState<number | null>(null);
 
   const seasons = useSeasonOptions(planner.availableSeasons, planner.loading);
   const activeNumber = activeSeasonNumber(seasons);
@@ -168,6 +173,9 @@ export default function SeasonMatrixView({
   // Codex P2 (#8871): Uge-visningen henter kun den aktive saeson, saa et loeb fra en anden saeson kan ikke
   // aabnes dér (det ville aabne et forkert loeb). Klik er kun aktive i den aktive saeson.
   const openRace = seasonChoice == null || seasonChoice === activeNumber ? onOpenRace : undefined;
+
+  // #2883: "Saeson X er aaben for planlaegning", som paa den gamle Formplan. Kun set fra den aktive saeson.
+  const nextSeason: NudgeSeason | null = current === activeNumber ? nextPlannableSeason(seasons, activeNumber) : null;
 
   function changeLens(next: SeasonLens) {
     setLens(next);
@@ -293,6 +301,9 @@ export default function SeasonMatrixView({
       {lens === "form" && (
         <I18nReadyGate ns="planner">
           {/* key: et divisionsvalg foelger aldrig med over i en anden saeson (samme regel som Formplan-fanen). */}
+          {nextSeason && nextSeason.number !== dismissedNudge && (
+            <NextSeasonNudge t={tPlanner as AnyComponent} nextSeason={nextSeason} onSwitch={() => selectSeason(nextSeason.number)} onDismiss={() => setDismissedNudge(nextSeason.number)} />
+          )}
           <FormLens key={seasonChoice ?? "active"} planner={planner} seasonChoice={seasonChoice} />
         </I18nReadyGate>
       )}

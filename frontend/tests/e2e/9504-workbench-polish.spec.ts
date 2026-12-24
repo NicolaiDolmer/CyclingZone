@@ -206,6 +206,8 @@ test("ugemte ændringer: Andre divisioner spørger først, og nej bliver på fan
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
   await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
   await bench.getByText("Startlister", { exact: true }).click();
+  // Listen hentes først nu; linket flytter sig, når den kommer.
+  await expect(bench.getByTestId("planning-startlists")).toContainText("Equipo Ejemplo");
   const asked = refuseToLeave(page);
   await bench.getByTestId("planning-other-divisions").click();
   await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);

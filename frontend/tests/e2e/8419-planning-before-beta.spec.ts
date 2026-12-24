@@ -52,6 +52,24 @@ test("er kontakten læst som slukket, vises den gamle side", async ({ page }) =>
   await expect(page).toHaveURL(/\/planning$/);
 });
 
+test("er kontakten læst som slukket, og fejler næste læsning, bliver den gamle side stående", async ({ page }) => {
+  const flags = await setup(page);
+  flags.answer = (route) => json(route, { flags: { planning_workbench: false, planning_v2_default_8419: false } });
+  const read = page.waitForResponse((r) => r.url().includes("/api/feature-flags") && r.ok() && Boolean(r.request().headers().authorization));
+  await page.goto("/dashboard");
+  await read;
+  flags.answer = (route) => route.fulfill({ status: 500, headers: corsHeaders(route.request()), contentType: "application/json", body: "{}" });
+  for (const later of [61_000, 10 * 60_000]) {
+    await page.clock.setFixedTime(new Date(NOW.getTime() + later));
+    // Skift side i appen uden at hente den igen, så det seneste svar stadig er kendt.
+    await page.evaluate(() => { history.pushState({}, "", "/planning/workbench"); dispatchEvent(new PopStateEvent("popstate")); });
+    await expect(page.getByRole("tab", { name: "Holdudtagelse" })).toBeVisible();
+    await expect(page).toHaveURL(/\/planning$/);
+    await page.evaluate(() => { history.pushState({}, "", "/dashboard"); dispatchEvent(new PopStateEvent("popstate")); });
+    await expect(page).toHaveURL(/\/dashboard$/);
+  }
+});
+
 test("den gamle side blinker ikke frem, når svaret om kontakterne er over et minut gammelt", async ({ page }) => {
   const flags = await setup(page);
   const read = page.waitForResponse((r) => r.url().includes("/api/feature-flags") && r.ok() && Boolean(r.request().headers().authorization));
@@ -88,7 +106,10 @@ test("Form: lange rytternavne står helt fri af ratingen", async ({ page }) => {
   for (const [first, last] of LONG_NAMES) {
     const name = names.and(page.getByLabel(`${first} ${last}`.trim(), { exact: true }));
     await expect(name).toBeVisible();
-    expect((await name.textContent())!.replace(/\s/g, "")).toBe(`${first}${last}`);
+    const text = (await name.textContent())!.replace(/\s/g, "");
+    // Et navn, der er delt midt i ordet, har en bindestreg ved bruddet.
+    if (first) expect(text).toBe(`${first}${last}`);
+    else { expect(text).toContain("-"); expect(text.replaceAll("-", "")).toBe(last); }
     expect(Number(await name.getAttribute("font-size"))).toBeGreaterThanOrEqual(12);
   }
   const ratingLeft = (await page.getByTestId("planner-rail-rating").first().boundingBox())!.x;
@@ -131,4 +152,39 @@ test("Sæson: den fulde tabel viser hele navnet på et endagsløb på en smal sk
   expect(text.x).toBeGreaterThanOrEqual(th.x);
   expect(text.x + text.width).toBeLessThanOrEqual(th.x + th.width + 0.5);
   expect(text.y).toBeGreaterThanOrEqual(th.y);
+});
+
+test("Form: en formtop kan trækkes til et andet løb", async ({ page }) => {
+  test.skip(isPhone(), "telefonens visning af Form har ingen kurve at trække i");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  // Én rytter med én formtop fra i dag og fem dage frem, så afstanden mellem håndtagene er fem dage.
+  await page.route("**/api/peak-plans/board**", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const board = previewPeakBoard();
+    const rider = board.riders.find((r) => r.peaks.some((p) => p.targetRaceId === "wb-preview"))!;
+    return json(route, { ...board, riders: [{ ...rider, peaks: rider.peaks.filter((p) => p.targetRaceId === "wb-preview") }] });
+  });
+  const sent: Array<{ url: string; method: string; body: unknown }> = [];
+  await page.route("**/api/peak-plans/*", (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS" || request.url().includes("/board")) return route.fallback();
+    sent.push({ url: new URL(request.url()).pathname, method: request.method(), body: request.postDataJSON() });
+    return json(route, { ok: true });
+  });
+  await page.goto("/planning/workbench?mode=season");
+  await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
+  const handles = page.locator('svg rect[style*="grab"]');
+  await expect(handles).toHaveCount(2);
+  await handles.first().scrollIntoViewIfNeeded();
+  const centre = async (i: number) => { const b = (await handles.nth(i).boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const [from, to] = [await centre(0), await centre(1)];
+  const perDay = (to.x - from.x) / 5;
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 18 * perDay, from.y, { steps: 8 }); // Klassieker van de Kempen er 18 dage fremme
+  await page.mouse.up();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].method).toBe("PATCH");
+  expect(sent[0].body).toEqual({ target_race_id: "wb-kempen" });
 });

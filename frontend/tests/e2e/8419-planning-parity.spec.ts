@@ -109,12 +109,31 @@ test("en kommende sæson siger, hvornår den starter, og at divisionen kun er fo
   await expect(future.locator('button[data-state="missing"]')).toHaveCount(0);
   await expect(future.getByText("0/6", { exact: true })).toHaveCount(0);
   await expect(future.getByText("Mangler ryttere", { exact: true })).toHaveCount(0);
+  await expect(future.getByRole("listitem").filter({ hasText: "Kommende" })).toBeVisible();
+  // Tabellen beder heller ikke om ryttere: "0/8" stod i løbets hoved.
+  await expect(page.getByTestId("season-matrix-entries").getByText(/^0\/\d+$/)).toHaveCount(0);
   await shot(page, "saeson2");
   await page.reload();
   await expect(page.getByTestId("season-expected-division")).toBeVisible();
   await page.getByRole("button", { name: "Sæson 1 (aktuel)" }).click();
   await expect(page).not.toHaveURL(/season=/);
   await expect(page.getByTestId("season-expected-division")).toHaveCount(0);
+  // Tilbage fra den kommende sæson åbner tidslinjen igen ved i dag, også på telefon.
+  await expect(page.getByTestId("season-timeline").getByText("I dag", { exact: true })).toBeInViewport();
+});
+
+test("Form siger, at næste sæson kan ses, og fører derhen (#2883)", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season");
+  await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
+  const nudge = page.getByTestId("next-season-nudge");
+  await expect(nudge).toContainText("Sæson 2 er åben for planlægning");
+  await shot(page, "naeste-saeson");
+  await nudge.getByRole("button", { name: "Afvis" }).click();
+  await expect(nudge).toHaveCount(0);
+  await page.reload();
+  await page.getByTestId("next-season-nudge").getByRole("button", { name: "Skift til sæson 2" }).click();
+  await expect(page).toHaveURL(/season=2/);
+  await expect(page.getByTestId("next-season-nudge")).toHaveCount(0);
 });
 
 test("rollen forklares i løbets terræn: hover og tastatur på computer, ?-knappen på telefon", async ({ page, isMobile }) => {
@@ -170,20 +189,24 @@ test("delt kaptajn og luksushjælper forklares også", async ({ page, isMobile }
     await shot(page, `rolle-${value}`);
     if (isMobile) {
       // Boblen dækker hverken rytterens navn eller rollevælgeren, heller ikke når rækken står nederst på skærmen.
-      const clear = async () => {
+      // Boblen flytter sig først efter rulningen, så målet gentages, til den er på plads.
+      const clear = () => expect(async () => {
         const bubble = (await page.getByRole("tooltip").boundingBox())!;
         const select = (await role.boundingBox())!;
         expect(bubble.y).toBeGreaterThanOrEqual(select.y + select.height);
         expect(bubble.x + bubble.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-      };
+      }).toPass({ timeout: 5000 });
       await clear();
       const help = row.getByTestId("planning-role-help");
       // Så langt ned, at knappen lige netop kan trykkes over bjælken med Gem trup.
-      await help.evaluate((el) => {
+      const free = await help.evaluate((el) => {
         const hit = () => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.left + b.width / 2, b.bottom - 2)); };
-        while (hit() && window.scrollY > 0) { const y = window.scrollY; window.scrollBy({ top: -4, behavior: "instant" }); if (window.scrollY === y) break; }
-        if (!hit()) window.scrollBy({ top: 4, behavior: "instant" });
+        el.scrollIntoView({ block: "end", behavior: "instant" }); // helt nede, bag bjælkerne
+        for (let i = 0; i < 100 && !hit(); i++) window.scrollBy({ top: 4, behavior: "instant" });
+        return { hit: hit(), below: window.innerHeight - el.getBoundingClientRect().bottom };
       });
+      expect(free.hit).toBe(true);
+      expect(free.below, "rækken står nederst").toBeLessThan(260);
       await expect(page.getByRole("tooltip")).toHaveText(text);
       await clear();
     }

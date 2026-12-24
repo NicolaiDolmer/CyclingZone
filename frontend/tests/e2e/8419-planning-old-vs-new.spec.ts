@@ -139,7 +139,7 @@ test("telefon: rollens forklaring ligger over arket og kan læses", async ({ pag
   test.skip(!isPhone(), "arket findes kun på telefon");
   await open(page, "/planning/workbench");
   await page.getByRole("button", { name: "Liste", exact: true }).click();
-  await page.getByTestId("planning-race-row").filter({ hasText: race.name }).getByRole("button").first().click();
+  await page.getByTestId("planning-race-row").filter({ hasText: race.name }).click();
   const sheet = page.getByTestId("planning-race-sheet");
   await sheet.getByTestId("planning-role-help").first().click();
   const bubble = page.getByRole("tooltip");
@@ -151,4 +151,22 @@ test("telefon: rollens forklaring ligger over arket og kan læses", async ({ pag
     return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
   })).toBe(true);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/boble-ark-${test.info().project.name}.png` });
+});
+
+test("telefon: et hurtigt tryk på et løb i Liste åbner arket, også før adressen kender visningen", async ({ page }) => {
+  test.skip(!isPhone(), "Liste som egen visning findes kun på telefon");
+  await open(page, "/planning/workbench");
+  await page.getByRole("button", { name: "Liste", exact: true }).click(); // huskes til næste besøg
+  await expect(page.getByTestId("planning-race-row").first()).toBeVisible();
+  // Tryk på løbet i samme øjeblik, rækken kommer frem.
+  await page.addInitScript(() => {
+    const watch = new MutationObserver(() => {
+      const row = [...document.querySelectorAll<HTMLElement>('[data-testid="planning-race-row"]')].find((el) => el.textContent?.includes("Tour de Preview"));
+      if (row) { watch.disconnect(); row.click(); }
+    });
+    watch.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/planning/workbench");
+  await expect(page.getByTestId("planning-race-sheet")).toContainText("Tour de Preview");
+  await expect(page.getByRole("button", { name: "Liste", exact: true, includeHidden: true })).toHaveAttribute("aria-pressed", "true");
 });

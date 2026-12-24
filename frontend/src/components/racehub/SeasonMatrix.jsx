@@ -19,7 +19,7 @@ import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import { fitTier, trainNowLockSummary } from "../../lib/raceHubLogic.js";
 import { MIN_RACE_ENTRIES } from "../../lib/raceSelectionLogic.js"; // #6740
 import { intlLocale } from "../../lib/intlLocale.ts"; // #8781
-import { copenhagenToday } from "../../lib/planningWorkbench.ts"; // #8848
+import { copenhagenToday, isRacePast } from "../../lib/planningWorkbench.ts"; // #8848
 import { firstColumnFromToday, firstRaceFromToday, matrixFooterParts, rolesInMatrix } from "../planning/seasonMatrixLenses.ts"; // #8848
 import TrainNowLockBanner from "./TrainNowLockBanner.tsx"; // #6383
 import { trainNowLockCopy } from "../training/trainNowClock.ts";
@@ -317,6 +317,10 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
   }
 
   const readOnly = !!data.readOnly;
+  // #8419: et loeb i en kommende saeson beder ikke om ryttere endnu, saa "0/8" staar der ikke (som i tidslinjen).
+  const squadCount = (race) => (embedded && readOnly && !isRacePast(race)
+    ? null
+    : t("matrix.squadCount", { count: raceCurrentCount(draftByRace, race.id), max: race.sizeMax }));
   const selectedMobileRace = raceById.get(mobileRaceId)
     ?? (embedded ? raceById.get(firstRaceFromToday(races, dayDatesMap, copenhagenToday())) : null) // #8848
     ?? races[0];
@@ -485,7 +489,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
           </div>
           )}
           <div className="text-2xs tabular-nums text-cz-3">
-            {selectedMobileRace.withdrawn ? t(selectedMobileRace.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn") : t("matrix.squadCount", { count: raceCurrentCount(draftByRace, selectedMobileRace.id), max: selectedMobileRace.sizeMax })}
+            {selectedMobileRace.withdrawn ? t(selectedMobileRace.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn") : squadCount(selectedMobileRace)}
           </div>
         </div>
         <table data-sort-exempt="mobile rytter x loebsdag-gitter" className="w-full table-fixed border-collapse">
@@ -608,7 +612,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
                           <span className={`tabular-nums text-cz-3 shrink-0 ${embedded && g.colSpan === 1 && race.withdrawn ? VERTICAL_TEXT : ""}`}>
                             {race.withdrawn
                               ? t(race.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn")
-                              : t("matrix.squadCount", { count: raceCurrentCount(draftByRace, race.id), max: race.sizeMax })}
+                              : squadCount(race)}
                           </span>
                         </span>
                       ) : null}

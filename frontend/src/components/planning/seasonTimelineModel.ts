@@ -1,6 +1,6 @@
 // #8419 (ejer 23/12): saesonens loeb paa en linje, oeverst i Saeson paa den nye planlaegningsside.
 // Ren beregning oven paa lib/seasonTimeline.js; data er matrixens eget svar, saa intet hentes igen.
-import { buildWeekTicks, dayIndex, seasonRange } from "../../lib/seasonTimeline.js";
+import { buildWeekTicks, dayIndex, isoOfDayIndex, seasonRange } from "../../lib/seasonTimeline.js";
 import { isRacePast, raceReadiness, type Readiness, type ReadinessState, type SeasonRace } from "../../lib/planningWorkbench.ts";
 
 /** `planned`: saesonen er skrivebeskyttet, saa loebet beder ikke om ryttere endnu. */
@@ -31,6 +31,8 @@ export interface TimelineSpan {
   /** Foerste dag paa linjen (0 = saesonens foerste loebsdag). */
   day: number;
   days: number;
+  /** Loebsdagen i saesonen (1 = saesonens foerste dag paa tvaers af alle puljer), samme tal som paa den gamle side. */
+  seasonDay: number;
 }
 
 export interface TimelineOptions {
@@ -42,6 +44,9 @@ export interface TimelineOptions {
 export interface TimelineModel {
   spans: TimelineSpan[];
   dayCount: number;
+  /** Alle saesonens dage, ogsaa dem hvor kun andre puljer koerer. */
+  seasonDays: number;
+  dateOf: (seasonDay: number) => string;
   ticks: Array<{ iso: string; day: number }>;
   today: number | null;
 }
@@ -107,9 +112,13 @@ export function buildSeasonTimeline(
   const day = (iso: string) => (dayIndex(iso) ?? 0) - (dayIndex(season.startIso) ?? 0);
   const dayCount = day(season.endIso) + 1;
   const today = day(todayIso);
+  const allDays = dayDates.map((d) => dayIndex(d.date)).filter((d): d is number => d != null);
+  const firstDay = Math.min(...allDays);
   return {
-    spans: dated.map(({ startDate, endDate, ...race }) => ({ ...race, day: day(startDate), days: Math.max(1, day(endDate) - day(startDate) + 1) })),
+    spans: dated.map(({ startDate, endDate, ...race }) => ({ ...race, day: day(startDate), days: Math.max(1, day(endDate) - day(startDate) + 1), seasonDay: (dayIndex(startDate) ?? 0) - firstDay + 1 })),
     dayCount,
+    seasonDays: Math.max(...allDays) - firstDay + 1,
+    dateOf: (seasonDay) => isoOfDayIndex(firstDay + seasonDay - 1),
     ticks: buildWeekTicks(season.startIso, season.endIso).map((tick) => ({ iso: tick.iso, day: day(tick.iso) })),
     today: today >= 0 && today < dayCount ? today : null,
   };

@@ -424,6 +424,8 @@ function Workbench() {
   // Foerste gang lander spilleren paa fallback-loebet; derefter staar valget i adressen og hopper aldrig, naar en trup gemmes.
   useEffect(() => {
     if (load.state !== "ready" || requestedId || !fallback) return;
+    // Har spilleren allerede trykket paa et loeb, staar det i adressen, foer React har tegnet det: trykket vinder.
+    if (new URLSearchParams(window.location.search).has("race")) return;
     setSearchParams(
       (prev) => {
         const next = narrow && !prev.has("day") && !prev.has("mode") ? paramsForPhoneView(prev, phoneViewFrom(prev, remembered)) : new URLSearchParams(prev);
@@ -464,7 +466,9 @@ function Workbench() {
       });
       setSearchParams(
         (prev) => {
-          const next = !toWeek ? new URLSearchParams(prev) : narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week");
+          // Telefonens visning kan vaere husket, foer adressen siger den: uden den her ville trykket skifte til Loeb.
+          const keepView = narrow && !prev.has("day") && !prev.has("mode") ? paramsForPhoneView(prev, phoneView) : new URLSearchParams(prev);
+          const next = !toWeek ? keepView : narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week");
           next.set("race", id);
           return next;
         },
