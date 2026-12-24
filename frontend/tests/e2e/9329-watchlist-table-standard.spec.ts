@@ -44,6 +44,8 @@ const WATCHLIST_ROWS = Array.from({ length: ROW_COUNT }, (_, i) => {
 async function openWatchlist(page: Page, tableSwitch: boolean, shared = false) {
   await installNetworkMocks(page);
   await stabilizePage(page);
+  // Enheden husker kontakten, som ved ethvert besøg efter det første.
+  if (tableSwitch) await page.addInitScript(() => localStorage.setItem("cz-table-standard:watchlist", "1"));
   await page.route("**/api/feature-flags", (route) => json(route, { flags: { table_watchlist_9329: tableSwitch, tanstack_table_9074: shared } }));
   await page.route("**/rest/v1/rider_watchlist**", (route) => json(route, route.request().method() === "GET" ? WATCHLIST_ROWS : []));
   await page.route("**/rest/v1/auctions**", (route) => json(route, []));

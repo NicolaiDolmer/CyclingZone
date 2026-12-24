@@ -442,6 +442,18 @@ test.describe("valget gemmes på kontoen eller siger fra", () => {
   });
 });
 
+test("et vindue på 768 px med synlig rullebjælke har computerens tabel, ikke telefonens", async ({ page }) => {
+  test.skip(isPhone(page), "computerens tabel");
+  await page.setViewportSize({ width: 768, height: 900 });
+  await openRiders(page, { flags: STANDARD_ON });
+  // Prøvebrowserens rullebjælke fylder intet; på Windows tager den op til 17 px af siden.
+  await page.addStyleTag({ content: "#root { padding-right: 17px }" });
+  const frame = () => table(page).evaluate((el) => el.clientWidth);
+  await expect.poll(frame).toBeLessThan(482);
+  await expect(table(page)).toHaveAttribute("data-table-form", "table");
+  await expect(table(page).locator("th[data-col-key='rating']")).toBeInViewport({ ratio: 1 });
+});
+
 test("et aktivt filter fjernes med ét klik", async ({ page }) => {
   test.skip(isPhone(page), "telefonen har dagens tabel");
   await openRiders(page, { flags: STANDARD_ON }, "/riders?min_age=20");

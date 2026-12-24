@@ -17,10 +17,10 @@ export function BidRoomBlockNotice({ reason, squad = null, max = null, t, twoLin
     ? (BOTH_FULL_KEY[squad] ?? "auctions:bidGate.bothFull")
     : "auctions:bidGate.seniorFull";
   return (
-    <div className={`text-cz-warning bg-cz-warning-bg rounded-cz ${twoLines
+    <div className={twoLines
       // #9329: i den fælles tabel brydes beskeden, så den ikke skubber andre kolonner ud.
-      ? "max-w-48 px-1.5 py-0.5 text-3xs leading-tight text-balance whitespace-normal"
-      : "px-2 py-1 text-2xs leading-snug"}`}>
+      ? "text-cz-warning bg-cz-warning-bg rounded-cz max-w-48 px-1.5 py-0.5 text-3xs leading-tight text-balance whitespace-normal"
+      : "text-2xs text-cz-warning bg-cz-warning-bg rounded-cz px-2 py-1 leading-snug"}>
       {t(key, { max })}
     </div>
   );

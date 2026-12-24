@@ -23,8 +23,8 @@ export type StandardSlot = (typeof STANDARD_COLUMN_ORDER)[number];
 export const PHONE_COLUMNS = 3;
 /**
  * Så meget plads skal rammen have til computerens form: flag, navn, Rating og rollen ved
- * siden af (målt 17/12 på alle fem sprog). 460, så et vindue på 768 px med synlig rullebjælke stadig er med. Resten rulles frem bag det faste navn. Smallere
- * rammer og telefoner (op til 640 px skærm, D-047) får telefonens form.
+ * siden af (målt 17/12 på alle fem sprog). Sat til 460, så et vindue på 768 px
+ * med synlig rullebjælke stadig er med. Resten rulles frem bag det faste navn. Smallere rammer og telefoner (op til 640 px skærm, D-047) får telefonens form.
  */
 export const TABLE_FRAME_MIN = 460;
 /** Rækkens højde: 33 px med mus; 45 px med finger (en knap på 44 px + stregen), så knapper ikke overlapper naborækker. */

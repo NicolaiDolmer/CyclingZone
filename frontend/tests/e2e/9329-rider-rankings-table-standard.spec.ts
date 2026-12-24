@@ -31,6 +31,9 @@ async function openRankings(
 ) {
   await stabilizePage(page);
   await installNetworkMocks(page);
+  // Enheden husker kontakten, som ved ethvert besøg efter det første. Ellers står den gamle tabel
+  // med vilje, hvis svaret kommer efter rækkerne, og på en travl maskine målte prøven så den forkerte.
+  if (engine === true) await page.addInitScript(() => localStorage.setItem("cz-table-standard:rider_rankings", "1"));
   // Små labels som i drift; versaler er bredere.
   await page.addInitScript(() => localStorage.setItem("cz_sentence_case_8725", "1"));
   // Kontoens visningsvalg (GET/PUT /api/me/ui-prefs). Kaldene logges, så testene kan se,

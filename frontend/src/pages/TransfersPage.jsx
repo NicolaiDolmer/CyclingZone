@@ -1739,7 +1739,7 @@ export default function TransfersPage() {
       header: tRider("header.potential"),
       desktopOnly: true,
       // Som på Auktioner: lup ved tallet, så alle evner kan ses ved 1440 px.
-      render: (l) => <PotentialCell rider={l.rider} scouting={scouting} compact={standardDesktop} />,
+      render: (l) => <PotentialCell rider={l.rider} scouting={scouting} compact={standardDesktop && "row"} />,
     },
     {
       key: "ratingPotential",
