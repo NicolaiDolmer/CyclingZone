@@ -1675,7 +1675,7 @@ features:
     ssot: docs/TRAINING_RULES.md
     epic: 2490
     verified: 2026-12-23
-    note: "Nøgle rider_history_2490, off. Tændes før 28/12 kl. 11."
+    note: "Nøgle rider_history_2490, off. Tidligst 28/12, efter ejer-ja."
     decision: taend
     decide_by: 2026-12-28
 
