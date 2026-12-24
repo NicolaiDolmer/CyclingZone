@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { NATIVE } from "./testdb/openTestDb.ts";
 import { STAGE_CLAIM_LEASE_MS, STAGE_WRITE_TABLES, stageClaimProtocol, tryClaimStage } from "./stageClaim.js";
-import { file, id, MIGRATION, openClaimDb, REST_IMAGE, restClient, sqlClient } from "./__fixtures__/stageClaim9684Db.js";
+import { file, id, MIGRATION, openClaimDb, REST_IMAGE, restClient, sqlClient, WAY_BACK } from "./__fixtures__/stageClaim9684Db.js";
 
 const RACE = id(1);
 const LOST = { status: 409, benign: true, stageClaimLost: true };
@@ -238,6 +238,46 @@ test("#9684: every table the stage's own modules write to is covered", async () 
   assert.deepEqual([...written.keys()].filter(table => !STAGE_WRITE_TABLES.includes(table)).sort(), Object.keys(other).sort());
 });
 
+// Everything the migration can change: tables' columns, triggers, functions with their rights, constraints.
+const shape = async db => (await db.query(`
+  SELECT 'column' AS kind, table_name || '.' || column_name || ' ' || data_type AS what FROM information_schema.columns WHERE table_schema='public'
+  UNION ALL SELECT 'trigger', pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal
+  UNION ALL SELECT 'function', pg_get_functiondef(oid) || coalesce(proacl::text,'') FROM pg_proc WHERE pronamespace='public'::regnamespace AND prokind='f'
+  UNION ALL SELECT 'constraint', conrelid::regclass || ' ' || pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace='public'::regnamespace
+  ORDER BY 1,2`)).rows;
+
+test("#9684: the way back leaves the database as it was, and the migration can come again", async t => {
+  const { db } = await openClaimDb(t, { migration: "" });
+  await addRace(db);
+  await db.query("INSERT INTO race_stage_claims(race_id,stage_index,claimed_at,claimed_by) VALUES($1,0,'2026-01-01','a')", [RACE]);
+  const rows = async () => (await db.query("SELECT race_id,stage_index,claimed_at,claimed_by FROM race_stage_claims")).rows;
+  const [before, claims] = [await shape(db), await rows()];
+  await db.exec(await file(MIGRATION));
+  assert.notDeepEqual(await shape(db), before);
+  // Twice: the file can be run again after a run that gave up, or by mistake.
+  for (let i = 0; i < 2; i += 1) {
+    await db.exec(await file(WAY_BACK));
+    assert.deepEqual(await shape(db), before);
+    assert.deepEqual(await rows(), claims);
+  }
+  await db.exec(await file(MIGRATION));
+  await db.query("DELETE FROM race_stage_claims");
+  assert.equal((await claimStage(db)).claimed, true);
+});
+
+test("#9684: the way back refuses while an attempt still has its lease", async t => {
+  const { db } = await openClaimDb(t);
+  await addRace(db);
+  const before = await shape(db);
+  assert.equal((await claimStage(db)).claimed, true);
+  await assert.rejects(db.exec(await file(WAY_BACK)), /Turn CZ_STAGE_CLAIM_9684 off/);
+  await db.exec("ROLLBACK");
+  assert.deepEqual(await shape(db), before);
+  await expire(db);
+  await db.exec(await file(WAY_BACK));
+  assert.equal(await one(db, "SELECT count(*)::int FROM race_stage_claims"), 1);
+});
+
 const native = { skip: !NATIVE && "CZ_TEST_PG_BIN is not set", timeout: 120_000 };
 async function waitsForLock(watcher, pid) {
   for (let i = 0; i < 200; i += 1) {
@@ -343,15 +383,15 @@ test("#9684 PG17: a game transaction that meets the migration always wins", nati
 // The dangerous case: a game transaction that already waited when the migration came. PostgreSQL
 // looks for a deadlock one second after a wait began, so a time limit alone does not save it.
 test("#9684 PG17: two game transactions that wait for each other's rows survive the migration", native, async t => {
-  for (const headStart of [300, 700, 900]) await t.test(`${headStart} ms`, async t => {
-    const { db, connect } = await openClaimDb(t, { migration: "" });
+  for (const [sql, before] of [[MIGRATION, ""], [WAY_BACK, undefined]]) for (const headStart of [300, 700, 900]) await t.test(`${sql}, ${headStart} ms`, async t => {
+    const { db, connect } = await openClaimDb(t, { migration: before });
     await db.exec("INSERT INTO rider_condition(note) VALUES('shared')");
     const [first, second] = [await connect(), await connect()];
     await first.exec("BEGIN; UPDATE rider_condition SET note='first'");
     await second.exec("BEGIN; INSERT INTO notifications(note) VALUES('second')");
     const waiting = second.exec("UPDATE rider_condition SET note='second'").then(() => "done", err => err.code);
     await new Promise(resolve => setTimeout(resolve, headStart));
-    const migration = db.exec(await file(MIGRATION)).then(() => "done", err => err.code);
+    const migration = db.exec(await file(sql)).then(() => "done", err => err.code);
     await new Promise(resolve => setTimeout(resolve, 100));
     await first.exec(`INSERT INTO race_incidents(note) VALUES('first'); COMMIT`);
     assert.equal(await waiting, "done");
@@ -394,6 +434,65 @@ test("#9684 PG17: a busy table stops the migration quickly, and nothing of it is
   await busy.exec("COMMIT");
   await db.exec(await file(MIGRATION));
   assert.equal(await one(db, "SELECT count(*)::int FROM pg_trigger WHERE tgname='guard_stage_write_9684'"), STAGE_WRITE_TABLES.length);
+});
+
+// DROP TRIGGER locks readers out too, so the way back must be as careful as the way in.
+test("#9684 PG17: the way back never stops the game, and leaves nothing half done", native, async t => {
+  await t.test("a game transaction wins, also one that has only read", async t => {
+    for (const first of ["SELECT count(*) FROM notifications", `INSERT INTO race_incidents(race_id) VALUES('${RACE}')`]) await t.test(first, async t => {
+      const { db, connect } = await openClaimDb(t);
+      await addRace(db);
+      const game = await connect();
+      await game.exec("BEGIN");
+      await game.exec(first);
+      const back = db.exec(await file(WAY_BACK)).then(() => "done", err => err.code);
+      await new Promise(resolve => setTimeout(resolve, 600));
+      await game.exec("UPDATE races SET stages=stages; INSERT INTO notifications(note) VALUES('x'); COMMIT");
+      assert.equal(await back, "done");
+    });
+  });
+  await t.test("a table that stays busy", async t => {
+    const { db, connect } = await openClaimDb(t);
+    const before = await shape(db);
+    const busy = await connect();
+    await busy.exec("BEGIN; INSERT INTO rider_condition(note) VALUES('training')");
+    await assert.rejects(db.exec(await file(WAY_BACK)), GAVE_UP);
+    await db.exec("ROLLBACK");
+    assert.deepEqual(await shape(db), before);
+    await busy.exec("COMMIT");
+  });
+  await t.test("with readers and writers all the time", async t => {
+    const { db, connect } = await openClaimDb(t);
+    await addRace(db);
+    let [stop, count, slowest] = [false, 0, 0];
+    const traffic = await Promise.all([0, 1, 2, 3].map(async i => {
+      const game = await connect();
+      return async () => {
+        for (let n = i; !stop; n += 1) {
+          const table = STAGE_WRITE_TABLES[n % STAGE_WRITE_TABLES.length];
+          const start = Date.now();
+          await game.exec(n % 3 ? `SELECT count(*) FROM ${table}` : table === "races" ? "UPDATE races SET stages=stages" : `INSERT INTO ${table}(note) VALUES('x')`);
+          [count, slowest] = [count + 1, Math.max(slowest, Date.now() - start)];
+          await new Promise(resolve => setTimeout(resolve, 2));
+        }
+      };
+    }));
+    const running = Promise.all(traffic.map(run => run()));
+    const started = Date.now();
+    const outcome = await (async () => {
+      for (let round = 0; round < 10; round += 1) {
+        await db.exec(await file(WAY_BACK));
+        await db.exec(await file(MIGRATION));
+      }
+      return "done";
+    })().catch(err => err.code);
+    const took = Date.now() - started;
+    stop = true;
+    await running;
+    t.diagnostic(`${outcome}, ten times back and in again, after ${took} ms, ${count} statements, the slowest ${slowest} ms`);
+    assert.equal(outcome, "done");
+    assert.ok(slowest < 1_500, `${slowest} ms`);
+  });
 });
 
 // The owner renews, marks and writes while other instances try to claim with both protocols, a

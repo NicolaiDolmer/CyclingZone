@@ -11,6 +11,7 @@ import { openTestDb } from "../testdb/openTestDb.ts";
 import { STAGE_WRITE_TABLES } from "../stageClaim.js";
 
 export const MIGRATION = "2026-12-24-9684-stage-claim-lease.sql";
+export const WAY_BACK = "rollback/9684-stage-claim-lease.down.sql";
 export const REST_IMAGE = process.env.CZ9684_REST_IMAGE;
 export const file = name => readFile(new URL("../../../database/" + name, import.meta.url), "utf8");
 export const id = n => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
