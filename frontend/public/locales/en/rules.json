@@ -6,7 +6,7 @@
   "page": {
     "title": "Rules",
     "subtitle": "The authoritative reference for Cycling Zone's limits, rates and formulas.",
-    "intro": "This page is the source of truth for the game's numbers. The Help page explains how to do things; this page lists what the limits and rates actually are. Where a number is set by an admin (auction times, emergency-loan rates) it can change between seasons, and those are noted as such.",
+    "intro": "This page is the source of truth for the game's numbers. The Help page explains how to do things; this page lists what the limits and rates actually are. Where a number is set by an admin (auction times, loan rates) it can change between seasons, and those are noted as such.",
     "faqLinkIntro": "Related Help questions",
     "lastVerified": "Numbers verified against the game code."
   },
@@ -54,19 +54,11 @@
         },
         "debtCeiling": {
           "title": "Debt ceiling",
-          "text": "Each division has a maximum debt: Division 1 {debtD1} CZ$, Division 2 {debtD2} CZ$, Division 3 {debtD3} CZ$, Division 4 {debtD4} CZ$. New loans are rejected if the loan plus its fee would push you over the ceiling. Automatic emergency loans can exceed it, but you get a warning and must cut costs."
-        },
-        "debtCeilingCrossSeason": {
-          "title": "Debt ceiling",
           "text": "Each division has a maximum debt: Division 1 {debtD1} CZ$, Division 2 {debtD2} CZ$, Division 3 {debtD3} CZ$, Division 4 {debtD4} CZ$. New loans are rejected if the loan plus its fee would push you over the ceiling."
         },
-        "emergencyLoan": {
-          "title": "Emergency loans",
-          "text": "Emergency loans carry a fee and interest set in the loan configuration (currently around 15% each). These rates are admin-configurable and may change; the loan form on the Finance page always shows the current numbers."
-        },
-        "emergencyLoanCrossSeason": {
+        "uncoveredWages": {
           "title": "When you cannot cover salaries",
-          "text": "If your money does not cover salaries at the season change, your balance goes below zero. You get no automatic loan, and you cannot buy riders until your balance is above zero again. An emergency loan from an earlier season runs on until you have paid it back."
+          "text": "If your money does not cover salaries at the season change, your balance goes below zero. You get no automatic loan, and you cannot buy riders until your balance is above zero again."
         },
         "divisionBonus": {
           "title": "Division bonus (season end)",

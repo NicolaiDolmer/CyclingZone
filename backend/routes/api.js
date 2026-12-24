@@ -1263,7 +1263,7 @@ async function assertMarketOpen(req, res, scope) {
 export function assertTeamNotTransferFrozen(req, res) {
   if (req.team?.transfer_frozen) {
     res.status(403).json({
-      error: "This is closed for your team because of its debt or emergency loans. You can still buy riders with money you have, and sell riders at auction or on the transfer list.",
+      error: "This is closed for your team because of its debt. You can still buy riders with money you have, and sell riders at auction or on the transfer list.",
       errorCode: "team_transfer_frozen",
     });
     return false;

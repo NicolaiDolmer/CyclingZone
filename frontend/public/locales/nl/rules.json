@@ -6,7 +6,7 @@
   "page": {
     "title": "Regels",
     "subtitle": "Het gezaghebbende naslagwerk voor de limieten, tarieven en formules van Cycling Zone.",
-    "intro": "Deze pagina is de bron van waarheid voor de getallen van het spel. De Helppagina legt uit hoe je dingen doet. Deze pagina laat zien wat de limieten en tarieven echt zijn. Waar een getal door een beheerder wordt ingesteld (veilingtijden, tarieven van noodleningen), kan het tussen seizoenen veranderen. Dat staat er dan bij.",
+    "intro": "Deze pagina is de bron van waarheid voor de getallen van het spel. De Helppagina legt uit hoe je dingen doet. Deze pagina laat zien wat de limieten en tarieven echt zijn. Waar een getal door een beheerder wordt ingesteld (veilingtijden, leentarieven), kan het tussen seizoenen veranderen. Dat staat er dan bij.",
     "faqLinkIntro": "Gerelateerde Help-vragen",
     "lastVerified": "Getallen gecontroleerd aan de hand van de spelcode."
   },
@@ -54,19 +54,11 @@
         },
         "debtCeiling": {
           "title": "Schuldenplafond",
-          "text": "Elke divisie heeft een maximale schuld: Divisie 1 {debtD1} CZ$, Divisie 2 {debtD2} CZ$, Divisie 3 {debtD3} CZ$, Divisie 4 {debtD4} CZ$. Nieuwe leningen worden afgewezen als de lening plus de kosten je boven het plafond zouden brengen. Automatische noodleningen kunnen het overschrijden, maar dan krijg je een waarschuwing en moet je kosten verlagen."
-        },
-        "debtCeilingCrossSeason": {
-          "title": "Schuldenplafond",
           "text": "Elke divisie heeft een maximale schuld: Divisie 1 {debtD1} CZ$, Divisie 2 {debtD2} CZ$, Divisie 3 {debtD3} CZ$, Divisie 4 {debtD4} CZ$. Nieuwe leningen worden afgewezen als de lening plus de kosten je boven het plafond zouden brengen."
         },
-        "emergencyLoan": {
-          "title": "Noodleningen",
-          "text": "Noodleningen hebben kosten en rente die in de leningconfiguratie zijn ingesteld (nu ongeveer 15% elk). Deze tarieven kan een beheerder instellen en ze kunnen veranderen. Het leningformulier op de pagina Financiën toont altijd de huidige getallen."
-        },
-        "emergencyLoanCrossSeason": {
+        "uncoveredWages": {
           "title": "Als je de salarissen niet kunt dekken",
-          "text": "Als je geld de salarissen bij de seizoenswissel niet dekt, zakt je saldo onder nul. Je krijgt geen automatische lening, en je kunt geen renners kopen tot je saldo weer boven nul staat. Een noodlening uit een eerder seizoen loopt door tot je haar hebt terugbetaald."
+          "text": "Als je geld de salarissen bij de seizoenswissel niet dekt, zakt je saldo onder nul. Je krijgt geen automatische lening, en je kunt geen renners kopen tot je saldo weer boven nul staat."
         },
         "divisionBonus": {
           "title": "Divisiebonus (einde seizoen)",

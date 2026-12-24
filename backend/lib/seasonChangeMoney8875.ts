@@ -27,8 +27,7 @@ export function seasonChangeMoney(settlement: ReturnType<typeof buildSeasonSwitc
   if (!salary || settlement.starting_balance === null) throw new Error("the season change's numbers are not known");
   const balance = settlement.starting_balance;
   const wages = Math.abs(salary.amount ?? 0);
-  // While the switch is off the old emergency loan is still a step. It is not income.
-  const afterWages = salary.balance_after - amount("emergency_loan");
+  const afterWages = salary.balance_after;
   const sponsor = amount("sponsor");
   return { balance, sponsor, otherIncome: afterWages + wages - balance - sponsor, wages, bids, missing: Math.max(0, bids - afterWages) };
 }

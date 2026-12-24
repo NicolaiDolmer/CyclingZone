@@ -126,16 +126,10 @@ test("Kun træning koster pladsen i omlægningen til sæson 7 og har sin egen li
 const step = (key: string, amount: number | null, balance_after: number) => ({ key, amount, balance_after });
 const lineOf = (starting_balance: number | null, steps: ReturnType<typeof step>[], bids = 0) => wageLine({ starting_balance, steps } as never, bids);
 
-test("de gamle regler: nødlånet er det, der mangler til lønnen", () => {
-  const steps = [step("books_close", null, 100), step("sponsor", 400, 500), step("emergency_loan", 300, 800), step("salary", -800, 0)];
-  assert.deepEqual(lineOf(100, steps), { key: "wages", missing: 300, emergency_loan: true, with_bids: false });
-  assert.deepEqual(lineOf(100, steps, 50), { key: "wages", missing: 300, emergency_loan: true, with_bids: true }, "buddene er allerede trukket fra saldoen");
-});
-
-test("rækker nødlånet ikke, tæller resten også med", () => {
-  const part = [step("emergency_loan", 200, 700), step("salary", -800, -100)];
-  assert.deepEqual(lineOf(100, part), { key: "wages", missing: 300, emergency_loan: true, with_bids: false });
-  assert.deepEqual(lineOf(100, [step("salary", -800, -300)]), { key: "wages", missing: 300, emergency_loan: false, with_bids: false });
+test("det, holdet står under nul efter lønnen, er det, der mangler", () => {
+  const steps = [step("books_close", null, 100), step("sponsor", 400, 500), step("salary", -800, -300)];
+  assert.deepEqual(lineOf(100, steps), { key: "wages", missing: 300, with_bids: false });
+  assert.deepEqual(lineOf(100, steps, 50), { key: "wages", missing: 300, with_bids: true }, "buddene er allerede trukket fra saldoen");
 });
 
 test("et hold, der kan betale, har ingen linje, og ukendte tal bliver aldrig til et gæt", () => {
@@ -224,7 +218,7 @@ function world(over: Record<string, unknown[]> = {}) {
 const switchState = {
   team: { id: "t", balance: 100 }, currentSeasonNumber: 6, riders: [cashRider("a"), cashRider("b")], retiringRiderIds: new Set(), waitingReleaseRiderIds: new Set(),
 };
-const settlement = { starting_balance: 100, steps: [step("emergency_loan", 300, 800), step("salary", -800, 0)] };
+const settlement = { starting_balance: 100, steps: [step("sponsor", 400, 500), step("salary", -800, -300)] };
 // En fejl i holdets tal giver "todo: null" til spilleren. Her vælter den prøven, medmindre prøven selv vil se den.
 const load = (db: unknown, over = {}) => loadSeasonChangePage({
   supabase: db as never, teamId: "t", isBetaTester: false, now: at("2026-12-23T12:00:00Z"), reportError: (error) => { throw error; },
@@ -239,7 +233,7 @@ test("siden samler holdets linjer og rækkefølgen i ét svar", async () => {
   assert.deepEqual(page.todo, [
     { key: "contracts", count: 2 },
     { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
-    { key: "wages", missing: 300, emergency_loan: true, with_bids: false },
+    { key: "wages", missing: 300, with_bids: false },
   ]);
   assert.equal(page.todo_complete, true);
   assert.equal(page.timeline.first_race_at, "2026-12-28T10:00:00Z", "den nye sæsons første løb efter skiftet");
@@ -287,27 +281,25 @@ test("en plads i en nedlagt gruppe er ingen plads", async () => {
 
 const cash = (id: string, salary: number, over = {}) => cashRider(id, { salary, contract_end_season: 7, ...over });
 /** Lønlinjen for et hold med 500 på kontoen, regnet ud af sæsonskiftets egen funktion. */
-async function wages(own: object[], incoming: object[] = [], sales: object[] = [], { auctions = [], ...rules }: { auctions?: object[]; noEmergencyLoan?: boolean } = {}) {
+async function wages(own: object[], incoming: object[] = [], sales: object[] = [], auctions: object[] = []) {
   const team = { id: "t", division: 2, balance: 500, parked_at: "2026-12-01T10:00:00Z", debt_breach_streak: 0 };
-  const loanConfigs = [{ loan_type: "emergency", origination_fee_pct: 0.1, debt_ceiling: 900_000 }];
-  const parked = { ...switchState, team, loans: [], loanConfigs, boards: [], facilities: [], staff: [], stillRacingRiderIds: new Set(),
-    activeContract: null, pendingContract: null, defaultContract: { contract: null }, standing: null, ...rules };
+  const parked = { ...switchState, team, loans: [], boards: [], facilities: [], staff: [], stillRacingRiderIds: new Set(),
+    activeContract: null, pendingContract: null, defaultContract: { contract: null }, standing: null };
   const inDatabase = [youthRider("egen", { squad: "senior", salary: 400 }), ...incoming];
   const page = await load(createFakeSupabase(world({ riders: inDatabase, sale_escrows: sales, auctions })), {
     loadSwitchState: async () => ({ ...parked, riders: own }), settle: buildSeasonSwitchSettlement,
   });
   return page.visible && page.todo?.find((row) => row.key === "wages");
 }
-const loanLine = (missing: number, over = {}) => ({ key: "wages", missing, emergency_loan: true, with_bids: false, ...over });
+const wageRow = (missing: number, over = {}) => ({ key: "wages", missing, with_bids: false, ...over });
 
 test("bud, holdet fører med, skal betales af de samme penge som lønnen", async () => {
   const own = [cash("egen", 400)];
   const bid = (over = {}) => ({ id: "a", status: "active", current_bidder_id: "t", current_price: 250, ...over });
-  const withBids = (auctions: object[], rules = {}) => wages(own, [], [], { auctions, ...rules });
+  const withBids = (auctions: object[]) => wages(own, [], [], auctions);
   assert.equal(await withBids([]), undefined, "uden bud rækker de 500 til lønnen");
-  assert.deepEqual(await withBids([bid()]), loanLine(150, { with_bids: true }), "nødlånet er regnet med buddet");
-  assert.deepEqual(await withBids([bid(), bid({ id: "b", status: "extended", current_price: 50 })]), loanLine(200, { with_bids: true }));
-  assert.deepEqual(await withBids([bid()], { noEmergencyLoan: true }), loanLine(150, { emergency_loan: false, with_bids: true }), "med auktioner hen over skiftet er der intet nødlån");
+  assert.deepEqual(await withBids([bid()]), wageRow(150, { with_bids: true }), "manglen er regnet med buddet");
+  assert.deepEqual(await withBids([bid(), bid({ id: "b", status: "extended", current_price: 50 })]), wageRow(200, { with_bids: true }));
   assert.equal(await withBids([bid({ current_bidder_id: "andet" }), bid({ id: "b", status: "completed" })]), undefined, "andres bud og afsluttede auktioner tæller ikke");
 });
 
@@ -315,16 +307,16 @@ test("skiftet begynder først, når alle handler er leveret: køberen betaler l�
   const sold = cash("solgt", 300, { pending_team_id: "andet" });
   const bought = youthRider("købt", { squad: "senior", team_id: "sælger", pending_team_id: "t", salary: 200 });
   assert.equal(await wages([cash("egen", 400), sold]), undefined, "den solgte rytters løn er ikke sælgerens");
-  assert.deepEqual(await wages([cash("egen", 400)], [bought]), loanLine(100));
+  assert.deepEqual(await wages([cash("egen", 400)], [bought]), wageRow(100));
   assert.equal(await wages([cash("egen", 400)], [{ ...bought, contract_end_season: 6 }]), undefined, "udløber hans kontrakt, får han ingen løn");
 
   const locked = { id: "e", payee_team_id: "t", payer_team_id: "andet", status: "held", amount: 60, rider_ids: ["solgt"], target_team_ids: ["andet"],
     delivered_rider_ids: [], created_at: "2026-12-22T10:00:00Z" };
   const missing = async (sales: object[]) => await wages([cash("egen", 600), sold], [], sales);
-  assert.deepEqual(await missing([locked]), loanLine(40), "de låste penge er på saldoen, når lønnen trækkes");
+  assert.deepEqual(await missing([locked]), wageRow(40), "de låste penge er på saldoen, når lønnen trækkes");
   assert.equal(await missing([{ ...locked, amount: 100 }]), undefined);
   for (const other of [{ status: "released" }, { payee_team_id: "andet", payer_team_id: "t" }]) {
-    assert.deepEqual(await missing([{ ...locked, ...other }]), loanLine(100), JSON.stringify(other));
+    assert.deepEqual(await missing([{ ...locked, ...other }]), wageRow(100), JSON.stringify(other));
   }
 });
 

@@ -136,7 +136,7 @@ test("Enum-objekter er Object.freeze'd (forhindrer runtime-mutation)", () => {
 // finance_transactions med NULL actor_type aftager til 0 efter udrulning.
 // ============================================================
 
-import { createEmergencyLoan, createLoan, repayLoan } from "./loanEngine.js";
+import { createLoan, repayLoan } from "./loanEngine.js";
 import { paySeasonPrizesToDate } from "./prizePayoutEngine.js";
 
 function makeLoanEngineCaptureClient({ rpcOverride } = {}) {
@@ -147,7 +147,7 @@ function makeLoanEngineCaptureClient({ rpcOverride } = {}) {
         const override = rpcOverride(name, params);
         if (override) return override;
       }
-      if (name === "create_emergency_loan_atomic" || name === "create_loan_atomic") {
+      if (name === "create_loan_atomic") {
         // Simulér "function not exposed" → tvinger JS-fallback i loanEngine.
         return Promise.resolve({ data: null, error: { code: "PGRST202", message: "function not exposed in mock" } });
       }
@@ -261,19 +261,6 @@ function makeLoanEngineCaptureClient({ rpcOverride } = {}) {
   };
   return { captures, client };
 }
-
-test("createEmergencyLoan populerer audit-fields (cron)", async () => {
-  const fixture = makeLoanEngineCaptureClient();
-  await createEmergencyLoan("team-E", 200, fixture.client, "season-1");
-
-  assert.equal(fixture.captures.length, 1);
-  const payload = fixture.captures[0];
-  assert.equal(payload.actor_type, FINANCE_ACTOR_TYPE.CRON);
-  assert.equal(payload.source_path, "loanEngine.createEmergencyLoan");
-  assert.equal(payload.reason_code, FINANCE_REASON.EMERGENCY_LOAN_RECEIVED);
-  assert.equal(payload.related_entity_type, FINANCE_RELATED_ENTITY.LOAN);
-  assert.equal(payload.related_entity_id, "loan-N");
-});
 
 test("createLoan respekterer api auditCtx (actor_id propageres)", async () => {
   const fixture = makeLoanEngineCaptureClient({
@@ -510,8 +497,8 @@ const CALLSITE_FILES = [
   // #2302: repayLoan's callsite moved from incrementBalanceWithAudit to the
   // atomic repay_loan_atomic RPC (database/2026-07-10-repay-loan-atomic.sql).
   // #1994: rider-loan season fees (processLoanAgreementSeasonFees.payer/
-  // .receiver) removed entirely — only createLoan + createEmergencyLoan remain.
-  { rel: "./loanEngine.js", expectedCalls: 3 },
+  // .receiver) removed entirely — only createLoan remains.
+  { rel: "./loanEngine.js", expectedCalls: 1 },
   { rel: "./economyEngine.js", expectedCalls: 2 },
   // #1558: youth-stiens debit flyttede til finalize_academy_acquisition-RPC'en,
   // så incrementBalanceWithAudit-callsites faldt fra 4 til 3 (senior buyer/seller

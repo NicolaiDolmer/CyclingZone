@@ -268,7 +268,6 @@ const SECTION_DEFS = [
     Icon: FlagIcon,
     blocks: [
       { id: "seasonFlow", kind: "steps" },
-      { id: "seasonFlowCrossSeason", kind: "steps" }, // #8875
       // #4124: sæsonskiftets konsekvenser pr. rytter — kort version på
       // Season-visningen (SeasonChangeoverNote), fuld forklaring her.
       { id: "seasonChangeover", kind: "steps" },
@@ -348,7 +347,6 @@ const SECTION_DEFS = [
       { id: "rankingWins", kind: "text" },
       { id: "valueAndPrice", kind: "text" },
       { id: "salary", kind: "text" },
-      { id: "salaryCrossSeason", kind: "text" }, // #8875
       { id: "reputation", kind: "text" },
       { id: "abilitiesExplained", kind: "rows" },
       { id: "riderType", kind: "text" },
@@ -696,15 +694,12 @@ const FAQ_KEYS = [
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",
-  "newPlayerEconomyFaqCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "seasonChangeMoneyFaq",
-  "seasonChangeMoneyFaqCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   // #4385: upkeep pr. seniorløbsdag (rejse og personale) fra sæson 4.
   "upkeepPerRaceDayFaq",
   "salaryShortfall",
   "salaryShortfallCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "debtCeiling",
-  "debtCeilingCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "prizeMoneyFaq",
   "divisionBonusFaq",
   "sponsorPayoutTiming",
@@ -715,7 +710,6 @@ const FAQ_KEYS = [
   "sponsorAmountVariesByClub",
   "seasonFinanceReport",
   "forecastCalculation",
-  "forecastCalculationCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "standingsUpdate",
   "adminFinishWithPending",
   "boardSatisfaction",
@@ -740,7 +734,6 @@ const FAQ_KEYS = [
   "midSeasonCheckFaq",
   "relativeRankLive",
   "season0To1Special",
-  "season0To1SpecialCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "season1RaceCalendarFaq",
   "overlappingRaces",
   "overlappingRacesNewPlanning", // #8419 (HELP_FAQ_FLAGS)

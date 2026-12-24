@@ -30,7 +30,7 @@ export function seasonChangeSample(now: Date) {
     todo: [
       { key: "contracts", count: 4 },
       { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
-      { key: "wages", missing: 291_000, emergency_loan: true, with_bids: false },
+      { key: "wages", missing: 291_000, with_bids: false },
     ] as Record<string, unknown>[] | null,
     todo_complete: true,
     timeline: {
