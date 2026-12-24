@@ -330,7 +330,28 @@ test("loadAcademyPotentialP: XP-kontakten slukket = null (dagens akademi)", asyn
   assert.equal(await loadAcademyPotentialP({ now: FIXED_NOW, supabase: fakeClient({ privateValue: FIXTURE }), log: quietLog() }), null);
 });
 
-test("loadAcademyPotentialP: tændt med gyldige params giver params; mangler de, null + advarsel uden tal", async () => {
+// Et kuld er blivende: hellere en hentning, der kan prøves igen, end stille den gamle fordeling.
+test("loadAcademyPotentialP: ugyldige params og læsefejl kaster, uden tal i beskeden", async () => {
+  const noNumbers = (err) => { assert.doesNotMatch(String(err?.message), /\d{2}, ?\d{2}/); return true; };
+  clearPrivateConfigCache();
+  const log = quietLog();
+  await assert.rejects(loadAcademyPotentialP({ now: FIXED_NOW, supabase: fakeClient({ flag: "on", privateValue: { anchors: FIXTURE.anchors } }), log }), noNumbers);
+  assert.ok(log.warnings.every((w) => !/\d{2}, ?\d{2}/.test(w)), "advarslen må ikke indeholde tallene");
+  for (const failing of ["app_config", "private_config"]) {
+    clearPrivateConfigCache();
+    const client = fakeClient({ flag: "on", privateValue: FIXTURE });
+    const supabase = {
+      from(table) {
+        const chain = client.from(table);
+        if (table === failing) chain.maybeSingle = async () => ({ data: null, error: { message: "timeout" } });
+        return chain;
+      },
+    };
+    await assert.rejects(loadAcademyPotentialP({ now: FIXED_NOW, supabase, log: quietLog() }), /timeout/, failing);
+  }
+});
+
+test("loadAcademyPotentialP: tændt med gyldige params giver params; mangler rækken, null + advarsel", async () => {
   clearPrivateConfigCache();
   const got = await loadAcademyPotentialP({ now: FIXED_NOW, supabase: fakeClient({ flag: "on", privateValue: FIXTURE }), log: quietLog() });
   assert.deepEqual(got, FIXTURE);
@@ -338,8 +359,4 @@ test("loadAcademyPotentialP: tændt med gyldige params giver params; mangler de,
   const log = quietLog();
   assert.equal(await loadAcademyPotentialP({ now: FIXED_NOW, supabase: fakeClient({ flag: "on" }), log }), null);
   assert.ok(log.warnings.some((w) => w.includes("missing")));
-  clearPrivateConfigCache();
-  const log2 = quietLog();
-  assert.equal(await loadAcademyPotentialP({ now: FIXED_NOW, supabase: fakeClient({ flag: "on", privateValue: { anchors: FIXTURE.anchors } }), log: log2 }), null);
-  assert.ok(log2.warnings.every((w) => !/\d{2}, \d{2}/.test(w)), "advarslen må ikke indeholde tallene");
 });
