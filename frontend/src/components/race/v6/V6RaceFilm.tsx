@@ -292,7 +292,9 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const ahead = report && time != null ? report.more(km, time) : visible.length < reached.length || v6MoreAhead(lines, km);
   // Grupperne på vejen ved positionen; i mål er alle grupper "fremme", så dér står kun positionen (resultatet er i Resultater).
   const groups = useMemo(() => {
-    if (!story.precise_times || timeTrial || km >= D) return [];
+    if (!story.precise_times || timeTrial) return [];
+    // #6350: en melding efter vinderens målgang viser stadig grupperne på vejen.
+    if (km >= D && !(clock && time != null && time !== Infinity && time > clock.timeAt(D))) return [];
     if (clock && time != null) {
       const now = clock.groupsAt(time, cast);
       return attackStoryOn ? attackGroupsNow(now, groupFrames, { time, km, mine: cast.mine }) : now;

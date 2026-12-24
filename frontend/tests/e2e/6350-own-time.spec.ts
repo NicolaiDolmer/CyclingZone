@@ -210,7 +210,7 @@ test("#6350: tapping a message while the film plays stops the film there", async
 test("#6350: tapping the winner keeps the messages from behind the winner", async ({ page }) => {
   // Vinderen er i mål 2:30:00. Et halvt minut senere bliver North sat ved km 99.
   const late: Event = { km: 99, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "gruppetto-1000", rider_ids: ["r3"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time: 9050 } };
-  const { slider, rows } = await openFilm(page, mistvale(twoPlaces([late])));
+  const { slider, film, rows, ring, groups } = await openFilm(page, mistvale(twoPlaces([late])));
   const behind = lineAt(rows, "km 99", "North");
   await slider.fill("99.5");
   await expect(behind).toHaveCount(0);
@@ -219,6 +219,12 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   await rows.last().click();
   await expect(rows.last()).toHaveAttribute("aria-current", "step");
   await expect(behind).toHaveCount(1);
+  // Et tryk på den viser gruppen, hvor den var, også når vinderen er i mål.
+  await expect(groups).toHaveCount(0);
+  await behind.click();
+  await expect(film).toContainText("km 100 · 2:30:50");
+  await expect(groups.filter({ hasText: "North" })).toHaveCount(1);
+  await expect(ring).toHaveCount(1);
 });
 
 test("#6350: a tap shows the message's own time, also when the front's clock at that place is a little later", async ({ page }) => {

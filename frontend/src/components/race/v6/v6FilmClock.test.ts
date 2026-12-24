@@ -736,6 +736,19 @@ test("en samling i front er selve fronten, også når loggens tid er få sekunde
   assert.ok(Math.abs((at(clock, 6305).get("gruppetto-1000")?.gapS ?? 0) - 160) < 0.5);
 });
 
+test("når vinderen er i mål, kører de andre videre med deres egen afstand til ham", () => {
+  // Vinderen er i mål kl. 9000 og feltet kl. 9090. Rytterne bag feltet er 160 sekunder efter.
+  const { clock } = clockOf(BEHIND);
+  for (const [time, place] of [[9050, 98.8], [9100, 99.3]]) {
+    const now = at(clock, time);
+    assert.equal(now.get("breakaway-0")?.front, true);
+    assert.equal(now.get("breakaway-0")?.gapS, 0);
+    assert.equal(Math.round(now.get("gruppetto-1000")!.gapS), 160);
+    assert.ok(Math.abs(now.get("gruppetto-1000")!.km! - place) < 0.1);
+  }
+  assert.deepEqual([at(clock, 9100).get("peloton-0")?.km, Math.round(at(clock, 9100).get("peloton-0")!.gapS)], [100, 90], "feltet er i mål, og uret går ikke videre for det");
+});
+
 test("den, der kører væk forrest, fører med det samme", () => {
   // Loggens tid er fire sekunder efter urets, og ingen af de to grupper bliver målt igen.
   const { clock } = clockOf([

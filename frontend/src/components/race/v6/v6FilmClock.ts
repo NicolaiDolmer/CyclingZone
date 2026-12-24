@@ -517,7 +517,9 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   const gapOf = (track: Track, time: number) => {
     const line = lineOf(track);
     const km = line.length ? leaderKmAt(line, time) : kmAt(time);
-    return { km, gap: Math.max(0, time - timeOn(front, km)) };
+    // I mål går uret ikke videre for gruppen: så er afstanden den, den kom i mål med.
+    const end = line.at(-1), home = end && end.km >= (D as number) - EPS && end.time < time ? end.time : time;
+    return { km, gap: Math.max(0, home - timeOn(front, km)) };
   };
 
   return {
