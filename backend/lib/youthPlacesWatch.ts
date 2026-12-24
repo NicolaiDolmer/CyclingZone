@@ -4,8 +4,10 @@
 // de åbne grupper minus dem, en manager har. Vagten læser kun: ingen gruppe åbner eller lukker af sig
 // selv. Ved 24 eller færre skal ejeren spørges, om en reservegruppe skal åbnes; ved 10 siger den det igen.
 //
-// Alarmen går til den stille digest (ownerAlertRouting.js), som ender på et offentligt GitHub-issue.
-// Teksten nævner derfor kun grænsen, aldrig hvor mange pladser eller managere der er.
+// Beskeden er en advarsel i Sentry, som kun vi kan se: digesten (ownerAlertRouting.js) ender på et
+// offentligt GitHub-issue, og antallet af grupper er offentligt, så selv en grænse røber antallet af managere.
+// Den har ingen tal og tagger ingen, og der kommer højst én samlet besked pr. dansk døgn.
+import { copenhagenDateString } from "./copenhagenTime.js";
 import { readAll } from "./readAll.ts";
 import { shouldAlertOnChange } from "./opsAlertDedupe.js";
 import { YOUTH_GROUP_SIZE, YOUTH_POOL_SQUADS } from "./youthPoolAssignment.js";
@@ -19,6 +21,7 @@ interface SquadPlaces { squad: Squad; groups: number; left: number }
 /** Grænserne, laveste først: ejerens 24 (én hel gruppe) og en påmindelse, når det haster. */
 export const PLACES_ALERT_LEVELS: readonly number[] = Object.freeze([10, YOUTH_GROUP_SIZE]);
 const SQUAD_NAME: Record<Squad, string> = { u23: "U23", junior: "Junior" };
+const LEVEL_NAME = new Map([[10, "meget få"], [YOUTH_GROUP_SIZE, "få"]]);
 
 export function placesLeft({ groups, teams }: { groups: readonly Group[]; teams: readonly Team[] }): SquadPlaces[] {
   return (YOUTH_POOL_SQUADS as readonly Squad[]).flatMap((squad) => {
@@ -30,30 +33,36 @@ export function placesLeft({ groups, teams }: { groups: readonly Group[]; teams:
   });
 }
 
-export async function runYouthPlacesWatch({ supabase, sendWebhookFn, getOpsWebhookFn, captureExceptionFn, now = new Date() }: {
-  supabase: any; sendWebhookFn: (url: string | null, payload: unknown) => Promise<unknown>;
-  getOpsWebhookFn?: () => Promise<string | null>; captureExceptionFn?: (err: unknown, context?: unknown) => void; now?: Date;
+export async function runYouthPlacesWatch({ supabase, captureExceptionFn, now = new Date() }: {
+  supabase: any; captureExceptionFn: (err: unknown, context?: Record<string, unknown>) => void; now?: Date;
 }) {
   const [groups, teams] = await Promise.all([
     readAll(() => supabase.from("league_divisions").select("id, squad, retired_at").in("squad", [...YOUTH_POOL_SQUADS])),
     readAll(() => supabase.from("teams").select("id, is_ai, u23_league_division_id, junior_league_division_id")),
   ]);
   const squads = placesLeft({ groups: groups as unknown as Group[], teams: teams as unknown as Team[] });
-  const alerted: Squad[] = [];
-  for (const { squad, left } of squads) {
-    const level = PLACES_ALERT_LEVELS.find((limit) => left <= limit);
-    // Også uden alarm: signaturen nulstilles, så næste gang der er få pladser, siger vagten til igen.
-    const { alert } = await shouldAlertOnChange({
-      supabase, alertKey: `youth-places-${squad}`, signature: level === undefined ? "" : `level-${level}`, now, captureExceptionFn,
-    });
-    if (level === undefined || !alert) continue;
-    await sendWebhookFn(getOpsWebhookFn ? await getOpsWebhookFn() : null, {
-      embeds: [{
-        title: `${SQUAD_NAME[squad]}: ${level} eller færre pladser til managere i ungdomsløbene`,
-        description: "Spørg ejeren, om en reservegruppe skal åbnes. Ingen gruppe åbner af sig selv (#8931).",
-      }],
-    });
-    alerted.push(squad);
+  const state = (alertKey: string, signature: string, claim: boolean) =>
+    shouldAlertOnChange({ supabase, alertKey, signature, claim, now, captureExceptionFn, alertOnReadError: false });
+
+  // Hver grænse husker for sig selv, om den er sagt. Er der plads igen, nulstilles den uden en besked.
+  const unsaid: { squad: Squad; key: string }[] = [];
+  for (const { squad, left } of squads) for (const limit of PLACES_ALERT_LEVELS) {
+    const key = `youth-places-${squad}-${limit}`, low = left <= limit;
+    const { alert } = await state(key, low ? "low" : "", !low);
+    if (low && alert) unsaid.push({ squad, key });
   }
-  return { squads, alerted };
+  if (!unsaid.length) return { squads, alerted: [] as Squad[] };
+
+  // Dagens ene besked. Er den brugt, venter resten til i morgen; kan den ikke gemmes, sendes intet.
+  const today = copenhagenDateString(now), DAY = "youth-places-day";
+  if (!(await state(DAY, today, true)).alert || (await state(DAY, today, false)).alert) return { squads, alerted: [] as Squad[] };
+
+  const low = squads.flatMap(({ squad, left }) => {
+    const limit = PLACES_ALERT_LEVELS.find((l) => left <= l);
+    return limit === undefined ? [] : [`${SQUAD_NAME[squad]}: ${LEVEL_NAME.get(limit)}`];
+  });
+  captureExceptionFn(new Error(`Ungdomsløb: få pladser tilbage til managere (${low.join(", ")}). Spørg ejeren, om en reservegruppe skal åbnes. Ingen gruppe åbner af sig selv.`),
+    { level: "warning", fingerprint: ["youth-places-watch"], tags: { cron: "youth-places-watch" } });
+  for (const { key } of unsaid) await state(key, "low", true);
+  return { squads, alerted: [...new Set(unsaid.map((u) => u.squad))] };
 }

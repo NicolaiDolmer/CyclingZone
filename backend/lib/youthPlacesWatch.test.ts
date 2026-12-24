@@ -2,7 +2,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { placesLeft, runYouthPlacesWatch } from "./youthPlacesWatch.ts";
-import { isOwnerAlert, digestLogLine } from "./ownerAlertRouting.js";
 
 type Row = Record<string, any>;
 const COLUMN: Record<string, string> = { u23: "u23_league_division_id", junior: "junior_league_division_id" };
@@ -38,10 +37,11 @@ function fakeDb(tables: Record<string, Row[]>, fail?: string) {
     },
   };
 }
-const watch = async (db: any) => {
+const day = (n: number, hour = 9) => new Date(Date.UTC(2027, 0, n, hour));
+const watch = async (db: any, now = day(1)) => {
   const sent: any[] = [];
-  const result = await runYouthPlacesWatch({ supabase: db, sendWebhookFn: async (_url: unknown, payload: any) => { sent.push(payload); return true; } });
-  return { result, sent, text: sent.map((p) => digestLogLine(p)).join("\n") };
+  const result = await runYouthPlacesWatch({ supabase: db, now, captureExceptionFn: (error: any, context: any) => { sent.push({ text: error.message, ...context }); } });
+  return { result, sent, text: sent.map((p) => p.text).join("\n") };
 };
 const juniorDb = (count: number) => fakeDb({
   league_divisions: [group(1, "junior"), group(2, "junior")],
@@ -60,48 +60,67 @@ test("en trup uden åbne grupper har ingen pladser at holde øje med", () => {
   assert.deepEqual(placesLeft({ groups: [], teams: [] }), []);
 });
 
-test("25 pladser er stille, 24 giver en alarm", async () => {
+test("25 pladser er stille, 24 giver en besked", async () => {
   assert.equal((await watch(juniorDb(23))).sent.length, 0);
   const { sent, text } = await watch(juniorDb(24));
   assert.equal(sent.length, 1);
-  assert.match(text, /junior/i);
-  assert.match(text, /24 eller færre/);
+  assert.match(text, /Junior: få/);
 });
 
-test("samme tilstand giver kun én alarm, og ved 10 kommer den næste", async () => {
-  const db = juniorDb(30);
+test("samme tilstand siges kun én gang, og ved 10 kommer den næste", async () => {
+  const db = juniorDb(30), set = (n: number) => { db.tables.teams = juniorDb(n).tables.teams; };
   assert.equal((await watch(db)).sent.length, 1);
-  assert.equal((await watch(db)).sent.length, 0);
-  db.tables.teams = juniorDb(37).tables.teams;
-  assert.equal((await watch(db)).sent.length, 0, "11 pladser er stadig samme trin");
-  db.tables.teams = juniorDb(38).tables.teams;
-  assert.match((await watch(db)).text, /10 eller færre/);
+  assert.equal((await watch(db, day(2))).sent.length, 0);
+  set(37);
+  assert.equal((await watch(db, day(3))).sent.length, 0, "11 pladser er stadig samme trin");
+  set(38);
+  assert.match((await watch(db, day(4))).text, /Junior: meget få/);
+  set(37);
+  assert.equal((await watch(db, day(5))).sent.length, 0, "det, at der bliver flere pladser, er ikke en besked");
 });
 
-test("trupperne har hver sin alarm: U23 kan ringe, selv om junior allerede har gjort det", async () => {
-  const db = juniorDb(30);
-  await watch(db);
-  db.tables.league_divisions.push(group(3, "u23"));
-  const { sent, text } = await watch(db);
+test("højst én samlet besked pr. dansk døgn: begge trupper står i den, og resten venter til næste dag", async () => {
+  const both = juniorDb(30);
+  both.tables.league_divisions.push(group(3, "u23"));
+  const { sent, text } = await watch(both);
   assert.equal(sent.length, 1);
-  assert.match(text, /U23/);
-  assert.doesNotMatch(text, /junior/i);
+  assert.match(text, /U23: få/);
+  assert.match(text, /Junior: få/);
+
+  const db = juniorDb(30);
+  assert.equal((await watch(db, day(1, 8))).sent.length, 1);
+  for (const [i, n] of [38, 5, 30, 38, 5, 38].entries()) {
+    db.tables.teams = juniorDb(n).tables.teams;
+    assert.equal((await watch(db, day(1, 9 + i))).sent.length, 0, `time ${9 + i}`);
+  }
+  assert.equal((await watch(db, day(1, 22))).sent.length, 0, "kl. 23 dansk tid er samme dag");
+  assert.match((await watch(db, day(1, 23))).text, /Junior: meget få/, "midnat i Danmark er en ny dag, og det, der ventede, bliver sagt");
 });
 
-test("bliver der plads igen, kan alarmen ringe næste gang, der er få", async () => {
+test("bliver der plads igen, siger vagten til, næste gang der er få", async () => {
   const db = juniorDb(30);
   await watch(db);
   db.tables.teams = juniorDb(5).tables.teams;
-  assert.equal((await watch(db)).sent.length, 0);
+  assert.equal((await watch(db, day(2))).sent.length, 0);
   db.tables.teams = juniorDb(30).tables.teams;
-  assert.equal((await watch(db)).sent.length, 1);
+  assert.equal((await watch(db, day(3))).sent.length, 1);
 });
 
-test("alarmen pinger ikke på Discord og nævner ikke det faktiske antal (den ender på et offentligt issue)", async () => {
+test("beskeden er en advarsel i én fast gruppe i Sentry og har ingen tal, tags af personer eller links", async () => {
   const { sent, result, text } = await watch(juniorDb(31));
-  assert.equal(isOwnerAlert(sent[0]), false);
+  assert.deepEqual([sent[0].level, sent[0].fingerprint], ["warning", ["youth-places-watch"]]);
   assert.equal(result.squads[0].left, 17);
-  assert.doesNotMatch(text, /\b(17|31)\b/);
+  assert.doesNotMatch(text.replaceAll("U23", ""), /\d|@|http/);
+});
+
+test("kan dagens besked ikke gemmes eller læses, bliver den ikke sendt igen og igen", async () => {
+  const db = fakeDb(juniorDb(30).tables, "ops_alert_state");
+  const { sent } = await watch(db);
+  assert.ok(sent.length > 0, "fejlen bliver meldt");
+  assert.ok(sent.every((p) => /ops_alert_state/.test(p.text)));
+  const readOnly = juniorDb(30), from = readOnly.from.bind(readOnly);
+  readOnly.from = (table: string) => Object.assign(from(table), { upsert: async () => ({ error: { message: "nede" } }) });
+  assert.ok((await watch(readOnly)).sent.every((p) => /ops_alert_state/.test(p.text)));
 });
 
 test("kan holdene ikke læses, fejler vagten højt i stedet for at melde alt frit", async () => {
