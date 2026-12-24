@@ -157,7 +157,7 @@ export async function runRelaunchSeason1(supabase, {
     summary.aiTeams = { skipped: "dryRun" };
   } else {
     summary.aiTeamsCleared = await d.clearAllAiTeams(supabase);
-    summary.aiTeams = await d.generateAndAllocateAiTeams({ supabase, seed });
+    summary.aiTeams = await d.generateAndAllocateAiTeams({ supabase, seed, openingSeasonNumber: 1 });
   }
 
   // 6. Frisk sæson 1 (sæson 0 → transition 0→1). Springes i dry-run (kræver sæson-0-row).

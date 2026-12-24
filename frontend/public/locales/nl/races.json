@@ -1453,7 +1453,7 @@
       },
       "stageMeta": "Etappe {number} · vergrendelt {time}",
       "sprintTrainRiders": "{count, plural, =0 {Niemand} one {# renner} other {# renners}} voor {name}",
-      "sprintTrainNone": "Geen sprinter in dit team.",
+      "sprintTrainNone": "Geen renner heeft de rol Sprinter.",
       "locked": "Vergrendeld",
       "lockedStage": "Etappe {number} vergrendeld om {time}. Dit is waarmee je ze op pad stuurde.",
       "lockedStageNoTime": "Etappe {number} is vergrendeld. Dit is waarmee je ze op pad stuurde.",
@@ -1940,7 +1940,9 @@
         "gc_reaction_batch_no_workers": "{count} {scope, select, others {andere ploegen} other {ploegen}} zagen de dreiging, maar hadden geen vrije renners in de groep om te reageren.",
         "gc_context_missing": "De klassementsstand van vóór deze etappe is niet beschikbaar, dus vandaag reageert geen enkele ploeg op een dreiging in het klassement.",
         "own_riders_ahead": "De ploeg van {rider} jaagt niet na. Ze heeft {riders} voorop.",
-        "own_riders_ahead_team": "De ploeg van {riders} jaagt niet na. Ze heeft {count, plural, one {hem} other {hen}} voorop."
+        "own_riders_ahead_team": "De ploeg van {riders} jaagt niet na. Ze heeft {count, plural, one {hem} other {hen}} voorop.",
+        "own_riders_ahead_self": "De ploeg van {rider} jaagt niet na. Ze heeft hem voorop.",
+        "own_riders_ahead_self_mates": "De ploeg van {rider} jaagt niet na. Ze heeft hem voorop met {riders}."
       }
     },
     "recap": {

@@ -22,7 +22,7 @@ async function open(page: Page, path: string, { peaks = true } = {}) {
   await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true } }));
   await answer("**/api/races/*/selection", (url) => planningSelectionSeed(url.pathname.split("/").at(-2)!));
   await answer("**/api/races/selection/season**", (url) => (url.searchParams.get("season_number") === "2"
-    ? { ...PLANNING_SEASON_SEED, season: { id: "s2", number: 2 }, readOnly: true, entries: [] }
+    ? { ...PLANNING_SEASON_SEED, season: { id: "s2", number: 2 }, readOnly: true, entries: [], races: PLANNING_SEASON_SEED.races.map((race) => ({ ...race, status: "scheduled", lineupLocked: false })) }
     : PLANNING_SEASON_SEED));
   if (peaks) await answer("**/api/peak-plans/board**", (url) => (url.searchParams.get("season_number") === "2"
     ? { ...previewPlannerBoard(), season: { id: "s2", number: 2 }, availableSeasons: seasons, divisionPending: true, expectedDivision: 3 }
@@ -55,6 +55,16 @@ test("et løb åbnet fra Sæson: browserens tilbage fører til Sæson igen", asy
   await page.getByTestId("season-timeline").getByRole("button", { name: "Gran Premio di Rovigo" }).click();
   await expect(page).toHaveURL(/race=wb-rovigo/);
   await expect(page.getByTestId("season-matrix-view")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/mode=season/);
+  await expect(page.getByTestId("season-timeline")).toBeVisible();
+});
+
+test("er løbet allerede valgt, fører browserens tilbage også til Sæson igen", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season&race=wb-rovigo");
+  await page.getByTestId("season-timeline").getByRole("button", { name: "Gran Premio di Rovigo" }).click();
+  await expect(page.getByTestId("season-matrix-view")).toHaveCount(0);
+  await expect(page.getByTestId("planning-workbench")).toHaveAccessibleName("Gran Premio di Rovigo");
   await page.goBack();
   await expect(page).toHaveURL(/mode=season/);
   await expect(page.getByTestId("season-timeline")).toBeVisible();
@@ -93,6 +103,12 @@ test("en kommende sæson siger, hvornår den starter, og at divisionen kun er fo
   await expect(page).toHaveURL(/season=2/);
   await expect(page.getByTestId("season-starts-on")).toHaveText(/^Starter \d+\. \S+/);
   await expect(page.getByTestId("season-expected-division")).toHaveText("Viser division 3, som du er i nu. Din division i sæson 2 afgøres ved sæsonskiftet.");
+  // Skrivebeskyttet: intet løb beder om ryttere endnu.
+  const future = page.getByTestId("season-timeline");
+  await expect(future.locator('button[data-state="planned"]').first()).toBeVisible();
+  await expect(future.locator('button[data-state="missing"]')).toHaveCount(0);
+  await expect(future.getByText("0/6", { exact: true })).toHaveCount(0);
+  await expect(future.getByText("Mangler ryttere", { exact: true })).toHaveCount(0);
   await shot(page, "saeson2");
   await page.reload();
   await expect(page.getByTestId("season-expected-division")).toBeVisible();
@@ -125,6 +141,35 @@ test("rollen forklares i løbets terræn: hover og tastatur på computer, ?-knap
   await expect(bubble).toHaveCount(0);
   await captain.getByRole("combobox", { name: /^Rolle for/ }).focus();
   await expect(bubble).toHaveText(text);
+});
+
+test("delt kaptajn og luksushjælper forklares også", async ({ page, isMobile }) => {
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [
+    { race_id: "wb-preview", stage_number: 1, profile_type: "mountain", finale_type: "long_climb", distance_km: 160, elevation_gain_m: 3200 },
+  ]));
+  await open(page, "/planning/workbench");
+  await page.route("**/api/races/*/selection", (route) => (route.request().method() === "GET"
+    ? json(route, { ...planningSelectionSeed("wb-preview"), sprint_leader_allowed: true })
+    : route.fallback()));
+  await page.goto("/planning/workbench?race=wb-preview");
+  const role = page.getByRole("combobox", { name: /^Rolle for/ }).locator("visible=true").nth(1);
+  for (const [value, text] of [["co_captain", "Beskyttet som kaptajnen. Kaptajnen får hjælp først."], ["luxury_helper", "Han sparer sig og arbejder for kaptajnen på den afgørende stigning. Stigningen ændrer du i etapeplanen."]]) {
+    await role.selectOption(value);
+    const row = page.getByTestId("planning-squad-row").filter({ has: page.locator("select").locator("visible=true").filter({ has: page.locator(`option[value="${value}"]:checked`) }) }).first();
+    if (isMobile) await row.getByTestId("planning-role-help").click();
+    else { await page.mouse.move(2, 2); await row.getByRole("combobox", { name: /^Rolle for/ }).hover(); }
+    await expect(page.getByRole("tooltip")).toHaveText(text);
+    // Rollens navn skal kunne ses helt i vælgeren.
+    expect(await role.evaluate((el: HTMLSelectElement) => {
+      const css = getComputedStyle(el);
+      const pen = document.createElement("canvas").getContext("2d")!;
+      pen.font = css.font;
+      return el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - pen.measureText(el.selectedOptions[0].text).width;
+    })).toBeGreaterThanOrEqual(0);
+    expect(await page.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await shot(page, `rolle-${value}`);
+    if (isMobile) await page.keyboard.press("Escape");
+  }
 });
 
 test("Topper her og Formhul her står på rytterens linje, uden at linjen bliver højere på computer", async ({ page, isMobile }) => {

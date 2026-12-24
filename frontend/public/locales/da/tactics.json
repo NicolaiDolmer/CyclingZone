@@ -63,7 +63,7 @@
     "tryBreak": "Prøv udbruddet",
     "sprintTrain": "Sprinttog",
     "notForRole": "Ikke for denne rolle.",
-    "noSprintCaptain": "Holdet har ingen sprinter.",
+    "noSprintCaptain": "Ingen rytter har rollen Sprinter.",
     "trainAfterBreak": "En rytter i udbruddet kan ikke trække spurten.",
     "quickNoOpeningTask": "Planen starter med en slutopgave.",
     "quickInvalidPlan": "Valget gør etapeplanen ugyldig.",

@@ -130,7 +130,7 @@ async function allocateAiWith(appConfig, pool) {
   const supabase = fakeSupabase(appConfig);
   await assert.rejects(
     aiTestables.defaultAllocateSquadForTeam(supabase, "ai-wiring", {
-      pool, baseSeed: 2026, ordinal: 0, generate: spyGenerate(generateFictionalRiders, seen),
+      pool, baseSeed: 2026, ordinal: 0, openingSeasonNumber: 1, generate: spyGenerate(generateFictionalRiders, seen),
     }),
     new RegExp(INSERT_STOP),
   );

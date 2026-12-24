@@ -38,6 +38,7 @@ import { usePeakBoardData } from "../components/planning/PeakView.tsx";
 import { BulkMenu, BulkDraftBar, BulkRowMark, BulkOpenRaceNote, CheckedCount, type BulkPlan } from "../components/planning/BulkActions.tsx";
 import { formatShortDate } from "../components/planning/planningUi.tsx";
 import PlanningHeadLine from "../components/planning/PlanningHeadLine.tsx";
+import { WithSeasonChangeLine } from "../components/SeasonChangeLine.tsx"; // #9785
 import OnboardingTour from "../components/OnboardingTour.jsx";
 import { planningTourSteps } from "../components/planning/planningTour.ts";
 import { readTour } from "../lib/onboardingTour.js";
@@ -56,6 +57,7 @@ import {
   paramsForPhoneView,
   phoneViewFrom,
   phoneViewOf,
+  planningPlaceFrom,
   shownMode,
   PHONE_VIEWS,
   PLANNING_MODES,
@@ -480,7 +482,7 @@ function Workbench() {
       // Paa en smal skaerm aabner et tryk altid arket (ogsaa paa det valgte loeb eller med bjaelken for ugemte aendringer).
       // Skifter loebet ("go"), aabner selectRace arket sammen med det nye loeb.
       // Staar loebet skjult paa siden med noget ugemt, viser et tryk paa det samme loeb det igen.
-      if (step === "none" && narrow && phoneView !== "race" && !useSheetRef.current) setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
+      if (step === "none" && !toWeek && narrow && phoneView !== "race" && !useSheetRef.current) setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
       else if (step !== "go" && useSheetRef.current) setSheetOpen(true);
       if (step === "queue") setQueuedId(id);
       else if (step === "ask") setPendingId(id);
@@ -750,10 +752,10 @@ function Workbench() {
     },
     [setSearchParams],
   );
-  // Et loeb aabnet fra Saeson, uden at loebet skifter: Uge paa computeren, Loeb paa telefonen.
+  // Et loeb aabnet fra Saeson, uden at loebet skifter: Uge paa computeren, Loeb paa telefonen. Et nyt trin i
+  // historikken, saa browserens tilbage foerer til Saeson, ligesom naar loebet skifter.
   const showWeekRace = () => {
-    if (narrow) setSearchParams((prev) => paramsForPhoneView(prev, "race"), { replace: true });
-    else changeMode("week");
+    setSearchParams((prev) => (narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week")));
   };
 
   // #8811 (Codex P1 paa #8790): Saeson-matrixen og dags-tavlen melder deres ugemte kladde hertil. Et skift,
@@ -816,18 +818,8 @@ function Workbench() {
   const mayLeave = () =>
     !(workbenchRef.current?.isDirty() || hasDraft || seasonDirty || boardDirty) || window.confirm(tr("racehub.leaveUnsaved"));
   // Et nyt trin paa selve siden ("Andre divisioner", browserens tilbage og frem) kan skifte flade eller loeb.
-  const placeOf = (params: URLSearchParams) => {
-    const day = Number.parseInt(params.get("day") ?? "", 10);
-    const asked = params.get("race");
-    const placeMode = shownMode(params, narrow ? remembered : null);
-    return {
-      surface: embeddedSurface(placeMode, Number.isFinite(day)),
-      day: Number.isFinite(day) ? day : null,
-      scope: params.get("scope") ?? "mine",
-      raceId: (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null,
-      week: placeMode === "week" && !Number.isFinite(day),
-    };
-  };
+  const placeOf = (params: URLSearchParams) =>
+    planningPlaceFrom(params, narrow ? remembered : null, (asked) => (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null);
   const mayMove = (search: string) => {
     const key = moveConfirmKey(placeOf(searchParams), placeOf(new URLSearchParams(search)), {
       season: seasonDirty,
@@ -1145,11 +1137,15 @@ function Workbench() {
     );
   } else if (mode === "month") {
     other = (
-      <Suspense fallback={loader}>
-        <I18nReadyGate ns="calendar">
-          <CalendarPage embedded />
-        </I18nReadyGate>
-      </Suspense>
+      <WithSeasonChangeLine>
+        {(waiting) => (
+          <Suspense fallback={loader}>
+            <I18nReadyGate ns="calendar">
+              <CalendarPage embedded waiting={waiting} />
+            </I18nReadyGate>
+          </Suspense>
+        )}
+      </WithSeasonChangeLine>
     );
   }
 
