@@ -18,20 +18,8 @@ import { deriveForRiderIds } from "./backfillCores.js";
 import { ageForSeason, seasonReferenceYear, LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
 import { academyIntakePlacementSquads, squadCapRpcArgs, SQUAD_CAPS } from "./squads.js";
 import { isMissingSchemaError, signingFeeForSource } from "./academyIntakeSource.ts";
-
-// Deterministisk 32-bit hash (FNV-1a) — samme algoritme som
-// starterSquadAllocator.hashStringToSeed, bevidst dupliceret (få linjer) for ikke
-// at koble akademi-intake til startholds-allokatoren. Bruges til per-hold PRNG-seed
-// så to nye hold ikke får identiske kuld, men hvert hold er reproducerbart.
-export function hashStringToSeed(str) {
-  let h = 0x811c9dc5;
-  const s = String(str ?? "");
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
+import { loadAcademyPotentialP } from "./potentialP6110Load.js";
+import { cohortRng } from "./academyCohortRng.ts";
 
 // VAGT (#3632) på SKRIVE-stien: ingen ny akademi-rytter må lande i `riders` uden
 // et to-delt anlæg. drawArchetypePair kaster allerede, men vagten står her fordi
@@ -146,6 +134,8 @@ export { fetchExistingFoldedRiderNames };
  *   (5844) source: academy_intake.source; null = kolonnen sendes IKKE
  *   (DB-default 'intake'), så de eksisterende stier skriver præcis samme payload
  *   som før migrationen.
+ *   (8521) loadPotentialP: henter den aftalte fordeling af potentiale. Kernen gør det
+ *   selv, så intet kuld kan blive trukket uden den; null = den gamle fordeling.
  * @returns {Promise<string[]>} de nyindsatte akademi-rytteres id'er
  */
 export async function seedAcademyCohortForTeam(supabase, {
@@ -159,6 +149,7 @@ export async function seedAcademyCohortForTeam(supabase, {
   generatorOptions = null,
   atomicSeasonIntake = false,
   source = /** @type {string|null} */ (null), // #6155: "pull" fra ugens hent-knap
+  loadPotentialP = loadAcademyPotentialP,
 }) {
   const candidates = generateAcademyCandidates({
     rng,
@@ -167,6 +158,7 @@ export async function seedAcademyCohortForTeam(supabase, {
     identityBasis: identityBasis || null,
     countOverride,
     ...(generatorOptions ?? {}),
+    potentialP: await loadPotentialP({ supabase }),
   });
 
   // #2064/#2493: generation_tag = 's<sæsonnummer>' på alle ungdoms-genererede ryttere.
@@ -232,6 +224,7 @@ export async function seedAcademyCohortForTeam(supabase, {
  * @param {number}  [opts.seed=2026]
  * @param {Function} [opts.getManagerTeams]  DI-hook til tests (returnerer hold med season_1_identity_basis)
  * @param {Function} [opts.deriveRiders]     DI-hook til tests; default deriveForRiderIds (afled-pipeline)
+ * @param {Function} [opts.loadPotentialP]   DI-hook til tests; default loadAcademyPotentialP (#8521)
  * @returns {Promise<{dryRun, teams, candidates} | {dryRun, teams, candidates, note}>}
  */
 export async function runAcademyIntake(supabase, {
@@ -239,6 +232,7 @@ export async function runAcademyIntake(supabase, {
   seed = 2026,
   getManagerTeams,
   deriveRiders = deriveForRiderIds,
+  loadPotentialP = loadAcademyPotentialP,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
 
@@ -295,6 +289,9 @@ export async function runAcademyIntake(supabase, {
   let totalTeams = 0;
   let totalCandidates = 0;
   const insertedRiderIds = []; // alle nyindsatte akademi-ryttere (til afled-pipeline)
+  // #8521: fordelingen læses én gang pr. kørsel, så alle hold får den samme, og prøvekørslen
+  // trækker med samme fordeling som den rigtige kørsel.
+  const potentialP = await loadPotentialP({ supabase });
 
   for (const team of teams) {
     if (seededTeamIds.has(team.id)) continue; // allerede behandlet
@@ -308,6 +305,7 @@ export async function runAcademyIntake(supabase, {
         referenceYear,
         existingNames,
         identityBasis: team.season_1_identity_basis || null,
+        potentialP,
       });
       totalTeams++;
       totalCandidates += candidates.length;
@@ -321,6 +319,7 @@ export async function runAcademyIntake(supabase, {
       existingNames,
       rng,
       identityBasis: team.season_1_identity_basis || null,
+      loadPotentialP: async () => potentialP,
     });
     totalTeams++;
     totalCandidates += newIds.length;
@@ -360,22 +359,21 @@ export async function runAcademyIntake(supabase, {
  *     bælte-og-seler beholdes academy_intake-tjekket: rammer markør-NULL stien
  *     et hold der allerede HAR rækker for sæsonen (fx pre-#1584 relaunch-hold
  *     under back-/forward-fill), markeres det blot uden at dobbelt-seede.
- *   • Per-hold PRNG-seed (seed XOR hash(teamId)) → varierede men reproducerbare
- *     kuld på tværs af nye hold; samme determinisme-mønster som start-truppen.
+ *   • Hvert hold får sit eget kuld (cohortRng). Et `seed` giver det samme kuld igen.
  *   • null season_1_identity_basis (et splinternyt post-relaunch hold) er gyldigt
  *     → generateAcademyCandidates falder tilbage til default-nation-vægte.
  *
  * @param {object} supabase
  * @param {string} teamId
  * @param {object} [opts]
- * @param {number}  [opts.seed=2026]
+ * @param {number|null} [opts.seed]           kun prøver og tørkørsler; default null = friske tal
  * @param {object|null} [opts.identityBasis]  nation-bias (default null = default-vægte)
  * @param {Function} [opts.deriveRiders]      DI-hook; default deriveForRiderIds
  * @param {Function} [opts.now]               DI-hook; default () => new Date()
  * @returns {Promise<{teamId, candidates} | {teamId, skipped}>}
  */
 export async function runAcademyIntakeForTeam(supabase, teamId, {
-  seed = 2026,
+  seed = null,
   identityBasis = null,
   deriveRiders = deriveForRiderIds,
   now = () => new Date(),
@@ -411,9 +409,7 @@ export async function runAcademyIntakeForTeam(supabase, teamId, {
   const referenceYear = referenceYearForSeason(season);
   const existingNames = await fetchExistingFoldedRiderNames(supabase, { forTeamBootstrap: true });
 
-  // Per-hold seed: basis-seed XOR hash(teamId) → varieret men reproducerbart kuld.
-  const teamSeed = (((seed >>> 0) ^ hashStringToSeed(teamId)) >>> 0);
-  const rng = makeRng(teamSeed);
+  const rng = cohortRng(seed, teamId);
 
   const newIds = await seedAcademyCohortForTeam(supabase, {
     teamId,
