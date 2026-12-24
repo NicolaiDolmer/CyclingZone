@@ -1335,6 +1335,7 @@ export default function TransfersPage() {
   const titlesTabCounts = useTitlesTabCounts();
   const standardDesktop = tableEngine.standard && !isMobile;
   const roomyBar = useMediaQuery("(min-width: 1400px)");
+  const widestBar = useMediaQuery("(min-width: 1600px)");
   // Bedste rolle nu findes kun i den færdige tabel på computer; uden den står de nyeste øverst.
   const { sort: marketSort, dir: marketSortDir } = shownSort(marketSortState);
   const [marketShown, setMarketShown] = useState(/** @type {string[] | null} */ (null));
@@ -1920,7 +1921,9 @@ export default function TransfersPage() {
   // Uden kolonnen Til salg er der ingen overskrift at trykke på for at få de nyeste øverst igen.
   const canSortNewest = standardDesktop && marketShown && !marketShown.includes("listed") && !(marketSort === "listed" && marketSortDir === "desc");
 
-  // På en smallere skærm ville titellinjen få en linje mere; så står teksten i tællelinjen, der altid kan ses.
+  // Titellinjen må ikke få en linje mere; ellers står teksten i tællelinjen, der altid kan ses. Målt på fem sprog:
+  // fra 1600 px er der altid plads, fra 1400 px kun uden knappen og uden de længere spanske og franske ord.
+  const noteInBar = widestBar || (roomyBar && !canSortNewest && !/^(es|fr)/.test(i18n.language));
   const sortNote = (hiddenSort || canSortNewest) ? (
     <>
       {hiddenSort && <span ref={sortNoteRef} tabIndex={-1} className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>}
@@ -2330,7 +2333,7 @@ export default function TransfersPage() {
                     layout="titleline"
                     titlePage="transfer_market"
                     titleTour="transfers-market-filters"
-                    trailing={roomyBar && sortNote}
+                    trailing={noteInBar && sortNote}
                     filters={riderFilters.filters}
                     onChange={riderFilters.onChange}
                     onReset={riderFilters.onReset}
@@ -2417,7 +2420,7 @@ export default function TransfersPage() {
                     className={`flex flex-wrap items-center justify-between gap-2${standardDesktop ? " min-h-8 border-t border-cz-border bg-cz-card px-2" : ""}`}
                   >
                     <span>{t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}</span>
-                    {!roomyBar && sortNote}
+                    {!noteInBar && sortNote}
                     {/* #2451: "Markér alle" er en stille kontrol, kun når der er egne opslag blandt de viste. */}
                     {selectedListingIds.size === 0 && myVisibleListings.length > 0 && (
                       <button type="button" data-testid="market-select-all" onClick={selectAllVisibleMine} className="min-h-11 text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline sm:min-h-0">

@@ -406,6 +406,31 @@ test.describe("computer", () => {
     await expect(sheet).toContainText("Til salg");
   });
 
+  test("linjen om sortering giver aldrig titellinjen en linje mere, heller ikke på spansk og fransk", async ({ page }) => {
+    await setup(page, { flagOn: true });
+    await openMarket(page, 1440, 900);
+    const height = async () => (await page.getByTestId("table-title-bar").boundingBox())!.height;
+    for (const lang of ["da", "en", "es", "fr", "nl"]) {
+      await page.evaluate((next) => (window as unknown as { __i18n: { changeLanguage: (l: string) => Promise<unknown> } }).__i18n.changeLanguage(next), lang);
+      for (const width of [1400, 1440, 1600]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect.poll(height, { message: `${lang} ${width}` }).toBeLessThan(50);
+        await expect(page.getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
+      }
+    }
+    // Den længste udgave: sorteret efter en skjult kolonne med langt navn, og knappen tilbage til de nyeste.
+    await page.locator('th[data-col-key="bestRole"] button').click();
+    await page.getByTestId("table-columns-open").click();
+    await page.locator('[data-panel-key="bestRole"] [data-act="hide"]').click();
+    await page.keyboard.press("Escape");
+    for (const width of [1400, 1500, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(height, { message: `skjult rolle ${width}` }).toBeLessThan(50);
+      await expect(page.getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("market-sort-newest")).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   test("kontakten tændt: sortering og rækkehandling virker som før", async ({ page }) => {
     await setup(page, { flagOn: true });
     await openMarket(page, 1440, 900);
