@@ -43,7 +43,7 @@ import {
 } from "../components/ui";
 import { useBlockedAction, blockedByField } from "../lib/useBlockedAction.js";
 import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.ts";
-import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
+import { useIsMobileViewport, useMediaQuery } from "../hooks/useMediaQuery.ts";
 import { ABILITY_KEYS } from "../lib/abilities";
 import { getRiderAge, retirementBidWarningTier } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
@@ -1323,6 +1323,7 @@ export default function TransfersPage() {
   const tableEngine = useTableEngine("transfers");
   const titlesTabCounts = useTitlesTabCounts();
   const standardDesktop = tableEngine.standard && !isMobile;
+  const roomyBar = useMediaQuery("(min-width: 1400px)");
   // Bedste rolle nu findes kun i den færdige tabel på computer; uden den står de nyeste øverst.
   const { sort: marketSort, dir: marketSortDir } = marketSortState.sort === "bestRole" && !standardDesktop ? NEWEST_FIRST : marketSortState;
   const [marketShown, setMarketShown] = useState(/** @type {string[] | null} */ (null));
@@ -1908,6 +1909,18 @@ export default function TransfersPage() {
   // Uden kolonnen Til salg er der ingen overskrift at trykke på for at få de nyeste øverst igen.
   const canSortNewest = standardDesktop && marketShown && !marketShown.includes("listed") && !(marketSort === "listed" && marketSortDir === "desc");
 
+  // På en smallere skærm ville titellinjen få en linje mere; så står teksten i tællelinjen, der altid kan ses.
+  const sortNote = (hiddenSort || canSortNewest) ? (
+    <>
+      {hiddenSort && <span className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>}
+      {canSortNewest && (
+        <button type="button" data-testid="market-sort-newest" onClick={() => setMarketSortState(NEWEST_FIRST)} className="whitespace-nowrap text-xs text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">
+          {t("marketSort.newest")}
+        </button>
+      )}
+    </>
+  ) : null;
+
   function marketNameCell(l) {
     const rider = l.rider;
     return (
@@ -2306,16 +2319,7 @@ export default function TransfersPage() {
                     layout="titleline"
                     titlePage="transfer_market"
                     titleTour="transfers-market-filters"
-                    trailing={(hiddenSort || canSortNewest) && (
-                      <>
-                        {hiddenSort && <span className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>}
-                        {canSortNewest && (
-                          <Button variant="ghost" size="sm" data-testid="market-sort-newest" onClick={() => setMarketSortState(NEWEST_FIRST)}>
-                            {t("marketSort.newest")}
-                          </Button>
-                        )}
-                      </>
-                    )}
+                    trailing={roomyBar && sortNote}
                     filters={riderFilters.filters}
                     onChange={riderFilters.onChange}
                     onReset={riderFilters.onReset}
@@ -2402,6 +2406,7 @@ export default function TransfersPage() {
                     className={`flex flex-wrap items-center justify-between gap-2${standardDesktop ? " min-h-8 border-t border-cz-border bg-cz-card px-2" : ""}`}
                   >
                     <span>{t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}</span>
+                    {!roomyBar && sortNote}
                     {/* #2451: "Markér alle" er en stille kontrol, kun når der er egne opslag blandt de viste. */}
                     {selectedListingIds.size === 0 && myVisibleListings.length > 0 && (
                       <button type="button" data-testid="market-select-all" onClick={selectAllVisibleMine} className="min-h-11 text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline sm:min-h-0">

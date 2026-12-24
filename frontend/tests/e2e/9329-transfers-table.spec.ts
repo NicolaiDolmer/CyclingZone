@@ -374,6 +374,12 @@ test.describe("computer", () => {
     await expect(line).toHaveText("Sorteret: Til salg, nyeste først");
     await expect(line).toBeInViewport({ ratio: 1 });
     await checkDesktopFit(page);
+    // En smallere skærm får ikke en linje mere i titellinjen; teksten står i tællelinjen.
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await expect(page.locator("[data-market-count]").getByTestId("market-hidden-sort")).toBeInViewport({ ratio: 1 });
+    await expect(line).toHaveCount(1);
+    expect((await page.getByTestId("table-title-bar").boundingBox())!.height).toBeLessThan(50);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByTestId("table-columns-open").click();
     await page.getByTestId("columns-hidden").locator('[data-panel-key="listed"] [data-act="show"]').click();
     await expect(page.locator('th[data-col-key="listed"]')).toHaveCount(1);
