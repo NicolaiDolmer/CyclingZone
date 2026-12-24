@@ -877,6 +877,18 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
+  - id: titles-tabcounts-9447
+    area: squad
+    title_en: Menu titles and tab counts
+    title_da: Sidetitler og fanetal
+    state: building
+    flag: titles_tabcounts_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Kun visning. Rest i PR."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: keyboard-shortcuts-6915
     area: squad
     title_en: Keyboard shortcuts
@@ -1440,6 +1452,18 @@ features:
     epic: 7250
     verified: 2026-12-18
     note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
+
+  - id: season-change-page
+    area: season
+    title_en: Season change page
+    title_da: Siden Sæsonskiftet
+    state: building
+    ssot: docs/SEASON_TRANSITION_CHECKLIST.md
+    epic: 9785
+    verified: 2026-12-23
+    decision: taend
+    decide_by: 2026-12-25
+    note: "Off, kontakt season_change_page_9785. Tegning: ejer-ja 23/12. Ejeren ser rigtige billeder før merge og tænder selv."
 
   - id: season-auto-transition
     area: season

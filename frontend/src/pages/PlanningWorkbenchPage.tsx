@@ -38,6 +38,7 @@ import { usePeakBoardData } from "../components/planning/PeakView.tsx";
 import { BulkMenu, BulkDraftBar, BulkRowMark, BulkOpenRaceNote, CheckedCount, type BulkPlan } from "../components/planning/BulkActions.tsx";
 import { formatShortDate } from "../components/planning/planningUi.tsx";
 import PlanningHeadLine from "../components/planning/PlanningHeadLine.tsx";
+import { WithSeasonChangeLine } from "../components/SeasonChangeLine.tsx"; // #9785
 import OnboardingTour from "../components/OnboardingTour.jsx";
 import { planningTourSteps } from "../components/planning/planningTour.ts";
 import { readTour } from "../lib/onboardingTour.js";
@@ -1136,11 +1137,15 @@ function Workbench() {
     );
   } else if (mode === "month") {
     other = (
-      <Suspense fallback={loader}>
-        <I18nReadyGate ns="calendar">
-          <CalendarPage embedded />
-        </I18nReadyGate>
-      </Suspense>
+      <WithSeasonChangeLine>
+        {(waiting) => (
+          <Suspense fallback={loader}>
+            <I18nReadyGate ns="calendar">
+              <CalendarPage embedded waiting={waiting} />
+            </I18nReadyGate>
+          </Suspense>
+        )}
+      </WithSeasonChangeLine>
     );
   }
 

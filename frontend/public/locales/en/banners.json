@@ -67,5 +67,11 @@
   "previousDateSettling": {
     "text": "Yesterday's training is being counted. You can save again once it's done.",
     "dismissAriaLabel": "Dismiss message"
+  },
+  "seasonChangeLine": {
+    "day": "The season changes {day} at {time}",
+    "today": "The season changes today at {time}",
+    "started": "The season change is under way",
+    "link": "See what happens"
   }
 }

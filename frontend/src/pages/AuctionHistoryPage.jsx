@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "../lib/supabase";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { stripTabCount } from "../lib/titlesTabCounts.ts";
 import { useNavigate, NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import RiderLink from "../components/RiderLink";
@@ -63,6 +65,9 @@ export default function AuctionHistoryPage() {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation(["auctions", "common"]);
   const { t: tRider } = useTranslation("rider");
+  const titlesTabCounts = useTitlesTabCounts();
+  // #9447: bag titles_tabcounts_9447 uden tal; antallet står allerede på siden.
+  const countLabel = (/** @type {string} */ label) => titlesTabCounts ? stripTabCount(label) : label;
   // #3071: sæson-referenceår til alders-badget (se riderAge.js).
   const { t: tFinance } = useTranslation("finance");
   const [retry, setRetry] = useState(0);
@@ -587,8 +592,8 @@ export default function AuctionHistoryPage() {
     onChange: setFilter,
     options: [
       { value: "all", label: t("history.filterAll") },
-      { value: "won", label: totalsFailed ? t("history.statBought") : t("history.filterBought", { count: myWins }) },
-      { value: "sold", label: totalsFailed ? t("history.statSold") : t("history.filterSold", { count: mySales }) },
+      { value: "won", label: countLabel(totalsFailed ? t("history.statBought") : t("history.filterBought", { count: myWins })) },
+      { value: "sold", label: countLabel(totalsFailed ? t("history.statSold") : t("history.filterSold", { count: mySales })) },
     ],
   };
   const pageCount = Math.ceil(total / PER_PAGE);
