@@ -122,18 +122,6 @@
       "title": "Emprunt créé",
       "message": "Tu as souscrit un emprunt à long terme de {principal} CZ$. Frais : {fee} CZ$. Remboursement total : {totalOwed} CZ$."
     },
-    "emergencyLoan": {
-      "title": "Emprunt d'urgence ouvert",
-      "message": "Ton équipe n'a pas pu couvrir les salaires. Un emprunt d'urgence de {amount} CZ$ a été ouvert automatiquement avec {feeRate} % de frais et {interestRate} % d'intérêts. Dette totale : {totalOwed} CZ$."
-    },
-    "emergencyLoanBreach": {
-      "title": "Plafond de dette dépassé",
-      "message": "Ton emprunt d'urgence porte la dette de l'équipe {breachAmount} CZ$ au-dessus du plafond de la division de {ceiling} CZ$. Tu peux continuer à fonctionner, mais tu DOIS réduire tes coûts (vendre des coureurs, abandonner des contrats de stars) avant la fin de la saison prochaine pour éviter une spirale de dette."
-    },
-    "emergencyLoanEscalation": {
-      "title": "La direction gèle les transferts",
-      "message": "Ton équipe a eu besoin d'un emprunt d'urgence {streak} saisons de suite. La direction gèle les transferts jusqu'à ce que tes finances se stabilisent."
-    },
     "debtCeilingFreeze": {
       "title": "Ta dette dépasse le plafond",
       "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. Tu ne peux pas contracter de nouvel emprunt tant que tu n'es pas repassé sous le plafond lors d'un changement de saison. Tu peux toujours acheter des coureurs avec l'argent que tu as et vendre des coureurs aux enchères ou sur la liste des transferts. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra des coureurs pour toi."
@@ -812,9 +800,7 @@
     "debtCapReached": "Plafond de dette de {ceiling} CZ$ atteint pour cette division",
     "loanMarketPaused": "Le marché est en pause, tu ne peux donc pas prendre de prêt pour l'instant.",
     "loanTeamFrozen": "Ton équipe est gelée, tu ne peux donc pas prendre de nouveau prêt pour l'instant.",
-    "loanTeamFrozenDebt": "Ton équipe ne peut pas prendre de nouveau prêt, car sa dette dépassait le plafond de la division au changement de saison. Tu peux toujours acheter et vendre des coureurs. Les prêts rouvrent lors d'un changement de saison quand ta dette est au plafond ou en dessous et que tu n'as pas manqué d'argent pour les salaires à deux changements de saison de suite. Les intérêts de prêt comptabilisés au changement ne comptent pas.",
-    "loanTeamFrozenDebtOnly": "Ton équipe ne peut pas prendre de nouveau prêt, car sa dette dépassait le plafond de la division au changement de saison. Tu peux toujours acheter et vendre des coureurs. Les prêts rouvrent lors d'un changement de saison quand ta dette est au plafond ou en dessous. Les intérêts de prêt comptabilisés au changement ne comptent pas.",
-    "loanTeamFrozenEmergency": "Ton équipe a été gelée car son solde a manqué d'argent pour les salaires lors de deux changements de saison de suite. Le gel est levé lors d'un changement de saison où ta dette, sans compter les intérêts de prêt comptabilisés à ce changement, est au plafond de la division ou en dessous, et où ton solde n'a pas manqué d'argent pour les salaires à la fois à ce changement et au précédent. Un changement avec salaire quotidien ou sans salaires à payer compte comme un changement sans manque.",
+    "loanTeamFrozenDebt": "Ton équipe ne peut pas prendre de nouveau prêt, car sa dette dépassait le plafond de la division au changement de saison. Tu peux toujours acheter et vendre des coureurs. Les prêts rouvrent lors d'un changement de saison quand ta dette est au plafond ou en dessous. Les intérêts de prêt comptabilisés au changement ne comptent pas.",
     "loanGateRaceDaysOnly": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici.",
     "loanGateAccountAgeOnly": "Les nouvelles équipes doivent avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Ton équipe a actuellement {accountAgeDays} jour(s).",
     "loanGateEither": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course ou avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici, et ton équipe a {accountAgeDays} jour(s)."

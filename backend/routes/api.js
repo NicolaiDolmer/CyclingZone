@@ -1081,7 +1081,7 @@ router.use("/rankings", rankingReadWithFallback7664(supabase, createRankingsRout
   supabase: createRankingReadClient(supabase), requireAuth, reportError: withShadowFallbackReport(captureException),
   viewerClient: createViewerSupabaseClient,
 }), { captureExceptionFn: captureException }));
-router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError: captureException })); // #4948
+router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, isViewerAdmin: (req) => isViewerAdmin(req, { requireRead: true }), reportError: captureException })); // #4948
 router.use("/academy/v2", createAcademyV2Router({ supabase, requireAuth, writeLimiter: marketWriteLimiter, isViewerBetaTester, reportError: captureException })); // #8081
 router.use(createFirstRaceCardRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #1140
 router.use("/season-change", createSeasonChangeRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #9785
@@ -1200,13 +1200,15 @@ router.post("/email/resend-webhook", (req, res) =>
 // (modsat requireAdmin, som blokerer ikke-admin helt). Bruges nu til at maskere
 // rytter-potentiale for ikke-admins (#1162) i GET /riders/:id. (#669-fiktiv-gaten
 // brugte den også, men er reverteret ved relaunch-cutover — #1447.)
-async function isViewerAdmin(req) {
+// `requireRead`: en fejlet læsning kaster i stedet for at ligne "ikke admin" (#9465).
+async function isViewerAdmin(req, { requireRead = false } = {}) {
   if (!req.user?.id) return false;
-  const { data: u } = await supabase
+  const { data: u, error } = await supabase
     .from("users")
     .select("role")
     .eq("id", req.user.id)
     .single();
+  if (error && requireRead) throw error;
   return u?.role === "admin";
 }
 
@@ -1262,7 +1264,7 @@ async function assertMarketOpen(req, res, scope) {
 export function assertTeamNotTransferFrozen(req, res) {
   if (req.team?.transfer_frozen) {
     res.status(403).json({
-      error: "This is closed for your team because of its debt or emergency loans. You can still buy riders with money you have, and sell riders at auction or on the transfer list.",
+      error: "This is closed for your team because of its debt. You can still buy riders with money you have, and sell riders at auction or on the transfer list.",
       errorCode: "team_transfer_frozen",
     });
     return false;
@@ -16268,7 +16270,7 @@ router.patch("/admin/feature-flags/:key", requireAdmin, adminWriteLimiter, async
         error: `Unknown stage flag: ${key}`, errorCode: "flag_unknown",
       });
     }
-    if (!isValidFlagStage(stage)) {
+    if (!isValidFlagStage(stage, key)) {
       return res.status(400).json({
         error: "stage must be off, beta or on", errorCode: "flag_invalid_stage",
       });
@@ -16326,7 +16328,7 @@ router.patch("/admin/feature-flags/:key", requireAdmin, adminWriteLimiter, async
       admin_user_id: req.user.id,
       action_type: ADMIN_ACTION_TYPE.FEATURE_FLAG_CHANGED,
       description: `Flag ${key} (${flag.label}) sat til ${stage}`,
-      meta: { key, stage, previous: normalizeStageValue(previousRaw), area: flag.area },
+      meta: { key, stage, previous: normalizeStageValue(previousRaw, key), area: flag.area },
     });
     if (logError) captureApiRouteError(logError, req);
 

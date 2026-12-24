@@ -291,7 +291,11 @@
   "marketSort": {
     "label": "Sortér efter",
     "ascAria": "Sortér stigende",
-    "descAria": "Sortér faldende"
+    "descAria": "Sortér faldende",
+    "newest": "Nyeste først",
+    "hiddenNewest": "Sorteret: {column}, nyeste først",
+    "hiddenOldest": "Sorteret: {column}, ældste først",
+    "hidden": "Sorteret: {column}"
   },
   "marketRow": {
     "nation": "Nation",
@@ -317,6 +321,7 @@
     "moreAria": "Mere om {riderName}",
     "openProfile": "Åbn profil",
     "sheetMeta": "{seller} · {age} år",
+    "sheetAge": "{age} år",
     "offerLabel": "Dit tilbud (CZ$)"
   },
   "bulkPrice": {

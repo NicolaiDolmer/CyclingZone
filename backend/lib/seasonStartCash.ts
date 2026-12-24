@@ -14,7 +14,6 @@ import {
 } from "./economyConstants.js";
 import { ACADEMY } from "./academyFlag.ts";
 import { getFacilityUpkeepTotal } from "./facilityEngine.js";
-import { previewEmergencyLoan } from "./loanEngine.js";
 import { isParkedTeam } from "./managerParking.js";
 import { contractSigningBonus } from "./sponsorContractsService.js";
 import { computeBoardBaseModifier, computeSponsorForSeason, resolveSponsorPayout } from "./sponsorEngine.js";
@@ -147,7 +146,6 @@ export type SeasonStartCashInput = {
   /** Ryttere med udløbet kontrakt, der kører et etapeløb færdigt: de bliver på holdet over skiftet. */
   stillRacingRiderIds: ReadonlySet<unknown>;
   loans: CashLoan[];
-  loanConfigs: Parameters<typeof previewEmergencyLoan>[0]["configs"];
   facilities: Array<{ track?: string; tier: number }>;
   staff: Array<{ salary?: number | null }>;
   dailyWages: boolean;
@@ -155,8 +153,6 @@ export type SeasonStartCashInput = {
   academyDriftEnabled: boolean;
   upkeepPerRaceDay: boolean;
   noUpkeep: boolean;
-  /** #8875: intet nødlån ved skiftet; mangler der penge til lønnen, går balancen under nul. */
-  noEmergencyLoan: boolean;
 };
 
 export type SeasonStartCashStep = {
@@ -209,20 +205,11 @@ export function simulateSeasonStartCash(input: SeasonStartCashInput) {
   const staying = input.riders.filter((rider) => !leavesBeforeWages(rider, endingSeasonNumber));
   const paid = ridersOnSeasonPayroll(staying, new Set([...input.retiringRiderIds, ...input.waitingReleaseRiderIds]));
   const wages = input.dailyWages ? 0 : sumSeasonWages(paid);
-  let debt = debtBefore;
-  if (wages > 0 && wages > running && !input.noEmergencyLoan) {
-    const loan = previewEmergencyLoan({
-      configs: input.loanConfigs, currentDebt: debtBefore + loanInterest, amountNeeded: wages - running,
-    });
-    if (loan) {
-      apply("emergency_loan", loan.principal);
-      debt += loan.principal + loan.fee;
-    }
-  }
+  // Saldoen må gå under nul: der oprettes aldrig et lån til lønnen (#9670).
   apply("salary", -wages || 0, {}, true);
 
   const debtCeiling = (DEBT_CEILING_BY_DIVISION as NumberByDivision)[team.division as number] ?? null;
-  const forcedSaleDue = debtCeiling !== null && debt > debtCeiling && (team.debt_breach_streak || 0) >= 1;
+  const forcedSaleDue = debtCeiling !== null && debtBefore > debtCeiling && (team.debt_breach_streak || 0) >= 1;
 
   apply("negative_balance_interest", -negativeBalanceInterest(running) || 0);
   // Frigivelsen venter på et etapeløb eller en ventende frigivelse, så rytteren står stadig

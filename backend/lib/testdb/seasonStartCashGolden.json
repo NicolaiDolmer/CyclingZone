@@ -82,20 +82,19 @@
    ]
   },
   "emergency": {
-   "balance": 0,
+   "balance": -57288,
    "rows": [
     ["sponsor", 437920],
-    ["emergency_loan", 52080],
-    ["salary", -490000]
+    ["salary", -490000],
+    ["interest", -5208]
    ]
   },
   "emergencyClamped": {
-   "balance": -143298,
+   "balance": -171294,
    "rows": [
     ["sponsor", 434278],
-    ["emergency_loan", 25451],
     ["salary", -600000],
-    ["interest", -13027]
+    ["interest", -15572]
    ]
   },
   "emergencyNoHeadroom": {
@@ -122,10 +121,10 @@
    ]
   },
   "parked": {
-   "balance": 0,
+   "balance": -16500,
    "rows": [
-    ["emergency_loan", 15000],
-    ["salary", -45000]
+    ["salary", -45000],
+    ["interest", -1500]
    ]
   },
   "parkedSigning": {
@@ -244,21 +243,20 @@
    ]
   },
   "emergency": {
-   "balance": -20000,
+   "balance": -77288,
    "rows": [
     ["sponsor", 437920],
-    ["emergency_loan", 52080],
     ["salary", -490000],
+    ["interest", -5208],
     ["upkeep", -20000]
    ]
   },
   "emergencyClamped": {
-   "balance": -163298,
+   "balance": -191294,
    "rows": [
     ["sponsor", 434278],
-    ["emergency_loan", 25451],
     ["salary", -600000],
-    ["interest", -13027],
+    ["interest", -15572],
     ["upkeep", -20000]
    ]
   },
@@ -289,10 +287,10 @@
    ]
   },
   "parked": {
-   "balance": -20000,
+   "balance": -36500,
    "rows": [
-    ["emergency_loan", 15000],
     ["salary", -45000],
+    ["interest", -1500],
     ["upkeep", -20000]
    ]
   },
@@ -417,21 +415,20 @@
    ]
   },
   "emergency": {
-   "balance": -20000,
+   "balance": -77288,
    "rows": [
     ["sponsor", 437920],
-    ["emergency_loan", 52080],
     ["salary", -490000],
+    ["interest", -5208],
     ["upkeep", -20000]
    ]
   },
   "emergencyClamped": {
-   "balance": -163298,
+   "balance": -191294,
    "rows": [
     ["sponsor", 434278],
-    ["emergency_loan", 25451],
     ["salary", -600000],
-    ["interest", -13027],
+    ["interest", -15572],
     ["upkeep", -20000]
    ]
   },
@@ -461,10 +458,10 @@
    ]
   },
   "parked": {
-   "balance": -20000,
+   "balance": -36500,
    "rows": [
-    ["emergency_loan", 15000],
     ["salary", -45000],
+    ["interest", -1500],
     ["upkeep", -20000]
    ]
   },
@@ -703,20 +700,19 @@
    ]
   },
   "emergency": {
-   "balance": 0,
+   "balance": -57288,
    "rows": [
     ["sponsor", 437920],
-    ["emergency_loan", 52080],
-    ["salary", -490000]
+    ["salary", -490000],
+    ["interest", -5208]
    ]
   },
   "emergencyClamped": {
-   "balance": -143298,
+   "balance": -171294,
    "rows": [
     ["sponsor", 434278],
-    ["emergency_loan", 25451],
     ["salary", -600000],
-    ["interest", -13027]
+    ["interest", -15572]
    ]
   },
   "emergencyNoHeadroom": {
@@ -743,10 +739,10 @@
    ]
   },
   "parked": {
-   "balance": 0,
+   "balance": -16500,
    "rows": [
-    ["emergency_loan", 15000],
-    ["salary", -45000]
+    ["salary", -45000],
+    ["interest", -1500]
    ]
   },
   "parkedSigning": {
@@ -852,20 +848,19 @@
    ]
   },
   "emergency": {
-   "balance": 0,
+   "balance": -17470,
    "rows": [
     ["sponsor", 474118],
-    ["emergency_loan", 15882],
-    ["salary", -490000]
+    ["salary", -490000],
+    ["interest", -1588]
    ]
   },
   "emergencyClamped": {
-   "balance": -104607,
+   "balance": -132603,
    "rows": [
     ["sponsor", 469452],
-    ["emergency_loan", 25451],
     ["salary", -600000],
-    ["interest", -9510]
+    ["interest", -12055]
    ]
   },
   "emergencyNoHeadroom": {
@@ -892,10 +887,10 @@
    ]
   },
   "parked": {
-   "balance": 0,
+   "balance": -16500,
    "rows": [
-    ["emergency_loan", 15000],
-    ["salary", -45000]
+    ["salary", -45000],
+    ["interest", -1500]
    ]
   },
   "parkedSigning": {

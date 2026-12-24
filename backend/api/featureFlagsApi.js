@@ -30,7 +30,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { evaluateFlagStage } from "../lib/featureStage.js";
 import { TRAIN_NOW_BONUS_FLAG_KEY } from "../lib/trainNowBonus7737.ts";
 import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "../lib/trainNowFlagStages.js";
-import { PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS } from "../lib/stageFlagCatalog.js";
+import { ADMIN_STAGE_FLAG_KEYS, PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS, isAdminStage } from "../lib/stageFlagCatalog.js";
 import { isMidnightSettledDate, parseTrainingMidnightFrom, TRAINING_MIDNIGHT_FROM_KEY } from "../lib/trainingMidnight.js";
 import { DEVELOPMENT_CURVE_B_FLAG_KEY, readDevelopmentCurveBParams } from "../lib/developmentCurveBFlag.ts";
 import { DEVELOPMENT_XP_FLAG_KEY, loadDevelopmentXp } from "../lib/developmentXpFlag.ts";
@@ -65,7 +65,7 @@ async function readFlagRows(supabase, keys) {
  * læses de afledte forudsætninger samtidig. Svar og fejlmeldinger er de samme som én ad gangen.
  */
 // `today` (dansk dato) injiceres i tests (AGENTS.md regel 16); i drift er det dagens dato i Koebenhavn.
-export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, reportError = () => {}, onDegraded = () => {}, today = copenhagenDateString, now = Date.now } = {}) {
+export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, isAdmin = async () => false, reportError = () => {}, onDegraded = () => {}, today = copenhagenDateString, now = Date.now } = {}) {
   const keys = PLAYER_VISIBLE_FLAG_KEYS;
   const readingRows = settle(readFlagRows(supabase, keys));
   const viewerIsBeta = await isBetaTester;
@@ -86,6 +86,13 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
       });
     return [key, enabled];
   }));
+  // #9465: trinnet "admin" er kun tændt for admin. Rollen slås kun op, når en kontakt står dér, og en fejl er off.
+  const adminOnly = ADMIN_STAGE_FLAG_KEYS.filter((key) => isAdminStage(key, stages.get(key)));
+  if (adminOnly.length > 0) {
+    const admin = await settle(isAdmin());
+    if (admin.error) reportError(admin.error, { tags: { route: "/feature-flags", read: "admin_role" } });
+    for (const key of adminOnly) flags[key] = admin.value === true;
+  }
   // Kun en tændt kontakt koster et opslag. `condition_model_v2` bruges af to kontakter og læses én gang.
   const fatigueOn = flags[FATIGUE_NOW_7801_FLAG_KEY] && evaluateFatigueNow7801Flag(stages.get(FATIGUE_NOW_7801_FLAG_KEY));
   const start = (needed, read) => (needed ? settle(read()) : null);
@@ -144,9 +151,10 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
  * @param {object} deps.supabase             service-klienten (samme som api.js)
  * @param {Function} deps.requireAuth        api.js' kanoniske auth-middleware
  * @param {Function} deps.isViewerBetaTester (req) => Promise<boolean>, api.js' laese-gate
+ * @param {Function} [deps.isViewerAdmin]    (req) => Promise<boolean>, api.js' admin-tjek (#9465)
  * @param {Function} [deps.reportError]      (error, context) — captureException i prod
  */
-export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError = () => {}, today = copenhagenDateString, now = Date.now }) {
+export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, isViewerAdmin = async () => false, reportError = () => {}, today = copenhagenDateString, now = Date.now }) {
   const router = express.Router();
 
   // Offentligt endpoint → et direkte rateLimit()-kald (ikke buildLimiter-
@@ -181,7 +189,7 @@ export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTe
     try {
       const isBetaTester = authenticated && isViewerBetaTester(req).then((beta) => beta === true);
       let degraded = false;
-      const flags = await readPlayerFeatureFlags(supabase, { isBetaTester, reportError, onDegraded: () => { degraded = true; }, today, now });
+      const flags = await readPlayerFeatureFlags(supabase, { isBetaTester, isAdmin: async () => authenticated && isViewerAdmin(req), reportError, onDegraded: () => { degraded = true; }, today, now });
       // Svaret afhaenger af viewerens beta-status og af et flag ejeren kan
       // flippe naar som helst: ingen cache, heller ikke i browseren.
       res.set("Cache-Control", "no-store");

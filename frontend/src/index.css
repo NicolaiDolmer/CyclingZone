@@ -1039,6 +1039,11 @@ tr:hover .sticky-name-cell {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+/* #9465: telefonens menu glider op nedefra. */
+@keyframes cz-phone-menu-in {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
 /* #8737: ui/Modal skal se ud som før React Aria, der reserverer rullepanelets
    plads og ellers efterlader en lys stribe til højre for det mørke lag. */
 html:has([data-cz-window]) { scrollbar-gutter: auto !important; }
@@ -1046,12 +1051,14 @@ html:has([data-cz-window]) { scrollbar-gutter: auto !important; }
 .cz-overlay-panel    { animation: cz-overlay-pop var(--dur-slow) var(--ease); }
 .cz-menu-panel       { animation: cz-overlay-pop var(--dur-fast) var(--ease); }
 .cz-toast-item       { animation: cz-toast-in var(--dur) var(--ease); }
+.cz-phone-menu-panel { animation: cz-phone-menu-in 200ms cubic-bezier(0, 0, .2, 1); }
 .cz-tooltip          { transition: opacity var(--dur) var(--ease); }
 @media (prefers-reduced-motion: reduce) {
   .cz-overlay-backdrop,
   .cz-overlay-panel,
   .cz-menu-panel,
-  .cz-toast-item { animation: none; }
+  .cz-toast-item,
+  .cz-phone-menu-panel { animation: none; }
   .cz-tooltip { transition: none; }
 }
 

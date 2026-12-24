@@ -17,8 +17,8 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |-|-|-|-|-|-|-|
 |Long descent chase cap (`race-descent-regroup-cap-7644`)|dormant|`descent_regroup_cap_7644`|[doc](RACE_ENGINE_RULES.md)|#7644|2026-11-04|Slukket; tændes af ejeren.|
 |Attack on a climb of your choice (`race-long-attack-7884`)|building|-|[doc](superpowers/specs/2026-11-12-7884-langt-angreb-design.md)|#7884|2026-11-26|Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler.|
-|Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[doc](GAME_INVARIANTS.md)|#9615|2026-12-21|Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja.|
-|Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7715|2026-11-07|Nøgle time_limit_fatigue_7715 uden række (off).|
+|Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[doc](GAME_INVARIANTS.md)|#9615|2026-12-21|race_stage_atomic_resume_9615 (off). Kræver ejer-ja.|
+|Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7715|2026-11-07|time_limit_fatigue_7715 (off).|
 
 ## race-day
 
@@ -26,7 +26,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|New Race Centre with your live race first (`race-centre-v2`)|building|-|-|#9723|2026-12-22|Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs.|
+|New Race Centre with your live race first (`race-centre-v2`)|building|-|-|#9723|2026-12-22|race_centre_v2_9723 (off).|
 |Race film tells the attack as it happens (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-12-23|Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren.|
 
 ## market
@@ -35,7 +35,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|A won auction always goes through (`auction-no-fall`)|building|-|[doc](superpowers/specs/2026-12-20-9390-auktion-kan-ikke-falde-design.md)|#9390|2026-12-20|Nøgle auction_no_fall_9390 uden række (off). Før tænding: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607).|
+|A won auction always goes through (`auction-no-fall`)|building|-|[doc](superpowers/specs/2026-12-20-9390-auktion-kan-ikke-falde-design.md)|#9390|2026-12-20|auction_no_fall_9390 (off). Krav: #9607.|
 |Auctions across season change (`auctions-across-season-change`)|building|`auctions_cross_season_8875`|[doc](TRANSFER_MARKET_RULES.md)|#8875|2026-12-22|Slukket.|
 |AI and unsolicited bids (`ai-unsolicited-bids`)|idea|-|[doc](TRANSFER_MARKET_RULES.md)|#1310|2026-09-06|Findes ikke i kode.|
 
@@ -48,10 +48,11 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |Shared table (`table-foundation-9329`)|beta|`table_rider_database_9329`|-|#9329|2026-12-24|Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js).|
+|Phone navigation (`phone-navigation-9465`)|dormant|`phone_nav_9465`|[doc](design/TASTE.md)|#9465|2026-12-22|Trin 1. Slukket; ejeren tænder den: først admin (kun ham), så beta, så on.|
 |Empty pages with real content (`empty-states-9447`)|building|`empty_states_9447`|-|#9447|2026-12-22|Slukket. Ønskeliste, Transfers og rytterdatabasen først.|
-|Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.|
-|New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|#5327 indgår i #8696 (ejer 25/11). Eksisterende ryttere ændres ikke.|
-|Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Off. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen.|
+|Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data. Mangler #5348 og #5349.|
+|New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|Eksisterende ryttere ændres ikke.|
+|Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Off. Kun computer.|
 |Menu titles and tab counts (`titles-tabcounts-9447`)|building|`titles_tabcounts_9447`|-|#9447|2026-12-22|Kun visning. Rest i PR.|
 |Join the youth races (`youth-join`)|building|`youth_join`|[doc](YOUTH_RULES.md)|#8931|2026-12-22|Slukket; siden mangler.|
 
@@ -61,12 +62,12 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Development Score B in the engine (`development-score-b-engine`)|dormant|`development_score_v2`|[doc](TRAINING_RULES.md)|#6110|2026-11-13|Parkeret (ejer 31/10) til Udvikling 2.0. Aldrig samtidig med XP. Før tænding: #7584.|
+|Development Score B in the engine (`development-score-b-engine`)|dormant|`development_score_v2`|[doc](TRAINING_RULES.md)|#6110|2026-11-13|Parkeret. Aldrig samtidig med XP (#7584).|
 |Catch-up via racing (`race-day-catchup`)|dormant|`race_day_catchup_enabled`|[doc](TRAINING_RULES.md)|#6950|2026-10-25|Ejer, med Udvikling 2.0.|
-|Race day role base day (`race-day-role-base-day`)|dormant|`race_day_role_base_day_enabled`|[doc](TRAINING_RULES.md)|#6110|2026-11-03|#5950 løsning A (ejer 3/11), underkontakt til race-day-role-yield. Off.|
+|Race day role base day (`race-day-role-base-day`)|dormant|`race_day_role_base_day_enabled`|[doc](TRAINING_RULES.md)|#6110|2026-11-03|Under race-day-role-yield.|
 |Gradual aging (`gradual-aging`)|building|-|[doc](TRAINING_RULES.md)|#8531|2026-12-22|Nøgle gradual_aging_8531, off. Tændes før skiftet 26/12 kl. 17 efter ejer-ja, ellers sker aldringen på én gang som før.|
 |Injuries heal over the off-season (`season-injury-reset`)|building|`season_injury_reset_mode`|[doc](TRAINING_RULES.md)|#5865|2026-11-25|clear i prod siden 25/11.|
-|One race day, one use (`training-race-slot-guard`)|building|-|[doc](TRAINING_RULES.md)|#9248|2026-12-17|Nøgle training_race_slot_guard_9248, off. Ejer-ja kræves (#9472).|
+|One race day, one use (`training-race-slot-guard`)|building|-|[doc](TRAINING_RULES.md)|#9248|2026-12-17|training_race_slot_guard_9248 (off), #9472.|
 
 ## academy
 
@@ -77,9 +78,9 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |AI academy pull (`academy-ai-weekly-pull`)|dormant|-|[doc](YOUTH_RULES.md)|#6666|2026-10-25|Flag academy_ai_weekly_pull_enabled; ikke nu.|
-|Season academy intake (`season-academy-intake`)|dormant|`season_academy_intake_enabled`|[doc](YOUTH_RULES.md)|#2911|2026-10-15|Sikkerhedsventil; off, ejer flipper.|
-|Automatic youth squad promotion (`season-squad-promotion`)|building|-|[doc](YOUTH_RULES.md)|#7323|2026-11-24|Bygget; afventer prøveskiftet (#7325).|
-|Three squads (`three-squads`)|spec|-|[doc](YOUTH_RULES.md)|#2492|2026-09-06|Slice 0 er leveret; resten er spec.|
+|Season academy intake (`season-academy-intake`)|dormant|`season_academy_intake_enabled`|[doc](YOUTH_RULES.md)|#2911|2026-10-15|Sikkerhedsventil; off.|
+|Automatic youth squad promotion (`season-squad-promotion`)|building|-|[doc](YOUTH_RULES.md)|#7323|2026-11-24|Afventer prøveskiftet (#7325).|
+|Three squads (`three-squads`)|spec|-|[doc](YOUTH_RULES.md)|#2492|2026-09-06|Slice 0 er leveret.|
 
 ## season
 
@@ -91,8 +92,8 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |-|-|-|-|-|-|-|
 |New planning page as default (`planning-v2-default-8419`)|beta|-|[doc](PLANNING_CENTER_RULES.md)|#8419|2026-12-24|Beta, kontakt planning_v2_default_8419 (ejer-ja 23/12), set i spillet på ejerens hold 24/12.|
 |Season change page (`season-change-page`)|beta|-|[doc](SEASON_TRANSITION_CHECKLIST.md)|#9785|2026-12-24|Beta 24/12 kl. 12.29, kontakt season_change_page_9785 (ejer-ja), set i spillet på ejerens hold. Til alle fredag 25/12 inden kl. 12.|
-|Auto-generated season calendar (`auto-calendar`)|building|-|[doc](CALENDAR_RULES.md)|#5841|2026-11-25|Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off).|
-|Automatic season transition cron (`season-auto-transition`)|building|-|[doc](CALENDAR_RULES.md)|#9302|2026-12-09|#9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go.|
+|Auto-generated season calendar (`auto-calendar`)|building|-|[doc](CALENDAR_RULES.md)|#5841|2026-11-25|Automatisk fra S7.|
+|Automatic season transition cron (`season-auto-transition`)|building|-|[doc](CALENDAR_RULES.md)|#9302|2026-12-09|Fra S7. Kræver ejer-go.|
 |Season documentary (LLM) (`season-documentary-llm`)|building|`season_documentary_llm_enabled`|-|-|2026-09-06|-|
 
 ## economy
@@ -101,7 +102,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Youth squad upkeep switch at season change (`academy-drift-kill-switch`)|dormant|`academy_drift_enabled`|[doc](SEASON_CUTOVER_RUNBOOK.md)|#5741|2026-10-26|B 18/10 (#6775): slukket i S5. Hjælp må ikke love drift.|
+|Youth squad upkeep switch at season change (`academy-drift-kill-switch`)|dormant|`academy_drift_enabled`|[doc](SEASON_CUTOVER_RUNBOOK.md)|#5741|2026-10-26|Hjælp må ikke love drift.|
 
 ## club
 

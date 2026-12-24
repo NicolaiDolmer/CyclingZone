@@ -42,6 +42,7 @@
       "rules": "Regler",
       "patchNotes": "Patch Notes",
       "roadmap": "Roadmap",
+      "menu": "Menu",
       "logout": "Log ud",
       "admin": "Admin",
       "growth": "Vækst",
@@ -163,6 +164,7 @@
   "a11y": {
     "openMenu": "Åbn menu",
     "navGroupHasNews": "Nyt i denne gruppe",
+    "menuHasNews": "Nyt i menuen",
     "openNotifications": "Indbakke",
     "removeFromComparison": "Fjern fra sammenligning",
     "saveNote": "Gem note",

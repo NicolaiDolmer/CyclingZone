@@ -87,7 +87,7 @@ const POTENTIAL_ESTIMATE_ON = Object.freeze({ flag: "potential_estimate_display"
 const RACE_SLOT_GUARD_OFF = Object.freeze({ flag: "training_race_slot_guard_9248", when: false });
 const RACE_SLOT_GUARD_ON = Object.freeze({ flag: "training_race_slot_guard_9248", when: true });
 
-// #8875: auktioner hen over sæsonskiftet, og intet nødlån ved skiftet. Off = dagens tekst,
+// #8875: auktioner hen over sæsonskiftet. Off = dagens tekst,
 // on = "<blok>CrossSeason"-tvillingen.
 const CROSS_SEASON_OFF = Object.freeze({ flag: "auctions_cross_season_8875", when: false });
 const CROSS_SEASON_ON = Object.freeze({ flag: "auctions_cross_season_8875", when: true });
@@ -96,6 +96,11 @@ const CROSS_SEASON_ON = Object.freeze({ flag: "auctions_cross_season_8875", when
 // fanerne, on = "<svar>NewPlanning"-tvillingen. (Blokken om den nye side foelger planning_workbench i SECTION_DEFS.)
 const NEW_PLANNING_OFF = Object.freeze({ flag: "planning_v2_default_8419", when: false });
 const NEW_PLANNING_ON = Object.freeze({ flag: "planning_v2_default_8419", when: true });
+
+// #8531: aldringens point falder ét ad gangen gennem sæsonen. Off = dagens tekst om fald ved
+// sæsonskiftet, on = "Gradual"-tvillingen. Kun XP-teksterne har en tvilling: de er de levende.
+const AGING_AT_CHANGE = Object.freeze({ flag: "gradual_aging_8531", when: false });
+const AGING_GRADUAL = Object.freeze({ flag: "gradual_aging_8531", when: true });
 
 /**
  * BLOK-niveau (#4847). `dailytraining` er altid synlig, men nogle af dens
@@ -116,7 +121,8 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     // #6110 ejervalg 19/11 (kandidat B): under XP aeldes kroppen efter talfilen (fra 29,
     // sent fald i mentale evner). Off = dagens aldringstekst, on = XP-tvillingen.
     agingV2: XP_OFF,
-    agingV2Xp: XP_ON,
+    agingV2Xp: withXp(XP_ON, AGING_AT_CHANGE),
+    agingV2XpGradual: withXp(XP_ON, AGING_GRADUAL),
     aiRidersV2: AGING_V2_ON,
     potentialBestRole: POTENTIAL_ESTIMATE_OFF,
     potentialBestRoleEstimate: POTENTIAL_ESTIMATE_ON,
@@ -125,12 +131,6 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     trainingFocusXp: XP_ON_WITH_EFFORT,
     scouting: POTENTIAL_ESTIMATE_OFF,
     scoutingEstimate: POTENTIAL_ESTIMATE_ON,
-    salary: CROSS_SEASON_OFF,
-    salaryCrossSeason: CROSS_SEASON_ON,
-  }),
-  season: Object.freeze({
-    seasonFlow: CROSS_SEASON_OFF,
-    seasonFlowCrossSeason: CROSS_SEASON_ON,
   }),
   auctions: Object.freeze({
     whenExpires: CROSS_SEASON_OFF,
@@ -191,7 +191,8 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     developmentXp: XP_ON,
     longTermGrowthXp: XP_ON,
     typeGatingXp: XP_ON,
-    ceilingReachedXp: XP_ON,
+    ceilingReachedXp: withXp(XP_ON, AGING_AT_CHANGE),
+    ceilingReachedXpGradual: withXp(XP_ON, AGING_GRADUAL),
     // #8476: scoren forklares som det, der driver udviklingen mod et loft. Under XP er
     // det ikke sandt, saa blokken skjules (den har ingen XP-tvilling). Blokken har
     // ogsaa sin egen kontakt (training_score_visible i SECTION_DEFS); begge skal passe.
@@ -250,7 +251,8 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   trainingFocusFaq: XP_OFF,
   trainingFocusXpFaq: XP_ON,
   restForDevelopedFaq: XP_OFF,
-  restForDevelopedXpFaq: XP_ON,
+  restForDevelopedXpFaq: withXp(XP_ON, AGING_AT_CHANGE),
+  restForDevelopedXpGradualFaq: withXp(XP_ON, AGING_GRADUAL),
   // #8476: XP-modellen har ingen skarpe eller flade traeningsdage.
   sharpFlatTrainingDaysFaq: XP_OFF,
   developmentProjectionFaq: POTENTIAL_ESTIMATE_OFF,
@@ -267,19 +269,9 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   dayWordsFaq: Object.freeze({ flag: "day_words_7725", when: true }),
   // #8045: svaret om angrebets forløb i løbsfilmen findes kun, når kontakten er on.
   attackStoryFaq: Object.freeze({ flag: "attack_story_8045", when: true }),
-  // #8875: pengene ved sæsonskiftet, og rytteren på auktion.
-  newPlayerEconomyFaq: CROSS_SEASON_OFF,
-  newPlayerEconomyFaqCrossSeason: CROSS_SEASON_ON,
-  seasonChangeMoneyFaq: CROSS_SEASON_OFF,
-  seasonChangeMoneyFaqCrossSeason: CROSS_SEASON_ON,
+  // #8875: auktionerne, holdet fører ved skiftet, og rytteren på auktion.
   salaryShortfall: CROSS_SEASON_OFF,
   salaryShortfallCrossSeason: CROSS_SEASON_ON,
-  debtCeiling: CROSS_SEASON_OFF,
-  debtCeilingCrossSeason: CROSS_SEASON_ON,
-  forecastCalculation: CROSS_SEASON_OFF,
-  forecastCalculationCrossSeason: CROSS_SEASON_ON,
-  season0To1Special: CROSS_SEASON_OFF,
-  season0To1SpecialCrossSeason: CROSS_SEASON_ON,
   contractExpiryRetirementFaq: CROSS_SEASON_OFF,
   contractExpiryRetirementFaqCrossSeason: CROSS_SEASON_ON,
 });

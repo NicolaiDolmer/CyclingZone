@@ -2,7 +2,6 @@
 // Kun læsning. Samme kilder og samme regler som sæsonskiftet selv
 // (expireAndRenewContracts, processSeasonStart og lønkørslen).
 import { isAcademyDriftEnabled } from "./academyDriftFlag.ts";
-import { isAuctionsCrossSeasonOn } from "./auctionSeasonChange8875.ts";
 import { isBoardTestModeActive } from "./boardTestMode.js";
 import { computeFrozenSalary } from "./contractSeed.js";
 import { isEconomyNoUpkeepEnabled } from "./economyNoUpkeepFlag.ts";
@@ -125,7 +124,7 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
   const [
     [team], season, riders, loans, boards, pullouts, facilities, staff,
     activeContract, pendingContract, boardTestMode, facilitiesStage, academyDriftEnabled,
-    upkeepPerRaceDay, noUpkeep, wageMode, waitingReleaseRiderIds, noEmergencyLoan,
+    upkeepPerRaceDay, noUpkeep, wageMode, waitingReleaseRiderIds,
   ] = await Promise.all([
     rows(supabase.from("teams").select("id, division, balance, sponsor_income, parked_at, debt_breach_streak").eq("id", teamId)),
     // Står to sæsoner aktive midt i et skifte, gælder den nyeste (#2743).
@@ -147,7 +146,6 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
     isEconomyNoUpkeepEnabled(supabase),
     readWageDeductionMode(supabase),
     loadRiderIdsWaitingForRelease(supabase),
-    isAuctionsCrossSeasonOn(supabase), // #8875: samme kontakt som skiftet uden nødlån
   ]);
   if (!team) return null;
 
@@ -169,7 +167,7 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
 
   return {
     team, season: season ?? null, currentSeasonNumber, riders, loans, loanConfigs, boards, facilities, staff, standings, standing,
-    activeContract, pendingContract, defaultContract, boardTestMode, academyDriftEnabled, upkeepPerRaceDay, noUpkeep, noEmergencyLoan,
+    activeContract, pendingContract, defaultContract, boardTestMode, academyDriftEnabled, upkeepPerRaceDay, noUpkeep,
     retiringRiderIds, waitingReleaseRiderIds, stillRacingRiderIds: new Set(racing.keys()),
     facilitiesEnabled: evaluateFlagStage(facilitiesStage),
     dailyWages: isDailyWageMode(wageMode),

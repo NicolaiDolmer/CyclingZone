@@ -1841,6 +1841,7 @@ Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-on
 - **Slid** tilskrives, når pointet falder. Holdarbejde og lederskab planlægges ikke og får intet slid, for de falder aldrig i databasen (#9681).
 - **Træningen:** er et point faldet for rytteren inden for den seneste time, afviser `commit_training_date_tick` gemningen. Feltet læses og regnes om, og nyt forsøg sender de læste evner med til præcis sammenligning. Uden et nyt fald er der intet ekstra kald. Ingen kompensation: rytteren træner ud fra sit niveau den dag.
 - **Næste skifte** trækker først resten af tidligere sæsoners plan, også med slukket kontakt, og et skifte med en uafsluttet plan afvises.
+- **Hjælp** skifter selv med kontakten (`agingV2XpGradual`, `ceilingReachedXpGradual`, `restForDevelopedXpGradualFaq`). Løbsdage og hårde træningsdage bremser den næste sæsons fald, ikke det, der allerede er planlagt.
 - **Spilleren** ser kun `rider_aging_falls`, dvs. fald, der er sket. Planen må aldrig læses af et endpoint, en fejltekst eller et adminbillede.
 - **Kontakten off:** skiftet og træningen skriver som før (skiftet spørger kun ekstra, om der ligger en uafsluttet plan). Slukkes den midt i en sæson, venter resten til næste skifte.
 

@@ -1,0 +1,25 @@
+{
+  "version": "7.724",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_transfers_9329",
+      "topic": "Wide tables",
+      "area": "market",
+      "en": {
+        "title": "Best role in view on Transfers",
+        "body": "On a computer, you can now see each rider's best role from the start. Seller and listing date are in the column menu, and you see both when you open a rider. Press Newest first to put the latest listings back on top."
+      },
+      "da": {
+        "title": "Bedste rolle fremme på Transfers",
+        "body": "På en computer ser du nu hver rytters bedste rolle fra start. Sælger og dato slår du til i kolonnevalget, og du ser begge, når du åbner en rytter. Tryk på Nyeste først for at få de seneste ryttere til salg øverst igen."
+      },
+      "refs": [
+        9329
+      ]
+    }
+  ]
+}
