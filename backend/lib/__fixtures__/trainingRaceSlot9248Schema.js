@@ -32,6 +32,7 @@ const migrations = [
   '2026-07-05-facilities-staff-foundation.sql',
   '2026-07-11-training-week-plans.sql',
   '2026-07-12-race-v3-s4-incidents.sql',
+  '2026-08-17-3489-staff-multi-slot.sql',
   '2026-08-18-3420-race-entries-rider-day-invariant.sql',
   '2026-08-24-4173-rider-binding-per-game-day.sql',
   '2026-08-25-4217-spaend-binding.sql',
