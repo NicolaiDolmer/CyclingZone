@@ -16,7 +16,7 @@ export type WeekRiderFields = {
   recoverySlots?: number[];
 };
 
-type RotationFields = Pick<WeekRiderFields, "rotationSlots" | "recoverySlots"> & { restSlots?: number[] };
+export type RotationFields = Pick<WeekRiderFields, "rotationSlots" | "recoverySlots"> & { restSlots?: number[] };
 
 export function rotationFieldSession(fields: RotationFields | null | undefined, slot: number): string | null {
   if (!fields?.rotationSlots) return null;

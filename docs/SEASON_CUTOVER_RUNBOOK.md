@@ -810,7 +810,11 @@ Gældsloftet måles uden den rente, skiftet selv lige har lagt på. Lånet huske
 
 **Før skiftet:** migrationen `2026-12-23-9566-loan-season-interest.sql` skal være kørt. Uden den virker et skifte uden stop som normalt, men et afbrudt skifte kan fryse hold, der er under loftet.
 
-**Ikke dækket før PR #9666:** et lån, der bliver betalt helt ud eller optaget, mens skiftet er stoppet, og et tvangssalg, der bliver afbrudt midt i. Et tvangssalg kræver to skifter i træk over loftet. Kontrollen her er derfor værnet for lørdag. Kør den fredag aften og igen lørdag lige før kl. 17: find alle managerhold med `debt_breach_streak >= 1`. Tag også de **parkerede** hold med, for lønnen køres for dem. Hvert af dem skal være under loftet for den division, det har efter op- og nedrykningen. Kommer en parkeret manager tilbage inden skiftet, kan holdet få en lavere division og dermed et lavere loft. Er et hold over, så stop og sig det til ejeren.
+**Uden PR #9666** er to ting ikke dækket: et lån, der bliver betalt helt ud, mens skiftet er stoppet, og et tvangssalg, der bliver afbrudt midt i. **Med den** skal også `2026-12-21-9566-season-interest.sql` og `2026-12-23-9566-forced-sale-repayment.sql` være kørt. Uden den sidste stopper skiftet for alle hold, hvis et tvangssalg rammer et hold med kassen i minus. Et lån, der bliver optaget, mens skiftet er stoppet, får stadig sæsonens rente.
+
+**Rulles #9666 tilbage:** kun før skiftet er begyndt, aldrig mens det er stoppet undervejs. Er #9686 også på main, rulles den tilbage først. Rul kun koden tilbage, og lad databasefilerne ligge i `database/`. De to nye felter kan blive stående; den gamle kode bruger dem ikke. `repay_loan_atomic` kan også blive stående: den er kun lempet for afdrag fra et tvangssalg. Skal den gamle regel tilbage, køres `2026-07-11-repay-loan-interest-split-2326.sql` igen med ejerens ja.
+
+Et tvangssalg kræver to skifter i træk over loftet. Kontrollen her er derfor værnet for lørdag. Kør den fredag aften og igen lørdag lige før kl. 17: find alle managerhold med `debt_breach_streak >= 1`. Tag også de **parkerede** hold med, for lønnen køres for dem. Hvert af dem skal være under loftet for den division, det har efter op- og nedrykningen. Kommer en parkeret manager tilbage inden skiftet, kan holdet få en lavere division og dermed et lavere loft. Er et hold over, så stop og sig det til ejeren.
 
 ## S6 → S7 (26/12 2026): gradvis aldring (#8531)
 

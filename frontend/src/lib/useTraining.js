@@ -63,6 +63,24 @@ export function useTraining() {
   const readGeneration = useRef(0);
   const queuePlanWrite = useCallback((ids, action) =>
     planWrites.enqueue(ids, action, () => setSavingIds(planWrites.savingIds)), [planWrites]);
+  // Vælgeren viser det trykkede, til svaret er her (#8714). Delt af det faste valg og dagens valg (#9173).
+  // `choice` udeladt = trykket skifter ikke træningen, så vælgeren står, som den er.
+  const writeWithDraft = useCallback(async (riderId, choice, action) => {
+    const draft = { choice };
+    if (choice) setPendingChoices((previous) => new Map(previous).set(riderId, draft));
+    try {
+      return await queuePlanWrite([riderId], action);
+    } catch {
+      return { ok: false, error: "network" };
+    } finally {
+      setPendingChoices((previous) => {
+        if (previous.get(riderId) !== draft) return previous;
+        const next = new Map(previous);
+        next.delete(riderId);
+        return next;
+      });
+    }
+  }, [queuePlanWrite]);
   const [running, setRunning] = useState(false);  // runToday kører
   const [bulkApplying, setBulkApplying] = useState(false); // bulk-apply kører (#1480)
 
@@ -134,38 +152,24 @@ export function useTraining() {
   // intensitet herfra; ellers ville fladen kunne bede om et par der ikke findes.
   // #7947 PR 3: `effort` ("easy" | "normal" | "hard") sendes KUN naar indsatsvaelgeren valgte
   // et niveau; uden den er kaldet praecis som foer.
-  const setPlan = useCallback(async (riderId, dayType, session = null, effort = null) => {
-    const draft = { choice: session ?? dayType };
-    setPendingChoices((previous) => new Map(previous).set(riderId, draft));
-    try {
-      return await queuePlanWrite([riderId], async () => {
-        const headers = await authHeaders();
-        if (!headers) return { ok: false, error: "auth" };
-        const res = await apiFetch(`${API}/api/training/${riderId}`, {
-          method: "POST", headers, body: JSON.stringify(effort ? { dayType, session, effort } : { dayType, session }),
-        });
-        const data = res.data || {};
-        if (!res.ok) return { ok: false, error: data.error || "failed" };
-        if (data.slots) setSlots(data.slots);
-        // Serveren returnerer det par den faktisk skrev — vi gætter ikke på det
-        // lokalt, netop fordi udledningen (fx hvilket fokus en hviledag bevarer)
-        // bor server-side.
-        if (data.plan) setPlans((prev) => ({ ...prev, [riderId]: data.plan }));
-        // Pillar-event (#1168): trænings-funnellen til go/no-go. Consent-gated i logEvent.
-        logEvent("training_focus_set", { dayType, session });
-        return { ok: true };
-      });
-    } catch {
-      return { ok: false, error: "network" };
-    } finally {
-      setPendingChoices((previous) => {
-        if (previous.get(riderId) !== draft) return previous;
-        const next = new Map(previous);
-        next.delete(riderId);
-        return next;
-      });
-    }
-  }, [queuePlanWrite]);
+  /** @type {(riderId: string, dayType: string, session?: string | null, effort?: "easy" | "normal" | "hard" | null) => Promise<{ ok: boolean, error?: string }>} */
+  const setPlan = useCallback((riderId, dayType, session = null, effort = null) => writeWithDraft(riderId, session ?? dayType, async () => {
+    const headers = await authHeaders();
+    if (!headers) return { ok: false, error: "auth" };
+    const res = await apiFetch(`${API}/api/training/${riderId}`, {
+      method: "POST", headers, body: JSON.stringify(effort ? { dayType, session, effort } : { dayType, session }),
+    });
+    const data = res.data || {};
+    if (!res.ok) return { ok: false, error: data.error || "failed" };
+    if (data.slots) setSlots(data.slots);
+    // Serveren returnerer det par den faktisk skrev — vi gætter ikke på det
+    // lokalt, netop fordi udledningen (fx hvilket fokus en hviledag bevarer)
+    // bor server-side.
+    if (data.plan) setPlans((prev) => ({ ...prev, [riderId]: data.plan }));
+    // Pillar-event (#1168): trænings-funnellen til go/no-go. Consent-gated i logEvent.
+    logEvent("training_focus_set", { dayType, session });
+    return { ok: true };
+  }), [writeWithDraft]);
 
   // Fjern en træningsfokus (frigør slottet). Returnerer { ok, error? }.
   const clearPlan = useCallback((riderId) => queuePlanWrite([riderId], async () => {
@@ -193,6 +197,7 @@ export function useTraining() {
   // #3762: bulk saetter DAGEN paa en markering. `session` er enten en session,
   // null (hvile/restitution har ingen) eller "smart" (assistenten vaelger pr.
   // rytter, server-side, og roerer aldrig en rytter der har sit eget valg).
+  /** @type {(riderIds: string[], dayType: string, session?: string | null, effort?: "easy" | "normal" | "hard" | null) => Promise<{ ok: boolean, applied: number, failed: { riderId: string, error: string }[], skippedHasPlan?: string[], error?: string }>} */
   const setPlanBulk = useCallback(async (riderIds, dayType, session = null, effort = null) => {
     const ids = Array.isArray(riderIds) ? riderIds : [];
     if (ids.length === 0) return { ok: true, applied: 0, failed: [] };
@@ -345,6 +350,7 @@ export function useTraining() {
     weekPlan, savingWeekPlan, loading, loadError, savingIds, pendingChoices, running, bulkApplying,
     riderWeekPlans, savingRiderWeekPlanId, racingToday, dayClose, mobileTable, decisionCard, fatigueDays70, dailyReceiptEnabled, effortLevels,
     setPlan, setPlanBulk, clearPlan, planFor, runToday, refresh, setWeekPlan, clearWeekPlan,
+    queuePlanWrite, writeWithDraft, // #9173: dagens valg gemmes i samme kø
     setRiderWeekPlan, clearRiderWeekPlan,
   };
 }

@@ -180,3 +180,12 @@ test("buildAssistantSuggestions: v3-session itt_long vises som hård, samme som 
   });
   assert.equal(rows[0].intensity, "hard");
 });
+
+test("#9173 ID-45: a rider on their own program has a plan, so accept-all never saves a fixed choice the program would beat", () => {
+  const rows = buildAssistantSuggestions({
+    riders: RIDERS, smartDefaultFocusByRider: { r1: "vo2max", r2: "endurance", r3: "sprint" },
+    planFor: (id) => (id === "r3" ? { focus: "tempo", intensity: "normal" } : null), hasProgram: (id) => id === "r1",
+  });
+  assert.deepEqual(rows.map((r) => [r.riderId, r.hasPlan]), [["r1", true], ["r2", false], ["r3", true]]);
+  assert.deepEqual(acceptableSuggestionIds(rows), ["r2"]);
+});
