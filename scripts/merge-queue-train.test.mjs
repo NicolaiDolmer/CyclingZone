@@ -89,7 +89,7 @@ test('train is the default: PRs merge on until -MaxBatch; -NoBatch is the except
     Write-Output ('RESULT='+($out|ConvertTo-Json -Compress));`);
   assert.deepEqual(result, { first: true, fourth: true, fifth: false, cap: false, last: false, noBatch: false });
   const source = read('./merge-queue.ps1');
-  assert.equal(Number(source.match(/\[int\] \$MaxBatch = (\d+)/)[1]), 5);
+  assert.equal(Number(source.match(/\[int\] \$MaxBatch = (\d+)/)[1]), 8);
 });
 
 test('#4919 wait rule: no merge in the stage-tick window HH:57-HH:03', () => {
@@ -172,7 +172,7 @@ test('train: deploy-PRs run in trains of -MaxDeployBatch; migrations and the rac
   `);
   assert.deepEqual(r, [true, false, false]);
   const queueText = read('./merge-queue.ps1');
-  assert.match(queueText, /\[int\] \$MaxDeployBatch = 3/);
+  assert.match(queueText, /\[int\] \$MaxDeployBatch = 5/);
   assert.match(queueText, /if \(\$entrySolo -or \$nextSolo -or \(\$entryDeploys -and \(\$script:trainDeploys \+ 1\) -ge \$MaxDeployBatch\)\) \{ \$batchWithNext = \$false \}/);
   // En solo-PR merges aldrig ind i et aabent tog: den stilles efter toget.
   assert.match(queueText, /\(\$entrySolo -or -not \$coversTrain\)\) \{[\s\S]*?Close-OpenTrain/);

@@ -96,6 +96,14 @@ else
 fi
 ACTIVITY_GUARD_SEC=1800  # 30 minutes
 
+# 0. Laas mapper, som en levende session arbejder i, og frigiv dem bagefter (#8331). Staar
+# FOER hentningen fra origin: hooken afbrydes efter 10 s, og laasen maa ikke vaere det, der ryger.
+# pwsh startes kun, naar en session staar i .claude/worktrees, eller en af vores laase findes.
+SESSIONS_DIR="${CZ_CLAUDE_SESSIONS_DIR:-$HOME/.claude/sessions}"
+if grep -qsE '"cwd"[^,]*\.claude[\\/]+worktrees' "$SESSIONS_DIR"/*.json || grep -qs '^cz-session' "$(git rev-parse --git-common-dir)"/worktrees/*/locked; then
+  pwsh -NoProfile -NonInteractive -Command ". $(ps_q "$REPO/scripts/lib/archive-worktree-unversioned.ps1"); Sync-SessionLocks -RepoRoot $(ps_q "$REPO")" </dev/null >/dev/null 2>>"$LOG"
+fi
+
 # 1. Sync with origin: ONE fetch, then the same FF-only merge `git pull --ff-only
 #    origin main` did (merger ind i den udtjekkede gren, hvilken som helst; kun en
 #    fast-forward flytter den, ellers sker intet). Tidligere hentede pull'en en gang til.
@@ -113,6 +121,7 @@ CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
 declare -A MERGED=()      # lokale grene der er fuldt flettet til origin/main
 declare -A CHECKED_OUT=() # grene der er tjekket ud i et worktree
 declare -A TRACKED=()     # worktree-stier git kender
+declare -A LOCKED=()      # laaste worktrees, som skal staa
 while IFS= read -r br; do
   [ -n "$br" ] && MERGED["$br"]=1
 done < <(git for-each-ref --merged "$MAIN_REF" --format='%(refname:short)' refs/heads/ 2>/dev/null)
@@ -122,6 +131,7 @@ wt=""
 while IFS= read -r line; do
   case "$line" in
     "worktree "*) wt="${line#worktree }"; TRACKED["$wt"]=1 ;;
+    "locked"|"locked "*) LOCKED["$wt"]=1 ;;
     "branch refs/heads/"*)
       br="${line#branch refs/heads/}"
       CHECKED_OUT["$br"]=1
@@ -141,6 +151,9 @@ for entry in "${WT_LIST[@]}"; do
 
   # Skip current session's own worktree.
   [ "$wt" = "$CURRENT_WT" ] && continue
+
+  # Laast: en session eller et andet program bruger mappen.
+  [ -n "${LOCKED[$wt]:-}" ] && continue
 
   # Only delete if fully merged to origin/main.
   [ -n "${MERGED[$branch]:-}" ] || continue
