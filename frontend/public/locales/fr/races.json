@@ -1150,6 +1150,7 @@
       "move_invalid_body": "Impossible de déplacer le coureur. Réessaie.",
       "move_failed": "Impossible de déplacer le coureur. Réessaie.",
       "selection_captain_required": "Choisis un leader parmi tes coureurs sélectionnés.",
+      "selection_captain_or_sprinter_required": "Choisis un leader ou un sprinteur parmi tes coureurs sélectionnés.",
       "selection_captain_not_selected": "Ton leader doit faire partie des coureurs sélectionnés.",
       "selection_co_captain_not_available": "Le co-leader n'est pas disponible dans cette course.",
       "selection_co_captain_requires_captain": "Un co-leader a besoin d'un leader. Choisis d'abord un leader.",

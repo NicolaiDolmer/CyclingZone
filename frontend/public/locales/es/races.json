@@ -1150,6 +1150,7 @@
       "move_invalid_body": "No se pudo mover al ciclista. Inténtalo de nuevo.",
       "move_failed": "No se pudo mover al ciclista. Inténtalo de nuevo.",
       "selection_captain_required": "Elige un jefe de filas entre tus ciclistas seleccionados.",
+      "selection_captain_or_sprinter_required": "Elige un jefe de filas o un sprinter entre tus ciclistas seleccionados.",
       "selection_captain_not_selected": "Tu jefe de filas debe ser uno de los ciclistas seleccionados.",
       "selection_co_captain_not_available": "El jefe de filas compartido no está disponible en esta carrera.",
       "selection_co_captain_requires_captain": "Un jefe de filas compartido necesita un jefe de filas. Elige primero un jefe de filas.",
