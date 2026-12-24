@@ -60,27 +60,29 @@ async function retiring(db, supabase) {
   return out;
 }
 
-const bid = async (supabase, auctionId, teamId, amount) => (await supabase.rpc('place_auction_bid_6181',
-  { p_auction_id: auctionId, p_team_id: teamId, p_amount: amount, p_bid_time: new Date().toISOString() })).error;
+const now = () => new Date().toISOString();
 
-const newAuction = (riderId, teamId, end) => ({ rider_id: riderId, seller_team_id: teamId, starting_price: PRICE, current_price: PRICE, min_increment: 1000,
-  requested_start: new Date().toISOString(), calculated_end: end, status: 'active' });
+const bid = async (supabase, auctionId, teamId, amount, at = now()) => (await supabase.rpc('place_auction_bid_6181',
+  { p_auction_id: auctionId, p_team_id: teamId, p_amount: amount, p_bid_time: at })).error;
+
+const newAuction = (riderId, teamId, end, at = now()) => ({ rider_id: riderId, seller_team_id: teamId, starting_price: PRICE, current_price: PRICE, min_increment: 1000,
+  requested_start: at, calculated_end: end, status: 'active' });
 
 /**
  * One auction, opened as the game does it. Whoever puts up a rider without a team has the first bid from the start
  * (POST /auctions); #8875 refuses such an auction without one. Every other rider is bid on afterwards.
  */
-export async function openAuction(supabase, rider, buyer, end, winner, more = {}) {
-  const row = { ...newAuction(rider.id, rider.team_id ?? buyer, end), ...more };
+export async function openAuction(supabase, rider, buyer, end, winner, more = {}, at = now()) {
+  const row = { ...newAuction(rider.id, rider.team_id ?? buyer, end, at), ...more };
   const bidsFirst = Boolean(winner && !rider.team_id && row.seller_team_id);
   const { data, error } = await supabase.from('auctions').insert({ ...row, ...(bidsFirst && { current_bidder_id: winner }) }).select('id').single();
   if (error) throw error;
   if (bidsFirst) {
     const { error: bidError } = await supabase.from('auction_bids')
-      .insert({ auction_id: data.id, team_id: winner, amount: PRICE, bid_time: new Date().toISOString(), triggered_extension: false });
+      .insert({ auction_id: data.id, team_id: winner, amount: PRICE, bid_time: at, triggered_extension: false });
     if (bidError) throw bidError;
   } else if (winner) {
-    const refused = await bid(supabase, data.id, winner, PRICE);
+    const refused = await bid(supabase, data.id, winner, PRICE, at);
     if (refused) throw refused;
     const { error: leadError } = await supabase.from('auctions').update({ current_bidder_id: winner, current_price: PRICE }).eq('id', data.id);
     if (leadError) throw leadError;

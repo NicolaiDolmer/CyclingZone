@@ -528,11 +528,11 @@ test("#9302: the rehearsal can open every kind of auction with the switch on, an
     own: [{ team_id: seller }, buyer], unsold: [{ team_id: seller }, null] };
   for (const [kind, [row, winner, more]] of Object.entries(kinds)) {
     const rider = { id: await w.rider(row), team_id: row.team_id };
-    const auctionId = await openAuction(w.supabase, rider, buyer, LATER, winner, more).catch((error) => assert.fail(`${kind}: ${error.message}`));
-    const { current_bidder_id, current_price } = await w.get("auctions", auctionId);
-    assert.deepEqual([current_bidder_id, Number(current_price)], [winner, 10_000], kind);
-    const { rows: bids } = await w.db.query("SELECT team_id, amount::int AS amount FROM auction_bids WHERE auction_id=$1", [auctionId]);
-    assert.deepEqual(bids, winner ? [{ team_id: winner, amount: 10_000 }] : [], kind);
+    const auctionId = await openAuction(w.supabase, rider, buyer, LATER, winner, more, BID_AT).catch((error) => assert.fail(`${kind}: ${error.message}`));
+    const { current_bidder_id, current_price, requested_start } = await w.get("auctions", auctionId);
+    assert.deepEqual([current_bidder_id, Number(current_price), new Date(requested_start)], [winner, 10_000, new Date(BID_AT)], kind);
+    const { rows: bids } = await w.db.query("SELECT team_id, amount::int AS amount, bid_time FROM auction_bids WHERE auction_id=$1", [auctionId]);
+    assert.deepEqual(bids, winner ? [{ team_id: winner, amount: 10_000, bid_time: new Date(BID_AT) }] : [], kind);
   }
 });
 
