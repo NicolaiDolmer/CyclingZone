@@ -31,8 +31,8 @@ test("kalenderen renderer som hub-fane med eyebrow, faner, måneds-grid og legen
   await expect(page.getByRole("tab", { name: "Mit hold" })).toHaveAttribute("aria-selected", "true");
 
   // Weekday-header (mandag-først, dansk).
-  await expect(page.getByText("MAN", { exact: true })).toBeVisible();
-  await expect(page.getByText("SØN", { exact: true })).toBeVisible();
+  await expect(page.getByText("Man", { exact: true })).toBeVisible();
+  await expect(page.getByText("Søn", { exact: true })).toBeVisible();
 
   // Holdets egne løb vises som klikbare per-etape-chips (#1946). Chip-navnet trunkeres
   // visuelt i smalle celler (især mobil), så vi asserter på chip'ens tilgængelige navn

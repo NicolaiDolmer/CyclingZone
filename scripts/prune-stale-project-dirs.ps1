@@ -29,10 +29,15 @@
 # Brug:
 #   pwsh -File scripts/prune-stale-project-dirs.ps1            # dry-run (rapportér)
 #   pwsh -File scripts/prune-stale-project-dirs.ps1 -Execute   # udfør oprydning
+#   pwsh -File scripts/prune-stale-project-dirs.ps1 -CountOnly # kun antallet (close-out)
+#
+# KØR ALDRIG -Execute automatisk (ejer 23/12, #8331): vi søger i gamle samtaler efter
+# ejerens svar. Close-out viser kun antallet.
 
 param(
   [string] $RepoRoot = "C:\Dev\CyclingZone",
-  [switch] $Execute
+  [switch] $Execute,
+  [switch] $CountOnly
 )
 
 Set-StrictMode -Version Latest
@@ -41,9 +46,10 @@ $ErrorActionPreference = "Stop"
 # Delt encoding (samme regel som prune-merged-worktrees.ps1 + remove-worktree.ps1).
 . (Join-Path $PSScriptRoot 'lib\claude-project-paths.ps1')
 
+if ($CountOnly -and $Execute) { throw "-CountOnly og -Execute kan ikke bruges sammen." }
 $dry = -not $Execute
 $mode = if ($dry) { "DRY-RUN (intet slettes — kør med -Execute)" } else { "EXECUTE" }
-Write-Host "=== prune-stale-project-dirs [$mode] ===" -ForegroundColor Cyan
+if (-not $CountOnly) { Write-Host "=== prune-stale-project-dirs [$mode] ===" -ForegroundColor Cyan }
 
 $projDir = Join-Path $env:USERPROFILE ".claude\projects"
 if (-not (Test-Path $projDir)) {
@@ -88,6 +94,11 @@ foreach ($d in $all) {
   if (-not $name.StartsWith($wtPrefix)) { continue }       # kun .claude/worktrees-sessions
   if (Is-LiveOrChild $name) { $keptLive += $name; continue }
   $candidates += $d
+}
+
+if ($CountOnly) {
+  Write-Host "  $($candidates.Count) mapper med samtaler fra worktrees, der er væk. De beholdes: vi søger i dem."
+  return
 }
 
 Write-Host "`n--- Stale orphan worktree-session-dirs ---" -ForegroundColor Cyan

@@ -831,6 +831,7 @@
     "riderNameFallback": "renner"
   },
   "countdown": {
+    "paused": "Pauze",
     "completed": "Afgerond",
     "expired": "Verlopen",
     "hoursMinutes": "{h}u {m}m",

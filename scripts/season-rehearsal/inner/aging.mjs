@@ -67,7 +67,10 @@ if (process.argv[1]?.endsWith('aging.mjs')) await run(async () => {
     result('I13', [...names].filter((name) => (off[name] ?? 0) !== (now[name] ?? 0) + (planned[name] ?? 0)).length);
   }
   result('I14', Object.keys(planned).filter((name) => (now[name] ?? 0) > 0).length);
-  result('I15', await db.count(`SELECT count(*) FROM rider_aging_plan p JOIN riders r ON r.id = p.rider_id LEFT JOIN teams t ON t.id = r.team_id
-    WHERE p.season_id = '${S7}' AND (r.is_retired OR t.is_ai)`));
+  // Every rider ages the same way, also on AI teams (owner 23/12): only one who retires loses it all at once.
+  const retired = new Set((await db.query(`SELECT rider_id FROM rider_development_log WHERE season_id = '${S7}' AND retired_this_season`)).map((row) => row.rider_id));
+  const riderOf = (name) => name.split(':')[0];
+  result('I15', Object.keys(planned).filter((name) => retired.has(riderOf(name))).length
+    + Object.keys(now).filter((name) => now[name] > 0 && !retired.has(riderOf(name))).length);
   result('I16', await db.count(`SELECT count(*) FROM rider_aging_plan WHERE applied_at IS NOT NULL OR due_date NOT BETWEEN DATE '2026-12-28' AND DATE '2027-01-22'`));
 });

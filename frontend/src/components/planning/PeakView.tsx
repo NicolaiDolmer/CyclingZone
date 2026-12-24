@@ -263,7 +263,7 @@ export default function PeakView({
       sort={sort.key}
       sortDir={sort.dir}
       onSort={onSort}
-      className={`bg-cz-subtle px-1.5 py-2 font-data text-2xs font-semibold uppercase tracking-normal text-cz-3 sm:tracking-wide ${numeric ? "text-right" : "text-left"} ${mobile ? "" : "hidden sm:table-cell"}`}
+      className={`bg-cz-subtle px-1.5 py-2 font-data text-xs font-semibold text-cz-3 ${numeric ? "text-right" : "text-left"} ${mobile ? "" : "hidden sm:table-cell"}`}
     >
       {label}
     </SortableTh>
@@ -289,7 +289,7 @@ export default function PeakView({
           <thead>
             {/* Hver kolonne sorterer: th() bygger en SortableTh med onSort (guard: tableSortIntent.test.js). */}
             <tr>
-              <th className="hidden bg-cz-subtle px-1.5 py-2 ps-4 text-left font-data text-2xs font-semibold uppercase tracking-wide text-cz-3 sm:table-cell">
+              <th className="hidden bg-cz-subtle px-1.5 py-2 ps-4 text-left font-data text-xs font-semibold text-cz-3 sm:table-cell">
                 <span className="sr-only">{t("squad.pick")}</span>
               </th>
               {th("name", t("squad.rider"), { numeric: false, mobile: true })}
@@ -309,7 +309,7 @@ export default function PeakView({
             .map((group) => (
           <tbody key={group.key} data-testid={`planning-peak-group-${group.key}`}>
             <tr className="border-t border-cz-border">
-              <th colSpan={7} scope="colgroup" className="bg-cz-subtle px-4 py-1.5 text-left font-data text-2xs font-semibold uppercase tracking-wide text-cz-3">
+              <th colSpan={7} scope="colgroup" className="bg-cz-subtle px-4 py-1.5 text-left font-data text-xs font-semibold text-cz-3">
                 {group.label}
               </th>
             </tr>
