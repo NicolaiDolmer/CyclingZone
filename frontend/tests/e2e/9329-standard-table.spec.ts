@@ -259,6 +259,12 @@ test.describe("computer", () => {
         await expect.poll(covered, `${key} ${i}`).toBeNull();
       }
     }
+    // Også når overskriften flyttes med tastaturet, helt hen til navnet.
+    await heads.nth(8).focus();
+    for (let i = 0; i < 7; i += 1) {
+      await page.keyboard.press("Shift+ArrowLeft");
+      await expect.poll(covered, `flyttet ${i}`).toBeNull();
+    }
   });
 
   test("kolonnevælgeren: alle evner skjules og vises med ét tryk", async ({ page }) => {

@@ -7,7 +7,7 @@
 // spillerens eget valg (kontoen) og kolonnevælgeren følger med.
 //
 // Tre former efter RAMMENS bredde, ikke skærmens:
-//   table  fra 480 px ramme på skærme over 640 px: 33 px rækker, flag + navn fast til venstre, overskrift og
+//   table  fra 460 px ramme på skærme over 640 px: 33 px rækker, flag + navn fast til venstre, overskrift og
 //          scrollbar altid på skærmen (TableFrame)
 //   phone  flag + navn + tre kolonner, ingen vandret rul (D-047)
 //   full   telefonens «Fuld tabel»: navnet og tallene i hver sit lag (D-047)
@@ -493,8 +493,11 @@ export function StandardDataTable({
     refocus.current = null;
     if (!key) return;
     const th = tableRef.current?.querySelector<HTMLElement>(`th[data-col-key="${CSS.escape(key)}"]`);
-    th?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    const button = th?.querySelector<HTMLElement>("button");
+    button?.focus({ preventScroll: true });
     th?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // Overskriften beholder ofte fokus under flytningen, så onFocus kommer ikke af sig selv.
+    if (button) showFocused(button, tableRef.current, scrollerRef.current);
   }, [orderKey]);
   const moveInHeader = (key: string, next: readonly string[], keyboard: boolean) => {
     if (next.every((k, i) => k === order[i])) return;

@@ -125,7 +125,7 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 - Auktioner på telefon (ejer 21/12, #9442) bruger ved højst 640 px den hidtidige tabel i begge kontaktstillinger, med mærket over beløbet, samme filterlinje, 2/5-vælger og uændrede valg på enheden.
 - Telefon: kantet skifter mellem visninger (Overblik | Evner) til venstre i tabellens top og knappen Kolonner med navn til højre. Ingen runde knapper.
 - Telefon, navn: flag og hele navnet på én linje, efternavnet fremhævet (600), intet andet i feltet. Det brydes kun, når der ikke er plads, og forkortes aldrig, heller ikke i Fuld tabel. Trøje- og talentmærker står i Status, ikke i navnefeltet. Tabellen går helt ud til skærmens kanter (ingen ramme i siderne, ingen radius), rækker 44 px.
-- Formen følger pladsen, ikke enheden: fra 480 px ramme vises computerens form, også på en tablet. En telefonskærm (højst 640 px) har altid telefonens.
+- Formen følger pladsen, ikke enheden: fra 460 px ramme vises computerens form, også på en tablet. En telefonskærm (højst 640 px) har altid telefonens.
 - Et valg skrives aldrig, før kontoens eget er læst; ændringen flettes ind. Kan det ikke gemmes, siger tabellen det, prøver igen og melder ikke «skjult» til skærmlæseren.
 - Hver tabel har sin **egen** kontakt, `table_<id>_9329`. Beta får den én dag før alle.
 
