@@ -246,18 +246,6 @@ features:
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
-  - id: tactics-choose-when-7417
-    area: race-day
-    title_en: Choose when a rider changes task
-    title_da: Vælg hvornår en rytter skifter opgave
-    state: building
-    ssot: docs/RACE_ENGINE_RULES.md
-    epic: 7417
-    verified: 2026-12-24
-    note: "Nøgle choose_when_7417 uden række (off). Kun taktiksiden; motor og gemning er uændrede. Venter på ejerens ja til tekster og tænding."
-    decision: ejer-beslutning
-    decide_by: 2026-12-30
-
   - id: race-team-class-per-stage-9357
     area: race-engine
     title_en: Team classification from the three best times on each stage
@@ -660,6 +648,18 @@ features:
     note: "Kun visning."
     decision: ejer-beslutning
     decide_by: 2027-01-05
+
+  - id: tactics-choose-when-7417
+    area: race-day
+    title_en: Choose when a rider changes task
+    title_da: Vælg hvornår en rytter skifter opgave
+    state: building
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 7417
+    verified: 2026-12-24
+    note: "Nøgle choose_when_7417 uden række (off). Kun taktiksiden; motor og gemning er uændrede. Venter på ejerens ja til tænding."
+    decision: ejer-beslutning
+    decide_by: 2026-12-30
 
   - id: spoiler-shield
     area: race-day
