@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { SQUAD, openSquad } from "./9329-squad-table.fixture.ts";
 
 test.use({ trace: "off" });
+test.describe.configure({ mode: "parallel" });
 test.skip(({ isMobile }) => isMobile, "standardens form gælder computeren");
 
 const FROM = 1330;
