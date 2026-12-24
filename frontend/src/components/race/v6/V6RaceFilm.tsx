@@ -270,7 +270,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
       return jump(film.km, { id: l.id, ...film });
     }
     if (isAttackStoryLine(l)) return jump(l.km, l);
-    if (isSplitTimeLine(l)) return jump(l.km, attackStoryOn && l.time != null ? { km: l.km, id: l.id, known_time: l.time } : null);
+    if (isSplitTimeLine(l)) return jump(l.km, l.time != null && l.km < D && attackStory.some((a) => a.km === l.km) ? { km: l.km, id: l.id, known_time: l.time } : null);
     return jump(isClimbAttackLine(l) ? l.km : lineReplayKm(l, D || null));
   };
 
@@ -422,9 +422,9 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               {visible.map((l) => (isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jumpToLine(l)} />
                 : isSplitTimeLine(l)
-                ? <SplitTimeReportLine key={l.id} line={l} selectedTime={clock ? time : selected?.km === l.km ? knownTime : null} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
+                ? <SplitTimeReportLine key={l.id} line={l} filmTime={clock ? time : null} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
                 : isClimbAttackLine(l)
-                ? <ClimbAttackReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
+                ? <ClimbAttackReportLine key={l.id} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />
                 : <ReportLine key={l.id} attackStoryOn={attackStoryOn} ownTime={report != null} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpToLine(l)} />))}
             </ol>
           )}
@@ -487,8 +487,12 @@ function FilmRoute({ profile, km, groups, marked }: { profile: StageProfile; km:
   );
 }
 
+/** Dagens mærke ved dine ryttere, når angrebsfilmen er slukket. */
+const OWN_MARK_TODAY = "rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body";
+
 /** #7965: angrebet ved foden og dets udfald (to linjer), eller én linje uden topankomst. */
-function ClimbAttackReportLine({ line, current, cast, text, onJump }: {
+function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
+  ownMark: string;
   line: V6ClimbAttackLine;
   current: boolean;
   cast: ReturnType<typeof castFrom>;
@@ -515,7 +519,7 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump }: {
           {t(v6ClimbAttackCopyKey(line), { rider, climb: line.climbName ?? "" })}
           {line.mineIds.length > 0 && (
             <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
-              <span className="rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body">{t("stagePageV2.story.you")}</span>
+              <span className={ownMark}>{t("stagePageV2.story.you")}</span>
             </span>
           )}
         </span>
@@ -525,9 +529,10 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump }: {
 }
 
 /** #8343: en top eller mellemspurt i referatet: hvem der fører, og hvor din bedste ligger. */
-function SplitTimeReportLine({ line, selectedTime, current, cast, text, onJump }: {
+function SplitTimeReportLine({ line, filmTime, current, cast, text, onJump }: {
   line: V6SplitLine;
-  selectedTime: number | null | undefined;
+  /** #6350: løbstiden på filmens ur; null, når filmen følger kilometeren. */
+  filmTime: number | null;
   current: boolean;
   cast: ReturnType<typeof castFrom>;
   text: ReturnType<typeof useStoryText>;
@@ -553,8 +558,8 @@ function SplitTimeReportLine({ line, selectedTime, current, cast, text, onJump }
     : "";
   let mine = "";
   // Afstanden til vores første rytter kendes først, når han selv er fremme.
-  const ownPassageKnown = selectedTime == null || line.myGap?.inFront ||
-    (line.time != null && line.myGap && Math.round((line.time + line.myGap.gapS) * 100) <= Math.round(selectedTime * 100));
+  const ownPassageKnown = filmTime == null || line.myGap?.inFront ||
+    (line.time != null && line.myGap && Math.round((line.time + line.myGap.gapS) * 100) <= Math.round(filmTime * 100));
   if (mineName && line.myGap && ownPassageKnown) {
     mine = line.myGap.inFront || line.myGap.gapS <= 0
       ? t("stagePageV2.story.splitLine.mineFront", { name: mineName })
@@ -586,7 +591,7 @@ function SplitTimeReportLine({ line, selectedTime, current, cast, text, onJump }
 function ReportLine({ line, current, cast, text, onJump, attackStoryOn, ownTime }: { attackStoryOn: boolean; ownTime: boolean; line: StoryLine; current: boolean; cast: ReturnType<typeof castFrom>; text: ReturnType<typeof useStoryText>; onJump: () => void }) {
   const { t } = useTranslation("races");
   const note = text.mineNote(line);
-  const ownMark = attackStoryOn ? OWN_MARK_8045 : "rounded-cz bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body";
+  const ownMark = attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY;
   return (
     <li>
       <button

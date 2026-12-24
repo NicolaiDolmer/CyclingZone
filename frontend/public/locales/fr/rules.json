@@ -56,9 +56,17 @@
           "title": "Plafond de dette",
           "text": "Chaque division a une dette maximale : division 1 {debtD1} CZ$, division 2 {debtD2} CZ$, division 3 {debtD3} CZ$, division 4 {debtD4} CZ$. Les nouveaux emprunts sont refusés si l'emprunt plus ses frais te fait dépasser le plafond. Les emprunts d'urgence automatiques peuvent le dépasser, mais tu reçois un avertissement et tu dois réduire tes coûts."
         },
+        "debtCeilingCrossSeason": {
+          "title": "Plafond de dette",
+          "text": "Chaque division a une dette maximale : division 1 {debtD1} CZ$, division 2 {debtD2} CZ$, division 3 {debtD3} CZ$, division 4 {debtD4} CZ$. Les nouveaux emprunts sont refusés si l'emprunt plus ses frais te fait dépasser le plafond."
+        },
         "emergencyLoan": {
           "title": "Emprunts d'urgence",
           "text": "Les emprunts d'urgence comportent des frais et des intérêts définis dans la configuration des emprunts (actuellement environ 15 % chacun). Ces taux sont configurables par l'admin et peuvent changer ; le formulaire d'emprunt de la page Finances montre toujours les chiffres actuels."
+        },
+        "emergencyLoanCrossSeason": {
+          "title": "Quand tu ne peux pas couvrir les salaires",
+          "text": "Si ton argent ne couvre pas les salaires au changement de saison, ton solde passe sous zéro. Tu ne reçois aucun emprunt automatique, et tu ne peux pas acheter de coureurs tant que ton solde n'est pas repassé au-dessus de zéro. Un emprunt d'urgence d'une saison précédente continue jusqu'à ce que tu l'aies remboursé."
         },
         "divisionBonus": {
           "title": "Prime de division (fin de saison)",

@@ -7,7 +7,7 @@ import { buildHelpNumbers, interpolateHelp } from "../lib/helpNumbers.js";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
 import { HELP_PRO_BLOCKS, HELP_PRO_FAQS, withoutProMentions } from "../lib/pro/hiddenInPlayApp.ts"; // #6584
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
-import { isHelpBlockFlagVisible, isHelpBlockVisible, isHelpFaqVisible, isHelpSectionVisible } from "./helpFlagGates.js";
+import { isHelpBlockFlagVisible, isHelpBlockVisible, isHelpFaqVisible, isHelpSectionVisible, visibleFaqId } from "./helpFlagGates.js";
 import {
   PageHeader,
   Card,
@@ -118,6 +118,7 @@ const SECTION_DEFS = [
       { id: "tieRule", kind: "text" },
       { id: "anonymityAndReveal", kind: "text" },
       { id: "whenExpires", kind: "text" },
+      { id: "whenExpiresCrossSeason", kind: "text" }, // #8875 (HELP_BLOCK_FLAGS)
       { id: "flashAuction", kind: "text" },
       { id: "tenMinExtend", kind: "text" },
       { id: "squadAndAuctions", kind: "text" },
@@ -158,6 +159,7 @@ const SECTION_DEFS = [
       { id: "whatContract", kind: "text" },
       { id: "frozenSalary", kind: "text" },
       { id: "contractOnTrade", kind: "text" },
+      { id: "contractOnTradeCrossSeason", kind: "text" }, // #8875
       { id: "extendContract", kind: "text" },
       { id: "freeAgents", kind: "text" },
       { id: "contractWarnings", kind: "text" },
@@ -266,6 +268,7 @@ const SECTION_DEFS = [
     Icon: FlagIcon,
     blocks: [
       { id: "seasonFlow", kind: "steps" },
+      { id: "seasonFlowCrossSeason", kind: "steps" }, // #8875
       // #4124: sæsonskiftets konsekvenser pr. rytter — kort version på
       // Season-visningen (SeasonChangeoverNote), fuld forklaring her.
       { id: "seasonChangeover", kind: "steps" },
@@ -345,6 +348,7 @@ const SECTION_DEFS = [
       { id: "rankingWins", kind: "text" },
       { id: "valueAndPrice", kind: "text" },
       { id: "salary", kind: "text" },
+      { id: "salaryCrossSeason", kind: "text" }, // #8875
       { id: "reputation", kind: "text" },
       { id: "abilitiesExplained", kind: "rows" },
       { id: "riderType", kind: "text" },
@@ -686,11 +690,15 @@ const FAQ_KEYS = [
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",
+  "newPlayerEconomyFaqCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "seasonChangeMoneyFaq",
+  "seasonChangeMoneyFaqCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   // #4385: upkeep pr. seniorløbsdag (rejse og personale) fra sæson 4.
   "upkeepPerRaceDayFaq",
   "salaryShortfall",
+  "salaryShortfallCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "debtCeiling",
+  "debtCeilingCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "prizeMoneyFaq",
   "divisionBonusFaq",
   "sponsorPayoutTiming",
@@ -701,6 +709,7 @@ const FAQ_KEYS = [
   "sponsorAmountVariesByClub",
   "seasonFinanceReport",
   "forecastCalculation",
+  "forecastCalculationCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "standingsUpdate",
   "adminFinishWithPending",
   "boardSatisfaction",
@@ -725,6 +734,7 @@ const FAQ_KEYS = [
   "midSeasonCheckFaq",
   "relativeRankLive",
   "season0To1Special",
+  "season0To1SpecialCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "season1RaceCalendarFaq",
   "overlappingRaces",
   "stageRaceLockout",
@@ -735,6 +745,7 @@ const FAQ_KEYS = [
   "relaunchFounderBadge",
   "relaunchNextSeasonBuys",
   "contractExpiryRetirementFaq",
+  "contractExpiryRetirementFaqCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "seniorStartReminderFaq",
   "staffReleaseFaq",
   // #3202: tre ubesvarede mekanik-spørgsmål fra Discord-ugesweepet (spar
@@ -907,6 +918,8 @@ export default function HelpPage() {
     (s) => isHelpSectionVisible(s.key, playerFlags),
   );
   const faq = buildFaq(t, helpNumbers, playerFlags);
+  // #8875: et dyb-link til et svar, der har skiftet til sin tvilling, åbner tvillingen.
+  const openFaqId = visibleFaqId(faqOpen, playerFlags);
 
   // Et dyb-link til en gated sektion (?section=mandate uden flaget) maa ikke
   // efterlade indholdsfeltet tomt - fald tilbage til den foerste sektion.
@@ -1067,18 +1080,18 @@ export default function HelpPage() {
                   {faq.map((f) => (
                     <Card key={f.id} className="overflow-hidden">
                       <button
-                        onClick={() => setFaqOpen(faqOpen === f.id ? null : f.id)}
+                        onClick={() => setFaqOpen(openFaqId === f.id ? null : f.id)}
                         className="w-full flex items-center justify-between px-4 py-3 text-left"
                       >
                         <p className="text-cz-1 text-sm font-medium">{f.q}</p>
                         <ChevronDownIcon
                           aria-hidden="true"
                           className={`w-4 h-4 text-cz-3 ms-3 shrink-0 transition-transform ${
-                            faqOpen === f.id ? "rotate-180" : ""
+                            openFaqId === f.id ? "rotate-180" : ""
                           }`}
                         />
                       </button>
-                      {faqOpen === f.id && (
+                      {openFaqId === f.id && (
                         <div className="px-4 pb-3 border-t border-cz-border pt-3">
                           <p className="text-cz-2 text-sm leading-relaxed">{f.a}</p>
                         </div>
