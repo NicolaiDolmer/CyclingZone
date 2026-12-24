@@ -74,9 +74,9 @@ function TimelineSection({ change, started }: { change: SeasonChange; started: b
 export default function SeasonChangePage() {
   const { t, i18n } = useTranslation(["seasonChange", "common"]);
   const nowMs = useMinuteNow();
-  const { page: change, loading, failed, reload } = useSeasonChangePage();
+  const { page: change, loading, failed, reloading, reload } = useSeasonChangePage();
   const started = change !== null && changeHasStarted(change, nowMs);
-  const retry = <Button size="sm" variant="secondary" onClick={reload}>{t("error.retry")}</Button>;
+  const retry = <Button size="sm" variant="secondary" loading={reloading} onClick={reload}>{t("error.retry")}</Button>;
 
   let body: ReactNode;
   if (loading) {

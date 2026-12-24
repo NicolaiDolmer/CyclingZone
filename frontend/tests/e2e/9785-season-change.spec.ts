@@ -109,9 +109,20 @@ test("fejler opslaget, er forsiden uden linje, og siden kan prøves igen", async
 });
 
 test("kan holdets tal ikke hentes, siger siden det og viser stadig rækkefølgen", async ({ page }) => {
-  await open(page, PATH, { answer: { ...PAGE_TODAY, todo: null } });
+  const { answerWith } = await open(page, PATH, { answer: { ...PAGE_TODAY, todo: null } });
   await expect(todo(page)).toContainText("Kunne ikke hente dit holds tal");
   await expect(steps(page).locator("ol > li")).toHaveCount(7);
+  // Et nyt forsøg skal kunne ses, også når det fejler igen.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(/\/api\/season-change$/, async (route) => { await held; await route.fallback(); });
+  const retry = todo(page).getByRole("button", { name: "Prøv igen" });
+  await retry.click();
+  await expect(retry).toHaveAttribute("aria-busy", "true");
+  answerWith(PAGE_TODAY);
+  release();
+  await expect(todo(page).getByRole("listitem").first()).toBeVisible();
+  await expect(retry).toHaveCount(0);
 });
 
 test("kl. 17 forsvinder fristerne af sig selv", async ({ page }) => {

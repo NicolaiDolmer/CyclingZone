@@ -46,6 +46,7 @@ export function useSeasonChangePage() {
     page: query.data ?? null,
     loading: !hasData && (query.isPending || query.isFetching),
     failed: failure === "error" || failure === "waiting",
+    reloading: query.isFetching,
     reload: () => { void query.refetch(); },
   };
 }
