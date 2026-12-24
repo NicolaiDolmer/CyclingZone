@@ -3,7 +3,8 @@
 // på plads efter et kort træk. Alene lukker den først efter en halv skærm; her lukker et slip også
 // efter en tredjedel af panelet eller et hurtigt svirp.
 //
-// Lukkes ved: træk eller svirp ned fra hovedet, tryk udenfor, Escape og panelets lukkeknap.
+// Lukkes ved: træk eller svirp ned fra hovedet, tryk udenfor, Escape, panelets lukkeknap og
+// telefonens tilbage (i browsere med CloseWatcher, som kittets vinduer).
 // Rul inde i panelet lukker aldrig: kroppen beholder rulningen, og bundlinjen kan ikke trækkes lodret.
 //
 // `onClose` er en ANMODNING, som før: siger ejeren nej (ugemte ændringer), bliver panelet
@@ -12,6 +13,7 @@
 // Hedder BottomSheet, fordi Dialog.tsx allerede har en `Sheet` (bundark på telefon, vindue på computer).
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode, type TouchEvent } from "react";
 import { Sheet, SheetBackdrop, SheetContent, SheetOverlay } from "react-aria-components";
+import { CloseOnPlatformBack, rearmPlatformBack } from "./Dialog.tsx";
 
 const SWIPE = 60; // pixels: et bevidst stryg, ikke et tryk der rykker sig lidt
 const PULL_SHARE = 1 / 3; // så stor en del af panelet skal trækkes ned, før et slip lukker
@@ -182,7 +184,8 @@ function keepLegacyLayersUsable(): () => void {
     node.setAttribute(TOP_LAYER, "");
     marked.add(node);
   };
-  document.querySelectorAll("body > .z-toast").forEach(mark);
+  // Bjælker i bunden og installationstilbuddets rod, der allerede står der, når panelet åbner.
+  document.querySelectorAll("body > .z-toast, body > [data-cz-pwa-root]").forEach(mark);
   const observer = new MutationObserver((changes) => {
     for (const change of changes) change.addedNodes.forEach(mark);
   });
@@ -216,7 +219,10 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
     // Er panelet her stadig om to billeder, blev lukningen afvist: træk det op på plads igen.
     window.cancelAnimationFrame(settle.current);
     settle.current = window.requestAnimationFrame(() => {
-      settle.current = window.requestAnimationFrame(() => mover.current?.slide("rest"));
+      settle.current = window.requestAnimationFrame(() => {
+        mover.current?.slide("rest");
+        rearmPlatformBack();
+      });
     });
   };
 
@@ -266,6 +272,7 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
           // --sheet-inset: telefonens bundstreg eller tastaturet, det der fylder mest.
           className={`flex flex-col outline-hidden [--sheet-inset:max(env(safe-area-inset-bottom,0px),var(--sheet-scroll-padding-y,0px))] ${look.content}`}
         >
+          <CloseOnPlatformBack close={requestClose} />
           <header className={`shrink-0 touch-pan-y rounded-t-cz border-b border-cz-border pt-1.5 ${look.header}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={() => { touch.current = null; }}>
             <div aria-hidden="true" className={`mx-auto h-1 w-10 rounded-full bg-cz-3/40 ${look.handle}`} />
             {header}

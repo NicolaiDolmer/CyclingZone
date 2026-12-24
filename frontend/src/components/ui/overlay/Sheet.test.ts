@@ -8,7 +8,7 @@ import { transformSync } from "rolldown/utils";
 
 const loader = registerHooks({
   load(url, context, nextLoad) {
-    if (!url.startsWith("file:") || !url.endsWith(".tsx")) return nextLoad(url, context);
+    if (!url.startsWith("file:") || !/\.[jt]sx$/.test(url)) return nextLoad(url, context);
     const source = readFileSync(new URL(url), "utf8");
     return { format: "module", shortCircuit: true, source: transformSync(new URL(url).pathname, source, { lang: "tsx", jsx: { runtime: "automatic" } }).code };
   },
