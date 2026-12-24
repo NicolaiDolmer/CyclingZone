@@ -58,6 +58,7 @@ describe('merge-vagt: PR paa hold', () => {
     assert.deepEqual(holdOf(p, OWNER).waitsFor, [5]);
     assert.deepEqual(holdOf({ ...p, comments: [line('venter paa #7 og #8, ikke #1')] }, OWNER).waitsFor, [7, 8]);
     assert.deepEqual(holdOf({ ...p, comments: [line('venter paa #7', 'someone')] }, OWNER).waitsFor, [5]);
+    assert.deepEqual(holdOf({ ...p, comments: [line('venter paa https://github.com/o/r/pull/7 og /issues/8')] }, OWNER).waitsFor, [7, 8]);
     assert.equal(holdOf({ ...p, author: { login: 'someone' } }, OWNER).text, '');
   });
 
@@ -102,6 +103,7 @@ describe('merge-vagt: PR paa hold', () => {
     assert.equal(state('closed,true,false\n'), 'closed');
     assert.equal(state('closed,false,false\n'), 'done');
     assert.equal(state('', 1, 'gh: Not Found (HTTP 404)'), 'missing');
+    assert.equal(state('', 1, 'gh: This issue was deleted (HTTP 410)'), 'missing');
     assert.equal(state('', 1, 'HTTP 502'), null);
   });
 
@@ -134,8 +136,8 @@ describe('merge-vagt: hvem ser linjen, og er den stadig sand', () => {
     put(99999999, 'Merge gammel', 'doed');
     put(process.ppid, 'Startbeskeder og merge-vagt', 'anden');
     writeFileSync(join(dir, '123.json'), '{halv');
-    assert.deepEqual(liveMergeSessions(dir), ['levende']);
-    assert.equal(liveMergeSessions(join(dir, 'findes-ikke')), null);
+    assert.deepEqual(liveMergeSessions(dir, Date.parse(T0)), ['levende']);
+    assert.equal(liveMergeSessions(join(dir, 'findes-ikke'), Date.parse(T0)), null);
   });
 
   it('5: aktuel vises, uaktuel giver tom tekst, fejlet opslag vises som foer', () => {

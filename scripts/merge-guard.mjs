@@ -153,7 +153,7 @@ export function holdOf(pr, ownerLogin) {
   for (const source of [pr, ...(pr?.comments ?? [])].filter(byOwner)) {
     for (const m of String(source.body ?? '').matchAll(HOLD_LINE_RE)) text = m[1];
   }
-  const waitsFor = [...new Set([...text.matchAll(/#(\d+)/g)].map((m) => Number(m[1])))].filter((n) => n !== Number(pr?.number));
+  const waitsFor = [...new Set([...text.matchAll(/(?:#|\/(?:pull|issues)\/)(\d+)/g)].map((m) => Number(m[1])))].filter((n) => n !== Number(pr?.number));
   return { text, waitsFor };
 }
 
@@ -381,7 +381,7 @@ export function fetchCiFacts({ repo, headSha, gh = defaultGh }) {
 /** Status for det, en PR paa hold venter paa. Issue-API'et svarer for baade PR'er og issues. null = ukendt. */
 export function fetchWaitState({ repo, number, gh = defaultGh }) {
   const res = gh(['api', `repos/${repo}/issues/${number}`, '--jq', '[.state, (.pull_request != null), (.pull_request.merged_at != null)] | join(",")']);
-  if (res.status !== 0) return /HTTP 404/.test(res.stderr) ? 'missing' : null;
+  if (res.status !== 0) return /HTTP 4(?:04|10)/.test(res.stderr) ? 'missing' : null;
   const [state, isPr, merged] = res.stdout.trim().split(',');
   if (state === 'open') return 'open';
   if (state !== 'closed') return null;
