@@ -55,6 +55,7 @@ import {
   draftSummary,
   entriesWithDraft,
   scopeRaces,
+  effectiveBulkScope,
   withdrawnWithDraft,
   BULK_KINDS,
   BULK_SCOPES,
@@ -621,9 +622,10 @@ const LIST = visibleRaces(RACES, CAL, { scope: "next7", showPast: false, today: 
 
 function ctxFor(checked: string[] = [], draft: BulkDraft = EMPTY_DRAFT) {
   const withdrawn = withdrawnWithDraft(OUT, draft);
+  const entries = entriesWithDraft(SAVED, draft);
   return {
-    scope: { allRaces: RACES, listRaces: LIST, checked: new Set(checked), withdrawn },
-    view: { entries: entriesWithDraft(SAVED, draft), withdrawn },
+    scope: { allRaces: RACES, listRaces: LIST, checked: new Set(checked), withdrawn, counts: pickedCounts(entries) },
+    view: { entries, withdrawn },
   };
 }
 const ids = (races: SeasonRace[]) => races.map((r) => r.id);
@@ -634,13 +636,18 @@ test("Handlinger: hvert omfang daekker de rigtige loeb (kun kommende, i kalender
   assert.deepEqual(ids(scopeRaces("checked", scope)), ["part", "late"], "afkrydsede, kommende, i kalender-raekkefoelge");
   assert.deepEqual(ids(scopeRaces("shown", scope)), ["started", "full", "part", "empty", "out"], "de viste: naeste 7 dage efter fast ur");
   assert.deepEqual(ids(scopeRaces("season", scope)), ["started", "full", "part", "empty", "out", "late"]);
-  assert.deepEqual(BULK_SCOPES, ["next", "checked", "shown", "season"]);
+  assert.deepEqual(BULK_SCOPES, ["next", "missing", "checked", "shown", "season"]);
+  // Er naeste loeb fuldt, peger menuen fra start paa det foerste loeb, der mangler ryttere.
+  assert.deepEqual(ids(scopeRaces("missing", scope)), ["part"]);
+  assert.deepEqual(ids(scopeRaces("missing", { ...scope, counts: new Map() })), [], "mangler selve naeste loeb ryttere, staar det kun én gang");
+  assert.deepEqual([effectiveBulkScope(null, true), effectiveBulkScope(null, false), effectiveBulkScope("missing", false), effectiveBulkScope("season", true)], ["missing", "next", "next", "season"]);
 });
 
 test("Handlinger: hver handling x hvert omfang rammer kun de loeb, den faktisk aendrer", () => {
   const { scope, view } = ctxFor(["part", "late", "started"]);
   const expected: Record<BulkScope, Record<BulkKind, string[]>> = {
     next: { auto: [], clear: ["full"], withdraw: ["full"] },
+    missing: { auto: ["part"], clear: ["part"], withdraw: ["part"] },
     checked: { auto: ["part", "late"], clear: ["part"], withdraw: ["part", "late"] },
     shown: { auto: ["part", "empty"], clear: ["full", "part"], withdraw: ["full", "part", "empty"] },
     season: { auto: ["part", "empty", "late"], clear: ["full", "part"], withdraw: ["full", "part", "empty", "late"] },

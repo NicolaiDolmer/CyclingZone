@@ -7,6 +7,8 @@ import { useDashboardData } from "../data/dashboardData.ts"; // #6494
 import { useDashboardCardEvents } from "../lib/dashboardCardEvents.ts";
 import { useTodayStagesData } from "../data/todayStagesData.ts"; // #6494
 import { useCareerFirstsData, useFirstRaceCardData, useSurveyInviteData } from "../data/dashboardCards.ts"; // #1140/#6494/#8939
+import { useSeasonChangeStatus } from "../data/useSeasonChange.ts"; // #9785
+import SeasonChangeLine from "../components/SeasonChangeLine.tsx"; // #9785
 import { useTranslation } from "react-i18next";
 import ReservedBody from "../components/ui/ReservedBody.tsx";
 import AuthLoading from "../components/ui/AuthLoading.tsx";
@@ -37,9 +39,11 @@ import { useRealtimeRefetch } from "../hooks/useRealtimeRefetch";
 import { useActionSummary } from "../hooks/useActionSummary";
 import NextActionsCard from "../components/NextActionsCard";
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"; // #9447
+import { useAuctionSeasonChange } from "../data/auctionSeasonChange.ts";
 import { useMarketBalance } from "../data/marketBalance.ts"; // #9447 (ejer 17/12 aften): saldolinjen på telefon
 import { LockedSalesAmount, useLockedSalesStatus } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
 import {
+  ridersExpiringAtTransition,
   readContractExpiryDismissed, writeContractExpiryDismissed, shouldShowContractExpiryNotice,
 } from "../lib/contractExpiryNotice"; // #4387
 // Forum-synlighed (#3199, variant B): kompakt to-rækkers "From the forum"-
@@ -67,7 +71,6 @@ import { useLockWarnings7866 } from "../hooks/useLockWarnings7866.ts"; // #7866
 import RiderLink from "../components/RiderLink";
 import RaceLink from "../components/RaceLink";
 import { recentResultStage } from "../lib/recentResultLink.js";
-import { isContractExpiringAtTransition } from "../lib/riderAge";
 import { Flag } from "../components/Flag";
 import useDashboardLayout from "../lib/useDashboardLayout";
 import {
@@ -225,6 +228,7 @@ export default function DashboardPage() {
   } = dashboard;
   const seasonInfo = dashboard.season;
   const core = dashboard.core;
+  const auctionsPaused = useAuctionSeasonChange()?.paused; // #8875
   const marketBalance = useMarketBalance(); // #9447: samme tal som menuen
   // Kontrol af 9864365f, punkt 2: de låste salg hentes med det samme (samme delte
   // hentning som menuen), så saldolinjen kan vises på én gang.
@@ -281,6 +285,7 @@ export default function DashboardPage() {
   const todayStages = withoutPausedUpcoming(useTodayStagesData(), Boolean(racePause)); // #6970
   const lockWarnings = useLockWarnings7866(todayStages.cards, nowMs); // #7866
   const surveyInvite = useSurveyInviteData();
+  const seasonChange = useSeasonChangeStatus(); // #9785
   // #8019: bestyrelsen hentes for sig selv og holder ikke siden tilbage. Kun i
   // saesonstart-vinduet venter vi paa den inden for samme budget, fordi guiden
   // ellers ville faa sit bestyrelses-flueben efter foerste visning.
@@ -292,7 +297,7 @@ export default function DashboardPage() {
   // normalt er der ved foerste visning. Det er et valgfrit modul og holder bevidst
   // IKKE siden tilbage (DASHBOARD_RULES #8019/#8022).
   useCareerFirstsData();
-  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
+  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && seasonChange.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
   useEffect(() => {
     if (initialDataReady) setInitialWaitExpired(true);
   }, [initialDataReady]);
@@ -548,9 +553,7 @@ export default function DashboardPage() {
   // #9447: fristen er en række i "Næste træk" (PAGE_TEMPLATES "No banners", ejer 12/11).
   // Ejer 17/12 aften: rækken kan lukkes for sæsonen igen med "Forstået, lad dem udløbe",
   // som boksen på main (#4387). Kommer en ny rytter ind i vinduet, står den igen.
-  const expiringRiders = riders.filter(
-    (r) => isContractExpiringAtTransition(r.contract_end_season, seasonInfo?.number)
-  );
+  const expiringRiders = ridersExpiringAtTransition(core?.roster ?? EMPTY_LIST, seasonInfo?.number); // #9785: alle trupper
   const expiringContractCount = expiringRiders.length;
   const showContractExpiryNotice = shouldShowContractExpiryNotice(
     expiringRiders.map((r) => r.id),
@@ -783,6 +786,9 @@ export default function DashboardPage() {
         </>
       ))}
       {balanceLine}
+      {/* #9785 (ejer 23/12): én linje til siden "Sæsonskiftet", kun til skiftet er færdigt. En frist er en tekstlinje
+          ved sidehovedet, ikke et modul (docs/DASHBOARD_RULES.md §2). Fejler opslaget, er linjen der ikke. */}
+      <SeasonChangeLine status={seasonChange.status} expected={seasonChange.expected} nowMs={nowMs} className="mb-4 max-md:-mt-5 md:-mt-2" />
 
       {/* #4943 (ejer-bestilling 8/9): flyttet til TOPPEN af dashboardet, som
           første element under sidehovedet — over squad-/kontrakt-advarslerne.
@@ -1168,12 +1174,12 @@ export default function DashboardPage() {
                   const diff = new Date(a.calculated_end) - new Date();
                   const h = Math.floor(diff / 3600000);
                   const m = Math.floor((diff % 3600000) / 60000);
-                  const timeLeft = diff < 0
+                  const timeLeft = auctionsPaused ? t("dashboard:cards.auctions.paused") : diff < 0
                     ? t("dashboard:cards.auctions.expired")
                     : h > 0
                       ? t("dashboard:cards.auctions.timeLeftHm", { h, m })
                       : t("dashboard:cards.auctions.timeLeftM", { m });
-                  const urgent = diff > 0 && diff < 600000;
+                  const urgent = !auctionsPaused && diff > 0 && diff < 600000;
                   return (
                     <div key={a.id} onClick={() => navigate("/auctions")}
                       className="flex items-center justify-between py-2 border-b border-cz-border last:border-0 cursor-pointer hover:bg-cz-subtle rounded px-1 -mx-1 transition-all">

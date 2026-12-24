@@ -1832,7 +1832,7 @@ Kontakt `training_day_override_8592` (off | beta | on), seedet off; tænding er 
 
 Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-only og skal ske før sæsonskiftet. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
 
-- **Skiftet:** samme beregning som før. Faldet gemmes i `rider_aging_plan` (ét point pr. række) i samme transaktion som rytterens udviklingslog; evnerne røres ikke. Lofter, pension og varsler er uændrede. AI-hold og ryttere, der går på pension i skiftet, får hele faldet straks, som før.
+- **Skiftet:** samme beregning som før. Faldet gemmes i `rider_aging_plan` (ét point pr. række) i samme transaktion som rytterens udviklingslog; evnerne røres ikke. Lofter, pension og varsler er uændrede. Det gælder alle ryttere ens, også på AI-hold og uden kontrakt (ejer 23/12). Kun ryttere, der går på pension i skiftet, får hele faldet straks.
 - **Fordelingen:** fast pr. rytter og sæson, jævnt over sæsonens løbsdatoer undtagen den sidste. Planen følger rytteren ved salg, frigivelse og kontrakt.
 - **Natten:** når datoen er slut, og rytterens træning på datoen er afregnet (senest kl. 06), trækker `apply_due_rider_aging` de forfaldne point relativt og aldrig under 0, med slid og kvittering i samme transaktion. Mistede nætter indhentes. Aldrig mellem to etaper samme dag: er dagens første etape i gang, venter faldet, til dagens etaper er kørt.
 - **Slid** tilskrives, når pointet falder. Holdarbejde og lederskab planlægges ikke og får intet slid, for de falder aldrig i databasen (#9681).

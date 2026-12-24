@@ -8,6 +8,11 @@
 
 set +e
 
+# #8331: ikke igen, naar samtalen bare forkortes.
+# shellcheck source=lib/hook-source.sh
+. "$(dirname "$0")/lib/hook-source.sh"
+hook_started_by_compact && exit 0
+
 REPO="NicolaiDolmer/CyclingZone"
 ISSUE=9056
 command -v gh >/dev/null 2>&1 || exit 0
