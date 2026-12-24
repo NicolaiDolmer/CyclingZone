@@ -327,6 +327,38 @@ export function gtFinishQuotaFor(gtType, terrain, count) {
 }
 
 /**
+ * #9164 (ejer 24/12, "Noget til alle typer"): U23's korte Grand Tours fra S7. Een tidskoersel,
+ * to flade etaper med massespurt og mindst een bakkeetape; resten er bjerge efter loebets egen
+ * type (S5_GRAND_TOUR_QUOTAS). Uden reglen tog seniorens to tidskoersler 2 af 7 etaper, og der
+ * var kun een flad. Generatoren og benchmark-gaten laeser begge reglen her.
+ */
+export const U23_SHORT_GRAND_TOUR_FROM_S7 = Object.freeze({
+  timeTrials: 1,
+  minRoadStages: Object.freeze({ flat: 2, hilly: 1 }),
+});
+
+/**
+ * Landevejs-kvoten med et mindste antal pr. terraen: terraener under deres minimum faar det,
+ * og resten af etaperne fordeles igen paa de andre med `scale`. Ren funktion.
+ * @param {Record<string, number>} minimum
+ * @param {(target: number, exclude: ReadonlySet<string>) => Record<string, number>} scale
+ * @param {number} roadTarget
+ * @returns {Record<string, number>}
+ */
+export function roadCountsWithMinimum(minimum, scale, roadTarget) {
+  /** @type {Record<string, number>} */
+  const fixed = {};
+  for (;;) {
+    const left = roadTarget - Object.values(fixed).reduce((s, n) => s + n, 0);
+    if (left < 0) throw new Error(`Grand Tour med ${roadTarget} landevejsetaper har ikke plads til minimum ${JSON.stringify(minimum)}`);
+    const counts = { ...scale(left, new Set(Object.keys(fixed))), ...fixed };
+    const short = Object.keys(minimum).find((t) => !(t in fixed) && (counts[t] ?? 0) < minimum[t]);
+    if (!short) return counts;
+    fixed[short] = minimum[short];
+  }
+}
+
+/**
  * #8830: ungdommens afslutnings-vaegte for terraenet, eller null (senior, ukendt terraen): kalderen bruger saa senior-reglen.
  * @param {string} terrain @param {string | null | undefined} squad
  * @returns {ReadonlyArray<{ value: string, weight: number }> | null}
