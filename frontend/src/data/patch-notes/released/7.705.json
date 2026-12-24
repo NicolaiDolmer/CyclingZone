@@ -1,4 +1,6 @@
 {
+  "version": "7.705",
+  "date": "2026-12-24",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Endagsløb nævner ikke længere et klassement",
         "body": "Under Vurder undervejs står der nu i et endagsløb, at holdet selv vurderer, hvornår det skal jage efter sejren. Før stod der noget om klassementet, og det har et endagsløb ikke."
       },
-      "refs": [8355]
+      "refs": [
+        8355
+      ]
     }
   ]
 }

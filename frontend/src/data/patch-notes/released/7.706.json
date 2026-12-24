@@ -1,4 +1,6 @@
 {
+  "version": "7.706",
+  "date": "2026-12-24",
   "changes": [
     {
       "category": "improved",
@@ -15,7 +17,9 @@
         "title": "Alle evner på én skærm",
         "body": "På en bred skærm kan du nu se alle evner på Transfers og i et holds trup uden at rulle til siden. Rækkerne er lavere, så der er plads til flere ryttere. Intet ændrer sig på telefonen."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     }
   ]
 }
