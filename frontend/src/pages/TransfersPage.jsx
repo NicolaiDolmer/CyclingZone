@@ -1093,7 +1093,7 @@ function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, 
           {/* Ejer 24/12: Sælger og Til salg er slået fra fra start på computer, så holdets side og datoen kan nås her. */}
           {sellerLink ? (
             <span>
-              <TeamLink id={listing.seller?.id} className="text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">{listing.seller?.name ?? "—"}</TeamLink>
+              <TeamLink id={listing.seller?.id} tab={undefined} className="text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">{listing.seller?.name ?? "—"}</TeamLink>
               {" · "}{t("marketRow.sheetAge", { age: age ?? "—" })}
             </span>
           ) : t("marketRow.sheetMeta", { seller: listing.seller?.name ?? "—", age: age ?? "—" })}
