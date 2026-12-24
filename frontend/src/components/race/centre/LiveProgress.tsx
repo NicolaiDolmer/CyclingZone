@@ -35,7 +35,7 @@ export function LiveMeter({ race, nowMs, className }: { race: CentreRace; nowMs:
 export default function LiveRowLine({ race, nowMs }: { race: CentreRace; nowMs: number }) {
   const { t } = useTranslation("races");
   const written = race.stagesCompleted >= race.stageNumber;
-  const { timeline, loading } = useStageTimeline(race.raceId, written ? race.stageNumber : null, { retry: STORY_RETRY });
+  const { timeline } = useStageTimeline(race.raceId, written ? race.stageNumber : null, { retry: STORY_RETRY });
   const events = timeline?.events as NarrativeEvent[] | undefined;
   const names = useRiderNames(useMemo(() => collectRiderIds(events), [events])) as Map<string, string>;
   const honest = useMemo(() => honestTimelineEvents(events, { timelineVersion: timeline?.timeline_version }), [events, timeline]);
@@ -47,7 +47,7 @@ export default function LiveRowLine({ race, nowMs }: { race: CentreRace; nowMs: 
       <p className="m-0 min-h-5 text-[13px] text-cz-2 wrap-anywhere">
         {event && described
           ? <><span className="font-data tabular-nums">{t("detail.film.km", { value: filmKmValue(event, formatNumber) })}</span>{" "}{String(t(`detail.film.event.${described.key}`, described.params))}</>
-          : loading ? null : t("raceCentre.card.liveNoFilm")}
+          : t("raceCentre.card.liveNoFilm")}
       </p>
       <LiveMeter race={race} nowMs={nowMs} className="mt-2" />
     </div>

@@ -205,7 +205,7 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
       if (state.userId !== userId || nowUser !== userId) return;
       if (!res || !res.ok) return; // proeves igen ved naeste visning
       loadedFor = userId;
-      if (!res.available) return;
+      if (!res.available) return setState({ ...state }); // hentet, men uden valg: sig det til dem, der venter
       const server = parseUiPrefs(res.prefs);
       for (const key of editedSinceLoad) delete server[key];
       serverText = new Map();

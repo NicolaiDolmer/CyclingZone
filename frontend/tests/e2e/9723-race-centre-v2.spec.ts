@@ -251,6 +251,8 @@ test("rundt i divisionerne: foldet sammen med antal, åbnes med tastatur, og val
   await page.keyboard.press("Enter");
   await expect(others.locator("[data-race-row]")).toHaveCount(2);
   await expect(others.locator("[data-race-row]").first()).toContainText("Vuelta Iberica");
+  await expect(others.locator("summary").getByText("Live")).toHaveCount(0);
+  await expect(others.locator("[data-race-row] a svg")).toHaveCount(0); // afspil-ikonet er kun til egne løb
   await expect(others.getByRole("link", { name: "Se løbet: Vuelta Iberica" })).toBeVisible();
   await expect(others.getByRole("progressbar")).toHaveCount(1);
   // Listen er stadig åben, når spilleren kommer tilbage fra et løb.
@@ -275,6 +277,20 @@ test("divisionsvalget kan ikke hentes: siden siger det og påstår ikke, at inte
   await expect(main.getByText("Vælg de divisioner, du vil følge.")).toHaveCount(0);
   allowPrefs();
   await main.getByRole("alert").getByRole("button").click();
+  await expect(main.getByText("Vælg de divisioner, du vil følge.")).toBeVisible();
+  await expect(main.getByRole("alert")).toHaveCount(0);
+});
+
+test("fejlen forsvinder også, når valget bliver hentet ad en anden vej end Prøv igen", async ({ page }) => {
+  const { main, allowPrefs } = await open(page, "live", { on: true, failPrefs: true });
+  await expect(main.getByRole("alert")).toBeVisible({ timeout: 20_000 });
+  allowPrefs();
+  await main.getByRole("button", { name: "Vælg divisioner" }).click();
+  const box = page.getByRole("dialog").getByRole("checkbox", { name: "Division 3 B" });
+  await box.check();
+  await expect(main.getByText("Vuelta Iberica")).toBeVisible();
+  await box.uncheck();
+  await page.keyboard.press("Escape");
   await expect(main.getByText("Vælg de divisioner, du vil følge.")).toBeVisible();
   await expect(main.getByRole("alert")).toHaveCount(0);
 });
