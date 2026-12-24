@@ -289,6 +289,7 @@ for (const [name, rider, season, estimated] of [
   ["ukendt sæson", wage(), null, false],
   ["holdet er ikke hentet", wage({ team_id: undefined }), 6, false],
   ["uden gemt løn", wage({ salary: null }), 6, true],
+  ["udløbet, men stoppet: han kan ikke købes", wage({ is_retired: true }), 6, false],
 ]) test(`vist løn, rytter uden hold: ${name}`, () => {
   assert.equal(isSalaryEstimate(rider, season), estimated);
   assert.equal(getRiderSalary(rider, season), estimated ? fresh : rider.salary);

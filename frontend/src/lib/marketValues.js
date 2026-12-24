@@ -39,6 +39,7 @@ function salaryFromProduction(rider) {
 /** @param {any} rider @param {number | null} [seasonNumber] */
 export function isSalaryEstimate(rider, seasonNumber = null) {
   if (rider?.salary == null) return true;
+  if (rider.is_retired) return false; // kan ikke købes, så han får ingen ny løn
   if (rider.team_id !== null || rider.contract_end_season === undefined) return false;
   if (rider.contract_end_season === null) return true;
   return Number.isFinite(seasonNumber) && Number(rider.contract_end_season) < Number(seasonNumber);
