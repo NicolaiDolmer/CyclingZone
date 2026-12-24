@@ -3,6 +3,7 @@
     {
       "category": "fixed",
       "audience": "player",
+      "rollout": "live",
       "topic": "Planning",
       "area": "races",
       "en": {
