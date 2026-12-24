@@ -41,7 +41,7 @@ Railway pausede alle builds fra 21/10 (sikkerhedshændelse, #7029). Backenden k�
    - Draining 150 s (skal være længere end `SHUTDOWN_TIMEOUT_MS` = 120 s i `server.js`, #4150)
    - Start command: tom (imagets `CMD` er `node --import ./instrument.mjs server.js`)
    - Miljøvariabler: uændrede (de hører til servicen, ikke kilden). `RAILWAY_GIT_COMMIT_SHA` findes ikke ved image-kilde; imaget sætter i stedet `SENTRY_RELEASE` til commit-SHA'en, så Sentry stadig kan knytte fejl til en commit. Sæt ikke `SENTRY_RELEASE` på servicen, så overskrives imagets værdi.
-   - Node-patchversionen kan skifte: imaget er låst til 24.22.1 (digest-pinnet), mens Railway i dag selv vælger en 24.x.
+   - Node-versionen er den samme: imaget er låst på version og digest i `backend/Dockerfile.ghcr`, og Railways eget build følger `engines` i `backend/package.json`. `scripts/check-node-security-release.test.mjs` holder dem ens.
 5. **Deploy og verificér:** `/health` 200, Sentry uden nye fejl de første 15 min, næste etape-tick afvikles, cron-logs i Railway viser normal start.
 6. **Rollback i Railway:** Vælg den noterede deployment under **Service → Deployments → ⋯ → Rollback**. Railway gendanner det bevarede image uden et nyt Railway-build. Bekræft `/health` og den aktive deployment. Ved senere image-deploys kan et tidligere verificeret produktionsdigest også bruges. GitHub-kilden og `/backend` er fallback, når Railway-builds igen er tilgængelige.
 
