@@ -9,6 +9,7 @@ import Button from "../ui/Button.jsx";
 import ErrorState from "../ui/ErrorState.jsx";
 import { LocalBoundary } from "../../lib/sentry.jsx";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
+import { useBottomSlot } from "../../lib/bottomSlot.ts";
 import { MOBILE_NAV_OFFSET_VAR } from "../../lib/mobileNavOffset.ts";
 import type { PhoneMenuSheetProps } from "./PhoneMenuSheet.tsx";
 
@@ -23,6 +24,8 @@ function PhoneMenuError({ onRetry, onClose }: { onRetry: () => void; onClose: ()
   const { t } = useTranslation(["errors", "common"]);
   const { key } = useLocation();
   const openedAt = useRef(key);
+  // Beskeden står, hvor bjælkerne står, så de viger for den som for menuen selv.
+  useBottomSlot("menu", true);
   // Et tryk i bundmenuen går videre; beskeden bliver ikke hængende på næste side.
   useEffect(() => { if (key !== openedAt.current) onClose(); }, [key, onClose]);
   return (
