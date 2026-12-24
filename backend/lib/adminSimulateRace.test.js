@@ -584,6 +584,15 @@ test("#9684: the fenced protocol passes the scoped client and releases only its 
   assert.deepEqual(supabase.__writes, [], "nothing outside the claim's own functions");
 });
 
+test("#9684: a claim the database found lost is an expected skip, also when the step wrapped the error", async () => {
+  const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
+  supabase.rpc = async name => ({ data: name === "try_stage_claim_9684" ? { lease_id: "one" } : true });
+  const fail = error => runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol: "on", simulateStageByIndex: async () => { throw error; } });
+  const wrapped = new Error("race_simulation_runs delete failed for race r1 (stages 1) \u2014 Stage ownership changed");
+  await assert.rejects(fail(wrapped), err => err.status === 409 && err.benign && err.stageClaimLost && err.cause === wrapped);
+  await assert.rejects(fail(new Error("race_simulation_runs delete failed")), err => !err.benign && err.message === "race_simulation_runs delete failed");
+});
+
 test("#9684: never fall back to the old claim after an ambiguous error, only when the functions are missing", async t => {
   t.mock.method(console, "warn", () => {});
   const run = async (claimProtocol, error) => {

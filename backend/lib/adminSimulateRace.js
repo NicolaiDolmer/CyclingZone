@@ -334,7 +334,7 @@ export async function runAdminSimulateStage({
       // naeste tick kan retry'e straks i stedet for at vente leasen ud.
       if (fenced) await claim.release();
       else await releaseStageClaim(supabase, identity);
-      throw err;
+      throw fenced ? claim.failure(err) : err;
     }
   }
 

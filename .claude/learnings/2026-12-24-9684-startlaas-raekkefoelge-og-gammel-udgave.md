@@ -12,7 +12,9 @@ Et forsøg på en etape, der har været tavst i 15 minutter, kan overtages af et
 `database/2026-12-24-9684-stage-claim-lease.sql` og `backend/lib/stageClaim.js`: løbet låses altid før låsen, en gammel overtagelse fjerner den nye lås i samme skridt, og kun et tabt ejerskab standser etapen. Slukket med `CZ_STAGE_CLAIM_9684`.
 
 ## Forhindret-fremover
-`backend/lib/stageClaim9684.pglite.test.js` kører på en rigtig PostgreSQL 17 i CI: ni forbindelser arbejder om det samme løb, og kontrolprøven med den forkerte rækkefølge skal finde fastlåsningen, ellers er prøven for svag. En ny tabel, som etapen skriver til uden at være dækket, får prøven til at fejle.
+`backend/lib/stageClaim9684.pglite.test.js` kører på en rigtig PostgreSQL 17 i CI: ni forbindelser arbejder om det samme løb, og kontrolprøven med den forkerte rækkefølge skal finde fastlåsningen, ellers er prøven for svag. En ny tabel, som etapens egne moduler skriver til uden at være dækket, får prøven til at fejle. Længere nede i koden giver den kun en advarsel i loggen.
 
 ## Læring
+En migration, der rører mange tabeller, skal have ét samlet loft på ventetiden, ikke ét pr. tabel. Loftet skal ligge under databasens egen grænse for fastlåsning (ét sekund), ellers kan det blive spillets skrivning, der bliver afbrudt.
+
 En lås skal prøves med flere forbindelser på én gang, og med den gamle udgave kørende ved siden af. En prøve, der ikke først har fundet fejlen, beviser ikke, at den er væk.

@@ -8,7 +8,7 @@ export const STAGE_WRITE_TABLES = Object.freeze([
   "races", "seasons", "race_entries", "race_withdrawals", "race_simulation_runs",
   "race_simulation_rider_scores", "race_stage_engine_inputs", "race_stage_passages", "race_stage_moments",
   "race_stage_timelines", "race_incidents", "rider_condition", "training_race_loads", "rider_career_events",
-  "board_profiles", "board_satisfaction_events", "notifications",
+  "rider_reputation_events", "board_profiles", "board_satisfaction_events", "notifications",
 ]);
 
 const warned = new Set();
@@ -56,8 +56,9 @@ function scopedClient(client, tag) {
   });
 }
 
-function lostClaim() {
-  return Object.assign(new Error("Stage ownership changed"), { status: 409, benign: true, stageClaimLost: true });
+const LOST = "Stage ownership changed"; // the text of P9684 in the migration
+function lostClaim(cause) {
+  return Object.assign(new Error(LOST, cause && { cause }), { status: 409, benign: true, stageClaimLost: true });
 }
 
 /** The claim, or null when the database does not have the functions yet. */
@@ -99,6 +100,9 @@ export async function tryClaimStage(supabase, { raceId, stageIndex }) {
 
   return {
     claimed: true,
+    // A step often puts the database's refusal inside an error of its own. It is still a lost claim,
+    // which is expected, and not a stage that failed.
+    failure: err => !err?.stageClaimLost && String(err?.message).includes(LOST) ? lostClaim(err) : err,
     client: scopedClient(supabase, JSON.stringify({ race: raceId, stage: stageIndex, lease: leaseId })),
     renew,
     // The runner may have waited for reads since it entered the step. Check

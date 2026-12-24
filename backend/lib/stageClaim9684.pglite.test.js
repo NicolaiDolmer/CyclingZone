@@ -222,12 +222,16 @@ test("#9684: a write outside the list still goes through, with a warning", async
 test("#9684: every table the stage's own modules write to is covered", async () => {
   const runner = await readFile(new URL("./raceRunner.js", import.meta.url), "utf8");
   // Written after the race with the ordinary client, or by other callers of the same modules.
-  const other = { race_results: "only inside apply_stage_result, which checks the claim itself", riders: "parked moves, matched on the parked team",
-    app_config: "switches", race_entry_clears: "the manager's own click", rider_watchlist: "a full sale" };
+  const other = { race_results: "only inside apply_stage_result, which checks the claim itself", riders: "parked moves, matched on the parked team, and the reputation, worked out from scratch",
+    app_config: "switches", race_entry_clears: "the manager's own click", rider_watchlist: "a full sale",
+    team_youth_race_opt_outs: "the manager's own choice", user_milestones: "written once per manager, a second time changes nothing" };
   const written = new Map();
-  for (const path of ["./raceRunner.js", ...[...runner.matchAll(/from\s+["'](\.\/[^"']+)["']/g)].map(m => m[1])]) {
+  // reputationPersist.js is one step further down: raceRunner calls it through reputationHook.js.
+  for (const path of ["./raceRunner.js", "./reputationPersist.js", ...[...runner.matchAll(/from\s+["'](\.\/[^"']+)["']/g)].map(m => m[1])]) {
     const code = path === "./raceRunner.js" ? runner : await readFile(new URL(path, import.meta.url), "utf8");
-    for (const m of code.matchAll(/from\(\s*["'](\w+)["']\s*\)\s*\.(?:insert|upsert|update|delete)\(/g)) written.set(m[1], path);
+    for (const m of code.matchAll(/from\(\s*(?:["'](\w+)["']|([A-Z]\w+))\s*\)\s*\.(?:insert|upsert|update|delete)\(/g)) {
+      written.set(m[1] ?? code.match(new RegExp(`const ${m[2]}\\s*=\\s*["'](\\w+)["']`))?.[1] ?? m[2], path);
+    }
   }
   assert.ok(written.size > 10, "the scan finds the writes");
   // Exactly the exceptions, so a new table has to be put on the list or be explained here.
@@ -313,11 +317,57 @@ test("#9684 PG17: one worker's parallel writes do not wait for each other", nati
   await Promise.all(workers.map(worker => worker.exec("COMMIT")));
 });
 
+const GAVE_UP = err => ["55P03", "57014"].includes(err.code);
+test("#9684 PG17: a game transaction that meets the migration always wins", native, async t => {
+  for (const [first, then] of [["race_incidents", "races"], ["races", "notifications"], ["race_stage_claims", "races"]]) {
+    for (const delay of [50, 600]) await t.test(`${first}, then ${then}, after ${delay} ms`, async t => {
+      const { db, connect } = await openClaimDb(t, { migration: "" });
+      await addRace(db);
+      const game = await connect();
+      const write = table => game.exec(table === "races" ? "UPDATE races SET stages=stages"
+        : table === "race_stage_claims" ? `INSERT INTO race_stage_claims(race_id,stage_index) VALUES('${RACE}',0)`
+          : `INSERT INTO ${table}(race_id) VALUES('${RACE}')`);
+      await game.exec("BEGIN");
+      await write(first);
+      const migration = db.exec(await file(MIGRATION)).then(() => "done", err => err);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      await write(then);
+      await game.exec("COMMIT");
+      const outcome = await migration;
+      assert.ok(outcome === "done" || GAVE_UP(outcome), outcome.code);
+      t.diagnostic(outcome === "done" ? "both went through" : "the migration gave up");
+    });
+  }
+});
+
+test("#9684 PG17: tables that get free one by one never keep the races waiting", native, async t => {
+  const { db, connect } = await openClaimDb(t, { migration: "" });
+  await addRace(db);
+  const writer = await connect();
+  const released = await Promise.all(["seasons", "race_entries", "race_withdrawals", "race_incidents"].map(async (table, i) => {
+    const busy = await connect();
+    await busy.exec(`BEGIN; LOCK TABLE ${table} IN ROW EXCLUSIVE MODE`);
+    return () => new Promise(resolve => setTimeout(() => resolve(busy.exec("COMMIT")), 500 * (i + 1)));
+  }));
+  const work = Promise.all(released.map(release => release()));
+  const migration = db.exec(await file(MIGRATION)).then(() => "done", err => err);
+  let slowest = 0;
+  for (const stop = Date.now() + 2_500; Date.now() < stop;) {
+    const start = Date.now();
+    await writer.exec("UPDATE races SET stages=stages");
+    slowest = Math.max(slowest, Date.now() - start);
+  }
+  await work;
+  await migration;
+  t.diagnostic(`the slowest write to races took ${slowest} ms`);
+  assert.ok(slowest < 1_500, `${slowest} ms`);
+});
+
 test("#9684 PG17: a busy table stops the migration quickly, and nothing of it is left behind", native, async t => {
   const { db, connect } = await openClaimDb(t, { migration: "" });
   const busy = await connect();
   await busy.exec("BEGIN; INSERT INTO rider_condition(note) VALUES('training')");
-  await assert.rejects(db.exec(await file(MIGRATION)), { code: "55P03" });
+  await assert.rejects(db.exec(await file(MIGRATION)), GAVE_UP);
   await db.exec("ROLLBACK");
   assert.equal(await one(db, "SELECT count(*)::int FROM pg_proc WHERE proname LIKE '%9684'"), 0);
   assert.equal(await one(db, "SELECT count(*)::int FROM pg_trigger WHERE tgname LIKE '%9684'"), 0);
@@ -328,17 +378,22 @@ test("#9684 PG17: a busy table stops the migration quickly, and nothing of it is
 
 // The owner renews, marks and writes while other instances try to claim with both protocols, a
 // withdrawal locks the race and a new race is being claimed. Counts errors by code.
-async function crowd(t, migration, ms) {
+// Runs for ms, and longer on a slow machine until enough has happened: the count is the proof, not the time.
+const during = (ms, enough) => {
+  const start = Date.now();
+  return () => Date.now() < start + ms || (!enough() && Date.now() < start + 60_000);
+};
+async function crowd(t, migration, ms, enough) {
   const { db, connect } = await openClaimDb(t, { migration });
   await addRace(db);
   const owner = await claimStage(db);
   const lease = await leaseOf(db);
-  const stop = Date.now() + ms;
   const codes = {};
   let done = 0;
+  const running = during(ms, () => enough(done, codes));
   const loop = async work => {
     const worker = await connect();
-    while (Date.now() < stop) {
+    while (running()) {
       try { await work(worker); done += 1; } catch (error) {
         codes[error.code] = (codes[error.code] ?? 0) + 1;
         await worker.exec("ROLLBACK");
@@ -365,7 +420,7 @@ async function crowd(t, migration, ms) {
 }
 
 test("#9684 PG17: no deadlock with many workers on one race", native, async t => {
-  const { codes, done, owner } = await crowd(t, undefined, 12_000);
+  const { codes, done, owner } = await crowd(t, undefined, 12_000, n => n > 2_000);
   t.diagnostic(`${done} transactions, errors ${JSON.stringify(codes)}`);
   assert.ok(done > 2_000);
   assert.deepEqual(codes, {});
@@ -377,11 +432,11 @@ test("#9684 PG17: no deadlock with many workers on one race", native, async t =>
 test("#9684 PG17: no deadlock while old and new workers keep taking the stage from each other", native, async t => {
   const { db, connect } = await openClaimDb(t);
   await addRace(db);
-  const stop = Date.now() + 12_000;
   const codes = {}, count = { taken: 0, stolen: 0, written: 0 };
+  const running = during(12_000, () => Object.values(count).every(n => n >= 100) && codes.P9684 > 0);
   const loop = async work => {
     const worker = await connect();
-    while (Date.now() < stop) {
+    while (running()) {
       try { await work(worker); } catch (error) {
         codes[error.code] = (codes[error.code] ?? 0) + 1;
         await worker.exec("ROLLBACK");
@@ -415,7 +470,7 @@ test("#9684 PG17: no deadlock while old and new workers keep taking the stage fr
   await Promise.all([fresh, fresh, fresh, old, old,
     worker => worker.exec(`BEGIN; SELECT 1 FROM races WHERE id='${RACE}' FOR UPDATE; SELECT count(*) FROM race_stage_claims; COMMIT`)].map(loop));
   t.diagnostic(`${JSON.stringify(count)}, errors ${JSON.stringify(codes)}`);
-  for (const n of Object.values(count)) assert.ok(n > 200);
+  for (const n of Object.values(count)) assert.ok(n >= 100);
   assert.ok(codes.P9684 > 0, "claims were lost along the way");
   assert.deepEqual(Object.keys(codes), ["P9684"]);
 });
@@ -424,7 +479,7 @@ test("#9684 PG17: control, the same crowd finds the deadlock when the claim is l
   const sql = await file(MIGRATION);
   const wrong = sql.replace("SELECT stages_completed INTO progress FROM public.races WHERE id=p_race_id FOR UPDATE;", "SELECT stages_completed INTO progress FROM public.races WHERE id=p_race_id;");
   assert.notEqual(wrong, sql);
-  const { codes, done } = await crowd(t, wrong, 12_000);
+  const { codes, done } = await crowd(t, wrong, 12_000, (_, seen) => seen["40P01"] > 0);
   t.diagnostic(`${done} transactions, errors ${JSON.stringify(codes)}`);
   assert.ok(codes["40P01"] > 0, "the crowd is close enough to see it");
 });

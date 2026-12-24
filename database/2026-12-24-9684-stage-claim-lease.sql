@@ -12,8 +12,24 @@
 -- Old and new workers can overlap, both when the switch is turned on and when it is turned off:
 -- see keep_stage_lease_9684 and keep_stage_claim_9684. No worker has to be drained by hand.
 BEGIN;
--- Seventeen busy tables get a trigger. Give up instead of queueing in front of the game.
-SET LOCAL lock_timeout = '3s';
+-- Eighteen busy tables get a trigger. Take every lock first, in one statement with one limit for all
+-- of them: races last, because the game asks for it all the time. The limit is below the
+-- database's deadlock_timeout (1s), so if a game transaction and this one wait for each other, it is
+-- always this one that gives up. Nothing is left behind then, and the file can simply be run again.
+SET LOCAL lock_timeout = '800ms';
+SET LOCAL statement_timeout = '800ms';
+DO $$
+BEGIN
+  LOCK TABLE public.seasons, public.race_entries, public.race_withdrawals, public.race_simulation_runs,
+    public.race_simulation_rider_scores, public.race_stage_engine_inputs, public.race_stage_passages,
+    public.race_stage_moments, public.race_stage_timelines, public.race_incidents, public.rider_condition,
+    public.training_race_loads, public.rider_career_events, public.rider_reputation_events, public.board_profiles,
+    public.board_satisfaction_events, public.notifications IN SHARE ROW EXCLUSIVE MODE;
+  LOCK TABLE public.race_stage_claims IN ACCESS EXCLUSIVE MODE;
+  LOCK TABLE public.races IN SHARE ROW EXCLUSIVE MODE;
+END;
+$$;
+SET LOCAL statement_timeout TO DEFAULT;
 
 ALTER TABLE public.race_stage_claims ADD COLUMN IF NOT EXISTS lease_id uuid;
 
@@ -187,7 +203,7 @@ BEGIN
     'races','seasons','race_entries','race_withdrawals','race_simulation_runs',
     'race_simulation_rider_scores','race_stage_engine_inputs','race_stage_passages','race_stage_moments',
     'race_stage_timelines','race_incidents','rider_condition','training_race_loads','rider_career_events',
-    'board_profiles','board_satisfaction_events','notifications'
+    'rider_reputation_events','board_profiles','board_satisfaction_events','notifications'
   ] LOOP
     EXECUTE format('CREATE OR REPLACE TRIGGER guard_stage_write_9684 BEFORE INSERT OR UPDATE OR DELETE ON public.%I
       FOR EACH STATEMENT EXECUTE FUNCTION public.guard_stage_write_9684()',target);
