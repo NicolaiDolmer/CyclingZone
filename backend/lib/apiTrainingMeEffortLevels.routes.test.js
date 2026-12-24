@@ -22,7 +22,7 @@ function trainingMeHandler() {
 
 test("#8541 GET /training/me laeser training_effort_levels med samme funktion som motoren", () => {
   assert.match(apiSource, /import \{[^}]*\bisTrainingEffortLevelsEnabled\b[^}]*\} from "\.\.\/lib\/trainingEffortLevels\.js"/);
-  assert.match(trainingMeHandler(), /isTrainingEffortLevelsEnabled\(supabase\)/);
+  assert.match(trainingMeHandler(), /isTrainingEffortLevelsEnabled\(db\)/);
 });
 
 test("#8541 feltet sendes kun som true og udelades helt med kontakten off", () => {

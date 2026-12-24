@@ -1,0 +1,116 @@
+import test, { beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { forgetKnownConfigKeys, MAX_BATCHED_KEYS, pageReadsClient, warm } from "./pageReads8389.js";
+import { loadTrainingScoreRows, scoreWindows } from "./trainingPageReads8389.js";
+
+/** Lille klient, der husker hvert sendt opslag og svarer med `answer(kald)`. */
+function recorder(answer) {
+  const sent = [];
+  const chain = (call) => {
+    const query = {};
+    for (const m of ["select", "eq", "in", "gte", "lt", "gt", "order", "limit", "range", "maybeSingle", "insert", "update"]) query[m] = (...args) => { call.steps.push([m, ...args]); return query; };
+    query.then = (ok, fail) => { sent.push(call); return Promise.resolve().then(() => answer(call, sent.length)).then(ok, fail); };
+    return query;
+  };
+  return { sent, from: (table) => chain({ table, steps: [] }), rpc: (name, args) => chain({ rpc: name, args, steps: [] }) };
+}
+const flag = (db, key) => db.from("app_config").select("value").eq("key", key).maybeSingle();
+
+beforeEach(() => forgetKnownConfigKeys());
+
+test("samme læsning sendes én gang, og hver kalder får sin egen kopi", async () => {
+  const raw = recorder(() => ({ data: [{ id: 1, tags: ["a"] }], error: null }));
+  const db = pageReadsClient(raw, { page: "p" });
+  // pagination-safe: falsk klient, ingen database.
+  const [a, b] = await Promise.all([db.from("riders").select("id").in("id", [2, 1]), db.from("riders").select("id").in("id", [1, 2])]);
+  a.data[0].tags.push("ændret");
+  assert.deepEqual(b.data, [{ id: 1, tags: ["a"] }]);
+  assert.equal(raw.sent.length, 1);
+  await db.from("riders").select("id").in("id", [1, 3]);
+  assert.equal(raw.sent.length, 2);
+});
+
+test("to sidevisninger deler aldrig rækker", async () => {
+  let n = 0;
+  const raw = recorder(() => ({ data: [{ n: ++n }], error: null }));
+  // pagination-safe: falsk klient, ingen database.
+  const read = () => pageReadsClient(raw, { page: "p" }).from("riders").select("id");
+  assert.deepEqual([(await read()).data[0].n, (await read()).data[0].n], [1, 2]);
+});
+
+test("en fejl huskes ikke: næste kalder spørger igen", async () => {
+  const raw = recorder((_c, n) => (n === 1 ? { data: null, error: { message: "boom" } } : { data: [], error: null }));
+  const db = pageReadsClient(raw, { page: "p" });
+  // pagination-safe: falsk klient, ingen database.
+  assert.equal((await db.from("riders").select("id")).error.message, "boom");
+  assert.equal((await db.from("riders").select("id")).error, null);
+});
+
+test("skrivninger og ukendte databasefunktioner går altid direkte igennem", async () => {
+  const raw = recorder(() => ({ data: null, error: null }));
+  const db = pageReadsClient(raw, { page: "p", rpcs: ["kun_laes"] });
+  await db.from("x").insert({ a: 1 }); await db.from("x").insert({ a: 1 });
+  await db.rpc("skriv", {}); await db.rpc("skriv", {});
+  await db.rpc("kun_laes", { a: 1 }); await db.rpc("kun_laes", { a: 1 }); await db.rpc("kun_laes", { a: 2 });
+  assert.equal(raw.sent.length, 6);
+});
+
+test("kontakter samles i ét opslag og læses friskt ved hver sidevisning", async () => {
+  const values = { a: "on", b: "off" };
+  const raw = recorder(({ steps }) => (steps[1][0] === "in"
+    ? { data: steps[1][2].filter((k) => k in values).map((key) => ({ key, value: values[key] })), error: null }
+    : { data: steps[1][2] in values ? { value: values[steps[1][2]] } : null, error: null }));
+  const view = async () => { const db = pageReadsClient(raw, { page: "p" }); return (await Promise.all(["a", "b", "mangler"].map((k) => flag(db, k)))).map((r) => r.data?.value ?? null); };
+  assert.deepEqual(await view(), ["on", "off", null]);
+  raw.sent.length = 0; values.a = "off";
+  assert.deepEqual(await view(), ["off", "off", null]);
+  assert.equal(raw.sent.length, 1);
+});
+
+test("fejler det samlede opslag, spørges der på hver kontakt, og dens egen fejl når frem", async () => {
+  let down = false;
+  const raw = recorder(({ steps }) => (down && (steps[1][0] === "in" || steps[1][2] === "a") ? { data: null, error: { message: "nede" } } : { data: { value: "on" }, error: null }));
+  await Promise.all([flag(pageReadsClient(raw, { page: "p" }), "a"), flag(pageReadsClient(raw, { page: "p" }), "b")]);
+  down = true;
+  const db = pageReadsClient(raw, { page: "p" });
+  assert.equal((await flag(db, "a")).error.message, "nede");
+  assert.equal((await flag(db, "b")).data.value, "on");
+});
+
+test("listen over huskede kontakter har et loft", async () => {
+  const raw = recorder(() => ({ data: null, error: null }));
+  const db = pageReadsClient(raw, { page: "p" });
+  for (let i = 0; i < MAX_BATCHED_KEYS + 5; i += 1) await flag(db, `k${i}`);
+  raw.sent.length = 0;
+  await flag(pageReadsClient(raw, { page: "p" }), "k0");
+  assert.equal(raw.sent[0].steps[1][2].length, MAX_BATCHED_KEYS);
+});
+
+test("en opvarmning, der fejler, når aldrig siden", async () => {
+  warm(() => { throw new Error("synkron"); });
+  warm(async () => { throw new Error("asynkron"); });
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
+test("vinduerne dækker hver dato præcis én gang", () => {
+  const windows = scoreWindows({ since: "2026-11-15", today: "2026-12-15" });
+  for (let d = Date.parse("2026-11-14T12:00:00Z"); d <= Date.parse("2026-12-17T12:00:00Z"); d += 86_400_000) {
+    const date = new Date(d).toISOString().slice(0, 10);
+    const hits = windows.filter(({ from, before }) => date >= from && (!before || date < before)).length;
+    assert.equal(hits, date >= "2026-11-15" ? 1 : 0, date);
+  }
+  assert.deepEqual(scoreWindows({ since: "2026-12-15", today: "2026-12-15" }), [{ from: "2026-12-15", before: null }]);
+});
+
+test("træningsscorer: samme rækker og rækkefølge som ét opslag, forklaringer kun for i dag", async () => {
+  const all = [];
+  for (let day = 15; day >= 1; day -= 1) for (let i = 0; i < 400; i += 1) all.push({ id: `${day}-${String(i).padStart(4, "0")}`, tick_date: `2026-12-${String(day).padStart(2, "0")}` });
+  const raw = recorder(({ steps }) => {
+    const arg = (m) => steps.find((s) => s[0] === m);
+    return { data: all.filter((r) => r.tick_date >= arg("gte")[2] && (!arg("lt") || r.tick_date < arg("lt")[2]) && (!arg("gt") || r.id > arg("gt")[2]))
+      .sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, arg("limit")[1]), error: null };
+  });
+  const rows = await loadTrainingScoreRows({ supabase: raw, teamId: "t", since: "2026-12-02", today: "2026-12-15" });
+  assert.deepEqual(rows, all.filter((r) => r.tick_date >= "2026-12-02"));
+  for (const { steps } of raw.sent) assert.equal(steps[0][1].includes("contributions"), !steps.some((s) => s[0] === "lt"));
+});

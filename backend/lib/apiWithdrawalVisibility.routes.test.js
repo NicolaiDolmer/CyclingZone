@@ -84,10 +84,15 @@ test("#5301/2: saeson-matrixens endpoint returnerer holdets afmeldte loeb", () =
 
 test("#5301/3: loebssidens selection-endpoint fortaeller om holdet har trukket sig", () => {
   const block = routeBlock('router.get("/races/:raceId/selection"');
+  // #9392: selve opslaget bor i selectionPageReads8389.js, saa sidens opvarmning stiller samme spoergsmaal.
+  assert.match(
+    block, /await readWithdrawal\(db, \{ raceId: race\.id, teamId: req\.team\.id \}\)/,
+    "GET skal slaa op i race_withdrawals for netop dette loeb+hold"
+  );
+  const pageReads = readFileSync(new URL("./selectionPageReads8389.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(
     // #6740: withdrawn_reason med, saa en did_not_start-afmelding ikke vises som frivillig.
-    block, /\.from\("race_withdrawals"\)\.select\("race_id, withdrawn_reason"\)\s*\n\s*\.eq\("race_id", race\.id\)\.eq\("team_id", req\.team\.id\)\.maybeSingle\(\)/,
-    "GET skal slaa op i race_withdrawals for netop dette loeb+hold"
+    pageReads, /db\.from\("race_withdrawals"\)\s*\n\s*\.select\("race_id, withdrawn_reason"\)\.eq\("race_id", raceId\)\.eq\("team_id", teamId\)\.maybeSingle\(\)/,
   );
   assert.match(block, /const withdrawn = Boolean\(withdrawalRow\);/);
   assert.match(block, /const didNotStart = withdrawalRow\?\.withdrawn_reason === DID_NOT_START_REASON;/);

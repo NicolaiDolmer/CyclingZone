@@ -416,8 +416,11 @@ export async function loadDayCloseSpans({
   const raceIdsByDivision = new Map(
     [...groupRaceIdsByDivision(raceRows)].filter(([divisionId]) => todaysDivisions.has(divisionId)),
   );
-  const priorMaxByDivision = await loadPriorMaxGameDayByDivision({ supabase, raceIdsByDivision, dayStart });
-  const lastRaceDateByDivision = await loadLastRaceDateByDivision({ supabase, raceIdsByDivision, dayEnd });
+  // #8389: to uafhaengige opslag, der begge selv fanger deres fejl; de venter ikke paa hinanden.
+  const [priorMaxByDivision, lastRaceDateByDivision] = await Promise.all([
+    loadPriorMaxGameDayByDivision({ supabase, raceIdsByDivision, dayStart }),
+    loadLastRaceDateByDivision({ supabase, raceIdsByDivision, dayEnd }),
+  ]);
 
   let axisEndByDivision = null;
   if ([...lastRaceDateByDivision.values()].some((isLast) => isLast === true)) {
