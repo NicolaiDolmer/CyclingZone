@@ -346,6 +346,8 @@ const RACE_COL = 88;
 
 /** "10.-13. dec." i spillerens sprog: kort nok til én linje i en loebskolonne. */
 function shortDateRange(from: string, to: string, lang: string): string {
+  // Over et aarsskifte ville formatRange skrive aarstallene med.
+  if (from.slice(0, 4) !== to.slice(0, 4)) return `${formatShortDate(from, lang, false)} - ${formatShortDate(to, lang, false)}`;
   const format = new Intl.DateTimeFormat(intlLocale(lang), { day: "numeric", month: "short", timeZone: "UTC" });
   return format.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
 }
