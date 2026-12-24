@@ -385,7 +385,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               {visible.map((l) => (isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km, l)} />
                 : isSplitTimeLine(l)
-                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km, l.time != null && l.km < D && attackStory.some((a) => a.km === l.km) ? { km: l.km, id: l.id, known_time: l.time } : null)} />
+                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
                 : isClimbAttackLine(l)
                 ? <ClimbAttackReportLine key={l.id} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
                 : <ReportLine key={l.id} attackStoryOn={attackStoryOn} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
