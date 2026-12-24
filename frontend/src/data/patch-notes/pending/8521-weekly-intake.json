@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Academy",
+      "area": "academy",
+      "en": {
+        "title": "More good talents in your weekly intake",
+        "body": "New academy candidates now have a better chance of high potential. Riders you already have are not changed."
+      },
+      "da": {
+        "title": "Flere gode talenter i dit ugentlige optag",
+        "body": "Nye kandidater i akademiet har nu større chance for et højt potentiale. Ryttere, du allerede har, er ikke ændret."
+      },
+      "refs": [
+        8521
+      ]
+    }
+  ]
+}

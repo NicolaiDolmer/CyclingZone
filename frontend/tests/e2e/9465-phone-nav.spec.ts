@@ -346,6 +346,25 @@ test.describe("Telefonens navigation (#9465)", () => {
     await expect(banner).toHaveCount(0);
   });
 
+  test("kan menuen ikke hentes, ligger fejlbeskeden ikke bag samtykkebjælken", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "kun telefon");
+    await page.route(/PhoneMenuSheet[^/]*\.(js|tsx)/, (route) => route.abort());
+    await mockJson(page, "**/api/feature-flags**", flags(true));
+    await login(page);
+    await page.addInitScript(() => localStorage.removeItem("cz_consent_v1"));
+    await page.reload();
+    const banner = page.locator('[aria-labelledby="cookie-banner-title"]');
+    await expect(banner).toBeVisible();
+    const error = page.getByRole("alert").filter({ hasText: "Det blev ikke hentet" });
+    await expect(async () => {
+      if (await error.count() === 0) await menuButton(page).click({ timeout: 2000 });
+      await expect(error).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await expect(banner).toHaveCount(0);
+    await error.getByRole("button", { name: "Luk" }).click();
+    await expect(banner).toBeVisible();
+  });
+
   test("spørgsmålet i bunden er væk under den åbne menu, og det valgte tal huskes", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");
     await mockJson(page, "**/api/feature-flags**", flags(true));

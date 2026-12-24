@@ -154,7 +154,7 @@ test("ugemte ændringer i holdudtagelsen", async ({ page, context }) => {
   await page.goto("/planning");
   const board = page.getByTestId("race-hub-board");
   await board.getByRole("button", { name: /Rider 1/ }).first().click();
-  await board.getByRole("button", { name: /Sprint-kaptajn/ }).click();
+  await board.getByRole("button", { name: /^Sprinter/ }).click();
   await expectStuckBelowStatusBar(page, sticky(board.getByRole("button", { name: "Kassér" })));
   await board.getByRole("button", { name: "Kassér" }).click();
   await expect(board.getByRole("button", { name: "Kassér" })).toHaveCount(0);
