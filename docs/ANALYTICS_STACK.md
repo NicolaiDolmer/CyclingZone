@@ -100,7 +100,7 @@ Alle fire browser-vendors er monteret i `AnalyticsBoundary` (`frontend/src/lib/s
 
 Ordlyden binder os. Nøglerne i `frontend/public/locales/{en,da}/banners.json`:
 
-- `consent.categories.analytics.desc`: "I anonymously measure how the game is used: which buttons frustrate players (Microsoft Clarity), where players come from (Google Analytics) and page views (Vercel Web Analytics), so I can fix bad UX. PostHog counts page views and key steps in the game without cookies and links them to your account ID once you log in. Rejecting analytics turns PostHog off too."
+- `consent.categories.analytics.desc`: "I anonymously measure how the game is used: which buttons frustrate players (Microsoft Clarity), where players come from (Google Analytics) and page views (Vercel Web Analytics), so I can fix bad UX. PostHog counts page views, which fields, buttons and columns you use, and key steps in the game without cookies and links them to your account ID once you log in. Text you type or search for is not included. Rejecting analytics turns PostHog off too."
 - `consent.categories.marketing.desc`: "Not used today." Kategorien er reelt ubrugt.
 - `consent.categories.email_marketing.desc`: "Occasional newsletters about major season updates or events."
 

@@ -60,6 +60,10 @@ Nyt bygges på best practice. Gammelt flyttes, når det nye er målt og godt.
 - Lås sidens scroll, mens arket er åbent. React Aria låser siden bagved; laget og panelet har desuden `overscroll-behavior: contain`, så scroll ikke kæder videre. Tilbagebevægelsen og tilbage-knappen lukker arket i browsere med CloseWatcher (blandt andet Chrome, Edge og Samsung Internet), og historikken røres ikke: Tilbage og Frem er de samme efter åbn og luk. Browsere uden CloseWatcher går tilbage til forrige side som i dag; lukkeknappen, Escape og tryk på laget virker altid (Modern Web Guidance: tilbage-gestus er en progressiv forbedring). Kontrollér også scroll fra et kort ark og over baggrunden. Bevar safe-area og plads over tastaturet. Test fysisk Android: tilbagebevægelsen lukker arket og bliver på siden.
 - Fastlås Escape, fokus tilbage til udløseren og baggrundens scroll-lås i test mod den adfærd, `useModalA11y` leverer i eksisterende ark. Planlæg migrering af de eksisterende ark i ét opfølgningsissue, ét ark ad gangen efter måling af det nye.
 
+### Samtykkebanneret · P16 (#9824)
+
+To ens knapper på mindst 44 px ved siden af hinanden, links på linjen under, højst cirka en femtedel af skærmen på 390 x 844. Teksten i knapperne må ikke blive skåret af på 360 px på noget sprog. Reglen står i [TASTE](TASTE.md).
+
 ### Trykflader, rulleområder og sortering · P14, P16 og P20
 
 - Brug mindst 44 × 44 CSS-px til touch, respektér OS-tekstskalering, og giv plads til sikkert område og åbent tastatur. Brug blød animation, skeleton ved indlæsning og undgå blink.

@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useConsent } from "../lib/consent.jsx";
 import { useBottomSlot } from "../lib/bottomSlot.ts";
+import Button from "./ui/Button.jsx";
+import { XIcon } from "./ui/icons/index.jsx";
 import Portal from "./ui/Portal.jsx";
 
 // Kategorierne er datadrevne; labels/beskrivelser resolves via i18n (#1170 —
@@ -13,6 +15,9 @@ const CATEGORIES = [
   { key: "marketing" },
   { key: "email_marketing" },
 ];
+
+// Samme udseende på de to links under knapperne; 44 px at ramme (P16).
+const LINK = "inline-flex min-h-11 items-center text-xs font-medium text-cz-2 underline underline-offset-2 hover:text-cz-1";
 
 export default function CookieBanner() {
   const { t, i18n } = useTranslation("banners");
@@ -49,6 +54,24 @@ export default function CookieBanner() {
   // menu slår det (#9465); valgene i `draft` overlever, for banneret er monteret.
   const slotGranted = useBottomSlot("consent", mounted && bannerOpen);
 
+  // #9824: et felt med tastaturfokus må aldrig stå helt gemt bag banneret (WCAG 2.4.11).
+  const visible = mounted && bannerOpen && slotGranted;
+  const barRef = useRef(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!visible || !bar || typeof ResizeObserver === "undefined") return undefined;
+    const root = document.documentElement;
+    const before = root.style.scrollPaddingBottom;
+    const observer = new ResizeObserver(() => {
+      root.style.scrollPaddingBottom = `${Math.ceil(window.innerHeight - bar.getBoundingClientRect().top)}px`;
+    });
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingBottom = before;
+    };
+  }, [visible]);
+
   if (!mounted || !bannerOpen || !slotGranted) return null;
 
   // Dual-page-mønster (jf. WaitlistConsentText): EN har sin egen privacy-side.
@@ -61,36 +84,34 @@ export default function CookieBanner() {
   return (
     <Portal>
     <div
+      ref={barRef}
       role="dialog"
       aria-modal="false"
       aria-labelledby="cookie-banner-title"
       className="fixed inset-x-0 bottom-(--cz-mobile-nav-offset,0px) z-toast px-3 pb-3 sm:px-6 sm:pb-6"
     >
-      <div className="mx-auto max-w-3xl bg-cz-card rounded-cz shadow-2xl border border-cz-border p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div>
-            <h2 id="cookie-banner-title" className="text-cz-1 font-bold text-base sm:text-lg">
+      <div className="mx-auto max-w-4xl rounded-cz border border-cz-border bg-cz-card px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="cookie-banner-title" className="text-sm font-semibold text-cz-1 sm:text-base">
               {t("consent.title")}
             </h2>
-            <p className="text-cz-3 text-sm mt-1">
-              {t("consent.intro")}{" "}
-              <Link to={privacyPath} className="text-cz-accent-t underline">{t("consent.privacyLink")}</Link>.
-            </p>
+            <p className="mt-0.5 text-xs text-cz-2 sm:text-sm">{t("consent.intro")}</p>
           </div>
           {hasResponded && (
             <button
               type="button"
               onClick={closeBanner}
               aria-label={t("consent.closeAriaLabel")}
-              className="text-cz-3 hover:text-cz-1 text-xl leading-none px-1"
+              className="-me-3 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center text-cz-3 hover:text-cz-1"
             >
-              ×
+              <XIcon size={18} aria-hidden="true" />
             </button>
           )}
         </div>
 
         {expanded && (
-          <ul className="space-y-3 mb-4 border-t border-cz-border pt-4">
+          <ul className="mt-3 max-h-[45dvh] space-y-3 overflow-y-auto overscroll-contain border-t border-cz-border pt-3">
             {CATEGORIES.map(cat => {
               const value = cat.locked ? true : draft[cat.key];
               return (
@@ -134,38 +155,21 @@ export default function CookieBanner() {
           </ul>
         )}
 
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-          {expanded ? (
-            <button
-              type="button"
-              onClick={() => saveConsent(draft)}
-              className="bg-cz-accent-t text-white font-semibold text-sm rounded-cz px-4 py-2 hover:opacity-90"
-            >
+        {/* Ja og nej er to ens knapper ved siden af hinanden, uden guld (#9824). */}
+        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:flex">
+          {expanded && (
+            <Button variant="secondary" className="col-span-2 min-h-11" onClick={() => saveConsent(draft)}>
               {t("consent.save")}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              className="bg-cz-subtle text-cz-1 font-semibold text-sm rounded-cz px-4 py-2 hover:bg-cz-subtle/70"
-            >
-              {t("consent.customize")}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={rejectAll}
-            className="bg-cz-subtle text-cz-1 font-semibold text-sm rounded-cz px-4 py-2 hover:bg-cz-subtle/70"
-          >
-            {t("consent.rejectAll")}
-          </button>
-          <button
-            type="button"
-            onClick={acceptAll}
-            className="bg-cz-accent-t text-white font-semibold text-sm rounded-cz px-4 py-2 hover:opacity-90 sm:ms-auto"
-          >
-            {t("consent.acceptAll")}
-          </button>
+          <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={rejectAll}>{t("consent.rejectAll")}</Button>
+          <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={acceptAll}>{t("consent.acceptAll")}</Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5">
+          {!expanded && (
+            <button type="button" className={LINK} onClick={() => setExpanded(true)}>{t("consent.customize")}</button>
+          )}
+          <Link to={privacyPath} className={LINK}>{t("consent.privacyLink")}</Link>
         </div>
       </div>
     </div>

@@ -427,6 +427,13 @@ Række 6 ovenfor er rettet til D-047 (ordlyd godkendt ved merge af #8070-forslag
 | 6 | Huskede valg | Et visningsvalg som "Skjul rute" huskes på brugeren, på tværs af sider og enheder |
 | 7 | Løbshovedet | Et kort med guld-streg øverst, ikke en mørk blok |
 
+### Samtykkebanneret (#9824)
+
+- "Kun nødvendige" og "Accepter alle" er to ens knapper ved siden af hinanden: samme farve, størrelse og lag. Ingen guld, heller ikke på "Gem mine valg".
+- "Tilpas" og privatlivspolitikken er links på linjen under.
+- Banneret fylder højst cirka en femtedel af en telefonskærm (390 x 844), og det er væk, mens telefonens menu er åben.
+- Et felt med tastaturfokus må aldrig være helt skjult bag banneret.
+
 ### Ejer-beslutninger 26/11 (navigationsmenuen, efter billeder, #8816)
 
 Variant A for gruppenavne (regel A under P5), stroke-ikoner i stedet for prikker, "Konto og hjælp" i stedet for "&", aktiv gruppe altid åben (afløst 4/12, se regel A), og Spejder flyttet fra Klubhus til Marked (ruten er den samme). Markedet som ét punkt med faner kommer med #8440.

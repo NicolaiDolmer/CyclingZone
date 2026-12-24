@@ -28,7 +28,7 @@
       },
       "analytics": {
         "label": "Analítica",
-        "desc": "Mido de forma anónima cómo se usa el juego: qué botones frustran a los jugadores (Microsoft Clarity), de dónde vienen los jugadores (Google Analytics) y las visitas a las páginas (Vercel Web Analytics), para poder corregir una mala UX. PostHog cuenta las visitas a las páginas y los pasos clave del juego sin cookies, y los vincula al ID de tu cuenta cuando inicias sesión. Rechazar la analítica también desactiva PostHog."
+        "desc": "Mido de forma anónima cómo se usa el juego: qué botones frustran a los jugadores (Microsoft Clarity), de dónde vienen los jugadores (Google Analytics) y las visitas a las páginas (Vercel Web Analytics), para poder corregir una mala UX. PostHog cuenta las visitas a las páginas, qué campos, botones y columnas usas y los pasos clave del juego sin cookies, y los vincula al ID de tu cuenta cuando inicias sesión. El texto que escribes o buscas no se incluye en la medición. Rechazar la analítica también desactiva PostHog."
       },
       "marketing": {
         "label": "Marketing",

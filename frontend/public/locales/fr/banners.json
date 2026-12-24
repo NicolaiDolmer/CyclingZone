@@ -28,7 +28,7 @@
       },
       "analytics": {
         "label": "Mesure d'audience",
-        "desc": "Je mesure de façon anonyme comment le jeu est utilisé : quels boutons frustrent les joueurs (Microsoft Clarity), d'où viennent les joueurs (Google Analytics) et les pages vues (Vercel Web Analytics), pour pouvoir corriger une mauvaise UX. PostHog compte les pages vues et les étapes clés du jeu sans cookies, et les relie à l'identifiant de ton compte une fois connecté. Refuser la mesure d'audience désactive aussi PostHog."
+        "desc": "Je mesure de façon anonyme comment le jeu est utilisé : quels boutons frustrent les joueurs (Microsoft Clarity), d'où viennent les joueurs (Google Analytics) et les pages vues (Vercel Web Analytics), pour pouvoir corriger une mauvaise UX. PostHog compte les pages vues, les champs, boutons et colonnes que tu utilises et les étapes clés du jeu sans cookies, et les relie à l'identifiant de ton compte une fois connecté. Le texte que tu écris ou recherches n'est pas inclus dans la mesure. Refuser la mesure d'audience désactive aussi PostHog."
       },
       "marketing": {
         "label": "Marketing",
