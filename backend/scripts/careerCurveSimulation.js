@@ -57,7 +57,7 @@ import {
   taperedAbsoluteCap, peakAgeForType,
 } from "../lib/riderProgression.js";
 import { nextFatigue, nextForm, conditionMultiplier } from "../lib/riderCondition.js";
-import { academySeasonFracForAge, isAcademyAge, ACADEMY } from "../lib/academyFlag.js";
+import { academySeasonFracForAge, isAcademyAge, ACADEMY } from "../lib/academyFlag.ts";
 import { repoRoot } from "./lib/repoRoot.mjs";
 import { ageForSeason, LAUNCH_REFERENCE_YEAR } from "../lib/riderSeasonAge.js";
 

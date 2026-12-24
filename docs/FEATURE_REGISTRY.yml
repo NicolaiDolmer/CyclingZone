@@ -632,10 +632,10 @@ features:
     state: building
     ssot: docs/superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md
     epic: 8045
-    verified: 2026-11-26
-    note: "Kun visning."
+    verified: 2026-12-23
+    note: "Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren."
     decision: ejer-beslutning
-    decide_by: 2026-12-10
+    decide_by: 2027-01-05
 
   - id: spoiler-shield
     area: race-day
@@ -869,11 +869,25 @@ features:
     area: squad
     title_en: "Shared table"
     title_da: "Fælles tabel"
-    state: building
+    state: beta
     flag: table_rider_database_9329
     epic: 9329
-    verified: 2026-12-17
-    note: "Ni kontakter, table_<id>_9329 (tableRegistry.js)"
+    verified: 2026-12-24
+    note: "Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
+    roadmap_en: "Tables that are easier to read: on a computer, the big tables share one look, show more rows and let you choose your columns."
+    roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
+  - id: titles-tabcounts-9447
+    area: squad
+    title_en: Menu titles and tab counts
+    title_da: Sidetitler og fanetal
+    state: building
+    flag: titles_tabcounts_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Kun visning. Rest i PR."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
@@ -881,15 +895,25 @@ features:
     area: squad
     title_en: Keyboard shortcuts
     title_da: Tastaturgenveje
-    state: beta
+    state: live
     flag: keyboard_shortcuts_6915
     epic: 6915
-    verified: 2026-12-18
-    note: "Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12."
-    decision: ejer-beslutning
-    decide_by: 2027-01-17
+    verified: 2026-12-23
+    note: "On for alle siden 23/12-2026 (ejer-ja samme dag); beta fra 18/12."
     roadmap_en: "Get around the game with your keyboard: ? shows every shortcut, / jumps to search."
     roadmap_da: "Kom rundt i spillet med tastaturet: ? viser alle genveje, / hopper til søgning."
+
+  - id: empty-states-9447
+    area: squad
+    title_en: Empty pages with real content
+    title_da: Tomme sider med rigtigt indhold
+    state: building
+    flag: empty_states_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Slukket. Ønskeliste, Transfers og rytterdatabasen først."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
 
   - id: contracts
     area: squad
@@ -960,6 +984,19 @@ features:
     epic: 2492
     verified: 2026-09-26
     note: 'Live for alle 26/9 kl. 19:05 (ejer "koer", sammen med tekstrettelsen #5794/PR #5798). Hjaelpetekster #5786 efter skiftet.'
+
+  - id: youth-join
+    area: squad
+    title_en: Join the youth races
+    title_da: Deltag i ungdomsløb
+    state: building
+    flag: youth_join
+    ssot: docs/YOUTH_RULES.md
+    epic: 8931
+    verified: 2026-12-22
+    note: 'Slukket; siden mangler.'
+    decision: goer-faerdigt
+    decide_by: 2027-01-04
 
   - id: rider-primary-type-from-distribution
     area: squad
@@ -1430,6 +1467,18 @@ features:
     epic: 7250
     verified: 2026-12-18
     note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
+
+  - id: season-change-page
+    area: season
+    title_en: Season change page
+    title_da: Siden Sæsonskiftet
+    state: beta
+    ssot: docs/SEASON_TRANSITION_CHECKLIST.md
+    epic: 9785
+    verified: 2026-12-24
+    decision: taend
+    decide_by: 2026-12-25
+    note: "Beta 24/12 kl. 12.29, kontakt season_change_page_9785 (ejer-ja), set i spillet på ejerens hold. Til alle fredag 25/12 inden kl. 12."
 
   - id: season-auto-transition
     area: season
@@ -2038,6 +2087,17 @@ features:
     epic: 9514
     verified: 2026-12-23
     note: "season_digest_9514 (#9520) og calm_inbox_9514 (#9519): on for alle 20/12 efter ejer-ja."
+
+  - id: race-centre-v2
+    area: race-day
+    title_en: New Race Centre with your live race first
+    title_da: Nyt Løbscenter med dit løb først
+    state: building
+    epic: 9723
+    verified: 2026-12-22
+    note: "Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs."
+    decision: ejer-beslutning
+    decide_by: 2026-12-29
 
   - id: discord-player-dm-switch
     area: ops

@@ -210,7 +210,6 @@ export const BASELINE = {
   "backend/lib/transferExecution.js": 2,
   "backend/lib/youthMarket.js": 2,
   "backend/cron.js": 1,
-  "backend/lib/academyGraduationSweep.js": 1,
   "backend/lib/adminSimulateRace.js": 1,
   "backend/lib/aluntaWebhook.js": 1,
   "backend/lib/marketPause.js": 1,

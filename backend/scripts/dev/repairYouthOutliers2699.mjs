@@ -32,7 +32,8 @@ import path from "node:path";
 
 import { generateYouthStats } from "../../lib/academyGenerator.js";
 import { makeRng } from "../../lib/fictionalRiderGenerator.js";
-import { hashStringToSeed, fetchActiveSeason } from "../../lib/academyIntake.js";
+import { hashStringToSeed } from "../../lib/academyCohortRng.ts";
+import { fetchActiveSeason } from "../../lib/academyIntake.js";
 import { seedPhysiologyFromLegacy } from "../../lib/physiologySeeding.js";
 import { deriveAbilities } from "../../lib/abilityDerivation.js";
 import { buildCapsForRider } from "../../lib/riderProgression.js";
@@ -40,7 +41,7 @@ import { resolveRiderTypes } from "../../lib/riderTypes.js";
 import { selectTypesBaseline } from "../../lib/riderTypesBaselineSelect.js";
 import { predictBaseValue } from "../../lib/riderValuation.js";
 import { ageForSeason } from "../../lib/riderSeasonAge.js";
-import { ACADEMY } from "../../lib/academyFlag.js";
+import { ACADEMY } from "../../lib/academyFlag.ts";
 import { deriveForRiderIds } from "../../lib/backfillCores.js";
 
 const LIB = path.join(import.meta.dirname, "../../lib");

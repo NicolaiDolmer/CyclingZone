@@ -122,7 +122,7 @@ OUT=$(run_hook)
 assert_contains "frisk anden PC -> advarsel fyrer" "$OUT" "ADVARSEL"
 assert_contains "advarslen navngiver den aktive PC" "$OUT" "EMMAPC"
 assert_contains "advarslen taeller uncommitted" "$OUT" "uncommitted aendring"
-assert_contains "advarslen er gyldig JSON-form" "$OUT" '{"systemMessage":'
+assert_contains "advarslen gaar kun til Claude" "$OUT" '{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":'
 
 # 7. always tvinger gammel adfaerd frem uden nogen anden PC.
 rm -rf "$CTX/claude-transcripts-EMMAPC"
@@ -170,8 +170,8 @@ run_session() {
 }
 OUT=$(run_session "s1")
 case "$OUT" in
-  *'"decision": "block"'*) PASS=$((PASS + 1)); echo "PASS  foerste stop i sessionen blokerer" ;;
-  *) FAIL=$((FAIL + 1)); echo "FAIL  foerste stop blokerede ikke: $OUT" ;;
+  *'"additionalContext"'*) PASS=$((PASS + 1)); echo "PASS  foerste stop i sessionen giver besked" ;;
+  *) FAIL=$((FAIL + 1)); echo "FAIL  foerste stop gav ingen besked: $OUT" ;;
 esac
 OUT=$(run_session "s1")
 assert_silent "samme fund i samme session -> tavs" "$OUT"
@@ -181,12 +181,12 @@ assert_silent "flere filer af samme slags -> stadig tavs" "$OUT"
 ( cd "$REPO" && git add -A && git stash -q && echo dirt > untracked.txt )
 OUT=$(run_session "s1")
 case "$OUT" in
-  *'"decision": "block"'*) PASS=$((PASS + 1)); echo "PASS  ny slags fund (stash) blokerer igen" ;;
+  *'"additionalContext"'*) PASS=$((PASS + 1)); echo "PASS  ny slags fund (stash) giver besked igen" ;;
   *) FAIL=$((FAIL + 1)); echo "FAIL  ny slags fund blev ikke vist: $OUT" ;;
 esac
 OUT=$(run_session "s2")
 case "$OUT" in
-  *'"decision": "block"'*) PASS=$((PASS + 1)); echo "PASS  ny session faar advarslen" ;;
+  *'"additionalContext"'*) PASS=$((PASS + 1)); echo "PASS  ny session faar advarslen" ;;
   *) FAIL=$((FAIL + 1)); echo "FAIL  ny session fik ingen advarsel: $OUT" ;;
 esac
 

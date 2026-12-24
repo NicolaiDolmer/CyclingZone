@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse hook (matcher: Bash). Scans `gh issue ...` invocations for
 # patterns that pull verbose output into agent context. Warning-mode only:
-# always exit 0; emit a systemMessage when suspicious patterns are detected.
+# always exit 0; tell the agent (not the owner) when suspicious patterns are detected.
 #
 # Refs: GitHub issue #73.
 
@@ -73,8 +73,8 @@ for w in "${WARNINGS[@]}"; do
   MSG="${MSG}"$'\n'"- ${w}"
 done
 
-# Emit systemMessage but approve the call (exit 0). JSON skrives med en encoder,
-# ikke string-sammensaetning: --comments-advarslen indeholder anfoerselstegn, som
-# gav ugyldig JSON, saa beskeden gik tabt (3/12-2026).
-node -e 'process.stdout.write(JSON.stringify({ systemMessage: process.argv[1] }) + "\n")' "$MSG"
+# Kaldet godkendes (exit 0); tippet gaar kun til agenten.
+# shellcheck source=lib/tell-agent.sh
+. "$(dirname "$0")/lib/tell-agent.sh"
+printf '%s' "$MSG" | tell_agent PreToolUse
 exit 0

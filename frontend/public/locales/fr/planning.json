@@ -3,10 +3,14 @@
   "subtitle": {
     "season": "Saison {number}",
     "needSquad": "{count, plural, one {# course a besoin d'une équipe dans les 8 prochains jours} other {# courses ont besoin d'une équipe dans les 8 prochains jours}}",
-    "allReady": "Toutes les courses des 8 prochains jours ont une équipe complète"
+    "allReady": "Toutes les courses des 8 prochains jours ont une équipe complète",
+    "needSquadShort": "{count, plural, one {# course a besoin d'une équipe} other {# courses ont besoin d'une équipe}}",
+    "nextDeadline": "prochaine date limite {when}"
   },
   "mode": {
     "label": "Afficher",
+    "race": "Course",
+    "list": "Liste",
     "week": "Semaine",
     "season": "Saison",
     "month": "Mois"
@@ -18,7 +22,7 @@
     "titleOn": "Répartir les coureurs · {date}",
     "back": "Retour à la semaine",
     "backSeason": "Retour à la saison",
-    "unsaved": "Vous avez des modifications non enregistrées sur cette course. Les abandonner et ouvrir la journée ?"
+    "unsaved": "Tu as des modifications non enregistrées sur cette course. Les abandonner et ouvrir la journée ?"
   },
   "match": {
     "label": "Match",
@@ -28,7 +32,7 @@
   "startlists": {
     "unavailable": "La liste de départ de cette course n'est pas encore disponible ici.",
     "grossOnly": "Équipes et coureurs seulement, sans rôles",
-    "yourTeam": "Votre équipe"
+    "yourTeam": "Ton équipe"
   },
   "toggles": {
     "weekBoard": "Vue semaine",
@@ -73,7 +77,11 @@
     "busy": "Dans {race}",
     "busyTitle": "Sélectionné pour {race}, qui partage des jours de course",
     "overAge": "Hors limite d'âge",
-    "trainNow": "S'est entraîné aujourd'hui"
+    "trainNow": "S'est entraîné aujourd'hui",
+    "peakHere": "Pic ici",
+    "dipHere": "Creux ici",
+    "dipTitle": "Creux de contrecoup après un pic",
+    "dipTitlePoints": "Creux de contrecoup après un pic ({points} de forme)"
   },
   "race": {
     "unsaved": "Non enregistré",
@@ -142,24 +150,25 @@
     },
     "helpAria": "Que signifie {column} ?",
     "help": {
-      "status": "Pourquoi un coureur ne peut pas être choisi maintenant : blessé, trop âgé, dans une autre course les mêmes jours ou bloqué par Entraîner maintenant.",
+      "status": "Pourquoi un coureur ne peut pas être choisi maintenant : blessé, trop âgé, dans une autre course les mêmes jours ou bloqué par Entraîner maintenant. Indique aussi si le coureur a ici son pic ou son creux de contrecoup.",
       "role": "La mission du coureur dans cette course. Seuls les coureurs choisis ont un rôle.",
       "type": "Le type naturel du coureur.",
       "rating": "La note du coureur dans son meilleur rôle en ce moment.",
-      "form": "La forme du jour. Une date en dessous indique son prochain pic de forme.",
+      "form": "La forme du jour, pas une prévision. Une date en dessous indique son prochain pic de forme.",
       "fatigue": "La fatigue du coureur. Plus c'est haut, plus il est fatigué.",
       "load": "La difficulté attendue de la course avec un effort normal : légère, moyenne ou dure.",
-      "routeMatch": "À quel point le coureur convient au parcours. Dans une course par étapes, vous pouvez choisir toute la course ou une étape."
-    }
+      "routeMatch": "À quel point le coureur convient au parcours. Dans une course par étapes, tu peux choisir toute la course ou une étape. Pour toute la course, c'est la moyenne des étapes. Un tiret signifie inconnu."
+    },
+    "seasonLoad": "{days, plural, one {# jour de course} other {# jours de course}}"
   },
   "role": {
     "captain": "Leader",
     "co_captain": "Co-leader",
-    "sprint_captain": "Leader sprint",
+    "sprint_captain": "Sprinteur",
     "hunter": "Chasseur d'échappée",
     "free_role": "Rôle libre",
     "luxury_helper": "Équipier de luxe",
-    "rider": "Coureur seul"
+    "rider": "Équipier"
   },
   "profile": {
     "title": "Profil du parcours",
@@ -190,6 +199,7 @@
     "scope": {
       "next": "Prochaine course",
       "nextNamed": "Prochaine course : {race}",
+      "missingNamed": "Prochaine course sans équipe complète : {race}",
       "checked": "{count, plural, one {Course cochée (#)} other {Courses cochées (#)}}",
       "shown": "Courses affichées ({count})",
       "season": "Toute la saison ({count})",
@@ -226,7 +236,8 @@
       "errorIn": "Rien n'a été enregistré à cause de {race} : {error}",
       "errorWithdraw": "Les sélections ont été enregistrées. Les désinscriptions n'ont pas été enregistrées : {error}",
       "errorWithdrawUnsure": "Les sélections ont été enregistrées. Aucune réponse n'est arrivée pour les désinscriptions, donc la liste indique maintenant si elles ont été enregistrées.",
-      "errorWithdrawUnknown": "Les sélections ont été enregistrées. Aucune réponse n'est arrivée pour les désinscriptions, donc on ne sait pas si elles ont été enregistrées. Recharge la page pour vérifier."
+      "errorWithdrawUnknown": "Les sélections ont été enregistrées. Aucune réponse n'est arrivée pour les désinscriptions, donc on ne sait pas si elles ont été enregistrées. Recharge la page pour vérifier.",
+      "saved": "{count, plural, one {Modifications enregistrées pour # course.} other {Modifications enregistrées pour # courses.}}"
     }
   },
   "error": {
@@ -235,7 +246,6 @@
     "retry": "Réessayer"
   },
   "notOpen": {
-    "title": "Ouvre la page de planification",
     "description": "La planification des courses s'ouvre quand la saison a commencé.",
     "action": "Retour à la planification"
   },
@@ -253,25 +263,25 @@
     "tactics": "Tactique",
     "peak": "Pic de forme",
     "hint": {
-      "squad": "Choisissez des coureurs et donnez-leur un rôle · chaque colonne se trie",
+      "squad": "Choisis des coureurs et donne-leur un rôle · chaque colonne se trie",
       "tactics": "Le plan suit l'étape du profil",
-      "peak": "Cochez des coureurs et appliquez le pic de forme à cette course"
+      "peak": "Coche des coureurs et applique le pic de forme à cette course"
     },
     "startlists": "Listes de départ"
   },
   "tactics": {
     "noSquad": {
-      "title": "Enregistrez d'abord une équipe",
+      "title": "Enregistre d'abord une équipe",
       "description": "La tactique se règle pour les coureurs de l'équipe enregistrée."
     },
     "squadUnsaved": "L'équipe a des modifications non enregistrées. \"Enregistrer l'équipe et la tactique\" l'enregistre et affiche la tactique.",
     "shared": "Même tactique que sur la page de la course : un plan enregistré ici y apparaît, et inversement.",
-    "saveInTab": "Vous avez une tactique non enregistrée. Enregistrez-la d'abord avec \"Enregistrer la tactique\".",
-    "saveFirst": "Vous avez une tactique non enregistrée. Enregistrez-la avec \"Enregistrer la tactique\" avant l'équipe, sinon elle est perdue."
+    "saveInTab": "Tu as une tactique non enregistrée. Enregistre-la d'abord avec \"Enregistrer la tactique\".",
+    "saveFirst": "Tu as une tactique non enregistrée. Enregistre-la avec \"Enregistrer la tactique\" avant l'équipe, sinon elle est perdue."
   },
   "peak": {
-    "target": "Objectif de pic : {race}, départ le {date}. Cochez des coureurs et appliquez.",
-    "targetClosed": "{race} ne peut plus être un objectif de pic (elle a commencé ou n'est pas dans votre calendrier).",
+    "target": "Objectif de pic : {race} ({date}). Coche des coureurs et applique.",
+    "targetClosed": "{race} ne peut plus être un objectif de pic (elle a commencé ou n'est pas dans ton calendrier).",
     "selected": "{count, plural, =0 {Aucun sélectionné} one {# sélectionné} other {# sélectionnés}}",
     "col": {
       "target": "Objectif de pic",
@@ -292,7 +302,9 @@
       "outside": "Non sélectionnés · {count}"
     },
     "notPicked": "{name} vise son pic pour {race}, mais n'est pas sélectionné. Sans la course, le pic est perdu.",
-    "pickForRace": "Sélectionner pour la course"
+    "pickForRace": "Sélectionner pour la course",
+    "dipRisk": "Risque de contrecoup",
+    "locksNow": "Se verrouille tout de suite"
   },
   "sheet": {
     "prev": "Course précédente",
@@ -302,7 +314,7 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cases :",
-    "legendEmpty": "Non sélectionné. Touchez pour sélectionner"
+    "legendEmpty": "Non sélectionné. Touche pour sélectionner"
   },
   "climbList": {
     "title": "Les ascensions",
@@ -328,5 +340,19 @@
     "showOnProfile": "Afficher sur le profil : {text}",
     "mobileFacts": "Km {from}-{to} · {length} km · {toFinish} km de l'arrivée",
     "full": "{kind} · {name} · {length} km · km {from}-{to} · {toFinish} km de l'arrivée"
+  },
+  "tour": {
+    "pickRace": {
+      "title": "Choisis une course",
+      "body": "L'étiquette montre si l'équipe est prête ou combien de coureurs manquent. Touche la course pour choisir les coureurs, le leader et la tactique. S'il manque des coureurs au départ, l'assistant complète jusqu'à six avec ceux qui sont libres."
+    },
+    "assistant": {
+      "title": "Laisse l'assistant compléter",
+      "body": "Sous Actions, l'assistant remplit les places vides d'une course ou de plusieurs. Tes propres choix restent. Rien ne compte avant que tu enregistres."
+    },
+    "ahead": {
+      "title": "Regarde plus loin",
+      "body": "Saison montre tous les coureurs dans toutes les courses, et Mois est le calendrier. Dans Stratégie de l'équipe, tu choisis une fois tes leaders pour chaque terrain, et l'assistant les utilise à chaque sélection."
+    }
   }
 }

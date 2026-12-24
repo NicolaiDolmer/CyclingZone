@@ -27,6 +27,9 @@ const NIGHT = '2026-12-26T23:05:05Z';
 const RACE_DAY = '2026-12-28T10:00:05Z';
 // Both switches are on, as on Saturday: gradual aging (#8531) has planned the fall, and nothing has fallen yet.
 const aged = (n) => node(check('V', n), 'aging', ['--part=plan'], HOUR / 2, goOn);
+// The count after the cutover (countAfterSeasonSwitch.mjs): a copy just before, and the count when the season is open.
+const countBefore = (n) => node(check('O', n), 'count', ['--part=before'], HOUR / 2, goOn);
+const countAfter = (n) => node(check('V', n), 'count', ['--part=after'], HOUR / 2, goOn);
 const BEFORE_CHANGE = '2026-12-26T15:40:00Z';
 const goOn = { goOn: true };
 const withAuctions = (n) => [...freshAt(n, BEFORE_CHANGE), flip(n, 'auctions_cross_season_8875', 'on'), flip(n, 'gradual_aging_8531', 'on'), auctions('O', n, 'seed'), clock(n, OPENING)];
@@ -63,6 +66,8 @@ export const scenarios = {
       node('O05', 'p0', ['--part=leak'], 120, { exit: 1, rejected: 6 }),
       node('O06', 'p0', ['--part=stop', '--kill=write:3'], 120, { exit: 137 }), node('O07', 'p0', ['--part=stopped'], 120),
       fresh(8), node('O09', 'p0', ['--part=clean'], 120),
+      // The mess, also in the snapshot and the clock. outer/run.mjs plays everything after the first snapshot twice.
+      node('O10', 'p0', ['--part=mess'], 120), snapshot(11, 'base'), wait(12, 600),
     ],
     // The whole cutover, uninterrupted, twice: the second run shows whether two runs can be compared at all.
     K1: [
@@ -98,8 +103,8 @@ export const scenarios = {
       flip(10, 'gradual_aging_8531', 'off'), clock(10, OPENING), cutover(10), controls(10, [], goOn), node('V11', 'aging', ['--part=off'], HOUR / 2),
       ...freshAt(12, OPENING), flip(12, 'gradual_aging_8531', 'on'), cutover(12), controls(12, [], goOn), node('V13', 'aging', ['--part=on'], HOUR / 2, goOn), digest(13, 'save', 'aged'),
       // Stopped while the riders are being aged, with the switch on: the rest must be aged once, and end as in the whole run.
-      ...freshAt(14, OPENING), flip(14, 'gradual_aging_8531', 'on'), node('L14', 'cutover', ['--expect=stopped', `--kill=${AGING}`], 2 * HOUR, { exit: 137 }),
-      middleOfAging(15, 'middle'), wait(16, 31), cutover(16, 'resumed'), middleOfAging(16, 'more'), controls(16, [], goOn),
+      ...freshAt(14, OPENING), flip(14, 'gradual_aging_8531', 'on'), countBefore(14), node('L14', 'cutover', ['--expect=stopped', `--kill=${AGING}`], 2 * HOUR, { exit: 137 }),
+      middleOfAging(15, 'middle'), wait(16, 31), cutover(16, 'resumed'), middleOfAging(16, 'more'), controls(16, [], goOn), countAfter(18),
       aged(17), digestAfterStop(17, 'aged'),
     ],
     // Auctions open across the cutover: switched off it waits for them; switched on it runs once whole, and once
@@ -107,7 +112,7 @@ export const scenarios = {
     G12: [
       auctions('O', 10, 'supported'),
       flip(11, 'auctions_cross_season_8875', 'off'), clock(11, BEFORE_CHANGE), auctions('O', 11, 'seed'), clock(11, OPENING), auctions('V', 11, 'blocked', goOn),
-      ...withAuctions(12), cutover(12), controls(13, ['--auctions=yes'], goOn), aged(14), auctions('V', 15, 'opened', goOn), auctions('V', 16, 'settle', goOn), digest(16, 'save', 'whole'),
+      ...withAuctions(12), countBefore(12), cutover(12), countAfter(12), controls(13, ['--auctions=yes'], goOn), aged(14), auctions('V', 15, 'opened', goOn), auctions('V', 16, 'settle', goOn), digest(16, 'save', 'whole'),
       ...withAuctions(17), node('L17', 'cutover', ['--expect=stopped', '--kill=phase:season_start'], 2 * HOUR, { exit: 137 }), auctions('V', 18, 'pause', goOn),
       wait(19, 31), cutover(19, 'resumed'), controls(19, ['--auctions=yes'], goOn), aged(20), auctions('V', 21, 'opened', goOn), auctions('V', 22, 'settle', goOn), digest(22, 'compare', 'whole'),
     ],

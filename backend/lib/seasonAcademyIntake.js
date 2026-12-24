@@ -18,16 +18,16 @@
 // Flag: season_academy_intake_enabled. FAIL-SAFE off → nuværende adfærd.
 
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
-import { ACADEMY, isAcademyEnabled } from "./academyFlag.js";
+import { ACADEMY, isAcademyEnabled } from "./academyFlag.ts";
 import {
   seedAcademyCohortForTeam,
   fetchActiveSeason,
   fetchExistingFoldedRiderNames,
-  hashStringToSeed,
 } from "./academyIntake.js";
-import { makeRng } from "./fictionalRiderGenerator.js";
+import { cohortRng } from "./academyCohortRng.ts";
 import { deriveForRiderIds } from "./backfillCores.js";
 import { notifyTeamOwner } from "./notificationService.js";
+import { loadAcademyPotentialP } from "./potentialP6110Load.js";
 import { fetchAllPaged } from "./dbChunk.js";
 import { captureException } from "./sentry.js";
 import { LAUNCH_REFERENCE_YEAR, seasonReferenceYear } from "./riderSeasonAge.js";
@@ -48,7 +48,6 @@ export const SEASON_ACADEMY_INTAKE = Object.freeze({
   MODE: "top_up",
   COUNT: 3,
   TARGET_PIPELINE: ACADEMY.SLOTS,
-  SEED_BASE: 2911,
 });
 
 const VALID_MODES = new Set(["fixed", "top_up"]);
@@ -121,12 +120,13 @@ export async function runSeasonAcademyIntake({
   mode = SEASON_ACADEMY_INTAKE.MODE,
   count = SEASON_ACADEMY_INTAKE.COUNT,
   targetPipeline = SEASON_ACADEMY_INTAKE.TARGET_PIPELINE,
-  seedBase = SEASON_ACADEMY_INTAKE.SEED_BASE,
+  seed = null,
   isEnabled = isSeasonAcademyIntakeEnabled,
   academyEnabled = isAcademyEnabled,
   seedCohortFn = seedAcademyCohortForTeam,
   deriveRiders = deriveForRiderIds,
   notify = notifyTeamOwner,
+  loadPotentialP = loadAcademyPotentialP,
 } = {}) {
   if (!supabase?.from) throw new Error("Supabase client required");
   // EGET flag først: er mekanikken slukket, må vi hverken læse videre eller lægge
@@ -196,6 +196,8 @@ export async function runSeasonAcademyIntake({
 
   const identityByTeam = new Map(teams.map((t) => [t.id, t.season_1_identity_basis || null]));
   const existingNames = await fetchExistingFoldedRiderNames(supabase);
+  // #8521: læses én gang og før det første claim, så en læsefejl ikke koster holdene sæsonens kuld.
+  const potentialP = await loadPotentialP({ supabase });
   const allNewIds = [];
   const errors = [];
   let teamsSeeded = 0;
@@ -218,7 +220,7 @@ export async function runSeasonAcademyIntake({
     }
 
     try {
-      const rng = makeRng((seedBase ^ hashStringToSeed(`${entry.teamId}:${season.id}`)) >>> 0);
+      const rng = cohortRng(seed, `${entry.teamId}:${season.id}`);
       const newIds = await seedCohortFn(supabase, {
         teamId: entry.teamId,
         season,
@@ -229,6 +231,7 @@ export async function runSeasonAcademyIntake({
         rng,
         identityBasis: identityByTeam.get(entry.teamId),
         countOverride: entry.count,
+        loadPotentialP: async () => potentialP,
         ...(atomicSeasonIntake ? { atomicSeasonIntake: true } : {}),
       });
       if (atomicSeasonIntake && newIds.length === 0) continue;

@@ -30,7 +30,7 @@ const {
   PARACHUTE_FACTOR,
   SPONSOR_INCOME_BY_DIVISION,
 } = await import("./economyConstants.js");
-const { ACADEMY } = await import("./academyFlag.js");
+const { ACADEMY } = await import("./academyFlag.ts");
 const { getTotalDebt: realGetTotalDebt, repayLoansFromForcedSale: realRepayLoansFromForcedSale } =
   await import("./loanEngine.js");
 const { SUPABASE_PAGE_SIZE } = await import("./supabasePagination.js");
@@ -6909,7 +6909,7 @@ test("[epic #4592] processSeasonEnd: op/nedrykning → parkerings-sweep → rese
     isSeasonEndDivisionMovementSkipped: async () => false,
     processDivisionEnd: async (_standings, division) => { calls.push(`division:${division}`); },
     reseedTierPools: async () => { calls.push("reseed"); return { enabled: false, moved: 0, tiers: [] }; },
-    reconcileAiTeamsForPool: async ({ poolId }) => { calls.push(`reconcile:${poolId}`); },
+    reconcileAiTeamsForPool: async ({ poolId, openingSeasonNumber }) => { calls.push(`reconcile:${poolId}:S+${openingSeasonNumber - supabase.state.season.number}`); },
     isSeasonSignupEnabled: async () => true,
     runParkingSweep: async () => { calls.push("parking"); return fakeSweepResult(); },
   });
@@ -6921,8 +6921,8 @@ test("[epic #4592] processSeasonEnd: op/nedrykning → parkerings-sweep → rese
     "division:4",
     "parking",
     "reseed",
-    "reconcile:pool-d3a",
-    "reconcile:pool-d3b",
+    "reconcile:pool-d3a:S+1", // #9808: alder efter den sæson, der åbner
+    "reconcile:pool-d3b:S+1", // #9808: alder efter den sæson, der åbner
   ]);
   assert.equal(supabase.state.season.status, "completed");
 });

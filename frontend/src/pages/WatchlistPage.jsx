@@ -10,11 +10,12 @@ import RiderNameCell from "../components/rider/RiderNameCell";
 import RiderBadges from "../components/rider/RiderBadges";
 import RiderTypeBadge from "../components/rider/RiderTypeBadge";
 import TeamCell from "../components/rider/TeamCell";
-import { ageBadgeKey, getRiderAge } from "../lib/riderAge";
+import { ageBadgeKey, getRiderAge, seasonNumberFromReferenceYear } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { useIsMobileViewport } from "../hooks/useMediaQuery";
 import { statStyle, statPlateStyle } from "../lib/statColor";
-import { riderOverallRating } from "../lib/riderRating";
+import { riderBestRole, riderOverallRating } from "../lib/riderRating";
+import { bestRoleRanks } from "../components/team/bestRoleRank.ts";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { WithBestRole } from "../components/rider/BestRoleTag.jsx";
 import { formatCz, getRiderMarketValue, getRiderSalary } from "../lib/marketValues.js";
@@ -34,6 +35,8 @@ import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSel
 import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { watchlistHiddenColumns } from "./watchlistColumns.ts";
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
+import WatchlistSuggestions from "../components/emptyStates/WatchlistSuggestions.tsx";
 
 // Stat-kolonner = CZ-evnerne (delt config lib/abilities.js, importeret som STATS).
 // #1529: erstattede de 14 PCM stat_*-kolonner — visningen viser nu evner.
@@ -66,6 +69,7 @@ const SHEET_COLUMNS = [
   { key: "age", group: "rider" },
   { key: "type", group: "rider" },
   { key: "rating", group: "level" },
+  { key: "best_role", group: "level" },
   { key: "potential", group: "level" },
   { key: "value", group: "economy" },
   { key: "salary", group: "economy" },
@@ -80,7 +84,7 @@ export default function WatchlistPage() {
   const navigate = useNavigate();
   const { t } = useTranslation("watchlist");
   // #3045: mobil-fold-tekst for ryttertype (samme namespace som /riders' #2849 bølge 2).
-  const { t: tTypes } = useTranslation("riderTypes");
+  const { t: tTypes, i18n } = useTranslation("riderTypes");
   const typeColumnLabel = useTypeColumnLabel(); // #5435
   // #4036: mobil-fold-tekst for markeds-status (RiderBadges' korte labels — se nedenfor).
   const { t: tRider } = useTranslation("rider");
@@ -93,7 +97,7 @@ export default function WatchlistPage() {
   // #9329: kun ønskelistens egen kontakt vælger standarden på computer.
   const tableEngine = useTableEngine("watchlist");
   const standard = tableEngine.standard && !isMobile;
-  const [entries, setEntries] = useState([]);
+  const [entries, setEntries] = useState(/** @type {any[]} */ ([]));
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState(null);
   const [editingNote, setEditingNote] = useState(null);
@@ -108,6 +112,9 @@ export default function WatchlistPage() {
   // læsbar (RLS "Public read"), så ingen ny endpoint nødvendig.
   const [listedRiderIds, setListedRiderIds] = useState(() => new Set());
   const [toasts, setToasts] = useState([]);
+  // #9447: den tomme ønskeliste bag kontakten empty_states_9447.
+  const emptyStates = useEmptyStatesEnabled();
+  const [suggestedCount, setSuggestedCount] = useState(0);
 
   function dismissToast(id) {
     setToasts(prev => prev.filter(item => item.id !== id));
@@ -131,7 +138,7 @@ export default function WatchlistPage() {
       .from("rider_watchlist")
       .select(`id, note, created_at,
         rider:rider_id(id, firstname, lastname, birthdate, market_value, is_u25,
-          salary, current_production_value, team_id, nationality_code, primary_type, secondary_type, prize_earnings_bonus, ${ABILITY_SELECT},
+          salary, contract_end_season, current_production_value, team_id, nationality_code, primary_type, secondary_type, prize_earnings_bonus, ${ABILITY_SELECT},
           team:team_id(id, name))`)
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
@@ -140,7 +147,8 @@ export default function WatchlistPage() {
     // #1918: et orphaned rider_id-join (slettet rytter) giver rider=null. Frasortér
     // ved kilden, så hverken filter-map (l.~138), render-loopet eller sort kan
     // deref'e e.rider.id på null og vælte hele siden.
-    const list = (data || [])
+    // Feltlisten er sat sammen, mens siden kører, så Supabase kan ikke udlede rækkens type.
+    const list = /** @type {any[]} */ (data || [])
       .filter(e => e.rider)
       .map(e => ({ ...e, rider: flattenAbilities(e.rider) }));
     setEntries(list);
@@ -257,11 +265,18 @@ export default function WatchlistPage() {
   // uden den rå (server-skjulte) potentiale. #3045: _ovr = samme 1-99-rating
   // som holdsiden/auktionerne (riderOverallRating) — bruges til rating-
   // kolonnen der foldes ind i portræt-underlinjen.
+  // #9329: Bedste rolle nu sorteres efter det viste ord, som på Mit hold (#9447).
+  const bestRoleWord = r => {
+    const { role } = riderBestRole(r);
+    return role ? tTypes(`types.${role}`) : null;
+  };
+  const roleRanks = bestRoleRanks(entries.map(e => bestRoleWord(e.rider)), i18n.language);
   const riderFilters = useClientRiderFilters(
     entries.map(e => ({
       ...e.rider,
       _scoutMid: scoutSortValue(scouting.estimateFor(e.rider.id)),
       _ovr: riderOverallRating(e.rider),
+      _bestRoleRank: roleRanks.get(bestRoleWord(e.rider) ?? "") ?? null,
     })),
     seasonYear,
   );
@@ -312,6 +327,7 @@ export default function WatchlistPage() {
     age: t("thAge"),
     type: typeColumnLabel,
     rating: t("thRating"),
+    best_role: tTypes("bestRole.label"),
     potential: t("thPotential"),
     value: t("thValue"),
     salary: t("thSalary"),
@@ -331,7 +347,7 @@ export default function WatchlistPage() {
   const columns = [
     {
       ...sheet.nation, header: t("thNation"), sortKey: "nationality_code",
-      render: (entry) => <NationCell code={entry.rider.nationality_code} />,
+      render: (entry) => <NationCell code={entry.rider.nationality_code} flagOnly={standard} />,
     },
     {
       ...sheet.rider, header: t("thRider"), sticky: true, sortKey: "firstname",
@@ -381,19 +397,27 @@ export default function WatchlistPage() {
       numeric: true,
       render: (entry) => {
         const ovr = riderOverallRating(entry.rider);
-        // #5435: bedste rolle nu ved tallet når kontakten er tændt.
-        return Number.isFinite(ovr) ? (
-          <WithBestRole rider={entry.rider}>
-            <span className={standard
-              ? "-my-0.5 inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold leading-[18px]"
-              : "inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"}
-              style={statPlateStyle(ovr)}>
-              {ovr}
-            </span>
-          </WithBestRole>
-        ) : <span className="text-cz-3">—</span>;
+        if (!Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
+        const plate = (
+          <span className={standard
+            ? "-my-0.5 inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold leading-[18px]"
+            : "inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"}
+            style={statPlateStyle(ovr)}>
+            {ovr}
+          </span>
+        );
+        // #5435: bedste rolle nu ved tallet når kontakten er tændt. Ejer 23/12: i den færdige
+        // tabel har rollen sin egen kolonne med hele ordet.
+        return standard ? plate : <WithBestRole rider={entry.rider}>{plate}</WithBestRole>;
       },
     },
+    ...(standard ? [{
+      ...sheet.best_role, header: tTypes("bestRole.label"), sortKey: "_bestRoleRank",
+      render: (entry) => {
+        const word = bestRoleWord(entry.rider);
+        return word ? <span className="whitespace-nowrap text-cz-2" title={tTypes("bestRole.title", { role: word })}>{word}</span> : <span className="text-cz-3">—</span>;
+      },
+    }] : []),
     {
       ...sheet.team, header: t("thTeam"), sortKey: "team_id",
       render: (entry) => (standard
@@ -446,8 +470,9 @@ export default function WatchlistPage() {
         <RiderTypeBadge
           primaryType={entry.rider.primary_type}
           secondaryType={entry.rider.secondary_type}
-          appearance={standard ? "line" : "badge"}
-          className={standard ? "whitespace-nowrap" : ""}
+          // Ejer 23/12: to linjer, så Værdi kan ses uden at rulle ved 1440 px.
+          appearance={standard ? "text" : "badge"}
+          className={standard ? "text-xs leading-tight" : ""}
         />
       ),
     },
@@ -462,7 +487,7 @@ export default function WatchlistPage() {
     },
     {
       ...sheet.salary, tight: standard, header: t("thSalary"), numeric: true, sortKey: "salary",
-      render: (entry) => formatNumber(getRiderSalary(entry.rider)),
+      render: (entry) => formatNumber(getRiderSalary(entry.rider, seasonNumberFromReferenceYear(seasonYear))),
     },
     {
       ...sheet.potential, header: t("thPotential"), sortKey: "_scoutMid",
@@ -560,6 +585,9 @@ export default function WatchlistPage() {
 
   const filteredEmpty = (
     <EmptyState
+      variant={emptyStates ? "line" : "card"}
+      framed={!(emptyStates && standard)}
+      inTable={standard}
       icon={<FilterIcon size={26} aria-hidden="true" />}
       title={t("common:controls.noFilterResults")}
       action={
@@ -574,7 +602,7 @@ export default function WatchlistPage() {
     <div className="mx-auto max-w-[1600px]">
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle", { count: entries.length })}
+        subtitle={t("subtitle", { count: entries.length || suggestedCount })}
         // #2849 bølge 2: kun ÉN gold primary-knap pr. view — når ønskelisten er
         // tom, er EmptyState'ens egen CTA den ene primary, så header-knappen
         // udelades i stedet for at duplikere den (samme mål, to gold-knapper).
@@ -591,7 +619,23 @@ export default function WatchlistPage() {
         </div>
       )}
 
-      {entries.length === 0 ? (
+      {entries.length === 0 && emptyStates === null ? <PageLoader /> : entries.length === 0 && emptyStates ? (
+        <WatchlistSuggestions
+          userId={userId || ""}
+          seasonYear={seasonYear}
+          onShowWatchlist={loadWatchlist}
+          onFollowedCount={setSuggestedCount}
+          onError={(title) => pushToast("danger", title)}
+          fallback={
+            <EmptyState
+              variant="line"
+              title={t("emptyTitle")}
+              description={t("emptyBody")}
+              action={<Button variant="secondary" size="sm" onClick={() => navigate("/riders")}>{t("emptyCta")}</Button>}
+            />
+          }
+        />
+      ) : entries.length === 0 ? (
         <EmptyState
           icon={<StarIcon size={26} aria-hidden="true" />}
           title={t("emptyTitle")}

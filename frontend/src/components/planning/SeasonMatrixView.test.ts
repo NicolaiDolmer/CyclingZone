@@ -14,6 +14,7 @@ import {
   matrixLensFor,
   pendingSuggestionCount,
   readStoredLens,
+  seasonMenu,
   storeLens,
   viewedSeason,
   type RouteGridRace,
@@ -24,6 +25,17 @@ const here = (p: string) => new URL(p, import.meta.url);
 const viewSrc = readFileSync(here("./SeasonMatrixView.tsx"), "utf8");
 const matrixSrc = readFileSync(here("../racehub/SeasonMatrix.jsx"), "utf8");
 const locale = (lng: string, ns: string) => JSON.parse(readFileSync(here(`../../../public/locales/${lng}/${ns}.json`), "utf8"));
+
+test("season menu: every season, newest first, and never another season than the page shows", () => {
+  const seasons = [1, 2, 3, 4, 5].map((number) => ({ number }));
+  assert.deepEqual(seasonMenu(seasons, 4, 4), [
+    { number: 5, kind: "upcoming" }, { number: 4, kind: "current" }, { number: 3, kind: "previous" },
+    { number: 2, kind: "other" }, { number: 1, kind: "other" },
+  ]);
+  assert.deepEqual(seasonMenu([{ number: 1 }], 1, 9)[0], { number: 9, kind: "other" }, "a season that does not exist is not called upcoming");
+  assert.equal(seasonMenu(seasons, null, 2).every((s) => s.kind === "other"), true);
+  assert.deepEqual(seasonMenu(undefined, null, null), []);
+});
 
 test("four lenses in the owner's order: Udtagelser, Rutematch, Form, Belastning", () => {
   assert.deepEqual([...SEASON_LENSES], ["entries", "routeMatch", "form", "load"]);
@@ -120,12 +132,12 @@ test("form lens data: only drafts with a target count, seasons resolve to the ac
 });
 
 test("view contract: default export with onOpenRace, the old matrix stays mounted and embedded", () => {
-  assert.match(viewSrc, /export default function SeasonMatrixView\(\{\s*onOpenRace,\s*onDirtyChange,\s*needSquadCount,\s*\}: \{\s*onOpenRace\?: \(raceId: string\) => void;/);
-  assert.match(viewSrc, /<div hidden=\{!lensShowsMatrix\(lens\)\}/, "the matrix is hidden, not unmounted, so a draft survives a lens switch");
+  assert.match(viewSrc, /export default function SeasonMatrixView\(\{\s*onOpenRace,\s*onDirtyChange,\s*onSaved,\s*needSquadCount,\s*riderDetails,\s*\}: \{\s*onOpenRace\?: \(raceId: string\) => void;/);
+  assert.match(viewSrc, /<div hidden=\{lens === "form"\}/, "the matrix is hidden, not unmounted, so a draft survives a lens switch");
   assert.match(viewSrc, /<SeasonMatrix[\s\S]*?embedded[\s\S]*?onOpenRace=\{openRace\}[\s\S]*?onData=\{onData\}/);
   // Codex P2 (#8871): et loeb kan kun aabnes i Uge fra den aktive saeson (Uge henter kun den).
   assert.match(viewSrc, /const openRace = seasonChoice == null \|\| seasonChoice === activeNumber \? onOpenRace : undefined;/);
-  assert.match(viewSrc, /<RouteMatchLens snapshot=\{snapshot\} onOpenRace=\{openRace\} \/>/);
+  assert.match(viewSrc, /renderGrid=\{lens === "routeMatch"[\s\S]*?<RouteMatchLens snapshot=\{snapshot\} cells=\{cells\} onOpenRace=\{openRace\} \/>/);
   assert.match(viewSrc, /window\.confirm\(t\("matrix\.leaveUnsaved"\)\)/, "a season switch with unsaved changes asks first");
   // Ingen nye endpoints: data kommer fra matrixen og Formplan-fanens board.
   assert.doesNotMatch(viewSrc, /\bfetch\(|apiFetch|VITE_API_URL/);

@@ -76,7 +76,7 @@
   "../backend/lib/boardMandateEngine.js": {
     "TS18046": 4,
     "TS2322": 5,
-    "TS2339": 57,
+    "TS2339": 56,
     "TS2353": 13
   },
   "../backend/lib/boardMandateNames.js": {
@@ -797,7 +797,6 @@
   },
   "src/components/planner/PlannerSquad.jsx": {
     "TS2322": 2,
-    "TS2339": 21,
     "TS2741": 2
   },
   "src/components/planner/plannerRating.guard.test.js": {
@@ -810,12 +809,12 @@
   "src/components/planner/plannerSquadModel.js": {
     "TS18047": 2,
     "TS2322": 1,
-    "TS2339": 41,
+    "TS2339": 3,
     "TS2559": 1
   },
   "src/components/planner/plannerSquadModel.test.js": {
     "TS2322": 2,
-    "TS2339": 13,
+    "TS2339": 6,
     "TS2345": 2,
     "TS2353": 19,
     "TS2531": 3,
@@ -844,7 +843,7 @@
   },
   "src/components/race/RaceSelectionPanel.jsx": {
     "TS18047": 3,
-    "TS2322": 5,
+    "TS2322": 4,
     "TS2339": 4,
     "TS2345": 11,
     "TS2353": 1
@@ -911,9 +910,9 @@
   },
   "src/components/racehub/SeasonMatrix.jsx": {
     "TS18046": 1,
-    "TS2339": 27,
-    "TS2345": 5,
-    "TS2353": 5,
+    "TS2339": 5,
+    "TS2345": 4,
+    "TS2353": 4,
     "TS2488": 1,
     "TS2739": 1
   },
@@ -1048,10 +1047,6 @@
     "TS2322": 1,
     "TS2339": 5
   },
-  "src/components/ui/Tooltip.jsx": {
-    "TS2339": 7,
-    "TS2345": 1
-  },
   "src/components/ui/dataTableStyles.test.js": {
     "TS2345": 4
   },
@@ -1160,9 +1155,6 @@
   },
   "src/lib/anonymousId.test.js": {
     "TS2790": 1
-  },
-  "src/lib/assistantTrainingSuggestions.js": {
-    "TS2339": 3
   },
   "src/lib/attribution.js": {
     "TS2339": 1
@@ -1521,9 +1513,7 @@
     "TS2531": 2
   },
   "src/lib/raceSelectionLogic.test.js": {
-    "TS18047": 15,
-    "TS2353": 1,
-    "TS2531": 5
+    "TS2353": 1
   },
   "src/lib/raceStageClassifications.test.js": {
     "TS2345": 21
@@ -2143,9 +2133,6 @@
     "TS2345": 1,
     "TS2741": 1
   },
-  "src/pages/PlanningHubPage.jsx": {
-    "TS2345": 1
-  },
   "src/pages/PrivacyPolicyPage.jsx": {
     "TS2339": 8
   },
@@ -2218,7 +2205,7 @@
   "src/pages/RiderStatsPage.jsx": {
     "TS18047": 9,
     "TS2322": 20,
-    "TS2339": 111,
+    "TS2339": 109,
     "TS2345": 38,
     "TS2353": 18,
     "TS2362": 2,
@@ -2323,9 +2310,9 @@
   "src/pages/TrainingPage.jsx": {
     "TS18047": 1,
     "TS2322": 3,
-    "TS2339": 59,
-    "TS2345": 3,
-    "TS2353": 9,
+    "TS2339": 23,
+    "TS2345": 1,
+    "TS2353": 6,
     "TS2739": 1,
     "TS2741": 1
   },
@@ -2344,9 +2331,8 @@
   "src/pages/WatchlistPage.jsx": {
     "TS18047": 1,
     "TS2322": 2,
-    "TS2339": 11,
-    "TS2345": 9,
-    "TS2698": 2,
+    "TS2339": 1,
+    "TS2345": 7,
     "TS2741": 1
   },
   "src/pages/admin/AdminDataTab.jsx": {

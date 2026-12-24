@@ -1,0 +1,24 @@
+{
+  "version": "7.720",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Economy",
+      "area": "economy",
+      "en": {
+        "title": "Buy and sell riders even with too much debt",
+        "body": "If new loans are closed because your team has too much debt, you can still buy riders with money you have and put your own up for sale."
+      },
+      "da": {
+        "title": "Køb og sælg ryttere, selv om din gæld er for høj",
+        "body": "Er der lukket for nye lån, fordi dit hold har for meget gæld, kan du stadig købe ryttere for penge, du har, og sætte dine egne til salg."
+      },
+      "refs": [
+        9670
+      ]
+    }
+  ]
+}

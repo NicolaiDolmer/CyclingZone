@@ -13,6 +13,8 @@
   "searchPlaceholder": "Buscar equipos...",
   "noMatch": "Ningún equipo coincide con tu búsqueda",
   "noData": "Aún no hay datos del ranking global",
+  "thRank": "Puesto",
+  "thChange": "Cambio",
   "thTeam": "Mánager y equipo",
   "thDivision": "División",
   "thScore": "Puntos",
