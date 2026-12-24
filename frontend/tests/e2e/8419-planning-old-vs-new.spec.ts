@@ -308,6 +308,9 @@ test("Et løb, holdet har meldt fra, siger det også efter start", async ({ page
   await expect(bench.getByTestId("planning-withdrawn-locked")).toContainText("Du har meldt fra til dette løb");
   await expect(bench.getByTestId("planning-squad-row")).toHaveCount(0);
   await expect(bench).not.toContainText(/af 8 valgt/);
+  // Taktikken kan ikke gemmes her, saa der er ingen graa Gem-knap.
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Taktik" }).click();
+  await expect(bench.getByTestId("planning-tactics-save")).toHaveCount(0);
 });
 
 test("Et løb, holdet ikke stillede op i, har stadig sin startliste", async ({ page }) => {
@@ -329,7 +332,32 @@ test("Taktik: de sidste 10 km er mærket på ruten", async ({ page }) => {
 test("Kan sæsonen ikke hentes, er der stadig vej til de andre divisioners startlister", async ({ page }) => {
   await open(page, "/planning/workbench", { seasonFails: () => true });
   const link = page.getByTestId("planning-other-divisions");
-  await expect(link).toHaveAttribute("href", /scope=others/);
+  await expect(link).toHaveAttribute("href", /day=auto&scope=others/);
   await link.click();
   await expect(page.getByTestId("planning-distribute")).toBeVisible();
+});
+
+test("Fortryd og Gem for Handlinger er fri, når man ruller ned i truppen", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  await expect(page.getByTestId("planning-squad-row").first()).toBeVisible();
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click();
+  await page.getByTestId("planning-squad-row").last().evaluate((el) => el.scrollIntoView({ block: "end" }));
+  // Knappen skal være øverst dér, hvor den står: ellers rammer trykket noget andet.
+  for (const id of ["planning-bulk-undo", "planning-bulk-save"]) {
+    await expect.poll(() => page.getByTestId(id).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+  }
+});
+
+test("Alle tal står inde i kortet på en smal telefon", async ({ page }) => {
+  test.skip(!isPhone(), "gælder telefonens tabel");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  await expect(page.getByTestId("planning-squad-row").first()).toBeVisible();
+  await expect.poll(() => page.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });

@@ -827,7 +827,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // de senere etaper kan stadig planlaegges); fanen afgoer selv, om der er noget at gemme. En ugemt
   // taktik-kladde gemmes altid foer truppen (ellers ville et trup-gem hente fanen paa ny og tabe den).
   const tacticsSquadFirst = view === "tactics" && dirty && !readOnly && !tacticsCanSave;
-  const tacticsSavable = data?.eligible !== false && data?.did_not_start !== true;
+  const tacticsSavable = data?.eligible !== false && data?.did_not_start !== true && !withdrawnLocked;
   const primaryButton =
     state !== "ready" ? null : view === "tactics" ? (
       !tacticsSavable ? null : (
@@ -947,9 +947,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
   // Fanerne Trup | Taktik | Formtop | Startlister (den kanoniske Segmented). Paa pc under profilen; i
   // mobil-arket fast oeverst (punkt 2). Ingen forklaringstekst ved fanerne (punkt 9): kun Match-vaelgeren.
+  // De faste faner ligger under kladde-bjaelken for Handlinger (z-sticky) og under aabne menuer.
   const viewSwitch = onView ? (
     <div
-      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${inSheet ? `${onPage ? "sticky top-0" : "sticky -top-2"} z-sticky border-b border-cz-border bg-cz-card px-3 py-2` : "sticky top-0 z-sticky rounded-cz bg-cz-card"}`}
+      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${inSheet ? `${onPage ? "sticky top-0" : "sticky -top-2"} z-dropdown border-b border-cz-border bg-cz-card px-3 py-2` : "sticky top-0 z-dropdown rounded-cz bg-cz-card"}`}
       data-testid="planning-view-switch"
     >
       <Segmented
@@ -1276,7 +1277,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               <AnchoredPanel
                 role="dialog"
                 aria-label={t("copy.title")}
-                className="absolute start-0 top-full z-dropdown mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-cz border border-cz-border bg-cz-card p-1.5 shadow-overlay"
+                className="absolute start-0 top-full z-overlay mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-cz border border-cz-border bg-cz-card p-1.5 shadow-overlay"
               >
                 {copySources.length === 0 ? (
                   <p className="px-2.5 py-2 text-[13px] text-cz-2">{t("copy.none")}</p>

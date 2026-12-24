@@ -409,7 +409,8 @@ export default function SquadTable({
       data-compact={compact ? "true" : undefined}
       data-tight={tight ? "true" : undefined}
     >
-      <table data-sortable className="w-full border-collapse">
+      {/* Telefoner under 390 px: taettere kolonner, saa Match staar helt inde i kortet. */}
+      <table data-sortable className="w-full border-collapse @max-[22rem]/squad:[&_td]:px-0.5 @max-[22rem]/squad:[&_th]:px-0.5 @max-[22rem]/squad:[&_th]:whitespace-normal">
         <thead>
           {/* Hver kolonne sorterer: th() bygger en SortableTh med onSort (guard: tableSortIntent.test.js). */}
           <tr>
@@ -497,7 +498,7 @@ export default function SquadTable({
                 <td className="w-full px-1.5 py-1 text-left wide-table:w-auto wide-table:py-[3px]">
                   <div className="flex items-start gap-1 wide-table:block">
                     {/* Mobil: afkrydsningen i navnecellen med en tommelflade paa 44 x 44. */}
-                    <label className={`-ms-1.5 flex h-11 w-11 shrink-0 items-center justify-center wide-table:hidden ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                    <label className={`-ms-1.5 flex h-11 w-11 shrink-0 items-center justify-center @max-[22rem]/squad:-me-3 wide-table:hidden ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
                       <input
                         type="checkbox"
                         className="h-4 w-4 accent-cz-accent disabled:cursor-not-allowed"
@@ -525,7 +526,7 @@ export default function SquadTable({
                         )}
                       </span>
                       {/* Mobil (kompakt): rollen som lille vaelger ved navnet, ellers typen; status og formtop under. */}
-                      <div className="mt-1 flex min-w-40 flex-wrap items-center gap-x-1.5 gap-y-1 wide-table:hidden">
+                      <div className="mt-1 flex min-w-[min(10rem,calc(100cqw-10.5rem))] flex-wrap items-center gap-x-1.5 gap-y-1 wide-table:hidden">
                         {checked && !readOnly ? (
                           <span className="inline-flex items-center">
                             <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className="h-7 min-w-0 py-0 pe-[1.125rem]! ps-1.5! text-2xs" />

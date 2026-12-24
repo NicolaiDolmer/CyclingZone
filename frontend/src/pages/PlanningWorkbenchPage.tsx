@@ -344,7 +344,8 @@ function Workbench() {
   const mode = shownMode(searchParams, narrow ? remembered : null);
   // "Fordel ryttere" (punkt 4) og et klik paa en dag i saesonmatrixen aabner den gamle dags-tavle (?day=N).
   const boardDay = Number.parseInt(searchParams.get("day") ?? "", 10);
-  const distributing = Number.isFinite(boardDay);
+  // ?day=auto: serveren vaelger dagen, som paa den gamle side (naar loebsdagenes datoer ikke kendes).
+  const distributing = Number.isFinite(boardDay) || searchParams.get("day") === "auto";
   const weekShown = mode === "week" && !distributing;
   // Dags-tavlen viser andre holds startlister (Min division / Andre divisioner), ikke egne loeb.
   const browsingStartLists = (searchParams.get("scope") ?? "mine") !== "mine";
@@ -1046,11 +1047,10 @@ function Workbench() {
   );
 
   // Uden et valgt loeb er her vejen til de andre divisioners startlister (ellers staar den under loebets fane Startlister).
-  const todayGameDay = [...dates].find(([, date]) => date === today)?.[0] ?? 1;
   const otherDivisions = (
     <p className="mt-3 text-center">
       <Link
-        to={`/planning/workbench?day=${todayGameDay}&scope=others`}
+        to="/planning/workbench?day=auto&scope=others"
         className="inline-flex min-h-11 items-center text-[13px] font-semibold text-cz-accent-t underline-offset-2 hover:underline"
         data-testid="planning-other-divisions"
       >
@@ -1219,7 +1219,7 @@ function Workbench() {
   let other: ReactNode = null;
   if (distributing) {
     const firstDate = [...dates.values()].sort()[0];
-    const dayDate = firstDate ? addDays(firstDate, boardDay - 1) : null;
+    const dayDate = firstDate && Number.isFinite(boardDay) ? addDays(firstDate, boardDay - 1) : null;
     other = (
       <section aria-label={t("distribute.title")} data-testid="planning-distribute">
         <div className="mb-3 flex flex-wrap items-center gap-2">
