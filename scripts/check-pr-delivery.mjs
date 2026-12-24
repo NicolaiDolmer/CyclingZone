@@ -15,6 +15,10 @@ const IMAGE = /\[[^\]]*\]\(([^)]+\.(?:png|jpe?g|webp|avif)(?:[?#][^)]*)?|https:\
 // Skrives som en linje "UI-bevis: preview <url>" / "UI-bevis: tekst ..." / "UI-bevis: ingen synlig ændring, ...".
 // Review 28/11: kun på samme linje (ingen \s over linjeskift) og kun de tre gyldige former.
 const UI_EVIDENCE_LINE = /^[ \t]*(?:[-*][ \t]+)?\**UI-bevis\**[ \t]*:[ \t]*\**[ \t]*(?:preview[ \t]+https?:\/\/\S+|tekst[ \t]*:?[ \t]*["“][^\n]{5,}|ingen synlig ændring\b[^\n]{3,})/im;
+const NO_VISIBLE_CHANGE = /^[ \t]*(?:[-*][ \t]+)?\**UI-bevis\**[ \t]*:[ \t]*\**[ \t]*ingen synlig ændring\b/im;
+// AGENTS regel 47 (ejer 23/12): et billede viser ikke det, der er forsvundet. Linjen skal nævne begge
+// enheder og et svar på "Dårligere:"; er noget dårligere, skal ejerens ordlyd stå der.
+const COMPARED_LINE = /^[ \t]*(?:[-*][ \t]+)?\**Sammenlignet med i dag\**[ \t]*:(?=[^\n]*\bcomputer\b)(?=[^\n]*\btelefon\b)[^\n]*?dårligere[ \t]*:[ \t]*(?:ingen\b|[^\n]*ejer-ja[ \t]*["“][^\n"”]{2,}["”])/im;
 const BEFORE_AFTER = /(?:før\s*(?:\/|og|[-–])\s*efter|before\s*(?:\/|and|[-–])\s*after)/i;
 
 function activeMarkdown(body) {
@@ -59,6 +63,9 @@ export function deliveryFindings({ title = '', body = '', files = [], migrations
   );
   if (touchesUi && !linkedBeforeAfter && !UI_EVIDENCE_LINE.test(markdown)) {
     findings.push('Link til ét annoteret før/efter-billede for frontend-UI i PR-body, fx [Før/efter](pr-screens/ændring.png), eller skriv en linje "UI-bevis: preview <url>" / "UI-bevis: tekst ..." / "UI-bevis: ingen synlig ændring, ..." (AGENTS 26).');
+  }
+  if (touchesUi && !NO_VISIBLE_CHANGE.test(markdown) && !COMPARED_LINE.test(markdown)) {
+    findings.push('Skriv linjen "Sammenlignet med i dag: computer og telefon, af uafhængig læser. Dårligere: ingen." (eller hvad der er dårligere, med ejer-ja "<ordlyd>"). Fremgangsmåde: docs/design/UI_SAMMENLIGNING.md (AGENTS 47).');
   }
   for (const { path, sql } of migrations) {
     for (const { setting, line } of findFunctionSettings(sql, path, { includeTopLevel: true })) {

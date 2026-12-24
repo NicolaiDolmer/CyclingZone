@@ -116,6 +116,7 @@ export function renderReport(run, summary, { generatedAt = new Date().toISOStrin
   lines.push("");
   lines.push(`- Genereret: ${generatedAt}${run.source === "snapshot" ? ` · kilde: read-only prod-udtræk ${run.snapshotTakenAt ?? ""}` : " · kilde: prod (read-only)"}`);
   lines.push(`- Sæson: S${run.seasonNumber} (referenceår ${run.referenceYear}) · batch \`${run.batch}\` · seed ${run.seed}`);
+  lines.push(`- Fordeling af potentiale: ${run.distribution === "agreed" ? "den aftalte" : "den gamle"}. Skrives indstillingen bagefter, skal der laves en ny prøvekørsel`);
   lines.push(`- Talent-gulv: potentiale ≥ ${run.topTalentMin} · nationsprofil: \`${run.nationProfileMode}\` · frist ${BOARD_GIFT_EXPIRY_DAYS} dage · signing-fee 0`);
   lines.push("");
   lines.push("## Modtagere og tilbud");

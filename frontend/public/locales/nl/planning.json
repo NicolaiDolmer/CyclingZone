@@ -77,7 +77,11 @@
     "busy": "In {race}",
     "busyTitle": "Geselecteerd voor {race}, die koersdagen deelt",
     "overAge": "Te oud",
-    "trainNow": "Vandaag getraind"
+    "trainNow": "Vandaag getraind",
+    "peakHere": "Piekt hier",
+    "dipHere": "Terugvaldip hier",
+    "dipTitle": "Terugvaldip na een piek",
+    "dipTitlePoints": "Terugvaldip na een piek ({points} vorm)"
   },
   "race": {
     "unsaved": "Niet opgeslagen",
@@ -146,7 +150,7 @@
     },
     "helpAria": "Wat betekent {column}?",
     "help": {
-      "status": "Waarom een renner nu niet gekozen kan worden: geblesseerd, te oud, in een andere koers op dezelfde dagen of vergrendeld door Nu trainen.",
+      "status": "Waarom een renner nu niet gekozen kan worden: geblesseerd, te oud, in een andere koers op dezelfde dagen of vergrendeld door Nu trainen. Hier staat ook of de renner in deze koers piekt of in een terugvaldip zit.",
       "role": "De taak van de renner in deze koers. Alleen gekozen renners hebben een rol.",
       "type": "Het natuurlijke type van de renner.",
       "rating": "De rating van de renner in zijn beste rol op dit moment.",
@@ -160,11 +164,11 @@
   "role": {
     "captain": "Kopman",
     "co_captain": "Gedeelde kopman",
-    "sprint_captain": "Sprintkopman",
+    "sprint_captain": "Sprinter",
     "hunter": "Ontsnappingsjager",
     "free_role": "Vrije rol",
     "luxury_helper": "Luxeknecht",
-    "rider": "Alleen renner"
+    "rider": "Knecht"
   },
   "profile": {
     "title": "Parcoursprofiel",

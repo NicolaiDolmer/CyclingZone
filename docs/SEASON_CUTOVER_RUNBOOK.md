@@ -817,7 +817,7 @@ Gældsloftet måles uden den rente, skiftet selv lige har lagt på. Lånet huske
 Kontakten `gradual_aging_8531` er slukket som udgangspunkt. Slukket falder hele årets aldring ved skiftet, som altid.
 
 1. **Tænding (ejer-only):** efter migrationen `2026-12-22-8531-gradual-aging.sql` er kørt, og før skiftet starter. Tændes den efter skiftet, sker der intet før næste skifte.
-2. **Under skiftet:** fejler aldringen, stopper hele skiftet **før** sæsonen offentliggøres. S7 åbner altså ikke med manglende aldring. Ret årsagen, og kør skiftet igen: ryttere, der er færdige, springes over, og ingen ældes to gange. Det gælder både tændt og slukket, fordi skiftet altid først spørger efter en uafsluttet plan.
+2. **Under skiftet:** fejler aldringen, stopper hele skiftet **før** sæsonen offentliggøres. S7 åbner altså ikke med manglende aldring. Følg reglen i afsnittet "kopi før skiftet og optælling efter" nedenfor, før noget ændres: ingen ny serverkode og ingen kontakter uden ejerens valg. Når skiftet kører igen: ryttere, der er færdige, springes over, og ingen ældes to gange. Det gælder både tændt og slukket, fordi skiftet altid først spørger efter en uafsluttet plan.
 3. **Efter skiftet:** første point falder natten efter første løbsdato. Er et point mere end et døgn over tiden, kommer der en alarm i Sentry ("Gradual aging: ability points are more than a day overdue") med dato og årsag. `stages` betyder, at en etape ikke er kørt færdig.
 4. **Slukkes kontakten midt i sæsonen:** der falder ikke mere dagligt. Resten af planen falder samlet ved næste skifte.
 5. **Koden må ikke rulles tilbage midt i sæsonen.** Den gamle kode kender ikke planen, så resten af faldet ville gå tabt. Brug kontakten i stedet.
@@ -862,6 +862,39 @@ Kontakten `auctions_cross_season_8875` er slukket som udgangspunkt. Slukket vent
 1. **Spillet** prøver selv igen og skriver "Sæsonskiftet er gennemført", når sæson 7 er åben.
 2. **Claude** følger alarmerne under skiftet og finder årsagen, hvis den samme fejl kommer to gange i træk. Der ændres ikke data i hånden, og deploy venter, til skiftet er færdigt: et deploy genstarter serveren og koster op til 30 minutter.
 3. **Ejeren** skal kun ind over, hvis samme fejl bliver ved, eller hvis sæson 7 ikke er åben kl. 18. Så vælger ejeren mellem en rettelse nu og at slukke for skiftet, mens fejlen bliver fundet. Slukkes det undervejs, bliver sæson 6 stående som den aktive sæson, men op- og nedrykning kan allerede være lavet.
+
+## S6 → S7 (26/12 2026): kopi før skiftet og optælling efter (#9302)
+
+Stopper skiftet midt i aldringen og bliver genoptaget, kan pensionsbeskeder og punkter på udviklingskurven mangle. Rettelsen bygges for sig. Optællingen her er sikkerhed oveni: den viser, om alle fik det, de skulle. Begge trin læser kun, og filerne ligger privat i `balance-internals/9302`, aldrig på GitHub.
+
+Kør begge kommandoer fra `C:\Dev\CyclingZone`, når scriptet er på main og mappen er opdateret.
+
+**Reglen mellem et stop og genoptagelsen: skift ingen kontakter, og læg ingen ny serverkode ud.** De ryttere, der allerede er ældet, bliver ikke ældet igen. Ændres en kontakt eller koden imellem, får resten en anden regel end de første. Den eneste undtagelse er ejerens eget valg i punkt 3 ovenfor.
+
+| Hvornår | Hvem | Hvad |
+|---|---|---|
+| Lørdag kl. 16.50 | Claude | Tag kopien (kommando 1). Skriv filnavnet ned. Scriptet nægter, hvis skiftet er begyndt. |
+| Når sæson 7 er åben | Claude | Tæl (kommando 2) med det samme. En spiller kan selv slette en besked, så en sen optælling kan vise en mangel, der ikke er en fejl. |
+| Når alle etapeløb fra før skiftet er slut | Claude | Tæl igen, hvis første optælling viste ryttere, der venter på et etapeløb. De får først beskeden der. |
+| Hvis noget mangler | Ejeren | Ser listen og siger ja eller nej. **Intet sendes eller rettes før det.** |
+
+```powershell
+infisical run --env=prod --silent -- node backend/scripts/countAfterSeasonSwitch.mjs --before --season=7
+```
+
+```powershell
+infisical run --env=prod --silent -- node backend/scripts/countAfterSeasonSwitch.mjs --after --copy=<filnavn fra kommando 1>
+```
+
+**Forventet: 0 i alle fire linjer:** mangler besked, dobbelte beskeder, mangler punkt på kurven og aldrig ældet. Computerhold, som skiftet lukker, står på deres egen linje. Deres ryttere går ud af spillet før aldringen, og det er ikke en mangel. Skærmen viser kun antal. Listen med hold og ryttere ligger i filen.
+
+| Afslutning | Betyder |
+|---|---|
+| 0 | Intet mangler. |
+| 1 | Noget mangler. Vis ejeren listen. |
+| 2 | Kan ikke afgøres endnu: sæsonen er ikke åben, en rytter venter på et etapeløb, eller læsningen fejlede. |
+
+Ryttere uden en manager får ingen pensionsbesked, og det samme gælder en rytter, hvis kontrakt udløb i samme skifte. De tæller ikke som mangler.
 
 ## Reference
 

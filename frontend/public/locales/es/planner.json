@@ -172,6 +172,7 @@
     }
   },
   "terrain": {
+    "flat": "Llano",
     "sprint": "Sprint",
     "hilly": "Ondulado",
     "mountain": "Montaña",

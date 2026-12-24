@@ -113,7 +113,7 @@
       "leaderFinal": "Saves himself and rides for a result in the last 10 km. Attacking is your call.",
       "ownResult": "Rides his own race for a result.",
       "breakaway": "Tries to make the break.",
-      "sprintTrain": "Your sprint captain needs a train in the last 10 km.",
+      "sprintTrain": "Your sprinter needs a train in the last 10 km.",
       "sprinter": "Saves himself for the finale.",
       "sprinterMountain": "Mountain stage: he saves himself and rides in with the grupetto.",
       "helperClimb": "Works for the captain and sets the tempo on the day's last climb.",
@@ -602,6 +602,11 @@
       "load": "Race days per rider this season."
     },
     "formRacesLabel": "Races",
+    "timeline": {
+      "label": "The season's races on one line",
+      "today": "Today",
+      "monument": "Monument"
+    },
     "routeGrid": {
       "rider": "Rider",
       "cellAria": "{rider}, {race}: route match {score}",
@@ -737,11 +742,11 @@
     "role": {
       "hint": "Tap an order to change the rider's role",
       "captain": "Captain",
-      "sprintCaptain": "Sprint captain",
+      "sprintCaptain": "Sprinter",
       "coCaptain": "Shared captain",
       "luxuryHelper": "Luxury helper",
       "hunter": "Breakaway hunter",
-      "rider": "Rider only"
+      "rider": "Domestique"
     },
     "roleCard": {
       "heading": "Tactics",
@@ -757,7 +762,7 @@
         }
       },
       "sprint_captain": {
-        "title": "Sprint captain",
+        "title": "Sprinter",
         "hint": {
           "flat": "Your finisher for a bunch sprint. The team leads them out on the flat.",
           "hilly": "Your finisher if the hills end in a reduced sprint.",
@@ -777,7 +782,7 @@
         }
       },
       "rider": {
-        "title": "Rider only",
+        "title": "Domestique",
         "hint": {
           "flat": "No special role. Rides in support of your captain and sprinter.",
           "hilly": "No special role. Rides in support on the climbs.",
@@ -1019,7 +1024,7 @@
     "startsShortShort": "Injuries: starts with {starters}.",
     "minHint": "Minimum {min} riders to start.",
     "captain": "Captain",
-    "sprintCaptain": "Sprint captain (optional)",
+    "sprintCaptain": "Sprinter (optional)",
     "coCaptain": "Shared captain (optional)",
     "coCaptainHint": "Protected like the captain. The captain gets help first.",
     "luxuryHelper": "Luxury helper (optional)",
@@ -1130,7 +1135,7 @@
       "selection_co_captain_not_available": "Shared captain isn't available in this race.",
       "selection_co_captain_requires_captain": "A shared captain needs a captain. Pick a captain first.",
       "selection_role_not_selected": "Role riders must be part of the selection.",
-      "selection_role_overlap": "Captain, sprint captain and hunter must be different riders.",
+      "selection_role_overlap": "Captain, sprinter and hunter must be different riders.",
       "selection_luxury_helper_not_available": "Luxury helper isn't available in this race.",
       "selection_rider_injured": "Injured riders can't be selected.",
       "selection_rider_over_age": "Riders over the race's age limit can't be selected.",
@@ -1236,9 +1241,9 @@
     },
     "roleWord": {
       "captain": "captain",
-      "sprint_captain": "sprint captain",
+      "sprint_captain": "sprinter",
       "co_captain": "shared captain",
-      "helper": "rider",
+      "helper": "domestique",
       "hunter": "hunter",
       "free_role": "free role",
       "luxury_helper": "luxury helper"
@@ -1249,7 +1254,7 @@
       "stage_roles_rider_not_entered": "One of the riders isn't entered in this race.",
       "stage_roles_invalid_role": "One of the roles isn't valid.",
       "stage_roles_invalid_effort": "One of the intentions isn't valid.",
-      "stage_roles_role_overlap": "Only one rider can be captain, only one can be sprint captain, and only one can be breakaway hunter, per stage.",
+      "stage_roles_role_overlap": "Only one rider can be captain, only one can be sprinter, and only one can be breakaway hunter, per stage.",
       "stage_roles_co_captain_requires_captain": "A shared captain needs a captain on the same stage.",
       "stage_roles_duplicate": "The same rider appears twice for the same stage.",
       "stage_roles_rider_abandoned": "One of the riders is out of the race and can't be given an intention anymore.",
@@ -1301,7 +1306,7 @@
         "let_go": "Leave the chase to others"
       },
       "gcNote": "The team reacts to a serious GC threat with its free riders, unless you leave the chase to others.",
-      "breakNote": "Captain, sprint captain and domestique only go for the morning break with Try the break selected."
+      "breakNote": "Captain, sprinter and domestique only go for the morning break with Try the break selected."
     },
     "breakaway": {
       "chase": "Chase it down",
@@ -1321,7 +1326,7 @@
     "roleLabel": {
       "captain": "Captain",
       "co_captain": "Shared captain",
-      "sprint_captain": "Sprint captain",
+      "sprint_captain": "Sprinter",
       "hunter": "Breakaway hunter",
       "helper": "Domestique",
       "free_role": "Free role",
@@ -1354,7 +1359,7 @@
     "saveError": "Could not save. Try again.",
     "roleDefault": {
       "captain": "protected captain",
-      "sprint_captain": "sprint captain",
+      "sprint_captain": "sprinter",
       "hunter": "breakaway hunter",
       "helper": "domestique",
       "free_role": "free role",
@@ -1429,7 +1434,7 @@
       },
       "stageMeta": "Stage {number} · locks {time}",
       "sprintTrainRiders": "{count, plural, =0 {No one} one {# rider} other {# riders}} for {name}",
-      "sprintTrainNone": "No sprint captain in this team.",
+      "sprintTrainNone": "No rider has the Sprinter role.",
       "locked": "Locked",
       "lockedStage": "Stage {number} locked at {time}. This is what you sent them out with.",
       "lockedStageNoTime": "Stage {number} is locked. This is what you sent them out with.",
@@ -1444,8 +1449,8 @@
       "roleScopeLabel": "Applies to",
       "roleScopeRest": "Stage {number} to the end of the race",
       "roleScopeStageOnly": "Stage {number} only",
-      "roleExclusiveNote": "One captain, one sprint captain and one breakaway hunter at a time. The rider who held the role becomes a domestique.",
-      "roleExclusiveNoteScoped": "One captain, one sprint captain and one breakaway hunter at a time. The rider who held the role becomes a domestique on the same stages. Earlier stages keep their roles.",
+      "roleExclusiveNote": "One captain, one sprinter and one breakaway hunter at a time. The rider who held the role becomes a domestique.",
+      "roleExclusiveNoteScoped": "One captain, one sprinter and one breakaway hunter at a time. The rider who held the role becomes a domestique on the same stages. Earlier stages keep their roles.",
       "roleWhy": {
         "captain": "The team rides for him and he gets the protection.",
         "co_captain": "Protected like the captain. The captain gets help first.",
@@ -1534,7 +1539,7 @@
       "help": "Lock a rider to a role whenever they're selected.",
       "none": "No fixed role",
       "always_captain": "Always captain",
-      "always_sprint_captain_if_present": "Always sprint captain (if selected)"
+      "always_sprint_captain_if_present": "Always sprinter (if selected)"
     },
     "captains": {
       "title": "Captains by terrain",
@@ -1916,7 +1921,9 @@
         "gc_reaction_batch_no_workers": "{count} {scope, select, others {other teams} other {teams}} saw the threat, but had no free riders in the group to react.",
         "gc_context_missing": "The GC standings before this stage are not available, so no team reacts to a GC threat today.",
         "own_riders_ahead": "{rider}'s team does not chase. It has {riders} up the road.",
-        "own_riders_ahead_team": "The team of {riders} does not chase. It has {count, plural, one {him} other {them}} up the road."
+        "own_riders_ahead_team": "The team of {riders} does not chase. It has {count, plural, one {him} other {them}} up the road.",
+        "own_riders_ahead_self": "{rider}'s team does not chase. It has him up the road.",
+        "own_riders_ahead_self_mates": "{rider}'s team does not chase. It has him up the road with {riders}."
       }
     },
     "recap": {
@@ -2439,7 +2446,7 @@
   "tour": {
     "pickRace": {
       "title": "One column per race today",
-      "body": "The chip shows how many riders you have entered out of the slots this race gives you. Ride understaffed and you have no one to work for your leader. Tap a rider to make him captain, sprint captain or breakaway hunter."
+      "body": "The chip shows how many riders you have entered out of the slots this race gives you. Ride understaffed and you have no one to work for your leader. Tap a rider to make him captain, sprinter or breakaway hunter."
     },
     "pickRiders": {
       "title": "Your riders live here",

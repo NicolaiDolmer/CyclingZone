@@ -67,5 +67,11 @@
   "previousDateSettling": {
     "text": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé.",
     "dismissAriaLabel": "Fermer le message"
+  },
+  "seasonChangeLine": {
+    "day": "Le changement de saison a lieu {day} à {time}",
+    "today": "Le changement de saison a lieu aujourd'hui à {time}",
+    "started": "Le changement de saison est en cours",
+    "link": "Voir ce qui se passe"
   }
 }

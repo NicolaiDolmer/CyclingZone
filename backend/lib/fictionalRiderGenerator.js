@@ -431,8 +431,9 @@ function buildStats(rng, tier, archetype, secondary = null, secondaryWeight = 0)
   return stats;
 }
 
-function buildDemographics(rng, tier, archetype, referenceYear, secondary = null, secondaryWeight = 0) {
-  const age = Math.round(clamp(gaussian(rng, 27, 4.5), 18, 39));
+const MAX_BIRTH_AGE = 39;
+function buildDemographics(rng, tier, archetype, referenceYear, secondary = null, secondaryWeight = 0, maxAge = MAX_BIRTH_AGE) {
+  const age = Math.round(clamp(gaussian(rng, 27, 4.5), 18, maxAge));
   const birthYear = referenceYear - age;
   const birthMonth = intBetween(rng, 1, 12);
   const birthDay = intBetween(rng, 1, 28);
@@ -493,6 +494,7 @@ export function makeUniqueName(rng, cluster, usedFolded) {
  * @param {number} opts.seed               heltal — styrer al tilfældighed deterministisk
  * @param {number} opts.count              antal ryttere
  * @param {number} opts.referenceYear      år som alder/U25 beregnes mod
+ * @param {number} [opts.maxAge]           ældste alder; default 39. Alt andet trækkes uændret (#9808).
  * @param {Set<string>} [opts.existingFoldedNames]  foldNameNordic af alle eksisterende DB-navne.
  *        MUTERES: alle genererede navne føjes til settet, så FLERE kald der deler samme
  *        set aldrig kan trække samme navn (#3416 — kerne+hale-kaldene i buildWeakStarterPool
@@ -525,6 +527,7 @@ export function generateFictionalRiders({
   seed,
   count,
   referenceYear,
+  maxAge = MAX_BIRTH_AGE,
   existingFoldedNames = new Set(),
   nationalityWeights = DEFAULT_NATIONALITY_WEIGHTS,
   tierFractions = null,
@@ -688,7 +691,7 @@ export function generateFictionalRiders({
     const stats = ownPriors
       ? null
       : buildStats(rng, tier, archetype, secondaryArchetype, secondarySignatureWeight);
-    const demo = buildDemographics(rng, tier, archetype, referenceYear, secondaryArchetype, secondarySignatureWeight);
+    const demo = buildDemographics(rng, tier, archetype, referenceYear, secondaryArchetype, secondarySignatureWeight, maxAge);
 
     // #5269: fødsels-trækket. Seed'en persisteres i archetype_draw.birth, så
     // ENHVER senere re-derive (riderDeriveHealSweep, starterSquadHealSweep,

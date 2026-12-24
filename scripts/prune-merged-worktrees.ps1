@@ -122,6 +122,9 @@ foreach ($line in (& git -C $RepoRoot branch -r --format='%(refname:short)' 2>$n
 $selfTop = (& git -C $PSScriptRoot rev-parse --show-toplevel 2>$null)
 if ($selfTop) { $selfTop = $selfTop.Replace('/', '\').TrimEnd('\') }
 
+# #8331: frigiv vores egne laase fra sessioner, der er slut, foer laaste mapper springes over.
+if (-not $dry) { Sync-SessionLocks -RepoRoot $RepoRoot }
+
 # Parse 'git worktree list --porcelain' til blokke.
 $porcelain = & git -C $RepoRoot worktree list --porcelain
 $blocks = @()

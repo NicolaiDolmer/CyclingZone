@@ -11,8 +11,12 @@
 // Siden (#8419) monterer komponenten under "Saeson" og giver onOpenRace og onDirtyChange (#8811).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import * as ui from "../ui/index.js";
 import SeasonMatrixBase from "../racehub/SeasonMatrix.jsx";
+import SeasonChangeoverNoteBase from "../racehub/SeasonChangeoverNote.jsx";
+import SeasonTimeline from "./SeasonTimeline.tsx";
+import type { TimelineRace } from "./seasonTimelineModel.ts";
 import SeasonPickerBase, { neighborSeasons as neighborSeasonsBase } from "../racehub/SeasonPicker.jsx";
 import I18nReadyGateBase from "../I18nReadyGate.jsx";
 import { usePlanner as usePlannerBase } from "../../lib/usePlanner.js";
@@ -48,6 +52,7 @@ import {
   storeLens,
   activeSeasonNumber,
   viewedSeason,
+  firstRaceDate,
   type RouteGridRace,
   type RouteGridRider,
   type SeasonLens,
@@ -60,6 +65,7 @@ import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts";
 type AnyComponent = (props: any) => any;
 const SeasonMatrix = SeasonMatrixBase as AnyComponent;
 const SeasonPicker = SeasonPickerBase as AnyComponent;
+const SeasonChangeoverNote = SeasonChangeoverNoteBase as AnyComponent;
 const RiderNameCell = RiderNameCellBase as AnyComponent;
 const I18nReadyGate = I18nReadyGateBase as AnyComponent;
 const MasterCanvas = MasterCanvasBase as AnyComponent;
@@ -98,8 +104,10 @@ type MatrixSnapshot =
       state: "ready";
       seasonNumber: number;
       readOnly: boolean;
-      races: RouteGridRace[];
+      races: Array<RouteGridRace & TimelineRace>;
       riders: RouteGridRider[];
+      pickedByRace: Record<string, number>;
+      withdrawnIds: string[];
       dayDates: Array<{ gameDay: number; date: string }>;
     };
 
@@ -133,8 +141,10 @@ export default function SeasonMatrixView({
   };
   const [lens, setLens] = useState<SeasonLens>(() => readStoredLens(safeLocalStorage()));
   const [problemsOnly, setProblemsOnly] = useState(false);
-  // null = den aktive saeson (backend-default), ellers et eksplicit valg fra saesonvaelgeren.
-  const [seasonChoice, setSeasonChoice] = useState<number | null>(null);
+  // null = den aktive saeson (backend-default), ellers valget i adressen (?season=N, som paa den gamle side).
+  const [params, setParams] = useSearchParams();
+  const seasonParam = Number.parseInt(params.get("season") ?? "", 10);
+  const seasonChoice = Number.isFinite(seasonParam) ? seasonParam : null;
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [snapshot, setSnapshot] = useState<MatrixSnapshot | undefined>(undefined);
   const planner = usePlanner(seasonChoice);
@@ -156,7 +166,12 @@ export default function SeasonMatrixView({
   function selectSeason(number: number) {
     if (matrixDirty && !window.confirm(t("matrix.leaveUnsaved"))) return;
     setSnapshot(undefined);
-    setSeasonChoice(activeNumber != null && number === activeNumber ? null : number);
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (activeNumber != null && number === activeNumber) next.delete("season");
+      else next.set("season", String(number));
+      return next;
+    }, { replace: true });
   }
 
   // Siden ejer skiftet vaek fra Saeson (#8811): den faar kladdens tilstand, og en afmonteret visning
@@ -168,9 +183,15 @@ export default function SeasonMatrixView({
 
   const onData = useCallback((next: MatrixSnapshot) => setSnapshot(next), []);
   const readOnly = snapshot?.state === "ready" && snapshot.readOnly;
+  // En kommende saeson: startdatoen, og at divisionen kun er forventet (samme linjer som paa den gamle side).
+  const upcoming = snapshot?.state === "ready" && activeNumber != null && snapshot.seasonNumber > activeNumber ? snapshot : null;
+  const upcomingStart = upcoming ? firstRaceDate(upcoming.races, upcoming.dayDates) : null;
+  const expectedDivision = upcomingStart && planner.divisionPending ? planner.expectedDivision : null;
 
   return (
     <div data-testid="season-matrix-view" data-lens={lens}>
+      {/* #8419 (ejer 23/12): saesonens loeb paa en linje, ens for alle fire visninger. */}
+      <SeasonTimeline snapshot={snapshot} onOpenRace={openRace} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented
           label={t("matrix.lensLabel")}
@@ -207,7 +228,18 @@ export default function SeasonMatrixView({
           </div>
         )}
       </div>
+      {upcomingStart && (
+        <p className="mb-1 text-xs font-semibold text-cz-1" data-testid="season-starts-on">
+          {t("seasonView.startsOn", { date: formatShortDate(upcomingStart, i18n.language, false) })}
+        </p>
+      )}
       {readOnly && <p className="mb-3 text-xs text-cz-3">{t("seasonView.readOnlyHint")}</p>}
+      {upcoming && expectedDivision != null && (
+        <p className="mb-3 flex items-start gap-1.5 text-[13px] text-cz-2" data-testid="season-expected-division">
+          <InfoIcon size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-cz-3" />
+          <span>{t("common:expectedDivision.note", { n: expectedDivision, number: upcoming.seasonNumber })}</span>
+        </p>
+      )}
 
       {/* Matrixen er altid monteret: kladden overlever et skift til Rutematch eller Form. */}
       <div hidden={!lensShowsMatrix(lens)} data-testid="season-matrix-entries">
@@ -231,6 +263,9 @@ export default function SeasonMatrixView({
           <FormLens key={seasonChoice ?? "active"} planner={planner} seasonChoice={seasonChoice} />
         </I18nReadyGate>
       )}
+
+      {/* #4124: hvad saesonskiftet aendrer, lukket til man aabner den (ejer 23/12). */}
+      <SeasonChangeoverNote className="mt-4" />
     </div>
   );
 }
