@@ -7,6 +7,9 @@
 // slaas kun loeb med for faa tilmeldte op.
 import { planningDidNotStart, teamExistedAtRaceStart } from "./planningDidNotStart.ts";
 
+// Databasen svarer hoejst 1.000 raekker ad gangen, og en trup er hoejst 9: 100 loeb pr. opslag kan aldrig blive skaaret af.
+const RACES_PER_LOOKUP = 100;
+
 interface SeasonRaceLike { id: string; stagesCompleted: number; sizeMin: number }
 
 export async function seasonDidNotStartIds({ races, entries, withdrawnIds, pastSeason, teamCreatedAt, startOf, loadInField, onError }: {
@@ -25,9 +28,11 @@ export async function seasonDidNotStartIds({ races, entries, withdrawnIds, pastS
     && (pastSeason || (entered.get(race.id) ?? 0) < race.sizeMin)
     && teamExistedAtRaceStart({ teamCreatedAt, raceStart: startOf(race.id) }));
   if (!ridden.length) return [];
+  const ids = ridden.map((race) => race.id);
+  const groups = Array.from({ length: Math.ceil(ids.length / RACES_PER_LOOKUP) }, (_, i) => ids.slice(i * RACES_PER_LOOKUP, (i + 1) * RACES_PER_LOOKUP));
   let inField: Map<string, boolean>;
   try {
-    inField = await loadInField(ridden.map((race) => race.id));
+    inField = new Map((await Promise.all(groups.map(loadInField))).flatMap((group) => [...group]));
   } catch (error) {
     onError?.(error); // svigter opslaget, vises loebene som foer
     return [];

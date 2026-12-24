@@ -44,3 +44,11 @@ test("#8419: fejler opslaget, vises loebene som foer, og fejlen meldes", async (
   assert.deepEqual(await run({ loadInField: async () => { throw new Error("db"); }, onError: (e) => errors.push(e) }), []);
   assert.equal(errors.length, 1);
 });
+
+test("#8419: mange loeb slaas op i grupper, saa svaret aldrig bliver skaaret af", async () => {
+  const asked: string[][] = [];
+  const races = Array.from({ length: 201 }, (_, i) => race(`r${i}`));
+  const missing = await run({ races, entries: [], loadInField: async (ids) => { asked.push(ids); return new Map(ids.map((id) => [id, id !== "r150"])); } });
+  assert.deepEqual(missing, ["r150"]);
+  assert.deepEqual(asked.map((ids) => ids.length), [100, 100, 1]);
+});
