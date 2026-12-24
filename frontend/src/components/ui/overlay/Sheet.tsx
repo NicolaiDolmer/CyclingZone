@@ -13,6 +13,7 @@
 // Hedder BottomSheet, fordi Dialog.tsx allerede har en `Sheet` (bundark på telefon, vindue på computer).
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode, type TouchEvent } from "react";
 import { Sheet, SheetBackdrop, SheetContent, SheetOverlay } from "react-aria-components";
+import { registerDialogLayer } from "../../../hooks/useModalA11y.js";
 import { CloseOnPlatformBack, rearmPlatformBack } from "./Dialog.tsx";
 
 const SWIPE = 60; // pixels: et bevidst stryg, ikke et tryk der rykker sig lidt
@@ -201,13 +202,19 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
   const touch = useRef<(Point & { at: number }) | null>(null);
   const mover = useRef<Mover | null>(null);
   const settle = useRef(0);
+  const layer = useRef<ReturnType<typeof registerDialogLayer> | null>(null);
   const look = SURFACE[size];
 
   useLayoutEffect(() => {
     const scroller = overlay.current?.querySelector<HTMLElement>(SCROLLER);
     mover.current = overlay.current && scroller ? holdInPlace(overlay.current, scroller) : null;
     const stopLayers = keepLegacyLayersUsable();
+    // Samme stak som vinduerne: rytterkortet og de andre ældre lag ved, at de ligger oven på panelet.
+    const content = overlay.current?.querySelector<HTMLElement>(CONTENT);
+    layer.current = content ? registerDialogLayer(content, { shared: true }) : null;
     return () => {
+      layer.current?.remove();
+      layer.current = null;
       window.cancelAnimationFrame(settle.current);
       mover.current?.stop();
       stopLayers();
@@ -226,13 +233,19 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
     });
   };
 
+  // De ældre lag har ingen vagt for telefonens tilbage. Ligger et af dem øverst, er det dét, der lukkes.
+  const closeFromPlatform = () => {
+    if (layer.current?.closeAbove()) rearmPlatformBack();
+    else requestClose();
+  };
+
   // React Aria hører kun Escape, når fokus er i panelet. Lige efter åbning, eller når det fokuserede felt
   // er forsvundet, er det ikke; Escape skal lukke alligevel. Et lag ovenpå styrer sin egen Escape, og React Aria gør
   // de paneler, der ligger under et andet, inaktive: kun det øverste må lukke.
   const onStrayEscape = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     if (document.activeElement?.closest("[data-rac]") || document.querySelector(`[${TOP_LAYER}] [role=dialog]`)) return;
-    if (overlay.current?.closest("[inert], [aria-hidden=true]")) return;
+    if (overlay.current?.closest("[inert], [aria-hidden=true]") || !layer.current?.isTop()) return;
     e.preventDefault();
     requestClose();
   });
@@ -243,7 +256,8 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
   }, []);
 
   const onTouchStart = (e: TouchEvent) => {
-    const p = e.touches.length === 1 ? e.touches[0] : null;
+    // Et lag åbnet herfra (rytterkortet) sender sine berøringer op gennem React; de er ikke panelets.
+    const p = e.touches.length === 1 && e.currentTarget.contains(e.target as Node) ? e.touches[0] : null;
     touch.current = p ? { x: p.clientX, y: p.clientY, at: e.timeStamp } : null;
   };
   const onTouchEnd = (e: TouchEvent) => {
@@ -272,7 +286,7 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
           // --sheet-inset: telefonens bundstreg eller tastaturet, det der fylder mest.
           className={`flex flex-col outline-hidden [--sheet-inset:max(env(safe-area-inset-bottom,0px),var(--sheet-scroll-padding-y,0px))] ${look.content}`}
         >
-          <CloseOnPlatformBack close={requestClose} />
+          <CloseOnPlatformBack close={closeFromPlatform} />
           <header className={`shrink-0 touch-pan-y rounded-t-cz border-b border-cz-border pt-1.5 ${look.header}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={() => { touch.current = null; }}>
             <div aria-hidden="true" className={`mx-auto h-1 w-10 rounded-full bg-cz-3/40 ${look.handle}`} />
             {header}

@@ -24,7 +24,7 @@ async function open(page: Page, on: boolean) {
   await answer("**/api/races/*/selection", (url) => planningSelectionSeed(url.pathname.split("/").at(-2)!));
   await answer("**/api/races/selection/season**", () => PLANNING_SEASON_SEED);
   await answer("**/api/races/distribution/browse**", () => planningBrowseSeed());
-  await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, tanstack_table_9074: true, phone_nav_9465: on } }));
+  await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, tanstack_table_9074: true, phone_nav_9465: on, rider_hover_card: true } }));
   // Den rigtige opdateringsbjælke: siden er udgave a, og version.json kan skifte til b.
   await page.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") return route.fallback();
@@ -81,6 +81,8 @@ test("tændt: opdateringsbjælken kan bruges oven på det åbne panel, og panele
   await update.click();
   await expect(page.getByTestId("release-update-save-first")).toBeVisible();
   await expect(panel(page)).toBeVisible();
+  // Trykket bad heller ikke panelet om at lukke: så ville det spørge om de ugemte ændringer.
+  await expect(sheet(page).getByRole("button", { name: "Bliv her" })).toHaveCount(0);
 });
 
 test("tændt: en bjælke, der stod der, før panelet åbnede, kan også bruges", async ({ page }) => {
@@ -167,4 +169,27 @@ test.describe("rigtige træk og tilbage", () => {
     }
     await expect(page).toHaveURL(/\/planning\/workbench/);
   });
+
+  // Rytterkortet er et ældre lag uden egen vagt. Før lukkede ét tilbage både kortet og panelet.
+  for (const dirty of [false, true]) {
+    test(`tændt: tilbage lukker rytterkortet oven på panelet, og panelet bliver ${dirty ? "med ugemte ændringer" : "stående"}`, async ({ page }) => {
+      await open(page, true);
+      if (dirty) await makeDirty(page);
+      const card = page.getByTestId("rider-hover-sheet");
+      for (let round = 0; round < 2; round += 1) {
+        await sheet(page).locator("[data-rider-card-icon]").filter({ visible: true }).first().click();
+        await expect(card).toBeVisible();
+        // Fokus står i kortet, ikke i panelet nedenunder.
+        await expect.poll(() => card.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+        await platformBack(page);
+        await expect(card).toHaveCount(0);
+        await expect(panel(page)).toBeVisible();
+        await expect(sheet(page).getByRole("button", { name: "Bliv her" })).toHaveCount(0);
+      }
+      await platformBack(page);
+      if (dirty) await expect(sheet(page).getByRole("button", { name: "Bliv her" })).toBeVisible();
+      else await expect(sheet(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/\/planning\/workbench/);
+    });
+  }
 });
