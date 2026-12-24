@@ -94,7 +94,7 @@ export default function CookieBanner() {
       aria-labelledby="cookie-banner-title"
       className="fixed inset-x-0 bottom-(--cz-mobile-nav-offset,0px) z-toast px-3 pb-3 sm:px-6 sm:pb-6"
     >
-      <div className="mx-auto max-w-4xl rounded-cz border border-cz-border bg-cz-card px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
+      <div className="mx-auto max-w-3xl rounded-cz border border-cz-border bg-cz-card px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="cookie-banner-title" className="text-sm font-semibold text-cz-1 sm:text-base">
@@ -115,7 +115,7 @@ export default function CookieBanner() {
         </div>
 
         {expanded && (
-          <ul className="mt-3 max-h-[45dvh] space-y-3 overflow-y-auto overscroll-contain border-t border-cz-border pt-3">
+          <ul className="mt-3 max-h-[calc(100dvh-20rem)] space-y-3 overflow-y-auto overscroll-contain border-t border-cz-border pt-3">
             {CATEGORIES.map(cat => {
               const value = cat.locked ? true : draft[cat.key];
               return (
