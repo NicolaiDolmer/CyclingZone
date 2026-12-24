@@ -117,7 +117,7 @@ test("kommer svaret for sent, vises kalenderen uden linjen og rykker ikke bageft
 });
 
 for (const [where, path, target] of [
-  ["forsiden", "/dashboard", (page: Page) => page.locator("[data-dashboard-card-root]").first()],
+  ["forsiden", "/dashboard", (page: Page) => page.locator("[data-dashboard-card-root] h2").first()],
   ["kalenderen", "/planning?tab=calendar", (page: Page) => race(page)],
 ] as const) {
   test(`har enheden set linjen før, holdes pladsen på ${where}, mens svaret hentes`, async ({ page }) => {
