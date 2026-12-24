@@ -92,6 +92,11 @@ function buildMockSupabase({
         const api = { select: () => api, eq: () => api, maybeSingle: () => Promise.resolve({ data: season, error: null }) };
         return api;
       }
+      // Kontakten for den aftalte fordeling (#8521): ingen række = slukket.
+      if (table === "app_config") {
+        const api = { select: () => api, eq: () => api, maybeSingle: () => Promise.resolve({ data: null, error: null }) };
+        return api;
+      }
       if (table === "teams") {
         const chain = {
           eq() { return chain; },
@@ -184,6 +189,24 @@ test("seeder kuld pr. hold ud fra ledig kapacitet, og afleder dem i ÉT kald", a
   assert.equal(derivedWith.length, 3, "afled-pipelinen skal køre for alle nye ryttere");
 });
 
+test("#8521: samme hold og sæson trækker hver gang sine egne tal, og et frø giver de samme igen", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-06-21T10:00:00Z") });
+  const draw = async (opts = {}) => {
+    let value;
+    const { supabase } = buildMockSupabase({ teams: [{ id: "t-tom", season_1_identity_basis: null }] });
+    await runSeasonAcademyIntake({
+      supabase, isEnabled: ON, academyEnabled: ON,
+      seedCohortFn: async (_sb, args) => { value = args.rng(); return []; },
+      deriveRiders: async () => {},
+      notify: async () => {},
+      ...opts,
+    });
+    return value;
+  };
+  assert.notEqual(await draw(), await draw());
+  assert.equal(await draw({ seed: 1 }), await draw({ seed: 1 }));
+});
+
 // #4485 forward-guard: referenceYear til seedCohortFn skal komme fra SSOT'en
 // (seasonReferenceYear(season.number)), IKKE fra kalenderåret i seasons.start_date.
 // season = { number: 2, start_date: "2026-07-26" }: start_date-året er 2026 (bug-
@@ -235,6 +258,38 @@ test("ét holds fejl isoleres — de andre hold får stadig deres kuld", async (
   assert.equal(res.candidates, 3);
   assert.equal(res.errors.length, 1);
   assert.match(res.errors[0], /^a: insert failed$/);
+});
+
+// Holdet reserveres, før kuldet trækkes, og sæsonens kuld kan kun gives én gang. Fordelingen skal
+// derfor være læst, før det første hold reserveres.
+test("#8521: kan fordelingen ikke læses, reserveres intet hold", async () => {
+  const { supabase, capture } = buildMockSupabase({ teams: [{ id: "a" }, { id: "b" }] });
+  let seedCalls = 0;
+  await assert.rejects(runSeasonAcademyIntake({
+    supabase, isEnabled: ON, academyEnabled: ON,
+    loadPotentialP: async () => { throw new Error("timeout"); },
+    seedCohortFn: async () => { seedCalls++; return []; },
+    deriveRiders: async () => {},
+    notify: async () => {},
+  }), /timeout/);
+  assert.equal(capture.claims.length, 0);
+  assert.equal(seedCalls, 0);
+});
+
+test("#8521: fordelingen læses én gang, og alle hold får den samme", async () => {
+  const { supabase } = buildMockSupabase({ teams: [{ id: "a" }, { id: "b" }] });
+  const agreed = { academyDecay: 1 };
+  let reads = 0;
+  const seen = [];
+  await runSeasonAcademyIntake({
+    supabase, isEnabled: ON, academyEnabled: ON,
+    loadPotentialP: async () => { reads++; return agreed; },
+    seedCohortFn: async (sb, args) => { seen.push(await args.loadPotentialP({ supabase: sb })); return [`${args.teamId}-1`]; },
+    deriveRiders: async () => {},
+    notify: async () => {},
+  });
+  assert.equal(reads, 1);
+  assert.deepEqual(seen, [agreed, agreed]);
 });
 
 test("dryRun returnerer planen uden at claime eller seede", async () => {
