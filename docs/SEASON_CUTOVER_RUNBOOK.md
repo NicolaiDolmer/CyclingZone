@@ -806,9 +806,11 @@ Alle afhjælpninger er prod-skrivninger. De kræver ejer-go og køres **før** t
 
 ## S6 → S7 (26/12 2026): gæld, når skiftet bliver afbrudt (#9566)
 
-Gældsloftet måles uden den rente, skiftet selv lige har lagt på. Lånet husker beløbet (`loans.last_interest_amount`), så et genoptaget skifte regner som det første forsøg. Et hold, der skal have frosset sine handler, får beskeden, **før** frysningen gemmes. Stopper skiftet imellem de to, kommer frysningen ved næste forsøg, og beskeden kommer kun én gang. Beskeden har en fast nøgle pr. hold og sæson, så det gælder også, hvis gælden er ændret imens.
+Gældsloftet måles uden den rente, skiftet selv lige har lagt på. Lånet husker beløbet (`loans.last_interest_amount`), så et genoptaget skifte regner som det første forsøg. Et hold over loftet får gældsmarkeringen (`transfer_frozen`). Den lukker kun for nye lån; holdet kan stadig købe, sælge og bytte (#9670). Beskeden sendes, **før** markeringen gemmes. Stopper skiftet imellem de to, kommer markeringen ved næste forsøg, og beskeden kommer kun én gang. Beskeden har en fast nøgle pr. hold og sæson, så det gælder også, hvis gælden er ændret imens.
 
 **Før skiftet:** migrationen `2026-12-23-9566-loan-season-interest.sql` skal være kørt. Uden den virker et skifte uden stop som normalt, men et afbrudt skifte kan fryse hold, der er under loftet.
+
+**Før skiftet** skal også `2026-12-21-9670-covered-auction-start.sql` være kørt. Uden den kan et hold med gældsmarkering ikke sætte en fri rytter på auktion.
 
 **Uden PR #9666** er to ting ikke dækket: et lån, der bliver betalt helt ud, mens skiftet er stoppet, og et tvangssalg, der bliver afbrudt midt i. **Med den** skal også `2026-12-21-9566-season-interest.sql` og `2026-12-23-9566-forced-sale-repayment.sql` være kørt. Uden den sidste stopper skiftet for alle hold, hvis et tvangssalg rammer et hold med kassen i minus. Et lån, der bliver optaget, mens skiftet er stoppet, får stadig sæsonens rente.
 
@@ -860,7 +862,7 @@ Kontakten `auctions_cross_season_8875` er slukket som udgangspunkt. Slukket vent
 | Et enkelt kald fejler eller rammer grænsen på 60 sekunder. Alarm: "Sæsonskiftet fejlede" | Kaldet er rullet helt tilbage. Trin, der var færdige, bliver stående. | Næste minut |
 | Serveren stopper eller genstarter midt i skiftet. Alarm efter 5 minutter: "Sæsonskiftet er gået i stå" | Trin, der var færdige, bliver stående. Det påbegyndte trin køres igen. | Senest 30 minutter efter det sidste livstegn |
 
-**Er det trygt at køre igen?** Ja, når rettelserne af gældsloftet (#9566) og computerholdenes kontrakter (#9302) er på main. Uden dem kan et genoptaget skifte fryse handler for hold, der ikke er over loftet, og give oprykkede computerryttere en ny kontrakt. Penge, oprykning og aldring sker kun én gang. Generalprøven prøver det: kaldet, der lukker de ekstra grupper, blev afbrudt med vilje, og næste forsøg gav samme resultat (kørsel 51196767724). `G6` og `G6B` stopper skiftet 12 steder og sammenligner med et helt skifte. Begge skal være grønne på main, før skiftet tændes.
+**Er det trygt at køre igen?** Ja, når rettelserne af gældsloftet (#9566) og computerholdenes kontrakter (#9302) er på main. Uden dem kan et genoptaget skifte give gældsmarkeringen til hold, der ikke er over loftet, og give oprykkede computerryttere en ny kontrakt. Penge, oprykning og aldring sker kun én gang. Generalprøven prøver det: kaldet, der lukker de ekstra grupper, blev afbrudt med vilje, og næste forsøg gav samme resultat (kørsel 51196767724). `G6` og `G6B` stopper skiftet 12 steder og sammenligner med et helt skifte. Begge skal være grønne på main, før skiftet tændes.
 
 **Hvem gør hvad:**
 1. **Spillet** prøver selv igen og skriver "Sæsonskiftet er gennemført", når sæson 7 er åben.
