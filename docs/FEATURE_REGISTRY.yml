@@ -231,6 +231,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 6912
     verified: 2026-12-23
+    # Fuld note: Slukket. Mangler: film, hjælp og skjul af rytternavne.
     note: "Slukket."
     decision: goer-faerdigt
     decide_by: 2027-01-05
@@ -243,7 +244,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7715
     verified: 2026-11-07
-    note: "Slukket."
+    note: "Nøgle time_limit_fatigue_7715 uden række (off)."
     decision: ejer-beslutning
     decide_by: 2026-11-20
 
@@ -255,7 +256,7 @@ features:
     ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
     epic: 7884
     verified: 2026-11-26
-    note: "Slukket."
+    note: "Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler."
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
