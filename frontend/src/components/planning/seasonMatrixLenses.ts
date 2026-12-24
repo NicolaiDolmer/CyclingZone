@@ -52,6 +52,8 @@ export interface RouteGridRace {
   id: string;
   name: string;
   gameDayStart?: number | null;
+  gameDayEnd?: number | null;
+  raceClass?: string | null;
   demandVector?: Record<string, number> | null;
   withdrawn?: boolean;
   didNotStart?: boolean;

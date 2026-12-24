@@ -203,7 +203,7 @@ interface SaveError {
 
 /** Serverens trup som gemt udtagelse. En tilbagetrukket trup er ikke holdets udtagelse: samme regel som udtagelsespanelet. */
 function savedFromResponse(body: SelectionResponse): Selection {
-  const server = body.withdrawn && !body.did_not_start && !body.lineup_locked ? null : body.selection;
+  const server = body.withdrawn && !body.did_not_start ? null : body.selection;
   return selectionFromServer(server, body.cleared === true && !body.withdrawn);
 }
 
@@ -742,6 +742,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     return unit === "past" ? null : tr(`selectionReminder.in.${unit}`, { count: value });
   })() : null;
   const isWithdrawn = data?.withdrawn === true && !data?.lineup_locked && !data?.did_not_start;
+  // Meldt fra, og loebet er startet: afmeldingen vinder over laasen (#4306), saa en gemt trup aldrig ligner et hold til start.
+  const withdrawnLocked = data?.withdrawn === true && data?.lineup_locked === true && !data?.did_not_start;
   const canWithdraw = state === "ready" && !readOnly && !isWithdrawn && data?.eligible !== false;
   const gameDays = raceGameDayLabel({ start: race.gameDayStart, end: race.gameDayEnd, t: tr });
   const cls = tr(`classOption.${race.raceClass}`, { defaultValue: String(race.raceClass ?? "") });
@@ -784,8 +786,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     const { selection, skipped } = copySquadFrom({ source: source.riders, rows, max: size.max, sprintLeaderAllowed, current: sel });
     setCopyOpen(false);
     autoCaptain.current = null;
-    edit(selection);
-    setTopIds(selection.riderIds);
+    const next = withCaptain(selection, { rows: raceRows, sprintLeaderAllowed });
+    edit(next);
+    setTopIds(next.riderIds);
     setNote(skipped > 0 ? t("race.copied", { name: source.race.name, skipped }) : t("race.copiedAll", { name: source.race.name }));
   };
 
@@ -946,7 +949,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // mobil-arket fast oeverst (punkt 2). Ingen forklaringstekst ved fanerne (punkt 9): kun Match-vaelgeren.
   const viewSwitch = onView ? (
     <div
-      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${inSheet ? `${onPage ? "" : "sticky -top-2 z-sticky "}border-b border-cz-border bg-cz-card px-3 py-2` : ""}`}
+      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${inSheet ? `${onPage ? "sticky top-0" : "sticky -top-2"} z-sticky border-b border-cz-border bg-cz-card px-3 py-2` : "sticky top-0 z-sticky rounded-cz bg-cz-card"}`}
       data-testid="planning-view-switch"
     >
       <Segmented
@@ -968,6 +971,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const pickFromPeak = (riderId: string) => {
     if (canPickRider(riderId)) toggle(riderId);
   };
+
+  // Punkt 6: kun hvem der deltager i DETTE loeb (dags-tavlens startlister for egen pulje), ingen divisionsvaelger, kun et link.
+  const startLists = <StartListsView raceId={race.id} day={boardDay} ownRiderIds={new Set(rows.map((r) => r.id))} />;
 
   let body;
   if (state === "loading") {
@@ -998,12 +1004,40 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         <p className="mt-0.5 text-xs text-cz-3">{tr("selection.wrongPool.note")}</p>
       </div>
     );
+  } else if (view === "startlists" && (withdrawnLocked || data?.did_not_start)) {
+    // Ogsaa i et loeb, holdet ikke stillede op i: de andre holds startliste er den samme.
+    body = (
+      <>
+        {!inSheet && viewSwitch}
+        {startLists}
+      </>
+    );
+  } else if (withdrawnLocked) {
+    const kept = rows.filter((r) => (data?.selection?.rider_ids ?? []).includes(r.id));
+    body = (
+      <>
+        {!inSheet && viewSwitch}
+        <div className="p-4" data-testid="planning-withdrawn-locked">
+          <p className="text-sm font-semibold text-cz-1">{tr("selection.withdrawnPanel.title")}</p>
+          <p className="mt-0.5 text-xs text-cz-3">{tr("selection.errors.selection_withdrawn_locked")}</p>
+          {kept.length > 0 && (
+            <>
+              <p className="mt-3 text-xs text-cz-3">{tr("selection.withdrawnPanel.keptHeading", { count: kept.length })}</p>
+              <p className="mt-1 text-xs text-cz-2">{kept.map((r) => r.name).join(", ")}</p>
+            </>
+          )}
+        </div>
+      </>
+    );
   } else if (data?.did_not_start) {
     body = (
+      <>
+      {!inSheet && viewSwitch}
       <div className="p-4">
         <p className="text-sm font-semibold text-cz-1">{tr("racehub.status.didNotStart")}</p>
         <p className="mt-0.5 text-xs text-cz-warning">{tr("racehub.column.didNotStartNote", { min: 6 })}</p>
       </div>
+      </>
     );
   } else {
     body = (
@@ -1067,10 +1101,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             />
           </div>
         )}
-        {view === "tactics" ? null : view === "startlists" ? (
-          // Punkt 6: kun hvem der deltager i DETTE loeb (dags-tavlens startlister for egen pulje), ingen divisionsvaelger, kun et link.
-          <StartListsView raceId={race.id} day={boardDay} ownRiderIds={new Set(rows.map((r) => r.id))} />
-        ) : view === "peak" ? (
+        {view === "tactics" ? null : view === "startlists" ? startLists : view === "peak" ? (
           <PeakView
             peak={peak}
             raceName={race.name}
@@ -1198,7 +1229,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 : null,
               cls || null,
               race.stages > 1 ? t("raceList.stages", { count: race.stages }) : t("raceList.oneDay"),
-              state === "ready" ? t("race.picked", { picked: sel.riderIds.length, max: size.max }) : null,
+              state === "ready" && !withdrawnLocked ? t("race.picked", { picked: sel.riderIds.length, max: size.max }) : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -1271,9 +1302,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         )}
       </header>
 
-      {(blockReason || note || outlookText || saveState === "saved" || saveError || data?.lineup_locked || (data?.withdrawn && !data?.did_not_start)) && (
+      {(blockReason || note || outlookText || saveState === "saved" || saveError || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
         <div className="border-b border-cz-border px-4 py-2 text-xs" role="status">
-          {data?.lineup_locked && <p className="text-cz-2">{t("race.locked")}</p>}
+          {data?.lineup_locked && !withdrawnLocked && <p className="text-cz-2">{t("race.locked")}</p>}
           {data?.withdrawn && !data?.lineup_locked && !data?.did_not_start && <p className="text-cz-2">{t("race.withdrawn")}</p>}
           {blockReason && <p className="text-cz-danger">{blockReason}</p>}
           {outlookText && <p className={outlookWarns ? "text-cz-warning" : "text-cz-2"}>{outlookText}</p>}

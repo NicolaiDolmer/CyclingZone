@@ -154,10 +154,10 @@
       "role": "La mission du coureur dans cette course. Seuls les coureurs choisis ont un rôle.",
       "type": "Le type naturel du coureur.",
       "rating": "La note du coureur dans son meilleur rôle en ce moment.",
-      "form": "La forme du jour. Une date en dessous indique son prochain pic de forme.",
+      "form": "La forme du jour, pas une prévision. Une date en dessous indique son prochain pic de forme.",
       "fatigue": "La fatigue du coureur. Plus c'est haut, plus il est fatigué.",
       "load": "La difficulté attendue de la course avec un effort normal : légère, moyenne ou dure.",
-      "routeMatch": "À quel point le coureur convient au parcours. Dans une course par étapes, tu peux choisir toute la course ou une étape."
+      "routeMatch": "À quel point le coureur convient au parcours. Dans une course par étapes, tu peux choisir toute la course ou une étape. Pour toute la course, c'est la moyenne des étapes. Un tiret signifie inconnu."
     },
     "seasonLoad": "{days, plural, one {# jour de course} other {# jours de course}}"
   },
@@ -246,7 +246,6 @@
     "retry": "Réessayer"
   },
   "notOpen": {
-    "title": "Ouvre la page de planification",
     "description": "La planification des courses s'ouvre quand la saison a commencé.",
     "action": "Retour à la planification"
   },

@@ -9,7 +9,7 @@ const DONE = 2; // etape 1 og 2 er kørt
 const race = PLANNING_SEASON_SEED.races.find((r) => r.id === RACE_ID)!;
 const isPhone = () => test.info().project.name.startsWith("mobile");
 
-async function open(page: Page, path: string, opts: { boardFails?: boolean; seasonFails?: () => boolean; trainNowLockByRace?: Record<string, unknown> } = {}) {
+async function open(page: Page, path: string, opts: { boardFails?: boolean; seasonFails?: () => boolean; trainNowLockByRace?: Record<string, unknown>; selection?: Record<string, unknown> } = {}) {
   const on = (pattern: string, handle: (route: Route, url: URL) => unknown) => page.route(pattern, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") await route.fulfill({ status: 204, headers: corsHeaders(request) });
@@ -22,7 +22,7 @@ async function open(page: Page, path: string, opts: { boardFails?: boolean; seas
     ...(opts.trainNowLockByRace ? { trainNowLockByRace: opts.trainNowLockByRace } : {}),
     races: PLANNING_SEASON_SEED.races.map((r) => (r.id === RACE_ID ? { ...r, stagesCompleted: DONE, raceClass: "GiroVuelta" } : r)),
   })));
-  await on("**/api/races/*/selection", (route, url) => json(route, planningSelectionSeed(url.pathname.split("/").at(-2)!)));
+  await on("**/api/races/*/selection", (route, url) => json(route, { ...planningSelectionSeed(url.pathname.split("/").at(-2)!), ...opts.selection }));
   await on("**/api/peak-plans/board**", (route) => (opts.boardFails ? fail(route) : json(route, previewPeakBoard())));
   await on(`**/api/races/${RACE_ID}/team-orders`, (route) => json(route, {
     stage_count: race.stages, stages_completed: DONE, riders: [], orders: [], saved_stage_numbers: [DONE + 1],
@@ -288,4 +288,48 @@ test("Telefon: tidslinjen åbner ved i dag, også efter den kommende sæson", as
   await line.locator(".overflow-x-auto").evaluate((el) => { el.scrollLeft = 0; }); // spilleren ser den kommende sæson fra start
   await view.getByRole("button", { name: /aktuel/ }).click();
   await expect.poll(todayShown).toBe(true);
+});
+
+test("Telefon: Match står helt inde i kortet, og ruten er fremme i Taktik", async ({ page }) => {
+  test.skip(!isPhone(), "gælder telefonens tabel og ark");
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  const table = bench.locator("table", { has: page.getByTestId("planning-squad-row") });
+  await expect(table).toBeVisible();
+  await expect.poll(() => table.evaluate((el) => el.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Taktik" }).click();
+  await expect(bench.getByTestId("planning-profile-toggle")).toHaveAttribute("aria-expanded", "true");
+  await noSidewaysScroll(page);
+});
+
+test("Et løb, holdet har meldt fra, siger det også efter start", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`, { selection: { withdrawn: true, lineup_locked: true } });
+  const bench = page.getByTestId("planning-workbench");
+  await expect(bench.getByTestId("planning-withdrawn-locked")).toContainText("Du har meldt fra til dette løb");
+  await expect(bench.getByTestId("planning-squad-row")).toHaveCount(0);
+  await expect(bench).not.toContainText(/af 8 valgt/);
+});
+
+test("Et løb, holdet ikke stillede op i, har stadig sin startliste", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`, { selection: { withdrawn: true, did_not_start: true, lineup_locked: true } });
+  const bench = page.getByTestId("planning-workbench");
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Startlister" }).click();
+  await expect(bench.getByTestId("planning-other-divisions")).toBeVisible();
+});
+
+test("Taktik: de sidste 10 km er mærket på ruten", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  await expect(bench.locator("[data-route-final-km]")).toHaveCount(0);
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Taktik" }).click();
+  await expect(bench.getByTestId("planning-profile-legend").first()).toContainText("sidste 10 km");
+  await expect(bench.locator("[data-route-final-km]").first()).toBeAttached();
+});
+
+test("Kan sæsonen ikke hentes, er der stadig vej til de andre divisioners startlister", async ({ page }) => {
+  await open(page, "/planning/workbench", { seasonFails: () => true });
+  const link = page.getByTestId("planning-other-divisions");
+  await expect(link).toHaveAttribute("href", /scope=others/);
+  await link.click();
+  await expect(page.getByTestId("planning-distribute")).toBeVisible();
 });

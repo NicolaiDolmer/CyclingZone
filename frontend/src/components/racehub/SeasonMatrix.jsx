@@ -31,6 +31,7 @@ import {
   buildDayColumns, buildDateBands, buildRaceHeaderGroups, buildRiderRowSegments, countProblems,
   raceCurrentCount, riderLoadDays, emptyRaceDraft,
   setRiderRole, removeRiderFromRace, conflictingEntryForRace, buildSaveError, buildBulkChange,
+  raceGroupTint,
 } from "../../lib/seasonMatrix.js";
 
 const API = import.meta.env.VITE_API_URL;
@@ -60,12 +61,12 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
 // #8848 (kun indlejret): gitteret aabner ved i dag, linjen under matrixen naevner sidens "mangler en
 // trup" (needSquadCount, samme tal som sidehovedet), og rollebogstaverne forklares paa fladen.
 /**
- * @param {{ seasonNumber?: number, onOpenDay?: (date: string) => void, onDirtyChange?: (dirty: boolean) => void,
+ * @param {{ seasonNumber?: number, onOpenDay?: (date: string) => void, onDirtyChange?: (dirty: boolean) => void, onSaved?: () => void,
  *   lens?: string, problemsOnly?: boolean, embedded?: boolean, onOpenRace?: (raceId: string) => void,
  *   onData?: (snapshot: any) => void, needSquadCount?: number, injuryNote?: (riderId: string) => string | null,
  *   renderGrid?: (cells: any) => any }} props
  */
-export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote, renderGrid }) {
+export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote, renderGrid }) {
   const { t, i18n } = useTranslation("races");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -373,6 +374,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
         }
       }
       await load();
+      onSaved?.();
     } catch {
       setSaveError({ code: "generic", raceId: null, raceName: null, params: {} });
     } finally {
@@ -852,11 +854,4 @@ function formatBandDate(iso, plainLanguage = null) {
     return new Intl.DateTimeFormat(intlLocale(plainLanguage), { day: "numeric", month: "short", timeZone: "UTC" }).format(d).replace(/\./g, "");
   }
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(d).replace(/\./g, "").toUpperCase();
-}
-
-// Race-gruppe-header-tint: monument/GT skiller sig ud, samme signal som SeasonView's bandClasses.
-function raceGroupTint(race) {
-  if (race.raceClass === "Monuments") return "bg-cz-accent/10 text-cz-accent-t";
-  if (race.raceClass === "TourFrance" || race.raceClass === "GiroVuelta") return "bg-cz-sidebar text-cz-sidebar-1";
-  return "text-cz-2";
 }

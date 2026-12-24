@@ -155,7 +155,11 @@ export default function PlanningHubPage() {
             {t("hub.backToPlanning")}
           </Link>
         </div>
-        <PageHeader title={t("strategy.title")} />
+        <PageHeader
+          title={t("strategy.title")}
+          ownTitle
+          subtitle={hasHeaderDeadline(selectionReminder) ? <SelectionDeadlineLine reminder={selectionReminder} /> : null}
+        />
         <StrategyPage />
       </div>
     );

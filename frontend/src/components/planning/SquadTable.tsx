@@ -97,7 +97,7 @@ function FormMarkBadge({ mark }: { mark: FormMark }) {
   );
 }
 
-function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = false, reasonOnly = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean }) {
+function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = false, reasonOnly = false, inline = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean; inline?: boolean }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
   const { t: tRaces } = useTranslation("races");
@@ -130,13 +130,19 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = fa
       {row.overAge && <span className={`${CHIP} ${NEUTRAL}`}>{t("status.overAge")}</span>}
       {row.trainNowLocked && <span className={`${CHIP} ${NEUTRAL}`}>{trainNowLabel ?? t("status.trainNow")}</span>}
       {row.busyIn && (
-        // Hele "I <loeb>" i almindelig skrift; kun et meget langt navn afkortes (titlen har resten).
-        <span
-          className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}
-          title={t("status.busyTitle", { race: row.busyIn })}
-        >
-          {t("status.busy", { race: row.busyIn })}
-        </span>
+        inline ? (
+          // Telefonen: hele loebsnavnet, over flere linjer om noedvendigt.
+          <span className="inline-block rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-tight text-cz-2">
+            {t("status.busy", { race: row.busyIn })}
+          </span>
+        ) : (
+          // Paa pc afkortes et langt navn; hele navnet staar i boblen ved hover, tryk og tastatur.
+          <Tooltip label={t("status.busyTitle", { race: row.busyIn })}>
+            <button type="button" className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}>
+              {t("status.busy", { race: row.busyIn })}
+            </button>
+          </Tooltip>
+        )
       )}
       {mark && <FormMarkBadge mark={mark} />}
     </span>
@@ -519,7 +525,7 @@ export default function SquadTable({
                         )}
                       </span>
                       {/* Mobil (kompakt): rollen som lille vaelger ved navnet, ellers typen; status og formtop under. */}
-                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 wide-table:hidden">
+                      <div className="mt-1 flex min-w-40 flex-wrap items-center gap-x-1.5 gap-y-1 wide-table:hidden">
                         {checked && !readOnly ? (
                           <span className="inline-flex items-center">
                             <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className="h-7 min-w-0 py-0 pe-[1.125rem]! ps-1.5! text-2xs" />
@@ -530,7 +536,7 @@ export default function SquadTable({
                         ) : (
                           type && <span className="text-2xs text-cz-3">{type}</span>
                         )}
-                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} />
+                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} inline />
                         {peak && <PeakMark peak={peak} />}
                       </div>
                     </div>

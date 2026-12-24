@@ -23,6 +23,8 @@
 // visning, "Tilbage til ugen" og et loeb aabnet fra Saeson spoerger foerst, ellers forsvandt kladden tavst.
 import { startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import SelectionDeadlineLine from "../components/planning/SelectionDeadlineLine.js";
+import { hasHeaderDeadline } from "../lib/selectionReminder.ts";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { passNextMove, useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
@@ -225,6 +227,8 @@ function Workbench() {
   // (punkt 2, kompakt), saa rytterne staar tidligt paa en lille skaerm.
   const [profileHidden, setProfileHidden] = useState(() => readPref("profileHidden", false));
   const [sheetProfileHidden, setSheetProfileHidden] = useState(() => readPref("sheetProfileHidden", true));
+  // I Taktik staar ruten fremme, som paa loebssiden: planen laegges efter den. Et eget valg, saa Trup kan blive kort.
+  const [sheetTacticsProfileHidden, setSheetTacticsProfileHidden] = useState(() => readPref("sheetTacticsProfileHidden", false));
   // Mobilens tal-kolonner i trup-tabellen (chip-raekken); spillerens valg huskes.
   const [mobileColumns, setMobileColumns] = useState<MobileColumn[]>(() => normalizeMobileColumns(readPref<unknown>("mobileColumns", null)));
   const changeMobileColumns = useCallback((next: MobileColumn[]) => {
@@ -359,6 +363,9 @@ function Workbench() {
     }
     wasWeek.current = weekShown;
   }, [weekShown, fetchSeason]);
+
+  // "Gem plan" i Saeson: linjen "X loeb mangler en trup" (hoved og under matrixen) taelles igen med det samme.
+  const onSeasonSaved = useCallback(() => void fetchSeason({ quiet: true }), [fetchSeason]);
 
   const payload = load.payload;
   const allRaces = useMemo<SeasonRace[]>(() => {
@@ -762,6 +769,11 @@ function Workbench() {
     writePref("list", !showList);
   };
   const toggleProfile = () => {
+    if ((narrow || useSheet) && view === "tactics") {
+      setSheetTacticsProfileHidden(!sheetTacticsProfileHidden);
+      writePref("sheetTacticsProfileHidden", !sheetTacticsProfileHidden);
+      return;
+    }
     if (narrow || useSheet) {
       setSheetProfileHidden(!sheetProfileHidden);
       writePref("sheetProfileHidden", !sheetProfileHidden);
@@ -787,6 +799,9 @@ function Workbench() {
   const subtitle =
     load.state === "ready" ? (
       <PlanningHeadLine seasonNumber={payload?.season?.number ?? null} needCount={upcomingNeed} reminder={reminder} />
+    ) : load.state === "error" && hasHeaderDeadline(reminder) ? (
+      // Fristen hentes for sig og staar der, ogsaa naar saesonens loeb ikke kan hentes.
+      <SelectionDeadlineLine reminder={reminder} />
     ) : undefined;
   const tourSteps = useMemo(() => planningTourSteps(t), [t]);
 
@@ -990,7 +1005,7 @@ function Workbench() {
           riderDetails={riderDetails}
           seasonLoad={seasonLoad}
           seasonYear={seasonYear}
-          profileHidden={compact ? sheetProfileHidden : profileHidden}
+          profileHidden={compact ? (view === "tactics" ? sheetTacticsProfileHidden : sheetProfileHidden) : profileHidden}
           onToggleProfileHidden={toggleProfile}
           peakData={peakData}
           mobileColumns={mobileColumns}
@@ -1030,6 +1045,20 @@ function Workbench() {
     </>
   );
 
+  // Uden et valgt loeb er her vejen til de andre divisioners startlister (ellers staar den under loebets fane Startlister).
+  const todayGameDay = [...dates].find(([, date]) => date === today)?.[0] ?? 1;
+  const otherDivisions = (
+    <p className="mt-3 text-center">
+      <Link
+        to={`/planning/workbench?day=${todayGameDay}&scope=others`}
+        className="inline-flex min-h-11 items-center text-[13px] font-semibold text-cz-accent-t underline-offset-2 hover:underline"
+        data-testid="planning-other-divisions"
+      >
+        {tr("racehub.scope.others")}
+      </Link>
+    </p>
+  );
+
   let content;
   if (load.state === "loading") {
     content = (
@@ -1040,21 +1069,24 @@ function Workbench() {
     );
   } else if (load.state === "error") {
     content = (
-      <ErrorState
-        title={t("error.title")}
-        description={load.signedOut ? tr("racehub.error.session") : t("error.description")}
-        action={
-          <Button variant="secondary" size="sm" onClick={() => fetchSeason()}>
-            {t("error.retry")}
-          </Button>
-        }
-      />
+      <>
+        <ErrorState
+          title={t("error.title")}
+          description={load.signedOut ? tr("racehub.error.session") : t("error.description")}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => fetchSeason()}>
+              {t("error.retry")}
+            </Button>
+          }
+        />
+        {!load.signedOut && otherDivisions}
+      </>
     );
   } else if (payload?.enabled === false || !payload?.season) {
     content = (
       <EmptyState
         icon={<FlagIcon size={26} aria-hidden="true" />}
-        title={t("notOpen.title")}
+        title={tr("seasonView.empty")}
         description={t("notOpen.description")}
         action={
           <Button variant="secondary" size="sm" onClick={() => changeMode("month")}>
@@ -1065,6 +1097,7 @@ function Workbench() {
     );
   } else if (allRaces.length === 0) {
     content = (
+      <>
       <EmptyState
         icon={<FlagIcon size={26} aria-hidden="true" />}
         title={t("noRaces.title")}
@@ -1075,6 +1108,8 @@ function Workbench() {
           </Button>
         }
       />
+        {otherDivisions}
+      </>
     );
   } else {
     content = (
@@ -1203,7 +1238,7 @@ function Workbench() {
   } else if (mode === "season") {
     other = (
       <Suspense fallback={loader}>
-        <SeasonMatrixView onOpenRace={openRaceFromSeason} onDirtyChange={setSeasonDirty} needSquadCount={upcomingNeed} riderDetails={riderDetails} />
+        <SeasonMatrixView onOpenRace={openRaceFromSeason} onDirtyChange={setSeasonDirty} onSaved={onSeasonSaved} needSquadCount={upcomingNeed} riderDetails={riderDetails} />
       </Suspense>
     );
   } else if (mode === "month") {

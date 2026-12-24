@@ -138,7 +138,10 @@ function BigProfile({ profile, tactics, showClimbs }: { profile: StageProfile; t
   useEffect(() => setSelectedClimb(Math.max(0, climbs.length - 1)), [climbs]);
   const sectors = useMemo(() => sectorRows(profile), [profile]);
   const [selectedSector, setSelectedSector] = useState<number | null>(null);
+  const points = useMemo(() => v6RoutePoints(profile), [profile]);
+  const { t } = useTranslation("races");
   if (!series) return null;
+  const finalKmFrom = tactics ? points.finalKmFrom : null;
   const index = Math.min(selectedClimb, Math.max(0, climbs.length - 1));
   const sectorRow = selectedSector != null ? sectors[selectedSector] ?? null : null;
   return (
@@ -149,10 +152,24 @@ function BigProfile({ profile, tactics, showClimbs }: { profile: StageProfile; t
         climbs={climbs}
         selectedClimb={index}
         onSelectClimb={setSelectedClimb}
-        overlay={sectorRow ? (geo) => <SectorHighlight geo={geo} row={sectorRow} /> : undefined}
+        overlay={sectorRow || finalKmFrom != null ? (geo) => (
+          <>
+            {finalKmFrom != null && (
+              // Etapeplanens "sidste 10 km" under aksen, som paa loebssidens Taktik.
+              <rect data-route-final-km aria-hidden="true" x={geo.X(finalKmFrom)} y={geo.bottom + 13} width={Math.max(1, geo.X(points.finishKm) - geo.X(finalKmFrom))} height={2} fill="var(--text-2)" />
+            )}
+            {sectorRow && <SectorHighlight geo={geo} row={sectorRow} />}
+          </>
+        ) : undefined}
       />
-      <div className="mt-2" data-testid="planning-profile-legend">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 [&>div]:contents" data-testid="planning-profile-legend">
         <GradientLegend profile={profile} />
+        {finalKmFrom != null && (
+          <span className="inline-flex items-center gap-1.5 font-data text-2xs text-cz-2">
+            <span className="inline-block h-0.5 w-4 bg-[var(--text-2)]" aria-hidden="true" />
+            {t("stagePlan.from.final_km")}
+          </span>
+        )}
       </div>
       {tactics && <IntermediateSprints profile={profile} />}
       {showClimbs && (

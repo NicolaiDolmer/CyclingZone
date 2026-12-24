@@ -39,8 +39,14 @@ export default function TacticsStageStrip({ profiles, total, stagesCompleted, ra
 }) {
   const { i18n } = useTranslation();
   const profileByStage = useMemo(() => Object.fromEntries(profiles.map((p) => [Number(p.stage_number ?? 1), p])), [profiles]);
+  // Uret gaar videre, mens siden staar aaben: en etape skifter til "undervejs", naar den starter, som paa loebssiden.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setClock(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
   const cells = useMemo(() => {
-    const nowMs = stages?.loadedAt ?? 0;
+    const nowMs = Math.max(stages?.loadedAt ?? 0, clock);
     return v6StripCells({
       totalStages: total,
       stagesCompleted,
@@ -55,7 +61,7 @@ export default function TacticsStageStrip({ profiles, total, stagesCompleted, ra
       savedStages: v6SavedStages(stages?.teamOrders),
       whenFor: (d) => v6WhenLabel(d, nowMs, intlLocale(i18n.language)),
     });
-  }, [profileByStage, total, stagesCompleted, raceFinished, stages, winners, myBest, i18n.language]);
+  }, [profileByStage, total, stagesCompleted, raceFinished, stages, winners, myBest, i18n.language, clock]);
   return (
     <div data-testid="planning-tactics-strip">
       <V6StageStrip cells={cells} profileByStage={profileByStage as never} selected={selected + 1} onSelect={(n) => onSelect(n - 1)} />

@@ -154,10 +154,10 @@
       "role": "De taak van de renner in deze koers. Alleen gekozen renners hebben een rol.",
       "type": "Het natuurlijke type van de renner.",
       "rating": "De rating van de renner in zijn beste rol op dit moment.",
-      "form": "De vorm van vandaag. Een datum eronder toont wanneer zijn volgende vormpiek is.",
+      "form": "De vorm van vandaag, geen voorspelling. Een datum eronder toont wanneer zijn volgende vormpiek is.",
       "fatigue": "Hoe moe de renner is. Hoger is vermoeider.",
       "load": "Hoe zwaar de koers naar verwachting wordt bij normale inzet: licht, gemiddeld of zwaar.",
-      "routeMatch": "Hoe goed de renner bij het parcours past. In een etappekoers kies je de hele koers of één etappe."
+      "routeMatch": "Hoe goed de renner bij het parcours past. In een etappekoers kies je de hele koers of één etappe. Voor de hele koers is het het gemiddelde van de etappes. Een streepje betekent onbekend."
     },
     "seasonLoad": "{days, plural, one {# koersdag} other {# koersdagen}}"
   },
@@ -246,7 +246,6 @@
     "retry": "Opnieuw proberen"
   },
   "notOpen": {
-    "title": "Open de planningspagina",
     "description": "De koersplanning opent zodra het seizoen is gestart.",
     "action": "Terug naar planning"
   },

@@ -15,6 +15,8 @@ import { useSearchParams } from "react-router";
 import * as ui from "../ui/index.js";
 import SeasonMatrixBase from "../racehub/SeasonMatrix.jsx";
 import SeasonChangeoverNoteBase from "../racehub/SeasonChangeoverNote.jsx";
+import { intlLocale } from "../../lib/intlLocale.ts";
+import { raceGroupTint } from "../../lib/seasonMatrix.js";
 import SeasonTimeline from "./SeasonTimeline.tsx";
 import type { TimelineRace } from "./seasonTimelineModel.ts";
 import SeasonPickerBase, { neighborSeasons as neighborSeasonsBase } from "../racehub/SeasonPicker.jsx";
@@ -147,12 +149,15 @@ function safeLocalStorage(): Storage | null {
 export default function SeasonMatrixView({
   onOpenRace,
   onDirtyChange,
+  onSaved,
   needSquadCount,
   riderDetails,
 }: {
   onOpenRace?: (raceId: string) => void;
   /** #8811: matrixens ugemte kladde meldes til siden, saa et skift af visning kan spoerge foerst. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** En saesonplan er gemt: siden taeller loeb uden trup igen. */
+  onSaved?: () => void;
   /** #8848: sidehovedets "X loeb mangler en trup", saa linjen under matrixen siger det samme. */
   needSquadCount?: number;
   /** Skadesdato pr. rytter, saa en skadet rytters celle siger, hvornaar han er rask igen. */
@@ -174,6 +179,12 @@ export default function SeasonMatrixView({
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [snapshot, setSnapshot] = useState<MatrixSnapshot | undefined>(undefined);
   const planner = usePlanner(seasonChoice);
+  // Form bygger paa de gemte trupper (loebsdage, formhul, forslag): hent dem igen efter "Gem plan".
+  const { refresh: refreshPlanner } = planner;
+  const afterSave = useCallback(() => {
+    refreshPlanner();
+    onSaved?.();
+  }, [refreshPlanner, onSaved]);
   const [dismissedNudge, setDismissedNudge] = useState<number | null>(null);
 
   const seasons = useSeasonOptions(planner.availableSeasons, planner.loading);
@@ -304,6 +315,7 @@ export default function SeasonMatrixView({
           embedded
           onOpenRace={openRace}
           onDirtyChange={setMatrixDirty}
+          onSaved={afterSave}
           onData={onData}
           needSquadCount={seasonChoice == null ? needSquadCount : undefined}
           injuryNote={injuryNote}
@@ -315,7 +327,7 @@ export default function SeasonMatrixView({
         <I18nReadyGate ns="planner">
           {/* key: et divisionsvalg foelger aldrig med over i en anden saeson (samme regel som Formplan-fanen). */}
           {nextSeason && nextSeason.number !== dismissedNudge && (
-            <NextSeasonNudge t={tPlanner as AnyComponent} nextSeason={nextSeason} onSwitch={() => selectSeason(nextSeason.number)} onDismiss={() => setDismissedNudge(nextSeason.number)} />
+            <NextSeasonNudge t={tPlanner as AnyComponent} nextSeason={nextSeason} onSwitch={() => { setDismissedNudge(nextSeason.number); selectSeason(nextSeason.number); }} onDismiss={() => setDismissedNudge(nextSeason.number)} />
           )}
           <FormLens key={seasonChoice ?? "active"} planner={planner} seasonChoice={seasonChoice} />
         </I18nReadyGate>
@@ -331,6 +343,12 @@ const NAME_COL = 148;
 // Bred nok til et loebsnavn paa to linjer; et tal pr. loeb (ikke pr. loebsdag), saa hele saesonen
 // staar side om side. Paa en telefon scroller gitteret vandret bag den faste navnekolonne (tidsakse).
 const RACE_COL = 88;
+
+/** "10.-13. dec." i spillerens sprog: kort nok til én linje i en loebskolonne. */
+function shortDateRange(from: string, to: string, lang: string): string {
+  const format = new Intl.DateTimeFormat(intlLocale(lang), { day: "numeric", month: "short", timeZone: "UTC" });
+  return format.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
+}
 
 export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapshot: MatrixSnapshot | undefined; cells: MatrixCells; onOpenRace?: (raceId: string) => void }) {
   const { t, i18n } = useTranslation("races");
@@ -377,27 +395,33 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
             </th>
             {grid.races.map((race) => {
               const date = race.gameDayStart != null ? dateByDay.get(race.gameDayStart) : null;
+              const endDate = race.gameDayEnd != null ? dateByDay.get(race.gameDayEnd) : null;
+              const days = !date ? "" : endDate && endDate !== date ? shortDateRange(date, endDate, i18n.language) : formatShortDate(date, i18n.language, false);
+              // Grand Tours og monumenter har samme farve som i Udtagelser.
+              const tint = raceGroupTint(race);
+              const dark = tint.includes("bg-cz-sidebar");
+              const quiet = dark ? "text-cz-sidebar-1" : "text-cz-3";
               const inactive = race.withdrawn || race.didNotStart;
               const status = matrix.statusOf(race);
               const failed = matrix.hasError(race.id);
               const locked = matrix.columnLock(race.id);
               return (
-                <th key={race.id} data-error={failed ? "true" : undefined} className={`border-b border-l p-0 align-bottom ${failed ? "border-cz-danger bg-cz-danger/10" : "border-cz-border bg-cz-subtle"}`}>
+                <th key={race.id} data-error={failed ? "true" : undefined} className={`border-b border-l p-0 align-bottom ${failed ? "border-cz-danger bg-cz-danger/10" : `border-cz-border ${tint.includes("bg-") ? tint : "bg-cz-subtle"}`}`} data-race-class={race.raceClass ?? undefined}>
                   <button
                     type="button"
                     disabled={!onOpenRace}
                     onClick={() => onOpenRace?.(race.id)}
                     title={race.name}
                     aria-label={[t("matrix.routeGrid.openRace", { race: race.name }), status, locked].filter(Boolean).join(" · ")}
-                    className="w-full px-1.5 py-1.5 text-left hover:bg-cz-card disabled:cursor-default disabled:hover:bg-transparent"
+                    className="w-full px-1.5 py-1.5 text-left enabled:hover:underline disabled:cursor-default"
                   >
-                    <span className={`flex min-h-[2.5em] items-start gap-0.5 text-2xs font-medium leading-tight ${failed ? "text-cz-danger" : inactive ? "text-cz-3" : "text-cz-1"}`}>
+                    <span className={`flex min-h-[2.5em] items-start gap-0.5 text-2xs font-medium leading-tight ${failed ? "text-cz-danger" : inactive ? quiet : dark ? "text-cz-sidebar-1" : "text-cz-1"}`}>
                       {failed && <AlertTriangleIcon size={10} className="mt-px shrink-0" aria-hidden="true" />}
                       {inactive && <LockIcon size={9} className="mt-px shrink-0" aria-hidden="true" />}
                       <span className="min-w-0 break-words">{race.name}</span>
                     </span>
-                    <span className="block font-data text-3xs tabular-nums text-cz-3">{date ? formatShortDate(date, i18n.language, false) : ""}</span>
-                    <span className={`flex min-h-[1.5em] items-center gap-0.5 font-data text-3xs tabular-nums ${failed ? "text-cz-danger" : "text-cz-3"}`} data-testid="season-route-status">
+                    <span className={`block font-data text-3xs font-normal tabular-nums ${failed ? "text-cz-3" : quiet}`}>{days}</span>
+                    <span className={`flex min-h-[1.5em] items-center gap-0.5 font-data text-3xs tabular-nums ${failed ? "text-cz-danger" : quiet}`} data-testid="season-route-status">
                       {status}
                       {locked && <LockIcon size={9} className="shrink-0 text-cz-warning-t" aria-hidden="true" />}
                     </span>

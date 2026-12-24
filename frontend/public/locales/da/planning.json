@@ -154,10 +154,10 @@
       "role": "Rytterens opgave i løbet. Kun udtagne ryttere har en rolle.",
       "type": "Rytterens naturlige type.",
       "rating": "Rytterens rating i hans bedste rolle lige nu.",
-      "form": "Formen i dag. En dato under den viser, hvornår hans næste formtop er.",
+      "form": "Formen i dag, ikke en prognose. En dato under den viser, hvornår hans næste formtop er.",
       "fatigue": "Hvor træt rytteren er. Højere er mere træt.",
       "load": "Hvor hårdt løbet ventes at blive ved normal indsats: let, mellem eller hård.",
-      "routeMatch": "Hvor godt rytteren passer til ruten. I et etapeløb kan du vælge hele løbet eller én etape."
+      "routeMatch": "Hvor godt rytteren passer til ruten. I et etapeløb kan du vælge hele løbet eller én etape. For hele løbet er tallet gennemsnittet af etaperne. En streg betyder ukendt."
     },
     "seasonLoad": "{days, plural, one {# løbsdag} other {# løbsdage}}"
   },
@@ -246,7 +246,6 @@
     "retry": "Prøv igen"
   },
   "notOpen": {
-    "title": "Åbn planlægningssiden",
     "description": "Løbsplanlægningen åbner, når sæsonen er startet.",
     "action": "Tilbage til planlægning"
   },
