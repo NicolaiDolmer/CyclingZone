@@ -8,6 +8,8 @@
 // Hvem:  hold hvis manager har valgt Jag, og ét hold der selv gaar i gang, i etapeloeb og endagsloeb (ejer 23/12,
 //        selfTeamIds). Det venter, naar holdene paa Jag allerede jager mindst saa staerkt, som det selv ville:
 //        andres arbejde taeller med (ejer 22/12), og en ordre om Jag goer aldrig jagten svagere.
+//        I et etapeloeb sender det kun én hjaelper frem, for der er en dag i morgen; i et endagsloeb koerer det
+//        med fuld styrke (ejer 23/12). Managerens Jag er altid fuld styrke.
 // Hvor:  i favoritgruppen, fra feltet holder op med at give udbruddet plads, til den sidste stigning begynder.
 //        Dér afgoer klatrerne etapen. Kan et hold jage, faar et ufarligt udbrud ikke mere plads end andre, og
 //        koerer holdet foerst forrest, giver feltet slet ikke mere: ellers koerte hjaelperne forrest i et felt,
@@ -34,6 +36,8 @@ export const OWN_CHASE_6912_TUNING = Object.freeze({
   closingSecondsPerKm: 1.5,
   nextTeamShare: 0.25,
   maxWorkers: 4,
+  /** Et hold, der selv gaar i gang i et etapeloeb, saetter én hjaelper frem (ejer 23/12). I et endagsloeb er der ingen dag i morgen. */
+  selfWorkersStageRace: 1,
   /** Motorens egen graense for en hjaelper, der er brugt op. */
   minFreshness: TEAM_REACTION_TUNING.minWorkerFreshness,
   minIntensity: 0.4,
@@ -87,6 +91,8 @@ export type Chase6912 = {
    * koerer, og den bedste klatrer blandt dets friske hjaelpere bliver hos kaptajnen.
    */
   selfTeamIds: readonly string[];
+  /** Endagsloeb: dér koerer holdet, der selv gaar i gang, med fuld styrke. */
+  oneDay: boolean;
   /** Dem der ikke jager i dag: fri rolle, bedt om at spare sig, og kaptajnens sidste hjaelper (aldrig paa et hold med managerens Jag). */
   spared: { has(riderId: string): boolean };
   /** Hvor den sidste stigning begynder. */
@@ -123,7 +129,7 @@ export function chasingCrews6912(input: Chase6912 & { groups: readonly RaceGroup
         && input.workOf(id) >= 1 && fresh(id) >= t.minFreshness && !input.spared.has(id))
       .sort((a, b) => fresh(b) - fresh(a) || compareIds(a, b));
     const stays = ordered ? undefined : [...able].sort((a, b) => climbing(b) - climbing(a) || compareIds(a, b))[0];
-    const riderIds = able.filter((id) => id !== stays).slice(0, t.maxWorkers);
+    const riderIds = able.filter((id) => id !== stays).slice(0, ordered || input.oneDay ? t.maxWorkers : t.selfWorkersStageRace);
     return { teamId, riderIds, pull: Math.min(1, riderIds.reduce((sum, id) => sum + fresh(id) * engine(id), 0) / t.maxWorkers) };
   };
   const ordered = strongestFirst([...input.teamIds].map((id) => crewOf(id, true)));
