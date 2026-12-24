@@ -32,6 +32,8 @@ const events = [
   { type: "gap_update", km: 90, params: { group_id: "peloton-0", gap_seconds: 12, exact_km: 90, exact_time: 9612 } },
   outcome,
   { type: "gap_update", km: 100, params: { group_id: "peloton-0", gap_seconds: 20, exact_km: 100, exact_time: 10820 } },
+  // Som i en rigtig log: målets fordeling siger, hvilken gruppe vinderen kom fra.
+  { type: "group_merged", km: 100, params: { group_id: "solo-1", into_group_id: "finale-winner-0", rider_ids: ["r0"], exact_km: 100, exact_time: 10800 } },
   finish,
 ];
 
