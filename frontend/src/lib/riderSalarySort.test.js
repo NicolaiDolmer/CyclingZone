@@ -103,3 +103,13 @@ test("mergeSalarySortedIds — stabil tie-break på id når estimeret løn er li
   const ids = mergeSalarySortedIds([], withoutSalary, false);
   assert.deepEqual(ids, ["a-agent", "z-agent"], "tie-break er id-rækkefølge, deterministisk uanset side");
 });
+
+test("compareRidersByFilter salary: en udløbet kontrakt uden hold sorteres efter den nye løn", () => {
+  const riders = [
+    { id: "udloebet", salary: 90000, current_production_value: 1000, team_id: null, contract_end_season: 5 },
+    { id: "loeber", salary: 50000, current_production_value: 1000, team_id: null, contract_end_season: 6 },
+  ];
+  const ids = (season) => [...riders].sort((a, b) => compareRidersByFilter(a, b, { sort: "salary", sort_dir: "desc" }, season)).map((r) => r.id);
+  assert.deepEqual(ids(6), ["loeber", "udloebet"]);
+  assert.deepEqual(ids(null), ["udloebet", "loeber"]);
+});
