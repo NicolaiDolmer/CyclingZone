@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Help",
+      "area": "races",
+      "en": {
+        "title": "Help matches the effort buttons",
+        "body": "Help now explains what Easy, Normal and Hard do for each role."
+      },
+      "da": {
+        "title": "Hjælp bruger nu samme ord som knapperne om indsats",
+        "body": "Hjælp forklarer nu, hvad Let, Normal og Hård gør for hver rolle."
+      },
+      "refs": [
+        8355
+      ]
+    }
+  ]
+}
