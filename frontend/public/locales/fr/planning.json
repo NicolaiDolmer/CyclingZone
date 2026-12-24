@@ -108,6 +108,7 @@
     "riders": "{count, plural, one {# coureur} other {# coureurs}}"
   },
   "squad": {
+    "sprinterLeads": "Le Sprinteur mène l'équipe. Tu n'as pas besoin de Leader.",
     "pick": "Choisir",
     "rider": "Coureur",
     "status": "Statut",

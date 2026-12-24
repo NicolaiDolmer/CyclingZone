@@ -105,3 +105,10 @@ test("#8419: et fravalg af kaptajnen huskes i udkastet", () => {
   assert.deepEqual(reconcileSelectionDraft(readSelectionDraft("race-declined"), [{ id: "r1" }, { id: "r2" }]).declinedCaptainIds, ["r2"]);
   forgetSelectionDraft("race-declined");
 });
+
+test("#8419: kladden husker, at siden selv valgte kaptajnen", () => {
+  rememberSelectionDraft("r1", { riderIds: ["a"], captainId: "a", pageCaptainId: "a" });
+  assert.equal(readSelectionDraft("r1")?.pageCaptainId, "a");
+  assert.equal(reconcileSelectionDraft(readSelectionDraft("r1"), [{ id: "a" }]).pageCaptainId, "a");
+  forgetSelectionDraft("r1");
+});
