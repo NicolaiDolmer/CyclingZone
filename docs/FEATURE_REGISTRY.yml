@@ -465,11 +465,11 @@ features:
     area: season
     title_en: New planning page as default
     title_da: Den nye planlægningsside som standard på /planning
-    state: building
+    state: beta
     ssot: docs/PLANNING_CENTER_RULES.md
     epic: 8419
-    verified: 2026-11-26
-    note: "Off; tændes efter ejerens billede-go."
+    verified: 2026-12-24
+    note: "Beta, kontakt planning_v2_default_8419 (ejer-ja 23/12), set i spillet på ejerens hold 24/12."
     decision: taend
     decide_by: 2026-11-28
 
