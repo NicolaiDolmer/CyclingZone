@@ -20,6 +20,8 @@ export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
     ...queryOptions("live"),
     queryKey: queryKeys.squad.youthSeat(scope, squad),
     enabled: ready && team !== null,
+    // Truppen kan være ændret på en anden side: hent igen, hver gang siden åbnes. Det gemte svar vises imens.
+    refetchOnMount: "always",
     queryFn: apiRead(runtime, scope, `/api/youth-seat?squad=${squad}`, parseYouthSeat, { source: "youth-seat" }),
   }, client);
   const [withdrawn, setWithdrawn] = useState(false);

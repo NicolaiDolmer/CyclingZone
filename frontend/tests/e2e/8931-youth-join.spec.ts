@@ -96,6 +96,17 @@ test("#8931 mangler ryttere: ingen knap, men veje til flere", async ({ page }) =
   await expect(join.locator('a[href="/team"]')).toHaveCount(0);
 });
 
+test("#8931 en ny rytter i truppen tæller med, når manageren kommer tilbage til siden", async ({ page }) => {
+  const mock: SeatMock = { state: "training-short", calls: [] };
+  await openSquad(page, "junior", mock);
+  const join = page.getByTestId("youth-join");
+  await join.locator('a[href="/academy"]').click();
+  await expect(join).toHaveCount(0);
+  mock.state = "ready";
+  await page.goBack();
+  await expect(join).toHaveAttribute("data-state", "ready");
+});
+
 test("#8931 venter: tilmeldingen kan fortrydes, og man kan melde sig igen", async ({ page }) => {
   const mock: SeatMock = { state: "waiting", calls: [] };
   await openSquad(page, "junior", mock);

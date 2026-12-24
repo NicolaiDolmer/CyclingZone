@@ -51,7 +51,7 @@ export default function YouthJoinTab({ seat, view, saving, failed, onAct }: Prop
   return (
     <div data-testid="youth-join" data-state={view.kind} className="grid items-start gap-[14px] lg:grid-cols-[1.55fr_1fr]">
       <Section>
-        <h2 ref={heading} tabIndex={-1} className="text-[15px] font-semibold text-cz-1 outline-none">{t(view.title.key, view.title.params ?? {})}</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-[15px] font-semibold text-cz-1 outline-hidden">{t(view.title.key, view.title.params ?? {})}</h2>
         {view.text.map((sentences, i) => (
           <p key={sentences[0].key} className={`${i === 0 ? "mt-1" : "mt-2"} max-w-prose text-[13px] text-cz-2`}>
             {sentences.map((s) => t(s.key, s.params ?? {})).join(" ")}
