@@ -239,7 +239,7 @@ test("#8419: Hjaelp foelger kontakten til den nye planlaegningsside", () => {
   assert.equal(isHelpBlockVisible("raceSelection", "seasonOverview", ALL_OFF), true);
   assert.equal(isHelpBlockVisible("raceSelection", "seasonOverview", on), false);
   assert.equal(sectionDefsBlockFlags().find((b) => b.id === "planningPage")?.flag, "planning_workbench");
-  for (const id of ["peakPayback", "raceSignupFaq", "overlappingRaces"]) {
+  for (const id of ["seasonPlanner", "peakPayback", "raceSignupFaq", "overlappingRaces"]) {
     assert.equal(isHelpFaqVisible(id, ALL_OFF), true, id);
     assert.equal(isHelpFaqVisible(`${id}NewPlanning`, ALL_OFF), false, id);
     assert.equal(isHelpFaqVisible(id, on), false, id);

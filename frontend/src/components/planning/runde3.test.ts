@@ -190,6 +190,31 @@ test("peak rows sort by every column, missing last", () => {
   assert.deepEqual(sortPeakRows(rows, { key: "target", dir: "desc" }).map((r) => r.id), ["b", "a"]);
 });
 
+test("#8419: Formtop viser rutematch, loebsdage og risikoen, foer spilleren vaelger", () => {
+  const board = [
+    { id: "r1", name: "Race One", isMine: true, date: "2026-11-20", raceDays: 1, demandVector: { climbing: 1 }, peakWindow: { window_start: "2026-11-18", window_end: "2026-11-21" } },
+    { id: "r2", name: "Race Two", isMine: true, date: "2026-11-24", raceDays: 3, peakWindow: { window_start: "2026-11-23", window_end: "2026-11-27" } },
+  ];
+  const riders = [
+    { id: "a", firstname: "Ann", age: 24, primaryType: "climber", abilities: { climbing: 80 }, registeredRaceIds: ["r1", "r2"], peaks: [] },
+    { id: "b", firstname: "Bo", registeredRaceIds: ["r1"], peaks: [] },
+    { id: "c", firstname: "Cy", registeredRaceIds: ["r2"], peaks: [{ id: "p", targetRaceId: "r1" }] },
+  ];
+  const args = { riders, races: board, raceId: "r1", maxPerRider: 2, paybackDays: 7 };
+  const by = Object.fromEntries(buildPeakRows({ ...args, today: "2026-11-16" }).map((r) => [r.id, r]));
+  assert.equal(by.a.dipRisk, true); // r2 ligger i formhullet efter en top til r1
+  assert.equal(by.b.dipRisk, false);
+  assert.equal(by.c.dipRisk, false); // toppen er allerede sat: intet valg at advare om
+  assert.deepEqual(by.a.load, { races: 2, raceDays: 4 });
+  assert.equal(typeof by.a.match, "number");
+  assert.equal(by.b.match, null);
+  assert.equal(by.a.age, 24);
+  assert.equal(by.a.locksNow, false);
+  const late = buildPeakRows({ ...args, today: "2026-11-18" });
+  assert.equal(late.find((r) => r.id === "a")?.locksNow, true);
+  assert.deepEqual(sortPeakRows(late, { key: "match", dir: "desc" })[0].id, "a");
+});
+
 // Kontrakt: Taktik er loebssidens egen fane (ingen kopi), og Formtop bruger Form-fanens kald.
 test("tactics view mounts the race page's tactics tab; peak view uses the Form tab's endpoints", () => {
   const prim = readFileSync(new URL("./primitives.ts", import.meta.url), "utf8");

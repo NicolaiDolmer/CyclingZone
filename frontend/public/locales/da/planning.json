@@ -303,7 +303,9 @@
       "outside": "Ikke udtaget · {count}"
     },
     "notPicked": "{name} har formtop til {race}, men er ikke udtaget. Uden løbet går formtoppen til spilde.",
-    "pickForRace": "Udtag til løbet"
+    "pickForRace": "Udtag til løbet",
+    "dipRisk": "Risiko for formhul",
+    "locksNow": "Låser med det samme"
   },
   "sheet": {
     "prev": "Forrige løb",

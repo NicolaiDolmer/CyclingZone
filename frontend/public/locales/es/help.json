@@ -2027,6 +2027,10 @@
       "q": "¿Qué es el Planificador de temporada?",
       "a": "El Planificador de temporada es donde planificas los picos de forma de toda tu plantilla. Se abre en la pestaña Plantilla: una fila por ciclista, con un desplegable donde eliges la carrera para la que alcanza su pico. La pestaña Temporada muestra el mismo plan como un tablero en el que puedes arrastrar, y la pestaña Carreras enumera el calendario de la temporada. La forma se gana entrenando en la preparación, así que un pico para el que te preparas rinde más que uno que dejas al azar. Cada ciclista puede alcanzar su pico para hasta dos carreras por temporada, y la carrera objetivo debe estar en el calendario de tu división."
     },
+    "seasonPlannerNewPlanning": {
+      "q": "¿Qué es el Planificador de temporada?",
+      "a": "El Planificador de temporada es donde planificas los picos de forma de toda tu plantilla. Lo encuentras como Forma en Temporada en la página de planificación: una fila por ciclista, con un desplegable donde eliges la carrera para la que alcanza su pico. En el ordenador, la curva sobre la lista muestra el mismo plan y puedes arrastrar en ella. La forma se gana entrenando en la preparación, así que un pico para el que te preparas rinde más que uno que dejas al azar. Cada ciclista puede alcanzar su pico para hasta dos carreras por temporada, y la carrera objetivo debe estar en el calendario de tu división."
+    },
     "peakWhatItDoes": {
       "q": "¿Qué hace un pico?",
       "a": "Un pico eleva la forma de un ciclista durante una única ventana de carrera que eliges en el Planificador de temporada. Funciona con una preparación para la que entrenas de antemano y un bajón posterior, así que merece la pena fijarlo en una carrera que de verdad pretendes ganar, no en toda la temporada. Cada ciclista puede tener hasta dos picos a la vez. En las carreras, el pico se suma a su Forma normal. Mira “¿Cómo funciona el entrenamiento de pico?” y “¿Un pico me cuesta algo después?” más abajo para saber exactamente cuánto y cuándo."

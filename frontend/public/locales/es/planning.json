@@ -303,7 +303,9 @@
       "outside": "No seleccionados · {count}"
     },
     "notPicked": "{name} tiene su pico para {race}, pero no está seleccionado. Sin la carrera el pico se desperdicia.",
-    "pickForRace": "Seleccionar para la carrera"
+    "pickForRace": "Seleccionar para la carrera",
+    "dipRisk": "Riesgo de bajón",
+    "locksNow": "Se bloquea de inmediato"
   },
   "sheet": {
     "prev": "Carrera anterior",

@@ -25,12 +25,14 @@ export function useTacticsStages(raceId: string, enabled: boolean, version: stri
   return state?.raceId === raceId ? state.data : null;
 }
 
-export default function TacticsStageStrip({ profiles, total, stagesCompleted, raceFinished, stages, selected, onSelect }: {
+export default function TacticsStageStrip({ profiles, total, stagesCompleted, raceFinished, stages, winners, myBest, selected, onSelect }: {
   profiles: StageProfileRow[];
   total: number;
   stagesCompleted: number;
   raceFinished: boolean;
   stages: TacticsStages | null;
+  winners: Record<number, string>;
+  myBest: Record<number, { rank: number; name: string }>;
   /** 0-baseret, som ruteprofilen. */
   selected: number;
   onSelect: (index: number) => void;
@@ -46,14 +48,14 @@ export default function TacticsStageStrip({ profiles, total, stagesCompleted, ra
       schedule: stages?.schedule ?? [],
       nowMs,
       profileTypeByStage: Object.fromEntries(Object.entries(profileByStage).map(([n, p]) => [n, profileLabelKey(p.profile_type ?? null) ? p.profile_type : null])),
-      winners: {},
-      myBest: {},
+      winners,
+      myBest,
       riders: stages?.riders ?? [],
       overrides: stages?.overrides ?? [],
       savedStages: v6SavedStages(stages?.teamOrders),
       whenFor: (d) => v6WhenLabel(d, nowMs, intlLocale(i18n.language)),
     });
-  }, [profileByStage, total, stagesCompleted, raceFinished, stages, i18n.language]);
+  }, [profileByStage, total, stagesCompleted, raceFinished, stages, winners, myBest, i18n.language]);
   return (
     <div data-testid="planning-tactics-strip">
       <V6StageStrip cells={cells} profileByStage={profileByStage as never} selected={selected + 1} onSelect={(n) => onSelect(n - 1)} />

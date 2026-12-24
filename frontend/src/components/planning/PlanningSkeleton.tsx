@@ -35,7 +35,13 @@ export default function PlanningSkeleton() {
       <PageHeader
         title={t("hub.title")}
         subtitle={"\u00a0"}
-        actions={<div aria-hidden="true" className="h-11 w-full rounded-cz border border-cz-border bg-cz-card sm:h-8 sm:w-64" />}
+        // Telefonen: vaelgeren staar under titlen og Holdstrategi under den (samme hoejde som paa siden selv).
+        actions={
+          <div aria-hidden="true" className="flex flex-wrap items-center gap-2">
+            <div className="h-11 w-[min(20.5rem,calc(100vw-2rem))] rounded-cz border border-cz-border bg-cz-card sm:h-8 sm:w-64" />
+            <div className="h-11 w-24 sm:h-8" />
+          </div>
+        }
       />
       <p role="status" className="sr-only">{tc("actions.loading")}</p>
       <PlanningSkeletonBody />

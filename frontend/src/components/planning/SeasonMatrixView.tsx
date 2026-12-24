@@ -9,7 +9,7 @@
 // Rutematch (onData); Form og saesonvaelgeren bruger Formplan-fanens board (usePlanner). Matrixen
 // forbliver monteret paa tvaers af linserne, saa en ugemt kladde ikke forsvinder ved et linseskift.
 // Siden (#8419) monterer komponenten under "Saeson" og giver onOpenRace og onDirtyChange (#8811).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import * as ui from "../ui/index.js";
@@ -44,7 +44,9 @@ import { formatShortDate } from "./planningUi.tsx";
 import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
 import type { RiderDetail } from "../../lib/planningWorkbenchData.ts";
 import RiderNameCellBase from "../rider/RiderNameCell.jsx";
+import { copenhagenToday } from "../../lib/planningWorkbench.ts";
 import {
+  firstRaceFromToday,
   SEASON_LENSES,
   buildRouteMatchGrid,
   lensUsesProblemsFilter,
@@ -123,6 +125,14 @@ interface MatrixCells {
   roleClass: (role: string) => string;
   fitClass: (score: number) => string;
   isDraft: (raceId: string) => boolean;
+  /** Antal udtagne ("7/8"), Afmeldt eller Stillede ikke op; null, mens saesonen ikke er aaben. */
+  statusOf: (race: any) => string | null;
+  hasError: (raceId: string) => boolean;
+  /** Ordet for laasen, naar "Traen nu" har laast ryttere i loebet. */
+  columnLock: (raceId: string) => string | null;
+  /** Hvorfor rytteren er laast, ellers null. */
+  riderLock: (raceId: string, riderId: string) => string | null;
+  lockStyle: Record<string, string>;
   open: (event: unknown, cell: { kind: "empty" | "filled"; raceId: string; riderId: string }) => void;
 }
 
@@ -255,6 +265,8 @@ export default function SeasonMatrixView({
           </div>
         )}
       </div>
+      {/* Linjens plads holdes, til formplanens svar (divisionen) er kommet, saa matrixen ikke hopper. */}
+      {(snapshot === undefined || shownSeason) && planner.loading && shownDivision == null && <p aria-hidden="true" className="mb-1 text-xs">{"\u00a0"}</p>}
       {shownSeason && seasonStart && seasonEnd && shownDivision != null && (
         <p className="mb-1 text-xs tabular-nums text-cz-2" data-testid="season-meta">
           {t("seasonView.meta", {
@@ -263,18 +275,19 @@ export default function SeasonMatrixView({
               ? t("common:expectedDivision.optionExpected", { n: shownDivision })
               : t("seasonView.divisionLabel", { n: shownDivision }),
             count: shownSeason.races.length,
-            start: formatShortDate(seasonStart, i18n.language, false),
-            end: formatShortDate(seasonEnd, i18n.language, false),
+            start: formatShortDate(seasonStart, i18n.language),
+            end: formatShortDate(seasonEnd, i18n.language),
           })}
         </p>
       )}
       {upcomingStart && (
         <p className="mb-1 text-xs font-semibold text-cz-1" data-testid="season-starts-on">
-          {t("seasonView.startsOn", { date: formatShortDate(upcomingStart, i18n.language, false) })}
+          {t("seasonView.startsOn", { date: formatShortDate(upcomingStart, i18n.language) })}
         </p>
       )}
-      {readOnly && <p className="mb-3 text-xs text-cz-3">{t("seasonView.readOnlyHint")}</p>}
-      {upcoming && expectedDivision != null && (
+      {/* Form har sin egen samlede besked om en kommende saeson (FormLens), saa de to linjer gentages ikke dér. */}
+      {readOnly && !(lens === "form" && planner.divisionPending) && <p className="mb-3 text-xs text-cz-3">{t("seasonView.readOnlyHint")}</p>}
+      {upcoming && expectedDivision != null && lens !== "form" && (
         <p className="mb-3 flex items-start gap-1.5 text-[13px] text-cz-2" data-testid="season-expected-division">
           <InfoIcon size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-cz-3" />
           <span>{t("common:expectedDivision.note", { n: expectedDivision, number: upcoming.seasonNumber })}</span>
@@ -330,13 +343,24 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
     [snapshot],
   );
 
+  // Aabner ved det foerste loeb, der ikke er koert, som matrixen i Udtagelser (#8848).
+  const frame = useRef<HTMLDivElement>(null);
+  const openAt = grid ? grid.races.findIndex((race) => race.id === firstRaceFromToday(grid.races as any[], dateByDay, copenhagenToday())) : -1;
+  const seasonNumber = snapshot?.state === "ready" ? snapshot.seasonNumber : null;
+  const openedSeason = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (!frame.current || seasonNumber == null || openedSeason.current === seasonNumber) return;
+    openedSeason.current = seasonNumber;
+    if (openAt > 0) frame.current.scrollLeft = openAt * RACE_COL;
+  }, [seasonNumber, openAt]);
+
   if (snapshot === undefined) return <div className="flex justify-center py-8"><Spinner size={20} /></div>;
   if (!grid || !grid.races.length) {
     return <EmptyState icon={<FlagIcon size={22} />} title={t("matrix.empty")} />;
   }
 
   return (
-    <div data-testid="season-route-grid" className="rounded-cz border border-cz-border bg-cz-card overflow-x-auto">
+    <div ref={frame} data-testid="season-route-grid" className="rounded-cz border border-cz-border bg-cz-card overflow-x-auto">
       <table
         data-sort-exempt="rytter x loeb-gitter med rutematch, ikke en sorterbar liste"
         className="border-collapse"
@@ -354,21 +378,29 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
             {grid.races.map((race) => {
               const date = race.gameDayStart != null ? dateByDay.get(race.gameDayStart) : null;
               const inactive = race.withdrawn || race.didNotStart;
+              const status = matrix.statusOf(race);
+              const failed = matrix.hasError(race.id);
+              const locked = matrix.columnLock(race.id);
               return (
-                <th key={race.id} className="border-b border-l border-cz-border bg-cz-subtle p-0 align-bottom">
+                <th key={race.id} data-error={failed ? "true" : undefined} className={`border-b border-l p-0 align-bottom ${failed ? "border-cz-danger bg-cz-danger/10" : "border-cz-border bg-cz-subtle"}`}>
                   <button
                     type="button"
                     disabled={!onOpenRace}
                     onClick={() => onOpenRace?.(race.id)}
                     title={race.name}
-                    aria-label={t("matrix.routeGrid.openRace", { race: race.name })}
+                    aria-label={[t("matrix.routeGrid.openRace", { race: race.name }), status, locked].filter(Boolean).join(" · ")}
                     className="w-full px-1.5 py-1.5 text-left hover:bg-cz-card disabled:cursor-default disabled:hover:bg-transparent"
                   >
-                    <span className={`flex min-h-[2.5em] items-start gap-0.5 text-2xs font-medium leading-tight ${inactive ? "text-cz-3" : "text-cz-1"}`}>
+                    <span className={`flex min-h-[2.5em] items-start gap-0.5 text-2xs font-medium leading-tight ${failed ? "text-cz-danger" : inactive ? "text-cz-3" : "text-cz-1"}`}>
+                      {failed && <AlertTriangleIcon size={10} className="mt-px shrink-0" aria-hidden="true" />}
                       {inactive && <LockIcon size={9} className="mt-px shrink-0" aria-hidden="true" />}
-                      <span className="line-clamp-2 break-words">{race.name}</span>
+                      <span className="min-w-0 break-words">{race.name}</span>
                     </span>
                     <span className="block font-data text-3xs tabular-nums text-cz-3">{date ? formatShortDate(date, i18n.language, false) : ""}</span>
+                    <span className={`flex min-h-[1.5em] items-center gap-0.5 font-data text-3xs tabular-nums ${failed ? "text-cz-danger" : "text-cz-3"}`} data-testid="season-route-status">
+                      {status}
+                      {locked && <LockIcon size={9} className="shrink-0 text-cz-warning-t" aria-hidden="true" />}
+                    </span>
                   </button>
                 </th>
               );
@@ -388,11 +420,13 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
                 const matchLabel = cell.score == null
                   ? t("matrix.routeGrid.noScore", { rider: rider.name, race: race.name })
                   : t(cell.best ? "matrix.routeGrid.bestAria" : "matrix.routeGrid.cellAria", { rider: rider.name, race: race.name, score: cell.score });
-                const label = role ? `${matchLabel} · ${matrix.roleLabel(role)}` : matchLabel;
+                const lock = matrix.riderLock(race.id, rider.id);
+                const label = [matchLabel, role ? matrix.roleLabel(role) : null, lock].filter(Boolean).join(" · ");
                 return (
                   <td
                     key={cell.raceId}
                     data-best={cell.best ? "true" : undefined}
+                    data-locked={lock ? "true" : undefined}
                     className={`border-b border-l border-cz-border p-0 font-data text-xs tabular-nums ${
                       cell.best ? "bg-cz-subtle font-semibold text-cz-1 ring-1 ring-inset ring-cz-border-strong" : cell.score != null ? matrix.fitClass(cell.score) : "text-cz-2"
                     } ${inactive ? "opacity-50" : ""} ${matrix.isDraft(race.id) && role ? "outline-1 -outline-offset-1 outline-dashed outline-cz-accent-t" : ""}`}
@@ -403,7 +437,9 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
                       aria-label={label}
                       onClick={(e) => matrix.open(e, { kind: role ? "filled" : "empty", raceId: race.id, riderId: rider.id })}
                       className="flex min-h-11 w-full items-center justify-end gap-1.5 px-2 py-1.5 hover:bg-cz-subtle sm:min-h-8"
+                      style={lock ? matrix.lockStyle : undefined}
                     >
+                      {lock && <LockIcon size={10} className="shrink-0 text-cz-warning-t" aria-hidden="true" />}
                       {role && (
                         <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-cz px-1 text-3xs font-semibold ${matrix.roleClass(role)}`}>
                           {matrix.roleLetter(role)}
@@ -433,7 +469,8 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
   const { enabled, loading, error, season, divisionPending, expectedDivision, riders, races, maxPerRider, today, leadupDays, paybackDays, busy } = planner;
   const [filter, setFilter] = useState("mine");
   const [divisionChoice, setDivisionChoice] = useState<number | null | undefined>(undefined);
-  const [selected, setSelected] = useState<{ mode: "race" | "rider"; id: string } | null>(null);
+  const [selected, setSelected] = useState<{ mode: "race" | "rider"; id: string; fromList?: boolean } | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
 
   useEffect(() => {
@@ -441,6 +478,13 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
     const h = setTimeout(() => setToast(null), 3800);
     return () => clearTimeout(h);
   }, [toast]);
+
+  // Trykkes der paa en rytter i listen, ligger detaljerne under listen (som foer), saa listen ikke flytter sig; de
+  // rulles i syne, for listen kan vaere laengere end skaermen.
+  const listPick = selected?.fromList ? selected.id : null;
+  useEffect(() => {
+    if (listPick) drawerRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [listPick]);
 
   const viewFilter = effectivePlannerFilter(filter, divisionPending);
   const defaultDivision = useMemo(
@@ -506,6 +550,22 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
   const suggestionCount = pendingSuggestionCount(riders);
   const statusSummary = plannerStatusSummary({ riders, today, leadupDays });
 
+  const drawer = selectedRace || selectedRider ? (
+    <PlannerDrawer
+      mode={selectedRace ? "race" : "rider"}
+      race={selectedRace} rider={selectedRider}
+      riders={riders} races={races} maxPerRider={maxPerRider} months={months} today={today}
+      paybackDays={paybackDays}
+      busy={busy} divisionPending={divisionPending}
+      onClose={() => setSelected(null)}
+      onCreatePeak={onCreatePeak}
+      onRemovePeak={onRemovePeak}
+      onAccept={onAccept}
+      onAcceptSuggestion={onAcceptSuggestion}
+      onDismissSuggestion={onDismissSuggestion}
+    />
+  ) : null;
+
   return (
     // Samme bredde som den gamle Formplan (ejerens feedback 25/7): kurven bliver ikke forstoerret paa brede skaerme.
     <div data-testid="season-form-lens" className="max-w-6xl">
@@ -556,11 +616,15 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
         </p>
       )}
 
-      {toast && (
-        <div className={`mb-3 rounded-cz border px-3 py-2 text-xs ${toast.kind === "error" ? "border-cz-danger/40 text-cz-danger" : "border-cz-border bg-cz-subtle text-cz-1"}`} role="status">
-          {toast.text}
-        </div>
-      )}
+      {/* Svaret foelger med ned ad siden: kurven kan fylde mere end skaermen, foer listen kommer. Uden egen hoejde,
+          saa intet flytter sig, naar det kommer og gaar. */}
+      <div className="sticky top-2 z-sticky h-0" role="status" data-testid="season-form-toast">
+        {toast && (
+          <div className={`rounded-cz border bg-cz-card px-3 py-2 text-xs ${toast.kind === "error" ? "border-cz-danger/40 text-cz-danger" : "border-cz-border-strong text-cz-1"}`}>
+            {toast.text}
+          </div>
+        )}
+      </div>
 
       {suggestionCount > 0 && (
         <PlannerAssistantCard
@@ -610,23 +674,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
       </div>
 
       {/* Detaljerne lige under kurven, som paa den gamle Formplan: spilleren ser dem dér, hvor der trykkes. */}
-      {(selectedRace || selectedRider) && (
-        <div className="mb-[14px]">
-          <PlannerDrawer
-            mode={selectedRace ? "race" : "rider"}
-            race={selectedRace} rider={selectedRider}
-            riders={riders} races={races} maxPerRider={maxPerRider} months={months} today={today}
-            paybackDays={paybackDays}
-            busy={busy} divisionPending={divisionPending}
-            onClose={() => setSelected(null)}
-            onCreatePeak={onCreatePeak}
-            onRemovePeak={onRemovePeak}
-            onAccept={onAccept}
-            onAcceptSuggestion={onAcceptSuggestion}
-            onDismissSuggestion={onDismissSuggestion}
-          />
-        </div>
-      )}
+      {drawer && !selected?.fromList && <div className="mb-[14px]">{drawer}</div>}
 
       {/* Maalene: op til maxPerRider pr. rytter, assistentens udkast med acceptér og nulstil. */}
       <PlannerSquad
@@ -636,10 +684,11 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
         onCreatePeak={onCreatePeak}
         onRetarget={onRetarget}
         onRemovePeak={onRemovePeak}
-        onSelectRider={(id: string) => setSelected({ mode: "rider", id })}
+        onSelectRider={(id: string) => setSelected({ mode: "rider", id, fromList: true })}
         onAcceptSuggestion={onAcceptSuggestion}
         onDismissSuggestion={onDismissSuggestion}
       />
+      {drawer && selected?.fromList && <div ref={drawerRef} className="mt-[14px] scroll-my-20">{drawer}</div>}
     </div>
   );
 }

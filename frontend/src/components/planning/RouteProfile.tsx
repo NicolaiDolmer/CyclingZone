@@ -34,7 +34,7 @@ import {
   TerrainTypeGlyph,
   hasRouteData,
 } from "./primitives.ts";
-import StageProfileV2 from "../race/stagePageV2/StageProfileV2.tsx";
+import StageProfileV2, { GradientLegend } from "../race/stagePageV2/StageProfileV2.tsx";
 import { v6RoutePoints } from "../race/v6/v6RouteModel.ts";
 import StageClimbList from "./StageClimbList.tsx"; // #8857
 import StageSectorList, { SectorHighlight } from "./StageSectorList.tsx"; // #8609
@@ -151,6 +151,9 @@ function BigProfile({ profile, tactics, showClimbs }: { profile: StageProfile; t
         onSelectClimb={setSelectedClimb}
         overlay={sectorRow ? (geo) => <SectorHighlight geo={geo} row={sectorRow} /> : undefined}
       />
+      <div className="mt-2" data-testid="planning-profile-legend">
+        <GradientLegend profile={profile} />
+      </div>
       {tactics && <IntermediateSprints profile={profile} />}
       {showClimbs && (
         <>

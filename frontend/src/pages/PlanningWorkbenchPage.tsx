@@ -27,6 +27,7 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { passNextMove, useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
+import { reportLoadFailure } from "../lib/actionTelemetry.js";
 import PlanningSkeleton, { PlanningSkeletonBody } from "../components/planning/PlanningSkeleton.tsx";
 import WeekBoard from "../components/planning/WeekBoard.tsx";
 import RaceList from "../components/planning/RaceList.tsx";
@@ -115,7 +116,7 @@ import {
   mondayOf,
   pickedCounts,
   raceReadiness,
-  DEFAULT_SQUAD_SORT,
+  normalizeSquadSort,
   raceEndDate,
   raceStartDate,
   replaceRaceEntries,
@@ -124,6 +125,7 @@ import {
   type RaceScope,
   type SeasonEntry,
   type SeasonRace,
+  type SquadSort,
 } from "../lib/planningWorkbench.ts";
 
 // Saesonmatrixens svar (GET /api/races/selection/season); siden laeser kun de felter den kender.
@@ -207,7 +209,7 @@ function Workbench() {
   const [searchParams, setSearchParams] = useSearchParams();
   const today = useMemo(() => copenhagenToday(), []);
 
-  const [load, setLoad] = useState<{ state: "loading" | "error" | "ready"; payload: SeasonResponse | null }>({ state: "loading", payload: null });
+  const [load, setLoad] = useState<{ state: "loading" | "error" | "ready"; payload: SeasonResponse | null; signedOut?: boolean }>({ state: "loading", payload: null });
   const [entries, setEntries] = useState<SeasonEntry[]>([]);
   const [terrain, setTerrain] = useState<Map<string, string[]>>(() => new Map());
   // Flag, U23 og skadesdato (riders + rider_condition) og saeson-belastningen (samme tal som /planning).
@@ -253,8 +255,12 @@ function Workbench() {
   );
   const phoneView = phoneViewFrom(searchParams, remembered);
   const [dirty, setDirty] = useState(false);
-  // Trup-tabellens sortering foelger med fra loeb til loeb.
-  const [squadSort, setSquadSort] = useState(DEFAULT_SQUAD_SORT);
+  // Trup-tabellens sortering foelger med fra loeb til loeb og huskes.
+  const [squadSort, setSquadSort] = useState(() => normalizeSquadSort(readPref<unknown>("squadSort", null)));
+  const changeSquadSort = useCallback((next: SquadSort) => {
+    setSquadSort(next);
+    writePref("squadSort", next);
+  }, []);
   // I Liste og Uge aabner loebet i et ark; i Loeb staar det paa siden. Har loebet paa siden noget ugemt, bliver det
   // staaende (skjult), naar spilleren skifter til en oversigt, og et andet loeb spoerger foerst.
   // Et skift mellem computer og telefon flytter fladen (og genmonterer den): med en taktik-kladde bliver
@@ -313,7 +319,9 @@ function Workbench() {
     try {
       const res = await loadSeasonOverview(signal ? { signal, cache: "no-store" } : undefined);
       if (!res.ok || !res.data) {
-        if (!quiet) setLoad({ state: "error", payload: null });
+        const signedOut = res.status === 401;
+        if (!signal?.aborted) reportLoadFailure("planning_workbench", { kind: signedOut ? "auth" : res.status ? "http" : "network", status: res.status || undefined, reason: res.data?.error });
+        if (!quiet) setLoad({ state: "error", payload: null, signedOut });
         return;
       }
       setLoad({ state: "ready", payload: res.data });
@@ -321,7 +329,8 @@ function Workbench() {
       setRejoined(new Set());
       setWithdrawnHere(new Set());
       seasonUnsure.current = false;
-    } catch {
+    } catch (cause) {
+      if (!signal?.aborted) reportLoadFailure("planning_workbench", { kind: "network", cause });
       if (!quiet) setLoad({ state: "error", payload: null });
     }
   }, []);
@@ -470,6 +479,7 @@ function Workbench() {
           const keepView = narrow && !prev.has("day") && !prev.has("mode") ? paramsForPhoneView(prev, phoneView) : new URLSearchParams(prev);
           const next = !toWeek ? keepView : narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week");
           next.set("race", id);
+          if (toWeek) next.set("returnView", "season");
           return next;
         },
         { replace: !toWeek }, // aabnet fra Saeson: browserens tilbage foerer til Saeson igen
@@ -791,7 +801,11 @@ function Workbench() {
   // Et loeb aabnet fra Saeson, uden at loebet skifter: Uge paa computeren, Loeb paa telefonen. Et nyt trin i
   // historikken, saa browserens tilbage foerer til Saeson, ligesom naar loebet skifter.
   const showWeekRace = () => {
-    setSearchParams((prev) => (narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week")));
+    setSearchParams((prev) => {
+      const next = narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week");
+      next.set("returnView", "season");
+      return next;
+    });
   };
 
   // #8811 (Codex P1 paa #8790): Saeson-matrixen og dags-tavlen melder deres ugemte kladde hertil. Et skift,
@@ -995,7 +1009,7 @@ function Workbench() {
           raceStart={raceStartDate(selected, dates)}
           raceEnd={raceEndDate(selected, dates)}
           sort={squadSort}
-          onSort={setSquadSort}
+          onSort={changeSquadSort}
           onOpenRace={stepRace}
           inSheet={compact}
           onPage={!useSheet}
@@ -1019,13 +1033,16 @@ function Workbench() {
   let content;
   if (load.state === "loading") {
     content = (
-      <PlanningSkeletonBody />
+      <div aria-busy="true" data-testid="planning-loading">
+        <p role="status" className="sr-only">{t("common:actions.loading")}</p>
+        <PlanningSkeletonBody />
+      </div>
     );
   } else if (load.state === "error") {
     content = (
       <ErrorState
         title={t("error.title")}
-        description={t("error.description")}
+        description={load.signedOut ? tr("racehub.error.session") : t("error.description")}
         action={
           <Button variant="secondary" size="sm" onClick={() => fetchSeason()}>
             {t("error.retry")}
@@ -1205,6 +1222,12 @@ function Workbench() {
       {/* "Din foerste dag" sender hertil. Ankrene findes kun i Uge med listen fremme, aldrig bag telefonens ark. */}
       {weekShown && load.state === "ready" && allRaces.length > 0 && !(useSheet && sheetOpen) && (
         <OnboardingTour pageKey="races" steps={tourSteps} />
+      )}
+      {/* Et loeb aabnet fra Saeson har en synlig vej tilbage, som paa den gamle side (#4323). */}
+      {weekShown && load.state === "ready" && searchParams.get("returnView") === "season" && (
+        <Button variant="secondary" size="sm" className="mb-3" onClick={() => requestMode("season")} iconLeft={<ChevronLeftIcon size={14} aria-hidden="true" />} data-testid="planning-back-to-season">
+          {t("distribute.backSeason")}
+        </Button>
       )}
       <div hidden={!weekShown}>{content}</div>
       <ClearAllDialog

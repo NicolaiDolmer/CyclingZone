@@ -458,6 +458,12 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
         roleClass: roleBadgeClass,
         fitClass: (score) => FIT_TEXT[fitTier(score)],
         isDraft: (raceId) => dirtyIdSet.has(raceId),
+        // #8419: loebets status, gemmefejl og Traen nu-laasen staar ogsaa i Rutematch, som paa den gamle side.
+        statusOf: (race) => (race.withdrawn ? t(race.didNotStart ? "racehub.status.didNotStart" : "racehub.status.withdrawn") : squadCount(race)),
+        hasError: (raceId) => saveError?.raceId === raceId,
+        columnLock: (raceId) => (!readOnly && raceHasTrainNowLock(raceId) ? t("selection.trainNowLock.columnLocked") : null),
+        riderLock: (raceId, riderId) => (isTrainedToday(raceId, riderId) ? trainNowCopyFor(raceId).rider : null),
+        lockStyle: LOCK_HATCH,
         open: openCellPopover,
       })}
       {mobileView && !renderGrid && (

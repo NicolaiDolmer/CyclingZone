@@ -2027,6 +2027,10 @@
       "q": "Qu'est-ce que le planificateur de saison ?",
       "a": "Le planificateur de saison est l'endroit où tu planifies les pics de forme de tout ton effectif. Il s'ouvre sur l'onglet Effectif : une ligne par coureur, avec une liste déroulante où tu choisis la course pour laquelle il a son pic. L'onglet Saison montre le même plan sous forme de tableau sur lequel tu peux faire glisser, et l'onglet Courses liste le calendrier de la saison. La forme se gagne par l'entraînement lors de la préparation, un pic que tu prépares rapporte donc plus qu'un pic laissé au hasard. Chaque coureur peut avoir un pic pour jusqu'à deux courses par saison, et la course cible doit être dans le calendrier de ta division."
     },
+    "seasonPlannerNewPlanning": {
+      "q": "Qu'est-ce que le planificateur de saison ?",
+      "a": "Le planificateur de saison est l'endroit où tu planifies les pics de forme de tout ton effectif. Tu le trouves sous Forme dans Saison sur la page de planification : une ligne par coureur, avec une liste déroulante où tu choisis la course pour laquelle il a son pic. Sur ordinateur, la courbe au-dessus de la liste montre le même plan, et tu peux la faire glisser. La forme se gagne par l'entraînement lors de la préparation, un pic que tu prépares rapporte donc plus qu'un pic laissé au hasard. Chaque coureur peut avoir un pic pour jusqu'à deux courses par saison, et la course cible doit être dans le calendrier de ta division."
+    },
     "peakWhatItDoes": {
       "q": "À quoi sert un pic ?",
       "a": "Un pic augmente la forme d'un coureur pour une seule fenêtre de course que tu choisis dans le planificateur de saison. Il fonctionne avec une préparation que tu entraînes avant et un creux après, il vaut donc la peine de le fixer sur une course que tu comptes vraiment gagner, pas sur toute une saison. Chaque coureur peut avoir jusqu'à deux pics à la fois. En course, le pic s'ajoute à sa forme normale. Voir “Comment fonctionne l'entraînement pour un pic ?” et “Un pic me coûte-t-il quelque chose ensuite ?” ci-dessous pour savoir exactement combien et quand."

@@ -227,6 +227,8 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   // #9357: holdklassementet i etapeloeb. Off = dagens svar, on = tvillingen med reglen pr. etape.
   howToWinRace: Object.freeze({ flag: "team_class_per_stage_9357", when: false }),
   howToWinRacePerStage: Object.freeze({ flag: "team_class_per_stage_9357", when: true }),
+  seasonPlanner: NEW_PLANNING_OFF,
+  seasonPlannerNewPlanning: NEW_PLANNING_ON,
   peakPayback: NEW_PLANNING_OFF,
   peakPaybackNewPlanning: NEW_PLANNING_ON,
   raceSignupFaq: NEW_PLANNING_OFF,

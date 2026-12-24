@@ -279,7 +279,8 @@ export function BulkDraftBar({
       role="region"
       aria-label={t("bulk.draft.label")}
       data-testid="planning-bulk-draft"
-      className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-cz border border-cz-border bg-cz-card px-4 py-2.5"
+      // Med en kladde foelger bjaelken med ned over listen, som dags-tavlens.
+      className={`mb-3 flex flex-wrap items-center justify-between gap-3 rounded-cz border border-cz-border bg-cz-card px-4 py-2.5 ${hasDraft ? "sticky top-2 z-sticky" : ""}`}
     >
       <div className="min-w-0 text-[13px]">
         {hasDraft && (

@@ -2027,6 +2027,10 @@
       "q": "What is the Season Planner?",
       "a": "The Season Planner is where you plan form peaks for your whole squad. It opens on the Squad tab: one row per rider, with a dropdown where you pick the race he peaks for. The Season tab shows the same plan as a board you can drag on, and the Races tab lists the season's calendar. Form is earned through training in the lead-up, so a peak you prepare for pays off more than one you leave to chance. Each rider can peak for up to two races a season, and the target race must be in your division's calendar."
     },
+    "seasonPlannerNewPlanning": {
+      "q": "What is the Season Planner?",
+      "a": "The Season Planner is where you plan form peaks for your whole squad. You find it as Form under Season on the planning page: one row per rider, with a dropdown where you pick the race he peaks for. On a computer, the curve above the list shows the same plan, and you can drag on it. Form is earned through training in the lead-up, so a peak you prepare for pays off more than one you leave to chance. Each rider can peak for up to two races a season, and the target race must be in your division's calendar."
+    },
     "peakWhatItDoes": {
       "q": "What does a peak do?",
       "a": "A peak lifts one rider's form for a single race window you pick in the Season Planner. It runs on a lead-up you train for beforehand and a dip afterwards, so it is worth setting on a race you actually mean to win, not a whole season. Each rider can hold up to two peaks at a time. In races the peak comes on top of his normal Form. See 'How does peak training work?' and 'Does a peak cost me anything afterwards?' below for exactly how much and when."

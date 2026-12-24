@@ -2027,6 +2027,10 @@
       "q": "Wat is de Seizoensplanner?",
       "a": "In de Seizoensplanner plan je formpieken voor je hele selectie. Hij opent op het tabblad Selectie: één rij per renner, met een dropdown waarin je kiest voor welke koers hij piekt. Het tabblad Seizoen toont hetzelfde plan als een bord waarop je kunt slepen, en het tabblad Koersen toont de kalender van het seizoen. Vorm wordt verdiend met training in de voorbereiding, dus een piek waar je je op voorbereidt, loont meer dan een piek die je aan het toeval overlaat. Elke renner kan per seizoen voor maximaal twee koersen pieken, en de doelkoers moet in de kalender van je divisie staan."
     },
+    "seasonPlannerNewPlanning": {
+      "q": "Wat is de Seizoensplanner?",
+      "a": "In de Seizoensplanner plan je formpieken voor je hele selectie. Je vindt hem als Vorm onder Seizoen op de planningspagina: één rij per renner, met een dropdown waarin je kiest voor welke koers hij piekt. Op de computer toont de curve boven de lijst hetzelfde plan, en je kunt erin slepen. Vorm wordt verdiend met training in de voorbereiding, dus een piek waar je je op voorbereidt, loont meer dan een piek die je aan het toeval overlaat. Elke renner kan per seizoen voor maximaal twee koersen pieken, en de doelkoers moet in de kalender van je divisie staan."
+    },
     "peakWhatItDoes": {
       "q": "Wat doet een piek?",
       "a": "Een piek tilt de vorm van één renner op voor één koersvenster dat je in de Seizoensplanner kiest. Hij werkt met een voorbereiding waar je vooraf voor traint en een dip erna, dus het loont om hem in te stellen voor een koers die je echt wilt winnen, niet voor een heel seizoen. Elke renner kan op elk moment maximaal twee pieken hebben. In koersen komt de piek bovenop zijn normale Vorm. Zie 'Hoe werkt piektraining?' en 'Kost een piek me achteraf iets?' hieronder voor precies hoeveel en wanneer."

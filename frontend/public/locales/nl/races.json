@@ -542,7 +542,8 @@
     "tabForm": "Vormplan",
     "tabStrategy": "Strategie",
     "tabCalendar": "Kalender",
-    "tryWorkbench": "Probeer de nieuwe planningspagina"
+    "tryWorkbench": "Probeer de nieuwe planningspagina",
+    "backToPlanning": "Terug naar planning"
   },
   "seasonView": {
     "toggleSeason": "Seizoen",

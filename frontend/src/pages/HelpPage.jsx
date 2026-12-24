@@ -670,6 +670,7 @@ const FAQ_KEYS = [
   "flatCobblesHardTrainingFaq",
   "fatigueInjuryThresholdFaq",
   "seasonPlanner",
+  "seasonPlannerNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   // #4212/#4271: kort overbliks-svar FØR de tre detalje-svar nedenfor (hvad,
   // hvornår, pris i én kort tekst — detaljerne bor stadig i de tre der følger).
   "peakWhatItDoes",

@@ -303,7 +303,9 @@
       "outside": "Non sélectionnés · {count}"
     },
     "notPicked": "{name} vise son pic pour {race}, mais n'est pas sélectionné. Sans la course, le pic est perdu.",
-    "pickForRace": "Sélectionner pour la course"
+    "pickForRace": "Sélectionner pour la course",
+    "dipRisk": "Risque de contrecoup",
+    "locksNow": "Se verrouille tout de suite"
   },
   "sheet": {
     "prev": "Course précédente",

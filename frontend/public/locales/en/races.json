@@ -523,7 +523,8 @@
     "tabForm": "Form plan",
     "tabStrategy": "Strategy",
     "tabCalendar": "Calendar",
-    "tryWorkbench": "Try the new planning page"
+    "tryWorkbench": "Try the new planning page",
+    "backToPlanning": "Back to planning"
   },
   "seasonView": {
     "toggleSeason": "Season",

@@ -2027,6 +2027,10 @@
       "q": "Hvad er Sæsonplanlæggeren?",
       "a": "Sæsonplanlæggeren er hvor du planlægger form-toppe for hele holdet. Den åbner på fanen Trup: én række pr. rytter, med en menu hvor du vælger det løb han skal peake til. Fanen Sæson viser den samme plan som et bræt du kan trække i, og fanen Løb viser sæsonens kalender. Form tjenes gennem træning i optakten, så en peak du forbereder giver mere end en du overlader til tilfældet. Hver rytter kan peake mod op til to løb pr. sæson, og mål-løbet skal være i din divisions kalender."
     },
+    "seasonPlannerNewPlanning": {
+      "q": "Hvad er Sæsonplanlæggeren?",
+      "a": "Sæsonplanlæggeren er hvor du planlægger form-toppe for hele holdet. Du finder den som Form under Sæson på planlægningssiden: én række pr. rytter, med en menu hvor du vælger det løb han skal peake til. På computer viser kurven over listen den samme plan, og du kan trække i den. Form tjenes gennem træning i optakten, så en peak du forbereder giver mere end en du overlader til tilfældet. Hver rytter kan peake mod op til to løb pr. sæson, og mål-løbet skal være i din divisions kalender."
+    },
     "peakWhatItDoes": {
       "q": "Hvad gør en peak?",
       "a": "En peak løfter én rytters form for det ene løbsvindue du vælger i Sæsonplanlæggeren. Den kører på en optakt du træner forinden og et dyk bagefter, så den er værd at sætte på et løb du reelt vil vinde, ikke en hel sæson. Hver rytter kan holde op til to peaks ad gangen. I løbene lægges peaken oven på hans almindelige form. Se 'Hvordan virker peak-træning?' og 'Koster en peak mig noget bagefter?' nedenfor for præcis hvor meget og hvornår."

@@ -303,7 +303,9 @@
       "outside": "Niet geselecteerd · {count}"
     },
     "notPicked": "{name} piekt voor {race}, maar is niet geselecteerd. Zonder de koers gaat de piek verloren.",
-    "pickForRace": "Selecteren voor de koers"
+    "pickForRace": "Selecteren voor de koers",
+    "dipRisk": "Kans op terugval",
+    "locksNow": "Wordt direct vergrendeld"
   },
   "sheet": {
     "prev": "Vorige koers",

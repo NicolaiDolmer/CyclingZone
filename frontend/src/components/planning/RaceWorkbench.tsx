@@ -29,6 +29,8 @@ import {
 } from "./primitives.ts";
 import RouteProfile from "./RouteProfile.tsx";
 import SquadTable, { ColumnHelp } from "./SquadTable.tsx";
+import { TacticsLockLine, useTacticsResults } from "./tacticsResults.tsx";
+import { useV6TacticsSummaryNote } from "../race/v6/v6TacticsSaved.ts";
 import TacticsStageStrip, { useTacticsStages } from "./TacticsStageStrip.tsx";
 import RaceDayOverlapRowBase from "../racehub/RaceDayOverlapRow.jsx";
 import TacticsView, { type TacticsViewHandle } from "./TacticsView.tsx";
@@ -39,7 +41,7 @@ import { trainNowLockCopy } from "../training/trainNowClock.ts";
 import { matchForScope, tacticsStartIndex, PLANNING_VIEWS, type MatchScope, type PlanningView } from "./planningViews.ts";
 import { ReadinessMark, formatShortDate } from "./planningUi.tsx";
 import { intlLocale } from "../../lib/intlLocale.ts";
-import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
+import { loadRaceSelection, proposeAssistantSquads, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import { timeoutSignal } from "../../lib/timeoutSignal.ts";
 import { planningLinkState } from "../../lib/planningBackLink.ts";
 import { raceGameDayLabel } from "../../lib/raceHubLogic.js";
@@ -70,12 +72,17 @@ import {
   squadSaveErrors,
   sortSquadRows,
   suggestSquad,
+  squadOnTop,
+  withCaptain,
+  proposalsToDraft,
+  selectionFromEntries,
   toPutBody,
   saveLabelKey,
   withLoad,
   workbenchUnsaved,
   type BulkKind,
   type MobileColumn,
+  roleOf,
   type RoleKey,
   type Selection,
   type SeasonEntry,
@@ -247,6 +254,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [data, setData] = useState<SelectionResponse>(null);
   const [saved, setSaved] = useState<Selection>(EMPTY_SELECTION);
   const [sel, setSel] = useState<Selection>(EMPTY_SELECTION);
+  // Truppen, som den blev hentet, gemt eller foreslaaet: den staar samlet oeverst i tabellen.
+  const [topIds, setTopIds] = useState<string[]>([]);
+  // Kaptajnen, fladen selv har valgt: han skifter til en bedre, indtil spilleren selv vaelger en kaptajn.
+  const autoCaptain = useRef<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
   // #9504: et gem fik intet svar, saa `saved` er maaske ikke laengere det, serveren har. Fladen er ugemt, til
   // et nyt gem lykkes, eller loebet er hentet igen.
   const [unsure, setUnsure] = useState(false);
@@ -328,6 +340,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setCopyOpen(false);
     setSel(EMPTY_SELECTION);
     setSaved(EMPTY_SELECTION);
+    setTopIds([]);
+    autoCaptain.current = null;
     setProfilesLoading(true);
     setStageIndex(0);
     setStagePicked(false);
@@ -357,6 +371,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       setData(body);
       setSaved(initial);
       setSel(wasRestored ? restored : initial);
+      setTopIds((wasRestored ? restored : initial).riderIds);
       if (wasRestored) setNote(t("race.restored"));
       setState("ready");
     } catch {
@@ -389,14 +404,17 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     [profiles],
   );
   const leadTerrain = useMemo(() => leadingTerrain(profiles), [profiles]);
+  // Rutematch for hele loebet: forslag og kaptajn regnes altid paa den, ogsaa naar tabellen viser én etape.
+  const raceRows = useMemo(
+    () => (data?.riders ? withLoad(buildSquadRows(data, stageTypes, (flat) => riderBestRole(flat)), expectedLoad) : []),
+    [data, stageTypes, expectedLoad],
+  );
   const rows = useMemo(() => {
-    if (!data?.riders) return [];
-    const built = withLoad(buildSquadRows(data, stageTypes, (flat) => riderBestRole(flat)), expectedLoad);
-    if (matchScope === "race") return built;
+    if (!data?.riders || matchScope === "race") return raceRows;
     // En etape: rytterens etape-match fra samme svar (stageSuitability), aldrig et gaet.
     const byId = new Map<string, Array<number | null> | null | undefined>(data.riders.map((r: { id: string; stageSuitability?: Array<number | null> | null }) => [r.id, r.stageSuitability]));
-    return built.map((row) => ({ ...row, routeMatch: matchForScope(row.routeMatch, byId.get(row.id), matchScope) }));
-  }, [data, stageTypes, expectedLoad, matchScope]);
+    return raceRows.map((row) => ({ ...row, routeMatch: matchForScope(row.routeMatch, byId.get(row.id), matchScope) }));
+  }, [data, raceRows, matchScope]);
   const peak = usePeakBoard({ data: peakData, raceId: race.id, today, gate });
   // Hvornaar rytteren formtopper (punkt 7): staar ved Form i Trup, aldrig i Status.
   const peakNext = useMemo(() => nextPeakByRider(peak.rows), [peak.rows]);
@@ -407,7 +425,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     () => (notRacing || !board ? undefined : formMarksForRace({ riders: board.riders, races: board.races, raceId: race.id, paybackDays: board.paybackDays })),
     [notRacing, board, race.id],
   );
-  const sortedRows = useMemo(() => sortSquadRows(rows, sort, sel), [rows, sort, sel]);
+  const sorted = useMemo(() => squadOnTop(sortSquadRows(rows, sort, sel), topIds, sort.key), [rows, sort, sel, topIds]);
 
   const size = data?.size ?? { min: 1, max: race.sizeMax };
   const sprintLeaderAllowed = data?.sprint_leader_allowed === true;
@@ -470,14 +488,26 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     // Flere end pladserne er en lovlig kladde (som paa den gamle side): Gem venter, og grunden staar ved den.
     const base = has ? setRiderRole(sel, riderId, "rider") : sel;
     const riderIds = has ? base.riderIds.filter((id) => id !== riderId) : [...sel.riderIds, riderId];
-    edit({
-      ...base,
-      riderIds,
-      freeRoleIds: base.freeRoleIds.filter((id) => riderIds.includes(id)),
-    });
+    const next = { ...base, riderIds, freeRoleIds: base.freeRoleIds.filter((id) => riderIds.includes(id)) };
+    fillCaptain(next.captainId && next.captainId === autoCaptain.current ? { ...next, captainId: null } : next);
   };
 
-  const setRole = (riderId: string, role: RoleKey) => edit(setRiderRole(sel, riderId, role));
+  // Truppen har altid en kaptajn, som paa dags-tavlen, saa et gem ikke standses af en rolle, spilleren ikke har rørt.
+  const fillCaptain = (next: Selection, skipId: string | null = null) => {
+    if (gate.current()) return;
+    const filled = withCaptain(next, { rows: raceRows, sprintLeaderAllowed, preferId: saved.captainId, skipId });
+    autoCaptain.current = filled === next ? null : filled.captainId;
+    edit(filled);
+  };
+
+  const setRole = (riderId: string, role: RoleKey) => {
+    const next = setRiderRole(sel, riderId, role);
+    if (!next.captainId) fillCaptain(next, riderId);
+    else {
+      if (role === "captain") autoCaptain.current = null;
+      edit(next);
+    }
+  };
 
   // Gem koerer gennem sidens skrive-laas: holdes den (et andet gem, en afmelding, sidens masse-gem
   // eller et dobbeltklik), sendes intet. Det SENDTE oejebliksbillede er det, der bliver det gemte.
@@ -525,6 +555,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           return false;
         }
         setSaved(current.sel);
+        setTopIds(current.sel.riderIds);
         setUnsure(false);
         setSquadVersion((v) => v + 1);
         setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false, cleared: false } : d)); // et gem melder holdet til igen
@@ -562,7 +593,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       if (server) {
         setData(body);
         setSaved(server);
-        if (!edited) setSel(server);
+        if (!edited) {
+          setSel(server);
+          setTopIds(server.riderIds);
+        }
         setUnsure(false);
         if (!hasTacticsDraft()) setSquadVersion((v) => v + 1);
       } else if (edited || (keepEdits && hasTacticsDraft())) setUnsure(true);
@@ -581,7 +615,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     // Fik gemmet intet svar, hentes loebet, foer fladen viser en gemt trup (#9504).
     // Kassér og aabn/luk venter paa genlaesningen, saa listen er afstemt (trup og afmelding), foer siden gaar videre.
     if (latest.current.unsure) await gate.run("read", async () => { await onReread?.(race.id, await fetchSaved({ keepEdits: false })); });
-    else setSel(latest.current.saved);
+    else {
+      setSel(latest.current.saved);
+      setTopIds(latest.current.saved.riderIds);
+    }
   }, [gate, race.id, fetchSaved, onReread]);
 
   // Afstemningen sker mod det SENDTE (loebs-id + udtagelse), ikke mod det fladen viser nu: et andet
@@ -594,6 +631,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setSaved(result.saved);
     setUnsure(false);
     setSel(result.sel);
+    setTopIds(result.sel.riderIds);
     setSaveError(null);
     if (!result.dirty) {
       forgetSelectionDraft(race.id);
@@ -691,16 +729,46 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const gameDays = raceGameDayLabel({ start: race.gameDayStart, end: race.gameDayEnd, t: tr });
   const cls = tr(`classOption.${race.raceClass}`, { defaultValue: String(race.raceClass ?? "") });
 
-  const suggest = () => {
-    const proposal = suggestSquad({ rows, max: size.max, sprintLeaderAllowed, current: sel });
-    edit(proposal);
-    setNote(t("race.suggested"));
+  // Assistentens forslag (samme som Handlinger): den kender Holdstrategien og fylder de tomme pladser, saa
+  // spillerens egne valg bliver. Er truppen fuld, regnes der forfra; kun Train now-laaste ryttere bliver.
+  // Kaldet laeser kun. Et afmeldt loeb foreslaar serveren ikke, saa dér regnes der her.
+  const suggest = async () => {
+    if (gate.current() || suggesting) return;
+    const gen = generation.current;
+    const keep = sel.riderIds.length >= size.max ? clearSquad(sel, raceRows.filter((r) => r.trainNowLocked).map((r) => r.id)) : sel;
+    const own = keep.riderIds.map((id) => {
+      const role = roleOf(keep, id);
+      return { rider_id: id, race_role: role === "rider" ? null : role };
+    });
+    let next: Selection | null = null;
+    let problem: string | null = null;
+    if (data?.withdrawn === true) next = suggestSquad({ rows: raceRows, max: size.max, sprintLeaderAllowed, current: sel });
+    else {
+      setSuggesting(true);
+      const result = await gate
+        .run("assist", () => proposeAssistantSquads([race.id], { [race.id]: own }))
+        .catch(() => ({ ran: true as const, value: { ok: false, status: 0, data: null } }));
+      setSuggesting(false);
+      if (!result.ran || gen !== generation.current) return;
+      const res = result.value;
+      const proposal = proposalsToDraft(res.data?.proposals).get(race.id);
+      if (proposal) next = withCaptain(selectionFromEntries(proposal), { rows: raceRows, sprintLeaderAllowed });
+      else problem = res.ok ? t("bulk.assistNone") : t("bulk.assistError", { error: tr([`selection.errors.${res.data?.error || "generic"}`, "selection.errors.generic"]) });
+    }
+    if (next) {
+      autoCaptain.current = null;
+      edit(next);
+      setTopIds(next.riderIds);
+    }
+    setNote(problem ?? t("race.suggested"));
   };
 
   const copyFrom = (source: { race: SeasonRace; riders: SeasonEntry[] }) => {
     const { selection, skipped } = copySquadFrom({ source: source.riders, rows, max: size.max, sprintLeaderAllowed, current: sel });
     setCopyOpen(false);
+    autoCaptain.current = null;
     edit(selection);
+    setTopIds(selection.riderIds);
     setNote(skipped > 0 ? t("race.copied", { name: source.race.name, skipped }) : t("race.copiedAll", { name: source.race.name }));
   };
 
@@ -787,7 +855,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   ) : null;
   // Paa computer staar Kassér og Gem fast nederst, naar hovedets knapper er rullet ud af syne (der er altid
   // kun ét saet at se). Telefonen har sin egen faste gem-linje.
-  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && (dirty || tacticsCanSave);
+  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && (dirty || tacticsCanSave || (view === "tactics" && tacticsDirty));
   const squadTools = view === "squad" && !readOnly;
   const headHasActions = squadTools || (!inSheet && !!primaryButton) || (dirty && !readOnly) || (view === "peak" && peak.checked.size > 0);
 
@@ -801,7 +869,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const stageCount = race.stages > 1 ? Math.max(race.stages, profiles.length) : 0;
   const raceFinished = isRacePast(race);
   const stripShown = stageCount > 1 && saved.riderIds.length > 0;
-  const tacticsStages = useTacticsStages(race.id, state === "ready" && tacticsMounted && stripShown, `${squadVersion}:${tacticsSaves}`);
+  const tacticsShown = state === "ready" && tacticsMounted && saved.riderIds.length > 0;
+  const tacticsStages = useTacticsStages(race.id, tacticsShown, `${squadVersion}:${tacticsSaves}`);
   const tacticsStage = stagePicked || stageCount < 2 ? stageIndex : tacticsStartIndex({
     total: stageCount,
     stagesCompleted: race.stagesCompleted ?? 0,
@@ -809,6 +878,22 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     schedule: tacticsStages?.schedule,
     nowMs: tacticsStages?.loadedAt ?? 0,
   });
+  // Et koert endagsloeb har ingen etapetaeller, men har resultater som et etapeloeb.
+  const riddenStages = race.stages > 1 ? race.stagesCompleted ?? 0 : raceFinished ? 1 : 0;
+  const tacticsResults = useTacticsResults({
+    raceId: race.id,
+    enabled: tacticsShown,
+    stage: tacticsStage + 1,
+    stagesCompleted: riddenStages,
+    isStageRace: race.stages > 1,
+    stages: tacticsStages,
+    profiles,
+  });
+  const tacticsSummary = useV6TacticsSummaryNote();
+  // Status og fejl fra taktikkens gem staar ved den knap, spilleren trykker paa: hovedet, eller den faste bjaelke.
+  const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
+  // Telefonen: i Taktik er panelets egen bjaelke (med maerket) den ene gem-bjaelke; vores staar kun, naar truppen skal gemmes foerst.
+  const panelSaves = inSheet && view === "tactics" && !tacticsSquadFirst;
   const matchSelect =
     stageCount > 1 && view === "squad" ? (
       <label className="flex items-center gap-2 text-xs text-cz-2">
@@ -930,10 +1015,23 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 stagesCompleted={race.stagesCompleted ?? 0}
                 raceFinished={raceFinished}
                 stages={tacticsStages}
+                winners={tacticsResults.winners}
+                myBest={tacticsResults.myBest}
                 selected={tacticsStage}
                 onSelect={pickStage}
               />
             )}
+            {tacticsShown && (
+              <TacticsLockLine
+                total={stageCount}
+                isStageRace={race.stages > 1}
+                stagesCompleted={riddenStages}
+                raceFinished={raceFinished}
+                stages={tacticsStages}
+                assistantNote={tacticsSummary.note}
+              />
+            )}
+            {tacticsShown && tacticsResults.after}
             <TacticsView
               ref={tacticsRef}
               onCanSave={setTacticsCanSave}
@@ -948,6 +1046,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               savedCount={saved.riderIds.length}
               squadVersion={squadVersion}
               onShowSquad={() => onView?.("squad")}
+              extras={{ statusSlot, ownSaveBar: inSheet, barAtBottom: inSheet && !onPage, resultsHidden: tacticsResults.hidden, onSummary: tacticsSummary.report }}
             />
           </div>
         )}
@@ -1011,7 +1110,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               </div>
             )}
             <SquadTable
-              rows={sortedRows}
+              rows={sorted.rows}
+              squadRows={sorted.top}
               selection={sel}
               sort={sort}
               onSort={(key: SquadSortKey) => onSort(nextSort(sort, key))}
@@ -1105,7 +1205,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 <Button variant="secondary" size="sm" onClick={() => setCopyOpen((v) => !v)} aria-expanded={copyOpen} disabled={locked}>
                   {t("race.copyFrom")}
                 </Button>
-                <Button variant="secondary" size="sm" onClick={suggest} disabled={locked || rows.length === 0}>
+                <Button variant="secondary" size="sm" onClick={() => void suggest()} loading={suggesting} disabled={locked || rows.length === 0}>
                   {t("race.suggest")}
                 </Button>
               </>
@@ -1169,6 +1269,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         </div>
       )}
 
+      {!inSheet && !stickyBar && view === "tactics" && <div ref={setStatusSlot} className="border-b border-cz-border px-4 py-2 empty:hidden" data-testid="planning-tactics-status" />}
+
       {/* Delte loebsdage: hvilke dage og hvilket loeb; et tryk aabner det (samme linje som paa dags-tavlen). */}
       {onOpenRace && (
         <div data-testid="planning-overlap-row" className="[&_button]:min-h-11 [&_button]:px-4 [&_summary]:min-h-11 [&_summary]:px-4 sm:[&_button]:min-h-8 sm:[&_summary]:min-h-8">
@@ -1179,14 +1281,18 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       {body}
       {stickyBar && (
         <div className="sticky bottom-[var(--cz-mobile-nav-offset,0px)] z-sticky flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-cz-border bg-cz-card px-4 py-2" data-testid="planning-sticky-save">
-          <span className={`min-w-0 text-xs ${blockReason ? "text-cz-danger" : "text-cz-1"}`}>{blockReason ?? tr("racehub.unsaved", { count: 1 })}</span>
+          {view === "tactics" && !tacticsSquadFirst ? (
+            <div ref={setStatusSlot} className="min-w-0" data-testid="planning-tactics-status" />
+          ) : (
+            <span className={`min-w-0 text-xs ${blockReason ? "text-cz-danger" : "text-cz-1"}`}>{blockReason ?? tr("racehub.unsaved", { count: 1 })}</span>
+          )}
           <span className="flex items-center gap-2">
             {discardButton}
             {primaryButton}
           </span>
         </div>
       )}
-      {inSheet && primaryButton && (
+      {inSheet && primaryButton && !panelSaves && (
         <div className={`sticky z-sticky ${onPage ? "bottom-[var(--cz-mobile-nav-offset,0px)]" : "bottom-0"} border-t border-cz-border bg-cz-card px-3 py-2`} data-testid="planning-sheet-save">
           {blockReason && <p className="mb-1.5 text-xs text-cz-danger">{blockReason}</p>}
           <div className="flex items-center gap-2">

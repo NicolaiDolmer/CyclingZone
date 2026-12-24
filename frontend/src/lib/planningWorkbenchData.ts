@@ -15,7 +15,8 @@ import { authHeaders } from "./supabase";
 import { apiFetch } from "./apiFetch.ts";
 import { supabase } from "./supabase";
 import { fetchTeamOrders } from "./tacticsOrdersAdapter.js";
-import type { RoleOverride, RoleRider, ScheduleRow } from "../components/race/stagePageV2/stagePageV2Model.ts";
+import { fetchAllRows } from "./supabasePagination";
+import type { ResultRow, RoleOverride, RoleRider, ScheduleRow } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 
 const API = import.meta.env.VITE_API_URL;
@@ -72,6 +73,34 @@ export async function loadTacticsStages(raceId: string): Promise<TacticsStages |
   } catch {
     return null; // catch-ok: etaperne kan stadig vaelges, kun tid og plan mangler
   }
+}
+
+/** Mit holds id (som loebssiden slaar det op); null uden hold. */
+export async function loadMyTeamId(): Promise<string | null> {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return null;
+  const { data: team } = await supabase.from("teams").select("id").eq("user_id", data.user.id).maybeSingle();
+  return (team as { id?: string } | null)?.id ?? null;
+}
+
+/** Alle etaperaekker i loebet uden navne: vinder og egen bedste pr. koert etape (loebssidens samme opslag). */
+export async function loadRaceStageRows(raceId: string): Promise<ResultRow[]> {
+  return (await fetchAllRows(() =>
+    supabase.from("race_results").select("id, stage_number, result_type, rank, rider_id, team_id").eq("race_id", raceId).eq("result_type", "stage").order("id"),
+  )) as unknown as ResultRow[];
+}
+
+/** Én koert etapes resultater, naar Taktik viser planen mod det der skete. */
+export async function loadStageResultRows(raceId: string, stageNumber: number): Promise<ResultRow[]> {
+  return (await fetchAllRows(() =>
+    supabase
+      .from("race_results")
+      .select("id, stage_number, result_type, rank, rider_id, rider_name, team_id, rider:rider_id(id, firstname, lastname)")
+      .eq("race_id", raceId)
+      .eq("stage_number", stageNumber)
+      .in("result_type", ["stage", "gc"])
+      .order("id"),
+  )) as unknown as ResultRow[];
 }
 
 /** Starttidspunktet pr. kommende loeb til dialogen foer en stor rydning (samme svar som den gamle "Ryd alt"). */

@@ -30,6 +30,9 @@ import {
   profileColumns,
   routeMatchByProfile,
   sortSquadRows,
+  squadOnTop,
+  normalizeSquadSort,
+  withCaptain,
   nextSort,
   DEFAULT_SQUAD_SORT,
   suggestSquad,
@@ -988,4 +991,35 @@ test("skrive-laas: et loebsskift under et kald saettes i koe, saa svaret aldrig 
   assert.equal(raceSwitchStep({ same: false, writing: gate.current(), dirty: true }), "ask");
   assert.equal(raceSwitchStep({ same: false, writing: gate.current(), dirty: false }), "go");
   assert.equal(raceSwitchStep({ same: true, writing: "bulk", dirty: true }), "none");
+});
+
+const squadRow = (id: string, routeMatch: number | null = null) => ({ id, name: id, routeMatch }) as any;
+
+test("#8419: den valgte trup staar oeverst uanset sorteringen, og kun Vaelg sorterer selv", () => {
+  const rows = ["a", "b", "c", "d"].map((id) => squadRow(id));
+  const out = squadOnTop(rows, ["d", "b"], "form");
+  assert.deepEqual(out.rows.map((r) => r.id), ["b", "d", "a", "c"]); // sorteringen holdes i begge dele
+  assert.equal(out.top, 2);
+  assert.equal(squadOnTop(rows, ["d"], "pick").top, 0);
+  assert.equal(squadOnTop(rows, [], "form").rows, rows);
+  assert.equal(squadOnTop(rows, ["ukendt"], "form").top, 0);
+});
+
+test("#8419: den huskede sortering afvises, naar den er ukendt", () => {
+  assert.deepEqual(normalizeSquadSort({ key: "form", dir: "asc" }), { key: "form", dir: "asc" });
+  for (const bad of [null, "form", { key: "x", dir: "asc" }, { key: "form", dir: "op" }]) assert.deepEqual(normalizeSquadSort(bad), DEFAULT_SQUAD_SORT);
+});
+
+test("#8419: en trup uden kaptajn faar en: den gemte, saa den delte, saa bedste rutematch", () => {
+  const rows = [squadRow("a", 50), squadRow("b", 80), squadRow("c", 60)];
+  const empty = { riderIds: ["a", "b", "c"], captainId: null, coCaptainId: null, sprintCaptainId: null, hunterId: null, freeRoleIds: [], luxuryHelperId: null } as any;
+  const args = { rows, sprintLeaderAllowed: true };
+  assert.equal(withCaptain(empty, args).captainId, "b");
+  assert.equal(withCaptain(empty, { ...args, preferId: "a" }).captainId, "a");
+  assert.equal(withCaptain(empty, { ...args, skipId: "b" }).captainId, "c");
+  assert.equal(withCaptain({ ...empty, coCaptainId: "c" }, args).captainId, "c");
+  const has = { ...empty, captainId: "a" };
+  assert.equal(withCaptain(has, args), has);
+  const none = { ...empty, riderIds: [] };
+  assert.equal(withCaptain(none, args), none);
 });

@@ -303,7 +303,9 @@
       "outside": "Not picked · {count}"
     },
     "notPicked": "{name} peaks for {race}, but is not picked. Without the race the peak is wasted.",
-    "pickForRace": "Pick for the race"
+    "pickForRace": "Pick for the race",
+    "dipRisk": "Form dip risk",
+    "locksNow": "Locks immediately"
   },
   "sheet": {
     "prev": "Previous race",
