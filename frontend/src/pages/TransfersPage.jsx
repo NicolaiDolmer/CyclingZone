@@ -2215,6 +2215,7 @@ export default function TransfersPage() {
                     // Med auto-pris er rammen fyldt ved 1440 px, så dér 3 px mellem evnerne, ellers 4.
                     autoAccept ? "data-[table-text=small]:[&_:is(td,th).text-center]:px-[1.5px]" : "data-[table-text=small]:[&_:is(td,th).text-center]:px-0.5",
                     "[&_:not(.text-center)+.text-center]:pl-1.5 [&_.text-center+:not(.text-center)]:pl-1.5",
+                    "data-[table-text=small]:[&_:not(.text-center)+.text-center]:pl-1!",
                     "data-[table-text=small]:[&_[data-ability-value]]:min-w-5 data-[table-text=small]:[&_[data-ability-value]]:px-0.5",
                     "data-[table-text=small]:[&_td]:font-data data-[table-text=small]:[&_td_button]:px-1 data-[table-text=small]:[&_td_button]:gap-0.5 data-[table-text=small]:[&_[data-potential-value]]:mx-0",
                     !autoAccept && "data-[table-text=small]:[&_td[data-cell=name]]:text-sm",

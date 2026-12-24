@@ -158,7 +158,8 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect(longRow.nth(1)).toHaveText(fullName);
   expect(await longRow.nth(1).getByRole("link").evaluate(lineCount)).toBe(2);
   // Byderens navn: hele navnet på højst to linjer.
-  const bidder = visibleTable(page).locator("[data-auction-row='auction-9329-2'] td").nth(10);
+  const statusAt = await visibleTable(page).locator("thead th").evaluateAll((heads) => heads.findIndex((head) => (head as HTMLElement).dataset.colKey === "bidStatus"));
+  const bidder = visibleTable(page).locator("[data-auction-row='auction-9329-2'] td").nth(statusAt);
   await expect(bidder).toHaveText("Team Hansen Pro Cycling");
   expect(await bidder.evaluate(lineCount)).toBeLessThanOrEqual(2);
   await expect(longRow.nth(4)).toHaveText("Bjergrytter");
