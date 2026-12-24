@@ -265,13 +265,15 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     setPassageCursor(passage);
     setKm(Math.max(0, Math.min(D, to)));
   };
+  // Et klik markerer den linje, man klikkede på, også når en anden melding står på samme kilometer.
+  const jumpAndMark = (l: { id: string }, to: number) => jump(to, attackStoryOn ? { id: l.id, km: Math.max(0, Math.min(D, to)) } : null);
   const jumpToLine = (l: FilmReportLine, ownGapRead = false) => {
     if (report) { // #6350: filmen står ved den præcise løbstid, og fronten dér, hvor den var samtidig
       const film = report.film(l as V6OwnTimeLine);
       return jump(film.km, { id: l.id, ...film, ownGapRead });
     }
     if (isAttackStoryLine(l)) return jump(l.km, l);
-    return jump(isSplitTimeLine(l) || isClimbAttackLine(l) ? l.km : lineReplayKm(l, D || null));
+    jumpAndMark(l, isSplitTimeLine(l) || isClimbAttackLine(l) ? l.km : lineReplayKm(l, D || null));
   };
 
   const chapter = v6ChapterAt(chapters, km);

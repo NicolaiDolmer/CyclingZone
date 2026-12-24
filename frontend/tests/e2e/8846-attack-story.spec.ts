@@ -275,6 +275,32 @@ test("#8846: a click on a split time keeps the group times and the manager's own
   await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
 });
 
+test("#8846: the clicked split time stays marked when another message shares its kilometre", async ({ page }) => {
+  // r0 kører alene over toppen. Angrebet, der holder til toppen, står på samme kilometer efter mellemtiden.
+  const slider = await openFilm(page, true, "light", [
+    start,
+    { type: "attack_story", km: 35, params: { phase: "started", rider_id: "r0", reference_group_id: "peloton-0", group_id: "solo-1", exact_km: 22, exact_time: 2200 } },
+    { type: "kom_passage", km: 35, params: { exact_km: 35, exact_time: 3500, top: [{ rider_id: "r0", rank: 1 }] } },
+    { type: "gap_update", km: 35, params: { group_id: "solo-1", exact_km: 35, exact_time: 3500, gap_seconds: 0 } },
+    { type: "gap_update", km: 35, params: { group_id: "peloton-0", exact_km: 35, exact_time: 3526, gap_seconds: 26 } },
+    finish,
+  ], "early");
+  await slider.fill("36");
+  const rows = page.locator("ol:has(> li > button[aria-current]) > li > button");
+  const here = rows.filter({ hasText: "km 35" });
+  await expect(here).toHaveCount(2);
+  const split = here.and(page.locator('[data-film-line="split-time"]'));
+  await split.click();
+  await expect(slider).toHaveValue("35");
+  await expect(split).toHaveAttribute("aria-current", "step");
+  await expect(rows.and(page.locator('[aria-current="step"]'))).toHaveCount(1);
+  // Klikket flytter kun markeringen: den anden melding på stedet står der stadig.
+  await expect(here).toHaveCount(2);
+  await slider.fill("36");
+  await slider.fill("35");
+  await expect(split).not.toHaveAttribute("aria-current", "step");
+});
+
 test("#8846: no fallback to a guessed start when evidence is missing", async ({ page }) => {
   const slider = await openFilm(page, true, "light", [start, plan, outcome, finish]);
   await slider.fill("100");
