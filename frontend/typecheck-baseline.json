@@ -205,7 +205,7 @@
     "TS2345": 2
   },
   "../backend/lib/loanEngine.js": {
-    "TS2339": 14,
+    "TS2339": 12,
     "TS2345": 1
   },
   "../backend/lib/managerActivity.js": {
