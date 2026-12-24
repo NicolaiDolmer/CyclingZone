@@ -129,14 +129,22 @@ test.describe("Telefonens navigation (#9465)", () => {
     await login(page);
     // Computerens menu findes i DOM'en, skjult på telefonen: den er facit.
     const sidebar = page.locator("aside").first();
+    // Grupper og links læses i samme øjeblik, så facit aldrig mangler en gruppe (set én gang i webkit).
+    let expected: (string | null)[] = [];
     await expect(async () => {
       await sidebar.evaluate((aside) => {
         for (const b of aside.querySelectorAll<HTMLButtonElement>('nav button[aria-expanded="false"]')) b.click();
       });
       await expect(sidebar.locator('nav button[aria-expanded="false"]')).toHaveCount(0, { timeout: 500 });
-      expect(await sidebar.locator("nav a").count()).toBeGreaterThan(20);
+      const open = await sidebar.evaluate((aside) => ({
+        closed: aside.querySelectorAll('nav button[aria-expanded="false"]').length,
+        links: [...aside.querySelectorAll("nav a")].map((a) => a.getAttribute("href")),
+      }));
+      expect(open.closed).toBe(0);
+      expect(open.links).toContain("/help");
+      expected = open.links;
     }).toPass();
-    const expected = await sidebar.locator("nav a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    expect(expected.length).toBeGreaterThan(20);
 
     await menuButton(page).click();
     const sheet = menu(page);
