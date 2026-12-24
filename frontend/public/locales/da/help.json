@@ -2143,6 +2143,10 @@
       "q": "Hvad er linjen på Udvikling-fanen?",
       "a": "Det er kurven fra hans rating i dag mod dit skøn over hans potentiale, samme skøn som du ser alle andre steder. Rivaler du ikke har scoutet, og dine egne ungdomsryttere før deres første 5 træninger, har ingen linje: du ser kun den registrerede kurve."
     },
+    "potentialDate8810Faq": {
+      "q": "Hvorfor faldt min rytters potentiale den 27. december?",
+      "a": "Før den søndag steg en rytters potentiale gennem sæsonen og faldt igen, når en ny begyndte. Fra den 27. december 2026 flytter datoen det ikke længere. Mange tal falder lidt en sidste gang den dag. Rettelsen gør ikke dine ryttere dårligere. Bagefter står potentialet næsten stille og flytter sig kun lidt, når din spejder ved mere, eller når rytteren træner bedre eller dårligere end normalt. Det tal, du skal følge, er prognosen: den stiger, når han træner godt, og falder, når han træner mindre."
+    },
     "developmentProjectionFaq": {
       "q": "Hvad er projektionen på Udvikling-fanen?",
       "a": "Det er et bud på hvor en rytter er på vej hen: en stiplet linje fra hans nuværende type-rating mod et skraveret mål-bånd, med et cirka-estimat af hvor mange sæsoner og i hvilken alder han når det. Det er altid et interval, aldrig et eksakt tal, for ingen kender en rytters præcise mål. Båndet er bevidst upræcist, så det ikke kan regnes tilbage til hans skjulte potentiale, og det er skjult for fremmede ryttere du ikke har scoutet. To forskellige ting kan begge nævne alder her, og de svarer på forskellige spørgsmål: 'Alder ved målet' er hvornår denne projektion forventer at hans nuværende vækst når mål-båndet, hvilket kan ske længe før hans karrieretop (alder 27-28), hvis han stadig har år med udviklingsrum tilbage. En rytter hvis niveau stadig er langt fra målet får i stedet en ærlig 'Stort spring til målet'-linje frem for et forkert 'Nærmer sig målet', som er forbeholdt ryttere der reelt er tæt på."
