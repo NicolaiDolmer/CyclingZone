@@ -147,6 +147,17 @@ export function createSeasonStartMemoryDb(db: Tables) {
       });
       return Promise.resolve({ data: { status: "pending" }, error: null });
     }
+    if (name === "release_expired_rider_8875") {
+      const rider = db.riders.find((r) => r.id === args.p_rider_id && r.team_id === args.p_team_id && !r.pending_team_id
+        && r.contract_end_season != null && Number(r.contract_end_season) <= Number(args.p_season_number));
+      if (!rider) return Promise.resolve({ data: "changed", error: null });
+      if ((db.auctions ?? []).some((a) => a.rider_id === rider.id && ["active", "extended"].includes(String(a.status)))) {
+        return Promise.resolve({ data: "on_auction", error: null });
+      }
+      Object.assign(rider, { team_id: null, pending_team_id: null, salary: null, contract_length: null,
+        contract_end_season: null, acquired_at: null, ...(rider.is_academy === true ? { is_academy: false } : {}) });
+      return Promise.resolve({ data: "released", error: null });
+    }
     throw new Error(`Memory db: unsupported rpc ${name}`);
   }
 

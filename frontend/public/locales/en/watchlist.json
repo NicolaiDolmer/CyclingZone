@@ -36,5 +36,17 @@
   "pagination": "Showing {from}–{to} of {total}",
   "prev": "Previous",
   "next": "Next",
-  "auctionStarted": "Auction started.\n\nNote: you now lead auctions equal to {total} riders (max {max}). The cap is a hard limit, so you cannot win more riders than your squad can hold."
+  "auctionStarted": "Auction started.\n\nNote: you now lead auctions equal to {total} riders (max {max}). The cap is a hard limit, so you cannot win more riders than your squad can hold.",
+  "suggestions": {
+    "title": "You're not following any riders yet.",
+    "titleShort": "You're not following anyone yet.",
+    "body": "Here are the ones on auction right now. Tap the star to follow one.",
+    "bodyShort": "Here are the ones on auction right now.",
+    "searchAll": "Search all riders",
+    "searchAllShort": "All riders",
+    "follow": "Follow",
+    "more": "{count, plural, one {# more rider on auction} other {# more riders on auction}}",
+    "following": "{count, plural, one {You're following # rider.} other {You're following # riders.}}",
+    "showList": "Show my watchlist"
+  }
 }

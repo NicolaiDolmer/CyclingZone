@@ -1,4 +1,6 @@
 {
+  "version": "7.695",
+  "date": "2026-12-23",
   "changes": [
     {
       "category": "fixed",
@@ -13,7 +15,9 @@
         "title": "Raske ryttere står ikke længere som skadede",
         "body": "En rytter, der forlod sit hold som skadet, kunne beholde skademærket, efter at han var blevet rask. Nu forsvinder det, når skaden er slut."
       },
-      "refs": [9302]
+      "refs": [
+        9302
+      ]
     }
   ]
 }

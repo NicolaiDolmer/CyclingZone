@@ -29,7 +29,7 @@ export default function SeasonPicker({ seasons, activeNumber, current, onSelect 
             type="button"
             onClick={() => { if (!active) onSelect(s.number); }}
             aria-pressed={active}
-            className={`px-3 py-1 font-data text-xs whitespace-nowrap transition-colors ${
+            className={`min-h-11 px-3 py-1 font-data sm:min-h-0 text-xs whitespace-nowrap transition-colors ${
               active ? "bg-cz-sidebar font-semibold text-cz-sidebar-1" : "bg-cz-card text-cz-2 hover:text-cz-1"
             }`}
           >
