@@ -340,8 +340,10 @@ export function canSetTrainingToday(row: Pick<R5Row, "racing" | "fields" | "race
  * Faar rytteren holdlinjens og gruppeknappens valg med? Valget gemmes som hans plan og gaelder
  * ogsaa de naeste dage, saa en rytter, skaden holder ude resten af dagen, er med: ellers ville han traene
  * efter den gamle plan, naar han er rask igen (#9339). Hans egne pas i dag er stadig laast.
+ * #9173: med eget program gaelder valget kun i dag, saa han er kun med, naar der er et pas at gemme.
  */
-export function takesTeamTraining(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots">): boolean {
+export function takesTeamTraining(row: Pick<R5Row, "racing" | "fields" | "raceFieldsKnown" | "ranSlots" | "onProgram" | "todayOff">): boolean {
+  if (row.onProgram) return !row.todayOff && canSetTrainingToday(row);
   // Et skadet pas er her et frit pas: styrter han i dagens loeb, er resten af dagen skadet.
   const fields = row.fields.map((f) => (f === INJURED ? null : f));
   return !row.racing || canSetTrainingToday({ ...row, fields });
@@ -698,6 +700,10 @@ export type R5Row = {
   raceFieldsKnown?: boolean;
   /** #9157: dagens felter, der allerede er koert (kvittering), og som ikke kan aendres. */
   ranSlots?: ReadonlySet<number>;
+  /** #9173: har rytteren sit eget program? Saa gaelder et valg paa I dag kun i dag. */
+  onProgram?: boolean;
+  /** #9173 ID-43: hans valg for i dag kan ikke gemmes (kontakten er slukket), saa der er intet at vaelge. */
+  todayOff?: boolean;
 };
 
 export type OverviewKey = "training" | "racing" | "tired" | "noProgram";
@@ -801,7 +807,7 @@ export function sortR5Rows<T extends R5Row>(rows: readonly T[], sort: Sort): T[]
  */
 export function teamLine(
   selected: ReadonlySet<string>,
-  shown: readonly Pick<R5Row, "id" | "racing" | "fields" | "raceFieldsKnown" | "ranSlots">[],
+  shown: readonly Pick<R5Row, "id" | "racing" | "fields" | "raceFieldsKnown" | "ranSlots" | "onProgram" | "todayOff">[],
 ): { kind: "selected" | "team"; ids: string[] } {
   // #9157: en rytter med loeb paa een loebsdag traener de andre og er med.
   const selectable = shown.filter(takesTeamTraining).map((r) => r.id);

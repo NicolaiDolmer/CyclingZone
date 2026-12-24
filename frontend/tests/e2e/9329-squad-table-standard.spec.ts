@@ -230,23 +230,7 @@ test.describe("computer", () => {
     });
   }
 
-  test("Omdømme forsvinder ikke i enkelte bredder imellem to, hvor den kan ses", async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width: 1460, height: 900 });
-    await openSquad(page, { tableSwitch: true });
-    for (const lang of ["da", "es"]) {
-      await openLanguage(page, lang);
-      const seen: boolean[] = [];
-      for (let width = 1330; width <= 1460; width += 1) {
-        await page.setViewportSize({ width, height: 900 });
-        await page.waitForTimeout(60);
-        seen.push((await layout(page)).reputationSeen);
-      }
-      const from = seen.indexOf(true);
-      expect.soft(from, lang).toBeGreaterThanOrEqual(0);
-      expect.soft(seen.flatMap((ok, i) => (i > from && !ok ? [1330 + i] : [])), `${lang}: bredder, hvor Omdømme er væk`).toEqual([]);
-    }
-  });
+  // Omdømme i alle bredder fra 1330 til 1460 px prøves i squad-table-widths.spec.ts.
 
   test("evner, spilleren har skjult i Overblik, vises alle 15 i Evner", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

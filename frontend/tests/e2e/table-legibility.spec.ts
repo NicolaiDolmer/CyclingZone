@@ -5,6 +5,10 @@ import { openTable, tableReady, type TablePage, TABLES } from "./lib/table-legib
 // #9329 (ejer 23/12): intet skåret af, luft mellem kolonnerne, hele ord i overskrifterne, og alt,
 // der kan ses uden at rulle i den gamle tabel ved 1440 px, kan også ses i den nye.
 
+// Uden dette kører en fil i én arbejder, prøve for prøve: 7-9 min i samme lane (24/12).
+// Hver prøve har sin egen side, så de kan køre samtidig og deles mellem lanerne.
+test.describe.configure({ mode: "parallel" });
+
 test.describe("Brede tabeller kan læses (#9329)", () => {
   test.skip(({ isMobile }) => isMobile, "computerens tabel");
 

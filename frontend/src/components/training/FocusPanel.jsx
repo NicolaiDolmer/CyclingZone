@@ -185,7 +185,8 @@ export default function FocusPanel({
           )}
 
           <div className="ms-auto flex items-center gap-2">
-            {focus && (
+            {/* #9173: uden `onClear` er der ingen plan at fjerne; rytteren følger sit eget program. */}
+            {focus && onClear && (
               <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onClear}>
                 {t("dayPanel.clear")}
               </Button>

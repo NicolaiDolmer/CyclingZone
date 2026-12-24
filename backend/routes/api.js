@@ -307,6 +307,7 @@ import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #923
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
 import { isConfirmedClear, isConfirmedDbRejection, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
+import { createYouthSeatsRouter } from "./youthSeats.js"; // #8931
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
 import { RACE_DAY_DEVELOPMENT_FLAG_KEY } from "../lib/raceDayDevelopmentFlag.js";
@@ -1111,6 +1112,7 @@ router.use("/training/train-now", createTrainNowRouter({
 router.use("/youth-race-opt-out", createYouthRaceOptOutRouter({
   supabase, requireAuth, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter, captureExceptionFn: captureException,
 }));
+router.use("/youth-seat", createYouthSeatsRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter, captureExceptionFn: captureException })); // #8931
 // #6000: traeningsgrupper (beta). Ogsaa foer `/training/:riderId`.
 router.use("/training/groups", createTrainingGroupsRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter,
@@ -3466,9 +3468,7 @@ router.get("/training/me", requireAuth, async (req, res) => {
       const fatigue = outlook ? outlook.fatigue : row.fatigue;
       // #8054: ukendt træthed lige nu ("—") giver ingen skadesrisiko frem for risikoen ved 0.
       // Fladerne tåler null (højrisiko-markering og dagens beslutning springer rytteren over).
-      const risk = outlook && fatigue == null
-        ? null
-        : injuryRisk({ intensity: program.intensity, fatigue: Number(fatigue ?? 0) });
+      const riskAt = (intensity) => (outlook && fatigue == null ? null : injuryRisk({ intensity, fatigue: Number(fatigue ?? 0) }));
       condition[row.rider_id] = {
         form: outlook?.form ?? row.form,
         fatigue,
@@ -3480,7 +3480,9 @@ router.get("/training/me", requireAuth, async (req, res) => {
         injury_race_days_left: row.injury_race_days_left ?? null,
         // #7412: skadechippen forklarer aarsagen (race_crash / training_overload / illness).
         injury_cause: row.injury_cause ?? null,
-        risk,
+        risk: riskAt(program.intensity),
+        // #9173: dagens valg eller et program kan være hårdt, selv om det faste valg ikke er. Siden ved, hvad han træner i dag.
+        risk_hard: riskAt("hard"),
       };
     }
 
