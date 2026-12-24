@@ -505,14 +505,13 @@ export function StandardDataTable({
     { shrink: shrink || fill || twoLinesWhenNarrow, virtual: virtualize && rows.length > VIRTUAL_ROWS_OVER, rows: rows.length, twoLines: twoLinesWhenNarrow },
   );
 
-  // Den lille tekst kun, hvor pladsen kræver det (ejer 23/12). Efter breddemålingen, og uden
-  // afhængigheder med vilje: enhver tegning kan have bragt bredere indhold.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Den lille tekst kun, hvor pladsen kræver det (ejer 23/12). Efter breddemålingen, og hver
+  // gang rækker eller kolonner er nye: de kan have bragt bredere indhold.
   useLayoutEffect(() => {
     const frame = tableRef.current?.parentElement;
     if (!fitText || form !== "table" || smallText || !hasRows || !frame) return;
     if (frame.scrollWidth > frame.clientWidth + 1) setSqueeze({ key: contentKey, level: level + 1 });
-  });
+  }, [fitText, form, smallText, hasRows, contentKey, level, rows, columns]);
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
   const [message, setMessage] = useState("");

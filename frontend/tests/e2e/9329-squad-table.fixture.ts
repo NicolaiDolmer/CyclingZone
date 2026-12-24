@@ -10,7 +10,9 @@ const LAST = ["Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"];
 const ROLES = ["gc", "brostensrytter", "tt", "climber", "sprinter", "puncheur", "rouleur"];
 const WORDS = [12, 35, 55, 75, 95];
 
-const INJURED_UNTIL = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+/** Prøvens faste tidspunkt; openSquad sætter browserens ur til det samme. */
+const NOW = Date.parse("2026-12-20T14:00:00Z");
+const INJURED_UNTIL = new Date(NOW + 9 * 86_400_000).toISOString().slice(0, 10);
 
 type SquadRow = Record<string, unknown> & { id: string; firstname: string; lastname: string };
 
@@ -102,7 +104,7 @@ export async function installSquad(page: Page, { tableSwitch, shared = true, lea
   await on("**/rest/v1/transfer_listings*", (route) => json(route, [{ id: "listing-1", rider_id: LISTED.id, asking_price: ASKING_PRICE, status: "open" }]));
   await on("**/rest/v1/auctions**", (route) => (route.request().url().includes("current_bidder_id=eq.")
     ? json(route, [])
-    : json(route, [{ id: "auction-1", rider_id: ON_AUCTION.id, current_price: CURRENT_BID, calculated_end: new Date(Date.now() + 5 * 3_600_000).toISOString(), status: "active", is_flash: false }])));
+    : json(route, [{ id: "auction-1", rider_id: ON_AUCTION.id, current_price: CURRENT_BID, calculated_end: new Date(NOW + 5 * 3_600_000).toISOString(), status: "active", is_flash: false }])));
   await on("**/rest/v1/riders**", (route) => {
     const url = decodeURIComponent(route.request().url());
     const rows = url.includes("pending_team_id=eq.") ? INCOMING : url.includes(`team_id=eq.${TEST_TEAM.id}`) ? (leaving ? SQUAD.map((r) => (r === EXPIRED ? { ...r, contract_end_season: 0 } : r)) : SQUAD) : RIDERS;
@@ -112,6 +114,7 @@ export async function installSquad(page: Page, { tableSwitch, shared = true, lea
 }
 
 export async function openSquad(page: Page, options: SquadOptions): Promise<{ saved: Record<string, string> }> {
+  await page.clock.setFixedTime(new Date(NOW));
   await stabilizePage(page);
   await installNetworkMocks(page);
   const state = await installSquad(page, options);
