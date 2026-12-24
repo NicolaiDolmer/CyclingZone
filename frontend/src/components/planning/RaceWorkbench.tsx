@@ -74,6 +74,7 @@ import {
   suggestSquad,
   squadOnTop,
   withCaptain,
+  markPageCaptain,
   withoutPageCaptain,
   chooseRole,
   proposalsToDraft,
@@ -263,8 +264,6 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [topIds, setTopIds] = useState<string[]>([]);
   // Kaptajnen, fladen selv har valgt: han skifter til en bedre, indtil spilleren selv vaelger en kaptajn.
   const autoCaptain = useRef<string | null>(null);
-  // Kaptajnen, siden sidst selv valgte, ogsaa efter flere til- og fravalg: han viger for en Sprinter.
-  const pageCaptain = useRef<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   // #9504: et gem fik intet svar, saa `saved` er maaske ikke laengere det, serveren har. Fladen er ugemt, til
   // et nyt gem lykkes, eller loebet er hentet igen.
@@ -363,7 +362,6 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setSaved(EMPTY_SELECTION);
     setTopIds([]);
     autoCaptain.current = null;
-    pageCaptain.current = null;
     setProfilesLoading(true);
     setStageIndex(0);
     setStagePicked(false);
@@ -496,7 +494,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const blockReason = dirty && clientErrors.length ? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
 
   // Holdet koerer for sprinteren alene: siden siger, at der ikke mangler en kaptajn, mens valget er ugemt.
-  const sprinterLeads = view === "squad" && dirty && !readOnly && sprintLeaderAllowed && !!sel.sprintCaptainId && !sel.captainId
+  const sprinterLeads = view === "squad" && dirty && !readOnly && sprintLeaderAllowed && !!sel.sprintCaptainId && !sel.captainId && !sel.coCaptainId
     ? t("squad.sprinterLeads")
     : null;
 
@@ -524,22 +522,15 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     if (gate.current()) return;
     const filled = withCaptain(next, { rows: raceRows, sprintLeaderAllowed, preferId: saved.captainId });
     autoCaptain.current = filled === next ? null : filled.captainId;
-    if (filled !== next) pageCaptain.current = filled.captainId;
-    edit(filled);
+    edit(markPageCaptain(next, filled));
   };
 
   const setRole = (riderId: string, role: RoleKey) => {
     const chosen = chooseRole(sel, riderId, role);
-    // En gemt kaptajn er spillerens, ogsaa selv om siden foreslog ham.
-    const next = role === "sprint_captain" && sel.captainId !== saved.captainId
-      ? withoutPageCaptain(chosen, pageCaptain.current, sprintLeaderAllowed)
-      : chosen;
+    const next = role === "sprint_captain" ? withoutPageCaptain(chosen, { sprintLeaderAllowed, savedCaptainId: saved.captainId }) : chosen;
     if (!next.captainId) fillCaptain(next);
     else {
-      if (role === "captain") {
-        autoCaptain.current = null;
-        pageCaptain.current = null;
-      }
+      if (role === "captain") autoCaptain.current = null;
       edit(next);
     }
   };
@@ -794,8 +785,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     }
     if (next) {
       autoCaptain.current = null;
-      pageCaptain.current = null;
-      edit(next);
+      // Forslaget er noget, spilleren selv har bedt om: dets kaptajn bliver, ogsaa hvis en Sprinter vaelges.
+      edit({ ...next, pageCaptainId: null });
       setTopIds(next.riderIds);
     }
     setNote(problem ?? t("race.suggested"));
@@ -805,8 +796,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     const { selection, skipped } = copySquadFrom({ source: source.riders, rows, max: size.max, sprintLeaderAllowed, current: sel });
     setCopyOpen(false);
     autoCaptain.current = null;
-    const next = withCaptain(selection, { rows: raceRows, sprintLeaderAllowed });
-    pageCaptain.current = next === selection ? null : next.captainId;
+    const next = markPageCaptain(selection, withCaptain(selection, { rows: raceRows, sprintLeaderAllowed }));
     edit(next);
     setTopIds(next.riderIds);
     setNote(skipped > 0 ? t("race.copied", { name: source.race.name, skipped }) : t("race.copiedAll", { name: source.race.name }));
@@ -1324,6 +1314,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         )}
       </header>
 
+      {/* Linjen staar i tabellen paa telefon; statusfeltet er der altid, saa en skaermlaeser hoerer den komme. */}
+      {inSheet && <p className="sr-only" role="status">{sprinterLeads}</p>}
       {(blockReason || note || (!inSheet && sprinterLeads) || outlookText || saveState === "saved" || saveError || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
         <div className="border-b border-cz-border px-4 py-2 text-xs" role="status">
           {data?.lineup_locked && !withdrawnLocked && <p className="text-cz-2">{t("race.locked")}</p>}

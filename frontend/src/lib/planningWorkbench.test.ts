@@ -33,6 +33,7 @@ import {
   squadOnTop,
   normalizeSquadSort,
   withCaptain,
+  markPageCaptain,
   withoutPageCaptain,
   chooseRole,
   nextSort,
@@ -1041,12 +1042,23 @@ test("#8419: en kaptajn, spilleren selv har fravalgt, vaelges ikke igen, foer sp
 });
 
 test("#8419: sidens egen kaptajn viger for en Sprinter, spillerens egen aldrig", () => {
-  const sel = { riderIds: ["a", "b", "c"], captainId: "c", coCaptainId: null, sprintCaptainId: "b", hunterId: null, freeRoleIds: [], luxuryHelperId: null } as any;
-  assert.equal(withoutPageCaptain(sel, "c", true).captainId, null);
-  assert.equal(withoutPageCaptain(sel, "c", true).sprintCaptainId, "b");
-  assert.equal(withoutPageCaptain(sel, "a", true), sel, "kaptajnen er en anden end den, siden valgte");
-  assert.equal(withoutPageCaptain(sel, null, true), sel, "siden har ikke valgt nogen");
-  assert.equal(withoutPageCaptain(sel, "c", false), sel, "loebets regler kraever en kaptajn");
+  const sel = { riderIds: ["a", "b", "c"], captainId: "c", pageCaptainId: "c", coCaptainId: null, sprintCaptainId: "b", hunterId: null, freeRoleIds: [], luxuryHelperId: null } as any;
+  const rules = { sprintLeaderAllowed: true, savedCaptainId: null };
+  assert.equal(withoutPageCaptain(sel, rules).captainId, null);
+  assert.equal(withoutPageCaptain(sel, rules).sprintCaptainId, "b");
+  const own = chooseRole(sel, "c", "captain");
+  assert.equal(withoutPageCaptain(own, rules), own, "spilleren har selv valgt ham");
+  assert.equal(withoutPageCaptain(sel, { ...rules, savedCaptainId: "c" }), sel, "han er gemt");
+  assert.equal(withoutPageCaptain(sel, { ...rules, sprintLeaderAllowed: false }), sel, "loebets regler kraever en kaptajn");
+  const shared = { ...sel, coCaptainId: "a" };
+  assert.equal(withoutPageCaptain(shared, rules), shared, "en delt kaptajn kraever en kaptajn");
   const noSprinter = { ...sel, sprintCaptainId: null };
-  assert.equal(withoutPageCaptain(noSprinter, "c", true), noSprinter);
+  assert.equal(withoutPageCaptain(noSprinter, rules), noSprinter);
+});
+
+test("#8419: en delt kaptajn, siden rykker op, er stadig spillerens leder", () => {
+  const before = { riderIds: ["a", "b"], captainId: null, coCaptainId: "a", sprintCaptainId: null, hunterId: null, freeRoleIds: [], luxuryHelperId: null } as any;
+  assert.equal(markPageCaptain(before, { ...before, captainId: "a", coCaptainId: null }).pageCaptainId, null);
+  assert.equal(markPageCaptain(before, { ...before, captainId: "b" }).pageCaptainId, "b");
+  assert.equal(markPageCaptain(before, before), before);
 });

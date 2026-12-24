@@ -54,6 +54,8 @@ export interface Selection {
   cleared?: boolean;
   /** #8419: kaptajner, spilleren selv har taget rollen fra i kladden. De vaelges ikke igen af fladen. Sendes aldrig. */
   declinedCaptainIds?: string[];
+  /** #8419: kaptajnen, siden selv har valgt i kladden. Han viger for en Sprinter alene. Sendes aldrig. */
+  pageCaptainId?: string | null;
 }
 
 export type RoleKey =
@@ -335,7 +337,7 @@ export function chooseRole(sel: Selection, riderId: string, role: RoleKey): Sele
   const next = setRiderRole(sel, riderId, role);
   if (role !== "captain" && sel.captainId !== riderId) return next;
   const others = (sel.declinedCaptainIds ?? []).filter((id) => id !== riderId);
-  return { ...next, declinedCaptainIds: role === "captain" ? others : [...others, riderId] };
+  return { ...next, pageCaptainId: null, declinedCaptainIds: role === "captain" ? others : [...others, riderId] };
 }
 
 /**
@@ -1262,12 +1264,26 @@ export function withCaptain(
 }
 
 /**
- * Koerer holdet for sprinteren alene, viger en kaptajn, som siden selv har valgt (`pageCaptainId`). En kaptajn,
- * spilleren har valgt eller gemt, roeres ikke, og i loeb, der kraever en kaptajn, aendres intet.
+ * Husker i kladden, at siden selv valgte kaptajnen (`filled` er svaret fra `withCaptain`). Rykkede den en delt
+ * kaptajn op, er han stadig spillerens egen leder og faar intet maerke.
  */
-export function withoutPageCaptain(sel: Selection, pageCaptainId: string | null, sprintLeaderAllowed: boolean): Selection {
-  if (!sprintLeaderAllowed || !sel.sprintCaptainId || !pageCaptainId || sel.captainId !== pageCaptainId) return sel;
-  return { ...sel, captainId: null };
+export function markPageCaptain(before: Selection, filled: Selection): Selection {
+  if (filled === before) return before;
+  return { ...filled, pageCaptainId: filled.captainId === before.coCaptainId ? null : filled.captainId };
+}
+
+/**
+ * Koerer holdet for sprinteren alene, viger en kaptajn, som siden selv har valgt. En kaptajn, spilleren har valgt
+ * eller gemt (`savedCaptainId`), roeres ikke, og i loeb, der kraever en kaptajn, aendres intet. Har holdet en delt
+ * kaptajn, bliver kaptajnen ogsaa: uden ham kan truppen ikke gemmes.
+ */
+export function withoutPageCaptain(
+  sel: Selection,
+  { sprintLeaderAllowed, savedCaptainId }: { sprintLeaderAllowed: boolean; savedCaptainId: string | null },
+): Selection {
+  if (!sprintLeaderAllowed || !sel.sprintCaptainId || sel.coCaptainId) return sel;
+  if (!sel.captainId || sel.captainId !== sel.pageCaptainId || sel.captainId === savedCaptainId) return sel;
+  return { ...sel, captainId: null, pageCaptainId: null };
 }
 
 /** Bedste vaerdi pr. kolonne blandt ledige ryttere (til fremhaevning). */

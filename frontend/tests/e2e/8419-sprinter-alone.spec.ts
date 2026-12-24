@@ -40,6 +40,9 @@ test("sidens egen kaptajn forsvinder, når spilleren vælger en Sprinter, og tru
   if (isPhone()) {
     const first = (await page.getByTestId("planning-squad-row").first().boundingBox())!;
     expect((await line(page).first().boundingBox())!.y).toBeLessThan(first.y);
+    // Linjen spaender praecis over de kolonner, telefonen viser.
+    const row = page.getByTestId("planning-sprinter-leads").locator("td");
+    expect(await row.evaluate((td) => (td as HTMLTableCellElement).colSpan - [...td.closest("table")!.querySelectorAll("thead th")].filter((th) => getComputedStyle(th).display !== "none").length)).toBe(0);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   const sent = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/selection"));
@@ -66,4 +69,15 @@ test("løb, der kræver en kaptajn, er som i dag", async ({ page }) => {
   await role(page, "Nebiyu Berhane").selectOption("sprint_captain");
   await expect.poll(() => roles(page)).toContain("captain");
   await expect(line(page)).toHaveCount(0);
+});
+
+test("har holdet en delt kaptajn, bliver kaptajnen, og truppen kan gemmes", async ({ page }) => {
+  await open(page);
+  await role(page, "Nebiyu Berhane").selectOption("rider");
+  await expect.poll(() => roles(page)).toContain("captain");
+  await role(page, "Axel Andersson").selectOption("co_captain");
+  await role(page, "Nebiyu Berhane").selectOption("sprint_captain");
+  await expect.poll(() => roles(page)).toContain("captain");
+  await expect(line(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first()).toBeEnabled();
 });
