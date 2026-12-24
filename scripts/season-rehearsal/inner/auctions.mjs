@@ -131,7 +131,7 @@ export async function blocked(db, supabase) {
   result('B01', answer?.status === 'waiting' && String(answer.blockers) === 'auctions' && !closed ? 0 : 1);
 }
 
-// Wages nobody could pay never stop a team's transfers (owner 23/12). Only the debt ceiling does, and it counts its own streak.
+// Wages nobody could pay never mark a team (owner 23/12). Only the debt ceiling does, and it counts its own streak. The mark closes new loans, never trading (#9670).
 export const WAGE_FREEZE = `SELECT (SELECT count(*) FROM teams t JOIN rehearsal.teams_before b ON b.id = t.id
     WHERE ${MANAGER} AND t.transfer_frozen AND NOT COALESCE(b.transfer_frozen, false) AND COALESCE(t.debt_breach_streak, 0) = 0)
   + (SELECT count(*) FROM notifications n WHERE n.metadata::text LIKE '%emergencyLoanEscalation%'

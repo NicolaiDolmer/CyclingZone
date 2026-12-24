@@ -22,7 +22,9 @@ export async function loadLoanBlock({ supabase, team, now }: {
   if (team.transfer_frozen) {
     const code = frozenReason(team);
     // #8875: med kontakten tændt spærrer lønmangel aldrig et hold, så teksten nævner kun gælden.
-    const debtOnly = code === "error.loanTeamFrozenDebt" && await isAuctionsCrossSeasonOn(supabase);
+    // Kontakten vælger kun ordlyden: kan den ikke læses, vises den fulde tekst, og lånesiden virker stadig.
+    const debtOnly = code === "error.loanTeamFrozenDebt"
+      && await isAuctionsCrossSeasonOn(supabase).catch(() => false); /* swallow-ok: vælger kun en tekst */
     return { code: debtOnly ? "error.loanTeamFrozenDebtOnly" : code, params: {} };
   }
   const gate = await evaluateTeamLoanGate(team.id, supabase, now);

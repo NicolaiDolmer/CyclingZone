@@ -85,6 +85,9 @@ test("#9670 gældsteksten siger, at kun lån er lukket; et hold på pause får a
   const crossing = client({ app_config: [{ key: "auctions_cross_season_8875", value: "on" }] });
   assert.equal((await loadLoanBlock({ now: NOW, supabase: crossing, team: { ...debt, is_frozen: false } }))?.code, "error.loanTeamFrozenDebtOnly");
   assert.equal((await loadLoanBlock({ now: NOW, supabase: crossing, team: { ...debt, is_frozen: true } }))?.code, "error.loanTeamFrozen");
+  // Kan kontakten ikke læses, må lånesiden ikke fejle: så vises den fulde tekst.
+  const unreadable = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "timeout" } }) }) }) }) };
+  assert.equal((await loadLoanBlock({ now: NOW, supabase: unreadable, team: { ...debt, is_frozen: false } }))?.code, "error.loanTeamFrozenDebt");
   const paused = await loadLoanBlock({ now: NOW, supabase: client({}), team: { ...debt, is_frozen: true } });
   assert.equal(paused?.code, "error.loanTeamFrozen");
 
