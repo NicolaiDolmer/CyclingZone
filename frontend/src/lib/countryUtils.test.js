@@ -146,3 +146,7 @@ test("sortCountryCodesByName — alfabetisk efter det viste navn, pr. sprog", ()
   // Muterer ikke input
   assert.deepEqual(codes, ["ad", "at", "ch", "de", "dk", "se"]);
 });
+
+test("#8746: Færøerne, Mongoliet og Uganda har cykelforbundets kode, ikke bare to bogstaver", () => {
+  assert.deepEqual(["fo", "mn", "ug"].map(getCountryCode3), ["FRO", "MGL", "UGA"]);
+});
