@@ -550,6 +550,8 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
   const suggestionCount = pendingSuggestionCount(riders);
   const statusSummary = plannerStatusSummary({ riders, today, leadupDays });
 
+  // Et tryk i listen markerer ikke kurven: dens linje om maalet ville skubbe listen ned (raekken viser maalet selv).
+  const curveRiderId = selected?.mode === "rider" && !selected.fromList ? selected.id : null;
   const drawer = selectedRace || selectedRider ? (
     <PlannerDrawer
       mode={selectedRace ? "race" : "rider"}
@@ -650,7 +652,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
           riders={riders} races={boardRaces} today={today} leadupDays={leadupDays}
           filter={viewFilter}
           selectedRaceId={selected?.mode === "race" ? selected.id : null}
-          selectedRiderId={selected?.mode === "rider" ? selected.id : null}
+          selectedRiderId={curveRiderId}
           onSelectRace={(id: string) => setSelected({ mode: "race", id })}
           onSelectRider={(id: string) => setSelected({ mode: "rider", id })}
           onRetarget={onRetarget}
@@ -667,28 +669,30 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
         <MobileLanes
           riders={riders} races={boardRaces} filter={viewFilter} today={today}
           selectedRaceId={selected?.mode === "race" ? selected.id : null}
-          selectedRiderId={selected?.mode === "rider" ? selected.id : null}
+          selectedRiderId={curveRiderId}
           onSelectRace={(id: string) => setSelected({ mode: "race", id })}
           onSelectRider={(id: string) => setSelected({ mode: "rider", id })}
         />
       </div>
 
       {/* Detaljerne lige under kurven, som paa den gamle Formplan: spilleren ser dem dér, hvor der trykkes. */}
-      {drawer && !selected?.fromList && <div className="mb-[14px]">{drawer}</div>}
+      {drawer && !selected?.fromList && <div data-testid="season-form-drawer" className="mb-[14px]">{drawer}</div>}
 
       {/* Maalene: op til maxPerRider pr. rytter, assistentens udkast med acceptér og nulstil. */}
-      <PlannerSquad
-        riders={riders} races={races} maxPerRider={maxPerRider} months={months}
-        today={today} paybackDays={paybackDays} busy={busy} divisionPending={divisionPending}
-        selectedRiderId={selected?.mode === "rider" ? selected.id : null}
-        onCreatePeak={onCreatePeak}
-        onRetarget={onRetarget}
-        onRemovePeak={onRemovePeak}
-        onSelectRider={(id: string) => setSelected({ mode: "rider", id, fromList: true })}
-        onAcceptSuggestion={onAcceptSuggestion}
-        onDismissSuggestion={onDismissSuggestion}
-      />
-      {drawer && selected?.fromList && <div ref={drawerRef} className="mt-[14px] scroll-my-20">{drawer}</div>}
+      <div data-testid="season-form-list">
+        <PlannerSquad
+          riders={riders} races={races} maxPerRider={maxPerRider} months={months}
+          today={today} paybackDays={paybackDays} busy={busy} divisionPending={divisionPending}
+          selectedRiderId={selected?.mode === "rider" ? selected.id : null}
+          onCreatePeak={onCreatePeak}
+          onRetarget={onRetarget}
+          onRemovePeak={onRemovePeak}
+          onSelectRider={(id: string) => setSelected({ mode: "rider", id, fromList: true })}
+          onAcceptSuggestion={onAcceptSuggestion}
+          onDismissSuggestion={onDismissSuggestion}
+        />
+      </div>
+      {drawer && selected?.fromList && <div ref={drawerRef} data-testid="season-form-drawer" className="mt-[14px] scroll-my-20">{drawer}</div>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
-import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed, previewAssistantProposals } from "../../src/preview/planningWorkbenchMock.ts";
 
 // #9504: en ryddet trup kan gemmes på den nye planlægningsside, og gemmet fortæller serveren, at
 // løbet er ryddet (så assistenten ikke fylder det igen). Kører på dansk (stabilizePage).
@@ -48,6 +48,12 @@ async function openPage(page: Page, { path = "/planning/workbench?show=list", cl
   return saves;
 }
 
+// Knappen skifter mellem hovedet og den faste bjælke, når hovedet er rullet ud: vent, til den står stille.
+async function saveSquad(page: Page) {
+  await page.waitForTimeout(250);
+  await page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first().click();
+}
+
 // Billeder til PR'en (kun med SHOT_DIR): de røde rammer er tegnet på, ikke en del af siden.
 async function shot(page: Page, name: string, marked: Locator[]) {
   if (!process.env.SHOT_DIR) return;
@@ -84,7 +90,7 @@ test("Ryd udtagelse: konsekvensen står ved knappen, og den tomme trup kan gemme
   await expect(page.getByTestId("planning-clear-hint")).toHaveText(HINT);
   await shot(page, "ryd-foer-tryk", [page.getByTestId("planning-clear-hint"), clear]);
   await clear.click();
-  const save = page.getByRole("button", { name: "Gem trup" }).first();
+  const save = page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first();
   await expect(bench).toContainText(ONE);
   await shot(page, "ryddet", [bench.getByText(ONE, { exact: true }), save]);
   await expect(save).toBeEnabled();
@@ -107,7 +113,7 @@ test("et løb, der er tomt uden at være ryddet, kan ryddes og huskes (#9504)", 
   // Løbet ligger i en senere uge, som kan være foldet sammen i listen.
   if (!(await row.count())) for (const week of await page.locator('button[aria-expanded="false"]').filter({ hasText: /^Uge \d+/ }).all()) await week.click();
   const bench = await openRace(page, EMPTY_RACE);
-  const save = page.getByRole("button", { name: "Gem trup" }).first();
+  const save = page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first();
   await expect(bench.getByRole("button", { name: "Ryd udtagelse" })).toBeVisible();
   await expect(bench.getByText(ONE, { exact: true })).toHaveCount(0);
   await expect(save).toBeDisabled();
@@ -149,7 +155,7 @@ test("rytterne taget ud én for én: assistenten udtager som før, og løbet sen
   for (const name of SMALL_SQUAD) await bench.getByRole("checkbox", { name: `Vælg ${name}` }).locator("visible=true").uncheck();
   await expect(bench).toContainText("Ingen ryttere udtaget. Assistenten udtager en hel trup, når løbet køres.");
   await expect(bench.getByText(ONE, { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0].rider_ids).toEqual([]);
   expect(saves[0]).not.toHaveProperty("cleared");
@@ -262,7 +268,7 @@ test("kan serveren ikke se, om et tomt løb er ryddet, siger arbejdsfladen det, 
   await expect(bench).toContainText(UNKNOWN);
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
   await expect(bench).toContainText(ONE);
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]).toMatchObject({ rider_ids: [], cleared: true });
 });
@@ -325,7 +331,7 @@ async function clearAndLose(page: Page, state: { committed: boolean; reads: bool
   const bench = await openRace(page, RACE_NAME);
   await expect(bench).toContainText(FULL);
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   return bench;
 }
 
@@ -385,7 +391,7 @@ test("et afmeldt løb, gemt uden svar, derefter Kassér: listen viser, at holdet
   await expect(row).toContainText("Afmeldt");
   const bench = await openRace(page, RACE_NAME);
   await bench.getByRole("button", { name: "Foreslå trup" }).click();
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   await expect(bench.getByRole("alert")).toBeVisible();
   await bench.getByRole("button", { name: "Kassér ændringer" }).click();
   await expect(bench.getByTestId("planning-unsaved-marker")).toHaveCount(0);
@@ -592,7 +598,14 @@ test("telefon: fortryder spilleren et løb med det samme, ender arket på det si
 
 // ── #8419: gennemgangen før beta ────────────────────────────────────────────
 test("Kopiér og Foreslå trup står kun på fanen Trup, og forslagslinjen forsvinder ved gem (#8419)", async ({ page }) => {
-  const saves = await openPage(page);
+  const saves = await openPage(page, { answers: async () => {
+    await page.route("**/api/races/selection/auto/propose", (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+      const body = request.postDataJSON();
+      return json(route, previewAssistantProposals(body.race_ids, body.overrides));
+    });
+  } });
   const bench = await openRace(page, RACE_NAME);
   const suggest = bench.getByRole("button", { name: "Foreslå trup" });
   await expect(suggest).toBeVisible();
@@ -604,7 +617,7 @@ test("Kopiér og Foreslå trup står kun på fanen Trup, og forslagslinjen forsv
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
   await suggest.click();
   await expect(bench).toContainText("Forslag til trup.");
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   await expect.poll(() => saves.length).toBe(1);
   await expect(bench).toContainText("Truppen er gemt.");
   await expect(bench).not.toContainText("Forslag til trup.");

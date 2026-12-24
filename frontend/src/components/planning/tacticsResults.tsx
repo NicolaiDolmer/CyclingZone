@@ -99,7 +99,7 @@ export function useTacticsResults({ raceId, enabled, stage, stagesCompleted, isS
   const hiddenSlot = ridden ? spoiler.hiddenSlotFor(stage) : null;
   const profile = profiles.find((p) => Number(p.stage_number ?? 1) === stage) ?? null;
   const after = ridden ? (
-    <div className="border-t border-cz-border p-3 sm:p-4" data-testid="planning-tactics-after">
+    <div className="border-t border-cz-border p-3 empty:hidden sm:p-4" data-testid="planning-tactics-after">
       <V6TacticsAfter
         key={key}
         raceId={raceId}

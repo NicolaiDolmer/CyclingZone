@@ -6,7 +6,7 @@
 // #8419 (ejer 26/11): fanerne er Trup · Taktik · Formtop · Startlister (punkt 6). I et etapeloeb har Match en
 // vaelger (Hele loebet / Etape N, punkt 7), og ruteprofilen foelger den valgte etape (punkt 8). Ingen
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -210,6 +210,9 @@ function savedFromResponse(body: SelectionResponse): Selection {
 // Serverens svar fra GET /api/races/:id/selection; siden laeser kun de felter den kender.
 type SelectionResponse = any;
 
+/** Kortets bredde (px), under hvilken tabellerne vises som paa telefon. */
+const NARROW_CARD = 600;
+
 const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(function RaceWorkbench(
   {
     race,
@@ -284,6 +287,20 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [expectedLoad, setExpectedLoad] = useState<Record<string, string> | null>(null);
   // Taktik-visningens gem (fanens eget, trykket af hovedets guld-knap) og om det kan trykkes lige nu.
   const tacticsRef = useRef<TacticsViewHandle>(null);
+  // Et smalt kort (fx ved siden af loebslisten paa en lille computerskaerm) faar telefonens tabeller: ellers laa
+  // form, rating og rutematch uden for kortet.
+  const sectionRef = useRef<HTMLElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return undefined;
+    const read = () => setNarrow(el.clientWidth > 0 && el.clientWidth < NARROW_CARD);
+    read();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // Fanens gem kan kun trykkes, naar fanen har en ugemt kladde: det er ogsaa tegnet paa en taktik-kladde.
   const [tacticsCanSave, setTacticsCanSave] = useState(false);
   const tacticsDraftRef = useRef(false);
@@ -1059,7 +1076,6 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             raceName={race.name}
             raceStart={raceStart}
             locked={locked}
-            compactMobile={inSheet}
             selectedIds={sel.riderIds}
             onPick={pickFromPeak}
             canPick={(riderId: string) => !readOnly && canPickRider(riderId)}
@@ -1090,7 +1106,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             {inSheet && matchSelect && <div className="border-t border-cz-border px-3 py-2">{matchSelect}</div>}
             {/* Mobil (punkt 2, kompakt): chip-raekken vaelger op til tre tal-kolonner; valget huskes. */}
             {onMobileColumns && (
-              <div className="flex flex-nowrap items-center gap-0.5 overflow-hidden border-t border-cz-border px-2.5 sm:hidden" role="group" aria-label={t("squad.columns")} data-testid="planning-column-chips">
+              <div className="flex flex-nowrap items-center gap-0.5 overflow-hidden border-t border-cz-border px-2.5 wide-table:hidden" role="group" aria-label={t("squad.columns")} data-testid="planning-column-chips">
                 {MOBILE_COLUMNS.filter((c) => c !== "load" || expectedLoad != null).map((c) => {
                   const on = (mobileColumns ?? []).includes(c);
                   return (
@@ -1149,6 +1165,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
   return (
     <section
+      ref={sectionRef}
+      data-narrow-table={narrow ? "" : undefined}
       aria-label={race.name}
       data-testid="planning-workbench"
       className="min-w-0 rounded-cz border border-cz-border bg-cz-card"

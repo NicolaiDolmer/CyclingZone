@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
-import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
+import { corsHeaders, installNetworkMocks, json, login, stabilizePage, TEST_TEAM } from "./fixtures.js";
 import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed, previewPeakBoard } from "../../src/preview/planningWorkbenchMock.ts";
 
 // #8419: det, den gamle planlægningsside kunne, som manglede eller var dårligere på den nye.
@@ -9,7 +9,7 @@ const DONE = 2; // etape 1 og 2 er kørt
 const race = PLANNING_SEASON_SEED.races.find((r) => r.id === RACE_ID)!;
 const isPhone = () => test.info().project.name.startsWith("mobile");
 
-async function open(page: Page, path: string, opts: { boardFails?: boolean; seasonFails?: () => boolean } = {}) {
+async function open(page: Page, path: string, opts: { boardFails?: boolean; seasonFails?: () => boolean; trainNowLockByRace?: Record<string, unknown> } = {}) {
   const on = (pattern: string, handle: (route: Route, url: URL) => unknown) => page.route(pattern, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") await route.fulfill({ status: 204, headers: corsHeaders(request) });
@@ -19,6 +19,7 @@ async function open(page: Page, path: string, opts: { boardFails?: boolean; seas
   await on("**/api/feature-flags**", (route) => json(route, { flags: { planning_workbench: true, planning_v2_default_8419: true } }));
   await on("**/api/races/selection/season**", (route) => (opts.seasonFails?.() ? fail(route) : json(route, {
     ...PLANNING_SEASON_SEED,
+    ...(opts.trainNowLockByRace ? { trainNowLockByRace: opts.trainNowLockByRace } : {}),
     races: PLANNING_SEASON_SEED.races.map((r) => (r.id === RACE_ID ? { ...r, stagesCompleted: DONE, raceClass: "GiroVuelta" } : r)),
   })));
   await on("**/api/races/*/selection", (route, url) => json(route, planningSelectionSeed(url.pathname.split("/").at(-2)!)));
@@ -169,4 +170,122 @@ test("telefon: et hurtigt tryk på et løb i Liste åbner arket, også før adre
   await page.goto("/planning/workbench");
   await expect(page.getByTestId("planning-race-sheet")).toContainText("Tour de Preview");
   await expect(page.getByRole("button", { name: "Liste", exact: true, includeHidden: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Trup: fjernes kaptajnen, får en anden rytter rollen, og truppen står samlet øverst", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  await expect(bench.getByTestId("planning-squad-row").first()).toBeVisible();
+  const ticks = await bench.getByTestId("planning-squad-row").evaluateAll((rows) => rows.map((r) => r.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked ?? false));
+  const chosen = ticks.filter(Boolean).length;
+  expect(chosen).toBeGreaterThan(1);
+  expect(ticks.slice(0, chosen).every(Boolean)).toBe(true);
+  await bench.getByRole("checkbox", { name: "Vælg Nebiyu Berhane" }).locator("visible=true").uncheck();
+  await expect(bench.getByText(/vælg en kaptajn/i).locator("visible=true")).toHaveCount(0);
+});
+
+test("Taktik: fristen for næste etape og gemt-mærket står på siden", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  await page.route("**/api/races/*/timeline**", (route) => json(route, { timeline_version: 2, created_at: "2026-12-14T15:00:00Z", events: [
+    { type: "stage_start", km: 0, params: { exact_km: 0, exact_time: 0, distance_km: 190, field_count: 2, profile_type: "flat" } },
+    { type: "finish", km: 190, params: { exact_km: 190, exact_time: 16000, win_type: "sprint", top: [{ rider_id: "wb-r01", rank: 1, gap: 0 }, { rider_id: "wb-r07", rank: 2, gap: 0 }] } },
+  ] }));
+  await page.route("**/rest/v1/race_results**", (route) => json(route, [1, 2].map((rank) => ({
+    id: `res-${rank}`, stage_number: 1, result_type: "stage", rank, rider_id: rank === 1 ? "wb-r01" : "wb-r07", rider_name: rank === 1 ? "Nebiyu Berhane" : "Axel Andersson", team_id: TEST_TEAM.id,
+  }))));
+  const bench = page.getByTestId("planning-workbench");
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Taktik" }).click();
+  await expect(bench.getByTestId("planning-tactics-lock")).toContainText(String(DONE + 1));
+  await bench.getByTestId("planning-tactics-strip").locator("[data-stage=\"1\"]").first().click();
+  await expect(bench.getByTestId("planning-tactics-after")).toContainText("Berhane"); // etape 1 er kørt: planen mod det, der skete
+  await noSidewaysScroll(page);
+});
+
+test("Formtop: rutematch, rating og risiko ses, før spilleren vælger", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Formtop" }).click();
+  const peak = bench.getByTestId("planning-peak");
+  for (const name of ["Rating", "Rutematch", ...(isPhone() ? [] : ["Type", "Alder", "Løbsdage"])]) await expect(peak.getByRole("columnheader", { name }).first()).toBeVisible();
+  await expect(peak.getByTestId("planning-peak-dip-risk").or(peak.getByTestId("planning-peak-locks-now")).locator("visible=true").first()).toBeVisible();
+  await noSidewaysScroll(page);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/formtop-${test.info().project.name}.png`, fullPage: true });
+});
+
+test("Rutematch: antal udtagne og Træn nu-låsen står i gitteret", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season", { trainNowLockByRace: { [RACE_ID]: { riderIds: ["wb-r01"], pressedAt: `${PLANNING_PREVIEW_TODAY}T08:12:00Z` } } });
+  const view = page.getByTestId("season-matrix-view");
+  await view.getByRole("button", { name: "Rutematch", exact: true }).click();
+  const grid = view.getByTestId("season-route-grid");
+  await expect(grid.getByTestId("season-route-status").filter({ hasText: /\d+\/8/ }).first()).toBeVisible();
+  await expect(grid.locator('td[data-locked="true"]')).toHaveCount(1);
+  await expect(grid.locator('td[data-locked="true"] button')).toHaveAttribute("aria-label", /Nebiyu Berhane/);
+  await noSidewaysScroll(page);
+});
+
+test("Et løb åbnet fra Sæson har en synlig vej tilbage", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season");
+  await page.getByTestId("season-timeline").getByRole("button").first().click();
+  await page.getByTestId("planning-back-to-season").click();
+  await expect(page.getByTestId("season-matrix-view")).toBeVisible();
+  await expect(page.getByTestId("planning-back-to-season")).toHaveCount(0);
+});
+
+test("Holdstrategi er sin egen side med vej tilbage til det samme løb", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  await page.getByTestId("planning-strategy-link").click();
+  const strategy = page.getByTestId("planning-strategy-page");
+  await expect(strategy.getByRole("heading", { name: "Holdstrategi", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/strategi-${test.info().project.name}.png` });
+  await strategy.getByRole("link", { name: "Tilbage til planlægning" }).click();
+  await expect(page).toHaveURL(new RegExp(`/planning/workbench\\?.*race=${RACE_ID}`));
+  await expect(page.getByTestId("planning-workbench")).toContainText(race.name);
+});
+
+test("Form: et tryk på en rytter i listen flytter ikke listen", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season");
+  await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
+  const lens = page.getByTestId("season-form-lens");
+  const list = lens.getByTestId("season-form-list");
+  await expect(list).toBeVisible();
+  const top = () => list.evaluate((el) => el.offsetTop);
+  const before = await top();
+  await list.getByRole("button", { name: /Nebiyu Berhane|Berhane/ }).locator("visible=true").first().click();
+  await expect(lens.getByTestId("season-form-drawer")).toBeInViewport();
+  expect(await top()).toBe(before);
+});
+
+test("Et smalt kort på computer viser alle tal uden at rulle, også i Formtop", async ({ page }) => {
+  test.skip(isPhone(), "gælder kort ved siden af løbslisten");
+  for (const width of [800, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    if (width === 800) await open(page, `/planning/workbench?race=${RACE_ID}`);
+    const bench = page.getByTestId("planning-workbench");
+    for (const [tab, id] of [["Trup", "planning-squad-row"], ["Formtop", "planning-peak-row"]] as const) {
+      await bench.getByTestId("planning-view-switch").getByRole("button", { name: tab }).click();
+      const table = bench.locator("table", { has: page.getByTestId(id) });
+      await expect(table).toBeVisible();
+      await expect.poll(() => table.evaluate((el) => el.scrollWidth - el.parentElement!.clientWidth), `${tab} ved ${width}`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("Telefon: tidslinjen åbner ved i dag, også efter den kommende sæson", async ({ page }) => {
+  test.skip(!isPhone(), "på computer er hele sæsonen synlig");
+  await open(page, "/planning/workbench?mode=season");
+  const line = page.getByTestId("season-timeline");
+  // Kun vandret: står "I dag" inden for tidslinjens egen ramme? (Siden selv må gerne være rullet nedad.)
+  const todayShown = () => line.getByText("I dag", { exact: true }).evaluate((el) => {
+    const label = el.getBoundingClientRect();
+    const frame = el.closest(".overflow-x-auto")!.getBoundingClientRect();
+    return label.left >= frame.left && label.right <= frame.right;
+  });
+  await expect.poll(todayShown).toBe(true);
+  const view = page.getByTestId("season-matrix-view");
+  await view.getByRole("button", { name: /kommende/ }).click();
+  await expect(line.getByRole("button").first()).toBeAttached();
+  await line.locator(".overflow-x-auto").evaluate((el) => { el.scrollLeft = 0; }); // spilleren ser den kommende sæson fra start
+  await view.getByRole("button", { name: /aktuel/ }).click();
+  await expect.poll(todayShown).toBe(true);
 });

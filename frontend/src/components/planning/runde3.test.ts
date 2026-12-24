@@ -289,7 +289,7 @@ test("squad columns (#7535 B): Status, Fatigue and Load are hidden by default, t
   assert.match(store, /function writeColumnsPref[\s\S]*?try \{[\s\S]*?\} catch/);
   // Kolonnevaelgeren er sidens egen titellinje (stroke-ikon, "Kolonner"), kun paa pc; mobilens chip-raekke er uaendret.
   assert.match(src, /<TableTitleBar[\s\S]*?columns=\{\{/);
-  assert.match(src, /className="hidden sm:block" data-testid="planning-squad-columns-bar"/);
+  assert.match(src, /className="hidden wide-table:block" data-testid="planning-squad-columns-bar"/);
   const race = readFileSync(new URL("./RaceWorkbench.tsx", import.meta.url), "utf8");
   assert.match(race, /data-testid="planning-column-chips"/);
 });

@@ -149,10 +149,12 @@ export default function PlanningHubPage() {
     const query = back.toString();
     return (
       <div className="max-w-[1600px] mx-auto" data-testid="planning-strategy-page">
-        <Link to={`/planning/workbench${query ? `?${query}` : ""}`} className={buttonClass({ variant: "secondary", size: "sm", className: "mb-3" })}>
-          <ChevronLeftIcon size={14} aria-hidden="true" />
-          {t("hub.backToPlanning")}
-        </Link>
+        <div className="mb-3">
+          <Link to={`/planning/workbench${query ? `?${query}` : ""}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+            <ChevronLeftIcon size={14} aria-hidden="true" />
+            {t("hub.backToPlanning")}
+          </Link>
+        </div>
         <PageHeader title={t("strategy.title")} />
         <StrategyPage />
       </div>

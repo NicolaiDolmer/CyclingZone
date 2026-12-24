@@ -101,7 +101,7 @@ test("en kommende sæson siger, hvornår den starter, og at divisionen kun er fo
   await expect(page.getByTestId("season-starts-on")).toHaveCount(0);
   await page.getByRole("button", { name: "Sæson 2 (kommende)" }).click();
   await expect(page).toHaveURL(/season=2/);
-  await expect(page.getByTestId("season-starts-on")).toHaveText(/^Starter \d+\. \S+/);
+  await expect(page.getByTestId("season-starts-on")).toHaveText(/^Starter \p{L}+\.? \d+\. \S+/u);
   await expect(page.getByTestId("season-expected-division")).toHaveText("Viser division 3, som du er i nu. Din division i sæson 2 afgøres ved sæsonskiftet.");
   // Skrivebeskyttet: intet løb beder om ryttere endnu.
   const future = page.getByTestId("season-timeline");

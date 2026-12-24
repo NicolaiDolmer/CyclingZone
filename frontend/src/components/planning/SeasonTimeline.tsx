@@ -81,6 +81,9 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
   // og tilbage, og linjen er tegnet forfra), aldrig efter et gem.
   useLayoutEffect(() => {
     const el = frame.current;
+    // Den kommende saeson har intet "i dag": rammen er den samme, men rullet tilbage til start. Glem den, saa linjen
+    // igen aabner ved i dag, naar spilleren skifter tilbage.
+    if (todayX == null) opened.current = null;
     if (!el || todayX == null || (opened.current?.frame === el && opened.current.season === seasonNumber)) return;
     opened.current = { frame: el, season: seasonNumber };
     el.scrollLeft = todayX - el.clientWidth / 4;
