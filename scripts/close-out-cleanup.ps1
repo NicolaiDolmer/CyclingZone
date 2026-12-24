@@ -192,6 +192,14 @@ if ($SkipWorktreePrune) {
   }
 }
 
+# --- Gamle samtaler (ALTID kun antal, ogsaa med -Execute - #8331) ----------
+Write-Host "`n--- Gamle samtaler ---" -ForegroundColor Cyan
+try {
+  & (Join-Path $PSScriptRoot "prune-stale-project-dirs.ps1") -CountOnly
+} catch {
+  Write-Host "  [warn] kunne ikke taelle samtalemapper: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+
 # --- 3. Orphan worktree-mapper (ALTID read-only - #5391) -------------------
 # Melder mapper i worktree-roden der ikke staar i 'git worktree list' (#4924's
 # 855-mappe-fund). KOERER I BEGGE TILSTANDE ens - denne sektion sletter
@@ -205,7 +213,7 @@ Write-Host "`n--- Orphan worktree-mapper (read-only rapport, se scripts/report-o
 # scriptet kørt fra C:\Dev\CyclingZone-worktrees\<slug>). Root = primær
 # checkouts parent-mappe + "<reponavn>-worktrees" (samme konvention som
 # C:\Dev\CyclingZone -> C:\Dev\CyclingZone-worktrees i hele repoets docs).
-$worktreeRootForOrphanScan = $null
+$worktreeRootsForOrphanScan = @()
 try {
   $primaryLine = (& git -C $RepoRoot worktree list --porcelain 2>$null) | Select-Object -First 1
   if ($primaryLine -and $primaryLine.StartsWith('worktree ')) {
@@ -213,17 +221,22 @@ try {
     $primaryParent = Split-Path -Parent $primaryPath
     $primaryName = Split-Path -Leaf $primaryPath
     if ($primaryParent -and $primaryName) {
-      $worktreeRootForOrphanScan = Join-Path $primaryParent "$primaryName-worktrees"
+      # #8331: ogsaa Claudes egne worktrees; SessionStart-oprydningen lader store eller
+      # usikre mapper ligge der, og de skal ses et sted.
+      $worktreeRootsForOrphanScan = @((Join-Path $primaryParent "$primaryName-worktrees"), (Join-Path $primaryPath '.claude\worktrees'))
     }
   }
 } catch {
   Write-Host "  [warn] kunne ikke udlede worktree-roden: $($_.Exception.Message)" -ForegroundColor Yellow
 }
-if ($worktreeRootForOrphanScan -and (Test-Path $worktreeRootForOrphanScan)) {
-  & node (Join-Path $PSScriptRoot "report-orphan-worktree-dirs.mjs") --worktree-root $worktreeRootForOrphanScan --cwd $RepoRoot | ForEach-Object { Write-Host $_ }
-} else {
-  Write-Host "  [skip] worktree-rod ikke fundet (forsøgt: $worktreeRootForOrphanScan) - sprunget over" -ForegroundColor DarkGray
+foreach ($orphanRoot in $worktreeRootsForOrphanScan) {
+  if (Test-Path $orphanRoot) {
+    & node (Join-Path $PSScriptRoot "report-orphan-worktree-dirs.mjs") --worktree-root $orphanRoot --cwd $RepoRoot | ForEach-Object { Write-Host $_ }
+  } else {
+    Write-Host "  [skip] worktree-rod ikke fundet (forsøgt: $orphanRoot) - sprunget over" -ForegroundColor DarkGray
+  }
 }
+if ($worktreeRootsForOrphanScan.Count -eq 0) { Write-Host "  [skip] ingen worktree-rod udledt - sprunget over" -ForegroundColor DarkGray }
 
 Write-Host ""
 Write-Host ("Resultat: {0} proces(ser) {1}." -f $targets.Count, ($(if ($dry) { "ville blive draebt" } else { "draebt/forsoegt draebt" }))) -ForegroundColor Green

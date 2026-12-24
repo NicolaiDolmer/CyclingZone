@@ -12,12 +12,12 @@ Gælder også Claude Code (AGENTS.md auto-loades ikke her): verificér repo-root
 
 - **Dirigent + spor:** én dirigent-session pr. dag; ét spor pr. emne med én ejer.
 - **Værktøj:** review/research/målinger = subagent · ét emne med egen PR = ny session · 3+ uafhængige issues = workflow `wave.js` · dynamisk workflow kun efter ejerens ja.
-- **Beslutninger:** spørg straks, stop aldrig (sporene arbejder videre), glem aldrig: hvert svar straks i områdets issue + `docs/NOW.md`; åbne spørgsmål på synlig liste.
+- **Beslutninger:** altid AskUserQuestion til ejeren, aldrig prosa (23/12); spørg straks, stop aldrig: hvert svar straks i områdets issue + `docs/NOW.md`; åbne spørgsmål på synlig liste.
 - **Model, indsats og Codex:** læs [`docs/AI_CHANNEL_ROUTING.md`](docs/AI_CHANNEL_ROUTING.md) før modelvalg.
 
 ## Bølger (ejer 11/9, #5142)
 
-Claude: `Workflow({ scriptPath: "C:\Dev\CyclingZone\.claude\workflows\wave.js", args: { tracks: [...] } })` (LF, `.gitattributes`). Codex: `node scripts/codex-wave.mjs plan.json --run` (#5467). Faelles admission og boelgelaas. Ingen håndskrevne Agent-spawns; `guard-agent-spawn.sh` blokerer dem (fritaget: `WAVE-*:`-præfikser, `READ-ONLY:`, `Explore`/`Plan`). Loft: **laner pr. maskine** (`scripts/wave-capacity.json`: default 4, NICOLAIPC 6), semafor 2 (`verify-lock.ps1 -Max 2 -- <kommando>`), draft-PR 30 min, push 15 min. Bekræftet frys stopper bølgen. Frys, timeout og recovery: [`PARALLEL_WORKTREE_ORCHESTRATION.md`](docs/PARALLEL_WORKTREE_ORCHESTRATION.md).
+Claude: `Workflow({ scriptPath: "C:\Dev\CyclingZone\.claude\workflows\wave.js", args: { tracks: [...] } })` (LF, `.gitattributes`). Codex: `node scripts/codex-wave.mjs plan.json --run` (#5467). Faelles boelgelaas. `guard-agent-spawn.sh` blokerer håndskrevne Agent-spawns (fritaget: `WAVE-*:`-præfikser, `READ-ONLY:`, `Explore`/`Plan`). Loft: **laner pr. maskine** (`scripts/wave-capacity.json`: default 4, NICOLAIPC 6), semafor 2 (`verify-lock.ps1 -Max 2 -- <kommando>`), draft-PR 30 min, push 15 min. Bekræftet frys stopper bølgen. Frys, timeout og recovery: [`PARALLEL_WORKTREE_ORCHESTRATION.md`](docs/PARALLEL_WORKTREE_ORCHESTRATION.md).
 
 ## Page templates (binding — ejer-godkendt 23/7, #2849)
 

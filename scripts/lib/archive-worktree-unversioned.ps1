@@ -28,6 +28,10 @@
 
 $script:ArchiveSkip = '(^|/)(node_modules|\.vite|dist|coverage|\.turbo|\.next|\.cache)(/|$)|(^|/)\.env($|\.)|(^|/)\.mcp\.json$|^balance-internals(/|$)'
 
+# Vores egne laase kendes paa maerket i aarsagen; alle andre laase tilhoerer et andet program.
+$script:SessionLockTag = 'cz-session'
+$script:SessionLockReason = 'cz-session: en levende session arbejder i mappen (#8331)'
+
 function Get-WorktreeArchiveRoot {
   if ($env:CZ_WORKTREE_ARCHIVE_ROOT) { return $env:CZ_WORKTREE_ARCHIVE_ROOT }
   $od = Join-Path $env:USERPROFILE 'OneDrive\CyclingZone-context'
@@ -135,6 +139,174 @@ function Save-WorktreeUnversioned {
   return [pscustomobject]@{ Ok = ($errors.Count -eq 0); Dir = $dir; Files = $keep.Count; Skipped = $skipped.Count; Errors = $errors }
 }
 
+function ConvertTo-FolderKey {
+  # Fuld sti med / og en afsluttende /, saa "ligger i mappen" er en ren sammenligning.
+  param([Parameter(Mandatory)][string]$Path)
+  return [IO.Path]::GetFullPath($Path).Replace('\', '/').TrimEnd('/') + '/'
+}
+
+function Get-LiveSessions {
+  # Claude Code skriver en fil pr. session: <pid>.json med arbejdsmappen (cwd). Kun levende
+  # processer taeller. Error er sat, naar listen ikke kan laeses, og paa den enkelte session,
+  # naar dens mappe er ukendt. Found er falsk, naar maskinen ikke har en sessionsliste.
+  $dir = if ($env:CZ_CLAUDE_SESSIONS_DIR) { $env:CZ_CLAUDE_SESSIONS_DIR } else { Join-Path $HOME '.claude/sessions' }
+  if (-not (Test-Path -LiteralPath $dir)) { return [pscustomobject]@{ Found = $false; Error = $null; Sessions = @() } }
+  try { $files = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File -ErrorAction Stop) }
+  catch { return [pscustomobject]@{ Found = $true; Error = "sessionslisten kan ikke laeses: $($_.Exception.Message)"; Sessions = @() } }
+  $sessions = @(foreach ($file in $files) {
+    $id = 0
+    if (-not [int]::TryParse($file.BaseName, [ref]$id)) { continue }
+    if (-not (Get-Process -Id $id -ErrorAction SilentlyContinue)) { continue }
+    $key = $null; $problem = $null
+    try {
+      $cwd = (Get-Content -LiteralPath $file.FullName -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop).cwd
+      if ($cwd) { $key = ConvertTo-FolderKey $cwd } else { $problem = "ukendt arbejdsmappe for levende session (pid $id)" }
+    } catch { $problem = "ulaeselig sessionsfil for levende proces (pid $id)" }
+    [pscustomobject]@{ Id = $id; Folder = $key; Error = $problem }
+  })
+  return [pscustomobject]@{ Found = $true; Error = $null; Sessions = $sessions }
+}
+
+function Get-SessionBlockingRemoval {
+  # Hvorfor mappen IKKE maa fjernes, eller $null (#8331). 22/12 fik en session toemt sit
+  # worktree, mens den arbejdede i det: grenen var ny og dermed "flettet", og ingen spurgte
+  # efter sessionen. Kan en levende sessions fil ikke laeses, er svaret "beholdt".
+  param([Parameter(Mandatory)][string]$Path)
+  $live = Get-LiveSessions
+  if ($live.Error) { return $live.Error }
+  $target = ConvertTo-FolderKey $Path
+  foreach ($s in $live.Sessions) {
+    if ($s.Error) { return $s.Error }
+    if ($s.Folder.StartsWith($target, [StringComparison]::OrdinalIgnoreCase)) { return "en session arbejder i mappen (pid $($s.Id))" }
+  }
+  return $null
+}
+
+function Get-WorktreeLock {
+  # Aarsagen til gits laas paa worktreet ('' uden aarsag), eller $null naar det ikke er laast.
+  param([Parameter(Mandatory)][string]$WorktreePath)
+  $gitDir = & git -C $WorktreePath rev-parse --absolute-git-dir 2>$null
+  if ($LASTEXITCODE -ne 0 -or -not $gitDir) { return $null }
+  $file = Join-Path $gitDir 'locked'
+  if (-not (Test-Path -LiteralPath $file)) { return $null }
+  return [IO.File]::ReadAllText($file).Trim()
+}
+
+function Sync-SessionLocks {
+  # Laaser hvert worktree under .claude/worktrees, som en levende session arbejder i, og
+  # fjerner laasen, naar sessionen er slut (#8331). Git naegter at fjerne en laast mappe, saa
+  # ogsaa gamle kopier af oprydningen i andre worktrees lader den staa. Andres laase roeres
+  # aldrig, og er en levende sessions mappe ukendt, fjernes ingen laase.
+  param([Parameter(Mandatory)][string]$RepoRoot)
+  # Mapperne laeses FOER sessionerne: en laas, en anden start naar at saette imens, ses saa ikke
+  # her og kan ikke blive fjernet paa en session, vi endnu ikke kender.
+  $trees = [Collections.Generic.List[object]]::new()
+  foreach ($line in @(& git -C $RepoRoot worktree list --porcelain 2>$null)) {
+    if ($line.StartsWith('worktree ')) { $trees.Add([pscustomobject]@{ Path = $line.Substring(9); Lock = $null }) }
+    elseif ($line -eq 'locked' -or $line.StartsWith('locked ')) { $trees[$trees.Count - 1].Lock = $line.Substring(6).Trim() }
+  }
+  $live = Get-LiveSessions
+  if (-not $live.Found -or $live.Error) { return }
+  $unsure = @($live.Sessions | Where-Object { $_.Error }).Count -gt 0
+  foreach ($t in $trees) {
+    if ($t.Path -notmatch '/\.claude/worktrees/[^/]+$') { continue }
+    $key = ConvertTo-FolderKey $t.Path
+    $inUse = @($live.Sessions | Where-Object { $_.Folder -and $_.Folder.StartsWith($key, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+    if ($inUse -and $null -eq $t.Lock) {
+      & git -C $RepoRoot worktree lock --reason $script:SessionLockReason $t.Path 2>&1 | Out-Null
+    } elseif (-not $inUse -and -not $unsure -and $t.Lock -like "$($script:SessionLockTag)*") {
+      & git -C $RepoRoot worktree unlock $t.Path 2>&1 | Out-Null
+    }
+  }
+}
+
+function Save-OrphanFiles {
+  # Pakker filerne i files.zip i arkivet og sammenligner hver fil med kopien (SHA-256).
+  # Kaster ved enhver afvigelse og efterlader da intet halvt arkiv.
+  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][IO.FileInfo[]]$Files)
+  $root = Get-WorktreeArchiveRoot
+  if (-not $root) { throw 'OneDrive CyclingZone-context findes ikke' }
+  Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.ZipFile
+  $now = Get-Date
+  $dir = Join-Path $root (Join-Path $now.ToString('yyyy-MM-dd') ((Split-Path -Leaf $Path) + '-' + $now.ToString('HHmmssfff')))
+  New-Item -ItemType Directory -Path $dir -ErrorAction Stop | Out-Null
+  $zipPath = Join-Path $dir 'files.zip'
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $hash = { param($stream) try { [Convert]::ToHexString($sha.ComputeHash($stream)) } finally { $stream.Dispose() } }
+  try {
+    $names = @($Files | ForEach-Object { [IO.Path]::GetRelativePath($Path, $_.FullName).Replace('\', '/') })
+    $zip = [IO.Compression.ZipFile]::Open($zipPath, [IO.Compression.ZipArchiveMode]::Create)
+    try { for ($i = 0; $i -lt $Files.Count; $i++) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $Files[$i].FullName, $names[$i]) } }
+    finally { $zip.Dispose() }
+    $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+    try {
+      for ($i = 0; $i -lt $Files.Count; $i++) {
+        if ((& $hash $zip.GetEntry($names[$i]).Open()) -ne (& $hash $Files[$i].OpenRead())) { throw "kopien af $($names[$i]) er ikke ens med originalen" }
+      }
+    } finally { $zip.Dispose() }
+    $manifest = [ordered]@{ orphanDir = $Path; archivedFiles = $Files.Count; created = $now.ToString('o'); restore = 'udpak files.zip' }
+    [IO.File]::WriteAllText((Join-Path $dir 'manifest.json'), ($manifest | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+  } catch {
+    [IO.File]::Delete($zipPath); [IO.File]::Delete((Join-Path $dir 'manifest.json')); [IO.Directory]::Delete($dir, $false)
+    throw
+  } finally { $sha.Dispose() }
+  return $dir
+}
+
+function Remove-OrphanDirSafely {
+  # Fjerner en mappe, git ikke (laengere) kender som worktree (#8331, regel 38).
+  # Returnerer { Ok; ArchiveDir; Errors }. Ved enhver tvivl roeres mappen ikke: session i
+  # mappen, aendret for nylig, links, filer der ikke maa arkiveres (.env m.fl.), for stor
+  # til en hurtig SessionStart-hook, eller i brug af et andet program.
+  param(
+    [Parameter(Mandatory)][string]$Path,
+    [datetime]$NowUtc = [datetime]::UtcNow,
+    [int]$QuietMinutes = 30,
+    [int]$MaxFiles = 200,
+    [long]$MaxBytes = 20MB
+  )
+  $keep = { param($m) [pscustomobject]@{ Ok = $false; ArchiveDir = $null; Errors = @("mappe BEHOLDT: $m") } }
+  $archive = $null
+  try {
+    $rootInfo = [IO.DirectoryInfo]::new([IO.Path]::GetFullPath($Path).TrimEnd('\', '/'))
+    if (-not $rootInfo.Exists) { return (& $keep 'findes ikke') }
+    $Path = $rootInfo.FullName
+    $why = Get-SessionBlockingRemoval -Path $Path
+    if ($why) { return (& $keep $why) }
+
+    $files = [Collections.Generic.List[IO.FileInfo]]::new()
+    $dirs = [Collections.Generic.List[IO.DirectoryInfo]]::new()
+    $dirs.Add($rootInfo)
+    $bytes = 0L
+    for ($i = 0; $i -lt $dirs.Count; $i++) {
+      foreach ($e in @($dirs[$i]) + @($dirs[$i].GetFileSystemInfos())) {
+        if ($e.Attributes -band [IO.FileAttributes]::ReparsePoint) { return (& $keep "indeholder et link ($($e.Name))") }
+        if ($e.LastWriteTimeUtc -gt $NowUtc.AddMinutes(-$QuietMinutes)) { return (& $keep "aendret for under $QuietMinutes min siden") }
+        if ($e -is [IO.FileInfo]) { $files.Add($e); $bytes += $e.Length }
+        elseif ($e.FullName -ne $dirs[$i].FullName) { $dirs.Add($e) }
+      }
+      if ($files.Count -gt $MaxFiles -or $dirs.Count -gt $MaxFiles -or $bytes -gt $MaxBytes) { return (& $keep 'for stor til automatisk oprydning') }
+    }
+    foreach ($e in @($files) + @($dirs)) {
+      $rel = [IO.Path]::GetRelativePath($Path, $e.FullName).Replace('\', '/')
+      if ($rel -match $script:ArchiveSkip) { return (& $keep "indeholder noget, der ikke arkiveres ($rel)") }
+    }
+
+    # Windows flytter ikke en mappe, som et program staar i eller har en fil aaben i.
+    $probe = "$Path.i-brug-tjek"
+    try { [IO.Directory]::Move($Path, $probe) } catch { return (& $keep 'i brug af et andet program') }
+    [IO.Directory]::Move($probe, $Path)
+
+    if ($files.Count -gt 0) { $archive = Save-OrphanFiles -Path $Path -Files $files.ToArray() }
+    # Kun de arkiverede filer slettes, og mapper kun naar de er tomme: dukker en ny fil op, bliver den.
+    foreach ($f in $files) { if ($f.IsReadOnly) { $f.IsReadOnly = $false }; $f.Delete() }
+    for ($i = $dirs.Count - 1; $i -ge 0; $i--) { [IO.Directory]::Delete($dirs[$i].FullName, $false) }
+    return [pscustomobject]@{ Ok = $true; ArchiveDir = $archive; Errors = @() }
+  } catch {
+    $r = & $keep $_.Exception.Message; $r.ArchiveDir = $archive; return $r
+  }
+}
+
 function Remove-WorktreeSafely {
   # Den eneste vej til at fjerne et worktree. Returnerer { Ok; ArchiveDir; Errors }.
   param(
@@ -143,6 +315,12 @@ function Remove-WorktreeSafely {
     [string]$BaseRef = 'refs/remotes/origin/main',
     [switch]$DryRun
   )
+  # #8331: aldrig under en levende session, heller ikke naar grenen er flettet.
+  $why = Get-SessionBlockingRemoval -Path $WorktreePath
+  if ($why) { return [pscustomobject]@{ Ok = $false; ArchiveDir = $null; Errors = @("worktree BEHOLDT: $why") } }
+  # Et andet programs laas betyder "lad mappen vaere". Tjekkes, foer links og arkiv roeres.
+  $lock = Get-WorktreeLock -WorktreePath $WorktreePath
+  if ($null -ne $lock -and $lock -notlike "$($script:SessionLockTag)*") { return [pscustomobject]@{ Ok = $false; ArchiveDir = $null; Errors = @("worktree BEHOLDT: laast af et andet program ($lock)") } }
   $links = Remove-WorktreeJunctions -WorktreePath $WorktreePath -DryRun:$DryRun
   if (-not $links.Ok) { return [pscustomobject]@{ Ok = $false; ArchiveDir = $null; Errors = @($links.Errors) } }
   try {
@@ -152,7 +330,11 @@ function Remove-WorktreeSafely {
   }
   if (-not $arch.Ok) { return [pscustomobject]@{ Ok = $false; ArchiveDir = $arch.Dir; Errors = @($arch.Errors | ForEach-Object { "arkiv: $_ (worktree BEHOLDT)" }) } }
   if ($DryRun) { return [pscustomobject]@{ Ok = $true; ArchiveDir = $arch.Dir; Errors = @() } }
+  # Arkiveringen tager tid: er en session startet i mappen imens, bliver baade laas og mappe.
+  $why = Get-SessionBlockingRemoval -Path $WorktreePath
+  if ($why) { return [pscustomobject]@{ Ok = $false; ArchiveDir = $arch.Dir; Errors = @("worktree BEHOLDT: $why") } }
   # Links er ude, og alt er arkiveret og verificeret: nu er sletning sikker.
+  if ($null -ne $lock) { & git -C $RepoRoot worktree unlock $WorktreePath 2>&1 | Out-Null }
   & git -C $RepoRoot worktree remove $WorktreePath 2>&1 | Out-Null
   if ($LASTEXITCODE -ne 0) {
     $again = @(Get-WorktreeLinks -WorktreePath $WorktreePath)

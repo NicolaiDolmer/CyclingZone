@@ -3,7 +3,8 @@
 // sorterer (cybersimon 2/11). Standardsortering er rute-match for hele loebet.
 //
 // Rute-match staar som tal paa ratingens gradient-plade (statColor), uden bjaelke og uden guld. Hvornaar
-// rytteren formtopper staar ved Form, aldrig i Status. "Belastning" er et ord (let/mellem/haard, punkt 5).
+// rytteren formtopper staar ved Form. Topper han i netop dette loeb, eller er han i formhul her, staar det i
+// Status (ejer 23/12). "Belastning" er et ord (let/mellem/haard, punkt 5).
 //
 // Mobil (punkt 2, kompakt): navnecellen (afkrydsning, navn, rolle som lille vaelger eller typen) og de
 // tal-kolonner spilleren har valgt i chip-raekken (hoejst tre), med kolonneoverskrifter. Ingen vandret scroll.
@@ -13,13 +14,14 @@
 // Ingen smaa versaler (TASTE): overskrifter og maerker staar i almindelig skrift.
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { SortableTh, Select, RiderNameCell, RiderBadges, Flag, isU23, injuryTimeLeft, statPlateStyle, RIDER_TYPE_KEYS } from "./primitives.ts";
+import { SortableTh, Select, StarIcon, AlertTriangleIcon, RiderNameCell, RiderBadges, Flag, isU23, injuryTimeLeft, statPlateStyle, RIDER_TYPE_KEYS } from "./primitives.ts";
 import { formatShortDate } from "./planningUi.tsx";
 import TableTitleBar from "../ui/TableTitleBar.tsx";
 import TooltipBase from "../ui/Tooltip.jsx";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
 import { OPTIONAL_COLUMNS, readColumnsPref, toggleOptionalColumn, writeColumnsPref, type OptionalColumn } from "./squadColumns.ts";
 import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
+import { roleHint } from "../../lib/roleHint.js";
 import type { RiderDetail, SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import {
   availableRoles,
@@ -27,6 +29,7 @@ import {
   DEFAULT_MOBILE_COLUMNS,
   type LoadWord,
   type MobileColumn,
+  type FormMark,
   type PeakNext,
   type RoleKey,
   type Selection,
@@ -44,6 +47,16 @@ const TYPES = new Set(RIDER_TYPE_KEYS);
 const lockedRow = (row: SquadRow) => !row.selectable || row.trainNowLocked;
 const Tooltip = TooltipBase as unknown as (props: Record<string, unknown>) => any;
 
+function HelpGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
+    </svg>
+  );
+}
+
 /** ?-ikonet ved en kolonne (#8419 punkt 9): kort forklaring i en boble; tryk eller hover viser den. */
 function ColumnHelp({ text, column }: { text: string; column: string }) {
   const { t } = useTranslation("planning");
@@ -55,17 +68,34 @@ function ColumnHelp({ text, column }: { text: string; column: string }) {
         className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-cz-3 hover:text-cz-1"
         data-testid="planning-column-help"
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
-          <path d="M12 17h.01" />
-        </svg>
+        <HelpGlyph />
       </button>
     </Tooltip>
   );
 }
 
-function StatusCell({ row, detail, seasonYear, trainNowLabel, compact = false, reasonOnly = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; compact?: boolean; reasonOnly?: boolean }) {
+/** Rytteren topper i loebet eller er i formhul her (ejer 23/12, A: paa rytterens linje). */
+function FormMarkBadge({ mark }: { mark: FormMark }) {
+  const { t } = useTranslation("planning");
+  if (mark.kind === "peak") {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs leading-none text-cz-accent-t" data-testid="planning-form-mark">
+        <StarIcon size={11} aria-hidden="true" className="shrink-0" />
+        {t("status.peakHere")}
+      </span>
+    );
+  }
+  return (
+    <Tooltip label={mark.points != null ? t("status.dipTitlePoints", { points: mark.points }) : t("status.dipTitle")}>
+      <button type="button" className="relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs leading-none text-cz-warning after:absolute after:inset-x-0 after:-inset-y-4 sm:after:hidden" data-testid="planning-form-mark">
+        <AlertTriangleIcon size={11} aria-hidden="true" className="shrink-0" />
+        {t("status.dipHere")}
+      </button>
+    </Tooltip>
+  );
+}
+
+function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = false, reasonOnly = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
   // U23 som paa holdsiden (RiderBadges "u23", samme aldersregel); skadet med "Rask igen <dato>" som paa rytterprofilen.
@@ -99,6 +129,7 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, compact = false, r
           {t("status.busy", { race: row.busyIn })}
         </span>
       )}
+      {mark && <FormMarkBadge mark={mark} />}
     </span>
   );
 }
@@ -183,10 +214,14 @@ interface SquadTableProps {
   showLoad?: boolean;
   /** Rytterens naeste formtop (fra Formtop-board'et). */
   peakNext?: Map<string, PeakNext>;
+  /** Hvem der topper eller er i formhul i netop dette loeb. */
+  formMarks?: Map<string, FormMark>;
   /** Mobilens valgte tal-kolonner (chip-raekken). */
   mobileColumns?: MobileColumn[];
   /** Match gaelder én etape (#8419): etapens navn under overskriften; null = hele loebet. */
   matchLabel?: string | null;
+  /** Terraenet, der fylder mest i loebet: rollens forklaring i boblen. */
+  terrain?: string | null;
 }
 
 export default function SquadTable({
@@ -204,8 +239,10 @@ export default function SquadTable({
   seasonYear = null,
   showLoad = false,
   peakNext,
+  formMarks,
   mobileColumns = DEFAULT_MOBILE_COLUMNS,
   matchLabel = null,
+  terrain = null,
   trainNowLabel,
 }: SquadTableProps) {
   const { t } = useTranslation("planning");
@@ -226,9 +263,9 @@ export default function SquadTable({
   const shown = (key: OptionalColumn) => optional.includes(key);
   // #9504: er en rytter laast, vises Status-kolonnen med grunden, ogsaa naar spilleren har skjult den; saa
   // staar grunden paa raekkens ene linje. Alder og andre maerker kommer kun med, naar kolonnen er valgt til.
-  const showStatus = shown("status") || rows.some(lockedRow);
+  const showStatus = shown("status") || rows.some((row) => lockedRow(row) || formMarks?.has(row.id));
   const optionalKeys = OPTIONAL_COLUMNS.filter((c) => c !== "load" || showLoad);
-  const shape = `${rows.length}|${showLoad ? 1 : 0}|${optional.join(",")}|${showStatus ? 1 : 0}`;
+  const shape = `${rows.length}|${showLoad ? 1 : 0}|${optional.join(",")}|${showStatus ? 1 : 0}|${formMarks?.size ?? 0}`;
   const lastShape = useRef(shape);
   useLayoutEffect(() => {
     const box = wrapRef.current;
@@ -350,6 +387,7 @@ export default function SquadTable({
             const detail = details?.get(row.id);
             const load = seasonLoad?.[row.id] ?? null;
             const peak = peakNext?.get(row.id) ?? null;
+            const mark = formMarks?.get(row.id);
             const type = typeLabel(row.type);
             return (
               <tr
@@ -396,38 +434,41 @@ export default function SquadTable({
                             data-testid="planning-season-load"
                             title={tRaces("racehub.pool.loadTitle", { races: load.races, days: load.raceDays })}
                           >
-                            {tRaces("racehub.pool.loadShort", { days: load.raceDays })}
+                            {t("squad.seasonLoad", { days: load.raceDays })}
                           </span>
                         )}
                       </span>
                       {/* Mobil (kompakt): rollen som lille vaelger ved navnet, ellers typen; status og formtop under. */}
                       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:hidden">
                         {checked && !readOnly ? (
-                          <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className="h-7 min-w-0 py-0 pe-7 ps-2 text-2xs" />
+                          <span className="inline-flex items-center">
+                            <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className="h-7 min-w-0 py-0 pe-[1.125rem]! ps-1.5! text-2xs" />
+                            <RoleHelp role={roleOf(selection, row.id)} terrain={terrain} />
+                          </span>
                         ) : checked ? (
                           <span className={`${CHIP} ${NEUTRAL}`}>{t(`role.${roleOf(selection, row.id)}`)}</span>
                         ) : (
                           type && <span className="text-2xs text-cz-3">{type}</span>
                         )}
-                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} />
+                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} />
                         {peak && <PeakMark peak={peak} />}
                       </div>
                     </div>
                   </div>
                 </td>
                 <td className={`${showStatus ? "hidden sm:table-cell" : "hidden"} px-1.5 py-[3px] text-left`}>
-                  {(shown("status") || lockedRow(row)) && (
+                  {(shown("status") || lockedRow(row) || mark) && (
                     <div data-testid={lockedRow(row) ? "planning-lock-reason" : undefined}>
-                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} compact={compact} reasonOnly={!shown("status")} />
+                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} compact={compact} reasonOnly={!shown("status")} />
                     </div>
                   )}
                 </td>
-                <td className="hidden px-1.5 py-[3px] text-left sm:table-cell">
+                <td className={`hidden py-[3px] text-left sm:table-cell ${compact ? "ps-0.5! pe-0!" : "px-1.5"}`}>
                   {checked ? (
                     readOnly ? (
                       <span className="text-[13px] text-cz-2">{t(`role.${roleOf(selection, row.id)}`)}</span>
                     ) : (
-                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className={`h-[26px] py-0! ${compact ? "min-w-[6.25rem] pe-7!" : "min-w-[8rem]"}`} />
+                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} terrain={terrain} tight={compact} className={`h-[26px] py-0! ${compact ? "min-w-[6.6875rem] ps-1.5! pe-[1.1875rem]!" : "min-w-[8rem]"}`} />
                     )
                   ) : (
                     <span className="text-cz-3">-</span>
@@ -470,33 +511,72 @@ export default function SquadTable({
   );
 }
 
+/**
+ * Hvad rollen goer i loebets terraen (samme tekster som den gamle sides rollekort). Delt kaptajn og luksushjaelper har
+ * intet rollekort; de faar den korte forklaring fra Taktik paa loebssiden. Null uden et tydeligt terraen (ejer 23/12).
+ */
+function useRoleHint(role: RoleKey, terrain: string | null): string | null {
+  const { t } = useTranslation("races");
+  if (!terrain) return null;
+  return t(roleHint(role, terrain)?.descKey ?? `racePage.tactics.roleWhy.${role}`);
+}
+
+/** Telefonen har ingen hover: samme ?-ikon som ved kolonnerne, ved rytterens rolle. */
+function RoleHelp({ role, terrain }: { role: RoleKey; terrain: string | null }) {
+  const { t } = useTranslation("planning");
+  const hint = useRoleHint(role, terrain);
+  if (!hint) return null;
+  return (
+    <Tooltip label={hint}>
+      <button
+        type="button"
+        aria-label={t("squad.helpAria", { column: t(`role.${role}`) })}
+        className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center text-cz-3 after:absolute after:inset-x-0 after:-inset-y-2"
+        data-testid="planning-role-help"
+      >
+        <HelpGlyph />
+      </button>
+    </Tooltip>
+  );
+}
+
 function RoleSelect({
   row,
   selection,
   roles,
   onRole,
+  terrain = null,
+  tight = false,
   className = "min-w-[8rem]",
 }: {
   row: SquadRow;
   selection: Selection;
   roles: RoleKey[];
   onRole: (riderId: string, role: RoleKey) => void;
+  /** Kun computeren: boblen ved hover og tastaturfokus. */
+  terrain?: string | null;
+  /** I en smal ramme staar pilen taettere paa kanten, saa det laengste rollenavn kan ses helt. */
+  tight?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation("planning");
+  const role = roleOf(selection, row.id);
+  const hint = useRoleHint(role, terrain);
   return (
-    <Select
-      size="sm"
-      value={roleOf(selection, row.id)}
-      onChange={(e: { target: { value: string } }) => onRole(row.id, e.target.value as RoleKey)}
-      aria-label={t("squad.roleFor", { name: row.name })}
-      className={className}
-    >
-      {roles.map((r) => (
-        <option key={r} value={r}>
-          {t(`role.${r}`)}
-        </option>
-      ))}
-    </Select>
+    <Tooltip label={hint ?? ""} disabled={!hint} anchorClassName={`block ${tight ? "[&_svg]:right-1.5!" : ""}`}>
+      <Select
+        size="sm"
+        value={role}
+        onChange={(e: { target: { value: string } }) => onRole(row.id, e.target.value as RoleKey)}
+        aria-label={t("squad.roleFor", { name: row.name })}
+        className={className}
+      >
+        {roles.map((r) => (
+          <option key={r} value={r}>
+            {t(`role.${r}`)}
+          </option>
+        ))}
+      </Select>
+    </Tooltip>
   );
 }

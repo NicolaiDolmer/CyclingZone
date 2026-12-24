@@ -35,9 +35,24 @@
  *   Bid 22:55 → ends next-open + 05  (e.g. Fri 22:55 → Sat 08:05)
  */
 import { fetchSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
+import { seasonChangeLimit } from "./auctionSeasonLimit8875.ts";
 
 const GAME_TIMEZONE = "Europe/Copenhagen";
 
+/**
+ * @typedef {object} AuctionConfig
+ * @property {number} duration_hours
+ * @property {number} weekday_open_hour
+ * @property {number} weekday_close_hour
+ * @property {number} weekend_open_hour
+ * @property {number} weekend_close_hour
+ * @property {number} [extension_minutes]
+ * @property {number} [extension_grace_minutes]
+ *
+ * @typedef {AuctionConfig & { extension_minutes: number }} BidConfig
+ */
+
+/** @type {BidConfig} */
 export const DEFAULT_AUCTION_CONFIG = {
   duration_hours: 6,
   weekday_open_hour: 16,
@@ -53,6 +68,7 @@ export const DEFAULT_AUCTION_CONFIG = {
 };
 
 // Returns 0=Sun, 1=Mon, ..., 6=Sat for a UTC Date in Copenhagen timezone.
+/** @param {Date} date */
 function getGameDayOfWeek(date) {
   const wd = date.toLocaleDateString("en-US", { timeZone: GAME_TIMEZONE, weekday: "short" });
   return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(wd);
@@ -60,6 +76,7 @@ function getGameDayOfWeek(date) {
 
 // Returns a UTC Date representing `hour:00:00` on the same Copenhagen calendar date as `date`.
 // Correctly handles CEST (UTC+2) / CET (UTC+1) transitions.
+/** @param {Date} date @param {number} hour */
 function gameHourToUTC(date, hour) {
   const localDate = date.toLocaleDateString("sv-SE", { timeZone: GAME_TIMEZONE }); // "YYYY-MM-DD"
   const h = String(hour).padStart(2, "0");
@@ -70,24 +87,29 @@ function gameHourToUTC(date, hour) {
   return new Date(approx.getTime() - offsetMs);
 }
 
+/** @param {number} dayOfWeek */
 function isWeekend(dayOfWeek) {
   return dayOfWeek === 0 || dayOfWeek === 6;
 }
 
+/** @param {Date} d @param {AuctionConfig} cfg */
 function windowHours(d, cfg) {
   return isWeekend(getGameDayOfWeek(d))
     ? { openHour: cfg.weekend_open_hour, closeHour: cfg.weekend_close_hour }
     : { openHour: cfg.weekday_open_hour, closeHour: cfg.weekday_close_hour };
 }
 
+/** @param {Date} d @param {AuctionConfig} cfg */
 function windowOpenTime(d, cfg) {
   return gameHourToUTC(d, windowHours(d, cfg).openHour);
 }
 
+/** @param {Date} d @param {AuctionConfig} cfg */
 function windowCloseTime(d, cfg) {
   return gameHourToUTC(d, windowHours(d, cfg).closeHour);
 }
 
+/** @param {Date} d @param {AuctionConfig} cfg */
 function nextWindowOpenTime(d, cfg) {
   // Advance to the next calendar day in Copenhagen timezone
   const localDate = d.toLocaleDateString("sv-SE", { timeZone: GAME_TIMEZONE }); // "YYYY-MM-DD"
@@ -102,6 +124,7 @@ function nextWindowOpenTime(d, cfg) {
 // early hours of the NEXT calendar day (e.g. 00:30); such an end still belongs
 // to the PREVIOUS day's window. Detect that via "end is before its own day's
 // open" and re-anchor, so the hard cap and rollover use the right window (#1904).
+/** @param {Date} end @param {AuctionConfig} cfg */
 function windowForEnd(end, cfg) {
   const openToday = windowOpenTime(end, cfg);
   if (end >= openToday) {
@@ -124,7 +147,7 @@ export const FREE_AGENT_MIN_DURATION_HOURS = 12;
  * Counts only active-window hours toward the duration.
  *
  * @param {Date} startTime
- * @param {object} cfg - auction timing config (defaults to DEFAULT_AUCTION_CONFIG)
+ * @param {AuctionConfig} [cfg] - auction timing config (defaults to DEFAULT_AUCTION_CONFIG)
  * @param {{minHours?: number}} [opts] - #4004: valgfrit gulv for varigheden (timer),
  *   bruges til FREE_AGENT_MIN_DURATION_HOURS ved free-agent-auktioner.
  * @returns {Date}
@@ -181,6 +204,7 @@ export const CUSTOM_END_MAX_HOURS = 48;
 // Vindues-grænserne som et sluttidspunkt hører til. Spejler windowForEnd's
 // re-ankring: når close_hour=24 lander lukketid på 00:00 den NÆSTE kalenderdag,
 // og et sluttidspunkt præcis dér hører stadig til den FORRIGE dags vindue (#1904).
+/** @param {Date} end @param {AuctionConfig} cfg */
 function windowBoundsForEnd(end, cfg) {
   const openToday = windowOpenTime(end, cfg);
   if (end >= openToday) {
@@ -195,7 +219,7 @@ function windowBoundsForEnd(end, cfg) {
  *
  * @param {Date|string} endsAt - det valgte sluttidspunkt
  * @param {Date} now - referencetidspunkt (oprettelsen)
- * @param {object} cfg - auktions-timing-config
+ * @param {AuctionConfig} [cfg] - auktions-timing-config
  * @param {{minHours?: number}} [opts] - #7220: højere gulv end CUSTOM_END_MIN_HOURS,
  *   fx FREE_AGENT_MIN_DURATION_HOURS når rytteren er fri transfer.
  * @returns {{code: string} & Record<string, unknown> | null}
@@ -275,7 +299,7 @@ export function getAuctionSeasonBoundaryIssue(calculatedEnd, seasonTransitionBou
  *
  * @param {Date} bidTime
  * @param {Date} currentEnd
- * @param {object} cfg
+ * @param {BidConfig} [cfg]
  * @returns {{ shouldExtend: boolean, newEnd: Date | null }}
  */
 export function checkBidExtension(bidTime, currentEnd, cfg = DEFAULT_AUCTION_CONFIG) {
@@ -309,6 +333,8 @@ export function checkBidExtension(bidTime, currentEnd, cfg = DEFAULT_AUCTION_CON
 
 /**
  * Check if an auction should be finalized now.
+ *
+ * @param {Date | string} auctionEnd
  */
 export function isAuctionExpired(auctionEnd, now = new Date()) {
   return now >= new Date(auctionEnd);
@@ -322,6 +348,8 @@ export function isAuctionExpired(auctionEnd, now = new Date()) {
  * Used by POST /bid, PATCH /proxy openingBid, and the cascade in
  * resolveProxyBids to translate the DB-level rejection into a user-visible
  * 400 "Auktionen er udløbet" instead of bubbling up as a 500.
+ *
+ * @param {{ code?: string, message?: string } | null | undefined} error
  */
 export function isLateBidTriggerError(error) {
   if (!error) return false;
@@ -363,12 +391,14 @@ export function capExtendedEndAtBoundary(extendedEnd, currentEnd, seasonTransiti
 
 /**
  * @param {any} supabase
- * @param {{ extendedEnd: Date|null, currentEnd: Date|string, bidTime: Date|string, cfg?: any }} args
+ * @param {{ riderId: string, extendedEnd: Date|null, currentEnd: Date|string, bidTime: Date|string, cfg?: any }} args
  * @returns {Promise<Date|null>}
  */
-async function capExtensionAtSeasonBoundary6181(supabase, { extendedEnd, currentEnd, bidTime, cfg = DEFAULT_AUCTION_CONFIG }) {
+async function capExtensionAtSeasonBoundary6181(supabase, { riderId, extendedEnd, currentEnd, bidTime, cfg = DEFAULT_AUCTION_CONFIG }) {
   if (!extendedEnd) return null;
   const boundary = await fetchSeasonTransitionBoundary(supabase, { now: new Date(bidTime) });
+  // #8875: kun en rytter, der stopper ved skiftet, holdes foer graensen.
+  if (getAuctionSeasonBoundaryIssue(extendedEnd, boundary) && !(await seasonChangeLimit(supabase, riderId))) return extendedEnd;
   return capExtendedEndAtBoundary(extendedEnd, currentEnd, boundary, cfg);
 }
 
@@ -386,6 +416,12 @@ async function capExtensionAtSeasonBoundary6181(supabase, { extendedEnd, current
  * applies the extension to the auctions row and tags the latest bid row's
  * triggered_extension flag for historical accuracy.
  *
+ * @param {object} args
+ * @param {any} args.supabase
+ * @param {string} args.auctionId
+ * @param {string | null | undefined} args.previousLeader
+ * @param {Date} args.bidTime
+ * @param {BidConfig} [args.bidCfg]
  * @returns {Promise<{extensionApplied: boolean, newEnd: Date|null}>}
  */
 export async function applyLeaderShiftExtension({
@@ -398,7 +434,7 @@ export async function applyLeaderShiftExtension({
   const { data: current } = await supabase
     // schema-columns-ok: origin is added by database/2026-11-07-2176-m2-auto-accept.sql; the snapshot predates M2.
     .from("auctions")
-    .select("current_bidder_id, calculated_end, extension_count, status, origin, seller_team_id")
+    .select("rider_id, current_bidder_id, calculated_end, extension_count, status, origin, seller_team_id")
     .eq("id", auctionId)
     .single();
 
@@ -413,7 +449,7 @@ export async function applyLeaderShiftExtension({
   const { shouldExtend, newEnd: extendedEnd } = checkBidExtension(bidTime, current.calculated_end, bidCfg);
   if (!shouldExtend) return { extensionApplied: false, newEnd: null };
   // #6181 dommer-fund: et sent bud må ikke trække auktionen forbi sæsonskiftet.
-  const newEnd = await capExtensionAtSeasonBoundary6181(supabase, { extendedEnd, currentEnd: current.calculated_end, bidTime, cfg: bidCfg ?? DEFAULT_AUCTION_CONFIG });
+  const newEnd = await capExtensionAtSeasonBoundary6181(supabase, { riderId: current.rider_id, extendedEnd, currentEnd: current.calculated_end, bidTime, cfg: bidCfg ?? DEFAULT_AUCTION_CONFIG });
   if (!newEnd) return { extensionApplied: false, newEnd: null };
 
   await supabase

@@ -3,10 +3,14 @@
   "subtitle": {
     "season": "Sæson {number}",
     "needSquad": "{count, plural, one {# løb mangler en trup de næste 8 dage} other {# løb mangler en trup de næste 8 dage}}",
-    "allReady": "Alle løb de næste 8 dage har en fuld trup"
+    "allReady": "Alle løb de næste 8 dage har en fuld trup",
+    "needSquadShort": "{count, plural, one {# løb mangler en trup} other {# løb mangler en trup}}",
+    "nextDeadline": "næste frist {when}"
   },
   "mode": {
     "label": "Vis",
+    "race": "Løb",
+    "list": "Liste",
     "week": "Uge",
     "season": "Sæson",
     "month": "Måned"
@@ -73,7 +77,11 @@
     "busy": "I {race}",
     "busyTitle": "Udtaget til {race}, som deler løbsdage",
     "overAge": "For gammel",
-    "trainNow": "Trænet i dag"
+    "trainNow": "Trænet i dag",
+    "peakHere": "Topper her",
+    "dipHere": "Formhul her",
+    "dipTitle": "Formhul efter en formtop",
+    "dipTitlePoints": "Formhul efter en formtop ({points} form)"
   },
   "race": {
     "unsaved": "Ikke gemt",
@@ -142,7 +150,7 @@
     },
     "helpAria": "Hvad betyder {column}?",
     "help": {
-      "status": "Hvorfor en rytter ikke kan udtages lige nu: skadet, for gammel, i et andet løb på de samme dage eller låst af Træn nu.",
+      "status": "Hvorfor en rytter ikke kan udtages lige nu: skadet, for gammel, i et andet løb på de samme dage eller låst af Træn nu. Her står også, om rytteren topper eller er i formhul i løbet.",
       "role": "Rytterens opgave i løbet. Kun udtagne ryttere har en rolle.",
       "type": "Rytterens naturlige type.",
       "rating": "Rytterens rating i hans bedste rolle lige nu.",
@@ -150,16 +158,17 @@
       "fatigue": "Hvor træt rytteren er. Højere er mere træt.",
       "load": "Hvor hårdt løbet ventes at blive ved normal indsats: let, mellem eller hård.",
       "routeMatch": "Hvor godt rytteren passer til ruten. I et etapeløb kan du vælge hele løbet eller én etape."
-    }
+    },
+    "seasonLoad": "{days, plural, one {# løbsdag} other {# løbsdage}}"
   },
   "role": {
     "captain": "Kaptajn",
     "co_captain": "Delt kaptajn",
-    "sprint_captain": "Spurtkaptajn",
+    "sprint_captain": "Sprinter",
     "hunter": "Udbrudsjæger",
     "free_role": "Fri rolle",
     "luxury_helper": "Luksushjælper",
-    "rider": "Kun rytter"
+    "rider": "Hjælper"
   },
   "profile": {
     "title": "Ruteprofil",
@@ -190,6 +199,7 @@
     "scope": {
       "next": "Næste løb",
       "nextNamed": "Næste løb: {race}",
+      "missingNamed": "Næste løb uden fuld trup: {race}",
       "checked": "{count, plural, one {Afkrydset løb (#)} other {Afkrydsede løb (#)}}",
       "shown": "Viste løb ({count})",
       "season": "Hele sæsonen ({count})",
@@ -226,7 +236,8 @@
       "errorIn": "Intet blev gemt på grund af {race}: {error}",
       "errorWithdraw": "Trupperne blev gemt. Afmeldingerne blev ikke gemt: {error}",
       "errorWithdrawUnsure": "Trupperne blev gemt. Der kom intet svar om afmeldingerne, så listen viser nu, om de blev gemt.",
-      "errorWithdrawUnknown": "Trupperne blev gemt. Der kom intet svar om afmeldingerne, så det er uvist, om de blev gemt. Genindlæs siden for at se det."
+      "errorWithdrawUnknown": "Trupperne blev gemt. Der kom intet svar om afmeldingerne, så det er uvist, om de blev gemt. Genindlæs siden for at se det.",
+      "saved": "{count, plural, one {Ændringen i 1 løb er gemt.} other {Ændringerne i # løb er gemt.}}"
     }
   },
   "error": {
@@ -270,7 +281,7 @@
     "saveFirst": "Du har ugemt taktik. Gem den med \"Gem taktik\", før du gemmer truppen, ellers går den tabt."
   },
   "peak": {
-    "target": "Formtop-mål: {race}, starter {date}. Kryds ryttere af og anvend.",
+    "target": "Formtop-mål: {race} ({date}). Kryds ryttere af og anvend.",
     "targetClosed": "{race} kan ikke længere være formtop-mål (løbet er startet eller ikke i din kalender).",
     "selected": "{count, plural, =0 {Ingen valgt} other {# valgt}}",
     "col": {
@@ -291,7 +302,7 @@
       "inSquad": "I truppen · {count}",
       "outside": "Ikke udtaget · {count}"
     },
-    "notPicked": "{name} formtopper til {race}, men er ikke udtaget. Uden løbet går formtoppen til spilde.",
+    "notPicked": "{name} har formtop til {race}, men er ikke udtaget. Uden løbet går formtoppen til spilde.",
     "pickForRace": "Udtag til løbet"
   },
   "sheet": {
@@ -328,5 +339,19 @@
     "showOnProfile": "Vis på profilen: {text}",
     "mobileFacts": "Km {from}-{to} · {length} km · {toFinish} km til mål",
     "full": "{kind} · {name} · {length} km · km {from}-{to} · {toFinish} km til mål"
+  },
+  "tour": {
+    "pickRace": {
+      "title": "Vælg et løb",
+      "body": "Mærket viser, om truppen er klar, eller hvor mange ryttere der mangler. Tryk på løbet for at vælge ryttere, kaptajn og taktik. Mangler der ryttere ved start, fylder assistenten op til seks med dem, der er ledige."
+    },
+    "assistant": {
+      "title": "Lad assistenten fylde op",
+      "body": "Under Handlinger fylder assistenten de tomme pladser i ét løb eller i mange. Dine egne valg bliver. Intet tæller, før du gemmer."
+    },
+    "ahead": {
+      "title": "Se længere frem",
+      "body": "Sæson viser alle ryttere i alle løb, og Måned er kalenderen. I Holdstrategi vælger du én gang dine kaptajner til hvert terræn, og assistenten bruger dem, hver gang den udtager."
+    }
   }
 }
