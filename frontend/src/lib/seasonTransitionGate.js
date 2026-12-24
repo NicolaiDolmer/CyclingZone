@@ -25,7 +25,7 @@ export function summarizeTransitionReadiness(readiness) {
   }
   const rows = Object.entries(readiness.checks).map(([key, check]) => ({
     key,
-    label: TRANSITION_CHECK_LABELS[key] || key,
+    label: check?.label || TRANSITION_CHECK_LABELS[key] || key,
     ok: Boolean(check?.ok),
     critical: Boolean(check?.critical),
     detail: check?.detail ?? null,

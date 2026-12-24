@@ -37,11 +37,17 @@ export function appRuntime(): DataRuntime {
   return runtime;
 }
 
+/** The scope without the team read, for resources that only need the viewer. Mounting `useDataScope` can refetch
+ * the shared team, and until that lands every balance surface shows the raw balance (#8357, #9785). */
+export function useViewerScope() {
+  const runtime = appRuntime();
+  return { runtime, scope: useSyncExternalStore(runtime.subscribe, runtime.scope, runtime.scope) };
+}
+
 /** Viewer/team scope for migrated pages. Renders inside DataProvider; the client is also
  * passed explicitly so a hook never silently binds to a different QueryClient. */
 export function useDataScope() {
-  const runtime = appRuntime();
-  const scope = useSyncExternalStore(runtime.subscribe, runtime.scope, runtime.scope);
+  const { runtime, scope } = useViewerScope();
   const viewerId = scope.viewerId;
   const team = useQuery({
     queryKey: viewerKey(scope, "team"),

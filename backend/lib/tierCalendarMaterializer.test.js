@@ -1935,9 +1935,10 @@ test("#9307 prepares the remaining ordinary calendar without copying an ongoing 
   assert.equal(result.horizon.remainingRaceDays, 2);
   assert.equal(result.races.length, 1);
   assert.equal(result.races[0].race.pool_race_id, 71);
-  assert.equal(result.races[0].race.game_day_start, 1);
+  // #9700: same date, same race-day number as the ordinary pool (not counted from 0 again).
+  assert.equal(result.races[0].race.game_day_start, 9);
   assert.equal(result.races[0].profiles[0].stage_number, 1);
-  assert.equal(result.races[0].schedule[0].game_day, 1);
+  assert.equal(result.races[0].schedule[0].game_day, 9);
 });
 
 test("S9 generator apply (#9302): refuse an invalid S7 calendar before its first write", async () => {

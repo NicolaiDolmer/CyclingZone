@@ -3,6 +3,7 @@
     "fallbackTitle": "Mon équipe",
     "managerLabel": "Manager : {name}",
     "seniorCapTooltip": "Le plafond d'effectif est de {cap} coureurs seniors. Les coureurs de l'académie n'y comptent pas.",
+    "clubCount": "{count}/{cap} dans le club",
     "ownAuctionsLine": "{count, plural, one {# coureur aux enchères} other {# coureurs aux enchères}}",
     "stats": {
       "salaryPerSeason": "Salaire/saison"
@@ -292,7 +293,7 @@
     "division": "Division {n}",
     "settingsLink": "Paramètres",
     "streak": "série",
-    "achievements": "succès",
+    "achievements": "Succès",
     "recentlyUnlocked": "Récemment débloqués",
     "noRecentAchievements": "Rien de débloqué pour l'instant. Cours, enchéris et bâtis un effectif pour commencer à collectionner.",
     "achievementCategory": {

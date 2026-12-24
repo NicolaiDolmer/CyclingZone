@@ -1,0 +1,24 @@
+{
+  "version": "7.680",
+  "date": "2026-12-22",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Today shows which sessions an injury covers",
+        "body": "The sessions an injured rider misses now say Injured / Rest. The other sessions show the training he gets."
+      },
+      "da": {
+        "title": "I dag viser, hvilke pas en skade dækker",
+        "body": "De pas, en skadet rytter mister, står nu som Skadet / Hvile. De andre pas viser den træning, han får."
+      },
+      "refs": [
+        9339
+      ]
+    }
+  ]
+}

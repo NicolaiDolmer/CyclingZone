@@ -5,6 +5,9 @@ import { generateAndAllocateAiTeams, clearAllAiTeams, prepareExtraPoolAiTeams, r
 import { POOL_TARGET_SIZE, MAX_DIVISION } from "./economyConstants.js";
 import { AI_SQUAD, AI_TIER_STAT_WINDOWS, AI_TIER_VALUE_CAP } from "./starterSquadAllocator.js";
 import { STAT_KEYS } from "./fictionalRiderGenerator.js";
+import { developRiderSeasonV2, oldestAgeSafeFromRetirement } from "./riderProgression.js";
+import { ageForSeason } from "./riderSeasonAge.js";
+import { deriveNewRiderRows } from "./backfillCores.js";
 import { isBornFromPriors, deriveBirthAbilities, birthAbilityKeys, statLevelToAbility } from "./riderBirthPriors.js";
 
 // #1688 — AI-fill-generator. Politik (frosset):
@@ -71,7 +74,8 @@ function makeSupabase(initial = {}) {
       // notifyUser's dedup-lookup (notificationService.js) chains .limit(1) after
       // select/eq/gte/order — #2524 wiring surfaces this via notifyAndClearWatchlistForRiders.
       limit(n) {
-        return Promise.resolve({ data: rows().filter(matches).slice(0, n), error: null });
+        const result = Promise.resolve({ data: rows().filter(matches).slice(0, n), error: null });
+        return Object.assign(result, { maybeSingle: () => result.then(({ data }) => ({ data: data[0] ?? null, error: null })) });
       },
       // #2594: backfillCores.activeSeasonNumber slår aktiv sæson op via
       // .select("number").eq("status","active").maybeSingle() (deriveForRiderIds
@@ -755,6 +759,67 @@ test("defaultAllocateSquadForTeam bruger tier-4-vinduet for en tier-4-pulje", as
   // Sanity: tier-4-vinduet skal være strengt svagere end tier-3's (division-realisme).
   const t3Window = AI_TIER_STAT_WINDOWS[3];
   assert.ok(core.hi < t3Window.core.hi, "tier-4 kerne-loft skal være under tier-3's");
+});
+
+// ── #9808 · Nye computerryttere får alder efter den sæson, de skal køre i ──────
+const ACTIVE_S6 = [{ id: "s6", number: 6, status: "active" }];
+async function newAiSquads({ tier, openingSeasonNumber, seasons = ACTIVE_S6, teams = 6 }) {
+  const pool = poolByTierIndex(seedPools(), tier, 0);
+  const supabase = makeSupabase({ league_divisions: seedPools(), seasons });
+  for (let ordinal = 0; ordinal < teams; ordinal++) {
+    await __testables.defaultAllocateSquadForTeam(supabase, `ai-${ordinal}`, { pool, baseSeed: 9808, ordinal, openingSeasonNumber });
+  }
+  return supabase.state;
+}
+const agesIn = (riders, season) => riders.map((r) => ageForSeason(r.birthdate, season));
+
+test("#9808 ingen nye computerryttere går på pension i det skifte, de bliver lavet i", async () => {
+  for (const tier of [1, 2, 3, 4]) {
+    const { riders, rider_derived_abilities: abilities } = await newAiSquads({ tier, openingSeasonNumber: 7 });
+    const byRider = new Map(abilities.map((a) => [a.rider_id, a]));
+    const ages = agesIn(riders, 7);
+    assert.ok(Math.min(...ages) >= 18 && Math.max(...ages) <= oldestAgeSafeFromRetirement(), `D${tier}: ${Math.min(...ages)}-${Math.max(...ages)}`);
+    assert.ok(ages.some((a) => a <= 23) && ages.some((a) => a >= 30), `D${tier} har både unge og erfarne`);
+    // Skiftets egen regel, ikke kun et aldersinterval. 50 id'er pr. rytter, så rullet ikke er held.
+    for (const [i, r] of riders.entries()) for (let roll = 0; roll < 50; roll++) {
+      const { retirement } = developRiderSeasonV2({ ...r, id: `${r.id}-${roll}`, age: ages[i] }, byRider.get(r.id), 7, {});
+      assert.equal(retirement.retire, false, `D${tier}: ${ages[i]} år`);
+    }
+  }
+});
+
+test("#9808 værdi, type og loft regnes af alderen i den sæson, rytteren skal køre i", async () => {
+  for (const tier of [1, 2]) {
+    const { riders, rider_derived_abilities: abilities } = await newAiSquads({ tier, openingSeasonNumber: 7 });
+    for (const r of riders) assert.ok(r.base_value > 0 && r.base_value <= AI_TIER_VALUE_CAP[tier], `D${tier}: ${r.base_value}`);
+    const { riderUpdates, abilities: expected } = await deriveNewRiderRows(makeSupabase(), riders, { seasonNumber: 7, now: "2026-12-26T16:00:00Z" });
+    for (const [i, r] of riders.entries()) {
+      assert.deepEqual([r.base_value, r.current_production_value, r.primary_type], [riderUpdates[i].base_value, riderUpdates[i].current_production_value, riderUpdates[i].primary_type]);
+      assert.deepEqual(abilities.find((a) => a.rider_id === r.id).ability_caps, expected[i].ability_caps);
+    }
+  }
+});
+
+test("#9808 midt i en sæson bruges den aktive sæson, og uden en sæson bruges sæson 1", async () => {
+  const running = agesIn((await newAiSquads({ tier: 3 })).riders, 6);
+  assert.ok(Math.min(...running) >= 18 && Math.max(...running) <= 39 && running.some((a) => a <= 22));
+  const relaunch = agesIn((await newAiSquads({ tier: 3, seasons: [] })).riders, 1);
+  assert.deepEqual(relaunch, running);
+});
+
+test("#9808 sæsonnummeret når frem gennem begge indgange", async () => {
+  const seen = [];
+  const deps = { allocateSquadForTeam: async (_s, _t, opts) => { seen.push(opts.openingSeasonNumber); } };
+  const supabase = makeSupabase({ league_divisions: seedPools() });
+  await reconcileAiTeamsForPool({ supabase, poolId: 1, openingSeasonNumber: 7, deps });
+  assert.deepEqual([...new Set(seen)], [7]);
+  seen.length = 0;
+  await generateAndAllocateAiTeams({ supabase, openingSeasonNumber: 1, deps });
+  assert.deepEqual([...new Set(seen)], [1]);
+  seen.length = 0;
+  supabase.state.teams = [];
+  await reconcileAiTeamsForPool({ supabase, poolId: 1, deps });
+  assert.deepEqual([...new Set(seen)], [null]);
 });
 
 test("#5517: en ungdomspulje i league_divisions får ALDRIG AI-hold (kun seniorpuljer allokeres)", async () => {

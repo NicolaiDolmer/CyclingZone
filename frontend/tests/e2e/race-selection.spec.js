@@ -425,11 +425,11 @@ test("#4295 delvis trup kan gemmes ved en foerstegangs-udtagelse", async ({ page
   await panel.getByRole("combobox").first().selectOption({ index: 1 });
 
   // Hint-linjen er en NEUTRAL oplysning, ikke en blokering: 3 aabne pladser, og der er
-  // frie ryttere nok til dem (8 raske minus de 4 valgte).
+  // frie ryttere nok til gulvet (8 raske minus de 4 valgte). Assistenten fylder kun op til 6 (#9791).
   const hint = panel.getByTestId("selection-partial-hint");
   await expect(hint).toBeVisible();
   await expect(hint).toHaveText(/3 pladser står åbne/);
-  await expect(hint).toHaveText(/Assistenten fylder dem/);
+  await expect(hint).toHaveText(/Assistenten fylder op til 6 ryttere/);
   // Den gamle, loegnagtige fejltekst ("Du kan hoejst udtage 7 ryttere" ved for FAA
   // valgte) maa ikke vises nogen steder i panelet.
   await expect(panel.getByText(/højst udtage/i)).toHaveCount(0);

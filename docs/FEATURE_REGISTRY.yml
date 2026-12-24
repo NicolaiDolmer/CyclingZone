@@ -242,7 +242,7 @@ features:
     ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
     epic: 7884
     verified: 2026-11-26
-    note: "Nøgle long_attack_7884 uden række (off). Motor og vælger bygget (#8828); jagten (trin 5) og kalibreringen mangler."
+    note: "Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler."
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
@@ -307,7 +307,7 @@ features:
     ssot: docs/GAME_INVARIANTS.md
     epic: 9615
     verified: 2026-12-21
-    note: "Lokal prøve. Migrationen opretter race_stage_atomic_resume_9615 slukket. Kræver genoptagelig afslutning og særskilt ejerbeslutning."
+    note: "Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja."
 
   - id: academy-drift-kill-switch
     area: economy
@@ -769,8 +769,23 @@ features:
     verified: 2026-12-20
     decision: ejer-beslutning
     decide_by: 2026-12-25
-    note: "Kontakt auction_no_fall_9390 (raekken findes ikke = slukket). Foer taending: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607)."
+    note: "Nøgle auction_no_fall_9390 uden række (off). Før tænding: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607)."
 
+
+  - id: auctions-across-season-change
+    area: market
+    title_en: Auctions across season change
+    title_da: Auktioner kører hen over sæsonskiftet
+    state: building
+    flag: auctions_cross_season_8875
+    # Databasen afviser den sammen med auction_no_fall_9390: 9390 udskyder loennen for et hold, der foerer en
+    # auktion, saa ens hold behandles forskelligt.
+    ssot: docs/TRANSFER_MARKET_RULES.md
+    epic: 8875
+    verified: 2026-12-22
+    decision: ejer-beslutning
+    decide_by: 2026-12-26
+    note: "Slukket."
 
   - id: settle-race-session-after-stage
     area: training
@@ -846,7 +861,7 @@ features:
     flag: tanstack_table_9074
     epic: 9074
     verified: 2026-12-05
-    note: "Seedes off efter merge. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
+    note: "Off. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen."
     decision: ejer-beslutning
     decide_by: 2027-01-05
 
@@ -862,19 +877,41 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
+  - id: titles-tabcounts-9447
+    area: squad
+    title_en: Menu titles and tab counts
+    title_da: Sidetitler og fanetal
+    state: building
+    flag: titles_tabcounts_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Kun visning. Rest i PR."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: keyboard-shortcuts-6915
     area: squad
     title_en: Keyboard shortcuts
     title_da: Tastaturgenveje
-    state: beta
+    state: live
     flag: keyboard_shortcuts_6915
     epic: 6915
-    verified: 2026-12-18
-    note: "Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12."
-    decision: ejer-beslutning
-    decide_by: 2027-01-17
+    verified: 2026-12-23
+    note: "On for alle siden 23/12-2026 (ejer-ja samme dag); beta fra 18/12."
     roadmap_en: "Get around the game with your keyboard: ? shows every shortcut, / jumps to search."
     roadmap_da: "Kom rundt i spillet med tastaturet: ? viser alle genveje, / hopper til søgning."
+
+  - id: empty-states-9447
+    area: squad
+    title_en: Empty pages with real content
+    title_da: Tomme sider med rigtigt indhold
+    state: building
+    flag: empty_states_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Slukket. Ønskeliste, Transfers og rytterdatabasen først."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
 
   - id: contracts
     area: squad
@@ -954,7 +991,7 @@ features:
     ssot: docs/RIDER_GENERATION.md
     epic: 8696
     verified: 2026-11-25
-    note: "Ejer 25/11: #5327 indgår i #8696 (fødsel fra egne priors). Eksisterende ryttere ændres ikke."
+    note: "#5327 indgår i #8696 (ejer 25/11). Eksisterende ryttere ændres ikke."
 
   # --- training ------------------------------------------------------------
   - id: daily-training
@@ -1061,7 +1098,7 @@ features:
     ssot: docs/TRAINING_RULES.md
     epic: 5865
     verified: 2026-11-25
-    note: "Prod 25/11: season_injury_reset_mode = clear. Selve nulstillingen efterprøves ved S5→S6."
+    note: "clear i prod siden 25/11."
     decision: goer-faerdigt
     decide_by: 2026-11-28
 
@@ -1372,7 +1409,7 @@ features:
     ssot: docs/YOUTH_RULES.md
     epic: 2911
     verified: 2026-10-15
-    note: Sikkerhedsventil (#2911); off i prod, ejer flipper.
+    note: Sikkerhedsventil; off, ejer flipper.
 
   - id: three-squads
     area: academy
@@ -1415,6 +1452,18 @@ features:
     epic: 7250
     verified: 2026-12-18
     note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
+
+  - id: season-change-page
+    area: season
+    title_en: Season change page
+    title_da: Siden Sæsonskiftet
+    state: building
+    ssot: docs/SEASON_TRANSITION_CHECKLIST.md
+    epic: 9785
+    verified: 2026-12-23
+    decision: taend
+    decide_by: 2026-12-25
+    note: "Off, kontakt season_change_page_9785. Tegning: ejer-ja 23/12. Ejeren ser rigtige billeder før merge og tænder selv."
 
   - id: season-auto-transition
     area: season
@@ -1602,9 +1651,21 @@ features:
     ssot: docs/TRAINING_RULES.md
     epic: 9248
     verified: 2026-12-17
-    note: "Nøgle training_race_slot_guard_9248, seedet off. Tændes efter ejerens ja (#9472)."
+    note: "Nøgle training_race_slot_guard_9248, off. Ejer-ja kræves (#9472)."
     decision: taend
     decide_by: 2027-01-15
+
+  - id: gradual-aging
+    area: training
+    title_en: Gradual aging
+    title_da: Gradvis aldring
+    state: building
+    ssot: docs/TRAINING_RULES.md
+    epic: 8531
+    verified: 2026-12-22
+    note: "Nøgle gradual_aging_8531, off. Tændes før skiftet 26/12 kl. 17 efter ejer-ja, ellers sker aldringen på én gang som før."
+    decision: taend
+    decide_by: 2026-12-26
 
   - id: train-now-whole-day
     area: training
@@ -1699,7 +1760,7 @@ features:
     verified: 2026-11-24
     decision: goer-faerdigt
     decide_by: 2026-11-28
-    note: "Bygget til prøveskiftet #7325, afventer verifikation og release."
+    note: "Bygget; afventer prøveskiftet (#7325)."
 
   # --- economy -------------------------------------------------------------
   - id: economy-no-upkeep
@@ -1794,14 +1855,12 @@ features:
     area: board
     title_en: Board team profile from abilities
     title_da: Bestyrelsens holdprofil fra evnerne
-    state: building
+    state: live
     flag: board_profile_abilities_9545
     ssot: docs/BOARD_RULES.md
     epic: 9545
-    verified: 2026-12-18
-    note: "Nøgle board_profile_abilities_9545, off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12."
-    decision: taend
-    decide_by: 2026-12-25
+    verified: 2026-12-23
+    note: "On i prod siden 23/12-2026 kl. 12.46 (ejer-ja samme dag); måles igen før og efter sæsonskiftet 26/12."
 
   - id: board-firing-and-review
     area: board
@@ -2009,12 +2068,21 @@ features:
     area: comms
     title_en: Alike messages become one in the inbox
     title_da: Ens beskeder samles i indbakken
-    state: building
+    state: live
     epic: 9514
-    verified: 2026-12-17
-    note: "season_digest_9514: on for alle 20/12 efter ejer-ja (#9520). calm_inbox_9514: on for alle 20/12 efter ejer-ja (#9519)."
-    decision: taend
-    decide_by: 2026-12-25
+    verified: 2026-12-23
+    note: "season_digest_9514 (#9520) og calm_inbox_9514 (#9519): on for alle 20/12 efter ejer-ja."
+
+  - id: race-centre-v2
+    area: race-day
+    title_en: New Race Centre with your live race first
+    title_da: Nyt Løbscenter med dit løb først
+    state: building
+    epic: 9723
+    verified: 2026-12-22
+    note: "Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs."
+    decision: ejer-beslutning
+    decide_by: 2026-12-29
 
   - id: discord-player-dm-switch
     area: ops

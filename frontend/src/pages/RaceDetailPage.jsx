@@ -83,6 +83,7 @@ import { ownRiderIdsForStage, effectiveEffortByRider } from "../lib/stageSplitTi
 import { ownRiderIdsForOneDay } from "../lib/oneDayTimeline.ts"; // #6512
 import { fetchTeamOrders } from "../lib/tacticsOrdersAdapter.js"; // #6080: v4-ordrens effort vinder
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { planningPath } from "../lib/planningBackLink.ts";
 import { defaultStage, resolveV2Tab, todaysStages } from "../components/race/stagePageV2/stagePageV2Model.ts"; // #6570
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts"; // #6570
 import { useRacePageV6Enabled } from "../components/race/v6/racePageV6Flag.ts"; // #7778
@@ -421,7 +422,10 @@ export default function RaceDetailPage() {
   // hentes ikke automatisk igen foer brugeren beder om det (se shouldStartStageFetch).
   const [failedStages, setFailedStages] = useState(() => new Set());
   const stageFetchInFlightRef = useRef(new Set());
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setParams] = useSearchParams();
+  // #8419: hvor man kom fra, overlever et skift af fane eller etape. Ellers gik "Tilbage" til arkivet.
+  const cameFrom = location.state;
+  const setSearchParams = useCallback((next, options) => setParams(next, { state: cameFrom, ...options }), [setParams, cameFrom]);
   const [resultView, setResultView] = useState(() => {
     const s = searchParams.get("stage");
     return s ? `stage-${s}` : "samlet";
@@ -880,6 +884,7 @@ export default function RaceDetailPage() {
   const backScope = location.state?.scope;
   const backTo = backFrom === "board"
     ? `/planning?tab=selection${backDay != null ? `&day=${backDay}` : ""}${backScope && backScope !== "mine" ? `&scope=${backScope}` : ""}`
+    : backFrom === "planning" ? planningPath(location.state?.search)
     : backFrom === "dashboard" ? "/dashboard" : "/resultater?tab=archive";
   const backLabel = backFrom ? t("detail.back") : t("detail.backToLibrary");
 
@@ -2381,6 +2386,18 @@ function V6JerseysCard({ jerseys, teamLeader, t }) {
 // en fuld tabel ville være overkill. Top-3 pr. waypoint (matcher hvor mange
 // der reelt scorer i racePassages.js's skalaer for de fleste kategorier).
 const PASSAGE_TOP_N = 3;
+
+// #7860: spurten har kun et engelsk navn i data, så den kaldes det samme som i
+// tabellen med mellemtider. En stigning har sit eget navn og vises med det.
+function passageHeading(g, t) {
+  const isClimb = g.waypoint_kind === "kom";
+  return [
+    (isClimb && g.waypoint_name) || t(`detail.passages.${g.waypoint_kind}`),
+    isClimb && g.climb_category ? t("detail.passages.climbCategory", { cat: g.climb_category }) : null,
+    `km ${formatNumber(g.waypoint_km)}`,
+  ].filter(Boolean).join(", ");
+}
+
 function PassageList({ groups, t }) {
   return (
     <Section>
@@ -2388,14 +2405,8 @@ function PassageList({ groups, t }) {
       <div className="space-y-4">
         {groups.map((g) => (
           <div key={`${g.waypoint_kind}:${g.waypoint_index}`}>
-            <p className="text-cz-3 text-2xs mb-1">
-              <span className="uppercase tracking-wide font-semibold text-cz-2">
-                {t(`detail.passages.${g.waypoint_kind}`)}
-              </span>
-              {" · "}
-              {g.waypoint_kind === "kom" && g.climb_category
-                ? `${g.waypoint_name} (${t("detail.passages.category", { cat: g.climb_category })}) — km ${formatNumber(g.waypoint_km)}`
-                : `${g.waypoint_name} — km ${formatNumber(g.waypoint_km)}`}
+            <p className="text-cz-1 text-sm font-semibold mb-1">
+              {passageHeading(g, t)}
             </p>
             <ul className="space-y-0.5">
               {g.results.slice(0, PASSAGE_TOP_N).map((r) => (
@@ -2405,9 +2416,9 @@ function PassageList({ groups, t }) {
                     {r.rider_name || "—"}
                   </RiderLink>
                   <span className="text-cz-3 text-xs shrink-0 ms-auto font-mono">
-                    {r.points > 0 && t("detail.passages.points", { count: r.points })}
-                    {r.points > 0 && r.bonus_seconds > 0 && " "}
-                    {r.bonus_seconds > 0 && t("detail.passages.bonus", { count: r.bonus_seconds })}
+                    {r.points > 0 && t(g.waypoint_kind === "kom" ? "detail.passages.komPoints" : "detail.passages.sprintPoints", { count: r.points })}
+                    {r.points > 0 && r.bonus_seconds > 0 && " · "}
+                    {r.bonus_seconds > 0 && t("detail.passages.bonusSeconds", { count: r.bonus_seconds })}
                   </span>
                 </li>
               ))}

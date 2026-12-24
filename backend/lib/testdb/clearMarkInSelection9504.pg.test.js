@@ -403,7 +403,7 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
     db.query("INSERT INTO race_entries (race_id, rider_id, team_id, is_auto_filled) VALUES ($1, $2, $3, true)", [race, rider, TEAM]);
 
   // #9667: use the real role indexes, the selection and stage-role tables and both RPC versions.
-  const rescueMigration = "proposals/9667-batch-rescue-role.sql";
+  const rescueMigration = "2026-12-24-9667-batch-rescue-role.sql";
   async function rescueSessions(n, migrate = true) {
     const clients = await batchSessions(n);
     const db = clients[0];
@@ -484,6 +484,15 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
     assert.deepEqual(after.filter(e => !e.is_auto_filled), before.filter(e => !e.is_auto_filled));
     assert.deepEqual(after.filter(e => e.rider_id === RIDER), [{ ...before[0], race_id: C, race_role: role, start_rescue_role: null }]);
     assert.deepEqual(await orders(), original);
+  });
+
+  await t.test("#9667 a new role on the spot retires only that rider's start role, also when the role is helper", async () => {
+    const [db] = await rescueSessions(1);
+    await seedRescue(db, B, RIDER);
+    await seedRescue(db, B, id(7), "sprint_captain");
+    const before = await lineup(db);
+    await batch(db, [{ ...move(B, {}), promotions: [promote(RIDER, "helper")] }]);
+    assert.deepEqual(await lineup(db), before.map(e => e.rider_id === RIDER ? { ...e, start_rescue_role: null } : e));
   });
 
   await t.test("#9667 a manager captain prevents a conflicting automatic promotion and the paired move", async () => {

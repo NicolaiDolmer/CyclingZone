@@ -14,6 +14,7 @@ import {
   fetchExpiredSeniorContractRiders,
   fetchExpiredYouthContractRiders,
 } from "./contractExpiryRelease.js";
+import { releaseExpiredAfterAuctions } from "./auctionSeasonChange8875.ts";
 
 // ─── In-memory PostgREST-fake ────────────────────────────────────────────────
 
@@ -33,6 +34,9 @@ function makeDb(seed) {
     race_withdrawals: (seed.race_withdrawals || []).map((r) => ({ ...r })),
     transfer_listings: (seed.transfer_listings || []).map((r) => ({ ...r })),
     pending_rider_releases: [],
+    app_config: seed.app_config || [], seasons: seed.seasons || [],
+    auctions: (seed.auctions || []).map((r) => ({ ...r })),
+    season_auction_pauses_8875: seed.pauses || [],
   };
   const log = [];
 
@@ -61,6 +65,8 @@ function makeDb(seed) {
       delete() { s.op = "delete"; return q; },
       eq(c, v) { s.preds.push((r) => get(r, c) === v); return q; },
       neq(c, v) { s.preds.push((r) => get(r, c) !== null && get(r, c) !== undefined && get(r, c) !== v); return q; },
+      lt(c, v) { s.preds.push((r) => get(r, c) != null && get(r, c) < v); return q; },
+      gte(c, v) { s.preds.push((r) => get(r, c) != null && get(r, c) >= v); return q; },
       gt(c, v) { s.preds.push((r) => get(r, c) != null && get(r, c) > v); return q; },
       lte(c, v) { s.preds.push((r) => get(r, c) != null && get(r, c) <= v); return q; },
       in(c, vs) { s.preds.push((r) => vs.includes(get(r, c))); return q; },
@@ -84,6 +90,8 @@ function makeDb(seed) {
       },
       order() { return q; },
       range(fromIdx, toIdx) { s.range = [fromIdx, toIdx]; return q; },
+      limit(n) { s.range = [0, n - 1]; return q; },
+      async maybeSingle() { const { data } = run(); return { data: data[0] ?? null, error: null }; },
       then(resolve, reject) {
         try { resolve(run()); } catch (e) { reject(e); }
       },
@@ -119,6 +127,14 @@ function makeDb(seed) {
 
   // #9258: databasen skriver hoejst een ventende frigivelse pr. rytter (defer_system_release_9258).
   async function rpc(name, args) {
+    // #8875: tjek og frigivelse i ét skridt; den ægte funktion prøves i auctionAcrossChange8875.pglite.test.js.
+    if (name === "release_expired_rider_8875") {
+      const row = tables.riders.find((r) => r.id === args.p_rider_id && r.team_id === args.p_team_id && r.contract_end_season <= args.p_season_number);
+      if (!row) return { data: "changed", error: null };
+      if (tables.auctions.some((a) => a.rider_id === row.id && ["active", "extended"].includes(a.status))) return { data: "on_auction", error: null };
+      Object.assign(row, buildContractReleasePatch(row));
+      return { data: "released", error: null };
+    }
     if (name !== "defer_system_release_9258") throw new Error(`fake: rpc ${name} unsupported`);
     const known = tables.pending_rider_releases.some((r) => r.rider_id === args.p_rider_id);
     if (!known) tables.pending_rider_releases.push({ rider_id: args.p_rider_id, team_id: args.p_team_id, status: "pending" });
@@ -324,4 +340,115 @@ test("#5864: idempotent; en ny kørsel samme sæson frigiver intet nyt (udskudt 
   );
   assert.equal(calls.length, 0, "ingen dobbelt-notifikation");
   assert.equal(db.tables.pending_rider_releases.length, 1, "stadig kun een ventende frigivelse");
+});
+
+// ─── #8875: auktioner hen over skiftet ───────────────────────────────────────
+
+const ON = [{ key: "auctions_cross_season_8875", value: "on" }];
+const NOW = new Date("2026-11-02T12:00:00Z");
+
+test("#8875 (6): en rytter på åben auktion bliver på holdet ved skiftet og er fri, når den lukker uden salg", async () => {
+  const db = makeDb({ ...seed(), app_config: ON, seasons: [{ id: "s4", number: 4, status: "completed" }, { id: "s5", number: 5, status: "active" }],
+    pauses: [{ from_season_id: "s4", started_at: "2026-11-01T16:00:00Z" }],
+    auctions: [{ id: "a1", rider_id: "h-sen-exp", seller_team_id: "H", status: "extended", created_at: "2026-10-31T12:00:00Z", calculated_end: "2026-11-02T11:00:00Z" },
+      { id: "a2", rider_id: "h-jun-exp", seller_team_id: "H", status: "completed", created_at: "2026-10-30T12:00:00Z", calculated_end: "2026-10-31T12:00:00Z" }] });
+  const { notify, calls } = notifyRecorder();
+  const atChange = await releaseExpiredContractRiders({ now: NOW, supabase: db.supabase, seasonNumber: 4, notify });
+  assert.equal(atChange.deferredByAuction, 1);
+  assert.equal(atChange.failed, 0, "skiftet stopper ikke");
+  assert.deepEqual([db.rider("h-sen-exp").team_id, db.rider("h-sen-exp").contract_end_season], ["H", 4]);
+  assert.ok(RELEASED(db.rider("h-jun-exp")), "en lukket auktion holder ikke på ham");
+  const before = calls.length;
+
+  const release = (args) => releaseExpiredContractRiders({ ...args, notify });
+  const sweep = (options) => releaseExpiredAfterAuctions(db.supabase, { now: NOW, release, ...options });
+  assert.equal((await sweep({ closed: true })).released, 0, "auktionen er stadig åben");
+  db.tables.auctions[0].status = "completed";
+  assert.equal(await sweep({ closed: false }), null, "intet lukket, og der er lige set efter");
+  assert.equal((await sweep({ closed: true })).released, 1);
+  assert.ok(RELEASED(db.rider("h-sen-exp")));
+  assert.equal(calls.length, before + 1, "managerens besked kommer én gang");
+  assert.equal((await sweep({ closed: true })).released, 0);
+  assert.equal((await sweep({ closed: false, now: new Date(NOW.getTime() + 10 * 60_000) })).released, 0, "ser selv efter hvert tiende minut");
+});
+
+test("#8875: efter skiftet frigives kun den, der var på auktion hen over det og stadig er hos sin sælger", async () => {
+  const over = { status: "completed", created_at: "2026-10-31T12:00:00Z", calculated_end: "2026-11-02T11:00:00Z" };
+  const world = (auction, pauses = [{ from_season_id: "s4", started_at: "2026-11-01T16:00:00Z" }], teams = seed().teams) => makeDb({ ...seed(), teams, app_config: ON, pauses,
+    seasons: [{ id: "s4", number: 4, status: "completed" }, { id: "s5", number: 5, status: "active" }], auctions: auction ? [{ id: "a1", rider_id: "h-sen-exp", seller_team_id: "H", ...over, ...auction }] : [] });
+  let later = NOW.getTime();
+  const sweep = async (db, closed = true) => (await releaseExpiredAfterAuctions(db.supabase, { closed, now: new Date(later += 11 * 60_000),
+    release: (args) => releaseExpiredContractRiders({ ...args, notify: notifyRecorder().notify }) })).released;
+  assert.equal(await sweep(world({})), 1, "usolgt over skiftet");
+  // Usolgt over skiftet, og sælgeren satte ham til salg igen, før jobbet nåede frem.
+  const again = world({});
+  again.tables.auctions.push({ id: "a2", rider_id: "h-sen-exp", seller_team_id: "H", status: "active", created_at: "2026-11-02T11:01:00Z", calculated_end: "2026-11-03T11:00:00Z" });
+  assert.equal(await sweep(again), 0, "aldrig midt i den nye auktion");
+  assert.equal(await sweep(again, false), 0, "heller ikke når jobbet selv ser efter");
+  assert.equal(again.rider("h-sen-exp").team_id, "H");
+  again.tables.auctions[1].status = "completed";
+  assert.equal(await sweep(again), 1, "heller ikke solgt anden gang: han er fri og hænger ikke fast");
+  for (const [why, db] of [
+    ["ingen auktion", world(null)],
+    ["solgt eller leveret: han er hos et andet hold end sælgeren", world({ seller_team_id: "OTHER" })],
+    ["auktionen begyndte efter skiftet", world({ created_at: "2026-11-01T18:00:00Z" })],
+    ["auktionen var slut før skiftet", world({ calculated_end: "2026-11-01T12:00:00Z" })],
+    ["skiftet kørte uden pause", world({}, [])],
+    ["computerhold", world({}, undefined, seed().teams.map((team) => team.id === "H" ? { ...team, is_ai: true } : team))],
+  ]) {
+    assert.equal(await sweep(db), 0, why);
+    assert.equal(await sweep(db, false), 0, `${why}, også når jobbet selv ser efter`);
+    assert.equal(db.rider("h-sen-exp").team_id, "H", why);
+    assert.equal(db.rider("ai-sen-exp").team_id, "AI", `${why}: computerholdets oprykkede rytter bliver`);
+  }
+});
+
+test("#8875: sættes en rytter til salg igen, mens frigivelsen kører, bliver han ikke fri midt i auktionen", async () => {
+  const run = async (app_config) => {
+    const db = makeDb({ ...seed(), app_config });
+    let reads = 0;
+    const from = (table) => {
+      const q = db.supabase.from(table);
+      if (table !== "auctions") return q;
+      const then = q.then;
+      // Auktionen åbner lige efter den første læsning, før turen kommer til ham.
+      q.then = (ok, no) => then((answer) => { if ((reads += 1) === 1) db.tables.auctions.push({ id: "a2", rider_id: "h-sen-exp", seller_team_id: "H", status: "active" }); ok(answer); }, no);
+      return q;
+    };
+    const stats = await releaseExpiredContractRiders({ now: NOW, supabase: { ...db.supabase, from }, seasonNumber: 4, notify: notifyRecorder().notify });
+    return { db, stats, reads };
+  };
+  const on = await run(ON);
+  assert.deepEqual([on.db.rider("h-sen-exp").team_id, on.stats.deferredByAuction, on.stats.failed], ["H", 1, 0]);
+  assert.ok(RELEASED(on.db.rider("h-jun-exp")), "de andre frigives som før");
+  const off = await run([]);
+  assert.equal(off.reads, 0, "slukket spørges der slet ikke til auktioner");
+  assert.ok(RELEASED(off.db.rider("h-sen-exp")));
+});
+
+test("#8875: åbner auktionen efter det sidste tjek, afgør databasen det; en anden fejl tælles som fejl", async () => {
+  const run = async (answer) => {
+    const db = makeDb({ ...seed(), app_config: ON });
+    const { notify, calls } = notifyRecorder();
+    const rpc = async (name, args) => (args.p_rider_id === "h-sen-exp" && answer(db)) || db.supabase.rpc(name, args);
+    const stats = await releaseExpiredContractRiders({ now: NOW, supabase: { ...db.supabase, rpc }, seasonNumber: 4, notify });
+    return { db, stats, told: JSON.stringify(calls).includes("h-sen-exp") };
+  };
+  const late = await run((db) => { db.tables.auctions.push({ id: "a2", rider_id: "h-sen-exp", seller_team_id: "H", status: "active" }); });
+  assert.deepEqual([late.db.rider("h-sen-exp").team_id, late.stats.deferredByAuction, late.stats.failed, late.told], ["H", 1, 0, false]);
+  const extended = await run((db) => { db.rider("h-sen-exp").contract_end_season = 6; });
+  assert.deepEqual([extended.db.rider("h-sen-exp").team_id, extended.stats.failed, extended.told], ["H", 0, false], "forlænget imens");
+  for (const answer of [{ data: null, error: { message: "timeout" } }, { data: "noget nyt", error: null }]) {
+    const { db, stats } = await run(() => answer);
+    assert.deepEqual([db.rider("h-sen-exp").team_id, stats.failed], ["H", 1]);
+    assert.ok(RELEASED(db.rider("h-jun-exp")), "de andre frigives");
+  }
+});
+
+test("#8875 (19): slukket frigives han ved skiftet som i dag, og auktionsjobbet frigiver ingen", async () => {
+  const db = makeDb({ ...seed(), seasons: [{ number: 5, status: "active" }], auctions: [{ id: "a1", rider_id: "h-sen-exp", status: "active" }] });
+  const { notify } = notifyRecorder();
+  assert.equal(await releaseExpiredAfterAuctions(db.supabase, { closed: true, release: async () => assert.fail("slukket") }), null);
+  await releaseExpiredContractRiders({ now: NOW, supabase: db.supabase, seasonNumber: 4, notify });
+  assert.ok(RELEASED(db.rider("h-sen-exp")));
 });

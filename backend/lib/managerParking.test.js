@@ -375,7 +375,7 @@ test("unparkTeam: genindplacerer via placeringsreglen og reconciler AI i puljen"
       assert.deepEqual(args, { teamId: "t1", seasonNumber: null, clearSignup: true });
       return { division: 3, leagueDivisionId: "pool-d3a" };
     },
-    reconcileAiTeams: async ({ supabase, poolId }) => { assert.equal(supabase, db); reconciled.push(poolId); },
+    reconcileAiTeams: async ({ supabase, poolId, openingSeasonNumber }) => { assert.equal(supabase, db); assert.equal(openingSeasonNumber, null); reconciled.push(poolId); },
   });
   assert.deepEqual(result, { unparked: true, division: 3, leagueDivisionId: "pool-d3a" });
   const row = db.row("t1");
@@ -383,6 +383,18 @@ test("unparkTeam: genindplacerer via placeringsreglen og reconciler AI i puljen"
   assert.equal(row.division, 3);
   assert.equal(row.league_division_id, "pool-d3a");
   assert.deepEqual(reconciled, ["pool-d3a"]);
+});
+
+test("#9808 unparkTeam ved skiftet: nye computerryttere får alder efter den sæson, der åbner", async () => {
+  const db = makeFakeDb({ teams: [team({ id: "t1", parked_at: daysAgo(90), league_division_id: null, division: 2 })] });
+  const seasons = [];
+  await unparkTeam({
+    supabase: db, teamId: "t1", mandateSeasonNumber: 7,
+    pickDivision: async () => ({ division: 3, leagueDivisionId: "pool-d3a" }),
+    reconcileAiTeams: async ({ openingSeasonNumber }) => { seasons.push(openingSeasonNumber); },
+    ensureReturningMandate: async () => {},
+  });
+  assert.deepEqual(seasons, [7]);
 });
 
 test("unparkTeam: idempotent — et hold der ikke er parkeret, flyttes ikke og reconciler intet", async () => {
@@ -406,9 +418,9 @@ test("#6773 unparkTeam: et genindplaceret hold får sit mandat for den angivne s
   const ensureReturningMandate = async (client, args) => { assert.equal(client, db); calls.push(args); return { closed: null, proposal: null }; };
   const pickDivision = async () => ({ division: 3, leagueDivisionId: "pool-d3a" });
   const reconcileAiTeams = async () => {};
-  await unparkTeam({ supabase: db, teamId: "t1", pickDivision, reconcileAiTeams, mandateSeasonNumber: 6, ensureReturningMandate });
-  await unparkTeam({ supabase: db, teamId: "t2", pickDivision, reconcileAiTeams, mandateSeasonNumber: 6, ensureReturningMandate });
-  assert.deepEqual(calls, [{ teamId: "t1", seasonNumber: 6 }]);
+  await unparkTeam({ supabase: db, teamId: "t1", pickDivision, reconcileAiTeams, mandateSeasonNumber: 6, ensureReturningMandate, abilitiesOn: true });
+  await unparkTeam({ supabase: db, teamId: "t2", pickDivision, reconcileAiTeams, mandateSeasonNumber: 6, ensureReturningMandate, abilitiesOn: true });
+  assert.deepEqual(calls, [{ teamId: "t1", seasonNumber: 6, abilitiesOn: true }]);
 });
 
 for (const seasonAvailable of [true, false]) {

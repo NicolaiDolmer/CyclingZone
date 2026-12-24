@@ -113,7 +113,7 @@
       "leaderFinal": "Spaart zich en rijdt voor een uitslag in de laatste 10 km. Aanvallen is jouw keuze.",
       "ownResult": "Rijdt zijn eigen koers voor een uitslag.",
       "breakaway": "Probeert mee te gaan in de vlucht.",
-      "sprintTrain": "Je sprintkopman heeft een trein nodig in de laatste 10 km.",
+      "sprintTrain": "Je sprinter heeft een trein nodig in de laatste 10 km.",
       "sprinter": "Spaart zich voor de finale.",
       "sprinterMountain": "Bergrit: hij spaart zich en rijdt binnen met het gruppetto.",
       "helperClimb": "Werkt voor de kopman en maakt tempo op de laatste klim van de dag.",
@@ -583,13 +583,13 @@
       "title": "Wat er verandert bij de seizoenswissel",
       "items": {
         "age": "Renners worden 1 jaar ouder",
-        "form": "Vorm zakt richting 50 (ongeveer 25% blijft over)",
-        "fatigue": "Vermoeidheid gaat terug naar 0",
-        "injuries": "Blessures worden niet gereset",
-        "peaks": "Piekplannen blijven ongewijzigd",
-        "wages": "Lonen en rennerswaarden worden zondag bijgewerkt"
+        "form": "De vorm beweegt richting 50 (ongeveer 25% blijft over)",
+        "fatigue": "Iedereen start met een beetje vermoeidheid",
+        "injuries": "Blessures verdwijnen",
+        "peaks": "Je kunt pieken voor het nieuwe seizoen instellen zodra het open is",
+        "wages": "Lonen worden bij de wissel betaald. Rennerswaarden worden zondag bijgewerkt"
       },
-      "firstRaceDay": "Het koersen begint de dag na de wissel, minstens 24 uur na de laatste koers van het oude seizoen.",
+      "firstRaceDay": "Bekijk de eerste koers in de kalender.",
       "readMore": "Alle details in Help"
     },
     "errorTitle": "De seizoenskalender kon niet worden geladen"
@@ -621,6 +621,11 @@
       "load": "Koersdagen per renner dit seizoen."
     },
     "formRacesLabel": "Koersen",
+    "timeline": {
+      "label": "De koersen van het seizoen op één lijn",
+      "today": "Vandaag",
+      "monument": "Monument"
+    },
     "routeGrid": {
       "rider": "Renner",
       "cellAria": "{rider}, {race}: parcoursmatch {score}",
@@ -756,11 +761,11 @@
     "role": {
       "hint": "Tik op een opdracht om de rol van de renner te wijzigen",
       "captain": "Kopman",
-      "sprintCaptain": "Sprintkopman",
+      "sprintCaptain": "Sprinter",
       "coCaptain": "Gedeelde kopman",
       "luxuryHelper": "Luxeknecht",
       "hunter": "Ontsnappingsjager",
-      "rider": "Alleen renner"
+      "rider": "Knecht"
     },
     "roleCard": {
       "heading": "Tactiek",
@@ -776,7 +781,7 @@
         }
       },
       "sprint_captain": {
-        "title": "Sprintkopman",
+        "title": "Sprinter",
         "hint": {
           "flat": "Je afmaker voor een massasprint. De ploeg leidt hem uit op het vlakke.",
           "hilly": "Je afmaker als de heuvels eindigen in een kleine sprint.",
@@ -796,7 +801,7 @@
         }
       },
       "rider": {
-        "title": "Alleen renner",
+        "title": "Knecht",
         "hint": {
           "flat": "Geen bijzondere rol. Rijdt ter ondersteuning van je kopman en sprinter.",
           "hilly": "Geen bijzondere rol. Rijdt ter ondersteuning in de klimmen.",
@@ -1022,10 +1027,11 @@
   },
   "selection": {
     "title": "Teamselectie",
-    "subtitle": "Kies maximaal {max} renners voor deze koers. Je kunt een gedeeltelijk team opslaan, en je assistent vult de rest in wanneer de koers draait. Geen straf.",
+    "subtitle": "Kies maximaal {max} renners voor deze koers. Je kunt een gedeeltelijk team opslaan, en je assistent vult aan tot {min} renners wanneer de koers draait. Geen straf.",
     "count": "{count}/{max} geselecteerd",
     "partialHint": "{open, plural, one {1 plek open. Je assistent vult hem in wanneer de koers draait.} other {# plekken open. Je assistent vult ze in wanneer de koers draait.}}",
-    "partialHintShort": "{open, plural, one {1 plek open} other {# plekken open}}, {free, plural, one {1 renner vrij} other {# renners vrij}} voor deze koers. Je assistent vult in wat kan.",
+    "partialHintToMin": "{open, plural, one {1 plek open} other {# plekken open}}. Je assistent vult aan tot {min} renners wanneer de koers draait.",
+    "partialHintStarts": "{open, plural, one {1 plek open} other {# plekken open}}. Je team start met {starters} als je {open, plural, one {hem} other {ze}} niet zelf invult.",
     "assistantFillsEmpty": "Geen renners geselecteerd. Je assistent kiest de selectie wanneer de koers draait.",
     "clearedOutcome": "{count, plural, one {Je team start niet in de koers en je assistent vult hem niet in.} other {Je team start niet in # koersen en je assistent vult ze niet in.}}",
     "clearHint": "Selectie wissen: je team start niet in de koers en je assistent vult hem niet in.",
@@ -1037,7 +1043,7 @@
     "startsShortShort": "Blessures: start met {starters}.",
     "minHint": "Minimaal {min} renners om te starten.",
     "captain": "Kopman",
-    "sprintCaptain": "Sprintkopman (optioneel)",
+    "sprintCaptain": "Sprinter (optioneel)",
     "coCaptain": "Gedeelde kopman (optioneel)",
     "coCaptainHint": "Beschermd zoals de kopman. De kopman krijgt eerst hulp.",
     "luxuryHelper": "Luxeknecht (optioneel)",
@@ -1148,7 +1154,7 @@
       "selection_co_captain_not_available": "Een gedeelde kopman is niet mogelijk in deze koers.",
       "selection_co_captain_requires_captain": "Een gedeelde kopman heeft een kopman nodig. Kies eerst een kopman.",
       "selection_role_not_selected": "Renners met een rol moeten deel uitmaken van de selectie.",
-      "selection_role_overlap": "Kopman, sprintkopman en jager moeten verschillende renners zijn.",
+      "selection_role_overlap": "Kopman, sprinter en jager moeten verschillende renners zijn.",
       "selection_luxury_helper_not_available": "Luxeknecht is niet beschikbaar in deze koers.",
       "selection_rider_injured": "Geblesseerde renners kunnen niet worden geselecteerd.",
       "selection_rider_over_age": "Renners boven de leeftijdsgrens van de koers kunnen niet worden geselecteerd.",
@@ -1254,9 +1260,9 @@
     },
     "roleWord": {
       "captain": "kopman",
-      "sprint_captain": "sprintkopman",
+      "sprint_captain": "sprinter",
       "co_captain": "gedeelde kopman",
-      "helper": "renner",
+      "helper": "knecht",
       "hunter": "jager",
       "free_role": "vrije rol",
       "luxury_helper": "luxeknecht"
@@ -1267,7 +1273,7 @@
       "stage_roles_rider_not_entered": "Een van de renners is niet voor deze koers ingeschreven.",
       "stage_roles_invalid_role": "Een van de rollen is niet geldig.",
       "stage_roles_invalid_effort": "Een van de intenties is niet geldig.",
-      "stage_roles_role_overlap": "Per etappe kan maar één renner kopman zijn, maar één sprintkopman en maar één ontsnappingsjager.",
+      "stage_roles_role_overlap": "Per etappe kan maar één renner kopman zijn, maar één sprinter en maar één ontsnappingsjager.",
       "stage_roles_co_captain_requires_captain": "Een gedeelde kopman heeft een kopman nodig in dezelfde etappe.",
       "stage_roles_duplicate": "Dezelfde renner komt twee keer voor in dezelfde etappe.",
       "stage_roles_rider_abandoned": "Een van de renners is uit de koers en kan geen intentie meer krijgen.",
@@ -1319,7 +1325,7 @@
         "let_go": "Het najagen aan anderen overlaten"
       },
       "gcNote": "De ploeg reageert met haar vrije renners op een serieuze bedreiging in het klassement, tenzij je het najagen aan anderen overlaat.",
-      "breakNote": "Kopman, sprintkopman en knecht gaan alleen voor de ochtendontsnapping als Probeer de ontsnapping is geselecteerd."
+      "breakNote": "Kopman, sprinter en knecht gaan alleen voor de ochtendontsnapping als Probeer de ontsnapping is geselecteerd."
     },
     "breakaway": {
       "chase": "Terughalen",
@@ -1339,7 +1345,7 @@
     "roleLabel": {
       "captain": "Kopman",
       "co_captain": "Gedeelde kopman",
-      "sprint_captain": "Sprintkopman",
+      "sprint_captain": "Sprinter",
       "hunter": "Ontsnappingsjager",
       "helper": "Knecht",
       "free_role": "Vrije rol",
@@ -1372,7 +1378,7 @@
     "saveError": "Opslaan is niet gelukt. Probeer het opnieuw.",
     "roleDefault": {
       "captain": "beschermde kopman",
-      "sprint_captain": "sprintkopman",
+      "sprint_captain": "sprinter",
       "hunter": "ontsnappingsjager",
       "helper": "knecht",
       "free_role": "vrije rol",
@@ -1447,7 +1453,7 @@
       },
       "stageMeta": "Etappe {number} · vergrendelt {time}",
       "sprintTrainRiders": "{count, plural, =0 {Niemand} one {# renner} other {# renners}} voor {name}",
-      "sprintTrainNone": "Geen sprintkopman in dit team.",
+      "sprintTrainNone": "Geen renner heeft de rol Sprinter.",
       "locked": "Vergrendeld",
       "lockedStage": "Etappe {number} vergrendeld om {time}. Dit is waarmee je ze op pad stuurde.",
       "lockedStageNoTime": "Etappe {number} is vergrendeld. Dit is waarmee je ze op pad stuurde.",
@@ -1462,8 +1468,8 @@
       "roleScopeLabel": "Geldt voor",
       "roleScopeRest": "Etappe {number} tot het einde van de koers",
       "roleScopeStageOnly": "Alleen etappe {number}",
-      "roleExclusiveNote": "Eén kopman, één sprintkopman en één ontsnappingsjager tegelijk. De renner die de rol had, wordt knecht.",
-      "roleExclusiveNoteScoped": "Eén kopman, één sprintkopman en één ontsnappingsjager tegelijk. De renner die de rol had, wordt in dezelfde etappes knecht. Eerdere etappes behouden hun rollen.",
+      "roleExclusiveNote": "Eén kopman, één sprinter en één ontsnappingsjager tegelijk. De renner die de rol had, wordt knecht.",
+      "roleExclusiveNoteScoped": "Eén kopman, één sprinter en één ontsnappingsjager tegelijk. De renner die de rol had, wordt in dezelfde etappes knecht. Eerdere etappes behouden hun rollen.",
       "roleWhy": {
         "captain": "De ploeg rijdt voor hem en hij krijgt de bescherming.",
         "co_captain": "Beschermd zoals de kopman. De kopman krijgt eerst hulp.",
@@ -1552,7 +1558,7 @@
       "help": "Leg een renner vast op een rol zodra hij wordt geselecteerd.",
       "none": "Geen vaste rol",
       "always_captain": "Altijd kopman",
-      "always_sprint_captain_if_present": "Altijd sprintkopman (indien geselecteerd)"
+      "always_sprint_captain_if_present": "Altijd sprinter (indien geselecteerd)"
     },
     "captains": {
       "title": "Kopmannen per terrein",
@@ -1635,6 +1641,46 @@
     "divisions": {
       "title": "Rond de divisies"
     },
+    "v2": {
+      "openPlanning": "Planning openen",
+      "pickRiders": "Renners kiezen",
+      "kmToGo": "Nog {km} km",
+      "startsAt": "{day} om {time}",
+      "notRiding": "Je team rijdt niet mee",
+      "noNextRace": "Je team heeft geen komende koersen",
+      "nextError": "Je volgende koers kon niet worden geladen.",
+      "mark": {
+        "breakaway": "Ontsnapping",
+        "front": "Kopgroep"
+      },
+      "gap": {
+        "breakaway": "De ontsnapping ligt {gap} voor op het peloton",
+        "breakawayKm": "De ontsnapping ligt {gap} ({km} km) voor op het peloton",
+        "front": "De kopgroep ligt {gap} voor op het peloton",
+        "frontKm": "De kopgroep ligt {gap} ({km} km) voor op het peloton"
+      },
+      "riders": {
+        "title": "Jouw renners",
+        "peloton": "In het peloton",
+        "latest": "Laatste gebeurtenis",
+        "ahead": "Voor het peloton: {names}",
+        "behind": "Achter het peloton: {names}",
+        "out": "Uit koers: {names}",
+        "allInPeloton": "Allemaal in het peloton",
+        "none": "Geen van je renners"
+      },
+      "rest": {
+        "title": "De rest van je dag"
+      },
+      "follow": {
+        "title": "Je volgt ook",
+        "choose": "Divisies kiezen",
+        "empty": "Kies de divisies die je wilt volgen.",
+        "noneToday": "Vandaag geen koersen in de divisies die je volgt.",
+        "senior": "Senioren",
+        "notSaved": "Je keuze is niet opgeslagen."
+      }
+    },
     "error": {
       "title": "De koersen van vandaag konden niet worden geladen",
       "body": "Er is niets verloren gegaan. Je opstellingen en uitslagen zijn veilig.",
@@ -1699,7 +1745,10 @@
       "sprint": "Tussensprint",
       "category": "cat. {cat}",
       "points": "{count} pnt",
-      "bonus": "+{count}s"
+      "climbCategory": "categorie {cat}",
+      "sprintPoints": "{count, plural, one {{count} punt} other {{count} punten}}",
+      "komPoints": "{count, plural, one {{count} bergpunt} other {{count} bergpunten}}",
+      "bonusSeconds": "{count, plural, one {{count} bonificatieseconde} other {{count} bonificatieseconden}}"
     },
     "classification": {
       "gc": "Algemeen klassement",
@@ -1791,8 +1840,8 @@
         "stage_start_ttt": "De ploegen gaan een voor een van start over {distance} km tegen de klok.",
         "breakaway_formed": "{riders} {count, plural, one {rijdt} other {rijden}} weg aan de kop.",
         "kom_passage": "{name} (cat. {category}): {rider} is als eerste boven.",
-        "intermediate_sprint": "{name}: {rider} pakt de tussensprint.",
-        "intermediate_sprint_hunted": "{name}: {rider} pakt de tussensprint. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
+        "intermediate_sprint": "{rider} pakt de tussensprint.",
+        "intermediate_sprint_hunted": "{rider} pakt de tussensprint. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
         "kom_passage_hunted": "{name} (cat. {category}): {rider} is als eerste boven. {count, plural, one {{hunters} ging} other {{hunters} gingen}} voor de punten.",
         "breakaway_caught": "{riders} {count, plural, one {wordt} other {worden}} gegrepen door de achtervolgende groep.",
         "breakaway_caught_by_teams": "{riders} {count, plural, one {wordt} other {worden}} gegrepen. {teamCount, plural, =1 {{teamLast}} other {{teamsHead} en {teamLast}}} deed het achtervolgingswerk.",
@@ -1891,7 +1940,9 @@
         "gc_reaction_batch_no_workers": "{count} {scope, select, others {andere ploegen} other {ploegen}} zagen de dreiging, maar hadden geen vrije renners in de groep om te reageren.",
         "gc_context_missing": "De klassementsstand van vóór deze etappe is niet beschikbaar, dus vandaag reageert geen enkele ploeg op een dreiging in het klassement.",
         "own_riders_ahead": "De ploeg van {rider} jaagt niet na. Ze heeft {riders} voorop.",
-        "own_riders_ahead_team": "De ploeg van {riders} jaagt niet na. Ze heeft {count, plural, one {hem} other {hen}} voorop."
+        "own_riders_ahead_team": "De ploeg van {riders} jaagt niet na. Ze heeft {count, plural, one {hem} other {hen}} voorop.",
+        "own_riders_ahead_self": "De ploeg van {rider} jaagt niet na. Ze heeft hem voorop.",
+        "own_riders_ahead_self_mates": "De ploeg van {rider} jaagt niet na. Ze heeft hem voorop met {riders}."
       }
     },
     "recap": {
@@ -1917,7 +1968,7 @@
       "title": "Opgaven",
       "crash": "Valpartij",
       "mechanical": "Materiaalpech",
-      "injury": "Niet gestart",
+      "injury": "Geblesseerd, niet gestart",
       "illness": "Ziek, niet gestart",
       "withdrawal": "Afgestapt, te ver achter",
       "time_limit": "Buiten tijd",
@@ -2414,7 +2465,7 @@
   "tour": {
     "pickRace": {
       "title": "Eén kolom per koers vandaag",
-      "body": "Het label toont hoeveel renners je hebt ingeschreven van de plekken die deze koers je geeft. Rijd je met te weinig renners, dan heb je niemand die voor je leider werkt. Tik op een renner om hem kopman, sprintkopman of ontsnappingsjager te maken."
+      "body": "Het label toont hoeveel renners je hebt ingeschreven van de plekken die deze koers je geeft. Rijd je met te weinig renners, dan heb je niemand die voor je leider werkt. Tik op een renner om hem kopman, sprinter of ontsnappingsjager te maken."
     },
     "pickRiders": {
       "title": "Hier staan je renners",
@@ -2428,9 +2479,6 @@
   "selectionReminder": {
     "title": "Selectie ontbreekt",
     "titleUrgent": "Je team start niet",
-    "body": "{count, plural, one {# koers start} other {# koersen starten}} zonder volledige selectie.",
-    "bodyUrgent": "{count, plural, one {# koers zit} other {# koersen zitten}} onder het minimum om te starten.",
-    "picked": "{picked}/{target} gekozen",
     "deadlinePassed": "deadline verstreken",
     "in": {
       "minutes": "over {count} min",

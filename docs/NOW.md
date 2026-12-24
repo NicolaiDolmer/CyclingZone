@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (21/12 aften):** Merget: tabelpakken #9442-#9446, #9448-#9450 (slukket) · #9523 `d988f2272` · #9526 `98025faaf` (note 7.673) · #9638 · #9657 · #9665 `c81276670` (522-udfald, rullet ud, main grøn). **Kaptajnfejlen:** #9687 merget `3701aa784`, databasen efterkontrolleret. #9682 (`0d73f13ac`) blokeret i nyt Claude-review: hold med afløser kan ikke gemme ordrer fra etape 2, Codex retter. #9685 (`b8dd4023f`): kan merges slukket, må ikke tændes (låserækkefølge), tages efter #9654. #9654, #9666: review rent, venter på ejer-ja (#9666 har en konflikt). #9653 merget `6bd0eb0eb` (kontakt slukket), så #9651 skal rebases og have nyt review. #9686 venter på ejervalg om tekst. Claude-spor: #9692 (telefonpanel #9504, review kører) · #9691 (Aktivitet, sidste prøver) · #9689 (tal i Auktionshistorik, blokeret, rettes) · #9637 (fejl rettet, udvides til alle afgange). Plan for #9431 klar på issuet, ejervalg kl. 7. #9479 på pause til 26/12, #9482 venter på ejeren. **Frister:** 22/12 #9431 kl. 7, #9674 kl. 9, #2840/#9390 kl. 11 · 23/12 #9431 og #8531 · 25/12 #6912 · 26/12 #9258 ved skiftet. PR-kø: #9644.
+> **🎯 Next action (22/12 kl. 23):** **Merge-køen (ejer-ja):** #9742, #9750, #9746, #9757; slukket: #9739, #9696, #9759, #9720, #9698, #9697, #9719; #9703 når den er grøn. **Kalender S7** skrives, når G5 er grøn (#9431). **Gør det begyndte færdigt før nyt; mål CPU/RAM/SSD før ny opgave.** **#8810:** potentialet ligger stille, prognosen er det dynamiske tal; 30+ får rettet tal; live før søndag 27/12, vis prøvetal først. **#8531:** gradvis aldring er fast regel også fra S8; ja før tænding. **#9545:** ejer-ja, tændes før skiftet, senest 25/12, når hullet er lukket. **#8931:** kun startklare hold har plads. **#5115:** egen sponsor nu, sponsor to senere; briller B; efter skiftet. **#8698:** IBM Plex Sans; ja før live. **#9704/#9588:** træning og skifte skilles ad; kl. 24 kræver nyt ja 23/12, før 19.55. **Efter 26/12:** #7964, #9734 (mailen). **#9580** kan tages. **Frister:** 23/12 kl. 18 generalprøve · 24/12 #8531 · 25/12 #6912 · 26/12 kl. 17 #9258. Codex: #9685, #9666/#9686, #9651, #9693, #9479.
 >
-> **🤖 Working agent:** Codex-dirigenten "21.-28. december" fører PR-køen og ejervalg. Claude (NDolmerPC) laver uafhængige reviews og fører Claude-sporene ovenfor. Ejer 17/12 (#9470): Fable kun store domme.
+> **🤖 Working agent:** Claude (NDolmerPC) er dirigent; bølge og spor kører. Codex fører sine egne PR'er.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,8 +16,8 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **21/12** · #9526 `98025faaf` prognose og balance efter skiftet følger motoren (#8966). Endnu ikke tjekket i spillet.
-- **18/12** · merget: #9533 `5e876b1c` · #9536 · #9534 `b02f8534`. Lukket: #9341 #9334 (erstattet af #9550/#9553).
+- **22/12** · slukket: #9740 `9af9b820c` gradvis aldring · #9722 `441dca34c` træning kl. 24. · 7.684: #9749 `19f2a89a7` bonustilbud skjult under skiftet · #9745 `899ca4187` sidste sæsons bonus væk.
+- **22/12** · 7.683: #9721 `80384d279` kalender S7 kender grupperne · #9717 `81d8a3e19` søgbart land · #9747 `fe64e1439` generalprøve. · 7.682: #9714, #9716, #9712, #9741, #9482 (#8681 åben).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

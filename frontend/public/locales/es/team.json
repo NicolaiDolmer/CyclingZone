@@ -3,6 +3,7 @@
     "fallbackTitle": "Mi equipo",
     "managerLabel": "Mánager: {name}",
     "seniorCapTooltip": "El tope de plantilla es de {cap} ciclistas sénior. Los ciclistas de la academia no cuentan para él.",
+    "clubCount": "{count}/{cap} en el club",
     "ownAuctionsLine": "{count, plural, one {# ciclista en subasta} other {# ciclistas en subasta}}",
     "stats": {
       "salaryPerSeason": "Salario/temporada"
@@ -292,7 +293,7 @@
     "division": "División {n}",
     "settingsLink": "Ajustes",
     "streak": "racha",
-    "achievements": "logros",
+    "achievements": "Logros",
     "recentlyUnlocked": "Desbloqueados recientemente",
     "noRecentAchievements": "Aún no has desbloqueado nada. Corre, puja y monta una plantilla para empezar a coleccionar.",
     "achievementCategory": {

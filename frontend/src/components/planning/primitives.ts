@@ -59,6 +59,7 @@ export const FlagIcon: AnyComponent = ui.FlagIcon as any;
 // Handlinger-menuen (#7535 variant B): spillets egen menu, portal og stroke-ikoner.
 export const TeamIcon: AnyComponent = ui.TeamIcon as any;
 export const XIcon: AnyComponent = ui.XIcon as any;
+export const StarIcon: AnyComponent = ui.StarIcon as any;
 export const AlertTriangleIcon: AnyComponent = ui.AlertTriangleIcon as any;
 export const Menu: AnyComponent = ui.Menu as any;
 export const MenuItem: AnyComponent = ui.MenuItem as any;

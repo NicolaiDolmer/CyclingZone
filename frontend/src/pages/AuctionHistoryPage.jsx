@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "../lib/supabase";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { stripTabCount } from "../lib/titlesTabCounts.ts";
 import { useNavigate, NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import RiderLink from "../components/RiderLink";
@@ -16,7 +18,7 @@ import { formatNumber, formatDate } from "../lib/intl";
 import {
   Card, Button, EmptyState, ErrorState, GavelIcon, FlameIcon,
   PageHeader, Section, Segmented, SkeletonLines,
-  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon,
+  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, AlertTriangleIcon,
 } from "../components/ui";
 import TableTitleBar from "../components/ui/TableTitleBar.tsx";
 import Badge from "../components/ui/Badge.tsx";
@@ -29,6 +31,7 @@ import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { useIsMobileViewport, useMediaQuery } from "../hooks/useMediaQuery";
 import { useSortState } from "../lib/useTableSort.js";
 import { resolveAuctionHistorySort, DEFAULT_AUCTION_HISTORY_SORT } from "../lib/auctionHistorySort.js";
+import { isMyPurchase, isMySale, isSelfPurchase } from "../lib/auctionOutcome.ts";
 
 // #9447 (TASTE P25 punkt 4): 33 px rækker på computeren = 6 px cellepolstring
 // om 20 px indhold + 1 px hairline, som på Auktioner (#9442).
@@ -55,33 +58,16 @@ function timeAgo(dateStr, t, { withYear, language }) {
     : formatDate(dateStr);
 }
 
-// #244: self-purchase = manageren er BÅDE sælger og vinder. Skal vises neutralt
-// (ingen +/- prefix, "Intern handel"-mærke) så det er tydeligt at handlen er en
-// intern rytter-tilbagekøb og ikke et reelt nettoflow.
-function isSelfPurchase(auction, teamId) {
-  if (!auction?.current_bidder_id || !teamId) return false;
-  return auction.current_bidder_id === teamId && auction.seller_team_id === teamId;
-}
-
-// #9447: en afsluttet auktion afgøres af vinderen (current_bidder_id), aldrig af
-// hvor rytteren står i dag. Rytteren flytter videre efter hammerslaget (købt,
-// fyret, solgt igen), så "rytteren står stadig hos sælgeren" (som de aktive
-// auktioners fører-logik i lib/auctionLogic.js bruger) siger intet om historikken.
-// Købt: mit hold vandt en andens auktion.
-function isMyPurchase(auction, teamId) {
-  return Boolean(teamId) && auction?.current_bidder_id === teamId && auction?.seller_team_id !== teamId;
-}
-
-// Solgt: jeg var sælger, og et andet hold vandt.
-function isMySale(auction, teamId) {
-  return Boolean(teamId) && auction?.seller_team_id === teamId
-    && Boolean(auction?.current_bidder_id) && auction.current_bidder_id !== teamId;
-}
+// #244 / #9447: købt, solgt og intern handel afgøres af vinderen og sælgeren,
+// aldrig af hvor rytteren står i dag. Reglen er fælles med Aktivitet (#9690).
 
 export default function AuctionHistoryPage() {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation(["auctions", "common"]);
   const { t: tRider } = useTranslation("rider");
+  const titlesTabCounts = useTitlesTabCounts();
+  // #9447: bag titles_tabcounts_9447 uden tal; antallet står allerede på siden.
+  const countLabel = (/** @type {string} */ label) => titlesTabCounts ? stripTabCount(label) : label;
   // #3071: sæson-referenceår til alders-badget (se riderAge.js).
   const { t: tFinance } = useTranslation("finance");
   const [retry, setRetry] = useState(0);
@@ -128,7 +114,7 @@ export default function AuctionHistoryPage() {
   // #246: stats fetched separat så de er korrekte på tværs af pagination —
   // tidligere blev de udregnet fra current page's 30 rækker, hvilket gjorde
   // counters inkonsistente med fane-filteret og misvisende totalt.
-  const [stats, setStats] = useState(/** @type {{period: typeof period, totals?: Awaited<ReturnType<typeof loadHistoryTotals>>, error?: boolean} | null} */ (null));
+  const [stats, setStats] = useState(/** @type {{period: typeof period, totals?: Awaited<ReturnType<typeof loadHistoryTotals>>, error?: boolean, shown?: boolean} | null} */ (null));
   // #256: bud-tal pr. auktion — antal bud + antal forskellige hold der bød.
   // Client-side aggregation af auction_bids (public-read RLS) for de auktioner
   // der er synlige på den aktuelle side. Map: auctionId -> { bids, bidders }.
@@ -143,6 +129,13 @@ export default function AuctionHistoryPage() {
   // #9447: kun det seneste svar må vinde. Et sent svar på et gammelt filter
   // kasseres, så rækkerne altid hører til det valgte filter.
   const requestRef = useRef(0);
+  // #9447: tællere og beløb følger rækkerne. Kun det seneste svar på tallene
+  // vinder.
+  const totalsRequestRef = useRef(0);
+  // #9447: det udsnit (hold og periode via loadTotals) og den «Prøv igen» på
+  // siden, som rækker og tal sidst blev startet sammen for. Ændrer det sig,
+  // starter rækker og tal sammen ét sted (effekten under loadAuctions).
+  const startedRef = useRef(/** @type {{loadTotals: (() => void) | null, retry: number}} */ ({ loadTotals: null, retry: -1 }));
   // #3401 post-hammerslag-reveal: den auktion hvis budkrig-modal er åben (eller
   // null). Selve bud-listen (MED holdnavne) hentes on-demand ved åbning i
   // stedet for at ligge i bidStats-aggregatet, så siden ikke skal hente hver
@@ -203,10 +196,43 @@ export default function AuctionHistoryPage() {
     setBidStatsReady(true);
   }, []);
 
+  // Self-purchases count on both sides, without any cash flow (#244).
+  // #9447: tallene hentes igen, hver gang rækkerne er hentet igen. De gamle tal
+  // står, til de nye er kommet. Fejler en genhentning (siden er vist), bliver
+  // listen stående, tallene forsvinder, og fejlen med «Prøv igen» står på
+  // tallenes plads (shown). Fejler første hentning i perioden, bliver hele
+  // siden en fejlside som før.
+  const loadTotals = useCallback(() => {
+    if (!myTeamId) return;
+    const id = ++totalsRequestRef.current;
+    const forPeriod = period;
+    const won = () => inPeriod(supabase.from("auctions")
+      .select("id, current_price, seller_team_id")
+      .eq("status", "completed").eq("current_bidder_id", myTeamId));
+    const sold = () => inPeriod(supabase.from("auctions")
+      .select("id, current_price, current_bidder_id")
+      .eq("status", "completed").eq("seller_team_id", myTeamId)
+      .not("current_bidder_id", "is", null));
+    loadHistoryTotals(myTeamId, won, sold).then(
+      totals => { if (id === totalsRequestRef.current) setStats({ period: forPeriod, totals }); },
+      () => {
+        if (id !== totalsRequestRef.current) return;
+        setStats(prev => ({
+          period: forPeriod,
+          error: true,
+          shown: prev?.period === forPeriod && Boolean(prev?.totals || prev?.shown),
+        }));
+      },
+    );
+  }, [myTeamId, period, inPeriod, setStats]);
+
   // #4448: memoized så effekten nedenfor kan liste den — ESLint holder nu
   // selv øje med at filter/sortering/side er komplette. loadBidStats er
   // flyttet op over denne for at kunne stå i dependency-arrayet.
-  const loadAuctions = useCallback(async () => {
+  // #9447: totalsStarted = tallene er startet sammen med rækkerne (første
+  // visning, ny periode, «Prøv igen» på siden). Ellers henter nye rækker
+  // tallene igen, når de er kommet.
+  const loadAuctions = useCallback(async ({ totalsStarted = false } = {}) => {
     if (!myTeamId || !calendar) return;
     const requestId = ++requestRef.current;
     setLoadError(false);
@@ -268,7 +294,11 @@ export default function AuctionHistoryPage() {
     // Bud-tallene for de gamle rækker hører ikke til de nye.
     setBidStats({});
     loadBidStats(rows.map(a => a.id), requestId);
-  }, [myTeamId, filter, sort, sortDir, page, loadBidStats, calendar, inPeriod]);
+    // #9447: nye rækker henter tallene igen, så en auktion, der er sluttet, mens
+    // siden stod åben, tæller med begge steder. En hentning, der startede sammen
+    // med tallene, henter dem ikke en gang til.
+    if (!totalsStarted) loadTotals();
+  }, [myTeamId, filter, sort, sortDir, page, loadBidStats, calendar, inPeriod, loadTotals]);
 
 
   // #3401 post-hammerslag-reveal: fuld budhistorik MED holdnavne for ÉN
@@ -297,26 +327,27 @@ export default function AuctionHistoryPage() {
     setBidWarBids([]);
   }
 
-  // Self-purchases count on both sides, without any cash flow (#244).
-  useEffect(() => {
-    if (!myTeamId || !calendar) return;
-    let cancelled = false;
-    const won = () => inPeriod(supabase.from("auctions")
-      .select("id, current_price, seller_team_id")
-      .eq("status", "completed").eq("current_bidder_id", myTeamId));
-    const sold = () => inPeriod(supabase.from("auctions")
-      .select("id, current_price, current_bidder_id")
-      .eq("status", "completed").eq("seller_team_id", myTeamId)
-      .not("current_bidder_id", "is", null));
-    loadHistoryTotals(myTeamId, won, sold).then(
-      totals => { if (!cancelled) setStats({ period, totals }); },
-      () => { if (!cancelled) setStats({ period, error: true }); },
-    );
-    return () => { cancelled = true; };
-  }, [myTeamId, calendar, inPeriod, period, retry]);
+
+  // #9447: når siden forlades, kasseres svar, der er på vej, så de ikke starter
+  // nye kald (budtal, tallene).
+  useEffect(() => () => {
+    requestRef.current += 1;
+    totalsRequestRef.current += 1;
+    startedRef.current = { loadTotals: null, retry: -1 };
+  }, []);
 
   useEffect(() => { loadMyTeam(); }, []);
-  useEffect(() => { loadAuctions(); }, [loadAuctions]);
+  // #9447: rækker og tal starter ét sted. Første visning, ny periode og «Prøv
+  // igen» på siden henter begge samtidig; filter, sortering og side henter
+  // rækkerne, og de henter tallene igen, når de er kommet.
+  useEffect(() => {
+    if (!myTeamId || !calendar) return;
+    const started = startedRef.current;
+    const fresh = started.loadTotals !== loadTotals || started.retry !== retry;
+    startedRef.current = { loadTotals, retry };
+    if (fresh) loadTotals();
+    loadAuctions({ totalsStarted: fresh });
+  }, [myTeamId, calendar, loadAuctions, loadTotals, retry]);
 
   // #246: hold pagination-state synkron med filter — uden dette kunne man stå
   // på side 5 i "Alle" og skifte til "Købt" som kun har 1 side, og lande på
@@ -327,6 +358,19 @@ export default function AuctionHistoryPage() {
 
   const totals = stats?.period === period ? stats?.totals : null;
   const { wins: myWins, sales: mySales, spent: totalSpent, earned: totalEarned } = totals ?? {};
+  // #9447: tallene fejlede, efter at siden var vist. Ingen gamle tal; tallenes
+  // egen fejltekst og «Prøv igen» (henter kun tallene) står på tallenes plads.
+  // Listen står lige under, så teksten nævner tallene, ikke auktionerne.
+  const totalsFailed = stats?.period === period && Boolean(stats?.error) && Boolean(stats?.shown);
+  const totalsError = (
+    <div role="alert" data-history-totals-error className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cz-2">
+      <span className="inline-flex items-center gap-1.5">
+        <AlertTriangleIcon size={14} className="shrink-0 text-cz-danger" aria-hidden="true" />
+        {t("history.totalsError")}
+      </span>
+      <Button size="sm" variant="secondary" onClick={loadTotals}>{t("auctions:loadError.retry")}</Button>
+    </div>
+  );
   const seasonPicker = calendar && (
     <div className="relative inline-flex min-h-11 max-w-full items-center gap-0.5 focus-within:ring-2 focus-within:ring-cz-accent">
       <span aria-hidden="true" className="text-xs font-semibold text-cz-1 [overflow-wrap:anywhere] max-[380px]:text-2xs">{selected === "all" ? tFinance("history.allSeasons") : tFinance("history.option", { number: selected })}</span>
@@ -548,12 +592,12 @@ export default function AuctionHistoryPage() {
     onChange: setFilter,
     options: [
       { value: "all", label: t("history.filterAll") },
-      { value: "won", label: t("history.filterBought", { count: myWins }) },
-      { value: "sold", label: t("history.filterSold", { count: mySales }) },
+      { value: "won", label: countLabel(totalsFailed ? t("history.statBought") : t("history.filterBought", { count: myWins })) },
+      { value: "sold", label: countLabel(totalsFailed ? t("history.statSold") : t("history.filterSold", { count: mySales })) },
     ],
   };
   const pageCount = Math.ceil(total / PER_PAGE);
-  if (teamError || calendarError || (stats?.period === period && stats?.error)) {
+  if (teamError || calendarError || (stats?.period === period && stats?.error && !stats?.shown)) {
     return <ErrorState description={t("auctions:loadError.message")}
       action={<Button size="sm" variant="secondary" onClick={() => {
         if (teamError) { setTeamError(false); loadMyTeam(); }
@@ -562,7 +606,7 @@ export default function AuctionHistoryPage() {
         setRetry(n => n + 1);
       }}>{t("auctions:loadError.retry")}</Button>} />;
   }
-  if (!totals) return <Section><SkeletonLines lines={6} /></Section>;
+  if (!totals && !totalsFailed) return <Section><SkeletonLines lines={6} /></Section>;
 
   return (
     <div className={standard ? "max-w-[1600px] mx-auto" : "max-w-4xl mx-auto"}>
@@ -580,7 +624,7 @@ export default function AuctionHistoryPage() {
           </header>
           <div className="mb-3 grid grid-cols-[minmax(76px,0.78fr)_repeat(2,minmax(0,1.3fr))] items-center divide-x divide-cz-border rounded-cz border border-cz-border bg-cz-card py-1.5 text-2xs tabular-nums text-cz-2 min-[380px]:text-xs">
             <div className="px-1">{seasonPicker}</div>
-            {[
+            {totalsFailed ? <div className="col-span-2 px-1.5">{totalsError}</div> : [
               [t("history.statBought"), myWins, t("history.statSpent"), totalSpent],
               [t("history.statSold"), mySales, t("history.statEarned"), totalEarned],
             ].map(([label, count, amountLabel, amount]) => (
@@ -606,6 +650,7 @@ export default function AuctionHistoryPage() {
       {/* My stats */}
       {legacy && <>
       {seasonPicker}
+      {totalsFailed ? <div className="mb-5">{totalsError}</div> : (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         {[
           { label: t("history.statBought"), value: myWins, color: "text-cz-accent-t" },
@@ -619,6 +664,7 @@ export default function AuctionHistoryPage() {
           </Card>
         ))}
       </div>
+      )}
       </>}
         </>
       )}
@@ -637,7 +683,7 @@ export default function AuctionHistoryPage() {
               <div data-history-controls className="flex flex-wrap items-center justify-between border-b border-cz-border">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 text-xs tabular-nums text-cz-2">
                   {seasonPicker}
-                  {[
+                  {totalsFailed ? <div className="border-s border-cz-border ps-3">{totalsError}</div> : [
                     [t("history.statBought"), myWins, t("history.statSpent"), totalSpent, "text-cz-danger"],
                     [t("history.statSold"), mySales, t("history.statEarned"), totalEarned, "text-cz-success"],
                   ].map(([label, count, amountLabel, amount, color]) => (
@@ -682,7 +728,7 @@ export default function AuctionHistoryPage() {
               // AuctionsPage's loadError (#1350) — retry er altid secondary sm.
               <ErrorState
                 description={t("auctions:loadError.message")}
-                action={<Button size="sm" variant="secondary" onClick={loadAuctions}>{t("auctions:loadError.retry")}</Button>}
+                action={<Button size="sm" variant="secondary" onClick={() => loadAuctions()}>{t("auctions:loadError.retry")}</Button>}
               />
             ) : (
               <EmptyState

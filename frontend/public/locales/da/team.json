@@ -3,6 +3,7 @@
     "fallbackTitle": "Mit Hold",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "Trup-cap er {cap} senior-ryttere. Akademiryttere tæller ikke med.",
+    "clubCount": "{count}/{cap} i klubben",
     "ownAuctionsLine": "{count, plural, one {# rytter på auktion} other {# ryttere på auktion}}",
     "stats": {
       "salaryPerSeason": "Løn/sæson"
@@ -292,7 +293,7 @@
     "division": "Division {n}",
     "settingsLink": "Indstillinger",
     "streak": "streak",
-    "achievements": "achievements",
+    "achievements": "Achievements",
     "recentlyUnlocked": "Senest låst op",
     "noRecentAchievements": "Intet låst op endnu. Kør løb, byd og byg en trup for at komme i gang.",
     "achievementCategory": {

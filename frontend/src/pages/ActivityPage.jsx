@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { TabCount } from "../components/ui/Tabs.jsx";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import RiderLink from "../components/RiderLink";
@@ -8,6 +10,7 @@ import { getEffectiveOfferAmount } from "../lib/offerAmount.js";
 import WatchlistStar from "../components/WatchlistStar";
 import { formatNumber, formatDate, formatRelativeTime } from "../lib/intl";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
+import { useAuctionSeasonChange } from "../data/auctionSeasonChange.ts";
 import {
   CheckIcon,
   LightningIcon,
@@ -26,8 +29,27 @@ import {
   SkeletonLines,
   ToastViewport,
 } from "../components/ui";
+import { isMyGuaranteedSale, isMyPurchase, isMySale, isSelfPurchase } from "../lib/auctionOutcome.ts";
 
 const API = import.meta.env.VITE_API_URL;
+
+/**
+ * #9690: en afsluttet auktion i Historik, som forespørgslen i loadAll henter den.
+ * @typedef {{
+ *   id: string,
+ *   current_price: number,
+ *   guaranteed_price: number | null,
+ *   actual_end: string | null,
+ *   status: string,
+ *   is_guaranteed_sale: boolean | null,
+ *   seller_team_id: string | null,
+ *   current_bidder_id: string | null,
+ *   rider: { id: string, firstname: string, lastname: string, market_value: number | null, team_id: string | null } | null,
+ *   seller: { name: string } | null,
+ *   winner: { name: string } | null,
+ * }} CompletedAuction
+ */
+
 
 function isAuctionSeller(auction, teamId) {
   return auction?.seller_team_id === teamId && auction?.rider?.team_id === teamId;
@@ -50,10 +72,12 @@ function getAuctionLeaderName(auction) {
 
 function Countdown({ end, status }) {
   const { t } = useTranslation("activity");
+  const paused = useAuctionSeasonChange()?.paused; // #8875
   const [text, setText] = useState("");
   const [urgent, setUrgent] = useState(false);
   useEffect(() => {
     function update() {
+      if (paused) { setText(t("countdown.paused")); setUrgent(false); return; }
       const diff = new Date(end) - new Date();
       if (diff <= 0) { setText(t("countdown.ended")); return; }
       setUrgent(diff < 600000);
@@ -67,7 +91,7 @@ function Countdown({ end, status }) {
     update();
     const iv = setInterval(update, 1000);
     return () => clearInterval(iv);
-  }, [end, t]);
+  }, [end, t, paused]);
   return (
     <span className={`font-mono text-xs font-bold tabular-nums whitespace-nowrap
       ${status === "extended" ? "text-cz-warning" : urgent ? "text-cz-danger" : "text-cz-2"}`}>
@@ -122,6 +146,8 @@ export default function ActivityPage() {
   const navigate = useNavigate();
   const { t } = useTranslation("activity");
   const { t: tCommon } = useTranslation("common");
+  const { t: tWatchlist } = useTranslation("watchlist");
+  const titlesTabCounts = useTitlesTabCounts();
   const [tab, setTab] = useState("action");
   const [myTeamId, setMyTeamId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -133,7 +159,7 @@ export default function ActivityPage() {
   const [loadError, setLoadError] = useState(false);
 
   const [activeAuctions, setActiveAuctions]     = useState([]);
-  const [completedAuctions, setCompletedAuctions] = useState([]);
+  const [completedAuctions, setCompletedAuctions] = useState(/** @type {CompletedAuction[]} */ ([]));
   const [sentOffers, setSentOffers]             = useState([]);
   const [receivedOffers, setReceivedOffers]     = useState([]);
   const [watchlist, setWatchlist]               = useState([]);
@@ -176,7 +202,7 @@ export default function ActivityPage() {
           .order("calculated_end"),
 
         supabase.from("auctions")
-          .select(`id, current_price, actual_end, status, is_guaranteed_sale, seller_team_id, current_bidder_id,
+          .select(`id, current_price, guaranteed_price, actual_end, status, is_guaranteed_sale, seller_team_id, current_bidder_id,
             rider:rider_id(id, firstname, lastname, market_value, team_id),
             seller:seller_team_id(name), winner:current_bidder_id(name)`)
           .eq("status", "completed")
@@ -260,6 +286,8 @@ export default function ActivityPage() {
     { key: "watchlist", label: tCommon("nav.item.watchlist"), count: watchlist.length },
     { key: "history",   label: t("tabs.history"),             count: 0 },
   ];
+  // #9447: kun det, der venter på spilleren. Tilbud til besvarelse tælles kun på handlingsfanen.
+  const waitingByTab = { action: actionCount, auctions: activeAuctions.length };
 
   return (
     <div>
@@ -298,7 +326,8 @@ export default function ActivityPage() {
                 ? "bg-cz-accent/10 text-cz-accent-t border-cz-accent/30"
                 : "text-cz-2 hover:text-cz-1 bg-cz-card border-cz-border"}`}>
             {tabItem.label}
-            {tabItem.count > 0 && (
+            {titlesTabCounts && waitingByTab[tabItem.key] > 0 && <TabCount value={waitingByTab[tabItem.key]} />}
+            {!titlesTabCounts && tabItem.count > 0 && (
               <span className={`text-xs font-mono rounded-full px-1.5 min-w-[18px] text-center leading-5
                 ${tab === tabItem.key
                   ? (tabItem.key === "action" ? "bg-cz-accent-t text-white" : "bg-cz-accent/20 text-cz-accent-t")
@@ -490,6 +519,9 @@ export default function ActivityPage() {
             title={tCommon("nav.item.watchlist")}
             action={<SectionAction onClick={() => navigate("/watchlist")}>{t("watchlist.goToFull")}</SectionAction>}
           />
+          {titlesTabCounts && watchlist.length > 0 && (
+            <p className="mb-2 font-data text-xs tabular-nums text-cz-3">{tWatchlist("subtitle", { count: watchlist.length })}</p>
+          )}
           {watchlist.length === 0 ? (
             <EmptyState icon={<StarIcon size={26} aria-hidden="true" />} title={t("empty.watchlistTitle")}
               description={t("empty.watchlistSub")} />
@@ -538,21 +570,26 @@ export default function ActivityPage() {
                   <SectionHeader title={t("section.auctions")} meta={String(completedAuctions.length)} />
                   <div className="divide-y divide-cz-border">
                   {completedAuctions.map(a => {
-                    const iWon  = getAuctionLeaderId(a) === myTeamId;
-                    const iSold = isAuctionSeller(a, myTeamId);
-                    const noSale = !a.current_bidder_id;
-                    const badge = iWon ? t("badge.bought") : iSold && !noSale ? t("badge.sold") : iSold && noSale ? t("badge.noBids") : t("badge.lost");
+                    // #9690: afgøres af vinder og sælger (lib/auctionOutcome.ts, samme
+                    // regel som Auktionshistorik), aldrig af hvor rytteren står i dag.
+                    // Fører-logikken ovenfor gælder kun aktive auktioner.
+                    const iWon = isMyPurchase(a, myTeamId) || isSelfPurchase(a, myTeamId);
+                    // Ved garanteret salg betaler banken guaranteed_price (backend/lib/auctionFinalization.js).
+                    const iGuaranteed = isMyGuaranteedSale(a, myTeamId);
+                    const iSold = isMySale(a, myTeamId) || iGuaranteed;
+                    const noSale = !iWon && !iSold && a.seller_team_id === myTeamId && !a.current_bidder_id;
+                    const badge = iWon ? t("badge.bought") : iSold ? t("badge.sold") : noSale ? t("badge.noBids") : t("badge.lost");
                     const badgeCls = iWon
                       ? "bg-cz-success-bg text-cz-success border-cz-success/30"
-                      : iSold && !noSale ? "bg-cz-info-bg text-cz-info border-cz-info/30"
+                      : iSold ? "bg-cz-info-bg text-cz-info border-cz-info/30"
                       : "bg-cz-subtle text-cz-3 border-cz-border";
                     return (
                       <Row key={a.id}
                         badge={badge} badgeCls={badgeCls}
                         rider={`${a.rider?.firstname} ${a.rider?.lastname}`}
                         riderId={a.rider?.id}
-                        detail={iWon ? t("detail.from", { name: a.seller?.name }) : iSold && !noSale ? t("detail.to", { name: a.winner?.name }) : ""}
-                        amount={noSale ? null : a.current_price}
+                        detail={iWon ? (a.seller?.name ? t("detail.from", { name: a.seller.name }) : "") : iSold && a.winner?.name ? t("detail.to", { name: a.winner.name }) : ""}
+                        amount={noSale ? null : iGuaranteed ? (a.guaranteed_price ?? a.current_price) : a.current_price}
                         time={formatRelativeTime(a.actual_end)}
                         onClick={() => a.rider?.id && navigate(`/riders/${a.rider.id}`)} />
                     );

@@ -42,11 +42,21 @@ export function getCountryName(code, locale) {
   const normalizedCode = normalizeCountryCode(code);
   if (!normalizedCode) return "";
 
+  // Hongkongs lange navn er "SAR Hongkong". For andre lande er det korte navn en forkortelse ("US").
+  const style = normalizedCode === "HK" ? "short" : "long";
   try {
-    return new Intl.DisplayNames([currentLocale(locale), "en"], { type: "region" }).of(normalizedCode) || normalizedCode;
+    return new Intl.DisplayNames([currentLocale(locale), "en"], { type: "region", style }).of(normalizedCode) || normalizedCode;
   } catch {
     return normalizedCode;
   }
+}
+
+// #9447: andre navne, spillere skriver for landet, når de søger. Vises aldrig.
+// Skrives uden specialtegn; matchesSearchTerm folder selv det, spilleren skriver.
+const COUNTRY_SEARCH_TERMS = { at: ["Osterrig", "Oesterrig"] };
+
+export function getCountrySearchTerms(code) {
+  return COUNTRY_SEARCH_TERMS[String(code ?? "").toLowerCase()];
 }
 
 // Landekoder sorteret alfabetisk efter det VISTE, lokaliserede navn (fx "Østrig"

@@ -22,6 +22,25 @@ Dette repo har **tre lag** af Claude Code settings/hooks (per [#385](https://git
 
 ## Project-level hooks (`.claude/settings.json`)
 
+### Beskeder går til Claude, aldrig til ejeren (#8331, ejer 23/12)
+
+Skriv aldrig `systemMessage` i et hook-script. Brug `tell_agent <event>` fra `scripts/hooks/lib/tell-agent.sh`. Afprøvet 23/12 i rigtige sessioner ved `Stop`:
+
+| Output | Claude fortsætter | Ejeren ser |
+|---|---|---|
+| `hookSpecificOutput.additionalContext` | ja | intet |
+| `decision: block` + `reason` | ja | "Stop hook feedback" og "stop hook problem" |
+| `systemMessage` | nej | hele teksten |
+| exit-kode forskellig fra 0 | nej | "stop hook problem" |
+
+Er `stop_hook_active` sat, siger scriptet intet og husker ikke punktet som vist. Det kommer så efter næste tur. Teksten beder Claude selv håndtere punktet og kun spørge ejeren med AskUserQuestion, når noget er ejerens beslutning. Codex beholder `decision: block` ved `Stop`, for dets dokumentation nævner ikke `additionalContext` dér.
+
+**Test:** `node --test scripts/stop-hook-noise.test.mjs` fejler, hvis et hook-script igen sender `systemMessage`.
+
+### Kun ved start, ikke når samtalen forkortes (#8331)
+
+`SessionStart` fyrer også, når en samtale forkortes (`source: compact`). Hooks med startbeskeder, GitHub-opslag eller oprydning sourcer `scripts/hooks/lib/hook-source.sh` og stopper der. `set-active-sessions.sh` gør det **ikke**: advarslen om andre sessioner skal overleve en forkortelse. Filteret ligger i scriptet og ikke i `matcher`, så det følger repoet til alle maskiner og også gælder de user-level hooks, der kalder scripts herfra. Ny startbesked: brug filteret.
+
 ### `SessionStart` → `bash scripts/session-prefetch-issue.sh`
 
 **Hvad:** Læser `docs/NOW.md`, finder det aktive issue (`#N` i "🎯 Next action"-linjen, med Discord-tag-filter), henter issue + comments via `gh`, og skriver et bounded struktureret resumé til `.codex.local/SESSION_CONTEXT.md`.
@@ -61,15 +80,19 @@ cat .codex.local/SESSION_CONTEXT.md
 1. **NOW.md budget-warning** hvis >~1.200 tok (primær gate, jf. #1275) eller >30 linjer — reminder om at trimme gamle close-out-blokke direkte. Auto-archive til `docs/archive/NOW-*.md` er FJERNET per #750 (ejer-beslutning: historik bevares i git-log + issue-tråde; mappen er #684-deny-beskyttet). Hooken muterer aldrig NOW.md.
 2. **CLAUDE.md / MEMORY.md budget**-warning hvis over linje-target.
 3. **Close-out-detektion** hvis `origin/main` har commits nyere end `docs/NOW.md` indenfor 30 min.
-4. **Refs #N reminder** (issue [#75](https://github.com/NicolaiDolmer/CyclingZone/issues/75)) — hvis seneste main-commit har `Refs #N` men det refererede issue ikke har en kommentar med commit-SHA, mind brugeren om manuel close-out.
+4. **Refs #N reminder** (issue [#75](https://github.com/NicolaiDolmer/CyclingZone/issues/75)) — hvis seneste main-commit har `Refs #N` men det refererede issue ikke har en kommentar med commit-SHA, mindes Claude om close-out.
 
 **Hvorfor:** Token-disciplin + sikrer at session-historik bevares som issue-comments (cross-tool tilgængelig).
 
-**Verifikation:** `bash scripts/hooks/__tests__/test-stop-hook.sh` (selv-cleaner; bevarer NOW.md uændret efter test).
+**Main blev opdateret (#8331, ejer 23/12):** linjerne om close-out og manglende SHA-kommentar ser på den seneste ændring, som merge-køen ikke selv har lavet (`chore(patch-notes): nummerer ...` springes over). Mens merge-sessionen kører, får kun den linjerne. Kører den ikke, eller er sessionen ukendt, får Claude dem i alle sessioner. En merge-session, der venter (`idle`), tæller som i gang i 30 minutter efter sin seneste tur.
+
+**PR'er på hold (#8331):** merge-vagtens linje om en PR med etiketten `hold` vises kun i merge-sessionen (navnet begynder med "Merge"), mens den kører. Kører den ikke, eller er sessionen ukendt, vises linjen for alle. Alle andre årsager vises altid. Toget melder dog kun "label hold" for en PR på hold, også når den har røde tjek, så dem ser kun merge-sessionen.
+
+**Verifikation:** `bash scripts/hooks/__tests__/test-stop-hook.sh` (selv-cleaner; bevarer NOW.md uændret efter test) og `node --test scripts/check-now-md.test.mjs scripts/stop-hook-noise.test.mjs`.
 
 ### `PreToolUse` → `bash scripts/hooks/lint-gh-issue.sh` (matcher: `Bash`) — [#73](https://github.com/NicolaiDolmer/CyclingZone/issues/73)
 
-**Hvad:** Scanner `gh issue ...` Bash-kommandoer for token-spildende mønstre. **Warning-only** (exit 0 + `systemMessage`).
+**Hvad:** Scanner `gh issue ...` Bash-kommandoer for token-spildende mønstre. **Warning-only** (exit 0; tippet går kun til Claude).
 
 Flagger:
 - `gh issue view N` uden `--json` → foreslår `--json title,body,labels,state`
@@ -92,37 +115,23 @@ Flagger:
 
 **Tilføj path:** redigér `scripts/hooks/archived-paths.txt` (én glob per linje, `#` for kommentar). Understøtter `*` (path-segment) og `**` (recursive). Absolutte Windows-paths normaliseres til repo-relativ form før match.
 
-**Verifikation:** `bash scripts/hooks/__tests__/test-hooks.sh` dækker alle 3 PreToolUse-hooks + ensure-scheduled-tasks (16 cases).
+**Verifikation:** `bash scripts/hooks/__tests__/test-hooks.sh` dækker alle 3 PreToolUse-hooks. Startbeskederne dækkes af `node --test scripts/start-messages.test.mjs`, som også kører i CI.
 
 ### `SessionStart` → `bash scripts/hooks/ensure-scheduled-tasks.sh`
 
-**Hvad:** Sikrer at scheduled-tasks defineret i `scripts/scheduled-tasks/*.json` er registreret på den aktuelle PC. Hvis en SKILL.md mangler under `~/.claude/scheduled-tasks/<taskId>/`, emit'er hook'en en `systemMessage` med præcise MCP-parametre — Claude registrerer dem så via `mcp__scheduled-tasks__create_scheduled_task` i sessionen.
+**Hvad:** Sikrer at scheduled-tasks defineret i `scripts/scheduled-tasks/*.json` er registreret på den aktuelle PC. Hvis en SKILL.md mangler under `~/.claude/scheduled-tasks/<taskId>/`, giver hook'en Claude en besked med præcise MCP-parametre — Claude registrerer dem så via `mcp__scheduled-tasks__create_scheduled_task` i sessionen.
 
 **Hvorfor:** scheduled-tasks MCP er user-scoped (per-PC); MCP-serveren har egen state der ikke kan synces via filsystemet alene. Derfor det indirekte mønster: canonical config i repo + hook der nudge'r Claude til at registrere via MCP-tool-call. Idempotent — stille når alt er på plads.
 
 ---
 
-## Memory audit (scheduled-tasks, ikke project-hook)
+## Memory audit (close-out, ikke hook)
 
-### `node scripts/audit-memory-dir.mjs` — [#380](https://github.com/NicolaiDolmer/CyclingZone/issues/380)
+### `node scripts/audit-memory-dir.mjs` ([#380](https://github.com/NicolaiDolmer/CyclingZone/issues/380))
 
-**Hvad:** Scanner `~/.claude/projects/C--dev-CyclingZone/memory/*.md` for:
-- Stale entries (>=30 dage uændret)
-- Duplikater (frontmatter `description` Levenshtein ≥0.82)
-- Frontmatter-rot (manglende felter, ukendt `type`)
+**Hvad:** Scanner `~/.claude/projects/C--dev-CyclingZone/memory/*.md` for gamle entries (>=30 dage), dubletter (`description` Levenshtein ≥0.82) og frontmatter-rot. Uden flag: læselig rapport. `--json`: samme som JSON.
 
-**Output:** Markdown-rapport til stdout. JSON-form: `--json`. Rolling baseline: `--baseline-out docs/metrics/memory-baseline.json` (gemmer previous-snapshot til growth-diff).
-
-**Growth-WARN:** `scripts/check-agent-token-hygiene.ps1` indlæser `memory-baseline.json` og advarer hvis week-over-week growth >10%.
-
-**Scheduling — auto-install cross-PC:** scheduled-tasks MCP er user-scoped (per-PC), og MCP-serveren har egen state for cron-firing. For at gøre nye PCs plug-and-play:
-
-- Canonical task-config bor i `scripts/scheduled-tasks/<taskId>.json` + `scripts/scheduled-tasks/<taskId>-prompt.md`.
-- SessionStart-hook'en `scripts/hooks/ensure-scheduled-tasks.sh` (registreret i `.claude/settings.json`) tjekker hver session om `~/.claude/scheduled-tasks/<taskId>/SKILL.md` eksisterer. Hvis nogen mangler, emit'er den en systemMessage med præcise MCP-parametre, så Claude registrerer dem via `mcp__scheduled-tasks__create_scheduled_task`.
-- Idempotent: når task'en er live på PC'en, er hook'en stille.
-- Tilføj ny task: drop en `.json`-fil + tilhørende prompt-fil i `scripts/scheduled-tasks/`, commit, push. På næste session-start på enhver PC bliver Claude bedt om at registrere den.
-
-Se [`scripts/scheduled-tasks/README.md`](../scripts/scheduled-tasks/README.md) for schema.
+**Ved close-out:** `scripts/check-agent-token-hygiene.ps1` kører `--growth` og melder kun ved over 10 % vækst eller ved dubletter. Målepunktet ligger kun på maskinen (`~/.claude/memory-audit-baseline.json`) og flyttes, når det er en uge gammelt. Intet skrives på GitHub. Afløste den ugentlige opgave 23/12 (#8331).
 
 ---
 
@@ -188,12 +197,12 @@ Installeret via `pwsh -File scripts/install-user-hooks.ps1`. Idempotent — beva
 
 ### `SessionStart` → `bash scripts/check-stale-branches.sh`
 
-**Hvad:** Lister lokale branches der har "gone" upstream (origin-branchen er slettet, fx efter PR-merge). Output én linje per stale branch med foreslået `git branch -D <name>` cleanup-kommando. **Sletter aldrig automatisk** — kun rapport.
+**Hvad:** Skriver én linje med antallet af lokale branches, der har "gone" upstream (origin-branchen er slettet, fx efter PR-merge). Sletter aldrig og foreslår ikke sletning; listen er `git branch -vv`. Før 23/12 var det en linje pr. branch, 22 KB ved hver start (#8331).
 
 **Edge cases:**
 - Ikke et git-repo (cwd udenfor worktree) → exit 0 tomt
 - Ingen stale branches → exit 0 tomt (ingen output)
-- Branch checked out i anden worktree (`+` prefix i `git branch -vv`) → strippes via sed; vises som almindelig stale branch
+- Branch checked out i anden worktree (`+` prefix i `git branch -vv`) → strippes via sed; tælles som almindelig stale branch
 
 ### `Stop` → `bash scripts/cross-pc-stop-check.sh`
 
@@ -201,7 +210,9 @@ Installeret via `pwsh -File scripts/install-user-hooks.ps1`. Idempotent — beva
 
 **Betinget siden [#3654](https://github.com/NicolaiDolmer/CyclingZone/issues/3654).** Advarslen er **tavs** medmindre der reelt er en cross-PC-situation: en anden PC end denne skal have synket ind i `~/OneDrive/CyclingZone-context/claude-transcripts-<PC>/` eller `codex-sessions-<PC>/` indenfor de sidste 14 dage. Det er samme sibling-PC-discovery som `scripts/time-tracker/report.mjs` bruger. Gaten spejler `AGENTS.md` §LOKAL: rutinen er ikke længere en per-session-gate, kun ad hoc ved mistanke om drift.
 
-**Én gang pr. session (ejer 5/11).** Samme slags fund blokerer kun én gang pr. `session_id`. Stop fyrer efter hver tur, og en gentaget blokering vækkede en færdig session og brugte tokens. Kun en ny slags fund vises igen.
+**Én gang pr. session (ejer 5/11).** Claude får samme slags fund kun én gang pr. `session_id`. Stop fyrer efter hver tur, og en gentaget besked vækkede en færdig session og brugte tokens. Kun en ny slags fund vises igen.
+
+**Under forhåndstjekket (#8331):** "ikke pushet" vises ikke, mens `preflight-pr` kører eller venter i kø for samme mappe. Linjen kommer bagefter, hvis grenen stadig ikke er pushet.
 
 Transcript-syncen kører **altid**, uafhængigt af gaten. Den er selve målingen gaten hviler på.
 
@@ -219,9 +230,13 @@ Transcript-syncen kører **altid**, uafhængigt af gaten. Den er selve målingen
 
 **Test:** `bash scripts/hooks/__tests__/test-cross-pc-stop-check.sh` (dækker både tændt og slukket sti mod et wegwerf-repo + fake OneDrive-rod).
 
-### `SessionStart` (separat hook) → `bash ~/.claude/scripts/cycling-manager-cleanup.sh`
+### `SessionStart` (separat hook) → `bash scripts/hooks/cycling-manager-cleanup.sh`
 
-**Hvad:** Generisk worktree-oprydning for `.claude/worktrees/`.
+**Hvad:** Rydder flettede `claude/*`-worktrees, forældreløse mapper i `.claude/worktrees/` og flettede lokale grene. Viser aldrig en besked i samtalen; sporet står i `.claude/run/worktree-cleanup.log`.
+
+**Rører aldrig (#8331):** en mappe, som en levende session arbejder i (`~/.claude/sessions/<pid>.json`), eller som er ændret inden for 30 min. En mappe uden `.git` fjernes kun, hvis intet program bruger den, den er lille, uden links og uden filer, der ikke må arkiveres; indholdet lægges først i arkivet og kontrolleres (regel 38). Resten bliver liggende og vises af `scripts/close-out-cleanup.ps1`. Reglerne bor i `scripts/lib/archive-worktree-unversioned.ps1` og gælder alle scripts, der fjerner worktrees.
+
+**Lås (#8331):** en mappe, som en levende session arbejder i, låses med `git worktree lock` (årsagen starter med `cz-session`), og låsen fjernes, når sessionen er slut. Git nægter at fjerne en låst mappe, så også gamle kopier af scriptet i andre arbejdsmapper lader den stå (de kan dog fjerne dens genvej til `node_modules`). Andres låse røres aldrig. Skal en låst mappe væk: afslut sessionen. Næste sessionsstart, eller `scripts/prune-merged-worktrees.ps1 -Execute`, fjerner så låsen, og mappen ryddes, når grenen er flettet.
 
 ### `PreToolUse` (matcher: `Bash`, `PowerShell` — split per #385) → `bash scripts/hooks/protect-claude-process.sh`
 

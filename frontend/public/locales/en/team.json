@@ -3,6 +3,7 @@
     "fallbackTitle": "My Team",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "Squad cap is {cap} senior riders. Academy riders don't count toward it.",
+    "clubCount": "{count}/{cap} in the club",
     "ownAuctionsLine": "{count, plural, one {# rider on auction} other {# riders on auction}}",
     "stats": {
       "salaryPerSeason": "Salary/season"
@@ -292,7 +293,7 @@
     "division": "Division {n}",
     "settingsLink": "Settings",
     "streak": "streak",
-    "achievements": "achievements",
+    "achievements": "Achievements",
     "recentlyUnlocked": "Recently unlocked",
     "noRecentAchievements": "Nothing unlocked yet. Race, bid and build a squad to start collecting.",
     "achievementCategory": {

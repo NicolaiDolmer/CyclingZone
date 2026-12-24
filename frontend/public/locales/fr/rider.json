@@ -831,6 +831,7 @@
     "riderNameFallback": "coureur"
   },
   "countdown": {
+    "paused": "Pause",
     "completed": "Terminée",
     "expired": "Expirée",
     "hoursMinutes": "{h} h {m} min",

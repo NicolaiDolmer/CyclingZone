@@ -7,6 +7,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRightIcon as ChevronRightIconJs, InfoIcon as InfoIconJs } from "../../ui/index.js";
 import PhoneSheet from "./PhoneSheet.tsx";
+import { SENTENCE_CASE } from "../../ui/sentenceCase.ts";
 
 type IconProps = { size?: number; className?: string; "aria-hidden"?: boolean | "true" };
 const ChevronRightIcon = ChevronRightIconJs as unknown as (props: IconProps) => ReactNode;
@@ -32,7 +33,7 @@ function Field({ label, value, onOpen, testId }: { label: string; value: string;
       className="flex min-h-11 w-full items-center gap-2 rounded-cz border border-cz-border bg-cz-card px-3 py-2 text-left hover:bg-cz-subtle"
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-2xs font-medium uppercase tracking-wider text-cz-3">{label}</span>
+        <span className={`text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`}>{label}</span>
         <span className="truncate text-sm font-semibold text-cz-1">{value}</span>
       </span>
       <ChevronRightIcon size={14} aria-hidden="true" className="shrink-0 text-cz-3" />

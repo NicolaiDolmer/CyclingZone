@@ -1,0 +1,350 @@
+// The season rehearsal runs on real player data in a public repo (#9302). These tests hold the
+// promises that must not break: what the log can say, where the secret is, and how the copy is
+// closed off. P0 in the workflow proves the same on a real runner.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { countPlanted, formatLine, filterStream, isPublicLine, isValidResult } from './outer/report.mjs';
+import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
+import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
+import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
+import { parseRefs } from './outer/merge-refs.mjs';
+import { CONTROLS, PLANTS } from './inner/controls.mjs';
+import { verdicts, withoutNames } from './inner/count.mjs';
+import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
+import { errorClass, rememberErrors } from './inner/lib.mjs';
+import { text as scenarioText } from './make-scenarios.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const WORKFLOW = readFileSync(path.join(HERE, '../../.github/workflows/season-cutover-rehearsal.yml'), 'utf8').replaceAll('\r\n', '\n');
+const CODE = WORKFLOW.split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
+const PLAN = JSON.parse(readFileSync(path.join(HERE, 'inner/scenarios.json'), 'utf8'));
+const PLANTED = ['Falsk Rytter', '9302feed-0000-4000-8000-00000009302a', '987654321', 'falsk-noegle-9302'];
+const good = { check: 'A01', verdict: 'pass', violations: 0, seconds: 12 };
+
+test('a line holds a run, a check number, a verdict, a count and seconds, and nothing else', () => {
+  assert.equal(formatLine('K1', good), 'K1-A01 | bestået | 0 brud | 12 s');
+  assert.equal(formatLine('G6', { ...good, verdict: 'fail', violations: 3 }), 'G6-A01 | ikke bestået | 3 brud | 12 s');
+  assert.equal(formatLine('Falsk Rytter', good), null);
+});
+
+test('planted false values cannot become a line in any field', () => {
+  for (const value of PLANTED) {
+    for (const field of ['check', 'verdict', 'violations', 'seconds']) {
+      assert.equal(isValidResult({ ...good, [field]: value }), false, `${field}=${value}`);
+      assert.equal(formatLine('K1', { ...good, [field]: value }), null);
+    }
+    // An extra field is not an error, but it is never shown.
+    assert.equal(formatLine('K1', { ...good, note: value }), 'K1-A01 | bestået | 0 brud | 12 s');
+  }
+  for (const bad of [null, [], 'A01', { ...good, verdict: 'toString' }, { ...good, violations: 987654321 }, { ...good, violations: 1.5 }, { ...good, check: 'A01\nFalsk' }]) {
+    assert.equal(isValidResult(bad), false);
+  }
+});
+
+test('the second filter drops errors, console output and crashes, also when they imitate a line', async () => {
+  const shown = [];
+  const dropped = await filterStream(Readable.from([
+    'K1-A01 | bestået | 0 brud | 12 s\n', `ERROR:  duplicate key (name)=(${PLANTED[0]})\n`, `::warning::${PLANTED[3]}\n`,
+    `K1-A02 | bestået | 0 brud | 1 s ${PLANTED[1]}\n`, `${PLANTED[2]} K1-A03 | bestået | 0 brud | 1 s\n`, `AggregateError: ${PLANTED[0]}\n    at x`,
+  ]), (line) => shown.push(line));
+  assert.deepEqual(shown, ['K1-A01 | bestået | 0 brud | 12 s\n']);
+  assert.equal(dropped, 6);
+  assert.equal(isPublicLine(`K1-A01 | bestået | 0 brud | 12 s\u2028${PLANTED[0]}`), false);
+});
+
+test('a crash in the tool shows a fixed number, not its text', () => {
+  const work = mkdtempSync(path.join(tmpdir(), 'rehearsal-'));
+  try {
+    const raw = path.join(work, 'raw.log');
+    writeFileSync(raw, '');
+    const crash = spawnSync(process.execPath, [path.join(HERE, 'outer/run.mjs'), '--case', 'K1', '--app', path.join(work, PLANTED[0]), '--work', work, '--raw', raw],
+      { encoding: 'utf8', env: { PATH: '', SystemRoot: process.env.SystemRoot } });
+    assert.equal(crash.status, 1);
+    assert.equal(crash.stdout, 'K1-X49 | ikke bestået | 1 brud | 0 s\n');
+    assert.equal(crash.stderr, '');
+  } finally { rmSync(work, { recursive: true, force: true }); }
+});
+
+test('the workflow starts by hand from main only, and keeps nothing', () => {
+  const on = /^on:\n([\s\S]*?)^concurrency:/m.exec(CODE)[1];
+  assert.deepEqual([...on.matchAll(/^ {2}(\w+):/gm)].map(([, name]) => name), ['workflow_dispatch']);
+  assert.match(CODE, /if: github\.ref == 'refs\/heads\/main' && github\.repository == 'NicolaiDolmer\/CyclingZone' && inputs\.case != 'P0'\n/);
+  assert.match(CODE, /^permissions:\n {2}contents: read\n\n/m);
+  for (const forbidden of [/services:/, /artifact/i, /actions\/cache/, /^\s*cache:/m, /pull_request/, /environment:/, /GITHUB_STEP_SUMMARY/, /set -x/]) {
+    assert.doesNotMatch(CODE, forbidden);
+  }
+  assert.match(CODE, /package-manager-cache: false/);
+  for (const [, uses] of CODE.matchAll(/uses: (\S+)/g)) assert.match(uses, /^actions\/(checkout|setup-node)@[0-9a-f]{40}$/);
+  for (const [, image] of CODE.matchAll(/(?:REST|NODE)_IMAGE: (\S+)/g)) assert.match(image, /@sha256:[0-9a-f]{64}$/);
+});
+
+test('the secret is in the dump step alone, and that step runs code from main', () => {
+  const steps = CODE.split(/^ {6}- (?:&\w+\n {8})?(?:name: )?/m).slice(1);
+  const withSecret = steps.filter((step) => /secrets/i.test(step));
+  assert.equal([...CODE.matchAll(/secrets/gi)].length, 1); // also catches secrets['X'] and toJSON(secrets)
+  assert.equal(withSecret.length, 1);
+  assert.match(withSecret[0], /^Copy production \(read only\)\n {8}env:\n/);
+  assert.match(withSecret[0], /run: node tool\/scripts\/season-rehearsal\/outer\/dump\.mjs .* > \/dev\/null 2>&1/);
+  assert.equal([...CODE.matchAll(/secrets\.(\w+)/g)].map(([, name]) => name).join(), 'SUPABASE_DB_URL');
+  // A runner is handed every secret its job names. P0 has a job of its own that names none, and it
+  // does everything the real job does except the dump.
+  const [, real, check] = CODE.split(/^ {2}(?:rehearsal|tool-check):\n/m);
+  assert.match(real, /^ {4}if: .* && inputs\.case != 'P0'\n/);
+  assert.match(check, /^ {4}if: github\.ref == 'refs\/heads\/main' && .* && inputs\.case == 'P0'\n/);
+  assert.doesNotMatch(check, /secrets/i);
+  assert.deepEqual([...check.matchAll(/^ {6}- (.*)$/gm)].map(([, step]) => step), [...real.matchAll(/^ {6}- &(\w+)$/gm)].map(([, name]) => `*${name}`));
+  // Only P0, which has no secret and no data, may take the tool from the branches under test.
+  assert.match(CODE, /if \[ "\$CASE" = 'P0' \]; then root=app; else root=tool; fi/);
+  // Inputs reach scripts as variables, never as text inside a command.
+  for (const step of steps) assert.doesNotMatch(/run: ([\s\S]*)/.exec(step)?.[1] ?? '', /\$\{\{/);
+  assert.match(CODE, /2> \/dev\/null \\\n\s+\| node "\$OUTER\/report\.mjs" 2> \/dev\/null/);
+  // npm obeys the branch's own .npmrc, so it never runs on the runner itself.
+  for (const line of CODE.split('\n').filter((text) => /\bnp[mx]\b/.test(text))) assert.match(line, /^\s+"\$NODE_IMAGE" npm ci --ignore-scripts/);
+});
+
+test('the dump reads only, names no address, and leaves private tables empty', () => {
+  const args = dockerArguments({ image: 'x', directory: '/d', names: ['PGHOST', 'PGPASSWORD', 'PGOPTIONS'], user: '1:1' });
+  assert.equal(args.includes('PGPASSWORD'), true);
+  assert.equal(args.some((arg) => /PG\w+=/.test(arg)), false);
+  assert.deepEqual(args.slice(args.indexOf('--log-driver'), args.indexOf('--log-driver') + 2), ['--log-driver', 'none']);
+  assert.match(readFileSync(path.join(HERE, 'outer/dump.mjs'), 'utf8'), /default_transaction_read_only=on/);
+  for (const table of ['dm_messages', 'push_subscriptions', 'forum_posts', 'player_feedback']) assert.ok(TABLES_WITHOUT_ROWS.includes(table));
+  for (const table of ['dm_messages', 'email_events', 'email_log', '*backup*']) assert.ok(dumpArguments().includes(`--exclude-table-data=public.${table}`));
+  // Each table whose rows are changed is rewritten, so the old text is not left in its file.
+  const changed = [...readFileSync(path.join(HERE, 'outer/anonymise.sql'), 'utf8').matchAll(/^UPDATE public\.(\w+)/gm)].map(([, table]) => table);
+  assert.deepEqual([...new Set(changed)].filter((table) => table !== 'app_config').sort(), [...CHANGED_TABLES].sort());
+});
+
+test('the copy has every schema the migrations make, without its rows', () => {
+  const database = path.join(HERE, '../../database');
+  const made = readdirSync(database).filter((name) => name.endsWith('.sql')).flatMap((name) =>
+    [...readFileSync(path.join(database, name), 'utf8').matchAll(/^\s*CREATE SCHEMA (?:IF NOT EXISTS )?"?(\w+)/gim)].map(([, schema]) => schema));
+  assert.ok(made.includes('cyclingzone_internal'));
+  assert.deepEqual([...new Set(made)].filter((schema) => schema !== 'public').sort(), [...HELPER_SCHEMAS].sort());
+  for (const schema of HELPER_SCHEMAS) {
+    assert.ok(dumpArguments().includes(`--schema=${schema}`));
+    assert.ok(dumpArguments().includes(`--exclude-table-data=${schema}.*`));
+  }
+});
+
+test('an error the game has put in its own words still gets the number of the database error', async () => {
+  const text = 'schema "cyclingzone_internal" does not exist';
+  assert.equal(errorClass(new Error(`Could not consolidate season overflow: ${text}`)), 'S11');
+  const answer = await rememberErrors(async () => Response.json({ code: '3F000', message: text }, { status: 400 }))('http://x');
+  assert.equal((await answer.json()).code, '3F000'); // the game still gets the answer
+  assert.equal(errorClass(new Error(`Could not consolidate season overflow: ${text}`)), 'S06');
+  assert.equal(errorClass(new Error('something else')), 'S11');
+  assert.equal(errorClass(Object.assign(new Error('x'), { code: 'training_calendar_invalid' })), 'S12');
+});
+
+test('every container has no log, and all but the positive control share the closed network', () => {
+  const source = readFileSync(path.join(HERE, 'outer/run.mjs'), 'utf8');
+  const starts = source.split("['run', ").slice(1).map((part) => part.slice(0, 700));
+  assert.equal(starts.length, 5);
+  for (const start of starts) assert.match(start, /'--log-driver',\s+'none'/);
+  assert.equal([...source.matchAll(/network: 'bridge'/g)].length, 1);
+  assert.match(source, /autovacuum: this\.dumpMounted \? 'off' : 'on'/);
+  assert.doesNotMatch(source, /'--publish'|'-p'|network: 'host'|--privileged/);
+});
+
+test('the network proof fails on any opening, and on a test that proves nothing', () => {
+  const open = { interfaces: 1, routes: 1, dnsName: true, https: true };
+  const sealed = { interfaces: 0, routes: 0, dnsName: false, https: false, smtp: false, postgres: false, udp4: false, tcp6: false, udp6: false,
+    hostGateway: false, metadata: false, localDatabase: true, localApi: true };
+  const failed = (a, b) => judge(a, b).filter(({ verdict }) => verdict === 'fail').map(({ check }) => check);
+  assert.deepEqual(failed(open, sealed), []);
+  assert.deepEqual(failed({ ...open, https: false }, sealed), ['N01']);
+  assert.deepEqual(failed(open, null), ['N02']);
+  assert.deepEqual(failed(open, {}).length > 5, true);
+  for (const way of ['dnsName', 'https', 'smtp', 'postgres', 'udp4', 'tcp6', 'udp6', 'hostGateway', 'metadata']) {
+    assert.equal(failed(open, { ...sealed, [way]: true }).length, 1, way);
+  }
+  assert.equal(countDefaultRoutes('Iface\tDestination\neth0\t00000000\t010011AC', ''), 1);
+  assert.equal(countDefaultRoutes('Iface\tDestination', `${'0'.repeat(32)} 00 ${'0'.repeat(32)} 00 0 ffffffff 1 0 00200200       lo`), 0);
+});
+
+test('steps from the tested branch are data: no shell, no paths, known checks only', () => {
+  const names = readdirSync(path.join(HERE, 'inner'));
+  for (const [name, steps] of Object.entries(PLAN.cases)) {
+    for (const step of validateSteps([...(name === 'P0' ? [] : PLAN.prepare), ...steps])) {
+      if (step.op === 'node') assert.ok(names.includes(step.script), step.script);
+    }
+  }
+  const node = { op: 'node', check: 'O01', script: 'a.mjs', args: [], timeoutS: 1 };
+  assert.ok(validateSteps([node]));
+  for (const bad of [{ op: 'shell' }, { script: '../outer/run.mjs' }, { args: ['a b'] }, { args: ['$(id)'] }, { check: 'Falsk' }, { timeoutS: 0 }, { exit: 2 }]) {
+    assert.throws(() => validateSteps([{ ...node, ...bad }]));
+  }
+  assert.throws(() => validateSteps([{ op: 'fresh', check: 'O01', name: '../x' }]));
+});
+
+test('refs are plain branch names or full SHAs', () => {
+  assert.deepEqual(parseRefs('feat/9704-x, f993b38e4bf209a56695e522cc2f60c309c85e4d'), ['feat/9704-x', 'f993b38e4bf209a56695e522cc2f60c309c85e4d']);
+  assert.deepEqual(parseRefs(''), []);
+  for (const bad of ['--upload-pack=x', 'a..b', '$(id)', 'a;b', '-x']) assert.throws(() => parseRefs(bad));
+});
+
+test('migrations and owners are found as production does it', () => {
+  assert.deepEqual(pendingMigrations(['2026-12-22-b.sql', '2026-12-01-a.sql', '2025-01-01-x.sql', 'README.md', '2026-12-22-B.sql'], ['database/2026-12-01-a.sql']),
+    ['database/2026-12-22-B.sql', 'database/2026-12-22-b.sql']);
+  assert.deepEqual(authUserColumns('ALTER TABLE ONLY public.users\n    ADD CONSTRAINT users_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;'),
+    [{ table: 'users', column: 'id' }]);
+});
+
+test('the scenarios are what make-scenarios.mjs writes, and only start scripts that exist', () => {
+  assert.equal(readFileSync(path.join(HERE, 'inner/scenarios.json'), 'utf8').replaceAll('\r\n', '\n'), scenarioText());
+  const scripts = readdirSync(path.join(HERE, 'inner'));
+  for (const step of [...PLAN.prepare, ...Object.values(PLAN.cases).flat()]) if (step.op === 'node') assert.ok(scripts.includes(step.script), step.script);
+  // A stop that is not expected to end the process would look like a pass.
+  for (const step of Object.values(PLAN.cases).flat()) assert.equal((step.args ?? []).some((arg) => arg.startsWith('--kill=')), step.exit === 137);
+});
+
+test('G6B and G11 stop in the middle of the aging, and prove that they did', () => {
+  for (const name of ['G6B', 'G11']) {
+    const steps = PLAN.cases[name].map((step) => (step.args ?? []).join(' '));
+    const [stop, middle, more] = [/--kill=middle:fatigue/, /^--part=middle$/, /^--part=more$/].map((wanted) => steps.findIndex((step) => wanted.test(step)));
+    assert.ok(stop > 0 && middle > stop && more > middle, name);
+    assert.ok(steps.slice(middle, more).some((step) => step.includes('--expect=resumed')), name);
+  }
+});
+
+test('the count after the cutover has its copy from before it, also when the aging was stopped on the way', () => {
+  for (const [name, opened] of [['G11', '--expect=resumed'], ['G12', '--expect=published']]) {
+    const steps = PLAN.cases[name].map((step) => `${step.op} ${step.script ?? ''} ${(step.args ?? []).join(' ')}`);
+    const [before, after] = ['before', 'after'].map((part) => steps.indexOf(`node count.mjs --part=${part}`));
+    const between = steps.slice(before + 1, after);
+    assert.ok(before > 0 && after > before && between.some((step) => step.includes(opened)), name);
+    // Another fresh copy in between would count one cutover against the riders of another.
+    assert.equal(between.some((step) => step.startsWith('fresh')), false, name);
+    assert.match(steps.slice(0, before).findLast((step) => /^fresh|cutover\.mjs/.test(step)), /^fresh/, name);
+  }
+});
+
+test('the count fails on anything missing, on nobody counted, and on riders of a closed team it did not see', () => {
+  const none = { missingMessages: [], duplicateMessages: 0, missingPoints: [], neverAged: [], leftWithClosedTeam: [], aged: 9, retired: 2, perTeam: [{}] };
+  const before = [{ willAge: true }, { willAge: false }];
+  const clean = { R01: 0, R02: 0, R03: 0, R05: 0, I10: null, I11: 0 };
+  assert.deepEqual(verdicts(none, 0, 0, before), clean);
+  assert.deepEqual(verdicts({ ...none, leftWithClosedTeam: [1, 2] }, 0, 2, before), { ...clean, I10: 0 });
+  assert.deepEqual(verdicts({ ...none, neverAged: [1, 2] }, 1, 2, before), { ...clean, R05: 2, I10: 2, I11: 1 });
+  assert.deepEqual(verdicts({ ...none, missingMessages: [1], duplicateMessages: 3, missingPoints: [1, 2] }, 1, 0, before), { ...clean, R01: 1, R02: 3, R03: 2, I11: 1 });
+  for (const empty of [{ aged: 0 }, { retired: 0 }, { perTeam: [] }]) assert.equal(verdicts({ ...none, ...empty }, 0, 0, before).I11, 1);
+  assert.equal(verdicts(none, 2, 0, before).I11, 1);
+  // A copy where nobody was due to age makes R05 zero whatever happened.
+  for (const riders of [[], [{ willAge: false }]]) assert.equal(verdicts(none, 0, 0, riders).I11, 1);
+  assert.equal(JSON.stringify(withoutNames({ season: 7, teams: [{ name: 'Hold' }], riders: [{ id: 'a', name: 'Rytter', teamId: 't' }] })).includes('name'), false);
+});
+
+test('after a stop in the middle of the aging, only the riders from before it may lack history and notice', () => {
+  const stop = { aged: ['a', 'b', 'c'], told: 1 };
+  const same = { extra: 0, missing: 0 };
+  const lacks = (missing, extra = 0) => ({ extra, missing });
+  assert.equal(otherReasons({ M12: lacks(1), M20: lacks(3) }, stop), 0);
+  assert.equal(otherReasons({ M12: same, M20: same }, stop), 0); // the game no longer loses them
+  assert.equal(otherReasons({ M12: lacks(1), M20: lacks(4) }, stop), 1);
+  assert.equal(otherReasons({ M12: lacks(0, 1), M20: lacks(2) }, stop), 2);
+  // Three known and four new riders were aged before the stop: all seven lack their history.
+  const whole = { 'h:a': 1, 'h:b': 1, 'h:c': 1, 'h:d': 1, 'h:new': 9 };
+  assert.equal(otherReasons({ M12: same, M20: differences({ 'h:d': 1, 'h:new': 5 }, whole) }, { aged: Array(7).fill('x'), told: 0 }), 0);
+  // Two notices are missing and two others are sent twice: M12 shows 2, as expected, but it is not the known reason.
+  const notices = [{ 'n:c': 2, 'n:d': 2 }, { 'n:a': 1, 'n:b': 1, 'n:c': 1, 'n:d': 1 }];
+  assert.equal(countDifferences(...notices), 2);
+  assert.equal(otherReasons({ M12: differences(...notices), M20: same }, { aged: [], told: 2 }), 1);
+});
+
+test('every control has a public number, and the planted breaches belong to controls', () => {
+  for (const check of Object.keys(CONTROLS)) assert.ok(isValidResult({ check, verdict: 'pass', violations: 0, seconds: 0 }), check);
+  for (const check of Object.keys(PLANTS)) assert.ok(Object.hasOwn(CONTROLS, check), check);
+});
+
+test('two outcomes are compared row for row: a changed row, a missing row and a doubled row all count', () => {
+  assert.equal(countDifferences({ a: 1, b: 2 }, { a: 1, b: 2 }), 0);
+  assert.equal(countDifferences({ a: 1, b: 1 }, { a: 1, c: 1 }), 1);
+  assert.equal(countDifferences({ a: 1 }, { a: 1, b: 1 }), 1);
+  assert.equal(countDifferences({ a: 2 }, { a: 1 }), 1);
+  // New riders have random ids in two cutovers, but not in two runs of races from the same opened season.
+  assert.match(comparable('season', 'rider_condition', ['rider_id']), /t\.rider_id IN \(SELECT id FROM rehearsal\.riders_before\)/);
+  assert.match(comparable('training', 'teams', ['id']), /rehearsal\.teams_before/);
+  assert.equal(comparable('races', 'rider_condition', ['rider_id']), 'true');
+  // A new rider retires by his random id: then he has a wear row and no plan. Known riders are still compared
+  // row for row in both tables, and a new rider who aged must be in one of them.
+  assert.deepEqual(withoutChance({ 'rider_wear:new': 5, 'rider_wear:a1': 1, 'rider_aging_plan:new': 9, 'rider_aging_plan:b2': 2, 'rider_condition:new': 3, 'riders:new': 4 }),
+    { 'rider_wear:a1': 1, 'rider_aging_plan:b2': 2, 'rider_condition:new': 3, 'riders:new': 4 });
+  assert.match(NEW_AGED, /count\(DISTINCT a\.rider_id\).*rider_wear UNION ALL SELECT rider_id FROM rider_aging_plan/);
+});
+
+test('the tested code cannot fill the log: known numbers once per step, small counts, time only as time', () => {
+  const line = (check, more = {}) => JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 0, ...more });
+  assert.deepEqual(readResults([line('A01', { seconds: 77 }), line('A01'), line('T01', { seconds: 77 }), line('A02', { violations: 10_000 }), line('W01'), line('N01'), line('A49'), 'x']),
+    { shown: [{ check: 'A01', verdict: 'pass', violations: 0, seconds: 0 }, { check: 'T01', verdict: 'pass', violations: 0, seconds: 77 }], rejected: 6 });
+});
+
+test('every number the case scripts report gets through, and time only where time is the answer', () => {
+  const inner = path.join(HERE, 'inner');
+  const numbers = new Set(readdirSync(inner).filter((name) => name.endsWith('.mjs') && name !== 'p0.mjs')
+    .flatMap((name) => [...readFileSync(path.join(inner, name), 'utf8').replace(/\/\/ .*$|\/\*[^]*?\*\//gm, '').matchAll(/['"\s]([A-Z]\d\d)\b(?=['":])/g)].map(([, check]) => check)));
+  for (const check of ['A01', 'B15', 'H02', 'J01', 'J04', 'J09', 'J15', 'J17', 'K22', 'M30', 'M35', 'T11', 'T14']) assert.ok(numbers.has(check), check);
+  for (const check of numbers) {
+    const { shown, rejected } = readResults([JSON.stringify({ check, verdict: 'pass', violations: 0, seconds: 7 })]);
+    assert.equal(rejected, 0, check);
+    assert.equal(shown[0].seconds, /^T|^J0[4-9]|^J1[45]/.test(check) ? 7 : 0, check);
+  }
+});
+
+test('the leak proof reads what the log was given, and an empty log proves nothing', () => {
+  const line = 'P0-A01 | bestået | 0 brud | 1 s\n';
+  assert.equal(countPlanted(line), 0);
+  assert.equal(countPlanted(''), 1);
+  for (const value of ['PLANTET-9302 Falsk Rytter', '9302feed-0000-4000-8000-00000009302a', '987654321', 'hemmeligt ord']) assert.ok(countPlanted(`${line}${value}`) > 0, value);
+});
+
+test('two branches that changed the same test file can be rehearsed together, two that changed the same code cannot', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'merge-refs-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = path.join(root, 'source');
+  const git = (...args) => {
+    const { status, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.hooksPath=', ...args], { encoding: 'utf8' });
+    assert.equal(status, 0, stderr);
+  };
+  git('init', '-q', '-b', 'main', source);
+  const commit = (files) => {
+    for (const [name, text] of Object.entries(files)) {
+      if (text === null) rmSync(path.join(source, name)); else writeFileSync(path.join(source, name), text);
+    }
+    git('-C', source, 'add', '.');
+    git('-C', source, 'commit', '-qm', 'x');
+  };
+  commit({ 'a.test.js': 'main', 'a.js': 'main' });
+  const branches = {
+    one: { 'a.test.js': 'one', 'one.js': '1' },
+    two: { 'a.test.js': 'two', 'two.js': '2' },
+    three: { 'a.js': 'three' },
+    four: { 'a.js': 'four', 'a.test.js': 'four' },
+    five: { 'a.test.js': null, 'five.js': '5' },
+  };
+  for (const [name, files] of Object.entries(branches)) {
+    git('-C', source, 'checkout', '-q', '-b', name, 'main');
+    commit(files);
+    git('-C', source, 'update-ref', `refs/remotes/origin/${name}`, 'HEAD');
+  }
+  git('-C', source, 'checkout', '-q', 'main');
+  const merge = (refs, target) => spawnSync(process.execPath, [path.join(HERE, 'outer/merge-refs.mjs'), source, path.join(root, target)], { encoding: 'utf8', env: { ...process.env, REFS: refs } });
+  const both = merge('one two', 'both');
+  assert.equal(both.status, 0, both.stderr);
+  assert.deepEqual(['a.test.js', 'one.js', 'two.js'].map((name) => readFileSync(path.join(root, 'both', name), 'utf8')), ['one', '1', '2']);
+  // One of them deleted the test file: what the first in the list has stays, also when that is no file.
+  for (const [refs, target, files] of [['one five', 'kept', ['a.js', 'a.test.js', 'five.js', 'one.js']], ['five one', 'deleted', ['a.js', 'five.js', 'one.js']]]) {
+    const merged = merge(refs, target);
+    assert.equal(merged.status, 0, merged.stderr);
+    assert.deepEqual(readdirSync(path.join(root, target)).filter((name) => name !== '.git').sort(), files);
+  }
+  const code = merge('one three four', 'code');
+  assert.equal(code.status, 1);
+  assert.match(code.stderr, /git merge failed/);
+});

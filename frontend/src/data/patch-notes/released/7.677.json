@@ -1,0 +1,24 @@
+{
+  "version": "7.677",
+  "date": "2026-12-22",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Finance",
+      "area": "economy",
+      "en": {
+        "title": "The loan card shows your full debt",
+        "body": "If you already had a loan, the card for a new loan showed too low a number for what your debt would become. I left out the debt you already had. It is included now. How much you can borrow has not changed."
+      },
+      "da": {
+        "title": "Lånekortet viser hele din gæld",
+        "body": "Havde du allerede et lån, viste kortet for et nyt lån et for lavt tal for, hvor stor din gæld ville blive. Jeg havde ikke talt den gæld med, du havde i forvejen. Den er med nu. Hvor meget du kan låne, er ikke ændret."
+      },
+      "refs": [
+        1012
+      ]
+    }
+  ]
+}

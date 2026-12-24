@@ -1,4 +1,4 @@
--- Refs #9667. Proposal only. Requires the validated start_rescue_role constraint (#9687).
+-- Refs #9667. Idempotent: replaces one function. Requires the validated start_rescue_role constraint (#9687).
 -- From 2026-12-18-9504-clear-mark-in-unit-batch.sql. Preserve the same signature,
 -- team lock, manual selections, cleared races, deferred day check and grants.
 -- Only an explicit automatic role assignment retires the temporary start role.

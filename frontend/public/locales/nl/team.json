@@ -3,6 +3,7 @@
     "fallbackTitle": "Mijn team",
     "managerLabel": "Manager: {name}",
     "seniorCapTooltip": "De selectielimiet is {cap} seniorenrenners. Academierenners tellen daar niet voor mee.",
+    "clubCount": "{count}/{cap} in de club",
     "ownAuctionsLine": "{count, plural, one {# renner in veiling} other {# renners in veiling}}",
     "stats": {
       "salaryPerSeason": "Salaris/seizoen"
@@ -292,7 +293,7 @@
     "division": "Divisie {n}",
     "settingsLink": "Instellingen",
     "streak": "reeks",
-    "achievements": "prestaties",
+    "achievements": "Prestaties",
     "recentlyUnlocked": "Recent ontgrendeld",
     "noRecentAchievements": "Nog niets ontgrendeld. Koers, bied en bouw een selectie om te beginnen met verzamelen.",
     "achievementCategory": {

@@ -1,0 +1,16 @@
+{
+  "sourceCommit": "19f2a89a77b7c51bec972e2a78d78dcab6843747",
+  "note": "#8810: skrevet af merge-basens kode, før sæsonens forløb fandtes. Kun hashes; genereres aldrig med den nye kode.",
+  "digests": {
+    "under30": {
+      "expectedCareer": "34dd3d79253e8276daa374e6e67f0b2294e502fd72c5851d8ea090365bab3969",
+      "priorPotentialFromEstimate": "75860fa2716eaf4dcb43f446254b5a0e7930a7c25a483581c3e41ca96c547411",
+      "computeTrendPrognosis": "2f94eb8e14762fca0d6edaeaffed7a41cf752347753b489d709d3a30387e9abb"
+    },
+    "from30": {
+      "expectedCareer": "1539f2fc8c2c970f0faa2987e4385a414624979859136337b0fd8174b8e3f9c7",
+      "priorPotentialFromEstimate": "e9e0a5ffd7eb7b2a78ccfd7479b659dab661f1bd11738019bb351931f37e06be",
+      "computeTrendPrognosis": "e7417d3a6d2543c1ee5f2f73697d4b0a15d94af545a48c4ed174ed5a576e62bf"
+    }
+  }
+}
