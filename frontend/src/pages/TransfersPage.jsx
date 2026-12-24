@@ -1314,7 +1314,7 @@ export default function TransfersPage() {
   const sortNoteRef = useRef(/** @type {HTMLSpanElement | null} */ (null));
   function sortNewestFirst() {
     flushSync(() => setMarketSortState(NEWEST_FIRST));
-    sortNoteRef.current?.focus();
+    sortNoteRef.current?.focus({ preventScroll: true });
   }
   function handleMarketSort(key) {
     setMarketSortState((cur) => cycleSortState(shownSort(cur), key, MARKET_SORT_DESC_FIRST_KEYS));
