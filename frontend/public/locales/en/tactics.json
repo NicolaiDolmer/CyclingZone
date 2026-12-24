@@ -58,6 +58,8 @@
     "lastTen": "Last 10 km",
     "toFinish": "To the finish",
     "breakNotFirst": "The break can only be his first task.",
+    "tooManyTasks": "He can have three tasks at most.",
+    "nothingAfter": "No other task can follow this one.",
     "tryBreak": "Try the break",
     "sprintTrain": "Sprint train",
     "notForRole": "Not for this role.",
@@ -178,6 +180,7 @@
     "aria": "Choose when: {part}, {name}",
     "list": "Where does he switch task?",
     "category": "Category {category}",
-    "km": "km {km}"
+    "km": "km {km}",
+    "noRoom": "That would drop the task in between."
   }
 }

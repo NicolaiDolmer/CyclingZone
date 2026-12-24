@@ -111,8 +111,8 @@ function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns
   if (!row.parts?.length) return <p className="m-0 pb-2 text-xs text-cz-2">{row.today}</p>;
   return (
     <div data-tactics-phone-orders={row.id} className="grid gap-x-2 pb-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
-      {row.parts.map((part) => (
-        <span key={part.label} className={`${ownLabels ? "flex min-w-0 flex-col justify-between" : "truncate"} border-t-2 border-current pt-1 text-xs font-semibold ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>
+      {row.parts.map((part, index) => (
+        <span key={index} className={`${ownLabels ? "flex min-w-0 flex-col justify-between" : "truncate"} border-t-2 border-current pt-1 text-xs font-semibold ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>
           {/* #7417: rytterne kan have hver deres steder, så navnet står hos rytteren og ikke over listen. */}
           {ownLabels && <span className="break-words text-2xs font-normal leading-tight text-cz-3">{part.label}</span>}
           {ownLabels ? <span className="truncate">{part.short}</span> : part.short}
@@ -176,7 +176,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
           {!row.abandoned && <div className="flex shrink-0 flex-col items-end gap-0.5">{label("col.dayLoad")}<DayLoadCell load={row.dayLoad} label={(l) => t(`dayLoad.${l}`)} /></div>}
         </div>
         {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
-          <div key={index} className="flex flex-col gap-1">
+          <div key={`${row.id}:${index}`} className="flex flex-col gap-1 [&_[data-when-label]]:text-xs [&_[data-when-label]]:text-cz-2 [&_[data-when-toggle]]:min-h-11 [&_[data-when-toggle]]:text-xs">
             {part.heading ?? <span className="text-xs text-cz-2">{part.label}</span>}
             <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{part.control}</div>
           </div>

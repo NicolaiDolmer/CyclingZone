@@ -58,6 +58,8 @@
     "lastTen": "De sidste 10 km",
     "toFinish": "Til mål",
     "breakNotFirst": "Udbruddet kan kun være hans første opgave.",
+    "tooManyTasks": "Han kan højst have tre opgaver.",
+    "nothingAfter": "Der kan ikke stå en opgave efter den her.",
     "tryBreak": "Prøv udbruddet",
     "sprintTrain": "Sprinttog",
     "notForRole": "Ikke for denne rolle.",
@@ -178,6 +180,7 @@
     "aria": "Vælg hvornår: {part}, {name}",
     "list": "Hvor skifter han opgave?",
     "category": "Kategori {category}",
-    "km": "km {km}"
+    "km": "km {km}",
+    "noRoom": "Så forsvinder opgaven imellem."
   }
 }

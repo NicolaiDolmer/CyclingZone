@@ -18,6 +18,7 @@ const riders = [
 const PLAN: Order = { breakaway_stance: "let_go", riders: [
   { rider_id: "r1", plan: [{ task: "stay_sheltered" }, { task: "follow_moves", from: { at: "kom", kom_index: 0 } }] },
   { rider_id: "r3", plan: [{ task: "breakaway" }, { task: "stay_sheltered", from: { at: "kom", kom_index: 2 } }] },
+  { rider_id: "r2", plan: [{ task: "stay_sheltered" }, { task: "tempo", from: { at: "kom", kom_index: 0 } }, { task: "ride_in", from: { at: "final_km" } }] },
 ] };
 
 async function openTactics(page: Page, on: boolean, language = "da") {
@@ -122,6 +123,23 @@ test("#7417: med Alle ordrer står hver rytters egne steder hos ham selv", async
     await of("r2").evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.screenshot({ path: evidenceShotPath(`pr-screens/7417/alle-${phone ? "telefon" : "computer"}.png`), scale: "css" });
   }
+});
+
+test("#7417: et sted, der ville slette en opgave, er gråt med sin grund, og listen lukker ved et klik udenfor", async ({ page }) => {
+  const { panel, phone } = await openTactics(page, true);
+  const orders = await openRider(page, panel, phone, "r2");
+  await when(orders).first().click();
+  const lastTen = orders.locator('[data-when-place="final_km"]');
+  await expect(lastTen).toHaveAttribute("aria-disabled", "true");
+  await expect(lastTen).toContainText("Så forsvinder opgaven imellem.");
+  await lastTen.click({ force: true }); // et gråt sted er ikke til at trykke på; her prøves, at trykket intet gør
+  await expect(lastTen, "et gråt sted ændrer intet").toBeVisible();
+  // Den første liste lukker, og siden rykker op. Trykket skal stadig ramme knappen under den.
+  await when(orders).nth(1).click();
+  await expect(orders.locator("[data-when-picker=open]"), "kun én liste ad gangen").toHaveCount(1);
+  await expect(when(orders).nth(1)).toHaveAttribute("aria-expanded", "true");
+  await orders.getByText("De sidste 10 km", { exact: true }).last().click();
+  await expect(orders.locator("[data-when-place]")).toHaveCount(0);
 });
 
 test("#7417: listen kan åbnes og lukkes fra tastaturet, og den er stor nok til en finger", async ({ page }) => {

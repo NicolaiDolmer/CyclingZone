@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { StagePlanLeg, StagePlanRoute } from "../race/StagePlanModel.ts";
 import { validateStagePlanLegs } from "../race/StagePlanModel.ts";
-import { changeWhen, partsOfRider, whenOptions, type WhenChange } from "./chooseWhen7417.ts";
-import { legsFromParts, partTaskChoices, partTasks, setPartTask } from "./tacticsV6cModel.ts";
+import { changeWhen, keysOf, NO_ROOM, partsOfRider, whenKeyOf, whenOptions, type WhenChange } from "./chooseWhen7417.ts";
+import { legsFromParts, partTaskChoices, partTasks, routeParts, setPartTask } from "./tacticsV6cModel.ts";
 
 // Etapen fra ejerens billede (23/12): tre stigninger og de sidste 10 km.
 const ROUTE: StagePlanRoute = { distance_km: 170, profile_type: "high_mountain", summit_finish: true, climbs: [
@@ -55,8 +55,9 @@ test("#7417: et sted, der er valgt til en anden plan, glemmes, når planen skift
 });
 
 test("#7417: første felt kan gå til de sidste 10 km og tilbage igen", () => {
-  const three: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: kom(0) }, { task: "ride_for_result", from: FINAL }];
-  const one = changeWhen(three, 0, "final_km", "captain", ROUTE)!;
+  const two: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "ride_for_result", from: kom(0) }];
+  const one = changeWhen(two, 0, "final_km", "captain", ROUTE)!;
+  assert.equal(one.error, null);
   assert.deepEqual(one.legs, [{ task: "stay_sheltered" }, { task: "ride_for_result", from: FINAL }]);
   assert.deepEqual(labels(one.legs, one.wanted), ["toLastTen", "lastTen"]);
   const back = changeWhen(one.legs, 0, "kom:1", "captain", ROUTE, one.wanted)!;
@@ -64,9 +65,13 @@ test("#7417: første felt kan gå til de sidste 10 km og tilbage igen", () => {
   assert.deepEqual(labels(back.legs, back.wanted), ["Col du Granier", "toLastTen", "lastTen"]);
 });
 
-test("#7417: skubbes første skift forbi det andet, flytter det andet til de sidste 10 km", () => {
+test("#7417: et sted, der ville slette eller flytte en anden opgave, kan ikke vælges og siger hvorfor", () => {
   const legs: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: kom(0) }, { task: "attack", from: kom(1) }];
-  assert.deepEqual(changeWhen(legs, 0, "kom:2", "captain", ROUTE)!.legs, [{ task: "stay_sheltered" }, { task: "follow_moves", from: kom(2) }, { task: "attack", from: FINAL }]);
+  assert.equal(changeWhen(legs, 0, "kom:2", "captain", ROUTE)!.error, NO_ROOM);
+  assert.equal(changeWhen(legs, 0, "kom:1", "captain", ROUTE)!.error, NO_ROOM);
+  const burst: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "attack", from: kom(0) }, { task: "stay_sheltered", from: FINAL }];
+  assert.equal(changeWhen(burst, 0, "final_km", "captain", ROUTE)!.error, NO_ROOM, "angrebet imellem ville forsvinde");
+  assert.equal(changeWhen(burst, 0, "kom:2", "captain", ROUTE)!.error, null);
   assert.equal(changeWhen(legs, 1, "kom:0", "captain", ROUTE), null, "andet skift kan ikke ligge før det første");
 });
 
@@ -85,6 +90,49 @@ test("#7417: hvert sted, der kan vælges, giver en gyldig plan med de samme opga
     assert.equal(validateStagePlanLegs(next.legs, "free_role", ROUTE), null, `${JSON.stringify(legs)} ${boundary} ${key}`);
     const from = new Set(legs.map((l) => l.task)); assert.ok(next.legs.every((l) => from.has(l.task)));
   }
+});
+
+test("#7417: en top præcis 10 km før mål er det samme sted som de sidste 10 km", () => {
+  const route: StagePlanRoute = { ...ROUTE, climbs: [...ROUTE.climbs, { index: 3, km: 160, name: "Mur", category: "4" }] };
+  assert.deepEqual(whenOptions(route).map((o) => o.key), ["kom:0", "kom:1", "kom:2", "final_km"]);
+  assert.deepEqual(labels([{ task: "stay_sheltered" }], null, route), ["Col de la Colombière", "toLastTen", "lastTen"]);
+  // Et gemt skift ved netop den top vises på stedet og kan flyttes.
+  const saved: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "attack", from: kom(0) }, { task: "ride_for_result", from: kom(3) }];
+  assert.deepEqual(labels(saved, null, route), ["Col de la Colombière", "toLastTen", "lastTen"]);
+  assert.equal(changeWhen(saved, 0, "kom:1", "captain", route)!.error, null);
+  const only: StagePlanRoute = { ...FLAT, climbs: [{ index: 0, km: 160, name: "Mur", category: "4" }] };
+  assert.deepEqual(labels([{ task: "stay_sheltered" }], null, only), ["toLastTen", "lastTen"]);
+});
+
+test("#7417: uden ruteprofil, eller på en meget kort etape, står dagens felter, og intet går ned", () => {
+  for (const distance_km of [0, 9, 10]) for (const climbs of [[], [{ index: 0, km: 5, name: "Mur", category: "4" }]]) {
+    const route: StagePlanRoute = { distance_km, profile_type: null, climbs };
+    assert.deepEqual(partsOfRider([{ task: "stay_sheltered" }], route, null), routeParts(route));
+    assert.equal(whenKeyOf([{ task: "stay_sheltered" }], route, null, 0), null);
+    assert.equal(changeWhen([{ task: "stay_sheltered" }], 0, "final_km", "captain", route), null);
+    assert.doesNotThrow(() => partsOfRider(PLAN, route, null));
+  }
+});
+
+test("#7417: et gemt sted bliver stående, når kun opgaven skifter", () => {
+  const legs: StagePlanLeg[] = [{ task: "stay_sheltered" }, { task: "follow_moves", from: kom(1) }];
+  const wanted = keysOf(legs, ROUTE, null);
+  const parts = partsOfRider(legs, ROUTE, null);
+  const calm = legsFromParts(setPartTask(partTasks(legs, ROUTE, parts)!, 1, "stay_sheltered"), parts, "captain", ROUTE, null, legs);
+  assert.deepEqual(labels(calm, wanted), ["Col du Granier", "toLastTen", "lastTen"]);
+});
+
+test("#7417: samme stigning flere gange får sin kilometer med i navnet", () => {
+  const laps: StagePlanRoute = { ...ROUTE, climbs: [40, 80, 120].map((km, index) => ({ index, km, name: "Mur", category: "3" })) };
+  assert.deepEqual(labels([{ task: "stay_sheltered" }, { task: "attack", from: kom(0) }, { task: "ride_for_result", from: kom(2) }], null, laps), ["Mur, km 40", "Mur, km 120", "toFinish"]);
+});
+
+test("#9352: grunden siger, hvad der er i vejen", () => {
+  const three: StagePlanLeg[] = [{ task: "shelter_leader" }, { task: "tempo", from: kom(0) }, { task: "ride_in", from: { at: "dropped" } }];
+  const parts = partsOfRider(three, ROUTE, null), tasks = partTasks(three, ROUTE, parts)!;
+  const error = (task: string) => partTaskChoices(tasks, 1, parts, "helper", ROUTE, three, { explain: true }).find((o) => o.choice.task === task)?.error;
+  assert.equal(error("breakaway"), "stage_plan_breakaway_not_first");
+  assert.equal(error("stay_sheltered"), "stage_plan_too_many_legs");
 });
 
 test("#9352: en opgave, der ikke passer i planen, står på listen med sin grund i stedet for at forsvinde", () => {

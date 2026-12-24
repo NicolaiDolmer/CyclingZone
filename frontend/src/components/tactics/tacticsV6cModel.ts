@@ -259,6 +259,7 @@ export function partTaskChoices(
       if (selectedLeg < 0 || !taskChoiceOptions(legs, selectedLeg, role, route).some((option) => taskChoiceKey(option) === taskChoiceKey(choice))) error = "stage_plan_invalid_leg";
     }
     if (error && !isHunt && explain) {
+      if (task === "breakaway" && index > 0) return [{ choice, error: "stage_plan_breakaway_not_first", legs }];
       const whole = buildPartLegs(next, parts, route, original);
       return [{ choice, error: validateStagePlanLegs(dropped ? [...whole, dropped] : whole, role, route) ?? error, legs }];
     }

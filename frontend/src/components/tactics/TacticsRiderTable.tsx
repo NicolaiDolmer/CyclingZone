@@ -212,23 +212,25 @@ function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string
 }
 
 function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTableProps["words"] }) {
+  // #7417: på en trykskærm er knappen ved navnet 44 px høj; de andre navne fylder det samme, så menuerne flugter.
+  const label = `text-2xs text-cz-3 ${row.parts?.some((part) => part.heading) ? "[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:items-center" : ""}`;
   return (
     <div data-tactics-orders={row.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-1.5 py-2 text-xs">
       {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
         <div key={index} className="flex min-w-0 flex-col gap-1">
-          {part.heading ?? <span className="text-2xs text-cz-3">{part.label}</span>}
+          {part.heading ?? <span className={label}>{part.label}</span>}
           {part.control}
         </div>
       ))}
       {row.steps && (
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{words.steps}</span>
+          <span className={label}>{words.steps}</span>
           {row.steps}
         </div>
       )}
       {row.extra && (
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{words.extra}</span>
+          <span className={label}>{words.extra}</span>
           <div className="flex flex-wrap items-center gap-1.5">{row.extra}</div>
         </div>
       )}
@@ -355,7 +357,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     </span>
                   </span>
                   {row.parts?.length
-                    ? row.parts.map((part) => <span key={part.label} className={`font-semibold leading-tight ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>{part.short}</span>)
+                    ? row.parts.map((part, index) => <span key={index} className={`font-semibold leading-tight ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>{part.short}</span>)
                     : <span className="text-cz-2">{row.today}</span>}
                 </button>
                 {isOpen && (

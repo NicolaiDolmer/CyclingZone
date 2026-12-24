@@ -1,6 +1,6 @@
 // #7417: navnet på en rutedel med knappen "Vælg hvornår". Knappen folder stederne ud under navnet:
 // alle stigninger og de sidste 10 km. Reglerne bor i chooseWhen7417.ts.
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 type TFn = (key: string, opts?: Record<string, unknown>) => string;
@@ -19,6 +19,15 @@ export default function WhenPicker7417({ label, name, places, value, onPick }: {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const toggle = useRef<HTMLButtonElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  // Listen skubber resten ned, så den lukker først ved klikket. Lukkede den, når fingeren trykkes ned
+  // (som useDismiss gør for menuer oven på siden), hoppede siden, og trykket ramte noget andet.
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (event: MouseEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("click", outside, true);
+    return () => document.removeEventListener("click", outside, true);
+  }, [open]);
   const close = () => { setOpen(false); toggle.current?.focus(); };
   const onKey = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !open) return;
@@ -26,17 +35,18 @@ export default function WhenPicker7417({ label, name, places, value, onPick }: {
     close();
   };
   return (
-    <div data-when-picker={open ? "open" : "closed"} className="flex min-w-0 flex-col gap-1" onKeyDown={onKey}>
+    <div ref={box} data-when-picker={open ? "open" : "closed"} className="flex min-w-0 flex-col gap-1" onKeyDown={onKey}>
       <span className="flex min-w-0 items-center justify-between gap-3">
-        <span className="min-w-0 text-2xs text-cz-3 [@media(max-width:640px)]:text-xs [@media(max-width:640px)]:text-cz-2">{label}</span>
+        <span data-when-label="" className="min-w-0 text-2xs text-cz-3">{label}</span>
         <button
           ref={toggle}
           type="button"
+          data-when-toggle=""
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
           aria-label={t("when7417.aria", { part: label, name })}
           onClick={() => setOpen((v) => !v)}
-          className="-my-1 inline-flex shrink-0 items-center whitespace-nowrap rounded-cz px-1 py-1 text-2xs font-semibold text-cz-accent-t hover:underline [@media(max-width:640px)]:text-xs [@media(max-width:640px),(pointer:coarse)]:min-h-11"
+          className="-my-1 inline-flex shrink-0 items-center whitespace-nowrap rounded-cz px-1 py-1 text-2xs font-semibold text-cz-accent-t hover:underline [@media(max-width:640px),(pointer:coarse)]:min-h-11"
         >
           {t("when7417.button")}
         </button>

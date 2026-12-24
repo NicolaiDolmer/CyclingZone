@@ -58,6 +58,8 @@
     "lastTen": "10 derniers km",
     "toFinish": "Jusqu'à l'arrivée",
     "breakNotFirst": "L'échappée ne peut être que sa première tâche.",
+    "tooManyTasks": "Il peut avoir trois tâches au maximum.",
+    "nothingAfter": "Aucune autre tâche ne peut suivre celle-ci.",
     "tryBreak": "Tenter l'échappée",
     "sprintTrain": "Train du sprint",
     "notForRole": "Pas pour ce rôle.",
@@ -178,6 +180,7 @@
     "aria": "Choisir quand : {part}, {name}",
     "list": "Où change-t-il de tâche ?",
     "category": "Catégorie {category}",
-    "km": "km {km}"
+    "km": "km {km}",
+    "noRoom": "La tâche entre les deux disparaîtrait."
   }
 }

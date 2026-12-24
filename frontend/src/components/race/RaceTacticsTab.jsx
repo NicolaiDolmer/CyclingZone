@@ -156,7 +156,7 @@ import {
   partChoices, partTaskChoices, partTasks, preservesHuntAndDropped, routeParts, setPartTask, todayTasks, withLockedRiders,
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
-import { changeWhen, partsOfRider, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
+import { changeWhen, keysOf, NO_ROOM, partsOfRider, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
 import { attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, withJerseyHunt7855 } from "./StagePlanModel.ts";
 import { waypointsFor } from "../../lib/stageRouteProfile.js";
@@ -1398,8 +1398,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           const withAttack = attackPlace ? planWithAttack7884(legsNext, attackPlace, planRoute) : null;
           return withAttack ? { legs: withAttack, withAttack: true } : { legs: legsNext, withAttack: false };
         };
+        // #7417: stederne, som felterne viser dem, holder, når kun opgaven skifter.
+        const keepWhen = () => { if (whenOn && shown) setWantedWhen((all) => ({ ...all, [whenId]: keysOf(shown, planRoute, wanted) })); };
         const writeExtraPlan = (next) => {
           if (!editable || !next) return;
+          keepWhen();
           updateOrder((o) => next.withAttack ? setRiderPlan7884(o, id, next.legs) : setRiderPlan(o, id, next.legs));
         };
         const firstOff = (() => { const m = partTasks(medium, planRoute, parts)?.[0]; return m && m !== "breakaway" ? m : "stay_sheltered"; })();
@@ -1471,6 +1474,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             const picked = part.options.find((option) => taskChoiceKey(option.choice) === choiceKey && !option.error);
             if (!picked) return;
             const { attackLegs, legs: pickedLegs } = picked;
+            keepWhen();
             updateOrder((o) => attackLegs ? setRiderPlan7884(o, id, attackLegs) : setRiderPlan(o, id, pickedLegs));
             trackJerseyHuntSelection(choiceKey, hasConsent("analytics"));
           },
@@ -1655,6 +1659,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             choiceReason={(error) => error === "stage_plan_invalid_leg" ? tt("orders.quickInvalidPlan")
               : error === "stage_plan_train_after_breakaway" ? tt("orders.trainAfterBreak")
                 : error === "stage_plan_breakaway_not_first" ? tt("orders.breakNotFirst")
+                : error === "stage_plan_too_many_legs" ? tt("orders.tooManyTasks")
+                : error === "stage_plan_terminal_not_last" ? tt("orders.nothingAfter")
+                : error === NO_ROOM ? tt("when7417.noRoom")
                   : t(`intention.errors.${error}`, { defaultValue: tt("orders.quickInvalidPlan") })}
             costLabel={(cost) => t(`stagePlanReady.price.${cost}`)}
             onRole={(id) => { setOpenRoleRiderId(openRoleRiderId === id ? null : id); setOpenRiderId(null); setRoleScopeChoice("rest"); }}

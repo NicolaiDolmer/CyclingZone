@@ -58,6 +58,8 @@
     "lastTen": "Laatste 10 km",
     "toFinish": "Naar de finish",
     "breakNotFirst": "De vlucht kan alleen zijn eerste taak zijn.",
+    "tooManyTasks": "Hij kan hooguit drie taken hebben.",
+    "nothingAfter": "Na deze taak kan geen andere taak meer komen.",
     "tryBreak": "Vlucht proberen",
     "sprintTrain": "Sprinttrein",
     "notForRole": "Niet voor deze rol.",
@@ -178,6 +180,7 @@
     "aria": "Kies wanneer: {part}, {name}",
     "list": "Waar wisselt hij van taak?",
     "category": "Categorie {category}",
-    "km": "km {km}"
+    "km": "km {km}",
+    "noRoom": "Dan verdwijnt de taak ertussen."
   }
 }
