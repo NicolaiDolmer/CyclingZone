@@ -63,10 +63,10 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
 /**
  * @param {{ seasonNumber?: number, onOpenDay?: (date: string) => void, onDirtyChange?: (dirty: boolean) => void, onSaved?: () => void,
  *   lens?: string, problemsOnly?: boolean, embedded?: boolean, onOpenRace?: (raceId: string) => void,
- *   onData?: (snapshot: any) => void, needSquadCount?: number, injuryNote?: (riderId: string) => string | null,
+ *   onData?: (snapshot: any) => void, needSquadCount?: number, injuryNote?: (riderId: string) => string | null, readOnlyText?: string,
  *   renderGrid?: (cells: any) => any }} props
  */
-export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote, renderGrid }) {
+export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote, readOnlyText, renderGrid }) {
   const { t, i18n } = useTranslation("races");
   const [data, setData] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState(true);
@@ -119,15 +119,21 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
     return () => { alive = false; };
   }, []);
 
+  // #8419: et forsinket svar for en sæson, spilleren har forladt, må ikke lægge sig over den nye.
+  const wantedSeason = useRef(seasonNumber);
   const load = useCallback(async () => {
+    const stale = () => wantedSeason.current !== seasonNumber;
     const headers = await authHeaders();
+    if (stale()) return;
     if (!headers) { setLoadError({ kind: "auth" }); reportLoadFailure("season_matrix", { kind: "auth" }); setLoading(false); return; }
     const qs = Number.isFinite(seasonNumber) ? `?season_number=${seasonNumber}` : "";
     try {
       const res = await fetch(`${API}/api/races/selection/season${qs}`, { headers });
+      if (stale()) return;
       if (!res.ok) { setLoadError({ kind: "http", status: res.status }); reportLoadFailure("season_matrix", { kind: "http", status: res.status }); return; }
       let json;
       try { json = await res.json(); } catch (cause) { setLoadError({ kind: "parse" }); reportLoadFailure("season_matrix", { kind: "parse", cause }); return; }
+      if (stale()) return;
       setData(json);
       const rejoinIds = (json.withdrawnRaceIds || []).filter((id) => !(json.didNotStartRaceIds || []).includes(id) && !json.races?.find((r) => r.id === id)?.lineupLocked);
       const drafts = buildDraftsFromEntries(json.entries, rejoinIds);
@@ -135,13 +141,14 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
       setServerByRace(buildDraftsFromEntries(json.entries, rejoinIds)); // separat kopi — draftByRace muteres, denne er sandheden
       setLoadError(null);
     } catch (cause) {
+      if (stale()) return;
       setLoadError({ kind: "network" }); reportLoadFailure("season_matrix", { kind: "network", cause });
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [seasonNumber]);
 
-  useEffect(() => { setLoading(true); setLoadError(null); load(); }, [load]);
+  useEffect(() => { wantedSeason.current = seasonNumber; setLoading(true); setLoadError(null); load(); }, [load, seasonNumber]);
 
   // #5301: afmeldingen hænges på selve løbs-objektet, så ÉN kilde fodrer alle
   // forbrugere (conflictingEntryForRace, countProblems, riderLoadDays, cellerne) —
@@ -817,7 +824,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
         // #6383: trænet i dag (Train now) — cellen er afgjort og viser kun årsagen, som
         // udtagelsespanelet; serveren afviser både tilføjelse og fjernelse af en låst rytter.
         const lockedReasonText = readOnly
-          ? t("seasonView.readOnlyHint")
+          ? readOnlyText ?? t("seasonView.readOnlyHint")
           : race.withdrawn && (race.didNotStart || race.lineupLocked) ? withdrawnHintFor(race)
             : race.lineupLocked ? t("selection.errors.selection_race_started")
             : isTrainedToday(race.id, rider.id) ? trainNowReasonText(race.id) : null;

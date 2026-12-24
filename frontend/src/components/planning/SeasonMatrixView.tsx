@@ -19,7 +19,6 @@ import { intlLocale } from "../../lib/intlLocale.ts";
 import { raceGroupTint } from "../../lib/seasonMatrix.js";
 import SeasonTimeline from "./SeasonTimeline.tsx";
 import type { TimelineRace } from "./seasonTimelineModel.ts";
-import SeasonPickerBase, { neighborSeasons as neighborSeasonsBase } from "../racehub/SeasonPicker.jsx";
 import I18nReadyGateBase from "../I18nReadyGate.jsx";
 import { useSeasonOptions } from "../../lib/useSeasonOptions.ts";
 import { usePlanner as usePlannerBase } from "../../lib/usePlanner.js";
@@ -63,7 +62,7 @@ import {
   type RouteGridRace,
   type RouteGridRider,
   type SeasonLens,
-  type SeasonOption,
+  seasonMenu,
 } from "./seasonMatrixLenses.ts";
 import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts"; // #9435
 
@@ -71,7 +70,6 @@ import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts";
 // primitives.ts: typerne loeses op her, saa denne fil kan vaere strikt.
 type AnyComponent = (props: any) => any;
 const SeasonMatrix = SeasonMatrixBase as AnyComponent;
-const SeasonPicker = SeasonPickerBase as AnyComponent;
 const SeasonChangeoverNote = SeasonChangeoverNoteBase as AnyComponent;
 const RiderNameCell = RiderNameCellBase as AnyComponent;
 const I18nReadyGate = I18nReadyGateBase as AnyComponent;
@@ -95,7 +93,6 @@ const FlagIcon = ui.FlagIcon as AnyComponent;
 const GripVerticalIcon = ui.GripVerticalIcon as AnyComponent;
 
 const usePlanner = usePlannerBase as (seasonNumber: number | null) => any;
-const neighborSeasons = neighborSeasonsBase as (seasons: SeasonOption[], active: number | null) => SeasonOption[];
 const effectivePlannerFilter = effectivePlannerFilterBase as (filter: string, divisionPending: boolean) => string;
 const plannerDivisions = plannerDivisionsBase as (races: unknown[]) => number[];
 const defaultPlannerDivision = defaultPlannerDivisionBase as (races: unknown[], opts: Record<string, unknown>) => number | null;
@@ -189,8 +186,17 @@ export default function SeasonMatrixView({
 
   const seasons = useSeasonOptions(planner.availableSeasons, planner.loading);
   const activeNumber = activeSeasonNumber(seasons);
-  const pickerSeasons = useMemo(() => neighborSeasons(seasons, activeNumber), [seasons, activeNumber]);
   const current = viewedSeason(seasonChoice, seasons);
+  const menu = useMemo(() => seasonMenu(seasons, activeNumber, current), [seasons, activeNumber, current]);
+  // Form: Trup (maalene) foerst, Saeson (kurven) ved siden af (ejer 24/12). I adressen, saa en genindlaesning og et
+  // skift af saeson bliver, hvor spilleren var, som paa den gamle Formplan.
+  const formView: FormView = params.get("form") === "season" ? "season" : "squad";
+  const setFormView = (view: FormView) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (view === "squad") next.delete("form");
+    else next.set("form", view);
+    return next;
+  }, { replace: true });
   // Codex P2 (#8871): Uge-visningen henter kun den aktive saeson, saa et loeb fra en anden saeson kan ikke
   // aabnes dér (det ville aabne et forkert loeb). Klik er kun aktive i den aktive saeson.
   const openRace = seasonChoice == null || seasonChoice === activeNumber ? onOpenRace : undefined;
@@ -203,8 +209,9 @@ export default function SeasonMatrixView({
     storeLens(safeLocalStorage(), next);
   }
 
-  function selectSeason(number: number) {
-    if (matrixDirty && !window.confirm(t("matrix.leaveUnsaved"))) return;
+  /** Falsk, naar spilleren beholder sin ugemte plan. */
+  function selectSeason(number: number): boolean {
+    if (matrixDirty && !window.confirm(t("matrix.leaveUnsaved"))) return false;
     setSnapshot(undefined);
     setParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -212,6 +219,7 @@ export default function SeasonMatrixView({
       else next.set("season", String(number));
       return next;
     }, { replace: true });
+    return true;
   }
 
   // Siden ejer skiftet vaek fra Saeson (#8811): den faar kladdens tilstand, og en afmonteret visning
@@ -223,6 +231,9 @@ export default function SeasonMatrixView({
 
   const onData = useCallback((next: MatrixSnapshot) => setSnapshot(next), []);
   const readOnly = snapshot?.state === "ready" && snapshot.readOnly;
+  // En tidligere saeson bliver aldrig aktiv igen, saa linjen om, at redigering aabner, gaelder kun en kommende.
+  const pastSeason = current != null && activeNumber != null && current < activeNumber;
+  const readOnlyText = pastSeason ? t("browse.readonly") : t("seasonView.readOnlyHint");
   // En kommende saeson: startdatoen, og at divisionen kun er forventet (samme linjer som paa den gamle side).
   const upcoming = snapshot?.state === "ready" && activeNumber != null && snapshot.seasonNumber > activeNumber ? snapshot : null;
   const upcomingStart = upcoming ? firstRaceDate(upcoming.races, upcoming.dayDates) : null;
@@ -270,9 +281,21 @@ export default function SeasonMatrixView({
             {t("matrix.problemsOnly")}
           </button>
         )}
-        {pickerSeasons.length > 1 && (
-          <div className="sm:ms-auto">
-            <SeasonPicker seasons={pickerSeasons} activeNumber={activeNumber} current={current} onSelect={selectSeason} />
+        {menu.length > 1 && current != null && (
+          <div className="ms-auto">
+            <Select
+              size="sm"
+              value={current}
+              onChange={(e: any) => selectSeason(Number(e.target.value))}
+              aria-label={t("seasonView.picker.ariaLabel")}
+              className="min-h-11 sm:min-h-0"
+            >
+              {menu.map(({ number, kind }) => (
+                <option key={number} value={number}>
+                  {kind === "other" ? t("library.seasonOption", { number }) : t(`seasonView.picker.${kind}`, { number })}
+                </option>
+              ))}
+            </Select>
           </div>
         )}
       </div>
@@ -297,7 +320,7 @@ export default function SeasonMatrixView({
         </p>
       )}
       {/* Form har sin egen samlede besked om en kommende saeson (FormLens), saa de to linjer gentages ikke dér. */}
-      {readOnly && !(lens === "form" && planner.divisionPending) && <p className="mb-3 text-xs text-cz-3">{t("seasonView.readOnlyHint")}</p>}
+      {readOnly && !(lens === "form" && planner.divisionPending) && <p className="mb-3 text-xs text-cz-3">{readOnlyText}</p>}
       {upcoming && expectedDivision != null && lens !== "form" && (
         <p className="mb-3 flex items-start gap-1.5 text-[13px] text-cz-2" data-testid="season-expected-division">
           <InfoIcon size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-cz-3" />
@@ -319,17 +342,17 @@ export default function SeasonMatrixView({
           onData={onData}
           needSquadCount={seasonChoice == null ? needSquadCount : undefined}
           injuryNote={injuryNote}
+          readOnlyText={readOnlyText}
           renderGrid={lens === "routeMatch" ? (cells: MatrixCells) => <RouteMatchLens snapshot={snapshot} cells={cells} onOpenRace={openRace} /> : undefined}
         />
       </div>
 
       {lens === "form" && (
         <I18nReadyGate ns="planner">
-          {/* key: et divisionsvalg foelger aldrig med over i en anden saeson (samme regel som Formplan-fanen). */}
           {nextSeason && nextSeason.number !== dismissedNudge && (
-            <NextSeasonNudge t={tPlanner as AnyComponent} nextSeason={nextSeason} onSwitch={() => { setDismissedNudge(nextSeason.number); selectSeason(nextSeason.number); }} onDismiss={() => setDismissedNudge(nextSeason.number)} />
+            <NextSeasonNudge t={tPlanner as AnyComponent} nextSeason={nextSeason} onSwitch={() => { if (selectSeason(nextSeason.number)) setDismissedNudge(nextSeason.number); }} onDismiss={() => setDismissedNudge(nextSeason.number)} />
           )}
-          <FormLens key={seasonChoice ?? "active"} planner={planner} seasonChoice={seasonChoice} />
+          <FormLens planner={planner} seasonChoice={seasonChoice} view={formView} onView={setFormView} />
         </I18nReadyGate>
       )}
 
@@ -489,12 +512,16 @@ function LegendItem({ children }: { children: any }) {
 }
 
 // Formplanen for hele saesonen: samme komponenter, data og kald som Formplan-fanen
-// (SeasonPlannerPage.jsx), uden dens egne faner og URL-parametre (siden ejer URL'en).
-function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: number | null }) {
+// (SeasonPlannerPage.jsx). Dens to faner, Trup og Saeson, er et lille valg paa linjen (ejer 24/12); siden ejer URL'en.
+type FormView = "squad" | "season";
+const FORM_VIEWS: FormView[] = ["squad", "season"];
+
+function FormLens({ planner, seasonChoice, view, onView }: { planner: any; seasonChoice: number | null; view: FormView; onView: (view: FormView) => void }) {
   const { t } = useTranslation(["planner", "races", "common"]);
   const { enabled, loading, error, season, divisionPending, expectedDivision, riders, races, maxPerRider, today, leadupDays, paybackDays, busy } = planner;
   const [filter, setFilter] = useState("mine");
-  const [divisionChoice, setDivisionChoice] = useState<number | null | undefined>(undefined);
+  // Valgt rytter og Mine loeb/Alle loeb foelger med til en anden saeson; et divisionsvalg goer aldrig (som Formplan).
+  const [divisionChoice, setDivisionChoice] = useState<{ season: number | null; division: number | null } | null>(null);
   const [selected, setSelected] = useState<{ mode: "race" | "rider"; id: string; fromList?: boolean } | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
@@ -517,7 +544,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
     () => defaultPlannerDivision(races || [], { divisionPending, expectedDivision }),
     [races, divisionPending, expectedDivision],
   );
-  const activeDivision = divisionChoice === undefined ? defaultDivision : divisionChoice;
+  const activeDivision = divisionChoice?.season === seasonChoice ? divisionChoice.division : defaultDivision;
   const divisionOptions = useMemo(() => plannerDivisions(races || []), [races]);
   const boardRaces = useMemo(
     () => (viewFilter === "all" ? plannerBoardRaces(races || [], { division: activeDivision }) : races),
@@ -542,7 +569,25 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
     return <EmptyState title={t("seasonNotReady.title", { number: seasonChoice })} description={t("seasonNotReady.description")} />;
   }
   const hasRiders = (riders || []).length > 0;
-  if (!hasRiders) return <EmptyState title={t("empty.title")} description={t("empty.description")} />;
+  const pendingSeason = season?.number ?? seasonChoice;
+  const pendingNotice = divisionPending ? (
+    <p className="mb-3 flex items-start gap-1.5 text-[13px] text-cz-2">
+      <InfoIcon size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-cz-3" />
+      <span>
+        <span className="block font-semibold text-cz-1">{t("divisionPending.title", { number: pendingSeason })}</span>
+        {/* Den lange saetning taler om kurven og divisionsvaelgeren, som kun staar i Saeson; Trup viser vej derhen. */}
+        {hasRiders && <span className="block">
+          {view === "squad"
+            ? t("divisionPending.routes")
+            : expectedDivision != null
+              ? t("planner:expectedDivision.plannerBody", { number: pendingSeason, n: expectedDivision })
+              : t("divisionPending.body", { number: pendingSeason })}
+        </span>}
+        <span className="block text-xs text-cz-3">{t("divisionPending.hint", { number: pendingSeason })}</span>
+      </span>
+    </p>
+  ) : null;
+  if (!hasRiders) return <>{pendingNotice}<EmptyState title={t("empty.title")} description={t("empty.description")} /></>;
 
   const errText = (code: string) => t(`error.${code}`, { max: maxPerRider, defaultValue: t("error.generic") });
   const runMutation = async (fn: () => Promise<any>, okText?: string) => {
@@ -572,12 +617,11 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
     });
   };
 
-  const pendingSeason = season?.number ?? seasonChoice;
   const suggestionCount = pendingSuggestionCount(riders);
   const statusSummary = plannerStatusSummary({ riders, today, leadupDays });
 
-  // Et tryk i listen markerer ikke kurven: dens linje om maalet ville skubbe listen ned (raekken viser maalet selv).
-  const curveRiderId = selected?.mode === "rider" && !selected.fromList ? selected.id : null;
+  const selectedRaceId = selected?.mode === "race" ? selected.id : null;
+  const selectedRiderId = selected?.mode === "rider" ? selected.id : null;
   const drawer = selectedRace || selectedRider ? (
     <PlannerDrawer
       mode={selectedRace ? "race" : "rider"}
@@ -597,8 +641,18 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
   return (
     // Samme bredde som den gamle Formplan (ejerens feedback 25/7): kurven bliver ikke forstoerret paa brede skaerme.
     <div data-testid="season-form-lens" className="max-w-6xl">
-      {(!divisionPending || (viewFilter === "all" && divisionOptions.length > 1)) && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* Mine loeb/Alle loeb og divisionen vaelger loebene paa kurven; i Trup aendrer de intet og staar der derfor ikke. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Segmented
+          arrowKeys
+          label={t("page.title")}
+          value={view}
+          onChange={onView}
+          options={FORM_VIEWS.map((v) => ({ value: v, label: t(`tabs.${v}`) }))}
+          className="[&>button]:min-h-11 sm:[&>button]:min-h-0"
+        />
+        {view === "season" && (
+        <>
           {!divisionPending && (
             <Segmented
               label={t("races:matrix.formRacesLabel")}
@@ -612,7 +666,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
             <Select
               size="sm"
               value={activeDivision ?? ""}
-              onChange={(e: any) => setDivisionChoice(e.target.value === "" ? null : Number(e.target.value))}
+              onChange={(e: any) => setDivisionChoice({ season: seasonChoice, division: e.target.value === "" ? null : Number(e.target.value) })}
               aria-label={t("planner:expectedDivision.label")}
               className="min-h-11 w-48 sm:min-h-0"
             >
@@ -626,23 +680,11 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
               ))}
             </Select>
           )}
-        </div>
-      )}
+        </>
+        )}
+      </div>
 
-      {divisionPending && (
-        <p className="mb-3 flex items-start gap-1.5 text-[13px] text-cz-2">
-          <InfoIcon size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-cz-3" />
-          <span>
-            <span className="block font-semibold text-cz-1">{t("divisionPending.title", { number: pendingSeason })}</span>
-            <span className="block">
-              {expectedDivision != null
-                ? t("planner:expectedDivision.plannerBody", { number: pendingSeason, n: expectedDivision })
-                : t("divisionPending.body", { number: pendingSeason })}
-            </span>
-            <span className="block text-xs text-cz-3">{t("divisionPending.hint", { number: pendingSeason })}</span>
-          </span>
-        </p>
-      )}
+      {pendingNotice}
 
       {/* Svaret foelger med ned ad siden: kurven kan fylde mere end skaermen, foer listen kommer. Uden egen hoejde,
           saa intet flytter sig, naar det kommer og gaar. */}
@@ -666,6 +708,8 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
 
       <PlannerStatusLine summary={statusSummary} />
 
+      {view === "season" && (
+      <>
       {/* Formkurven: toppen og formhullet efter den ses paa kurven (ordet staar ikke paa fladen). */}
       <div className="mb-[14px] hidden overflow-hidden rounded-cz border border-cz-border bg-cz-card md:block">
         <div className="flex items-center justify-between gap-3 border-b border-cz-border px-4 py-2.5">
@@ -677,8 +721,8 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
         <MasterCanvas
           riders={riders} races={boardRaces} today={today} leadupDays={leadupDays}
           filter={viewFilter}
-          selectedRaceId={selected?.mode === "race" ? selected.id : null}
-          selectedRiderId={curveRiderId}
+          selectedRaceId={selectedRaceId}
+          selectedRiderId={selectedRiderId}
           onSelectRace={(id: string) => setSelected({ mode: "race", id })}
           onSelectRider={(id: string) => setSelected({ mode: "rider", id })}
           onRetarget={onRetarget}
@@ -694,22 +738,23 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
       <div className="mb-[14px] md:hidden">
         <MobileLanes
           riders={riders} races={boardRaces} filter={viewFilter} today={today}
-          selectedRaceId={selected?.mode === "race" ? selected.id : null}
-          selectedRiderId={curveRiderId}
+          selectedRaceId={selectedRaceId}
+          selectedRiderId={selectedRiderId}
           onSelectRace={(id: string) => setSelected({ mode: "race", id })}
           onSelectRider={(id: string) => setSelected({ mode: "rider", id })}
         />
       </div>
 
-      {/* Detaljerne lige under kurven, som paa den gamle Formplan: spilleren ser dem dér, hvor der trykkes. */}
-      {drawer && !selected?.fromList && <div data-testid="season-form-drawer" className="mb-[14px]">{drawer}</div>}
+      </>
+      )}
 
       {/* Maalene: op til maxPerRider pr. rytter, assistentens udkast med acceptér og nulstil. */}
+      {view === "squad" && (
       <div data-testid="season-form-list">
         <PlannerSquad
           riders={riders} races={races} maxPerRider={maxPerRider} months={months}
           today={today} paybackDays={paybackDays} busy={busy} divisionPending={divisionPending}
-          selectedRiderId={selected?.mode === "rider" ? selected.id : null}
+          selectedRiderId={selectedRiderId}
           onCreatePeak={onCreatePeak}
           onRetarget={onRetarget}
           onRemovePeak={onRemovePeak}
@@ -718,7 +763,10 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
           onDismissSuggestion={onDismissSuggestion}
         />
       </div>
-      {drawer && selected?.fromList && <div ref={drawerRef} data-testid="season-form-drawer" className="mt-[14px] scroll-my-20">{drawer}</div>}
+      )}
+
+      {/* Detaljerne lige under fladen, der trykkes paa, som paa den gamle Formplan. */}
+      {drawer && <div ref={drawerRef} data-testid="season-form-drawer" className="mt-[14px] scroll-my-20">{drawer}</div>}
     </div>
   );
 }

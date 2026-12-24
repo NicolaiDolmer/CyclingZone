@@ -99,7 +99,7 @@ test("etapens tal ligger aldrig oven i etapeknapperne, og en tidskørsel nævnes
 test("en kommende sæson siger, hvornår den starter, og at divisionen kun er forventet", async ({ page }) => {
   await open(page, "/planning/workbench?mode=season");
   await expect(page.getByTestId("season-starts-on")).toHaveCount(0);
-  await page.getByRole("button", { name: "Sæson 2 (kommende)" }).click();
+  await page.getByRole("combobox", { name: "Sæson" }).selectOption({ label: "Sæson 2 (kommende)" });
   await expect(page).toHaveURL(/season=2/);
   await expect(page.getByTestId("season-starts-on")).toHaveText(/^Starter \p{L}+\.? \d+\. \S+/u);
   await expect(page.getByTestId("season-expected-division")).toHaveText("Viser division 3, som du er i nu. Din division i sæson 2 afgøres ved sæsonskiftet.");
@@ -115,7 +115,7 @@ test("en kommende sæson siger, hvornår den starter, og at divisionen kun er fo
   await shot(page, "saeson2");
   await page.reload();
   await expect(page.getByTestId("season-expected-division")).toBeVisible();
-  await page.getByRole("button", { name: "Sæson 1 (aktuel)" }).click();
+  await page.getByRole("combobox", { name: "Sæson" }).selectOption({ label: "Sæson 1 (aktuel)" });
   await expect(page).not.toHaveURL(/season=/);
   await expect(page.getByTestId("season-expected-division")).toHaveCount(0);
   // Tilbage fra den kommende sæson åbner tidslinjen igen ved i dag, også på telefon.

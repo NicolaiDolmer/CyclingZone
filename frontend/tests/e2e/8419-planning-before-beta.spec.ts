@@ -94,7 +94,7 @@ test("Form: lange rytternavne står helt fri af ratingen", async ({ page }) => {
   test.skip(isPhone(), "telefonen har sin egen visning af Form");
   await page.setViewportSize({ width: 1440, height: 900 });
   await setup(page);
-  await page.goto("/planning/workbench?mode=season");
+  await page.goto("/planning/workbench?mode=season&form=season");
   await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
   const longest = page.getByLabel(LONG_NAMES[2][1], { exact: true });
   await expect(longest).toBeVisible();
@@ -120,7 +120,7 @@ test("Form: optakt, kurve og formtop holder sig mellem ratingen og status", asyn
   test.skip(isPhone(), "telefonens visning af Form har ingen kurve");
   await page.setViewportSize({ width: 1440, height: 900 });
   await setup(page);
-  await page.goto("/planning/workbench?mode=season");
+  await page.goto("/planning/workbench?mode=season&form=season");
   await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
   await expect(page.getByTestId("planner-leadup").first()).toBeVisible();
   // Målene er lagenes egne, før de klippes: kurven er den, der begynder ved diagrammets kant.
@@ -172,7 +172,7 @@ test("Form: en formtop kan trækkes til et andet løb", async ({ page }) => {
     sent.push({ url: new URL(request.url()).pathname, method: request.method(), body: request.postDataJSON() });
     return json(route, { ok: true });
   });
-  await page.goto("/planning/workbench?mode=season");
+  await page.goto("/planning/workbench?mode=season&form=season");
   await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
   const handles = page.locator('svg rect[style*="grab"]');
   await expect(handles).toHaveCount(2);

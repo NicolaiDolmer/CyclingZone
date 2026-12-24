@@ -14,6 +14,7 @@ import {
   matrixLensFor,
   pendingSuggestionCount,
   readStoredLens,
+  seasonMenu,
   storeLens,
   viewedSeason,
   type RouteGridRace,
@@ -24,6 +25,17 @@ const here = (p: string) => new URL(p, import.meta.url);
 const viewSrc = readFileSync(here("./SeasonMatrixView.tsx"), "utf8");
 const matrixSrc = readFileSync(here("../racehub/SeasonMatrix.jsx"), "utf8");
 const locale = (lng: string, ns: string) => JSON.parse(readFileSync(here(`../../../public/locales/${lng}/${ns}.json`), "utf8"));
+
+test("season menu: every season, newest first, and never another season than the page shows", () => {
+  const seasons = [1, 2, 3, 4, 5].map((number) => ({ number }));
+  assert.deepEqual(seasonMenu(seasons, 4, 4), [
+    { number: 5, kind: "upcoming" }, { number: 4, kind: "current" }, { number: 3, kind: "previous" },
+    { number: 2, kind: "other" }, { number: 1, kind: "other" },
+  ]);
+  assert.deepEqual(seasonMenu([{ number: 1 }], 1, 9)[0], { number: 9, kind: "other" }, "a season that does not exist is not called upcoming");
+  assert.equal(seasonMenu(seasons, null, 2).every((s) => s.kind === "other"), true);
+  assert.deepEqual(seasonMenu(undefined, null, null), []);
+});
 
 test("four lenses in the owner's order: Udtagelser, Rutematch, Form, Belastning", () => {
   assert.deepEqual([...SEASON_LENSES], ["entries", "routeMatch", "form", "load"]);

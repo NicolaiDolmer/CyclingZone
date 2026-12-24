@@ -147,6 +147,23 @@ export function activeSeasonNumber(seasons: SeasonOption[] | null | undefined): 
   return (seasons || []).find((s) => s.status === "active")?.number ?? null;
 }
 
+/**
+ * Saesonmenuen (ejer 24/12): alle saesoner, den nyeste foerst, med den tekst hver af dem skal have. Peger adressen
+ * paa en saeson, der ikke er oprettet, staar den ogsaa i menuen, saa menuen aldrig viser en anden end siden.
+ */
+export type SeasonMenuKind = "current" | "upcoming" | "previous" | "other";
+export function seasonMenu(seasons: SeasonOption[] | null | undefined, active: number | null, current: number | null): Array<{ number: number; kind: SeasonMenuKind }> {
+  const numbers = new Set((seasons || []).map((s) => s.number));
+  if (current != null) numbers.add(current);
+  const kindOf = (n: number): SeasonMenuKind => {
+    if (active == null || !(seasons || []).some((s) => s.number === n)) return "other";
+    if (n === active) return "current";
+    if (n > active) return "upcoming";
+    return n === active - 1 ? "previous" : "other";
+  };
+  return [...numbers].sort((a, b) => b - a).map((number) => ({ number, kind: kindOf(number) }));
+}
+
 /** Saesonen der vises: et eksplicit valg, ellers den aktive. */
 export function viewedSeason(choice: number | null, seasons: SeasonOption[] | null | undefined): number | null {
   return choice ?? activeSeasonNumber(seasons);

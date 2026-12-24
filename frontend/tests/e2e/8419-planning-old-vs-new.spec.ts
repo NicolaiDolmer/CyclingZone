@@ -101,7 +101,7 @@ test("Rutematch kan prøve igen efter en fejl, og sæsonvælgeren overlever, at 
   failing = false;
   await retry.click();
   await expect(view.getByTestId("season-route-grid")).toBeVisible();
-  await expect(view.getByText(/Sæson 1/).first()).toBeVisible();
+  await expect(view.getByRole("combobox", { name: "Sæson" })).toHaveValue("1");
 });
 
 test("piletaster skifter visning, og Holdstrategi bærer løbet med", async ({ page }) => {
@@ -256,6 +256,106 @@ test("Form: et tryk på en rytter i listen flytter ikke listen", async ({ page }
   expect(await top()).toBe(before);
 });
 
+test("Form viser målene først og kurven under Sæson, og valget overlever en genindlæsning", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season");
+  await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
+  const lens = page.getByTestId("season-form-lens");
+  const squad = lens.getByRole("button", { name: "Trup", exact: true });
+  const season = lens.getByRole("button", { name: "Sæson", exact: true });
+  const mine = lens.getByRole("button", { name: "Mine løb", exact: true });
+  const curve = lens.locator("svg, button").filter({ hasText: "Tour de Preview" }).locator("visible=true").first();
+  await expect(squad).toHaveAttribute("aria-pressed", "true");
+  await expect(lens.getByTestId("season-form-list")).toBeVisible();
+  await expect(curve).toHaveCount(0);
+  await expect(mine).toHaveCount(0); // valget af løb ændrer kun kurven
+  await season.click();
+  await expect(lens.getByTestId("season-form-list")).toHaveCount(0);
+  await expect(curve).toBeVisible();
+  const [a, b] = [(await season.boundingBox())!, (await mine.boundingBox())!];
+  expect(Math.abs(a.y - b.y)).toBeLessThan(4); // samme linje, også på telefon
+  await noSidewaysScroll(page);
+  await page.reload();
+  await expect(season).toHaveAttribute("aria-pressed", "true");
+  await expect(curve).toBeVisible();
+});
+
+test("Alle sæsoner står i én menu, der holder sig på skærmen, og en tidligere sæson lover ikke redigering", async ({ page }) => {
+  const seasons = [1, 2, 3, 4, 5].map((number) => ({ id: `s${number}`, number, status: number < 4 ? "completed" : number === 4 ? "active" : "upcoming" }));
+  await open(page, "/planning/workbench?mode=season");
+  await page.route("**/api/peak-plans/board**", (route) => (route.request().method() === "OPTIONS" ? route.fallback() : json(route, { ...previewPeakBoard(), availableSeasons: seasons })));
+  await page.route("**/api/races/selection/season**", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const number = Number(new URL(route.request().url()).searchParams.get("season_number") ?? 4);
+    return json(route, { ...PLANNING_SEASON_SEED, season: { ...PLANNING_SEASON_SEED.season, number }, readOnly: number !== 4 });
+  });
+  await page.reload();
+  const view = page.getByTestId("season-matrix-view");
+  const menu = view.getByRole("combobox", { name: "Sæson" });
+  await expect(menu.locator("option")).toHaveText(["Sæson 5 (kommende)", "Sæson 4 (aktuel)", "Sæson 3 (forrige)", "Sæson 2", "Sæson 1"]);
+  await expect(menu).toHaveValue("4");
+  const box = (await menu.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width - 12);
+  if (isPhone()) expect(box.height).toBeGreaterThanOrEqual(44);
+  await noSidewaysScroll(page);
+  await menu.selectOption("1");
+  await expect(page).toHaveURL(/season=1/);
+  await expect(view.getByText("Skrivebeskyttet", { exact: true })).toBeVisible();
+  await expect(view.getByText(/Redigering åbner automatisk/)).toHaveCount(0);
+  await menu.selectOption("5");
+  await expect(view.getByText(/Redigering åbner automatisk/)).toBeVisible();
+});
+
+test("Et sæsonskift i Form beholder løbsvalg og rytter, og et forsinket svar lægger sig ikke over den nye sæson", async ({ page }) => {
+  const board = previewPeakBoard();
+  const boardFor = (number: number) => ({
+    ...board, season: { id: `s${number}`, number },
+    availableSeasons: [1, 2, 3].map((n) => ({ id: `s${n}`, number: n, status: n < 3 ? "completed" : "active" })),
+    riders: number === 2 ? board.riders.slice(0, 1) : board.riders,
+  });
+  let releaseSlow = () => {};
+  const slow = new Promise<void>((resolve) => { releaseSlow = resolve; });
+  let slowDone = false;
+  await open(page, "/planning/workbench?mode=season&form=season");
+  await page.route("**/api/peak-plans/board**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const number = Number(new URL(route.request().url()).searchParams.get("season_number") ?? 3);
+    if (number === 2) await slow;
+    await json(route, boardFor(number));
+    if (number === 2) slowDone = true;
+  });
+  await page.reload();
+  const view = page.getByTestId("season-matrix-view");
+  await view.getByRole("button", { name: "Form", exact: true }).click();
+  const lens = view.getByTestId("season-form-lens");
+  await lens.getByRole("button", { name: "Alle løb", exact: true }).click();
+  const menu = view.getByRole("combobox", { name: "Sæson" });
+  await menu.selectOption("2");
+  await expect(menu).toHaveValue("2");
+  await menu.selectOption("1");
+  await expect(menu).toHaveValue("1");
+  releaseSlow();
+  await expect.poll(() => slowDone).toBe(true);
+  await expect(lens.getByRole("button", { name: "Alle løb", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await lens.getByRole("button", { name: "Trup", exact: true }).click();
+  await expect(lens.getByTestId("season-form-list")).toContainText(`${board.riders.length} ryttere`, { ignoreCase: true });
+});
+
+test("Form: en kommende sæson i Trup viser vej til ruterne under Sæson", async ({ page }) => {
+  await open(page, "/planning/workbench?mode=season&season=2");
+  await page.route("**/api/peak-plans/board**", (route) => (route.request().method() === "OPTIONS" ? route.fallback() : json(route, {
+    ...previewPeakBoard(), season: { id: "s2", number: 2 }, divisionPending: true, expectedDivision: 3,
+    races: previewPeakBoard().races.map((r, i) => ({ ...r, isMine: false, division: 2 + (i % 2) })),
+  })));
+  await page.reload();
+  await page.getByTestId("season-matrix-view").getByRole("button", { name: "Form", exact: true }).click();
+  const lens = page.getByTestId("season-form-lens");
+  await expect(lens).toContainText("Din division i sæson 2 afgøres ved sæsonskiftet");
+  await expect(lens).toContainText("Under Sæson kan du se ruterne i alle divisioner.");
+  await lens.getByRole("button", { name: "Sæson", exact: true }).click();
+  await expect(lens).toContainText("Vælg en anden division ovenfor");
+  await expect(lens.getByRole("combobox")).toBeVisible();
+});
+
 test("Et smalt kort på computer viser alle tal uden at rulle, også i Formtop", async ({ page }) => {
   test.skip(isPhone(), "gælder kort ved siden af løbslisten");
   for (const width of [800, 1024, 1280, 1440]) {
@@ -283,10 +383,10 @@ test("Telefon: tidslinjen åbner ved i dag, også efter den kommende sæson", as
   });
   await expect.poll(todayShown).toBe(true);
   const view = page.getByTestId("season-matrix-view");
-  await view.getByRole("button", { name: /kommende/ }).click();
+  await view.getByRole("combobox", { name: "Sæson" }).selectOption({ label: "Sæson 2 (kommende)" });
   await expect(line.getByRole("button").first()).toBeAttached();
   await line.locator(".overflow-x-auto").evaluate((el) => { el.scrollLeft = 0; }); // spilleren ser den kommende sæson fra start
-  await view.getByRole("button", { name: /aktuel/ }).click();
+  await view.getByRole("combobox", { name: "Sæson" }).selectOption({ label: "Sæson 1 (aktuel)" });
   await expect.poll(todayShown).toBe(true);
 });
 
