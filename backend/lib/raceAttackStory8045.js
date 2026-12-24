@@ -412,15 +412,19 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   /**
    * En samling nævner dem, der sad i gruppen, som forsvandt. Nævner den en angriber, vi har et andet sted, er det
    * beviset for, at han sad der. Var det gruppen, han angreb fra, er stedet for kontakten ukendt, og forsøget slutter.
+   * Svaret er de ryttere, hvis skift kun samlingen beviser. Loggen siger ikke, om de kom forfra eller bagfra.
    */
   function proveMembers(e) {
     const { group_id: from, rider_ids: riders } = e.params;
+    const proven = new Set();
     for (const id of idsOf(riders)) {
       const s = state.get(id), mine = road.groupOf(id);
       if (s?.phase !== "racing" || !mine || mine === from || beforeAttack(id, e) || ownMergeAhead(id, e)) continue;
       road.move(id, from);
+      proven.add(id);
       if (s.ref === from) s.phase = "done";
     }
+    return proven;
   }
 
   function onMerge(e) {
@@ -439,7 +443,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     // Loggen står efter sted, så to samlinger kan stå omvendt: gruppen, de når, kan allerede være kørt op i en anden.
     const now = road.nowIn(named);
     const into = now === from ? named : now;
-    proveMembers(e);
+    const proven = proveMembers(e);
     // Er rytterens egen samling stemplet senere, er han først med, når den kommer.
     const elsewhere = (id) => state.get(id)?.phase === "racing" && road.groupOf(id) !== from;
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
@@ -469,7 +473,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
           emit(s, "caught", placeKm(e), placeTime(e), { ...contact, ...(atFinish && { at: "finish" }), outnumbered: unknown ? null : outnumbered(placeKm(e), sizeBefore.get(mine), sizeBefore.get(mine === from ? into : from)) });
         }
         s.phase = "done";
-      } else if (mine === from && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
+      } else if (mine === from && !proven.has(s.id) && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
         emit(s, "bridged", placeKm(e), placeTime(e), contact);
       }
     }

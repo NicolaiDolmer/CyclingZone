@@ -790,6 +790,19 @@ test("#8045: en soloangriber, der er samlet med feltet uden et skift i loggen, h
   assert.deepEqual(phasesOf([...start, merged(100, 9000, "solo-1", "finale-winner-0", ["a"]), win, ...behind]), [...before, ["held", 100]]);
 });
 
+test("#8045: er skiftet kun bevist af samlingen, siger filmen ikke, at han kørte op til udbruddet", () => {
+  // Han kan være faldet tilbage til sin egen gruppe eller til udbruddet bag sig. Loggen siger ikke, hvor han kom fra.
+  const away6 = { ...trio, params: { ...trio.params, group_id: "breakaway-6" } };
+  const own = [away6, ...clock(85, 7650, { "breakaway-6": 0, "peloton-0": 20 }), merged(90, 8120, "solo-9", "breakaway-6", ["a"]), ...clock(95, 8570, { "breakaway-6": 0, "peloton-0": 25 })];
+  assert.deepEqual(phasesOf(own), [["started", 80], ["checkpoint", 85], ["checkpoint", 95]]);
+  const early = logged("breakaway_formed", 20, 1800, { group_id: "breakaway-0", rider_ids: ["x", "y"] });
+  const past = [early, trio, ...clock(85, 7650, { "chase-1": 0, "breakaway-0": 8, "peloton-0": 20 }), merged(90, 8120, "solo-9", "breakaway-0", ["a"])];
+  assert.deepEqual(phasesOf(past), [["started", 80], ["checkpoint", 85]]);
+  // Er skiftet skrevet i loggen, siger filmen det stadig.
+  const written = logged("breakaway_dropped", 87, 7830, { group_id: "solo-9", rider_ids: ["a"] });
+  assert.deepEqual(phasesOf([...past.slice(0, -1), written, past.at(-1)]).at(-1), ["bridged", 90]);
+});
+
 test("#8045: står hans egen samling lige efter i loggen, er det dén, der henter ham", () => {
   const start = lateAttack(80, 7200, "peloton-0", "solo-1", "a");
   // To led i omvendt rækkefølge: solo-1 nåede chase-1, som nåede chase-2, som nåede feltet.
