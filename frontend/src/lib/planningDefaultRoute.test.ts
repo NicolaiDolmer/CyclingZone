@@ -23,3 +23,8 @@ test("Formplan og Strategi bliver paa den gamle side", () => {
   assert.equal(target("form", "tab=form"), null);
   assert.equal(target("strategy", "tab=strategy"), null);
 });
+
+test("Et bestemt loeb aabner loebet, ikke dagens loeb side om side", () => {
+  assert.equal(target("selection", "tab=selection&day=10&race=r1"), "/planning/workbench?race=r1");
+  assert.equal(target("selection", "tab=selection&day=10"), "/planning/workbench?day=10");
+});

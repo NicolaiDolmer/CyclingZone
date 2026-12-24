@@ -154,10 +154,10 @@
       "role": "The rider's job in this race. Only picked riders have a role.",
       "type": "The rider's natural type.",
       "rating": "The rider's rating in his best role right now.",
-      "form": "Form today. A date under it shows when his next peak form is.",
+      "form": "Form today, not a forecast. A date under it shows when his next peak form is.",
       "fatigue": "How tired the rider is. Higher is more tired.",
       "load": "How hard the race is expected to be at normal effort: light, medium or hard.",
-      "routeMatch": "How well the rider suits the route. In a stage race you can choose the whole race or one stage."
+      "routeMatch": "How well the rider suits the route. In a stage race you can choose the whole race or one stage. For the whole race it is the average across the stages. A dash means unknown."
     },
     "seasonLoad": "{days, plural, one {# race day} other {# race days}}"
   },
@@ -246,7 +246,6 @@
     "retry": "Try again"
   },
   "notOpen": {
-    "title": "Open the planning page",
     "description": "Race planning opens when the season has started.",
     "action": "Back to planning"
   },
@@ -303,7 +302,9 @@
       "outside": "Not picked · {count}"
     },
     "notPicked": "{name} peaks for {race}, but is not picked. Without the race the peak is wasted.",
-    "pickForRace": "Pick for the race"
+    "pickForRace": "Pick for the race",
+    "dipRisk": "Form dip risk",
+    "locksNow": "Locks immediately"
   },
   "sheet": {
     "prev": "Previous race",

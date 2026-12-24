@@ -21,3 +21,11 @@ export const TacticsRouteContext = createContext<ReactNode | undefined>(undefine
 export function useTacticsRoute(): ReactNode | undefined {
   return useContext(TacticsRouteContext);
 }
+
+// #8419: planlægningssidens gem-knap står i løbets hoved, langt fra panelets bund. Giver værten et element
+// her, står gem-status, fejl og konfliktens genveje dér, ved knappen, i stedet for i bunden.
+export const TacticsStatusSlotContext = createContext<HTMLElement | null>(null);
+
+export function useTacticsStatusSlot(): HTMLElement | null {
+  return useContext(TacticsStatusSlotContext);
+}

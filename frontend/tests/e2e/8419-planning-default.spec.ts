@@ -46,7 +46,8 @@ test("kalenderlinks bliver på den gamle side, når kontakten er slukket", async
 test("knappen til den nye side er væk, når den er standard", async ({ page }) => {
   await setup(page, true);
   await page.goto("/planning?tab=strategy");
-  await expect(page.getByRole("tab", { name: "Strategi" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("planning-strategy-page")).toBeVisible(); // sin egen side, uden de gamle faner
+  await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Prøv den nye planlægningsside" })).toHaveCount(0);
 });
 

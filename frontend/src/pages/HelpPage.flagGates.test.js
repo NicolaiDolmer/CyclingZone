@@ -13,6 +13,7 @@ import {
   helpGateFlagKeys,
   isHelpBlockFlagVisible,
   isHelpBlockVisible,
+  isHelpFaqVisible,
   isHelpSectionVisible,
 } from "./helpFlagGates.js";
 import { PLAYER_DERIVED_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS } from "../../../backend/lib/stageFlagCatalog.js";
@@ -231,4 +232,27 @@ test("#6641: fem indsatstrin og alt ud-holdspil er altid synlige, tre-trins-teks
   }
   assert.doesNotMatch(source, /id: "effortStepsThree"/, "tre-trins-teksten er tilbage paa siden");
   assert.ok(!helpGateFlagKeys().map(String).includes("race_day_intention_enabled"));
+});
+
+// #8419: Hjaelp beskriver den planlaegningsside, spilleren faar, og aldrig begge paa samme tid.
+test("#8419: Hjaelp foelger kontakten til den nye planlaegningsside", () => {
+  const on = { ...ALL_OFF, planning_workbench: true, planning_v2_default_8419: true };
+  assert.equal(isHelpBlockVisible("raceSelection", "seasonOverview", ALL_OFF), true);
+  assert.equal(isHelpBlockVisible("raceSelection", "seasonOverview", on), false);
+  assert.equal(sectionDefsBlockFlags().find((b) => b.id === "planningPage")?.flag, "planning_workbench");
+  for (const id of ["seasonPlanner", "peakPayback", "raceSignupFaq", "overlappingRaces"]) {
+    assert.equal(isHelpFaqVisible(id, ALL_OFF), true, id);
+    assert.equal(isHelpFaqVisible(`${id}NewPlanning`, ALL_OFF), false, id);
+    assert.equal(isHelpFaqVisible(id, on), false, id);
+    assert.equal(isHelpFaqVisible(`${id}NewPlanning`, on), true, id);
+  }
+});
+
+test("#8419: ingen hjaelpetekst, der vises paa den nye side, henviser til den gamle fane", () => {
+  const on = { ...ALL_OFF, planning_workbench: true, planning_v2_default_8419: true };
+  for (const [lng, tab] of [["en", "Team selection"], ["da", "Holdudtagelse"], ["fr", "Sélection de l'équipe"], ["es", "Selección del equipo"], ["nl", "Teamselectie"]]) {
+    const help = JSON.parse(readFileSync(join(__dirname, "..", "..", "public", "locales", lng, "help.json"), "utf8"));
+    const wrong = Object.keys(help.faq).filter((id) => isHelpFaqVisible(id, on) && help.faq[id].a?.includes(tab));
+    assert.deepEqual(wrong, [], lng);
+  }
 });

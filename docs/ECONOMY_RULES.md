@@ -122,6 +122,27 @@ Begge 14/8-specs (`vaerdi-og-loen-fundament-design.md` §5, `oekonomi-designkrit
 
 ## 3. Sponsor, upkeep, gæld, præmie
 
+**Genoptaget sæsonstart (#9566).** Ved gældskontrollen tæller tidligere sæsoners
+renter med. Den aktuelle sæsons bogførte rente holdes udenfor, også når en
+tidligere kørsel har bogført den eller et automatisk afdrag har indfriet lånet.
+Rapporten tæller kun nye renteposteringer. Efter et afbrudt tvangssalg fortsætter
+afdragene fra de bogførte salgs- og afdragsbilag. Den oprindelige afgørelse og
+den tilhørende gældsbesked bevares ved genoptagelse. En genkørsel må aldrig
+medføre endnu et salg, afdrag eller en ekstra besked for samme hændelse.
+
+Pengene fra et tvangssalg går direkte til lånene, ældste først (ejer 10/7, #2303),
+også når lønnen har bragt kassen i minus. Kassen bliver ikke lavere, end den var
+før salget. Et afdrag fra manageren kræver stadig dækning.
+
+Kendt afgrænsning ved et stop midt i et tvangssalg: betaler manageren selv ned
+under loftet, før kørslen genoptages, falder bruddet væk, og salget gøres ikke
+færdigt, og salgsbeskeden sendes ikke. Optager manageren et nyt lån, mens salget er
+stoppet, kan resten af salgets penge gå til det. Stopper samme sæsonstart to gange,
+anden gang lige efter en rytter er flyttet, afdrages hans beløb ikke, og der kan blive
+solgt én rytter for meget. Kommer en krediteret, men ikke flyttet rytter i etapeløb
+under stoppet, sælges en anden i stedet, og en senere genkørsel kan standse med
+"Incomplete forced sale history".
+
 **Præmieberettigelse (ejer præciseret 9/9, #4753/#5066):** AI- og bank-hold modtager
 ingen kontant præmie, heller ikke når `race_results.team_id` er udfyldt. `prizePayoutEngine`
 filtrerer dem før balance-RPC'en. Løb med kun ikke-berettigede resultater afsluttes som

@@ -11,6 +11,7 @@ import {
   COLUMNS_STORAGE_KEY,
   COLUMN_GROUP_LABEL_KEYS,
   OPTIONAL_COLS,
+  RANK_COLUMN_KEY,
   RIDER_COLUMN_KEY,
   STANDARD_COLUMNS,
   WIN_VIEW_KEYS,
@@ -92,7 +93,7 @@ test("tændt: siden tegner med den fælles tabel og ikke med DataTable eller sin
 });
 
 const overview = [
-  "rider", "nation", "badges", "team", "points", "stage_wins", "gc_wins", "classic_wins",
+  "rank", "nation", "rider", "badges", "team", "points", "stage_wins", "gc_wins", "classic_wins",
   "pts_wins", "mtn_wins", "young_wins", "total_wins", "prize_earned", "top3", "top10",
 ];
 
@@ -107,8 +108,9 @@ test("standardvisningen har præcis dagens kolonner i rækkefølge og kun trøje
 
 test("telefonen beholder dagens kolonnenøgle og også et valg fra de skjulte trøjedage", () => {
   const phone = (key: string) => ({ key, sticky: key === "rider", fold: ["nation", "badges", "team"].includes(key) });
-  const old = [...overview, "yellow_days", "green_days", "polka_days", "white_days"].map(phone);
-  const current = standardColumnKeys(false).map(phone);
+  const old = [...overview.filter((key) => key !== RANK_COLUMN_KEY), "yellow_days", "green_days", "polka_days", "white_days"].map(phone);
+  // Telefonen får ikke Plads-kolonnen; pladsen står i navnecellen som før.
+  const current = standardColumnKeys(false).filter((key) => key !== RANK_COLUMN_KEY).map(phone);
   const saved = ["prize_earned", "yellow_days", "top3"];
   assert.equal(mobileColumnsStorageKey(current), mobileColumnsStorageKey(old));
   assert.deepEqual(normalizeMobileColumnKeys(saved, current), saved);
@@ -124,7 +126,7 @@ test("tændt: sortering og kolonnevalg går gennem tabellens egne props", () => 
 test("tændt: arket har alle kolonner i grupper, og navneblokken er låst", () => {
   const sheet = rankingStandardColumns(false, (key) => key);
   assert.deepEqual(sheet.map((c) => c.key), STANDARD_COLUMNS.map((c) => c.key));
-  assert.deepEqual(sheet.filter((c) => c.locked).map((c) => c.key), [RIDER_COLUMN_KEY, "nation"]);
+  assert.deepEqual(sheet.filter((c) => c.locked).map((c) => c.key), [RANK_COLUMN_KEY, "nation", RIDER_COLUMN_KEY]);
   assert.deepEqual([...new Set(sheet.map((c) => c.group))], ["rider", "results", "wins", "jerseys"]);
   assert.equal(new Set(sheet.map((c) => c.key)).size, sheet.length, "ingen kolonne står to gange");
 });
@@ -133,7 +135,7 @@ const choices = choiceColumns(rankingStandardColumns(false, key => key));
 const legacy = legacyShownMap(COLUMNS_STORAGE_KEY);
 test("tændt: det gamle enhedsvalg er startpunktet, og kun trøjedagene er skjult fra start", () => {
   const hidden = legacy(stored({ top3: false, yellow_days: true }), choices);
-  assert.deepEqual(sorted(hidden ?? []), ["green_days", "polka_days", "top3", "white_days"]);
+  assert.deepEqual(sorted(hidden ?? []), ["+yellow_days", "green_days", "polka_days", "top3", "white_days"]);
   assert.equal(legacy(memoryStorage(), choices), null);
   assert.equal(legacy(memoryStorage({ [COLUMNS_STORAGE_KEY]: "{ikke json" }), choices), null);
   assert.deepEqual(sorted(parseHidden("", choices)), JERSEY_DAYS);
@@ -162,13 +164,20 @@ test("en ændring før kontoen svarer bevarer resten af kontoens valg", () => {
 test("tændt: ingen guld-tal; slukket er tallene som før (fælles regel på #9329)", () => {
   assert.match(pageCode, /const hotNumber = standard \? "text-cz-1" : "text-cz-accent-t";/);
   assert.equal((pageCode.match(/hot=\{hotNumber\}/g) ?? []).length, 3, "alle sejrs- og resultattal følger reglen");
-  assert.match(pageCode, /\$\{standard \? RANK_SLOT[^`]*i === 0 \? hotNumber/, "nummer 1 står i tekstfarve med standarden");
+  assert.match(pageCode, /const rankColumn = \{[\s\S]*?<span className="font-bold">/, "nummer 1 står i tekstfarve med standarden");
+});
+
+test("ejer 23/12: Plads allerførst, så flag og navn, som i alle andre tabeller", () => {
+  for (const wins of [false, true]) {
+    assert.deepEqual(rankingStandardColumns(wins, (key) => key).slice(0, 3).map((c) => c.slot), ["rank", "nation", "name"]);
+  }
+  assert.doesNotMatch(pageCode, /rider-width|pinNation/, "siden flytter ikke længere selv flaget");
 });
 
 test("tændt: «Sejre» viser navneblokken, status, hold og de tre sejrstal", () => {
-  assert.deepEqual(standardColumnKeys(true), ["rider", "nation", "badges", "team", "gc_wins", "classic_wins", "total_wins"]);
+  assert.deepEqual(standardColumnKeys(true), ["rank", "nation", "rider", "badges", "team", "gc_wins", "classic_wins", "total_wins"]);
   const sheet = rankingStandardColumns(true, (key) => key);
-  assert.deepEqual(sheet.filter((c) => c.locked).map((c) => c.sourceKey), ["rider", "nation", ...WIN_VIEW_KEYS]);
+  assert.deepEqual(sheet.filter((c) => c.locked).map((c) => c.sourceKey), ["rank", "nation", "rider", ...WIN_VIEW_KEYS]);
 });
 
 test("en ændring i «Sejre» bevarer andre valg og låser sejrstal", () => {
