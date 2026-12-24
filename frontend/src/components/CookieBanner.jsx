@@ -118,7 +118,7 @@ export default function CookieBanner() {
         </div>
 
         {expanded && (
-          <ul className="mt-3 min-h-24 space-y-3 overflow-y-auto overscroll-contain border-t border-cz-border pt-3">
+          <ul className="-mx-1.5 mt-3 min-h-24 space-y-3 px-1.5 overflow-y-auto overscroll-contain border-t border-cz-border pt-3">
             {CATEGORIES.map(cat => {
               const value = cat.locked ? true : draft[cat.key];
               return (
@@ -163,14 +163,16 @@ export default function CookieBanner() {
           </ul>
         )}
 
+        {/* Egen linje: de andre valg må ikke flytte sig, når Tilpas åbner, ellers rammer et dobbeltklik "Accepter alle". */}
+        {expanded && (
+          <Button variant="secondary" className="mt-2.5 min-h-11 shrink-0 sm:self-start" onClick={() => saveConsent(draft)}>
+            {t("consent.save")}
+          </Button>
+        )}
+
         {/* Ja og nej er to ens knapper ved siden af hinanden, uden guld (#9824). */}
-        <div className="mt-2.5 shrink-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
+        <div className={`${expanded ? "mt-2" : "mt-2.5"} shrink-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5`}>
         <div className="grid grid-cols-2 gap-2 sm:flex">
-          {expanded && (
-            <Button variant="secondary" className="col-span-2 min-h-11" onClick={() => saveConsent(draft)}>
-              {t("consent.save")}
-            </Button>
-          )}
           <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={rejectAll}>{t("consent.rejectAll")}</Button>
           <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={acceptAll}>{t("consent.acceptAll")}</Button>
         </div>

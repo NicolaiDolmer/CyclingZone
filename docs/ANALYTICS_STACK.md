@@ -104,7 +104,7 @@ Ordlyden binder os. Nøglerne i `frontend/public/locales/{en,da,es,fr,nl}/banner
 - `consent.categories.marketing.desc`: "Not used today." Kategorien er reelt ubrugt.
 - `consent.categories.email_marketing.desc`: "Occasional newsletters about major season updates or events."
 
-> **PostHog står i teksten (#4321, 6/10)**, både i banneret og i privatlivspolitikken (`privacy.json`, alle fem sprog: dataTypes, thirdParties, cookies.outro): uden cookies, kobles til konto-id efter login, slukkes ved afvisning af analyse. Ændres gaten, skal begge tekster ændres i samme PR. Løftet om skrevet tekst holdes af hvidlisten `URL_KEYS_KEPT` i `posthogClient.js` (#9824): kun utm, `tab` og `view` bliver i adressen, for søgefelter ligger i den (`/riders?q=`).
+> **PostHog står i teksten (#4321, 6/10)**, både i banneret og i privatlivspolitikken (`privacy.json`, alle fem sprog: dataTypes, thirdParties, cookies.outro): uden cookies, kobles til konto-id efter login, slukkes ved afvisning af analyse. Ændres gaten, skal begge tekster ændres i samme PR. Løftet om skrevet tekst holdes af hvidlisterne i `measuredUrl.ts` (#9824): søgefelter ligger i adressen (`/riders?q=`), så PostHog får kun utm, `tab` og `view`, og Vercel desuden annonce-id'er. Google Analytics læser adressen direkte og kan kun renses på kontoen: søgning slået fra i Enhanced Measurement og `q` under Data redaction. Clarity har en tilsvarende maskering af felter i adressen. Begge er kontoindstillinger, ikke kode.
 
 ### 2d. `email_marketing` gater `race_digest`, ikke resten af mail-loopet 📄
 

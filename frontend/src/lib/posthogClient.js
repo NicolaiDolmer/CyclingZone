@@ -42,6 +42,7 @@ import { importWithoutReload } from "./chunkErrors.js";
 import { isLikelyAutomation, isPrerendering } from "./clarityBotSignals.js";
 import { registerPosthogCapture, setPosthogCaptureDenied, POSTHOG_CAPTURE_READY_EVENT } from "./posthogCapture.ts";
 import { UTM_KEYS, getLegacyCampaignParams } from "./attribution.js";
+import { POSTHOG_URL_KEYS, measuredUrl } from "./measuredUrl.ts";
 
 // import.meta.env optional-chained så modulet kan importeres i node --test,
 // jf. konventionen i trafficBeacon.js / clarityIntegration.jsx.
@@ -174,24 +175,9 @@ export function buildPosthogEventProperties(name, properties, attribution, searc
   return { ...properties, ...contextualUtms };
 }
 
-// #9824: samtykketeksten lover, at tekst spilleren skriver eller søger på, ikke måles, og søgefelter
-// ligger i adressen (/riders?q=...). Derfor en hvidliste: et nyt felt er ude, til nogen vælger det til.
-const URL_KEYS_KEPT = new Set([...UTM_KEYS, "tab", "view"]);
-
-/** Adressen uden #-del og med kun hvidlistens felter. Alt, der ikke er en adresse, er uændret. */
-function scrubUrl(value) {
-  if (!/^(https?:\/)?\/\S*[?#]/i.test(value)) return value;
-  const [beforeHash] = value.split("#");
-  const at = beforeHash.indexOf("?");
-  if (at < 0) return beforeHash;
-  const kept = new URLSearchParams([...new URLSearchParams(beforeHash.slice(at + 1))].filter(([name]) => URL_KEYS_KEPT.has(name)));
-  const query = kept.toString();
-  return beforeHash.slice(0, at) + (query ? `?${query}` : "");
-}
-
-// Alle felter, også $set_once, $initial_*, $session_entry_* og links i $elements: ingen navneliste at glemme.
+// #9824: alle felter, også $set_once, $initial_*, $session_entry_* og links i $elements: ingen navneliste at glemme.
 function scrubUrls(value) {
-  if (typeof value === "string") return scrubUrl(value);
+  if (typeof value === "string") return measuredUrl(value, POSTHOG_URL_KEYS);
   if (Array.isArray(value)) return value.map(scrubUrls);
   if (value && Object.getPrototypeOf(value) === Object.prototype) {
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, scrubUrls(inner)]));

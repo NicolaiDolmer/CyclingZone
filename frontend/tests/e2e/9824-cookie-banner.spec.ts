@@ -61,7 +61,7 @@ test("på computer er banneret ikke højere end før, og login-sidens links er f
   expect(box.height).toBeLessThanOrEqual(174);
   const footer = page.locator('a[href="/privatlivspolitik"]').first();
   const link = (await footer.boundingBox())!;
-  expect(link.y + link.height).toBeLessThanOrEqual(box.y + 24);
+  expect(link.y + link.height).toBeLessThanOrEqual(box.y);
 });
 
 test("et felt med tastaturfokus er aldrig helt skjult bag banneret", async ({ page, browserName }) => {
@@ -92,7 +92,7 @@ test("rulleluften følger med, når bundmenuen løfter banneret", async ({ page 
   await expect.poll(async () => { const m = await measure(); return m.room - m.covered; }).toBeGreaterThanOrEqual(-1);
 });
 
-test("Tilpas beholder fokus, og et dobbelttryk bliver på siden", async ({ page }) => {
+test("Tilpas beholder tastaturfokus", async ({ page }) => {
   await open(page, "da", 390, 844);
   const customize = banner(page).getByRole("button", { name: "Tilpas", exact: true });
   await customize.focus();
@@ -100,9 +100,24 @@ test("Tilpas beholder fokus, og et dobbelttryk bliver på siden", async ({ page 
   await expect(customize).toBeFocused();
   await expect(customize).toHaveAttribute("aria-expanded", "true");
   await expect(banner(page).getByRole("checkbox", { name: "Analyse" })).toBeVisible();
-  await customize.dblclick();
-  await expect(page).toHaveURL(/\/login/);
 });
+
+for (const width of [390, 1440]) {
+  test(`et dobbeltklik på Tilpas vælger intet og bliver på siden (${width} px)`, async ({ page }) => {
+    await open(page, "da", width, 900);
+    const customize = banner(page).getByRole("button", { name: "Tilpas", exact: true });
+    const box = (await customize.boundingBox())!;
+    await customize.click();
+    // Linket må ikke flytte sig: ellers rammer næste klik en knap, der giver samtykke.
+    await expect(banner(page).getByRole("checkbox", { name: "Analyse" })).toBeVisible();
+    const after = (await customize.boundingBox())!;
+    expect(Math.abs(after.x - box.x) + Math.abs(after.y - box.y)).toBeLessThanOrEqual(1);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(banner(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/login/);
+    expect(await page.evaluate(() => localStorage.getItem("cz_consent_v1"))).toBeNull();
+  });
+}
 
 for (const [name, lang, width, height] of [["lille telefon", "da", 375, 667], ["liggende telefon", "da", 844, 390], ["fransk i spillet", "fr", 360, 640], ["stærkt zoom", "da", 640, 300]] as const) {
   test(`Tilpas på en lav skærm (${name}): alt kan nås, og intet ryger ud over toppen`, async ({ page }) => {

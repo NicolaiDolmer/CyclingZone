@@ -1,6 +1,7 @@
 import { track } from "@vercel/analytics";
 import { Analytics } from "@vercel/analytics/react";
 import { useConsent } from "./consent.jsx";
+import { VERCEL_URL_KEYS, measuredUrl } from "./measuredUrl.ts";
 
 const ENABLED = import.meta.env.PROD;
 const PRIVATE_TACTICS = /^\/(?:races\/[^/]+\/?$|planning\/workbench\/?$)/;
@@ -11,11 +12,13 @@ export function trackJerseyHuntSelection(task, hasAnalyticsConsent) {
   track("jersey_hunt_order_selected", { task });
 }
 
-function redactTacticsEventUrl(event) {
-  if (event.type !== "event") return event;
+// #9824: søgetekst i adressen sendes ikke; alle sidevisninger tælles stadig.
+function redactEventUrl(event) {
+  const clean = { ...event, url: measuredUrl(event.url, VERCEL_URL_KEYS) };
+  if (event.type !== "event") return clean;
   const url = new URL(event.url, window.location.origin);
   // beforeSend exposes the event type and URL, so match the two tactics surfaces.
-  return PRIVATE_TACTICS.test(url.pathname) ? { ...event, url: `${url.origin}/` } : event;
+  return PRIVATE_TACTICS.test(url.pathname) ? { ...event, url: `${url.origin}/` } : clean;
 }
 
 // Mounted inside ConsentProvider. Sends anonymous page views to Vercel
@@ -25,5 +28,5 @@ function redactTacticsEventUrl(event) {
 export default function VercelAnalyticsIntegration() {
   const { hasConsent } = useConsent();
   if (!ENABLED || !hasConsent("analytics")) return null;
-  return <Analytics beforeSend={redactTacticsEventUrl} />;
+  return <Analytics beforeSend={redactEventUrl} />;
 }
