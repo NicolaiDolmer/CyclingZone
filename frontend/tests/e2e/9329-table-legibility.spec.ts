@@ -21,10 +21,13 @@ test.describe("Brede tabeller kan læses (#9329)", () => {
     }
 
     if (["Auktioner", "Transfers"].includes(name)) {
+      // Auktioner prøves her med 8-cifrede værdier der kun kan være der ved 1920 px, når Live bud er lukket.
+      // 1920 px med almindelige beløb står i 9329-auctions-table-standard.spec.ts.
       test(`${name}: den lille tekst bruges kun, hvor pladsen kræver det (ejer 23/12)`, async ({ page }) => {
         const small = page.locator("[data-table-text='small']");
         await page.setViewportSize({ width: 1920, height: 900 });
         await openTable(page, name, true);
+        if (name === "Auktioner") await page.getByRole("button", { name: "Live bud", exact: true }).click();
         await expect(small).toHaveCount(0);
         await page.setViewportSize({ width: 1440, height: 900 });
         await expect(small).toHaveCount(1);
