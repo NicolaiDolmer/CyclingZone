@@ -26,8 +26,10 @@ import path from "node:path";
 
 import { generateAcademyCandidates } from "../../lib/academyGenerator.js";
 import { fetchAllRows } from "../../lib/supabasePagination.js";
-import { seedAcademyCohortForTeam, fetchActiveSeason, fetchExistingFoldedRiderNames, hashStringToSeed, referenceYearForSeason } from "../../lib/academyIntake.js";
+import { seedAcademyCohortForTeam, fetchActiveSeason, fetchExistingFoldedRiderNames, referenceYearForSeason } from "../../lib/academyIntake.js";
+import { hashStringToSeed } from "../../lib/academyCohortRng.ts";
 import { makeRng } from "../../lib/fictionalRiderGenerator.js";
+import { loadAcademyPotentialP } from "../../lib/potentialP6110Load.js";
 import { seedPhysiologyFromLegacy } from "../../lib/physiologySeeding.js";
 import { deriveAbilities, VISIBLE_ABILITIES } from "../../lib/abilityDerivation.js";
 import { buildCapsForRider, buildYouthCaps } from "../../lib/riderProgression.js";
@@ -213,6 +215,9 @@ async function main() {
   const existingNames = await fetchExistingFoldedRiderNames(sb);
   console.log(`Navne-dedup: ${existingNames.size} eksisterende rytternavne indlæst\n`);
 
+  // #8521: samme fordeling til prøvekørslen og den rigtige kørsel, læst før noget hold reserveres.
+  const potentialP = await loadAcademyPotentialP({ supabase: sb });
+
   if (!APPLY) {
     // ── DRY-RUN: generér + derivér in-memory, byg scorecard ──────────────────
     const rows = [];
@@ -224,6 +229,7 @@ async function main() {
         existingNames,
         identityBasis: p.team.season_1_identity_basis || null,
         countOverride: p.count,
+        potentialP,
       });
       for (const c of candidates) rows.push({ teamId: p.team.id, ...deriveCandidateInMemory(c, season.number) });
     }
@@ -261,6 +267,7 @@ async function main() {
         rng,
         identityBasis: p.team.season_1_identity_basis || null,
         countOverride: p.count,
+        loadPotentialP: async () => potentialP,
       });
       seededTeams += 1;
       allNewIds.push(...newIds);

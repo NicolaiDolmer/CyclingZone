@@ -33,6 +33,12 @@ test("getCountryName — dækker flere regioner på EN og DA", () => {
   }
 });
 
+test("getCountryName — Hongkong hedder Hongkong, ikke \"SAR Hongkong\" (#9835)", () => {
+  const names = ["en", "da", "fr", "es", "nl"].map((locale) => getCountryName("HK", locale));
+  assert.deepEqual(names, ["Hong Kong", "Hongkong", "Hong Kong", "Hong Kong", "Hongkong"]);
+  assert.equal(getCountryName("US", "en"), "United States", "andre lande forkortes ikke");
+});
+
 test("getCountryName — default følger aktiv i18next-locale", () => {
   const originalLanguage = i18n.language;
 
@@ -145,4 +151,8 @@ test("sortCountryCodesByName — alfabetisk efter det viste navn, pr. sprog", ()
   assert.deepEqual(sortCountryCodesByName(codes, "da"), ["ad", "dk", "ch", "se", "de", "at"]);
   // Muterer ikke input
   assert.deepEqual(codes, ["ad", "at", "ch", "de", "dk", "se"]);
+});
+
+test("#8746: Færøerne, Mongoliet og Uganda har cykelforbundets kode, ikke bare to bogstaver", () => {
+  assert.deepEqual(["fo", "mn", "ug"].map(getCountryCode3), ["FRO", "MGL", "UGA"]);
 });

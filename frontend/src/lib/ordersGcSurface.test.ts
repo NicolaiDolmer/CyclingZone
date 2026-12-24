@@ -112,7 +112,7 @@ test("filmlinjernes tekst findes på begge sprog, uden tal og uden em-dash", () 
   const keys = [
     "gc_reaction_started", "gc_reaction_started_threat", "gc_reaction_contained", "gc_reaction_stopped",
     "gc_reaction_exhausted", "gc_reaction_no_workers", "gc_context_missing",
-    "own_riders_ahead", "own_riders_ahead_team",
+    "own_riders_ahead", "own_riders_ahead_team", "own_riders_ahead_self", "own_riders_ahead_self_mates",
   ];
   for (const lang of ["en", "da"] as const) {
     for (const key of keys) {
@@ -144,6 +144,17 @@ test("#6187: filmlinjen for et hold med egne ryttere foran navngiver GC-rytteren
   // Intet navn at vise: ingen linje (aldrig et raat id).
   assert.equal(describeGcReactionEvent(ownAhead({ protected_rider_id: "gc", rider_ids: ["ukendt"] }), nameOf), null);
   assert.equal(describeGcReactionEvent(ownAhead({ protected_rider_id: "gc" }), nameOf), null);
+});
+
+test("#6187: sidder GC-rytteren selv foran, står hans navn kun én gang i linjen", () => {
+  assert.deepEqual(
+    describeGcReactionEvent(ownAhead({ protected_rider_id: "gc", rider_ids: ["gc"] }), nameOf),
+    { key: "own_riders_ahead_self", params: { rider: "Ada Leader" } },
+  );
+  assert.deepEqual(
+    describeGcReactionEvent(ownAhead({ protected_rider_id: "gc", rider_ids: ["t1", "gc"] }), nameOf),
+    { key: "own_riders_ahead_self_mates", params: { rider: "Ada Leader", riders: "Bo Rival" } },
+  );
 });
 
 test("#6187: løbsfilmen og navne-opslaget kender own_riders_ahead", () => {

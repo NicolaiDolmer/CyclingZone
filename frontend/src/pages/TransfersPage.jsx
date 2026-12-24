@@ -6,6 +6,9 @@ import { useMarketData } from "../data/marketData.ts";
 import AutoAcceptAuctionDialog from "../components/transfers/AutoAcceptAuctionDialog.js";
 import BuyerCard8016 from "../components/transfers/buyerCard8016/BuyerCard8016.js"; // #8016
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { stripTabCount } from "../lib/titlesTabCounts.ts";
+import { TabCount } from "../components/ui/Tabs.jsx";
 import { validTiming, readAutoListing, findCounterAutoListing } from "../lib/autoAccept2176.ts";
 import RiderLink from "../components/RiderLink";
 import MessageManagerButton from "../components/messages/MessageManagerButton.jsx"; // #3200
@@ -30,6 +33,9 @@ import { cycleSortState } from "../lib/riderSort.js";
 // .tsx-modul importeret som .js (TypeScripts egen konvention — samme mønster som
 // ReportTradeDialog.js i TeamTransferHistoryTab.jsx).
 import TradeListPage from "./TradeListPage.js"; // #5257: "Alle handler"-fanens krop
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
+import ListedRiders from "../components/emptyStates/ListedRiders.tsx";
+import { otherListings } from "../components/emptyStates/otherListings.ts";
 import {
   AmountInput, EmptyState, ErrorState, ExchangeIcon, InboxIcon, PageLoader,
   PageHeader, Section, Button, Select, Tabs, TabList, Tab, BlockedNote,
@@ -1296,12 +1302,16 @@ export default function TransfersPage() {
   // handlinger bor i et ark (bundark på telefon, panel på computer).
   const [sheetListingId, setSheetListingId] = useState(/** @type {string | null} */ (null));
   const isMobile = useIsMobileViewport();
+  // #9447: tomme faner som rolig linje bag kontakten empty_states_9447.
+  const emptyLine = /** @type {{ variant: "card" | "line", framed: boolean }} */ (
+    useEmptyStatesEnabled() ? { variant: "line", framed: false } : { variant: "card", framed: true });
   const scouting = useScouting();
   // Den gamle tabel starter med alle evner. Bevar sættet til telefonens lagernøgle.
   const {
     visibleStats: marketStats, toggleStat: toggleMarketStat, showAll: showAllMarketStats, hideAll: hideAllMarketStats,
   } = useStatsToggle({ storageKey: "cz-market-visible-stats", defaultVisible: ABILITY_KEYS });
   const tableEngine = useTableEngine("transfers");
+  const titlesTabCounts = useTitlesTabCounts();
   const standardDesktop = tableEngine.standard && !isMobile;
   const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
@@ -1984,7 +1994,8 @@ export default function TransfersPage() {
           {TAB_MODES.map(m => (
             <Tab key={m.key} value={m.key}>
               {t(`modes.${m.key}`)}
-              {modeBadge[m.key] > 0 && (
+              {titlesTabCounts && modeBadge[m.key] > 0 && <TabCount value={modeBadge[m.key]} />}
+              {!titlesTabCounts && modeBadge[m.key] > 0 && (
                 <span className="ms-2 bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full">
                   {modeBadge[m.key]}
                 </span>
@@ -2003,8 +2014,9 @@ export default function TransfersPage() {
               const meta = tabMeta[key];
               return (
                 <Tab key={key} value={key}>
-                  {meta.label}
-                  {meta.badge > 0 && (
+                  {titlesTabCounts ? stripTabCount(meta.label) : meta.label}
+                  {titlesTabCounts && meta.badge > 0 && <TabCount value={meta.badge} />}
+                  {!titlesTabCounts && meta.badge > 0 && (
                     <span className="ms-2 bg-cz-accent text-cz-on-accent text-3xs font-black px-1.5 py-0.5 rounded-full">
                       {meta.badge}
                     </span>
@@ -2045,6 +2057,7 @@ export default function TransfersPage() {
                   {/* #4628 (TASTE fork 4): titlen er en handling, ikke en beskrivelse
                       af hvad der mangler, og der er én knap der foerer derhen. */}
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.received")}
                     description={t("empty.receivedHint")}
@@ -2080,6 +2093,7 @@ export default function TransfersPage() {
               {sentOffers.length === 0 && sentSwaps.length === 0 ? (
                 <Section>
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.sent")}
                     description={t("empty.sentHint")}
@@ -2089,6 +2103,9 @@ export default function TransfersPage() {
                       </Button>
                     }
                   />
+                  {emptyLine.variant === "line" && otherListings(listings, myTeamId).length > 0 ? (
+                    <ListedRiders listings={otherListings(listings, myTeamId)} seasonYear={seasonYear} />
+                  ) : null}
                 </Section>
               ) : (
                 sentOffers.map(o => (
@@ -2111,9 +2128,14 @@ export default function TransfersPage() {
 
           {tab === "archive" && (
             <div className="flex flex-col gap-4 max-w-3xl">
+              {/* #9447: tallet forlod fanen og står her i stedet. */}
+              {titlesTabCounts && archivedCount > 0 && (
+                <p className="order-last font-data text-xs tabular-nums text-cz-3">{t("archiveCount", { count: archivedCount })}</p>
+              )}
               {archivedCount === 0 ? (
                 <Section>
                   <EmptyState
+                    {...emptyLine}
                     icon={<InboxIcon size={26} aria-hidden="true" />}
                     title={t("empty.archive")}
                     description={t("empty.archiveHint")}
@@ -2284,6 +2306,8 @@ export default function TransfersPage() {
                   <SkeletonLines lines={4} />
                 ) : listings.length === 0 ? (
                   <EmptyState
+                    {...emptyLine}
+                    inTable
                     icon={<BikeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoListings")}
                     description={t("empty.marketNoListingsHint")}
@@ -2295,6 +2319,8 @@ export default function TransfersPage() {
                   />
                 ) : (
                   <EmptyState
+                    {...emptyLine}
+                    inTable
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoMatches")}
                     description={t("empty.marketNoMatchesHint")}

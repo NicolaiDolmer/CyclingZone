@@ -4,6 +4,7 @@ import {
   computeDashboardSquadStats,
   fetchSquadCountInputs,
   getSquadLimits,
+  ridersTowardsCap,
 } from "./dashboardSquadStats.js";
 
 const ME = "team-me";
@@ -48,6 +49,12 @@ function createSupabaseStub(countsByTable = {}) {
     },
   };
 }
+
+test("ridersTowardsCap — kun en rytter, der er maerket som akademi, er ude (#1308); uden maerket er han senior", () => {
+  const ids = (riders) => ridersTowardsCap(riders).map((r) => r.id);
+  assert.deepEqual(ids([{ id: "senior", is_academy: false }, { id: "akademi", is_academy: true }, { id: "uden maerke" }]), ["senior", "uden maerke"]);
+  assert.deepEqual(ids([]), []);
+});
 
 test("getSquadLimits — fallback til division 3 ved ukendt division", () => {
   // Roster-floor fjernet 2026-06-05: min=0 i alle divisioner; kun max=30 håndhæves.
