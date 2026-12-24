@@ -9,10 +9,10 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { countPlanted, formatLine, filterStream, isPublicLine, isValidResult } from './outer/report.mjs';
+import { countPlanted, formatLine, filterStream, GROUPS, isPublicLine, isValidResult, RUNS } from './outer/report.mjs';
 import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
 import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
-import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
+import { authUserColumns, casesOf, CHANGED_TABLES, pendingMigrations, readResults, Rehearsal, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
 import { verdicts, withoutNames } from './inner/count.mjs';
@@ -182,6 +182,79 @@ test('steps from the tested branch are data: no shell, no paths, known checks on
     assert.throws(() => validateSteps([{ ...node, ...bad }]));
   }
   assert.throws(() => validateSteps([{ op: 'fresh', check: 'O01', name: '../x' }]));
+});
+
+/** The real order of things with a made-up machine: `breaks` says which steps fail, and what crashes. */
+function playGroup(run, { breaks = () => false, crash = () => false } = {}) {
+  const log = [];
+  const tool = Object.assign(Object.create(Rehearsal.prototype), {
+    run, offset: 0, now: () => Date.parse('2026-12-26T16:00:00Z'), dirs: { snapshots: 's', kept: 'k', out: 'o', pg: 'p' },
+    report(result) { log.push(formatLine(this.run, result) ?? 'INVALID'); },
+    perform(step) { log.push(`do ${this.run} ${step.check}`); return !breaks(this.run, step); },
+    collect() { if (crash('collect', this.run)) throw new Error('crash'); },
+    copy(from, to) { log.push(`copy ${from.replaceAll('\\', '/')} ${to}`); },
+    stop() { if (crash('stop', this.run)) throw new Error('crash'); log.push('stop'); },
+    setOffset(seconds) { log.push(`clock ${Math.round(seconds)}`); }, start() { log.push('start'); },
+  });
+  tool.playCases(casesOf(run, PLAN));
+  return { log, tool, of: (name) => log.filter((line) => line.startsWith(`${name}-`)) };
+}
+
+test('a group plays the steps of its cases unchanged, and every case but P0 and RT is in one group', () => {
+  assert.deepEqual(Object.values(GROUPS).flat().sort(), Object.keys(PLAN.cases).filter((name) => !['P0', 'RT'].includes(name)).sort());
+  for (const [group, names] of Object.entries(GROUPS)) {
+    assert.deepEqual(casesOf(group, PLAN), { prepare: PLAN.prepare, cases: names.map((name) => [name, PLAN.cases[name]]), reset: true });
+  }
+  assert.deepEqual(casesOf('K1', PLAN), { prepare: PLAN.prepare, cases: [['K1', PLAN.cases.K1]], reset: false });
+  assert.deepEqual(/options: \[(.*)\]/.exec(CODE)[1].split(', '), [...RUNS]);
+});
+
+test('every case in a group begins at the same clean start: database, snapshots, files and clock', () => {
+  const { log } = playGroup('S1');
+  const start = ['stop', 'copy k/snapshots s', 'copy k/out o', 'copy s/base p', 'clock 0', 'start'];
+  for (const name of GROUPS.S1) {
+    const first = log.findIndex((line) => line.startsWith(`do ${name} `));
+    assert.deepEqual(log.slice(first - start.length, first).map((line) => line.replaceAll('\\', '/')), start, name);
+  }
+  // Kept once, after the preparation and before the first case.
+  const kept = log.findIndex((line) => line.startsWith('copy s '));
+  assert.ok(kept > log.findIndex((line) => line === 'do S1 O06') && kept < log.findIndex((line) => line.startsWith('do G12 ')));
+  assert.equal(log.filter((line) => line.startsWith('copy s ')).length, 1);
+});
+
+test('a red case does not stop the others, and each result is under its own case', () => {
+  const [first, ...others] = GROUPS.S1;
+  const whole = playGroup('S1');
+  const red = playGroup('S1', { breaks: (run, step) => run === first && step.check === 'O11' });
+  assert.equal(red.of(first).filter((line) => line.includes('| ikke bestået |')).length, 1);
+  assert.ok(red.of(first).at(-1).includes('ikke prøvet'));
+  for (const name of others) assert.deepEqual(red.of(name), whole.of(name), name);
+  for (const name of GROUPS.S1) assert.equal(red.of(name).length, PLAN.cases[name].length, name);
+  assert.equal(red.log.includes('INVALID'), false);
+  // The tool crashing in one case, or on the way to it, is red there and nowhere else.
+  for (const where of ['collect', 'stop']) {
+    const crashed = playGroup('S1', { crash: (at, run) => at === where && run === 'G11' });
+    assert.ok(crashed.of('G11').some((line) => line.startsWith('G11-X49 | ikke bestået')), where);
+    for (const name of ['G12', 'G10', 'G5', 'G8']) assert.deepEqual(crashed.of(name), whole.of(name), `${where} ${name}`);
+    assert.equal(crashed.tool.run, 'S1');
+  }
+});
+
+test('without a clean start no case is tried', () => {
+  const { log, of } = playGroup('S2', { breaks: (run, step) => run === 'S2' && step.check === 'O05' });
+  for (const name of GROUPS.S2) {
+    assert.equal(of(name).length, PLAN.cases[name].length);
+    assert.ok(of(name).every((line) => line.includes('| ikke prøvet |')), name);
+    assert.equal(log.some((line) => line.startsWith(`do ${name} `)), false);
+  }
+});
+
+test('P0 plays its steps twice from the clean start, and leaves a mess in between', () => {
+  const { prepare, cases, reset } = casesOf('P0', PLAN);
+  assert.deepEqual([...prepare, ...cases[0][1]], PLAN.cases.P0);
+  assert.deepEqual(prepare.at(-1), { op: 'snapshot', check: 'O03', name: 'base' });
+  assert.deepEqual([cases.length, reset, cases[1][1]], [2, true, cases[0][1]]);
+  assert.deepEqual(cases[0][1].slice(-3).map(({ op }) => op), ['node', 'snapshot', 'clock']);
 });
 
 test('refs are plain branch names or full SHAs', () => {

@@ -150,11 +150,35 @@ export function ColumnPanel({
   const top = listRef.current?.getBoundingClientRect().top ?? 0;
   const firstFixed = new Set(columns.slice(0, columns.findIndex((c) => !c.fixed)).map((c) => c.key));
 
+  // Et samlet valg for en gruppe: vis eller skjul alle dens kolonner på én gang.
+  const groupRow = (group: (typeof groups)[number]) => {
+    const keys = movable.filter((c) => c.group === group.key && !c.locked).map((c) => c.key);
+    if (keys.length < 2) return null;
+    const id = `columns-${group.key}`;
+    return (
+      <div key={group.key} className={`flex items-center justify-between gap-3 ${group.key === "abilities" ? "mb-4" : "mt-3"}`}>
+        <span id={id} className="text-sm text-cz-2">{group.label}</span>
+        <span className="flex">
+          <button type="button" id={`${id}-show`} aria-labelledby={`${id}-show ${id}`} className={TEXT_BUTTON}
+            disabled={keys.every((k) => !hidden.has(k))} onClick={() => onToggleGroup(group.key, keys, false)}>
+            {t("table.titleBar.showAll")}
+          </button>
+          <button type="button" id={`${id}-hide`} aria-labelledby={`${id}-hide ${id}`} className={TEXT_BUTTON}
+            disabled={keys.every((k) => hidden.has(k))} onClick={() => onToggleGroup(group.key, keys, true)}>
+            {t("table.titleBar.hideAll")}
+          </button>
+        </span>
+      </div>
+    );
+  };
+
   return (
     <div data-testid="column-panel" ref={panelRef}>
       <p className="mb-4 text-xs text-cz-3">
         {phoneCount === null ? t("table.columns.hintDrag") : t("table.columns.hintPhone", { shown: phoneCount })}
       </p>
+      {/* De mange evner vises eller skjules samlet øverst, så ingen skal trykke 17 gange. */}
+      {groups.filter((g) => g.key === "abilities").map(groupRow)}
       <ListTitle id="columns-shown" label={t("table.columns.shownTitle")} count={shown.length} />
       <ul ref={listRef} aria-labelledby="columns-shown" data-testid="columns-shown" className="relative mb-6 flex flex-col">
         {shown.map((column) => {
@@ -228,26 +252,7 @@ export function ColumnPanel({
           </li>
         ))}
       </ul>
-      {groups.map((group) => {
-        const keys = movable.filter((c) => c.group === group.key && !c.locked).map((c) => c.key);
-        if (keys.length < 2) return null;
-        const id = `columns-${group.key}`;
-        return (
-          <div key={group.key} className="mt-3 flex items-center justify-between gap-3">
-            <span id={id} className="text-sm text-cz-2">{group.label}</span>
-            <span className="flex">
-              <button type="button" id={`${id}-show`} aria-labelledby={`${id}-show ${id}`} className={TEXT_BUTTON}
-                disabled={keys.every((k) => !hidden.has(k))} onClick={() => onToggleGroup(group.key, keys, false)}>
-                {t("table.titleBar.showAll")}
-              </button>
-              <button type="button" id={`${id}-hide`} aria-labelledby={`${id}-hide ${id}`} className={TEXT_BUTTON}
-                disabled={keys.every((k) => hidden.has(k))} onClick={() => onToggleGroup(group.key, keys, true)}>
-                {t("table.titleBar.hideAll")}
-              </button>
-            </span>
-          </div>
-        );
-      })}
+      {groups.filter((g) => g.key !== "abilities").map(groupRow)}
       <div role="status" className="sr-only">{message}</div>
     </div>
   );

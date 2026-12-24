@@ -138,7 +138,8 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     const off = await tableFacts(page);
     await setSwitch(page, true);
     await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
-    await expect(headers).toHaveText(before);
+    // Ejer 23/12: Plads og Ændring er hver sin kolonne forrest på computeren.
+    await expect(headers).toHaveText(["Plads", "Ændring", ...before]);
     const on = await tableFacts(page);
     expect(on.rowHeights.every((h, i) => h <= off.rowHeights[i])).toBe(true);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -153,7 +154,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
       }).map((cell) => cell.innerText);
     });
     expect(clipped).toEqual([]);
-    await expect(page.locator("table tbody td:visible")).toHaveCount(3 * PAGE_SIZE);
+    await expect(page.locator("table tbody td:visible")).toHaveCount(5 * PAGE_SIZE);
   });
 
   test("kolonnevælgeren kan skjule og gendanne division uden at flytte navn eller point", async ({ page }) => {
@@ -163,9 +164,9 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     const sheet = page.getByRole("dialog", { name: "Kolonner" });
     await expect(sheet.getByRole("button", { name: "Skjul Manager & hold" })).toHaveCount(0);
     await sheet.getByRole("button", { name: "Skjul Division", exact: true }).click();
-    await expect(headers).toHaveText(["Manager & hold", "Point"]);
+    await expect(headers).toHaveText(["Plads", "Ændring", "Manager & hold", "Point"]);
     await sheet.getByRole("button", { name: "Vis Division", exact: true }).click();
-    await expect(headers).toHaveText(["Manager & hold", "Division", "Point"]);
+    await expect(headers).toHaveText(["Plads", "Ændring", "Manager & hold", "Division", "Point"]);
   });
 
   test("kontakten slukket: den gamle tabel tegner ranglisten som før", async ({ page }) => {
@@ -197,7 +198,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     expect(Math.max(...facts.rowHeights)).toBeLessThanOrEqual(touch ? 45 : 33);
     expect(new Set(facts.rowHeights).size, "alle rækker er lige høje (ingen brudt linje)").toBeLessThanOrEqual(2);
-    expect(facts.headers).toBe(3);
+    expect(facts.headers).toBe(5);
     expect(facts.pageOverflowX).toBeLessThanOrEqual(0);
   });
 
@@ -206,9 +207,13 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     const off = await rowSignature(page);
     await setSwitch(page, true);
     await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
+    // Ejer 23/12: pladsen og ændringen har hver sin kolonne, så tallet står uden "#", og
+    // "ingen ændring" er en streg. Holdet, mærkerne, divisionen og pointene er de samme.
+    const rest = (rows: Awaited<ReturnType<typeof rowSignature>>) =>
+      rows.map((row) => ({ ...row, text: row.text.replace(/^#?(\d+) ?/, "$1 ").replace(/^(\d+) [·-] /, "$1 ") }));
     const on = await rowSignature(page);
-    expect(on).toEqual(off);
-    expect(on[0].text.startsWith(`#1`)).toBe(true);
+    expect(rest(on)).toEqual(rest(off));
+    expect(on[0].text.startsWith("1 ")).toBe(true);
     expect(on.filter((row) => row.leader)).toHaveLength(1);
     expect(on.filter((row) => row.me)).toHaveLength(1);
     expect(on[2].text).toContain(TEST_TEAM.name);
@@ -216,7 +221,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     // Sideskift: side 2 har de sidste ti hold.
     await page.getByRole("button", { name: /^(Næste|Next)/ }).click();
     await expect(page.locator("table tbody tr")).toHaveCount(TEAM_COUNT - PAGE_SIZE);
-    await expect(page.locator("table tbody tr").first()).toContainText(`#${PAGE_SIZE + 1}`);
+    await expect(page.locator("table tbody tr").first()).toContainText(new RegExp(`^${PAGE_SIZE + 1}`));
     await expect(page.locator('[data-table-engine="standard"] table tbody tr[data-row-index]')).toHaveCount(TEAM_COUNT - PAGE_SIZE);
 
     // Divisionsvælgeren står over tabellen og filtrerer som før.
@@ -239,7 +244,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     await division.selectOption("all");
     await search.fill(RANKS[0].name);
     await expect(page.locator("table tbody tr[data-row-index]")).toHaveCount(1);
-    await expect(page.locator("table tbody tr[data-row-index]").first()).toContainText("#1");
+    await expect(page.locator("table tbody tr[data-row-index] td").first()).toHaveText("1");
 
     // Intet fund: den tomme tilstand står inde i tabellen, og valgene bliver stående.
     await search.fill("zzz-intet-hold");
@@ -252,7 +257,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     await expect(page.getByRole("combobox", { name: /Division/i }), "slukket kontakt: vælgeren står over tabellen som før").toHaveCount(1);
   });
 
-  test("kontakten tændt ved 1024 px (valg A, #9447): hele pointtallet står i rammen, navnet afkortes, og overskriften står fast ved rul", async ({ page }) => {
+  test("kontakten tændt ved 1024 px (valg A, #9447): hele pointtallet og hele navnet står i rammen, og overskriften står fast ved rul", async ({ page }) => {
     await openWithSwitch(page, true, NARROW);
     const before = await page.evaluate(() => {
       const table = document.querySelector("table")!;
@@ -260,7 +265,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
       const scroller = table.parentElement!;
       const right = scroller.getBoundingClientRect().right;
       const points = [...table.querySelectorAll("tbody tr td:last-child span")];
-      const names = [...table.querySelectorAll<HTMLElement>("tbody td:first-child [title]")];
+      const names = [...table.querySelectorAll<HTMLElement>("tbody td[data-cell=name] a")];
       return {
         overflowX: table.scrollWidth - scroller.clientWidth,
         pointsCut: points.filter((el) => el.getBoundingClientRect().right > right + 0.5).length,
@@ -273,8 +278,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     expect(before.points).toBe(PAGE_SIZE);
     expect(before.overflowX, "tabellen er ikke bredere end rammen").toBeLessThanOrEqual(0);
     expect(before.pointsCut, "intet pointtal er skåret af ved rammens kant").toBe(0);
-    expect(before.truncated.length, "lange holdnavne afkortes med …").toBeGreaterThan(0);
-    for (const name of before.truncated) expect(name.title, "hele navnet står i title").toBe(name.text);
+    expect(before.truncated, "et langt holdnavn står på to linjer og skæres ikke af (ejer 23/12)").toEqual([]);
     expect(before.pageOverflowX, "tabellen skubber ikke sidepanelet ud af siden").toBeLessThanOrEqual(0);
 
     // Rul lodret: i sidens rulleflade (standarden) eller i tabellens boks (fallback).

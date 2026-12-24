@@ -92,7 +92,7 @@ test("Overblik på computer har smallere luft, så Kontrakt og handling kan ses 
     "smallere luft, og nationen er flaget ved navnet (ejer 17/12); ingen anden kolonne skjules",
   );
   assert.match(src, /\{flagAtName && <NationCell code=\{r\.nationality_code\} flagOnly/);
-  assert.match(src, /const flagAtName = tableMode === "overview" && !isMobile;/);
+  assert.match(src, /const flagAtName = tableMode === "overview" && !isMobile && !standard;/);
 });
 
 test("evne-matricen bruger den strammeste gutter (ejer 25/7: 'for langt fra hinanden')", () => {
@@ -134,11 +134,11 @@ test("de naturlige roller står på én linje, når der er plads, ellers under h
     /<RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="line" className="sm:whitespace-nowrap" \/>/,
     "almindelig tekst, begge roller på samme linje",
   );
-  assert.match(src, /group-data-\[roles=stacked\]\/squad:inline">\s*<RiderTypeBadge [^>]*appearance="text" className="group-data-\[wrap=tight\]\/squad:whitespace-normal!" \/>/);
+  assert.match(src, /group-data-\[roles=stacked\]\/squad:inline group-data-\[two-lines\]\/table:inline">\s*<RiderTypeBadge [^>]*appearance="text" twoLines=\{standard\} className=\{`group-data-\[wrap=tight\]\/squad:whitespace-normal! /);
   // Er pladsen stadig knap (es, fr, nl ved 1440 px), bryder rollerne og kontrakten mellem ordene.
   assert.match(src, /const WRAP_WHEN_TIGHT = "sm:whitespace-nowrap group-data-\[wrap=tight\]\/squad:whitespace-normal";/);
   assert.match(src, /<span data-best-role="" className=\{`text-cz-2 \$\{WRAP_WHEN_TIGHT\}`\}>/);
-  assert.match((src.match(/key: "contract",[\s\S]{0,800}?\n {4}\},/) ?? [""])[0], /\$\{WRAP_WHEN_TIGHT\}/);
+  assert.match((src.match(/key: "contract",[\s\S]{0,1200}?\n {4}\},/) ?? [""])[0], /\$\{WRAP_WHEN_TIGHT\}/);
   assert.match((src.match(/key: "action",[\s\S]{0,1200}?\n {4}\},/) ?? [""])[0], /whitespace-normal \$\{WRAP_WHEN_TIGHT\}/, "knappen bryder også, før tabellen ruller");
   assert.match(src, /<div ref=\{rolesRef\} className="group\/squad">/);
 });
@@ -197,7 +197,7 @@ test("telefonens linje 2 er flag, alder og Bedste rolle nu (#9447, ejer 17/12)",
   assert.match(line, /group-has-\[\[data-best-role\]\]\/squad:hidden/);
   assert.match(line, /group-has-\[\[data-age\]\]\/squad:hidden/, "alderen må heller ikke stå to steder");
   assert.match(line, /riderTypes:types\.\$\{role\}/, "hele ordet, aldrig riderTypes.short");
-  const contractBlock = src.match(/key: "contract",[\s\S]{0,800}?\n {4}\},/);
+  const contractBlock = src.match(/key: "contract",[\s\S]{0,1200}?\n {4}\},/);
   assert.ok(contractBlock, "kontrakt-kolonnen skal findes");
   assert.doesNotMatch(
     contractBlock[0],
@@ -245,7 +245,7 @@ test("team.json har de nye nøgler i BÅDE en og da", () => {
 
 test("kompakt trup-overblik viser Rating, Værdi og Status som standard (#7233)", () => {
   assert.match(src, /const mobileDefaults = tableMode === "abilities"\s*\?[^\r\n]*\s*:\s*\["rating", "value", "badges"\]/);
-  assert.match(src, /key: "badges",[\s\S]{0,650}squadBadgeKey\(r\.squad\)/);
+  assert.match(src, /key: "badges",[\s\S]{0,750}squadBadgeKey\(r\.squad\)/);
 });
 
 // #9447 (ejer 18/12): tal og enhed i sumlinjen står på én linje; kun i nødtrinnet
