@@ -3,6 +3,8 @@ import { useParams, useNavigate, Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import RiderLink from "../components/RiderLink";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
+import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
+import { stripTabCount } from "../lib/titlesTabCounts.ts";
 import { ageBadgeKey } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import OnlineBadge from "../components/OnlineBadge";
@@ -134,6 +136,9 @@ export default function ManagerProfilePage() {
   const { t } = useTranslation("team");
   const { t: tCommon } = useTranslation("common");
   const { t: tRider } = useTranslation("rider");
+  const titlesTabCounts = useTitlesTabCounts();
+  // #9447: bag titles_tabcounts_9447 uden tal; antallet står allerede på siden.
+  const countLabel = (/** @type {string} */ label) => titlesTabCounts ? stripTabCount(label) : label;
   // #3071: sæson-referenceår til alders-badget (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
   const [data, setData]       = useState(null);
@@ -264,9 +269,9 @@ export default function ManagerProfilePage() {
 
   const TABS = [
     { key: "overview",     label: t("manager.tabOverview") },
-    { key: "riders",       label: t("manager.tabRiders", { count: riders.length }) },
+    { key: "riders",       label: countLabel(t("manager.tabRiders", { count: riders.length })) },
     { key: "season",       label: t("manager.tabSeason") },
-    { key: "achievements", label: t("manager.tabAchievements", { unlocked: unlockedCount, total: achievements.length }) },
+    { key: "achievements", label: titlesTabCounts ? t("manager.achievements") : t("manager.tabAchievements", { unlocked: unlockedCount, total: achievements.length }) },
   ];
 
   // #2849 bølge 5 — hero stat-række: sidens nøgletal (trup, sæsoner, transfers,
