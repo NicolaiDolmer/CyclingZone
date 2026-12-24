@@ -290,6 +290,15 @@ video {
 /* #8725: beta-kontakten sentence_case_8725 sætter data-sentence-case på <html>;
    `sentence:` slår kittets små versal-labels fra (lib/sentenceCaseFlag.ts). */
 @custom-variant sentence (&:is([data-sentence-case] *));
+/* #8419: `wide-table:` er `sm:` for en tabel, der ogsaa kan staa i et smalt kort paa pc (planlaegning ved siden af
+   loebslisten): under [data-narrow-table] vises telefonens udgave, saa ingen tal ligger uden for kortet. */
+@custom-variant wide-table {
+  @media (width >= 40rem) {
+    &:not(:where([data-narrow-table] *)) {
+      @slot;
+    }
+  }
+}
 
 /* `inline`: utilities get the VALUE, not var(--token). Required because the
    project's own :root tokens reuse Tailwind's namespaces (--radius-sm = 5px,

@@ -302,6 +302,10 @@ export function previewPeakBoard() {
         lastname: rest.join(" "),
         nationality: NATIONS[i] ?? null,
         primaryType: type,
+        secondaryType: null,
+        age: 21 + (i % 13),
+        abilities: abilities(ab),
+        registeredRaceIds: RACES.filter((_, k) => (i + k) % 3 === 0).map((r) => r.id),
         squad: "senior",
         rating: Math.round(Object.values(ab).reduce((s, v) => s + v, 0) / Math.max(1, Object.values(ab).length)),
         form,
@@ -325,7 +329,7 @@ export function previewPeakBoard() {
           }),
       };
     }),
-    races: RACES.map((r, i) => ({ id: r.id, name: r.name, terrain: TERRAIN.get(r.id) ?? null, isMine: true, started: false, date: day(RACE_DEFS[i][4]), dateEnd: day(RACE_DEFS[i][5]) })),
+    races: RACES.map((r, i) => ({ id: r.id, name: r.name, terrain: TERRAIN.get(r.id) ?? null, isMine: true, started: false, date: day(RACE_DEFS[i][4]), dateEnd: day(RACE_DEFS[i][5]), demandVector: r.demandVector, raceDays: r.stages, peakWindow: { window_start: day(RACE_DEFS[i][4] - 3), window_end: day(RACE_DEFS[i][5] + 1) } })),
   };
 }
 

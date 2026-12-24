@@ -12,10 +12,12 @@
 // TASTE/PAGE_TEMPLATES: hairline-kort med 5 px radius, ingen skygger, guld kun på den ene
 // knap og som guld-tekst på det aktive valg, tabulære tal.
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import StatusBadgeJs from "../ui/StatusBadge.jsx";
 import { LockIcon as LockIconJs } from "../ui/index.js";
 import { Button } from "../race/stagePageV2/ui.ts";
 import type { TacticsSaveBadge } from "./tacticsPanelModel.ts";
+import { useTacticsStatusSlot } from "./tacticsLayout.ts";
 import { PhoneSaveContext, PhoneSaveLine } from "./mobile/PhoneSave.tsx"; // #8386: telefonen
 import { PhoneChoiceField, PhoneTeamPlanField, UnsavedStagesBar, type PhoneChoice } from "./mobile/PhoneTeamFields.tsx";
 
@@ -80,8 +82,18 @@ function SaveBadge({ badge, labels }: { badge: TacticsSaveBadge; labels: Tactics
 }
 
 export default function TacticsPanel({ route, teamPlan, title, actions = null, note = null, team, teamNote = null, board, legend = null, footer, phone = null }: TacticsPanelProps) {
+  // #8419: på planlægningssiden står status ved hovedets gem-knap; her i bunden kun, når ingen har bedt om den.
+  const statusSlot = useTacticsStatusSlot();
+  const statusAtSave = statusSlot && !footer.locked && (footer.badge === "saved" || footer.badge === "unsaved" || footer.badge === "problem") ? statusSlot : null;
   return (
     <PhoneSaveContext.Provider value={phone ? footer : null}>
+    {statusAtSave && createPortal(
+      <div data-tactics-status-at-save className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-cz-2" role="status">
+        <SaveBadge badge={footer.badge} labels={footer.badgeLabels} />
+        {footer.badge === "problem" && <div className="min-w-0">{footer.statusLine}</div>}
+      </div>,
+      statusAtSave,
+    )}
     <div data-tactics-panel="v6c" className="@container/tactics flex min-w-0 flex-col gap-3">
       {phone && phone.unsavedStages.length > 0 && <div className={HIDE_ON_DESK}><UnsavedStagesBar stages={phone.unsavedStages} /></div>}
       {route}
@@ -123,8 +135,8 @@ export default function TacticsPanel({ route, teamPlan, title, actions = null, n
         ) : (
           <div className="mt-3 flex flex-col gap-3 border-t border-cz-border pt-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-cz-2">
-              <span className={`contents ${phone ? HIDE_ON_PHONE : ""}`}><SaveBadge badge={footer.badge} labels={footer.badgeLabels} /></span>
-              <div className="min-w-0">{footer.statusLine}</div>
+              {!statusAtSave && <span className={`contents ${phone ? HIDE_ON_PHONE : ""}`}><SaveBadge badge={footer.badge} labels={footer.badgeLabels} /></span>}
+              {!(statusAtSave && footer.badge === "problem") && <div className="min-w-0">{footer.statusLine}</div>}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               {footer.copyLabel && (
