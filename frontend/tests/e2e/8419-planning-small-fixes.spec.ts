@@ -69,6 +69,9 @@ test("en afsluttet sæson tilbyder ikke at tilføje ryttere", async ({ page, isM
   if (isMobile) {
     await expect(matrix.getByText("+", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Ikke udtaget. Tryk for at udtage")).toHaveCount(0);
+    // Tomme raekker er lige saa hoeje som raekker med en rolle.
+    const heights = await matrix.locator("tbody tr").evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   }
   await shot(page, "afsluttet");
 });

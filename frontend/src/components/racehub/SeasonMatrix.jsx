@@ -557,7 +557,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
                       cellTitle(rider, selectedMobileRace, role),
                       trainedToday ? trainNowCopyFor(selectedMobileRace.id).rider : null,
                     ].filter(Boolean).join(" · ")}
-                    className={`w-full min-h-11 px-1 text-xs tabular-nums ${role == null ? "text-cz-3" : roleBadgeClass(role)} ${selectedMobileRace.withdrawn ? "opacity-40" : ""} ${trainedToday ? "text-cz-3" : ""}`}
+                    className={`block w-full min-h-11 px-1 text-xs tabular-nums ${role == null ? "text-cz-3" : roleBadgeClass(role)} ${selectedMobileRace.withdrawn ? "opacity-40" : ""} ${trainedToday ? "text-cz-3" : ""}`}
                     style={trainedToday ? LOCK_HATCH : undefined}
                   >
                     {role == null ? (trainedToday ? <LockIcon size={11} className="mx-auto" aria-hidden="true" /> : (fit ?? (isFixed(selectedMobileRace) ? "" : "+"))) : (selectedMobileRace.restGameDays?.includes(day.gameDay) ? <LockIcon size={11} className="mx-auto" /> : <>{ROLE_LETTER[role]}{fit != null && <span className={`ms-1 ${FIT_TEXT[fitTier(fit)]}`}>{fit}</span>}</>)}
