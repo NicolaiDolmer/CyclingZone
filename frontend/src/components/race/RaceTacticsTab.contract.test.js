@@ -355,6 +355,13 @@ test("#6912: computer og telefon viser den samme linje under holdets valg, og se
   assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "dagens linje står ét sted");
 });
 
+test("#8355: computer og telefon viser den samme linje under holdets valg, og et endagsløb nævner intet klassement", () => {
+  has(panelV6c, 'if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");');
+  has(panelV6c, "{stanceNote(order.breakaway_stance)}");
+  has(panelV6c, "note: stanceNote(stance)");
+  assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "linjen står ét sted");
+});
+
 test("#8297: panelet har præcis én guldknap, og den gemmer", () => {
   assert.equal((panel.match(/variant="primary"/g) || []).length, 1);
   assert.match(panel, /<Button variant="primary"[^>]*onClick=\{footer\.onSave\}/);

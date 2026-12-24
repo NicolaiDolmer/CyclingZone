@@ -346,7 +346,7 @@ export default function RaceSelectionPanel({
       ? (outlook.emptySelection ? "willNotStartEmpty" : "willNotStart")
       : outlook.kind === "assistantFills"
         ? (outlook.emptySelection ? "assistantFillsEmpty" : "partialHint")
-        : "partialHintShort"}`, outlook)
+        : outlook.kind === "assistantFillsToMin" ? "partialHintToMin" : "partialHintStarts"}`, outlook)
     : null;
   const saving = status === "saving";
   // #3310 quality-fix: Auto-select kører en server-mutation (delete+insert) på samme
@@ -588,7 +588,7 @@ export default function RaceSelectionPanel({
       <div className="px-4 py-3 border-b border-cz-border flex flex-col sm:flex-row sm:items-center justify-between gap-1">
         <div>
           <h2 className="font-semibold text-cz-1 text-sm">{t("selection.title")}</h2>
-          <p className="text-cz-3 text-xs">{t("selection.subtitle", errParams)}</p>
+          <p className="text-cz-3 text-xs">{t("selection.subtitle", { max: size.max, min: MIN_RACE_ENTRIES })}</p>
           <p data-testid="selection-min-hint" className="text-cz-3 text-xs">{t("selection.minHint", { min: MIN_RACE_ENTRIES })}</p>
         </div>
         <span className="text-xs font-mono text-cz-2 whitespace-nowrap">

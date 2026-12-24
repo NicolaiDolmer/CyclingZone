@@ -1,0 +1,38 @@
+/* #9327 (TASTE P26): moderne CSS som ekstra lag. Alt herunder står bag
+   @supports, så en browser uden understøttelse ser præcis det samme som før.
+   Filen er uden for @layer med vilje: den skal kunne afløse Tailwind-klasser. */
+
+/* 1. Streger mellem felter tegnet af selve gitteret (følger rækkebrydning).
+   `row-rule` er feature-testen: `column-rule` findes overalt til spalter.
+   Kun under sm: fra sm og op er rækken uændret. */
+@supports (row-rule: 1px solid) {
+  @media not all and (min-width: 40rem) {
+    .cz-field-rules {
+      column-rule: 1px solid var(--border);
+      row-rule: 1px solid var(--border);
+      /* Ingen lodret stump ved et tomt felt til sidst i gitteret. */
+      column-rule-visibility-items: between;
+      row-rule-visibility-items: around;
+    }
+  }
+}
+
+/* 2. Rul over et vindue fortsætter ikke ned i siden bagved. Laget skal være en rullecontainer
+   (`overflow: hidden`) for at kunne holde på rullet.
+   Undtaget: små opslag, der skal lukke, når siden ruller (`data-closes-on-scroll`). */
+@supports (overscroll-behavior: contain) {
+  [role="dialog"][aria-modal="true"]:not([data-closes-on-scroll]),
+  .fixed.inset-0:has(> [aria-modal="true"]) {
+    overscroll-behavior: contain;
+  }
+  .cz-overlay-backdrop,
+  .absolute.inset-0:has(~ [aria-modal="true"]) {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  /* Små bekræftelsesvinduer uden egen rulning. Vinduer, der selv ruller, skal
+     beholde deres rulning. */
+  .relative.z-10[role="dialog"][aria-modal="true"]:not([class*="overflow"]) {
+    overflow: hidden;
+  }
+}

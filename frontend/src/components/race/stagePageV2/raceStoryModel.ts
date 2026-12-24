@@ -400,7 +400,11 @@ function attachNarratives(lines: StoryLine[], story: RaceStory, cast: Cast, cont
     const description = describeEvent(event, { riderNameById: names, teamNameById: context.teamNameById });
     if (!description) continue;
     const id = matches[0].id;
-    extra.set(id, [...(extra.get(id) ?? []), description]);
+    // Et udbrud, der hentes i flere dele, er én linje; delenes ens forklaring står der kun én gang.
+    const told = extra.get(id) ?? [];
+    const same = JSON.stringify([description.key, description.params]);
+    if (told.some((one) => JSON.stringify([one.key, one.params]) === same)) continue;
+    extra.set(id, [...told, description]);
   }
   return lines.map(line => extra.has(line.id) ? { ...line, narratives: extra.get(line.id) } : line);
 }

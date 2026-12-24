@@ -785,6 +785,21 @@ features:
     note: "Nøgle auction_no_fall_9390 uden række (off). Før tænding: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607)."
 
 
+  - id: auctions-across-season-change
+    area: market
+    title_en: Auctions across season change
+    title_da: Auktioner kører hen over sæsonskiftet
+    state: building
+    flag: auctions_cross_season_8875
+    # Databasen afviser den sammen med auction_no_fall_9390: 9390 udskyder loennen for et hold, der foerer en
+    # auktion, saa ens hold behandles forskelligt.
+    ssot: docs/TRANSFER_MARKET_RULES.md
+    epic: 8875
+    verified: 2026-12-22
+    decision: ejer-beslutning
+    decide_by: 2026-12-26
+    note: "Slukket."
+
   - id: settle-race-session-after-stage
     area: training
     title_en: Race session settles when the stage is decided
@@ -875,19 +890,41 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
+  - id: titles-tabcounts-9447
+    area: squad
+    title_en: Menu titles and tab counts
+    title_da: Sidetitler og fanetal
+    state: building
+    flag: titles_tabcounts_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Kun visning. Rest i PR."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: keyboard-shortcuts-6915
     area: squad
     title_en: Keyboard shortcuts
     title_da: Tastaturgenveje
-    state: beta
+    state: live
     flag: keyboard_shortcuts_6915
     epic: 6915
-    verified: 2026-12-18
-    note: "Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12."
-    decision: ejer-beslutning
-    decide_by: 2027-01-17
+    verified: 2026-12-23
+    note: "On for alle siden 23/12-2026 (ejer-ja samme dag); beta fra 18/12."
     roadmap_en: "Get around the game with your keyboard: ? shows every shortcut, / jumps to search."
     roadmap_da: "Kom rundt i spillet med tastaturet: ? viser alle genveje, / hopper til søgning."
+
+  - id: empty-states-9447
+    area: squad
+    title_en: Empty pages with real content
+    title_da: Tomme sider med rigtigt indhold
+    state: building
+    flag: empty_states_9447
+    epic: 9447
+    verified: 2026-12-22
+    note: "Slukket. Ønskeliste, Transfers og rytterdatabasen først."
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
 
   - id: contracts
     area: squad
@@ -1429,6 +1466,18 @@ features:
     verified: 2026-12-18
     note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
 
+  - id: season-change-page
+    area: season
+    title_en: Season change page
+    title_da: Siden Sæsonskiftet
+    state: building
+    ssot: docs/SEASON_TRANSITION_CHECKLIST.md
+    epic: 9785
+    verified: 2026-12-23
+    decision: taend
+    decide_by: 2026-12-25
+    note: "Off, kontakt season_change_page_9785. Tegning: ejer-ja 23/12. Ejeren ser rigtige billeder før merge og tænder selv."
+
   - id: season-auto-transition
     area: season
     title_en: Automatic season transition cron
@@ -1819,14 +1868,12 @@ features:
     area: board
     title_en: Board team profile from abilities
     title_da: Bestyrelsens holdprofil fra evnerne
-    state: building
+    state: live
     flag: board_profile_abilities_9545
     ssot: docs/BOARD_RULES.md
     epic: 9545
-    verified: 2026-12-18
-    note: "Off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12."
-    decision: taend
-    decide_by: 2026-12-25
+    verified: 2026-12-23
+    note: "On i prod siden 23/12-2026 kl. 12.46 (ejer-ja samme dag); måles igen før og efter sæsonskiftet 26/12."
 
   - id: board-firing-and-review
     area: board
@@ -2038,6 +2085,17 @@ features:
     epic: 9514
     verified: 2026-12-23
     note: "season_digest_9514 (#9520) og calm_inbox_9514 (#9519): on for alle 20/12 efter ejer-ja."
+
+  - id: race-centre-v2
+    area: race-day
+    title_en: New Race Centre with your live race first
+    title_da: Nyt Løbscenter med dit løb først
+    state: building
+    epic: 9723
+    verified: 2026-12-22
+    note: "Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs."
+    decision: ejer-beslutning
+    decide_by: 2026-12-29
 
   - id: discord-player-dm-switch
     area: ops

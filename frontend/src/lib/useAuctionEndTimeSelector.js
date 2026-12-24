@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabase";
+import { gameBoundaryText, retireeAuctionLimit } from "./auctionSeasonChange.ts";
 import {
   defaultEndWallClock,
   gameWallClockToUTC,
@@ -26,8 +27,10 @@ function withMinHours(cfg, minHours) {
   return minHours != null ? { ...cfg, min_hours: Math.max(cfg.min_hours ?? 0, minHours) } : cfg;
 }
 
-/** @param {{ active?: boolean, minHours?: number | null }} [opts] */
-export function useAuctionEndTimeSelector({ active = true, minHours = null } = {}) {
+// #8875: mustEndBefore er sat for en rytter, der stopper karrieren ved sæsonskiftet:
+// forslaget ligger før skiftet, og et senere valg afvises med serverens ord.
+/** @param {{ active?: boolean, minHours?: number | null, mustEndBefore?: string | null }} [opts] */
+export function useAuctionEndTimeSelector({ active = true, minHours = null, mustEndBefore = null } = {}) {
   const [auctionWindow, setAuctionWindow] = useState(null);
   const [endWall, setEndWall] = useState("");
 
@@ -53,8 +56,17 @@ export function useAuctionEndTimeSelector({ active = true, minHours = null } = {
     return () => { cancelled = true; };
   }, [active, auctionWindow]);
 
-  const endTimeIssue = auctionWindow && endWall
-    ? getEndTimeIssue(endWall, new Date(), withMinHours(auctionWindow, minHours))
+  const windowCfg = auctionWindow ? withMinHours(auctionWindow, minHours) : null;
+  const retiree = windowCfg
+    ? retireeAuctionLimit(mustEndBefore, { minHours: windowCfg.min_hours, maxHours: windowCfg.max_hours })
+    : null;
+  const latestEndWall = retiree?.latestEndWall ?? null;
+  useEffect(() => {
+    if (latestEndWall) setEndWall((wall) => (wall > latestEndWall ? latestEndWall : wall));
+  }, [latestEndWall]);
+  const endTimeIssue = windowCfg && endWall
+    ? getEndTimeIssue(endWall, new Date(), windowCfg)
+      ?? (latestEndWall && endWall > latestEndWall ? { code: "rider_retires_at_season_change", boundaryAt: retiree && gameBoundaryText(retiree.mustEndBefore) } : null)
     : null;
   const endHours = endWall ? windowHoursForWallClock(endWall, auctionWindow || {}) : null;
   // null når feltet endnu ikke er klar/gyldigt — kalderen sender da IKKE

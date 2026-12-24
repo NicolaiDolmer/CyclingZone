@@ -24,6 +24,7 @@ import { V6PoolButtons } from "../components/race/v6/V6EditionSwitch.tsx"; // #5
 import RacePeekCard from "../components/calendar/RacePeekCard.tsx"; // #6514
 import CalendarViewSwitch from "../components/calendar/CalendarViewSwitch.tsx"; // #6683
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { SENTENCE_CASE } from "../components/ui/sentenceCase.ts";
 import { effectiveCalendarView } from "../lib/calendarTable.ts"; // #6683
 import { divisionLabel } from "../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 
@@ -57,7 +58,8 @@ function copenhagenTodayISO() {
 }
 
 
-export default function CalendarPage() {
+/** `waiting` (#9785): linjen over kalenderen hentes endnu. Kalenderen kommer frem sammen med den og rykker derfor ikke. */
+export default function CalendarPage({ embedded = false, waiting = false }) {
   const { t, i18n } = useTranslation(["calendar", "common"]);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(/** @type {any} */ (null));
@@ -259,7 +261,7 @@ export default function CalendarPage() {
     return params;
   }, { replace: true });
 
-  if (loading) return <PageLoader label={t("loadingAria")} />;
+  if (loading || waiting) return <PageLoader label={t("loadingAria")} />;
 
   // #4165: sæson-listen overlever en fejlet hentning (seasonsMeta), så vælgeren
   // stadig er der at klikke på når svaret for én sæson fejler.
@@ -276,6 +278,7 @@ export default function CalendarPage() {
     return (
       <div>
         <CalendarControls
+          embedded={embedded}
           t={t} division={division} onDivision={setDivision} data={data}
           availableSeasons={availableSeasons} seasonNumber={displaySeasonNumber} onSeasonChange={onSeasonChange}
         />
@@ -298,6 +301,7 @@ export default function CalendarPage() {
     return (
       <div>
         <CalendarControls
+          embedded={embedded}
           t={t} division={division} onDivision={setDivision} data={data}
           availableSeasons={availableSeasons} seasonNumber={displaySeasonNumber} onSeasonChange={onSeasonChange}
         />
@@ -310,7 +314,7 @@ export default function CalendarPage() {
     );
   }
 
-  const monthLabel = cursor ? formatMonth(cursor, i18n.language) : "";
+  const monthLabel = cursor ? formatMonth(cursor, i18n.language, !embedded) : "";
   const divisionTree = data.divisions || [];
   // #2756: puljerne i den valgte division — kun til pulje-vælgeren.
   const tierPools = division != null ? (divisionTree.find((d) => d.division === division)?.pools || []) : [];
@@ -327,6 +331,7 @@ export default function CalendarPage() {
           (ellers var den virkningsløs på Mit hold / Alle hold — CodeRabbit #14). */}
       {!libraryV2 && (
         <CalendarControls
+          embedded={embedded}
           t={t}
           eyebrow={eyebrow}
           division={division}
@@ -356,7 +361,7 @@ export default function CalendarPage() {
         // sæson står i samme linje, så der er tre lag kontroller i stedet for fem.
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-cz-border pb-3" data-testid="calendar-toolbar">
           <div className="flex items-center gap-2">
-            <span className="text-xs uppercase tracking-[0.12em] text-cz-3">{t("scope.label")}</span>
+            <span className={`text-xs uppercase tracking-[0.12em] text-cz-3 ${SENTENCE_CASE}`}>{t("scope.label")}</span>
             <Select
               size="sm"
               value={scopeValue}
@@ -390,10 +395,10 @@ export default function CalendarPage() {
           <CalendarViewSwitch t={t} view={view} onChange={setView} />
           <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-2">
             {view === "calendar" && (
-              <MonthNav t={t} label={monthLabel} onStep={stepCursor} />
+              <MonthNav embedded={embedded} t={t} label={monthLabel} onStep={stepCursor} />
             )}
             {availableSeasons.length > 1 && (
-              <SeasonSelect t={t} availableSeasons={availableSeasons} seasonNumber={displaySeasonNumber} onSeasonChange={onSeasonChange} />
+              <SeasonSelect t={t} availableSeasons={availableSeasons} seasonNumber={displaySeasonNumber} onSeasonChange={onSeasonChange} embedded={embedded} />
             )}
             {eyebrow && <span className="text-[13px] text-cz-2">{eyebrow}</span>}
           </div>
@@ -418,13 +423,13 @@ export default function CalendarPage() {
           ))}
         </div>
 
-        <MonthNav t={t} label={monthLabel} onStep={stepCursor} />
+        <MonthNav embedded={embedded} t={t} label={monthLabel} onStep={stepCursor} />
       </div>
 
       {/* Division dropdown only matters on the "divisions" tab */}
       {effectiveTab === "divisions" && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs uppercase tracking-[0.12em] text-cz-3">{t("divisionMenu.label")}</span>
+          <span className={`text-xs uppercase tracking-[0.12em] text-cz-3 ${SENTENCE_CASE}`}>{t("divisionMenu.label")}</span>
           <Select
             size="sm"
             value={division ?? ""}
@@ -476,7 +481,7 @@ export default function CalendarPage() {
           <div className="grid grid-cols-7 border-l border-t border-cz-border">
             {WEEKDAY_KEYS.map((k) => (
               <div key={k} className="border-r border-cz-border bg-cz-subtle px-2 py-1.5 text-center">
-                <span className="font-data text-3xs font-bold uppercase tracking-[0.14em] text-cz-3">{t(`weekday.${k}`)}</span>
+                <span className={`font-data text-3xs font-bold uppercase tracking-[0.14em] text-cz-3 ${SENTENCE_CASE}`}>{t(`weekday.${k}`)}</span>
               </div>
             ))}
           </div>
@@ -541,7 +546,7 @@ export default function CalendarPage() {
       {/* Legend + filter */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-cz-border pt-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <span className="font-data text-3xs font-bold uppercase tracking-[0.14em] text-cz-3">{t("legend.title")}</span>
+          <span className={`font-data text-3xs font-bold uppercase tracking-[0.14em] text-cz-3 ${SENTENCE_CASE}`}>{t("legend.title")}</span>
           {LEGEND_TYPES.map((type) => (
             <TerrainTypeGlyph key={type} profileType={type} size={20} showLabel className="gap-1.5 text-cz-2" labelClassName="text-xs" />
           ))}
@@ -570,7 +575,7 @@ export default function CalendarPage() {
 // ("Sæson N · X løbsdage") flyttede fra den nedlagte PageHeader-subtitle herind
 // som venstre side af kontrolrækken; selects er T2's filterbar-slot
 // (docs/design/PAGE_TEMPLATES.md).
-function CalendarControls({ t, eyebrow = null, division, onDivision, data, availableSeasons = [], seasonNumber = null, onSeasonChange }) {
+function CalendarControls({ embedded = false, t, eyebrow = null, division, onDivision, data, availableSeasons = [], seasonNumber = null, onSeasonChange }) {
   const divisionTree = data?.divisions || [];
   if (!eyebrow && availableSeasons.length <= 1 && divisionTree.length === 0) return null;
   return (
@@ -580,7 +585,7 @@ function CalendarControls({ t, eyebrow = null, division, onDivision, data, avail
         {/* #2449: sæson-vælger — kun vist når der findes mere end én oprettet sæson
             (S1/S2/...), så managers kan planlægge mod næste sæsons program FØR den starter. */}
         {availableSeasons.length > 1 && (
-          <SeasonSelect t={t} availableSeasons={availableSeasons} seasonNumber={seasonNumber} onSeasonChange={onSeasonChange} />
+          <SeasonSelect t={t} availableSeasons={availableSeasons} seasonNumber={seasonNumber} onSeasonChange={onSeasonChange} embedded={embedded} />
         )}
         {/* Top-right division selector (mirrors the wireframe's "Division 1 ▾"). */}
         {divisionTree.length > 0 && (
@@ -602,42 +607,43 @@ function CalendarControls({ t, eyebrow = null, division, onDivision, data, avail
   );
 }
 
-function SeasonSelect({ t, availableSeasons, seasonNumber, onSeasonChange }) {
+function SeasonSelect({ t, availableSeasons, seasonNumber, onSeasonChange, embedded = false }) {
   return (
     <Select
       size="sm"
       value={seasonNumber ?? ""}
       onChange={(e) => onSeasonChange?.(e.target.value === "" ? null : Number(e.target.value))}
-      className="w-24"
+      className={embedded ? "w-36" : "w-24"}
       aria-label={t("seasonMenu.label")}
     >
       {availableSeasons.map((s) => (
-        <option key={s.id} value={s.number}>{t("seasonMenu.option", { number: s.number })}</option>
+        <option key={s.id} value={s.number}>{t(embedded ? "seasonMenu.optionLong" : "seasonMenu.option", { number: s.number })}</option>
       ))}
     </Select>
   );
 }
 
 // #7461: måned-pilene deles af fanerækken (flag off) og "Vis"-linjen (race_library_v2).
-function MonthNav({ t, label, onStep }) {
+function MonthNav({ t, label, onStep, embedded = false }) {
+  const target = embedded ? "inline-flex h-11 w-11 items-center justify-center sm:h-8 sm:w-8" : "p-1.5";
   return (
     <div className="flex items-center gap-1">
       <button
         type="button"
         onClick={() => onStep(-1)}
         aria-label={t("prevMonth")}
-        className="rounded-cz p-1.5 text-cz-2 hover:bg-cz-subtle hover:text-cz-1 transition-colors"
+        className={`rounded-cz ${target} text-cz-2 hover:bg-cz-subtle hover:text-cz-1 transition-colors`}
       >
         <ChevronLeftIcon size={18} aria-hidden="true" />
       </button>
-      <span className="font-display text-lg uppercase tracking-wide text-cz-1 tabular-nums min-w-34 text-center">
+      <span className={embedded ? "min-w-34 text-center text-sm font-semibold tabular-nums text-cz-1 first-letter:uppercase" : "font-display text-lg uppercase tracking-wide text-cz-1 tabular-nums min-w-34 text-center"}>
         {label}
       </span>
       <button
         type="button"
         onClick={() => onStep(1)}
         aria-label={t("nextMonth")}
-        className="rounded-cz p-1.5 text-cz-2 hover:bg-cz-subtle hover:text-cz-1 transition-colors"
+        className={`rounded-cz ${target} text-cz-2 hover:bg-cz-subtle hover:text-cz-1 transition-colors`}
       >
         <ChevronRightIcon size={18} aria-hidden="true" />
       </button>
@@ -673,7 +679,7 @@ function DayCell({ cell, entries, todayISO, t, onExpand, dayCap, onPeek = null, 
       <div className="mb-1 flex items-center justify-between">
         <span className={`font-data text-xs tabular-nums ${isToday ? "font-bold text-cz-1" : "text-cz-3"}`}>{cell.day}</span>
         {isToday && (
-          <span className="font-data text-3xs font-bold uppercase tracking-[0.12em] text-cz-on-accent bg-cz-accent px-1 py-px rounded-cz">
+          <span className={`font-data text-3xs font-bold uppercase tracking-[0.12em] text-cz-on-accent bg-cz-accent px-1 py-px rounded-cz ${SENTENCE_CASE}`}>
             {t("today")}
           </span>
         )}
@@ -812,13 +818,13 @@ function ymOfToday() {
   return { year: +iso.slice(0, 4), month: +iso.slice(5, 7) };
 }
 
-function formatMonth({ year, month }, locale) {
+function formatMonth({ year, month }, locale, caps) {
   const label = new Intl.DateTimeFormat(locale || "en", {
     timeZone: "Europe/Copenhagen",
     month: "long",
     year: "numeric",
   }).format(new Date(Date.UTC(year, month - 1, 15)));
-  return label.toUpperCase();
+  return caps ? label.toUpperCase() : label;
 }
 
 // #2756: dag-modalens titel. Bygger datoen fra "YYYY-MM-DD"-strengen selv (aldrig

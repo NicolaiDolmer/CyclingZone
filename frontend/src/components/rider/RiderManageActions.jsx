@@ -131,6 +131,8 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
   // knappens disabled-state.
   const [extendCapped, setExtendCapped] = useState(false);
   const [extendCapSeason, setExtendCapSeason] = useState(null);
+  // #8875: kontrakten udløb, mens han lå på auktion hen over sæsonskiftet. Så er der ingen knap.
+  const [extendImpossible, setExtendImpossible] = useState(false);
   // #3186: Sentry CYCLINGZONE-45 blev ved med at logge afviste rider_extend_quote-
   // kald EFTER #3164 gik live (5 af 10 hændelser lå EFTER PR #3169, spredt over
   // 3 dage, alle mobil Safari). Root cause: knappen startede ENABLED mens det
@@ -201,6 +203,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
     setExtendCapped(false);
     setExtendCapSeason(null);
     setExtendCapInfo(null);
+    setExtendImpossible(false);
     (async () => {
       setExtendLoading(true);
       try {
@@ -212,6 +215,8 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
         } else if (data?.errorCode === "contract_extension_cap_reached") {
           setExtendCapped(true);
           setExtendCapSeason(data?.errorParams?.maxSeason ?? null);
+        } else if (/** @type {any} */ (data)?.errorCode === "rider_on_auction_contract_expired") {
+          setExtendImpossible(true);
         }
         // Andre fejl (fx netværk) ignoreres stille her — openExtend() forsøger
         // igen og viser den rigtige fejlbesked hvis spilleren rent faktisk klikker.
@@ -360,7 +365,7 @@ export default function RiderManageActions({ rider, onChanged, marketActions = n
   // Forlæng kontrakt (#1720) — delt panel for BÅDE senior- og akademi-ryttere
   // (#2179: akademi-ryttere kan forlænge direkte, ingen op-/nedrykning krævet).
   // Samme knap/panel-markup begge steder, kun placeringen i rækken varierer.
-  const extendPanel = (
+  const extendPanel = extendImpossible ? null : (
     <div className="contents">
       {/* #2718: triggeren viser selv at den henter vilkårene — ellers ser det
           ud som om klikket ikke gjorde noget mens requesten er undervejs.

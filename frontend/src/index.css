@@ -24,6 +24,7 @@
    tailwind.config.test.mjs fails if a file under src/ carries
    className/class= without being covered here. */
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import './styles/modernCss.css'; /* #9327: ekstra lag bag @supports */
 @source '../index.html';
 @source './**/*.{js,jsx,ts,tsx}';
 

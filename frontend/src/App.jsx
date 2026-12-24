@@ -25,6 +25,7 @@ import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
 import AuthLoading from "./components/ui/AuthLoading.tsx";
 import UnknownRoute from "./components/routing/UnknownRoute.tsx"; // #9081
+import { installRouteCodePreload } from "./lib/routeCodePreload.ts"; // #8009
 
 // Layout + analytics integrations lazy-loaded for #479: public routes
 // (/founder-supporter, /login, /privacy-*) ikke betaler for app-shell + Clarity/Vercel
@@ -165,7 +166,33 @@ const PlanningHubPage = lazy(() => import("./pages/PlanningHubPage"));
 // #7535: den nye planlaegningsside. Egen lazy chunk; ruten sender videre til /planning, naar kontakten
 // planning_workbench er slukket (standard), saa den nuvaerende side er uaendret.
 const PlanningWorkbenchPage = lazy(() => import("./pages/PlanningWorkbenchPage.js"));
+const SeasonChangePage = lazy(() => import("./pages/SeasonChangePage.tsx")); // #9785
 const StaffProfilePage = lazy(() => import("./pages/StaffProfilePage"));
+
+// #8009: hvilken side et internt link peger på, så koden kan hentes, når linket
+// trykkes ned. Adminsider og rene redirects står bevidst ikke her.
+/** @type {[string, import("./lib/routeCodePreload.ts").PreloadablePage][]} */
+const PRELOAD_TABLE = [
+  ["/dashboard", DashboardPage], ["/riders", RidersPage], ["/riders/:id", RiderStatsPage],
+  ["/staff/:id", StaffProfilePage], ["/auctions", AuctionsPage], ["/auctions/history", AuctionHistoryPage],
+  ["/transfers", TransfersPage], ["/team", TeamPage], ["/teams/:id", TeamProfilePage],
+  ["/standings", RankingsHubPage], ["/board", BoardroomRoute], ["/board/meeting", AnnualMeetingRoute],
+  ["/sponsors", SponsorsPage], ["/notifications", NotificationsPage], ["/forum", ForumPage],
+  ["/forum/:postId", ForumPostPage], ["/compare", RiderComparePage], ["/profile", ProfilePage],
+  ["/pro", ProUpgradePage], ["/watchlist", WatchlistPage], ["/planning", PlanningHubPage],
+  ["/planning/workbench", PlanningWorkbenchPage], ["/planning/season-change", SeasonChangePage], // #9785
+  ["/races/:raceId", RaceDetailPage], ["/seasons", SeasonEndPage],
+  ["/races/strategy", {}], // redirect: må ikke blive opfattet som et løb
+  ["/seasons/:seasonId", SeasonEndPage], ["/seasons/:seasonId/finance/:teamId", SeasonFinanceReport], ["/resultater", ResultaterPage],
+  ["/race-centre", RaceCentrePage], ["/race-archive/:raceSlug", RaceHistoryPage], ["/finance", FinancePage],
+  ["/managers/:teamId", ManagerProfilePage], ["/training", TrainingPage], ["/academy", AcademyPage],
+  ["/squads/:squad", SquadPage], ["/youth-races", YouthRacesPage], ["/klub", KlubPage],
+  ["/scouting", ScoutingCentralPage], ["/survey/:slug", SurveyPage], ["/help", HelpPage],
+  ["/rules", RulesPage], ["/patch-notes", PatchNotesPage], ["/roadmap", RoadmapPage],
+  ["/login", LoginPage], ["/privatlivspolitik", PrivacyPolicyPage], ["/privacy-policy", PrivacyPolicyPage],
+  ["/handelsbetingelser", TermsPage], ["/terms", TermsPageEn], ["/founder-supporter", FounderSupporterPage],
+];
+const PRELOAD_ROUTES = PRELOAD_TABLE.map(([path, page]) => ({ path, page }));
 
 // #3102 etape 3: /races er opløst — kalender-fanen (holdudtagelses-boardet) bor
 // i Planlægnings-hubben, verdens-kataloget i Resultat-hubbens Arkiv, og de
@@ -232,6 +259,8 @@ export default function App({ initialSession = undefined }) {
   const [mounted, setMounted] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  useEffect(() => installRouteCodePreload({ routes: PRELOAD_ROUTES }), []); // #8009
 
   useEffect(() => {
     if (pathname.replace(/\/+$/, "").toLowerCase() !== "/dashboard") return;
@@ -421,6 +450,8 @@ export default function App({ initialSession = undefined }) {
                 fane-mapping. */}
             <Route path="planning" element={<Suspense fallback={<PlanningSkeleton />}><PlanningHubPage /></Suspense>} />
             <Route path="planning/workbench" element={<Suspense fallback={<PlanningSkeleton />}><I18nReadyGate ns="planning" fallback={<PlanningSkeleton />}><PlanningWorkbenchPage /></I18nReadyGate></Suspense>} />
+            {/* #9785: "Sæsonskiftet" hører under Kalender i Planlægning. Er kontakten slukket, viser siden sin tomme tilstand. */}
+            <Route path="planning/season-change" element={<I18nReadyGate ns="seasonChange"><SeasonChangePage /></I18nReadyGate>} />
             <Route path="races" element={<RacesLegacyRedirect />} />
             <Route path="races/strategy" element={<Navigate to="/planning?tab=strategy" replace />} />
             <Route path="races/:raceId" element={<RaceDetailPage />} />
