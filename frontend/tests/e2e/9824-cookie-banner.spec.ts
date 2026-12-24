@@ -49,7 +49,16 @@ for (const [lang, names] of Object.entries(REJECT)) {
   });
 }
 
-test("banneret fylder cirka en femtedel af en telefon", async ({ page }) => {
+test("de to knapper er lige brede på computer, også på fransk", async ({ page }) => {
+  await open(page, "fr", 1440, 900);
+  const [no, yes] = await banner(page).locator(".grid > button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().width));
+  expect(no).toBeGreaterThan(0);
+  expect(Math.abs(no - yes)).toBeLessThan(1);
+  // 194 px før #9824: linksene skal blive på linje med knapperne.
+  expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(194);
+});
+
+test("banneret fylder højst cirka en fjerdedel af en telefon", async ({ page }) => {
   await open(page, "da", 390, 844);
   expect((await banner(page).boundingBox())!.height).toBeLessThanOrEqual(844 * 0.26);
   const small = await banner(page).locator("p, a, button").evaluateAll((all) => all.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 14).map((el) => el.textContent));

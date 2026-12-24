@@ -62,7 +62,7 @@ Nyt bygges på best practice. Gammelt flyttes, når det nye er målt og godt.
 
 ### Samtykkebanneret · P16 (#9824)
 
-To ens knapper på mindst 44 px ved siden af hinanden, links på linjen under, højst cirka en femtedel af skærmen på 390 x 844. Teksten i knapperne må ikke blive skåret af på 360 px på noget sprog. Reglen står i [TASTE](TASTE.md).
+To ens knapper på mindst 44 px ved siden af hinanden, links på linjen under, højst cirka en fjerdedel af skærmen på 390 x 844. Teksten i knapperne må ikke blive skåret af på 360 px på noget sprog. Reglen står i [TASTE](TASTE.md).
 
 ### Trykflader, rulleområder og sortering · P14, P16 og P20
 

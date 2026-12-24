@@ -190,12 +190,12 @@ export default function CookieBanner() {
         )}
 
         {/* Ja og nej er to ens knapper ved siden af hinanden, uden guld (#9824). */}
-        <div className={`${expanded ? "mt-2" : "mt-2.5"} shrink-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5`}>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
+        <div className={`${expanded ? "mt-2" : "mt-2.5"} shrink-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4`}>
+        <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={rejectAll}>{t("consent.rejectAll")}</Button>
           <Button variant="secondary" className="min-h-11 px-2! sm:min-w-44" onClick={acceptAll}>{t("consent.acceptAll")}</Button>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5">
+        <div className="flex flex-wrap items-center gap-x-5 sm:gap-x-4">
           {/* Linket bliver stående, så fokus ikke tabes, og et dobbelttryk ikke rammer linket ved siden af. */}
           <button type="button" className={LINK} aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>{t("consent.customize")}</button>
           <Link to={privacyPath} className={LINK}>{t("consent.privacyLink")}</Link>
