@@ -39,7 +39,7 @@ test("#6740 release: panel og sæsonmatrix viser did_not_start, ikke 'du har mel
   const didNotStartAt = panel.indexOf("if (data.did_not_start) {");
   assert.ok(didNotStartAt > 0 && didNotStartAt < panel.indexOf("if (data.withdrawn && data.lineup_locked) {"), "did_not_start foer withdrawnPanel");
   assert.match(matrix, /didNotStart: didNotStart\.has\(r\.id\)/);
-  assert.equal(matrix.match(/racehub\.status\.didNotStart/g)?.length, 3, "desktop + mobil + Rutematch");
+  assert.equal(matrix.match(/racehub\.status\.didNotStart/g)?.length, 4, "desktop + mobil + Rutematch + loebsnavnets titel (#8419)");
   // Hintet (tooltip + popover) siger did not start, aldrig "du har meldt fra".
   assert.equal(matrix.match(/withdrawnHintFor\(race\)/g)?.length, 2);
   // Kolonnen viser ingen afmeld/deltag-igen-knap for et hold der blev fjernet ved start.
