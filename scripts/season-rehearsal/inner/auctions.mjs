@@ -66,6 +66,28 @@ const bid = async (supabase, auctionId, teamId, amount) => (await supabase.rpc('
 const newAuction = (riderId, teamId, end) => ({ rider_id: riderId, seller_team_id: teamId, starting_price: PRICE, current_price: PRICE, min_increment: 1000,
   requested_start: new Date().toISOString(), calculated_end: end, status: 'active' });
 
+/**
+ * One auction, opened as the game does it. Whoever puts up a rider without a team has the first bid from the start
+ * (POST /auctions); #8875 refuses such an auction without one. Every other rider is bid on afterwards.
+ */
+export async function openAuction(supabase, rider, buyer, end, winner, more = {}) {
+  const row = { ...newAuction(rider.id, rider.team_id ?? buyer, end), ...more };
+  const bidsFirst = Boolean(winner && !rider.team_id && row.seller_team_id);
+  const { data, error } = await supabase.from('auctions').insert({ ...row, ...(bidsFirst && { current_bidder_id: winner }) }).select('id').single();
+  if (error) throw error;
+  if (bidsFirst) {
+    const { error: bidError } = await supabase.from('auction_bids')
+      .insert({ auction_id: data.id, team_id: winner, amount: PRICE, bid_time: new Date().toISOString(), triggered_extension: false });
+    if (bidError) throw bidError;
+  } else if (winner) {
+    const refused = await bid(supabase, data.id, winner, PRICE);
+    if (refused) throw refused;
+    const { error: leadError } = await supabase.from('auctions').update({ current_bidder_id: winner, current_price: PRICE }).eq('id', data.id);
+    if (leadError) throw leadError;
+  }
+  return data.id;
+}
+
 export async function seed(db, supabase) {
   await db.query(`CREATE TABLE rehearsal.auction_cases (kind text, auction_id uuid, rider_id uuid, team_id uuid, winner_id uuid);
     CREATE TABLE rehearsal.loans_before AS SELECT id FROM loans`);
@@ -86,15 +108,8 @@ export async function seed(db, supabase) {
 
   const open = async (kind, rider, end, winner, more = {}) => {
     if (!rider || (KINDS.includes(kind) && !buyer)) return;
-    const { data, error } = await supabase.from('auctions').insert({ ...newAuction(rider.id, rider.team_id ?? buyer, end), ...more }).select('id').single();
-    if (error) throw error;
-    if (winner) {
-      const refused = await bid(supabase, data.id, winner, PRICE);
-      if (refused) throw refused;
-      const { error: leadError } = await supabase.from('auctions').update({ current_bidder_id: winner, current_price: PRICE }).eq('id', data.id);
-      if (leadError) throw leadError;
-    }
-    await db.query('INSERT INTO rehearsal.auction_cases VALUES ($1, $2, $3, $4, $5)', [kind, data.id, rider.id, rider.team_id, winner ?? null]);
+    const auctionId = await openAuction(supabase, rider, buyer, end, winner, more);
+    await db.query('INSERT INTO rehearsal.auction_cases VALUES ($1, $2, $3, $4, $5)', [kind, auctionId, rider.id, rider.team_id, winner ?? null]);
   };
   await open('free', free, IN_THE_PAUSE, buyer);
   await open('own', own, SUNDAY, buyer);

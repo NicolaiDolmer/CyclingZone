@@ -518,6 +518,24 @@ test("#8875: a rider is set free or put up for auction again, never both, in bot
   assert.equal(await openOn(loose), 1);
 });
 
+// The rehearsal of the season change (G12) opens its own auctions. A rule added here must not stop it (#9302).
+test("#9302: the rehearsal can open every kind of auction with the switch on, and each leader has one bid", async (t) => {
+  const { openAuction } = await import("../../scripts/season-rehearsal/inner/auctions.mjs");
+  const w = await world(t);
+  const seller = await w.team("Seller"), buyer = await w.team("Buyer");
+  const loose = { team_id: null, salary: null, contract_end_season: null, contract_length: null };
+  const kinds = { free: [loose, buyer], intake: [loose, buyer, { seller_team_id: null, is_youth: true, expired_intake_team_id: seller }],
+    own: [{ team_id: seller }, buyer], unsold: [{ team_id: seller }, null] };
+  for (const [kind, [row, winner, more]] of Object.entries(kinds)) {
+    const rider = { id: await w.rider(row), team_id: row.team_id };
+    const auctionId = await openAuction(w.supabase, rider, buyer, LATER, winner, more).catch((error) => assert.fail(`${kind}: ${error.message}`));
+    const { current_bidder_id, current_price } = await w.get("auctions", auctionId);
+    assert.deepEqual([current_bidder_id, Number(current_price)], [winner, 10_000], kind);
+    const { rows: bids } = await w.db.query("SELECT team_id, amount::int AS amount FROM auction_bids WHERE auction_id=$1", [auctionId]);
+    assert.deepEqual(bids, winner ? [{ team_id: winner, amount: 10_000 }] : [], kind);
+  }
+});
+
 const TOKEN = id(501);
 const claimSql = `SELECT claim_season_cutover('${S6}','${S7}','${TOKEN}','${CHANGE}')`;
 const placeBid = (db, auctionId, teamId, amount) => db.query("SELECT place_auction_bid_6181($1,$2,$3,$4)", [auctionId, teamId, amount, "2099-12-26T15:59:59Z"]);
