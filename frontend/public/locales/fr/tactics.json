@@ -21,8 +21,7 @@
     "mountainChase": "Tes équipiers roulent en tête et reprennent du temps à l'échappée. Cela leur coûte de l'énergie, demain aussi.",
     "mountainNeutral": "L'équipe décide quand chasser, pour le classement de {name} et pour l'étape.",
     "mountainNeutralNoLeader": "L'équipe décide quand chasser, pour ton classement et pour l'étape.",
-    "mountainLetGo": "L'équipe ne chasse jamais. Tes équipiers gardent leur énergie pour {name}.",
-    "mountainLetGoNoLeader": "L'équipe ne chasse jamais. Tes équipiers gardent leur énergie."
+    "mountainLetGo": "L'équipe ne chasse jamais. Tes équipiers gardent leur énergie pour {name}."
   },
   "plan": {
     "gc": "Tout le monde roule pour ton leader au général et le tient à l'abri des ennuis.",

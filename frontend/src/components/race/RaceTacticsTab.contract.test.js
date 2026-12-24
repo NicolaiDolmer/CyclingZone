@@ -350,14 +350,14 @@ test("#6912: computer og telefon viser den samme linje under holdets valg, og se
   const adapter = readFileSync(join(__dirname, "../../lib/tacticsOrdersAdapter.js"), "utf8");
   has(adapter, "breakawayHold6912: body.breakaway_hold_6912 === true,");
   has(panelV6c, "mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname })");
-  has(panelV6c, "{stanceNote(order.breakaway_stance)}");
+  has(panelV6c, "BREAKAWAY_STANCES.some(mountainNote) ? (");
   has(panelV6c, "note: stanceNote(stance)");
   assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "dagens linje står ét sted");
 });
 
 test("#8355: computer og telefon viser den samme linje under holdets valg, og et endagsløb nævner intet klassement", () => {
   has(panelV6c, 'if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");');
-  has(panelV6c, "{stanceNote(order.breakaway_stance)}");
+  has(panelV6c, ") : stanceNote(order.breakaway_stance)}");
   has(panelV6c, "note: stanceNote(stance)");
   assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "linjen står ét sted");
 });

@@ -14,9 +14,10 @@ export function mountainStanceNote6912({ stance, profileType, isOneDay, breakawa
   leaderName: string | null;
 }): { key: string; params?: { name: string } } | null {
   if (!breakawayRules || !MOUNTAIN.includes(profileType)) return null;
-  const forLeader = (key: string) => (leaderName ? { key, params: { name: leaderName } } : { key: `${key}NoLeader` });
-  if (stance === "chase") return { key: "team.mountainChase" };
-  if (stance === "let_go") return forLeader("team.mountainLetGo");
   // Et endagsløb har intet klassement, så dér står dagens linje under "Vurder undervejs".
-  return stance === "neutral" && !isOneDay ? forLeader("team.mountainNeutral") : null;
+  if (stance === "neutral") return isOneDay ? null : leaderName ? { key: "team.mountainNeutral", params: { name: leaderName } } : { key: "team.mountainNeutralNoLeader" };
+  // Uden en kaptajn siger dagens linje, at der mangler en. Det står ikke andre steder på fanen.
+  if (!leaderName) return null;
+  if (stance === "chase") return { key: "team.mountainChase" };
+  return stance === "let_go" ? { key: "team.mountainLetGo", params: { name: leaderName } } : null;
 }

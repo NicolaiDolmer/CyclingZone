@@ -1492,8 +1492,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const captainSurname = surname(captain?.name ?? null);
     // Linjen under holdets valg, den samme på computer og telefon. Et endagsløb har intet klassement (#8355).
     // På bjerg i et løb med udbrudsreglerne siger den også prisen (#6912).
+    const mountainNote = (stance) => mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname });
     const stanceNote = (stance) => {
-      const mountain = mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname });
+      const mountain = mountainNote(stance);
       if (mountain) return tt(mountain.key, mountain.params ?? {});
       if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");
       const why = teamPlanKey(stance, captain?.name ?? null);
@@ -1520,7 +1521,16 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           ))}
         </div>
         <span className="text-xs text-cz-3">
-          {stanceNote(order.breakaway_stance)}
+          {/* #6912: linjerne er længere på bjerg. Alle tre holder pladsen, så tabellen ikke rykker ved et skift. */}
+          {BREAKAWAY_STANCES.some(mountainNote) ? (
+            <span className="grid">
+              {BREAKAWAY_STANCES.map((stance) => (
+                <span key={stance} aria-hidden={stance !== order.breakaway_stance} className={`[grid-area:1/1] ${stance === order.breakaway_stance ? "" : "invisible"}`}>
+                  {stanceNote(stance)}
+                </span>
+              ))}
+            </span>
+          ) : stanceNote(order.breakaway_stance)}
         </span>
       </>
     ) : null;

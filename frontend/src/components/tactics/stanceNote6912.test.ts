@@ -43,11 +43,17 @@ test("#6912: ordene paa dansk og engelsk er dem, ejeren valgte", () => {
 });
 
 test("#6912: alle fem sprog har hver linje, med kaptajnens navn og uden en kaptajn", () => {
-  for (const lang of ["en", "da", "fr", "es", "nl"]) for (const stance of STANCES) {
-    const named = line(lang, { stance }), noLeader = line(lang, { stance, leaderName: null });
-    assert.equal(named.includes("Pedersen"), stance !== "chase", `${lang}/${stance}: ${named}`);
-    for (const text of [named, noLeader]) assert.doesNotMatch(text, /[{}]|__MISSING__/, `${lang}/${stance}: ${text}`);
+  for (const lang of ["en", "da", "fr", "es", "nl"]) {
+    const named = STANCES.map((stance) => line(lang, { stance }));
+    assert.deepEqual(named.map((text) => text.includes("Pedersen")), [false, true, true], `${lang}: ${named}`);
+    for (const text of [...named, line(lang, { stance: "neutral", leaderName: null })]) assert.doesNotMatch(text, /[{}]|__MISSING__/, `${lang}: ${text}`);
   }
+});
+
+test("#6912: uden en kaptajn beder Jag og Overlad stadig spilleren om at saette holdet", () => {
+  // Dagens linje siger, at der mangler en kaptajn. Den staar ikke andre steder paa fanen.
+  for (const stance of ["chase", "let_go"]) assert.equal(note({ stance, leaderName: null }), null);
+  assert.deepEqual(note({ stance: "neutral", leaderName: null }), { key: "team.mountainNeutralNoLeader" });
 });
 
 test("#6912: et endagsloeb har intet klassement, saa linjen under Vurder undervejs er ikke denne", () => {

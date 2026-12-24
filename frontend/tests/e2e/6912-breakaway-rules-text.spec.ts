@@ -27,9 +27,25 @@ async function expectLines(page: Page, stage: number, mobile: boolean, lines: Re
   }
 }
 
+// På en mindre computerskærm fylder en af linjerne to rækker. Tabellen må ikke rykke, når valget skifter.
+async function expectStill(page: Page) {
+  const panel = page.getByTestId("race-tactics-tab");
+  for (const width of [1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tops: number[] = [];
+    for (const name of Object.keys(RULES)) {
+      await panel.getByRole("button", { name, exact: true }).click();
+      await expect(panel.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+      tops.push(await panel.locator("table").first().evaluate((table) => Math.round(table.getBoundingClientRect().top + window.scrollY)));
+    }
+    expect(new Set(tops).size, `${width}: ${tops}`).toBe(1);
+  }
+}
+
 test("holdets tre valg forklarer reglerne på bjerg, og kun i et løb der kører med dem", async ({ page }, testInfo) => {
   const mobile = testInfo.project.use.hasTouch === true;
   let rules = true;
+  let riders = RIDERS;
   await stabilizePage(page);
   await page.clock.setFixedTime(new Date("2026-12-23T12:00:00Z"));
   await installNetworkMocks(page);
@@ -45,8 +61,8 @@ test("holdets tre valg forklarer reglerne på bjerg, og kun i et løb der kører
   }))));
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
   for (const [path, body] of [
-    ["stage-roles", () => ({ enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stage_count: 2, stages_completed: 0, riders: RIDERS, overrides: [] })],
-    ["team-orders", () => ({ stage_count: 2, stages_completed: 0, riders: RIDERS, stage_plan_enabled: true, orders: [], breakaway_hold_6912: rules, stages: [1, 2].map((stage_number) => ({ stage_number, locked: false, scheduled_at: null })) })],
+    ["stage-roles", () => ({ enabled: true, intention_enabled: true, valid_efforts: ["grupetto", "save", "normal", "protect", "all_out"], stage_count: 2, stages_completed: 0, riders, overrides: [] })],
+    ["team-orders", () => ({ stage_count: 2, stages_completed: 0, riders, stage_plan_enabled: true, orders: [], breakaway_hold_6912: rules, stages: [1, 2].map((stage_number) => ({ stage_number, locked: false, scheduled_at: null })) })],
   ] as const) {
     await page.route(`**/api/races/${RACE}/${path}**`, (route) => route.request().method() === "OPTIONS"
       ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, body()));
@@ -55,7 +71,14 @@ test("holdets tre valg forklarer reglerne på bjerg, og kun i et løb der kører
   await page.addInitScript(() => localStorage.setItem("cz_lang", "da"));
 
   await expectLines(page, 2, mobile, RULES);
+  if (!mobile) await expectStill(page);
   await expectLines(page, 1, mobile, TODAY);
   rules = false;
   await expectLines(page, 2, mobile, TODAY);
+
+  // Uden en kaptajn siger siden det stadig under Jag og Overlad.
+  rules = true;
+  riders = RIDERS.map((rider) => ({ ...rider, race_role: "helper" }));
+  const missing = "Ingen kaptajn valgt endnu. Sæt din trup ovenfor.";
+  await expectLines(page, 2, mobile, { Jag: missing, "Overlad det til andre": missing });
 });

@@ -255,7 +255,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 6912
     verified: 2026-12-23
-    note: "Slukket. Mangler: film, hjælp og linjen i endagsløb."
+    note: "Slukket. Mangler: film, hjælp og skjul af rytternavne."
     decision: goer-faerdigt
     decide_by: 2027-01-05
 
