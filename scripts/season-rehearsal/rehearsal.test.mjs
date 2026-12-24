@@ -188,7 +188,7 @@ test('steps from the tested branch are data: no shell, no paths, known checks on
 function playGroup(run, { breaks = () => false, crash = () => false } = {}) {
   const log = [];
   const tool = Object.assign(Object.create(Rehearsal.prototype), {
-    run, offset: 0, dirs: { snapshots: 's', kept: 'k', out: 'o', pg: 'p' },
+    run, offset: 0, now: () => Date.parse('2026-12-26T16:00:00Z'), dirs: { snapshots: 's', kept: 'k', out: 'o', pg: 'p' },
     report(result) { log.push(formatLine(this.run, result) ?? 'INVALID'); },
     perform(step) { log.push(`do ${this.run} ${step.check}`); return !breaks(this.run, step); },
     collect() { if (crash('collect', this.run)) throw new Error('crash'); },

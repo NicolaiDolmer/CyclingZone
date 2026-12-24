@@ -118,8 +118,8 @@ export function casesOf(run, plan) {
 }
 
 export class Rehearsal {
-  constructor({ run, app, work, dump, raw, images }) {
-    Object.assign(this, { run, app, work, dump, images });
+  constructor({ run, app, work, dump, raw, images, now = Date.now }) {
+    Object.assign(this, { run, app, work, dump, images, now });
     this.raw = openSync(raw, 'a', 0o600);
     this.user = `${process.getuid()}:${process.getgid()}`;
     this.secret = randomBytes(48).toString('hex');
@@ -379,7 +379,7 @@ export class Rehearsal {
       case 'snapshot': this.stop(); this.copy(this.dirs.pg, saved); this.start(); return true;
       case 'fresh': this.stop(); this.copy(saved, this.dirs.pg); this.start(); return true;
       case 'clock':
-        this.setOffset(step.at ? (Date.parse(step.at) - Date.now()) / 1000 : this.offset + step.plusMinutes * 60);
+        this.setOffset(step.at ? (Date.parse(step.at) - this.now()) / 1000 : this.offset + step.plusMinutes * 60);
         this.exec('sleep', ['3']);
         return true;
       case 'clock-proof': return this.proveClock(step);
@@ -408,7 +408,7 @@ export class Rehearsal {
   keep() {
     this.copy(this.dirs.snapshots, path.join(this.dirs.kept, 'snapshots'));
     this.copy(this.dirs.out, path.join(this.dirs.kept, 'out'));
-    this.keptTime = Date.now() + this.offset * 1000;
+    this.keptTime = this.now() + this.offset * 1000;
   }
 
   reset() {
@@ -417,7 +417,7 @@ export class Rehearsal {
     this.copy(path.join(this.dirs.kept, 'out'), this.dirs.out);
     this.copy(path.join(this.dirs.snapshots, 'base'), this.dirs.pg);
     // The clock first: a database that starts with a later clock than it gets plans its cleaning by the later one.
-    this.setOffset((this.keptTime - Date.now()) / 1000);
+    this.setOffset((this.keptTime - this.now()) / 1000);
     this.start();
   }
 
