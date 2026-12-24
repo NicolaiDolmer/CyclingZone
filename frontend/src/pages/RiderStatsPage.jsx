@@ -1667,7 +1667,7 @@ function RiderStats({ tab, setTab, training, trainingHistory, initialRoster, onR
       // (2026-06-10-riders-potentiale-column-privilege.sql grantede alt undtagen
       // potentiale), så ingen ny migration er nødvendig.
       supabase.from("riders").select(`id, pcm_id, firstname, lastname, birthdate, height, weight,
-        market_value, base_value, prize_earnings_bonus, salary, contract_length, contract_end_season, is_u25, is_retired, is_academy, squad, pending_team_id,
+        market_value, base_value, prize_earnings_bonus, salary, current_production_value, contract_length, contract_end_season, is_u25, is_retired, is_academy, squad, pending_team_id,
         nationality_code, primary_type, secondary_type, team_id, acquired_at, popularity, reputation,
         team:team_id(id, name, is_ai, is_bank, division),
         pending_team:pending_team_id(id, name)`).eq("id", id).single(),
