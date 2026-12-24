@@ -1,6 +1,6 @@
 // scripts/ci/backend-test-assign.mjs
 // ============================================================
-// #6864: fordeling af backend-testfiler paa de tre CI-dele efter MAALT koeretid
+// #6864: fordeling af backend-testfiler paa CI-delene efter MAALT koeretid
 // (i stedet for node:test's fordeling efter antal filer).
 //
 // Lille og afhaengighedsfri med vilje: backend/scripts/run-tests.js importerer
@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const SHARD_TOTAL = 3;
+export const SHARD_TOTAL = 5;
 export const DURATIONS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "backend-test-durations.json");
 
 /**

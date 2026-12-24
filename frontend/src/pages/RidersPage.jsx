@@ -37,6 +37,7 @@ import { ageBadgeKey, getRiderAge, seasonNumberFromReferenceYear } from "../lib/
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { getRiderMarketValue, getRiderSalary } from "../lib/marketValues.js";
 import RidersEmptyState from "../components/RidersEmptyState";
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
 import OnboardingTour from "../components/OnboardingTour";
 import WatchlistStar from "../components/WatchlistStar";
 import SavedFilters from "../components/filters/SavedFilters.tsx";
@@ -265,6 +266,7 @@ export default function RidersPage() {
   // Ejer 20/12: telefonen har præcis dagens tabel, også med tabellens egen kontakt tændt.
   const engine = useTableEngine("rider_database", { shared: true });
   const tableEngine = isMobile && engine.standard ? { ...engine.before, standard: false } : engine;
+  const emptyStates = useEmptyStatesEnabled(); // #9447
   const standardOn = tableEngine.standard;
   const tanstackOn = tableEngine.on;
   // #9329 (ejer 17/12): telefonens skifter i den færdige tabel, Overblik eller Evner.
@@ -884,7 +886,10 @@ export default function RidersPage() {
     <EmptyState
       icon={<BikeIcon size={26} aria-hidden="true" />}
       title={tCommon("controls.noFilterResults")}
-      action={<Button size="sm" onClick={onReset}>{tCommon("controls.clearFilters")}</Button>}
+      variant={emptyStates ? "line" : "card"}
+      framed={!emptyStates}
+      inTable
+      action={<Button size="sm" variant={emptyStates ? "secondary" : "primary"} onClick={onReset}>{tCommon("controls.clearFilters")}</Button>}
     />
   ) : null;
 

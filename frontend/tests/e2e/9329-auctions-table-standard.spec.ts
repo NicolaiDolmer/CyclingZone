@@ -162,13 +162,13 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   const bidder = visibleTable(page).locator("[data-auction-row='auction-9329-2'] td").nth(statusAt);
   await expect(bidder).toHaveText("Team Hansen Pro Cycling");
   expect(await bidder.evaluate(lineCount)).toBeLessThanOrEqual(2);
-  await expect(longRow.nth(4)).toHaveText("Bjergrytter");
-  await expect(longRow.nth(7)).toHaveText("12.345.678");
-  await expect(longRow.nth(8)).toHaveText("1.234.567");
+  await expect(longRow.nth(5)).toHaveText("Bjergrytter");
+  await expect(longRow.nth(8)).toHaveText("12.345.678");
+  await expect(longRow.nth(9)).toHaveText("1.234.567");
   await expect(longRow.nth(13)).toHaveText("Vandenbroek Cycling");
   expect((await headerTexts(page)).slice(3)).toEqual([
-    "Rating", "Bedste rolle nu", "Potentiale", "Alder", "Værdi", "Løn", "Højeste bud", "Status", "Tid tilbage",
-    "Mærker", "Sælger", "CLM", "TMP", "PCH", "Byd",
+    "Alder", "Rating", "Bedste rolle nu", "Potentiale", "Mærker", "Værdi", "Løn", "Højeste bud", "Status", "Tid tilbage",
+    "Sælger", "CLM", "TMP", "PCH", "Byd",
   ]);
   await expect(feed).toBeInViewport({ ratio: 1 });
   const panel = (await feed.boundingBox())!;

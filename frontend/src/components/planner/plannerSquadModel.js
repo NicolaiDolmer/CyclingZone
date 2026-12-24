@@ -11,6 +11,8 @@
 // tal er præcis den fejlklasse #3071/#3081 kostede to bugs på.
 import { dateToOrdinal } from "./plannerShared.js";
 
+/** En række fra GET /peak-plans/board (rytter, løb eller peak), som serveren sendte den. @typedef {Record<string, any>} BoardRow */
+
 /**
  * Rytterens peak-pladser: de faktiske ÆGTE peaks fulgt af tomme pladser op til
  * sæsonens loft. Ét fast antal rækker pr. rytter, så listen har samme højde
@@ -24,7 +26,7 @@ import { dateToOrdinal } from "./plannerShared.js";
  * ser en rytter med 1 ægte peak + 1 uaccepteret forslag ud som om han allerede
  * har 2 peaks, præcis den fejlklasse #4212 handler om.
  *
- * @param {{peaks?:Array<object>}} rider
+ * @param {{peaks?:Array<BoardRow>}} rider
  * @param {number} maxPerRider
  * @returns {Array<{key:string, peak:object|null, index:number}>}
  */
@@ -50,8 +52,8 @@ export function squadSlots(rider, maxPerRider) {
  * intet `targetRaceId`) hører hjemme i skuffen, ikke her (samme filter som
  * `pendingSuggestionPairs`).
  *
- * @param {{peaks?:Array<object>}} rider
- * @returns {Array<object>}
+ * @param {{peaks?:Array<BoardRow>}} rider
+ * @returns {Array<BoardRow>}
  */
 export function riderPendingSuggestions(rider) {
   return (rider?.peaks || [])
@@ -70,11 +72,11 @@ export function riderPendingSuggestions(rider) {
  * længere kan gen-vælge skal stadig kunne LÆSES i kontrollen.
  *
  * @param {object} args
- * @param {object} args.rider
- * @param {Array<object>} args.races           board'ets racesOut
+ * @param {BoardRow} args.rider
+ * @param {Array<BoardRow>} args.races           board'ets racesOut
  * @param {number|null} args.todayOrd
  * @param {string|null} args.currentTargetId
- * @returns {Array<object>}  kronologisk (ejer-valg 27/7)
+ * @returns {Array<BoardRow>}  kronologisk (ejer-valg 27/7)
  */
 export function targetableRacesFor({ rider, races, todayOrd, currentTargetId = null }) {
   const takenByOtherSlots = new Set(
@@ -129,8 +131,8 @@ export function isYouthPlannerRider(rider) {
  * løb, som ungdomsryttere ikke kører; en ungdomsrytter uden peak vises derfor
  * slet ikke i planlæggeren.
  *
- * @param {Array<object>} riders
- * @returns {{senior:Array<object>, youthWithPeaks:Array<object>}}
+ * @param {Array<BoardRow>} riders
+ * @returns {{senior:Array<BoardRow>, youthWithPeaks:Array<BoardRow>}}
  */
 export function splitPlannerSquads(riders) {
   const senior = [];
@@ -162,8 +164,8 @@ export function splitPlannerSquads(riders) {
  * gamle mål-løb forsvinder ikke fordi peaken flytter.
  *
  * @param {object} args
- * @param {object} args.rider              board-rytter (registeredRaceIds + peaks)
- * @param {Array<object>} args.races       board'ets racesOut (peakWindow + date)
+ * @param {BoardRow} args.rider              board-rytter (registeredRaceIds + peaks)
+ * @param {Array<BoardRow>} args.races       board'ets racesOut (peakWindow + date)
  * @param {number} args.paybackDays
  * @param {string|null} [args.currentTargetId]
  * @returns {Set<string>}  kandidat-løb-id'er med payback-kollision
@@ -218,7 +220,7 @@ export function paybackRiskRaceIds({ rider, races, paybackDays, currentTargetId 
  * Dropdownen markerer disse løb FØR valget, ligesom payback-risikoen.
  *
  * @param {object} args
- * @param {Array<object>} args.races     board'ets racesOut (peakWindow pr. løb)
+ * @param {Array<BoardRow>} args.races     board'ets racesOut (peakWindow pr. løb)
  * @param {number|null} args.todayOrd
  * @returns {Set<string>}  løb-id'er der ville give en øjeblikkeligt låst peak
  */
@@ -245,8 +247,8 @@ export function locksImmediatelyRaceIds({ races, todayOrd }) {
  * fallback for et board-svar fra før feltet fandtes.
  *
  * @param {object} args
- * @param {object} args.rider              board-rytter (registeredRaceIds)
- * @param {Array<object>} args.races       board'ets racesOut (raceDays, stages)
+ * @param {BoardRow} args.rider              board-rytter (registeredRaceIds)
+ * @param {Array<BoardRow>} args.races       board'ets racesOut (raceDays, stages)
  * @returns {{races:number, raceDays:number}}
  */
 export function riderSeasonLoad({ rider, races }) {
@@ -271,7 +273,7 @@ export function riderSeasonLoad({ rider, races }) {
  * rytteren også skal køre. Begge er ting manageren kan nå at gøre noget ved,
  * og begge tælles i status-linjen over fanerne.
  *
- * @param {object} peak
+ * @param {BoardRow} peak
  * @returns {boolean}
  */
 export function peakNeedsAction(peak) {
@@ -294,7 +296,7 @@ export function peakNeedsAction(peak) {
  * beslutning), så "Accept all" ikke kan skjule sammenstødet.
  *
  * @param {object} args
- * @param {Array<object>} args.riders
+ * @param {Array<BoardRow>} args.riders
  * @param {string|null} args.today       "YYYY-MM-DD"
  * @param {number} args.leadupDays
  * @returns {{peaksPlanned:number, needsAction:number, daysToNextLeadup:number|null}}
@@ -328,7 +330,7 @@ export function plannerStatusSummary({ riders, today, leadupDays }) {
  * (rytter-rækkefølgen i boardet, derefter vindue-dato), så to kald med samme
  * bræt sender præcis den samme liste.
  *
- * @param {Array<object>} riders
+ * @param {Array<BoardRow>} riders
  * @returns {Array<{riderId:string, raceId:string}>}
  */
 export function pendingSuggestionPairs(riders) {
@@ -349,7 +351,7 @@ export function pendingSuggestionPairs(riders) {
  * (#3088, intet `targetRaceId`) er ikke noget "Accept all" kan udkaste, så
  * den tæller ikke med her (samme filter som `pendingSuggestionPairs`).
  *
- * @param {Array<object>} riders
+ * @param {Array<BoardRow>} riders
  * @returns {number}
  */
 export function ridersWithSuggestions(riders) {

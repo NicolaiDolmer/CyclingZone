@@ -52,7 +52,7 @@
     "loadTitle": "Seizoensbelasting: {races, plural, one {# koers} other {# koersen}}, {days, plural, one {# koersdag} other {# koersdagen}} dit seizoen ingeschreven",
     "formInline": "Vorm {value}",
     "remove": "Piek verwijderen",
-    "window": "Voorbereiding {start} tot {end}",
+    "window": "Piek {start} tot {end}",
     "locksOn": "Vergrendelt {date}",
     "lockedTooltip": "Vergrendeld sinds het pieksvenster begon op {date}. Pieken worden vergrendeld zodra hun venster start en kunnen dan niet meer worden gewijzigd.",
     "lockedTooltipGeneric": "Het venster van deze piek is begonnen, dus hij is vergrendeld en kan niet meer worden gewijzigd.",
@@ -128,7 +128,7 @@
     "label": "{used} van {max} pieken gebruikt"
   },
   "ovr": {
-    "label": "OVR"
+    "label": "Rating"
   },
   "today": "Vandaag",
   "form": {
@@ -172,6 +172,7 @@
     }
   },
   "terrain": {
+    "flat": "Vlak",
     "sprint": "Sprint",
     "hilly": "Heuvelachtig",
     "mountain": "Bergen",

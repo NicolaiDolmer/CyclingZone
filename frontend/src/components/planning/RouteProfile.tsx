@@ -15,6 +15,9 @@
 // #8857: under finaledetaljerne staar alle etapens stigninger (StageClimbList, genbrugelig under enhver
 // etapeprofil); et klik paa en raekke vaelger stigningen paa profilen og omvendt.
 //
+// #8419 (ejer 23/12): paa computerens fane Trup staar stigningernes tal ikke under profilen (showClimbs), saa
+// rytterne staar lige under den. De findes stadig under Taktik, og laengde og stigning staar paa selve profilen.
+//
 // #8609: etapens brostens- og grussektorer staar under stigningerne (StageSectorList) med fuld tekst;
 // profilen tegner dem i forvejen (StageProfileV2), og et klik paa en sektor rammer den ind paa profilen.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -90,7 +93,8 @@ function StageMeta({ profile, className }: { profile: StageProfileRow | null; cl
   if (!profile) return null;
   const km = Number(profile.distance_km);
   const gain = Number(profile.elevation_gain_m);
-  const finaleKey = finaleLabelKey(profile.finale_type ?? null) as string | null;
+  // Alle tre slags tidskoersel har afslutningen solo_tt, ogsaa en holdtidskoersel; terraennavnet siger, hvilken det er.
+  const finaleKey = profile.finale_type === "solo_tt" ? null : (finaleLabelKey(profile.finale_type ?? null) as string | null);
   const parts: Array<[string, ReactNode]> = [];
   if (Number.isFinite(km) && km > 0) parts.push(["km", t("profile.km", { km: formatNumber(Math.round(km)) })]);
   if (Number.isFinite(gain) && gain > 0) parts.push(["gain", t("profile.gain", { gain: formatNumber(Math.round(gain)) })]);
@@ -127,7 +131,7 @@ function IntermediateSprints({ profile }: { profile: StageProfile }) {
 }
 
 /** Den store profil for én etape (etape-fanens tegning), med den sidste stigning valgt som dér. */
-function BigProfile({ profile, tactics }: { profile: StageProfile; tactics: boolean }) {
+function BigProfile({ profile, tactics, showClimbs }: { profile: StageProfile; tactics: boolean; showClimbs: boolean }) {
   const series = useMemo(() => elevationSeries(profile), [profile]);
   const climbs = useMemo(() => sortedClimbs(profile), [profile]);
   const [selectedClimb, setSelectedClimb] = useState(() => Math.max(0, climbs.length - 1));
@@ -148,8 +152,12 @@ function BigProfile({ profile, tactics }: { profile: StageProfile; tactics: bool
         overlay={sectorRow ? (geo) => <SectorHighlight geo={geo} row={sectorRow} /> : undefined}
       />
       {tactics && <IntermediateSprints profile={profile} />}
-      <ClimbFacts profile={profile} series={series} climb={climbs[index] ?? null} />
-      <StageClimbList profile={profile} series={series} climbs={climbs} selected={index} onSelect={setSelectedClimb} />
+      {showClimbs && (
+        <>
+          <ClimbFacts profile={profile} series={series} climb={climbs[index] ?? null} />
+          <StageClimbList profile={profile} series={series} climbs={climbs} selected={index} onSelect={setSelectedClimb} />
+        </>
+      )}
       <StageSectorList rows={sectors} selected={selectedSector} onSelect={setSelectedSector} />
     </div>
   );
@@ -163,6 +171,7 @@ export default function RouteProfile({
   onToggleHidden,
   hasClassifications,
   tactics = false,
+  showClimbs = true,
   index: controlledIndex,
   onIndex,
 }: {
@@ -173,6 +182,8 @@ export default function RouteProfile({
   onToggleHidden: () => void;
   hasClassifications: boolean;
   tactics?: boolean;
+  /** Stigningernes tal og tabel under profilen. */
+  showClimbs?: boolean;
   /** Den viste etape (0-baseret), naar fladen selv styrer den (Taktik foelger profilens etape). */
   index?: number;
   onIndex?: (index: number) => void;
@@ -203,13 +214,15 @@ export default function RouteProfile({
   return (
     <section aria-label={t("profile.title")} data-testid="planning-route-profile" className="border-b border-cz-border">
       {/* Etape-linjen (wireframet): pil, etape og dens tal til venstre; prikker, pil og "Skjul profil" til hoejre. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2 sm:flex-nowrap" data-testid="planning-stage-line">
+      {/* Panelets egen bredde afgoer, om tallene faar deres egen linje: ved siden af menuen og loebslisten er det smalt. */}
+      <div className="@container">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2 @2xl:flex-nowrap" data-testid="planning-stage-line">
         <div className="flex min-w-0 items-center gap-2">
           {multi && arrow(-1)}
           <b className="font-data text-xs font-semibold tabular-nums text-cz-1">
             {multi ? t("profile.stageOf", { n: safe + 1, total }) : t("profile.oneDay")}
           </b>
-          <StageMeta profile={profile} className="hidden sm:inline-flex" />
+          <StageMeta profile={profile} className="hidden @2xl:inline-flex" />
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {multi && total <= 12 && (
@@ -240,8 +253,9 @@ export default function RouteProfile({
             {hidden ? t("profile.show") : t("profile.hide")}
           </Button>
         </div>
-        {/* #9245: paa telefonen staar etapens tal paa egen linje, saa pile og prikker bliver paa samme linje. */}
-        <StageMeta profile={profile} className="flex w-full sm:hidden" />
+        {/* #9245: paa telefonen og i et smalt panel staar etapens tal paa egen linje, saa pile og prikker bliver paa samme linje. */}
+        <StageMeta profile={profile} className="flex w-full @2xl:hidden" />
+      </div>
       </div>
 
       {!hidden && (
@@ -251,7 +265,7 @@ export default function RouteProfile({
           ) : !profile ? (
             <p className="text-[13px] text-cz-2">{t("profile.unavailable")}</p>
           ) : big ? (
-            <BigProfile key={`${raceId}-${safe}`} profile={profile as StageProfile} tactics={tactics} />
+            <BigProfile key={`${raceId}-${safe}`} profile={profile as StageProfile} tactics={tactics} showClimbs={showClimbs} />
           ) : hasRouteData(profile) ? (
             <>
               <StageProfileCard
@@ -262,8 +276,12 @@ export default function RouteProfile({
                 hasClassifications={hasClassifications && !tactics}
               />
               {tactics && <IntermediateSprints profile={profile as StageProfile} />}
-              <ClimbFacts profile={profile as StageProfile} series={null} climb={sortedClimbs(profile as StageProfile).at(-1) ?? null} />
-              <StageClimbList profile={profile as StageProfile} climbs={sortedClimbs(profile as StageProfile)} />
+              {showClimbs && (
+                <>
+                  <ClimbFacts profile={profile as StageProfile} series={null} climb={sortedClimbs(profile as StageProfile).at(-1) ?? null} />
+                  <StageClimbList profile={profile as StageProfile} climbs={sortedClimbs(profile as StageProfile)} />
+                </>
+              )}
               <StageSectorList rows={sectorRows(profile as StageProfile)} />
             </>
           ) : (
