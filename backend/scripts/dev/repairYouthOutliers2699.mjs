@@ -41,7 +41,7 @@ import { resolveRiderTypes } from "../../lib/riderTypes.js";
 import { selectTypesBaseline } from "../../lib/riderTypesBaselineSelect.js";
 import { predictBaseValue } from "../../lib/riderValuation.js";
 import { ageForSeason } from "../../lib/riderSeasonAge.js";
-import { ACADEMY } from "../../lib/academyFlag.js";
+import { ACADEMY } from "../../lib/academyFlag.ts";
 import { deriveForRiderIds } from "../../lib/backfillCores.js";
 
 const LIB = path.join(import.meta.dirname, "../../lib");

@@ -376,10 +376,17 @@ for (const mode of MODES) {
     }
   });
 
-  test(`#9390 hole 6 (${mode}): a frozen team cannot open an auction`, async (t) => {
+  test(`#9390 hole 6 (${mode}): original debt gate before #9670`, async (t) => {
     const db = await setup(t, mode);
     await db.query("UPDATE public.teams SET transfer_frozen = true WHERE id = $1", [BUYER]);
     expectOpenThenClosed(mode, await attempt(() => auction(db)), /team_transfer_frozen_9390/);
+    if (mode === "prod") return; // the snapshot predates the #9390 trigger
+    await db.exec(await readFile(new URL("../../database/2026-12-21-9670-covered-auction-start.sql", import.meta.url), "utf8"));
+    assert.equal(await attempt(() => auction(db)), "ok");
+    await db.query("UPDATE public.teams SET is_frozen = true WHERE id = $1", [BUYER]);
+    expectOpenThenClosed(mode, await attempt(() => auction(db)), /team_transfer_frozen_9390/);
+    await db.query("UPDATE public.teams SET transfer_frozen = true WHERE id = $1", [SELLER]);
+    assert.equal(await attempt(() => auction(db, { bidder: null })), "ok");
   });
 }
 

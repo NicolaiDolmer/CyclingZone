@@ -8,7 +8,7 @@ import { generateAcademyCandidates } from "./academyGenerator.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { fetchExistingFoldedRiderNames } from "./riderNamePool.js";
 import { makeRng } from "./fictionalRiderGenerator.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { calculateRiderMarketValue } from "./marketUtils.js";
 import { computeFrozenSalary, cappedContractTerm } from "./contractSeed.js";
 import { DUPLICATE_VIOLATION_CODE } from "./balanceRpc.js";

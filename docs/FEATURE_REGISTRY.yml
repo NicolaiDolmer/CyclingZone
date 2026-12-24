@@ -893,11 +893,13 @@ features:
     area: squad
     title_en: "Shared table"
     title_da: "Fælles tabel"
-    state: building
+    state: beta
     flag: table_rider_database_9329
     epic: 9329
-    verified: 2026-12-17
-    note: "Ni kontakter, table_<id>_9329 (tableRegistry.js)"
+    verified: 2026-12-24
+    note: "Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
+    roadmap_en: "Tables that are easier to read: on a computer, the big tables share one look, show more rows and let you choose your columns."
+    roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
@@ -1006,6 +1008,19 @@ features:
     epic: 2492
     verified: 2026-09-26
     note: 'Live for alle 26/9 kl. 19:05 (ejer "koer", sammen med tekstrettelsen #5794/PR #5798). Hjaelpetekster #5786 efter skiftet.'
+
+  - id: youth-join
+    area: squad
+    title_en: Join the youth races
+    title_da: Deltag i ungdomsløb
+    state: building
+    flag: youth_join
+    ssot: docs/YOUTH_RULES.md
+    epic: 8931
+    verified: 2026-12-22
+    note: 'Slukket; siden mangler.'
+    decision: goer-faerdigt
+    decide_by: 2027-01-04
 
   - id: rider-primary-type-from-distribution
     area: squad

@@ -244,7 +244,7 @@ function RiderDrawer({ rider, races, maxPerRider, months, today, paybackDays, on
 
   return (
     <div>
-      <div className="flex justify-between items-center border-b border-cz-border pb-2 mb-3">
+      <div className="flex justify-between items-center border-b border-cz-border pb-2 mb-3 pe-8">
         <div>
           <div className="text-[15px] font-semibold text-cz-1">{riderFullName(rider)}</div>
           <div className="flex items-center gap-2 mt-1.5">

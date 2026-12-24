@@ -37,7 +37,7 @@ import {
   UPKEEP_REFERENCE_RACE_DAYS_BY_DIVISION,
 } from "./economyConstants.js";
 import { getFacilityUpkeepTotal } from "./facilityEngine.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 // #3989 (ejer-beslutning 20/8): fra sæson 3 genberegnes ALLE lønninger ved
 // cutover efter den globale produktions-sats, så prognosen for sæson 3+ skal
 // vise dét tal — ikke de frosne sæson-2-kontrakter. Formlen importeres fra

@@ -5,6 +5,7 @@
 //   - Match pr. etape i et etapeloeb (punkt 7): "Hele loebet" eller én etape.
 //   - "Fordel ryttere" kun paa dage med mere end ét loeb (punkt 4), og dagens nummer i den gamle dags-tavle.
 //   - #8811: et skift vaek fra Saeson eller dags-tavlen med en ugemt kladde spoerger foerst.
+import { v6StageOpenForTactics } from "../race/v6/racePageV6Model.ts";
 import { WORKBENCH_VIEWS, isRacePast, type WorkbenchView, type SeasonRace } from "../../lib/planningWorkbench.ts";
 
 export const PLANNING_MODES = ["week", "season", "month"] as const;
@@ -134,6 +135,12 @@ export function shownMode(params: URLSearchParams, remembered: PhoneView | null)
   return view === "season" || view === "month" ? view : planningModeFrom(params.get("mode"));
 }
 
+/** Er adressen dags-tavlen? ?day=N, eller ?day=auto, hvor serveren vaelger dagen (naar loebsdagenes datoer ikke kendes). */
+export function showsDayBoard(params: URLSearchParams): boolean {
+  const day = params.get("day");
+  return day === "auto" || Number.isFinite(Number.parseInt(day ?? "", 10));
+}
+
 /** Det sted, adressen viser. `raceIdOf` finder loebet: det valgte, hvis det findes, ellers sidens eget valg. */
 export function planningPlaceFrom(
   params: URLSearchParams,
@@ -141,11 +148,11 @@ export function planningPlaceFrom(
   raceIdOf: (asked: string | null) => string | null,
 ): PlanningPlace {
   const day = Number.parseInt(params.get("day") ?? "", 10);
-  const distributing = Number.isFinite(day);
+  const distributing = showsDayBoard(params);
   const mode = shownMode(params, remembered);
   return {
     surface: embeddedSurface(mode, distributing),
-    day: distributing ? day : null,
+    day: Number.isFinite(day) ? day : null,
     scope: params.get("scope") ?? "mine",
     raceId: raceIdOf(params.get("race")),
     week: mode === "week" && !distributing,
@@ -162,6 +169,23 @@ export function paramsForPhoneView(prev: URLSearchParams, next: PhoneView): URLS
 
 /** Match-vaelgeren: hele loebet eller en etape (0-baseret indeks i etape-profilerne). */
 export type MatchScope = "race" | number;
+
+/**
+ * Etapen (0-baseret), Taktik aabner paa: den foerste, der stadig kan faa taktik, som paa loebssiden. Er
+ * ingen aaben, den naeste ukoerte, ellers den sidste.
+ */
+export function tacticsStartIndex({ total, stagesCompleted, raceFinished, schedule = [], nowMs }: {
+  total: number;
+  stagesCompleted: number;
+  raceFinished: boolean;
+  schedule?: Parameters<typeof v6StageOpenForTactics>[0]["schedule"];
+  nowMs: number;
+}): number {
+  for (let stage = stagesCompleted + 1; stage <= total; stage += 1) {
+    if (v6StageOpenForTactics({ stage, stagesCompleted, totalStages: total, raceFinished, schedule, nowMs })) return stage - 1;
+  }
+  return Math.max(0, Math.min(stagesCompleted, total - 1));
+}
 
 /**
  * Raekkernes Match for det valgte omfang. Hele loebet er serverens tal; en etape er rytterens

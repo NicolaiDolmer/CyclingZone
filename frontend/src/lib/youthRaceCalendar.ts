@@ -4,6 +4,8 @@
 // og holdets egne entries, og deler dem i Calendar (ikke afsluttet, stigende
 // start) og Results (afsluttet, nyeste først). Selve udtagelsen sker på den
 // eksisterende løbsside (/races/:id → Hold-fanen), præcis som for seniorløb.
+import { isClosedGroupRace } from "./closedGroupRaces.ts";
+
 export interface YouthRaceRow {
   id: string;
   name: string;
@@ -70,7 +72,7 @@ export function buildYouthRaceItems(
     entriesByRace.set(e.race_id, list);
   }
 
-  const items: YouthRaceItem[] = races.map((r) => {
+  const items: YouthRaceItem[] = races.filter((r) => !isClosedGroupRace(r)).map((r) => {
     const times = (slots.get(r.id) ?? []).slice().sort();
     const own = entriesByRace.get(r.id) ?? [];
     return {

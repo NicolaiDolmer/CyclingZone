@@ -15,6 +15,8 @@ export function planningDefaultTarget(tab: string, params: URLSearchParams): str
   if (tab === "selection") {
     if (next.get("view") === "season") next.set("mode", "season");
     next.delete("view");
+    // Et bestemt loeb aabner i Uge; dagen alene aabner dagens loeb side om side.
+    if (next.has("race")) next.delete("day");
   } else if (tab === "calendar") {
     next.set("mode", "month");
   } else {

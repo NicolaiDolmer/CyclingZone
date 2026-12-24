@@ -17,7 +17,7 @@ import {
 } from "./fictionalRiderGenerator.js";
 import { clusterForNationality } from "./fictionalRiderNames.js";
 import { NAME_CLUSTERS } from "./fictionalRiderNames.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { drawArchetype, drawArchetypePair, drawSecondaryArchetype } from "./archetypeDistribution.js";
 import { RIDER_TYPES } from "./riderTypes.js";
 import {
