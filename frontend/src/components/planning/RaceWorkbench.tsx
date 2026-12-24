@@ -7,7 +7,7 @@
 // vaelger (Hele loebet / Etape N, punkt 7), og ruteprofilen foelger den valgte etape (punkt 8). Ingen
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -38,6 +38,9 @@ import { matchForScope, PLANNING_VIEWS, type MatchScope, type PlanningView } fro
 import { ReadinessMark } from "./planningUi.tsx";
 import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import { timeoutSignal } from "../../lib/timeoutSignal.ts";
+import { planningLinkState } from "../../lib/planningBackLink.ts";
+import { raceGameDayLabel } from "../../lib/raceHubLogic.js";
+import { leadingTerrain } from "../../lib/stageTerrain.js";
 import { deadlineCountdown } from "../../lib/selectionReminder.ts";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
@@ -53,6 +56,7 @@ import {
   nextSort,
   overlappingRaces,
   nextPeakByRider,
+  formMarksForRace,
   toggleMobileColumn,
   MOBILE_COLUMNS,
   selectionDirty,
@@ -168,6 +172,8 @@ interface RaceWorkbenchProps {
   raceStart?: string | null;
   /** Mobil-arket: hovedet staar i arket selv, saa fladen viser ikke sit eget navn igen. */
   inSheet?: boolean;
+  /** Kompakt, men direkte paa siden (telefonens visning Loeb): fanerne ruller med, og gem-linjen staar over bundmenuen. */
+  onPage?: boolean;
 }
 
 interface SaveError {
@@ -211,12 +217,14 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     today = "",
     raceStart = null,
     inSheet = false,
+    onPage = false,
     boardDay = null,
   },
   ref,
 ) {
   const { t, i18n } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
+  const { search } = useLocation();
   const clearHintId = `planning-clear-hint-${race.id}`;
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [data, setData] = useState<SelectionResponse>(null);
@@ -347,6 +355,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     () => profiles.map((p) => p.profile_type).filter((type): type is string => typeof type === "string" && type.length > 0),
     [profiles],
   );
+  const leadTerrain = useMemo(() => leadingTerrain(profiles), [profiles]);
   const rows = useMemo(() => {
     if (!data?.riders) return [];
     const built = withLoad(buildSquadRows(data, stageTypes, (flat) => riderBestRole(flat)), expectedLoad);
@@ -358,6 +367,13 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const peak = usePeakBoard({ data: peakData, raceId: race.id, today, gate });
   // Hvornaar rytteren formtopper (punkt 7): staar ved Form i Trup, aldrig i Status.
   const peakNext = useMemo(() => nextPeakByRider(peak.rows), [peak.rows]);
+  // Topper han her, eller er han i formhul her (ejer 23/12)? Et loeb, holdet ikke koerer, har ingen maerker (#6740).
+  const board = peak.board;
+  const notRacing = data?.withdrawn === true || data?.did_not_start === true;
+  const formMarks = useMemo(
+    () => (notRacing || !board ? undefined : formMarksForRace({ riders: board.riders, races: board.races, raceId: race.id, paybackDays: board.paybackDays })),
+    [notRacing, board, race.id],
+  );
   const sortedRows = useMemo(() => sortSquadRows(rows, sort, sel), [rows, sort, sel]);
 
   const size = data?.size ?? { min: 1, max: race.sizeMax };
@@ -400,7 +416,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       : outlook.kind === "startsShort"
         ? tr("selection.startsShort", { injured: outlook.injured, starters: outlook.starters })
         : sel.riderIds.length > 0
-          ? tr(outlook.kind === "assistantFills" ? "selection.partialHint" : "selection.partialHintShort", { open: outlook.open, free: outlook.free })
+          ? tr(outlook.kind === "assistantFills" ? "selection.partialHint" : outlook.kind === "assistantFillsToMin" ? "selection.partialHintToMin" : "selection.partialHintStarts", { open: outlook.open, min: outlook.min, starters: outlook.starters })
           : dirty && outlook.kind === "assistantFills"
             ? tr("selection.assistantFillsEmpty") // alle taget ud ét for ét: ikke ryddet, assistenten udtager
             : null;
@@ -480,6 +496,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         setSquadVersion((v) => v + 1);
         setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false, cleared: false } : d)); // et gem melder holdet til igen
         setSaveState("saved");
+        setNote(null); // "Gennemgå den og gem" passer ikke laengere, naar truppen er gemt
         onSaved?.(race.id, entriesFromSelection(race.id, current.sel)); // siden tager loebet ud af sin kladde
         return true;
       } catch {
@@ -548,6 +565,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     if (!result.dirty) {
       forgetSelectionDraft(race.id);
       setSaveState("saved");
+      setNote(null);
     }
     return true;
   }, [race.id]);
@@ -723,6 +741,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       </Button>
     ) : null;
 
+  const squadTools = view === "squad" && !readOnly;
+  const headHasActions = squadTools || (!inSheet && !!primaryButton) || (dirty && !readOnly) || (view === "peak" && peak.checked.size > 0);
+
   // Punkt 7: i et etapeloeb vaelger spilleren, om Match gaelder hele loebet eller én etape. En etape flytter
   // ogsaa profilen (punkt 8) og Taktik dertil; profilens egne pile flytter vaelgeren med, naar den staar paa en etape.
   const pickStage = (index: number) => {
@@ -764,7 +785,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // mobil-arket fast oeverst (punkt 2). Ingen forklaringstekst ved fanerne (punkt 9): kun Match-vaelgeren.
   const viewSwitch = onView ? (
     <div
-      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${inSheet ? "sticky -top-2 z-sticky border-b border-cz-border bg-cz-card px-3 py-2" : ""}`}
+      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${inSheet ? `${onPage ? "" : "sticky -top-2 z-sticky "}border-b border-cz-border bg-cz-card px-3 py-2` : ""}`}
       data-testid="planning-view-switch"
     >
       <Segmented
@@ -826,6 +847,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       <>
         <RouteProfile
           tactics={view === "tactics"}
+          showClimbs={inSheet || view !== "squad"}
           raceId={race.id}
           profiles={profiles}
           loading={profilesLoading}
@@ -930,9 +952,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               seasonYear={seasonYear}
               showLoad={expectedLoad != null}
               peakNext={peakNext}
+              formMarks={formMarks}
               mobileColumns={mobileColumns}
               trainNowLabel={trainNowLockCopy(tr, data?.trainNowLock?.pressedAt ?? null, i18n.language).rider}
               matchLabel={matchScope === "race" ? null : t("match.stage", { n: matchScope + 1 })}
+              terrain={leadTerrain}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cz-border px-4 py-1.5">
               <p className="py-1 font-data text-xs tabular-nums text-cz-3">
@@ -966,7 +990,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             {inSheet ? (
               <span className="sr-only">{race.name}</span>
             ) : (
-              <Link to={`/races/${race.id}`} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
+              <Link to={`/races/${race.id}`} state={planningLinkState(search, race.id)} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
             )}
             {dirty && (
               <span className="inline-flex items-center gap-1.5 font-data text-2xs font-semibold text-cz-warning" data-testid="planning-unsaved-marker">
@@ -979,6 +1003,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             {[
               start ? t("race.starts", { when: start }) : null,
               countdown,
+              raceGameDayLabel({ start: race.gameDayStart, end: race.gameDayEnd, t: tr }),
               cls || null,
               race.stages > 1 ? t("raceList.stages", { count: race.stages }) : t("raceList.oneDay"),
               state === "ready" ? t("race.picked", { picked: sel.riderIds.length, max: size.max }) : null,
@@ -990,12 +1015,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             <p className="mt-1 text-2xs text-cz-warning">{t("raceList.sharesDays", { races: overlaps.map((o) => o.name).join(", ") })}</p>
           )}
         </div>
-        {state === "ready" && (!readOnly || (view === "tactics" && primaryButton && !inSheet)) && (
+        {state === "ready" && headHasActions && (
           // Hovedets knapper under loebets linje, som wireframet: Kopiér trup fra, Foreslaa trup og den ene
           // guld-knap, der gemmer det man ser (punkt 8 B). Formtop har desuden "Ryd valg". En laast trup har
-          // kun taktikkens gem tilbage.
+          // kun taktikkens gem tilbage. Kopiér og Foreslaa hoerer til fanen Trup, hvor truppen ses og gemmes.
           <div className="relative mt-3 flex flex-wrap items-center gap-2" data-testid="planning-head-actions">
-            {!readOnly && (
+            {squadTools && (
               <>
                 <Button variant="secondary" size="sm" onClick={() => setCopyOpen((v) => !v)} aria-expanded={copyOpen} disabled={locked}>
                   {t("race.copyFrom")}
@@ -1006,6 +1031,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               </>
             )}
             {!inSheet && primaryButton}
+            {/* En rytter udtaget fra Formtop er en ugemt trup: den kan gemmes her, uden at skifte fane. */}
+            {view === "peak" && dirty && !readOnly && (
+              <Button variant="secondary" size="sm" onClick={save} loading={saving} disabled={locked || clientErrors.length > 0} data-testid="planning-peak-save-squad">
+                {t(saveLabelKey("squad"))}
+              </Button>
+            )}
             {dirty && (
               <Button variant="ghost" size="sm" onClick={() => void discard()} disabled={locked}>
                 {t("race.discard")}
@@ -1016,7 +1047,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 {t("peak.clear")}
               </Button>
             )}
-            {copyOpen && (
+            {copyOpen && squadTools && (
               <AnchoredPanel
                 role="dialog"
                 aria-label={t("copy.title")}
@@ -1064,7 +1095,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
       {body}
       {inSheet && primaryButton && (
-        <div className="sticky bottom-0 z-sticky border-t border-cz-border bg-cz-card px-3 py-2" data-testid="planning-sheet-save">
+        <div className={`sticky z-sticky ${onPage ? "bottom-[var(--cz-mobile-nav-offset,0px)]" : "bottom-0"} border-t border-cz-border bg-cz-card px-3 py-2`} data-testid="planning-sheet-save">
           {primaryButton}
         </div>
       )}

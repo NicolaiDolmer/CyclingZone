@@ -2051,7 +2051,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     if (currentSeasonNumber >= FIRST_PROMOTION_RELEGATION_SEASON) {
       for (const ld of poolTree.byId.values()) {
         await deps.renewCutover?.();
-        await reconcileAiTeamsFn({ supabase: supabaseClient, poolId: ld.id });
+        await reconcileAiTeamsFn({ supabase: supabaseClient, poolId: ld.id, openingSeasonNumber: currentSeasonNumber + 1 });
       }
     }
   }

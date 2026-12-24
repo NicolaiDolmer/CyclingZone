@@ -1,6 +1,6 @@
 // scripts/ci/backend-test-shards.mjs
 // ============================================================
-// #7582 (CI-hastighed del 2, punkt 4+5): backend-testene koerer i tre
+// #7582 (CI-hastighed del 2, punkt 4+5): backend-testene koerer i fem
 // parallelle dele, og springes over paa PR'er der ikke kan paavirke dem.
 // #6864: delene er balanceret efter MAALT koeretid, ikke efter antal filer.
 //
@@ -20,7 +20,7 @@
 //    (og dens samlede tid), til filen i $BACKEND_TEST_FILE_LOG.
 //
 // 2. VERIFY (`verify --logs-dir <dir>`). Samle-jobbet `backend-tests` laeser de
-//    tre dele-logs og sammenholder dem med HELE listen af backend-testfiler
+//    dele-logs og sammenholder dem med HELE listen af backend-testfiler
 //    (samme regel som run-tests.js). Roed hvis en fil mangler, hvis en fil koerte
 //    i to dele, hvis en fil koerte i en anden del end tidslisten tildelte den,
 //    eller hvis en del-log mangler. Tabellen (filer pr. del mod hele
