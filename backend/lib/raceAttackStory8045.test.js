@@ -753,6 +753,50 @@ test("#8045: når han en gruppe foran, er han først hentet, når gruppen, han a
   assert.deepEqual(told(events).filter(([rider]) => rider === "a"), [["a", "started", 80, 7200, null], ["a", "caught", 96, 8640, null]]);
 });
 
+// ── Loggen kan nævne en angriber i en samling uden at have vist, at han skiftede gruppe (dommen 24/12) ──
+const trio = logged("peloton_splits", 80, 7200, { source_group_id: "peloton-0", group_id: "chase-1", rider_ids: group, cause: "attack", gap_seconds: -10 });
+const trioTops = [...clock(85, 7650, { "chase-1": 0, "peloton-0": 20 }), ...clock(100, 9000, { "chase-1": 0, "peloton-0": 30 }), logged("finish", 100, 9000, { top: [{ rider_id: "b", rank: 1 }] })];
+const phasesOf = (events, rider = "a") => told(events).filter(([id]) => id === rider).map(([, phase, km]) => [phase, km]);
+
+test("#8045: nævner samlingen en angriber, hvis gruppeskift mangler i loggen, er han hentet dér", () => {
+  const contact = merged(90, 8120, "solo-4004", "peloton-0", ["a"]);
+  const dropped = logged("breakaway_dropped", 87, 7830, { group_id: "solo-4004", rider_ids: ["a"] });
+  const silent = [trio, contact, ...trioTops];
+  assert.deepEqual(phasesOf(silent), [["started", 80], ["checkpoint", 85], ["caught", 90]]);
+  assert.deepEqual(phasesOf(silent), phasesOf([trio, dropped, contact, ...trioTops]), "samme svar, som når skiftet er skrevet");
+  for (const rider of ["b", "c"]) assert.deepEqual(phasesOf(silent, rider), [["started", 80], ["checkpoint", 85], ["held", 100]]);
+  // En senere samling af den gamle gruppe uden ham forklarer ikke, at han blev nævnt i en anden.
+  assert.deepEqual(phasesOf([trio, contact, merged(95, 8570, "chase-1", "peloton-0", ["b", "c"])]).at(-1), ["caught", 90]);
+  // Det gør en samling heller ikke, når han i mellemtiden er flyttet eller nævnt i en tredje gruppe.
+  for (const between of [
+    logged("peloton_splits", 92, 8290, { source_group_id: "peloton-0", group_id: "chase-1", rider_ids: ["a"], cause: "climb_deficit", gap_seconds: 5 }),
+    merged(92, 8290, "g-5", "g-6", ["a"]),
+  ]) assert.deepEqual(phasesOf([trio, contact, between, merged(95, 8570, "chase-1", "solo-4004", ["a"])]).at(-1), ["caught", 90]);
+});
+
+test("#8045: en soloangriber, der er samlet med feltet uden et skift i loggen, holder ikke til mål, selv om han vinder", () => {
+  const start = [lateAttack(80, 7200, "peloton-0", "solo-1", "a"), ...clock(85, 7650, { "solo-1": 0, "peloton-0": 14 })];
+  const win = logged("finish", 100, 9000, { top: [{ rider_id: "a", rank: 1 }] });
+  const behind = clock(100, 9000, { "peloton-0": 4 });
+  const before = [["started", 80], ["checkpoint", 85]];
+  assert.deepEqual(phasesOf([...start, merged(92, 8280, "solo-7", "peloton-0", ["a"]), win, ...behind]), [...before, ["caught", 92]]);
+  // Kom gruppen, han angreb fra, op til en anden med ham i, er stedet for hans egen kontakt ukendt.
+  assert.deepEqual(phasesOf([...start, merged(92, 8280, "peloton-0", "g-2", ["a", "d", "e"]), win, ...clock(100, 9000, { "g-2": 4 })]), before);
+  // Målets fordeling nævner ham i feltet, eller hans egen gruppe er der ikke mere.
+  assert.deepEqual(phasesOf([...start, merged(100, 9000, "peloton-0", "finale-winner-0", ["a"]), win, ...behind]), before);
+  assert.deepEqual(phasesOf([...start, win, ...behind]), before);
+  // Er hans gruppe der, holder han stadig hjem.
+  assert.deepEqual(phasesOf([...start, win, ...clock(100, 9000, { "solo-1": 0, "peloton-0": 4 })]), [...before, ["held", 100]]);
+  assert.deepEqual(phasesOf([...start, merged(100, 9000, "solo-1", "finale-winner-0", ["a"]), win, ...behind]), [...before, ["held", 100]]);
+});
+
+test("#8045: står hans egen samling lige efter i loggen, er det dén, der henter ham", () => {
+  const start = lateAttack(80, 7200, "peloton-0", "solo-1", "a");
+  // To led i omvendt rækkefølge: solo-1 nåede chase-1, som nåede chase-2, som nåede feltet.
+  assert.deepEqual(phasesOf([start, merged(90, 8100, "chase-2", "peloton-0", ["d", "b", "a"]), merged(90.2, 8118, "chase-1", "chase-2", ["b", "a"]), merged(90.4, 8136, "solo-1", "chase-1", ["a"])]),
+    [["started", 80], ["caught", 90.4]]);
+});
+
 // De tre rigtige etaper fra dommen, uden navne: filmen sagde "hentet" ved det forkerte sted.
 for (const [name, expected] of [
   ["late-attack-merge-logged-first", [["started", 172.43], ["caught", 184.37]]],
