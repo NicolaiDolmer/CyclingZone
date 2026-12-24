@@ -3,6 +3,9 @@
 import { buildWeekTicks, dayIndex, seasonRange } from "../../lib/seasonTimeline.js";
 import { isRacePast, raceReadiness, type Readiness, type ReadinessState, type SeasonRace } from "../../lib/planningWorkbench.ts";
 
+/** `planned`: saesonen er skrivebeskyttet, saa loebet beder ikke om ryttere endnu. */
+export type TimelineState = ReadinessState | "planned";
+
 export interface TimelineRace {
   id: string;
   name: string;
@@ -13,7 +16,6 @@ export interface TimelineRace {
   sizeMax?: number;
   status?: string;
   lineupLocked?: boolean;
-  withdrawn?: boolean;
 }
 
 export interface TimelineSpan {
@@ -21,11 +23,17 @@ export interface TimelineSpan {
   name: string;
   stages: number;
   /** Klar, mangler, laast eller afmeldt: loebslistens egen regel (raceReadiness). */
-  readiness: Readiness;
+  readiness: Omit<Readiness, "state"> & { state: TimelineState };
   monument: boolean;
   /** Foerste dag paa linjen (0 = saesonens foerste loebsdag). */
   day: number;
   days: number;
+}
+
+export interface TimelineOptions {
+  /** De GEMTE afmeldinger, ligesom antallet er det gemte: en kladde maa ikke aendre det ene uden det andet. */
+  withdrawn?: string[];
+  readOnly?: boolean;
 }
 
 export interface TimelineModel {
@@ -51,18 +59,19 @@ export interface TimelineLayout {
   dayWidth: number;
 }
 
-/** "3/6": gemte ryttere af pladserne. Et afmeldt loeb har intet antal. */
+/** "3/6": gemte ryttere af pladserne. Et afmeldt loeb og et loeb i en kommende saeson har intet antal. */
 export const squadCount = ({ readiness }: Pick<TimelineSpan, "readiness">): string | null =>
-  readiness.state === "withdrawn" || !readiness.target ? null : `${readiness.picked}/${readiness.target}`;
+  readiness.state === "withdrawn" || readiness.state === "planned" || !readiness.target ? null : `${readiness.picked}/${readiness.target}`;
 
 /**
  * Loebslistens regel, saa siderne aldrig er uenige om en trup. Et koert loeb er laast, ogsaa hvis svaret
- * ikke siger det: der er intet at goere.
+ * ikke siger det: der er intet at goere. Det er der heller ikke i en skrivebeskyttet saeson.
  */
-function readinessOf(race: TimelineRace, picked: number): Readiness {
-  const readiness = raceReadiness(race as SeasonRace, picked, race.withdrawn ? new Set([race.id]) : undefined);
+function readinessOf(race: TimelineRace, picked: number, { withdrawn, readOnly }: TimelineOptions): TimelineSpan["readiness"] {
+  const readiness = raceReadiness(race as SeasonRace, picked, new Set(withdrawn));
+  if (readiness.state === "withdrawn") return readiness;
   const past = race.status != null && isRacePast(race as SeasonRace);
-  const state: ReadinessState = readiness.state === "withdrawn" ? "withdrawn" : past ? "locked" : readiness.state;
+  const state: TimelineState = past || readiness.state === "locked" ? "locked" : readOnly ? "planned" : readiness.state;
   return { ...readiness, state };
 }
 
@@ -79,6 +88,7 @@ export function buildSeasonTimeline(
   dayDates: Array<{ gameDay: number; date: string }>,
   pickedByRace: Record<string, number>,
   todayIso: string,
+  options: TimelineOptions = {},
 ): TimelineModel | null {
   const dateOf = new Map(dayDates.map((d) => [d.gameDay, d.date]));
   const dated = races.flatMap((race) => {
@@ -86,7 +96,7 @@ export function buildSeasonTimeline(
     const endDate = race.gameDayEnd != null ? dateOf.get(race.gameDayEnd) : startDate;
     if (!startDate || !endDate) return [];
     const stages = race.stages ?? 1;
-    const readiness = readinessOf(race, pickedByRace[race.id] ?? 0);
+    const readiness = readinessOf(race, pickedByRace[race.id] ?? 0, options);
     return [{ id: race.id, name: race.name, stages, readiness, monument: race.raceClass === "Monuments", startDate, endDate }];
   });
   const season = seasonRange(dated);

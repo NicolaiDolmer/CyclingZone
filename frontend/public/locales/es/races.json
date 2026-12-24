@@ -1453,7 +1453,7 @@
       },
       "stageMeta": "Etapa {number} · se bloquea {time}",
       "sprintTrainRiders": "{count, plural, =0 {Nadie} one {# ciclista} other {# ciclistas}} para {name}",
-      "sprintTrainNone": "No hay sprinter en este equipo.",
+      "sprintTrainNone": "Ningún ciclista tiene el rol Sprinter.",
       "locked": "Bloqueado",
       "lockedStage": "Etapa {number} bloqueada a las {time}. Esto es con lo que los mandaste.",
       "lockedStageNoTime": "La etapa {number} está bloqueada. Esto es con lo que los mandaste.",

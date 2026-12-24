@@ -20,8 +20,8 @@ const longNames = [
   { id: "e", name: "Klassieker van de Kempen", stages: 1, gameDayStart: 28, gameDayEnd: 28 },
 ];
 
-const stateOf = (race: object, picked: number) => {
-  const model = buildSeasonTimeline([{ id: "r", name: "R", stages: 1, gameDayStart: 5, gameDayEnd: 5, sizeMax: 6, status: "scheduled", ...race }], dayDates, { r: picked }, "2026-07-04");
+const stateOf = (race: object, picked: number, options = {}) => {
+  const model = buildSeasonTimeline([{ id: "r", name: "R", stages: 1, gameDayStart: 5, gameDayEnd: 5, sizeMax: 6, status: "scheduled", ...race }], dayDates, { r: picked }, "2026-07-04", options);
   const [span] = model!.spans;
   return [span.readiness.state, squadCount(span)];
 };
@@ -37,7 +37,18 @@ test("farven følger truppen, også på etapeløb: samme regel som løbslisten",
 test("et låst, kørt eller afmeldt løb beder ikke om noget", () => {
   assert.deepEqual(stateOf({ lineupLocked: true }, 3), ["locked", "3/6"]);
   assert.deepEqual(stateOf({ status: "completed" }, 3), ["locked", "3/6"]);
-  assert.deepEqual(stateOf({ withdrawn: true, lineupLocked: true }, 0), ["withdrawn", null]);
+  assert.deepEqual(stateOf({ lineupLocked: true }, 0, { withdrawn: ["r"] }), ["withdrawn", null]);
+});
+
+test("en kladde ændrer hverken antallet eller afmeldingen: kun det gemte tæller", () => {
+  assert.deepEqual(stateOf({ withdrawn: false, rejoining: true }, 0, { withdrawn: ["r"] }), ["withdrawn", null]);
+  assert.deepEqual(stateOf({ withdrawn: true }, 6), ["ready", "6/6"]);
+});
+
+test("en skrivebeskyttet sæson beder ikke om ryttere og viser intet antal", () => {
+  assert.deepEqual(stateOf({}, 0, { readOnly: true }), ["planned", null]);
+  assert.deepEqual(stateOf({ status: "completed" }, 3, { readOnly: true }), ["locked", "3/6"]);
+  assert.deepEqual(stateOf({}, 0, { readOnly: true, withdrawn: ["r"] }), ["withdrawn", null]);
 });
 
 test("et monument kan stadig kendes", () => {
