@@ -2,6 +2,7 @@
 // fail-safe. Routeren koeres som en rigtig express-app paa en tilfaeldig port,
 // med en falsk supabase der registrerer hvilke app_config-noegler der laeses.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import express from "express";
 
@@ -134,6 +135,27 @@ test("#9465 trinnet admin: ejeren ser den nye menu, beta-spilleren ser den gamle
   const failed = await read({ phone_nav_9465: "admin" }, { ...owner, fails: true });
   assert.equal(failed.flags.phone_nav_9465, false);
   assert.equal(failed.reported.length, 1);
+});
+
+test("#9465 en fejlet læsning af admin-rollen er slukket og meldes, også når klienten svarer { error }", async () => {
+  // Den rigtige funktion fra api.js: Supabase-klienten kaster ikke, den svarer { data, error }.
+  const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const start = api.indexOf("async function isViewerAdmin(");
+  const source = api.slice(start, api.indexOf("\n}\n", start) + 3);
+  const answer = (result) => new Function("supabase", `${source}; return isViewerAdmin;`)({
+    from: () => ({ select: () => ({ eq: () => ({ single: async () => result }) }) }),
+  });
+  const req = { user: { id: "viewer" } };
+  const failing = answer({ data: null, error: new Error("timeout") });
+  assert.equal(await failing(req), false, "andre kald er som før");
+  const reported = [];
+  const flags = await readPlayerFeatureFlags(fakeSupabase({ phone_nav_9465: "admin" }), {
+    isAdmin: () => failing(req, { requireRead: true }), reportError: (error) => reported.push(error.message),
+  });
+  assert.equal(flags.phone_nav_9465, false);
+  assert.deepEqual(reported, ["timeout"]);
+  assert.equal(await answer({ data: { role: "admin" }, error: null })(req, { requireRead: true }), true);
+  assert.match(api, /createFeatureFlagsRouter\(\{[^}]*isViewerAdmin\(req, \{ requireRead: true/);
 });
 
 test("#9465 ruten spørger kun om admin-rollen for en indlogget viewer, når kontakten står på admin", async (t) => {

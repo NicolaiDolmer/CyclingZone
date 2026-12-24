@@ -1079,7 +1079,7 @@ router.use("/rankings", rankingReadWithFallback7664(supabase, createRankingsRout
   supabase: createRankingReadClient(supabase), requireAuth, reportError: withShadowFallbackReport(captureException),
   viewerClient: createViewerSupabaseClient,
 }), { captureExceptionFn: captureException }));
-router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, isViewerAdmin, reportError: captureException })); // #4948
+router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, isViewerAdmin: (req) => isViewerAdmin(req, { requireRead: true }), reportError: captureException })); // #4948
 router.use("/academy/v2", createAcademyV2Router({ supabase, requireAuth, writeLimiter: marketWriteLimiter, isViewerBetaTester, reportError: captureException })); // #8081
 router.use(createFirstRaceCardRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #1140
 router.use("/season-change", createSeasonChangeRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #9785
@@ -1197,13 +1197,15 @@ router.post("/email/resend-webhook", (req, res) =>
 // (modsat requireAdmin, som blokerer ikke-admin helt). Bruges nu til at maskere
 // rytter-potentiale for ikke-admins (#1162) i GET /riders/:id. (#669-fiktiv-gaten
 // brugte den også, men er reverteret ved relaunch-cutover — #1447.)
-async function isViewerAdmin(req) {
+// `requireRead`: en fejlet læsning kaster i stedet for at ligne "ikke admin" (#9465).
+async function isViewerAdmin(req, { requireRead = false } = {}) {
   if (!req.user?.id) return false;
-  const { data: u } = await supabase
+  const { data: u, error } = await supabase
     .from("users")
     .select("role")
     .eq("id", req.user.id)
     .single();
+  if (error && requireRead) throw error;
   return u?.role === "admin";
 }
 

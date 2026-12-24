@@ -1,4 +1,4 @@
-// #9465 · Kontakten phone_nav_9465 (off | beta | on) for telefonens navigation,
+// #9465 · Kontakten phone_nav_9465 (off | admin | beta | on) for telefonens navigation,
 // trin 1: fem knapper i bunden, ingen topbjælke og en menu, der åbner nedefra
 // med alle punkter fra computeren. Seedes off; slukket er telefonen som før.
 //
