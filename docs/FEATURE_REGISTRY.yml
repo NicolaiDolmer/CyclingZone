@@ -889,6 +889,7 @@ features:
     note: "Trin 1. Slukket; ejeren tænder den, beta-testere først."
     decision: ejer-beslutning
     decide_by: 2027-01-22
+
   - id: titles-tabcounts-9447
     area: squad
     title_en: Menu titles and tab counts
