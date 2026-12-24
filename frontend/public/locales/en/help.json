@@ -1381,6 +1381,10 @@
         "title": "Age and decline",
         "text": "Riders peak around thirty. After that the body slowly ages: at each season change his physical abilities and cobbles drop a little, and the drop grows the older he gets. Late in his career, technique, tactics and the other mental abilities drop a little too. Racing slows all of it: every race day in the season that just ended counts, and hard training days help too, so a rider who races keeps his level longer. Nobody grows at the season change itself; your riders develop through their daily training, and he earns the same XP until late in his career, so a veteran can still improve when the work is there. This aging starts at the first season change after the new XP development went live; until then the earlier rule applies."
       },
+      "agingV2XpGradual": {
+        "title": "Age and decline",
+        "text": "From around 30, riders lose a little of their physical abilities and cobbles each season. The points fall one at a time through the season, on different days for different riders. You see each one in the rider's development log when it has happened. The drop grows the older he gets. Late in his career, technique, tactics and the other mental abilities drop a little too. Racing slows all of it: every race day in the season that just ended counts, and hard training days help too, so a rider who races keeps his level longer. Nobody grows at the season change itself; your riders develop through their daily training, and he earns the same XP until late in his career, so a veteran can still improve when the work is there. This aging starts at the first season change after the new XP development went live; until then the earlier rule applies."
+      },
       "aiRidersV2": {
         "title": "AI riders and free agents",
         "text": "Riders on AI teams and riders without a contract don't develop. They still age like everyone else. When one of them joins your team, he starts developing through your training from the next day."
@@ -1485,6 +1489,10 @@
       "ceilingReachedXp": {
         "title": "My rider's ability has stopped rising",
         "text": "An ability has no fixed ceiling, but near the top a point costs a lot of XP, so a high ability can go many days between points while its bar keeps filling. If an ability really has stopped, it is almost always one of three things: his potential is low, so he earns little XP, his sessions don't work on that ability so it only gets a little XP, or he is past his peak, where physical abilities drop at the season change instead of growing. The number next to an ability is always its current value."
+      },
+      "ceilingReachedXpGradual": {
+        "title": "My rider's ability has stopped rising",
+        "text": "An ability has no fixed ceiling, but near the top a point costs a lot of XP, so a high ability can go many days between points while its bar keeps filling. If an ability really has stopped, it is almost always one of three things: his potential is low, so he earns little XP, his sessions don't work on that ability so it only gets a little XP, or he is past his peak, where physical abilities drop through the season instead of growing. The number next to an ability is always its current value."
       },
       "longTermGrowthCurveB": {
         "title": "Long-term growth",
@@ -2190,6 +2198,10 @@
     "restForDevelopedXpFaq": {
       "q": "My rider is fully developed. Should I just set them to Rest?",
       "a": "No ability is ever fully developed: training always earns XP, but near the top a point costs a lot. Rest earns no new XP, though XP he has saved on a bar can still be paid out. Rest makes sense when Fatigue is high or the gain is too small to be worth the load; otherwise a focus on abilities that are still lower moves him faster. His decline with age happens at the season change: race days and hard training days slow it, Rest doesn't."
+    },
+    "restForDevelopedXpGradualFaq": {
+      "q": "My rider is fully developed. Should I just set them to Rest?",
+      "a": "No ability is ever fully developed: training always earns XP, but near the top a point costs a lot. Rest earns no new XP, though XP he has saved on a bar can still be paid out. Rest makes sense when Fatigue is high or the gain is too small to be worth the load; otherwise a focus on abilities that are still lower moves him faster. His decline with age happens through the season: race days and hard training days in the season before slow it, Rest doesn't."
     },
     "raceDayIntensityFaq": {
       "q": "Does my chosen intensity still matter on a day my rider races?",

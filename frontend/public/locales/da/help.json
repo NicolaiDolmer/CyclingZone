@@ -1381,6 +1381,10 @@
         "title": "Alder og tilbagegang",
         "text": "Ryttere topper omkring de tredive. Derefter ældes kroppen langsomt: ved hvert sæsonskifte falder de fysiske evner og brosten lidt, og faldet bliver større, jo ældre han bliver. Sent i karrieren falder teknik, taktik og de andre mentale evner også en smule. Løb bremser det hele: hver løbsdag i den sæson, der lige er slut, tæller med, og hårde træningsdage hjælper også, så en rytter, der kører løb, holder sit niveau længere. Ingen vokser ved selve sæsonskiftet; dine ryttere udvikler sig gennem den daglige træning, og han tjener samme XP til langt hen i karrieren, så en veteran kan stadig blive bedre, når arbejdet er der. Denne aldring gælder fra det første sæsonskifte efter, at den nye XP-udvikling blev tændt; indtil da gælder den tidligere regel."
       },
+      "agingV2XpGradual": {
+        "title": "Alder og tilbagegang",
+        "text": "Fra omkring 30 år mister ryttere lidt af de fysiske evner og brosten hver sæson. Pointene falder ét ad gangen gennem sæsonen, på forskellige dage for forskellige ryttere. Du ser hvert fald i rytterens udviklingslog, når det er sket. Faldet bliver større, jo ældre han bliver. Sent i karrieren falder teknik, taktik og de andre mentale evner også en smule. Løb bremser det hele: hver løbsdag i den sæson, der lige er slut, tæller med, og hårde træningsdage hjælper også, så en rytter, der kører løb, holder sit niveau længere. Ingen vokser ved selve sæsonskiftet; dine ryttere udvikler sig gennem den daglige træning, og han tjener samme XP til langt hen i karrieren, så en veteran kan stadig blive bedre, når arbejdet er der. Denne aldring gælder fra det første sæsonskifte efter, at den nye XP-udvikling blev tændt; indtil da gælder den tidligere regel."
+      },
       "aiRidersV2": {
         "title": "AI-ryttere og frie ryttere",
         "text": "Ryttere på AI-hold og ryttere uden kontrakt udvikler sig ikke. De ældes stadig som alle andre. Når en af dem kommer på dit hold, begynder han at udvikle sig gennem din træning fra næste dag."
@@ -1485,6 +1489,10 @@
       "ceilingReachedXp": {
         "title": "Min rytters evne er holdt op med at stige",
         "text": "En evne har intet fast loft, men nær toppen koster et point meget XP, så en høj evne kan gå mange dage mellem to point, mens bjælken stadig fyldes. Er en evne virkelig holdt op, er det næsten altid en af tre ting: potentialet er lavt, så han optjener lidt XP, hans pas arbejder ikke med den evne, så den kun får lidt XP, eller han er forbi sit højdepunkt, hvor de fysiske evner falder ved sæsonskiftet i stedet for at vokse. Tallet ved siden af en evne er altid dens nuværende værdi."
+      },
+      "ceilingReachedXpGradual": {
+        "title": "Min rytters evne er holdt op med at stige",
+        "text": "En evne har intet fast loft, men nær toppen koster et point meget XP, så en høj evne kan gå mange dage mellem to point, mens bjælken stadig fyldes. Er en evne virkelig holdt op, er det næsten altid en af tre ting: potentialet er lavt, så han optjener lidt XP, hans pas arbejder ikke med den evne, så den kun får lidt XP, eller han er forbi sit højdepunkt, hvor de fysiske evner falder gennem sæsonen i stedet for at vokse. Tallet ved siden af en evne er altid dens nuværende værdi."
       },
       "longTermGrowthCurveB": {
         "title": "Udvikling på lang sigt",
@@ -2190,6 +2198,10 @@
     "restForDevelopedXpFaq": {
       "q": "Min rytter er færdigudviklet. Skal jeg bare sætte hvile?",
       "a": "Ingen evne er nogensinde færdigudviklet: træning giver altid XP, men nær toppen koster et point meget. Hvile giver intet nyt XP, men XP, han har sparet op på en bjælke, kan stadig blive udbetalt. Hvile giver mening, når trætheden er høj, eller gevinsten er for lille til at være belastningen værd; ellers flytter et fokus på evner, der stadig er lavere, ham hurtigere. Hans fald med alderen sker ved sæsonskiftet: løbsdage og hårde træningsdage bremser det, hvile gør ikke."
+    },
+    "restForDevelopedXpGradualFaq": {
+      "q": "Min rytter er færdigudviklet. Skal jeg bare sætte hvile?",
+      "a": "Ingen evne er nogensinde færdigudviklet: træning giver altid XP, men nær toppen koster et point meget. Hvile giver intet nyt XP, men XP, han har sparet op på en bjælke, kan stadig blive udbetalt. Hvile giver mening, når trætheden er høj, eller gevinsten er for lille til at være belastningen værd; ellers flytter et fokus på evner, der stadig er lavere, ham hurtigere. Hans fald med alderen sker gennem sæsonen: løbsdage og hårde træningsdage i sæsonen før bremser det, hvile gør ikke."
     },
     "raceDayIntensityFaq": {
       "q": "Betyder min valgte intensitet stadig noget den dag min rytter kører løb?",

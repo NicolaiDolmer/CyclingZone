@@ -1381,6 +1381,10 @@
         "title": "Âge et déclin",
         "text": "Les coureurs atteignent leur meilleur niveau vers la trentaine. Ensuite, le corps vieillit doucement : à chaque changement de saison, ses capacités physiques et les pavés baissent un peu, et la baisse augmente avec l'âge. En fin de carrière, la technique, la tactique et les autres capacités mentales baissent aussi un peu. Courir freine tout cela : chaque jour de course de la saison qui vient de se terminer compte, et les jours d'entraînement dur aident aussi, donc un coureur qui court garde son niveau plus longtemps. Personne ne progresse au changement de saison lui-même ; tes coureurs progressent grâce à l'entraînement quotidien, et il gagne la même XP jusque tard dans sa carrière, donc un vétéran peut encore progresser quand le travail est là. Ce vieillissement commence au premier changement de saison après l'activation du nouveau développement par XP ; d'ici là, l'ancienne règle s'applique."
       },
+      "agingV2XpGradual": {
+        "title": "Âge et déclin",
+        "text": "À partir de 30 ans environ, les coureurs perdent chaque saison un peu de leurs capacités physiques et de leur niveau sur les pavés. Les points tombent un par un au fil de la saison, à des jours différents selon les coureurs. Tu vois chacun d'eux dans le journal de progression du coureur une fois qu'il est tombé. La baisse augmente avec l'âge. En fin de carrière, la technique, la tactique et les autres capacités mentales baissent aussi un peu. Courir freine tout cela : chaque jour de course de la saison qui vient de se terminer compte, et les jours d'entraînement dur aident aussi, donc un coureur qui court garde son niveau plus longtemps. Personne ne progresse au changement de saison lui-même ; tes coureurs progressent grâce à l'entraînement quotidien, et il gagne la même XP jusque tard dans sa carrière, donc un vétéran peut encore progresser quand le travail est là. Ce vieillissement commence au premier changement de saison après l'activation du nouveau développement par XP ; d'ici là, l'ancienne règle s'applique."
+      },
       "aiRidersV2": {
         "title": "Coureurs de l'IA et agents libres",
         "text": "Les coureurs des équipes de l'IA et ceux sans contrat ne progressent pas. Ils vieillissent quand même comme tout le monde. Quand l'un d'eux rejoint ton équipe, il commence à progresser avec ton entraînement dès le lendemain."
@@ -1485,6 +1489,10 @@
       "ceilingReachedXp": {
         "title": "L'aptitude de mon coureur a cessé de monter",
         "text": "Une aptitude n'a pas de plafond fixe, mais près du sommet un point coûte beaucoup d'XP, donc une aptitude élevée peut passer de nombreux jours entre deux points pendant que sa barre continue de se remplir. Si une aptitude s'est vraiment arrêtée, c'est presque toujours l'une de trois choses : son potentiel est bas et il gagne peu d'XP, ses séances ne travaillent pas cette aptitude et elle ne reçoit qu'un peu d'XP, ou il a passé son pic, et ses aptitudes physiques baissent au changement de saison au lieu de progresser. Le chiffre à côté d'une aptitude est toujours sa valeur actuelle."
+      },
+      "ceilingReachedXpGradual": {
+        "title": "L'aptitude de mon coureur a cessé de monter",
+        "text": "Une aptitude n'a pas de plafond fixe, mais près du sommet un point coûte beaucoup d'XP, donc une aptitude élevée peut passer de nombreux jours entre deux points pendant que sa barre continue de se remplir. Si une aptitude s'est vraiment arrêtée, c'est presque toujours l'une de trois choses : son potentiel est bas et il gagne peu d'XP, ses séances ne travaillent pas cette aptitude et elle ne reçoit qu'un peu d'XP, ou il a passé son pic, et ses aptitudes physiques baissent au fil de la saison au lieu de progresser. Le chiffre à côté d'une aptitude est toujours sa valeur actuelle."
       },
       "longTermGrowthCurveB": {
         "title": "Progression à long terme",
@@ -2190,6 +2198,10 @@
     "restForDevelopedXpFaq": {
       "q": "Mon coureur est entièrement développé. Dois-je simplement le mettre au repos ?",
       "a": "Aucune aptitude n'est jamais entièrement développée : l'entraînement rapporte toujours de l'XP, mais près du sommet un point coûte beaucoup. Le repos ne rapporte pas de nouvelle XP, mais l'XP qu'il a mise de côté sur une barre peut encore être versée. Le repos a du sens quand la Fatigue est élevée ou que le gain est trop petit pour valoir la charge ; sinon, un axe sur des aptitudes encore plus basses le fait avancer plus vite. Son déclin avec l'âge a lieu au changement de saison : les jours de course et les jours d'entraînement dur le freinent, le Repos non."
+    },
+    "restForDevelopedXpGradualFaq": {
+      "q": "Mon coureur est entièrement développé. Dois-je simplement le mettre au repos ?",
+      "a": "Aucune aptitude n'est jamais entièrement développée : l'entraînement rapporte toujours de l'XP, mais près du sommet un point coûte beaucoup. Le repos ne rapporte pas de nouvelle XP, mais l'XP qu'il a mise de côté sur une barre peut encore être versée. Le repos a du sens quand la Fatigue est élevée ou que le gain est trop petit pour valoir la charge ; sinon, un axe sur des aptitudes encore plus basses le fait avancer plus vite. Son déclin avec l'âge a lieu au fil de la saison : les jours de course et les jours d'entraînement dur de la saison précédente le freinent, le Repos non."
     },
     "raceDayIntensityFaq": {
       "q": "L'intensité que j'ai choisie compte-t-elle encore un jour où mon coureur court ?",
