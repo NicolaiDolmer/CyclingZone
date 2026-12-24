@@ -455,7 +455,7 @@ function Workbench() {
           next.set("race", id);
           return next;
         },
-        { replace: true },
+        { replace: !toWeek }, // aabnet fra Saeson: browserens tilbage foerer til Saeson igen
       );
       const race = allRaces.find((r) => r.id === id);
       const start = race ? raceStartDate(race, dates) : null;

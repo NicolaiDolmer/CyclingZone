@@ -16,7 +16,8 @@
     "neutral": "Onderweg beoordelen",
     "let_go": "Aan anderen overlaten",
     "reacts": "Reageert als de vlucht het klassement van {name} bedreigt.",
-    "reactsNoLeader": "Reageert als de vlucht je klassement bedreigt."
+    "reactsNoLeader": "Reageert als de vlucht je klassement bedreigt.",
+    "reactsOneDay": "De ploeg beslist zelf wanneer ze achtervolgt voor de zege."
   },
   "plan": {
     "gc": "Iedereen rijdt voor je klassementsrenner en houdt hem uit de problemen.",
@@ -58,7 +59,7 @@
     "tryBreak": "Vlucht proberen",
     "sprintTrain": "Sprinttrein",
     "notForRole": "Niet voor deze rol.",
-    "noSprintCaptain": "Je team heeft geen sprintkapitein.",
+    "noSprintCaptain": "Je team heeft geen sprinter.",
     "trainAfterBreak": "Een renner in de vlucht kan de sprint niet aantrekken.",
     "quickNoOpeningTask": "Het plan begint met een slottaak.",
     "quickInvalidPlan": "Deze keuze maakt het ritplan ongeldig.",

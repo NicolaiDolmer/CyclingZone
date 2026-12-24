@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, PageHeader, PageLoader, SectionAction } from ".
 import { buttonClass } from "../../ui/buttonStyles.js";
 import { Button, Section, SectionHeader, SectionStack, SkeletonLines } from "../stagePageV2/ui.ts";
 import { LiveRace, NextRace, NoRaceToday } from "./LeadRace.tsx";
+import NotSaved from "./NotSaved.tsx";
 import RaceRows from "./RaceRows.tsx";
 import { useCentreDay, useNextOwnRace, useSelectionStatuses, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { buildCentreDay, parseDivisionIds, type CentreRace, type CentreSlot } from "./raceCentreModel.ts";
@@ -71,6 +72,7 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
             <SectionAction type="button" className="pointer-coarse:min-h-11 max-sm:min-h-11" aria-haspopup="dialog" onClick={() => setPicking(true)}>{t("raceCentre.v2.follow.choose")}</SectionAction>
           )}
         />
+        {!picking && <NotSaved saveState={saveState} />}
         {day.followed.length > 0
           ? <RaceRows races={day.followed} divisions={divisions} own={false} />
           : <p className="m-0 text-sm text-cz-2">{t(followsAny ? "raceCentre.v2.follow.noneToday" : "raceCentre.v2.follow.empty")}</p>}

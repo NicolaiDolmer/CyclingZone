@@ -1,24 +1,19 @@
 // #9723 · "Vælg divisioner": flueben pr. division, gemt på kontoen med det samme.
 import { useTranslation } from "react-i18next";
 import { divisionLabel } from "../../../lib/divisionLabel.ts";
-import { retryUiPrefs, updateUiPref, type UiPrefSaveState } from "../../../lib/userUiPrefs.ts";
+import { updateUiPref, type UiPrefSaveState } from "../../../lib/userUiPrefs.ts";
 import { Sheet } from "../../ui/overlay/index.ts";
 import type { CentreDivision } from "../../../data/raceCentreData.ts";
+import NotSaved from "./NotSaved.tsx";
 import { SQUADS, withDivision } from "./raceCentreModel.ts";
 
 export default function DivisionPicker({ divisions, followed, saveState, onClose }: {
   divisions: readonly CentreDivision[]; followed: ReadonlySet<number>; saveState: UiPrefSaveState; onClose: () => void;
 }) {
   const { t } = useTranslation("races");
-  const failed = saveState === "failed" || saveState === "local" || saveState === "too_long";
   return (
     <Sheet title={t("raceCentre.v2.follow.choose")} isOpen onOpenChange={(open) => { if (!open) onClose(); }}>
-      {failed && (
-        <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 text-sm text-cz-danger">
-          <span>{t("raceCentre.v2.follow.notSaved")}</span>
-          <button type="button" className="min-h-11 text-cz-1 underline underline-offset-2" onClick={() => void retryUiPrefs()}>{t("raceCentre.error.retry")}</button>
-        </div>
-      )}
+      <NotSaved saveState={saveState} />
       {SQUADS.map((squad) => {
         const rows = divisions.filter((d) => d.squad === squad);
         if (!rows.length) return null;

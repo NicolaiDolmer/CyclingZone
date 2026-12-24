@@ -150,6 +150,14 @@ export function viewedSeason(choice: number | null, seasons: SeasonOption[] | nu
   return choice ?? activeSeasonNumber(seasons);
 }
 
+/** Datoen for holdets foerste loeb i saesonen, eller null, mens kalenderen mangler. */
+export function firstRaceDate(races: Array<{ gameDayStart?: number | null }>, dayDates: Array<{ gameDay: number; date: string }>): string | null {
+  const days = races.map((r) => r.gameDayStart).filter((d): d is number => typeof d === "number");
+  if (!days.length) return null;
+  const first = Math.min(...days);
+  return dayDates.find((d) => d.gameDay === first)?.date ?? null;
+}
+
 interface MatrixColumnLike {
   raceId: string;
   gameDay: number;

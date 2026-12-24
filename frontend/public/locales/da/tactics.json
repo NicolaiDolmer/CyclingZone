@@ -16,7 +16,8 @@
     "neutral": "Vurder undervejs",
     "let_go": "Overlad det til andre",
     "reacts": "Reagerer, hvis udbruddet truer {name}s klassement.",
-    "reactsNoLeader": "Reagerer, hvis udbruddet truer dit klassement."
+    "reactsNoLeader": "Reagerer, hvis udbruddet truer dit klassement.",
+    "reactsOneDay": "Holdet vurderer selv, hvornår det skal jage efter sejren."
   },
   "plan": {
     "gc": "Alle kører for din klassementsrytter og holder ham ude af problemer.",
@@ -58,7 +59,7 @@
     "tryBreak": "Prøv udbruddet",
     "sprintTrain": "Sprinttog",
     "notForRole": "Ikke for denne rolle.",
-    "noSprintCaptain": "Holdet har ingen spurtkaptajn.",
+    "noSprintCaptain": "Holdet har ingen sprinter.",
     "trainAfterBreak": "En rytter i udbruddet kan ikke trække spurten.",
     "quickNoOpeningTask": "Planen starter med en slutopgave.",
     "quickInvalidPlan": "Valget gør etapeplanen ugyldig.",
