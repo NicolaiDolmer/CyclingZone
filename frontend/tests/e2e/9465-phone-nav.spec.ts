@@ -363,6 +363,13 @@ test.describe("Telefonens navigation (#9465)", () => {
     await expect(banner).toHaveCount(0);
     await error.getByRole("button", { name: "Luk" }).click();
     await expect(banner).toBeVisible();
+    // Bliver vinduet bredere, mens beskeden står, slipper den bundkanten igen.
+    await menuButton(page).click();
+    await expect(error).toBeVisible();
+    await expect(banner).toHaveCount(0);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(error).toHaveCount(0);
+    await expect(banner).toBeVisible();
   });
 
   test("spørgsmålet i bunden er væk under den åbne menu, og det valgte tal huskes", async ({ page, isMobile }) => {

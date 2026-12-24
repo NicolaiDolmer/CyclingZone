@@ -12,7 +12,7 @@
 //
 // Hentes doven fra Layout, så React Aria ikke lander i hovedpakken.
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -46,7 +46,8 @@ import { resolveNavBadgeCount } from "../../lib/navBadges.js";
 import { resolveNavDot } from "../../lib/patchNotesUnread.js";
 import { resolveNavDotTone, type SelectionReminderTone } from "../../lib/selectionReminder.ts";
 import { isGroupOpen, summarizeGroupSignals } from "../../lib/navOpenGroups.ts";
-import { DESKTOP_NAV_QUERY, groupsOpenAtStart } from "../../lib/phoneNav.ts";
+import { groupsOpenAtStart } from "../../lib/phoneNav.ts";
+import { useCloseOnDesktop } from "./closeOnDesktop.ts";
 import { useCloseOnPlatformBack } from "./closeOnPlatformBack.ts";
 import { useBottomSlot } from "../../lib/bottomSlot.ts";
 
@@ -244,14 +245,7 @@ export default function PhoneMenuSheet(props: PhoneMenuSheetProps) {
 
   // Drejes telefonen, så computerens menu tager over, skal arket væk: skjult med
   // CSS alene ville det stadig holde resten af siden inaktiv.
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia(DESKTOP_NAV_QUERY);
-    const onChange = () => { if (query.matches) onClose(); };
-    onChange();
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, [onClose]);
+  useCloseOnDesktop(onClose);
 
   function closeSearch() {
     setSearchOpen(false);
