@@ -8,7 +8,7 @@ import ICU from "i18next-icu";
 import { renderBackendMessage } from "./backendMessage.js";
 import { resolveNotificationLink } from "./notificationLink.js";
 import { translate } from "../../../backend/lib/i18nServer.js";
-import { buildYouthSeatNotice } from "../../../backend/lib/youthSeatNotice.ts";
+import { buildYouthSeatNotice } from "../../../backend/lib/youthSeatNoticeText.ts";
 
 const LANGUAGES = ["en", "da", "es", "fr", "nl"];
 const resources = Object.fromEntries(LANGUAGES.map((lng) => [lng, {
