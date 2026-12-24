@@ -97,6 +97,11 @@ const CROSS_SEASON_ON = Object.freeze({ flag: "auctions_cross_season_8875", when
 const NEW_PLANNING_OFF = Object.freeze({ flag: "planning_v2_default_8419", when: false });
 const NEW_PLANNING_ON = Object.freeze({ flag: "planning_v2_default_8419", when: true });
 
+// #8531: aldringens point falder ét ad gangen gennem sæsonen. Off = dagens tekst om fald ved
+// sæsonskiftet, on = "Gradual"-tvillingen. Kun XP-teksterne har en tvilling: de er de levende.
+const AGING_AT_CHANGE = Object.freeze({ flag: "gradual_aging_8531", when: false });
+const AGING_GRADUAL = Object.freeze({ flag: "gradual_aging_8531", when: true });
+
 /**
  * BLOK-niveau (#4847). `dailytraining` er altid synlig, men nogle af dens
  * blokke modsiger hinanden og maa aldrig staa side om side. `when` er den
@@ -116,7 +121,8 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     // #6110 ejervalg 19/11 (kandidat B): under XP aeldes kroppen efter talfilen (fra 29,
     // sent fald i mentale evner). Off = dagens aldringstekst, on = XP-tvillingen.
     agingV2: XP_OFF,
-    agingV2Xp: XP_ON,
+    agingV2Xp: withXp(XP_ON, AGING_AT_CHANGE),
+    agingV2XpGradual: withXp(XP_ON, AGING_GRADUAL),
     aiRidersV2: AGING_V2_ON,
     potentialBestRole: POTENTIAL_ESTIMATE_OFF,
     potentialBestRoleEstimate: POTENTIAL_ESTIMATE_ON,
@@ -191,7 +197,8 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     developmentXp: XP_ON,
     longTermGrowthXp: XP_ON,
     typeGatingXp: XP_ON,
-    ceilingReachedXp: XP_ON,
+    ceilingReachedXp: withXp(XP_ON, AGING_AT_CHANGE),
+    ceilingReachedXpGradual: withXp(XP_ON, AGING_GRADUAL),
     // #8476: scoren forklares som det, der driver udviklingen mod et loft. Under XP er
     // det ikke sandt, saa blokken skjules (den har ingen XP-tvilling). Blokken har
     // ogsaa sin egen kontakt (training_score_visible i SECTION_DEFS); begge skal passe.
@@ -250,7 +257,8 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   trainingFocusFaq: XP_OFF,
   trainingFocusXpFaq: XP_ON,
   restForDevelopedFaq: XP_OFF,
-  restForDevelopedXpFaq: XP_ON,
+  restForDevelopedXpFaq: withXp(XP_ON, AGING_AT_CHANGE),
+  restForDevelopedXpGradualFaq: withXp(XP_ON, AGING_GRADUAL),
   // #8476: XP-modellen har ingen skarpe eller flade traeningsdage.
   sharpFlatTrainingDaysFaq: XP_OFF,
   developmentProjectionFaq: POTENTIAL_ESTIMATE_OFF,

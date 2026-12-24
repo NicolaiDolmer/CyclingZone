@@ -1381,6 +1381,10 @@
         "title": "Leeftijd en achteruitgang",
         "text": "Renners zijn op hun best rond hun dertigste. Daarna wordt het lichaam langzaam ouder: bij elke seizoenswissel gaan zijn fysieke vaardigheden en kasseien een beetje achteruit, en dat wordt meer naarmate hij ouder wordt. Aan het eind van zijn carrière gaan ook techniek, tactiek en de andere mentale vaardigheden een beetje achteruit. Koersen remt dat allemaal af: elke koersdag in het net afgelopen seizoen telt mee, en zware trainingsdagen helpen ook, dus een renner die koerst houdt zijn niveau langer vast. Niemand groeit bij de seizoenswissel zelf; je renners ontwikkelen zich via hun dagelijkse training, en hij verdient dezelfde XP tot laat in zijn carrière, dus een veteraan kan nog steeds beter worden als het werk er is. Deze veroudering begint bij de eerste seizoenswissel nadat de nieuwe XP-ontwikkeling is ingeschakeld; tot dan geldt de eerdere regel."
       },
+      "agingV2XpGradual": {
+        "title": "Leeftijd en achteruitgang",
+        "text": "Vanaf ongeveer 30 jaar verliezen renners elk seizoen een beetje van hun fysieke vaardigheden en kasseien. De punten gaan er in de loop van het seizoen één voor één af, op verschillende dagen voor verschillende renners. Je ziet elk punt in het ontwikkelingslog van de renner zodra het eraf is. De achteruitgang wordt groter naarmate hij ouder wordt. Aan het eind van zijn carrière gaan ook techniek, tactiek en de andere mentale vaardigheden een beetje achteruit. Koersen remt dat allemaal af: elke koersdag in het net afgelopen seizoen telt mee, en zware trainingsdagen helpen ook, dus een renner die koerst houdt zijn niveau langer vast. Niemand groeit bij de seizoenswissel zelf; je renners ontwikkelen zich via hun dagelijkse training, en hij verdient dezelfde XP tot laat in zijn carrière, dus een veteraan kan nog steeds beter worden als het werk er is. Deze veroudering begint bij de eerste seizoenswissel nadat de nieuwe XP-ontwikkeling is ingeschakeld; tot dan geldt de eerdere regel."
+      },
       "aiRidersV2": {
         "title": "AI-renners en vrije renners",
         "text": "Renners van AI-ploegen en renners zonder contract ontwikkelen zich niet. Ze worden wel ouder zoals iedereen. Als een van hen bij je ploeg komt, begint hij zich vanaf de volgende dag te ontwikkelen via jouw training."
@@ -1485,6 +1489,10 @@
       "ceilingReachedXp": {
         "title": "De vaardigheid van mijn renner stijgt niet meer",
         "text": "Een vaardigheid heeft geen vast plafond, maar dicht bij de top kost een punt veel XP, dus een hoge vaardigheid kan veel dagen tussen twee punten zitten terwijl de balk blijft vollopen. Is een vaardigheid echt gestopt, dan is het bijna altijd een van drie dingen: zijn potentieel is laag en hij verdient weinig XP, zijn sessies werken niet aan die vaardigheid zodat die maar een beetje XP krijgt, of hij is voorbij zijn hoogtepunt, waar fysieke vaardigheden bij de seizoenswissel dalen in plaats van groeien. Het getal naast een vaardigheid is altijd de huidige waarde."
+      },
+      "ceilingReachedXpGradual": {
+        "title": "De vaardigheid van mijn renner stijgt niet meer",
+        "text": "Een vaardigheid heeft geen vast plafond, maar dicht bij de top kost een punt veel XP, dus een hoge vaardigheid kan veel dagen tussen twee punten zitten terwijl de balk blijft vollopen. Is een vaardigheid echt gestopt, dan is het bijna altijd een van drie dingen: zijn potentieel is laag en hij verdient weinig XP, zijn sessies werken niet aan die vaardigheid zodat die maar een beetje XP krijgt, of hij is voorbij zijn hoogtepunt, waar fysieke vaardigheden in de loop van het seizoen dalen in plaats van groeien. Het getal naast een vaardigheid is altijd de huidige waarde."
       },
       "longTermGrowthCurveB": {
         "title": "Groei op lange termijn",
@@ -2190,6 +2198,10 @@
     "restForDevelopedXpFaq": {
       "q": "Mijn renner is volledig ontwikkeld. Moet ik hem gewoon op Rust zetten?",
       "a": "Geen enkele vaardigheid is ooit volledig ontwikkeld: training levert altijd XP op, maar dicht bij de top kost een punt veel. Rust levert geen nieuwe XP op, al kan XP die hij op een balk heeft opgespaard nog worden uitbetaald. Rust heeft zin als de Vermoeidheid hoog is of de winst te klein is om de belasting waard te zijn; anders brengt een focus op vaardigheden die nog lager zijn hem sneller vooruit. Zijn achteruitgang door leeftijd gebeurt bij de seizoenswissel: koersdagen en zware trainingsdagen remmen die af, Rust niet."
+    },
+    "restForDevelopedXpGradualFaq": {
+      "q": "Mijn renner is volledig ontwikkeld. Moet ik hem gewoon op Rust zetten?",
+      "a": "Geen enkele vaardigheid is ooit volledig ontwikkeld: training levert altijd XP op, maar dicht bij de top kost een punt veel. Rust levert geen nieuwe XP op, al kan XP die hij op een balk heeft opgespaard nog worden uitbetaald. Rust heeft zin als de Vermoeidheid hoog is of de winst te klein is om de belasting waard te zijn; anders brengt een focus op vaardigheden die nog lager zijn hem sneller vooruit. Zijn achteruitgang door leeftijd gebeurt in de loop van het seizoen: koersdagen en zware trainingsdagen in het seizoen ervoor remmen die af, Rust niet."
     },
     "raceDayIntensityFaq": {
       "q": "Doet mijn gekozen intensiteit nog iets op een dag dat mijn renner koerst?",

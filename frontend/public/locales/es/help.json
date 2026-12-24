@@ -1381,6 +1381,10 @@
         "title": "Edad y declive",
         "text": "Los ciclistas alcanzan su mejor nivel alrededor de los treinta. Después el cuerpo envejece poco a poco: en cada cambio de temporada sus capacidades físicas y el pavé bajan un poco, y la bajada crece cuanto mayor es. Al final de su carrera, la técnica, la táctica y las demás capacidades mentales también bajan un poco. Correr lo frena todo: cada día de carrera de la temporada que acaba de terminar cuenta, y los días de entrenamiento duro también ayudan, así que un ciclista que corre mantiene su nivel más tiempo. Nadie crece en el propio cambio de temporada; tus ciclistas se desarrollan con su entrenamiento diario, y gana la misma XP hasta bien avanzada su carrera, así que un veterano aún puede mejorar si hay trabajo detrás. Este envejecimiento empieza en el primer cambio de temporada después de que se active el nuevo desarrollo con XP; hasta entonces rige la regla anterior."
       },
+      "agingV2XpGradual": {
+        "title": "Edad y declive",
+        "text": "A partir de los 30 más o menos, los ciclistas pierden cada temporada un poco de sus capacidades físicas y de pavé. Los puntos caen de uno en uno a lo largo de la temporada, en días distintos para cada ciclista. Ves cada uno en el registro de desarrollo del ciclista cuando ya ha caído. La bajada crece cuanto mayor es. Al final de su carrera, la técnica, la táctica y las demás capacidades mentales también bajan un poco. Correr lo frena todo: cada día de carrera de la temporada que acaba de terminar cuenta, y los días de entrenamiento duro también ayudan, así que un ciclista que corre mantiene su nivel más tiempo. Nadie crece en el propio cambio de temporada; tus ciclistas se desarrollan con su entrenamiento diario, y gana la misma XP hasta bien avanzada su carrera, así que un veterano aún puede mejorar si hay trabajo detrás. Este envejecimiento empieza en el primer cambio de temporada después de que se active el nuevo desarrollo con XP; hasta entonces rige la regla anterior."
+      },
       "aiRidersV2": {
         "title": "Ciclistas de la IA y agentes libres",
         "text": "Los ciclistas de equipos de la IA y los que no tienen contrato no se desarrollan. Siguen envejeciendo como todos. Cuando uno de ellos llega a tu equipo, empieza a desarrollarse con tu entrenamiento desde el día siguiente."
@@ -1485,6 +1489,10 @@
       "ceilingReachedXp": {
         "title": "La habilidad de mi ciclista ha dejado de subir",
         "text": "Una habilidad no tiene un techo fijo, pero cerca de la cima un punto cuesta mucha XP, así que una habilidad alta puede pasar muchos días entre dos puntos mientras su barra sigue llenándose. Si una habilidad se ha detenido de verdad, casi siempre es una de tres cosas: su potencial es bajo y gana poca XP, sus sesiones no trabajan esa habilidad y solo recibe un poco de XP, o ha pasado su pico, donde las habilidades físicas bajan en el cambio de temporada en lugar de crecer. El número junto a una habilidad es siempre su valor actual."
+      },
+      "ceilingReachedXpGradual": {
+        "title": "La habilidad de mi ciclista ha dejado de subir",
+        "text": "Una habilidad no tiene un techo fijo, pero cerca de la cima un punto cuesta mucha XP, así que una habilidad alta puede pasar muchos días entre dos puntos mientras su barra sigue llenándose. Si una habilidad se ha detenido de verdad, casi siempre es una de tres cosas: su potencial es bajo y gana poca XP, sus sesiones no trabajan esa habilidad y solo recibe un poco de XP, o ha pasado su pico, donde las habilidades físicas bajan a lo largo de la temporada en lugar de crecer. El número junto a una habilidad es siempre su valor actual."
       },
       "longTermGrowthCurveB": {
         "title": "Crecimiento a largo plazo",
@@ -2190,6 +2198,10 @@
     "restForDevelopedXpFaq": {
       "q": "Mi ciclista está totalmente desarrollado. ¿Le pongo simplemente en Descanso?",
       "a": "Ninguna habilidad está nunca totalmente desarrollada: el entrenamiento siempre da XP, pero cerca de la cima un punto cuesta mucho. El descanso no da XP nueva, aunque la XP que tiene guardada en una barra todavía se puede pagar. El descanso tiene sentido cuando la Fatiga es alta o la ganancia es demasiado pequeña para que compense la carga; si no, un enfoque en habilidades que aún están más bajas lo hace avanzar más rápido. Su declive con la edad ocurre en el cambio de temporada: los días de carrera y los días de entrenamiento duro lo frenan, el Descanso no."
+    },
+    "restForDevelopedXpGradualFaq": {
+      "q": "Mi ciclista está totalmente desarrollado. ¿Le pongo simplemente en Descanso?",
+      "a": "Ninguna habilidad está nunca totalmente desarrollada: el entrenamiento siempre da XP, pero cerca de la cima un punto cuesta mucho. El descanso no da XP nueva, aunque la XP que tiene guardada en una barra todavía se puede pagar. El descanso tiene sentido cuando la Fatiga es alta o la ganancia es demasiado pequeña para que compense la carga; si no, un enfoque en habilidades que aún están más bajas lo hace avanzar más rápido. Su declive con la edad ocurre a lo largo de la temporada: los días de carrera y los días de entrenamiento duro de la temporada anterior lo frenan, el Descanso no."
     },
     "raceDayIntensityFaq": {
       "q": "¿Sigue importando la intensidad que elegí en un día en que mi ciclista corre?",

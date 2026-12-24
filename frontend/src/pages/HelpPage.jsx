@@ -359,6 +359,7 @@ const SECTION_DEFS = [
       // stadig development_v2_aging_enabled (HELP_BLOCK_FLAGS.riders).
       { id: "agingV2", kind: "text" },
       { id: "agingV2Xp", kind: "text" }, // #6110 kandidat B (HELP_BLOCK_FLAGS.riders)
+      { id: "agingV2XpGradual", kind: "text" }, // #8531 (HELP_BLOCK_FLAGS.riders)
       { id: "aiRidersV2", kind: "text" },
       { id: "potentialBestRole", kind: "text" },
       { id: "potentialBestRoleEstimate", kind: "text" }, // #6110 tal + ord (HELP_BLOCK_FLAGS.riders)
@@ -462,6 +463,7 @@ const SECTION_DEFS = [
       { id: "ceilingReached", kind: "text" },
       { id: "ceilingReachedCurveB", kind: "text" },
       { id: "ceilingReachedXp", kind: "text" },
+      { id: "ceilingReachedXpGradual", kind: "text" }, // #8531
       { id: "readingReport", kind: "text" },
       // #7627: hvor fremgangen kom fra (traening/loeb pr. evne, TrainingReport raceSource).
       { id: "raceSource", kind: "text" },
@@ -653,6 +655,7 @@ const FAQ_KEYS = [
   "trainingFocusXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
   "restForDevelopedFaq",
   "restForDevelopedXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
+  "restForDevelopedXpGradualFaq", // #8531 (HELP_FAQ_FLAGS)
   // #4261: løb-som-træning-FAQ — svar på fem konkrete spørgsmål fra Discord om
   // hvordan løbsdage og daglig træning spiller sammen i sæson 3 (dev-flag off).
   "raceDayIntensityFaq",
