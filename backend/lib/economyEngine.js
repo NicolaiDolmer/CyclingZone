@@ -29,6 +29,7 @@ import {
 } from "./boardEngine.js";
 import { loadSeasonEndRecentSnapshots } from "./boardGoalContext.js";
 import { processReplacementTrigger } from "./boardMembers.js";
+import { isMissingColumnError } from "./missingColumnError.js";
 // #1237 · sumActiveLoanDebt = aktiv gæld (sum af loans.amount_remaining), delt formel
 // til no_outstanding_debt-målets nettostilling (scoreFinanceHealthGoal, boardUtils.js).
 import { sumActiveLoanDebt, sumRiderSalaries } from "./boardUtils.js";
@@ -91,6 +92,7 @@ import {
   sumSeasonWages,
 } from "./seasonStartCash.ts";
 import { isAcademyDriftEnabled } from "./academyDriftFlag.ts";
+import { loadAuctionPayrollRules } from "./auctionSeasonChange8875.ts";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
 import { isEconomyNoUpkeepEnabled } from "./economyNoUpkeepFlag.ts";
 import { FACILITIES_ENABLED } from "./facilityConstants.js";
@@ -269,6 +271,9 @@ export async function loadHumanSeasonEndTeams(supabaseClient, { now, abilitiesOn
  * Payroll-trinene blev flyttet fra sæson-slut til sæson-start i v3.78 for at
  * undgå at hold starter ny sæson med utilsigtet emergency-lån — sponsor skal
  * dække løn FØR shortfall-tjek.
+ *
+ * @param {string} seasonId
+ * @param {Record<string, any>} [deps]
  */
 export async function processSeasonStart(seasonId, deps = {}) {
   console.log(`\n🏁 Processing season start: ${seasonId}`);
@@ -511,11 +516,11 @@ export async function processSeasonStart(seasonId, deps = {}) {
     }
 
     // Ensure all three plan types exist
-    const existingPlanTypes = new Set(boards.map(b => b.plan_type));
+    const existingPlanTypes = new Set(boards.map((/** @type {any} */ b) => b.plan_type));
     for (const planType of ["5yr", "3yr", "1yr"]) {
       if (!existingPlanTypes.has(planType)) {
         await supabaseClient.from("board_profiles").insert(
-          createInitialBoardProfile({
+          createInitialBoardProfile(/** @type {any} */ ({
             teamId: team.id,
             seasonId,
             balance: team.balance ?? 0,
@@ -523,7 +528,7 @@ export async function processSeasonStart(seasonId, deps = {}) {
             focus: "balanced",
             planType,
             negotiationStatus: "pending",
-          })
+          }))
         );
       }
     }
@@ -591,6 +596,12 @@ export async function processSeasonStart(seasonId, deps = {}) {
     }
   }
 
+  // #8875 · Ryttere på åben auktion: ingen løn for den nye sæson, hvis kontrakten er udløbet, og
+  // intet tvangssalg. Læses strengt, før noget er trukket, af samme grund som ovenfor (#9258).
+  const auctionRules = Number.isFinite(seasonNumber) ? await loadAuctionPayrollRules(supabaseClient, seasonNumber) : null;
+  const onAuction = auctionRules?.notForSale ?? [];
+  const unpaidOnAuction = auctionRules?.unpaid ?? new Set();
+
   // 2026-05-21: Sæson-payroll flyttet fra sæson-SLUT til sæson-START.
   // Rækkefølge i sæson-start er nu:
   //   1. Sponsor (kredit) — udbetalt ovenfor
@@ -607,8 +618,11 @@ export async function processSeasonStart(seasonId, deps = {}) {
   const payrollOutcome = await runSeasonPayrollFn(supabaseClient, seasonId, {
     ...deps,
     seasonNumber,
-    retiringRiderIds: new Set([...retiringRiderIds, ...leavingAfterRaceIds]),
-    leavingAfterRaceIds,
+    retiringRiderIds: new Set([...retiringRiderIds, ...leavingAfterRaceIds, ...unpaidOnAuction]),
+    // Ingen i denne mængde tvangssælges; ryttere på auktion hører også til her (#8875).
+    leavingAfterRaceIds: new Set([...leavingAfterRaceIds, ...onAuction]),
+    unpaidOnAuctionIds: unpaidOnAuction,
+    noEmergencyLoan: auctionRules?.noEmergencyLoan === true,
   });
 
   // #535: Returnér struktureret { sponsor, payroll } så admin-UI og
@@ -650,7 +664,7 @@ export async function processSeasonStart(seasonId, deps = {}) {
     } catch (err) {
       // #2389 A2: progression.error-feltet overvåges ikke af nogen — capture, ellers
       // gennemføres en sæson-transition tavst UDEN rytterudvikling.
-      console.error(`  ⚠️ Rytterudvikling fejlede (transition fuldføres; kan re-køres): ${err.message}`);
+      console.error(`  ⚠️ Rytterudvikling fejlede (transition fuldføres; kan re-køres): ${/** @type {any} */ (err).message}`);
       captureException(err, { tags: { flow: "season-transition", stage: "rider-progression" } });
       progression = { error: err instanceof Error ? err.message : String(err) };
     }
@@ -679,6 +693,11 @@ export async function processSeasonStart(seasonId, deps = {}) {
 // processSeasonStart kan eksponere én struktureret payroll-summary til
 // admin-UI uden at admin skal læse finance_transactions manuelt.
 // Eksporteret så tests kan asserte aggregate-summary-kontrakten direkte.
+/**
+ * @param {any} supabaseClient
+ * @param {string} seasonId
+ * @param {Record<string, any>} [deps]
+ */
 export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {}) {
   const teamsWithRoster = await loadHumanSeasonEndTeams(supabaseClient);
   const processLoanInterestFn = deps.processLoanInterest ?? processLoanInterest;
@@ -710,6 +729,8 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
       // #4153 · ryttere motoren pensionerer i samme skifte (processSeasonStart).
       retiringRiderIds: /** @type {{ retiringRiderIds?: unknown }} */ (deps).retiringRiderIds,
       leavingAfterRaceIds: /** @type {{ leavingAfterRaceIds?: unknown }} */ (deps).leavingAfterRaceIds,
+      unpaidOnAuctionIds: /** @type {{ unpaidOnAuctionIds?: unknown }} */ (deps).unpaidOnAuctionIds, // #8875
+      noEmergencyLoan: /** @type {{ noEmergencyLoan?: boolean }} */ (deps).noEmergencyLoan,
       facilitiesEnabled,
       academyDriftEnabled,
       upkeepPerRaceDay,
@@ -780,18 +801,6 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
 function toRiderIdSet(input) {
   if (input instanceof Set) return input;
   return new Set(Array.isArray(input) ? input : []);
-}
-
-/**
- * #9561 · Fejl fra en kolonne, der ikke findes endnu (Postgres 42703, PostgREST PGRST204).
- * @param {any} error
- * @param {string} column
- * @returns {boolean}
- */
-function isMissingColumnError(error, column) {
-  const code = String(error?.code || "");
-  const message = String(error?.message || "");
-  return (code === "42703" || code === "PGRST204") && message.includes(column);
 }
 
 /**
@@ -870,6 +879,10 @@ export async function salaryAlreadyBooked(client, teamId, seasonId) {
  * negative_interest) og normaliserede tal-felter til payroll-summary
  * aggregation: loan_interest, salary, emergency_loan_amount,
  * negative_balance_interest. Begge sæt er rene tal (ikke nested objekter).
+ *
+ * @param {any} team
+ * @param {string} seasonId
+ * @param {Record<string, any>} [deps]
  */
 export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   const supabaseClient = deps.supabase ?? await getDefaultSupabaseClient();
@@ -899,12 +912,14 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   //    faktisk debiteret rente (skipped=idempotent-retry tæller ikke).
   const loanInterestResult = (await processLoanInterestFn(team.id, seasonId, supabaseClient)) || {};
   const loanInterestCharges = Array.isArray(loanInterestResult.charged)
-    ? loanInterestResult.charged.filter((c) => !c.skipped)
+    ? loanInterestResult.charged.filter((/** @type {any} */ c) => !c.skipped)
     : [];
   const loanInterestTotal = loanInterestCharges.reduce(
-    (sum, c) => sum + (c.interest || 0),
+    (/** @type {number} */ sum, /** @type {any} */ c) => sum + (c.interest || 0),
     0
   );
+  // #9566 · Gældsloftet måles uden sæsonens rente, også når en genkørsel ikke lægger den på igen.
+  const seasonLoanInterest = Number(loanInterestResult.seasonInterest ?? loanInterestTotal) || 0;
 
   // 2. Løn — sum(rider.salary). Hvis balance < salary → emergency-lån.
   // #2840 · Config-gated (wageDeductionConfig.js): i "daily"-mode trækkes
@@ -952,7 +967,9 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     const salaryAlreadyBookedFn = injectedSalaryAlreadyBooked
       ?? (createEmergencyLoanFn === createEmergencyLoan ? salaryAlreadyBooked : async () => false);
     const bookedSalary = Boolean(seasonId) && await salaryAlreadyBookedFn(supabaseClient, team.id, seasonId);
-    const shortfall = bookedSalary ? 0 : totalSalary - freshTeam.balance;
+    // #8875 · Uden nødlån (ejer 22/12) trækkes lønnen, og saldoen går under nul. Trin 3 tager renten.
+    const { noEmergencyLoan } = /** @type {{ noEmergencyLoan?: boolean }} */ (deps);
+    const shortfall = bookedSalary || noEmergencyLoan === true ? 0 : totalSalary - freshTeam.balance;
     // #9543 · Rapporten viser det, der faktisk blev udbetalt i denne kørsel (0 ved
     // en idempotent genkørsel), ikke underskuddet. Lønmanglen styrer tælleren.
     emergencyLoanAmount = recoveredPrincipal;
@@ -1009,7 +1026,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   // createEmergencyLoan styrer selv lånene og tæller op som før.
   const deriveStreakFn = deps.deriveEmergencyLoanStreak
     ?? (createEmergencyLoanFn === createEmergencyLoan ? deriveEmergencyLoanStreak : null);
-  const emergencyLoanStreak = seasonId && deriveStreakFn
+  // #8875 · Uden nødlån (ejer 23/12): udækket løn spærrer aldrig et hold. Gældsloftets spærring (2c) er uændret.
+  const emergencyLoanStreak = deps.noEmergencyLoan === true ? 0 : seasonId && deriveStreakFn
     ? await deriveStreakFn(supabaseClient, team.id, seasonId)
     : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
   const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
@@ -1052,7 +1070,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   //     Springer over hold med ukendt division (ingen ceiling = ingen eskalering).
   let forcedSaleCount = 0;
   let forcedSaleTotal = 0;
-  const debtCeiling = DEBT_CEILING_BY_DIVISION[team.division] ?? null;
+  const debtCeiling = /** @type {Record<number, number>} */ (DEBT_CEILING_BY_DIVISION)[team.division] ?? null;
   if (debtCeiling != null) {
     const currentDebt = await getTotalDebtFn(team.id, supabaseClient);
 
@@ -1068,7 +1086,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     //     createLoan) måles fortsat på den rå gæld, så ingen kan låne sig over
     //     loftet. Kun STRAFFEN (fryse + tvangssalg) bruger det rente-eksklusive
     //     mål, fordi man ikke bør straffes for motorens egen kapitalisering.
-    const interestExcludedDebt = Math.max(0, currentDebt - loanInterestTotal);
+    const interestExcludedDebt = Math.max(0, currentDebt - seasonLoanInterest);
 
     let breachStreak = team.debt_breach_streak || 0;
     // #2919: baseline OR'es med run-lokal frysning (nødlåns-eskaleringen ovenfor).
@@ -1104,9 +1122,9 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         // Kan løbene ikke læses, kastes der som ved de øvrige opslag her, før noget er solgt.
         // Venter han på sin frigivelse, er løbet måske lige slut: heller ikke han krediteres.
         const notForSale = toRiderIdSet(/** @type {{ leavingAfterRaceIds?: unknown }} */ (deps).leavingAfterRaceIds);
-        const racingIds = new Set(await getRidersInActiveStageRace(supabaseClient, (team.riders || []).map((r) => r.id)));
-        const sortedRiders = (team.riders || []).filter((r) => !racingIds.has(r.id) && !notForSale.has(r.id))
-          .sort((a, b) => (b.market_value || 0) - (a.market_value || 0));
+        const racingIds = new Set(await getRidersInActiveStageRace(supabaseClient, (team.riders || []).map((/** @type {any} */ r) => r.id)));
+        const sortedRiders = (team.riders || []).filter((/** @type {any} */ r) => !racingIds.has(r.id) && !notForSale.has(r.id))
+          .sort((/** @type {any} */ a, /** @type {any} */ b) => (b.market_value || 0) - (a.market_value || 0));
         // #2912: loopets stop-kriterium bruger SAMME mål som bruddet blev
         // erklæret på (rente-eksklusivt). Ellers ville vi sælge ryttere for at
         // ramme et strengere mål end det der udløste tvangssalget.
@@ -1219,7 +1237,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
             await repayLoansFromForcedSaleFn(team.id, credit, supabaseClient, seasonId);
           }
           // #2912: samme rente-eksklusive mål som stop-kriteriet ovenfor.
-          runningDebt = Math.max(0, (await getTotalDebtFn(team.id, supabaseClient)) - loanInterestTotal);
+          runningDebt = Math.max(0, (await getTotalDebtFn(team.id, supabaseClient)) - seasonLoanInterest);
           // #2976: beskeden skal kunne fortælle hvor holdet står EFTER salget.
           debtAfterForcedSales = runningDebt;
 
@@ -1234,22 +1252,6 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       breachStreak = 0;
       transferFrozen = frozenEarlierThisRun;
     }
-
-    // #9561 · Tæller og markør i samme UPDATE, så de aldrig kan skilles ad ved et nedbrud.
-    // Over loftet: markøren er sæsonen. Under loftet nulstilles begge, så et nyt brud
-    // i samme sæson tælles igen og frysning og tæller altid passer sammen.
-    const breachUpdate = { debt_breach_streak: breachStreak, transfer_frozen: transferFrozen };
-    const writeBreachMarker = Boolean(seasonId) || breachCountedSeasonId != null;
-    const breachMarker = interestExcludedDebt > debtCeiling && seasonId ? seasonId : null;
-    let { error: breachUpdateError } = await supabaseClient
-      .from("teams")
-      .update(writeBreachMarker ? { ...breachUpdate, debt_breach_season_id: breachMarker } : breachUpdate)
-      .eq("id", team.id);
-    if (breachUpdateError && writeBreachMarker && isMissingColumnError(breachUpdateError, "debt_breach_season_id")) {
-      // Migrationen lægges på efter merge: indtil da skrives tælleren som før.
-      ({ error: breachUpdateError } = await supabaseClient.from("teams").update(breachUpdate).eq("id", team.id));
-    }
-    throwIfSupabaseError(breachUpdateError, `Could not update debt_breach_streak/transfer_frozen for team ${team.id}`);
 
     // #2912/#2976 · Gældseskaleringen sender PRÆCIS ÉN besked pr. kørsel, valgt
     // efter hvad der faktisk skete. Grenene er gensidigt udelukkende, så et hold
@@ -1270,6 +1272,10 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // allerede bogført når vi når hertil, og payroll-loopet i
     // defaultRunSeasonPayroll har ingen per-hold-grænse — en throw ville koste
     // de resterende hold deres sæsonskifte for at redde én besked.
+    // #9566 · Frysning og sidste varsel har en fast nøgle pr. hold og sæson: en genkørsel sender
+    // dem ikke igen, heller ikke når gælden og dermed teksten er ændret siden første forsøg.
+    // Salgs-beskeden har ingen: sælger en genkørsel flere ryttere, skal manageren vide det.
+    const debtNoticeDeps = { supabase: supabaseClient, cutoverBoardId: seasonId ? "debt-cap" : null };
     if (forcedSaleRiderNames.length > 0) {
       const riders = forcedSaleRiderNames.join(", ");
       await notifyManagerSafe(team.id, "board_critical",
@@ -1295,7 +1301,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       await notifyManagerSafe(team.id, "board_critical",
         "Transfers frozen: debt over the cap",
         `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$. The board freezes transfers until you are back under the cap. Repay debt or sell riders before the next season, or the board will force a sale.`,
-        { supabase: supabaseClient },
+        debtNoticeDeps,
         {
           titleCode: "notif.debtCeilingFreeze.title",
           titleParams: {},
@@ -1304,11 +1310,11 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         },
         { sourcePath: "processTeamSeasonPayroll.debtCeilingFreeze", seasonId, captureException: deps.captureException }
       );
-    } else if (breachStreak === 1) {
+    } else if (breachStreak === 1 && !breachAlreadyCounted) { // #9566: en genkørsel advarer ikke igen
       await notifyManagerSafe(team.id, "board_critical",
         "One season before a forced sale",
         `Your debt of ${interestExcludedDebt} CZ$ is over your division cap of ${debtCeiling} CZ$, and transfers are already frozen. If you are still over the cap at the next season change, the board will sell your most valuable riders to close the gap. Repay loans, sell riders yourself, or cut wages before then.`,
-        { supabase: supabaseClient },
+        debtNoticeDeps,
         {
           titleCode: "notif.debtCeilingFinalWarning.title",
           titleParams: {},
@@ -1318,6 +1324,24 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         { sourcePath: "processTeamSeasonPayroll.debtCeilingFinalWarning", seasonId, captureException: deps.captureException }
       );
     }
+
+    // #9566 · Gemmes EFTER beskeden: stopper kørslen imellem dem, er holdet ikke talt endnu,
+    // så genkørslen fryser det. Beskedens faste nøgle sørger for, at den kun kommer én gang.
+    // #9561 · Tæller og markør i samme UPDATE, så de aldrig kan skilles ad ved et nedbrud.
+    // Over loftet: markøren er sæsonen. Under loftet nulstilles begge, så et nyt brud
+    // i samme sæson tælles igen og frysning og tæller altid passer sammen.
+    const breachUpdate = { debt_breach_streak: breachStreak, transfer_frozen: transferFrozen };
+    const writeBreachMarker = Boolean(seasonId) || breachCountedSeasonId != null;
+    const breachMarker = interestExcludedDebt > debtCeiling && seasonId ? seasonId : null;
+    let { error: breachUpdateError } = await supabaseClient
+      .from("teams")
+      .update(writeBreachMarker ? { ...breachUpdate, debt_breach_season_id: breachMarker } : breachUpdate)
+      .eq("id", team.id);
+    if (breachUpdateError && writeBreachMarker && isMissingColumnError(breachUpdateError, "debt_breach_season_id")) {
+      // Migrationen lægges på efter merge: indtil da skrives tælleren som før.
+      ({ error: breachUpdateError } = await supabaseClient.from("teams").update(breachUpdate).eq("id", team.id));
+    }
+    throwIfSupabaseError(breachUpdateError, `Could not update debt_breach_streak/transfer_frozen for team ${team.id}`);
 
     console.log(`  📊 ${team.name}: debt_breach_streak=${breachStreak}, transfer_frozen=${transferFrozen}`);
   }
@@ -1365,11 +1389,18 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   //    og deps.noUpkeep ikke threadet) er trin 4-6 bit-identiske med før #6936.
   const noUpkeep = /** @type {{ noUpkeep?: boolean }} */ (deps).noUpkeep === true;
   const academyDriftEnabled = /** @type {{ academyDriftEnabled?: boolean }} */ (deps).academyDriftEnabled ?? true;
-  const { count: academyCount, error: academyCountError } = await supabaseClient
+  // #8875 · En ungdomsrytter på auktion med udløbet kontrakt koster heller ikke drift.
+  // Kun holdets egne: filteret står i adressen og må ikke vokse med alle auktioner i spillet.
+  const unpaidIds = toRiderIdSet(/** @type {{ unpaidOnAuctionIds?: unknown }} */ (deps).unpaidOnAuctionIds);
+  const unpaidOnAuction = (team.riders || []).map((/** @type {any} */ r) => r.id).filter((/** @type {unknown} */ id) => unpaidIds.has(id));
+  const academyQuery = supabaseClient
     .from("riders")
     .select("id", { count: "exact", head: true })
     .eq("team_id", team.id)
     .eq("is_academy", true);
+  const { count: academyCount, error: academyCountError } = await (unpaidOnAuction.length
+    ? academyQuery.not("id", "in", `(${unpaidOnAuction.join(",")})`)
+    : academyQuery);
   throwIfSupabaseError(academyCountError, `Could not count academy riders for ${team.name}`);
   const academyDriftCharged = academyDriftCharge({ count: academyCount || 0, enabled: academyDriftEnabled, noUpkeep });
   if (!academyDriftEnabled && (academyCount || 0) > 0) {
@@ -1933,7 +1964,7 @@ export async function processSeasonEnd(seasonId, deps = {}) {
     if (currentSeasonNumber >= FIRST_PROMOTION_RELEGATION_SEASON) {
       for (const ld of poolTree.byId.values()) {
         await deps.renewCutover?.();
-        await reconcileAiTeamsFn({ supabase: supabaseClient, poolId: ld.id });
+        await reconcileAiTeamsFn({ supabase: supabaseClient, poolId: ld.id, openingSeasonNumber: currentSeasonNumber + 1 });
       }
     }
   }

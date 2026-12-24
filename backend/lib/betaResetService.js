@@ -30,6 +30,8 @@ export const RESET_DELETE_TARGETS = Object.freeze([
   "board_plan_snapshots", "academy_intake", "academy_graduation", "seasons",
   // sæsonskiftets kvitteringer (resetBetaSeasons via RPC sammen med seasons · #9407)
   "season_cutover_board_replay", "global_rank_rollover_claims", "season_cutover_readiness",
+  // ungdomsgruppernes kørsler pr. sæson (samme RPC · #8931)
+  "youth_season_runs",
   // bestyrelse (resetBetaBoardProfiles)
   "board_request_log", "team_board_members", "board_consequences", "board_profiles",
   // manager-progression (resetBetaManagerProgress / resetBetaAchievements)
@@ -71,6 +73,8 @@ export const BLOCKING_FK_BASELINE = Object.freeze([
   { child: "season_cutover_board_replay", column: "season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
   { child: "season_cutover_readiness", column: "from_season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
   { child: "season_cutover_readiness", column: "to_season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
+  // #8931 (ungdomsgruppernes kørsler): NOT NULL, og service_role må ikke slette i tabellen. Samme RPC.
+  { child: "youth_season_runs", column: "season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
 ]);
 // NB: board_profiles.tradeoff_active_until_season_id -> seasons står som NO ACTION i de
 // statiske dumps (schema.sql/supabase_setup.sql) men er SET NULL i prod (2026-05-05-board-
@@ -619,7 +623,7 @@ export async function resetBetaSeasons(supabase) {
   // sæson der nu wipes (idempotens-markører for sæsonafslutning) og kan ikke nulles,
   // så slet dem før sæson-delete. Fanget af FK-auditten 18/8 (dagen migrationen gik ind).
   ensureOk(await supabase.from("season_end_claims").delete().not("season_id", "is", null));
-  // Sæsonskiftets tre kvitteringstabeller (#9407): NOT NULL-FK til seasons, og rækkerne
+  // Sæsonskiftets tre kvitteringstabeller (#9407) og ungdomsgruppernes kørsler (#8931): NOT NULL-FK til seasons, og rækkerne
   // giver ingen mening uden de sæsoner, der nu wipes, så de slettes. Tabellerne er lukket
   // for service_role; et direkte .delete() ville fejle, også når de er tomme. RPC'en sletter
   // dem og seasons i én transaktion.

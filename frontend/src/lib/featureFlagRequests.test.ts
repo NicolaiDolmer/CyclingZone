@@ -160,7 +160,42 @@ test("#9504: peek giver det seneste svar for samme login uden at vente, og intet
   await read({ Authorization: "Bearer b" });
   clock = SESSION_READ_TTL_MS + 1;
   assert.equal(read.peek(), null, "for gammelt");
+  assert.deepEqual(read.peek(Infinity), { who: "Bearer b" }, "#8419: det gamle svar kan stadig ses, når der ventes på det nye");
   await read({ Authorization: "Bearer b" });
   invalidatePlayerReads();
   assert.equal(read.peek(), null, "rolle- eller kontoskift");
+  assert.equal(read.peek(Infinity), null, "også uden aldersgrænse");
+});
+test("#9785: et svar, der kommer sent uden login eller fra et tidligere login, gør ikke spillerens eget svar ukendt", async () => {
+  const answers = new Map<string, () => void>();
+  const read = sessionRead(async (headers) => {
+    const who = headers.Authorization ?? "anon";
+    await new Promise<void>((resolve) => { answers.set(who, resolve); });
+    return { who };
+  }, () => 0);
+  const late = read({ Authorization: "Bearer a" });
+  const mine = read({ Authorization: "Bearer b" });
+  const anonymous = read({});
+  answers.get("Bearer b")!();
+  await mine;
+  assert.deepEqual(read.peek(), { who: "Bearer b" });
+  answers.get("anon")!();
+  await anonymous;
+  assert.deepEqual(read.peek(), { who: "Bearer b" }, "Layout læser også uden login, og det svar kan komme sidst");
+  answers.get("Bearer a")!();
+  await late;
+  assert.deepEqual(read.peek(), { who: "Bearer b" }, "et sent svar fra et tidligere login");
+});
+test("#9504: en fejlet læsning får ikke et gammelt svar til at se nyt ud", async () => {
+  let clock = 0;
+  let online = true;
+  const read = sessionRead(async () => (online ? { v2: true } : null), () => clock);
+  const headers = { Authorization: "Bearer a" };
+  await read(headers);
+  clock = SESSION_READ_TTL_MS - 1;
+  assert.deepEqual(read.peek(), { v2: true });
+  clock = SESSION_READ_TTL_MS + 1;
+  online = false;
+  assert.equal(await read(headers), null);
+  assert.equal(read.peek(), null, "ellers sender de to planlægningssider spilleren frem og tilbage uden stop");
 });

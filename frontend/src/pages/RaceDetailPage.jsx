@@ -83,6 +83,7 @@ import { ownRiderIdsForStage, effectiveEffortByRider } from "../lib/stageSplitTi
 import { ownRiderIdsForOneDay } from "../lib/oneDayTimeline.ts"; // #6512
 import { fetchTeamOrders } from "../lib/tacticsOrdersAdapter.js"; // #6080: v4-ordrens effort vinder
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { planningPath } from "../lib/planningBackLink.ts";
 import { defaultStage, resolveV2Tab, todaysStages } from "../components/race/stagePageV2/stagePageV2Model.ts"; // #6570
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts"; // #6570
 import { useRacePageV6Enabled } from "../components/race/v6/racePageV6Flag.ts"; // #7778
@@ -421,7 +422,10 @@ export default function RaceDetailPage() {
   // hentes ikke automatisk igen foer brugeren beder om det (se shouldStartStageFetch).
   const [failedStages, setFailedStages] = useState(() => new Set());
   const stageFetchInFlightRef = useRef(new Set());
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setParams] = useSearchParams();
+  // #8419: hvor man kom fra, overlever et skift af fane eller etape. Ellers gik "Tilbage" til arkivet.
+  const cameFrom = location.state;
+  const setSearchParams = useCallback((next, options) => setParams(next, { state: cameFrom, ...options }), [setParams, cameFrom]);
   const [resultView, setResultView] = useState(() => {
     const s = searchParams.get("stage");
     return s ? `stage-${s}` : "samlet";
@@ -880,6 +884,7 @@ export default function RaceDetailPage() {
   const backScope = location.state?.scope;
   const backTo = backFrom === "board"
     ? `/planning?tab=selection${backDay != null ? `&day=${backDay}` : ""}${backScope && backScope !== "mine" ? `&scope=${backScope}` : ""}`
+    : backFrom === "planning" ? planningPath(location.state?.search)
     : backFrom === "dashboard" ? "/dashboard" : "/resultater?tab=archive";
   const backLabel = backFrom ? t("detail.back") : t("detail.backToLibrary");
 
