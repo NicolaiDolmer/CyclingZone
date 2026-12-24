@@ -46,6 +46,15 @@ function planningFlagsFrom(all: Record<string, boolean> | null | undefined): Pla
   return { workbench, v2Default: workbench && all?.[PLANNING_V2_DEFAULT_FLAG_KEY] === true, known: all != null };
 }
 
+/**
+ * Kan kontakterne ikke laeses, gaelder det seneste svar for samme login, uanset alder: slukket er stadig slukket, og
+ * taendt giver stadig vejen til den nye side. Begge planlaegningssider bruger samme svar her, saa de kan ikke sende
+ * spilleren frem og tilbage.
+ */
+function flagsAfterFailedRead(): PlanningFlags {
+  return planningFlagsFrom(readPlayerFeatureFlags.peek(Infinity));
+}
+
 export function usePlanningFlags(): PlanningFlags | null {
   // #9504: har appen allerede svaret for denne spiller (den faelles laesning, samme TTL og samme login), bruges
   // det med det samme, saa siden hverken venter eller viser den gamle side foer den nye. Fjernes, naar den nye
@@ -59,7 +68,7 @@ export function usePlanningFlags(): PlanningFlags | null {
     fetchKnownPlayerFeatureFlags().then((all) => {
       if (cancelled) return;
       // Et svar, vi allerede har, gaelder, til et nyt er laest.
-      setFlags((prev) => (all ? planningFlagsFrom(all) : prev ?? planningFlagsFrom(null)));
+      setFlags((prev) => (all ? planningFlagsFrom(all) : prev ?? flagsAfterFailedRead()));
     });
     return () => {
       cancelled = true;

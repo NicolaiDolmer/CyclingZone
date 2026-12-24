@@ -6,14 +6,15 @@ import { choiceColumns, inStandardOrder, pinnedColumns } from "../components/ui/
 import { changeOrder, legacyVisibleList, parseHidden, serializeHidden } from "./tableColumnChoice.ts";
 import { TABLE_PREF_KEYS } from "./tableRegistry.ts";
 
-const keys = ["nation", "name", "watch", "highestBid", "bidStatus", "timeLeft", "age", "status", "rating", "potential", "value", "salary", "seller", "climbing", "sprint", "bid"];
+const keys = ["nation", "name", "watch", "highestBid", "bidStatus", "timeLeft", "age", "status", "rating", "best_role", "potential", "value", "salary", "seller", "climbing", "sprint", "bid"];
 const columns = inStandardOrder(standardAuctionColumns([
   ...keys.map(key => ({ key, header: key, sheetLabel: key, stickyEnd: key === "bid" })),
   { key: "bidTime", mobileOnly: true, sheetLabel: "Bid/time" },
 ]));
 
 test("telefonen beholder samme tabel med begge kontaktstillinger, mens computeren følger kontakten", () => {
-  const base = { ready: true, rowsShown: { current: false }, on: false, standard: false };
+  const before = { ready: true, rowsShown: { current: false }, on: false };
+  const base = { ...before, standard: false, before };
   const enabled = { ...base, on: true, standard: true };
   assert.deepEqual(auctionTableEngine(enabled, true), auctionTableEngine(base, true));
   assert.deepEqual(auctionTableEngine(enabled, true), base);
@@ -21,7 +22,7 @@ test("telefonen beholder samme tabel med begge kontaktstillinger, mens computere
   assert.equal(auctionTableEngine(base, false), base);
 });
 
-test("the 17 desktop defaults leave the remaining abilities available in the picker", () => {
+test("the 18 desktop defaults leave the remaining abilities available in the picker", () => {
   const allKeys = [...keys.filter(key => !ABILITY_KEYS.includes(key) && key !== "bid"), ...ABILITY_KEYS, "bid"];
   const ordered = inStandardOrder(standardAuctionColumns(
     allKeys.map(key => ({ key, header: key, sheetLabel: key, stickyEnd: key === "bid" })),
@@ -30,10 +31,10 @@ test("the 17 desktop defaults leave the remaining abilities available in the pic
   const { start, end } = pinnedColumns(ordered);
   const hidden = parseHidden("", choices);
   const visible = choices.filter(c => !hidden.has(c.key));
-  assert.equal(visible.length, 17);
+  assert.equal(visible.length, 18);
   assert.deepEqual([...start, ...visible.filter(c => !c.fixed).map(c => c.key), ...end], [
-    "nation", "name", "watch", "rating", "potential", "age", "value", "salary",
-    "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
+    "nation", "name", "watch", "age", "rating", "best_role", "potential", "status", "value", "salary",
+    "highestBid", "bidStatus", "timeLeft", "seller", "climbing", "tempo", "punch", "bid",
   ]);
   const optional = ABILITY_KEYS.filter(key => !["climbing", "tempo", "punch"].includes(key));
   assert.deepEqual(hidden, new Set(optional));
@@ -60,8 +61,8 @@ test("phone keeps age, combined cells and the displayed order of both saved swap
 
 test("auction order keeps Status next to price and independent of rider badges", () => {
   assert.deepEqual(columns.map(c => c.key), [
-    "nation", "name", "watch", "rating", "potential", "age", "value", "salary",
-    "highestBid", "bidStatus", "timeLeft", "status", "seller", "bid", "climbing", "sprint",
+    "nation", "name", "watch", "age", "rating", "best_role", "potential", "status", "value", "salary",
+    "highestBid", "bidStatus", "timeLeft", "seller", "bid", "climbing", "sprint",
   ]);
   assert.deepEqual(pinnedColumns(columns), { start: ["nation", "name"], end: ["bid"] });
   const status = columns.find(c => c.key === "bidStatus");
