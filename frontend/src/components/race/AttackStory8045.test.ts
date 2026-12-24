@@ -275,6 +275,27 @@ test("#8846: toppen kan ikke placere angriberen bag sin egen passage", () => {
   assert.equal(line.myGap, null);
 });
 
+test("#8846: en rytter, der er tilbage i sin gruppe, når den passerer toppen, fjerner ikke mellemtiden", () => {
+  // "a" er alene foran feltet, da udbruddet passerer. Feltet henter ham på toppen, så dér passer mellemtiden.
+  const events = [
+    { type: "stage_start", km: 0, params: { distance_km: 90, field_count: 7, exact_time: 0 } },
+    { type: "breakaway_formed", km: 10, params: { group_id: "breakaway-0", rider_ids: ["b"], exact_km: 10, exact_time: 100 } },
+    { ...early, params: { ...early.params, rider_id: "a" } },
+    { type: "group_merged", km: 25, params: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids: ["a"], exact_time: 330 } },
+    { type: "gap_update", km: 25, params: { group_id: "breakaway-0", exact_time: 250, gap_seconds: 0 } },
+    { type: "gap_update", km: 25, params: { group_id: "peloton-0", exact_time: 330, gap_seconds: 80 } },
+    { type: "kom_passage", km: 25, params: { exact_time: 250, top: [{ rider_id: "b" }] } },
+  ];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2 }));
+  assert.ok(story);
+  const corrections: AttackGroupFrame[] = [];
+  attackStoryFilmLines(events, { ...settings, onGroups: (f) => corrections.push(f) });
+  assert.ok(corrections.some((f) => f.km < 25 && f.riders.some((r) => r.id === "a")), "filmen kender rykket før toppen");
+  const [today] = v6SplitLines(story, cast.mine);
+  assert.equal(today.myGap?.gapS, 80);
+  assert.deepEqual(v6SplitLines(mod.attackCheckpoints(story, corrections), cast.mine)[0], today);
+});
+
 test("#8045: på et bjergmål er tiden på toppen resultatlistens, også når et angreb holder hjem", () => {
   const events = [
     { type: "stage_start", km: 0, params: { distance_km: 90, field_count: 3, exact_time: 0 } },

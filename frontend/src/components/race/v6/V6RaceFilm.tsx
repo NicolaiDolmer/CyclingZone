@@ -252,6 +252,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     setPassageCursor(passage);
     setKm(Math.max(0, Math.min(D, to)));
   };
+  // Et klik markerer den linje, man klikkede på, også når en anden melding står på samme kilometer.
+  const jumpAndMark = (l: { id: string }, to: number) => jump(to, attackStoryOn ? { id: l.id, km: Math.max(0, Math.min(D, to)) } : null);
 
   const chapter = v6ChapterAt(chapters, km);
   const chapterLabel = (c: V6Chapter) => {
@@ -385,10 +387,10 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               {visible.map((l) => (isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km, l)} />
                 : isSplitTimeLine(l)
-                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
+                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpAndMark(l, l.km)} />
                 : isClimbAttackLine(l)
-                ? <ClimbAttackReportLine key={l.id} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
-                : <ReportLine key={l.id} attackStoryOn={attackStoryOn} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
+                ? <ClimbAttackReportLine key={l.id} ownMark={attackStoryOn ? OWN_MARK_8045 : OWN_MARK_TODAY} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jumpAndMark(l, l.km)} />
+                : <ReportLine key={l.id} attackStoryOn={attackStoryOn} line={l} current={current?.id === l.id} text={text} onJump={() => jumpAndMark(l, lineReplayKm(l, D || null))} />))}
             </ol>
           )}
           {!timeTrial && spoiler.active ? <SpoilerFinaleAhead /> : !timeTrial && ahead && visible.length > 0 && (

@@ -86,9 +86,15 @@ export function attackCheckpoints(story: RaceStory, frames: AttackGroupFrame[]):
   if (!frames.length) return story;
   const checkpoints = story.checkpoints.flatMap<RaceStory["checkpoints"][number]>((c) => {
     if (c.kind === "finish" || c.groups.some((g) => g.gap_source === "result")) return [c];
-    const frame = frames.findLast((f) => f.km < c.km
-      || (f.km === c.km && (c.leader_time_s == null || f.time == null || f.time <= c.leader_time_s)));
-    if (!frame?.riders.some((r) => checkpointGapForRider(c, r.id)?.group_id !== r.mine)) return [c];
+    const at = (time: number | null | undefined) => frames.findLast((f) => f.km < c.km
+      || (f.km === c.km && (time == null || f.time == null || f.time <= time)));
+    const frame = at(c.leader_time_s);
+    // Er rytteren tilbage i gruppen, når DEN passerer, er mellemtiden rigtig for ham.
+    if (!frame?.riders.some((r) => {
+      const group = checkpointGapForRider(c, r.id);
+      if (group?.group_id === r.mine) return false;
+      return group?.time_s == null || at(group.time_s)?.riders.some((x) => x.id === r.id) !== false;
+    })) return [c];
     return c.top?.[0]?.rider_id ? [{ ...c, groups: [], leader_group_id: null, leader_rider_ids: [] }] : [];
   });
   return { ...story, checkpoints };
