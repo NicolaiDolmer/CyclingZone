@@ -1,0 +1,21 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "table_transfers_9329",
+      "topic": "Wide tables",
+      "area": "market",
+      "en": {
+        "title": "All abilities on one screen",
+        "body": "On a wide screen, you can now see every ability on Transfers and in a team's squad without scrolling sideways. The rows are lower, so more riders fit. Nothing changes on your phone."
+      },
+      "da": {
+        "title": "Alle evner på én skærm",
+        "body": "På en bred skærm kan du nu se alle evner på Transfers og i et holds trup uden at rulle til siden. Rækkerne er lavere, så der er plads til flere ryttere. Intet ændrer sig på telefonen."
+      },
+      "refs": [9329]
+    }
+  ]
+}

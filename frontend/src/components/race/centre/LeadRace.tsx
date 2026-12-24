@@ -29,8 +29,9 @@ import { liveGroups, type CentreRace, type SelectionStatus } from "./raceCentreM
 import { raceAction, raceHref, raceMeta, startText } from "./raceCentreText.ts";
 
 const riderOutBy = riderOutByJs as unknown as (story: RaceStory, at: StorySnapshot) => (riderId: string, km: number) => boolean;
-/** Resultatet skrives lidt før historien, så en manglende historie hentes igen i et par minutter. */
-const STORY_RETRY = { everyMs: 15_000, times: 12 };
+/** Resultatet skrives lidt før historien, så en manglende historie hentes igen: tæt i tre minutter,
+ * derefter én gang i minuttet, så længe løbet er live. */
+const STORY_RETRY = { everyMs: 15_000, times: 12, thenEveryMs: 60_000 };
 /** Holdets egne ryttere nævnes alle: der er højst en løbstrup. */
 const NAMES_SHOWN = 8;
 
