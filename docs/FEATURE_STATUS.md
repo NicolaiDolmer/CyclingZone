@@ -29,6 +29,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |New Race Centre with your live race first (`race-centre-v2`)|building|-|-|#9723|2026-12-22|Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs.|
 |Race film tells the attack as it happens (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-12-23|Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren.|
 |Race film tells each group's news when that group gets there (`race-film-own-time-6350`)|building|-|[doc](superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md)|#6350|2026-12-23|Kun visning.|
+|Choose when a rider changes task (`tactics-choose-when-7417`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7417|2026-12-24|Nøgle choose_when_7417 uden række (off). Kun taktiksiden; motor og gemning er uændrede. Venter på ejerens ja til tekster og tænding.|
 
 ## market
 

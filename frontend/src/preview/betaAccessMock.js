@@ -121,6 +121,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_history_from_ticks_6490", // #6490 traeningssidens laesevej (binaert, on)
   "training_train_now_bonus", // #7741 bonusmaerket og teksterne (on; ?trainNowBonus=off skjuler dem)
   "patch_notes_v2_8049", // #8049 (off; ?patchNotesV2=on paa preview)
+  "choose_when_7417", // #7417 (off; ?chooseWhen=on paa preview)
   "attack_story_8045", // #8045 (off; ?attackStory=on paa preview)
   "film_own_time_6350", // #6350 (off; ?filmOwnTime=on paa preview)
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
@@ -230,6 +231,19 @@ function previewPatchNotesV2Enabled() {
   }
 }
 previewPatchNotesV2Enabled();
+
+// #7417: "Vælg hvornår" på taktiksiden er OFF på preview (som i prod); ?chooseWhen=on viser den.
+function previewChooseWhen7417Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("chooseWhen");
+    if (param === "on") localStorage.setItem("cz_mock_choose_when_7417", "1");
+    if (param === "off") localStorage.setItem("cz_mock_choose_when_7417", "0");
+    return localStorage.getItem("cz_mock_choose_when_7417") === "1";
+  } catch {
+    return false;
+  }
+}
+previewChooseWhen7417Enabled();
 
 // #8045: angrebets forløb i løbsfilmen er OFF på preview (som i prod); ?attackStory=on viser det.
 function previewAttackStory8045Enabled() {
@@ -443,6 +457,7 @@ function playerFlags() {
     if (key === "race_page_v6") return [key, previewRacePageV6Enabled()];
     if (key === "scouting_v2_9119") return [key, previewScoutV2Enabled()];
     if (key === "patch_notes_v2_8049") return [key, previewPatchNotesV2Enabled()];
+    if (key === "choose_when_7417") return [key, previewChooseWhen7417Enabled()];
     if (key === "attack_story_8045") return [key, previewAttackStory8045Enabled()];
     if (key === "film_own_time_6350") return [key, previewFilmOwnTime6350Enabled()];
     // #8298: holdplanerne (Today's plan) foelger ?stagePlan=1 paa preview; i prod er kontakten taendt.

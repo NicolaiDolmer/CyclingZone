@@ -2495,6 +2495,10 @@
       "q": "Wat betekent de dagvormregel in het koersverslag?",
       "a": "Na een etappe kan het koersverslag vertellen hoe de dag verliep voor je eigen renners die finishten. Een renner kan een heel goede dag, een goede dag of een slechte dag hebben, en een slechte dag komt met een reden: vermoeidheid, slechte vorm, ziekte of het weer. De woorden beschrijven alleen de dagvorm die de koers hem al had gegeven, dus ze veranderen nooit de uitslag. Je ziet ze alleen voor je eigen renners, niet voor andere ploegen. Een tijdrit heeft geen verslag, dus daar staan de zinnen onder het parcours."
     },
+    "chooseWhenFaq": {
+      "q": "Kan een renner op elke klim van taak wisselen?",
+      "a": "Ja. Open de orders van de renner op het tabblad Tactiek en druk op Kies wanneer naast een deel van de route. Kies daarna de klim waar hij van taak wisselt, of de laatste 10 km. Hij wisselt op de top. Laat je het met rust, dan blijft zijn plan hetzelfde."
+    },
     "attackStoryFaq": {
       "q": "Hoe vertelt de koersfilm een aanval?",
       "a": "De koersfilm volgt een aanval terwijl die gebeurt. Eerst komt de aanval zelf, op het punt waar het koerslogboek laat zien dat de renner gaat. Een opdracht alleen is geen aanval: toont het logboek geen versnelling, dan beweert de film dat ook niet. Neemt de koers een tijdmeting terwijl hij weg is, dan zie je het verschil met de groep waaruit hij aanviel, en later of dat groeit of slinkt. Als laatste zie je hoe het afliep, op het punt waar het gebeurde: hij wordt ingelopen, hij moet lossen, of hij is nog voorop op de top of aan de streep. Wordt hij buiten de beklimmingen ingelopen door een veel grotere groep, dan zegt de film ook met hoe weinig ze vooraan reden. Aan de streep is het verschil op de seconde gelijk aan de uitslag. Toont het logboek niet hoe het afliep, dan zegt de film dat niet."
