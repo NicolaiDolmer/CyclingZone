@@ -648,6 +648,7 @@ const FAQ_KEYS = [
   "riderRating",
   "developmentProjectionFaq",
   "developmentProjectionEstimateFaq",
+  "potentialDate8810Faq", // #8810 (altid synlig)
   "trainingFocusFaq",
   "trainingFocusXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
   "restForDevelopedFaq",

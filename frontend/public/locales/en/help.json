@@ -2155,6 +2155,10 @@
       "q": "What is the line on the Development tab?",
       "a": "It's the curve from his rating today toward your estimate of his potential, the same estimate you see everywhere else. Rivals you haven't scouted, and your own youth riders before their first 5 trainings, have no line: you only see the recorded curve."
     },
+    "potentialDate8810Faq": {
+      "q": "Why did my rider's potential fall on 27 December?",
+      "a": "Before that Sunday, a rider's potential climbed through the season and fell back when a new one began. From 27 December 2026 the date no longer moves it. Many numbers fall a little one last time that day. The correction does not make your riders worse. After that, potential mostly stands still and only moves a little when your scout learns more or your rider trains better or worse than normal. The number to follow is his prognosis: it goes up when he trains well and down when he trains less."
+    },
     "developmentProjectionFaq": {
       "q": "What is the projection on the Development tab?",
       "a": "It is a forecast of where a rider is heading: a dashed line from his current type rating toward a shaded target band, with a rough estimate of how many seasons and at what age he reaches it. It is always a range, never an exact number, because nobody knows a rider's exact target. The band is deliberately fuzzy so it cannot be reverse-engineered into his hidden potential, and it stays hidden for rival riders you have not scouted. Two separate things can both mention age here, and they answer different questions: 'Target age' is when this projection expects his current growth to reach his target band, which can happen well before his career peak (age 27-28) if he still has years of development room left. A rider whose level is still far from his target gets an honest 'Long gap to target' line instead of a false 'Approaching target', reserved for riders who are genuinely close."
