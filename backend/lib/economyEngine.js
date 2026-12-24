@@ -82,7 +82,7 @@ import { isPoolReseedEnabled, readPoolReseedThreshold } from "./poolReseedFlag.j
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { closeTransferListingsForRiders } from "./marketUtils.js";
 import { getRidersInActiveStageRace, loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import {
   academyDriftCharge,
   negativeBalanceInterest,

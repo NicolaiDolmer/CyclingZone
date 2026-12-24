@@ -6,7 +6,7 @@ import { getTeamAcademyCount, runAcademyIntake, runAcademyIntakeForTeam, signAca
 import { makeRng } from "./fictionalRiderGenerator.js";
 import { generateAcademyCandidates } from "./academyGenerator.js";
 import { ageForSeason, LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { computeFrozenSalary } from "./contractSeed.js";
 
 // ─── Mock-supabase helpers ────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { runAcademyGraduationSweep } from "./academyGraduationSweep.js";
+import { runAcademyGraduationSweep } from "./academyGraduationSweep.ts";
 import { runMissedGraduateSweep } from "./missedGraduateSweep.js";
 
 // 20:30Z i juni = 22:30 CEST → efter sweep-vinduet (kl. 22 dansk tid).

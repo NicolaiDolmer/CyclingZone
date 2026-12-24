@@ -364,7 +364,7 @@ import { injuryRisk } from "../lib/riderCondition.js";
 import { resolveProgram } from "../lib/dailyTraining.js";
 import { copenhagenDateString } from "../lib/copenhagenTime.js";
 import { buildNextScheduledUpdates } from "../lib/nextScheduledUpdates.js";
-import { ACADEMY, isAcademyEnabled } from "../lib/academyFlag.js";
+import { ACADEMY, isAcademyEnabled } from "../lib/academyFlag.ts";
 import { isSeasonSignupEnabled } from "../lib/seasonSignupFlag.js";
 import { isDormantManager } from "../lib/managerActivity.js";
 import { intakeOfferExpiryDaysFor, signingFeeForSource, isMissingSchemaError as isMissingIntakeSourceSchema } from "../lib/academyIntakeSource.ts";

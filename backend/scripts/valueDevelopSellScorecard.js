@@ -15,7 +15,7 @@ import { deriveAbilities, VISIBLE_ABILITIES } from "../lib/abilityDerivation.js"
 import { computeRiderTypes } from "../lib/riderTypes.js";
 import { predictBaseValue } from "../lib/riderValuation.js";
 import { buildCaps, developRiderSeason } from "../lib/riderProgression.js";
-import { ACADEMY } from "../lib/academyFlag.js";
+import { ACADEMY } from "../lib/academyFlag.ts";
 import { ageForSeason, LAUNCH_REFERENCE_YEAR } from "../lib/riderSeasonAge.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

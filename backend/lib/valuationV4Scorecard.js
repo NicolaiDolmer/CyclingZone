@@ -28,7 +28,7 @@
 // Båndet (maxDriftPct) er en PARAMETER, ikke et fast tal — ejeren vælger bredden
 // (pengemængde er en økonomi-beslutning, #3360). Default er bevidst konservativt.
 
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { SALARY_RATE_PRODUCTION } from "./economyConstants.js";
 import { percentile } from "./valuationScorecard.js";
 import { buildCaps } from "./riderProgression.js";
