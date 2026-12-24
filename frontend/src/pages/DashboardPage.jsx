@@ -7,6 +7,8 @@ import { useDashboardData } from "../data/dashboardData.ts"; // #6494
 import { useDashboardCardEvents } from "../lib/dashboardCardEvents.ts";
 import { useTodayStagesData } from "../data/todayStagesData.ts"; // #6494
 import { useCareerFirstsData, useFirstRaceCardData, useSurveyInviteData } from "../data/dashboardCards.ts"; // #1140/#6494/#8939
+import { useSeasonChangeStatus } from "../data/useSeasonChange.ts"; // #9785
+import SeasonChangeLine from "../components/SeasonChangeLine.tsx"; // #9785
 import { useTranslation } from "react-i18next";
 import ReservedBody from "../components/ui/ReservedBody.tsx";
 import AuthLoading from "../components/ui/AuthLoading.tsx";
@@ -283,6 +285,7 @@ export default function DashboardPage() {
   const todayStages = withoutPausedUpcoming(useTodayStagesData(), Boolean(racePause)); // #6970
   const lockWarnings = useLockWarnings7866(todayStages.cards, nowMs); // #7866
   const surveyInvite = useSurveyInviteData();
+  const seasonChange = useSeasonChangeStatus(); // #9785
   // #8019: bestyrelsen hentes for sig selv og holder ikke siden tilbage. Kun i
   // saesonstart-vinduet venter vi paa den inden for samme budget, fordi guiden
   // ellers ville faa sit bestyrelses-flueben efter foerste visning.
@@ -294,7 +297,7 @@ export default function DashboardPage() {
   // normalt er der ved foerste visning. Det er et valgfrit modul og holder bevidst
   // IKKE siden tilbage (DASHBOARD_RULES #8019/#8022).
   useCareerFirstsData();
-  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
+  const initialDataReady = !loading && optionalModulesSettled && surveyInvite.settled && seasonChange.settled && !boardHoldsReveal && (!onboardingCandidate || firstDay.settled) && (!team || (!todayStages.loading && selectionReady && (!myLatestResultVisible || myLatestResultSettled)));
   useEffect(() => {
     if (initialDataReady) setInitialWaitExpired(true);
   }, [initialDataReady]);
@@ -783,6 +786,9 @@ export default function DashboardPage() {
         </>
       ))}
       {balanceLine}
+      {/* #9785 (ejer 23/12): én linje til siden "Sæsonskiftet", kun til skiftet er færdigt. En frist er en tekstlinje
+          ved sidehovedet, ikke et modul (docs/DASHBOARD_RULES.md §2). Fejler opslaget, er linjen der ikke. */}
+      <SeasonChangeLine status={seasonChange.status} expected={seasonChange.expected} nowMs={nowMs} className="mb-4 max-md:-mt-5 md:-mt-2" />
 
       {/* #4943 (ejer-bestilling 8/9): flyttet til TOPPEN af dashboardet, som
           første element under sidehovedet — over squad-/kontrakt-advarslerne.

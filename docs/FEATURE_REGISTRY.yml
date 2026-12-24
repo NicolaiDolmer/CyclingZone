@@ -632,10 +632,10 @@ features:
     state: building
     ssot: docs/superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md
     epic: 8045
-    verified: 2026-11-26
-    note: "Kun visning."
+    verified: 2026-12-23
+    note: "Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren."
     decision: ejer-beslutning
-    decide_by: 2026-12-10
+    decide_by: 2027-01-05
 
   - id: spoiler-shield
     area: race-day
@@ -1465,6 +1465,18 @@ features:
     epic: 7250
     verified: 2026-12-18
     note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
+
+  - id: season-change-page
+    area: season
+    title_en: Season change page
+    title_da: Siden Sæsonskiftet
+    state: building
+    ssot: docs/SEASON_TRANSITION_CHECKLIST.md
+    epic: 9785
+    verified: 2026-12-23
+    decision: taend
+    decide_by: 2026-12-25
+    note: "Off, kontakt season_change_page_9785. Tegning: ejer-ja 23/12. Ejeren ser rigtige billeder før merge og tænder selv."
 
   - id: season-auto-transition
     area: season
