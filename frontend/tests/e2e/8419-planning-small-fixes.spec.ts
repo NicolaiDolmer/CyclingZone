@@ -43,16 +43,18 @@ test.beforeEach(async ({ page }) => {
 
 test("Ugeoversigt: hele løbsdagen kan læses på alle computerbredder", async ({ page, isMobile }) => {
   test.skip(isMobile, "på telefon står kun tallene");
-  await open(page, "/planning/workbench", CROWDED);
+  await page.setViewportSize({ width: 660, height: 900 });
+  await open(page, "/planning/workbench?show=week", CROWDED); // under 1024 px ligger ugen bag knappen Uge
   const board = page.getByTestId("planning-week-board");
   await expect(board.getByText(/Løbsdage \d{3}-\d{3}/).first()).toBeVisible();
-  for (const width of [660, 768, 1009, 1100, 1280, 1440, 1920]) {
+  for (const width of [660, 768, 1009, 1024, 1100, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(board.getByText(/Løbsdage/).locator("visible=true"), `${width}px`).toHaveCount(7);
     // Tallet staar samlet paa én linje, ogsaa naar ordet foer det staar paa linjen over.
     const split = await board.locator("span.whitespace-nowrap").evaluateAll((els) => els.filter((el) => el.getClientRects().length > 1).map((el) => el.textContent));
     expect(split, `${width}px`).toEqual([]);
     const cut = await board.locator("[title]:not(button), [aria-current=date] span, button[data-testid=planning-distribute-day]").evaluateAll((els) => els
-      .filter((el) => el.scrollWidth > el.clientWidth + 1 || (el.parentElement && el.getBoundingClientRect().right > el.parentElement.getBoundingClientRect().right + 1))
+      .filter((el) => el.scrollWidth > el.clientWidth || (el.parentElement && el.getBoundingClientRect().right > el.parentElement.getBoundingClientRect().right + 1))
       .map((el) => el.textContent));
     expect(cut, `${width}px`).toEqual([]);
     if (width === 1009 || width === 1440) await shot(page, `uge-${width}`);
