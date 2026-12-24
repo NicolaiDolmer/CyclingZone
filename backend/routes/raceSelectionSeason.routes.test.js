@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { teamDivisionKnownForSeason } from "../lib/plannerBoard.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const apiSource = readFileSync(resolve(__dirname, "./api.js"), "utf8");
@@ -110,4 +111,69 @@ test("fetchTeamRaceEntriesWithRider filtrerer på team_id og chunker via selectI
   const block = apiSource.slice(idx, idx + 700);
   assert.match(block, /selectInChunks\(/);
   assert.match(block, /q\.eq\("team_id", teamId\)/);
+});
+
+// #8419: en tidligere saeson viste loebene fra holdets NUVAERENDE division. Hjaelperne klippes ud af api.js
+// og koeres mod en falsk klient, saa selve svaret proeves og ikke kun kildeteksten.
+function seasonPoolResolver(standings, reads = []) {
+  const cut = (name) => {
+    const start = apiSource.indexOf(`async function ${name}(`);
+    assert.ok(start !== -1, `${name} skal findes`);
+    return apiSource.slice(start, apiSource.indexOf("\n}", start) + 2);
+  };
+  const supabase = {
+    from(table) {
+      const where = {};
+      const query = {
+        select: () => query,
+        eq: (column, value) => { where[column] = value; return query; },
+        maybeSingle: async () => {
+          reads.push(table);
+          assert.equal(table, "season_standings");
+          const row = standings.find((r) => r.season_id === where.season_id && r.team_id === where.team_id);
+          return { data: row ?? null, error: null };
+        },
+      };
+      return query;
+    },
+  };
+  return new Function("supabase", "teamDivisionKnownForSeason",
+    `${cut("resolveTeamDivisionForSeason")}\n${cut("resolveSeasonMatrixPoolId")}\nreturn resolveSeasonMatrixPoolId;`,
+  )(supabase, teamDivisionKnownForSeason);
+}
+
+const STANDINGS = [
+  { season_id: "s5", team_id: "promoted", league_division_id: 4 },
+  { season_id: "s5", team_id: "relegated", league_division_id: 1 },
+  { season_id: "s5", team_id: "same", league_division_id: 2 },
+  { season_id: "s4", team_id: "newcomer", league_division_id: null },
+];
+const PAST = { id: "s5", number: 5, status: "completed" };
+
+for (const [teamId, now, expected, why] of [
+  ["promoted", 2, 4, "rykket op: den lavere division, holdet koerte i"],
+  ["relegated", 2, 1, "rykket ned: den hoejere division, holdet koerte i"],
+  ["same", 2, 2, "uaendret division"],
+  ["newcomer", 2, null, "nyt hold uden slutstilling: ingen division, aldrig den nuvaerende"],
+]) {
+  test(`#8419: en tidligere saesons loeb foelger divisionen dengang (${why})`, async () => {
+    const resolve = seasonPoolResolver(STANDINGS);
+    assert.equal(await resolve({ team: { id: teamId, league_division_id: now }, season: PAST }), expected);
+  });
+}
+
+test("#8419: den aktuelle og den kommende saeson bruger stadig holdets nuvaerende division, uden ekstra opslag", async () => {
+  const reads = [];
+  const resolve = seasonPoolResolver(STANDINGS, reads);
+  const team = { id: "relegated", league_division_id: 2 };
+  assert.equal(await resolve({ team, season: { id: "s6", status: "active" } }), 2);
+  assert.equal(await resolve({ team, season: { id: "s7", status: "upcoming" } }), 2);
+  assert.equal(await resolve({ team: { id: "x", league_division_id: null }, season: { id: "s6", status: "active" } }), null);
+  assert.deepEqual(reads, []);
+});
+
+test("#8419: ruten henter saesonens status og bruger saesonens division", () => {
+  const block = routeBlock('router.get("/races/selection/season"', 3000);
+  assert.match(block, /from\("seasons"\)\.select\("id, number, status"\)/);
+  assert.match(block, /const ownPoolId = await resolveSeasonMatrixPoolId\(\{ team: req\.team, season \}\);/);
 });
