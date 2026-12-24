@@ -292,6 +292,7 @@
     "label": "Ordenar por",
     "ascAria": "Ordenar de forma ascendente",
     "descAria": "Ordenar de forma descendente",
+    "newest": "Más recientes primero",
     "hiddenNewest": "Orden: {column}, más recientes primero",
     "hiddenOldest": "Orden: {column}, más antiguos primero",
     "hidden": "Orden: {column}"

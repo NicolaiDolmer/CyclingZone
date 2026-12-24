@@ -55,6 +55,7 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { MoreIcon } from "../components/ui";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import TwoLines from "../components/ui/TwoLines.tsx";
 import { bestRoleRanks } from "../components/team/bestRoleRank.ts";
 import { legacyMarketHidden, MARKET_COLUMN_GROUPS, standardMarketColumns } from "../components/transfers/marketColumnChoice.ts";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
@@ -95,6 +96,7 @@ function listingAutoPrice(l) {
 
 // Accessorer pr. sorterbar kolonne. Rytterens evner er fladtgjort op på
 // listing.rider[<key>] (flattenAbilities ved load) — se abilities.js (SSOT).
+const NEWEST_FIRST = { sort: "listed", dir: /** @type {"asc" | "desc"} */ ("desc") };
 const MARKET_SORT_ACCESSORS = {
   rider: (l) => (l.rider ? `${l.rider.firstname || ""} ${l.rider.lastname || ""}`.trim() || null : null),
   seller: (l) => l.seller?.name ?? null,
@@ -1303,8 +1305,6 @@ export default function TransfersPage() {
   // sort+retning). Samme { sort, dir } uanset indgang, så de aldrig kan
   // komme i konflikt.
   const [marketSortState, setMarketSortState] = useState({ sort: "listed", dir: "desc" });
-  const marketSort = marketSortState.sort;
-  const marketSortDir = marketSortState.dir;
   function handleMarketSort(key) {
     setMarketSortState((cur) => cycleSortState(cur, key, MARKET_SORT_DESC_FIRST_KEYS));
   }
@@ -1323,6 +1323,8 @@ export default function TransfersPage() {
   const tableEngine = useTableEngine("transfers");
   const titlesTabCounts = useTitlesTabCounts();
   const standardDesktop = tableEngine.standard && !isMobile;
+  // Bedste rolle nu findes kun i den færdige tabel på computer; uden den står de nyeste øverst.
+  const { sort: marketSort, dir: marketSortDir } = marketSortState.sort === "bestRole" && !standardDesktop ? NEWEST_FIRST : marketSortState;
   const [marketShown, setMarketShown] = useState(/** @type {string[] | null} */ (null));
   const { t: tTypes, i18n } = useTranslation("riderTypes");
   const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
@@ -1764,7 +1766,7 @@ export default function TransfersPage() {
       render: (l) => {
         const word = bestRoleWord(l.rider);
         return word
-          ? <span className="whitespace-nowrap text-xs text-cz-2" title={tTypes("bestRole.title", { role: word })}>{word}</span>
+          ? <span className="inline-block text-xs leading-tight text-cz-2" title={tTypes("bestRole.title", { role: word })}><TwoLines text={word} /></span>
           : <span className="text-cz-3">—</span>;
       },
     }] : []),
@@ -1899,9 +1901,12 @@ export default function TransfersPage() {
 
   // Listen kan være sorteret efter en kolonne, der er slået fra: så siger titellinjen det.
   const sortColumn = marketColumns.find((c) => c.sortKey === marketSort);
+  const sortWord = sortColumn?.mobileLabel ?? sortColumn?.header;
   const hiddenSort = !standardDesktop || !marketShown || !sortColumn || marketShown.includes(sortColumn.key) ? null
-    : marketSort === "listed" ? t(marketSortDir === "desc" ? "marketSort.hiddenNewest" : "marketSort.hiddenOldest", { column: sortColumn.header })
-      : t("marketSort.hidden", { column: sortColumn.header });
+    : marketSort === "listed" ? t(marketSortDir === "desc" ? "marketSort.hiddenNewest" : "marketSort.hiddenOldest", { column: sortWord })
+      : t("marketSort.hidden", { column: sortWord });
+  // Uden kolonnen Til salg er der ingen overskrift at trykke på for at få de nyeste øverst igen.
+  const canSortNewest = standardDesktop && marketShown && !marketShown.includes("listed") && !(marketSort === "listed" && marketSortDir === "desc");
 
   function marketNameCell(l) {
     const rider = l.rider;
@@ -2301,8 +2306,15 @@ export default function TransfersPage() {
                     layout="titleline"
                     titlePage="transfer_market"
                     titleTour="transfers-market-filters"
-                    trailing={hiddenSort && (
-                      <span className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>
+                    trailing={(hiddenSort || canSortNewest) && (
+                      <>
+                        {hiddenSort && <span className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>}
+                        {canSortNewest && (
+                          <Button variant="ghost" size="sm" data-testid="market-sort-newest" onClick={() => setMarketSortState(NEWEST_FIRST)}>
+                            {t("marketSort.newest")}
+                          </Button>
+                        )}
+                      </>
                     )}
                     filters={riderFilters.filters}
                     onChange={riderFilters.onChange}

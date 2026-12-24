@@ -109,8 +109,8 @@ export interface UiPrefsBackend {
 
 export type UiPrefPutResult = "saved" | "local" | "failed" | { conflict: unknown };
 
-/** Én aendring af en tekst: får det gemte (undefined = aldrig gemt) og giver den nye tekst. */
-export type UiPrefChange = (stored: string | undefined) => string;
+/** Én aendring af en tekst: får det gemte (undefined = aldrig gemt) og de andre valg, og giver den nye tekst. */
+export type UiPrefChange = (stored: string | undefined, all: UiPrefs) => string;
 /** Noegler, hvis vaerdi er en tekst med flere valg i. */
 export type UiPrefTextKey = { [K in UiPrefKey]: UiPrefValue<K> extends string ? K : never }[UiPrefKey];
 /** Ventetiden foer hvert nyt forsoeg paa at hente og gemme. */
@@ -119,11 +119,11 @@ const RETRY_AFTER_MS: readonly number[] = [1000, 3000];
 const MAX_CONFLICTS = 5;
 
 /** Aendringerne lagt oven paa en tekst; en aendring, der goer teksten for lang, springes over. */
-function applyChanges(text: string | undefined, changes: readonly UiPrefChange[]): { text: string | undefined; kept: UiPrefChange[]; tooLong: boolean } {
+function applyChanges(text: string | undefined, changes: readonly UiPrefChange[], all: UiPrefs): { text: string | undefined; kept: UiPrefChange[]; tooLong: boolean } {
   const kept: UiPrefChange[] = [];
   let tooLong = false;
   for (const change of changes) {
-    const next = change(text);
+    const next = change(text, all);
     if (next.length > UI_PREF_STRING_MAX) {
       tooLong = true;
       continue;
@@ -164,6 +164,9 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
   let writeChain: Promise<unknown> = Promise.resolve();
   // Aendringer, der endnu ikke er gemt (regel 4 og 5), og de igangvaerende forsoeg.
   let pending = new Map<UiPrefTextKey, UiPrefChange[]>();
+  // Teksten, som de ventende aendringer blev lagt oven paa: svarer kontoen, at den intet har for
+  // noeglen, regnes de om derfra med kontoens andre valg.
+  let baseText = new Map<UiPrefTextKey, string | undefined>();
   const persisting = new Map<UiPrefTextKey, Promise<UiPrefSaveState>>();
   // Regel 5: det, serveren senest har sagt, den har for hver tekst (undefined = intet gemt).
   let serverText = new Map<UiPrefTextKey, string | undefined>();
@@ -187,10 +190,12 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
         if (loadedFor !== null) {
           owner += 1;
           pending = new Map();
+          baseText = new Map();
           serverText = new Map();
         }
         // Foer den foerste hentning er kun KOPIEN en andens; trykkene paa skaermen er brugerens egne.
-        for (const [key, changes] of pending) prefs[key] = applyChanges(undefined, changes).text;
+        for (const [key, changes] of pending) prefs[key] = applyChanges(undefined, changes, prefs).text;
+        baseText = new Map();
         setState({ userId, prefs, saveState: {} });
         writeLocalUiPrefs({ userId, prefs }, backend.storage);
       } else if (state.userId !== userId) {
@@ -214,8 +219,7 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
       const saveState = { ...state.saveState };
       // Regel 4: kontoens tekst er udgangspunktet, og de ventende aendringer laegges ovenpaa.
       for (const [key, changes] of pending) {
-        if (server[key] === undefined) continue;
-        const applied = applyChanges(server[key], changes);
+        const applied = applyChanges(server[key] ?? baseText.get(key), changes, prefs);
         pending.set(key, applied.kept);
         if (applied.tooLong) saveState[key] = "too_long";
         prefs[key] = applied.text;
@@ -286,7 +290,7 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
             if (conflicts > MAX_CONFLICTS) return mark(key, "failed");
             const now = parseUiPrefs(answer.conflict)[key];
             serverText.set(key, now);
-            const applied = applyChanges(now, pending.get(key) ?? []);
+            const applied = applyChanges(now, pending.get(key) ?? [], state.prefs);
             pending.set(key, applied.kept);
             const prefs = { ...state.prefs, [key]: applied.text };
             writeLocalUiPrefs({ userId: state.userId, prefs }, backend.storage);
@@ -318,8 +322,9 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
 
   function update(key: UiPrefTextKey, change: UiPrefChange): Promise<UiPrefSaveState> {
     const stored = state.prefs[key];
-    const value = change(stored);
+    const value = change(stored, state.prefs);
     if (value.length > UI_PREF_STRING_MAX) return Promise.resolve(mark(key, "too_long"));
+    if (!pending.get(key)?.length) baseText.set(key, stored);
     pending.set(key, [...(pending.get(key) ?? []), change]);
     const prefs = { ...state.prefs, [key]: value };
     writeLocalUiPrefs({ userId: state.userId, prefs }, backend.storage);

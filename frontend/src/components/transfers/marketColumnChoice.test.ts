@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ABILITY_KEYS } from "../../lib/abilities.js";
-import { changeHidden, markStandard, parseHidden, serializeHidden, standardFor, usesOldStandard } from "../../lib/tableColumnChoice.ts";
+import { publicUiPrefs, sanitizeUiPrefsPatch } from "../../../../backend/lib/userUiPrefs.js";
+import { createUiPrefsStore, type UiPrefs } from "../../lib/userUiPrefs.ts";
+import { changeHidden, changeOrder, hiddenUpdate, orderUpdate, markStandard, parseHidden, serializeHidden, standardFor, usesOldStandard } from "../../lib/tableColumnChoice.ts";
 import { tableFlagKey, tableHiddenPrefKey, tableOrderPrefKey } from "../../lib/tableRegistry.ts";
 import { UI_PREF_SCHEMA, UI_PREF_STRING_MAX } from "../../lib/userUiPrefs.ts";
 import { choiceColumns, columnProblems, inStandardOrder, pinnedColumns } from "../ui/dataTable/standardColumns.ts";
@@ -105,4 +107,51 @@ test("et flyt i den nye standard tænder ikke Sælger og Til salg", () => {
   assert.deepEqual(now("", order), ["seller", "listed"]);
   assert.deepEqual(now("", markStandard("", true, choices)), []);
   assert.ok(serializeHidden(new Set(keys), choices).length + 3 <= UI_PREF_STRING_MAX);
+});
+
+test("serveren tager imod de mærkede tekster", () => {
+  const list = [...ABILITY_KEYS].join(",");
+  for (const text of ["", "age", `+seller,${list}`]) {
+    for (const old of [true, false]) {
+      const value = markStandard(text, old, choices);
+      const body = { prefs: { table_hidden_columns_transfers: value, table_column_order_transfers: value } };
+      const checked = sanitizeUiPrefsPatch(body);
+      assert.ok(checked.ok, value);
+      assert.deepEqual(publicUiPrefs(checked.patch), body.prefs, value);
+    }
+  }
+});
+
+// Ny enhed og langsomt net: spilleren klikker, før kontoens valg er hentet.
+test("et klik, før kontoens valg er hentet, laver ikke et gammelt valg om", async () => {
+  const HIDDEN = "table_hidden_columns_transfers", ORDER = "table_column_order_transfers";
+  const run = async (server: UiPrefs, act: (store: ReturnType<typeof createUiPrefsStore>) => Promise<unknown>) => {
+    let answer!: () => void;
+    const ready = new Promise<void>((done) => { answer = done; });
+    const account: UiPrefs = { ...server };
+    const store = createUiPrefsStore({
+      storage: null,
+      getUserId: async () => "u",
+      fetchPrefs: async () => { await ready; return { ok: true, available: true, prefs: { ...server } }; },
+      putPref: async (key, value) => { Object.assign(account, { [key]: value }); return "saved"; },
+    }, []);
+    const saved = act(store);
+    answer();
+    await saved;
+    return [account[HIDDEN] ?? "", account[ORDER] ?? ""] as const;
+  };
+  const movable = choices.filter((c) => !c.fixed).map((c) => c.key);
+  const hide = (key: string) => (store: ReturnType<typeof createUiPrefsStore>) => store.update(HIDDEN, hiddenUpdate([key], true, choices, ORDER));
+  const move = (store: ReturnType<typeof createUiPrefsStore>) => store.update(ORDER, orderUpdate(changeOrder("value", ["value", ...movable.filter((k) => k !== "value")], movable), choices, HIDDEN));
+
+  const one = await run({ [HIDDEN]: "age" }, hide("salary"));
+  assert.deepEqual([...now(...one)].sort(), ["age", "salary"]);
+  assert.equal(roleShown(...one), false);
+  const two = await run({ [ORDER]: "price,seller,age" }, move);
+  assert.deepEqual(now(...two), []);
+  const three = await run({ [ORDER]: "price,seller,age" }, hide("salary"));
+  assert.deepEqual(now(...three), ["salary"]);
+  assert.equal(roleShown(...three), false);
+  // Har kontoen intet valg, gælder den nye standard.
+  assert.deepEqual([...now(...(await run({}, hide("salary"))))].sort(), ["listed", "salary", "seller"]);
 });

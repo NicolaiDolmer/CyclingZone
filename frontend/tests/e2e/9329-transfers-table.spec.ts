@@ -316,7 +316,7 @@ test.describe("computer", () => {
     await sheet.locator('[data-panel-key="salary"] [data-act="hide"]').click();
     await expect(page.getByRole("columnheader", { name: "Løn" })).toHaveCount(0);
     await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
-      prefs: { [PREF_KEY]: "salary,@2" },
+      prefs: { [PREF_KEY]: "salary,std.2" },
       expected: { [PREF_KEY]: null },
     });
     await sheet.locator("#columns-abilities-hide").click();
@@ -325,8 +325,8 @@ test.describe("computer", () => {
     expect((await measure(page)).rowHeights).toEqual([33]);
     await expect(page.locator("[data-testid^='market-action-']")).toHaveCount(LISTINGS.length);
     await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
-      prefs: { [PREF_KEY]: ["salary", ...ABILITY_KEYS, "@2"].join(",") },
-      expected: { [PREF_KEY]: "salary,@2" },
+      prefs: { [PREF_KEY]: ["salary", ...ABILITY_KEYS, "std.2"].join(",") },
+      expected: { [PREF_KEY]: "salary,std.2" },
     });
   });
 
@@ -379,8 +379,18 @@ test.describe("computer", () => {
     await expect(page.locator('th[data-col-key="listed"]')).toHaveCount(1);
     await expect(line).toHaveCount(0);
     await page.keyboard.press("Escape");
+    const newest = page.getByTestId("market-sort-newest");
+    await expect(newest).toHaveCount(0);
     await page.locator('th[data-col-key="price"] button').click();
     await expect(line).toHaveCount(0);
+    // Kan man se Til salg, sorterer man på overskriften; ellers fører knappen tilbage til de nyeste.
+    await expect(newest).toHaveCount(0);
+    await page.getByTestId("table-columns-open").click();
+    await page.locator('[data-panel-key="listed"] [data-act="hide"]').click();
+    await page.keyboard.press("Escape");
+    await newest.click();
+    await expect(line).toHaveText("Sorteret: Til salg, nyeste først");
+    await expect(newest).toHaveCount(0);
 
     await page.locator("[data-testid^='market-action-']").first().click();
     const sheet = page.getByTestId("market-listing-sheet");

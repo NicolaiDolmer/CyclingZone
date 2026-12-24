@@ -292,6 +292,7 @@
     "label": "Trier par",
     "ascAria": "Tri croissant",
     "descAria": "Tri décroissant",
+    "newest": "Plus récents d'abord",
     "hiddenNewest": "Tri : {column}, plus récents d'abord",
     "hiddenOldest": "Tri : {column}, plus anciens d'abord",
     "hidden": "Tri : {column}"

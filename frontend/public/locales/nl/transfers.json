@@ -292,6 +292,7 @@
     "label": "Sorteren op",
     "ascAria": "Oplopend sorteren",
     "descAria": "Aflopend sorteren",
+    "newest": "Nieuwste eerst",
     "hiddenNewest": "Gesorteerd: {column}, nieuwste eerst",
     "hiddenOldest": "Gesorteerd: {column}, oudste eerst",
     "hidden": "Gesorteerd: {column}"

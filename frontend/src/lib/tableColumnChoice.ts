@@ -16,7 +16,7 @@
 //     spilleren får det at vide
 //   - hvert klik gemmes som ÉN ændring oven på kontoens eget valg, aldrig som hele teksten
 import { useCallback, useMemo, useState } from "react";
-import { retryUiPrefs, updateUiPref, useUiPref, useUiPrefKnown, type UiPrefSaveState } from "./userUiPrefs.ts";
+import { retryUiPrefs, updateUiPref, useUiPref, useUiPrefKnown, type UiPrefChange, type UiPrefTextKey, type UiPrefSaveState } from "./userUiPrefs.ts";
 import {
   tableHiddenPrefKey,
   tableOrderPrefKey,
@@ -102,10 +102,11 @@ export function serializeHidden(
 // ── Når tabellens standard ændres ────────────────────────────────────────────
 //
 // Den gemte tekst er forskellen fra standarden, så en ny standard ville ændre et gammelt valg.
-// Et valg fra før læses derfor altid efter den gamle standard, og et nyt valg får mærket "@2".
-// "@1" = valgt helt tilbage til den gamle standard. Mærkerne er ukendte nøgler for resten af filen.
-const OLD_MARK = "@1";
-const NEW_MARK = "@2";
+// Et valg fra før læses derfor altid efter den gamle standard, og et nyt valg får mærket "std.2".
+// "std.1" = valgt helt tilbage til den gamle standard. Mærkerne er ukendte nøgler for resten af filen
+// og skrevet med tegn, som serveren tager imod (backend/lib/userUiPrefs.js).
+const OLD_MARK = "std.1";
+const NEW_MARK = "std.2";
 
 /** Gælder den gamle standard for det, spilleren har gemt? */
 export function usesOldStandard(hiddenText: string, orderText: string, columns: readonly ChoiceColumn[]): boolean {
@@ -284,6 +285,18 @@ export interface TableColumnChoice {
 
 const isSaved = (state: UiPrefSaveState) => state === "saved";
 
+// Gammel eller ny standard afgøres af kontoens tekster, når ændringen lægges på, ikke ved klikket:
+// et klik, før de er hentet, må ikke lave et gammelt valg om.
+export const hiddenUpdate =
+  (keys: readonly string[], hide: boolean, columns: readonly ChoiceColumn[], orderKey: UiPrefTextKey, deviceText = "", deviceOrder = ""): UiPrefChange =>
+  (stored, all) => {
+    const old = usesOldStandard(stored ?? deviceText, String(all[orderKey] ?? deviceOrder), columns);
+    return markStandard(changeHidden(keys, hide, standardFor(old, columns), deviceText)(stored), old, columns);
+  };
+export const orderUpdate =
+  (change: (stored: string | undefined) => string, columns: readonly ChoiceColumn[], hiddenKey: UiPrefTextKey, deviceText = "", deviceOrder = ""): UiPrefChange =>
+  (stored, all) => markStandard(change(stored), usesOldStandard(String(all[hiddenKey] ?? deviceText), stored ?? deviceOrder, columns), columns);
+
 export function useTableColumnChoice(
   id: TableId,
   pageColumns: readonly ChoiceColumn[],
@@ -314,14 +327,14 @@ export function useTableColumnChoice(
 
   const setHidden = useCallback(
     (keys: readonly string[], hide: boolean) =>
-      updateUiPref(hiddenKey, (stored) => markStandard(changeHidden(keys, hide, columns, deviceText)(stored), old, columns)).then(isSaved),
+      updateUiPref(hiddenKey, hiddenUpdate(keys, hide, pageColumns, orderKey, deviceText, deviceOrder)).then(isSaved),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
-    [hiddenKey, signature, deviceText],
+    [hiddenKey, orderKey, signature, deviceText, deviceOrder],
   );
   const move = useCallback(
-    (key: string, shown: readonly string[]) => updateUiPref(orderKey, (stored) => markStandard(changeOrder(key, shown, defaultOrder, deviceOrder)(stored), old, columns)).then(isSaved),
+    (key: string, shown: readonly string[]) => updateUiPref(orderKey, orderUpdate(changeOrder(key, shown, defaultOrder, deviceOrder), pageColumns, hiddenKey, deviceText, deviceOrder)).then(isSaved),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
-    [orderKey, orderSignature, deviceOrder, old],
+    [orderKey, hiddenKey, orderSignature, signature, deviceText, deviceOrder],
   );
   const reset = useCallback(
     () =>

@@ -292,6 +292,7 @@
     "label": "Sortér efter",
     "ascAria": "Sortér stigende",
     "descAria": "Sortér faldende",
+    "newest": "Nyeste først",
     "hiddenNewest": "Sorteret: {column}, nyeste først",
     "hiddenOldest": "Sorteret: {column}, ældste først",
     "hidden": "Sorteret: {column}"
