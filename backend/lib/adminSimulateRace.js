@@ -10,7 +10,7 @@
 // sjælden admin-handling, ~10-30 løb pr. sæson — optimer ikke.
 
 import os from "node:os";
-import { tryClaimStage, STAGE_CLAIM_LEASE_MS } from "./stageClaim.js";
+import { stageClaimProtocol, tryClaimStage, STAGE_CLAIM_LEASE_MS } from "./stageClaim.js";
 export { STAGE_CLAIM_LEASE_MS };
 
 import { isRaceEngineV2Enabled, RACE_ENGINE_V2_FLAG_KEY } from "./raceEngineFlag.js";
@@ -143,7 +143,7 @@ export async function runAdminSimulateRace({
   });
 }
 
-// Retain the existing protocol until SQL is verified and all old workers drained.
+// The protocol without a lease, used while CZ_STAGE_CLAIM_9684 is off.
 async function tryLegacyStageClaim(supabase, { raceId, stageIndex, now = new Date() }) {
   const claimedBy = os.hostname();
   const { data: inserted, error: insErr } = await supabase
@@ -213,7 +213,7 @@ async function releaseStageClaim(supabase, { raceId, stageIndex }) {
  */
 export async function runAdminSimulateStage({
   claimNow,
-  claimProtocol = process.env.CZ_STAGE_CLAIM_9684 ?? "off",
+  claimProtocol,
   supabase,
   raceId,
   dryRun = false,
@@ -306,10 +306,11 @@ export async function runAdminSimulateStage({
   // der ogsaa daekker to samtidige backend-instanser. dryRun muterer intet og
   // skal kunne koere frit ved siden af en aegte afvikling → intet claim dér.
   if (!dryRun) {
-    if (!["on", "off"].includes(claimProtocol)) throw new Error("Unknown stage claim protocol");
-    const fenced = claimProtocol === "on";
     const identity = { raceId: race.id, stageIndex, now: claimNow };
-    const claim = await (fenced ? tryClaimStage : tryLegacyStageClaim)(supabase, identity);
+    // null: the migration is not there yet. Nothing was claimed, so the old claim runs the race.
+    const lease = stageClaimProtocol(claimProtocol) === "on" ? await tryClaimStage(supabase, identity) : null;
+    const fenced = lease !== null;
+    const claim = lease ?? await tryLegacyStageClaim(supabase, identity);
     const guard = callback => fenced ? claim.guardCallback(callback) : callback;
     if (!claim.claimed) {
       throw benignHttpError(409, `Stage ${stageIndex + 1} already claimed by ${claim.heldBy} — skipping`);

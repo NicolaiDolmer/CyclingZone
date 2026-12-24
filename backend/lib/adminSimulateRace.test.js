@@ -569,12 +569,10 @@ const CLAIM_PROFILES = [{ id: "p1" }, { id: "p2" }, { id: "p3" }];
 
 test("#9684: the fenced protocol passes the scoped client and releases only its own attempt", async () => {
   const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
+  const calls = [];
   supabase.rpc = async (name, args) => {
-    assert.equal(name, "try_stage_claim_9684");
-    assert.equal(args.p_stage_index, 0);
-    assert.equal(args.p_race_id, "r1");
-    assert.equal(args.p_lease_ms, STAGE_CLAIM_LEASE_MS);
-    return { data: { lease_id: "one" } };
+    calls.push([name, args.p_race_id, args.p_stage_index, args.p_lease_ms ?? `${args.p_lease_id} ${args.p_action}`]);
+    return { data: name === "try_stage_claim_9684" ? { lease_id: "one" } : true };
   };
   await assert.rejects(runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol: "on",
     simulateStageByIndex: async args => {
@@ -582,18 +580,31 @@ test("#9684: the fenced protocol passes the scoped client and releases only its 
       assert.notEqual(args.supabase, supabase);
       throw new Error("interrupt");
     } }), /interrupt/);
-  assert.deepEqual(supabase.__writes, [{ table: "race_stage_claims", op: "delete",
-    eqs: [["race_id", "r1"], ["stage_index", 0], ["lease_id", "one"]] }]);
+  assert.deepEqual(calls, [["try_stage_claim_9684", "r1", 0, STAGE_CLAIM_LEASE_MS], ["stage_claim_write_9684", "r1", 0, "one release"]]);
+  assert.deepEqual(supabase.__writes, [], "nothing outside the claim's own functions");
 });
 
-test("#9684: never fall back to legacy after an ambiguous claim error", async () => {
-  const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
-  supabase.rpc = async () => ({ error: new Error("ambiguous response") });
-  for (const protocol of ["invalid", "on"]) {
-    await assert.rejects(runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol: protocol }),
-      protocol === "invalid" ? /Unknown stage claim protocol/ : /ambiguous response/);
+test("#9684: never fall back to the old claim after an ambiguous error, only when the functions are missing", async t => {
+  t.mock.method(console, "warn", () => {});
+  const run = async (claimProtocol, error) => {
+    const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
+    let calls = 0, args = null;
+    supabase.rpc = async () => { calls += 1; return { error }; };
+    const failure = await runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol, claimNow: CLAIM_NOW, simulateStageByIndex: async a => { args = a; return {}; } }).then(() => null, e => e);
+    return { failure, calls, args, writes: supabase.__writes.map(w => w.table), supabase };
+  };
+  const ambiguous = await run("on", new Error("ambiguous response"));
+  assert.match(ambiguous.failure.message, /ambiguous response/);
+  assert.deepEqual(ambiguous.writes, []);
+  // The switch is on before the migration has run, or it has a typing error: the race runs as today.
+  for (const [value, calls] of [["on", 1], ["ON", 0], ["", 0]]) {
+    const old = await run(value, { code: "PGRST202", message: "no function" });
+    assert.equal(old.failure, null);
+    assert.equal(old.calls, calls);
+    assert.equal(old.args.stageClaim, null);
+    assert.equal(old.args.supabase, old.supabase);
+    assert.deepEqual(old.writes, ["race_stage_claims"]);
   }
-  assert.equal(supabase.__writes.length, 0);
 });
 
 test("#4026: aegte run claimer etapen atomisk foer simulering (upsert paa race_stage_claims)", async () => {

@@ -18,6 +18,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Long descent chase cap (`race-descent-regroup-cap-7644`)|dormant|`descent_regroup_cap_7644`|[doc](RACE_ENGINE_RULES.md)|#7644|2026-11-04|Slukket; tændes af ejeren.|
 |Attack on a climb of your choice (`race-long-attack-7884`)|building|-|[doc](superpowers/specs/2026-11-12-7884-langt-angreb-design.md)|#7884|2026-11-26|Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler.|
 |Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[doc](GAME_INVARIANTS.md)|#9615|2026-12-21|Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja.|
+|Own claim for every attempt at a stage (`race-stage-claim-lease`)|building|-|[doc](GAME_INVARIANTS.md)|#9684|2026-12-24|Miljøvariabel CZ_STAGE_CLAIM_9684, off. Kræver migrationen og ejer-ja.|
 |Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7715|2026-11-07|Nøgle time_limit_fatigue_7715 uden række (off).|
 
 ## race-day

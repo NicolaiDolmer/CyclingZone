@@ -3760,6 +3760,18 @@ export async function simulateStageByIndex({
   })();
   const finalizeSteps = finalizeApplicableSteps({ isFinalStage, hasRestDay: hasRestDayGap });
   const stepDone = (name) => resumeEnabled && finalizeDone.includes(name);
+  // #9684: like writeFinalizeState, a failed marker never stops the stage: the next marker carries
+  // the whole list, and a step that sends is not repeated for a network error. But an attempt that
+  // has lost the stage stops here, and progress that does not fit (P9686) must be seen.
+  const writeMarker = async (state) => {
+    if (!stageClaim) return writeFinalizeStateFn(supabase, race.id, state);
+    try {
+      await stageClaim.checkpoint(state);
+    } catch (err) {
+      if (err.stageClaimLost || err.code === "P9686") throw err;
+      console.error(`  ⚠️  race ${race.id} stage ${stageNumber}: marker not written: ${err.message}`);
+    }
+  };
   /**
    * Markér ét trin færdigt. IDEMPOTENTE trin kaldes efter succes (fejler trinnet,
    * står markeringen ikke → næste tick kører det igen). ENGANGS-trin (fatigue/
@@ -3770,14 +3782,12 @@ export async function simulateStageByIndex({
     if (!resumeEnabled || finalizeDone.includes(name)) return;
     finalizeDone.push(name);
     const state = buildFinalizeState({ stageIndex, stageNumber, isFinalStage, startedAt: resumedState?.started_at ?? finalizeStartedAt, done: finalizeDone });
-    if (stageClaim) await stageClaim.checkpoint(state);
-    else await writeFinalizeStateFn(supabase, race.id, state);
+    await writeMarker(state);
   };
   /** Afslutningen af denne etape er i mål → ryd markeringen (NULL = intet i gang). */
   const clearFinalizeState = async () => {
     if (!resumeEnabled) return;
-    if (stageClaim) await stageClaim.checkpoint(null);
-    else await writeFinalizeStateFn(supabase, race.id, null);
+    await writeMarker(null);
   };
   /** Kør ét trin hvis det ikke allerede er markeret. Returnerer true hvis det kørte. */
   const runFinalizeStep = async (name, fn) => {

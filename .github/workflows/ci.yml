@@ -330,6 +330,17 @@ jobs:
           CZ_TEST_PG_BIN: /usr/lib/postgresql/17/bin
         run: node --test --test-reporter=spec lib/auctionAcrossChange8875.pglite.test.js lib/auctionPause8875.pglite.test.js lib/emergencyLoanPayrollRerun9543.pglite.test.js
 
+      # Bruger PostgreSQL 17 fra #9302-trinnet. To arbejdere om den samme etape, og laasens header gennem en rigtig PostgREST (#9684).
+      - name: Run the stage claim with concurrent workers on PostgreSQL 17 (#9684)
+        if: matrix.shard == 2
+        timeout-minutes: 8
+        env:
+          CZ_TEST_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9684_REST_IMAGE: postgrest/postgrest:v14.5@sha256:b574528fe109c8343c1247155734d03df8c34b462f342dca0ccc20244fc36ef9
+        run: |
+          docker pull --quiet "$CZ9684_REST_IMAGE"
+          node --test --test-reporter=spec lib/stageClaim9684.pglite.test.js
+
       - name: Lint backend
         if: matrix.shard == 2
         run: npm run lint

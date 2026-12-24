@@ -79,6 +79,7 @@ import { isRaceEngineV2Enabled } from "./lib/raceEngineFlag.js";
 import { processStallWatchdog } from "./lib/stallWatchdog.js";
 import { createOutageMonitor, OUTAGE_PROBE_INTERVAL_MS } from "./lib/outageMonitor.js"; // #6854
 import { runAdminSimulateStage, buildRaceSimEmbed } from "./lib/adminSimulateRace.js";
+import { stageClaimProtocol } from "./lib/stageClaim.js"; // #9684
 import { makeEnsureSeasonStandings } from "./lib/seasonStandingsBootstrap.js";
 import { updateStandings } from "./lib/economyEngine.js";
 import { runStarterSquadHealSweep } from "./lib/starterSquadHealSweep.js";
@@ -2073,6 +2074,8 @@ export function startCron() {
   // logger internt og re-throw'er aldrig (recordCronCheckIn), så der er intet
   // unhandled-rejection-scenarie at fange her.
   primeCronHeartbeatCheckIns({ supabase, captureExceptionFn: sentryCapture });
+
+  stageClaimProtocol(); // #9684: a typing error in the switch is reported now, not at the first stage
 
   // Every 15 seconds: #6854 udfalds-vagt. Prober PostgREST og alarmerer ejeren
   // i Discord-ops ved over 20 fejl paa 10 min (18/10: 2 t 40 min uden alarm).
