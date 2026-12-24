@@ -31,10 +31,26 @@
 // skjule at valget findes, og spilleren ville ikke kunne se hvorfor det
 // mangler. Samme daempning som resten af appens disabled-kontroller
 // (opacity-40 + not-allowed), ingen ny farve og ingen ny radius.
-export function Segmented({ label, value, onChange, options, className = "" }) {
+//
+// #8419: `arrowKeys` lader piletaster, Home og End skifte segment (som ui/Tabs), hvor gruppen erstatter faner.
+function moveByArrow(e) {
+  if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+  const buttons = Array.from(e.currentTarget.querySelectorAll("button:not(:disabled)"));
+  const i = buttons.indexOf(document.activeElement);
+  if (i === -1) return;
+  e.preventDefault();
+  const next = e.key === "Home" ? 0
+    : e.key === "End" ? buttons.length - 1
+      : (i + (e.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
+  buttons[next].focus();
+  buttons[next].click();
+}
+
+export function Segmented({ label, value, onChange, options, className = "", arrowKeys = false }) {
   return (
     <div
       role="group"
+      onKeyDown={arrowKeys ? moveByArrow : undefined}
       aria-label={label}
       className={`inline-flex overflow-hidden rounded-cz border border-cz-border ${className}`.trim()}
     >

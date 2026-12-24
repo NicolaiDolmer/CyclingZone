@@ -132,7 +132,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       await setSwitch(page, true, { expectedValue: lens === "strength" ? "Andreas Christiansen" : "1.480.000" });
       await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
       await expect(page.getByText(/^Founder$/)).toHaveCount(FOUNDERS.length);
-      await expect(headers).toHaveText(before);
+      // Ejer 23/12: Plads er sin egen kolonne forrest på computeren.
+      await expect(headers).toHaveText(["Plads", ...before]);
       const after = await tableFacts(page);
       expect(after.rowHeights).toHaveLength(heights.length);
       after.rowHeights.forEach((height, i) => expect(height).toBeLessThanOrEqual(heights[i]));
@@ -147,8 +148,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       }
       await page.getByTestId("table-columns-open").click();
       const shown = page.getByTestId("columns-shown");
-      await expect(shown.locator("li[data-panel-key]")).toHaveCount(before.length);
-      await expect(shown.locator("li[data-panel-key]")).toContainText(before);
+      await expect(shown.locator("li[data-panel-key]")).toHaveCount(before.length + 1);
+      await expect(shown.locator("li[data-panel-key]")).toContainText(["Plads", ...before]);
       await expect(page.getByTestId("columns-hidden").locator("li")).toHaveCount(0);
     });
   }
@@ -219,7 +220,7 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     expect(new Set(facts.rowHeights).size, "alle rækker er lige høje (ingen brudt linje)").toBeLessThanOrEqual(2);
     expect(facts.rankButton).toEqual({ width: 26, height: 26 });
     expect(facts.shareBars, "én værdi pr. celle: ingen andelsbjælke under navnet").toBe(0);
-    expect(facts.headers).toBe(7);
+    expect(facts.headers).toBe(8);
     expect(facts.pageOverflowX).toBeLessThanOrEqual(0);
   });
 
@@ -245,8 +246,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       const scroller = table.parentElement!;
       return {
         overflowX: scroller.scrollWidth - scroller.clientWidth,
-        nameLeft: table.querySelector("tbody tr td")!.getBoundingClientRect().left,
-        secondLeft: table.querySelector("tbody tr td:nth-child(2)")!.getBoundingClientRect().left,
+        nameLeft: table.querySelector("tbody tr td:nth-child(2)")!.getBoundingClientRect().left,
+        secondLeft: table.querySelector("tbody tr td:nth-child(3)")!.getBoundingClientRect().left,
         firstRowTop: table.querySelector("tbody tr")!.getBoundingClientRect().top,
       };
     });
@@ -289,9 +290,9 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       document.querySelector("table")!.parentElement!.scrollLeft = 120;
     });
     await expect
-      .poll(() => page.evaluate(() => document.querySelector("table tbody tr td:nth-child(2)")!.getBoundingClientRect().left))
+      .poll(() => page.evaluate(() => document.querySelector("table tbody tr td:nth-child(3)")!.getBoundingClientRect().left))
       .toBeLessThan(before.secondLeft - 60);
-    const nameLeft = await page.evaluate(() => document.querySelector("table tbody tr td")!.getBoundingClientRect().left);
+    const nameLeft = await page.evaluate(() => document.querySelector("table tbody tr td:nth-child(2)")!.getBoundingClientRect().left);
     expect(Math.abs(nameLeft - before.nameLeft), "navnekolonnen står fast").toBeLessThanOrEqual(1);
   });
 

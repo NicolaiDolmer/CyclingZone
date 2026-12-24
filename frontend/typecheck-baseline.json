@@ -910,9 +910,9 @@
   },
   "src/components/racehub/SeasonMatrix.jsx": {
     "TS18046": 1,
-    "TS2339": 27,
-    "TS2345": 5,
-    "TS2353": 5,
+    "TS2339": 5,
+    "TS2345": 4,
+    "TS2353": 4,
     "TS2488": 1,
     "TS2739": 1
   },
@@ -1046,10 +1046,6 @@
   "src/components/ui/Tabs.jsx": {
     "TS2322": 1,
     "TS2339": 5
-  },
-  "src/components/ui/Tooltip.jsx": {
-    "TS2339": 7,
-    "TS2345": 1
   },
   "src/components/ui/dataTableStyles.test.js": {
     "TS2345": 4
@@ -2338,9 +2334,8 @@
   "src/pages/WatchlistPage.jsx": {
     "TS18047": 1,
     "TS2322": 2,
-    "TS2339": 11,
-    "TS2345": 9,
-    "TS2698": 2,
+    "TS2339": 1,
+    "TS2345": 7,
     "TS2741": 1
   },
   "src/pages/admin/AdminDataTab.jsx": {
