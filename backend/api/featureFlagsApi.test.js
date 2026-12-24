@@ -13,6 +13,9 @@ import { TABLE_FLAG_KEYS } from "../lib/tableRegistry.js";
 // #9329: én kontakt pr. tabel; alle er off, når rækken mangler.
 const TABLE_FLAGS_OFF = Object.fromEntries(TABLE_FLAG_KEYS.map((key) => [key, false]));
 
+// Fast ur, så prøverne aldrig læser vægur-tiden (AGENTS regel 16).
+const CLOCK = { today: () => "2026-12-24", now: () => Date.parse("2026-12-24T12:00:00Z") };
+
 // app_config-raekker. Ogsaa noegler der ALDRIG maa forlade serveren ad denne
 // vej: et tal, en anden tre-tilstand og et ops-flag.
 const BASE_ROWS = {
@@ -99,6 +102,7 @@ async function fixture(t, { rows = BASE_ROWS, betaTester = false, betaThrows = f
     },
     isViewerAdmin: async (req) => { adminLookups += 1; assert.equal(req.user?.id, "viewer"); return admin; },
     reportError: (error) => reported.push(error),
+    ...CLOCK,
   }));
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
@@ -117,6 +121,7 @@ test("#9465 trinnet admin: ejeren ser den nye menu, beta-spilleren ser den gamle
       isBetaTester: viewer.beta === true,
       isAdmin: async () => { if (viewer.fails) throw new Error("users lookup failed"); return viewer.admin === true; },
       reportError: (error) => reported.push(error),
+      ...CLOCK,
     });
     return { flags, reported };
   };
@@ -150,7 +155,7 @@ test("#9465 en fejlet læsning af admin-rollen er slukket og meldes, også når 
   assert.equal(await failing(req), false, "andre kald er som før");
   const reported = [];
   const flags = await readPlayerFeatureFlags(fakeSupabase({ phone_nav_9465: "admin" }), {
-    isAdmin: () => failing(req, { requireRead: true }), reportError: (error) => reported.push(error.message),
+    isAdmin: () => failing(req, { requireRead: true }), reportError: (error) => reported.push(error.message), ...CLOCK,
   });
   assert.equal(flags.phone_nav_9465, false);
   assert.deepEqual(reported, ["timeout"]);
