@@ -52,6 +52,8 @@ export interface Selection {
   luxuryHelperId: string | null;
   /** #9504: loebet er ryddet (serverens mark, eller spillerens tryk i kladden). Taeller kun, naar truppen er tom. */
   cleared?: boolean;
+  /** #8419: kaptajner, spilleren selv har taget rollen fra i kladden. De vaelges ikke igen af fladen. Sendes aldrig. */
+  declinedCaptainIds?: string[];
 }
 
 export type RoleKey =
@@ -326,6 +328,14 @@ export function setRiderRole(sel: Selection, riderId: string, role: RoleKey): Se
   else if (role === "luxury_helper") next.luxuryHelperId = riderId;
   else if (role === "free_role") next.freeRoleIds = [...next.freeRoleIds, riderId];
   return next;
+}
+
+/** Spilleren vaelger selv en rolle: tages kaptajnrollen fra en rytter, huskes det i kladden, til spilleren giver ham den igen. */
+export function chooseRole(sel: Selection, riderId: string, role: RoleKey): Selection {
+  const next = setRiderRole(sel, riderId, role);
+  if (role !== "captain" && sel.captainId !== riderId) return next;
+  const others = (sel.declinedCaptainIds ?? []).filter((id) => id !== riderId);
+  return { ...next, declinedCaptainIds: role === "captain" ? others : [...others, riderId] };
 }
 
 /**
@@ -1234,17 +1244,18 @@ export function normalizeSquadSort(value: unknown): SquadSort {
 
 /**
  * Har truppen ingen kaptajn, vaelges han som paa dags-tavlen (resolveBoardRoles): den gemte kaptajn, hvis
- * han stadig er med, saa den delte kaptajn, ellers rytteren uden rolle med bedst rutematch. `skipId` er
- * rytteren, spilleren netop har taget rollen fra.
+ * han stadig er med, saa den delte kaptajn, ellers rytteren uden rolle med bedst rutematch. En
+ * rytter, spilleren selv har taget rollen fra, vaelges ikke.
  */
 export function withCaptain(
   sel: Selection,
-  { rows, sprintLeaderAllowed, preferId = null, skipId = null }: { rows: SquadRow[]; sprintLeaderAllowed: boolean; preferId?: string | null; skipId?: string | null },
+  { rows, sprintLeaderAllowed, preferId = null }: { rows: SquadRow[]; sprintLeaderAllowed: boolean; preferId?: string | null },
 ): Selection {
   if (sel.captainId || !sel.riderIds.length || (sprintLeaderAllowed && sel.sprintCaptainId)) return sel;
-  const plain = sel.riderIds.filter((id) => id !== skipId && roleOf(sel, id) === "rider");
+  const declined = sel.declinedCaptainIds ?? [];
+  const plain = sel.riderIds.filter((id) => !declined.includes(id) && roleOf(sel, id) === "rider");
   if (preferId && plain.includes(preferId)) return setRiderRole(sel, preferId, "captain");
-  if (sprintLeaderAllowed && sel.coCaptainId && sel.coCaptainId !== skipId) return setRiderRole(sel, sel.coCaptainId, "captain");
+  if (sprintLeaderAllowed && sel.coCaptainId && !declined.includes(sel.coCaptainId)) return setRiderRole(sel, sel.coCaptainId, "captain");
   const match = new Map(rows.map((r) => [r.id, r.routeMatch]));
   const pick = pickFallbackCaptain({ riderIds: plain, suitabilityOf: (id: string) => match.get(id) ?? null });
   return pick != null ? setRiderRole(sel, pick, "captain") : sel;

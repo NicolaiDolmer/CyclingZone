@@ -184,6 +184,38 @@ test("Trup: fjernes kaptajnen, får en anden rytter rollen, og truppen står sam
   await expect(bench.getByText(/vælg en kaptajn/i).locator("visible=true")).toHaveCount(0);
 });
 
+test("Trup: en kaptajn, spilleren har fravalgt, får ikke rollen igen ved næste valg", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  const role = bench.getByRole("combobox", { name: "Rolle for Nebiyu Berhane" }).locator("visible=true");
+  await expect(role).toHaveValue("captain");
+  await role.selectOption("rider");
+  await expect(role).toHaveValue("rider");
+  const others = bench.getByRole("checkbox", { name: /^Vælg (?!Nebiyu Berhane)/ }).locator("visible=true").and(bench.locator("input:checked:not(:disabled)"));
+  await others.last().uncheck();
+  await expect(role).toHaveValue("rider");
+  await expect(bench.getByText(/vælg en kaptajn/i).locator("visible=true")).toHaveCount(0); // en anden har rollen
+});
+
+test("Taktik: fejler hentningen af en kørt etape, siger siden det, og Prøv igen henter det hele", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  let broken = true;
+  await page.route("**/rest/v1/race_results**", (route) => {
+    // Kun opslaget for hele løbet fejler (det uden rytternavne); etapens egne resultater kommer frem.
+    if (broken && !route.request().url().includes("rider_name")) return route.fulfill({ status: 400, headers: corsHeaders(route.request()), contentType: "application/json", body: "{}" });
+    return json(route, [{ id: "res-1", stage_number: 1, result_type: "stage", rank: 1, rider_id: "wb-r01", rider_name: "Nebiyu Berhane", team_id: TEST_TEAM.id }]);
+  });
+  const bench = page.getByTestId("planning-workbench");
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Taktik" }).click();
+  await bench.getByTestId("planning-tactics-strip").locator("[data-stage=\"1\"]").first().click();
+  const after = bench.getByTestId("planning-tactics-after");
+  await expect(after).toContainText("Planlægningen kunne ikke indlæses");
+  broken = false;
+  await after.getByRole("button", { name: "Prøv igen" }).click();
+  await expect(after).not.toContainText("Planlægningen kunne ikke indlæses");
+  await expect(bench.getByTestId("planning-tactics-strip").locator("[data-stage=\"1\"]").first()).toContainText("Berhane");
+});
+
 test("Taktik: fristen for næste etape og gemt-mærket står på siden", async ({ page }) => {
   await open(page, `/planning/workbench?race=${RACE_ID}`);
   await page.route("**/api/races/*/timeline**", (route) => json(route, { timeline_version: 2, created_at: "2026-12-14T15:00:00Z", events: [
@@ -249,7 +281,7 @@ test("Form: et tryk på en rytter i listen flytter ikke listen", async ({ page }
   const lens = page.getByTestId("season-form-lens");
   const list = lens.getByTestId("season-form-list");
   await expect(list).toBeVisible();
-  const top = () => list.evaluate((el) => el.offsetTop);
+  const top = () => list.evaluate((el) => (el as HTMLElement).offsetTop);
   const before = await top();
   await list.getByRole("button", { name: /Nebiyu Berhane|Berhane/ }).locator("visible=true").first().click();
   await expect(lens.getByTestId("season-form-drawer")).toBeInViewport();

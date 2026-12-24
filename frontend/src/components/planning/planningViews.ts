@@ -135,6 +135,12 @@ export function shownMode(params: URLSearchParams, remembered: PhoneView | null)
   return view === "season" || view === "month" ? view : planningModeFrom(params.get("mode"));
 }
 
+/** Er adressen dags-tavlen? ?day=N, eller ?day=auto, hvor serveren vaelger dagen (naar loebsdagenes datoer ikke kendes). */
+export function showsDayBoard(params: URLSearchParams): boolean {
+  const day = params.get("day");
+  return day === "auto" || Number.isFinite(Number.parseInt(day ?? "", 10));
+}
+
 /** Det sted, adressen viser. `raceIdOf` finder loebet: det valgte, hvis det findes, ellers sidens eget valg. */
 export function planningPlaceFrom(
   params: URLSearchParams,
@@ -142,11 +148,11 @@ export function planningPlaceFrom(
   raceIdOf: (asked: string | null) => string | null,
 ): PlanningPlace {
   const day = Number.parseInt(params.get("day") ?? "", 10);
-  const distributing = Number.isFinite(day);
+  const distributing = showsDayBoard(params);
   const mode = shownMode(params, remembered);
   return {
     surface: embeddedSurface(mode, distributing),
-    day: distributing ? day : null,
+    day: Number.isFinite(day) ? day : null,
     scope: params.get("scope") ?? "mine",
     raceId: raceIdOf(params.get("race")),
     week: mode === "week" && !distributing,

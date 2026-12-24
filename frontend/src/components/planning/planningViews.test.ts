@@ -144,6 +144,10 @@ test("vagten for ugemt arbejde kender en husket Sæson på telefonen, før adres
   assert.deepEqual(season, { surface: "season", day: null, scope: "mine", raceId: "næste", week: false });
   assert.deepEqual(place("race=r1", "season"), { surface: null, day: null, scope: "mine", raceId: "r1", week: true });
   assert.equal(place("day=4&scope=others", null).surface, "distribute");
+  // ?day=auto er ogsaa dags-tavlen: serveren vaelger dagen.
+  const auto = place("day=auto", null);
+  assert.deepEqual(auto, { surface: "distribute", day: null, scope: "mine", raceId: "næste", week: false });
+  assert.equal(moveConfirmKey(auto, place("race=r1", null), { season: false, board: true, race: false, draft: false }), "racehub.leaveUnsaved", "tavlens kladde går ikke tabt uden spørgsmål");
   const dirty = { season: true, board: false, race: false, draft: false };
   assert.equal(moveConfirmKey(season, place("race=r1", "season"), dirty), "matrix.leaveUnsaved", "en ugemt sæsonplan går ikke tabt uden spørgsmål");
 });

@@ -62,6 +62,7 @@ import {
   phoneViewFrom,
   phoneViewOf,
   planningPlaceFrom,
+  showsDayBoard,
   shownMode,
   PHONE_VIEWS,
   PLANNING_MODES,
@@ -344,8 +345,7 @@ function Workbench() {
   const mode = shownMode(searchParams, narrow ? remembered : null);
   // "Fordel ryttere" (punkt 4) og et klik paa en dag i saesonmatrixen aabner den gamle dags-tavle (?day=N).
   const boardDay = Number.parseInt(searchParams.get("day") ?? "", 10);
-  // ?day=auto: serveren vaelger dagen, som paa den gamle side (naar loebsdagenes datoer ikke kendes).
-  const distributing = Number.isFinite(boardDay) || searchParams.get("day") === "auto";
+  const distributing = showsDayBoard(searchParams);
   const weekShown = mode === "week" && !distributing;
   // Dags-tavlen viser andre holds startlister (Min division / Andre divisioner), ikke egne loeb.
   const browsingStartLists = (searchParams.get("scope") ?? "mine") !== "mine";

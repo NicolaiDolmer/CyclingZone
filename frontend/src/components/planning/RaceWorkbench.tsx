@@ -74,6 +74,7 @@ import {
   suggestSquad,
   squadOnTop,
   withCaptain,
+  chooseRole,
   proposalsToDraft,
   selectionFromEntries,
   toPutBody,
@@ -510,16 +511,16 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   };
 
   // Truppen har altid en kaptajn, som paa dags-tavlen, saa et gem ikke standses af en rolle, spilleren ikke har rørt.
-  const fillCaptain = (next: Selection, skipId: string | null = null) => {
+  const fillCaptain = (next: Selection) => {
     if (gate.current()) return;
-    const filled = withCaptain(next, { rows: raceRows, sprintLeaderAllowed, preferId: saved.captainId, skipId });
+    const filled = withCaptain(next, { rows: raceRows, sprintLeaderAllowed, preferId: saved.captainId });
     autoCaptain.current = filled === next ? null : filled.captainId;
     edit(filled);
   };
 
   const setRole = (riderId: string, role: RoleKey) => {
-    const next = setRiderRole(sel, riderId, role);
-    if (!next.captainId) fillCaptain(next, riderId);
+    const next = chooseRole(sel, riderId, role);
+    if (!next.captainId) fillCaptain(next);
     else {
       if (role === "captain") autoCaptain.current = null;
       edit(next);

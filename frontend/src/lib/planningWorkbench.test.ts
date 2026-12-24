@@ -33,6 +33,7 @@ import {
   squadOnTop,
   normalizeSquadSort,
   withCaptain,
+  chooseRole,
   nextSort,
   DEFAULT_SQUAD_SORT,
   suggestSquad,
@@ -1016,10 +1017,24 @@ test("#8419: en trup uden kaptajn faar en: den gemte, saa den delte, saa bedste 
   const args = { rows, sprintLeaderAllowed: true };
   assert.equal(withCaptain(empty, args).captainId, "b");
   assert.equal(withCaptain(empty, { ...args, preferId: "a" }).captainId, "a");
-  assert.equal(withCaptain(empty, { ...args, skipId: "b" }).captainId, "c");
   assert.equal(withCaptain({ ...empty, coCaptainId: "c" }, args).captainId, "c");
   const has = { ...empty, captainId: "a" };
   assert.equal(withCaptain(has, args), has);
   const none = { ...empty, riderIds: [] };
   assert.equal(withCaptain(none, args), none);
+});
+
+test("#8419: en kaptajn, spilleren selv har fravalgt, vaelges ikke igen, foer spilleren selv goer det", () => {
+  const rows = [squadRow("a", 50), squadRow("b", 80), squadRow("c", 60)];
+  const args = { rows, sprintLeaderAllowed: true, preferId: "b" };
+  const start = { riderIds: ["a", "b", "c"], captainId: "b", coCaptainId: null, sprintCaptainId: null, hunterId: null, freeRoleIds: [], luxuryHelperId: null } as any;
+  const demoted = withCaptain(chooseRole(start, "b", "rider"), args);
+  assert.equal(demoted.captainId, "c");
+  assert.equal(withCaptain({ ...demoted, captainId: null }, args).captainId, "c", "naeste til- eller fravalg giver ham ikke rollen igen");
+  const shared = chooseRole(start, "b", "co_captain");
+  assert.equal(withCaptain(shared, args).captainId, "c", "heller ikke som delt kaptajn");
+  const again = chooseRole(demoted, "b", "captain");
+  assert.equal(again.captainId, "b");
+  assert.equal(withCaptain({ ...again, captainId: null }, args).captainId, "b", "vaelger spilleren ham igen, er fravalget glemt");
+  assert.equal(selectionDirty({ ...start, declinedCaptainIds: ["a"] }, start), false, "fravalget er ikke i sig selv en aendring");
 });

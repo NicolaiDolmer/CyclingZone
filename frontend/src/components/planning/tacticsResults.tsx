@@ -54,19 +54,22 @@ export function useTacticsResults({ raceId, enabled, stage, stagesCompleted, isS
   const ridden = active && stage <= stagesCompleted;
   const spoiler = useRacePageSpoiler({ raceId: active ? raceId : null, selectedStage: stage, stagesCompleted, onShowResults: NOOP });
   const [race, setRace] = useState<{ raceId: string; teamId: string | null; rows: ResultRow[] } | null>(null);
+  // Fejler det, viser striben "Koert" uden vinder, og en koert etape viser fejlen med "Proev igen".
+  const [raceFailed, setRaceFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!active) return undefined;
     let alive = true;
+    setRaceFailed(false);
     Promise.all([loadMyTeamId(), loadRaceStageRows(raceId)])
       .then(([teamId, rows]) => alive && setRace({ raceId, teamId, rows }))
-      .catch(NOOP); // catch-ok: striben viser "Koert" uden vinder, som foer
+      .catch(() => alive && setRaceFailed(true));
     return () => {
       alive = false;
     };
-  }, [active, raceId, stagesCompleted]);
+  }, [active, raceId, stagesCompleted, attempt]);
 
   const [stageRows, setStageRows] = useState<{ key: string; state: StageResultsState; rows: ResultRow[] } | null>(null);
-  const [attempt, setAttempt] = useState(0);
   const key = `${raceId}:${stage}`;
   useEffect(() => {
     if (!ridden) return undefined;
@@ -96,6 +99,7 @@ export function useTacticsResults({ raceId, enabled, stage, stagesCompleted, isS
   );
   const myBest = useMemo(() => visible(known ? myBestByStage(known.rows, known.teamId, riderNames) : {}), [visible, known, riderNames]);
 
+  const loaded = shown?.state === "loaded" && !known ? (raceFailed ? "failed" : "loading") : shown?.state ?? "loading";
   const hiddenSlot = ridden ? spoiler.hiddenSlotFor(stage) : null;
   const profile = profiles.find((p) => Number(p.stage_number ?? 1) === stage) ?? null;
   const after = ridden ? (
@@ -109,9 +113,9 @@ export function useTacticsResults({ raceId, enabled, stage, stagesCompleted, isS
         myTeamId={known?.teamId ?? null}
         stageRoles={stages ? { riders: stages.riders, overrides: stages.overrides } : null}
         profile={profile as unknown as StageProfile | null}
-        resultsState={shown?.state === "loaded" && !known ? "loading" : shown?.state ?? "loading"}
+        resultsState={loaded}
         spoilerSlot={hiddenSlot}
-        resultsErrorSlot={shown?.state === "failed" ? (
+        resultsErrorSlot={loaded === "failed" ? (
           <ErrorState
             title={t("error.title")}
             description={t("error.description")}
