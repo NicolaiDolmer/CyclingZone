@@ -96,7 +96,7 @@ test("#8045: slukket er filmen den, spillerne har i dag", () => {
   const end = text(false, 100);
   assert.match(end, /km 80 2:00:00 3 attacks and gains 0:10 You km 90 2:15:00 6 attacks and gains 0:14 km 99/, "referatet");
   assert.match(end, /6 attacked at km 90 and gained 0:14 on the bunch\./, "teksten under filmen");
-  assert.equal(end.match(REASON)?.length, 2, "forklaringen under linjen");
+  assert.equal(end.match(REASON)?.length, 1, "udbruddet blev hentet i to dele af samme grund: den står én gang (#9850)");
   assert.match(text(false, 20), /Peloton You: 3, 7 \+1 \+0:40/, "grupperne på vejen");
 });
 
