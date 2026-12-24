@@ -869,11 +869,13 @@ features:
     area: squad
     title_en: "Shared table"
     title_da: "Fælles tabel"
-    state: building
+    state: beta
     flag: table_rider_database_9329
     epic: 9329
     verified: 2026-12-24
     note: "Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
+    roadmap_en: "Tables that are easier to read: on a computer, the big tables share one look, show more rows and let you choose your columns."
+    roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
