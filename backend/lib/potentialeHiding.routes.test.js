@@ -19,30 +19,19 @@ const migrationSource = readFileSync(
   "utf8",
 );
 
-test("GET /riders/:id stripper archetype_draw for ikke-admins (#3570)", () => {
-  // Det trukne anlæg er samme oracle-klasse som potentiale (afslører sand
-  // arketype + delvist invertibel mod potentiale via caps-formen). API'et kører
-  // service_role og omgår kolonne-grants — maskeringen SKAL ske i api.js.
-  assert.match(
-    apiSource,
-    /if \(!viewerIsAdmin\) delete data\.archetype_draw;/,
-    "GET /riders/:id skal slette data.archetype_draw for ikke-admins før response",
-  );
-  assert.match(
-    apiSource,
-    /delete safe\.archetype_draw;/,
-    "akademi-rosteret skal strippe archetype_draw (samme sti som potentiale)",
-  );
+// GET /riders/:id prøves med en rigtig kørsel af ruten i riderPlayerView.test.ts.
+test("akademiets egne ryttere sendes gennem samme regel som en enkelt rytter (#3570)", () => {
+  const start = apiSource.indexOf("const roster = (rosterRaw ?? [])");
+  assert.ok(start !== -1, "akademi-rosteret skal findes");
+  assert.match(apiSource.slice(start, start + 200), /\.map\(\(r\) => riderForPlayer\(r\)\)/);
 });
 
-test("GET /riders/:id stripper potentiale for ikke-admins (#1162)", () => {
-  // Routen selecter `*` (service_role ser alt) og SKAL derfor slette feltet
-  // før res.json for ikke-admin-viewers.
-  assert.match(
-    apiSource,
-    /if \(!viewerIsAdmin\) delete data\.potentiale;/,
-    "GET /riders/:id skal slette data.potentiale for ikke-admins før response",
-  );
+test("ingen anden rute henter en hel rytter-række uden at sende den gennem reglen", () => {
+  // Et nyt sted, der henter alle kolonner på riders, skal bruge riderForPlayer, før svaret sendes.
+  const whole = [...apiSource.matchAll(/from\("riders"\)\s*\.select\(\s*(?:\)|["'`]\s*\*)/g)];
+  const embedded = [...apiSource.matchAll(/\briders?(?::[a-z_]+)?(?:![a-z_]+)?\(\s*\*/g)];
+  assert.equal(whole.length, 1, "kun GET /riders/:id må hente hele rækken");
+  assert.equal(embedded.length, 0, "ingen indlejret rytter må hentes med alle kolonner");
 });
 
 test("POST /scouting/estimates er registreret FØR POST /scouting/:riderId (#1162)", () => {
