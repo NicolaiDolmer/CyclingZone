@@ -297,8 +297,8 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     if (!("parts" in base) || !base.parts?.length) return { ...base, ...seen };
     const of = known.map((p) => p.line as StoryLine);
     const riderIds = [...new Set(of.flatMap(ridersOf))];
-    const narratives = base.narratives?.filter(({ km, riderIds: named = [] }) =>
-      known.some((p) => km != null && Math.abs(p.km - km) < KM_EPS && named.every((r) => ridersOf(p.line).includes(r))));
+    const narratives = base.narratives?.filter((n) => n.of?.some(({ km, riderIds: named }) =>
+      known.some((p) => Math.abs(p.km - km) < KM_EPS && named.every((r) => ridersOf(p.line).includes(r)))));
     return {
       ...base, ...seen, km: latest.km, kmTo: null, span: false, count: known.length, riderIds,
       mineIds: [...new Set(of.flatMap((l) => l.mineIds))], data: { ...base.data, riders: riderIds.length }, narratives,

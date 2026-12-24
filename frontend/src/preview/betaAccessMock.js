@@ -12,6 +12,7 @@ import { stagePlanPreviewActive } from "../components/race/StagePlanPreviewMock.
 import { TABLE_FLAG_IDS, tableFlagKey } from "../lib/tableRegistry.ts"; // #9329
 import { UI_PREF_SCHEMA } from "../lib/userUiPrefs.ts"; // #9466
 import { previewPotentialEstimateEnabled } from "./potentialEstimateMock.ts";
+import { previewSeasonChangeMode } from "./seasonChange9785PreviewMock.ts"; // #9785
 import { previewXpLinesActive } from "./xpLinesPreviewMock.ts"; // #8540
 import "../components/training/r5/todayR5PreviewSeed.ts"; // #7947: ?trainingR5=1 giver I dag R5 et fuldt hold
 
@@ -131,6 +132,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "season_digest_9514", // #9514 saesonskiftet i hoejst tre beskeder (off; ?seasonDigest=1 viser det)
   "calm_inbox_9514", // #9514 ens beskeder samles i Indbakken (off; ?calmInbox=1 viser det)
   "race_centre_v2_9723", // #9723 det nye Løbscenter (off; ?raceCentreV2=1 viser det)
+  "season_change_page_9785", // #9785 siden "Sæsonskiftet" (off; ?seasonChange=on viser den)
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
   "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
@@ -454,6 +456,7 @@ function playerFlags() {
     if (key === "season_digest_9514") return [key, previewSeasonDigestEnabled()];
     if (key === "calm_inbox_9514") return [key, previewCalmInboxEnabled()];
     if (key === "race_centre_v2_9723") return [key, previewRaceCentreV2Enabled()];
+    if (key === "season_change_page_9785") return [key, previewSeasonChangeMode() !== null];
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "auctions_cross_season_8875") return [key, previewCrossSeasonEnabled()];

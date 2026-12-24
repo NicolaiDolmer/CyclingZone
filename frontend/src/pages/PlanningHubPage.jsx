@@ -17,6 +17,7 @@ import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #3697
 import SelectionDeadlineLine from "../components/planning/SelectionDeadlineLine.js"; // #4983 → #8069 T01
 import { hasHeaderDeadline } from "../lib/selectionReminder.ts";
 import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #4983
+import { WithSeasonChangeLine } from "../components/SeasonChangeLine.tsx"; // #9785
 
 // #3102 etape 3 (PR 1) — Planlægnings-hubben: Holdudtagelse (11.254 sessions/30
 // dage på /races), Formplan (planneren) og Strategi samlet under ét nav-punkt
@@ -198,7 +199,11 @@ export default function PlanningHubPage() {
       )}
       {tab === "form" && <I18nReadyGate ns="planner"><SeasonPlannerPage /></I18nReadyGate>}
       {tab === "strategy" && <StrategyPage />}
-      {tab === "calendar" && <I18nReadyGate ns="calendar"><CalendarPage /></I18nReadyGate>}
+      {tab === "calendar" && (
+        <WithSeasonChangeLine>
+          {(waiting) => <I18nReadyGate ns="calendar"><CalendarPage waiting={waiting} /></I18nReadyGate>}
+        </WithSeasonChangeLine>
+      )}
     </div>
   );
 }

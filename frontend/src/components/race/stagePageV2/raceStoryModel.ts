@@ -273,8 +273,8 @@ export type LineKind =
   | "formed" | "caught" | "survived" | "attack" | "incident" | "climb" | "gap"
   | "split" | "dropped" | "joined" | "gcLead" | "crack" | "finish";
 
-/** km og riderIds: den haendelse forklaringen hoerer til (#6350), saa den foelger sin egen del af en samlet linje. */
-export interface StoryNarrative { key: string; params: Record<string, unknown>; km?: number; riderIds?: string[] }
+/** of: de haendelser forklaringen hoerer til (#6350), saa den foelger sine egne dele af en samlet linje. */
+export interface StoryNarrative { key: string; params: Record<string, unknown>; of?: { km: number; riderIds: string[] }[] }
 export interface StoryNarrativeContext {
   profileType?: string | null;
   /** #7965: etapeprofilens stigninger, saa et angreb paa sidste stigning faar sin fod. */
@@ -415,7 +415,12 @@ function attachNarratives(lines: StoryLine[], story: RaceStory, cast: Cast, cont
     const description = describeEvent(event, { riderNameById: names, teamNameById: context.teamNameById });
     if (!description) continue;
     const id = matches[0].id;
-    extra.set(id, [...(extra.get(id) ?? []), { ...description, km: at, riderIds: riders }]);
+    // Et udbrud, der hentes i flere dele, er én linje; delenes ens forklaring står der kun én gang.
+    const told = extra.get(id) ?? [];
+    const same = JSON.stringify([description.key, description.params]);
+    const before = told.find((one) => JSON.stringify([one.key, one.params]) === same);
+    if (before) before.of?.push({ km: at, riderIds: riders });
+    else extra.set(id, [...told, { ...description, of: [{ km: at, riderIds: riders }] }]);
   }
   return lines.map(line => extra.has(line.id) ? { ...line, narratives: extra.get(line.id) } : line);
 }

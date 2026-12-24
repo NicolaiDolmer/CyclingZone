@@ -21,8 +21,8 @@ function reportOf(events: V6ClockEvent[], mine: string[] = [], { splits = false,
   const own = v6OwnTimeStory(story);
   const clock = v6FilmClock(own, events);
   assert.ok(clock);
-  const today = curateMoments(story, cast(mine), undefined, { events: events as never });
-  const told = curateMoments(own, cast(mine), undefined, { events: events as never });
+  const today = curateMoments(story, cast(mine), undefined, { events: events as never, teamNameById: new Map([["t-x", "Team X"]]) });
+  const told = curateMoments(own, cast(mine), undefined, { events: events as never, teamNameById: new Map([["t-x", "Team X"]]) });
   const lines = splits ? v6WithSplitLines(told, v6SplitLines(own, new Set(mine))) : told;
   return { story, clock, today, report: v6OwnTimeReport(lines, clock, events, story.distance_km as number, orders) };
 }
@@ -571,6 +571,29 @@ test("bliver en udbryder hentet bag fronten, begynder kapitlet dér, hvor fronte
   const caught = report.chapters.find((c) => c.kind === "caught");
   assert.ok((caught?.km ?? 0) > 81, `fronten er kørt videre, da han bliver hentet ved km 80: ${caught?.km}`);
   assert.equal(only(report.at(caught?.km as number, clock.timeAt(caught?.km as number)), "caught").length, 1, "kapitlet viser det, det hedder");
+});
+
+test("bliver et udbrud hentet i to dele med samme årsag, har hver linje sin årsag, og den står kun én gang", () => {
+  const caught = (km: number, time: number, group: string, rider: string): V6ClockEvent[] => [
+    { km, type: "breakaway_caught", params: { group_id: group, rider_ids: [rider], exact_km: km, exact_time: time } },
+    { km, type: "group_merged", params: { group_id: group, into_group_id: "peloton-0", rider_ids: [rider], exact_km: km, exact_time: time } }];
+  const causesWhen = (lastTime: number) => {
+    const events: V6ClockEvent[] = [
+      { km: 0, type: "stage_start", params: { field_count: 20, distance_km: 100, profile_type: "hilly", exact_km: 0, exact_time: 0 } },
+      { km: 10, type: "breakaway_formed", params: { group_id: "breakaway-0", rider_ids: ["b1", "b2"], exact_km: 10, exact_time: 900 } },
+      { km: 30, type: "gc_reaction", params: { team_id: "t-x", protected_rider_id: "p1", rider_ids: ["b1", "b2"], status: "started", reason: "threat", exact_km: 30, exact_time: 2700 } },
+      { km: 40, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 40, exact_time: 3600 } },
+      { km: 40, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 120, exact_km: 40, exact_time: 3720 } },
+      { km: 60, type: "peloton_splits", params: { group_id: "chase-1500", source_group_id: "breakaway-0", rider_ids: ["b2"], cause: "wprime_depleted", gap_seconds: 60, exact_km: 50, exact_time: 4560 } },
+      ...caught(70, 6300, "chase-1500", "b2"), ...caught(71.5, lastTime, "breakaway-0", "b1"),
+      { km: 100, type: "finish", params: { exact_km: 100, exact_time: 9000 } },
+    ];
+    const film = reportOf(events);
+    assert.equal(film.today.find((l) => l.kind === "caught")?.parts?.length, 2, "i dag er det én linje");
+    return only(shownAt(film, 9000), "caught").map(story).map((l) => [l.km, l.narratives?.map((n) => n.key)]);
+  };
+  assert.deepEqual(causesWhen(6500), [[70, ["cause.gc_threat"]], [71.5, ["cause.gc_threat"]]], "længe imellem: to linjer");
+  assert.deepEqual(causesWhen(6400), [[71.5, ["cause.gc_threat"]]], "tæt på hinanden: én linje");
 });
 
 test("en top hører til frontens ur, og angrebet på stigningen har sin egen tid", () => {

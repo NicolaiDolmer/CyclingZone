@@ -705,6 +705,29 @@ test("#6469 v2: selected outcome carries recorded causes and only the player's o
 });
 
 
+test("#6469: a break caught in parts gives the same explanation once", () => {
+  const caught = (km: number, group: string, rider: string) => [
+    ev(km, "breakaway_caught", { group_id: group, rider_ids: [rider], exact_km: km, exact_time: km * 90 }),
+    ev(km, "group_merged", { group_id: group, into_group_id: "peloton-0", rider_ids: [rider], exact_km: km, exact_time: km * 90 }),
+  ];
+  const events = [
+    ev(0, "stage_start", { exact_km: 0, exact_time: 0, distance_km: 100, field_count: 12, profile_type: "hilly" }),
+    ev(40, "breakaway_formed", { group_id: "breakaway-0", rider_ids: ["m1", "b1"], exact_km: 40, exact_time: 3600 }),
+    ev(50, "gc_reaction", { team_id: "t-x", protected_rider_id: "w", rider_ids: ["m1", "b1"], status: "started", reason: "threat", exact_km: 50, exact_time: 4500 }),
+    ev(60, "gap_update", { group_id: "breakaway-0", gap_seconds: 0, exact_km: 60, exact_time: 5400 }),
+    ev(60, "gap_update", { group_id: "peloton-0", gap_seconds: 120, exact_km: 60, exact_time: 5520 }),
+    ...caught(70, "breakaway-1", "b1"), ...caught(71, "breakaway-0", "m1"),
+    ev(100, "finish", { exact_km: 100, exact_time: 9000, win_type: "bunch_sprint", top: [{ rider_id: "w", rank: 1, gap: 0 }, { rider_id: "m1", rank: 2, gap: 0 }, { rider_id: "b1", rank: 3, gap: 0 }] }),
+  ];
+  const results = [rr(1, "w", "Winner", "t-x", "2:30:00"), rr(2, "m1", "Mine", "t-me", "+0:00"), rr(3, "b1", "Climber", "t-y", "+0:00")];
+  const s = asStory(buildRaceStory({ events, timelineVersion: 2, results: results.map(r => ({ rider_id: String(r.rider_id), rank: Number(r.rank) })), startlist: ["m1", "b1", "w"] }));
+  assert.ok(s);
+  const line = curateMoments(s, castFrom(results, ROLES, 3, "t-me"), MAX_STORY_LINES, { events, teamNameById: new Map([["t-x", "Team X"]]) }).find(l => l.kind === "caught");
+  assert.deepEqual(line?.riderIds, ["b1", "m1"], "one line for both parts");
+  assert.deepEqual(line?.narratives?.map(x => x.key), ["cause.gc_threat"]);
+});
+
+
 test("#6469 context: authoritative TT metadata overrides a stale mass-start story flag", () => {
   const s = story();
   const before = JSON.stringify(s);
