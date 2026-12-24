@@ -13,7 +13,8 @@ const columns = inStandardOrder(standardAuctionColumns([
 ]));
 
 test("telefonen beholder samme tabel med begge kontaktstillinger, mens computeren følger kontakten", () => {
-  const base = { ready: true, rowsShown: { current: false }, on: false, standard: false };
+  const before = { ready: true, rowsShown: { current: false }, on: false };
+  const base = { ...before, standard: false, before };
   const enabled = { ...base, on: true, standard: true };
   assert.deepEqual(auctionTableEngine(enabled, true), auctionTableEngine(base, true));
   assert.deepEqual(auctionTableEngine(enabled, true), base);

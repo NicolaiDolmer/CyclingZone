@@ -97,7 +97,7 @@ export default function WatchlistPage() {
   // #9329: kun ønskelistens egen kontakt vælger standarden på computer.
   const tableEngine = useTableEngine("watchlist");
   const standard = tableEngine.standard && !isMobile;
-  const [entries, setEntries] = useState([]);
+  const [entries, setEntries] = useState(/** @type {any[]} */ ([]));
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState(null);
   const [editingNote, setEditingNote] = useState(null);
@@ -147,7 +147,8 @@ export default function WatchlistPage() {
     // #1918: et orphaned rider_id-join (slettet rytter) giver rider=null. Frasortér
     // ved kilden, så hverken filter-map (l.~138), render-loopet eller sort kan
     // deref'e e.rider.id på null og vælte hele siden.
-    const list = (data || [])
+    // Feltlisten er sat sammen, mens siden kører, så Supabase kan ikke udlede rækkens type.
+    const list = /** @type {any[]} */ (data || [])
       .filter(e => e.rider)
       .map(e => ({ ...e, rider: flattenAbilities(e.rider) }));
     setEntries(list);
