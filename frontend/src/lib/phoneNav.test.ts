@@ -28,7 +28,7 @@ test("stadier: beta og on tænder, alt andet er slukket", () => {
 
 test("kontakten er registreret i backend, seedet off og står i FEATURE_REGISTRY", () => {
   const catalog = read("backend", "lib", "stageFlagCatalog.js");
-  assert.equal(catalog.split(`"${PHONE_NAV_FLAG_KEY}"`).length - 1, 2, "både i tavlen og i spillerens liste");
+  assert.equal(catalog.split(`"${PHONE_NAV_FLAG_KEY}"`).length - 1, 3, "i tavlen, i spillerens liste og på listen med trinnet admin");
   const sql = read("database", "2026-12-22-9465-phone-nav-flag.sql");
   assert.match(sql, /'phone_nav_9465',\s*'"off"'::jsonb/);
   assert.match(sql, /ON CONFLICT \(key\) DO NOTHING/);

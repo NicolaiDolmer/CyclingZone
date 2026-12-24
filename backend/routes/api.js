@@ -1079,7 +1079,7 @@ router.use("/rankings", rankingReadWithFallback7664(supabase, createRankingsRout
   supabase: createRankingReadClient(supabase), requireAuth, reportError: withShadowFallbackReport(captureException),
   viewerClient: createViewerSupabaseClient,
 }), { captureExceptionFn: captureException }));
-router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError: captureException })); // #4948
+router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, isViewerAdmin, reportError: captureException })); // #4948
 router.use("/academy/v2", createAcademyV2Router({ supabase, requireAuth, writeLimiter: marketWriteLimiter, isViewerBetaTester, reportError: captureException })); // #8081
 router.use(createFirstRaceCardRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #1140
 router.use("/season-change", createSeasonChangeRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #9785
@@ -16236,7 +16236,7 @@ router.patch("/admin/feature-flags/:key", requireAdmin, adminWriteLimiter, async
         error: `Unknown stage flag: ${key}`, errorCode: "flag_unknown",
       });
     }
-    if (!isValidFlagStage(stage)) {
+    if (!isValidFlagStage(stage, key)) {
       return res.status(400).json({
         error: "stage must be off, beta or on", errorCode: "flag_invalid_stage",
       });
@@ -16294,7 +16294,7 @@ router.patch("/admin/feature-flags/:key", requireAdmin, adminWriteLimiter, async
       admin_user_id: req.user.id,
       action_type: ADMIN_ACTION_TYPE.FEATURE_FLAG_CHANGED,
       description: `Flag ${key} (${flag.label}) sat til ${stage}`,
-      meta: { key, stage, previous: normalizeStageValue(previousRaw), area: flag.area },
+      meta: { key, stage, previous: normalizeStageValue(previousRaw, key), area: flag.area },
     });
     if (logError) captureApiRouteError(logError, req);
 

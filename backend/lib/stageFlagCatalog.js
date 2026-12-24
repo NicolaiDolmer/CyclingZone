@@ -21,8 +21,18 @@ import { TABLE_FLAG_KEYS, TABLE_STAGE_FLAGS } from "./tableRegistry.js";
 
 export const FLAG_STAGES = Object.freeze(["off", "beta", "on"]);
 
-export function isValidFlagStage(stage) {
-  return FLAG_STAGES.includes(stage);
+// #9465 · Trinnet "admin" (ejer 24/12: først ejeren, så beta, så alle): kun konti med rollen admin.
+// Kun disse nøgler forstår det, og kun GET /api/feature-flags evaluerer det; alle andre læser det som off.
+export const ADMIN_STAGE = "admin";
+export const ADMIN_STAGE_FLAG_KEYS = Object.freeze(["phone_nav_9465"]);
+
+/** Står kontakten på trinnet "admin", og forstår nøglen det? */
+export function isAdminStage(key, value) {
+  return value === ADMIN_STAGE && ADMIN_STAGE_FLAG_KEYS.includes(key);
+}
+
+export function isValidFlagStage(stage, key) {
+  return FLAG_STAGES.includes(stage) || isAdminStage(key, stage);
 }
 
 /**
@@ -334,7 +344,8 @@ export function findStageFlag(key) {
  * fail-safe som motoren bruger, saa tavlen aldrig viser noget andet end det
  * spilleren faktisk faar.
  */
-export function normalizeStageValue(value) {
+export function normalizeStageValue(value, key) {
+  if (isAdminStage(key, value)) return ADMIN_STAGE;
   if (value === true || value === "on") return "on";
   if (value === "beta") return "beta";
   return "off";
@@ -345,10 +356,10 @@ export function normalizeStageValue(value) {
  * (true/false/"on"/"beta"/"off"). Tavlen maerker saadan en raekke i stedet for
  * at lade som om den er "off" — den er en drift, ikke et valg.
  */
-export function isUnknownStageValue(value) {
+export function isUnknownStageValue(value, key) {
   if (value === null || value === undefined) return false; // "raekken findes ikke" = off, ikke drift
   if (typeof value === "boolean") return false;
-  return !FLAG_STAGES.includes(value);
+  return !isValidFlagStage(value, key);
 }
 
 // #4948 · ALLOWLIST for det spiller-synlige flag-endpoint (GET /api/feature-flags,

@@ -886,7 +886,7 @@ features:
     ssot: docs/design/TASTE.md
     epic: 9465
     verified: 2026-12-22
-    note: "Trin 1. Slukket; ejeren tænder den, beta-testere først."
+    note: "Trin 1. Slukket; ejeren tænder den: først admin (kun ham), så beta, så on."
     decision: ejer-beslutning
     decide_by: 2027-01-22
 

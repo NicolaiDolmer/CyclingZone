@@ -74,10 +74,11 @@ function fakeSupabase(rows, { failKeys = [] } = {}) {
   };
 }
 
-async function fixture(t, { rows = BASE_ROWS, betaTester = false, betaThrows = false, failKeys = [] } = {}) {
+async function fixture(t, { rows = BASE_ROWS, betaTester = false, betaThrows = false, admin = false, failKeys = [] } = {}) {
   const supabase = fakeSupabase(rows, { failKeys });
   const reported = [];
   let betaLookups = 0;
+  let adminLookups = 0;
   const app = express();
   app.use("/api/feature-flags", createFeatureFlagsRouter({
     supabase,
@@ -95,6 +96,7 @@ async function fixture(t, { rows = BASE_ROWS, betaTester = false, betaThrows = f
       if (betaThrows) throw new Error("users lookup failed");
       return betaTester;
     },
+    isViewerAdmin: async (req) => { adminLookups += 1; assert.equal(req.user?.id, "viewer"); return admin; },
     reportError: (error) => reported.push(error),
   }));
   const server = app.listen(0, "127.0.0.1");
@@ -104,8 +106,46 @@ async function fixture(t, { rows = BASE_ROWS, betaTester = false, betaThrows = f
   const call = (token) => fetch(`http://127.0.0.1:${port}/api/feature-flags`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
-  return { call, supabase, reported, betaLookups: () => betaLookups };
+  return { call, supabase, reported, betaLookups: () => betaLookups, adminLookups: () => adminLookups };
 }
+
+test("#9465 trinnet admin: ejeren ser den nye menu, beta-spilleren ser den gamle, og ukendte værdier er slukket", async () => {
+  const read = async (rows, viewer) => {
+    const reported = [];
+    const flags = await readPlayerFeatureFlags(fakeSupabase(rows), {
+      isBetaTester: viewer.beta === true,
+      isAdmin: async () => { if (viewer.fails) throw new Error("users lookup failed"); return viewer.admin === true; },
+      reportError: (error) => reported.push(error),
+    });
+    return { flags, reported };
+  };
+  const owner = { admin: true, beta: true };
+  const at = async (stage, viewer) => (await read({ phone_nav_9465: stage }, viewer)).flags.phone_nav_9465;
+  assert.equal(await at("admin", owner), true);
+  assert.equal(await at("admin", { beta: true }), false, "beta-spilleren ser den gamle");
+  assert.equal(await at("admin", {}), false);
+  for (const unknown of ["ADMIN", "owner", "", null, 1, {}]) assert.equal(await at(unknown, owner), false, String(unknown));
+  assert.equal(await at("off", owner), false, "vejen tilbage");
+  assert.equal(await at("beta", { beta: true }), true);
+  assert.equal(await at("on", {}), true);
+  // Andre kontakter forstår ikke trinnet, heller ikke for admin.
+  assert.equal((await read({ stage_page_v2: "admin" }, owner)).flags.stage_page_v2, false);
+  // Uden rolleopslag (fejl) er den slukket, og fejlen meldes.
+  const failed = await read({ phone_nav_9465: "admin" }, { ...owner, fails: true });
+  assert.equal(failed.flags.phone_nav_9465, false);
+  assert.equal(failed.reported.length, 1);
+});
+
+test("#9465 ruten spørger kun om admin-rollen for en indlogget viewer, når kontakten står på admin", async (t) => {
+  const admin = await fixture(t, { rows: { phone_nav_9465: "admin" }, admin: true });
+  assert.equal((await (await admin.call("valid")).json()).flags.phone_nav_9465, true);
+  assert.equal(admin.adminLookups(), 1);
+  assert.equal((await (await admin.call()).json()).flags.phone_nav_9465, false, "uden login");
+  assert.equal(admin.adminLookups(), 1);
+  const off = await fixture(t, { rows: { phone_nav_9465: "off" }, admin: true });
+  assert.equal((await (await off.call("valid")).json()).flags.phone_nav_9465, false);
+  assert.equal(off.adminLookups(), 0);
+});
 
 test("allowlisten er ikke tom, har unikke noegler, og hver noegle er et stadie-flag", () => {
   assert.ok(PLAYER_VISIBLE_FLAG_KEYS.length > 0);
