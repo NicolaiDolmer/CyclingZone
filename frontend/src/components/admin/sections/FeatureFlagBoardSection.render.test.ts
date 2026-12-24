@@ -77,6 +77,15 @@ function rowFor(html: string, flagKey: string) {
   return html.slice(at, html.indexOf("</button></div></div>", at));
 }
 
+test("#9465: telefonens navigation kan stå på Kun admin; andre kontakter tilbyder det ikke", () => {
+  const html = render({ phone_nav_9465: "admin" });
+  const buttons = buttonsFor(html, "phone_nav_9465");
+  assert.deepEqual(buttons.map((b) => b.text), ["Fra", "Kun admin", "Beta", "Til"]);
+  assert.deepEqual(buttons.map((b) => b.pressed), [false, true, false, false]);
+  assert.doesNotMatch(rowFor(html, "phone_nav_9465"), /Ukendt værdi/);
+  assert.deepEqual(buttonsFor(html, NON_BINARY_KEY).map((b) => b.text), ["Fra", "Beta", "Til"]);
+});
+
 test("binaer noegle uden raekke: Fra valgt, kun Fra og Til tilbydes, aldrig Beta", () => {
   const buttons = buttonsFor(render({}), ESCROW_KEY);
   assert.deepEqual(buttons.map((b) => b.text), ["Fra", "Til"]);

@@ -135,6 +135,7 @@ export interface StandardColumn {
   /** Kan ikke skjules. Navnet er altid låst. */
   locked?: boolean;
   defaultHidden?: boolean;
+  wasHidden?: boolean;
   /** false: telefonen viser værdien i en anden celle (fx mærket under beløbet), så kolonnen er kun i Fuld tabel. */
   phoneColumn?: boolean;
   /** Gruppe med fælles «Vis alle» / «Skjul alle» i kolonnevælgeren. */

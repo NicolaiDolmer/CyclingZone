@@ -219,7 +219,7 @@
     "bulk_price_empty": "No hay anuncios seleccionados",
     "bulk_price_too_many": "Máx. {max} anuncios por llamada",
     "update_failed": "No se pudo actualizar este anuncio. Inténtalo de nuevo.",
-    "team_transfer_frozen": "Esto está cerrado para tu equipo por su deuda o sus préstamos de emergencia. Aún puedes comprar ciclistas con el dinero que tienes y vender ciclistas en subasta o en la lista de traspasos.",
+    "team_transfer_frozen": "Esto está cerrado para tu equipo por su deuda. Aún puedes comprar ciclistas con el dinero que tienes y vender ciclistas en subasta o en la lista de traspasos.",
     "team_account_paused": "Tu equipo está en pausa, así que ahora mismo no puede comprar ni vender ciclistas. Escríbeme si crees que es un error.",
     "offer_rider_amount_required": "Se requieren rider_id y offer_amount",
     "swap_rider_ids_required": "Se requieren offered_rider_id y requested_rider_id",

@@ -126,24 +126,6 @@ export function createSeasonStartMemoryDb(db: Tables) {
       db.finance_transactions.push({ ...entry, team_id: args.p_team_id, after_balance: team.balance });
       return Promise.resolve({ data: team.balance, error: null });
     }
-    if (name === "create_emergency_loan_atomic") {
-      // Samme regnestykke som database/2026-07-10-emergency-loan-idempotency.sql, i hele tal.
-      const debt = db.loans
-        .filter((l) => l.team_id === args.p_team_id && l.status === "active")
-        .reduce((sum, l) => sum + Number(l.amount_remaining), 0);
-      const pct = Math.round(Number(args.p_origination_fee_pct) * 10_000);
-      const headroom = Math.max(0, Number(args.p_debt_ceiling) - debt);
-      const principal = Math.min(Number(args.p_amount_needed), Math.floor((headroom * 10_000) / (10_000 + pct)));
-      if (principal <= 0) return Promise.resolve({ data: null, error: null });
-      const fee = Math.round((principal * pct) / 10_000);
-      const loan = {
-        id: `loan-${nextId++}`, team_id: args.p_team_id, loan_type: "emergency", principal, origination_fee: fee,
-        interest_rate: args.p_interest_rate, amount_remaining: principal + fee, seasons_remaining: 1,
-        status: "active", season_id: args.p_season_id,
-      };
-      db.loans.push(loan);
-      return Promise.resolve({ data: { ...loan }, error: null });
-    }
     if (name === "defer_system_release_9258") {
       db.pending_rider_releases.push({
         id: `release-${nextId++}`, rider_id: args.p_rider_id, team_id: args.p_team_id, status: "pending",

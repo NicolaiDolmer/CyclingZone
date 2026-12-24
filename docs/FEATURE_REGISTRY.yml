@@ -230,7 +230,8 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 7715
     verified: 2026-11-07
-    note: "Nøgle time_limit_fatigue_7715 uden række (off)."
+    # Fuld note: Nøgle time_limit_fatigue_7715 uden række (off).
+    note: "time_limit_fatigue_7715 (off)."
     decision: ejer-beslutning
     decide_by: 2026-11-20
 
@@ -307,7 +308,8 @@ features:
     ssot: docs/GAME_INVARIANTS.md
     epic: 9615
     verified: 2026-12-21
-    note: "Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja."
+    # Fuld note: Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja.
+    note: "race_stage_atomic_resume_9615 (off). Kræver ejer-ja."
 
   - id: academy-drift-kill-switch
     area: economy
@@ -318,7 +320,8 @@ features:
     ssot: docs/SEASON_CUTOVER_RUNBOOK.md
     epic: 5741
     verified: 2026-10-26
-    note: B 18/10 (#6775): slukket i S5. Hjælp må ikke love drift.
+    # Fuld note: B 18/10 (#6775): slukket i S5. Hjælp må ikke love drift.
+    note: "Hjælp må ikke love drift."
 
   - id: form-and-fatigue
     area: race-engine
@@ -465,11 +468,11 @@ features:
     area: season
     title_en: New planning page as default
     title_da: Den nye planlægningsside som standard på /planning
-    state: building
+    state: beta
     ssot: docs/PLANNING_CENTER_RULES.md
     epic: 8419
-    verified: 2026-11-26
-    note: "Off; tændes efter ejerens billede-go."
+    verified: 2026-12-24
+    note: "Beta, kontakt planning_v2_default_8419 (ejer-ja 23/12), set i spillet på ejerens hold 24/12."
     decision: taend
     decide_by: 2026-11-28
 
@@ -769,7 +772,8 @@ features:
     verified: 2026-12-20
     decision: ejer-beslutning
     decide_by: 2026-12-25
-    note: "Nøgle auction_no_fall_9390 uden række (off). Før tænding: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607)."
+    # Fuld note: Nøgle auction_no_fall_9390 uden række (off). Før tænding: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607).
+    note: "auction_no_fall_9390 (off). Krav: #9607."
 
 
   - id: auctions-across-season-change
@@ -861,7 +865,8 @@ features:
     flag: tanstack_table_9074
     epic: 9074
     verified: 2026-12-05
-    note: "Off. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen."
+    # Fuld note: Off. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen.
+    note: "Off. Kun computer."
     decision: ejer-beslutning
     decide_by: 2027-01-05
 
@@ -878,6 +883,19 @@ features:
     roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
     decision: ejer-beslutning
     decide_by: 2027-01-31
+
+  - id: phone-navigation-9465
+    area: squad
+    title_en: Phone navigation
+    title_da: Telefonens navigation
+    state: dormant
+    flag: phone_nav_9465
+    ssot: docs/design/TASTE.md
+    epic: 9465
+    verified: 2026-12-22
+    note: "Trin 1. Slukket; ejeren tænder den: først admin (kun ham), så beta, så on."
+    decision: ejer-beslutning
+    decide_by: 2027-01-22
 
   - id: titles-tabcounts-9447
     area: squad
@@ -948,7 +966,8 @@ features:
     ssot: docs/superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md
     epic: 1177
     verified: 2026-11-04
-    note: 'Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.'
+    # Fuld note: Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.
+    note: "Kun data. Mangler #5348 og #5349."
 
   - id: champion-jerseys
     area: squad
@@ -1006,7 +1025,8 @@ features:
     ssot: docs/RIDER_GENERATION.md
     epic: 8696
     verified: 2026-11-25
-    note: "#5327 indgår i #8696 (ejer 25/11). Eksisterende ryttere ændres ikke."
+    # Fuld note: #5327 indgår i #8696 (ejer 25/11). Eksisterende ryttere ændres ikke.
+    note: "Eksisterende ryttere ændres ikke."
 
   # --- training ------------------------------------------------------------
   - id: daily-training
@@ -1424,7 +1444,8 @@ features:
     ssot: docs/YOUTH_RULES.md
     epic: 2911
     verified: 2026-10-15
-    note: Sikkerhedsventil; off, ejer flipper.
+    # Fuld note: Sikkerhedsventil; off, ejer flipper.
+    note: "Sikkerhedsventil; off."
 
   - id: three-squads
     area: academy
@@ -1434,7 +1455,8 @@ features:
     ssot: docs/YOUTH_RULES.md
     epic: 2492
     verified: 2026-09-06
-    note: Slice 0 er leveret; resten er spec.
+    # Fuld note: Slice 0 er leveret; resten er spec.
+    note: "Slice 0 er leveret."
 
   # --- season --------------------------------------------------------------
   - id: auto-calendar
@@ -1445,7 +1467,8 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 5841
     verified: 2026-11-25
-    note: "Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off)."
+    # Fuld note: Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off).
+    note: "Automatisk fra S7."
     decision: goer-faerdigt
     decide_by: 2026-11-28
 
@@ -1488,7 +1511,8 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 9302
     verified: 2026-12-09
-    note: "#9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go."
+    # Fuld note: #9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go.
+    note: "Fra S7. Kræver ejer-go."
     decision: ejer-beslutning
     decide_by: 2026-12-27
 
@@ -1666,7 +1690,8 @@ features:
     ssot: docs/TRAINING_RULES.md
     epic: 9248
     verified: 2026-12-17
-    note: "Nøgle training_race_slot_guard_9248, off. Ejer-ja kræves (#9472)."
+    # Fuld note: Nøgle training_race_slot_guard_9248, off. Ejer-ja kræves (#9472).
+    note: "training_race_slot_guard_9248 (off), #9472."
     decision: taend
     decide_by: 2027-01-15
 
@@ -1700,7 +1725,8 @@ features:
     flag: development_score_v2
     ssot: docs/TRAINING_RULES.md
     epic: 6110
-    note: "Parkeret (ejer 31/10) til Udvikling 2.0. Aldrig samtidig med XP. Før tænding: #7584."
+    # Fuld note: Parkeret (ejer 31/10) til Udvikling 2.0. Aldrig samtidig med XP. Før tænding: #7584.
+    note: "Parkeret. Aldrig samtidig med XP (#7584)."
     verified: 2026-11-13
     decision: ejer-beslutning
     decide_by: 2026-11-21
@@ -1750,7 +1776,8 @@ features:
     flag: race_day_role_base_day_enabled
     ssot: docs/TRAINING_RULES.md
     epic: 6110
-    note: "#5950 løsning A (ejer 3/11), underkontakt til race-day-role-yield. Off."
+    # Fuld note: #5950 løsning A (ejer 3/11), underkontakt til race-day-role-yield. Off.
+    note: "Under race-day-role-yield."
     verified: 2026-11-03
     decision: ejer-beslutning
     decide_by: 2026-11-17
@@ -1775,7 +1802,8 @@ features:
     verified: 2026-11-24
     decision: goer-faerdigt
     decide_by: 2026-11-28
-    note: "Bygget; afventer prøveskiftet (#7325)."
+    # Fuld note: Bygget; afventer prøveskiftet (#7325).
+    note: "Afventer prøveskiftet (#7325)."
 
   # --- economy -------------------------------------------------------------
   - id: economy-no-upkeep
@@ -2095,7 +2123,8 @@ features:
     state: building
     epic: 9723
     verified: 2026-12-22
-    note: "Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs."
+    # Fuld note: Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs.
+    note: "race_centre_v2_9723 (off)."
     decision: ejer-beslutning
     decide_by: 2026-12-29
 

@@ -10,9 +10,7 @@
     "juniorTrainOnly": "El equipo júnior está en Solo entrenar y pierde su plaza en las carreras",
     "u23TrainOnly": "El equipo sub-23 está en Solo entrenar y pierde su plaza en las carreras",
     "wages": "Te faltan unos {amount} para los salarios",
-    "wagesLoan": "Te faltan unos {amount} para los salarios y recibirás un préstamo de emergencia",
     "wagesBids": "Con tus pujas te faltan unos {amount} para los salarios",
-    "wagesBidsLoan": "Con tus pujas te faltan unos {amount} para los salarios y recibirás un préstamo de emergencia",
     "errorTitle": "No se pudieron cargar los números de tu equipo",
     "partialTitle": "No se pudieron cargar todos los números de tu equipo"
   },

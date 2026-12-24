@@ -50,7 +50,6 @@ function createMockSupabase(initialState) {
     riderUpdates: [],
     teamUpdates: [],
     listingUpdates: [],
-    emergencyLoans: [],
   };
 
   function teamById(id) {
@@ -603,7 +602,6 @@ test("enforceTeamSquadCompliance: hold inden for limits → no-op", async () => 
     teamId: "t1",
     seasonId: null,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04"),
   });
 
@@ -612,45 +610,6 @@ test("enforceTeamSquadCompliance: hold inden for limits → no-op", async () => 
   assert.equal(result.totalCount, 9);
   assert.equal(supabase.state.financeTransactions.length, 0);
   assert.equal(supabase.state.notifications.length, 0);
-});
-
-test("#9543 enforceTeamSquadCompliance: et ukrediteret nødlån udbetales før hvert auto-køb, også ved høj saldo", async () => {
-  const resumed = [];
-  const supabase = createMockSupabase({
-    teams: [{ id: "t1", name: "Test", balance: 5_000_000, division: 3, user_id: "u1", is_ai: false, is_bank: false }],
-    riders: [
-      ...Array.from({ length: 5 }, (_, i) => ({
-        id: `r${i}`, firstname: "Owned", lastname: `R${i}`, team_id: "t1",
-        market_value: 50_000, ai_team_id: null, acquired_at: null, created_at: "2026-01-01",
-      })),
-      // Fri agents — sorteres efter market_value ASC (#1205)
-      { id: "fa1", firstname: "Cheap", lastname: "Filler1", team_id: null, market_value: 20_000, ai_team_id: null },
-      { id: "fa2", firstname: "Cheap", lastname: "Filler2", team_id: null, market_value: 20_100, ai_team_id: null },
-      { id: "fa3", firstname: "Cheap", lastname: "Filler3", team_id: null, market_value: 20_200, ai_team_id: null },
-      { id: "fa4", firstname: "Skip", lastname: "Me", team_id: null, market_value: 60_000, ai_team_id: null },
-    ],
-    seasonStandings: [
-      { id: "s1", season_id: "season-1", team_id: "t1", division: 3, total_points: 1000, penalty_points: 0 },
-    ],
-  });
-
-  const notifications = [];
-  const result = await enforceTeamSquadCompliance({
-    supabase,
-    teamId: "t1",
-    seasonId: "season-1",
-    notifyTeamOwner: async (teamId, type, title, message) => {
-      notifications.push({ teamId, type, title, message });
-    },
-    createEmergencyLoanFn: async () => { throw new Error("Should not be called — balance is sufficient"); },
-    resumeEmergencyLoanCreditFn: async (teamId, seasonId) => { resumed.push(`${teamId}:${seasonId}`); return 0; },
-    now: new Date("2026-05-04T12:00:00Z"),
-    // Prod har min=0 (intet floor); injicér min>0 for at dække auto-køb-maskineriet.
-    limitsOverride: { min: 8, max: 10 },
-  });
-
-  assert.equal(result.purchases.length, 3);
-  assert.deepEqual(resumed, ["t1:season-1", "t1:season-1", "t1:season-1"]);
 });
 
 test("enforceTeamSquadCompliance: D3 hold med 5 ryttere → auto-køb 3 + 300K bøde + 600p fradrag", async () => {
@@ -680,7 +639,6 @@ test("enforceTeamSquadCompliance: D3 hold med 5 ryttere → auto-køb 3 + 300K b
     notifyTeamOwner: async (teamId, type, title, message) => {
       notifications.push({ teamId, type, title, message });
     },
-    createEmergencyLoanFn: async () => { throw new Error("Should not be called — balance is sufficient"); },
     now: new Date("2026-05-04T12:00:00Z"),
     // Prod har min=0 (intet floor); injicér min>0 for at dække auto-køb-maskineriet.
     limitsOverride: { min: 8, max: 10 },
@@ -748,7 +706,6 @@ test("enforceTeamSquadCompliance: D3 hold med 32 ryttere → auto-sælg 2 + 200K
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
   });
 
@@ -774,7 +731,7 @@ test("enforceTeamSquadCompliance: D3 hold med 32 ryttere → auto-sælg 2 + 200K
   assert.equal(supabase.state.seasonStandings[0].penalty_points, 450);
 });
 
-test("enforceTeamSquadCompliance: utilstrækkelig balance → nødlån oprettes", async () => {
+test("enforceTeamSquadCompliance: utilstrækkelig balance → saldoen går under nul uden lån (#9670)", async () => {
   const supabase = createMockSupabase({
     teams: [{ id: "t1", name: "Test", balance: 10_000, division: 3, user_id: "u1", is_ai: false, is_bank: false }],
     riders: [
@@ -786,29 +743,20 @@ test("enforceTeamSquadCompliance: utilstrækkelig balance → nødlån oprettes"
     ],
   });
 
-  const emergencyLoanCalls = [];
   const result = await enforceTeamSquadCompliance({
     supabase,
     teamId: "t1",
     seasonId: null,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async (teamId, amount, _client, _seasonId) => {
-      emergencyLoanCalls.push({ teamId, amount });
-      // Simulér at lånet krediterer kontoen
-      const team = supabase.state.teams.find(t => t.id === teamId);
-      team.balance += amount;
-    },
     now: new Date("2026-05-04T12:00:00Z"),
-    // Prod har min=0 (intet floor); injicér min>0 for at dække nødlån-stien.
+    // Prod har min=0 (intet floor); injicér min>0 for at dække auto-købet.
     limitsOverride: { min: 8, max: 10 },
   });
 
   assert.equal(result.ok, true);
   assert.equal(result.code, "auto_purchased");
-  // Pris = 200_000 * 1.5 = 300_000. Balance = 10_000. Shortfall = 290_000.
-  assert.equal(emergencyLoanCalls.length, 1);
-  assert.equal(emergencyLoanCalls[0].teamId, "t1");
-  assert.equal(emergencyLoanCalls[0].amount, 290_000);
+  // Pris = 200_000 * 1.5 = 300_000. Balance = 10_000, og bøden er 100.000, så saldoen ender 390.000 under nul.
+  assert.equal(supabase.state.teams.find((team) => team.id === "t1").balance, -390_000);
 });
 
 test("enforceTeamSquadCompliance: AI-hold skippes", async () => {
@@ -822,7 +770,6 @@ test("enforceTeamSquadCompliance: AI-hold skippes", async () => {
     teamId: "ai1",
     seasonId: null,
     notifyTeamOwner: async () => { throw new Error("Should not notify AI"); },
-    createEmergencyLoanFn: async () => { throw new Error("Should not loan AI"); },
   });
 
   assert.equal(result.ok, true);
@@ -847,7 +794,6 @@ test("enforceTeamSquadCompliance: frosset hold skippes (ingen auto-køb, ingen b
     teamId: "frozen1",
     seasonId: "season-1",
     notifyTeamOwner: async () => { throw new Error("Should not notify frozen team"); },
-    createEmergencyLoanFn: async () => { throw new Error("Should not loan frozen team"); },
   });
 
   assert.equal(result.ok, true);
@@ -871,7 +817,6 @@ test("enforceTeamSquadCompliance: prod-default (min=0) → tomt hold er no-op (i
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => { throw new Error("Should not notify — min=0, intet floor"); },
-    createEmergencyLoanFn: async () => { throw new Error("Should not loan — min=0, intet floor"); },
     now: new Date("2026-05-04T12:00:00Z"),
     // limitsOverride bevidst udeladt → division-default (min=0).
   });
@@ -914,7 +859,6 @@ test("processSquadEnforcementCron: atomic claim sætter completed_at + iter alle
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 }, // prod min=0; injicér min>0 så t2 (5 ryttere) er afvigende
   });
@@ -932,7 +876,6 @@ test("processSquadEnforcementCron: atomic claim sætter completed_at + iter alle
   const second = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:01:00Z"),
   });
 
@@ -961,7 +904,6 @@ test("processSquadEnforcementCron: frosne hold inkluderes IKKE i load → ingen 
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-21T21:05:00Z"),
   });
 
@@ -990,7 +932,6 @@ test("processSquadEnforcementCron: racing-window (closed_at=null) springes over 
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-21T22:05:00Z"),
   });
 
@@ -1042,7 +983,6 @@ test("processSquadEnforcementCron: stale started_at + completed_at null → repl
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"), // 15 min efter stalled start
     limitsOverride: { min: 8, max: 10 }, // prod min=0; injicér min>0 så t2 (5 ryttere) replay-enforces
   });
@@ -1084,7 +1024,6 @@ test("processSquadEnforcementCron: fresh started_at (ikke stale) → 2. tick få
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
   });
 
@@ -1122,7 +1061,6 @@ test("enforceTeamSquadCompliance: fine får idempotency_key=squad_fine:${windowI
     seasonId: "season-1",
     windowId: "w1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 }, // prod min=0; injicér min>0 for at trigge fine-stien
   });
@@ -1157,7 +1095,7 @@ test("enforceTeamSquadCompliance: uden windowId → idempotency_key=null (backwa
 
   const result = await enforceTeamSquadCompliance({
     supabase, teamId: "t1", seasonId: "season-1",
-    notifyTeamOwner: async () => {}, createEmergencyLoanFn: async () => {},
+    notifyTeamOwner: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 }, // prod min=0; injicér min>0 for at trigge fine-stien
   });
@@ -1205,7 +1143,6 @@ test("processSquadEnforcementCron: replay med samme windowId → fines er idempo
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"), // 15 min efter stale
     limitsOverride: { min: 8, max: 10 }, // prod min=0; injicér min>0 så t1 (5 ryttere) rammer fine-replay-stien
   });
@@ -1252,7 +1189,6 @@ test("#1309: auto-køb af kontraktløs free agent sætter kontrakt (salary, cont
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 },
   });
@@ -1308,7 +1244,6 @@ test("#1309: auto-køb af allerede-kontrakteret rytter (AI-ejet) arver eksistere
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 },
   });
@@ -1348,7 +1283,6 @@ test("#1309: auto-køb fallback til sæson 1 hvis ingen aktiv sæson", async () 
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 },
   });
@@ -1400,7 +1334,6 @@ test("#1308: akademiryttere tæller ikke mod senior-cap (0 auto-salg ved 30 seni
     teamId: "t1",
     seasonId: null,
     notifyTeamOwner: async () => { throw new Error("Ingen notifikation forventet — holdet er inden for limits"); },
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-06-13T12:00:00Z"),
     // ingen limitsOverride → division-default (max=30, min=0)
   });
@@ -1466,7 +1399,6 @@ test("processSquadEnforcementCron: per-team fail kalder captureExceptionFn med t
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     captureExceptionFn: (err, ctx) => { captureCalls.push({ err, ctx }); },
     now: new Date("2026-05-04T12:00:00Z"),
   });
@@ -1524,7 +1456,6 @@ test("#2617: auto-køb af rytter i AKTIVT etapeløb parkeres (#1995) — team_id
     notifyTeamOwner: async (teamId, type, title, message) => {
       notifications.push({ teamId, type, title, message });
     },
-    createEmergencyLoanFn: async () => { throw new Error("Should not be called — balance er tilstrækkelig"); },
     now: new Date("2026-07-18T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 }, // prod min=0; injicér for at dække auto-køb-stien
   });
@@ -1587,7 +1518,6 @@ test("#5636: auto-køb af rytter hvis AI-hold har afmeldt etapeløbet forbliver 
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => { throw new Error("Should not be called — balance er tilstrækkelig"); },
     now: new Date("2026-07-18T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 },
   });
@@ -1624,7 +1554,6 @@ test("#2617: auto-køb af rytter der IKKE er i et aktivt etapeløb forbliver uæ
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-07-18T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 },
   });
@@ -1677,7 +1606,6 @@ test("#2617: auto-salg springer rytter i AKTIVT etapeløb over — næst-nyeste 
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
   });
 
@@ -1722,7 +1650,6 @@ test("#2617: ALLE overskuds-kandidater i aktivt løb → intet salg dette vindue
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => {},
     now: new Date("2026-05-04T12:00:00Z"),
   });
 
@@ -1774,7 +1701,6 @@ test("#4213: auto-køb springer ryttere med levende akademitilbud over", async (
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => { throw new Error("Should not be called"); },
     now: new Date("2026-08-29T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 },
   });
@@ -1818,7 +1744,6 @@ test("#4213: et tilbud til holdet selv blokerer ikke holdets eget auto-køb", as
     teamId: "t1",
     seasonId: "season-1",
     notifyTeamOwner: async () => {},
-    createEmergencyLoanFn: async () => { throw new Error("Should not be called"); },
     now: new Date("2026-08-29T12:00:00Z"),
     limitsOverride: { min: 8, max: 10 },
   });

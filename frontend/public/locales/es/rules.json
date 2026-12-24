@@ -6,7 +6,7 @@
   "page": {
     "title": "Reglas",
     "subtitle": "La referencia de autoridad para los límites, tasas y fórmulas de Cycling Zone.",
-    "intro": "Esta página es la fuente de verdad de los números del juego. La página de Ayuda explica cómo hacer las cosas; esta página enumera cuáles son realmente los límites y las tasas. Cuando un administrador fija un número (horarios de subasta, tasas de los préstamos de emergencia), puede cambiar de una temporada a otra, y se indica así.",
+    "intro": "Esta página es la fuente de verdad de los números del juego. La página de Ayuda explica cómo hacer las cosas; esta página enumera cuáles son realmente los límites y las tasas. Cuando un administrador fija un número (horarios de subasta, tasas de los préstamos), puede cambiar de una temporada a otra, y se indica así.",
     "faqLinkIntro": "Preguntas de Ayuda relacionadas",
     "lastVerified": "Números verificados con el código del juego."
   },
@@ -54,19 +54,11 @@
         },
         "debtCeiling": {
           "title": "Techo de deuda",
-          "text": "Cada división tiene una deuda máxima: División 1 {debtD1} CZ$, División 2 {debtD2} CZ$, División 3 {debtD3} CZ$, División 4 {debtD4} CZ$. Los préstamos nuevos se rechazan si el préstamo más su comisión te hicieran superar el techo. Los préstamos de emergencia automáticos pueden superarlo, pero recibes un aviso y debes recortar gastos."
-        },
-        "debtCeilingCrossSeason": {
-          "title": "Techo de deuda",
           "text": "Cada división tiene una deuda máxima: División 1 {debtD1} CZ$, División 2 {debtD2} CZ$, División 3 {debtD3} CZ$, División 4 {debtD4} CZ$. Los préstamos nuevos se rechazan si el préstamo más su comisión te hicieran superar el techo."
         },
-        "emergencyLoan": {
-          "title": "Préstamos de emergencia",
-          "text": "Los préstamos de emergencia llevan una comisión y un interés fijados en la configuración de préstamos (ahora mismo en torno al 15 % cada uno). Estas tasas las configura el administrador y pueden cambiar; el formulario de préstamo de la página de Finanzas siempre muestra los números actuales."
-        },
-        "emergencyLoanCrossSeason": {
+        "uncoveredWages": {
           "title": "Cuando no puedes cubrir los salarios",
-          "text": "Si tu dinero no cubre los salarios en el cambio de temporada, tu saldo baja de cero. No recibes ningún préstamo automático y no puedes comprar ciclistas hasta que tu saldo vuelva a estar por encima de cero. Un préstamo de emergencia de una temporada anterior sigue activo hasta que lo hayas devuelto."
+          "text": "Si tu dinero no cubre los salarios en el cambio de temporada, tu saldo baja de cero. No recibes ningún préstamo automático y no puedes comprar ciclistas hasta que tu saldo vuelva a estar por encima de cero."
         },
         "divisionBonus": {
           "title": "Bonus de división (fin de temporada)",
