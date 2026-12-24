@@ -25,7 +25,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `S1` | `G12`, `G11`, `G10`, `G5` og `G8` på én kopi |
 | `S2` | `K1`, `G6` og `G6B` på én kopi |
 
-`S1` og `S2` henter kopien og gør den klar én gang. Derefter begynder hver prøve fra præcis det udgangspunkt: databasen, de gemte kopier, filerne og uret stilles tilbage. En rød prøve, eller en fejl i selve værktøjet, stopper ikke de næste. Hvert resultat står under sin egen prøves navn (`G12-V12`), mens linjer med `S1` eller `S2` gælder kopien og klargøringen. Fejler klargøringen, står alle prøver som "ikke prøvet". `P0` spiller sine trin to gange og efterlader rod imellem, så den viser, at udgangspunktet stilles tilbage. De to kan køre samtidig, hver med sin egen kopi.
+`S1` og `S2` henter kopien og gør den klar én gang. Derefter begynder hver prøve fra præcis det udgangspunkt: databasen, de gemte kopier, filerne og uret stilles tilbage. En rød prøve, eller en fejl i selve værktøjet, stopper ikke de næste. Hvert resultat står under sin egen prøves navn (`G12-V12`), mens linjer med `S1` eller `S2` gælder kopien og klargøringen. Læs linjerne med `S1` og `S2` først: er én af dem rød, kan prøverne nedenunder ikke stå alene som bevis. Fejler et trin i klargøringen, står alle prøver som "ikke prøvet". Tiderne for `K1` kan være lidt højere her, end når den kører alene. `P0` spiller sine trin to gange og efterlader rod imellem, så den viser, at udgangspunktet stilles tilbage. De to kan køre samtidig, hver med sin egen kopi.
 
 ## Det, den offentlige log viser
 
