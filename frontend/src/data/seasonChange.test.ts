@@ -36,7 +36,7 @@ test("#9785 side: holdets linjer og rækkefølgen læses", () => {
     { key: "contracts", count: 4 },
     { key: "youth_riders", squad: "junior", riders: 3, needed: 6 },
     { key: "youth_train_only", squad: "u23" },
-    { key: "wages", missing: 291_000, emergency_loan: true, with_bids: true },
+    { key: "wages", missing: 291_000, with_bids: true },
   ];
   const page = parseSeasonChangePage({ ...STATUS, todo, todo_complete: true, timeline: TIMELINE });
   assert.deepEqual(page?.todo, todo);
@@ -54,7 +54,7 @@ test("#9785 side: en linje fra en nyere server springes over, men en ødelagt li
   assert.deepEqual(parseSeasonChangePage({ ...STATUS, todo: [{ key: "noget_nyt" }, { key: "contracts", count: 1 }], todo_complete: true, timeline: TIMELINE })?.todo, [{ key: "contracts", count: 1 }]);
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: [{ key: "contracts" }], todo_complete: true, timeline: TIMELINE }));
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: [{ key: "youth_riders", squad: "senior", riders: 1, needed: 6 }], todo_complete: true, timeline: TIMELINE }));
-  const wages = { key: "wages", missing: 1000, emergency_loan: false };
+  const wages = { key: "wages", missing: 1000 };
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: [wages], todo_complete: true, timeline: TIMELINE })); // uden with_bids ved siden ikke, hvilken sætning der er rigtig
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: "ingen", todo_complete: true, timeline: TIMELINE }));
   invalid(() => parseSeasonChangePage({ ...STATUS, todo: [], todo_complete: true, timeline: { ...TIMELINE, first_race_at: 5 } }));

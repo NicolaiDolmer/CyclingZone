@@ -192,8 +192,7 @@
   "tour": {
     "balance": {
       "title": "Your balance and cashflow",
-      "body": "Balance changes from sponsor (income at season start), salaries (paid at the start of the next season after sponsor lands), transfers, and prize money (ongoing). Red numbers mean negative balance, and the emergency-loan mechanism kicks in at the next season start if sponsor and balance cannot cover salary and interest.",
-      "bodyCrossSeason": "Balance changes from sponsor (income at season start), salaries (paid at the start of the next season after sponsor lands), transfers, and prize money (ongoing). Red numbers mean negative balance. If sponsor money and your balance do not cover the salaries, your balance goes below zero, and you cannot buy riders until it is above zero again."
+      "body": "Balance changes from sponsor (income at season start), salaries (paid at the start of the next season after sponsor lands), transfers, and prize money (ongoing). Red numbers mean negative balance."
     },
     "debtCeiling": {
       "title": "Debt cap per division",

@@ -551,15 +551,13 @@ test("transitionToNextSeason — real run udfører alle 6 faser", async () => {
         return {
           sponsor: [{ team: "T1", sponsor: 240000, recurring_loan_fees: 0, pullout_applied: false }],
           payroll: {
-            results: [{ team: "T1", team_id: "t1", loan_interest: 0, salary: 0, emergency_loan_amount: 0, negative_balance_interest: 0 }],
+            results: [{ team: "T1", team_id: "t1", loan_interest: 0, salary: 0, negative_balance_interest: 0 }],
             summary: {
               teams_processed: 1,
               loan_interest_count: 0,
               loan_interest_total: 0,
               salary_count: 0,
               salary_total: 0,
-              emergency_loan_count: 0,
-              emergency_loan_total: 0,
               negative_balance_interest_count: 0,
               negative_balance_interest_total: 0,
             },
@@ -1559,7 +1557,6 @@ test("transitionToNextSeason — fuld idempotens: re-run med alt færdig giver a
             teams_processed: 0,
             loan_interest_count: 0, loan_interest_total: 0,
             salary_count: 0, salary_total: 0,
-            emergency_loan_count: 0, emergency_loan_total: 0,
             negative_balance_interest_count: 0, negative_balance_interest_total: 0,
           },
         },
@@ -1620,7 +1617,6 @@ test("transitionToNextSeason — resume efter partial failure efter mark_previou
             teams_processed: 0,
             loan_interest_count: 0, loan_interest_total: 0,
             salary_count: 0, salary_total: 0,
-            emergency_loan_count: 0, emergency_loan_total: 0,
             negative_balance_interest_count: 0, negative_balance_interest_total: 0,
           },
         },

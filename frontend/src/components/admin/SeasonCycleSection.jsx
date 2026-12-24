@@ -346,20 +346,12 @@ function PayrollSummaryTable({ result }) {
       hint: "Forventer salary-row pr. hold med ryttere — divergens kan indikere idempotent-retry",
     },
     {
-      key: "emergency_loan",
-      label: "Nødlån",
-      expectedCount: null,
-      actualCount: payrollEntry.emergency_loan_count ?? 0,
-      actualTotal: payrollEntry.emergency_loan_total ?? 0,
-      hint: "Oprettes når balance < salary efter sponsor — afhænger af holdenes økonomi",
-    },
-    {
       key: "negative_balance_interest",
       label: "Renter på negativ balance",
       expectedCount: null,
       actualCount: payrollEntry.negative_balance_interest_count ?? 0,
       actualTotal: payrollEntry.negative_balance_interest_total ?? 0,
-      hint: "Safety net når emergency-lån ikke dækker — sjælden i normal-drift",
+      hint: "10 % af det, holdet mangler efter lønnen",
     },
   ];
 

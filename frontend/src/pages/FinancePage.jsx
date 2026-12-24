@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
-import { useAuctionsCrossSeason } from "../lib/auctionsCrossSeasonFlag.ts";
 import { formatNumber } from "../lib/intl";
 import LockedSaleEscrows, { LockedSalesLine } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
 import { renderBackendMessage } from "../lib/backendMessage";
@@ -149,12 +148,11 @@ export default function FinancePage() {
   // sidehovedets "Vis mig rundt" (første-besøgs-kortet over indholdet er væk, TASTE
   // F3: tip bor i rundvisningen); kortets løn- og lån-forklaring er to trin her. #986: tour peger nu på Overblik-fanens elementer
   // (balance-grid + gældsloft); transaktionshistorik flyttede til Historik-fanen.
-  const crossSeason = useAuctionsCrossSeason(); // #8875
   const tourSteps = useMemo(() => [
     {
       target: "[data-tour='finance-balance']",
       title: t("tour.balance.title"),
-      body: t(crossSeason ? "tour.balance.bodyCrossSeason" : "tour.balance.body"),
+      body: t("tour.balance.body"),
     },
     {
       target: "[data-tour='finance-debt-ceiling']",
@@ -171,7 +169,7 @@ export default function FinancePage() {
       title: t("hint.loans.title"),
       body: t("hint.loans.body"),
     },
-  ], [t, crossSeason]);
+  ], [t]);
 
   useEffect(() => {
     if (!forecastLoading && forecast) logEvent("feature_finance_forecast_card_viewed");

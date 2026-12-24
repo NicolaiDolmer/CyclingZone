@@ -127,7 +127,15 @@ må ikke alene forhindre et køb (ejer 21/12) eller et salg, hverken på auktion
 transferlisten, eller et bytte (ejer 23/12). Bundne midler tæller fortsat ikke som fri dækning.
 Gæld, afdrag, tvangssalg og spærringen for nye lån består.
 Se [markedsreglerne §11.5](TRANSFER_MARKET_RULES.md#115-gæld-og-pause).
-Ved genoptagelse har en eskalering efter nødlån sin egen beskednøgle pr. hold og sæson.
+
+**Udækket løn, uden nødlån (#9670, ejer 23/12 og 24/12).** Kan et hold ikke betale lønnen ved
+sæsonstart, får det intet lån. Saldoen går under nul, holdet betaler 10 % i rente af det, der
+mangler efter lønnen, og det kan ikke købe ryttere, før saldoen er over nul. Udækket løn spærrer
+aldrig et hold; det gør kun gæld over loftet. Reglen følger ingen kontakt. Renten tages én gang og
+måles før de senere træk (akademi, drift, faciliteter, stab): er et af dem bogført, har en stoppet
+kørsel været forbi renten, og en genkørsel tager den ikke igen. Gamle nødlån (`loan_type = 'emergency'`)
+løber videre med rente og kan betales tilbage. `teams.emergency_loan_streak` og databasefunktionen
+`create_emergency_loan_atomic` bruges ikke længere og ligger, til de fjernes i en egen migration.
 
 **Genoptaget sæsonstart (#9566).** Ved gældskontrollen tæller tidligere sæsoners
 renter med. Den aktuelle sæsons bogførte rente holdes udenfor, også når en
@@ -186,7 +194,7 @@ læses som `off`; fail-safe `off`). Gælder fra og med sæsonskiftet til sæson 
 | Regel | Med flaget `on` |
 |---|---|
 | Forrang | Overstyrer BEGGE upkeep-modeller: hverken fladt sæsonstart-upkeep (`upkeep`) eller rejse og personale pr. seniorløbsdag (`travel_staff`) trækkes, uanset `upkeep_per_race_day`. |
-| Sæsonstart | `processTeamSeasonPayroll` springer trin 4 (akademi-drift), trin 5 (upkeep) og trin 6a (facilitets-upkeep) over. Trin 7 (stabsløn), rytterløn, renter og nødlån er uændrede. |
+| Sæsonstart | `processTeamSeasonPayroll` springer trin 4 (akademi-drift), trin 5 (upkeep) og trin 6a (facilitets-upkeep) over. Trin 7 (stabsløn), rytterløn og renter er uændrede. |
 | Løbsdage | `chargeRaceDayTravelStaffToDate` returnerer `skipped: "no_upkeep"` og trækker intet. |
 | Ikke omfattet | Facilitetskøb (`facility_purchase`), scout-rejser (`scout_travel`), rytter- og stabsløn. |
 | Prognose og flader | `computeFinanceForecast`/`computeMultiSeasonForecast` (`noUpkeep`) regner de tre som 0 og sætter `inputs.no_upkeep`; prognose-kortet viser "—" i næste sæsons kolonne, sæsonskifte-kvitteringen udelader trinnene, Klub-siden skjuler drift (`seasonCost.upkeepCharged=false`), admin-previewet viser upkeep 0. Historiske posteringer og sæsonrapporten er uændrede. |

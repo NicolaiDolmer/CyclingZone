@@ -6,7 +6,7 @@
   "page": {
     "title": "Règles",
     "subtitle": "La référence qui fait foi pour les limites, les taux et les formules de Cycling Zone.",
-    "intro": "Cette page est la source de vérité pour les chiffres du jeu. La page d'aide explique comment faire les choses ; cette page liste ce que sont réellement les limites et les taux. Quand un chiffre est fixé par un admin (durées d'enchère, taux d'emprunt d'urgence), il peut changer d'une saison à l'autre, et c'est indiqué.",
+    "intro": "Cette page est la source de vérité pour les chiffres du jeu. La page d'aide explique comment faire les choses ; cette page liste ce que sont réellement les limites et les taux. Quand un chiffre est fixé par un admin (durées d'enchère, taux d'emprunt), il peut changer d'une saison à l'autre, et c'est indiqué.",
     "faqLinkIntro": "Questions d'aide liées",
     "lastVerified": "Chiffres vérifiés dans le code du jeu."
   },
@@ -54,19 +54,11 @@
         },
         "debtCeiling": {
           "title": "Plafond de dette",
-          "text": "Chaque division a une dette maximale : division 1 {debtD1} CZ$, division 2 {debtD2} CZ$, division 3 {debtD3} CZ$, division 4 {debtD4} CZ$. Les nouveaux emprunts sont refusés si l'emprunt plus ses frais te fait dépasser le plafond. Les emprunts d'urgence automatiques peuvent le dépasser, mais tu reçois un avertissement et tu dois réduire tes coûts."
-        },
-        "debtCeilingCrossSeason": {
-          "title": "Plafond de dette",
           "text": "Chaque division a une dette maximale : division 1 {debtD1} CZ$, division 2 {debtD2} CZ$, division 3 {debtD3} CZ$, division 4 {debtD4} CZ$. Les nouveaux emprunts sont refusés si l'emprunt plus ses frais te fait dépasser le plafond."
         },
-        "emergencyLoan": {
-          "title": "Emprunts d'urgence",
-          "text": "Les emprunts d'urgence comportent des frais et des intérêts définis dans la configuration des emprunts (actuellement environ 15 % chacun). Ces taux sont configurables par l'admin et peuvent changer ; le formulaire d'emprunt de la page Finances montre toujours les chiffres actuels."
-        },
-        "emergencyLoanCrossSeason": {
+        "uncoveredWages": {
           "title": "Quand tu ne peux pas couvrir les salaires",
-          "text": "Si ton argent ne couvre pas les salaires au changement de saison, ton solde passe sous zéro. Tu ne reçois aucun emprunt automatique, et tu ne peux pas acheter de coureurs tant que ton solde n'est pas repassé au-dessus de zéro. Un emprunt d'urgence d'une saison précédente continue jusqu'à ce que tu l'aies remboursé."
+          "text": "Si ton argent ne couvre pas les salaires au changement de saison, ton solde passe sous zéro. Tu ne reçois aucun emprunt automatique, et tu ne peux pas acheter de coureurs tant que ton solde n'est pas repassé au-dessus de zéro."
         },
         "divisionBonus": {
           "title": "Prime de division (fin de saison)",

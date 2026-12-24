@@ -12,10 +12,8 @@
 
 import {
   processLoanInterest,
-  createEmergencyLoan,
   getTotalDebt,
   repayLoansFromForcedSale,
-  resumeSeasonEmergencyLoan,
 } from "./loanEngine.js";
 import {
   BOARD_IDENTITY_RIDER_SELECT,
@@ -255,8 +253,8 @@ export async function loadHumanSeasonEndTeams(supabaseClient, { now, abilitiesOn
  *
  * INVARIANT (v3.78, 2026-05-21): Sponsor krediteres til ALLE hold i pass A
  * FØR runSeasonPayroll (pass B) starter. Det betyder freshTeam.balance i
- * payroll allerede inkluderer sponsor — emergency-lån udløses kun hvis
- * sponsor + start_balance < salary + renter.
+ * payroll allerede inkluderer sponsor. Dækker de to tilsammen ikke lønnen, går
+ * saldoen under nul (intet nødlån, #9670).
  *
  * Rækkefølge per sæson-start:
  *   PASS A (loop over alle hold):
@@ -264,14 +262,13 @@ export async function loadHumanSeasonEndTeams(supabaseClient, { now, abilitiesOn
  *     2. Ensure board-profiles (1yr/3yr/5yr) eksisterer
  *   PASS B = runSeasonPayroll (separat loop over alle hold, EFTER pass A):
  *     1. processLoanInterest − (rente på hvert aktivt lån)
- *     2. Salary − (sum af riders.salary). Emergency-lån + hvis shortfall.
+ *     2. Salary − (sum af riders.salary). Saldoen må gå under nul.
  *     3. Negativ-balance-rente − (10% af |balance| hvis stadig < 0)
  *
  * Sæson-slut (processSeasonEnd) håndterer KUN board-eval + divisionsbonus +
  * op/nedrykning (gated på FIRST_PROMOTION_RELEGATION_SEASON) + rytter-recalc.
  * Payroll-trinene blev flyttet fra sæson-slut til sæson-start i v3.78 for at
- * undgå at hold starter ny sæson med utilsigtet emergency-lån — sponsor skal
- * dække løn FØR shortfall-tjek.
+ * undgå at hold starter ny sæson i minus — sponsor skal lande, FØR lønnen trækkes.
  *
  * @param {string} seasonId
  * @param {Record<string, any>} [deps]
@@ -607,7 +604,7 @@ export async function processSeasonStart(seasonId, deps = {}) {
   // Rækkefølge i sæson-start er nu:
   //   1. Sponsor (kredit) — udbetalt ovenfor
   //   2. Loan-interest (debit) — årlig rente på aktive lån
-  //   3. Salary (debit) — sum af riders.salary, med emergency-lån hvis shortfall
+  //   3. Salary (debit) — sum af riders.salary; saldoen må gå under nul
   //   4. Negative-balance interest (debit) — 10% på resterende negativ balance
   // Managers ser dermed ét samlet sæson-start-cashflow i stedet for at vente
   // til sæson-slut for at få regningen.
@@ -623,7 +620,6 @@ export async function processSeasonStart(seasonId, deps = {}) {
     // Ingen i denne mængde tvangssælges; ryttere på auktion hører også til her (#8875).
     leavingAfterRaceIds: new Set([...leavingAfterRaceIds, ...onAuction]),
     unpaidOnAuctionIds: unpaidOnAuction,
-    noEmergencyLoan: auctionRules?.noEmergencyLoan === true,
   });
 
   // #535: Returnér struktureret { sponsor, payroll } så admin-UI og
@@ -640,8 +636,6 @@ export async function processSeasonStart(seasonId, deps = {}) {
     loan_interest_total: 0,
     salary_count: 0,
     salary_total: 0,
-    emergency_loan_count: 0,
-    emergency_loan_total: 0,
     negative_balance_interest_count: 0,
     negative_balance_interest_total: 0,
   };
@@ -702,7 +696,6 @@ export async function processSeasonStart(seasonId, deps = {}) {
 export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {}) {
   const teamsWithRoster = await loadHumanSeasonEndTeams(supabaseClient);
   const processLoanInterestFn = deps.processLoanInterest ?? processLoanInterest;
-  const createEmergencyLoanFn = deps.createEmergencyLoan ?? createEmergencyLoan;
   // #2357 flip-bølge: facilities_enabled læses fra app_config (samme runtime-gate
   // som køb/ansæt-routerne i api.js) så sæson-drift + staff-løn følger flippet.
   // Compile-konstanten FACILITIES_ENABLED er kun fallback for direkte kald/tests.
@@ -732,16 +725,11 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
       retiringRiderIds: /** @type {{ retiringRiderIds?: unknown }} */ (deps).retiringRiderIds,
       leavingAfterRaceIds: /** @type {{ leavingAfterRaceIds?: unknown }} */ (deps).leavingAfterRaceIds,
       unpaidOnAuctionIds: /** @type {{ unpaidOnAuctionIds?: unknown }} */ (deps).unpaidOnAuctionIds, // #8875
-      noEmergencyLoan: /** @type {{ noEmergencyLoan?: boolean }} */ (deps).noEmergencyLoan,
       facilitiesEnabled,
       academyDriftEnabled,
       upkeepPerRaceDay,
       noUpkeep,
       processLoanInterest: processLoanInterestFn,
-      createEmergencyLoan: createEmergencyLoanFn,
-      resumeEmergencyLoanCredit: deps.resumeEmergencyLoanCredit,
-      resumeSeasonEmergencyLoan: deps.resumeSeasonEmergencyLoan,
-      deriveEmergencyLoanStreak: deps.deriveEmergencyLoanStreak,
       // #2976 · observabilitets-seam for notifyManagerSafe. Uden den kan en
       // fejlet notifikation ikke asserteres fra loop-niveau, og det er præcis
       // loop-niveauet der beviser at ét holds fejl ikke koster de øvrige deres
@@ -751,7 +739,7 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
     results.push(payroll);
   }
 
-  // Aggregated summary: 9 felter (teams_processed + 4×count + 4×total).
+  // Aggregated summary: teams_processed plus antal og sum pr. post.
   // Counts tæller kun hold/lån hvor noget faktisk blev debiteret i denne
   // kørsel — skipped (idempotent-retry) ekskluderes så tællingen matcher
   // antal finance_transactions rows skrevet i denne kørsel.
@@ -760,8 +748,6 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
     acc.loan_interest_total += p.loan_interest || 0;
     acc.salary_count += p.salary_count || 0;
     acc.salary_total += p.salary || 0;
-    acc.emergency_loan_count += p.emergency_loan_count || 0;
-    acc.emergency_loan_total += p.emergency_loan_amount || 0;
     acc.negative_balance_interest_count += p.negative_balance_interest_count || 0;
     acc.negative_balance_interest_total += p.negative_balance_interest || 0;
     acc.upkeep_total += (p.upkeep_total || 0);
@@ -778,8 +764,6 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
     loan_interest_total: 0,
     salary_count: 0,
     salary_total: 0,
-    emergency_loan_count: 0,
-    emergency_loan_total: 0,
     negative_balance_interest_count: 0,
     negative_balance_interest_total: 0,
     upkeep_total: 0,
@@ -806,67 +790,23 @@ function toRiderIdSet(input) {
 }
 
 /**
- * #9543 · Nødlånstælleren afledt af bogførte data: antal sammenhængende sæsoner
- * (efter seasons.number), der slutter i seasonId, hvor holdet har et nødlån
- * (loans.season_id) eller udækket løn. Samme svar uanset hvor mange gange
- * kørslen gentages.
- *
- * Ejerbeslutning 18/12: en sæson, hvor gældsloftet blokerede hele nødlånet
- * (lønnen trukket uden lån, saldoen endte i minus), tæller også. Den aflæses af
- * løntrækkets after_balance, så holdet ikke slipper for bestyrelsens frysning,
- * fordi loftet stoppede lånet.
- * @param {any} client
- * @param {string} teamId
- * @param {string} seasonId
- * @returns {Promise<number>}
- */
-export async function deriveEmergencyLoanStreak(client, teamId, seasonId) {
-  // pagination-safe: højst ét nødlån pr. hold og sæson (uniq_emergency_loan_per_team_season), så rækkerne er begrænset af antal sæsoner.
-  const { data: loans, error } = await client
-    .from("loans")
-    .select("season_id")
-    .eq("team_id", teamId)
-    .eq("loan_type", "emergency");
-  throwIfSupabaseError(error, `Could not load emergency loans for team ${teamId}`);
-  // pagination-safe: kun løntræk, der endte i minus; ét pr. hold og sæson (idempotency-nøglen salary:<hold>:<sæson>).
-  const { data: uncovered, error: uncoveredError } = await client
-    .from("finance_transactions")
-    .select("season_id")
-    .eq("team_id", teamId)
-    .eq("type", "salary")
-    .lt("after_balance", 0);
-  throwIfSupabaseError(uncoveredError, `Could not load uncovered salary for team ${teamId}`);
-  const countedSeasonIds = [...(loans || []), ...(uncovered || [])].map((row) => row.season_id);
-  const countedIds = [...new Set(countedSeasonIds.filter(Boolean))];
-  if (!countedIds.includes(seasonId)) return 0;
-  const { data: seasons, error: seasonsError } = await client
-    .from("seasons")
-    .select("id, number")
-    .in("id", countedIds);
-  throwIfSupabaseError(seasonsError, `Could not load seasons for team ${teamId}`);
-  const current = (seasons || []).find((season) => season.id === seasonId);
-  if (!current) return 0;
-  const countedSeasonNumbers = new Set((seasons || []).map((season) => Number(season.number)));
-  let streak = 0;
-  for (let number = Number(current.number); countedSeasonNumbers.has(number); number -= 1) streak += 1;
-  return streak;
-}
-
-/**
- * #9543 · Er sæsonens løn allerede trukket (idempotency-nøglen salary:<hold>:<sæson>)?
+ * #9670 · Er et senere træk (trin 4-7) allerede bogført for sæsonen? Så har en stoppet kørsel været
+ * forbi trin 3, og renten er afgjort. Er saldoen under nul nu, kan det skyldes netop de senere træk,
+ * og dem skal holdet ikke betale rente af: en genkørsel skal ende som en kørsel uden stop.
  * @param {any} client
  * @param {string} teamId
  * @param {string} seasonId
  * @returns {Promise<boolean>}
  */
-export async function salaryAlreadyBooked(client, teamId, seasonId) {
+async function laterSeasonCostsBooked(client, teamId, seasonId) {
+  if (!seasonId) return false;
   const { data, error } = await client
     .from("finance_transactions")
     .select("id")
-    .eq("idempotency_key", `salary:${teamId}:${seasonId}`)
-    .maybeSingle();
-  throwIfSupabaseError(error, `Could not check booked salary for team ${teamId}`);
-  return Boolean(data);
+    .in("idempotency_key", ["academy_drift", "upkeep", "facility_upkeep", "staff_salary"].map((key) => `${key}:${teamId}:${seasonId}`))
+    .limit(1); // ét er nok
+  throwIfSupabaseError(error, `Could not check booked season costs for team ${teamId}`);
+  return (data || []).length > 0;
 }
 
 // #9566: The credit, rider move and each loan repayment commit separately.
@@ -914,16 +854,16 @@ async function readSeasonSales(client, team, seasonId) {
 }
 
 /**
- * Sæson-payroll: lånerenter + lønninger (+ emergency-lån hvis shortfall) +
- * resterende negativ-balance-rente. Kører ved sæson-START efter sponsor er
+ * Sæson-payroll: lånerenter + lønninger + rente af en negativ saldo. Kan holdet
+ * ikke dække lønnen, går saldoen under nul; der oprettes aldrig et lån (#9670). Kører ved sæson-START efter sponsor er
  * udbetalt. Idempotent via finance_transactions partial unique-indices.
  *
  * Flyttet 2026-05-21 fra processTeamSeasonEnd. Sæson-slut beholder kun
  * board-evaluation, divisionsbonusser, op/nedrykning og rytter-værdi-recalc.
  *
- * #535: Returnerer både legacy-felter (team, total_salary, emergency_loan,
+ * #535: Returnerer både legacy-felter (team, total_salary,
  * negative_interest) og normaliserede tal-felter til payroll-summary
- * aggregation: loan_interest, salary, emergency_loan_amount,
+ * aggregation: loan_interest, salary,
  * negative_balance_interest. Begge sæt er rene tal (ikke nested objekter).
  *
  * @param {any} team
@@ -933,20 +873,6 @@ async function readSeasonSales(client, team, seasonId) {
 export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   const supabaseClient = deps.supabase ?? await getDefaultSupabaseClient();
   const processLoanInterestFn = deps.processLoanInterest ?? processLoanInterest;
-  const createEmergencyLoanFn = deps.createEmergencyLoan ?? createEmergencyLoan;
-  // #9543 · Genoptagelsen hører sammen med den rigtige låneoprettelse: en
-  // injiceret createEmergencyLoan (prøver) styrer selv lånene og får ingen.
-  // (defaultRunSeasonPayroll sender den rigtige videre, så sammenlign identitet.)
-  /** @type {(teamId: string, seasonId: string, client: any) => Promise<{ loan: any, credited: number }>} */
-  const resumeSeasonEmergencyLoanFn = deps.resumeSeasonEmergencyLoan
-    ?? (deps.resumeEmergencyLoanCredit
-      ? async (teamId, sid, client) => {
-        const credited = Number(await deps.resumeEmergencyLoanCredit(teamId, sid, client)) || 0;
-        return { loan: credited > 0 ? { principal: credited } : null, credited };
-      }
-      : createEmergencyLoanFn === createEmergencyLoan
-        ? resumeSeasonEmergencyLoan
-        : async () => ({ loan: null, credited: 0 }));
   const getTotalDebtFn = deps.getTotalDebt ?? getTotalDebt;
   const repayLoansFromForcedSaleFn = deps.repayLoansFromForcedSale ?? repayLoansFromForcedSale;
   // #1678 · sæson-nummer (threades fra processSeasonStart → defaultRunSeasonPayroll)
@@ -966,7 +892,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   // Rapporten ovenfor viser fortsat kun renter tilskrevet i denne kørsel.
   const seasonInterest = Number(loanInterestResult.seasonInterest ?? sumInterest(seasonCharges)) || 0;
 
-  // 2. Løn — sum(rider.salary). Hvis balance < salary → emergency-lån.
+  // 2. Løn — sum(rider.salary). Saldoen må gå under nul; trin 3 tager renten (#9670, ejer 23/12).
   // #2840 · Config-gated (wageDeductionConfig.js): i "daily"-mode trækkes
   // INTET beløb her ved sæson-start — wageDeductionSweep.js trækker i stedet
   // en dagsrate hver dag hele sæsonen igennem. Default/nuværende adfærd er
@@ -986,44 +912,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   const totalSalary = isDailyWageMode
     ? 0
     : sumSeasonWages(payrollRiders);
-  let emergencyLoanAmount = 0;
-  // #9543 · Har holdet et nødlån for sæsonen? Udledes af det bogførte lån og
-  // denne kørsels lønmangel, så en genkørsel efter udbetalingen (saldoen dækker nu
-  // lønnen) stadig tæller sæsonens nødlån.
-  let hadSeasonEmergencyLoan = false;
-
   if (!isDailyWageMode && totalSalary > 0) {
-    // #9543 · Et nødlån fra en nedbrudt kørsel udbetales før saldotjekket, så
-    // gælden aldrig står uden pengene, heller ikke når saldoen siden er steget.
-    // Den nedbrudte kørsel nåede aldrig nødlånstælleren: et lån, der udbetales
-    // nu, tæller som sæsonens nødlån, også når det selv dækker lønnen.
-    const resumed = await resumeSeasonEmergencyLoanFn(team.id, seasonId, supabaseClient);
-    const recoveredPrincipal = Number(resumed?.credited) || 0;
-    const { data: freshTeam, error: freshTeamError } = await supabaseClient
-      .from("teams").select("balance").eq("id", team.id).single();
-    throwIfSupabaseError(freshTeamError, `Could not load balance for ${team.name}`);
-    if (!freshTeam) throw new Error(`Could not load balance for ${team.name}`);
-    // #9543 · Kontrol 6: er sæsonens løn allerede bogført (en tidligere kørsel nåede
-    // løntrækket), er der ingen lønmangel at låne til. Ellers ville den lavere saldo
-    // efter lønnen udløse et nødlån til løn, der allerede er betalt.
-    // Prøver med en injiceret createEmergencyLoan styrer selv lånene og slår ikke op.
-    const { salaryAlreadyBooked: injectedSalaryAlreadyBooked } =
-      /** @type {{ salaryAlreadyBooked?: (client: any, teamId: string, seasonId: string) => Promise<boolean> }} */ (deps);
-    const salaryAlreadyBookedFn = injectedSalaryAlreadyBooked
-      ?? (createEmergencyLoanFn === createEmergencyLoan ? salaryAlreadyBooked : async () => false);
-    const bookedSalary = Boolean(seasonId) && await salaryAlreadyBookedFn(supabaseClient, team.id, seasonId);
-    // #8875 · Uden nødlån (ejer 22/12) trækkes lønnen, og saldoen går under nul. Trin 3 tager renten.
-    const { noEmergencyLoan } = /** @type {{ noEmergencyLoan?: boolean }} */ (deps);
-    const shortfall = bookedSalary || noEmergencyLoan === true ? 0 : totalSalary - freshTeam.balance;
-    // #9543 · Rapporten viser det, der faktisk blev udbetalt i denne kørsel (0 ved
-    // en idempotent genkørsel), ikke underskuddet. Lønmanglen styrer tælleren.
-    emergencyLoanAmount = recoveredPrincipal;
-    if (shortfall > 0) {
-      console.log(`  ⚠️  ${team.name}: mangler ${shortfall} pts til løn — opretter nødlån`);
-      const emergencyLoan = await createEmergencyLoanFn(team.id, shortfall, supabaseClient, seasonId);
-      emergencyLoanAmount += Number(emergencyLoan?.credited_principal) || 0;
-    }
-    hadSeasonEmergencyLoan = shortfall > 0 || Boolean(resumed?.loan);
     await debitTeam(
       team.id,
       totalSalary,
@@ -1046,78 +935,10 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     );
   }
 
-  // 2b. #2301 · Eskalering: sammenhængende sæsoner med nødlån. board_consequences
-  //     (evaluateAndApplyConsequences, lag 2-6) evalueres først ved sæson-END —
-  //     for sent til at gribe ind i en payroll-cron der kører NU ved sæson-START.
-  //     Genbruger derfor SAMME mekanisme som B3 debt-breach-eskalering nedenfor
-  //     (transfer_frozen) i stedet for at opfinde et nyt konsekvens-system —
-  //     gentagne nødlån er i praksis samme signal (hold der ikke kan stå på egne
-  //     ben), bare en anden trigger end gælds-LOFT-brud. emergency_loan_streak er
-  //     en separat tæller (nulstilles når en sæson IKKE kræver nødlån).
-  //
-  // #2919 · `frozenEarlierThisRun` er run-lokal "strengeste tilstand vinder"-
-  //     hukommelse. `team` er et in-memory-snapshot fra loadHumanSeasonEndTeams
-  //     og opdateres IKKE af de UPDATE's vi skriver undervejs, så gældsgrenen
-  //     (2c) læste `team.transfer_frozen === false` og skrev false igen — den
-  //     ophævede nødlåns-frysningen i samme kørsel og gjorde #2301's eskalering
-  //     virkningsløs. Flaget kan kun sættes, aldrig ryddes: en senere gren må
-  //     aldrig optø et hold en tidligere gren har frosset.
-  const EMERGENCY_LOAN_ESCALATION_STREAK = 2;
-  let frozenEarlierThisRun = false;
-  const previousEmergencyLoanStreak = team.emergency_loan_streak || 0;
-  // #9543 · Tælleren afledes af bogførte data, så en genkørsel altid giver samme
-  // tal (også efter et nedbrud midt i kørslen): antal sammenhængende sæsoner, der
-  // slutter i denne, hvor holdet har et nødlån. Prøver med en injiceret
-  // createEmergencyLoan styrer selv lånene og tæller op som før.
-  const deriveStreakFn = deps.deriveEmergencyLoanStreak
-    ?? (createEmergencyLoanFn === createEmergencyLoan ? deriveEmergencyLoanStreak : null);
-  // #8875 · Uden nødlån (ejer 23/12): udækket løn spærrer aldrig et hold. Gældsloftets spærring (2c) er uændret.
-  const emergencyLoanStreak = deps.noEmergencyLoan === true ? 0 : seasonId && deriveStreakFn
-    ? await deriveStreakFn(supabaseClient, team.id, seasonId)
-    : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
-  const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
   const resumeDebt = Boolean(seasonId) && Object.hasOwn(team, "debt_breach_was_frozen");
-  async function saveEmergencyLoanStreak() {
-    const { error: streakUpdateError } = await supabaseClient
-      .from("teams")
-      .update({ emergency_loan_streak: emergencyLoanStreak })
-      .eq("id", team.id);
-    throwIfSupabaseError(streakUpdateError, `Could not update emergency_loan_streak for team ${team.id}`);
-  }
-  // Without keyed notices, preserve the pre-migration checkpoint: a failed
-  // streak write must neither freeze the team nor dispatch an unkeyed notice.
-  if (emergencyLoanStreakChanged && !resumeDebt) await saveEmergencyLoanStreak();
-  if (emergencyLoanStreak >= EMERGENCY_LOAN_ESCALATION_STREAK) {
-    const { error: freezeError } = await supabaseClient
-      .from("teams")
-      .update({ transfer_frozen: true })
-      .eq("id", team.id);
-    throwIfSupabaseError(freezeError, `Could not freeze transfers for team ${team.id} (emergency loan escalation)`);
-    frozenEarlierThisRun = true;
-    console.log(`  🔴🔴 ${team.name}: emergency_loan_streak=${emergencyLoanStreak} (>= ${EMERGENCY_LOAN_ESCALATION_STREAK}) — the board freezes transfers`);
-    // #2976: notifikationen må ikke kunne vælte payroll for de resterende hold.
-    // Pengene (nødlånet) er allerede bogført og frysningen allerede skrevet på
-    // dette punkt, så en throw redder ingenting.
-    // With the migration, save the streak after the notice. A retry reuses
-    // the same key. A completed legacy streak may already have an unkeyed notice.
-    if (emergencyLoanStreakChanged) await notifyManagerSafe(team.id, "board_critical",
-      "The board freezes transfers",
-      `Your team has needed an emergency loan ${emergencyLoanStreak} seasons in a row. The board freezes transfers until your finances stabilize.`,
-      { supabase: supabaseClient, cutoverBoardId: resumeDebt ? "emergency-loan" : null },
-      {
-        titleCode: "notif.emergencyLoanEscalation.title",
-        titleParams: {},
-        messageCode: "notif.emergencyLoanEscalation.message",
-        messageParams: { streak: emergencyLoanStreak },
-      },
-      { sourcePath: "processTeamSeasonPayroll.emergencyLoanEscalation", seasonId, captureException: deps.captureException }
-    );
-  }
 
-  if (emergencyLoanStreakChanged && resumeDebt) await saveEmergencyLoanStreak();
-
-  // 2c. B3-eskalering: debt-breach-streak + transfer-fryse + tvunget salg (#1441/#97).
-  //     Kører EFTER emergency-lån (gæld er nu finaliseret for sæsonen).
+  // 2b. B3-eskalering: debt-breach-streak + transfer-fryse + tvunget salg (#1441/#97).
+  //     Udækket løn spærrer aldrig et hold; det gør kun gæld over loftet (#9670, ejer 23/12).
   //     Bruger DEBT_CEILING_BY_DIVISION (economyConstants) som kanonisk kilde.
   //     Springer over hold med ukendt division (ingen ceiling = ingen eskalering).
   let forcedSaleCount = 0;
@@ -1134,8 +955,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     //     Med eksklusionen får holdet den sæson renten koster dem til at
     //     reagere; næste sæson indgår renten fuldt i basisgælden og tæller med,
     //     så eskaleringen ikke kan udskydes i det uendelige.
-    //     Bemærk asymmetrien (bevidst): LÅNE-headroom (createEmergencyLoan /
-    //     createLoan) måles fortsat på den rå gæld, så ingen kan låne sig over
+    //     Bemærk asymmetrien (bevidst): LÅNE-headroom
+    //     (createLoan) måles fortsat på den rå gæld, så ingen kan låne sig over
     //     loftet. Kun STRAFFEN (fryse + tvangssalg) bruger det rente-eksklusive
     //     mål, fordi man ikke bør straffes for motorens egen kapitalisering.
     const prior = resumeDebt && team.debt_breach_streak > 0
@@ -1146,8 +967,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     const interestExcludedDebt = Math.max(0, currentDebt + prior.paid - seasonInterest);
 
     let breachStreak = team.debt_breach_streak || 0;
-    // #2919: baseline OR'es med run-lokal frysning (nødlåns-eskaleringen ovenfor).
-    let transferFrozen = team.transfer_frozen || frozenEarlierThisRun || false;
+    let transferFrozen = team.transfer_frozen || false;
 
     // #2976 · Notifikations-materiale for tvangssalget. Samles i loopet og
     // afsendes ÉN gang, før breach-opdateringen (ét hold kan miste flere
@@ -1322,11 +1142,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       }
     } else {
       // Under ceiling → nulstil streak + ophæv freeze.
-      // #2919: freeze ophæves KUN hvis ingen tidligere gren i samme kørsel har
-      // frosset holdet. Nødlåns-eskaleringen (2b) og gældsloftet deler kolonne;
-      // den strengeste tilstand skal vinde, uanset gren-rækkefølge.
       breachStreak = 0;
-      transferFrozen = frozenEarlierThisRun;
+      transferFrozen = false;
     }
 
     // #2912/#2976 · Gældseskaleringen sender PRÆCIS ÉN besked pr. kørsel, valgt
@@ -1337,9 +1154,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     //      frysningen, så frysnings-beskeden ville være redundant).
     //   2. Overgang til frosset   → frysnings-beskeden (#2912). Den advarer selv
     //      om det kommende tvangssalg.
-    //   3. Første brud, men holdet var allerede frosset (typisk af nødlåns-
-    //      eskaleringen i 2b, eller en frysning fra sidste sæson) → sidste
-    //      varsel (#2976). Uden denne gren var netop DENNE vej helt tavs frem
+    //   3. Første brud, men holdet var allerede frosset (en frysning fra før
+    //      skiftet) → sidste varsel (#2976). Uden denne gren var netop DENNE vej helt tavs frem
     //      til tvangssalget: streak 0→1 gav ingen besked fordi frysningen ikke
     //      var en overgang, og streak 1→2 solgte rytteren uden forvarsel.
     //
@@ -1433,12 +1249,12 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     console.log(`  📊 ${team.name}: debt_breach_streak=${breachStreak}, transfer_frozen=${transferFrozen}`);
   }
 
-  // 3. Negativ-balance-rente (safety net hvis emergency-lån ikke dækkede)
+  // 3. Rente af en negativ saldo: 10 % af det, der mangler efter lønnen.
   const { data: postSalaryTeam, error: postSalaryError } = await supabaseClient
     .from("teams").select("balance").eq("id", team.id).single();
   throwIfSupabaseError(postSalaryError, `Could not load post-salary balance for ${team.name}`);
   let negativeInterestCharged = 0;
-  if (postSalaryTeam && postSalaryTeam.balance < 0) {
+  if (postSalaryTeam && postSalaryTeam.balance < 0 && !(await laterSeasonCostsBooked(supabaseClient, team.id, seasonId))) {
     negativeInterestCharged = negativeBalanceInterest(postSalaryTeam.balance);
     await debitTeam(
       team.id,
@@ -1578,7 +1394,6 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     team_id: team.id,
     // Legacy field-navne bevares for kontrakt-stabilitet med eksisterende callers/tests
     total_salary: totalSalary,
-    emergency_loan: emergencyLoanAmount,
     negative_interest: negativeInterestCharged,
     // #535: Per-hold payroll-summary felter (rene tal). loan_interest_count
     // er antallet af lån der faktisk fik debiteret rente i denne kørsel
@@ -1587,8 +1402,6 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     loan_interest_count: loanInterestCharges.length,
     salary: totalSalary,
     salary_count: totalSalary > 0 ? 1 : 0,
-    emergency_loan_amount: emergencyLoanAmount,
-    emergency_loan_count: emergencyLoanAmount > 0 ? 1 : 0,
     negative_balance_interest: negativeInterestCharged,
     negative_balance_interest_count: negativeInterestCharged > 0 ? 1 : 0,
     upkeep_total: upkeepCharged,
@@ -2121,7 +1934,7 @@ export async function repairSeasonEndFinanceAndBoard(seasonId, deps = {}) {
     );
   }
 
-  // 2026-05-21: Salary/loan-interest/emergency-loan flyttet til sæson-start.
+  // 2026-05-21: Salary/loan-interest flyttet til sæson-start.
   // Repair-funktionen reparerer derfor nu kun board-snapshots og division-side-
   // effects, ikke finance-rows. Salary-repair (for historiske sæsoner der
   // sluttede før flytningen) håndteres separat via dedikeret script om nødvendigt.
@@ -2176,11 +1989,10 @@ export async function repairSeasonEndFinanceAndBoard(seasonId, deps = {}) {
 
 // 2026-05-21 (v3.78/v3.79): "Sæson-transition preview". Cashflow modelleres
 // nu efter den faktiske rækkefølge i processSeasonStart →
-// processTeamSeasonPayroll (sponsor + → renter − → løn − → emergency-lån
-// hvis shortfall), ikke som det gamle "sæson-slut deduct salary"-flow.
+// processTeamSeasonPayroll (sponsor + → renter − → løn −), ikke som det gamle "sæson-slut deduct salary"-flow.
 // Felt-navne (salary_deduction, loan_interest, next_season_sponsor,
-// balance_after, needs_emergency_loan) bevares for kontrakt-stabilitet,
-// men balance_after og needs_emergency_loan reflekterer nu den samlede
+// balance_after) bevares for kontrakt-stabilitet, men balance_after
+// reflekterer nu den samlede
 // transition og inkluderer sponsor-income.
 // #9370 · Sponsor i preview'et skal være det beløb processSeasonStart faktisk
 // udbetaler, ikke det døde teams.sponsor_income × modifier. Kilden er
@@ -2283,8 +2095,6 @@ export function buildSeasonEndPreviewRows({ teams = [], standings = [], loanData
       loan_interest: totalInterest,
       upkeep,
       balance_after: balanceAfter,
-      needs_emergency_loan: balanceAfter < 0,
-      emergency_loan_amount: balanceAfter < 0 ? Math.abs(balanceAfter) : 0,
       current_board_satisfaction: currentSatisfaction,
       board_satisfaction: projectedSatisfaction,
       sponsor_modifier: sponsorModifier,

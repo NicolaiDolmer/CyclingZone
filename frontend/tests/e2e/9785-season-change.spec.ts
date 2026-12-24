@@ -42,7 +42,7 @@ test("linjen på forsiden fører til siden, som har holdets frister øverst og r
   await expect(page.getByText("Lørdag 26. december kl. 17:00")).toBeVisible();
   await expect(todo(page).getByRole("heading")).toHaveText("Nå det inden lørdag kl. 17:00");
   await expect(todo(page).getByRole("link")).toHaveText([
-    /^4 kontrakter udløber\s*Kontrakter$/, /^3 af 6 juniorer til løbene\s*Juniorhold$/, /^Du mangler cirka 300\.000 CZ\$ til løn og får et nødlån\s*Økonomi$/,
+    /^4 kontrakter udløber\s*Kontrakter$/, /^3 af 6 juniorer til løbene\s*Juniorhold$/, /^Du mangler cirka 300\.000 CZ\$ til løn\s*Økonomi$/,
   ]);
   const targets = await todo(page).getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   expect(targets).toEqual(["/team?tab=contracts", "/squads/junior", "/finance"]);
@@ -147,11 +147,11 @@ test("har holdet styr på det hele, vises kun rækkefølgen", async ({ page }) =
   await expect(todo(page)).toHaveCount(0);
 });
 
-test("med auktioner hen over skiftet loves der hverken et stop eller et nødlån", async ({ page }) => {
+test("med auktioner hen over skiftet loves der ikke et stop", async ({ page }) => {
   await open(page, PATH, { answer: PAGE_AUCTIONS_ON });
   await expect(steps(page)).toContainText("Sæson 7 åbner. Auktionerne fortsætter");
   await expect(todo(page)).toContainText("Du mangler cirka 300.000 CZ$ til løn");
-  await expect(page.getByText(/nødlån|nye auktioner igen/)).toHaveCount(0);
+  await expect(page.getByText(/nye auktioner igen/)).toHaveCount(0);
 });
 
 test("Kun træning og ental har deres egne ord", async ({ page }) => {

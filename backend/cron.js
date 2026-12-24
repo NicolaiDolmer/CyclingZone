@@ -49,7 +49,6 @@ import { loadSingleActiveSeason } from "./lib/activeSeasonLookup.js";
 import { runSelectionWarningSweep } from "./lib/selectionWarningSweep.js"; // #2180
 import { runSeniorStartReminderSweep } from "./lib/seniorStartReminder.js"; // #5867
 import { runJourneyMilestoneSweep } from "./lib/journeyMilestones.ts"; // #9081
-import { createEmergencyLoan } from "./lib/loanEngine.js";
 import { processBoardAutoAcceptCron } from "./lib/boardAutoAccept.js";
 import { processMandateAutoAcceptCron } from "./lib/boardMandateAutoAccept.js";
 import { isParkedTeam } from "./lib/managerParking.js"; // #8110
@@ -653,7 +652,6 @@ async function runSquadEnforcementCron() {
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner,
-    createEmergencyLoanFn: createEmergencyLoan,
     captureExceptionFn: sentryCapture,
     now: new Date(),
     onError: ({ teamId, error }) => {

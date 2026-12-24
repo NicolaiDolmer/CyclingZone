@@ -111,7 +111,6 @@ async function runPayroll(deps, fixture = {}) {
     seasonNumber: 5,
     facilitiesEnabled: true,
     processLoanInterest: async () => ({ charged: [] }),
-    createEmergencyLoan: async () => {},
     getTotalDebt: async () => 0,
     ...deps,
   });
