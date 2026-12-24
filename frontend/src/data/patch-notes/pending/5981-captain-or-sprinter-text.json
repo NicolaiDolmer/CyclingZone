@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "A sprinter can lead your team",
+        "body": "If you forget to pick a captain for a race, the message now also tells you when a sprinter will do."
+      },
+      "da": {
+        "title": "En sprinter kan også føre holdet",
+        "body": "Glemmer du at vælge en kaptajn til et løb, siger beskeden nu også, når en sprinter er nok."
+      },
+      "refs": [
+        5981
+      ]
+    }
+  ]
+}

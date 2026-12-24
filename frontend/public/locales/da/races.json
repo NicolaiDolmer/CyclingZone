@@ -1132,6 +1132,7 @@
       "move_invalid_body": "Kunne ikke flytte rytteren. Prøv igen.",
       "move_failed": "Kunne ikke flytte rytteren. Prøv igen.",
       "selection_captain_required": "Vælg en kaptajn blandt de udtagne ryttere.",
+      "selection_captain_or_sprinter_required": "Vælg en kaptajn eller en sprinter blandt de udtagne ryttere.",
       "selection_captain_not_selected": "Kaptajnen skal være blandt de udtagne ryttere.",
       "selection_co_captain_not_available": "Delt kaptajn findes ikke i dette løb.",
       "selection_co_captain_requires_captain": "En delt kaptajn kræver en kaptajn. Vælg en kaptajn først.",

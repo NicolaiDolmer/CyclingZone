@@ -1151,6 +1151,7 @@
       "move_invalid_body": "De renner kon niet worden verplaatst. Probeer het opnieuw.",
       "move_failed": "De renner kon niet worden verplaatst. Probeer het opnieuw.",
       "selection_captain_required": "Kies een kopman uit je geselecteerde renners.",
+      "selection_captain_or_sprinter_required": "Kies een kopman of een sprinter uit je geselecteerde renners.",
       "selection_captain_not_selected": "Je kopman moet een van de geselecteerde renners zijn.",
       "selection_co_captain_not_available": "Een gedeelde kopman is niet mogelijk in deze koers.",
       "selection_co_captain_requires_captain": "Een gedeelde kopman heeft een kopman nodig. Kies eerst een kopman.",
