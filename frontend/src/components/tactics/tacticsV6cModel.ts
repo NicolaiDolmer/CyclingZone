@@ -25,7 +25,9 @@ export type RoutePartLabel =
   // #8828 (ejer 26/11): en stigning uden navn vises med kategori og km ("Kat. 3 ved km 87").
   | { key: "toClimbUnnamed"; category: string; km: number }
   | { key: "toLastTen" }
-  | { key: "lastTen" };
+  | { key: "lastTen" }
+  /** #7417: rytterens sidste skift er en stigning efter 10 km-graensen eller valgt af spilleren. */
+  | { key: "toFinish" };
 
 export interface RoutePart {
   /** Hvor delen begynder (km fra start). */
@@ -203,6 +205,8 @@ export type PartTaskChoice = { choice: StagePlanTaskChoice; error: string | null
 export function partTaskChoices(
   tasks: readonly StagePlanTask[], index: number, parts: readonly RoutePart[], role: StagePlanRole,
   route: StagePlanRoute, original: readonly StagePlanLeg[] | null = null,
+  /** #9352: vis ogsaa de opgaver, der ikke passer i planen, med grunden. Udeladt = de er vaek som i dag. */
+  { explain = false }: { explain?: boolean } = {},
 ): PartTaskChoice[] {
   const current = partChoices(original, route, parts)?.[index] ?? { task: tasks[index] };
   const key = taskChoiceKey(current);
@@ -253,6 +257,10 @@ export function partTaskChoices(
         return km !== null && km >= part.km && km < end && taskChoiceKey(leg) === taskChoiceKey(choice);
       });
       if (selectedLeg < 0 || !taskChoiceOptions(legs, selectedLeg, role, route).some((option) => taskChoiceKey(option) === taskChoiceKey(choice))) error = "stage_plan_invalid_leg";
+    }
+    if (error && !isHunt && explain) {
+      const whole = buildPartLegs(next, parts, route, original);
+      return [{ choice, error: validateStagePlanLegs(dropped ? [...whole, dropped] : whole, role, route) ?? error, legs }];
     }
     return error && !isHunt ? [] : [{ choice, error, legs }];
   });

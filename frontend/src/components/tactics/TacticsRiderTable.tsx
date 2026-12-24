@@ -41,6 +41,8 @@ export interface TacticsPartCell {
   cost: TaskCostWord | null;
   /** Dropdown'en (eller teksten på en låst etape). */
   control: ReactNode;
+  /** #7417: navnet med "Vælg hvornår" i stedet for det rene navn. Udeladt = navnet som i dag. */
+  heading?: ReactNode;
 }
 
 export interface TacticsRiderRow {
@@ -212,9 +214,9 @@ function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string
 function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTableProps["words"] }) {
   return (
     <div data-tactics-orders={row.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-1.5 py-2 text-xs">
-      {row.parts?.map((part) => (
-        <div key={part.label} className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{part.label}</span>
+      {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
+        <div key={index} className="flex min-w-0 flex-col gap-1">
+          {part.heading ?? <span className="text-2xs text-cz-3">{part.label}</span>}
           {part.control}
         </div>
       ))}
@@ -366,9 +368,9 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     </div>
                     {row.rolePicker}
                     {row.timeLimitMark}
-                    {row.parts?.map((part) => (
-                      <div key={part.label} className="flex flex-col gap-1">
-                        <span className="text-2xs text-cz-3">{part.label}</span>
+                    {row.parts?.map((part, index) => (
+                      <div key={index} className="flex flex-col gap-1">
+                        {part.heading ?? <span className="text-2xs text-cz-3">{part.label}</span>}
                         <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{part.control}</div>
                       </div>
                     ))}

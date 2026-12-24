@@ -56,6 +56,8 @@
     "toClimbUnnamed": "Naar categorie {category} bij km {km}",
     "toLastTen": "Naar de laatste 10 km",
     "lastTen": "Laatste 10 km",
+    "toFinish": "Naar de finish",
+    "breakNotFirst": "De vlucht kan alleen zijn eerste taak zijn.",
     "tryBreak": "Vlucht proberen",
     "sprintTrain": "Sprinttrein",
     "notForRole": "Niet voor deze rol.",
@@ -170,5 +172,12 @@
     "remove": "Aanval verwijderen",
     "close": "Sluiten",
     "blocked": "Past niet in de volgorde van zijn plan in deze etappe"
+  },
+  "when7417": {
+    "button": "Kies wanneer",
+    "aria": "Kies wanneer: {part}, {name}",
+    "list": "Waar wisselt hij van taak?",
+    "category": "Categorie {category}",
+    "km": "km {km}"
   }
 }

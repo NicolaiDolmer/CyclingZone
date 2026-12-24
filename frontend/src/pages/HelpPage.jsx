@@ -685,6 +685,7 @@ const FAQ_KEYS = [
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "chooseWhenFaq", // #7417
   "attackStoryFaq", // #8045
   "whyButtonFaq", // #7717
   "crashesFaq",

@@ -56,6 +56,8 @@
     "toClimbUnnamed": "Jusqu'à la catégorie {category} au km {km}",
     "toLastTen": "Jusqu'aux 10 derniers km",
     "lastTen": "10 derniers km",
+    "toFinish": "Jusqu'à l'arrivée",
+    "breakNotFirst": "L'échappée ne peut être que sa première tâche.",
     "tryBreak": "Tenter l'échappée",
     "sprintTrain": "Train du sprint",
     "notForRole": "Pas pour ce rôle.",
@@ -170,5 +172,12 @@
     "remove": "Retirer l'attaque",
     "close": "Fermer",
     "blocked": "Ne rentre pas dans l'ordre de son plan sur cette étape"
+  },
+  "when7417": {
+    "button": "Choisir quand",
+    "aria": "Choisir quand : {part}, {name}",
+    "list": "Où change-t-il de tâche ?",
+    "category": "Catégorie {category}",
+    "km": "km {km}"
   }
 }

@@ -185,6 +185,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "patch_notes_v2_8049", area: "onboarding", label: "Patch notes: ny side efter område og uge" },
   // #8045: løbsfilmen fortæller angrebet, mens det sker. Kun visning, seedet off.
   { key: "attack_story_8045", area: "race-day", label: "Løbsfilm: angrebet fortalt mens det sker (forspring, hentet eller holder)" },
+  // #7417: rytteren kan skifte opgave ved en hvilken som helst stigning. Kun skærmen; planen gemmes som før. Ikke seedet = off.
+  { key: "choose_when_7417", area: "race-day", label: "Taktik: Vælg hvornår (skift opgave ved en hvilken som helst stigning)" },
 
   // ── Motorer og batch-jobs (spilleren ser resultatet, ikke kontakten) ──────
   { key: "race_engine_v2_enabled", area: "race-engine", label: "Løbsmotor v2" },
@@ -423,6 +425,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "patch_notes_v2_8049",
   // #8045: loebsfilmen fortaeller angrebet kronologisk paa dette flag.
   "attack_story_8045",
+  // #7417: taktiksiden viser knappen "Vælg hvornår" paa dette flag.
+  "choose_when_7417",
   // #7725: Hjaelp viser svaret om dagsformen i ord paa dette flag (binaert, som motoren).
   "day_words_7725",
   // #7801: Hjaelp viser traethed lige nu og regel-teksten paa dette flag (binaert, som motoren).

@@ -56,6 +56,8 @@
     "toClimbUnnamed": "Hasta la categoría {category} en el km {km}",
     "toLastTen": "Hasta los últimos 10 km",
     "lastTen": "Últimos 10 km",
+    "toFinish": "Hasta la meta",
+    "breakNotFirst": "La fuga solo puede ser su primera tarea.",
     "tryBreak": "Intentar la escapada",
     "sprintTrain": "Tren de sprint",
     "notForRole": "No para este rol.",
@@ -170,5 +172,12 @@
     "remove": "Quitar el ataque",
     "close": "Cerrar",
     "blocked": "No encaja en el orden de su plan en esta etapa"
+  },
+  "when7417": {
+    "button": "Elegir cuándo",
+    "aria": "Elegir cuándo: {part}, {name}",
+    "list": "¿Dónde cambia de tarea?",
+    "category": "Categoría {category}",
+    "km": "km {km}"
   }
 }

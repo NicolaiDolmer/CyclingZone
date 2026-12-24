@@ -56,6 +56,8 @@
     "toClimbUnnamed": "Til kategori {category} ved km {km}",
     "toLastTen": "Til de sidste 10 km",
     "lastTen": "De sidste 10 km",
+    "toFinish": "Til mål",
+    "breakNotFirst": "Udbruddet kan kun være hans første opgave.",
     "tryBreak": "Prøv udbruddet",
     "sprintTrain": "Sprinttog",
     "notForRole": "Ikke for denne rolle.",
@@ -170,5 +172,12 @@
     "remove": "Fjern angrebet",
     "close": "Luk",
     "blocked": "Passer ikke ind i rækkefølgen i hans plan på denne etape"
+  },
+  "when7417": {
+    "button": "Vælg hvornår",
+    "aria": "Vælg hvornår: {part}, {name}",
+    "list": "Hvor skifter han opgave?",
+    "category": "Kategori {category}",
+    "km": "km {km}"
   }
 }

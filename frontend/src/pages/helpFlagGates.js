@@ -250,6 +250,7 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   // #7725: ordene om dagsformen findes kun i referatet naar kontakten er on.
   dayWordsFaq: Object.freeze({ flag: "day_words_7725", when: true }),
   // #8045: svaret om angrebets forløb i løbsfilmen findes kun, når kontakten er on.
+  chooseWhenFaq: Object.freeze({ flag: "choose_when_7417", when: true }), // #7417
   attackStoryFaq: Object.freeze({ flag: "attack_story_8045", when: true }),
   // #8875: pengene ved sæsonskiftet, og rytteren på auktion.
   newPlayerEconomyFaq: CROSS_SEASON_OFF,

@@ -2495,6 +2495,10 @@
       "q": "Wat betekent de dagvormregel in het koersverslag?",
       "a": "Na een etappe kan het koersverslag vertellen hoe de dag verliep voor je eigen renners die finishten. Een renner kan een heel goede dag, een goede dag of een slechte dag hebben, en een slechte dag komt met een reden: vermoeidheid, slechte vorm, ziekte of het weer. De woorden beschrijven alleen de dagvorm die de koers hem al had gegeven, dus ze veranderen nooit de uitslag. Je ziet ze alleen voor je eigen renners, niet voor andere ploegen. Een tijdrit heeft geen verslag, dus daar staan de zinnen onder het parcours."
     },
+    "chooseWhenFaq": {
+      "q": "Kan een renner op elke klim van taak wisselen?",
+      "a": "Ja. Open de orders van de renner op het tabblad Tactiek en druk op Kies wanneer naast een deel van de route. Kies daarna de klim waar hij van taak wisselt, of de laatste 10 km. Hij wisselt op de top. Laat je het met rust, dan blijft zijn plan hetzelfde."
+    },
     "attackStoryFaq": {
       "q": "Hoe vertelt de koersfilm een aanval op de laatste klim?",
       "a": "Als een renner aanvalt op de laatste klim, volgt de koersfilm de aanval terwijl die gebeurt. Eerst de aanval zelf, op het punt waar de koers hem laat gaan. Dan het moment waarop hij wegrijdt uit de groep waaruit hij aanviel. Neemt de koers een tijdmeting terwijl hij weg is, dan zie je daar de voorsprong en of die groeit of slinkt. Als laatste komt de afloop, op het punt waar die gebeurt: hij wordt ingelopen, hij moet lossen omdat hij leeg is of het tempo niet kan volgen, of hij houdt stand tot de top of de streep met de voorsprong die hij echt had. Elke regel staat op de plek en de koerstijd waar het gebeurde, en geen regel vertelt iets voordat het gebeurd is. Is de groep waaruit hij aanviel bij de top uit elkaar gevallen, dan wordt de voorsprong gemeten op de eerste achtervolgers achter hem."

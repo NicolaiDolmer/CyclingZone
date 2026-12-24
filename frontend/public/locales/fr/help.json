@@ -2495,6 +2495,10 @@
       "q": "Que signifie la ligne sur la forme du jour dans le compte rendu de course ?",
       "a": "Après une étape, le compte rendu peut dire comment s'est passée la journée de tes propres coureurs arrivés. Un coureur peut avoir une très bonne journée, une bonne journée ou un jour sans, et un jour sans vient avec sa raison : fatigue, manque de forme, maladie ou météo. Les mots décrivent seulement la forme du jour que la course lui avait déjà donnée, ils ne changent donc jamais le résultat. Tu les vois seulement pour tes propres coureurs, pas pour les autres équipes. Un contre-la-montre n'a pas de compte rendu, les phrases se trouvent donc sous le parcours."
     },
+    "chooseWhenFaq": {
+      "q": "Un coureur peut-il changer de tâche sur n'importe quelle ascension ?",
+      "a": "Oui. Ouvre les consignes du coureur dans l'onglet Tactique et appuie sur Choisir quand à côté d'une partie du parcours. Choisis ensuite l'ascension où il change de tâche, ou les 10 derniers km. Il change au sommet. Si tu n'y touches pas, son plan reste le même."
+    },
     "attackStoryFaq": {
       "q": "Comment le film de course raconte-t-il une attaque dans la dernière montée ?",
       "a": "Quand un coureur attaque dans la dernière montée, le film de course suit l'attaque au moment où elle se produit. D'abord l'attaque elle-même, là où la course le laisse partir. Puis le moment où il lâche le groupe dont il est parti. Si la course prend un pointage pendant qu'il est devant, tu vois l'écart à cet endroit et s'il augmente ou diminue. Enfin vient l'issue, là où elle se produit : il est repris, il est lâché parce qu'il est vidé ou ne peut pas suivre le rythme, ou il tient jusqu'au sommet ou jusqu'à la ligne avec l'écart qu'il avait vraiment. Chaque ligne se place à l'endroit et au temps de course où c'est arrivé, et aucune ligne ne raconte quelque chose avant que cela soit arrivé. Si le groupe dont il est parti s'est disloqué au sommet, l'écart est mesuré sur les premiers poursuivants derrière lui."
