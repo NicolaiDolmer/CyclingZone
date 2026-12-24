@@ -94,7 +94,7 @@
     },
     "caughtWhy": {
       "alone": "Hij reed alleen tegen een grote groep.",
-      "few": "Ze waren maar met {count} tegen een grote groep."
+      "few": "De groep vooraan telde maar {count} renners tegen een grote groep."
     },
     "dropped": {
       "cracked": {

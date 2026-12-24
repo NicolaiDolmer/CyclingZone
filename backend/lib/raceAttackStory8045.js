@@ -230,6 +230,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const beforeAttack = (id, e) => state.get(id)?.phase === "racing" && logNr(e) < state.get(id).logNr;
   const renames = events.filter((e) => e?.type === "group_merged" && validId(e.params?.group_id)
     && validId(e.params?.into_group_id) && !isFinaleGroup(e.params.into_group_id));
+  // Målets trin: gruppen, en rytter kom fra, og hvor langt nede hans tid står.
+  const finale = new Map(events.filter((e) => e?.type === "group_merged" && isFinaleGroup(e.params?.into_group_id))
+    .flatMap(({ params: p }) => idsOf(p.rider_ids).map((id) => [id, { from: p.group_id, tier: num(p.into_group_id.split("-").pop()) ?? 0 }])));
   const refNameAt = (s, e) => renames.reduce((name, r) => (
     r.params.group_id === name && logNr(r) > s.logNr && logNr(r) < logNr(e) ? r.params.into_group_id : name), s.ref);
   const emit = (s, phase, km, time, extra = {}) => {
@@ -373,12 +376,20 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   /**
    * Uden for stigningerne kører en stor gruppe hurtigere end nogle få ryttere. Antallet i angriberens gruppe, når
    * det kan forklare indhentningen: de var få, og gruppen, der hentede dem, var langt større. På en stigning afgør
-   * kræfterne det, så dér siger linjen ingen grund.
+   * kræfterne det, og det kan de også på selve målstregen, så dér siger linjen ingen grund.
    */
   function outnumbered(km, front, behind) {
     const climbing = route.some((c) => km > c.foot && km <= c.crest);
-    return !climbing && front >= 1 && front <= FEW_IN_FRONT
+    return !climbing && km < finishKm && front >= 1 && front <= FEW_IN_FRONT
       && behind >= PELOTON_MIN_SIZE && behind >= front * FAR_LARGER ? front : null;
+  }
+
+  /** Kom han i mål med tid ned til de fleste fra gruppen, blev han ikke hentet, selv om loggen samler dem på stregen. */
+  function beatGroup(id) {
+    const own = finale.get(id);
+    if (!own) return false;
+    const others = [...finale].filter(([r, f]) => r !== id && f.from === own.from).map(([, f]) => f.tier);
+    return others.filter((tier) => tier > own.tier).length * 2 > others.length;
   }
 
   function onMerge(e) {
@@ -401,6 +412,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
     const refAtContact = new Map([...state.values()].map((s) => [s.id, refNameAt(s, e)]));
     const sizeBefore = new Map([[from, road.size(from)], [into, road.size(into)]]);
+    // Nævner samlingen en, hvis gruppe er ukendt, kan han have siddet foran. Så er antallet ikke sikkert.
+    const unknown = idsOf(riders).some((id) => !outOfRace.has(id) && road.groupOf(id) === null);
     road.merge(from, into, idsOf(riders).filter((id) => !beforeAttack(id, e) && !elsewhere(id)));
     for (const s of state.values()) {
       const refBefore = refAtContact.get(s.id), wasApart = mineBefore.get(s.id) !== s.ref;
@@ -415,8 +428,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const contact = { group: labelOf(road, into), from_group_id: from, into_group_id: named };
       const together = wasApart && road.groupOf(s.id) === s.ref;
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore) || together) {
-        if (s.away && afterStart(s, placeKm(e), placeTime(e))) {
-          emit(s, "caught", placeKm(e), placeTime(e), { ...contact, ...(placeKm(e) === finishKm && { at: "finish" }), outnumbered: outnumbered(placeKm(e), sizeBefore.get(mine), sizeBefore.get(mine === from ? into : from)) });
+        const atFinish = placeKm(e) === finishKm;
+        if (s.away && afterStart(s, placeKm(e), placeTime(e)) && !(atFinish && beatGroup(s.id))) {
+          emit(s, "caught", placeKm(e), placeTime(e), { ...contact, ...(atFinish && { at: "finish" }), outnumbered: unknown ? null : outnumbered(placeKm(e), sizeBefore.get(mine), sizeBefore.get(mine === from ? into : from)) });
         }
         s.phase = "done";
       } else if (mine === from && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {

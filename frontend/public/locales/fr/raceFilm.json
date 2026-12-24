@@ -94,7 +94,7 @@
     },
     "caughtWhy": {
       "alone": "Il était seul face à un grand groupe.",
-      "few": "Ils n'étaient que {count} face à un grand groupe."
+      "few": "Le groupe de devant ne comptait que {count} coureurs face à un grand groupe."
     },
     "dropped": {
       "cracked": {

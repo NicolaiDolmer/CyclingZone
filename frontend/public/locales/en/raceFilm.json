@@ -94,7 +94,7 @@
     },
     "caughtWhy": {
       "alone": "He was alone against a big group.",
-      "few": "There were only {count} of them against a big group."
+      "few": "The group in front had only {count} riders against a big group."
     },
     "dropped": {
       "cracked": {

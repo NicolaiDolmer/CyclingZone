@@ -206,7 +206,10 @@ export function attackReportSource(story: RaceStory, attack: readonly AttackStor
     const time = m.time_source === "leader_line" ? null : m.race_time_s;
     if (m.key === "story.groups_joined") {
       return !attack.some((a) => (a.phase === "caught" || a.phase === "bridged") && a.km === km && a.time === time
-        && a.from_group_id === m.data.group_id && a.into_group_id === m.data.into_group_id);
+        && a.from_group_id === m.data.group_id && a.into_group_id === m.data.into_group_id)
+        // Fortæller forløbet ikke en indhentning på selve målstregen, kom rytteren i mål før gruppen.
+        && !(km === story.distance_km && Array.isArray(m.data.rider_ids) && m.data.rider_ids.length > 0
+          && m.data.rider_ids.every((id) => attack.some((a) => a.phase === "started" && a.rider_ids.includes(id as string))));
     }
     if (m.key === "story.finale_attack") {
       if (Array.isArray(m.data.rider_ids) && !m.data.rider_ids.length) return false;

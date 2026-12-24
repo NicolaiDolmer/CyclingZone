@@ -357,3 +357,25 @@ for (const enabled of [false, true]) {
     expect(looks[0].startsWith(enabled ? "none" : "uppercase")).toBe(true);
   });
 }
+
+test("#8045: the catch says why, and never that the rider's race is over", async ({ page }, info) => {
+  const log = [
+    { ...start, params: { ...start.params, field_count: 40 } },
+    { type: "peloton_splits", km: 60, params: { cause: "attack", source_group_id: "peloton-0", group_id: "solo-1",
+      rider_ids: ["r5"], gap_seconds: -6, exact_km: 60, exact_time: 6000 } },
+    { type: "gap_update", km: 70, params: { group_id: "solo-1", exact_time: 7000, gap_seconds: 0 } },
+    { type: "gap_update", km: 70, params: { group_id: "peloton-0", exact_time: 7024, gap_seconds: 24 } },
+    { type: "group_merged", km: 80, params: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids: ["r5"], exact_km: 78, exact_time: 7900 } },
+    finish,
+  ];
+  const off = await openFilm(page, false, "light", log, "flat");
+  await off.fill("79");
+  await expect(page.locator('[data-film-line^="attack-story"]')).toHaveCount(0);
+  await shot(page, info.project.name, "caught-off");
+  const slider = await openFilm(page, true, "light", log, "flat");
+  await slider.fill("79");
+  const caught = page.locator('[data-film-line="attack-story-caught"]');
+  await expect(caught).toContainText("North has been caught by the peloton. He was alone against a big group.");
+  await expect(caught).not.toContainText("over");
+  await shot(page, info.project.name, "caught-why");
+});

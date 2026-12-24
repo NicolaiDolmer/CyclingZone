@@ -106,9 +106,8 @@ test("#8045: linjen om at blive hentet siger grunden, når loggen har den, og d�
   assert.equal(attackStoryText(line(), cast, da), "Whitfield er hentet af feltet.");
   assert.equal(attackStoryText(line({ outnumbered: 1 }), cast, en), "Whitfield has been caught by the peloton. He was alone against a big group.");
   assert.equal(attackStoryText(line({ outnumbered: 1 }), cast, da), "Whitfield er hentet af feltet. Han var alene mod en stor gruppe.");
-  assert.equal(attackStoryText(line({ outnumbered: 3 }), cast, da), "Whitfield er hentet af feltet. De var kun 3 mod en stor gruppe.");
-  assert.equal(attackStoryText(line({ at: "finish", outnumbered: 1 }), cast, da),
-    "Whitfield bliver hentet af feltet lige før målstregen. Han var alene mod en stor gruppe.");
+  assert.equal(attackStoryText(line({ outnumbered: 3 }), cast, da), "Whitfield er hentet af feltet. Gruppen foran var kun på 3 ryttere mod en stor gruppe.");
+  assert.equal(attackStoryText(line({ at: "finish" }), cast, da), "Whitfield bliver hentet af feltet lige før målstregen.");
   for (const lng of LANGS) {
     const t = (await i18nFor(lng)).getFixedT(lng);
     const plain = attackStoryText(line(), cast, t);
@@ -567,4 +566,15 @@ test("#8846: det samme dokumenterede split står kun én gang uden at skjule et 
   assert.deepEqual(lines.map((l) => l.kind), ["split", "attackStory"]);
   assert.equal(lines[0].kind, "split");
   assert.deepEqual(lines[0].riderIds, ["a", "b"]);
+});
+
+test("#8045: kom angriberen i mål før gruppen, siger filmen heller ikke, at de blev samlet på stregen", () => {
+  const joined = (rider_ids: string[], km: number) => ({ type: "group_merged", key: "story.groups_joined", km, race_time_s: 9000, time_source: "event",
+    importance: "detail", data: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids, exact_km: km, exact_time: 9000 } });
+  const start = { phase: "started", km: 85, time: 8000, rider_ids: ["a"] } as never as AttackStoryLine;
+  const kept = (moment: unknown, attack: AttackStoryLine[]) => mod.attackReportSource({ distance_km: 120, moments: [moment] } as never, attack).moments.length;
+  assert.equal(kept(joined(["a"], 120), [start]), 0);
+  assert.equal(kept(joined(["a"], 120), []), 1, "uden et angreb er linjen som i dag");
+  assert.equal(kept(joined(["a", "b"], 120), [start]), 1, "b har ingen egen linje");
+  assert.equal(kept(joined(["a"], 100), [start]), 1, "på vejen er samlingen sand");
 });

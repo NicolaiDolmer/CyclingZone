@@ -94,7 +94,7 @@
     },
     "caughtWhy": {
       "alone": "Iba solo contra un grupo grande.",
-      "few": "Solo eran {count} contra un grupo grande."
+      "few": "El grupo de delante solo tenía {count} corredores contra un grupo grande."
     },
     "dropped": {
       "cracked": {

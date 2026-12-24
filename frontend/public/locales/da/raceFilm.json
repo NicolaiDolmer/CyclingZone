@@ -94,7 +94,7 @@
     },
     "caughtWhy": {
       "alone": "Han var alene mod en stor gruppe.",
-      "few": "De var kun {count} mod en stor gruppe."
+      "few": "Gruppen foran var kun på {count} ryttere mod en stor gruppe."
     },
     "dropped": {
       "cracked": {
