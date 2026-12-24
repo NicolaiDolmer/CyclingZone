@@ -17,11 +17,14 @@ import Skeleton from "./Skeleton.jsx";
  *   className?: string,
  *   mobileActionsBelow?: boolean,
  *   actionsInTitleRow?: boolean,
+ *   ownTitle?: boolean,
  *   [key: string]: any,
  * }} props
  */
-export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ...rest }) {
-  const menu = useMenuHeading();
+export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ownTitle = false, ...rest }) {
+  const menuHeading = useMenuHeading();
+  // ownTitle: en underside uden eget menupunkt (Holdstrategi) beholder sit eget navn.
+  const menu = ownTitle ? null : menuHeading;
   let title = pageTitle;
   let subtitle = pageSubtitle;
   if (menu) {

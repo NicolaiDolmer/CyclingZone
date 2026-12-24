@@ -1,4 +1,6 @@
 {
+  "version": "7.715",
+  "date": "2026-12-24",
   "changes": [
     {
       "category": "improved",
@@ -15,7 +17,9 @@
         "title": "Mere luft mellem kolonnerne på Transfers",
         "body": "På en computer løber kolonnerne på Transfers ikke længere sammen, så navne, priser og evner er nemmere at skelne."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     },
     {
       "category": "improved",
@@ -32,7 +36,9 @@
         "title": "Nemmere rytternavne i et holds trup",
         "body": "På en computer deles rytternavne i et holds trup ikke længere midt i et ord. Flaget viser landet alene; hold musen over det for at læse navnet."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     }
   ]
 }

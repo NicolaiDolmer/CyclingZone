@@ -23,11 +23,14 @@
 // visning, "Tilbage til ugen" og et loeb aabnet fra Saeson spoerger foerst, ellers forsvandt kladden tavst.
 import { startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import SelectionDeadlineLine from "../components/planning/SelectionDeadlineLine.js";
+import { hasHeaderDeadline } from "../lib/selectionReminder.ts";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { passNextMove, useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
-import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx";
+import { reportLoadFailure } from "../lib/actionTelemetry.js";
+import PlanningSkeleton, { PlanningSkeletonBody } from "../components/planning/PlanningSkeleton.tsx";
 import WeekBoard from "../components/planning/WeekBoard.tsx";
 import RaceList from "../components/planning/RaceList.tsx";
 import RaceWorkbench, { type RaceWorkbenchHandle, type RereadRace } from "../components/planning/RaceWorkbench.tsx";
@@ -42,6 +45,8 @@ import { WithSeasonChangeLine } from "../components/SeasonChangeLine.tsx"; // #9
 import OnboardingTour from "../components/OnboardingTour.jsx";
 import { planningTourSteps } from "../components/planning/planningTour.ts";
 import { readTour } from "../lib/onboardingTour.js";
+import ClearAllDialogBase from "../components/racehub/ClearAllDialog.jsx";
+import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../lib/reloadGate.js";
 import { useSelectionReminder, refreshSelectionReminder } from "../hooks/useSelectionReminder.ts";
 import { usePlanningWorkbenchFlag } from "../lib/usePlanningWorkbenchFlag.ts";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
@@ -58,6 +63,7 @@ import {
   phoneViewFrom,
   phoneViewOf,
   planningPlaceFrom,
+  showsDayBoard,
   shownMode,
   PHONE_VIEWS,
   PLANNING_MODES,
@@ -72,6 +78,7 @@ import {
   loadRaceTerrain,
   loadRiderDetails,
   loadSeasonLoad,
+  loadRaceStartTimes,
   saveRaceSelectionsBulk,
   proposeAssistantSquads,
   withdrawRacesBulk,
@@ -113,6 +120,7 @@ import {
   mondayOf,
   pickedCounts,
   raceReadiness,
+  normalizeSquadSort,
   raceEndDate,
   raceStartDate,
   replaceRaceEntries,
@@ -121,6 +129,7 @@ import {
   type RaceScope,
   type SeasonEntry,
   type SeasonRace,
+  type SquadSort,
 } from "../lib/planningWorkbench.ts";
 
 // Saesonmatrixens svar (GET /api/races/selection/season); siden laeser kun de felter den kender.
@@ -132,6 +141,8 @@ interface SeasonResponse {
   riders?: { id: string }[];
   dayDates?: DayDate[];
   withdrawnRaceIds?: string[];
+  /** Loeb, holdet blev taget af ved start (#6740). Staar ogsaa i withdrawnRaceIds. */
+  didNotStartRaceIds?: string[];
   trainNowLockByRace?: TrainNowLocks;
 }
 
@@ -169,6 +180,7 @@ function useNarrow() {
 
 // #8419: Saeson (fire linser, #8781), Maaned og "Fordel ryttere" hentes foerst, naar de vises.
 type AnyComponent = (props: any) => any;
+const ClearAllDialog: AnyComponent = ClearAllDialogBase as any;
 const I18nReadyGate: AnyComponent = I18nReadyGateBase as any;
 const SeasonMatrixView: AnyComponent = lazyWithRetry(() => import("../components/planning/SeasonMatrixView.tsx")) as any;
 const CalendarPage: AnyComponent = lazyWithRetry(() => import("./CalendarPage.jsx")) as any;
@@ -201,7 +213,7 @@ function Workbench() {
   const [searchParams, setSearchParams] = useSearchParams();
   const today = useMemo(() => copenhagenToday(), []);
 
-  const [load, setLoad] = useState<{ state: "loading" | "error" | "ready"; payload: SeasonResponse | null }>({ state: "loading", payload: null });
+  const [load, setLoad] = useState<{ state: "loading" | "error" | "ready"; payload: SeasonResponse | null; signedOut?: boolean }>({ state: "loading", payload: null });
   const [entries, setEntries] = useState<SeasonEntry[]>([]);
   const [terrain, setTerrain] = useState<Map<string, string[]>>(() => new Map());
   // Flag, U23 og skadesdato (riders + rider_condition) og saeson-belastningen (samme tal som /planning).
@@ -217,6 +229,8 @@ function Workbench() {
   // (punkt 2, kompakt), saa rytterne staar tidligt paa en lille skaerm.
   const [profileHidden, setProfileHidden] = useState(() => readPref("profileHidden", false));
   const [sheetProfileHidden, setSheetProfileHidden] = useState(() => readPref("sheetProfileHidden", true));
+  // I Taktik staar ruten fremme, som paa loebssiden: planen laegges efter den. Et eget valg, saa Trup kan blive kort.
+  const [sheetTacticsProfileHidden, setSheetTacticsProfileHidden] = useState(() => readPref("sheetTacticsProfileHidden", false));
   // Mobilens tal-kolonner i trup-tabellen (chip-raekken); spillerens valg huskes.
   const [mobileColumns, setMobileColumns] = useState<MobileColumn[]>(() => normalizeMobileColumns(readPref<unknown>("mobileColumns", null)));
   const changeMobileColumns = useCallback((next: MobileColumn[]) => {
@@ -247,6 +261,12 @@ function Workbench() {
   );
   const phoneView = phoneViewFrom(searchParams, remembered);
   const [dirty, setDirty] = useState(false);
+  // Trup-tabellens sortering foelger med fra loeb til loeb og huskes.
+  const [squadSort, setSquadSort] = useState(() => normalizeSquadSort(readPref<unknown>("squadSort", null)));
+  const changeSquadSort = useCallback((next: SquadSort) => {
+    setSquadSort(next);
+    writePref("squadSort", next);
+  }, []);
   // I Liste og Uge aabner loebet i et ark; i Loeb staar det paa siden. Har loebet paa siden noget ugemt, bliver det
   // staaende (skjult), naar spilleren skifter til en oversigt, og et andet loeb spoerger foerst.
   // Et skift mellem computer og telefon flytter fladen (og genmonterer den): med en taktik-kladde bliver
@@ -305,7 +325,9 @@ function Workbench() {
     try {
       const res = await loadSeasonOverview(signal ? { signal, cache: "no-store" } : undefined);
       if (!res.ok || !res.data) {
-        if (!quiet) setLoad({ state: "error", payload: null });
+        const signedOut = res.status === 401;
+        if (!signal?.aborted) reportLoadFailure("planning_workbench", { kind: signedOut ? "auth" : res.status ? "http" : "network", status: res.status || undefined, reason: res.data?.error });
+        if (!quiet) setLoad({ state: "error", payload: null, signedOut });
         return;
       }
       setLoad({ state: "ready", payload: res.data });
@@ -313,7 +335,8 @@ function Workbench() {
       setRejoined(new Set());
       setWithdrawnHere(new Set());
       seasonUnsure.current = false;
-    } catch {
+    } catch (cause) {
+      if (!signal?.aborted) reportLoadFailure("planning_workbench", { kind: "network", cause });
       if (!quiet) setLoad({ state: "error", payload: null });
     }
   }, []);
@@ -323,7 +346,7 @@ function Workbench() {
   const mode = shownMode(searchParams, narrow ? remembered : null);
   // "Fordel ryttere" (punkt 4) og et klik paa en dag i saesonmatrixen aabner den gamle dags-tavle (?day=N).
   const boardDay = Number.parseInt(searchParams.get("day") ?? "", 10);
-  const distributing = Number.isFinite(boardDay);
+  const distributing = showsDayBoard(searchParams);
   const weekShown = mode === "week" && !distributing;
   // Dags-tavlen viser andre holds startlister (Min division / Andre divisioner), ikke egne loeb.
   const browsingStartLists = (searchParams.get("scope") ?? "mine") !== "mine";
@@ -343,8 +366,14 @@ function Workbench() {
     wasWeek.current = weekShown;
   }, [weekShown, fetchSeason]);
 
+  // "Gem plan" i Saeson: linjen "X loeb mangler en trup" (hoved og under matrixen) taelles igen med det samme.
+  const onSeasonSaved = useCallback(() => void fetchSeason({ quiet: true }), [fetchSeason]);
+
   const payload = load.payload;
-  const allRaces = useMemo<SeasonRace[]>(() => payload?.races ?? [], [payload]);
+  const allRaces = useMemo<SeasonRace[]>(() => {
+    const out = new Set(payload?.didNotStartRaceIds ?? []);
+    return (payload?.races ?? []).map((r) => (out.has(r.id) ? { ...r, didNotStart: true } : r));
+  }, [payload]);
   const dates = useMemo(() => dateIndex(payload?.dayDates ?? []), [payload]);
   const withdrawn = useMemo(
     () => new Set<string>([...(payload?.withdrawnRaceIds ?? []), ...withdrawnHere].filter((id) => !rejoined.has(id))),
@@ -413,6 +442,8 @@ function Workbench() {
   // Foerste gang lander spilleren paa fallback-loebet; derefter staar valget i adressen og hopper aldrig, naar en trup gemmes.
   useEffect(() => {
     if (load.state !== "ready" || requestedId || !fallback) return;
+    // Har spilleren allerede trykket paa et loeb, staar det i adressen, foer React har tegnet det: trykket vinder.
+    if (new URLSearchParams(window.location.search).has("race")) return;
     setSearchParams(
       (prev) => {
         const next = narrow && !prev.has("day") && !prev.has("mode") ? paramsForPhoneView(prev, phoneViewFrom(prev, remembered)) : new URLSearchParams(prev);
@@ -453,8 +484,11 @@ function Workbench() {
       });
       setSearchParams(
         (prev) => {
-          const next = !toWeek ? new URLSearchParams(prev) : narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week");
+          // Telefonens visning kan vaere husket, foer adressen siger den: uden den her ville trykket skifte til Loeb.
+          const keepView = narrow && !prev.has("day") && !prev.has("mode") ? paramsForPhoneView(prev, phoneView) : new URLSearchParams(prev);
+          const next = !toWeek ? keepView : narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week");
           next.set("race", id);
+          if (toWeek) next.set("returnView", "season");
           return next;
         },
         { replace: !toWeek }, // aabnet fra Saeson: browserens tilbage foerer til Saeson igen
@@ -511,6 +545,8 @@ function Workbench() {
   // `dirty` daekker ogsaa en ugemt taktik-kladde (#8306).
   const hasDraft = draft.kinds.size > 0;
   useEffect(() => guardUnload(window, dirty || hasDraft), [dirty, hasDraft]);
+  // En ny udgave af spillet genindlaeser aldrig siden, mens en kladde fra Handlinger venter (loebets egen vagt bor i fladen).
+  useReloadBlock(hasDraft || writing !== null, RELOAD_BLOCK_REASONS.DIRTY);
 
   // Mobil-arket lukkes (kryds, Escape, baggrund, stryg ned): en ugemt trup eller taktik-kladde ville
   // forsvinde med fladen, saa spilleren spoerges foerst (Bliv her / Kassér / Gem og luk).
@@ -624,10 +660,29 @@ function Workbench() {
   }, [bulkScope, scopeCtx, shownEntries, shownWithdrawn, locks, draft]);
 
   // En handling lander i kladden; assistenten spoerges gennem sidens skrive-laas (det laeser kun).
-  const runAction = async (kind: BulkKind) => {
+  const runBulk = async (kind: BulkKind, ids: string[]) => {
     setBulkSaved(null);
-    const outcome = await bulk.run(kind, plans[kind].ids, { entries, locks, withdrawn });
+    const outcome = await bulk.run(kind, ids, { entries, locks, withdrawn });
     if (outcome === "done" && bulkScope === "checked") setChecked(new Set());
+  };
+  // Rydder handlingen flere loeb, staar deres navne og starttider foerst (#3061: to hold ryddede en hel saeson uden at se det).
+  const [clearAsk, setClearAsk] = useState<{ races: Array<{ id: string; name: string; startAt?: number }>; now: number } | null>(null);
+  const runAction = (kind: BulkKind) => {
+    const ids = plans[kind].ids;
+    if (kind !== "clear" || ids.length < 2) {
+      void runBulk(kind, ids);
+      return;
+    }
+    const names = new Map(allRaces.map((r) => [r.id, r.name]));
+    setClearAsk({ races: ids.map((id) => ({ id, name: names.get(id) ?? "" })), now: Date.now() });
+    loadRaceStartTimes()
+      .then((starts) => setClearAsk((cur) => cur && { ...cur, races: cur.races.map((r) => ({ ...r, startAt: starts.get(r.id) })) }))
+      .catch(() => {}); // catch-ok: navnene staar der allerede; kun tiderne mangler
+  };
+  const clearListed = () => {
+    const ids = clearAsk?.races.map((r) => r.id) ?? [];
+    setClearAsk(null);
+    void runBulk("clear", ids);
   };
   const toggleCheck = useCallback((id: string) => {
     setChecked((cur) => {
@@ -716,6 +771,11 @@ function Workbench() {
     writePref("list", !showList);
   };
   const toggleProfile = () => {
+    if ((narrow || useSheet) && view === "tactics") {
+      setSheetTacticsProfileHidden(!sheetTacticsProfileHidden);
+      writePref("sheetTacticsProfileHidden", !sheetTacticsProfileHidden);
+      return;
+    }
     if (narrow || useSheet) {
       setSheetProfileHidden(!sheetProfileHidden);
       writePref("sheetProfileHidden", !sheetProfileHidden);
@@ -741,6 +801,9 @@ function Workbench() {
   const subtitle =
     load.state === "ready" ? (
       <PlanningHeadLine seasonNumber={payload?.season?.number ?? null} needCount={upcomingNeed} reminder={reminder} />
+    ) : load.state === "error" && hasHeaderDeadline(reminder) ? (
+      // Fristen hentes for sig og staar der, ogsaa naar saesonens loeb ikke kan hentes.
+      <SelectionDeadlineLine reminder={reminder} />
     ) : undefined;
   const tourSteps = useMemo(() => planningTourSteps(t), [t]);
 
@@ -755,7 +818,11 @@ function Workbench() {
   // Et loeb aabnet fra Saeson, uden at loebet skifter: Uge paa computeren, Loeb paa telefonen. Et nyt trin i
   // historikken, saa browserens tilbage foerer til Saeson, ligesom naar loebet skifter.
   const showWeekRace = () => {
-    setSearchParams((prev) => (narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week")));
+    setSearchParams((prev) => {
+      const next = narrow ? paramsForPhoneView(prev, "race") : paramsForMode(prev, "week");
+      next.set("returnView", "season");
+      return next;
+    });
   };
 
   // #8811 (Codex P1 paa #8790): Saeson-matrixen og dags-tavlen melder deres ugemte kladde hertil. Et skift,
@@ -836,11 +903,35 @@ function Workbench() {
     requestMode(back);
   };
 
+  // "Handlinger" staar i loebslistens hoved; er listen skjult (Taktik, listen slaaet fra, telefonens Loeb og Uge),
+  // staar den i sidehovedet.
+  const bulkMenu = (
+  <BulkMenu
+    scope={bulkScope}
+    onScope={setBulkScope}
+    scopeCounts={scopeCounts}
+    nextName={nextName}
+    missingName={missingName}
+    plans={plans}
+    max={SELECTION_BULK_MAX}
+    locked={writing !== null}
+    assisting={writing === "assist"}
+    onRun={runAction}
+      canCheck={listColumn}
+  />
+  );
+  // Holdstrategi og tilbage igen: loebet og visningen foelger med i adressen.
+  const strategyParams = new URLSearchParams(searchParams);
+  strategyParams.delete("day");
+  strategyParams.set("tab", "strategy");
+  if (selected && weekShown) strategyParams.set("race", selected.id);
+
   const actions = (
     <div className="flex flex-wrap items-center gap-2" data-testid="planning-head-controls">
       <div data-tour="planning-modes">
         {narrow ? (
           <Segmented
+            arrowKeys
             label={t("mode.label")}
             value={distributing ? null : phoneView}
             onChange={(next: PhoneView) => requestPhoneView(next)}
@@ -848,6 +939,7 @@ function Workbench() {
           />
         ) : (
           <Segmented
+            arrowKeys
             label={t("mode.label")}
             value={distributing ? null : mode}
             onChange={(next: PlanningMode) => requestMode(next)}
@@ -866,7 +958,8 @@ function Workbench() {
           </Toggle>
         </>
       )}
-      <Link to="/planning?tab=strategy" className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-cz-2 underline-offset-2 sm:min-h-0 hover:text-cz-1 hover:underline" data-testid="planning-strategy-link">
+      {weekShown && !listColumn && load.state === "ready" && allRaces.length > 0 && bulkMenu}
+      <Link to={`/planning?${strategyParams.toString()}`} className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-cz-2 underline-offset-2 sm:min-h-0 hover:text-cz-1 hover:underline" data-testid="planning-strategy-link">
         {t("teamStrategy")}
       </Link>
     </div>
@@ -914,7 +1007,7 @@ function Workbench() {
           riderDetails={riderDetails}
           seasonLoad={seasonLoad}
           seasonYear={seasonYear}
-          profileHidden={compact ? sheetProfileHidden : profileHidden}
+          profileHidden={compact ? (view === "tactics" ? sheetTacticsProfileHidden : sheetProfileHidden) : profileHidden}
           onToggleProfileHidden={toggleProfile}
           peakData={peakData}
           mobileColumns={mobileColumns}
@@ -931,6 +1024,10 @@ function Workbench() {
           onView={changeView}
           today={today}
           raceStart={raceStartDate(selected, dates)}
+          raceEnd={raceEndDate(selected, dates)}
+          sort={squadSort}
+          onSort={changeSquadSort}
+          onOpenRace={stepRace}
           inSheet={compact}
           onPage={!useSheet}
           boardDay={boardDayFor(raceStartDate(selected, dates) ?? "", dates)}
@@ -950,30 +1047,47 @@ function Workbench() {
     </>
   );
 
+  // Uden et valgt loeb er her vejen til de andre divisioners startlister (ellers staar den under loebets fane Startlister).
+  const otherDivisions = (
+    <p className="mt-3 text-center">
+      <Link
+        to="/planning/workbench?day=auto&scope=others"
+        className="inline-flex min-h-11 items-center text-[13px] font-semibold text-cz-accent-t underline-offset-2 hover:underline"
+        data-testid="planning-other-divisions"
+      >
+        {tr("racehub.scope.others")}
+      </Link>
+    </p>
+  );
+
   let content;
   if (load.state === "loading") {
     content = (
-      <div className="rounded-cz border border-cz-border bg-cz-card p-4">
-        <SkeletonLines lines={6} />
+      <div aria-busy="true" data-testid="planning-loading">
+        <p role="status" className="sr-only">{t("common:actions.loading")}</p>
+        <PlanningSkeletonBody />
       </div>
     );
   } else if (load.state === "error") {
     content = (
-      <ErrorState
-        title={t("error.title")}
-        description={t("error.description")}
-        action={
-          <Button variant="secondary" size="sm" onClick={() => fetchSeason()}>
-            {t("error.retry")}
-          </Button>
-        }
-      />
+      <>
+        <ErrorState
+          title={t("error.title")}
+          description={load.signedOut ? tr("racehub.error.session") : t("error.description")}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => fetchSeason()}>
+              {t("error.retry")}
+            </Button>
+          }
+        />
+        {!load.signedOut && otherDivisions}
+      </>
     );
   } else if (payload?.enabled === false || !payload?.season) {
     content = (
       <EmptyState
         icon={<FlagIcon size={26} aria-hidden="true" />}
-        title={t("notOpen.title")}
+        title={tr("seasonView.empty")}
         description={t("notOpen.description")}
         action={
           <Button variant="secondary" size="sm" onClick={() => changeMode("month")}>
@@ -984,6 +1098,7 @@ function Workbench() {
     );
   } else if (allRaces.length === 0) {
     content = (
+      <>
       <EmptyState
         icon={<FlagIcon size={26} aria-hidden="true" />}
         title={t("noRaces.title")}
@@ -994,6 +1109,8 @@ function Workbench() {
           </Button>
         }
       />
+        {otherDivisions}
+      </>
     );
   } else {
     content = (
@@ -1010,6 +1127,7 @@ function Workbench() {
             onSelect={requestSelect}
             onWeekChange={(dir: -1 | 1) => setWeekMonday(addDays(activeMonday, dir * 7))}
             onDistribute={openDistribute}
+            today={today}
             canPrev={firstMonday != null && activeMonday > firstMonday}
             canNext={lastMonday != null && activeMonday < lastMonday}
           />
@@ -1047,18 +1165,7 @@ function Workbench() {
               headerAction={
                 <>
                   {bulkScope === "checked" && <CheckedCount count={checked.size} onClear={() => setChecked(new Set())} />}
-                  <BulkMenu
-                    scope={bulkScope}
-                    onScope={setBulkScope}
-                    scopeCounts={scopeCounts}
-                    nextName={nextName}
-                    missingName={missingName}
-                    plans={plans}
-                    max={SELECTION_BULK_MAX}
-                    locked={writing !== null}
-                    assisting={writing === "assist"}
-                    onRun={runAction}
-                  />
+                  {bulkMenu}
                 </>
               }
               checks={bulkScope === "checked" ? { checked, onToggle: toggleCheck } : null}
@@ -1113,7 +1220,7 @@ function Workbench() {
   let other: ReactNode = null;
   if (distributing) {
     const firstDate = [...dates.values()].sort()[0];
-    const dayDate = firstDate ? addDays(firstDate, boardDay - 1) : null;
+    const dayDate = firstDate && Number.isFinite(boardDay) ? addDays(firstDate, boardDay - 1) : null;
     other = (
       <section aria-label={t("distribute.title")} data-testid="planning-distribute">
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -1132,7 +1239,7 @@ function Workbench() {
   } else if (mode === "season") {
     other = (
       <Suspense fallback={loader}>
-        <SeasonMatrixView onOpenRace={openRaceFromSeason} onDirtyChange={setSeasonDirty} needSquadCount={upcomingNeed} riderDetails={riderDetails} />
+        <SeasonMatrixView onOpenRace={openRaceFromSeason} onDirtyChange={setSeasonDirty} onSaved={onSeasonSaved} needSquadCount={upcomingNeed} riderDetails={riderDetails} />
       </Suspense>
     );
   } else if (mode === "month") {
@@ -1151,12 +1258,26 @@ function Workbench() {
 
   return (
     <div className="mx-auto max-w-[1600px]" data-testid="planning-workbench-page" data-mode={distributing ? "distribute" : mode}>
-      <PageHeader title={t("title")} subtitle={subtitle} actions={actions} />
+      <PageHeader title={t("title")} subtitle={subtitle || (load.state === "loading" ? "\u00a0" : subtitle)} actions={actions} />
       {/* "Din foerste dag" sender hertil. Ankrene findes kun i Uge med listen fremme, aldrig bag telefonens ark. */}
       {weekShown && load.state === "ready" && allRaces.length > 0 && !(useSheet && sheetOpen) && (
         <OnboardingTour pageKey="races" steps={tourSteps} />
       )}
+      {/* Et loeb aabnet fra Saeson har en synlig vej tilbage, som paa den gamle side (#4323). */}
+      {weekShown && load.state === "ready" && searchParams.get("returnView") === "season" && (
+        <Button variant="secondary" size="sm" className="mb-3" onClick={() => requestMode("season")} iconLeft={<ChevronLeftIcon size={14} aria-hidden="true" />} data-testid="planning-back-to-season">
+          {t("distribute.backSeason")}
+        </Button>
+      )}
       <div hidden={!weekShown}>{content}</div>
+      <ClearAllDialog
+        open={clearAsk !== null}
+        races={clearAsk?.races ?? []}
+        now={clearAsk?.now ?? 0}
+        busy={writing !== null}
+        onKeep={() => setClearAsk(null)}
+        onClearAnyway={clearListed}
+      />
       {other}
     </div>
   );

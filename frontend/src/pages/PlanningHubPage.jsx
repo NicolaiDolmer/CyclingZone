@@ -140,7 +140,31 @@ export default function PlanningHubPage() {
   // Formplan og Strategi bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
   const defaultTarget = planningFlags?.v2Default && !flagsLate ? planningDefaultTarget(tab, searchParams) : null;
   if (defaultTarget) return <Navigate to={defaultTarget} replace />;
-  if (!planningFlags && !flagsLate && waitForFlags && planningDefaultTarget(tab, searchParams)) return <PlanningSkeleton />;
+  if (!planningFlags && !flagsLate && waitForFlags && (tab === "strategy" || planningDefaultTarget(tab, searchParams))) return <PlanningSkeleton />;
+
+  // #8419: med den nye side som standard er Holdstrategi sin egen side med en vej tilbage: de gamle faner foerte
+  // til en planlaegning, spilleren ikke har mere. Loeb og visning foelger med tilbage.
+  if (tab === "strategy" && planningFlags?.v2Default && !flagsLate) {
+    const back = new URLSearchParams(searchParams);
+    back.delete("tab");
+    const query = back.toString();
+    return (
+      <div className="max-w-[1600px] mx-auto" data-testid="planning-strategy-page">
+        <div className="mb-3">
+          <Link to={`/planning/workbench${query ? `?${query}` : ""}`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+            <ChevronLeftIcon size={14} aria-hidden="true" />
+            {t("hub.backToPlanning")}
+          </Link>
+        </div>
+        <PageHeader
+          title={t("strategy.title")}
+          ownTitle
+          subtitle={hasHeaderDeadline(selectionReminder) ? <SelectionDeadlineLine reminder={selectionReminder} /> : null}
+        />
+        <StrategyPage />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-[1600px] mx-auto">

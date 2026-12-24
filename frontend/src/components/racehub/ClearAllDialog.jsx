@@ -38,10 +38,13 @@ export default function ClearAllDialog({ open, races = [], now, busy, onKeep, on
         {races.map((r) => (
           <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
             <span className="text-cz-1">{r.name}</span>
-            <span className="flex items-center gap-1 text-xs text-cz-3 tabular-nums whitespace-nowrap">
-              <ClockIcon size={12} aria-hidden="true" />
-              {t("racehub.clearAllDialog.startsIn", { time: formatStartsIn(r.startAt - now) })}
-            </span>
+            {/* Planlægningssiden viser navnene med det samme og tiderne, når de er hentet. */}
+            {formatStartsIn(r.startAt - now) && (
+              <span className="flex items-center gap-1 text-xs text-cz-3 tabular-nums whitespace-nowrap">
+                <ClockIcon size={12} aria-hidden="true" />
+                {t("racehub.clearAllDialog.startsIn", { time: formatStartsIn(r.startAt - now) })}
+              </span>
+            )}
           </li>
         ))}
       </ul>
