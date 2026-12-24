@@ -41,6 +41,7 @@ import { dirname, join } from "node:path";
 
 import {
   TERRAIN_TYPES, FINISH_MATRIX, canonicalFinaleType, descentTopWindowFor,
+  U23_SHORT_GRAND_TOUR_FROM_S7, roadCountsWithMinimum,
 } from "./stageProfileTypes.js";
 import { regionOf } from "./raceRouteGenerator.js";
 import { GRAND_TOUR_MIN_STAGES } from "./grandTourRestDays.js";
@@ -313,21 +314,27 @@ export function isGrandTourRace(race) {
  */
 /**
  * @param {string} gtType @param {number} stageCount
- * @param {{ maxTimeTrials?: number|null }} [opts]
+ * @param {{ maxTimeTrials?: number|null, minRoadStages?: Readonly<Record<string, number>>|null }} [opts]
  */
-export function expectedGrandTourCounts(gtType, stageCount, { maxTimeTrials = null } = {}) {
+export function expectedGrandTourCounts(gtType, stageCount, { maxTimeTrials = null, minRoadStages = null } = {}) {
   const q = S5_GT_QUOTAS[gtType] ?? S5_GT_QUOTAS.tour;
   // #8830: junior-mini-GT'en har een enkeltstart (ejer 27/11), samme regel som generatoren.
   const timeTrials = Number.isInteger(maxTimeTrials) ? Math.min(q.itt + q.ttt, /** @type {number} */ (maxTimeTrials)) : q.itt + q.ttt;
   const roadTarget = Math.max(0, Number(stageCount) - timeTrials);
   const roadTotal = S5_GT_ROAD_TERRAINS.reduce((s, t) => s + q[t], 0);
-  const exact = S5_GT_ROAD_TERRAINS.map((t) => (q[t] * roadTarget) / roadTotal);
-  const counts = exact.map((e) => Math.floor(e + 1e-9));
-  let rest = roadTarget - counts.reduce((s, c) => s + c, 0);
-  const order = exact.map((_, k) => k).sort((a, b) => (exact[b] - counts[b]) - (exact[a] - counts[a]) || a - b);
-  for (let i = 0; rest > 0; i = (i + 1) % order.length, rest--) counts[order[i]] += 1;
+  const scale = (/** @type {number} */ target, /** @type {ReadonlySet<string>} */ exclude) => {
+    const terrains = S5_GT_ROAD_TERRAINS.filter((t) => !exclude.has(t));
+    const total = terrains.reduce((s, t) => s + q[t], 0);
+    const exact = terrains.map((t) => (q[t] * target) / total);
+    const counts = exact.map((e) => Math.floor(e + 1e-9));
+    let rest = target - counts.reduce((s, c) => s + c, 0);
+    const order = exact.map((_, k) => k).sort((a, b) => (exact[b] - counts[b]) - (exact[a] - counts[a]) || a - b);
+    for (let i = 0; rest > 0; i = (i + 1) % order.length, rest--) counts[order[i]] += 1;
+    return Object.fromEntries(terrains.map((t, k) => [t, counts[k]]));
+  };
+  const counts = roadCountsWithMinimum(minRoadStages ?? {}, scale, roadTarget);
   return {
-    terrains: Object.fromEntries(S5_GT_ROAD_TERRAINS.map((t, k) => [t, counts[k]])),
+    terrains: Object.fromEntries(S5_GT_ROAD_TERRAINS.map((t) => [t, counts[t]])),
     summits: Math.round((q.summits * roadTarget) / roadTotal),
     timeTrials,
   };
@@ -360,7 +367,9 @@ export function checkGrandTour(race, { s6 = false, s7 = false } = {}) {
   const n = stages.length;
   const gtType = grandTourTypeOf({ ...race, stages: n });
   const juniorMini = isYouthMiniGrandTour(race, n, s6) && race?.squad === "junior";
-  const expected = expectedGrandTourCounts(gtType, n, { maxTimeTrials: juniorMini ? 1 : null });
+  // #9164: U23's korte GT fra S7 har sin egen regel, samme kilde som generatoren.
+  const u23Short = s7 && isYouthMiniGrandTour(race, n, s6) && race?.squad === "u23" ? U23_SHORT_GRAND_TOUR_FROM_S7 : null;
+  const expected = expectedGrandTourCounts(gtType, n, { maxTimeTrials: juniorMini ? 1 : u23Short?.timeTrials ?? null, minRoadStages: u23Short?.minRoadStages });
   // #8830 U23 loesning A (ejer 27/11): en ungdoms-mini-GT ender bevidst paa toppen af alle
   // sine bjergtop-terraener (generatorens regel, raceStageProfileGenerator assignGrandTourFinishes),
   // saa dens bjergtop-kvote er summen af de skalerede bjergtop-terraener, ikke seniorens
@@ -393,6 +402,15 @@ export function checkGrandTour(race, { s6 = false, s7 = false } = {}) {
   const summitTol = youthMini ? 0 : tol.summits;
   if (Math.abs(summits - expected.summits) > summitTol) violations.push(`bjergtoppe ${summits} mod kvote ${expected.summits} (±${summitTol})`);
   if (Math.abs(timeTrials - expected.timeTrials) > tol.timeTrials) violations.push(`tidskørsler ${timeTrials} mod kvote ${expected.timeTrials} (±${tol.timeTrials})`);
+
+  if (u23Short) {
+    // Minimum er haardt: tolerancen paa ±1 ovenfor maa ikke lade en rute uden dem slippe igennem.
+    const flatSprints = checked.filter((c) => c.terrain === "flat" && c.finish === "flat_sprint").length;
+    const { flat, hilly } = u23Short.minRoadStages;
+    if (flatSprints < flat) violations.push(`massespurter ${flatSprints}, mindst ${flat}`);
+    if (terrains.hilly < hilly) violations.push(`bakkeetaper ${terrains.hilly}, mindst ${hilly}`);
+    if (!checked[n - 1]?.isTimeTrial) violations.push("tidskørslen er ikke sidste etape");
+  }
 
   // Ugestrukturen. Tredjedele som generatoren: foerste = indeks < floor(n/3), sidste =
   // indeks >= n - floor(n/3).
