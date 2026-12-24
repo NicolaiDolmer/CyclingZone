@@ -12,7 +12,7 @@ Alt, der skriver, kræver ejerens ja. Kørslen tager først `lock_youth_seats()`
 4. Første ungdomsløb i den nye sæson er ikke begyndt. Efter det tidspunkt afviser databasen både omlægning og tilbagelægning.
 5. `balance-internals/youth-level-policy.json` findes på maskinen.
 6. Ingen ungdomsrytter på et hold mangler sin kontrakt. En rytter uden `contract_end_season` tælles ikke som startklar, så et managerhold kunne ellers miste pladsen uden grund. Tallet skal være 0.
-7. "Deltag" (`youth_join`) er slukket fra før prøvekørslen, til grupperne er lagt om og talt efter. Ellers kan et hold få plads, efter at planen er regnet ud, og så stopper omlægningen med `groups_differ_from_plan`. Er planen først gemt, giver databasen selv ingen nye pladser. Et hold, der allerede venter i køen, tæller i planen som Kør løb, også når truppen står på "Kun træning".
+7. "Deltag" (`youth_join`) er slukket fra før prøvekørslen, til grupperne er lagt om og talt efter. Ellers kan et hold få plads, efter at planen er regnet ud, og så stopper omlægningen med `groups_differ_from_plan`. Er planen først gemt, giver databasen selv ingen nye pladser. Et hold, der allerede venter i køen, tæller i planen som Kør løb, også når truppen står på "Kun træning". Det gælder også, når kontakten er slukket, undtagen til sæson 7: dér er køen tom, og planen læser den slet ikke, så omlægningen ikke afhænger af den nye tabel.
 
 ```sql
 -- Punkt 2: løb pr. gruppe i den nye sæson. Ingen må være 0.
