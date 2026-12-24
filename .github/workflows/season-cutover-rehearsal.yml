@@ -42,7 +42,7 @@ jobs:
       CASE: ${{ inputs.case }}
       WORK: /mnt/rehearsal
       REST_IMAGE: postgrest/postgrest:v14.5@sha256:b574528fe109c8343c1247155734d03df8c34b462f342dca0ccc20244fc36ef9
-      NODE_IMAGE: node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
+      NODE_IMAGE: node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
       PG_IMAGE: szr-postgres:local
     steps:
       - &checkout

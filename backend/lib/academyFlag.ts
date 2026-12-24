@@ -78,13 +78,13 @@ export const ACADEMY = Object.freeze({
   //   været det siden #2437.
 });
 
-export function isAcademyAge(age) {
+export function isAcademyAge(age: number): boolean {
   return Number.isFinite(age) && age >= ACADEMY.MIN_AGE && age <= ACADEMY.MAX_AGE;
 }
 
 // #2437: IKKE i brug i prod-stien længere — se kommentaren ved SEASON_FRAC_BY_AGE.
 // Bruges kun af careerCurveSimulation.js til at modellere "current"-modellen.
-export function academySeasonFracForAge(age) {
+export function academySeasonFracForAge(age: number): number {
   const table = ACADEMY.SEASON_FRAC_BY_AGE;
   for (const row of table) {
     if (age <= row.maxAge) return row.frac;
@@ -94,13 +94,16 @@ export function academySeasonFracForAge(age) {
 
 // Lineær aftagning fra YOUTH_MULT (ved MIN_AGE) mod 1.0 (ved MAX_AGE+1=22).
 // Uden for akademi-alder = 1.0 (ingen boost).
-export function youthMultiplier(age) {
+export function youthMultiplier(age: number): number {
   if (!isAcademyAge(age)) return 1.0;
   const span = (ACADEMY.MAX_AGE + 1) - ACADEMY.MIN_AGE; // 22-16 = 6
   const t = (age - ACADEMY.MIN_AGE) / span;             // 0 ved 16 → 5/6 ved 21
   return ACADEMY.YOUTH_MULT - (ACADEMY.YOUTH_MULT - 1.0) * t;
 }
 
-export async function isAcademyEnabled(supabase, opts = {}) {
+export async function isAcademyEnabled(
+  supabase: Parameters<typeof readFlagStage>[0],
+  opts: Parameters<typeof evaluateFlagStage>[1] = {},
+): Promise<boolean> {
   return evaluateFlagStage(await readFlagStage(supabase, ACADEMY.FLAG_KEY), opts);
 }

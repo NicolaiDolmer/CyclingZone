@@ -135,16 +135,16 @@
       "message": "Ton équipe a eu besoin d'un emprunt d'urgence {streak} saisons de suite. La direction gèle les transferts jusqu'à ce que tes finances se stabilisent."
     },
     "debtCeilingFreeze": {
-      "title": "Transferts gelés : dette au-dessus du plafond",
-      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. La direction gèle les transferts tant que tu n'es pas repassé sous le plafond. Rembourse ta dette ou vends des coureurs avant la saison prochaine, sinon la direction forcera une vente."
+      "title": "Ta dette dépasse le plafond",
+      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. Tu ne peux pas contracter de nouvel emprunt tant que tu n'es pas repassé sous le plafond lors d'un changement de saison. Tu peux toujours acheter des coureurs avec l'argent que tu as et vendre des coureurs aux enchères ou sur la liste des transferts. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra des coureurs pour toi."
     },
     "debtCeilingFinalWarning": {
       "title": "Une saison avant une vente forcée",
-      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$, et les transferts sont déjà gelés. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra tes coureurs les plus précieux pour combler l'écart. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
+      "message": "Ta dette de {debt} CZ$ dépasse le plafond de ta division de {ceiling} CZ$. Si tu es toujours au-dessus du plafond au prochain changement de saison, la direction vendra tes coureurs les plus précieux pour combler l'écart. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
     },
     "debtCeilingForcedSale": {
       "title": "La direction a forcé une vente",
-      "message": "Ta dette de {debt} CZ$ est restée au-dessus du plafond de ta division de {ceiling} CZ$ pendant {streak} saisons de suite, la direction a donc vendu {riders} pour {proceeds} CZ$ et a versé l'argent directement sur tes emprunts. Ta dette est maintenant de {remainingDebt} CZ$ et les transferts restent gelés tant que tu n'es pas repassé sous le plafond. Si tu es toujours au-dessus au prochain changement de saison, la direction revendra. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
+      "message": "Ta dette de {debt} CZ$ est restée au-dessus du plafond de ta division de {ceiling} CZ$ pendant {streak} saisons de suite, la direction a donc vendu {riders} pour {proceeds} CZ$ et a versé l'argent directement sur tes emprunts. Ta dette est maintenant de {remainingDebt} CZ$. Tu ne peux pas contracter de nouvel emprunt tant que tu n'es pas repassé sous le plafond lors d'un changement de saison. Si tu es toujours au-dessus au prochain changement de saison, la direction revendra. Rembourse tes emprunts, vends toi-même des coureurs ou réduis les salaires d'ici là."
     },
     "loanPaidOff": {
       "title": "Emprunt remboursé",
@@ -812,7 +812,8 @@
     "debtCapReached": "Plafond de dette de {ceiling} CZ$ atteint pour cette division",
     "loanMarketPaused": "Le marché est en pause, tu ne peux donc pas prendre de prêt pour l'instant.",
     "loanTeamFrozen": "Ton équipe est gelée, tu ne peux donc pas prendre de nouveau prêt pour l'instant.",
-    "loanTeamFrozenDebt": "Ton équipe a été gelée lors d'un changement de saison car sa dette, sans compter les intérêts de prêt comptabilisés à ce changement, dépassait le plafond de la division. Le gel est levé lors d'un changement de saison où ta dette, comptée de la même façon, est au plafond ou en dessous, et où ton solde n'a pas manqué d'argent pour les salaires à la fois à ce changement et au précédent.",
+    "loanTeamFrozenDebt": "Ton équipe ne peut pas prendre de nouveau prêt, car sa dette dépassait le plafond de la division au changement de saison. Tu peux toujours acheter et vendre des coureurs. Les prêts rouvrent lors d'un changement de saison quand ta dette est au plafond ou en dessous et que tu n'as pas manqué d'argent pour les salaires à deux changements de saison de suite. Les intérêts de prêt comptabilisés au changement ne comptent pas.",
+    "loanTeamFrozenDebtOnly": "Ton équipe ne peut pas prendre de nouveau prêt, car sa dette dépassait le plafond de la division au changement de saison. Tu peux toujours acheter et vendre des coureurs. Les prêts rouvrent lors d'un changement de saison quand ta dette est au plafond ou en dessous. Les intérêts de prêt comptabilisés au changement ne comptent pas.",
     "loanTeamFrozenEmergency": "Ton équipe a été gelée car son solde a manqué d'argent pour les salaires lors de deux changements de saison de suite. Le gel est levé lors d'un changement de saison où ta dette, sans compter les intérêts de prêt comptabilisés à ce changement, est au plafond de la division ou en dessous, et où ton solde n'a pas manqué d'argent pour les salaires à la fois à ce changement et au précédent. Un changement avec salaire quotidien ou sans salaires à payer compte comme un changement sans manque.",
     "loanGateRaceDaysOnly": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici.",
     "loanGateAccountAgeOnly": "Les nouvelles équipes doivent avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Ton équipe a actuellement {accountAgeDays} jour(s).",

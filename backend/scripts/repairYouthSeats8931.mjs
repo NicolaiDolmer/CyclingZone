@@ -30,7 +30,7 @@ import { copenhagenDateString } from "../lib/copenhagenTime.js";
 import { seasonReferenceYear } from "../lib/riderSeasonAge.js";
 import { SQUAD_MAX_AGE, squadCapRpcArgs } from "../lib/squads.js";
 import { computeFrozenSalary, cappedContractTerm } from "../lib/contractSeed.js";
-import { ACADEMY } from "../lib/academyFlag.js";
+import { ACADEMY } from "../lib/academyFlag.ts";
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "../lib/riderOwnershipAudit.ts";
 import { groupLetter } from "../lib/youthPoolAssignment.js";
 import {

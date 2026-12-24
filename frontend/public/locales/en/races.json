@@ -523,7 +523,8 @@
     "tabForm": "Form plan",
     "tabStrategy": "Strategy",
     "tabCalendar": "Calendar",
-    "tryWorkbench": "Try the new planning page"
+    "tryWorkbench": "Try the new planning page",
+    "backToPlanning": "Back to planning"
   },
   "seasonView": {
     "toggleSeason": "Season",
@@ -1131,6 +1132,7 @@
       "move_invalid_body": "Couldn't move the rider. Try again.",
       "move_failed": "Couldn't move the rider. Try again.",
       "selection_captain_required": "Pick a captain among your selected riders.",
+      "selection_captain_or_sprinter_required": "Pick a captain or a sprinter among your selected riders.",
       "selection_captain_not_selected": "Your captain must be one of the selected riders.",
       "selection_co_captain_not_available": "Shared captain isn't available in this race.",
       "selection_co_captain_requires_captain": "A shared captain needs a captain. Pick a captain first.",

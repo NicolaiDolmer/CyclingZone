@@ -68,7 +68,10 @@ test("railName: et navn, der er for bredt til feltet, deles på flere linjer, al
   assert.deepEqual(railName("Jean-Christophe Vandenbroucke-Rochefoucauld", wide, 146).lines, ["Jean-Christophe", "Vandenbroucke-", "Rochefoucauld"], "deles ved bindestregen");
   for (const name of ["Enmellemrumsløsogmegetlangnavn", "Jean-Christophe Vandenbroucke-Rochefoucauld", "Jo Enmellemrumsløsogmegetlangnavn"]) {
     const { lines, size } = railName(name, wide, 146);
-    assert.equal(lines.join("").replace(/\s/g, ""), name.replace(/\s/g, ""));
+    // Et brud midt i et ord har en bindestreg; et ord delt ved mellemrum eller egen bindestreg får ingen ekstra.
+    const plain = (text) => text.replace(/[\s-]/g, "");
+    assert.equal(plain(lines.join("")), plain(name));
+    assert.ok(lines.slice(0, -1).every((line, i) => line.endsWith("-") || name.includes(`${line} ${lines[i + 1].split("-")[0]}`)), lines.join("|"));
     assert.equal(size, 12);
     assert.ok(lines.length <= 3);
     for (const line of lines) assert.ok((wide(line) * size) / 13.5 <= 146, `${line} går ind under ratingen`);

@@ -135,16 +135,16 @@
       "message": "Je team had {streak} seizoenen op rij een noodlening nodig. Het bestuur bevriest transfers tot je financiën stabiliseren."
     },
     "debtCeilingFreeze": {
-      "title": "Transfers bevroren: schuld boven het plafond",
-      "message": "Je schuld van {debt} CZ$ ligt boven het plafond van je divisie van {ceiling} CZ$. Het bestuur bevriest transfers tot je weer onder het plafond zit. Los schuld af of verkoop renners vóór het volgende seizoen, anders dwingt het bestuur een verkoop af."
+      "title": "Je schuld ligt boven het plafond",
+      "message": "Je schuld van {debt} CZ$ ligt boven het plafond van je divisie van {ceiling} CZ$. Je kunt geen nieuwe leningen afsluiten tot je bij een seizoenswissel weer onder het plafond zit. Je kunt nog steeds renners kopen met geld dat je hebt, en renners verkopen op de veiling of via de transferlijst. Als je bij de volgende seizoenswissel nog boven het plafond zit, verkoopt het bestuur renners voor je."
     },
     "debtCeilingFinalWarning": {
       "title": "Eén seizoen voor een gedwongen verkoop",
-      "message": "Je schuld van {debt} CZ$ ligt boven het plafond van je divisie van {ceiling} CZ$ en transfers zijn al bevroren. Als je bij de volgende seizoenswissel nog boven het plafond zit, verkoopt het bestuur je meest waardevolle renners om het gat te dichten. Los leningen af, verkoop zelf renners of verlaag de lonen voor die tijd."
+      "message": "Je schuld van {debt} CZ$ ligt boven het plafond van je divisie van {ceiling} CZ$. Als je bij de volgende seizoenswissel nog boven het plafond zit, verkoopt het bestuur je meest waardevolle renners om het gat te dichten. Los leningen af, verkoop zelf renners of verlaag de lonen voor die tijd."
     },
     "debtCeilingForcedSale": {
       "title": "Het bestuur dwong een verkoop af",
-      "message": "Je schuld van {debt} CZ$ bleef {streak} seizoenen op rij boven het plafond van je divisie van {ceiling} CZ$, dus het bestuur verkocht {riders} voor {proceeds} CZ$ en stopte het geld rechtstreeks in je leningen. Je schuld is nu {remainingDebt} CZ$ en transfers blijven bevroren tot je weer onder het plafond zit. Als je bij de volgende seizoenswissel nog boven het plafond zit, verkoopt het bestuur opnieuw. Los leningen af, verkoop zelf renners of verlaag de lonen voor die tijd."
+      "message": "Je schuld van {debt} CZ$ bleef {streak} seizoenen op rij boven het plafond van je divisie van {ceiling} CZ$, dus het bestuur verkocht {riders} voor {proceeds} CZ$ en stopte het geld rechtstreeks in je leningen. Je schuld is nu {remainingDebt} CZ$. Je kunt geen nieuwe leningen afsluiten tot je bij een seizoenswissel onder het plafond zit. Als je bij de volgende seizoenswissel nog boven het plafond zit, verkoopt het bestuur opnieuw. Los leningen af, verkoop zelf renners of verlaag de lonen voor die tijd."
     },
     "loanPaidOff": {
       "title": "Lening afgelost",
@@ -812,7 +812,8 @@
     "debtCapReached": "Schuldenplafond van {ceiling} CZ$ bereikt voor deze divisie",
     "loanMarketPaused": "De markt is gepauzeerd, dus je kunt nu geen lening nemen.",
     "loanTeamFrozen": "Je team is bevroren, dus je kunt nu geen nieuwe lening nemen.",
-    "loanTeamFrozenDebt": "Je team is bij een seizoenswissel bevroren omdat de schuld, zonder de leningrente die bij die wissel is geboekt, boven het plafond van de divisie lag. De bevriezing wordt opgeheven bij een seizoenswissel waarin je schuld, op dezelfde manier geteld, op of onder het plafond ligt, en je saldo niet zowel bij die wissel als bij de wissel ervoor te kort kwam voor de salarissen.",
+    "loanTeamFrozenDebt": "Je team kan geen nieuwe leningen afsluiten, omdat de schuld bij de seizoenswissel boven het plafond van de divisie lag. Je kunt nog steeds renners kopen en verkopen. Leningen gaan weer open bij een seizoenswissel als je schuld op of onder het plafond ligt en je niet bij twee seizoenswissels op rij geld tekortkwam voor de salarissen. De leningrente die bij de wissel wordt geboekt, telt niet mee.",
+    "loanTeamFrozenDebtOnly": "Je team kan geen nieuwe leningen afsluiten, omdat de schuld bij de seizoenswissel boven het plafond van de divisie lag. Je kunt nog steeds renners kopen en verkopen. Leningen gaan weer open bij een seizoenswissel als je schuld op of onder het plafond ligt. De leningrente die bij de wissel wordt geboekt, telt niet mee.",
     "loanTeamFrozenEmergency": "Je team is bevroren omdat het saldo bij twee seizoenswissels op rij te kort kwam voor de salarissen. De bevriezing wordt opgeheven bij een seizoenswissel waarin je schuld, zonder de leningrente die bij die wissel is geboekt, op of onder het plafond van de divisie ligt, en je saldo niet zowel bij die wissel als bij de wissel ervoor te kort kwam voor de salarissen. Een wissel met dagloon of zonder salarissen om te betalen telt als een wissel zonder tekort.",
     "loanGateRaceDaysOnly": "Nieuwe teams moeten {minRaceDays} koersdag(en) hebben gereden voordat ze een lening kunnen afsluiten. Je hebt er tot nu toe {raceDaysRun} gereden.",
     "loanGateAccountAgeOnly": "Nieuwe teams moeten {minAccountAgeDays} dag(en) oud zijn voordat ze een lening kunnen afsluiten. Je team is nu {accountAgeDays} dag(en) oud.",

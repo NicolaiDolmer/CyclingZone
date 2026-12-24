@@ -72,7 +72,8 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
   /**
    * Svaret uden at vente: kun det seneste viewers svar, inden for samme TTL og generation som laesningen selv.
    * null = ukendt (kalderen opfoerer sig som foer svaret kom). En laengere `maxAge` giver ogsaa et aeldre svar; det
-   * maa kun bruges til at vente paa det nye, aldrig til at sende spilleren et sted hen (#8419).
+   * maa kun bruges, mens det nye svar hentes, eller naar det ikke kunne hentes, og kun hvis alle sider, der kan sende
+   * spilleren til hinanden, bruger det ens (#8419).
    */
   const peek = (maxAge = SESSION_READ_TTL_MS): T | null => {
     if (!settled || settled.generation !== generation || settled.authorization !== previousAuthorization) return null;

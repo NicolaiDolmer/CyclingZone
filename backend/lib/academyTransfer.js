@@ -39,7 +39,7 @@
 import { notifyTeamOwner, notifyIfContractExpiresThisSeason } from "./notificationService.js";
 import { computeFrozenSalary, cappedContractTerm, contractOnAcquirePatch } from "./contractSeed.js";
 import { getTeamMarketState } from "./marketUtils.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { LAUNCH_REFERENCE_YEAR } from "./riderProgressionEngine.js";
 import { countOngoingRaceEntries } from "./raceEntryCleanup.js";
 import { findPendingGraduation } from "./academyGraduation.js";

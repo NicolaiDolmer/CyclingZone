@@ -9,7 +9,7 @@ import {
   NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE,
   dayEffort, dayFields, dayLoad, daysOverLimit, injuredSlots, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
   bulkPlan, readStoredFlag, settledDayFields, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
-  writeForEffort, writeForTraining, writeStoredFlag, yourDay,
+  writeForEffort, writeForTraining, writeStoredFlag, yourDay, type Field,
   bulkPlanLevels, effortOfIntensity, effortOfLevel, fieldEfforts, levelForDayEntry, levelOfEffort, planEffort,
   settledFieldEfforts, showsInjuryRisk, writeForLevel, writeForTrainingAtLevel,
   STATUS_TONE, DAY_LOADS, assistantVerdict, statusWordKey,
@@ -718,4 +718,25 @@ test("#9339 TodayR5: det skadede pas er tekst, ikke en knap, og de tre tekster f
     const { yourDay: y } = JSON.parse(readFileSync(join(here, `../../../../public/locales/${lang}/trainingR5.json`), "utf8"));
     assert.ok(y.injured && y.onSlots.includes("{list}") && y.slotRange.includes("{from}") && y.slotRange.includes("{to}"), lang);
   }
+});
+
+// --- #9173 og #8026: ryttere med eget program paa holdlinjen -------------------------------
+
+test("#9173 ID-20 holdlinjen: en rytter med program er kun med, når der er et pas at gemme i dag", () => {
+  const free = { id: "p", racing: false, fields: Array(5).fill("tempo") as Field[], onProgram: true };
+  assert.deepEqual(teamLine(new Set(), [free]).ids, ["p"]);
+  const injured = { ...free, fields: Array(5).fill(INJURED) as Field[] };
+  assert.deepEqual(teamLine(new Set(), [injured]).ids, [], "skadet hele dagen: valget gælder kun i dag, så der er intet at gemme");
+  assert.deepEqual(teamLine(new Set(), [{ ...injured, onProgram: false }]).ids, ["p"], "uden program er valget hans plan og gælder, når han er rask (#9339)");
+  const race = { ...free, racing: true, raceFieldsKnown: true, fields: ["tempo", "tempo", STAGE, "tempo", "tempo"] as Field[] };
+  assert.deepEqual(teamLine(new Set(), [race]).ids, ["p"], "løb i ét pas: de andre fire får valget");
+  assert.deepEqual(teamLine(new Set(), [{ ...race, fields: Array(5).fill(STAGE) as Field[] }]).ids, [], "løb i alle fem pas");
+  assert.deepEqual(teamLine(new Set(), [{ ...race, fields: [INJURED, INJURED, STAGE, INJURED, INJURED] as Field[] }]).ids, [], "styrtet i dagens løb: intet frit pas tilbage");
+});
+
+test("#9173 ID-43 holdlinjen: kan dagens valg ikke gemmes, er ryttere med program ikke med", () => {
+  const off = { id: "p", racing: false, fields: Array(5).fill("tempo") as Field[], onProgram: true, todayOff: true };
+  const plain = { ...off, id: "q", onProgram: false, todayOff: false };
+  assert.deepEqual(teamLine(new Set(), [off, plain]), { kind: "team", ids: ["q"] });
+  assert.deepEqual(teamLine(new Set(["p"]), [off, plain]), { kind: "selected", ids: [] }, "en markering bliver aldrig til hele holdet");
 });

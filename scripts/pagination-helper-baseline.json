@@ -3,8 +3,8 @@
   "files": {
     "backend/lib/academyBoardGift.ts": 2,
     "backend/lib/academyGraduation.js": 2,
-    "backend/lib/academyGraduationSweep.js": 1,
-    "backend/lib/academyHealSweep.js": 1,
+    "backend/lib/academyGraduationSweep.ts": 1,
+    "backend/lib/academyHealSweep.ts": 1,
     "backend/lib/academyIntake.js": 2,
     "backend/lib/academyIntakeReconcile.js": 2,
     "backend/lib/academyOfferProtection.ts": 1,
