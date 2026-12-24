@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMarketData } from "../data/marketData.ts";
@@ -1305,8 +1306,18 @@ export default function TransfersPage() {
   // sort+retning). Samme { sort, dir } uanset indgang, så de aldrig kan
   // komme i konflikt.
   const [marketSortState, setMarketSortState] = useState({ sort: "listed", dir: "desc" });
+  // Bedste rolle nu findes kun i den færdige tabel; ellers gælder de nyeste først, også ved næste tryk.
+  function shownSort(state) {
+    return state.sort === "bestRole" && !standardDesktop ? NEWEST_FIRST : state;
+  }
+  // Knappen forsvinder, når den er brugt; så flyttes tastaturets plads til teksten, der læses op.
+  const sortNoteRef = useRef(/** @type {HTMLSpanElement | null} */ (null));
+  function sortNewestFirst() {
+    flushSync(() => setMarketSortState(NEWEST_FIRST));
+    sortNoteRef.current?.focus();
+  }
   function handleMarketSort(key) {
-    setMarketSortState((cur) => cycleSortState(cur, key, MARKET_SORT_DESC_FIRST_KEYS));
+    setMarketSortState((cur) => cycleSortState(shownSort(cur), key, MARKET_SORT_DESC_FIRST_KEYS));
   }
   // #9011: markedet er en DataTable (rytterdatabasens TASTE-tabel). Rækkens
   // handlinger bor i et ark (bundark på telefon, panel på computer).
@@ -1325,7 +1336,7 @@ export default function TransfersPage() {
   const standardDesktop = tableEngine.standard && !isMobile;
   const roomyBar = useMediaQuery("(min-width: 1400px)");
   // Bedste rolle nu findes kun i den færdige tabel på computer; uden den står de nyeste øverst.
-  const { sort: marketSort, dir: marketSortDir } = marketSortState.sort === "bestRole" && !standardDesktop ? NEWEST_FIRST : marketSortState;
+  const { sort: marketSort, dir: marketSortDir } = shownSort(marketSortState);
   const [marketShown, setMarketShown] = useState(/** @type {string[] | null} */ (null));
   const { t: tTypes, i18n } = useTranslation("riderTypes");
   const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
@@ -1912,9 +1923,9 @@ export default function TransfersPage() {
   // På en smallere skærm ville titellinjen få en linje mere; så står teksten i tællelinjen, der altid kan ses.
   const sortNote = (hiddenSort || canSortNewest) ? (
     <>
-      {hiddenSort && <span className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>}
+      {hiddenSort && <span ref={sortNoteRef} tabIndex={-1} className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>}
       {canSortNewest && (
-        <button type="button" data-testid="market-sort-newest" onClick={() => setMarketSortState(NEWEST_FIRST)} className="whitespace-nowrap text-xs text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">
+        <button type="button" data-testid="market-sort-newest" onClick={sortNewestFirst} className="min-h-7 whitespace-nowrap text-xs text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">
           {t("marketSort.newest")}
         </button>
       )}

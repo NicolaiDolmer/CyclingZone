@@ -218,8 +218,10 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
       const prefs = mergeServerPrefs(state.prefs, server);
       const saveState = { ...state.saveState };
       // Regel 4: kontoens tekst er udgangspunktet, og de ventende aendringer laegges ovenpaa.
+      // Alle udgangspunkter foerst: en aendring kan laese de andre valg og maa ikke se en foreloebig tekst.
+      for (const key of pending.keys()) prefs[key] = server[key] ?? baseText.get(key);
       for (const [key, changes] of pending) {
-        const applied = applyChanges(server[key] ?? baseText.get(key), changes, prefs);
+        const applied = applyChanges(prefs[key], changes, prefs);
         pending.set(key, applied.kept);
         if (applied.tooLong) saveState[key] = "too_long";
         prefs[key] = applied.text;

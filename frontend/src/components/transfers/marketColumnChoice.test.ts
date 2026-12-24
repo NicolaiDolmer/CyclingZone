@@ -152,6 +152,12 @@ test("et klik, før kontoens valg er hentet, laver ikke et gammelt valg om", asy
   const three = await run({ [ORDER]: "price,seller,age" }, hide("salary"));
   assert.deepEqual(now(...three), ["salary"]);
   assert.equal(roleShown(...three), false);
+  // To klik før svaret: rækkefølgen af dem må ikke betyde noget.
+  for (const both of [[hide("salary"), move], [move, hide("salary")]]) {
+    const run2 = await run({ [ORDER]: "price,seller,age" }, (store) => Promise.all(both.map((act) => act(store))));
+    assert.deepEqual(now(...run2), ["salary"]);
+    assert.equal(roleShown(...run2), false);
+  }
   // Har kontoen intet valg, gælder den nye standard.
   assert.deepEqual([...now(...(await run({}, hide("salary"))))].sort(), ["listed", "salary", "seller"]);
 });
