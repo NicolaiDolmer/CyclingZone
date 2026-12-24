@@ -135,6 +135,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
   "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
+  "empty_states_9447", // #9447 tomme sider med rigtigt indhold (off; ?emptyStates=1 viser dem)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
   "team_class_per_stage_9357", // #9357 Hjaelp: holdklassementet pr. etape (binaert, off)
   "season_transition_reminder_enabled", // #7250 Hjaelp: paamindelsen foer saesonskiftet (binaert, off)
@@ -318,6 +319,18 @@ export function previewShortcutsEnabled() {
   }
 }
 
+// #9447: de nye tomme sider er off som i prod; ?emptyStates=1 taender dem paa preview (huskes).
+export function previewEmptyStatesEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("emptyStates");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_empty_states", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_empty_states", "0");
+    return localStorage.getItem("cz_mock_empty_states") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function previewTanstackTableEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("tanstackTable");
@@ -420,6 +433,7 @@ function playerFlags() {
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "auctions_cross_season_8875") return [key, previewCrossSeasonEnabled()];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
+    if (key === "empty_states_9447") return [key, previewEmptyStatesEnabled()];
     // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.
     if (key === "development_xp_model") return [key, previewXpLinesActive()];
     if (TRAINING_PROD_ON_KEYS.includes(key)) return [key, true];

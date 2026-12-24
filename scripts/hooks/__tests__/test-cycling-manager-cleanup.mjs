@@ -30,6 +30,7 @@ const old = new Date((NOW_EPOCH - 3 * 3600) * 1000);
 const hasPwsh = spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0;
 // Arkiv og sessionsliste ligger ved siden af repoet, aldrig i OneDrive eller ~/.claude.
 const runHook = (cwd, env = {}) => spawnSync(bash, ['--noprofile', '--norc', hook], { cwd, encoding: 'utf8', input: '{}', env: { ...process.env, CZ_WORKTREE_ARCHIVE_ROOT: join(cwd, '../archive'), CZ_CLAUDE_SESSIONS_DIR: join(cwd, '../sessions'), CZ_CLEANUP_NOW_EPOCH: String(NOW_EPOCH), ...env } });
+const lockOf = (repo, name) => { const f = join(repo, '.git/worktrees', name, 'locked'); return existsSync(f) ? readFileSync(f, 'utf8') : null; };
 const cleanupLog = (repo) => readFileSync(join(repo, '.claude/run/worktree-cleanup.log'), 'utf8');
 
 // Engangs-repo med origin hvis sti indeholder repo-navnet (hookens fjernsikring).
@@ -134,6 +135,7 @@ test('samlet pwsh-fjernelse: indeks-mapping og apostrof i sti', { skip: !hasPwsh
     assert.equal(res.status, 0, res.stderr);
     assert.equal(existsSync(quoted), false, 'worktree med apostrof skal vaere fjernet');
     assert.equal(existsSync(locked), true, 'laast worktree skal blive');
+    assert.equal(readdirSync(join(base, 'archive'), { recursive: true }).some((p) => p.includes('a-locked')), false, 'et laast worktree arkiveres ikke igen og igen');
     const bs = branches(repo);
     assert.equal(bs.includes('claude/quoted'), false, 'grenen for det fjernede worktree skal vaere slettet');
     assert.equal(bs.includes('claude/locked'), true, 'grenen for det beholdte worktree skal blive');
@@ -152,13 +154,37 @@ test('en levende session i mappen: worktree og orphan roeres ikke, og der vises 
     utimesSync(live, old, old);
     mkdirSync(join(base, 'sessions'));
     for (const [pid, cwd] of [[process.pid, live], [process.ppid, join(orphan, 'x')]]) writeFileSync(join(base, 'sessions', `${pid}.json`), JSON.stringify({ pid, cwd }));
+    // 22-23/12 blev 6 af 10 koersler afbrudt efter 10 s, og hentningen er det langsomme. Origins
+    // upload-pack koerer under hentningen og kopierer laasen, som skal vaere sat FOER den.
+    const p = (...s) => join(base, ...s).replaceAll('\\', '/');
+    git(repo, 'config', 'remote.origin.uploadpack', `echo ja > '${p('hentet')}'; cp '${p('repo/.git/worktrees/live/locked')}' '${p('laas-under-hentning')}'; git-upload-pack`);
     const res = runHook(repo);
     assert.equal(res.status, 0, res.stderr);
     assert.equal(res.stdout, '');
+    assert.equal(existsSync(p('hentet')), true, 'proeven skal faktisk have set hentningen');
+    assert.equal(existsSync(p('laas-under-hentning')), true, 'laasen manglede, da hentningen gik i gang');
     assert.equal(existsSync(join(live, 'a.txt')), true, 'sessionens worktree skal vaere uroert');
+    assert.match(lockOf(repo, 'live') ?? '', /^cz-session/, 'mappen skal vaere laast, saa gamle kopier af hooken ogsaa lader den vaere');
+    assert.equal(lockOf(repo, 'active'), null, 'en mappe uden session laases ikke');
     assert.equal(branches(repo).includes('claude/live'), true);
     assert.equal(existsSync(join(orphan, 'x/f')), true, 'mappen med en session skal vaere uroert');
     assert.equal(existsSync(join(base, 'archive')), false, 'intet skal vaere arkiveret');
+  } finally { rmSync(base, { recursive: true, force: true }); }
+});
+
+test('sessionen er slut: laasen fjernes, og mappen ryddes i samme koersel', { skip: !hasPwsh }, () => {
+  const { base, repo } = setup('CyclingZone-origin');
+  try {
+    const done = join(repo, '.claude/worktrees/done');
+    git(repo, 'branch', 'claude/done', 'main~1');
+    git(repo, 'worktree', 'add', '-q', done, 'claude/done');
+    git(repo, 'worktree', 'lock', '--reason', 'cz-session: proeve', done);
+    utimesSync(done, old, old);
+    mkdirSync(join(base, 'sessions'));
+    const res = runHook(repo);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(existsSync(done), false);
+    assert.equal(branches(repo).includes('claude/done'), false);
   } finally { rmSync(base, { recursive: true, force: true }); }
 });
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateToOrdinal, monthTicks, formatOrdinalShort, formatRaceDateLabel, statusMeta, riderFullName, railNameLines, nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces, placeAxisLabels } from "./plannerShared.js";
+import { dateToOrdinal, monthTicks, formatOrdinalShort, formatRaceDateLabel, statusMeta, riderFullName, railName, railNameLines, nextPlannableSeason, effectivePlannerFilter, plannerDivisions, defaultPlannerDivision, plannerBoardRaces, placeAxisLabels } from "./plannerShared.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -58,6 +58,20 @@ test("railNameLines: lange navne deles på to linjer og afkortes aldrig", () => 
     const lines = railNameLines(name);
     assert.equal(lines.join(" "), name);
     assert.ok(lines.length <= 2);
+  }
+});
+
+test("railName: et navn, der er for bredt til feltet, deles på flere linjer, aldrig færre tegn og aldrig under 12", () => {
+  const wide = (text) => text.length * 7;
+  assert.deepEqual(railName("Lars Vermeulen", wide, 146), { lines: ["Lars Vermeulen"], size: 13.5 });
+  assert.deepEqual(railName("Wilhelmina Wolfsberger", wide, 146), { lines: ["Wilhelmina", "Wolfsberger"], size: 13.5 }, "22 tegn, men for bredt");
+  assert.deepEqual(railName("Jean-Christophe Vandenbroucke-Rochefoucauld", wide, 146).lines, ["Jean-Christophe", "Vandenbroucke-", "Rochefoucauld"], "deles ved bindestregen");
+  for (const name of ["Enmellemrumsløsogmegetlangnavn", "Jean-Christophe Vandenbroucke-Rochefoucauld", "Jo Enmellemrumsløsogmegetlangnavn"]) {
+    const { lines, size } = railName(name, wide, 146);
+    assert.equal(lines.join("").replace(/\s/g, ""), name.replace(/\s/g, ""));
+    assert.equal(size, 12);
+    assert.ok(lines.length <= 3);
+    for (const line of lines) assert.ok((wide(line) * size) / 13.5 <= 146, `${line} går ind under ratingen`);
   }
 });
 
