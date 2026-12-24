@@ -39,7 +39,7 @@
 // det eksisterende sweep over med default-kæden. Ejer-beslutning i #5133:
 // manageren skal have sit valg frem for at få udfaldet trukket ned over hovedet.
 
-import { isAcademyEnabled } from "./academyFlag.js";
+import { isAcademyEnabled } from "./academyFlag.ts";
 import { notifyTeamOwner } from "./notificationService.js";
 import {
   GRADUATION_READY_TYPE,
