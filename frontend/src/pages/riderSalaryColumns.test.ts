@@ -29,6 +29,19 @@ test("hver kolonneliste med løn henter også det tal, lønnen regnes ud fra", (
   assert.deepEqual(missing, []);
 });
 
+// Sider, der kan vise en rytter uden hold, skal også hente kontraktens slut og holdet.
+// Uden dem viser isSalaryEstimate den gamle løn fra en udløbet kontrakt.
+test("sider med ryttere uden hold henter kontraktens slut og holdet", () => {
+  for (const page of ["pages/RiderStatsPage.jsx", "pages/RidersPage.jsx", "pages/WatchlistPage.jsx", "data/auctionData.ts"]) {
+    const lists = riderColumnLists(readFileSync(path.join(SRC, page), "utf8")).filter((text) => /\bcurrent_production_value\b/.test(text));
+    assert.ok(lists.length > 0, page);
+    for (const text of lists) {
+      assert.match(text, /\bcontract_end_season\b/, page);
+      assert.match(text, /(?<!:)\bteam_id\b/, page);
+    }
+  }
+});
+
 test("uden lønaftale følger den viste løn rytteren; en fastsat løn vises uændret", () => {
   assert.notEqual(getRiderSalary({ salary: null, current_production_value: 10000 }), getRiderSalary({ salary: null }));
   assert.equal(getRiderSalary({ salary: 900, current_production_value: 10000 }), 900);

@@ -56,12 +56,12 @@ import { useAuctionBidding } from "../lib/useAuctionBidding";
 import { useAuctionDeepLink } from "../lib/auctionDeepLink.ts";
 import { formatNumber } from "../lib/intl";
 import { resolveApiError } from "../lib/apiError";
-import { computeBidValueDelta, getRiderSalary, getRiderMarketValue, formatCz } from "../lib/marketValues.js";
+import { computeBidValueDelta, getRiderSalary, isSalaryEstimate, getRiderMarketValue, formatCz } from "../lib/marketValues.js";
 import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
 import { parseAmountInput } from "../lib/amountInput.js";
 import { riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
-import { ageBadgeKey, retirementRiskBadgeKey, ageForSeason } from "../lib/riderAge";
+import { ageBadgeKey, retirementRiskBadgeKey, ageForSeason, seasonNumberFromReferenceYear } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { SortIndicator, SORT_BUTTON } from "../components/ui/SortableTh.jsx";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
@@ -591,8 +591,8 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
             <ValueDeltaBadge valueDelta={valueDelta} ns="auctions" className="ms-1 text-2xs" />
           </SheetFact>
           <SheetFact label={t("auctions:table.salary")}>
-            {formatCz(getRiderSalary(r))}
-            {r?.contract_end_season ? (
+            {formatCz(getRiderSalary(r, seasonNumberFromReferenceYear(ctx.seasonYear)))}
+            {r?.contract_end_season && !isSalaryEstimate(r, seasonNumberFromReferenceYear(ctx.seasonYear)) ? (
               <span className="ms-1 text-2xs text-cz-3">{t("auctions:card.contractExpires", { season: r.contract_end_season })}</span>
             ) : null}
           </SheetFact>
@@ -1773,7 +1773,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       header: t("auctions:table.salary"),
       sortKey: "salary",
       numeric: true,
-      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderSalary(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderSalary(a.rider, seasonNumberFromReferenceYear(ctx.seasonYear)))}</span>,
     },
     {
       key: "bidTime",

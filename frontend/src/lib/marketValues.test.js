@@ -9,7 +9,7 @@ import {
   formatCz,
   getMinimumAuctionBid,
   getRiderMarketValue,
-  getRiderSalary,
+  getRiderSalary, isSalaryEstimate,
   salaryBoundToValueBound,
 } from "./marketValues.js";
 
@@ -272,4 +272,24 @@ test("getMinimumAuctionBid er aldrig 0, og ingen andre beløb ændres", () => {
     assert.equal(getMinimumAuctionBid(price, { hasActiveBid: false }), withoutBid, `${price} uden bud`);
     assert.equal(getMinimumAuctionBid(price, { hasActiveBid: true }), withBid, `${price} med bud`);
   }
+});
+
+// Vist løn for en rytter uden hold: som ved køb, hvis kontrakten er udløbet eller
+// ufuldstændig (ejer 24/12). Samme regel som contractRanOut i backendens
+// auctionSeasonChange8875.ts, og den følger den aktive sæson.
+const wage = (extra) => ({ salary: 900, current_production_value: 10000, team_id: null, contract_end_season: 5, ...extra });
+const fresh = getRiderSalary({ salary: null, current_production_value: 10000 });
+for (const [name, rider, season, estimated] of [
+  ["udløbet", wage(), 6, true],
+  ["mangler slut", wage({ contract_end_season: null }), 6, true],
+  ["løber i denne sæson", wage({ contract_end_season: 6 }), 6, false],
+  ["samme kontrakt efter sæsonskiftet", wage({ contract_end_season: 6 }), 7, true],
+  ["gratis kontrakt, der løber", wage({ salary: 0, contract_end_season: 7 }), 6, false],
+  ["udløbet, men på hold", wage({ team_id: "t1" }), 6, false],
+  ["ukendt sæson", wage(), null, false],
+  ["holdet er ikke hentet", wage({ team_id: undefined }), 6, false],
+  ["uden gemt løn", wage({ salary: null }), 6, true],
+]) test(`vist løn, rytter uden hold: ${name}`, () => {
+  assert.equal(isSalaryEstimate(rider, season), estimated);
+  assert.equal(getRiderSalary(rider, season), estimated ? fresh : rider.salary);
 });
