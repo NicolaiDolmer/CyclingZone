@@ -21,7 +21,10 @@
       {"op":"node","check":"O06","script":"p0.mjs","args":["--part=stop","--kill=write:3"],"timeoutS":120,"exit":137},
       {"op":"node","check":"O07","script":"p0.mjs","args":["--part=stopped"],"timeoutS":120},
       {"op":"fresh","check":"O08","name":"base"},
-      {"op":"node","check":"O09","script":"p0.mjs","args":["--part=clean"],"timeoutS":120}
+      {"op":"node","check":"O09","script":"p0.mjs","args":["--part=clean"],"timeoutS":120},
+      {"op":"node","check":"O10","script":"p0.mjs","args":["--part=mess"],"timeoutS":120},
+      {"op":"snapshot","check":"O11","name":"base"},
+      {"op":"clock","check":"O12","plusMinutes":600}
     ],
     "K1": [
       {"op":"clock","check":"O10","at":"2026-12-26T15:57:00Z"},

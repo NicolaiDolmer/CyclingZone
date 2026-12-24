@@ -11,6 +11,7 @@ import {
   planningModeFrom,
   racesOnDate,
   startColumnFor,
+  tacticsStartIndex,
   PLANNING_MODES,
   PLANNING_VIEWS,
 } from "./planningViews.ts";
@@ -143,6 +144,20 @@ test("vagten for ugemt arbejde kender en husket Sæson på telefonen, før adres
   assert.deepEqual(season, { surface: "season", day: null, scope: "mine", raceId: "næste", week: false });
   assert.deepEqual(place("race=r1", "season"), { surface: null, day: null, scope: "mine", raceId: "r1", week: true });
   assert.equal(place("day=4&scope=others", null).surface, "distribute");
+  // ?day=auto er ogsaa dags-tavlen: serveren vaelger dagen.
+  const auto = place("day=auto", null);
+  assert.deepEqual(auto, { surface: "distribute", day: null, scope: "mine", raceId: "næste", week: false });
+  assert.equal(moveConfirmKey(auto, place("race=r1", null), { season: false, board: true, race: false, draft: false }), "racehub.leaveUnsaved", "tavlens kladde går ikke tabt uden spørgsmål");
   const dirty = { season: true, board: false, race: false, draft: false };
   assert.equal(moveConfirmKey(season, place("race=r1", "season"), dirty), "matrix.leaveUnsaved", "en ugemt sæsonplan går ikke tabt uden spørgsmål");
+});
+
+test("Taktik aabner paa den naeste etape, der kan faa taktik, ikke paa en koert", () => {
+  const at = (stagesCompleted: number, extra = {}) => tacticsStartIndex({ total: 4, stagesCompleted, raceFinished: false, nowMs: 0, ...extra });
+  assert.equal(at(0), 0);
+  assert.equal(at(2), 2);
+  // Etape 3 er paa vejen: den er laast, saa etape 4 er den naeste.
+  const schedule = [{ stage_number: 3, scheduled_at: "2026-10-03T12:00:00Z" }, { stage_number: 4, scheduled_at: "2026-10-04T12:00:00Z" }];
+  assert.equal(at(2, { schedule, nowMs: Date.parse("2026-10-03T13:00:00Z") }), 3);
+  assert.equal(at(4, { raceFinished: true }), 3, "et koert loeb viser sidste etape");
 });

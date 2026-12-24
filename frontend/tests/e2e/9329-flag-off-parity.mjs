@@ -5,10 +5,11 @@
 //   node tests/e2e/9329-flag-off-parity.mjs <baseURL før> <baseURL efter>
 import { chromium } from "@playwright/test";
 import { writeFileSync } from "node:fs";
+import { RIVAL_TEAM } from "./fixtures.js";
 import { openRiders } from "./lib/riders-standard-table.ts";
 
 const [BEFORE, AFTER] = process.argv.slice(2);
-const PATHS = ["/riders", "/riders?min_age=20", "/auctions", "/transfers", "/team", "/watchlist", "/standings"];
+const PATHS = ["/riders", "/riders?min_age=20", "/auctions", "/transfers", "/team", "/watchlist", "/standings", "/standings?tab=riders", "/standings?tab=global", `/teams/${RIVAL_TEAM.id}`];
 const SIZES = [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
 
 const browser = await chromium.launch();
@@ -27,7 +28,7 @@ for (const size of SIZES) {
         await page.waitForTimeout(800);
         const html = await page.locator("#root").innerHTML();
         const result = {
-          html: html.replace(/_r_[0-9a-z]+_/g, "_r_").replace(/(\/assets\/[\w.]+?)-[\w-]{8}\./g, "$1.").replaceAll(baseURL, ""),
+          html: html.replace(/_r_[0-9a-z]+_/g, "_r_").replace(/react-aria\d+-/g, "react-aria-").replace(/class="([^"]*)"/g, (_, c) => `class="${c.trim().split(/\s+/).join(" ")}"`).replace(/(\/assets\/[\w.]+?)-[\w-]{8}\./g, "$1.").replaceAll(baseURL, ""),
           image: (await page.screenshot({ animations: "disabled" })).toString("base64"),
           rows: await page.locator("tbody tr").count(),
         };

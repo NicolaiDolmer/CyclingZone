@@ -1,0 +1,25 @@
+{
+  "version": "7.717",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "season_change_page_9785",
+      "topic": "Season change",
+      "area": "interface",
+      "en": {
+        "title": "Try the new season change page",
+        "body": "The line at the top of your dashboard and in the Calendar opens a page with what your team should do before Saturday, and what happens when. Tell me if anything on it doesn't match your team."
+      },
+      "da": {
+        "title": "Prøv den nye side om sæsonskiftet",
+        "body": "Linjen øverst på forsiden og i Kalender åbner en side med det, dit hold skal nå inden lørdag, og hvad der sker hvornår. Skriv til mig, hvis noget på den ikke passer med dit hold."
+      },
+      "refs": [
+        9785
+      ]
+    }
+  ]
+}

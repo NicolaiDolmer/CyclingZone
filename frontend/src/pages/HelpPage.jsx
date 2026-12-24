@@ -670,6 +670,7 @@ const FAQ_KEYS = [
   "flatCobblesHardTrainingFaq",
   "fatigueInjuryThresholdFaq",
   "seasonPlanner",
+  "seasonPlannerNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   // #4212/#4271: kort overbliks-svar FØR de tre detalje-svar nedenfor (hvad,
   // hvornår, pris i én kort tekst — detaljerne bor stadig i de tre der følger).
   "peakWhatItDoes",
@@ -679,7 +680,9 @@ const FAQ_KEYS = [
   // regnet med den siden 13/7.
   "peakValue",
   "peakPayback",
+  "peakPaybackNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "raceSignupFaq",
+  "raceSignupFaqNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "raceClassificationsFaq",
   "raceJerseysFaq",
   "raceRouteRealismFaq",
@@ -736,6 +739,7 @@ const FAQ_KEYS = [
   "season0To1SpecialCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "season1RaceCalendarFaq",
   "overlappingRaces",
+  "overlappingRacesNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "stageRaceLockout",
   "autoSelect",
   "teamStrategyFaq",
