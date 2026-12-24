@@ -27,6 +27,9 @@ async function openLanguage(page: Page, lang: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** 1440 px på Windows: sidens rullebjælke tager 15 px, og prøvernes browser viser den ikke. */
+const WITH_SCROLLBAR = 1425;
+
 test.describe("computer", () => {
   test.skip(({ isMobile }) => isMobile, "standardens form gælder computeren");
 
@@ -41,12 +44,14 @@ test.describe("computer", () => {
   });
 
   test("tændt: standardens rækkefølge med alle evner sidst, og rækkerne er 42 px, hvor der er smalt", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width: WITH_SCROLLBAR, height: 900 });
     await openSquad(page, { tableSwitch: true });
     await expect(standard(page)).toHaveAttribute("data-table-form", "table");
     expect(await headKeys(page)).toEqual([...LEADING, ...ABILITIES, "action"]);
     const heights = await rows(page).evaluateAll((trs) => [...new Set(trs.map((tr) => Math.round(tr.getBoundingClientRect().height * 10) / 10))]);
     expect(heights).toEqual([42]);
+    // Lille tekst er kun til lange ord på es og nl; på dansk er den 14 px som i dag.
+    await expect(standard(page).locator("table")).toHaveAttribute("data-two-lines", "");
     expect(await clipped(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
@@ -54,7 +59,7 @@ test.describe("computer", () => {
   // Ejer 23/12: kolonner som i dag, intet skåret af. Kun evnerne må ligge bag rulningen.
   test("1440 px: alt fra Nation til Omdømme og Handling ses uden vandret rul på alle fem sprog", async ({ page }) => {
     test.setTimeout(90_000);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width: WITH_SCROLLBAR, height: 900 });
     await openSquad(page, { tableSwitch: true });
     for (const lang of ["da", "en", "es", "fr", "nl"]) {
       await openLanguage(page, lang);
@@ -188,6 +193,20 @@ test.describe("computer", () => {
         await expect(page).toHaveURL(/sort=/);
         const after = await layout(page);
         expect.soft(Math.max(...after.widths.map((w, i) => Math.abs(w - first.widths[i]))), `${lang}: spring ved sortering`).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+
+  for (const width of [1440, 1920]) {
+    test(`${width} px: et filter frem og tilbage får ikke tabellen til at rulle`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openSquad(page, { tableSwitch: true, prefs: { table_hidden_columns_team: ABILITIES.join(",") } });
+      for (const group of ["Seniorer", "U23", "Seniorer", "U23"]) {
+        const before = await rows(page).count();
+        await page.getByRole("button", { name: new RegExp(`^${group}`) }).first().click();
+        await expect.poll(() => rows(page).count()).not.toBe(before);
+        const now = await layout(page);
+        expect.soft({ group, scroll: now.scroll, seen: now.reputationSeen }).toEqual({ group, scroll: 0, seen: true });
       }
     });
   }

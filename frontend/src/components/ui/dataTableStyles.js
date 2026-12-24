@@ -163,7 +163,7 @@ function gutter(compact, tight) {
 // #9147: de fastlåste hjørneceller (navn til venstre, handling/byd-blok til
 // højre) får et lag over resten af overskriften. Med ét fælles table-head-lag
 // malede de senere <th> oven på "Rytter", når tabellen blev rullet vandret.
-/** @param {{ numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, compact?: boolean, tight?: boolean | "matrix", dense?: boolean, stickyHeader?: boolean, wrap?: boolean }} [opts] */
+/** @param {{ numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, compact?: boolean, tight?: boolean | "matrix" | "beforeMatrix", dense?: boolean, stickyHeader?: boolean, wrap?: boolean }} [opts] */
 export function thClass({ numeric = false, sticky = false, stickyEnd = false, compact = false, tight = false, dense = false, stickyHeader = true, wrap = false } = {}) {
   const layer = sticky || stickyEnd ? "z-table-corner" : "z-table-head";
   const base =
@@ -175,7 +175,7 @@ export function thClass({ numeric = false, sticky = false, stickyEnd = false, co
 
 // Zone-kanter (2px semi-opaque separator) ERSTATTER den ordinære 1px toplinje
 // på boundary-rækken — to border-top-utilities på samme celle er udefineret.
-/** @param {{ numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, zone?: string | null, edgeTop?: boolean, edgeBottom?: boolean, compact?: boolean, tight?: boolean | "matrix", dense?: boolean }} [opts] */
+/** @param {{ numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, zone?: string | null, edgeTop?: boolean, edgeBottom?: boolean, compact?: boolean, tight?: boolean | "matrix" | "beforeMatrix", dense?: boolean }} [opts] */
 export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zone = null, edgeTop = false, edgeBottom = false, compact = false, tight = false, dense = false } = {}) {
   const z = ZONES[zone];
   const rules = [
@@ -208,7 +208,7 @@ export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zo
 //   rows: nødform, når to tekster ellers ville støde sammen: 11 px på hver sin linje.
 // `fill` (#9329): den færdige tabel er så bred som sit indhold, så et ønske ville gøre kolonnen
 // bredere. Her kræver summen kun sit bredeste ord og fylder ellers den kolonne, der er.
-/** @param {{ label?: boolean, numeric?: boolean, tight?: boolean | "matrix", keep?: boolean, fill?: boolean }} [opts] */
+/** @param {{ label?: boolean, numeric?: boolean, tight?: boolean | "matrix" | "beforeMatrix", keep?: boolean, fill?: boolean }} [opts] */
 export function summaryTextClass({ label = false, numeric = false, tight = false, keep = false, fill = false } = {}) {
   return [
     fill ? "w-min min-w-full" : "",
@@ -233,7 +233,7 @@ const SUMMARY_ROWS =
 // ::before, fordi en celles egne kanter og runde hjørner ikke følger med en sticky
 // celle i en tabel med `border-collapse`. Topkanten er en hairline, ingen skygge.
 // 40 px høj på én linje. Telefonen: runde hjørner kun øverst, hairline hele vejen rundt.
-/** @param {{ label?: boolean, numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, compact?: boolean, tight?: boolean | "matrix", placement?: "page" | "box" | "static", mobile?: boolean, first?: boolean, last?: boolean, space?: string | null }} [opts] `space` = rækkernes egen luft (#9329) */
+/** @param {{ label?: boolean, numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, compact?: boolean, tight?: boolean | "matrix" | "beforeMatrix", placement?: "page" | "box" | "static", mobile?: boolean, first?: boolean, last?: boolean, space?: string | null }} [opts] `space` = rækkernes egen luft (#9329) */
 export function summaryCellClass({ label = false, numeric = false, sticky = false, stickyEnd = false, compact = false, tight = false, placement = "static", mobile = false, first = false, last = false, space = null } = {}) {
   const fixed = placement !== "static";
   const floating = mobile && fixed;

@@ -124,7 +124,7 @@ export interface StandardColumn {
   sortKey?: string;
   numeric?: boolean;
   compact?: boolean;
-  tight?: boolean | "matrix";
+  tight?: boolean | "matrix" | "beforeMatrix";
   /** Står fast i højre kant på computer (rækkehandling, byd). */
   stickyEnd?: boolean;
   /**
@@ -234,7 +234,7 @@ const FOCUSABLE = "a[href], button:not([disabled]), [tabindex]:not([tabindex='-1
 const FOCUS_RING =
   "[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1";
 // To linjer pr. celle: 42 px rækker, og flag og navn har samme luft til siderne som de andre.
-const TWO_LINE_TABLE = "group/table [&[data-two-lines]_tbody_td]:h-[42px] pointer-coarse:[&[data-two-lines]_tbody_td]:h-[45px] [&[data-two-lines]_:is(th,td):first-child]:pl-2 [&[data-two-lines]_:is([data-cell=name],[data-col-slot=name])]:px-2";
+const TWO_LINE_TABLE = "group/table [&[data-two-lines]_tbody_td]:h-[42px] pointer-coarse:[&[data-two-lines]_tbody_td]:h-[45px] [&[data-two-lines]_:is(th,td):first-child]:pl-2 [&[data-two-lines]_:is([data-cell=name],[data-col-slot=name])]:px-2 [&[data-two-lines=small]_:is([data-cell=name],[data-col-slot=name])]:pr-1.5! [&[data-two-lines=small]_:is(th,td):last-child]:pl-1.5 [&[data-two-lines=small]_:is(th,td):last-child]:pr-1";
 // Piletasterne ruller selve rækken frem; samme plads som SUMMARY_FOCUS_ROOM.
 const ROW_FOCUS_ROOM = "[&_tr]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_6rem)]";
 
@@ -499,7 +499,7 @@ export function StandardDataTable({
     form === "table",
     hasRows,
     `${contentKey}|${level}|${tightHeads || touch ? sort : ""}`,
-    { shrink: shrink || fill, virtual: virtualize && rows.length > VIRTUAL_ROWS_OVER, rows: rows.length, twoLines: twoLinesWhenNarrow },
+    { shrink: shrink || fill || twoLinesWhenNarrow, virtual: virtualize && rows.length > VIRTUAL_ROWS_OVER, rows: rows.length, twoLines: twoLinesWhenNarrow },
   );
 
   // Den lille tekst kun, hvor pladsen kræver det (ejer 23/12). Efter breddemålingen, og uden

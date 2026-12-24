@@ -156,24 +156,31 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
       for (const th of heads) th.style.minWidth = `${widths.get(keyOf(th)) ?? 0}px`;
       exact = measure();
     }
+    // Sådan står kolonnerne på skærmen, med sumlinjen.
+    const onScreen = () => (table.tFoot ? real() : exact);
+    let shown = onScreen();
     // Kun når indholdet er ændret siden sidst, så en tabel, der skal rulle, ikke måles hver gang.
     const grown = Math.abs(sum(exact) - held.current.total) > 1;
-    if (enabled && shrink && held.current.widths.size && sum(exact) > room + 0.5 && (grown || rows !== held.current.rows)) {
+    if (enabled && shrink && held.current.widths.size && sum(shown) > room + 0.5 && (grown || rows !== held.current.rows)) {
       for (const th of heads) th.style.minWidth = "";
       const natural = measure();
-      if ((grown && !virtual) || sum(natural) <= room + 0.5) {
+      const naturalShown = table.tFoot ? real() : natural;
+      if ((grown && !virtual) || sum(naturalShown) <= room + 0.5) {
         held.current.widths = new Map();
         held.current.sums = new Map();
         held.current.air = new Map();
         exact = natural;
+        shown = naturalShown;
       }
     }
     const { widths } = held.current;
-    const whole = exact.map(Math.ceil);
-    // Summerne fylder også: kan alt være der med dem, må afrundingen ikke få tabellen til at rulle.
-    const withSums = table.tFoot ? real() : exact;
-    const fitsExactly = sum(withSums) <= room + 0.5 && sum(whole.map((width, i) => Math.max(width, withSums[i]))) > room;
-    const now = fitsExactly ? exact.map((width) => Math.floor(width * 64) / 64) : whole;
+    // Kan alt være der, fylder tabellen rammen ud, og summerne er med til at fordele pladsen: lås den
+    // fordeling, der ses. Skal tabellen rulle, holdes summernes plads for sig (nedenfor).
+    const fits = sum(shown) <= room + 0.5;
+    const basis = fits ? shown : exact;
+    const whole = basis.map(Math.ceil);
+    const fitsExactly = fits && sum(whole) > room;
+    const now = fitsExactly ? basis.map((width) => Math.floor(width * 64) / 64) : whole;
     heads.forEach((th, i) => widths.set(keyOf(th), Math.max(now[i], widths.get(keyOf(th)) ?? 0)));
     held.current.sums = new Map();
     held.current.air = new Map();

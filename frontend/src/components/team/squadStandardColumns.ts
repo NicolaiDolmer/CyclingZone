@@ -43,7 +43,8 @@ export function standardSquadColumns(columns: readonly SquadPageColumn[], abilit
     const action = key === "action";
     const slot = SLOTS[key];
     // Tæt luft som på markedet, så Kontrakt ses uden vandret rul ved 1440 px (ejer 17/12).
-    const tight = !action && slot !== "nation" && slot !== "name";
+    // Omdømme står lige før evnerne og skal have 8 px til dem.
+    const tight = key === "popularity" ? "beforeMatrix" as const : !action && slot !== "nation" && slot !== "name";
     return { ...column, slot, tight, sheetLabel: column.mobileLabel ?? String(column.header), stickyEnd: action, locked: action };
   });
 }

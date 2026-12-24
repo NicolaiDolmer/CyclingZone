@@ -967,7 +967,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: reputationOn ? "reputation" : "popularity",
       numeric: !reputationOn, // ordet står til venstre som anden tekst
       compact: true,
-      render: (r) => <span className={`group-data-[two-lines=small]/table:text-xs ${standard ? "inline-block pr-0.5 max-sm:pr-0" : ""}`}><ReputationValue rider={r} enabled={reputationOn} t={t} /></span>,
+      render: (r) => <span className="group-data-[two-lines=small]/table:text-xs"><ReputationValue rider={r} enabled={reputationOn} t={t} /></span>,
     },
     // #1482: Status — alder + ind-/udgående som skanbare badges.
     // #1531: skade-badge når rytteren er skadet (injured_until i fremtiden).
@@ -981,7 +981,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       header: t("squad.headers.badges"),
       compact: true,
       render: (r) => (
-        <div className={`flex flex-wrap items-center gap-1 ${standard ? "group-data-[two-lines]/table:w-min group-data-[two-lines]/table:min-w-[4.25rem] group-data-[two-lines=small]/table:min-w-16 group-data-[two-lines]/table:gap-0.5" : ""}`}>
+        <div className={`flex flex-wrap items-center gap-1 ${standard ? "group-data-[two-lines]/table:w-min group-data-[two-lines]/table:min-w-[4.25rem] group-data-[two-lines=small]/table:min-w-[3.875rem] group-data-[two-lines]/table:gap-0.5" : ""}`}>
           <RiderBadges badges={[
             isRiderInjured(r.injured_until) && "injured",
             r.is_academy && "academy",

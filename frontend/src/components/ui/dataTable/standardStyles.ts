@@ -15,7 +15,8 @@ interface CellOptions {
   pin: Pin;
   slot?: string;
   numeric?: boolean;
-  tight?: boolean | "matrix";
+  /** `matrix`: evnerne. `beforeMatrix`: tæt, men med 8 px frem til den første evne. */
+  tight?: boolean | "matrix" | "beforeMatrix";
   /** Telefonen med lange overskrifter: lidt mindre luft, så tre kolonner kan være der. */
   dense?: boolean;
   /** Kolonnens nøgle, når den altid skal kunne ses (`keep` på kolonnen). */
@@ -40,6 +41,7 @@ export function gutter({ form, pin, slot, tight, dense }: CellOptions): string {
   // Ønskestjernen og Sammenlign er én knap: kolonnen er ikke bredere end den.
   if (slot === "watch" || slot === "compare") return "w-px px-1 pointer-coarse:px-1.5";
   if (tight === "matrix") return "w-px px-0.5 last:pr-2";
+  if (tight === "beforeMatrix") return "pl-1 pr-1.5 last:pr-2";
   if (tight) return "px-1 last:pr-2";
   // 8 px på hver side (ejer 17/12): så kan stjerne, Sammenlign, Hold og Status ses ved 1440 px.
   return "px-2";
