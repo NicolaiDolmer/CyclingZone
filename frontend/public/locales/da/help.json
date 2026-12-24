@@ -2500,8 +2500,12 @@
       "a": "Ja. Åbn rytterens ordrer på fanen Taktik, og tryk på Vælg hvornår ud for en del af ruten. Vælg så den stigning, hvor han skifter opgave, eller de sidste 10 km. Han skifter på toppen. Rører du den ikke, er hans plan den samme."
     },
     "attackStoryFaq": {
-      "q": "Hvordan fortæller løbsfilmen et angreb på den sidste stigning?",
-      "a": "Når en rytter angriber på den sidste stigning, følger løbsfilmen angrebet, mens det sker. Først selve angrebet, dér hvor løbet lader ham gå. Så øjeblikket, hvor han kører fra gruppen, han angreb fra. Tager løbet en tidsmåling, mens han er væk, ser du forspringet dér, og om det vokser eller skrumper. Til sidst kommer udfaldet, dér hvor det sker: han bliver hentet, han bliver sat, fordi han er træt eller ikke kan følge tempoet, eller han holder til toppen eller målet med det forspring, han faktisk havde. Hver linje står på det sted og den løbstid, hvor det skete, og ingen linje fortæller noget, før det er sket. Er gruppen, han angreb fra, gået i stykker ved toppen, måles forspringet til de nærmeste forfølgere bag ham."
+      "q": "Hvordan fortæller løbsfilmen et angreb?",
+      "a": "Løbsfilmen følger et angreb, mens det sker. Først kommer selve angrebet, dér hvor løbsloggen viser, at rytteren kører. En ordre alene er ikke et angreb, så viser loggen intet ryk, påstår filmen det heller ikke. Tager løbet en tidsmåling, mens han er væk, ser du afstanden til gruppen, han angreb fra, og senere om den vokser eller skrumper. Til sidst ser du, hvordan det endte, dér hvor det skete: han bliver hentet, han bliver sat, eller han er stadig foran på toppen eller i mål. I mål er afstanden den samme på sekundet som i resultaterne. Viser loggen ikke, hvordan det endte, siger filmen det ikke."
+    },
+    "filmOwnTimeFaq": {
+      "q": "Hvornår kommer en melding i løbsfilmen?",
+      "a": "En melding om en gruppe kommer, når gruppen selv er fremme, ikke når fronten af løbet passerer samme sted. Bliver to grupper delt samme sted med flere minutter imellem, får du to meldinger, hver med sin egen løbstid. Er en af dine ryttere i gruppen, og ved løbsloggen, hvorfor den tabte tid, står årsagen i samme melding. Den handler om gruppen, aldrig om hvordan en enkelt rytter havde det. Har du bedt rytteren køre i grupetto, og er der ryttere fra andre hold i gruppen, står der ingen årsag, for deres ordrer er private. Tryk på en melding med en tid, så stopper filmen ved den præcise løbstid. Er gruppen ved stedet, bliver den markeret på listen og får en guldring på ruten, så du kan se, hvor fronten var i samme øjeblik. Har løbsloggen ingen præcis tid for en hændelse, følger meldingen fronten og viser ingen tid. Står der \"Ikke målt\" ud for en gruppe, har løbsloggen ikke målt den, mens den kørte for sig selv. Ældre løb uden præcise tider ser ud som før."
     },
     "whyButtonFaq": {
       "q": "Hvad fortæller Hvorfor?-knappen ved mine ryttere?",

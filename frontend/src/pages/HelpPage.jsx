@@ -687,6 +687,7 @@ const FAQ_KEYS = [
   "dayWordsFaq",
   "chooseWhenFaq", // #7417
   "attackStoryFaq", // #8045
+  "filmOwnTimeFaq", // #6350
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",

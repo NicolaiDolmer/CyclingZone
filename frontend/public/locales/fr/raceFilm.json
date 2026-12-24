@@ -2,6 +2,7 @@
   "title": "Film de la course",
   "meta": "Un seul lecteur · le parcours est la ligne du temps",
   "play": "Lecture",
+  "notTimed": "Non mesuré",
   "chaptersAria": "Chapitres",
   "chapter": {
     "start": "Départ",
@@ -14,7 +15,9 @@
     "title": "Ce qui s'est passé",
     "meta": "Cliquez sur une ligne pour y aller",
     "empty": "Appuie sur Lecture ou choisis un chapitre. Le récit suit le film, donc rien n'est dévoilé avant que tu y arrives.",
-    "ahead": "La suite de l'étape arrive au fil du film."
+    "ahead": "La suite de l'étape arrive au fil du film.",
+    "climbPace": "Le rythme dans la montée était trop élevé.",
+    "riderDropped": "{name} est lâché"
   },
   "climb": {
     "gained": "{rider} gagne du temps dans l'ascension.",
@@ -98,8 +101,8 @@
         "many": "{riders} n'ont plus rien et perdent le contact avec {group}."
       },
       "outpaced": {
-        "one": "{rider} ne peut pas suivre le rythme de {group}.",
-        "many": "{riders} ne peuvent pas suivre le rythme de {group}."
+        "one": "{rider} ne peut pas suivre {group}.",
+        "many": "{riders} ne peuvent pas suivre {group}."
       }
     },
     "held": {

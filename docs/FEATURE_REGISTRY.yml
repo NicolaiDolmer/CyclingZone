@@ -644,10 +644,22 @@ features:
     state: building
     ssot: docs/superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md
     epic: 8045
-    verified: 2026-11-26
+    verified: 2026-12-23
+    note: "Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren."
+    decision: ejer-beslutning
+    decide_by: 2027-01-05
+
+  - id: race-film-own-time-6350
+    area: race-day
+    title_en: Race film tells each group's news when that group gets there
+    title_da: Løbsfilmen fortæller en hændelse, når gruppen selv er fremme
+    state: building
+    ssot: docs/superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md
+    epic: 6350
+    verified: 2026-12-23
     note: "Kun visning."
     decision: ejer-beslutning
-    decide_by: 2026-12-10
+    decide_by: 2027-01-05
 
   - id: spoiler-shield
     area: race-day

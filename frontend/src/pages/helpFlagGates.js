@@ -252,6 +252,8 @@ export const HELP_FAQ_FLAGS = Object.freeze({
   // #8045: svaret om angrebets forløb i løbsfilmen findes kun, når kontakten er on.
   chooseWhenFaq: Object.freeze({ flag: "choose_when_7417", when: true }), // #7417
   attackStoryFaq: Object.freeze({ flag: "attack_story_8045", when: true }),
+  // #6350: svaret om, hvornår en melding kommer, findes kun, når kontakten er on.
+  filmOwnTimeFaq: Object.freeze({ flag: "film_own_time_6350", when: true }),
   // #8875: pengene ved sæsonskiftet, og rytteren på auktion.
   newPlayerEconomyFaq: CROSS_SEASON_OFF,
   newPlayerEconomyFaqCrossSeason: CROSS_SEASON_ON,

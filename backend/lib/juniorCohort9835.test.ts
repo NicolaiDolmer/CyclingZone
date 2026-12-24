@@ -4,8 +4,9 @@ import test from "node:test";
 import { DEFAULT_DISTRIBUTION } from "./archetypeDistribution.js";
 import { generateAcademyCandidates } from "./academyGenerator.js";
 import { makeRng } from "./fictionalRiderGenerator.js";
-import { cohortIdPrefix, planJuniorCohort, type CohortSpec, type JuniorRider } from "./juniorCohort9835.ts";
+import { cohortIdPrefix, coreAbilities, planJuniorCohort, type CohortSpec, type JuniorRider } from "./juniorCohort9835.ts";
 import { foldNameNordic } from "./pcmRiderMatcher.js";
+import { bestRoleForAbilities } from "./riderBestRoleCache.js";
 import { ageForSeason, seasonReferenceYear } from "./riderSeasonAge.js";
 import { deriveBirthAbilities } from "./riderBirthPriors.js";
 import { RIDER_TYPES } from "./riderTypes.js";
@@ -154,10 +155,39 @@ test("rækkefølgen røber ikke potentialet", () => {
 });
 
 const WEIGHTS = Object.fromEntries((RIDER_TYPES as readonly { key: string; weights: object }[]).map((t) => [t.key, t.weights]));
-const best = (row: object, age: number) => {
-  const abilities = deriveBirthAbilities(row, { age, classifierWeightsByType: WEIGHTS }) as unknown as Record<string, number>;
-  return Math.max(...Object.entries(abilities).filter(([k]) => k !== "hidden_potential").map(([, v]) => v));
+/** Evnerne, som spillet selv regner dem ud fra det, der er gemt på rytteren. */
+const abilitiesOf = (row: object, age: number): Record<string, number> => {
+  const { hidden_potential: _hidden, ...abilities } = deriveBirthAbilities(row, { age, classifierWeightsByType: WEIGHTS }) as unknown as Record<string, number>;
+  return abilities;
 };
+const best = (row: object, age: number) => Math.max(...Object.values(abilitiesOf(row, age)));
+
+// Ejer 24/12: "Rytterne skal typisk være bedst til det, de er født som".
+test("alle ryttere er bedst til det, de er født som, uanset type, alder og talent", () => {
+  for (const i of [1, 2, 3]) {
+    const riders = plan({ secret: secret(i), ages: [{ age: 16, count: 165 }, { age: 17, count: 165 }] });
+    for (const type of Object.keys(DEFAULT_DISTRIBUTION)) {
+      const core = coreAbilities(type);
+      const born = riders.filter((r) => r.row.archetype_draw.primary === type)
+        .map(({ id, row }) => ({ row, a: abilitiesOf({ ...row, id }, row.archetype_draw.birth.age!) }));
+      for (const { row, a } of born) {
+        const who = `${i}: ${type}, ${row.potentiale} stjerner, ${JSON.stringify(a)}`;
+        const strongest = Math.max(...core.map((k) => a[k]!));
+        assert.ok(a[core[0]!]! >= 2, `1 i den vigtigste evne. ${who}`);
+        assert.ok(Object.entries(a).every(([k, v]) => core.includes(k) || v < strongest), `en anden evne er lige så høj. ${who}`);
+        assert.equal(bestRoleForAbilities(a, { primaryType: type, secondaryType: row.archetype_draw.secondary }).best_role, type, who);
+      }
+      const signature = born.filter(({ a }) => Object.entries(a).every(([k, v]) => k === core[0] || v < a[core[0]!]!)).length;
+      assert.ok(signature >= Math.floor((born.length * 5) / 6), `${i}: kun ${signature} af ${born.length} ${type} har den vigtigste evne som deres højeste`);
+    }
+  }
+});
+
+test("de tre vigtigste evner er dem, spillet selv vægter højest i ratingen", () => {
+  assert.deepEqual(coreAbilities("sprinter"), ["sprint", "acceleration", "positioning"]);
+  assert.deepEqual(coreAbilities("climber"), ["climbing", "tempo", "endurance"]);
+  for (const { key } of RIDER_TYPES as readonly { key: string }[]) assert.equal(new Set(coreAbilities(key)).size, 3);
+});
 
 test("startniveauet er spillets eget, men svinger mindre fra kuld til kuld", () => {
   const spread = (xs: readonly number[]) => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)));
@@ -178,10 +208,16 @@ test("startniveauet er spillets eget, men svinger mindre fra kuld til kuld", () 
 test("hverken land, alder eller startniveau følger talentet", () => {
   const riders = plan({ nations: [nation("DK", 1, "un"), nation("FR", 1, "el")], ages: [{ age: 16, count: 165 }, { age: 17, count: 165 }] })
     .sort((a, b) => b.row.base_talent - a.row.base_talent);
-  /** Ligger rytteren i den øverste halvdel af de startniveauer, spillet kunne have givet ham? */
+  /** Ligger rytteren i den øverste halvdel af de startniveauer, han kunne have fået? Kun fødsler, der passer til typen, tæller. */
   const startsHigh = ({ id, row }: JuniorRider): boolean => {
-    const { birth } = row.archetype_draw;
-    const others = Array.from({ length: 15 }, (_, k) => best({ ...row, id, archetype_draw: { ...row.archetype_draw, birth: { ...birth, seed: 1000 + k } } }, birth.age!));
+    const { birth, primary } = row.archetype_draw;
+    const core = coreAbilities(primary);
+    const others: number[] = [];
+    for (let seed = 1000; others.length < 15; seed++) {
+      const a = abilitiesOf({ ...row, id, archetype_draw: { ...row.archetype_draw, birth: { ...birth, seed } } }, birth.age!);
+      const highest = Math.max(...Object.values(a));
+      if (a[core[0]!]! >= 2 && Object.entries(a).every(([k, v]) => core.includes(k) || v < highest)) others.push(highest);
+    }
     return best({ ...row, id }, birth.age!) > others.sort((a, b) => a - b)[7]!;
   };
   for (const [what, is] of [
