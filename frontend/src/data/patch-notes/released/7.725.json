@@ -1,4 +1,6 @@
 {
+  "version": "7.725",
+  "date": "2026-12-24",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Slut med nødlån",
         "body": "Kan du ikke betale lønnen ved sæsonskiftet, ender du ikke længere med et lån. Din saldo går under nul, du betaler 10 % i rente af det, der mangler, og du kan købe ryttere igen, når saldoen er over nul."
       },
-      "refs": [9670]
+      "refs": [
+        9670
+      ]
     }
   ]
 }
