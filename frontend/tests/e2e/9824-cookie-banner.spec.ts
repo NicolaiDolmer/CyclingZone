@@ -71,6 +71,30 @@ test("banneret giver ikke login-siden en rullebjælke på computer", async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
 });
 
+test("et klik på en halvt dækket knap rammer, og siden hopper ikke", async ({ page }) => {
+  await open(page, "da", 1440, 900);
+  const top = (await banner(page).locator("> div").boundingBox())!.y;
+  await page.evaluate((y) => {
+    const button = document.createElement("button");
+    button.style.cssText = `position:absolute;left:700px;top:${y - 20}px;width:80px;height:60px`;
+    button.addEventListener("click", () => { button.dataset.hit = "ja"; });
+    button.id = "halvt";
+    document.body.append(button);
+  }, top);
+  await page.mouse.move(740, top - 10);
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await expect(page.locator("#halvt")).toHaveAttribute("data-hit", "ja");
+  expect((await page.locator("#halvt").boundingBox())!.y).toBeCloseTo(top - 20, 0);
+});
+
+test("luften i bunden kommer, når siden vokser bagefter", async ({ page }) => {
+  await open(page, "da", 1440, 900);
+  await page.evaluate(() => { const more = document.createElement("div"); more.style.height = "2000px"; document.body.append(more); });
+  await expect.poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom))).toBeGreaterThan(100);
+});
+
 test("et felt med tastaturfokus er aldrig helt skjult bag banneret", async ({ page, browserName }) => {
   test.skip(browserName === "webkit", "Safari flytter ikke fokus til links med Tab som standard");
   await open(page, "da", 390, 600);

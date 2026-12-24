@@ -73,11 +73,16 @@ export default function CookieBanner() {
     });
     const freeFocused = (event) => {
       const el = event.target;
-      if (bar.contains(el) || el.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top) return;
+      const box = el.getBoundingClientRect();
+      const card = bar.firstElementChild.getBoundingClientRect();
+      // Kun et helt skjult felt. Et halvt dækket kan klikkes, og ruller siden midt i et klik, går klikket tabt.
+      const hidden = box.top >= card.top && box.top < card.bottom && box.right > card.left && box.left < card.right;
+      if (bar.contains(el) || !hidden) return;
       addRoom();
       el.scrollIntoView({ block: "nearest" });
     };
     observer.observe(bar);
+    observer.observe(document.body); // En side kan vokse, efter banneret er kommet frem.
     document.addEventListener("focusin", freeFocused);
     return () => {
       observer.disconnect();
