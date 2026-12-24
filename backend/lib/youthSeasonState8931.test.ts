@@ -19,6 +19,7 @@ function fake(tables: Record<string, Row[]>) {
       gte: (c: string, v: unknown) => keep((r) => String(r[c]) >= String(v)),
       order: () => query,
       limit: async (n: number) => ({ data: rows.slice(0, n), error: null }),
+      maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
     };
     return query;
   } };
@@ -43,11 +44,44 @@ test("Train only læses for begge trupper, også når samme hold har valgt begge
 
 test("en ventende tilmelding tæller som Kør løb, når pladserne lægges; en lukket gør ikke", async () => {
   const state = await loadYouthSeasonState({ supabase: fake({
-    seasons,
+    seasons, app_config: [{ key: "youth_join", value: "on" }],
     team_youth_race_opt_outs: [{ team_id: "a", squad: "junior" }, { team_id: "a", squad: "u23" }, { team_id: "b", squad: "junior" }],
     youth_seat_requests: [{ id: "q1", team_id: "a", squad: "junior", status: "waiting" }, { id: "q2", team_id: "b", squad: "junior", status: "withdrawn" }],
   }), targetSeason: 7, now });
   assert.deepEqual([...state.trainOnly].sort(), ["a|u23", "b|junior"]);
+});
+
+// Køen findes, men må ikke røres: tabellen kan mangle, og et opslag kan fejle.
+const trainOnlyRows = [{ team_id: "a", squad: "junior" }];
+const waiting = [{ id: "q1", team_id: "a", squad: "junior", status: "waiting" }];
+function guarded(tables: Record<string, Row[]>, flagError = false) {
+  const base = fake(tables), read: string[] = [];
+  return { read, supabase: { from(table: string) {
+    read.push(table);
+    if (table === "youth_seat_requests") throw new Error("relation does not exist");
+    const query = base.from(table);
+    return table === "app_config" && flagError ? { ...query, select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "nede" } }) }) }) } : query;
+  } } };
+}
+
+test("sæson 7 med Deltag slukket: køen læses slet ikke, heller ikke når kontakten mangler eller ikke kan læses", async () => {
+  const base = { seasons, team_youth_race_opt_outs: trainOnlyRows, youth_seat_requests: waiting };
+  for (const [name, db] of Object.entries({
+    slukket: guarded({ ...base, app_config: [{ key: "youth_join", value: "off" }] }),
+    mangler: guarded(base),
+    fejler: guarded({ ...base, app_config: [{ key: "youth_join", value: "on" }] }, true),
+  })) {
+    const state = await loadYouthSeasonState({ supabase: db.supabase, targetSeason: 7, now });
+    assert.deepEqual([...state.trainOnly], ["a|junior"], name);
+    assert.ok(!db.read.includes("youth_seat_requests"), name);
+  }
+});
+
+test("fra sæson 8 tæller køen med, selv om Deltag er slukket under omlægningen, og en læsefejl stopper planen", async () => {
+  const tables = { seasons: [{ id: "s7", number: 7, status: "active" }], app_config: [{ key: "youth_join", value: "off" }], team_youth_race_opt_outs: trainOnlyRows, youth_seat_requests: waiting };
+  const state = await loadYouthSeasonState({ supabase: fake(tables), targetSeason: 8, now });
+  assert.deepEqual([...state.trainOnly], []);
+  await assert.rejects(loadYouthSeasonState({ supabase: guarded(tables).supabase, targetSeason: 8, now }), /relation does not exist/);
 });
 
 test("planen kan kun regnes lige før eller efter skiftet", async () => {

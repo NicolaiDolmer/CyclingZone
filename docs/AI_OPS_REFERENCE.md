@@ -145,13 +145,13 @@ Hvis valgfri CodeRabbit CLI-review bruges, kan det fx køres med `coderabbit rev
 
 ## Backend-tests: fordeling efter målt køretid ([#6864](https://github.com/NicolaiDolmer/CyclingZone/issues/6864))
 
-Det påkrævede check `backend-tests` er et samle-job over tre dele (`backend-test-shard 1/3`..`3/3`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
+Det påkrævede check `backend-tests` er et samle-job over fem dele (`backend-test-shard 1/5`..`5/5`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
 
 - **Tidslisten** er `scripts/ci/backend-test-durations.json` (ms pr. testfil, `defaultMs` til filer uden post, `overheadMs` for de ekstra CI-trin pr. del, `parallelism` = hvor mange filer node:test kører ad gangen, når tiderne er rå CI-målinger). Fordelingen er en simpel, deterministisk greedy i `scripts/ci/backend-test-assign.mjs`: tungeste fil først til den letteste del (node:test sorterer selv filerne i en del efter navn, så rækkefølgen inden for en del styres ikke).
-- **Nye og ukendte filer** får `defaultMs` (gennemsnittet) og falder aldrig ud: alle tre dele udregner den samme fordeling af hele listen af testfiler.
+- **Nye og ukendte filer** får `defaultMs` (gennemsnittet) og falder aldrig ud: alle dele udregner den samme fordeling af hele listen af testfiler.
 - **Beviset** står på hver kørsel: `backend-tests` er rødt, hvis en testfil mangler, kører to gange, kører i en anden del end tidslisten tildeler den, eller hvis en del-log mangler. Job-summary viser forventet og målt filtid pr. del.
-- **Fornyelse:** hent artefakterne `backend-test-files-*` fra en grøn main-kørsel (de bærer nu filtiden) og kør `node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write`. Gør det, når job-summary viser, at en del afviger tydeligt fra de to andre, eller når mange nye testfiler er kommet til. En forældet liste er aldrig farlig, kun mindre balanceret.
-- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/3` kører kun del 2 (samme fordeling som CI).
+- **Fornyelse:** hent artefakterne `backend-test-files-*` fra en grøn main-kørsel (de bærer nu filtiden) og kør `node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write`. Gør det, når job-summary viser, at en del afviger tydeligt fra de andre, eller når mange nye testfiler er kommet til. En forældet liste er aldrig farlig, kun mindre balanceret.
+- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/5` kører kun del 2 (samme fordeling som CI).
 
 ---
 
@@ -186,6 +186,7 @@ _Flyttet hertil fra `AGENTS.md` regel 9 den 2026-09-17 per [#5331](https://githu
 - **Nøgler + skema:** registret i `backend/lib/privateConfig.ts` (`PRIVATE_CONFIG_KEYS`). En ny nøgle = en parser dér + test. Læs med `readPrivateConfig(supabase, key, { strict })` (60 s cache; ugyldig = null + advarsel, `strict` kaster).
 - **Sæt en værdi, kun på ejerens ordrette go:** læg JSON-filen uden for repoet (`balance-internals/`, gitignoreret), kør fra `backend/` `infisical run --env=prod -- node scripts/ops/setPrivateConfig.mjs --key <nøgle> --file <fil> --dry-run`, vis ejeren hash + felterne der ændres, og kør igen uden `--dry-run` efter "kør". Scriptet validerer, skriver med service-rollen, læser tilbage og bekræfter hashen. Værdierne skrives aldrig i chat, issues, PR'er eller logs.
 - **Talentmærker (#7879):** læser `talent_marks_params` (andele, vinduer, vægt; form i `backend/lib/talentMarksParams.js`). Mangler rækken eller er den ugyldig, beregnes der ingen mærker, og loggen advarer uden at nævne tallene. Værdierne sættes af dirigenten efter merge, aldrig i repoet.
+- **Nye ungdomskuld (#8521):** læser `potential_p_params` (fordelingen af potentiale), og kun når kontakten `development_xp_model` også er tændt. Virker inden for 60 sekunder, når rækken er skrevet. Slettes rækken, trækkes nye kuld igen med den gamle fordeling; ryttere, der allerede er skabt, ændres ikke. Er rækken ugyldig, eller fejler læsningen, stopper hentningen, før noget er skrevet, og den kan prøves igen.
 - **Kurve B:** læser KUN `development_curve_b_params` (#7390). Railway-reserven `DEVELOPMENT_CURVE_B_PARAMS` er fjernet fra koden; variablen kan slettes i Railway (ejer). Mangler rækken eller er den ugyldig: dagens model + advarsel i loggen.
 
 ---

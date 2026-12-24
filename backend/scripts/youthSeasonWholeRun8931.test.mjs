@@ -117,6 +117,7 @@ test("hele vejen: plan, kode og skrivning giver grupperne, også efter en opgive
 
 test("et hold på Kun træning, der venter i juniorkøen, får sin juniorplads i omlægningen, men ingen U23-plads", async (t) => {
   const db = await world(t), trainer = team(MANAGERS);
+  await db.query("INSERT INTO public.app_config(key,value) VALUES ('youth_join','\"on\"'::jsonb)");
   await db.query("INSERT INTO public.youth_seat_requests(team_id,squad,season_id,status,created_at) VALUES ($1,'junior',$2,'waiting',$3)", [trainer, S6, NOW]);
   const built = await build(db);
   assert.deepEqual(built.violations, []);

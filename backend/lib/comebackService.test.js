@@ -115,7 +115,11 @@ function makeDeps(supabase, overrides = {}) {
       rows.push({ id: `ft-${rows.length}`, team_id: teamId, amount: delta, idempotency_key: payload.idempotency_key });
       return { skipped: false, balance: delta };
     },
-    reconcileAiTeamsFn: async (args) => { calls.ai.push(args.poolId); return { removed: 0 }; },
+    reconcileAiTeamsFn: async (args) => {
+      assert.equal(args.openingSeasonNumber, undefined, "#9808: et comeback åbner ingen sæson, så den aktive bruges");
+      calls.ai.push(args.poolId);
+      return { removed: 0 };
+    },
     reconcilePoolCalendarFn: async (args) => { calls.calendar.push(args.poolId); return { skipped: "has-calendar" }; },
     ensureMidSeasonSponsorFn: async ({ team }) => { calls.midSeason.push(team.id); return { paid: true, amount: 123 }; },
     captureExceptionFn: (err) => { calls.errors.push(err); },

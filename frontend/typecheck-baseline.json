@@ -29,9 +29,6 @@
   "../backend/lib/archetypePhysiology.js": {
     "TS2339": 5
   },
-  "../backend/lib/auctionEngine.js": {
-    "TS2339": 4
-  },
   "../backend/lib/backfillCores.js": {
     "TS18048": 6,
     "TS2322": 2,
@@ -164,12 +161,12 @@
     "TS2339": 2
   },
   "../backend/lib/economyEngine.js": {
-    "TS18046": 8,
+    "TS18046": 7,
     "TS18047": 1,
     "TS2322": 4,
     "TS2339": 7,
     "TS2345": 2,
-    "TS2353": 5
+    "TS2353": 4
   },
   "../backend/lib/errorMiddleware.js": {
     "TS2339": 4
@@ -353,8 +350,7 @@
   },
   "../backend/lib/riderProgressionEngine.js": {
     "TS1127": 3,
-    "TS18046": 1,
-    "TS2339": 9
+    "TS2339": 5
   },
   "../backend/lib/riderSeasonAge.js": {
     "TS18049": 5
@@ -801,7 +797,6 @@
   },
   "src/components/planner/PlannerSquad.jsx": {
     "TS2322": 2,
-    "TS2339": 21,
     "TS2741": 2
   },
   "src/components/planner/plannerRating.guard.test.js": {
@@ -814,12 +809,12 @@
   "src/components/planner/plannerSquadModel.js": {
     "TS18047": 2,
     "TS2322": 1,
-    "TS2339": 41,
+    "TS2339": 3,
     "TS2559": 1
   },
   "src/components/planner/plannerSquadModel.test.js": {
     "TS2322": 2,
-    "TS2339": 13,
+    "TS2339": 6,
     "TS2345": 2,
     "TS2353": 19,
     "TS2531": 3,
@@ -848,7 +843,7 @@
   },
   "src/components/race/RaceSelectionPanel.jsx": {
     "TS18047": 3,
-    "TS2322": 5,
+    "TS2322": 4,
     "TS2339": 4,
     "TS2345": 11,
     "TS2353": 1
@@ -1525,9 +1520,7 @@
     "TS2531": 2
   },
   "src/lib/raceSelectionLogic.test.js": {
-    "TS18047": 15,
-    "TS2353": 1,
-    "TS2531": 5
+    "TS2353": 1
   },
   "src/lib/raceStageClassifications.test.js": {
     "TS2345": 21
@@ -2146,9 +2139,6 @@
   "src/pages/PatchNotesPage.jsx": {
     "TS2345": 1,
     "TS2741": 1
-  },
-  "src/pages/PlanningHubPage.jsx": {
-    "TS2345": 1
   },
   "src/pages/PrivacyPolicyPage.jsx": {
     "TS2339": 8
