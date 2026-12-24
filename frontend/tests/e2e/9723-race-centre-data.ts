@@ -33,7 +33,7 @@ interface Slot { race_id: string; stage_number: number; scheduled_at: string }
 const slot = (race_id: string, scheduled_at: string, stage_number = 1): Slot => ({ race_id, stage_number, scheduled_at });
 
 export interface Scene {
-  races: Race[]; slots: Slot[]; entries: Record<string, string[]>; withdrawn?: string[]; injured?: string[]; firstStage?: string[]; abandoned?: Array<{ rider_id: string; stage_number: number; kind: string }>; timeline: boolean; prefs: string;
+  races: Race[]; slots: Slot[]; entries: Record<string, string[]>; withdrawn?: string[]; injured?: string[]; firstStage?: string[]; firstStageType?: "stage" | "gc"; abandoned?: Array<{ rider_id: string; stage_number: number; kind: string }>; timeline: boolean; prefs: string;
 }
 const LIVE = race("race-live", "Tour de Zone", 2, "senior", 8, 5);
 const U23 = race("race-u23", "Coppa Giovani", 21, "u23");
@@ -61,6 +61,16 @@ export const SCENES = {
   "skadet-ved-start": {
     ...LIVE_SCENE, races: [{ ...LIVE, stages_completed: 1 }], slots: [slot("race-live", "2026-08-17T14:15:00Z", 1)], timeline: false,
     injured: [MINE[3]],
+  },
+  /** Løbets 1. etape kørte i dag med Pedersen; træningen bagefter gav ham en skade. */
+  "skadet-efter-start": {
+    ...LIVE_SCENE, races: [{ ...LIVE, stages_completed: 1 }], slots: [slot("race-live", "2026-08-17T14:15:00Z", 1)], timeline: false,
+    injured: [MINE[3]], firstStage: MINE,
+  },
+  /** Det samme i et endagsløb, som kun gemmer det samlede resultat ("gc"). */
+  "endagsloeb-skadet-efter-start": {
+    ...LIVE_SCENE, races: [{ ...LIVE, stages: 1, race_type: "single", stages_completed: 1 }], slots: [slot("race-live", "2026-08-17T14:15:00Z", 1)], timeline: false,
+    injured: [MINE[3]], firstStage: MINE, firstStageType: "gc",
   },
   /** Samme rytter på 5. etape: ingen udgåelse er skrevet, men han har intet resultat fra 1. etape. */
   "startede-aldrig": { ...LIVE_SCENE, firstStage: MINE.slice(0, 3) },
@@ -103,12 +113,13 @@ function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Reco
   return out.slice(0, limit);
 }
 
-export interface Installed { saved: string[]; setScene(name: SceneName): void; releaseTimeline(): void }
+export interface Installed { saved: string[]; setScene(name: SceneName): void; releaseTimeline(): void; allowSave(): void }
 
 export async function installRaceCentre(page: Page, name: SceneName, { on, failSave = false, lateTimeline = false, delayMs = 0 }: { on: boolean; failSave?: boolean; lateTimeline?: boolean; delayMs?: number }): Promise<Installed> {
   let scene: Scene = SCENES[name];
   let prefs: Record<string, unknown> = { race_centre_divisions: scene.prefs };
   const saved: string[] = [];
+  let failing = failSave;
   const wait = () => (delayMs ? new Promise((done) => setTimeout(done, delayMs)) : null);
   const table = (table: string, rows: () => Array<Record<string, unknown>>) =>
     page.route(`**/rest/v1/${table}?**`, async (route) => { await wait(); return json(route, filtered(rows(), route.request().url())); });
@@ -133,7 +144,7 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   }))));
   await table("race_incidents", () => (scene.abandoned ?? []).map((a) => ({ ...a, race_id: "race-live", outcome: "abandon" })));
   await table("race_withdrawals", () => (scene.withdrawn ?? []).map((race_id) => ({ race_id, team_id: TEAM, withdrawn_reason: null })));
-  await table("race_results", () => (scene.firstStage ?? []).map((rider_id) => ({ race_id: "race-live", rider_id, stage_number: 1, result_type: "stage" })));
+  await table("race_results", () => (scene.firstStage ?? []).map((rider_id) => ({ race_id: "race-live", rider_id, stage_number: 1, result_type: scene.firstStageType ?? "stage" })));
   await table("race_stage_profiles", () => ["race-live", "race-later", "race-withdrawn"].flatMap((race_id) => [1, 5].map((stage_number) => ({
     race_id, stage_number, profile_type: "hilly", finale_type: "reduced_sprint", distance_km: 168, elevation_gain_m: 1980,
     climbs: [{ name: "Colle di Anteprima", category: "2", crest_km: 121, length_km: 6.4, avg_gradient: 6.1, summit_finish: false }],
@@ -153,11 +164,11 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   await api("**/api/feature-flags**", (route) => json(route, { flags: { [FLAG]: on } }));
   await api("**/api/me/ui-prefs**", (route) => {
     if (route.request().method() === "PUT") {
-      if (failSave) return json(route, { error: "nede" }, 500);
+      if (failing) return json(route, { error: "nede" }, 500);
       prefs = { ...prefs, ...JSON.parse(route.request().postData() ?? "{}").prefs };
       saved.push(String(prefs.race_centre_divisions));
     }
     return json(route, { ok: true, prefs, available: true });
   });
-  return { saved, setScene: (next) => { scene = SCENES[next]; }, releaseTimeline: () => { timelineReady = true; } };
+  return { saved, setScene: (next) => { scene = SCENES[next]; }, releaseTimeline: () => { timelineReady = true; }, allowSave: () => { failing = false; } };
 }

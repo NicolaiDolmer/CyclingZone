@@ -14,7 +14,7 @@ const RIDERS = [
   { rider_id: 'r3', name: 'Rytter Tre', race_role: 'helper', abandoned: false, stage_fit: { 2: 95 } },
   { rider_id: 'r4', name: 'Rytter Fire', race_role: 'helper', abandoned: false, stage_fit: { 2: 80 } },
 ];
-type Scenario = 'itt' | 'orders' | 'plan' | 'road8355' | 'ttt' | 'legacy8355';
+type Scenario = 'itt' | 'orders' | 'plan';
 const MODE = process.env.SHOT_7638 === 'before' || process.env.SHOT_7638 === 'after' ? process.env.SHOT_7638 : null;
 const WORDS = ['Let', 'Middel', 'Hård', 'Meget hård'];
 
@@ -22,15 +22,10 @@ async function setup(page: Page, scenario: Scenario, { on = true, theme = 'light
   await stabilizePage(page);
   await page.clock.setFixedTime(new Date('2026-11-10T10:00:00Z'));
   await installNetworkMocks(page);
-  const roleCheck = scenario === 'road8355' || scenario === 'ttt' || scenario === 'legacy8355';
-  const riders = roleCheck ? [
-    { ...RIDERS[0], race_role: 'helper', name: 'Sander Lund' },
-    { ...RIDERS[1], race_role: 'free_role', name: 'Alex Berg' },
-  ] : RIDERS;
-  const profileType = scenario === 'itt' || scenario === 'ttt' ? scenario : 'flat';
-  const profile = (stage_number: number) => ({ race_id: RACE, stage_number, profile_type: stage_number === 2 ? profileType : 'flat', finale_type: stage_number === 2 && scenario === 'ttt' ? 'solo_tt' : 'bunch_sprint', distance_km: stage_number === 2 && scenario === 'itt' ? 32 : 160, elevation_gain_m: 300, climbs: [], sprints: [], segments: [{ kind: 'flat', from_km: 0, to_km: 160 }], weather: { kind: 'sun', wind_exposure: 0.1 } });
-  const race = { id: RACE, name: '7638 Synthetic Preview', race_type: 'stage_race', race_class: 'OtherWorldTourA', stages: 3, stages_completed: 1, edition_year: 2026, status: 'running', engine_rules_revision: scenario === 'legacy8355' ? 'legacy' : 's5_profiles_v3', season: { id: 'season-e2e', number: 1 }, pool_race: null };
-  const overrides = roleCheck || scenario === 'plan' ? [] : [
+  const profileType = scenario === 'itt' ? 'itt' : 'flat';
+  const profile = (stage_number: number) => ({ race_id: RACE, stage_number, profile_type: stage_number === 2 ? profileType : 'flat', finale_type: 'bunch_sprint', distance_km: stage_number === 2 && scenario === 'itt' ? 32 : 160, elevation_gain_m: 300, climbs: [], sprints: [], segments: [{ kind: 'flat', from_km: 0, to_km: 160 }], weather: { kind: 'sun', wind_exposure: 0.1 } });
+  const race = { id: RACE, name: '7638 Synthetic Preview', race_type: 'stage_race', race_class: 'OtherWorldTourA', stages: 3, stages_completed: 1, edition_year: 2026, status: 'running', engine_rules_revision: 's5_profiles_v3', season: { id: 'season-e2e', number: 1 }, pool_race: null };
+  const overrides = scenario === 'plan' ? [] : [
     { stage_number: 2, rider_id: 'r1', race_role: 'captain', effort: 'all_out' },
     { stage_number: 2, rider_id: 'r2', race_role: 'sprint_captain', effort: 'save' },
   ];
@@ -43,15 +38,15 @@ async function setup(page: Page, scenario: Scenario, { on = true, theme = 'light
   await page.route(`**/api/races/${RACE}/stage-roles`, async (route: Route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    return json(route, { enabled: true, intention_enabled: true, valid_efforts: ['grupetto', 'save', 'normal', 'protect', 'all_out'], stages_completed: 1, stage_count: 3, riders, overrides, role_scope_choice: true, special_roles_allowed: true });
+    return json(route, { enabled: true, intention_enabled: true, valid_efforts: ['grupetto', 'save', 'normal', 'protect', 'all_out'], stages_completed: 1, stage_count: 3, riders: RIDERS, overrides, role_scope_choice: true, special_roles_allowed: true });
   });
   await page.route(`**/api/races/${RACE}/team-orders**`, async (route: Route) => {
     const request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    return json(route, { stage_count: 3, stages_completed: 1, riders, stage_plan_enabled: scenario === 'plan', atomic_stage_save: false, saved_stage_numbers: [], stages: [1, 2, 3].map((n) => ({ stage_number: n, locked: n === 1, scheduled_at: null })), orders });
+    return json(route, { stage_count: 3, stages_completed: 1, riders: RIDERS, stage_plan_enabled: scenario === 'plan', atomic_stage_save: false, saved_stage_numbers: [], stages: [1, 2, 3].map((n) => ({ stage_number: n, locked: n === 1, scheduled_at: null })), orders });
   });
   await login(page);
-  await page.addInitScript(([lang, th]) => { localStorage.setItem('cz_lang', lang); localStorage.setItem('cz-theme', th); }, [roleCheck ? 'en' : 'da', theme]);
+  await page.addInitScript(([lang, th]) => { localStorage.setItem('cz_lang', lang); localStorage.setItem('cz-theme', th); }, ['da', theme]);
   await page.goto(`/races/${RACE}?tab=tactics`);
   await expect(page.getByTestId('race-tactics-tab')).toBeVisible();
 }
@@ -148,32 +143,3 @@ test('#7638 flag off: no price words outside the stage plan', async ({ page }, t
   await expect(page.getByTestId('breakaway-stance')).toBeVisible();
   await expect(page.locator('[data-price]')).toHaveCount(0);
 });
-
-const shot8355 = process.env.CZ_SHOT_8355;
-const themes8355 = shot8355 ? (['light', 'dark'] as const) : (['light'] as const);
-for (const theme of themes8355) for (const stage of ['road8355', 'ttt', 'legacy8355'] as const) {
-  test(`#8355 role explanations · ${stage} · ${theme}`, async ({ page, browserName }) => {
-    const width = (page.viewportSize()?.width ?? 1280) < 768 ? 390 : 1440;
-    await page.setViewportSize({ width, height: 900 });
-    await setup(page, stage, { theme });
-    const panel = page.getByTestId('race-tactics-tab');
-    for (const [name, label, key] of [['Sander Lund', 'Work', 'work'], ['Alex Berg', 'Ride aggressively', 'free']] as const) {
-      const row = panel.locator(width === 390 ? 'li' : 'tbody tr').filter({ hasText: name, visible: true }).first();
-      await row.getByRole('button', { name: /^(Set intention|Change)$/ }).last().click();
-      const picker = panel.getByTestId('intention-picker').filter({ visible: true });
-      const step = picker.getByRole('button', { name: new RegExp('^' + label) });
-      await expect(step).toBeVisible();
-      if (stage === 'legacy8355') {
-        await expect(step).not.toContainText(/early break|team time trial/i);
-      } else if (shot8355 !== 'before') {
-        await expect(step).toContainText(stage === 'ttt' ? /same effect as normal in a team time trial/i : key === 'work' ? /climbs.*energy/i : /early break.*order/i);
-      }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      if (stage !== 'legacy8355' && browserName === 'chromium' && (shot8355 === 'before' || shot8355 === 'after')) {
-        await picker.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
-        await picker.screenshot({ path: evidenceShotPath(`pr-screens/8355/${stage}-${key}-${width}-${theme}-${shot8355}.png`), scale: 'css' });
-      }
-      await row.getByRole('button', { name: 'Close', exact: true }).last().click();
-    }
-  });
-}

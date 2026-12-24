@@ -789,3 +789,13 @@ export function installReceivedOfferMock(page) {
     archivedReceived: [],
   }));
 }
+
+/**
+ * Åbn løbssidens fane Stillinger. Den gamle fane står et øjeblik efter trykket, og den har også knapper,
+ * der hedder "Samlet" og "Etape 1". Vent, til fanen er skiftet, ellers rammer næste tryk den gamle knap.
+ */
+export async function openStandingsTab(page) {
+  const tab = page.getByRole("tab", { name: "Stillinger" });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}

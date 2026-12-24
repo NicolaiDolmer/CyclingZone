@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
 import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
@@ -41,14 +41,18 @@ export function isAttackStoryLine(line: { kind: string }): line is AttackStoryLi
   return line.kind === "attackStory";
 }
 
-/** Kontakten for viewerens konto (fejl eller intet svar = slukket). */
-export function useAttackStory8045Enabled(): boolean | null {
-  // Vis ikke et beregnet angreb i det første billede, mens svaret er på vej.
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+/** Kun svaret true tænder. Alt andet, også en fejl eller intet svar, er slukket. */
+export function attackStoryAnswer8045(flags: unknown): boolean {
+  return (flags as Record<string, unknown> | null | undefined)?.[ATTACK_STORY_8045_FLAG_KEY] === true;
+}
+
+/** Kontakten for viewerens konto. */
+export function useAttackStory8045Enabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let alive = true;
     fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => {
-      if (alive) setEnabled(flags?.[ATTACK_STORY_8045_FLAG_KEY] === true);
+      if (alive) setEnabled(attackStoryAnswer8045(flags));
     });
     return () => { alive = false; };
   }, []);
@@ -74,14 +78,21 @@ export function attackSummaryLines(lines: StoryLine[], attacks: AttackStoryLine[
 }
 
 /** Hvis mellemtiden placerer en kendt angriber i den forkerte gruppe,
- * behold kun selve passageoplysningen. Ingen beregnet tid for rytteren. */
+ * behold kun selve passageoplysningen. Ingen beregnet tid for rytteren.
+ * På et bjergmål er toppens grupper resultatlisten, så de står fast. */
 export function attackCheckpoints(story: RaceStory, frames: AttackGroupFrame[]): RaceStory {
   if (!frames.length) return story;
   const checkpoints = story.checkpoints.flatMap<RaceStory["checkpoints"][number]>((c) => {
-    if (c.kind === "finish") return [c];
-    const frame = frames.findLast((f) => f.km < c.km
-      || (f.km === c.km && (c.leader_time_s == null || f.time == null || f.time <= c.leader_time_s)));
-    if (!frame?.riders.some((r) => checkpointGapForRider(c, r.id)?.group_id !== r.mine)) return [c];
+    if (c.kind === "finish" || c.groups.some((g) => g.gap_source === "result")) return [c];
+    const at = (time: number | null | undefined) => frames.findLast((f) => f.km < c.km
+      || (f.km === c.km && (time == null || f.time == null || f.time <= time)));
+    const frame = at(c.leader_time_s);
+    // Er rytteren tilbage i gruppen, når DEN passerer, er mellemtiden rigtig for ham.
+    if (!frame?.riders.some((r) => {
+      const group = checkpointGapForRider(c, r.id);
+      if (group?.group_id === r.mine) return false;
+      return group?.time_s == null || at(group.time_s)?.riders.some((x) => x.id === r.id) !== false;
+    })) return [c];
     return c.top?.[0]?.rider_id ? [{ ...c, groups: [], leader_group_id: null, leader_rider_ids: [] }] : [];
   });
   return { ...story, checkpoints };
@@ -107,8 +118,20 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   }));
 }
 
-/** Den gamle gruppevisning kender split, men ikke et selvstændigt afsæt.
- * Flyt kun en navngiven rytter, hvis gruppen på vejen modsiger stemplet. */
+/** Linjerne om vundet tid på stigningen, som loggen viser. En ordre alene er hverken et angreb eller vundet tid. */
+export function provenGainLines<T extends { phase: string; held: boolean; riderIds: readonly string[] }>(lines: readonly T[], events: readonly unknown[] | null | undefined, opts: {
+  timelineVersion?: number | null;
+  climbs?: readonly ClimbLike[] | null;
+  distanceKm?: number | null;
+} = {}): T[] {
+  const gains = lines.filter((line) => line.phase === "outcome" && line.held);
+  if (!gains.length) return [];
+  const proven = new Set(provenClimbGains8045(events as unknown[] ?? [], {
+    timelineVersion: opts.timelineVersion ?? null, climbs: (opts.climbs ?? null) as unknown[] | null, distanceKm: opts.distanceKm ?? null,
+  }));
+  return gains.filter((line) => line.riderIds.every((id) => proven.has(id)));
+}
+
 export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: AttackGroupFrame[],
   km: number, time: number | null | undefined, mine: ReadonlySet<string>): ReplayGroup[] {
   const frame = frames.findLast((f) => f.km < km || (f.km === km && (time == null || f.time == null || f.time <= time)));
@@ -118,8 +141,44 @@ export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: 
   const later = new Set(snapshot?.groups.filter(g => g.time_s != null && time != null && g.time_s > time
     && g.gap_source !== "carried").map(g => g.group_id));
   const visible = (rows: ReplayGroup[]) => later.size ? rows.filter(g => !later.has(g.groupId)) : rows;
-  if (!frame?.riders.length) return visible(groups);
-  const members = groupMembersAt(story, km);
+  return visible(moveAttackers(groups, frame?.riders ?? [], groupMembersAt(story, km), km, mine));
+}
+
+type Members = ReturnType<typeof groupMembersAt>;
+type ApartRider = AttackGroupFrame["riders"][number];
+
+/** #6350: grupperne på filmens ur, som selv kender loggens split. En angriber, loggen kun kender fra sit
+ * afsæt, bliver i den gruppe, han kørte fra, til afstanden er målt: ingen rytter og ingen gruppe må
+ * forsvinde fra listen, fordi et hul er ukendt. Han flyttes først, når hans eget skift er sket: en anden
+ * angriber længere fremme på vejen siger intet om, hvor langt han selv er. Mangler skiftet en tid,
+ * gælder hans egen gruppes passage af stedet. */
+export function attackGroupsNow(groups: ReplayGroup[], frames: readonly AttackGroupFrame[], { time, km, mine }: {
+  time: number; km: number; mine: ReadonlySet<string>;
+}): ReplayGroup[] {
+  const members: Members = new Map(groups.map((g) => [g.groupId, { riders: new Set(g.riderIds), includesRest: g.includesRest ?? false }]));
+  const reached = (id: string, place: number) => {
+    const group = groupOfRider(members, id);
+    return groups.some((g) => g.groupId === group && g.km != null && g.km >= place - 0.005);
+  };
+  const logged = new Map<string, ApartRider | null>();
+  const now = new Map<string, ApartRider | null>();
+  for (const frame of frames) {
+    const riders = new Map(frame.riders.map((r) => [r.id, r]));
+    for (const id of new Set([...logged.keys(), ...riders.keys()])) {
+      const next = riders.get(id) ?? null, before = logged.get(id) ?? null;
+      if (next?.mine === before?.mine && next?.ref === before?.ref && next?.mineGap === before?.mineGap && next?.refGap === before?.refGap) continue;
+      logged.set(id, next);
+      if (next && (next.mineGap == null || next.refGap == null)) continue;
+      if (frame.time != null ? frame.time <= time + 0.006 : reached(id, frame.km)) now.set(id, next);
+    }
+  }
+  return moveAttackers(groups, [...now.values()].filter((r) => r != null), members, km, mine);
+}
+
+/** Den gamle gruppevisning kender split, men ikke et selvstændigt afsæt.
+ * Flyt kun en navngiven rytter, hvis gruppen på vejen modsiger stemplet. */
+function moveAttackers(groups: ReplayGroup[], riders: readonly ApartRider[], members: Members, km: number, mine: ReadonlySet<string>): ReplayGroup[] {
+  if (!riders.length) return groups;
   const rows = new Map(groups.map((g) => [g.groupId, g]));
   const unmeasured = new Set<string>();
   const updateGap = (id: string, gap: number | undefined) => {
@@ -130,7 +189,7 @@ export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: 
     rows.set(id, { ...row, front: gap === 0, gapS: gap,
       km: gap === 0 ? km : gap === row.gapS ? row.km : null });
   };
-  for (const r of frame.riders) {
+  for (const r of riders) {
     const current = groupOfRider(members, r.id);
     if (current === r.mine || !current) continue;
     const old = rows.get(current);
@@ -147,7 +206,7 @@ export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: 
   const corrected = [...rows.values()].filter((g) => !unmeasured.has(g.groupId));
   const main = mainGroupId(corrected.map((g) => ({ group_id: g.groupId, size: g.size,
     includes_rest: members.get(g.groupId)?.includesRest ?? false, gap_s: g.gapS })));
-  return visible(corrected.map((g) => ({ ...g, peloton: g.groupId === main })));
+  return corrected.map((g) => ({ ...g, peloton: g.groupId === main }));
 }
 
 // Før curateMoments samler højdepunkter, kender vi stadig handlingens art,
@@ -214,7 +273,9 @@ export function attackReportSource(story: RaceStory, attack: readonly AttackStor
     })) return false;
     return !attack.some((a) => (a.phase === "started" || (split && a.phase === "away"))
       && a.km === km && a.time === time && ids.every((id) => typeof id === "string" && a.rider_ids.includes(id)));
-  });
+  // Ingen angriber og vinder tid i samme øjeblik, heller ikke på en nedkørsel: hullet står ved næste måling.
+  }).map((m) => m.key === "story.finale_attack" && m.data.direction === "descent"
+    ? { ...m, data: { ...m.data, gained_seconds: undefined } } : m);
   return { ...story, moments };
 }
 
@@ -229,7 +290,7 @@ export function atAttackCursor<T extends FilmLine>(lines: T[], selected: Pick<At
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
- * mellemtider flettes med angreb efter km og observationstid. Målet står sidst.
+ * mellemtider flettes med angreb efter km, observationstid og linjens egen tid. Målet står sidst.
  */
 export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T[], attack: readonly AttackStoryLine[]): Array<T | AttackStoryLine> {
   if (!attack.length) return [...story];
@@ -238,9 +299,13 @@ export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T
     .sort((a, b) => (a.line.kmTo ?? a.line.km) - (b.line.kmTo ?? b.line.km)
       || Number(a.line.kind === "finish") - Number(b.line.kind === "finish")
       || (a.line.known_time ?? a.line.time ?? -1) - (b.line.known_time ?? b.line.time ?? -1)
+      || (a.line.time ?? -1) - (b.line.time ?? -1)
       || a.i - b.i)
     .map(({ line }) => line);
 }
+
+/** Mærket ved dine ryttere, ens på alle linjer i referatet med angrebets forløb (TASTE: ingen små versaler). */
+export const OWN_MARK_8045 = "rounded-cz bg-cz-1 px-1.5 py-0.5 text-xs font-semibold text-cz-body";
 
 type StoryCast = Pick<Cast, "nameOf" | "mine"> & { teamOf?: (id: string) => string | null };
 
@@ -333,9 +398,7 @@ export default function AttackStoryReportLine({ line, current, cast, kmLabel, on
       <span key={id} className="flex flex-wrap items-baseline gap-x-1.5">
         {many && <span>{cast.nameOf(id) || t("raceFilm:attackStory.aRider")}</span>}
         {cast.mine.has(id) && (
-          <span className="rounded-cz bg-cz-1 px-1.5 py-0.5 text-xs font-semibold text-cz-body">
-            {t("stagePageV2.story.you")}
-          </span>
+          <span className={OWN_MARK_8045}>{t("stagePageV2.story.you")}</span>
         )}
         {team && <span className="text-xs text-cz-2">{team}</span>}
       </span>

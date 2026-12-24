@@ -9,8 +9,9 @@ import { transformSync } from "rolldown/utils";
 import { ATTACK_STORY_8045_EVENTS, ATTACK_STORY_8045_PROFILE } from "../../preview/attackStory8045PreviewData.ts";
 import { buildRaceStory } from "../../../../backend/lib/raceStory.js";
 import { asStory, buildReport, curateMoments, lineDisplayKm, replayGroupsAt, wholeStageFrames } from "./stagePageV2/raceStoryModel.ts";
-import type { AttackGroupFrame } from "./AttackStory8045.tsx";
+import type { AttackGroupFrame, AttackStoryLine } from "./AttackStory8045.tsx";
 import { v6SplitLines, v6VisibleLines, v6WithSplitLines } from "./v6/v6RaceFilmModel.ts";
+import { v6FilmClock } from "./v6/v6FilmClock.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createInstance } from "i18next";
@@ -78,6 +79,14 @@ test("#8045: hver tekstnøgle findes i alle fem sprog, for én og for flere rytt
   }
 });
 
+test("#8045: kun svaret true fra kontakten giver den nye film", () => {
+  assert.equal(mod.attackStoryAnswer8045({ attack_story_8045: true }), true);
+  for (const answer of [undefined, null, {}, "true", { attack_story_8045: false }, { attack_story_8045: null },
+    { attack_story_8045: "true" }, { attack_story_8045: 1 }, { attack_story_8045: { on: true } }, { error: true }]) {
+    assert.equal(mod.attackStoryAnswer8045(answer), false, JSON.stringify(answer));
+  }
+});
+
 test("#8045: afstand i fulde ord, aldrig forkortet", async () => {
   const en = (await i18nFor("en")).getFixedT("en");
   const da = (await i18nFor("da")).getFixedT("da");
@@ -94,6 +103,17 @@ const cast = {
   rankOf: (id: string) => ({ a: 1, b: 2, c: 3, d: 4, e: 5, m: 14 } as Record<string, number>)[id] ?? null,
   mine: new Set(["m"]),
 };
+
+test("#8045: gruppens navn passer ind i hver sætning på fransk, spansk og nederlandsk", async () => {
+  const wrong = { fr: /\b(?:de|à) les?\b/, es: /\b(?:de|a) el\b/, nl: /(?:groep|vlucht), dat\b/ };
+  for (const [lng, pattern] of Object.entries(wrong)) {
+    const t = (await i18nFor(lng)).getFixedT(lng);
+    for (const p of PHASES) for (const group of GROUPS) for (const rider_ids of [["a"], ["a", "b"]]) {
+      const line = { cause: null, at: null, trend: null, climb_name: null, gap_seconds: 45, mineIds: [], ...p, group, rider_ids };
+      assert.doesNotMatch(attackStoryText(line as never, cast, t), pattern);
+    }
+  }
+});
 
 test("#8045: navnelisten følger hændelsen uden at røbe slutstillingen", async () => {
   const da = (await i18nFor("da")).getFixedT("da");
@@ -231,6 +251,48 @@ test("#8846: toppen kan ikke placere angriberen bag sin egen passage", () => {
   assert.equal(line.myGap, null);
 });
 
+test("#8846: en rytter, der er tilbage i sin gruppe, når den passerer toppen, fjerner ikke mellemtiden", () => {
+  // "a" er alene foran feltet, da udbruddet passerer. Feltet henter ham på toppen, så dér passer mellemtiden.
+  const events = [
+    { type: "stage_start", km: 0, params: { distance_km: 90, field_count: 7, exact_time: 0 } },
+    { type: "breakaway_formed", km: 10, params: { group_id: "breakaway-0", rider_ids: ["b"], exact_km: 10, exact_time: 100 } },
+    { ...early, params: { ...early.params, rider_id: "a" } },
+    { type: "group_merged", km: 25, params: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids: ["a"], exact_time: 330 } },
+    { type: "gap_update", km: 25, params: { group_id: "breakaway-0", exact_time: 250, gap_seconds: 0 } },
+    { type: "gap_update", km: 25, params: { group_id: "peloton-0", exact_time: 330, gap_seconds: 80 } },
+    { type: "kom_passage", km: 25, params: { exact_time: 250, top: [{ rider_id: "b" }] } },
+  ];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2 }));
+  assert.ok(story);
+  const corrections: AttackGroupFrame[] = [];
+  attackStoryFilmLines(events, { ...settings, onGroups: (f) => corrections.push(f) });
+  assert.ok(corrections.some((f) => f.km < 25 && f.riders.some((r) => r.id === "a")), "filmen kender rykket før toppen");
+  const [today] = v6SplitLines(story, cast.mine);
+  assert.equal(today.myGap?.gapS, 80);
+  assert.deepEqual(v6SplitLines(mod.attackCheckpoints(story, corrections), cast.mine)[0], today);
+});
+
+test("#8045: på et bjergmål er tiden på toppen resultatlistens, også når et angreb holder hjem", () => {
+  const events = [
+    { type: "stage_start", km: 0, params: { distance_km: 90, field_count: 3, exact_time: 0 } },
+    { type: "attack_story", km: 90, params: { phase: "started", rider_id: "a",
+      reference_group_id: "peloton-0", group_id: "solo-1", exact_km: 85, exact_time: 850 } },
+    { type: "gap_update", km: 90, params: { group_id: "solo-1", exact_time: 900, gap_seconds: 0 } },
+    { type: "gap_update", km: 90, params: { group_id: "peloton-0", exact_time: 920, gap_seconds: 20 } },
+    { type: "kom_passage", km: 90, params: { exact_time: 900, top: [{ rider_id: "a" }] } },
+    { type: "finish", km: 90, params: { exact_time: 900, top: [{ rider_id: "a", rank: 1, gap: 0 }] } },
+  ];
+  const results = [{ rider_id: "a", rank: 1, gap_s: 0 }, { rider_id: "b", rank: 2, gap_s: 20 }, { rider_id: "m", rank: 3, gap_s: 20 }];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2, results, startlist: ["a", "b", "m"] }));
+  assert.ok(story);
+  const frames: AttackGroupFrame[] = [];
+  const lines = attackStoryFilmLines(events, { ...settings, onGroups: (f) => frames.push(f) });
+  assert.deepEqual(lines.map((l) => [l.phase, l.at, l.gap_seconds]), [["started", null, null], ["held", "finish", 20]]);
+  assert.ok(frames.length, "filmen kender angriberens gruppe undervejs");
+  const [top] = v6SplitLines(mod.attackCheckpoints(story, frames), cast.mine);
+  assert.deepEqual([top.km, top.riderIds, top.myGap?.gapS], [90, ["a"], 20]);
+});
+
 test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. Seeren ændrer ikke hændelserne", () => {
   const events = [launch, { type: "peloton_splits", km: 90, params: { rider_ids: ["a"], group_id: "g", source_group_id: "peloton-0", gap_seconds: -5, exact_km: 84.5, exact_time: 456 } }];
   const a = attackStoryFilmLines(events, { ...settings, mine: cast.mine });
@@ -240,6 +302,45 @@ test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. See
   assert.deepEqual([81, 81.5, 85, 82, 80].map((km) => v6VisibleLines(a, km).map((l) => l.phase)),
     [[], ["started"], ["started", "away"], ["started"], []]);
   assert.deepEqual(v6VisibleLines(a, 82), attackStoryFilmLines([launch], { ...settings, mine: cast.mine }));
+});
+
+test("#6350: på filmens ur flyttes en angriber først, når hans egen tid er nået, også når en anden er længere fremme", () => {
+  const row = (groupId: string, riderIds: string[], size: number, extra = {}) => ({ groupId, riderIds, size, km: 91, gapS: 0, front: false, peloton: false, mine: [], ...extra });
+  const rows = [row("breakaway-0", ["a", "b"], 2, { front: true }), row("peloton-0", [], 18, { gapS: 60, km: 90, peloton: true, includesRest: true })];
+  const a = { id: "a", mine: "solo-1", ref: "breakaway-0" }, p = { id: "p", mine: "solo-2", ref: "peloton-0" };
+  // Loggen står i kilometerens rækkefølge: feltets angriber (km 90) kommer før udbruddets (km 91), men er der senere.
+  const frames: AttackGroupFrame[] = [
+    { km: 90, time: 5000, riders: [p] }, { km: 91, time: 4900, riders: [p, a] },
+    { km: 92, time: 4980, riders: [p, { ...a, mineGap: 0 }] }, { km: 92, time: 4990, riders: [p, { ...a, mineGap: 0, refGap: 9 }] },
+    { km: 93, time: 5100, riders: [p] },
+  ];
+  const at = (time: number, mine: string[] = []) => mod.attackGroupsNow(rows, frames, { time, km: 91, mine: new Set(mine) })
+    .map((g) => [g.groupId, g.size, g.gapS, g.mine]);
+  const together = [["breakaway-0", 2, 0, []], ["peloton-0", 18, 60, []]];
+  assert.deepEqual(at(4899), together);
+  assert.deepEqual(at(4900), together, "afstanden er ikke målt endnu, så han står stadig i gruppen, og ingen forsvinder fra listen");
+  assert.deepEqual(at(4980), together, "kun den ene af de to grupper er målt");
+  assert.deepEqual(at(4990, ["a"]), [["breakaway-0", 1, 9, []], ["peloton-0", 18, 60, []], ["solo-1", 1, 0, ["a"]]]);
+  assert.deepEqual(at(5000), [["breakaway-0", 1, 9, []], ["peloton-0", 18, 60, []], ["solo-1", 1, 0, []]], "feltets angriber er kørt, men ikke målt");
+  assert.deepEqual(at(5100), together, "han er tilbage i gruppen");
+  // Uden en tid i loggen gælder hans egen gruppes passage af stedet, ikke frontens.
+  const untimed = (km: number, rider: AttackGroupFrame["riders"][number]) => mod.attackGroupsNow(rows, [{ km, time: null, riders: [{ ...rider, mineGap: 50, refGap: 60 }] }], { time: 9999, km: 91, mine: new Set() }).length;
+  assert.deepEqual([untimed(90.01, p), untimed(90, p), untimed(91.01, a), untimed(91, a)], [2, 3, 2, 3]);
+});
+
+test("#6350: på et rigtigt løb står alle ryttere på listen hele vejen op, også når loggen mangler angriberens tid", () => {
+  const fx = JSON.parse(readFileSync(new URL("../../../../backend/lib/raceAttackStory8045.fixture.json", import.meta.url), "utf8"))["summit-eight-orders"];
+  const story = asStory(buildRaceStory({ events: fx.events, timelineVersion: fx.timeline_version, results: [], startlist: [] } as never))!;
+  const frames: AttackGroupFrame[] = [];
+  attackStoryFilmLines(fx.events, { timelineVersion: fx.timeline_version, climbs: fx.climbs, distanceKm: fx.distance_km, onGroups: (frame) => frames.push(frame) });
+  assert.ok(frames.some((f) => f.time == null), "to af angrebene har et sted, men ingen tid");
+  const clock = v6FilmClock(story, fx.events)!, cast = { nameOf: (id: string) => id, mine: new Set<string>(), rankOf: () => null, finishers: [] };
+  const riders = (groups: ReturnType<typeof replayGroupsAt>) => groups.reduce((sum, g) => sum + (g.size ?? 0), 0);
+  const times = new Set([...frames.flatMap((f) => [f.time ?? clock.timeAt(f.km)]), ...Array.from({ length: 140 }, (_, i) => clock.timeAt(126 + i / 10))]);
+  for (const time of times) {
+    const groups = clock.groupsAt(time, cast), told = mod.attackGroupsNow(groups, frames, { time, km: clock.kmAt(time), mine: cast.mine });
+    assert.equal(riders(told), riders(groups), `ryttere på listen ved ${time.toFixed(1)}`);
+  }
 });
 
 test("#8846 #8828: en dokumenteret ny gruppe vises først med afstand ved målingen", () => {
@@ -328,6 +429,13 @@ test("#8846: den faktiske toppassage står før det kendte hul og samlingen på 
   assert.deepEqual(mod.atAttackCursor(observations, null), observations);
 });
 
+test("#8045: samme kendte tid i mål giver rækkefølge efter rytternes egne tider, og vinderen står sidst", () => {
+  const line = (phase: string, time: number) => ({ id: phase + time, kind: "attackStory", phase, km: 90, kmTo: null, time, known_time: 977 });
+  const attack = [line("caught", 977), line("held", 966), line("held", 876)] as never as AttackStoryLine[];
+  const merged = reportLinesWithAttackStory([{ kind: "splitTime", km: 90, time: 757 }, { kind: "finish", km: 90, time: 757 }], attack);
+  assert.deepEqual(merged.map((l) => [l.kind, l.time]), [["splitTime", 757], ["attackStory", 876], ["attackStory", 966], ["attackStory", 977], ["finish", 757]]);
+});
+
 test("#8846: det samlede referat gentager ikke afsættet som et split uden ur", () => {
   const change = { type: "peloton_splits", km: 21, params: { cause: "attack", source_group_id: "peloton-0",
     group_id: "solo-1", rider_ids: ["m"], gap_seconds: -3 } };
@@ -376,6 +484,19 @@ test("#8846: et sent angreb efter toppen bevares én gang i det samlede referat"
   assert.deepEqual(report.filter((line) => line.km === 88), attack);
   const summary = buildReport(story, mod.attackSummaryLines(usual, attack), { ...cast, finishers: [] });
   assert.deepEqual(summary.filter((s) => s.key === "attack").map((s) => s.params.names), ["Maes"]);
+});
+
+test("#8045: et angreb på en nedkørsel siger, hvem der angriber, aldrig en gevinst i samme øjeblik", () => {
+  const events = [{ type: "finale_attack", km: 88, params: { kind: "descent", direction: "descent", rider_ids: ["a", "b"],
+    group_id: "g", exact_km: 86, exact_time: 860, gained_seconds: 10 } }];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2 }));
+  assert.ok(story);
+  const today = curateMoments(story, { ...cast, finishers: [] });
+  assert.deepEqual(today.map((l) => [l.kind, l.km, l.data.gain]), [["attack", 86, 10]], "sådan siger filmen det i dag");
+  const usual = curateMoments(mod.attackReportSource(story, [], events), { ...cast, finishers: [] });
+  assert.deepEqual(usual, today.map((l) => ({ ...l, data: { ...l.data, gain: null } })), "samme linje uden gevinsten");
+  const summary = buildReport(story, mod.attackSummaryLines(usual, []), { ...cast, finishers: [] });
+  assert.deepEqual(summary.map((s) => s.key), ["attack"], "teksten under filmen heller ikke");
 });
 
 test("#8846: et manglende sted bliver ikke til et angreb ved km nul i det fulde referat", () => {

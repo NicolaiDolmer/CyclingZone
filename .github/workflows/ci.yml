@@ -1495,6 +1495,9 @@ jobs:
       - name: Test worktree archive (#7837)
         shell: pwsh
         run: pwsh -NoProfile -File scripts/test-archive-worktree-unversioned.ps1
+      # #8331: oprydningen ved sessionsstart, herunder laasen paa mapper i brug.
+      - name: Test worktree cleanup hook (#8331)
+        run: node --test scripts/hooks/__tests__/test-cycling-manager-cleanup.mjs
 
       # #5508: merge-queue.ps1 printer hard rule 35's kategori (a)/(b)/(c) pr. PR
       # via scripts/merge-queue-classify.mjs. Ren Node, gh er injiceret vaek i

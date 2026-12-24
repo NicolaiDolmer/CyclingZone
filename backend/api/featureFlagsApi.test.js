@@ -179,6 +179,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
+    film_own_time_6350: false, // #6350
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -198,8 +199,10 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
     race_centre_v2_9723: false, // #9723
+    season_change_page_9785: false, // #9785
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
+    titles_tabcounts_9447: false, // #9447
     empty_states_9447: false, // #9447
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
@@ -283,6 +286,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
+    film_own_time_6350: false, // #6350
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -302,8 +306,10 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
     race_centre_v2_9723: false, // #9723
+    season_change_page_9785: false, // #9785
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
+    titles_tabcounts_9447: false, // #9447
     empty_states_9447: false, // #9447
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
@@ -395,6 +401,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
+    film_own_time_6350: false, // #6350
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -414,8 +421,10 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
     race_centre_v2_9723: false, // #9723
+    season_change_page_9785: false, // #9785
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
+    titles_tabcounts_9447: false, // #9447
     empty_states_9447: false, // #9447
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
@@ -468,6 +477,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
+    film_own_time_6350: false, // #6350
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -487,8 +497,10 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
     race_centre_v2_9723: false, // #9723
+    season_change_page_9785: false, // #9785
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
+    titles_tabcounts_9447: false, // #9447
     empty_states_9447: false, // #9447
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket

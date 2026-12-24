@@ -1,7 +1,7 @@
 // Fiktiv etape. Ingen genafspilning af den historiske prøve i billederne.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
-import { evidenceShotPath, installNetworkMocks, json, login, raceResultsRoute, stabilizePage, TEST_TEAM } from "./fixtures.js";
+import { evidenceShotPath, installNetworkMocks, json, login, raceResultsRoute, stabilizePage, TEST_TEAM, TEST_USER } from "./fixtures.js";
 import { buildRaceStory } from "../../../backend/lib/raceStory.js";
 
 const race = {
@@ -32,16 +32,24 @@ const events = [
   { type: "gap_update", km: 90, params: { group_id: "peloton-0", gap_seconds: 12, exact_km: 90, exact_time: 9612 } },
   outcome,
   { type: "gap_update", km: 100, params: { group_id: "peloton-0", gap_seconds: 20, exact_km: 100, exact_time: 10820 } },
+  // Som i en rigtig log: målets fordeling siger, hvilken gruppe vinderen kom fra.
+  { type: "group_merged", km: 100, params: { group_id: "solo-1", into_group_id: "finale-winner-0", rider_ids: ["r0"], exact_km: 100, exact_time: 10800 } },
   finish,
 ];
 
 async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
-  log: Array<{ type: string; km: number; params: object }> = events, route: "original" | "early" | "flat" = "original") {
+  log: Array<{ type: string; km: number; params: object }> = events, route: "original" | "early" | "flat" = "original",
+  // Holder svaret paa kontakterne tilbage, efter at siden er aabnet. Siden husker selv sin egen kontakt.
+  flagsReady?: Promise<void>) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   const story = buildRaceStory({ events: log, timelineVersion: 2, results, startlist: riders });
-  await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: true, attack_story_8045: enabled } }));
+  let loggedIn = false;
+  await page.route("**/api/feature-flags", async (route) => {
+    if (loggedIn) await flagsReady;
+    await json(route, { flags: { race_page_v6: true, attack_story_8045: enabled } });
+  });
   await page.route("**/rest/v1/races**", (route) => json(route,
     route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
   await page.route("**/rest/v1/race_results**", raceResultsRoute(results));
@@ -61,10 +69,12 @@ async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
   await page.route("**/api/races/*/stage-roles**", (route) => json(route, { riders: [], overrides: [] }));
   await page.route("**/api/races/*/team-orders**", (route) => json(route, { orders: [] }));
   await login(page);
-  await page.evaluate((mode) => {
+  await page.evaluate(({ mode, userId }) => {
     sessionStorage.setItem("e2e_lang", "en");
     localStorage.setItem("cz-theme", mode);
-  }, theme);
+    localStorage.setItem("cz_race_page_v6_last", JSON.stringify({ userId, on: true }));
+  }, { mode: theme, userId: TEST_USER.id });
+  loggedIn = true;
   await page.goto("/races/" + race.id + "?stage=1&tab=stage");
   const slider = page.locator("[data-film-surface] input[type=range]");
   await expect(slider).toBeVisible();
@@ -233,14 +243,15 @@ test("#8846: the summit comes before the measured lead and catch on the same kil
   await rows.nth(2).click();
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(1)).toHaveAttribute("data-film-line", "split-time");
+  // Et klik på mellemtiden viser hele stedet, som i dag.
   await rows.nth(1).click();
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(slider).toHaveValue("35");
+  await expect(rows).toHaveCount(4);
   await slider.fill("36");
   await expect(rows).toHaveCount(4);
 });
 
-test("#8846: choosing the first crossing hides a later group time and the manager's own split", async ({ page }) => {
+test("#8846: a click on a split time keeps the group times and the manager's own split, as today", async ({ page }) => {
   const slider = await openFilm(page, true, "light", [
     start,
     { type: "peloton_splits", km: 22, params: { cause: "other", source_group_id: "peloton-0", group_id: "solo-1",
@@ -258,12 +269,38 @@ test("#8846: choosing the first crossing hides a later group time and the manage
   await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
   await split.click();
   await expect(split).toHaveAttribute("aria-current", "step");
-  await expect(mine).toHaveCount(0);
-  await expect(section.getByText("+0:26", { exact: true })).toHaveCount(0);
+  await expect(mine).toContainText("North");
+  await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
   await slider.fill("36");
   await expect(mine).toContainText("North");
   await slider.fill("35");
   await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
+});
+
+test("#8846: the clicked split time stays marked when another message shares its kilometre", async ({ page }) => {
+  // r0 kører alene over toppen. Angrebet, der holder til toppen, står på samme kilometer efter mellemtiden.
+  const slider = await openFilm(page, true, "light", [
+    start,
+    { type: "attack_story", km: 35, params: { phase: "started", rider_id: "r0", reference_group_id: "peloton-0", group_id: "solo-1", exact_km: 22, exact_time: 2200 } },
+    { type: "kom_passage", km: 35, params: { exact_km: 35, exact_time: 3500, top: [{ rider_id: "r0", rank: 1 }] } },
+    { type: "gap_update", km: 35, params: { group_id: "solo-1", exact_km: 35, exact_time: 3500, gap_seconds: 0 } },
+    { type: "gap_update", km: 35, params: { group_id: "peloton-0", exact_km: 35, exact_time: 3526, gap_seconds: 26 } },
+    finish,
+  ], "early");
+  await slider.fill("36");
+  const rows = page.locator("ol:has(> li > button[aria-current]) > li > button");
+  const here = rows.filter({ hasText: "km 35" });
+  await expect(here).toHaveCount(2);
+  const split = here.and(page.locator('[data-film-line="split-time"]'));
+  await split.click();
+  await expect(slider).toHaveValue("35");
+  await expect(split).toHaveAttribute("aria-current", "step");
+  await expect(rows.and(page.locator('[aria-current="step"]'))).toHaveCount(1);
+  // Klikket flytter kun markeringen: den anden melding på stedet står der stadig.
+  await expect(here).toHaveCount(2);
+  await slider.fill("36");
+  await slider.fill("35");
+  await expect(split).not.toHaveAttribute("aria-current", "step");
 });
 
 test("#8846: no fallback to a guessed start when evidence is missing", async ({ page }) => {
@@ -282,3 +319,70 @@ test("#8846: with the flag off the existing film still shows its two lines", asy
   await expect(page.locator('[data-film-line="climb-attack-outcome"]')).toHaveCount(1);
   await expect(page.locator('[data-film-line^="attack-story"]')).toHaveCount(0);
 });
+
+// Kun svaret "taendt" maa give den nye film. Mens svaret er paa vej, og naar det er nej, staar dagens.
+for (const enabled of [false, true]) {
+  test("#8045: today's film stands until the switch has answered " + (enabled ? "yes" : "no"), async ({ page }) => {
+    let answer: () => void = () => {};
+    const flagsReady = new Promise<void>((resolve) => { answer = resolve; });
+    const slider = await openFilm(page, enabled, "light", events, "original", flagsReady);
+    await slider.fill("100");
+    const report = page.locator('[aria-label="What happened"] ol');
+    const today = page.locator('[data-film-line^="climb-attack"]');
+    const told = page.locator('[data-film-line^="attack-story"]');
+    await expect(today).toHaveCount(2);
+    await expect(told).toHaveCount(0);
+    const before = await report.innerHTML();
+    const answered = page.waitForResponse("**/api/feature-flags");
+    answer();
+    await answered;
+    if (enabled) {
+      await expect(told.first()).toBeVisible();
+      await expect(today).toHaveCount(0);
+    } else {
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await report.innerHTML()).toBe(before);
+    }
+  });
+}
+
+test("#8045: with the switch off, a click on a split time moves the film as it does today", async ({ page }) => {
+  const slider = await openFilm(page, false, "light", [
+    start,
+    { type: "peloton_splits", km: 22, params: { cause: "other", source_group_id: "peloton-0", group_id: "solo-1",
+      rider_ids: ["r0"], gap_seconds: -3, exact_km: 22, exact_time: 2200 } },
+    { type: "kom_passage", km: 35, params: { exact_km: 35, exact_time: 3500, top: [{ rider_id: "r0", rank: 1 }] } },
+    { type: "gap_update", km: 35, params: { group_id: "solo-1", exact_km: 35, exact_time: 3500, gap_seconds: 0 } },
+    { type: "gap_update", km: 35, params: { group_id: "peloton-0", exact_km: 35, exact_time: 3526, gap_seconds: 26 } },
+    finish,
+  ], "early");
+  await slider.fill("36");
+  const section = page.locator('[data-race-section="race_story"]');
+  const split = section.locator('[data-film-line="split-time"]');
+  await split.click();
+  await expect(slider).toHaveValue("35");
+  await expect(split.locator('[data-split-mine]')).toContainText("North");
+  await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
+});
+
+for (const enabled of [false, true]) {
+  test("#8045: the mark on your own riders has one look in the whole report, switch " + (enabled ? "on" : "off"), async ({ page }) => {
+    const slider = await openFilm(page, enabled, "light", [
+      start,
+      { type: "breakaway_formed", km: 12, params: { group_id: "breakaway-0", rider_ids: ["r4", "r5"], exact_km: 12, exact_time: 1200 } },
+      { type: "group_merged", km: 40, params: { group_id: "breakaway-0", into_group_id: "peloton-0", rider_ids: ["r4", "r5"], exact_km: 40, exact_time: 4000 } },
+      { type: "attack_story", km: 90, params: { phase: "started", rider_id: "r5", reference_group_id: "peloton-0", group_id: "solo-1", exact_km: 84, exact_time: 8800 } },
+      finish,
+    ]);
+    await slider.fill("100");
+    const report = page.locator('[aria-label="What happened"] ol');
+    await expect(report.locator('[data-film-line="attack-story-started"]')).toHaveCount(enabled ? 1 : 0);
+    const looks = await report.getByText("You", { exact: true }).evaluateAll((marks) => marks.map((mark) => {
+      const { textTransform, fontSize, fontWeight, letterSpacing, padding } = getComputedStyle(mark);
+      return [textTransform, fontSize, fontWeight, letterSpacing, padding].join(" ");
+    }));
+    expect(looks.length).toBeGreaterThan(enabled ? 1 : 0);
+    expect(new Set(looks).size).toBe(1);
+    expect(looks[0].startsWith(enabled ? "none" : "uppercase")).toBe(true);
+  });
+}

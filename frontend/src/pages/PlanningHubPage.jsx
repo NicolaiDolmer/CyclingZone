@@ -3,7 +3,8 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Tabs, TabList, Tab, ChevronLeftIcon } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
-import { usePlanningFlags } from "../lib/usePlanningWorkbenchFlag.ts"; // #7535, #8419
+import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx"; // #8419
+import { newPlanningWasDefault, usePlanningFlags } from "../lib/usePlanningWorkbenchFlag.ts"; // #7535, #8419
 import { planningDefaultTarget } from "../lib/planningDefaultRoute.ts"; // #8419
 import RaceHubBoard from "../components/racehub/RaceHubBoard.jsx";
 import SeasonView from "../components/racehub/SeasonView.jsx";
@@ -16,6 +17,7 @@ import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #3697
 import SelectionDeadlineLine from "../components/planning/SelectionDeadlineLine.js"; // #4983 → #8069 T01
 import { hasHeaderDeadline } from "../lib/selectionReminder.ts";
 import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #4983
+import { WithSeasonChangeLine } from "../components/SeasonChangeLine.tsx"; // #9785
 
 // #3102 etape 3 (PR 1) — Planlægnings-hubben: Holdudtagelse (11.254 sessions/30
 // dage på /races), Formplan (planneren) og Strategi samlet under ét nav-punkt
@@ -66,7 +68,10 @@ export default function PlanningHubPage() {
   const planningFlags = usePlanningFlags();
   // #9504: kendes svaret allerede (appens faelles laesning), aabnes den rigtige side straks. Ellers vises den gamle
   // side med det samme som foer (aldrig en ventetid), og et svar efter FLAG_WAIT_MS flytter ikke spilleren.
+  // #8419: var den nye side standard ved det seneste svar, ventes der (højst FLAG_WAIT_MS) på det nye med et skelet,
+  // så den gamle side ikke blinker frem først.
   const [flagsLate, setFlagsLate] = useState(false);
+  const [waitForFlags] = useState(newPlanningWasDefault);
   useEffect(() => {
     if (planningFlags) return undefined;
     const id = setTimeout(() => setFlagsLate(true), FLAG_WAIT_MS);
@@ -135,6 +140,7 @@ export default function PlanningHubPage() {
   // Formplan og Strategi bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
   const defaultTarget = planningFlags?.v2Default && !flagsLate ? planningDefaultTarget(tab, searchParams) : null;
   if (defaultTarget) return <Navigate to={defaultTarget} replace />;
+  if (!planningFlags && !flagsLate && waitForFlags && planningDefaultTarget(tab, searchParams)) return <PlanningSkeleton />;
 
   return (
     <div className="max-w-[1600px] mx-auto">
@@ -193,7 +199,11 @@ export default function PlanningHubPage() {
       )}
       {tab === "form" && <I18nReadyGate ns="planner"><SeasonPlannerPage /></I18nReadyGate>}
       {tab === "strategy" && <StrategyPage />}
-      {tab === "calendar" && <I18nReadyGate ns="calendar"><CalendarPage /></I18nReadyGate>}
+      {tab === "calendar" && (
+        <WithSeasonChangeLine>
+          {(waiting) => <I18nReadyGate ns="calendar"><CalendarPage waiting={waiting} /></I18nReadyGate>}
+        </WithSeasonChangeLine>
+      )}
     </div>
   );
 }

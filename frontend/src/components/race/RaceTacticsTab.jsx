@@ -213,12 +213,7 @@ function IntentionChip({ t, effort, isDefault, role, muted = false, showCost = f
 }
 
 // Den udfoldede vælger: ét trin pr. linje, én sætning i ord, ingen tal.
-function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disabled, onPick, timeTrial = false, teamTimeTrial = false, ordersGc = false, showCost = false, blockedFor = /** @type {(step: string) => string | null} */ (() => null) }) {
-  // #8355: før ordrereglerne kunne en fri rytter stadig prøve morgenudbruddet på dette trin.
-  const usesOrdersCopy = ordersGc && PROTECT_VARIANT[role] !== "follow";
-  const whyProtect = teamTimeTrial
-    ? t("intention.whyTtt.protect")
-    : protectText(t, role, usesOrdersCopy ? "whyOrders" : "why");
+function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disabled, onPick, timeTrial = false, showCost = false, blockedFor = /** @type {(step: string) => string | null} */ (() => null) }) {
   return (
     <div data-testid="intention-picker" className="rounded-cz border border-cz-border bg-cz-card overflow-hidden">
       <div className="flex items-baseline justify-between gap-3 px-3.5 py-2 border-b border-cz-border">
@@ -250,7 +245,7 @@ function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disable
               {showCost && <CostWord t={t} word={effortCostWord(step)} testId="intention-step-cost" />}
             </span>
             <span className="text-xs text-cz-2 basis-full sm:basis-auto ps-[26px] sm:ps-0">
-              {step === "protect" ? whyProtect : step === "save" && timeTrial ? t("intention.whyItt.save") : t(`intention.why.${step}`)}
+              {step === "protect" ? protectText(t, role, "why") : step === "save" && timeTrial ? t("intention.whyItt.save") : t(`intention.why.${step}`)}
             </span>
             {blocked ? (
               <span className="text-3xs text-cz-3 basis-full sm:basis-auto ps-[26px] sm:ps-0 sm:ms-auto">{t(blocked)}</span>
@@ -1494,6 +1489,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
 
     const teamShown = showOrders && roadOrdersAvailable(stageProfileType);
     const captainSurname = surname(captain?.name ?? null);
+    // Linjen under holdets valg, den samme på computer og telefon. Et endagsløb har intet klassement (#8355).
+    const stanceNote = (stance) => {
+      if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");
+      const why = teamPlanKey(stance, captain?.name ?? null);
+      return /** @type {string} */ (t(why.key, why.params));
+    };
     const teamBar = teamShown ? (
       <>
         <b className="font-semibold text-cz-1">{tt("team.label")}</b>
@@ -1515,9 +1516,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           ))}
         </div>
         <span className="text-xs text-cz-3">
-          {order.breakaway_stance === "neutral"
-            ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader"))
-            : /** @type {string} */ (t(plan.key, plan.params))}
+          {stanceNote(order.breakaway_stance)}
         </span>
       </>
     ) : null;
@@ -1527,10 +1526,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       planValue: selectedTeamPlan ? planName(selectedTeamPlan, readyPlans[selectedTeamPlan]) : tt("phone.planNone"),
       team: teamShown ? {
         label: tt("team.label"), question: tt("team.question"), value: order.breakaway_stance, disabled: stageLocked || saving,
-        options: BREAKAWAY_STANCES.map((stance) => {
-          const why = teamPlanKey(stance, captain?.name ?? null);
-          return { value: stance, label: tt(`team.${stance}`), note: stance === "neutral" ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader")) : /** @type {string} */ (t(why.key, why.params)) };
-        }),
+        options: BREAKAWAY_STANCES.map((stance) => ({ value: stance, label: tt(`team.${stance}`), note: stanceNote(stance) })),
         onPick: (stance) => updateOrder((o) => setBreakawayStance(o, stance)),
       } : null,
       unsavedStages: otherUnsavedStages({ activeStage, draftMatrix, initialMatrix, ordersByStage, initialOrdersByStage, includeOrders: showOrders, bulkStages: Object.keys(bulkDrafts) }),
@@ -1865,8 +1861,6 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                           scopeLabel={scopeLabel}
                           steps={steps}
                           timeTrial={isIndividualTimeTrialProfile(stageProfileType)}
-                          teamTimeTrial={stageProfileType === "ttt"}
-                          ordersGc={ordersGc}
                           showCost={ready7864}
                           value={effortFor(rider)}
                           disabled={saving}
@@ -1927,8 +1921,6 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                     scopeLabel={scopeLabel}
                     steps={steps}
                     timeTrial={isIndividualTimeTrialProfile(stageProfileType)}
-                    teamTimeTrial={stageProfileType === "ttt"}
-                    ordersGc={ordersGc}
                     showCost={ready7864}
                     value={effortFor(rider)}
                     disabled={saving}

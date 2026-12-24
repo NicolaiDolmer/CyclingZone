@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { attackStory8045, attackStoryLines8045, gapParts8045, lastClimb8045 } from "./raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, gapParts8045, lastClimb8045, provenClimbGains8045 } from "./raceAttackStory8045.js";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./raceAttackStory8045.fixture.json", import.meta.url), "utf8"));
 
@@ -67,11 +67,13 @@ test("#8846 #8812: de dokumenterede ryk frem i den anden prøve bevares med egne
     splits.flatMap(({ params: p }) => p.rider_ids.map((id) => [id, p.exact_km, p.exact_time])));
   assert.ok(!entries.some((e) => e.phase === "away"), "samme split fortælles kun én gang");
   const held = entries.filter((e) => e.phase === "held");
+  const finish = stage.events.find((e) => e.type === "finish");
   assert.equal(held.length, splits.length);
   for (const h of held) {
     const source = splits.find((e) => e.params.rider_ids.includes(h.rider_id)).params.source_group_id;
     const ref = stage.events.find((e) => e.type === "gap_update" && e.params.group_id === source && e.km === h.km);
-    assert.equal(h.gap_seconds, Math.round(ref.params.exact_time - h.time));
+    // Samme hele tal som resultatlisten: gruppens afstand til vinderen minus rytterens.
+    assert.equal(h.gap_seconds, Math.round(ref.params.gap_seconds) - Math.round(h.time - finish.params.exact_time));
   }
 });
 
@@ -671,4 +673,268 @@ test("#8846: et sent angreb uden kildegruppe låner hverken feltets ur eller en 
     assert.deepEqual(read([start, change, ...clocks, contact]).map((e) => e.phase),
       ["started", "away", "checkpoint", "caught"]);
   }
+});
+
+// ── Motoren skriver et stykkes sammenkørsler før det sene angreb, men stempler dem med et senere sted (dommen 23/12) ──
+const logged = (type, km, time, params = {}, segmentKm = km) => ({ type, km: segmentKm, params: { exact_km: km, exact_time: time, ...params } });
+const merged = (km, time, from, into, riders, segmentKm = km) => logged("group_merged", km, time, { group_id: from, into_group_id: into, rider_ids: riders }, segmentKm);
+const lateAttack = (km, time, from, group, rider, segmentKm = km) => logged("finale_attack", km, time, { kind: "late_attack", source_group_id: from, group_id: group, rider_ids: [rider], gained_seconds: 14 }, segmentKm);
+const clock = (km, front, gaps) => Object.entries(gaps).map(([group, gap]) => logged("gap_update", km, front + gap, { group_id: group, gap_seconds: gap }));
+const entries = (events) => attackStory8045([logged("stage_start", 0, 0, { distance_km: 100, field_count: 40 }), ...events], { timelineVersion: 2, distanceKm: 100 });
+const told = (events) => entries(events)
+  .map((e) => [e.rider_id, e.phase, e.km, e.time, e.gap_seconds ?? null]);
+const group = ["a", "b", "c"];
+const apart = [logged("peloton_splits", 60, 5400, { source_group_id: "peloton-0", group_id: "g-1", rider_ids: group, cause: "cobbles_sector", gap_seconds: 9 }), ...clock(65, 5800, { "peloton-0": 0, "g-1": 9 })];
+
+test("#8045: en sammenkørsel, der er skrevet før angrebet, henter ikke angriberen, selv om den er stemplet længere fremme", () => {
+  assert.deepEqual(told([...apart,
+    merged(80, 7215, "g-1", "peloton-0", group),
+    lateAttack(72, 6500, "peloton-0", "solo-1", "a", 80), ...clock(80, 7201, { "solo-1": 0, "peloton-0": 14 }),
+    merged(84, 7560, "solo-1", "peloton-0", ["a"]),
+  ]), [["a", "started", 72, 6500, null], ["a", "checkpoint", 80, 7201, 14], ["a", "caught", 84, 7560, null]]);
+});
+
+test("#8045: på samme sted og tid gælder loggens rækkefølge: først kører grupperne sammen, så angriber rytteren", () => {
+  assert.deepEqual(told([...apart,
+    merged(80, 7200, "g-1", "peloton-0", group), merged(80, 7200, "peloton-0", "g-2", [...group, "d", "e"]),
+    lateAttack(80, 7200, "g-2", "solo-1", "a"), ...clock(90, 8100, { "solo-1": 0, "g-2": 35 }),
+  ]), [["a", "started", 80, 7200, null], ["a", "checkpoint", 90, 8100, 35]]);
+});
+
+test("#8045: et split, der er skrevet før angrebet, sætter ikke angriberen tilbage i den gruppe, han lige er kørt fra", () => {
+  assert.deepEqual(told([
+    logged("peloton_splits", 72, 6500, { source_group_id: "peloton-0", group_id: "g-1", rider_ids: group, cause: "cobbles_sector", gap_seconds: 20 }, 80),
+    lateAttack(72, 6500, "g-1", "solo-1", "a", 80), ...clock(80, 7201, { "solo-1": 0, "g-1": 14, "peloton-0": 34 }),
+  ]), [["a", "started", 72, 6500, null], ["a", "checkpoint", 80, 7201, 14]]);
+});
+
+test("#8045: skiftede gruppen, han angreb fra, navn, før han blev hentet, er han hentet dér, hvor loggen siger det", () => {
+  assert.deepEqual(told([...apart,
+    lateAttack(70, 6300, "peloton-0", "solo-1", "d"), ...clock(75, 6750, { "solo-1": 0, "peloton-0": 14, "g-1": 25 }),
+    merged(95, 8600, "peloton-0", "g-1", ["e", "f"]), merged(82, 7400, "solo-1", "g-1", ["d"], 95), ...clock(95, 8600, { "g-1": 0 }),
+  ]), [["d", "started", 70, 6300, null], ["d", "checkpoint", 75, 6750, 14], ["d", "caught", 82, 7400, null]]);
+});
+
+test("#8045: rytteren beholder sin egen måltid, når gruppen, han angreb fra, først får sit navn bagefter", () => {
+  assert.deepEqual(told([
+    lateAttack(90, 8100, "peloton-0", "solo-1", "a"),
+    merged(100, 9073, "peloton-0", "g-2", ["b", "c"]), merged(100, 9000, "solo-1", "finale-winner-0", ["a"]),
+    logged("gap_update", 100, 9073, { group_id: "g-2", gap_seconds: 73 }),
+    logged("finish", 100, 9000, { top: [{ rider_id: "a", rank: 1 }] }),
+  ]), [["a", "started", 90, 8100, null], ["a", "held", 100, 9000, 73]]);
+});
+
+test("#8045: står to samlinger omvendt i loggen, er han hentet, når hans egen gruppe samles", () => {
+  // Motoren samlede hans gruppe med forfølgerne og så forfølgerne med feltet, men stemplede den sidste først.
+  const events = [lateAttack(80, 7200, "peloton-0", "solo-1", "a"),
+    merged(90, 8100, "chase-1", "peloton-0", ["b", "a"]), merged(90.3, 8124, "solo-1", "chase-1", ["a"])];
+  assert.deepEqual(told(events), [["a", "started", 80, 7200, null], ["a", "caught", 90.3, 8124, null]]);
+  const caught = entries(events).find((e) => e.phase === "caught");
+  assert.deepEqual([caught.group, caught.from_group_id, caught.into_group_id], ["peloton", "solo-1", "chase-1"], "linjen peger på loggens egen hændelse");
+  // Også når forfølgerne først kom op i en anden gruppe på vejen.
+  const chain = [events[0], merged(90, 8100, "chase-1", "chase-2", ["b", "c", "a"]), merged(90.1, 8108, "chase-2", "peloton-0", ["b", "c", "a"]), events[2]];
+  assert.deepEqual(told(chain), told(events));
+  // Får en ny gruppe det navn, der var væk, er det den nye, han når.
+  const reused = [...events.slice(0, 2),
+    logged("peloton_splits", 90.1, 8110, { source_group_id: "peloton-0", group_id: "chase-1", rider_ids: ["d"], cause: "attack", gap_seconds: -5 }),
+    events[2], ...clock(100, 9000, { "chase-1": 0, "peloton-0": 20 }), logged("finish", 100, 9000, { top: [{ rider_id: "d", rank: 1 }] })];
+  assert.equal(told(reused).some(([rider, phase]) => rider === "a" && phase === "caught"), false);
+});
+
+test("#8045: bytter to grupper navn frem og tilbage, går læsningen ikke i ring", () => {
+  assert.deepEqual(told([lateAttack(80, 7200, "peloton-0", "solo-1", "a"),
+    merged(85, 7650, "peloton-0", "g-1", []), merged(86, 7740, "g-1", "peloton-0", []), merged(90, 8100, "solo-1", "g-1", ["a"]),
+  ]), [["a", "started", 80, 7200, null], ["a", "caught", 90, 8100, null]]);
+});
+
+test("#8045: når han en gruppe foran, er han først hentet, når gruppen, han angreb fra, når den", () => {
+  const front = logged("peloton_splits", 70, 6300, { source_group_id: "peloton-0", group_id: "front-1", rider_ids: ["d", "e"], cause: "attack", gap_seconds: -30 });
+  const events = [front, lateAttack(80, 7200, "peloton-0", "solo-1", "a"), merged(88, 7920, "solo-1", "front-1", ["a"]), merged(96, 8640, "peloton-0", "front-1", ["b", "c"])];
+  assert.deepEqual(told(events).filter(([rider]) => rider === "a"), [["a", "started", 80, 7200, null], ["a", "caught", 96, 8640, null]]);
+});
+
+// ── Loggen kan nævne en angriber i en samling uden at have vist, at han skiftede gruppe (dommen 24/12) ──
+const trio = logged("peloton_splits", 80, 7200, { source_group_id: "peloton-0", group_id: "chase-1", rider_ids: group, cause: "attack", gap_seconds: -10 });
+const trioTops = [...clock(85, 7650, { "chase-1": 0, "peloton-0": 20 }), ...clock(100, 9000, { "chase-1": 0, "peloton-0": 30 }), logged("finish", 100, 9000, { top: [{ rider_id: "b", rank: 1 }] })];
+const phasesOf = (events, rider = "a") => told(events).filter(([id]) => id === rider).map(([, phase, km]) => [phase, km]);
+
+test("#8045: nævner samlingen en angriber, hvis gruppeskift mangler i loggen, er han hentet dér", () => {
+  const contact = merged(90, 8120, "solo-4004", "peloton-0", ["a"]);
+  const dropped = logged("breakaway_dropped", 87, 7830, { group_id: "solo-4004", rider_ids: ["a"] });
+  const silent = [trio, contact, ...trioTops];
+  assert.deepEqual(phasesOf(silent), [["started", 80], ["checkpoint", 85], ["caught", 90]]);
+  assert.deepEqual(phasesOf(silent), phasesOf([trio, dropped, contact, ...trioTops]), "samme svar, som når skiftet er skrevet");
+  for (const rider of ["b", "c"]) assert.deepEqual(phasesOf(silent, rider), [["started", 80], ["checkpoint", 85], ["held", 100]]);
+  // En senere samling af den gamle gruppe uden ham forklarer ikke, at han blev nævnt i en anden.
+  assert.deepEqual(phasesOf([trio, contact, merged(95, 8570, "chase-1", "peloton-0", ["b", "c"])]).at(-1), ["caught", 90]);
+  // Det gør en samling heller ikke, når han i mellemtiden er flyttet eller nævnt i en tredje gruppe.
+  for (const between of [
+    logged("peloton_splits", 92, 8290, { source_group_id: "peloton-0", group_id: "chase-1", rider_ids: ["a"], cause: "climb_deficit", gap_seconds: 5 }),
+    merged(92, 8290, "g-5", "g-6", ["a"]),
+  ]) assert.deepEqual(phasesOf([trio, contact, between, merged(95, 8570, "chase-1", "solo-4004", ["a"])]).at(-1), ["caught", 90]);
+});
+
+test("#8045: en soloangriber, der er samlet med feltet uden et skift i loggen, holder ikke til mål, selv om han vinder", () => {
+  const start = [lateAttack(80, 7200, "peloton-0", "solo-1", "a"), ...clock(85, 7650, { "solo-1": 0, "peloton-0": 14 })];
+  const win = logged("finish", 100, 9000, { top: [{ rider_id: "a", rank: 1 }] });
+  const behind = clock(100, 9000, { "peloton-0": 4 });
+  const before = [["started", 80], ["checkpoint", 85]];
+  assert.deepEqual(phasesOf([...start, merged(92, 8280, "solo-7", "peloton-0", ["a"]), win, ...behind]), [...before, ["caught", 92]]);
+  // Kom gruppen, han angreb fra, op til en anden med ham i, er stedet for hans egen kontakt ukendt.
+  assert.deepEqual(phasesOf([...start, merged(92, 8280, "peloton-0", "g-2", ["a", "d", "e"]), win, ...clock(100, 9000, { "g-2": 4 })]), before);
+  // Målets fordeling nævner ham i feltet, eller hans egen gruppe er der ikke mere.
+  assert.deepEqual(phasesOf([...start, merged(100, 9000, "peloton-0", "finale-winner-0", ["a"]), win, ...behind]), before);
+  assert.deepEqual(phasesOf([...start, win, ...behind]), before);
+  // Er hans gruppe der, holder han stadig hjem.
+  assert.deepEqual(phasesOf([...start, win, ...clock(100, 9000, { "solo-1": 0, "peloton-0": 4 })]), [...before, ["held", 100]]);
+  assert.deepEqual(phasesOf([...start, merged(100, 9000, "solo-1", "finale-winner-0", ["a"]), win, ...behind]), [...before, ["held", 100]]);
+});
+
+test("#8045: står hans egen samling lige efter i loggen, er det dén, der henter ham", () => {
+  const start = lateAttack(80, 7200, "peloton-0", "solo-1", "a");
+  // To led i omvendt rækkefølge: solo-1 nåede chase-1, som nåede chase-2, som nåede feltet.
+  assert.deepEqual(phasesOf([start, merged(90, 8100, "chase-2", "peloton-0", ["d", "b", "a"]), merged(90.2, 8118, "chase-1", "chase-2", ["b", "a"]), merged(90.4, 8136, "solo-1", "chase-1", ["a"])]),
+    [["started", 80], ["caught", 90.4]]);
+});
+
+// De tre rigtige etaper fra dommen, uden navne: filmen sagde "hentet" ved det forkerte sted.
+for (const [name, expected] of [
+  ["late-attack-merge-logged-first", [["started", 172.43], ["caught", 184.37]]],
+  ["late-attack-hilly-merge-logged-first", [["started", 179.65], ["checkpoint", 190, 12], ["caught", 193.8]]],
+  ["attack-from-a-renamed-group", [["started", 158.2], ["held", 161, 16], ["checkpoint", 163.5, 13], ["caught", 164.51]]],
+]) {
+  test(`#8045: ${name}: angriberen er hentet dér, hvor loggen siger det`, () => {
+    const stage = FIXTURE[name];
+    const mine = story(stage).filter((e) => e.rider_id === stage.attacker);
+    assert.deepEqual(mine.map((e) => [e.phase, e.km, ...(e.gap_seconds == null ? [] : [e.gap_seconds])]), expected);
+  });
+}
+
+// #8045 · Dommen 5/12 pegede på to rigtige etaper fra sæson 6, hvor filmen fortalte forkert. Her ligger de uden
+// navne. `official` er tiderne fra resultatlisten: et facit, der ikke kommer fra loggen eller læseren.
+const officialSeconds = (gap) => {
+  const [minutes, seconds] = gap.slice(1).split(":").map(Number);
+  return minutes * 60 + seconds;
+};
+
+for (const [name, groupRider, expected, orderOnly] of [
+  // 8 ordrer om angreb: tre holder hjem, to hentes på stregen, tre bliver straks sat af feltet.
+  ["summit-eight-orders", "r8", { r129: "held", r131: "held", r128: "held", r132: "caught", r135: "caught" }, ["r130", "r133", "r134"]],
+  // 6 ordrer om angreb: fire kommer væk og holder hjem.
+  ["summit-four-away", "r101", { r163: "held", r142: "held", r6: "held", r150: "held" }, ["r139", "r145"]],
+]) {
+  test(`#8045: ${name}: udfald og afstande passer med resultatlisten, og en ordre alene er ikke et angreb`, () => {
+    const stage = FIXTURE[name];
+    const behindWinner = (id) => officialSeconds(stage.official[id]);
+    const entries = story(stage);
+    const outcomes = entries.filter((e) => OUTCOMES.has(e.phase));
+    assert.deepEqual(Object.fromEntries(outcomes.map((e) => [e.rider_id, e.phase])), expected);
+    assert.equal(outcomes.length, Object.keys(expected).length, "ét udfald pr. angriber");
+    for (const e of outcomes) {
+      assert.equal(e.gap_seconds ?? 0, behindWinner(groupRider) - behindWinner(e.rider_id), `${e.rider_id}: afstanden i resultatlisten`);
+    }
+    const ordered = [...new Set(stage.events.filter((e) => e.type === "stage_plan_leg").map((e) => e.params.rider_id))];
+    const told = new Set(entries.map((e) => e.rider_id));
+    assert.deepEqual(ordered.filter((id) => !told.has(id)).sort(), orderOnly);
+    for (const id of orderOnly) assert.ok(behindWinner(id) >= behindWinner(groupRider), `${id} kom aldrig foran gruppen`);
+  });
+}
+
+test("#8045: linjer, der bliver kendt samtidig i mål, står efter rytternes egne tider", () => {
+  const stage = FIXTURE["summit-eight-orders"];
+  const lines = attackStoryLines8045(story(stage)).filter((l) => l.km === stage.distance_km);
+  assert.deepEqual(lines.map((l) => l.phase), ["held", "held", "caught", "caught"]);
+  assert.equal(new Set(lines.map((l) => l.known_time)).size, 1, "alle fire kendes, når gruppen er i mål");
+  const times = lines.map((l) => l.time);
+  assert.deepEqual(times, [...times].sort((a, b) => a - b));
+});
+
+// Motoren skriver all_out_gain, når ordren gjorde tabet mindre end ellers. Det siger ikke, at rytteren vandt tid på nogen.
+// Stigningen går fra km 90 til mål i km 100; feltet er r1-r12.
+const GAIN_CLIMBS = [{ name: "Col Test", crest_km: 100, length_km: 10 }];
+const gainEvent = (id) => ({ km: 100, type: "all_out_gain", params: { rider_id: id, exact_km: 100, exact_time: 9000 } });
+const splitEvent = (km, riders, over = {}) => ({ km: 100, type: "peloton_splits", params: {
+  source_group_id: "peloton-0", group_id: `g-${riders[0]}`, rider_ids: riders, cause: "climb_deficit", gap_seconds: 30, exact_km: km, exact_time: 8000 + km, ...over } });
+const provenGains = (events, opts = {}) => provenClimbGains8045(
+  [{ km: 0, type: "stage_start", params: { distance_km: 100, field_count: 12 } }, ...events], { timelineVersion: 2, climbs: GAIN_CLIMBS, ...opts });
+
+test("#8045: rytteren vandt tid, når andre blev sat af hans gruppe, og ingen kørte fra den", () => {
+  assert.deepEqual(provenGains([splitEvent(93, ["r5", "r6"]), gainEvent("r1")]), ["r1"]);
+});
+
+test("#8045: rytteren vandt ikke tid, når han selv blev sat, selv om andre blev sat hårdere", () => {
+  assert.deepEqual(provenGains([splitEvent(92, ["r5", "r6"]), splitEvent(94, ["r1", "r2"], { gap_seconds: 5 }), gainEvent("r1")]), []);
+});
+
+test("#8045: rytteren vandt ikke tid, når en anden kørte fra hans gruppe", () => {
+  const dropped = splitEvent(92, ["r5"]);
+  assert.deepEqual(provenGains([dropped, splitEvent(94, ["r2"], { gap_seconds: -12 }), gainEvent("r1")]), []);
+  const late = { km: 95, type: "finale_attack", params: { kind: "late_attack", rider_id: "r2", source_group_id: "peloton-0", group_id: "solo-1", gained_seconds: 14 } };
+  assert.deepEqual(provenGains([dropped, late, gainEvent("r1")]), []);
+});
+
+test("#8045: uden et split fra hans egen gruppe på stigningen viser loggen ingen gevinst", () => {
+  assert.deepEqual(provenGains([gainEvent("r1")]), [], "gruppen var samlet");
+  assert.deepEqual(provenGains([splitEvent(60, ["r5"]), gainEvent("r1")]), [], "splittet kom før stigningen");
+  assert.deepEqual(provenGains([splitEvent(93, ["r5"], { source_group_id: "breakaway-0" }), gainEvent("r1")]), [], "splittet skete i en anden gruppe");
+  assert.deepEqual(provenGains([splitEvent(93, ["r5"], { gap_seconds: undefined }), gainEvent("r1")]), [], "retningen er ukendt");
+});
+
+test("#8045: gruppen følger loggen, også når den er kørt op i en anden", () => {
+  const away = splitEvent(40, ["r1", "r2"], { group_id: "chase-1" });
+  const joined = { km: 70, type: "group_merged", params: { group_id: "chase-1", into_group_id: "peloton-0", rider_ids: ["r1", "r2"] } };
+  assert.deepEqual(provenGains([away, joined, splitEvent(93, ["r5"]), gainEvent("r1")]), ["r1"]);
+  assert.deepEqual(provenGains([away, splitEvent(93, ["r5"]), gainEvent("r1")]), []);
+  assert.deepEqual(provenGains([away, splitEvent(93, ["r2"], { source_group_id: "chase-1", group_id: "g-2" }), gainEvent("r1")]), ["r1"]);
+});
+
+test("#8045: ingen gevinst uden en kendt stigning eller i en ældre log", () => {
+  const events = [splitEvent(93, ["r5"]), gainEvent("r1")];
+  assert.deepEqual(provenGains(events, { climbs: [] }), []);
+  assert.deepEqual(provenGains(events, { timelineVersion: 1 }), []);
+  assert.deepEqual(provenClimbGains8045(null), []);
+});
+
+const mergeEvent = (km, from, into, riders) => ({ km: 100, type: "group_merged", params: { group_id: from, into_group_id: into, rider_ids: riders, exact_km: km } });
+
+test("#8045: rytteren vandt ikke tid, når de satte var tilbage senest på toppen", () => {
+  const split = splitEvent(92, ["r5", "r6"]);
+  assert.deepEqual(provenGains([split, gainEvent("r1"), mergeEvent(100, "g-r5", "peloton-0", ["r5", "r6"])]), []);
+  assert.deepEqual(provenGains([split, splitEvent(93, ["r7"]), gainEvent("r1"), mergeEvent(97, "g-r5", "peloton-0", ["r5", "r6"])]), ["r1"], "r7 er stadig bagved");
+});
+
+test("#8045: et split før han kørte op til gruppen er ikke hans gevinst", () => {
+  // Motoren skriver samlingen ved km 97 før splittet ved km 92, der skete først.
+  const start = splitEvent(40, ["r5", "r6", "r7"], { group_id: "grup-1", gap_seconds: 90 });
+  const joined = mergeEvent(97, "peloton-0", "grup-1", ["r1", "r2"]);
+  const split = splitEvent(92, ["r5"], { source_group_id: "grup-1", group_id: "g-5" });
+  assert.deepEqual(provenGains([start, joined, split, gainEvent("r1")]), []);
+  assert.deepEqual(provenGains([start, { ...joined, params: { ...joined.params, exact_km: 91 } }, split, gainEvent("r1")]), ["r1"]);
+});
+
+test("#8045: de andre skal også have siddet i gruppen, da den blev delt", () => {
+  const chasers = splitEvent(40, ["r5", "r6"], { group_id: "chase-1" });
+  const joined = mergeEvent(97, "chase-1", "peloton-0", ["r5", "r6"]);
+  assert.deepEqual(provenGains([chasers, joined, splitEvent(92, ["r5"]), gainEvent("r1")]), []);
+  // Hele feltet kører op uden, at loggen nævner hver rytter.
+  const front = splitEvent(40, ["r5", "r6", "r7"], { group_id: "grup-1", gap_seconds: 90 });
+  assert.deepEqual(provenGains([front, mergeEvent(97, "peloton-0", "grup-1", ["r2"]),
+    splitEvent(92, ["r5"], { source_group_id: "grup-1", group_id: "g-5" }), gainEvent("r1")]), []);
+});
+
+test("#8045: det, der sker efter toppen, ændrer ikke gevinsten på stigningen", () => {
+  const climbs = [{ name: "Col Test", crest_km: 95, length_km: 10 }];
+  const top = { ...gainEvent("r1"), km: 95, params: { rider_id: "r1", exact_km: 95, exact_time: 8500 } };
+  const events = [splitEvent(92, ["r5"]), top, mergeEvent(98, "g-r5", "peloton-0", ["r5"]), splitEvent(99, ["r1"])];
+  assert.deepEqual(provenGains(events, { climbs }), ["r1"]);
+});
+
+test("#8045: målets trin afgør, om nogen fra gruppen kom foran", () => {
+  const split = splitEvent(92, ["r5"]);
+  const tier = (into, riders) => mergeEvent(100, "peloton-0", into, riders);
+  assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-winner-0", ["r2"]), tier("finale-tier-1", ["r1"])]), [], "r2 kørte fra ham");
+  assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-winner-0", ["r1", "r2"])]), ["r1"], "samme tid som vinderen");
+  assert.deepEqual(provenGains([gainEvent("r1"), tier("finale-winner-0", ["r1"]), tier("finale-tier-1", ["r2"])]), ["r1"], "r1 kørte fra r2");
+  assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-winner-0", ["r1"]), mergeEvent(100, "g-r5", "finale-winner-0", ["r5"])]), [], "r5 fik samme tid");
+  assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-tier-1", ["r2"])]), [], "r2 kom i mål foran resten af gruppen");
 });

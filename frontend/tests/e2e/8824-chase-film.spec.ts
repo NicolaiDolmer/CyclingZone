@@ -49,12 +49,12 @@ const events = [
   finish,
 ];
 
-async function openFilm(page: Page, theme: "light" | "dark", log: Array<{ type: string; km: number; params: object }> = events, attackStory = false) {
+async function openFilm(page: Page, theme: "light" | "dark", log: Array<{ type: string; km: number; params: object }> = events, attackStory = false, ownTime = false) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   const story = buildRaceStory({ events: log, timelineVersion: 2, results, startlist: riders });
-  await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: true, attack_story_8045: attackStory } }));
+  await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: true, attack_story_8045: attackStory, film_own_time_6350: ownTime } }));
   await page.route("**/rest/v1/races**", (route) => json(route,
     route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
   await page.route("**/rest/v1/race_results**", raceResultsRoute(results));
@@ -177,4 +177,18 @@ test("#8824: no additions in old logs", async ({ page }, info) => {
   await shot(page, info.project.name, "before-light");
   await slider.fill("100");
   await expect(page.locator('[data-film-line^="turn-"],[data-film-turns]')).toHaveCount(0);
+});
+
+test("#8824 and #6350: on the group's own time a turn waits until the helpers have passed", async ({ page }) => {
+  const timed = events.map(e => e.km === 52 && e.type === "valley_chase_8824" ? { ...e, params: { ...e.params, known_time: 5610.5 } } : e);
+  const slider = await openFilm(page, "light", timed, true, true);
+  const chase = page.locator('[data-film-line="turn-chase"]');
+  await slider.fill("52");
+  await expect(slider).toHaveValue("52");
+  await expect(chase).toHaveCount(0); // fronten er forbi, jagtgruppen er 30,5 sekunder bagefter
+  await slider.fill("53");
+  await expect(chase).toHaveCount(1);
+  await expect(chase).toContainText("North, Sorel");
+  await slider.fill("51");
+  await expect(chase).toHaveCount(0);
 });

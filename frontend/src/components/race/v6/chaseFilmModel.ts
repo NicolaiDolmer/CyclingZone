@@ -2,6 +2,10 @@ import type { Cast, ReplayGroup, StoryNarrativeContext } from "../stagePageV2/ra
 
 export interface ChaseLine {
   kind: "chase8824";
+  kmTo?: null;
+  time?: number | null;
+  /** Altid tom: linjen nævner rytterne ved navn og siger intet om, hvis de er. */
+  mineIds: string[];
   known_time: number | null;
   id: string;
   km: number;
@@ -14,6 +18,8 @@ export interface ChaseLine {
   gap: { from: number; to: number } | null;
   frontGap: number | null;
 }
+
+export const isChaseLine = (line: { kind: string }): line is ChaseLine => line.kind === "chase8824";
 
 function measured(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -47,7 +53,7 @@ export function chaseLines(
     lines.push({
       kind: "chase8824", id: "turn-" + lines.length, km: p.exact_km, role: reaction ? "reaction" : role === "defend" ? "defend" : "chase",
       known_time: measured(p.known_time) ? p.known_time : reaction && measured(p.exact_time) ? p.exact_time : null,
-      groupId, groupSize: measured(p.group_size) ? p.group_size : null, protectedName, riderIds, names, gap,
+      groupId, groupSize: measured(p.group_size) ? p.group_size : null, protectedName, riderIds, names, gap, mineIds: [],
       frontGap: measured(p.front_gap_seconds) ? p.front_gap_seconds : null,
     });
   }

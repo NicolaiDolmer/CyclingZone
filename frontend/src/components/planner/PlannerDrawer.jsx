@@ -101,7 +101,7 @@ function RaceDrawer({ race, riders: allRiders, maxPerRider, today, onCreatePeak,
             <div className="text-2xs text-cz-2 mt-0.5">
               <span className="text-cz-1">{formatRaceDateLabel(race, months)}</span>
               {" · "}{t("drawer.race.summary", { stages: summary.stages, summits: summary.summitFinishes })}
-              {" · "}{t(`terrain.${race.terrain}`)}
+              {race.terrain ? ` · ${t(`terrain.${race.terrain}`)}` : ""}
             </div>
             <Link
               to={`/races/${race.id}`}

@@ -2,6 +2,7 @@
   "title": "Película de la carrera",
   "meta": "Un reproductor · la ruta es la línea de tiempo",
   "play": "Reproducir",
+  "notTimed": "Sin medir",
   "chaptersAria": "Capítulos",
   "chapter": {
     "start": "Salida",
@@ -27,7 +28,9 @@
     "title": "Qué pasó",
     "meta": "Pulsa una línea para saltar",
     "empty": "Pulsa Reproducir o elige un capítulo. El relato sigue a la película, así que nada se desvela antes de llegar.",
-    "ahead": "El resto de la etapa llega mientras avanza la película."
+    "ahead": "El resto de la etapa llega mientras avanza la película.",
+    "climbPace": "El ritmo en la subida era demasiado alto.",
+    "riderDropped": "{name} se descuelga"
   },
   "climb": {
     "gained": "{rider} gana tiempo en la subida.",
@@ -72,8 +75,8 @@
       "many": "¡{riders} atacan en {climb}!"
     },
     "away": {
-      "one": "{rider} se ha ido de {group}.",
-      "many": "{riders} se han ido de {group}."
+      "one": "{rider} ha abierto hueco con {group}.",
+      "many": "{riders} han abierto hueco con {group}."
     },
     "checkpoint": {
       "first": {
@@ -111,8 +114,8 @@
         "many": "{riders} no tienen más fuerzas y pierden contacto con {group}."
       },
       "outpaced": {
-        "one": "{rider} no puede seguir el ritmo de {group}.",
-        "many": "{riders} no pueden seguir el ritmo de {group}."
+        "one": "{rider} no aguanta el ritmo y {group} se le va.",
+        "many": "{riders} no aguantan el ritmo y {group} se les va."
       }
     },
     "held": {
