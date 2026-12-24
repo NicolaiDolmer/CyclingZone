@@ -736,6 +736,14 @@ test("en samling i front er selve fronten, også når loggens tid er få sekunde
   assert.ok(Math.abs((at(clock, 6305).get("gruppetto-1000")?.gapS ?? 0) - 160) < 0.5);
 });
 
+test("samles en gruppe først med en anden på målstregen, nærmer dens afstand sig den, den kommer i mål med", () => {
+  // De to satte er 160 sekunder efter ved km 60 og kommer i mål fire minutter efter, samtidig med en anden gruppe.
+  const { clock } = clockOf([...BEHIND.slice(0, 8),
+    { km: 100, type: "peloton_splits", params: { group_id: "solo-1500", source_group_id: "peloton-0", rider_ids: ["p7"], gap_seconds: 60, exact_km: 80, exact_time: 7310 } },
+    home("gruppetto-1000", "solo-1500", ["p1", "p2"], 240), gap(100, "solo-1500", 240), gap(100, "peloton-0", 90), FINISH]);
+  assert.deepEqual([60, 80, 99.9].map((km) => behindAt(clock, "gruppetto-1000", km)), [160, 200, 240]);
+});
+
 test("når vinderen er i mål, kører de andre videre med deres egen afstand til ham", () => {
   // Vinderen er i mål kl. 9000 og feltet kl. 9090. Rytterne bag feltet er 160 sekunder efter.
   const { clock } = clockOf(BEHIND);

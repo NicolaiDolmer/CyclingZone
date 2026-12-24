@@ -270,8 +270,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
       return jump(film.km, { id: l.id, ...film });
     }
     if (isAttackStoryLine(l)) return jump(l.km, l);
-    if (isSplitTimeLine(l)) return jump(l.km, l.time != null && l.km < D && attackStory.some((a) => a.km === l.km) ? { km: l.km, id: l.id, known_time: l.time } : null);
-    return jump(isClimbAttackLine(l) ? l.km : lineReplayKm(l, D || null));
+    return jump(isSplitTimeLine(l) || isClimbAttackLine(l) ? l.km : lineReplayKm(l, D || null));
   };
 
   const chapter = v6ChapterAt(chapters, km);

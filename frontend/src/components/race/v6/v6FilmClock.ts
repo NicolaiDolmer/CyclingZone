@@ -257,7 +257,8 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   let ledBy: Track | null = null;
   for (const { km, groups } of checkpoints) {
     const { here, gapOf, isHere } = read(km);
-    const alive = tracks.filter((t) => t.from < km - EPS && (t.to == null || t.to > km + EPS));
+    // En gruppe, der først samles med en anden på målstregen, er der stadig, og ankomsten er dens egen måling.
+    const alive = tracks.filter((t) => t.from < km - EPS && (t.to == null || t.to > km + EPS || (km > D - SAME_PLACE_KM && t.to > km - EPS)));
     const listed = groups?.flatMap((g) => {
       const track = trackOf(g.group_id, km) ?? newTrack({ group_id: g.group_id, from_km: km, to_km: null, source_group_id: null, into_group_id: null, rider_ids: g.rider_ids });
       return track.id === g.group_id ? [track] : [];
