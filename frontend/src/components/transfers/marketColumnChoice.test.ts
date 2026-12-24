@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ABILITY_KEYS } from "../../lib/abilities.js";
-import { parseHidden, serializeHidden } from "../../lib/tableColumnChoice.ts";
+import { changeHidden, markStandard, parseHidden, serializeHidden, standardFor, usesOldStandard } from "../../lib/tableColumnChoice.ts";
 import { tableFlagKey, tableHiddenPrefKey, tableOrderPrefKey } from "../../lib/tableRegistry.ts";
 import { UI_PREF_SCHEMA, UI_PREF_STRING_MAX } from "../../lib/userUiPrefs.ts";
 import { choiceColumns, columnProblems, inStandardOrder, pinnedColumns } from "../ui/dataTable/standardColumns.ts";
 import { legacyMarketHidden, standardMarketColumns } from "./marketColumnChoice.ts";
 
 const keys = [
-  "select", "nation", "name", "seller", "age", "listed", "rating", "potential",
+  "select", "nation", "name", "seller", "age", "listed", "rating", "bestRole", "potential",
   "value", "salary", "price", "autoPrice", ...ABILITY_KEYS, "action",
 ];
 const market = keys.map((key) => ({ key, header: key, stickyEnd: key === "action" }));
@@ -28,7 +28,7 @@ test("alle computerkolonner følger den gamle tabel, også uden egne opslag og a
       const columns = inStandardOrder(standardMarketColumns([...current, { key: "ratingPotential", mobileOnly: true }]));
       assert.deepEqual(columnProblems(columns), []);
       assert.deepEqual(columns.map(c => c.key), current.map(c => c.key));
-      assert.deepEqual([...parseHidden("", choiceColumns(columns))], []);
+      assert.deepEqual([...parseHidden("", choiceColumns(columns))], ["seller", "listed"]);
     }
   }
 });
@@ -57,4 +57,52 @@ test("et gammelt valg skjuler kun fravalgte evner og rører aldrig telefonens n�
   assert.deepEqual(legacyMarketHidden(storage(JSON.stringify(ABILITY_KEYS)), choices), new Set());
   assert.deepEqual(legacyMarketHidden(storage(JSON.stringify(ABILITY_KEYS.slice(2))), choices), new Set(ABILITY_KEYS.slice(0, 2)));
   assert.deepEqual(legacyMarketHidden(storage("[]"), choices), new Set(ABILITY_KEYS));
+});
+
+// Ejer 24/12: "valg, spilleren selv har gemt om kolonner, må ikke ændres".
+// Hvad en spiller med de to gemte tekster ser nu, og hvad samme tekster betød før ændringen.
+const before = choices.filter((c) => c.key !== "bestRole").map((c) => ({ key: c.key, locked: c.locked, fixed: c.fixed, defaultHidden: false }));
+const now = (hidden: string, order = "") => [...parseHidden(hidden, standardFor(usesOldStandard(hidden, order, choices), choices))].filter((key) => key !== "bestRole");
+const roleShown = (hidden: string, order = "") => !parseHidden(hidden, standardFor(usesOldStandard(hidden, order, choices), choices)).has("bestRole");
+
+test("alle valg gemt før ændringen viser præcis de samme kolonner som før", () => {
+  const optional = keys.filter((key) => !["select", "nation", "name", "action", "bestRole"].includes(key));
+  const saved = [...optional, "seller,listed", "age,salary", optional.join(","), "ukendt", ...ABILITY_KEYS.map((key: string) => `seller,${key}`)];
+  for (const text of saved) {
+    assert.deepEqual(now(text), [...parseHidden(text, before)], text);
+    assert.equal(roleShown(text), false, "en ny kolonne kommer ikke ind i et gemt valg");
+  }
+  // Kun rækkefølgen var ændret: Sælger og Til salg bliver stående.
+  assert.deepEqual(now("", "price,seller,age"), []);
+});
+
+test("uden et gemt valg gælder den nye standard", () => {
+  assert.deepEqual(now(""), ["seller", "listed"]);
+  assert.equal(roleShown(""), true);
+});
+
+test("et klik i et gammelt valg ændrer kun den ene kolonne, også når alt slås til igen", () => {
+  const click = (text: string, key: string, hide: boolean) => {
+    const old = usesOldStandard(text, "", choices);
+    return markStandard(changeHidden([key], hide, standardFor(old, choices))(text), old, choices);
+  };
+  const back = click("age", "age", false);
+  assert.notEqual(back, "");
+  assert.deepEqual(now(back), []);
+  assert.deepEqual(now(click("age", "seller", true)).sort(), ["age", "seller"]);
+  assert.equal(roleShown(click("age", "bestRole", false)), true);
+  // I den nye standard: Sælger slås til, Alder fra, og begge dele holder.
+  const seller = click("", "seller", false);
+  assert.deepEqual(now(seller), ["listed"]);
+  assert.deepEqual(now(click(seller, "age", true)).sort(), ["age", "listed"]);
+  const all = click(click("", "seller", false), "listed", false);
+  assert.deepEqual(now(all), []);
+  assert.deepEqual(now(click(all, "bestRole", true)), []);
+});
+
+test("et flyt i den nye standard tænder ikke Sælger og Til salg", () => {
+  const order = markStandard("price,age", false, choices);
+  assert.deepEqual(now("", order), ["seller", "listed"]);
+  assert.deepEqual(now("", markStandard("", true, choices)), []);
+  assert.ok(serializeHidden(new Set(keys), choices).length + 3 <= UI_PREF_STRING_MAX);
 });

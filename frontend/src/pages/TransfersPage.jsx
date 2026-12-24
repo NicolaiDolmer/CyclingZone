@@ -55,10 +55,11 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { MoreIcon } from "../components/ui";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { bestRoleRanks } from "../components/team/bestRoleRank.ts";
 import { legacyMarketHidden, MARKET_COLUMN_GROUPS, standardMarketColumns } from "../components/transfers/marketColumnChoice.ts";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import SavedFilters, { useHideSavedFilters } from "../components/filters/SavedFilters.tsx";
-import { riderOverallRating } from "../lib/riderRating";
+import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { useScouting } from "../lib/useScouting.js";
 import useStatsToggle from "../lib/useStatsToggle";
 import { supabase } from "../lib/supabase";
@@ -1071,7 +1072,7 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
 // #9011 (wireframe 02b punkt 6): rækkens ark. Alle tal om rytteren, så den
 // eneste gold-knap (Send tilbud) og Åbn profil. Egne opslag: redigér/fjern.
 // Auto-accept (#8016): købekortet.
-function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, onOffer, onRemove, onUpdatePrice, onStartAuction, selected = false, onToggleSelect }) {
+function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, onOffer, onRemove, onUpdatePrice, onStartAuction, selected = false, onToggleSelect, sellerLink = false }) {
   const { t } = useTranslation("transfers");
   const { t: tRider } = useTranslation("rider");
   const rider = listing.rider;
@@ -1086,9 +1087,18 @@ function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, 
       <div data-testid="market-listing-sheet" className="flex flex-col gap-3">
         <p className="flex items-center gap-2 text-xs text-cz-3">
           {rider?.nationality_code && <NationCell code={rider.nationality_code} flagOnly />}
-          {t("marketRow.sheetMeta", { seller: listing.seller?.name ?? "—", age: age ?? "—" })}
+          {/* Ejer 24/12: Sælger og Til salg er slået fra fra start på computer, så holdets side og datoen kan nås her. */}
+          {sellerLink ? (
+            <span>
+              <TeamLink id={listing.seller?.id} className="text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">{listing.seller?.name ?? "—"}</TeamLink>
+              {" · "}{t("marketRow.sheetAge", { age: age ?? "—" })}
+            </span>
+          ) : t("marketRow.sheetMeta", { seller: listing.seller?.name ?? "—", age: age ?? "—" })}
         </p>
         <dl className="border-y border-cz-border py-1">
+          {sellerLink && listing.created_at && (
+            <SheetFact label={t("marketRow.listed")}>{formatDate(listing.created_at, null, { day: "numeric", month: "short" })}</SheetFact>
+          )}
           <SheetFact label={t("marketRow.price")}>{formatCz(listing.asking_price)}</SheetFact>
           <SheetFact label={t("marketRow.value")}>
             {formatCz(getRiderMarketValue(rider))}
@@ -1313,6 +1323,8 @@ export default function TransfersPage() {
   const tableEngine = useTableEngine("transfers");
   const titlesTabCounts = useTitlesTabCounts();
   const standardDesktop = tableEngine.standard && !isMobile;
+  const [marketShown, setMarketShown] = useState(/** @type {string[] | null} */ (null));
+  const { t: tTypes, i18n } = useTranslation("riderTypes");
   const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
   const [marketList, setMarketList] = useState("all");
@@ -1652,9 +1664,15 @@ export default function TransfersPage() {
   }
   // Rytter-filtrene styrer hvilke listings der vises; rækkefølgen styres af den
   // kanoniske markedstabel-sort-state (#2329, se MARKET_SORT_ACCESSORS ovenfor).
+  // #9329: Bedste rolle nu sorteres efter det viste ord, som på Auktioner.
+  const bestRoleWord = (rider) => {
+    const { role } = riderBestRole(rider ?? {});
+    return role ? tTypes(`types.${role}`) : null;
+  };
+  const roleRanks = bestRoleRanks(listings.map((l) => bestRoleWord(l.rider)), i18n.language);
   const filteredListings = sortRows(
     listings.filter(l => (!l.rider || filteredIds.has(l.rider.id)) && passesAskingPriceFilter(l) && passesValueDeviationFilter(l) && passesAutoPriceFilter(l) && passesListChoice(l)),
-    MARKET_SORT_ACCESSORS[marketSort] ?? null,
+    marketSort === "bestRole" ? (l) => roleRanks.get(bestRoleWord(l.rider) ?? "") ?? null : MARKET_SORT_ACCESSORS[marketSort] ?? null,
     marketSortDir,
   );
 
@@ -1738,6 +1756,18 @@ export default function TransfersPage() {
       desktopOnly: true,
       render: (l) => <RatingPlate rider={l.rider} />,
     },
+    // Ejer 24/12: rollen med hele ordet, kun i den færdige tabel på computer.
+    ...(standardDesktop ? [{
+      key: "bestRole",
+      header: tTypes("bestRole.label"),
+      sortKey: "bestRole",
+      render: (l) => {
+        const word = bestRoleWord(l.rider);
+        return word
+          ? <span className="whitespace-nowrap text-xs text-cz-2" title={tTypes("bestRole.title", { role: word })}>{word}</span>
+          : <span className="text-cz-3">—</span>;
+      },
+    }] : []),
     {
       key: "potential",
       header: tRider("header.potential"),
@@ -1866,6 +1896,12 @@ export default function TransfersPage() {
       },
     },
   ];
+
+  // Listen kan være sorteret efter en kolonne, der er slået fra: så siger titellinjen det.
+  const sortColumn = marketColumns.find((c) => c.sortKey === marketSort);
+  const hiddenSort = !standardDesktop || !marketShown || !sortColumn || marketShown.includes(sortColumn.key) ? null
+    : marketSort === "listed" ? t(marketSortDir === "desc" ? "marketSort.hiddenNewest" : "marketSort.hiddenOldest", { column: sortColumn.header })
+      : t("marketSort.hidden", { column: sortColumn.header });
 
   function marketNameCell(l) {
     const rider = l.rider;
@@ -2223,6 +2259,7 @@ export default function TransfersPage() {
                   fitText: true,
                   columns: standardDesktop ? standardMarketColumns(marketColumns) : marketColumns,
                   legacyColumns: legacyMarketHidden,
+                  onVisibleColumns: ({ keys }) => setMarketShown(keys),
                   columnGroups: MARKET_COLUMN_GROUPS.map((key) => ({ key, label: t(`marketColumns.groups.${key}`) })),
                   // Bevar skriftstørrelsen på evnerne og giv alle 17 plads i T2-rammen.
                   className: [
@@ -2264,6 +2301,9 @@ export default function TransfersPage() {
                     layout="titleline"
                     titlePage="transfer_market"
                     titleTour="transfers-market-filters"
+                    trailing={hiddenSort && (
+                      <span className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>
+                    )}
                     filters={riderFilters.filters}
                     onChange={riderFilters.onChange}
                     onReset={riderFilters.onReset}
@@ -2361,6 +2401,7 @@ export default function TransfersPage() {
               />
               {sheetListing && (
                 <MarketListingSheet
+                  sellerLink={standardDesktop}
                   listing={sheetListing}
                   myTeamId={myTeamId}
                   seasonYear={seasonYear}

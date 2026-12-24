@@ -291,7 +291,10 @@
   "marketSort": {
     "label": "Sort by",
     "ascAria": "Sort ascending",
-    "descAria": "Sort descending"
+    "descAria": "Sort descending",
+    "hiddenNewest": "Sorted by: {column}, newest first",
+    "hiddenOldest": "Sorted by: {column}, oldest first",
+    "hidden": "Sorted by: {column}"
   },
   "marketRow": {
     "nation": "Nation",
@@ -317,6 +320,7 @@
     "moreAria": "More for {riderName}",
     "openProfile": "Open profile",
     "sheetMeta": "{seller} · {age} years",
+    "sheetAge": "{age} years",
     "offerLabel": "Your offer (CZ$)"
   },
   "bulkPrice": {
