@@ -26,6 +26,17 @@ test("#9090: slutdatoen regnes ud fra sidste etapes eget klokkeslæt", () => {
   assert.equal(inZone("Europe/Copenhagen", "2027-01-21", "2027-01-21", "2027-01-21T11:00:00Z", "2027-01-21T17:00:00Z"), null);
 });
 
+test("#9090: etaper på forskellige klokkeslæt hen over et månedsskifte, zone for zone", () => {
+  // Første etape 28/12 kl. 11, sidste 31/12 kl. 18 dansk tid.
+  const race = ["2026-12-28", "2026-12-31", "2026-12-28T10:00:00Z", "2026-12-31T17:00:00Z"] as const;
+  for (const zone of ["Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland"]) assert.deepEqual(inZone(zone, ...race), ["2026-12-28", "2027-01-01"], zone);
+  for (const zone of ["Europe/Copenhagen", "America/New_York"]) assert.deepEqual(inZone(zone, ...race), ["2026-12-28", "2026-12-31"], zone);
+  // Omvendt: første etape 30/12 kl. 18, sidste 2/1 kl. 11 dansk tid.
+  const back = ["2026-12-30", "2027-01-02", "2026-12-30T17:00:00Z", "2027-01-02T10:00:00Z"] as const;
+  for (const zone of ["Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland"]) assert.deepEqual(inZone(zone, ...back), ["2026-12-31", "2027-01-02"], zone);
+  for (const zone of ["Europe/Copenhagen", "America/New_York"]) assert.deepEqual(inZone(zone, ...back), ["2026-12-30", "2027-01-02"], zone);
+});
+
 test("#9090: kendes sidste etapes tidspunkt ikke, vises der aldrig en forkert periode", () => {
   const race = ["2026-12-25", "2026-12-28", "2026-12-25T14:00:00Z", null] as const;
   assert.deepEqual(inZone("Europe/Copenhagen", ...race), ["2026-12-25", "2026-12-28"]);
