@@ -1,0 +1,21 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "empty_states_9447",
+      "topic": "Watchlist",
+      "area": "market",
+      "en": {
+        "title": "Find riders from your empty watchlist",
+        "body": "If you're not following anyone yet, your watchlist now shows riders on auction, with the price and time left. Tap the star to follow one. If you haven't sent any transfer offers, Sent offers shows riders other teams have for sale."
+      },
+      "da": {
+        "title": "Find ryttere fra din tomme ønskeliste",
+        "body": "Følger du ingen endnu, viser din ønskeliste nu ryttere på auktion med pris og resterende tid. Tryk på stjernen for at følge en. Har du ikke sendt nogen transfertilbud, viser Sendte tilbud ryttere, som andre hold har til salg."
+      },
+      "refs": [9447]
+    }
+  ]
+}

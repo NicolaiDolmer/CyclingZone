@@ -951,11 +951,11 @@ features:
     area: squad
     title_en: Empty pages with real content
     title_da: Tomme sider med rigtigt indhold
-    state: building
+    state: beta
     flag: empty_states_9447
     epic: 9447
-    verified: 2026-12-22
-    note: "Slukket. Ønskeliste, Transfers og rytterdatabasen først."
+    verified: 2026-12-25
+    note: "Beta fra 25/12 (ejer-ja). Ønskeliste, Transfers og rytterdatabasen."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
