@@ -2,23 +2,25 @@
 //
 // To skridt til første visning: hold, dagens etaper og divisioner samtidig, derefter
 // dagens løb og holdets egne ryttere samtidig. Udtagelse, etapeprofil og næste løb
-// hentes bagefter og kun, når de vises. Placeringer hentes ikke: siden viser ingen
-// vindere, løbssiden gør.
+// hentes bagefter og kun, når de vises. Det samme gælder top 3 og holdets egne placeringer,
+// som kun hentes for løb, der er afsluttet for spilleren.
 import { useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
 import { copenhagenDayKey, copenhagenDayRange } from "../lib/raceCentre.js";
+import { planRaceResultQueries } from "../lib/raceWinnerResultType.ts";
 import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
-import { squadOf, waitingRaceIds, type CentreSlot, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
+import { squadOf, waitingRaceIds, type CentreRace, type CentreSlot, type ResultRow, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
 import { joinSlots, NO_ROWS, parseSelection, nonStarters, ridingDivisions, toSlot, type EntryRow, type IncidentRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
+import { sameScopePlaceholder } from "./dashboardQueryPolicy.ts";
 import { queryKeys } from "./queryKeys.ts";
 import { queryOptions } from "./queryPolicy.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
 import { apiRead, useDataScope } from "./useDataScope.ts";
 
-const RACE_COLUMNS = "id, name, stages, stages_completed, status, league_division_id, squad";
+const RACE_COLUMNS = "id, name, stages, stages_completed, status, race_type, league_division_id, squad";
 /** Så mange kommende etaper ses igennem efter det første løb, holdet ikke har meldt fra til. */
 const NEXT_LOOKAHEAD = 60;
 /** Så længe efter en start hentes holdets ryttere igen: assistenten kan fylde op, og en syg kan blive hjemme. */
@@ -247,6 +249,30 @@ export function useSelectionStatuses(raceIds: readonly string[]): ReadonlyMap<st
     if (!result || (result.data === undefined && !result.isError)) return [];
     return [[raceId, result.data ?? null]];
   }));
+}
+
+/** Top 3 og holdets egne placeringer i de viste, afsluttede etaper. undefined = hentes stadig, null = fejl.
+ * Ændrer listen sig, bliver de kendte resultater stående, mens det nye svar hentes (`updating`). */
+export function useStageResults(races: readonly CentreRace[]): { rows: readonly ResultRow[] | null | undefined; teamId: string | null; updating: boolean } {
+  const { runtime, scope, team } = useDataScope();
+  const teamId = (team as TeamRow | null)?.id ?? null;
+  const finished = races.filter((r) => r.state === "finished");
+  const query = useQuery({
+    ...queryOptions("live"),
+    queryKey: queryKeys.raceCentre.results(scope, finished.map((r) => `${r.raceId}:${r.stageNumber}`).sort().join(",")),
+    enabled: scope.ready && scope.viewerId !== null && finished.length > 0,
+    placeholderData: sameScopePlaceholder(scope),
+    queryFn: fenced(runtime, scope, async (signal): Promise<ResultRow[]> => {
+      const answers = await Promise.all(planRaceResultQueries(finished).map((group) => {
+        const read = supabase.from("race_results").select("race_id, stage_number, result_type, rank, rider_id, rider_name, team_id")
+          .in("race_id", group.raceIds).in("stage_number", group.stageNumbers).eq("result_type", group.resultType);
+        // pagination-safe: kun dagens viste etaper, og pr. etape top 3 og holdets egne ryttere.
+        return (teamId ? read.or(`rank.lte.3,team_id.eq.${teamId}`) : read.lte("rank", 3)).abortSignal(signal);
+      }));
+      return answers.flatMap((answer) => rowsOf<ResultRow>(answer));
+    }),
+  }, runtime.client);
+  return { rows: query.data ?? (query.isError && !query.isFetching ? null : undefined), teamId, updating: query.isPlaceholderData };
 }
 
 /** Etapens profil. undefined = hentes stadig, null = ingen profil. */

@@ -40,7 +40,7 @@ test("live: løbet øverst med profil, mærker, afstand, egne ryttere og sidste 
   // Handlingen og løbets navn fører samme sted hen.
   for (const row of await rest.all()) {
     const hrefs = await row.getByRole("link").evaluateAll((els) => els.map((el) => el.getAttribute("href")));
-    expect(hrefs).toHaveLength(2);
+    expect(hrefs.length).toBeGreaterThanOrEqual(2);
     expect(new Set(hrefs).size).toBe(1);
   }
   // Andres løb vises ikke, før en division er valgt.
@@ -204,21 +204,89 @@ test("390 px: ingen vandret rulning, og trykfladerne er mindst 44 px på touch",
 
 // ── Ikke dårligere end det gamle Løbscenter (sammenligningen 24/12) ─────────
 
-test("live først, så kommende, så kørte; tilstanden står altid, også uden egne ryttere", async ({ page }) => {
+test("egne løb først, derefter løb uden egne ryttere; tilstanden står altid, også uden egne ryttere", async ({ page }) => {
   const { main } = await open(page, "blandet-dag");
   const rows = main.locator("[data-race-row]");
   await expect(rows).toHaveCount(4);
   expect(await rows.locator("a[aria-label]").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual([
-    "Se løbet: Tour Sans Nous", expect.stringContaining("Ronde van Vlaanderen"), "Fuldt resultat: GP Middag", "Fuldt resultat: Omloop Vroeg",
+    expect.stringContaining("Ronde van Vlaanderen"), "Se løbsfilmen: Omloop Vroeg", "Fuldt resultat: Omloop Vroeg", "Se løbet: Tour Sans Nous", "Fuldt resultat: GP Middag",
   ]);
-  const unridden = rows.nth(0);
+  const unridden = rows.nth(2);
   await expect(unridden.getByText("Live", { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(unridden.getByText("Dit hold kører ikke med")).toBeVisible();
   await expect(unridden.getByText("Etapen er i gang.", { exact: false })).toBeVisible();
   await expect(unridden.getByRole("progressbar", { name: "Etapens afspilning" })).toBeVisible();
-  await expect(rows.nth(1).getByText("om 2 timer 30 min").filter({ visible: true })).toHaveCount(1);
-  await expect(rows.nth(2).getByText("Afsluttet").filter({ visible: true })).toHaveCount(1);
+  await expect(rows.nth(0).getByText("om 2 timer 30 min").filter({ visible: true })).toHaveCount(1);
+  await expect(rows.nth(0).getByText("Opstillingen er klar, 4 af 4 ryttere valgt.")).toBeVisible();
+  await expect(rows.nth(1).getByText("Afsluttet").filter({ visible: true })).toHaveCount(1);
   await expect(main.getByRole("heading", { name: "Resten af din dag" })).toBeVisible();
+});
+
+test("kørte løb: top 3 med egen rytter markeret, også uden egne ryttere, og løbsfilmen på egne løb", async ({ page }) => {
+  const { main } = await open(page, "blandet-dag");
+  const row = (name: string) => main.locator("[data-race-row]").filter({ hasText: name });
+  await expect(row("Omloop Vroeg").getByRole("listitem")).toHaveText([/^1\s*Sean Brady$/, /^2\s*Ruben Halvorsen\s*Din rytter$/, /^3\s*Félix Morel$/]);
+  await expect(row("Omloop Vroeg").getByText(/Din bedste/)).toHaveCount(0);
+  await expect(row("GP Middag").getByRole("listitem")).toHaveText([/^1\s*Marco Testa$/, /^2\s*Sean Brady$/, /^3\s*Louis Prøve$/]);
+  await expect(row("GP Middag").getByText("Din rytter")).toHaveCount(0);
+  await expect(row("GP Middag").getByRole("link", { name: /Se løbsfilmen/ })).toHaveCount(0);
+  await expect(row("Omloop Vroeg").getByRole("link", { name: "Se løbsfilmen: Omloop Vroeg" })).toHaveAttribute("href", "/races/race-early?stage=1");
+  // Løb, der stadig afspilles eller ikke er kørt, røber intet.
+  await expect(main.locator("[data-race-row]:not([data-race-row=finished]) [data-row-result]")).toHaveCount(0);
+  expect(await gold(page)).toEqual(["Se live"]);
+});
+
+test("egen rytter uden for top 3: holdets bedste står under etapens top 3", async ({ page }) => {
+  const { main } = await open(page, "live");
+  const row = main.locator("[data-race-row]").filter({ hasText: "Grand Prix Juniores" });
+  await expect(row.getByRole("listitem")).toHaveText([/Marco Testa/, /Sean Brady/, /Louis Prøve/]);
+  await expect(row.getByText("Din bedste: 14 Ruben Halvorsen")).toBeVisible();
+  await expect(row.getByText("Samlet Fører")).toHaveCount(0);
+});
+
+for (const width of [390, 768, 1024, 1280, 1440]) {
+  test(`${width} px på dansk og fransk: resultatet står på hver sin linje, og knappernes tekst brydes ikke`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { main } = await open(page, "blandet-dag");
+    await expect(main.locator("[data-row-result]").getByRole("listitem")).toHaveCount(6);
+    const danish = await main.locator("[data-row-result]").getByRole("listitem").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+    expect(Math.max(...danish)).toBeLessThanOrEqual(22);
+    await page.evaluate(() => window.sessionStorage.setItem("e2e_lang", "fr"));
+    await page.reload();
+    await expect(main.getByRole("link", { name: "Regarder le film de la course: Omloop Vroeg" })).toBeVisible();
+    const row = main.locator("[data-race-row]").filter({ hasText: "Omloop Vroeg" });
+    await expect(row.getByRole("listitem")).toHaveCount(3);
+    const tops = await row.getByRole("listitem").evaluateAll((els) => els.map((el) => [Math.round(el.getBoundingClientRect().top), Math.round(el.getBoundingClientRect().height)]));
+    expect(new Set(tops.map(([top]) => top)).size).toBe(3);
+    expect(Math.max(...tops.map(([, height]) => height))).toBeLessThanOrEqual(22);
+    const lines = await row.locator("a[aria-label]").evaluateAll((els) => els.map((el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].filter((x) => x.height > 12 && x.width > 20).map((x) => Math.round(x.top))).size; }));
+    expect(lines).toEqual([1, 1]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+test("resultatet mangler: siden siger det kun, når svaret er tomt, og aldrig efter en fejl", async ({ page }) => {
+  const { main } = await open(page, "intet-live");
+  const row = main.locator("[data-race-row=finished]");
+  await expect(row.getByText("Der er endnu ikke offentliggjort resultater for denne etape.")).toBeVisible();
+  await expect(row.getByRole("link", { name: /Se løbsfilmen/ })).toHaveCount(0);
+});
+
+test("resultatet kunne ikke hentes: rækken og vejen til løbet er der stadig", async ({ page }) => {
+  await stabilizePage(page);
+  await page.clock.setFixedTime(FROZEN_NOW);
+  await installNetworkMocks(page);
+  await installRaceCentre(page, "blandet-dag", { on: true });
+  await page.route("**/rest/v1/race_results?**", (route) => (new URL(route.request().url()).searchParams.has("or")
+    ? route.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }) : route.fallback()));
+  await login(page);
+  const failed = page.waitForResponse((r) => r.url().includes("race_results") && r.status() === 400);
+  await page.goto("/race-centre");
+  await failed;
+  const row = page.locator("[data-race-row]").filter({ hasText: "Omloop Vroeg" });
+  await expect(row.getByRole("link", { name: "Fuldt resultat: Omloop Vroeg" })).toBeVisible();
+  await expect(row.getByRole("link", { name: "Se løbsfilmen: Omloop Vroeg" })).toBeVisible();
+  await expect(page.getByText(/ikke offentliggjort/)).toHaveCount(0);
 });
 
 test("live-løbet har fremdrift, starttid og navn som link, også uden historie", async ({ page }) => {

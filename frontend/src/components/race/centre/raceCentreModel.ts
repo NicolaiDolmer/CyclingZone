@@ -1,7 +1,8 @@
 // #9723 · Løbscenterets rene model: hvilket løb står øverst, hvad er resten af
 // holdets dag, og hvilke løb følger spilleren. Ingen React og ingen netværk.
 // Tilstanden (kommende, live, afsluttet) er den samme som i dag (lib/raceCentre.js).
-import { buildRaceCentreCards } from "../../../lib/raceCentre.js";
+import { buildRaceCentreCards, ownBestResult, stagePodium } from "../../../lib/raceCentre.js";
+import { raceStageResultRows } from "../../../lib/raceWinnerResultType.ts";
 import type { ReplayGroup } from "../stagePageV2/raceStoryModel.ts";
 
 export type SquadKey = "senior" | "u23" | "junior";
@@ -17,6 +18,7 @@ export type Absence = "withdrawn" | "didNotStart";
 export interface CentreSlot {
   raceId: string;
   raceName: string;
+  raceType: string | null;
   stageNumber: number;
   totalStages: number;
   stagesCompleted: number;
@@ -27,6 +29,8 @@ export interface CentreSlot {
   cancelled: boolean;
   /** Holdets egne ryttere i løbet. */
   riderIds: string[];
+  /** Holdet har eller havde ryttere udtaget til løbet, også når de siden er udgået. */
+  entered: boolean;
   absence: Absence | null;
 }
 
@@ -69,6 +73,8 @@ export function buildCentreDay(slots: readonly CentreSlot[], { nowMs, ownDivisio
     riding: card.riderIds.length > 0 && !card.absence && !card.cancelled,
   })).sort(byTime);
   const isOwn = (r: CentreRace) => r.riderIds.length > 0 || r.absence != null || (r.divisionId != null && ownDivisionIds.has(r.divisionId));
+  // Et kommende løb uden ryttere er stadig holdets: der kan nås at udtages.
+  const takesPart = (r: CentreRace) => r.entered || r.riderIds.length > 0 || r.absence != null || r.state === "upcoming";
   const isFollowed = (r: CentreRace) => r.divisionId != null && followedIds.has(r.divisionId);
   const own = races.filter(isOwn);
   const live = own.filter((r) => r.state === "live" && r.riding).sort(bySquad)[0];
@@ -76,7 +82,8 @@ export function buildCentreDay(slots: readonly CentreSlot[], { nowMs, ownDivisio
   const leadRace = live ?? next ?? null;
   return {
     lead: leadRace ? { kind: live ? "live" : "next", race: leadRace } : null,
-    rest: own.filter((r) => r !== leadRace),
+    // Som på det gamle Løbscenter: holdets egne løb først, så løb i divisionen, holdet ikke kører med i.
+    rest: [...own.filter(takesPart), ...own.filter((r) => !takesPart(r))].filter((r) => r !== leadRace),
     followed: races.filter((r) => !isOwn(r) && isFollowed(r)),
     others: races.filter((r) => !isOwn(r) && !isFollowed(r)),
     ownToday: own.length > 0,
@@ -88,6 +95,21 @@ export function waitingRaceIds(slots: readonly CentreSlot[], nowMs: number): str
   return [...new Set(slots
     .filter((s) => !s.cancelled && s.scheduledMs <= nowMs && s.stagesCompleted < s.stageNumber)
     .map((s) => s.raceId))];
+}
+
+// ── Resultatet af en kørt etape ────────────────────────────────────────────
+
+export interface ResultRow { race_id: string; stage_number: number | null; result_type: string; rank: number | null; rider_id: string | null; rider_name: string | null; team_id: string | null }
+export interface StageResult { podium: Array<ResultRow & { isOwn: boolean }>; ownBest: ResultRow | null }
+
+/** Etapens top 3 og, når holdet ikke er med i den, holdets bedste. Samme regler som det gamle kort.
+ * undefined = etapen er ny på listen, og `updating` siger, at dens svar stadig er på vej. */
+export function stageResult(rows: readonly ResultRow[], race: Pick<CentreSlot, "raceId" | "raceType" | "stageNumber">, teamId: string | null, updating = false): StageResult | undefined {
+  const stage = raceStageResultRows(rows, race);
+  if (updating && !stage.length) return undefined;
+  const options: { ownTeamId: string | null; limit?: number } = { ownTeamId: teamId };
+  const podium = stagePodium(stage.filter((r) => r.rank != null && r.rank <= 3), options) as StageResult["podium"];
+  return { podium, ownBest: podium.some((r) => r.isOwn) ? null : (ownBestResult(stage, teamId) as ResultRow | null) };
 }
 
 // ── Valgte divisioner (kontoen, user_ui_prefs.race_centre_divisions) ────────

@@ -43,7 +43,7 @@ export function rowDetail(race: CentreRace, own: boolean, selection: SelectionSt
   if (race.state !== "upcoming") return race.riding ? null : t("raceCentre.v2.notRiding");
   if (selection === undefined) return undefined;
   if (selection === null) return t("raceCentre.card.lineupUnknown");
-  return t(selection.complete ? "racehub.status.full" : "racehub.status.understaffed", { selected: selection.selected, target: selection.max });
+  return t(selection.complete ? "raceCentre.card.lineupReady" : "raceCentre.card.lineupIncomplete", { selected: selection.selected, max: selection.max });
 }
 
 /** Løb uden egne ryttere har en stille indgang (ejer-valg 1A). */

@@ -32,8 +32,13 @@ type Race = ReturnType<typeof race>;
 interface Slot { race_id: string; stage_number: number; scheduled_at: string }
 const slot = (race_id: string, scheduled_at: string, stage_number = 1): Slot => ({ race_id, stage_number, scheduled_at });
 
+interface Placing { race_id: string; stage_number: number; result_type: "stage" | "gc"; rank: number; rider_id: string; rider_name: string; team_id: string }
+/** Placeringer i en kørt etape: [plads, navn, egen rytter]. */
+const placings = (race_id: string, result_type: "stage" | "gc", rows: Array<[number, string, string?]>): Placing[] =>
+  rows.map(([rank, rider_name, mine]) => ({ race_id, stage_number: 1, result_type, rank, rider_id: mine ?? `anden-${race_id}-${rank}`, rider_name, team_id: mine ? TEAM : "andet-hold" }));
+
 export interface Scene {
-  races: Race[]; slots: Slot[]; entries: Record<string, string[]>; withdrawn?: string[]; injured?: string[]; firstStage?: string[]; firstStageType?: "stage" | "gc"; abandoned?: Array<{ rider_id: string; stage_number: number; kind: string }>; timeline: boolean; prefs: string;
+  races: Race[]; slots: Slot[]; entries: Record<string, string[]>; results?: Placing[]; withdrawn?: string[]; injured?: string[]; firstStage?: string[]; firstStageType?: "stage" | "gc"; abandoned?: Array<{ rider_id: string; stage_number: number; kind: string }>; timeline: boolean; prefs: string;
 }
 const LIVE = race("race-live", "Tour de Zone", 2, "senior", 8, 5);
 const U23 = race("race-u23", "Coppa Giovani", 21, "u23");
@@ -50,6 +55,11 @@ const LIVE_SCENE: Scene = {
     slot("race-u23", "2026-08-17T17:00:00Z"), slot("race-other-u23", "2026-08-17T18:00:00Z"),
   ],
   entries: own("race-live", "race-junior", "race-u23"), timeline: true, prefs: "",
+  // Egen rytter er ikke i top 3. "gc" er løbets samlede stilling og må aldrig vises som etapens.
+  results: [
+    ...placings("race-junior", "stage", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"], [14, "Ruben Halvorsen", MINE[1]], [22, "Théo Journal", MINE[0]]]),
+    ...placings("race-junior", "gc", [[1, "Samlet Fører"]]),
+  ],
 };
 export const SCENES = {
   live: LIVE_SCENE,
@@ -89,6 +99,10 @@ export const SCENES = {
     races: [LIVE, race("race-early", "Omloop Vroeg", 2, "senior", 1, 1), race("race-noon", "GP Middag", 2, "senior", 1, 1), race("race-unridden", "Tour Sans Nous", 2, "senior", 1, 1), LATER, OTHER, OTHER_U23],
     slots: [slot("race-early", "2026-08-17T08:00:00Z"), slot("race-noon", "2026-08-17T10:00:00Z"), slot("race-live", "2026-08-17T14:15:00Z", 5), slot("race-unridden", "2026-08-17T14:10:00Z"), slot("race-other", "2026-08-17T14:20:00Z", 7), slot("race-later", "2026-08-17T17:00:00Z"), slot("race-other-u23", "2026-08-17T18:00:00Z")],
     entries: own("race-live", "race-early", "race-later"), timeline: true, prefs: "",
+    results: [
+      ...placings("race-early", "gc", [[1, "Sean Brady"], [2, "Ruben Halvorsen", MINE[1]], [3, "Félix Morel"], [31, "Théo Journal", MINE[0]]]),
+      ...placings("race-noon", "gc", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"], [4, "Nummer Fire"]]),
+    ],
   },
   /** Den eneste gemte division er nu holdets egen (fx efter en oprykning). */
   "fulgt-er-nu-egen": { ...LIVE_SCENE, prefs: "2" },
@@ -103,6 +117,7 @@ function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Reco
   for (const [key, raw] of new URL(url).searchParams) {
     if (key === "select" || key === "order") continue;
     if (key === "limit") { limit = Number(raw); continue; }
+    if (key === "or" && raw.includes("rank.lte.3")) { out = out.filter((r) => Number(r.rank) <= 3 || raw.includes(`team_id.eq.${r.team_id}`)); continue; }
     if (key === "or") { out = out.filter((r) => r.squad == null || r.squad === "senior"); continue; }
     const read = (r: Record<string, unknown>) => key.split(".").reduce<unknown>((v, k) => (v as Record<string, unknown>)?.[k], r);
     const [, op, value] = raw.match(/^(\w+)\.(.*)$/s) ?? [];
@@ -158,7 +173,7 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   }))));
   await table("race_incidents", () => (scene.abandoned ?? []).map((a) => ({ ...a, race_id: "race-live", outcome: "abandon" })));
   await table("race_withdrawals", () => (scene.withdrawn ?? []).map((race_id) => ({ race_id, team_id: TEAM, withdrawn_reason: null })));
-  await table("race_results", () => (scene.firstStage ?? []).map((rider_id) => ({ race_id: "race-live", rider_id, stage_number: 1, result_type: scene.firstStageType ?? "stage" })));
+  await table("race_results", () => [...(scene.results ?? []), ...(scene.firstStage ?? []).map((rider_id) => ({ race_id: "race-live", rider_id, stage_number: 1, result_type: scene.firstStageType ?? "stage" }))]);
   await table("race_stage_profiles", () => ["race-live", "race-later", "race-withdrawn"].flatMap((race_id) => [1, 5].map((stage_number) => ({
     race_id, stage_number, profile_type: "hilly", finale_type: "reduced_sprint", distance_km: 168, elevation_gain_m: 1980,
     climbs: [{ name: "Colle di Anteprima", category: "2", crest_km: 121, length_km: 6.4, avg_gradient: 6.1, summit_finish: false }],

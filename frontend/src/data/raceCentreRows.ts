@@ -5,7 +5,7 @@ import { squadOf, type Absence, type CentreSlot, type SelectionStatus } from "..
 
 export interface TeamRow { id: string; league_division_id?: number | null; u23_league_division_id?: number | null; junior_league_division_id?: number | null }
 export interface SlotRow { race_id: string; stage_number: number; scheduled_at: string }
-export interface RaceRow { id: string; name: string; stages: number | null; stages_completed: number | null; status: string | null; league_division_id: number | null; squad: string | null }
+export interface RaceRow { id: string; name: string; stages: number | null; stages_completed: number | null; status: string | null; race_type: string | null; league_division_id: number | null; squad: string | null }
 /** En rytter, der er ude af løbet. injury/illness = stillede ikke til start på etapen. */
 export interface AbandonRow { race_id: string; rider_id: string; stage_number: number; kind: string | null }
 export interface OwnRows { riders: Array<{ race_id: string; rider_id: string }>; abandons: AbandonRow[]; withdrawals: Array<{ race_id: string; withdrawn_reason: string | null }> }
@@ -50,6 +50,7 @@ export function toSlot(row: SlotRow, race: RaceRow, own: OwnRows): CentreSlot {
   return {
     raceId: race.id,
     raceName: race.name,
+    raceType: race.race_type,
     stageNumber: row.stage_number,
     totalStages: race.stages ?? 1,
     stagesCompleted,
@@ -58,6 +59,7 @@ export function toSlot(row: SlotRow, race: RaceRow, own: OwnRows): CentreSlot {
     divisionId: race.league_division_id,
     cancelled: race.status === "completed" && stagesCompleted < row.stage_number,
     riderIds: own.riders.filter((e) => e.race_id === race.id && !out.has(e.rider_id)).map((e) => e.rider_id),
+    entered: own.riders.some((e) => e.race_id === race.id),
     absence,
   };
 }
