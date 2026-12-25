@@ -14,7 +14,7 @@
       "team": "Hold",
       "start": "Startliste"
     },
-    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · hele listen" },
+    "mode": { "aria": "Etapens visning", "story": "Historie · film og referat", "results": "Resultater · placeringer" },
     "hero": {
       "stageLocks": "Etape {number} låses kl. {time} · {countdown}",
       "locks": "Låses kl. {time} · {countdown}",
@@ -41,9 +41,6 @@
       "savedHere": "Gemt på denne enhed",
       "notSaved": "Ikke gemt",
       "profileTitle": "Ruten"
-    },
-    "yourDay": {
-      "title": "Din dag"
     },
     "results": {
       "notRiddenTitle": "Gør klar til etape {number}",

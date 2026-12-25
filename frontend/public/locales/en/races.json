@@ -14,7 +14,7 @@
       "team": "Team",
       "start": "Start list"
     },
-    "mode": { "aria": "Stage view", "story": "Story · film and report", "results": "Results · full list" },
+    "mode": { "aria": "Stage view", "story": "Story · film and report", "results": "Results · placings" },
     "hero": {
       "stageLocks": "Stage {number} locks at {time} · {countdown}",
       "locks": "Locks at {time} · {countdown}",
@@ -41,9 +41,6 @@
       "savedHere": "Saved on this device",
       "notSaved": "Not saved",
       "profileTitle": "The route"
-    },
-    "yourDay": {
-      "title": "Your day"
     },
     "results": {
       "notRiddenTitle": "Get ready for stage {number}",

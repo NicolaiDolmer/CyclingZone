@@ -14,7 +14,7 @@
       "team": "Ploeg",
       "start": "Startlijst"
     },
-    "mode": { "aria": "Etappeweergave", "story": "Verhaal · film en verslag", "results": "Uitslagen · volledige lijst" },
+    "mode": { "aria": "Etappeweergave", "story": "Verhaal · film en verslag", "results": "Uitslagen · klassering" },
     "hero": {
       "stageLocks": "Etappe {number} sluit om {time} · {countdown}",
       "locks": "Sluit om {time} · {countdown}",
@@ -41,9 +41,6 @@
       "savedHere": "Opgeslagen op dit apparaat",
       "notSaved": "Niet opgeslagen",
       "profileTitle": "Het parcours"
-    },
-    "yourDay": {
-      "title": "Jouw dag"
     },
     "results": {
       "notRiddenTitle": "Maak je klaar voor etappe {number}",

@@ -8,17 +8,17 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8"
 const base = { enabled: true, storyError: false, storyLoading: false, events: [], story: null, climbs: [], cast: null, routeFits: null };
 const row = (status?: "dnf" | "dns") => ({ key: "k", rank: 12, riderId: "a", name: "A", nation: null, gap: null, mine: true, status });
 
-test("v6 Din dag bruger den eksisterende Hvorfor?-komponent og kontakten, ikke en kopi", () => {
-  const src = read("./V6YourDay.tsx");
+test("v6-listen bruger den eksisterende Hvorfor?-komponent og kontakten, ikke en kopi", () => {
+  const src = read("./V6RowWhy.tsx");
   assert.match(src, /import \{ RiderWhyButton, RiderWhyLine \} from "\.\.\/RiderWhy\.tsx"/);
   assert.match(src, /useRiderWhyEnabled\(/);
   assert.match(src, /<RiderWhyButton /);
   assert.match(src, /<RiderWhyLine /);
 });
 
-test("RacePageV6 giver Din dag det den skal bruge til historien", () => {
+test("RacePageV6 giver listen det den skal bruge til historien", () => {
   const src = read("./RacePageV6.tsx");
-  assert.match(src, /<V6YourDay [^>]*raceId=\{raceId\}[^>]*profile=\{profile\}[^>]*stageRoles=\{stageRoles\}/);
+  assert.match(src, /<V6RowWhy [^>]*raceId=\{raceId\}[^>]*profile=\{profile\}[^>]*stageRoles=\{stageRoles\}/);
 });
 
 test("kontakten slukket eller historien i fejl: ingen knap", () => {

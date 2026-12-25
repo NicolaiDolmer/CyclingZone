@@ -22,10 +22,10 @@ test("#7861 Codex P2: endagsloebets Din dag finder egne ryttere, ogsaa naar resu
   assert.deepEqual(v6OneDayDayResults([], 1), []);
 });
 
-test("#7861 Codex P2: endagsloebets Resultater giver Din dag de normaliserede raekker", () => {
+test("#7861 Codex P2: endagsloebets Hvorfor? laeser de normaliserede raekker", () => {
   const src = read("./RacePageV6.tsx");
   assert.match(src, /isStageRace \? results : v6OneDayDayResults\(results, selectedStage\)/);
-  assert.match(src, /phase === "after" && <V6YourDay results=\{oneDayDayResults\}/);
+  assert.match(src, /<V6RowWhy key=\{selectedStage\} results=\{oneDayDayResults\}/);
 });
 
 // Linjeskift normaliseres, saa kildeproeverne virker med CRLF-checkout (Windows) og LF (CI).
@@ -296,12 +296,12 @@ test("#8253: en profil der står under en anden etapes nøgle vises aldrig", () 
   assert.equal(v6RouteProfile({}, 3), null);
 });
 
-test("#8253: Resultater tegner rute, liste og Din dag for den samme valgte etape", () => {
+test("#8253: Resultater tegner rute, liste og Hvorfor? for den samme valgte etape", () => {
   const page = read("./RacePageV6.tsx");
   assert.match(page, /const profile = v6RouteProfile\(profileByStage, selectedStage\);/);
   assert.match(page, /body = (?:<div[^>]*>\{routeLine\("results"\)\}\{)?renderResults\(selectedStage, \{/, "listen er den valgte etapes"); // #7861: filmens rute-linje kan staa foran listen
   assert.match(page, /<V6RouteProfile[\s\S]*?profile=\{profile\}/, "kortet får netop den profil");
-  assert.match(page, /<V6YourDay results=\{(?:results|oneDayDayResults)\} stageNumber=\{selectedStage\}/); // #7861: endagsloeb normaliseres
+  assert.match(page, /<V6RowWhy key=\{selectedStage\} results=\{oneDayDayResults\} stageNumber=\{selectedStage\}/); // #7861: endagsloeb normaliseres
   assert.match(page, /profile=\{v6RouteProfile\(profileByStage, tacticsStage\)\}/, "Taktik: samme opslag for Taktiks etape");
   assert.doesNotMatch(page, /profileByStage\[(selectedStage|tacticsStage)\]/, "intet direkte opslag uden tjek");
   const detail = read("../../../pages/RaceDetailPage.jsx");

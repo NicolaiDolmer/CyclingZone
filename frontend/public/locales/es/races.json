@@ -14,7 +14,7 @@
       "team": "Equipo",
       "start": "Lista de salida"
     },
-    "mode": { "aria": "Vista de la etapa", "story": "Historia · película y crónica", "results": "Resultados · lista completa" },
+    "mode": { "aria": "Vista de la etapa", "story": "Historia · película y crónica", "results": "Resultados · puestos" },
     "hero": {
       "stageLocks": "La etapa {number} se cierra a las {time} · {countdown}",
       "locks": "Se cierra a las {time} · {countdown}",
@@ -41,9 +41,6 @@
       "savedHere": "Guardado en este dispositivo",
       "notSaved": "No guardado",
       "profileTitle": "El recorrido"
-    },
-    "yourDay": {
-      "title": "Tu día"
     },
     "results": {
       "notRiddenTitle": "Prepárate para la etapa {number}",

@@ -1,0 +1,129 @@
+// #8501 (ejer 25/12, D1): top 10, egne ryttere med rigtig placering og "Vis alle" i samme liste,
+// ens for etapeløb og endagsløb. Alt fra kortet "Din dag" står nu ved rækkerne.
+import type { Page } from "@playwright/test";
+import { expect, test } from "./e2e-base.js";
+import { FINISHERS, LONG, openStageResults } from "./8501-stage-list-data.ts";
+
+const list = (page: Page) => page.locator("table[data-sort-exempt^=Loebsresultat]").first();
+const ranks = (page: Page, sel: string) => list(page).locator(sel).evaluateAll((trs) => trs.map((tr) => tr.querySelector("td")?.textContent ?? ""));
+const TOP = "tbody:not([data-own-rows]) tr";
+const OWN = "[data-own-rows] tr:has(td)";
+const showAll = (page: Page) => page.getByRole("button", { name: /^Vis alle \d+/ });
+const noOverflow = async (page: Page) => {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await list(page).evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
+};
+
+for (const oneDay of [false, true]) {
+  const kind = oneDay ? "endagsløb" : "etapeløb";
+
+  test(`${kind}: top 10, dine ryttere, udgåede med årsag, Vis alle og søgning`, async ({ page }) => {
+    await openStageResults(page, { oneDay, mine: [3, 17, 102], mineOut: true });
+    await expect(list(page).locator(OWN)).toHaveCount(4);
+    expect(await ranks(page, TOP)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+    expect(await ranks(page, OWN)).toEqual(["17", "102", "DNF", "DNS"]);
+    await expect(page.getByRole("rowheader", { name: "Dine ryttere" })).toBeVisible();
+    await expect(page.getByText("Din dag", { exact: true })).toHaveCount(0);
+    await expect(list(page).locator("[data-own-rows] [data-dnf]")).toContainText("Uden for tidsgrænsen, træt");
+    await expect(list(page).locator("[data-own-rows] [data-dns]")).toContainText("Skadet, startede ikke");
+    await expect(list(page).locator("[data-own-rows] [data-dns]").getByRole("button")).toHaveCount(0);
+    // Hvorfor? ved egne i mål og udgåede: 3, 17, 102 og DNF.
+    await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(4);
+    await noOverflow(page);
+
+    await expect(showAll(page)).toContainText("2 ryttere udgik · 1 rytter startede ikke");
+    await showAll(page).click();
+    await expect(list(page).locator(TOP)).toHaveCount(FINISHERS + 3);
+    await expect(list(page).locator("[data-own-rows]")).toHaveCount(0);
+    await page.getByRole("button", { name: "Skjul", exact: true }).last().click();
+    await expect(list(page).locator(TOP)).toHaveCount(10);
+    await expect(showAll(page)).toBeInViewport();
+
+    const search = page.getByRole("searchbox");
+    const target = (await list(page).locator(OWN).nth(1).getByRole("link").first().textContent())!.replace(/dig$/i, "").trim();
+    await search.fill(target);
+    await expect.poll(() => ranks(page, "tbody tr")).toContain("102");
+    expect((await ranks(page, "tbody tr")).length).toBeLessThan(10);
+    await expect(showAll(page)).toHaveCount(0);
+    await search.fill("");
+    await page.getByRole("button", { name: "Mit hold", exact: true }).click();
+    await expect.poll(() => ranks(page, "tbody tr")).toEqual(["3", "17", "102", "DNF", "DNS"]);
+  });
+
+  test(`${kind}: ingen egne ryttere giver linjen i listen`, async ({ page }) => {
+    await openStageResults(page, { oneDay, mine: [] });
+    await expect(list(page).locator("[data-own-rows]")).toContainText("Ingen af dine ryttere er med i resultatet.");
+    await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(0);
+  });
+
+  test(`${kind}: alle dine i top 10 giver ingen ekstra blok`, async ({ page }) => {
+    await openStageResults(page, { oneDay, mine: [2, 5] });
+    await expect(list(page).locator(TOP)).toHaveCount(10);
+    await expect(list(page).locator("[data-own-rows]")).toHaveCount(0);
+    await expect(showAll(page)).toBeVisible();
+  });
+
+  test(`${kind}: skjoldet skjuler hele listen og dine placeringer`, async ({ page }) => {
+    await openStageResults(page, { oneDay, mine: [3, 17], mineOut: true, shield: true });
+    await expect(page.locator('[data-spoiler-switch="on"]')).toBeVisible();
+    await expect(page.locator("[data-race-page]")).toBeVisible();
+    await expect(page.locator("[data-race-page] table[data-sort-exempt^=Loebsresultat]")).toHaveCount(0);
+    await expect(showAll(page)).toHaveCount(0);
+    await expect(page.locator("[data-race-page]")).not.toContainText("tidsgrænsen");
+  });
+
+  test(`${kind}: langt navn på 360 px bryder, og Hvorfor? skæres ikke af`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await openStageResults(page, { oneDay, mine: [12, 30], longName: true, mineOut: true });
+    const row = list(page).locator(OWN).first();
+    await expect(row).toContainText(LONG.lastname);
+    await noOverflow(page);
+    const why = row.getByRole("button", { name: /^Hvorfor/ });
+    const box = (await why.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    await why.click();
+    await expect(why).toHaveAttribute("aria-expanded", "true");
+    const line = list(page).getByRole("status");
+    await expect(line).not.toBeEmpty();
+    const lineBox = (await line.boundingBox())!;
+    expect(lineBox.x).toBeGreaterThanOrEqual(0);
+    expect(lineBox.x + lineBox.width).toBeLessThanOrEqual(360);
+    await noOverflow(page);
+  });
+}
+
+test("computer: top 10 og alle dine ryttere står uden lodret rul i listen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openStageResults(page, { mine: [17, 34, 58, 77, 102, 120], mineOut: true });
+  await expect(list(page).locator(OWN)).toHaveCount(8);
+  expect(await list(page).evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+test("telefon: hele listen kan også skjules fra toppen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openStageResults(page, { oneDay: true, mine: [17] });
+  await showAll(page).click();
+  await expect(list(page).locator(TOP)).toHaveCount(FINISHERS + 2);
+  await page.getByRole("button", { name: "Skjul", exact: true }).first().click();
+  await expect(list(page).locator(TOP)).toHaveCount(10);
+});
+
+test("Samlet har også top 10 og dine ryttere, men Hvorfor? hører til etapen", async ({ page }) => {
+  await openStageResults(page, { mine: [3, 17] });
+  await page.locator("[data-v6-class-switch]").getByText("Samlet", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Samlet/ })).toBeVisible();
+  expect(await ranks(page, OWN)).toEqual(["17"]);
+  await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(0);
+});
+
+test("endagsløb med klassementsrækker alene har stadig Hvorfor?", async ({ page }) => {
+  await openStageResults(page, { oneDay: true, gcOnly: true, mine: [17] });
+  await expect(list(page).locator(OWN).getByRole("button", { name: /^Hvorfor/ })).toBeVisible();
+});
+
+test("kan historien ikke hentes, står listen uden Hvorfor?", async ({ page }) => {
+  await openStageResults(page, { mine: [17], storyFails: true });
+  await expect(list(page).locator(OWN)).toHaveCount(1);
+  await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(0);
+});
