@@ -6,6 +6,7 @@
     "allReady": "Every race in the next 8 days has a full squad",
     "noRaces": "No races in the next 8 days",
     "needSquadShort": "{count, plural, one {# race needs a squad} other {# races need a squad}}",
+    "needSquadSeason": "{count, plural, one {# race this season needs a squad} other {# races this season need a squad}}",
     "nextDeadline": "next deadline {when}"
   },
   "mode": {
@@ -299,6 +300,7 @@
     "removed": "Peak removed.",
     "clear": "Clear selection",
     "full": "Has {max} targets already",
+    "notSenior": "Not in the senior squad",
     "applied": "{count, plural, one {Peak set for # rider.} other {Peak set for # riders.}}",
     "appliedPartial": "{created} set, {skipped} skipped (target limit, or the race is no longer open).",
     "count": "{shown} riders · {open} can peak here · max {max} per rider",

@@ -100,7 +100,12 @@ test("Rutematch på telefon: løbsmenuen springer til løbet og følger med, nå
   const grid = view.getByTestId("season-route-grid");
   const menu = view.getByLabel("Løb", { exact: true });
   await menu.selectOption({ label: "Vuelta a Navarra" });
-  await expect(grid.getByRole("columnheader", { name: /Vuelta a Navarra/ })).toBeInViewport({ ratio: 0.9 });
+  const header = grid.getByRole("columnheader", { name: /Vuelta a Navarra/ });
+  // Hele kolonnen staar til hoejre for den faste navnekolonne og inde i gitteret.
+  await expect.poll(async () => {
+    const [box, col, names] = await Promise.all([grid.boundingBox(), header.boundingBox(), grid.getByRole("columnheader").first().boundingBox()]);
+    return !!box && !!col && !!names && col.x >= names.x + names.width - 2 && col.x + col.width <= box.x + box.width + 2;
+  }).toBe(true);
   await grid.evaluate((el) => { el.scrollLeft = 0; });
   await expect(menu).not.toHaveValue("wb-navarra");
   await noSidewaysScroll(page);
@@ -509,4 +514,34 @@ test("Alle tal står inde i kortet på en smal telefon", async ({ page }) => {
   await open(page, `/planning/workbench?race=${RACE_ID}`);
   await expect(page.getByTestId("planning-squad-row").first()).toBeVisible();
   await expect.poll(() => page.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("Assistentens rytter kan flyttes hertil, og efter gem står han ikke længere som optaget", async ({ page }) => {
+  await page.route("**/api/races/distribution**", (route) => json(route, { columns: [], externalBindings: {} }));
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  const row = bench.getByTestId("planning-squad-row").filter({ hasText: "Yeison Ferreyra" });
+  await expect(row).toContainText("I Omloop");
+  // Truppen er fuld: gør plads først.
+  await bench.getByTestId("planning-squad-row").filter({ hasText: "Axel Andersson" }).getByRole("checkbox").locator("visible=true").first().uncheck();
+  await row.getByRole("checkbox").locator("visible=true").first().check();
+  await expect(row).toContainText("Flyttes fra Omloop");
+  await bench.getByRole("button", { name: /^Gem trup/ }).locator("visible=true").first().click();
+  await expect(bench.getByText("Gemt", { exact: false }).first()).toBeVisible();
+  await expect(row).not.toContainText("Omloop");
+  await expect(row.getByRole("checkbox").locator("visible=true").first()).toBeEnabled();
+});
+
+test("En kladde fra Handlinger kan gemmes på det åbne løb", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  await expect(bench.getByTestId("planning-squad-row").first()).toBeVisible();
+  const save = bench.getByRole("button", { name: /^Gem trup/ }).locator("visible=true").first();
+  await expect(save).toBeDisabled();
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
+  await expect(save).toBeEnabled();
 });

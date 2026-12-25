@@ -6,10 +6,10 @@
 // og "Fjern" dens fjern (DELETE /api/peak-plans/:id). Serveren afgoer reglerne (maks mål pr. rytter,
 // loeb der er startet, seniortruppen); skippede par siges hoejt. Maalets vaerdi og payback (formdykket
 // efter toppen) er Form-fanens egen linje (PeakValue), ingen kopi af tallene.
-import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SortableTh, Flag, PeakValue, Button, SkeletonLines, ErrorState, AlertTriangleIcon, RiderNameCell, statPlateStyle } from "./primitives.ts";
-import { RouteMatchPlate } from "./SquadTable.tsx";
+import { HelpGlyph, RouteMatchPlate } from "./SquadTable.tsx";
 import RiderTypeBadgeJs from "../rider/RiderTypeBadge.jsx";
 import { formatShortDate } from "./planningUi.tsx";
 import { loadPeakBoard, applyPeaks, removePeak } from "../../lib/planningWorkbenchData.ts";
@@ -223,9 +223,12 @@ export default function PeakView({
   const { t: tp } = useTranslation("planner");
   const { t: tRiders } = useTranslation("riders");
   const { t: tc } = useTranslation("common");
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpId = useId();
   const [sort, setSort] = useState<{ key: PeakSortKey; dir: "asc" | "desc" }>({ key: "match", dir: "desc" });
-  // Kun seniorer kan planlaegge en formtop, saa U23 og juniorer staar her ikke (som Form-fanen).
-  const shownRows = useMemo(() => peak.rows.filter((r) => r.state !== "notSenior"), [peak.rows]);
+  // Kun seniorer kan planlaegge en formtop, saa U23 og juniorer staar her ikke (som Form-fanen), medmindre de
+  // stadig har en gammel formtop: den maa aldrig blive usynlig.
+  const shownRows = useMemo(() => peak.rows.filter((r) => r.state !== "notSenior" || r.targets.length > 0), [peak.rows]);
   const groups = useMemo(() => groupPeakRows(sortPeakRows(shownRows, sort), selectedIds), [shownRows, sort, selectedIds]);
   const onSort = (key: PeakSortKey) =>
     setSort((cur) => (cur.key === key ? { key, dir: cur.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" || key === "start" || key === "type" || key === "age" ? "asc" : "desc" }));
@@ -272,8 +275,8 @@ export default function PeakView({
       title={short ? label : undefined}
       className={`bg-cz-subtle px-1.5 py-2 font-data text-xs font-semibold text-cz-3 ${numeric ? "text-right" : "text-left"} ${key === "fatigue" ? "pe-3! wide-table:pe-1.5!" : ""} ${wide ? "hidden @min-[52rem]:table-cell" : mobile ? "" : "hidden wide-table:table-cell"}`}
     >
-      {/* Telefonen: samme korte ord som i Trup, saa alle fem kolonner er i kortet; hele ordet staar i titlen. */}
-      {short ? <><span className="wide-table:hidden">{short}</span><span className="hidden wide-table:inline">{label}</span></> : label}
+      {/* Telefonen: samme korte ord som i Trup, saa alle fem kolonner er i kortet; ?-knappen giver hele ordet. */}
+      {short ? <><span aria-hidden="true" className="wide-table:hidden">{short}</span><span className="sr-only wide-table:hidden">{label}</span><span className="hidden wide-table:inline">{label}</span></> : label}
     </SortableTh>
   );
 
@@ -285,8 +288,31 @@ export default function PeakView({
             ? t("peak.target", { race: raceName, date: raceStart ? formatShortDate(raceStart, i18n.language) : "" })
             : t("peak.targetClosed", { race: raceName })}
         </p>
-        <p className="font-data text-2xs tabular-nums text-cz-3">{t("peak.selected", { count: peak.pairs.length })}</p>
+        <p className="flex items-center gap-2 font-data text-2xs tabular-nums text-cz-3">
+          {t("peak.selected", { count: peak.pairs.length })}
+          {/* Telefonens korte kolonneord forklares bag den samme ?-knap som i Trup. */}
+          <button
+            type="button"
+            aria-expanded={helpOpen}
+            aria-controls={helpOpen ? helpId : undefined}
+            aria-label={t("squad.helpAria", { column: t("squad.columns") })}
+            onClick={() => setHelpOpen((v) => !v)}
+            className={`relative inline-flex h-4 w-4 shrink-0 items-center justify-center after:absolute after:-inset-3.5 hover:text-cz-1 wide-table:hidden ${helpOpen ? "text-cz-1" : "text-cz-3"}`}
+            data-testid="planning-peak-help-toggle"
+          >
+            <HelpGlyph />
+          </button>
+        </p>
       </div>
+      {helpOpen && (
+        <div id={helpId} className="border-b border-cz-border bg-cz-subtle px-4 py-2.5 text-xs leading-relaxed text-cz-2 wide-table:hidden" data-testid="planning-peak-help">
+          {(["rating", "routeMatch", "form", "fatigue"] as const).map((key) => (
+            <p key={key} className="mt-1 first:mt-0">
+              <span className="font-semibold text-cz-1">{t(`squad.${key}`)}:</span> {t(`squad.help.${key}`)}
+            </p>
+          ))}
+        </div>
+      )}
       {peak.message && (
         <p className={`border-b border-cz-border px-4 py-2 text-xs ${peak.message.tone === "danger" ? "text-cz-danger" : "text-cz-success"}`} role="status">
           {peak.message.text}
@@ -458,6 +484,7 @@ function TargetCell({ row, board, locked, onRemove }: { row: PeakRow; board: Pea
       ))}
       {!row.here && row.state === "full" && <span className="text-2xs text-cz-3">{t("peak.full", { max: board.maxPerRider })}</span>}
       {/* Risikoen staar, foer spilleren vaelger, som i planlaeggerens valg af maal. */}
+      {row.state === "notSenior" && <span className="text-2xs text-cz-3">{t("peak.notSenior")}</span>}
       {row.dipRisk && (
         <span className="inline-flex items-start gap-1 text-2xs text-cz-warning-t" data-testid="planning-peak-dip-risk">
           <AlertTriangleIcon size={11} aria-hidden="true" className="mt-px shrink-0" />

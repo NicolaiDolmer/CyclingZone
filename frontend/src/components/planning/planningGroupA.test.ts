@@ -7,6 +7,7 @@ import {
   buildSquadRows,
   copySquadFrom,
   hardBindingsFrom,
+  injuredAmong,
   injuredCounts,
   movableRiders,
   raceReadiness,
@@ -14,6 +15,7 @@ import {
   scopeRaces,
   squadNeed,
   suggestSquad,
+  withoutMoved,
   type SeasonRace,
 } from "../../lib/planningWorkbench.ts";
 import { buildSeasonTimeline, squadCount } from "./seasonTimelineModel.ts";
@@ -51,6 +53,10 @@ test("fund 6: en rytter, der er skadet ved start, fylder ingen plads", () => {
   const details = new Map([["6", { injuredUntil: "2026-12-26" }]]);
   const injured = injuredCounts(entries, races, dates, details, "2026-12-25");
   assert.deepEqual([...injured], [["a", 1]], "ude til og med slutdagen, klar til løbet efter");
+  assert.equal(injuredAmong(["5", "6"], "2026-12-26", details), 1, "det åbne løb og sæsonens gitter bruger samme regel");
+  assert.equal(injuredAmong(["5", "6"], "2026-12-30", details), 0);
+  assert.match(read("./RaceWorkbench.tsx"), /picked: sel\.riderIds\.length - injuredPicked/);
+  assert.match(read("../racehub/SeasonMatrix.jsx"), /raceCurrentCount\(draftByRace, race\.id\) - \(injuredIn\?\./);
   assert.deepEqual(raceReadiness(races[0], 6, new Set(), injured.get("a")), { state: "missing", picked: 5, target: 6, missing: 1, injured: 1 });
   assert.deepEqual(raceReadiness(races[1], 6, new Set(), injured.get("b")), { state: "ready", picked: 6, target: 6, missing: 0 });
   assert.equal(raceReadiness({ ...races[0], lineupLocked: true } as SeasonRace, 6, new Set(), 1).picked, 6, "et låst løb står, som det er");
@@ -114,13 +120,18 @@ test("fund 5: efter gem står rytteren kun i det nye løb", () => {
   const races = [race("her", 1), race("dag", 1), race("senere", 20), race("låst", 1, { lineupLocked: true } as Partial<SeasonRace>)];
   const entries = [entry("her", "auto"), entry("dag", "auto"), entry("dag", "anden"), entry("senere", "auto"), entry("låst", "auto")];
   assert.deepEqual(releaseMoved(entries, "her", ["auto"], races).map((e) => `${e.raceId}:${e.riderId}`), ["her:auto", "dag:anden", "senere:auto", "låst:auto"]);
+  assert.deepEqual(withoutMoved([{ rider_id: "auto" }, { rider_id: "egen" }], ["auto"]), [{ rider_id: "egen" }], "han står ikke længere som optaget");
 });
 
 test("fund 7: kladden fra Handlinger vises i det åbne løb uden at være løbets egen ændring", () => {
   const bench = read("./RaceWorkbench.tsx");
   assert.match(bench, /const dirty = state === "ready" && \(unsure \|\| selectionDirty\(ownSel, saved\)\);/);
   assert.match(bench, /const draftShown = state === "ready" && !dirty \? draftSquad : null;\s*const sel = draftShown \?\? ownSel;/);
-  assert.match(bench, /sel: ownSel, saved,/, "et gem på løbet sender aldrig kladden");
+  // Gem ved løbet gemmer den trup, spilleren ser: "intet ændres, før du gemmer" må ikke stå ved en død knap.
+  assert.match(bench, /const squadUnsaved = dirty \|\| draftShown != null;/);
+  assert.match(bench, /disabled=\{!squadUnsaved \|\| locked/);
+  assert.match(bench, /const target = current\.draft \?\? current\.sel;/);
+  assert.match(bench, /toPutBody\(target, /);
   assert.match(read("../../pages/PlanningWorkbenchPage.tsx"), /draftSquad=\{draftSquad\}/);
   for (const lng of LANGS) assert.ok(planning(lng).bulk.draft.open.own, lng);
 });
@@ -129,6 +140,8 @@ test("fund 3: Formtop på telefon bruger de korte overskrifter, og hele ordet st
   const peak = read("./PeakView.tsx");
   for (const key of ["rating", "routeMatch", "fatigue"]) assert.ok(peak.includes(`t("squad.${key}"), { mobile: true, short: t("squad.short.${key}") }`), key);
   assert.match(peak, /title=\{short \? label : undefined\}/);
+  assert.match(peak, /<span className="sr-only wide-table:hidden">\{label\}<\/span>/, "skærmlæseren får hele ordet");
+  assert.match(peak, /data-testid="planning-peak-help"/, "og ?-knappen forklarer de korte ord");
 });
 
 test("fund 4: trup-tabellen måles igen, når indholdet bliver bredere, ikke kun når rammen ændres", () => {
@@ -148,8 +161,8 @@ test("fund 9: ?lens=form åbner Form uden at ændre den huskede linse, og et ege
   assert.equal(paramsForMode(new URLSearchParams("mode=season&lens=form"), "week").has("lens"), false);
 });
 
-test("fund 10: U23 og juniorer vises ikke i Formtop, men deres rækker findes stadig til formmærkerne", () => {
-  assert.match(read("./PeakView.tsx"), /shownRows = useMemo\(\(\) => peak\.rows\.filter\(\(r\) => r\.state !== "notSenior"\)/);
+test("fund 10: U23 og juniorer uden formtop vises ikke i Formtop, men en gammel formtop bliver aldrig usynlig", () => {
+  assert.match(read("./PeakView.tsx"), /shownRows = useMemo\(\(\) => peak\.rows\.filter\(\(r\) => r\.state !== "notSenior" \|\| r\.targets\.length > 0\)/);
 });
 
 test("fund 13: Kun problemer filtrerer også rytterne i Rutematch", () => {
@@ -166,15 +179,17 @@ test("fund 17 og 18: hjælpen siger ikke længere, at kurven står over listen, 
     const form = help.faq.seasonPlannerNewPlanning.a;
     assert.ok(form.includes(tabs.squad) && form.includes(tabs.season), `${lang} form`);
     assert.doesNotMatch(form, /above the list|over listen|sobre la lista|au-dessus de la liste|boven de lijst/);
-    const scouting = help.sections.raceSelection.scouting.text;
+    const scouting = help.sections.raceSelection.scoutingNewPlanning.text;
     assert.ok(scouting.includes(json("planning").views.startlists), `${lang} startlister`);
     assert.ok(scouting.includes(json("races").racehub.scope.others), `${lang} andre divisioner`);
+    assert.notEqual(help.sections.raceSelection.scouting.text, scouting, `${lang}: den gamle side har sin egen vejledning`);
   }
 });
 
 test("fund 21: hop via Deler løbsdag flytter tastaturet til det nye løbs navn", () => {
   const page = read("../../pages/PlanningWorkbenchPage.tsx");
   assert.match(page, /onOpenRace=\{hopToRace\}/);
+  assert.match(page, /const stay = \(\) => \{\s*focusHeading\.current = false;/, "Bliv her glemmer hoppet");
   assert.match(page, /planning-race-heading"\]'\)\?\.focus\(\)/);
   assert.match(read("./RaceWorkbench.tsx"), /<h2 tabIndex=\{-1\} data-testid="planning-race-heading"/);
 });

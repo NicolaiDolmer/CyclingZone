@@ -6,6 +6,7 @@
     "allReady": "Alle koersen in de komende 8 dagen hebben een volledige selectie",
     "noRaces": "Geen koersen in de komende 8 dagen",
     "needSquadShort": "{count, plural, one {# koers heeft een selectie nodig} other {# koersen hebben een selectie nodig}}",
+    "needSquadSeason": "{count, plural, one {# koers van het seizoen heeft een selectie nodig} other {# koersen van het seizoen hebben een selectie nodig}}",
     "nextDeadline": "volgende deadline {when}"
   },
   "mode": {
@@ -299,6 +300,7 @@
     "removed": "Piek verwijderd.",
     "clear": "Selectie wissen",
     "full": "Heeft al {max} doelen",
+    "notSenior": "Niet in de seniorenploeg",
     "applied": "{count, plural, one {Piek ingesteld voor # renner.} other {Piek ingesteld voor # renners.}}",
     "appliedPartial": "{created} ingesteld, {skipped} overgeslagen (limiet voor doelen, of de koers is niet meer open).",
     "count": "{shown} renners · {open} kunnen hier pieken · max {max} per renner",

@@ -51,7 +51,7 @@ const lockedRow = (row: SquadRow) => !row.selectable || row.trainNowLocked;
 const reasonRow = (row: SquadRow) => lockedRow(row) || row.movable === true;
 const Tooltip = TooltipBase as unknown as (props: Record<string, unknown>) => any;
 
-function HelpGlyph() {
+export function HelpGlyph() {
   return (
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="10" />

@@ -53,6 +53,9 @@ import {
   buildSquadRows,
   clearSquad,
   movableRiders,
+  withoutMoved,
+  injuredAmong,
+  copenhagenToday,
   type HardBindings,
   type TrainNowLocks,
   dropStaleClear,
@@ -357,12 +360,14 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     };
   }, [headRow]);
   const generation = useRef(0);
-  const latest = useRef<{ ready: boolean; unsure: boolean; sel: Selection; saved: Selection; readOnly: boolean; clientErrors: string[]; sprintLeaderAllowed: boolean; size: { min: number; max: number } } | null>(null);
+  const latest = useRef<{ ready: boolean; unsure: boolean; draft: Selection | null; sel: Selection; saved: Selection; readOnly: boolean; clientErrors: string[]; sprintLeaderAllowed: boolean; size: { min: number; max: number } } | null>(null);
 
   const dirty = state === "ready" && (unsure || selectionDirty(ownSel, saved));
   // Kladden fra Handlinger staar i tabellen, men er ikke fladens egen aendring; egne ugemte aendringer vinder.
   const draftShown = state === "ready" && !dirty ? draftSquad : null;
   const sel = draftShown ?? ownSel;
+  // Det, spilleren ser, er ikke gemt: Gem virker, og maerket staar der.
+  const squadUnsaved = dirty || draftShown != null;
   const topIds = draftShown?.riderIds ?? ownTopIds;
   useReloadBlock(dirty || locked, RELOAD_BLOCK_REASONS.DIRTY);
 
@@ -479,6 +484,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const clientErrors = state === "ready" && data?.size
     ? squadSaveErrors(sel, () => validateSelectionClient({ ...sel, size: data.size, sprintLeaderAllowed }))
     : [];
+  // Skadet ved start: samme regel som ugeoversigten og listen, saa loebets tal aldrig er et andet end deres.
+  const injuredPicked = race.lineupLocked ? 0 : injuredAmong(sel.riderIds, raceStart ?? copenhagenToday(), riderDetails);
   const selectedRows = rows.filter((r) => sel.riderIds.includes(r.id));
   const fitSelected = selectedRows.filter((r) => !r.injured).length;
   const freeLeft = rows.filter((r) => r.selectable && !r.movable && !sel.riderIds.includes(r.id)).length;
@@ -511,7 +518,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           : dirty && outlook.kind === "assistantFills"
             ? tr("selection.assistantFillsEmpty") // alle taget ud ét for ét: ikke ryddet, assistenten udtager
             : null;
-  const blockReason = dirty && clientErrors.length ? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
+  const blockReason = squadUnsaved && clientErrors.length ? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
 
   // Holdet koerer for sprinteren alene: siden siger, at der ikke mangler en kaptajn, mens valget er ugemt.
   const sprinterLeads = view === "squad" && dirty && !readOnly && sprintLeaderAllowed && !!sel.sprintCaptainId && !sel.captainId && !sel.coCaptainId
@@ -561,8 +568,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const save = useCallback(async () => {
     const current = latest.current;
     if (!current || current.readOnly || current.clientErrors.length > 0) return false;
+    // Viser fladen kladden fra Handlinger, er det den trup, spilleren ser og gemmer.
+    const target = current.draft ?? current.sel;
     // Kun en taktik-kladde er ugemt: den gemmes med fanens egen knap, aldrig af et trup-gem ("Gem og aabn").
-    if (!current.unsure && !selectionDirty(current.sel, current.saved) && (tacticsDraftRef.current || tacticsDirtyRef.current) && !gate.current()) {
+    if (!current.unsure && !current.draft && !selectionDirty(current.sel, current.saved) && (tacticsDraftRef.current || tacticsDirtyRef.current) && !gate.current()) {
       setNote(t("tactics.saveInTab"));
       onView?.("tactics");
       return false;
@@ -576,7 +585,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     }
     const result = await gate.run("save", async () => {
       const gen = generation.current;
-      const submitted = toPutBody(current.sel, current.sprintLeaderAllowed);
+      const submitted = toPutBody(target, current.sprintLeaderAllowed);
       setSaveError(null);
       try {
         const write = () => saveRaceSelection(race.id, submitted);
@@ -601,14 +610,16 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           );
           return false;
         }
-        setSaved(current.sel);
-        setTopIds(current.sel.riderIds);
+        setSaved(target);
+        if (current.draft) setSel(target);
+        setTopIds(target.riderIds);
         setUnsure(false);
         setSquadVersion((v) => v + 1);
-        setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false, cleared: false } : d)); // et gem melder holdet til igen
+        // Et gem melder holdet til igen, og de gemte ryttere er flyttet hertil: de er ikke laengere bundet i et andet loeb.
+        setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false, cleared: false, bound_riders: withoutMoved(d.bound_riders, target.riderIds) } : d));
         setSaveState("saved");
         setNote(null); // "Gennemgå den og gem" passer ikke laengere, naar truppen er gemt
-        onSaved?.(race.id, entriesFromSelection(race.id, current.sel)); // siden tager loebet ud af sin kladde
+        onSaved?.(race.id, entriesFromSelection(race.id, target)); // siden tager loebet ud af sin kladde
         return true;
       } catch {
         if (gen !== generation.current) return false;
@@ -708,7 +719,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     return current.unsure || selectionDirty(current.sel, current.saved) || tacticsDraftRef.current || tacticsDirtyRef.current;
   }, [race.id]);
 
-  latest.current = { ready: state === "ready", unsure, sel: ownSel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
+  latest.current = { ready: state === "ready", unsure, draft: draftShown, sel: ownSel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
   useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, reread, isDirty }), [save, discard, markSaved, refreshAvailability, reread, isDirty]);
 
   // Afmeld / deltag igen: samme endpoint, samme guards og samme tekster som loebstavlen paa /planning.
@@ -892,7 +903,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         size="sm"
         onClick={save}
         loading={saving}
-        disabled={!dirty || locked || clientErrors.length > 0}
+        disabled={!squadUnsaved || locked || clientErrors.length > 0}
         className={inSheet ? "w-full" : undefined}
       >
         {t(saveLabelKey("squad"))}
@@ -906,7 +917,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   ) : null;
   // Paa computer staar Kassér og Gem fast nederst, naar hovedets knapper er rullet ud af syne (der er altid
   // kun ét saet at se). Telefonen har sin egen faste gem-linje.
-  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && (dirty || tacticsCanSave || (view === "tactics" && tacticsDirty));
+  const stickyBar = !inSheet && headOut && view !== "peak" && !!primaryButton && ((view === "tactics" ? dirty : squadUnsaved) || tacticsCanSave || (view === "tactics" && tacticsDirty));
   const squadTools = view === "squad" && !readOnly;
   const headHasActions = squadTools || (!inSheet && !!primaryButton) || (dirty && !readOnly) || (view === "peak" && peak.checked.size > 0);
 
@@ -1212,7 +1223,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cz-border px-4 py-1.5">
               <p className={`py-1 font-data text-xs tabular-nums ${sel.riderIds.length > size.max ? "text-cz-danger" : "text-cz-3"}`}>
-                {t("squad.count", { shown: rows.length, selected: sel.riderIds.length, max: size.max })}
+                {t("squad.count", { shown: rows.length, selected: sel.riderIds.length - injuredPicked, max: size.max })}
+                {injuredPicked > 0 && ` · ${t("status.injured", { count: injuredPicked })}`}
               </p>
               {raceActions}
               {clearHint && (
@@ -1248,7 +1260,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             ) : (
               <Link to={`/races/${race.id}`} state={planningLinkState(search, race.id)} className="min-w-0 break-words underline decoration-cz-border-strong underline-offset-4 hover:decoration-current">{race.name}</Link>
             )}
-            {dirty && (
+            {squadUnsaved && (
               <span className="inline-flex items-center gap-1.5 font-data text-2xs font-semibold text-cz-warning" data-testid="planning-unsaved-marker">
                 <ReadinessMark state="missing" />
                 {t("race.unsaved")}
@@ -1264,7 +1276,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 : null,
               cls || null,
               race.stages > 1 ? t("raceList.stages", { count: race.stages }) : t("raceList.oneDay"),
-              state === "ready" && !withdrawnLocked ? t("race.picked", { picked: sel.riderIds.length, max: size.max }) : null,
+              state === "ready" && !withdrawnLocked ? t("race.picked", { picked: sel.riderIds.length - injuredPicked, max: size.max }) : null,
+              state === "ready" && !withdrawnLocked && injuredPicked > 0 ? t("status.injured", { count: injuredPicked }) : null,
             ]
               .filter(Boolean)
               .join(" · ")}

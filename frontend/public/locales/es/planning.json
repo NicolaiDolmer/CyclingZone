@@ -6,6 +6,7 @@
     "allReady": "Todas las carreras de los próximos 8 días tienen equipo completo",
     "noRaces": "No hay carreras en los próximos 8 días",
     "needSquadShort": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",
+    "needSquadSeason": "{count, plural, one {# carrera de la temporada necesita equipo} other {# carreras de la temporada necesitan equipo}}",
     "nextDeadline": "próximo cierre {when}"
   },
   "mode": {
@@ -299,6 +300,7 @@
     "removed": "Pico quitado.",
     "clear": "Borrar selección",
     "full": "Ya tiene {max} objetivos",
+    "notSenior": "No está en el equipo sénior",
     "applied": "{count, plural, one {Pico fijado para # corredor.} other {Pico fijado para # corredores.}}",
     "appliedPartial": "{created} fijados, {skipped} omitidos (límite de objetivos, o la carrera ya no está abierta).",
     "count": "{shown} corredores · {open} pueden tener pico aquí · máx. {max} por corredor",

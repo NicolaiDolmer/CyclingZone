@@ -208,6 +208,11 @@ export function movableRiders(args: {
   return out;
 }
 
+/** Efter et gem: de gemte ryttere er flyttet hertil, saa de er ikke laengere bundet i et andet loeb. */
+export function withoutMoved<T extends { rider_id: string }>(bound: T[] | undefined, savedIds: readonly string[]): T[] {
+  return (bound ?? []).filter((b) => !savedIds.includes(b.rider_id));
+}
+
 /** Efter et gem: de gemte ryttere er taget ud af de andre aabne loeb paa samme loebsdage (serveren har flyttet dem). */
 export function releaseMoved(entries: SeasonEntry[], raceId: string, riderIds: string[], races: SeasonRace[], withdrawn: Set<string> = new Set()): SeasonEntry[] {
   const race = races.find((r) => r.id === raceId);
@@ -267,6 +272,14 @@ export function raceReadiness(race: SeasonRace, selected: number, withdrawn: Set
   return { state: missing === 0 && target > 0 ? "ready" : "missing", ...rest };
 }
 
+/** Er rytteren stadig skadet paa loebets foerste dag? */
+const injuredOn = (until: string | null | undefined, start: string | null | undefined): boolean => !!until && !!start && until.slice(0, 10) >= start;
+
+/** Hvor mange af de udtagne er skadet, naar loebet starter: samme regel for listen, tavlen, matrixen og det aabne loeb. */
+export function injuredAmong(riderIds: readonly string[], start: string | null | undefined, details: ReadonlyMap<string, { injuredUntil: string | null }> | null | undefined): number {
+  return details?.size ? riderIds.filter((id) => injuredOn(details.get(id)?.injuredUntil, start)).length : 0;
+}
+
 /** Udtagne pr. loeb, der stadig er skadet paa loebets foerste dag (serverens regel: ogsaa selve slutdagen er han ude). */
 export function injuredCounts(
   entries: SeasonEntry[],
@@ -279,9 +292,7 @@ export function injuredCounts(
   if (!details?.size) return out;
   const startOf = new Map(races.map((r) => [r.id, dates.get(r.gameDayStart) ?? today]));
   for (const e of entries ?? []) {
-    const until = details.get(e.riderId)?.injuredUntil;
-    const start = startOf.get(e.raceId);
-    if (until && start && until.slice(0, 10) >= start) out.set(e.raceId, (out.get(e.raceId) ?? 0) + 1);
+    if (injuredOn(details.get(e.riderId)?.injuredUntil, startOf.get(e.raceId))) out.set(e.raceId, (out.get(e.raceId) ?? 0) + 1);
   }
   return out;
 }

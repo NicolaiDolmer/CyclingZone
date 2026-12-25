@@ -65,7 +65,7 @@ test("#8848 the header counts the next 8 days, the footer the whole shown season
   assert.match(pageSrc, /<PlanningHeadLine [^>]*needCount=\{upcoming\.need\}/);
   assert.match(headSrc, /t\("subtitle\.needSquad", \{ count: needCount \}\)/);
   assert.match(headSrc, /t\("subtitle\.needSquadShort", \{ count: needCount \|\| reminder\.races\.length \}\)/);
-  assert.match(matrixSrc, /t\("planning:subtitle\.needSquadShort", \{ count: needSquadCount \}\)/);
+  assert.match(matrixSrc, /t\("planning:subtitle\.needSquadSeason", \{ count: needSquadCount \}\)/);
   // En saeson, der kun kan ses, har intet at rette.
   assert.match(viewSrc, /snapshot\.readOnly \? null : squadNeed\(/);
   assert.match(viewSrc, /needSquadCount=\{needSquad\}/);

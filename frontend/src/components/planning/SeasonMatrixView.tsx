@@ -45,7 +45,7 @@ import { formatShortDate } from "./planningUi.tsx";
 import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
 import type { RiderDetail } from "../../lib/planningWorkbenchData.ts";
 import RiderNameCellBase from "../rider/RiderNameCell.jsx";
-import { copenhagenToday, injuredCounts, squadNeed, type SeasonRace } from "../../lib/planningWorkbench.ts";
+import { copenhagenToday, injuredAmong, injuredCounts, squadNeed, type SeasonRace } from "../../lib/planningWorkbench.ts";
 import {
   firstRaceFromToday,
   SEASON_LENSES,
@@ -249,6 +249,11 @@ export default function SeasonMatrixView({
     const entries = Object.entries(snapshot.riderIdsByRace ?? {}).flatMap(([raceId, ids]) => ids.map((riderId) => ({ raceId, riderId, raceRole: null })));
     return injuredCounts(entries, snapshot.races as SeasonRace[], new Map(snapshot.dayDates.map((d) => [d.gameDay, d.date])), riderDetails, copenhagenToday());
   }, [snapshot, riderDetails]);
+  const matrixDates = snapshot?.state === "ready" ? snapshot.dayDates : null;
+  const injuredIn = useCallback(
+    (race: SeasonRace, riderIds: string[]) => (race.lineupLocked ? 0 : injuredAmong(riderIds, matrixDates?.find((d) => d.gameDay === race.gameDayStart)?.date ?? copenhagenToday(), riderDetails)),
+    [matrixDates, riderDetails],
+  );
   // #8848: alle kommende loeb i den viste saeson, ikke kun de naeste 8 dage. En saeson, der kun kan ses, har intet at rette.
   const needSquad = useMemo(
     () => (snapshot?.state !== "ready" ? 0 : snapshot.readOnly ? null : squadNeed(snapshot.races as SeasonRace[], { counts: new Map(Object.entries(snapshot.pickedByRace)), injured, withdrawn: new Set(snapshot.withdrawnIds) }).need),
@@ -364,6 +369,7 @@ export default function SeasonMatrixView({
           onSaved={afterSave}
           onData={onData}
           needSquadCount={needSquad}
+          injuredIn={injuredIn}
           injuryNote={injuryNote}
           readOnlyText={readOnlyText}
           renderGrid={lens === "routeMatch" ? (cells: MatrixCells) => <RouteMatchLens snapshot={snapshot} cells={cells} onOpenRace={openRace} /> : undefined}

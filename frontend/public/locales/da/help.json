@@ -1982,6 +1982,10 @@
       },
       "scouting": {
         "title": "Scout andre divisioner",
+        "text": "Skift race hub'en til 'Min division' eller 'Andre divisioner' for at se enhver puljes kommende startlister, skrivebeskyttet. Startlister åbner syv dage før hvert løb og viser kun bruttotrupper (hvilke ryttere et hold har meldt til), så du kan vurdere det forventede felt. Roller, form og træthed forbliver skjult, og løb længere ude er låst, indtil deres startliste åbner."
+      },
+      "scoutingNewPlanning": {
+        "title": "Scout andre divisioner",
         "text": "Åbn et løb på planlægningssiden, og vælg Startlister for at se, hvem der kører. Andre divisioner fører dig til enhver puljes kommende startlister, som kun kan ses. Startlister åbner syv dage før hvert løb og viser kun bruttotrupper (hvilke ryttere et hold har meldt til), så du kan vurdere det forventede felt. Roller, form og træthed forbliver skjult, og løb længere ude er låst, indtil deres startliste åbner."
       },
       "spoilerShield": {
@@ -2028,7 +2032,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "Hvad er Sæsonplanlæggeren?",
-      "a": "Sæsonplanlæggeren er hvor du planlægger form-toppe for hele holdet. Du finder den som Form under Sæson på planlægningssiden: én række pr. rytter, med en menu hvor du vælger det løb han skal peake til. Skift fra Trup til Sæson for at se den samme plan som en kurve, du kan trække i. Form tjenes gennem træning i optakten, så en peak du forbereder giver mere end en du overlader til tilfældet. Hver rytter kan peake mod op til to løb pr. sæson, og mål-løbet skal være i din divisions kalender."
+      "a": "Sæsonplanlæggeren er hvor du planlægger form-toppe for hele holdet. Du finder den som Form under Sæson på planlægningssiden: én række pr. rytter, med en menu hvor du vælger det løb han skal peake til. På computer kan du skifte fra Trup til Sæson og se den samme plan som en kurve, du kan trække i. Form tjenes gennem træning i optakten, så en peak du forbereder giver mere end en du overlader til tilfældet. Hver rytter kan peake mod op til to løb pr. sæson, og mål-løbet skal være i din divisions kalender."
     },
     "peakWhatItDoes": {
       "q": "Hvad gør en peak?",

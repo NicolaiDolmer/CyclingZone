@@ -141,6 +141,7 @@ export default function SeasonTimeline({ snapshot, injured, onOpenRace }: { snap
                     key={band.id}
                     type="button"
                     data-state={state}
+                    title={band.readiness.injured ? `${band.name} · ${tp("status.injured", { count: band.readiness.injured })}` : undefined}
                     disabled={!onOpenRace}
                     aria-label={[band.name, dayOf(band), stages, count, status, band.monument && t("seasonView.monument")].filter(Boolean).join(", ")}
                     onClick={() => onOpenRace?.(band.id)}

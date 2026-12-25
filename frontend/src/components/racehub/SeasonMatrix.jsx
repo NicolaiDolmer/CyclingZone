@@ -63,10 +63,10 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
 /**
  * @param {{ seasonNumber?: number, onOpenDay?: (date: string) => void, onDirtyChange?: (dirty: boolean) => void, onSaved?: () => void,
  *   lens?: string, problemsOnly?: boolean, embedded?: boolean, onOpenRace?: (raceId: string) => void,
- *   onData?: (snapshot: any) => void, needSquadCount?: number | null, injuryNote?: (riderId: string) => string | null, readOnlyText?: string,
+ *   onData?: (snapshot: any) => void, needSquadCount?: number | null, injuredIn?: (race: any, riderIds: string[]) => number, injuryNote?: (riderId: string) => string | null, readOnlyText?: string,
  *   renderGrid?: (cells: any) => any }} props
  */
-export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote, readOnlyText, renderGrid }) {
+export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuredIn, injuryNote, readOnlyText, renderGrid }) {
   const { t, i18n } = useTranslation("races");
   const [data, setData] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState(true);
@@ -329,7 +329,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
   // #8419: et loeb i en kommende saeson beder ikke om ryttere endnu, saa "0/8" staar der ikke (som i tidslinjen).
   const squadCount = (race) => (embedded && readOnly && !isRacePast(race)
     ? null
-    : t("matrix.squadCount", { count: raceCurrentCount(draftByRace, race.id), max: race.sizeMax }));
+    : t("matrix.squadCount", { count: raceCurrentCount(draftByRace, race.id) - (injuredIn?.(race, draftByRace.get(race.id)?.rider_ids ?? []) ?? 0), max: race.sizeMax }));
   const selectedMobileRace = raceById.get(mobileRaceId)
     ?? (embedded ? raceById.get(firstRaceFromToday(races, dayDatesMap, copenhagenToday())) : null) // #8848
     ?? races[0];
@@ -781,7 +781,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
             footerParts.map((part, i) => (
               <span key={part} className="text-cz-danger">
                 {i > 0 && <span className="me-1.5 text-cz-3" aria-hidden="true">·</span>}
-                {part === "needSquad" ? t("planning:subtitle.needSquadShort", { count: needSquadCount }) : t("matrix.problemsCount", { count: problems.count })}
+                {part === "needSquad" ? t("planning:subtitle.needSquadSeason", { count: needSquadCount }) : t("matrix.problemsCount", { count: problems.count })}
               </span>
             ))
           )

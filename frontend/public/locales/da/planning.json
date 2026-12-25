@@ -6,6 +6,7 @@
     "allReady": "Alle løb de næste 8 dage har en fuld trup",
     "noRaces": "Ingen løb de næste 8 dage",
     "needSquadShort": "{count, plural, one {# løb mangler en trup} other {# løb mangler en trup}}",
+    "needSquadSeason": "{count, plural, one {# løb i sæsonen mangler en trup} other {# løb i sæsonen mangler en trup}}",
     "nextDeadline": "næste frist {when}"
   },
   "mode": {
@@ -299,6 +300,7 @@
     "removed": "Formtop fjernet.",
     "clear": "Ryd valg",
     "full": "Har allerede {max} mål",
+    "notSenior": "Ikke i seniortruppen",
     "applied": "{count, plural, one {Formtop sat for # rytter.} other {Formtop sat for # ryttere.}}",
     "appliedPartial": "{created} sat, {skipped} sprunget over (loft for mål, eller løbet er ikke længere åbent).",
     "count": "{shown} ryttere · {open} kan få formtop her · maks {max} pr. rytter",

@@ -1,0 +1,62 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "planning_v2_default_8419",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Counts you can trust on the new planning page",
+        "body": "The season view now counts every upcoming race that is missing a squad, and a picked rider who is injured no longer makes a race look ready. A squad from the assistant shows in the open race before you save."
+      },
+      "da": {
+        "title": "Tal, du kan stole på, på den nye planlægningsside",
+        "body": "Sæsonvisningen tæller nu alle kommende løb, der mangler en trup, og en udtaget rytter, der er skadet, får ikke længere et løb til at se klar ud. En trup fra assistenten vises i det åbne løb, før du gemmer."
+      },
+      "refs": [
+        8419,
+        8848
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "planning_v2_default_8419",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Move a rider the assistant picked",
+        "body": "On the new planning page you can now pick a rider the assistant placed in another race on the same days. He moves when you save. Riders you picked yourself stay where they are."
+      },
+      "da": {
+        "title": "Flyt en rytter, assistenten har udtaget",
+        "body": "På den nye planlægningsside kan du nu vælge en rytter, som assistenten har sat i et andet løb på de samme dage. Han flytter, når du gemmer. Ryttere, du selv har udtaget, bliver, hvor de er."
+      },
+      "refs": [
+        8419
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "planning_v2_default_8419",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Everything fits on your phone",
+        "body": "Fatigue is no longer cut off under Form peak on the new planning page, and Route match has a race menu that takes you straight to a race. The squad table also fits its frame on a computer in every language."
+      },
+      "da": {
+        "title": "Alt kan være på din telefon",
+        "body": "Træthed bliver ikke længere skåret af under Formtop på den nye planlægningsside, og Rutematch har en løbsmenu, der fører dig direkte til et løb. Truptabellen passer også i sin ramme på computer på alle sprog."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@
     "allReady": "Toutes les courses des 8 prochains jours ont une équipe complète",
     "noRaces": "Aucune course dans les 8 prochains jours",
     "needSquadShort": "{count, plural, one {# course a besoin d'une équipe} other {# courses ont besoin d'une équipe}}",
+    "needSquadSeason": "{count, plural, one {# course de la saison a besoin d'une équipe} other {# courses de la saison ont besoin d'une équipe}}",
     "nextDeadline": "prochaine date limite {when}"
   },
   "mode": {
@@ -299,6 +300,7 @@
     "removed": "Pic retiré.",
     "clear": "Effacer la sélection",
     "full": "A déjà {max} objectifs",
+    "notSenior": "Pas dans l'équipe senior",
     "applied": "{count, plural, one {Pic fixé pour # coureur.} other {Pic fixé pour # coureurs.}}",
     "appliedPartial": "{created} fixés, {skipped} ignorés (limite d'objectifs, ou la course n'est plus ouverte).",
     "count": "{shown} coureurs · {open} peuvent viser un pic ici · max {max} par coureur",

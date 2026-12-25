@@ -590,7 +590,10 @@ function Workbench() {
   };
 
   const pendingRace = pendingId ? allRaces.find((r) => r.id === pendingId) : null;
-  const stay = () => setPendingId(null);
+  const stay = () => {
+    focusHeading.current = false; // loebet skiftede ikke: naeste valg i listen maa ikke flytte tastaturet
+    setPendingId(null);
+  };
   const discardAndOpen = async () => {
     if (gate.current()) return;
     await workbenchRef.current?.discard();
