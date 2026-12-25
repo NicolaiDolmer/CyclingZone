@@ -54,7 +54,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|Eksisterende ryttere ændres ikke.|
 |Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Off. Kun computer.|
 |Menu titles and tab counts (`titles-tabcounts-9447`)|building|`titles_tabcounts_9447`|-|#9447|2026-12-22|Kun visning. Rest i PR.|
-|Join the youth races (`youth-join`)|building|`youth_join`|[doc](YOUTH_RULES.md)|#8931|2026-12-22|Slukket; siden mangler.|
+|Join the youth races (`youth-join`)|building|`youth_join`|[doc](YOUTH_RULES.md)|#8931|2026-12-23|Slukket. Siden er bygget; ejeren ser den før tænding.|
 
 ## training
 

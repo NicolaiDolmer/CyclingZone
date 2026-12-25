@@ -83,6 +83,8 @@ export const queryKeys = Object.freeze({
   squad: Object.freeze({
     riders: team("squad:riders"),
     summary: team("squad:summary"),
+    /** #8931: holdets plads i truppens ungdomsgruppe. */
+    youthSeat: team("squad:youth-seat"),
   }),
 });
 

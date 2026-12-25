@@ -28,6 +28,7 @@ const ALL_OFF = {
   training_tick_per_race_day: false,
   training_score_visible: false,
   youth_squad_pages: false,
+  youth_join: false,
 };
 
 // #5274: enkeltstaaende BLOK-niveau-flag staar direkte i SECTION_DEFS
