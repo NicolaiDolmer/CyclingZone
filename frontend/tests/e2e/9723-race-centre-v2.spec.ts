@@ -383,8 +383,13 @@ test("rundt i divisionerne: foldet sammen med antal, åbnes med tastatur, og val
   await expect(others.getByRole("link", { name: "Se løbet: Vuelta Iberica" })).toBeVisible();
   await expect(others.getByRole("progressbar")).toHaveCount(1);
   // Listen er stadig åben, når spilleren kommer tilbage fra et løb.
-  await page.goto("/races/race-other?stage=7");
-  await page.goto("/race-centre");
+  // Som en spiller: tryk på løbet, se løbssiden, og gå tilbage. To hurtige sideindlæsninger afbrød
+  // kodefilerne, og appens egen redning genindlæste siden midt i prøven.
+  await others.getByRole("link", { name: "Se løbet: Vuelta Iberica" }).click();
+  await expect(page).toHaveURL(/\/races\/race-other/);
+  await expect(main.getByRole("heading", { name: "Vuelta Iberica", level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/race-centre$/);
   await expect(others.locator("[data-race-row]")).toHaveCount(2);
   await main.getByRole("button", { name: "Vælg divisioner" }).click();
   await page.getByRole("dialog").getByRole("checkbox", { name: "Division 3 B" }).check();

@@ -127,9 +127,11 @@ export type SceneName = keyof typeof SCENES;
 function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Record<string, unknown>> {
   let out = rows;
   let limit = Infinity;
+  let offset = 0;
   for (const [key, raw] of new URL(url).searchParams) {
     if (key === "select" || key === "order") continue;
     if (key === "limit") { limit = Number(raw); continue; }
+    if (key === "offset") { offset = Number(raw); continue; }
     if (key === "or" && raw.includes("rank.lte.3")) { out = out.filter((r) => Number(r.rank) <= 3 || raw.includes(`team_id.eq.${r.team_id}`)); continue; }
     if (key === "or") { out = out.filter((r) => r.squad == null || r.squad === "senior"); continue; }
     const read = (r: Record<string, unknown>) => key.split(".").reduce<unknown>((v, k) => (v as Record<string, unknown>)?.[k], r);
@@ -146,7 +148,7 @@ function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Reco
       });
     } else throw new Error(`Ukendt filter i testdata: ${key}=${raw}`);
   }
-  return out.slice(0, limit);
+  return out.slice(offset, offset + limit);
 }
 
 export interface InstallOptions { on: boolean; failSave?: boolean; lateTimeline?: boolean; delayMs?: number; failTables?: string[]; failPrefs?: boolean; failSelection?: boolean }
@@ -163,7 +165,10 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
     page.route(`**/rest/v1/${table}?**`, async (route) => { await wait();
       // 400 og ikke 5xx: et svar, klienten ikke selv prøver igen.
       if (failTables.includes(table)) return json(route, { message: "nede" }, 400);
-      return json(route, filtered(rows(), route.request().url()));
+      const out = filtered(rows(), route.request().url());
+      // .single()/.maybeSingle() beder om ét objekt og ikke en liste (løbssiden).
+      const one = (route.request().headers().accept ?? "").includes("vnd.pgrst.object");
+      return json(route, one ? (out[0] ?? null) : out);
     });
   const api = (glob: string, answer: (route: Route) => unknown) => page.route(glob, async (route) => {
     const request = route.request();
