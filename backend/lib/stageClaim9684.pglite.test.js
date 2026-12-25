@@ -289,9 +289,9 @@ async function waitsForLock(watcher, pid) {
   }
   assert.fail("the statement never waited on a lock");
 }
-const tagged = async (db, lease) => {
+const tagged = async (db, lease, stage = 0) => {
   await db.exec("BEGIN");
-  await db.query("SELECT set_config('request.headers',$1,true)", [JSON.stringify({ "x-cz-stage-claim": JSON.stringify({ race: RACE, stage: 0, lease }) })]);
+  await db.query("SELECT set_config('request.headers',$1,true)", [JSON.stringify({ "x-cz-stage-claim": JSON.stringify({ race: RACE, stage, lease }) })]);
 };
 
 test("#9684 PG17: a takeover waits for the owner's write, and a renewed claim is not taken", native, async t => {
@@ -344,6 +344,31 @@ test("#9684 PG17: an old takeover and a new worker never wait for each other", n
   assert.equal((await claimStage(other)).claimed, false);
   await owner.exec("COMMIT");
   assert.equal((await claimStage(other)).claimed, true);
+});
+
+test("#9684 PG17: an old takeover that is under way stops nobody on another stage", native, async t => {
+  const { db, connect } = await openClaimDb(t);
+  await addRace(db);
+  const [lease, next] = [0, 1].map(stage => db.query("SELECT try_stage_claim_9684($1,$2,'new',900000) AS claim", [RACE, stage]).then(({ rows }) => rows[0].claim.lease_id));
+  const [old, writer, stepper, other] = [await connect(), await connect(), await connect(), await connect()];
+  await other.exec("SET lock_timeout = '1s'");
+  await old.exec("BEGIN");
+  await old.query("UPDATE race_stage_claims SET claimed_at=clock_timestamp() WHERE race_id=$1 AND stage_index=0", [RACE]);
+  // Its own stage: a write is refused at once, because the transaction could hold the race.
+  await tagged(other, await lease);
+  await assert.rejects(other.query("INSERT INTO race_stage_moments(race_id) VALUES($1)", [RACE]), { code: "P9684" });
+  await other.exec("ROLLBACK");
+  // A renewal holds nothing yet, so it waits. So does the write for the next stage.
+  const pids = await Promise.all([stepper, writer].map(worker => one(worker, "SELECT pg_backend_pid()")));
+  const renewal = one(stepper, "SELECT stage_claim_write_9684($1,0,$2,'renew','{}')", [RACE, await lease]);
+  await tagged(writer, await next, 1);
+  const write = writer.query("INSERT INTO race_stage_moments(race_id) VALUES($1)", [RACE]);
+  for (const pid of pids) await waitsForLock(db, pid);
+  // The old takeover gives up, so both owners still have their stage.
+  await old.exec("ROLLBACK");
+  await write;
+  await writer.exec("COMMIT");
+  assert.equal(await renewal, true);
 });
 
 test("#9684 PG17: one worker's parallel writes do not wait for each other", native, async t => {
@@ -608,7 +633,7 @@ async function hammer(t, migration, ms, enough) {
   await expire(db);
   await db.exec("CREATE TABLE rounds(worker text, n int)");
   const forAWhile = (name, work) => `CREATE PROCEDURE ${name}() LANGUAGE plpgsql AS $$
-    DECLARE stop timestamptz := clock_timestamp() + interval '1 second'; n int := 0;
+    DECLARE stop timestamptz := clock_timestamp() + interval '200 milliseconds'; n int := 0;
     BEGIN WHILE clock_timestamp() < stop LOOP n := n + 1; ${work} END LOOP;
     INSERT INTO rounds VALUES('${name}',n); COMMIT; END; $$;`;
   const tag = JSON.stringify({ "x-cz-stage-claim": JSON.stringify({ race: RACE, stage: 0, lease }) });
@@ -618,13 +643,13 @@ async function hammer(t, migration, ms, enough) {
     + forAWhile("owner_write", `PERFORM set_config('request.headers','${tag}',true); INSERT INTO race_stage_moments(race_id) VALUES('${RACE}'); ROLLBACK;`)
     + forAWhile("owner_step", `PERFORM set_config('request.headers','${tag}',true); PERFORM 1 FROM races WHERE id='${RACE}' FOR UPDATE; INSERT INTO race_incidents(race_id) VALUES('${RACE}'); ROLLBACK;`)
     + forAWhile("owner_renew", `PERFORM stage_claim_write_9684('${RACE}',0,'${lease}','renew','{}'); ROLLBACK;`));
-  const codes = {}, names = {};
-  const running = during(ms, () => enough(codes));
+  const codes = {}, names = {}, through = new Set();
+  const running = during(ms, () => enough(codes, through));
   await Promise.all(["other_write", "other_write", "old_takeover", "owner_write", "owner_step", "owner_renew"].map(async name => {
     const worker = await connect();
     names[await one(worker, "SELECT pg_backend_pid()")] = name;
     while (running()) {
-      try { await worker.exec(`CALL ${name}()`); } catch (error) {
+      try { await worker.exec(`CALL ${name}()`); through.add(name); } catch (error) {
         codes[`${name} ${error.code}`] = (codes[`${name} ${error.code}`] ?? 0) + 1;
         if (error.code === "40P01") t.diagnostic(`${name}: ${error.detail.replace(/\b\d+\b/g, n => names[n] ?? n)}\n${error.where}`);
         await worker.exec("ROLLBACK");
@@ -637,7 +662,7 @@ async function hammer(t, migration, ms, enough) {
 }
 
 test("#9684 PG17: an old takeover never waits for a worker that waits for it", native, async t => {
-  const { deadlocks, rounds } = await hammer(t, undefined, 12_000, () => true);
+  const { deadlocks, rounds } = await hammer(t, undefined, 12_000, (_, through) => through.size === 5);
   assert.deepEqual(deadlocks, []);
   assert.equal(rounds.length, 5, "every kind of worker got through");
 });

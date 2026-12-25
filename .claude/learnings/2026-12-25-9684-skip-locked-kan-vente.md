@@ -9,7 +9,7 @@ Bliver en række udskiftet, kan PostgreSQL låse en gammel udgave af den og dere
 - Skrivevagten tog den svageste lås på løbet (`KEY SHARE`). Den lader rækken blive udskiftet, og så kunne en skrivning og en anden låsning vente på hinanden på den samme række.
 
 ## Fix
-`database/2026-12-25-9684-stage-claim-deadlock.sql`: ejer og gammel overtagelse bliver enige om en rådgivende lås først (`pg_try_advisory_xact_lock` svarer altid med det samme), og skrivevagten tager `FOR SHARE`, så rækken ikke bliver udskiftet undervejs.
+`database/2026-12-25-9684-stage-claim-deadlock.sql`: ejer og gammel overtagelse bliver enige om en rådgivende lås først (`pg_try_advisory_xact_lock` svarer altid med det samme), og skrivevagten tager `FOR SHARE`, så rækken ikke bliver udskiftet undervejs. En skrivning uden låsens mærke kan i teorien stadig ramme det samme øjeblik gennem sin fremmednøgle til løbet. Det er ældre end #9684 og gælder hele spillet.
 
 ## Forhindret-fremover
 `backend/lib/stageClaim9684.pglite.test.js` kører nu samme trængsel inde i databasen, tusindvis af gange i sekundet. Kontrolprøven finder blokeringen i den første udgave på få sekunder.

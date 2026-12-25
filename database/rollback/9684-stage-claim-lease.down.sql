@@ -1,5 +1,5 @@
 -- #9684: the way back from database/2026-12-24-9684-stage-claim-lease.sql, also after
--- database/2026-12-25-9684-stage-claim-deadlock.sql, which only replaces three of its functions.
+-- database/2026-12-25-9684-stage-claim-deadlock.sql, which only replaces four of its functions.
 --
 -- Run by hand only, and only if the column and the triggers themselves must go. The first step is
 -- always the switch: set CZ_STAGE_CLAIM_9684 to "off", and wait until the old server version has
