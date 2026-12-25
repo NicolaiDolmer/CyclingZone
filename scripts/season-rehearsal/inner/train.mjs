@@ -94,15 +94,20 @@ export const NIGHT_DEMANDS = {
 export const TRAINED = { M20: ['rider_derived_abilities', 'true'], M21: ['rider_condition', 'true'], M22: ['rider_training_scores', `tick_date = DATE '${DAY}'`] };
 export const trainedRiders = ([table, where]) => `SELECT b.id::text, b.team_id, EXISTS (SELECT 1 FROM riders r WHERE r.id = b.id AND r.team_id = b.team_id AND NOT r.is_retired)
     -- An injured rider has no marks, and the reset may change that between the press and the night.
-    AND NOT EXISTS (SELECT 1 FROM rehearsal.rider_condition_before c WHERE c.rider_id = b.id AND (c.injured_until >= DATE '${DAY}' OR c.injury_race_days_left > 0)) AS both_times, (SELECT md5(string_agg(x.line, '|' ORDER BY x.line)) FROM (
+    AND NOT EXISTS (SELECT 1 FROM rehearsal.rider_condition_before c WHERE c.rider_id = b.id AND (c.injured_until >= DATE '${DAY}' OR c.injury_race_days_left > 0)) AS both_times,
+    -- The game's own receipts: the manager's rule "rest above this fatigue" applied on every race day of the date.
+    COALESCE((SELECT bool_and(k.team_id = b.team_id AND COALESCE(k.report->'fatigue_rule'->>'fallback' = 'rest', false)) FROM training_rider_ticks k
+      WHERE k.rider_id = b.id AND k.season_id = '${S6}' AND k.tick_date = DATE '${DAY}'), false) AS rested_by_rule, (SELECT md5(string_agg(x.line, '|' ORDER BY x.line)) FROM (
     SELECT (to_jsonb(t) - 'id' - ARRAY(SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '${table}' AND udt_name IN ('timestamptz', 'timestamp')))::text AS line
     FROM public.${table} t WHERE t.rider_id = b.id AND ${where}) x) AS print FROM rehearsal.riders_before b
   -- Riders made by the cutover have random ids in two cutovers: they are counted, not compared.
-  UNION ALL SELECT 'new', NULL, false, count(*)::text FROM public.${table} t WHERE ${where} AND NOT EXISTS (SELECT 1 FROM rehearsal.riders_before b WHERE b.id = t.rider_id)`;
+  UNION ALL SELECT 'new', NULL, false, false, count(*)::text FROM public.${table} t WHERE ${where} AND NOT EXISTS (SELECT 1 FROM rehearsal.riders_before b WHERE b.id = t.rider_id)`;
 
 /**
  * Per check: riders who differ and may not. For the teams that pressed before the reset: a team without any difference,
  * a team without rows, and a healthy rider still on the team who has rows on one side only. The size of their difference is not judged.
+ * One rider may lack his marks (M22) after the press: the one who rested the whole date by the manager's own fatigue rule. The night comes
+ * after the reset, so there he is below the limit and trains.
  */
 export function countOutsideRule(alone, pressed, early) {
   const changed = {};
@@ -116,7 +121,8 @@ export function countOutsideRule(alone, pressed, early) {
   const empty = (check) => early.filter((team) => [alone, pressed].some((side) => !side[check].some(({ team_id: id, print }) => id === team && print))).length;
   const same = early.filter((team) => !changed.M21.some(({ team_id: id }) => id === team)).length;
   return Object.fromEntries(Object.keys(TRAINED).map((check) => [check,
-    changed[check].filter(({ team_id: id, both_times: both, print, had }) => !early.includes(id) || (both && Boolean(print) !== had)).length + (check === 'M21' ? same : 0) + empty(check)]));
+    changed[check].filter(({ team_id: id, both_times: both, rested_by_rule: rested, print, had }) =>
+      !early.includes(id) || (both && Boolean(print) !== had && !(check === 'M22' && had && rested))).length + (check === 'M21' ? same : 0) + empty(check)]));
 }
 
 const outcome = (db) => db.query(`SELECT md5(string_agg(x, '|' ORDER BY x)) AS print FROM (
