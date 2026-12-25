@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 // Read-only daily audit. Note-only contacts deliberately absent from app_config
 // remain off by the registry contract; existing keys must agree with the state.
+// A contact is a boolean or on/off/true/false/beta, unless its key has its own
+// format in OWN_FORMATS.
+// Anything else is unreadable and always fails: the audit never guesses.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseRegistry, validate } from './generate-feature-status.mjs';
 import { evaluateFlags, normalizeFlagValue } from './check-feature-registry-flags.mjs';
+import { isAdminStage } from '../backend/lib/stageFlagCatalog.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -15,16 +19,48 @@ function switchValue(value) {
   return value === 'beta' ? 'beta' : null;
 }
 
+// Same rule as parseBoughtKnowledgeSwitch in the game: "on" without a valid
+// start time is off there, so it must never be reported as a healthy "on" here.
+function readModeObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (value.mode === 'off') return 'off';
+  return value.mode === 'on' && typeof value.from === 'string' && Number.isFinite(Date.parse(value.from)) ? 'on' : null;
+}
+
+// Contacts the game reads in their own format. Bound to the key: the game's
+// common reader treats these formats as off, so any other key must still fail.
+export const OWN_FORMATS = Object.freeze({
+  // backend/lib/boughtRiderKnowledge8024.js: { mode, from }
+  bought_keeps_knowledge_8024: readModeObject,
+  // backend/lib/seasonInjuryReset.js, VALID_MODES: three ways of being on
+  season_injury_reset_mode: value => (value === 'off' ? 'off' : ['clear', 'cap', 'light'].includes(value) ? 'on' : null),
+});
+const hasOwnFormat = key => Object.hasOwn(OWN_FORMATS, key);
+
+// 'on' | 'off' | 'beta', or null when the production value cannot be read.
+function readSwitch(key, value) {
+  if (hasOwnFormat(key)) return OWN_FORMATS[key](value);
+  return typeof value === 'boolean' || typeof value === 'string' ? switchValue(normalizeFlagValue(value)) : null;
+}
+
+function unreadable(entry, flag, kind) {
+  return { id: entry.id, flag, state: entry.state, value: '', level: 'FAIL', reason: `${kind} has an unsupported production value` };
+}
+
 export function evaluateProduction(entries, config) {
-  const values = new Map(config.map(row => [row.key, normalizeFlagValue(row.value)]));
-  const switches = new Map(config.map(({ key, value }) => [
-    key, typeof value === 'boolean' || typeof value === 'string' ? switchValue(values.get(key)) : null,
-  ]));
+  const switches = new Map(config.map(({ key, value }) => [key, readSwitch(key, value)]));
+  const adminStages = new Set(config.filter(({ key, value }) => isAdminStage(key, value)).map(({ key }) => key));
+  const values = new Map(config.map(({ key, value }) => [key, switches.get(key) ?? normalizeFlagValue(value)]));
   const rows = [];
   for (const entry of entries) {
     // The structured flag is authoritative. Other keys in its note may be
     // dependencies or dates, and do not inherit this feature's state.
     if (entry.flag) {
+      // The admin stage is readable: on for administrators only, so not on for players.
+      if (values.has(entry.flag) && !switches.get(entry.flag) && !adminStages.has(entry.flag)) {
+        rows.push(unreadable(entry, entry.flag, 'flag'));
+        continue;
+      }
       rows.push(...evaluateFlags([entry], values));
       continue;
     }
@@ -48,11 +84,11 @@ export function evaluateProduction(entries, config) {
       }
     }
     for (const [flag] of note.matchAll(new RegExp('\\b' + keyPattern + '\\b', 'g'))) {
-      if (switches.get(flag)) keys.add(flag);
+      if (switches.get(flag) || (values.has(flag) && hasOwnFormat(flag))) keys.add(flag);
     }
     for (const flag of keys) {
       if (values.has(flag) && !switches.get(flag)) {
-        rows.push({ id: entry.id, flag, state: entry.state, value: '', level: 'FAIL', reason: 'note contact has an unsupported production value' });
+        rows.push(unreadable(entry, flag, 'note contact'));
         continue;
       }
       if (!assigned.has(flag)) {
