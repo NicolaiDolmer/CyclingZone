@@ -19,7 +19,7 @@ import { verdicts, withoutNames } from './inner/count.mjs';
 import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { countOutsideRule, NIGHT_DEMANDS, NIGHT_TEAMS } from './inner/train.mjs';
-import { countOff } from './inner/switch.mjs';
+import { confirm, countOff, NOT_USED } from './inner/switch.mjs';
 import { isAuctionsCrossSeasonOn } from '../../backend/lib/auctionSeasonLimit8875.ts';
 import { isGradualAgingOn } from '../../backend/lib/gradualAging8531.ts';
 import { text as scenarioText } from './make-scenarios.mjs';
@@ -265,6 +265,22 @@ test('S3 sees each switch on its own when it is off, with the readers the game u
   assert.equal(await countOff(game(on), readers), 0);
   for (const key of SWITCHES_ON) for (const value of ['off', 'beta', null]) assert.equal(await countOff(game({ ...on, [key]: value }), readers), 1, `${key} ${value}`);
   assert.equal(await countOff(game({}), readers), 2);
+
+  // Off, or on but not used by the cutover: the number is reported, and the step itself fails.
+  const tried = async (part, values, unused) => {
+    const seen = [];
+    const db = { count: async (sql) => { assert.equal(sql, NOT_USED); return unused; } };
+    const failed = await confirm({ part, game: game(values), readers, db, report: (...line) => seen.push(line) }).then(() => false, () => true);
+    return [seen, failed];
+  };
+  assert.deepEqual(await tried('on', on, 2), [[['X02', 0]], false]);
+  assert.deepEqual(await tried('used', on, 0), [[['X02', 0], ['X03', 0]], false]);
+  for (const key of SWITCHES_ON) {
+    assert.deepEqual(await tried('on', { ...on, [key]: 'off' }, 0), [[['X02', 1]], true], key);
+    assert.deepEqual(await tried('used', { ...on, [key]: 'off' }, 0), [[['X02', 1], ['X03', 0]], true], key);
+  }
+  for (const unused of [1, 2]) assert.deepEqual(await tried('used', on, unused), [[['X02', 0], ['X03', unused]], true]);
+  assert.match(NOT_USED, /NOT EXISTS \(SELECT 1 FROM season_auction_pauses_8875 [^+]*\+ \(NOT EXISTS \(SELECT 1 FROM rider_aging_plan /);
 });
 
 test('S3 tries nothing when the switches are not on, and is red when a cutover did not use them', () => {
