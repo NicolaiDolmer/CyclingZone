@@ -202,6 +202,7 @@ function dayWord(plan, hasProgram, t) {
 // Nye hold har typisk ingen dage sat, så det er den første oplevelse.
 // `runTarget` kommer fra tourRunTarget og teksten fra tourRunStepKey
 // (trainingOverview.ts, testet): med #4847's dayClose lover turen ingen bonus.
+/** @param {any} t @param {import("../components/training/trainingOverview.ts").TourRunTarget} runTarget */
 function getTrainingTourSteps(t, runTarget = "primary", dayCloseOn = false, bonusOn = false) {
   const runKey = tourRunStepKey(runTarget, dayCloseOn, bonusOn);
   return [
@@ -424,7 +425,7 @@ export default function TrainingPage() {
   const todayGainsByRider = useMemo(() => {
     const out = {};
     for (const row of todayRun?.report?.riders ?? []) {
-      const total = developmentXp ? earnedGainTotal(row) : todayGainTotal(row);
+      const total = developmentXp ? earnedGainTotal(/** @type {import("../lib/trainingEarnedGains.ts").EarnedRow} */ (row)) : todayGainTotal(row);
       if (total > 0) out[row.rider_id] = total;
     }
     return out;

@@ -10,14 +10,15 @@ export function usePageRead<T>({ runtime, scope, queryKey, queryFn }: {
 }) {
   const { client } = runtime;
   const id = JSON.stringify(queryKey);
-  // Nyt besøg eller ny nøgle (kontoskift) = ny grænse for, hvad der er friskt.
-  const [visit, setVisit] = useState(() => ({ id, start: visitStart(client, queryKey) }));
+  // Nyt besøg eller ny nøgle (kontoskift) = ny grænse for, hvad der er friskt. Nøglen og læsningen
+  // følger besøget, så de er de samme fra tegning til tegning.
+  const [visit, setVisit] = useState(() => ({ id, start: visitStart(client, queryKey), read: { queryKey, queryFn } }));
   let current = visit;
   if (visit.id !== id) {
-    current = { id, start: visitStart(client, queryKey) };
+    current = { id, start: visitStart(client, queryKey), read: { queryKey, queryFn } };
     setVisit(current);
   }
-  const { start } = current;
+  const { start, read } = current;
   const signedIn = scope.ready && scope.viewerId !== null;
   const query = useQuery<T>({
     ...queryOptions("live"),
@@ -31,17 +32,13 @@ export function usePageRead<T>({ runtime, scope, queryKey, queryFn }: {
     queryFn,
     enabled: signedIn,
   }, client);
-  // Nøglen er den samme liste ved hver tegning; `id` er dens indhold.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const refresh = useCallback(async () => { await client.refetchQueries({ queryKey, exact: true }); }, [client, id]);
+  const refresh = useCallback(async () => { await client.refetchQueries({ queryKey: read.queryKey, exact: true }); }, [client, read]);
   // Uden login er der intet at vente på: handlingen melder selv, at spilleren skal logge ind.
   const whenFresh = useCallback(
-    (): true | Promise<boolean> => (!signedIn || isFresh(client, queryKey, start) ? true : ensureFresh(client, { queryKey, queryFn }, start)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [client, id, signedIn, start],
+    (): true | Promise<boolean> => (!signedIn || isFresh(client, read.queryKey, start) ? true : ensureFresh(client, read, start)),
+    [client, read, signedIn, start],
   );
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const patch = useCallback((change: (data: T) => T) => patchData(client, queryKey, change), [client, id]);
+  const patch = useCallback((change: (data: T) => T) => patchData(client, read.queryKey, change), [client, read]);
   const hasData = query.data !== undefined;
   const settled = query.isFetchedAfterMount;
   return {

@@ -1895,9 +1895,7 @@
     "TS2339": 4
   },
   "src/lib/useTraining.js": {
-    "TS18046": 19,
-    "TS2339": 26,
-    "TS2345": 1
+    "TS2339": 23
   },
   "src/lib/useTrainingHistory.js": {
     "TS18047": 1,
@@ -2310,8 +2308,7 @@
   "src/pages/TrainingPage.jsx": {
     "TS18047": 1,
     "TS2322": 3,
-    "TS2339": 23,
-    "TS2345": 1,
+    "TS2339": 12,
     "TS2353": 6,
     "TS2739": 1,
     "TS2741": 1

@@ -45,9 +45,12 @@ export function trainingQuery(runtime: DataRuntime, scope: DataScope) {
   };
 }
 
+/** De dele af svaret, et gem retter på siden. Resten læses i lib/trainingView.ts. */
+export type TrainingAnswer = DataRecord & { plans?: DataRecord; riderWeekPlans?: DataRecord };
+
 export function useTrainingData() {
   const { runtime, scope } = useViewerScope();
-  const page = usePageRead<DataRecord>({ runtime, scope, ...trainingQuery(runtime, scope) });
+  const page = usePageRead<TrainingAnswer>({ runtime, scope, ...trainingQuery(runtime, scope) });
   return { ...page, writes: trainingWrites(runtime, scope.generation) };
 }
 
