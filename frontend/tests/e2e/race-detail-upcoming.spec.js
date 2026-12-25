@@ -100,6 +100,7 @@ test.describe("#9090 tider i spillerens egen tidszone", () => {
   for (const v6 of [true, false]) test(`løbssiden viser lokal tid i toppen og på etaperne (${v6 ? "nuværende" : "gammel"} side)`, async ({ page }, testInfo) => {
     await stabilizePage(page);
     await installNetworkMocks(page);
+    await page.clock.setFixedTime(new Date("2099-07-01T09:00:00Z")); // 02.00 i Los Angeles på dagen for etape 1
     await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: v6 } }));
     await page.route("**/rest/v1/races**", (route) => {
       const wantsObject = (route.request().headers().accept || "").includes("vnd.pgrst.object");
