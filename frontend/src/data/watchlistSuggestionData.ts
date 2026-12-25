@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { privateKey } from "./queryRuntime.ts";
 import { useAuctionData, useAuctionEvents } from "./auctionData.ts";
+import { applyFollow } from "./followCache.ts";
 import { msToNextEnd, suggestable, type SuggestedAuction } from "./suggestedAuctions.ts";
 import { appRuntime } from "./useDataScope.ts";
 
@@ -50,22 +51,12 @@ export function useSuggestedAuctions(): SuggestedAuction[] | null {
 
 /** Tilføj eller fjern fra ønskelisten; returnerer fejlbeskeden, ellers null. */
 export async function setFollowing(userId: string, riderId: string, follow: boolean): Promise<string | null> {
+  const runtime = appRuntime();
+  const { viewerId } = runtime.scope();
   const { error } = follow
     ? await supabase.from("rider_watchlist").insert({ user_id: userId, rider_id: riderId })
     : await supabase.from("rider_watchlist").delete().eq("user_id", userId).eq("rider_id", riderId);
   if (error) return error.message;
-  // Auktionssiden har stjernen i samme cache. Ret den dér, og markér den forældet. En hentning,
-  // der allerede er i gang, kan have læst ønskelisten før trykket, så den begyndes forfra.
-  const { client, scope } = appRuntime();
-  const queryKey = privateKey(scope(), "auctions");
-  client.setQueryData<{ watchlist: Set<string> }>(queryKey, (previous) => {
-    if (!previous) return previous;
-    const watchlist = new Set(previous.watchlist);
-    if (follow) watchlist.add(riderId);
-    else watchlist.delete(riderId);
-    return { ...previous, watchlist };
-  }, { updatedAt: client.getQueryState(queryKey)?.dataUpdatedAt });
-  const reading = client.getQueryState(queryKey)?.fetchStatus === "fetching";
-  void client.invalidateQueries({ queryKey, exact: true, refetchType: reading ? "active" : "none" });
+  applyFollow(runtime, viewerId, riderId, follow);
   return null;
 }
