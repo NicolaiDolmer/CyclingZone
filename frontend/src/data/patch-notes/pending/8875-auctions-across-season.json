@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "auctions_cross_season_8875",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auctions keep running across the season change",
+        "body": "You can now have riders on auction when the season changes. While the new season is being prepared, auctions are paused, and your bids still count. Only riders who retire must be sold before the change."
+      },
+      "da": {
+        "title": "Auktioner kører videre hen over sæsonskiftet",
+        "body": "Du kan nu have ryttere på auktion, når sæsonen skifter. Mens den nye sæson gøres klar, holder auktionerne pause, og dine bud gælder stadig. Kun ryttere, der stopper karrieren, skal være solgt inden skiftet."
+      },
+      "refs": [
+        8875
+      ]
+    }
+  ]
+}
