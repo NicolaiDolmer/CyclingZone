@@ -17,8 +17,8 @@ if (process.argv[1]?.endsWith('switch.mjs')) await run(async () => {
     const { isAuctionsCrossSeasonOn } = await import('/app/backend/lib/auctionSeasonLimit8875.ts');
     const { isGradualAgingOn } = await import('/app/backend/lib/gradualAging8531.ts');
     const off = [await isAuctionsCrossSeasonOn(game), await isGradualAgingOn(game)].filter((on) => on !== true).length;
-    result('W01', off);
-    if (part === 'used') result('W02', await db.count(NOT_USED));
+    result('X02', off);
+    if (part === 'used') result('X03', await db.count(NOT_USED));
     else if (off) throw new Error('the switches are not on');
     return;
   }

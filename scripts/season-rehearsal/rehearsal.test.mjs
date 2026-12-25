@@ -247,15 +247,15 @@ test('S3 plays every step of S1 and S2, with both switches on in every state it 
 });
 
 test('S3 tries nothing when the switches are not on, and is red when a cutover did not use them', () => {
-  const off = playGroup('S3', { breaks: (run, step) => run === 'S3' && step.check === 'W06' });
-  assert.ok(off.log.some((line) => line.startsWith('S3-W06 | ikke bestået')));
+  const off = playGroup('S3', { breaks: (run, step) => run === 'S3' && step.check === 'W03' });
+  assert.ok(off.log.some((line) => line.startsWith('S3-W03 | ikke bestået')));
   for (const name of GROUPS.S3) assert.ok(off.of(name).length > 0 && off.of(name).every((line) => line.includes('| ikke prøvet |')), name);
-  const unused = playGroup('S3', { breaks: (run, step) => run === 'G6' && step.check === 'W07' });
-  assert.deepEqual(unused.log.filter((line) => line.includes('ikke bestået')), ['G6-W07 | ikke bestået | 1 brud | 0 s']);
+  const unused = playGroup('S3', { breaks: (run, step) => run === 'G6' && step.check === 'W04' });
+  assert.deepEqual(unused.log.filter((line) => line.includes('ikke bestået')), ['G6-W04 | ikke bestået | 1 brud | 0 s']);
   const green = playGroup('S3');
   assert.equal(green.log.includes('INVALID'), false);
   assert.equal(green.log.some((line) => line.includes('ikke bestået')), false);
-  for (const name of GROUPS.S3) assert.equal(green.of(name).filter((line) => line.startsWith(`${name}-W07 | bestået`)).length, 1);
+  for (const name of GROUPS.S3) assert.equal(green.of(name).filter((line) => line.startsWith(`${name}-W04 | bestået`)).length, 1);
 });
 
 test('every case in a group begins at the same clean start: database, snapshots, files and clock', () => {

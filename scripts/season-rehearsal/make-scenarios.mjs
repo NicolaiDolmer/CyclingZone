@@ -40,9 +40,9 @@ const prepare = [
 ];
 
 // S3 alone. On, and the preparation ends here if the game does not see both as on. The proof ends each case, on what its last cutover left.
-const switchesOn = [node('W04', 'switch', ['--key=auctions_cross_season_8875', '--value=on'], 120), node('W05', 'switch', ['--key=gradual_aging_8531', '--value=on'], 120),
-  node('W06', 'switch', ['--part=on'], 120)];
-const switchesProof = [node('W07', 'switch', ['--part=used'], 120, goOn)];
+const switchesOn = [node('W01', 'switch', ['--key=auctions_cross_season_8875', '--value=on'], 120), node('W02', 'switch', ['--key=gradual_aging_8531', '--value=on'], 120),
+  node('W03', 'switch', ['--part=on'], 120)];
+const switchesProof = [node('W04', 'switch', ['--part=used'], 120, goOn)];
 
 // The riders are aged one by one before the fatigue reset is recorded. The step season_start comes after the aging.
 const AGING = 'middle:fatigue';

@@ -78,7 +78,7 @@ export function readResults(lines) {
   for (const line of lines) {
     let result = null;
     try { result = JSON.parse(line); } catch { /* counted below */ }
-    if (!isValidResult(result) || shown.has(result.check) || !/^([ABCDEFGHIJKLMQRSTX]|W0[12])/.test(result.check)) { rejected += 1; continue; }
+    if (!isValidResult(result) || shown.has(result.check) || !/^[ABCDEFGHIJKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
     shown.set(result.check, { check: result.check, verdict: result.verdict, violations: result.violations, seconds: TIMED.test(result.check) ? result.seconds : 0 });
   }
   return { shown: [...shown.values()], rejected };

@@ -28,7 +28,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 
 `S1` og `S2` henter kopien og gør den klar én gang. Derefter begynder hver prøve fra præcis det udgangspunkt: databasen, de gemte kopier, filerne og uret stilles tilbage. En rød prøve, eller en fejl i selve værktøjet, stopper ikke de næste. Hvert resultat står under sin egen prøves navn (`G12-V12`), mens linjer med `S1` eller `S2` gælder kopien og klargøringen. Læs linjerne med `S1` og `S2` først: er én af dem rød, kan prøverne nedenunder ikke stå alene som bevis. Fejler et trin i klargøringen, står alle prøver som "ikke prøvet". Tiderne for `K1` kan være lidt højere her, end når den kører alene. `P0` spiller sine trin to gange og efterlader rod imellem, så den viser, at udgangspunktet stilles tilbage. `S1` og `S2` kan køre samtidig, hver med sin egen kopi.
 
-`S3` viser det spil, spillerne får ved skiftet. `auctions_cross_season_8875` og `gradual_aging_8531` tændes på kopien, før den første gemte udgave, så de er tændt i alle otte prøver. Produktionen ændres ikke, og alle andre kontakter er som i produktionen, da kopien blev hentet. `G11` og `G12` slukker selv kontakten i den del, der viser det slukkede. Hvert trin og hvert krav er det samme som i `S1` og `S2`. Hver prøve slutter med `W07`, som er rød, hvis kontakterne ikke er tændt, eller hvis skiftet ikke brugte dem. Er de ikke tændt fra starten, stopper klargøringen, og alle prøver står som "ikke prøvet".
+`S3` viser det spil, spillerne får ved skiftet. `auctions_cross_season_8875` og `gradual_aging_8531` tændes på kopien, før den første gemte udgave, så de er tændt i alle otte prøver. Produktionen ændres ikke, og alle andre kontakter er som i produktionen, da kopien blev hentet. `G11` og `G12` slukker selv kontakten i den del, der viser det slukkede. Hvert trin og hvert krav er det samme som i `S1` og `S2`. Hver prøve slutter med `W04`, som er rød, hvis kontakterne ikke er tændt, eller hvis skiftet ikke brugte dem. Er de ikke tændt fra starten, stopper klargøringen, og alle prøver står som "ikke prøvet".
 
 ## Det, den offentlige log viser
 
@@ -60,9 +60,9 @@ Koden fra grenene vælger selv antallene. Derfor kan hvert kendt nummer kun vise
 | `L01`-`L06`, `R01`-`R04` | Kun `P0`. Værktøjet: 1.000 rækker pr. svar, 60 sekunders grænse, net afvist, hårdt stop, frisk kopi, rent udgangspunkt i anden runde. Lækprøven: falske værdier afvist, råbt i den rå log, ikke i den offentlige, ingen databaselog |
 | `R05` | De plantede brud, som kontrollerne ikke opdagede |
 | `S01`-`S12` | Hvad stoppede et trin: net, tidsgrænse, lås, dublet, anden databaseregel, SQL-fejl, bevidst afvisning, API, manglende fil, kodefejl, andet, spillet afviste den nye sæsons kalender |
-| `W01`, `W02` | Kun `S3`. Hvor mange af de to kontakter spillet ikke læser som tændt; hvor mange af dem det seneste skifte ikke brugte (ingen pause for auktionerne, ingen plan for aldringen) |
-| `W04`-`W07` | Kun `S3`, selve trinnene: tænd auktioner, tænd aldring, begge er tændt, beviset sidst i hver prøve |
+| `W01`-`W04` | Kun `S3`, selve trinnene: tænd auktioner, tænd aldring, begge er tændt, beviset sidst i hver prøve |
 | `X01` | Kontroller, der ikke kunne køres |
+| `X02`, `X03` | Kun `S3`. Hvor mange af de to kontakter spillet ikke læser som tændt; hvor mange af dem det seneste skifte ikke brugte (ingen pause for auktionerne, ingen plan for aldringen) |
 | `X47`-`X49` | Selve værktøjet fejlede: ugyldigt resultat, ugyldig linje, stoppet |
 
 ### Trin
