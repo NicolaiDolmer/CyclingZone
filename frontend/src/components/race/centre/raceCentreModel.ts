@@ -43,7 +43,7 @@ export interface CentreDay {
   followed: CentreRace[];
   /** Dagens øvrige løb i divisioner, spilleren ikke følger. */
   others: CentreRace[];
-  /** Har holdet overhovedet et løb i dag? */
+  /** Har holdet overhovedet et løb i dag? Løb i divisionen, holdet ikke kører med i, tæller ikke. */
   ownToday: boolean;
 }
 
@@ -86,7 +86,7 @@ export function buildCentreDay(slots: readonly CentreSlot[], { nowMs, ownDivisio
     rest: [...own.filter(takesPart), ...own.filter((r) => !takesPart(r))].filter((r) => r !== leadRace),
     followed: races.filter((r) => !isOwn(r) && isFollowed(r)),
     others: races.filter((r) => !isOwn(r) && !isFollowed(r)),
-    ownToday: own.length > 0,
+    ownToday: own.some(takesPart),
   };
 }
 
@@ -103,10 +103,11 @@ export interface ResultRow { race_id: string; stage_number: number | null; resul
 export interface StageResult { podium: Array<ResultRow & { isOwn: boolean }>; ownBest: ResultRow | null }
 
 /** Etapens top 3 og, når holdet ikke er med i den, holdets bedste. Samme regler som det gamle kort.
- * undefined = etapen er ny på listen, og `updating` siger, at dens svar stadig er på vej. */
-export function stageResult(rows: readonly ResultRow[], race: Pick<CentreSlot, "raceId" | "raceType" | "stageNumber">, teamId: string | null, updating = false): StageResult | undefined {
+ * Mangler etapen i de kendte rækker, siger `answer` hvorfor: på vej (undefined) eller fejlet (null). */
+export type ResultAnswer = "ready" | "updating" | "failed";
+export function stageResult(rows: readonly ResultRow[], race: Pick<CentreSlot, "raceId" | "raceType" | "stageNumber">, teamId: string | null, answer: ResultAnswer = "ready"): StageResult | null | undefined {
   const stage = raceStageResultRows(rows, race);
-  if (updating && !stage.length) return undefined;
+  if (!stage.length && answer !== "ready") return answer === "failed" ? null : undefined;
   const options: { ownTeamId: string | null; limit?: number } = { ownTeamId: teamId };
   const podium = stagePodium(stage.filter((r) => r.rank != null && r.rank <= 3), options) as StageResult["podium"];
   return { podium, ownBest: podium.some((r) => r.isOwn) ? null : (ownBestResult(stage, teamId) as ResultRow | null) };

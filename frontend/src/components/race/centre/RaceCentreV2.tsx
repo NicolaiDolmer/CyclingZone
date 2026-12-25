@@ -13,10 +13,14 @@ import { LiveRace, NextRace, NoRaceToday } from "./LeadRace.tsx";
 import NotSaved from "./NotSaved.tsx";
 import OtherDivisions from "./OtherDivisions.tsx";
 import RaceRows from "./RaceRows.tsx";
+import { divisionLabel } from "../../../lib/divisionLabel.ts";
 import { useCentreDay, useNextOwnRace, useSelectionStatuses, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { buildCentreDay, parseDivisionIds, type CentreRace, type CentreSlot } from "./raceCentreModel.ts";
 
 const DivisionPicker = lazyWithRetry(() => import("./DivisionPicker.tsx"));
+
+/** Højden af kortet med næste løb (målt), så dagens løb under det ikke flytter sig, når det kommer. */
+const NEXT_HEIGHT = "min-h-[400px] sm:min-h-[344px] xl:min-h-[322px]";
 
 function NoNextRace({ title, onRetry }: { title: string; onRetry?: () => void }) {
   const { t } = useTranslation("races");
@@ -54,17 +58,21 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
   // som fulgt. Mangler listen, ved vi det ikke, og så gælder det gemte.
   const followsAny = divisions.length > 0 ? choices.some((d) => followed.has(d.id)) : followed.size > 0;
 
+  // Kører holdet slet ikke i dag, er det divisionens løb og ikke "dine": så står divisionens navn over dem.
+  const restTitle = day.rest.some((r) => r.state === "live" || r.state === "upcoming") ? t("raceCentre.v2.rest.title") : t("raceCentre.yours.title");
+  const restDivisions = [...new Set(day.rest.map((r) => divisionLabel(divisions.find((d) => d.id === r.divisionId)?.label)))].filter(Boolean).join(" · ");
+
   return (
     <SectionStack>
       {day.lead?.kind === "live" ? <LiveRace key={day.lead.race.raceId} race={day.lead.race} divisions={divisions} nowMs={nowMs} />
         : lead ? <NextRace race={lead} divisions={divisions} nowMs={nowMs} selection={selections.get(lead.raceId)} today={day.lead !== null || day.ownToday} />
         : next.status === "none" ? <NoNextRace title={t("raceCentre.v2.noNextRace")} />
         : next.status === "error" ? <Section>{!day.ownToday && <NoRaceToday />}<NoNextRace title={t("raceCentre.error.body")} onRetry={reloadNext} /></Section>
-        : <Section>{!day.ownToday && <NoRaceToday />}<SkeletonLines lines={4} /></Section>}
+        : <Section>{!day.ownToday && <NoRaceToday />}<div className={NEXT_HEIGHT}><SkeletonLines lines={4} /></div></Section>}
 
       {day.rest.length > 0 && (
         <Section>
-          <SectionHeader title={t(day.rest.some((r) => r.state === "live" || r.state === "upcoming") ? "raceCentre.v2.rest.title" : "raceCentre.yours.title")} />
+          <SectionHeader title={day.ownToday ? restTitle : restDivisions || t("raceCentre.divisions.title")} />
           <RaceRows races={day.rest} divisions={divisions} own selections={selections} nowMs={nowMs} />
         </Section>
       )}

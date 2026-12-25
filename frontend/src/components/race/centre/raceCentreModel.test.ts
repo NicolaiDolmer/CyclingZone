@@ -131,7 +131,8 @@ test("resultat: etapens egne rækker, egen rytter markeret, og holdets bedste ku
   const inside = stageResult([row(1, "x"), row(2, "mig"), row(9, "mig")], race, "mig");
   assert.deepEqual(inside?.podium.map((r) => r.isOwn), [false, true], "plads 9 er aldrig en del af top 3");
   assert.equal(inside?.ownBest, null);
-  assert.equal(stageResult([row(1, "x", { race_id: "andet" })], race, "mig", true), undefined, "svaret er på vej: aldrig 'intet resultat'");
+  assert.equal(stageResult([row(1, "x", { race_id: "andet" })], race, "mig", "updating"), undefined, "svaret er på vej: aldrig 'intet resultat'");
+  assert.equal(stageResult([row(1, "x", { race_id: "andet" })], race, "mig", "failed"), null, "svaret fejlede: heller ikke 'intet resultat'");
   assert.deepEqual(stageResult([row(9, "mig")], race, null), { podium: [], ownBest: null });
   // Et endagsløb gemmer kun "gc" på etape 1.
   assert.equal(stageResult([row(1, "x", { result_type: "gc", stage_number: 1 })], { raceId: "r", raceType: "single", stageNumber: 1 }, "mig")?.podium.length, 1);

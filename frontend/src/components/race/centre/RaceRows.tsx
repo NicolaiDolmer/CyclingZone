@@ -19,7 +19,7 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
   nowMs: number;
 }) {
   const { t } = useTranslation("races");
-  const { rows, teamId, updating } = useStageResults(races);
+  const { rows, teamId, answer } = useStageResults(races);
   return (
     <ul className="m-0 list-none p-0">
       {races.map((race) => {
@@ -29,9 +29,10 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
         const quiet = isQuiet(race, own);
         const stateMark = race.state === "live" ? <LiveBadge /> : state;
         const action = raceAction(race, own, selection, t);
-        const result = race.state === "finished" ? rows && stageResult(rows, race, teamId, updating) : null;
+        const result = race.state === "finished" ? rows && stageResult(rows, race, teamId, answer) : null;
         // Løbsfilmen har egen knap på holdets kørte løb, medmindre vi ved, at der intet resultat er.
-        const film = race.entered && result?.podium.length !== 0;
+        const film = race.state === "finished" && race.entered && result?.podium.length !== 0;
+        const link = action !== undefined && <Link to={raceHref(race)} aria-label={`${action}: ${race.raceName}`} className={`justify-self-end ${buttonClass({ variant: quiet || race.state === "finished" ? "ghost" : "secondary", size: "sm" })}`}>{race.state === "live" && !quiet && <PlayIcon size={14} aria-hidden="true" />}{action}</Link>;
         return (
           <li
             key={raceKey(race)}
@@ -50,6 +51,8 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
               </p>
               <p className="m-0 mt-0.5 text-xs text-cz-2">{raceMeta(race, divisions, t)}</p>
             </div>
+            {/* Står filmknappen nederst, kommer handlingen før den for tastatur og skærmlæser, som på billedet. */}
+            {film && <div className="justify-self-end xl:hidden">{link}</div>}
             {/* På telefon og i smalle vinduer står detaljen under løbet i fuld bredde. */}
             <div data-row-status className="min-w-0 text-[13px] tabular-nums max-xl:order-last max-xl:col-span-2">
               <p className="m-0 hidden text-cz-1 xl:block">{stateMark}</p>
@@ -57,7 +60,7 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
               {race.state === "finished" && (
                 // Er der ikke plads til begge dele (fx på fransk), står knappen på sin egen linje.
                 <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-                  <RowResult result={result} />
+                  <RowResult result={result} entered={race.entered} />
                   {film && <Link to={raceHref(race)} aria-label={`${t("raceCentre.action.watchFilm")}: ${race.raceName}`} className={`ms-auto shrink-0 ${buttonClass({ variant: "secondary", size: "sm" })}`}><PlayIcon size={14} aria-hidden="true" />{t("raceCentre.action.watchFilm")}</Link>}
                 </div>
               )}
@@ -66,7 +69,7 @@ export default function RaceRows({ races, divisions, own, selections, nowMs }: {
             {action === undefined
               // Udtagelsen hentes: pladsen holdes, så knappen ikke skifter tekst under fingeren.
               ? <span aria-hidden="true" className={`invisible justify-self-end ${buttonClass({ variant: "secondary", size: "sm" })}`}>{t("raceCentre.action.reviewTactics")}</span>
-              : <Link to={raceHref(race)} aria-label={`${action}: ${race.raceName}`} className={`justify-self-end ${buttonClass({ variant: quiet || race.state === "finished" ? "ghost" : "secondary", size: "sm" })}`}>{race.state === "live" && !quiet && <PlayIcon size={14} aria-hidden="true" />}{action}</Link>}
+              : film ? <div className="hidden justify-self-end xl:block">{link}</div> : link}
           </li>
         );
       })}

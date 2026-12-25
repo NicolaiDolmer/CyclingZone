@@ -12,7 +12,7 @@ import { planRaceResultQueries } from "../lib/raceWinnerResultType.ts";
 import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
-import { squadOf, waitingRaceIds, type CentreRace, type CentreSlot, type ResultRow, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
+import { squadOf, waitingRaceIds, type CentreRace, type CentreSlot, type ResultAnswer, type ResultRow, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
 import { joinSlots, NO_ROWS, parseSelection, nonStarters, ridingDivisions, toSlot, type EntryRow, type IncidentRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
 import { sameScopePlaceholder } from "./dashboardQueryPolicy.ts";
 import { queryKeys } from "./queryKeys.ts";
@@ -252,8 +252,8 @@ export function useSelectionStatuses(raceIds: readonly string[]): ReadonlyMap<st
 }
 
 /** Top 3 og holdets egne placeringer i de viste, afsluttede etaper. undefined = hentes stadig, null = fejl.
- * Ændrer listen sig, bliver de kendte resultater stående, mens det nye svar hentes (`updating`). */
-export function useStageResults(races: readonly CentreRace[]): { rows: readonly ResultRow[] | null | undefined; teamId: string | null; updating: boolean } {
+ * Ændrer listen sig, bliver de kendte resultater stående, både mens det nye svar hentes, og hvis det fejler. */
+export function useStageResults(races: readonly CentreRace[]): { rows: readonly ResultRow[] | null | undefined; teamId: string | null; answer: ResultAnswer } {
   const { runtime, scope, team } = useDataScope();
   const teamId = (team as TeamRow | null)?.id ?? null;
   const finished = races.filter((r) => r.state === "finished");
@@ -272,7 +272,12 @@ export function useStageResults(races: readonly CentreRace[]): { rows: readonly 
       return answers.flatMap((answer) => rowsOf<ResultRow>(answer));
     }),
   }, runtime.client);
-  return { rows: query.data ?? (query.isError && !query.isFetching ? null : undefined), teamId, updating: query.isPlaceholderData };
+  if (query.data) return { rows: query.data, teamId, answer: query.isPlaceholderData ? "updating" : "ready" };
+  if (!query.isError) return { rows: undefined, teamId, answer: "updating" };
+  // Svaret fejlede: det, spilleren allerede har fået, bliver stående. Samme etape kan ligge i flere svar.
+  const known = new Map(runtime.client.getQueriesData<ResultRow[]>({ queryKey: queryKeys.raceCentre.results(scope) })
+    .flatMap(([, rows]) => rows ?? []).map((r) => [[r.race_id, r.stage_number, r.result_type, r.rank, r.rider_id].join(":"), r]));
+  return { rows: known.size > 0 ? [...known.values()] : null, teamId, answer: "failed" };
 }
 
 /** Etapens profil. undefined = hentes stadig, null = ingen profil. */

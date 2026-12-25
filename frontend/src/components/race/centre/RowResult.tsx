@@ -4,14 +4,17 @@
 import { useTranslation } from "react-i18next";
 import type { StageResult } from "./raceCentreModel.ts";
 
+const BLOCK = "mt-1 min-w-0 flex-1 basis-60 xl:basis-40";
+
 /** undefined = hentes stadig, null = kunne ikke hentes. Kun et hentet, tomt svar siger "intet resultat". */
-export default function RowResult({ result }: { result: StageResult | null | undefined }) {
+export default function RowResult({ result, entered }: { result: StageResult | null | undefined; entered: boolean }) {
   const { t } = useTranslation("races");
   if (result === null) return null;
-  if (result === undefined) return <p aria-hidden="true" className="m-0 mt-1 min-h-15" />;
+  // Samme bredde og højde som svaret (holdets bedste er en fjerde linje), så rækken ikke hopper.
+  if (result === undefined) return <div aria-hidden="true" className={`${BLOCK} ${entered ? "min-h-20" : "min-h-15"}`} />;
   if (!result.podium.length) return <p className="m-0 mt-1 text-cz-2">{t("raceCentre.card.noResults")}</p>;
   return (
-    <div data-row-result className="mt-1 min-w-0 flex-1 basis-60 xl:basis-40">
+    <div data-row-result className={BLOCK}>
       <ol className="m-0 list-none p-0">
         {result.podium.map((row) => (
           <li key={`${row.rank}-${row.rider_id}`} className={`flex min-h-5 items-baseline gap-2 ${row.isOwn ? "font-semibold text-cz-1" : "text-cz-2"}`}>

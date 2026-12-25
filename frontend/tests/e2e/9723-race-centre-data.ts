@@ -104,6 +104,13 @@ export const SCENES = {
       ...placings("race-noon", "gc", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"], [4, "Nummer Fire"]]),
     ],
   },
+  /** Et løb i holdets division er kørt i dag, men holdet kørte ikke med; næste eget løb er om tre dage. */
+  "holdet-koerer-ikke-i-dag": {
+    races: [race("race-noon", "GP Middag", 2, "senior", 1, 1), LATER],
+    slots: [slot("race-noon", "2026-08-17T10:00:00Z"), slot("race-later", "2026-08-20T10:00:00Z")],
+    entries: own("race-later"), timeline: false, prefs: "",
+    results: placings("race-noon", "gc", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"]]),
+  },
   /** Den eneste gemte division er nu holdets egen (fx efter en oprykning). */
   "fulgt-er-nu-egen": { ...LIVE_SCENE, prefs: "2" },
   "valgte-divisioner": { ...LIVE_SCENE, prefs: "3,22" },
