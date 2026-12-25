@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Sæsonforløb",
         "steps": [
-          "Admin lukker transfervinduet og starter ny sæson.",
+          "Ved sæsonskiftet slutter sæsonen, og den næste åbner lige efter.",
           "Ved sæsonstart: ventende transfers behandles, sponsorpenge udbetales først, dernæst trækkes lånerenter og lønninger (hver løn er frosset ved signering og ændrer sig ikke før du skriver under eller forlænger igen).",
           "Løb afvikles af Cycling Zones race-motor, der simulerer hver etape og skriver resultaterne automatisk.",
           "Ved sæsonafslutning: point tælles op, divisionsbonus udbetales, op/nedrykning afgøres (hver sæson), og bestyrelsesplaner evalueres. Løn og renter trækkes IKKE ved sæsonslut længere. Det er flyttet til næste sæsons start (v3.78)."
@@ -1677,7 +1677,7 @@
           ],
           [
             "Sæson startet",
-            "Admin har startet en ny sæson"
+            "En ny sæson er startet"
           ],
           [
             "Resultater godkendt",

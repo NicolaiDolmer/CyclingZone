@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Seizoensverloop",
         "steps": [
-          "De beheerder sluit de transferperiode en start een nieuw seizoen.",
+          "Bij de seizoenswissel eindigt het seizoen en gaat het volgende meteen daarna open.",
           "Bij de seizoensstart: lopende transfers worden verwerkt, sponsorgeld wordt als eerste uitbetaald, daarna worden leningrente en salarissen afgeschreven (elk salaris wordt bij het tekenen vastgezet en verandert niet tot je opnieuw tekent of verlengt).",
           "Koersen worden gereden door de koersmotor van Cycling Zone, die elke etappe simuleert en de uitslagen automatisch wegschrijft.",
           "Aan het einde van het seizoen: punten worden opgeteld, de divisiebonus wordt uitbetaald, promotie/degradatie wordt bepaald (elk seizoen) en bestuursplannen worden beoordeeld. Salarissen en rente worden niet meer aan het einde van het seizoen afgeschreven. Die zijn verplaatst naar de start van het volgende seizoen (v3.78)."
@@ -1677,7 +1677,7 @@
           ],
           [
             "Seizoen begonnen",
-            "De beheerder heeft een nieuw seizoen gestart"
+            "Er is een nieuw seizoen gestart"
           ],
           [
             "Uitslagen goedgekeurd",

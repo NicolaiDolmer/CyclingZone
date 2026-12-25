@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Déroulement de la saison",
         "steps": [
-          "L'admin ferme la période des transferts et lance une nouvelle saison.",
+          "Au changement de saison, la saison se termine et la suivante s'ouvre juste après.",
           "Au début de la saison : les transferts en attente sont traités, l'argent du sponsor est versé en premier, puis les intérêts d'emprunt et les salaires sont déduits (chaque salaire est figé à la signature et ne change pas tant que tu ne signes ou ne prolonges pas à nouveau).",
           "Les courses sont simulées par le moteur de course de Cycling Zone, qui simule chaque étape et écrit automatiquement les résultats.",
           "À la fin de la saison : les points sont comptés, la prime de division est versée, la promotion/relégation est décidée (chaque saison), et les plans de la direction sont évalués. Les salaires et les intérêts ne sont plus déduits en fin de saison. Ils ont été déplacés au début de la saison suivante (v3.78)."
@@ -1677,7 +1677,7 @@
           ],
           [
             "Saison commencée",
-            "L'admin a lancé une nouvelle saison"
+            "Une nouvelle saison a commencé"
           ],
           [
             "Résultats validés",
