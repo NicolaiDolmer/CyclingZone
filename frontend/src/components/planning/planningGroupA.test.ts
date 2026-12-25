@@ -109,6 +109,16 @@ test("fund 5: assistentens rytter kan flyttes, men aldrig en rytter vi er i tviv
   assert.equal(movableRiders({ ...args, hard: new Set([...args.hard!, bindingKey("auto", "andet")]) }).size, 0, "bundet i endnu et løb samme dag");
 });
 
+test("fund 5: har assistenten sat rytteren i to løb på dagene, er han låst (serveren frigiver kun det ene)", () => {
+  const races = [race("her", 1), race("dag", 1), race("andet", 1), race("senere", 20)];
+  const bound = [{ rider_id: "auto", bound_race_id: "dag" }];
+  const args = { race: races[0], bound, races, hard: new Set<string>() };
+  const two = [entry("dag", "auto"), entry("andet", "auto")];
+  assert.equal(movableRiders({ ...args, entries: two }).size, 0);
+  assert.equal(movableRiders({ ...args, entries: two, withdrawn: new Set(["andet"]) }).size, 1, "et afmeldt løb holder ingen");
+  assert.equal(movableRiders({ ...args, entries: [two[0], entry("senere", "auto")] }).size, 1, "et løb på andre dage tæller ikke");
+});
+
 test("fund 5: rytteren kan vælges, men forslag og kopi flytter ham ikke af sig selv", () => {
   const payload = {
     riders: [{ id: "auto", name: "A", suitability: 90 }, { id: "fri", name: "B", suitability: 50 }],

@@ -182,7 +182,11 @@ export function hardBindingsFrom(board: any): Set<string> | null {
   return out;
 }
 
-/** De bundne ryttere, der kan vaelges her: assistenten har sat dem i et aabent loeb, og intet andet holder dem. */
+/**
+ * De bundne ryttere, der kan vaelges her: assistenten har sat dem i ét aabent loeb, og intet andet holder dem.
+ * Staar rytteren i flere loeb paa disse dage, er han laast: serveren frigiver kun det foerste (mapRiderBindingDetails)
+ * og afviser saa gemmet.
+ */
 export function movableRiders(args: {
   race: SeasonRace;
   bound: Array<{ rider_id: string; bound_race_id?: string | null }>;
@@ -204,7 +208,11 @@ export function movableRiders(args: {
   };
   const out = new Set(bound.map((b) => b.rider_id));
   for (const b of bound) if (!free(b.rider_id, b.bound_race_id)) out.delete(b.rider_id);
-  for (const riderId of out) if (overlapping.some((r) => hard.has(bindingKey(riderId, r.id)))) out.delete(riderId);
+  const holds = overlapping.filter((r) => !isRacePast(r) && !withdrawn.has(r.id));
+  for (const riderId of out) {
+    if (overlapping.some((r) => hard.has(bindingKey(riderId, r.id)))) out.delete(riderId);
+    else if (holds.filter((r) => entered.has(bindingKey(riderId, r.id))).length > 1) out.delete(riderId);
+  }
   return out;
 }
 
