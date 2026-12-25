@@ -193,3 +193,7 @@ test("fund 21: hop via Deler løbsdag flytter tastaturet til det nye løbs navn"
   assert.match(page, /planning-race-heading"\]'\)\?\.focus\(\)/);
   assert.match(read("./RaceWorkbench.tsx"), /<h2 tabIndex=\{-1\} data-testid="planning-race-heading"/);
 });
+
+test("en trang truptabel viser typen under navnet, når kolonnen falder væk", () => {
+  assert.match(read("./SquadTable.tsx"), /\{tight && type && \([\s\S]{0,240}planning-type-under-name/);
+});

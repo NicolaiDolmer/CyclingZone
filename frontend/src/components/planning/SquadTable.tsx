@@ -288,7 +288,7 @@ export default function SquadTable({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   const fullWidth = useRef(0);
-  // Naeste trin: er der stadig ikke plads (ca. 640-1100 px), falder Type vaek, saa Rating, Form og Match kan ses uden at rulle.
+  // Naeste trin: er der stadig ikke plads (ca. 640-1100 px), flytter Type ind under navnet, saa Rating, Form og Match kan ses uden at rulle.
   const [tight, setTight] = useState(false);
   const compactWidth = useRef(0);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -527,17 +527,23 @@ export default function SquadTable({
                     <div className="min-w-0 pt-2.5 wide-table:pt-0">
                       {/* Navnecellens faste raekkefoelge (TASTE P12): nation, navn, derefter status. */}
                       <span className={`inline-flex max-w-full flex-wrap items-center gap-x-1.5 ${compact ? "" : "wide-table:flex-nowrap"}`}>
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <span className={`inline-flex min-w-0 items-center gap-1.5 ${tight ? "wide-table:basis-full" : ""}`}>
                           {detail?.nationality && <Flag code={detail.nationality} className="shrink-0 text-2xs" />}
                           <RiderNameCell id={row.id} name={row.name} wrap className="text-[13.5px] font-medium text-cz-1 hover:text-cz-accent-t wide-table:whitespace-nowrap" />
                         </span>
                         {load != null && load.raceDays > 0 && (
                           <span
-                            className={`shrink-0 whitespace-nowrap font-mono text-3xs tabular-nums text-cz-3 ${compact ? "wide-table:basis-full wide-table:leading-none" : ""}`}
+                            className={`shrink-0 whitespace-nowrap font-mono text-3xs tabular-nums text-cz-3 ${compact ? `${tight ? "" : "wide-table:basis-full"} wide-table:leading-none` : ""}`}
                             data-testid="planning-season-load"
                             title={tRaces("racehub.pool.loadTitle", { races: load.races, days: load.raceDays })}
                           >
                             {t("squad.seasonLoad", { days: load.raceDays })}
+                          </span>
+                        )}
+                        {/* Trang tabel paa pc: Type-kolonnen er faldet vaek, saa typen staar under navnet i stedet for at forsvinde. */}
+                        {tight && type && (
+                          <span className="hidden whitespace-nowrap text-3xs leading-none text-cz-2 wide-table:inline" data-testid="planning-type-under-name">
+                            {type}
                           </span>
                         )}
                       </span>
