@@ -30,7 +30,7 @@ function useYouthJoinOn(): boolean {
 }
 
 export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
-  const { runtime, scope, ready, team } = useDataScope();
+  const { runtime, scope, ready, team, error } = useDataScope();
   const { client } = runtime;
   const query = useQuery({
     ...queryOptions("live"),
@@ -99,6 +99,6 @@ export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
   // Var trykket lykkedes alligevel, viser pladsen det, og så er der ingen fejl at melde.
   // Blev det afvist, viser pladsen hvorfor. Er den væk, er der kun fejlen at vise.
   const shown = !saving && failed && !tookEffect(failed.action, seat) && (!failed.refused || seat === null) ? failed.action : null;
-  const pending = joinOn && query.isPending && !(ready && team === null);
+  const pending = joinOn && query.isPending && !error && !(ready && team === null);
   return { seat, pending, holdPage: pending && !waited, withdrawn, saving, failed: shown, act, reload };
 }

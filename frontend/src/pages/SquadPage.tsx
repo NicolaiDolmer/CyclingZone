@@ -31,7 +31,7 @@
 // Slukket er siden som før.
 //
 // Hard rule 31: nye frontend-filer skrives i .ts/.tsx.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useScouting } from "../lib/useScouting.js";
@@ -107,14 +107,27 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
     open: joinOpen,
     day: (iso, endsSentence) => shortRaceDay(iso, i18n.language, { endsSentence }),
   }), [seat, join.withdrawn, joinOpen, i18n.language]);
-  const shown = status !== "loading" && !join.holdPage;
+  // Er siden først vist, går den aldrig tilbage til at vente på pladsen.
+  const shown = status !== "loading" && (firstTab !== null || !join.holdPage);
   if (shown && firstTab === null) setFirstTab(joinTab ? "join" : "squad");
   const wanted = pickedTab ?? firstTab ?? "squad";
   const tab: SquadTabKey = wanted === "join" && !joinTab ? "squad" : wanted;
-  const setTab = (next: SquadTabKey) => {
-    if (!joinTab) { setStateTab(next); return; }
+  // Adressen vinder over stateTab, så et valg skal stå dér, når den allerede nævner en fane.
+  const tabInUrl = params.has("tab");
+  const writeTab = useCallback((next: SquadTabKey) => {
     setParams((prev) => { const to = new URLSearchParams(prev); to.set("tab", next); return to; }, { replace: true });
-  };
+  }, [setParams]);
+  const setTab = (next: SquadTabKey) => { if (joinTab || tabInUrl) writeTab(next); else setStateTab(next); };
+  // Kom Deltag til, mens manageren var på en anden fane, skal "tilbage" lande dér og ikke på Deltag.
+  const cameLate = joinTab !== null && firstTab === "squad" && !tabInUrl;
+  useEffect(() => { if (cameLate) writeTab(tab); }, [cameLate, tab, writeTab]);
+  // Giver køen pladsen, mens siden er åben, har serveren også skiftet holdet til Kør løb.
+  const seatStatus = seat?.status;
+  const lastStatus = useRef(seatStatus);
+  useEffect(() => {
+    if (lastStatus.current === "waiting" && seatStatus === "seated") { bumpRaces(); void reloadOptOut(); }
+    lastStatus.current = seatStatus;
+  }, [seatStatus, bumpRaces, reloadOptOut]);
   const showOptOut = optOut.status === "ready" && !join.pending && canChooseRaces(seat);
   const optOutControl = (variant: "header" | "mobile") => showOptOut && (
     <YouthRaceOptOutControl variant={variant} trainOnly={optOut.trainOnly} saving={optOut.saving}

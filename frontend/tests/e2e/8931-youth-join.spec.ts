@@ -63,6 +63,12 @@ test("#8931 et langsomt svar om pladsen: siden kommer alligevel, og fanen kommer
   await expect(tabs(page)).toHaveCount(7);
   await expect(page.getByRole("link", { name: "Oskar Lind" })).toBeVisible();
   await expect(page.getByTestId("youth-join")).toHaveCount(0);
+  await page.getByRole("link", { name: "Oskar Lind" }).click();
+  await expect(page).toHaveURL(/\/riders\//);
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "Oskar Lind" }), "tilbage lander, hvor manageren var").toBeVisible();
+  await expect(tabs(page)).toHaveCount(7);
+  await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
   await tabs(page).first().click();
   await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "ready");
 });
@@ -207,4 +213,35 @@ test("#8931 telefon: løbene kan rammes med en finger", async ({ page }) => {
   const race = page.getByTestId("youth-join").getByRole("link", { name: "De Vlaamse Ronde" });
   const least = (page.viewportSize()?.width ?? 0) <= 640 ? 44 : 16;
   expect((await race.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(least);
+});
+
+test("#8931 fanerne virker stadig, når Deltag er forsvundet", async ({ page }) => {
+  const mock: SeatMock = { state: "ready", calls: [] };
+  await openSquad(page, "junior", mock);
+  await tabs(page).nth(2).click();
+  await expect(page).toHaveURL(/tab=calendar/);
+  mock.state = null;
+  await page.reload();
+  await expect(tabs(page)).toHaveCount(6);
+  await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
+  await tabs(page).first().click();
+  await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("link", { name: "Oskar Lind" })).toBeVisible();
+});
+
+test("#8931 køen giver pladsen, mens siden er åben: løbsvalget følger med", async ({ page }) => {
+  const mock: SeatMock = { state: "waiting", calls: [] };
+  await openSquad(page, "junior", mock);
+  await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "waiting");
+  let reads = 0;
+  page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("/api/youth-race-opt-out")) reads += 1; });
+  mock.state = "in";
+  // Pladsen er frisk i 30 sekunder; derefter hentes den igen, når manageren vender tilbage til siden.
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 60_000;
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "in");
+  await expect.poll(() => reads).toBeGreaterThan(0);
 });
