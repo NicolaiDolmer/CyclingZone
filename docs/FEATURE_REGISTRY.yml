@@ -929,8 +929,8 @@ features:
     state: beta
     flag: table_rider_database_9329
     epic: 9329
-    verified: 2026-12-24
-    note: "Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
+    verified: 2026-12-25
+    note: "Holdprofilen er tændt for alle 25/12 (ejer-ja); syv tabeller er i beta, Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
     roadmap_en: "Tables that are easier to read: on a computer, the big tables share one look, show more rows and let you choose your columns."
     roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
     decision: ejer-beslutning
@@ -953,11 +953,13 @@ features:
     area: squad
     title_en: Page titles that match the menu
     title_da: Sidetitler som menuen
-    state: building
+    state: beta
     flag: titles_tabcounts_9447
     epic: 9447
-    verified: 2026-12-22
-    note: "Kun titler; fanetal, Dashboard, Mit Hold, U23 og Junior som i dag (ejer 25/12)."
+    verified: 2026-12-25
+    note: "Beta fra 25/12 (ejer-ja). Kun titler; fanetal, Dashboard, Mit Hold, U23 og Junior som i dag (ejer 25/12)."
+    roadmap_en: "Page titles that match the menu: a page now has the same name at the top as in the menu, such as Watchlist."
+    roadmap_da: "Sidetitler som i menuen: en side har nu samme navn øverst som i menuen, for eksempel Ønskeliste."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
@@ -977,11 +979,13 @@ features:
     area: squad
     title_en: Empty pages with real content
     title_da: Tomme sider med rigtigt indhold
-    state: building
+    state: beta
     flag: empty_states_9447
     epic: 9447
-    verified: 2026-12-22
-    note: "Slukket. Ønskeliste, Transfers og rytterdatabasen først."
+    verified: 2026-12-25
+    note: "Beta fra 25/12 (ejer-ja). Ønskeliste, Transfers og rytterdatabasen."
+    roadmap_en: "Empty pages that help you: an empty watchlist shows riders on auction now, and Sent offers shows riders other teams have for sale."
+    roadmap_da: "Tomme sider, der hjælper dig: en tom ønskeliste viser ryttere på auktion lige nu, og Sendte tilbud viser ryttere, som andre hold har til salg."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
