@@ -108,6 +108,7 @@
     "riders": "{count, plural, one {# rytter} other {# ryttere}}"
   },
   "squad": {
+    "sprinterLeads": "Sprinteren er holdets leder. Du behøver ingen kaptajn.",
     "pick": "Vælg",
     "rider": "Rytter",
     "status": "Status",

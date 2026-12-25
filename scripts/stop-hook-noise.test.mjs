@@ -70,11 +70,14 @@ function session(ctx, { id, name, pid = process.pid, file = pid, ...rest }) {
 
 const shown = (out) => [...out.matchAll(/MERGE-VAGT: #(\d+)/g)].map((m) => Number(m[1])).filter((n, i, all) => all.indexOf(n) === i);
 
-test('andre sessioner ser ikke PR\'er paa hold, mens merge-sessionen koerer, men alt andet', (t) => {
+test('mens merge-sessionen koerer, er det kun den, der ser linjerne; koerer den ikke, ser alle dem', (t) => {
   const ctx = setup(t);
   guardState(ctx, [HOLD, RED, CONFLICT, REVIEW, BLOCKED, TRICKY]);
-  session(ctx, { id: 'merge-1', name: 'Merge og til dørs' });
-  assert.deepEqual(shown(run(ctx, 'check-now-md.sh', 'primaer')), [102, 103, 104, 105, 106]);
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs', file: 999999 });
+  assert.equal(run(ctx, 'check-now-md.sh', 'primaer'), '');
+  assert.deepEqual(shown(run(ctx, 'check-now-md.sh', 'merge-1')), [101, 102, 103, 104, 105, 106]);
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs', pid: deadPid, file: 999999 });
+  assert.deepEqual(shown(run(ctx, 'check-now-md.sh', 'primaer')), [101, 102, 103, 104, 105, 106]);
 });
 
 test('kun PR\'er paa hold: ingen besked til den primaere session', (t) => {
@@ -128,6 +131,16 @@ test('en PR paa hold beder aldrig andre sessioner foelge op', (t) => {
   const ctx = setup(t);
   guardState(ctx, [HOLD]);
   assert.doesNotMatch(run(ctx, 'check-now-md.sh', 's1'), /foelg selv op/);
+});
+
+test('"kan fortsaette nu" paa hold beder aldrig om at spoerge ejeren', (t) => {
+  const ctx = setup(t);
+  const ready = { pr: 107, title: 'klar', reason: 'hold-kan-fortsaette', label: 'kan fortsaette nu', detail: '#7 er faerdig' };
+  guardState(ctx, [ready]);
+  session(ctx, { id: 'merge-1', name: 'Merge og til dørs' });
+  const out = run(ctx, 'check-now-md.sh', 'merge-1');
+  assert.match(out, /#107 .*har staaet paa hold siden .*kan fortsaette nu/);
+  assert.doesNotMatch(out, /foelg selv op/);
 });
 
 // ── "ikke pushet" under forhaandstjekket ───────────────────────────────────

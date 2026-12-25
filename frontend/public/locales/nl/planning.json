@@ -108,6 +108,7 @@
     "riders": "{count, plural, one {# renner} other {# renners}}"
   },
   "squad": {
+    "sprinterLeads": "De Sprinter leidt je team. Je hebt geen kopman nodig.",
     "pick": "Kies",
     "rider": "Renner",
     "status": "Status",
