@@ -50,7 +50,7 @@ function selectionDirty(draft, serverSel) {
 // #8811: `onDirtyChange` (valgfri) melder board'ets ugemte kladde til en indlejrende side (den nye
 // planlaegningsside), saa dens eget skift af visning kan spoerge foerst. Uden prop er board'et uaendret.
 // #9504: `rememberClears` (kun den nye side): en kolonne ryddet og gemt huskes som ryddet.
-/** @param {{ onDirtyChange?: (dirty: boolean) => void, rememberClears?: boolean }} [props] */
+/** @param {{ onDirtyChange?: (dirty: boolean) => void, rememberClears?: boolean, countInjuredAsMissing?: boolean }} [props] */
 export default function RaceHubBoard({ onDirtyChange, rememberClears = false, countInjuredAsMissing = false } = {}) {
   const { t } = useTranslation("races");
   const [params, setParams] = useSearchParams();

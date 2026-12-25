@@ -1,7 +1,7 @@
 // #8419: the new planning page lets the manager pick a rider the assistant placed in another race on
-// the same days. This proves what the save behind it does, with the functions PUT /races/:id/selection
-// calls, in its order, on a real database engine with the committed migrations: he leaves race A and
-// joins race B, and nobody else moves. A rider the manager picked himself, or a race that has started,
+// the same days. This proves what the save behind it does, with the conflict check and the save that PUT
+// /races/:id/selection uses (not its login, squad and lock checks), on a real database engine: he leaves A and
+// joins B, and nobody else moves. A rider the manager picked himself, or a race that has started,
 // is refused and nothing changes. All data is made up; no real database is touched.
 import test from "node:test";
 import assert from "node:assert/strict";
