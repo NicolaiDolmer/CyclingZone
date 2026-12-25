@@ -129,7 +129,7 @@
       "blocks": {
         "contractInherited": {
           "title": "Los contratos se traspasan tal cual",
-          "text": "Cuando un ciclista cambia de equipo (por fichaje, intercambio o venta en subasta), el comprador asume el contrato existente sin cambios. El salario y la duración del contrato nunca se recalculan en un trato."
+          "text": "Cuando un ciclista cambia de equipo (por fichaje, intercambio o venta en subasta), el comprador asume el contrato existente sin cambios. El salario y la duración del contrato nunca se recalculan en un trato. Hay una excepción. Si su contrato vence en el cambio de temporada mientras está en subasta, el ganador le da un contrato nuevo."
         },
         "loansCount": {
           "title": "Las cesiones cuentan para el tope",
@@ -166,8 +166,8 @@
           "text": "Los ascensos y descensos están activos desde la temporada {firstPromotionSeason}. Al final de cada temporada a partir de entonces, los mejores equipos de cada división suben y los últimos bajan."
         },
         "transition": {
-          "title": "Cambio de temporada manual",
-          "text": "Pasar a una nueva temporada es una acción manual deliberada del administrador, nunca un cron automático. El cierre del mercado, el pitido final y las comprobaciones de plantilla siguen siendo automáticos."
+          "title": "Cambio de temporada",
+          "text": "En el cambio de temporada, una temporada termina y la siguiente se abre justo después. Desde seis días antes puedes ver el día y la hora en el Panel y en el calendario, en Planificación."
         }
       }
     },
