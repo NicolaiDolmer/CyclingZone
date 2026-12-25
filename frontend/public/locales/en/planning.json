@@ -41,6 +41,11 @@
     "raceList": "Race list"
   },
   "monthCalendar": "Month calendar",
+  "today": {
+    "title": "Today · {count, plural, one {# race} other {# races}}",
+    "pick": "Pick riders",
+    "allReady": "All squads are ready"
+  },
   "weekBoard": {
     "title": "Week board",
     "prev": "Previous week",

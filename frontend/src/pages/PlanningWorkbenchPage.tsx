@@ -31,6 +31,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
 import { reportLoadFailure } from "../lib/actionTelemetry.js";
 import PlanningSkeleton, { PlanningSkeletonBody } from "../components/planning/PlanningSkeleton.tsx";
+import TodayLine from "../components/planning/TodayLine.tsx";
 import WeekBoard from "../components/planning/WeekBoard.tsx";
 import RaceList from "../components/planning/RaceList.tsx";
 import RaceWorkbench, { type RaceWorkbenchHandle, type RereadRace } from "../components/planning/RaceWorkbench.tsx";
@@ -1152,6 +1153,19 @@ function Workbench() {
   } else {
     content = (
       <>
+        {(!narrow || phoneView === "week") && (
+          // Telefonens optælling tæller det gemte som sidehovedet; computerens ord pr. løb følger ugeoversigtens kladde.
+          <TodayLine
+            races={boardRaces}
+            dates={dates}
+            today={today}
+            counts={narrow ? savedCounts : counts}
+            withdrawn={narrow ? withdrawn : shownWithdrawn}
+            injured={narrow ? savedInjured : injured}
+            phone={narrow}
+            onSelect={requestSelect}
+          />
+        )}
         {weekBoard && (
           <WeekBoard
             races={boardRaces}

@@ -41,6 +41,11 @@
     "raceList": "Løbsliste"
   },
   "monthCalendar": "Månedskalender",
+  "today": {
+    "title": "I dag · {count, plural, one {# løb} other {# løb}}",
+    "pick": "Vælg ryttere",
+    "allReady": "Alle trupper er klar"
+  },
   "weekBoard": {
     "title": "Ugeoversigt",
     "prev": "Forrige uge",

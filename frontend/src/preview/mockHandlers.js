@@ -5,7 +5,7 @@
 import { previewPlannerBoard } from "./plannerMock.js";
 import { SCOUT_FREE_AGENT_ROWS } from "./scoutingMock.js"; // #9119
 import { previewAuctionRows, previewMyAuctionBids } from "./auctionsTablePreviewMock.ts"; // #9329
-import { isWorkbenchPreview, PLANNING_SEASON_SEED, PLANNING_STAGE_PROFILES, PLANNING_RIDER_ROWS, PLANNING_EXTERNAL_BINDINGS, PLANNING_SEASON_LOAD, planningSelectionSeed, planningBrowseSeed } from "./planningWorkbenchMock.ts"; // #7535, #8419
+import { isWorkbenchPreview, PLANNING_SEASON_SEED, PLANNING_STAGE_PROFILES, PLANNING_STAGE_SCHEDULE, PLANNING_RIDER_ROWS, PLANNING_EXTERNAL_BINDINGS, PLANNING_SEASON_LOAD, planningSelectionSeed, planningBrowseSeed } from "./planningWorkbenchMock.ts"; // #7535, #8419
 import { previewAcademy, previewPotentialEstimateEnabled, previewProjection, previewReport } from "./potentialEstimateMock.ts";
 import { raceHasReportableResults } from "../lib/raceResultVisibility.js";
 import { FORUM_CATEGORY_ORDER } from "../components/forum/forumCategories.js";
@@ -397,7 +397,7 @@ export function restRows(table, requestUrl = "") {
       const inMatch = decodeURIComponent(url.search).match(/race_id=in\.\(([^)]*)\)/);
       if (inMatch) {
         const ids = new Set(inMatch[1].split(",").map(s => s.trim().replace(/^"|"$/g, "")));
-        return SEED_STAGE_SCHEDULE.filter(s => ids.has(s.race_id));
+        return [...SEED_STAGE_SCHEDULE, ...PLANNING_STAGE_SCHEDULE].filter(s => ids.has(s.race_id));
       }
       return SEED_STAGE_SCHEDULE;
     }
