@@ -155,8 +155,11 @@ export async function prepare({ gh, post, repo, shas }) {
   return { shared: true, cancelled: open.length };
 }
 
-/** Starter togets afbrudte koersler igen og venter til de er i gang (hoejst `tries` maalinger). */
-export async function restore({ gh, post, repo, shas, pause = defaultPause, tries = 12 }) {
+/**
+ * Starter togets afbrudte koersler igen og venter til de er i gang (hoejst `tries` maalinger, 6 min.).
+ * GitHub kan bruge minutter paa at afslutte en afbrudt koersel, og foer det kan den ikke startes igen.
+ */
+export async function restore({ gh, post, repo, shas, pause = defaultPause, tries = 72 }) {
   if ((await modeAt(gh, repo, shas.at(-1))) !== 'on') return { restarted: 0 };
   const restarted = new Set();
   for (let i = 0; i < tries; i++) {
@@ -272,7 +275,8 @@ async function runQueue(command, argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, ...argv] = process.argv.slice(2);
   // Haard graense, saa koeen aldrig haenger paa et langsomt GitHub-svar.
-  const limitMs = ['verify', 'restore'].includes(command) ? 90_000 : 30_000;
+  // verify og restore skal kunne naa at starte afbrudte koersler igen (kun naar kontakten er 'on').
+  const limitMs = ['verify', 'restore'].includes(command) ? 480_000 : 30_000;
   setTimeout(() => { console.error('train-check: tidsgraense naaet'); process.exit(1); }, limitMs).unref();
   try {
     if (command === 'ci') await runCi();

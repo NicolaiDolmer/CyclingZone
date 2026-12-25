@@ -25,7 +25,8 @@ function train({ ci, answers = {}, migration = false, flags = '', check = '' }) 
       $fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true);
       Invoke-Expression $fn.Extent.Text }
     function Wait-ForWorkflowRun { param($WorkflowFile,$Sha,$TimeoutMinutes,$Label,$StallMinutes)
-      Write-Host "WAIT=$Sha"; $script:workflowRunState=$ci[$Sha];
+      Write-Host "WAIT=$Sha"; Write-Host "FRIST=$TimeoutMinutes"; $script:workflowRunState=$ci[$Sha];
+      if($ci[$Sha] -eq 'sent groen'){ $ci[$Sha]='success'; $script:queueStall='haenger'; return $false }
       if($ci[$Sha] -eq 'stall'){ $script:queueStall='haenger'; return $false }
       return ($ci[$Sha] -eq 'success') }
     function Invoke-TrainCheck([string]$Command,[string[]]$Extra=@()) {
@@ -37,7 +38,7 @@ function train({ ci, answers = {}, migration = false, flags = '', check = '' }) 
     Write-Host 'CONTINUE'`], { encoding: 'utf8' });
   const lines = res.stdout.split(/\r?\n/);
   const pick = (key) => lines.filter((l) => l.startsWith(`${key}=`)).map((l) => l.slice(key.length + 1).trim());
-  return { status: res.status, waits: pick('WAIT'), checks: pick('CHECK'), culprit: pick('CULPRIT')[0], go: lines.includes('CONTINUE'), out: res.stdout + res.stderr };
+  return { status: res.status, waits: pick('WAIT'), limits: pick('FRIST'), checks: pick('CHECK'), culprit: pick('CULPRIT')[0], go: lines.includes('CONTINUE'), out: res.stdout + res.stderr };
 }
 const off = { prepare: '[pscustomobject]@{shared=$false}', shadow: "[pscustomobject]@{line='SKYGGE'}" };
 const on = (verify) => ({ prepare: '[pscustomobject]@{shared=$true;cancelled=2}', verify });
@@ -83,6 +84,13 @@ test('taendt: groen faelles kontrol med bevis erstatter kontrollen pr. SHA', () 
   const run = train({ ci: { s1: 'blocked', s2: 'blocked', s3: S }, answers: on(GREEN) });
   assert.ok(run.go, run.out);
   assert.deepEqual(run.waits, ['s3', 's3']);
+  assert.deepEqual(run.limits, ['45', '90'], 'den faelles ventetid aeder ikke hele koeens tid');
+});
+
+test('taendt: bliver koerslen groen lige efter haenger-alarmen, stopper koeen ikke', () => {
+  const run = train({ ci: { s1: 'blocked', s2: 'sent groen' }, answers: on(GREEN) });
+  assert.ok(run.go, run.out);
+  assert.doesNotMatch(run.out, /STALL/);
 });
 
 test('taendt: roedt tog kontrolleres pr. SHA, og den skyldige findes foerst, midt og sidst', () => {
