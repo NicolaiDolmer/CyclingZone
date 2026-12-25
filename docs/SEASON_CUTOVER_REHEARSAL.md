@@ -163,7 +163,7 @@ Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de sto
 |---|---|---|
 | `V11`, `V16` | Normal nat kl. 00.05, alle startlister er gemt | Alle hold med ryttere er helt færdige |
 | `V12`, `V20` | Hold uden ryttere efter skiftet | Hver rytter er væk, fordi kontrakten udløb, eller rytteren stoppede. Ingen træning står åben for holdet |
-| `V17` | Kl. 00.05, én division mangler startlister | Dens hold venter, hvis assistenten kunne have udtaget en af deres ryttere. Alle andre er færdige, også de parkerede |
+| `V17` | Kl. 00.05, én division mangler startlister | Et hold venter, hvis en af dets ryttere er udtaget til et af løbene, også når holdet er rykket ud af divisionen i skiftet, eller hvis assistenten kunne have udtaget en. Alle andre er færdige, også de parkerede |
 | `V18` | Kl. 02.05, samme nat | Alle har trænet, og ingen to gange |
 | `V19` | Samme nat | Netop de hold, der ventede, skal gennemgås, og kun af den grund. Ingen andre |
 
