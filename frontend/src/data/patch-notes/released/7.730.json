@@ -1,4 +1,6 @@
 {
+  "version": "7.730",
+  "date": "2026-12-25",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Se flere evner uden at rulle",
         "body": "På en computer viser et holds profil nu flere af hver rytters evner på én gang. På en bred skærm ser du alle 17."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     }
   ]
 }
