@@ -11,7 +11,7 @@
     "backend/lib/academyPnlLoad.ts": 6,
     "backend/lib/academyProspectKnowledge.ts": 1,
     "backend/lib/academyReminder.ts": 1,
-    "backend/lib/academySigningDefer.js": 2,
+    "backend/lib/academySigningDefer.ts": 2,
     "backend/lib/academyWeeklyPull.ts": 2,
     "backend/lib/adminValuePreview.js": 3,
     "backend/lib/aiContractAutoRenewal.js": 1,
