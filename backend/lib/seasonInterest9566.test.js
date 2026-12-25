@@ -2,7 +2,7 @@
 // Native: set CZ9566_PG_BIN to PostgreSQL 17's bin directory before running this file.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,6 +57,7 @@ async function database(t) {
   const client = new pg.Client(config);
   t.after(async () => {
     try { await client.end(); } finally { run("pg_ctl", ["-m", "fast", "-w", "stop"]); }
+    rmSync(data, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   });
   await client.connect();
   const { rows: [info] } = await client.query("SELECT current_setting('server_version_num') AS version, current_setting('data_directory') AS dir");

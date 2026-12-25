@@ -335,7 +335,7 @@ jobs:
         if: matrix.shard == 2
         env:
           CZ_TEST_PG_BIN: /usr/lib/postgresql/17/bin
-        run: node --test --test-reporter=spec lib/auctionAcrossChange8875.pglite.test.js lib/auctionPause8875.pglite.test.js lib/uncoveredWagesRerun9670.pglite.test.js
+        run: node --test --test-reporter=spec lib/auctionAcrossChange8875.pglite.test.js lib/auctionPause8875.pglite.test.js lib/uncoveredWagesRerun9670.pglite.test.js lib/testdb/openTestDb.pg17.test.js
 
       # Bruger PostgreSQL 17 fra #9302-trinnet. To arbejdere om den samme etape, og laasens header gennem en rigtig PostgREST (#9684).
       - name: Run the stage claim with concurrent workers on PostgreSQL 17 (#9684)
