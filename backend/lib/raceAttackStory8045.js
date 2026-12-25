@@ -165,6 +165,10 @@ class Road {
   }
 }
 
+// Hvor få angriberne er, og hvor mange gange større gruppen bag er, når antallet kan forklare indhentningen.
+const FEW_IN_FRONT = 3;
+const FAR_LARGER = 5;
+
 function isFinaleGroup(id) {
   return typeof id === "string" && id.startsWith("finale-");
 }
@@ -226,6 +230,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const beforeAttack = (id, e) => state.get(id)?.phase === "racing" && logNr(e) < state.get(id).logNr;
   const renames = events.filter((e) => e?.type === "group_merged" && validId(e.params?.group_id)
     && validId(e.params?.into_group_id) && !isFinaleGroup(e.params.into_group_id));
+  // Målets trin: gruppen, en rytter kom fra, og hvor langt nede hans tid står.
+  const finale = new Map(events.filter((e) => e?.type === "group_merged" && isFinaleGroup(e.params?.into_group_id))
+    .flatMap(({ params: p }) => idsOf(p.rider_ids).map((id) => [id, { from: p.group_id, tier: num(p.into_group_id.split("-").pop()) ?? 0 }])));
   const refNameAt = (s, e) => renames.reduce((name, r) => (
     r.params.group_id === name && logNr(r) > s.logNr && logNr(r) < logNr(e) ? r.params.into_group_id : name), s.ref);
   const emit = (s, phase, km, time, extra = {}) => {
@@ -366,6 +373,25 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     }
   }
 
+  /**
+   * Uden for stigningerne kører en stor gruppe hurtigere end nogle få ryttere. Antallet i angriberens gruppe, når
+   * det kan forklare indhentningen: de var få, og gruppen, der hentede dem, var langt større. På en stigning afgør
+   * kræfterne det, og det kan de også på selve målstregen, så dér siger linjen ingen grund.
+   */
+  function outnumbered(km, front, behind) {
+    const climbing = route.some((c) => km > c.foot && km <= c.crest);
+    return !climbing && km < finishKm && front >= 1 && front <= FEW_IN_FRONT
+      && behind >= PELOTON_MIN_SIZE && behind >= front * FAR_LARGER ? front : null;
+  }
+
+  /** Loggen samler grupperne på stregen, før den giver dem tider. Han er kun hentet dér, hvis de fleste fra gruppen fik samme tid. */
+  function sharedFinish(id) {
+    const own = finale.get(id);
+    if (!own) return true;
+    const others = [...finale].filter(([r, f]) => r !== id && f.from === own.from).map(([, f]) => f.tier);
+    return others.filter((tier) => tier === own.tier).length * 2 > others.length;
+  }
+
   /** Står rytterens egen vej til gruppen længere fremme i loggen? Så er to samlinger stemplet i omvendt rækkefølge. */
   function ownMergeAhead(id, e) {
     const reach = new Set([e.params.group_id]), after = new Set([e.params.into_group_id]);
@@ -386,15 +412,19 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   /**
    * En samling nævner dem, der sad i gruppen, som forsvandt. Nævner den en angriber, vi har et andet sted, er det
    * beviset for, at han sad der. Var det gruppen, han angreb fra, er stedet for kontakten ukendt, og forsøget slutter.
+   * Svaret er de ryttere, hvis skift kun samlingen beviser. Loggen siger ikke, om de kom forfra eller bagfra.
    */
   function proveMembers(e) {
     const { group_id: from, rider_ids: riders } = e.params;
+    const proven = new Set();
     for (const id of idsOf(riders)) {
       const s = state.get(id), mine = road.groupOf(id);
       if (s?.phase !== "racing" || !mine || mine === from || beforeAttack(id, e) || ownMergeAhead(id, e)) continue;
       road.move(id, from);
+      proven.add(id);
       if (s.ref === from) s.phase = "done";
     }
+    return proven;
   }
 
   function onMerge(e) {
@@ -413,11 +443,17 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     // Loggen står efter sted, så to samlinger kan stå omvendt: gruppen, de når, kan allerede være kørt op i en anden.
     const now = road.nowIn(named);
     const into = now === from ? named : now;
-    proveMembers(e);
+    const proven = proveMembers(e);
     // Er rytterens egen samling stemplet senere, er han først med, når den kommer.
     const elsewhere = (id) => state.get(id)?.phase === "racing" && road.groupOf(id) !== from;
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
     const refAtContact = new Map([...state.values()].map((s) => [s.id, refNameAt(s, e)]));
+    const sizeBefore = new Map([[from, road.size(from)], [into, road.size(into)]]);
+    // Nævner samlingen en, hvis vej til gruppen mangler i loggen, kan han have siddet foran. Så er antallet ikke sikkert.
+    const unknown = idsOf(riders).some((id) => {
+      const g = road.groupOf(id);
+      return !outOfRace.has(id) && (g === null || (g !== from && g !== into && !ownMergeAhead(id, e)));
+    });
     road.merge(from, into, idsOf(riders).filter((id) => !beforeAttack(id, e) && !elsewhere(id)));
     for (const s of state.values()) {
       const refBefore = refAtContact.get(s.id), wasApart = mineBefore.get(s.id) !== s.ref;
@@ -432,9 +468,12 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const contact = { group: labelOf(road, into), from_group_id: from, into_group_id: named };
       const together = wasApart && road.groupOf(s.id) === s.ref;
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore) || together) {
-        if (s.away && afterStart(s, placeKm(e), placeTime(e))) emit(s, "caught", placeKm(e), placeTime(e), contact);
+        const atFinish = placeKm(e) === finishKm;
+        if (s.away && afterStart(s, placeKm(e), placeTime(e)) && (!atFinish || sharedFinish(s.id))) {
+          emit(s, "caught", placeKm(e), placeTime(e), { ...contact, ...(atFinish && { at: "finish" }), outnumbered: unknown ? null : outnumbered(placeKm(e), sizeBefore.get(mine), sizeBefore.get(mine === from ? into : from)) });
+        }
         s.phase = "done";
-      } else if (mine === from && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
+      } else if (mine === from && !proven.has(s.id) && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
         emit(s, "bridged", placeKm(e), placeTime(e), contact);
       }
     }
@@ -706,7 +745,7 @@ export function attackStoryLines8045(entries) {
   const byKey = new Map();
   for (const e of entries ?? []) {
     const key = [e.phase, e.km, e.time ?? "", e.known_time ?? "", e.group ?? "", e.cause ?? "", e.at ?? "", e.gap_seconds ?? "", e.trend ?? "",
-      e.from_group_id ?? "", e.into_group_id ?? ""].join("|");
+      e.from_group_id ?? "", e.into_group_id ?? "", e.outnumbered ?? ""].join("|");
     const hit = byKey.get(key);
     if (hit) { if (!hit.rider_ids.includes(e.rider_id)) hit.rider_ids.push(e.rider_id); continue; }
     const line = {
@@ -727,6 +766,7 @@ export function attackStoryLines8045(entries) {
       at: e.at ?? null,
       gap_seconds: e.gap_seconds ?? null,
       trend: e.trend ?? null,
+      outnumbered: e.outnumbered ?? null,
     };
     byKey.set(key, line);
     lines.push(line);

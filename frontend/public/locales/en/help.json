@@ -2498,9 +2498,17 @@
       "q": "What does the day form line in the race report mean?",
       "a": "After a stage, the race report can say how the day went for your own riders who finished. A rider can have a really good day, a good day, or a bad day, and a bad day comes with its reason: tiredness, poor form, illness or the weather. The words only describe the day form the race had already given him, so they never change the result. You only see them for your own riders, not for other teams. A time trial has no report, so the lines sit under the route there."
     },
+    "chooseWhenFaq": {
+      "q": "Can a rider switch task on any climb?",
+      "a": "Yes. Open the rider's orders on the Tactics tab and press Choose when next to a part of the route. Then pick the climb where he switches task, or the last 10 km. He switches at the top. If you leave it alone, his plan stays as it is."
+    },
     "attackStoryFaq": {
       "q": "How does the race film tell an attack?",
-      "a": "The race film follows an attack while it happens. First comes the attack itself, at the place where the race log shows the rider going. An order alone is not an attack, so if the log shows no move, the film doesn't claim one. When the race takes a time check while he is away, you see the gap to the group he attacked from, and later whether it is growing or coming down. Last you see how it ended, at the place where it happened: he is caught, he is dropped, or he is still clear at the top or the finish. At the finish the gap is the same, to the second, as in the results. If the log doesn't show how it ended, the film leaves that out."
+      "a": "The race film follows an attack while it happens. First comes the attack itself, at the place where the race log shows the rider going. An order alone is not an attack, so if the log shows no move, the film doesn't claim one. When the race takes a time check while he is away, you see the gap to the group he attacked from, and later whether it is growing or coming down. Last you see how it ended, at the place where it happened: he is caught, he is dropped, or he is still clear at the top or the finish. If a much bigger group catches him away from the climbs, the film also says how few they were in front. At the finish the gap is the same, to the second, as in the results. If the log doesn't show how it ended, the film leaves that out."
+    },
+    "filmOwnTimeFaq": {
+      "q": "When does a message appear in the race film?",
+      "a": "A message about a group appears when that group gets there, not when the front of the race passes the same spot. If two groups split at the same place minutes apart, you get two messages, each with its own race time. If one of your riders is in the group and the race log knows why it lost time, the reason stands in the same message. It is about the group, never about how one rider felt. If you asked that rider to ride in the grupetto and riders from other teams are in the group, there is no reason, because their orders are private. Tap a message with a time, and the film stops at that exact race time. If the group it is about is at that spot, it is marked in the list and gets a gold ring on the route, so you can see where the front was at the same moment. If the race log has no exact time for something, the message follows the front of the race and shows no time. If a group says \"Not timed\", the race log never timed it while it rode on its own. Older races without exact times look the same as before."
     },
     "whyButtonFaq": {
       "q": "What does the Why? button next to my riders tell me?",

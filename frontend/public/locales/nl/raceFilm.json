@@ -2,6 +2,7 @@
   "title": "Koersfilm",
   "meta": "Eén speler · de route is de tijdlijn",
   "play": "Afspelen",
+  "notTimed": "Niet gemeten",
   "chaptersAria": "Hoofdstukken",
   "chapter": {
     "start": "Start",
@@ -10,11 +11,26 @@
     "chase": "De achtervolging",
     "finale": "Finale"
   },
+  "chase8824": {
+    "chaseOne": "{riders} heeft een beurt op kop genomen in de achtervolgende groep.",
+    "chaseMany": "{riders} hebben beurten op kop genomen in de achtervolgende groep.",
+    "defendOne": "{riders} heeft een beurt op kop genomen in de groep voor de achtervolgers.",
+    "defendMany": "{riders} hebben beurten op kop genomen in de groep voor de achtervolgers.",
+    "gapToNext": "Het gat naar de volgende groep vooruit ging van {from} naar {to}.",
+    "gapStable": "Het gat met de dichtstbijzijnde groep vooraan blijft gelijk op {to}.",
+    "gapAt": "Gemeten bij {km} km",
+    "front": "{gap} op de leidende groep",
+    "threat": "{threats} vormt een bedreiging in het algemeen klassement en de ploeg van {rider} reageert.",
+    "threatMany": "{threats} vormen een bedreiging in het algemeen klassement en de ploeg van {rider} reageert.",
+    "evidence": "Bekijk tijdsverschillen en kopbeurten van de groep"
+  },
   "report": {
     "title": "Wat er gebeurde",
     "meta": "Klik op een regel om te springen",
     "empty": "Druk op Afspelen of kies een hoofdstuk. Het verslag volgt de film, dus niets wordt verklapt voor je er bent.",
-    "ahead": "De rest van de etappe volgt terwijl de film loopt."
+    "ahead": "De rest van de etappe volgt terwijl de film loopt.",
+    "climbPace": "Het tempo op de klim was te hoog.",
+    "riderDropped": "{name} moet lossen"
   },
   "climb": {
     "gained": "{rider} wint tijd op de klim.",
@@ -85,8 +101,16 @@
       "many": "{riders} zijn overgestoken naar {group}."
     },
     "caught": {
-      "one": "Het is voorbij voor {rider}. Hij is weer ingelopen door {group}.",
-      "many": "Het is voorbij voor {riders}. Ze zijn weer ingelopen door {group}."
+      "one": "{rider} is ingelopen door {group}.",
+      "many": "{riders} zijn ingelopen door {group}."
+    },
+    "caughtFinish": {
+      "one": "{rider} wordt vlak voor de finish ingelopen door {group}.",
+      "many": "{riders} worden vlak voor de finish ingelopen door {group}."
+    },
+    "caughtWhy": {
+      "alone": "Hij reed alleen tegen een grote groep.",
+      "few": "De groep vooraan telde maar {count} renners tegen een grote groep."
     },
     "dropped": {
       "cracked": {
