@@ -45,11 +45,12 @@ import { formatShortDate } from "./planningUi.tsx";
 import { injuryFitAgainDate } from "../../lib/injuryExplain.ts";
 import type { RiderDetail } from "../../lib/planningWorkbenchData.ts";
 import RiderNameCellBase from "../rider/RiderNameCell.jsx";
-import { copenhagenToday } from "../../lib/planningWorkbench.ts";
+import { copenhagenToday, injuredAmong, injuredCounts, squadNeed, type SeasonRace } from "../../lib/planningWorkbench.ts";
 import {
   firstRaceFromToday,
   SEASON_LENSES,
   buildRouteMatchGrid,
+  isSeasonLens,
   lensUsesProblemsFilter,
   matrixLensFor,
   pendingSuggestionCount,
@@ -112,6 +113,8 @@ type MatrixSnapshot =
       races: Array<RouteGridRace & TimelineRace>;
       riders: RouteGridRider[];
       pickedByRace: Record<string, number>;
+      /** De gemte udtagne ryttere pr. loeb. */
+      riderIdsByRace: Record<string, string[]>;
       withdrawnIds: string[];
       dayDates: Array<{ gameDay: number; date: string }>;
     };
@@ -133,6 +136,8 @@ interface MatrixCells {
   riderLock: (raceId: string, riderId: string) => string | null;
   lockStyle: Record<string, string>;
   open: (event: unknown, cell: { kind: "empty" | "filled"; raceId: string; riderId: string }) => void;
+  /** Rytterne i gitteret: alle, eller kun dem med problemer. */
+  visibleRiderIds: Set<string>;
 }
 
 function safeLocalStorage(): Storage | null {
@@ -147,7 +152,6 @@ export default function SeasonMatrixView({
   onOpenRace,
   onDirtyChange,
   onSaved,
-  needSquadCount,
   riderDetails,
 }: {
   onOpenRace?: (raceId: string) => void;
@@ -155,8 +159,6 @@ export default function SeasonMatrixView({
   onDirtyChange?: (dirty: boolean) => void;
   /** En saesonplan er gemt: siden taeller loeb uden trup igen. */
   onSaved?: () => void;
-  /** #8848: sidehovedets "X loeb mangler en trup", saa linjen under matrixen siger det samme. */
-  needSquadCount?: number;
   /** Skadesdato pr. rytter, saa en skadet rytters celle siger, hvornaar han er rask igen. */
   riderDetails?: Map<string, RiderDetail>;
 }) {
@@ -167,10 +169,14 @@ export default function SeasonMatrixView({
     const fitAgain = injuryFitAgainDate(riderDetails?.get(riderId)?.injuredUntil);
     return fitAgain ? tRider("condition.fitAgain", { date: formatShortDate(fitAgain, i18n.language, false) }) : null;
   };
-  const [lens, setLens] = useState<SeasonLens>(() => readStoredLens(safeLocalStorage()));
-  const [problemsOnly, setProblemsOnly] = useState(false);
   // null = den aktive saeson (backend-default), ellers valget i adressen (?season=N, som paa den gamle side).
   const [params, setParams] = useSearchParams();
+  // Et link kan bede om en linse (?lens=form fra den gamle Formplan); ellers den huskede. Linket aendrer ikke det huskede valg.
+  const [lens, setLens] = useState<SeasonLens>(() => {
+    const asked = params.get("lens");
+    return isSeasonLens(asked) ? asked : readStoredLens(safeLocalStorage());
+  });
+  const [problemsOnly, setProblemsOnly] = useState(false);
   const seasonParam = Number.parseInt(params.get("season") ?? "", 10);
   const seasonChoice = Number.isFinite(seasonParam) ? seasonParam : null;
   const [matrixDirty, setMatrixDirty] = useState(false);
@@ -207,6 +213,12 @@ export default function SeasonMatrixView({
   function changeLens(next: SeasonLens) {
     setLens(next);
     storeLens(safeLocalStorage(), next);
+    // Spillerens eget valg gaelder nu, ogsaa efter en genindlaesning.
+    if (params.has("lens")) setParams((prev) => {
+      const p = new URLSearchParams(prev);
+      p.delete("lens");
+      return p;
+    }, { replace: true });
   }
 
   /** Falsk, naar spilleren beholder sin ugemte plan. */
@@ -231,6 +243,22 @@ export default function SeasonMatrixView({
 
   const onData = useCallback((next: MatrixSnapshot) => setSnapshot(next), []);
   const readOnly = snapshot?.state === "ready" && snapshot.readOnly;
+  // Udtagne, der er skadet, naar loebet starter: tidslinjen og linjen under matrixen taeller dem ikke med (som listen).
+  const injured = useMemo(() => {
+    if (snapshot?.state !== "ready") return undefined;
+    const entries = Object.entries(snapshot.riderIdsByRace ?? {}).flatMap(([raceId, ids]) => ids.map((riderId) => ({ raceId, riderId, raceRole: null })));
+    return injuredCounts(entries, snapshot.races as SeasonRace[], new Map(snapshot.dayDates.map((d) => [d.gameDay, d.date])), riderDetails, copenhagenToday());
+  }, [snapshot, riderDetails]);
+  const matrixDates = snapshot?.state === "ready" ? snapshot.dayDates : null;
+  const injuredIn = useCallback(
+    (race: SeasonRace, riderIds: string[]) => (race.lineupLocked ? 0 : injuredAmong(riderIds, matrixDates?.find((d) => d.gameDay === race.gameDayStart)?.date ?? copenhagenToday(), riderDetails)),
+    [matrixDates, riderDetails],
+  );
+  // #8848: alle kommende loeb i den viste saeson, ikke kun de naeste 8 dage. En saeson, der kun kan ses, har intet at rette.
+  const needSquad = useMemo(
+    () => (snapshot?.state !== "ready" ? 0 : snapshot.readOnly ? null : squadNeed(snapshot.races as SeasonRace[], { counts: new Map(Object.entries(snapshot.pickedByRace)), injured, withdrawn: new Set(snapshot.withdrawnIds) }).need),
+    [snapshot, injured],
+  );
   // En tidligere saeson bliver aldrig aktiv igen, saa linjen om, at redigering aabner, gaelder kun en kommende.
   const pastSeason = current != null && activeNumber != null && current < activeNumber;
   const readOnlyText = pastSeason ? t("browse.readonly") : t("seasonView.readOnlyHint");
@@ -249,7 +277,7 @@ export default function SeasonMatrixView({
   return (
     <div data-testid="season-matrix-view" data-lens={lens}>
       {/* #8419 (ejer 23/12): saesonens loeb paa en linje, ens for alle fire visninger. */}
-      <SeasonTimeline snapshot={snapshot} onOpenRace={openRace} />
+      <SeasonTimeline snapshot={snapshot} injured={injured} onOpenRace={openRace} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented
           arrowKeys
@@ -340,7 +368,8 @@ export default function SeasonMatrixView({
           onDirtyChange={setMatrixDirty}
           onSaved={afterSave}
           onData={onData}
-          needSquadCount={seasonChoice == null ? needSquadCount : undefined}
+          needSquadCount={needSquad}
+          injuredIn={injuredIn}
           injuryNote={injuryNote}
           readOnlyText={readOnlyText}
           renderGrid={lens === "routeMatch" ? (cells: MatrixCells) => <RouteMatchLens snapshot={snapshot} cells={cells} onOpenRace={openRace} /> : undefined}
@@ -397,13 +426,43 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
     if (openAt > 0) frame.current.scrollLeft = openAt * RACE_COL;
   }, [seasonNumber, openAt]);
 
+  // Telefonen viser et par loeb ad gangen: menuen springer til et loeb (som i Udtagelser), og ruller man selv, foelger den med.
+  const [menuRaceId, setMenuRaceId] = useState<string | null>(null);
+  const jumpTo = (raceId: string) => {
+    setMenuRaceId(raceId);
+    const col = grid?.races.findIndex((race) => race.id === raceId) ?? -1;
+    if (frame.current && col >= 0) frame.current.scrollLeft = col * RACE_COL;
+  };
+  const followScroll = () => {
+    const box = frame.current;
+    if (!box || !grid) return;
+    const col = grid.races.findIndex((race) => race.id === (menuRaceId ?? grid.races[Math.max(0, openAt)]?.id));
+    const left = col * RACE_COL - box.scrollLeft;
+    // Det valgte loeb staar stadig helt i syne (de sidste loeb kan ikke rulles helt til venstre).
+    if (col >= 0 && left > -RACE_COL / 2 && left + RACE_COL <= box.clientWidth - NAME_COL + 1) return;
+    const first = grid.races[Math.min(grid.races.length - 1, Math.round(box.scrollLeft / RACE_COL))];
+    if (first) setMenuRaceId(first.id);
+  };
+
   if (snapshot === undefined) return <div className="flex justify-center py-8"><Spinner size={20} /></div>;
   if (!grid || !grid.races.length) {
     return <EmptyState icon={<FlagIcon size={22} />} title={t("matrix.empty")} />;
   }
 
   return (
-    <div ref={frame} data-testid="season-route-grid" className="rounded-cz border border-cz-border bg-cz-card overflow-x-auto">
+    <div className="rounded-cz border border-cz-border bg-cz-card">
+    <div className="space-y-2 border-b border-cz-border px-3 py-3 sm:hidden">
+      <label htmlFor="season-route-race" className="block text-2xs text-cz-3">{t("matrix.mobile.raceLabel")}</label>
+      <select
+        id="season-route-race"
+        value={menuRaceId ?? grid.races[Math.max(0, openAt)].id}
+        onChange={(e) => jumpTo(e.target.value)}
+        className="min-h-11 w-full min-w-0 rounded-cz border border-cz-border bg-cz-card px-2 py-1.5 text-xs text-cz-1"
+      >
+        {grid.races.map((race) => <option key={race.id} value={race.id}>{race.name}</option>)}
+      </select>
+    </div>
+    <div ref={frame} onScroll={followScroll} data-testid="season-route-grid" className="overflow-x-auto">
       <table
         data-sort-exempt="rytter x loeb-gitter med rutematch, ikke en sorterbar liste"
         className="border-collapse"
@@ -457,7 +516,7 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
           </tr>
         </thead>
         <tbody>
-          {grid.rows.map(({ rider, cells }) => (
+          {grid.rows.filter(({ rider }) => matrix.visibleRiderIds.has(rider.id)).map(({ rider, cells }) => (
             <tr key={rider.id} className="group">
               <td className="sticky left-0 z-sticky border-b border-r border-cz-border bg-cz-card px-3 py-1.5 text-left group-hover:bg-cz-subtle">
                 <RiderNameCell id={rider.id} name={rider.name} className="text-xs font-medium text-cz-1 hover:text-cz-accent-t hover:underline" />
@@ -503,6 +562,7 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
           ))}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

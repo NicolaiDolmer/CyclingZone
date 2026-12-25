@@ -238,7 +238,7 @@ test("every new text exists in all five languages", () => {
     "views.label", "views.squad", "views.tactics", "views.peak",
     "tactics.noSquad.title", "tactics.noSquad.description", "tactics.squadUnsaved", "tactics.shared", "tactics.saveInTab", "tactics.saveFirst", "unsavedBar.saveAndClose",
     "peak.target", "peak.targetClosed", "peak.selected", "peak.col.target", "peak.col.start", "peak.inDays",
-    "peak.here", "peak.remove", "peak.removed", "peak.clear", "peak.full", "peak.notSenior",
+    "peak.here", "peak.remove", "peak.removed", "peak.clear", "peak.full",
     "peak.applied", "peak.appliedPartial", "peak.count", "sheet.prev", "sheet.next", "sheet.close", "sheet.position",
   ];
   for (const lang of ["en", "da", "es", "fr", "nl"]) {

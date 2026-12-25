@@ -4,7 +4,9 @@
     "season": "Saison {number}",
     "needSquad": "{count, plural, one {# course a besoin d'une équipe dans les 8 prochains jours} other {# courses ont besoin d'une équipe dans les 8 prochains jours}}",
     "allReady": "Toutes les courses des 8 prochains jours ont une équipe complète",
+    "noRaces": "Aucune course dans les 8 prochains jours",
     "needSquadShort": "{count, plural, one {# course a besoin d'une équipe} other {# courses ont besoin d'une équipe}}",
+    "needSquadSeason": "{count, plural, one {# course de la saison a besoin d'une équipe} other {# courses de la saison ont besoin d'une équipe}}",
     "nextDeadline": "prochaine date limite {when}"
   },
   "mode": {
@@ -72,10 +74,13 @@
   "status": {
     "ready": "Prêt",
     "missing": "{count, plural, one {# manquant} other {# manquants}}",
+    "injured": "{count, plural, one {# blessé} other {# blessés}}",
     "locked": "Verrouillé",
     "withdrawn": "Retiré",
     "busy": "Dans {race}",
     "busyTitle": "Sélectionné pour {race}, qui partage des jours de course",
+    "moves": "Vient de {race}",
+    "movesTitle": "L'assistant a sélectionné ce coureur pour {race}. Choisis-le ici et enregistre pour le déplacer.",
     "overAge": "Hors limite d'âge",
     "trainNow": "S'est entraîné aujourd'hui",
     "peakHere": "Pic ici",
@@ -229,9 +234,10 @@
       "save": "Enregistrer",
       "mark": "Brouillon",
       "open": {
-        "auto": "L'équipe de l'assistant pour cette course est dans le brouillon. L'équipe ci-dessous est celle enregistrée jusqu'à ce que tu enregistres.",
-        "clear": "La sélection de cette course est retirée dans le brouillon. L'équipe ci-dessous est celle enregistrée jusqu'à ce que tu enregistres.",
-        "withdraw": "Cette course est désinscrite dans le brouillon. Rien ne change avant que tu enregistres."
+        "auto": "L'équipe de l'assistant pour cette course est un brouillon. Rien ne change avant que tu enregistres.",
+        "clear": "La sélection de cette course est retirée dans le brouillon. Rien ne change avant que tu enregistres.",
+        "withdraw": "Cette course est désinscrite dans le brouillon. Rien ne change avant que tu enregistres.",
+        "own": "Cette course est aussi dans le brouillon. Ci-dessous figurent tes propres modifications, non enregistrées."
       },
       "error": "Rien n'a été enregistré. {error}",
       "errorIn": "Rien n'a été enregistré à cause de {race} : {error}",

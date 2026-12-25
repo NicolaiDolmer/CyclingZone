@@ -3,8 +3,8 @@
 // aabner ved i dag. Navnene maales, saa et baand aldrig er smallere end sit navn (#9798).
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { copenhagenToday } from "../../lib/planningWorkbench.ts";
-import { formatShortDate } from "./planningUi.tsx";
+import { copenhagenToday, type Readiness } from "../../lib/planningWorkbench.ts";
+import { formatShortDate, useReadinessLabel } from "./planningUi.tsx";
 import { buildSeasonTimeline, layoutTimeline, squadCount, COUNT_GAP, type TimelineRace, type TimelineSpan, type TimelineState } from "./seasonTimelineModel.ts";
 
 type Snapshot = {
@@ -60,16 +60,17 @@ function useNameMeasure(frame: RefObject<HTMLDivElement | null>, ready: boolean)
   return { width, measure };
 }
 
-export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Snapshot | undefined; onOpenRace?: (raceId: string) => void }) {
+export default function SeasonTimeline({ snapshot, injured, onOpenRace }: { snapshot: Snapshot | undefined; injured?: Map<string, number>; onOpenRace?: (raceId: string) => void }) {
   const { t, i18n } = useTranslation("races");
   const { t: tp } = useTranslation("planning");
+  const statusLabel = useReadinessLabel();
   const frame = useRef<HTMLDivElement>(null);
   const opened = useRef<{ frame: HTMLElement; season: number | undefined } | null>(null);
   const model = useMemo(
     () => (snapshot?.state === "ready"
-      ? buildSeasonTimeline(snapshot.races ?? [], snapshot.dayDates ?? [], snapshot.pickedByRace ?? {}, copenhagenToday(), { withdrawn: snapshot.withdrawnIds, readOnly: snapshot.readOnly })
+      ? buildSeasonTimeline(snapshot.races ?? [], snapshot.dayDates ?? [], snapshot.pickedByRace ?? {}, copenhagenToday(), { withdrawn: snapshot.withdrawnIds, injured, readOnly: snapshot.readOnly })
       : null),
-    [snapshot],
+    [snapshot, injured],
   );
   const { width, measure } = useNameMeasure(frame, model != null);
   const lineWidth = width >= PHONE_WIDTH ? width : SCROLL_WIDTH;
@@ -131,15 +132,16 @@ export default function SeasonTimeline({ snapshot, onOpenRace }: { snapshot: Sna
               {todayX != null && <div className="absolute inset-y-0 w-px bg-cz-accent/60" style={{ left: todayX }} aria-hidden="true" />}
               {layout.bands.map((band) => {
                 const stages = band.stages > 1 ? t(band.gt ? "seasonView.stagesGt" : "seasonView.stagesOnly", { count: band.stages }) : null;
-                const { state, missing } = band.readiness;
+                const { state } = band.readiness;
                 const count = squadCount(band);
-                const status = state === "planned" ? null : state === "didNotStart" ? t("racehub.status.didNotStart") : state === "missing" ? tp("status.missing", { count: missing }) : tp(`status.${state}`);
+                const status = state === "planned" ? null : statusLabel(band.readiness as Readiness);
                 const countMark = count && <span className={COUNT[state]} style={band.countInline || stages ? { marginInlineStart: COUNT_GAP } : undefined}>{count}</span>;
                 return (
                   <button
                     key={band.id}
                     type="button"
                     data-state={state}
+                    title={band.readiness.injured ? `${band.name} · ${tp("status.injured", { count: band.readiness.injured })}` : undefined}
                     disabled={!onOpenRace}
                     aria-label={[band.name, dayOf(band), stages, count, status, band.monument && t("seasonView.monument")].filter(Boolean).join(", ")}
                     onClick={() => onOpenRace?.(band.id)}
