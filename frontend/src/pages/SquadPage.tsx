@@ -32,7 +32,7 @@
 //
 // Hard rule 31: nye frontend-filer skrives i .ts/.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, useParams, useSearchParams } from "react-router";
+import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useScouting } from "../lib/useScouting.js";
 import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
@@ -120,7 +120,9 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
   const setTab = (next: SquadTabKey) => { if (joinTab || tabInUrl) writeTab(next); else setStateTab(next); };
   // Kom Deltag til, mens manageren var på en anden fane, skal "tilbage" lande dér og ikke på Deltag.
   const cameLate = joinTab !== null && firstTab === "squad" && !tabInUrl;
-  useEffect(() => { if (cameLate) writeTab(tab); }, [cameLate, tab, writeTab]);
+  // Er manageren på vej til en anden side, står den allerede i adressen og må ikke overskrives.
+  const { pathname } = useLocation();
+  useEffect(() => { if (cameLate && window.location.pathname === pathname) writeTab(tab); }, [cameLate, tab, writeTab, pathname]);
   // Giver køen pladsen, mens siden er åben, har serveren også skiftet holdet til Kør løb.
   const seatStatus = seat?.status;
   const lastStatus = useRef(seatStatus);
@@ -128,7 +130,10 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
     if (lastStatus.current === "waiting" && seatStatus === "seated") { bumpRaces(); void reloadOptOut(); }
     lastStatus.current = seatStatus;
   }, [seatStatus, bumpRaces, reloadOptOut]);
-  const showOptOut = optOut.status === "ready" && !join.pending && canChooseRaces(seat);
+  // Er løbsvalget først vist, forsvinder det ikke, mens pladsen hentes.
+  const [optOutSeen, setOptOutSeen] = useState(false);
+  const showOptOut = shown && optOut.status === "ready" && (optOutSeen || !join.pending) && canChooseRaces(seat);
+  if (showOptOut && !optOutSeen) setOptOutSeen(true);
   const optOutControl = (variant: "header" | "mobile") => showOptOut && (
     <YouthRaceOptOutControl variant={variant} trainOnly={optOut.trainOnly} saving={optOut.saving}
       onChange={(mode) => { void optOut.setMode(mode); }} />
