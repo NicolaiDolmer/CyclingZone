@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "market",
+      "en": {
+        "title": "Your own riders no longer need scouting",
+        "body": "Scouting is now only for riders outside your team. You learn more about your own riders as they train with you."
+      },
+      "da": {
+        "title": "Dine egne ryttere skal ikke længere scoutes",
+        "body": "Scouting er nu kun til ryttere uden for dit hold. Du lærer dine egne ryttere bedre at kende, når de træner hos dig."
+      },
+      "refs": [
+        8024
+      ]
+    }
+  ]
+}
