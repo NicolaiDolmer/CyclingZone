@@ -30,7 +30,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { evaluateFlagStage } from "../lib/featureStage.js";
 import { TRAIN_NOW_BONUS_FLAG_KEY } from "../lib/trainNowBonus7737.ts";
 import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "../lib/trainNowFlagStages.js";
-import { PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS } from "../lib/stageFlagCatalog.js";
+import { ADMIN_STAGE_FLAG_KEYS, PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS, isAdminStage } from "../lib/stageFlagCatalog.js";
 import { isMidnightSettledDate, parseTrainingMidnightFrom, TRAINING_MIDNIGHT_FROM_KEY } from "../lib/trainingMidnight.js";
 import { DEVELOPMENT_CURVE_B_FLAG_KEY, readDevelopmentCurveBParams } from "../lib/developmentCurveBFlag.ts";
 import { DEVELOPMENT_XP_FLAG_KEY, loadDevelopmentXp } from "../lib/developmentXpFlag.ts";
@@ -38,6 +38,17 @@ import { copenhagenDateString } from "../lib/copenhagenTime.js";
 import { isConditionModelV2Enabled, RACE_DATE_TRAINING_DAY_FLAG_KEY } from "../lib/conditionModelV2Flag.js";
 import { DAY_WORDS_7725_FLAG_KEY, evaluateDayWords7725Flag } from "../lib/dayWords7725Flag.js";
 import { FATIGUE_NOW_7801_FLAG_KEY, evaluateFatigueNow7801Flag } from "../lib/riderFatigueNowFlag.js";
+
+/** Udfaldet af en læsning, der er sat i gang. Den afviser aldrig, så flere kan køre samtidig og meldes i fast rækkefølge. */
+const settle = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
+
+async function readFlagRows(supabase, keys) {
+  // #9435: training_midnight_from laeses i samme opslag; kun det afledte ja/nej forlader serveren.
+  const { data, error } = await supabase.from("app_config").select("key,value").in("key", [...keys, TRAINING_MIDNIGHT_FROM_KEY]);
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error("feature flags: invalid app_config response");
+  return new Map(data.map(({ key, value }) => [key, value]));
+}
 
 /**
  * { <noegle>: boolean } for hver noegle i allowlisten. En fejlet batch lukker
@@ -49,64 +60,70 @@ import { FATIGUE_NOW_7801_FLAG_KEY, evaluateFatigueNow7801Flag } from "../lib/ri
  *
  * #5319: `onDegraded` kaldes når batchen fejlede, så endpointet kan sige at
  * svaret er "ukendt", ikke "slukket". Værdierne er de samme (alt off).
+ *
+ * #9329: `isBetaTester` må være et løfte. Så læses beta-status og kontakterne samtidig, og bagefter
+ * læses de afledte forudsætninger samtidig. Svar og fejlmeldinger er de samme som én ad gangen.
  */
 // `today` (dansk dato) injiceres i tests (AGENTS.md regel 16); i drift er det dagens dato i Koebenhavn.
-export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, reportError = () => {}, onDegraded = () => {}, today = copenhagenDateString } = {}) {
+export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, isAdmin = async () => false, reportError = () => {}, onDegraded = () => {}, today = copenhagenDateString, now = Date.now } = {}) {
   const keys = PLAYER_VISIBLE_FLAG_KEYS;
-  let stages;
-  try {
-    // #9435: training_midnight_from laeses i samme opslag; kun det afledte ja/nej forlader serveren.
-    const { data, error } = await supabase.from("app_config").select("key,value").in("key", [...keys, TRAINING_MIDNIGHT_FROM_KEY]);
-    if (error) throw error;
-    if (!Array.isArray(data)) throw new Error("feature flags: invalid app_config response");
-    stages = new Map(data.map(({ key, value }) => [key, value]));
-  } catch (error) {
-    stages = new Map();
+  const readingRows = settle(readFlagRows(supabase, keys));
+  const viewerIsBeta = await isBetaTester;
+  const rows = await readingRows;
+  const stages = rows.value ?? new Map();
+  if (rows.error) {
     onDegraded();
-    reportError(error, { tags: { route: "/feature-flags", read: "app_config" } });
+    reportError(rows.error, { tags: { route: "/feature-flags", read: "app_config" } });
   }
   // #3564: et binaert flag evalueres som for en anonym viewer (kun "on" er true).
   const flags = Object.fromEntries(keys.map((key) => {
     const stage = stages.get(key);
     // #8959: follow the strict stages enforced by the Train now database guards.
     const enabled = key === TRAIN_NOW_INSTANT_FLAG_KEY || key === TRAIN_NOW_BONUS_FLAG_KEY
-      ? evaluateTrainNowInstantFlag(stage, { isBetaTester })
+      ? evaluateTrainNowInstantFlag(stage, { isBetaTester: viewerIsBeta })
       : evaluateFlagStage(stage, {
-        isBetaTester: PLAYER_VISIBLE_BINARY_FLAG_KEYS.includes(key) ? false : isBetaTester,
+        isBetaTester: PLAYER_VISIBLE_BINARY_FLAG_KEYS.includes(key) ? false : viewerIsBeta,
       });
     return [key, enabled];
   }));
+  // #9465: trinnet "admin" er kun tændt for admin. Rollen slås kun op, når en kontakt står dér, og en fejl er off.
+  const adminOnly = ADMIN_STAGE_FLAG_KEYS.filter((key) => isAdminStage(key, stages.get(key)));
+  if (adminOnly.length > 0) {
+    const admin = await settle(isAdmin());
+    if (admin.error) reportError(admin.error, { tags: { route: "/feature-flags", read: "admin_role" } });
+    for (const key of adminOnly) flags[key] = admin.value === true;
+  }
+  // Kun en tændt kontakt koster et opslag. `condition_model_v2` bruges af to kontakter og læses én gang.
+  const fatigueOn = flags[FATIGUE_NOW_7801_FLAG_KEY] && evaluateFatigueNow7801Flag(stages.get(FATIGUE_NOW_7801_FLAG_KEY));
+  const start = (needed, read) => (needed ? settle(read()) : null);
+  const [curveB, xp, conditionV2, market] = await Promise.all([
+    start(flags[DEVELOPMENT_CURVE_B_FLAG_KEY], () => readDevelopmentCurveBParams({ supabase, now })),
+    start(flags[DEVELOPMENT_XP_FLAG_KEY], async () => loadDevelopmentXp({ supabase, now, tickDate: today(), log: { warn() {}, error() {} } })),
+    start(flags[RACE_DATE_TRAINING_DAY_FLAG_KEY] || fatigueOn, () => isConditionModelV2Enabled(supabase)),
+    start(flags.auto_accept_enabled, () => isMarketTransportEnabled2176(supabase)),
+  ]);
+  /** Kontakten følger sin forudsætning. En fejlet læsning er off og meldes. */
+  const follow = (key, outcome, read) => {
+    flags[key] = Boolean(outcome.value);
+    if (outcome.error) reportError(outcome.error, { tags: { route: "/feature-flags", read } });
+  };
   // Codex #7192: kurve B er kun reelt taendt, naar motoren ogsaa har gyldige params
   // (loadDevelopmentCurveB falder ellers tilbage til dagens model). Hjaelp foelger
   // motoren, saa teksten aldrig beskriver en kurve der ikke koerer.
   // #7390: params laeses kun fra private_config, ikke-strict og cachet 60 s;
   // kun et ja/nej forlader serveren, aldrig tallene.
-  if (flags[DEVELOPMENT_CURVE_B_FLAG_KEY] && !(await readDevelopmentCurveBParams({ supabase }))) {
-    flags[DEVELOPMENT_CURVE_B_FLAG_KEY] = false;
+  if (curveB) {
+    if (curveB.error) throw curveB.error;
+    flags[DEVELOPMENT_CURVE_B_FLAG_KEY] = Boolean(curveB.value);
   }
   // Codex P2 #8376: XP er kun reelt taendt, naar motoren faar en model for dagens dato
   // (startdatoen naaet + gyldige params i private_config). Hjaelp foelger motoren, saa
   // XP-teksten aldrig vises foer XP koerer. Kun et ja/nej forlader serveren; loggen er
   // tavs her (motoren logger selv hoejlydt ved tick), og en fejl er off.
-  if (flags[DEVELOPMENT_XP_FLAG_KEY]) {
-    try {
-      const model = await loadDevelopmentXp({ supabase, tickDate: today(), log: { warn() {}, error() {} } });
-      if (!model) flags[DEVELOPMENT_XP_FLAG_KEY] = false;
-    } catch (error) {
-      flags[DEVELOPMENT_XP_FLAG_KEY] = false;
-      reportError(error, { tags: { route: "/feature-flags", read: "development_xp" } });
-    }
-  }
+  if (xp) follow(DEVELOPMENT_XP_FLAG_KEY, xp, "development_xp");
   // #7536: motoren bruger kun reglen under condition_model_v2 (og dens forudsaetninger),
   // saa Hjaelp-blokken foelger samme kaede. En fejlet eller ugyldig kaede er off.
-  if (flags[RACE_DATE_TRAINING_DAY_FLAG_KEY]) {
-    try {
-      if (!(await isConditionModelV2Enabled(supabase))) flags[RACE_DATE_TRAINING_DAY_FLAG_KEY] = false;
-    } catch (error) {
-      flags[RACE_DATE_TRAINING_DAY_FLAG_KEY] = false;
-      reportError(error, { tags: { route: "/feature-flags", read: "condition_model_v2" } });
-    }
-  }
+  if (flags[RACE_DATE_TRAINING_DAY_FLAG_KEY]) follow(RACE_DATE_TRAINING_DAY_FLAG_KEY, conditionV2, "condition_model_v2");
   // #7725: motoren tager kun den eksakte streng "on" (ikke boolean true fra det gamle
   // skema), og Hjaelp foelger motoren, saa teksten aldrig beskriver ord der ikke kommer.
   if (flags[DAY_WORDS_7725_FLAG_KEY] && !evaluateDayWords7725Flag(stages.get(DAY_WORDS_7725_FLAG_KEY))) {
@@ -115,18 +132,8 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
   // #7801: motoren tager kun den eksakte streng "on", og live-tallet er kun et andet tal end
   // åbningen under condition_model_v2. Hjaelp foelger samme kaede, saa teksten aldrig
   // beskriver et tal, der ikke vises. En fejlet kaede er off.
-  if (flags[FATIGUE_NOW_7801_FLAG_KEY]) {
-    if (!evaluateFatigueNow7801Flag(stages.get(FATIGUE_NOW_7801_FLAG_KEY))) {
-      flags[FATIGUE_NOW_7801_FLAG_KEY] = false;
-    } else {
-      try {
-        if (!(await isConditionModelV2Enabled(supabase))) flags[FATIGUE_NOW_7801_FLAG_KEY] = false;
-      } catch (error) {
-        flags[FATIGUE_NOW_7801_FLAG_KEY] = false;
-        reportError(error, { tags: { route: "/feature-flags", read: "condition_model_v2" } });
-      }
-    }
-  }
+  if (fatigueOn) follow(FATIGUE_NOW_7801_FLAG_KEY, conditionV2, "condition_model_v2");
+  else flags[FATIGUE_NOW_7801_FLAG_KEY] = false;
   // #9435 pakke 0: Hjaelp beskriver afregningen kl. 24 fra og med tændingsdatoen, samme regel som
   // afregningen selv (isMidnightSettledDate). En ugyldig værdi er off og meldes; datoen sendes aldrig.
   try {
@@ -135,10 +142,7 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
     flags.training_midnight_settlement = false;
     reportError(error, { tags: { route: "/feature-flags", read: TRAINING_MIDNIGHT_FROM_KEY } });
   }
-  if (flags.auto_accept_enabled) {
-    try { flags.auto_accept_enabled = await isMarketTransportEnabled2176(supabase); }
-    catch (error) { flags.auto_accept_enabled = false; reportError(error, { tags: { route: "/feature-flags", read: "market_commitment_6181" } }); }
-  }
+  if (market) follow("auto_accept_enabled", market, "market_commitment_6181");
   return flags;
 }
 
@@ -147,9 +151,10 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
  * @param {object} deps.supabase             service-klienten (samme som api.js)
  * @param {Function} deps.requireAuth        api.js' kanoniske auth-middleware
  * @param {Function} deps.isViewerBetaTester (req) => Promise<boolean>, api.js' laese-gate
+ * @param {Function} [deps.isViewerAdmin]    (req) => Promise<boolean>, api.js' admin-tjek (#9465)
  * @param {Function} [deps.reportError]      (error, context) — captureException i prod
  */
-export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError = () => {} }) {
+export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, isViewerAdmin = async () => false, reportError = () => {}, today = copenhagenDateString, now = Date.now }) {
   const router = express.Router();
 
   // Offentligt endpoint → et direkte rateLimit()-kald (ikke buildLimiter-
@@ -182,9 +187,9 @@ export function createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTe
 
   async function sendFlags(req, res, { authenticated }) {
     try {
-      const isBetaTester = authenticated ? (await isViewerBetaTester(req)) === true : false;
+      const isBetaTester = authenticated && isViewerBetaTester(req).then((beta) => beta === true);
       let degraded = false;
-      const flags = await readPlayerFeatureFlags(supabase, { isBetaTester, reportError, onDegraded: () => { degraded = true; } });
+      const flags = await readPlayerFeatureFlags(supabase, { isBetaTester, isAdmin: async () => authenticated && isViewerAdmin(req), reportError, onDegraded: () => { degraded = true; }, today, now });
       // Svaret afhaenger af viewerens beta-status og af et flag ejeren kan
       // flippe naar som helst: ingen cache, heller ikke i browseren.
       res.set("Cache-Control", "no-store");

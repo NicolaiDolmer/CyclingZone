@@ -9,14 +9,16 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { countPlanted, formatLine, filterStream, isPublicLine, isValidResult } from './outer/report.mjs';
+import { countPlanted, formatLine, filterStream, GROUPS, isPublicLine, isValidResult, RUNS } from './outer/report.mjs';
 import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
 import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
-import { authUserColumns, CHANGED_TABLES, pendingMigrations, readResults, validateSteps } from './outer/run.mjs';
+import { authUserColumns, casesOf, CHANGED_TABLES, pendingMigrations, readResults, Rehearsal, validateSteps } from './outer/run.mjs';
 import { parseRefs } from './outer/merge-refs.mjs';
 import { CONTROLS, PLANTS } from './inner/controls.mjs';
-import { comparable, countDifferences } from './inner/digest.mjs';
+import { verdicts, withoutNames } from './inner/count.mjs';
+import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
+import { countOutsideRule } from './inner/train.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -183,6 +185,79 @@ test('steps from the tested branch are data: no shell, no paths, known checks on
   assert.throws(() => validateSteps([{ op: 'fresh', check: 'O01', name: '../x' }]));
 });
 
+/** The real order of things with a made-up machine: `breaks` says which steps fail, and what crashes. */
+function playGroup(run, { breaks = () => false, crash = () => false } = {}) {
+  const log = [];
+  const tool = Object.assign(Object.create(Rehearsal.prototype), {
+    run, offset: 0, now: () => Date.parse('2026-12-26T16:00:00Z'), dirs: { snapshots: 's', kept: 'k', out: 'o', pg: 'p' },
+    report(result) { log.push(formatLine(this.run, result) ?? 'INVALID'); },
+    perform(step) { log.push(`do ${this.run} ${step.check}`); return !breaks(this.run, step); },
+    collect() { if (crash('collect', this.run)) throw new Error('crash'); },
+    copy(from, to) { log.push(`copy ${from.replaceAll('\\', '/')} ${to}`); },
+    stop() { if (crash('stop', this.run)) throw new Error('crash'); log.push('stop'); },
+    setOffset(seconds) { log.push(`clock ${Math.round(seconds)}`); }, start() { log.push('start'); },
+  });
+  tool.playCases(casesOf(run, PLAN));
+  return { log, tool, of: (name) => log.filter((line) => line.startsWith(`${name}-`)) };
+}
+
+test('a group plays the steps of its cases unchanged, and every case but P0 and RT is in one group', () => {
+  assert.deepEqual(Object.values(GROUPS).flat().sort(), Object.keys(PLAN.cases).filter((name) => !['P0', 'RT'].includes(name)).sort());
+  for (const [group, names] of Object.entries(GROUPS)) {
+    assert.deepEqual(casesOf(group, PLAN), { prepare: PLAN.prepare, cases: names.map((name) => [name, PLAN.cases[name]]), reset: true });
+  }
+  assert.deepEqual(casesOf('K1', PLAN), { prepare: PLAN.prepare, cases: [['K1', PLAN.cases.K1]], reset: false });
+  assert.deepEqual(/options: \[(.*)\]/.exec(CODE)[1].split(', '), [...RUNS]);
+});
+
+test('every case in a group begins at the same clean start: database, snapshots, files and clock', () => {
+  const { log } = playGroup('S1');
+  const start = ['stop', 'copy k/snapshots s', 'copy k/out o', 'copy s/base p', 'clock 0', 'start'];
+  for (const name of GROUPS.S1) {
+    const first = log.findIndex((line) => line.startsWith(`do ${name} `));
+    assert.deepEqual(log.slice(first - start.length, first).map((line) => line.replaceAll('\\', '/')), start, name);
+  }
+  // Kept once, after the preparation and before the first case.
+  const kept = log.findIndex((line) => line.startsWith('copy s '));
+  assert.ok(kept > log.findIndex((line) => line === 'do S1 O06') && kept < log.findIndex((line) => line.startsWith('do G12 ')));
+  assert.equal(log.filter((line) => line.startsWith('copy s ')).length, 1);
+});
+
+test('a red case does not stop the others, and each result is under its own case', () => {
+  const [first, ...others] = GROUPS.S1;
+  const whole = playGroup('S1');
+  const red = playGroup('S1', { breaks: (run, step) => run === first && step.check === 'O11' });
+  assert.equal(red.of(first).filter((line) => line.includes('| ikke bestået |')).length, 1);
+  assert.ok(red.of(first).at(-1).includes('ikke prøvet'));
+  for (const name of others) assert.deepEqual(red.of(name), whole.of(name), name);
+  for (const name of GROUPS.S1) assert.equal(red.of(name).length, PLAN.cases[name].length, name);
+  assert.equal(red.log.includes('INVALID'), false);
+  // The tool crashing in one case, or on the way to it, is red there and nowhere else.
+  for (const where of ['collect', 'stop']) {
+    const crashed = playGroup('S1', { crash: (at, run) => at === where && run === 'G11' });
+    assert.ok(crashed.of('G11').some((line) => line.startsWith('G11-X49 | ikke bestået')), where);
+    for (const name of ['G12', 'G10', 'G5', 'G8']) assert.deepEqual(crashed.of(name), whole.of(name), `${where} ${name}`);
+    assert.equal(crashed.tool.run, 'S1');
+  }
+});
+
+test('without a clean start no case is tried', () => {
+  const { log, of } = playGroup('S2', { breaks: (run, step) => run === 'S2' && step.check === 'O05' });
+  for (const name of GROUPS.S2) {
+    assert.equal(of(name).length, PLAN.cases[name].length);
+    assert.ok(of(name).every((line) => line.includes('| ikke prøvet |')), name);
+    assert.equal(log.some((line) => line.startsWith(`do ${name} `)), false);
+  }
+});
+
+test('P0 plays its steps twice from the clean start, and leaves a mess in between', () => {
+  const { prepare, cases, reset } = casesOf('P0', PLAN);
+  assert.deepEqual([...prepare, ...cases[0][1]], PLAN.cases.P0);
+  assert.deepEqual(prepare.at(-1), { op: 'snapshot', check: 'O03', name: 'base' });
+  assert.deepEqual([cases.length, reset, cases[1][1]], [2, true, cases[0][1]]);
+  assert.deepEqual(cases[0][1].slice(-3).map(({ op }) => op), ['node', 'snapshot', 'clock']);
+});
+
 test('refs are plain branch names or full SHAs', () => {
   assert.deepEqual(parseRefs('feat/9704-x, f993b38e4bf209a56695e522cc2f60c309c85e4d'), ['feat/9704-x', 'f993b38e4bf209a56695e522cc2f60c309c85e4d']);
   assert.deepEqual(parseRefs(''), []);
@@ -204,6 +279,59 @@ test('the scenarios are what make-scenarios.mjs writes, and only start scripts t
   for (const step of Object.values(PLAN.cases).flat()) assert.equal((step.args ?? []).some((arg) => arg.startsWith('--kill=')), step.exit === 137);
 });
 
+test('G6B and G11 stop in the middle of the aging, and prove that they did', () => {
+  for (const name of ['G6B', 'G11']) {
+    const steps = PLAN.cases[name].map((step) => (step.args ?? []).join(' '));
+    const [stop, middle, more] = [/--kill=middle:fatigue/, /^--part=middle$/, /^--part=more$/].map((wanted) => steps.findIndex((step) => wanted.test(step)));
+    assert.ok(stop > 0 && middle > stop && more > middle, name);
+    assert.ok(steps.slice(middle, more).some((step) => step.includes('--expect=resumed')), name);
+  }
+});
+
+test('the count after the cutover has its copy from before it, also when the aging was stopped on the way', () => {
+  for (const [name, opened] of [['G11', '--expect=resumed'], ['G12', '--expect=published']]) {
+    const steps = PLAN.cases[name].map((step) => `${step.op} ${step.script ?? ''} ${(step.args ?? []).join(' ')}`);
+    const [before, after] = ['before', 'after'].map((part) => steps.indexOf(`node count.mjs --part=${part}`));
+    const between = steps.slice(before + 1, after);
+    assert.ok(before > 0 && after > before && between.some((step) => step.includes(opened)), name);
+    // Another fresh copy in between would count one cutover against the riders of another.
+    assert.equal(between.some((step) => step.startsWith('fresh')), false, name);
+    assert.match(steps.slice(0, before).findLast((step) => /^fresh|cutover\.mjs/.test(step)), /^fresh/, name);
+  }
+});
+
+test('the count fails on anything missing, on nobody counted, and on riders of a closed team it did not see', () => {
+  const none = { missingMessages: [], duplicateMessages: 0, missingPoints: [], neverAged: [], leftWithClosedTeam: [], aged: 9, retired: 2, perTeam: [{}] };
+  const before = [{ willAge: true }, { willAge: false }];
+  const clean = { R01: 0, R02: 0, R03: 0, R05: 0, I10: null, I11: 0 };
+  assert.deepEqual(verdicts(none, 0, 0, before), clean);
+  assert.deepEqual(verdicts({ ...none, leftWithClosedTeam: [1, 2] }, 0, 2, before), { ...clean, I10: 0 });
+  assert.deepEqual(verdicts({ ...none, neverAged: [1, 2] }, 1, 2, before), { ...clean, R05: 2, I10: 2, I11: 1 });
+  assert.deepEqual(verdicts({ ...none, missingMessages: [1], duplicateMessages: 3, missingPoints: [1, 2] }, 1, 0, before), { ...clean, R01: 1, R02: 3, R03: 2, I11: 1 });
+  for (const empty of [{ aged: 0 }, { retired: 0 }, { perTeam: [] }]) assert.equal(verdicts({ ...none, ...empty }, 0, 0, before).I11, 1);
+  assert.equal(verdicts(none, 2, 0, before).I11, 1);
+  // A copy where nobody was due to age makes R05 zero whatever happened.
+  for (const riders of [[], [{ willAge: false }]]) assert.equal(verdicts(none, 0, 0, riders).I11, 1);
+  assert.equal(JSON.stringify(withoutNames({ season: 7, teams: [{ name: 'Hold' }], riders: [{ id: 'a', name: 'Rytter', teamId: 't' }] })).includes('name'), false);
+});
+
+test('after a stop in the middle of the aging, only the riders from before it may lack history and notice', () => {
+  const stop = { aged: ['a', 'b', 'c'], told: 1 };
+  const same = { extra: 0, missing: 0 };
+  const lacks = (missing, extra = 0) => ({ extra, missing });
+  assert.equal(otherReasons({ M12: lacks(1), M20: lacks(3) }, stop), 0);
+  assert.equal(otherReasons({ M12: same, M20: same }, stop), 0); // the game no longer loses them
+  assert.equal(otherReasons({ M12: lacks(1), M20: lacks(4) }, stop), 1);
+  assert.equal(otherReasons({ M12: lacks(0, 1), M20: lacks(2) }, stop), 2);
+  // Three known and four new riders were aged before the stop: all seven lack their history.
+  const whole = { 'h:a': 1, 'h:b': 1, 'h:c': 1, 'h:d': 1, 'h:new': 9 };
+  assert.equal(otherReasons({ M12: same, M20: differences({ 'h:d': 1, 'h:new': 5 }, whole) }, { aged: Array(7).fill('x'), told: 0 }), 0);
+  // Two notices are missing and two others are sent twice: M12 shows 2, as expected, but it is not the known reason.
+  const notices = [{ 'n:c': 2, 'n:d': 2 }, { 'n:a': 1, 'n:b': 1, 'n:c': 1, 'n:d': 1 }];
+  assert.equal(countDifferences(...notices), 2);
+  assert.equal(otherReasons({ M12: differences(...notices), M20: same }, { aged: [], told: 2 }), 1);
+});
+
 test('every control has a public number, and the planted breaches belong to controls', () => {
   for (const check of Object.keys(CONTROLS)) assert.ok(isValidResult({ check, verdict: 'pass', violations: 0, seconds: 0 }), check);
   for (const check of Object.keys(PLANTS)) assert.ok(Object.hasOwn(CONTROLS, check), check);
@@ -218,6 +346,11 @@ test('two outcomes are compared row for row: a changed row, a missing row and a 
   assert.match(comparable('season', 'rider_condition', ['rider_id']), /t\.rider_id IN \(SELECT id FROM rehearsal\.riders_before\)/);
   assert.match(comparable('training', 'teams', ['id']), /rehearsal\.teams_before/);
   assert.equal(comparable('races', 'rider_condition', ['rider_id']), 'true');
+  // A new rider retires by his random id: then he has a wear row and no plan. Known riders are still compared
+  // row for row in both tables, and a new rider who aged must be in one of them.
+  assert.deepEqual(withoutChance({ 'rider_wear:new': 5, 'rider_wear:a1': 1, 'rider_aging_plan:new': 9, 'rider_aging_plan:b2': 2, 'rider_condition:new': 3, 'riders:new': 4 }),
+    { 'rider_wear:a1': 1, 'rider_aging_plan:b2': 2, 'rider_condition:new': 3, 'riders:new': 4 });
+  assert.match(NEW_AGED, /count\(DISTINCT a\.rider_id\).*rider_wear UNION ALL SELECT rider_id FROM rider_aging_plan/);
 });
 
 test('the tested code cannot fill the log: known numbers once per step, small counts, time only as time', () => {
@@ -288,4 +421,29 @@ test('two branches that changed the same test file can be rehearsed together, tw
   const code = merge('one three four', 'code');
   assert.equal(code.status, 1);
   assert.match(code.stderr, /git merge failed/);
+});
+
+test('G8: only a rider who rested by the fatigue rule may lack his marks after an early press', () => {
+  const early = ['t1', 't2', 't3'];
+  // Two riders on each early team, one on a team that did not press, and the count of new riders.
+  const night = (marks, { form = 'before', ...riderA } = {}) => {
+    const riders = [...early.flatMap((team) => [[`${team}a`, team], [`${team}b`, team]]), ['x', 't4']].map(([id, team_id]) => ({ id, team_id, both_times: true, rested_by_rule: false, print: 'same' }));
+    const news = { id: 'new', team_id: null, both_times: false, rested_by_rule: false, print: '0' };
+    const table = (change) => [...riders.map((rider) => ({ ...rider, ...change(rider) })), news];
+    return { M20: table(() => ({})), M21: table(({ team_id }) => (early.includes(team_id) ? { print: form } : {})), M22: table(({ id }) => (id in marks ? { print: marks[id], ...riderA } : {})) };
+  };
+  const alone = night({});
+  const M22 = (...pressed) => countOutsideRule(alone, night(pressed[0], { form: 'after', ...pressed[1] }), early).M22;
+  assert.equal(M22({}), 0);
+  assert.equal(M22({ t1a: null }), 1); // no marks, and no receipt that says why
+  assert.equal(M22({ t1a: null }, { rested_by_rule: true }), 0);
+  assert.equal(M22({ x: null }, { rested_by_rule: true }), 1); // his team did not press before the reset
+  assert.equal(M22({ t1a: null, t1b: null }, { rested_by_rule: true }), 1); // a whole team without marks is no proof
+  // The other way round: marks after the press and none in the night is never the rule.
+  assert.equal(countOutsideRule(night({ t1a: null }), night({}, { form: 'after' }), early).M22, 1);
+  assert.equal(countOutsideRule(night({ t1a: null }), night({ t1a: 'same' }, { form: 'after', rested_by_rule: true }), early).M22, 1);
+  // Only the marks: abilities on one side only still count.
+  const pressed = night({}, { form: 'after' });
+  pressed.M20[0] = { ...pressed.M20[0], print: null, rested_by_rule: true };
+  assert.equal(countOutsideRule(alone, pressed, early).M20, 1);
 });

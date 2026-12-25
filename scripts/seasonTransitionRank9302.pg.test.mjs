@@ -108,6 +108,15 @@ async function seedRankFixture(db, { claimedRank = true } = {}) {
   }
 }
 
+// The real table, from its own migration: a copy here would fall behind when the engine reads another column.
+function developmentLogTable() {
+  const development = source('database/2026-06-07-rider-progression-l0.sql');
+  const start = development.indexOf('CREATE TABLE IF NOT EXISTS rider_development_log');
+  const end = development.indexOf(';', start);
+  assert.ok(start >= 0 && end > start);
+  return development.slice(start, end + 1);
+}
+
 test('S16 ranglistefasen er idempotent ved straks-kald, ny proces og eksplicit S6', {
   skip: !binDir && 'Sæt CZ9302_PG_BIN og CZ9302_PG_PORT til en lokal PostgreSQL 17-prøve',
 }, async t => {
@@ -413,11 +422,7 @@ test('S18 database replay: committed rank, sponsor and payroll/progression primi
   const rider = '00000000-0000-0000-0000-000000000201';
   await db.query(balanceRpcFrom(source('database/2026-05-26-backend-message-codes.sql')));
   await db.query(source('database/2026-08-18-2847-season-end-idempotency.sql'));
-  const development = source('database/2026-06-07-rider-progression-l0.sql');
-  const start = development.indexOf('CREATE TABLE IF NOT EXISTS rider_development_log');
-  const end = development.indexOf(';', start);
-  assert.ok(start >= 0 && end > start);
-  await db.query(development.slice(start, end + 1));
+  await db.query(developmentLogTable());
   await db.query(`
     CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE
       AS 'SELECT current_setting(''request.jwt.claim.role'', true)';
@@ -564,9 +569,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     CREATE TABLE rider_derived_abilities (rider_id uuid PRIMARY KEY, climbing int, time_trial int, flat int, tempo int,
       sprint int, acceleration int, punch int, endurance int, recovery int, durability int, descending int,
       cobblestone int, positioning int, aggression int, tactics int, ability_caps jsonb);
-    CREATE TABLE rider_development_log (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid, season_id uuid,
-      season_number integer, age integer, abilities jsonb, base_value integer, retired_this_season boolean,
-      UNIQUE(rider_id, season_id));
+    ${developmentLogTable()}
     CREATE TABLE rider_derived_ability_history (rider_id uuid, snapshot_date date, source text, season_number integer,
       abilities jsonb, PRIMARY KEY(rider_id, snapshot_date, source));
     CREATE TABLE sale_escrows (id uuid, status text);
@@ -577,7 +580,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     CREATE TABLE rider_condition (rider_id uuid PRIMARY KEY, updated_at timestamptz,
       form smallint, fatigue smallint, injured_until date, injury_cause text,
       injury_end_game_day integer, injury_season_id uuid, injury_race_days_left integer);
-    CREATE TABLE loans (id uuid, team_id uuid, amount_remaining bigint, status text, loan_type text, season_id uuid);
+    CREATE TABLE loans (id uuid, team_id uuid, amount_remaining bigint, status text, loan_type text, season_id uuid, last_interest_season_id uuid);
     ALTER TABLE races ADD COLUMN race_type text;
     ALTER TABLE board_consequences ADD COLUMN expires_at_season_id uuid, ADD COLUMN resolved_at timestamptz,
       ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();

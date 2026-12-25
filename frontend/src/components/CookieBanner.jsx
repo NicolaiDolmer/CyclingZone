@@ -45,11 +45,11 @@ export default function CookieBanner() {
   }, []);
 
   // #5440: samtykke ejer bundkanten i den delte bund-slot (højeste prioritet),
-  // så release-banneret og NPS-baren viger mens banneret står. Returværdien
-  // bruges ikke: samtykke taber aldrig kanten.
-  useBottomSlot("consent", mounted && bannerOpen);
+  // så release-banneret og NPS-baren viger mens banneret står. Kun telefonens åbne
+  // menu slår det (#9465); valgene i `draft` overlever, for banneret er monteret.
+  const slotGranted = useBottomSlot("consent", mounted && bannerOpen);
 
-  if (!mounted || !bannerOpen) return null;
+  if (!mounted || !bannerOpen || !slotGranted) return null;
 
   // Dual-page-mønster (jf. WaitlistConsentText): EN har sin egen privacy-side.
   const privacyPath = i18n.language?.startsWith("da") ? "/privatlivspolitik" : "/privacy-policy";

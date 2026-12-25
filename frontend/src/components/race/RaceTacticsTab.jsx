@@ -80,6 +80,7 @@ import { formatLocalTime } from "../../lib/intl.js";
 import { relativeDayKey } from "../../lib/stageScheduleConfig.js";
 import { LockIcon, CheckIcon, Button, Section, SectionHeader, SkeletonLines } from "../ui/index.js";
 import SortableTh from "../ui/SortableTh.jsx";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
 import FitBar from "../racehub/FitBar.jsx";
 import RaceStageProfileRow from "./RaceStageProfileRow.jsx";
 import StageProfileCard from "./StageProfileCard.jsx";
@@ -142,6 +143,7 @@ import TacticsSaveStatus from "./TacticsSaveStatus.tsx"; // #7327
 import { useV6TacticsSaved } from "./v6/v6TacticsSaved.ts"; // #7778: løbssiden v6 får besked om et lykket gem
 // #8297: det fælles taktikpanel (wireframe v6c). Kun løbssiden v6 vælger det; ellers som før.
 import { useTacticsLayout, useTacticsRoute } from "../tactics/tacticsLayout.ts";
+import { mountainStanceNote6912 } from "../tactics/stanceNote6912.ts"; // #6912
 import { saveBadge } from "../tactics/tacticsPanelModel.ts";
 import { otherUnsavedStages } from "../tactics/mobile/tacticsPhoneModel.ts"; // #8386
 // Panelets dele hentes foerst, naar panelet vises (kun under v6): den gamle sides stykke vokser ikke.
@@ -155,6 +157,7 @@ import {
   partChoices, partTaskChoices, partTasks, preservesHuntAndDropped, routeParts, setPartTask, todayTasks, withLockedRiders,
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
+import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
 import { attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, withJerseyHunt7855 } from "./StagePlanModel.ts";
 import { waypointsFor } from "../../lib/stageRouteProfile.js";
@@ -249,7 +252,7 @@ function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disable
             {blocked ? (
               <span className="text-3xs text-cz-3 basis-full sm:basis-auto ps-[26px] sm:ps-0 sm:ms-auto">{t(blocked)}</span>
             ) : step === DEFAULT_EFFORT && (
-              <span className="text-3xs uppercase tracking-wider text-cz-3 sm:ms-auto whitespace-nowrap">
+              <span className={`text-3xs uppercase tracking-wider text-cz-3 sm:ms-auto whitespace-nowrap ${SENTENCE_CASE}`}>
                 {t("intention.roleDefaultTag")}
               </span>
             )}
@@ -279,7 +282,7 @@ function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, scopeCho
       </div>
       {scopeChoice && (
         <div className="px-3.5 py-2.5 border-b border-cz-border">
-          <div className="text-3xs uppercase tracking-wider text-cz-3 mb-1.5">{t("racePage.tactics.roleScopeLabel")}</div>
+          <div className={`text-3xs uppercase tracking-wider text-cz-3 mb-1.5 ${SENTENCE_CASE}`}>{t("racePage.tactics.roleScopeLabel")}</div>
           <div role="radiogroup" aria-label={t("racePage.tactics.roleScopeLabel")} className="grid grid-cols-2 rounded-cz border border-cz-border overflow-hidden">
             {[
               ["rest", t("racePage.tactics.roleScopeRest", { number: stageNumber })],
@@ -352,7 +355,7 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
       aria-label={cost ? `${ariaLabel}, ${t(costWordKey(cost))}` : ariaLabel}
       onClick={onClick}
       className={`inline-flex items-center gap-1 rounded-cz border px-2 py-1 text-3xs font-medium uppercase tracking-wide transition-colors shrink-0 disabled:opacity-60 disabled:pointer-events-none
-        ${active ? "border-cz-accent bg-cz-accent/10 text-cz-accent-t" : "border-cz-accent/40 text-cz-accent-t bg-transparent hover:bg-cz-accent/5"}`}
+        ${active ? "border-cz-accent bg-cz-accent/10 text-cz-accent-t" : "border-cz-accent/40 text-cz-accent-t bg-transparent hover:bg-cz-accent/5"} ${SENTENCE_CASE}`}
     >
       {/* Fluebenets plads reserveres altid: uden det skifter pillens BREDDE naar
           den slaas til, og hele knap-kolonnen hopper sidelaens. */}
@@ -422,11 +425,14 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const [roleScopeChoice, setRoleScopeChoice] = useState("rest");
   const [status, setStatus] = useState("idle"); // idle | saving | saved | error | partial | conflict (#7327)
   const [ready7864, setReady7864] = useState(false);
+  // #7417: "Vælg hvornår". Et sted, der er valgt, før opgaven er det, huskes her (nøgle: etape og rytter).
+  const [chooseWhen7417, setChooseWhen7417] = useState(false);
+  const [wantedWhen, setWantedWhen] = useState(/** @type {Record<string, readonly string[]>} */ ({}));
   const [readyChoice, setReadyChoice] = useState(/** @type {import("./tacticsReady7864.ts").TeamPlanChoice | null} */ (null));
   const [bulkDrafts, setBulkDrafts] = useState(/** @type {Record<number, number>} */ ({})); // destination -> original source
   useEffect(() => {
     let alive = true;
-    fetchPlayerFeatureFlags().then((flags) => { if (alive) setReady7864(flags?.tactics_ready_7864 === true); });
+    fetchPlayerFeatureFlags().then((flags) => { if (alive) { setReady7864(flags?.tactics_ready_7864 === true); setChooseWhen7417(flags?.choose_when_7417 === true); } });
     return () => { alive = false; };
   }, []);
   const [errorKey, setErrorKey] = useState(/** @type {string | null} */ (null));
@@ -1031,7 +1037,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       <>
         <div className="text-cz-1 text-xs">{t(`tacticsOrders.roleLabel.${roleKey(role)}`)}</div>
         {/* #6095: med etape-valget kan rollen afvige pr. etape; "hele løbet" ville lyve. */}
-        {!scopeChoice && <div className="text-3xs uppercase tracking-wider text-cz-3 mt-0.5">{roleScope}</div>}
+        {!scopeChoice && <div className={`text-3xs uppercase tracking-wider text-cz-3 mt-0.5 ${SENTENCE_CASE}`}>{roleScope}</div>}
       </>
     );
     // #8298: v6c-tabellen paa computer: rolle, "hele loebet" og Skift paa EEN linje (raekken ~44 px, som wireframet).
@@ -1039,7 +1045,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       return (
         <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
           <span className="text-cz-1 text-xs">{t(`tacticsOrders.roleLabel.${roleKey(role)}`)}</span>
-          {!scopeChoice && <span className="text-3xs uppercase tracking-wider text-cz-3">{roleScope}</span>}
+          {!scopeChoice && <span className={`text-3xs uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`}>{roleScope}</span>}
           {canEdit && (
             <button
               type="button"
@@ -1196,7 +1202,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     return (
       <span className="flex flex-wrap items-center gap-2">
         {conflict && (
-          <span data-testid="opposite-orders-pick-one" className="text-3xs font-medium uppercase tracking-wide text-cz-warning">
+          <span data-testid="opposite-orders-pick-one" className={`text-3xs font-medium uppercase tracking-wide text-cz-warning ${SENTENCE_CASE}`}>
             {t("tacticsOrders.pickOne")}
           </span>
         )}
@@ -1314,7 +1320,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       .filter((w) => w.kind === "kom")
       .map((w) => ({ km: Number(w.km), name: w.name ?? null, summit: w.summit_finish === true }));
     // #8828 (Fable-dom 28/11): en rutedel pr. stigning kun når løbet tager imod "Angrib på"; slukket er delene som før.
-    const parts = stagePlanOn ? routeParts(planRoute, namedClimbs, { everyClimb: !!orders?.longAttack7884 }) : [];
+    // #7417: hver rytter har sine egne steder. "Angrib på" (#7884) deler ruten op på sin egen måde, så dér gælder det ikke.
+    const whenOn = chooseWhen7417 && !orders?.longAttack7884;
+    const sharedParts = stagePlanOn ? routeParts(planRoute, namedClimbs, { everyClimb: !!orders?.longAttack7884 }) : [];
     // #8828: "Angrib på"-stederne for etapen, kun når løbet tager imod dem (ellers null og intet valg).
     const places7884 = stagePlanOn ? stagePlaces7884(orders?.longAttack7884, activeStage) : null;
     const setRiderPlan7884 = (o, id, plan) => { const next = setRiderPlan(o, id, plan); return { ...next, riders: (next.riders ?? []).map((r) => (r.rider_id === id ? withAttackRoute7884(r, places7884?.fingerprint ?? null) : r)) }; };
@@ -1353,7 +1361,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         lock: rider.abandoned || !stagePlanOn ? null : { on: lockedSet.has(id), disabled: stageLocked || saving },
       };
       if (rider.abandoned) {
-        return { ...base, today: [{ key: "abandoned", text: t("intention.riderAbandoned") }], level: null, levelEditable: false, levelText: "—", onQuickEffort: null, parts: null, dropped: null, noPlanNote: null, steps: null, extras: [], dayLoad: null };
+        return { ...base, today: [{ key: "abandoned", text: t("intention.riderAbandoned") }], level: null, levelEditable: false, levelText: "", onQuickEffort: null, parts: null, dropped: null, noPlanNote: null, steps: null, extras: [], dayLoad: null };
       }
 
       if (stagePlanOn) {
@@ -1366,6 +1374,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const teamRow = activePlan?.order?.riders?.find((r) => r.rider_id === id)?.plan;
         const medium = Array.isArray(teamRow) && teamRow.length ? teamRow : assistant;
         const shown = legs ?? medium;
+        const whenId = `${activeStage}:${id}`, wanted = wantedWhen[whenId] ?? null;
+        const parts = whenOn && shown ? partsOfRider(shown, planRoute, wanted) : sharedParts;
         const attackKey = attackPlaceKey7884(legsWithPlace); // #8828
         const attackPlace = attackKey && places7884 ? places7884.places.find((p) => p.key === attackKey) ?? null : null;
         const quickPlans = new Map(QUICK_EFFORTS.map(pick => [pick, applyQuickEffort(shown, role, pick, planRoute)]));
@@ -1377,7 +1387,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const orderParts = activeChoices.map((choice, index) => ({
           choice,
           editable,
-          options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown).map((option) => {
+          options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown, { explain: whenOn }).map((option) => {
             if (option.error || !attackPlace || taskChoiceKey(option.choice) === taskChoiceKey(choice)) return { ...option, attackLegs: null };
             const attackLegs = planWithAttack7884(option.legs, attackPlace, planRoute);
             return { ...option, attackLegs, error: attackLegs ? null : "stage_plan_invalid_leg" };
@@ -1389,8 +1399,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           const withAttack = attackPlace ? planWithAttack7884(legsNext, attackPlace, planRoute) : null;
           return withAttack ? { legs: withAttack, withAttack: true } : { legs: legsNext, withAttack: false };
         };
+        // #7417: stederne, som felterne viser dem, holder, når kun opgaven skifter.
+        const keepWhen = () => { if (whenOn && shown) setWantedWhen((all) => ({ ...all, [whenId]: keysOf(shown, planRoute, wanted) })); };
         const writeExtraPlan = (next) => {
           if (!editable || !next) return;
+          keepWhen();
           updateOrder((o) => next.withAttack ? setRiderPlan7884(o, id, next.legs) : setRiderPlan(o, id, next.legs));
         };
         const firstOff = (() => { const m = partTasks(medium, planRoute, parts)?.[0]; return m && m !== "breakaway" ? m : "stay_sheltered"; })();
@@ -1413,6 +1426,22 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           levelEditable: editable,
           levelText: stageLocked ? (legs ? null : t("intention.roleDefault")) : null,
           parts: orderParts,
+          when: whenOn && shown ? {
+            labels: parts.map((p) => p.label),
+            ends: parts.map((_, index) => {
+              const places = editable && index < parts.length - 1
+                ? whenOptions(planRoute).flatMap((option) => { const next = changeWhen(shown, index, option.key, role, planRoute, wanted); return next ? [{ option, error: next.error }] : []; })
+                : [];
+              return places.length > 1 ? { value: whenKeyOf(shown, planRoute, wanted, index), places } : null;
+            }),
+          } : null,
+          onWhen: (index, key) => {
+            const next = editable && shown ? changeWhen(shown, index, key, role, planRoute, wanted) : null;
+            if (!shown || !next || next.error) return;
+            setWantedWhen((all) => ({ ...all, [whenId]: next.wanted }));
+            // Er opgaven ens på begge sider, er planen den samme. Så er der intet at gemme endnu.
+            if (!samePlan(next.legs, shown)) updateOrder((o) => setRiderPlan(o, id, next.legs));
+          },
           // #8828: "Angrib på <sted>" (wireframet). Steder der ikke passer i planens rækkefølge, kan ikke vælges.
           attack: places7884 ? { value: attackPlace ? attackKey : null, places: places7884.places, blocked: new Set(places7884.places.filter((p) => !shown || planWithAttack7884(shown, p, planRoute) === null).map((p) => p.key)), editable } : null,
           onAttack: (key) => {
@@ -1434,6 +1463,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           onQuickEffort: (picked) => {
             const next = quickPlans.get(picked)?.legs;
             if (!editable || !next) return;
+            keepWhen();
             // #8912: som writeTasks: stedet følger med, når det stadig passer i den nye plans rækkefølge.
             const withAttack = attackPlace ? planWithAttack7884(next, attackPlace, planRoute) : null;
             if (withAttack) { updateOrder((o) => setRiderPlan7884(o, id, withAttack)); return; }
@@ -1446,6 +1476,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             const picked = part.options.find((option) => taskChoiceKey(option.choice) === choiceKey && !option.error);
             if (!picked) return;
             const { attackLegs, legs: pickedLegs } = picked;
+            keepWhen();
             updateOrder((o) => attackLegs ? setRiderPlan7884(o, id, attackLegs) : setRiderPlan(o, id, pickedLegs));
             trackJerseyHuntSelection(choiceKey, hasConsent("analytics"));
           },
@@ -1488,6 +1519,16 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
 
     const teamShown = showOrders && roadOrdersAvailable(stageProfileType);
     const captainSurname = surname(captain?.name ?? null);
+    // Linjen under holdets valg, den samme på computer og telefon. Et endagsløb har intet klassement (#8355).
+    // På bjerg i et løb med udbrudsreglerne siger den også prisen (#6912).
+    const mountainNote = (stance) => mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname });
+    const stanceNote = (stance) => {
+      const mountain = mountainNote(stance);
+      if (mountain) return tt(mountain.key, mountain.params ?? {});
+      if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");
+      const why = teamPlanKey(stance, captain?.name ?? null);
+      return /** @type {string} */ (t(why.key, why.params));
+    };
     const teamBar = teamShown ? (
       <>
         <b className="font-semibold text-cz-1">{tt("team.label")}</b>
@@ -1509,9 +1550,16 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           ))}
         </div>
         <span className="text-xs text-cz-3">
-          {order.breakaway_stance === "neutral"
-            ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader"))
-            : /** @type {string} */ (t(plan.key, plan.params))}
+          {/* #6912: linjerne er længere på bjerg. Alle tre holder pladsen, så tabellen ikke rykker ved et skift. */}
+          {BREAKAWAY_STANCES.some(mountainNote) ? (
+            <span className="grid">
+              {BREAKAWAY_STANCES.map((stance) => (
+                <span key={stance} aria-hidden={stance !== order.breakaway_stance} className={`[grid-area:1/1] ${stance === order.breakaway_stance ? "" : "invisible"}`}>
+                  {stanceNote(stance)}
+                </span>
+              ))}
+            </span>
+          ) : stanceNote(order.breakaway_stance)}
         </span>
       </>
     ) : null;
@@ -1521,10 +1569,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       planValue: selectedTeamPlan ? planName(selectedTeamPlan, readyPlans[selectedTeamPlan]) : tt("phone.planNone"),
       team: teamShown ? {
         label: tt("team.label"), question: tt("team.question"), value: order.breakaway_stance, disabled: stageLocked || saving,
-        options: BREAKAWAY_STANCES.map((stance) => {
-          const why = teamPlanKey(stance, captain?.name ?? null);
-          return { value: stance, label: tt(`team.${stance}`), note: stance === "neutral" ? (captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader")) : /** @type {string} */ (t(why.key, why.params)) };
-        }),
+        options: BREAKAWAY_STANCES.map((stance) => ({ value: stance, label: tt(`team.${stance}`), note: stanceNote(stance) })),
         onPick: (stance) => updateOrder((o) => setBreakawayStance(o, stance)),
       } : null,
       unsavedStages: otherUnsavedStages({ activeStage, draftMatrix, initialMatrix, ordersByStage, initialOrdersByStage, includeOrders: showOrders, bulkStages: Object.keys(bulkDrafts) }),
@@ -1620,19 +1665,28 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           : null}
         board={(
           <TacticsBoardV6c
-            riders={boardRiders.map(({ onLevel: _l, onQuickEffort: _q, onPart: _p, onAttack: _a, followTeam, extras, ...rest }) => ({ ...rest, canFollowTeam: !!followTeam, extras: extras.map(({ toggle: _t, ...x }) => x) }))}
-            partLabels={parts.map((p) => p.label)}
+            riders={boardRiders.map(({ onLevel: _l, onQuickEffort: _q, onPart: _p, onWhen: _w, onAttack: _a, followTeam, extras, ...rest }) => ({ ...rest, canFollowTeam: !!followTeam, extras: extras.map(({ toggle: _t, ...x }) => x) }))}
+            partLabels={whenOn ? [] : sharedParts.map((p) => p.label)}
             allOrders={allOrders}
             summary={stagePlanOn && activeStage != null ? { stage: activeStage, assistant: assistantCount } : null}
             taskLabel={(task) => t(`stagePlan.task.${task}`)}
             choiceLabel={(choice) => choice.hunt ? t(`stagePlan.huntChoice.${choice.hunt}`) : t(`stagePlan.task.${choice.task}`)}
-            choiceReason={(error) => error === "stage_plan_invalid_leg" ? tt("orders.quickInvalidPlan") : t(`intention.errors.${error}`)}
+            choiceReason={(error) => error === "stage_plan_invalid_leg" ? tt("orders.quickInvalidPlan")
+              : !whenOn ? t(`intention.errors.${error}`) // Slukket (#7417): som før.
+              : error === "stage_plan_task_not_for_role" ? tt("orders.notForRole")
+              : error === "stage_plan_train_after_breakaway" ? tt("orders.trainAfterBreak")
+                : error === "stage_plan_breakaway_not_first" ? tt("orders.breakNotFirst")
+                : error === "stage_plan_too_many_legs" ? tt("orders.tooManyTasks")
+                : error === "stage_plan_terminal_not_last" ? tt("orders.nothingAfter")
+                : error === NO_ROOM ? tt("when7417.noRoom")
+                  : t(`intention.errors.${error}`, { defaultValue: tt("orders.quickInvalidPlan") })}
             costLabel={(cost) => t(`stagePlanReady.price.${cost}`)}
             onRole={(id) => { setOpenRoleRiderId(openRoleRiderId === id ? null : id); setOpenRiderId(null); setRoleScopeChoice("rest"); }}
             onLevel={(id, level) => byId.get(id)?.onLevel?.(level)}
             onQuickEffort={(id, pick) => byId.get(id)?.onQuickEffort?.(pick)}
             normalEffortLabel={t("intention.step.normal")}
             onPart={(id, index, choiceKey) => byId.get(id)?.onPart(index, choiceKey)}
+            onWhen={(id, index, key) => byId.get(id)?.onWhen?.(index, key)} // #7417
             onStep={(id, step) => pickIntention(id, step)}
             onExtra={(id, key) => byId.get(id)?.extras.find((x) => x.key === key)?.toggle()}
             onLock={(id) => updateOrder((o) => ({ ...o, riders: (o.riders ?? []).map((r) => (r.rider_id === id ? { ...r, locked: r.locked !== true } : r)) }))}
@@ -1751,11 +1805,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       {showOrders && roadOrdersAvailable(stageProfileType) && (
       <div className="px-4 py-3 border-b border-cz-border grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <p className="text-3xs uppercase tracking-wide text-cz-3">{t("tacticsOrders.planLabel")}</p>
+          <p className={`text-3xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{t("tacticsOrders.planLabel")}</p>
           <p className="text-xs text-cz-1 mt-0.5 leading-snug">{t(plan.key, plan.params)}</p>
         </div>
         <div>
-          <p className="text-3xs uppercase tracking-wide text-cz-3 mb-1">
+          <p className={`text-3xs uppercase tracking-wide text-cz-3 mb-1 ${SENTENCE_CASE}`}>
             {t(ordersGc ? "tacticsOrders.ordersGc.stanceLabel" : "tacticsOrders.breakawayLabel")}
           </p>
           <div data-testid="breakaway-stance" role="group" aria-label={t("tacticsOrders.breakawayAria")} className={`flex rounded-cz border border-cz-border overflow-hidden ${ordersGc ? "w-full" : "w-fit"}`}>
@@ -1782,7 +1836,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           )}
         </div>
         <div>
-          <p className="text-3xs uppercase tracking-wide text-cz-3">{t("tacticsOrders.leadout")}</p>
+          <p className={`text-3xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{t("tacticsOrders.leadout")}</p>
           <p className="text-xs text-cz-1 mt-0.5 leading-snug">
             {teamHasSprintCaptain
               ? t("racePage.tactics.sprintTrainRiders", { count: leadoutCount, name: sprintCaptain?.name || "—" })
@@ -1809,20 +1863,20 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         <table data-sortable className="w-full text-sm">
           <thead>
             <tr className="border-b border-cz-border">
-              <th className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3">{t("intention.colRider")}</th>
-              <th className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3">{t("intention.colRole")}</th>
+              <th className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{t("intention.colRider")}</th>
+              <th className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{t("intention.colRole")}</th>
               <SortableTh
                 sortKey="routeMatch"
                 sort={routeSortDir ? "routeMatch" : null}
                 sortDir={routeSortDir}
                 onSort={toggleRouteSort}
                 title={t("racePage.tactics.sortRouteMatch")}
-                className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide whitespace-nowrap"
+                className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide whitespace-nowrap ${SENTENCE_CASE}`}
               >
                 {routeMatchColumn}
               </SortableTh>
-              <th className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3">{intentionColumn}</th>
-              {showOrders && <th className="px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3">{ordersColumn}</th>}
+              <th className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{intentionColumn}</th>
+              {showOrders && <th className={`px-4 py-2 text-left font-medium text-xs uppercase tracking-wide text-cz-3 ${SENTENCE_CASE}`}>{ordersColumn}</th>}
             </tr>
           </thead>
           <tbody>
@@ -1890,7 +1944,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                     korte ord raekker: etapen staar allerede i vaelgeren og i
                     profil-raekken lige ovenfor. */}
                 <span className="flex items-baseline gap-1.5 whitespace-nowrap shrink-0">
-                  <span className="text-3xs uppercase tracking-wider text-cz-3">{t("selection.routeMatch")}</span>
+                  <span className={`text-3xs uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`}>{t("selection.routeMatch")}</span>
                   {renderRouteMatchCell(rider, { numberOnly: true })}
                 </span>
               </div>

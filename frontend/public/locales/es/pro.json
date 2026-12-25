@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Filtros guardados",
       "headline": "Usa esta búsqueda otra vez con un clic",
-      "body": "Ponle nombre a una búsqueda y recupérala en la base de datos de ciclistas, en las subastas y en el mercado de traspasos. Hasta {max} filtros, guardados en tu cuenta en todos tus dispositivos.",
+      "body": "Ponle nombre a una búsqueda y recupérala en la página Ciclistas, en las subastas y en el mercado de traspasos. Hasta {max} filtros, guardados en tu cuenta en todos tus dispositivos.",
       "sampleCaption": "Filtros de ejemplo",
       "examples": {
         "youngClimbers": "Escaladores jóvenes",

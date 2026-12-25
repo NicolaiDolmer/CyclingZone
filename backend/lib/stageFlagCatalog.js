@@ -21,8 +21,18 @@ import { TABLE_FLAG_KEYS, TABLE_STAGE_FLAGS } from "./tableRegistry.js";
 
 export const FLAG_STAGES = Object.freeze(["off", "beta", "on"]);
 
-export function isValidFlagStage(stage) {
-  return FLAG_STAGES.includes(stage);
+// #9465 · Trinnet "admin" (ejer 24/12: først ejeren, så beta, så alle): kun konti med rollen admin.
+// Kun disse nøgler forstår det, og kun GET /api/feature-flags evaluerer det; alle andre læser det som off.
+export const ADMIN_STAGE = "admin";
+export const ADMIN_STAGE_FLAG_KEYS = Object.freeze(["phone_nav_9465"]);
+
+/** Står kontakten på trinnet "admin", og forstår nøglen det? */
+export function isAdminStage(key, value) {
+  return value === ADMIN_STAGE && ADMIN_STAGE_FLAG_KEYS.includes(key);
+}
+
+export function isValidFlagStage(stage, key) {
+  return FLAG_STAGES.includes(stage) || isAdminStage(key, stage);
 }
 
 /**
@@ -46,6 +56,11 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "board_profile_abilities_9545", area: "board", label: "Bestyrelse — holdprofil fra evnerne" },
   // #7250: indbakke-påmindelsen 7 dage og 48 timer før sæsonskiftet. Seedet off; kun "on" tænder (cron uden viewer). Ejer-only flip.
   { key: "season_transition_reminder_enabled", area: "economy", label: "Påmindelse før sæsonskiftet (7 dage / 48 timer)" },
+  // #9785: siden "Sæsonskiftet" og linjen til den på forsiden og i kalenderen. Kun visning, ingen regler. Ikke seedet = off. Ejer-only flip.
+  { key: "season_change_page_9785", area: "season", label: "Siden Sæsonskiftet, med linjen på forsiden og i kalenderen" },
+  // #8875: auktioner hen over sæsonskiftet, pause mens sæsonen gøres klar, intet nødlån ved skiftet. Kun "on" tænder
+  // ("beta" = slukket). Databasen afviser den sammen med auction_no_fall_9390. Ejer-only flip, før skiftet starter.
+  { key: "auctions_cross_season_8875", area: "market", label: "Auktioner hen over sæsonskiftet" },
   { key: "daily_training_enabled", area: "training", label: "Daglig træning" },
   // #7801: træthed lige nu på fladerne, i træningens regler og i assistentens udtagelse. Ikke seedet = off;
   // kun "on" tænder, "beta" læses som off (riderFatigueNowFlag.js). Ejer-only flip.
@@ -83,6 +98,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "training_train_now_instant", area: "training", label: "Træn nu med det samme (løbsryttere)" },
   // #8531: aldringens fald fordeles over saesonens loebsdatoer. Seedet off; kun "on" taender. Ejer-only flip, foer saesonskiftet.
   { key: "gradual_aging_8531", area: "training", label: "Aldring falder gradvist gennem sæsonen (#8531, kun on)" },
+  // #2490: potentiale, prognose og traeningsvalg gemmes med dato. Intet synligt. Seedet off; kun "on" taender. Ejer-only flip, efter saesonskiftet.
+  { key: "rider_history_2490", area: "training", label: "Rytterens historie gemmes: potentiale, prognose og valg (#2490, kun on)" },
   // #9248: databasevaern + loebsdagsraekkefoelge. Seedet off; kun "on" taender, "beta" laeses som off. Ejer-only flip.
   { key: "training_race_slot_guard_9248", area: "training", label: "Én løbsdag, én brug: træning og løb i rækkefølge (#9248, kun on)" },
   { key: "training_settle_race_session", area: "training", label: "Løbets session afregnes efter etapen (#7982, kun on)" },
@@ -113,6 +130,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "rider_best_role_display", area: "squad", label: "Rating = bedste rolle nu (visning)" },
   // #5519: kun visning + ét laese-endpoint. Ejeren flipper efter visuelt go.
   { key: "youth_squad_pages", area: "squad", label: "U23 team- og Junior team-sider" },
+  // #8931: "Deltag" i ungdomsløb: tilmelding, køen hvert 5. minut og nye holds ungdomsplads. Seedet off.
+  { key: "youth_join", area: "squad", label: "Deltag i ungdomsløb" },
   // #7824: mestertrøjer ved rytternavne. Kun visning, seedet off.
   { key: "champion_jerseys_7824", area: "squad", label: "Mestertrøjer ved rytternavne (verden, U23, kontinent, national)" },
   { key: "facilities_enabled", area: "club", label: "Faciliteter" },
@@ -166,10 +185,16 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "calm_inbox_9514", area: "notifications", label: "Indbakken: ens beskeder samles (underskrifter med akademiet)" },
   // #9514: sæsonskiftets beskeder bliver til højst tre, også som push. Seedet off.
   { key: "season_digest_9514", area: "notifications", label: "Indbakken: sæsonskiftet samles i højst tre beskeder" },
+  // #9723: det nye Løbscenter (løbet først, resten af dagen, valgte divisioner). Kun visning, seedet off.
+  { key: "race_centre_v2_9723", area: "race-day", label: "Løbscenter: løbet først, resten af dagen og valgte divisioner" },
   // #9329: hver tabel har sin egen kontakt til den færdige fælles tabel. Kun visning, seedet off; beta en dag før alle.
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
   { key: "keyboard_shortcuts_6915", area: "squad", label: "Design: tastaturgenveje (? oversigt, / søgning, G + bogstav)" },
+  // #9447: sidetitler som menuen (fanerne er som i dag, ejer 25/12). Kun visning, seedet off.
+  { key: "titles_tabcounts_9447", area: "squad", label: "Design: sidetitler med samme ord som menuen" },
+  // #9447: tomme sider med rigtigt indhold, ellers én rolig linje. Kun visning, seedet off.
+  { key: "empty_states_9447", area: "squad", label: "Design: tomme sider med rigtigt indhold (Ønskeliste, Transfers, rytterdatabasen)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.
@@ -178,6 +203,10 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "patch_notes_v2_8049", area: "onboarding", label: "Patch notes: ny side efter område og uge" },
   // #8045: løbsfilmen fortæller angrebet, mens det sker. Kun visning, seedet off.
   { key: "attack_story_8045", area: "race-day", label: "Løbsfilm: angrebet fortalt mens det sker (forspring, hentet eller holder)" },
+  // #6350: meldingen kommer, når gruppen selv er fremme, og siger hvorfor den tabte tid. Kun visning, ikke seedet = off.
+  { key: "film_own_time_6350", area: "race-day", label: "Løbsfilm: meldingen på det tidspunkt, gruppen selv er fremme" },
+  // #7417: rytteren kan skifte opgave ved en hvilken som helst stigning. Kun skærmen; planen gemmes som før. Ikke seedet = off.
+  { key: "choose_when_7417", area: "race-day", label: "Taktik: Vælg hvornår (skift opgave ved en hvilken som helst stigning)" },
 
   // ── Motorer og batch-jobs (spilleren ser resultatet, ikke kontakten) ──────
   { key: "race_engine_v2_enabled", area: "race-engine", label: "Løbsmotor v2" },
@@ -223,6 +252,9 @@ export const STAGE_FLAGS = Object.freeze([
   // #8799: selektion på kuperet og mellembjerg (#7645) + afslutninger på kuperet og bølget (#8189), kun s5_profiles_v3
   // og kun løb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (hillySelection8799Flag.js). Ejer-only flip.
   { key: "hilly_selection_8799", area: "race-engine", label: "Kuperet — selektion og afslutninger (S6)" },
+  // #6912: et hold holder afstanden til et ufarligt udbrud paa bjerg, kaptajnens sidste hjaelper spares, og jagten vurderes.
+  // Kun s5_profiles_v3 og kun loeb der ikke er startet. Seedet off; kun "on" taender; "stop" er noedstop (breakawayHold6912Flag.js). Ejer-only flip.
+  { key: "breakaway_hold_6912", area: "race-engine", label: "Bjergetaper — ét hold holder afstanden til udbruddet" },
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },
@@ -272,6 +304,8 @@ export const STAGE_FLAGS = Object.freeze([
   // #6853/#5764: pensioneret, koden læser den ikke (visningen er permanent). Rækken
   // bliver kun for patch notes-mærket.
   { key: "potential_single_number", area: "squad", label: "Udvikling 2.0 — potentiale: bedste rolle + typeboks (visning)" },
+  // #9465: telefonens navigation, trin 1 (fem knapper, menu nedefra, ingen topbjælke). Kun visning, seedet off.
+  { key: "phone_nav_9465", area: "squad", label: "Design: telefonens navigation (fem knapper, menu nedefra)" },
   // #7684: én prognose-kilde (potentialEstimateRead.js). Seedet off; rent visning. Ejer-only flip.
   { key: "potential_estimate_display", area: "squad", label: "Udvikling 2.0 — potentiale: ét skønnet tal fra én kilde" },
   // #6950 (Udvikling 2.0): Udviklingsscore B i motoren (developmentScoreWiring.js) og
@@ -321,7 +355,8 @@ export function findStageFlag(key) {
  * fail-safe som motoren bruger, saa tavlen aldrig viser noget andet end det
  * spilleren faktisk faar.
  */
-export function normalizeStageValue(value) {
+export function normalizeStageValue(value, key) {
+  if (isAdminStage(key, value)) return ADMIN_STAGE;
   if (value === true || value === "on") return "on";
   if (value === "beta") return "beta";
   return "off";
@@ -332,10 +367,10 @@ export function normalizeStageValue(value) {
  * (true/false/"on"/"beta"/"off"). Tavlen maerker saadan en raekke i stedet for
  * at lade som om den er "off" — den er en drift, ikke et valg.
  */
-export function isUnknownStageValue(value) {
+export function isUnknownStageValue(value, key) {
   if (value === null || value === undefined) return false; // "raekken findes ikke" = off, ikke drift
   if (typeof value === "boolean") return false;
-  return !FLAG_STAGES.includes(value);
+  return !isValidFlagStage(value, key);
 }
 
 // #4948 · ALLOWLIST for det spiller-synlige flag-endpoint (GET /api/feature-flags,
@@ -358,6 +393,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // #5519: HelpPage gater den nye youthSquads-sektion paa dette flag, saa
   // U23/junior-hjaelpeteksterne foerst vises naar siderne faktisk er live.
   "youth_squad_pages",
+  // #8931: HelpPage viser blokken om at deltage i ungdomsløb paa dette flag.
+  "youth_join",
   // #6666: HelpPage gater optag 2.0-blokkene (profil, prognose) paa dette flag.
   "academy_intake_pull_enabled",
   // #4854: HelpPage gater traethedsgraense-blokken paa dette flag.
@@ -384,6 +421,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // naar de er taendt for spilleren.
   "development_v2_aging_enabled",
   "potential_single_number",
+  // #9465: Layout vaelger telefonens nye navigation paa dette flag (kun visning; beta = beta-testerne).
+  "phone_nav_9465",
   // #7684: skønnets flader og Hjaelp skifter paa dette flag (byggetrin 6).
   "potential_estimate_display",
   // #7824: navnecellen, rytterprofilen og Hjaelp viser mestertroejerne paa dette flag.
@@ -416,6 +455,10 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "patch_notes_v2_8049",
   // #8045: loebsfilmen fortaeller angrebet kronologisk paa dette flag.
   "attack_story_8045",
+  // #6350: loebsfilmens meldinger foelger gruppens egen tid paa dette flag.
+  "film_own_time_6350",
+  // #7417: taktiksiden viser knappen "Vælg hvornår" paa dette flag.
+  "choose_when_7417",
   // #7725: Hjaelp viser svaret om dagsformen i ord paa dette flag (binaert, som motoren).
   "day_words_7725",
   // #7801: Hjaelp viser traethed lige nu og regel-teksten paa dette flag (binaert, som motoren).
@@ -457,10 +500,18 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // #9514: Indbakken og menuens ulaest-tal samler ens beskeder paa dette flag (kun visning).
   "calm_inbox_9514",
   "season_digest_9514",
+  // #9723: Løbscenteret vaelger den nye side paa dette flag (kun visning; beta = beta-testerne).
+  "race_centre_v2_9723",
   // #9329: hver tabel vaelger den faerdige faelles tabel paa sin egen kontakt (kun visning; beta = beta-testerne).
   ...TABLE_FLAG_KEYS,
+  // #9785: siden "Sæsonskiftet" og linjen til den hentes kun, når kontakten er tændt (kun visning; beta = beta-testerne).
+  "season_change_page_9785",
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).
   "keyboard_shortcuts_6915",
+  // #9447: PageHeader og fanerækkerne vælger titel og fanetal på dette flag (kun visning; beta = beta-testerne).
+  "titles_tabcounts_9447",
+  // #9447: de tomme sider vælger den nye udgave på dette flag (kun visning; beta = beta-testerne).
+  "empty_states_9447",
   // #3854: patch-noten 7.597 laeser spejderkapacitetens kontakt herfra (binaert som motoren: "beta" = slukket).
   "scout_per_staff_3854",
   // #9357: Hjaelp skifter forklaringen af holdklassementet paa denne kontakt (binaert som motoren: "beta" = slukket).
@@ -469,6 +520,10 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "season_transition_reminder_enabled",
   // #9248: Hjaelp skifter "Traen nu"-teksten paa denne kontakt (binaert som databasen: "beta" = slukket).
   "training_race_slot_guard_9248",
+  // #8875: Hjaelp, Regler og Finansers rundvisning skifter tekst paa denne kontakt (binaert som databasen: "beta" = slukket).
+  "auctions_cross_season_8875",
+  // #8531: Hjaelp skifter aldringens tekst paa denne kontakt (binaert som motoren: "beta" = slukket).
+  "gradual_aging_8531",
 ]);
 
 // #3564: spiller-synlige flag som serveren selv laeser binaert (kun "on" taender,
@@ -481,4 +536,4 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
 //  - training_midnight_settlement: dagens dato afregnes kl. 24 (training_midnight_from naaet).
 export const PLAYER_DERIVED_FLAG_KEYS = Object.freeze(["training_midnight_settlement"]);
 
-export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248"]);
+export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248", "auctions_cross_season_8875", "gradual_aging_8531"]);

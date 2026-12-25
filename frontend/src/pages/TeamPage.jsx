@@ -19,7 +19,10 @@ import { getRiderAge, retirementRiskBadgeKey, contractExpiringBadgeKey, seasonNu
 import { isContractAwaitingRelease } from "../../../backend/lib/contractOfferEligibility.js"; // #6638
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { getRiderMarketValue, detectStartPriceTypo, formatCz } from "../lib/marketValues.js";
-import { formatHour } from "../lib/auctionEndTime.js";
+import { DEFAULT_MIN_HOURS, formatHour } from "../lib/auctionEndTime.js";
+import { retireeAuctionLimit } from "../lib/auctionSeasonChange.ts";
+import { useAuctionSeasonChange, useRiderAuctionMustEndBefore } from "../data/auctionSeasonChange.ts";
+import { AuctionPauseNotice, RetireeAuctionNotice } from "../components/AuctionSeasonNotice.tsx";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
 import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal";
 import { riderBestRole, riderOverallRating } from "../lib/riderRating";
@@ -59,7 +62,10 @@ import { activeSquadAction, averageAge, clubRiderCount, countsTowardCap, matches
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { EngineDataTable, useTableEngine, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import TableTitleBar from "../components/ui/TableTitleBar.tsx"; // #9329
+import TwoLines from "../components/ui/TwoLines.tsx"; // #9329
+import { SQUAD_ABILITIES_VIEW_HIDDEN, standardSquadColumns } from "../components/team/squadStandardColumns.ts"; // #9329
 import { buttonClass } from "../components/ui/buttonStyles.js";
 
 // #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
@@ -99,8 +105,11 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
   // #2884/#3786: sælgeren vælger et konkret sluttidspunkt i stedet for at arve
   // den globale varighed. Delt hook (useAuctionEndTimeSelector) — samme
   // vindues-fetch + validering som rytterprofilens AuctionButton bruger.
+  const seasonChange = useAuctionSeasonChange(); // #8875
+  const mustEndBefore = useRiderAuctionMustEndBefore(rider.id, seasonChange != null);
   const { auctionWindow, endWall, setEndWall, endTimeIssue, endHours, endsAtIso } =
-    useAuctionEndTimeSelector();
+    useAuctionEndTimeSelector({ mustEndBefore });
+  const retiree = retireeAuctionLimit(mustEndBefore, { minHours: ddActive ? 0.5 : DEFAULT_MIN_HOURS });
   // #3184: tastefejl-værn — ciffer-drop-mønster mellem startpris og Værdi.
   // { suspected, pattern, suggestedValue } fra detectStartPriceTypo, eller null
   // når dialogen ikke er vist. Non-blocking: sælgeren kan altid fortsætte.
@@ -128,6 +137,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
   // errorParams.maxSeason fra den EKSISTERENDE extend-quote-route.
   const [extendCapped, setExtendCapped] = useState(false);
   const [extendCapSeason, setExtendCapSeason] = useState(null);
+  const [extendImpossible, setExtendImpossible] = useState(false); // #8875, se RiderManageActions
   // #3186 (Sentry CYCLINGZONE-45): rytter-profilens ækvivalente knap havde et
   // race-vindue — fanen startede ENABLED mens tjekket ovenfor stadig var i
   // flight, så et hurtigt klik kunne stadig nå en dømt-til-afvisning request.
@@ -147,6 +157,8 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
         else if (data?.errorCode === "contract_extension_cap_reached") {
           setExtendCapped(true);
           setExtendCapSeason(data?.errorParams?.maxSeason ?? null);
+        } else if (/** @type {any} */ (data)?.errorCode === "rider_on_auction_contract_expired") {
+          setExtendImpossible(true);
         }
       } catch { /* stille — fane-skiftet forsøger igen og viser den rigtige fejl */ }
       finally { if (!cancelled) setExtendCapChecking(false); }
@@ -297,7 +309,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
     extend: t("actionModal.tabs.extend"),
     move: t("actionModal.tabs.move"),
   };
-  const tabKeys = ["auction", "transfer", "extend", "release", ...(canMoveSquad ? ["move"] : [])];
+  const tabKeys = ["auction", "transfer", ...(extendImpossible ? [] : ["extend"]), "release", ...(canMoveSquad ? ["move"] : [])];
 
   return (
     <div className="fixed inset-0 z-modal flex items-center justify-center p-4">
@@ -354,7 +366,9 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
               );
             })}
           </div>
-          {activeTab === "auction" && (
+          {activeTab === "auction" && seasonChange?.paused && <AuctionPauseNotice change={seasonChange} />}
+          {activeTab === "auction" && !seasonChange?.paused && retiree && <RetireeAuctionNotice limit={retiree} className={retiree.possible ? "mb-3" : ""} />}
+          {activeTab === "auction" && !seasonChange?.paused && retiree?.possible !== false && (
             <div>
               <p className="text-cz-2 text-xs mb-3">{t("actionModal.auction.description")}</p>
               {/* #778: flash-auktion på egne ryttere fra holdsiden — kun under Deadline Day */}
@@ -397,6 +411,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
                         maxHours: endTimeIssue.maxHours,
                         openHour: formatHour(endTimeIssue.openHour),
                         closeHour: formatHour(endTimeIssue.closeHour),
+                        boundaryAt: endTimeIssue.boundaryAt,
                       })}
                     </p>
                   )}
@@ -565,10 +580,12 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
 // til "Min situation"-fanen, hvor rytteren står som sælger.
 function OwnAuctionBadge({ auction }) {
   const { t } = useTranslation(["team", "auctions", "rider"]);
+  const paused = useAuctionSeasonChange()?.paused; // #8875
   const [timeLeft, setTimeLeft] = useState("");
 
   useEffect(() => {
     function update() {
+      if (paused) { setTimeLeft(t("auctions:seasonChange.pausedTimer")); return; }
       const diff = new Date(auction.calculated_end) - new Date();
       if (diff <= 0) { setTimeLeft(t("auctions:timer.expired")); return; }
       const h = Math.floor(diff / 3600000);
@@ -583,14 +600,14 @@ function OwnAuctionBadge({ auction }) {
     update();
     const tick = setInterval(update, 1000);
     return () => clearInterval(tick);
-  }, [auction.calculated_end, t]);
+  }, [auction.calculated_end, t, paused]);
 
   return (
     <Link
       to="/auctions?tab=my-situation"
       onClick={e => e.stopPropagation()}
       title={t("team:squad.ownAuctionTooltip", { price: formatNumber(auction.current_price), timeLeft })}
-      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
+      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap group-data-[two-lines]/table:flex-wrap group-data-[two-lines]/table:shrink text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
     >
       {t("rider:badges.label.auction")}
       <span className="font-mono normal-case tracking-normal">{formatNumber(auction.current_price)}</span>
@@ -613,7 +630,7 @@ function OwnTransferListingBadge({ listing }) {
       to="/transfers?tab=market"
       onClick={e => e.stopPropagation()}
       title={t("team:squad.ownTransferListingTooltip", { price: formatNumber(listing.asking_price) })}
-      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
+      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap group-data-[two-lines]/table:flex-wrap group-data-[two-lines]/table:shrink text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
     >
       {t("rider:badges.label.listed")}
       <span className="font-mono normal-case tracking-normal">{formatNumber(listing.asking_price)}</span>
@@ -625,8 +642,13 @@ function OwnTransferListingBadge({ listing }) {
 // ville rulle vandret (data-sums="split", useRolesFit), må enheden falde ned under tallet.
 // Selve tallet har ingen mellemrum, der kan brydes ved, så det står altid i ét stykke.
 const SUM_ONE_LINE = "whitespace-nowrap group-data-[sums=split]/squad:whitespace-normal";
-function SumCz({ children }) {
-  return <span className={`max-sm:text-[13px] ${SUM_ONE_LINE}`}>{children}</span>;
+// #9329: samme regel på den fælles tabel. Den sætter selv data-two-lines og data-sums, når alt
+// undtagen evnerne ikke kan være i rammen på én linje (useColumnWidths).
+const SUM_ONE_LINE_STANDARD = "whitespace-nowrap group-data-[sums=split]/table:whitespace-normal";
+/** En tekst, der må stå på to linjer dér (Kontrakt, Bedste rolle nu, knappen). */
+const TWO_LINE_TEXT = "inline-block leading-tight group-data-[two-lines]/table:w-min group-data-[two-lines=small]/table:text-xs";
+function SumCz({ children, line = SUM_ONE_LINE }) {
+  return <span className={`max-sm:text-[13px] ${line}`}>{children}</span>;
 }
 
 // Kolonnerne yderst i Overblik og navnet holder 8 px luft; resten holder 4 px på hver side.
@@ -734,7 +756,13 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
 
   const hasTransfers = incomingRiders.length > 0 || outgoingRiders.length > 0;
 
-  const flagAtName = tableMode === "overview" && !isMobile;
+  // #9329: den fælles tabel bag `table_team_9329`, kun på computer. Dér står flaget i sin
+  // egen faste kolonne foran navnet, og hver celle har én værdi på én linje.
+  const standard = tableEngine.standard === true;
+  const flagAtName = tableMode === "overview" && !isMobile && !standard;
+  const sumLine = standard ? SUM_ONE_LINE_STANDARD : SUM_ONE_LINE;
+  // Navnecellen på den fælles tabel er almindelig tekst, så prikken skal have sin egen form dér.
+  const dot = `w-2 h-2 rounded-full shrink-0 ${standard ? "inline-block me-1.5" : ""}`;
   const nameColumn = {
     key: "name",
     header: t("squad.headers.rider"),
@@ -749,8 +777,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         {/* #9447 (ejer 17/12): på computer står flaget ved navnet i Overblik. Flaget bærer
             landets navn som title og aria-label. Evner har stadig sin egen kolonne. */}
         {flagAtName && <NationCell code={r.nationality_code} flagOnly className="shrink-0" />}
-        {r._isIncoming && <span className="w-2 h-2 rounded-full bg-cz-success shrink-0" />}
-        {r._isOutgoing && <span className="w-2 h-2 rounded-full bg-cz-danger shrink-0" />}
+        {r._isIncoming && <span className={`${dot} bg-cz-success`} />}
+        {r._isOutgoing && <span className={`${dot} bg-cz-danger`} data-testid="squad-outgoing-dot" />}
         <RiderLink id={r.id} stopPropagation
           className="text-cz-1 hover:text-cz-accent-t transition-colors">
           {r.firstname} {r.lastname}
@@ -793,7 +821,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     compact: true,
     render: (r) => {
       const { role } = riderBestRole(r);
-      return role ? <span data-best-role="" className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+      return role && standard ? <span data-best-role="" className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines short text={tTypes(`types.${role}`)} /></span>
+        : role ? <span data-best-role="" className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
     },
   };
 
@@ -812,11 +841,11 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     // Én linje, når der er plads, ellers under hinanden (useRolesFit sætter data-roles).
     render: (r) => (
       <>
-        <span className="group-data-[roles=stacked]/squad:hidden">
+        <span className="group-data-[roles=stacked]/squad:hidden group-data-[two-lines]/table:hidden">
           <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" className="sm:whitespace-nowrap" />
         </span>
-        <span className="hidden group-data-[roles=stacked]/squad:inline">
-          <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" className="group-data-[wrap=tight]/squad:whitespace-normal!" />
+        <span className="hidden group-data-[roles=stacked]/squad:inline group-data-[two-lines]/table:inline">
+          <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" twoLines={standard} className={`group-data-[wrap=tight]/squad:whitespace-normal! ${standard ? TWO_LINE_TEXT : ""}`} />
         </span>
       </>
     ),
@@ -852,7 +881,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     foldValue: (r) => (
       <SquadPhoneLine key="nation" code={r.nationality_code} age={getRiderAge(r.birthdate, seasonYear)} role={riderBestRole(r).role} />
     ),
-    render: (r) => <NationCell code={r.nationality_code} />,
+    render: (r) => <NationCell code={r.nationality_code} flagOnly={standard} />,
   };
   const potentialColumn = {
     key: "potential",
@@ -899,7 +928,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       summary: (rows) => {
         const age = averageAge(rows.map((r) => getRiderAge(r.birthdate, seasonYear)));
         return age == null ? null : (
-          <span className={`font-normal text-cz-2 ${SUM_ONE_LINE}`}>
+          <span className={`font-normal text-cz-2 ${sumLine}`}>
             {t("squad.summary.averageAge", { age: formatNumber(age, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
           </span>
         );
@@ -915,7 +944,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       // #9447: aldrig guld-tal (TASTE P3). CZ$ står kun i sumlinjen (ejer 17/12).
       render: (r) => <span className="text-cz-1 font-semibold">{formatNumber(getRiderMarketValue(r))}</span>,
       summaryKeep: true,
-      summary: (rows) => <SumCz>{formatCz(sumOf(rows.map((r) => getRiderMarketValue(r))))}</SumCz>,
+      summary: (rows) => <SumCz line={sumLine}>{formatCz(sumOf(rows.map((r) => getRiderMarketValue(r))))}</SumCz>,
     },
     {
       key: "salary",
@@ -925,7 +954,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       compact: true,
       render: (r) => <span className="text-cz-2">{formatNumber(r.salary || 0)}</span>,
       summaryKeep: true,
-      summary: (rows) => <SumCz>{formatCz(sumOf(rows.map((r) => r.salary)))}</SumCz>,
+      summary: (rows) => <SumCz line={sumLine}>{formatCz(sumOf(rows.map((r) => r.salary)))}</SumCz>,
     },
     // #3956: popularitet var kun synlig på markedet/rytterprofilen (#3622) —
     // spillere efterspurgte den på holdoversigten (samme rå riders.popularity-
@@ -938,7 +967,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: reputationOn ? "reputation" : "popularity",
       numeric: !reputationOn, // ordet står til venstre som anden tekst
       compact: true,
-      render: (r) => <ReputationValue rider={r} enabled={reputationOn} t={t} />,
+      render: (r) => <span className="group-data-[two-lines=small]/table:text-xs"><ReputationValue rider={r} enabled={reputationOn} t={t} /></span>,
     },
     // #1482: Status — alder + ind-/udgående som skanbare badges.
     // #1531: skade-badge når rytteren er skadet (injured_until i fremtiden).
@@ -952,7 +981,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       header: t("squad.headers.badges"),
       compact: true,
       render: (r) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={`flex flex-wrap items-center gap-1 ${standard ? "group-data-[two-lines]/table:w-min group-data-[two-lines]/table:min-w-[4.25rem] group-data-[two-lines=tight]/table:min-w-[4.125rem] group-data-[two-lines=small]/table:min-w-[3.875rem] group-data-[two-lines]/table:gap-0.5" : ""}`}>
           <RiderBadges badges={[
             isRiderInjured(r.injured_until) && "injured",
             r.is_academy && "academy",
@@ -969,7 +998,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
           {/* #3810: egen aktiv transferliste-annonce — badge + udbudspris, link til markedet. */}
           {!r._isIncoming && ownTransferListings[r.id] && <OwnTransferListingBadge listing={ownTransferListings[r.id]} />}
           {/* #8153: frigivelsen er bestilt midt i et etapeloeb; han forlader holdet efter sidste etape. */}
-          {!r._isIncoming && <LeavingAfterRaceBadge pending={pendingReleases[r.id]} />}
+          {!r._isIncoming && <LeavingAfterRaceBadge pending={pendingReleases[r.id]} className={standard ? "group-data-[two-lines]/table:whitespace-normal" : ""} />}
         </div>
       ),
     },
@@ -982,14 +1011,16 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       header: t("squad.headers.contract"),
       sortKey: "contract_end_season",
       compact: true,
-      render: (r) => (
-        <span className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>
+      render: (r) => (standard && r.contract_end_season != null && !isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? (
+        <span className={`text-cz-2 ${TWO_LINE_TEXT}`}><TwoLines short text={t("squad.headers.contractUntil", { season: r.contract_end_season })} /></span>
+      ) : (
+        <span className={`text-cz-2 ${WRAP_WHEN_TIGHT} group-data-[two-lines=small]/table:text-xs`}>
           {r.contract_end_season == null ? "—"
             : isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? t("squad.headers.contractExpired") /* #6638 */
             // Brydes kontrakten, bliver sæsonnummeret hos ordet foran ("Til / sæson 7").
             : t("squad.headers.contractUntil", { season: r.contract_end_season }).replace(/ (\S+)$/, "\u00a0$1")}
         </span>
-      ),
+      )),
     },
     {
       key: "action",
@@ -1001,8 +1032,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         // navnet brød midt i et ord. "Navnet er helligt" (ejer 25/7) vinder
         // over knappens een-linjes-form.
         <button onClick={(e) => { e.stopPropagation(); onSelectRider(r); }}
-          className={`px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px] bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal ${WRAP_WHEN_TIGHT}`}>
-          {t("squad.actionButton")}
+          className={`${standard ? "px-2 group-data-[two-lines]/table:px-1.5 h-[26px] group-data-[two-lines]/table:h-[34px] pointer-coarse:h-11!" : "px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px]"} bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal ${WRAP_WHEN_TIGHT}`}>
+          {standard ? <span className={TWO_LINE_TEXT}><TwoLines short text={t("squad.actionButton")} /></span> : t("squad.actionButton")}
         </button>
       ) : null),
     },
@@ -1041,6 +1072,18 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // Evner er flyttet til DataTable's `viewModes` (nedenfor), så på mobil står den
   // i chip-rækken, og en tom toolbar-række på 44 px ville være ren chrome.
   const groupFilterToolbar = squadGroupFilterToolbar(squadFilter, viewRiders);
+  /* #1095: segmenteret nuværende/kommende-visning */
+  const seasonPicker = hasTransfers && (
+    <Segmented
+      label={t("squad.view.ariaLabel")}
+      value={squadView}
+      onChange={(view) => { setSquadView(view); setPickedAction(null); }}
+      options={[
+        { value: "current", label: t("squad.view.current", { count: currentCount }) },
+        { value: "upcoming", label: t("squad.view.upcoming", { count: upcomingCount }) },
+      ]}
+    />
+  );
   const squadToolbar = (groupFilterToolbar || hasTransfers) ? (
     <>
       {/* #1929-redesign: gruppe-filtre — inkludér/ekskludér seniorer og
@@ -1052,20 +1095,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
           #5075: markup + state udtrukket, delt med Stats-fanen.
           #5631: Senior / U23 / Junior, se SquadGroupFilter.tsx. */}
       {groupFilterToolbar}
-
-      {/* #1095: segmenteret nuværende/kommende-visning */}
-      {hasTransfers && (
-        <Segmented
-          label={t("squad.view.ariaLabel")}
-          value={squadView}
-          onChange={(view) => { setSquadView(view); setPickedAction(null); }}
-          options={[
-            { value: "current", label: t("squad.view.current", { count: currentCount }) },
-            { value: "upcoming", label: t("squad.view.upcoming", { count: upcomingCount }) },
-          ]}
-        />
-      )}
-
+      {seasonPicker}
     </>
   ) : null;
 
@@ -1080,6 +1110,27 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     ],
   };
 
+  // #9329: alle kolonner i én tabel med evnerne sidst. Evner skjuler kun kolonner i
+  // visningen, så spillerens gemte rækkefølge er den samme i begge.
+  const standardColumns = standard
+    ? standardSquadColumns([...overviewColumns, ...abilityColumns], (key) => tRider(`racePreview.derived.${key}`))
+    : null;
+  const standardViews = {
+    ...squadViewModes,
+    computer: true,
+    options: squadViewModes.options.map((option) => (option.value === "abilities" ? { ...option, hidden: SQUAD_ABILITIES_VIEW_HIDDEN, shown: abilityColumns.filter((c) => standardColumns?.some((s) => s.key === c.key && s.slot === "abilities")).map((c) => c.key) } : option)),
+  };
+  // Samme knapper som i dag, i tabellens egen titellinje.
+  const standardTitleBar = (columnsControl) => (
+    <div className="flex items-start gap-x-3 border-b border-cz-border ps-4">
+      <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 py-1.5">
+        {groupFilterToolbar}
+        {seasonPicker}
+        <Segmented {...squadViewModes} />
+      </div>
+      <TableTitleBar page="team" columns={columnsControl} className="shrink-0 border-b-0!" />
+    </div>
+  );
 
   const rolesRef = useRolesFit(flagAtName && tableEngine.ready,
     `${i18n.language}|${tableEngine.on}|${estimateOn}|${prognosisOn}|${reputationOn}|${displayRiders.map((r) => r.id).join()}`);
@@ -1131,7 +1182,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         <EngineDataTable
           engine={tableEngine}
           label={t("tabs.squad", { count: displayRiders.length })}
-          columns={columns}
+          columns={standard ? standardColumns : columns}
           rows={tableEngine.ready ? displayRiders : []}
           rowKey={(r) => r.id}
           mobileDefaults={mobileDefaults}
@@ -1152,6 +1203,14 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
           count={t("squad.count", { count: displayRiders.length })}
           /* #9447: summen under sin egen kolonne. Evne-visningen har intet at lægge sammen. */
           summaryLabel={tableMode === "overview" ? t("squad.summary.total", { count: displayRiders.length }) : null}
+          standardProps={{
+            tableId: "team",
+            columnGroups: [{ key: "abilities", label: t("squad.mode.abilities") }],
+            views: standardViews,
+            titleBar: standardTitleBar,
+            twoLinesWhenNarrow: true,
+            measureKey: squadView,
+          }}
         />
       )}
     </div>
@@ -1188,7 +1247,12 @@ export function TeamPage() {
   const [loading, setLoading] = useState(true);
   // #9074: motoren vælges samtidig med at data hentes (højst 800 ms, ellers den
   // gamle tabel), så Trup aldrig skifter tabel, efter rytterne står på skærmen.
-  const tableEngine = useTanstackTableEngine();
+  // #9329: computeren følger tabellens egen kontakt (table_team_9329). Telefonen beholder
+  // dagens tabel, også når kontakten er tændt (ejer 23/12).
+  const isMobile = useIsMobileViewport();
+  const ownTable = useTableEngine("team", { shared: true });
+  const phoneTable = useTanstackTableEngine();
+  const tableEngine = isMobile ? phoneTable : ownTable;
   const [ddActive, setDdActive] = useState(false);
   // #5748: rytteren "Move squad"-dialogen er åben for (null = lukket).
   const [moveSquadRider, setMoveSquadRider] = useState(null);

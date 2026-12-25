@@ -52,6 +52,8 @@ export interface RouteGridRace {
   id: string;
   name: string;
   gameDayStart?: number | null;
+  gameDayEnd?: number | null;
+  raceClass?: string | null;
   demandVector?: Record<string, number> | null;
   withdrawn?: boolean;
   didNotStart?: boolean;
@@ -145,9 +147,42 @@ export function activeSeasonNumber(seasons: SeasonOption[] | null | undefined): 
   return (seasons || []).find((s) => s.status === "active")?.number ?? null;
 }
 
+/**
+ * Saesonmenuen (ejer 24/12): alle saesoner, den nyeste foerst, med den tekst hver af dem skal have. Peger adressen
+ * paa en saeson, der ikke er oprettet, staar den ogsaa i menuen, saa menuen aldrig viser en anden end siden.
+ */
+export type SeasonMenuKind = "current" | "upcoming" | "previous" | "other";
+export function seasonMenu(seasons: SeasonOption[] | null | undefined, active: number | null, current: number | null): Array<{ number: number; kind: SeasonMenuKind }> {
+  const numbers = new Set((seasons || []).map((s) => s.number));
+  if (current != null) numbers.add(current);
+  const kindOf = (n: number): SeasonMenuKind => {
+    if (active == null || !(seasons || []).some((s) => s.number === n)) return "other";
+    if (n === active) return "current";
+    if (n > active) return "upcoming";
+    return n === active - 1 ? "previous" : "other";
+  };
+  return [...numbers].sort((a, b) => b - a).map((number) => ({ number, kind: kindOf(number) }));
+}
+
 /** Saesonen der vises: et eksplicit valg, ellers den aktive. */
 export function viewedSeason(choice: number | null, seasons: SeasonOption[] | null | undefined): number | null {
   return choice ?? activeSeasonNumber(seasons);
+}
+
+/** Datoen for holdets foerste loeb i saesonen, eller null, mens kalenderen mangler. */
+export function firstRaceDate(races: Array<{ gameDayStart?: number | null }>, dayDates: Array<{ gameDay: number; date: string }>): string | null {
+  const days = races.map((r) => r.gameDayStart).filter((d): d is number => typeof d === "number");
+  if (!days.length) return null;
+  const first = Math.min(...days);
+  return dayDates.find((d) => d.gameDay === first)?.date ?? null;
+}
+
+/** Datoen for holdets sidste loebsdag i saesonen, eller null, mens kalenderen mangler. */
+export function lastRaceDate(races: Array<{ gameDayEnd?: number | null }>, dayDates: Array<{ gameDay: number; date: string }>): string | null {
+  const days = races.map((r) => r.gameDayEnd).filter((d): d is number => typeof d === "number");
+  if (!days.length) return null;
+  const last = Math.max(...days);
+  return dayDates.find((d) => d.gameDay === last)?.date ?? null;
 }
 
 interface MatrixColumnLike {

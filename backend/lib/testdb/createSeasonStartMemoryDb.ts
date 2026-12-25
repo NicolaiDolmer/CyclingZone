@@ -62,9 +62,12 @@ export function createSeasonStartMemoryDb(db: Tables) {
       },
       or(expression: string) {
         const interest = /^last_interest_season_id\.is\.null,last_interest_season_id\.neq\.(.+)$/.exec(expression);
+        const seasonLoans = /^status\.eq\.active,last_interest_season_id\.eq\.(.+)$/.exec(expression);
         const test = interest
           ? (r: Row) => r.last_interest_season_id == null || r.last_interest_season_id !== interest[1]
-          : OR_FILTERS[expression];
+          : seasonLoans
+            ? (r: Row) => r.status === "active" || r.last_interest_season_id === seasonLoans[1]
+            : OR_FILTERS[expression];
         if (!test) throw new Error(`Memory db: unsupported or(${expression})`);
         return where(test);
       },
@@ -123,29 +126,22 @@ export function createSeasonStartMemoryDb(db: Tables) {
       db.finance_transactions.push({ ...entry, team_id: args.p_team_id, after_balance: team.balance });
       return Promise.resolve({ data: team.balance, error: null });
     }
-    if (name === "create_emergency_loan_atomic") {
-      // Samme regnestykke som database/2026-07-10-emergency-loan-idempotency.sql, i hele tal.
-      const debt = db.loans
-        .filter((l) => l.team_id === args.p_team_id && l.status === "active")
-        .reduce((sum, l) => sum + Number(l.amount_remaining), 0);
-      const pct = Math.round(Number(args.p_origination_fee_pct) * 10_000);
-      const headroom = Math.max(0, Number(args.p_debt_ceiling) - debt);
-      const principal = Math.min(Number(args.p_amount_needed), Math.floor((headroom * 10_000) / (10_000 + pct)));
-      if (principal <= 0) return Promise.resolve({ data: null, error: null });
-      const fee = Math.round((principal * pct) / 10_000);
-      const loan = {
-        id: `loan-${nextId++}`, team_id: args.p_team_id, loan_type: "emergency", principal, origination_fee: fee,
-        interest_rate: args.p_interest_rate, amount_remaining: principal + fee, seasons_remaining: 1,
-        status: "active", season_id: args.p_season_id,
-      };
-      db.loans.push(loan);
-      return Promise.resolve({ data: { ...loan }, error: null });
-    }
     if (name === "defer_system_release_9258") {
       db.pending_rider_releases.push({
         id: `release-${nextId++}`, rider_id: args.p_rider_id, team_id: args.p_team_id, status: "pending",
       });
       return Promise.resolve({ data: { status: "pending" }, error: null });
+    }
+    if (name === "release_expired_rider_8875") {
+      const rider = db.riders.find((r) => r.id === args.p_rider_id && r.team_id === args.p_team_id && !r.pending_team_id
+        && r.contract_end_season != null && Number(r.contract_end_season) <= Number(args.p_season_number));
+      if (!rider) return Promise.resolve({ data: "changed", error: null });
+      if ((db.auctions ?? []).some((a) => a.rider_id === rider.id && ["active", "extended"].includes(String(a.status)))) {
+        return Promise.resolve({ data: "on_auction", error: null });
+      }
+      Object.assign(rider, { team_id: null, pending_team_id: null, salary: null, contract_length: null,
+        contract_end_season: null, acquired_at: null, ...(rider.is_academy === true ? { is_academy: false } : {}) });
+      return Promise.resolve({ data: "released", error: null });
     }
     throw new Error(`Memory db: unsupported rpc ${name}`);
   }

@@ -45,7 +45,7 @@ const SECTION_DEFS = [
       "salary",
       "negativeInterest",
       "debtCeiling",
-      "emergencyLoan",
+      "uncoveredWages",
       { id: "divisionBonus", kind: "table" },
     ],
   },

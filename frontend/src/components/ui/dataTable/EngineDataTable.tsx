@@ -17,13 +17,17 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type 
 import { DataTable as DataTableJs } from "../DataTable.jsx";
 import { fetchPlayerFeatureFlags } from "../../../lib/playerFeatureFlags.js";
 import { loadWithRetry } from "../../../lib/lazyWithRetry.js";
+import { getSession } from "../../../lib/supabase";
 import {
   FLAG_WAIT_CAP_MS,
+  anyStandardOn,
   decideEngine,
   defaultEngineStorage,
   engineAfterCap,
+  readAccountStandardOn,
   readCachedEngine,
   readStandardOn,
+  writeAccountStandardOn,
   writeCachedEngine,
   writeStandardOn,
 } from "../../../lib/tanstackTableEngine.ts";
@@ -102,6 +106,16 @@ export function useTanstackTableEngine(enabled = true): TableEngine {
 
 // ── #9329 · Den færdige tabel bag tabellens EGEN kontakt ─────────────────────
 
+/** Den indloggede konto, læst lokalt. null = ingen eller ukendt konto. */
+async function currentUserId(): Promise<string | null> {
+  try {
+    const { data } = await getSession();
+    return data?.session?.user?.id ?? null;
+  } catch {
+    return null; // catch-ok: ukendt konto = intet huskes, og svaret afgør tabellen som før.
+  }
+}
+
 let LoadedStandardDataTable: ComponentType<AnyProps> | null = null;
 let standardLoading: Promise<void> | null = null;
 
@@ -124,6 +138,8 @@ function loadStandardDataTable(): Promise<void> {
 export interface StandardTableEngine extends TableEngine {
   /** Tabellens egen kontakt er tændt, og den færdige tabel er hentet. */
   standard: boolean;
+  /** Motoren, som den er uden tabellens egen kontakt. Til en side, hvor telefonen skal være som før. */
+  before: TableEngine;
 }
 
 /**
@@ -133,22 +149,40 @@ export interface StandardTableEngine extends TableEngine {
  * `tanstack_table_9074` (`shared: true`); alle andre tegner den nuværende tabel uden
  * at vente på noget.
  *
- * #9516: kun det friske svar for den indloggede spiller kan tænde den færdige tabel.
- * Et husket "tændt" på enheden henter kun modulet i forvejen og venter højst
- * FLAG_WAIT_CAP_MS på svaret. Enheden kan deles af flere spillere, og kontakten kan
- * være slukket siden sidst; et husket svar må derfor aldrig låse tabellen.
+ * #9516: et husket "tændt" på ENHEDEN tænder aldrig den færdige tabel; det henter kun
+ * modulet i forvejen. Enheden kan deles af flere spillere.
+ * #9329 (24/12): et husket "tændt" for KONTOEN tænder den straks. Ellers fik en spiller
+ * med kontakten tændt den gamle tabel, hver gang svaret tog over FLAG_WAIT_CAP_MS.
+ * Slukkes kontakten, slettes mindet, når svaret kommer, og næste indlæsning viser den
+ * gamle. Står rækkerne på skærmen, skifter tabellen aldrig.
  */
 export function useTableEngine(id: TableId, { shared = false }: { shared?: boolean } = {}): StandardTableEngine {
   const base = useTanstackTableEngine(shared);
   const { rowsShown } = base;
-  const [standard, setStandard] = useState<boolean | null>(() => (readStandardOn(defaultEngineStorage(), id) ? null : false));
+  const [standard, setStandard] = useState<boolean | null>(() => (anyStandardOn(defaultEngineStorage(), id) ? null : false));
   useEffect(() => {
     let current = true;
+    let answered = false;
+    const storage = defaultEngineStorage();
+    const onDevice = readStandardOn(storage, id);
     const choose = (on: boolean) => {
       if (current) setStandard((prev) => decideEngine(prev, on, rowsShown.current));
     };
-    // Kun en forhåndshentning: valget venter på det friske svar herunder.
-    if (readStandardOn(defaultEngineStorage(), id)) {
+    const account = currentUserId();
+    const remembered = account.then((userId) => readAccountStandardOn(storage, id, userId));
+    void remembered.then((on) => {
+      if (!current || answered) return;
+      // Kontoen har ikke tabellen, og enheden venter ikke på et svar: tegn som før med det samme.
+      if (!on) return onDevice ? undefined : choose(false);
+      return loadStandardDataTable().then(
+        () => { if (!answered) choose(true); },
+        () => {
+          // catch-ok: det friske svar henter igen; ellers vælger loftet den nuværende tabel.
+        },
+      );
+    });
+    // Enhedens minde er kun en forhåndshentning: valget venter på kontoen eller svaret.
+    if (onDevice) {
       loadStandardDataTable().catch(() => {
         // catch-ok: det friske svar henter igen, hvis kontakten er tændt.
       });
@@ -156,10 +190,19 @@ export function useTableEngine(id: TableId, { shared = false }: { shared?: boole
     const cap = setTimeout(() => {
       if (current) setStandard((prev) => engineAfterCap(prev));
     }, FLAG_WAIT_CAP_MS);
-    void fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => {
-      if (!current) return;
+    void fetchPlayerFeatureFlags().then(async (flags: Record<string, boolean>) => {
+      const known = typeof flags[tableFlagKey(id)] === "boolean";
+      // Kontakterne kunne ikke læses: har kontoen tabellen, beholdes både den og mindet.
+      if (!known && (await remembered)) return;
+      answered = true;
       const on = flags[tableFlagKey(id)] === true;
-      writeStandardOn(defaultEngineStorage(), id, on);
+      writeStandardOn(storage, id, on);
+      // Svaret huskes kun, hvis det er samme konto før og efter kaldet.
+      void Promise.all([account, currentUserId()]).then(([before, after]) => {
+        if (known && before === after) writeAccountStandardOn(storage, id, before, on);
+      });
+      // Svaret er gemt, også når spilleren er gået videre; kun en åben side skal tegnes.
+      if (!current) return;
       if (!on) return choose(false);
       return loadStandardDataTable().then(
         () => choose(true),
@@ -171,8 +214,8 @@ export function useTableEngine(id: TableId, { shared = false }: { shared?: boole
       clearTimeout(cap);
     };
   }, [id, rowsShown]);
-  if (standard === true) return { ...base, on: true, ready: true, standard: true };
-  return { ...base, ready: standard === false && base.ready, standard: false };
+  if (standard === true) return { ...base, on: true, ready: true, standard: true, before: base };
+  return { ...base, ready: standard === false && base.ready, standard: false, before: base };
 }
 
 export function EngineDataTable({

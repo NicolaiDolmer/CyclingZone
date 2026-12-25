@@ -346,6 +346,23 @@ test("pickGroups: 25 grupper i finalen = front + hoejst 3 + din gruppe, resten s
   assert.deepEqual(pickGroups(spread).shown.map((g) => g.groupId), ["g0", "g1", "g2", "g3", "g12"]);
 });
 
+test("#6350: den valgte meldings gruppe staar altid paa listen, og listen bliver ikke laengere", () => {
+  const groups = Array.from({ length: 9 }, (_, i) => ({ groupId: `g${i}`, gapS: i * 10, size: 3, front: i === 0, mine: i === 5 ? ["m1"] : [] }));
+  const ids = (keep?: string | null) => pickGroups(groups, 2, keep).shown.map((g) => g.groupId);
+  assert.deepEqual(ids(), ["g0", "g1", "g2", "g5"]);
+  assert.deepEqual(ids("g7"), ["g0", "g1", "g5", "g7"]);
+  assert.deepEqual(pickGroups(groups, 2, "g7").rest, { groups: 5, riders: 15, minGap: 20, maxGap: 80 });
+  for (const same of ["g0", "g1", "g5", "ukendt", null]) assert.deepEqual(ids(same), ids(), `${same} aendrer intet`);
+});
+
+test("#6350: den, der foerer, staar oeverst, ogsaa naar en anden gruppe er lige saa langt fremme", () => {
+  const groups = ["a", "b", "c"].map((groupId, i) => ({ groupId, gapS: i === 2 ? 30 : 0, size: 3, front: groupId === "b", mine: [] }));
+  assert.deepEqual(pickGroups(groups, 2).shown.map((g) => g.groupId), ["b", "a", "c"]);
+  // En gruppe, loggen ikke har maalt (#6350), taeller med i de samlede, men giver dem ikke et tal.
+  const many = [0, 10, 20, 30, 40, 50, 60].map((gapS, i) => ({ groupId: `g${i}`, gapS, size: 1, front: i === 0, mine: [] as string[], unmeasured: i === 3 || i === 6 }));
+  assert.deepEqual(pickGroups(many, 2).rest, { groups: 4, riders: 4, minGap: 40, maxGap: 50 });
+});
+
 test("enkeltstart: ingen gruppehistorie, ingen replay, ingen Final 5 km", () => {
   const s = story([
     ev(0, "stage_start", { exact_km: 0, exact_time: 0, distance_km: 20, field_count: 10, profile_type: "itt" }),
@@ -685,6 +702,29 @@ test("#6469 v2: selected outcome carries recorded causes and only the player's o
   assert.equal(curateMoments({ ...s, time_trial: true }, c, MAX_STORY_LINES, context).some(l => l.narratives?.length), false, "no group-racing explanation in time trials");
   const unnamed = curateMoments(s, { ...c, nameOf: () => null }, MAX_STORY_LINES, context).find(l => l.kind === "survived");
   assert.deepEqual(unnamed?.narratives?.map(n => n.key), ["cause.unchased"], "unresolved rider names never produce IDs or invented names");
+});
+
+
+test("#6469: a break caught in parts gives the same explanation once", () => {
+  const caught = (km: number, group: string, rider: string) => [
+    ev(km, "breakaway_caught", { group_id: group, rider_ids: [rider], exact_km: km, exact_time: km * 90 }),
+    ev(km, "group_merged", { group_id: group, into_group_id: "peloton-0", rider_ids: [rider], exact_km: km, exact_time: km * 90 }),
+  ];
+  const events = [
+    ev(0, "stage_start", { exact_km: 0, exact_time: 0, distance_km: 100, field_count: 12, profile_type: "hilly" }),
+    ev(40, "breakaway_formed", { group_id: "breakaway-0", rider_ids: ["m1", "b1"], exact_km: 40, exact_time: 3600 }),
+    ev(50, "gc_reaction", { team_id: "t-x", protected_rider_id: "w", rider_ids: ["m1", "b1"], status: "started", reason: "threat", exact_km: 50, exact_time: 4500 }),
+    ev(60, "gap_update", { group_id: "breakaway-0", gap_seconds: 0, exact_km: 60, exact_time: 5400 }),
+    ev(60, "gap_update", { group_id: "peloton-0", gap_seconds: 120, exact_km: 60, exact_time: 5520 }),
+    ...caught(70, "breakaway-1", "b1"), ...caught(71, "breakaway-0", "m1"),
+    ev(100, "finish", { exact_km: 100, exact_time: 9000, win_type: "bunch_sprint", top: [{ rider_id: "w", rank: 1, gap: 0 }, { rider_id: "m1", rank: 2, gap: 0 }, { rider_id: "b1", rank: 3, gap: 0 }] }),
+  ];
+  const results = [rr(1, "w", "Winner", "t-x", "2:30:00"), rr(2, "m1", "Mine", "t-me", "+0:00"), rr(3, "b1", "Climber", "t-y", "+0:00")];
+  const s = asStory(buildRaceStory({ events, timelineVersion: 2, results: results.map(r => ({ rider_id: String(r.rider_id), rank: Number(r.rank) })), startlist: ["m1", "b1", "w"] }));
+  assert.ok(s);
+  const line = curateMoments(s, castFrom(results, ROLES, 3, "t-me"), MAX_STORY_LINES, { events, teamNameById: new Map([["t-x", "Team X"]]) }).find(l => l.kind === "caught");
+  assert.deepEqual(line?.riderIds, ["b1", "m1"], "one line for both parts");
+  assert.deepEqual(line?.narratives?.map(x => x.key), ["cause.gc_threat"]);
 });
 
 

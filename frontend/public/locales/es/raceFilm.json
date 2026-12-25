@@ -2,6 +2,7 @@
   "title": "Película de la carrera",
   "meta": "Un reproductor · la ruta es la línea de tiempo",
   "play": "Reproducir",
+  "notTimed": "Sin medir",
   "chaptersAria": "Capítulos",
   "chapter": {
     "start": "Salida",
@@ -10,11 +11,26 @@
     "chase": "La persecución",
     "finale": "Final"
   },
+  "chase8824": {
+    "chaseOne": "{riders} ha tomado un relevo en el grupo perseguidor.",
+    "chaseMany": "{riders} han tomado relevos en el grupo perseguidor.",
+    "defendOne": "{riders} ha tomado un relevo en el grupo por delante de los perseguidores.",
+    "defendMany": "{riders} han tomado relevos en el grupo por delante de los perseguidores.",
+    "gapToNext": "La diferencia con el siguiente grupo por delante pasó de {from} a {to}.",
+    "gapStable": "La diferencia con el grupo más cercano por delante se mantiene en {to}.",
+    "gapAt": "Medido a los {km} km",
+    "front": "{gap} respecto al grupo de cabeza",
+    "threat": "{threats} amenaza en la general y el equipo de {rider} reacciona.",
+    "threatMany": "{threats} amenazan en la general y el equipo de {rider} reacciona.",
+    "evidence": "Ver las diferencias y los relevos del grupo"
+  },
   "report": {
     "title": "Qué pasó",
     "meta": "Pulsa una línea para saltar",
     "empty": "Pulsa Reproducir o elige un capítulo. El relato sigue a la película, así que nada se desvela antes de llegar.",
-    "ahead": "El resto de la etapa llega mientras avanza la película."
+    "ahead": "El resto de la etapa llega mientras avanza la película.",
+    "climbPace": "El ritmo en la subida era demasiado alto.",
+    "riderDropped": "{name} se descuelga"
   },
   "climb": {
     "gained": "{rider} gana tiempo en la subida.",
@@ -59,8 +75,8 @@
       "many": "¡{riders} atacan en {climb}!"
     },
     "away": {
-      "one": "{rider} se ha ido de {group}.",
-      "many": "{riders} se han ido de {group}."
+      "one": "{rider} ha abierto hueco con {group}.",
+      "many": "{riders} han abierto hueco con {group}."
     },
     "checkpoint": {
       "first": {
@@ -85,8 +101,16 @@
       "many": "{riders} han enlazado con {group}."
     },
     "caught": {
-      "one": "Se acabó para {rider}. Le ha alcanzado {group}.",
-      "many": "Se acabó para {riders}. Les ha alcanzado {group}."
+      "one": "{rider} ha sido alcanzado por {group}.",
+      "many": "{riders} han sido alcanzados por {group}."
+    },
+    "caughtFinish": {
+      "one": "{rider} es alcanzado por {group} justo antes de la meta.",
+      "many": "{riders} son alcanzados por {group} justo antes de la meta."
+    },
+    "caughtWhy": {
+      "alone": "Iba solo contra un grupo grande.",
+      "few": "El grupo de delante solo tenía {count} corredores contra un grupo grande."
     },
     "dropped": {
       "cracked": {
@@ -98,8 +122,8 @@
         "many": "{riders} no tienen más fuerzas y pierden contacto con {group}."
       },
       "outpaced": {
-        "one": "{rider} no puede seguir el ritmo de {group}.",
-        "many": "{riders} no pueden seguir el ritmo de {group}."
+        "one": "{rider} no aguanta el ritmo y {group} se le va.",
+        "many": "{riders} no aguantan el ritmo y {group} se les va."
       }
     },
     "held": {

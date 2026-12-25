@@ -24,12 +24,11 @@ const SEASON_PREVIEW_SORT_ACCESSORS = {
   interest: (row) => (row.loan_interest > 0 ? row.loan_interest : null),
   salary: (row) => row.salary_deduction ?? null,
   balance_after: (row) => row.balance_after ?? null,
-  emergency_loan: (row) => (row.needs_emergency_loan ? row.emergency_loan_amount ?? null : null),
   satisfaction: (row) => row.board_satisfaction ?? null,
 };
 // Beløbskolonner + tilfredshed viser "bedst/størst øverst" ved første klik.
 const SEASON_PREVIEW_DESC_FIRST_KEYS = new Set([
-  "balance", "sponsor", "interest", "salary", "balance_after", "emergency_loan", "satisfaction",
+  "balance", "sponsor", "interest", "salary", "balance_after", "satisfaction",
 ]);
 
 export default function AdminSeasonTab() {
@@ -532,7 +531,7 @@ export default function AdminSeasonTab() {
 
       <AdminSection title="Sæson-transition preview (næste sæson-start)">
         <p className="text-cz-3 text-xs mb-3">
-          v3.78: Sponsor, lånerenter og lønninger udbetales nu ved STARTEN af næste sæson (samtidig). Tabellen viser samlet cashflow ved sæsonskiftet i den rækkefølge engine&apos;n kører: balance + sponsor − renter − løn = balance efter start. Nødlån oprettes hvis resultatet er negativt.
+          v3.78: Sponsor, lånerenter og lønninger udbetales nu ved STARTEN af næste sæson (samtidig). Tabellen viser samlet cashflow ved sæsonskiftet i den rækkefølge engine&apos;n kører: balance + sponsor − renter − løn = balance efter start. Er resultatet negativt, går saldoen under nul.
         </p>
         <div className="flex gap-3 mb-4 flex-wrap">
           <div className="flex-1">
@@ -567,8 +566,6 @@ export default function AdminSeasonTab() {
                     className="px-3 py-2 text-right">− Løn</SortableTh>
                   <SortableTh sortKey="balance_after" sort={seasonPreviewSort} sortDir={seasonPreviewSortDir} onSort={handleSeasonPreviewSort}
                     className="px-3 py-2 text-right">Balance efter start</SortableTh>
-                  <SortableTh sortKey="emergency_loan" sort={seasonPreviewSort} sortDir={seasonPreviewSortDir} onSort={handleSeasonPreviewSort}
-                    className="px-3 py-2 text-right">Nødlån?</SortableTh>
                   <SortableTh sortKey="satisfaction" sort={seasonPreviewSort} sortDir={seasonPreviewSortDir} onSort={handleSeasonPreviewSort}
                     className="px-3 py-2 text-right">Tilfredshed</SortableTh>
                   <SortableTh sortKey="rank" sort={seasonPreviewSort} sortDir={seasonPreviewSortDir} onSort={handleSeasonPreviewSort}
@@ -577,7 +574,7 @@ export default function AdminSeasonTab() {
               </thead>
               <tbody>
                 {sortedSeasonPreview.map(row => (
-                  <tr key={row.team_id} className={`border-b border-cz-border ${row.needs_emergency_loan ? "bg-cz-danger-bg" : ""}`}>
+                  <tr key={row.team_id} className={`border-b border-cz-border ${row.balance_after < 0 ? "bg-cz-danger-bg" : ""}`}>
                     <td className="px-3 py-2">
                       <p className="text-cz-1 font-medium">{row.team_name}</p>
                       <p className="text-cz-3">Div {row.division}</p>
@@ -590,11 +587,6 @@ export default function AdminSeasonTab() {
                     <td className="px-3 py-2 text-right text-cz-danger font-mono">-{row.salary_deduction?.toLocaleString("da-DK")}</td>
                     <td className={`px-3 py-2 text-right font-mono font-bold ${row.balance_after < 0 ? "text-cz-danger" : "text-cz-success"}`}>
                       {row.balance_after?.toLocaleString("da-DK")}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      {row.needs_emergency_loan
-                        ? <span className="text-cz-danger font-mono">+{row.emergency_loan_amount?.toLocaleString("da-DK")}</span>
-                        : <span className="text-cz-3">—</span>}
                     </td>
                     <td className="px-3 py-2 text-right font-mono">
                       <span className={row.board_satisfaction >= 70 ? "text-cz-success" : row.board_satisfaction >= 40 ? "text-cz-accent-t" : "text-cz-danger"}>

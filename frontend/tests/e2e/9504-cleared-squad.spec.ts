@@ -1,7 +1,7 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
-import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed, previewAssistantProposals } from "../../src/preview/planningWorkbenchMock.ts";
 
 // #9504: en ryddet trup kan gemmes på den nye planlægningsside, og gemmet fortæller serveren, at
 // løbet er ryddet (så assistenten ikke fylder det igen). Kører på dansk (stabilizePage).
@@ -18,7 +18,7 @@ type Body = { rider_ids?: string[]; cleared?: boolean; changes?: Array<{ raceId:
  * `answers`: prøvens egne svar, sat op FØR siden åbnes. Åbn aldrig siden og genindlæs den straks for at få dem med:
  * WebKit husker de afbrudte filer som fejlede, og appens chunk-reparation genindlæser så siden midt i prøven.
  */
-async function openPage(page: Page, { path = "/planning/workbench", cleared = [] as string[], unknown = false, answers = async () => {} } = {}): Promise<Body[]> {
+async function openPage(page: Page, { path = "/planning/workbench?show=list", cleared = [] as string[], unknown = false, answers = async () => {} } = {}): Promise<Body[]> {
   const saves: Body[] = [];
   const marks = new Set(cleared);
   const raceOf = (route: Route) => new URL(route.request().url()).pathname.split("/").at(-2)!;
@@ -46,6 +46,12 @@ async function openPage(page: Page, { path = "/planning/workbench", cleared = []
   await login(page);
   await page.goto(path);
   return saves;
+}
+
+// Knappen skifter mellem hovedet og den faste bjælke, når hovedet er rullet ud: vent, til den står stille.
+async function saveSquad(page: Page) {
+  await page.waitForTimeout(250);
+  await page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first().click();
 }
 
 // Billeder til PR'en (kun med SHOT_DIR): de røde rammer er tegnet på, ikke en del af siden.
@@ -84,7 +90,7 @@ test("Ryd udtagelse: konsekvensen står ved knappen, og den tomme trup kan gemme
   await expect(page.getByTestId("planning-clear-hint")).toHaveText(HINT);
   await shot(page, "ryd-foer-tryk", [page.getByTestId("planning-clear-hint"), clear]);
   await clear.click();
-  const save = page.getByRole("button", { name: "Gem trup" }).first();
+  const save = page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first();
   await expect(bench).toContainText(ONE);
   await shot(page, "ryddet", [bench.getByText(ONE, { exact: true }), save]);
   await expect(save).toBeEnabled();
@@ -107,7 +113,7 @@ test("et løb, der er tomt uden at være ryddet, kan ryddes og huskes (#9504)", 
   // Løbet ligger i en senere uge, som kan være foldet sammen i listen.
   if (!(await row.count())) for (const week of await page.locator('button[aria-expanded="false"]').filter({ hasText: /^Uge \d+/ }).all()) await week.click();
   const bench = await openRace(page, EMPTY_RACE);
-  const save = page.getByRole("button", { name: "Gem trup" }).first();
+  const save = page.getByRole("button", { name: "Gem trup" }).locator("visible=true").first();
   await expect(bench.getByRole("button", { name: "Ryd udtagelse" })).toBeVisible();
   await expect(bench.getByText(ONE, { exact: true })).toHaveCount(0);
   await expect(save).toBeDisabled();
@@ -129,6 +135,7 @@ test("Fjern udtagelser i Handlinger: antallet af løb står i sætningen, og lø
   expect(count).toBeGreaterThan(1);
   await shot(page, "fjern-menu", [item]);
   await item.click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await expect(page.getByTestId("planning-bulk-clear-outcome")).toHaveText(`Holdet stiller ikke op i ${count} løb, og assistenten fylder dem ikke.`);
   await shot(page, "fjern-kladde", [page.getByTestId("planning-bulk-draft")]);
   await page.getByTestId("planning-bulk-save").click();
@@ -148,7 +155,7 @@ test("rytterne taget ud én for én: assistenten udtager som før, og løbet sen
   for (const name of SMALL_SQUAD) await bench.getByRole("checkbox", { name: `Vælg ${name}` }).locator("visible=true").uncheck();
   await expect(bench).toContainText("Ingen ryttere udtaget. Assistenten udtager en hel trup, når løbet køres.");
   await expect(bench.getByText(ONE, { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0].rider_ids).toEqual([]);
   expect(saves[0]).not.toHaveProperty("cleared");
@@ -246,6 +253,7 @@ test("et løb ryddet i Handlinger-kladden: arbejdsfladen siger ikke samtidig, at
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await openRace(page, SMALL_RACE);
   await expect(page.getByTestId("planning-bulk-open-note")).toBeVisible();
   await expect(bench.getByText(/Assistenten fylder|assistenten fylder det ikke\.$/).filter({ hasNotText: "Ryd udtagelse:" })).toHaveCount(0);
@@ -260,7 +268,7 @@ test("kan serveren ikke se, om et tomt løb er ryddet, siger arbejdsfladen det, 
   await expect(bench).toContainText(UNKNOWN);
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
   await expect(bench).toContainText(ONE);
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]).toMatchObject({ rider_ids: [], cleared: true });
 });
@@ -323,7 +331,7 @@ async function clearAndLose(page: Page, state: { committed: boolean; reads: bool
   const bench = await openRace(page, RACE_NAME);
   await expect(bench).toContainText(FULL);
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   return bench;
 }
 
@@ -383,7 +391,7 @@ test("et afmeldt løb, gemt uden svar, derefter Kassér: listen viser, at holdet
   await expect(row).toContainText("Afmeldt");
   const bench = await openRace(page, RACE_NAME);
   await bench.getByRole("button", { name: "Foreslå trup" }).click();
-  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await saveSquad(page);
   await expect(bench.getByRole("alert")).toBeVisible();
   await bench.getByRole("button", { name: "Kassér ændringer" }).click();
   await expect(bench.getByTestId("planning-unsaved-marker")).toHaveCount(0);
@@ -440,6 +448,7 @@ test("Afmeld uden svar, og serveren har ikke afmeldt: løbet bliver i Handlinger
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   const draft = page.getByTestId("planning-bulk-draft");
   const before = (await draft.textContent()) ?? "";
   expect(before).toContain("fjernet i");
@@ -462,6 +471,7 @@ test("Massegem med trupper og afmeldinger, svaret på afmeldingerne går tabt: t
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-next").click();
   await page.getByTestId("planning-bulk-withdraw").click();
@@ -493,6 +503,7 @@ test("Massegem med trupper og afmeldinger uden svar, og sæsonen kan ikke hentes
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-season").click();
   await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
   await page.getByTestId("planning-bulk-menu").click();
   await page.getByTestId("planning-bulk-scope-next").click();
   await page.getByTestId("planning-bulk-withdraw").click();
@@ -534,6 +545,7 @@ for (const seasonReads of [true, false]) {
     await page.getByTestId("planning-bulk-menu").click();
     await page.getByTestId("planning-bulk-scope-season").click();
     await page.getByTestId("planning-bulk-clear").click();
+    await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
     await page.getByTestId("planning-bulk-save").click();
     await expect(page.getByTestId("planning-bulk-draft")).not.toContainText("Intet blev gemt");
     await page.getByTestId("planning-bulk-undo").click();
@@ -582,4 +594,59 @@ test("telefon: fortryder spilleren et løb med det samme, ender arket på det si
   await page.waitForTimeout(500);
   await expect(title).not.toHaveText(RACE_NAME);
   expect(new URL(page.url()).searchParams.get("race")).toBe(chosenId);
+});
+
+// ── #8419: gennemgangen før beta ────────────────────────────────────────────
+test("Kopiér og Foreslå trup står kun på fanen Trup, og forslagslinjen forsvinder ved gem (#8419)", async ({ page }) => {
+  const saves = await openPage(page, { answers: async () => {
+    await page.route("**/api/races/selection/auto/propose", (route) => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+      const body = request.postDataJSON();
+      return json(route, previewAssistantProposals(body.race_ids, body.overrides));
+    });
+  } });
+  const bench = await openRace(page, RACE_NAME);
+  const suggest = bench.getByRole("button", { name: "Foreslå trup" });
+  await expect(suggest).toBeVisible();
+  for (const tab of ["Taktik", "Formtop", "Startlister"]) {
+    await bench.getByTestId("planning-view-switch").getByRole("button", { name: tab }).click();
+    await expect(suggest).toHaveCount(0);
+  }
+  await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Trup" }).click();
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await suggest.click();
+  await expect(bench).toContainText("Forslag til trup.");
+  await saveSquad(page);
+  await expect.poll(() => saves.length).toBe(1);
+  await expect(bench).toContainText("Truppen er gemt.");
+  await expect(bench).not.toContainText("Forslag til trup.");
+});
+
+test("en kladde tæller ikke som gemt i sidehovedet, og gemmet kvitterer (#8419)", async ({ page }) => {
+  await openPage(page);
+  const head = page.getByText(/løb mangler en trup de næste 8 dage/).first();
+  const before = await head.innerText();
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click(); // løbene står på listen først
+  const draft = page.getByTestId("planning-bulk-draft");
+  await expect(draft).toContainText("Kladde.");
+  await expect(head).toHaveText(before);
+  await page.getByTestId("planning-bulk-save").click();
+  await expect(draft).toHaveText(/^Ændringerne i \d+ løb er gemt\.$/);
+  await expect(head).not.toHaveText(before);
+});
+
+test("Sæson: en skadet rytters celle siger det og tilbyder ingen roller (#8419)", async ({ page }) => {
+  const riders = PLANNING_SEASON_SEED.riders.map((r) => ({ ...r, injured: true }));
+  await openPage(page, { path: "/planning/workbench?mode=season", answers: async () => {
+    await page.route("**/api/races/selection/season**", (route) => route.request().method() === "OPTIONS" ? route.fallback() : json(route, { ...PLANNING_SEASON_SEED, riders }));
+  } });
+  const matrix = page.getByTestId("season-matrix-entries");
+  // Et løb, der ikke er startet: det første i gitteret er i gang og låst.
+  await matrix.locator("tbody button:not([disabled]):visible").and(page.getByTitle(/Grand Prix de Wallonie/)).first().click();
+  await expect(page.getByTestId("season-cell-injured")).toContainText("Skadede ryttere kan ikke udtages.");
+  await expect(page.getByRole("option")).toHaveCount(0);
 });

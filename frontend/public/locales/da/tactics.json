@@ -16,7 +16,12 @@
     "neutral": "Vurder undervejs",
     "let_go": "Overlad det til andre",
     "reacts": "Reagerer, hvis udbruddet truer {name}s klassement.",
-    "reactsNoLeader": "Reagerer, hvis udbruddet truer dit klassement."
+    "reactsNoLeader": "Reagerer, hvis udbruddet truer dit klassement.",
+    "reactsOneDay": "Holdet vurderer selv, hvornår det skal jage efter sejren.",
+    "mountainChase": "Dine hjælpere kører forrest og henter ind på udbruddet. Det koster dem kræfter, også i morgen.",
+    "mountainNeutral": "Holdet vurderer selv, hvornår det skal jage for {name}s klassement og for etapen.",
+    "mountainNeutralNoLeader": "Holdet vurderer selv, hvornår det skal jage for dit klassement og for etapen.",
+    "mountainLetGo": "Holdet jager aldrig. Dine hjælpere gemmer kræfterne til {name}."
   },
   "plan": {
     "gc": "Alle kører for din klassementsrytter og holder ham ude af problemer.",
@@ -55,10 +60,14 @@
     "toClimbUnnamed": "Til kategori {category} ved km {km}",
     "toLastTen": "Til de sidste 10 km",
     "lastTen": "De sidste 10 km",
+    "toFinish": "Til mål",
+    "breakNotFirst": "Udbruddet kan kun være hans første opgave.",
+    "tooManyTasks": "Han kan højst have tre opgaver.",
+    "nothingAfter": "Der kan ikke stå en opgave efter den her.",
     "tryBreak": "Prøv udbruddet",
     "sprintTrain": "Sprinttog",
     "notForRole": "Ikke for denne rolle.",
-    "noSprintCaptain": "Holdet har ingen spurtkaptajn.",
+    "noSprintCaptain": "Ingen rytter har rollen Sprinter.",
     "trainAfterBreak": "En rytter i udbruddet kan ikke trække spurten.",
     "quickNoOpeningTask": "Planen starter med en slutopgave.",
     "quickInvalidPlan": "Valget gør etapeplanen ugyldig.",
@@ -169,5 +178,13 @@
     "remove": "Fjern angrebet",
     "close": "Luk",
     "blocked": "Passer ikke ind i rækkefølgen i hans plan på denne etape"
+  },
+  "when7417": {
+    "button": "Vælg hvornår",
+    "aria": "Vælg hvornår: {part}, {name}",
+    "list": "Hvor skifter han opgave?",
+    "category": "Kategori {category}",
+    "km": "km {km}",
+    "noRoom": "Så forsvinder opgaven imellem."
   }
 }

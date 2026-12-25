@@ -329,7 +329,7 @@ export default function RacePageV6(props: RacePageV6Props) {
       {/* Udgave E: ét kort med striben som bund. Guld kun i stregen øverst og på den ene knap. */}
       <V6RaceHeroCard hero={spoiler.hero(hero)} aside={spoiler.heroAside} note={spoiler.heroNote} actionNote={tacticsSummary.note} lockWarning={lockWarning} editions={<V6EditionSwitch raceId={raceId} myTeamId={myTeamId} hideResults={spoiler.resultsHidden} />} strip={strip ? <V6StageStrip cells={activeTab === "stage" && phase === "after" ? v6StoryStripCells(stripCells, selectedStage) : stripCells} profileByStage={profileByStage} selected={strip.selected} onSelect={selectFromStrip} /> : null} />
       {/* Fanerne står 8 px under kortet (gap 14 minus 14, plus 8 px luft i den klæbende række). */}
-      <div className="sticky top-0 z-20 -mt-[14px] -mb-2 bg-cz-body pt-2 pb-2">
+      <div className="sticky top-[env(safe-area-inset-top)] z-20 -mt-[14px] -mb-2 bg-cz-body pt-2 pb-2">
         {/* #7861: Etape er én fane med Historie | Resultater i rutelinjen; den åbner en kørt etape på Resultater (valg 5). */}
         <Tabs value={v6TabButtonFor(activeTab)} onChange={(v) => onChangeTab(v === "stage" ? spoiler.tabFor(selectedStage, v6StageTabFor(selectedStage, stagesCompleted)) : v as RacePageV6Tab)}>
           <TabList label={t("stagePageV2.tabsAria")} accent>

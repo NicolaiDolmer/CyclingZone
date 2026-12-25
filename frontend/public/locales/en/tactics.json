@@ -16,7 +16,12 @@
     "neutral": "Judge it on the road",
     "let_go": "Leave it to others",
     "reacts": "Reacts if the break threatens {name}'s GC.",
-    "reactsNoLeader": "Reacts if the break threatens your GC."
+    "reactsNoLeader": "Reacts if the break threatens your GC.",
+    "reactsOneDay": "Your team decides when to chase for the win.",
+    "mountainChase": "Your domestiques ride at the front and pull the break back. It costs them energy, tomorrow too.",
+    "mountainNeutral": "Your team decides when to chase, for {name}'s overall standing and for the stage.",
+    "mountainNeutralNoLeader": "Your team decides when to chase, for your overall standing and for the stage.",
+    "mountainLetGo": "Your team never chases. Your domestiques save their energy for {name}."
   },
   "plan": {
     "gc": "Everyone rides for your GC leader and keeps him out of trouble.",
@@ -55,10 +60,14 @@
     "toClimbUnnamed": "To category {category} at km {km}",
     "toLastTen": "To the last 10 km",
     "lastTen": "Last 10 km",
+    "toFinish": "To the finish",
+    "breakNotFirst": "The break can only be his first task.",
+    "tooManyTasks": "He can have three tasks at most.",
+    "nothingAfter": "No other task can follow this one.",
     "tryBreak": "Try the break",
     "sprintTrain": "Sprint train",
     "notForRole": "Not for this role.",
-    "noSprintCaptain": "Your team has no sprint captain.",
+    "noSprintCaptain": "No rider has the Sprinter role.",
     "trainAfterBreak": "A rider in the break can't lead out the sprint.",
     "quickNoOpeningTask": "The plan starts with a finishing task.",
     "quickInvalidPlan": "This choice would make the stage plan invalid.",
@@ -169,5 +178,13 @@
     "remove": "Remove the attack",
     "close": "Close",
     "blocked": "Does not fit the order of his plan on this stage"
+  },
+  "when7417": {
+    "button": "Choose when",
+    "aria": "Choose when: {part}, {name}",
+    "list": "Where does he switch task?",
+    "category": "Category {category}",
+    "km": "km {km}",
+    "noRoom": "That would drop the task in between."
   }
 }

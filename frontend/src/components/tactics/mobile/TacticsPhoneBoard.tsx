@@ -22,6 +22,7 @@ import { RouteMatchPlate } from "../../planning/SquadTable.tsx";
 import { COST_CLASS, DayLoadCell, TacticsWarningLine, type TacticsRiderRow } from "../TacticsRiderTable.tsx";
 import type { DayLoad } from "../tacticsV6cModel.ts";
 import PhoneSheet from "./PhoneSheet.tsx";
+import { SENTENCE_CASE } from "../../ui/sentenceCase.ts";
 import { PhoneSaveLine, usePhoneSave } from "./PhoneSave.tsx";
 import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
 import { DEFAULT_PHONE_SORT, PHONE_SORT_KEYS, neighbours, sortPhoneRiders, type PhoneSortKey } from "./tacticsPhoneModel.ts";
@@ -43,7 +44,7 @@ export interface PhoneRow {
 
 export interface TacticsPhoneBoardProps {
   rows: PhoneRow[];
-  /** Rutedelenes navne; tom = ingen etapeplan. */
+  /** Rutedelenes navne; tom = ingen etapeplan, eller hver rytter har sine egne steder (#7417). */
   partLabels: string[];
   allOrders: boolean;
 }
@@ -106,13 +107,15 @@ function Meta({ row, dayLoad }: { row: TacticsRiderRow; dayLoad: (l: DayLoad) =>
 }
 
 /** "All orders": dagens ordre pr. rutedel, farvet efter pris (uden etapeplan: dagens linje). */
-function OrdersLine({ row, columns }: { row: TacticsRiderRow; columns: number }) {
+function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns: number; ownLabels: boolean }) {
   if (!row.parts?.length) return <p className="m-0 pb-2 text-xs text-cz-2">{row.today}</p>;
   return (
     <div data-tactics-phone-orders={row.id} className="grid gap-x-2 pb-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
-      {row.parts.map((part) => (
-        <span key={part.label} className={`truncate border-t-2 border-current pt-1 text-xs font-semibold ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>
-          {part.short}
+      {row.parts.map((part, index) => (
+        <span key={index} className={`${ownLabels ? "flex min-w-0 flex-col justify-between" : "truncate"} border-t-2 border-current pt-1 text-xs font-semibold ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>
+          {/* #7417: rytterne kan have hver deres steder, så navnet står hos rytteren og ikke over listen. */}
+          {ownLabels && <span className="break-words text-2xs font-normal leading-tight text-cz-3">{part.label}</span>}
+          {ownLabels ? <span className="truncate">{part.short}</span> : part.short}
         </span>
       ))}
     </div>
@@ -123,7 +126,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   const save = usePhoneSave();
   const name = row.name || "—";
-  const label = (key: string) => <span className="text-2xs font-medium uppercase tracking-wider text-cz-3">{t(key)}</span>;
+  const label = (key: string) => <span className={`text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`}>{t(key)}</span>;
   return (
     <PhoneSheet
       label={name}
@@ -170,11 +173,11 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
         {row.timeLimitMark}
         <div className="flex items-start justify-between gap-3 border-b border-cz-border pb-3">
           <div className="flex min-w-0 flex-col gap-0.5">{label("col.today")}<span className="text-sm font-semibold text-cz-1">{row.today}</span></div>
-          <div className="flex shrink-0 flex-col items-end gap-0.5">{label("col.dayLoad")}<DayLoadCell load={row.dayLoad} label={(l) => t(`dayLoad.${l}`)} /></div>
+          {!row.abandoned && <div className="flex shrink-0 flex-col items-end gap-0.5">{label("col.dayLoad")}<DayLoadCell load={row.dayLoad} label={(l) => t(`dayLoad.${l}`)} /></div>}
         </div>
-        {row.parts?.map((part) => (
-          <div key={part.label} className="flex flex-col gap-1">
-            <span className="text-xs text-cz-2">{part.label}</span>
+        {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
+          <div key={`${row.id}:${index}`} className="flex flex-col gap-1 [&_[data-when-label]]:text-xs [&_[data-when-label]]:text-cz-2 [&_[data-when-toggle]]:min-h-11 [&_[data-when-toggle]]:text-xs">
+            {part.heading ?? <span className="text-xs text-cz-2">{part.label}</span>}
             <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{part.control}</div>
           </div>
         ))}
@@ -200,6 +203,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
   const open = openId ? sorted.find((r) => r.id === openId)?.row ?? null : null;
   const nav = openId ? neighbours(ids, openId) : null;
   const dayLoad = (l: DayLoad) => t(`dayLoad.${l}`);
+  const ownLabels = partLabels.length === 0;
   const columns = Math.max(1, partLabels.length);
 
   return (
@@ -208,7 +212,7 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
         <SortMenu value={sort} onPick={setSort} />
       </div>
       {allOrders && partLabels.length > 0 && (
-        <div className="grid gap-x-2 px-0.5 text-2xs font-medium uppercase tracking-wider text-cz-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
+        <div className={`grid gap-x-2 px-0.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
           {partLabels.map((label) => <span key={label} className="min-w-0 break-words leading-tight">{label}</span>)}
         </div>
       )}
@@ -226,13 +230,13 @@ export default function TacticsPhoneBoard({ rows, partLabels, allOrders }: Tacti
                 {/* Navnecellen: kun flag og navn (ejer 17/11). */}
                 <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-sm font-semibold text-cz-1">
                   {row.nation && <Flag code={row.nation} className="shrink-0" />}
-                  <span className="truncate">{row.shortName}</span>
+                  <span className="min-w-0 break-words">{row.name || "—"}</span>
                 </span>
                 <Meta row={row} dayLoad={dayLoad} />
               </button>
               <div className="shrink-0">{row.effortPhone ?? row.effort}</div>
             </div>
-            {allOrders && <OrdersLine row={row} columns={columns} />}
+            {allOrders && <OrdersLine row={row} columns={ownLabels ? Math.max(1, row.parts?.length ?? 1) : columns} ownLabels={ownLabels} />}
             {/* #8458: advarslen står på kortet, også når arket er lukket. */}
             <TacticsWarningLine text={row.warning} className="pb-2" />
           </li>

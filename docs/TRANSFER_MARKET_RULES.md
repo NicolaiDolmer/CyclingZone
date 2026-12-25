@@ -195,6 +195,22 @@ klokkeslæt der ikke er sandt bryder doktrinen om at spilleren kan stole på det
 `seasonTransitionBoundary.js` - **ikke** `transfer_windows.closes_at`, som blev målt til at
 være død data 21/8 og derfor aldrig ville have fyret.
 
+**Auktioner hen over sæsonskiftet (#8875, bag den slukkede kontakt `auctions_cross_season_8875`):**
+når kontakten er tændt, må en auktion slutte efter skiftet. Undtaget er kun ryttere, der stopper
+karrieren ved skiftet (40+ og ryttere med karrierestop meldt ud). Deres auktion skal være færdig før
+skiftet, og et sent bud forlænger den ikke forbi det (`auctionSeasonChange8875.ts`).
+- **Pause:** fra skiftets start til den nye sæson er åben kan ingen byde, sætte autobud eller starte
+  en auktion, og intet afregnes. Databasen afviser det selv (`auctions_paused_8875()`). En auktion,
+  der løb ud i pausen, slutter 10 minutter efter åbningen. De andre beholder deres sluttid.
+- **Penge:** bud ført ved skiftets start gælder, og sælgeren får pengene. Lønnen trækkes ved skiftet,
+  og saldoen kan gå under nul med den almindelige rente. Det gælder med og uden kontakten (#9670). Holdet kan købe igen, når
+  saldoen er over nul (ejer 22/12). Spillet sender ingen besked om det før skiftet (ejer 23/12).
+  Udækket løn spærrer aldrig holdets transfers (ejer 23/12). Gældsloftets spærring er uændret.
+- **Kontrakt:** en rytter, hvis kontrakt udløber ved skiftet, følger auktionen. Køberen får en ny
+  kontrakt. Bliver han ikke solgt, er han kontraktfri og får ingen løn i den nye sæson.
+- **Siderne** får pausen fra `GET /api/auctions/window` (`season_change`) og grænsen fra
+  `GET /api/riders/:id/retirement-status` (`auction_must_end_before`). Slukket kontakt: felterne mangler.
+
 **Finalisering i skiftevinduet (#5847):** en allerede startet auktion kan alligevel
 blive finaliseret efter den gamle sæson er afsluttet og før den nye er aktiv.
 `auctionFinalization.js` beregner da en *ny* erhvervelseskontrakt fra den tidligste
@@ -861,8 +877,14 @@ En tredje gate (auktions-adgang for nye konti, #3134) er fjernet i #7336; dens
 
 ### 11.5 Gæld og pause
 
-- **`transfer_frozen`**: et hold hvis gæld overstiger divisionens loft kan ikke handle
-  overhovedet (`api.js:903-912`).
+- **Dækkede køb (#9670).** Et hold kan byde, ændre sit autobud og købe en rytter,
+  også ved gæld over loftet eller gentagne nødlån. Det gælder ligeledes ved en
+  eksisterende `transfer_frozen`-markering. Dækning efter reservationer, markedspause og
+  øvrige uafhængige krav gælder fortsat. Holdet kan også sælge på auktion og sætte ryttere
+  på transferlisten (ejer 23/12). Er kontoen også spærret (`is_frozen`), kan holdet stadig
+  hverken købe eller oprette salgsopslag. Ruterne tjekker ikke `is_frozen` alene.
+  Bytte er åbent, også uden egen betaling (ejer 23/12). `transfer_frozen` lukker kun
+  for nye lån.
 - **Markeds-pause** (`marketPause.js`): tre niveauer `none`/`auctions`/`all`. Ved genstart
   skubbes alle auktioners `calculated_end` frem med pausens varighed, så budgivere beholder
   deres resttid (`shiftCalculatedEnd`, `:31-36`). Målt 30/8: `market_pause_level = 'none'`.
@@ -920,8 +942,8 @@ Issuet er stadig åbent med `needs-decision`. Der findes ingen gebyr-kode i
 droppet (#1994, `betaResetService.js:435`, `exportPopulationSnapshot.js:246`). Verificeret
 mod prod 30/8: de eneste lån-tabeller er `loans` og `loan_config`.
 
-Pengelånenes eneste kobling til markedet: de fastsætter købekraft, og
-`transfer_frozen` (§11.5) spærrer handel når gælden overstiger divisionens loft. Satser og
+Lån påvirker holdets købekraft. Gældsmarkeringen lukker stadig for nye
+lån (§11.5). Satser og
 lofter hører til [`ECONOMY_RULES.md`](ECONOMY_RULES.md); de er læst i `loan_config` og
 gentages ikke her.
 

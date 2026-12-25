@@ -49,7 +49,6 @@ import { loadSingleActiveSeason } from "./lib/activeSeasonLookup.js";
 import { runSelectionWarningSweep } from "./lib/selectionWarningSweep.js"; // #2180
 import { runSeniorStartReminderSweep } from "./lib/seniorStartReminder.js"; // #5867
 import { runJourneyMilestoneSweep } from "./lib/journeyMilestones.ts"; // #9081
-import { createEmergencyLoan } from "./lib/loanEngine.js";
 import { processBoardAutoAcceptCron } from "./lib/boardAutoAccept.js";
 import { processMandateAutoAcceptCron } from "./lib/boardMandateAutoAccept.js";
 import { isParkedTeam } from "./lib/managerParking.js"; // #8110
@@ -63,6 +62,7 @@ import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
 import { runGradualAgingCron } from "./lib/gradualAging8531.ts"; // #8531
+import { runRiderHistoryCheck } from "./lib/riderHistoryCheck2490.ts"; // #2490
 import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker, dryRunTomorrowTrainingDate, TrainingDateSpanError } from "./lib/trainingDayCloseTrigger.js"; // #4847, #8914
 import { runAiRecoverySweep } from "./lib/aiRecoverySweep.js";
 import { runScoutSweep } from "./lib/scoutSweep.js";
@@ -79,10 +79,11 @@ import { isRaceEngineV2Enabled } from "./lib/raceEngineFlag.js";
 import { processStallWatchdog } from "./lib/stallWatchdog.js";
 import { createOutageMonitor, OUTAGE_PROBE_INTERVAL_MS } from "./lib/outageMonitor.js"; // #6854
 import { runAdminSimulateStage, buildRaceSimEmbed } from "./lib/adminSimulateRace.js";
+import { stageClaimProtocol } from "./lib/stageClaim.js"; // #9684
 import { makeEnsureSeasonStandings } from "./lib/seasonStandingsBootstrap.js";
 import { updateStandings } from "./lib/economyEngine.js";
 import { runStarterSquadHealSweep } from "./lib/starterSquadHealSweep.js";
-import { runAcademyHealSweep } from "./lib/academyHealSweep.js";
+import { runAcademyHealSweep } from "./lib/academyHealSweep.ts";
 import { runRiderDeriveHealSweep } from "./lib/riderDeriveHealSweep.js";
 import { runAiTeamTrimHealSweep } from "./lib/aiTeamTrimHealSweep.js";
 import { singleFlight } from "./lib/singleFlight.js";
@@ -95,11 +96,13 @@ import { runAcademyWeeklyPullSweep } from "./lib/academyWeeklyPull.ts";
 import { runAcademyPullReminderSweep } from "./lib/academyReminder.ts";
 import { runSeasonTransitionReminder } from "./lib/seasonTransitionReminder7250.js"; // #7250
 import { runChampionTitlesTick } from "./lib/championTitles7824.js"; // #7824
+import { runYouthSeatQueue } from "./lib/youthSeats.ts"; // #8931
 import { runMarketValueLevelCorrectionGateSweep } from "./lib/marketValueLevelCorrectionGate.js"; // #3449
 import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
 import { runSundayPotentialEstimateTick } from "./lib/sundayPotentialEstimateSweep.js"; // #7685
 import { runPotentialEstimateTeamChangeTick } from "./lib/potentialEstimateTeamChangeSweep.js"; // #7685
 import { runPrognosisTrendTick } from "./lib/prognosisTrendSweep.js"; // #8604 trend-prognosen
+import { runYouthPlacesWatch } from "./lib/youthPlacesWatch.ts"; // #8931
 import { runTalentMarksDailyTick, TALENT_MARKS_TICK } from "./lib/talentMarks7879.js"; // #7879
 import { runBalanceDriftWatch } from "./lib/balanceDriftWatch.js";
 import { runOwnershipInvariantWatch } from "./lib/ownershipInvariantWatch.ts";
@@ -153,6 +156,7 @@ import {
   CRON_MONITOR_SEASON_TRANSITION_REMINDER,
   CRON_MONITOR_ACADEMY_REMINDER,
   CRON_MONITOR_POTENTIAL_ESTIMATE_SUNDAY,
+  CRON_MONITOR_RIDER_HISTORY_CHECK,
   ALL_CRON_MONITORS,
 } from "./lib/cronMonitorRegistry.js";
 // #6858 — job med fast tidspunkt planlaegges efter dansk vaegur, ikke fra proces-start.
@@ -653,7 +657,6 @@ async function runSquadEnforcementCron() {
   const result = await processSquadEnforcementCron({
     supabase,
     notifyTeamOwner,
-    createEmergencyLoanFn: createEmergencyLoan,
     captureExceptionFn: sentryCapture,
     now: new Date(),
     onError: ({ teamId, error }) => {
@@ -2074,6 +2077,8 @@ export function startCron() {
   // unhandled-rejection-scenarie at fange her.
   primeCronHeartbeatCheckIns({ supabase, captureExceptionFn: sentryCapture });
 
+  stageClaimProtocol(); // #9684: a typing error in the switch is reported now, not at the first stage
+
   // Every 15 seconds: #6854 udfalds-vagt. Prober PostgREST og alarmerer ejeren
   // i Discord-ops ved over 20 fejl paa 10 min (18/10: 2 t 40 min uden alarm).
   setInterval(trackedTick("outage monitor", runOutageMonitorTick), OUTAGE_PROBE_INTERVAL_MS);
@@ -2462,6 +2467,9 @@ export function startCron() {
     { label: "market-value-level-correction-gate", shouldStop: isCronSchedulingStopped }
   );
 
+  // #8931: ventende "Deltag"-tilmeldinger får plads, når et computerhold er færdigt med sit løb. No-op bag slukket youth_join.
+  setInterval(trackedTick("youth-seat-queue", () => runYouthSeatQueue({ supabase, captureExceptionFn: sentryCapture })), 5 * 60 * 1000);
+
   // #7824: mestertitlerne for sæsonen efter den seneste afsluttede (flag-gated,
   // idempotent pr. sæson). Hver time, så titlerne kommer kort efter et sæsonskifte.
   setInterval(trackedTick("champion-titles", () => runChampionTitlesTick({ supabase, now: new Date() })), 60 * 60 * 1000);
@@ -2487,6 +2495,15 @@ export function startCron() {
   setInterval(trackedTick("potential-estimate-team-change", () => runPotentialEstimateTeamChangeTick({ supabase })), 60 * 60 * 1000);
   // #8604: forbereder trend-prognoserne uden for anmodningen (kontakt-gated, idempotent).
   setInterval(trackedTick("prognosis-trend", () => runPrognosisTrendTick({ supabase })), 60 * 60 * 1000);
+  // #2490: ser hver morgen efter, om en ændring mangler i rytterens gemte historie, og skriver den ind.
+  // Kontakt-gated og idempotent (databasen tager én kontrol ad gangen), så et overlap ved deploy er ufarligt.
+  startWallClockSchedule(
+    trackedTick("rider history check", () => runRiderHistoryCheck({ supabase, captureException: sentryCapture })),
+    CRON_MONITOR_RIDER_HISTORY_CHECK.wallClock,
+    { label: "rider history check", shouldStop: isCronSchedulingStopped }
+  );
+  // #8931: få pladser tilbage til managere i ungdomsløbene. Læser kun; alarmen går til os, og ingen gruppe åbner af sig selv.
+  setInterval(trackedTick("youth-places-watch", () => runYouthPlacesWatch({ supabase, captureExceptionFn: sentryCapture })), 60 * 60 * 1000);
   // #7879: talentmærkerne, i et fast natligt vindue (tikket afgør det uden databasekald). Ingen boot-run.
   startClockAlignedInterval(trackedTick("talent-marks-daily", () => runTalentMarksDailyTick({ supabase })), { ...TALENT_MARKS_TICK, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS });
 
@@ -2678,6 +2695,7 @@ export function startCron() {
   trackedTick("growth snapshot", runGrowthSnapshotCron)();
   trackedTick("global rank weekly snapshot", runGlobalRankWeeklySnapshotCron)();
   trackedTick("champion-titles", () => runChampionTitlesTick({ supabase, now: new Date() }))(); // #7824 boot-run: idempotent pr. sæson
+  trackedTick("youth-places-watch", () => runYouthPlacesWatch({ supabase, captureExceptionFn: sentryCapture }))(); // #8931 boot-run: læser kun, højst én besked pr. døgn
   trackedTick("sunday-intake-drip", runSundayIntakeTickCron)(); // boot-run: claim-idempotent, søndags-gated
   trackedTick("market-value-level-correction-gate", monitorCron("market-value-level-correction-gate", runMarketValueLevelCorrectionGateSweepCron, CRON_MONITOR_SUNDAY_START))(); // boot-run: samme, ren måling
   // #6858: indhentning ved boot. Er søndag kl. 14:00 passeret og dagens claim ikke

@@ -19,7 +19,7 @@ export const ENGINE_CACHE_KEY = "cz-tanstack-table-9074";
 // læses aldrig mere og ryddes, når det nye svar skrives.
 export const LEGACY_ENGINE_CACHE_KEY = "cz-riders-tanstack-engine";
 
-type EngineStorage = Pick<Storage, "getItem" | "setItem"> & Partial<Pick<Storage, "removeItem">>;
+type EngineStorage = Pick<Storage, "getItem" | "setItem"> & Partial<Pick<Storage, "removeItem" | "key" | "length">>;
 
 export function defaultEngineStorage(): EngineStorage | null {
   try {
@@ -73,7 +73,7 @@ export function engineAfterCap(current: boolean | null): boolean {
 
 const standardKey = (id: string): string => `cz-table-standard:${id}`;
 
-/** Var den færdige tabel tændt for denne tabel ved sidste besøg? */
+/** Var den færdige tabel tændt for denne tabel ved sidste besøg på enheden (uanset konto)? */
 export function readStandardOn(storage: EngineStorage | null, id: string): boolean {
   try {
     return storage?.getItem(standardKey(id)) === "1";
@@ -91,4 +91,40 @@ export function writeStandardOn(storage: EngineStorage | null, id: string, on: b
   } catch {
     // catch-ok: fuldt eller blokeret lager; næste besøg venter så bare igen.
   }
+}
+
+const accountKey = (id: string, userId: string): string => `${standardKey(id)}:${userId}`;
+
+/** Havde netop denne konto den færdige tabel, sidste gang serveren svarede? */
+export function readAccountStandardOn(storage: EngineStorage | null, id: string, userId: string | null): boolean {
+  try {
+    return userId !== null && storage?.getItem(accountKey(id, userId)) === "1";
+  } catch {
+    // catch-ok: ulæseligt lager = intet husket svar.
+    return false;
+  }
+}
+
+/** Kun "tændt" huskes, og kun for en kendt konto; "slukket" sletter kontoens minde. */
+export function writeAccountStandardOn(storage: EngineStorage | null, id: string, userId: string | null, on: boolean): void {
+  if (userId === null) return;
+  try {
+    if (on) storage?.setItem(accountKey(id, userId), "1");
+    else storage?.removeItem?.(accountKey(id, userId));
+  } catch {
+    // catch-ok: fuldt eller blokeret lager; næste besøg venter så bare på svaret.
+  }
+}
+
+/** Har nogen konto på enheden den færdige tabel? Så ventes der, til kontoen er læst, før noget tegnes. */
+export function anyStandardOn(storage: EngineStorage | null, id: string): boolean {
+  if (readStandardOn(storage, id)) return true;
+  try {
+    for (let i = 0; i < (storage?.length ?? 0); i += 1) {
+      if (storage?.key?.(i)?.startsWith(`${standardKey(id)}:`)) return true;
+    }
+  } catch {
+    // catch-ok: ulæseligt lager = intet husket svar.
+  }
+  return false;
 }

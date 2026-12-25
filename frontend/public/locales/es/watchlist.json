@@ -3,7 +3,7 @@
   "subtitle": "{count} ciclistas en tu lista de seguimiento, solo visible para ti",
   "addRiders": "+ Añadir ciclistas",
   "emptyTitle": "Tu lista de seguimiento está vacía",
-  "emptyBody": "Haz clic en la estrella junto a un ciclista en la base de datos de ciclistas para añadirlo aquí",
+  "emptyBody": "Haz clic en la estrella junto a un ciclista en la página Ciclistas para añadirlo aquí",
   "emptyCta": "Ir a Ciclistas",
   "searchPlaceholder": "Buscar ciclistas...",
   "searchAria": "Buscar ciclistas",
@@ -36,5 +36,17 @@
   "pagination": "Mostrando {from}–{to} de {total}",
   "prev": "Anterior",
   "next": "Siguiente",
-  "auctionStarted": "Subasta iniciada.\n\nOjo: ahora lideras subastas por un total de {total} ciclistas (máx. {max}). El tope es un límite estricto, así que no puedes ganar más ciclistas de los que caben en tu plantilla."
+  "auctionStarted": "Subasta iniciada.\n\nOjo: ahora lideras subastas por un total de {total} ciclistas (máx. {max}). El tope es un límite estricto, así que no puedes ganar más ciclistas de los que caben en tu plantilla.",
+  "suggestions": {
+    "title": "Todavía no sigues a ningún ciclista.",
+    "titleShort": "Todavía no sigues a nadie.",
+    "body": "Estos son los que están en subasta ahora mismo. Toca la estrella para seguir a uno.",
+    "bodyShort": "Estos son los que están en subasta ahora.",
+    "searchAll": "Buscar en todos los ciclistas",
+    "searchAllShort": "Todos los ciclistas",
+    "follow": "Seguir",
+    "more": "{count, plural, one {# ciclista más en subasta} other {# ciclistas más en subasta}}",
+    "following": "{count, plural, one {Sigues a # ciclista.} other {Sigues a # ciclistas.}}",
+    "showList": "Ver mi lista de seguimiento"
+  }
 }

@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Gemte filtre",
       "headline": "Brug denne søgning igen med ét klik",
-      "body": "Giv en søgning et navn, og hent den frem i rytterdatabasen, på auktioner og på transfermarkedet. Op til {max} filtre, gemt på din konto på alle enheder.",
+      "body": "Giv en søgning et navn, og hent den frem på siden Ryttere, på auktioner og på transfermarkedet. Op til {max} filtre, gemt på din konto på alle enheder.",
       "sampleCaption": "Eksempler på filtre",
       "examples": {
         "youngClimbers": "Unge klatrere",

@@ -208,7 +208,6 @@ async function runSeasonStart({ parked }) {
     supabase,
     // Ægte payroll (defaultRunSeasonPayroll), kun de eksterne sider stubbes.
     processLoanInterest: async () => ({ charged: [] }),
-    createEmergencyLoan: async () => { throw new Error("intet nødlån forventet"); },
     facilitiesEnabled: false,
     loadRetiringRiderIds: async () => new Set(),
     developRidersForSeason: async () => ({ developed: 0, grew: 0, declined: 0, retired: 0 }),
@@ -340,7 +339,6 @@ async function runSeasonEnd({ parked, comebackSeasonNumber, comebackSeasonId }) 
     now: new Date("2026-09-27T20:00:00.000Z"),
     boardTestMode: false,
     processLoanInterest: async () => {},
-    createEmergencyLoan: async () => {},
     updateRiderValues: async () => {},
     processReplacementTrigger: async (args) => { calls.replacement.push(args.teamId); return { counter: 0, replaced: false }; },
     evaluateAndApplyConsequences: async (args) => { calls.consequences.push(args.team.id); },

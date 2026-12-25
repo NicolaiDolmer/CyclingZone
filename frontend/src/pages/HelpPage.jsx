@@ -7,7 +7,7 @@ import { buildHelpNumbers, interpolateHelp } from "../lib/helpNumbers.js";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
 import { HELP_PRO_BLOCKS, HELP_PRO_FAQS, withoutProMentions } from "../lib/pro/hiddenInPlayApp.ts"; // #6584
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
-import { isHelpBlockFlagVisible, isHelpBlockVisible, isHelpFaqVisible, isHelpSectionVisible } from "./helpFlagGates.js";
+import { isHelpBlockFlagVisible, isHelpBlockVisible, isHelpFaqVisible, isHelpSectionVisible, visibleFaqId } from "./helpFlagGates.js";
 import {
   PageHeader,
   Card,
@@ -118,6 +118,7 @@ const SECTION_DEFS = [
       { id: "tieRule", kind: "text" },
       { id: "anonymityAndReveal", kind: "text" },
       { id: "whenExpires", kind: "text" },
+      { id: "whenExpiresCrossSeason", kind: "text" }, // #8875 (HELP_BLOCK_FLAGS)
       { id: "flashAuction", kind: "text" },
       { id: "tenMinExtend", kind: "text" },
       { id: "squadAndAuctions", kind: "text" },
@@ -158,6 +159,7 @@ const SECTION_DEFS = [
       { id: "whatContract", kind: "text" },
       { id: "frozenSalary", kind: "text" },
       { id: "contractOnTrade", kind: "text" },
+      { id: "contractOnTradeCrossSeason", kind: "text" }, // #8875
       { id: "extendContract", kind: "text" },
       { id: "freeAgents", kind: "text" },
       { id: "contractWarnings", kind: "text" },
@@ -355,6 +357,7 @@ const SECTION_DEFS = [
       // stadig development_v2_aging_enabled (HELP_BLOCK_FLAGS.riders).
       { id: "agingV2", kind: "text" },
       { id: "agingV2Xp", kind: "text" }, // #6110 kandidat B (HELP_BLOCK_FLAGS.riders)
+      { id: "agingV2XpGradual", kind: "text" }, // #8531 (HELP_BLOCK_FLAGS.riders)
       { id: "aiRidersV2", kind: "text" },
       { id: "potentialBestRole", kind: "text" },
       { id: "potentialBestRoleEstimate", kind: "text" }, // #6110 tal + ord (HELP_BLOCK_FLAGS.riders)
@@ -458,6 +461,7 @@ const SECTION_DEFS = [
       { id: "ceilingReached", kind: "text" },
       { id: "ceilingReachedCurveB", kind: "text" },
       { id: "ceilingReachedXp", kind: "text" },
+      { id: "ceilingReachedXpGradual", kind: "text" }, // #8531
       { id: "readingReport", kind: "text" },
       // #7627: hvor fremgangen kom fra (traening/loeb pr. evne, TrainingReport raceSource).
       { id: "raceSource", kind: "text" },
@@ -514,6 +518,7 @@ const SECTION_DEFS = [
       { id: "graduationDayAt23", kind: "text" },
       { id: "youthRacesFromS4", kind: "text" },
       { id: "trainOnly", kind: "text" },
+      { id: "joinRaces", kind: "text", flag: "youth_join" }, // #8931
       { id: "startFloor", kind: "text" },
       { id: "noUpkeepAtSeasonChange", kind: "text" },
     ],
@@ -644,10 +649,12 @@ const FAQ_KEYS = [
   "riderRating",
   "developmentProjectionFaq",
   "developmentProjectionEstimateFaq",
+  "potentialDate8810Faq", // #8810 (altid synlig)
   "trainingFocusFaq",
   "trainingFocusXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
   "restForDevelopedFaq",
   "restForDevelopedXpFaq", // #6110 XP (HELP_FAQ_FLAGS)
+  "restForDevelopedXpGradualFaq", // #8531 (HELP_FAQ_FLAGS)
   // #4261: løb-som-træning-FAQ — svar på fem konkrete spørgsmål fra Discord om
   // hvordan løbsdage og daglig træning spiller sammen i sæson 3 (dev-flag off).
   "raceDayIntensityFaq",
@@ -666,6 +673,7 @@ const FAQ_KEYS = [
   "flatCobblesHardTrainingFaq",
   "fatigueInjuryThresholdFaq",
   "seasonPlanner",
+  "seasonPlannerNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   // #4212/#4271: kort overbliks-svar FØR de tre detalje-svar nedenfor (hvad,
   // hvornår, pris i én kort tekst — detaljerne bor stadig i de tre der følger).
   "peakWhatItDoes",
@@ -675,13 +683,17 @@ const FAQ_KEYS = [
   // regnet med den siden 13/7.
   "peakValue",
   "peakPayback",
+  "peakPaybackNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "raceSignupFaq",
+  "raceSignupFaqNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "raceClassificationsFaq",
   "raceJerseysFaq",
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "chooseWhenFaq", // #7417
   "attackStoryFaq", // #8045
+  "filmOwnTimeFaq", // #6350
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",
@@ -689,6 +701,7 @@ const FAQ_KEYS = [
   // #4385: upkeep pr. seniorløbsdag (rejse og personale) fra sæson 4.
   "upkeepPerRaceDayFaq",
   "salaryShortfall",
+  "salaryShortfallCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "debtCeiling",
   "prizeMoneyFaq",
   "divisionBonusFaq",
@@ -726,6 +739,7 @@ const FAQ_KEYS = [
   "season0To1Special",
   "season1RaceCalendarFaq",
   "overlappingRaces",
+  "overlappingRacesNewPlanning", // #8419 (HELP_FAQ_FLAGS)
   "stageRaceLockout",
   "autoSelect",
   "teamStrategyFaq",
@@ -734,6 +748,7 @@ const FAQ_KEYS = [
   "relaunchFounderBadge",
   "relaunchNextSeasonBuys",
   "contractExpiryRetirementFaq",
+  "contractExpiryRetirementFaqCrossSeason", // #8875 (HELP_FAQ_FLAGS)
   "seniorStartReminderFaq",
   "staffReleaseFaq",
   // #3202: tre ubesvarede mekanik-spørgsmål fra Discord-ugesweepet (spar
@@ -906,6 +921,8 @@ export default function HelpPage() {
     (s) => isHelpSectionVisible(s.key, playerFlags),
   );
   const faq = buildFaq(t, helpNumbers, playerFlags);
+  // #8875: et dyb-link til et svar, der har skiftet til sin tvilling, åbner tvillingen.
+  const openFaqId = visibleFaqId(faqOpen, playerFlags);
 
   // Et dyb-link til en gated sektion (?section=mandate uden flaget) maa ikke
   // efterlade indholdsfeltet tomt - fald tilbage til den foerste sektion.
@@ -1066,18 +1083,18 @@ export default function HelpPage() {
                   {faq.map((f) => (
                     <Card key={f.id} className="overflow-hidden">
                       <button
-                        onClick={() => setFaqOpen(faqOpen === f.id ? null : f.id)}
+                        onClick={() => setFaqOpen(openFaqId === f.id ? null : f.id)}
                         className="w-full flex items-center justify-between px-4 py-3 text-left"
                       >
                         <p className="text-cz-1 text-sm font-medium">{f.q}</p>
                         <ChevronDownIcon
                           aria-hidden="true"
                           className={`w-4 h-4 text-cz-3 ms-3 shrink-0 transition-transform ${
-                            faqOpen === f.id ? "rotate-180" : ""
+                            openFaqId === f.id ? "rotate-180" : ""
                           }`}
                         />
                       </button>
-                      {faqOpen === f.id && (
+                      {openFaqId === f.id && (
                         <div className="px-4 pb-3 border-t border-cz-border pt-3">
                           <p className="text-cz-2 text-sm leading-relaxed">{f.a}</p>
                         </div>

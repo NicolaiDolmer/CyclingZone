@@ -21,7 +21,7 @@ import {
   isEconomyNoUpkeepEnabled,
 } from "./economyNoUpkeepFlag.ts";
 import { UPKEEP_BY_DIVISION } from "./economyConstants.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { getFacilityUpkeepTotal } from "./facilityEngine.js";
 import { isStageFlagKey } from "./stageFlagCatalog.js";
 
@@ -111,7 +111,6 @@ async function runPayroll(deps, fixture = {}) {
     seasonNumber: 5,
     facilitiesEnabled: true,
     processLoanInterest: async () => ({ charged: [] }),
-    createEmergencyLoan: async () => {},
     getTotalDebt: async () => 0,
     ...deps,
   });

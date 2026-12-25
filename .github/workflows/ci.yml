@@ -26,6 +26,11 @@ concurrency:
 permissions:
   contents: read
 
+# #9764: er PowerShells faelles opstartsfil oedelagt, kan ingen pwsh starte i resten af jobbet.
+# Tallet (hex) slaar filen fra i alle jobs: den bliver hverken laest eller skrevet.
+env:
+  DOTNET_MultiCoreJitMinNumCpus: '7fffffff'
+
 jobs:
   # Kun en enkelt, verificeret nummerering må undlade den tunge main-CI.
   # Commitbeskeden bruges til at finde kandidater, og selve Git-diffet
@@ -75,9 +80,9 @@ jobs:
 
   # #7582 (CI-hastighed del 2, punkt 4+5): backend-tests er delt i tre:
   #   backend-changes     afgoer om PR'en kan paavirke backend-testene
-  #   backend-test-shard  koerer testene i 3 parallelle dele, fordelt efter maalt tid (#6864)
+  #   backend-test-shard  koerer testene i 5 parallelle dele, fordelt efter maalt tid (#6864)
   #   backend-tests       samle-jobbet med det PAAKRAEVEDE check-navn
-  # Samle-jobbet er kun groent naar (a) alle 3 dele er groenne OG hver backend-
+  # Samle-jobbet er kun groent naar (a) alle 5 dele er groenne OG hver backend-
   # testfil koerte i praecis een del (talt mod hele listen, se job-summary),
   # eller (b) backend-changes har afgjort at PR'en ikke kan paavirke testene.
   # Almindelige main-pushes og merge_group koerer fuldt. Afgoerelsen og tallene
@@ -146,7 +151,7 @@ jobs:
           record "$RESULT" "diff mod PR #$PR_NUMBER ($FILE_COUNT filer)"
 
   backend-test-shard:
-    name: backend-test-shard ${{ matrix.shard }}/3
+    name: backend-test-shard ${{ matrix.shard }}/5
     needs: backend-changes
     if: ${{ !cancelled() && needs.backend-changes.result == 'success' && needs.backend-changes.outputs.backend == 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
@@ -156,7 +161,7 @@ jobs:
       # Alle dele koerer til ende, saa en roed koersel viser alle fejl.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     env:
       SUPABASE_URL: https://example.supabase.co
       SUPABASE_SERVICE_KEY: test-service-key
@@ -187,7 +192,7 @@ jobs:
       # run-tests.js koerer kun denne dels filer, fordelt efter maalt koeretid
       # (scripts/ci/backend-test-durations.json, #6864). Den ekstra reporter skriver
       # hver koert testfil til $BACKEND_TEST_FILE_LOG, som samle-jobbet taeller.
-      - name: Run backend tests (del ${{ matrix.shard }}/3)
+      - name: Run backend tests (del ${{ matrix.shard }}/5)
         # runner.temp findes kun paa step-niveau, ikke i job-env.
         env:
           BACKEND_TEST_FILE_LOG: ${{ runner.temp }}/backend-test-files/shard-${{ matrix.shard }}.txt
@@ -196,7 +201,7 @@ jobs:
           : > "$BACKEND_TEST_FILE_LOG"
           npm test -- --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout \
-            --backend-shard=${{ matrix.shard }}/3
+            --backend-shard=${{ matrix.shard }}/5
 
       # #5928: offline recovery replay drives the real training engine; a new
       # engine read without a snapshot table failed unnoticed outside CI (12/10).
@@ -280,7 +285,7 @@ jobs:
             exit 1
           fi
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
-          node --test --test-reporter=spec --test-concurrency=1 lib/trainingRaceSlot9248.pg17.test.js lib/youthSeasonRun8931.pg17.test.js
+          node --test --test-reporter=spec --test-concurrency=1 lib/trainingRaceSlot9248.pg17.test.js lib/youthSeasonRun8931.pg17.test.js lib/youthSeats8931.pg17.test.js
 
       # #8531: aldringens fald mod traening og skifte paa to samtidige forbindelser. Samme opsaetning som ovenfor.
       - name: Test gradual aging with concurrent writers on PostgreSQL 17 (#8531)
@@ -303,6 +308,27 @@ jobs:
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
           node --test --test-reporter=spec lib/gradualAging8531.pg17.test.js
 
+      # #2490: rytterens gemte historie, naar flere gemmer paa samme tid. Samme opsaetning som ovenfor.
+      - name: Test rider history with concurrent writers on PostgreSQL 17 (#2490)
+        if: matrix.shard == 2
+        timeout-minutes: 10
+        env:
+          RIDER_HISTORY_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          bin=/usr/lib/postgresql/17/bin
+          data=$(mktemp -d)
+          RIDER_HISTORY_PG_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          export RIDER_HISTORY_PG_PORT
+          "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
+          if ! "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $RIDER_HISTORY_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start; then
+            echo "::group::server.log"; cat "$data/server.log" || true; echo "::endgroup::"
+            exit 1
+          fi
+          trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
+          node --test --test-reporter=spec lib/riderHistory2490.pg17.test.ts
+
       # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
       - name: Run auction no-fall races on PostgreSQL 17 (#9390)
         if: matrix.shard == 2
@@ -317,6 +343,31 @@ jobs:
         env:
           CZ9704_PG_BIN: /usr/lib/postgresql/17/bin
         run: node --test --test-reporter=spec lib/cutoverTraining9704.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Sæsonstarten stoppes efter hvert skrivetrin og køres igen (#9566).
+      - name: Run resumed season start on PostgreSQL 17 (#9566)
+        if: matrix.shard == 2
+        env:
+          CZ9566_PG_BIN: /usr/lib/postgresql/17/bin
+        run: node --test --test-reporter=spec lib/seasonInterest9566.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Hele saesonskiftet med aabne auktioner, og bud og afvikling samtidig med det (#8875).
+      - name: Run auctions across the season change on PostgreSQL 17 (#8875)
+        if: matrix.shard == 2
+        env:
+          CZ_TEST_PG_BIN: /usr/lib/postgresql/17/bin
+        run: node --test --test-reporter=spec lib/auctionAcrossChange8875.pglite.test.js lib/auctionPause8875.pglite.test.js lib/uncoveredWagesRerun9670.pglite.test.js lib/testdb/openTestDb.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. To arbejdere om den samme etape, og laasens header gennem en rigtig PostgREST (#9684).
+      - name: Run the stage claim with concurrent workers on PostgreSQL 17 (#9684)
+        if: matrix.shard == 2
+        timeout-minutes: 8
+        env:
+          CZ_TEST_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9684_REST_IMAGE: postgrest/postgrest:v14.5@sha256:b574528fe109c8343c1247155734d03df8c34b462f342dca0ccc20244fc36ef9
+        run: |
+          docker pull --quiet "$CZ9684_REST_IMAGE"
+          node --test --test-reporter=spec lib/stageClaim9684.pglite.test.js
 
       - name: Lint backend
         if: matrix.shard == 2
@@ -1473,6 +1524,9 @@ jobs:
       - name: Test patch-note Discord sentence boundaries
         run: node --test scripts/patch-notes-discord.test.mjs scripts/patch-notes-number.test.mjs scripts/merge-queue-closeout.test.mjs
 
+      - name: Test PowerShell startup cache is off (#9764)
+        run: node --test scripts/pwsh-startup-cache.test.mjs
+
       - name: Test shared wave admission and Codex lifecycle fixtures
         run: |
           node --test scripts/wave-boot-identity.test.mjs scripts/wave-policy.test.mjs scripts/wave-recovery.test.mjs scripts/wave-owner-override.test.mjs scripts/codex-wave.test.mjs scripts/codex-git-write-probe.test.mjs scripts/wave-hook.test.mjs scripts/session-claim.test.mjs scripts/wave-freeze.test.mjs scripts/wave-api-recovery.test.mjs scripts/verify-lock.test.mjs scripts/make-wave-brief.test.mjs
@@ -1485,6 +1539,9 @@ jobs:
       # koere i CI, ellers er den usynlig ligesom monday-numbers var (#5092).
       - name: Test Railway deploy-status classifier (#5489)
         run: node --test scripts/railway-deploy-status.test.mjs
+      # #8331: hook-beskeder gaar kun til Claude, og Stop-hooken tier om det, andre allerede har i gang.
+      - name: Test Stop-hook noise (#8331)
+        run: node --test scripts/stop-hook-noise.test.mjs scripts/check-now-md.test.mjs
       # #7837: worktrees maa kun fjernes via de sikre scripts (links ud + arkiv af alt
       # ikke-versioneret). Testen fanger ogsaa nye scripts med raa `worktree remove`.
       - name: Test unsafe-delete guard (#7837)
@@ -1502,6 +1559,9 @@ jobs:
       - name: Test worktree archive (#7837)
         shell: pwsh
         run: pwsh -NoProfile -File scripts/test-archive-worktree-unversioned.ps1
+      # #8331: oprydningen ved sessionsstart, herunder laasen paa mapper i brug.
+      - name: Test worktree cleanup hook (#8331)
+        run: node --test scripts/hooks/__tests__/test-cycling-manager-cleanup.mjs
 
       # #5508: merge-queue.ps1 printer hard rule 35's kategori (a)/(b)/(c) pr. PR
       # via scripts/merge-queue-classify.mjs. Ren Node, gh er injiceret vaek i
@@ -1537,7 +1597,7 @@ jobs:
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.
       - name: Test Dependabot dev-lockfil-klassifikation (#9188)
-        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs scripts/merge-autotrain.test.mjs
+        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs scripts/merge-autotrain.test.mjs scripts/merge-guard-hold.test.mjs
 
   migration-idempotency:
     needs: patch-notes-mode
@@ -1674,6 +1734,10 @@ jobs:
 
       - name: Test dependabot-exceptions guard
         run: node --test scripts/check-dependabot-exceptions.test.mjs scripts/dependabot-major-issues.test.mjs
+
+      # #9040: ogsaa vagten for, at de tre laaste Node-steder er enige.
+      - name: Test the Node.js security release check
+        run: node --test scripts/check-node-security-release.test.mjs
 
       - name: Run dependabot-exceptions guard
         run: node scripts/check-dependabot-exceptions.mjs

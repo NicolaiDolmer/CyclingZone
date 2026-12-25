@@ -79,6 +79,13 @@ export const PLANNING_STAGE_PROFILES: any[] = RACE_DEFS.flatMap(([id, , , types]
   types.map((type, i) => ({ ...TEMPLATE[type], race_id: id, stage_number: i + 1, profile_type: type })),
 );
 
+// Samme terraennoegler som serverens kalender (raceCalendar.js), til Forms loebsliste.
+const BUCKET: Record<string, string> = { flat: "sprint", rolling: "sprint", mountain: "mountain", high_mountain: "mountain", itt: "itt" };
+const TERRAIN = new Map(RACE_DEFS.map(([id, , , types]) => {
+  const all = types.map((type) => BUCKET[type]);
+  return [id, all.toSorted((a, b) => all.filter((x) => x === b).length - all.filter((x) => x === a).length)[0] ?? null];
+}));
+
 export const PLANNING_RACE_IDS = new Set(RACE_DEFS.map((d) => d[0]));
 
 const ABILITY_KEYS = ["climbing", "time_trial", "sprint", "punch", "endurance", "cobblestone", "acceleration", "recovery", "tactics", "positioning", "flat", "tempo", "durability", "aggression", "descending"];
@@ -295,6 +302,10 @@ export function previewPeakBoard() {
         lastname: rest.join(" "),
         nationality: NATIONS[i] ?? null,
         primaryType: type,
+        secondaryType: null,
+        age: 21 + (i % 13),
+        abilities: abilities(ab),
+        registeredRaceIds: RACES.filter((_, k) => (i + k) % 3 === 0).map((r) => r.id),
         squad: "senior",
         rating: Math.round(Object.values(ab).reduce((s, v) => s + v, 0) / Math.max(1, Object.values(ab).length)),
         form,
@@ -318,7 +329,7 @@ export function previewPeakBoard() {
           }),
       };
     }),
-    races: RACES.map((r, i) => ({ id: r.id, name: r.name, isMine: true, started: false, date: day(RACE_DEFS[i][4]), dateEnd: day(RACE_DEFS[i][5]) })),
+    races: RACES.map((r, i) => ({ id: r.id, name: r.name, terrain: TERRAIN.get(r.id) ?? null, isMine: true, started: false, date: day(RACE_DEFS[i][4]), dateEnd: day(RACE_DEFS[i][5]), demandVector: r.demandVector, raceDays: r.stages, peakWindow: { window_start: day(RACE_DEFS[i][4] - 3), window_end: day(RACE_DEFS[i][5] + 1) } })),
   };
 }
 

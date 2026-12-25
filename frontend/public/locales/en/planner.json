@@ -52,7 +52,7 @@
     "loadTitle": "Season load: {races, plural, one {# race} other {# races}}, {days, plural, one {# race day} other {# race days}} entered this season",
     "formInline": "Form {value}",
     "remove": "Remove peak",
-    "window": "Lead-up {start} to {end}",
+    "window": "Peak {start} to {end}",
     "locksOn": "Locks {date}",
     "lockedTooltip": "Locked since its peak window began on {date}. Peaks lock once their window starts and can no longer be changed.",
     "lockedTooltipGeneric": "This peak's window has started, so it's locked and can no longer be changed.",
@@ -128,7 +128,7 @@
     "label": "{used} of {max} peaks used"
   },
   "ovr": {
-    "label": "OVR"
+    "label": "Rating"
   },
   "today": "Today",
   "form": {
@@ -172,6 +172,7 @@
     }
   },
   "terrain": {
+    "flat": "Flat",
     "sprint": "Sprint",
     "hilly": "Hilly",
     "mountain": "Mountain",
@@ -220,6 +221,7 @@
   "divisionPending": {
     "title": "Your season {number} division is decided at the season rollover",
     "body": "Promotion and relegation are settled when the current season closes, so I cannot tell you which calendar is yours yet. Every division's season {number} races are listed below, so you can still study the route.",
+    "routes": "You can study every division's routes under Season.",
     "hint": "Peaks for season {number} open as soon as your division is confirmed."
   },
   "expectedDivision": {

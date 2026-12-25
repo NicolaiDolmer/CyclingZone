@@ -37,15 +37,23 @@ export function appRuntime(): DataRuntime {
   return runtime;
 }
 
-/** Viewer/team scope for migrated pages. Renders inside DataProvider; the client is also
- * passed explicitly so a hook never silently binds to a different QueryClient. */
-export function useDataScope() {
+/** The scope without the team read, for resources that only need the viewer. Mounting `useDataScope` can refetch
+ * the shared team, and until that lands every balance surface shows the raw balance (#8357, #9785). */
+export function useViewerScope() {
   const runtime = appRuntime();
-  const scope = useSyncExternalStore(runtime.subscribe, runtime.scope, runtime.scope);
+  return { runtime, scope: useSyncExternalStore(runtime.subscribe, runtime.scope, runtime.scope) };
+}
+
+/** Viewer/team scope for migrated pages. Renders inside DataProvider; the client is also
+ * passed explicitly so a hook never silently binds to a different QueryClient.
+ * `refetchTeamOnMount: false` reuses a known team instead of refetching a stale one (#9447). */
+export function useDataScope({ refetchTeamOnMount = true }: { refetchTeamOnMount?: boolean } = {}) {
+  const { runtime, scope } = useViewerScope();
   const viewerId = scope.viewerId;
   const team = useQuery({
     queryKey: viewerKey(scope, "team"),
     enabled: scope.ready && viewerId !== null,
+    refetchOnMount: refetchTeamOnMount,
     queryFn: async ({ signal }) => {
       const revision = await runtime.beforeRead(signal);
       const { data, error } = await supabase.from("teams").select("*").eq("user_id", viewerId ?? "").abortSignal(signal).maybeSingle();

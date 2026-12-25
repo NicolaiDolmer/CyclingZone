@@ -15,10 +15,12 @@ import { contractsBatchMockRoute } from "./contractsBatchMock.ts"; // #6855
 import { previewLockedSalesPayload } from "./lockedSalesMock.ts"; // #6181
 import { boardMeetingMockRoute } from "./boardMeetingMock.js";
 import { betaAccessMockRoute, previewMidnightSettlementEnabled } from "./betaAccessMock.js"; // #5259, #9435
+import { seasonChangePreviewRoute } from "./seasonChange9785PreviewMock.ts"; // #9785
 import { spoilerShieldPreviewRoute } from "./spoilerShieldPreviewMock.ts"; // #8388
-import { trainingProgramsMockRoute, previewSingleRaceDay, PREVIEW_TRAINING_PROGRAMS } from "./trainingProgramsMock.js"; // #4629
+import { trainingProgramsMockRoute, previewSingleRaceDay, seedPreviewWeekBlocks, PREVIEW_TRAINING_PROGRAMS } from "./trainingProgramsMock.js"; // #4629, #9173
 import { trainingGroupsMockRoute } from "../components/training/groups/trainingGroupsPreviewMock.ts"; // #6000
 import { trainingFatigueRulesMockRoute } from "./trainingFatigueRulesMock.js"; // #4854
+import { trainingPlanMockRoute } from "./trainingPlanPreviewMock.ts"; // #9173
 import { withFatigueNowPreview } from "./fatigueNow7801PreviewMock.ts"; // #7801
 import { withXpLinesPreview } from "./xpLinesPreviewMock.ts"; // #7947
 import { trainingReceiptMock } from "./trainingReceiptMock.ts";
@@ -34,12 +36,14 @@ import {
 } from "./seedData.js";
 import { SEED_SURVEY } from "./surveyMock.js";
 import { previewYouthSquadsPayload, previewYouthRiderRows } from "./youthSquadsMock.ts"; // #5519
+import { previewSeatAnswer, previewSeatSquads, previewSeatState, previewYouthSeat } from "./youthSeatMock.ts"; // #8931
 import { NPS_MIN_RACE_DAYS } from "../lib/npsGating.js";
 import { buildMockSurveyResults } from "./surveyResultsMock.js"; // #4943
 import { stagePlanPreviewActive, stagePlanPreviewTimeline, withStagePlanPreview } from "../components/race/StagePlanPreviewMock.ts"; // #7003
 import { luxuryHelperPreviewActive, withLuxuryHelperSelection, withLuxuryHelperStageRoles, withSeasonRoles } from "./luxuryHelperPreviewMock.ts"; // #5982
 import { film7861Profiles, film7861Results, film7861Timeline } from "./raceFilm7861PreviewMock.ts"; // #7861
 import { longAttackPreviewActive, withLongAttackPreview } from "./longAttack7884PreviewMock.ts"; // #8828
+import { breakawayRulesPreviewActive } from "./breakawayRules6912PreviewMock.ts"; // #6912
 import { attackStory8045Profiles, attackStory8045Results, attackStory8045Timeline } from "./attackStory8045PreviewMock.ts"; // #8045
 import { withSponsor7928Preview } from "./sponsorBoard7928PreviewMock.ts"; // #7928
 import { withRaceCancelled9205Preview } from "./raceCancelled9205PreviewMock.ts"; // #9205
@@ -403,6 +407,7 @@ export function installPreviewMock() {
         return jsonResponse(SEED_ONBOARDING_PROGRESS);
       }
       if (method === "GET" && /\/api\/training\/me$/.test(url)) {
+        seedPreviewWeekBlocks(SEED_TRAINING); // #9173
         const receipt = trainingReceiptMock(SEED_TRAINING, new URLSearchParams(window.location.search).get("receipt"));
         if (receipt) return jsonResponse(receipt);
         // #4629: ?raceDays=1 fjerner dayClose, så Program-gitteret kan ses som
@@ -446,6 +451,13 @@ export function installPreviewMock() {
         const res = trainingFatigueRulesMockRoute(method, u.pathname, body);
         if (res) return jsonResponse(res.body, res.status);
       }
+      // #9173: rytterens faste valg, statefuldt som i spillet (før svarede preview ok uden at gemme).
+      if (method !== "GET" && /\/api\/training\/[^/?]+\/?$/.test(url)) {
+        let body = null;
+        if (init && init.body) { try { body = JSON.parse(init.body); } catch { body = null; } }
+        const res = trainingPlanMockRoute(method, new URL(url, window.location.origin).pathname, body, SEED_TRAINING);
+        if (res) return jsonResponse(res.body, res.status);
+      }
 
       // #4030/#4246 · taktik-ordre-kortet (TacticsCard). BEVIDST kun her og
       // ikke i mockHandlers.js (samme lagdeling som onboarding-mocken ovenfor):
@@ -462,7 +474,8 @@ export function installPreviewMock() {
         const raceId = decodeURIComponent(teamOrdersMatch[1]);
         const body = SEED_TEAM_ORDERS_BY_RACE[raceId] ?? SEED_TEAM_ORDERS;
         const planned = stagePlanPreviewActive() ? withStagePlanPreview(body) : body; // #7003: ?stagePlan=1
-        const orders = planned !== body && longAttackPreviewActive() ? withLongAttackPreview(planned, raceId) : planned; // #8828: ?longAttack=1
+        const attacks = planned !== body && longAttackPreviewActive() ? withLongAttackPreview(planned, raceId) : planned; // #8828: ?longAttack=1
+        const orders = breakawayRulesPreviewActive() ? { ...attacks, breakaway_hold_6912: true } : attacks; // #6912: ?breakawayRules=1
         return jsonResponse(lockWarningPreviewActive() ? lockWarningTeamOrders(orders, raceId) : orders); // #7866: ?lockWarning=1
       }
       if (method === "GET" && stagePlanPreviewActive() && /\/api\/races\/race-live-1\/timeline\?stage=2(?:&|$)/.test(url)) {
@@ -495,9 +508,18 @@ export function installPreviewMock() {
       // #5519: trup-sidernes rytter-id'er. 409 når kontakten er slået fra med
       // ?youthSquads=off, præcis som serveren svarer med flaget slukket.
       if (method === "GET" && /\/api\/youth-squads$/.test(url)) {
+        const seatState = previewSeatState(window.location.search, localStorage); // #8931
         return previewYouthSquadsEnabled()
-          ? jsonResponse(previewYouthSquadsPayload())
+          ? jsonResponse(seatState ? previewSeatSquads(seatState) : previewYouthSquadsPayload())
           : jsonResponse({ error: "youth_squad_pages_disabled" }, 409);
+      }
+      // #8931: fanen "Deltag". Slukket, medmindre ?youthSeat=<tilstand> er valgt.
+      const youthSeat = url.match(/\/api\/youth-seat(?:\/(u23|junior)|\?squad=(u23|junior))/);
+      if (youthSeat) {
+        const state = previewSeatState(window.location.search, localStorage);
+        const squad = youthSeat[1] || youthSeat[2];
+        if (method !== "GET") return state ? jsonResponse(previewSeatAnswer(squad, method, state)) : jsonResponse({ error: "youth_join_closed" }, 409);
+        return jsonResponse(state ? { available: true, ...previewYouthSeat(squad, state) } : { available: false });
       }
       if (method === "GET" && /\/api\/season\/signup-status$/.test(url)) {
         return jsonResponse({
@@ -642,7 +664,7 @@ export function installPreviewMock() {
       // { ok: true } på POST — og så ville tavlen stå tom og opt-in-kortet
       // aldrig skifte tilstand ved et klik.
       {
-        const betaResponse = betaAccessMockRoute(url, method, init) ?? spoilerShieldPreviewRoute(url, method, init); // #8388: ?spoilerShield=on
+        const betaResponse = betaAccessMockRoute(url, method, init) ?? seasonChangePreviewRoute(url, method) ?? spoilerShieldPreviewRoute(url, method, init); // #9785: ?seasonChange=on · #8388: ?spoilerShield=on
         if (betaResponse) return betaResponse;
       }
 

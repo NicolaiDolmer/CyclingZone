@@ -85,7 +85,7 @@ export function groupsWithoutRaces(groups, races) {
   return groups.filter((g) => !has.has(`${g.squad}|${g.poolId}`)).map((g) => `${g.squad}: gruppe ${g.poolId} har ingen løb i sæsonen`);
 }
 
-async function loadModels(supabase) {
+export async function loadModels(supabase) {
   return {
     valuationModel: await loadValuationModel(supabase) ?? loadValuationModelById(DEFAULT_VALUATION_MODEL_ID),
     productionValuationModel: await loadProductionValueModel(supabase),
@@ -110,34 +110,37 @@ async function databaseStops(supabase, seasonId, plan, now) {
   return stops;
 }
 
+/** De nye ryttere til computerholdene i `needed` ([{ teamId, squad, count }]). Kun læsning. */
+export async function planNewRiders({ supabase, runId, needed, targetSeason, levelPolicy }) {
+  if (!needed.length) return { create: [] };
+  const [names, levelInputs, seniorPools, seniorSeats, models] = await Promise.all([
+    readAll(() => supabase.from("riders").select("id, firstname, lastname")),
+    loadLevelInputs(supabase, []),
+    readAll(() => supabase.from("league_divisions").select("id, tier")),
+    readAllIn(needed.map((n) => n.teamId), "id", () => supabase.from("teams").select("id, league_division_id")),
+    loadModels(supabase),
+  ]);
+  const bands = [...new Set(needed.map((n) => n.squad))].map((squad) => NEW_RIDER_AGES[squad]);
+  const peers = levelInputs.humanRows.filter((r) => {
+    const age = ageForSeason(r.birthdate, targetSeason);
+    return bands.some((b) => age >= b.min && age <= b.max);
+  });
+  const levelsByAge = buildHumanLevelProfile(peers, { season: targetSeason });
+  const ceilingByAge = buildLevelCeilings(buildHumanLevelProfile(peers, { season: targetSeason, minSamples: 1 }), levelPolicy);
+  const tier = new Map(seniorPools.map((p) => [p.id, p.tier]));
+  return planYouthSeasonRiders({
+    runId, needed, targetSeason, levelsByAge, ceilingByAge, ...models,
+    tierByTeam: new Map(seniorSeats.filter((t) => tier.has(t.league_division_id)).map((t) => [t.id, tier.get(t.league_division_id)])),
+    existingNames: new Set(names.map((r) => foldNameNordic(`${r.firstname} ${r.lastname}`))),
+  });
+}
+
 /** Hele planen. Kun læsning. */
 export async function buildYouthSeasonRun({ supabase, targetSeason, levelPolicy, releaseManual = false, now = new Date(), runId = randomUUID() }) {
   const state = await loadYouthSeasonState({ supabase, targetSeason, now });
   const { plans, before } = planYouthSeason(state);
   const needed = plans.flatMap((p) => p.ridersNeeded.map((r) => ({ ...r, squad: p.squad })));
-  let riders = { create: [] };
-  if (needed.length) {
-    const [names, levelInputs, seniorPools, seniorSeats, models] = await Promise.all([
-      readAll(() => supabase.from("riders").select("id, firstname, lastname")),
-      loadLevelInputs(supabase, []),
-      readAll(() => supabase.from("league_divisions").select("id, tier")),
-      readAllIn(needed.map((n) => n.teamId), "id", () => supabase.from("teams").select("id, league_division_id")),
-      loadModels(supabase),
-    ]);
-    const bands = [...new Set(needed.map((n) => n.squad))].map((squad) => NEW_RIDER_AGES[squad]);
-    const peers = levelInputs.humanRows.filter((r) => {
-      const age = ageForSeason(r.birthdate, targetSeason);
-      return bands.some((b) => age >= b.min && age <= b.max);
-    });
-    const levelsByAge = buildHumanLevelProfile(peers, { season: targetSeason });
-    const ceilingByAge = buildLevelCeilings(buildHumanLevelProfile(peers, { season: targetSeason, minSamples: 1 }), levelPolicy);
-    const tier = new Map(seniorPools.map((p) => [p.id, p.tier]));
-    riders = planYouthSeasonRiders({
-      runId, needed, targetSeason, levelsByAge, ceilingByAge, ...models,
-      tierByTeam: new Map(seniorSeats.filter((t) => tier.has(t.league_division_id)).map((t) => [t.id, tier.get(t.league_division_id)])),
-      existingNames: new Set(names.map((r) => foldNameNordic(`${r.firstname} ${r.lastname}`))),
-    });
-  }
+  const riders = await planNewRiders({ supabase, runId, needed, targetSeason, levelPolicy });
   const seasonId = [...state.seasonNumberById].find(([, number]) => number === targetSeason)?.[0];
   const races = seasonId ? await readAll(() => supabase.from("races").select("id, squad, league_division_id").eq("season_id", seasonId).in("squad", plans.map((p) => p.squad))) : [];
   const plan = {

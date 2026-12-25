@@ -1,0 +1,51 @@
+{
+  "title": "Seizoenswissel",
+  "subtitle": "{date} om {time} Deense tijd",
+  "todo": {
+    "titleDay": "Regel dit vóór {day} {time}",
+    "titleToday": "Regel dit vóór {time}",
+    "contracts": "{count, plural, one {# contract loopt af} other {# contracten lopen af}}",
+    "juniorRiders": "{riders} van {needed} junioren voor de koersen",
+    "u23Riders": "{riders} van {needed} U23-renners voor de koersen",
+    "juniorTrainOnly": "Het juniorenteam staat op Alleen trainen en verliest zijn plek in de koersen",
+    "u23TrainOnly": "Het U23-team staat op Alleen trainen en verliest zijn plek in de koersen",
+    "wages": "Je komt ongeveer {amount} tekort voor de lonen",
+    "wagesBids": "Met je biedingen kom je ongeveer {amount} tekort voor de lonen",
+    "errorTitle": "De cijfers van je team laden is niet gelukt",
+    "partialTitle": "Niet alle cijfers van je team konden worden geladen"
+  },
+  "steps": {
+    "title": "Zo gaat het",
+    "train": "Train je nu, dan telt de vorm die je renners vandaag hebben",
+    "ends": "Seizoen {season} eindigt",
+    "divisions": "Teams promoveren en degraderen",
+    "contracts": "Contracten lopen af",
+    "formAndFatigue": "De vorm beweegt richting {form} en iedereen start met een beetje vermoeidheid",
+    "form": "De vorm beweegt richting {form}",
+    "fatigue": "Iedereen start met een beetje vermoeidheid",
+    "injuries": "Blessures verdwijnen",
+    "sponsorAndWages": "Sponsorgeld erin, lonen eruit",
+    "sponsor": "Sponsorgeld erin",
+    "opensAuctionsContinue": "Seizoen {season} begint. De veilingen lopen door",
+    "opensAuctionsAgain": "Seizoen {season} begint en je kunt weer nieuwe veilingen starten",
+    "midnight": "Heb je niet getraind, dan traint het spel voor je",
+    "raceFree": "Geen koersen",
+    "raceFreeYouthReady": "Geen koersen. De jeugdgroepen zijn klaar",
+    "firstRace": "Eerste koers van seizoen {season}",
+    "firstJuniorRace": "Eerste juniorenkoers"
+  },
+  "when": {
+    "before": "{day} vóór {time}",
+    "after": "Meteen daarna"
+  },
+  "error": {
+    "title": "De seizoenswissel laden is niet gelukt",
+    "description": "Probeer het zo opnieuw.",
+    "retry": "Opnieuw proberen"
+  },
+  "empty": {
+    "title": "Nu geen seizoenswissel",
+    "description": "De volgende verschijnt hier als die dichterbij komt.",
+    "action": "Kalender openen"
+  }
+}

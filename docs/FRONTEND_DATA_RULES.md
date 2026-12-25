@@ -26,7 +26,9 @@ Every page that moves in step 2 (Dashboard, Inbox, rider profile, race page, My 
 - Global Rank (`/standings?tab=global`, `globalRankData.ts` + `useGlobalRankData.ts`): read-only, no realtime. The rankings hub loads the tab lazily so the league tab does not load Query.
 - Transfer market (`/transfers`, `marketData.ts`): listings, sent/received/archived offers and swaps, shape validation and ability normalization.
 - Auctions (`/auctions`, `auctionData.ts` + `auctionRealtime.ts`): see below.
+- Race Centre behind `race_centre_v2_9723` (`/race-centre`, `raceCentreData.ts` + pure `raceCentreRows.ts`, #9723): today's schedule, races and divisions are public keys, own riders and lineups are team keys. The races key refetches once a minute only while a started stage is not written yet. The page with the switch off is legacy.
 - Dashboard (`/dashboard`, `dashboardData.ts`, `todayStagesData.ts`, `dashboardCards.ts`, policy in `dashboardQueryPolicy.ts`): see below.
+- U23 team and Junior team (`/squads/:squad`): only the place in the group (`useYouthSeat.ts`, #8931) reads through the data layer; the squad, races and race choice are still legacy.
 
 ## Dashboard resources
 - One key per page-owned resource (`dashboard:core`, `dashboard:season`, `dashboard:auctions`, entries, next stage, squad nudge, training status, season-start counts, season recap, the four optional modules, the three push modules, annual meeting, today's strip and the self-fetching cards: global rank widget, career firsts, development transition, survey invite, first-race card). The transfers card reads the market's `transfer-offers` key, so Dashboard and Transfers share one entry.

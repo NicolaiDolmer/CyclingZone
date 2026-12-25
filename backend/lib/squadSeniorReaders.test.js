@@ -62,7 +62,11 @@ const YOUTH_MEMBERSHIP_MAINTENANCE = new Set([
 
 // #8931: only installs functions; the groups move later, by a script the owner approves. The gate
 // checks that nothing outside the function bodies touches a youth group.
-const YOUTH_FUNCTIONS_ONLY = new Set(["2026-12-23-8931-youth-season-groups.sql"]);
+const YOUTH_FUNCTIONS_ONLY = new Map([
+  ["2026-12-23-8931-youth-season-groups.sql", "apply_youth_season_groups"],
+  ["2026-12-24-8931-youth-seat-requests.sql", "take_youth_seat"], // "Deltag"
+  ["2026-12-27-8931-youth-seat-standing.sql", "take_youth_seat"], // tilmeldingen bliver stående
+]);
 
 // ── Kilde-scanner ────────────────────────────────────────────────────────────────
 
@@ -200,6 +204,10 @@ const KNOWN_UNSCOPED_LEAGUE_READERS = Object.freeze({
   "frontend/src/data/dashboardData.ts": {
     count: 1, blocksYouthSeed: true,
     reason: "Dashboardets core-opslag (#6494, flyttet fra DashboardPage.jsx); pulje-etiketter/-træ uden squad-filter (spec §7).",
+  },
+  "frontend/src/data/raceCentreData.ts": {
+    count: 1, blocksYouthSeed: false,
+    reason: "Det nye Løbscenter (#9723) viser alle tre trupper: hver pulje hentes med sin squad, og divisionsvælgeren deler dem op i Senior, U23 og Junior.",
   },
   "frontend/src/pages/RaceCentrePage.jsx": {
     count: 1, blocksYouthSeed: true,
@@ -375,7 +383,7 @@ test("#5517 seed-gate: ingen auto-migration seeder ungdomspuljer før de blokere
     }
     if (YOUTH_FUNCTIONS_ONLY.has(file)) {
       const runs = withoutFunctionBodies(sql);
-      assert.match(runs, /CREATE OR REPLACE FUNCTION public\.apply_youth_season_groups\(/);
+      assert.ok(runs.includes(`CREATE OR REPLACE FUNCTION public.${YOUTH_FUNCTIONS_ONLY.get(file)}(`));
       assert.deepEqual(youthSeedStatements(runs), [], `${file} moves youth teams while migrating`);
       assert.doesNotMatch(runs, /(?:^|;)\s*(?:DO|SELECT|CALL|WITH|INSERT|DELETE)\b/i, `${file} may not call its functions`);
       continue;

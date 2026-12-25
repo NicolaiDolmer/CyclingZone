@@ -22157,6 +22157,10 @@
           "srcHash": "11386a3e9b75e16e",
           "status": "reviewed"
         },
+        "selection.errors.selection_captain_or_sprinter_required": {
+          "srcHash": "48c2598baa611600",
+          "status": "machine"
+        },
         "selection.errors.selection_captain_not_selected": {
           "srcHash": "41083790a6b5df05",
           "status": "reviewed"

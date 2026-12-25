@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { applyLoanBlock, loadLoanBlock } from "./loanAvailability.ts";
 
 /** Minimal klient: ét svar pr. tabel. */
@@ -39,10 +40,6 @@ test("#4025 lukket marked, fastfrosset hold og nyt hold giver 0 og en årsag", a
   assert.equal(frozen?.code, "error.loanTeamFrozen");
   const byDebt = await loadLoanBlock({ now: NOW, supabase: client({}), team: { id: "t", transfer_frozen: true, debt_breach_streak: 1 } });
   assert.equal(byDebt?.code, "error.loanTeamFrozenDebt");
-  const byEmergency = await loadLoanBlock({ now: NOW,
-    supabase: client({}), team: { id: "t", transfer_frozen: true, debt_breach_streak: 0, emergency_loan_streak: 2 },
-  });
-  assert.equal(byEmergency?.code, "error.loanTeamFrozenEmergency");
 
   const young = await loadLoanBlock({ now: NOW,
     supabase: client({
@@ -74,4 +71,26 @@ test("#4025 uden et ur kaster lånespærringen i stedet for at læse væguret (r
     } as any),
     /now must be a Date/,
   );
+});
+
+test("#9670 gældsteksten siger, at kun lån er lukket; et hold på pause får aldrig at vide, at det må handle", async () => {
+  const debt = { id: "t", transfer_frozen: true, debt_breach_streak: 1 };
+  const open = await loadLoanBlock({ now: NOW, supabase: client({}), team: { ...debt, is_frozen: false } });
+  assert.equal(open?.code, "error.loanTeamFrozenDebt");
+  // #9670: udækket løn spærrer aldrig, så en gammel tæller for nødlån giver ingen særlig tekst.
+  const old = { id: "t", transfer_frozen: true, emergency_loan_streak: 2 };
+  assert.equal((await loadLoanBlock({ now: NOW, supabase: client({}), team: old }))?.code, "error.loanTeamFrozen");
+  const paused = await loadLoanBlock({ now: NOW, supabase: client({}), team: { ...debt, is_frozen: true } });
+  assert.equal(paused?.code, "error.loanTeamFrozen");
+
+  const TRADE = { en: "You can still buy and sell riders.", da: "Du kan stadig købe og sælge ryttere.", es: "Aún puedes comprar y vender ciclistas.",
+    fr: "Tu peux toujours acheter et vendre des coureurs.", nl: "Je kunt nog steeds renners kopen en verkopen." };
+  const FROZEN = /frozen|freeze|frys|frosset|congela|gel[ée]|bevr/i;
+  for (const [lang, trade] of Object.entries(TRADE)) {
+    const { error } = JSON.parse(readFileSync(new URL(`../../frontend/public/locales/${lang}/backendMessages.json`, import.meta.url), "utf8"));
+    assert.ok(error.loanTeamFrozenDebt.includes(trade), `${lang}: mangler, at holdet må handle`);
+    assert.doesNotMatch(error.loanTeamFrozenDebt, FROZEN, `${lang}: siger stadig, at holdet er fastfrosset`);
+    assert.doesNotMatch(error.loanTeamFrozenDebt, /lønnen|wages|salarios|salaires|salarissen/, `${lang}: nævner løn`);
+    assert.ok(!error.loanTeamFrozen.includes(trade), `${lang}: pauseteksten lover handel`);
+  }
 });

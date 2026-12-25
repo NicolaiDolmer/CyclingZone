@@ -202,7 +202,7 @@ export default function TableTitleBar({
     <div
       data-testid="table-title-bar"
       data-tour={tour}
-      className={`flex min-h-11 items-center border-b border-cz-border ${compactChoices ? "gap-x-0 px-1 sm:gap-x-1" : "gap-x-1 px-3"} sm:px-4 ${standard ? "max-sm:px-4 max-sm:py-2 " : ""}${view ? "max-sm:gap-x-0 " : ""}${choiceRow ? "max-sm:flex-wrap " : ""}${className}`}
+      className={`flex min-h-11 items-center border-b border-cz-border ${compactChoices ? "gap-x-0 px-1 sm:gap-x-1" : "gap-x-1 px-3"} sm:px-4 ${standard ? "max-sm:px-4 max-sm:py-2 sm:py-0.5 " : ""}${view ? "max-sm:gap-x-0 " : ""}${choiceRow ? "max-sm:flex-wrap " : ""}${className}`}
     >
       {/* Telefon: åbent søgefelt overtager hele linjen, så højden aldrig vokser. */}
       {search && searchOpen && (
@@ -240,7 +240,7 @@ export default function TableTitleBar({
         </div>
       )}
 
-      <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${view ? "max-sm:flex-wrap max-sm:gap-x-0 max-sm:gap-y-2 " : ""}${choiceRow ? "max-sm:contents " : ""}${search && searchOpen ? "max-sm:hidden" : ""}`}>
+      <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${standard ? "sm:flex-wrap sm:gap-y-1 " : ""}${view ? "max-sm:flex-wrap max-sm:gap-x-0 max-sm:gap-y-2 " : ""}${choiceRow ? "max-sm:contents " : ""}${search && searchOpen ? "max-sm:hidden" : ""}`}>
         {view && (
           <div role="group" aria-label={view.label} data-testid="table-view" className={`flex flex-none overflow-hidden rounded-cz border border-cz-border sm:hidden ${choiceRow ? "me-auto" : ""}`}>
             {view.options.map((option) => {
@@ -269,8 +269,9 @@ export default function TableTitleBar({
           </div>
         )}
         <div data-testid="table-choices" className={`${compactChoices
-          ? "flex min-w-0 flex-1 items-center max-sm:flex-wrap sm:overflow-hidden"
-          : "flex min-w-0 flex-1 items-center overflow-hidden"
+          ? `flex min-w-0 flex-1 items-center max-sm:flex-wrap ${standard ? "sm:flex-auto sm:flex-wrap" : "sm:overflow-hidden"}`
+          // Den færdige tabel: er der ikke plads, går valgene ned på næste linje i stedet for at skæres af.
+          : standard ? "flex min-w-0 flex-1 items-center max-sm:overflow-hidden sm:flex-auto sm:flex-wrap" : "flex min-w-0 flex-1 items-center overflow-hidden"
         }${choiceRow ? " max-sm:order-last max-sm:basis-full max-sm:pt-1" : ""}`}>
           {choices.map((choice, index) => {
             // Prikken foran et valg vises kun når et tidligere valg står på SAMME skærm.
@@ -668,7 +669,7 @@ export function TableSheet({
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="relative flex max-h-[85dvh] w-full flex-col rounded-t-cz border border-cz-border bg-cz-card outline-hidden sm:max-h-none sm:w-[360px] sm:rounded-none sm:border-y-0 sm:border-r-0"
+          className="relative flex max-h-[85dvh] w-full flex-col rounded-t-cz border border-cz-border bg-cz-card pb-[env(safe-area-inset-bottom)] outline-hidden sm:max-h-none sm:w-[360px] sm:rounded-none sm:border-y-0 sm:border-r-0"
         >
           <div className="flex min-h-11 items-center justify-between gap-3 border-b border-cz-border px-4">
             <h2 className="font-display text-xl leading-none tracking-[.01em] text-cz-1">{title}</h2>

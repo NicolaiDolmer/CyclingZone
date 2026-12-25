@@ -5,6 +5,9 @@
 // GET /api/races/selection/season og udtagelsen GET/PUT /api/races/:id/selection);
 // modellen finder aldrig paa sine egne tal. Rute-match, form og traethed kommer
 // fra serveren, og rollereglerne genbruger raceSelectionLogic.js.
+import { riderSuitability } from "./suitability.js";
+import { locksImmediatelyRaceIds, paybackRiskRaceIds, riderSeasonLoad } from "../components/planner/plannerSquadModel.js";
+import { dateToOrdinal } from "../components/planner/plannerShared.js";
 import { pickFallbackCaptain, resolveBoardRoles, withClearedMark } from "./raceSelectionLogic.js";
 import { timeoutSignal } from "./timeoutSignal.ts";
 import { toDisplayRaceDay } from "./raceHubLogic.js";
@@ -23,6 +26,8 @@ export interface SeasonRace {
   gameDayEnd: number;
   sizeMin: number;
   sizeMax: number;
+  /** Holdet blev taget af startlisten ved start (#6740). Serveren melder ogsaa loebet som afmeldt. */
+  didNotStart?: boolean;
 }
 
 export interface SeasonEntry {
@@ -47,6 +52,10 @@ export interface Selection {
   luxuryHelperId: string | null;
   /** #9504: loebet er ryddet (serverens mark, eller spillerens tryk i kladden). Taeller kun, naar truppen er tom. */
   cleared?: boolean;
+  /** #8419: kaptajner, spilleren selv har taget rollen fra i kladden. De vaelges ikke igen af fladen. Sendes aldrig. */
+  declinedCaptainIds?: string[];
+  /** #8419: kaptajnen, siden selv har valgt i kladden. Han viger for en Sprinter alene. Sendes aldrig. */
+  pageCaptainId?: string | null;
 }
 
 export type RoleKey =
@@ -173,7 +182,7 @@ export function pickedCounts(entries: SeasonEntry[]): Map<string, number> {
   return counts;
 }
 
-export type ReadinessState = "ready" | "missing" | "locked" | "withdrawn";
+export type ReadinessState = "ready" | "missing" | "locked" | "withdrawn" | "didNotStart";
 
 export interface Readiness {
   state: ReadinessState;
@@ -186,6 +195,7 @@ export interface Readiness {
 export function raceReadiness(race: SeasonRace, picked: number, withdrawn: Set<string> = new Set()): Readiness {
   const target = Math.max(0, Number(race.sizeMax) || 0);
   const missing = Math.max(0, target - picked);
+  if (race.didNotStart) return { state: "didNotStart", picked, target, missing };
   if (withdrawn.has(race.id)) return { state: "withdrawn", picked, target, missing };
   if (race.lineupLocked) return { state: "locked", picked, target, missing };
   return { state: missing === 0 && target > 0 ? "ready" : "missing", picked, target, missing };
@@ -320,6 +330,14 @@ export function setRiderRole(sel: Selection, riderId: string, role: RoleKey): Se
   else if (role === "luxury_helper") next.luxuryHelperId = riderId;
   else if (role === "free_role") next.freeRoleIds = [...next.freeRoleIds, riderId];
   return next;
+}
+
+/** Spilleren vaelger selv en rolle: tages kaptajnrollen fra en rytter, huskes det i kladden, til spilleren giver ham den igen. */
+export function chooseRole(sel: Selection, riderId: string, role: RoleKey): Selection {
+  const next = setRiderRole(sel, riderId, role);
+  if (role !== "captain" && sel.captainId !== riderId) return next;
+  const others = (sel.declinedCaptainIds ?? []).filter((id) => id !== riderId);
+  return { ...next, pageCaptainId: null, declinedCaptainIds: role === "captain" ? others : [...others, riderId] };
 }
 
 /**
@@ -525,8 +543,14 @@ const ROLE_FROM_ENTRY: Record<string, RoleKey> = {
 export type TrainNowLocks = Record<string, { riderIds?: string[] } | undefined>;
 
 export type BulkKind = "auto" | "clear" | "withdraw";
-export type BulkScope = "next" | "checked" | "shown" | "season";
-export const BULK_SCOPES: BulkScope[] = ["next", "checked", "shown", "season"];
+export type BulkScope = "next" | "missing" | "checked" | "shown" | "season";
+export const BULK_SCOPES: BulkScope[] = ["next", "missing", "checked", "shown", "season"];
+
+/** Handlinger-menuens omfang: spillerens valg, ellers det foerste loeb der mangler ryttere, ellers naeste loeb. */
+export function effectiveBulkScope(choice: BulkScope | null, hasMissing: boolean): BulkScope {
+  if (choice && (choice !== "missing" || hasMissing)) return choice;
+  return hasMissing ? "missing" : "next";
+}
 export const BULK_KINDS: BulkKind[] = ["auto", "clear", "withdraw"];
 
 /** Kladden: hvad hver handling goer ved hvert loeb (sidste handling paa et loeb vinder). */
@@ -605,14 +629,20 @@ const byCalendar = (a: SeasonRace, b: SeasonRace) => a.gameDayStart - b.gameDayS
 /** De loeb et omfang daekker, i kalenderens raekkefoelge. Kun kommende loeb kan aendres. */
 export function scopeRaces(
   scope: BulkScope,
-  ctx: { allRaces: SeasonRace[]; listRaces: SeasonRace[]; checked: Set<string>; withdrawn: Set<string> },
+  ctx: { allRaces: SeasonRace[]; listRaces: SeasonRace[]; checked: Set<string>; withdrawn: Set<string>; counts?: Map<string, number> },
 ): SeasonRace[] {
   const open = ctx.allRaces.filter((r) => !isRacePast(r));
   if (scope === "season") return [...open].sort(byCalendar);
   if (scope === "shown") return ctx.listRaces.filter((r) => !isRacePast(r));
   if (scope === "checked") return open.filter((r) => ctx.checked.has(r.id)).sort(byCalendar);
   // "Naeste loeb": det foerste kommende loeb, holdet stadig kan aendre i.
-  const next = [...open].sort(byCalendar).find((r) => !r.lineupLocked && !ctx.withdrawn.has(r.id));
+  const editable = [...open].sort(byCalendar).filter((r) => !r.lineupLocked && !ctx.withdrawn.has(r.id));
+  const next = editable[0];
+  if (scope === "missing") {
+    // Det foerste loeb, der mangler ryttere. Er det selve "naeste loeb", er omfanget tomt: det staar der allerede.
+    const missing = ctx.counts ? editable.find((r) => raceReadiness(r, ctx.counts?.get(r.id) ?? 0, ctx.withdrawn).missing > 0) : undefined;
+    return missing && missing !== next ? [missing] : [];
+  }
   return next ? [next] : [];
 }
 
@@ -1195,6 +1225,69 @@ export function sortSquadRows(rows: SquadRow[], sort: SquadSort, sel: Selection)
     .map((x) => x.row);
 }
 
+/**
+ * Den valgte trup samlet oeverst, uanset kolonnen der sorteres efter (som de udtagne paa dags-tavlen).
+ * `topIds` er truppen, som den blev hentet, gemt eller foreslaaet: en raekke flytter sig ikke under
+ * fingeren, naar spilleren saetter eller fjerner et flueben. "Vaelg" sorterer selv efter fluebenene.
+ */
+export function squadOnTop(rows: SquadRow[], topIds: string[], key: SquadSortKey): { rows: SquadRow[]; top: number } {
+  if (key === "pick" || !topIds.length) return { rows, top: 0 };
+  const ids = new Set(topIds);
+  const chosen = rows.filter((r) => ids.has(r.id));
+  return { rows: [...chosen, ...rows.filter((r) => !ids.has(r.id))], top: chosen.length };
+}
+
+/** Spillerens huskede sortering; alt ukendt giver standarden. */
+export function normalizeSquadSort(value: unknown): SquadSort {
+  const v = value as Partial<SquadSort> | null;
+  const keys: SquadSortKey[] = ["pick", "name", "status", "role", "rating", "form", "fatigue", "load", "type", "routeMatch"];
+  return v && keys.includes(v.key as SquadSortKey) && (v.dir === "asc" || v.dir === "desc") ? { key: v.key as SquadSortKey, dir: v.dir } : DEFAULT_SQUAD_SORT;
+}
+
+/**
+ * Har truppen ingen kaptajn, vaelges han som paa dags-tavlen (resolveBoardRoles): den gemte kaptajn, hvis
+ * han stadig er med, saa den delte kaptajn, ellers rytteren uden rolle med bedst rutematch. En
+ * rytter, spilleren selv har taget rollen fra, vaelges ikke.
+ */
+export function withCaptain(
+  sel: Selection,
+  { rows, sprintLeaderAllowed, preferId = null }: { rows: SquadRow[]; sprintLeaderAllowed: boolean; preferId?: string | null },
+): Selection {
+  // En Sprinter kan lede alene, men ikke sammen med en delt kaptajn: den rolle kraever en kaptajn, ellers kan truppen ikke gemmes.
+  const sprinter = sprintLeaderAllowed && !!sel.sprintCaptainId;
+  if (sel.captainId || !sel.riderIds.length || (sprinter && !sel.coCaptainId)) return sel;
+  const declined = sel.declinedCaptainIds ?? [];
+  const plain = sel.riderIds.filter((id) => !declined.includes(id) && roleOf(sel, id) === "rider");
+  if (preferId && plain.includes(preferId)) return setRiderRole(sel, preferId, "captain");
+  if (sprintLeaderAllowed && !sprinter && sel.coCaptainId && !declined.includes(sel.coCaptainId)) return setRiderRole(sel, sel.coCaptainId, "captain");
+  const match = new Map(rows.map((r) => [r.id, r.routeMatch]));
+  const pick = pickFallbackCaptain({ riderIds: plain, suitabilityOf: (id: string) => match.get(id) ?? null });
+  return pick != null ? setRiderRole(sel, pick, "captain") : sel;
+}
+
+/**
+ * Husker i kladden, at siden selv valgte kaptajnen (`filled` er svaret fra `withCaptain`). Rykkede den en delt
+ * kaptajn op, er han stadig spillerens egen leder og faar intet maerke.
+ */
+export function markPageCaptain(before: Selection, filled: Selection): Selection {
+  if (filled === before) return before;
+  return { ...filled, pageCaptainId: filled.captainId === before.coCaptainId ? null : filled.captainId };
+}
+
+/**
+ * Koerer holdet for sprinteren alene, viger en kaptajn, som siden selv har valgt. En kaptajn, spilleren har valgt
+ * eller gemt (`savedCaptainId`), roeres ikke, og i loeb, der kraever en kaptajn, aendres intet. Har holdet en delt
+ * kaptajn, bliver kaptajnen ogsaa: uden ham kan truppen ikke gemmes.
+ */
+export function withoutPageCaptain(
+  sel: Selection,
+  { sprintLeaderAllowed, savedCaptainId }: { sprintLeaderAllowed: boolean; savedCaptainId: string | null },
+): Selection {
+  if (!sprintLeaderAllowed || !sel.sprintCaptainId || sel.coCaptainId) return sel;
+  if (!sel.captainId || sel.captainId !== sel.pageCaptainId || sel.captainId === savedCaptainId) return sel;
+  return { ...sel, captainId: null, pageCaptainId: null };
+}
+
 /** Bedste vaerdi pr. kolonne blandt ledige ryttere (til fremhaevning). */
 export function bestOf(rows: SquadRow[], pick: (row: SquadRow) => number | null): number | null {
   let best: number | null = null;
@@ -1380,6 +1473,38 @@ export function nextPeakByRider(rows: PeakRow[]): Map<string, PeakNext> {
   return out;
 }
 
+/** Rytterens form i netop dette loeb: han topper her, eller han er i hullet efter en anden formtop. */
+export interface FormMark {
+  kind: "peak" | "dip";
+  /** Formhullets pris i formpoint (negativt tal), naar serveren har oplyst den. */
+  points: number | null;
+}
+
+/**
+ * Samme regel som serverens raceCardPeakOverlay (backend/lib/plannerBoard.js), der tegner den gamle sides
+ * "Topper her" og "Formhul her": hullet er dagene efter vinduets sidste dag, maalt til loebets startdag. En
+ * rytter, der topper her, er aldrig ogsaa i hul her, og assistentens forslag og planer uden loeb taeller ikke.
+ */
+export function formMarksForRace(args: { riders: PeakBoardRider[]; races: PeakBoardRace[]; raceId: string; paybackDays: number }): Map<string, FormMark> {
+  const out = new Map<string, FormMark>();
+  const date = args.races.find((r) => r.id === args.raceId)?.date ?? null;
+  for (const rider of args.riders) {
+    const targets = (rider.peaks ?? []).filter((p) => !p.isSuggestion && p.targetRaceId);
+    if (targets.some((p) => p.targetRaceId === args.raceId)) {
+      out.set(rider.id, { kind: "peak", points: null });
+      continue;
+    }
+    const dip = targets.find((p) => {
+      const after = date && p.windowEnd ? daysBetween(p.windowEnd, date) : 0;
+      return after >= 1 && after <= args.paybackDays;
+    });
+    if (!dip) continue;
+    const payback = (dip.value as { payback?: unknown } | null | undefined)?.payback;
+    out.set(rider.id, { kind: "dip", points: typeof payback === "number" ? payback : null });
+  }
+  return out;
+}
+
 /** Antal ryttere med en formtop mod hvert loeb (punkt 3, loebslistens formtop-maerke). */
 export function peakCountsByRace(riders: PeakBoardRider[] | null | undefined): Map<string, number> {
   const out = new Map<string, number>();
@@ -1464,6 +1589,17 @@ export interface PeakRow {
   /** Det naermeste kommende mål: navn, startdato og dage til start. */
   next: { name: string; date: string; days: number } | null;
   state: PeakRowState;
+  type: string | null;
+  secondaryType: string | null;
+  age: number | null;
+  /** Rutematch mod det aabne loeb (samme tal som planlaeggerens rangering). */
+  match: number | null;
+  /** Rytterens loeb og loebsdage i saesonen. */
+  load: { races: number; raceDays: number };
+  /** En formtop her ville ramme et andet loeb i rytterens program med et formhul. */
+  dipRisk: boolean;
+  /** Vinduet er allerede begyndt: en formtop her laaser med det samme. */
+  locksNow: boolean;
 }
 
 export function peakRiderName(r: PeakBoardRider): string {
@@ -1471,8 +1607,11 @@ export function peakRiderName(r: PeakBoardRider): string {
 }
 
 /** Raekkerne i Formtop-visningen for det aabne loeb. Kun seniortruppen kan planlaegge (som Form-fanen). */
-export function buildPeakRows(args: { riders: PeakBoardRider[]; races: PeakBoardRace[]; raceId: string; maxPerRider: number; today: string }): PeakRow[] {
+export function buildPeakRows(args: { riders: PeakBoardRider[]; races: PeakBoardRace[]; raceId: string; maxPerRider: number; today: string; paybackDays?: number }): PeakRow[] {
   const raceById = new Map(args.races.map((r) => [r.id, r]));
+  const target = raceById.get(args.raceId);
+  const demand = (target?.demandVector as Record<string, number> | null | undefined) ?? null;
+  const locksNow = target != null && locksImmediatelyRaceIds({ races: [target], todayOrd: dateToOrdinal(args.today) }).has(args.raceId);
   return (args.riders ?? []).map((r) => {
     const targets = (r.peaks ?? []).filter((p) => !p.isSuggestion && p.targetRaceId);
     const here = targets.find((p) => p.targetRaceId === args.raceId) ?? null;
@@ -1497,6 +1636,13 @@ export function buildPeakRows(args: { riders: PeakBoardRider[]; races: PeakBoard
       here,
       next: upcoming[0] ?? null,
       state,
+      type: (r.primaryType as string | null | undefined) ?? null,
+      secondaryType: (r.secondaryType as string | null | undefined) ?? null,
+      age: (r.age as number | null | undefined) ?? null,
+      match: demand && r.abilities ? riderSuitability(r.abilities as Record<string, number>, demand).score : null,
+      load: riderSeasonLoad({ rider: r, races: args.races }),
+      dipRisk: state === "open" && paybackRiskRaceIds({ rider: r, races: args.races, paybackDays: args.paybackDays ?? 0 }).has(args.raceId),
+      locksNow: state === "open" && locksNow,
     };
   });
 }
@@ -1512,7 +1658,7 @@ export function peakApplyPairs(rows: PeakRow[], checked: Set<string>, raceId: st
   return rows.filter((r) => checked.has(r.id) && r.state === "open").map((r) => ({ riderId: r.id, raceId }));
 }
 
-export type PeakSortKey = "name" | "rating" | "form" | "fatigue" | "target" | "start";
+export type PeakSortKey = "name" | "rating" | "form" | "fatigue" | "target" | "start" | "type" | "age" | "match" | "load";
 
 export function sortPeakRows(rows: PeakRow[], sort: { key: PeakSortKey; dir: "asc" | "desc" }): PeakRow[] {
   const sign = sort.dir === "asc" ? 1 : -1;
@@ -1526,6 +1672,14 @@ export function sortPeakRows(rows: PeakRow[], sort: { key: PeakSortKey; dir: "as
         return r.form;
       case "fatigue":
         return r.fatigue;
+      case "type":
+        return r.type;
+      case "age":
+        return r.age;
+      case "match":
+        return r.match;
+      case "load":
+        return r.load.raceDays;
       case "target":
         return r.here ? 2 : r.targets.length ? 1 : 0;
       case "start":

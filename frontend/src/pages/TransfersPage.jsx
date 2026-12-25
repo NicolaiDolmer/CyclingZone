@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMarketData } from "../data/marketData.ts";
@@ -30,6 +31,9 @@ import { cycleSortState } from "../lib/riderSort.js";
 // .tsx-modul importeret som .js (TypeScripts egen konvention — samme mønster som
 // ReportTradeDialog.js i TeamTransferHistoryTab.jsx).
 import TradeListPage from "./TradeListPage.js"; // #5257: "Alle handler"-fanens krop
+import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
+import ListedRiders from "../components/emptyStates/ListedRiders.tsx";
+import { otherListings } from "../components/emptyStates/otherListings.ts";
 import {
   AmountInput, EmptyState, ErrorState, ExchangeIcon, InboxIcon, PageLoader,
   PageHeader, Section, Button, Select, Tabs, TabList, Tab, BlockedNote,
@@ -37,7 +41,7 @@ import {
 } from "../components/ui";
 import { useBlockedAction, blockedByField } from "../lib/useBlockedAction.js";
 import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.ts";
-import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
+import { useIsMobileViewport, useMediaQuery } from "../hooks/useMediaQuery.ts";
 import { ABILITY_KEYS } from "../lib/abilities";
 import { getRiderAge, retirementBidWarningTier } from "../lib/riderAge";
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
@@ -49,10 +53,12 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { MoreIcon } from "../components/ui";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import TwoLines from "../components/ui/TwoLines.tsx";
+import { bestRoleRanks } from "../components/team/bestRoleRank.ts";
 import { legacyMarketHidden, MARKET_COLUMN_GROUPS, standardMarketColumns } from "../components/transfers/marketColumnChoice.ts";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import SavedFilters, { useHideSavedFilters } from "../components/filters/SavedFilters.tsx";
-import { riderOverallRating } from "../lib/riderRating";
+import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { useScouting } from "../lib/useScouting.js";
 import useStatsToggle from "../lib/useStatsToggle";
 import { supabase } from "../lib/supabase";
@@ -88,6 +94,7 @@ function listingAutoPrice(l) {
 
 // Accessorer pr. sorterbar kolonne. Rytterens evner er fladtgjort op på
 // listing.rider[<key>] (flattenAbilities ved load) — se abilities.js (SSOT).
+const NEWEST_FIRST = { sort: "listed", dir: /** @type {"asc" | "desc"} */ ("desc") };
 const MARKET_SORT_ACCESSORS = {
   rider: (l) => (l.rider ? `${l.rider.firstname || ""} ${l.rider.lastname || ""}`.trim() || null : null),
   seller: (l) => l.seller?.name ?? null,
@@ -1065,7 +1072,7 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
 // #9011 (wireframe 02b punkt 6): rækkens ark. Alle tal om rytteren, så den
 // eneste gold-knap (Send tilbud) og Åbn profil. Egne opslag: redigér/fjern.
 // Auto-accept (#8016): købekortet.
-function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, onOffer, onRemove, onUpdatePrice, onStartAuction, selected = false, onToggleSelect }) {
+function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, onOffer, onRemove, onUpdatePrice, onStartAuction, selected = false, onToggleSelect, sellerLink = false }) {
   const { t } = useTranslation("transfers");
   const { t: tRider } = useTranslation("rider");
   const rider = listing.rider;
@@ -1080,9 +1087,18 @@ function MarketListingSheet({ listing, myTeamId, seasonYear, scouting, onClose, 
       <div data-testid="market-listing-sheet" className="flex flex-col gap-3">
         <p className="flex items-center gap-2 text-xs text-cz-3">
           {rider?.nationality_code && <NationCell code={rider.nationality_code} flagOnly />}
-          {t("marketRow.sheetMeta", { seller: listing.seller?.name ?? "—", age: age ?? "—" })}
+          {/* Ejer 24/12: Sælger og Til salg er slået fra fra start på computer, så holdets side og datoen kan nås her. */}
+          {sellerLink ? (
+            <span>
+              <TeamLink id={listing.seller?.id} tab={undefined} className="text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">{listing.seller?.name ?? "—"}</TeamLink>
+              {" · "}{t("marketRow.sheetAge", { age: age ?? "—" })}
+            </span>
+          ) : t("marketRow.sheetMeta", { seller: listing.seller?.name ?? "—", age: age ?? "—" })}
         </p>
         <dl className="border-y border-cz-border py-1">
+          {sellerLink && listing.created_at && (
+            <SheetFact label={t("marketRow.listed")}>{formatDate(listing.created_at, null, { day: "numeric", month: "short" })}</SheetFact>
+          )}
           <SheetFact label={t("marketRow.price")}>{formatCz(listing.asking_price)}</SheetFact>
           <SheetFact label={t("marketRow.value")}>
             {formatCz(getRiderMarketValue(rider))}
@@ -1287,15 +1303,26 @@ export default function TransfersPage() {
   // sort+retning). Samme { sort, dir } uanset indgang, så de aldrig kan
   // komme i konflikt.
   const [marketSortState, setMarketSortState] = useState({ sort: "listed", dir: "desc" });
-  const marketSort = marketSortState.sort;
-  const marketSortDir = marketSortState.dir;
+  // Bedste rolle nu findes kun i den færdige tabel; ellers gælder de nyeste først, også ved næste tryk.
+  function shownSort(state) {
+    return state.sort === "bestRole" && !standardDesktop ? NEWEST_FIRST : state;
+  }
+  // Knappen forsvinder, når den er brugt; så flyttes tastaturets plads til teksten, der læses op.
+  const sortNoteRef = useRef(/** @type {HTMLSpanElement | null} */ (null));
+  function sortNewestFirst() {
+    flushSync(() => setMarketSortState(NEWEST_FIRST));
+    sortNoteRef.current?.focus({ preventScroll: true });
+  }
   function handleMarketSort(key) {
-    setMarketSortState((cur) => cycleSortState(cur, key, MARKET_SORT_DESC_FIRST_KEYS));
+    setMarketSortState((cur) => cycleSortState(shownSort(cur), key, MARKET_SORT_DESC_FIRST_KEYS));
   }
   // #9011: markedet er en DataTable (rytterdatabasens TASTE-tabel). Rækkens
   // handlinger bor i et ark (bundark på telefon, panel på computer).
   const [sheetListingId, setSheetListingId] = useState(/** @type {string | null} */ (null));
   const isMobile = useIsMobileViewport();
+  // #9447: tomme faner som rolig linje bag kontakten empty_states_9447.
+  const emptyLine = /** @type {{ variant: "card" | "line", framed: boolean }} */ (
+    useEmptyStatesEnabled() ? { variant: "line", framed: false } : { variant: "card", framed: true });
   const scouting = useScouting();
   // Den gamle tabel starter med alle evner. Bevar sættet til telefonens lagernøgle.
   const {
@@ -1303,6 +1330,12 @@ export default function TransfersPage() {
   } = useStatsToggle({ storageKey: "cz-market-visible-stats", defaultVisible: ABILITY_KEYS });
   const tableEngine = useTableEngine("transfers");
   const standardDesktop = tableEngine.standard && !isMobile;
+  const roomyBar = useMediaQuery("(min-width: 1400px)");
+  const widestBar = useMediaQuery("(min-width: 1600px)");
+  // Bedste rolle nu findes kun i den færdige tabel på computer; uden den står de nyeste øverst.
+  const { sort: marketSort, dir: marketSortDir } = shownSort(marketSortState);
+  const [marketShown, setMarketShown] = useState(/** @type {string[] | null} */ (null));
+  const { t: tTypes, i18n } = useTranslation("riderTypes");
   const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
   const [marketList, setMarketList] = useState("all");
@@ -1642,9 +1675,15 @@ export default function TransfersPage() {
   }
   // Rytter-filtrene styrer hvilke listings der vises; rækkefølgen styres af den
   // kanoniske markedstabel-sort-state (#2329, se MARKET_SORT_ACCESSORS ovenfor).
+  // #9329: Bedste rolle nu sorteres efter det viste ord, som på Auktioner.
+  const bestRoleWord = (rider) => {
+    const { role } = riderBestRole(rider ?? {});
+    return role ? tTypes(`types.${role}`) : null;
+  };
+  const roleRanks = bestRoleRanks(listings.map((l) => bestRoleWord(l.rider)), i18n.language);
   const filteredListings = sortRows(
     listings.filter(l => (!l.rider || filteredIds.has(l.rider.id)) && passesAskingPriceFilter(l) && passesValueDeviationFilter(l) && passesAutoPriceFilter(l) && passesListChoice(l)),
-    MARKET_SORT_ACCESSORS[marketSort] ?? null,
+    marketSort === "bestRole" ? (l) => roleRanks.get(bestRoleWord(l.rider) ?? "") ?? null : MARKET_SORT_ACCESSORS[marketSort] ?? null,
     marketSortDir,
   );
 
@@ -1728,11 +1767,24 @@ export default function TransfersPage() {
       desktopOnly: true,
       render: (l) => <RatingPlate rider={l.rider} />,
     },
+    // Ejer 24/12: rollen med hele ordet, kun i den færdige tabel på computer.
+    ...(standardDesktop ? [{
+      key: "bestRole",
+      header: tTypes("bestRole.label"),
+      sortKey: "bestRole",
+      render: (l) => {
+        const word = bestRoleWord(l.rider);
+        return word
+          ? <span className="inline-block text-xs leading-tight text-cz-2" title={tTypes("bestRole.title", { role: word })}><TwoLines text={word} /></span>
+          : <span className="text-cz-3">—</span>;
+      },
+    }] : []),
     {
       key: "potential",
       header: tRider("header.potential"),
       desktopOnly: true,
-      render: (l) => <PotentialCell rider={l.rider} scouting={scouting} />,
+      // Som på Auktioner: lup ved tallet, så alle evner kan ses ved 1440 px.
+      render: (l) => <PotentialCell rider={l.rider} scouting={scouting} compact={standardDesktop && "row"} />,
     },
     {
       key: "ratingPotential",
@@ -1838,8 +1890,8 @@ export default function TransfersPage() {
           );
         }
         return (
-          // #9329: 26 px kontrol med tabelstandarden (30 px uden).
-          <span className={standardDesktop ? "contents [&_button]:py-1" : "contents"}>
+          // #9329: 26 px kontrol, hvor tabelstandarden bruger den lille tekst (ellers 30 px).
+          <span className={standardDesktop ? "contents in-data-[table-text=small]:[&_button]:py-1" : "contents"}>
             <Button
               variant="secondary"
               size="sm"
@@ -1855,6 +1907,31 @@ export default function TransfersPage() {
       },
     },
   ];
+
+  // Listen kan være sorteret efter en kolonne, der er slået fra: så siger titellinjen det.
+  const sortColumn = marketColumns.find((c) => c.sortKey === marketSort);
+  const sortWord = sortColumn?.mobileLabel ?? sortColumn?.header;
+  const hiddenSort = !standardDesktop || !marketShown || !sortColumn || marketShown.includes(sortColumn.key) ? null
+    : marketSort === "listed" ? t(marketSortDir === "desc" ? "marketSort.hiddenNewest" : "marketSort.hiddenOldest", { column: sortWord })
+      : t("marketSort.hidden", { column: sortWord });
+  // Uden kolonnen Til salg er der ingen overskrift at trykke på for at få de nyeste øverst igen.
+  const canSortNewest = standardDesktop && marketShown && !marketShown.includes("listed") && !(marketSort === "listed" && marketSortDir === "desc");
+
+  // Titellinjen må ikke få en linje mere; ellers står teksten i tællelinjen, der altid kan ses. Målt på fem sprog:
+  // fra 1600 px er der plads, fra 1400 px kun på dansk og engelsk uden knappen. Er et land eller
+  // en rolle valgt, kan ordet være langt, og så er titellinjen præcis som uden teksten.
+  const { nationality_code: country, rider_type: naturalRole, best_role: bestRole } = riderFilters.filters;
+  const noteInBar = !country && !naturalRole && !bestRole && (widestBar || (roomyBar && !canSortNewest && /^(da|en)/.test(i18n.language)));
+  const sortNote = (hiddenSort || canSortNewest) ? (
+    <span className="inline-flex items-center gap-3">
+      {hiddenSort && <span ref={sortNoteRef} tabIndex={-1} className="whitespace-nowrap text-xs text-cz-2" data-testid="market-hidden-sort">{hiddenSort}</span>}
+      {canSortNewest && (
+        <button type="button" data-testid="market-sort-newest" onClick={sortNewestFirst} className="min-h-7 whitespace-nowrap text-xs text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline">
+          {t("marketSort.newest")}
+        </button>
+      )}
+    </span>
+  ) : null;
 
   function marketNameCell(l) {
     const rider = l.rider;
@@ -2045,6 +2122,7 @@ export default function TransfersPage() {
                   {/* #4628 (TASTE fork 4): titlen er en handling, ikke en beskrivelse
                       af hvad der mangler, og der er én knap der foerer derhen. */}
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.received")}
                     description={t("empty.receivedHint")}
@@ -2080,6 +2158,7 @@ export default function TransfersPage() {
               {sentOffers.length === 0 && sentSwaps.length === 0 ? (
                 <Section>
                   <EmptyState
+                    {...emptyLine}
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.sent")}
                     description={t("empty.sentHint")}
@@ -2089,6 +2168,9 @@ export default function TransfersPage() {
                       </Button>
                     }
                   />
+                  {emptyLine.variant === "line" && otherListings(listings, myTeamId).length > 0 ? (
+                    <ListedRiders listings={otherListings(listings, myTeamId)} seasonYear={seasonYear} />
+                  ) : null}
                 </Section>
               ) : (
                 sentOffers.map(o => (
@@ -2114,6 +2196,7 @@ export default function TransfersPage() {
               {archivedCount === 0 ? (
                 <Section>
                   <EmptyState
+                    {...emptyLine}
                     icon={<InboxIcon size={26} aria-hidden="true" />}
                     title={t("empty.archive")}
                     description={t("empty.archiveHint")}
@@ -2193,19 +2276,32 @@ export default function TransfersPage() {
                 engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
                 standardProps={{
                   tableId: "transfers",
+                  // Overskrifter på flere ord brydes, før tabellen ruller til siden. Med auto-pris er
+                  // rammen fyldt ved 1440 px: pilene må ikke skubbe de sidste evner ud.
+                  shrink: true,
+                  tightHeads: autoAccept,
+                  fitText: true,
                   columns: standardDesktop ? standardMarketColumns(marketColumns) : marketColumns,
                   legacyColumns: legacyMarketHidden,
+                  onVisibleColumns: ({ keys }) => setMarketShown(keys),
                   columnGroups: MARKET_COLUMN_GROUPS.map((key) => ({ key, label: t(`marketColumns.groups.${key}`) })),
                   // Bevar skriftstørrelsen på evnerne og giv alle 17 plads i T2-rammen.
                   className: [
                     // Tællelinjen med Markér alle skal kunne nås uden at rulle til sidste opslag.
                     "[&>div:has(>[data-market-count])]:sticky [&>div:has(>[data-market-count])]:bottom-0",
                     "[&>div:has(>[data-market-count])]:z-table-head [&_[data-table-frame]]:[--cz-mobile-nav-offset:2rem]",
-                    "[&_th]:tracking-tight [&_td]:text-xs [&_:is(td,th)]:px-0.5",
-                    "[&_th.text-center]:text-3xs [&_:is(td,th).text-center]:px-px",
-                    "[&_[data-ability-value]]:min-w-5 [&_[data-ability-value]]:px-0.5",
-                    "[&_td]:font-data [&_td_button]:px-1 [&_td_button]:gap-0.5 [&_[data-potential-value]]:mx-0",
-                    !autoAccept && "[&_td[data-cell=name]]:text-sm [&_:is(td,th):not(.text-center)]:px-1",
+                    // Den lille tekst og de smalle felter kun, når kolonnerne ellers ikke kan være der (ejer 23/12).
+                    "data-[table-text=small]:[&_th]:tracking-tight data-[table-text=small]:[&_td]:text-xs data-[table-text=small]:[&_:is(td,th)]:px-1",
+                    // Evnernes navne må ikke røre hinanden, og matrixen skal stå fri af naboerne (ejer 23/12).
+                    // Med auto-pris har alle overskrifter evnernes størrelse, så sorteringspilen kan stå ved ordet.
+                    autoAccept ? "data-[table-text=small]:[&_th]:text-3xs" : "data-[table-text=small]:[&_th.text-center]:text-3xs",
+                    // Med auto-pris er rammen fyldt ved 1440 px, så dér 3 px mellem evnerne, ellers 4.
+                    autoAccept ? "data-[table-text=small]:[&_:is(td,th).text-center]:px-[1.5px]" : "data-[table-text=small]:[&_:is(td,th).text-center]:px-0.5",
+                    "[&_:not(.text-center)+.text-center]:pl-1.5 [&_.text-center+:not(.text-center)]:pl-1.5",
+                    "data-[table-text=small]:[&_:not(.text-center)+.text-center]:pl-1!",
+                    "data-[table-text=small]:[&_[data-ability-value]]:min-w-5 data-[table-text=small]:[&_[data-ability-value]]:px-0.5",
+                    "data-[table-text=small]:[&_td]:font-data data-[table-text=small]:[&_td_button]:px-1 data-[table-text=small]:[&_td_button]:gap-0.5 data-[table-text=small]:[&_[data-potential-value]]:mx-0",
+                    !autoAccept && "data-[table-text=small]:[&_td[data-cell=name]]:text-sm",
                   ].filter(Boolean).join(" "),
                 }}
                 // Ejer 4/12 (afv-01): lave rækker, som før.
@@ -2229,6 +2325,7 @@ export default function TransfersPage() {
                     layout="titleline"
                     titlePage="transfer_market"
                     titleTour="transfers-market-filters"
+                    trailing={noteInBar && sortNote}
                     filters={riderFilters.filters}
                     onChange={riderFilters.onChange}
                     onReset={riderFilters.onReset}
@@ -2284,6 +2381,8 @@ export default function TransfersPage() {
                   <SkeletonLines lines={4} />
                 ) : listings.length === 0 ? (
                   <EmptyState
+                    {...emptyLine}
+                    inTable
                     icon={<BikeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoListings")}
                     description={t("empty.marketNoListingsHint")}
@@ -2295,6 +2394,8 @@ export default function TransfersPage() {
                   />
                 ) : (
                   <EmptyState
+                    {...emptyLine}
+                    inTable
                     icon={<ExchangeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoMatches")}
                     description={t("empty.marketNoMatchesHint")}
@@ -2311,6 +2412,7 @@ export default function TransfersPage() {
                     className={`flex flex-wrap items-center justify-between gap-2${standardDesktop ? " min-h-8 border-t border-cz-border bg-cz-card px-2" : ""}`}
                   >
                     <span>{t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}</span>
+                    {!noteInBar && sortNote}
                     {/* #2451: "Markér alle" er en stille kontrol, kun når der er egne opslag blandt de viste. */}
                     {selectedListingIds.size === 0 && myVisibleListings.length > 0 && (
                       <button type="button" data-testid="market-select-all" onClick={selectAllVisibleMine} className="min-h-11 text-cz-2 underline-offset-2 hover:text-cz-1 hover:underline sm:min-h-0">
@@ -2322,6 +2424,7 @@ export default function TransfersPage() {
               />
               {sheetListing && (
                 <MarketListingSheet
+                  sellerLink={standardDesktop}
                   listing={sheetListing}
                   myTeamId={myTeamId}
                   seasonYear={seasonYear}

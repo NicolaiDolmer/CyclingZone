@@ -1,0 +1,115 @@
+{
+  "sourceCommit": "83ce3ea8ccab245b18ab8102ec791a719a64721a",
+  "note": "#6912: skrevet af merge-basens kode foer kontakten, kun hashes; genereres aldrig med den nye kode.",
+  "wholeRace:s5_profiles_v3": {
+    "inputChecksums": [
+      2618930283,
+      219636334,
+      2454648237,
+      1735860380
+    ],
+    "inputSha256": [
+      "abfb43d847aa5a910aa2942e38e92433266e3420e954a6442f01845a8619b019",
+      "02ac7228e2a4f49ac29772fc2b25fbea1e525cd34b0322711407b2735b519f35",
+      "ae0becc1589a5d356c66215828197ab4b0624c313da2a0252d5830adc0698336",
+      "e64244a289367d782413ceaf884d4f900597b6b9074278334149ae6c673adce1"
+    ],
+    "outputSha256": [
+      "7a097d0551e62ce1c53f63c893130536898533135ffc705a891700c38e44db73",
+      "a7c27a23084074fc300ebe77853a438b4c55bd57d8ce66522dd5324f2d71b20a",
+      "f2ca39cd6242dfcfcbc80c3b965faea8af5ed257be8a467d0fd4ef311c0384bb",
+      "f052e7f333e552add2576e6ed06c5f5b12b09451b84a263fd3bdeb74384a99f5"
+    ],
+    "timelineSha256": [
+      "2fa0893bdef455d731c08e553c4dcb814960abb4efc0d68a7d24703ec02f0056",
+      "502f279e567bfaffe0de3f2a2c97c3b9d3df0665e80eb697f175d8ffc8e707fe",
+      "da56ac60e02a9bc7ac57a10bffe152fbb81a0097e05828834312ab216c4eb376",
+      "5ae3e71abb05be903c04370b32655a5d109c94fe18d70e1e2f76c3f15d65b469"
+    ],
+    "resultSha256": "6c374e15ef7b4b09209cf91475755837a4b0a943b0b5d08b9818a7661478a7c5"
+  },
+  "wholeRace:s5_profiles_v3:sideFlags": {
+    "inputChecksums": [
+      297183767,
+      4272362744,
+      1244231162,
+      1980188092
+    ],
+    "inputSha256": [
+      "25dee062c53174f2e45c4caa9ddea5b568cb6fea011d2c4a9cc7a1a31a6f0351",
+      "9241738aa396f07ac323f14d9676be17c9731f796225903b9571ae2f1fef7908",
+      "0e6ca270976a430a604e8b98894e8a7f0741d0b394b0552b90ef695a5f9f7036",
+      "5ea3c07545653faccce7f000d9965dfe0d32159b4db0152ab3aab283cffe4e91"
+    ],
+    "outputSha256": [
+      "a43cf20695e65c9183715da1fa0166bf70dcd42c28fbe2efb795f8603711e181",
+      "8be1c96a32ae8906fc1bfba789041ceca91dcd5a704004870236c5e54ba23216",
+      "49322680559de8c44473f7bcafeca8c7a2fed53bcf9e1b410c7582432ce0ffec",
+      "e4ce20f0876c85b7e8981e95c2f0f0f7a16e8e7c07b202ab4e467bfbb922d96b"
+    ],
+    "timelineSha256": [
+      "9ad220e37c2ebdb3eb7574251d1c11ea3335015387eeb469542d0aa88e566e40",
+      "2c061140bfc7de63c3d56f0e994b175bd549eafd31480a03c50fe4f374beddad",
+      "631d9583a3c6cdbd9021f6febc3817b03f013d58d73ad7b809efcf1dcac14710",
+      "7314c58aec6395db777396d4fe858f73032470b5b3415f2183cfad3e149ee402"
+    ],
+    "resultSha256": "da5eb4228a7366d96faad621013f587bee9b70655e437c5999786460886e12ea"
+  },
+  "wholeRace:s5_profiles_v2": {
+    "inputChecksums": [
+      2618930283,
+      944060593,
+      3798614237,
+      3651264462
+    ],
+    "inputSha256": [
+      "5c99a09293856ffc940269d1a8b335358d7913f92c4d6324a657de9d0c01d639",
+      "b47eb75b13e7c189925b1b1d3552cd8591af8a7ee9d5e200cb17f2436e9606a9",
+      "6d59af5248d37d0633dba76774bcad431d7ecfd8d253024ea6e999fc7563c480",
+      "1a1bbd024a4701db48f0b4335ccadf73578bd89edc5a322567ec0388b843f73b"
+    ],
+    "outputSha256": [
+      "e8b4687d2e220ac47024122aba31aa51485c4571449ac134934525369a005330",
+      "67dd6b3f9d099ab6e2fc57e1e4efb0ec4ab7970368f72d8fc8519f6c67d51ac3",
+      "a2764386a77d612e6705e92a782e8a30df7812c425951e9fe767d0e398fc53a8",
+      "186695721ec6c3c2962f8d0525ebb9620dc206f0457d97da04ad1f285dac69a3"
+    ],
+    "timelineSha256": [
+      "71f69110069d5b2fe47cbdac704b6fd0fc642dbc8b867fe1b2d9ee0660f6555f",
+      "701b95dfcc950ec6077eed140b59a9f0070ad49ecf585a9c125f451e29f6d92b",
+      "4da1cd846a19ff2d962807f5b02aa421ec8ab7e56b3cab9421e967a2b54645f2",
+      "efb1567b9303702b211e05293a56ad69f3e63240589c1abe904e8100ecf8c9af"
+    ],
+    "resultSha256": "c766b12839e691d5475ad1156c775195acdc91a6fba4755359c1d70645a3da1c"
+  },
+  "stageByStage:s5_profiles_v3:stage2": {
+    "inputChecksums": [
+      3539061501
+    ],
+    "inputSha256": [
+      "67dc0a713aa41eca5ea8b9c9889ea481d932921c1aa5a15b04ea484438ece25e"
+    ],
+    "outputSha256": [
+      "1d5cd82158ad8ed98fa83c7aee3f80657abba93216bdbf4b973a13c287ada4b4"
+    ],
+    "timelineSha256": [
+      "65ff6eb4a624838dd0a766bd16a06f64149d300db65330c42ca786e38e26fe8b"
+    ],
+    "resultSha256": "a1f5c10a89c61c4cd3d364a4eb4ed73992373790435bbfaf23686f3a399e5174"
+  },
+  "stageByStage:s5_profiles_v3:stage3": {
+    "inputChecksums": [
+      1504363646
+    ],
+    "inputSha256": [
+      "cb397c7794cbc8da3c1793bea7c8a7b982c46635996824d41622ead61b5b646e"
+    ],
+    "outputSha256": [
+      "3fb97affb760844b3bcf17a9713068902f7fdc5022f8761bd80b384ad1464163"
+    ],
+    "timelineSha256": [
+      "c36c8fda37af8baa4fc3003a75be7d2f4040804465c2ec4b995cad2d452819a4"
+    ],
+    "resultSha256": "f14fab3652d0837e4f7d212befa8ac6d4401e3620836fbc6678111879b78d284"
+  }
+}

@@ -122,29 +122,17 @@
       "title": "Loan created",
       "message": "You took out a long-term loan of {principal} CZ$. Fee: {fee} CZ$. Total repayment: {totalOwed} CZ$."
     },
-    "emergencyLoan": {
-      "title": "Emergency loan opened",
-      "message": "Your team couldn't cover wages. An emergency loan of {amount} CZ$ was opened automatically with a {feeRate}% fee and {interestRate}% interest. Total debt: {totalOwed} CZ$."
-    },
-    "emergencyLoanBreach": {
-      "title": "Debt cap exceeded",
-      "message": "Your emergency loan pushes the team's debt {breachAmount} CZ$ over the division cap of {ceiling} CZ$. You can keep operating, but you MUST cut costs (sell riders, drop star contracts) before the next season ends to avoid a debt spiral."
-    },
-    "emergencyLoanEscalation": {
-      "title": "The board freezes transfers",
-      "message": "Your team has needed an emergency loan {streak} seasons in a row. The board freezes transfers until your finances stabilize."
-    },
     "debtCeilingFreeze": {
-      "title": "Transfers frozen: debt over the cap",
-      "message": "Your debt of {debt} CZ$ is over your division cap of {ceiling} CZ$. The board freezes transfers until you are back under the cap. Repay debt or sell riders before the next season, or the board will force a sale."
+      "title": "Your debt is over the cap",
+      "message": "Your debt of {debt} CZ$ is over your division cap of {ceiling} CZ$. You can't take new loans until you are back under it at a season change. You can still buy riders with money you have, and sell riders at auction or on the transfer list. If you are still over the cap at the next season change, the board will sell riders for you."
     },
     "debtCeilingFinalWarning": {
       "title": "One season before a forced sale",
-      "message": "Your debt of {debt} CZ$ is over your division cap of {ceiling} CZ$, and transfers are already frozen. If you are still over the cap at the next season change, the board will sell your most valuable riders to close the gap. Repay loans, sell riders yourself, or cut wages before then."
+      "message": "Your debt of {debt} CZ$ is over your division cap of {ceiling} CZ$. If you are still over the cap at the next season change, the board will sell your most valuable riders to close the gap. Repay loans, sell riders yourself, or cut wages before then."
     },
     "debtCeilingForcedSale": {
       "title": "The board forced a sale",
-      "message": "Your debt of {debt} CZ$ stayed over your division cap of {ceiling} CZ$ for {streak} seasons in a row, so the board sold {riders} for {proceeds} CZ$ and put the money straight into your loans. Your debt is now {remainingDebt} CZ$ and transfers stay frozen until you are back under the cap. If you are still over it at the next season change, the board will sell again. Repay loans, sell riders yourself, or cut wages before then."
+      "message": "Your debt of {debt} CZ$ stayed over your division cap of {ceiling} CZ$ for {streak} seasons in a row, so the board sold {riders} for {proceeds} CZ$ and put the money straight into your loans. Your debt is now {remainingDebt} CZ$. You can't take new loans until you are under the cap at a season change. If you are still over it at the next season change, the board will sell again. Repay loans, sell riders yourself, or cut wages before then."
     },
     "loanPaidOff": {
       "title": "Loan repaid",
@@ -802,6 +790,14 @@
       "plannedTitle": "A player idea is planned",
       "liveTitle": "A player idea is live",
       "archivedTitle": "Your idea was archived"
+    },
+    "youthSeat": {
+      "title": {
+        "junior": "You're in junior group {group}",
+        "u23": "You're in U23 group {group}"
+      },
+      "message": "The next race in your group is {race} on {raceDate}.",
+      "messageNoRace": "There are no more races in your group this season."
     }
   },
   "error": {
@@ -812,8 +808,7 @@
     "debtCapReached": "Debt cap of {ceiling} CZ$ reached for this division",
     "loanMarketPaused": "The market is paused, so you can't take a loan right now.",
     "loanTeamFrozen": "Your team is frozen, so you can't take a new loan right now.",
-    "loanTeamFrozenDebt": "Your team was frozen at a season change because its debt, not counting the loan interest booked at that change, was over the division ceiling. The freeze lifts at a season change where your debt, counted the same way, is at or under the ceiling, and your balance did not fall short of the wages at both that change and the one before.",
-    "loanTeamFrozenEmergency": "Your team was frozen because its balance fell short of the wages at two season changes in a row. The freeze lifts at a season change where your debt, not counting the loan interest booked at that change, is at or under the division ceiling, and your balance did not fall short of the wages at both that change and the one before. A change with daily wages or no wages to pay counts as no shortfall.",
+    "loanTeamFrozenDebt": "New loans are closed for your team, because its debt was over the division ceiling at the season change. You can still buy and sell riders. Loans open again at a season change when your debt is at or under the ceiling. The loan interest booked at the change does not count.",
     "loanGateRaceDaysOnly": "New teams must run {minRaceDays} race day(s) before taking a loan. You've run {raceDaysRun} so far.",
     "loanGateAccountAgeOnly": "New teams must be {minAccountAgeDays} day(s) old before taking a loan. Your team is currently {accountAgeDays} day(s) old.",
     "loanGateEither": "New teams must run {minRaceDays} race day(s) or be {minAccountAgeDays} day(s) old before taking a loan. You've run {raceDaysRun} so far, and your team is {accountAgeDays} day(s) old."

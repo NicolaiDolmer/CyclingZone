@@ -2,6 +2,7 @@
   "title": "Løbsfilm",
   "meta": "Én afspiller · ruten er tidslinjen",
   "play": "Afspil",
+  "notTimed": "Ikke målt",
   "chaptersAria": "Kapitler",
   "chapter": {
     "start": "Start",
@@ -10,11 +11,26 @@
     "chase": "Jagten",
     "finale": "Finalen"
   },
+  "chase8824": {
+    "chaseOne": "{riders} har taget en føring i jagtgruppen.",
+    "chaseMany": "{riders} har taget føringer i jagtgruppen.",
+    "defendOne": "{riders} har taget en føring i gruppen foran jagtgruppen.",
+    "defendMany": "{riders} har taget føringer i gruppen foran jagtgruppen.",
+    "gapToNext": "Afstanden til næste gruppe foran gik fra {from} til {to}.",
+    "gapStable": "Afstanden til nærmeste gruppe foran står fast på {to}.",
+    "gapAt": "Målt ved {km} km",
+    "front": "{gap} til den førende gruppe",
+    "threat": "{threats} truer i det samlede klassement, og holdet omkring {rider} reagerer.",
+    "threatMany": "Holdet omkring {rider} reagerer på truslen fra {threats} i det samlede klassement.",
+    "evidence": "Vis gruppens tidsafstande og føringer"
+  },
   "report": {
     "title": "Det skete",
     "meta": "Klik på en linje for at hoppe dertil",
     "empty": "Tryk Afspil eller vælg et kapitel. Referatet følger filmen, så intet afsløres, før du når dertil.",
-    "ahead": "Resten af etapen kommer, mens filmen kører."
+    "ahead": "Resten af etapen kommer, mens filmen kører.",
+    "climbPace": "Tempoet på stigningen var for højt.",
+    "riderDropped": "{name} bliver sat"
   },
   "climb": {
     "gained": "{rider} vinder tid på stigningen.",
@@ -85,8 +101,16 @@
       "many": "{riders} er kørt op til {group}."
     },
     "caught": {
-      "one": "Det er slut for {rider}. Han er hentet af {group} igen.",
-      "many": "Det er slut for {riders}. De er hentet af {group} igen."
+      "one": "{rider} er hentet af {group}.",
+      "many": "{riders} er hentet af {group}."
+    },
+    "caughtFinish": {
+      "one": "{rider} bliver hentet af {group} lige før målstregen.",
+      "many": "{riders} bliver hentet af {group} lige før målstregen."
+    },
+    "caughtWhy": {
+      "alone": "Han var alene mod en stor gruppe.",
+      "few": "Gruppen foran var kun på {count} ryttere mod en stor gruppe."
     },
     "dropped": {
       "cracked": {

@@ -18,6 +18,10 @@ import {
   QUEUE_CI_TIMEOUT_MINUTES,
   TRAIN_MAX_BATCH,
   TRAIN_MAX_DEPLOY,
+  DEPLOY_MAX_ATTEMPTS,
+  RAILWAY_ENVIRONMENT,
+  healPendingDeploy,
+  pendingDeployAction,
   classifyForTrain,
   codexReviewCandidates,
   completeFileList,
@@ -500,6 +504,77 @@ describe('run (IO injiceret)', () => {
     assert.ok(!existsSync(blockFile), 'laasen haeves foerst ved positiv verifikation');
   });
 
+  it('#8665: et laast tog spoerger igen ved et ventende deploy, og laasen staar imens', async () => {
+    const blockFile = join(dir, 'b-heal.json');
+    writeFileSync(blockFile, JSON.stringify({ pr: 61, exit: 75, at: NOW.toISOString() }));
+    const seen = [];
+    const verified = { ok: false, reason: 'deploy aaaaaaa: pending', deployState: 'pending' };
+    const base = {
+      argv: [], now: NOW, repoRoot: dir, blockFile, out: quiet, readMarker: () => null, evaluate: () => [],
+      checkMain: () => verified, runQueue: () => { throw new Error('maa ikke kaldes'); },
+    };
+    assert.equal((await run({ ...base, healDeploy: (a) => { seen.push(a.verified); return 'rerun'; } })).action, 'blocked');
+    assert.equal((await run({ ...base, healDeploy: () => { throw new Error('gh nede'); } })).action, 'blocked', 'fail-soft');
+    assert.deepEqual(seen, [verified]);
+    assert.ok(existsSync(blockFile));
+  });
+
+  it('#8665 pendingDeployAction: overset udlaegning meldes, ellers spoerges der igen op til loftet', () => {
+    const deployRun = { id: 7, status: 'completed', run_attempt: 2 };
+    const verified = { ok: false, deployState: 'pending', headSha: 'a'.repeat(40), run: deployRun };
+    const railway = [{ environment: RAILWAY_ENVIRONMENT }];
+    const act = (over = {}) => pendingDeployAction({ verified, deployments: railway, needsRailway: true, ...over });
+    assert.equal(act(), 'rerun');
+    assert.equal(act({ deployments: [{ environment: 'Production – cycling-zone' }] }), 'missed', 'natten til 23/12');
+    assert.equal(act({ deployments: [], needsRailway: false }), 'rerun', 'kun hjemmesiden: Railway skal ikke melde noget');
+    assert.equal(act({ deployments: [], needsRailway: null }), 'rerun', 'ukendt er ikke bevis for en overset udlaegning');
+    assert.equal(act({ deployments: null }), 'rerun', 'ulaeseligt svar er ikke bevis');
+    const first = { ...verified, run: { ...deployRun, run_attempt: 1 } };
+    assert.equal(act({ verified: first, deployments: [] }), 'rerun', '#5489: GitHubs liste kan halte, spoerg een gang til foerst');
+    const attempt = (n) => act({ verified: { ...verified, run: { ...deployRun, run_attempt: n } } });
+    assert.equal(DEPLOY_MAX_ATTEMPTS, 12);
+    assert.equal(attempt(11), 'rerun');
+    assert.equal(attempt(12), 'none', 'loftet');
+    assert.equal(act({ verified: { ...verified, run: { ...deployRun, status: 'in_progress' } } }), 'none', 'koerer stadig');
+    for (const deployState of ['failed', 'unknown', 'waiting', undefined]) assert.equal(act({ verified: { ...verified, deployState } }), 'none');
+  });
+
+  it('#8665 healPendingDeploy: skriver kun via run rerun, og aldrig ved dry-run, loft eller overset udlaegning', () => {
+    const headSha = 'a'.repeat(40);
+    const heal = ({ environments = [RAILWAY_ENVIRONMENT], files = ['backend/server.js'], attempt = 2, dryRun = false, fail = false } = {}) => {
+      const calls = [];
+      const lines = [];
+      const gh = (args) => {
+        calls.push(args);
+        if (fail) return { status: 1, stdout: '' };
+        if (args[1].includes('/deployments?')) return { status: 0, stdout: JSON.stringify(environments.map((environment) => ({ environment }))) };
+        if (args[1].includes('/commits/')) return { status: 0, stdout: JSON.stringify({ files: files.map((filename) => ({ filename })) }) };
+        return { status: 0, stdout: '' };
+      };
+      const run = { id: 7, status: 'completed', run_attempt: attempt };
+      const action = healPendingDeploy({ repo: 'o/r', verified: { ok: false, deployState: 'pending', headSha, run }, dryRun, log: (l) => lines.push(l), gh });
+      assert.deepEqual(calls.slice(0, 2), [['api', `repos/o/r/deployments?sha=${headSha}&per_page=100`], ['api', `repos/o/r/commits/${headSha}`]]);
+      return { action, writes: calls.slice(2), text: lines.join('\n') };
+    };
+    const RERUN = [['run', 'rerun', '7', '--repo', 'o/r']];
+    const ok = heal();
+    assert.deepEqual([ok.action, ok.writes], ['rerun', RERUN]);
+    assert.match(ok.text, /attempt 3 af hoejst 12/);
+    const missed = heal({ environments: [] });
+    assert.deepEqual([missed.action, missed.writes], ['missed', []]);
+    assert.match(missed.text, /OVERSET UDLAEGNING.*kraever ejerens ja/);
+    assert.deepEqual(heal({ environments: [], files: ['frontend/src/App.jsx'] }).writes, RERUN);
+    assert.deepEqual(heal({ dryRun: true }).writes, []);
+    const capped = heal({ attempt: 12 });
+    assert.deepEqual([capped.action, capped.writes], ['none', []]);
+    assert.match(capped.text, /spoerger ikke mere/);
+    const failed = heal({ fail: true });
+    assert.deepEqual([failed.action, failed.writes], ['rerun', RERUN]);
+    assert.match(failed.text, /kunne ikke genkoeres/);
+    const untouched = healPendingDeploy({ repo: 'o/r', verified: { ok: false, deployState: 'failed' }, gh: () => { throw new Error('maa ikke kaldes'); } });
+    assert.equal(untouched, 'none');
+  });
+
   it('mainVerifiedFromRuns: CI skal vaere groen, og en deploy skal vaere released med groenne release checks', () => {
     const sha = 'a'.repeat(40);
     const green = [{ headSha: sha, status: 'completed', conclusion: 'success' }];
@@ -515,6 +590,7 @@ describe('run (IO injiceret)', () => {
     // Codex P1: "Deployment still pending" slutter groent, men er ikke en verificeret deploy.
     const stillPending = { run, jobs: { jobs: [release('success', 'skipped'), job('Release checks', 'success', [])] } };
     const r1 = mainVerifiedFromRuns({ headSha: sha, ciRuns: green, deploy: stillPending });
+    assert.deepEqual([r1.deployState, r1.run, r1.headSha], ['pending', stillPending.run, sha], '#8665: genforespoergslen faar koerslen med');
     assert.equal(r1.ok, false);
     assert.match(r1.reason, /pending/);
     const releasedRedChecks = { run, jobs: { jobs: [release('skipped', 'success'), job('Release checks', 'failure', [])] } };
@@ -616,7 +692,7 @@ describe('merge-vagt: klassifikation (guardFindings)', () => {
     assert.equal(one(guardEval({}, { allChecks: review }))[0].reason, REASON.REVIEW);
     assert.equal(one(guardEval({ mergeable: 'CONFLICTING' }))[0].reason, REASON.CONFLICT);
     assert.equal(one(guardEval({ isDraft: true }))[0].reason, REASON.DRAFT);
-    assert.equal(one(guardEval({ labels: [{ name: 'hold' }] }))[0].reason, REASON.OTHER);
+    assert.equal(one(guardEval({ labels: [{ name: 'do-not-merge' }] }))[0].reason, REASON.OTHER);
   });
   it('roede checks paa et gammelt hoved meldes som roede checks (de skal rettes foer nyt go)', () => {
     const e = guardEval({ comments: [markerComment(OLD)] }, { requiredChecks: [{ name: 'gitleaks', bucket: 'fail' }] });
@@ -779,7 +855,7 @@ describe('merge-vagt: Stop-hooken (check-now-md.sh)', () => {
     assert.deepEqual(hookLines(null, { now: new Date('2026-11-20T10:05:00Z') }), []);
   });
 
-  it('hooken blokerer med alert-linjen, og respekterer stop_hook_active', () => {
+  it('hooken giver Claude alert-linjen, og tier ved stop_hook_active', () => {
     const dir = mkdtempSync(join(tmpdir(), 'guard-hook-'));
     try {
       assert.equal(spawnSync('git', ['init', '-q'], { cwd: dir }).status, 0);
@@ -790,14 +866,10 @@ describe('merge-vagt: Stop-hooken (check-now-md.sh)', () => {
       const runHook = (input) => {
         const res = spawnSync('bash', [hook], { cwd: dir, input, encoding: 'utf8', env, timeout: 60_000 });
         assert.equal(res.status, 0, res.stderr);
-        return JSON.parse(res.stdout.trim());
+        return res.stdout.trim();
       };
-      const blocked = runHook('');
-      assert.equal(blocked.decision, 'block');
-      assert.match(blocked.reason, /MERGE-VAGT: #8315 /);
-      const active = runHook('{"stop_hook_active": true}');
-      assert.equal(active.decision, undefined);
-      assert.match(active.systemMessage, /MERGE-VAGT: #8315 /);
+      assert.match(JSON.parse(runHook('')).hookSpecificOutput.additionalContext, /MERGE-VAGT: #8315 /);
+      assert.equal(runHook('{"stop_hook_active": true}'), '');
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

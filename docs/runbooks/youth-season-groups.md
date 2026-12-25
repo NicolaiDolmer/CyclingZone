@@ -12,6 +12,7 @@ Alt, der skriver, kræver ejerens ja. Kørslen tager først `lock_youth_seats()`
 4. Første ungdomsløb i den nye sæson er ikke begyndt. Efter det tidspunkt afviser databasen både omlægning og tilbagelægning.
 5. `balance-internals/youth-level-policy.json` findes på maskinen.
 6. Ingen ungdomsrytter på et hold mangler sin kontrakt. En rytter uden `contract_end_season` tælles ikke som startklar, så et managerhold kunne ellers miste pladsen uden grund. Tallet skal være 0.
+7. "Deltag" (`youth_join`) er slukket fra før prøvekørslen, til grupperne er lagt om og talt efter. Ellers kan et hold få plads, efter at planen er regnet ud, og så stopper omlægningen med `groups_differ_from_plan`. Er planen først gemt, giver databasen selv ingen nye pladser. Et hold, der allerede venter i køen, tæller i planen som Kør løb, også når truppen står på "Kun træning". Det gælder også, når kontakten er slukket, undtagen til sæson 7: dér er køen tom, og planen læser den slet ikke, så omlægningen ikke afhænger af den nye tabel.
 
 ```sql
 -- Punkt 2: løb pr. gruppe i den nye sæson. Ingen må være 0.
@@ -53,6 +54,30 @@ SELECT d.squad, d.id, d.retired_at IS NOT NULL AS lukket, count(t.id) AS hold
  WHERE d.squad IN ('u23', 'junior') GROUP BY 1, 2, 3 ORDER BY 1, 2;
 ```
 
+## "Deltag" tændes bagefter
+
+Kontakten tændes kun med ejerens ja, og først når kørslen står som `applied`, hver åben gruppe er talt op til 24, og siden, hjælpeteksten og patch noten er live. Fra den første plads er givet, kan grupperne ikke længere lægges tilbage.
+
+Slukkes den igen, står køen stille. Ventende tilmeldinger bliver liggende og fortsætter, når den tændes, også i en ny sæson. Mens den er slukket, kan managerne hverken tilmelde sig, se eller fortryde en tilmelding.
+
+## Åbn en lukket gruppe midt i sæsonen
+
+Bruges, når pladserne til managere er ved at slippe op. Kræver ejerens ja. Kommandoen køres som ovenfor, med `backend/scripts/openYouthGroup8931.mjs`:
+
+| Trin | Kommando | Hvad der skal ses |
+|---|---|---|
+| Prøvekørsel | `--squad=junior` eller `--squad=u23` | 24 computerhold, antal nye ryttere, løb tilbage. Ingen linje med `STOP`. En kode på 12 tegn nederst |
+| Ejerens ja | vis ham gruppen og de tre tal | ja til netop den kode |
+| Skriv | `--squad=<trup> --apply --owner-go --approve=<kode>` | "Åbnet: 24 hold" |
+
+Kør den, når dagens sidste ungdomsløb er slut. Begynder et af gruppens løb mellem prøvekørslen og skrivningen, bliver det også taget ud. Koden ændrer sig ikke af det. Tæl efter med forespørgslen ovenfor.
+
+Afbrydes kørslen, er gruppen urørt. Lav en ny prøvekørsel, og få et nyt ja. De ryttere, der blev færdige, tæller med, og de halvfærdige tælles aldrig med.
+
+Stopper den med `teams_changed`, `team_cannot_start`, `group_not_empty` eller `groups_changing`, har noget ændret sig imens. Gruppen er urørt. Lav en ny prøvekørsel. `no_races_left` betyder, at gruppen ikke har flere løb i sæsonen; vent til sæsonskiftet.
+
+En åben gruppe kan ikke lukkes igen med scriptet. Den kan blive stående med computerhold til næste sæsonskifte.
+
 ## Hvis noget går galt
 
 | Situation | Gør dette |
@@ -67,6 +92,6 @@ SELECT d.squad, d.id, d.retired_at IS NOT NULL AS lukket, count(t.id) AS hold
 | `seat_changed`, `groups_differ_from_plan`, `team_cannot_start` eller hold, der ikke kan starte | Intet er flyttet. `--abandon --owner-go`, og begynd forfra med en ny prøvekørsel |
 | Kørslen er opgivet, mens rytterne blev skrevet | De nye ryttere bliver på computerholdene. De halvfærdige har ingen kontrakt og tælles aldrig med som startklare. Evnerne skrives før kontrakten, så en halvfærdig rytter kan godt blive udtaget til et løb. En ny kørsel laver nye. Oprydning kræver ejerens ja |
 | Grupperne skal tilbage | `--restore --owner-go` før første ungdomsløb. Pladser, udtagelser og lukkede grupper bliver præcis som før. De nye ryttere bliver på computerholdene |
-| `groups_differ_from_plan` ved `--restore` | En plads er givet eller byttet siden omlægningen, fx med "Deltag". Intet er rørt. Hold derfor "Deltag" slukket, så længe grupperne skal kunne lægges tilbage |
+| `groups_differ_from_plan` ved `--restore` | En plads er givet eller byttet siden omlægningen, fx med "Deltag". Intet er rørt. Tænd derfor først "Deltag" (`youth_join`), når grupperne er talt efter og godkendt af ejeren. Derefter kan de ikke lægges tilbage, når det første hold har fået en plads |
 
 Kørslen står i tabellen `youth_season_runs`, som kun serveren kan læse.

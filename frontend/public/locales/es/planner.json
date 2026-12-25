@@ -52,7 +52,7 @@
     "loadTitle": "Carga de la temporada: {races, plural, one {# carrera} other {# carreras}}, {days, plural, one {# día de carrera} other {# días de carrera}} inscritos esta temporada",
     "formInline": "Forma {value}",
     "remove": "Quitar pico",
-    "window": "Preparación del {start} al {end}",
+    "window": "Pico del {start} al {end}",
     "locksOn": "Se bloquea el {date}",
     "lockedTooltip": "Bloqueado desde que empezó la ventana de su pico el {date}. Los picos se bloquean cuando empieza su ventana y ya no se pueden cambiar.",
     "lockedTooltipGeneric": "La ventana de este pico ya ha empezado, así que está bloqueado y ya no se puede cambiar.",
@@ -128,7 +128,7 @@
     "label": "{used} de {max} picos usados"
   },
   "ovr": {
-    "label": "OVR"
+    "label": "Rating"
   },
   "today": "Hoy",
   "form": {
@@ -172,6 +172,7 @@
     }
   },
   "terrain": {
+    "flat": "Llano",
     "sprint": "Sprint",
     "hilly": "Ondulado",
     "mountain": "Montaña",
@@ -220,6 +221,7 @@
   "divisionPending": {
     "title": "Tu división de la temporada {number} se decide en el cambio de temporada",
     "body": "Los ascensos y descensos se resuelven cuando se cierra la temporada actual, así que todavía no puedo decirte cuál es tu calendario. Debajo se listan las carreras de la temporada {number} de todas las divisiones, para que puedas estudiar el recorrido.",
+    "routes": "En Temporada puedes ver los recorridos de todas las divisiones.",
     "hint": "Los picos de la temporada {number} se abren en cuanto se confirme tu división."
   },
   "expectedDivision": {

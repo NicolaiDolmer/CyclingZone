@@ -157,6 +157,7 @@ test("#6514 selectionDayOrdinal: dag 1 = sæsonens tidligste dato", () => {
   assert.equal(selectionDayOrdinal(null, days), null);
   assert.equal(selectionHref("2026-10-10", days), "/planning?tab=selection&day=10");
   assert.equal(selectionHref(null, days), "/planning?tab=selection");
+  assert.equal(selectionHref("2026-10-10", days, "r1"), "/planning?tab=selection&day=10&race=r1");
 });
 
 test("#6514 raceDetailHref: etape bevares, uden etape er linket uaendret", () => {

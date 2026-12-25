@@ -15,6 +15,7 @@ const here = (p: string) => new URL(p, import.meta.url);
 const matrixSrc = readFileSync(here("../racehub/SeasonMatrix.jsx"), "utf8");
 const viewSrc = readFileSync(here("./SeasonMatrixView.tsx"), "utf8");
 const pageSrc = readFileSync(here("../../pages/PlanningWorkbenchPage.tsx"), "utf8");
+const headSrc = readFileSync(here("./PlanningHeadLine.tsx"), "utf8");
 const routeSrc = readFileSync(here("./RouteProfile.tsx"), "utf8");
 const listSrc = readFileSync(here("./StageClimbList.tsx"), "utf8");
 const locale = (lng: string) => JSON.parse(readFileSync(here(`../../../public/locales/${lng}/planning.json`), "utf8"));
@@ -60,7 +61,10 @@ test("#8848 one truth: the footer never says 'no problems' while races need a sq
 
 test("#8848 the footer uses the page header's own sentence and number (same key, same count)", () => {
   assert.match(pageSrc, /needSquadCount=\{upcomingNeed\}/);
-  assert.match(pageSrc, /t\("subtitle\.needSquad", \{ count: upcomingNeed \}\)/);
+  // #8339: sidehovedets linje bor i PlanningHeadLine og faar samme tal.
+  assert.match(pageSrc, /<PlanningHeadLine [^>]*needCount=\{upcomingNeed\}/);
+  assert.match(headSrc, /t\("subtitle\.needSquad", \{ count: needCount \}\)/);
+  assert.match(headSrc, /t\("subtitle\.needSquadShort", \{ count: needCount \|\| reminder\.races\.length \}\)/);
   assert.match(matrixSrc, /t\("planning:subtitle\.needSquad", \{ count: needSquadCount \}\)/);
   // Kun den aktive saeson: sidehovedets tal handler ikke om en anden saeson.
   assert.match(viewSrc, /needSquadCount=\{seasonChoice == null \? needSquadCount : undefined\}/);
@@ -74,7 +78,7 @@ test("#8848 the legend lists only the roles in the matrix, in the fixed letter o
 
 test("#8848 the legend and scroll only change the embedded matrix (old /planning unchanged)", () => {
   assert.match(matrixSrc, /if \(!embedded \|\| loading \|\| !data\) return undefined;/);
-  assert.match(matrixSrc, /\{embedded && \(legendRoles\.length > 0 \|\| mobileView\) && \(/);
+  assert.match(matrixSrc, /\{embedded && \(legendRoles\.length > 0 \|\| phoneLegend\) && \(/);
   assert.match(matrixSrc, /\(embedded \? raceById\.get\(firstRaceFromToday/);
 });
 

@@ -12,6 +12,7 @@
 import { useState, type ReactNode } from "react";
 import { RiderLink } from "../race/stagePageV2/ui.ts";
 import { Flag as FlagJs } from "../Flag.jsx";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
 import { AlertTriangleIcon as AlertTriangleIconJs, ArrowDownIcon as ArrowDownIconJs, ArrowUpIcon as ArrowUpIconJs, ChevronDownIcon as ChevronDownIconJs, LockIcon as LockIconJs } from "../ui/index.js";
 import { statPlateStyle as statPlateStyleJs } from "../../lib/statColor.js";
 import { RouteMatchPlate } from "../planning/SquadTable.tsx";
@@ -40,13 +41,14 @@ export interface TacticsPartCell {
   cost: TaskCostWord | null;
   /** Dropdown'en (eller teksten på en låst etape). */
   control: ReactNode;
+  /** #7417: navnet med "Vælg hvornår" i stedet for det rene navn. Udeladt = navnet som i dag. */
+  heading?: ReactNode;
 }
 
 export interface TacticsRiderRow {
   id: string;
   name: string | null;
   /** "R. Yamada" til telefonens tids-akse. */
-  shortName: string;
   nation: string | null;
   /** Mestertrøje og talentmærke ved navnet (rytterens egne komponenter), eller null. */
   marks: ReactNode | null;
@@ -94,7 +96,7 @@ export interface TacticsRiderTableProps {
 
 type SortKey = "rider" | "role" | "rating" | "form" | "match" | "fatigue";
 
-const TH = "px-1.5 py-1.5 text-left text-2xs font-medium uppercase tracking-wider text-cz-3 whitespace-nowrap";
+const TH = `px-1.5 py-1.5 text-left text-2xs font-medium uppercase tracking-wider text-cz-3 whitespace-nowrap ${SENTENCE_CASE}`;
 const TD = "px-1.5 py-2 align-top";
 
 function NumPlate({ value, scale = "rating" }: { value: number | null; scale?: string }) {
@@ -201,7 +203,7 @@ function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string
   const active = sort?.key === sortKey;
   return (
     <th className={`${TH} ${right ? "text-right" : ""}`} aria-sort={active ? (sort!.dir === 1 ? "ascending" : "descending") : "none"}>
-      <button type="button" onClick={() => onSort(sortKey)} className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-cz-1 ${active ? "text-cz-1" : ""}`}>
+      <button type="button" onClick={() => onSort(sortKey)} className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-cz-1 ${active ? "text-cz-1" : ""} ${SENTENCE_CASE}`}>
         {label}
         {active && (sort!.dir === 1 ? <ArrowUpIcon size={10} aria-hidden="true" /> : <ArrowDownIcon size={10} aria-hidden="true" />)}
       </button>
@@ -210,23 +212,25 @@ function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string
 }
 
 function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTableProps["words"] }) {
+  // #7417: på en trykskærm er knappen ved navnet 44 px høj; de andre navne fylder det samme, så menuerne flugter.
+  const label = `text-2xs text-cz-3 ${row.parts?.some((part) => part.heading) ? "[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:items-center" : ""}`;
   return (
     <div data-tactics-orders={row.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-1.5 py-2 text-xs">
-      {row.parts?.map((part) => (
-        <div key={part.label} className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{part.label}</span>
+      {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
+        <div key={index} className="flex min-w-0 flex-col gap-1">
+          {part.heading ?? <span className={label}>{part.label}</span>}
           {part.control}
         </div>
       ))}
       {row.steps && (
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{words.steps}</span>
+          <span className={label}>{words.steps}</span>
           {row.steps}
         </div>
       )}
       {row.extra && (
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{words.extra}</span>
+          <span className={label}>{words.extra}</span>
           <div className="flex flex-wrap items-center gap-1.5">{row.extra}</div>
         </div>
       )}
@@ -250,6 +254,8 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
     : rows;
   const hasOrders = (row: TacticsRiderRow) => !!(row.parts?.length || row.extra || row.steps);
   const span = 11;
+  // Smalt panel: uden fælles rutedele (#7417) har hver rytter sine egne, så gitteret følger den rytter, der har flest.
+  const narrowParts = partLabels.length || Math.max(1, ...rows.map((row) => row.parts?.length ?? 0));
 
   return (
     <div className="@container">
@@ -301,7 +307,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     )}
                   </td>
                   <td className={TD}><LockButton lock={row.lock} /></td>
-                  <td className={TD}><DayLoadCell load={row.dayLoad} label={words.dayLoad} /></td>
+                  <td className={TD}>{!row.abandoned && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}</td>
                 </tr>,
                 row.rolePicker ? (
                   <tr key={`${row.id}-role`} className="border-b border-cz-border bg-cz-subtle">
@@ -327,9 +333,9 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
 
       {/* Telefon / smalt panel: wireframets tids-akse (Rider | rutedelene) og et åbent kort pr. rytter. */}
       <div className="@4xl:hidden" data-tactics-timeline>
-        <div className={`grid items-end gap-x-2 border-b border-cz-border pb-1.5 text-2xs font-medium uppercase tracking-wider text-cz-3`} style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${Math.max(1, partLabels.length)}, minmax(0,1fr))` }}>
+        <div className={`grid items-end gap-x-2 border-b border-cz-border pb-1.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${narrowParts}, minmax(0,1fr))` }}>
           <span>{columns.rider}</span>
-          {partLabels.length ? partLabels.map((label) => <span key={label} className="leading-tight">{label}</span>) : <span>{columns.effort}</span>}
+          {partLabels.length ? partLabels.map((label) => <span key={label} className="leading-tight">{label}</span>) : <span style={{ gridColumn: `span ${narrowParts}` }}>{columns.effort}</span>}
         </div>
         <ul className="m-0 list-none p-0">
           {sorted.map((row) => {
@@ -341,19 +347,19 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                   aria-expanded={isOpen}
                   onClick={() => setMobileOpen(isOpen ? null : row.id)}
                   className="grid w-full items-start gap-x-2 py-2 text-left text-xs"
-                  style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${Math.max(1, partLabels.length)}, minmax(0,1fr))` }}
+                  style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${narrowParts}, minmax(0,1fr))` }}
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-cz-1">
                       {row.nation && <Flag code={row.nation} className="shrink-0" />}
-                      <span className="truncate">{row.shortName}</span>
+                      <span className="min-w-0 break-words">{row.name || "—"}</span>
                     </span>
                     <span className="text-2xs text-cz-3">
                       {row.roleLabel}{row.dayLoad ? " · " : ""}{row.dayLoad && <DayLoadCell load={row.dayLoad} label={words.dayLoad} />}
                     </span>
                   </span>
                   {row.parts?.length
-                    ? row.parts.map((part) => <span key={part.label} className={`font-semibold leading-tight ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>{part.short}</span>)
+                    ? row.parts.map((part, index) => <span key={index} className={`font-semibold leading-tight ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>{part.short}</span>)
                     : <span className="text-cz-2">{row.today}</span>}
                 </button>
                 {isOpen && (
@@ -366,9 +372,9 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     </div>
                     {row.rolePicker}
                     {row.timeLimitMark}
-                    {row.parts?.map((part) => (
-                      <div key={part.label} className="flex flex-col gap-1">
-                        <span className="text-2xs text-cz-3">{part.label}</span>
+                    {row.parts?.map((part, index) => (
+                      <div key={index} className="flex flex-col gap-1">
+                        {part.heading ?? <span className="text-2xs text-cz-3">{part.label}</span>}
                         <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{part.control}</div>
                       </div>
                     ))}

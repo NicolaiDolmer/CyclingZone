@@ -402,6 +402,109 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
   const seedAuto = (db, race, rider) =>
     db.query("INSERT INTO race_entries (race_id, rider_id, team_id, is_auto_filled) VALUES ($1, $2, $3, true)", [race, rider, TEAM]);
 
+  // #9667: use the real role indexes, the selection and stage-role tables and both RPC versions.
+  const rescueMigration = "2026-12-24-9667-batch-rescue-role.sql";
+  async function rescueSessions(n, migrate = true) {
+    const clients = await batchSessions(n);
+    const db = clients[0];
+    await db.query(raw("2026-06-12-race-entries-roles.sql"));
+    await db.query(raw("2026-12-21-9667-start-rescue-role.sql"));
+    await db.query("CREATE TABLE riders(id uuid PRIMARY KEY)");
+    await db.query(raw("2026-07-12-race-v3-s1-work-cost.sql").match(/CREATE TABLE IF NOT EXISTS public\.race_stage_roles\s*\([\s\S]*?\n\);/)[0]);
+    if (migrate) {
+      await db.query(raw(rescueMigration));
+      await db.query(raw(rescueMigration));
+    }
+    return clients;
+  }
+  const seedRescue = (db, race, rider, role = "captain") => db.query(
+    "INSERT INTO race_entries(race_id,team_id,rider_id,race_role,is_auto_filled,auto_filled_source,start_rescue_role) VALUES($1,$2,$3,'helper',true,'start_rescue',$4)",
+    [race, TEAM, rider, role]);
+  const lineup = async db => (await db.query("SELECT race_id,rider_id,race_role,start_rescue_role,is_auto_filled FROM race_entries ORDER BY race_id,rider_id")).rows;
+  const promote = (rider, role) => ({ rider_id: rider, race_role: role });
+  const switchUnits = role => [move(C, { ins: [OTHER] }), { ...move(B, { del: [OTHER] }), promotions: [promote(RIDER, role)] }];
+
+  await t.test("#9667 old batch rejects a promotion and rolls back the paired move", async () => {
+    const [db] = await rescueSessions(1, false);
+    await seedRescue(db, B, RIDER);
+    await seedAuto(db, B, OTHER);
+    const before = await lineup(db);
+    await assert.rejects(batch(db, switchUnits("captain")), { code: "23514", constraint: "race_entries_start_rescue_role_check" });
+    assert.deepEqual(await lineup(db), before);
+  });
+
+  await t.test("#9667 interruption, concurrent retry and replay keep one move and one promotion", async () => {
+    const [first, retry, watch] = await rescueSessions(3);
+    await seedRescue(first, B, RIDER);
+    await seedAuto(first, B, OTHER);
+    await seedRescue(first, A, id(7), "sprint_captain");
+    const before = await lineup(watch);
+    const units = switchUnits("captain");
+    await first.query("BEGIN");
+    await batch(first, units);
+    assert.deepEqual(await lineup(watch), before);
+    await first.query("ROLLBACK");
+    assert.deepEqual(await lineup(watch), before);
+    await first.query("BEGIN");
+    await batch(first, units);
+    const pending = batch(retry, units).then(value => ({ value }), error => ({ error }));
+    try {
+      const deadline = performance.now() + 5000;
+      while (!(await watch.query("SELECT cardinality(pg_blocking_pids($1)) AS n", [retry.processID])).rows[0].n) {
+        assert.ok(performance.now() < deadline, "retry should wait for the team lock");
+      }
+      assert.deepEqual(await lineup(watch), before);
+    } finally {
+      await first.query("COMMIT");
+    }
+    const result = await pending;
+    assert.ifError(result.error);
+    assert.equal(result.value.inserted, 0);
+    assert.equal(result.value.removed, 0);
+    const after = await lineup(watch);
+    assert.deepEqual(after, [before[0], { ...before[1], race_role: "captain", start_rescue_role: null },
+      { ...before[2], race_id: C }]);
+    await batch(retry, units);
+    assert.deepEqual(await lineup(watch), after);
+  });
+
+  for (const role of ["helper", "sprint_captain"]) await t.test("#9667 a moved substitute becomes " + role + " without changing manager choices", async () => {
+    const [db] = await rescueSessions(1);
+    await seedRescue(db, B, RIDER);
+    await db.query("INSERT INTO riders VALUES ($1),($2)", [OTHER, id(8)]);
+    await db.query("INSERT INTO race_entries (race_id,team_id,rider_id,race_role) VALUES ($1,$2,$3,'captain'),($4,$2,$5,'captain')", [B, TEAM, OTHER, C, id(8)]);
+    await db.query("INSERT INTO race_stage_roles(race_id,stage_number,rider_id,race_role) VALUES ($1,1,$2,'captain'),($3,1,$4,'captain')", [B, OTHER, C, id(8)]);
+    const orders = async () => (await db.query("SELECT * FROM race_stage_roles ORDER BY race_id")).rows;
+    const original = await orders();
+    const before = await lineup(db);
+    const units = [{ ...move(C, {}), inserts: [promote(RIDER, role)] }, { ...move(B, { del: [RIDER] }), promotions: [promote(OTHER, "helper")] }];
+    await batch(db, units);
+    await batch(db, units);
+    const after = await lineup(db);
+    assert.deepEqual(after.filter(e => !e.is_auto_filled), before.filter(e => !e.is_auto_filled));
+    assert.deepEqual(after.filter(e => e.rider_id === RIDER), [{ ...before[0], race_id: C, race_role: role, start_rescue_role: null }]);
+    assert.deepEqual(await orders(), original);
+  });
+
+  await t.test("#9667 a new role on the spot retires only that rider's start role, also when the role is helper", async () => {
+    const [db] = await rescueSessions(1);
+    await seedRescue(db, B, RIDER);
+    await seedRescue(db, B, id(7), "sprint_captain");
+    const before = await lineup(db);
+    await batch(db, [{ ...move(B, {}), promotions: [promote(RIDER, "helper")] }]);
+    assert.deepEqual(await lineup(db), before.map(e => e.rider_id === RIDER ? { ...e, start_rescue_role: null } : e));
+  });
+
+  await t.test("#9667 a manager captain prevents a conflicting automatic promotion and the paired move", async () => {
+    const [db] = await rescueSessions(1);
+    await seedRescue(db, B, RIDER);
+    await seedAuto(db, B, OTHER);
+    await db.query("INSERT INTO race_entries (race_id,team_id,rider_id,race_role) VALUES ($1,$2,$3,'captain')", [B, TEAM, id(8)]);
+    const before = await lineup(db);
+    await assert.rejects(batch(db, switchUnits("captain")), { code: "23505" });
+    assert.deepEqual(await lineup(db), before);
+  });
+
   await t.test("unit batch: a move into a cleared race is rejected whole; the rider stays in the source race", async () => {
     const [db] = await batchSessions(1);
     await save(db, [change(A, [], { cleared: true })]);

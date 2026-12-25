@@ -6,7 +6,7 @@ import { getTeamAcademyCount, runAcademyIntake, runAcademyIntakeForTeam, signAca
 import { makeRng } from "./fictionalRiderGenerator.js";
 import { generateAcademyCandidates } from "./academyGenerator.js";
 import { ageForSeason, LAUNCH_REFERENCE_YEAR } from "./riderSeasonAge.js";
-import { ACADEMY } from "./academyFlag.js";
+import { ACADEMY } from "./academyFlag.ts";
 import { computeFrozenSalary } from "./contractSeed.js";
 
 // ─── Mock-supabase helpers ────────────────────────────────────────────────────
@@ -62,12 +62,13 @@ function makeIntakeSupabase({
         return api;
       }
 
-      if (table === "seasons") {
+      // app_config: ingen række, så kontakten for den aftalte fordeling (#8521) er slukket her.
+      if (table === "seasons" || table === "app_config") {
         const api = {
           select() { return api; },
           eq() { return api; },
           maybeSingle() {
-            return Promise.resolve({ data: activeSeason, error: null });
+            return Promise.resolve({ data: table === "seasons" ? activeSeason : null, error: null });
           },
         };
         return api;
@@ -469,6 +470,19 @@ test("runAcademyIntakeForTeam: null identity-basis genererer stadig et kuld (pos
 
   assert.ok(res.candidates >= 3, `null identity-basis skal stadig give et kuld: ${res.candidates}`);
   assert.equal(supabase._academyIntakeInserts.length, res.candidates);
+});
+
+test("#8521: et nyt holds første kuld er sit eget, og et frø giver det samme kuld igen", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-06-21T10:00:00Z") });
+  const cohort = async (opts = {}) => {
+    const supabase = makeIntakeSupabase({
+      activeSeason: { id: "season-1", number: 1, start_date: "2026-06-20" }, academyIntakeTeamIds: [], existingRiders: [],
+    });
+    await runAcademyIntakeForTeam(supabase, "team-NEW", { deriveRiders: async () => {}, ...opts });
+    return supabase._riderInserts;
+  };
+  assert.notDeepEqual(await cohort(), await cohort());
+  assert.deepEqual(await cohort({ seed: 2026 }), await cohort({ seed: 2026 }));
 });
 
 // ─── seedAcademyCohortForTeam (#2064 S0: overrides + generation_tag) ──────────
@@ -1188,11 +1202,11 @@ test("seedAcademyCohortForTeam (#5844): source sendes kun når den er sat", asyn
     },
   });
   const season = { id: "s4", number: 4 };
-  await seedAcademyCohortForTeam(mk(), { teamId: "t", season, referenceYear: 2029, existingNames: new Set(), rng: makeRng(1), countOverride: 2 });
+  await seedAcademyCohortForTeam(mk(), { loadPotentialP: async () => null, teamId: "t", season, referenceYear: 2029, existingNames: new Set(), rng: makeRng(1), countOverride: 2 });
   const plain = inserts.find((x) => x.table === "academy_intake").rows;
   assert.ok(plain.every((r) => !("source" in r)), "eksisterende stier skriver præcis samme payload som før");
   inserts.length = 0;
-  await seedAcademyCohortForTeam(mk(), { teamId: "t", season, referenceYear: 2029, existingNames: new Set(), rng: makeRng(1), countOverride: 2, source: "board_gift", generatorOptions: { ageBand: { min: 19, max: 21 } } });
+  await seedAcademyCohortForTeam(mk(), { loadPotentialP: async () => null, teamId: "t", season, referenceYear: 2029, existingNames: new Set(), rng: makeRng(1), countOverride: 2, source: "board_gift", generatorOptions: { ageBand: { min: 19, max: 21 } } });
   const gift = inserts.find((x) => x.table === "academy_intake").rows;
   assert.ok(gift.every((r) => r.source === "board_gift" && r.status === "offered"));
   const riders = inserts.find((x) => x.table === "riders").rows;

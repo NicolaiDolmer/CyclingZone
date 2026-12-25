@@ -37,6 +37,16 @@ test("#7730: motorens dom over jagten bliver til aarsagen, kun for det udbrud de
   assert.equal(kinds([formed, short("tired", "breakaway-9"), survived()]).includes("chase_tired"), false, "et andet udbrud forklarer ikke dette");
 });
 
+test("#6912: holdt et hold afstanden, er det grunden, aldrig at jagten kom for sent, eller at ingen ville", () => {
+  const hold = (km: number, phase: string, reason: string, team_id: string | null, group_id = "breakaway-0") => ev(km, "breakaway_hold_6912", { group_id, phase, reason, team_id });
+  const relay = [formed, sep(60, 900), hold(60, "start", "leader", "t-a"), hold(90, "end", "leader", "t-a"), hold(90, "start", "relief", "t-b"), sep(120, 700), hold(130, "end", "relief", "t-b"), survived()];
+  const [story] = deriveBreakawayStories(relay);
+  assert.deepEqual(story.causes, [{ kind: "distance_held", team_ids: ["t-a", "t-b"] }]);
+  assert.deepEqual(kinds([formed, sep(60, 900), hold(60, "start", "leader", "t-a"), ev(99, "breakaway_chase_short", { group_id: "breakaway-0", reason: "nobody_wanted" }), survived()]), ["distance_held"]);
+  assert.deepEqual(kinds([formed, sep(60, 900), hold(60, "start", "no_team", null), sep(120, 700), survived()]), ["distance_unheld"]);
+  assert.deepEqual(kinds([formed, sep(60, 900), hold(60, "start", "leader", "t-a", "breakaway-9"), sep(120, 700), survived()]), ["chase_too_late"], "et andet udbrud forklarer ikke dette");
+});
+
 test("#6469: intet hold ville jage, og holdene med interesse havde ingen ryttere", () => {
   assert.deepEqual(kinds([formed, ev(60, "breakaway_unchased", { group_id: "breakaway-0" }), survived()]), ["unchased"]);
   assert.deepEqual(kinds([formed, ev(60, "breakaway_unchased", { group_id: "breakaway-0", reason: "no_riders" }), survived()]), ["no_chasers"]);
@@ -58,6 +68,26 @@ test("#6469: hold med egne ryttere i udbruddet og klassementsreaktioner der slap
   assert.deepEqual(kinds([formed, ev(90, "gc_reaction", { team_id: "t-gc", status: "exhausted", protected_rider_id: "x", rider_ids: ["z"] }), survived()]), []);
   assert.deepEqual(kinds([formed, ev(90, "gc_reaction", { team_id: "t-gc", status: "unavailable", protected_rider_id: "x", rider_ids: ["b"] }), survived()]), ["no_free_riders"]);
   assert.deepEqual(kinds([formed, ev(90, "gc_reaction", { team_id: "t-gc", status: "stopped", reason: "contained", protected_rider_id: "x", rider_ids: ["b"] }), survived()]), ["gc_contained"]);
+});
+
+test("#6912: koerte et hold forrest bagefter, var der ryttere til at jage alligevel", () => {
+  const ride = (from: number, to: number) => [ev(from, "front_chase_6912", { group_id: "breakaway-0", phase: "start", team_id: "t-a" }), ev(to, "front_chase_6912", { group_id: "breakaway-0", phase: "end", team_id: "t-a" })];
+  const unchased = (reason?: string) => ev(100, "breakaway_unchased", { group_id: "breakaway-0", ...(reason ? { reason } : {}) });
+  const told = (...events: NarrativeEvent[]) => kinds([formed, sep(50, 300), ...events, survived()]);
+  assert.deepEqual(told(unchased("no_riders"), ...ride(100, 140), sep(140, 100)), ["chase_too_late"]);
+  assert.deepEqual(told(...ride(60, 100), unchased("no_riders"), sep(140, 100)), ["no_chasers"], "koerte holdet foer, er rytterne brugt, og linjen er sand");
+  assert.deepEqual(told(...ride(60, 90), unchased(), sep(140, 100)), ["chase_too_late"], "ingen ville jage er aldrig sandt, naar et hold har koert forrest");
+});
+
+test("#6912: et hold, der koerte forrest i jagten eller holdt afstanden, faar aldrig at vide, at det ikke jagede", () => {
+  // Ordren stod stille, mens rytteren var foran. Saa blev han sat af, og holdet gik til fronten.
+  const ahead = ["t-a", "t-b"].map((team_id) => ev(20, "own_riders_ahead", { team_id, group_id: "breakaway-0", rider_ids: ["b"], reason: "chase_order" }));
+  const front = (km: number, type: string) => ev(km, type, { phase: "start", group_id: "breakaway-0", team_id: "t-a", reason: "strongest" });
+  const never = (events: NarrativeEvent[]) => deriveBreakawayStories([...events, survived()])[0].causes.find((c) => c.kind === "own_riders_ahead")?.team_ids;
+  for (const type of ["front_chase_6912", "breakaway_hold_6912"]) {
+    assert.deepEqual(never([formed, ...ahead, front(60, type)]), ["t-b"], type);
+    assert.deepEqual(never([front(5, type), formed, ...ahead]), ["t-a", "t-b"], `${type}: foer dette udbrud blev dannet, siger det intet`);
+  }
 });
 
 test("#6469: jagten doede ud efter en stigning (tidslinjens egen afstand)", () => {

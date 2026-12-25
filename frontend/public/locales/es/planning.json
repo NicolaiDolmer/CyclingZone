@@ -3,10 +3,14 @@
   "subtitle": {
     "season": "Temporada {number}",
     "needSquad": "{count, plural, one {# carrera necesita equipo en los próximos 8 días} other {# carreras necesitan equipo en los próximos 8 días}}",
-    "allReady": "Todas las carreras de los próximos 8 días tienen equipo completo"
+    "allReady": "Todas las carreras de los próximos 8 días tienen equipo completo",
+    "needSquadShort": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",
+    "nextDeadline": "próximo cierre {when}"
   },
   "mode": {
     "label": "Mostrar",
+    "race": "Carrera",
+    "list": "Lista",
     "week": "Semana",
     "season": "Temporada",
     "month": "Mes"
@@ -73,7 +77,11 @@
     "busy": "En {race}",
     "busyTitle": "Elegido para {race}, que comparte días de carrera",
     "overAge": "Fuera de edad",
-    "trainNow": "Entrenó hoy"
+    "trainNow": "Entrenó hoy",
+    "peakHere": "Pico aquí",
+    "dipHere": "Bajón aquí",
+    "dipTitle": "Bajón posterior a un pico",
+    "dipTitlePoints": "Bajón posterior a un pico ({points} de forma)"
   },
   "race": {
     "unsaved": "Sin guardar",
@@ -100,6 +108,7 @@
     "riders": "{count, plural, one {# corredor} other {# corredores}}"
   },
   "squad": {
+    "sprinterLeads": "El Sprinter es el líder del equipo. No necesitas un jefe de filas.",
     "pick": "Elegir",
     "rider": "Corredor",
     "status": "Estado",
@@ -142,24 +151,25 @@
     },
     "helpAria": "¿Qué significa {column}?",
     "help": {
-      "status": "Por qué un corredor no se puede elegir ahora: lesionado, demasiado mayor, en otra carrera los mismos días o bloqueado por Entrenar ya.",
+      "status": "Por qué un corredor no se puede elegir ahora: lesionado, demasiado mayor, en otra carrera los mismos días o bloqueado por Entrenar ya. También indica si el corredor tiene aquí su pico o el bajón posterior.",
       "role": "La tarea del corredor en esta carrera. Solo los corredores elegidos tienen rol.",
       "type": "El tipo natural del corredor.",
       "rating": "La valoración del corredor en su mejor rol ahora mismo.",
-      "form": "La forma de hoy. Una fecha debajo indica cuándo es su próximo pico de forma.",
+      "form": "La forma de hoy, no un pronóstico. Una fecha debajo indica cuándo es su próximo pico de forma.",
       "fatigue": "Lo cansado que está el corredor. Más alto es más cansado.",
       "load": "Lo dura que se espera la carrera con un esfuerzo normal: ligera, media o dura.",
-      "routeMatch": "Lo bien que encaja el corredor con el recorrido. En una carrera por etapas puedes elegir toda la carrera o una etapa."
-    }
+      "routeMatch": "Lo bien que encaja el corredor con el recorrido. En una carrera por etapas puedes elegir toda la carrera o una etapa. Para toda la carrera es la media de las etapas. Un guion significa desconocido."
+    },
+    "seasonLoad": "{days, plural, one {# día de carrera} other {# días de carrera}}"
   },
   "role": {
     "captain": "Jefe de filas",
     "co_captain": "Jefe de filas compartido",
-    "sprint_captain": "Jefe de filas de sprint",
+    "sprint_captain": "Sprinter",
     "hunter": "Cazador de escapadas",
     "free_role": "Rol libre",
     "luxury_helper": "Gregario de lujo",
-    "rider": "Solo corredor"
+    "rider": "Gregario"
   },
   "profile": {
     "title": "Perfil del recorrido",
@@ -190,6 +200,7 @@
     "scope": {
       "next": "Próxima carrera",
       "nextNamed": "Próxima carrera: {race}",
+      "missingNamed": "Próxima carrera sin equipo completo: {race}",
       "checked": "{count, plural, one {Carrera marcada (#)} other {Carreras marcadas (#)}}",
       "shown": "Carreras mostradas ({count})",
       "season": "Toda la temporada ({count})",
@@ -226,7 +237,8 @@
       "errorIn": "No se guardó nada por {race}: {error}",
       "errorWithdraw": "Los equipos se guardaron. Las retiradas no se guardaron: {error}",
       "errorWithdrawUnsure": "Los equipos se guardaron. No llegó respuesta sobre las retiradas, así que la lista muestra ahora si se guardaron.",
-      "errorWithdrawUnknown": "Los equipos se guardaron. No llegó respuesta sobre las retiradas, así que no está claro si se guardaron. Recarga la página para comprobarlo."
+      "errorWithdrawUnknown": "Los equipos se guardaron. No llegó respuesta sobre las retiradas, así que no está claro si se guardaron. Recarga la página para comprobarlo.",
+      "saved": "{count, plural, one {Cambios guardados en 1 carrera.} other {Cambios guardados en # carreras.}}"
     }
   },
   "error": {
@@ -235,7 +247,6 @@
     "retry": "Reintentar"
   },
   "notOpen": {
-    "title": "Abre la página de planificación",
     "description": "La planificación de carreras se abre cuando empieza la temporada.",
     "action": "Volver a planificación"
   },
@@ -270,7 +281,7 @@
     "saveFirst": "Tienes táctica sin guardar. Guárdala con \"Guardar táctica\" antes de guardar el equipo, o se perderá."
   },
   "peak": {
-    "target": "Objetivo de pico: {race}, empieza el {date}. Marca corredores y aplica.",
+    "target": "Objetivo de pico: {race} ({date}). Marca corredores y aplica.",
     "targetClosed": "{race} ya no puede ser objetivo de pico (ha empezado o no está en tu calendario).",
     "selected": "{count, plural, =0 {Ninguno seleccionado} one {# seleccionado} other {# seleccionados}}",
     "col": {
@@ -292,7 +303,9 @@
       "outside": "No seleccionados · {count}"
     },
     "notPicked": "{name} tiene su pico para {race}, pero no está seleccionado. Sin la carrera el pico se desperdicia.",
-    "pickForRace": "Seleccionar para la carrera"
+    "pickForRace": "Seleccionar para la carrera",
+    "dipRisk": "Riesgo de bajón",
+    "locksNow": "Se bloquea de inmediato"
   },
   "sheet": {
     "prev": "Carrera anterior",
@@ -328,5 +341,19 @@
     "showOnProfile": "Mostrar en el perfil: {text}",
     "mobileFacts": "Km {from}-{to} · {length} km · {toFinish} km hasta la meta",
     "full": "{kind} · {name} · {length} km · km {from}-{to} · {toFinish} km hasta la meta"
+  },
+  "tour": {
+    "pickRace": {
+      "title": "Elige una carrera",
+      "body": "La etiqueta muestra si el equipo está listo o cuántos corredores faltan. Toca la carrera para elegir corredores, jefe de filas y táctica. Si faltan corredores en la salida, el asistente completa hasta seis con los que estén libres."
+    },
+    "assistant": {
+      "title": "Deja que el asistente complete",
+      "body": "En Acciones, el asistente rellena las plazas vacías de una carrera o de muchas. Tus elecciones se quedan. Nada cuenta hasta que guardas."
+    },
+    "ahead": {
+      "title": "Mira más adelante",
+      "body": "Temporada muestra a todos los corredores en todas las carreras, y Mes es el calendario. En Estrategia del equipo eliges una vez a tus jefes de filas para cada terreno, y el asistente los usa cada vez que elige."
+    }
   }
 }
