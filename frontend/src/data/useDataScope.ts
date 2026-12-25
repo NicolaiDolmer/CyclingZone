@@ -45,13 +45,15 @@ export function useViewerScope() {
 }
 
 /** Viewer/team scope for migrated pages. Renders inside DataProvider; the client is also
- * passed explicitly so a hook never silently binds to a different QueryClient. */
-export function useDataScope() {
+ * passed explicitly so a hook never silently binds to a different QueryClient.
+ * `refetchTeamOnMount: false` reuses a known team instead of refetching a stale one (#9447). */
+export function useDataScope({ refetchTeamOnMount = true }: { refetchTeamOnMount?: boolean } = {}) {
   const { runtime, scope } = useViewerScope();
   const viewerId = scope.viewerId;
   const team = useQuery({
     queryKey: viewerKey(scope, "team"),
     enabled: scope.ready && viewerId !== null,
+    refetchOnMount: refetchTeamOnMount,
     queryFn: async ({ signal }) => {
       const revision = await runtime.beforeRead(signal);
       const { data, error } = await supabase.from("teams").select("*").eq("user_id", viewerId ?? "").abortSignal(signal).maybeSingle();

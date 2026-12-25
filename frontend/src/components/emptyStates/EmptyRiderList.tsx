@@ -1,6 +1,7 @@
 // #9447 (ejer 22/12, Fælles 5): rigtige ryttere under linjen på en tom side.
 // Computer: handlingen står først. Telefon: handlingen står sidst, under
-// tommelfingeren, og den sidste talkolonne udelades, så intet ruller vandret.
+// tommelfingeren, og den sidste talkolonne står som en linje under værdien, så
+// intet ruller vandret.
 import type { ComponentType, ReactNode } from "react";
 import NationCell from "../rider/NationCell";
 import RiderNameCellJsx from "../rider/RiderNameCell.jsx";
@@ -61,6 +62,7 @@ export default function EmptyRiderList({
   const isMobile = useIsMobileViewport();
   const typeShown = !isMobile && !!typeHeader;
   const extraShown = !isMobile && !!extraHeader;
+  const extraBelow = isMobile && !!extraHeader;
   const actionCell = (row: EmptyListRow) => (
     <td className={`${CELL} w-px text-center`}>{row.action}</td>
   );
@@ -77,7 +79,11 @@ export default function EmptyRiderList({
             <th scope="col" className={`${HEAD} text-left`}>{riderHeader}</th>
             <th scope="col" className={`${HEAD} text-right`}>{ageHeader}</th>
             {typeShown && <th scope="col" className={`${HEAD} text-left`}>{typeHeader}</th>}
-            <th scope="col" className={`${HEAD} text-right`}>{valueHeader}</th>
+            {/* Ønsket bredde på telefon: pladsen gives kun, når navnene kan undvære den. */}
+            <th scope="col" className={`${HEAD} ${extraBelow ? "w-[92px]" : ""} text-right`}>
+              {valueHeader}
+              {extraBelow && <span className="block text-3xs">{extraHeader}</span>}
+            </th>
             {extraShown && <th scope="col" className={`${HEAD} text-right`}>{extraHeader}</th>}
             {actionHeader && isMobile && (
               <th scope="col" className={`${HEAD} w-px text-center`}>{actionHeader.phone}</th>
@@ -101,7 +107,10 @@ export default function EmptyRiderList({
               </td>
               <td className={`${CELL} text-right font-data tabular-nums text-cz-2`}>{row.age ?? "—"}</td>
               {typeShown && <td className={CELL}>{row.type}</td>}
-              <td className={`${CELL} text-right font-data font-semibold tabular-nums`}>{row.value}</td>
+              <td className={`${CELL} text-right font-data font-semibold tabular-nums`}>
+                {row.value}
+                {extraBelow && <span className="block font-normal leading-tight">{row.extra}</span>}
+              </td>
               {extraShown && <td className={`${CELL} text-right`}>{row.extra}</td>}
               {actionHeader && isMobile && actionCell(row)}
             </tr>
