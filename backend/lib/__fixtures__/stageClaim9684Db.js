@@ -11,6 +11,8 @@ import { openTestDb } from "../testdb/openTestDb.ts";
 import { STAGE_WRITE_TABLES } from "../stageClaim.js";
 
 export const MIGRATION = "2026-12-24-9684-stage-claim-lease.sql";
+// Replaces three of its functions, so that an old takeover never waits for the owner.
+export const NO_DEADLOCK = "2026-12-25-9684-stage-claim-deadlock.sql";
 export const WAY_BACK = "rollback/9684-stage-claim-lease.down.sql";
 export const REST_IMAGE = process.env.CZ9684_REST_IMAGE;
 export const file = name => readFile(new URL("../../../database/" + name, import.meta.url), "utf8");
@@ -44,7 +46,7 @@ export async function openClaimDb(t, { migration } = {}) {
   await db.exec(pick(await file("2026-10-05-6185-race-results-breakaway-dropped.sql"), "apply_stage_result"));
   for (const name of ["2026-12-21-9615-stage-atomic-resume.sql", "2026-12-05-9205-race-cancelled-no-field.sql", "2026-12-06-9231-race-cancelled-missed-date.sql"]) await db.exec(await file(name));
   await db.exec("SET lock_timeout = 0");
-  const sql = migration === undefined ? await file(MIGRATION) : migration;
+  const sql = migration === undefined ? await file(MIGRATION) + await file(NO_DEADLOCK) : migration;
   if (sql) { await db.exec(sql); await db.exec(sql); }
   await db.exec("GRANT USAGE ON SCHEMA public TO service_role; GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role");
   return { db, connect };

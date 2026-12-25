@@ -2,9 +2,9 @@
 // itself. A watcher sees that somebody has waited too long, and writes down every lock and row first.
 // Usage: HUNT_LIB=<url of backend/lib/> HUNT_SECONDS=300 node --test trap.mjs   (HUNT_WRONG=1: control)
 import test from "node:test";
-const { openClaimDb, id, file, MIGRATION } = await import(new URL("__fixtures__/stageClaim9684Db.js", process.env.HUNT_LIB));
+const { openClaimDb, id, file, MIGRATION, NO_DEADLOCK } = await import(new URL("__fixtures__/stageClaim9684Db.js", process.env.HUNT_LIB));
 const SECONDS = Number(process.env.HUNT_SECONDS ?? 300), RACE = id(1), LISTEN = [];
-const right = await file(MIGRATION);
+const right = await file(MIGRATION) + await file(NO_DEADLOCK);
 // Control: without SKIP LOCKED the new claim waits for the old takeover while it holds the race.
 const migration = process.env.HUNT_WRONG ? right.replace("AND stage_index=p_stage_index FOR UPDATE SKIP LOCKED;", "AND stage_index=p_stage_index FOR UPDATE;") : right;
 if (process.env.HUNT_WRONG && migration === right) throw new Error("the control is not a change");
