@@ -65,6 +65,7 @@ const YOUTH_MEMBERSHIP_MAINTENANCE = new Set([
 const YOUTH_FUNCTIONS_ONLY = new Map([
   ["2026-12-23-8931-youth-season-groups.sql", "apply_youth_season_groups"],
   ["2026-12-24-8931-youth-seat-requests.sql", "take_youth_seat"], // "Deltag"
+  ["2026-12-27-8931-youth-seat-standing.sql", "take_youth_seat"], // tilmeldingen bliver stående
 ]);
 
 // ── Kilde-scanner ────────────────────────────────────────────────────────────────

@@ -27,7 +27,7 @@ import LeadProfile from "./LeadProfile.tsx";
 import { LiveBadge, LiveMeter, STORY_RETRY } from "./LiveProgress.tsx";
 import { useStageProfile, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { liveGroups, type CentreRace, type SelectionStatus } from "./raceCentreModel.ts";
-import { NAME_LINK, raceAction, raceHref, raceMeta, startText } from "./raceCentreText.ts";
+import { NAME_LINK, raceAction, raceHref, raceMeta, startsOnOwnToday, startText } from "./raceCentreText.ts";
 
 const riderOutBy = riderOutByJs as unknown as (story: RaceStory, at: StorySnapshot) => (riderId: string, km: number) => boolean;
 /** Holdets egne ryttere nævnes alle: der er højst en løbstrup. */
@@ -163,7 +163,7 @@ export function NextRace({ race, divisions, nowMs, selection, today }: Shared & 
   const action = raceAction(race, true, selection, t);
   return (
     <section aria-label={race.raceName}><Section>
-      {!today && <NoRaceToday />}
+      {!today && !startsOnOwnToday(race.scheduledMs, nowMs) && <NoRaceToday />}
       <Heading
         race={race} divisions={divisions}
         badge={<Badge icon={<ClockIcon size={12} aria-hidden="true" />}>{t("raceCentre.state.upcoming")}</Badge>}

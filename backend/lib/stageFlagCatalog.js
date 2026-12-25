@@ -98,6 +98,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "training_train_now_instant", area: "training", label: "Træn nu med det samme (løbsryttere)" },
   // #8531: aldringens fald fordeles over saesonens loebsdatoer. Seedet off; kun "on" taender. Ejer-only flip, foer saesonskiftet.
   { key: "gradual_aging_8531", area: "training", label: "Aldring falder gradvist gennem sæsonen (#8531, kun on)" },
+  // #2490: potentiale, prognose og traeningsvalg gemmes med dato. Intet synligt. Seedet off; kun "on" taender. Ejer-only flip, efter saesonskiftet.
+  { key: "rider_history_2490", area: "training", label: "Rytterens historie gemmes: potentiale, prognose og valg (#2490, kun on)" },
   // #9248: databasevaern + loebsdagsraekkefoelge. Seedet off; kun "on" taender, "beta" laeses som off. Ejer-only flip.
   { key: "training_race_slot_guard_9248", area: "training", label: "Én løbsdag, én brug: træning og løb i rækkefølge (#9248, kun on)" },
   { key: "training_settle_race_session", area: "training", label: "Løbets session afregnes efter etapen (#7982, kun on)" },
@@ -189,8 +191,8 @@ export const STAGE_FLAGS = Object.freeze([
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
   { key: "keyboard_shortcuts_6915", area: "squad", label: "Design: tastaturgenveje (? oversigt, / søgning, G + bogstav)" },
-  // #9447: sidetitler som menuen og tal i faner kun for det, der venter. Kun visning, seedet off.
-  { key: "titles_tabcounts_9447", area: "squad", label: "Design: sidetitler som menuen og tal i faner kun for det, der venter" },
+  // #9447: sidetitler som menuen (fanerne er som i dag, ejer 25/12). Kun visning, seedet off.
+  { key: "titles_tabcounts_9447", area: "squad", label: "Design: sidetitler med samme ord som menuen" },
   // #9447: tomme sider med rigtigt indhold, ellers én rolig linje. Kun visning, seedet off.
   { key: "empty_states_9447", area: "squad", label: "Design: tomme sider med rigtigt indhold (Ønskeliste, Transfers, rytterdatabasen)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
@@ -201,6 +203,10 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "patch_notes_v2_8049", area: "onboarding", label: "Patch notes: ny side efter område og uge" },
   // #8045: løbsfilmen fortæller angrebet, mens det sker. Kun visning, seedet off.
   { key: "attack_story_8045", area: "race-day", label: "Løbsfilm: angrebet fortalt mens det sker (forspring, hentet eller holder)" },
+  // #6350: meldingen kommer, når gruppen selv er fremme, og siger hvorfor den tabte tid. Kun visning, ikke seedet = off.
+  { key: "film_own_time_6350", area: "race-day", label: "Løbsfilm: meldingen på det tidspunkt, gruppen selv er fremme" },
+  // #7417: rytteren kan skifte opgave ved en hvilken som helst stigning. Kun skærmen; planen gemmes som før. Ikke seedet = off.
+  { key: "choose_when_7417", area: "race-day", label: "Taktik: Vælg hvornår (skift opgave ved en hvilken som helst stigning)" },
 
   // ── Motorer og batch-jobs (spilleren ser resultatet, ikke kontakten) ──────
   { key: "race_engine_v2_enabled", area: "race-engine", label: "Løbsmotor v2" },
@@ -246,6 +252,9 @@ export const STAGE_FLAGS = Object.freeze([
   // #8799: selektion på kuperet og mellembjerg (#7645) + afslutninger på kuperet og bølget (#8189), kun s5_profiles_v3
   // og kun løb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (hillySelection8799Flag.js). Ejer-only flip.
   { key: "hilly_selection_8799", area: "race-engine", label: "Kuperet — selektion og afslutninger (S6)" },
+  // #6912: et hold holder afstanden til et ufarligt udbrud paa bjerg, kaptajnens sidste hjaelper spares, og jagten vurderes.
+  // Kun s5_profiles_v3 og kun loeb der ikke er startet. Seedet off; kun "on" taender; "stop" er noedstop (breakawayHold6912Flag.js). Ejer-only flip.
+  { key: "breakaway_hold_6912", area: "race-engine", label: "Bjergetaper — ét hold holder afstanden til udbruddet" },
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },
@@ -384,6 +393,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // #5519: HelpPage gater den nye youthSquads-sektion paa dette flag, saa
   // U23/junior-hjaelpeteksterne foerst vises naar siderne faktisk er live.
   "youth_squad_pages",
+  // #8931: HelpPage viser blokken om at deltage i ungdomsløb paa dette flag.
+  "youth_join",
   // #6666: HelpPage gater optag 2.0-blokkene (profil, prognose) paa dette flag.
   "academy_intake_pull_enabled",
   // #4854: HelpPage gater traethedsgraense-blokken paa dette flag.
@@ -444,6 +455,10 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "patch_notes_v2_8049",
   // #8045: loebsfilmen fortaeller angrebet kronologisk paa dette flag.
   "attack_story_8045",
+  // #6350: loebsfilmens meldinger foelger gruppens egen tid paa dette flag.
+  "film_own_time_6350",
+  // #7417: taktiksiden viser knappen "Vælg hvornår" paa dette flag.
+  "choose_when_7417",
   // #7725: Hjaelp viser svaret om dagsformen i ord paa dette flag (binaert, som motoren).
   "day_words_7725",
   // #7801: Hjaelp viser traethed lige nu og regel-teksten paa dette flag (binaert, som motoren).

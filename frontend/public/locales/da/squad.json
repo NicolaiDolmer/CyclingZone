@@ -147,5 +147,92 @@
       "u23": "Dit hold er ikke i en U23-gruppe denne sæson, så der er ingen U23-løb at udtage til.",
       "junior": "Dit hold er ikke i en juniorgruppe denne sæson, så der er ingen juniorløb at udtage til."
     }
+  },
+  "join": {
+    "tab": "Deltag",
+    "title": {
+      "ready": "Der er plads til dig i gruppe {group}",
+      "training": {
+        "junior": "Dit juniorhold står på Kun træning",
+        "u23": "Dit U23-hold står på Kun træning"
+      },
+      "short": "Du mangler {count, plural, one {# rytter} other {# ryttere}}",
+      "signedUp": "Du er tilmeldt",
+      "signedUpShort": "Du er tilmeldt, men mangler {count, plural, one {# rytter} other {# ryttere}}",
+      "withdrawn": "Du er ikke længere tilmeldt",
+      "full": "Alle pladser er taget lige nu",
+      "preparing": "Grupperne er ikke klar endnu",
+      "in": "Du er med i gruppe {group}"
+    },
+    "have": {
+      "junior": "Du har {count, plural, one {# junior} other {# juniorer}}, og du starter på 0 point.",
+      "u23": "Du har {count, plural, one {# U23-rytter} other {# U23-ryttere}}, og du starter på 0 point."
+    },
+    "nextRace": "Næste løb i din gruppe er {race} {date}.",
+    "noRaces": "Der er ikke flere løb i din gruppe i denne sæson.",
+    "needs": {
+      "junior": "Et hold skal have {required} juniorer, og skadede tæller med. Du har {count}.",
+      "u23": "Et hold skal have {required} U23-ryttere, og skadede tæller med. Du har {count}."
+    },
+    "trainingPlace": "Hold på Kun træning starter sæsonen uden plads. Der er plads til dig i gruppe {group}.",
+    "switch": "Når holdet får sin plads, skifter det til Kør løb og starter på 0 point.",
+    "alsoTraining": "Holdet står også på Kun træning. Det skifter til Kør løb, når det får sin plads.",
+    "waiting": {
+      "race": "{race} er i gang i gruppe {group}. Du står til at komme med efter sidste etape {date}, eller før, hvis en anden plads bliver fri.",
+      "notFree": "Der er ingen ledig plads lige nu. Du kommer med, når det bliver din tur i køen.",
+      "riders": "Du kan få en plads, når du har {required}, og du beholder din tur imens.",
+      "places": "Alle pladser er taget lige nu, og {count, plural, =0 {du er først i køen} one {# hold er foran dig} other {# hold er foran dig}}. Du kommer med, når det bliver din tur, også hvis det først sker i næste sæson.",
+      "groups": "Grupperne er ikke klar endnu. Du beholder din tur i køen imens.",
+      "team": "Dit hold er på pause, så det bliver sprunget over i køen imens. Du beholder din tur."
+    },
+    "withdrawn": "Du kan tilmelde dig igen, når du vil.",
+    "signUp": {
+      "short": "Tilmeld dig nu, så holder du din tur i køen. Du kan få en plads, når du har {required}.",
+      "full": "Tilmeld dig nu, så står du i køen. Den, der har ventet længst, er først.",
+      "preparing": "Tilmeld dig nu, så holder du din tur i køen."
+    },
+    "action": {
+      "join": "Deltag i løb",
+      "withdraw": "Fortryd tilmelding",
+      "pick": "Udtag ryttere"
+    },
+    "failed": {
+      "join": "Du blev ikke tilmeldt. Prøv igen.",
+      "withdraw": "Din tilmelding blev ikke fortrudt. Prøv igen."
+    },
+    "races": {
+      "next": "Næste løb",
+      "stages": "{count, plural, one {# etape} other {# etaper}}"
+    },
+    "unavailable": {
+      "title": "Tæller ikke med",
+      "leaving": "På vej til et andet hold",
+      "tooOld": {
+        "junior": "For gammel til juniorløb",
+        "u23": "For gammel til U23-løb"
+      }
+    },
+    "find": {
+      "title": "Find ryttere",
+      "move": {
+        "junior": "Flyt en rytter fra dit juniorhold",
+        "u23": "Flyt en rytter fra dit U23-hold",
+        "senior": "Flyt en rytter fra dit seniorhold"
+      },
+      "moveMeta": {
+        "junior": "{count, plural, one {# af dem} other {# af dem}} kan køre som junior",
+        "u23": "{count, plural, one {# af dem} other {# af dem}} kan køre U23-løb"
+      },
+      "academy": "Signér et talent i dit akademi",
+      "academyMeta": "{count, plural, one {# tilbud venter} other {# tilbud venter}}",
+      "auctions": {
+        "junior": "Byd på en junior",
+        "u23": "Byd på en U23-rytter"
+      },
+      "auctionsMeta": {
+        "junior": "Flyt ham til juniorholdet, når du har vundet ham",
+        "u23": "Flyt ham til U23-holdet, når du har vundet ham"
+      }
+    }
   }
 }

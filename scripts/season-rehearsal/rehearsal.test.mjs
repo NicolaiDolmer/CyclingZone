@@ -9,7 +9,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { countPlanted, formatLine, filterStream, GROUPS, isPublicLine, isValidResult, RUNS } from './outer/report.mjs';
+import { countPlanted, formatLine, filterStream, GROUPS, isPublicLine, isValidResult, RUNS, SWITCHED_ON, SWITCHES_ON } from './outer/report.mjs';
 import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
 import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
 import { authUserColumns, casesOf, CHANGED_TABLES, pendingMigrations, readResults, Rehearsal, validateSteps } from './outer/run.mjs';
@@ -18,6 +18,10 @@ import { CONTROLS, PLANTS } from './inner/controls.mjs';
 import { verdicts, withoutNames } from './inner/count.mjs';
 import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
+import { countOutsideRule, NIGHT_DEMANDS, NIGHT_TEAMS } from './inner/train.mjs';
+import { confirm, countOff, NOT_USED } from './inner/switch.mjs';
+import { isAuctionsCrossSeasonOn } from '../../backend/lib/auctionSeasonLimit8875.ts';
+import { isGradualAgingOn } from '../../backend/lib/gradualAging8531.ts';
 import { text as scenarioText } from './make-scenarios.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -201,12 +205,94 @@ function playGroup(run, { breaks = () => false, crash = () => false } = {}) {
 }
 
 test('a group plays the steps of its cases unchanged, and every case but P0 and RT is in one group', () => {
-  assert.deepEqual(Object.values(GROUPS).flat().sort(), Object.keys(PLAN.cases).filter((name) => !['P0', 'RT'].includes(name)).sort());
-  for (const [group, names] of Object.entries(GROUPS)) {
+  assert.deepEqual([...GROUPS.S1, ...GROUPS.S2].sort(), Object.keys(PLAN.cases).filter((name) => !['P0', 'RT'].includes(name)).sort());
+  for (const [group, names] of Object.entries(GROUPS).filter(([name]) => name !== SWITCHED_ON)) {
     assert.deepEqual(casesOf(group, PLAN), { prepare: PLAN.prepare, cases: names.map((name) => [name, PLAN.cases[name]]), reset: true });
   }
   assert.deepEqual(casesOf('K1', PLAN), { prepare: PLAN.prepare, cases: [['K1', PLAN.cases.K1]], reset: false });
   assert.deepEqual(/options: \[(.*)\]/.exec(CODE)[1].split(', '), [...RUNS]);
+});
+
+test('S3 plays every step of S1 and S2, with both switches on in every state it can begin from', () => {
+  const whole = casesOf('S3', PLAN);
+  assert.equal(SWITCHED_ON, 'S3');
+  assert.deepEqual(whole.cases.map(([name]) => name), [...GROUPS.S1, ...GROUPS.S2]);
+  assert.equal(whole.reset, true);
+  // Nothing is lost: without the switches, S3 is S1 and S2.
+  assert.deepEqual(whole.prepare.filter((step) => !PLAN.switchesOn.includes(step)), PLAN.prepare);
+  const read = PLAN.switchesOn.at(-1);
+  for (const [name, steps] of whole.cases) assert.deepEqual(steps.filter((step) => step.check !== read.check), [...PLAN.cases[name], ...PLAN.switchesProof], name);
+
+  // Follow the two switches through the snapshots, as the copy does.
+  const both = SWITCHES_ON;
+  const isOn = (state) => both.every((key) => state[key] === 'on');
+  const follow = (steps, state, saved) => {
+    let used = false;
+    for (const step of steps) {
+      const [key, value] = ['key', 'value'].map((name) => (step.args ?? []).find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3));
+      if (step.op === 'snapshot') saved[step.name] = { ...state };
+      if (step.op === 'fresh') state = { ...saved[step.name] };
+      if (step.script === 'switch.mjs' && key) state = { ...state, [key]: value };
+      if (step.script === 'cutover.mjs' && /--expect=(published|resumed)/.test(step.args.join(' '))) used = isOn(state);
+    }
+    return { state, used };
+  };
+  const saved = {};
+  follow(whole.prepare, {}, saved);
+  assert.deepEqual(Object.keys(saved), ['raw', 'base']);
+  assert.ok(Object.values(saved).every(isOn));
+  for (const [name, steps] of whole.cases) {
+    const end = follow(steps, saved.base, { ...saved });
+    assert.ok(isOn(end.state) && end.used, name);
+  }
+  // Both are read right before every cutover, but for the one in G11 that shows the game without gradual aging. (G12's own is in auctions.mjs.)
+  const unread = whole.cases.flatMap(([name, steps]) => steps.flatMap((step, at) =>
+    step.script === 'cutover.mjs' && !/--expect=(not-due|busy|again)/.test(step.args[0]) && steps[at - 1]?.check !== read.check ? [`${name}-${step.check}`] : []));
+  assert.deepEqual(unread, ['G11-P10']);
+  // One failed reading in G6 is red, and the stops after it are still tried.
+  const red = playGroup('S3', { breaks: (run, step) => run === 'G6' && step.check === read.check && step.goOn });
+  assert.ok(red.of('G6').some((line) => line.startsWith(`G6-${read.check} | ikke bestået`)));
+  assert.ok(red.of('G6').some((line) => line.startsWith('G6-P17 | bestået')));
+  // Only the two cases that compare with a switch off turn one off.
+  const off = whole.cases.filter(([, steps]) => steps.some((step) => both.includes(step.args?.[0]?.slice(6)) && step.args[1] === '--value=off')).map(([name]) => name);
+  assert.deepEqual(off, ['G12', 'G11']);
+});
+
+test('S3 sees each switch on its own when it is off, with the readers the game uses', async () => {
+  const readers = [isAuctionsCrossSeasonOn, isGradualAgingOn];
+  const game = (values) => ({ from: () => ({ select: () => ({ eq: (column, key) => ({ maybeSingle: async () => ({ data: key in values ? { value: values[key] } : null, error: null }) }) }) }) });
+  const on = Object.fromEntries(SWITCHES_ON.map((key) => [key, 'on']));
+  assert.equal(await countOff(game(on), readers), 0);
+  for (const key of SWITCHES_ON) for (const value of ['off', 'beta', null]) assert.equal(await countOff(game({ ...on, [key]: value }), readers), 1, `${key} ${value}`);
+  assert.equal(await countOff(game({}), readers), 2);
+
+  // Off, or on but not used by the cutover: the number is reported, and the step itself fails.
+  const tried = async (part, values, unused) => {
+    const seen = [];
+    const db = { count: async (sql) => { assert.equal(sql, NOT_USED); return unused; } };
+    const failed = await confirm({ part, game: game(values), readers, db, report: (...line) => seen.push(line) }).then(() => false, () => true);
+    return [seen, failed];
+  };
+  assert.deepEqual(await tried('on', on, 2), [[['X02', 0]], false]);
+  assert.deepEqual(await tried('used', on, 0), [[['X02', 0], ['X03', 0]], false]);
+  for (const key of SWITCHES_ON) {
+    assert.deepEqual(await tried('on', { ...on, [key]: 'off' }, 0), [[['X02', 1]], true], key);
+    assert.deepEqual(await tried('used', { ...on, [key]: 'off' }, 0), [[['X02', 1], ['X03', 0]], true], key);
+  }
+  for (const unused of [1, 2]) assert.deepEqual(await tried('used', on, unused), [[['X02', 0], ['X03', unused]], true]);
+  assert.match(NOT_USED, /NOT EXISTS \(SELECT 1 FROM season_auction_pauses_8875 [^+]*\+ \(NOT EXISTS \(SELECT 1 FROM rider_aging_plan /);
+});
+
+test('S3 tries nothing when the switches are not on, and is red when a cutover did not use them', () => {
+  const off = playGroup('S3', { breaks: (run, step) => run === 'S3' && step.check === 'W03' });
+  assert.ok(off.log.some((line) => line.startsWith('S3-W03 | ikke bestået')));
+  for (const name of GROUPS.S3) assert.ok(off.of(name).length > 0 && off.of(name).every((line) => line.includes('| ikke prøvet |')), name);
+  const unused = playGroup('S3', { breaks: (run, step) => run === 'G6' && step.check === 'W04' });
+  assert.deepEqual(unused.log.filter((line) => line.includes('ikke bestået')), ['G6-W04 | ikke bestået | 1 brud | 0 s']);
+  const green = playGroup('S3');
+  assert.equal(green.log.includes('INVALID'), false);
+  assert.equal(green.log.some((line) => line.includes('ikke bestået')), false);
+  for (const name of GROUPS.S3) assert.equal(green.of(name).filter((line) => line.startsWith(`${name}-W04 | bestået`)).length, 1);
 });
 
 test('every case in a group begins at the same clean start: database, snapshots, files and clock', () => {
@@ -273,7 +359,7 @@ test('migrations and owners are found as production does it', () => {
 test('the scenarios are what make-scenarios.mjs writes, and only start scripts that exist', () => {
   assert.equal(readFileSync(path.join(HERE, 'inner/scenarios.json'), 'utf8').replaceAll('\r\n', '\n'), scenarioText());
   const scripts = readdirSync(path.join(HERE, 'inner'));
-  for (const step of [...PLAN.prepare, ...Object.values(PLAN.cases).flat()]) if (step.op === 'node') assert.ok(scripts.includes(step.script), step.script);
+  for (const step of [...PLAN.prepare, ...PLAN.switchesOn, ...PLAN.switchesProof, ...Object.values(PLAN.cases).flat()]) if (step.op === 'node') assert.ok(scripts.includes(step.script), step.script);
   // A stop that is not expected to end the process would look like a pass.
   for (const step of Object.values(PLAN.cases).flat()) assert.equal((step.args ?? []).some((arg) => arg.startsWith('--kill=')), step.exit === 137);
 });
@@ -420,4 +506,45 @@ test('two branches that changed the same test file can be rehearsed together, tw
   const code = merge('one three four', 'code');
   assert.equal(code.status, 1);
   assert.match(code.stderr, /git merge failed/);
+});
+
+test('G8: only a rider who rested by the fatigue rule may lack his marks after an early press', () => {
+  const early = ['t1', 't2', 't3'];
+  // Two riders on each early team, one on a team that did not press, and the count of new riders.
+  const night = (marks, { form = 'before', ...riderA } = {}) => {
+    const riders = [...early.flatMap((team) => [[`${team}a`, team], [`${team}b`, team]]), ['x', 't4']].map(([id, team_id]) => ({ id, team_id, both_times: true, rested_by_rule: false, print: 'same' }));
+    const news = { id: 'new', team_id: null, both_times: false, rested_by_rule: false, print: '0' };
+    const table = (change) => [...riders.map((rider) => ({ ...rider, ...change(rider) })), news];
+    return { M20: table(() => ({})), M21: table(({ team_id }) => (early.includes(team_id) ? { print: form } : {})), M22: table(({ id }) => (id in marks ? { print: marks[id], ...riderA } : {})) };
+  };
+  const alone = night({});
+  const M22 = (...pressed) => countOutsideRule(alone, night(pressed[0], { form: 'after', ...pressed[1] }), early).M22;
+  assert.equal(M22({}), 0);
+  assert.equal(M22({ t1a: null }), 1); // no marks, and no receipt that says why
+  assert.equal(M22({ t1a: null }, { rested_by_rule: true }), 0);
+  assert.equal(M22({ x: null }, { rested_by_rule: true }), 1); // his team did not press before the reset
+  assert.equal(M22({ t1a: null, t1b: null }, { rested_by_rule: true }), 1); // a whole team without marks is no proof
+  // The other way round: marks after the press and none in the night is never the rule.
+  assert.equal(countOutsideRule(night({ t1a: null }), night({}, { form: 'after' }), early).M22, 1);
+  assert.equal(countOutsideRule(night({ t1a: null }), night({ t1a: 'same' }, { form: 'after', rested_by_rule: true }), early).M22, 1);
+  // Only the marks: abilities on one side only still count.
+  const pressed = night({}, { form: 'after' });
+  pressed.M20[0] = { ...pressed.M20[0], print: null, rested_by_rule: true };
+  assert.equal(countOutsideRule(alone, pressed, early).M20, 1);
+});
+
+test('G8: a team with riders entered in a race without a start list must wait, also after it moved division', () => {
+  // The rule asks who is entered in the race, not which division the team is in now.
+  assert.match(NIGHT_TEAMS, /missing_start_lists x JOIN race_entries n ON n\.race_id = x\.race_id JOIN riders r ON r\.id = n\.rider_id AND r\.team_id = n\.team_id\s+WHERE n\.team_id = m\.id AND NOT r\.is_retired\)\s+OR m\.assistant_autopick_enabled/);
+  const passes = (part, status, team = {}) => NIGHT_DEMANDS[part]({ has_riders: true, must_wait: true, only_that_reason: true, status, ...team });
+  // It fails when the team did not wait, and when it has no work at all.
+  for (const status of ['complete', 'needs_reconciliation', null]) assert.equal(passes('waiting', status), false, String(status));
+  for (const status of ['pending', 'partial']) assert.equal(passes('waiting', status), true);
+  // After the deadline it is trained, and it is looked at for that reason alone.
+  assert.equal(passes('late', 'pending'), false);
+  assert.equal(passes('review', 'complete'), false);
+  assert.equal(passes('review', 'needs_reconciliation', { only_that_reason: false }), false);
+  assert.equal(passes('review', 'needs_reconciliation'), true);
+  // A team that has nobody to wait for may not wait.
+  assert.equal(passes('waiting', 'pending', { must_wait: false }), false);
 });

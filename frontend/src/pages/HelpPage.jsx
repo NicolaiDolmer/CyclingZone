@@ -518,6 +518,7 @@ const SECTION_DEFS = [
       { id: "graduationDayAt23", kind: "text" },
       { id: "youthRacesFromS4", kind: "text" },
       { id: "trainOnly", kind: "text" },
+      { id: "joinRaces", kind: "text", flag: "youth_join" }, // #8931
       { id: "startFloor", kind: "text" },
       { id: "noUpkeepAtSeasonChange", kind: "text" },
     ],
@@ -690,7 +691,9 @@ const FAQ_KEYS = [
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "chooseWhenFaq", // #7417
   "attackStoryFaq", // #8045
+  "filmOwnTimeFaq", // #6350
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",

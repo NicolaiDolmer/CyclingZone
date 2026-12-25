@@ -221,6 +221,8 @@ interface SquadTableProps {
   rows: SquadRow[];
   /** Saa mange af de foerste raekker er den valgte trup: en tydeligere streg skiller dem fra resten. */
   squadRows?: number;
+  /** En linje oeverst i truppen paa telefon, foer foerste rytter. */
+  lead?: string | null;
   selection: Selection;
   sort: SquadSort;
   onSort: (key: SquadSortKey) => void;
@@ -250,6 +252,7 @@ interface SquadTableProps {
 export default function SquadTable({
   rows,
   squadRows = 0,
+  lead = null,
   selection,
   sort,
   onSort,
@@ -466,6 +469,13 @@ export default function SquadTable({
           </tr>
         </thead>
         <tbody>
+          {lead && (
+            <tr className="border-t border-cz-border" data-testid="planning-sprinter-leads">
+              <td colSpan={1 + mobileColumns.filter((key) => key !== "load" || showLoad).length} className="py-2 text-left text-xs text-cz-2">
+                <span className="block px-2">{lead}</span>
+              </td>
+            </tr>
+          )}
           {rows.map((row, index) => {
             const checked = picked.has(row.id);
             // En Train now-laast rytter kan hverken tages ind eller ud (serveren afviser begge).

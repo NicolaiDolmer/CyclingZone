@@ -210,6 +210,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     training_tick_per_race_day: false,
     training_score_visible: false,
     youth_squad_pages: false,
+    youth_join: false,
     training_fatigue_rules: false,
     season_matrix_mobile: false,
     training_groups: false,
@@ -247,6 +248,8 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
+    film_own_time_6350: false, // #6350
+    choose_when_7417: false, // #7417
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -318,6 +321,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     training_tick_per_race_day: false,
     training_score_visible: false,
     youth_squad_pages: false,
+    youth_join: false,
     training_fatigue_rules: false,
     season_matrix_mobile: false,
     training_groups: false,
@@ -355,6 +359,8 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
+    film_own_time_6350: false, // #6350
+    choose_when_7417: false, // #7417
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -434,6 +440,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_tick_per_race_day: true,
     training_score_visible: false,
     youth_squad_pages: false,
+    youth_join: false,
     training_fatigue_rules: false,
     season_matrix_mobile: false,
     training_groups: false,
@@ -471,6 +478,8 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
+    film_own_time_6350: false, // #6350
+    choose_when_7417: false, // #7417
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -511,6 +520,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_tick_per_race_day: true,
     training_score_visible: false,
     youth_squad_pages: false,
+    youth_join: false,
     training_fatigue_rules: false,
     season_matrix_mobile: false,
     training_groups: false,
@@ -548,6 +558,8 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     scouting_v2_9119: false,
     patch_notes_v2_8049: false, // #8049
     attack_story_8045: false, // #8045
+    film_own_time_6350: false, // #6350
+    choose_when_7417: false, // #7417
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,

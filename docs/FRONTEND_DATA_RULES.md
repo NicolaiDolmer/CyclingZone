@@ -28,6 +28,7 @@ Every page that moves in step 2 (Dashboard, Inbox, rider profile, race page, My 
 - Auctions (`/auctions`, `auctionData.ts` + `auctionRealtime.ts`): see below.
 - Race Centre behind `race_centre_v2_9723` (`/race-centre`, `raceCentreData.ts` + pure `raceCentreRows.ts`, #9723): today's schedule, races and divisions are public keys, own riders, lineups and the results of finished stages (top 3 plus the team's own placings) are team keys. The races key refetches once a minute only while a started stage is not written yet. The page with the switch off is legacy.
 - Dashboard (`/dashboard`, `dashboardData.ts`, `todayStagesData.ts`, `dashboardCards.ts`, policy in `dashboardQueryPolicy.ts`): see below.
+- U23 team and Junior team (`/squads/:squad`): only the place in the group (`useYouthSeat.ts`, #8931) reads through the data layer; the squad, races and race choice are still legacy.
 
 ## Dashboard resources
 - One key per page-owned resource (`dashboard:core`, `dashboard:season`, `dashboard:auctions`, entries, next stage, squad nudge, training status, season-start counts, season recap, the four optional modules, the three push modules, annual meeting, today's strip and the self-fetching cards: global rank widget, career firsts, development transition, survey invite, first-race card). The transfers card reads the market's `transfer-offers` key, so Dashboard and Transfers share one entry.

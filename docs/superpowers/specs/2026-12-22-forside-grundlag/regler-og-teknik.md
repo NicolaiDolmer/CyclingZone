@@ -16,7 +16,7 @@ Nyeste står først. "Brug" er min anbefaling, ikke en ejerbeslutning, medmindre
 | # | Den ene regel | Den anden regel | Brug |
 |---|---|---|---|
 | M1 | Ejeren nu: må ikke blive dårligere "på et eneste område". Samme i TASTE P24 (8/12) | Forslaget om at fjerne syv kort. Spurgt to gange, **ikke besvaret med ja** | Intet kort forsvinder uden ejerens ja. Hvert bud viser, hvor hvert af dagens kort er blevet af |
-| M2 | Sidens titel er menuens ord: "Dashboard". Holdnavnet står på linjen under (22/12, #9447 Fælles 8). Ikke bygget | Koden og TASTE P4 bruger holdnavnet som titel | 22/12 |
+| M2 | Dashboard, Mit Hold, U23 og Junior beholder holdnavnet som titel (ejer 25/12, #9447). Det afløser "Dashboard" som titel fra 22/12. De øvrige sider får menuens ord bag `titles_tabcounts_9447` | Som koden og TASTE P4 | 25/12 |
 | M3 | Tom side viser rigtigt indhold, ellers én rolig linje med grå knap, uden stiplet kasse og ikon (22/12, Fælles 5) | TASTE P6 og PAGE_TEMPLATES: ikon, handling, faktum, knap | 22/12. Kravet om, at teksten er en handling, består |
 | M4 | Luft: 14 px inde i kort, 10 px mellem kort, lidt ekstra over nye grupper (17/12, #9061). Ikke bygget | PAGE_TEMPLATES: 20 px (16 på telefon) og 14 px | 17/12 |
 | M5 | Skrift: IBM Plex Sans til tekst og tal, Bebas kun til det store navn (17/12). "Ja, byg den" 22/12 (#8698), nyt ja kræves før den går live | TASTE og PAGE_TEMPLATES: Inter Tight | Vis bud i IBM Plex Sans, og skriv det på billedet |
@@ -64,7 +64,7 @@ Nyeste står først. "Brug" er min anbefaling, ikke en ejerbeslutning, medmindre
 19. **[Regel]** Bebas kun til ét stort navn. Aldrig på korttitler eller tal. (TASTE P4)
 20. **[Regel]** Hårstreger, 5 px radius, ingen skygger, gradienter, glød, venstrebjælker eller kort i kort. Kun stregikoner, ingen emoji eller pile. (TASTE §3, P7)
 21. **[Låst]** Ingen runde pilleformer og cirkler: "det ligner sådan noget AI-slop". (#9447, 17/12)
-22. **[Låst]** Tal i faner kun, når noget venter på spilleren, eller der er et loft. (#9447 Fælles 6, 22/12)
+22. **[Låst]** Fanerne beholder deres antal som i dag. (ejer 25/12, #9447; afløser Fælles 6 fra 22/12)
 23. **[Låst]** Gruppeoverskrift er én linje, der bliver stående og kan foldes. Spillet husker valget. (#9447 Fælles 7, 22/12)
 24. **[Regel]** Rytter- og holdnavne er altid links. Navnecellen har kun navn; type står for sig. (TASTE P12)
 25. **[Regel]** Talformat: `+1:29`, `20 pts`, `11.8 km`. CZ$ uden for tabeller; i tabelrækker rene tal. Manglende værdi får en kort grund. (TASTE P13, 17/12)

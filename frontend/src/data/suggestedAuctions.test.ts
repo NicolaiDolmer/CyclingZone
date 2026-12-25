@@ -1,17 +1,23 @@
-// #9447: sluttede auktioner falder ud af forslagene, og listen hentes, når den næste slutter.
+// #9447: hvem den tomme ønskeliste foreslår, og hvornår den næste auktion slutter.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dropEnded, msToNextEnd, type SuggestedAuction } from "./suggestedAuctions.ts";
+import { msToNextEnd, suggestable, type SuggestedAuction, type SuggestedRider } from "./suggestedAuctions.ts";
 
 const NOW = Date.parse("2026-12-16T12:00:00Z");
-const ending = (id: string, ms: number): SuggestedAuction => ({
-  id, current_price: 1, current_bidder_id: null, calculated_end: new Date(NOW + ms).toISOString(), rider: null,
+const ending = (id: string, ms: number, teamId: string | null = null): SuggestedAuction => ({
+  id, current_price: 1, current_bidder_id: null, calculated_end: new Date(NOW + ms).toISOString(),
+  rider: { id: `r-${id}`, team_id: teamId } as SuggestedRider,
 });
 
-test("en sluttet auktion falder ud, og antallet følger med", () => {
-  const out = dropEnded({ auctions: [ending("a", -1), ending("b", 0), ending("c", 1)], total: 9 }, NOW);
-  assert.deepEqual(out.auctions.map((a) => a.id), ["c"]);
-  assert.equal(out.total, 7);
+test("sluttede auktioner og auktioner uden rytter er ikke med", () => {
+  const out = suggestable([ending("a", -1), ending("b", 0), ending("c", 1), { ...ending("d", 1), rider: null }], "me", NOW);
+  assert.deepEqual(out.map((a) => a.id), ["c"]);
+});
+
+test("egne ryttere er ikke med; frie og andres er", () => {
+  const rows = [ending("own", 1, "me"), ending("free", 1), ending("other", 1, "them")];
+  assert.deepEqual(suggestable(rows, "me", NOW).map((a) => a.id), ["free", "other"]);
+  assert.deepEqual(suggestable(rows, null, NOW).map((a) => a.id), ["own", "free", "other"]);
 });
 
 test("ventetiden er tiden til den første, der slutter", () => {

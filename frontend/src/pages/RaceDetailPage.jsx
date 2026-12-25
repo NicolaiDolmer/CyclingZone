@@ -64,7 +64,7 @@ import { useStageRoles } from "../hooks/useStageRoles.js";
 import { useStageTimeline } from "../hooks/useStageTimeline.js";
 import { historyForStage, participationForResult, participationFlagsForResult, breakawayMarkerEntries, withFinishSafetyNet } from "../lib/raceParticipationMarkers.ts";
 import { raceHasYouthClassification, withoutHiddenYouthClassification, isHiddenYouthCareerEvent } from "../lib/youthClassification.ts";
-import { RACE_TIMEZONE, countdownParts, countdownSegments } from "../lib/stageScheduleConfig.js";
+import { countdownParts, countdownSegments } from "../lib/stageScheduleConfig.js";
 import { whyBeatsForStage, storyTagsForRider, momentsForStage } from "../lib/raceStageMoments.js";
 import { dayformLineMoment, dayformLineI18nKey } from "../lib/dayformLine.js";
 import { groupPassagesForStage } from "../lib/raceStagePassages.js";
@@ -343,10 +343,10 @@ function TeamFilterSelect({ value, onChange, teamOptions, hasMyTeam, t, classNam
   );
 }
 
-// Etape-tid i København-tid (HH:MM) — kompakt til stribe-chip + header.
+// Etape-tid i spillerens egen tid (HH:MM), som på Dashboard (#9090) — kompakt til stribe-chip + header.
 function formatStageTime(date, locale) {
   try {
-    return new Intl.DateTimeFormat(locale || "en", { timeZone: RACE_TIMEZONE, hour: "2-digit", minute: "2-digit" }).format(date);
+    return new Intl.DateTimeFormat(locale || "en", { hour: "2-digit", minute: "2-digit" }).format(date);
   } catch { return ""; }
 }
 

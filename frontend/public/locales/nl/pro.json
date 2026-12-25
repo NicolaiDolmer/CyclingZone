@@ -41,7 +41,7 @@
     "filters": {
       "tab": "Opgeslagen filters",
       "headline": "Gebruik deze zoekopdracht opnieuw met één klik",
-      "body": "Geef een zoekopdracht een naam en haal hem terug in de rennersdatabase, bij veilingen en op de transfermarkt. Tot {max} filters, opgeslagen in je account op al je apparaten.",
+      "body": "Geef een zoekopdracht een naam en haal hem terug op de pagina Renners, bij veilingen en op de transfermarkt. Tot {max} filters, opgeslagen in je account op al je apparaten.",
       "sampleCaption": "Voorbeeldfilters",
       "examples": {
         "youngClimbers": "Jonge klimmers",

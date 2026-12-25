@@ -37,7 +37,7 @@
       },
       "mobileTables": {
         "title": "Tabellen op mobiel",
-        "text": "Op mobiel tonen tabellen zoals je selectie, ranglijsten en de rennersdatabase je naamkolom plus drie belangrijke statistieken tegelijk, in plaats van een brede tabel waar je zijwaarts doorheen scrolt. Met chips boven de tabel wissel je welke drie statistieken worden getoond, en je keuze wordt voor elke tabel apart onthouden. Tik op \"Volledige tabel\" om alle kolommen tegelijk te openen, met de naamkolom vastgezet terwijl je door de rest scrolt."
+        "text": "Op mobiel tonen tabellen zoals je selectie, ranglijsten en de pagina Renners je naamkolom plus drie belangrijke statistieken tegelijk, in plaats van een brede tabel waar je zijwaarts doorheen scrolt. Met chips boven de tabel wissel je welke drie statistieken worden getoond, en je keuze wordt voor elke tabel apart onthouden. Tik op \"Volledige tabel\" om alle kolommen tegelijk te openen, met de naamkolom vastgezet terwijl je door de rest scrolt."
       },
       "keyboardShortcuts": {
         "title": "Sneltoetsen",
@@ -299,11 +299,11 @@
       },
       "namesAndInit": {
         "title": "Teamnaam en managernaam",
-        "text": "Bij Mijn profiel kun je zowel de teamnaam als de managernaam opslaan of aanpassen. Als je account eerder zonder echt team is aangemaakt, kun je het team hier ook opzetten door de teamgegevens op te slaan."
+        "text": "Bij Instellingen kun je zowel de teamnaam als de managernaam opslaan of aanpassen. Als je account eerder zonder echt team is aangemaakt, kun je het team hier ook opzetten door de teamgegevens op te slaan."
       },
       "accountSettings": {
         "title": "Gebruikersnaam of e-mail wijzigen",
-        "text": "Onder Mijn profiel, Account kun je je gebruikersnaam en je e-mailadres wijzigen. Een gebruikersnaam heeft 3-20 tekens (letters, cijfers, underscore of koppelteken) en moet uniek zijn. Als je je e-mailadres wijzigt, wordt er een bevestigingslink naar het nieuwe adres gestuurd; de wijziging gaat pas in nadat je op die link klikt, dus je login blijft tot dan werken."
+        "text": "Onder Instellingen, Account kun je je gebruikersnaam en je e-mailadres wijzigen. Een gebruikersnaam heeft 3-20 tekens (letters, cijfers, underscore of koppelteken) en moet uniek zijn. Als je je e-mailadres wijzigt, wordt er een bevestigingslink naar het nieuwe adres gestuurd; de wijziging gaat pas in nadat je op die link klikt, dus je login blijft tot dan werken."
       },
       "theme": {
         "title": "Thema (licht / donker)",
@@ -399,14 +399,14 @@
         "steps": [
           "In Discord: Instellingen, Geavanceerd, Ontwikkelaarsmodus aanzetten.",
           "Klik met de rechtermuisknop ergens in Discord op je eigen naam en kies 'Gebruikers-ID kopiëren'.",
-          "In Cycling Zone: ga naar Profiel, Discord-koppeling en plak je ID in het veld. Klik op 'Discord-ID opslaan'.",
+          "In Cycling Zone: ga naar Instellingen, Discord-koppeling en plak je ID in het veld. Klik op 'Discord-ID opslaan'.",
           "Zorg dat je een server deelt met de Cycling Zone-bot en dat 'Directe berichten van serverleden toestaan' op die server aanstaat.",
           "Klik op 'Test-DM versturen' om te controleren of het werkt."
         ]
       },
       "optOut": {
         "title": "DM's uitzetten (opt-out)",
-        "text": "Als je geen privéberichten van de bot wilt, kun je 'DM's ontvangen voor gebeurtenissen die jou aangaan' uitzetten onder Profiel, Discord-koppeling. Meldingen in de app blijven werken. Persoonlijke informatie (overboden, gewonnen veilingen, transferaanbiedingen en antwoorden) wordt niet in het gedeelde kanaal geplaatst; dat kanaal is gereserveerd voor aankondigingen."
+        "text": "Als je geen privéberichten van de bot wilt, kun je 'DM's ontvangen voor gebeurtenissen die jou aangaan' uitzetten onder Instellingen, Discord-koppeling. Meldingen in de app blijven werken. Persoonlijke informatie (overboden, gewonnen veilingen, transferaanbiedingen en antwoorden) wordt niet in het gedeelde kanaal geplaatst; dat kanaal is gereserveerd voor aankondigingen."
       },
       "whenDmsSent": {
         "title": "Wanneer worden DM's verstuurd?",
@@ -507,7 +507,7 @@
       "howToAdd": {
         "title": "Zo voeg je een renner toe",
         "steps": [
-          "Zoek een renner in de Rennersdatabase of op de statistiekenpagina van een renner.",
+          "Zoek een renner op de pagina Renners of op de statistiekenpagina van een renner.",
           "Klik op de ☆ ster naast de naam van de renner.",
           "De ster wordt geel (★) en de renner staat nu op je lijst.",
           "Ga in het menu naar Volglijst om je volledige lijst te zien."
@@ -564,7 +564,7 @@
       },
       "racesAndResults": {
         "title": "Koersen en uitslagen",
-        "text": "Koersen worden gereden door de koersmotor van Cycling Zone. Die simuleert elke etappe op basis van vaardigheden, vorm en tactiek van de renners en schrijft de ranglijsten en het prijzengeld automatisch weg. Prijzengeld komt op het saldo van je team zodra een koers is afgerond. Je kunt elke uitslag volgen onder Uitslagen, waar Recent de koersen toont die in je divisie zijn afgerond. Terwijl een etappekoers bezig is, toont de koerspagina na elke afgeronde etappe ook de volledige lopende stand: algemeen klassement, punten, bergen, jeugd en ploeg. Het algemeen klassement is altijd de som van de gepubliceerde etappeverschillen, dus je kunt het zelf controleren. Je krijgt een melding in de app na elke etappe waaraan je meedoet, niet alleen na de laatste, zodat een meerdaagse koers nooit stil wordt."
+        "text": "Koersen worden gereden door de koersmotor van Cycling Zone. Die simuleert elke etappe op basis van vaardigheden, vorm en tactiek van de renners en schrijft de ranglijsten en het prijzengeld automatisch weg. Prijzengeld komt op het saldo van je team zodra een koers is afgerond. Je kunt elke uitslag volgen onder Uitslagen > Overzicht, waar Recent de koersen toont die in je divisie zijn afgerond. Terwijl een etappekoers bezig is, toont de koerspagina na elke afgeronde etappe ook de volledige lopende stand: algemeen klassement, punten, bergen, jeugd en ploeg. Het algemeen klassement is altijd de som van de gepubliceerde etappeverschillen, dus je kunt het zelf controleren. Je krijgt een melding in de app na elke etappe waaraan je meedoet, niet alleen na de laatste, zodat een meerdaagse koers nooit stil wordt."
       },
       "raceCentre": {
         "title": "Koerscentrum",
@@ -974,7 +974,7 @@
       },
       "prizeMoney": {
         "title": "Prijzengeld uit koersen",
-        "text": "Elke uitslag voor een renner in je team levert prijzengeld op: punten voor de plaatsing × {prizePerPoint} CZ$. Prijzengeld wordt automatisch op het saldo van je team gestort wanneer de beheerder de uitslagen afrondt en verschijnt als 'prijs'-transactie in je financiënlog. Punten voor de seizoensranglijst en prijzengeld worden apart berekend: punten bepalen de ranglijst, terwijl het CZ$-prijzengeld alleen je saldo raakt. Koersen zonder koersklasse leveren geen prijzengeld op. Zie de volledige puntentabel onder Uitslagen, Punten & prijzen."
+        "text": "Elke uitslag voor een renner in je team levert prijzengeld op: punten voor de plaatsing × {prizePerPoint} CZ$. Prijzengeld wordt automatisch op het saldo van je team gestort wanneer de beheerder de uitslagen afrondt en verschijnt als 'prijs'-transactie in je financiënlog. Punten voor de seizoensranglijst en prijzengeld worden apart berekend: punten bepalen de ranglijst, terwijl het CZ$-prijzengeld alleen je saldo raakt. Koersen zonder koersklasse leveren geen prijzengeld op. Zie de volledige puntentabel onder Uitslagen > Overzicht, Punten & prijzen."
       },
       "divisionBonus": {
         "title": "Divisiebonus aan het einde van het seizoen",
@@ -1106,7 +1106,7 @@
       },
       "fullTable": {
         "title": "De volledige puntentabel",
-        "text": "Onder Uitslagen, Punten & prijzen vind je de volledige punten- en prijsschaal van elke koersklasse met alle plaatsen.",
+        "text": "Onder Uitslagen > Overzicht, Punten & prijzen vind je de volledige punten- en prijsschaal van elke koersklasse met alle plaatsen.",
         "ctaLabel": "Punten & prijzen openen",
         "ctaTo": "/resultater?tab=points",
         "disclaimer": "Prijsbedragen kunnen tijdens de open beta nog worden aangepast."
@@ -1192,7 +1192,7 @@
       },
       "salary": {
         "title": "Salaris",
-        "text": "Het jaarsalaris van elke renner wordt bij het tekenen vastgesteld op basis van wat de renner naar verwachting in het huidige seizoen produceert, en wordt daarna vastgezet: het verandert niet automatisch naarmate de renner zich ontwikkelt. Waarde en salaris beantwoorden twee verschillende vragen: waarde is de prijs van de toekomst van de renner, salaris is de kost van wat hij nu levert. Jonge talenten zijn dus goedkoop op de loonlijst te houden, terwijl gevestigde sterren lonen verdienen die bij hun output passen. Het salaris staat als aparte kolom in de Rennersdatabase en op de volglijst. Salarissen worden automatisch betaald aan het begin van het volgende seizoen, direct nadat het sponsorgeld is binnengekomen."
+        "text": "Het jaarsalaris van elke renner wordt bij het tekenen vastgesteld op basis van wat de renner naar verwachting in het huidige seizoen produceert, en wordt daarna vastgezet: het verandert niet automatisch naarmate de renner zich ontwikkelt. Waarde en salaris beantwoorden twee verschillende vragen: waarde is de prijs van de toekomst van de renner, salaris is de kost van wat hij nu levert. Jonge talenten zijn dus goedkoop op de loonlijst te houden, terwijl gevestigde sterren lonen verdienen die bij hun output passen. Het salaris staat als aparte kolom op de pagina Renners en op de volglijst. Salarissen worden automatisch betaald aan het begin van het volgende seizoen, direct nadat het sponsorgeld is binnengekomen."
       },
       "reputation": {
         "title": "Rennerreputatie",
@@ -1406,11 +1406,11 @@
       },
       "u25u23": {
         "title": "U25- en U23-renners",
-        "text": "U25-renners zijn 25 jaar en jonger in het referentiejaar van het seizoen (de UCI-regel), en U23-renners zijn 22 jaar en jonger. Je kunt filteren op U25/U23 in de rennersdatabase en de volglijst."
+        "text": "U25-renners zijn 25 jaar en jonger in het referentiejaar van het seizoen (de UCI-regel), en U23-renners zijn 22 jaar en jonger. Je kunt filteren op U25/U23 op de pagina Renners en op de volglijst."
       },
       "savedFilters": {
         "title": "Opgeslagen filters (Pro)",
-        "text": "Met Pro kun je tot 10 filters opslaan in de rennersdatabase. Ze worden op je account opgeslagen, dus dezelfde lijst verschijnt op je telefoon, je computer en in elke browser. Filters die je eerder in je browser had opgeslagen, gaan vanzelf naar je account. Je opgeslagen filters staan als knoppen boven de lijst en in het filterpaneel; tik er één aan om hem te gebruiken."
+        "text": "Met Pro kun je tot 10 filters opslaan op de pagina Renners. Ze worden op je account opgeslagen, dus dezelfde lijst verschijnt op je telefoon, je computer en in elke browser. Filters die je eerder in je browser had opgeslagen, gaan vanzelf naar je account. Je opgeslagen filters staan als knoppen boven de lijst en in het filterpaneel; tik er één aan om hem te gebruiken."
       },
       "championJerseys": {
         "title": "Kampioenstruien",
@@ -1826,6 +1826,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "Wat kostten mijn jeugdselecties bij de seizoenswissel van dit seizoen?",
         "text": "Niets. U23- en juniorrenners hebben geen onderhoudskosten, en vanaf seizoen 5 zijn er ook geen academiekosten."
+      },
+      "joinRaces": {
+        "title": "Mijn jeugdteam heeft geen plek in een groep. Hoe doe ik mee?",
+        "text": "Open de pagina van het U23-team of Juniorenteam en druk op Deelnemen aan koersen op het tabblad Deelnemen. Je kunt je altijd inschrijven, en je inschrijving blijft staan tot je een plek krijgt of annuleert. Voor een plek heb je minstens 6 renners in dat team nodig die jong genoeg zijn voor zijn koersen. Geblesseerde renners tellen mee, een renner die naar een ander team vertrekt niet. Je neemt de plek van een AI-team over en begint met 0 punten. Is er nu geen plek vrij, dan kom je in de rij, en wie het langst wacht gaat voor. Een AI-team dat midden in een koers zit, houdt zijn plek tot de koers klaar is. Je kunt annuleren terwijl je wacht. Een team op Alleen trainen gaat naar Aan koersen deelnemen zodra het zijn plek krijgt."
       }
     },
     "facilities": {
@@ -2164,7 +2168,7 @@
     },
     "riderSalaryView": {
       "q": "Hoe zie ik het salaris van een renner?",
-      "a": "Salaris is een zichtbare kolom in de Rennersdatabase en de volglijst en kan worden gesorteerd en gefilterd. Je kunt filteren op een salarisbereik onder 'Salaris CZ$ (min-max)' in het filterpaneel. Het salaris van een renner is een vast aandeel van zijn huidige productiewaarde, wat het spel verwacht dat hij dit seizoen met zijn huidige vaardigheden levert. Het is niet gebaseerd op zijn marktwaarde: waarde prijst zijn hele resterende carrière, salaris prijst alleen dit seizoen. Het aandeel is voor elk team in elke divisie hetzelfde, dus dezelfde renner kost hetzelfde waar hij ook speelt. Een renner van wie de vaardigheden groeien, wordt bij zijn volgende contract duurder, en een renner van wie de vaardigheden vervagen, wordt goedkoper. Eén ding om te weten voordat je verlengt: zijn huidige salaris ligt vast vanaf het moment dat hij tekent en beweegt nooit uit zichzelf, dus als zijn vaardigheden sindsdien flink zijn gegroeid, kan het verlengingsaanbod een grote sprong lijken, ook al is er niets veranderd aan hoe het wordt berekend."
+      "a": "Salaris is een zichtbare kolom op de pagina Renners en op de volglijst en kan worden gesorteerd en gefilterd. Je kunt filteren op een salarisbereik onder 'Salaris CZ$ (min-max)' in het filterpaneel. Het salaris van een renner is een vast aandeel van zijn huidige productiewaarde, wat het spel verwacht dat hij dit seizoen met zijn huidige vaardigheden levert. Het is niet gebaseerd op zijn marktwaarde: waarde prijst zijn hele resterende carrière, salaris prijst alleen dit seizoen. Het aandeel is voor elk team in elke divisie hetzelfde, dus dezelfde renner kost hetzelfde waar hij ook speelt. Een renner van wie de vaardigheden groeien, wordt bij zijn volgende contract duurder, en een renner van wie de vaardigheden vervagen, wordt goedkoper. Eén ding om te weten voordat je verlengt: zijn huidige salaris ligt vast vanaf het moment dat hij tekent en beweegt nooit uit zichzelf, dus als zijn vaardigheden sindsdien flink zijn gegroeid, kan het verlengingsaanbod een grote sprong lijken, ook al is er niets veranderd aan hoe het wordt berekend."
     },
     "riderDevelopment": {
       "q": "Waar zie ik of een renner zich ontwikkelt?",
@@ -2494,9 +2498,17 @@
       "q": "Wat betekent de dagvormregel in het koersverslag?",
       "a": "Na een etappe kan het koersverslag vertellen hoe de dag verliep voor je eigen renners die finishten. Een renner kan een heel goede dag, een goede dag of een slechte dag hebben, en een slechte dag komt met een reden: vermoeidheid, slechte vorm, ziekte of het weer. De woorden beschrijven alleen de dagvorm die de koers hem al had gegeven, dus ze veranderen nooit de uitslag. Je ziet ze alleen voor je eigen renners, niet voor andere ploegen. Een tijdrit heeft geen verslag, dus daar staan de zinnen onder het parcours."
     },
+    "chooseWhenFaq": {
+      "q": "Kan een renner op elke klim van taak wisselen?",
+      "a": "Ja. Open de orders van de renner op het tabblad Tactiek en druk op Kies wanneer naast een deel van de route. Kies daarna de klim waar hij van taak wisselt, of de laatste 10 km. Hij wisselt op de top. Laat je het met rust, dan blijft zijn plan hetzelfde."
+    },
     "attackStoryFaq": {
       "q": "Hoe vertelt de koersfilm een aanval?",
-      "a": "De koersfilm volgt een aanval terwijl die gebeurt. Eerst komt de aanval zelf, op het punt waar het koerslogboek laat zien dat de renner gaat. Een opdracht alleen is geen aanval: toont het logboek geen versnelling, dan beweert de film dat ook niet. Neemt de koers een tijdmeting terwijl hij weg is, dan zie je het verschil met de groep waaruit hij aanviel, en later of dat groeit of slinkt. Als laatste zie je hoe het afliep, op het punt waar het gebeurde: hij wordt ingelopen, hij moet lossen, of hij is nog voorop op de top of aan de streep. Aan de streep is het verschil op de seconde gelijk aan de uitslag. Toont het logboek niet hoe het afliep, dan zegt de film dat niet."
+      "a": "De koersfilm volgt een aanval terwijl die gebeurt. Eerst komt de aanval zelf, op het punt waar het koerslogboek laat zien dat de renner gaat. Een opdracht alleen is geen aanval: toont het logboek geen versnelling, dan beweert de film dat ook niet. Neemt de koers een tijdmeting terwijl hij weg is, dan zie je het verschil met de groep waaruit hij aanviel, en later of dat groeit of slinkt. Als laatste zie je hoe het afliep, op het punt waar het gebeurde: hij wordt ingelopen, hij moet lossen, of hij is nog voorop op de top of aan de streep. Wordt hij buiten de beklimmingen ingelopen door een veel grotere groep, dan zegt de film ook met hoe weinig ze vooraan reden. Aan de streep is het verschil op de seconde gelijk aan de uitslag. Toont het logboek niet hoe het afliep, dan zegt de film dat niet."
+    },
+    "filmOwnTimeFaq": {
+      "q": "Wanneer verschijnt een bericht in de koersfilm?",
+      "a": "Een bericht over een groep verschijnt wanneer die groep er zelf is, niet wanneer de kop van de koers er voorbijkomt. Breken twee groepen op dezelfde plek met minuten ertussen, dan krijg je twee berichten, elk met een eigen koerstijd. Zit een van jouw renners in de groep en weet het koerslogboek waarom die tijd verloor, dan staat de reden in hetzelfde bericht. Die gaat over de groep, nooit over hoe één renner zich voelde. Heb je die renner gevraagd in de grupetto te rijden en zitten er renners van andere teams in de groep, dan staat er geen reden, want hun orders zijn privé. Tik op een bericht met een tijd en de film stopt op precies die koerstijd. Is de groep waar het over gaat op die plek, dan is ze gemarkeerd in de lijst en krijgt ze een gouden ring op het parcours, zodat je ziet waar de kop van de koers op hetzelfde moment reed. Heeft het koerslogboek geen precieze tijd voor een gebeurtenis, dan volgt het bericht de kop van de koers en staat er geen tijd bij. Staat er \"Niet gemeten\" bij een groep, dan heeft het koerslogboek die groep niet gemeten terwijl ze op zichzelf reed. Oudere koersen zonder precieze tijden zien eruit als voorheen."
     },
     "whyButtonFaq": {
       "q": "Wat vertelt de knop Waarom? bij mijn renners?",
@@ -2536,7 +2548,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "Ik heb twee sprinters: de ene heeft de rol Kopman, de andere de rol Sprinter. Voor wie werkt mijn team echt?",
-      "a": "Dat wordt per etappe door het terrein bepaald, niet door voorkeur: in vlakke etappes gaat de steun van je knechten naar de Sprinter (met terugval naar de Kopman als je voor die koers geen Sprinter hebt ingesteld), en in elk ander etappetype (glooiend, heuvelachtig, bergen, hooggebergte, tijdrit, kasseien, klassieker) gaat hij alleen naar de Kopman, zonder enige steun voor de Sprinter. Kortom: de Kopman is je beschermde renner overal behalve in vlakke etappes; de Sprinter is specifiek beschermd in vlakke massasprintetappes. Stel beide in als je een echt tweesporen sprint-en-klassementsteam wilt: ze strijden nooit om dezelfde knechten in dezelfde etappe. Heeft niemand de rol Sprinter, dan krijgt een Kopman van het type sprinter de sprinttrein in vlakke etappes: je knechten rijden erin, tenzij je de treinrenners voor die etappe zelf kiest."
+      "a": "Dat wordt per etappe door het terrein bepaald, niet door voorkeur: in vlakke etappes gaat de steun van je knechten naar de Sprinter (met terugval naar de Kopman als je voor die koers geen Sprinter hebt ingesteld), en in elk ander etappetype (glooiend, heuvelachtig, bergen, hooggebergte, tijdrit, kasseien, klassieker) gaat hij naar de Kopman, als je er een hebt gekozen. Kortom, als je beide hebt: de Kopman is je beschermde renner overal behalve in vlakke etappes; de Sprinter is specifiek beschermd in vlakke massasprintetappes. In koersen met de nieuwste regels kun je ook alleen een Sprinter kiezen, zonder Kopman. De Sprinter leidt dan je team en krijgt de steun van je knechten. Stel beide in als je een echt tweesporen sprint-en-klassementsteam wilt: ze strijden nooit om dezelfde knechten in dezelfde etappe. Heeft niemand de rol Sprinter, dan krijgt een Kopman van het type sprinter de sprinttrein in vlakke etappes: je knechten rijden erin, tenzij je de treinrenners voor die etappe zelf kiest."
     },
     "forumFaq": {
       "q": "Wat is het Forum?",
@@ -2556,7 +2568,7 @@
     },
     "betaGroupFaq": {
       "q": "Wat is de betagroep, en hoe doe ik mee?",
-      "a": "Ik open de meeste nieuwe functies eerst voor een kleine groep, zodat ik elke reactie kan lezen voordat iedereen ze krijgt. Een beta-tester ziet die functies vroeg, en sommige zullen onderweg veranderen of stukgaan. Vraag onder Profiel, Betagroep om mee te doen: ik beantwoord elk verzoek met de hand en je krijgt hoe dan ook een bericht in je inbox. Vertel me wat er niet goed voelt op Discord of via het feedbackformulier. Je kunt de groep vanaf dezelfde plek weer verlaten, en je houdt alles wat al voor iedereen live is gegaan. In patch notes markeert Beta een wijziging die alleen de betagroep heeft, markeert Nu live voor iedereen de dag waarop het iedereen bereikt, markeert Ingeschakeld iets wat eerder is gebouwd en nu in gebruik is, en markeert Seizoensevent zaken als een seizoenswissel. Een wijziging zonder label is live voor iedereen."
+      "a": "Ik open de meeste nieuwe functies eerst voor een kleine groep, zodat ik elke reactie kan lezen voordat iedereen ze krijgt. Een beta-tester ziet die functies vroeg, en sommige zullen onderweg veranderen of stukgaan. Vraag onder Instellingen, Betagroep om mee te doen: ik beantwoord elk verzoek met de hand en je krijgt hoe dan ook een bericht in je inbox. Vertel me wat er niet goed voelt op Discord of via het feedbackformulier. Je kunt de groep vanaf dezelfde plek weer verlaten, en je houdt alles wat al voor iedereen live is gegaan. In patch notes markeert Beta een wijziging die alleen de betagroep heeft, markeert Nu live voor iedereen de dag waarop het iedereen bereikt, markeert Ingeschakeld iets wat eerder is gebouwd en nu in gebruik is, en markeert Seizoensevent zaken als een seizoenswissel. Een wijziging zonder label is live voor iedereen."
     },
     "transferRumourFaq": {
       "q": "Wat betekent \"Een manager heeft een oogje op een renner\"?",

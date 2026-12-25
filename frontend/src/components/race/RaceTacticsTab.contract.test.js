@@ -311,7 +311,7 @@ test("#8297/#8298: panelet bruger samme gem, kopi, holdplaner og spærrede valg 
   has(panelV6c, "rolePicker: rolePickerFor(rider),");
   has(panelV6c, "teamPlan={ready7864 && stagePlanOn ? {");
   // Etapeplanen skrives som serverens kæde (setRiderPlan), valideret af modellen.
-  has(panelV6c, "options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown)");
+  has(panelV6c, "options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown, { explain: whenOn })");
   const partPicker = panelV6c.slice(panelV6c.indexOf("onPart: (index, choiceKey)"), panelV6c.indexOf("// Uden etapeplan"));
   assert.match(partPicker, /const part = orderParts\[index\];\s*if \(!editable \|\| !part \|\| taskChoiceKey\(part.choice\) === choiceKey\) return;/);
   assert.match(partPicker, /const picked = part.options.find\(\(option\) => taskChoiceKey\(option.choice\) === choiceKey && !option.error\);\s*if \(!picked\) return;/);
@@ -346,9 +346,18 @@ test("#8298: låste ryttere beholder planen, og det valgte kort afledes af rytte
   has(panelV6c, "if (!tacticsTextReady) {");
 });
 
+test("#6912: computer og telefon viser den samme linje under holdets valg, og serveren afgør, om løbet har reglerne", () => {
+  const adapter = readFileSync(join(__dirname, "../../lib/tacticsOrdersAdapter.js"), "utf8");
+  has(adapter, "breakawayHold6912: body.breakaway_hold_6912 === true,");
+  has(panelV6c, "mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname })");
+  has(panelV6c, "BREAKAWAY_STANCES.some(mountainNote) ? (");
+  has(panelV6c, "note: stanceNote(stance)");
+  assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "dagens linje står ét sted");
+});
+
 test("#8355: computer og telefon viser den samme linje under holdets valg, og et endagsløb nævner intet klassement", () => {
   has(panelV6c, 'if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");');
-  has(panelV6c, "{stanceNote(order.breakaway_stance)}");
+  has(panelV6c, ") : stanceNote(order.breakaway_stance)}");
   has(panelV6c, "note: stanceNote(stance)");
   assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "linjen står ét sted");
 });

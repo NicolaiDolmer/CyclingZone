@@ -21,7 +21,7 @@ import {
 import { myBestByStage, type ResultRow, type StageProfile } from "../race/stagePageV2/stagePageV2Model.ts";
 import { useRacePageSpoiler } from "../spoiler/useRacePageSpoiler.tsx";
 import { useRiderNames } from "../../lib/useRiderNames.js";
-import { RACE_TIMEZONE, countdownParts, countdownSegments } from "../../lib/stageScheduleConfig.js";
+import { countdownParts, countdownSegments } from "../../lib/stageScheduleConfig.js";
 import { intlLocale } from "../../lib/intlLocale.ts";
 import { showLockWarning } from "../../lib/lockWarning7866.ts";
 import { loadMyTeamId, loadRaceStageRows, loadStageResultRows, type StageProfileRow, type TacticsStages } from "../../lib/planningWorkbenchData.ts";
@@ -156,7 +156,7 @@ export function TacticsLockLine({ total, isStageRace, stagesCompleted, raceFinis
   const lock = !next ? null : locksAt
     ? t(isStageRace ? "racePageV6.hero.stageLocks" : "racePageV6.hero.locks", {
         number: next.stage,
-        time: new Intl.DateTimeFormat(intlLocale(i18n.language), { timeZone: RACE_TIMEZONE, hour: "2-digit", minute: "2-digit" }).format(locksAt),
+        time: new Intl.DateTimeFormat(intlLocale(i18n.language), { hour: "2-digit", minute: "2-digit" }).format(locksAt),
         countdown,
       })
     : t("racePageV6.hero.notScheduled", { number: next.stage });

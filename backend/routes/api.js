@@ -128,6 +128,7 @@ import { planningBulkRoute7535, proposeAssistantSquads7535, withdrawRacesBulk753
 import { loadExpectedLoad7535 } from "../lib/planningExpectedLoad7535.js"; // #7535 ejervalg 16/11 punkt 5
 import { loadTeamsInStartedField } from "../lib/raceStartOutlook.js"; // #6740
 import { planningDidNotStart } from "../lib/planningDidNotStart.ts"; // #7518
+import { seasonDidNotStartIds } from "../lib/seasonDidNotStart.ts"; // #8419
 import { teamDistributionColumns } from "../lib/raceDistributionColumns.ts"; // #7553
 import { isOwnerUser } from "../lib/ownerGate.js"; // #3750 ejer-gate
 import { AUTH_FAILURE_RESPONSES, verifyBearerToken } from "../lib/authTokenVerification.js"; // #4369
@@ -339,6 +340,7 @@ import { loadTacticsStageCapability7864, writeTacticsStages7864, roleSnapshot786
 import { fillRaceTactics7864 } from "../lib/raceTacticsBulk7864.js";
 import { isStagePlanEnabled, loadLongAttack7884Places, loadStagePlanContext, longAttack7884OpenForRaceApi, orderHasStagePlan, stagePlanRevisionOk } from "../lib/stagePlanApi.js"; // #7003, #8828
 import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #7855
+import { breakawayHold6912OpenForRace } from "../lib/breakawayHold6912Flag.js"; // #6912
 import { isRaceLineupLocked, isRaceLineupLockedNow, firstStageStartsFromSchedule, loadLockedRaceIds } from "../lib/raceStartLock.js";
 import { loadTeamBindingContext, findRiderBindingConflicts, mapRiderBindingDetails, resolveBindingConflictDetails, teamInRacePool, teamInRaceSquadPool, raceTimeWindow, raceBindingWindow, raceGameDaySpan, isRiderDayInvariantViolation } from "../lib/raceBinding.js";
 import { loadEligibleEntries } from "../lib/raceEntriesLoader.js";
@@ -5644,6 +5646,17 @@ router.get("/races/selection/season", requireAuth, async (req, res) => {
       if (dnsErr) throw new Error(`race_withdrawals (did not start): ${dnsErr.message}`);
       for (const row of dnsRows ?? []) didNotStartRaceIds.push(row.race_id);
     }
+    // #8419: loeb koert, foer did_not_start blev registreret, afgoeres af det faktiske startfelt.
+    const unregistered = await seasonDidNotStartIds({
+      races, entries, withdrawnIds: withdrawnRaceIds, pastSeason: readOnly, teamCreatedAt: req.team.created_at,
+      startOf: (raceId) => scheduleByRace.get(raceId)?.find((r) => r.stage_number === 1)?.scheduled_at,
+      loadInField: (raceIds) => loadTeamsInStartedField({ supabase, raceIds, teamId: req.team.id }),
+      onError: captureException,
+    });
+    for (const raceId of unregistered) {
+      withdrawnRaceIds.add(raceId);
+      didNotStartRaceIds.push(raceId);
+    }
 
     // #6383: Train now-laasen pr. loeb, saa matrixen graaner de laaste ryttere FOER gem
     // (samme regel som udtagelsespanelet, #6139). Kun loeb der endnu har en etape
@@ -6962,6 +6975,8 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
       jersey_hunt_7855: stagePlanRevisionOk(race) && await jerseyHunt7855OpenForRace({ supabase, race }),
       // #8828: "Angrib paa"-stederne pr. etape med rutens fingeraftryk, kun naar loebet tager imod dem. Ellers false.
       long_attack_7884: stagePlanRevisionOk(race) && await longAttack7884OpenForRaceApi({ supabase, race }) ? await loadLongAttack7884Places({ supabase, raceId: race.id }) : false,
+      // #6912: loebet koerer med udbrudsreglerne, saa fladen forklarer holdets tre valg paa bjerg. Kun en boolean.
+      breakaway_hold_6912: stagePlanRevisionOk(race) && await breakawayHold6912OpenForRace({ supabase, race }),
     });
   } catch (err) {
     captureException(err);

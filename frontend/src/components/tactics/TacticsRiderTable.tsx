@@ -41,6 +41,8 @@ export interface TacticsPartCell {
   cost: TaskCostWord | null;
   /** Dropdown'en (eller teksten på en låst etape). */
   control: ReactNode;
+  /** #7417: navnet med "Vælg hvornår" i stedet for det rene navn. Udeladt = navnet som i dag. */
+  heading?: ReactNode;
 }
 
 export interface TacticsRiderRow {
@@ -210,23 +212,25 @@ function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string
 }
 
 function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTableProps["words"] }) {
+  // #7417: på en trykskærm er knappen ved navnet 44 px høj; de andre navne fylder det samme, så menuerne flugter.
+  const label = `text-2xs text-cz-3 ${row.parts?.some((part) => part.heading) ? "[@media(pointer:coarse)]:flex [@media(pointer:coarse)]:min-h-9 [@media(pointer:coarse)]:items-center" : ""}`;
   return (
     <div data-tactics-orders={row.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-1.5 py-2 text-xs">
-      {row.parts?.map((part) => (
-        <div key={part.label} className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{part.label}</span>
+      {row.parts?.map((part, index) => ( // Nøglen er pladsen: navnet skifter, når spilleren vælger et andet sted (#7417).
+        <div key={index} className="flex min-w-0 flex-col gap-1">
+          {part.heading ?? <span className={label}>{part.label}</span>}
           {part.control}
         </div>
       ))}
       {row.steps && (
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{words.steps}</span>
+          <span className={label}>{words.steps}</span>
           {row.steps}
         </div>
       )}
       {row.extra && (
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-2xs text-cz-3">{words.extra}</span>
+          <span className={label}>{words.extra}</span>
           <div className="flex flex-wrap items-center gap-1.5">{row.extra}</div>
         </div>
       )}
@@ -250,6 +254,8 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
     : rows;
   const hasOrders = (row: TacticsRiderRow) => !!(row.parts?.length || row.extra || row.steps);
   const span = 11;
+  // Smalt panel: uden fælles rutedele (#7417) har hver rytter sine egne, så gitteret følger den rytter, der har flest.
+  const narrowParts = partLabels.length || Math.max(1, ...rows.map((row) => row.parts?.length ?? 0));
 
   return (
     <div className="@container">
@@ -327,9 +333,9 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
 
       {/* Telefon / smalt panel: wireframets tids-akse (Rider | rutedelene) og et åbent kort pr. rytter. */}
       <div className="@4xl:hidden" data-tactics-timeline>
-        <div className={`grid items-end gap-x-2 border-b border-cz-border pb-1.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${Math.max(1, partLabels.length)}, minmax(0,1fr))` }}>
+        <div className={`grid items-end gap-x-2 border-b border-cz-border pb-1.5 text-2xs font-medium uppercase tracking-wider text-cz-3 ${SENTENCE_CASE}`} style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${narrowParts}, minmax(0,1fr))` }}>
           <span>{columns.rider}</span>
-          {partLabels.length ? partLabels.map((label) => <span key={label} className="leading-tight">{label}</span>) : <span>{columns.effort}</span>}
+          {partLabels.length ? partLabels.map((label) => <span key={label} className="leading-tight">{label}</span>) : <span style={{ gridColumn: `span ${narrowParts}` }}>{columns.effort}</span>}
         </div>
         <ul className="m-0 list-none p-0">
           {sorted.map((row) => {
@@ -341,7 +347,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                   aria-expanded={isOpen}
                   onClick={() => setMobileOpen(isOpen ? null : row.id)}
                   className="grid w-full items-start gap-x-2 py-2 text-left text-xs"
-                  style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${Math.max(1, partLabels.length)}, minmax(0,1fr))` }}
+                  style={{ gridTemplateColumns: `minmax(0,1.4fr) repeat(${narrowParts}, minmax(0,1fr))` }}
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-cz-1">
@@ -353,7 +359,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     </span>
                   </span>
                   {row.parts?.length
-                    ? row.parts.map((part) => <span key={part.label} className={`font-semibold leading-tight ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>{part.short}</span>)
+                    ? row.parts.map((part, index) => <span key={index} className={`font-semibold leading-tight ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>{part.short}</span>)
                     : <span className="text-cz-2">{row.today}</span>}
                 </button>
                 {isOpen && (
@@ -366,9 +372,9 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                     </div>
                     {row.rolePicker}
                     {row.timeLimitMark}
-                    {row.parts?.map((part) => (
-                      <div key={part.label} className="flex flex-col gap-1">
-                        <span className="text-2xs text-cz-3">{part.label}</span>
+                    {row.parts?.map((part, index) => (
+                      <div key={index} className="flex flex-col gap-1">
+                        {part.heading ?? <span className="text-2xs text-cz-3">{part.label}</span>}
                         <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{part.control}</div>
                       </div>
                     ))}

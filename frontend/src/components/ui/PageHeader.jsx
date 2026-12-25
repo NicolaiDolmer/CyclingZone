@@ -31,11 +31,7 @@ export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, a
     title = menu.title;
     const isPlaceholder = isValidElement(pageTitle) && pageTitle.type === Skeleton;
     if (menu.keepTitle && pageTitle && pageTitle !== menu.title && !isPlaceholder) {
-      // En pladsholder (data-subtitle-pending) fylder sin egen linje; navnet skal stå på
-      // samme linje, så siden under sidehovedet ikke flytter sig, når data kommer.
-      const pending = Boolean(/** @type {any} */ (pageSubtitle)?.props?.["data-subtitle-pending"]);
-      if (pending) subtitle = <span className="flex h-[1.5em] items-center gap-1"><span className="min-w-0 truncate">{pageTitle} ·</span>{pageSubtitle}</span>;
-      else subtitle = pageSubtitle ? <>{pageTitle} · {pageSubtitle}</> : pageTitle;
+      subtitle = pageSubtitle ? <>{pageTitle} · {pageSubtitle}</> : pageTitle;
     }
   }
   // Spor 9: the action sits in the title's own row (top right corner) and the row

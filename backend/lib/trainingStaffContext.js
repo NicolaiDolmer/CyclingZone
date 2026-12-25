@@ -19,6 +19,7 @@
 //     som `plans load`-fejl; idempotent via run-rækkens unikke nøgle).
 //   • Self-heal (samme mønster som getStaffProfileHandler): mangler ability-rækken
 //     (staff ansat før A4-migrationen) afledes profilen deterministisk on-the-fly.
+import { primaryStaff } from "./facilityEngine.js";
 import { deriveStaffAbilities } from "./staffAbilityDerivation.js";
 import { normalizeLevelBands } from "./staffAbilityConstants.js";
 import { captureException } from "./sentry.js";
@@ -70,7 +71,7 @@ export async function loadTrainingStaffContext(supabase, teamId, { retryOnTransi
   try {
     const [facRes, staffRes] = await Promise.all([
       supabase.from("team_facilities").select("track, tier").eq("team_id", teamId).eq("track", track),
-      supabase.from("team_staff").select("id, name, role, tier, status").eq("team_id", teamId).eq("role", track).eq("status", "active"),
+      supabase.from("team_staff").select("id, name, role, tier, status, slot").eq("team_id", teamId).eq("role", track).eq("status", "active"),
     ]);
     if (facRes.error) throw loadError("team_facilities load", facRes);
     if (staffRes.error) throw loadError("team_staff load", staffRes);
@@ -83,6 +84,8 @@ export async function loadTrainingStaffContext(supabase, teamId, { retryOnTransi
     // ÆGTE per-rytter-routing (U23-ryttere trænes af U23-træneren, senior-
     // ryttere af senior-træneren) er bevidst UDENFOR denne slice — se
     // opfølgnings-punkt i PR-beskrivelsen for #3489.
+    // #9302: to lige stærke afgøres af primaryStaff (laveste plads), som på klubsiden (#6238).
+    // Svaret fra databasen har ingen fast rækkefølge, så træneren kunne ellers skifte fra nat til nat.
     const staffRows = staffRes.data ?? [];
     if (facilityTier <= 0 && staffRows.length === 0) return NEUTRAL;
 
@@ -94,11 +97,11 @@ export async function loadTrainingStaffContext(supabase, teamId, { retryOnTransi
         .in("staff_id", staffRows.map((r) => r.id));
       if (abilityRes.error) throw loadError("staff_derived_abilities load", abilityRes);
       const abilityByStaffId = new Map((abilityRes.data ?? []).map((a) => [a.staff_id, a]));
-      const profiles = staffRows.map((staffRow) =>
-        abilityByStaffId.get(staffRow.id)
-          ?? deriveStaffAbilities({ role: staffRow.role, tier: staffRow.tier, name: staffRow.name })
-      );
-      const ab = profiles.reduce((best, p) => ((p.overall ?? 0) > (best.overall ?? 0) ? p : best));
+      const ab = primaryStaff(staffRows.map((staffRow) => ({
+        ...(abilityByStaffId.get(staffRow.id)
+          ?? deriveStaffAbilities({ role: staffRow.role, tier: staffRow.tier, name: staffRow.name })),
+        id: staffRow.id, slot: staffRow.slot,
+      })));
       staff = {
         overall: ab.overall,
         dimensions: ab.dimensions ?? {},

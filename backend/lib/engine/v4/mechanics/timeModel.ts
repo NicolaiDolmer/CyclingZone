@@ -729,12 +729,22 @@ function isValleyWorker7645(entrant: ValleyRider7645 | undefined): boolean {
   return entrant.effort !== "grupetto" && entrant.effort !== "save";
 }
 
+export type ValleyChase7645 = {
+  groupId: string;
+  teamIds: string[];
+  workerIds: string[];
+  closedSeconds: number;
+  heldSeconds: number;
+  // #8824: intern kobling inden tick. Forsvaret bogføres samlet efter gruppeløkken.
+  assignment?: { aheadGroupId: string; frontGroupId: string; holderIds: string[] };
+};
+
 export type ValleySelection7645Result<T> = {
   tempo: Map<string, T>;
   /** Km hver arbejdende rytter har brugt af sit budget efter segmentet. Samme objekt naar ingen arbejdede. */
   workKm: Readonly<Record<string, number>> | undefined;
   /** Hvem der jagede og forsvarede pr. gruppe paa segmentet (kun til fortaelling og test). */
-  chases: ReadonlyArray<{ groupId: string; teamIds: string[]; workerIds: string[]; closedSeconds: number; heldSeconds: number }>;
+  chases: readonly ValleyChase7645[];
 };
 
 /**
@@ -759,6 +769,7 @@ export function valleySelectionTempo7645<T extends { dtSeconds: number; frontRid
   finaleType: FinaleType | null | undefined;
   profileType: ProfileType;
   workKm: Readonly<Record<string, number>> | undefined;
+  collectEvidence?: boolean;
   t?: TimeModelTuning;
   v?: ValleySelection7645Tuning;
 }): ValleySelection7645Result<T> {
@@ -809,14 +820,14 @@ export function valleySelectionTempo7645<T extends { dtSeconds: number; frontRid
   };
 
   let out: Map<string, T> | null = null;
-  const chases: Array<{ groupId: string; teamIds: string[]; workerIds: string[]; closedSeconds: number; heldSeconds: number }> = [];
-  let reference: { gap: number; dtSeconds: number; size: number } | null = null;
+  const chases: ValleyChase7645[] = [];
+  let reference: { id: string; gap: number; dtSeconds: number; size: number } | null = null;
   let frontHolders: string[] | null = null;
   for (const group of sorted) {
     const own = (out ?? tempoByGroup).get(group.id);
     if (!own) continue;
     if (reference === null) {
-      reference = { gap: group.gap_seconds, dtSeconds: own.dtSeconds, size: group.rider_ids.length };
+      reference = { id: group.id, gap: group.gap_seconds, dtSeconds: own.dtSeconds, size: group.rider_ids.length };
       continue;
     }
     const incident = inIncident(group);
@@ -880,10 +891,14 @@ export function valleySelectionTempo7645<T extends { dtSeconds: number; frontRid
       }
       if (chasers.length > 0 || holders.length > 0) {
         const after = (out ?? tempoByGroup).get(group.id)?.dtSeconds ?? own.dtSeconds;
-        chases.push({ groupId: group.id, teamIds: chaseTeamIds, workerIds: [...chasers].sort(compareIds), closedSeconds: round2(Math.max(0, own.dtSeconds - after)), heldSeconds: round2(Math.max(0, holdPerKm * lengthKm)) });
+        chases.push({
+          groupId: group.id, teamIds: chaseTeamIds, workerIds: [...chasers].sort(compareIds),
+          closedSeconds: round2(Math.max(0, own.dtSeconds - after)), heldSeconds: round2(Math.max(0, holdPerKm * lengthKm)),
+          ...(input.collectEvidence ? { assignment: { aheadGroupId: reference.id, frontGroupId: front.id, holderIds: holders } } : {}),
+        });
       }
     }
-    reference = { gap: group.gap_seconds, dtSeconds: (out ?? tempoByGroup).get(group.id)?.dtSeconds ?? own.dtSeconds, size: group.rider_ids.length };
+    reference = { id: group.id, gap: group.gap_seconds, dtSeconds: (out ?? tempoByGroup).get(group.id)?.dtSeconds ?? own.dtSeconds, size: group.rider_ids.length };
   }
   if (frontHolders !== null && (frontHolders as string[]).length > 0) {
     const holders = frontHolders as string[];

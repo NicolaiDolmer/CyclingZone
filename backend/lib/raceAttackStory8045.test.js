@@ -790,6 +790,19 @@ test("#8045: en soloangriber, der er samlet med feltet uden et skift i loggen, h
   assert.deepEqual(phasesOf([...start, merged(100, 9000, "solo-1", "finale-winner-0", ["a"]), win, ...behind]), [...before, ["held", 100]]);
 });
 
+test("#8045: er skiftet kun bevist af samlingen, siger filmen ikke, at han kørte op til udbruddet", () => {
+  // Han kan være faldet tilbage til sin egen gruppe eller til udbruddet bag sig. Loggen siger ikke, hvor han kom fra.
+  const away6 = { ...trio, params: { ...trio.params, group_id: "breakaway-6" } };
+  const own = [away6, ...clock(85, 7650, { "breakaway-6": 0, "peloton-0": 20 }), merged(90, 8120, "solo-9", "breakaway-6", ["a"]), ...clock(95, 8570, { "breakaway-6": 0, "peloton-0": 25 })];
+  assert.deepEqual(phasesOf(own), [["started", 80], ["checkpoint", 85], ["checkpoint", 95]]);
+  const early = logged("breakaway_formed", 20, 1800, { group_id: "breakaway-0", rider_ids: ["x", "y"] });
+  const past = [early, trio, ...clock(85, 7650, { "chase-1": 0, "breakaway-0": 8, "peloton-0": 20 }), merged(90, 8120, "solo-9", "breakaway-0", ["a"])];
+  assert.deepEqual(phasesOf(past), [["started", 80], ["checkpoint", 85]]);
+  // Er skiftet skrevet i loggen, siger filmen det stadig.
+  const written = logged("breakaway_dropped", 87, 7830, { group_id: "solo-9", rider_ids: ["a"] });
+  assert.deepEqual(phasesOf([...past.slice(0, -1), written, past.at(-1)]).at(-1), ["bridged", 90]);
+});
+
 test("#8045: står hans egen samling lige efter i loggen, er det dén, der henter ham", () => {
   const start = lateAttack(80, 7200, "peloton-0", "solo-1", "a");
   // To led i omvendt rækkefølge: solo-1 nåede chase-1, som nåede chase-2, som nåede feltet.
@@ -937,4 +950,81 @@ test("#8045: målets trin afgør, om nogen fra gruppen kom foran", () => {
   assert.deepEqual(provenGains([gainEvent("r1"), tier("finale-winner-0", ["r1"]), tier("finale-tier-1", ["r2"])]), ["r1"], "r1 kørte fra r2");
   assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-winner-0", ["r1"]), mergeEvent(100, "g-r5", "finale-winner-0", ["r5"])]), [], "r5 fik samme tid");
   assert.deepEqual(provenGains([split, gainEvent("r1"), tier("finale-tier-1", ["r2"])]), [], "r2 kom i mål foran resten af gruppen");
+});
+
+/** Et angreb på stigningen (80-90), som en gruppe henter på `km`. `ahead` kører væk sammen, resten af feltet er bagved. */
+function catchLog({ ahead = ["a"], km = 100, attackKm = 85, fieldCount = 100, others = [] } = {}) {
+  return [
+    { km: 0, type: "stage_start", params: { field_count: fieldCount, distance_km: 120, exact_km: 0, exact_time: 0 } },
+    ...others,
+    { km: attackKm, type: "peloton_splits", params: { group_id: "solo-1", source_group_id: "peloton-0", rider_ids: ahead, cause: "attack", gap_seconds: -9, exact_km: attackKm, exact_time: 8000 } },
+    { km, type: "group_merged", params: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids: ahead, exact_km: km, exact_time: 9000 } },
+  ];
+}
+const catchLines = (opts, climbs = [{ name: "Top", crest_km: 90, length_km: 10 }]) =>
+  attackStoryLines8045(attackStory8045(catchLog(opts), { timelineVersion: 2, climbs, distanceKm: 120 })).filter((l) => l.phase === "caught");
+
+test("#8045: hentet af en langt større gruppe uden for en stigning, så siger linjen, hvor få de var", () => {
+  assert.deepEqual(catchLines().map((l) => l.outnumbered), [1]);
+  assert.deepEqual(catchLines({ ahead: ["a", "b", "c"] }).map((l) => [l.rider_ids, l.outnumbered]), [[["a", "b", "c"], 3]]);
+  // Også når det sker på nedkørslen eller lige før mål. På selve målstregen kan kræfterne have afgjort det.
+  assert.deepEqual(catchLines({ km: 91 }).map((l) => l.outnumbered), [1]);
+  assert.deepEqual(catchLines({ km: 120 }).map((l) => [l.outnumbered, l.at]), [[null, "finish"]]);
+  assert.deepEqual(catchLines({ km: 119.9 }).map((l) => [l.outnumbered, l.at]), [[1, null]]);
+  // Og når han angreb efter toppen, på brosten eller på en bakke uden navn.
+  assert.deepEqual(catchLines({ attackKm: 92 }).map((l) => l.outnumbered), [1]);
+  assert.deepEqual(catchLines({}, []).map((l) => l.outnumbered), [1]);
+});
+
+test("#8045: nævner samlingen en, hvis vej til gruppen mangler i loggen, er antallet ikke sikkert", () => {
+  const others = [{ km: 70, type: "breakaway_formed", params: { group_id: "breakaway-0", rider_ids: ["x"], exact_km: 70, exact_time: 7000 } }];
+  const log = catchLog({ others });
+  const lines = (named, extra = []) => {
+    const contact = log.at(-1);
+    const events = [...log.slice(0, -1), { ...contact, params: { ...contact.params, rider_ids: named } }, ...extra];
+    return attackStoryLines8045(attackStory8045(events, { timelineVersion: 2, climbs: [], distanceKm: 120 })).filter((l) => l.phase === "caught").map((l) => l.outnumbered);
+  };
+  assert.deepEqual(lines(["a"]), [1]);
+  assert.deepEqual(lines(["a", "x"]), [null], "x kan have siddet hos ham");
+  const own = { km: 101, type: "group_merged", params: { group_id: "breakaway-0", into_group_id: "solo-1", rider_ids: ["x"], exact_km: 101, exact_time: 9080 } };
+  assert.deepEqual(lines(["a", "x"], [own]), [1], "x blev først samlet bagefter");
+});
+
+test("#8045: uden bevis for grunden siger linjen ingen grund", () => {
+  // På en stigning afgør kræfterne det, ikke antallet: samme stigning, en senere stigning og et mål på toppen.
+  assert.deepEqual(catchLines({ km: 88 }).map((l) => l.outnumbered), [null]);
+  assert.deepEqual(catchLines({ km: 90 }).map((l) => l.outnumbered), [null]);
+  assert.deepEqual(catchLines({ km: 105 }, [{ name: "Top", crest_km: 90, length_km: 10 }, { name: "Næste", crest_km: 110, length_km: 8 }]).map((l) => l.outnumbered), [null]);
+  // De var mange nok selv, eller gruppen bag var lille.
+  assert.deepEqual(catchLines({ ahead: ["a", "b", "c", "d"] }).map((l) => l.outnumbered), [null]);
+  assert.deepEqual(catchLines({ fieldCount: 10 }).map((l) => l.outnumbered), [null]);
+  assert.deepEqual(catchLines({ fieldCount: 11 }).map((l) => l.outnumbered), [1]);
+  assert.deepEqual(catchLines({ ahead: ["a", "b", "c"], fieldCount: 17 }).map((l) => l.outnumbered), [null]);
+});
+
+test("#8045: på målstregen er han kun hentet, hvis han fik samme tid som gruppen", () => {
+  const field = Array.from({ length: 9 }, (_, i) => `f${i}`);
+  const tier = (into, ids, time) => ({ km: 120, type: "group_merged", params: { group_id: "peloton-0", into_group_id: into, rider_ids: ids, exact_km: 120, exact_time: time } });
+  const lines = (...tiers) => attackStoryLines8045(attackStory8045([...catchLog({ km: 120 }), ...tiers], { timelineVersion: 2, distanceKm: 120 })).filter((l) => l.phase === "caught").length;
+  assert.equal(lines(tier("finale-winner-0", ["a", ...field], 9000)), 1, "samme tid som gruppen");
+  assert.equal(lines(tier("finale-winner-0", ["a"], 9000), tier("finale-tier-1", field, 9011)), 0, "han vandt med tid ned til gruppen");
+  assert.equal(lines(tier("finale-winner-0", ["x"], 9000), tier("finale-tier-1", ["a"], 9004), tier("finale-tail-2", field, 9030)), 0, "kun en foran ham");
+  assert.equal(lines(tier("finale-winner-0", field, 9000), tier("finale-tier-1", ["a"], 9004)), 0, "gruppen kom foerst, og loggen viser ikke, at den hentede ham inden");
+  assert.equal(lines(tier("finale-winner-0", ["f0"], 9000), tier("finale-tier-1", ["a"], 9038)), 0, "kun én fra gruppen har en tid, og han var langt foran");
+});
+
+test("#8045: kender loggen ikke gruppen for en, der bliver hentet sammen med ham, siger linjen intet antal", () => {
+  const flat = { km: 95, type: "incident", params: { rider_id: "b", outcome: "time_loss", exact_km: 95, exact_time: 8800 } };
+  const log = catchLog({ ahead: ["a", "b"] });
+  const read = (events) => attackStoryLines8045(attackStory8045(events, { timelineVersion: 2, distanceKm: 120 })).filter((l) => l.phase === "caught").map((l) => l.outnumbered);
+  assert.deepEqual(read(log), [2]);
+  assert.deepEqual(read([...log.slice(0, 2), flat, log[2]]), [null], "b er naevnt i samlingen, men sad måske bag den");
+});
+
+test("#8045: udgåede ryttere og ryttere i andre grupper tæller ikke med i gruppen bag", () => {
+  const gone = (n) => Array.from({ length: n }, (_, i) => ({ km: 20, type: "incident", params: { rider_id: `ude-${i}`, outcome: "abandoned", exact_km: 20, exact_time: 1000 } }));
+  assert.deepEqual(catchLines({ fieldCount: 20, others: gone(10) }).map((l) => l.outnumbered), [null]);
+  assert.deepEqual(catchLines({ fieldCount: 20, others: gone(9) }).map((l) => l.outnumbered), [1]);
+  const early = { km: 10, type: "breakaway_formed", params: { group_id: "breakaway-0", rider_ids: Array.from({ length: 10 }, (_, i) => `u${i}`), exact_km: 10, exact_time: 500 } };
+  assert.deepEqual(catchLines({ fieldCount: 20, others: [early] }).map((l) => l.outnumbered), [null]);
 });

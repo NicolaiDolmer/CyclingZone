@@ -1,0 +1,25 @@
+{
+  "version": "7.732",
+  "date": "2026-12-25",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "titles_tabcounts_9447",
+      "topic": "Page titles",
+      "area": "interface",
+      "en": {
+        "title": "Page titles that match the menu",
+        "body": "Most pages now have the same name at the top as in the menu. Talent scout is now called Watchlist, and My Profile is now called Settings."
+      },
+      "da": {
+        "title": "Sidetitler som i menuen",
+        "body": "De fleste sider har nu samme navn øverst som i menuen. Talentspejder hedder nu Ønskeliste, og Min Profil hedder nu Indstillinger."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

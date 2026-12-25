@@ -63,6 +63,7 @@ export async function fetchTeamOrders({ raceId }) {
     jerseyHunt7855: body.jersey_hunt_7855 === true, // #7855: troejejagtens opgaver kan vaelges
     // #8828: "Angrib paa"-stederne pr. etape ({ [stage]: { fingerprint, places } }), kun naar loebet tager imod dem.
     longAttack7884: body.long_attack_7884 && typeof body.long_attack_7884 === "object" ? /** @type {Record<string, unknown>} */ (body.long_attack_7884) : null,
+    breakawayHold6912: body.breakaway_hold_6912 === true, // #6912: løbet kører med udbrudsreglerne
   };
 }
 
