@@ -1,0 +1,67 @@
+import type { Page, Route } from "@playwright/test";
+import { expect, test } from "./e2e-base.js";
+import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
+
+// #8419 (ejer 25/12): dagens løb på én smal linje øverst i Uge.
+const isPhone = () => test.info().project.name.startsWith("mobile");
+const first = PLANNING_SEASON_SEED.races.find((r) => r.id === "wb-piceno")!;
+const START: Record<string, string> = { "wb-piceno": "11", "wb-dender": "16", "wb-crit": "18" };
+
+async function open(page: Page, today: string[], full = false) {
+  const answer = (pattern: string, body: (url: URL) => unknown) => page.route(pattern, (route: Route) =>
+    route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, body(new URL(route.request().url()))));
+  await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true } }));
+  await answer("**/api/races/selection/season**", () => ({
+    ...PLANNING_SEASON_SEED,
+    races: PLANNING_SEASON_SEED.races.map((r) => (START[r.id]
+      ? { ...r, ...(today.includes(r.id) ? { gameDayStart: first.gameDayStart, gameDayEnd: first.gameDayStart } : { gameDayStart: first.gameDayStart + 9, gameDayEnd: first.gameDayStart + 9 }), ...(full ? { sizeMin: 1, sizeMax: 3 } : {}) }
+      : r)),
+  }));
+  await answer("**/api/races/*/selection", (url) => planningSelectionSeed(url.pathname.split("/").at(-2)!));
+  await answer("**/rest/v1/race_stage_schedule?*in.*", () => today.map((race_id) => ({ race_id, stage_number: 1, scheduled_at: `${PLANNING_PREVIEW_TODAY}T${START[race_id]}:00:00Z` })));
+  await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T08:30:00Z`));
+  await login(page);
+  await page.goto("/planning/workbench?race=wb-preview&show=week");
+  await expect(page.getByTestId("planning-week-board")).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => {
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+});
+
+test("dagens løb står på linjen, og et tryk åbner løbet", async ({ page }) => {
+  await open(page, ["wb-crit", "wb-dender", "wb-piceno"]);
+  const line = page.getByTestId("planning-today-line");
+  await expect(line).toContainText("I dag · 3 løb");
+  if (isPhone()) {
+    await expect(line).toContainText("2 løb mangler en trup");
+    const pick = line.getByRole("button", { name: "Vælg ryttere" });
+    expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await pick.click(); // dagens første løb, der mangler ryttere
+  } else {
+    const races = line.getByRole("button");
+    await expect(races).toHaveText([/Giro del Piceno · Klar$/, /Omloop van de Denderstreek · 3 mangler$/, /Criterium Preview · 6 mangler$/]);
+    await expect(races.first()).toContainText(/^\d{2}[.:]00 /);
+    expect((await line.boundingBox())!.y).toBeLessThan((await page.getByTestId("planning-week-board").boundingBox())!.y);
+    await races.nth(1).click();
+  }
+  await expect(page).toHaveURL(/race=wb-dender/);
+  await expect(page.getByTestId("planning-workbench").locator("visible=true").first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("ingen løb i dag: linjen vises ikke", async ({ page }) => {
+  await open(page, []);
+  await expect(page.getByTestId("planning-today-loading")).toHaveCount(0);
+  await expect(page.getByTestId("planning-today-line")).toHaveCount(0);
+});
+
+test("Telefon: er alle trupper fulde, står det, og der er ingen knap", async ({ page }) => {
+  test.skip(!isPhone(), "computeren viser status pr. løb");
+  await open(page, ["wb-piceno", "wb-dender"], true);
+  const line = page.getByTestId("planning-today-line");
+  await expect(line).toContainText("Alle trupper er klar");
+  await expect(line.getByRole("button")).toHaveCount(0);
+});

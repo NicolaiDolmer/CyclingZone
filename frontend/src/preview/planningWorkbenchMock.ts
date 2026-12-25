@@ -121,6 +121,11 @@ const fitFor = (ab: Record<string, number>, type: string) => {
 const day = (offset: number) => addDays(TODAY, offset);
 const ISO_START = (offset: number) => `${day(offset)}T11:00:00Z`;
 
+/** race_stage_schedule: én etape pr. dag kl. 12 dansk tid, som løbets starttid i udtagelses-svaret. */
+export const PLANNING_STAGE_SCHEDULE = RACE_DEFS.flatMap(([race_id, , , types, start]) =>
+  types.map((_, i) => ({ race_id, stage_number: i + 1, scheduled_at: ISO_START(start + i) })),
+);
+
 // Gemte udtagelser: nogle loeb er klar, nogle mangler ryttere, nogle er tomme.
 const PICKS: Record<string, string[]> = {
   "wb-piceno": ["wb-r02", "wb-r03", "wb-r04", "wb-r06", "wb-r11", "wb-r13"],

@@ -41,6 +41,11 @@
     "raceList": "Lista de carreras"
   },
   "monthCalendar": "Calendario mensual",
+  "today": {
+    "title": "Hoy · {count, plural, one {# carrera} other {# carreras}}",
+    "pick": "Elegir corredores",
+    "allReady": "Todos los equipos están listos"
+  },
   "weekBoard": {
     "title": "Vista semanal",
     "prev": "Semana anterior",

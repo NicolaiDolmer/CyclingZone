@@ -41,6 +41,11 @@
     "raceList": "Koerslijst"
   },
   "monthCalendar": "Maandkalender",
+  "today": {
+    "title": "Vandaag · {count, plural, one {# koers} other {# koersen}}",
+    "pick": "Renners kiezen",
+    "allReady": "Alle selecties zijn klaar"
+  },
   "weekBoard": {
     "title": "Weekoverzicht",
     "prev": "Vorige week",

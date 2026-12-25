@@ -17,6 +17,8 @@ import { supabase } from "./supabase";
 import { fetchTeamOrders } from "./tacticsOrdersAdapter.js";
 import { hardBindingsFrom } from "./planningWorkbench.ts";
 import { readAll } from "./readAll.ts";
+import { copenhagenDayRange } from "./raceCentre.js";
+import type { StageTime } from "../components/planning/todayLineModel.ts";
 import type { ResultRow, RoleOverride, RoleRider, ScheduleRow } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 
@@ -281,6 +283,22 @@ export function loadStageProfiles(raceId: string): Promise<StageProfileRow[]> {
     profileCache.set(raceId, hit);
   }
   return hit;
+}
+
+/** Dagens etapetider for holdets løb (I dag-linjen i Uge). Fejler opslaget, er svaret tomt, og linjen vises ikke. */
+export async function loadStageTimesToday(raceIds: string[]): Promise<StageTime[]> {
+  const range = copenhagenDayRange(Date.now());
+  if (!range || !raceIds.length) return [];
+  try {
+    // pagination-safe: holdets egne løb og ét døgn, højst en håndfuld rækker.
+    const { data, error } = await supabase.from("race_stage_schedule").select("race_id, stage_number, scheduled_at")
+      .in("race_id", raceIds)
+      .gte("scheduled_at", new Date(range.startMs).toISOString())
+      .lt("scheduled_at", new Date(range.endMs).toISOString());
+    return error ? [] : ((data ?? []) as StageTime[]);
+  } catch {
+    return [];
+  }
 }
 
 /** Sidste etapes starttidspunkt, til løbets slutdato på spillerens eget ur (#9090). Null = ukendt. */
