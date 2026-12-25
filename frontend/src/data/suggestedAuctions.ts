@@ -1,4 +1,4 @@
-// #9447: hvilke auktioner den tomme ønskeliste viser, og hvornår listen hentes igen.
+// #9447: hvilke auktioner den tomme ønskeliste foreslår, og hvornår den næste slutter.
 export interface SuggestedRider {
   id: string;
   firstname: string | null;
@@ -7,6 +7,7 @@ export interface SuggestedRider {
   nationality_code: string | null;
   primary_type: string | null;
   secondary_type: string | null;
+  team_id: string | null;
 }
 
 export interface SuggestedAuction {
@@ -17,18 +18,13 @@ export interface SuggestedAuction {
   rider: SuggestedRider | null;
 }
 
-export interface SuggestedAuctions {
-  auctions: SuggestedAuction[];
-  total: number;
-}
-
 // setTimeout kan højst vente 24 dage.
 const MAX_WAIT_MS = 2_000_000_000;
 
-/** Listen uden de auktioner, hvis tid er gået. */
-export function dropEnded(current: SuggestedAuctions, now: number): SuggestedAuctions {
-  const auctions = current.auctions.filter((a) => new Date(a.calculated_end).getTime() > now);
-  return { auctions, total: Math.max(0, current.total - (current.auctions.length - auctions.length)) };
+/** Auktioner, der stadig kører, uden spillerens egne ryttere. Det går på rytterens hold:
+ *  på en fri rytter er `seller_team_id` den, der startede auktionen, og ikke en ejer. */
+export function suggestable(auctions: readonly SuggestedAuction[], myTeamId: string | null, now: number): SuggestedAuction[] {
+  return auctions.filter((a) => a.rider && (!myTeamId || a.rider.team_id !== myTeamId) && new Date(a.calculated_end).getTime() > now);
 }
 
 /** Ventetid til den første auktion i listen slutter; `null`, når listen er tom. */

@@ -109,6 +109,7 @@ import { inRacePassageWaypoints } from "./mechanics/bonusSeconds.ts";
 import { longAttackStep7884 } from "./mechanics/longAttack7884.ts"; // #8828 (slukket)
 import { applyDayForm6649, dayForm6649Events, dayForm6649On } from "./mechanics/dayForm6649.ts"; // #6649
 import { breakawayCurve6912On } from "./mechanics/breakawayCurve6912.ts"; // #6912
+import { breakawayHold6912For } from "./mechanics/breakawayHold6912.ts"; // #6912
 import { hillyFinish8189On } from "./mechanics/hillyFinish8189.ts"; // #8189
 import { finalKmTerrainPiece7383, isFinalKmBoundary7383, routeWithFinalKmBoundary7383 } from "./adapters/finalKmBoundary7383.ts"; // #7383
 
@@ -1263,6 +1264,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       ...(isS5ProfilesV3OrLater(rulesRevision) ? { s5ProfilesV3: true as const } : {}),
       ...(dayForm6649On(input) ? { dayForm6649: true as const } : {}), // #6649
       ...(breakawayCurve6912On(input) ? { breakawayCurve6912: true as const } : {}), // #6912
+      ...breakawayHold6912For(input), // #6912 (slukket = udeladt)
       ...(teamChase7730On(input) ? { teamChase7730: true as const } : {}), // #7730
       ...(hillyFinish8189On(input) ? { hillyFinish8189: true as const } : {}), // #8189 (slukket)
       ...(stagePlan ? { stagePlanTasks: stagePlanCurrentTasks(stagePlan, follower) } : {}), // #7380: runtimens opgave ved segmentets start

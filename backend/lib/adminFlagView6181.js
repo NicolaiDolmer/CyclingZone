@@ -9,6 +9,8 @@
 //   - aldrig tilbyde "beta" som valg.
 // Alle andre noegler vises som foer (normalizeStageValue).
 import {
+  ADMIN_STAGE,
+  ADMIN_STAGE_FLAG_KEYS,
   PLAYER_VISIBLE_BINARY_FLAG_KEYS,
   isUnknownStageValue,
   normalizeStageValue,
@@ -19,6 +21,7 @@ export const BETA_READS_AS_OFF_WARNING = "beta_reads_as_off";
 
 const BINARY_STAGES = Object.freeze(["off", "on"]);
 const ALL_STAGES = Object.freeze(["off", "beta", "on"]);
+const STAGES_WITH_ADMIN = Object.freeze(["off", ADMIN_STAGE, "beta", "on"]); // #9465
 
 /**
  * @param {{ key: string, area: string, label: string }} flag  post fra STAGE_FLAGS
@@ -29,7 +32,7 @@ export function adminFlagView(flag, row, { binaryKeys = PLAYER_VISIBLE_BINARY_FL
   // Raekken findes ikke = "off", praecis som evaluateFlagStage laeser den.
   const raw = row ? (row.value ?? null) : null;
   const binary = binaryKeys.includes(flag.key);
-  const normalized = normalizeStageValue(raw);
+  const normalized = normalizeStageValue(raw, flag.key);
   // Binaer noegle: "beta" er slukket, ikke et stadie. Resten som normalizeStageValue.
   const stage = binary && normalized === "beta" ? "off" : normalized;
   const booleanOnly = binary || typeof raw === "boolean";
@@ -39,10 +42,10 @@ export function adminFlagView(flag, row, { binaryKeys = PLAYER_VISIBLE_BINARY_FL
     raw_value: raw,
     boolean_only: booleanOnly,
     binary,
-    offered_stages: booleanOnly ? BINARY_STAGES : ALL_STAGES,
+    offered_stages: booleanOnly ? BINARY_STAGES : ADMIN_STAGE_FLAG_KEYS.includes(flag.key) ? STAGES_WITH_ADMIN : ALL_STAGES,
     warning: binary && raw === "beta" ? BETA_READS_AS_OFF_WARNING : null,
     configured: Boolean(row),
-    unknown_value: isUnknownStageValue(raw),
+    unknown_value: isUnknownStageValue(raw, flag.key),
     updated_at: row?.updated_at ?? null,
   };
 }

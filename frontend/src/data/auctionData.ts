@@ -31,8 +31,13 @@ const EMPTY_AUCTIONS: AuctionView[] = [];
 const EMPTY_BIDS: BidRow[] = [];
 const EMPTY_WATCHLIST = new Set<string>();
 
-export function useAuctionData() {
-  const context = useDataScope();
+type ScopeOptions = Parameters<typeof useDataScope>[0];
+/** `freshOnMount`: read again on every mount and stay `loading` until that read settles, so a price
+ * cached while no live channel was open is never shown (#9447). */
+type AuctionOptions = ScopeOptions & { freshOnMount?: boolean };
+
+export function useAuctionData(options?: AuctionOptions) {
+  const context = useDataScope(options);
   const { runtime, scope, team, ready } = context;
   const key = privateKey(scope, "auctions");
   const realtime = useMemo(() => createAuctionRealtime({ runtime, scope, resolveTeam: async (id, signal) => {
@@ -46,6 +51,7 @@ export function useAuctionData() {
   const query = useQuery({
     queryKey: key,
     enabled: ready && !!team,
+    refetchOnMount: options?.freshOnMount ? "always" : true,
     queryFn: async ({ signal }) => {
       const ticket = realtime.beginRead(signal, true);
       try {
@@ -129,7 +135,8 @@ export function useAuctionData() {
     recentBids: query.data?.recentBids ?? EMPTY_BIDS,
     teamNamesById: query.data?.teamNamesById ?? {}, moneyPending: query.data?.moneyPending ?? false, realtime,
     myTeamId: team?.id ?? null, myBalance: team?.balance ?? 0, userId: scope.viewerId,
-    loading: context.bootstrapLoading || (ready && !!team && query.isPending),
+    loading: context.bootstrapLoading || (ready && !!team && query.isPending)
+      || (!!options?.freshOnMount && query.isFetching && !query.isFetchedAfterMount),
     loadError: !!(context.error || query.error) && !query.data,
     loadAll, request, setWatchlist, saveWatchlist, getHeaders,
   };
@@ -163,8 +170,8 @@ export function useFinishedAuction(id: string | null): AuctionView | null {
   return id ? query.data ?? null : null;
 }
 
-export function useAuctionEvents(owner: AuctionRealtime, onAuction: (value: AuctionView, previous: AuctionView) => void, onBid: (value: BidRow) => void) {
-  const { scope } = useDataScope();
+export function useAuctionEvents(owner: AuctionRealtime, onAuction: (value: AuctionView, previous: AuctionView) => void, onBid: (value: BidRow) => void, options?: ScopeOptions) {
+  const { scope } = useDataScope(options);
   const callbacks = useRef({ onAuction, onBid });
   useEffect(() => { callbacks.current = { onAuction, onBid }; });
   useEffect(() => {

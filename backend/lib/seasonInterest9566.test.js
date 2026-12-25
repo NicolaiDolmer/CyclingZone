@@ -127,9 +127,6 @@ async function seed(db) {
 }
 
 const rpcQueries = {
-  create_emergency_loan_atomic: (p) => [`SELECT CASE WHEN l.id IS NULL THEN NULL ELSE to_jsonb(l) END AS result
-    FROM create_emergency_loan_atomic($1,$2,$3,$4,$5,$6) l`,
-  [p.p_team_id, p.p_amount_needed, p.p_origination_fee_pct, p.p_interest_rate, p.p_debt_ceiling, p.p_season_id]],
   repay_loan_atomic: (p) => ["SELECT repay_loan_atomic($1,$2,$3,$4) AS result",
     [p.p_loan_id, p.p_team_id, p.p_amount, p.p_finance_payload]],
   increment_balance_with_audit: (p) => ["SELECT increment_balance_with_audit($1,$2,$3) AS result",
@@ -371,36 +368,20 @@ test("#9670 covered purchases settle after uninterrupted and resumed payroll", a
     const reference = await snapshot(db);
     for (const resume of [false, true]) {
       if (resume) {
-        // For a repeated emergency, interrupt on either side of inbox delivery
-        // and after the streak write. Also cover the final debt branch.
-        const last = commits - Number(breach);
-        const stops = emergencies === 2 ? [last - 3, last - 2, last - 1, last] : [commits - 1];
-        for (const stop of stops) {
-          await prepare();
-          await assert.rejects(run(db, stop), /interrupted after commit/);
-          await run(db);
-          await run(db);
-          assert.deepEqual(await snapshot(db), reference);
-        }
-        if (emergencies === 2) {
-          // Without the key, only a rerun within 24 hours is caught (notificationService).
-          assert.equal(reference.messages.filter(m => m.season_cutover_key?.includes(":emergency-loan:")).length, 1);
-          // Simulate a completed older season run without a key for this notice.
-          await db.query("UPDATE notifications SET season_cutover_key=NULL WHERE season_cutover_key LIKE '%:emergency-loan:%'");
-          const legacy = await snapshot(db);
-          assert.equal(legacy.messages.filter(m => !m.season_cutover_key).length, 1);
-          await run(db);
-          assert.deepEqual(await snapshot(db), legacy);
-        }
+        await prepare();
+        await assert.rejects(run(db, commits - 1), /interrupted after commit/);
+        await run(db);
+        await run(db);
+        assert.deepEqual(await snapshot(db), reference);
       }
       const before = await team();
       assert.equal(before.debt_breach_streak, Number(breach));
-      assert.equal(before.emergency_loan_streak, emergencies === 2 ? 2 : 0);
-      assert.equal(before.transfer_frozen, breach || emergencies === 2);
-      assert.equal(reference.messages.length, Number(breach) + Number(emergencies === 2));
+      // #9670: an old emergency loan never closes a team. Only debt above the ceiling does.
+      assert.equal(before.transfer_frozen, breach);
+      assert.equal(reference.messages.length, Number(breach));
       if (before.transfer_frozen) {
         const block = await loadLoanBlock({ supabase: createPgFixtureClient(db), team: before, now });
-        assert.equal(block.code, breach ? "error.loanTeamFrozenDebt" : "error.loanTeamFrozenEmergency");
+        assert.equal(block.code, "error.loanTeamFrozenDebt");
       }
       await db.query("INSERT INTO teams(id,balance) VALUES ($1,0)", [seller]);
       await db.query(`INSERT INTO riders(id,team_id,squad,birthdate)
@@ -556,7 +537,7 @@ test("#9566 a forced sale pays the loan also when the wages left the team below 
   await setup(db);
   const prepare = async () => {
     await seed(db);
-    // At the cap there is no room for an emergency loan, so the wages end below zero.
+    // The wages end below zero.
     await db.exec(`
       UPDATE teams SET debt_breach_streak = 1, debt_breach_season_id = '${previous}', transfer_frozen = true WHERE id = '${id(3)}';
       UPDATE loans SET amount_remaining = ${cap + 50000}, interest_rate = 0 WHERE id = '${id(13)}';

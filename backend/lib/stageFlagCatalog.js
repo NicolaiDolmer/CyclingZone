@@ -21,8 +21,18 @@ import { TABLE_FLAG_KEYS, TABLE_STAGE_FLAGS } from "./tableRegistry.js";
 
 export const FLAG_STAGES = Object.freeze(["off", "beta", "on"]);
 
-export function isValidFlagStage(stage) {
-  return FLAG_STAGES.includes(stage);
+// #9465 · Trinnet "admin" (ejer 24/12: først ejeren, så beta, så alle): kun konti med rollen admin.
+// Kun disse nøgler forstår det, og kun GET /api/feature-flags evaluerer det; alle andre læser det som off.
+export const ADMIN_STAGE = "admin";
+export const ADMIN_STAGE_FLAG_KEYS = Object.freeze(["phone_nav_9465"]);
+
+/** Står kontakten på trinnet "admin", og forstår nøglen det? */
+export function isAdminStage(key, value) {
+  return value === ADMIN_STAGE && ADMIN_STAGE_FLAG_KEYS.includes(key);
+}
+
+export function isValidFlagStage(stage, key) {
+  return FLAG_STAGES.includes(stage) || isAdminStage(key, stage);
 }
 
 /**
@@ -179,8 +189,8 @@ export const STAGE_FLAGS = Object.freeze([
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
   { key: "keyboard_shortcuts_6915", area: "squad", label: "Design: tastaturgenveje (? oversigt, / søgning, G + bogstav)" },
-  // #9447: sidetitler som menuen og tal i faner kun for det, der venter. Kun visning, seedet off.
-  { key: "titles_tabcounts_9447", area: "squad", label: "Design: sidetitler som menuen og tal i faner kun for det, der venter" },
+  // #9447: sidetitler som menuen (fanerne er som i dag, ejer 25/12). Kun visning, seedet off.
+  { key: "titles_tabcounts_9447", area: "squad", label: "Design: sidetitler med samme ord som menuen" },
   // #9447: tomme sider med rigtigt indhold, ellers én rolig linje. Kun visning, seedet off.
   { key: "empty_states_9447", area: "squad", label: "Design: tomme sider med rigtigt indhold (Ønskeliste, Transfers, rytterdatabasen)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
@@ -240,6 +250,9 @@ export const STAGE_FLAGS = Object.freeze([
   // #8799: selektion på kuperet og mellembjerg (#7645) + afslutninger på kuperet og bølget (#8189), kun s5_profiles_v3
   // og kun løb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (hillySelection8799Flag.js). Ejer-only flip.
   { key: "hilly_selection_8799", area: "race-engine", label: "Kuperet — selektion og afslutninger (S6)" },
+  // #6912: et hold holder afstanden til et ufarligt udbrud paa bjerg, kaptajnens sidste hjaelper spares, og jagten vurderes.
+  // Kun s5_profiles_v3 og kun loeb der ikke er startet. Seedet off; kun "on" taender; "stop" er noedstop (breakawayHold6912Flag.js). Ejer-only flip.
+  { key: "breakaway_hold_6912", area: "race-engine", label: "Bjergetaper — ét hold holder afstanden til udbruddet" },
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },
@@ -289,6 +302,8 @@ export const STAGE_FLAGS = Object.freeze([
   // #6853/#5764: pensioneret, koden læser den ikke (visningen er permanent). Rækken
   // bliver kun for patch notes-mærket.
   { key: "potential_single_number", area: "squad", label: "Udvikling 2.0 — potentiale: bedste rolle + typeboks (visning)" },
+  // #9465: telefonens navigation, trin 1 (fem knapper, menu nedefra, ingen topbjælke). Kun visning, seedet off.
+  { key: "phone_nav_9465", area: "squad", label: "Design: telefonens navigation (fem knapper, menu nedefra)" },
   // #7684: én prognose-kilde (potentialEstimateRead.js). Seedet off; rent visning. Ejer-only flip.
   { key: "potential_estimate_display", area: "squad", label: "Udvikling 2.0 — potentiale: ét skønnet tal fra én kilde" },
   // #6950 (Udvikling 2.0): Udviklingsscore B i motoren (developmentScoreWiring.js) og
@@ -338,7 +353,8 @@ export function findStageFlag(key) {
  * fail-safe som motoren bruger, saa tavlen aldrig viser noget andet end det
  * spilleren faktisk faar.
  */
-export function normalizeStageValue(value) {
+export function normalizeStageValue(value, key) {
+  if (isAdminStage(key, value)) return ADMIN_STAGE;
   if (value === true || value === "on") return "on";
   if (value === "beta") return "beta";
   return "off";
@@ -349,10 +365,10 @@ export function normalizeStageValue(value) {
  * (true/false/"on"/"beta"/"off"). Tavlen maerker saadan en raekke i stedet for
  * at lade som om den er "off" — den er en drift, ikke et valg.
  */
-export function isUnknownStageValue(value) {
+export function isUnknownStageValue(value, key) {
   if (value === null || value === undefined) return false; // "raekken findes ikke" = off, ikke drift
   if (typeof value === "boolean") return false;
-  return !FLAG_STAGES.includes(value);
+  return !isValidFlagStage(value, key);
 }
 
 // #4948 · ALLOWLIST for det spiller-synlige flag-endpoint (GET /api/feature-flags,
@@ -375,6 +391,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // #5519: HelpPage gater den nye youthSquads-sektion paa dette flag, saa
   // U23/junior-hjaelpeteksterne foerst vises naar siderne faktisk er live.
   "youth_squad_pages",
+  // #8931: HelpPage viser blokken om at deltage i ungdomsløb paa dette flag.
+  "youth_join",
   // #6666: HelpPage gater optag 2.0-blokkene (profil, prognose) paa dette flag.
   "academy_intake_pull_enabled",
   // #4854: HelpPage gater traethedsgraense-blokken paa dette flag.
@@ -401,6 +419,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   // naar de er taendt for spilleren.
   "development_v2_aging_enabled",
   "potential_single_number",
+  // #9465: Layout vaelger telefonens nye navigation paa dette flag (kun visning; beta = beta-testerne).
+  "phone_nav_9465",
   // #7684: skønnets flader og Hjaelp skifter paa dette flag (byggetrin 6).
   "potential_estimate_display",
   // #7824: navnecellen, rytterprofilen og Hjaelp viser mestertroejerne paa dette flag.
@@ -500,6 +520,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "training_race_slot_guard_9248",
   // #8875: Hjaelp, Regler og Finansers rundvisning skifter tekst paa denne kontakt (binaert som databasen: "beta" = slukket).
   "auctions_cross_season_8875",
+  // #8531: Hjaelp skifter aldringens tekst paa denne kontakt (binaert som motoren: "beta" = slukket).
+  "gradual_aging_8531",
 ]);
 
 // #3564: spiller-synlige flag som serveren selv laeser binaert (kun "on" taender,
@@ -512,4 +534,4 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
 //  - training_midnight_settlement: dagens dato afregnes kl. 24 (training_midnight_from naaet).
 export const PLAYER_DERIVED_FLAG_KEYS = Object.freeze(["training_midnight_settlement"]);
 
-export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248", "auctions_cross_season_8875"]);
+export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248", "auctions_cross_season_8875", "gradual_aging_8531"]);

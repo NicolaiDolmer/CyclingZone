@@ -90,7 +90,12 @@ test("aftenkoerslen laeser plan_kind med ugeplanen og bevarer resten af mains la
   }
   // Keep the frozen fingerprint for the existing tables, filters, request order and columns.
   // #8549 adds just the plan_kind marker to the existing week-plan projection.
-  const mainProjection = reads.map((entry) => entry.table === "training_week_plans" ? { ...entry, select: "rider_id, days" } : entry);
+  // #9302 adds just the slot column to the coach lookup (the tie rule, primaryStaff).
+  const staffReads = reads.filter((entry) => entry.table === "team_staff");
+  assert.ok(staffReads.length > 0, "aftenkoerslen laeser traeneren");
+  for (const entry of staffReads) assert.equal(entry.select, "id, name, role, tier, status, slot", "kun pladsen er ny");
+  const before = { training_week_plans: "rider_id, days", team_staff: "id, name, role, tier, status" };
+  const mainProjection = reads.map((entry) => before[entry.table] ? { ...entry, select: before[entry.table] } : entry);
   assert.equal(digest(mainProjection), MAIN_EVENING_READS,
     `aftenkoerslens laesninger (${reads.length}) er ikke laengere mains; foerste kalender-relaterede: `
     + JSON.stringify(reads.filter((entry) => ["teams", "races"].includes(entry.table)).slice(-2)));

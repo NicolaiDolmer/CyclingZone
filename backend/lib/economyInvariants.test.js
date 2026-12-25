@@ -1,7 +1,7 @@
 /**
  * Slice 07b — Invariants for sponsor/salary/bonus/loan-interest payouts.
  *
- * App-niveau idempotency-checks + SOFT debt-ceiling for emergency loans.
+ * App-niveau idempotency-checks.
  * DB-niveau races (concurrent INSERTs) håndteres af partial UNIQUE indices
  * i database/2026-05-07-economy-idempotency.sql og kan ikke testes med
  * in-memory mocks alene.
@@ -13,7 +13,7 @@ process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
 
 const { payDivisionBonuses, processSeasonStart, processTeamSeasonPayroll } = await import("./economyEngine.js");
-const { createEmergencyLoan, processLoanInterest, computeMaxLoanPrincipal } = await import("./loanEngine.js");
+const { processLoanInterest } = await import("./loanEngine.js");
 
 // ── Test fixture: in-memory finance_transactions with optional unique-violation ───
 
@@ -48,7 +48,7 @@ function createIdempotencySupabase({
       // og respekterer uniqueViolations på finance_transactions så samme idempotency-
       // tests kører uændret post-RPC-refactor.
       rpc(name, params) {
-        if (name === "create_loan_atomic" || name === "create_emergency_loan_atomic") {
+        if (name === "create_loan_atomic") {
           // Lad app-koden falde tilbage til JS-niveau clamp + INSERT.
           return Promise.resolve({ data: null, error: { code: "PGRST202", message: "function not exposed in mock" } });
         }
@@ -170,7 +170,7 @@ function createIdempotencySupabase({
 
         if (table === "loans") {
           return {
-            // #2301 · app-guarden i createEmergencyLoan tilføjer en 3. eq() + .maybeSingle()
+            // #2301 · filtrene kan også slutte med .maybeSingle()
             // (team_id, loan_type, season_id) — genbruger samme filter-akkumulator som
             // getTotalDebt's `.select("amount_remaining").eq(team_id).eq(status)`.
             select(_columns) {
@@ -423,85 +423,6 @@ test("processLoanInterest fanger dobbelt-charge per (loan, season) — betinget 
   const updatedLoan = supabase.state.loans.find((l) => l.id === "loan-1");
   assert.equal(updatedLoan.amount_remaining, 100_000, "amount_remaining må ikke ændres ved dobbelt-charge");
   assert.equal(updatedLoan.accrued_interest, 10_000, "accrued_interest må ikke ændres ved dobbelt-charge");
-});
-
-// ───────────────────────────────────────────────────────────────────────────────
-// 4. createEmergencyLoan — HARD clamp (B2, erstatter SOFT-tests fra 2026-05-07)
-//
-// SOFT-beslutningen fra 2026-05-07 er ophævet: lån clampes nu til det der
-// passer under divisionsloftet. Clamp-not-throw fordi cron må ikke crashe.
-// ───────────────────────────────────────────────────────────────────────────────
-
-test("createEmergencyLoan HARD clamp: clamper principal og sender breach-notif (B2)", async () => {
-  const config = {
-    loan_type: "emergency",
-    origination_fee_pct: 0.15,
-    interest_rate_pct: 0.15,
-    debt_ceiling: 600_000,
-  };
-
-  // Eksisterende debt 580K, headroom = 20K.
-  // Max principal P: P + round(P*0.15) <= 20K → P=17391, fee=round(2608.65)=2609 → 19K... lad os sige
-  // computeMaxLoanPrincipal({currentDebt:580000, debtCeiling:600000, originationFeePct:0.15})
-  // Headroom=20000; P=floor(20000/1.15)=17391; 17391+round(17391*0.15)=17391+2609=20000 ✓
-  const existingLoan = { id: "loan-old", team_id: "team-1", amount_remaining: 580_000, status: "active" };
-
-  const supabase = createIdempotencySupabase({
-    teams: [{ id: "team-1", balance: 0, division: 3, user_id: "user-1" }],
-    loans: [existingLoan],
-    loanConfig: config,
-  });
-
-  // Anmoder om 100K men kun ~17K passer under loftet.
-  const loan = await createEmergencyLoan("team-1", 100_000, supabase.client, "season-1");
-
-  // Lånet skal være oprettet — der er headroom.
-  assert.ok(loan !== null, "loan skal returneres når der er headroom");
-
-  const newLoan = supabase.state.loans.find((l) => l.id !== "loan-old");
-  assert.ok(newLoan, "ny emergency-loan-row skal insertes");
-
-  // Principal er clamped til præcis det maksimale der passer under loftet.
-  // computeMaxLoanPrincipal({currentDebt:580000, debtCeiling:600000, originationFeePct:0.15})
-  // => headroom=20000; P=floor(20000/1.15)=17391; fee=round(17391*0.15)=2609; total=20000 ✓
-  const expectedPrincipal = computeMaxLoanPrincipal({ currentDebt: 580_000, debtCeiling: 600_000, originationFeePct: 0.15 }).principal;
-  assert.equal(newLoan.principal, expectedPrincipal, `principal=${newLoan.principal} skal være præcis ${expectedPrincipal} (clamped til loft)`);
-  assert.ok(
-    580_000 + newLoan.amount_remaining <= 600_000,
-    `total gæld ${580_000 + newLoan.amount_remaining} overstiger loft 600K`
-  );
-
-  // breach-notif sendes fordi residual > 0 (løn delvist udækket).
-  const breachNotifs = supabase.state.insertedNotifications.filter(
-    (n) => n.type === "emergency_loan_breach"
-  );
-  assert.ok(
-    breachNotifs.length >= 1,
-    `forventet emergency_loan_breach notif, fik: ${JSON.stringify(supabase.state.insertedNotifications.map((n) => n.type))}`
-  );
-});
-
-test("createEmergencyLoan ingen breach-notif når fuld anmodning passer under loftet", async () => {
-  const config = {
-    loan_type: "emergency",
-    origination_fee_pct: 0.15,
-    interest_rate_pct: 0.15,
-    debt_ceiling: 600_000,
-  };
-
-  // Ingen eksisterende gæld → 100K + 15K fee = 115K << 600K, ingen clamp.
-  const supabase = createIdempotencySupabase({
-    teams: [{ id: "team-1", balance: 0, division: 3, user_id: "user-1" }],
-    loans: [],
-    loanConfig: config,
-  });
-
-  await createEmergencyLoan("team-1", 100_000, supabase.client, "season-1");
-
-  const breachNotifs = supabase.state.insertedNotifications.filter(
-    (n) => n.type === "emergency_loan_breach"
-  );
-  assert.equal(breachNotifs.length, 0, "ingen breach-notif når fuld anmodning passer");
 });
 
 // ───────────────────────────────────────────────────────────────────────────────
@@ -980,6 +901,10 @@ test("processTeamSeasonPayroll er idempotent for negative-interest — gentaget 
       return Promise.resolve({ data: teamState.balance, error: null });
     },
     from(table) {
+      if (table === "finance_transactions") {
+        // #9670 · intet senere træk er bogført.
+        return { select: () => ({ in: () => ({ limit: () => Promise.resolve({ data: [], error: null }) }) }) };
+      }
       if (table === "teams") {
         return {
           select() {
@@ -1016,7 +941,6 @@ test("processTeamSeasonPayroll er idempotent for negative-interest — gentaget 
   const deps = {
     supabase: mockSupabase,
     processLoanInterest: async () => {},
-    createEmergencyLoan: async () => {},
   };
 
   // Første kørsel: rente debiteres (10% af 100 = 10).
@@ -1035,7 +959,7 @@ test("processTeamSeasonPayroll er idempotent for negative-interest — gentaget 
 //
 // Audit 2026-05-21 fandt at transitionToNextSeason's return-log ikke
 // inkluderede payroll-detaljer — admin måtte køre manuel SQL for at
-// verificere at de forventede loan_interest/salary/emergency_loan/
+// verificere at de forventede loan_interest/salary/
 // negative_balance_interest rows blev skrevet. Invariant låser at
 // payroll.summary's *_count matcher antal rows af respektive type i
 // finance_transactions, så UI'en kan vise rød markering ved divergens.
@@ -1043,8 +967,8 @@ test("processTeamSeasonPayroll er idempotent for negative-interest — gentaget 
 
 test("payroll-summary counts matcher antal finance_transactions rows skrevet (#535)", async () => {
   // Tre hold med forskellige payroll-scenarier:
-  //   team-a: salary 200, balance 1000 → ingen emergency-lån, ingen negativ-rente
-  //   team-b: salary 500, balance 100  → emergency-lån for 400, balance ender 0
+  //   team-a: salary 200, balance 1000 → ingen negativ-rente
+  //   team-b: salary 500, balance 100  → balance -400, og 10 % rente af det (#9670)
   //   team-c: salary 0, ingen ryttere → ingen salary-row
   // + ét aktivt lån pr. (team-a, team-b) → 2 loan_interest-rows forventet
   const financeRows = [];
@@ -1060,9 +984,6 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
 
   const mockSupabase = {
     rpc(name, params) {
-      if (name === "create_emergency_loan_atomic" || name === "create_loan_atomic") {
-        return Promise.resolve({ data: null, error: { code: "PGRST202", message: "function not exposed in mock" } });
-      }
       if (name !== "increment_balance_with_audit") throw new Error(`Unexpected rpc: ${name}`);
       const row = { team_id: params.p_team_id, ...params.p_finance_payload };
       // Idempotency-respekt: skip dupe-rows på idempotency_key
@@ -1112,15 +1033,6 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
             );
             return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
           },
-          // #2301 · app-guarden i createEmergencyLoan: .select("*").eq(team_id).eq(loan_type).eq(season_id).maybeSingle()
-          maybeSingle() {
-            const rows = loans.filter((l) =>
-              (!filters.team_id || l.team_id === filters.team_id) &&
-              (!filters.loan_type || l.loan_type === filters.loan_type) &&
-              (!filters.season_id || l.season_id === filters.season_id)
-            );
-            return Promise.resolve({ data: rows[0] || null, error: null });
-          },
           update(payload) {
             // #2304: processLoanInterest's idempotency-UPDATE er betinget
             // (.eq("id", ...).or("last_interest_season_id.is.null,...").select("id")).
@@ -1153,30 +1065,14 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
             };
             return updQuery;
           },
-          insert(row) {
-            // createEmergencyLoan inserter ny lån-row → .select().single()
-            const inserted = { id: `loan-${loans.length + 1}`, ...row };
-            loans.push(inserted);
-            return {
-              select() {
-                return { single: () => Promise.resolve({ data: inserted, error: null }) };
-              },
-            };
-          },
         };
         return query;
       }
       if (table === "finance_transactions") {
         return {
-          // #9543 · salaryAlreadyBooked: sæsonens løn er ikke bogført endnu.
-          // deriveEmergencyLoanStreak: intet løntræk endte i minus.
+          // #9670 · er et senere træk bogført, når saldoen er under nul?
           select() {
-            const query = {
-              eq() { return query; },
-              lt() { return Promise.resolve({ data: [], error: null }); },
-              maybeSingle() { return Promise.resolve({ data: null, error: null }); },
-            };
-            return query;
+            return { in: (_col, keys) => ({ limit: () => Promise.resolve({ data: financeRows.filter((r) => keys.includes(r.idempotency_key)), error: null }) }) };
           },
           insert(row) {
             // #2304: processLoanInterest skriver IKKE længere til
@@ -1184,12 +1080,6 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
             // Denne insert-sti bruges nu kun af andre payroll-trin.
             financeRows.push(row);
             return Promise.resolve({ error: null });
-          },
-        };
-      }
-      if (table === "loan_config") {
-        return {
-          select() { return { eq() { return Promise.resolve({ data: [{ loan_type: "emergency", origination_fee_pct: 0.15, interest_rate_pct: 0.15, debt_ceiling: 1_000_000 }], error: null }); } };
           },
         };
       }
@@ -1212,10 +1102,6 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
           },
         };
       }
-      if (table === "seasons") {
-        // #9543 · nødlånstælleren afledes af de bogførte lån pr. sæson.
-        return { select() { return { in: () => Promise.resolve({ data: [{ id: "season-1", number: 1 }], error: null }) }; } };
-      }
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -1233,15 +1119,12 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
     acc.loan_interest_total += p.loan_interest || 0;
     acc.salary_count += p.salary_count || 0;
     acc.salary_total += p.salary || 0;
-    acc.emergency_loan_count += p.emergency_loan_count || 0;
-    acc.emergency_loan_total += p.emergency_loan_amount || 0;
     acc.negative_balance_interest_count += p.negative_balance_interest_count || 0;
     acc.negative_balance_interest_total += p.negative_balance_interest || 0;
     return acc;
   }, {
     loan_interest_count: 0, loan_interest_total: 0,
     salary_count: 0, salary_total: 0,
-    emergency_loan_count: 0, emergency_loan_total: 0,
     negative_balance_interest_count: 0, negative_balance_interest_total: 0,
   });
 
@@ -1250,15 +1133,13 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
   // counts/totals verificeres i stedet direkte mod loans-state
   // (amount_remaining/accrued_interest), IKKE mod financeRows.
   const salaryRows = financeRows.filter((r) => r.type === "salary");
-  const emergencyRows = financeRows.filter((r) => r.type === "emergency_loan");
   const negInterestRows = financeRows.filter((r) => r.type === "interest");
 
   assert.equal(financeRows.filter((r) => r.type === "loan_interest").length, 0,
     "loan_interest må ALDRIG skrive en finance_transactions-row (#2304 — ikke-kontant)");
   assert.equal(summary.salary_count, salaryRows.length,
     "summary.salary_count skal matche antal salary-rows skrevet");
-  assert.equal(summary.emergency_loan_count, emergencyRows.length,
-    "summary.emergency_loan_count skal matche antal emergency_loan-rows skrevet");
+  assert.equal(financeRows.some((r) => r.type === "emergency_loan"), false, "der oprettes aldrig et nødlån (#9670)");
   assert.equal(summary.negative_balance_interest_count, negInterestRows.length,
     "summary.negative_balance_interest_count skal matche antal interest-rows skrevet (negativ-balance-rente)");
 
@@ -1273,11 +1154,11 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
     "summary.salary_total skal matche abs(sum af amount) for salary-rows");
 
   // Forventet scenario: 2 loan_interest (team-a + team-b), 2 salary (team-a + team-b, team-c skipper),
-  // 1 emergency_loan (team-b), 0 negative_balance_interest (alle ender med balance >= 0).
+  // 1 negative_balance_interest (team-b ender 400 under nul).
   assert.equal(summary.loan_interest_count, 2, "team-a + team-b har aktive lån → 2 loan_interest");
   assert.equal(summary.salary_count, 2, "team-a + team-b har ryttere → 2 salary-rows (team-c skip)");
-  assert.equal(summary.emergency_loan_count, 1, "team-b balance 100 < salary 500 → 1 emergency-lån");
-  assert.equal(summary.negative_balance_interest_count, 0, "alle hold ender ≥ 0 balance efter emergency-lån");
+  assert.equal(summary.negative_balance_interest_count, 1, "team-b balance 100 < salary 500 → rente af de 400");
+  assert.equal(summary.negative_balance_interest_total, 40);
 });
 
 test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i counts (#535)", async () => {
@@ -1319,8 +1200,6 @@ test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i c
           eq(col, val) { eqFilters[col] = val; return query; },
           or(expr) { orFilter = expr; return query; },
           then: (r) => Promise.resolve({ data: [loan], error: null }).then(r),
-          // #9543 · genoptagelsen spørger efter sæsonens nødlån: holdet har intet.
-          maybeSingle: () => Promise.resolve({ data: null, error: null }),
           update(payload) {
             eqFilters = {};
             orFilter = null;
@@ -1346,16 +1225,6 @@ test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i c
       }
       if (table === "finance_transactions") {
         return {
-          // #9543 · salaryAlreadyBooked: sæsonens løn er ikke bogført endnu.
-          // deriveEmergencyLoanStreak: intet løntræk endte i minus.
-          select() {
-            const query = {
-              eq() { return query; },
-              lt() { return Promise.resolve({ data: [], error: null }); },
-              maybeSingle() { return Promise.resolve({ data: null, error: null }); },
-            };
-            return query;
-          },
           insert(row) {
             // #2304: loan_interest skriver ikke længere en row her — andre
             // payroll-trin (fx salary) bruger ikke denne sti (går via RPC),

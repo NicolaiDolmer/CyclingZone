@@ -82,6 +82,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_tick_per_race_day",
   "training_score_visible", // #5274
   "youth_squad_pages", // #5519
+  "youth_join", // #8931
   "training_fatigue_rules", // #4854
   "season_matrix_mobile", // #5124
   "training_groups", // #6000
@@ -127,6 +128,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
   "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, on; ?xp=0 slukker)
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, on)
+  "phone_nav_9465", // #9465 telefonens navigation (off; ?phoneNav=1 taender den)
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
@@ -137,7 +139,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
   "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
-  "titles_tabcounts_9447", // #9447 sidetitler og fanetal (off; ?menuTitles=1 viser dem)
+  "titles_tabcounts_9447", // #9447 sidetitler (off; ?menuTitles=1 viser dem)
   "empty_states_9447", // #9447 tomme sider med rigtigt indhold (off; ?emptyStates=1 viser dem)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
   "team_class_per_stage_9357", // #9357 Hjaelp: holdklassementet pr. etape (binaert, off)
@@ -145,6 +147,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_midnight_settlement", // #9435 afledt: afregning kl. 24 (off; ?midnight=1 viser kl. 24-teksterne)
   "training_race_slot_guard_9248", // #9248 Hjaelp: Traen nu i loebsdagsraekkefoelge (binaert, off)
   "auctions_cross_season_8875", // #8875 Hjaelp, Regler og Finanser (binaert, off; ?crossSeason=1 viser de nye tekster)
+  "gradual_aging_8531", // #8531 Hjaelp: aldringen falder gennem sæsonen (binaert, off; ?gradualAging=1 viser de nye tekster)
 ];
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
@@ -159,7 +162,7 @@ export const TRAINING_PROD_ON_KEYS = [
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854", "training_race_slot_guard_9248", "auctions_cross_season_8875"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854", "training_race_slot_guard_9248", "auctions_cross_season_8875", "gradual_aging_8531"];
 
 // #5319: træningskatalog v3 er ON på preview (som i prod siden 11/2026); ?catalogV3=off
 // viser vælgerne uden de nye sessioner. Huskes i localStorage
@@ -295,6 +298,18 @@ function previewSentenceCaseEnabled() {
   }
 }
 
+// #9465: telefonens navigation er off som i prod; ?phoneNav=1 taender den paa preview (huskes).
+export function previewPhoneNavEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("phoneNav");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_phone_nav", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_phone_nav", "0");
+    return localStorage.getItem("cz_mock_phone_nav") === "1";
+  } catch {
+    return false;
+  }
+}
+
 // #7947 W1 v2: Program-ugen + Grupper-fanen er ON på preview (som i prod); ?trainingW1=0 slukker.
 // Huskes i localStorage.
 // #6923: ?playerIdeas=1 taender spillernes roadmap-idéer paa preview (huskes i localStorage).
@@ -324,6 +339,17 @@ export function previewMidnightSettlementEnabled() {
 
 // #9074: rytterdatabasen og Trup paa den faelles TanStack-tabel. OFF paa preview (som i prod);
 // ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
+// #8531: hjaelpen om aldring som i prod (off); ?gradualAging=1 viser de nye tekster (huskes), ?gradualAging=0 slukker.
+function previewGradualAgingEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("gradualAging");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_gradual_aging_8531", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_gradual_aging_8531", "0");
+    return localStorage.getItem("cz_mock_gradual_aging_8531") === "1";
+  } catch {
+    return false;
+  }
+}
 // #8875: hjaelp, regler og rundvisning som i prod (off); ?crossSeason=1 viser de nye tekster (huskes), ?crossSeason=0 slukker.
 function previewCrossSeasonEnabled() {
   try {
@@ -348,7 +374,7 @@ export function previewShortcutsEnabled() {
   }
 }
 
-// #9447: sidetitler som menuen og tal kun for det, der venter. Off som i prod; ?menuTitles=1 (huskes).
+// #9447: sidetitler som menuen. Off som i prod; ?menuTitles=1 (huskes).
 export function previewMenuTitlesEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("menuTitles");
@@ -444,6 +470,7 @@ export function previewTrainingW1Enabled() {
   }
 }
 previewSentenceCaseEnabled();
+previewPhoneNavEnabled();
 previewTrainingW1Enabled();
 previewNewTables();
 
@@ -464,6 +491,7 @@ function playerFlags() {
     if (key === "tactics_ready_7864" && stagePlanPreviewActive()) return [key, true];
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];
     if (key === "training_train_now_bonus") return [key, previewTrainNowBonusEnabled()];
+    if (key === "phone_nav_9465") return [key, previewPhoneNavEnabled()];
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
@@ -475,6 +503,7 @@ function playerFlags() {
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "auctions_cross_season_8875") return [key, previewCrossSeasonEnabled()];
+    if (key === "gradual_aging_8531") return [key, previewGradualAgingEnabled()];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
     if (key === "titles_tabcounts_9447") return [key, previewMenuTitlesEnabled()];
     if (key === "empty_states_9447") return [key, previewEmptyStatesEnabled()];

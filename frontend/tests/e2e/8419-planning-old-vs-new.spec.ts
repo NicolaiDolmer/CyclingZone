@@ -33,6 +33,7 @@ async function open(page: Page, path: string, opts: { boardFails?: boolean; seas
     })),
   }));
   await on(`**/api/races/${RACE_ID}/stage-roles`, (route) => json(route, {
+    enabled: true, // som serveren svarer; uden den er panelet kun en kort tomtekst, og siden krymper under et tryk
     stage_count: race.stages, stages_completed: DONE, overrides: [],
     riders: [{ rider_id: "wb-r01", name: "Nebiyu Berhane", race_role: "captain" }, { rider_id: "wb-r07", name: "Axel Andersson", race_role: "helper" }],
   }));
@@ -207,6 +208,8 @@ test("Taktik: fejler hentningen af en kørt etape, siger siden det, og Prøv ige
   });
   const bench = page.getByTestId("planning-workbench");
   await bench.getByTestId("planning-view-switch").getByRole("button", { name: "Taktik" }).click();
+  // Panelet er klar, når holdets ryttere står der; før det kan siden ændre højde.
+  await expect(bench.getByTestId("planning-tactics")).toContainText("Berhane");
   await bench.getByTestId("planning-tactics-strip").locator("[data-stage=\"1\"]").first().click();
   const after = bench.getByTestId("planning-tactics-after");
   await expect(after).toContainText("Planlægningen kunne ikke indlæses");

@@ -27,6 +27,7 @@
 // REN: ingen IO, ingen rng. Muterer aldrig input.
 
 import { isS5ProfilesV1OrLater } from "../../raceEngineRulesRevision.ts";
+import { breakawayHold6912Profile } from "./mechanics/breakawayHold6912.ts"; // #6912
 import { S5_PROFILES_TUNING } from "./tuning.ts";
 import { lateAttackChance, lateAttackSegmentIndex } from "./mechanics/lateAttack.ts";
 import { finalKmUndivided7383 } from "./adapters/finalKmBoundary7383.ts"; // #7383
@@ -123,7 +124,11 @@ function withLateAttackBoundary(route: RouteV2, hillyFinish8189 = false): RouteV
 /** StageInput med ruten oversat til revisionen (samme objekt naar intet aendres). */
 export function stageInputForRulesRevision(input: StageInput): StageInput {
   const route = routeForRulesRevision(input.route, input.rules_revision, hillyFinish8189On(input)); // #8189 (slukket)
-  return route === input.route ? input : { ...input, route };
+  if (route === input.route) return input;
+  // #6912 (KUN kontakten): udbrudsreglerne foelger etapens egen profil. Et mellembjerg der her regnes
+  // som bjerg, er stadig et mellembjerg for spilleren og for ordrerne, saa dér gaelder de ikke.
+  if (input.breakaway_hold_6912 && !breakawayHold6912Profile(input.route.profile_type)) return { ...input, route, breakaway_hold_6912: null };
+  return { ...input, route };
 }
 
 /**

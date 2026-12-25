@@ -37,7 +37,7 @@
       },
       "mobileTables": {
         "title": "Tabellen op mobiel",
-        "text": "Op mobiel tonen tabellen zoals je selectie, ranglijsten en de rennersdatabase je naamkolom plus drie belangrijke statistieken tegelijk, in plaats van een brede tabel waar je zijwaarts doorheen scrolt. Met chips boven de tabel wissel je welke drie statistieken worden getoond, en je keuze wordt voor elke tabel apart onthouden. Tik op \"Volledige tabel\" om alle kolommen tegelijk te openen, met de naamkolom vastgezet terwijl je door de rest scrolt."
+        "text": "Op mobiel tonen tabellen zoals je selectie, ranglijsten en de pagina Renners je naamkolom plus drie belangrijke statistieken tegelijk, in plaats van een brede tabel waar je zijwaarts doorheen scrolt. Met chips boven de tabel wissel je welke drie statistieken worden getoond, en je keuze wordt voor elke tabel apart onthouden. Tik op \"Volledige tabel\" om alle kolommen tegelijk te openen, met de naamkolom vastgezet terwijl je door de rest scrolt."
       },
       "keyboardShortcuts": {
         "title": "Sneltoetsen",
@@ -299,11 +299,11 @@
       },
       "namesAndInit": {
         "title": "Teamnaam en managernaam",
-        "text": "Bij Mijn profiel kun je zowel de teamnaam als de managernaam opslaan of aanpassen. Als je account eerder zonder echt team is aangemaakt, kun je het team hier ook opzetten door de teamgegevens op te slaan."
+        "text": "Bij Instellingen kun je zowel de teamnaam als de managernaam opslaan of aanpassen. Als je account eerder zonder echt team is aangemaakt, kun je het team hier ook opzetten door de teamgegevens op te slaan."
       },
       "accountSettings": {
         "title": "Gebruikersnaam of e-mail wijzigen",
-        "text": "Onder Mijn profiel, Account kun je je gebruikersnaam en je e-mailadres wijzigen. Een gebruikersnaam heeft 3-20 tekens (letters, cijfers, underscore of koppelteken) en moet uniek zijn. Als je je e-mailadres wijzigt, wordt er een bevestigingslink naar het nieuwe adres gestuurd; de wijziging gaat pas in nadat je op die link klikt, dus je login blijft tot dan werken."
+        "text": "Onder Instellingen, Account kun je je gebruikersnaam en je e-mailadres wijzigen. Een gebruikersnaam heeft 3-20 tekens (letters, cijfers, underscore of koppelteken) en moet uniek zijn. Als je je e-mailadres wijzigt, wordt er een bevestigingslink naar het nieuwe adres gestuurd; de wijziging gaat pas in nadat je op die link klikt, dus je login blijft tot dan werken."
       },
       "theme": {
         "title": "Thema (licht / donker)",
@@ -399,14 +399,14 @@
         "steps": [
           "In Discord: Instellingen, Geavanceerd, Ontwikkelaarsmodus aanzetten.",
           "Klik met de rechtermuisknop ergens in Discord op je eigen naam en kies 'Gebruikers-ID kopiëren'.",
-          "In Cycling Zone: ga naar Profiel, Discord-koppeling en plak je ID in het veld. Klik op 'Discord-ID opslaan'.",
+          "In Cycling Zone: ga naar Instellingen, Discord-koppeling en plak je ID in het veld. Klik op 'Discord-ID opslaan'.",
           "Zorg dat je een server deelt met de Cycling Zone-bot en dat 'Directe berichten van serverleden toestaan' op die server aanstaat.",
           "Klik op 'Test-DM versturen' om te controleren of het werkt."
         ]
       },
       "optOut": {
         "title": "DM's uitzetten (opt-out)",
-        "text": "Als je geen privéberichten van de bot wilt, kun je 'DM's ontvangen voor gebeurtenissen die jou aangaan' uitzetten onder Profiel, Discord-koppeling. Meldingen in de app blijven werken. Persoonlijke informatie (overboden, gewonnen veilingen, transferaanbiedingen en antwoorden) wordt niet in het gedeelde kanaal geplaatst; dat kanaal is gereserveerd voor aankondigingen."
+        "text": "Als je geen privéberichten van de bot wilt, kun je 'DM's ontvangen voor gebeurtenissen die jou aangaan' uitzetten onder Instellingen, Discord-koppeling. Meldingen in de app blijven werken. Persoonlijke informatie (overboden, gewonnen veilingen, transferaanbiedingen en antwoorden) wordt niet in het gedeelde kanaal geplaatst; dat kanaal is gereserveerd voor aankondigingen."
       },
       "whenDmsSent": {
         "title": "Wanneer worden DM's verstuurd?",
@@ -507,7 +507,7 @@
       "howToAdd": {
         "title": "Zo voeg je een renner toe",
         "steps": [
-          "Zoek een renner in de Rennersdatabase of op de statistiekenpagina van een renner.",
+          "Zoek een renner op de pagina Renners of op de statistiekenpagina van een renner.",
           "Klik op de ☆ ster naast de naam van de renner.",
           "De ster wordt geel (★) en de renner staat nu op je lijst.",
           "Ga in het menu naar Volglijst om je volledige lijst te zien."
@@ -557,23 +557,14 @@
         "title": "Seizoensverloop",
         "steps": [
           "De beheerder sluit de transferperiode en start een nieuw seizoen.",
-          "Bij de seizoensstart: lopende transfers worden verwerkt, sponsorgeld wordt als eerste uitbetaald, daarna worden leningrente en salarissen afgeschreven (elk salaris wordt bij het tekenen vastgezet en verandert niet tot je opnieuw tekent of verlengt). Een noodlening wordt alleen aangemaakt als sponsor + saldo het tekort niet kunnen dekken.",
-          "Koersen worden gereden door de koersmotor van Cycling Zone, die elke etappe simuleert en de uitslagen automatisch wegschrijft.",
-          "Aan het einde van het seizoen: punten worden opgeteld, de divisiebonus wordt uitbetaald, promotie/degradatie wordt bepaald (elk seizoen) en bestuursplannen worden beoordeeld. Salarissen en rente worden niet meer aan het einde van het seizoen afgeschreven. Die zijn verplaatst naar de start van het volgende seizoen (v3.78)."
-        ]
-      },
-      "seasonFlowCrossSeason": {
-        "title": "Seizoensverloop",
-        "steps": [
-          "De beheerder sluit de transferperiode en start een nieuw seizoen.",
-          "Bij de seizoensstart: lopende transfers worden verwerkt, sponsorgeld wordt als eerste uitbetaald, daarna worden leningrente en salarissen afgeschreven (elk salaris wordt bij het tekenen vastgezet en verandert niet tot je opnieuw tekent of verlengt). Als het sponsorgeld en je saldo de salarissen niet dekken, zakt je saldo onder nul en kun je geen renners kopen tot het weer boven nul staat.",
+          "Bij de seizoensstart: lopende transfers worden verwerkt, sponsorgeld wordt als eerste uitbetaald, daarna worden leningrente en salarissen afgeschreven (elk salaris wordt bij het tekenen vastgezet en verandert niet tot je opnieuw tekent of verlengt).",
           "Koersen worden gereden door de koersmotor van Cycling Zone, die elke etappe simuleert en de uitslagen automatisch wegschrijft.",
           "Aan het einde van het seizoen: punten worden opgeteld, de divisiebonus wordt uitbetaald, promotie/degradatie wordt bepaald (elk seizoen) en bestuursplannen worden beoordeeld. Salarissen en rente worden niet meer aan het einde van het seizoen afgeschreven. Die zijn verplaatst naar de start van het volgende seizoen (v3.78)."
         ]
       },
       "racesAndResults": {
         "title": "Koersen en uitslagen",
-        "text": "Koersen worden gereden door de koersmotor van Cycling Zone. Die simuleert elke etappe op basis van vaardigheden, vorm en tactiek van de renners en schrijft de ranglijsten en het prijzengeld automatisch weg. Prijzengeld komt op het saldo van je team zodra een koers is afgerond. Je kunt elke uitslag volgen onder Uitslagen, waar Recent de koersen toont die in je divisie zijn afgerond. Terwijl een etappekoers bezig is, toont de koerspagina na elke afgeronde etappe ook de volledige lopende stand: algemeen klassement, punten, bergen, jeugd en ploeg. Het algemeen klassement is altijd de som van de gepubliceerde etappeverschillen, dus je kunt het zelf controleren. Je krijgt een melding in de app na elke etappe waaraan je meedoet, niet alleen na de laatste, zodat een meerdaagse koers nooit stil wordt."
+        "text": "Koersen worden gereden door de koersmotor van Cycling Zone. Die simuleert elke etappe op basis van vaardigheden, vorm en tactiek van de renners en schrijft de ranglijsten en het prijzengeld automatisch weg. Prijzengeld komt op het saldo van je team zodra een koers is afgerond. Je kunt elke uitslag volgen onder Uitslagen > Overzicht, waar Recent de koersen toont die in je divisie zijn afgerond. Terwijl een etappekoers bezig is, toont de koerspagina na elke afgeronde etappe ook de volledige lopende stand: algemeen klassement, punten, bergen, jeugd en ploeg. Het algemeen klassement is altijd de som van de gepubliceerde etappeverschillen, dus je kunt het zelf controleren. Je krijgt een melding in de app na elke etappe waaraan je meedoet, niet alleen na de laatste, zodat een meerdaagse koers nooit stil wordt."
       },
       "raceCentre": {
         "title": "Koerscentrum",
@@ -983,7 +974,7 @@
       },
       "prizeMoney": {
         "title": "Prijzengeld uit koersen",
-        "text": "Elke uitslag voor een renner in je team levert prijzengeld op: punten voor de plaatsing × {prizePerPoint} CZ$. Prijzengeld wordt automatisch op het saldo van je team gestort wanneer de beheerder de uitslagen afrondt en verschijnt als 'prijs'-transactie in je financiënlog. Punten voor de seizoensranglijst en prijzengeld worden apart berekend: punten bepalen de ranglijst, terwijl het CZ$-prijzengeld alleen je saldo raakt. Koersen zonder koersklasse leveren geen prijzengeld op. Zie de volledige puntentabel onder Uitslagen, Punten & prijzen."
+        "text": "Elke uitslag voor een renner in je team levert prijzengeld op: punten voor de plaatsing × {prizePerPoint} CZ$. Prijzengeld wordt automatisch op het saldo van je team gestort wanneer de beheerder de uitslagen afrondt en verschijnt als 'prijs'-transactie in je financiënlog. Punten voor de seizoensranglijst en prijzengeld worden apart berekend: punten bepalen de ranglijst, terwijl het CZ$-prijzengeld alleen je saldo raakt. Koersen zonder koersklasse leveren geen prijzengeld op. Zie de volledige puntentabel onder Uitslagen > Overzicht, Punten & prijzen."
       },
       "divisionBonus": {
         "title": "Divisiebonus aan het einde van het seizoen",
@@ -1115,7 +1106,7 @@
       },
       "fullTable": {
         "title": "De volledige puntentabel",
-        "text": "Onder Uitslagen, Punten & prijzen vind je de volledige punten- en prijsschaal van elke koersklasse met alle plaatsen.",
+        "text": "Onder Uitslagen > Overzicht, Punten & prijzen vind je de volledige punten- en prijsschaal van elke koersklasse met alle plaatsen.",
         "ctaLabel": "Punten & prijzen openen",
         "ctaTo": "/resultater?tab=points",
         "disclaimer": "Prijsbedragen kunnen tijdens de open beta nog worden aangepast."
@@ -1201,11 +1192,7 @@
       },
       "salary": {
         "title": "Salaris",
-        "text": "Het jaarsalaris van elke renner wordt bij het tekenen vastgesteld op basis van wat de renner naar verwachting in het huidige seizoen produceert, en wordt daarna vastgezet: het verandert niet automatisch naarmate de renner zich ontwikkelt. Waarde en salaris beantwoorden twee verschillende vragen: waarde is de prijs van de toekomst van de renner, salaris is de kost van wat hij nu levert. Jonge talenten zijn dus goedkoop op de loonlijst te houden, terwijl gevestigde sterren lonen verdienen die bij hun output passen. Het salaris staat als aparte kolom in de Rennersdatabase en op de volglijst. Salarissen worden automatisch betaald aan het begin van het volgende seizoen, direct nadat het sponsorgeld is binnengekomen. Als sponsor + je bestaande saldo de salarissen niet kunnen dekken, neemt het systeem automatisch een noodlening."
-      },
-      "salaryCrossSeason": {
-        "title": "Salaris",
-        "text": "Het jaarsalaris van elke renner wordt bij het tekenen vastgesteld op basis van wat de renner naar verwachting in het huidige seizoen produceert, en wordt daarna vastgezet: het verandert niet automatisch naarmate de renner zich ontwikkelt. Waarde en salaris beantwoorden twee verschillende vragen: waarde is de prijs van de toekomst van de renner, salaris is de kost van wat hij nu levert. Jonge talenten zijn dus goedkoop op de loonlijst te houden, terwijl gevestigde sterren lonen verdienen die bij hun output passen. Het salaris staat als aparte kolom in de Rennersdatabase en op de volglijst. Salarissen worden automatisch betaald aan het begin van het volgende seizoen, direct nadat het sponsorgeld is binnengekomen. Als het sponsorgeld en je saldo de salarissen niet dekken, zakt je saldo onder nul en kun je geen renners kopen tot het weer boven nul staat."
+        "text": "Het jaarsalaris van elke renner wordt bij het tekenen vastgesteld op basis van wat de renner naar verwachting in het huidige seizoen produceert, en wordt daarna vastgezet: het verandert niet automatisch naarmate de renner zich ontwikkelt. Waarde en salaris beantwoorden twee verschillende vragen: waarde is de prijs van de toekomst van de renner, salaris is de kost van wat hij nu levert. Jonge talenten zijn dus goedkoop op de loonlijst te houden, terwijl gevestigde sterren lonen verdienen die bij hun output passen. Het salaris staat als aparte kolom op de pagina Renners en op de volglijst. Salarissen worden automatisch betaald aan het begin van het volgende seizoen, direct nadat het sponsorgeld is binnengekomen."
       },
       "reputation": {
         "title": "Rennerreputatie",
@@ -1381,6 +1368,10 @@
         "title": "Leeftijd en achteruitgang",
         "text": "Renners zijn op hun best rond hun dertigste. Daarna wordt het lichaam langzaam ouder: bij elke seizoenswissel gaan zijn fysieke vaardigheden en kasseien een beetje achteruit, en dat wordt meer naarmate hij ouder wordt. Aan het eind van zijn carrière gaan ook techniek, tactiek en de andere mentale vaardigheden een beetje achteruit. Koersen remt dat allemaal af: elke koersdag in het net afgelopen seizoen telt mee, en zware trainingsdagen helpen ook, dus een renner die koerst houdt zijn niveau langer vast. Niemand groeit bij de seizoenswissel zelf; je renners ontwikkelen zich via hun dagelijkse training, en hij verdient dezelfde XP tot laat in zijn carrière, dus een veteraan kan nog steeds beter worden als het werk er is. Deze veroudering begint bij de eerste seizoenswissel nadat de nieuwe XP-ontwikkeling is ingeschakeld; tot dan geldt de eerdere regel."
       },
+      "agingV2XpGradual": {
+        "title": "Leeftijd en achteruitgang",
+        "text": "Vanaf ongeveer 30 jaar verliezen renners elk seizoen een beetje van hun fysieke vaardigheden en kasseien. De punten gaan er in de loop van het seizoen één voor één af, op verschillende dagen voor verschillende renners. Je ziet elk punt in het ontwikkelingslog van de renner zodra het eraf is. De achteruitgang wordt groter naarmate hij ouder wordt. Aan het eind van zijn carrière gaan ook techniek, tactiek en de andere mentale vaardigheden een beetje achteruit. Koersen remt dat allemaal af: elke koersdag in het net afgelopen seizoen telt mee, en zware trainingsdagen helpen ook, dus een renner die koerst houdt zijn niveau langer vast. Niemand groeit bij de seizoenswissel zelf; je renners ontwikkelen zich via hun dagelijkse training, en hij verdient dezelfde XP tot laat in zijn carrière, dus een veteraan kan nog steeds beter worden als het werk er is. Deze veroudering begint bij de eerste seizoenswissel nadat de nieuwe XP-ontwikkeling is ingeschakeld; tot dan geldt de eerdere regel."
+      },
       "aiRidersV2": {
         "title": "AI-renners en vrije renners",
         "text": "Renners van AI-ploegen en renners zonder contract ontwikkelen zich niet. Ze worden wel ouder zoals iedereen. Als een van hen bij je ploeg komt, begint hij zich vanaf de volgende dag te ontwikkelen via jouw training."
@@ -1415,11 +1406,11 @@
       },
       "u25u23": {
         "title": "U25- en U23-renners",
-        "text": "U25-renners zijn 25 jaar en jonger in het referentiejaar van het seizoen (de UCI-regel), en U23-renners zijn 22 jaar en jonger. Je kunt filteren op U25/U23 in de rennersdatabase en de volglijst."
+        "text": "U25-renners zijn 25 jaar en jonger in het referentiejaar van het seizoen (de UCI-regel), en U23-renners zijn 22 jaar en jonger. Je kunt filteren op U25/U23 op de pagina Renners en op de volglijst."
       },
       "savedFilters": {
         "title": "Opgeslagen filters (Pro)",
-        "text": "Met Pro kun je tot 10 filters opslaan in de rennersdatabase. Ze worden op je account opgeslagen, dus dezelfde lijst verschijnt op je telefoon, je computer en in elke browser. Filters die je eerder in je browser had opgeslagen, gaan vanzelf naar je account. Je opgeslagen filters staan als knoppen boven de lijst en in het filterpaneel; tik er één aan om hem te gebruiken."
+        "text": "Met Pro kun je tot 10 filters opslaan op de pagina Renners. Ze worden op je account opgeslagen, dus dezelfde lijst verschijnt op je telefoon, je computer en in elke browser. Filters die je eerder in je browser had opgeslagen, gaan vanzelf naar je account. Je opgeslagen filters staan als knoppen boven de lijst en in het filterpaneel; tik er één aan om hem te gebruiken."
       },
       "championJerseys": {
         "title": "Kampioenstruien",
@@ -1485,6 +1476,10 @@
       "ceilingReachedXp": {
         "title": "De vaardigheid van mijn renner stijgt niet meer",
         "text": "Een vaardigheid heeft geen vast plafond, maar dicht bij de top kost een punt veel XP, dus een hoge vaardigheid kan veel dagen tussen twee punten zitten terwijl de balk blijft vollopen. Is een vaardigheid echt gestopt, dan is het bijna altijd een van drie dingen: zijn potentieel is laag en hij verdient weinig XP, zijn sessies werken niet aan die vaardigheid zodat die maar een beetje XP krijgt, of hij is voorbij zijn hoogtepunt, waar fysieke vaardigheden bij de seizoenswissel dalen in plaats van groeien. Het getal naast een vaardigheid is altijd de huidige waarde."
+      },
+      "ceilingReachedXpGradual": {
+        "title": "De vaardigheid van mijn renner stijgt niet meer",
+        "text": "Een vaardigheid heeft geen vast plafond, maar dicht bij de top kost een punt veel XP, dus een hoge vaardigheid kan veel dagen tussen twee punten zitten terwijl de balk blijft vollopen. Is een vaardigheid echt gestopt, dan is het bijna altijd een van drie dingen: zijn potentieel is laag en hij verdient weinig XP, zijn sessies werken niet aan die vaardigheid zodat die maar een beetje XP krijgt, of hij is voorbij zijn hoogtepunt, waar fysieke vaardigheden in de loop van het seizoen dalen in plaats van groeien. Het getal naast een vaardigheid is altijd de huidige waarde."
       },
       "longTermGrowthCurveB": {
         "title": "Groei op lange termijn",
@@ -1831,6 +1826,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "Wat kostten mijn jeugdselecties bij de seizoenswissel van dit seizoen?",
         "text": "Niets. U23- en juniorrenners hebben geen onderhoudskosten, en vanaf seizoen 5 zijn er ook geen academiekosten."
+      },
+      "joinRaces": {
+        "title": "Mijn jeugdteam heeft geen plek in een groep. Hoe doe ik mee?",
+        "text": "Open de pagina van het U23-team of Juniorenteam en druk op Deelnemen aan koersen op het tabblad Deelnemen. Je kunt je altijd inschrijven, en je inschrijving blijft staan tot je een plek krijgt of annuleert. Voor een plek heb je minstens 6 renners in dat team nodig die jong genoeg zijn voor zijn koersen. Geblesseerde renners tellen mee, een renner die naar een ander team vertrekt niet. Je neemt de plek van een AI-team over en begint met 0 punten. Is er nu geen plek vrij, dan kom je in de rij, en wie het langst wacht gaat voor. Een AI-team dat midden in een koers zit, houdt zijn plek tot de koers klaar is. Je kunt annuleren terwijl je wacht. Een team op Alleen trainen gaat naar Aan koersen deelnemen zodra het zijn plek krijgt."
       }
     },
     "facilities": {
@@ -2169,7 +2168,7 @@
     },
     "riderSalaryView": {
       "q": "Hoe zie ik het salaris van een renner?",
-      "a": "Salaris is een zichtbare kolom in de Rennersdatabase en de volglijst en kan worden gesorteerd en gefilterd. Je kunt filteren op een salarisbereik onder 'Salaris CZ$ (min-max)' in het filterpaneel. Het salaris van een renner is een vast aandeel van zijn huidige productiewaarde, wat het spel verwacht dat hij dit seizoen met zijn huidige vaardigheden levert. Het is niet gebaseerd op zijn marktwaarde: waarde prijst zijn hele resterende carrière, salaris prijst alleen dit seizoen. Het aandeel is voor elk team in elke divisie hetzelfde, dus dezelfde renner kost hetzelfde waar hij ook speelt. Een renner van wie de vaardigheden groeien, wordt bij zijn volgende contract duurder, en een renner van wie de vaardigheden vervagen, wordt goedkoper. Eén ding om te weten voordat je verlengt: zijn huidige salaris ligt vast vanaf het moment dat hij tekent en beweegt nooit uit zichzelf, dus als zijn vaardigheden sindsdien flink zijn gegroeid, kan het verlengingsaanbod een grote sprong lijken, ook al is er niets veranderd aan hoe het wordt berekend."
+      "a": "Salaris is een zichtbare kolom op de pagina Renners en op de volglijst en kan worden gesorteerd en gefilterd. Je kunt filteren op een salarisbereik onder 'Salaris CZ$ (min-max)' in het filterpaneel. Het salaris van een renner is een vast aandeel van zijn huidige productiewaarde, wat het spel verwacht dat hij dit seizoen met zijn huidige vaardigheden levert. Het is niet gebaseerd op zijn marktwaarde: waarde prijst zijn hele resterende carrière, salaris prijst alleen dit seizoen. Het aandeel is voor elk team in elke divisie hetzelfde, dus dezelfde renner kost hetzelfde waar hij ook speelt. Een renner van wie de vaardigheden groeien, wordt bij zijn volgende contract duurder, en een renner van wie de vaardigheden vervagen, wordt goedkoper. Eén ding om te weten voordat je verlengt: zijn huidige salaris ligt vast vanaf het moment dat hij tekent en beweegt nooit uit zichzelf, dus als zijn vaardigheden sindsdien flink zijn gegroeid, kan het verlengingsaanbod een grote sprong lijken, ook al is er niets veranderd aan hoe het wordt berekend."
     },
     "riderDevelopment": {
       "q": "Waar zie ik of een renner zich ontwikkelt?",
@@ -2190,6 +2189,10 @@
     "restForDevelopedXpFaq": {
       "q": "Mijn renner is volledig ontwikkeld. Moet ik hem gewoon op Rust zetten?",
       "a": "Geen enkele vaardigheid is ooit volledig ontwikkeld: training levert altijd XP op, maar dicht bij de top kost een punt veel. Rust levert geen nieuwe XP op, al kan XP die hij op een balk heeft opgespaard nog worden uitbetaald. Rust heeft zin als de Vermoeidheid hoog is of de winst te klein is om de belasting waard te zijn; anders brengt een focus op vaardigheden die nog lager zijn hem sneller vooruit. Zijn achteruitgang door leeftijd gebeurt bij de seizoenswissel: koersdagen en zware trainingsdagen remmen die af, Rust niet."
+    },
+    "restForDevelopedXpGradualFaq": {
+      "q": "Mijn renner is volledig ontwikkeld. Moet ik hem gewoon op Rust zetten?",
+      "a": "Geen enkele vaardigheid is ooit volledig ontwikkeld: training levert altijd XP op, maar dicht bij de top kost een punt veel. Rust levert geen nieuwe XP op, al kan XP die hij op een balk heeft opgespaard nog worden uitbetaald. Rust heeft zin als de Vermoeidheid hoog is of de winst te klein is om de belasting waard te zijn; anders brengt een focus op vaardigheden die nog lager zijn hem sneller vooruit. Zijn achteruitgang door leeftijd gebeurt in de loop van het seizoen: koersdagen en zware trainingsdagen in het seizoen ervoor remmen die af, Rust niet."
     },
     "raceDayIntensityFaq": {
       "q": "Doet mijn gekozen intensiteit nog iets op een dag dat mijn renner koerst?",
@@ -2261,11 +2264,7 @@
     },
     "seasonChangeMoneyFaq": {
       "q": "Wat gebeurt er met mijn geld bij de seizoenswissel?",
-      "a": "Alles gebeurt aan het begin van het nieuwe seizoen, in één batch. Eerst wordt je sponsorcontract vernieuwd, dan wordt het sponsorgeld uitbetaald, en direct daarna volgt de loonlijst van het seizoen: leningrente, rennerssalarissen, rente over een saldo dat daarna nog negatief is, academieonderhoud (als je academierenners hebt), clubonderhoud, faciliteitenonderhoud en stafsalarissen, in die volgorde. Als je clubonderhoud per koersdag wordt betaald als Reis & staf, maakt het geen deel uit van deze batch (zie 'Wat zijn de regels Reis & staf in mijn financiën?'). Er wordt niets afgeschreven wanneer het oude seizoen eindigt; salarissen en rente zijn in v3.78 naar de seizoensstart verplaatst. Als je sponsorinkomsten en saldo de loonlijst niet kunnen dekken, neemt het systeem automatisch een noodlening voor het tekort (zie 'Wat gebeurt er als ik de salarissen niet kan betalen?'). Als je sponsordeal ook een tarief per etappe heeft, wordt dat deel apart betaald terwijl je tijdens het seizoen koersen voltooit; het is geen onderdeel van de batch bij de seizoenswissel. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
-    },
-    "seasonChangeMoneyFaqCrossSeason": {
-      "q": "Wat gebeurt er met mijn geld bij de seizoenswissel?",
-      "a": "Alles gebeurt aan het begin van het nieuwe seizoen, in één batch. Eerst wordt je sponsorcontract vernieuwd, dan wordt het sponsorgeld uitbetaald, en direct daarna volgt de loonlijst van het seizoen: leningrente, rennerssalarissen, rente over een saldo dat daarna nog negatief is, academieonderhoud (als je academierenners hebt), clubonderhoud, faciliteitenonderhoud en stafsalarissen, in die volgorde. Als je clubonderhoud per koersdag wordt betaald als Reis & staf, maakt het geen deel uit van deze batch (zie 'Wat zijn de regels Reis & staf in mijn financiën?'). Er wordt niets afgeschreven wanneer het oude seizoen eindigt; salarissen en rente zijn in v3.78 naar de seizoensstart verplaatst. Als het sponsorgeld en je saldo de salarissen niet dekken, zakt je saldo onder nul en kun je geen renners kopen tot het weer boven nul staat. Als je sponsordeal ook een tarief per etappe heeft, wordt dat deel apart betaald terwijl je tijdens het seizoen koersen voltooit; het is geen onderdeel van de batch bij de seizoenswissel. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
+      "a": "Alles gebeurt aan het begin van het nieuwe seizoen, in één batch. Eerst wordt je sponsorcontract vernieuwd, dan wordt het sponsorgeld uitbetaald, en direct daarna volgt de loonlijst van het seizoen: leningrente, rennerssalarissen, rente over een saldo dat daarna nog negatief is, academieonderhoud (als je academierenners hebt), clubonderhoud, faciliteitenonderhoud en stafsalarissen, in die volgorde. Als je clubonderhoud per koersdag wordt betaald als Reis & staf, maakt het geen deel uit van deze batch (zie 'Wat zijn de regels Reis & staf in mijn financiën?'). Er wordt niets afgeschreven wanneer het oude seizoen eindigt; salarissen en rente zijn in v3.78 naar de seizoensstart verplaatst. Als je geld de salarissen niet dekt, zie 'Wat gebeurt er als ik de salarissen niet kan betalen?'. Als je sponsordeal ook een tarief per etappe heeft, wordt dat deel apart betaald terwijl je tijdens het seizoen koersen voltooit; het is geen onderdeel van de batch bij de seizoenswissel. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
     },
     "upkeepPerRaceDayFaq": {
       "q": "Wat waren de regels Reizen en staf in mijn financiën?",
@@ -2273,17 +2272,13 @@
     },
     "salaryShortfall": {
       "q": "Wat gebeurt er als ik de salarissen niet kan betalen?",
-      "a": "Salarissen worden bij de seizoensstart afgeschreven NADAT het sponsorgeld is uitbetaald. Als je saldo + sponsor min leningrente de salarissen niet dekt, neemt het systeem automatisch een noodlening voor het tekort. Rente op de noodlening wordt bij de start van het volgende seizoen toegevoegd."
+      "a": "Salarissen worden bij de seizoensstart afgeschreven, nadat het sponsorgeld is uitbetaald. Als je geld ze niet dekt, zakt je saldo onder nul. Je krijgt geen automatische lening. Je betaalt 10% rente over wat er ontbreekt, en je kunt geen renners kopen tot je saldo weer boven nul staat."
     },
     "salaryShortfallCrossSeason": {
       "q": "Wat gebeurt er als ik de salarissen niet kan betalen?",
       "a": "Salarissen worden bij de seizoensstart afgeschreven, nadat het sponsorgeld is uitbetaald. Als je geld ze niet dekt, zakt je saldo onder nul. Je krijgt geen automatische lening. Je betaalt 10% rente over wat er ontbreekt, en je kunt geen renners kopen tot je saldo weer boven nul staat. Veilingen waarin je voorop staat als het seizoen wisselt, blijven geldig als je ze wint."
     },
     "debtCeiling": {
-      "q": "Wat is het schuldenplafond en wanneer geldt het?",
-      "a": "Elke divisie heeft een maximaal schuldbedrag: Divisie 1: 1.200.000 CZ$, Divisie 2: 900.000 CZ$, Divisie 3: 600.000 CZ$, Divisie 4: 400.000 CZ$. Nieuwe korte en lange leningen worden afgewezen als de lening plus de kosten je totale schuld boven het plafond zouden brengen. De kosten tellen mee voor het plafond, dus het maximum dat je kunt lenen is iets minder dan de ruimte onder het plafond. Het leningformulier op de pagina Financiën toont je huidige maximum, plus wat de rente van volgend seizoen aan je schuld zou toevoegen als je niets aflost. Als een lening je schuld naar 50% of meer van het plafond zou brengen, krijg je een bevestigingsstap met dezelfde getallen voordat hij doorgaat, zodat je de seizoenskosten altijd vooraf ziet. Automatische noodleningen kunnen het plafond overschrijden, maar dan krijg je een waarschuwing en moet je kosten verlagen. Leningrente wordt bij de seizoensstart bovenop de bestaande schuld gezet (in v3.78 verplaatst van het einde van het seizoen)."
-    },
-    "debtCeilingCrossSeason": {
       "q": "Wat is het schuldenplafond en wanneer geldt het?",
       "a": "Elke divisie heeft een maximaal schuldbedrag: Divisie 1: 1.200.000 CZ$, Divisie 2: 900.000 CZ$, Divisie 3: 600.000 CZ$, Divisie 4: 400.000 CZ$. Nieuwe korte en lange leningen worden afgewezen als de lening plus de kosten je totale schuld boven het plafond zouden brengen. De kosten tellen mee voor het plafond, dus het maximum dat je kunt lenen is iets minder dan de ruimte onder het plafond. Het leningformulier op de pagina Financiën toont je huidige maximum, plus wat de rente van volgend seizoen aan je schuld zou toevoegen als je niets aflost. Als een lening je schuld naar 50% of meer van het plafond zou brengen, krijg je een bevestigingsstap met dezelfde getallen voordat hij doorgaat, zodat je de seizoenskosten altijd vooraf ziet. Leningrente wordt bij de seizoensstart bovenop de bestaande schuld gezet (in v3.78 verplaatst van het einde van het seizoen)."
     },
@@ -2324,10 +2319,6 @@
       "a": "Het financiële seizoensrapport is een aparte pagina per seizoen die je cashflow voor het gekozen seizoen toont: de heldenkaart bovenaan telt totale inkomsten + uitgaven + nettoresultaat op, twee donutgrafieken verdelen inkomsten en uitgaven per categorie (sponsor, prijzengeld, veilingaankopen, salaris enzovoort), de top-3-lijsten lichten je grootste transacties in elke richting uit, en de leningportefeuilletabel toont actieve leningen met resterende schuld + de verwachte rente van volgend seizoen. Het rapport is privé: je ziet alleen het jouwe, en beheerders zien één team tegelijk via een teamdropdown. Je vindt het rapport onder het tabblad Geschiedenis op de pagina Financiën, waar je met een seizoenskiezer wisselt tussen je seizoenen; de pagina met het seizoensoverzicht (/seasons) linkt er ook rechtstreeks naar. De curve van de sponsormodifier en de directe vergelijking met het vorige seizoen zijn pas vanaf seizoen 2 beschikbaar, zodra er minstens één afgesloten seizoen is om mee te vergelijken."
     },
     "forecastCalculation": {
-      "q": "Hoe wordt de prognose voor volgend seizoen op de pagina Financiën berekend?",
-      "a": "De prognose toont één regel per inkomsten-/kostenbron in plaats van één nettogetal, zodat je kunt zien waar het totaal vandaan komt. (1) Sponsor: het gegarandeerde bedrag in je sponsorcontract voor dat seizoen. Een deal die je hebt gekozen telt voor elk seizoen dat hij loopt. Heb je voor een seizoen geen contract, dan reken ik met de veilige deal die je krijgt als je niet kiest. Voor latere seizoenen gebruik ik de prijs van vandaag voor die deal, dus het is een schatting: het echte aanbod kan veranderen met je divisie en je resultaten. Kan ik die deal niet ophalen, dan tonen sponsor en nettoresultaat een streepje in plaats van een getal. Een geparkeerd team krijgt geen sponsor. (2) Bestuur: het vertrouwen van het bestuur verhoogt of verlaagt de garantie, en een sponsor die zich terugtrekt verlaagt die. (3) Ik toon prijzengeld als mijn schatting voor je team, plus/min 20%. Dit is een schatting, geen gemeten bereik en geen garantie. (4) Salaris: voor een prognose van seizoen 1 of 2 is het de som van de salarissen van je huidige renners zoals nu geprijsd, omdat contracten bij het tekenen worden vastgezet; vanaf seizoen 3 is het het salaris in het contract van elke renner, omdat contracten bij de seizoenswissel niet opnieuw worden berekend. Een renner van wie het contract vóór dat seizoen afloopt, staat met het salaris dat hij krijgt als je hem verlengt: een vast aandeel van zijn huidige productiewaarde, nooit van zijn marktwaarde. Een renner die bij de seizoenswissel met pensioen gaat, telt niet mee. (5) Divisieonderhoud: een lopende kost bepaald door je divisie, niet door je selectie, in rekening gebracht bij de seizoensstart. Als het als Reis & staf wordt getoond, betaal je het in plaats daarvan per seniorenkoersdag waarop je team start, en toont de regel het tarief maal het verwachte aantal koersdagen. Het is een aparte regel omdat je het niet kunt veranderen door aan te nemen of te bouwen. (6) Staf & faciliteiten: alleen wat je zelf hebt gekozen te betalen, namelijk faciliteitenonderhoud voor alle sporen die je hebt gebouwd en salarissen voor alle staf die je hebt aangenomen. Leningrente (rente over de openstaande schuld van je actieve leningen) verschijnt als extra regel wanneer je een actieve lening hebt, maar het maakt geen deel uit van het nettototaal erboven: de rente wordt bij de lening zelf opgeteld in plaats van van je saldo afgeschreven, dus het wordt getoond voor de zichtbaarheid, niet meegeteld. Academieonderhoud (de kosten per plek van eventuele academierenners) verschijnt ook als eigen extra regel, en anders dan leningrente IS het onderdeel van het netto. Niet meegeteld, omdat niets daarvan betrouwbaar vooraf te voorspellen is: de variabele sponsorinkomsten per etappe van het seizoen en sponsorbonusclausules (resultaat-/doel-/tekenbonus), omdat die afhangen van resultaten die je nog niet hebt verdiend; eenmalige gebeurtenissen zoals promotie-/degradatiebonussen, de degradatieparachute of een gedwongen verkoop door het schuldenplafond; en alles wat afhangt van een beslissing die je nog niet hebt genomen, zoals renners kopen of verkopen, nieuwe faciliteitenbouw, staf aannemen of ontslaan, academiecontracten, scoutmissies, een lening of noodlening afsluiten, of leninghoofdsom aflossen boven de rente die hierboven al apart wordt getoond. Een handvol zeldzame posten die niets met gameplay te maken hebben (correcties van het saldo door de beheerder, boetes voor selectieregels, automatische aanvullingen van de selectie) zijn ook uitgesloten. Niets hiervan wordt stilletjes in de bovenstaande getallen verwerkt: als een stroom niet kan worden voorspeld, wordt hij weggelaten in plaats van geraden, en hij verschijnt in je transactiegeschiedenis zodra hij echt gebeurt. De risicobadge is groen als netto minstens +50.000 is en de schuld onder 50% van het plafond ligt, geel als netto tussen -50.000 en +50.000 ligt of de schuld tussen 50% en 80% van het plafond, en rood als netto onder -50.000 ligt, de schuld boven 80% van het plafond, of als je tekort binnen 2 seizoenen het schuldenplafond raakt. Als ik je saldo niet kan lezen, is er geen badge en geen schuldwaarschuwing. De prognose gaat uit van je huidige selectie, geen transfers en het loonsysteem dat nu geldt: het is geen contract, en getallen kunnen veranderen als je renners verkoopt, leningen afsluit, meer punten scoort, over een nieuw bestuursplan onderhandelt of je investeringen in faciliteiten/staf/academie wijzigt. Onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie tellen alleen mee zolang die kosten aanstaan. Staan ze uit, dan verschijnen die regels niet."
-    },
-    "forecastCalculationCrossSeason": {
       "q": "Hoe wordt de prognose voor volgend seizoen op de pagina Financiën berekend?",
       "a": "De prognose toont één regel per inkomsten-/kostenbron in plaats van één nettogetal, zodat je kunt zien waar het totaal vandaan komt. (1) Sponsor: het gegarandeerde bedrag in je sponsorcontract voor dat seizoen. Een deal die je hebt gekozen telt voor elk seizoen dat hij loopt. Heb je voor een seizoen geen contract, dan reken ik met de veilige deal die je krijgt als je niet kiest. Voor latere seizoenen gebruik ik de prijs van vandaag voor die deal, dus het is een schatting: het echte aanbod kan veranderen met je divisie en je resultaten. Kan ik die deal niet ophalen, dan tonen sponsor en nettoresultaat een streepje in plaats van een getal. Een geparkeerd team krijgt geen sponsor. (2) Bestuur: het vertrouwen van het bestuur verhoogt of verlaagt de garantie, en een sponsor die zich terugtrekt verlaagt die. (3) Ik toon prijzengeld als mijn schatting voor je team, plus/min 20%. Dit is een schatting, geen gemeten bereik en geen garantie. (4) Salaris: voor een prognose van seizoen 1 of 2 is het de som van de salarissen van je huidige renners zoals nu geprijsd, omdat contracten bij het tekenen worden vastgezet; vanaf seizoen 3 is het het salaris in het contract van elke renner, omdat contracten bij de seizoenswissel niet opnieuw worden berekend. Een renner van wie het contract vóór dat seizoen afloopt, staat met het salaris dat hij krijgt als je hem verlengt: een vast aandeel van zijn huidige productiewaarde, nooit van zijn marktwaarde. Een renner die bij de seizoenswissel met pensioen gaat, telt niet mee. (5) Divisieonderhoud: een lopende kost bepaald door je divisie, niet door je selectie, in rekening gebracht bij de seizoensstart. Als het als Reis & staf wordt getoond, betaal je het in plaats daarvan per seniorenkoersdag waarop je team start, en toont de regel het tarief maal het verwachte aantal koersdagen. Het is een aparte regel omdat je het niet kunt veranderen door aan te nemen of te bouwen. (6) Staf & faciliteiten: alleen wat je zelf hebt gekozen te betalen, namelijk faciliteitenonderhoud voor alle sporen die je hebt gebouwd en salarissen voor alle staf die je hebt aangenomen. Leningrente (rente over de openstaande schuld van je actieve leningen) verschijnt als extra regel wanneer je een actieve lening hebt, maar het maakt geen deel uit van het nettototaal erboven: de rente wordt bij de lening zelf opgeteld in plaats van van je saldo afgeschreven, dus het wordt getoond voor de zichtbaarheid, niet meegeteld. Academieonderhoud (de kosten per plek van eventuele academierenners) verschijnt ook als eigen extra regel, en anders dan leningrente IS het onderdeel van het netto. Niet meegeteld, omdat niets daarvan betrouwbaar vooraf te voorspellen is: de variabele sponsorinkomsten per etappe van het seizoen en sponsorbonusclausules (resultaat-/doel-/tekenbonus), omdat die afhangen van resultaten die je nog niet hebt verdiend; eenmalige gebeurtenissen zoals promotie-/degradatiebonussen, de degradatieparachute of een gedwongen verkoop door het schuldenplafond; en alles wat afhangt van een beslissing die je nog niet hebt genomen, zoals renners kopen of verkopen, nieuwe faciliteitenbouw, staf aannemen of ontslaan, academiecontracten, scoutmissies, een lening afsluiten, of leninghoofdsom aflossen boven de rente die hierboven al apart wordt getoond. Een handvol zeldzame posten die niets met gameplay te maken hebben (correcties van het saldo door de beheerder, boetes voor selectieregels, automatische aanvullingen van de selectie) zijn ook uitgesloten. Niets hiervan wordt stilletjes in de bovenstaande getallen verwerkt: als een stroom niet kan worden voorspeld, wordt hij weggelaten in plaats van geraden, en hij verschijnt in je transactiegeschiedenis zodra hij echt gebeurt. De risicobadge is groen als netto minstens +50.000 is en de schuld onder 50% van het plafond ligt, geel als netto tussen -50.000 en +50.000 ligt of de schuld tussen 50% en 80% van het plafond, en rood als netto onder -50.000 ligt, de schuld boven 80% van het plafond, of als je tekort binnen 2 seizoenen het schuldenplafond raakt. Als ik je saldo niet kan lezen, is er geen badge en geen schuldwaarschuwing. De prognose gaat uit van je huidige selectie, geen transfers en het loonsysteem dat nu geldt: het is geen contract, en getallen kunnen veranderen als je renners verkoopt, leningen afsluit, meer punten scoort, over een nieuw bestuursplan onderhandelt of je investeringen in faciliteiten/staf/academie wijzigt. Onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie tellen alleen mee zolang die kosten aanstaan. Staan ze uit, dan verschijnen die regels niet."
     },
@@ -2425,10 +2416,6 @@
     },
     "season0To1Special": {
       "q": "Wat gebeurt er bij de overgang van seizoen 0 naar seizoen 1?",
-      "a": "Seizoen 0 is de openingsfase zonder koersen, punten of salarissen. Wanneer seizoen 1 begint, heb je al je oprichtingsbudget, dus het systeem betaalt daarbovenop geen sponsor voor seizoen 1 (dat zou dubbel inkomen bij de start zijn), en lopende kosten (onderhoud) worden achtergehouden tot het seizoen echt bezig is. Vanaf seizoen 2 draait bij de seizoensstart de normale cyclus: 1) sponsor wordt uitbetaald, 2) leningrente wordt afgeschreven, 3) salarissen worden afgeschreven, 4) onderhoud wordt afgeschreven (tenzij het per koersdag wordt betaald als Reis & staf), 5) er wordt een noodlening genomen als er nog een tekort is. Het einde van het seizoen behandelt alleen divisiebonus, promotie/degradatie en beoordeling van bestuursplannen. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
-    },
-    "season0To1SpecialCrossSeason": {
-      "q": "Wat gebeurt er bij de overgang van seizoen 0 naar seizoen 1?",
       "a": "Seizoen 0 is de openingsfase zonder koersen, punten of salarissen. Wanneer seizoen 1 begint, heb je al je oprichtingsbudget, dus het systeem betaalt daarbovenop geen sponsor voor seizoen 1 (dat zou dubbel inkomen bij de start zijn), en lopende kosten (onderhoud) worden achtergehouden tot het seizoen echt bezig is. Vanaf seizoen 2 draait bij de seizoensstart de normale cyclus: 1) sponsor wordt uitbetaald, 2) leningrente wordt afgeschreven, 3) salarissen worden afgeschreven, 4) onderhoud wordt afgeschreven (tenzij het per koersdag wordt betaald als Reis & staf), 5) als er nog een tekort is, zakt je saldo onder nul. Het einde van het seizoen behandelt alleen divisiebonus, promotie/degradatie en beoordeling van bestuursplannen. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
     },
     "season1RaceCalendarFaq": {
@@ -2473,11 +2460,7 @@
     },
     "newPlayerEconomyFaq": {
       "q": "Met hoeveel geld begin ik, en wanneer moet ik een lening nemen?",
-      "a": "Je begint met een budget van {startingBalance} CZ$ in Divisie 3 of 4. Prijzengeld uit koersen, sponsoruitbetalingen bij de seizoensstart en rennersverkopen voegen allemaal inkomsten toe; salarissen en leningrente worden automatisch afgeschreven aan het begin van elk seizoen, en onderhoud ook, tenzij het per koersdag wordt betaald als Reis & staf. Als je saldo en sponsorinkomsten de salarissen van dat seizoen niet kunnen dekken, neemt het spel een automatische noodlening om het tekort te dekken, zodat je nooit wordt geblokkeerd bij het betalen van lonen. Je kunt zelf ook een lening nemen via de pagina Financiën als je groot wilt bieden op een renner voordat je inkomsten bijkomen. Elke divisie heeft een schuldenplafond (Divisie 4: 400.000 CZ$) dat begrenst hoeveel je tegelijk kunt lenen. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
-    },
-    "newPlayerEconomyFaqCrossSeason": {
-      "q": "Met hoeveel geld begin ik, en wanneer moet ik een lening nemen?",
-      "a": "Je begint met een budget van {startingBalance} CZ$ in Divisie 3 of 4. Prijzengeld uit koersen, sponsoruitbetalingen bij de seizoensstart en rennersverkopen voegen allemaal inkomsten toe; salarissen en leningrente worden automatisch afgeschreven aan het begin van elk seizoen, en onderhoud ook, tenzij het per koersdag wordt betaald als Reis & staf. Als het sponsorgeld en je saldo de salarissen niet dekken, zakt je saldo onder nul en kun je geen renners kopen tot het weer boven nul staat. Je kunt zelf ook een lening nemen via de pagina Financiën als je groot wilt bieden op een renner voordat je inkomsten bijkomen. Elke divisie heeft een schuldenplafond (Divisie 4: 400.000 CZ$) dat begrenst hoeveel je tegelijk kunt lenen. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
+      "a": "Je begint met een budget van {startingBalance} CZ$ in Divisie 3 of 4. Prijzengeld uit koersen, sponsoruitbetalingen bij de seizoensstart en rennersverkopen voegen allemaal inkomsten toe; salarissen en leningrente worden automatisch afgeschreven aan het begin van elk seizoen, en onderhoud ook, tenzij het per koersdag wordt betaald als Reis & staf. Je kunt zelf ook een lening nemen via de pagina Financiën als je groot wilt bieden op een renner voordat je inkomsten bijkomen. Elke divisie heeft een schuldenplafond (Divisie 4: 400.000 CZ$) dat begrenst hoeveel je tegelijk kunt lenen. Vanaf seizoen 5 zijn onderhoud, Reizen en staf en het onderhoud van faciliteiten en academie verwijderd, dus die regels verschijnen niet meer."
     },
     "academyIntakeScoutingFaq": {
       "q": "Hoe vaak krijg ik nieuwe Academie-talenten, en wordt scouten gereset?",
@@ -2565,7 +2548,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "Ik heb twee sprinters: de ene heeft de rol Kopman, de andere de rol Sprinter. Voor wie werkt mijn team echt?",
-      "a": "Dat wordt per etappe door het terrein bepaald, niet door voorkeur: in vlakke etappes gaat de steun van je knechten naar de Sprinter (met terugval naar de Kopman als je voor die koers geen Sprinter hebt ingesteld), en in elk ander etappetype (glooiend, heuvelachtig, bergen, hooggebergte, tijdrit, kasseien, klassieker) gaat hij alleen naar de Kopman, zonder enige steun voor de Sprinter. Kortom: de Kopman is je beschermde renner overal behalve in vlakke etappes; de Sprinter is specifiek beschermd in vlakke massasprintetappes. Stel beide in als je een echt tweesporen sprint-en-klassementsteam wilt: ze strijden nooit om dezelfde knechten in dezelfde etappe. Heeft niemand de rol Sprinter, dan krijgt een Kopman van het type sprinter de sprinttrein in vlakke etappes: je knechten rijden erin, tenzij je de treinrenners voor die etappe zelf kiest."
+      "a": "Dat wordt per etappe door het terrein bepaald, niet door voorkeur: in vlakke etappes gaat de steun van je knechten naar de Sprinter (met terugval naar de Kopman als je voor die koers geen Sprinter hebt ingesteld), en in elk ander etappetype (glooiend, heuvelachtig, bergen, hooggebergte, tijdrit, kasseien, klassieker) gaat hij naar de Kopman, als je er een hebt gekozen. Kortom, als je beide hebt: de Kopman is je beschermde renner overal behalve in vlakke etappes; de Sprinter is specifiek beschermd in vlakke massasprintetappes. In koersen met de nieuwste regels kun je ook alleen een Sprinter kiezen, zonder Kopman. De Sprinter leidt dan je team en krijgt de steun van je knechten. Stel beide in als je een echt tweesporen sprint-en-klassementsteam wilt: ze strijden nooit om dezelfde knechten in dezelfde etappe. Heeft niemand de rol Sprinter, dan krijgt een Kopman van het type sprinter de sprinttrein in vlakke etappes: je knechten rijden erin, tenzij je de treinrenners voor die etappe zelf kiest."
     },
     "forumFaq": {
       "q": "Wat is het Forum?",
@@ -2585,7 +2568,7 @@
     },
     "betaGroupFaq": {
       "q": "Wat is de betagroep, en hoe doe ik mee?",
-      "a": "Ik open de meeste nieuwe functies eerst voor een kleine groep, zodat ik elke reactie kan lezen voordat iedereen ze krijgt. Een beta-tester ziet die functies vroeg, en sommige zullen onderweg veranderen of stukgaan. Vraag onder Profiel, Betagroep om mee te doen: ik beantwoord elk verzoek met de hand en je krijgt hoe dan ook een bericht in je inbox. Vertel me wat er niet goed voelt op Discord of via het feedbackformulier. Je kunt de groep vanaf dezelfde plek weer verlaten, en je houdt alles wat al voor iedereen live is gegaan. In patch notes markeert Beta een wijziging die alleen de betagroep heeft, markeert Nu live voor iedereen de dag waarop het iedereen bereikt, markeert Ingeschakeld iets wat eerder is gebouwd en nu in gebruik is, en markeert Seizoensevent zaken als een seizoenswissel. Een wijziging zonder label is live voor iedereen."
+      "a": "Ik open de meeste nieuwe functies eerst voor een kleine groep, zodat ik elke reactie kan lezen voordat iedereen ze krijgt. Een beta-tester ziet die functies vroeg, en sommige zullen onderweg veranderen of stukgaan. Vraag onder Instellingen, Betagroep om mee te doen: ik beantwoord elk verzoek met de hand en je krijgt hoe dan ook een bericht in je inbox. Vertel me wat er niet goed voelt op Discord of via het feedbackformulier. Je kunt de groep vanaf dezelfde plek weer verlaten, en je houdt alles wat al voor iedereen live is gegaan. In patch notes markeert Beta een wijziging die alleen de betagroep heeft, markeert Nu live voor iedereen de dag waarop het iedereen bereikt, markeert Ingeschakeld iets wat eerder is gebouwd en nu in gebruik is, en markeert Seizoensevent zaken als een seizoenswissel. Een wijziging zonder label is live voor iedereen."
     },
     "transferRumourFaq": {
       "q": "Wat betekent \"Een manager heeft een oogje op een renner\"?",

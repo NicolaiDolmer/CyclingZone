@@ -201,7 +201,7 @@ function BulkSheet({ title, onClose, children }: { title: string; onClose: () =>
           aria-modal="true"
           aria-label={title}
           data-testid="planning-bulk-sheet"
-          className="cz-overlay-panel relative w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-cz border-x border-b-0 border-t border-cz-border bg-cz-card px-2 pb-4 pt-3 shadow-overlay outline-hidden"
+          className="cz-overlay-panel relative w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-cz border-x border-b-0 border-t border-cz-border bg-cz-card px-2 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-overlay outline-hidden"
         >
           <div className="flex items-center justify-between px-2.5 pb-1">
             <p className="text-sm font-semibold text-cz-1">{title}</p>

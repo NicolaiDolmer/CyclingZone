@@ -249,14 +249,18 @@ export function buildSettledDateHold({ state, stageIndex, stageNumber, isFinalSt
  * stadig holdte løb, til ejeren har set dem). Skrivningen er det eneste, der
  * stopper gentagelsen, så en fejl her kastes videre.
  */
-export async function holdRaceForSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate, settled, now = new Date(), capture = captureException }) {
+export async function holdRaceForSettledDate({ supabase, race, stageClaim = null, stageIndex, stageNumber, isFinalStage, tickDate, settled, now = new Date(), capture = captureException }) {
   const { data, error } = await supabase.from("races").select("finalize_state").eq("id", race.id).maybeSingle();
   if (error) throw new Error(`settled-date hold read: ${error.message}`);
   if (data?.finalize_state?.condition_recovery_hold) return false; // allerede holdt: ingen ny alarm
   const state = buildSettledDateHold({ state: data?.finalize_state ?? null, stageIndex, stageNumber, isFinalStage, tickDate, settled, now });
-  const { error: writeError } = await supabase.from("races")
-    .update({ finalize_state: state, finalize_updated_at: now.toISOString() }).eq("id", race.id);
-  if (writeError) throw new Error(`settled-date hold write: ${writeError.message}`);
+  if (stageClaim) {
+    await stageClaim.checkpoint(state);
+  } else {
+    const { error: writeError } = await supabase.from("races")
+      .update({ finalize_state: state, finalize_updated_at: now.toISOString() }).eq("id", race.id);
+    if (writeError) throw new Error(`settled-date hold write: ${writeError.message}`);
+  }
   capture(new Error(`Race held: stage ${stageNumber} date ${tickDate ?? "?"} already settled for ${settled ?? "?"} starter(s) (#9231)`), {
     tags: { flow: "race-run", stage: "settled-date-hold" },
     fingerprint: ["race-settled-date-hold", race.id],

@@ -1,0 +1,25 @@
+{
+  "version": "7.728",
+  "date": "2026-12-25",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "planning_v2_default_8419",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Let your Sprinter lead the team alone",
+        "body": "Pick a Sprinter on the new planning page, and a captain the page chose for you now steps down. A captain you picked yourself stays. This applies to races where a Sprinter can lead alone."
+      },
+      "da": {
+        "title": "Lad din Sprinter lede holdet alene",
+        "body": "Vælg en Sprinter på den nye planlægningsside, så viger en kaptajn, siden selv har valgt. En kaptajn, du selv har valgt, bliver. Det gælder i løb, hvor en Sprinter kan være eneste leder."
+      },
+      "refs": [
+        8419
+      ]
+    }
+  ]
+}

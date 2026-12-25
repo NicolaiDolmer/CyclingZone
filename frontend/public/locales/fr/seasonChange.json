@@ -10,9 +10,7 @@
     "juniorTrainOnly": "L'équipe juniors est réglée sur Entraînement uniquement et perd sa place dans les courses",
     "u23TrainOnly": "L'équipe U23 est réglée sur Entraînement uniquement et perd sa place dans les courses",
     "wages": "Il te manque environ {amount} pour les salaires",
-    "wagesLoan": "Il te manque environ {amount} pour les salaires et tu recevras un emprunt d'urgence",
     "wagesBids": "Avec tes enchères, il te manque environ {amount} pour les salaires",
-    "wagesBidsLoan": "Avec tes enchères, il te manque environ {amount} pour les salaires et tu recevras un emprunt d'urgence",
     "errorTitle": "Impossible de charger les chiffres de ton équipe",
     "partialTitle": "Impossible de charger tous les chiffres de ton équipe"
   },

@@ -17,7 +17,11 @@
     "let_go": "Leave it to others",
     "reacts": "Reacts if the break threatens {name}'s GC.",
     "reactsNoLeader": "Reacts if the break threatens your GC.",
-    "reactsOneDay": "Your team decides when to chase for the win."
+    "reactsOneDay": "Your team decides when to chase for the win.",
+    "mountainChase": "Your domestiques ride at the front and pull the break back. It costs them energy, tomorrow too.",
+    "mountainNeutral": "Your team decides when to chase, for {name}'s overall standing and for the stage.",
+    "mountainNeutralNoLeader": "Your team decides when to chase, for your overall standing and for the stage.",
+    "mountainLetGo": "Your team never chases. Your domestiques save their energy for {name}."
   },
   "plan": {
     "gc": "Everyone rides for your GC leader and keeps him out of trouble.",

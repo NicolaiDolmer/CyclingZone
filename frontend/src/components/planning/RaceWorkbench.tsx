@@ -74,6 +74,8 @@ import {
   suggestSquad,
   squadOnTop,
   withCaptain,
+  markPageCaptain,
+  withoutPageCaptain,
   chooseRole,
   proposalsToDraft,
   selectionFromEntries,
@@ -491,6 +493,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             : null;
   const blockReason = dirty && clientErrors.length ? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
 
+  // Holdet koerer for sprinteren alene: siden siger, at der ikke mangler en kaptajn, mens valget er ugemt.
+  const sprinterLeads = view === "squad" && dirty && !readOnly && sprintLeaderAllowed && !!sel.sprintCaptainId && !sel.captainId && !sel.coCaptainId
+    ? t("squad.sprinterLeads")
+    : null;
+
   const edit = (next: Selection) => {
     // Mens et kald koerer, aendres kladden ikke: svaret afstemmes altid mod det, der blev sendt.
     if (gate.current()) return;
@@ -515,11 +522,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     if (gate.current()) return;
     const filled = withCaptain(next, { rows: raceRows, sprintLeaderAllowed, preferId: saved.captainId });
     autoCaptain.current = filled === next ? null : filled.captainId;
-    edit(filled);
+    edit(markPageCaptain(next, filled));
   };
 
   const setRole = (riderId: string, role: RoleKey) => {
-    const next = chooseRole(sel, riderId, role);
+    const chosen = chooseRole(sel, riderId, role);
+    const next = role === "sprint_captain" ? withoutPageCaptain(chosen, { sprintLeaderAllowed, savedCaptainId: saved.captainId }) : chosen;
     if (!next.captainId) fillCaptain(next);
     else {
       if (role === "captain") autoCaptain.current = null;
@@ -777,7 +785,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     }
     if (next) {
       autoCaptain.current = null;
-      edit(next);
+      // Forslaget er noget, spilleren selv har bedt om: dets kaptajn bliver, ogsaa hvis en Sprinter vaelges.
+      edit({ ...next, pageCaptainId: null });
       setTopIds(next.riderIds);
     }
     setNote(problem ?? t("race.suggested"));
@@ -787,7 +796,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     const { selection, skipped } = copySquadFrom({ source: source.riders, rows, max: size.max, sprintLeaderAllowed, current: sel });
     setCopyOpen(false);
     autoCaptain.current = null;
-    const next = withCaptain(selection, { rows: raceRows, sprintLeaderAllowed });
+    const next = markPageCaptain(selection, withCaptain(selection, { rows: raceRows, sprintLeaderAllowed }));
     edit(next);
     setTopIds(next.riderIds);
     setNote(skipped > 0 ? t("race.copied", { name: source.race.name, skipped }) : t("race.copiedAll", { name: source.race.name }));
@@ -1178,6 +1187,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               trainNowLabel={trainNowLockCopy(tr, data?.trainNowLock?.pressedAt ?? null, i18n.language).rider}
               matchLabel={matchScope === "race" ? null : t("match.stage", { n: matchScope + 1 })}
               terrain={leadTerrain}
+              lead={inSheet ? sprinterLeads : null}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cz-border px-4 py-1.5">
               <p className={`py-1 font-data text-xs tabular-nums ${sel.riderIds.length > size.max ? "text-cz-danger" : "text-cz-3"}`}>
@@ -1304,7 +1314,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         )}
       </header>
 
-      {(blockReason || note || outlookText || saveState === "saved" || saveError || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
+      {/* Linjen staar i tabellen paa telefon; statusfeltet er der altid, saa en skaermlaeser hoerer den komme. */}
+      {inSheet && <p className="sr-only" role="status">{sprinterLeads}</p>}
+      {(blockReason || note || (!inSheet && sprinterLeads) || outlookText || saveState === "saved" || saveError || (data?.lineup_locked && !withdrawnLocked) || (data?.withdrawn && !data?.lineup_locked && !data?.did_not_start)) && (
         <div className="border-b border-cz-border px-4 py-2 text-xs" role="status">
           {data?.lineup_locked && !withdrawnLocked && <p className="text-cz-2">{t("race.locked")}</p>}
           {data?.withdrawn && !data?.lineup_locked && !data?.did_not_start && <p className="text-cz-2">{t("race.withdrawn")}</p>}
@@ -1317,6 +1329,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           )}
           {saveState === "saved" && !dirty && <p className="text-cz-success">{t("race.saved")}</p>}
           {note && <p className="text-cz-2">{note}</p>}
+          {!inSheet && sprinterLeads && <p className="text-cz-2">{sprinterLeads}</p>}
         </div>
       )}
 
@@ -1335,7 +1348,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           {view === "tactics" && !tacticsSquadFirst ? (
             <div ref={setStatusSlot} className="min-w-0" data-testid="planning-tactics-status" />
           ) : (
-            <span className={`min-w-0 text-xs ${blockReason ? "text-cz-danger" : "text-cz-1"}`}>{blockReason ?? tr("racehub.unsaved", { count: 1 })}</span>
+            <span className={`min-w-0 text-xs ${blockReason ? "text-cz-danger" : "text-cz-1"}`}>
+              {blockReason ?? tr("racehub.unsaved", { count: 1 })}
+              {sprinterLeads && <span className="block text-cz-2" data-testid="planning-sprinter-leads">{sprinterLeads}</span>}
+            </span>
           )}
           <span className="flex items-center gap-2">
             {discardButton}

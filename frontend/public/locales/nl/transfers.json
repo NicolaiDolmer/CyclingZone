@@ -1,5 +1,4 @@
 {
-  "archiveCount": "{count, plural, one {# voorstel} other {# voorstellen}}",
   "page": {
     "title": "Transfers",
     "subtitle": "Onderhandel rechtstreeks met andere managers",
@@ -291,7 +290,11 @@
   "marketSort": {
     "label": "Sorteren op",
     "ascAria": "Oplopend sorteren",
-    "descAria": "Aflopend sorteren"
+    "descAria": "Aflopend sorteren",
+    "newest": "Nieuwste eerst",
+    "hiddenNewest": "Gesorteerd: {column}, nieuwste eerst",
+    "hiddenOldest": "Gesorteerd: {column}, oudste eerst",
+    "hidden": "Gesorteerd: {column}"
   },
   "marketRow": {
     "nation": "Land",
@@ -317,6 +320,7 @@
     "moreAria": "Meer over {riderName}",
     "openProfile": "Profiel openen",
     "sheetMeta": "{seller} · {age} jaar",
+    "sheetAge": "{age} jaar",
     "offerLabel": "Jouw bod (CZ$)"
   },
   "bulkPrice": {

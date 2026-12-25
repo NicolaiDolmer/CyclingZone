@@ -42,6 +42,7 @@
       "rules": "Rules",
       "patchNotes": "Patch Notes",
       "roadmap": "Roadmap",
+      "menu": "Menu",
       "logout": "Log out",
       "admin": "Admin",
       "growth": "Growth",
@@ -163,6 +164,7 @@
   "a11y": {
     "openMenu": "Open menu",
     "navGroupHasNews": "New in this group",
+    "menuHasNews": "New in the menu",
     "openNotifications": "Inbox",
     "removeFromComparison": "Remove from comparison",
     "saveNote": "Save note",

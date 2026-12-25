@@ -46,6 +46,8 @@ export interface StandardColumnShape {
   stickyEnd?: boolean;
   locked?: boolean;
   defaultHidden?: boolean;
+  /** Var skjult fra start, før standarden blev ændret (lib/tableColumnChoice.ts). */
+  wasHidden?: boolean;
 }
 
 const rank = (slot: StandardSlot | undefined): number =>
@@ -68,7 +70,7 @@ export const isFixed = (column: StandardColumnShape): boolean => isLead(column) 
 export const isLocked = (column: StandardColumnShape): boolean => column.slot === "name" || Boolean(column.locked);
 
 export function choiceColumns(columns: readonly StandardColumnShape[]): ChoiceColumn[] {
-  return columns.map((c) => ({ key: c.key, locked: isLocked(c), fixed: isFixed(c), defaultHidden: Boolean(c.defaultHidden) }));
+  return columns.map((c) => ({ key: c.key, locked: isLocked(c), fixed: isFixed(c), defaultHidden: Boolean(c.defaultHidden), wasHidden: c.wasHidden }));
 }
 
 /** TanStacks `columnPinning`: placering, ændring, flag og navn i starten, rækkehandlingen til sidst. */
