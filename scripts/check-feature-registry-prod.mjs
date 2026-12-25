@@ -3,7 +3,7 @@
 // remain off by the registry contract; existing keys must agree with the state.
 // A contact is a boolean or on/off/true/false/beta, unless its key has its own
 // format in OWN_FORMATS.
-// Anything else is unreadable and always fails: the audit never guesses.
+// Any other value on a contact the audit recognizes is unreadable and fails.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
