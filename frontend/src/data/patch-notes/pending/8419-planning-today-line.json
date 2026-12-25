@@ -3,17 +3,16 @@
     {
       "category": "new",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "planning_v2_default_8419",
+      "rollout": "live",
       "topic": "Planning",
       "area": "races",
       "en": {
         "title": "Today's races at the top of the week",
-        "body": "The new planning page now opens the week with today's races, so you can see at once which squads still need riders."
+        "body": "Today's races now sit at the top of the new planning page, so you can see at once which squads still need riders."
       },
       "da": {
         "title": "Dagens løb øverst i ugen",
-        "body": "Den nye planlægningsside viser nu dagens løb øverst i ugen, så du med det samme kan se, hvilke trupper der mangler ryttere."
+        "body": "Dagens løb står nu øverst på den nye planlægningsside, så du med det samme ser, hvilke trupper der mangler ryttere."
       },
       "refs": [
         8419
