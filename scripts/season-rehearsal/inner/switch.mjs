@@ -1,11 +1,27 @@
 // Turns one of the switches a case compares, on the copy.
-import { argument, openDatabase, run } from './lib.mjs';
+//   --part=on    are auctions across the season and gradual aging on, as the game itself reads them? Ends the preparation if not
+//   --part=used  the same after a cutover, and did that cutover use both?
+import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 
 const SWITCHES = ['auctions_cross_season_8875', 'gradual_aging_8531', 'rider_track_8737', 'training_train_now_bonus'];
+// Only a cutover with the switch on pauses the auctions, and only one with the switch on plans the aging.
+export const NOT_USED = `SELECT (NOT EXISTS (SELECT 1 FROM season_auction_pauses_8875 WHERE from_season_id = '${S6}'))::int
+  + (NOT EXISTS (SELECT 1 FROM rider_aging_plan WHERE season_id = '${S7}'))::int`;
 
-await run(async () => {
-  const [key, value] = [argument('key'), argument('value')];
-  if (!SWITCHES.includes(key) || !['on', 'off'].includes(value)) throw new Error('switch');
+if (process.argv[1]?.endsWith('switch.mjs')) await run(async () => {
+  const [key, value, part] = [argument('key'), argument('value'), argument('part')];
   const db = await openDatabase();
+  if (part) {
+    if (!['on', 'used'].includes(part)) throw new Error('part');
+    const game = await openGame();
+    const { isAuctionsCrossSeasonOn } = await import('/app/backend/lib/auctionSeasonLimit8875.ts');
+    const { isGradualAgingOn } = await import('/app/backend/lib/gradualAging8531.ts');
+    const off = [await isAuctionsCrossSeasonOn(game), await isGradualAgingOn(game)].filter((on) => on !== true).length;
+    result('W01', off);
+    if (part === 'used') result('W02', await db.count(NOT_USED));
+    else if (off) throw new Error('the switches are not on');
+    return;
+  }
+  if (!SWITCHES.includes(key) || !['on', 'off'].includes(value)) throw new Error('switch');
   await db.query('INSERT INTO app_config (key, value) VALUES ($1, to_jsonb($2::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, value]);
 });

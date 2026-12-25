@@ -9,7 +9,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { formatLine, GROUPS, isValidResult, MAX_COUNT } from './report.mjs';
+import { formatLine, GROUPS, isValidResult, MAX_COUNT, SWITCHED_ON } from './report.mjs';
 import { judge } from './network-proof.mjs';
 import { HELPER_SCHEMAS } from './dump.mjs';
 
@@ -78,7 +78,7 @@ export function readResults(lines) {
   for (const line of lines) {
     let result = null;
     try { result = JSON.parse(line); } catch { /* counted below */ }
-    if (!isValidResult(result) || shown.has(result.check) || !/^[ABCDEFGHIJKLMQRSTX]/.test(result.check)) { rejected += 1; continue; }
+    if (!isValidResult(result) || shown.has(result.check) || !/^([ABCDEFGHIJKLMQRSTX]|W0[12])/.test(result.check)) { rejected += 1; continue; }
     shown.set(result.check, { check: result.check, verdict: result.verdict, violations: result.violations, seconds: TIMED.test(result.check) ? result.seconds : 0 });
   }
   return { shown: [...shown.values()], rejected };
@@ -114,7 +114,15 @@ export function casesOf(run, plan) {
     return { prepare: validateSteps(plan.cases.P0.slice(0, shared)), cases: [['P0', steps], ['P0', steps]], reset: true };
   }
   const names = Object.hasOwn(GROUPS, run) ? GROUPS[run] : [run];
-  return { prepare: validateSteps(plan.prepare), cases: names.map((name) => [name, validateSteps(plan.cases[name])]), reset: Object.hasOwn(GROUPS, run) };
+  let { prepare } = plan;
+  let proof = [];
+  if (run === SWITCHED_ON) {
+    // Before the first snapshot, so the switches are on in every state a case can begin from.
+    const first = prepare.findIndex(({ op }) => op === 'snapshot');
+    prepare = [...prepare.slice(0, first), ...plan.switchesOn, ...prepare.slice(first)];
+    proof = plan.switchesProof;
+  }
+  return { prepare: validateSteps(prepare), cases: names.map((name) => [name, validateSteps([...plan.cases[name], ...proof])]), reset: Object.hasOwn(GROUPS, run) };
 }
 
 export class Rehearsal {

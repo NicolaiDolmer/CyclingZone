@@ -10,6 +10,14 @@
       {"op":"node","check":"O05","script":"settle.mjs","args":[],"timeoutS":3600},
       {"op":"snapshot","check":"O06","name":"base"}
     ],
+  "switchesOn": [
+      {"op":"node","check":"W04","script":"switch.mjs","args":["--key=auctions_cross_season_8875","--value=on"],"timeoutS":120},
+      {"op":"node","check":"W05","script":"switch.mjs","args":["--key=gradual_aging_8531","--value=on"],"timeoutS":120},
+      {"op":"node","check":"W06","script":"switch.mjs","args":["--part=on"],"timeoutS":120}
+    ],
+  "switchesProof": [
+      {"op":"node","check":"W07","script":"switch.mjs","args":["--part=used"],"timeoutS":120,"goOn":true}
+    ],
   "cases": {
     "P0": [
       {"op":"clock","check":"O01","at":"2026-12-26T15:59:00Z"},

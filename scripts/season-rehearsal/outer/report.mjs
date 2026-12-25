@@ -12,10 +12,12 @@ import { CHECKS } from './numbers.mjs';
 
 // Several cases on one copy of production, one after the other. Each has its own name in the log; the
 // group's name is on the copy, the preparation and the closing proof. Split by measured time.
-export const GROUPS = Object.freeze({
-  S1: Object.freeze(['G12', 'G11', 'G10', 'G5', 'G8']),
-  S2: Object.freeze(['K1', 'G6', 'G6B']),
-});
+const S1 = Object.freeze(['G12', 'G11', 'G10', 'G5', 'G8']);
+const S2 = Object.freeze(['K1', 'G6', 'G6B']);
+export const GROUPS = Object.freeze({ S1, S2, S3: Object.freeze([...S1, ...S2]) });
+// Here auctions across the season (#8875) and gradual aging (#8531) are on from the start, on the copy
+// alone, and every case ends with the proof that they were (inner/switch.mjs).
+export const SWITCHED_ON = 'S3';
 export const RUNS = Object.freeze(['P0', 'K1', 'G5', 'G6', 'G6B', 'G8', 'G10', 'G11', 'G12', 'RT', ...Object.keys(GROUPS)]);
 export const VERDICTS = Object.freeze({ pass: 'bestået', fail: 'ikke bestået', skip: 'ikke prøvet' });
 export const MAX_COUNT = 9_999;
