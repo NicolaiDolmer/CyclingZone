@@ -6,6 +6,7 @@
       "category": "new",
       "audience": "player",
       "rollout": "beta_to_live",
+      "replaces": "7.717#0",
       "topic": "Season change",
       "area": "interface",
       "en": {

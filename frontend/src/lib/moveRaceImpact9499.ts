@@ -2,7 +2,6 @@
 // Serveren afgør reglen; her vælges kun, hvad dialogen viser, og i hvilken rækkefølge.
 import { formatClock24, intlLocale } from "./intlLocale.ts";
 
-const GAME_TZ = "Europe/Copenhagen";
 /** Så mange løb nævnes ved navn; resten tælles ("og 4 mere"). */
 export const MAX_NAMED_RACES = 3;
 /** Løb under minimum går forud og må fylde lidt mere; de nærmeste først. */
@@ -15,13 +14,13 @@ export interface MoveRaceImpact {
   races: MoveRace[];
 }
 
-/** "17 Dec, 15:00" i spillets tid; tom streng uden starttid. */
+/** "17 Dec, 15:00" i spillerens egen tid (#9090); tom streng uden starttid. */
 export function raceStartLabel(startsAt: string | null | undefined, language: string): string {
   if (!startsAt) return "";
   const date = new Date(startsAt);
   if (Number.isNaN(date.getTime())) return "";
-  const day = new Intl.DateTimeFormat(intlLocale(language), { timeZone: GAME_TZ, day: "numeric", month: "short" }).format(date);
-  return `${day}, ${formatClock24(date, GAME_TZ)}`;
+  const day = new Intl.DateTimeFormat(intlLocale(language), { day: "numeric", month: "short" }).format(date);
+  return `${day}, ${formatClock24(date)}`;
 }
 
 /** De første løb ved navn, antallet af resten, og de løb holdet ikke længere kan starte i. */

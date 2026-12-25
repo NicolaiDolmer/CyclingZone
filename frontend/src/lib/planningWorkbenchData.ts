@@ -283,6 +283,17 @@ export function loadStageProfiles(raceId: string): Promise<StageProfileRow[]> {
   return hit;
 }
 
+/** Sidste etapes starttidspunkt, til løbets slutdato på spillerens eget ur (#9090). Null = ukendt. */
+export async function loadLastStageStart(raceId: string): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.from("race_stage_schedule").select("scheduled_at")
+      .eq("race_id", raceId).order("scheduled_at", { ascending: false }).limit(1);
+    return error ? null : (data?.[0]?.scheduled_at ?? null);
+  } catch {
+    return null;
+  }
+}
+
 const TERRAIN_CHUNK = 25; // 25 loeb x op til 21 etaper holder sig under PostgREST's 1000-raekkers graense
 
 /**

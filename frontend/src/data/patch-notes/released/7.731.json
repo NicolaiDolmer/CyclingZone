@@ -1,4 +1,6 @@
 {
+  "version": "7.731",
+  "date": "2026-12-25",
   "changes": [
     {
       "category": "improved",
@@ -15,7 +17,9 @@
         "title": "Find ryttere fra din tomme ønskeliste",
         "body": "Følger du ingen endnu, viser din ønskeliste nu ryttere på auktion med pris og resterende tid. Tryk på stjernen for at følge en. Har du ikke sendt nogen transfertilbud, viser Sendte tilbud ryttere, som andre hold har til salg."
       },
-      "refs": [9447]
+      "refs": [
+        9447
+      ]
     }
   ]
 }

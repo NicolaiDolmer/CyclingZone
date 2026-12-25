@@ -3,12 +3,13 @@ import type { TFunction } from "i18next";
 import { formatClock24 } from "../../../lib/intlLocale.ts";
 import { divisionLabel } from "../../../lib/divisionLabel.ts";
 import { formatDate } from "../../../lib/intl.js";
-import { RACE_TIMEZONE, relativeDayKey } from "../../../lib/stageScheduleConfig.js";
+import { relativeDayKey } from "../../../lib/stageScheduleConfig.js";
 import type { CentreDivision } from "../../../data/raceCentreData.ts";
 import type { CentreRace, SelectionStatus } from "./raceCentreModel.ts";
 
 export const raceHref = (race: CentreRace) => `/races/${race.raceId}?stage=${race.stageNumber}`;
-export const clockTime = (ms: number) => formatClock24(ms, RACE_TIMEZONE);
+/** Klokkeslæt i spillerens egen tid, som på Dashboard (#9090). */
+export const clockTime = (ms: number) => formatClock24(ms);
 
 /** "Etape 5 af 8 · Division 2 A" */
 export function raceMeta(race: CentreRace, divisions: readonly CentreDivision[], t: TFunction): string {
@@ -19,12 +20,17 @@ export function raceMeta(race: CentreRace, divisions: readonly CentreDivision[],
   ].filter(Boolean).join(" · ");
 }
 
+const ownDayKey = (ms: number, nowMs: number) =>
+  relativeDayKey(new Date(ms), new Date(nowMs), new Intl.DateTimeFormat().resolvedOptions().timeZone);
+/** Er løbet i dag på spillerens eget ur? Spillets dag kan være en anden langt fra Danmark. */
+export const startsOnOwnToday = (ms: number, nowMs: number) => ownDayKey(ms, nowMs) === "today";
+
 /** "I dag kl. 19:00", "I morgen kl. 12:00" eller "lørdag 24. december kl. 12:00" */
 export function startText(ms: number, nowMs: number, t: TFunction): string {
-  const relative = relativeDayKey(new Date(ms), new Date(nowMs));
+  const relative = ownDayKey(ms, nowMs);
   const day = relative
     ? t(`detail.stageSchedule.${relative}`)
-    : formatDate(new Date(ms), null as unknown as string, { weekday: "long", day: "numeric", month: "long", timeZone: RACE_TIMEZONE });
+    : formatDate(new Date(ms), null as unknown as string, { weekday: "long", day: "numeric", month: "long" });
   return t("raceCentre.v2.startsAt", { day: day.charAt(0).toUpperCase() + day.slice(1), time: clockTime(ms) });
 }
 
