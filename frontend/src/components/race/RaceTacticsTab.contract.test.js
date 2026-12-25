@@ -116,11 +116,26 @@ test("ét gem rammer begge endpoints for den åbne etape", () => {
 });
 
 test("en låst etape kan åbnes, men aldrig gemmes", () => {
-  assert.match(source, /if \(stageLocked\) return;/);
+  assert.match(source, /if \(stageLocked \|\| !dirty\) return;/);
   assert.match(source, /const dirty = !stageLocked &&/);
   // Vælgerens knapper er IKKE disabled på låste etaper — man skal kunne se
   // tilbage på hvad man sendte dem ud med.
   assert.doesNotMatch(source, /disabled=\{locked \|\| saving\}/);
+});
+
+test("#8355: uden ændringer er Gem kun åben, når et svar om kaptajnen mangler, og så gemmes intet", () => {
+  // Samme regel på begge gem-knapper (klassisk kort og fælles panel).
+  assert.equal(source.split('!(dirty || roleQuestionOpen) || saving || status === "conflict"').length - 1, 2);
+  // Kun rollevælgeren kan åbne knappen, og kun mens dens spørgsmål er ubesvaret.
+  assert.match(source, /const \[roleQuestionOpen, setRoleQuestionOpen\] = useState\(false\);/);
+  assert.equal(source.split("setRoleQuestionOpen").length - 1, 1 + source.split("onAsking={setRoleQuestionOpen}").length - 1);
+  assert.match(source, /const unanswered = askRole != null && losingFor\(askRole\) != null;/);
+  assert.match(source, /if \(!unanswered\) return undefined;\s*onAsking\?\.\(true\);\s*return \(\) => onAsking\?\.\(false\);/);
+  // save(): først spørgsmålet, så låst eller uændret, og først derefter noget til serveren.
+  const save = source.slice(source.indexOf("async function save()"));
+  const at = ["if (question) {", "if (stageLocked || !dirty) return;", "await authHeaders()"].map((part) => save.indexOf(part));
+  assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "rækkefølgen i save()");
+  assert.match(save.slice(at[0], at[1]), /\.focus\(\); return; \}/);
 });
 
 // ── #4992: rute-match pr. etape ──────────────────────────────────────────────
@@ -302,7 +317,7 @@ test("#8297/#8298: panelet bruger samme gem, kopi, holdplaner og spærrede valg 
   assert.ok(panelV6c.length > 0, "renderPanelV6c findes");
   has(panelV6c, "onSave: save,");
   has(panelV6c, "onCopy: copyToNextStage,");
-  has(panelV6c, 'saveDisabled: !dirty || saving || status === "conflict",');
+  has(panelV6c, 'saveDisabled: !(dirty || roleQuestionOpen) || saving || status === "conflict",');
   has(panelV6c, "onApply={applyReadyPlan}");
   has(panelV6c, "onStep={(id, step) => pickIntention(id, step)}");
   has(panelV6c, "const key = effortBlockedKey(rider, step);");
