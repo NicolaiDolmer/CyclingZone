@@ -23,7 +23,7 @@ test("kontakten er registreret i backend, seedet off og står i FEATURE_REGISTRY
 
 test("hver menurute har et menuord på dansk og engelsk", () => {
   const routes = [
-    "/notifications", "/forum", "/team", "/squads/u23", "/squads/junior", "/training",
+    "/notifications", "/forum", "/training",
     "/academy", "/sponsors", "/klub", "/planning", "/planning/workbench", "/riders", "/auctions",
     "/transfers", "/watchlist", "/scouting", "/resultater", "/standings", "/seasons", "/profile",
     "/pro", "/help", "/rules", "/patch-notes", "/roadmap",
@@ -43,18 +43,30 @@ test("transferlisten har sit eget menuord, og gamle titler med oplysning gemmes"
   assert.equal(menuEntryFor("/transfers", "?tab=market")?.key, "transferList");
   assert.equal(menuEntryFor("/transfers", "?tab=sent")?.key, "transfers");
   assert.equal(menuEntryFor("/seasons/abc")?.key, "seasons");
-  for (const route of ["/team", "/squads/u23", "/squads/junior", "/seasons"]) {
-    assert.equal(menuEntryFor(route)?.keepTitle, true, route);
-  }
+  assert.equal(menuEntryFor("/seasons")?.keepTitle, true);
   assert.equal(menuEntryFor("/riders/")?.keepTitle, false);
 });
 
 test("sider for én rytter, ét hold eller ét løb og de udeladte sider beholder deres navn", () => {
   for (const route of [
     "/riders/abc", "/teams/abc", "/managers/abc", "/races/abc", "/forum/abc", "/compare",
-    "/dashboard", "/board", "/finance", "/race-centre",
+    "/dashboard", "/team", "/squads/u23", "/squads/junior", "/board", "/finance", "/race-centre",
   ]) {
     assert.equal(menuEntryFor(route), null, route);
+  }
+});
+
+test("Hjælp bruger menuens navne, ikke de gamle sidetitler", () => {
+  const old: Record<string, RegExp> = {
+    // "talentspejder" med lille er personalerollen, "Talentspejderen" en bestyrelsestype.
+    da: /Talentspejder(?!en)|[Rr]ytterdatabase|Min Profil|Profil, (?:Discord|Beta)/,
+    en: /rider database|My Profile|Profile, (?:Discord|Beta)/i,
+    es: /base de datos de ciclistas|Mi perfil|Perfil, (?:Integración|Grupo)/i,
+    fr: /base des coureurs|Mon profil|Profil, (?:Intégration|Groupe)/i,
+    nl: /rennersdatabase|Mijn profiel|Profiel, (?:Discord|Beta)/i,
+  };
+  for (const [lang, pattern] of Object.entries(old)) {
+    assert.equal(read("frontend", "public", "locales", lang, "help.json").match(pattern)?.[0] ?? null, null, lang);
   }
 });
 

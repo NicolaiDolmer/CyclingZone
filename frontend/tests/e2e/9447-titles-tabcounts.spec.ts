@@ -1,6 +1,6 @@
 // #9447 (ejer 22/12, fælles valg 8, og 25/12) · Kontakten titles_tabcounts_9447.
-// Slukket: siderne står som før. Tændt: titlen er menuens ord, og holdnavnet står under
-// titlen. Dashboard beholder holdnavnet som titel, og fanerne er ens i begge stillinger.
+// Slukket: siderne står som før. Tændt: titlen er menuens ord. Dashboard, Mit Hold, U23 og
+// Junior beholder holdnavnet som titel, og fanerne er ens i begge stillinger.
 //
 // Med TITLES_SHOTS=<mappe> gemmes før/efter-billeder på 1440 og 390 px med rød
 // ramme om titel, undertitel og faner.
@@ -12,7 +12,7 @@ const PAGES = [
   { id: "dashboard", path: "/dashboard", off: null, on: null },
   { id: "ryttere", path: "/riders", off: "Rytterdatabase", on: "Ryttere" },
   { id: "oenskeliste", path: "/watchlist", off: "Talentspejder", on: "Ønskeliste" },
-  { id: "mit-hold", path: "/team", off: null, on: "Mit Hold" },
+  { id: "mit-hold", path: "/team", off: null, on: null },
   { id: "auktioner", path: "/auctions", off: "Auktioner", on: "Auktioner" },
   { id: "overblik", path: "/resultater", off: "Resultater", on: "Overblik" },
   { id: "indstillinger", path: "/profile", off: "Min Profil", on: "Indstillinger" },
@@ -33,7 +33,7 @@ const PAGES = [
   { id: "rangliste", path: "/standings", off: null, on: null },
   { id: "saesoner", path: "/seasons", off: null, on: null },
   { id: "pro", path: "/pro", off: null, on: null },
-  { id: "hjaelp", path: "/help", off: null, on: null },
+  { id: "hjaelp", path: "/help?section=watchlist", off: null, on: null },
   { id: "regler", path: "/rules", off: null, on: null },
   { id: "patchnoter", path: "/patch-notes", off: null, on: null },
   { id: "auktionshistorik", path: "/auctions/history", off: null, on: null },
@@ -93,11 +93,8 @@ for (const viewport of VIEWPORTS) {
         const heading = page.locator("main h1").first();
         const expected = on ? spec.on : spec.off;
         if (expected) await expect(heading).toHaveText(expected);
-        else if (spec.id === "dashboard" || spec.id === "mit-hold") await expect(heading).toContainText(TEST_TEAM.name);
-        if (on && spec.id === "mit-hold") await expect(page.locator("main header p").first()).toContainText(TEST_TEAM.name);
-        // Holdtypen står i titlen og én gang under den, ikke også efter holdnavnet.
-        if (on && spec.id === "u23") await expect(page.locator("main header p").first()).toHaveText(`${TEST_TEAM.name} · U23-hold, ryttere på 22 år og yngre`);
-        if (on && spec.id === "junior") await expect(page.locator("main header p").first()).toHaveText(`${TEST_TEAM.name} · Juniorhold, ryttere på 18 år og yngre`);
+        else if (["dashboard", "mit-hold", "u23", "junior"].includes(spec.id)) await expect(heading).toContainText(TEST_TEAM.name);
+        if (["mit-hold", "u23", "junior"].includes(spec.id)) await expect(page.locator("main header p").first()).not.toContainText(TEST_TEAM.name);
         if (spec.id === "auktioner") {
           const all = page.locator("main [role=tab]").nth(1);
           await expect(all).toHaveText(/^Alle \(\d+\)$/);

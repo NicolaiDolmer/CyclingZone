@@ -95,7 +95,7 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
 
   return (
     <div className="max-w-[1600px] mx-auto" data-testid={`squad-page-${squad}`}>
-      <PageHeader title={title} menuDetail={team?.name || undefined} subtitle={t(`page.subtitle.${squad}`)} actions={optOutControl("header")} />
+      <PageHeader title={title} subtitle={t(`page.subtitle.${squad}`)} actions={optOutControl("header")} />
 
       {status === "error" ? (
         <ErrorState

@@ -16,7 +16,7 @@ Nyeste står først. "Brug" er min anbefaling, ikke en ejerbeslutning, medmindre
 | # | Den ene regel | Den anden regel | Brug |
 |---|---|---|---|
 | M1 | Ejeren nu: må ikke blive dårligere "på et eneste område". Samme i TASTE P24 (8/12) | Forslaget om at fjerne syv kort. Spurgt to gange, **ikke besvaret med ja** | Intet kort forsvinder uden ejerens ja. Hvert bud viser, hvor hvert af dagens kort er blevet af |
-| M2 | Dashboard beholder holdnavnet som titel (ejer 25/12, #9447). Det afløser "Dashboard" som titel fra 22/12. De øvrige sider får menuens ord bag `titles_tabcounts_9447` | Som koden og TASTE P4 | 25/12 |
+| M2 | Dashboard, Mit Hold, U23 og Junior beholder holdnavnet som titel (ejer 25/12, #9447). Det afløser "Dashboard" som titel fra 22/12. De øvrige sider får menuens ord bag `titles_tabcounts_9447` | Som koden og TASTE P4 | 25/12 |
 | M3 | Tom side viser rigtigt indhold, ellers én rolig linje med grå knap, uden stiplet kasse og ikon (22/12, Fælles 5) | TASTE P6 og PAGE_TEMPLATES: ikon, handling, faktum, knap | 22/12. Kravet om, at teksten er en handling, består |
 | M4 | Luft: 14 px inde i kort, 10 px mellem kort, lidt ekstra over nye grupper (17/12, #9061). Ikke bygget | PAGE_TEMPLATES: 20 px (16 på telefon) og 14 px | 17/12 |
 | M5 | Skrift: IBM Plex Sans til tekst og tal, Bebas kun til det store navn (17/12). "Ja, byg den" 22/12 (#8698), nyt ja kræves før den går live | TASTE og PAGE_TEMPLATES: Inter Tight | Vis bud i IBM Plex Sans, og skriv det på billedet |

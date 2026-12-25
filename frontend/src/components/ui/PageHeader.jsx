@@ -18,11 +18,10 @@ import Skeleton from "./Skeleton.jsx";
  *   mobileActionsBelow?: boolean,
  *   actionsInTitleRow?: boolean,
  *   ownTitle?: boolean,
- *   menuDetail?: import("react").ReactNode,
  *   [key: string]: any,
  * }} props
  */
-export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ownTitle = false, menuDetail = undefined, ...rest }) {
+export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, actions = null, className = "", mobileActionsBelow = false, actionsInTitleRow = false, ownTitle = false, ...rest }) {
   const menuHeading = useMenuHeading();
   // ownTitle: en underside uden eget menupunkt (Holdstrategi) beholder sit eget navn.
   const menu = ownTitle ? null : menuHeading;
@@ -32,9 +31,7 @@ export default function PageHeader({ title: pageTitle, subtitle: pageSubtitle, a
     title = menu.title;
     const isPlaceholder = isValidElement(pageTitle) && pageTitle.type === Skeleton;
     if (menu.keepTitle && pageTitle && pageTitle !== menu.title && !isPlaceholder) {
-      // menuDetail: når titlen gentager menuens ord ("Holdnavn U23"), står kun resten her.
-      const detail = menuDetail ?? pageTitle;
-      subtitle = pageSubtitle ? <>{detail} · {pageSubtitle}</> : detail;
+      subtitle = pageSubtitle ? <>{pageTitle} · {pageSubtitle}</> : pageTitle;
     }
   }
   // Spor 9: the action sits in the title's own row (top right corner) and the row

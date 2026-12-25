@@ -37,7 +37,7 @@
       },
       "mobileTables": {
         "title": "Tabeller på mobil",
-        "text": "På mobil viser tabeller som din trup, ranglister og rytterdatabasen navnekolonnen plus tre centrale tal ad gangen i stedet for en bred tabel du skal scrolle sidelæns i. Chips over tabellen lader dig skifte hvilke tre tal der vises, og dit valg huskes separat for hver tabel. Tryk på \"Fuld tabel\" for at åbne alle kolonner på én gang, med navnekolonnen låst mens du scroller gennem resten."
+        "text": "På mobil viser tabellerne på fx Mit Hold, Ranglister og Ryttere navnekolonnen plus tre centrale tal ad gangen i stedet for en bred tabel du skal scrolle sidelæns i. Chips over tabellen lader dig skifte hvilke tre tal der vises, og dit valg huskes separat for hver tabel. Tryk på \"Fuld tabel\" for at åbne alle kolonner på én gang, med navnekolonnen låst mens du scroller gennem resten."
       },
       "keyboardShortcuts": {
         "title": "Tastaturgenveje",
@@ -229,7 +229,7 @@
       },
       "sellOnTransferList": {
         "title": "Sælg via transferlisten",
-        "text": "Du kan sætte dine egne ryttere til salg til en fast pris, enten fra Min trup eller direkte fra rytterens profilside. Mens en rytter er på listen, kan du til enhver tid redigere prisen eller fjerne listingen, både fra Transfers-siden og fra rytterens profil. Købere kan sortere OG filtrere markedet efter udbudspris, ud over at sortere efter nyeste."
+        "text": "Du kan sætte dine egne ryttere til salg til en fast pris, enten fra Mit Hold eller direkte fra rytterens profilside. Mens en rytter er på listen, kan du til enhver tid redigere prisen eller fjerne listingen, både fra Transfers-siden og fra rytterens profil. Købere kan sortere OG filtrere markedet efter udbudspris, ud over at sortere efter nyeste."
       },
       "autoAcceptPrice": {
         "title": "Auto-pris: bud på din pris starter en auktion",
@@ -299,11 +299,11 @@
       },
       "namesAndInit": {
         "title": "Holdnavn og managernavn",
-        "text": "På Min Profil kan du gemme eller rette både holdnavn og managernavn. Hvis din konto tidligere blev oprettet uden et rigtigt hold, kan du også initialisere holdet herfra ved at gemme holdinfo."
+        "text": "Under Indstillinger kan du gemme eller rette både holdnavn og managernavn. Hvis din konto tidligere blev oprettet uden et rigtigt hold, kan du også initialisere holdet herfra ved at gemme holdinfo."
       },
       "accountSettings": {
         "title": "Skift brugernavn eller email",
-        "text": "Under Min Profil, Konto kan du skifte dit brugernavn og din email. Et brugernavn er 3-20 tegn (bogstaver, tal, understreg eller bindestreg) og skal være unikt. Når du skifter email, sender jeg et bekræftelseslink til den nye adresse; skiftet træder først i kraft, når du klikker på linket, så dit login virker indtil da."
+        "text": "Under Indstillinger, Konto kan du skifte dit brugernavn og din email. Et brugernavn er 3-20 tegn (bogstaver, tal, understreg eller bindestreg) og skal være unikt. Når du skifter email, sender jeg et bekræftelseslink til den nye adresse; skiftet træder først i kraft, når du klikker på linket, så dit login virker indtil da."
       },
       "theme": {
         "title": "Tema (lyst / mørkt)",
@@ -399,14 +399,14 @@
         "steps": [
           "I Discord: Indstillinger, Avanceret, Aktivér Udviklertilstand.",
           "Højreklik på dit eget navn et sted i Discord og vælg 'Kopiér bruger-ID'.",
-          "I Cycling Zone: gå til Profil, Discord Integration og indsæt dit ID i feltet. Klik 'Gem Discord ID'.",
+          "I Cycling Zone: gå til Indstillinger, Discord Integration og indsæt dit ID i feltet. Klik 'Gem Discord ID'.",
           "Sørg for at du deler en server med Cycling Zone-botten, og at 'Tillad direkte beskeder fra serverens medlemmer' er slået til på den server.",
           "Klik 'Send test-DM' for at verificere at det virker."
         ]
       },
       "optOut": {
         "title": "Slå DMs fra (opt-out)",
-        "text": "Hvis du ikke vil have private beskeder fra botten, kan du slå 'Modtag DMs ved person-rettede events' fra under Profil, Discord Integration. In-app notifikationerne bliver ved med at virke. Person-rettet info (overbud, vundne auktioner, transfer-tilbud/-svar) postes ikke i den fælles kanal, den er forbeholdt broadcasts."
+        "text": "Hvis du ikke vil have private beskeder fra botten, kan du slå 'Modtag DMs ved person-rettede events' fra under Indstillinger, Discord Integration. In-app notifikationerne bliver ved med at virke. Person-rettet info (overbud, vundne auktioner, transfer-tilbud/-svar) postes ikke i den fælles kanal, den er forbeholdt broadcasts."
       },
       "whenDmsSent": {
         "title": "Hvornår sendes der DMs?",
@@ -499,18 +499,18 @@
       }
     },
     "watchlist": {
-      "label": "Talentspejder",
+      "label": "Ønskeliste",
       "whatWatchlist": {
-        "title": "Hvad er Talentspejder?",
-        "text": "Talentspejder er din private ønskeliste over ryttere du følger med i. Listen er kun synlig for dig."
+        "title": "Hvad er ønskelisten?",
+        "text": "Ønskelisten er din private liste over ryttere, du følger med i. Listen er kun synlig for dig."
       },
       "howToAdd": {
         "title": "Sådan tilføjer du en rytter",
         "steps": [
-          "Find en rytter i Rytterdatabasen eller på en rytters statistikside.",
+          "Find en rytter på siden Ryttere eller på en rytters statistikside.",
           "Klik på ☆ stjernen ved siden af rytterens navn.",
           "Stjernen bliver gul (★) og rytteren er nu på din liste.",
-          "Gå til Talentspejder i menuen for at se din fulde liste."
+          "Gå til Ønskeliste i menuen for at se din fulde liste."
         ]
       },
       "saleNotification": {
@@ -526,7 +526,7 @@
         "text": "På en rytters statistikside kan du se 'X managere følger denne rytter'. Dette viser det samlede antal managere der har rytteren på deres ønskeliste, uden at afsløre hvem. Brug dette som et signal om efterspørgsel."
       },
       "features": {
-        "title": "Funktioner i Talentspejder",
+        "title": "Funktioner på ønskelisten",
         "text": "Du kan sortere og filtrere dine gemte ryttere på alle stats, Værdi, løn, alder, U25/U23 og fri agent. Du kan tilføje private noter til hver rytter. På fri agents kan du starte en auktion direkte fra ønskelisten."
       }
     },
@@ -564,7 +564,7 @@
       },
       "racesAndResults": {
         "title": "Løb og resultater",
-        "text": "Løb afvikles af Cycling Zones race-motor. Den simulerer hver etape ud fra rytternes evner, form og taktik, og skriver derefter stillingen og præmiepengene automatisk. Præmiepengene lander på dit holds balance, så snart et løb er finaliseret. Du kan følge alle resultater under Resultater, hvor fanen Seneste viser de løb der er kørt færdigt i din division. Mens et etapeløb er i gang, viser løbssiden også den fulde løbende stilling efter hver kørt etape: GC, point, bjerg, ungdom og hold. Slut-GC er altid summen af de publicerede etape-gaps, så du selv kan regne efter. Du får en in-app-notifikation efter hver etape du deltager i, ikke kun den sidste, så et flerdages-løb aldrig går i stå."
+        "text": "Løb afvikles af Cycling Zones race-motor. Den simulerer hver etape ud fra rytternes evner, form og taktik, og skriver derefter stillingen og præmiepengene automatisk. Præmiepengene lander på dit holds balance, så snart et løb er finaliseret. Du kan følge alle resultater under Resultater > Overblik, hvor fanen Seneste viser de løb der er kørt færdigt i din division. Mens et etapeløb er i gang, viser løbssiden også den fulde løbende stilling efter hver kørt etape: GC, point, bjerg, ungdom og hold. Slut-GC er altid summen af de publicerede etape-gaps, så du selv kan regne efter. Du får en in-app-notifikation efter hver etape du deltager i, ikke kun den sidste, så et flerdages-løb aldrig går i stå."
       },
       "raceCentre": {
         "title": "Race Centre",
@@ -974,7 +974,7 @@
       },
       "prizeMoney": {
         "title": "Præmiepenge fra løb",
-        "text": "Hvert resultat der tilhører en rytter på dit hold genererer præmiepenge: point for placeringen × {prizePerPoint} CZ$. Præmiepengene udbetales automatisk til dit holds balance når admin finaliserer resultaterne og vises som 'prize'-transaktion i din finance-log. Point til sæsonranglisten og præmier beregnes separat: pointene bestemmer ranglisten, mens CZ$-præmien kun påvirker din balance. Løb uden løbsklasse genererer ingen præmiepenge. Se den fulde pointtabel under Resultater, Point & præmier."
+        "text": "Hvert resultat der tilhører en rytter på dit hold genererer præmiepenge: point for placeringen × {prizePerPoint} CZ$. Præmiepengene udbetales automatisk til dit holds balance når admin finaliserer resultaterne og vises som 'prize'-transaktion i din finance-log. Point til sæsonranglisten og præmier beregnes separat: pointene bestemmer ranglisten, mens CZ$-præmien kun påvirker din balance. Løb uden løbsklasse genererer ingen præmiepenge. Se den fulde pointtabel under Resultater > Overblik, Point & præmier."
       },
       "divisionBonus": {
         "title": "Divisionsbonus ved sæsonafslutning",
@@ -1106,7 +1106,7 @@
       },
       "fullTable": {
         "title": "Den fulde pointtabel",
-        "text": "Under Resultater, Point & præmier finder du alle løbsklassers komplette point- og præmieskala med alle pladser.",
+        "text": "Under Resultater > Overblik, Point & præmier finder du alle løbsklassers komplette point- og præmieskala med alle pladser.",
         "ctaLabel": "Åbn Point & præmier",
         "ctaTo": "/resultater?tab=points",
         "disclaimer": "Præmiebeløb kan stadig justeres i løbet af den åbne beta."
@@ -1192,7 +1192,7 @@
       },
       "salary": {
         "title": "Løn",
-        "text": "Hver rytters årsløn fastsættes ved signering ud fra hvad rytteren forventes at producere i indeværende sæson, og fryses derefter: den ændrer sig ikke automatisk efterhånden som rytteren udvikler sig. Værdi og løn svarer på to forskellige spørgsmål: værdien er prisen på rytterens fremtid, lønnen er omkostningen ved det han leverer lige nu. Unge talenter er derfor billige at have på lønningslisten, mens etablerede stjerner får løn der matcher deres niveau. Lønnen er synlig som en separat kolonne i Rytterdatabasen og på ønskelisten. Lønninger betales automatisk ved næste sæsons start, lige efter sponsor er udbetalt."
+        "text": "Hver rytters årsløn fastsættes ved signering ud fra hvad rytteren forventes at producere i indeværende sæson, og fryses derefter: den ændrer sig ikke automatisk efterhånden som rytteren udvikler sig. Værdi og løn svarer på to forskellige spørgsmål: værdien er prisen på rytterens fremtid, lønnen er omkostningen ved det han leverer lige nu. Unge talenter er derfor billige at have på lønningslisten, mens etablerede stjerner får løn der matcher deres niveau. Lønnen er synlig som en separat kolonne på siden Ryttere og på ønskelisten. Lønninger betales automatisk ved næste sæsons start, lige efter sponsor er udbetalt."
       },
       "reputation": {
         "title": "Rytterens omdømme",
@@ -1406,11 +1406,11 @@
       },
       "u25u23": {
         "title": "U25 og U23 ryttere",
-        "text": "U25-ryttere er 25 år og yngre i sæsonens referenceår (UCI-reglen), og U23-ryttere er 22 år og yngre. Du kan filtrere på U25/U23 i rytterdatabasen og ønskelisten."
+        "text": "U25-ryttere er 25 år og yngre i sæsonens referenceår (UCI-reglen), og U23-ryttere er 22 år og yngre. Du kan filtrere på U25/U23 på siden Ryttere og på ønskelisten."
       },
       "savedFilters": {
         "title": "Gemte filtre (Pro)",
-        "text": "Med Pro kan du gemme op til 10 filtre i rytterdatabasen. De gemmes på din konto, så den samme liste vises på din telefon, din computer og i enhver browser. Filtre, du før havde gemt i browseren, flytter selv over på kontoen. Dine gemte filtre står som knapper over listen og i filterpanelet; tryk på et for at bruge det."
+        "text": "Med Pro kan du gemme op til 10 filtre på siden Ryttere. De gemmes på din konto, så den samme liste vises på din telefon, din computer og i enhver browser. Filtre, du før havde gemt i browseren, flytter selv over på kontoen. Dine gemte filtre står som knapper over listen og i filterpanelet; tryk på et for at bruge det."
       },
       "championJerseys": {
         "title": "Mestertrøjer",
@@ -2164,7 +2164,7 @@
     },
     "riderSalaryView": {
       "q": "Hvordan ser jeg en rytters løn?",
-      "a": "Løn er en synlig kolonne i Rytterdatabasen og ønskelisten og kan sorteres og filtreres på. Du kan filtrere på løn-interval under 'Løn CZ$ (min-max)' i filterpanelet. En rytters løn er en fast andel af hans nuværende produktionsværdi, altså det spillet forventer han leverer i denne sæson med de evner han har nu. Den bygger ikke på hans markedsværdi: værdien prissætter hele hans resterende karriere, lønnen prissætter kun denne sæson. Andelen er den samme for alle hold i alle divisioner, så den samme rytter koster det samme uanset hvor han kører. En rytter hvis evner vokser bliver dyrere ved næste kontrakt, og en hvis evner falder bliver billigere. Én ting at vide før du forlænger: hans nuværende løn fryses i det øjeblik han skriver under, og flytter sig aldrig af sig selv, så hvis hans evner er vokset meget siden, kan forlængelsestilbuddet virke som et stort hop, selvom selve beregningen ikke har ændret sig."
+      "a": "Løn er en synlig kolonne på siden Ryttere og på ønskelisten og kan sorteres og filtreres på. Du kan filtrere på løn-interval under 'Løn CZ$ (min-max)' i filterpanelet. En rytters løn er en fast andel af hans nuværende produktionsværdi, altså det spillet forventer han leverer i denne sæson med de evner han har nu. Den bygger ikke på hans markedsværdi: værdien prissætter hele hans resterende karriere, lønnen prissætter kun denne sæson. Andelen er den samme for alle hold i alle divisioner, så den samme rytter koster det samme uanset hvor han kører. En rytter hvis evner vokser bliver dyrere ved næste kontrakt, og en hvis evner falder bliver billigere. Én ting at vide før du forlænger: hans nuværende løn fryses i det øjeblik han skriver under, og flytter sig aldrig af sig selv, så hvis hans evner er vokset meget siden, kan forlængelsestilbuddet virke som et stort hop, selvom selve beregningen ikke har ændret sig."
     },
     "riderDevelopment": {
       "q": "Hvor kan jeg se om en rytter udvikler sig?",
@@ -2312,10 +2312,10 @@
     },
     "seasonFinanceReport": {
       "q": "Hvad viser sæson-finansrapporten, og hvor finder jeg den?",
-      "a": "Sæson-finansrapporten er en dedikeret side per sæson som viser dit cashflow i den valgte sæson: hero-kortet øverst summer total indtægt + udgift + nettoresultat, to donut-diagrammer fordeler indtægter og udgifter på kategori (sponsor, præmiepenge, auktion-køb, løn osv.), top-3-listerne fremhæver dine største transaktioner i hver retning, og loan-portfolio-tabellen viser aktive lån med restgæld + næste sæsons forventede rente. Rapporten er privat: du ser kun din egen, og admins ser ét hold ad gangen via team-dropdown. Du finder rapporten under Historik-fanen på Finanser-siden, hvor en sæsonvælger lader dig skifte mellem dine sæsoner; sæson-snapshot-siden (/seasons) linker også direkte til den. Sponsor-modifier-kurven og direkte sammenligning med forrige sæson er først tilgængelig fra sæson 2, når der er mindst én lukket sæson at sammenligne mod."
+      "a": "Sæson-finansrapporten er en dedikeret side per sæson som viser dit cashflow i den valgte sæson: hero-kortet øverst summer total indtægt + udgift + nettoresultat, to donut-diagrammer fordeler indtægter og udgifter på kategori (sponsor, præmiepenge, auktion-køb, løn osv.), top-3-listerne fremhæver dine største transaktioner i hver retning, og loan-portfolio-tabellen viser aktive lån med restgæld + næste sæsons forventede rente. Rapporten er privat: du ser kun din egen, og admins ser ét hold ad gangen via team-dropdown. Du finder rapporten under Historik-fanen på Økonomi-siden, hvor en sæsonvælger lader dig skifte mellem dine sæsoner; sæson-snapshot-siden (/seasons) linker også direkte til den. Sponsor-modifier-kurven og direkte sammenligning med forrige sæson er først tilgængelig fra sæson 2, når der er mindst én lukket sæson at sammenligne mod."
     },
     "forecastCalculation": {
-      "q": "Hvordan beregnes prognosen for næste sæson på Finanser-siden?",
+      "q": "Hvordan beregnes prognosen for næste sæson på Økonomi-siden?",
       "a": "Prognosen viser én linje per indtægts-/udgiftskilde i stedet for ét samlet nettotal, så du kan se hvor tallet kommer fra. (1) Sponsor: det garanterede beløb i din sponsorkontrakt for den sæson. En aftale, du har valgt, tæller i alle de sæsoner, den løber. Har du ingen kontrakt for en sæson, regner jeg med den sikre aftale, du får, når du ikke vælger. For senere sæsoner bruger jeg dagens pris for den aftale, så det er et skøn: det rigtige tilbud kan ændre sig med din division og dine resultater. Kan jeg ikke hente den aftale, viser sponsor og nettoresultat en streg i stedet for et tal. Et parkeret hold får ingen sponsor. (2) Bestyrelse: bestyrelsens tillid hæver eller sænker garantien, og trækker en sponsor sig, sænker det den. (3) Jeg viser præmiepenge som mit estimat for dit hold, plus/minus 20 %. Det er et estimat, ikke et målt spænd eller en garanti. (4) Løn: for en prognose på sæson 1 eller 2 er det summen af dine nuværende rytteres lønninger som prissat i dag, fordi kontrakter er frosne ved signering; fra sæson 3 og frem er det lønnen i hver rytters kontrakt, fordi kontrakter ikke genberegnes ved sæsonskiftet. En rytter, hvis kontrakt udløber før den sæson, står med den løn, han får, hvis du forlænger ham: en fast andel af hans nuværende produktionsværdi, aldrig af hans markedsværdi. En rytter, der går på pension ved sæsonskiftet, tæller ikke med. (5) Divisions-upkeep: en driftsudgift bestemt af din division, ikke af din trup, som trækkes ved sæsonstart. Står den som Rejse og personale, betaler du den i stedet per seniorløbsdag dit hold stiller til start på, og linjen viser satsen gange det forventede antal løbsdage. Den står som sin egen linje, fordi du ikke kan ændre den ved at ansætte eller bygge. (6) Stab & faciliteter: kun det du selv har valgt at betale for, altså facilitets-vedligehold for eventuelle spor du har bygget og lønninger til eventuel stab du har ansat. Lånerenter (renten på dine aktive låns udestående gæld) vises som en ekstra linje når du har et aktivt lån, men den indgår IKKE i nettotallet ovenover: renten lægges oveni selve lånet i stedet for at blive trukket fra din saldo, så den vises for gennemsigtighedens skyld, ikke fordi den tælles med. Akademi-drift (den løbende omkostning per plads for akademi-ryttere) vises også som sin egen ekstra linje, og i modsætning til lånerenten INDGÅR den i nettoet. IKKE medregnet, fordi intet af det kan forudsiges pålideligt på forhånd: sæsonens variable sponsorindtægt per etape og sponsor-bonusklausuler (resultat-/mål-/signeringsbonus), fordi de afhænger af resultater du endnu ikke har opnået; engangs-begivenheder som op-/nedrykningsbonus, nedrykningsfaldskærmen eller et tvangssalg ved gældslofts-brud; og alt der afhænger af en beslutning du endnu ikke har truffet, for eksempel at købe eller sælge ryttere, ny facilitets-opførelse, ansætte eller fyre stab, akademi-optag, scout-missioner, at optage et lån, eller at afdrage lånets hovedstol udover renten der allerede er vist separat ovenfor. En håndfuld sjældne, ikke-spilmekaniske posteringer (saldokorrektioner foretaget af spillets administratorer, bøder for squad-regel-brud, automatisk trup-udfyldning) er også udeladt. Intet af dette foldes tavst ind i tallene ovenfor: kan en strøm ikke forudsiges, udelades den frem for at blive gættet på, og du vil se den i din transaktionshistorik når den rent faktisk sker. Risikomærket er grønt, hvis netto er mindst +50.000 og gælden under 50 % af loftet, gult, hvis netto er mellem -50.000 og +50.000 eller gælden mellem 50 % og 80 % af loftet, og rødt, hvis netto er under -50.000, gælden over 80 % af loftet, eller hvis dit underskud rammer gældsloftet inden for 2 sæsoner. Kan jeg ikke læse din saldo, er der hverken mærke eller gældsvarsel. Prognosen forudsætter din nuværende trup, ingen transfers og det lønsystem der gælder nu: den er ikke en kontrakt, og tal kan ændre sig hvis du sælger ryttere, optager lån, scorer flere point, forhandler ny bestyrelsesplan, eller ændrer dine facilitets-/stab-/akademi-investeringer. Drift, Rejse og stab samt udgifter til faciliteter og akademi tæller kun med, mens de udgifter er slået til. Er de slået fra, vises de linjer ikke."
     },
     "standingsUpdate": {
@@ -2340,7 +2340,7 @@
     },
     "boardCurrentAssessment": {
       "q": "Hvor ser jeg bestyrelsens aktuelle vurdering?",
-      "a": "Dashboardet viser et kort bestyrelses-outlook med status og category-scores, mens Bestyrelsessiden viser den mere detaljerede vurdering. Bestyrelsessiden viser også bestyrelsens læsning af holdet med specialisering, U25-andel, national kerne, stjerneprofil og trupstatus, nu med landenavn og flag på den nationale kerne. Derudover forklarer Board-siden nu tydeligere hvorfor bestyrelsen reagerer, ved at vise hvilke kategorier der driver vurderingen, hvad der holder den tilbage, og hvilke signaler fra historik, identitet eller profiler der spiller ind. De to steder læser samme board-data fra backend, så de bruger den samme sandhed."
+      "a": "Dashboardet viser et kort bestyrelses-outlook med status og category-scores, mens Bestyrelsessiden viser den mere detaljerede vurdering. Bestyrelsessiden viser også bestyrelsens læsning af holdet med specialisering, U25-andel, national kerne, stjerneprofil og trupstatus, nu med landenavn og flag på den nationale kerne. Derudover forklarer Bestyrelse-siden nu tydeligere hvorfor bestyrelsen reagerer, ved at vise hvilke kategorier der driver vurderingen, hvad der holder den tilbage, og hvilke signaler fra historik, identitet eller profiler der spiller ind. De to steder læser samme board-data fra backend, så de bruger den samme sandhed."
     },
     "boardProfileRiders": {
       "q": "Hvilke ryttere tæller som mit holds stjerner?",
@@ -2456,7 +2456,7 @@
     },
     "newPlayerEconomyFaq": {
       "q": "Hvor mange penge starter jeg med, og hvornår skal jeg tage et lån?",
-      "a": "Du starter med et budget på {startingBalance} CZ$ i Division 3 eller 4. Præmiepenge fra løb, sponsorudbetalinger ved sæsonstart og rytter-salg giver indtægt; lønninger og lånerenter trækkes automatisk ved hver sæsons start, og det gør drift også, medmindre den betales pr. løbsdag som Rejse og personale. Du kan også selv tage et lån fra Finances-siden, hvis du vil byde stort på en rytter før din indtægt følger med. Hver division har et gældsloft (Division 4: 400.000 CZ$), der sætter et loft for hvor meget du kan låne ad gangen. Fra sæson 5 er drift, Rejse og stab samt udgifter til faciliteter og akademi fjernet, så de linjer vises ikke længere."
+      "a": "Du starter med et budget på {startingBalance} CZ$ i Division 3 eller 4. Præmiepenge fra løb, sponsorudbetalinger ved sæsonstart og rytter-salg giver indtægt; lønninger og lånerenter trækkes automatisk ved hver sæsons start, og det gør drift også, medmindre den betales pr. løbsdag som Rejse og personale. Du kan også selv tage et lån fra Økonomi-siden, hvis du vil byde stort på en rytter før din indtægt følger med. Hver division har et gældsloft (Division 4: 400.000 CZ$), der sætter et loft for hvor meget du kan låne ad gangen. Fra sæson 5 er drift, Rejse og stab samt udgifter til faciliteter og akademi fjernet, så de linjer vises ikke længere."
     },
     "academyIntakeScoutingFaq": {
       "q": "Hvor ofte får jeg nye akademi-emner, og resetter scouting?",
@@ -2556,7 +2556,7 @@
     },
     "betaGroupFaq": {
       "q": "Hvad er beta-gruppen, og hvordan kommer jeg med?",
-      "a": "Jeg åbner de fleste nye funktioner for en lille gruppe først, så jeg kan nå at læse hvert svar inden alle får dem. En beta-tester ser de funktioner tidligt, og nogle af dem bliver lavet om eller går i stykker undervejs. Bed om at komme med under Profil, Beta-gruppen: jeg svarer i hånden, og du får en besked i indbakken uanset hvad. Sig hvad der føles forkert på Discord eller gennem feedback-formularen. Du kan forlade gruppen igen samme sted, og du beholder alt det der allerede er live for alle. I patch notes markerer Beta en ændring, kun beta-gruppen har, Nu for alle markerer dagen, den når alle, Tændt markerer noget, der er bygget tidligere og nu er i brug, og Sæsonbegivenhed markerer fx et sæsonskifte. En ændring uden mærke er live for alle."
+      "a": "Jeg åbner de fleste nye funktioner for en lille gruppe først, så jeg kan nå at læse hvert svar inden alle får dem. En beta-tester ser de funktioner tidligt, og nogle af dem bliver lavet om eller går i stykker undervejs. Bed om at komme med under Indstillinger, Beta-gruppen: jeg svarer i hånden, og du får en besked i indbakken uanset hvad. Sig hvad der føles forkert på Discord eller gennem feedback-formularen. Du kan forlade gruppen igen samme sted, og du beholder alt det der allerede er live for alle. I patch notes markerer Beta en ændring, kun beta-gruppen har, Nu for alle markerer dagen, den når alle, Tændt markerer noget, der er bygget tidligere og nu er i brug, og Sæsonbegivenhed markerer fx et sæsonskifte. En ændring uden mærke er live for alle."
     },
     "transferRumourFaq": {
       "q": "Hvad betyder \"En manager har øje på en rytter\"?",

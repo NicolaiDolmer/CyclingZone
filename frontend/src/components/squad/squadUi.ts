@@ -62,7 +62,7 @@ export interface DataTableProps<Row> {
 
 interface EmptyStateProps { icon?: ReactNode; title: ReactNode; description?: ReactNode; action: ReactNode; className?: string }
 interface ErrorStateProps { title?: ReactNode; description?: ReactNode; action?: ReactNode; className?: string }
-interface PageHeaderProps { title: ReactNode; subtitle?: ReactNode; menuDetail?: ReactNode; actions?: ReactNode; className?: string }
+interface PageHeaderProps { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; className?: string }
 interface TabsProps { value: string; onChange: (next: string) => void; className?: string; children: ReactNode }
 interface TabListProps { label: string; className?: string; children: ReactNode }
 interface TabProps { value: string; className?: string; children: ReactNode }
