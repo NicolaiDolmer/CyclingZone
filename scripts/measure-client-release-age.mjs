@@ -30,7 +30,7 @@
 //   POSTHOG_PERSONAL_API_KEY  personlig nøgle med query:read (aldrig projekt-nøglen)
 //   POSTHOG_PROJECT_ID        PostHog-projektets numeriske id
 //   POSTHOG_HOST              default https://eu.posthog.com
-//   SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_KEY  lageret
+//   SUPABASE_URL + SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_KEY  lageret
 //   CZ_RELEASE_ASSETS_LOCAL_DIR  lokalt lager (tests)
 //
 // Exit 0 = målt og skrevet (også med alarm, som står i retention.json, i
