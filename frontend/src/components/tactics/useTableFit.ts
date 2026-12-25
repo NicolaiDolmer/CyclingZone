@@ -13,12 +13,16 @@ const STEPS = ["tight", "tighter", "tightest", "splitWords"] as const;
 /** Sætter trinene på `box`, ét ad gangen, til dens tabel kan være der. */
 export function fitTable(box: HTMLElement): void {
   const table = box.querySelector("table");
+  // Tabellen er lavere, mens den måles. Uden en fast højde kunne siden hoppe, når den er rullet helt i bund.
+  box.style.minHeight = `${box.offsetHeight}px`;
   for (const step of STEPS) delete box.dataset[step];
-  if (!table || !box.clientWidth) return; // skjult (telefonens liste)
-  for (const step of STEPS) {
-    if (table.offsetWidth <= box.clientWidth) return;
-    box.dataset[step] = "";
+  if (table && box.clientWidth) { // ellers skjult (telefonens liste)
+    for (const step of STEPS) {
+      if (table.offsetWidth <= box.clientWidth) break;
+      box.dataset[step] = "";
+    }
   }
+  box.style.minHeight = "";
 }
 
 export function useTableFit(ref: RefObject<HTMLElement | null>): void {

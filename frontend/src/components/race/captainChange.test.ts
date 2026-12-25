@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { captainLosingRole } from "./captainChange.ts";
 import { applyRoleForRest } from "../../lib/stageRoleMatrixLogic.js";
-import { buildTeamPlan, teamPlanWithRider, type TeamPlanRider } from "./tacticsReady7864.ts";
+import { buildTeamPlan, teamPlanDropsSprinter, teamPlanWithRider, type TeamPlanRider } from "./tacticsReady7864.ts";
 
 const cell = (race_role: string) => ({ race_role, effort: "normal" });
 const day = () => ({ a: cell("captain"), b: cell("helper"), c: cell("sprint_captain") });
@@ -52,6 +52,14 @@ test("Klassementet uden kaptajn: den valgte bliver kaptajn", () => {
   const plan = teamPlanWithRider("gc", "c", input);
   assert.equal(plan?.target?.rider_id, "c");
   assert.ok(plan?.roleChanges.some((x) => x.riderId === "c" && x.role === "captain"));
+});
+test("Klassementet uden kaptajn: kortet ved, om et valg tager rollen fra holdets sprinter", () => {
+  const order = { riders: [] };
+  const withSprinter = riders.map((r) => ({ ...r, role: r.rider_id === "b" ? "sprint_captain" : "helper", baseRole: "helper" }));
+  assert.equal(teamPlanDropsSprinter(teamPlanWithRider("gc", "c", { riders: withSprinter, route, order })!), true);
+  assert.equal(teamPlanDropsSprinter(teamPlanWithRider("gc", "b", { riders: withSprinter, route, order })!), false); // sprinteren selv
+  const helpers = riders.map((r) => ({ ...r, role: "helper", baseRole: "helper" }));
+  assert.equal(teamPlanDropsSprinter(teamPlanWithRider("gc", "c", { riders: helpers, route, order })!), false);
 });
 test("mangler ruten, hjælper det ikke at vælge en rytter", () => {
   const noRoute = { distance_km: null, profile_type: null, climbs: [], sprints: [] } as never;

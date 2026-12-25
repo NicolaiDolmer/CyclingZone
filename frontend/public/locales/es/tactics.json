@@ -38,6 +38,8 @@
     "gcPickTitleOneDay": "¿Para quién corre el equipo?",
     "gcPickNote": "Será jefe de filas en la etapa {number}. En las demás etapas conserva su rol.",
     "gcPickNoteOneDay": "Será jefe de filas.",
+    "gcPickSprinter": "Si eliges a otro que no sea tu sprinter, el sprinter será gregario en la etapa {number}.",
+    "gcPickSprinterOneDay": "Si eliges a otro que no sea tu sprinter, el sprinter será gregario.",
     "sprintPickTitle": "¿Para quién esprinta el equipo en la etapa {number}?",
     "sprintPickTitleOneDay": "¿Para quién esprinta el equipo?",
     "sprintPickNote": "Será Sprinter en la etapa {number}. En las demás etapas conserva su rol.",

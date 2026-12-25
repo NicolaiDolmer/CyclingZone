@@ -170,11 +170,37 @@ test("Kør for klassementet uden kaptajn: samme liste, og rytteren bliver kaptaj
   await expect(card(page, "gc")).toContainText("Planen kræver en kaptajn.");
   await card(page, "gc").click();
   const riders = page.getByTestId("team-plan-riders").locator("visible=true");
+  // Holdet har en sprinter (Raul Gil), og et andet valg gør ham til hjælper på etapen.
+  await expect(riders).toContainText("Vælger du en anden end din sprinter, bliver sprinteren hjælper på etape 1.");
   await shot(page, "kaptajn-liste", [card(page, "gc"), riders]);
   await inside(page);
   await page.getByTestId("team-plan-rider-r2").locator("visible=true").click();
   if (isPhone()) await expect(page.getByTestId("tactics-phone-plan-field").locator("visible=true")).toContainText("Andersson");
   else await expect(card(page, "gc")).toContainText("Andersson");
+});
+
+test("Kør for klassementet uden kaptajn og uden sprinter: ingen sætning om sprinteren", async ({ page }) => {
+  await open(page, { riders: TEAM.map((r) => ({ ...r, race_role: "helper" })) });
+  await openPlans(page);
+  await card(page, "gc").click();
+  const riders = page.getByTestId("team-plan-riders").locator("visible=true");
+  await expect(riders).toContainText("Han bliver kaptajn på etape 1.");
+  await expect(riders).not.toContainText("sprinter");
+});
+
+test("kun et ubesvaret spørgsmål: Gem kan trykkes og fører til spørgsmålet, og et dobbelttryk lukker det ikke", async ({ page }) => {
+  const { puts } = await open(page);
+  const gem = () => (isPhone() ? page.getByRole("dialog") : page).getByRole("button", { name: /^Gem etape|^Gem taktik|^Gem løbsdagen/ }).locator("visible=true").first();
+  await openRole(page, "Nebiyu Berhane", "Kaptajn");
+  await expect(gem()).toBeDisabled();
+  await pickRow(page, HELPER).dblclick();
+  await expect(question(page)).toBeVisible();
+  await gem().click();
+  await expect(question(page).getByRole("button", { name: "Kun denne etape" })).toBeFocused();
+  expect(puts).toEqual([]);
+  await pickRow(page, CAPTAIN).click(); // fortryd: han er stadig kaptajn
+  await expect(question(page)).toHaveCount(0);
+  await expect(gem()).toBeDisabled();
 });
 
 test("mangler ruten, står der ikke noget om en kaptajn eller sprinter i de grå kort", async ({ page }) => {
@@ -277,6 +303,28 @@ for (const lang of ["da", "en", "es", "fr", "nl"]) for (const where of ["plannin
     expect(over).toEqual([]);
   });
 }
+
+test("siden hopper ikke, når tabellen måles, og den er rullet helt i bund (1280 px)", async ({ page }) => {
+  test.skip(isPhone(), "telefonen bruger en liste");
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await open(page, { riders: [...LONG, ...TEAM.map((r) => ({ ...r, rider_id: `x${r.rider_id}`, race_role: "helper" }))], where: "race" });
+  const table = page.locator("table[data-sortable]").locator("visible=true");
+  const steps = () => table.evaluate((t) => Object.keys((t.parentElement as HTMLElement).dataset).length);
+  await expect.poll(steps).toBeGreaterThan(0); // ellers måles der intet
+  // Alt, der kan rulle, står i bund. Så tegnes tabellen igen, uden at den ændrer størrelse.
+  const measure = () => table.evaluate((t) => {
+    const out: number[] = [];
+    for (let el: HTMLElement | null = t.parentElement; el; el = el.parentElement) out.push(Math.round(el.scrollTop));
+    return out;
+  });
+  await table.evaluate((t) => { for (let el: HTMLElement | null = t.parentElement; el; el = el.parentElement) el.scrollTop = el.scrollHeight; });
+  const before = await measure();
+  expect(Math.max(...before)).toBeGreaterThan(0);
+  await table.evaluate((t) => { t.parentElement!.style.paddingRight = "1px"; }); // vækker målingen
+  await page.waitForTimeout(150);
+  expect(await steps()).toBeGreaterThan(0);
+  expect(await measure()).toEqual(before);
+});
 
 for (const allowed of [true, false]) test(`truppen: teksten om kaptajn eller sprinter står ${allowed ? "over felterne" : "ikke"}, når reglen ${allowed ? "gælder" : "ikke gælder"}`, async ({ page }) => {
   await stabilizePage(page);

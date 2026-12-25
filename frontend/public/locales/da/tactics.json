@@ -38,6 +38,8 @@
     "gcPickTitleOneDay": "Hvem kører holdet for?",
     "gcPickNote": "Han bliver kaptajn på etape {number}. På de andre etaper beholder han sin rolle.",
     "gcPickNoteOneDay": "Han bliver kaptajn.",
+    "gcPickSprinter": "Vælger du en anden end din sprinter, bliver sprinteren hjælper på etape {number}.",
+    "gcPickSprinterOneDay": "Vælger du en anden end din sprinter, bliver sprinteren hjælper.",
     "sprintPickTitle": "Hvem spurter holdet for på etape {number}?",
     "sprintPickTitleOneDay": "Hvem spurter holdet for?",
     "sprintPickNote": "Han bliver Sprinter på etape {number}. På de andre etaper beholder han sin rolle.",

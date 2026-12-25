@@ -38,6 +38,8 @@
     "gcPickTitleOneDay": "Who does the team ride for?",
     "gcPickNote": "He becomes captain on stage {number}. He keeps his role on the other stages.",
     "gcPickNoteOneDay": "He becomes captain.",
+    "gcPickSprinter": "If you pick someone other than your sprinter, the sprinter becomes a domestique on stage {number}.",
+    "gcPickSprinterOneDay": "If you pick someone other than your sprinter, the sprinter becomes a domestique.",
     "sprintPickTitle": "Who does the team sprint for on stage {number}?",
     "sprintPickTitleOneDay": "Who does the team sprint for?",
     "sprintPickNote": "He becomes Sprinter on stage {number}. He keeps his role on the other stages.",

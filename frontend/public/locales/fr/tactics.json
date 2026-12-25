@@ -38,6 +38,8 @@
     "gcPickTitleOneDay": "Pour qui roule l'équipe ?",
     "gcPickNote": "Il devient leader à l'étape {number}. Il garde son rôle aux autres étapes.",
     "gcPickNoteOneDay": "Il devient leader.",
+    "gcPickSprinter": "Si tu choisis un autre coureur que ton sprinteur, le sprinteur devient équipier à l'étape {number}.",
+    "gcPickSprinterOneDay": "Si tu choisis un autre coureur que ton sprinteur, le sprinteur devient équipier.",
     "sprintPickTitle": "Pour qui sprinte l'équipe à l'étape {number} ?",
     "sprintPickTitleOneDay": "Pour qui sprinte l'équipe ?",
     "sprintPickNote": "Il devient Sprinteur à l'étape {number}. Il garde son rôle aux autres étapes.",

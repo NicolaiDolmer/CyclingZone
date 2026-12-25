@@ -38,6 +38,8 @@
     "gcPickTitleOneDay": "Voor wie rijdt de ploeg?",
     "gcPickNote": "Hij wordt kopman in etappe {number}. In de andere etappes houdt hij zijn rol.",
     "gcPickNoteOneDay": "Hij wordt kopman.",
+    "gcPickSprinter": "Kies je een ander dan je sprinter, dan wordt de sprinter knecht in etappe {number}.",
+    "gcPickSprinterOneDay": "Kies je een ander dan je sprinter, dan wordt de sprinter knecht.",
     "sprintPickTitle": "Voor wie sprint de ploeg in etappe {number}?",
     "sprintPickTitleOneDay": "Voor wie sprint de ploeg?",
     "sprintPickNote": "Hij wordt Sprinter in etappe {number}. In de andere etappes houdt hij zijn rol.",

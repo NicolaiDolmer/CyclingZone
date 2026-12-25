@@ -119,6 +119,11 @@ export function teamPlanWithRider(kind: TeamPlanKind, riderId: string, input: Pa
   return {...plan, sourceRoles: Object.fromEntries(input.riders.map(r=>[r.rider_id, tacticsRole(input.sourceRoles?.[r.rider_id] ?? r.role)]))};
 }
 
+/** Mister holdets sprinter sin rolle, når planen lægges? Klassementets plan gør ham til hjælper på etapen. */
+export function teamPlanDropsSprinter(plan: TeamPlanResult): boolean {
+  return plan.roleChanges.some(c => c.role === 'helper' && plan.sourceRoles[c.riderId] === 'sprint_captain');
+}
+
 export type TaskCostWord = 'easy' | 'medium' | 'hard' | 'veryHard';
 /** Qualitative price word per engine effort step, never a numerical fatigue prediction. */
 export const EFFORT_COST_WORD: Readonly<Record<StagePlanEffort, TaskCostWord>> = Object.freeze({
