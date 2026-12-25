@@ -740,7 +740,7 @@ const byCalendar = (a: SeasonRace, b: SeasonRace) => a.gameDayStart - b.gameDayS
 /** De loeb et omfang daekker, i kalenderens raekkefoelge. Kun kommende loeb kan aendres. */
 export function scopeRaces(
   scope: BulkScope,
-  ctx: { allRaces: SeasonRace[]; listRaces: SeasonRace[]; checked: Set<string>; withdrawn: Set<string>; counts?: Map<string, number>; injured?: Map<string, number> },
+  ctx: { allRaces: SeasonRace[]; listRaces: SeasonRace[]; checked: Set<string>; withdrawn: Set<string>; counts?: Map<string, number> },
 ): SeasonRace[] {
   const open = ctx.allRaces.filter((r) => !isRacePast(r));
   if (scope === "season") return [...open].sort(byCalendar);
@@ -750,8 +750,9 @@ export function scopeRaces(
   const editable = [...open].sort(byCalendar).filter((r) => !r.lineupLocked && !ctx.withdrawn.has(r.id));
   const next = editable[0];
   if (scope === "missing") {
-    // Det foerste loeb, der mangler ryttere. Er det selve "naeste loeb", er omfanget tomt: det staar der allerede.
-    const missing = ctx.counts ? editable.find((r) => raceReadiness(r, ctx.counts?.get(r.id) ?? 0, ctx.withdrawn, ctx.injured?.get(r.id)).missing > 0) : undefined;
+    // Det foerste loeb med tomme pladser, samme regel som actionTargets: en skadet rytters plads er ikke
+    // tom, saa assistenten kan ikke fylde den. Er det selve "naeste loeb", er omfanget tomt: det staar der allerede.
+    const missing = ctx.counts ? editable.find((r) => raceReadiness(r, ctx.counts?.get(r.id) ?? 0, ctx.withdrawn).missing > 0) : undefined;
     return missing && missing !== next ? [missing] : [];
   }
   return next ? [next] : [];
@@ -872,6 +873,15 @@ export function proposalsToDraft(
 }
 
 /**
+ * Udtagelsen for ét loeb, som kladden viser den og et Gem sender den. En rydning baerer altid spillerens
+ * maerke (#9504), ogsaa naar loebet gemmes for sig: uden det maa assistenten fylde loebet igen.
+ */
+export function draftSelection(view: SeasonEntry[], raceId: string, kind: BulkKind): Selection {
+  const squad = selectionFromEntries(view.filter((e) => e.raceId === raceId));
+  return kind === "clear" ? clearSquad(squad, squad.riderIds) : squad;
+}
+
+/**
  * Det et Gem af kladden SENDER: masse-gemmets aendringer (assistent og rydning) og afmeldingerne,
  * plus pr. loeb den udtagelse serveren gemmer. Svaret afstemmes mod dette oejebliksbillede.
  */
@@ -889,8 +899,7 @@ export function draftSubmission(
       withdrawIds.push(raceId);
       continue;
     }
-    const squad = selectionFromEntries(view.filter((e) => e.raceId === raceId));
-    const sel = kind === "clear" ? clearSquad(squad, squad.riderIds) : squad; // #9504: tom = ryddet af spilleren
+    const sel = draftSelection(view, raceId, kind);
     selections.set(raceId, sel);
     changes.push({ raceId, ...toPutBody(sel, sel.luxuryHelperId != null) });
   }

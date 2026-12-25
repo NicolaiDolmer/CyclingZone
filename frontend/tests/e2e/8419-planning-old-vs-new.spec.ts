@@ -544,4 +544,7 @@ test("En kladde fra Handlinger kan gemmes på det åbne løb", async ({ page }) 
   await page.getByRole("button", { name: "Ryd alligevel" }).click();
   await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
   await expect(save).toBeEnabled();
+  // Rydningen skal bære spillerens mærke, ellers må assistenten fylde løbet igen (#9504).
+  const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "PUT" && r.url().includes(`/api/races/${RACE_ID}/selection`)), save.click()]);
+  expect(sent.postDataJSON()).toMatchObject({ rider_ids: [], cleared: true });
 });

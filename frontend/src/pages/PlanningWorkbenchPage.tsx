@@ -101,6 +101,7 @@ import {
   entriesWithDraft,
   raceSwitchStep,
   scopeRaces,
+  draftSelection,
   effectiveBulkScope,
   withdrawnWithDraft,
   BULK_KINDS,
@@ -122,7 +123,6 @@ import {
   bindingKey,
   injuredCounts,
   releaseMoved,
-  selectionFromEntries,
   squadNeed,
   raceReadiness,
   normalizeSquadSort,
@@ -664,7 +664,7 @@ function Workbench() {
 
   // ── Handlinger (variant B) ─────────────────────────────────────────────────
   // Omfanget og hvad hver handling ville aendre lige nu, i kladdens visning og inden for ét gems loft.
-  const scopeCtx = useMemo(() => ({ allRaces, listRaces, checked, withdrawn: shownWithdrawn, counts, injured }), [allRaces, listRaces, checked, shownWithdrawn, counts, injured]);
+  const scopeCtx = useMemo(() => ({ allRaces, listRaces, checked, withdrawn: shownWithdrawn, counts }), [allRaces, listRaces, checked, shownWithdrawn, counts]);
   const scopeCounts = useMemo(
     () => Object.fromEntries(BULK_SCOPES.map((s) => [s, scopeRaces(s, scopeCtx).length])) as Record<BulkScope, number>,
     [scopeCtx],
@@ -1024,7 +1024,7 @@ function Workbench() {
   // Kladden fra Handlinger, som den aabne flade viser (en afmelding viser den gemte trup).
   const draftKind = selected ? draft.kinds.get(selected.id) ?? null : null;
   const draftSquad = useMemo(
-    () => (selectedId && (draftKind === "auto" || draftKind === "clear") ? selectionFromEntries(shownEntries.filter((e) => e.raceId === selectedId)) : null),
+    () => (selectedId && (draftKind === "auto" || draftKind === "clear") ? draftSelection(shownEntries, selectedId, draftKind) : null),
     [selectedId, draftKind, shownEntries],
   );
 
@@ -1272,7 +1272,7 @@ function Workbench() {
           </h2>
         </div>
         <Suspense fallback={loader}>
-          <RaceHubBoard onDirtyChange={setBoardDirty} rememberClears />
+          <RaceHubBoard onDirtyChange={setBoardDirty} rememberClears countInjuredAsMissing />
         </Suspense>
       </section>
     );

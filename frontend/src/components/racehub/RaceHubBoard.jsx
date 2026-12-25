@@ -51,7 +51,7 @@ function selectionDirty(draft, serverSel) {
 // planlaegningsside), saa dens eget skift af visning kan spoerge foerst. Uden prop er board'et uaendret.
 // #9504: `rememberClears` (kun den nye side): en kolonne ryddet og gemt huskes som ryddet.
 /** @param {{ onDirtyChange?: (dirty: boolean) => void, rememberClears?: boolean }} [props] */
-export default function RaceHubBoard({ onDirtyChange, rememberClears = false } = {}) {
+export default function RaceHubBoard({ onDirtyChange, rememberClears = false, countInjuredAsMissing = false } = {}) {
   const { t } = useTranslation("races");
   const [params, setParams] = useSearchParams();
   const scope = params.get("scope") || "mine";
@@ -765,6 +765,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
                   <RaceColumn key={c.id} column={c} busy={busy} onRemoveRider={removeRider} onClearSelection={clearColumnSelection} onSetRole={setRole}
                     onToggleWithdraw={toggleWithdraw} onDropRider={(raw) => handleDrop("column", c.id, raw)}
                     clearedDraft={rememberClears && drafts[c.id]?.cleared === true && dirtyColumns.some((d) => d.id === c.id)}
+                    countInjuredAsMissing={countInjuredAsMissing}
                     raceV3Enabled={!!data.race_v3_enabled} paybackFormPoints={data.paybackFormPoints ?? null}
                     roster={roster} bindingMap={liveBindingMap}
                     overlaps={overlapsByColumn.get(c.id)?.overlaps ?? []} clashes={overlapsByColumn.get(c.id)?.clashes ?? []}

@@ -6,6 +6,8 @@ import {
   bindingKey,
   buildSquadRows,
   copySquadFrom,
+  draftSelection,
+  draftSubmission,
   hardBindingsFrom,
   injuredAmong,
   injuredCounts,
@@ -15,6 +17,7 @@ import {
   scopeRaces,
   squadNeed,
   suggestSquad,
+  toPutBody,
   withoutMoved,
   type SeasonRace,
 } from "../../lib/planningWorkbench.ts";
@@ -60,7 +63,11 @@ test("fund 6: en rytter, der er skadet ved start, fylder ingen plads", () => {
   assert.deepEqual(raceReadiness(races[0], 6, new Set(), injured.get("a")), { state: "missing", picked: 5, target: 6, missing: 1, injured: 1 });
   assert.deepEqual(raceReadiness(races[1], 6, new Set(), injured.get("b")), { state: "ready", picked: 6, target: 6, missing: 0 });
   assert.equal(raceReadiness({ ...races[0], lineupLocked: true } as SeasonRace, 6, new Set(), 1).picked, 6, "et låst løb står, som det er");
-  assert.deepEqual(scopeRaces("missing", { allRaces: [race("0", 1), ...races], listRaces: races, checked: new Set(), withdrawn: new Set(), counts: new Map([["0", 6], ["a", 6], ["b", 6]]), injured }).map((r) => r.id), ["a"]);
+  // Handlinger: assistenten fylder kun tomme pladser, saa et fuldt loeb med en skadet skjuler ikke det loeb, der mangler ryttere.
+  const missing = (counts: [string, number][]) =>
+    scopeRaces("missing", { allRaces: races, listRaces: races, checked: new Set(), withdrawn: new Set(), counts: new Map(counts) }).map((r) => r.id);
+  assert.deepEqual(missing([["a", 6], ["b", 3]]), ["b"]);
+  assert.deepEqual(missing([["a", 6], ["b", 6]]), []);
   const model = buildSeasonTimeline([races[0]] as any, [{ gameDay: 1, date: "2026-12-26" }], { a: 6 }, "2026-12-25", { injured });
   assert.equal(squadCount(model!.spans[0]), "5/6");
   for (const lng of LANGS) assert.match(planning(lng).status.injured, /#/, lng);
@@ -196,4 +203,19 @@ test("fund 21: hop via Deler løbsdag flytter tastaturet til det nye løbs navn"
 
 test("en trang truptabel viser typen under navnet, når kolonnen falder væk", () => {
   assert.match(read("./SquadTable.tsx"), /\{tight && type && \([\s\S]{0,240}planning-type-under-name/);
+});
+
+test("en rydning fra Handlinger sender spillerens mærke, også når løbet gemmes for sig", () => {
+  const draft = { kinds: new Map([["a", "clear" as const]]), auto: new Map() };
+  const single = toPutBody(draftSelection([], "a", "clear"), false);
+  assert.equal(single.cleared, true, "uden mærket må assistenten fylde løbet igen (#9504)");
+  const { changes } = draftSubmission([entry("a", "1")] as any, draft);
+  assert.deepEqual(changes, [{ raceId: "a", ...single }], "løbets eget Gem og bjælkens Gem sender det samme");
+  assert.match(read("../../pages/PlanningWorkbenchPage.tsx"), /\? draftSelection\(shownEntries, selectedId, draftKind\) : null/);
+});
+
+test("fund 6: dagens tavle tæller skadede fra på den nye side, og den gamle side er som før", () => {
+  assert.match(read("../../pages/PlanningWorkbenchPage.tsx"), /<RaceHubBoard [^>]*countInjuredAsMissing \/>/);
+  assert.match(read("../../pages/PlanningHubPage.jsx"), /<RaceHubBoard \/>/);
+  assert.match(read("../racehub/RaceColumn.jsx"), /countInjuredAsMissing && column\.counts\.selected <= \(column\.size\?\.max \?\? Infinity\) \? fitSelected : column\.counts\.selected/);
 });
