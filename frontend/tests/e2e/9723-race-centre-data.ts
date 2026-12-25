@@ -186,7 +186,7 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   }))));
   await table("race_incidents", () => (scene.abandoned ?? []).map((a) => ({ ...a, race_id: "race-live", outcome: "abandon" })));
   await table("race_withdrawals", () => (scene.withdrawn ?? []).map((race_id) => ({ race_id, team_id: TEAM, withdrawn_reason: null })));
-  await table("race_results", () => [...(scene.results ?? []), ...(scene.firstStage ?? []).map((rider_id) => ({ race_id: "race-live", rider_id, stage_number: 1, result_type: scene.firstStageType ?? "stage" }))]);
+  await table("race_results", () => [...(scene.results ?? []), ...(scene.firstStage ?? []).map((rider_id) => ({ race_id: "race-live", rider_id, stage_number: 1, result_type: scene.firstStageType ?? "stage" }))].map((r, i) => ({ id: `resultat-${i}`, ...r })));
   await table("race_stage_profiles", () => ["race-live", "race-later", "race-withdrawn"].flatMap((race_id) => [1, 5].map((stage_number) => ({
     race_id, stage_number, profile_type: "hilly", finale_type: "reduced_sprint", distance_km: 168, elevation_gain_m: 1980,
     climbs: [{ name: "Colle di Anteprima", category: "2", crest_km: 121, length_km: 6.4, avg_gradient: 6.1, summit_finish: false }],

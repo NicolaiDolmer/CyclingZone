@@ -9,6 +9,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
 import { copenhagenDayKey, copenhagenDayRange } from "../lib/raceCentre.js";
 import { planRaceResultQueries } from "../lib/raceWinnerResultType.ts";
+import { readAll } from "../lib/readAll.ts";
 import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
@@ -263,13 +264,13 @@ export function useStageResults(races: readonly CentreRace[]): { rows: readonly 
     enabled: scope.ready && scope.viewerId !== null && finished.length > 0,
     placeholderData: sameScopePlaceholder(scope),
     queryFn: fenced(runtime, scope, async (signal): Promise<ResultRow[]> => {
-      const answers = await Promise.all(planRaceResultQueries(finished).map((group) => {
-        const read = supabase.from("race_results").select("race_id, stage_number, result_type, rank, rider_id, rider_name, team_id")
+      // Alle løb krydses med alle etapenumre, så svaret kan passere 1.000 rækker: læs side for side.
+      const answers = await Promise.all(planRaceResultQueries(finished).map((group) => readAll<ResultRow>(() => {
+        const read = supabase.from("race_results").select("id, race_id, stage_number, result_type, rank, rider_id, rider_name, team_id")
           .in("race_id", group.raceIds).in("stage_number", group.stageNumbers).eq("result_type", group.resultType);
-        // pagination-safe: kun dagens viste etaper, og pr. etape top 3 og holdets egne ryttere.
         return (teamId ? read.or(`rank.lte.3,team_id.eq.${teamId}`) : read.lte("rank", 3)).abortSignal(signal);
-      }));
-      return answers.flatMap((answer) => rowsOf<ResultRow>(answer));
+      })));
+      return answers.flat();
     }),
   }, runtime.client);
   if (query.data) return { rows: query.data, teamId, answer: query.isPlaceholderData ? "updating" : "ready" };
