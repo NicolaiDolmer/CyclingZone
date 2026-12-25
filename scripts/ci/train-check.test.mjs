@@ -28,7 +28,7 @@ function github({ mode = 'on', runs = {}, files = [], relation, proofBase = BASE
       return { status: from < to ? 'ahead' : from === to ? 'identical' : 'behind', files };
     }
     if ((m = /\/runs\/(\d+)\/jobs/.exec(path))) return { jobs: [
-      { id: 100 + Number(m[1]), name: 'marketing-changes', conclusion: 'success', started_at: '2026-12-22T10:00:00Z', completed_at: '2026-12-22T10:50:00Z' },
+      { id: 900 + Number(m[1]), check_run_url: `https://api.github.com/repos/o/r/check-runs/${100 + Number(m[1])}`, name: 'marketing-changes', conclusion: 'success', started_at: '2026-12-22T10:00:00Z', completed_at: '2026-12-22T10:50:00Z' },
       { id: 200, name: 'marketing-lint-build', conclusion: marketingBuilt ? 'success' : 'skipped', started_at: null, completed_at: null },
     ] };
     if ((m = /\/check-runs\/(\d+)\/annotations$/.exec(path))) return [{ title: 'andet', message: 'x' }, ...(proof === null ? [] : [{ title: 'train-check', message: (typeof proof === 'function' ? proof(order[Number(m[1]) - 101]) : proof) ?? `mode=${mode} base=${proofBase} marketing=false ts=ok` }])];

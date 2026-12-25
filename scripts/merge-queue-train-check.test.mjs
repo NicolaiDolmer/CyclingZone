@@ -27,6 +27,7 @@ function train({ ci, answers = {}, migration = false, flags = '', check = '' }) 
     function Wait-ForWorkflowRun { param($WorkflowFile,$Sha,$TimeoutMinutes,$Label,$StallMinutes)
       Write-Host "WAIT=$Sha"; Write-Host "FRIST=$TimeoutMinutes"; $script:workflowRunState=$ci[$Sha];
       if($ci[$Sha] -eq 'sent groen'){ $ci[$Sha]='success'; $script:queueStall='haenger'; return $false }
+      if($ci[$Sha] -eq 'kast'){ $ci[$Sha]='success'; throw 'fejl i ventetiden' }
       if($ci[$Sha] -eq 'stall'){ $script:queueStall='haenger'; return $false }
       return ($ci[$Sha] -eq 'success') }
     function Invoke-TrainCheck([string]$Command,[string[]]$Extra=@()) {
@@ -121,6 +122,16 @@ test('taendt: et mistet svar paa afbrydelsen genopretter koerslerne', () => {
   const run = train({ ci: { s1: S, s2: S }, answers: { prepare: '$null' } });
   assert.ok(run.go);
   assert.deepEqual(run.checks, ['prepare', 'restore', 'shadow --current groen']);
+});
+
+test('taendt: intet svar paa beviset eller en fejl i ventetiden efterlader ikke koersler afbrudt', () => {
+  const silent = train({ ci: { s1: S, s2: S }, answers: on('$null') });
+  assert.ok(silent.go, silent.out);
+  assert.deepEqual(silent.checks.slice(0, 3), ['prepare', 'verify', 'restore']);
+  assert.deepEqual(silent.waits, ['s2', 's1', 's2']);
+  const thrown = train({ ci: { s1: S, s2: 'kast' }, answers: on(RED) });
+  assert.ok(thrown.go, thrown.out);
+  assert.deepEqual(thrown.checks.slice(0, 2), ['prepare', 'verify']);
 });
 
 test('migration, enkeltmerge, -DryRun og -NoSharedCheck bruger altid kontrol pr. SHA', () => {

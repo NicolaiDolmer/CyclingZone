@@ -1030,7 +1030,8 @@ function Invoke-SharedTrainCi {
   if (-not $start.shared) { return }
   $last = @($script:batchShas)[-1]
   Write-Host "  Faelles hovedkontrol for toget: venter paa $($last.Substring(0, [Math]::Min(8, $last.Length))) ($($start.cancelled) mellemliggende koersler afbrudt)." -ForegroundColor Cyan
-  [void](Wait-ForWorkflowRun -WorkflowFile 'ci.yml' -Sha $last -TimeoutMinutes ([Math]::Min($CiTimeoutMinutes, 60)) -Label 'CI (main) faelles for toget' -StallMinutes $StallMinutes)
+  # En fejl i ventetiden maa ikke springe over 'verify', som starter de afbrudte koersler igen.
+  try { [void](Wait-ForWorkflowRun -WorkflowFile 'ci.yml' -Sha $last -TimeoutMinutes ([Math]::Min($CiTimeoutMinutes, 60)) -Label 'CI (main) faelles for toget' -StallMinutes $StallMinutes) } catch {}
   $result = Invoke-TrainCheck 'verify'
   if ($result -and $result.green) {
     Write-Host "  [ok] Den faelles kontrol daekker hele toget (siden $($result.base.Substring(0, 8)))." -ForegroundColor Green
@@ -1039,6 +1040,7 @@ function Invoke-SharedTrainCi {
     $script:queueStall = $null
     return
   }
+  if ($null -eq $result) { [void](Invoke-TrainCheck 'restore') }
   $why = if ($result) { $result.reason } else { 'intet svar' }
   Write-Host "  Faelles kontrol godkendte ikke toget ($why). Hver SHA kontrolleres." -ForegroundColor Yellow
 }

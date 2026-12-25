@@ -116,7 +116,9 @@ const jobsOf = async (gh, repo, run) => (await gh(`repos/${repo}/actions/runs/${
 async function readProof(gh, repo, jobs) {
   const job = jobs.find((j) => j.name === PROOF_JOB);
   if (!job) return null;
-  const notes = await gh(`repos/${repo}/check-runs/${job.id}/annotations`);
+  // Beviset ligger paa jobbets check-run. GitHub lover ikke, at den har samme nummer som jobbet.
+  const checkRun = /\/check-runs\/(\d+)$/.exec(job.check_run_url ?? '')?.[1] ?? job.id;
+  const notes = await gh(`repos/${repo}/check-runs/${checkRun}/annotations`);
   return parseProof(notes.find((note) => note.title === PROOF_TITLE)?.message);
 }
 
