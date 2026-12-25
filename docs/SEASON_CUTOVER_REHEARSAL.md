@@ -167,7 +167,7 @@ Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de sto
 | `V18` | Kl. 02.05, samme nat | Alle har trænet, og ingen to gange |
 | `V19` | Samme nat | Netop de hold, der ventede, skal gennemgås, og kun af den grund. Ingen andre |
 
-Et tryk på "Træn nu" før kl. 17 regnes fra formen før nulstillingen, og natten regnes fra formen efter. Ejeren har accepteret forskellen (23/12). `M20`-`M22` kræver derfor, at hvert af de tre hold, der trykkede før skiftet, har en forskel i form, træthed eller skader, og at ingen andre ryttere har nogen forskel. En rask rytter, der stadig er på et af de tre hold, skal have sine rækker begge gange; hvor stor forskellen er, bliver ikke bedømt. Prøven stopper, hvis dagens træning ikke er sat til at blive afregnet kl. 24.
+Et tryk på "Træn nu" før kl. 17 regnes fra formen før nulstillingen, og natten regnes fra formen efter. Ejeren har accepteret forskellen (23/12). `M20`-`M22` kræver derfor, at hvert af de tre hold, der trykkede før skiftet, har en forskel i form, træthed eller skader, og at ingen andre ryttere har nogen forskel. En rask rytter, der stadig er på et af de tre hold, skal have sine rækker begge gange; hvor stor forskellen er, bliver ikke bedømt. Én undtagelse: har manageren selv sat reglen "hvil over denne træthed", kan en træt rytter hvile hele datoen efter trykket og træne om natten, fordi trætheden da er nulstillet. Han må mangle dagens karakterer (`M22`), men kun hvis spillets egen kvittering viser reglen på alle datoens løbsdage. Prøven stopper, hvis dagens træning ikke er sat til at blive afregnet kl. 24.
 
 **Åbent:** `G8` er ikke bestået endnu. Både den normale nat og natten med manglende startlister skal først være vist på en kopi.
 

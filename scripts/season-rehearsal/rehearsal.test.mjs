@@ -18,6 +18,7 @@ import { CONTROLS, PLANTS } from './inner/controls.mjs';
 import { verdicts, withoutNames } from './inner/count.mjs';
 import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
+import { countOutsideRule } from './inner/train.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -420,4 +421,29 @@ test('two branches that changed the same test file can be rehearsed together, tw
   const code = merge('one three four', 'code');
   assert.equal(code.status, 1);
   assert.match(code.stderr, /git merge failed/);
+});
+
+test('G8: only a rider who rested by the fatigue rule may lack his marks after an early press', () => {
+  const early = ['t1', 't2', 't3'];
+  // Two riders on each early team, one on a team that did not press, and the count of new riders.
+  const night = (marks, { form = 'before', ...riderA } = {}) => {
+    const riders = [...early.flatMap((team) => [[`${team}a`, team], [`${team}b`, team]]), ['x', 't4']].map(([id, team_id]) => ({ id, team_id, both_times: true, rested_by_rule: false, print: 'same' }));
+    const news = { id: 'new', team_id: null, both_times: false, rested_by_rule: false, print: '0' };
+    const table = (change) => [...riders.map((rider) => ({ ...rider, ...change(rider) })), news];
+    return { M20: table(() => ({})), M21: table(({ team_id }) => (early.includes(team_id) ? { print: form } : {})), M22: table(({ id }) => (id in marks ? { print: marks[id], ...riderA } : {})) };
+  };
+  const alone = night({});
+  const M22 = (...pressed) => countOutsideRule(alone, night(pressed[0], { form: 'after', ...pressed[1] }), early).M22;
+  assert.equal(M22({}), 0);
+  assert.equal(M22({ t1a: null }), 1); // no marks, and no receipt that says why
+  assert.equal(M22({ t1a: null }, { rested_by_rule: true }), 0);
+  assert.equal(M22({ x: null }, { rested_by_rule: true }), 1); // his team did not press before the reset
+  assert.equal(M22({ t1a: null, t1b: null }, { rested_by_rule: true }), 1); // a whole team without marks is no proof
+  // The other way round: marks after the press and none in the night is never the rule.
+  assert.equal(countOutsideRule(night({ t1a: null }), night({}, { form: 'after' }), early).M22, 1);
+  assert.equal(countOutsideRule(night({ t1a: null }), night({ t1a: 'same' }, { form: 'after', rested_by_rule: true }), early).M22, 1);
+  // Only the marks: abilities on one side only still count.
+  const pressed = night({}, { form: 'after' });
+  pressed.M20[0] = { ...pressed.M20[0], print: null, rested_by_rule: true };
+  assert.equal(countOutsideRule(alone, pressed, early).M20, 1);
 });
