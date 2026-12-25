@@ -163,7 +163,10 @@ export async function restore({ gh, post, repo, shas, pause = defaultPause, trie
   if ((await modeAt(gh, repo, shas.at(-1))) !== 'on') return { restarted: 0 };
   const restarted = new Set();
   for (let i = 0; i < tries; i++) {
-    const runs = (await trainRuns(gh, repo, shas)).slice(0, -1).filter(Boolean);
+    // Et enkelt fejlet opslag maa ikke efterlade koersler afbrudt: proev igen ved naeste maaling.
+    const found = await trainRuns(gh, repo, shas).catch(() => null);
+    if (!found) { await pause(5000); continue; }
+    const runs = found.slice(0, -1).filter(Boolean);
     const cancelled = runs.filter((run) => run.status === 'completed' && run.conclusion === 'cancelled');
     // En koersel under afbrydelse kan foerst startes igen, naar den er slut.
     if (cancelled.length === 0 && runs.every((run) => run.status === 'completed' || restarted.has(run.id))) break;

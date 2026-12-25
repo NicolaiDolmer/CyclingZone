@@ -84,7 +84,9 @@ test('taendt: groen faelles kontrol med bevis erstatter kontrollen pr. SHA', () 
   const run = train({ ci: { s1: 'blocked', s2: 'blocked', s3: S }, answers: on(GREEN) });
   assert.ok(run.go, run.out);
   assert.deepEqual(run.waits, ['s3', 's3']);
-  assert.deepEqual(run.limits, ['45', '90'], 'den faelles ventetid aeder ikke hele koeens tid');
+  assert.deepEqual(run.limits, ['60', '90'], 'den faelles ventetid aeder ikke hele koeens tid');
+  const stallDefault = Number(source.match(/\[(?:int|double)\] \$StallMinutes = (\d+)/)[1]);
+  assert.ok(stallDefault > 0 && stallDefault < 60, 'haenger-alarmen gaar foer den faelles frist');
 });
 
 test('taendt: bliver koerslen groen lige efter haenger-alarmen, stopper koeen ikke', () => {

@@ -169,6 +169,10 @@ test('restore venter paa en koersel under afbrydelse og roerer intet i skygge', 
   let waited = 0;
   const slowPause = async () => { if (++waited === 60) await slow.post(`repos/${repo}/actions/runs/2/cancel`); };
   assert.deepEqual(await restore({ ...slow, shas, pause: slowPause }), { restarted: 1 }, 'fem minutter om at blive afbrudt');
+  const shaky = github({ runs: { [A]: cancelled, [B]: ok, [C]: red } });
+  let lookups = 0;
+  const flaky = async (p) => { if (p.includes('/runs?') && ++lookups <= 3) throw new Error('502'); return shaky.gh(p); };
+  assert.deepEqual(await restore({ ...shaky, gh: flaky, shas, pause: async () => {} }), { restarted: 1 }, 'fejlede opslag proeves igen');
   const quiet = github({ mode: 'shadow', runs: { [A]: cancelled, [B]: cancelled, [C]: ok } });
   assert.deepEqual(await restore({ ...quiet, shas }), { restarted: 0 });
   assert.deepEqual(quiet.calls, []);

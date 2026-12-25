@@ -1020,8 +1020,8 @@ function Invoke-TrainCheck([string]$Command, [string[]]$Extra = @()) {
 # Goer kun noget, naar kontakten er 'on': afbryder de mellemliggende koersler, venter paa togets
 # sidste SHA og kraever bevis for at den daekkede hele toget. Kun da skaeres $script:batchShas
 # ned til den SHA. Ellers er de afbrudte koersler startet igen, og Wait-BatchCi afgoer som i dag.
-# Den faelles ventetid er hoejst 45 min. (tre gange en normal koersel), fordi kontrollen pr. SHA
-# bagefter har sin egen fulde frist.
+# Den faelles ventetid er hoejst 60 min. (fire gange en normal koersel), fordi kontrollen pr. SHA
+# bagefter har sin egen fulde frist. Den er laengere end -StallMinutes, saa haenger-alarmen gaar foerst.
 function Invoke-SharedTrainCi {
   if ($DryRun -or $NoSharedCheck -or @($script:batchShas).Count -lt 2) { return }
   if (@($script:trainEntries | Where-Object { $_.needsMigration }).Count -gt 0) { return }
@@ -1030,7 +1030,7 @@ function Invoke-SharedTrainCi {
   if (-not $start.shared) { return }
   $last = @($script:batchShas)[-1]
   Write-Host "  Faelles hovedkontrol for toget: venter paa $($last.Substring(0, [Math]::Min(8, $last.Length))) ($($start.cancelled) mellemliggende koersler afbrudt)." -ForegroundColor Cyan
-  [void](Wait-ForWorkflowRun -WorkflowFile 'ci.yml' -Sha $last -TimeoutMinutes ([Math]::Min($CiTimeoutMinutes, 45)) -Label 'CI (main) faelles for toget' -StallMinutes $StallMinutes)
+  [void](Wait-ForWorkflowRun -WorkflowFile 'ci.yml' -Sha $last -TimeoutMinutes ([Math]::Min($CiTimeoutMinutes, 60)) -Label 'CI (main) faelles for toget' -StallMinutes $StallMinutes)
   $result = Invoke-TrainCheck 'verify'
   if ($result -and $result.green) {
     Write-Host "  [ok] Den faelles kontrol daekker hele toget (siden $($result.base.Substring(0, 8)))." -ForegroundColor Green
