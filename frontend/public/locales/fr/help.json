@@ -1826,6 +1826,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "Combien mes effectifs de jeunes ont-ils coûté au changement de saison de cette saison ?",
         "text": "Rien. Les coureurs U23 et juniors n'ont pas de coût d'entretien, et à partir de la saison 5 il n'y a plus de coût d'académie non plus."
+      },
+      "joinRaces": {
+        "title": "Mon équipe de jeunes n'a pas de place dans un groupe. Comment participer ?",
+        "text": "Ouvre la page de l'équipe U23 ou juniors et appuie sur Participer aux courses dans l'onglet Participer. Tu peux toujours t'inscrire, et ton inscription reste valable jusqu'à ce que tu aies une place ou que tu l'annules. Pour avoir une place, il te faut au moins 6 coureurs de cette équipe assez jeunes pour ses courses. Les blessés comptent, un coureur en partance pour une autre équipe ne compte pas. Tu prends la place d'une équipe IA et tu pars avec 0 point. Si aucune place n'est libre pour l'instant, tu entres dans la file, et ceux qui attendent depuis le plus longtemps passent en premier. Une équipe IA en pleine course garde sa place jusqu'à la fin de la course. Tu peux annuler pendant l'attente. Une équipe en Entraînement uniquement passe à Engager en course quand elle obtient sa place."
       }
     },
     "facilities": {
@@ -2536,7 +2540,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "J'ai deux sprinteurs : l'un a le rôle de Leader, l'autre le rôle de Sprinteur. Pour lequel mon équipe travaille-t-elle vraiment ?",
-      "a": "C'est décidé par étape selon le terrain, pas selon la préférence : sur les étapes de plat, le soutien de tes équipiers va au Sprinteur (en se rabattant sur le Leader si tu n'as pas fixé de Sprinteur pour cette course), et sur tous les autres types d'étape (roulant, vallonné, montagne, haute montagne, contre-la-montre, pavés, classique), il va uniquement au Leader, sans aucun soutien pour le Sprinteur. En bref : le Leader est ton coureur protégé partout sauf sur les étapes de plat ; le Sprinteur est protégé spécifiquement sur les étapes de plat à sprint massif. Fixe les deux si tu veux une vraie équipe à deux têtes sprint-et-général : ils ne se disputent jamais les mêmes équipiers sur la même étape. Si personne n'a le rôle Sprinteur, un Leader de type sprinteur obtient le train de sprint sur les étapes de plat : tes équipiers roulent dedans, sauf si tu choisis toi-même les coureurs du train pour cette étape."
+      "a": "C'est décidé par étape selon le terrain, pas selon la préférence : sur les étapes de plat, le soutien de tes équipiers va au Sprinteur (en se rabattant sur le Leader si tu n'as pas fixé de Sprinteur pour cette course), et sur tous les autres types d'étape (roulant, vallonné, montagne, haute montagne, contre-la-montre, pavés, classique), il va au Leader, si tu en as choisi un. En bref, quand tu as les deux : le Leader est ton coureur protégé partout sauf sur les étapes de plat ; le Sprinteur est protégé spécifiquement sur les étapes de plat à sprint massif. Dans les courses aux règles les plus récentes, tu peux aussi choisir un Sprinteur sans Leader. Le Sprinteur mène alors l'équipe et reçoit le soutien de tes équipiers. Fixe les deux si tu veux une vraie équipe à deux têtes sprint-et-général : ils ne se disputent jamais les mêmes équipiers sur la même étape. Si personne n'a le rôle Sprinteur, un Leader de type sprinteur obtient le train de sprint sur les étapes de plat : tes équipiers roulent dedans, sauf si tu choisis toi-même les coureurs du train pour cette étape."
     },
     "forumFaq": {
       "q": "Qu'est-ce que le forum ?",

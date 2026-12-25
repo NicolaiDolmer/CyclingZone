@@ -51,13 +51,33 @@ export const PREVIEW_YOUTH_RIDERS = [
     abilities(7, { climbing: 14, recovery: 11 })),
 ];
 
+// #8931: flere opdigtede ryttere, så truppen passer til tallet på fanen "Deltag". De er kun med,
+// når previewYouthSquadsPayload bliver bedt om et antal; ellers er truppen som før.
+const MORE_YOUTH_RIDERS = ([
+  ["youth-jun-3", "Milan", "Verhoeven", "2008-06-14", "be", "junior", "puncheur"],
+  ["youth-jun-4", "Aksel", "Nygaard", "2009-01-22", "no", "junior", "rouleur"],
+  ["youth-jun-5", "Luca", "Morandi", "2008-11-30", "it", "junior", "climber"],
+  ["youth-jun-6", "Iker", "Salvat", "2010-02-08", "es", "junior", "sprinter"],
+  ["youth-jun-7", "Finn", "Hartwig", "2009-09-17", "de", "junior", "tt"],
+  ["youth-u23-4", "Jonas", "Lykkegaard", "2005-11-03", "dk", "u23", "sprinter"],
+  ["youth-u23-5", "Bram", "Hoekstra", "2006-03-25", "nl", "u23", "rouleur"],
+  ["youth-u23-6", "Hugo", "Lemarchand", "2004-07-12", "fr", "u23", "climber"],
+  ["youth-u23-7", "Tiago", "Valadares", "2005-12-29", "pt", "u23", "tt"],
+  ["youth-u23-8", "Pietro", "Colonna", "2006-05-06", "it", "u23", "puncheur"],
+  ["youth-u23-9", "Sander", "Myhre", "2007-02-18", "no", "u23", "sprinter"],
+] as const).map(([id, first, last, born, nation, squad, type]) => youthRider(
+  id, first, last, born, nation, squad, type, null, squad === "u23" ? 200000 : 125000, squad === "u23" ? 12500 : 8000,
+  abilities(squad === "u23" ? 11 : 8, {}),
+));
+
 // #5631: samme tal som backend.SQUAD_CAPS (u23: 12, junior: 10) — mock'en kan
 // ikke importere backend/lib/squads.js (andet workspace), så tallene er
 // bevidst gentaget her, ikke afledt.
 const PREVIEW_SQUAD_CAPS = { u23: 30, junior: 30 };
 
-export function previewYouthSquadsPayload() {
-  const idsFor = (squad: string) => PREVIEW_YOUTH_RIDERS.filter((r) => r.squad === squad).map((r) => r.id);
+export function previewYouthSquadsPayload(sizes?: { u23: number; junior: number }) {
+  const riders = sizes ? [...PREVIEW_YOUTH_RIDERS, ...MORE_YOUTH_RIDERS] : PREVIEW_YOUTH_RIDERS;
+  const idsFor = (squad: "u23" | "junior") => riders.filter((r) => r.squad === squad).slice(0, sizes?.[squad]).map((r) => r.id);
   return {
     seasonNumber: 1,
     squads: { u23: { riderIds: idsFor("u23") }, junior: { riderIds: idsFor("junior") } },
@@ -77,5 +97,5 @@ export function previewYouthRiderRows(requestUrl: string) {
   const ids = idIn[1].split(",").map((s) => s.trim().replace(/^"|"$/g, "")).filter(Boolean);
   if (ids.length === 0 || !ids.every((id) => id.startsWith("youth-"))) return null;
   const wanted = new Set(ids);
-  return PREVIEW_YOUTH_RIDERS.filter((r) => wanted.has(r.id));
+  return [...PREVIEW_YOUTH_RIDERS, ...MORE_YOUTH_RIDERS].filter((r) => wanted.has(r.id));
 }

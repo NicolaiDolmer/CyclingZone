@@ -1826,6 +1826,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "What did my youth squads cost at this season's changeover?",
         "text": "Nothing. U23 and junior riders have no running cost, and from season 5 there is no academy upkeep either."
+      },
+      "joinRaces": {
+        "title": "My youth team has no place in a group. How do I join?",
+        "text": "Open the U23 team or Junior team page and press Join races on the Join tab. You can always sign up, and your sign-up stays until you get a place or cancel it. To get a place, you need at least 6 riders on that team who are young enough for its races. Injured riders count, a rider leaving for another team doesn't. You take an AI team's place and start on 0 points. If no place is free right now, you join the queue, and whoever has waited longest goes first. An AI team in the middle of a race keeps its place until the race finishes. You can cancel while you wait. A team on Train only switches to Enter races when it gets its place."
       }
     },
     "facilities": {
@@ -2536,7 +2540,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "I have two sprinters: one has the Captain role, the other has the Sprinter role. Which one does my team actually work for?",
-      "a": "It's decided per stage by the terrain, not by preference: on flat stages your helpers' support goes to the Sprinter (falling back to the Captain if you haven't set a Sprinter for that race), and on every other stage type (rolling, hilly, mountain, high mountain, time trial, cobbles, classic), it goes to the Captain only, with no support at all for the Sprinter. In short: Captain is your protected rider everywhere except flat stages; Sprinter is protected specifically on flat, bunch-sprint stages. Set both if you want a genuine two-pronged sprint-and-GC team: they never compete for the same helpers on the same stage. If nobody has the Sprinter role, a Captain who is a sprinter type gets the sprint train on flat stages: your helpers ride in it, unless you pick the train riders yourself for that stage."
+      "a": "It's decided per stage by the terrain, not by preference: on flat stages your helpers' support goes to the Sprinter (falling back to the Captain if you haven't set a Sprinter for that race), and on every other stage type (rolling, hilly, mountain, high mountain, time trial, cobbles, classic), it goes to the Captain, if you have picked one. In short, when you have both: Captain is your protected rider everywhere except flat stages; Sprinter is protected specifically on flat, bunch-sprint stages. In races on the newest rules, you can also pick a Sprinter and no Captain. The Sprinter is then the team's leader and gets your helpers' support. Set both if you want a genuine two-pronged sprint-and-GC team: they never compete for the same helpers on the same stage. If nobody has the Sprinter role, a Captain who is a sprinter type gets the sprint train on flat stages: your helpers ride in it, unless you pick the train riders yourself for that stage."
     },
     "forumFaq": {
       "q": "What is the Forum?",

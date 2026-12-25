@@ -54,6 +54,8 @@ export interface Selection {
   cleared?: boolean;
   /** #8419: kaptajner, spilleren selv har taget rollen fra i kladden. De vaelges ikke igen af fladen. Sendes aldrig. */
   declinedCaptainIds?: string[];
+  /** #8419: kaptajnen, siden selv har valgt i kladden. Han viger for en Sprinter alene. Sendes aldrig. */
+  pageCaptainId?: string | null;
 }
 
 export type RoleKey =
@@ -335,7 +337,7 @@ export function chooseRole(sel: Selection, riderId: string, role: RoleKey): Sele
   const next = setRiderRole(sel, riderId, role);
   if (role !== "captain" && sel.captainId !== riderId) return next;
   const others = (sel.declinedCaptainIds ?? []).filter((id) => id !== riderId);
-  return { ...next, declinedCaptainIds: role === "captain" ? others : [...others, riderId] };
+  return { ...next, pageCaptainId: null, declinedCaptainIds: role === "captain" ? others : [...others, riderId] };
 }
 
 /**
@@ -1251,14 +1253,39 @@ export function withCaptain(
   sel: Selection,
   { rows, sprintLeaderAllowed, preferId = null }: { rows: SquadRow[]; sprintLeaderAllowed: boolean; preferId?: string | null },
 ): Selection {
-  if (sel.captainId || !sel.riderIds.length || (sprintLeaderAllowed && sel.sprintCaptainId)) return sel;
+  // En Sprinter kan lede alene, men ikke sammen med en delt kaptajn: den rolle kraever en kaptajn, ellers kan truppen ikke gemmes.
+  const sprinter = sprintLeaderAllowed && !!sel.sprintCaptainId;
+  if (sel.captainId || !sel.riderIds.length || (sprinter && !sel.coCaptainId)) return sel;
   const declined = sel.declinedCaptainIds ?? [];
   const plain = sel.riderIds.filter((id) => !declined.includes(id) && roleOf(sel, id) === "rider");
   if (preferId && plain.includes(preferId)) return setRiderRole(sel, preferId, "captain");
-  if (sprintLeaderAllowed && sel.coCaptainId && !declined.includes(sel.coCaptainId)) return setRiderRole(sel, sel.coCaptainId, "captain");
+  if (sprintLeaderAllowed && !sprinter && sel.coCaptainId && !declined.includes(sel.coCaptainId)) return setRiderRole(sel, sel.coCaptainId, "captain");
   const match = new Map(rows.map((r) => [r.id, r.routeMatch]));
   const pick = pickFallbackCaptain({ riderIds: plain, suitabilityOf: (id: string) => match.get(id) ?? null });
   return pick != null ? setRiderRole(sel, pick, "captain") : sel;
+}
+
+/**
+ * Husker i kladden, at siden selv valgte kaptajnen (`filled` er svaret fra `withCaptain`). Rykkede den en delt
+ * kaptajn op, er han stadig spillerens egen leder og faar intet maerke.
+ */
+export function markPageCaptain(before: Selection, filled: Selection): Selection {
+  if (filled === before) return before;
+  return { ...filled, pageCaptainId: filled.captainId === before.coCaptainId ? null : filled.captainId };
+}
+
+/**
+ * Koerer holdet for sprinteren alene, viger en kaptajn, som siden selv har valgt. En kaptajn, spilleren har valgt
+ * eller gemt (`savedCaptainId`), roeres ikke, og i loeb, der kraever en kaptajn, aendres intet. Har holdet en delt
+ * kaptajn, bliver kaptajnen ogsaa: uden ham kan truppen ikke gemmes.
+ */
+export function withoutPageCaptain(
+  sel: Selection,
+  { sprintLeaderAllowed, savedCaptainId }: { sprintLeaderAllowed: boolean; savedCaptainId: string | null },
+): Selection {
+  if (!sprintLeaderAllowed || !sel.sprintCaptainId || sel.coCaptainId) return sel;
+  if (!sel.captainId || sel.captainId !== sel.pageCaptainId || sel.captainId === savedCaptainId) return sel;
+  return { ...sel, captainId: null, pageCaptainId: null };
 }
 
 /** Bedste vaerdi pr. kolonne blandt ledige ryttere (til fremhaevning). */

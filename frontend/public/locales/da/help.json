@@ -1826,6 +1826,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "Hvad kostede mine ungdomstrupper ved dette sæsonskifte?",
         "text": "Ingenting. U23- og juniorryttere har ingen driftsudgift, og fra sæson 5 er der heller ingen udgift til akademiet."
+      },
+      "joinRaces": {
+        "title": "Mit ungdomshold har ingen plads i en gruppe. Hvordan kommer jeg med?",
+        "text": "Åbn siden for U23-holdet eller Juniorholdet, og tryk på Deltag i løb under fanen Deltag. Du kan altid tilmelde dig, og tilmeldingen gælder, til du får en plads eller fortryder. For at få en plads skal du have mindst 6 ryttere på holdet, der er unge nok til dets løb. Skadede tæller med, en rytter på vej til et andet hold gør ikke. Du overtager pladsen fra et AI-hold og starter på 0 point. Er der ingen ledig plads lige nu, kommer du i køen, og den, der har ventet længst, er først. Et AI-hold, der er midt i et løb, beholder sin plads, til løbet er slut. Du kan fortryde, mens du venter. Et hold på Kun træning skifter til Kør løb, når det får sin plads."
       }
     },
     "facilities": {
@@ -2536,7 +2540,7 @@
     },
     "sprintCaptainRoleFaq": {
       "q": "Jeg har to sprintere: den ene har rollen Kaptajn, den anden har rollen Sprinter. Hvem arbejder holdet reelt for?",
-      "a": "Det afgøres pr. etape af terrænet, ikke af hvem du helst vil beskytte den dag: på flade etaper går hjælpernes støtte til sprinteren (eller til kaptajnen, hvis du ikke har sat en sprinter til det løb), og på alle andre etapetyper (bølget, kuperet, bjerge, højbjerge, enkeltstart, brosten, klassiker) går den kun til kaptajnen, uden nogen støtte til sprinteren overhovedet. Kort sagt: kaptajnen er din beskyttede rytter overalt undtagen på flade etaper; sprinteren er specifikt beskyttet på flade spurt-etaper. Sæt begge, hvis du vil køre et reelt to-sporet sprint-og-GC-hold: de konkurrerer aldrig om de samme hjælpere på samme etape. Har ingen rollen Sprinter, får en kaptajn, der er sprintertype, sprint-toget på flade etaper: dine hjælpere kører i det, medmindre du selv vælger togets ryttere til etapen."
+      "a": "Det afgøres pr. etape af terrænet, ikke af hvem du helst vil beskytte den dag: på flade etaper går hjælpernes støtte til sprinteren (eller til kaptajnen, hvis du ikke har sat en sprinter til det løb), og på alle andre etapetyper (bølget, kuperet, bjerge, højbjerge, enkeltstart, brosten, klassiker) går den til kaptajnen, når du har valgt en. Kort sagt, når du har begge: kaptajnen er din beskyttede rytter overalt undtagen på flade etaper; sprinteren er specifikt beskyttet på flade spurt-etaper. I løb på de nyeste regler kan du også nøjes med en Sprinter og ingen kaptajn. Så er Sprinteren holdets leder og får hjælpernes støtte. Sæt begge, hvis du vil køre et reelt to-sporet sprint-og-GC-hold: de konkurrerer aldrig om de samme hjælpere på samme etape. Har ingen rollen Sprinter, får en kaptajn, der er sprintertype, sprint-toget på flade etaper: dine hjælpere kører i det, medmindre du selv vælger togets ryttere til etapen."
     },
     "forumFaq": {
       "q": "Hvad er Forummet?",
