@@ -64,9 +64,10 @@ function loadError(label, res) {
  *   forbigående fejl ikke vælter en hel side.
  * @throws {TrainingStaffContextRetryError} ved forbigående DB-/gateway-fejl, kun med retryOnTransient.
  */
+// #8389: `captureExceptionFn: null` = opvarmning; den rigtige læsning melder selv fejlen.
 // #6984: `track` vælger sporet (default "training" = uændret); medicin-afdelingen
 // bruger samme loader med track "medical" (facilitet + medicinchef).
-export async function loadTrainingStaffContext(supabase, teamId, { retryOnTransient = false, track = "training" } = {}) {
+export async function loadTrainingStaffContext(supabase, teamId, { retryOnTransient = false, track = "training", captureExceptionFn = captureException } = {}) {
   try {
     const [facRes, staffRes] = await Promise.all([
       supabase.from("team_facilities").select("track, tier").eq("team_id", teamId).eq("track", track),
@@ -126,8 +127,9 @@ export async function loadTrainingStaffContext(supabase, teamId, { retryOnTransi
     // tavs: en persistent fejl her deaktiverer den betalte facilitets-/staff-bonus
     // for ALLE hold usynligt (#2395). Capture så det opdages; NEUTRAL bevarer
     // træningsdagen.
+    if (!captureExceptionFn) return NEUTRAL;
     console.error(`  ⚠️ trainingStaffContext load failed for team ${teamId} (continuing without bonus): ${message}`);
-    captureException(err, { tags: { lib: "trainingStaffContext" }, extra: { teamId } });
+    captureExceptionFn(err, { tags: { lib: "trainingStaffContext" }, extra: { teamId } });
     return NEUTRAL;
   }
 }

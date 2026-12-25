@@ -1,6 +1,7 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { forgetKnownConfigKeys, MAX_BATCHED_KEYS, pageReadsClient, warm } from "./pageReads8389.js";
+import { clearFlagStageCache, readFlagStage } from "./featureStage.js";
 import { loadTrainingScoreRows, scoreWindows } from "./trainingPageReads8389.js";
 
 /** Lille klient, der husker hvert sendt opslag og svarer med `answer(kald)`. */
@@ -53,6 +54,21 @@ test("skrivninger og ukendte databasefunktioner går altid direkte igennem", asy
   await db.rpc("skriv", {}); await db.rpc("skriv", {});
   await db.rpc("kun_laes", { a: 1 }); await db.rpc("kun_laes", { a: 1 }); await db.rpc("kun_laes", { a: 2 });
   assert.equal(raw.sent.length, 6);
+});
+
+test("en kontakt, der ændres mens siden hentes, læses igen og gemmes aldrig med den gamle værdi", async () => {
+  const values = { a: "off", b: "off" };
+  const raw = recorder(({ steps }) => (steps[1][0] === "in"
+    ? { data: steps[1][2].map((key) => ({ key, value: values[key] })), error: null }
+    : { data: { value: values[steps[1][2]] }, error: null }));
+  const first = pageReadsClient(raw, { page: "p" });
+  await flag(first, "a"); await flag(first, "b");
+  const db = pageReadsClient(raw, { page: "p" });
+  assert.equal(await readFlagStage(db, "a"), "off"); // henter a og b samlet
+  values.a = "on"; values.b = "on";
+  clearFlagStageCache(); // det, admin-skrivningen gør
+  assert.equal(await readFlagStage(db, "b"), "on");
+  assert.equal(await readFlagStage(db, "a"), "on");
 });
 
 test("kontakter samles i ét opslag og læses friskt ved hver sidevisning", async () => {

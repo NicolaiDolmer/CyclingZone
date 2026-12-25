@@ -37,7 +37,8 @@ if (!beforeDir || !SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
 const teamsWanted = count("--teams", 10, MAX_TEAMS);
 const racesWanted = count("--races", 3, MAX_RACES);
 const pauseMs = Math.max(1, Number(value("--pause", 3)) || 3) * 1000;
-const base = new URL(SUPABASE_URL);
+const base = URL.canParse(SUPABASE_URL) ? new URL(SUPABASE_URL) : null;
+if (!base) { print("databasens adresse kan ikke læses"); process.exit(2); }
 const isLocal = base.hostname === "127.0.0.1";
 const RealDate = Date;
 
@@ -45,10 +46,11 @@ const RealDate = Date;
 function closedNow() {
   if (isLocal) return null;
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Copenhagen", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new RealDate()).map((x) => [x.type, x.value]));
+  // To minutters luft før hvert vindue: et påbegyndt kald når at blive færdigt.
   const minute = Number(p.minute); const clock = Number(p.hour) * 60 + minute;
-  if (minute >= 57 || minute <= 3) return "etape-vinduet HH:57-HH:03";
-  if (clock >= 23 * 60 + 55 || clock <= 30) return "døgnskiftet 23.55-00.30";
-  if (`${p.year}-${p.month}-${p.day}` === REHEARSAL_DAY && clock >= 7 * 60 + 15 && !args.includes("--rehearsals-done")) return "generalprøverne (--rehearsals-done, når de er færdige)";
+  if (minute >= 55 || minute <= 3) return "etape-vinduet HH:57-HH:03";
+  if (clock >= 23 * 60 + 53 || clock <= 30) return "døgnskiftet 23.55-00.30";
+  if (`${p.year}-${p.month}-${p.day}` === REHEARSAL_DAY && clock >= 7 * 60 + 13 && !args.includes("--rehearsals-done")) return "generalprøverne (--rehearsals-done, når de er færdige)";
   return null;
 }
 
@@ -62,8 +64,12 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.origin !== base.origin || !url.pathname.startsWith("/rest/v1/")) block("anden adresse");
   const isFunction = url.pathname.startsWith("/rest/v1/rpc/");
   if (isFunction ? !(method === "POST" && FUNCTIONS.includes(url.pathname.slice("/rest/v1/rpc/".length))) : method !== "GET" && method !== "HEAD") block(isFunction ? "ukendt funktion" : `${method}`);
+  // Efter første databasefejl, eller når et lukket tidsrum begynder, sendes intet mere.
+  if (stats.dbErrors) block("kald efter en fejl");
+  if (closedNow()) block("kald i et lukket tidsrum");
   stats.calls += 1;
-  const response = await realFetch(input, { ...init, redirect: "error" });
+  let response;
+  try { response = await realFetch(input, { ...init, redirect: "error" }); } catch { stats.dbErrors += 1; throw new Error("databasen svarede ikke"); }
   // 406 = .single()/.maybeSingle() uden række; det er et svar, ikke en fejl.
   if (response.status >= 400 && response.status !== 406) stats.dbErrors += 1;
   return response;
@@ -104,11 +110,14 @@ function differences(a, b, path, out) {
 const early = closedNow();
 if (early) finish(early);
 
-const { createClient } = await import("@supabase/supabase-js");
-const beforeUrl = (file) => pathToFileURL(resolve(beforeDir, file)).href;
-const { default: before } = await import(beforeUrl("routes/api.js"));
-const { default: after } = await import("../../routes/api.js");
-const clears = (await Promise.all([import(beforeUrl("lib/featureStage.js")), import("../../lib/featureStage.js")])).map((m) => m.clearFlagStageCache);
+let createClient; let before; let after; let clears;
+try {
+  ({ createClient } = await import("@supabase/supabase-js"));
+  const beforeUrl = (file) => pathToFileURL(resolve(beforeDir, file)).href;
+  ({ default: before } = await import(beforeUrl("routes/api.js")));
+  ({ default: after } = await import("../../routes/api.js"));
+  clears = (await Promise.all([import(beforeUrl("lib/featureStage.js")), import("../../lib/featureStage.js")])).map((m) => m.clearFlagStageCache);
+} catch { finish("koden kunne ikke indlæses (tjek --before)"); }
 const handler = (router, path) => router.stack.find((l) => l.route?.path === path && l.route.methods.get).route.stack.at(-1).handle;
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
@@ -126,14 +135,20 @@ async function compare(name, path, team, params) {
   mock.timers.enable({ apis: ["Date"], now: new RealDate() });
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      const closed = closedNow();
+      if (closed) return finish(closed);
       const first = await call(before, path, team, params);
+      if (stats.dbErrors) return finish("databasefejl");
       const next = await call(after, path, team, params);
       p.foer.push(first.ms); p.efter.push(next.ms); p.opslag_foer += first.calls; p.opslag_efter += next.calls;
       if (stats.dbErrors) return finish("databasefejl");
+      if (closedNow()) return finish(closedNow());
       if (first.code >= 500 || next.code >= 500) return finish("fejlsvar");
       if (Math.max(first.ms, next.ms) > SLOW_MS) return finish("langsomt svar");
       if (first.text === next.text) { p.ens += 1; p.koder[first.code] = (p.koder[first.code] ?? 0) + 1; return undefined; }
       const again = await call(before, path, team, params);
+      if (stats.dbErrors) return finish("databasefejl");
+      if (closedNow()) return finish(closedNow());
       if (again.text !== first.text) continue; // data ændrede sig undervejs: prøv igen
       p.forskellige += 1;
       const out = new Set();

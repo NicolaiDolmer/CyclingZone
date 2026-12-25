@@ -17,6 +17,7 @@
 // databasefunktion (rpc), medmindre siden har nævnt den i `rpcs`, fordi den kun læser.
 // Intet lever ud over kaldet, bortset fra navnene på de kontakter, siden plejer at spørge om.
 
+import { flagCacheClears } from "./featureStage.js";
 import { SUPABASE_PAGE_SIZE } from "./supabasePagination.js";
 
 const MUTATIONS = new Set(["insert", "update", "upsert", "delete"]);
@@ -65,6 +66,7 @@ export function pageReadsClient(supabase, { page, rpcs = [] }) {
   /** @type {Map<string, Promise<any>>} */
   const answered = new Map();
   let configBatch = null;
+  let batchClears = -1;
 
   // `source` er en tabel eller { rpc, args } for en læsende databasefunktion.
   const send = (source, steps) => new Promise((resolve) => {
@@ -74,7 +76,9 @@ export function pageReadsClient(supabase, { page, rpcs = [] }) {
 
   /** Sidens kendte kontakter i ét opslag, eller null når der ikke er nogen endnu eller det fejler. */
   function loadConfigBatch() {
-    if (configBatch) return configBatch;
+    // Er en kontakt ændret, mens siden hentes, må det gamle samlede svar ikke lægges i kontakthukommelsen.
+    if (configBatch && batchClears === flagCacheClears()) return configBatch;
+    batchClears = flagCacheClears();
     const keys = [...(knownKeysByPage.get(page) ?? [])].sort();
     configBatch = !keys.length ? Promise.resolve(null) : send("app_config", [
       ["select", ["key, value"]], ["in", ["key", keys]],
@@ -99,9 +103,9 @@ export function pageReadsClient(supabase, { page, rpcs = [] }) {
 
   function run(source, steps) {
     if (steps.some(([method]) => MUTATIONS.has(method))) return send(source, steps);
-    const cacheKey = JSON.stringify([source, steps.map(normalizeStep)], keyPart);
+    const configKey = singleConfigKey(source, steps);
+    const cacheKey = JSON.stringify([source, steps.map(normalizeStep), configKey == null ? 0 : flagCacheClears()], keyPart);
     if (!answered.has(cacheKey)) {
-      const configKey = singleConfigKey(source, steps);
       const shared = configKey == null ? send(source, steps) : readConfig(configKey, steps);
       answered.set(cacheKey, shared);
       // Også en læsning, der stadig er undervejs, deles; en fejl glemmes med det samme.

@@ -80,7 +80,7 @@ export function warmSelectionPage({ db, team, raceId, now }) {
     if (bound.size) await readRaceNames(db, [...bound]);
   });
 
-  warm(() => loadTrainingStaffContext(db, teamId, { track: "medical" }));
+  warm(() => loadTrainingStaffContext(db, teamId, { track: "medical", captureExceptionFn: null }));
   warm(() => isRaceClearedForTeam({ supabase: db, teamId, raceId, riderCount: 0 }));
   withRace((row) => isRaceLineupLockedNow({ supabase: db, race: row, now }));
   warm(async () => loadRaceTrainNowLock({ supabase: db, raceId, riderIds: await riderIds, teamId, withRejoin: true }));

@@ -61,3 +61,18 @@ test("måle-scriptet kender kun sidernes egne tre funktioner", () => {
   const source = readFileSync(script, "utf8");
   assert.match(source, /const FUNCTIONS = \["find_spent_race_days", "training_history_runs", "training_cutover_state"\];/);
 });
+
+test("måle-scriptet stopper, når databasen ikke svarer, og viser aldrig adressen", async () => {
+  const down = await run({ SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_SERVICE_KEY: "x" });
+  assert.equal(down.code, 1);
+  assert.equal(JSON.parse(down.stdout).databasefejl, 1, "ét fejlet kald, så intet mere");
+  const wrong = await run({ SUPABASE_URL: "hemmelig-vaert", SUPABASE_SERVICE_KEY: "x" });
+  assert.equal(wrong.code, 2);
+  assert.doesNotMatch(wrong.stdout + wrong.stderr, /hemmelig/);
+});
+
+test("måle-scriptet tjekker de lukkede tidsrum før hvert kald, ikke kun før hvert hold", () => {
+  const source = readFileSync(script, "utf8");
+  assert.match(source, /if \(closedNow\(\)\) block\("kald i et lukket tidsrum"\);\s*stats\.calls \+= 1;/);
+  assert.match(source, /minute >= 55 \|\| minute <= 3/);
+});
