@@ -177,3 +177,10 @@ test("#8419: ruten henter saesonens status og bruger saesonens division", () => 
   assert.match(block, /from\("seasons"\)\.select\("id, number, status"\)/);
   assert.match(block, /const ownPoolId = await resolveSeasonMatrixPoolId\(\{ team: req\.team, season \}\);/);
 });
+
+test("#8419: loeb fra foer registreringen faar stillede ikke op fra startfeltet, i begge lister", () => {
+  const block = routeBlock('router.get("/races/selection/season"', 13000);
+  assert.match(block, /seasonDidNotStartIds\(\{/);
+  assert.match(block, /loadTeamsInStartedField\(\{ supabase, raceIds, teamId: req\.team\.id \}\)/);
+  assert.match(block, /withdrawnRaceIds\.add\(raceId\);\s*didNotStartRaceIds\.push\(raceId\);/);
+});

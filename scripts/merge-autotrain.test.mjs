@@ -692,7 +692,7 @@ describe('merge-vagt: klassifikation (guardFindings)', () => {
     assert.equal(one(guardEval({}, { allChecks: review }))[0].reason, REASON.REVIEW);
     assert.equal(one(guardEval({ mergeable: 'CONFLICTING' }))[0].reason, REASON.CONFLICT);
     assert.equal(one(guardEval({ isDraft: true }))[0].reason, REASON.DRAFT);
-    assert.equal(one(guardEval({ labels: [{ name: 'hold' }] }))[0].reason, REASON.OTHER);
+    assert.equal(one(guardEval({ labels: [{ name: 'do-not-merge' }] }))[0].reason, REASON.OTHER);
   });
   it('roede checks paa et gammelt hoved meldes som roede checks (de skal rettes foer nyt go)', () => {
     const e = guardEval({ comments: [markerComment(OLD)] }, { requiredChecks: [{ name: 'gitleaks', bucket: 'fail' }] });

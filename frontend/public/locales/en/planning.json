@@ -108,6 +108,7 @@
     "riders": "{count, plural, one {# rider} other {# riders}}"
   },
   "squad": {
+    "sprinterLeads": "The Sprinter leads your team. You don't need a captain.",
     "pick": "Pick",
     "rider": "Rider",
     "status": "Status",
