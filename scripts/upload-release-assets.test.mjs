@@ -182,6 +182,14 @@ test("resolveStoreConfig: lokal mappe vinder; ellers URL + noegle; noeglen staar
   assert.equal(resolveStoreConfig({ SUPABASE_URL: "u", SUPABASE_SERVICE_KEY: "k", CZ_RELEASE_ASSETS_DISABLE: "1" }).kind, "none");
 });
 
+test("resolveStoreConfig: SUPABASE_SECRET_KEY vinder over de aeldre felter, som stadig virker alene", () => {
+  const url = { SUPABASE_URL: "https://p.supabase.co" };
+  const alle = { ...url, SUPABASE_SECRET_KEY: "ny", SUPABASE_SERVICE_ROLE_KEY: "rolle", SUPABASE_SERVICE_KEY: "service" };
+  assert.equal(resolveStoreConfig(alle).key, "ny");
+  assert.equal(resolveStoreConfig({ ...alle, SUPABASE_SECRET_KEY: "" }).key, "rolle");
+  assert.equal(resolveStoreConfig({ ...url, SUPABASE_SERVICE_KEY: "service" }).key, "service");
+});
+
 function fakeFetch(handler) {
   const calls = [];
   const fn = async (url, init = {}) => {

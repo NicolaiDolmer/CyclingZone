@@ -3,8 +3,7 @@
     {
       "category": "fixed",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "planning_v2_default_8419",
+      "rollout": "live",
       "topic": "Planning",
       "area": "races",
       "en": {
@@ -23,8 +22,7 @@
     {
       "category": "improved",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "planning_v2_default_8419",
+      "rollout": "live",
       "topic": "Planning",
       "area": "races",
       "en": {
@@ -42,8 +40,7 @@
     {
       "category": "improved",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "planning_v2_default_8419",
+      "rollout": "live",
       "topic": "Planning",
       "area": "races",
       "en": {
