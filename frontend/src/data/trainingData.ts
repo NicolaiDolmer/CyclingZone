@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { supabase } from "../lib/supabase.ts";
 import { ABILITY_SELECT, flattenAbilities } from "../lib/abilities.js";
 import { TrainingPlanWrites } from "../lib/instantFeedback.ts";
+import { timeoutSignal } from "../lib/timeoutSignal.ts";
 import { record, type DataRecord } from "./apiQuery.ts";
 import { queryKeys } from "./queryKeys.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
@@ -62,20 +63,23 @@ export function rosterQuery(runtime: DataRuntime, scope: DataScope) {
     queryKey: queryKeys.training.roster(scope),
     queryFn: async ({ signal }: { signal?: AbortSignal }): Promise<DataRecord[]> => {
       const revision = await runtime.beforeRead(signal);
-      const team = await supabase.from("teams").select("id").eq("user_id", scope.viewerId ?? "").abortSignal(AbortSignal.timeout(ROSTER_TIMEOUT_MS)).maybeSingle();
-      if (team.error) throw team.error;
-      if (!team.data) return [];
-      // pagination-safe: ét holds trup.
-      const { data, error } = await supabase
-        .from("riders")
-        .select(`id, firstname, lastname, birthdate, nationality_code, contract_end_season, primary_type, secondary_type, is_academy, squad, ${ABILITY_SELECT}`)
-        .eq("team_id", team.data.id)
-        .order("lastname")
-        // Et opslag, der hænger, må ikke holde siden låst: så vises fejlen med "Prøv igen".
-        .abortSignal(AbortSignal.timeout(ROSTER_TIMEOUT_MS));
-      if (error) throw error;
-      runtime.assertReadCurrent(scope, revision);
-      return ((data ?? []) as unknown as DataRecord[]).map(flattenAbilities) as DataRecord[];
+      // Et opslag, der hænger, må ikke holde siden låst: så vises fejlen med "Prøv igen".
+      const limit = timeoutSignal(ROSTER_TIMEOUT_MS);
+      try {
+        const team = await supabase.from("teams").select("id").eq("user_id", scope.viewerId ?? "").abortSignal(limit.signal).maybeSingle();
+        if (team.error) throw team.error;
+        if (!team.data) return [];
+        // pagination-safe: ét holds trup.
+        const { data, error } = await supabase
+          .from("riders")
+          .select(`id, firstname, lastname, birthdate, nationality_code, contract_end_season, primary_type, secondary_type, is_academy, squad, ${ABILITY_SELECT}`)
+          .eq("team_id", team.data.id)
+          .order("lastname")
+          .abortSignal(limit.signal);
+        if (error) throw error;
+        runtime.assertReadCurrent(scope, revision);
+        return ((data ?? []) as unknown as DataRecord[]).map(flattenAbilities) as DataRecord[];
+      } finally { limit.dispose(); }
     },
   };
 }
