@@ -245,7 +245,7 @@ features:
     epic: 7715
     verified: 2026-11-07
     # Fuld note: Nøgle time_limit_fatigue_7715 uden række (off).
-    note: "time_limit_fatigue_7715 (off)."
+    note: "Nøgle time_limit_fatigue_7715 (off)."
     decision: ejer-beslutning
     decide_by: 2026-11-20
 
@@ -259,7 +259,7 @@ features:
     epic: 7884
     verified: 2026-11-26
     # Fuld note: Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler.
-    note: "long_attack_7884 (off)."
+    note: "Nøgle long_attack_7884 (off)."
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
