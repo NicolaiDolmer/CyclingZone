@@ -548,3 +548,25 @@ test("En kladde fra Handlinger kan gemmes på det åbne løb", async ({ page }) 
   const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "PUT" && r.url().includes(`/api/races/${RACE_ID}/selection`)), save.click()]);
   expect(sent.postDataJSON()).toMatchObject({ rider_ids: [], cleared: true });
 });
+
+test("Etapeprofilen er åben første gang på computer, kan foldes til én linje, og valget huskes for alle løb", async ({ page }) => {
+  test.skip(isPhone(), "telefonen starter med profilen foldet sammen");
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const toggle = page.getByTestId("planning-profile-toggle").locator("visible=true").first();
+  const line = page.getByTestId("planning-stage-line").locator("visible=true").first();
+  const profile = page.getByTestId("planning-route-profile").locator("visible=true").first();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const openHeight = (await profile.boundingBox())!.height;
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(line).toContainText("km");
+  expect((await profile.boundingBox())!.height).toBeLessThan(openHeight / 3);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await page.goto("/planning/workbench?race=wb-dender");
+  await expect(page.getByTestId("planning-workbench").getByText("Omloop van de Denderstreek").first()).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+});
