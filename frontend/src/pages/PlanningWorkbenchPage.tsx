@@ -38,7 +38,7 @@ import UnsavedBar from "../components/planning/UnsavedBar.tsx";
 import RaceSheet from "../components/planning/RaceSheet.tsx";
 import RaceNav from "../components/planning/RaceNav.tsx";
 import { usePeakBoardData } from "../components/planning/PeakView.tsx";
-import { BulkMenu, BulkDraftBar, BulkRowMark, BulkOpenRaceNote, CheckedCount, type BulkPlan } from "../components/planning/BulkActions.tsx";
+import { BulkMenu, BulkDraftBar, BulkRowMark, CheckedCount, type BulkPlan } from "../components/planning/BulkActions.tsx";
 import { formatShortDate } from "../components/planning/planningUi.tsx";
 import PlanningHeadLine from "../components/planning/PlanningHeadLine.tsx";
 import { WithSeasonChangeLine } from "../components/SeasonChangeLine.tsx"; // #9785
@@ -77,7 +77,7 @@ import {
   loadSeasonOverview,
   loadRaceTerrain,
   loadRiderDetails,
-  loadSeasonLoad,
+  loadDayBoard,
   loadRaceStartTimes,
   saveRaceSelectionsBulk,
   proposeAssistantSquads,
@@ -119,6 +119,11 @@ import {
   isRacePast,
   mondayOf,
   pickedCounts,
+  bindingKey,
+  injuredCounts,
+  releaseMoved,
+  selectionFromEntries,
+  squadNeed,
   raceReadiness,
   normalizeSquadSort,
   raceEndDate,
@@ -219,6 +224,9 @@ function Workbench() {
   // Flag, U23 og skadesdato (riders + rider_condition) og saeson-belastningen (samme tal som /planning).
   const [riderDetails, setRiderDetails] = useState<Map<string, RiderDetail>>(() => new Map());
   const [seasonLoad, setSeasonLoad] = useState<Record<string, SeasonLoad>>({});
+  const [loadVersion, setLoadVersion] = useState(0);
+  // Hvem spilleren selv har sat i et loeb (dags-tavlens regel); null = ukendt, saa alle optagede er laast.
+  const [hardBindings, setHardBindings] = useState<Set<string> | null>(null);
   // Ugeoversigten staar fremme som i wireframet (#7535); spillerens eget valg huskes derefter.
   const [showWeek, setShowWeek] = useState(() => readPref("week", true));
   // Rundvisningen peger paa loebslisten og Handlinger: er den i gang, starter siden med listen fremme og i Trup
@@ -308,6 +316,7 @@ function Workbench() {
   const workbenchRef = useRef<RaceWorkbenchHandle>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
   const userPicked = useRef(false);
+  const focusHeading = useRef(false);
 
   // `quiet`: hent igen uden at rive siden ned (efter Saeson, Maaned eller dags-tavlen, hvor spilleren kan
   // have gemt trupper). En fejl her lader det viste staa; den naeste fulde hentning siger det hoejt.
@@ -361,6 +370,7 @@ function Workbench() {
   useEffect(() => {
     if (weekShown && !wasWeek.current) {
       fetchSeason({ quiet: true });
+      setLoadVersion((v) => v + 1);
       if (!workbenchRef.current?.isDirty()) setWorkbenchVersion((v) => v + 1);
     }
     wasWeek.current = weekShown;
@@ -386,6 +396,9 @@ function Workbench() {
   const counts = useMemo(() => pickedCounts(shownEntries), [shownEntries]);
   // "Mangler en trup" og ugens optaelling taeller det GEMTE: en kladde er ikke en trup, foer den er gemt.
   const savedCounts = useMemo(() => pickedCounts(entries), [entries]);
+  // En udtaget rytter, der stadig er skadet, naar loebet starter, fylder ingen plads.
+  const injured = useMemo(() => injuredCounts(shownEntries, allRaces, dates, riderDetails, today), [shownEntries, allRaces, dates, riderDetails, today]);
+  const savedInjured = useMemo(() => injuredCounts(entries, allRaces, dates, riderDetails, today), [entries, allRaces, dates, riderDetails, today]);
   // U23 foelger saesonens referenceaar, samme regel som holdsiden (riderAge.js).
   const seasonYear = useMemo(() => seasonReferenceYear(Number(payload?.season?.number)) as number | null, [payload]);
 
@@ -402,12 +415,13 @@ function Workbench() {
   }, [riderIdKey]);
 
   // Belastningen hentes igen efter hvert gem, ligesom dagvisningen henter brættet igen.
-  const [loadVersion, setLoadVersion] = useState(0);
   useEffect(() => {
     if (load.state !== "ready") return undefined;
     let cancelled = false;
-    loadSeasonLoad().then((next) => {
-      if (!cancelled) setSeasonLoad(next);
+    loadDayBoard().then(({ load: next, hard }) => {
+      if (cancelled) return;
+      setSeasonLoad(next);
+      setHardBindings(hard);
     });
     return () => {
       cancelled = true;
@@ -436,8 +450,8 @@ function Workbench() {
   const fallback = useMemo(() => {
     const upcoming = listRaces.length ? listRaces : allRaces.filter((r) => !isRacePast(r));
     const open = narrow ? ["missing", "ready"] : ["missing"];
-    return upcoming.find((r) => open.includes(raceReadiness(r, counts.get(r.id) ?? 0, shownWithdrawn).state)) ?? upcoming[0] ?? null;
-  }, [allRaces, listRaces, counts, shownWithdrawn, narrow]);
+    return upcoming.find((r) => open.includes(raceReadiness(r, counts.get(r.id) ?? 0, shownWithdrawn, injured.get(r.id)).state)) ?? upcoming[0] ?? null;
+  }, [allRaces, listRaces, counts, injured, shownWithdrawn, narrow]);
   const selected: SeasonRace | null = allRaces.find((r) => r.id === requestedId) ?? fallback;
   // Foerste gang lander spilleren paa fallback-loebet; derefter staar valget i adressen og hopper aldrig, naar en trup gemmes.
   useEffect(() => {
@@ -503,6 +517,11 @@ function Workbench() {
   // Et klik paa et andet loeb med ugemte aendringer aabner bjaelken i stedet for at miste dem. Mens et
   // skrivekald koerer, saettes skiftet i koe (svaret skal lande paa den flade, der sendte det).
   const selectedId = selected?.id ?? null;
+  useEffect(() => {
+    if (!focusHeading.current) return;
+    focusHeading.current = false;
+    document.querySelector<HTMLElement>('[data-testid="planning-race-heading"]')?.focus();
+  }, [selectedId]);
   // `toWeek` (loeb aabnet fra Saeson): kun "go" skifter visning sammen med loebet; ellers skifter
   // kalderen selv til Uge, hvor bjaelken for ugemte aendringer eller koeen tager over.
   const requestSelect = useCallback(
@@ -596,13 +615,16 @@ function Workbench() {
   const dropFromDraft = useCallback((raceId: string) => bulk.drop([raceId]), [bulk]);
 
   const onSaved = useCallback((raceId: string, next: SeasonEntry[]) => {
-    setEntries((cur) => replaceRaceEntries(cur, raceId, next));
+    const riderIds = next.map((e) => e.riderId);
+    // Serveren har flyttet dem, assistenten havde sat i et andet loeb, og truppen er nu spillerens eget valg.
+    setEntries((cur) => releaseMoved(replaceRaceEntries(cur, raceId, next), raceId, riderIds, allRaces, withdrawn));
+    setHardBindings((cur) => cur && new Set([...cur, ...riderIds.map((id) => bindingKey(id, raceId))]));
     setRejoined((cur) => new Set(cur).add(raceId));
     bulk.drop([raceId]);
     setBulkSaved(null);
     refreshSelectionReminder();
     setLoadVersion((v) => v + 1);
-  }, [bulk]);
+  }, [bulk, allRaces, withdrawn]);
 
   // Holdet er meldt fra eller til igen i dette loeb, indtil saesonen hentes igen.
   const setRaceWithdrawn = useCallback((raceId: string, isOut: boolean) => {
@@ -639,7 +661,7 @@ function Workbench() {
 
   // ── Handlinger (variant B) ─────────────────────────────────────────────────
   // Omfanget og hvad hver handling ville aendre lige nu, i kladdens visning og inden for ét gems loft.
-  const scopeCtx = useMemo(() => ({ allRaces, listRaces, checked, withdrawn: shownWithdrawn, counts }), [allRaces, listRaces, checked, shownWithdrawn, counts]);
+  const scopeCtx = useMemo(() => ({ allRaces, listRaces, checked, withdrawn: shownWithdrawn, counts, injured }), [allRaces, listRaces, checked, shownWithdrawn, counts, injured]);
   const scopeCounts = useMemo(
     () => Object.fromEntries(BULK_SCOPES.map((s) => [s, scopeRaces(s, scopeCtx).length])) as Record<BulkScope, number>,
     [scopeCtx],
@@ -701,7 +723,7 @@ function Workbench() {
     const outcome = await bulk.save({ entries, locks }, async ({ selections, withdrawn: out }) => {
       setEntries((cur) => {
         let next = cur;
-        for (const [raceId, sel] of selections) next = replaceRaceEntries(next, raceId, entriesFromSelection(raceId, sel));
+        for (const [raceId, sel] of selections) next = releaseMoved(replaceRaceEntries(next, raceId, entriesFromSelection(raceId, sel)), raceId, sel.riderIds, allRaces, withdrawn);
         return next;
       });
       if (out.length) {
@@ -795,12 +817,10 @@ function Workbench() {
     wasWeekForPeaks.current = weekShown;
   }, [weekShown, reloadPeakBoard]);
 
-  const upcomingNeed = allRaces.filter(
-    (r) => !isRacePast(r) && (raceStartDate(r, dates) ?? "9999") <= addDays(today, 8) && raceReadiness(r, savedCounts.get(r.id) ?? 0, withdrawn).state === "missing",
-  ).length;
+  const upcoming = squadNeed(allRaces, { counts: savedCounts, injured: savedInjured, withdrawn, dates, until: addDays(today, 8) });
   const subtitle =
     load.state === "ready" ? (
-      <PlanningHeadLine seasonNumber={payload?.season?.number ?? null} needCount={upcomingNeed} reminder={reminder} />
+      <PlanningHeadLine seasonNumber={payload?.season?.number ?? null} needCount={upcoming.need} raceCount={upcoming.races} runningCount={upcoming.running} reminder={reminder} />
     ) : load.state === "error" && hasHeaderDeadline(reminder) ? (
       // Fristen hentes for sig og staar der, ogsaa naar saesonens loeb ikke kan hentes.
       <SelectionDeadlineLine reminder={reminder} />
@@ -992,10 +1012,21 @@ function Workbench() {
     requestSelect(id);
     userPicked.current = false;
   };
+  // Linjen "Deler loebsdag" forsvinder med det gamle loeb: tastaturet fortsaetter ved det nye loebs navn.
+  const hopToRace = (id: string) => {
+    focusHeading.current = true;
+    stepRace(id);
+  };
+
+  // Kladden fra Handlinger, som den aabne flade viser (en afmelding viser den gemte trup).
+  const draftKind = selected ? draft.kinds.get(selected.id) ?? null : null;
+  const draftSquad = useMemo(
+    () => (selectedId && (draftKind === "auto" || draftKind === "clear") ? selectionFromEntries(shownEntries.filter((e) => e.raceId === selectedId)) : null),
+    [selectedId, draftKind, shownEntries],
+  );
 
   const workbenchPane = (
     <>
-      {selected && <BulkOpenRaceNote kind={draft.kinds.get(selected.id) ?? null} />}
       {selected ? (
         <RaceWorkbench
           key={`${selected.id}:${workbenchVersion}`}
@@ -1012,8 +1043,11 @@ function Workbench() {
           peakData={peakData}
           mobileColumns={mobileColumns}
           onMobileColumns={changeMobileColumns}
+          hardBindings={hardBindings}
+          trainNowLocks={locks}
           onEdit={dropFromDraft}
-          draftKind={draft.kinds.get(selected.id) ?? null}
+          draftKind={draftKind}
+          draftSquad={draftSquad}
           gate={gate}
           onDirtyChange={setDirty}
           onSaved={onSaved}
@@ -1027,7 +1061,7 @@ function Workbench() {
           raceEnd={raceEndDate(selected, dates)}
           sort={squadSort}
           onSort={changeSquadSort}
-          onOpenRace={stepRace}
+          onOpenRace={hopToRace}
           inSheet={compact}
           onPage={!useSheet}
           boardDay={boardDayFor(raceStartDate(selected, dates) ?? "", dates)}
@@ -1121,6 +1155,7 @@ function Workbench() {
             dates={dates}
             monday={activeMonday}
             counts={counts}
+            injured={injured}
             withdrawn={shownWithdrawn}
             terrain={terrain}
             selectedId={selected?.id}
@@ -1152,6 +1187,8 @@ function Workbench() {
               dates={dates}
               counts={counts}
               withdrawn={shownWithdrawn}
+              injured={injured}
+              savedInjured={savedInjured}
               savedCounts={savedCounts}
               savedWithdrawn={withdrawn}
               terrain={terrain}
@@ -1239,7 +1276,7 @@ function Workbench() {
   } else if (mode === "season") {
     other = (
       <Suspense fallback={loader}>
-        <SeasonMatrixView onOpenRace={openRaceFromSeason} onDirtyChange={setSeasonDirty} onSaved={onSeasonSaved} needSquadCount={upcomingNeed} riderDetails={riderDetails} />
+        <SeasonMatrixView onOpenRace={openRaceFromSeason} onDirtyChange={setSeasonDirty} onSaved={onSeasonSaved} riderDetails={riderDetails} />
       </Suspense>
     );
   } else if (mode === "month") {

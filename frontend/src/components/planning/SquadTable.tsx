@@ -47,6 +47,8 @@ const NEUTRAL = "bg-cz-subtle text-cz-2 border border-cz-border";
 const TYPES = new Set(RIDER_TYPE_KEYS);
 /** Kan rytteren ikke vaelges til eller fra, skal grunden kunne ses (#9504). */
 const lockedRow = (row: SquadRow) => !row.selectable || row.trainNowLocked;
+/** En optaget rytter, der kan flyttes hertil, siger ogsaa, hvor han staar. */
+const reasonRow = (row: SquadRow) => lockedRow(row) || row.movable === true;
 const Tooltip = TooltipBase as unknown as (props: Record<string, unknown>) => any;
 
 function HelpGlyph() {
@@ -97,13 +99,15 @@ function FormMarkBadge({ mark }: { mark: FormMark }) {
   );
 }
 
-function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = false, reasonOnly = false, inline = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean; inline?: boolean }) {
+function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = false, compact = false, reasonOnly = false, inline = false }: { row: SquadRow; picked?: boolean; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean; inline?: boolean }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
   const { t: tRaces } = useTranslation("races");
   // U23 som paa holdsiden (RiderBadges "u23", samme aldersregel); skadet med "Rask igen <dato>" som paa rytterprofilen.
   const u23 = !reasonOnly && detail ? isU23(detail.birthdate, seasonYear) : false;
   const fitAgain = row.injured && detail ? injuryFitAgainDate(detail.injuredUntil) : null;
+  // Valgt her, men i et andet loeb: serveren flytter ham ved gem.
+  const busyText = row.busyIn ? t(row.movable && picked ? "status.moves" : "status.busy", { race: row.busyIn }) : null;
   const approx = detail ? injuryTimeLeft({ injured_until: detail.injuredUntil, injury_race_days_left: detail.injuryRaceDaysLeft }).unit === "race_day" : false;
   return (
     // Paa pc staar maerker og "Rask igen <dato>" paa én linje (ejer 14/11); paa mobil maa de bryde under navnet.
@@ -133,13 +137,13 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = fa
         inline ? (
           // Telefonen: hele loebsnavnet, over flere linjer om noedvendigt.
           <span className="inline-block rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-tight text-cz-2">
-            {t("status.busy", { race: row.busyIn })}
+            {busyText}
           </span>
         ) : (
           // Paa pc afkortes et langt navn; hele navnet staar i boblen ved hover, tryk og tastatur.
-          <Tooltip label={t("status.busyTitle", { race: row.busyIn })}>
+          <Tooltip label={t(row.movable ? "status.movesTitle" : "status.busyTitle", { race: row.busyIn })}>
             <button type="button" className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}>
-              {t("status.busy", { race: row.busyIn })}
+              {busyText}
             </button>
           </Tooltip>
         )
@@ -293,7 +297,7 @@ export default function SquadTable({
   const shown = (key: OptionalColumn) => optional.includes(key);
   // #9504: er en rytter laast, vises Status-kolonnen med grunden, ogsaa naar spilleren har skjult den; saa
   // staar grunden paa raekkens ene linje. Alder og andre maerker kommer kun med, naar kolonnen er valgt til.
-  const showStatus = shown("status") || rows.some((row) => lockedRow(row) || formMarks?.has(row.id));
+  const showStatus = shown("status") || rows.some((row) => reasonRow(row) || formMarks?.has(row.id));
   const optionalKeys = OPTIONAL_COLUMNS.filter((c) => c !== "load" || showLoad);
   const shape = `${rows.length}|${showLoad ? 1 : 0}|${optional.join(",")}|${showStatus ? 1 : 0}|${formMarks?.size ?? 0}`;
   const lastShape = useRef(shape);
@@ -334,6 +338,8 @@ export default function SquadTable({
     if (typeof ResizeObserver === "undefined") return undefined;
     const ro = new ResizeObserver(check);
     ro.observe(box);
+    // Flag, skadesdato, loebsdage og formtop kommer efter tabellen: ogsaa et bredere indhold skal maales, ikke kun rammen.
+    ro.observe(table);
     return () => ro.disconnect();
   }, [compact, tight, shape]);
 
@@ -547,16 +553,16 @@ export default function SquadTable({
                         ) : (
                           type && <span className="text-2xs text-cz-3">{type}</span>
                         )}
-                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} inline />
+                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} picked={checked} inline />
                         {peak && <PeakMark peak={peak} />}
                       </div>
                     </div>
                   </div>
                 </td>
                 <td className={`${showStatus ? "hidden wide-table:table-cell" : "hidden"} px-1.5 py-[3px] text-left`}>
-                  {(shown("status") || lockedRow(row) || mark) && (
+                  {(shown("status") || reasonRow(row) || mark) && (
                     <div data-testid={lockedRow(row) ? "planning-lock-reason" : undefined}>
-                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} compact={compact} reasonOnly={!shown("status")} />
+                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} picked={checked} compact={compact} reasonOnly={!shown("status")} />
                     </div>
                   )}
                 </td>

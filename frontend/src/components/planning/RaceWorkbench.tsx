@@ -52,6 +52,9 @@ import {
   EMPTY_SELECTION,
   buildSquadRows,
   clearSquad,
+  movableRiders,
+  type HardBindings,
+  type TrainNowLocks,
   dropStaleClear,
   copySquadFrom,
   settleBulkSave,
@@ -94,6 +97,7 @@ import {
   type SquadSortKey,
   type WriteGate,
 } from "../../lib/planningWorkbench.ts";
+import { BulkOpenRaceNote } from "./BulkActions.tsx";
 
 const RaceDayOverlapRow = RaceDayOverlapRowBase as unknown as (props: Record<string, unknown>) => any;
 
@@ -171,6 +175,11 @@ interface RaceWorkbenchProps {
    * gennem den, og mens den holdes, er fladen laast.
    */
   gate: WriteGate;
+  /** Kladdens trup til loebet (Handlinger): vises her, til spilleren selv aendrer den. */
+  draftSquad?: Selection | null;
+  /** Ryttere, spilleren selv har sat i et loeb; de andre optagede kan flyttes hertil. */
+  hardBindings?: HardBindings | null;
+  trainNowLocks?: TrainNowLocks;
   onDirtyChange?: (dirty: boolean) => void;
   onSaved?: (raceId: string, entries: SeasonEntry[]) => void;
   /** Loebets trup hentet igen efter Kassér; null = den kunne ikke hentes, saa sidens egne tal er heller ikke sikre. */
@@ -232,6 +241,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     onMobileColumns,
     onEdit,
     draftKind = null,
+    draftSquad = null,
+    hardBindings = null,
+    trainNowLocks,
     gate,
     onDirtyChange,
     onSaved,
@@ -259,9 +271,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [data, setData] = useState<SelectionResponse>(null);
   const [saved, setSaved] = useState<Selection>(EMPTY_SELECTION);
-  const [sel, setSel] = useState<Selection>(EMPTY_SELECTION);
+  const [ownSel, setSel] = useState<Selection>(EMPTY_SELECTION);
   // Truppen, som den blev hentet, gemt eller foreslaaet: den staar samlet oeverst i tabellen.
-  const [topIds, setTopIds] = useState<string[]>([]);
+  const [ownTopIds, setTopIds] = useState<string[]>([]);
   // Kaptajnen, fladen selv har valgt: han skifter til en bedre, indtil spilleren selv vaelger en kaptajn.
   const autoCaptain = useRef<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
@@ -347,7 +359,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const generation = useRef(0);
   const latest = useRef<{ ready: boolean; unsure: boolean; sel: Selection; saved: Selection; readOnly: boolean; clientErrors: string[]; sprintLeaderAllowed: boolean; size: { min: number; max: number } } | null>(null);
 
-  const dirty = state === "ready" && (unsure || selectionDirty(sel, saved));
+  const dirty = state === "ready" && (unsure || selectionDirty(ownSel, saved));
+  // Kladden fra Handlinger staar i tabellen, men er ikke fladens egen aendring; egne ugemte aendringer vinder.
+  const draftShown = state === "ready" && !dirty ? draftSquad : null;
+  const sel = draftShown ?? ownSel;
+  const topIds = draftShown?.riderIds ?? ownTopIds;
   useReloadBlock(dirty || locked, RELOAD_BLOCK_REASONS.DIRTY);
 
   const load = useCallback(async () => {
@@ -415,9 +431,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // Et ugemt udkast huskes (overlever en navigation); en ren flade glemmer det.
   useEffect(() => {
     if (state !== "ready") return;
-    if (dirty) rememberSelectionDraft(race.id, sel);
+    if (dirty) rememberSelectionDraft(race.id, ownSel);
     else forgetSelectionDraft(race.id);
-  }, [state, dirty, sel, race.id]);
+  }, [state, dirty, ownSel, race.id]);
 
   const stageTypes = useMemo(
     () => profiles.map((p) => p.profile_type).filter((type): type is string => typeof type === "string" && type.length > 0),
@@ -425,9 +441,13 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   );
   const leadTerrain = useMemo(() => leadingTerrain(profiles), [profiles]);
   // Rutematch for hele loebet: forslag og kaptajn regnes altid paa den, ogsaa naar tabellen viser én etape.
+  const movable = useMemo(
+    () => (data?.withdrawn === true ? undefined : movableRiders({ race, bound: data?.bound_riders ?? [], races: allRaces, entries, hard: hardBindings, withdrawn, locks: trainNowLocks })),
+    [data, race, allRaces, entries, hardBindings, withdrawn, trainNowLocks],
+  );
   const raceRows = useMemo(
-    () => (data?.riders ? withLoad(buildSquadRows(data, stageTypes, (flat) => riderBestRole(flat)), expectedLoad) : []),
-    [data, stageTypes, expectedLoad],
+    () => (data?.riders ? withLoad(buildSquadRows(data, stageTypes, (flat) => riderBestRole(flat), movable), expectedLoad) : []),
+    [data, stageTypes, expectedLoad, movable],
   );
   const rows = useMemo(() => {
     if (!data?.riders || matchScope === "race") return raceRows;
@@ -461,7 +481,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     : [];
   const selectedRows = rows.filter((r) => sel.riderIds.includes(r.id));
   const fitSelected = selectedRows.filter((r) => !r.injured).length;
-  const freeLeft = rows.filter((r) => r.selectable && !sel.riderIds.includes(r.id)).length;
+  const freeLeft = rows.filter((r) => r.selectable && !r.movable && !sel.riderIds.includes(r.id)).length;
   // Samme regel og samme tekster som udtagelsespanelet: hvad sker der med de tomme pladser?
   const outlook =
     state === "ready" && !readOnly
@@ -502,6 +522,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     // Mens et kald koerer, aendres kladden ikke: svaret afstemmes altid mod det, der blev sendt.
     if (gate.current()) return;
     onEdit?.(race.id);
+    if (draftShown) setTopIds(draftShown.riderIds);
     setSel(dropStaleClear(next));
     setSaveState("idle");
     setSaveError(null);
@@ -687,7 +708,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     return current.unsure || selectionDirty(current.sel, current.saved) || tacticsDraftRef.current || tacticsDirtyRef.current;
   }, [race.id]);
 
-  latest.current = { ready: state === "ready", unsure, sel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
+  latest.current = { ready: state === "ready", unsure, sel: ownSel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
   useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, reread, isDirty }), [save, discard, markSaved, refreshAvailability, reread, isDirty]);
 
   // Afmeld / deltag igen: samme endpoint, samme guards og samme tekster som loebstavlen paa /planning.
@@ -1207,6 +1228,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   }
 
   return (
+    <>
+    <BulkOpenRaceNote kind={draftKind} own={dirty} />
     <section
       ref={sectionRef}
       data-narrow-table={narrow ? "" : undefined}
@@ -1218,7 +1241,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       {inSheet && viewSwitch}
       <header className="border-b border-cz-border px-4 py-3.5">
         <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-cz-1">
+          <h2 tabIndex={-1} data-testid="planning-race-heading" className="flex flex-wrap items-center gap-2 text-lg font-semibold text-cz-1">
             {/* I mobil-arket staar navnet i arkets hoved (med pilene); her kun for skaermlaesere. */}
             {inSheet ? (
               <span className="sr-only">{race.name}</span>
@@ -1369,6 +1392,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         </div>
       )}
     </section>
+    </>
   );
 });
 

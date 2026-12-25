@@ -1982,7 +1982,7 @@
       },
       "scouting": {
         "title": "Scouting other divisions",
-        "text": "Switch the race hub to 'My division' or 'Other divisions' to browse any pool's upcoming start lists, read-only. Start lists open seven days before each race and show gross squads only (which riders a team has entered), so you can size up the expected field. Roles, form and fatigue stay hidden, and races further out stay locked until their start list opens."
+        "text": "Open a race on the planning page and choose Start lists to see who is riding. Other divisions takes you to any pool's upcoming start lists, read-only. Start lists open seven days before each race and show gross squads only (which riders a team has entered), so you can size up the expected field. Roles, form and fatigue stay hidden, and races further out stay locked until their start list opens."
       },
       "spoilerShield": {
         "title": "Spoiler shield",
@@ -2028,7 +2028,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "What is the Season Planner?",
-      "a": "The Season Planner is where you plan form peaks for your whole squad. You find it as Form under Season on the planning page: one row per rider, with a dropdown where you pick the race he peaks for. On a computer, the curve above the list shows the same plan, and you can drag on it. Form is earned through training in the lead-up, so a peak you prepare for pays off more than one you leave to chance. Each rider can peak for up to two races a season, and the target race must be in your division's calendar."
+      "a": "The Season Planner is where you plan form peaks for your whole squad. You find it as Form under Season on the planning page: one row per rider, with a dropdown where you pick the race he peaks for. Switch from Squad to Season to see the same plan as a curve you can drag on. Form is earned through training in the lead-up, so a peak you prepare for pays off more than one you leave to chance. Each rider can peak for up to two races a season, and the target race must be in your division's calendar."
     },
     "peakWhatItDoes": {
       "q": "What does a peak do?",

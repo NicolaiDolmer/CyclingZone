@@ -4,6 +4,7 @@
     "season": "Temporada {number}",
     "needSquad": "{count, plural, one {# carrera necesita equipo en los próximos 8 días} other {# carreras necesitan equipo en los próximos 8 días}}",
     "allReady": "Todas las carreras de los próximos 8 días tienen equipo completo",
+    "noRaces": "No hay carreras en los próximos 8 días",
     "needSquadShort": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",
     "nextDeadline": "próximo cierre {when}"
   },
@@ -72,10 +73,13 @@
   "status": {
     "ready": "Listo",
     "missing": "{count, plural, one {Falta #} other {Faltan #}}",
+    "injured": "{count, plural, one {# lesionado} other {# lesionados}}",
     "locked": "Bloqueado",
     "withdrawn": "Retirado",
     "busy": "En {race}",
     "busyTitle": "Elegido para {race}, que comparte días de carrera",
+    "moves": "Pasa de {race}",
+    "movesTitle": "El asistente eligió a este corredor para {race}. Elígelo aquí y guarda para moverlo.",
     "overAge": "Fuera de edad",
     "trainNow": "Entrenó hoy",
     "peakHere": "Pico aquí",
@@ -229,9 +233,10 @@
       "save": "Guardar",
       "mark": "Borrador",
       "open": {
-        "auto": "El equipo del asistente para esta carrera está en el borrador. El equipo de abajo es el guardado hasta que guardes.",
-        "clear": "El equipo de esta carrera está quitado en el borrador. El equipo de abajo es el guardado hasta que guardes.",
-        "withdraw": "Esta carrera está retirada en el borrador. Nada cambia hasta que guardes."
+        "auto": "El equipo del asistente para esta carrera es un borrador. Nada cambia hasta que guardes.",
+        "clear": "El equipo de esta carrera está quitado en el borrador. Nada cambia hasta que guardes.",
+        "withdraw": "Esta carrera está retirada en el borrador. Nada cambia hasta que guardes.",
+        "own": "Esta carrera también está en el borrador. Abajo están tus propios cambios, que no están guardados."
       },
       "error": "No se guardó nada. {error}",
       "errorIn": "No se guardó nada por {race}: {error}",
@@ -294,7 +299,6 @@
     "removed": "Pico quitado.",
     "clear": "Borrar selección",
     "full": "Ya tiene {max} objetivos",
-    "notSenior": "No está en el equipo sénior",
     "applied": "{count, plural, one {Pico fijado para # corredor.} other {Pico fijado para # corredores.}}",
     "appliedPartial": "{created} fijados, {skipped} omitidos (límite de objetivos, o la carrera ya no está abierta).",
     "count": "{shown} corredores · {open} pueden tener pico aquí · máx. {max} por corredor",

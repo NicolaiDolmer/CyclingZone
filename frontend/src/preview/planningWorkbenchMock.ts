@@ -364,6 +364,15 @@ for (const [raceId, ids] of Object.entries(PICKS)) {
   }
 }
 
+/** Bindinger som dags-tavlens svar: spillerens egne valg er bundne; wb-r05 har assistenten sat i Omloop, saa han kan flyttes. */
+export const PLANNING_EXTERNAL_BINDINGS: Record<string, Array<{ id: string; name: string }>> = {};
+for (const [raceId, ids] of Object.entries(PICKS)) {
+  const race = RACES.find((r) => r.id === raceId);
+  for (const id of ids) {
+    if (id !== "wb-r05" && race) (PLANNING_EXTERNAL_BINDINGS[id] ??= []).push({ id: raceId, name: race.name });
+  }
+}
+
 // #8419: Startlister-fanen paa preview. Hvert loebs startliste med holdets egne seks foerste ryttere og tre
 // opdigtede hold (eksempeldata, ingen spillere). De tre sidste loeb er laengere ude end startlistens horisont.
 const FAKE_TEAMS: Array<[string, string[]]> = [

@@ -63,7 +63,7 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
 /**
  * @param {{ seasonNumber?: number, onOpenDay?: (date: string) => void, onDirtyChange?: (dirty: boolean) => void, onSaved?: () => void,
  *   lens?: string, problemsOnly?: boolean, embedded?: boolean, onOpenRace?: (raceId: string) => void,
- *   onData?: (snapshot: any) => void, needSquadCount?: number, injuryNote?: (riderId: string) => string | null, readOnlyText?: string,
+ *   onData?: (snapshot: any) => void, needSquadCount?: number | null, injuryNote?: (riderId: string) => string | null, readOnlyText?: string,
  *   renderGrid?: (cells: any) => any }} props
  */
 export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuryNote, readOnlyText, renderGrid }) {
@@ -218,7 +218,8 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
     else {
       // Tidslinjen (#9798): de gemte ryttere og afmeldinger, aldrig en ugemt kladde.
       const pickedByRace = Object.fromEntries(races.map((r) => [r.id, serverByRace.get(r.id)?.rider_ids?.length ?? 0]));
-      onData({ state: "ready", seasonNumber: d.season.number, readOnly: !!d.readOnly, races, riders, dayDates: d.dayDates ?? [], pickedByRace, withdrawnIds: d.withdrawnRaceIds ?? [] });
+      const riderIdsByRace = Object.fromEntries(races.map((r) => [r.id, serverByRace.get(r.id)?.rider_ids ?? []]));
+      onData({ state: "ready", seasonNumber: d.season.number, readOnly: !!d.readOnly, races, riders, dayDates: d.dayDates ?? [], pickedByRace, riderIdsByRace, withdrawnIds: d.withdrawnRaceIds ?? [] });
     }
   }, [onData, loading, loadError, data, races, riders, serverByRace]);
   useEffect(() => {
@@ -400,6 +401,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
   const cellTitle = (rider, race, role) => (isFixed(race)
     ? `${rider.name}, ${race.name}${role ? `: ${t(`tacticsOrders.roleLabel.${role}`)}` : ""}`
     : role ? t("matrix.cellFilledAria", { rider: rider.name, race: race.name, role: t(`tacticsOrders.roleLabel.${role}`) }) : t("matrix.cellEmptyAria", { rider: rider.name, race: race.name }));
+  // null: saesonen kan kun ses, saa linjen siger intet om problemer.
   const footerParts = embedded && needSquadCount !== undefined ? matrixFooterParts(problems.count, needSquadCount) : null;
 
   return (
@@ -479,6 +481,8 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
         riderLock: (raceId, riderId) => (isTrainedToday(raceId, riderId) ? trainNowCopyFor(raceId).rider : null),
         lockStyle: LOCK_HATCH,
         open: openCellPopover,
+        // "Kun problemer": de samme ryttere som i matrixen.
+        visibleRiderIds: new Set(visibleRiders.map((r) => r.id)),
       })}
       {mobileView && !renderGrid && (
       <div data-testid="season-matrix-mobile" className="sm:hidden rounded-cz border border-cz-border bg-cz-card min-w-0">
@@ -771,13 +775,13 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
 
       <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-data text-3xs" data-testid="season-matrix-footer">
         {footerParts ? (
-          footerParts === "none" ? (
+          footerParts === "hidden" ? null : footerParts === "none" ? (
             <span className="text-cz-success">{t("matrix.noProblems")}</span>
           ) : (
             footerParts.map((part, i) => (
               <span key={part} className="text-cz-danger">
                 {i > 0 && <span className="me-1.5 text-cz-3" aria-hidden="true">·</span>}
-                {part === "needSquad" ? t("planning:subtitle.needSquad", { count: needSquadCount }) : t("matrix.problemsCount", { count: problems.count })}
+                {part === "needSquad" ? t("planning:subtitle.needSquadShort", { count: needSquadCount }) : t("matrix.problemsCount", { count: problems.count })}
               </span>
             ))
           )

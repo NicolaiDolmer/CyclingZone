@@ -92,6 +92,20 @@ test("Rutematch: rollen ses, og en rytter kan udtages og gemmes derfra", async (
   await noSidewaysScroll(page);
 });
 
+test("Rutematch på telefon: løbsmenuen springer til løbet og følger med, når man ruller", async ({ page }) => {
+  test.skip(!isPhone(), "telefon");
+  await open(page, "/planning/workbench?mode=season");
+  const view = page.getByTestId("season-matrix-view");
+  await view.getByRole("button", { name: "Rutematch", exact: true }).click();
+  const grid = view.getByTestId("season-route-grid");
+  const menu = view.getByLabel("Løb", { exact: true });
+  await menu.selectOption({ label: "Vuelta a Navarra" });
+  await expect(grid.getByRole("columnheader", { name: /Vuelta a Navarra/ })).toBeInViewport({ ratio: 0.9 });
+  await grid.evaluate((el) => { el.scrollLeft = 0; });
+  await expect(menu).not.toHaveValue("wb-navarra");
+  await noSidewaysScroll(page);
+});
+
 test("Rutematch kan prøve igen efter en fejl, og sæsonvælgeren overlever, at formplanen fejler", async ({ page }) => {
   let failing = true;
   await open(page, "/planning/workbench?mode=season", { boardFails: true, seasonFails: () => failing });

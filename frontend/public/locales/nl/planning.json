@@ -4,6 +4,7 @@
     "season": "Seizoen {number}",
     "needSquad": "{count, plural, one {# koers heeft een selectie nodig in de komende 8 dagen} other {# koersen hebben een selectie nodig in de komende 8 dagen}}",
     "allReady": "Alle koersen in de komende 8 dagen hebben een volledige selectie",
+    "noRaces": "Geen koersen in de komende 8 dagen",
     "needSquadShort": "{count, plural, one {# koers heeft een selectie nodig} other {# koersen hebben een selectie nodig}}",
     "nextDeadline": "volgende deadline {when}"
   },
@@ -72,10 +73,13 @@
   "status": {
     "ready": "Klaar",
     "missing": "{count, plural, one {# ontbreekt} other {# ontbreken}}",
+    "injured": "{count, plural, one {# geblesseerd} other {# geblesseerd}}",
     "locked": "Vergrendeld",
     "withdrawn": "Afgemeld",
     "busy": "In {race}",
     "busyTitle": "Geselecteerd voor {race}, die koersdagen deelt",
+    "moves": "Komt uit {race}",
+    "movesTitle": "De assistent heeft deze renner geselecteerd voor {race}. Kies de renner hier en sla op om hem te verplaatsen.",
     "overAge": "Te oud",
     "trainNow": "Vandaag getraind",
     "peakHere": "Piekt hier",
@@ -229,9 +233,10 @@
       "save": "Opslaan",
       "mark": "Concept",
       "open": {
-        "auto": "De selectie van de assistent voor deze koers staat in het concept. De selectie hieronder is de opgeslagen tot je opslaat.",
-        "clear": "De selectie van deze koers is verwijderd in het concept. De selectie hieronder is de opgeslagen tot je opslaat.",
-        "withdraw": "Deze koers is afgemeld in het concept. Er verandert niets tot je opslaat."
+        "auto": "De selectie van de assistent voor deze koers is een concept. Er verandert niets tot je opslaat.",
+        "clear": "De selectie van deze koers is verwijderd in het concept. Er verandert niets tot je opslaat.",
+        "withdraw": "Deze koers is afgemeld in het concept. Er verandert niets tot je opslaat.",
+        "own": "Deze koers staat ook in het concept. Hieronder staan je eigen wijzigingen, die niet zijn opgeslagen."
       },
       "error": "Er is niets opgeslagen. {error}",
       "errorIn": "Er is niets opgeslagen door {race}: {error}",
@@ -294,7 +299,6 @@
     "removed": "Piek verwijderd.",
     "clear": "Selectie wissen",
     "full": "Heeft al {max} doelen",
-    "notSenior": "Niet in de seniorenploeg",
     "applied": "{count, plural, one {Piek ingesteld voor # renner.} other {Piek ingesteld voor # renners.}}",
     "appliedPartial": "{created} ingesteld, {skipped} overgeslagen (limiet voor doelen, of de koers is niet meer open).",
     "count": "{shown} renners · {open} kunnen hier pieken · max {max} per renner",

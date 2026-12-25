@@ -224,7 +224,9 @@ export default function PeakView({
   const { t: tRiders } = useTranslation("riders");
   const { t: tc } = useTranslation("common");
   const [sort, setSort] = useState<{ key: PeakSortKey; dir: "asc" | "desc" }>({ key: "match", dir: "desc" });
-  const groups = useMemo(() => groupPeakRows(sortPeakRows(peak.rows, sort), selectedIds), [peak.rows, sort, selectedIds]);
+  // Kun seniorer kan planlaegge en formtop, saa U23 og juniorer staar her ikke (som Form-fanen).
+  const shownRows = useMemo(() => peak.rows.filter((r) => r.state !== "notSenior"), [peak.rows]);
+  const groups = useMemo(() => groupPeakRows(sortPeakRows(shownRows, sort), selectedIds), [shownRows, sort, selectedIds]);
   const onSort = (key: PeakSortKey) =>
     setSort((cur) => (cur.key === key ? { key, dir: cur.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" || key === "start" || key === "type" || key === "age" ? "asc" : "desc" }));
 
@@ -260,16 +262,18 @@ export default function PeakView({
   }
 
   const selectableCount = peak.rows.filter((r) => r.state === "open").length;
-  const th = (key: PeakSortKey, label: string, { numeric = true, mobile = false, wide = false }: { numeric?: boolean; mobile?: boolean; wide?: boolean } = {}) => (
+  const th = (key: PeakSortKey, label: string, { numeric = true, mobile = false, wide = false, short }: { numeric?: boolean; mobile?: boolean; wide?: boolean; short?: string } = {}) => (
     <SortableTh
       key={key}
       sortKey={key}
       sort={sort.key}
       sortDir={sort.dir}
       onSort={onSort}
-      className={`bg-cz-subtle px-1.5 py-2 font-data text-xs font-semibold text-cz-3 ${numeric ? "text-right" : "text-left"} ${wide ? "hidden @min-[52rem]:table-cell" : mobile ? "" : "hidden wide-table:table-cell"}`}
+      title={short ? label : undefined}
+      className={`bg-cz-subtle px-1.5 py-2 font-data text-xs font-semibold text-cz-3 ${numeric ? "text-right" : "text-left"} ${key === "fatigue" ? "pe-3! wide-table:pe-1.5!" : ""} ${wide ? "hidden @min-[52rem]:table-cell" : mobile ? "" : "hidden wide-table:table-cell"}`}
     >
-      {label}
+      {/* Telefonen: samme korte ord som i Trup, saa alle fem kolonner er i kortet; hele ordet staar i titlen. */}
+      {short ? <><span className="wide-table:hidden">{short}</span><span className="hidden wide-table:inline">{label}</span></> : label}
     </SortableTh>
   );
 
@@ -289,7 +293,8 @@ export default function PeakView({
         </p>
       )}
       <div className="overflow-x-clip wide-table:overflow-x-auto">
-        <table data-sortable className="w-full border-collapse">
+        {/* Telefoner: taettere kolonner, saa Traethed staar helt inde i kortet; et meget langt navn maa bryde. */}
+        <table data-sortable className="w-full border-collapse @max-[24rem]:[&_td]:px-1 @max-[24rem]:[&_th]:px-1 @max-[24rem]:[&_a]:[overflow-wrap:anywhere]">
           <thead>
             {/* Hver kolonne sorterer: th() bygger en SortableTh med onSort (guard: tableSortIntent.test.js). */}
             <tr>
@@ -299,10 +304,10 @@ export default function PeakView({
               {th("name", t("squad.rider"), { numeric: false, mobile: true })}
               {th("type", t("squad.type"), { numeric: false })}
               {th("age", tRiders("table.age"))}
-              {th("rating", t("squad.rating"), { mobile: true })}
-              {th("match", t("squad.routeMatch"), { mobile: true })}
+              {th("rating", t("squad.rating"), { mobile: true, short: t("squad.short.rating") })}
+              {th("match", t("squad.routeMatch"), { mobile: true, short: t("squad.short.routeMatch") })}
               {th("form", t("squad.form"), { mobile: true })}
-              {th("fatigue", t("squad.fatigue"), { mobile: true })}
+              {th("fatigue", t("squad.fatigue"), { mobile: true, short: t("squad.short.fatigue") })}
               {th("load", tc("riderHoverCard.raceDays"))}
               {th("target", t("peak.col.target"), { numeric: false, wide: true })}
               {th("start", t("peak.col.start"))}
@@ -317,7 +322,7 @@ export default function PeakView({
             .map((group) => (
           <tbody key={group.key} data-testid={`planning-peak-group-${group.key}`}>
             <tr className="border-t border-cz-border">
-              <th colSpan={11} scope="colgroup" className="bg-cz-subtle px-4 py-1.5 text-left font-data text-xs font-semibold text-cz-3">
+              <th colSpan={11} scope="colgroup" className="bg-cz-subtle px-3! py-1.5 text-left font-data text-xs font-semibold text-cz-3 wide-table:px-4!">
                 {group.label}
               </th>
             </tr>
@@ -340,7 +345,7 @@ export default function PeakView({
                   </td>
                   <td className="w-full px-1.5 py-[7px] text-left wide-table:w-auto">
                     <div className="flex items-center gap-1">
-                      <label className={`-ms-2 flex h-11 w-11 shrink-0 items-center justify-center wide-table:hidden ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                      <label className={`-me-3 -ms-2 flex h-11 w-11 shrink-0 items-center justify-center wide-table:hidden ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
                         <input
                           type="checkbox"
                           className="h-4 w-4 accent-cz-accent disabled:cursor-not-allowed"
@@ -367,7 +372,7 @@ export default function PeakView({
                   </td>
                   <td className="px-1.5 py-[7px] text-right"><RouteMatchPlate value={row.match} /></td>
                   <td className="whitespace-nowrap px-1.5 py-[7px] text-right font-data text-[13px] tabular-nums">{row.form ?? <span className="text-cz-3">-</span>}</td>
-                  <td className="whitespace-nowrap py-[7px] pe-4 ps-1.5 text-right font-data text-[13px] tabular-nums wide-table:pe-1.5">{row.fatigue ?? <span className="text-cz-3">-</span>}</td>
+                  <td className="whitespace-nowrap py-[7px] pe-3! ps-1.5 text-right font-data text-[13px] tabular-nums wide-table:pe-1.5!">{row.fatigue ?? <span className="text-cz-3">-</span>}</td>
                   <td className="hidden whitespace-nowrap px-1.5 py-[7px] text-right font-data text-[13px] tabular-nums wide-table:table-cell">
                     {row.load.raceDays > 0 ? <span title={tp("squad.loadTitle", { races: row.load.races, days: row.load.raceDays })}>{row.load.raceDays}</span> : <span className="text-cz-3">-</span>}
                   </td>
@@ -388,7 +393,7 @@ export default function PeakView({
                 {/* Er der ikke plads til maal-kolonnen (telefon, eller et smalt kort paa pc), staar maalet paa sin egen linje. */}
                 {(row.here || row.targets.length > 0 || row.dipRisk || row.locksNow) && (
                   <tr className={`@min-[52rem]:hidden ${checked ? "bg-cz-subtle" : ""}`} data-testid="planning-peak-target-line">
-                    <td colSpan={11} className="pb-2 pe-4 ps-[3.25rem] text-xs">
+                    <td colSpan={11} className="pb-2 pe-4 ps-10! wide-table:ps-[3.25rem]! text-xs">
                       <TargetCell row={row} board={peak.board as PeakBoard} locked={locked} onRemove={peak.remove} />
                     </td>
                   </tr>
@@ -396,7 +401,7 @@ export default function PeakView({
                 {warn && (
                   // Formtoppen rammer det aabne loeb, men rytteren er ikke udtaget: toppen gaar til spilde.
                   <tr data-testid="planning-peak-warning" className="bg-cz-warning-bg">
-                    <td colSpan={11} className="px-4 py-2">
+                    <td colSpan={11} className="px-3! py-2 wide-table:px-4!">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="flex min-w-0 items-start gap-1.5 text-xs text-cz-1">
                           <AlertTriangleIcon size={14} className="mt-px shrink-0 text-cz-warning" aria-hidden="true" />
@@ -419,7 +424,7 @@ export default function PeakView({
         </table>
       </div>
       <p className="border-t border-cz-border px-4 py-2 font-data text-xs tabular-nums text-cz-3">
-        {t("peak.count", { shown: peak.rows.length, open: selectableCount, max: peak.board.maxPerRider })}
+        {t("peak.count", { shown: shownRows.length, open: selectableCount, max: peak.board.maxPerRider })}
       </p>
     </div>
   );
@@ -452,7 +457,6 @@ function TargetCell({ row, board, locked, onRemove }: { row: PeakRow; board: Pea
         </span>
       ))}
       {!row.here && row.state === "full" && <span className="text-2xs text-cz-3">{t("peak.full", { max: board.maxPerRider })}</span>}
-      {!row.here && row.state === "notSenior" && <span className="text-2xs text-cz-3">{t("peak.notSenior")}</span>}
       {/* Risikoen staar, foer spilleren vaelger, som i planlaeggerens valg af maal. */}
       {row.dipRisk && (
         <span className="inline-flex items-start gap-1 text-2xs text-cz-warning-t" data-testid="planning-peak-dip-risk">

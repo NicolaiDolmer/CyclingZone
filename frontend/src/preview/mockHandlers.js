@@ -5,7 +5,7 @@
 import { previewPlannerBoard } from "./plannerMock.js";
 import { SCOUT_FREE_AGENT_ROWS } from "./scoutingMock.js"; // #9119
 import { previewAuctionRows, previewMyAuctionBids } from "./auctionsTablePreviewMock.ts"; // #9329
-import { isWorkbenchPreview, PLANNING_SEASON_SEED, PLANNING_STAGE_PROFILES, PLANNING_RIDER_ROWS, PLANNING_SEASON_LOAD, planningSelectionSeed, planningBrowseSeed } from "./planningWorkbenchMock.ts"; // #7535, #8419
+import { isWorkbenchPreview, PLANNING_SEASON_SEED, PLANNING_STAGE_PROFILES, PLANNING_RIDER_ROWS, PLANNING_EXTERNAL_BINDINGS, PLANNING_SEASON_LOAD, planningSelectionSeed, planningBrowseSeed } from "./planningWorkbenchMock.ts"; // #7535, #8419
 import { previewAcademy, previewPotentialEstimateEnabled, previewProjection, previewReport } from "./potentialEstimateMock.ts";
 import { raceHasReportableResults } from "../lib/raceResultVisibility.js";
 import { FORUM_CATEGORY_ORDER } from "../components/forum/forumCategories.js";
@@ -1552,7 +1552,7 @@ export function apiResponse(pathname, search = "") {
     return seasonNumber === String(SEED_CALENDAR_S2.season.number) ? SEED_CALENDAR_S2 : SEED_CALENDAR;
   }
   if (pathname.endsWith("/api/races/distribution/browse")) return isWorkbenchPreview() ? planningBrowseSeed() : SEED_BROWSE; // #8419 Startlister
-  if (pathname.endsWith("/api/races/distribution")) return isWorkbenchPreview() ? { ...SEED_DISTRIBUTION, seasonLoadByRider: PLANNING_SEASON_LOAD } : SEED_DISTRIBUTION; // #7535
+  if (pathname.endsWith("/api/races/distribution")) return isWorkbenchPreview() ? { ...SEED_DISTRIBUTION, seasonLoadByRider: PLANNING_SEASON_LOAD, externalBindings: PLANNING_EXTERNAL_BINDINGS } : SEED_DISTRIBUTION; // #7535
   if (pathname.endsWith("/api/races/strategy")) return SEED_STRATEGY;
   // S5: udtagelses-panel (RaceSelectionPanel + HunterExplainer). /api/races/:id/selection.
   if (/\/api\/races\/[^/]+\/selection$/.test(pathname)) {

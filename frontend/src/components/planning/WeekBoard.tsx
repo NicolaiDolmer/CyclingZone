@@ -18,6 +18,8 @@ interface WeekBoardProps {
   dates: Map<number, string>;
   monday: string;
   counts: Map<string, number>;
+  /** Udtagne pr. loeb, der er skadet ved start. */
+  injured?: Map<string, number>;
   withdrawn: Set<string>;
   terrain: Map<string, string[]>;
   selectedId?: string | null;
@@ -36,6 +38,7 @@ export default function WeekBoard({
   dates,
   monday,
   counts,
+  injured,
   withdrawn,
   terrain,
   selectedId,
@@ -131,7 +134,7 @@ export default function WeekBoard({
             );
           })}
           {layout.bars.map(({ race, lane, startCol, endCol }) => {
-            const readiness = raceReadiness(race, counts.get(race.id) ?? 0, withdrawn);
+            const readiness = raceReadiness(race, counts.get(race.id) ?? 0, withdrawn, injured?.get(race.id));
             const selected = race.id === selectedId;
             const raceSpan = gameDaySpan(race.gameDayStart, race.gameDayEnd);
             const types = terrain.get(race.id) ?? [];
