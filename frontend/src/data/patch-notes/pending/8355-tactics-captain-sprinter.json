@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Changing captain asks for how long",
+        "body": "When your captain would lose his role in a stage race, you choose between this stage only and the rest of the race. If a team plan needs a captain or a sprinter, you can pick the rider on the card. All columns in the tactics table now fit on smaller computer screens. The sprint train order is now called Lead-out."
+      },
+      "da": {
+        "title": "Skifter du kaptajn, vælger du hvor længe",
+        "body": "Når din kaptajn ville miste rollen i et etapeløb, vælger du mellem kun denne etape og resten af løbet. Mangler en holdplan en kaptajn eller en sprinter, kan du vælge rytteren på kortet. Alle kolonner i taktiktabellen kan nu ses på mindre computerskærme. Ordren Sprinttog hedder nu Leadout."
+      },
+      "refs": [8355, 8419]
+    }
+  ]
+}

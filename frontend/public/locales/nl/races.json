@@ -1045,6 +1045,8 @@
     "minHint": "Minimaal {min} renners om te starten.",
     "captain": "Kopman",
     "sprintCaptain": "Sprinter (optioneel)",
+    "sprinterEnough": "Sprinter",
+    "captainOrSprinter": "Kies een kopman of een sprinter. Je kunt ook allebei kiezen.",
     "coCaptain": "Gedeelde kopman (optioneel)",
     "coCaptainHint": "Beschermd zoals de kopman. De kopman krijgt eerst hulp.",
     "luxuryHelper": "Luxeknecht (optioneel)",
@@ -1470,6 +1472,9 @@
       "roleScopeLabel": "Geldt voor",
       "roleScopeRest": "Etappe {number} tot het einde van de koers",
       "roleScopeStageOnly": "Alleen etappe {number}",
+      "captainHowLong": "{name} is kopman. Hoelang geldt de wijziging?",
+      "captainThisStage": "Alleen deze etappe",
+      "captainRestOfRace": "Rest van de koers",
       "roleExclusiveNote": "Eén kopman, één sprinter en één ontsnappingsjager tegelijk. De renner die de rol had, wordt knecht.",
       "roleExclusiveNoteScoped": "Eén kopman, één sprinter en één ontsnappingsjager tegelijk. De renner die de rol had, wordt in dezelfde etappes knecht. Eerdere etappes behouden hun rollen.",
       "roleWhy": {

@@ -129,10 +129,11 @@ import { roadOrdersAvailable, withoutRoadOrders } from "../../lib/tacticsProfile
 import { isStageLockedForTactics } from "../../lib/racePageTabs.js";
 import { tacticsStartStage } from "./stagePageV2/stagePageV2Model.ts"; // #6570
 import StagePlanBoard from "./StagePlanBoard.tsx"; // #7003
-import { applyTeamPlanRoles, buildTeamPlan, costWordKey, effortCostWord, ORDER_TOGGLE_TASK, stanceCostWord, taskCostWord, TEAM_PLAN_KINDS, teamPlanFingerprint, teamPlanRouteFromProfile } from "./tacticsReady7864.ts";
+import { applyTeamPlanRoles, TEAM_PLAN_PICK_ROLE, buildTeamPlan, teamPlanWithRider, teamPlanDropsSprinter, costWordKey, effortCostWord, ORDER_TOGGLE_TASK, stanceCostWord, taskCostWord, TEAM_PLAN_KINDS, teamPlanFingerprint, teamPlanRouteFromProfile } from "./tacticsReady7864.ts";
 import CostWord from "./CostWord.tsx"; // #7638
 import { planRole, rideInWarning, taskChoiceKey } from "./StagePlanModel.ts";
 import TeamPlanChoices7864 from "./TeamPlanChoices7864.tsx";
+import { captainLosingRole } from "./captainChange.ts";
 import { multiStagePlans7864, runStageFill7864, readStageRoles7864, stageFillError7864 } from "./tacticsMultiStage7864.ts";
 import { tacticsOrderPayload7864, sameStageOrder7864 } from "../../lib/tacticsOrderPayload7864.ts";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
@@ -271,7 +272,24 @@ function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disable
 // #6095 (beta, ejer 4/10): med `scopeChoice` vælger manageren først hvilke etaper
 // valget gælder: "etape N og løbet ud" (forvalgt) eller "kun etape N". Tidligere
 // etaper røres aldrig. Uden flaget: præcis den gamle vælger.
-function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, scopeChoice = false, scope = "rest", onScope, stageNumber, coCaptainOn = false, luxuryHelperOn = false }) {
+//
+// Ejer 25/12 (Refs #8355): `captainLost(role)` giver navnet på den kaptajn, som valget ville tage rollen fra
+// på flere etaper. Så skrives intet, før spilleren har svaret "Kun denne etape" eller "Resten af løbet".
+function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, onAsking, captainLost, scopeChoice = false, scope = "rest", onScope, stageNumber, coCaptainOn = false, luxuryHelperOn = false }) {
+  const [askRole, setAskRole] = useState(/** @type {string | null} */ (null));
+  const isCaptain = value === "captain";
+  const questionRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  // I telefonens ark kan rækken stå nederst: spørgsmålet skal altid kunne ses.
+  useEffect(() => { if (askRole) questionRef.current?.scrollIntoView({ block: "nearest" }); }, [askRole]);
+  // Har spilleren selv valgt "Kun etape N", er svaret givet.
+  const losingFor = (role) => (scopeChoice && (isCaptain || scope === "rest") ? captainLost?.(role) ?? null : null);
+  // Fanen skal vide, at et svar mangler, så Gem kan føre spilleren hen til spørgsmålet.
+  const unanswered = askRole != null && losingFor(askRole) != null;
+  useEffect(() => {
+    if (!unanswered) return undefined;
+    onAsking?.(true);
+    return () => onAsking?.(false);
+  }, [unanswered, onAsking]);
   return (
     <div className="rounded-cz border border-cz-border bg-cz-card overflow-hidden">
       <div className="flex items-baseline justify-between gap-3 px-3.5 py-2 border-b border-cz-border">
@@ -280,7 +298,7 @@ function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, scopeCho
         </span>
         <span className="text-3xs text-cz-3 whitespace-nowrap">{scopeNote}</span>
       </div>
-      {scopeChoice && (
+      {scopeChoice && !isCaptain && (
         <div className="px-3.5 py-2.5 border-b border-cz-border">
           <div className={`text-3xs uppercase tracking-wider text-cz-3 mb-1.5 ${SENTENCE_CASE}`}>{t("racePage.tactics.roleScopeLabel")}</div>
           <div role="radiogroup" aria-label={t("racePage.tactics.roleScopeLabel")} className="grid grid-cols-2 rounded-cz border border-cz-border overflow-hidden">
@@ -313,15 +331,18 @@ function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, scopeCho
         if (role === "co_captain" && !coCaptainOn && value !== "co_captain") return null; // #7239
         if (role === "luxury_helper" && !luxuryHelperOn && value !== "luxury_helper") return null; // #5982
         const on = role === value;
-        return (
+        const losing = losingFor(role);
+        const asking = losing != null && askRole === role;
+        const row = (
           <button
             key={role}
             type="button"
             disabled={disabled}
             aria-pressed={on}
-            onClick={() => onPick(role)}
+            aria-expanded={losing != null ? asking : undefined}
+            onClick={() => (losing != null ? setAskRole(role) : onPick(role))} // et dobbelttryk må ikke lukke spørgsmålet igen
             className={`w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 text-left border-b border-cz-border last:border-b-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-              on ? "bg-cz-accent/10" : "hover:bg-cz-subtle"
+              on ? "bg-cz-accent/10" : asking ? "bg-cz-subtle" : "hover:bg-cz-subtle"
             }`}
           >
             <span className="w-3.5 shrink-0 text-cz-accent-t">
@@ -335,6 +356,20 @@ function RolePicker({ t, riderName, scopeNote, value, disabled, onPick, scopeCho
             </span>
           </button>
         );
+        if (!asking) return row;
+        const question = t("racePage.tactics.captainHowLong", { name: losing });
+        return [row, (
+          <div key={`${role}-how-long`} ref={questionRef} role="group" aria-label={question} data-testid="captain-how-long" className="border-b border-cz-border bg-cz-subtle/50 px-3.5 py-2 sm:ps-10">
+            <p role="status" className="m-0 text-sm font-semibold text-cz-1 sm:text-xs">{question}</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:flex">
+              {[["stage", "captainThisStage"], ["rest", "captainRestOfRace"]].map(([key, label]) => (
+                <button key={key} type="button" disabled={disabled} onClick={() => onPick(role, key)} className="inline-flex min-h-11 items-center justify-center rounded-cz border border-cz-border bg-cz-card px-3 py-1.5 text-sm font-semibold text-cz-1 hover:bg-cz-subtle disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8 sm:text-xs [@media(pointer:coarse)]:min-h-11">
+                  {t(`racePage.tactics.${label}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )];
       })}
       <p className="px-3.5 py-2 border-t border-cz-border text-3xs text-cz-3">
         {t(scopeChoice ? "racePage.tactics.roleExclusiveNoteScoped" : "racePage.tactics.roleExclusiveNote")}
@@ -419,6 +454,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const [openRiderId, setOpenRiderId] = useState(null);
   // #4980: rolle-vælgeren har sin EGEN åbne-rytter — to vælgere i samme række
   // må aldrig stå udfoldet samtidig, og et klik i den ene lukker den anden.
+  const [roleQuestionOpen, setRoleQuestionOpen] = useState(false);
   const [openRoleRiderId, setOpenRoleRiderId] = useState(null);
   // #6095 (beta): "rest" = den åbne etape og løbet ud (forvalgt, ejer 4/10),
   // "stage" = kun den åbne etape. Nulstilles til "rest" når en vælger åbnes.
@@ -654,12 +690,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   // ikke kun den åbne — og aldrig på en låst/kørende etape: `editableStages`
   // er netop de etaper vælgeren må røre. Gemmes af fanens eksisterende
   // "Gem etape N" sammen med intentionen (samme PUT, samme diff).
-  function pickRole(riderId, role) {
+  function pickRole(riderId, role, scope = roleScopeChoice) {
     setReadyChoice(null);
     // #6095 (beta): med etape-valget rammer et rollevalg aldrig etaper FØR den
     // åbne. Uden flaget: uændret #4980-adfærd (alle ulåste etaper).
     const stages = roles?.role_scope_choice === true && stageCount > 1
-      ? (roleScopeChoice === "stage" ? [activeStage] : editableStages.filter((sn) => sn >= activeStage))
+      ? (scope === "stage" ? [activeStage] : editableStages.filter((sn) => sn >= activeStage))
       : editableStages;
     detachBulkStages(stages);
     setDraftMatrix((m) => applyRoleForRest({ matrix: m, riderId, role, stages }));
@@ -705,7 +741,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   }
 
   async function save() {
-    if (stageLocked) return;
+    // Et ubesvaret spørgsmål om kaptajnen må ikke forsvinde i et gem: spilleren svarer først.
+    const question = [...document.querySelectorAll('[data-testid="captain-how-long"]')].find((el) => el.getClientRects().length > 0); // tabel og telefon har hver sin vælger
+    if (question) { question.scrollIntoView({ block: "center" }); /** @type {HTMLElement | null} */ (question.querySelector("button"))?.focus(); return; }
+    if (stageLocked || !dirty) return;
     const headers = await authHeaders();
     if (!headers) return;
     setStatus("saving");
@@ -902,9 +941,15 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   const stagePlanOn = showOrders && stagePlanReplacesControls(orders?.stagePlanEnabled === true, stageProfileType);
   const readyRiders = riders.map((rider) => ({ ...rider, role: roleFor(rider), baseRole: rider.race_role, routeMatch: stageRouteMatch(rider, activeStage) }));
   const readyRoute = teamPlanRouteFromProfile(profileByStage[activeStage]);
-  const readySourceRoles = readyChoice && readyChoice.raceId === raceId && readyChoice.stage === activeStage ? readyChoice.sourceRoles : undefined;
+  const stageChoice = readyChoice && readyChoice.raceId === raceId && readyChoice.stage === activeStage ? readyChoice : null;
+  const readySourceRoles = stageChoice?.sourceRoles;
   const readyPlans = /** @type {Record<import("./tacticsReady7864.ts").TeamPlanKind, import("./tacticsReady7864.ts").TeamPlanResult | null>} */ (Object.fromEntries(
-    TEAM_PLAN_KINDS.map((kind) => [kind, ready7864 && stagePlanOn ? buildTeamPlan(kind, { riders: readyRiders, route: readyRoute, order, locked: stageLocked, sourceRoles: readySourceRoles }) : null]),
+    TEAM_PLAN_KINDS.map((kind) => {
+      if (!ready7864 || !stagePlanOn) return [kind, null];
+      const input = { riders: readyRiders, route: readyRoute, order, locked: stageLocked, sourceRoles: readySourceRoles };
+      // Rytteren, spilleren valgte i kortet, bærer planen, så længe kortet er valgt.
+      return [kind, stageChoice?.pickedId && stageChoice.kind === kind ? teamPlanWithRider(kind, stageChoice.pickedId, input) : buildTeamPlan(kind, input)];
+    }),
   ));
   const readyRoles = Object.fromEntries(riders.map((rider) => [rider.rider_id, planRole(roleFor(rider))]));
   // #8298: låste ryttere på den åbne etape beholder deres plan, når holdplanen skiftes (ejer 17/11, valg A).
@@ -925,6 +970,17 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const change = plan?.roleChanges?.find((c) => lockedSet.has(c.riderId));
     return change ? riders.find((r) => r.rider_id === change.riderId) ?? null : null;
   };
+  // Ejer 25/12 (Refs #8355): Spurt uden sprinter og klassementet uden kaptajn. Spilleren vælger rytteren i
+  // kortet. Hver mulighed er den færdige plan med ham i rollen, så en rytter i listen altid kan bruges.
+  // Mangler ruten, findes ingen plan for nogen, og kortet er gråt som før.
+  const planPicks = (kind) => (!ready7864 || !stagePlanOn || readyPlans[kind] || !TEAM_PLAN_PICK_ROLE[kind] ? [] : readyRiders
+    .filter((rider) => !rider.abandoned)
+    .flatMap((rider) => { const plan = teamPlanWithRider(kind, rider.rider_id, { riders: readyRiders, route: readyRoute, order, locked: stageLocked, sourceRoles: readySourceRoles }); return plan ? [{ rider, plan }] : []; }));
+  const planRiderOptions = (kind) => planPicks(kind)
+    .filter(({ plan }) => !lockedRoleConflict(plan))
+    .sort((a, b) => (b.rider.routeMatch ?? -1) - (a.rider.routeMatch ?? -1));
+  /** Den låste rytter, der spærrer kortet for alle. */
+  const lockedPlanPick = (kind) => planPicks(kind).map(({ plan }) => lockedRoleConflict(plan)).find(Boolean) ?? null;
   // #8298 (ejer 17/11): det valgte kort afledes af rytternes planer, så det huskes efter gem.
   // Ryttere med eget valg (Easy | Medium | Hard) eller lås følger ikke holdets plan, men holdets
   // plan er stadig valgt: kortet er det, flest ryttere kører (mere end halvdelen af dem, der kører).
@@ -962,7 +1018,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setStatus("idle");
   }
   /** @param {import("./tacticsReady7864.ts").TeamPlanResult} plan */
-  function applyReadyPlan(plan) {
+  function applyReadyPlan(plan, pickedId = null) {
     const stage = activeStage;
     if (!ready7864 || saving || stageLocked || stage == null || stage <= stagesCompleted) return;
     if (lockedRoleConflict(plan)) return; // #8298: kortet er spærret med forklaring
@@ -971,7 +1027,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     setDraftMatrix((matrix) => applyTeamPlanRoles(matrix, stage, applied.roleChanges, applied.editableRiderIds));
     updateOrder(() => applied.order);
     setOpenRoleRiderId(null);
-    setReadyChoice({ raceId, stage, kind: plan.kind, fingerprint: teamPlanFingerprint(applied.order, applied.roles), sourceRoles: plan.sourceRoles });
+    setReadyChoice({ raceId, stage, kind: plan.kind, fingerprint: teamPlanFingerprint(applied.order, applied.roles), sourceRoles: plan.sourceRoles, pickedId });
   }
   const leadoutCount = ((stagePlanOn ? withStagePlanFields(order) : order).riders ?? []).filter((r) => r.leadout).length; // #7003: planens tog
 
@@ -1019,6 +1075,19 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       luxuryHelperOn,
     }
     : { scopeNote: roleScopeNote, coCaptainOn, luxuryHelperOn };
+
+  const surname = (name) => (name ? String(name).trim().split(/\s+/).slice(-1)[0] : null);
+  // Kaptajnens rolle må ikke forsvinde fra de næste etaper ved en fejl. En udgået kaptajn tæller ikke.
+  const activeRiderIds = new Set(riders.filter((r) => !r.abandoned).map((r) => String(r.rider_id)));
+  const captainQuestionFor = (rider) => {
+    const loser = (role) => {
+      const id = !scopeChoice || activeStage == null ? null : captainLosingRole({ matrix: draftMatrix, riderId: rider.rider_id, role, activeStage, editableStages, activeRiderIds });
+      return id == null ? null : riders.find((r) => String(r.rider_id) === id) ?? null;
+    };
+    return {
+      captainLost: (role) => { const r = loser(role); return r ? surname(r.name) ?? "—" : null; },
+    };
+  };
 
   const mobileTacticsAction = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-2";
 
@@ -1269,7 +1338,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   );
   // Rollens vælger under rækken (etapeplanen og det fælles panel bruger samme).
   const rolePickerFor = (rider) => (openRoleRiderId === rider.rider_id && !rider.abandoned && !stageLocked
-    ? <RolePicker t={t} riderName={rider.name} {...rolePickerScope} value={roleFor(rider)} disabled={saving} onPick={(role) => pickRole(rider.rider_id, role)} />
+    ? <RolePicker key={`${activeStage}:${rider.rider_id}`} t={t} riderName={rider.name} {...rolePickerScope} {...captainQuestionFor(rider)} onAsking={setRoleQuestionOpen} value={roleFor(rider)} disabled={saving} onPick={(role, scope) => pickRole(rider.rider_id, role, scope)} />
     : null);
   /* #7003: etapeplanen erstatter intentions- og ordre-kolonnerne, naar den er slaaet til. */
   const stagePlanBoard = stagePlanOn ? (
@@ -1326,7 +1395,6 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     // #8828: "Angrib på"-stederne for etapen, kun når løbet tager imod dem (ellers null og intet valg).
     const places7884 = stagePlanOn ? stagePlaces7884(orders?.longAttack7884, activeStage) : null;
     const setRiderPlan7884 = (o, id, plan) => { const next = setRiderPlan(o, id, plan); return { ...next, riders: (next.riders ?? []).map((r) => (r.rider_id === id ? withAttackRoute7884(r, places7884?.fingerprint ?? null) : r)) }; };
-    const surname = (name) => (name ? String(name).trim().split(/\s+/).slice(-1)[0] : null);
     const activePlan = selectedTeamPlan ? readyPlans[selectedTeamPlan] : null;
     const leaderName = surname(activePlan?.target?.name ?? (selectedTeamPlan === "sprint" ? sprintCaptain?.name : captain?.name) ?? null);
     const effortLabel = (rider) => (step) => (step === "protect" ? protectText(t, roleFor(rider), "step") : t(`intention.step.${step}`));
@@ -1640,7 +1708,24 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                 disabled={saving || stageLocked}
                 name={planName}
                 description={(kind) => tt(`plan.${kind}`)}
-                unavailable={(kind) => (lockedRoleConflict(readyPlans[kind]) ? tt("plan.lockedConflict", { name: lockedRoleConflict(readyPlans[kind])?.name ?? "" }) : kind === "gc" ? t("tacticsOrders.plan.noCaptain") : kind === "sprint" ? t("racePage.tactics.sprintTrainNone") : null)}
+                unavailable={(kind) => { const rider = lockedRoleConflict(readyPlans[kind]) ?? lockedPlanPick(kind); return rider ? tt("plan.lockedConflict", { name: rider.name ?? "" }) : null; }}
+                riderPick={(kind) => {
+                  const options = planRiderOptions(kind);
+                  if (!options.length) return null;
+                  const word = kind === "gc" ? "Captain" : "Sprinter", oneDay = isOneDay ? "OneDay" : "";
+                  return {
+                    text: tt(`plan.need${word}`),
+                    action: tt(`plan.pick${word}`),
+                    title: tt(`plan.${kind}PickTitle${oneDay}`, { number: activeStage }),
+                    note: [
+                      tt(`plan.${kind}PickNote${oneDay}`, { number: activeStage }),
+                      options.some((o) => teamPlanDropsSprinter(o.plan)) && tt(`plan.gcPickSprinter${oneDay}`, { number: activeStage }),
+                    ].filter(Boolean).join(" "),
+                    columns: { rider: tt("col.rider"), role: tt("col.role"), routeMatch: tt("col.routeMatch") },
+                    riders: options.map(({ rider }) => ({ id: rider.rider_id, name: rider.name ?? "—", role: t(`tacticsOrders.roleLabel.${roleKey(rider.role)}`), routeMatch: rider.routeMatch })),
+                    onPick: (id) => { const picked = options.find((o) => o.rider.rider_id === id); if (picked) applyReadyPlan(picked.plan, id); },
+                  };
+                }}
                 onApply={applyReadyPlan}
               />
               {multiStageShown && (
@@ -1709,7 +1794,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : Object.keys(bulkDrafts).length ? t("tacticsOrders.save") : isOneDay
               ? t("intention.saveRaceDay")
               : t("intention.save", { number: activeStage }),
-          saveDisabled: !dirty || saving || status === "conflict",
+          saveDisabled: !(dirty || roleQuestionOpen) || saving || status === "conflict",
           onSave: save,
           busy: saving,
         }}
@@ -1900,10 +1985,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                         <RolePicker
                           t={t}
                           riderName={rider.name}
+                          key={`${activeStage}:${rider.rider_id}`}
                           {...rolePickerScope}
+                          {...captainQuestionFor(rider)} onAsking={setRoleQuestionOpen}
                           value={roleFor(rider)}
                           disabled={saving}
-                          onPick={(role) => pickRole(rider.rider_id, role)}
+                          onPick={(role, scope) => pickRole(rider.rider_id, role, scope)}
                         />
                       ) : (
                         <IntentionPicker
@@ -1957,10 +2044,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                   <RolePicker
                     t={t}
                     riderName={rider.name}
+                    key={`${activeStage}:${rider.rider_id}`}
                     {...rolePickerScope}
+                    {...captainQuestionFor(rider)} onAsking={setRoleQuestionOpen}
                     value={roleFor(rider)}
                     disabled={saving}
-                    onPick={(role) => pickRole(rider.rider_id, role)}
+                    onPick={(role, scope) => pickRole(rider.rider_id, role, scope)}
                   />
                 </div>
               )}
@@ -2015,7 +2104,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                 {t("intention.copyToStage", { number: nextStage })}
               </Button>
             )}
-            <Button variant="primary" size="sm" disabled={!dirty || saving || status === "conflict"} onClick={save}>
+            <Button variant="primary" size="sm" disabled={!(dirty || roleQuestionOpen) || saving || status === "conflict"} onClick={save}>
               {saving
                 ? t("intention.saving")
                 : status === "partial" ? t("racePage.tactics.saveStatus.saveMissing") : Object.keys(bulkDrafts).length ? t("tacticsOrders.save") : isOneDay

@@ -65,7 +65,8 @@ Det der oversættes, er ordene omkring navnet ("etape", "løb", "klassiker"), ik
 | holdtidskørsel | team time trial | holdtidskørsel | contre-la-montre par équipes | contrarreloj por equipos | ploegentijdrit |
 | holdkaptajn | captain | holdkaptajn | leader | jefe de filas | kopman |
 | hjælperytter | helper (domestique) | hjælperytter | équipier | gregario | knecht |
-| sprinttog | sprint train | sprinttog | train de sprint | tren de sprint | sprinttrein |
+| leadout (ordren) | lead-out | leadout | train de sprint | tren de sprint | sprinttrein |
+| leadout-tog (gruppen) | lead-out train | leadout-tog | train de sprint | tren de sprint | sprinttrein |
 | slutspurt | final sprint (bunch sprint) | slutspurt | sprint final | sprint final | eindsprint |
 | nedkørsel | descent | nedkørsel | descente | descenso | afdaling |
 | brosten | cobbles | brosten | pavés | adoquines | kasseien |
