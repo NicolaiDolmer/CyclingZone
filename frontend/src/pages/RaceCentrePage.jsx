@@ -366,7 +366,17 @@ function RaceCentreClassic() {
 }
 
 export default function RaceCentrePage() {
+  const { t } = useTranslation("races");
   const v2 = useRaceCentreV2Enabled();
   if (!v2) return <RaceCentreClassic />;
-  return <Suspense fallback={<PageLoader />}><RaceCentreV2 /></Suspense>;
+  return (
+    <Suspense fallback={(
+      <div className="mx-auto w-full max-w-[1600px] pb-16">
+        <PageHeader title={t("raceCentre.title")} subtitle={t("raceCentre.subtitle")} />
+        <PageLoader />
+      </div>
+    )}>
+      <RaceCentreV2 />
+    </Suspense>
+  );
 }

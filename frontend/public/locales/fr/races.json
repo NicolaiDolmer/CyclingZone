@@ -1680,7 +1680,8 @@
         "empty": "Choisis les divisions que tu veux suivre.",
         "noneToday": "Aucune course aujourd'hui dans les divisions que tu suis.",
         "senior": "Senior",
-        "notSaved": "Ton choix n'a pas été enregistré."
+        "notSaved": "Ton choix n'a pas été enregistré.",
+        "loadError": "Impossible de charger tes divisions choisies."
       }
     },
     "error": {
