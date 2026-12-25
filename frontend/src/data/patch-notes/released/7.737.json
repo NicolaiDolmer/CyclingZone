@@ -1,4 +1,6 @@
 {
+  "version": "7.737",
+  "date": "2026-12-25",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,10 @@
         "title": "Skifter du kaptajn, vælger du hvor længe",
         "body": "Når din kaptajn ville miste rollen i et etapeløb, vælger du mellem kun denne etape og resten af løbet. Mangler en holdplan en kaptajn eller en sprinter, kan du vælge rytteren på kortet. Alle kolonner i taktiktabellen kan nu ses på mindre computerskærme. Ordren Sprinttog hedder nu Leadout."
       },
-      "refs": [8355, 8419]
+      "refs": [
+        8355,
+        8419
+      ]
     }
   ]
 }
