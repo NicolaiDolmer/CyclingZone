@@ -44,6 +44,15 @@ test("hviledagen kendes, før tiderne er hentet", () => {
   assert.deepEqual(racesAround([{ ...tour, restGameDays: [3] }], dates, TODAY), ["tour"]);
 });
 
+test("flere løbsdage på samme dato: et hul mellem etaperne er ikke en hviledag", () => {
+  const many = new Map([[10, "2026-12-24"], [11, TODAY], [12, TODAY], [13, TODAY], [14, TODAY], [15, TODAY], [16, "2026-12-26"]]);
+  const tour = race("tour", { stages: 5, gameDayStart: 10, gameDayEnd: 16 });
+  assert.deepEqual(racesAround([{ ...tour, restGameDays: [14, 15] }], many, TODAY), ["tour"], "etaper på 11-13 i dag");
+  assert.deepEqual(racesAround([{ ...tour, restGameDays: [11, 12, 13, 14, 15] }], many, TODAY), [], "hele datoen er uden etape");
+  // Løbet starter midt på datoen: dagene før starten hører ikke til løbet.
+  assert.deepEqual(racesAround([{ ...tour, gameDayStart: 14, restGameDays: [] }], many, TODAY), ["tour"]);
+});
+
 test("kunne tiderne ikke hentes, står løbene uden klokkeslæt i stedet for at forsvinde", () => {
   const items = todayRaces([race("b"), race("a", { stages: 3 })], null, TODAY, new Map([["b", 6]]), new Set(), new Map());
   assert.deepEqual(items.map((i) => [i.race.id, i.startAt, i.stage, i.readiness.state]), [["a", null, null, "missing"], ["b", null, null, "ready"]]);

@@ -19,12 +19,15 @@ export interface TodayRace {
   readiness: Readiness;
 }
 
-/** Løb, hvis periode dækker i dag. Et etapeløb på hviledag er ikke med. */
+/** Løb, hvis periode dækker i dag. Et etapeløb på hviledag er ikke med: en hel dato uden
+ * etape. En dato har flere løbsdage, så et enkelt hul mellem etaperne er ikke en hviledag (CALENDAR_RULES). */
 export function racesAround(races: SeasonRace[], dates: Map<number, string>, today: string): string[] {
   return races
     .filter((r) => {
       const start = raceStartDate(r, dates);
-      const rests = (r.restGameDays ?? []).some((day) => dates.get(day) === today);
+      const rest = new Set(r.restGameDays ?? []);
+      const own = [...dates].filter(([day, date]) => date === today && day >= r.gameDayStart && day <= r.gameDayEnd);
+      const rests = own.length > 0 && own.every(([day]) => rest.has(day));
       return !rests && !!start && start <= today && (raceEndDate(r, dates) ?? start) >= today;
     })
     .map((r) => r.id);
