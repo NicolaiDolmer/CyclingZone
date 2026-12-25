@@ -956,6 +956,8 @@ features:
     epic: 9447
     verified: 2026-12-25
     note: "Beta fra 25/12 (ejer-ja). Ønskeliste, Transfers og rytterdatabasen."
+    roadmap_en: "Empty pages that help you: an empty watchlist shows riders on auction now, and Sent offers shows riders other teams have for sale."
+    roadmap_da: "Tomme sider, der hjælper dig: en tom ønskeliste viser ryttere på auktion lige nu, og Sendte tilbud viser ryttere, som andre hold har til salg."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
