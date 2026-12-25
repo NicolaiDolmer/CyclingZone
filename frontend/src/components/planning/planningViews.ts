@@ -94,7 +94,7 @@ export function paramsForMode(prev: URLSearchParams, next: PlanningMode): URLSea
   const p = new URLSearchParams(prev);
   if (next === "week") p.delete("mode");
   else p.set("mode", next);
-  for (const key of ["day", "returnView", "scope", "pool", "season", "view"]) p.delete(key);
+  for (const key of ["day", "returnView", "scope", "pool", "season", "view", "lens"]) p.delete(key);
   return p;
 }
 

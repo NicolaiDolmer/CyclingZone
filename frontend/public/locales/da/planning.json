@@ -4,7 +4,9 @@
     "season": "Sæson {number}",
     "needSquad": "{count, plural, one {# løb mangler en trup de næste 8 dage} other {# løb mangler en trup de næste 8 dage}}",
     "allReady": "Alle løb de næste 8 dage har en fuld trup",
+    "noRaces": "Ingen løb de næste 8 dage",
     "needSquadShort": "{count, plural, one {# løb mangler en trup} other {# løb mangler en trup}}",
+    "needSquadSeason": "{count, plural, one {# løb i sæsonen mangler en trup} other {# løb i sæsonen mangler en trup}}",
     "nextDeadline": "næste frist {when}"
   },
   "mode": {
@@ -39,6 +41,11 @@
     "raceList": "Løbsliste"
   },
   "monthCalendar": "Månedskalender",
+  "today": {
+    "title": "I dag · {count, plural, one {# løb} other {# løb}}",
+    "pick": "Vælg ryttere",
+    "allReady": "Alle trupper er klar"
+  },
   "weekBoard": {
     "title": "Ugeoversigt",
     "prev": "Forrige uge",
@@ -72,10 +79,13 @@
   "status": {
     "ready": "Klar",
     "missing": "{count, plural, one {# mangler} other {# mangler}}",
+    "injured": "{count, plural, one {# skadet} other {# skadede}}",
     "locked": "Låst",
     "withdrawn": "Afmeldt",
     "busy": "I {race}",
     "busyTitle": "Udtaget til {race}, som deler løbsdage",
+    "moves": "Flyttes fra {race}",
+    "movesTitle": "Assistenten har udtaget rytteren til {race}. Vælg rytteren her, og gem for at flytte.",
     "overAge": "For gammel",
     "trainNow": "Trænet i dag",
     "peakHere": "Topper her",
@@ -229,9 +239,10 @@
       "save": "Gem",
       "mark": "Kladde",
       "open": {
-        "auto": "Assistentens trup til dette løb ligger i kladden. Truppen herunder er den gemte, indtil du gemmer.",
-        "clear": "Udtagelsen til dette løb er fjernet i kladden. Truppen herunder er den gemte, indtil du gemmer.",
-        "withdraw": "Løbet er afmeldt i kladden. Intet ændres, før du gemmer."
+        "auto": "Assistentens trup til dette løb er en kladde. Intet ændres, før du gemmer.",
+        "clear": "Udtagelsen til dette løb er fjernet i kladden. Intet ændres, før du gemmer.",
+        "withdraw": "Løbet er afmeldt i kladden. Intet ændres, før du gemmer.",
+        "own": "Løbet ligger også i kladden. Herunder står dine egne ændringer, som ikke er gemt."
       },
       "error": "Intet blev gemt. {error}",
       "errorIn": "Intet blev gemt på grund af {race}: {error}",

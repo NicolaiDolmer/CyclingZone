@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { joinSlots, NO_ROWS, nonStarters, parseSelection, ridingDivisions, toSlot, type RaceRow } from "./raceCentreRows.ts";
 
-const race = (over: Partial<RaceRow> = {}): RaceRow => ({ id: "r", name: "Løb", stages: 3, stages_completed: 1, status: "scheduled", league_division_id: 2, squad: null, ...over });
+const race = (over: Partial<RaceRow> = {}): RaceRow => ({ id: "r", name: "Løb", stages: 3, stages_completed: 1, status: "scheduled", race_type: "stage_race", league_division_id: 2, squad: null, ...over });
 const row = { race_id: "r", stage_number: 2, scheduled_at: "2026-08-17T14:15:00Z" };
 
 test("en trup, der kun træner, giver ingen løb i holdets dag", () => {

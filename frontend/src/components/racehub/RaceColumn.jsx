@@ -68,7 +68,7 @@ function RiderNumbers({ rider }) {
 // #2819: dataTour sættes kun på brættets FØRSTE kolonne, så onboarding-touren
 // på /races har et stabilt anker at pege på (samme "kun første række"-mønster som
 // AuctionsPage's data-tour="auctions-bid-input").
-export default function RaceColumn({ column, onRemoveRider, onClearSelection, onToggleWithdraw, onSetRole, busy, onDropRider, raceV3Enabled = false, paybackFormPoints = null, dataTour, boardState = null, roster = [], bindingMap = null, overlaps = [], clashes = [], onFocusRace, flash = false, clearedDraft = false }) {
+export default function RaceColumn({ column, onRemoveRider, onClearSelection, onToggleWithdraw, onSetRole, busy, onDropRider, raceV3Enabled = false, paybackFormPoints = null, dataTour, boardState = null, roster = [], bindingMap = null, overlaps = [], clashes = [], onFocusRace, flash = false, clearedDraft = false, countInjuredAsMissing = false }) {
   const { t, i18n } = useTranslation("races");
   const [roleMenuFor, setRoleMenuFor] = useState(null);
   const [dragOver, setDragOver] = useState(false); // #1925: kolonne-drop-zone
@@ -141,13 +141,18 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
   // efter etape 1 er kørt - lineup_locked er sand for HELE løbet uafhængigt af
   // holdets egen withdrawn-status, så den gamle rækkefølge lod "locked" overtrumfe
   // "withdrawn" fra og med etape 1.
+  // #6740: en skadet udtaget rytter tæller ikke med: motoren fjerner ham ved start.
+  const fitSelected = selectedIds.filter((id) => !ridersById.get(id)?.injured).length;
+  // Den nye planlægningsside tæller skadede fra overalt (#8419), så tavlen må ikke sige 6/6, hvor listen
+  // siger 5/6. For mange ryttere er stadig for mange, også når en af dem er skadet.
+  const counted = countInjuredAsMissing && column.counts.selected <= (column.size?.max ?? Infinity) ? fitSelected : column.counts.selected;
   const status = didNotStart
     ? { kind: "didNotStart" }
     : column.withdrawn
     ? { kind: "withdrawn", selected: column.counts.selected, target: column.counts.target }
     : locked
     ? { kind: "locked" }
-    : computeColumnStatus({ selected: column.counts.selected, target: column.counts.target, max: column.size?.max, withdrawn: column.withdrawn });
+    : computeColumnStatus({ selected: counted, target: column.counts.target, max: column.size?.max, withdrawn: column.withdrawn });
   const statusLabel = status.kind === "locked" || status.kind === "didNotStart"
     ? t(`racehub.status.${status.kind}`)
     : t(`racehub.status.${status.kind}`, { selected: status.selected, target: status.target });
@@ -156,8 +161,6 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
   // (partialSquadOutlook), så de to flader ikke kan sige hver sit om samme løb. Kun
   // konsekvensen vises her; "assistenten fylder pladserne" er allerede dækket af
   // status-chippens tal, og kolonnen er for smal til begge.
-  // #6740: en skadet udtaget rytter tæller ikke med: motoren fjerner ham ved start.
-  const fitSelected = selectedIds.filter((id) => !ridersById.get(id)?.injured).length;
   const outlook = column.withdrawn ? null : partialSquadOutlook({
     selected: fitSelected,
     injured: selectedIds.length - fitSelected,

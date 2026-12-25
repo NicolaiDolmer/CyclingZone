@@ -1685,7 +1685,8 @@
         "empty": "Kies de divisies die je wilt volgen.",
         "noneToday": "Vandaag geen koersen in de divisies die je volgt.",
         "senior": "Senioren",
-        "notSaved": "Je keuze is niet opgeslagen."
+        "notSaved": "Je keuze is niet opgeslagen.",
+        "loadError": "Je gekozen divisies konden niet worden geladen."
       }
     },
     "error": {

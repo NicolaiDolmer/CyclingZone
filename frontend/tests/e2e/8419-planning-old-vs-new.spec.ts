@@ -92,6 +92,25 @@ test("Rutematch: rollen ses, og en rytter kan udtages og gemmes derfra", async (
   await noSidewaysScroll(page);
 });
 
+test("Rutematch på telefon: løbsmenuen springer til løbet og følger med, når man ruller", async ({ page }) => {
+  test.skip(!isPhone(), "telefon");
+  await open(page, "/planning/workbench?mode=season");
+  const view = page.getByTestId("season-matrix-view");
+  await view.getByRole("button", { name: "Rutematch", exact: true }).click();
+  const grid = view.getByTestId("season-route-grid");
+  const menu = view.getByLabel("Løb", { exact: true });
+  await menu.selectOption({ label: "Vuelta a Navarra" });
+  const header = grid.getByRole("columnheader", { name: /Vuelta a Navarra/ });
+  // Hele kolonnen staar til hoejre for den faste navnekolonne og inde i gitteret.
+  await expect.poll(async () => {
+    const [box, col, names] = await Promise.all([grid.boundingBox(), header.boundingBox(), grid.getByRole("columnheader").first().boundingBox()]);
+    return !!box && !!col && !!names && col.x >= names.x + names.width - 2 && col.x + col.width <= box.x + box.width + 2;
+  }).toBe(true);
+  await grid.evaluate((el) => { el.scrollLeft = 0; });
+  await expect(menu).not.toHaveValue("wb-navarra");
+  await noSidewaysScroll(page);
+});
+
 test("Rutematch kan prøve igen efter en fejl, og sæsonvælgeren overlever, at formplanen fejler", async ({ page }) => {
   let failing = true;
   await open(page, "/planning/workbench?mode=season", { boardFails: true, seasonFails: () => failing });
@@ -495,4 +514,59 @@ test("Alle tal står inde i kortet på en smal telefon", async ({ page }) => {
   await open(page, `/planning/workbench?race=${RACE_ID}`);
   await expect(page.getByTestId("planning-squad-row").first()).toBeVisible();
   await expect.poll(() => page.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("Assistentens rytter kan flyttes hertil, og efter gem står han ikke længere som optaget", async ({ page }) => {
+  await page.route("**/api/races/distribution**", (route) => json(route, { columns: [], externalBindings: {} }));
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  const row = bench.getByTestId("planning-squad-row").filter({ hasText: "Yeison Ferreyra" });
+  await expect(row).toContainText("I Omloop");
+  // Truppen er fuld: gør plads først.
+  await bench.getByTestId("planning-squad-row").filter({ hasText: "Axel Andersson" }).getByRole("checkbox").locator("visible=true").first().uncheck();
+  await row.getByRole("checkbox").locator("visible=true").first().check();
+  await expect(row).toContainText("Flyttes fra Omloop");
+  await bench.getByRole("button", { name: /^Gem trup/ }).locator("visible=true").first().click();
+  await expect(bench.getByText("Gemt", { exact: false }).first()).toBeVisible();
+  await expect(row).not.toContainText("Omloop");
+  await expect(row.getByRole("checkbox").locator("visible=true").first()).toBeEnabled();
+});
+
+test("En kladde fra Handlinger kan gemmes på det åbne løb", async ({ page }) => {
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const bench = page.getByTestId("planning-workbench");
+  await expect(bench.getByTestId("planning-squad-row").first()).toBeVisible();
+  const save = bench.getByRole("button", { name: /^Gem trup/ }).locator("visible=true").first();
+  await expect(save).toBeDisabled();
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await page.getByRole("button", { name: "Ryd alligevel" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
+  await expect(save).toBeEnabled();
+  // Rydningen skal bære spillerens mærke, ellers må assistenten fylde løbet igen (#9504).
+  const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "PUT" && r.url().includes(`/api/races/${RACE_ID}/selection`)), save.click()]);
+  expect(sent.postDataJSON()).toMatchObject({ rider_ids: [], cleared: true });
+});
+
+test("Etapeprofilen er åben første gang på computer, kan foldes til én linje, og valget huskes for alle løb", async ({ page }) => {
+  test.skip(isPhone(), "telefonen starter med profilen foldet sammen");
+  await open(page, `/planning/workbench?race=${RACE_ID}`);
+  const toggle = page.getByTestId("planning-profile-toggle").locator("visible=true").first();
+  const line = page.getByTestId("planning-stage-line").locator("visible=true").first();
+  const profile = page.getByTestId("planning-route-profile").locator("visible=true").first();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const openHeight = (await profile.boundingBox())!.height;
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(line).toContainText("km");
+  expect((await profile.boundingBox())!.height).toBeLessThan(openHeight / 3);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await page.goto("/planning/workbench?race=wb-dender");
+  await expect(page.getByTestId("planning-workbench").getByText("Omloop van de Denderstreek").first()).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
 });

@@ -6,7 +6,7 @@
 //   PUT /api/races/selection/bulk     gem af Handlinger-kladden over flere loeb (samme regler, ét kald)
 //   POST /api/races/selection/auto/propose   assistentens forslag til mange loeb (laeser kun)
 //   POST /api/races/withdrawals/bulk  afmelding af mange loeb (alt eller intet)
-//   GET /api/races/distribution       kun seasonLoadByRider (samme tal som dagvisningens rytter-chip)
+//   GET /api/races/distribution       seasonLoadByRider (samme tal som dagvisningens rytter-chip) og de bundne ryttere
 //   GET /api/races/:id/expected-load  "Belastning" som ord (ejervalg 16/11, motorens model, laeser kun)
 //   GET /api/peak-plans/board · POST /bulk · DELETE /:id   Formtop (samme kald som Form-fanen)
 //   riders + rider_condition          nation, foedselsdato og skadesdato (som rytter-hoverkortet)
@@ -15,7 +15,12 @@ import { authHeaders } from "./supabase";
 import { apiFetch } from "./apiFetch.ts";
 import { supabase } from "./supabase";
 import { fetchTeamOrders } from "./tacticsOrdersAdapter.js";
+import { hardBindingsFrom } from "./planningWorkbench.ts";
 import { readAll } from "./readAll.ts";
+import { copenhagenDayRange } from "./raceCentre.js";
+import { reportLoadFailure } from "./actionTelemetry.js";
+import { timeoutSignal } from "./timeoutSignal.ts";
+import type { StageTime } from "../components/planning/todayLineModel.ts";
 import type { ResultRow, RoleOverride, RoleRider, ScheduleRow } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 
@@ -245,14 +250,16 @@ export interface SeasonLoad {
 /**
  * Samme tal som rytter-chippen paa /planning (dagvisningen): serverens seasonLoadByRider fra
  * GET /api/races/distribution. Det regnes aldrig om i klienten. Fejl giver et tomt kort.
+ * `hard` er dags-tavlens bindinger fra samme svar; null = ukendt, saa alle optagede ryttere er laast.
  */
-export async function loadSeasonLoad(): Promise<Record<string, SeasonLoad>> {
+export async function loadDayBoard(): Promise<{ load: Record<string, SeasonLoad>; hard: Set<string> | null }> {
   try {
     const res = await authed("/api/races/distribution");
-    if (!res.ok || !res.data || typeof res.data.seasonLoadByRider !== "object" || !res.data.seasonLoadByRider) return {};
-    return res.data.seasonLoadByRider as Record<string, SeasonLoad>;
+    if (!res.ok || !res.data) return { load: {}, hard: null };
+    const load = res.data.seasonLoadByRider;
+    return { load: load && typeof load === "object" ? (load as Record<string, SeasonLoad>) : {}, hard: hardBindingsFrom(res.data) };
   } catch {
-    return {};
+    return { load: {}, hard: null };
   }
 }
 
@@ -278,6 +285,28 @@ export function loadStageProfiles(raceId: string): Promise<StageProfileRow[]> {
     profileCache.set(raceId, hit);
   }
   return hit;
+}
+
+/** Dagens etapetider for holdets løb (I dag-linjen i Uge). Null = opslaget fejlede: linjen viser da løbene uden klokkeslæt. */
+export async function loadStageTimesToday(raceIds: string[]): Promise<StageTime[] | null> {
+  const range = copenhagenDayRange(Date.now());
+  if (!range || !raceIds.length) return [];
+  const limit = timeoutSignal(8000);
+  try {
+    // pagination-safe: holdets egne løb og ét døgn, højst en håndfuld rækker.
+    const { data, error, status } = await supabase.from("race_stage_schedule").select("race_id, stage_number, scheduled_at")
+      .in("race_id", raceIds)
+      .gte("scheduled_at", new Date(range.startMs).toISOString())
+      .lt("scheduled_at", new Date(range.endMs).toISOString())
+      .abortSignal(limit.signal);
+    if (!error) return (data ?? []) as StageTime[];
+    reportLoadFailure("planning_today_times", { kind: status ? "http" : "network", status: status || undefined, reason: error.message });
+  } catch (cause) {
+    reportLoadFailure("planning_today_times", { kind: "network", cause });
+  } finally {
+    limit.dispose();
+  }
+  return null;
 }
 
 /** Sidste etapes starttidspunkt, til løbets slutdato på spillerens eget ur (#9090). Null = ukendt. */

@@ -1984,6 +1984,10 @@
         "title": "Andere divisies scouten",
         "text": "Zet het koershub op 'Mijn divisie' of 'Andere divisies' om de komende startlijsten van elke poule te bekijken, alleen-lezen. Startlijsten openen zeven dagen voor elke koers en tonen alleen brutoselecties (welke renners een team heeft ingeschreven), zodat je het verwachte veld kunt inschatten. Rollen, vorm en vermoeidheid blijven verborgen, en koersen verder weg blijven vergrendeld tot hun startlijst opent."
       },
+      "scoutingNewPlanning": {
+        "title": "Andere divisies scouten",
+        "text": "Open een koers op de planningspagina en kies Startlijsten om te zien wie er rijdt. Andere divisies brengt je naar de komende startlijsten van elke poule, alleen-lezen. Startlijsten openen zeven dagen voor elke koers en tonen alleen brutoselecties (welke renners een team heeft ingeschreven), zodat je het verwachte veld kunt inschatten. Rollen, vorm en vermoeidheid blijven verborgen, en koersen verder weg blijven vergrendeld tot hun startlijst opent."
+      },
       "spoilerShield": {
         "title": "Spoilerschild",
         "text": "Het spoilerschild houdt winnaars en plaatsen buiten je meldingen, tot jij zelf wilt kijken. Zet het aan in Instellingen, onder Meldingen, in de kaart Uitslagen en spoilers (Spoilerschild voor alle koersen). Het staat standaard uit. Met het schild aan zeggen de inbox, de bel en browsermeldingen alleen dat een etappe gereden is. Ze noemen geen winnaar en geen plaats. De nieuwe koerspagina krijgt een schakelaar voor elke koers en verbergt daar de uitslag tot je op Toon uitslagen drukt. Zolang de nieuwe koerspagina niet voor jou aanstaat, toont de koerspagina de uitslag zoals voorheen."
@@ -2028,7 +2032,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "Wat is de Seizoensplanner?",
-      "a": "In de Seizoensplanner plan je formpieken voor je hele selectie. Je vindt hem als Vorm onder Seizoen op de planningspagina: één rij per renner, met een dropdown waarin je kiest voor welke koers hij piekt. Op de computer toont de curve boven de lijst hetzelfde plan, en je kunt erin slepen. Vorm wordt verdiend met training in de voorbereiding, dus een piek waar je je op voorbereidt, loont meer dan een piek die je aan het toeval overlaat. Elke renner kan per seizoen voor maximaal twee koersen pieken, en de doelkoers moet in de kalender van je divisie staan."
+      "a": "In de Seizoensplanner plan je formpieken voor je hele selectie. Je vindt hem als Vorm onder Seizoen op de planningspagina: één rij per renner, met een dropdown waarin je kiest voor welke koers hij piekt. Schakel op een computer van Selectie naar Seizoen om hetzelfde plan als een curve te zien waarin je kunt slepen. Vorm wordt verdiend met training in de voorbereiding, dus een piek waar je je op voorbereidt, loont meer dan een piek die je aan het toeval overlaat. Elke renner kan per seizoen voor maximaal twee koersen pieken, en de doelkoers moet in de kalender van je divisie staan."
     },
     "peakWhatItDoes": {
       "q": "Wat doet een piek?",

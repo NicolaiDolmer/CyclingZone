@@ -1666,7 +1666,8 @@
         "empty": "Vælg de divisioner, du vil følge.",
         "noneToday": "Ingen løb i dag i de divisioner, du følger.",
         "senior": "Senior",
-        "notSaved": "Dit valg blev ikke gemt."
+        "notSaved": "Dit valg blev ikke gemt.",
+        "loadError": "Dine valgte divisioner kunne ikke hentes."
       }
     },
     "error": {

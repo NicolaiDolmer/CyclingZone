@@ -1685,7 +1685,8 @@
         "empty": "Elige las divisiones que quieres seguir.",
         "noneToday": "Hoy no hay carreras en las divisiones que sigues.",
         "senior": "Sénior",
-        "notSaved": "Tu elección no se guardó."
+        "notSaved": "Tu elección no se guardó.",
+        "loadError": "No se pudieron cargar tus divisiones elegidas."
       }
     },
     "error": {

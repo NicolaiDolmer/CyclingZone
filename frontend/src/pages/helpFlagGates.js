@@ -205,6 +205,8 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
   }),
   raceSelection: Object.freeze({
     seasonOverview: NEW_PLANNING_OFF,
+    scouting: NEW_PLANNING_OFF,
+    scoutingNewPlanning: NEW_PLANNING_ON,
   }),
   facilities: Object.freeze({
     hireChiefScout: POTENTIAL_ESTIMATE_OFF,
