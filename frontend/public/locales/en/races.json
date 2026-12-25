@@ -1661,7 +1661,8 @@
         "empty": "Choose the divisions you want to follow.",
         "noneToday": "No races today in the divisions you follow.",
         "senior": "Senior",
-        "notSaved": "Your choice was not saved."
+        "notSaved": "Your choice was not saved.",
+        "loadError": "Your chosen divisions could not be loaded."
       }
     },
     "error": {
