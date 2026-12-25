@@ -301,32 +301,28 @@ async function hold(page: Page, match: (url: string) => boolean) {
   await page.route("**/rest/v1/**", async (route) => { if (match(route.request().url())) await released; return route.fallback(); });
   return () => release();
 }
-const topOf = async (page: Page, name: string) => (await page.locator("[data-race-row]").filter({ hasText: name }).boundingBox())?.y ?? 0;
 
-for (const width of [390, 768, 1280, 1440]) {
-  test(`${width} px: siden hopper ikke, når resultater og næste løb kommer`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    const { main, setScene } = await open(page, "live");
-    await expect(main.locator("[data-row-result]")).toBeVisible();
-    const releaseResults = await hold(page, (url) => url.includes("race_results") && url.includes("rank.lte.3"));
-    await page.reload();
-    const film = main.getByRole("link", { name: "Se løbsfilmen: Grand Prix Juniores" });
-    await expect(film).toBeVisible();
-    const heading = main.getByRole("heading", { name: "Du følger også" });
-    const before = [(await film.boundingBox())?.y ?? 0, (await heading.boundingBox())?.y ?? 0];
-    releaseResults();
-    await expect(main.getByText("Din bedste: 14 Ruben Halvorsen")).toBeVisible();
-    expect(Math.abs(((await film.boundingBox())?.y ?? 0) - before[0])).toBeLessThanOrEqual(2);
-    expect(Math.abs(((await heading.boundingBox())?.y ?? 0) - before[1])).toBeLessThanOrEqual(2);
-
-    setScene("holdet-koerer-ikke-i-dag");
-    const releaseNext = await hold(page, (url) => /scheduled_at=gt\./.test(url));
-    await page.reload();
-    await expect(main.locator("[data-row-result]")).toBeVisible();
-    const rowTop = await topOf(page, "GP Middag");
-    releaseNext();
-    await expect(main.locator("[data-selection-status]")).toHaveText(/\S/);
-    expect(Math.abs((await topOf(page, "GP Middag")) - rowTop)).toBeLessThanOrEqual(12);
+for (const [title, scene, match, done] of [
+  ["resultaterne", "blandet-dag", (url: string) => url.includes("race_results") && url.includes("rank.lte.3"), "Ruben Halvorsen"],
+  ["næste løb", "holdet-koerer-ikke-i-dag", (url: string) => /scheduled_at=gt\./.test(url), "Ronde van Vlaanderen"],
+  ["at der ikke er flere løb", "ikke-flere-loeb", (url: string) => /scheduled_at=gt\./.test(url), "GP Middag"],
+] as const) {
+  test(`første visning venter på ${title}, så intet på siden flytter sig bagefter`, async ({ page }) => {
+    await stabilizePage(page);
+    await page.clock.setFixedTime(FROZEN_NOW);
+    await installNetworkMocks(page);
+    await installRaceCentre(page, scene, { on: true });
+    await login(page);
+    const release = await hold(page, match);
+    const asked = page.waitForRequest((r) => match(r.url()));
+    await page.goto("/race-centre");
+    await asked;
+    const main = page.locator("main");
+    await expect(main.locator("[data-race-centre=v2]").getByRole("status")).toBeVisible();
+    await expect(main.locator("[data-race-row]")).toHaveCount(0);
+    release();
+    await expect(main.getByText(done).filter({ visible: true }).first()).toBeVisible();
+    await expect(main.locator("[data-race-row=finished]").getByRole("listitem").first()).toBeVisible();
   });
 }
 

@@ -14,7 +14,7 @@ import NotSaved from "./NotSaved.tsx";
 import OtherDivisions from "./OtherDivisions.tsx";
 import RaceRows from "./RaceRows.tsx";
 import { divisionLabel } from "../../../lib/divisionLabel.ts";
-import { useCentreDay, useNextOwnRace, useSelectionStatuses, type CentreDivision } from "../../../data/raceCentreData.ts";
+import { useCentreDay, useNextOwnRace, useSelectionStatuses, useStageResults, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { buildCentreDay, parseDivisionIds, type CentreRace, type CentreSlot } from "./raceCentreModel.ts";
 
 const DivisionPicker = lazyWithRetry(() => import("./DivisionPicker.tsx"));
@@ -58,10 +58,19 @@ function CentreBody({ ownDivisions, slots, divisions, nowMs }: {
   // som fulgt. Mangler listen, ved vi det ikke, og så gælder det gemte.
   const followsAny = divisions.length > 0 ? choices.some((d) => followed.has(d.id)) : followed.size > 0;
 
+  // Første visning venter på dagens resultater og næste løb, som det gamle Løbscenter: så er intet på siden,
+  // der kan flytte sig, uanset hvad svaret er. Derefter bliver siden stående, når noget hentes igen.
+  const results = useStageResults(day.rest);
+  const known = next.status !== "loading" || day.lead !== null;
+  const complete = known && (results.rows !== undefined || !day.rest.some((r) => r.state === "finished"));
+  const [shown, setShown] = useState(false);
+  if (complete && !shown) setShown(true);
+
   // Kører holdet slet ikke i dag, er det divisionens løb og ikke "dine": så står divisionens navn over dem.
   const restTitle = day.rest.some((r) => r.state === "live" || r.state === "upcoming") ? t("raceCentre.v2.rest.title") : t("raceCentre.yours.title");
   const restDivisions = [...new Set(day.rest.map((r) => divisionLabel(divisions.find((d) => d.id === r.divisionId)?.label)))].filter(Boolean).join(" · ");
 
+  if (!shown) return <PageLoader />;
   return (
     <SectionStack>
       {day.lead?.kind === "live" ? <LiveRace key={day.lead.race.raceId} race={day.lead.race} divisions={divisions} nowMs={nowMs} />

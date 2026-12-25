@@ -111,6 +111,12 @@ export const SCENES = {
     entries: own("race-later"), timeline: false, prefs: "",
     results: placings("race-noon", "gc", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"]]),
   },
+  /** Sæsonens sidste løb er kørt: intet næste løb. */
+  "ikke-flere-loeb": {
+    races: [race("race-noon", "GP Middag", 2, "senior", 1, 1)], slots: [slot("race-noon", "2026-08-17T10:00:00Z")],
+    entries: own("race-noon"), timeline: false, prefs: "",
+    results: placings("race-noon", "gc", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"]]),
+  },
   /** Den eneste gemte division er nu holdets egen (fx efter en oprykning). */
   "fulgt-er-nu-egen": { ...LIVE_SCENE, prefs: "2" },
   "valgte-divisioner": { ...LIVE_SCENE, prefs: "3,22" },
