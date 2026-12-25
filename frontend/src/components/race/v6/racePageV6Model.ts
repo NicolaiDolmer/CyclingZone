@@ -142,22 +142,22 @@ export function v6Overall(gcRows: V6GcRow[] | null | undefined, myTeamId: string
   return { rank, gap };
 }
 
-/** Dato-delene i løbets tidszone (Europe/Copenhagen). */
-function dayKey(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+/** Dato-delene i spillerens egen tid. */
+function dayKey(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
 /**
  * Cellens tidspunkt: kun klokkeslæt i dag, ellers ugedag og klokkeslæt
- * (løbets tidszone, brugerens sprog).
+ * (spillerens egen tid og sprog, som på Dashboard, #9090).
  */
-export function v6WhenLabel(date: Date | null, nowMs: number, locale: string, timeZone = "Europe/Copenhagen"): string | null {
+export function v6WhenLabel(date: Date | null, nowMs: number, locale: string): string | null {
   if (!date || Number.isNaN(date.getTime())) return null;
-  const sameDay = dayKey(date, timeZone) === dayKey(new Date(nowMs), timeZone);
+  const sameDay = dayKey(date) === dayKey(new Date(nowMs));
   try {
     return new Intl.DateTimeFormat(locale || "en", sameDay
-      ? { timeZone, hour: "2-digit", minute: "2-digit" }
-      : { timeZone, weekday: "short", hour: "2-digit", minute: "2-digit" }).format(date);
+      ? { hour: "2-digit", minute: "2-digit" }
+      : { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(date);
   } catch {
     return null;
   }

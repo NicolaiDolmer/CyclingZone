@@ -1,5 +1,5 @@
 import { test, expect } from "./e2e-base.js";
-import { installNetworkMocks, login, stabilizePage, json, corsHeaders } from "./fixtures.js";
+import { installNetworkMocks, login, stabilizePage, json, corsHeaders, evidenceShotPath } from "./fixtures.js";
 
 // Race Hub S4 — kommende-løb-detalje (#1834/#1747): etape-stribe + valgt-etape-panel
 // (silhuet + finale-markør + terrain-DNA) + race-DNA-gestalt + opstilling med per-etape
@@ -92,4 +92,29 @@ test("upcoming race detail: stage selector + per-stage route match", async ({ pa
   const panel = page.getByTestId("race-selection-panel");
   await expect(panel).toBeVisible();
   await expect(panel.getByText("Rute-match").filter({ visible: true }).first()).toBeVisible();
+});
+
+// #9090: Dashboard og fanen Taktik viste spillerens egen tid, men toppen og etape-striben dansk tid.
+test.describe("#9090 tider i spillerens egen tidszone", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  for (const v6 of [true, false]) test(`løbssiden viser lokal tid i toppen og på etaperne (${v6 ? "nuværende" : "gammel"} side)`, async ({ page }, testInfo) => {
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: v6 } }));
+    await page.route("**/rest/v1/races**", (route) => {
+      const wantsObject = (route.request().headers().accept || "").includes("vnd.pgrst.object");
+      return json(route, wantsObject ? UPCOMING_RACE : [UPCOMING_RACE]);
+    });
+    await page.route("**/rest/v1/race_results**", (route) => json(route, []));
+    await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, UP_PROFILES));
+    await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, UP_SCHEDULE));
+    await login(page);
+    await page.goto(`/races/${RACE_ID}`);
+    await expect(page.getByRole("heading", { name: "E2E Vuelta" })).toBeVisible();
+    const main = page.locator("main");
+    // 13:00Z er 06.00 i Los Angeles og 15.00 i Danmark.
+    await expect(main).toContainText(/0?6[.:]00/);
+    await expect(main).not.toContainText(/15[.:]00/);
+    await page.screenshot({ path: evidenceShotPath(`pr-screens/9090-race-${v6 ? "v6" : "old"}-${testInfo.project.name}.png`) });
+  });
 });

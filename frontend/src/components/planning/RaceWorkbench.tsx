@@ -40,6 +40,7 @@ import TrainNowLockBanner from "../racehub/TrainNowLockBanner.tsx";
 import { trainNowLockCopy } from "../training/trainNowClock.ts";
 import { matchForScope, tacticsStartIndex, PLANNING_VIEWS, type MatchScope, type PlanningView } from "./planningViews.ts";
 import { ReadinessMark, formatShortDate } from "./planningUi.tsx";
+import { ownRaceDate } from "../../lib/ownRaceDates.ts";
 import { intlLocale } from "../../lib/intlLocale.ts";
 import { loadRaceSelection, proposeAssistantSquads, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import { timeoutSignal } from "../../lib/timeoutSignal.ts";
@@ -106,7 +107,6 @@ function formatStart(iso: string | null | undefined, language: string): string |
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
-      timeZone: "Europe/Copenhagen",
     }).format(new Date(iso));
   } catch {
     return null;
@@ -1237,7 +1237,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               start ? t("race.starts", { when: start }) : null,
               countdown,
               raceStart && raceEnd && raceEnd !== raceStart
-                ? `${formatShortDate(raceStart, i18n.language, false)} - ${formatShortDate(raceEnd, i18n.language, false)}`
+                ? [raceStart, raceEnd].map((day) => formatShortDate(ownRaceDate(day, data?.race?.scheduled_for), i18n.language, false)).join(" - ")
                 : null,
               cls || null,
               race.stages > 1 ? t("raceList.stages", { count: race.stages }) : t("raceList.oneDay"),
