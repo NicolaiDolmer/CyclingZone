@@ -37,7 +37,10 @@ export function parseYouthSeat(data: unknown): YouthSeat | null {
   return { ...(d as YouthSeat), nextRaces: d.nextRaces ?? [], unavailable: d.unavailable ?? [] };
 }
 
-/** Uden plads er der ingen løb at vælge til eller fra, så "Kør løb / Kun træning" skjules. */
+/** Et ventende hold skifter til Kør løb med pladsen, så dér er Fortryd vejen ud. Ellers kan valget altid ændres, som i dag. */
+export const canChooseRaces = (seat: YouthSeat | null) => seat?.status !== "waiting";
+
+/** Uden plads er der ingen løb, assistenten kan tilmelde til, så noten om Kun træning vises ikke. */
 export const hasNoPlace = (seat: YouthSeat | null) =>
   seat != null && seat.status !== "seated" && seat.status !== "closed";
 
@@ -55,17 +58,19 @@ export interface JoinView {
 }
 interface ViewOptions {
   withdrawn: boolean;
+  /** Er fanen den, manageren ser nu? Så forsvinder den ikke, når løbsvalget skifter. */
+  open: boolean;
   /** endsSentence: datoen står sidst i sætningen. */
   day: (iso: string, endsSentence: boolean) => string;
 }
 
 /** Løbene under teksten. Et ventende hold ser ingen: det kan stadig få plads i en anden gruppe. */
 export function listedRaces(seat: YouthSeat): SeatRace[] {
-  return seat.status === "waiting" || (seat.status === "ready" && !seat.startsNow) ? [] : seat.nextRaces;
+  return seat.status === "waiting" || (seat.status === "seated" && seat.trainOnly) || (seat.status === "ready" && !seat.startsNow) ? [] : seat.nextRaces;
 }
 
 /** null = ingen fane. */
-export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions): JoinView | null {
+export function joinView(seat: YouthSeat | null, { withdrawn, open, day }: ViewOptions): JoinView | null {
   if (!seat || seat.status === "closed") return null;
   const { squad, required } = seat;
   const missing = required - seat.startable;
@@ -82,9 +87,9 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
   switch (seat.status) {
     case "seated":
       // Fanen er for det hold, der lige er kommet med. Efter første løb er siden som før.
-      if (!seat.joinedThisSeason || seat.hasRaced || seat.trainOnly) return null;
+      if (!seat.joinedThisSeason || seat.hasRaced || (seat.trainOnly && !open)) return null;
       return { kind: "in", title: { key: "join.title.in", params: { group } }, action: first ? "pick" : null,
-        text: [first ? nextRace : [{ key: "join.noRaces" }]] };
+        text: seat.trainOnly ? [] : [first ? nextRace : [{ key: "join.noRaces" }]] };
     case "short":
       return { kind: "short", title: { key: "join.title.short", params: { count: missing } }, action: "join",
         text: [[needs], [{ key: "join.signUp.short", params: { required } }], ...alsoTraining] };
@@ -92,14 +97,14 @@ export function joinView(seat: YouthSeat | null, { withdrawn, day }: ViewOptions
       const { raceName, until } = seat.wait ?? {};
       if (seat.waitingFor === "riders") {
         return { kind: "waiting", title: { key: "join.title.signedUpShort", params: { count: missing } }, action: "withdraw",
-          text: [[needs], [{ key: "join.waiting.riders", params: { required } }]] };
+          text: [[needs], [{ key: "join.waiting.riders", params: { required } }], ...alsoTraining] };
       }
       // Pladserne gives efter ventetid, så ingen sætning lover en bestemt plads.
       const why: Sentence = seat.waitingFor === "places" ? { key: "join.waiting.places", params: { count: seat.wait?.ahead ?? 0 } }
         : seat.waitingFor ? { key: `join.waiting.${seat.waitingFor}` }
         : raceName && until && group ? { key: "join.waiting.race", params: { race: raceName, group, date: day(until, false) } }
         : { key: "join.waiting.notFree" };
-      return { kind: "waiting", title: { key: "join.title.signedUp" }, action: "withdraw", text: [[why]] };
+      return { kind: "waiting", title: { key: "join.title.signedUp" }, action: "withdraw", text: [[why], ...alsoTraining] };
     }
     case "full":
       return full;

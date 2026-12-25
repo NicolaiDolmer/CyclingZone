@@ -18,6 +18,10 @@ async function openSquad(page: Page, squad: YouthSquad, mock: SeatMock) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await installOptOutMocks(page, { available: true, trainOnly: false, puts: [] });
+  // Serveren siger det samme om kontakten som svaret om pladsen.
+  await page.route("**/api/feature-flags", (route: Route) => route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
+    : json(route, { flags: { youth_squad_pages: true, youth_join: mock.state !== null } }));
   await page.route("**/api/youth-seat**", async (route: Route) => {
     const request = route.request();
     const method = request.method();
@@ -49,12 +53,17 @@ test("#8931 slukket: ingen fane, truppen er åben, og løbsvalget er der", async
   await expect(races(page).filter({ visible: true })).toHaveCount(1);
 });
 
-test("#8931 et langsomt svar om pladsen holder ikke siden tilbage", async ({ page }) => {
+test("#8931 et langsomt svar om pladsen: siden kommer alligevel, og fanen kommer til uden at skifte indholdet", async ({ page }) => {
   let release = () => {};
   const mock: SeatMock = { state: "ready", calls: [], hold: new Promise<void>((done) => { release = done; }) };
   await openSquad(page, "junior", mock);
   await expect(page.getByRole("link", { name: "Oskar Lind" })).toBeVisible();
+  await expect(races(page)).toHaveCount(0);
   release();
+  await expect(tabs(page)).toHaveCount(7);
+  await expect(page.getByRole("link", { name: "Oskar Lind" })).toBeVisible();
+  await expect(page.getByTestId("youth-join")).toHaveCount(0);
+  await tabs(page).first().click();
   await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "ready");
 });
 
@@ -73,7 +82,7 @@ for (const squad of ["junior", "u23"] as const) {
     const join = page.getByTestId("youth-join");
     await expect(tabs(page).first()).toHaveAttribute("aria-selected", "true");
     await expect(join).toHaveAttribute("data-state", "ready");
-    await expect(races(page), "uden plads er der intet løbsvalg").toHaveCount(0);
+    await expect(races(page).filter({ visible: true }), "løbsvalget er der som i dag").toHaveCount(1);
 
     const button = join.getByRole("button", { name: /Join races|Deltag i løb/ });
     expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) <= 640 ? 44 : 28);
@@ -163,4 +172,39 @@ test("#8931 manageren kan skifte til Trup, og alt kan ses uden at rulle sidelæn
   await tabs(page).nth(1).click();
   await expect(page.getByTestId("youth-join")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Oskar Lind" })).toBeVisible();
+});
+
+test("#8931 tilbage fra en rytter lander på Trup, ikke på Deltag", async ({ page }) => {
+  await openSquad(page, "junior", { state: "ready", calls: [] });
+  await tabs(page).nth(1).click();
+  await page.getByRole("link", { name: "Oskar Lind" }).click();
+  await expect(page).toHaveURL(/\/riders\//);
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "Oskar Lind" })).toBeVisible();
+  await expect(page.getByTestId("youth-join")).toHaveCount(0);
+});
+
+test("#8931 Deltag er lukket, mens siden er åben: siden siger, at trykket ikke gik igennem", async ({ page }) => {
+  const mock: SeatMock = { state: "ready", calls: [], fail: 409 };
+  await openSquad(page, "junior", mock);
+  const join = page.getByTestId("youth-join");
+  await expect(join).toHaveAttribute("data-state", "ready");
+  mock.state = null;
+  await join.getByRole("button", { name: /Join races|Deltag i løb/ }).click();
+  await expect(join).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveText(/Couldn't sign you up|Du blev ikke tilmeldt/);
+});
+
+test("#8931 Kalender uden en gruppe fører til Deltag", async ({ page }) => {
+  await openSquad(page, "junior", { state: "ready", calls: [] });
+  await tabs(page).nth(2).click();
+  await page.getByTestId("youth-races-no-pool").getByRole("button", { name: /^(Join|Deltag)$/ }).click();
+  await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "ready");
+});
+
+test("#8931 telefon: løbene kan rammes med en finger", async ({ page }) => {
+  await openSquad(page, "junior", { state: "ready", calls: [] });
+  const race = page.getByTestId("youth-join").getByRole("link", { name: "De Vlaamse Ronde" });
+  const least = (page.viewportSize()?.width ?? 0) <= 640 ? 44 : 16;
+  expect((await race.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(least);
 });

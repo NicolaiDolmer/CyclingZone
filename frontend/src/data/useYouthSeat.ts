@@ -2,9 +2,11 @@
 //
 // Slukket kontakt, en server uden endpointet og en fejl uden kendt svar giver alle seat = null:
 // siden er som i dag. En fejl ved genindlæsning beholder den plads, der allerede vises.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../lib/apiFetch.ts";
+import { readPlayerFeatureFlags } from "../lib/featureFlagRequests.ts";
+import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
 import type { YouthSquad } from "../lib/youthSquadPages.ts";
 import { parseYouthSeat, tookEffect, type YouthSeat } from "../components/squad/youthJoinModel.ts";
 import { queryKeys } from "./queryKeys.ts";
@@ -12,6 +14,20 @@ import { queryOptions } from "./queryPolicy.ts";
 import { apiRead, scopedHeaders, useDataScope } from "./useDataScope.ts";
 
 export type SeatAction = "join" | "withdraw";
+
+/** Så længe venter siden højst på svaret om pladsen, når Deltag er tændt. */
+const MAX_WAIT_MS = 1500;
+
+/** Er Deltag tændt for manageren? Ukendt og fejl er slukket, så siden aldrig venter på noget, der ikke kommer. */
+function useYouthJoinOn(): boolean {
+  const [on, setOn] = useState(() => readPlayerFeatureFlags.peek()?.youth_join === true);
+  useEffect(() => {
+    let alive = true;
+    void fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => { if (alive) setOn(flags?.youth_join === true); });
+    return () => { alive = false; };
+  }, []);
+  return on;
+}
 
 export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
   const { runtime, scope, ready, team } = useDataScope();
@@ -26,7 +42,13 @@ export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
   }, client);
   const [withdrawn, setWithdrawn] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<SeatAction | null>(null);
+  const [failed, setFailed] = useState<{ action: SeatAction; refused: boolean } | null>(null);
+  const joinOn = useYouthJoinOn();
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), MAX_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const reload = useCallback(
     () => client.invalidateQueries({ queryKey: queryKeys.squad.youthSeat(scope, squad) }),
@@ -55,6 +77,7 @@ export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
       } else if (res.status === 409) {
         // Pladsen har ændret sig siden sidst: vis det, der gælder nu.
         refetch = true;
+        setFailed({ action, refused: true });
       } else {
         unanswered = true;
       }
@@ -65,7 +88,7 @@ export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
       finish?.();
       if (refetch || unanswered) await reload();
       if (unanswered) {
-        setFailed(action);
+        setFailed({ action, refused: false });
         onChanged?.();
       }
       setSaving(false);
@@ -74,5 +97,8 @@ export function useYouthSeat(squad: YouthSquad, onChanged?: () => void) {
 
   const seat = query.data ?? null;
   // Var trykket lykkedes alligevel, viser pladsen det, og så er der ingen fejl at melde.
-  return { seat, withdrawn, saving, failed: failed && !tookEffect(failed, seat) ? failed : null, act, reload };
+  // Blev det afvist, viser pladsen hvorfor. Er den væk, er der kun fejlen at vise.
+  const shown = !saving && failed && !tookEffect(failed.action, seat) && (!failed.refused || seat === null) ? failed.action : null;
+  const pending = joinOn && query.isPending && !(ready && team === null);
+  return { seat, pending, holdPage: pending && !waited, withdrawn, saving, failed: shown, act, reload };
 }
