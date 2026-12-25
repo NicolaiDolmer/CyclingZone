@@ -10,12 +10,12 @@ test("reads started during or before training saves cannot publish stale plans o
   await Promise.resolve();
   const during = writes.revision;
   assert.deepEqual([...writes.savingIds], ["a"]);
-  assert.equal(writes.acceptsRead(before), false);
-  assert.equal(writes.acceptsRead(during), false);
+  assert.equal(writes.savedSince(before).size > 0, true);
+  assert.equal(writes.savedSince(during).size > 0, true);
   release();
   await slow;
-  assert.equal(writes.acceptsRead(during), false);
-  assert.equal(writes.acceptsRead(writes.revision), true);
+  assert.equal(writes.savedSince(during).size > 0, true);
+  assert.equal(writes.savedSince(writes.revision).size, 0);
 });
 
 test("simultaneous training choices complete in order and each rider remains pending until done", async () => {

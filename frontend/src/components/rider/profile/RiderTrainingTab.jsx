@@ -38,6 +38,7 @@ import { dayTypeForProgram, sessionForProgram } from "../../../lib/trainingDayTy
 import IconBase from "../../ui/icons/IconBase.jsx";
 import { ChevronRightIcon } from "../../ui/icons/index.jsx";
 import { SkeletonLines } from "../../ui/Skeleton.jsx";
+import { Button, ErrorState } from "../../ui";
 import RiderTrainingScoreCard from "./RiderTrainingScoreCard.tsx";
 import InjuryChip from "../ConditionChips.jsx";
 import { useCrashOrigin } from "../useCrashOrigin.ts";
@@ -646,7 +647,18 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
 
   // Vent på trænings-state før vi tegner kort — ellers ville den korte load-vindue
   // vise misvisende tom-/default-tilstande (fokus ikke sat, 0/0/0, form-defaults).
-  if (training.loading || trainingHistory?.loading) {
+  // #8389: det huskede svar kan være fra før en ændring på en anden enhed, og et gem her bygger på den
+  // viste plan. Fanen venter derfor på besøgets eget svar, præcis som før.
+  if (training.refreshFailed) {
+    return (
+      <ErrorState
+        title={t("profile.training.actionErrors.network")}
+        action={<Button size="sm" variant="secondary" onClick={() => training.refresh()}>{t("page.retry")}</Button>}
+      />
+    );
+  }
+  const waitsForFresh = training.fresh === false && !training.loadError;
+  if (training.loading || waitsForFresh || trainingHistory?.loading) {
     return (
       <div className="bg-cz-card border border-cz-border rounded-cz p-5" role="status" aria-label={t("profile.training.loading")}>
         <SkeletonLines lines={4} />

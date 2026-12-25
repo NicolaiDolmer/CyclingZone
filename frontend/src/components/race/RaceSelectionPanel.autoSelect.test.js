@@ -34,11 +34,10 @@ test("#3310 loadSelection snapshotter requestGeneration FØR authHeaders()-await
   // requestGeneration blev læst EFTER dette await, kunne et forældet kald (race A)
   // vågne efter raceId var skiftet til B og generationRef var steget, og læse det
   // NYE tal som sit eget — guarden ville så IKKE fange at kaldet var forældet.
-  // #5222: vinduet er udvidet 120 -> 260 tegn, fordi authHeaders() nu er flyttet
-  // IND i try (en kommentar forklarer hvorfor mellem de to anker-linjer).
+  // #9392: login og hentning bor nu i datalaget; readSelection() er det første await.
   assert.match(
     source,
-    /const loadSelection = useCallback\(async \(\) => \{[\s\S]{0,700}?const requestGeneration = generationRef\.current;[\s\S]{0,260}?const headers = await authHeaders\(\);/,
+    /const loadSelection = useCallback\(async \(\{ visit = false \} = \{\}\) => \{[\s\S]{0,700}?const requestGeneration = generationRef\.current;[\s\S]{0,260}?await readSelection\(raceId, \{ visit \}\)/,
     "requestGeneration skal indfanges FØR det første await-punkt (authHeaders()) i loadSelection",
   );
 });
@@ -136,7 +135,7 @@ test("#3310 autoSelect() rydder status/errorKey/errorDetail ved start, så et fo
 test("#5222 loadSelection() returnerer true ved en lykkedes genindlæsning", () => {
   assert.match(
     source,
-    /const loadSelection = useCallback\(async \(\) => \{[\s\S]*?return true;[\s\S]*?\}, \[raceId\]\);/,
+    /const loadSelection = useCallback\(async \(\{ visit = false \} = \{\}\) => \{[\s\S]*?return true;[\s\S]*?\}, \[raceId, showSelection\]\);/,
     "loadSelection() skal returnere true efter setData/setSel, så en kalder kan skelne succes fra fejl",
   );
 });
