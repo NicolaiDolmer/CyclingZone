@@ -666,3 +666,59 @@ test("#6462: trainIsDefaultOnStage + withoutDefaultTrain (ren, muterer ikke)", (
   assert.deepEqual(stripped.riders, [{ rider_id: "a", effort: "normal", try_break: true, leadout: false }]);
   assert.equal(order.riders[0].leadout, true, "input muteres ikke");
 });
+
+// ── #6912: Jag og Lad gaa er ordrer, "Vurder undervejs" er holdets egen vurdering (kontakten, kun bjerg) ────
+
+type Row6912 = { team_id: string; breakaway_stance: string; riders?: object[] };
+const orders6912 = (rows: Row6912[], profile_type = "mountain", on = true, race: object = {}) => buildStageOrderPlan({
+  rows: rows.map((r) => ({ stage_number: 1, riders: [], ...r })), stageNumber: 1, roster: mountainRoster6441(),
+  context: { ...MOUNTAIN_V3, route: { profile_type, finale_type: null }, rules_revision: "s5_profiles_v3", ...race, ...(on ? { breakaway_hold_6912: true } : {}) } as unknown as NonNullable<Parameters<typeof buildStageOrderPlan>[0]["context"]>,
+}).orders;
+const team6912 = (team_id: string, breakaway_stance?: string, profile_type?: string, on?: boolean, riders?: object[]) =>
+  parseBreakawayOrders(orders6912(breakaway_stance ? [{ team_id, breakaway_stance, ...(riders ? { riders } : {}) }] : [], profile_type, on)).find((o) => o.team_id === team_id)!;
+const FAVOURITE = "t0", OUTSIDER = "t9"; // mountainRoster6441: dagens staerkeste og svageste kaptajn
+
+test("#6912: Jag og Lad gaa naar motoren uaendret og maerket som managerens ordre", () => {
+  for (const profile of ["mountain", "high_mountain"]) for (const team of [FAVOURITE, OUTSIDER]) for (const stance of ["chase", "let_go"]) {
+    const order = team6912(team, stance, profile);
+    assert.deepEqual([order.breakaway_stance, order.own_stance_6912], [stance, true], `${profile} ${team} ${stance}`);
+  }
+  assert.equal(team6912(FAVOURITE, "let_go").manager_let_go, true);
+});
+
+test("#6912: Vurder undervejs er praecis som ingen gemt ordre: holdet vurderer selv (ejer 21/12)", () => {
+  for (const profile of ["mountain", "high_mountain"]) for (const team of [FAVOURITE, OUTSIDER]) {
+    assert.deepEqual(team6912(team, "neutral", profile), team6912(team, undefined, profile), `${profile} ${team}`);
+  }
+  assert.deepEqual([team6912(FAVOURITE, "neutral").breakaway_stance, team6912(FAVOURITE, "neutral").own_stance_6912], ["chase", undefined], "favorittens hold kan jage, men det er ikke en ordre");
+  assert.equal(team6912(OUTSIDER, "neutral").breakaway_stance, "neutral", "et hold uden chance venter stadig");
+});
+
+test("#6912: i et endagsloeb staar en gemt Vurder undervejs som foer; Jag og Lad gaa er stadig managerens ordre", () => {
+  const oneDay = { gc_context: { status: "one_day" }, race: { is_stage_race: false, later_stages: [] } };
+  const stance = (breakaway_stance: string, on = true) => {
+    const order = parseBreakawayOrders(orders6912([{ team_id: FAVOURITE, breakaway_stance }], "mountain", on, oneDay)).find((o) => o.team_id === FAVOURITE)!;
+    return [order.breakaway_stance, order.own_stance_6912];
+  };
+  assert.deepEqual(stance("neutral"), ["neutral", undefined]);
+  assert.deepEqual(stance("neutral"), stance("neutral", false));
+  assert.deepEqual([stance("chase"), stance("let_go")], [["chase", true], ["let_go", true]]);
+});
+
+test("#6912: rytternes gemte opgaver staar, ogsaa naar holdet selv vurderer jagten", () => {
+  const riders = [{ rider_id: "h0-1", effort: "protect", try_break: true, leadout: false }];
+  const taskOf = (profile: string, on: boolean) => team6912(FAVOURITE, "neutral", profile, on, riders).riders;
+  assert.deepEqual(taskOf("mountain", true), taskOf("mountain", false));
+  assert.notDeepEqual(taskOf("mountain", true), team6912(FAVOURITE, "neutral").riders, "ellers proever testen intet");
+});
+
+test("#6912: slukket, og paa andre profiler, er en gemt neutral som foer, og intet maerkes", () => {
+  for (const [profile, on] of [["mountain", false], ["high_mountain", false], ["hilly", true], ["flat", true]] as const) {
+    for (const stance of ["chase", "neutral", "let_go"]) {
+      const order = team6912(FAVOURITE, stance, profile, on);
+      assert.deepEqual([order.breakaway_stance, order.own_stance_6912], [stance, undefined], `${profile} ${on} ${stance}`);
+      const rows = [{ team_id: FAVOURITE, breakaway_stance: stance }];
+      assert.equal(JSON.stringify(orders6912(rows, profile, on)), JSON.stringify(orders6912(rows, profile, false)), `${profile} ${on} ${stance}`);
+    }
+  }
+});

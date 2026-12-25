@@ -222,6 +222,20 @@ features:
     verified: 2026-11-06
     note: "on 6/11 på ejerens kør; kun løb der ikke er startet."
 
+  - id: race-breakaway-hold-6912
+    area: race-engine
+    title_en: One team holds a harmless mountain breakaway
+    title_da: Ét hold holder et ufarligt bjergudbrud
+    state: building
+    flag: breakaway_hold_6912
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 6912
+    verified: 2026-12-23
+    # Fuld note: Slukket. Mangler: film, hjælp og skjul af rytternavne.
+    note: "Slukket."
+    decision: goer-faerdigt
+    decide_by: 2027-01-05
+
   - id: race-time-limit-fatigue-7715
     area: race-engine
     title_en: Tired riders can miss the time limit, with a warning

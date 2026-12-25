@@ -17,7 +17,11 @@
     "let_go": "Aan anderen overlaten",
     "reacts": "Reageert als de vlucht het klassement van {name} bedreigt.",
     "reactsNoLeader": "Reageert als de vlucht je klassement bedreigt.",
-    "reactsOneDay": "De ploeg beslist zelf wanneer ze achtervolgt voor de zege."
+    "reactsOneDay": "De ploeg beslist zelf wanneer ze achtervolgt voor de zege.",
+    "mountainChase": "Je knechten rijden op kop en lopen in op de vlucht. Dat kost ze krachten, morgen ook.",
+    "mountainNeutral": "De ploeg beslist zelf wanneer ze achtervolgt, voor het klassement van {name} en voor de etappe.",
+    "mountainNeutralNoLeader": "De ploeg beslist zelf wanneer ze achtervolgt, voor je klassement en voor de etappe.",
+    "mountainLetGo": "De ploeg achtervolgt nooit. Je knechten sparen hun krachten voor {name}."
   },
   "plan": {
     "gc": "Iedereen rijdt voor je klassementsrenner en houdt hem uit de problemen.",

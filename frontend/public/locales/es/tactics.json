@@ -17,7 +17,11 @@
     "let_go": "Dejarlo a otros",
     "reacts": "Reacciona si la escapada amenaza la general de {name}.",
     "reactsNoLeader": "Reacciona si la escapada amenaza tu general.",
-    "reactsOneDay": "El equipo decide cuándo perseguir para ganar."
+    "reactsOneDay": "El equipo decide cuándo perseguir para ganar.",
+    "mountainChase": "Tus gregarios tiran en cabeza y recortan tiempo a la escapada. Les cuesta energía, también mañana.",
+    "mountainNeutral": "El equipo decide cuándo perseguir, por la general de {name} y por la etapa.",
+    "mountainNeutralNoLeader": "El equipo decide cuándo perseguir, por tu general y por la etapa.",
+    "mountainLetGo": "El equipo nunca persigue. Tus gregarios guardan su energía para {name}."
   },
   "plan": {
     "gc": "Todos corren para tu líder de la general y lo mantienen fuera de problemas.",

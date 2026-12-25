@@ -143,6 +143,7 @@ import TacticsSaveStatus from "./TacticsSaveStatus.tsx"; // #7327
 import { useV6TacticsSaved } from "./v6/v6TacticsSaved.ts"; // #7778: løbssiden v6 får besked om et lykket gem
 // #8297: det fælles taktikpanel (wireframe v6c). Kun løbssiden v6 vælger det; ellers som før.
 import { useTacticsLayout, useTacticsRoute } from "../tactics/tacticsLayout.ts";
+import { mountainStanceNote6912 } from "../tactics/stanceNote6912.ts"; // #6912
 import { saveBadge } from "../tactics/tacticsPanelModel.ts";
 import { otherUnsavedStages } from "../tactics/mobile/tacticsPhoneModel.ts"; // #8386
 // Panelets dele hentes foerst, naar panelet vises (kun under v6): den gamle sides stykke vokser ikke.
@@ -1490,7 +1491,11 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     const teamShown = showOrders && roadOrdersAvailable(stageProfileType);
     const captainSurname = surname(captain?.name ?? null);
     // Linjen under holdets valg, den samme på computer og telefon. Et endagsløb har intet klassement (#8355).
+    // På bjerg i et løb med udbrudsreglerne siger den også prisen (#6912).
+    const mountainNote = (stance) => mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname });
     const stanceNote = (stance) => {
+      const mountain = mountainNote(stance);
+      if (mountain) return tt(mountain.key, mountain.params ?? {});
       if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");
       const why = teamPlanKey(stance, captain?.name ?? null);
       return /** @type {string} */ (t(why.key, why.params));
@@ -1516,7 +1521,16 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           ))}
         </div>
         <span className="text-xs text-cz-3">
-          {stanceNote(order.breakaway_stance)}
+          {/* #6912: linjerne er længere på bjerg. Alle tre holder pladsen, så tabellen ikke rykker ved et skift. */}
+          {BREAKAWAY_STANCES.some(mountainNote) ? (
+            <span className="grid">
+              {BREAKAWAY_STANCES.map((stance) => (
+                <span key={stance} aria-hidden={stance !== order.breakaway_stance} className={`[grid-area:1/1] ${stance === order.breakaway_stance ? "" : "invisible"}`}>
+                  {stanceNote(stance)}
+                </span>
+              ))}
+            </span>
+          ) : stanceNote(order.breakaway_stance)}
         </span>
       </>
     ) : null;
