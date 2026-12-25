@@ -9,7 +9,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statfsSync, writeFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { formatLine, GROUPS, isValidResult, MAX_COUNT, SWITCHED_ON } from './report.mjs';
+import { formatLine, GROUPS, isValidResult, MAX_COUNT, SWITCHED_ON, SWITCHES_ON } from './report.mjs';
 import { judge } from './network-proof.mjs';
 import { HELPER_SCHEMAS } from './dump.mjs';
 
@@ -105,6 +105,23 @@ const HELPER_ROWS = `SELECT COALESCE(sum((xpath('/row/n/text()', query_to_xml(fo
 // The tables anonymise.sql changes. Postgres keeps the old rows in the files until they are rewritten.
 export const CHANGED_TABLES = ['users', 'teams', 'transfer_offers', 'swap_offers', 'rider_watchlist', 'admin_log'];
 
+/**
+ * S3 reads both switches again right before every cutover that begins or goes on. The parts of G11 and G12 that
+ * show the game with one of them off have turned it off themselves, and are left alone.
+ */
+export function readBeforeCutovers(steps, read) {
+  const saved = { raw: [], base: [] };
+  let off = [];
+  return steps.flatMap((step) => {
+    const [key, value] = step.script === 'switch.mjs' ? step.args.map((arg) => arg.split('=')[1]) : [];
+    if (step.op === 'snapshot') saved[step.name] = off;
+    if (step.op === 'fresh') off = saved[step.name];
+    if (value) off = off.filter((name) => name !== key).concat(value === 'off' && SWITCHES_ON.includes(key) ? [key] : []);
+    const begins = step.script === 'cutover.mjs' && /^--expect=(published|stopped|resumed|not-open)$/.test(step.args[0]);
+    return begins && !off.length ? [read, step] : [step];
+  });
+}
+
 /** The steps every case of this run shares, and the cases that follow, each with its own steps. */
 export function casesOf(run, plan) {
   if (run === 'P0') {
@@ -115,14 +132,14 @@ export function casesOf(run, plan) {
   }
   const names = Object.hasOwn(GROUPS, run) ? GROUPS[run] : [run];
   let { prepare } = plan;
-  let proof = [];
+  let stepsOf = (name) => plan.cases[name];
   if (run === SWITCHED_ON) {
     // Before the first snapshot, so the switches are on in every state a case can begin from.
     const first = prepare.findIndex(({ op }) => op === 'snapshot');
     prepare = [...prepare.slice(0, first), ...plan.switchesOn, ...prepare.slice(first)];
-    proof = plan.switchesProof;
+    stepsOf = (name) => [...readBeforeCutovers(plan.cases[name], plan.switchesOn.at(-1)), ...plan.switchesProof];
   }
-  return { prepare: validateSteps(prepare), cases: names.map((name) => [name, validateSteps([...plan.cases[name], ...proof])]), reset: Object.hasOwn(GROUPS, run) };
+  return { prepare: validateSteps(prepare), cases: names.map((name) => [name, validateSteps(stepsOf(name))]), reset: Object.hasOwn(GROUPS, run) };
 }
 
 export class Rehearsal {

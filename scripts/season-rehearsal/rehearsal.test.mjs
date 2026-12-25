@@ -9,7 +9,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { countPlanted, formatLine, filterStream, GROUPS, isPublicLine, isValidResult, RUNS, SWITCHED_ON } from './outer/report.mjs';
+import { countPlanted, formatLine, filterStream, GROUPS, isPublicLine, isValidResult, RUNS, SWITCHED_ON, SWITCHES_ON } from './outer/report.mjs';
 import { countDefaultRoutes, judge } from './outer/network-proof.mjs';
 import { dockerArguments, dumpArguments, HELPER_SCHEMAS, TABLES_WITHOUT_ROWS } from './outer/dump.mjs';
 import { authUserColumns, casesOf, CHANGED_TABLES, pendingMigrations, readResults, Rehearsal, validateSteps } from './outer/run.mjs';
@@ -19,6 +19,9 @@ import { verdicts, withoutNames } from './inner/count.mjs';
 import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
 import { countOutsideRule, NIGHT_DEMANDS, NIGHT_TEAMS } from './inner/train.mjs';
+import { countOff } from './inner/switch.mjs';
+import { isAuctionsCrossSeasonOn } from '../../backend/lib/auctionSeasonLimit8875.ts';
+import { isGradualAgingOn } from '../../backend/lib/gradualAging8531.ts';
 import { text as scenarioText } from './make-scenarios.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -217,10 +220,11 @@ test('S3 plays every step of S1 and S2, with both switches on in every state it 
   assert.equal(whole.reset, true);
   // Nothing is lost: without the switches, S3 is S1 and S2.
   assert.deepEqual(whole.prepare.filter((step) => !PLAN.switchesOn.includes(step)), PLAN.prepare);
-  for (const [name, steps] of whole.cases) assert.deepEqual(steps, [...PLAN.cases[name], ...PLAN.switchesProof], name);
+  const read = PLAN.switchesOn.at(-1);
+  for (const [name, steps] of whole.cases) assert.deepEqual(steps.filter((step) => step !== read), [...PLAN.cases[name], ...PLAN.switchesProof], name);
 
   // Follow the two switches through the snapshots, as the copy does.
-  const both = ['auctions_cross_season_8875', 'gradual_aging_8531'];
+  const both = SWITCHES_ON;
   const isOn = (state) => both.every((key) => state[key] === 'on');
   const follow = (steps, state, saved) => {
     let used = false;
@@ -241,9 +245,22 @@ test('S3 plays every step of S1 and S2, with both switches on in every state it 
     const end = follow(steps, saved.base, { ...saved });
     assert.ok(isOn(end.state) && end.used, name);
   }
+  // Both are read right before every cutover, but for the one in G11 that shows the game without gradual aging. (G12's own is in auctions.mjs.)
+  const unread = whole.cases.flatMap(([name, steps]) => steps.flatMap((step, at) =>
+    step.script === 'cutover.mjs' && !/--expect=(not-due|busy|again)/.test(step.args[0]) && steps[at - 1] !== read ? [`${name}-${step.check}`] : []));
+  assert.deepEqual(unread, ['G11-P10']);
   // Only the two cases that compare with a switch off turn one off.
   const off = whole.cases.filter(([, steps]) => steps.some((step) => both.includes(step.args?.[0]?.slice(6)) && step.args[1] === '--value=off')).map(([name]) => name);
   assert.deepEqual(off, ['G12', 'G11']);
+});
+
+test('S3 sees each switch on its own when it is off, with the readers the game uses', async () => {
+  const readers = [isAuctionsCrossSeasonOn, isGradualAgingOn];
+  const game = (values) => ({ from: () => ({ select: () => ({ eq: (column, key) => ({ maybeSingle: async () => ({ data: key in values ? { value: values[key] } : null, error: null }) }) }) }) });
+  const on = Object.fromEntries(SWITCHES_ON.map((key) => [key, 'on']));
+  assert.equal(await countOff(game(on), readers), 0);
+  for (const key of SWITCHES_ON) for (const value of ['off', 'beta', null]) assert.equal(await countOff(game({ ...on, [key]: value }), readers), 1, `${key} ${value}`);
+  assert.equal(await countOff(game({}), readers), 2);
 });
 
 test('S3 tries nothing when the switches are not on, and is red when a cutover did not use them', () => {

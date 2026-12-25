@@ -1,5 +1,5 @@
 // Turns one of the switches a case compares, on the copy.
-//   --part=on    are auctions across the season and gradual aging on, as the game itself reads them? Ends the preparation if not
+//   --part=on    are auctions across the season and gradual aging on, as the game itself reads them? Ends the case, or the preparation, if not
 //   --part=used  the same after a cutover, and did that cutover use both?
 import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
 
@@ -7,6 +7,9 @@ const SWITCHES = ['auctions_cross_season_8875', 'gradual_aging_8531', 'rider_tra
 // Only a cutover with the switch on pauses the auctions, and only one with the switch on plans the aging.
 export const NOT_USED = `SELECT (NOT EXISTS (SELECT 1 FROM season_auction_pauses_8875 WHERE from_season_id = '${S6}'))::int
   + (NOT EXISTS (SELECT 1 FROM rider_aging_plan WHERE season_id = '${S7}'))::int`;
+
+/** How many of the two the game does not read as on. */
+export const countOff = async (game, readers) => (await Promise.all(readers.map((isOn) => isOn(game)))).filter((on) => on !== true).length;
 
 if (process.argv[1]?.endsWith('switch.mjs')) await run(async () => {
   const [key, value, part] = [argument('key'), argument('value'), argument('part')];
@@ -16,7 +19,7 @@ if (process.argv[1]?.endsWith('switch.mjs')) await run(async () => {
     const game = await openGame();
     const { isAuctionsCrossSeasonOn } = await import('/app/backend/lib/auctionSeasonLimit8875.ts');
     const { isGradualAgingOn } = await import('/app/backend/lib/gradualAging8531.ts');
-    const off = [await isAuctionsCrossSeasonOn(game), await isGradualAgingOn(game)].filter((on) => on !== true).length;
+    const off = await countOff(game, [isAuctionsCrossSeasonOn, isGradualAgingOn]);
     result('X02', off);
     if (part === 'used') result('X03', await db.count(NOT_USED));
     else if (off) throw new Error('the switches are not on');
