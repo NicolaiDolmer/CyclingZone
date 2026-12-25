@@ -7,6 +7,8 @@
 //
 // Hver skrivning er sin egen lille transaktion på én række. Så kan den ikke låse sammen med
 // udregningen, og den overskriver aldrig et tal, udregningen har sat i mellemtiden.
+import { readAll, readAllIn } from "./readAll.ts";
+import { youthSeatColumn } from "./youthSeatPlan.js";
 import type { YouthSquad } from "./youthSeasonGroups8931.ts";
 
 type Supabase = { from: (table: string) => any };
@@ -38,4 +40,34 @@ export async function showSeatInStandings(supabase: Supabase, { teamId, squad, s
     await run(supabase.from(TABLE).update({ league_division_id: null, rank_in_pool: null })
       .eq("season_id", seasonId).eq("squad", squad).eq("team_id", replacedAiTeamId).eq("league_division_id", groupId));
   }
+}
+
+/**
+ * Ret de hold, et bytte i sæsonen handlede om, når deres gruppe i stillingen ikke er den, de har plads i.
+ * Det sker, når udregningen læste holdene før byttet og skrev bagefter. Rækken læses FØR holdets plads og
+ * ændres kun, hvis gruppen stadig er den læste, så et bytte eller en udregning imens aldrig overskrives.
+ */
+export async function repairSeatStandings(supabase: Supabase, { seasonId }: { seasonId: string }): Promise<number> {
+  const swaps = await readAll<{ team_id: string; squad: YouthSquad; replaced_ai_team_id: string | null }>(() => supabase
+    .from("youth_seat_requests").select("id, team_id, squad, replaced_ai_team_id").eq("season_id", seasonId).eq("status", "accepted"));
+  if (swaps.length === 0) return 0;
+  const swapped = new Set(swaps.flatMap((s) => [s.team_id, s.replaced_ai_team_id].filter(Boolean).map((id) => `${id}|${s.squad}`)));
+  const ids = [...swapped].map((key) => key.split("|")[0]);
+  const rows = (await readAllIn<StandingId & { team_id: string; squad: YouthSquad }>(ids, "team_id",
+    () => supabase.from(TABLE).select("id, team_id, squad, league_division_id").eq("season_id", seasonId)))
+    .filter((r) => swapped.has(`${r.team_id}|${r.squad}`));
+  const teams = await readAllIn<{ id: string } & Record<string, unknown>>(ids, "id",
+    () => supabase.from("teams").select("id, u23_league_division_id, junior_league_division_id"));
+  const teamById = new Map(teams.map((t) => [t.id, t]));
+  let repaired = 0;
+  for (const row of rows) {
+    const team = teamById.get(row.team_id);
+    if (!team) continue;
+    const seat = (team[youthSeatColumn(row.squad)] ?? null) as number | null;
+    if (seat === row.league_division_id) continue;
+    const fix = supabase.from(TABLE).update({ league_division_id: seat, rank_in_pool: null }).eq("id", row.id);
+    await run(row.league_division_id == null ? fix.is("league_division_id", null) : fix.eq("league_division_id", row.league_division_id));
+    repaired += 1;
+  }
+  return repaired;
 }

@@ -3,10 +3,10 @@
 import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { openPglite, transport } from "./__fixtures__/trainingRaceSlot9248Schema.js";
-import { A, MID, NOW, RACE, S6, S7, enter, finishRace, migrate, migrateStandings, recompute, result, seed, startRace, team } from "./__fixtures__/youthSeats8931World.js";
+import { A, B, MID, NOW, RACE, S6, S7, enter, finishRace, migrate, migrateStandings, recompute, result, seed, startRace, team } from "./__fixtures__/youthSeats8931World.js";
 import { joinYouthGroupsForTeam, requestYouthSeat, runYouthSeatQueue } from "./youthSeats.ts";
 import { listYouthStandings } from "./youthStandings.js";
-import { showSeatInStandings } from "./youthSeatStanding.ts";
+import { repairSeatStandings, showSeatInStandings } from "./youthSeatStanding.ts";
 import { YOUTH_JOIN_FLAG_KEY } from "./youthJoinFlag.ts";
 
 const closing = [];
@@ -124,4 +124,58 @@ test("fejler stillingen, beholder holdet pladsen, og fejlen meldes", async () =>
   assert.match(errors.join(), /timeout/);
   await recompute(db);
   assert.equal((await table()).find(([t]) => t === 4)?.[1], A, "næste løb retter det");
+});
+
+/** Udregningen læste holdene før byttet og skrev de gamle grupper bagefter. */
+async function staleRecompute() {
+  await afterFirstRaces();
+  await standing(4, 12, 1, { pool: null });
+  await join(4);
+  await db.query("UPDATE public.youth_season_standings SET league_division_id=$1, rank_in_pool=3 WHERE team_id=$2", [A, team(11)]);
+  await db.query("UPDATE public.youth_season_standings SET league_division_id=NULL, rank_in_pool=1 WHERE team_id=$1", [team(4)]);
+}
+
+test("en udregning, der kørte samtidig med byttet, rettes af køen, også når ingen venter", async () => {
+  await staleRecompute();
+  const before = await table();
+  await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES, notify: async () => {} });
+  const now = await table();
+  assert.deepEqual(now.find(([t]) => t === 11), [11, null, 5, 0, 1, 1, null]);
+  assert.deepEqual(now.find(([t]) => t === 4), [4, A, 12, 1, 2, 3, null]);
+  assert.deepEqual(others(now, 4, 11), others(before, 4, 11), "ingen andre hold ændres");
+  await recompute(db);
+  const ranked = await table();
+  assert.equal(await repairSeatStandings(supabase, { seasonId: S7 }), 0, "en rigtig stilling røres ikke");
+  assert.deepEqual(await table(), ranked);
+});
+
+test("fik computerholdet en ny plads bagefter, bliver det stående i den gruppe", async () => {
+  await afterFirstRaces(); await join(4);
+  await db.query("UPDATE public.teams SET junior_league_division_id=$1 WHERE id=$2", [B, team(11)]);
+  await recompute(db);
+  assert.equal(await repairSeatStandings(supabase, { seasonId: S7 }), 0);
+  assert.equal((await table()).find(([t]) => t === 11)[1], B);
+});
+
+test("slukket kontakt: stillingen læses og ændres ikke", async () => {
+  await staleRecompute();
+  const before = await table();
+  await db.query("UPDATE public.app_config SET value='\"off\"' WHERE key=$1", [YOUTH_JOIN_FLAG_KEY]);
+  const read = [];
+  const fresh = transport(db);
+  await runYouthSeatQueue({ supabase: { ...fresh, from: (name) => { read.push(name); return fresh.from(name); } }, clock: () => LATER, rules: RULES });
+  await db.query("UPDATE public.app_config SET value='\"on\"' WHERE key=$1", [YOUTH_JOIN_FLAG_KEY]);
+  assert.deepEqual([read, await table()], [["app_config"], before]);
+});
+
+test("en fejl i oprydningen meldes og stopper ikke køen", async () => {
+  await staleRecompute();
+  const errors = [];
+  const broken = { ...supabase, from: (name) => {
+    const query = supabase.from(name);
+    if (name === "youth_season_standings") query.update = () => { throw new Error("timeout"); };
+    return query;
+  } };
+  const result = await runYouthSeatQueue({ supabase: broken, clock: () => LATER, rules: RULES, captureExceptionFn: (e) => errors.push(e.message) });
+  assert.deepEqual([result.failed, errors], [0, ["timeout"]]);
 });

@@ -13,10 +13,10 @@ import { academyPlacementSquad } from "./squads.js";
 import { youthSeatColumn } from "./youthSeatPlan.js";
 import { groupLetter, YOUTH_GROUP_SIZE, YOUTH_POOL_SQUADS } from "./youthPoolAssignment.js";
 import { youthStrengths, type StandingRow, type YouthSquad } from "./youthSeasonGroups8931.ts";
-import { isTeamSquadTrainOnly } from "./youthRaceOptOut.ts";
+import { isTeamSquadTrainOnly, loadOptedOutKeys, optOutKey } from "./youthRaceOptOut.ts";
 import { isYouthJoinOpen } from "./youthJoinFlag.ts";
 import { notifyYouthSeat } from "./youthSeatNotice.ts";
-import { showSeatInStandings } from "./youthSeatStanding.ts";
+import { repairSeatStandings, showSeatInStandings } from "./youthSeatStanding.ts";
 import { captureException } from "./sentry.js";
 
 // Samme løse kontrakt som youthRaceOptOut.ts: kun den del af supabase-js, modulet bruger.
@@ -126,12 +126,18 @@ export async function runYouthSeatQueue({ supabase, clock = () => new Date(), ru
   const rows = (await readAll(() => supabase.from("youth_seat_requests").select("id, team_id, squad, created_at").eq("status", "waiting"))) as
     unknown as { id: string; team_id: string; squad: YouthSquad; created_at: string }[];
   const queue = rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || (a.id < b.id ? -1 : 1));
-  const accepted: { teamId: string; squad: YouthSquad; groupId: number | undefined }[] = [];
+  const accepted: { teamId: string; squad: YouthSquad; groupId: number | null | undefined }[] = [];
   let closed = 0, failed = 0;
   const orders = new Map<YouthSquad, string[]>();
-  const seasons = queue.length > 0 ? await loadSeasons(supabase) : [];
+  const seasons = await loadSeasons(supabase);
   const season = seatSeason(seasons);
   if (!season) return { waiting: queue.length, accepted, closed: 0, failed: 0 };
+  // Pladsen er givet og gemt. En fejl i beskeden må hverken tælle som en fejl i køen eller stoppe den.
+  const tell = (teamId: string, squad: YouthSquad) => tellSeatedTeam(supabase, { teamId, squad, now: clock(), notify })
+    .catch((err) => captureExceptionFn(err, { tags: { cron: "youth-seat-queue" }, extra: { teamId, squad } }));
+  // Også når ingen venter: et løb kan være regnet ud, mens den sidste plads blev givet.
+  await repairSeatStandings(supabase, { seasonId: season.id })
+    .catch((err) => captureExceptionFn(err, { tags: { cron: "youth-seat-queue", lib: "youth-seat-standing" } }));
   for (const row of queue) {
     try {
       if (!orders.has(row.squad)) orders.set(row.squad, await loadAiLeaveOrder(supabase, row.squad, seasons));
@@ -141,9 +147,7 @@ export async function runYouthSeatQueue({ supabase, clock = () => new Date(), ru
       if (answer.status === "accepted") {
         accepted.push({ teamId: row.team_id, squad: row.squad, groupId: answer.groupId });
         await putInStandings(supabase, answer, { teamId: row.team_id, squad: row.squad, seasonId: season.id, captureExceptionFn });
-        // Pladsen er givet og gemt. En fejl i beskeden må hverken tælle som en fejl i køen eller stoppe den.
-        await tellSeatedTeam(supabase, { teamId: row.team_id, squad: row.squad, now: clock(), notify })
-          .catch((err) => captureExceptionFn(err, { tags: { cron: "youth-seat-queue" }, extra: { requestId: row.id } }));
+        await tell(row.team_id, row.squad);
       }
       if (answer.status === "closed") closed += 1;
     } catch (err) {
@@ -151,7 +155,71 @@ export async function runYouthSeatQueue({ supabase, clock = () => new Date(), ru
       captureExceptionFn(err, { tags: { cron: "youth-seat-queue" }, extra: { requestId: row.id } });
     }
   }
+  // Efter køen, så de, der selv har ventet, er først. Først når Deltag er tændt for alle: ellers fik hold
+  // en plads via en side, de ikke kan se.
+  if (await isYouthJoinOpen(supabase)) {
+    try {
+      for (const { teamId, squad } of await loadReadyTeamsWithoutSeat(supabase, season)) {
+        try {
+          const answer = await joinSquadIfReady(supabase, { teamId, squad, now: clock(), rules, season, captureExceptionFn });
+          if (answer.status !== "accepted" || answer.already) continue;
+          accepted.push({ teamId, squad, groupId: answer.groupId });
+          await tell(teamId, squad);
+        } catch (err) {
+          failed += 1;
+          captureExceptionFn(err, { tags: { cron: "youth-seat-queue" }, extra: { teamId, squad } });
+        }
+      }
+    } catch (err) {
+      failed += 1;
+      captureExceptionFn(err, { tags: { cron: "youth-seat-queue" } });
+    }
+  }
   return { waiting: queue.length, accepted, closed, failed };
+}
+
+/**
+ * Managerhold, der mistede pladsen, da sæsonens grupper blev lagt, og nu har ryttere nok (ejer 25/12).
+ * "Kun træning" er et nej. Har holdet haft en tilmelding i sæsonen, bestemmer manageren selv, så et hold,
+ * der har fortrudt, ikke tilmeldes igen.
+ */
+async function loadReadyTeamsWithoutSeat(supabase: Supabase, season: Season): Promise<{ teamId: string; squad: YouthSquad }[]> {
+  if (season.status !== "active") return [];
+  const runs = await readAll<{ plan: { moves?: { squad: YouthSquad; teamId: string; to: number | null }[] } }>(() => supabase
+    .from("youth_season_runs").select("id, plan").eq("season_id", season.id).eq("status", "applied"));
+  const lost = runs.flatMap((r) => r.plan.moves ?? []).filter((m) => m.to == null);
+  if (lost.length === 0) return [];
+  const ids = lost.map((m) => m.teamId);
+  const [teams, asked, trainOnly, riders] = await Promise.all([
+    readAllIn<Record<string, unknown>>(ids, "id", () => supabase.from("teams").select(`id, u23_league_division_id, junior_league_division_id, ${TEAM_STATE}`)),
+    readAll<{ team_id: string; squad: YouthSquad }>(() => supabase.from("youth_seat_requests").select("id, team_id, squad").eq("season_id", season.id)),
+    loadOptedOutKeys(supabase),
+    readAllIn<RiderRow>(ids, "team_id", () => supabase.from("riders").select(RIDER_COLUMNS).in("squad", [...YOUTH_POOL_SQUADS])),
+  ]);
+  const teamById = new Map(teams.map((t) => [String(t.id), t]));
+  const hasAsked = new Set(asked.map((r) => optOutKey(r.team_id, r.squad)));
+  const ready = new Map<string, number>();
+  for (const r of riders) {
+    if (!countsForSeat(r, { squad: r.squad as YouthSquad, seasonNumber: season.number })) continue;
+    const key = optOutKey(r.team_id, r.squad);
+    ready.set(key, (ready.get(key) ?? 0) + 1);
+  }
+  return lost.filter(({ teamId, squad }) => {
+    const team = teamById.get(teamId), key = optOutKey(teamId, squad);
+    return team != null && isActiveTeam(team) && team[youthSeatColumn(squad)] == null
+      && !hasAsked.has(key) && !trainOnly.has(key) && (ready.get(key) ?? 0) >= MIN_RACE_ENTRIES;
+  }).map(({ teamId, squad }) => ({ teamId, squad }));
+}
+
+/** Tilmeld et hold, der ikke selv har trykket: aldrig en trup på "Kun træning" eller en, der mangler ryttere. */
+async function joinSquadIfReady(supabase: Supabase, { season, ...seat }: SeatCall & { season: Season | null }): Promise<
+  SeatAnswer | { status: "skipped"; reason: string; missing?: number; already?: undefined }> {
+  const { teamId, squad } = seat;
+  if (await isTeamSquadTrainOnly(supabase, { teamId, squad })) return { status: "skipped", reason: "train_only" };
+  // Et hold, der mangler ryttere, tilmeldes kun, når manageren selv beder om det.
+  const missing = season ? MIN_RACE_ENTRIES - (await loadRiders(supabase, { teamId, squad, seasonNumber: season.number })).ids.length : 0;
+  if (missing > 0) return { status: "skipped", reason: "not_startable", missing };
+  return requestYouthSeat(supabase, seat);
 }
 
 /** Indbakkebeskeden, når ventetiden er slut: gruppen og det næste løb i den. */
@@ -172,12 +240,9 @@ export async function joinYouthGroupsForTeam({ supabase, team, now, rules = RULE
   const season = seatSeason(await loadSeasons(supabase));
   for (const squad of YOUTH_POOL_SQUADS as readonly YouthSquad[]) {
     if (team[youthSeatColumn(squad)] != null) { assigned[squad] = { skipped: "already_assigned" }; continue; }
-    if (await isTeamSquadTrainOnly(supabase, { teamId: team.id, squad })) { assigned[squad] = { skipped: "train_only" }; continue; }
-    // Et hold, der mangler ryttere, tilmeldes kun, når manageren selv beder om det.
-    const missing = season ? MIN_RACE_ENTRIES - (await loadRiders(supabase, { teamId: team.id, squad, seasonNumber: season.number })).ids.length : 0;
-    if (missing > 0) { assigned[squad] = { skipped: "not_startable", missing }; continue; }
-    const a = await requestYouthSeat(supabase, { teamId: team.id, squad, now, rules });
-    assigned[squad] = a.status === "accepted" ? { leagueDivisionId: a.groupId, evictedAiTeamId: a.replacedAiTeamId ?? null }
+    const a = await joinSquadIfReady(supabase, { teamId: team.id, squad, now, rules, season });
+    assigned[squad] = a.status === "skipped" ? { skipped: a.reason, ...(a.missing ? { missing: a.missing } : {}) }
+      : a.status === "accepted" ? { leagueDivisionId: a.groupId, evictedAiTeamId: a.replacedAiTeamId ?? null }
       : a.status === "waiting" ? { waiting: true, leagueDivisionId: a.groupId ?? null }
       : { skipped: a.reason ?? a.status };
   }
@@ -189,13 +254,17 @@ type RiderRow = { id: string; firstname: string | null; lastname: string | null;
 
 const RIDER_COLUMNS = "id, firstname, lastname, birthdate, squad, team_id, is_retired, pending_team_id";
 
-/** Truppens ryttere, der tæller med til "Deltag". Skadede tæller med (ejer 23/12); samme regel som request_youth_seat. */
+/** Tæller rytteren med til en plads? Skadede gør (ejer 23/12); samme regel som youth_squad_startable. */
+const countsForSeat = (r: RiderRow, on: { squad: YouthSquad; seasonNumber: number }) =>
+  r.is_retired !== true && r.pending_team_id == null && isEligibleRider(r, on);
+
+/** Truppens ryttere, der tæller med til "Deltag". */
 async function loadRiders(supabase: Supabase, { teamId, squad, seasonNumber }: { teamId: string; squad: YouthSquad; seasonNumber: number }) {
   const riders = (await readAll(() => supabase.from("riders")
     .select(RIDER_COLUMNS)
     .eq("team_id", teamId).eq("squad", squad))) as unknown as RiderRow[];
   const active = riders.filter((r) => r.is_retired !== true);
-  const out = active.filter((r) => r.pending_team_id != null || !isEligibleRider(r, { squad, seasonNumber }));
+  const out = active.filter((r) => !countsForSeat(r, { squad, seasonNumber }));
   return {
     ids: active.filter((r) => !out.includes(r)).map((r) => r.id),
     unavailable: out.map((r) => ({

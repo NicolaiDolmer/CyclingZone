@@ -369,3 +369,16 @@ for (const [name, assign] of [["nyt hold", assignYouthGroupsForNewTeam], ["comeb
     assert.ok(assigned.junior.leagueDivisionId);
   });
 }
+
+for (const [name, assign] of [["nyt hold", assignYouthGroupsForNewTeam], ["comeback", assignYouthGroupsForComebackTeam]]) {
+  test(`${name}: kan kontakten ikke læses, gives ingen plads uden om køen`, async () => {
+    const before = [await group(db, A), await group(db, B)];
+    const blind = { ...supabase, from: (table) => {
+      const query = supabase.from(table);
+      if (table === "app_config") query.maybeSingle = () => Promise.resolve({ data: null, error: { message: "timeout" } });
+      return query;
+    } };
+    await assert.rejects(assign({ supabase: blind, team: { id: team(4) }, loadStartable: async () => ({ u23: 0, junior: 6 }), now: at(NOW) }), /youth_join/);
+    assert.deepEqual([await group(db, A), await group(db, B)], before);
+  });
+}

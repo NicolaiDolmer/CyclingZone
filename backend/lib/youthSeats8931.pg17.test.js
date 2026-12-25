@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { openServer, transport } from "./__fixtures__/trainingRaceSlot9248Schema.js";
-import { showSeatInStandings } from "./youthSeatStanding.ts";
+import { repairSeatStandings, showSeatInStandings } from "./youthSeatStanding.ts";
 import {
   A, B, MID, NOW, RACE, RECOMPUTE, REQUEST, S7, SETTLE, SIZE, addRiders, enter, entered, finishRace, group, migrate, migrateStandings, recompute, request, requestArgs, requests, result,
   seed, setTrainOnly, settleArgs, startRace, team, trainOnly, waiting, withdraw,
@@ -243,8 +243,10 @@ test("stillingen: udregningen har skrevet computerholdet, da pladsen gives: plad
   }));
 
 test("stillingen: pladsen skrives, før udregningen når computerholdet: det nye hold bliver stående", { skip }, (t) =>
-  standingsWhileRecomputing(t, 1, async ({ shown, running, finish, table }) => {
+  standingsWhileRecomputing(t, 1, async ({ db, shown, running, finish, table }) => {
     await shown;
     await finish(); await running;
-    assert.deepEqual((await table())[4], [A, 0, null]);
+    assert.deepEqual([(await table())[4], (await table())[11].slice(0, 2)], [[A, 0, null], [A, 5]], "udregningen skrev computerholdets gamle gruppe tilbage");
+    assert.equal(await repairSeatStandings(transport(db), { seasonId: S7 }), 1);
+    assert.deepEqual((await table())[11], [null, 5, null], "køens næste gennemløb retter det");
   }));
