@@ -245,21 +245,35 @@ features:
     epic: 7715
     verified: 2026-11-07
     # Fuld note: Nøgle time_limit_fatigue_7715 uden række (off).
-    note: "time_limit_fatigue_7715 (off)."
+    note: "Nøgle time_limit_fatigue_7715 (off)."
     decision: ejer-beslutning
     decide_by: 2026-11-20
 
   - id: race-long-attack-7884
     area: race-engine
-    title_en: Attack on a climb of your choice
+    title_en: Attack on a chosen climb
     title_da: Angrib på den stigning du vælger
     state: building
-    ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
+    # Design: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
+    ssot: docs/RACE_ENGINE_RULES.md
     epic: 7884
     verified: 2026-11-26
-    note: "Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler."
+    # Fuld note: Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler.
+    note: "Nøgle long_attack_7884 (off)."
     decision: goer-faerdigt
     decide_by: 2026-11-30
+
+  - id: tactics-choose-when-7417
+    area: race-day
+    title_en: Timed task changes
+    title_da: Vælg hvornår en rytter skifter opgave
+    state: building
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 7417
+    verified: 2026-12-24
+    # Fuld note: Slukket. Kun taktiksiden.
+    decision: ejer-beslutning
+    decide_by: 2026-12-30
 
   - id: race-team-class-per-stage-9357
     area: race-engine
@@ -656,13 +670,25 @@ features:
 
   - id: race-film-attack-story-8045
     area: race-day
-    title_en: Race film tells the attack as it happens
+    title_en: Attacks in the race film
     title_da: Løbsfilmen fortæller angrebet, mens det sker
     state: building
     ssot: docs/superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md
     epic: 8045
     verified: 2026-12-23
-    note: "Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren."
+    # Fuld note: Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren.
+    decision: ejer-beslutning
+    decide_by: 2027-01-05
+
+  - id: race-film-own-time-6350
+    area: race-day
+    title_en: Race film on group time
+    title_da: Løbsfilmen fortæller en hændelse, når gruppen selv er fremme
+    state: building
+    ssot: docs/superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md
+    epic: 6350
+    verified: 2026-12-23
+    # Fuld note: Kun visning.
     decision: ejer-beslutning
     decide_by: 2027-01-05
 

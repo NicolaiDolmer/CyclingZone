@@ -15,6 +15,8 @@ import { QUICK_TASK, type QuickEffort } from "./quickEffort8356.ts";
 import { taskChoiceKey, type StagePlanRole, type StagePlanTask, type StagePlanTaskChoice } from "../race/StagePlanModel.ts";
 import { taskCostWord, type TaskCostWord } from "../race/tacticsReady7864.ts";
 import { LongAttackPanel7884, LongAttackSheet7884, type LongAttackOption7884 } from "./LongAttackPicker7884.tsx"; // #8828
+import WhenPicker7417 from "./WhenPicker7417.tsx"; // #7417
+import type { WhenOption } from "./chooseWhen7417.ts"; // #7417
 import { valleyWord7884, type AttackPlace7884 } from "./longAttack7884Model.ts"; // #8828
 
 type TFn = { (key: string): string; (key: string, opts: Record<string, unknown>): string };
@@ -44,6 +46,11 @@ export interface BoardRider {
   /** Låst etape / udgået: teksten i stedet for vælgeren. */
   levelText: string | null;
   parts: Array<{ choice: StagePlanTaskChoice; options: Array<Pick<PartTaskChoice, "choice" | "error">>; editable: boolean }> | null;
+  /**
+   * #7417: rytterens egne rutedele, og stederne hvert felt kan slutte ved. Kun med kontakten.
+   * `ends[i]` = null: feltet har ingen knap (det sidste felt, en låst etape, eller kun ét sted at vælge).
+   */
+  when?: { labels: RoutePartLabel[]; ends: Array<{ value: string | null; places: Array<{ option: WhenOption; error: string | null }> } | null> } | null;
   dropped: StagePlanTask | null;
   /** "No plan yet. He rides on his role." (allerede oversat), eller null. */
   noPlanNote: string | null;
@@ -79,6 +86,8 @@ export interface TacticsBoardV6cProps {
   onQuickEffort: (id: string, effort: QuickEffort) => void;
   normalEffortLabel: string;
   onPart: (id: string, index: number, choiceKey: string) => void;
+  /** #7417: felt nummer `index` skal slutte ved stedet `key`. */
+  onWhen?: (id: string, index: number, key: string) => void;
   onStep: (id: string, step: string) => void;
   onExtra: (id: string, key: "tryBreak" | "sprintTrain") => void;
   onLock: (id: string) => void;
@@ -90,7 +99,7 @@ export interface TacticsBoardV6cProps {
 const QUICK_STEPS = ["save", "normal", "protect"] as const;
 const quickEffortFor = (step: string): QuickEffort => step === "save" ? "easy" : step === "protect" ? "hard" : "normal";
 
-export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onStep, onExtra, onLock, onFollowTeam, onAttack }: TacticsBoardV6cProps) {
+export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onAttack }: TacticsBoardV6cProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   // #8828: hvilken rytters "Angrib paa"-valg der er aabent, og paa hvilken flade (panel paa computer, ark paa telefon).
   const [attackOpen, setAttackOpen] = useState<{ id: string; surface: "desktop" | "phone" } | null>(null);
@@ -254,8 +263,24 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
           reason: error ? choiceReason(error) : null,
           reasonCode: error,
         });
+        const own = r.when?.labels[index], label = own ? partLabel(own) : labels[index] ?? "", end = r.when?.ends[index] ?? null;
         return {
-          label: labels[index] ?? "",
+          label,
+          ...(end && onWhen ? { heading: (
+            <WhenPicker7417
+              label={label}
+              name={r.name || "—"}
+              value={end.value}
+              places={end.places.map(({ option, error }) => ({
+                key: option.key,
+                label: option.climb ? option.climb.name || t("when7417.category", { category: option.climb.category }) : t("orders.lastTen"),
+                category: option.climb?.category ?? null,
+                km: Math.round(option.km),
+                reason: error ? choiceReason(error) : null,
+              }))}
+              onPick={(key) => onWhen(r.id, index, key)}
+            />
+          ) } : {}),
           short: part.choice.hunt ? choiceLabel(part.choice) : t(`short.${part.choice.task}`),
           cost: taskCostWord(part.choice.task),
           control: (
@@ -263,7 +288,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
               value={opt({ choice: part.choice, error: null })}
               options={part.options.map(opt)}
               costLabel={costLabel}
-              ariaLabel={`${labels[index] ?? ""}: ${r.name || "—"}`}
+              ariaLabel={`${label}: ${r.name || "—"}`}
               disabled={!part.editable}
               onPick={(choiceKey) => onPart(r.id, index, choiceKey)}
             />

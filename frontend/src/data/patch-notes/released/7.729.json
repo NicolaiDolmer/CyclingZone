@@ -1,4 +1,6 @@
 {
+  "version": "7.729",
+  "date": "2026-12-25",
   "changes": [
     {
       "category": "new",
@@ -14,7 +16,9 @@
         "title": "Se, hvad der sker ved sæsonskiftet",
         "body": "En ny side viser, hvad dit hold skal nå inden sæsonskiftet på lørdag, og hvad der sker hvornår. Du finder den fra linjen øverst på forsiden og i Kalender."
       },
-      "refs": [9785]
+      "refs": [
+        9785
+      ]
     }
   ]
 }

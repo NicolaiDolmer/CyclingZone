@@ -17,10 +17,10 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |-|-|-|-|-|-|-|
 |Long descent chase cap (`race-descent-regroup-cap-7644`)|dormant|`descent_regroup_cap_7644`|[doc](RACE_ENGINE_RULES.md)|#7644|2026-11-04|Slukket; tændes af ejeren.|
 |One team holds a harmless mountain breakaway (`race-breakaway-hold-6912`)|building|`breakaway_hold_6912`|[doc](RACE_ENGINE_RULES.md)|#6912|2026-12-23|Slukket.|
-|Attack on a climb of your choice (`race-long-attack-7884`)|building|-|[doc](superpowers/specs/2026-11-12-7884-langt-angreb-design.md)|#7884|2026-11-26|Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler.|
+|Attack on a chosen climb (`race-long-attack-7884`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7884|2026-11-26|Nøgle long_attack_7884 (off).|
 |Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[doc](GAME_INVARIANTS.md)|#9615|2026-12-21|race_stage_atomic_resume_9615 (off). Kræver ejer-ja.|
 |Own claim for every attempt at a stage (`race-stage-claim-lease`)|building|-|[doc](GAME_INVARIANTS.md)|#9684|2026-12-24|Miljøvariabel CZ_STAGE_CLAIM_9684, off. Kræver migrationen og ejer-ja.|
-|Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7715|2026-11-07|time_limit_fatigue_7715 (off).|
+|Tired riders can miss the time limit, with a warning (`race-time-limit-fatigue-7715`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7715|2026-11-07|Nøgle time_limit_fatigue_7715 (off).|
 
 ## race-day
 
@@ -29,7 +29,9 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |New Race Centre with your live race first (`race-centre-v2`)|building|-|-|#9723|2026-12-22|race_centre_v2_9723 (off).|
-|Race film tells the attack as it happens (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-12-23|Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren.|
+|Attacks in the race film (`race-film-attack-story-8045`)|building|-|[doc](superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md)|#8045|2026-12-23|-|
+|Race film on group time (`race-film-own-time-6350`)|building|-|[doc](superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md)|#6350|2026-12-23|-|
+|Timed task changes (`tactics-choose-when-7417`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7417|2026-12-24|-|
 
 ## market
 

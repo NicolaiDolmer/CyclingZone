@@ -159,29 +159,44 @@ test("#7266 CHECKS: hver maaling har et forventet fortegn og et sted hvor den sk
   }
 });
 
-// API'et (spec 2026-10-25-taktik-roller-design.md par. 3 + par. 11): etapeplanens regler holder.
+// Spec 2026-10-25-taktik-roller-design.md §3 og §11. En anden afvisningsgrund er også en fejl.
+const expected = {
+  classic: {
+    grupetto_plus_try_break: "team_orders_grupetto_with_break",
+    grupetto_plus_sprint_train: "team_orders_grupetto_with_train",
+    work_plus_try_break: "team_orders_work_with_break",
+    sprint_train_plus_try_break: "team_orders_train_with_break",
+    grupetto_inactive_train: null,
+    try_break_inactive_train: null,
+    work_plus_try_break_without_sprinter: "team_orders_work_with_break",
+    free_role_protect_plus_try_break: null,
+  },
+  stage_plan: {
+    plan_breakaway_not_first: "stage_plan_breakaway_not_first",
+    plan_grupetto_before_work: "stage_plan_terminal_not_last",
+    plan_train_after_dropped: "stage_plan_train_after_dropped",
+    plan_captain_grupetto: "stage_plan_task_not_for_role",
+    plan_backwards_in_time: "stage_plan_not_chronological",
+    plan_dropped_not_last: "stage_plan_dropped_not_last",
+    plan_breakaway_then_sprint_train: "stage_plan_train_after_breakaway",
+    plan_valid_helper_chain: null,
+  },
+};
+
 const api = apiContradictionChecks();
-const byId = new Map(api.map((a) => [a.id, a]));
-
-test("#7266 API: etapeplanens spaerrede modsaetninger afvises, og en gyldig kaede tillades", () => {
-  for (const id of ["plan_breakaway_not_first", "plan_grupetto_before_work", "plan_train_after_dropped", "plan_captain_grupetto", "plan_backwards_in_time", "plan_dropped_not_last"]) {
-    assert.equal(byId.get(id).rejected, true, id);
-    assert.ok(byId.get(id).error?.startsWith("stage_plan_"), id);
+for (const [path, cases] of Object.entries(expected)) {
+  for (const [id, error] of Object.entries(cases)) {
+    test(`#7266 API: ${id} ${error ? "afvises" : "tillades"}`, () => {
+      assert.deepEqual(api.find(a => a.id === id), { id, path, expectReject: error !== null, rejected: error !== null, error });
+    });
   }
-  assert.equal(byId.get("plan_valid_helper_chain").rejected, false);
-});
-
-// Fund #7266 (26/10): den klassiske ordre-raekke afviser endnu ikke par. 3's modsaetninger,
-// og en plan med udbrud efterfulgt af sprinttog tages imod. KENDTE_AABNE er listen over de
-// kombinationer der er aabne lige nu; fjern en kombination fra listen i samme PR som API'et
-// begynder at afvise den, saa testen bliver en gate (spec par. 9 raekke 2).
-const KENDTE_AABNE = new Set(["grupetto_plus_try_break", "grupetto_plus_sprint_train", "work_plus_try_break", "sprint_train_plus_try_break", "plan_breakaway_then_sprint_train"]);
-for (const a of api.filter((x) => x.expectReject)) {
-  const todo = KENDTE_AABNE.has(a.id) ? "fund #7266: API'et tager imod kombinationen" : false;
-  test(`#7266 API: ${a.id} afvises`, { todo }, () => {
-    assert.equal(byId.get(a.id).rejected, true);
-  });
 }
+
+test("#7266 API: alle kontroller gentages uden modstridende fund", () => {
+  assert.equal(api.length, Object.keys(expected.classic).length + Object.keys(expected.stage_plan).length);
+  assert.deepEqual(apiContradictionChecks(), api);
+  assert.deepEqual(findings([], [], api), []);
+});
 
 test("Codex P2: for faa gyldige maalinger giver aldrig 'maerkbar'", () => {
   assert.equal(effectStats([-1], [0], -1).beatsNoise, false);
