@@ -70,6 +70,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Catch-up via racing (`race-day-catchup`)|dormant|`race_day_catchup_enabled`|[doc](TRAINING_RULES.md)|#6950|2026-10-25|Ejer, med Udvikling 2.0.|
 |Race day role base day (`race-day-role-base-day`)|dormant|`race_day_role_base_day_enabled`|[doc](TRAINING_RULES.md)|#6110|2026-11-03|Under race-day-role-yield.|
 |Gradual aging (`gradual-aging`)|building|-|[doc](TRAINING_RULES.md)|#8531|2026-12-22|Nøgle gradual_aging_8531, off. Tændes før skiftet 26/12 kl. 17 efter ejer-ja, ellers sker aldringen på én gang som før.|
+|Rider history is kept (`rider-history`)|building|-|[doc](TRAINING_RULES.md)|#2490|2026-12-23|Nøgle rider_history_2490, off. Tidligst 28/12, efter ejer-ja.|
 |Injuries heal over the off-season (`season-injury-reset`)|building|`season_injury_reset_mode`|[doc](TRAINING_RULES.md)|#5865|2026-11-25|clear i prod siden 25/11.|
 |One race day, one use (`training-race-slot-guard`)|building|-|[doc](TRAINING_RULES.md)|#9248|2026-12-17|training_race_slot_guard_9248 (off), #9472.|
 

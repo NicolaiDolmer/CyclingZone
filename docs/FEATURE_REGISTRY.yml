@@ -1761,6 +1761,18 @@ features:
     decision: taend
     decide_by: 2026-12-26
 
+  - id: rider-history
+    area: training
+    title_en: Rider history is kept
+    title_da: Rytterens historie gemmes
+    state: building
+    ssot: docs/TRAINING_RULES.md
+    epic: 2490
+    verified: 2026-12-23
+    note: "Nøgle rider_history_2490, off. Tidligst 28/12, efter ejer-ja."
+    decision: taend
+    decide_by: 2026-12-28
+
   - id: train-now-whole-day
     area: training
     title_en: Train now B

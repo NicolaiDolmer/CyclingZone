@@ -62,6 +62,7 @@ import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
 import { runGradualAgingCron } from "./lib/gradualAging8531.ts"; // #8531
+import { runRiderHistoryCheck } from "./lib/riderHistoryCheck2490.ts"; // #2490
 import { runTrainingDayCloseSweep, createTrainingDayCloseFailureTracker, dryRunTomorrowTrainingDate, TrainingDateSpanError } from "./lib/trainingDayCloseTrigger.js"; // #4847, #8914
 import { runAiRecoverySweep } from "./lib/aiRecoverySweep.js";
 import { runScoutSweep } from "./lib/scoutSweep.js";
@@ -155,6 +156,7 @@ import {
   CRON_MONITOR_SEASON_TRANSITION_REMINDER,
   CRON_MONITOR_ACADEMY_REMINDER,
   CRON_MONITOR_POTENTIAL_ESTIMATE_SUNDAY,
+  CRON_MONITOR_RIDER_HISTORY_CHECK,
   ALL_CRON_MONITORS,
 } from "./lib/cronMonitorRegistry.js";
 // #6858 — job med fast tidspunkt planlaegges efter dansk vaegur, ikke fra proces-start.
@@ -2493,6 +2495,13 @@ export function startCron() {
   setInterval(trackedTick("potential-estimate-team-change", () => runPotentialEstimateTeamChangeTick({ supabase })), 60 * 60 * 1000);
   // #8604: forbereder trend-prognoserne uden for anmodningen (kontakt-gated, idempotent).
   setInterval(trackedTick("prognosis-trend", () => runPrognosisTrendTick({ supabase })), 60 * 60 * 1000);
+  // #2490: ser hver morgen efter, om en ændring mangler i rytterens gemte historie, og skriver den ind.
+  // Kontakt-gated og idempotent (databasen tager én kontrol ad gangen), så et overlap ved deploy er ufarligt.
+  startWallClockSchedule(
+    trackedTick("rider history check", () => runRiderHistoryCheck({ supabase, captureException: sentryCapture })),
+    CRON_MONITOR_RIDER_HISTORY_CHECK.wallClock,
+    { label: "rider history check", shouldStop: isCronSchedulingStopped }
+  );
   // #8931: få pladser tilbage til managere i ungdomsløbene. Læser kun; alarmen går til os, og ingen gruppe åbner af sig selv.
   setInterval(trackedTick("youth-places-watch", () => runYouthPlacesWatch({ supabase, captureExceptionFn: sentryCapture })), 60 * 60 * 1000);
   // #7879: talentmærkerne, i et fast natligt vindue (tikket afgør det uden databasekald). Ingen boot-run.

@@ -308,6 +308,27 @@ jobs:
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
           node --test --test-reporter=spec lib/gradualAging8531.pg17.test.js
 
+      # #2490: rytterens gemte historie, naar flere gemmer paa samme tid. Samme opsaetning som ovenfor.
+      - name: Test rider history with concurrent writers on PostgreSQL 17 (#2490)
+        if: matrix.shard == 2
+        timeout-minutes: 10
+        env:
+          RIDER_HISTORY_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          bin=/usr/lib/postgresql/17/bin
+          data=$(mktemp -d)
+          RIDER_HISTORY_PG_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          export RIDER_HISTORY_PG_PORT
+          "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
+          if ! "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $RIDER_HISTORY_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start; then
+            echo "::group::server.log"; cat "$data/server.log" || true; echo "::endgroup::"
+            exit 1
+          fi
+          trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
+          node --test --test-reporter=spec lib/riderHistory2490.pg17.test.ts
+
       # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
       - name: Run auction no-fall races on PostgreSQL 17 (#9390)
         if: matrix.shard == 2
@@ -335,7 +356,7 @@ jobs:
         if: matrix.shard == 2
         env:
           CZ_TEST_PG_BIN: /usr/lib/postgresql/17/bin
-        run: node --test --test-reporter=spec lib/auctionAcrossChange8875.pglite.test.js lib/auctionPause8875.pglite.test.js lib/uncoveredWagesRerun9670.pglite.test.js
+        run: node --test --test-reporter=spec lib/auctionAcrossChange8875.pglite.test.js lib/auctionPause8875.pglite.test.js lib/uncoveredWagesRerun9670.pglite.test.js lib/testdb/openTestDb.pg17.test.js
 
       # Bruger PostgreSQL 17 fra #9302-trinnet. To arbejdere om den samme etape, og laasens header gennem en rigtig PostgREST (#9684).
       - name: Run the stage claim with concurrent workers on PostgreSQL 17 (#9684)
