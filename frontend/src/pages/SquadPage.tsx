@@ -25,8 +25,12 @@
 //     og er tom indtil det første ungdomsløb er kørt.
 //   • Development har én linje om hvad fanen viser.
 //
+// #8931 (bag kontakten youth_join): et hold uden plads i truppens gruppe får fanen "Join" først
+// og åben, og løbsvalget ("Enter races / Train only") er skjult, til det har en plads. Slukket er
+// siden som før.
+//
 // Hard rule 31: nye frontend-filer skrives i .ts/.tsx.
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useScouting } from "../lib/useScouting.js";
@@ -48,8 +52,12 @@ import { YouthSquadEmptyState } from "../components/squad/SquadEmptyStates.tsx";
 import YouthRacesTab from "../components/squad/YouthRacesTab.tsx";
 import { YouthRaceOptOutControl, YouthRaceOptOutError, YouthRaceOptOutNote } from "../components/squad/YouthRaceOptOut.tsx";
 import { useYouthRaceOptOut } from "../components/squad/YouthRaceOptOutState.ts";
+import YouthJoinTab from "../components/squad/YouthJoinTab.tsx";
+import { useYouthSeat } from "../data/useYouthSeat.ts";
+import { hasNoPlace, joinView } from "../components/squad/youthJoinModel.ts";
+import { shortRaceDay } from "../lib/shortRaceDay.ts";
 
-type SquadTabKey = "squad" | "calendar" | "results" | "standings" | "development" | "stats";
+type SquadTabKey = "join" | "squad" | "calendar" | "results" | "standings" | "development" | "stats";
 // HANDOFF-rækkefølgen (#5519) + Stats sidst, efter Development som på My Team.
 const TAB_ORDER: SquadTabKey[] = ["squad", "calendar", "results", "standings", "development", "stats"];
 
@@ -61,22 +69,38 @@ export default function SquadPage() {
 }
 
 function YouthSquadView({ squad }: { squad: YouthSquad }) {
-  const { t } = useTranslation("squad");
+  const { t, i18n } = useTranslation("squad");
   const { t: tTeam } = useTranslation("team");
   const titlesTabCounts = useTitlesTabCounts();
   const scouting = useScouting();
   const seasonYear = useActiveSeasonYear();
   const { status, team, riders, cap, reload } = useYouthSquad(squad);
-  const [tab, setTab] = useState<SquadTabKey>("squad");
+  const [pickedTab, setTab] = useState<SquadTabKey | null>(null);
   // #5944: løbsvalget; et gemt skift genindlæser kalenderen (racesVersion).
   const [racesVersion, setRacesVersion] = useState(0);
   const bumpRaces = useCallback(() => setRacesVersion((v) => v + 1), []);
-  const optOut = useYouthRaceOptOut(squad, bumpRaces);
-  const optOutControl = (variant: "header" | "mobile") => optOut.status === "ready" && (
+  // Løbsvalget og pladsen hænger sammen: et skift i det ene genindlæser det andet.
+  const { seat, reload: reloadSeat, ...join } = useYouthSeat(squad, bumpRaces);
+  const onOptOutSaved = useCallback(() => { bumpRaces(); void reloadSeat(); }, [bumpRaces, reloadSeat]);
+  const optOut = useYouthRaceOptOut(squad, onOptOutSaved);
+  const { reload: reloadOptOut } = optOut;
+  const { act } = join;
+  const onJoinAct = useCallback(async (action: "join" | "withdraw") => {
+    await act(action);
+    await reloadOptOut();
+  }, [act, reloadOptOut]);
+  const joinTab = useMemo(() => joinView(seat, {
+    withdrawn: join.withdrawn,
+    day: (iso, endsSentence) => shortRaceDay(iso, i18n.language, { endsSentence }),
+  }), [seat, join.withdrawn, i18n.language]);
+  const tab: SquadTabKey = pickedTab && (pickedTab !== "join" || joinTab) ? pickedTab : joinTab ? "join" : "squad";
+  const showOptOut = optOut.status === "ready" && !hasNoPlace(seat);
+  const optOutControl = (variant: "header" | "mobile") => showOptOut && (
     <YouthRaceOptOutControl variant={variant} trainOnly={optOut.trainOnly} saving={optOut.saving}
       onChange={(mode) => { void optOut.setMode(mode); }} />
   );
 
+  // Siden venter ikke på pladsen: kommer svaret senere, kommer fanen, når det er der.
   if (status === "loading") return <PageLoader />;
   if (status === "disabled") return <Navigate to="/team" replace />;
 
@@ -88,6 +112,7 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
   const totalValue = riders.reduce((sum, r) => sum + getRiderMarketValue(r), 0);
 
   const tabLabel: Record<SquadTabKey, string> = {
+    join: t("join.tab"),
     squad: tTeam("tabs.squad", { count: riders.length }),
     calendar: t("tabs.calendar"),
     results: t("tabs.results"),
@@ -133,13 +158,13 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
 
           {optOutControl("mobile")}
           {optOut.saveError && <YouthRaceOptOutError message={t("optOut.saveError")} />}
-          {optOut.status === "ready" && optOut.trainOnly && (
+          {showOptOut && optOut.trainOnly && (
             <YouthRaceOptOutNote squad={squad} effectiveFromDay={optOut.effectiveFromDay} />
           )}
 
           <Tabs value={tab} onChange={(next) => setTab(next as SquadTabKey)} className="mb-5">
             <TabList label={t("tabs.ariaLabel")}>
-              {TAB_ORDER.map((key) => (
+              {(joinTab ? ["join" as const, ...TAB_ORDER] : TAB_ORDER).map((key) => (
                 <Tab key={key} value={key}>
                   {/* #9447: bag titles_tabcounts_9447 står antallet dæmpet mod truploftet. */}
                   {key === "squad" && titlesTabCounts
@@ -150,6 +175,9 @@ function YouthSquadView({ squad }: { squad: YouthSquad }) {
             </TabList>
           </Tabs>
 
+          {tab === "join" && joinTab && seat && (
+            <YouthJoinTab seat={seat} view={joinTab} saving={join.saving} failed={join.failed} onAct={onJoinAct} />
+          )}
           {tab === "squad" && (
             <>
               {/* #5519/#5519-beta: spørgsmål 23/9 ("only academy riders appear

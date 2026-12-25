@@ -9,7 +9,6 @@ export const PAGE_TODAY: SeasonChangeSample = seasonChangeSample(NOW);
 /** Auktionerne på tværs af sæsoner er slået til. */
 export const PAGE_AUCTIONS_ON: SeasonChangeSample = {
   ...PAGE_TODAY,
-  todo: PAGE_TODAY.todo!.map((item) => (item.key === "wages" ? { ...item, emergency_loan: false } : item)),
   timeline: { ...PAGE_TODAY.timeline, auctions_continue: true },
 };
 /** Holdet fører auktioner, og buddene er regnet med. */

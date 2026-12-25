@@ -122,18 +122,6 @@
       "title": "Préstamo creado",
       "message": "Has contratado un préstamo a largo plazo de {principal} CZ$. Comisión: {fee} CZ$. Devolución total: {totalOwed} CZ$."
     },
-    "emergencyLoan": {
-      "title": "Préstamo de emergencia abierto",
-      "message": "Tu equipo no podía cubrir los salarios. Se ha abierto automáticamente un préstamo de emergencia de {amount} CZ$ con una comisión del {feeRate} % y un interés del {interestRate} %. Deuda total: {totalOwed} CZ$."
-    },
-    "emergencyLoanBreach": {
-      "title": "Tope de deuda superado",
-      "message": "Tu préstamo de emergencia hace que la deuda del equipo supere en {breachAmount} CZ$ el tope de la división, de {ceiling} CZ$. Puedes seguir operando, pero DEBES recortar gastos (vender ciclistas, rescindir contratos de estrellas) antes de que termine la próxima temporada para evitar una espiral de deuda."
-    },
-    "emergencyLoanEscalation": {
-      "title": "La directiva congela los fichajes",
-      "message": "Tu equipo ha necesitado un préstamo de emergencia {streak} temporadas seguidas. La directiva congela los fichajes hasta que tus finanzas se estabilicen."
-    },
     "debtCeilingFreeze": {
       "title": "Tu deuda supera el tope",
       "message": "Tu deuda de {debt} CZ$ supera el tope de tu división, de {ceiling} CZ$. No puedes pedir nuevos préstamos hasta que estés por debajo del tope en un cambio de temporada. Aún puedes comprar ciclistas con el dinero que tienes y vender ciclistas en subasta o en la lista de traspasos. Si sigues por encima del tope en el próximo cambio de temporada, la directiva venderá ciclistas por ti."
@@ -802,6 +790,14 @@
       "plannedTitle": "Una idea de un jugador está planificada",
       "liveTitle": "Una idea de un jugador ya está disponible",
       "archivedTitle": "Tu idea se ha archivado"
+    },
+    "youthSeat": {
+      "title": {
+        "junior": "Estás en el grupo {group} júnior",
+        "u23": "Estás en el grupo {group} sub-23"
+      },
+      "message": "La próxima carrera de tu grupo es {race}, {raceDate}.",
+      "messageNoRace": "No quedan más carreras en tu grupo esta temporada."
     }
   },
   "error": {
@@ -812,9 +808,7 @@
     "debtCapReached": "Tope de deuda de {ceiling} CZ$ alcanzado para esta división",
     "loanMarketPaused": "El mercado está en pausa, así que ahora no puedes pedir un préstamo.",
     "loanTeamFrozen": "Tu equipo está congelado, así que ahora no puedes pedir un nuevo préstamo.",
-    "loanTeamFrozenDebt": "Tu equipo no puede pedir nuevos préstamos porque su deuda superaba el techo de la división en el cambio de temporada. Aún puedes comprar y vender ciclistas. Los préstamos se abren de nuevo en un cambio de temporada cuando tu deuda está en el techo o por debajo y no te ha faltado dinero para los salarios en dos cambios de temporada seguidos. Los intereses de préstamos registrados en el cambio no cuentan.",
-    "loanTeamFrozenDebtOnly": "Tu equipo no puede pedir nuevos préstamos porque su deuda superaba el techo de la división en el cambio de temporada. Aún puedes comprar y vender ciclistas. Los préstamos se abren de nuevo en un cambio de temporada cuando tu deuda está en el techo o por debajo. Los intereses de préstamos registrados en el cambio no cuentan.",
-    "loanTeamFrozenEmergency": "Tu equipo quedó congelado porque a su saldo le faltó dinero para los salarios en dos cambios de temporada seguidos. La congelación se levanta en un cambio de temporada en el que tu deuda, sin contar los intereses de préstamos registrados en ese cambio, está en el techo de la división o por debajo, y a tu saldo no le faltó dinero para los salarios tanto en ese cambio como en el anterior. Un cambio con salario diario o sin salarios que pagar cuenta como un cambio sin falta.",
+    "loanTeamFrozenDebt": "Tu equipo no puede pedir nuevos préstamos porque su deuda superaba el techo de la división en el cambio de temporada. Aún puedes comprar y vender ciclistas. Los préstamos se abren de nuevo en un cambio de temporada cuando tu deuda está en el techo o por debajo. Los intereses de préstamos registrados en el cambio no cuentan.",
     "loanGateRaceDaysOnly": "Los equipos nuevos deben correr {minRaceDays} día(s) de carrera antes de contratar un préstamo. Hasta ahora has corrido {raceDaysRun}.",
     "loanGateAccountAgeOnly": "Los equipos nuevos deben tener {minAccountAgeDays} día(s) de antigüedad antes de contratar un préstamo. Tu equipo tiene ahora {accountAgeDays} día(s).",
     "loanGateEither": "Los equipos nuevos deben correr {minRaceDays} día(s) de carrera o tener {minAccountAgeDays} día(s) de antigüedad antes de contratar un préstamo. Hasta ahora has corrido {raceDaysRun}, y tu equipo tiene {accountAgeDays} día(s)."

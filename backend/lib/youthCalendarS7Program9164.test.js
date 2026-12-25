@@ -246,6 +246,15 @@ test("S7-skrivning: alle grupper faar programmet, og de skrevne raekker har nul 
       });
       assert.deepEqual({ races: m.raceCount, stages: m.stageCount, dates: m.racingDates }, EXPECTED[squad], `${squad} ${group.id}`);
       assert.deepEqual([m.overlaps, m.gaps], [[], []]);
+      if (squad !== "u23") continue;
+      // Ejer 24/12: de SKREVNE U23-Grand Tours foelger reglen (squad og saeson naar hele vejen frem).
+      const tours = races.filter((r) => r.stages === 7);
+      assert.equal(tours.length, 3);
+      for (const r of tours) {
+        const written = sb.state.race_stage_profiles.filter((p) => p.race_id === r.id);
+        assert.equal(written.filter((p) => String(p.profile_type).startsWith("itt")).length, 1, r.name);
+        assert.equal(written.filter((p) => p.profile_type === "flat" && p.finale_type === "flat_sprint").length, 2, r.name);
+      }
     }
   }
 });

@@ -1,0 +1,24 @@
+{
+  "version": "7.725",
+  "date": "2026-12-24",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Economy",
+      "area": "economy",
+      "en": {
+        "title": "No more emergency loans",
+        "body": "If you cannot pay the wages at the season change, you no longer end up with a loan. Your balance goes below zero, you pay 10% interest on what is missing, and you can buy riders again once it is above zero."
+      },
+      "da": {
+        "title": "Slut med nødlån",
+        "body": "Kan du ikke betale lønnen ved sæsonskiftet, ender du ikke længere med et lån. Din saldo går under nul, du betaler 10 % i rente af det, der mangler, og du kan købe ryttere igen, når saldoen er over nul."
+      },
+      "refs": [
+        9670
+      ]
+    }
+  ]
+}

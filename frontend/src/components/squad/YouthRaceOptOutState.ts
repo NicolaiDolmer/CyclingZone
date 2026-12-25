@@ -87,5 +87,5 @@ export function useYouthRaceOptOut(squad: YouthSquad, onSaved?: () => void) {
     }
   }, [squad, onSaved]);
 
-  return { status, trainOnly, effectiveFromDay, saving, saveError, setMode };
+  return { status, trainOnly, effectiveFromDay, saving, saveError, setMode, reload: load };
 }

@@ -562,3 +562,87 @@ test("#9231 en anden ledger-fejl holder ikke løbet (det kan lykkes ved næste f
     extraDeps: { holdSettledDate: async () => { holds.push(1); return true; } } });
   assert.equal(holds.length, 0);
 });
+
+// ── #9684: etapen med sin egen lås. Samme afslutning, men hver skrivning går gennem låsen. ──
+const lostClaim = () => Object.assign(new Error("Stage ownership changed"), { status: 409, benign: true, stageClaimLost: true });
+
+/** En lås, der skriver ned, hvad den bliver bedt om. `fail(action, state)` kan kaste. */
+function recordingClaim({ fail = () => {} } = {}) {
+  const log = [];
+  const call = async (action, detail) => { log.push([action, detail]); fail(action, detail); return true; };
+  return {
+    log,
+    renew: () => call("renew"),
+    checkpoint: (state) => call("checkpoint", state && [...(state.done ?? []), ...(state.condition_recovery_hold ? ["hold"] : [])]),
+    complete: (total) => call("complete", total),
+    cancel: (action) => () => call(action).then(() => "cancelled"),
+    resultClient: { through: "claim" },
+  };
+}
+
+async function runWithClaim(claim, extraDeps = {}) {
+  const used = [], unfenced = [];
+  const result = await runWithCrashAfter(null, { extraDeps: {
+    stageClaim: claim,
+    applyStageResult: async (client, { resultRows }) => { used.push(client); return { lockWon: true, rowsImported: resultRows.length }; },
+    writeFinalizeStateFn: async (...args) => { unfenced.push(args); return true; },
+    ...extraDeps,
+  } }).catch((error) => ({ error }));
+  return { ...result, used, unfenced };
+}
+
+test("#9684: resultat, markeringer og afslutning går gennem låsen, i samme rækkefølge som uden", async () => {
+  const claim = recordingClaim();
+  const { firstError, used, unfenced, racesRow } = await runWithClaim(claim);
+  assert.equal(firstError, null);
+  assert.equal(used[0], claim.resultClient);
+  assert.deepEqual(unfenced, [], "ingen markering uden om låsen");
+  assert.equal(racesRow.status, "scheduled", "ingen status uden om låsen");
+  const first = claim.log.slice(0, claim.log.findIndex(([action, state]) => action === "checkpoint" && state === null) + 1);
+  const marks = first.filter(([action]) => action === "checkpoint").map(([, state]) => state?.at(-1) ?? null);
+  assert.deepEqual(marks, [...FINAL_STAGE_STEPS, null]);
+  assert.deepEqual(first.filter(([action]) => action === "complete"), [["complete", 2]]);
+  const at = (action, step) => first.findIndex(([a, state]) => a === action && (!step || state?.at(-1) === step));
+  assert.ok(at("checkpoint", "notify") < at("complete") && at("complete") < at("checkpoint", "status-flush"));
+});
+
+test("#9684: en netværksfejl på markeringen efter beskeden sender den ikke igen og standser ikke etapen", async () => {
+  let failed = 0, sent = 0;
+  const claim = recordingClaim({ fail: (action, state) => {
+    if (action === "checkpoint" && state?.at(-1) === "notify" && failed === 0) { failed = 1; throw new Error("fetch failed"); }
+  } });
+  const { firstError } = await runWithClaim(claim, { notifyDiscord: async () => { sent += 1; } });
+  assert.equal(firstError, null);
+  assert.equal(failed, 1);
+  assert.equal(sent, 2, "harnessen kører etapen to gange, så én besked pr. kørsel");
+  assert.ok(claim.log.some(([action, state]) => action === "checkpoint" && state?.includes("notify") && state.at(-1) === "status-flush"), "næste markering bærer trinnet med");
+});
+
+test("#9684: et tabt ejerskab standser etapen dér, hvor det opdages", async () => {
+  for (const step of ["write", "enrichment", "notify"]) {
+    const claim = recordingClaim({ fail: (action, state) => { if (action === "checkpoint" && state?.at(-1) === step) throw lostClaim(); } });
+    const { error, firstError } = await runWithClaim(claim);
+    assert.equal((error ?? firstError).stageClaimLost, true, step);
+    assert.equal(claim.log.some(([action]) => action === "complete"), false, step);
+  }
+  const mismatch = recordingClaim({ fail: (action) => { if (action === "checkpoint") throw Object.assign(new Error("Stage progress mismatch"), { code: "P9686" }); } });
+  assert.equal((await runWithClaim(mismatch)).error.code, "P9686", "fremdrift, der ikke passer, skal ses");
+});
+
+test("#9684: datospærren og aflysningen skriver gennem låsen", async () => {
+  const held = await freshStage({ stageIndex: 1, settlements: [{ rider_id: "b2", status: "complete" }] });
+  const claim = recordingClaim();
+  await assert.rejects(held.run({ stageClaim: claim, holdSettledDate: undefined }), /race held/);
+  assert.deepEqual(claim.log.at(-1), ["checkpoint", ["hold"]]);
+  assert.equal(held.supabase.__writes.some((w) => w.table === "races" && w.op === "update"), false);
+
+  const entrants = ENTRANTS.slice(0, 1);
+  const empty = await freshStage({ stageIndex: 0, entrants, settlements: [{ rider_id: "a1", status: "complete" }] });
+  const other = recordingClaim();
+  assert.equal((await empty.run({ stageClaim: other, cancelMissedDate: undefined })).cancelReason, "missed_date");
+  assert.ok(other.log.some(([action]) => action === "cancel_race_missed_date"));
+  const noField = await freshStage({ stageIndex: 0, entrants: [], settlements: [] });
+  const third = recordingClaim();
+  assert.equal((await noField.run({ stageClaim: third, cancelEmptyRace: undefined })).cancelled, true);
+  assert.ok(third.log.some(([action]) => action === "cancel_race_without_field"));
+});

@@ -44,7 +44,7 @@ export type SeasonChangeTodo =
   | { key: "contracts"; count: number }
   | { key: "youth_riders"; squad: YouthSquad; riders: number; needed: number }
   | { key: "youth_train_only"; squad: YouthSquad }
-  | { key: "wages"; missing: number; emergency_loan: boolean; with_bids: boolean };
+  | { key: "wages"; missing: number; with_bids: boolean };
 
 export interface SeasonChangeTimeline {
   train_now: boolean;
@@ -121,13 +121,12 @@ export function youthTodo(state: YouthSeasonState, teamId: string): SeasonChange
 
 /**
  * Det, der mangler til lønnen. Null = holdet kan betale. Kaster, når tallene ikke kendes, så et gæt aldrig når en spiller.
- * Buddene er allerede trukket fra saldoen (afterDeliveries), så nødlånet er regnet med dem.
+ * Buddene er allerede trukket fra saldoen (afterDeliveries).
  */
 export function wageLine(settlement: ReturnType<typeof buildSeasonSwitchSettlement>, bids: number): Extract<SeasonChangeTodo, { key: "wages" }> | null {
   const { wages, missing } = seasonChangeMoney(settlement, 0);
   if (wages === 0 || missing === 0) return null; // uden løn at betale er en balance under nul en anden sag
-  const loan = settlement.steps.some((step) => step.key === "emergency_loan" && step.amount);
-  return { key: "wages", missing, emergency_loan: loan, with_bids: bids > 0 };
+  return { key: "wages", missing, with_bids: bids > 0 };
 }
 
 type FirstStages = Record<"senior" | YouthSquad, string | null>;

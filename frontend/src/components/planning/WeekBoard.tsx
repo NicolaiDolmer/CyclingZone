@@ -107,19 +107,24 @@ export default function WeekBoard({
               key={day}
               style={{ gridColumn: i + 1, gridRow: 1 }}
               aria-current={day === today ? "date" : undefined}
-              className={`truncate border-s ps-1.5 font-data text-2xs ${day === today ? "border-cz-accent font-semibold text-cz-1" : "border-cz-border text-cz-3"}`}
+              className={`min-w-0 border-s ps-1.5 leading-tight font-data text-2xs ${day === today ? "border-cz-accent font-semibold text-cz-1" : "border-cz-border text-cz-3"}`}
             >
-              <span className="block truncate">
+              <span className="block">
                 {formatDayHeader(day, i18n.language).weekday}
                 {day === today && <span className="text-cz-accent-t"> · {tr("matrix.timeline.today")}</span>}
               </span>
-              <span className="block truncate tabular-nums">{formatDayHeader(day, i18n.language).day}</span>
+              <span className="block tabular-nums">{formatDayHeader(day, i18n.language).day}</span>
               {/* Loebsdags-aksen under datoen (PLANNING_CENTER_RULES §3). */}
               {raceDays && (
-                <span className="block truncate tabular-nums" title={raceDays}>
+                <span className="block tabular-nums" title={raceDays}>
                   {/* Smal kolonne paa mobil: kun tallene; titlen siger "Loebsdag(e)". */}
                   <span className="sm:hidden">{span}</span>
-                  <span className="hidden sm:inline">{raceDays}</span>
+                  {/* Linjen brydes mellem ordet og tallet, aldrig inde i "112-115". */}
+                  <span className="hidden sm:inline">
+                    {raceDays.split(span)[0]}
+                    <span className="whitespace-nowrap">{span}</span>
+                    {raceDays.split(span)[1]}
+                  </span>
                 </span>
               )}
             </div>
@@ -191,7 +196,7 @@ export default function WeekBoard({
                   type="button"
                   onClick={() => onDistribute(day)}
                   style={{ gridColumn: i + 1, gridRow: layout.laneCount + 2 }}
-                  className="min-h-11 justify-self-start truncate px-1.5 text-left text-xs font-semibold text-cz-accent-t underline-offset-2 hover:underline sm:min-h-0"
+                  className="min-h-11 justify-self-start px-1.5 text-left text-xs font-semibold text-cz-accent-t underline-offset-2 hover:underline sm:min-h-0"
                   data-testid="planning-distribute-day"
                 >
                   {t("distribute.action")}

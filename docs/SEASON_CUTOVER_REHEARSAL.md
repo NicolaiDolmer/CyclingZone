@@ -94,7 +94,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `H05`-`H07` | Kalenderen blev bygget: senior, U23, junior |
 | `I01`, `I02` | Løn ændret uden ny kontrakt; markedsværdi ændret |
 | `K01`-`K05` | Skader tilbage; træthed, form og skader er ikke reglen brugt præcis én gang; manglende træningsplaner |
-| `K06`-`K08` | Saldo uden posteringer; dobbelte posteringer; dobbelt udvikling |
+| `K06`-`K09` | Saldo uden posteringer; dobbelte posteringer; dobbelt udvikling; nye nødlån, eller et hold spærret på grund af løn (ja eller nej, ikke hvor mange) |
 | `K10`-`K13` | Kopien er klar: løb og træningsdatoer lukket; åbne datoer efter skiftet; træning i den nye sæson for tidligt |
 | `M01`-`M12` | Rækker, der er anderledes end i den hele kørsel: hold, ryttere, form, evner, posteringer, stillinger og grupper, bestyrelse, udvikling, marked og lån, planer, historik, beskeder |
 

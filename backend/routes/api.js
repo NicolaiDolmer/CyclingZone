@@ -128,6 +128,7 @@ import { planningBulkRoute7535, proposeAssistantSquads7535, withdrawRacesBulk753
 import { loadExpectedLoad7535 } from "../lib/planningExpectedLoad7535.js"; // #7535 ejervalg 16/11 punkt 5
 import { loadTeamsInStartedField } from "../lib/raceStartOutlook.js"; // #6740
 import { planningDidNotStart } from "../lib/planningDidNotStart.ts"; // #7518
+import { seasonDidNotStartIds } from "../lib/seasonDidNotStart.ts"; // #8419
 import { teamDistributionColumns } from "../lib/raceDistributionColumns.ts"; // #7553
 import { isOwnerUser } from "../lib/ownerGate.js"; // #3750 ejer-gate
 import { AUTH_FAILURE_RESPONSES, verifyBearerToken } from "../lib/authTokenVerification.js"; // #4369
@@ -1080,7 +1081,7 @@ router.use("/rankings", rankingReadWithFallback7664(supabase, createRankingsRout
   supabase: createRankingReadClient(supabase), requireAuth, reportError: withShadowFallbackReport(captureException),
   viewerClient: createViewerSupabaseClient,
 }), { captureExceptionFn: captureException }));
-router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, reportError: captureException })); // #4948
+router.use("/feature-flags", createFeatureFlagsRouter({ supabase, requireAuth, isViewerBetaTester, isViewerAdmin: (req) => isViewerAdmin(req, { requireRead: true }), reportError: captureException })); // #4948
 router.use("/academy/v2", createAcademyV2Router({ supabase, requireAuth, writeLimiter: marketWriteLimiter, isViewerBetaTester, reportError: captureException })); // #8081
 router.use(createFirstRaceCardRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #1140
 router.use("/season-change", createSeasonChangeRouter({ supabase, requireAuth, isViewerBetaTester, readLimiter: presencePulseLimiter, reportError: captureException })); // #9785
@@ -1199,13 +1200,15 @@ router.post("/email/resend-webhook", (req, res) =>
 // (modsat requireAdmin, som blokerer ikke-admin helt). Bruges nu til at maskere
 // rytter-potentiale for ikke-admins (#1162) i GET /riders/:id. (#669-fiktiv-gaten
 // brugte den også, men er reverteret ved relaunch-cutover — #1447.)
-async function isViewerAdmin(req) {
+// `requireRead`: en fejlet læsning kaster i stedet for at ligne "ikke admin" (#9465).
+async function isViewerAdmin(req, { requireRead = false } = {}) {
   if (!req.user?.id) return false;
-  const { data: u } = await supabase
+  const { data: u, error } = await supabase
     .from("users")
     .select("role")
     .eq("id", req.user.id)
     .single();
+  if (error && requireRead) throw error;
   return u?.role === "admin";
 }
 
@@ -1261,7 +1264,7 @@ async function assertMarketOpen(req, res, scope) {
 export function assertTeamNotTransferFrozen(req, res) {
   if (req.team?.transfer_frozen) {
     res.status(403).json({
-      error: "This is closed for your team because of its debt or emergency loans. You can still buy riders with money you have, and sell riders at auction or on the transfer list.",
+      error: "This is closed for your team because of its debt. You can still buy riders with money you have, and sell riders at auction or on the transfer list.",
       errorCode: "team_transfer_frozen",
     });
     return false;
@@ -5641,6 +5644,17 @@ router.get("/races/selection/season", requireAuth, async (req, res) => {
         .in("race_id", [...withdrawnRaceIds]);
       if (dnsErr) throw new Error(`race_withdrawals (did not start): ${dnsErr.message}`);
       for (const row of dnsRows ?? []) didNotStartRaceIds.push(row.race_id);
+    }
+    // #8419: loeb koert, foer did_not_start blev registreret, afgoeres af det faktiske startfelt.
+    const unregistered = await seasonDidNotStartIds({
+      races, entries, withdrawnIds: withdrawnRaceIds, pastSeason: readOnly, teamCreatedAt: req.team.created_at,
+      startOf: (raceId) => scheduleByRace.get(raceId)?.find((r) => r.stage_number === 1)?.scheduled_at,
+      loadInField: (raceIds) => loadTeamsInStartedField({ supabase, raceIds, teamId: req.team.id }),
+      onError: captureException,
+    });
+    for (const raceId of unregistered) {
+      withdrawnRaceIds.add(raceId);
+      didNotStartRaceIds.push(raceId);
     }
 
     // #6383: Train now-laasen pr. loeb, saa matrixen graaner de laaste ryttere FOER gem
@@ -16256,7 +16270,7 @@ router.patch("/admin/feature-flags/:key", requireAdmin, adminWriteLimiter, async
         error: `Unknown stage flag: ${key}`, errorCode: "flag_unknown",
       });
     }
-    if (!isValidFlagStage(stage)) {
+    if (!isValidFlagStage(stage, key)) {
       return res.status(400).json({
         error: "stage must be off, beta or on", errorCode: "flag_invalid_stage",
       });
@@ -16314,7 +16328,7 @@ router.patch("/admin/feature-flags/:key", requireAdmin, adminWriteLimiter, async
       admin_user_id: req.user.id,
       action_type: ADMIN_ACTION_TYPE.FEATURE_FLAG_CHANGED,
       description: `Flag ${key} (${flag.label}) sat til ${stage}`,
-      meta: { key, stage, previous: normalizeStageValue(previousRaw), area: flag.area },
+      meta: { key, stage, previous: normalizeStageValue(previousRaw, key), area: flag.area },
     });
     if (logError) captureApiRouteError(logError, req);
 
