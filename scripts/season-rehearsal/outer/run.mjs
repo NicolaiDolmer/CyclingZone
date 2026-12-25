@@ -118,7 +118,8 @@ export function readBeforeCutovers(steps, read) {
     if (step.op === 'fresh') off = saved[step.name];
     if (value) off = off.filter((name) => name !== key).concat(value === 'off' && SWITCHES_ON.includes(key) ? [key] : []);
     const begins = step.script === 'cutover.mjs' && /^--expect=(published|stopped|resumed|not-open)$/.test(step.args[0]);
-    return begins && !off.length ? [read, step] : [step];
+    // Red either way, but only where the cutover itself would have ended the case does this end it.
+    return begins && !off.length ? [step.goOn ? { ...read, goOn: true } : read, step] : [step];
   });
 }
 

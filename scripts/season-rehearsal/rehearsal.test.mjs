@@ -221,7 +221,7 @@ test('S3 plays every step of S1 and S2, with both switches on in every state it 
   // Nothing is lost: without the switches, S3 is S1 and S2.
   assert.deepEqual(whole.prepare.filter((step) => !PLAN.switchesOn.includes(step)), PLAN.prepare);
   const read = PLAN.switchesOn.at(-1);
-  for (const [name, steps] of whole.cases) assert.deepEqual(steps.filter((step) => step !== read), [...PLAN.cases[name], ...PLAN.switchesProof], name);
+  for (const [name, steps] of whole.cases) assert.deepEqual(steps.filter((step) => step.check !== read.check), [...PLAN.cases[name], ...PLAN.switchesProof], name);
 
   // Follow the two switches through the snapshots, as the copy does.
   const both = SWITCHES_ON;
@@ -247,8 +247,12 @@ test('S3 plays every step of S1 and S2, with both switches on in every state it 
   }
   // Both are read right before every cutover, but for the one in G11 that shows the game without gradual aging. (G12's own is in auctions.mjs.)
   const unread = whole.cases.flatMap(([name, steps]) => steps.flatMap((step, at) =>
-    step.script === 'cutover.mjs' && !/--expect=(not-due|busy|again)/.test(step.args[0]) && steps[at - 1] !== read ? [`${name}-${step.check}`] : []));
+    step.script === 'cutover.mjs' && !/--expect=(not-due|busy|again)/.test(step.args[0]) && steps[at - 1]?.check !== read.check ? [`${name}-${step.check}`] : []));
   assert.deepEqual(unread, ['G11-P10']);
+  // One failed reading in G6 is red, and the stops after it are still tried.
+  const red = playGroup('S3', { breaks: (run, step) => run === 'G6' && step.check === read.check && step.goOn });
+  assert.ok(red.of('G6').some((line) => line.startsWith(`G6-${read.check} | ikke bestået`)));
+  assert.ok(red.of('G6').some((line) => line.startsWith('G6-P17 | bestået')));
   // Only the two cases that compare with a switch off turn one off.
   const off = whole.cases.filter(([, steps]) => steps.some((step) => both.includes(step.args?.[0]?.slice(6)) && step.args[1] === '--value=off')).map(([name]) => name);
   assert.deepEqual(off, ['G12', 'G11']);
