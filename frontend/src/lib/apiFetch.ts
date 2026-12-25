@@ -38,6 +38,7 @@
 
 import { reportUnauthorizedResponse, type AuthClientLike } from "./networkErrorGuards.ts";
 import { apiUrl } from "./apiBase.ts";
+import { changesSelection, selectionChanged } from "./selectionChanged.ts";
 import { announcePreviousDateSettling, isPreviousDateSettlingResponse } from "./previousDateSettling.ts";
 
 /**
@@ -188,6 +189,8 @@ export async function apiFetch(
   }
   // #9435: ét sted for alle gem — striben øverst forklarer, at gårsdagen tælles op.
   if (isPreviousDateSettlingResponse(res.status, data)) announcePreviousDateSettling();
+  // #9392: ét sted for alle gem, der ændrer en udtagelse, så en husket trup aldrig vises bagefter.
+  if (res.ok && changesSelection(resolvedUrl, options.method)) selectionChanged();
   return { ok: res.ok, status: res.status, data };
 }
 

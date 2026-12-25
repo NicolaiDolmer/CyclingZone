@@ -27,8 +27,13 @@ export const TRAIN_NOW_CHECK_MAX_AGE_MS = 15_000;
 const trainNowClock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 // `now` (#8936 review): an injectable monotonic clock, so tests control the check's age.
-export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: () => Promise<unknown> | void; now?: () => number } = {}) {
-  const [status, setStatus] = useState<TrainNowStatus>(TRAIN_NOW_OFF);
+// `remembered` (#8389): the last answer in this login. A revisit shows it at once; the check still
+// runs, and a press always asks the server again first.
+export function useTrainNow({ onSettled, now = trainNowClock, remembered }: {
+  onSettled?: () => Promise<unknown> | void; now?: () => number;
+  remembered?: { read: () => TrainNowStatus | undefined; write: (status: TrainNowStatus) => void };
+} = {}) {
+  const [status, setStatus] = useState<TrainNowStatus>(() => remembered?.read() ?? TRAIN_NOW_OFF);
   const [result, setResult] = useState<TrainNowPressResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pressing, setPressing] = useState(false);
@@ -68,16 +73,19 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
     checkedAt.current = startedAt;
     latest.current = next;
     setStatus(next);
+    remembered?.write(next);
     return next;
-  }, [now]);
+  }, [now, remembered]);
 
   // #9156: the page waits for this first check before it shows, because the gold
   // button and the note above the tabs depend on it; a check that lands later
   // pushed the tabs and the table down. Capped, so a slow check never holds the page.
-  const [checked, setChecked] = useState(false);
+  // #8389: with a remembered answer the page shows at once; `confirmed` is this visit's own check.
+  const [checked, setChecked] = useState(() => remembered?.read() !== undefined);
+  const [confirmed, setConfirmed] = useState(false);
   useEffect(() => {
     let live = true;
-    const reveal = () => { if (live) setChecked(true); };
+    const reveal = () => { if (live) { setChecked(true); setConfirmed(true); } };
     const cap = setTimeout(reveal, TRAIN_NOW_FIRST_CHECK_WAIT_MS);
     load().catch(() => null).finally(() => { clearTimeout(cap); reveal(); });
     return () => { live = false; clearTimeout(cap); };
@@ -256,5 +264,5 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
   // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [load, onSettled, now]);
 
-  return { status, checked, result, error, pressing, running, press, reload: load };
+  return { status, checked, confirmed, result, error, pressing, running, press, reload: load };
 }

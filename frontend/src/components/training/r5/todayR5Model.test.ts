@@ -459,7 +459,8 @@ test("indsatsvaelgeren: kun et eksplicit true taender den, og effort sendes kun 
   assert.match(todayR5, /const levelsOn = r5\.effortLevels === true/, "kun et eksplicit true taender vaelgeren");
   const hook = readFileSync(join(here, "../../../lib/useTraining.js"), "utf8");
   assert.match(hook, /effort \? \{ dayType, session, effort \} : \{ dayType, session \}/, "effort sendes kun naar den er valgt");
-  assert.match(hook, /setEffortLevels\(.*\)\.effortLevels === true\)/, "manglende felt = slukket");
+  const view = readFileSync(join(here, "../../../lib/trainingView.ts"), "utf8"); // #8389: svaret foldes ud her
+  assert.match(view, /effortLevels: .*effortLevels === true/, "manglende felt = slukket");
 });
 
 // --- En linje pr. rytter (#7947, ejer 23/11) ------------------------------------

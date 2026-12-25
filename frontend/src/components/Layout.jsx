@@ -81,6 +81,7 @@ import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
 import { DESKTOP_NAV_QUERY, PHONE_NAV_FLAG_KEY, isPhoneNavOn, readCachedPhoneNav, resolvePhoneNav, writeCachedPhoneNav } from "../lib/phoneNav.ts"; // #9465
 import { menuHasNews } from "../lib/phoneMenuNews.ts"; // #9465
+import { listenForPageIntent } from "../lib/pageIntent.ts"; // #8009
 import PhoneMenu, { preloadPhoneMenu } from "./navigation/PhoneMenu.tsx"; // #9465: henter selv menuen (og React Aria), når kontakten er tændt
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 // #6915/#9073: tastaturgenvejene hentes kun, når keyboard_shortcuts_6915 er tændt for spilleren.
@@ -831,6 +832,8 @@ export default function Layout({ viewerId } = {}) {
     // Menuen hentes på forhånd på telefonen, så første tryk åbner den uden ventetid.
     if (phoneNavOn && !window.matchMedia(DESKTOP_NAV_QUERY).matches) void preloadPhoneMenu();
   }, [phoneNavOn]);
+  // #8009: hent Træning eller udtagelsen, når spilleren er på vej til den.
+  useEffect(() => listenForPageIntent(document), []);
   // #3102 etape 3: peak_planner-nav-gaten (usePlanner) udgik — Formplan er en
   // fane i Planlægnings-hubben, og fanen selv viser tom-staten ved kill-switch.
   const isWideContent = WIDE_CONTENT_ROUTES.has(location.pathname);

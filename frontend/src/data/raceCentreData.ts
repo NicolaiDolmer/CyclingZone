@@ -12,11 +12,12 @@ import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { squadOf, waitingRaceIds, type CentreSlot, type SelectionStatus, type SquadKey } from "../components/race/centre/raceCentreModel.ts";
+import { selectionQuery } from "./selectionData.ts";
 import { joinSlots, NO_ROWS, parseSelection, nonStarters, ridingDivisions, toSlot, type EntryRow, type IncidentRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
 import { queryKeys } from "./queryKeys.ts";
 import { queryOptions } from "./queryPolicy.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
-import { apiRead, useDataScope } from "./useDataScope.ts";
+import { useDataScope } from "./useDataScope.ts";
 
 const RACE_COLUMNS = "id, name, stages, stages_completed, status, league_division_id, squad";
 /** Så mange kommende etaper ses igennem efter det første løb, holdet ikke har meldt fra til. */
@@ -232,7 +233,9 @@ export function useSelectionStatuses(raceIds: readonly string[]): ReadonlyMap<st
         ...queryOptions("live"),
         queryKey: queryKeys.race.teamEntry(scope, raceId),
         enabled: ready,
-        queryFn: apiRead(runtime, scope, `/api/races/${raceId}/selection`, parseSelection),
+        // #9392: hele svaret huskes, så løbssidens udtagelse åbner med det samme; her vises kun status.
+        queryFn: selectionQuery(runtime, scope, raceId).queryFn,
+        select: parseSelection,
       })),
     };
   }, [idKey, runtime, scope, ready]);

@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import DoctorNote from "./DoctorNote";
 import { authHeaders } from "../../lib/supabase"; // #4348: kanonisk kopi
 import { apiFetch } from "../../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
+import { readSelection, rememberSelection, rememberedSelection, selectionLogin } from "../../data/selectionData.ts"; // #9392
 import { toggleRider, validateSelectionClient, partialSquadOutlook, MIN_RACE_ENTRIES } from "../../lib/raceSelectionLogic.js";
 // #5098: det ugemte udkast lever uden for komponenten, så en afmontering (et
 // fane-skift på løbssiden) ikke tager managerens arbejde med sig.
@@ -44,7 +45,8 @@ import {
   SELECTION_ABILITY_SORT_KEYS,
 } from "../../lib/lineupInsight.js";
 import SortTh from "../rider/RiderSortTh.jsx";
-import { ArrowUpIcon, ArrowDownIcon, BlockedNote, LockIcon } from "../ui/index.js";
+import { ArrowUpIcon, ArrowDownIcon, BlockedNote, Button, ErrorState, LockIcon } from "../ui/index.js";
+import RefreshStatus from "../ui/RefreshStatus.tsx"; // #9392
 import { trainNowLockCopy } from "../training/trainNowClock.ts"; // #6139
 import RiderMiniProfileModal from "../rider/RiderMiniProfileModal.jsx";
 import { useBlockedAction } from "../../lib/useBlockedAction.js";
@@ -147,55 +149,65 @@ export default function RaceSelectionPanel({
   // oprindelige mount-kald (effekten nedenfor) ignorerer stadig returvaerdien
   // bevidst: fejler den FOERSTE indlaesning, forbliver panelet skjult (uaendret
   // adfaerd, se `!data?.enabled` early-return), der er intet at laase op.
-  const loadSelection = useCallback(async () => {
+  // #9392: svaret bor i datalaget. Det sidst sete vises straks; `fresh` bliver sand, når besøgets eget
+  // svar er her. Indtil da kan intet trykkes (inert), så en ændring aldrig bygger på en gammel trup.
+  const [fresh, setFresh] = useState(false);
+  // Det sidst sete blev vist, men det friske kunne ikke hentes: så siger panelet det og kan prøve igen.
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const loginRef = useRef(0); // login'et bag det friske svar
+  const showSelection = useCallback((body) => {
+    setData(body);
+    // #5098: et ugemt udkast vinder over serverens gemte udtagelse — det er
+    // det nyeste manageren har lavet, og svaret her er netop den tilstand han
+    // var i gang med at ændre. Skåret til den rytterliste serveren svarer med
+    // NU, så en rytter der er faldet ud i mellemtiden ikke lever videre.
+    const draft = readSelectionDraft(raceId);
+    if (draft) {
+      setSel(reconcileSelectionDraft(draft, body.riders));
+    } else if (body.withdrawn && !body.did_not_start && !body.lineup_locked) {
+      setSel(EMPTY_SELECTION);
+    } else if (body.selection) {
+      setSel({
+        riderIds: body.selection.rider_ids ?? [],
+        captainId: body.selection.captain_id ?? null,
+        sprintCaptainId: body.selection.sprint_captain_id ?? null,
+        hunterId: body.selection.hunter_id ?? null,
+        freeRoleIds: body.selection.free_role_ids ?? [],
+        coCaptainId: body.selection.co_captain_id ?? null, // #7239
+        luxuryHelperId: body.selection.luxury_helper_id ?? null, // #5982
+      });
+    } else {
+      // Den huskede trup kan være ryddet i mellemtiden: et tomt svar skal også ses.
+      setSel(EMPTY_SELECTION);
+    }
+  }, [raceId]);
+  const loadSelection = useCallback(async ({ visit = false } = {}) => {
     // #3310 quality-fix: snapshottet SKAL tages FØR det første await (authHeaders()
     // kan reelt gå på netværk ved Supabase-token-refresh). Ellers kan et forældet
     // kald (race A) vågne EFTER raceId er skiftet til B og generationRef er steget,
     // læse det NYE tal som sit eget requestGeneration, og guarden matcher stadig —
     // race A's data overskriver race B's state. Se kommentaren ovenfor funktionen.
     const requestGeneration = generationRef.current;
-    // #5222 (CodeRabbit): authHeaders() er flyttet IND i try — en afvisning
-    // (getSession() kan reject'e) skal fanges, ikke undslippe og fastlåse
-    // retryReload() på "loading".
     try {
-      const headers = await authHeaders();
-      if (!headers) return false;
-      const res = await apiFetch(`${API}/api/races/${raceId}/selection`, { headers });
-      if (!res.ok) return false; // dækker også limited/unauthorized
-      const body = /** @type {any} */ (res.data);
+      const body = /** @type {any} */ (await readSelection(raceId, { visit }));
       if (requestGeneration !== generationRef.current) return false;
-      setData(body);
-      // #5098: et ugemt udkast vinder over serverens gemte udtagelse — det er
-      // det nyeste manageren har lavet, og svaret her er netop den tilstand han
-      // var i gang med at ændre. Skåret til den rytterliste serveren svarer med
-      // NU, så en rytter der er faldet ud i mellemtiden ikke lever videre.
-      const draft = readSelectionDraft(raceId);
-      if (draft) {
-        setSel(reconcileSelectionDraft(draft, body.riders));
-      } else if (body.withdrawn && !body.did_not_start && !body.lineup_locked) {
-        setSel(EMPTY_SELECTION);
-      } else if (body.selection) {
-        setSel({
-          riderIds: body.selection.rider_ids ?? [],
-          captainId: body.selection.captain_id ?? null,
-          sprintCaptainId: body.selection.sprint_captain_id ?? null,
-          hunterId: body.selection.hunter_id ?? null,
-          freeRoleIds: body.selection.free_role_ids ?? [],
-          coCaptainId: body.selection.co_captain_id ?? null, // #7239
-          luxuryHelperId: body.selection.luxury_helper_id ?? null, // #5982
-        });
-      }
+      loginRef.current = selectionLogin();
+      showSelection(body);
+      setFresh(true);
+      setRefreshFailed(false);
       return true;
     } catch {
       /* netværk — panelet forbliver skjult ved det foerste kald; en kalder der
          genindlaeser efter en mutation (autoSelect()) haandterer selv false */
       return false;
     }
-  }, [raceId]);
+  }, [raceId, showSelection]);
 
   useEffect(() => {
     generationRef.current += 1;
-    setData(null);
+    const generation = generationRef.current;
+    setFresh(false);
+    setRefreshFailed(false);
     setStatus("idle");
     // #5098 (CodeRabbit): autoStatus manglede her. Et forældet auto-udtag der
     // returnerede på stale-guarden efterlod "loading" stående, og `busy` låste
@@ -212,9 +224,18 @@ export default function RaceSelectionPanel({
     setSel(draft ?? EMPTY_SELECTION);
     setTouched(Boolean(draft));
     setRestoredDraft(Boolean(draft));
-    loadSelection();
+    const remembered = rememberedSelection(raceId);
+    if (remembered) showSelection(remembered); else setData(null);
+    loadSelection({ visit: true }).then((ok) => {
+      // Var der intet at vise, er panelet skjult som ved enhver fejlet første indlæsning.
+      if (!ok && remembered && generation === generationRef.current) setRefreshFailed(true);
+    });
     return () => { generationRef.current += 1; };
-  }, [raceId, loadSelection]);
+  }, [raceId, loadSelection, showSelection]);
+  // Et gem eller en genindlæsning er nu det sidst sete, så næste besøg åbner på den.
+  useEffect(() => {
+    if (fresh && data && data.race?.id === raceId) rememberSelection(raceId, data, loginRef.current);
+  }, [fresh, data, raceId]);
 
   // Flag OFF eller løbet ikke længere åbent → intet panel.
   if (!data?.enabled || data.race?.status !== "scheduled") return null;
@@ -581,8 +602,19 @@ export default function RaceSelectionPanel({
     setAutoStatus(reloaded ? "idle" : "reloadFailed");
   }
 
+  if (refreshFailed && !fresh) {
+    return (
+      <ErrorState
+        title={t("racePage.team.loadError")}
+        action={<Button variant="secondary" size="sm" onClick={() => { loadSelection(); }}>{t("selection.retry")}</Button>}
+      />
+    );
+  }
+
   return (
-    <section data-testid="race-selection-panel" className="bg-cz-card border border-cz-border rounded-cz overflow-hidden">
+    <>
+    <RefreshStatus waiting={!fresh} label={t("common.loading")} />
+    <section data-testid="race-selection-panel" inert={!fresh} aria-busy={!fresh} className="bg-cz-card border border-cz-border rounded-cz overflow-hidden">
       {data.withdrawn && <p className="px-4 pt-3 text-xs text-cz-warning">{t("selection.rejoinNote")}</p>}
       {/* Header: titel + tæller */}
       <div className="px-4 py-3 border-b border-cz-border flex flex-col sm:flex-row sm:items-center justify-between gap-1">
@@ -1082,6 +1114,7 @@ export default function RaceSelectionPanel({
         onClose={() => setProfileRider(null)}
       />
     </section>
+    </>
   );
 }
 

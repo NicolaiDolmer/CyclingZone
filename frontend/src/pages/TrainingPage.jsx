@@ -13,11 +13,12 @@ import { TabCount } from "../components/ui/Tabs.jsx";
 import { useState, useEffect, useMemo, useRef, useCallback, Fragment, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
-import { supabase } from "../lib/supabase";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import RiderLink from "../components/RiderLink.jsx";
 import RiderBadges from "../components/rider/RiderBadges.jsx";
 import { useTraining } from "../lib/useTraining.js";
+import RefreshStatus from "../components/ui/RefreshStatus.tsx";
+import { useRememberedTrainNow, useTrainingRoster } from "../data/trainingData.ts"; // #8389
 import { useTrainingHistory } from "../lib/useTrainingHistory.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../lib/reloadGate.js";
 import { useScouting } from "../lib/useScouting.js";
@@ -40,7 +41,6 @@ import { raceDevelopmentBeforeTraining } from "../lib/trainingDailyReceipt.ts";
 import { todayGainTotal, seasonAbilityGains, focusAbilityReceipt, latestReceiptRun, reportRowsByRider, receiptGainDay, SEASON_RECEIPT_RUNNING, SEASON_RECEIPT_NOT_STARTED, SEASON_RECEIPT_NO_DAYS, SEASON_RECEIPT_NOTE_KEY } from "../lib/trainingReport.js";
 import { formatDate } from "../lib/intl.js";
 import { formatClock24 } from "../lib/intlLocale.ts";
-import { ABILITY_SELECT, flattenAbilities } from "../lib/abilities.js";
 import FocusPanel from "../components/training/FocusPanel.jsx";
 import AssistantSuggestionsPanel from "../components/training/AssistantSuggestionsPanel.jsx";
 import { buildProgramSuggestionGroups, acceptableGroupRiderIds } from "../lib/assistantProgramSuggestions.ts";
@@ -357,12 +357,18 @@ export default function TrainingPage() {
   // fra serveren (stadie-flaget training_programs mod viewerens beta-status);
   // false = Ugeplan-fanen præcis som i dag. Efter en tildeling/celle-rettelse
   // genindlæses useTraining, så planen har ÉN kilde (riderWeekPlans).
-  const programs = useTrainingPrograms({ onChanged: training.refresh });
+  // #8580: dagsvælgerens uge; serveren afgør kontakten (available:false = ingen vælger).
+  const trainingWeek = useTrainingWeek({ enabled: true });
+  const reloadWeek = trainingWeek.reload;
+  // En ændret gruppe eller et ændret program flytter også ugens prognose.
+  const refreshTraining = training.refresh;
+  const refreshPlan = useCallback(async () => { await refreshTraining(); reloadWeek(); }, [refreshTraining, reloadWeek]);
+  const programs = useTrainingPrograms({ onChanged: refreshPlan });
   // #6000: Træningsgrupper for holdet.
-  const trainingGroups = useTrainingGroups({ onChanged: training.refresh });
+  const trainingGroups = useTrainingGroups({ onChanged: refreshPlan });
   const [programR5Actions, setProgramR5Actions] = useState(/** @type {HTMLElement | null} */ (null));
   // #4847: med flaget on ER guld-knappen "Train now" (aaben hele datoen indtil trykket).
-  const trainNow = useTrainNow({ onSettled: training.refresh });
+  const trainNow = useTrainNow({ onSettled: training.refresh, remembered: useRememberedTrainNow() });
   const [trainNowMomentOpen, setTrainNowMomentOpen] = useState(false); // #8363
   // #8363: "Se rapporten" åbner altid dagens rapport. Ny nøgle = rapporten monteres forfra
   // (i dag, dagsvisning), også hvis spilleren stod på en ældre dato eller 30 dage.
@@ -374,12 +380,9 @@ export default function TrainingPage() {
   // #5933: "Fatigue tonight: approx. X". Hentes igen hver gang planen eller
   // dagsvalget ændrer sig, så tallet følger felterne live før dagen bekræftes.
   const fatigueForecast = useFatigueForecast({ enabled: programs.cellsEnabled });
-  // #8580: dagsvælgerens uge; serveren afgør kontakten (available:false = ingen vælger).
-  const trainingWeek = useTrainingWeek({ enabled: true });
   const reloadForecast = fatigueForecast.reload;
-  const reloadWeek = trainingWeek.reload;
   const reloadDays = useCallback(() => { reloadWeek(); reloadForecast(); }, [reloadWeek, reloadForecast]);
-  useEffect(() => { reloadForecast(); }, [reloadForecast, riderWeekPlans, weekPlan, training.plans, todayRun]);
+  useEffect(() => { reloadForecast(); }, [reloadForecast, riderWeekPlans, weekPlan, training.plans, todayRun, training.readAt]);
   const forecastFor = (riderId) => fatigueForecast.entryFor(riderId);
   // #4854/#5620: traethedsgraensen. Hentes her (ikke i panelet), fordi Today-
   // fanens overblik viser samme regel som een linje (#5932, mockup pin 8).
@@ -491,8 +494,9 @@ export default function TrainingPage() {
   // SELECT-hook (training_day_runs), uafhængig af useTraining's /me-state.
   const history = useTrainingHistory();
 
-  const [riders, setRiders] = useState(/** @type {any[]} */ ([]));
-  const [ridersLoading, setRidersLoading] = useState(true);
+  // Egne ryttere med evner (#3709), fødselsdato (#3815), kontrakt (#3761) og trup (#5763); datalaget husker dem (#8389).
+  const roster = useTrainingRoster();
+  const { riders, ridersLoading } = /** @type {{ riders: any[], ridersLoading: boolean }} */ (roster);
   const [runError, setRunError] = useState(null);
   // #6740: ask before a Train now press that costs one of today's race starts.
   const [confirmTrainNow, setConfirmTrainNow] = useState(false);
@@ -585,58 +589,6 @@ export default function TrainingPage() {
   const [r5ProgramRequest, setR5ProgramRequest] = useState(/** @type {{ kind: "rider" | "group" | "limit" | "weekday"; id?: string; weekday?: string; n: number } | null} */ (null));
   const clearR5ProgramRequest = useCallback(() => setR5ProgramRequest(null), []);
 
-  // Hent egne ryttere fra Supabase — samme mønster som TeamPage.
-  useEffect(() => {
-    async function loadRiders() {
-      setRidersLoading(true);
-      try {
-        // #4160: getSession() laeser den lokale (auto-refreshede) session UDEN
-        // en netvaerkstur; getUser() lavede en ekstra GET /auth/v1/user foran
-        // hele kaeden. session.user baerer samme id, og vaernet er uaendret:
-        // udloebet/uopfriskelig session => session=null => user=null => vi
-        // stopper foer user.id. RLS validerer stadig hvert opslag server-side,
-        // saa den fjernede tur var ren latenstid, ikke et vaern.
-        const { data: { session } } = await supabase.auth.getSession();
-        const user = session?.user ?? null;
-        if (!user) return;
-        const { data: myTeam } = await supabase
-          .from("teams")
-          .select("id")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        if (!myTeam) return;
-        // #3300: is_academy medtages read-only i samme select (ingen migration,
-        // intet nyt kald) — feltet findes allerede på riders, kun mangel på
-        // visning på trænings-siden.
-        // #3709 trin 1: + de 15 evne-kolonner via det delte ABILITY_SELECT-embed
-        // (samme mønster som AuctionsPage/RidersPage). Kvitteringen skal vise hvad
-        // evnen står på NU, og uden dette embed havde rækken kun fremdrifts-
-        // procenten. Ingen ny query og ingen loft-tal: ability_caps er ikke med i
-        // ABILITY_KEYS og forlader aldrig serveren (#1162).
-        // #3721: + birthdate — Development-fanens navn+alder-række har brug for
-        // det (samme ageForSeason-helper som rytterprofilen). Ingen ny query.
-        // #3815: birthdate bærer nu OGSÅ roster-tabellens alders-kolonne.
-        // #3761: + contract_end_season — Status-cellens contractExpiring-badge
-        // (samme kolonne TeamPage allerede henter). Read-only felt på riders,
-        // ingen migration og ingen ny query.
-        // #5763: + squad — U23/JR-mærket i træningstabellen (desktop+mobil)
-        // afgøres af riders.squad, ALDRIG alder alene (spiller 25/9: ACAD-
-        // mærket forsvandt med den nye oversigt). Read-only felt, ingen
-        // migration og ingen ny query — samme kolonne SquadPage/TeamPage
-        // allerede henter server-side via effectiveSquad.
-        const { data } = await supabase
-          .from("riders")
-          .select(`id, firstname, lastname, birthdate, nationality_code, contract_end_season, primary_type, secondary_type, is_academy, squad, ${ABILITY_SELECT}`)
-          .eq("team_id", myTeam.id)
-          .order("lastname");
-        setRiders((data || []).map(flattenAbilities));
-      } finally {
-        setRidersLoading(false);
-      }
-    }
-    loadRiders();
-  }, []);
-
   // #3721: Development-fanens estimater hentes lazy — kun når fanen faktisk
   // besøges, så et besøg der aldrig åbner Development ikke sender et ekstra
   // POST /api/scouting/estimates for hele truppen. Hooken dedupliserer selv
@@ -706,6 +658,10 @@ export default function TrainingPage() {
   // button and its note above the tabs depend on it; landing after first paint, it
   // pushed the tabs and the table down (27 px, measured with a locked day).
   const isLoading = loading || !trainNow.checked;
+  // #8389: det sidst sete vises straks. Faner virker med det samme, men fanernes indhold og guld-knappen
+  // venter på besøgets friske svar. Udebliver det, siger siden det som ved enhver fejlet første læsning.
+  const waitsForFresh = !training.fresh || !roster.fresh || !trainNow.confirmed;
+  const readFailed = training.loadError || training.refreshFailed || roster.failed;
 
   // Dagligt udviklings-moment (#2484, H3): ÉN kurateret historie i stedet for
   // kun rå tal. latestRun = dagens kørsel hvis den allerede er kørt, ellers
@@ -1261,14 +1217,14 @@ export default function TrainingPage() {
   }
 
   // Spor 9 (5/12): the first read failed. Say so, instead of "training is paused".
-  if (training.loadError) {
+  if (readFailed) {
     return (
       <div className="mx-auto max-w-[1600px]">
         <PageHeader title={t("title")} />
         <ErrorState
           title={t("pageLoadError")}
           description={t("pageLoadErrorBody")}
-          action={<Button variant="secondary" size="sm" onClick={() => training.refresh()}>{t("dailyReceipt.retry")}</Button>}
+          action={<Button variant="secondary" size="sm" onClick={() => { training.refresh(); roster.refresh(); }}>{t("dailyReceipt.retry")}</Button>}
         />
       </div>
     );
@@ -1276,6 +1232,7 @@ export default function TrainingPage() {
 
   return (
     <div className="mx-auto max-w-[1600px]">
+      <RefreshStatus waiting={waitsForFresh} label={t("loading")} />
       <OnboardingTour pageKey="training" steps={trainingTourSteps} />
       <PageHeader
         title={t("title")}
@@ -1289,8 +1246,8 @@ export default function TrainingPage() {
         // stand still.
         // W1's Program shows the same button as a secondary one (see the variant above).
         actions={showHeaderTrainingActions || trainingW1
-          ? primaryButton
-          : <span ref={setProgramR5Actions} />}
+          ? primaryButton && <span className="contents" inert={waitsForFresh}>{primaryButton}</span>
+          : <span ref={setProgramR5Actions} inert={waitsForFresh} />}
         actionsInTitleRow={isMobile}
       />
 
@@ -1354,6 +1311,7 @@ export default function TrainingPage() {
           <Tab value="report">{t("tabs.report")}</Tab>
         </TabList>
 
+      <div inert={waitsForFresh} aria-busy={waitsForFresh}>
       <TabPanel value="today">
         <I18nReadyGate ns="trainingR5" fallback={<TabFallback />}><Suspense fallback={<TabFallback />}><TodayR5Lazy r5={r5Today} /></Suspense></I18nReadyGate>
       </TabPanel>
@@ -1530,6 +1488,7 @@ export default function TrainingPage() {
         <TrainingMoment latestRun={latestRun} isToday={latestIsToday} progressByRider={progress} pastRuns={pastRuns} xp={developmentXp} />
         </Suspense>
       </TabPanel>
+      </div>
       </Tabs>
 
       {/* #3721: fokus-panelet. Ét ad gangen, uden for tabellen (Modal
