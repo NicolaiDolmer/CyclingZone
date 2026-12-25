@@ -26,7 +26,7 @@ import { Section } from "../stagePageV2/ui.ts";
 import LeadProfile from "./LeadProfile.tsx";
 import { useStageProfile, type CentreDivision } from "../../../data/raceCentreData.ts";
 import { liveGroups, type CentreRace, type SelectionStatus } from "./raceCentreModel.ts";
-import { raceAction, raceHref, raceMeta, startText } from "./raceCentreText.ts";
+import { raceAction, raceHref, raceMeta, startsOnOwnToday, startText } from "./raceCentreText.ts";
 
 const riderOutBy = riderOutByJs as unknown as (story: RaceStory, at: StorySnapshot) => (riderId: string, km: number) => boolean;
 /** Resultatet skrives lidt før historien, så en manglende historie hentes igen: tæt i tre minutter,
@@ -160,7 +160,7 @@ export function NextRace({ race, divisions, nowMs, selection, today }: Shared & 
   const profile = useStageProfile(race.raceId, race.stageNumber);
   return (
     <section aria-label={race.raceName}><Section>
-      {!today && <NoRaceToday />}
+      {!today && !startsOnOwnToday(race.scheduledMs, nowMs) && <NoRaceToday />}
       <Heading
         race={race} divisions={divisions}
         badge={<Badge icon={<ClockIcon size={12} aria-hidden="true" />}>{t("raceCentre.state.upcoming")}</Badge>}

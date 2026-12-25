@@ -2,7 +2,6 @@ import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { InfoIcon } from "./ui/icons";
 import { formatDateTime } from "../lib/intl.js";
-import { RACE_TIMEZONE } from "../lib/stageScheduleConfig.js";
 import useRacePause from "../hooks/useRacePause.ts";
 import { racePauseInfoBarHiddenOnPath, shouldAnnounceRacePause } from "../lib/racePause.ts";
 
@@ -22,7 +21,7 @@ export default function RacePauseInfoBar() {
   if (!shouldAnnounceRacePause(pause) || racePauseInfoBarHiddenOnPath(pathname)) return null;
 
   const newStart = pause.newStartMs != null
-    ? formatDateTime(pause.newStartMs, { timeZone: RACE_TIMEZONE })
+    ? formatDateTime(pause.newStartMs)
     : null;
 
   return (

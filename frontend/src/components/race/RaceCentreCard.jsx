@@ -40,11 +40,10 @@ const STATE_BADGE = {
   finished: { tone: "neutral", labelKey: "raceCentre.state.finished" },
 };
 
-// Tidspunktet for etapens slot, altid renderet i København-tid (spillets faste
-// slots) — ikke i browserens zone.
-function slotTime(scheduledMs, timeZone) {
+// Tidspunktet for etapens slot i spillerens egen tid, som på Dashboard (#9090).
+function slotTime(scheduledMs) {
   if (!Number.isFinite(scheduledMs)) return "";
-  return formatClock24(scheduledMs, timeZone);
+  return formatClock24(scheduledMs);
 }
 
 function MetaLine({ children }) {
@@ -80,7 +79,6 @@ function PodiumRow({ row, t }) {
 export default function RaceCentreCard({
   card,
   t,
-  timeZone,
   filmLine = null,
   playbackPercent = 0,
   countdownLabel = null,
@@ -105,7 +103,7 @@ export default function RaceCentreCard({
             {raceName}
           </Link>
           <MetaLine>
-            {[stageLabel, formatDivisionLabel(divisionLabel), slotTime(scheduledMs, timeZone)].filter(Boolean).join("  ·  ")}
+            {[stageLabel, formatDivisionLabel(divisionLabel), slotTime(scheduledMs)].filter(Boolean).join("  ·  ")}
           </MetaLine>
         </div>
         <Badge

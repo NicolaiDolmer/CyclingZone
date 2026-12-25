@@ -4,6 +4,9 @@ import type { Page } from "@playwright/test";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
 import { FROZEN_NOW, installRaceCentre, type SceneName } from "./9723-race-centre-data.ts";
 
+// Klokkeslættene følger spillerens ur (#9090), og prøverne forventer dansk tid; GitHub kører i UTC.
+test.use({ timezoneId: "Europe/Copenhagen" });
+
 async function open(page: Page, scene: SceneName, options: { on: boolean; failSave?: boolean; lateTimeline?: boolean } = { on: true }) {
   await stabilizePage(page);
   await page.clock.setFixedTime(FROZEN_NOW);

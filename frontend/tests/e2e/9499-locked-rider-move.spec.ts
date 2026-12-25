@@ -3,6 +3,9 @@ import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, RIDERS, stabilizePage } from "./fixtures.js";
 import { wantsObject } from "../../src/preview/mockHandlers.js";
 
+// Klokkeslættene følger spillerens ur (#9090), og prøverne forventer dansk tid; GitHub kører i UTC.
+test.use({ timezoneId: "Europe/Copenhagen" });
+
 // #9499: en rytter låst af "Træn nu" beholder sin plads i dagens løb, og flyt-dialogen
 // nævner de løb, en fri rytter mister. Kører på dansk (stabilizePage).
 const LOCK_PARAMS = { rider: "Ada Pedersen", race: "Tour du Léman", time: "15:00" };

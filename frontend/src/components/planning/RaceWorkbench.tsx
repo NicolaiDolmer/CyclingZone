@@ -40,8 +40,9 @@ import TrainNowLockBanner from "../racehub/TrainNowLockBanner.tsx";
 import { trainNowLockCopy } from "../training/trainNowClock.ts";
 import { matchForScope, tacticsStartIndex, PLANNING_VIEWS, type MatchScope, type PlanningView } from "./planningViews.ts";
 import { ReadinessMark, formatShortDate } from "./planningUi.tsx";
+import { ownRaceRange } from "../../lib/ownRaceDates.ts";
 import { intlLocale } from "../../lib/intlLocale.ts";
-import { loadRaceSelection, proposeAssistantSquads, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
+import { loadRaceSelection, proposeAssistantSquads, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadLastStageStart, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
 import { timeoutSignal } from "../../lib/timeoutSignal.ts";
 import { planningLinkState } from "../../lib/planningBackLink.ts";
 import { raceGameDayLabel } from "../../lib/raceHubLogic.js";
@@ -106,7 +107,6 @@ function formatStart(iso: string | null | undefined, language: string): string |
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
-      timeZone: "Europe/Copenhagen",
     }).format(new Date(iso));
   } catch {
     return null;
@@ -280,6 +280,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [copyOpen, setCopyOpen] = useState(false);
   const [profiles, setProfiles] = useState<StageProfileRow[]>([]);
   const [profilesLoading, setProfilesLoading] = useState(true);
+  const [lastStart, setLastStart] = useState<string | null>(null);
   // Ruteprofilens etape (0-baseret); Taktik foelger den, saa der kun er én etapevaelger.
   const [stageIndex, setStageIndex] = useState(0);
   // Har spilleren selv valgt etape? Ellers aabner Taktik paa den naeste, der kan faa taktik (som loebssiden).
@@ -369,6 +370,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setExpectedLoad(null);
     loadExpectedLoad(race.id).then((map) => {
       if (gen === generation.current) setExpectedLoad(map);
+    });
+    setLastStart(null);
+    loadLastStageStart(race.id).then((at) => {
+      if (gen === generation.current) setLastStart(at);
     });
     loadStageProfiles(race.id).then((rows) => {
       if (gen !== generation.current) return;
@@ -744,6 +749,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     .map((r) => ({ race: r, riders: entries.filter((e) => e.raceId === r.id) }))
     .filter((s) => s.riders.length > 0);
   const start = formatStart(data?.race?.scheduled_for, i18n.language);
+  const ownDates = ownRaceRange(raceStart, raceEnd, data?.race?.scheduled_for, lastStart);
   // Nedtaelling til start ("om 12 t"), som paamindelsen og loebssiden viser den. Kun for et aabent loeb.
   const hoursLeft = data?.race?.status === "scheduled" && !data?.lineup_locked ? hoursUntil(data?.race?.scheduled_for, Date.now()) : null;
   const countdown = hoursLeft != null ? (() => {
@@ -1236,9 +1242,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             {[
               start ? t("race.starts", { when: start }) : null,
               countdown,
-              raceStart && raceEnd && raceEnd !== raceStart
-                ? `${formatShortDate(raceStart, i18n.language, false)} - ${formatShortDate(raceEnd, i18n.language, false)}`
-                : null,
+              ownDates ? ownDates.map((day) => formatShortDate(day, i18n.language, false)).join(" - ") : null,
               cls || null,
               race.stages > 1 ? t("raceList.stages", { count: race.stages }) : t("raceList.oneDay"),
               state === "ready" && !withdrawnLocked ? t("race.picked", { picked: sel.riderIds.length, max: size.max }) : null,

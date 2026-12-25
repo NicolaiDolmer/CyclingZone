@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "Race times follow your own clock",
+        "body": "The race page, Race Centre and Planning now show start times in your own time zone, just like the dashboard. Before, they were shown in Danish time."
+      },
+      "da": {
+        "title": "Løbstider følger dit eget ur",
+        "body": "Løbssiden, Løbscenteret og Planlægning viser nu starttider i din egen tidszone, ligesom Dashboard. Før stod de i dansk tid."
+      },
+      "refs": [
+        9090
+      ]
+    }
+  ]
+}
