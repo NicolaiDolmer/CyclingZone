@@ -8,7 +8,7 @@ const isPhone = () => test.info().project.name.startsWith("mobile");
 const first = PLANNING_SEASON_SEED.races.find((r) => r.id === "wb-piceno")!;
 const START: Record<string, string> = { "wb-piceno": "11", "wb-dender": "16", "wb-crit": "18" };
 
-async function open(page: Page, today: string[], full = false) {
+async function open(page: Page, today: string[], { full = false, lang = "da" } = {}) {
   const answer = (pattern: string, body: (url: URL) => unknown) => page.route(pattern, (route: Route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, body(new URL(route.request().url()))));
   await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true } }));
@@ -22,6 +22,7 @@ async function open(page: Page, today: string[], full = false) {
   await answer("**/rest/v1/race_stage_schedule?*in.*", () => today.map((race_id) => ({ race_id, stage_number: 1, scheduled_at: `${PLANNING_PREVIEW_TODAY}T${START[race_id]}:00:00Z` })));
   await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T08:30:00Z`));
   await login(page);
+  await page.addInitScript((l) => localStorage.setItem("cz_lang", l), lang); // først efter login, som kender de danske felter
   await page.goto("/planning/workbench?race=wb-preview&show=week");
   await expect(page.getByTestId("planning-week-board")).toBeVisible();
 }
@@ -60,15 +61,15 @@ test("ingen løb i dag: linjen vises ikke", async ({ page }) => {
 
 test("Telefon: er alle trupper fulde, står det, og der er ingen knap", async ({ page }) => {
   test.skip(!isPhone(), "computeren viser status pr. løb");
-  await open(page, ["wb-piceno", "wb-dender"], true);
+  await open(page, ["wb-piceno", "wb-dender"], { full: true });
   const line = page.getByTestId("planning-today-line");
   await expect(line).toContainText("Alle trupper er klar");
   await expect(line.getByRole("button")).toHaveCount(0);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/bygget-klar-da.png` });
 });
 
 test("engelsk: klokkeslættet står i 24 timer som resten af siden", async ({ page }) => {
   test.skip(isPhone(), "telefonen viser ikke tider på linjen");
-  await page.addInitScript(() => localStorage.setItem("cz_lang", "en"));
-  await open(page, ["wb-dender"]);
+  await open(page, ["wb-dender"], { lang: "en" });
   await expect(page.getByTestId("planning-today-line")).toContainText(/^Today · 1 race\d{2}:00 Omloop van de Denderstreek · 3 missing$/);
 });
