@@ -9,7 +9,8 @@
 //
 // Tabellen ejer kun visningen (sortering, hvilke ordrer er åbne). Cellernes kontroller og
 // reglerne (hvem må hvad, låst etape, udgået rytter) kommer færdige fra værten.
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useTableFit } from "./useTableFit.ts";
 import { RiderLink } from "../race/stagePageV2/ui.ts";
 import { Flag as FlagJs } from "../Flag.jsx";
 import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
@@ -96,8 +97,14 @@ export interface TacticsRiderTableProps {
 
 type SortKey = "rider" | "role" | "rating" | "form" | "match" | "fatigue";
 
-const TH = `px-1.5 py-1.5 text-left text-2xs font-medium uppercase tracking-wider text-cz-3 whitespace-nowrap ${SENTENCE_CASE}`;
-const TD = "px-1.5 py-2 align-top";
+// Trinene (tight, tighter, tightest, split-words) sættes af useTableFit, kun når tabellen ellers ville ryge ud over kortet.
+const LONG_WORDS = "group-data-split-words/fit:hyphens-auto group-data-split-words/fit:wrap-anywhere";
+const TH = `px-1.5 py-1.5 text-left text-2xs font-medium uppercase tracking-wider text-cz-3 whitespace-nowrap group-data-tight/fit:px-1 group-data-tight/fit:align-bottom group-data-tight/fit:leading-tight group-data-tight/fit:whitespace-normal group-data-tighter/fit:tracking-normal ${SENTENCE_CASE}`;
+/** Et kort ord som "Vorm" deles aldrig, heller ikke når de lange gør. */
+const th = (label: string) => (label.length > 8 ? `${TH} ${LONG_WORDS}` : TH);
+const TD = "px-1.5 py-2 align-top group-data-tight/fit:px-1 group-data-tighter/fit:px-0.5";
+const TWO_LINES = "[&_svg]:shrink-0 group-data-tight/fit:[&_button]:h-auto! group-data-tight/fit:[&_button]:min-h-7 [@media(pointer:coarse)]:group-data-tight/fit:[&_button]:min-h-11 group-data-tight/fit:[&_button]:whitespace-normal! group-data-tight/fit:[&_button]:py-1 group-data-tight/fit:[&_button]:text-left group-data-tighter/fit:[&_button]:gap-1 group-data-tighter/fit:[&_button]:px-1.5";
+const EFFORT_TWO_LINES = "group-data-tightest/fit:[&_button]:whitespace-normal! group-data-tightest/fit:[&_button]:px-1! group-data-tightest/fit:[&_button_span]:whitespace-normal!";
 
 function NumPlate({ value, scale = "rating" }: { value: number | null; scale?: string }) {
   if (value == null) return <span className="text-cz-3">—</span>;
@@ -135,8 +142,8 @@ export function DayLoadCell({ load, label }: { load: DayLoad | null; label: (loa
   const tone = dayLoadTone(load);
   const cls = tone === "red" ? "text-cz-danger" : tone === "amber" ? "text-cz-warning" : "text-cz-2";
   return (
-    <span data-day-load={load} className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold ${cls}`}>
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <span data-day-load={load} className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold group-data-tightest/fit:whitespace-normal ${cls}`}>
+      <svg className="shrink-0" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={ARROW_PATH[DAY_LOAD_ARROW[load]]} />
       </svg>
       {label(load)}
@@ -180,9 +187,9 @@ export function TacticsWarningLine({ text, className = "" }: { text: string | nu
 /** Navnecellen (ejerens faste regel 17/11): flag + hover-ikon + navn på én linje, typen aldrig i navnet. */
 function Name({ row }: { row: TacticsRiderRow }) {
   return (
-    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap" title={row.name ?? undefined}>
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap group-data-tight/fit:whitespace-normal" title={row.name ?? undefined}>
       {row.nation && <Flag code={row.nation} className="shrink-0" />}
-      <RiderLink id={row.id} className="min-w-0 truncate text-cz-1 underline decoration-dotted decoration-cz-3 underline-offset-4 hover:text-cz-accent-t">{row.name || "—"}</RiderLink>
+      <RiderLink id={row.id} className="min-w-0 truncate group-data-tight/fit:inline-flex group-data-tight/fit:items-center group-data-tight/fit:overflow-visible group-data-tight/fit:whitespace-normal text-cz-1 underline decoration-dotted decoration-cz-3 underline-offset-4 hover:text-cz-accent-t">{row.name || "—"}</RiderLink>
       {row.marks}
     </span>
   );
@@ -202,8 +209,8 @@ function sortValue(row: TacticsRiderRow, key: SortKey): string | number {
 function SortTh({ label, sortKey, sort, onSort, right = false }: { label: string; sortKey: SortKey; sort: { key: SortKey; dir: 1 | -1 } | null; onSort: (k: SortKey) => void; right?: boolean }) {
   const active = sort?.key === sortKey;
   return (
-    <th className={`${TH} ${right ? "text-right" : ""}`} aria-sort={active ? (sort!.dir === 1 ? "ascending" : "descending") : "none"}>
-      <button type="button" onClick={() => onSort(sortKey)} className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-cz-1 ${active ? "text-cz-1" : ""} ${SENTENCE_CASE}`}>
+    <th className={`${th(label)} ${right ? "text-right" : ""}`} aria-sort={active ? (sort!.dir === 1 ? "ascending" : "descending") : "none"}>
+      <button type="button" onClick={() => onSort(sortKey)} className={`inline-flex items-center gap-1 [&_svg]:shrink-0 uppercase tracking-wider group-data-tighter/fit:tracking-normal hover:text-cz-1 ${right ? "text-right" : "text-left"} ${active ? "text-cz-1" : ""} ${SENTENCE_CASE}`}>
         {label}
         {active && (sort!.dir === 1 ? <ArrowUpIcon size={10} aria-hidden="true" /> : <ArrowDownIcon size={10} aria-hidden="true" />)}
       </button>
@@ -255,11 +262,13 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
   const hasOrders = (row: TacticsRiderRow) => !!(row.parts?.length || row.extra || row.steps);
   const span = 11;
   // Smalt panel: uden fælles rutedele (#7417) har hver rytter sine egne, så gitteret følger den rytter, der har flest.
+  const fit = useRef<HTMLDivElement | null>(null);
+  useTableFit(fit);
   const narrowParts = partLabels.length || Math.max(1, ...rows.map((row) => row.parts?.length ?? 0));
 
   return (
     <div className="@container">
-      <div className="hidden @4xl:block">
+      <div ref={fit} className="group/fit hidden @4xl:block">
         <table data-sortable className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-cz-border">
@@ -269,11 +278,11 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
               <SortTh label={columns.form} sortKey="form" sort={sort} onSort={onSort} right />
               <SortTh label={columns.routeMatch} sortKey="match" sort={sort} onSort={onSort} right />
               <SortTh label={columns.fatigueNow} sortKey="fatigue" sort={sort} onSort={onSort} right />
-              <th className={TH}>{columns.today}</th>
-              <th className={TH}>{columns.effort}</th>
-              <th className={TH}>{columns.orders}</th>
-              <th className={TH}>{columns.lock}</th>
-              <th className={TH}>{columns.dayLoad}</th>
+              <th className={th(columns.today)}>{columns.today}</th>
+              <th className={th(columns.effort)}>{columns.effort}</th>
+              <th className={th(columns.orders)}>{columns.orders}</th>
+              <th className={th(columns.lock)}>{columns.lock}</th>
+              <th className={th(columns.dayLoad)}>{columns.dayLoad}</th>
             </tr>
           </thead>
           <tbody>
@@ -281,8 +290,8 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
               const shown = hasOrders(row) && (allOrders || open[row.id] === true);
               return [
                 <tr key={row.id} data-tactics-rider={row.id} className={shown || row.warning ? "" : "border-b border-cz-border"}>
-                  <td className={`${TD} max-w-[200px] font-medium`}><Name row={row} /></td>
-                  <td className={TD}>{row.roleButton}</td>
+                  <td className={`${TD} ${LONG_WORDS} max-w-[200px] font-medium`}><Name row={row} /></td>
+                  <td className={`${TD} ${TWO_LINES} ${LONG_WORDS}`}>{row.roleButton}</td>
                   <td className={`${TD} text-right`}><NumPlate value={row.rating} /></td>
                   <td className={`${TD} text-right`}><NumPlate value={row.form} /></td>
                   <td className={`${TD} text-right`}>
@@ -290,7 +299,7 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                   </td>
                   <td className={`${TD} text-right`}><FatiguePlate value={row.fatigue} /></td>
                   <td className={`${TD} max-w-[130px] text-xs text-cz-1`}>{row.today}</td>
-                  <td className={TD}>{row.effort}</td>
+                  <td className={`${TD} ${EFFORT_TWO_LINES}`}>{row.effort}</td>
                   <td className={TD}>
                     {hasOrders(row) && (
                       <button

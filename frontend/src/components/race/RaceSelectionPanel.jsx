@@ -925,6 +925,8 @@ export default function RaceSelectionPanel({
 
       {/* Roller + gem */}
       <div className="px-4 py-3 border-t border-cz-border space-y-3">
+        {/* Ejer 25/12 (Refs #8355): reglen står over felterne, men kun i løb, hvor en sprinter er nok. */}
+        {data.sprint_leader_allowed === true && !fullyTrainNowLocked && <p data-testid="captain-or-sprinter" className="mb-2 text-xs text-cz-2">{t("selection.captainOrSprinter")}</p>}
         <div className="flex flex-wrap gap-3">
           <RoleSelect
             label={t("selection.captain")}
@@ -935,7 +937,7 @@ export default function RaceSelectionPanel({
             onChange={(v) => setRole("captainId", v)}
           />
           <RoleSelect
-            label={t("selection.sprintCaptain")}
+            label={t(data.sprint_leader_allowed === true ? "selection.sprinterEnough" : "selection.sprintCaptain")}
             value={sel.sprintCaptainId}
             riders={selectedRiders}
             emptyLabel={t("selection.noRole")}

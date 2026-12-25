@@ -1045,6 +1045,8 @@
     "minHint": "Minimum {min} coureurs pour prendre le départ.",
     "captain": "Leader",
     "sprintCaptain": "Sprinteur (facultatif)",
+    "sprinterEnough": "Sprinteur",
+    "captainOrSprinter": "Choisis un leader ou un sprinteur. Tu peux aussi choisir les deux.",
     "coCaptain": "Co-leader (facultatif)",
     "coCaptainHint": "Protégé comme le leader. Le leader est aidé en premier.",
     "luxuryHelper": "Équipier de luxe (facultatif)",
@@ -1470,6 +1472,9 @@
       "roleScopeLabel": "S'applique à",
       "roleScopeRest": "De l'étape {number} à la fin de la course",
       "roleScopeStageOnly": "Étape {number} uniquement",
+      "captainHowLong": "{name} est leader. Combien de temps dure le changement ?",
+      "captainThisStage": "Cette étape seulement",
+      "captainRestOfRace": "Reste de la course",
       "roleExclusiveNote": "Un leader, un sprinteur et un chasseur d'échappée à la fois. Le coureur qui avait le rôle devient équipier.",
       "roleExclusiveNoteScoped": "Un leader, un sprinteur et un chasseur d'échappée à la fois. Le coureur qui avait le rôle devient équipier sur les mêmes étapes. Les étapes précédentes gardent leurs rôles.",
       "roleWhy": {

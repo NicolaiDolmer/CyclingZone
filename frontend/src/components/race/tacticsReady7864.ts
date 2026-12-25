@@ -8,7 +8,7 @@ export type TeamPlanOrder = { riders?: TeamPlanRow[] } & Record<string, unknown>
 type TacticsRole = StagePlanRole | 'luxury_helper';
 export type TeamPlanRoleChange = { riderId: string; role: TacticsRole };
 export type TeamPlanResult = { kind: TeamPlanKind; target: TeamPlanRider | null; order: TeamPlanOrder & { riders: TeamPlanRow[] }; roles: Record<string, StagePlanRole>; roleChanges: TeamPlanRoleChange[]; editableRiderIds: string[]; sourceRoles: Record<string,TacticsRole> };
-export type TeamPlanChoice = {raceId:string;stage:number;kind:TeamPlanKind;fingerprint:string;sourceRoles:Record<string,TacticsRole>};
+export type TeamPlanChoice = {raceId:string;stage:number;kind:TeamPlanKind;fingerprint:string;sourceRoles:Record<string,TacticsRole>;/** Rytteren, spilleren valgte i kortet. */pickedId?:string|null};
 export const TEAM_PLAN_KINDS: readonly TeamPlanKind[] = ['gc', 'stage', 'sprint', 'break', 'save'];
 export const TACTICS_READY_FLAG = 'tactics_ready_7864';
 
@@ -100,6 +100,23 @@ export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked
     next = {...next,riders:next.riders.map(row=>row.rider_id===rider.rider_id?{...row,...legacyOrderFromPlan(plan)}:row)};
   }
   return {kind,target,order:next,roles,roleChanges,editableRiderIds:available.map(r=>r.rider_id),sourceRoles};
+}
+
+/** Planerne, der kræver en bestemt rolle, og rollen, en rytter får, når spilleren vælger ham i kortet. */
+export const TEAM_PLAN_PICK_ROLE: Readonly<Partial<Record<TeamPlanKind, TacticsRole>>> = Object.freeze({ gc:'captain', sprint:'sprint_captain' });
+/** Holdplanen, som den bliver, når `riderId` får planens rolle på etapen. null = den kan ikke lægges, fx fordi ruten mangler. */
+export function teamPlanWithRider(kind: TeamPlanKind, riderId: string, input: Parameters<typeof buildTeamPlan>[1]): TeamPlanResult | null {
+  const role = TEAM_PLAN_PICK_ROLE[kind];
+  if (!role) return null;
+  const sourceRoles = Object.fromEntries(input.riders.map(r=>[r.rider_id, r.rider_id===riderId ? role : input.sourceRoles?.[r.rider_id] ?? r.role]));
+  const plan = buildTeamPlan(kind,{...input,sourceRoles});
+  if (!plan) return null;
+  // Serveren afviser en delt kaptajn uden en kaptajn, så den eneste kaptajn kan ikke blive sprinter dér.
+  const active = Object.values(Object.fromEntries(plan.editableRiderIds.map(id=>[id,plan.roles[id]])));
+  // En udgået kaptajn tæller stadig som kaptajn på serveren.
+  if (active.includes('co_captain') && !active.includes('captain') && !input.riders.some(r=>r.abandoned && r.baseRole==='captain')) return null;
+  // De oprindelige roller huskes uden valget, så et andet kort giver rytteren hans rolle tilbage.
+  return {...plan, sourceRoles: Object.fromEntries(input.riders.map(r=>[r.rider_id, tacticsRole(input.sourceRoles?.[r.rider_id] ?? r.role)]))};
 }
 
 export type TaskCostWord = 'easy' | 'medium' | 'hard' | 'veryHard';

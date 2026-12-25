@@ -85,7 +85,7 @@
     },
     "sprint": {
       "name": "Spurt",
-      "description": "Holdet sparer sprinteren til målet og kører spurttog de sidste 10 km.",
+      "description": "Holdet sparer sprinteren til målet og kører leadout-tog de sidste 10 km.",
       "named": "Spurt til {name}"
     },
     "break": {
@@ -113,7 +113,7 @@
       "leaderFinal": "Sparer sig og kører for et resultat på de sidste 10 km. Et angreb vælger du selv.",
       "ownResult": "Kører sit eget løb for et resultat.",
       "breakaway": "Prøver at komme med i udbruddet.",
-      "sprintTrain": "Din sprinter skal have et tog på de sidste 10 km.",
+      "sprintTrain": "Din sprinter skal have et leadout-tog på de sidste 10 km.",
       "sprinter": "Sparer sig til finalen.",
       "sprinterMountain": "Bjergetape: han sparer sig og kører i mål med grupettoen.",
       "helperClimb": "Arbejder for kaptajnen og kører tempo på dagens sidste stigning.",
@@ -152,7 +152,7 @@
     "huntPrice": { "sprint": "{price}, plus lidt pr. spurt", "kom": "{price}, plus lidt pr. stigning" },
 
     "huntOffNote": "Pointjagt er slået fra i dette løb, så han kører i læ på den del af planen.",
-    "rulesNote": "Udbrud kan kun være første opgave. Grupetto, kør i mål og sprinttog kommer altid sidst.",
+    "rulesNote": "Udbrud kan kun være første opgave. Grupetto, kør i mål og leadout kommer altid sidst.",
     "switchNote": {
       "climb": {
         "start": "De sidste 10 km begynder på en stigning her, så trin {number} starter ved foden af den.",
@@ -184,7 +184,7 @@
       "follow_moves": "Følg angrebene",
       "attack": "Angrib",
       "ride_for_result": "Kør for resultat",
-      "sprint_train": "Sprinttog",
+      "sprint_train": "Leadout",
       "grupetto": "Grupetto",
       "ride_in": "Kør roligt i mål",
       "hunt_points": "Hent point i spurterne",
@@ -1026,6 +1026,8 @@
     "minHint": "Mindst {min} ryttere for at stille op.",
     "captain": "Kaptajn",
     "sprintCaptain": "Sprinter (valgfri)",
+    "sprinterEnough": "Sprinter",
+    "captainOrSprinter": "Vælg en kaptajn eller en sprinter. Du kan også vælge begge.",
     "coCaptain": "Delt kaptajn (valgfri)",
     "coCaptainHint": "Beskyttet som kaptajnen. Kaptajnen får hjælp først.",
     "luxuryHelper": "Luksushjælper (valgfri)",
@@ -1264,9 +1266,9 @@
       "generic": "Kunne ikke gemme intentionerne. Prøv igen.",
       "stage_roles_conflict": "Taktikken er ændret i et andet vindue. Den nyeste udgave er hentet. Tjek den og gem igen.",
       "team_orders_grupetto_with_break": "En rytter på Grupetto kan ikke forsøge udbrud.",
-      "team_orders_grupetto_with_train": "En rytter på Grupetto kan ikke køre i sprint-toget.",
+      "team_orders_grupetto_with_train": "En rytter på Grupetto kan ikke køre i leadout-toget.",
       "team_orders_work_with_break": "En rytter der arbejder for lederen, kan ikke forsøge udbrud.",
-      "team_orders_train_with_break": "En rytter i sprint-toget kan ikke forsøge udbrud.",
+      "team_orders_train_with_break": "En rytter i leadout-toget kan ikke forsøge udbrud.",
 
       "stage_plan_unknown_task": "En af opgaverne findes ikke i dette løb. Vælg en anden opgave, og gem igen.",
 
@@ -1279,9 +1281,9 @@
     }
   },
   "tacticsOrders": {
-    "blocked": { "notWithGrupetto": "Ikke sammen med Grupetto.", "notWithWork": "En rytter der arbejder for lederen, kan ikke gå med i udbrud.", "notWithBreak": "Ikke når han forsøger udbrud.", "notWithTrain": "Sprint-toget bliver i feltet til finalen." },
+    "blocked": { "notWithGrupetto": "Ikke sammen med Grupetto.", "notWithWork": "En rytter der arbejder for lederen, kan ikke gå med i udbrud.", "notWithBreak": "Ikke når han forsøger udbrud.", "notWithTrain": "Leadout-toget bliver i feltet til finalen." },
     "pickOne": "Vælg én",
-    "timeTrialNoRoadOrders": "Tidskørsler køres mod uret. Udbrud, tog og angrebsordrer gælder ikke her, så de er skjult. Dine indsatsvalg gælder stadig.",
+    "timeTrialNoRoadOrders": "Tidskørsler køres mod uret. Udbrud, leadout og angrebsordrer gælder ikke her, så de er skjult. Dine indsatsvalg gælder stadig.",
     "title": "Taktik",
     "locksAt": "Låser {time}",
     "locked": "Låst",
@@ -1337,16 +1339,16 @@
     "save": "Gem taktik",
     "saving": "Gemmer…",
     "saved": "Taktikken er gemt.",
-    "leadout": "Sprint-tog",
-    "leadoutAria": "{name} kører i sprint-toget",
+    "leadout": "Leadout",
+    "leadoutAria": "{name} kører i leadout-toget",
     "standardPrefix": "Standard: {role}",
     "todayPrefix": "I dag: {today}",
     "today": {
       "ridesRole": "kører sin rolle",
       "tryBreak": "forsøger udbruddet",
       "stayInBunch": "bliver i feltet",
-      "joinTrain": "kører sprint-toget",
-      "leaveTrain": "ude af sprint-toget",
+      "joinTrain": "kører leadout-toget",
+      "leaveTrain": "ude af leadout-toget",
       "effort": {
         "protect": "arbejder",
         "normal": "normal indsats",
@@ -1451,12 +1453,15 @@
       "roleScopeLabel": "Gælder for",
       "roleScopeRest": "Etape {number} og løbet ud",
       "roleScopeStageOnly": "Kun etape {number}",
+      "captainHowLong": "{name} er kaptajn. Hvor længe gælder skiftet?",
+      "captainThisStage": "Kun denne etape",
+      "captainRestOfRace": "Resten af løbet",
       "roleExclusiveNote": "Én kaptajn, én sprinter og én udbrudsjæger ad gangen. Rytteren der havde rollen bliver hjælper.",
       "roleExclusiveNoteScoped": "Én kaptajn, én sprinter og én udbrudsjæger ad gangen. Rytteren der havde rollen bliver hjælper på de samme etaper. Tidligere etaper beholder deres roller.",
       "roleWhy": {
         "captain": "Holdet kører for ham, og han får beskyttelsen.",
         "co_captain": "Beskyttet som kaptajnen. Kaptajnen får hjælp først.",
-        "sprint_captain": "Han får sprint-toget og optrækket.",
+        "sprint_captain": "Han får leadout-toget.",
         "hunter": "Han jagter udbruddet.",
         "helper": "Han arbejder for lederne.",
         "free_role": "Han kører sit eget løb.",

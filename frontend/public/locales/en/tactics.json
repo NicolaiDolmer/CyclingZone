@@ -26,10 +26,22 @@
   "plan": {
     "gc": "Everyone rides for your GC leader and keeps him out of trouble.",
     "stage": "The team works for the rider who suits today's route best.",
-    "sprint": "The team saves him for the finish, with a train in the last 10 km.",
+    "sprint": "The team saves him for the finish, with a lead-out train in the last 10 km.",
     "break": "Two riders try the break. The rest ride easy.",
     "save": "Everyone rides in. Lowest fatigue tonight.",
-    "lockedConflict": "Unlock {name} to use this plan. It changes his role."
+    "lockedConflict": "Unlock {name} to use this plan. It changes his role.",
+    "needCaptain": "This plan needs a captain.",
+    "pickCaptain": "Pick a captain",
+    "needSprinter": "Pick who the team sprints for.",
+    "pickSprinter": "Pick a sprinter",
+    "gcPickTitle": "Who does the team ride for on stage {number}?",
+    "gcPickTitleOneDay": "Who does the team ride for?",
+    "gcPickNote": "He becomes captain on stage {number}. He keeps his role on the other stages.",
+    "gcPickNoteOneDay": "He becomes captain.",
+    "sprintPickTitle": "Who does the team sprint for on stage {number}?",
+    "sprintPickTitleOneDay": "Who does the team sprint for?",
+    "sprintPickNote": "He becomes Sprinter on stage {number}. He keeps his role on the other stages.",
+    "sprintPickNoteOneDay": "He becomes Sprinter."
   },
   "col": {
     "rider": "Rider",
@@ -65,7 +77,7 @@
     "tooManyTasks": "He can have three tasks at most.",
     "nothingAfter": "No other task can follow this one.",
     "tryBreak": "Try the break",
-    "sprintTrain": "Sprint train",
+    "sprintTrain": "Lead-out",
     "notForRole": "Not for this role.",
     "noSprintCaptain": "No rider has the Sprinter role.",
     "trainAfterBreak": "A rider in the break can't lead out the sprint.",

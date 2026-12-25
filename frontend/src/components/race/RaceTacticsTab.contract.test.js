@@ -70,7 +70,7 @@ test("rollen redigeres for resten af løbet, aldrig pr. etape og aldrig i et <se
   // #6095 (beta): "etape N og løbet ud" = ulåste etaper >= den åbne; "kun etape N"
   // = kun den åbne. Aldrig en etape FØR den åbne.
   assert.match(source, /applyRoleForRest\(\{ matrix: m, riderId, role, stages \}\)/);
-  assert.match(source, /roleScopeChoice === "stage" \? \[activeStage\] : editableStages\.filter\(\(sn\) => sn >= activeStage\)/);
+  assert.match(source, /scope === "stage" \? \[activeStage\] : editableStages\.filter\(\(sn\) => sn >= activeStage\)/);
   assert.match(source, /: editableStages;/);
   // Rollerne kommer fra den delte liste, ikke fra en lokal opremsning i fladen.
   assert.match(source, /SELECTABLE_ROLES\.map/);

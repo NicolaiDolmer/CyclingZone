@@ -29,7 +29,19 @@
     "sprint": "Het team spaart hem voor de finish, met een trein in de laatste 10 km.",
     "break": "Twee renners proberen de vlucht. De rest rijdt rustig.",
     "save": "Iedereen rijdt binnen. Minste vermoeidheid vanavond.",
-    "lockedConflict": "Ontgrendel {name} om dit plan te gebruiken. Het verandert zijn rol."
+    "lockedConflict": "Ontgrendel {name} om dit plan te gebruiken. Het verandert zijn rol.",
+    "needCaptain": "Dit plan heeft een kopman nodig.",
+    "pickCaptain": "Kies kopman",
+    "needSprinter": "Kies voor wie de ploeg sprint.",
+    "pickSprinter": "Kies sprinter",
+    "gcPickTitle": "Voor wie rijdt de ploeg in etappe {number}?",
+    "gcPickTitleOneDay": "Voor wie rijdt de ploeg?",
+    "gcPickNote": "Hij wordt kopman in etappe {number}. In de andere etappes houdt hij zijn rol.",
+    "gcPickNoteOneDay": "Hij wordt kopman.",
+    "sprintPickTitle": "Voor wie sprint de ploeg in etappe {number}?",
+    "sprintPickTitleOneDay": "Voor wie sprint de ploeg?",
+    "sprintPickNote": "Hij wordt Sprinter in etappe {number}. In de andere etappes houdt hij zijn rol.",
+    "sprintPickNoteOneDay": "Hij wordt Sprinter."
   },
   "col": {
     "rider": "Renner",

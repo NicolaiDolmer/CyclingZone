@@ -29,7 +29,19 @@
     "sprint": "El equipo lo guarda para el final, con un tren en los últimos 10 km.",
     "break": "Dos corredores intentan la escapada. El resto rueda tranquilo.",
     "save": "Todos ruedan hasta meta. Menos fatiga esta noche.",
-    "lockedConflict": "Desbloquea a {name} para usar este plan. Cambia su rol."
+    "lockedConflict": "Desbloquea a {name} para usar este plan. Cambia su rol.",
+    "needCaptain": "Este plan necesita un jefe de filas.",
+    "pickCaptain": "Elegir jefe de filas",
+    "needSprinter": "Elige para quién esprinta el equipo.",
+    "pickSprinter": "Elegir sprinter",
+    "gcPickTitle": "¿Para quién corre el equipo en la etapa {number}?",
+    "gcPickTitleOneDay": "¿Para quién corre el equipo?",
+    "gcPickNote": "Será jefe de filas en la etapa {number}. En las demás etapas conserva su rol.",
+    "gcPickNoteOneDay": "Será jefe de filas.",
+    "sprintPickTitle": "¿Para quién esprinta el equipo en la etapa {number}?",
+    "sprintPickTitleOneDay": "¿Para quién esprinta el equipo?",
+    "sprintPickNote": "Será Sprinter en la etapa {number}. En las demás etapas conserva su rol.",
+    "sprintPickNoteOneDay": "Será Sprinter."
   },
   "col": {
     "rider": "Corredor",
