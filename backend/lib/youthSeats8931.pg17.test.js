@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { openServer, transport } from "./__fixtures__/trainingRaceSlot9248Schema.js";
 import { repairSeatStandings, showSeatInStandings } from "./youthSeatStanding.ts";
 import {
-  A, B, MID, NOW, RACE, RECOMPUTE, REQUEST, S7, SETTLE, SIZE, addRiders, enter, entered, finishRace, group, migrate, migrateStandings, recompute, request, requestArgs, requests, result,
+  A, AUTO_REQUEST, B, MID, NOW, RACE, RECOMPUTE, REQUEST, S7, SETTLE, SIZE, addRiders, enter, entered, finishRace, group, migrate, migrateStandings, recompute, request, requestArgs, requests, result,
   seed, setTrainOnly, settleArgs, startRace, team, trainOnly, waiting, withdraw,
 } from "./__fixtures__/youthSeats8931World.js";
 
@@ -168,6 +168,27 @@ test("skift til Kun træning samtidig med pladsen venter på pladsen, og manager
   await choosing;
   assert.ok((await group(db, A)).includes(4));
   assert.equal(await trainOnly(db, 4), true);
+}));
+
+test("automatisk tilmelding, mens Kun træning gemmes: valget står, uanset hvem der er først", { skip }, (t) => withWorld(t, async ({ db, connect, blocked }) => {
+  const OPT_OUT = "INSERT INTO public.team_youth_race_opt_outs(team_id,squad) VALUES ($1,'junior') ON CONFLICT DO NOTHING";
+  const a = await connect(), b = await connect();
+  // Valget er ved at blive gemt: tilmeldingen venter på det og giver ingen plads.
+  await a.query("BEGIN");
+  await a.query(OPT_OUT, [team(4)]);
+  const joining = b.query(AUTO_REQUEST, requestArgs(4));
+  await blocked();
+  await a.query("COMMIT");
+  assert.deepEqual((await joining).rows[0].r, { status: "skipped", reason: "train_only" });
+  assert.deepEqual([await requests(db), await trainOnly(db, 4)], [[], true]);
+  // Tilmeldingen er først: valget venter på den og slettes ikke.
+  await b.query("BEGIN");
+  assert.equal((await b.query(AUTO_REQUEST, requestArgs(5))).rows[0].r.status, "accepted");
+  const choosing = a.query(OPT_OUT, [team(5)]);
+  await blocked();
+  await b.query("COMMIT");
+  await choosing;
+  assert.equal(await trainOnly(db, 5), true);
 }));
 
 test("en afbrydelse midt i skiftet efterlader intet halvt", { skip }, (t) => withWorld(t, async ({ db, connect }) => {

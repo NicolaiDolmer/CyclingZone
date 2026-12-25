@@ -81,6 +81,16 @@ test("Kun træning er et nej, og det bliver stående", async () => {
   assert.deepEqual([await seats(), await trainOnly(db, 4)], [[], true]);
 });
 
+test("Kun træning, der gemmes lige før tilmeldingen, vinder over den automatiske tilmelding", async () => {
+  await lost([4]);
+  const late = { ...supabase, rpc: async (name, args) => {
+    if (name === "auto_request_youth_seat") await setTrainOnly(db, 4);
+    return supabase.rpc(name, args);
+  } };
+  const result = await queue(NOW, late);
+  assert.deepEqual([result.accepted, await seats(), await trainOnly(db, 4), sent, errors], [[], [], true, [], []]);
+});
+
 test("er alle computerhold optaget af et løb, venter holdet, og det kan fortryde uden at komme i køen igen", async () => {
   await lost([4]);
   await enter(db, RACE.a1, 11); await enter(db, RACE.a1, 12); await enter(db, RACE.b1, 13);
@@ -141,7 +151,7 @@ test("slukket, eller kun tændt for testere: ingen kommer i køen af sig selv", 
 test("en fejl på ét hold stopper hverken de andre eller resten af køen", async () => {
   await lost([4, 5]);
   let first = true;
-  const flaky = { ...supabase, rpc: (name, args) => (name === "request_youth_seat" && first
+  const flaky = { ...supabase, rpc: (name, args) => (name === "auto_request_youth_seat" && first
     ? (first = false, Promise.resolve({ data: null, error: { code: "55P03", message: "lock timeout" } })) : supabase.rpc(name, args)) };
   const result = await queue(NOW, flaky);
   assert.equal(result.failed, 1);

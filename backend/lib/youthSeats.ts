@@ -29,6 +29,7 @@ export interface SeatAnswer {
   /** null: holdet venter i truppens fælles kø på den næste ledige plads, uanset gruppe. */
   groupId?: number | null; replacedAiTeamId?: string | null; already?: boolean; reason?: string;
 }
+type Skipped = { status: "skipped"; reason: string; missing?: number; already?: undefined };
 interface Season { id: string; number: number; status: string }
 
 async function one<T>(query: PromiseLike<{ data: T | null; error: { message?: string } | null }>, what: string): Promise<T | null> {
@@ -84,15 +85,18 @@ async function putInStandings(supabase: Supabase, answer: SeatAnswer, { teamId, 
 }
 
 /** Tryk på "Deltag". Tilmeldingen står, til holdet får en plads eller fortryder. Et ekstra tryk giver samme svar. */
-export async function requestYouthSeat(supabase: Supabase, { teamId, squad, now, rules = RULES, captureExceptionFn = captureException }: SeatCall): Promise<SeatAnswer> {
+export const requestYouthSeat = (supabase: Supabase, seat: SeatCall): Promise<SeatAnswer> => askForSeat<SeatAnswer>(supabase, "request_youth_seat", seat);
+
+async function askForSeat<T extends SeatAnswer | Skipped>(supabase: Supabase, name: string,
+  { teamId, squad, now, rules = RULES, captureExceptionFn = captureException }: SeatCall): Promise<T | SeatAnswer> {
   const seasons = await loadSeasons(supabase);
   const season = seatSeason(seasons);
   if (!season) return { status: "closed", reason: "no_season" };
-  const answer = await call<SeatAnswer>(supabase, "request_youth_seat", {
+  const answer = await call<T>(supabase, name, {
     p_team_id: teamId, p_squad: squad, p_now: now.toISOString(), ...readyRules(squad, season), p_group_size: rules.groupSize,
     p_ai_order: await loadAiLeaveOrder(supabase, squad, seasons),
   });
-  await putInStandings(supabase, answer, { teamId, squad, seasonId: season.id, captureExceptionFn });
+  if (answer.status !== "skipped") await putInStandings(supabase, answer, { teamId, squad, seasonId: season.id, captureExceptionFn });
   return answer;
 }
 
@@ -214,13 +218,14 @@ async function loadReadyTeamsWithoutSeat(supabase: Supabase, season: Season): Pr
 
 /** Tilmeld et hold, der ikke selv har trykket: aldrig en trup på "Kun træning" eller en, der mangler ryttere. */
 async function joinSquadIfReady(supabase: Supabase, { season, ...seat }: SeatCall & { season: Season | null }): Promise<
-  SeatAnswer | { status: "skipped"; reason: string; missing?: number; already?: undefined }> {
+  SeatAnswer | Skipped> {
   const { teamId, squad } = seat;
   if (await isTeamSquadTrainOnly(supabase, { teamId, squad })) return { status: "skipped", reason: "train_only" };
   // Et hold, der mangler ryttere, tilmeldes kun, når manageren selv beder om det.
   const missing = season ? MIN_RACE_ENTRIES - (await loadRiders(supabase, { teamId, squad, seasonNumber: season.number })).ids.length : 0;
   if (missing > 0) return { status: "skipped", reason: "not_startable", missing };
-  return requestYouthSeat(supabase, seat);
+  // Databasen ser efter "Kun træning" igen under holdets lås: valget kan være gemt siden kontrollen ovenfor.
+  return askForSeat<SeatAnswer | Skipped>(supabase, "auto_request_youth_seat", seat);
 }
 
 /** Indbakkebeskeden, når ventetiden er slut: gruppen og det næste løb i den. */

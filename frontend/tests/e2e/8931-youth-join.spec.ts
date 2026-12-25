@@ -231,17 +231,15 @@ test("#8931 fanerne virker stadig, når Deltag er forsvundet", async ({ page }) 
 
 test("#8931 køen giver pladsen, mens siden er åben: løbsvalget følger med", async ({ page }) => {
   const mock: SeatMock = { state: "waiting", calls: [] };
+  await page.clock.setFixedTime(new Date("2026-12-29T12:00:00Z"));
   await openSquad(page, "junior", mock);
   await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "waiting");
   let reads = 0;
   page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("/api/youth-race-opt-out")) reads += 1; });
   mock.state = "in";
   // Pladsen er frisk i 30 sekunder; derefter hentes den igen, når manageren vender tilbage til siden.
-  await page.evaluate(() => {
-    const now = Date.now;
-    Date.now = () => now() + 60_000;
-    window.dispatchEvent(new Event("visibilitychange"));
-  });
+  await page.clock.setFixedTime(new Date("2026-12-29T12:01:00Z"));
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "in");
   await expect.poll(() => reads).toBeGreaterThan(0);
 });
