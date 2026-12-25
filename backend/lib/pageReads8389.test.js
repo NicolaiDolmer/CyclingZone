@@ -130,3 +130,23 @@ test("træningsscorer: samme rækker og rækkefølge som ét opslag, forklaringe
   assert.deepEqual(rows, all.filter((r) => r.tick_date >= "2026-12-02"));
   for (const { steps } of raw.sent) assert.equal(steps[0][1].includes("contributions"), !steps.some((s) => s[0] === "lt"));
 });
+
+test("opvarmningens stab-opslag melder aldrig selv en fejl: det gør rutens eget kald", async () => {
+  const { readFileSync } = await import("node:fs");
+  const selection = readFileSync(new URL("./selectionPageReads8389.js", import.meta.url), "utf8");
+  const training = readFileSync(new URL("./trainingPageReads8389.js", import.meta.url), "utf8");
+  assert.match(selection, /loadTrainingStaffContext\(db, teamId, \{ track: "medical", captureExceptionFn: null \}\)/);
+  assert.match(selection, /loadDoctorReportForSelection\(\{[^;]*captureExceptionFn: null \}\);/);
+  assert.match(training, /loadTeamFatigueForecast\(\{[^;]*captureExceptionFn: null \}\);/);
+  const { loadTeamMedicalBonus } = await import("./medicalEffects.js");
+  const down = recorder(() => ({ data: null, error: { message: "nede" } }));
+  const errors = [];
+  const original = console.error;
+  console.error = (line) => errors.push(line);
+  try {
+    assert.equal(await loadTeamMedicalBonus(down, "hold", { captureExceptionFn: null }), 0);
+    assert.equal(errors.length, 0);
+    await loadTeamMedicalBonus(down, "hold");
+    assert.equal(errors.length, 1, "det rigtige kald melder stadig");
+  } finally { console.error = original; }
+});

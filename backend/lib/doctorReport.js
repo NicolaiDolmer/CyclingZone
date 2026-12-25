@@ -44,11 +44,14 @@ export function buildDoctorReport({ riders, tier, seasonRaceDaysByRider = null, 
   return { levels: assessmentLevels(tier), riders: byRider };
 }
 
-/** IO: rapporten til GET /races/:raceId/selection. null når flaget er off eller ved fejl. */
-export async function loadDoctorReportForSelection({ supabase, race, teamId, riders }) {
+/**
+ * IO: rapporten til GET /races/:raceId/selection. null når flaget er off eller ved fejl.
+ * `captureExceptionFn: null` = opvarmning (#8389): rutens eget kald melder fejlen.
+ */
+export async function loadDoctorReportForSelection({ supabase, race, teamId, riders, captureExceptionFn = undefined }) {
   try {
     if (!(await isConditionModelV2Enabled(supabase))) return null;
-    const { facilityTier, staff } = await loadTrainingStaffContext(supabase, teamId, { track: "medical" });
+    const { facilityTier, staff } = await loadTrainingStaffContext(supabase, teamId, { track: "medical", captureExceptionFn });
     const assessed = await ridersAtNextStageStart({ supabase, race, riders, teamId, medical: medicalBonus(facilityTier, staff) });
     let seasonRaceDaysByRider = null;
     let plannedGtRaceDays = null;

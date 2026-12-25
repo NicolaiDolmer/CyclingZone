@@ -144,7 +144,7 @@ export function warmTrainingPage({ db, team, now }) {
   });
   warm(async () => {
     const [season, on] = await Promise.all([seasonId, isFatigueNow7801Enabled(db)]);
-    if (on && season) await loadTeamFatigueForecast({ supabase: db, team, seasonId: season, now });
+    if (on && season) await loadTeamFatigueForecast({ supabase: db, team, seasonId: season, now, captureExceptionFn: null });
   });
   // Uden captureExceptionFn: en fejl her må ikke bruge af den drosling, rutens eget kald melder med.
   warm(async () => {

@@ -110,6 +110,6 @@ export function warmSelectionPage({ db, team, raceId, now }) {
   });
   ifEligible(async (row) => {
     const riders = await withAbilities();
-    await loadDoctorReportForSelection({ supabase: db, race: row, teamId, riders: riders.map((r) => ({ ...r, id: r.rider_id })) });
+    await loadDoctorReportForSelection({ supabase: db, race: row, teamId, riders: riders.map((r) => ({ ...r, id: r.rider_id })), captureExceptionFn: null });
   });
 }
