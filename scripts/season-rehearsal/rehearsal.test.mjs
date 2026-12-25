@@ -18,7 +18,7 @@ import { CONTROLS, PLANTS } from './inner/controls.mjs';
 import { verdicts, withoutNames } from './inner/count.mjs';
 import { comparable, countDifferences, differences, NEW_AGED, otherReasons, withoutChance } from './inner/digest.mjs';
 import { errorClass, rememberErrors } from './inner/lib.mjs';
-import { countOutsideRule } from './inner/train.mjs';
+import { countOutsideRule, NIGHT_DEMANDS, NIGHT_TEAMS } from './inner/train.mjs';
 import { text as scenarioText } from './make-scenarios.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -446,4 +446,20 @@ test('G8: only a rider who rested by the fatigue rule may lack his marks after a
   const pressed = night({}, { form: 'after' });
   pressed.M20[0] = { ...pressed.M20[0], print: null, rested_by_rule: true };
   assert.equal(countOutsideRule(alone, pressed, early).M20, 1);
+});
+
+test('G8: a team with riders entered in a race without a start list must wait, also after it moved division', () => {
+  // The rule asks who is entered in the race, not which division the team is in now.
+  assert.match(NIGHT_TEAMS, /missing_start_lists x JOIN race_entries n ON n\.race_id = x\.race_id JOIN riders r ON r\.id = n\.rider_id AND r\.team_id = n\.team_id\s+WHERE n\.team_id = m\.id AND NOT r\.is_retired\)\s+OR m\.assistant_autopick_enabled/);
+  const passes = (part, status, team = {}) => NIGHT_DEMANDS[part]({ has_riders: true, must_wait: true, only_that_reason: true, status, ...team });
+  // It fails when the team did not wait, and when it has no work at all.
+  for (const status of ['complete', 'needs_reconciliation', null]) assert.equal(passes('waiting', status), false, String(status));
+  for (const status of ['pending', 'partial']) assert.equal(passes('waiting', status), true);
+  // After the deadline it is trained, and it is looked at for that reason alone.
+  assert.equal(passes('late', 'pending'), false);
+  assert.equal(passes('review', 'complete'), false);
+  assert.equal(passes('review', 'needs_reconciliation', { only_that_reason: false }), false);
+  assert.equal(passes('review', 'needs_reconciliation'), true);
+  // A team that has nobody to wait for may not wait.
+  assert.equal(passes('waiting', 'pending', { must_wait: false }), false);
 });

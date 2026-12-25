@@ -61,16 +61,19 @@ export const NIGHT_TEAMS = `SELECT m.id, w.status,
     -- Every rider it had left by rule: the contract ran to S6 or earlier, or the rider retired.
     NOT EXISTS (SELECT 1 FROM rehearsal.riders_before b LEFT JOIN riders r ON r.id = b.id WHERE b.team_id = m.id AND NOT b.is_retired
       AND NOT COALESCE(b.contract_end_season <= 6, false) AND NOT COALESCE(r.is_retired, false)) AS all_left_by_rule,
-    -- The game waits for a team only when the assistant could still have entered one of its riders (trainingAutopickCandidates).
-    m.assistant_autopick_enabled AND EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x WHERE x.league_division_id = m.league_division_id)
+    -- The game waits for a team when one of its riders is entered in such a race, also when the cutover moved the team to another
+    -- division (the copy keeps the entries of the races that had begun), or when the assistant could still have entered one (trainingAutopickCandidates).
+    EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x JOIN race_entries n ON n.race_id = x.race_id JOIN riders r ON r.id = n.rider_id AND r.team_id = n.team_id
+      WHERE n.team_id = m.id AND NOT r.is_retired)
+    OR m.assistant_autopick_enabled AND EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x WHERE x.league_division_id = m.league_division_id)
       AND EXISTS (SELECT 1 FROM riders r WHERE r.team_id = m.id AND NOT r.is_retired AND r.pending_team_id IS NULL AND r.squad = 'senior' AND NOT r.is_academy) AS must_wait,
     -- The game's own reason, rider by rider: only races without a start list, and nobody set aside for another reason.
     EXISTS (SELECT 1 FROM training_condition_settlements s CROSS JOIN LATERAL jsonb_array_elements(s.missing_evidence) e
       WHERE s.team_id = m.id AND s.season_id = '${S6}' AND s.tick_date = DATE '${DAY}')
     AND NOT EXISTS (SELECT 1 FROM training_condition_settlements s CROSS JOIN LATERAL jsonb_array_elements(s.missing_evidence) e
       WHERE s.team_id = m.id AND s.season_id = '${S6}' AND s.tick_date = DATE '${DAY}'
-        AND NOT EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x WHERE x.league_division_id = m.league_division_id
-          AND x.race_id::text = e->>'raceId' AND x.stage_number::text = e->>'stageNumber'))
+        AND NOT EXISTS (SELECT 1 FROM rehearsal.missing_start_lists x WHERE x.race_id::text = e->>'raceId' AND x.stage_number::text = e->>'stageNumber'
+          AND (x.league_division_id = m.league_division_id OR EXISTS (SELECT 1 FROM race_entries n WHERE n.race_id = x.race_id AND n.team_id = m.id AND n.rider_id = s.rider_id))))
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(w.quarantine_evidence, '[]'::jsonb)) q WHERE q->>'kind' IS DISTINCT FROM 'departed') AS only_that_reason
   FROM ${MANAGERS} m LEFT JOIN training_date_work w ON w.team_id = m.id AND w.season_id = '${S6}' AND w.tick_date = DATE '${DAY}'`;
 
