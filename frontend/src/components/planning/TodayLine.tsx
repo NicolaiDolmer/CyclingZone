@@ -7,7 +7,7 @@ import { Button } from "./primitives.ts";
 import { useReadinessLabel } from "./planningUi.tsx";
 import { racesAround, todayRaces, type StageTime } from "./todayLineModel.ts";
 import { loadStageTimesToday } from "../../lib/planningWorkbenchData.ts";
-import { formatLocalTime } from "../../lib/intl.js";
+import { intlLocale } from "../../lib/intlLocale.ts";
 import type { ReadinessState, SeasonRace } from "../../lib/planningWorkbench.ts";
 
 const TONE: Record<ReadinessState, string> = {
@@ -38,7 +38,9 @@ export default function TodayLine({
   phone: boolean;
   onSelect: (id: string) => void;
 }) {
-  const { t } = useTranslation("planning");
+  const { t, i18n } = useTranslation("planning");
+  // Samme skrivemåde som løbets starttid længere nede på siden (24 timer, spillerens eget ur).
+  const clock = new Intl.DateTimeFormat(intlLocale(i18n.language), { hour: "2-digit", minute: "2-digit" });
   const label = useReadinessLabel();
   const ids = useMemo(() => racesAround(races, dates, today).sort().join(","), [races, dates, today]);
   const [loaded, setLoaded] = useState<{ ids: string; times: StageTime[] } | null>(null);
@@ -95,7 +97,7 @@ export default function TodayLine({
           onClick={() => onSelect(race.id)}
           className="text-left text-cz-1 underline-offset-2 hover:underline"
         >
-          <b className="font-semibold tabular-nums">{formatLocalTime(startAt)}</b> {race.name}
+          <b className="font-semibold tabular-nums">{clock.format(new Date(startAt))}</b> {race.name}
           {stage != null && ` · ${t("profile.stageOf", { n: stage, total: race.stages })}`}
           {" · "}
           <span className={`font-semibold ${TONE[readiness.state]}`}>{label(readiness)}</span>

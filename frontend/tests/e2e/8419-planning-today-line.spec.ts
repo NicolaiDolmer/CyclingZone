@@ -65,3 +65,10 @@ test("Telefon: er alle trupper fulde, står det, og der er ingen knap", async ({
   await expect(line).toContainText("Alle trupper er klar");
   await expect(line.getByRole("button")).toHaveCount(0);
 });
+
+test("engelsk: klokkeslættet står i 24 timer som resten af siden", async ({ page }) => {
+  test.skip(isPhone(), "telefonen viser ikke tider på linjen");
+  await page.addInitScript(() => localStorage.setItem("cz_lang", "en"));
+  await open(page, ["wb-dender"]);
+  await expect(page.getByTestId("planning-today-line")).toContainText(/^Today · 1 race\d{2}:00 Omloop van de Denderstreek · 3 missing$/);
+});
