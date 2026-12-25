@@ -179,3 +179,28 @@ test("en fejl i oprydningen meldes og stopper ikke køen", async () => {
   const result = await runYouthSeatQueue({ supabase: broken, clock: () => LATER, rules: RULES, captureExceptionFn: (e) => errors.push(e.message) });
   assert.deepEqual([result.failed, errors], [0, ["timeout"]]);
 });
+
+test("sæsonens første løb regnes ud, mens pladsen gives: køen sætter det nye hold ind i stillingen", async () => {
+  const answer = await join(4);
+  assert.equal(answer.status, "accepted");
+  const leaver = answer.replacedAiTeamId;
+  // Udregningen havde læst holdene før byttet: hold 4 mangler, og computerholdet står i sin gamle gruppe.
+  await afterFirstRaces();
+  await db.query("DELETE FROM public.youth_season_standings WHERE team_id=$1", [team(4)]);
+  await db.query("UPDATE public.youth_season_standings SET league_division_id=$1 WHERE team_id=$2", [answer.groupId, leaver]);
+  await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES, notify: async () => {} });
+  const now = await table();
+  assert.deepEqual(now.find(([t]) => t === 4), [4, answer.groupId, 0, 0, 0, 0, null]);
+  assert.equal(now.find(([t]) => team(t) === leaver)[1], null);
+  assert.equal(await repairSeatStandings(supabase, { seasonId: S7 }), 0);
+});
+
+test("før truppens første løb, og for et hold, udregningen ikke tager med, sætter køen intet ind", async () => {
+  await join(4);
+  assert.equal(await repairSeatStandings(supabase, { seasonId: S7 }), 0);
+  assert.deepEqual(await table(), []);
+  await db.query("UPDATE public.teams SET league_division_id=NULL WHERE id=$1", [team(4)]);
+  await afterFirstRaces();
+  assert.equal(await repairSeatStandings(supabase, { seasonId: S7 }), 0);
+  assert.equal((await table()).some(([t]) => t === 4), false);
+});

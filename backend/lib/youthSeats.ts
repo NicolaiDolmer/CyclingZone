@@ -185,30 +185,31 @@ export async function runYouthSeatQueue({ supabase, clock = () => new Date(), ru
  */
 async function loadReadyTeamsWithoutSeat(supabase: Supabase, season: Season): Promise<{ teamId: string; squad: YouthSquad }[]> {
   if (season.status !== "active") return [];
-  const runs = await readAll<{ plan: { moves?: { squad: YouthSquad; teamId: string; to: number | null }[] } }>(() => supabase
-    .from("youth_season_runs").select("id, plan").eq("season_id", season.id).eq("status", "applied"));
-  const lost = runs.flatMap((r) => r.plan.moves ?? []).filter((m) => m.to == null);
+  const runs = await readAll<{ moves: { squad: YouthSquad; teamId: string; to: number | null }[] | null }>(() => supabase
+    .from("youth_season_runs").select("id, moves:plan->moves").eq("season_id", season.id).eq("status", "applied"));
+  const lost = runs.flatMap((r) => r.moves ?? []).filter((m) => m.to == null);
   if (lost.length === 0) return [];
-  const ids = lost.map((m) => m.teamId);
-  const [teams, asked, trainOnly, riders] = await Promise.all([
-    readAllIn<Record<string, unknown>>(ids, "id", () => supabase.from("teams").select(`id, u23_league_division_id, junior_league_division_id, ${TEAM_STATE}`)),
+  const [teams, asked, trainOnly] = await Promise.all([
+    readAllIn<Record<string, unknown>>(lost.map((m) => m.teamId), "id", () => supabase.from("teams").select(`id, u23_league_division_id, junior_league_division_id, ${TEAM_STATE}`)),
     readAll<{ team_id: string; squad: YouthSquad }>(() => supabase.from("youth_seat_requests").select("id, team_id, squad").eq("season_id", season.id)),
     loadOptedOutKeys(supabase),
-    readAllIn<RiderRow>(ids, "team_id", () => supabase.from("riders").select(RIDER_COLUMNS).in("squad", [...YOUTH_POOL_SQUADS])),
   ]);
   const teamById = new Map(teams.map((t) => [String(t.id), t]));
   const hasAsked = new Set(asked.map((r) => optOutKey(r.team_id, r.squad)));
+  // Computerhold står også i planen; de falder fra her, før ryttere læses.
+  const open = lost.filter(({ teamId, squad }) => {
+    const team = teamById.get(teamId), key = optOutKey(teamId, squad);
+    return team != null && isActiveTeam(team) && team[youthSeatColumn(squad)] == null && !hasAsked.has(key) && !trainOnly.has(key);
+  });
+  const riders = await readAllIn<RiderRow>(open.map((m) => m.teamId), "team_id",
+    () => supabase.from("riders").select(RIDER_COLUMNS).in("squad", [...YOUTH_POOL_SQUADS]));
   const ready = new Map<string, number>();
   for (const r of riders) {
     if (!countsForSeat(r, { squad: r.squad as YouthSquad, seasonNumber: season.number })) continue;
     const key = optOutKey(r.team_id, r.squad);
     ready.set(key, (ready.get(key) ?? 0) + 1);
   }
-  return lost.filter(({ teamId, squad }) => {
-    const team = teamById.get(teamId), key = optOutKey(teamId, squad);
-    return team != null && isActiveTeam(team) && team[youthSeatColumn(squad)] == null
-      && !hasAsked.has(key) && !trainOnly.has(key) && (ready.get(key) ?? 0) >= MIN_RACE_ENTRIES;
-  }).map(({ teamId, squad }) => ({ teamId, squad }));
+  return open.filter(({ teamId, squad }) => (ready.get(optOutKey(teamId, squad)) ?? 0) >= MIN_RACE_ENTRIES).map(({ teamId, squad }) => ({ teamId, squad }));
 }
 
 /** Tilmeld et hold, der ikke selv har trykket: aldrig en trup på "Kun træning" eller en, der mangler ryttere. */

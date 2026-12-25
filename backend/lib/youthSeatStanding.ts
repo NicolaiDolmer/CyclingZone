@@ -57,7 +57,7 @@ export async function repairSeatStandings(supabase: Supabase, { seasonId }: { se
     () => supabase.from(TABLE).select("id, team_id, squad, league_division_id").eq("season_id", seasonId)))
     .filter((r) => swapped.has(`${r.team_id}|${r.squad}`));
   const teams = await readAllIn<{ id: string } & Record<string, unknown>>(ids, "id",
-    () => supabase.from("teams").select("id, u23_league_division_id, junior_league_division_id"));
+    () => supabase.from("teams").select("id, u23_league_division_id, junior_league_division_id, league_division_id, retired_at"));
   const teamById = new Map(teams.map((t) => [t.id, t]));
   let repaired = 0;
   for (const row of rows) {
@@ -67,6 +67,21 @@ export async function repairSeatStandings(supabase: Supabase, { seasonId }: { se
     if (seat === row.league_division_id) continue;
     const fix = supabase.from(TABLE).update({ league_division_id: seat, rank_in_pool: null }).eq("id", row.id);
     await run(row.league_division_id == null ? fix.is("league_division_id", null) : fix.eq("league_division_id", row.league_division_id));
+    repaired += 1;
+  }
+  // Holdet mangler helt: truppens første løb blev regnet ud, mens pladsen blev givet, eller indsættelsen fejlede.
+  // Kun hold, udregningen selv tager med; ellers ville hvert løb fjerne rækken igen.
+  const shown = new Set(rows.map((r) => `${r.team_id}|${r.squad}`));
+  const started = new Map<YouthSquad, boolean>();
+  for (const { team_id: teamId, squad } of swaps) {
+    const team = teamById.get(teamId);
+    const seat = (team?.[youthSeatColumn(squad)] ?? null) as number | null;
+    if (!team || seat == null || team.league_division_id == null || team.retired_at != null || shown.has(`${teamId}|${squad}`)) continue;
+    if (!started.has(squad)) {
+      started.set(squad, (await run<unknown[]>(supabase.from(TABLE).select("id").eq("season_id", seasonId).eq("squad", squad).limit(1))).length > 0);
+    }
+    if (!started.get(squad)) continue;
+    await showSeatInStandings(supabase, { teamId, squad, seasonId, groupId: seat });
     repaired += 1;
   }
   return repaired;
