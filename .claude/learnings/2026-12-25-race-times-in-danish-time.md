@@ -14,3 +14,5 @@ Løbssiden, Løbscenteret, Planlægning, taktikkens frist, Næste træk, løbspa
 
 ## Læring
 Danske udviklere og danske prøver kan ikke se en tidszonefejl. Prøv mindst én side med klokkeslæt i en anden tidszone.
+
+Flyt aldrig en periode med ét fælles skub: etaperne i samme løb ligger på forskellige klokkeslæt, så hver dato regnes ud fra sin egen etapes tidspunkt (`frontend/src/lib/ownRaceDates.ts`).
