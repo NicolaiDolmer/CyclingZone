@@ -1,8 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { financeLinkState } from "../lib/financeTelemetry.ts";
-import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
-import { TabCount } from "../components/ui/Tabs.jsx";
 import { supabase } from "../lib/supabase";
 import { subscribeAuthedChannel } from "../lib/realtimeChannel";
 import { Link as RouterLink, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
@@ -399,7 +397,6 @@ export default function NotificationsPage() {
   const { t, i18n } = useTranslation("notifications");
   const { t: tBackend } = useTranslation("backendMessages");
   const { t: tCommon } = useTranslation("common");
-  const titlesTabCounts = useTitlesTabCounts();
   const timeAgo = buildTimeAgo(t, i18n);
 
   // #3104 etape C: fane-tilstanden bor i URL'en (?tab=…) nu — deep-linkbar
@@ -887,8 +884,7 @@ export default function NotificationsPage() {
           ].map(tt => (
             <Tab key={tt.key} value={tt.key} className="flex items-center gap-2">
               {tt.label}
-              {titlesTabCounts && tt.badge ? <TabCount value={formatNavBadgeCount(tt.badge)} /> : null}
-              {!titlesTabCounts && tt.badge > 0 && (
+              {tt.badge > 0 && (
                 <span className="px-1.5 py-0.5 text-xs font-bold rounded-cz-pill bg-cz-accent text-cz-on-accent leading-none">
                   {formatNavBadgeCount(tt.badge)}
                 </span>

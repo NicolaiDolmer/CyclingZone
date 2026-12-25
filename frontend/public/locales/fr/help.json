@@ -37,7 +37,7 @@
       },
       "mobileTables": {
         "title": "Tableaux sur mobile",
-        "text": "Sur mobile, les tableaux comme ton effectif, les classements et la base des coureurs affichent ta colonne de noms plus trois stats clés à la fois, au lieu d'un large tableau qu'on fait défiler sur le côté. Des pastilles au-dessus du tableau te permettent de choisir quelles trois stats s'affichent, et ton choix est mémorisé séparément pour chaque tableau. Touche “Tableau complet” pour ouvrir toutes les colonnes d'un coup, la colonne des noms restant fixe pendant que tu fais défiler le reste."
+        "text": "Sur mobile, les tableaux comme ton effectif, les classements et la page Coureurs affichent ta colonne de noms plus trois stats clés à la fois, au lieu d'un large tableau qu'on fait défiler sur le côté. Des pastilles au-dessus du tableau te permettent de choisir quelles trois stats s'affichent, et ton choix est mémorisé séparément pour chaque tableau. Touche “Tableau complet” pour ouvrir toutes les colonnes d'un coup, la colonne des noms restant fixe pendant que tu fais défiler le reste."
       },
       "keyboardShortcuts": {
         "title": "Raccourcis clavier",
@@ -299,11 +299,11 @@
       },
       "namesAndInit": {
         "title": "Nom de l'équipe et nom du manager",
-        "text": "Dans Mon profil, tu peux enregistrer ou modifier à la fois le nom de l'équipe et le nom du manager. Si ton compte a été créé auparavant sans véritable équipe, tu peux aussi initialiser l'équipe d'ici en enregistrant les infos de l'équipe."
+        "text": "Dans Paramètres, tu peux enregistrer ou modifier à la fois le nom de l'équipe et le nom du manager. Si ton compte a été créé auparavant sans véritable équipe, tu peux aussi initialiser l'équipe d'ici en enregistrant les infos de l'équipe."
       },
       "accountSettings": {
         "title": "Changer le nom d'utilisateur ou l'e-mail",
-        "text": "Dans Mon profil, Compte, tu peux changer ton nom d'utilisateur et ton e-mail. Un nom d'utilisateur fait 3 à 20 caractères (lettres, chiffres, tiret bas ou trait d'union) et doit être unique. Changer d'e-mail envoie un lien de confirmation à la nouvelle adresse ; le changement ne prend effet qu'après avoir cliqué sur ce lien, ta connexion continue donc de fonctionner d'ici là."
+        "text": "Dans Paramètres, Compte, tu peux changer ton nom d'utilisateur et ton e-mail. Un nom d'utilisateur fait 3 à 20 caractères (lettres, chiffres, tiret bas ou trait d'union) et doit être unique. Changer d'e-mail envoie un lien de confirmation à la nouvelle adresse ; le changement ne prend effet qu'après avoir cliqué sur ce lien, ta connexion continue donc de fonctionner d'ici là."
       },
       "theme": {
         "title": "Thème (clair / sombre)",
@@ -399,14 +399,14 @@
         "steps": [
           "Dans Discord : Paramètres, Avancés, active le mode développeur.",
           "Fais un clic droit sur ton propre nom n'importe où dans Discord et choisis “Copier l'identifiant de l'utilisateur”.",
-          "Dans Cycling Zone : va dans Profil, Intégration Discord et colle ton identifiant dans le champ. Clique sur “Enregistrer l'identifiant Discord”.",
+          "Dans Cycling Zone : va dans Paramètres, Intégration Discord et colle ton identifiant dans le champ. Clique sur “Enregistrer l'identifiant Discord”.",
           "Assure-toi de partager un serveur avec le bot Cycling Zone, et que “Autoriser les messages privés des membres du serveur” est activé sur ce serveur.",
           "Clique sur “Envoyer un MP de test” pour vérifier que cela fonctionne."
         ]
       },
       "optOut": {
         "title": "Désactiver les MP (refus)",
-        "text": "Si tu ne veux pas de messages privés du bot, tu peux désactiver “Recevoir des MP pour les événements qui te concernent” sous Profil, Intégration Discord. Les notifications dans l'application continuent de fonctionner. Les infos personnelles (surenchères, enchères remportées, offres de transfert et réponses) ne sont pas publiées dans le salon partagé ; ce salon est réservé aux annonces générales."
+        "text": "Si tu ne veux pas de messages privés du bot, tu peux désactiver “Recevoir des MP pour les événements qui te concernent” sous Paramètres, Intégration Discord. Les notifications dans l'application continuent de fonctionner. Les infos personnelles (surenchères, enchères remportées, offres de transfert et réponses) ne sont pas publiées dans le salon partagé ; ce salon est réservé aux annonces générales."
       },
       "whenDmsSent": {
         "title": "Quand les MP sont-ils envoyés ?",
@@ -507,7 +507,7 @@
       "howToAdd": {
         "title": "Comment ajouter un coureur",
         "steps": [
-          "Trouve un coureur dans la base des coureurs ou sur la page de stats d'un coureur.",
+          "Trouve un coureur sur la page Coureurs ou sur la page de stats d'un coureur.",
           "Clique sur l'étoile ☆ à côté du nom du coureur.",
           "L'étoile devient jaune (★) et le coureur est maintenant sur ta liste.",
           "Va dans Liste de suivi dans le menu pour voir ta liste complète."
@@ -564,7 +564,7 @@
       },
       "racesAndResults": {
         "title": "Courses et résultats",
-        "text": "Les courses sont simulées par le moteur de course de Cycling Zone. Il simule chaque étape à partir des aptitudes, de la forme et de la tactique des coureurs, puis écrit automatiquement les classements et les gains. Les gains arrivent sur le solde de ton équipe dès qu'une course est finalisée. Tu peux suivre chaque résultat sous Résultats, où Derniers montre les courses terminées dans ta division. Pendant qu'une course par étapes est en cours, la page de la course affiche aussi le classement complet en cours après chaque étape terminée : général, points, montagne, jeunes et équipes. Le général final est toujours la somme des écarts d'étape publiés, tu peux donc le vérifier toi-même. Tu reçois une notification dans l'application après chaque étape à laquelle tu participes, pas seulement la dernière, de sorte qu'une course de plusieurs jours ne devient jamais silencieuse."
+        "text": "Les courses sont simulées par le moteur de course de Cycling Zone. Il simule chaque étape à partir des aptitudes, de la forme et de la tactique des coureurs, puis écrit automatiquement les classements et les gains. Les gains arrivent sur le solde de ton équipe dès qu'une course est finalisée. Tu peux suivre chaque résultat sous Résultats > Aperçu, où Derniers montre les courses terminées dans ta division. Pendant qu'une course par étapes est en cours, la page de la course affiche aussi le classement complet en cours après chaque étape terminée : général, points, montagne, jeunes et équipes. Le général final est toujours la somme des écarts d'étape publiés, tu peux donc le vérifier toi-même. Tu reçois une notification dans l'application après chaque étape à laquelle tu participes, pas seulement la dernière, de sorte qu'une course de plusieurs jours ne devient jamais silencieuse."
       },
       "raceCentre": {
         "title": "Centre des courses",
@@ -974,7 +974,7 @@
       },
       "prizeMoney": {
         "title": "Gains des courses",
-        "text": "Chaque résultat d'un coureur de ton équipe génère des gains : points de la place × {prizePerPoint} CZ$. Les gains sont versés automatiquement sur le solde de ton équipe quand l'admin finalise les résultats et apparaissent comme une transaction “gains” dans ton journal des finances. Les points du classement de la saison et les gains sont calculés séparément : les points décident du classement, tandis que les gains en CZ$ n'affectent que ton solde. Les courses sans classe de course ne génèrent pas de gains. Consulte le barème de points complet sous Résultats, Points et gains."
+        "text": "Chaque résultat d'un coureur de ton équipe génère des gains : points de la place × {prizePerPoint} CZ$. Les gains sont versés automatiquement sur le solde de ton équipe quand l'admin finalise les résultats et apparaissent comme une transaction “gains” dans ton journal des finances. Les points du classement de la saison et les gains sont calculés séparément : les points décident du classement, tandis que les gains en CZ$ n'affectent que ton solde. Les courses sans classe de course ne génèrent pas de gains. Consulte le barème de points complet sous Résultats > Aperçu, Points et gains."
       },
       "divisionBonus": {
         "title": "Prime de division en fin de saison",
@@ -1106,7 +1106,7 @@
       },
       "fullTable": {
         "title": "Le barème de points complet",
-        "text": "Sous Résultats, Points et gains, tu trouveras le barème complet de points et de gains de chaque classe de course avec toutes les places.",
+        "text": "Sous Résultats > Aperçu, Points et gains, tu trouveras le barème complet de points et de gains de chaque classe de course avec toutes les places.",
         "ctaLabel": "Ouvrir Points et gains",
         "ctaTo": "/resultater?tab=points",
         "disclaimer": "Les montants des gains peuvent encore être ajustés pendant la bêta ouverte."
@@ -1192,7 +1192,7 @@
       },
       "salary": {
         "title": "Salaire",
-        "text": "Le salaire annuel de chaque coureur est fixé à la signature d'après ce qu'on attend de lui comme production sur la saison en cours, puis il est figé : il ne change pas automatiquement à mesure que le coureur progresse. La valeur et le salaire répondent à deux questions différentes : la valeur est le prix de l'avenir du coureur, le salaire est le coût de ce qu'il apporte maintenant. Les jeunes talents sont donc bon marché à garder sur la feuille de paie, tandis que les stars confirmées touchent des salaires à la hauteur de leur production. Le salaire est visible dans une colonne séparée dans la base des coureurs et dans la liste de suivi. Les salaires sont payés automatiquement au début de la saison suivante, juste après l'arrivée de l'argent du sponsor."
+        "text": "Le salaire annuel de chaque coureur est fixé à la signature d'après ce qu'on attend de lui comme production sur la saison en cours, puis il est figé : il ne change pas automatiquement à mesure que le coureur progresse. La valeur et le salaire répondent à deux questions différentes : la valeur est le prix de l'avenir du coureur, le salaire est le coût de ce qu'il apporte maintenant. Les jeunes talents sont donc bon marché à garder sur la feuille de paie, tandis que les stars confirmées touchent des salaires à la hauteur de leur production. Le salaire est visible dans une colonne séparée sur la page Coureurs et dans la liste de suivi. Les salaires sont payés automatiquement au début de la saison suivante, juste après l'arrivée de l'argent du sponsor."
       },
       "reputation": {
         "title": "Réputation du coureur",
@@ -1406,11 +1406,11 @@
       },
       "u25u23": {
         "title": "Coureurs U25 et U23",
-        "text": "Les coureurs U25 ont 25 ans et moins dans l'année de référence de la saison (la règle UCI), et les coureurs U23 ont 22 ans et moins. Tu peux filtrer sur U25/U23 dans la base des coureurs et la liste de suivi."
+        "text": "Les coureurs U25 ont 25 ans et moins dans l'année de référence de la saison (la règle UCI), et les coureurs U23 ont 22 ans et moins. Tu peux filtrer sur U25/U23 sur la page Coureurs et dans la liste de suivi."
       },
       "savedFilters": {
         "title": "Filtres enregistrés (Pro)",
-        "text": "Avec Pro, tu peux enregistrer jusqu'à 10 filtres dans la base des coureurs. Ils sont enregistrés sur ton compte, donc la même liste s'affiche sur ton téléphone, ton ordinateur et dans n'importe quel navigateur. Les filtres que tu avais enregistrés avant dans ton navigateur passent tout seuls sur ton compte. Tes filtres enregistrés apparaissent sous forme de boutons au-dessus de la liste et dans le panneau de filtres ; touches-en un pour l'utiliser."
+        "text": "Avec Pro, tu peux enregistrer jusqu'à 10 filtres sur la page Coureurs. Ils sont enregistrés sur ton compte, donc la même liste s'affiche sur ton téléphone, ton ordinateur et dans n'importe quel navigateur. Les filtres que tu avais enregistrés avant dans ton navigateur passent tout seuls sur ton compte. Tes filtres enregistrés apparaissent sous forme de boutons au-dessus de la liste et dans le panneau de filtres ; touches-en un pour l'utiliser."
       },
       "championJerseys": {
         "title": "Maillots de champion",
@@ -2168,7 +2168,7 @@
     },
     "riderSalaryView": {
       "q": "Comment voir le salaire d'un coureur ?",
-      "a": "Le salaire est une colonne visible dans la base des coureurs et la liste de suivi, et on peut trier et filtrer dessus. Tu peux filtrer sur une fourchette de salaire sous “Salaire en CZ$ (min-max)” dans le panneau de filtres. Le salaire d'un coureur est une part fixe de sa valeur de production actuelle, c'est-à-dire ce que le jeu attend de lui cette saison avec ses aptitudes actuelles. Il ne repose pas sur sa valeur de marché : la valeur cote toute sa carrière restante, le salaire cote seulement cette saison. La part est la même pour toutes les équipes de toutes les divisions, le même coureur coûte donc la même chose où qu'il joue. Un coureur dont les aptitudes progressent devient plus cher à son prochain contrat, et un dont les aptitudes déclinent devient moins cher. Une chose à savoir avant de renouveler : son salaire actuel est figé dès qu'il signe et ne bouge jamais tout seul, donc si ses aptitudes ont beaucoup progressé depuis, l'offre de renouvellement peut ressembler à un gros saut même si rien n'a changé dans la façon dont c'est calculé."
+      "a": "Le salaire est une colonne visible sur la page Coureurs et dans la liste de suivi, et on peut trier et filtrer dessus. Tu peux filtrer sur une fourchette de salaire sous “Salaire en CZ$ (min-max)” dans le panneau de filtres. Le salaire d'un coureur est une part fixe de sa valeur de production actuelle, c'est-à-dire ce que le jeu attend de lui cette saison avec ses aptitudes actuelles. Il ne repose pas sur sa valeur de marché : la valeur cote toute sa carrière restante, le salaire cote seulement cette saison. La part est la même pour toutes les équipes de toutes les divisions, le même coureur coûte donc la même chose où qu'il joue. Un coureur dont les aptitudes progressent devient plus cher à son prochain contrat, et un dont les aptitudes déclinent devient moins cher. Une chose à savoir avant de renouveler : son salaire actuel est figé dès qu'il signe et ne bouge jamais tout seul, donc si ses aptitudes ont beaucoup progressé depuis, l'offre de renouvellement peut ressembler à un gros saut même si rien n'a changé dans la façon dont c'est calculé."
     },
     "riderDevelopment": {
       "q": "Où puis-je voir si un coureur progresse ?",
@@ -2560,7 +2560,7 @@
     },
     "betaGroupFaq": {
       "q": "Qu'est-ce que le groupe bêta, et comment le rejoindre ?",
-      "a": "J'ouvre la plupart des nouvelles fonctionnalités à un petit groupe d'abord, pour pouvoir lire chaque réponse avant que tout le monde les ait. Un bêta-testeur voit ces fonctionnalités en avance, et certaines vont changer ou planter en chemin. Demande à rejoindre sous Profil, Groupe bêta : je réponds à chaque demande à la main et tu reçois un message dans ta boîte de réception dans les deux cas. Dis-moi ce qui te semble anormal sur Discord ou via le formulaire de retour. Tu peux quitter le groupe au même endroit, et tu gardes tout ce qui est déjà passé en ligne pour tout le monde. Dans les Patch Notes, Bêta marque un changement que seul le groupe bêta a, Maintenant disponible pour tous marque le jour où il atteint tout le monde, Activé marque quelque chose construit plus tôt qui est maintenant utilisé, et Événement de saison marque des choses comme un changement de saison. Un changement sans étiquette est disponible pour tout le monde."
+      "a": "J'ouvre la plupart des nouvelles fonctionnalités à un petit groupe d'abord, pour pouvoir lire chaque réponse avant que tout le monde les ait. Un bêta-testeur voit ces fonctionnalités en avance, et certaines vont changer ou planter en chemin. Demande à rejoindre sous Paramètres, Groupe bêta : je réponds à chaque demande à la main et tu reçois un message dans ta boîte de réception dans les deux cas. Dis-moi ce qui te semble anormal sur Discord ou via le formulaire de retour. Tu peux quitter le groupe au même endroit, et tu gardes tout ce qui est déjà passé en ligne pour tout le monde. Dans les Patch Notes, Bêta marque un changement que seul le groupe bêta a, Maintenant disponible pour tous marque le jour où il atteint tout le monde, Activé marque quelque chose construit plus tôt qui est maintenant utilisé, et Événement de saison marque des choses comme un changement de saison. Un changement sans étiquette est disponible pour tout le monde."
     },
     "transferRumourFaq": {
       "q": "Que signifie \"Un manager a des vues sur un coureur\" ?",
