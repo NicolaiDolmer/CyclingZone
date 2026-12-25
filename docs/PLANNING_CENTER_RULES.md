@@ -115,6 +115,8 @@ To flader viser udtagelsesmatrixen, og de har ikke samme linser. Begge bruger `r
 
 **Telefon og Trup (ejerbeslutninger 23/12, [#8419](https://github.com/NicolaiDolmer/CyclingZone/issues/8419)).** På telefon er der ét valg øverst med fem visninger: Løb, Liste, Uge, Sæson og Måned. Det afløser knapperne Ugeoversigt og Løbsliste. Siden åbner på det næste løb, der ikke er startet; pilene skifter løb, sidst brugte visning huskes på enheden, og et link til et løb vinder over den. Computeren har fortsat Uge, Sæson og Måned. På computer viser fanen Trup rytterne lige under profilen; stigningernes tal og tabel står dér ikke på Trup, men fortsat på Taktik og Formtop. I Sæson på computer står endagsløbs navne lodret i fuld længde.
 
+**I dag-linjen (ejer 25/12, #8419).** Øverst i Uge står dagens løb på én smal linje (`TodayLine.tsx`). Computer: tid, løb og status som i ugeoversigten; et tryk åbner løbet. Telefon: antal løb, hvor mange der mangler en trup (det gemte, som sidehovedet), og "Vælg ryttere", der åbner det første. Færdige løb følger "Vis tidligere"; hviledage tæller ikke. Kan tiderne ikke hentes, står løbene uden klokkeslæt. Ingen løb i dag: ingen linje.
+
 **Flyt assistentens rytter (#8419).** En rytter, som assistenten har sat i ét andet åbent løb på samme løbsdage, kan vælges i løbets trup og flyttes, når spilleren gemmer. Han er låst, når spilleren selv har udtaget ham, når det andet løb er låst, når han er trænet i dag dér, eller når han står i flere løb på de dage (`movableRiders`).
 
 **Den gamle flade (`/planning?tab=selection` > Sæson, `racehub/SeasonView.jsx`).** Uændret, så længe den findes:

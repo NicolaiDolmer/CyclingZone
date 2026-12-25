@@ -28,6 +28,8 @@ export interface SeasonRace {
   sizeMax: number;
   /** Holdet blev taget af startlisten ved start (#6740). Serveren melder ogsaa loebet som afmeldt. */
   didNotStart?: boolean;
+  /** Etapeloebets hviledage (loebsdage uden etape). */
+  restGameDays?: number[];
 }
 
 export interface SeasonEntry {

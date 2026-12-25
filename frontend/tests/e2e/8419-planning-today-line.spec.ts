@@ -8,18 +8,20 @@ const isPhone = () => test.info().project.name.startsWith("mobile");
 const first = PLANNING_SEASON_SEED.races.find((r) => r.id === "wb-piceno")!;
 const START: Record<string, string> = { "wb-piceno": "11", "wb-dender": "16", "wb-crit": "18" };
 
-async function open(page: Page, today: string[], { full = false, lang = "da" } = {}) {
+async function open(page: Page, today: string[], { full = false, lang = "da", fail = false, done = [] as string[], dns = [] as string[] } = {}) {
   const answer = (pattern: string, body: (url: URL) => unknown) => page.route(pattern, (route: Route) =>
     route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, body(new URL(route.request().url()))));
   await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true, planning_v2_default_8419: true } }));
   await answer("**/api/races/selection/season**", () => ({
     ...PLANNING_SEASON_SEED,
+    didNotStartRaceIds: dns,
     races: PLANNING_SEASON_SEED.races.map((r) => (START[r.id]
-      ? { ...r, ...(today.includes(r.id) ? { gameDayStart: first.gameDayStart, gameDayEnd: first.gameDayStart } : { gameDayStart: first.gameDayStart + 9, gameDayEnd: first.gameDayStart + 9 }), ...(full ? { sizeMin: 1, sizeMax: 3 } : {}) }
+      ? { ...r, ...(today.includes(r.id) ? { gameDayStart: first.gameDayStart, gameDayEnd: first.gameDayStart } : { gameDayStart: first.gameDayStart + 9, gameDayEnd: first.gameDayStart + 9 }), ...(full ? { sizeMin: 1, sizeMax: 3 } : {}), ...(done.includes(r.id) ? { status: "completed", stagesCompleted: 1, lineupLocked: true } : {}) }
       : r)),
   }));
   await answer("**/api/races/*/selection", (url) => planningSelectionSeed(url.pathname.split("/").at(-2)!));
   await answer("**/rest/v1/race_stage_schedule?*in.*", () => today.map((race_id) => ({ race_id, stage_number: 1, scheduled_at: `${PLANNING_PREVIEW_TODAY}T${START[race_id]}:00:00Z` })));
+  if (fail) await page.route("**/rest/v1/race_stage_schedule?*in.*", (route: Route) => route.fulfill({ status: 500, headers: corsHeaders(route.request()), contentType: "application/json", body: '{"message":"nede"}' }));
   await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T08:30:00Z`));
   await login(page);
   await page.addInitScript((l) => localStorage.setItem("cz_lang", l), lang); // først efter login, som kender de danske felter
@@ -66,6 +68,26 @@ test("Telefon: er alle trupper fulde, står det, og der er ingen knap", async ({
   await expect(line).toContainText("Alle trupper er klar");
   await expect(line.getByRole("button")).toHaveCount(0);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/bygget-klar-da.png` });
+});
+
+test("et færdigt løb står ikke på linjen, når ugen skjuler det", async ({ page }) => {
+  await open(page, ["wb-piceno", "wb-dender"], { done: ["wb-piceno"] });
+  await expect(page.getByTestId("planning-today-line")).toContainText("I dag · 1 løb");
+});
+
+test("fejler tiderne, står dagens løb stadig på linjen", async ({ page }) => {
+  await open(page, ["wb-piceno", "wb-dender"], { fail: true });
+  const line = page.getByTestId("planning-today-line");
+  await expect(line).toContainText("I dag · 2 løb");
+  if (!isPhone()) await expect(line.getByRole("button")).toHaveText([/^Giro del Piceno · Klar$/, /^Omloop van de Denderstreek · 3 mangler$/]);
+});
+
+test("Telefon: stillede holdet ikke op i ét løb, er alle trupper ikke klar", async ({ page }) => {
+  test.skip(!isPhone(), "computeren viser status pr. løb");
+  await open(page, ["wb-piceno", "wb-dender"], { full: true, dns: ["wb-dender"] });
+  const line = page.getByTestId("planning-today-line");
+  await expect(line).toContainText("Klar · Stillede ikke op");
+  await expect(line).not.toContainText("Alle trupper er klar");
 });
 
 test("engelsk: klokkeslættet står i 24 timer som resten af siden", async ({ page }) => {

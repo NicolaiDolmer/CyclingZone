@@ -1,5 +1,6 @@
 // #8419 (ejer 25/12): dagens løb på én smal linje øverst i Uge. Computer: tid, løb og status, og et tryk åbner
 // løbet. Telefon: antal og hvor mange trupper der mangler, og knappen åbner dagens første løb uden fuld trup.
+// Løbene er ugeoversigtens: færdige løb er kun med, når "Vis tidligere" er slået til.
 // Statusordene er løbslistens (useReadinessLabel). Har holdet ingen løb i dag, vises linjen ikke.
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -43,7 +44,7 @@ export default function TodayLine({
   const clock = new Intl.DateTimeFormat(intlLocale(i18n.language), { hour: "2-digit", minute: "2-digit" });
   const label = useReadinessLabel();
   const ids = useMemo(() => racesAround(races, dates, today).sort().join(","), [races, dates, today]);
-  const [loaded, setLoaded] = useState<{ ids: string; times: StageTime[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ ids: string; times: StageTime[] | null } | null>(null);
   useEffect(() => {
     if (!ids) return undefined;
     let alive = true;
@@ -54,12 +55,16 @@ export default function TodayLine({
       alive = false;
     };
   }, [ids]);
-  const times = loaded?.ids === ids ? loaded.times : null;
-  const items = useMemo(() => todayRaces(races, times ?? [], today, counts, withdrawn, injured), [races, times, today, counts, withdrawn, injured]);
+  const ready = loaded?.ids === ids;
+  const times = ready ? loaded.times : null;
+  const items = useMemo(() => {
+    const around = new Set(ids.split(","));
+    return todayRaces(races.filter((r) => around.has(r.id)), times, today, counts, withdrawn, injured);
+  }, [ids, races, times, today, counts, withdrawn, injured]);
 
   if (!ids) return null;
   // Pladsen holdes, mens tiderne hentes, så ugen ikke hopper.
-  if (!times) return <div aria-hidden="true" data-testid="planning-today-loading" className={`${BOX} ${phone ? "h-[66px]" : "h-10"}`} />;
+  if (!ready) return <div aria-hidden="true" data-testid="planning-today-loading" className={`${BOX} ${phone ? "h-[66px]" : "h-10"}`} />;
   if (items.length === 0) return null;
 
   const title = t("today.title", { count: items.length });
@@ -72,10 +77,10 @@ export default function TodayLine({
           <b className="block font-semibold text-cz-1">{title}</b>
           {missing.length > 0 ? (
             <span className="font-semibold text-cz-warning">{t("subtitle.needSquadShort", { count: missing.length })}</span>
-          ) : states.has("ready") ? (
+          ) : states.has("ready") && !states.has("didNotStart") ? (
             <span className="font-semibold text-cz-success">{t("today.allReady")}</span>
           ) : (
-            // Kun låste, afmeldte eller fjernede løb: "klar" ville være forkert, så statusordene står selv.
+            // Kun låste eller afmeldte løb, eller et hold, der ikke stillede op: "klar" ville være forkert, så statusordene står selv.
             <span className="font-semibold text-cz-3">{[...new Set(items.map((i) => label(i.readiness)))].join(" · ")}</span>
           )}
         </p>
@@ -97,7 +102,8 @@ export default function TodayLine({
           onClick={() => onSelect(race.id)}
           className="text-left text-cz-1 underline-offset-2 hover:underline"
         >
-          <b className="font-semibold tabular-nums">{clock.format(new Date(startAt))}</b> {race.name}
+          {startAt && <><b className="font-semibold tabular-nums">{clock.format(new Date(startAt))}</b>{" "}</>}
+          {race.name}
           {stage != null && ` · ${t("profile.stageOf", { n: stage, total: race.stages })}`}
           {" · "}
           <span className={`font-semibold ${TONE[readiness.state]}`}>{label(readiness)}</span>

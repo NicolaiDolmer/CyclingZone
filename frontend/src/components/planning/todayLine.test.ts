@@ -38,6 +38,17 @@ test("et etapeløb på hviledag står ikke på linjen", () => {
   assert.deepEqual(list([tour], [at("tour", 1, "2026-12-24T11:00:00Z"), at("tour", 2, "2026-12-26T11:00:00Z")]), []);
 });
 
+test("hviledagen kendes, før tiderne er hentet", () => {
+  const tour = race("tour", { stages: 2, gameDayStart: 1, gameDayEnd: 3 });
+  assert.deepEqual(racesAround([{ ...tour, restGameDays: [2] }], dates, TODAY), []);
+  assert.deepEqual(racesAround([{ ...tour, restGameDays: [3] }], dates, TODAY), ["tour"]);
+});
+
+test("kunne tiderne ikke hentes, står løbene uden klokkeslæt i stedet for at forsvinde", () => {
+  const items = todayRaces([race("b"), race("a", { stages: 3 })], null, TODAY, new Map([["b", 6]]), new Set(), new Map());
+  assert.deepEqual(items.map((i) => [i.race.id, i.startAt, i.stage, i.readiness.state]), [["a", null, null, "missing"], ["b", null, null, "ready"]]);
+});
+
 test("to etaper samme dag: løbet står én gang med den næste, der ikke er kørt", () => {
   const times = [at("tour", 2, "2026-12-25T15:00:00Z"), at("tour", 1, "2026-12-25T09:00:00Z")];
   const stage = (stagesCompleted: number) => list([race("tour", { stages: 2, stagesCompleted })], times).map((i) => i.stage);

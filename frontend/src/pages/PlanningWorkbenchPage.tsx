@@ -1154,13 +1154,14 @@ function Workbench() {
     content = (
       <>
         {(!narrow || phoneView === "week") && (
+          // Telefonens optælling tæller det gemte som sidehovedet; computerens ord pr. løb følger ugeoversigtens kladde.
           <TodayLine
-            races={allRaces}
+            races={boardRaces}
             dates={dates}
             today={today}
-            counts={counts}
-            withdrawn={shownWithdrawn}
-            injured={injured}
+            counts={narrow ? savedCounts : counts}
+            withdrawn={narrow ? withdrawn : shownWithdrawn}
+            injured={narrow ? savedInjured : injured}
             phone={narrow}
             onSelect={requestSelect}
           />

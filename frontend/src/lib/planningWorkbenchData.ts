@@ -18,6 +18,8 @@ import { fetchTeamOrders } from "./tacticsOrdersAdapter.js";
 import { hardBindingsFrom } from "./planningWorkbench.ts";
 import { readAll } from "./readAll.ts";
 import { copenhagenDayRange } from "./raceCentre.js";
+import { reportLoadFailure } from "./actionTelemetry.js";
+import { timeoutSignal } from "./timeoutSignal.ts";
 import type { StageTime } from "../components/planning/todayLineModel.ts";
 import type { ResultRow, RoleOverride, RoleRider, ScheduleRow } from "../components/race/stagePageV2/stagePageV2Model.ts";
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts";
@@ -285,20 +287,26 @@ export function loadStageProfiles(raceId: string): Promise<StageProfileRow[]> {
   return hit;
 }
 
-/** Dagens etapetider for holdets løb (I dag-linjen i Uge). Fejler opslaget, er svaret tomt, og linjen vises ikke. */
-export async function loadStageTimesToday(raceIds: string[]): Promise<StageTime[]> {
+/** Dagens etapetider for holdets løb (I dag-linjen i Uge). Null = opslaget fejlede: linjen viser da løbene uden klokkeslæt. */
+export async function loadStageTimesToday(raceIds: string[]): Promise<StageTime[] | null> {
   const range = copenhagenDayRange(Date.now());
   if (!range || !raceIds.length) return [];
+  const limit = timeoutSignal(8000);
   try {
     // pagination-safe: holdets egne løb og ét døgn, højst en håndfuld rækker.
-    const { data, error } = await supabase.from("race_stage_schedule").select("race_id, stage_number, scheduled_at")
+    const { data, error, status } = await supabase.from("race_stage_schedule").select("race_id, stage_number, scheduled_at")
       .in("race_id", raceIds)
       .gte("scheduled_at", new Date(range.startMs).toISOString())
-      .lt("scheduled_at", new Date(range.endMs).toISOString());
-    return error ? [] : ((data ?? []) as StageTime[]);
-  } catch {
-    return [];
+      .lt("scheduled_at", new Date(range.endMs).toISOString())
+      .abortSignal(limit.signal);
+    if (!error) return (data ?? []) as StageTime[];
+    reportLoadFailure("planning_today_times", { kind: status ? "http" : "network", status: status || undefined, reason: error.message });
+  } catch (cause) {
+    reportLoadFailure("planning_today_times", { kind: "network", cause });
+  } finally {
+    limit.dispose();
   }
+  return null;
 }
 
 /** Sidste etapes starttidspunkt, til løbets slutdato på spillerens eget ur (#9090). Null = ukendt. */
