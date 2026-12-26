@@ -1001,6 +1001,8 @@ export interface ReplayGroup {
   includesRest?: boolean;
   /** Loggen har ikke maalt gruppen, mens den koerte for sig selv: gapS er kun til raekkefoelgen (#6350). */
   unmeasured?: boolean;
+  /** Sekunder efter hver gruppe foran, maalt dér, hvor gruppen selv er nu (#6350). Mangler en gruppe, kender loggen det ikke. */
+  behind?: ReadonlyMap<string, number>;
 }
 
 /** Gruppernes plads paa profilen ved km, med dine ryttere og medlemmerne. */

@@ -5,6 +5,9 @@
   "notTimed": "Not timed",
   "restNotTimed": "{groups, plural, one {# more group} other {# more groups}} · {riders, plural, one {# rider} other {# riders}} · Not timed",
   "restPartlyTimed": "{groups, plural, one {# more group} other {# more groups}} · {riders, plural, one {# rider} other {# riders}} · {same, select, yes {+{min}} other {+{min} to +{max}}}{unmeasured, plural, =0 {} one { · # group not timed} other { · # groups not timed}}",
+  "gapPeloton": "the peloton",
+  "gapBehind": "behind {group}",
+  "gapAhead": "{gap} behind {group}, the group just ahead",
   "chaptersAria": "Chapters",
   "chapter": {
     "start": "Start",

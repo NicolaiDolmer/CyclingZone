@@ -5,6 +5,9 @@
   "notTimed": "Niet gemeten",
   "restNotTimed": "{groups, plural, one {# groep meer} other {# groepen meer}} · {riders, plural, one {# renner} other {# renners}} · Niet gemeten",
   "restPartlyTimed": "{groups, plural, one {# groep meer} other {# groepen meer}} · {riders, plural, one {# renner} other {# renners}} · {same, select, yes {+{min}} other {+{min} tot +{max}}}{unmeasured, plural, =0 {} one { · # groep niet gemeten} other { · # groepen niet gemeten}}",
+  "gapPeloton": "het peloton",
+  "gapBehind": "achter {group}",
+  "gapAhead": "{gap} achter {group}, de groep er vlak voor",
   "chaptersAria": "Hoofdstukken",
   "chapter": {
     "start": "Start",

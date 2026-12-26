@@ -42,7 +42,7 @@ import {
   isClimbAttackLine, isSplitTimeLine, v6ChapterAt, v6ClimbAttackCopyKey, v6ClimbAttackLines, v6CurrentLine, v6FilmChapters, v6FilmProfileGeometry, v6MoreAhead,
   v6NextChapter, v6PlayStep, v6ReportLines, v6SplitLines, v6SplitPointText, v6VisibleLines, v6WithSplitLines, type V6Chapter, type V6ClimbAttackLine, type V6FilmLine, type V6SplitLine,
 } from "./v6RaceFilmModel.ts";
-import { v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts"; // #6350
+import { groupAhead, v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts"; // #6350
 import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
 import V6OwnTimeDetails, { aloneText, useFilmOwnTime6350Enabled } from "./V6OwnTimeDetails.tsx"; // #6350
 
@@ -85,6 +85,8 @@ export default function V6RaceFilm(props: V6RaceFilmProps) {
 
 /** Så længe står hver melding, når Afspil fortæller det, der sker bag vinderen. */
 const BEHIND_STEP_MS = 1500;
+/** Gruppen til den valgte melding på listen over grupper. */
+const MARKED_ROW = " -mx-2 rounded-cz bg-cz-subtle px-2 outline-solid outline-[1.5px] -outline-offset-1 outline-cz-1";
 type PassageCursor = Pick<AttackStoryLine, "id" | "km" | "known_time">;
 
 function V6RaceFilmLoaded({ raceId, stageNumber, isStageRace, profile, results, myTeamId, stageRoles, onShowResults, dnfRows = NO_DNF }: V6RaceFilmProps) {
@@ -224,6 +226,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const [passageCursor, setPassageCursor] = useState<PassageCursor | null>(null);
   // #6350: mellemtiden, man klikkede på, da din egen rytters afstand stod der. Den bliver stående, også når filmen spiller videre.
   const [ownGapReadId, setOwnGapReadId] = useState<string | null>(null);
+  /** #6350: gruppen, man har trykket på for at se afstanden til gruppen lige foran. */
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   useEffect(() => {
     if (!playing || passageCursor) return undefined;
     const step = v6PlayStep(D);
@@ -348,6 +352,11 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     : namesList(g.riderIds, cast, 2, g.size) || t("stagePageV2.story.group.riders", { count: g.size ?? 0 }));
   const groupGap = (g: ReplayGroup) => (g.front ? t("stagePageV2.story.group.leads") : g.unmeasured ? t("raceFilm:notTimed") : `+${formatClock(g.gapS)}`);
   const markedGroup = groups.find((g) => g.groupId === marked);
+  const leading = clock ? groups.find((g) => g.front) : undefined;
+  /** Inde i en sætning står feltet med lille. */
+  const nameInText = (g: ReplayGroup) => (g.peloton ? t("raceFilm:gapPeloton") : groupName(g));
+  /** Hvem gruppens tid er målt til: altid den, der fører. */
+  const gapReference = (g: ReplayGroup) => (leading && !g.front && !g.unmeasured ? t("raceFilm:gapBehind", { group: nameInText(leading) }) : null);
   /** Afstanden til din egen rytter kendes først, når han selv er fremme. Har man læst den, forsvinder den ikke af et klik på linjen. */
   const ownGapShown = (l: V6SplitLine) => time == null || ownGapReadId === l.id || ownPassageKnown(l, time);
   const filmTitle = t("raceFilm:title");
@@ -410,13 +419,14 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
           {/* #6350: det samme svar på et tryk, som man ellers ser: hvor filmen står, og hvor gruppen er. */}
           {report && (
             <p role="status" className="sr-only">
-              {selected && [positionText, markedGroup && `${groupName(markedGroup)} ${groupGap(markedGroup)}`].filter(Boolean).join(". ")}
+              {selected && [positionText, markedGroup && [groupName(markedGroup), groupGap(markedGroup), gapReference(markedGroup)].filter(Boolean).join(" ")].filter(Boolean).join(". ")}
             </p>
           )}
           {shown.length > 0 && (
             <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2">
               {shown.map((g) => {
                 const turn = chaseDetail(visibleTurns, g, km);
+                const reference = turn?.frontGap != null ? null : gapReference(g);
                 const row = (<>
                   <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -425,10 +435,30 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
                       {g.mine.length ? `${t("stagePageV2.story.you")}: ${namesList(g.mine, cast, 2)}` : g.size ? t("stagePageV2.story.group.riders", { count: g.size }) : ""}
                     </span>
                   </span>
-                  <span className="flex-none font-data text-sm font-semibold tabular-nums text-cz-1">{turn?.frontGap != null ? `+${chaseClock(turn.frontGap)}` : groupGap(g)}</span>
+                  <span className={`font-data text-sm font-semibold tabular-nums text-cz-1 ${reference ? "flex max-w-[55%] flex-none flex-col text-right" : "flex-none"}`}>
+                    {turn?.frontGap != null ? `+${chaseClock(turn.frontGap)}` : groupGap(g)}
+                    {reference && <span data-gap-reference className="break-words font-sans text-2xs font-normal text-cz-2">{reference}</span>}
+                  </span>
                 </>);
                 if (turn) return <ChaseGroup key={g.groupId} line={turn} onOpen={() => setPlaying(false)}>{row}</ChaseGroup>;
-                return <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5${g.groupId === marked ? " -mx-2 rounded-cz bg-cz-subtle px-2 outline-solid outline-[1.5px] -outline-offset-1 outline-cz-1" : ""}`}>{row}</li>;
+                const ahead = clock ? groupAhead(g, groups) : null;
+                if (ahead) {
+                  const open = openGroup === g.groupId;
+                  return (
+                    <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex flex-col justify-center border-t border-cz-border${open ? " bg-cz-subtle" : ""}${g.groupId === marked ? MARKED_ROW : ""}`}>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => { if (!open) setPlaying(false); setOpenGroup(open ? null : g.groupId); }}
+                        className="flex min-h-11 w-full items-center gap-2.5 py-1.5 text-left hover:bg-cz-subtle"
+                      >
+                        {row}
+                      </button>
+                      {open && <p data-gap-ahead className="m-0 break-words pb-2 pl-5 text-sm tabular-nums text-cz-1">{t("raceFilm:gapAhead", { gap: formatClock(ahead.gapS), group: nameInText(ahead.group) })}</p>}
+                    </li>
+                  );
+                }
+                return <li key={g.groupId} aria-current={g.groupId === marked ? "true" : undefined} className={`flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5${g.groupId === marked ? MARKED_ROW : ""}`}>{row}</li>;
               })}
               {rest && (
                 <li className="flex min-h-11 items-center border-t border-cz-border py-1.5 text-xs tabular-nums text-cz-2 @xl:col-span-2">

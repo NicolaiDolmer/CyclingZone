@@ -5,6 +5,9 @@
   "notTimed": "Sin medir",
   "restNotTimed": "{groups, plural, one {# grupo más} other {# grupos más}} · {riders, plural, one {# ciclista} other {# ciclistas}} · Sin medir",
   "restPartlyTimed": "{groups, plural, one {# grupo más} other {# grupos más}} · {riders, plural, one {# ciclista} other {# ciclistas}} · {same, select, yes {+{min}} other {+{min} a +{max}}}{unmeasured, plural, =0 {} one { · # grupo sin medir} other { · # grupos sin medir}}",
+  "gapPeloton": "el pelotón",
+  "gapBehind": "tras {group}",
+  "gapAhead": "{gap} tras {group}, el grupo justo delante",
   "chaptersAria": "Capítulos",
   "chapter": {
     "start": "Salida",

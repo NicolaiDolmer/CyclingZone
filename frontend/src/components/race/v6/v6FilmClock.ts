@@ -179,6 +179,19 @@ function ledger(events: readonly V6ClockEvent[], distanceKm: number, winnerTime:
   };
 }
 
+/**
+ * Gruppen lige foran på listen, og hvor længe siden den kørte forbi det sted, hvor gruppen er nu. Det er ikke forskellen
+ * mellem de to tal på listen: de er målt hver sit sted. null = fører selv, eller loggen kender ikke afstanden.
+ */
+export function groupAhead(g: ReplayGroup, rows: readonly ReplayGroup[]): { group: ReplayGroup; gapS: number } | null {
+  if (g.front || g.unmeasured || g.km == null) return null;
+  const group = rows.filter((x) => x !== g && (x.front || x.gapS < g.gapS)).sort((x, y) => Number(x.front) - Number(y.front) || y.gapS - x.gapS)[0];
+  if (!group || group.unmeasured || (group.km == null && !group.front)) return null;
+  const gapS = group.front ? g.gapS : g.behind?.get(group.groupId);
+  // Kører de lige op, er der ingen afstand at fortælle. Er der længere til gruppen lige foran end til fronten, modsiger målingerne hinanden.
+  return gapS == null || gapS < 0.5 || gapS > g.gapS ? null : { group, gapS };
+}
+
 export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | null | undefined): V6FilmClock | null {
   const D = story.distance_km;
   if (!story.precise_times || story.time_trial || D == null || (story.leader_line ?? []).length < 2) return null;
@@ -540,6 +553,18 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
     return { km, gap: Math.max(0, home - timeOn(front, km)) };
   };
 
+  /** Hvor langt gruppen er efter en anden på gruppens eget sted. Er den anden først blevet til længere fremme, er det den, den kom fra. */
+  const behindOf = (track: Track, other: Track, km: number, gap: number): number | null => {
+    const seen = new Set<Track>([track]);
+    for (let t: Track | null = other; t && !seen.has(t); t = trackOf(t.source, km)) {
+      seen.add(t);
+      if (isLoose(t, km)) return null;
+      const there = gapAt(t, km);
+      if (there != null) return gap - there;
+    }
+    return null;
+  };
+
   return {
     timeAt: (km) => timeOn(front, km),
     kmAt,
@@ -583,6 +608,10 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
         groupId: row.track.id, km: row.km, gapS: row === leader ? 0 : Math.max(0, row.gap - first), size: row.size, front: row === leader,
         peloton: row.track.id === main, mine: row.mine, riderIds: row.ids, includesRest: row.track === rest,
         unmeasured: row !== leader && isLoose(row.track, row.km),
+        behind: new Map(rows.flatMap((other) => {
+          const gap = other !== row && other.gap < row.gap ? behindOf(row.track, other.track, row.km, row.gap) : null;
+          return gap == null ? [] : [[other.track.id, gap] as const];
+        })),
       })).sort((x, y) => Number(y.front) - Number(x.front) || x.gapS - y.gapS || x.groupId.localeCompare(y.groupId));
     },
   };

@@ -164,7 +164,7 @@ test("#6350: two groups split at the same place, and each is told at its own tim
   await expect(marked).toContainText("Calder");
   await expect(ring).toHaveCount(1);
   // Loggen har målt hans gruppe 12:00 efter fronten både før og efter stedet.
-  await expect(status).toHaveText("km 58 · 1:27:02. Calder +12:00");
+  await expect(status).toHaveText("km 58 · 1:27:02. Calder +12:00 behind Vale, Orris");
   // Rækken har en kant i tekstens farve, også når systemet bestemmer farverne. En baggrund alene ses næsten ikke.
   for (const forcedColors of ["none", "active"] as const) {
     await page.emulateMedia({ forcedColors });
@@ -180,6 +180,54 @@ test("#6350: two groups split at the same place, and each is told at its own tim
   await expect(second).toHaveCount(0);
   await expect(marked).toContainText("North");
   await expect(rows.last()).toHaveAttribute("aria-current", "step");
+});
+
+test("#6350: every gap says who it is measured to, and a tap shows the gap to the group just ahead", async ({ page }, info) => {
+  const { slider, groups } = await openFilm(page, mistvale());
+  await slider.fill("65");
+  const row = (name: string) => groups.filter({ has: page.getByText(name, { exact: true }) });
+  const leaders = row("Vale, Orris"), north = row("North, Sorel"), field = groups.filter({ hasText: "+2:00" });
+  await expect(leaders).toContainText("Leads");
+  await expect(leaders.getByRole("button")).toHaveCount(0);
+  await expect(north).toContainText("+2:40behind Vale, Orris");
+  await expect(field).toContainText("behind Vale, Orris");
+  const ahead = page.locator("[data-gap-ahead]");
+  await expect(ahead).toHaveCount(0);
+  const button = north.getByRole("button");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(ahead).toHaveText(/^0:40 behind .+, the group just ahead$/);
+  expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(await noSideScroll(page)).toBe(true);
+  await shot(page, info.project.name, "gap-ahead");
+  // Et tryk på en anden gruppe flytter linjen dertil. Samme tast lukker igen, og fokus bliver på gruppen.
+  const other = field.getByRole("button");
+  await other.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(ahead).toHaveText("2:00 behind Vale, Orris, the group just ahead");
+  await expect(other).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(ahead).toHaveCount(0);
+  await expect(other).toBeFocused();
+});
+
+test("#6350: opening a group stops the film, and with the switch off the groups cannot be opened", async ({ page }) => {
+  const { slider, groups } = await openFilm(page, mistvale());
+  await slider.fill("65");
+  await page.clock.pauseAt(NOW);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await groups.filter({ hasText: "+2:40" }).getByRole("button").click();
+  await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(1);
+  const place = await slider.inputValue();
+  await page.clock.runFor(400);
+  await expect(slider).toHaveValue(place);
+  await page.clock.resume();
+  const off = await openFilm(page, mistvale(), { own: false, signedIn: true });
+  await off.slider.fill("65");
+  await expect(off.groups.filter({ hasText: "Leads" })).toHaveCount(1);
+  await expect(off.groups.getByRole("button")).toHaveCount(0);
+  await expect(page.locator("[data-gap-reference]")).toHaveCount(0);
 });
 
 test("#6350: play goes on from a chosen message, and the film can start over", async ({ page }) => {
@@ -428,4 +476,14 @@ test("#6350: long Danish text at 320 px and double text size stays inside the sc
   await second.press("Enter");
   const marked = await page.locator('[data-race-section="race_story"] li[aria-current="true"]').boundingBox();
   expect(marked && marked.x >= 0 && marked.x + marked.width <= 321).toBe(true);
+  // Heller ikke tiden, hvem den er målt til, eller linjen om gruppen lige foran.
+  const group = page.locator('[data-race-section="race_story"] li[aria-current="true"]');
+  await group.getByRole("button").click();
+  await expect(group.locator("[data-gap-ahead]")).toHaveText(/ efter .+, gruppen lige foran$/);
+  const fits = await group.evaluate((el) => [...el.querySelectorAll("span, p")].every((s) => {
+    const { left, right } = s.getBoundingClientRect(), edge = el.getBoundingClientRect();
+    return left >= edge.left - 1 && right <= edge.right + 1;
+  }));
+  expect(fits).toBe(true);
+  expect(await noSideScroll(page)).toBe(true);
 });

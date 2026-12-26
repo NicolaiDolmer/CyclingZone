@@ -5,6 +5,9 @@
   "notTimed": "Ikke målt",
   "restNotTimed": "{groups, plural, one {# gruppe mere} other {# grupper mere}} · {riders, plural, one {# rytter} other {# ryttere}} · Ikke målt",
   "restPartlyTimed": "{groups, plural, one {# gruppe mere} other {# grupper mere}} · {riders, plural, one {# rytter} other {# ryttere}} · {same, select, yes {+{min}} other {+{min} til +{max}}}{unmeasured, plural, =0 {} one { · # gruppe ikke målt} other { · # grupper ikke målt}}",
+  "gapPeloton": "feltet",
+  "gapBehind": "efter {group}",
+  "gapAhead": "{gap} efter {group}, gruppen lige foran",
   "chaptersAria": "Kapitler",
   "chapter": {
     "start": "Start",

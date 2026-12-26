@@ -141,7 +141,7 @@ test("#6350: tændt kommer den, når gruppen selv er fremme, og grupperne står 
     assert.match(text(attack, 65, true), /0, 1 2 riders Leads Peloton You: 3, 7 \+1 \+2:00/);
     assert.match(text(attack, 67, true), SPLIT);
     assert.match(text(attack, 67, true), /km 67 · 1:40:30/);
-    assert.match(text(attack, 67, true), /8 riders You: 3, 11 \+2:00 7, 8 You: 7 \+2:15/);
+    assert.match(text(attack, 67, true), /8 riders You: 3, 11 \+2:00 behind 0, 1 7, 8 You: 7 \+2:15 behind 0, 1/);
   }
 });
 
@@ -151,6 +151,18 @@ test("#6350: i mål er hele løbet fortalt, også det, der skete efter vinderens
     assert.doesNotMatch(text(attack, 99.9, true), /km 99 2:30:15/);
     assert.match(text(attack, 100, true), /km 99 2:30:15 11 is dropped You km 100/, "han er alene, så sætningen nævner ham");
   }
+});
+
+test("#6350: tændt siger hver tid, hvem den er målt til, og et tryk viser afstanden til gruppen lige foran", () => {
+  const rows = (own: boolean) => [...markup(true, 67, own).matchAll(/<li[^>]*>(?:(?!<\/li>).)*(?:Leads|\+\d+:\d\d)(?:(?!<\/li>).)*<\/li>/gs)].map(([row]) => row).filter((row) => !row.includes("aria-current=\"step\""));
+  const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  assert.match(text(true, 67, true), /0, 1 2 riders Leads 8 riders You: 3, 11 \+2:00 behind 0, 1 7, 8 You: 7 \+2:15 behind 0, 1/);
+  assert.doesNotMatch(text(true, 67, false), /behind 0, 1/, "slukket er listen som i dag");
+  const on = rows(true);
+  assert.equal(on.length, 3, on.map(plain).join(" | "));
+  assert.doesNotMatch(on[0], /<button/, "den, der fører, har ingen foran sig");
+  for (const row of on.slice(1)) assert.match(row, /<button type="button" aria-expanded="false"/);
+  for (const row of rows(false)) assert.doesNotMatch(row, /<button|aria-expanded/);
 });
 
 test("#6350: et ryk fremad bliver ikke fortalt som en gruppe, der bliver sat", () => {
@@ -184,7 +196,7 @@ test("#6350: med begge kontakter får en angriber sin egen plads på listen, nå
     at(68, 6230, "gap_update", { group_id: "peloton-0", gap_seconds: 110 }),
   ];
   const log = logOf([...events.slice(0, 5), ...events68, ...events.slice(5)]);
-  assert.match(text(true, 69.5, true, log), /0, 1 2 riders Leads 5 1 rider \+1:00 7 riders You: 3, 11 /);
+  assert.match(text(true, 69.5, true, log), /0, 1 2 riders Leads 5 1 rider \+1:00 behind 0, 1 7 riders You: 3, 11 /);
   assert.match(text(false, 69.5, true, log), /0, 1 2 riders Leads 8 riders You: 3, 11 /);
   assert.match(text(true, 67.5, true, log), /0, 1 2 riders Leads 8 riders You: 3, 11 /, "før målingen er han ikke flyttet");
 });
