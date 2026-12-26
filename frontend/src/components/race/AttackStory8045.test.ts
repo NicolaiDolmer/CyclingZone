@@ -153,6 +153,7 @@ test("#8045: jager en gruppe uden eget navn, siger linjen, hvem der sidder i den
   // Én rytter alene er ingen gruppe. Kender loggen kun ét navn ud af flere, er det stadig en gruppe.
   assert.equal(attackStoryText(line(["b"], 1), cast, da), "Whitfield er hentet af Ramírez.");
   assert.equal(attackStoryText(line(["b"], 7), cast, da), "Whitfield er hentet af gruppen med Ramírez.");
+  assert.equal(attackStoryText(line(["b"], 1, { phase: "dropped", cause: "outpaced" }), cast, da), "Whitfield kan ikke følge tempoet i gruppen med Ramírez.");
   // Uden navne, eller når det kun er ham selv, er teksten som før.
   for (const ids of [null, [], ["a"], ["ukendt"]]) assert.equal(attackStoryText(line(ids, 7), cast, da), "Whitfield er hentet af sin gruppe.");
   for (const lng of LANGS) {

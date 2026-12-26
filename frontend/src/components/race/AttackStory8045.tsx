@@ -403,7 +403,8 @@ function groupText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string
   const ids = line.group === "group" ? (line.group_rider_ids ?? []).filter((id) => !line.rider_ids.includes(id)) : [];
   const names = knownByRank(ids, cast).slice(0, 2).map((id) => cast.nameOf(id) as string);
   if (!names.length) return t(`raceFilm:attackStory.group.${line.group}.${line.rider_ids.length > 1 ? "many" : "one"}`);
-  if (ids.length === 1 && line.group_size === line.group_rider_ids?.length) return names[0];
+  // Sætningerne om at blive sat og at køre væk handler om en gruppe, også når den kun er på én.
+  if (ids.length === 1 && line.group_size === line.group_rider_ids?.length && line.phase !== "dropped" && line.phase !== "away") return names[0];
   return t("raceFilm:attackStory.group.named", {
     names: names.length > 1 ? t("raceFilm:attackStory.names.list", { list: names[0], last: names[1] }) : names[0],
   });
