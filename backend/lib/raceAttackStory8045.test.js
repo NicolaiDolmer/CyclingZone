@@ -1066,6 +1066,26 @@ test("#8045: kom angriberne fra flere grupper, siger loggen ikke, hvem de måles
     descentAttack(30, 3000, ["a", "b"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 20, "breakaway-1": 5 })]), []);
 });
 
+test("#8045: afstanden står også, når loggen kun beviser den ved vejpunktet lige efter angrebet", () => {
+  const attack = (riders) => ({ ...descentAttack(30, 3000, riders), km: 40 });
+  const told = (...events) => early(events).map((e) => [e.phase, e.km, e.gap_seconds ?? null, e.time, e.known_time ?? null, e.group ?? null]);
+  const lead = ["checkpoint", 40, 8, 4000, 4008, "peloton"];
+  // Angriberne fører, og deres gruppe har ingen egen måling. Gruppen bag er præcis så langt efter, som angrebet gav.
+  assert.deepEqual(told(attack(["a"]), ...measured(40, 4000, { "peloton-0": 8, "chase-1": 60 })), [lead]);
+  // De kom fra flere grupper. Kun én af dem er præcis så langt efter dem, som angrebet gav.
+  const before = { type: "breakaway_formed", km: 5, params: { group_id: "breakaway-1", rider_ids: ["b", "c"], exact_km: 5, exact_time: 500 } };
+  assert.deepEqual(told(before, attack(["a", "b"]), ...measured(40, 4000, { "breakaway-1": 0, "attack-1": 20, "peloton-0": 28 })),
+    [["checkpoint", 40, 8, 4020, 4028, "peloton"], ["checkpoint", 40, 8, 4020, 4028, "peloton"]]);
+  // Passer tallet ikke, passer det på flere, eller fører en anden gruppe, står der ingen afstand.
+  assert.deepEqual(told(attack(["a"]), ...measured(40, 4000, { "peloton-0": 9 })), []);
+  assert.deepEqual(told(attack(["a"]), ...measured(40, 4000, { "peloton-0": 8, "chase-1": 8 })), []);
+  assert.deepEqual(told(attack(["a"]), ...measured(40, 4000, { "breakaway-1": 0, "peloton-0": 8 })), []);
+  // Er de hentet inden vejpunktet, er der intet forspring.
+  assert.deepEqual(told(attack(["a"]), joined(35, 3500, "attack-1", "peloton-0", ["a"]), ...measured(40, 4000, { "peloton-0": 8 })).map(([phase]) => phase), ["caught"]);
+  // Kan afstanden måles som ellers, står den kun én gang.
+  assert.equal(told(attack(["a"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 8 })).length, 1);
+});
+
 test("#8045: et nyt angreb fra samme rytter afslutter det gamle forløb", () => {
   const entries = early([descentAttack(30, 3000, ["a"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 20 }),
     descentAttack(45, 4500, ["a"], "attack-2"), ...measured(50, 5000, { "attack-2": 0, "attack-1": 9, "peloton-0": 40 })]);

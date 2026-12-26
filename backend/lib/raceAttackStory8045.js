@@ -16,6 +16,8 @@
 //   level      han kom aldrig væk og når toppen/målet med gruppen (ingen tidsgevinst at fortælle).
 //
 const EPS_KM = 0.051;
+// Loggens afstande er afrundet til hundrededele.
+const EPS_GAIN = 0.02;
 
 function num(v) {
   if (typeof v !== "number" && (typeof v !== "string" || !v.trim())) return null;
@@ -225,6 +227,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const state = new Map();
   const outOfRace = new Set();
   const out = [];
+  const proven = [];
   const cracks = new Map();
   // Knækket sker på sidste stigning. Det er prisen for et sent angreb, ikke for et langt tidligere.
   const crackCause = early ? "out_of_strength" : "cracked";
@@ -255,17 +258,54 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     });
   };
 
+  /**
+   * Hvad angrebet gav, når loggen beviser det ved vejpunktet lige efter: præcis én gruppe er så langt efter angriberne,
+   * som angrebet gav. Har angribernes gruppe ingen egen måling, gælder det kun, når alle de målte er bagved: så fører de.
+   */
+  function provenLead(e) {
+    const { group_id: group, gained_seconds: gained } = e.params;
+    if (!validId(group) || !((num(gained) ?? 0) > 0.5)) return null;
+    const clocks = events.filter((x) => x.type === "gap_update" && x.km === e.km && placeKm(x) === e.km
+      && validId(x.params?.group_id) && num(x.params.gap_seconds) != null && placeTime(x) != null);
+    const own = clocks.find((x) => x.params.group_id === group);
+    if (!own && clocks.some((x) => x.params.gap_seconds <= 0)) return null;
+    const ahead = own?.params.gap_seconds ?? 0;
+    const behind = clocks.filter((x) => x !== own && Math.abs(x.params.gap_seconds - ahead - gained) < EPS_GAIN);
+    if (behind.length !== 1) return null;
+    const [ref] = behind;
+    const time = own ? placeTime(own) : round2(placeTime(ref) - ref.params.gap_seconds);
+    return { km: e.km, group, ref: ref.params.group_id, time, known: placeTime(ref), front: placeTime(ref) - ref.params.gap_seconds };
+  }
+
+  /** Den beviste afstand, når den ikke allerede er målt ved vejpunktet. */
+  function emitProven(km) {
+    for (const { lead, riders } of proven.splice(0)) {
+      if (lead.km > km) { proven.push({ lead, riders }); continue; }
+      if (lead.km < km) continue;
+      for (const s of riders) {
+        const now = state.get(s.id);
+        if (outOfRace.has(s.id) || road.groupOf(s.id) !== lead.group || (now && now.attackId !== s.attackId)) continue;
+        if (out.some((l) => l.attack_id === s.attackId && l.rider_id === s.id && l.km === km)) continue;
+        const shown = shownGap(lead.time, lead.known, lead.front);
+        emit(now ?? s, "checkpoint", km, lead.time, { gap_seconds: shown, trend: null, group: labelOf(road, lead.ref), known_time: lead.known });
+        if (now && now.ref === lead.ref) now.lastGap = shown;
+      }
+    }
+  }
+
   /** Et tidligt angreb: kun når alle kom fra samme gruppe, og der stadig sidder nogen i den at måle mod. */
   function beginEarly(e, ids) {
     const group = e.params.group_id;
     const from = new Set(ids.map((id) => road.groupOf(id)));
     const [ref] = from;
     if (validId(group)) road.split(road.rest, group, ids);
+    const attack = { startKm: placeKm(e), startTime: placeTime(e), attackId: `${group}:${placeKm(e)}`, startGroup: group, time: placeTime(e), climb: null };
+    const lead = provenLead(e);
+    if (lead) proven.push({ lead, riders: ids.map((id) => ({ id, ...attack })) });
     if (from.size !== 1 || !ref || !validId(group) || ref === group || road.size(ref) < 1) return;
     for (const id of ids) {
       state.set(id, {
-        id, climb: null, ref, refSize: road.size(ref), startKm: placeKm(e), startTime: placeTime(e), logNr: logNr(e),
-        attackId: `${group}:${placeKm(e)}`, startGroup: group, time: placeTime(e),
+        id, ...attack, ref, refSize: road.size(ref), logNr: logNr(e),
         phase: "racing", away: true, lastGap: null, cracked: false, namedRef: true,
       });
     }
@@ -686,6 +726,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (state.size) onBoundary(km, time, ordered.slice(first, i), passage);
       recordGroups(km, time);
     }
+    if (proven.length) emitProven(km);
   }
   return out.sort(chronology);
 }
