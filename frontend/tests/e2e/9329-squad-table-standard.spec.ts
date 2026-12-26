@@ -76,8 +76,8 @@ test.describe("computer", () => {
       expect(await clipped(page), lang).toEqual([]);
       // Dér, hvor dagens tabel kan være der uden at rulle, er teksten 14 px som i dag.
       if (["da", "en", "fr"].includes(lang)) await expect(standard(page).locator("table"), lang).not.toHaveAttribute("data-two-lines", "small");
-      // I dag er rækkerne 57-90 px.
-      expect(await rows(page).evaluateAll((trs) => Math.max(...trs.map((tr) => tr.getBoundingClientRect().height))), lang).toBeLessThanOrEqual(52);
+      // I dag er rækkerne 57-90 px. 55 er tre mærker under hinanden med luft (es og nl).
+      expect(await rows(page).evaluateAll((trs) => Math.max(...trs.map((tr) => tr.getBoundingClientRect().height))), lang).toBeLessThanOrEqual(55);
     }
   });
 
@@ -96,6 +96,27 @@ test.describe("computer", () => {
     });
     expect(inside).toEqual({ held: true, apart: true });
     expect((await line.boundingBox())!.height).toBeCloseTo(42, 0);
+  });
+
+  // #9329 (25/12): udløb sammen med pris eller bud fyldte hele rækken og rørte stregerne.
+  test("1440 px: udløb sammen med pris eller bud har luft til rækkens streger på fem sprog", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: WITH_SCROLLBAR, height: 900 });
+    await openSquad(page, { tableSwitch: true, expiring: [LISTED.id, ON_AUCTION.id] });
+    for (const lang of ["da", "en", "es", "fr", "nl"]) {
+      await openLanguage(page, lang);
+      for (const rider of [LISTED, ON_AUCTION, THREE_MARKS]) {
+        const air = await row(page, rider).evaluate((tr) => {
+          const line = tr.getBoundingClientRect();
+          const boxes = [...tr.querySelectorAll('td [title]')].filter((m) => m.closest(".flex-wrap")).map((m) => m.getBoundingClientRect());
+          return { marks: boxes.length, top: Math.min(...boxes.map((b) => b.top - line.top)), bottom: Math.min(...boxes.map((b) => line.bottom - b.bottom)) };
+        });
+        expect(air.marks, lang).toBeGreaterThanOrEqual(2);
+        expect(air.top, `${lang}: ${rider.lastname}, luft over`).toBeGreaterThanOrEqual(4);
+        expect(air.bottom, `${lang}: ${rider.lastname}, luft under`).toBeGreaterThanOrEqual(4);
+      }
+      expect(await clipped(page), lang).toEqual([]);
+    }
   });
 
   // Mærket er det længste i Status. Det brydes som i dag, så det ikke skubber Omdømme bag Handling.
