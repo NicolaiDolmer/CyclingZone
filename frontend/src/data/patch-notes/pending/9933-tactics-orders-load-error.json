@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "Your saved orders are safe if Tactics cannot load them",
+        "body": "If your saved orders could not be loaded, Tactics showed standard orders instead, and saving could replace yours. Now it tells you and lets you try again, and nothing can be saved until your own orders are there."
+      },
+      "da": {
+        "title": "Dine gemte ordrer er sikre, hvis Taktik ikke kan hente dem",
+        "body": "Kunne dine gemte ordrer ikke hentes, viste Taktik standardordrer i stedet, og et gem kunne erstatte dine. Nu siger siden det og lader dig prøve igen, og intet kan gemmes, før dine egne ordrer er der."
+      },
+      "refs": [9933]
+    }
+  ]
+}
