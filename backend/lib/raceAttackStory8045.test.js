@@ -1082,6 +1082,14 @@ test("#8045: afstanden står også, når loggen kun beviser den ved vejpunktet l
   assert.deepEqual(told(attack(["a"]), ...measured(40, 4000, { "breakaway-1": 0, "peloton-0": 8 })), []);
   // Er de hentet inden vejpunktet, er der intet forspring.
   assert.deepEqual(told(attack(["a"]), joined(35, 3500, "attack-1", "peloton-0", ["a"]), ...measured(40, 4000, { "peloton-0": 8 })).map(([phase]) => phase), ["caught"]);
+  // Motoren samler grupperne, før de angriber, men stempler samlingen ved vejpunktet. Alle, der kørte, sidder stadig sammen,
+  // og feltet er den største gruppe bagved, som loggen har samlet den.
+  const field = Array.from({ length: 11 }, (_, i) => `f${i}`);
+  const parts = [["chase-1", ["a", "b"], 20], ["chase-2", ["c", ...field], 21]].map(([group_id, rider_ids, km]) => (
+    { type: "peloton_splits", km: 25, params: { group_id, source_group_id: "peloton-0", rider_ids, cause: "mixed", gap_seconds: 30, exact_km: km, exact_time: km * 100 } }));
+  const lines = attackStoryLines8045(early([...parts, joined(40, 4028, "chase-1", "chase-2", ["a", "b"]), attack(["a", "b", "c"]),
+    ...measured(40, 4000, { "peloton-0": 0, "attack-1": 20, "chase-2": 28 })]));
+  assert.deepEqual(lines.map((l) => [l.phase, l.gap_seconds, l.group, l.rider_ids]), [["checkpoint", 8, "peloton", ["a", "b", "c"]]]);
   // Kan afstanden måles som ellers, står den kun én gang.
   assert.equal(told(attack(["a"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 8 })).length, 1);
 });

@@ -167,6 +167,25 @@ class Road {
   }
 }
 
+/**
+ * Grupperne ved vejpunktet, læst i loggens egen rækkefølge. Motoren samler grupper, før der angribes, men stempler
+ * samlingen med vejpunktets sted. Læst efter sted ville den flytte angriberne tilbage i gruppen, de kørte fra.
+ */
+function roadAt(events, km, fieldCount) {
+  const road = new Road(fieldCount);
+  for (const e of events) {
+    const p = e?.params ?? {}, grp = p.group_id, into = p.into_group_id;
+    if (num(e?.km) == null || e.km > km) continue;
+    const riders = [...idsOf(p.rider_ids), ...idsOf([p.rider_id])];
+    if (e.type === "outside_time_limit" || (e.type === "incident" && ["abandoned", "time_loss"].includes(p.outcome))) riders.forEach((r) => road.forget(r));
+    else if (!validId(grp) || isFinaleGroup(grp) || isFinaleGroup(into)) continue;
+    else if (e.type === "group_merged" && validId(into) && into !== grp) road.merge(grp, into, riders);
+    else if (GROUP_STARTS.has(e.type) || e.type === "attack_story") riders.forEach((r) => road.move(r, grp));
+    else if (e.type === "gap_update" && num(p.gap_seconds) != null) road.gaps.set(grp, p.gap_seconds);
+  }
+  return road;
+}
+
 // Hvor få angriberne er, og hvor mange gange større gruppen bag er, når antallet kan forklare indhentningen.
 const FEW_IN_FRONT = 3;
 const FAR_LARGER = 5;
@@ -282,12 +301,13 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     for (const { lead, riders } of proven.splice(0)) {
       if (lead.km > km) { proven.push({ lead, riders }); continue; }
       if (lead.km < km) continue;
+      const there = roadAt(events, km, num(start?.params?.field_count) ?? 0);
       for (const s of riders) {
         const now = state.get(s.id);
-        if (outOfRace.has(s.id) || road.groupOf(s.id) !== lead.group || (now && now.attackId !== s.attackId)) continue;
+        if (there.groupOf(s.id) !== lead.group || (now && now.attackId !== s.attackId)) continue;
         if (out.some((l) => l.attack_id === s.attackId && l.rider_id === s.id && l.km === km)) continue;
         const shown = shownGap(lead.time, lead.known, lead.front);
-        emit(now ?? s, "checkpoint", km, lead.time, { gap_seconds: shown, trend: null, group: labelOf(road, lead.ref), known_time: lead.known });
+        emit(now ?? s, "checkpoint", km, lead.time, { gap_seconds: shown, trend: null, group: labelOf(there, lead.ref), known_time: lead.known });
         if (now && now.ref === lead.ref) now.lastGap = shown;
       }
     }
@@ -664,7 +684,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (tA == null || tR == null) continue;
       if (s.time != null && Math.min(tA, tR) < s.time) continue;
       pair.measured = true;
-      const group = labelOf(road, s.ref);
+      const group = labelOf(early ? roadAt(events, km, num(start?.params?.field_count) ?? 0) : road, s.ref);
       const gap = tR - tA;
       // Forskellen mellem to grupper siger ikke, hvem der fører løbet.
       // Gruppelinjen kræver også begge gruppers afstand til fronten.
