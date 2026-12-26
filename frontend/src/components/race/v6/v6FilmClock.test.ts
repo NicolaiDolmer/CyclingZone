@@ -869,6 +869,16 @@ test("skifter føringen, er tiden målt til den, der fører nu, og ikke til den,
   assert.deepEqual(aheadOf(events, time, "chase-1"), ["peloton-0", 500]);
 });
 
+test("kører et nyt udbrud fra feltet, var dets ryttere forrest helt derhen, også for en gruppe, der endnu ikke er fremme", () => {
+  // Feltet fører til km 50, hvor to kører. Dér måler loggen med det samme feltet til 25 sekunder. Den bageste gruppe er ved km 45.
+  const events = [START, put(20, "chase-1", "peloton-0", ["x", "y"], 600, 40), gap(40, "peloton-0", 0), gap(40, "chase-1", 600),
+    formed(50, "breakaway-9", ["a", "b"]), gap(50, "breakaway-9", 0), gap(50, "peloton-0", 25), gap(50, "chase-1", 600), END];
+  const rows = clockOf(events).clock.groupsAt(45 * 90 + 600, cast());
+  assert.deepEqual(rows.map((g) => g.groupId), ["breakaway-9", "peloton-0", "chase-1"]);
+  assert.equal(rows[2].km, 45);
+  assert.equal(Math.round(rows[2].gapS), 600);
+});
+
 test("kender loggen ikke en af de to afstande, kommer tallet ikke", () => {
   const time = 40 * 90 + 600;
   const rows = clockOf(THREE).clock.groupsAt(time, cast());

@@ -556,12 +556,19 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
   /** Hvor langt gruppen er efter en anden på gruppens eget sted. Er den anden først blevet til længere fremme, er det den, den kom fra. */
   const behindOf = (track: Track, other: Track, km: number, gap: number): number | null => {
     const seen = new Set<Track>([track]);
+    /** Stedet, hvor de skiltes. Derhen kørte de sammen, så gruppens senere målinger gælder ikke for den, der kørte. */
+    let parted: Known | null = null;
     for (let t: Track | null = other; t && !seen.has(t); t = trackOf(t.source, km)) {
       seen.add(t);
       if (isLoose(t, km)) return null;
-      const there = gapAt(t, km);
+      let there = gapAt(t, km);
+      const before = t.known.findLast((p) => p.km <= km + EPS);
+      if (before && parted && parted.km > km && !t.known.some((p) => p.km > km + EPS && p.km < (parted as Known).km - EPS)) {
+        there = before.gap + ((parted.gap - before.gap) * (km - before.km)) / (parted.km - before.km);
+      }
       // Få tiendedele foran er afrunding: så kører de lige op.
       if (there != null) return gap - there > -0.5 ? Math.max(0, gap - there) : null;
+      parted = t.known[0] ?? null;
     }
     return null;
   };
