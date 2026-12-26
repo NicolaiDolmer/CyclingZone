@@ -123,6 +123,19 @@ test("#2490 kontakten tændes midt i en gemning: gemningen findes ved den næste
   assert.deepEqual((await choiceStory(db, ANNA)).map((row) => [row.choice.focus, row.found]), [["sprint", true]]);
 });
 
+test("#2490 sæsonens første faste valg gemmes midt i en kontrol: det er ikke et hul og skrives kun én gang", options, async (t) => {
+  const { db, session } = await world(t);
+  const [blocker, checker] = [await session(), await session()];
+  await blocker.query("BEGIN");
+  await blocker.query("LOCK TABLE public.training_week_plans IN ACCESS EXCLUSIVE MODE"); // kontrollen er begyndt, men når ikke valgene
+  const waiting = check(checker);
+  await untilBlocked(db);
+  await chooseFixed(db, [ANNA, BO], "sprint", "hard");
+  await blocker.query("COMMIT");
+  assert.deepEqual(await waiting, CLEAN);
+  assert.deepEqual(focusOf(await choiceStory(db, ANNA)), ["sprint"]);
+});
+
 test("#2490 mange gemmer, mens kontrollen kører: ingen fastlåsning, og historien ender, hvor spillet er", options, async (t) => {
   const { db, session } = await world(t);
   // Kendt hul (#2490): gemmes sæsonens allerførste faste valg midt i en kontrol, melder kontrollen et hul, der ikke er

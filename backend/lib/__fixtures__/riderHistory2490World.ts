@@ -14,7 +14,7 @@ export type Db = {
   query(text: string, values?: unknown[]): Promise<{ rows: Row[] }>;
 };
 
-export const HISTORY_MIGRATION = "2026-12-23-2490-rider-history.sql";
+export const HISTORY_MIGRATIONS = ["2026-12-23-2490-rider-history.sql", "2026-12-25-2490-history-check-one-snapshot.sql"];
 export const HISTORY_FLAG = "rider_history_2490";
 export const HISTORY_TABLES = ["rider_potential_history", "rider_prognosis_history", "training_choice_history"] as const;
 
@@ -49,9 +49,9 @@ const SUPABASE_DEFAULTS = `
   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anon, authenticated;
   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;`;
 
-/** Migrationen, som den er. Prøven stiller kun uret (hard rule 16). */
+/** Migrationerne, som de er. Prøven stiller kun uret (hard rule 16). */
 export const historyDdl = async (): Promise<string> =>
-  (await source(HISTORY_MIGRATION)).split("clock_timestamp()").join("public.test_clock()");
+  (await Promise.all(HISTORY_MIGRATIONS.map((name) => source(name)))).join("\n").split("clock_timestamp()").join("public.test_clock()");
 
 async function extend(db: Db, { history, clock }: { history: boolean; clock: string }): Promise<Db> {
   for (const name of BASE) {

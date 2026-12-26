@@ -1,6 +1,6 @@
 // #2490 / #9664: den daglige kontrol af det, spillet gemmer om en rytters vej (potentialet, prognosen
 // og træningsvalgene). Databasen skriver selv hver ændring; her ses efter, om en blev overset, og den
-// skrives ind med det samme. SQL: database/2026-12-23-2490-rider-history.sql.
+// skrives ind med det samme. SQL: database/2026-12-25-2490-history-check-one-snapshot.sql.
 import { readFlagStage } from "./featureStage.js";
 
 export const RIDER_HISTORY_FLAG = "rider_history_2490";
