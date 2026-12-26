@@ -57,7 +57,7 @@ export interface OwnRaceLine5574 { key: string; params: Record<string, string | 
  * Linjerne under "Hvad han gjorde" (races-namespace), og hvor hans eget løb begyndte, når det varede til
  * mål. En grund, siden ikke kender, giver ingen linje.
  */
-export function ownRaceLines5574(events: ReadonlyArray<{ type?: unknown; km?: unknown; params?: Record<string, unknown> | null }> | null | undefined, riderId: string, nameOf: (id: string) => string | null): { lines: OwnRaceLine5574[]; ownFromKm: number | null } {
+export function ownRaceLines5574(events: ReadonlyArray<{ type?: unknown; km?: unknown; params?: Record<string, unknown> | null }> | null | undefined, riderId: string, nameOf: (id: string) => string | null, hasPlan = true): { lines: OwnRaceLine5574[]; ownFromKm: number | null } {
   const lines: OwnRaceLine5574[] = [];
   let ownFromKm: number | null = null;
   for (const e of events ?? []) {
@@ -67,7 +67,7 @@ export function ownRaceLines5574(events: ReadonlyArray<{ type?: unknown; km?: un
     if (!key || !Number.isFinite(km)) continue;
     ownFromKm = e.params.phase === "on" ? km : null;
     const leader = typeof e.params.leader_id === "string" ? nameOf(e.params.leader_id) : null;
-    lines.push({ key: `racePageV6.tacticsAfter.ownRace.${key}`, params: { km: Math.round(km), name: leader ?? "—" } });
+    lines.push({ key: `racePageV6.tacticsAfter.ownRace.${key}`, params: { km: Math.round(km), name: leader ?? "—", plan: hasPlan ? "yes" : "no" } }); // uden en plan siger teksten intet om planen
   }
   return { lines, ownFromKm };
 }

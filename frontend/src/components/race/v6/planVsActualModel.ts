@@ -21,6 +21,7 @@ import {
 } from "../StagePlanModel.ts";
 import { riderInFrontOrFieldAt, ridersSplitKm, stagePlanContactFacts, type TimelineEvent } from "../../../lib/stageSplitTimes.ts";
 import { honestTimelineEvents, type SpanClimb, type SpanTimelineEvent } from "../../../lib/stageTimelineKmSpan.ts";
+import { ownRaceLines5574, recapWithOwnRace5574 } from "../../tactics/ifCaptainDropped5574.ts"; // #5574
 import { roleRank } from "../../../lib/stageRoleVocabulary.ts";
 
 /**
@@ -72,6 +73,8 @@ export interface RiderPlanVsActual {
   dayLines: StepLine[];
   /** Motoren kørte planen uden trøjejagt, fordi jagten var slukket (#7855). */
   ranWithoutHunt: boolean;
+  /** #5574: ordren "Hvis kaptajnen er sat". Tom = han havde den ikke, eller optegnelsen siger intet. */
+  ownRace: StepLine[];
 }
 
 export interface TeamOrdersLike {
@@ -223,6 +226,9 @@ export function planVsActual(input: PlanVsActualInput): RiderPlanVsActual[] {
     const saved = planOf.get(riderId) ?? null;
     const ranWithoutHunt = events.some((e) => e?.type === "stage_plan_hunt_fallback" && str(e.params?.rider_id) === riderId);
     const rank = rankOf(riderId);
+    const own = ownRaceLines5574(events, riderId, nameOf, saved !== null);
+    // Kørte han sit eget løb til mål, er placeringen resultatet af det, ikke af planens sidste opgave.
+    const ownRace: StepLine[] = own.ownFromKm !== null && rank != null && saved ? [...own.lines, { key: "stagePlan.recap.outcome.rank", params: { rank } }] : own.lines;
 
     if (!saved) {
       const dayLines: StepLine[] = [];
@@ -231,12 +237,12 @@ export function planVsActual(input: PlanVsActualInput): RiderPlanVsActual[] {
       const attack = climbAttackLines(shown, riderId, () => true);
       if (attack) dayLines.push(...attack.lines);
       if (rank != null) dayLines.push({ key: "stagePlan.recap.outcome.rank", params: { rank } });
-      return { riderId, name, role, planned: false, steps: [], dayLines, ranWithoutHunt };
+      return { riderId, name, role, planned: false, steps: [], dayLines, ranWithoutHunt, ownRace };
     }
 
     const legs = ranWithoutHunt ? planWithoutJerseyHunt(saved) : saved;
-    const items = stagePlanRecap(legs, events as Array<{ type?: unknown; km?: unknown; params?: Rec | null }>, riderId,
-      crossCheck ? { inFrontOrFieldAt: (km) => riderInFrontOrFieldAt(film, riderId, km) } : {});
+    const items = recapWithOwnRace5574(stagePlanRecap(legs, events as Array<{ type?: unknown; km?: unknown; params?: Rec | null }>, riderId,
+      crossCheck ? { inFrontOrFieldAt: (km) => riderInFrontOrFieldAt(film, riderId, km) } : {}), own.ownFromKm);
     const leader = teamLeaderFor(riderId, roleOf, nameOf);
     const outcomes = stagePlanOutcomes(items, events as Array<{ type?: unknown; km?: unknown; params?: Rec | null }>, riderId, {
       ...stagePlanContactFacts(film, riderId),
@@ -274,7 +280,7 @@ export function planVsActual(input: PlanVsActualInput): RiderPlanVsActual[] {
         lines,
       };
     });
-    return { riderId, name, role, planned: true, steps, dayLines: [], ranWithoutHunt };
+    return { riderId, name, role, planned: true, steps, dayLines: [], ranWithoutHunt, ownRace };
   });
 
   return out.sort((a, b) => roleRank(a.role) - roleRank(b.role) || String(a.name ?? "").localeCompare(String(b.name ?? "")));

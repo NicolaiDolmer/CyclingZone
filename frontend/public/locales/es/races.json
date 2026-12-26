@@ -52,16 +52,18 @@
     },
     "tacticsAfter": {
       "ownRace": {
+        "label": "Si el jefe de filas se descuelga",
+        "own": "Correr su propia carrera",
         "dropped": "El jefe de filas se descolgó en el km {km}. Corrió su propia carrera desde ahí.",
         "captainOut": "El jefe de filas abandonó. Corrió su propia carrera desde el km {km}.",
-        "captainBack": "El jefe de filas volvió en el km {km}. Siguió el plan otra vez.",
+        "captainBack": "El jefe de filas volvió en el km {km}.{plan, select, yes { Siguió el plan otra vez.} other {}}",
         "helpedFrom": "Ayudó a {name} desde el km {km}.",
-        "notDropped": "El jefe de filas no se descolgó. Siguió el plan.",
-        "helperDropped": "También se descolgó. Siguió el plan.",
-        "tooLate": "El jefe de filas se descolgó demasiado cerca de meta. Siguió el plan.",
+        "notDropped": "El jefe de filas no se descolgó.{plan, select, yes { Siguió el plan.} other {}}",
+        "helperDropped": "También se descolgó.{plan, select, yes { Siguió el plan.} other {}}",
+        "tooLate": "El jefe de filas se descolgó demasiado cerca de meta.{plan, select, yes { Siguió el plan.} other {}}",
         "helped": "El jefe de filas se descolgó. Ayudó a {name} en su lugar.",
-        "captainChasing": "El jefe de filas volvía al grupo tras un percance. Siguió el plan.",
-        "noCaptain": "El equipo no tenía jefe de filas. Siguió el plan."
+        "captainChasing": "El jefe de filas volvía al grupo tras un percance.{plan, select, yes { Siguió el plan.} other {}}",
+        "noCaptain": "El equipo no tenía jefe de filas.{plan, select, yes { Siguió el plan.} other {}}"
       },
       "title": "Tu plan frente a lo que pasó",
       "metaStage": "Etapa {number}",
@@ -121,6 +123,7 @@
     "useAssistant": "Usar el plan del asistente",
     "suggestion": "Sugerencia",
     "suggestionReason": {
+      "captainSafe": "El equipo corre para su Sprinter. El jefe de filas se guarda y llega seguro a meta.",
       "followLastClimb": "Se guarda y sigue a los mejores en la última subida del día. Atacar es decisión tuya.",
       "leaderFinal": "Se guarda y corre por un resultado en los últimos 10 km. Atacar es decisión tuya.",
       "ownResult": "Corre su propia carrera por un resultado.",

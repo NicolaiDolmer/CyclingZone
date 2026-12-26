@@ -17,6 +17,7 @@ import { taskCostWord, type TaskCostWord } from "../race/tacticsReady7864.ts";
 import { LongAttackPanel7884, LongAttackSheet7884, type LongAttackOption7884 } from "./LongAttackPicker7884.tsx"; // #8828
 import WhenPicker7417 from "./WhenPicker7417.tsx"; // #7417
 import type { WhenOption } from "./chooseWhen7417.ts"; // #7417
+import { FOLLOW_PLAN, OWN_RACE } from "./ifCaptainDropped5574.ts"; // #5574
 import { valleyWord7884, type AttackPlace7884 } from "./longAttack7884Model.ts"; // #8828
 
 type TFn = { (key: string): string; (key: string, opts: Record<string, unknown>): string };
@@ -56,6 +57,10 @@ export interface BoardRider {
   noPlanNote: string | null;
   /** #8458: spilleren har selv givet kaptajnen/co-kaptajnen "Kør roligt i mål" (rideInWarning). */
   rideInWarning?: boolean;
+  /** #5574: "Hvis kaptajnen er sat". Udeladt/null = intet felt (ikke en hjælper, eller løbet har ikke reglen). */
+  ifCaptain?: { own: boolean; editable: boolean } | null;
+  /** #5574: han havde valget, men løbet har ikke reglen. */
+  ownRaceOff?: boolean;
   steps: { steps: string[]; value: string; labelFor: (s: string) => string; blocked: (s: string) => string | null; editable: boolean } | null;
   extras: Array<{ key: "tryBreak" | "sprintTrain"; on: boolean; disabled: boolean; reason: string | null }>;
   lock: { on: boolean; disabled: boolean } | null;
@@ -92,6 +97,8 @@ export interface TacticsBoardV6cProps {
   onExtra: (id: string, key: "tryBreak" | "sprintTrain") => void;
   onLock: (id: string) => void;
   onFollowTeam: (id: string) => void;
+  /** #5574: true = "Kør dit eget løb", false = "Følg planen". */
+  onIfCaptain?: (id: string, own: boolean) => void;
   /** #8828: "Angrib paa" et sted (noeglen), eller null = intet angreb. */
   onAttack?: (id: string, place: string | null) => void;
 }
@@ -99,7 +106,7 @@ export interface TacticsBoardV6cProps {
 const QUICK_STEPS = ["save", "normal", "protect"] as const;
 const quickEffortFor = (step: string): QuickEffort => step === "save" ? "easy" : step === "protect" ? "hard" : "normal";
 
-export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onAttack }: TacticsBoardV6cProps) {
+export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary, taskLabel, choiceLabel, choiceReason, costLabel, onRole, onLevel, onQuickEffort, normalEffortLabel, onPart, onWhen, onStep, onExtra, onLock, onFollowTeam, onIfCaptain, onAttack }: TacticsBoardV6cProps) {
   const { t } = useTranslation("tactics") as unknown as { t: TFn };
   // #8828: hvilken rytters "Angrib paa"-valg der er aabent, og paa hvilken flade (panel paa computer, ark paa telefon).
   const [attackOpen, setAttackOpen] = useState<{ id: string; surface: "desktop" | "phone" } | null>(null);
@@ -251,7 +258,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       fatigue: r.fatigue,
       routeMatch: r.routeMatch,
       timeLimitMark: r.timeLimitMark,
-      today: [...r.today.map(todayText), ...(attackPlaceOf(r) ? [t("attack7884.today", { place: placeTitle(attackPlaceOf(r)!) })] : [])].join(" · "), // #8828
+      today: [...r.today.map(todayText), ...(attackPlaceOf(r) ? [t("attack7884.today", { place: placeTitle(attackPlaceOf(r)!) })] : []), ...(r.ifCaptain?.own ? [t("ifCaptain5574.today")] : [])].join(" · "), // #8828, #5574
       effort: level(false),
       effortMobile: level(true),
       effortPhone: r.abandoned ? <span className="text-xs text-cz-2">{r.today.map(todayText).join(" · ")}</span> : level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
@@ -295,9 +302,23 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
           ),
         };
       }) ?? null,
+      // #5574: samme vælger som rutedelene. "Følg planen" har ingen egen pris; eget løb koster det samme som at køre for resultatet.
+      ifCaptain: r.ifCaptain ? {
+        label: t("ifCaptain5574.label"),
+        control: (
+          <PartPicker
+            value={r.ifCaptain.own ? { value: OWN_RACE, label: t("ifCaptain5574.own"), cost: taskCostWord("ride_for_result") } : { value: FOLLOW_PLAN, label: t("ifCaptain5574.follow"), cost: null }}
+            options={r.ifCaptain.editable ? [{ value: FOLLOW_PLAN, label: t("ifCaptain5574.follow"), cost: null }, { value: OWN_RACE, label: t("ifCaptain5574.own"), cost: taskCostWord("ride_for_result") }] : []}
+            costLabel={costLabel}
+            ariaLabel={`${t("ifCaptain5574.label")}: ${r.name || "—"}`}
+            disabled={!r.ifCaptain.editable}
+            onPick={(choice) => onIfCaptain?.(r.id, choice === OWN_RACE)}
+          />
+        ),
+      } : null,
       extra: extraFor(r, "desktop"),
       note: r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null),
-      warning: r.rideInWarning ? t("rideInCaptainWarning") : null, // #8458
+      warning: r.rideInWarning ? t("rideInCaptainWarning") : r.ownRaceOff ? t("ifCaptain5574.off") : null, // #8458, #5574
       steps: r.steps ? (
         <EffortSegmented
           label={`${t("orders.steps")}: ${r.name || "—"}`}

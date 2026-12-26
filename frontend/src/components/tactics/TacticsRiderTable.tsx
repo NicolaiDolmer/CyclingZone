@@ -71,6 +71,8 @@ export interface TacticsRiderRow {
   effortPhone?: ReactNode;
   /** Ordrer pr. rutedel (etapeplanen), eller null. */
   parts: TacticsPartCell[] | null;
+  /** #5574: "Hvis kaptajnen er sat" (kun hjælpere, kun når løbet har reglen). Udeladt = som i dag. */
+  ifCaptain?: { label: string; control: ReactNode } | null;
   /** "Extra orders"-chips, eller null. */
   extra: ReactNode | null;
   /** "Hvis han bliver sat: Grupetto" o.l., eller null. */
@@ -229,6 +231,12 @@ function OrdersRow({ row, words }: { row: TacticsRiderRow; words: TacticsRiderTa
           {part.control}
         </div>
       ))}
+      {row.ifCaptain && ( // #5574
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className={label}>{row.ifCaptain.label}</span>
+          {row.ifCaptain.control}
+        </div>
+      )}
       {row.steps && (
         <div className="flex min-w-0 flex-col gap-1">
           <span className={label}>{words.steps}</span>
@@ -387,6 +395,12 @@ export default function TacticsRiderTable({ rows, allOrders, partLabels, columns
                         <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{part.control}</div>
                       </div>
                     ))}
+                    {row.ifCaptain && ( // #5574
+                      <div className="flex flex-col gap-1">
+                        <span className="text-2xs text-cz-3">{row.ifCaptain.label}</span>
+                        <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]]:justify-center">{row.ifCaptain.control}</div>
+                      </div>
+                    )}
                     {row.steps && (
                       <div className="flex flex-col gap-1">
                         <span className="text-2xs text-cz-3">{words.steps}</span>

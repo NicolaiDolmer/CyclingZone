@@ -301,8 +301,9 @@ function bucketOf(profileType: string | null): "flat" | "hilly" | "mountain" | "
   }
 }
 
+// #9895: `captainBunchSprint` = loebet koerer med reglen for kaptajnen i massespurten.
 // #5982: `luxuryHelper` = rytteren er luksushjaelper (rollen er "helper"); forslaget er hans standardplan.
-type SuggestArgs = { role: StagePlanRole; route: StagePlanRoute; teamHasSprintCaptain: boolean; luxuryHelper?: boolean };
+type SuggestArgs = { role: StagePlanRole; route: StagePlanRoute; teamHasSprintCaptain: boolean; luxuryHelper?: boolean; captainBunchSprint?: boolean };
 
 export function suggestStagePlan(args: SuggestArgs): StagePlanLeg[] | null {
   if (isTimeTrialProfile(args.route.profile_type)) return null;
@@ -310,7 +311,7 @@ export function suggestStagePlan(args: SuggestArgs): StagePlanLeg[] | null {
   return validateStagePlanLegs(legs, args.role, args.route) === null ? legs : [legs[0]];
 }
 
-function suggestionFor({ role, route, teamHasSprintCaptain, luxuryHelper = false }: SuggestArgs): StagePlanLeg[] {
+function suggestionFor({ role, route, teamHasSprintCaptain, luxuryHelper = false, captainBunchSprint = false }: SuggestArgs): StagePlanLeg[] {
   const bucket = bucketOf(route.profile_type);
   const climbs = [...route.climbs].sort((a, b) => a.km - b.km);
   const lastClimbFrom: StagePlanTrigger | null = route.summit_finish
@@ -331,6 +332,9 @@ function suggestionFor({ role, route, teamHasSprintCaptain, luxuryHelper = false
 
   switch (role) {
     case "captain":
+      // #9895: er det Sprinterens dag, ruller kaptajnen sikkert i maal. Forslaget siger det samme som motoren.
+      if (sprintStage && captainBunchSprint) return [{ task: "stay_sheltered" }];
+    // falls through
     case "co_captain": // #7239: samme plan som kaptajnen
       if (flatFinale) return [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
       return [{ task: "stay_sheltered" }, leaderFinale];
@@ -389,6 +393,7 @@ export function suggestionReasonKey(legs: readonly StagePlanLeg[] | null | undef
   if (role === "sprint_captain") return key(tasks.includes("grupetto") ? "sprinterMountain" : "sprinter");
   if (tasks.includes("tempo")) return key("helperClimb");
   if (tasks[0] === "shelter_leader") return key("helper");
+  if (role === "captain" && tasks.length === 1 && tasks[0] === "stay_sheltered") return key("captainSafe"); // #9895
   if (tasks.includes("ride_for_result")) return key(tasks[0] === "stay_sheltered" ? "leaderFinal" : "ownResult");
   return null;
 }

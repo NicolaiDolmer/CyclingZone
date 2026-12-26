@@ -399,6 +399,8 @@ export function suggestStagePlan(args: {
   teamHasSprintCaptain: boolean;
   /** #5982: rytteren er luksushjaelper (rollen er "helper"); forslaget er hans standardplan. */
   luxuryHelper?: boolean;
+  /** #9895: loebet koerer med reglen for kaptajnen i massespurten. */
+  captainBunchSprint?: boolean;
 }): StagePlanLeg[] | null {
   if (isTimeTrialProfile(args.route.profile_type)) return null;
   const legs = suggestionFor(args);
@@ -411,8 +413,9 @@ function suggestionFor(args: {
   route: StagePlanRoute;
   teamHasSprintCaptain: boolean;
   luxuryHelper?: boolean;
+  captainBunchSprint?: boolean;
 }): StagePlanLeg[] {
-  const { role, route, teamHasSprintCaptain } = args;
+  const { role, route, teamHasSprintCaptain, captainBunchSprint = false } = args;
   const bucket = bucketOf(route.profile_type);
   const climbs = [...route.climbs].sort((a, b) => a.km - b.km);
   // Dagens sidste stigning begynder ved toppen af den foregaaende: ved en
@@ -441,6 +444,9 @@ function suggestionFor(args: {
 
   switch (role) {
     case "captain":
+      // #9895: er det Sprinterens dag, ruller kaptajnen sikkert i maal. Forslaget siger det samme som motoren.
+      if (sprintStage && captainBunchSprint) return [{ task: "stay_sheltered" }];
+    // falls through
     case "co_captain": // #7239: samme plan som kaptajnen
       if (flatFinale) return [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
       return [{ task: "stay_sheltered" }, leaderFinale];

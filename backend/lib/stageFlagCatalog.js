@@ -465,6 +465,9 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "film_own_time_6350",
   // #7417: taktiksiden viser knappen "Vælg hvornår" paa dette flag.
   "choose_when_7417",
+  // #5574 og #9895: Hjaelp viser svarene paa disse kontakter. Taktiksiden spoerger loebet selv (GET team-orders).
+  "helper_if_captain_dropped_5574",
+  "captain_bunch_sprint_9895",
   // #7725: Hjaelp viser svaret om dagsformen i ord paa dette flag (binaert, som motoren).
   "day_words_7725",
   // #7801: Hjaelp viser traethed lige nu og regel-teksten paa dette flag (binaert, som motoren).

@@ -181,6 +181,12 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
             <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{part.control}</div>
           </div>
         ))}
+        {row.ifCaptain && ( // #5574
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-cz-2">{row.ifCaptain.label}</span>
+            <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{row.ifCaptain.control}</div>
+          </div>
+        )}
         {row.steps && <div className="flex flex-col gap-1">{label("orders.steps")}{row.steps}</div>}
         {row.extra && <div className="flex flex-col gap-1.5">{label("orders.extra")}<div className="flex flex-wrap gap-1.5">{row.extra}</div></div>}
         {row.note && <p className="m-0 text-2xs text-cz-3">{row.note}</p>}

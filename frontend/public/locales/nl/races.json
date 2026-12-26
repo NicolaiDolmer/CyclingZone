@@ -52,16 +52,18 @@
     },
     "tacticsAfter": {
       "ownRace": {
+        "label": "Als de kopman gelost is",
+        "own": "Rijd je eigen koers",
         "dropped": "De kopman werd gelost op km {km}. Reed vanaf daar zijn eigen koers.",
         "captainOut": "De kopman gaf op. Reed vanaf km {km} zijn eigen koers.",
-        "captainBack": "De kopman was terug op km {km}. Volgde het plan weer.",
+        "captainBack": "De kopman was terug op km {km}.{plan, select, yes { Volgde het plan weer.} other {}}",
         "helpedFrom": "Hielp {name} vanaf km {km}.",
-        "notDropped": "De kopman werd niet gelost. Volgde het plan.",
-        "helperDropped": "Werd zelf ook gelost. Volgde het plan.",
-        "tooLate": "De kopman werd te dicht bij de finish gelost. Volgde het plan.",
+        "notDropped": "De kopman werd niet gelost.{plan, select, yes { Volgde het plan.} other {}}",
+        "helperDropped": "Werd zelf ook gelost.{plan, select, yes { Volgde het plan.} other {}}",
+        "tooLate": "De kopman werd te dicht bij de finish gelost.{plan, select, yes { Volgde het plan.} other {}}",
         "helped": "De kopman werd gelost. Hielp {name} in plaats daarvan.",
-        "captainChasing": "De kopman reed terug na pech. Volgde het plan.",
-        "noCaptain": "De ploeg had geen kopman. Volgde het plan."
+        "captainChasing": "De kopman reed terug na pech.{plan, select, yes { Volgde het plan.} other {}}",
+        "noCaptain": "De ploeg had geen kopman.{plan, select, yes { Volgde het plan.} other {}}"
       },
       "title": "Jouw plan tegenover wat er gebeurde",
       "metaStage": "Etappe {number}",
@@ -121,6 +123,7 @@
     "useAssistant": "Gebruik het plan van de assistent",
     "suggestion": "Voorstel",
     "suggestionReason": {
+      "captainSafe": "De ploeg rijdt voor haar Sprinter. De kopman spaart zich en rolt veilig binnen.",
       "followLastClimb": "Spaart zich en volgt de besten op de laatste klim van de dag. Aanvallen is jouw keuze.",
       "leaderFinal": "Spaart zich en rijdt voor een uitslag in de laatste 10 km. Aanvallen is jouw keuze.",
       "ownResult": "Rijdt zijn eigen koers voor een uitslag.",

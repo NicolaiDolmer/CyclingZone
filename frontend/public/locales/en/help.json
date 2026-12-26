@@ -2506,6 +2506,14 @@
       "q": "Can a rider switch task on any climb?",
       "a": "Yes. Open the rider's orders on the Tactics tab and press Choose when next to a part of the route. Then pick the climb where he switches task, or the last 10 km. He switches at the top. If you leave it alone, his plan stays as it is."
     },
+    "ifCaptainDroppedFaq": {
+      "q": "What does a domestique do when the captain is dropped?",
+      "a": "He follows his plan, unless you choose otherwise. Open the domestique's orders on the Tactics tab and pick Ride your own race under If the captain is dropped. He then stops working and rides for a result once the captain has abandoned or has been behind for a while. If the captain gets back up, he follows the plan again. If a shared captain is in his group, he helps him first, and on a flat stage the Sprinter too. While the captain chases back after a crash or a mechanical, the domestique waits with it. It applies in races that start after the choice came to the game."
+    },
+    "captainBunchSprintFaq": {
+      "q": "When does my captain sprint for the win in a bunch finish?",
+      "a": "Your order decides first. If you ask the captain to ride for the result or ride in easy, he does. If the team has a Sprinter in the sprint, it is the Sprinter's day, and the captain rolls in safely. Otherwise the captain goes for the win when the sprint is his strongest side, or when he is among the fastest and is not riding for the overall. It applies to bunch finishes in stage races."
+    },
     "attackStoryFaq": {
       "q": "How does the race film tell an attack?",
       "a": "The race film follows an attack while it happens. First comes the attack itself, at the place where the race log shows the rider going. An order alone is not an attack, so if the log shows no move, the film doesn't claim one. When the race takes a time check while he is away, you see the gap to the group he attacked from, and later whether it is growing or coming down. Last you see how it ended, at the place where it happened: he is caught, he is dropped, or he is still clear at the top or the finish. If a much bigger group catches him away from the climbs, the film also says how few they were in front. At the finish the gap is the same, to the second, as in the results. If the log doesn't show how it ended, the film leaves that out."

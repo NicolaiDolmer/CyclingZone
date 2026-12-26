@@ -34,11 +34,14 @@ test("#7003: samme rute, samme forslag og samme validering over gitteret", () =>
       for (const role of ROLES) {
         for (const teamHasSprintCaptain of [false, true]) {
           for (const luxuryHelper of [false, true]) { // #5982: luksushjaelperens standardplan
-            assert.deepEqual(
-              frontend.suggestStagePlan({ role, route, teamHasSprintCaptain, luxuryHelper }),
-              backend.suggestStagePlan({ role, route, teamHasSprintCaptain, luxuryHelper }),
-              `${role} ${profile_type} ${luxuryHelper}`,
-            );
+            for (const captainBunchSprint of [false, true]) { // #9895: løbets regel for kaptajnen i massespurten
+              const args = { role, route, teamHasSprintCaptain, luxuryHelper, captainBunchSprint };
+              const suggested = backend.suggestStagePlan(args);
+              assert.deepEqual(frontend.suggestStagePlan(args), suggested, `${role} ${profile_type} ${luxuryHelper} ${captainBunchSprint}`);
+              // Kun kaptajnen med en Sprinter på holdet på en flad etape får et andet forslag end i dag.
+              if (captainBunchSprint && role === "captain" && teamHasSprintCaptain && profile_type === "flat") assert.deepEqual(suggested, [{ task: "stay_sheltered" }]);
+              else assert.deepEqual(suggested, backend.suggestStagePlan({ role, route, teamHasSprintCaptain, luxuryHelper }));
+            }
           }
         }
         // Alle to-leds-kaeder: opgave x opgave x skift-punkt.

@@ -370,6 +370,15 @@ test("#6912: computer og telefon viser den samme linje under holdets valg, og se
   assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "dagens linje står ét sted");
 });
 
+test("#5574: serveren afgør, om løbet har reglen; ellers vises og gemmes ordren uden valget, og ingen får feltet", () => {
+  const adapter = readFileSync(join(__dirname, "../../lib/tacticsOrdersAdapter.js"), "utf8");
+  has(adapter, "helperIfCaptainDropped5574: body.helper_if_captain_dropped_5574 === true,");
+  has(adapter, "context?.helperIfCaptainDropped5574 !== true && stage > (context?.stagesCompleted ?? 0) ? orderWithoutOwnRace5574(attackSaved) : attackSaved;");
+  has(panelV6c, "ifCaptain: orders?.helperIfCaptainDropped5574 && canOwnRace5574(tacticsRoleValue) ?");
+  has(source, "copyOwnRace5574(order, item.plan.order)");
+  has(source, "if (saved.ownRaceOff) ownRaceClosed = true;");
+});
+
 test("#8355: computer og telefon viser den samme linje under holdets valg, og et endagsløb nævner intet klassement", () => {
   has(panelV6c, 'if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");');
   has(panelV6c, ") : stanceNote(order.breakaway_stance)}");

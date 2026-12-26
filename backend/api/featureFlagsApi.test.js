@@ -250,6 +250,8 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     attack_story_8045: false, // #8045
     film_own_time_6350: false, // #6350
     choose_when_7417: false, // #7417
+    helper_if_captain_dropped_5574: false, // #5574
+    captain_bunch_sprint_9895: false, // #9895
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -361,6 +363,8 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     attack_story_8045: false, // #8045
     film_own_time_6350: false, // #6350
     choose_when_7417: false, // #7417
+    helper_if_captain_dropped_5574: false, // #5574
+    captain_bunch_sprint_9895: false, // #9895
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -480,6 +484,8 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     attack_story_8045: false, // #8045
     film_own_time_6350: false, // #6350
     choose_when_7417: false, // #7417
+    helper_if_captain_dropped_5574: false, // #5574
+    captain_bunch_sprint_9895: false, // #9895
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,
@@ -560,6 +566,8 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     attack_story_8045: false, // #8045
     film_own_time_6350: false, // #6350
     choose_when_7417: false, // #7417
+    helper_if_captain_dropped_5574: false, // #5574
+    captain_bunch_sprint_9895: false, // #9895
     day_words_7725: false,
     fatigue_now_7801: false,
     training_rotation: false,

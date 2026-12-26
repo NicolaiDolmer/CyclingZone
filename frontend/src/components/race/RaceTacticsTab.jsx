@@ -159,6 +159,7 @@ import {
 } from "../tactics/tacticsV6cModel.ts";
 import { applyQuickEffort, quickEffortOf, QUICK_EFFORTS } from "../tactics/quickEffort8356.ts";
 import { changeWhen, keysOf, NO_ROOM, partsOfRider, samePlan, whenKeyOf, whenOptions } from "../tactics/chooseWhen7417.ts"; // #7417
+import { allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasOwnRace5574, orderWithoutOwnRace5574, setOwnRace5574 } from "../tactics/ifCaptainDropped5574.ts"; // #5574
 import { attackPlaceKey7884, orderWithoutAttack7884, planWithAttack7884, planWithoutAttack7884, stagePlaces7884, withAttackRoute7884 } from "../tactics/longAttack7884Model.ts"; // #8828
 import { isLuxuryHelperRole, isTimeTrialProfile, setRiderPlan, suggestStagePlan, TASK_ROLES, withJerseyHunt7855 } from "./StagePlanModel.ts";
 import { waypointsFor } from "../../lib/stageRouteProfile.js";
@@ -774,6 +775,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     // #8381: ogsaa andre etapers aendrede ordrer sendes, hver med sin egen kvittering.
     const orderStages = [...new Set([...(ordersNeeded ? [ordersStage] : []), ...otherDirtyOrderStages])];
     const orderSnapshotOf = (sn) => (sn === ordersStage ? ordersStageSnapshot : ordersSnapshot[sn]);
+    let ownRaceClosed = false; // #5574: lukkede reglen, mens siden var åben?
     const outcome = await runTacticsSave({
       stages,
       baseVersions: Object.fromEntries(stages.map((sn) => [sn, roles?.stage_versions?.[sn] ?? "empty"])),
@@ -794,7 +796,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       // Ordren for DEN ÅBNE etape (én-etape-scopet). #6647: bærer intentionens indsats;
       // #7003: med etapeplanen foelger indsatsen opgaven.
       // #7317: ingen vej-ordrer paa enkeltstart/holdtidskoersel.
-      putOrders: (sn = ordersStage) => saveTacticsCard({ raceId, stage: sn, order: withoutRoadOrders(withIntentionEfforts(orderSnapshotOf(sn), (riderId) => effortForStage(intentionFor({ matrix: draftSnapshot, stageNumber: sn, riderId }), profileTypeOfStage(sn))), profileTypeOfStage(sn)), stagePlan: orders?.stagePlanEnabled === true }),
+      putOrders: (sn = ordersStage) => saveTacticsCard({ raceId, stage: sn, order: withoutRoadOrders(withIntentionEfforts(orderSnapshotOf(sn), (riderId) => effortForStage(intentionFor({ matrix: draftSnapshot, stageNumber: sn, riderId }), profileTypeOfStage(sn))), profileTypeOfStage(sn)), stagePlan: orders?.stagePlanEnabled === true })
+        .then((saved) => { if (saved.ownRaceOff) ownRaceClosed = true; return saved; }),
     });
     if (outcome.status !== "conflict") {
       // Konflikt: versionerne flyttes FØRST ved "Behold mine" (overskrivningsbeskyttelsen).
@@ -804,6 +807,12 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     }
     // En ordre der ikke blev bekræftet har ingen kvittering (null = stadig ugemt).
     if (outcome.parts.orders !== "notNeeded") setInitialOrdersByStage((prev) => ({ ...prev, ...Object.fromEntries(orderStages.map((sn) => [sn, outcome.ordersSaved.includes(sn) ? orderSnapshotOf(sn) : null])) }));
+    if (ownRaceClosed) {
+      const withoutChoice = (byStage) => Object.fromEntries(Object.entries(byStage).map(([sn, o]) => [sn, o ? orderWithoutOwnRace5574(o) : o]));
+      setOrders((prev) => (prev ? { ...prev, helperIfCaptainDropped5574: false } : prev));
+      setOrdersByStage(withoutChoice);
+      setInitialOrdersByStage(withoutChoice);
+    }
     const savedNow = [...outcome.confirmedStages, ...outcome.ordersSaved];
     if (savedNow.length) setOrders(prev => prev ? { ...prev, savedStageNumbers: [...new Set([...prev.savedStageNumbers, ...savedNow])] } : prev);
     if (outcome.status !== "saved" || !Object.keys(bulkSnapshot).length) {
@@ -840,7 +849,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         rolesMatch: (fresh, sn) => stageEqual(fresh.matrix, normalize(draftSnapshot), sn),
         ordersMatch: (fresh, sn) => {
           const server = orderForStage(fresh.orderCtx, sn, profileTypeOfStage(sn));
-          return sameStageOrder7864(sent[sn], { ...server, riders: server.riders.filter(row => fresh.activeIds.has(row.rider_id)) });
+          return sameStageOrder7864(fresh.orderCtx.helperIfCaptainDropped5574 ? sent[sn] : orderWithoutOwnRace5574(sent[sn]), { ...server, riders: server.riders.filter(row => fresh.activeIds.has(row.rider_id)) });
         },
       });
       confirmedBulk.push(...result.confirmed);
@@ -1013,7 +1022,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
   function applySameTypePlans() {
     if (saving || stageLocked || activeStage == null || Object.keys(bulkDrafts).length || !sameTypePlans.length) return;
     setDraftMatrix(matrix => sameTypePlans.reduce((next, item) => applyTeamPlanRoles(next, item.stage, item.plan.roleChanges, item.plan.editableRiderIds), matrix));
-    setOrdersByStage(current => ({ ...current, ...Object.fromEntries(sameTypePlans.map(item => [item.stage, item.plan.order])) }));
+    setOrdersByStage(current => ({ ...current, ...Object.fromEntries(sameTypePlans.map(item => [item.stage, copyOwnRace5574(order, item.plan.order)])) }));
     setBulkDrafts(Object.fromEntries(sameTypePlans.map(item => [item.stage, activeStage])));
     setStatus("idle");
   }
@@ -1356,6 +1365,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       stageCompleted={activeStage <= stagesCompleted}
       saving={saving}
       teamHasSprintCaptain={teamHasSprintCaptain}
+      captainBunchSprint9895={orders?.captainBunchSprint9895 === true}
       jerseyHunt7855={orders?.jerseyHunt7855 === true}
       ready7864={ready7864}
       renderRoleCell={renderRoleCell}
@@ -1436,7 +1446,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         const legsWithPlace = (() => { const p = orderByRider.get(id)?.plan; return Array.isArray(p) && p.length ? p : null; })();
         // #8828: rutedelene, Easy | Medium | Hard og I dag arbejder på planen uden "Angrib på"-stedet; stedet lægges på igen ved skrivning.
         const legs = legsWithPlace ? planWithoutAttack7884(legsWithPlace) : null;
-        const assistant = suggestStagePlan({ role, route: planRoute, teamHasSprintCaptain, luxuryHelper: isLuxuryHelperRole(tacticsRoleValue) });
+        const assistant = suggestStagePlan({ role, route: planRoute, teamHasSprintCaptain, luxuryHelper: isLuxuryHelperRole(tacticsRoleValue), captainBunchSprint: orders?.captainBunchSprint9895 === true });
         if (legs && assistant && JSON.stringify(legs) === JSON.stringify(assistant)) assistantCount += 1;
         // "Holdets plan" (ejer 17/11): Today's plan for rytteren, ellers assistentens forslag.
         const teamRow = activePlan?.order?.riders?.find((r) => r.rider_id === id)?.plan;
@@ -1521,6 +1531,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
           noPlanNote: legs ? null : t("stagePlan.noPlan"),
           // #8458: kun spillerens egen plan (legs); den automatiske sidste del "når han er sat" tæller ikke.
           rideInWarning: rideInWarning(legs, tacticsRoleValue),
+          // #5574: kun hjælpere, og kun når løbet kører med reglen.
+          ifCaptain: orders?.helperIfCaptainDropped5574 && canOwnRace5574(tacticsRoleValue) ? { own: hasOwnRace5574(orderByRider.get(id)), editable } : null,
+          onIfCaptain: (own) => { if (editable) updateOrder((o) => setOwnRace5574(o, id, own)); },
+          ownRaceOff: canOwnRace5574(tacticsRoleValue) && orderByRider.get(id)?.own_race_off === true,
           steps: null,
           extras: [
             { key: "tryBreak", on: breakOn, disabled: !editable || !!breakReason || !breakPlan, reason: breakReason ?? (!breakPlan ? invalidPlan : null), toggle: () => writeExtraPlan(breakPlan) },
@@ -1584,6 +1598,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
       };
     });
     const byId = new Map(boardRiders.map((r) => [r.id, r]));
+    const helpersAlone5574 = !stageLocked && allHelpersOwnRace5574(boardRiders, new Set(boardRiders.filter((r) => r.ifCaptain?.own).map((r) => r.id)));
 
     const teamShown = showOrders && roadOrdersAvailable(stageProfileType);
     const captainSurname = surname(captain?.name ?? null);
@@ -1748,9 +1763,10 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
         teamNote={showOrders && !roadOrdersAvailable(stageProfileType)
           ? <p data-testid="time-trial-no-road-orders" className="m-0 mb-2 text-xs text-cz-2">{t("tacticsOrders.timeTrialNoRoadOrders")}</p>
           : null}
+        warning={helpersAlone5574 ? tt("ifCaptain5574.allAlone") : null}
         board={(
           <TacticsBoardV6c
-            riders={boardRiders.map(({ onLevel: _l, onQuickEffort: _q, onPart: _p, onWhen: _w, onAttack: _a, followTeam, extras, ...rest }) => ({ ...rest, canFollowTeam: !!followTeam, extras: extras.map(({ toggle: _t, ...x }) => x) }))}
+            riders={boardRiders.map(({ onLevel: _l, onQuickEffort: _q, onPart: _p, onWhen: _w, onAttack: _a, onIfCaptain: _i, followTeam, extras, ...rest }) => ({ ...rest, canFollowTeam: !!followTeam, extras: extras.map(({ toggle: _t, ...x }) => x) }))}
             partLabels={whenOn ? [] : sharedParts.map((p) => p.label)}
             allOrders={allOrders}
             summary={stagePlanOn && activeStage != null ? { stage: activeStage, assistant: assistantCount } : null}
@@ -1776,6 +1792,7 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
             onExtra={(id, key) => byId.get(id)?.extras.find((x) => x.key === key)?.toggle()}
             onLock={(id) => updateOrder((o) => ({ ...o, riders: (o.riders ?? []).map((r) => (r.rider_id === id ? { ...r, locked: r.locked !== true } : r)) }))}
             onFollowTeam={(id) => byId.get(id)?.followTeam?.()}
+            onIfCaptain={(id, own) => byId.get(id)?.onIfCaptain?.(own)} // #5574
             onAttack={(id, key) => byId.get(id)?.onAttack?.(key)} // #8828
           />
         )}
