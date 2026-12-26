@@ -1090,6 +1090,16 @@ test("#8045: afstanden står også, når loggen kun beviser den ved vejpunktet l
   const lines = attackStoryLines8045(early([...parts, joined(40, 4028, "chase-1", "chase-2", ["a", "b"]), attack(["a", "b", "c"]),
     ...measured(40, 4000, { "peloton-0": 0, "attack-1": 20, "chase-2": 28 })]));
   assert.deepEqual(lines.map((l) => [l.phase, l.gap_seconds, l.group, l.rider_ids]), [["checkpoint", 8, "peloton", ["a", "b", "c"]]]);
+  // Motoren kan skrive et styrt før angrebet, selv om det skete efter afsættet. Den, der faldt fra, har intet forspring.
+  const fall = (km, outcome) => ({ type: "incident", km: 40, params: { rider_id: "b", outcome, exact_km: km, exact_time: km * 100 } });
+  const named = (...before) => attackStoryLines8045(early([...before, attack(["a", "b"]), ...measured(40, 4000, { "peloton-0": 8 })])).map((l) => l.rider_ids);
+  assert.deepEqual(named(fall(35, "time_loss")), [["a"]]);
+  assert.deepEqual(named(fall(35, "abandoned")), [["a"]]);
+  assert.deepEqual(named(fall(28, "time_loss")), [["a", "b"]], "han var med igen, da de angreb");
+  // Har angrebet allerede sit udfald i mål, står samme måling ikke en gang til.
+  const home = early([before, { ...descentAttack(90, 9000, ["a", "b"]), km: 100 }, descentAttack(80, 8000, ["c"], "attack-2"),
+    ...measured(100, 10000, { "breakaway-1": 0, "attack-1": 20, "peloton-0": 28, "attack-2": 5 })]).filter((e) => e.rider_id !== "c");
+  assert.equal(new Set(home.map((e) => e.phase)).size, 1);
   // Kan afstanden måles som ellers, står den kun én gang.
   assert.equal(told(attack(["a"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 8 })).length, 1);
 });

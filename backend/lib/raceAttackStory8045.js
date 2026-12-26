@@ -170,19 +170,26 @@ class Road {
 /**
  * Grupperne ved vejpunktet, læst i loggens egen rækkefølge. Motoren samler grupper, før der angribes, men stempler
  * samlingen med vejpunktets sted. Læst efter sted ville den flytte angriberne tilbage i gruppen, de kørte fra.
+ * Et uheld kan omvendt stå før angrebet i loggen og være sket efter afsættet. Dér gælder uheldets eget sted.
  */
 function roadAt(events, km, fieldCount) {
   const road = new Road(fieldCount);
+  const movedAt = new Map(), falls = [];
+  const move = (e, r, to) => { if (to) road.move(r, to); movedAt.set(r, placeKm(e)); };
   for (const e of events) {
     const p = e?.params ?? {}, grp = p.group_id, into = p.into_group_id;
     if (num(e?.km) == null || e.km > km) continue;
     const riders = [...idsOf(p.rider_ids), ...idsOf([p.rider_id])];
-    if (e.type === "outside_time_limit" || (e.type === "incident" && ["abandoned", "time_loss"].includes(p.outcome))) riders.forEach((r) => road.forget(r));
-    else if (!validId(grp) || isFinaleGroup(grp) || isFinaleGroup(into)) continue;
-    else if (e.type === "group_merged" && validId(into) && into !== grp) road.merge(grp, into, riders);
-    else if (GROUP_STARTS.has(e.type) || e.type === "attack_story") riders.forEach((r) => road.move(r, grp));
+    if (e.type === "outside_time_limit" || (e.type === "incident" && ["abandoned", "time_loss"].includes(p.outcome))) {
+      for (const r of riders) { road.forget(r); falls.push([r, placeKm(e)]); }
+    } else if (!validId(grp) || isFinaleGroup(grp) || isFinaleGroup(into)) continue;
+    else if (e.type === "group_merged" && validId(into) && into !== grp) {
+      road.merge(grp, into, riders);
+      riders.forEach((r) => move(e, r));
+    } else if (GROUP_STARTS.has(e.type) || e.type === "attack_story") riders.forEach((r) => move(e, r, grp));
     else if (e.type === "gap_update" && num(p.gap_seconds) != null) road.gaps.set(grp, p.gap_seconds);
   }
+  for (const [r, at] of falls) if (at > (movedAt.get(r) ?? -1)) road.forget(r);
   return road;
 }
 
@@ -245,6 +252,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const linkedSplits = new Map();
   const state = new Map();
   const outOfRace = new Set();
+  const roads = new Map();
+  const groupsAt = (km) => {
+    if (!roads.has(km)) roads.set(km, roadAt(events, km, num(start?.params?.field_count) ?? 0));
+    return roads.get(km);
+  };
   const out = [];
   const proven = [];
   const cracks = new Map();
@@ -301,7 +313,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     for (const { lead, riders } of proven.splice(0)) {
       if (lead.km > km) { proven.push({ lead, riders }); continue; }
       if (lead.km < km) continue;
-      const there = roadAt(events, km, num(start?.params?.field_count) ?? 0);
+      // Har angrebet allerede sit udfald i mål, siger den samme måling ikke noget nyt.
+      if (km === finishKm && out.some((l) => l.attack_id === riders[0].attackId && l.km === km)) continue;
+      const there = groupsAt(km);
       for (const s of riders) {
         const now = state.get(s.id);
         if (there.groupOf(s.id) !== lead.group || (now && now.attackId !== s.attackId)) continue;
@@ -684,7 +698,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (tA == null || tR == null) continue;
       if (s.time != null && Math.min(tA, tR) < s.time) continue;
       pair.measured = true;
-      const group = labelOf(early ? roadAt(events, km, num(start?.params?.field_count) ?? 0) : road, s.ref);
+      const group = labelOf(early ? groupsAt(km) : road, s.ref);
       const gap = tR - tA;
       // Forskellen mellem to grupper siger ikke, hvem der fører løbet.
       // Gruppelinjen kræver også begge gruppers afstand til fronten.
