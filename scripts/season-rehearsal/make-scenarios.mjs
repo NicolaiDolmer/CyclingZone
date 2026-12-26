@@ -39,6 +39,11 @@ const prepare = [
   ...calendar(4), node('O05', 'settle', [], HOUR), snapshot(6, 'base'),
 ];
 
+// S3 alone. On, and the preparation ends here if the game does not see both as on. The proof ends each case, on what its last cutover left.
+const switchesOn = [node('W01', 'switch', ['--key=auctions_cross_season_8875', '--value=on'], 120), node('W02', 'switch', ['--key=gradual_aging_8531', '--value=on'], 120),
+  node('W03', 'switch', ['--part=on'], 120)];
+const switchesProof = [node('W04', 'switch', ['--part=used'], 120, goOn)];
+
 // The riders are aged one by one before the fatigue reset is recorded. The step season_start comes after the aging.
 const AGING = 'middle:fatigue';
 const middleOfAging = (n, part) => node(check('V', n), 'aging', [`--part=${part}`], HOUR / 2, goOn);
@@ -58,7 +63,7 @@ const STOPS = ['phase:standings', 'phase:movement', 'phase:season_end', 'phase:s
   'phase:sponsor_objectives', 'middle:season_end', AGING, 'middle:movement'];
 
 export const scenarios = {
-  prepare,
+  prepare, switchesOn, switchesProof,
   cases: {
     P0: [
       clock(1, '2026-12-26T15:59:00Z'), { op: 'clock-proof', check: 'U01' },
@@ -130,7 +135,7 @@ export const scenarios = {
 
 export const text = () => {
   const steps = (list) => `[\n${list.map((step) => `      ${JSON.stringify(step)}`).join(',\n')}\n    ]`;
-  return `{\n  "prepare": ${steps(scenarios.prepare)},\n  "cases": {\n${Object.entries(scenarios.cases).map(([name, list]) => `    "${name}": ${steps(list)}`).join(',\n')}\n  }\n}\n`;
+  return `{\n${['prepare', 'switchesOn', 'switchesProof'].map((name) => `  "${name}": ${steps(scenarios[name])},\n`).join('')}  "cases": {\n${Object.entries(scenarios.cases).map(([name, list]) => `    "${name}": ${steps(list)}`).join(',\n')}\n  }\n}\n`;
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

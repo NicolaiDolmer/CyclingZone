@@ -1,5 +1,12 @@
 # Træningens regler - SSOT
 
+## Sæsonskiftet ændrer aldrig på løbets træning (#9935, ejer 26/12/2026)
+
+- Løbets træning afregnes efter etapen alle dage, også på sæsonens sidste dato.
+- Resten af dagens træning kører ved Træn nu, ellers kl. 24. Trænes den efter skiftet, regnes den fra den nulstillede form og følger med ind i den nye sæson (ejer 18/12, fastholdt 26/12).
+- Rækkefølgen følger uret: en rytter uden hold på træningstidspunktet trænes ikke. En fri rytter, der hentes senere samme dag, trænes stadig.
+- Alle divisioner har de samme fem løbsdage på en dato, også en division der åbner sent på sæsonen og kun har løb på den sidste dato.
+
 ## Sidste dato før sæsonafslutning (#6898, ejer-go 19/10/2026)
 
 Før `POST /admin/seasons/:id/end` claimer eller skriver sæsonafslutningen, kræver
@@ -1844,6 +1851,20 @@ Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-on
 - **Hjælp** skifter selv med kontakten (`agingV2XpGradual`, `ceilingReachedXpGradual`, `restForDevelopedXpGradualFaq`). Løbsdage og hårde træningsdage bremser den næste sæsons fald, ikke det, der allerede er planlagt.
 - **Spilleren** ser kun `rider_aging_falls`, dvs. fald, der er sket. Planen må aldrig læses af et endpoint, en fejltekst eller et adminbillede.
 - **Kontakten off:** skiftet og træningen skriver som før (skiftet spørger kun ekstra, om der ligger en uafsluttet plan). Slukkes den midt i en sæson, venter resten til næste skifte.
+
+### 13.14 Rytterens historie gemmes: potentiale, prognose og træningsvalg (#2490, #9664; bag slukket kontakt)
+
+Kontakt `rider_history_2490` (kun `on` tænder), seedet off; tænding er ejer-only og sker tidligst efter sæsonskiftet 26/12. Ejerbeslutning 22/12 på #2490. Lageret til livshistorien; spillerne ser intet endnu. Kode: `database/2026-12-23-2490-rider-history.sql`, `backend/lib/riderHistoryCheck2490.ts`.
+
+- **Hvad:** `rider_potential_history` (hvert nyt tal eller ord), `rider_prognosis_history` (hver ændring for holdets egne ryttere) og `training_choice_history` (fast valg, ugeprogram, dagens valg). Er intet ændret, gemmes intet. Tom `value` eller `choice` betyder, at det ikke gælder mere.
+- **Hvordan:** triggere på de fem levende tabeller skriver i samme transaktion som ændringen. Kode, der gemmer et valg, skal derfor ikke huske noget. Træningen og løbene hverken læser eller skriver tabellerne.
+- **En ny kolonne, der er et valg,** på `training_plans`, `training_week_plans` eller `training_day_overrides` skal også ind i `training_choice_2490`, ellers ses en ændring af den ikke. Dagens `effort` fra #9173 er med på forhånd.
+- **Ikke et valg:** sæsonskiftets kopi af de faste valg, rotationens plads (`rev`, `anchor`), at dagens valg ryddes, når datoen er gjort op, og et salg: holdets valg får ingen slutrække, fordi ingen har fjernet dem.
+- **Kopien kendes på,** at den er oprettet og gemt i samme øjeblik. Kode, der opretter et fast valg for en spiller, skal derfor sende sit eget `updated_at`, som alle ruter gør i dag. Ellers findes valget først af den daglige kontrol.
+- **En fejl koster aldrig en gemning.** Den bliver til en advarsel i databasens log, og den daglige kontrol kl. 06.10 skriver det manglende ind med `found = true`. Manglede en ændring, giver den besked med antal. Et ophør alene giver ingen besked, for det er også det, der sker med et fast valg, som ikke fulgte med ind i en ny sæson.
+- **Datoen** `valid_from` er øjeblikket, ændringen skete. På fundne rækker er den den dato, den levende række selv bærer; et fast valg følges tilbage gennem sæsonskiftets kopier til spillerens seneste gemning. `season_number` er tom på fundne rækker, så ingen sæson gættes.
+- **Tændes kontakten,** gemmes det, der gælder nu, i samme transaktion. Kan det ikke gemmes, forbliver kontakten slukket.
+- **Adgang:** kun serveren må læse, og rækker kan ikke rettes eller slettes. Et kommende endpoint må kun vise et hold dets egne rækker, så en køber aldrig ser det gamle holds. Loftet, usikkerheden og videnens nøgle kopieres aldrig.
 
 ## Program R5 · tildeling og gruppemedlemmer (#8608, ejer 23/11)
 

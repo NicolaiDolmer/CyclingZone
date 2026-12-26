@@ -32,8 +32,13 @@ export interface StoryMoment {
   race_time_s: number | null;
   time_source?: "event" | "leader_line" | null;
   importance: "key" | "detail";
+  /** Kun fra v6OwnTimeStory (#6350): ryttere i et split, som foerst blev hentet dér og da. */
+  caught?: CaughtLater[];
   data: Record<string, unknown>;
 }
+
+/** Ryttere, der foerst blev hentet af gruppen paa stedet og derefter sat af den. time: hentningens; null = ukendt. */
+export interface CaughtLater { km: number; time: number | null; rider_ids: string[] }
 
 export interface GroupAt {
   group_id: string;
@@ -268,7 +273,8 @@ export type LineKind =
   | "formed" | "caught" | "survived" | "attack" | "incident" | "climb" | "gap"
   | "split" | "dropped" | "joined" | "gcLead" | "crack" | "finish";
 
-export interface StoryNarrative { key: string; params: Record<string, unknown> }
+/** of: de haendelser forklaringen hoerer til (#6350), saa den foelger sine egne dele af en samlet linje. */
+export interface StoryNarrative { key: string; params: Record<string, unknown>; of?: { km: number; riderIds: string[] }[] }
 export interface StoryNarrativeContext {
   profileType?: string | null;
   /** #7965: etapeprofilens stigninger, saa et angreb paa sidste stigning faar sin fod. */
@@ -297,6 +303,10 @@ export interface StoryLine {
   mineIds: string[];
   priority: number;
   data: Record<string, string | number | boolean | null>;
+  /** #6350: gruppen og den tid loggen selv skrev for haendelsen (null = kun foererens tid paa stedet). */
+  log?: { time: number | null; groupId: string | null; caught?: CaughtLater[] };
+  /** #6350: de enkelte haendelser, en samlet linje bestaar af. */
+  parts?: StoryLine[];
 }
 
 /** Hoejst saa mange linjer (ejer 15/10: "vis hoejst ca. 8"). */
@@ -327,6 +337,10 @@ function baseLine(m: StoryMoment, kind: LineKind, priority: number, cast: Cast, 
     mineIds: riderIds.filter((id) => cast.mine.has(id)),
     priority,
     data,
+    log: {
+      time: m.time_source === "event" ? m.race_time_s : null, groupId: typeof m.data.group_id === "string" ? m.data.group_id : null,
+      ...(m.caught ? { caught: m.caught } : {}),
+    },
   };
 }
 
@@ -357,9 +371,10 @@ function cluster(lines: StoryLine[], kind: LineKind, priority: number): StoryLin
       last.riderIds = ids;
       last.mineIds = [...new Set([...last.mineIds, ...line.mineIds])];
       last.data.riders = ids.length;
+      last.parts?.push(line);
       continue;
     }
-    out.push({ ...line, kind, priority, id: `${kind}-${line.km}`, count: 1, data: { ...line.data, riders: line.riderIds.length } });
+    out.push({ ...line, kind, priority, id: `${kind}-${line.km}`, count: 1, data: { ...line.data, riders: line.riderIds.length }, parts: [line] });
   }
   return out;
 }
@@ -403,8 +418,9 @@ function attachNarratives(lines: StoryLine[], story: RaceStory, cast: Cast, cont
     // Et udbrud, der hentes i flere dele, er én linje; delenes ens forklaring står der kun én gang.
     const told = extra.get(id) ?? [];
     const same = JSON.stringify([description.key, description.params]);
-    if (told.some((one) => JSON.stringify([one.key, one.params]) === same)) continue;
-    extra.set(id, [...told, description]);
+    const before = told.find((one) => JSON.stringify([one.key, one.params]) === same);
+    if (before) before.of?.push({ km: at, riderIds: riders });
+    else extra.set(id, [...told, { ...description, of: [{ km: at, riderIds: riders }] }]);
   }
   return lines.map(line => extra.has(line.id) ? { ...line, narratives: extra.get(line.id) } : line);
 }
@@ -981,6 +997,10 @@ export interface ReplayGroup {
   peloton: boolean;
   mine: string[];
   riderIds: string[];
+  /** Gruppen rummer ogsaa feltets unavngivne ryttere, som ikke staar i riderIds (#6350). */
+  includesRest?: boolean;
+  /** Loggen har ikke maalt gruppen, mens den koerte for sig selv: gapS er kun til raekkefoelgen (#6350). */
+  unmeasured?: boolean;
 }
 
 /** Gruppernes plads paa profilen ved km, med dine ryttere og medlemmerne. */
@@ -1011,7 +1031,7 @@ export function replayGroupsAt(story: RaceStory, frames: ReplayFrame[], km: numb
  * hoejst `extra` andre i hul-orden. Resten samles (antal grupper, ryttere,
  * hul-spaend). Dine ryttere i senere grupper staar i den samlede linje.
  */
-export function pickGroups<T extends { groupId: string; gapS: number; size: number | null; front: boolean; mine: string[] }>(groups: T[], extra = 3): { shown: T[]; rest: { groups: number; riders: number; minGap: number; maxGap: number } | null } {
+export function pickGroups<T extends { groupId: string; gapS: number; size: number | null; front: boolean; mine: string[]; unmeasured?: boolean }>(groups: T[], extra = 3, keep: string | null = null): { shown: T[]; rest: { groups: number; riders: number; minGap: number; maxGap: number } | null } {
   const sorted = [...groups].sort((a, b) => a.gapS - b.gapS || a.groupId.localeCompare(b.groupId));
   const shown: T[] = [];
   const front = sorted.find((g) => g.front) ?? sorted[0];
@@ -1019,16 +1039,21 @@ export function pickGroups<T extends { groupId: string; gapS: number; size: numb
   const mineFirst = sorted.find((g) => g.mine.length);
   if (mineFirst && mineFirst !== front) shown.push(mineFirst);
   let added = 0;
+  // #6350: gruppen til en valgt melding er med og tager en af de oevrige pladser.
+  const kept = sorted.find((g) => g.groupId === keep);
+  if (kept && !shown.includes(kept) && extra > 0) { shown.push(kept); added += 1; }
   for (const g of sorted) {
     if (added >= extra) break;
     if (shown.includes(g)) continue;
     shown.push(g);
     added += 1;
   }
-  shown.sort((a, b) => a.gapS - b.gapS || a.groupId.localeCompare(b.groupId));
+  // Koerer to grupper lige op, staar den, der foerer, oeverst.
+  shown.sort((a, b) => Number(b.front) - Number(a.front) || a.gapS - b.gapS || a.groupId.localeCompare(b.groupId));
   const left = sorted.filter((g) => !shown.includes(g));
+  const measured = left.filter((g) => !g.unmeasured), ends = measured.length ? measured : left;
   const rest = left.length
-    ? { groups: left.length, riders: left.reduce((s, g) => s + (g.size ?? 0), 0), minGap: left[0].gapS, maxGap: left[left.length - 1].gapS }
+    ? { groups: left.length, riders: left.reduce((s, g) => s + (g.size ?? 0), 0), minGap: ends[0].gapS, maxGap: ends[ends.length - 1].gapS }
     : null;
   return { shown, rest };
 }

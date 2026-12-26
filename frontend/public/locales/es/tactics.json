@@ -17,7 +17,11 @@
     "let_go": "Dejarlo a otros",
     "reacts": "Reacciona si la escapada amenaza la general de {name}.",
     "reactsNoLeader": "Reacciona si la escapada amenaza tu general.",
-    "reactsOneDay": "El equipo decide cuándo perseguir para ganar."
+    "reactsOneDay": "El equipo decide cuándo perseguir para ganar.",
+    "mountainChase": "Tus gregarios tiran en cabeza y recortan tiempo a la escapada. Les cuesta energía, también mañana.",
+    "mountainNeutral": "El equipo decide cuándo perseguir, por la general de {name} y por la etapa.",
+    "mountainNeutralNoLeader": "El equipo decide cuándo perseguir, por tu general y por la etapa.",
+    "mountainLetGo": "El equipo nunca persigue. Tus gregarios guardan su energía para {name}."
   },
   "plan": {
     "gc": "Todos corren para tu líder de la general y lo mantienen fuera de problemas.",
@@ -25,7 +29,21 @@
     "sprint": "El equipo lo guarda para el final, con un tren en los últimos 10 km.",
     "break": "Dos corredores intentan la escapada. El resto rueda tranquilo.",
     "save": "Todos ruedan hasta meta. Menos fatiga esta noche.",
-    "lockedConflict": "Desbloquea a {name} para usar este plan. Cambia su rol."
+    "lockedConflict": "Desbloquea a {name} para usar este plan. Cambia su rol.",
+    "needCaptain": "Este plan necesita un jefe de filas.",
+    "pickCaptain": "Elegir jefe de filas",
+    "needSprinter": "Elige para quién esprinta el equipo.",
+    "pickSprinter": "Elegir sprinter",
+    "gcPickTitle": "¿Para quién corre el equipo en la etapa {number}?",
+    "gcPickTitleOneDay": "¿Para quién corre el equipo?",
+    "gcPickNote": "Será jefe de filas en la etapa {number}. En las demás etapas conserva su rol.",
+    "gcPickNoteOneDay": "Será jefe de filas.",
+    "gcPickSprinter": "Si eliges a otro que no sea tu sprinter, el sprinter será gregario en la etapa {number}.",
+    "gcPickSprinterOneDay": "Si eliges a otro que no sea tu sprinter, el sprinter será gregario.",
+    "sprintPickTitle": "¿Para quién esprinta el equipo en la etapa {number}?",
+    "sprintPickTitleOneDay": "¿Para quién esprinta el equipo?",
+    "sprintPickNote": "Será Sprinter en la etapa {number}. En las demás etapas conserva su rol.",
+    "sprintPickNoteOneDay": "Será Sprinter."
   },
   "col": {
     "rider": "Corredor",
@@ -56,6 +74,10 @@
     "toClimbUnnamed": "Hasta la categoría {category} en el km {km}",
     "toLastTen": "Hasta los últimos 10 km",
     "lastTen": "Últimos 10 km",
+    "toFinish": "Hasta la meta",
+    "breakNotFirst": "La fuga solo puede ser su primera tarea.",
+    "tooManyTasks": "Puede tener tres tareas como máximo.",
+    "nothingAfter": "Ninguna otra tarea puede ir después de esta.",
     "tryBreak": "Intentar la escapada",
     "sprintTrain": "Tren de sprint",
     "notForRole": "No para este rol.",
@@ -170,5 +192,13 @@
     "remove": "Quitar el ataque",
     "close": "Cerrar",
     "blocked": "No encaja en el orden de su plan en esta etapa"
+  },
+  "when7417": {
+    "button": "Elegir cuándo",
+    "aria": "Elegir cuándo: {part}, {name}",
+    "list": "¿Dónde cambia de tarea?",
+    "category": "Categoría {category}",
+    "km": "km {km}",
+    "noRoom": "La tarea intermedia desaparecería."
   }
 }

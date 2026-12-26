@@ -583,6 +583,7 @@ const SECTION_DEFS = [
       // #4066: wired in — read-only scouting of other divisions' start
       // lists already had translated copy but no reachable docs.
       { id: "scouting", kind: "text" },
+      { id: "scoutingNewPlanning", kind: "text" }, // #8419 (HELP_BLOCK_FLAGS)
       // #7859: spoiler-skjoldet; vises foerst for dem kontakten er taendt for.
       { id: "spoilerShield", kind: "text", flag: "spoiler_shield_7859" },
     ],
@@ -691,7 +692,9 @@ const FAQ_KEYS = [
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "chooseWhenFaq", // #7417
   "attackStoryFaq", // #8045
+  "filmOwnTimeFaq", // #6350
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",

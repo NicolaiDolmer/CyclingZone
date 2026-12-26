@@ -15,11 +15,11 @@ on:
   workflow_dispatch:
     inputs:
       case:
-        description: P0 kører uden hemmelighed og uden rigtige data. S1 og S2 kører flere prøver på én kopi
+        description: P0 kører uden hemmelighed og uden rigtige data. S1, S2 og S3 kører flere prøver på én kopi
         type: choice
         required: true
         default: P0
-        options: [P0, K1, G5, G6, G6B, G8, G10, G11, G12, RT, S1, S2]
+        options: [P0, K1, G5, G6, G6B, G8, G10, G11, G12, RT, S1, S2, S3]
       refs:
         description: Grene eller fulde SHA'er, der flettes oven på main (adskilt af mellemrum)
         type: string

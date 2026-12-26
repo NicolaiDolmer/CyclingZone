@@ -1,8 +1,6 @@
 import AcademyPrognosisCell from "../components/rider/AcademyPrognosisCell";
 import PotentialEstimate from "../components/rider/PotentialEstimate";
 import { potentialViewOf, potentialViewValue } from "../lib/potentialEstimateDisplay";
-import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
-import { TabCount } from "../components/ui/Tabs.jsx";
 // TrainingPage — daglig træning (#1305).
 //
 // Viser holdets træningsprogrammer (fokus + intensitet per rytter) + dagens
@@ -277,7 +275,6 @@ function FocusOpenButton({ rider, plan, hasProgram, busy, smartFocus, error, onO
 
 export default function TrainingPage() {
   const { t } = useTranslation("training");
-  const titlesTabCounts = useTitlesTabCounts();
   const catalogV3 = useTrainingCatalogV3(); // #5319
 
   const tTypes = useTranslation("riderTypes").t;
@@ -1343,8 +1340,7 @@ export default function TrainingPage() {
         <TabList label={t("title")} className="mb-3" fit>
           <Tab value="today">
             {t("tabs.today")}
-            {titlesTabCounts && overview.needsDay.length > 0 && <TabCount value={overview.needsDay.length} />}
-            {!titlesTabCounts && overview.needsDay.length > 0 && (
+            {overview.needsDay.length > 0 && (
               <span className="ms-1 font-data text-2xs tabular-nums text-cz-3">{overview.needsDay.length}</span>
             )}
           </Tab>

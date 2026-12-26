@@ -4,7 +4,9 @@
     "season": "Temporada {number}",
     "needSquad": "{count, plural, one {# carrera necesita equipo en los próximos 8 días} other {# carreras necesitan equipo en los próximos 8 días}}",
     "allReady": "Todas las carreras de los próximos 8 días tienen equipo completo",
+    "noRaces": "No hay carreras en los próximos 8 días",
     "needSquadShort": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",
+    "needSquadSeason": "{count, plural, one {# carrera de la temporada necesita equipo} other {# carreras de la temporada necesitan equipo}}",
     "nextDeadline": "próximo cierre {when}"
   },
   "mode": {
@@ -39,6 +41,11 @@
     "raceList": "Lista de carreras"
   },
   "monthCalendar": "Calendario mensual",
+  "today": {
+    "title": "Hoy · {count, plural, one {# carrera} other {# carreras}}",
+    "pick": "Elegir corredores",
+    "allReady": "Todos los equipos están listos"
+  },
   "weekBoard": {
     "title": "Vista semanal",
     "prev": "Semana anterior",
@@ -72,10 +79,13 @@
   "status": {
     "ready": "Listo",
     "missing": "{count, plural, one {Falta #} other {Faltan #}}",
+    "injured": "{count, plural, one {# lesionado} other {# lesionados}}",
     "locked": "Bloqueado",
     "withdrawn": "Retirado",
     "busy": "En {race}",
     "busyTitle": "Elegido para {race}, que comparte días de carrera",
+    "moves": "Pasa de {race}",
+    "movesTitle": "El asistente eligió a este corredor para {race}. Elígelo aquí y guarda para moverlo.",
     "overAge": "Fuera de edad",
     "trainNow": "Entrenó hoy",
     "peakHere": "Pico aquí",
@@ -229,9 +239,10 @@
       "save": "Guardar",
       "mark": "Borrador",
       "open": {
-        "auto": "El equipo del asistente para esta carrera está en el borrador. El equipo de abajo es el guardado hasta que guardes.",
-        "clear": "El equipo de esta carrera está quitado en el borrador. El equipo de abajo es el guardado hasta que guardes.",
-        "withdraw": "Esta carrera está retirada en el borrador. Nada cambia hasta que guardes."
+        "auto": "El equipo del asistente para esta carrera es un borrador. Nada cambia hasta que guardes.",
+        "clear": "El equipo de esta carrera está quitado en el borrador. Nada cambia hasta que guardes.",
+        "withdraw": "Esta carrera está retirada en el borrador. Nada cambia hasta que guardes.",
+        "own": "Esta carrera también está en el borrador. Abajo están tus propios cambios, que no están guardados."
       },
       "error": "No se guardó nada. {error}",
       "errorIn": "No se guardó nada por {race}: {error}",
