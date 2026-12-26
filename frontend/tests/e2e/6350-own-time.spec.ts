@@ -273,38 +273,63 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   await expect(ring).toHaveCount(1);
 });
 
-test("#6350: behind the winner, Play brings the messages that are still missing instead of starting over", async ({ page }) => {
-  // To bliver sat ved km 99, efter at vinderen er i mål: North 2:30:50 og Calder ti minutter senere.
+test("#6350: behind the winner, Play goes on from message to message instead of starting over", async ({ page }) => {
+  // Tre ting sker ved km 99, efter at vinderen er i mål: North bliver sat 2:30:50, Calder ti minutter senere, og så styrter Pike.
   const split = (group: string, source: string, rider: string, exact_time: number): Event => ({ km: 99, type: "peloton_splits", params: { group_id: group, source_group_id: source, rider_ids: [rider], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time } });
-  const { slider, film, rows } = await openFilm(page, mistvale(twoPlaces([split("gruppetto-1002", "gruppetto-1000", "r3", 9050), split("gruppetto-1003", "chase-900", "r6", 9630)])));
+  const crash: Event = { km: 99, type: "incident", params: { rider_id: "r8", kind: "crash", outcome: "time_loss", exact_km: 99, exact_time: 9900 } };
+  const together = twoPlaces([split("gruppetto-1002", "gruppetto-1000", "r3", 9050), split("gruppetto-1003", "chase-900", "r7", 9640), crash])
+    .filter((e) => (e.params as { group_id?: string }).group_id !== "gruppetto-1001"); // Calder sidder i sin gruppe til km 99
+  const { slider, film, rows, groups } = await openFilm(page, mistvale(together));
   const first = lineAt(rows, "km 99", "North");
-  const more = page.getByText("The rest of the stage follows as the film plays.");
+  const later = lineAt(rows, "km 99", "Calder");
+  const last = lineAt(rows, "km 99", "Pike");
   await slider.fill("100");
-  const all = await rows.count();
+  await expect(first).toHaveCount(1);
+  await expect(later).toHaveCount(1);
   await first.click();
   await expect(film).toContainText("km 100 · 2:30:50");
-  await expect(rows).toHaveCount(all - 1);
-  await expect(more).toHaveCount(1);
+  await expect(later).toHaveCount(0);
+  await page.clock.pauseAt(NOW);
   await page.getByRole("button", { name: /^Play/ }).click();
+  // Trykket kan ses med det samme: uret går frem til den næste melding, og grupperne bliver stående.
+  await expect(film).toContainText("km 100 · 2:40:40");
+  await expect(later).toHaveAttribute("aria-current", "step");
+  await expect(first).toHaveCount(1);
+  await expect(last).toHaveCount(0);
+  await expect(groups).not.toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Pause/ })).toHaveCount(1);
+  await page.clock.runFor(1600);
+  await expect(film).toContainText("km 100 · 2:45:00");
+  await expect(last).toHaveCount(1);
   await expect(slider).toHaveValue("100");
-  await expect(rows).toHaveCount(all);
-  await expect(more).toHaveCount(0);
-  // Nu er alt fortalt, så Afspil begynder forfra som ellers.
+  // Nu er alt fortalt, så filmen stopper, og Afspil begynder forfra som ellers.
+  await page.clock.runFor(100);
   await page.getByRole("button", { name: /^Play/ }).click();
   await expect(first).toHaveCount(0);
 });
 
 test("#6350: with the switch off, Play at the finish starts over as today, also after a tap on a message there", async ({ page }) => {
-  // North bliver sat på målstregen, så hans melding og vinderens står samme sted. Et tryk på den første skjuler vinderens.
-  const line: Event = { km: 100, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "gruppetto-1000", rider_ids: ["r3"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 100, exact_time: 8990 } };
-  const { slider, rows } = await openFilm(page, mistvale(twoPlaces([line])), { own: false, attack: true });
-  const last = lineAt(rows, "km 100", "North");
+  // Sorel holder hjem foran feltet, og Brook gør det foran sin gruppe ti minutter senere. Et tryk på Sorels linje spoler Brooks væk.
+  const attack: Event[] = [
+    { km: 80, type: "attack_story", params: { phase: "started", rider_id: "r4", exact_km: 70, exact_time: 6480, reference_group_id: "peloton-0", group_id: "solo-1" } },
+    { km: 100, type: "gap_update", params: { group_id: "breakaway-0", gap_seconds: 0, exact_km: 100, exact_time: 9000 } },
+    { km: 100, type: "gap_update", params: { group_id: "solo-1", gap_seconds: 100, exact_km: 100, exact_time: 9100 } },
+    { km: 100, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 130, exact_km: 100, exact_time: 9130 } },
+    { km: 80, type: "attack_story", params: { phase: "started", rider_id: "r6", exact_km: 75, exact_time: 7470, reference_group_id: "chase-900", group_id: "solo-2" } },
+    { km: 100, type: "gap_update", params: { group_id: "solo-2", gap_seconds: 680, exact_km: 100, exact_time: 9680 } },
+    { km: 100, type: "gap_update", params: { group_id: "chase-900", gap_seconds: 720, exact_km: 100, exact_time: 9720 } },
+  ];
+  const events = twoPlaces(attack).filter((e) => !["gruppetto-1000", "gruppetto-1001"].includes(String((e.params as { group_id?: string }).group_id)));
+  const { slider, rows } = await openFilm(page, mistvale(events), { own: false, attack: true });
+  const held = lineAt(rows, "km 100", "Sorel");
+  const later = lineAt(rows, "km 100", "Brook");
   await slider.fill("100");
-  const all = await rows.count();
-  await last.click();
-  await expect(rows).toHaveCount(all - 1);
+  await expect(held).toHaveCount(1);
+  await expect(later).toHaveCount(1);
+  await held.click();
+  await expect(later).toHaveCount(0);
   await page.getByRole("button", { name: /^Play/ }).click();
-  await expect(last).toHaveCount(0);
+  await expect(held).toHaveCount(0);
 });
 
 test("#6350: a tap shows the message's own time, also when the front's clock at that place is a little later", async ({ page }) => {

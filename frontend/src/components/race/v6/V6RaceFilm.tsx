@@ -83,6 +83,8 @@ export default function V6RaceFilm(props: V6RaceFilmProps) {
   return <I18nReadyGate ns="raceFilm" fallback={<FilmSkeleton />}><V6RaceFilmLoaded {...props} /></I18nReadyGate>;
 }
 
+/** Så længe står hver melding, når Afspil fortæller det, der sker bag vinderen. */
+const BEHIND_STEP_MS = 1500;
 type PassageCursor = Pick<AttackStoryLine, "id" | "km" | "known_time">;
 
 function V6RaceFilmLoaded({ raceId, stageNumber, isStageRace, profile, results, myTeamId, stageRoles, onShowResults, dnfRows = NO_DNF }: V6RaceFilmProps) {
@@ -223,7 +225,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // #6350: mellemtiden, man klikkede på, da din egen rytters afstand stod der. Den bliver stående, også når filmen spiller videre.
   const [ownGapReadId, setOwnGapReadId] = useState<string | null>(null);
   useEffect(() => {
-    if (!playing) return undefined;
+    if (!playing || passageCursor) return undefined;
     const step = v6PlayStep(D);
     const id = setInterval(() => {
       setKm((cur) => {
@@ -233,7 +235,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
       });
     }, 100);
     return () => clearInterval(id);
-  }, [playing, D]);
+  }, [playing, passageCursor, D]);
 
   // #7859: med spoiler-skjoldet åbner filmen etapen, når den er spillet (eller trukket) i mål,
   // samme regel som den hidtidige film. Filmen starter altid ved start, så referatet allerede
@@ -257,11 +259,24 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     if (filmBelowFinish.current) spoiler.open(); else setKm(0);
   }, [spoiler, km, D]);
 
+  // Er vinderen i mål, og står filmen på en melding bagfra, går Afspil videre fra melding til melding, til alt er fortalt.
+  const nextBehind = (cursor: PassageCursor | null) => (report && km >= D && cursor?.km === km && cursor.known_time != null ? report.next(cursor.known_time) : null);
+  const upcoming = playing ? nextBehind(passageCursor) : null;
+  useEffect(() => {
+    if (!playing || !passageCursor) return undefined;
+    const id = setTimeout(() => (upcoming ? setPassageCursor(upcoming) : setPlaying(false)), upcoming ? BEHIND_STEP_MS : 0);
+    return () => clearTimeout(id);
+  }, [playing, passageCursor, upcoming]);
+
   function togglePlay() {
-    setPassageCursor(null);
     if (playing) { setPlaying(false); return; }
-    // Er vinderen i mål, og står filmen på en valgt melding, mens der mangler flere bagfra, viser Afspil dem i stedet for at starte forfra.
-    if (report && passageCursor?.km === km && passageCursor.known_time != null && km >= D && ahead) return;
+    const behind = nextBehind(passageCursor);
+    if (behind) { // det første skridt kommer med det samme, så trykket kan ses
+      setPassageCursor(behind);
+      setPlaying(!prefersReducedMotion());
+      return;
+    }
+    setPassageCursor(null);
     // Reduceret bevægelse: Afspil hopper til næste kapitel i stedet for at rulle.
     if (prefersReducedMotion()) { setKm(v6NextChapter(chapters, km)?.km ?? D); return; }
     if (km >= D) { setKm(0); setOwnGapReadId(null); }

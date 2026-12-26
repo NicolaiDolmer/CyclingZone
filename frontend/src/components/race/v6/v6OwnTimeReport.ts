@@ -7,6 +7,8 @@
 //   - En linje kommer, når fronten har passeret stedet, og loggens egen tid er nået.
 //   - Kender loggen ikke tiden, følger linjen kilometeren, og der står ingen tid. Kun det,
 //     fronten selv passerer (en top, et udbrud der bliver til, mål), har frontens tid.
+//   - Holder et angreb hjem, er linjens tid rytterens egen måltid. Den kommer stadig først, når gruppen
+//     bagved er i mål: før det er afstanden ikke målt.
 //   - Modsiger loggen sin egen tid, står den ikke på linjen. Linjen kommer, når grupperne i filmen skifter.
 //   - En samlet linje fortæller kun de hændelser, der er sket. Ligger de langt fra hinanden i
 //     tid, bliver de til flere linjer. Grupper med dine ryttere står for sig, én linje pr. årsag;
@@ -55,6 +57,8 @@ export interface V6OwnTimeReport {
   at(km: number, time: number): V6OwnTimeLine[];
   /** Er der mere at fortælle senere? */
   more(km: number, time: number): boolean;
+  /** Den næste melding, efter at vinderen er i mål, og hvor filmen står ved den. null = alt er fortalt. */
+  next(time: number): { id: string; km: number; known_time: number } | null;
   /** Hvor filmen står, når linjen lige er sket: frontens samtidige sted og løbstiden. Vinderens linje viser løbet i mål. */
   film(line: V6OwnTimeLine): { km: number; known_time: number | null };
   /** Udbruddet og indhentningerne, dér hvor filmen skal stå for at vise dem. */
@@ -296,7 +300,8 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     const latest = known[known.length - 1];
     // Loggen kan stemple den seneste lidt før en af de andre. Linjens tid er den, hvor alle er sket, så et tryk viser dem alle.
     const all = latest.known == null ? null : Math.max(...known.map((p) => p.known ?? -Infinity));
-    const seen = { id, time: latest.time == null ? null : all ?? latest.time, known: all, latest: ridersOf(latest.line), alone: known.length === 1 && latest.alone,
+    const home = base.kind === "attackStory" && base.phase === "held" && latest.km >= distanceKm - 0.01 ? base.time : null;
+    const seen = { id, time: latest.time == null ? null : home ?? all ?? latest.time, known: all, latest: ridersOf(latest.line), alone: known.length === 1 && latest.alone,
       reason: known.every((p) => p.reason === latest.reason) ? latest.reason : null };
     if (!("parts" in base) || !base.parts?.length) return { ...base, ...seen };
     const of = known.map((p) => p.line as StoryLine);
@@ -324,6 +329,8 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
   return {
     at,
     more: (km, time) => entries.some((entry) => entry.parts.some((p) => !happened(p, km, time))),
+    next: (time) => entries.flatMap(({ id, parts }) => parts.filter((p) => !happened(p, distanceKm, time)).map((p) => ({ id, km: distanceKm, known_time: p.known as number })))
+      .reduce<ReturnType<V6OwnTimeReport["next"]>>((first, m) => (first && first.known_time <= m.known_time ? first : m), null),
     film: (line) => (line.kind === "finish" ? { km: distanceKm, known_time: null } : film({ km: placeOf(line), known: line.known })),
     chapters: entries.filter(({ base }) => base.kind === "formed" || base.kind === "caught").sort((a, b) => a.parts[0].at - b.parts[0].at)
       .map(({ base, parts }) => ({ kind: base.kind as StoryLine["kind"], km: film(parts[0]).km })),
