@@ -126,5 +126,6 @@ export async function saveTacticsCard({ raceId, stage, order: rawOrder, stagePla
     throw new Error(body.error || `team_orders_save_failed_${res.status}`);
   }
   // #5574: lukkede reglen, mens siden var åben, gemte serveren resten og siger, hvem valget mangler for.
-  return { ok: true, ownRaceOff: Array.isArray(res.data?.omitted_if_captain_dropped) && res.data.omitted_if_captain_dropped.length > 0 };
+  const { omitted_if_captain_dropped: omitted } = /** @type {{ omitted_if_captain_dropped?: string[] }} */ (res.data ?? {});
+  return { ok: true, ownRaceOff: Array.isArray(omitted) && omitted.length > 0 };
 }
