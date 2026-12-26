@@ -297,7 +297,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
    * Hvad angrebet gav, når loggen beviser det ved vejpunktet lige efter: præcis én gruppe er så langt efter angriberne,
    * som angrebet gav. Har angribernes gruppe ingen egen måling, gælder det kun, når alle de målte er bagved: så fører de.
    */
-  function provenLead(e) {
+  const provenLead = (e) => {
     const { group_id: group, gained_seconds: gained } = e.params;
     if (!validId(group) || !((num(gained) ?? 0) > 0.5)) return null;
     const clocks = events.filter((x) => x.type === "gap_update" && x.km === e.km && placeKm(x) === e.km
@@ -307,10 +307,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const ahead = own?.params.gap_seconds ?? 0;
     const behind = clocks.filter((x) => x !== own && Math.abs(x.params.gap_seconds - ahead - gained) < EPS_GAIN);
     if (behind.length !== 1) return null;
-    const [ref] = behind;
-    const time = own ? placeTime(own) : round2(placeTime(ref) - ref.params.gap_seconds);
-    return { km: e.km, group, ref: ref.params.group_id, time, known: placeTime(ref), front: placeTime(ref) - ref.params.gap_seconds };
-  }
+    const [ref] = behind, known = placeTime(ref);
+    if (known == null) return null;
+    const front = known - ref.params.gap_seconds;
+    return { km: e.km, group, ref: ref.params.group_id, time: own ? placeTime(own) : round2(front), known, front };
+  };
 
   /** Den beviste afstand, når den ikke allerede er målt ved vejpunktet. */
   function emitProven(km) {
