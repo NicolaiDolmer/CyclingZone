@@ -76,8 +76,11 @@ export async function fetchPaidSponsorLedger(seasonId, supabase) {
       .range(from, from + KEY_PAGE_SIZE - 1);
     if (error) throw new Error(`finance_transactions: ${error.message}`);
     for (const row of data || []) {
-      if (row?.idempotency_key) paidKeys.add(row.idempotency_key);
-      if (row?.type === "sponsor_result_bonus" && row.team_id) {
+      // #3316: siderne hentes med offset, så en række kan komme på to sider, når en ny
+      // postering lander imellem. Nøglen er set → beløbet er talt.
+      if (!row?.idempotency_key || paidKeys.has(row.idempotency_key)) continue;
+      paidKeys.add(row.idempotency_key);
+      if (row.type === "sponsor_result_bonus" && row.team_id) {
         bonusPaidByTeam[row.team_id] = (bonusPaidByTeam[row.team_id] || 0) + (Number(row.amount) || 0);
       }
     }
@@ -431,10 +434,14 @@ export async function payRaceDaySponsorsToDate(seasonId, supabase, opts = {}) {
         // #3316: et gammelt løb må ikke bruge af den nye sæsons loft.
         if (renewalStarted) continue;
         const contract = contractsByTeam[b.teamId];
+        // #3316: skriv kun, hvis tælleren stadig er den, vi læste. Har skiftet nulstillet
+        // den undervejs, må den gamle sæsons forbrug ikke skrives på det nye loft;
+        // posteringerne holder den gamle sæson under loftet.
         const { error: capError } = await supabase
           .from("sponsor_contracts")
           .update({ results_bonus_paid: (Number(contract.results_bonus_paid) || 0) + b.amount })
-          .eq("id", contract.id);
+          .eq("id", contract.id)
+          .eq("results_bonus_paid", Number(contract.results_bonus_paid) || 0);
         if (capError) throw new Error(capError.message);
         contract.results_bonus_paid = (Number(contract.results_bonus_paid) || 0) + b.amount;
       }

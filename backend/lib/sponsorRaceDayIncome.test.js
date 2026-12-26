@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   computeRaceDayCredits,
   computeResultBonusCredits,
+  fetchPaidSponsorLedger,
   payRaceDaySponsorsToDate,
 } from "./sponsorRaceDayIncome.js";
 import { FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY } from "./economyConstants.js";
@@ -245,14 +246,23 @@ function makeSupabase({
       gt: (col, val) => add((row) => field(row, col) > val),
       limit: (n) => Promise.resolve({ data: rows().slice(0, n), error: null }),
       then: (resolve) => resolve({ data: rows(), error: null }),
-      update: (payload) => ({
-        eq: (col, val) => {
-          const row = contracts.find((c) => c[col] === val);
-          if (row) Object.assign(row, payload);
-          state.updates.push({ payload, eq: { col, val } });
-          return Promise.resolve({ error: null });
-        },
-      }),
+      // Som i databasen: kun rækker, der opfylder ALLE eq-filtre, bliver opdateret.
+      update: (payload) => {
+        const where = {};
+        const u = {
+          eq: (col, val) => { where[col] = val; return u; },
+          then: (resolve) => {
+            const hit = contracts.filter((c) => Object.entries(where)
+              .every(([col, val]) => (c[col] ?? (col === "results_bonus_paid" ? 0 : undefined)) === val));
+            for (const row of hit) {
+              Object.assign(row, payload);
+              state.updates.push({ payload, eq: { col: "id", val: where.id } });
+            }
+            return resolve({ error: null });
+          },
+        };
+        return u;
+      },
     };
     return b;
   }
@@ -1241,6 +1251,42 @@ test("#3316 loftet i en almindelig sæson læses stadig af aftalens tæller, ogs
   await payRaceDaySponsorsToDate("season-7", supabase);
 
   assert.deepEqual(supabase.state.rpcCalls.map((c) => c.delta), [2000]);
+});
+
+test("#3316 nulstiller skiftet loftet, mens en udbetaling kører, skrives det gamle forbrug ikke på det nye loft", async () => {
+  const locked = newResults({
+    start_season: 6, expires_after_season: 7, per_race_day_rate: 0, bonus_clauses: clauses(10000), results_bonus_paid: 9000,
+  });
+  const supabase = makeSupabase({
+    seasonNumber: 6,
+    races: [{ id: "r6", stages: 1, status: "completed" }],
+    contracts: [locked],
+    resultsByRaceId: { r6: s6Win },
+    paidBonuses: [{ raceId: "r-early", teamId: "t1", amount: 9000 }],
+  });
+  const rpc = supabase.rpc;
+  supabase.rpc = (...args) => { locked.results_bonus_paid = 0; return rpc(...args); };
+
+  await payRaceDaySponsorsToDate("season-6", supabase);
+
+  assert.deepEqual(supabase.state.rpcCalls.map((c) => c.delta), [1000]);
+  assert.equal(locked.results_bonus_paid, 0);
+});
+
+test("#3316 en postering, der kommer på to sider, tælles kun én gang i loftet", async () => {
+  // Offset-sider: en ny postering mellem to kald skubber sidste række over på næste side.
+  const key = (n) => `sponsor_race_day:${String(n).padStart(4, "0")}`;
+  const bonus = { idempotency_key: "sponsor_results:r1:t1", type: "sponsor_result_bonus", team_id: "t1", amount: 4000 };
+  const first = [...Array.from({ length: 999 }, (_, i) => ({ idempotency_key: key(i), type: "sponsor_race_day" })), bonus];
+  const query = {
+    select: () => query, eq: () => query, in: () => query, order: () => query,
+    range: (from) => Promise.resolve({ data: from === 0 ? first : [bonus], error: null }),
+  };
+
+  const { paidKeys, bonusPaidByTeam } = await fetchPaidSponsorLedger("s6", { from: () => query });
+
+  assert.equal(paidKeys.size, 1000);
+  assert.deepEqual(bonusPaidByTeam, { t1: 4000 });
 });
 
 test("#3316 ukendt sæson udbetaler intet, men fejler tydeligt", async () => {
