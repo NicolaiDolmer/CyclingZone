@@ -64,3 +64,15 @@ test('manual save after context read is preserved by actual RPC, not reported ap
  assert.deepEqual(await f.fill([plan(3),plan(6)]),{applied:[3],preserved:[6],locked:[]});
  assert.equal((await f.db.query('SELECT breakaway_stance FROM race_team_orders WHERE stage_number=6')).rows[0].breakaway_stance,'let_go');
 });
+test('#5574 "Hvis kaptajnen er sat" foelger med til flere etaper; uden reglen gemmes resten, og svaret siger det',async t=>{
+ const own=n=>{const p=plan(n);p.order.riders[0].if_captain_dropped='own_race';return p;};
+ const stored=async(open)=>{
+  const f=await fixture(t),asked=[];
+  const receipt=await f.fill([plan(3),own(6)],{ifCaptainDropped:async({orders})=>{asked.push(orders.length);return open;}});
+  assert.deepEqual(asked,[2],'loebet spoerges én gang for hele kaldet');
+  const rows=(await f.db.query('SELECT stage_number,riders FROM race_team_orders ORDER BY stage_number')).rows;
+  return {receipt,choices:rows.map(r=>r.riders[0].if_captain_dropped??null),plans:rows.map(r=>r.riders[0].plan.length)};
+ };
+ assert.deepEqual(await stored(true),{receipt:{applied:[3,6],preserved:[],locked:[]},choices:[null,'own_race'],plans:[2,2]});
+ assert.deepEqual(await stored(false),{receipt:{applied:[3,6],preserved:[],locked:[],omitted_if_captain_dropped:[rider]},choices:[null,null],plans:[2,2]});
+});
