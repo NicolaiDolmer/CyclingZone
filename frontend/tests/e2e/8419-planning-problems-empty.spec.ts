@@ -62,3 +62,19 @@ test("Kun problemer med en dobbeltbooket rytter viser gitteret og ingen forklari
   await expect(grid(page).first()).toBeVisible();
   await expect(note(page)).toHaveCount(0);
 });
+
+test("Rutematch åbner ved næste løb, også når den blev valgt med et tomt filter", async ({ page }) => {
+  const route = page.getByTestId("season-route-grid");
+  await open(page, "routeMatch");
+  await expect(route).toBeVisible();
+  const start = await route.evaluate((el) => el.scrollLeft);
+  expect(start).toBeGreaterThan(0);
+  await page.goto("/planning/workbench?mode=season&lens=entries");
+  await filter(page).click();
+  await expect(note(page)).toBeVisible();
+  await page.getByRole("button", { name: "Rutematch" }).or(page.getByRole("tab", { name: "Rutematch" })).or(page.getByRole("radio", { name: "Rutematch" })).first().click();
+  await expect(note(page)).toBeVisible();
+  await note(page).getByRole("button", { name: "Vis alle ryttere" }).click();
+  await expect(route).toBeVisible();
+  await expect.poll(() => route.evaluate((el) => el.scrollLeft)).toBe(start);
+});

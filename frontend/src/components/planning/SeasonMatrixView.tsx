@@ -437,9 +437,19 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
   const seasonNumber = snapshot?.state === "ready" ? snapshot.seasonNumber : null;
   const openedSeason = useRef<number | null>(null);
   useLayoutEffect(() => {
-    if (!frame.current || seasonNumber == null || openedSeason.current === seasonNumber) return;
-    openedSeason.current = seasonNumber;
-    if (openAt > 0) frame.current.scrollLeft = openAt * RACE_COL;
+    const box = frame.current;
+    if (!box || seasonNumber == null) return undefined;
+    // Gitteret kan vaere skjult af "Kun problemer", og saa kan det ikke rulles: proev igen, naar det vises.
+    const openAtNextRace = () => {
+      if (openedSeason.current === seasonNumber || box.clientWidth === 0) return;
+      openedSeason.current = seasonNumber;
+      if (openAt > 0) box.scrollLeft = openAt * RACE_COL;
+    };
+    openAtNextRace();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(openAtNextRace);
+    observer.observe(box);
+    return () => observer.disconnect();
   }, [seasonNumber, openAt]);
 
   // Telefonen viser et par loeb ad gangen: menuen springer til et loeb (som i Udtagelser), og ruller man selv, foelger den med.
@@ -451,7 +461,7 @@ export function RouteMatchLens({ snapshot, cells: matrix, onOpenRace }: { snapsh
   };
   const followScroll = () => {
     const box = frame.current;
-    if (!box || !grid) return;
+    if (!box || !grid || box.clientWidth === 0) return;
     const col = grid.races.findIndex((race) => race.id === (menuRaceId ?? grid.races[Math.max(0, openAt)]?.id));
     const left = col * RACE_COL - box.scrollLeft;
     // Det valgte loeb staar stadig helt i syne (de sidste loeb kan ikke rulles helt til venstre).
