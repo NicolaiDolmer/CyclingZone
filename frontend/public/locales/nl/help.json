@@ -1829,7 +1829,7 @@
       },
       "joinRaces": {
         "title": "Mijn jeugdteam heeft geen plek in een groep. Hoe doe ik mee?",
-        "text": "Open de pagina van het U23-team of Juniorenteam en druk op Deelnemen aan koersen op het tabblad Deelnemen. Je kunt je altijd inschrijven, en je inschrijving blijft staan tot je een plek krijgt of annuleert. Voor een plek heb je minstens 6 renners in dat team nodig die jong genoeg zijn voor zijn koersen. Geblesseerde renners tellen mee, een renner die naar een ander team vertrekt niet. Je neemt de plek van een AI-team over en begint met 0 punten. Is er nu geen plek vrij, dan kom je in de rij, en wie het langst wacht gaat voor. Een AI-team dat midden in een koers zit, houdt zijn plek tot de koers klaar is. Je kunt annuleren terwijl je wacht. Een team op Alleen trainen gaat naar Aan koersen deelnemen zodra het zijn plek krijgt."
+        "text": "Open de pagina van het U23-team of Juniorenteam en druk op Deelnemen aan koersen op het tabblad Deelnemen. Je kunt je altijd inschrijven, en je inschrijving blijft staan tot je een plek krijgt of annuleert. Voor een plek heb je minstens 6 renners in dat team nodig die jong genoeg zijn voor zijn koersen. Geblesseerde renners tellen mee, een renner die naar een ander team vertrekt, niet. Je neemt de plek van een AI-team over en begint met 0 punten. Is er nu geen plek vrij, dan kom je in de rij, en wie het langst wacht gaat voor. Een AI-team dat midden in een koers zit, houdt zijn plek tot de koers klaar is. Je kunt annuleren terwijl je wacht. Een team op Alleen trainen gaat naar Aan koersen deelnemen zodra het zijn plek krijgt."
       }
     },
     "facilities": {

@@ -22,7 +22,7 @@ const MOBILE_DEFAULTS = ["team", "action"];
 
 // #5944: trainOnly = truppen er sat til "Train only"; kommende ulåste løb uden felt
 // vises som "Not entered · training".
-export default function YouthRacesTab({ squad, tab, trainOnly = false }: { squad: YouthSquad; tab: "calendar" | "results"; trainOnly?: boolean }) {
+export default function YouthRacesTab({ squad, tab, trainOnly = false, onJoin }: { squad: YouthSquad; tab: "calendar" | "results"; trainOnly?: boolean; onJoin?: () => void }) {
   const { t } = useTranslation("squad");
   const navigate = useNavigate();
   const { status, calendar, results, reload } = useYouthRaces(squad);
@@ -42,7 +42,7 @@ export default function YouthRacesTab({ squad, tab, trainOnly = false }: { squad
     );
   }
   if (status === "no_pool") {
-    return <div data-testid="youth-races-no-pool"><YouthRacesEmptyState squad={squad} tab={tab} noPool /></div>;
+    return <div data-testid="youth-races-no-pool"><YouthRacesEmptyState squad={squad} tab={tab} noPool onJoin={onJoin} /></div>;
   }
   const rows = tab === "calendar" ? calendar : results;
   if (rows.length === 0) return <div data-testid="youth-races-empty"><YouthRacesEmptyState squad={squad} tab={tab} /></div>;
