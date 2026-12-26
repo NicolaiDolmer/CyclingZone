@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "topic": "Tables",
+      "area": "interface",
+      "en": {
+        "title": "See more riders and teams at once",
+        "body": "On a computer, more rows now fit on the screen on My Team, Auctions, Riders, Transfers, Standings, Watchlist and Global Rank. Rider tables show the best role now in its own column. You can choose which columns to show and move them around. On a smaller screen, Live bids on Auctions starts closed, and you open it with the Live bids button. Nothing changes on your phone."
+      },
+      "da": {
+        "title": "Se flere ryttere og hold ad gangen",
+        "body": "På computer er der nu plads til flere rækker på skærmen på Mit Hold, Auktioner, Ryttere, Transfers, Stillingen, Ønskelisten og Global Rank. Tabeller med ryttere viser bedste rolle nu i sin egen kolonne. Du kan vælge, hvilke kolonner du vil se, og flytte rundt på dem. På en mindre skærm er Live bud på Auktioner lukket fra start, og du åbner det med knappen Live bud. På telefonen er alt, som det plejer."
+      },
+      "refs": [9329]
+    }
+  ]
+}
