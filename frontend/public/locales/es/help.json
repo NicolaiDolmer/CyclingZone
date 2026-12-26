@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Desarrollo de la temporada",
         "steps": [
-          "El administrador cierra el mercado de fichajes y empieza una nueva temporada.",
+          "En el cambio de temporada, la temporada termina y la siguiente se abre justo después.",
           "Al inicio de la temporada: se procesan los fichajes pendientes, primero se paga el dinero del patrocinio, luego se descuentan los intereses de los préstamos y los salarios (cada salario se fija al firmar y no cambia hasta que vuelvas a firmar o ampliar).",
           "Las carreras las ejecuta el motor de carreras de Cycling Zone, que simula cada etapa y escribe los resultados automáticamente.",
           "Al final de la temporada: se suman los puntos, se paga el bonus de división, se decide el ascenso/descenso (cada temporada) y se evalúan los planes de la directiva. Los salarios y los intereses ya no se descuentan al final de la temporada. Pasaron al inicio de la temporada siguiente (v3.78)."
@@ -1677,7 +1677,7 @@
           ],
           [
             "Temporada iniciada",
-            "El administrador ha empezado una nueva temporada"
+            "Ha empezado una nueva temporada"
           ],
           [
             "Resultados aprobados",

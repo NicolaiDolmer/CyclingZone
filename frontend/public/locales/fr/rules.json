@@ -99,7 +99,7 @@
       "blocks": {
         "contractInherited": {
           "title": "Les contrats suivent tels quels",
-          "text": "Quand un coureur change d'équipe (par transfert, échange ou vente aux enchères), l'acheteur reprend le contrat existant sans changement. Le salaire et la durée du contrat ne sont jamais recalculés lors d'un accord."
+          "text": "Quand un coureur change d'équipe (par transfert, échange ou vente aux enchères), l'acheteur reprend le contrat existant sans changement. Le salaire et la durée du contrat ne sont jamais recalculés lors d'un accord. Il y a une exception. Si son contrat arrive à terme au changement de saison pendant qu'il est aux enchères, le gagnant lui donne un nouveau contrat."
         },
         "loansCount": {
           "title": "Les prêts comptent dans le plafond",
@@ -136,8 +136,8 @@
           "text": "La promotion et la relégation sont actives à partir de la saison {firstPromotionSeason}. À la fin de chaque saison à partir de là, les meilleures équipes de chaque division montent et les dernières descendent."
         },
         "transition": {
-          "title": "Changement de saison manuel",
-          "text": "Passer à une nouvelle saison est une action admin manuelle et délibérée, jamais un cron automatique. La clôture des fenêtres, le coup de sifflet final et les contrôles d'effectif restent automatiques."
+          "title": "Changement de saison",
+          "text": "Au changement de saison, une saison se termine et la suivante s'ouvre juste après. Dès six jours avant, tu peux voir le jour et l'heure sur le Tableau de bord et dans le calendrier, sous Planification."
         }
       }
     },

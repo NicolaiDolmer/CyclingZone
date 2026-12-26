@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Season flow",
         "steps": [
-          "Admin closes the transfer window and starts a new season.",
+          "At the season change, the season ends and the next one opens right after.",
           "At season start: pending transfers are processed, sponsor money is paid out first, then loan interest and salaries are deducted (each salary is frozen at signing and does not change until you sign or extend again).",
           "Races are run by the Cycling Zone race engine, which simulates each stage and writes the results automatically.",
           "At season end: points are tallied, division bonus is paid out, promotion/relegation is decided (every season), and board plans are evaluated. Salaries and interest are no longer deducted at season end. They moved to the next season's start (v3.78)."
@@ -1677,7 +1677,7 @@
           ],
           [
             "Season started",
-            "Admin has started a new season"
+            "A new season has started"
           ],
           [
             "Results approved",

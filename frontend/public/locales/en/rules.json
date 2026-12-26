@@ -99,7 +99,7 @@
       "blocks": {
         "contractInherited": {
           "title": "Contracts transfer as-is",
-          "text": "When a rider changes team (by transfer, swap or auction sale) the buyer takes over the existing contract unchanged. Salary and contract length are never recalculated on a deal."
+          "text": "When a rider changes team (by transfer, swap or auction sale) the buyer takes over the existing contract unchanged. Salary and contract length are never recalculated on a deal. There is one exception. If his contract runs out at the season change while he is on auction, the winner gives him a new contract."
         },
         "loansCount": {
           "title": "Loans count towards the cap",
@@ -136,8 +136,8 @@
           "text": "Promotion and relegation are active from season {firstPromotionSeason}. At the end of every season from then on, the top teams in each division move up and the bottom teams move down."
         },
         "transition": {
-          "title": "Manual season change",
-          "text": "Moving to a new season is a deliberate manual admin action, never an automatic cron. Window-close, the final whistle and squad checks remain automatic."
+          "title": "Season change",
+          "text": "At the season change, one season ends and the next one opens right after. From six days before, you can see the day and time on the Dashboard and in the calendar under Planning."
         }
       }
     },
