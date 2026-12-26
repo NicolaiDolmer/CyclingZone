@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "development",
+      "en": {
+        "title": "Race training also counts on the season's last day",
+        "body": "Riders now get their training from a race shortly after the stage on every race day, also when the season changes the same day. A free rider you sign later that day still trains."
+      },
+      "da": {
+        "title": "Træning fra løb tæller også på sæsonens sidste dag",
+        "body": "Rytterne får nu deres træning fra et løb kort efter etapen på alle løbsdage, også når sæsonen skifter samme dag. En fri rytter, du henter senere på dagen, bliver stadig trænet."
+      },
+      "refs": [9935]
+    }
+  ]
+}

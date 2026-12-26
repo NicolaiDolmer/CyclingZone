@@ -77,7 +77,7 @@ const QUIET = { log() {}, warn() {}, error() {}, info() {} };
 /** Delkoerslen, som scheduleren starter den efter etapen. */
 export const settle = (state, fake, now = STAGE_DONE_AT) => runRaceSessionSettlement({
   supabase: fake.supabase, now, logger: QUIET, loadDaySpans: async () => new Map(),
-  loadContext: contextOf(state), loadFinalDate: async () => "2026-12-20",
+  loadContext: contextOf(state),
 });
 
 /** Flyt holdets etape til en anden af datoens loebsdage (foerste, midterste eller sidste). */
