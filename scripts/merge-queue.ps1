@@ -133,7 +133,10 @@ param(
   # Ejer 23/10: op til saa mange deploy-PR'er (backend/Railway/Vercel) i eet tog med EEN
   # deploy-verifikation. Migrationer og race-motoren (merge-queue-files.mjs solo) koerer
   # altid alene. Roedt tog = STOP + skyldig PR (merge-queue-train.mjs). 1 = gammel adfaerd.
-  [int] $MaxDeployBatch = 5
+  [int] $MaxDeployBatch = 5,
+  # #8505: een faelles hovedkontrol pr. tog styres af scripts/ci/train-check.json (skygge som
+  # standard). Denne kontakt slaar baade skygge og faelles kontrol fra i netop denne koe.
+  [switch] $NoSharedCheck
 )
 
 Set-StrictMode -Version Latest
@@ -1004,6 +1007,54 @@ function Wait-BatchCi {
   return $allOk
 }
 
+# #8505: een faelles hovedkontrol pr. tog (scripts/ci/train-check.mjs, kontakt i train-check.json).
+# $null = intet svar; kalderen falder altid tilbage til dagens regel.
+function Invoke-TrainCheck([string]$Command, [string[]]$Extra = @()) {
+  try {
+    $out = & node (Join-Path $PSScriptRoot 'ci/train-check.mjs') $Command --repo $Repo --shas ($script:batchShas -join ',') @Extra 2>$null
+    if ($LASTEXITCODE -eq 0 -and $out) { return (($out | Select-Object -Last 1) | ConvertFrom-Json) }
+  } catch {}
+  return $null
+}
+
+# Goer kun noget, naar kontakten er 'on': afbryder de mellemliggende koersler, venter paa togets
+# sidste SHA og kraever bevis for at den daekkede hele toget. Kun da skaeres $script:batchShas
+# ned til den SHA. Ellers er de afbrudte koersler startet igen, og Wait-BatchCi afgoer som i dag.
+# Den faelles ventetid er hoejst 60 min. (fire gange en normal koersel), fordi kontrollen pr. SHA
+# bagefter har sin egen fulde frist. Den er laengere end -StallMinutes, saa haenger-alarmen gaar foerst.
+function Invoke-SharedTrainCi {
+  if ($DryRun -or $NoSharedCheck -or @($script:batchShas).Count -lt 2) { return }
+  if (@($script:trainEntries | Where-Object { $_.needsMigration }).Count -gt 0) { return }
+  $start = Invoke-TrainCheck 'prepare'
+  if ($null -eq $start) { [void](Invoke-TrainCheck 'restore'); return }
+  if (-not $start.shared) { return }
+  $last = @($script:batchShas)[-1]
+  Write-Host "  Faelles hovedkontrol for toget: venter paa $($last.Substring(0, [Math]::Min(8, $last.Length))) ($($start.cancelled) mellemliggende koersler afbrudt)." -ForegroundColor Cyan
+  # En fejl i ventetiden maa ikke springe over 'verify', som starter de afbrudte koersler igen.
+  try { [void](Wait-ForWorkflowRun -WorkflowFile 'ci.yml' -Sha $last -TimeoutMinutes ([Math]::Min($CiTimeoutMinutes, 60)) -Label 'CI (main) faelles for toget' -StallMinutes $StallMinutes) } catch {}
+  $result = Invoke-TrainCheck 'verify'
+  if ($result -and $result.green) {
+    Write-Host "  [ok] Den faelles kontrol daekker hele toget (siden $($result.base.Substring(0, 8)))." -ForegroundColor Green
+    $script:batchShas = @($last)
+    # Blev koerslen groen lige efter haenger-alarmen, er beviset nyere end alarmen.
+    $script:queueStall = $null
+    return
+  }
+  if ($null -eq $result) { [void](Invoke-TrainCheck 'restore') }
+  $why = if ($result) { $result.reason } else { 'intet svar' }
+  Write-Host "  Faelles kontrol godkendte ikke toget ($why). Hver SHA kontrolleres." -ForegroundColor Yellow
+}
+
+# Skyggen: skriver den nye afgoerelse ved siden af den gaeldende. Returnerer intet, og intet laeser den.
+function Write-TrainCheckShadow([bool]$CiOk) {
+  if ($DryRun -or $NoSharedCheck -or $script:queueStall -or @($script:batchShas).Count -lt 2) { return }
+  $current = if ($CiOk) { 'groen' } elseif ($script:ciResults.Values -contains $false) { 'roed' } else { 'ukendt' }
+  $extra = @('--current', $current)
+  if (@($script:trainEntries | Where-Object { $_.needsMigration }).Count -gt 0) { $extra += '--solo' }
+  $result = Invoke-TrainCheck 'shadow' $extra
+  if ($result -and $result.line) { Write-Host "  $($result.line)" -ForegroundColor DarkGray }
+}
+
 # Review #6357 M1: stopper koeen midt i en raekke, er de allerede mergede PR'er
 # aldrig CI-verificeret. Vent paa CI (main) for alle raekkens merge-SHA'er og
 # sig det tydeligt, FOER koeen afsluttes.
@@ -1167,7 +1218,9 @@ function Close-OpenTrain {
   # #7587: togets PR'er + om det deployer, gemt foer tilstanden nulstilles nedenfor.
   $closeOutEntries = @($script:trainEntries)
   $closeOutDeploys = [bool]($script:batchBackend -or $script:batchRailway -or $script:batchVercel)
+  try { Invoke-SharedTrainCi } catch {}
   $ciOk = Wait-BatchCi
+  try { Write-TrainCheckShadow $ciOk } catch {}
   if (-not $ciOk) {
     if ($script:queueStall) { Stop-QueueStall }
     if ($script:ciUnverified -and -not ($script:ciResults.Values -contains $false)) {
