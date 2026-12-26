@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Problems only explains an empty list",
+        "body": "Problems only in Season on the new planning page now tells you why the list is empty and has a button to show all riders."
+      },
+      "da": {
+        "title": "Kun problemer forklarer en tom liste",
+        "body": "Kun problemer i Sæson på den nye planlægningsside siger nu, hvorfor listen er tom, og har en knap til alle ryttere."
+      },
+      "refs": [8419]
+    }
+  ]
+}

@@ -326,7 +326,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cellerne:",
-    "legendEmpty": "Ikke udtaget. Tryk for at udtage"
+    "legendEmpty": "Ikke udtaget. Tryk for at udtage",
+    "noProblems": {
+      "title": "Ingen ryttere at vise.",
+      "description": "“Kun problemer” viser ryttere, der er udtaget til to løb på samme dage, og trupper, der er for store.",
+      "showAll": "Vis alle ryttere"
+    }
   },
   "climbList": {
     "title": "Stigningerne",
