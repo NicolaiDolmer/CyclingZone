@@ -1,4 +1,6 @@
 {
+  "version": "7.742",
+  "date": "2026-12-26",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Kun problemer forklarer en tom liste",
         "body": "Kun problemer i Sæson på den nye planlægningsside siger nu, hvorfor listen er tom, og har en knap til alle ryttere."
       },
-      "refs": [8419]
+      "refs": [
+        8419
+      ]
     }
   ]
 }
