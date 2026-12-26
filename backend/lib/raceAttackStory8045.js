@@ -226,6 +226,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const outOfRace = new Set();
   const out = [];
   const cracks = new Map();
+  // Knækket sker på sidste stigning. Det er prisen for et sent angreb, ikke for et langt tidligere.
+  const crackCause = early ? "out_of_strength" : "cracked";
   // Motoren kan skrive en samling, før rytteren angriber eller hentes, og stemple den med et sted længere fremme.
   // Stedet er hændelsens eget; hvem der sad hvor, og hvad gruppen hed, følger loggens rækkefølge.
   const logOrder = new Map(events.map((e, i) => [e, i]));
@@ -336,8 +338,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     if ((cause === "attack" && (gap == null || gap <= 0)) || (legacy && forward && cause === "climb_deficit")) {
       begin(e, riders.filter((id) => {
         const s = state.get(id);
-        if (s?.phase !== "racing") {
-          if (s && validId(s.recordedId) && s.recordedId === e.params.attack_id) return false;
+        // Et tidligt angreb er ikke et sent: her gælder de sene regler, som om han ikke havde angrebet før.
+        if (early || s?.phase !== "racing") {
+          if (!early && s && validId(s.recordedId) && s.recordedId === e.params.attack_id) return false;
           return legacy || (cause === "attack" && validId(grp) && validId(src) && src !== grp && placeTime(e) != null);
         }
         // Split fra afsætsgruppen kan være virkningen af forsøget. Et
@@ -378,7 +381,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (moved.has(s.id)) {
         if (forward) away(s, e);
         if (gap != null && gap > 0) {
-          const reason = s.cracked ? "cracked" : cause === "wprime_depleted" ? "out_of_strength" : "outpaced";
+          const reason = s.cracked ? crackCause : cause === "wprime_depleted" ? "out_of_strength" : "outpaced";
           emit(s, "dropped", placeKm(e), placeTime(e), { cause: reason, group: labelOf(road, src) });
           s.phase = "done";
         }
@@ -643,7 +646,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         s.away = false;
         s.lastGap = null;
         if (!top) continue;
-        emit(s, "dropped", km, tA, { cause: s.cracked ? "cracked" : "outpaced", group });
+        emit(s, "dropped", km, tA, { cause: s.cracked ? crackCause : "outpaced", group });
         s.phase = "done";
       }
     }
@@ -802,7 +805,8 @@ export function attackStoryLines8045(entries) {
 
 /**
  * De tidlige angrebs linjer, højst fire pr. angreb: den første, den største og den seneste målte afstand og ét udfald.
- * Deler angriberne sig, gælder afstanden dem, der er længst fremme. Udviklingen er mod den forrige linje, der vises.
+ * Deler angriberne sig, gælder afstanden og udfaldet dem, der er længst fremme. Udviklingen siges kun, når den både
+ * er rytterens egen siden sidste måling mod samme gruppe og passer med den forrige linje, der vises.
  *
  * @param {any[] | null | undefined} entries  attackStory8045 med `early`
  * @returns {any[]}
@@ -817,16 +821,28 @@ export function earlyAttackLines8045(entries) {
     const all = attackStoryLines8045(own);
     const head = new Map();
     for (const l of all) {
-      if (l.phase === "checkpoint" && !(l.gap_seconds <= (head.get(l.km)?.gap_seconds ?? 0))) head.set(l.km, l);
+      if (l.phase !== "checkpoint") continue;
+      const best = head.get(l.km);
+      if (!best || l.gap_seconds > best.gap_seconds) head.set(l.km, { ...l });
+      else if (l.gap_seconds === best.gap_seconds && l.time === best.time && l.group === best.group) {
+        // Samme sted og samme afstand: én linje, også når de er kommet dertil hver sin vej.
+        best.rider_ids = [...new Set([...best.rider_ids, ...l.rider_ids])];
+        if (l.trend !== best.trend) best.trend = null;
+      }
     }
     const gaps = [...head.values()];
     const largest = gaps.reduce((a, b) => (b.gap_seconds > (a?.gap_seconds ?? 0) ? b : a), null);
     const shown = gaps.filter((l, i) => i === 0 || l === largest || i === gaps.length - 1);
     shown.forEach((l, i) => {
       const before = shown[i - 1]?.gap_seconds;
-      l.trend = before == null ? null : l.gap_seconds > before ? "growing" : l.gap_seconds < before ? "shrinking" : "steady";
+      const seen = before == null ? null : l.gap_seconds > before ? "growing" : l.gap_seconds < before ? "shrinking" : "steady";
+      if (l.trend !== seen) l.trend = null;
     });
-    const end = all.filter((l) => l.phase === "caught" || l.phase === "dropped" || l.phase === "held").at(-1);
+    const front = shown.at(-1)?.rider_ids;
+    const ends = all.filter((l) => ["caught", "dropped", "held"].includes(l.phase) && (!front || l.rider_ids.some((id) => front.includes(id))));
+    // Holder flere hjem hver for sig, er det den største afstand, der er forrest.
+    const held = ends.filter((l) => l.phase === "held").reduce((a, b) => (b.gap_seconds > (a?.gap_seconds ?? 0) ? b : a), null);
+    const end = held ?? ends.at(-1);
     return [...shown, ...(end ? [end] : [])].map((l) => ({ ...l, id: `early-${l.id}`, start_km: own[0].start_km, start_time: own[0].start_time }));
   });
   return lines.sort(chronology);

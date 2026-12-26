@@ -44,8 +44,10 @@ Private kalibreringstal (tuning, tærskler, knæk-risiko) står ikke her. Alle t
 * **Ejerens ønske:** man skal løbende kunne se, om angriberne vinder eller taber tid. De sene angreb har det allerede. Nu får de tidlige (`finale_attack` på en nedkørsel) de samme linjer og de samme tekster.
 * **Kun målte afstande.** Linjen kommer kun, hvor løbsloggen har målt både angriberen og gruppen, han kørte fra, på samme sted. Filmen regner aldrig en afstand ud mellem to målinger.
 * **Målt mod gruppen, han kørte fra.** Kom angriberne fra flere grupper, eller sad ingen tilbage i den, står der ingen afstand.
-* **Højst fire linjer pr. angreb** (`earlyAttackLines8045`): den første, den største og den seneste afstand og ét udfald. Deler angriberne sig, gælder afstanden dem, der er længst fremme.
-* **Kun ved et angreb, filmen allerede viser** (`earlyAttackFilmLines`), og en indhentning, der allerede står der, gentages ikke.
+* **Højst fire linjer pr. angreb** (`earlyAttackLines8045`): den første, den største og den seneste afstand og ét udfald. Deler angriberne sig, gælder afstanden og udfaldet dem, der er længst fremme.
+* **Vinder eller taber han tid?** Det siges kun, når det både er rytterens egen udvikling siden sidste måling mod samme gruppe og passer med den forrige linje, filmen viser. Ellers står kun afstanden. En indhentning bagved er ikke en rytter, der taber tid.
+* **Et senere angreb af samme rytter** hører til de sene angreb, også når loggen kun viser det som et split. Så følger den tidlige linje ham ikke længere. Knækker han på sidste stigning, er det ikke prisen for det tidlige angreb.
+* **Kun ved et angreb, filmen allerede viser** (`earlyAttackFilmLines`), og er en rytters indhentning allerede fortalt dér, nævnes han ikke igen.
 * **Målt på 785 etaper:** 412 får nye linjer, typisk tre. Ingen linje forsvinder. Med kontakten slukket er filmen ens på dem alle.
 
 ## Kort konklusion (oprindelig måling)

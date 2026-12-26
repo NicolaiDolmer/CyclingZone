@@ -653,6 +653,11 @@ test("#8045: afstanden undervejs følger kun de tidlige angreb, som filmen selv 
   assert.deepEqual(lines.map((l) => [l.phase, l.km, l.gap_seconds, l.rider_ids.join(), l.mineIds.join()]), [["checkpoint", 40, 20, "a", "a"], ["caught", 60, null, "a", "a"]]);
   assert.deepEqual(mod.earlyAttackFilmLines(events, [], opts), [], "uden linjen om angrebet er der intet at følge");
   assert.deepEqual(mod.earlyAttackFilmLines(events, [shown(30, "a"), shown(59, "a", "caught", 61)] as never, opts).map((l) => l.phase), ["checkpoint"], "indhentningen står der allerede");
+  // Står den der kun for en af dem, nævner linjen de andre.
+  const both = events.map((e) => ((e.params as { rider_ids?: string[] }).rider_ids?.includes("a") ? { ...e, params: { ...e.params, rider_ids: ["a", "c"] } } : e));
+  const pair = { ...shown(30, "a"), riderIds: ["a", "c"] };
+  const caught = mod.earlyAttackFilmLines(both, [pair, shown(59, "a", "caught", 61)] as never, opts).filter((l) => l.phase === "caught");
+  assert.deepEqual(caught.map((l) => [l.rider_ids.join(), l.mineIds.join()]), [["c", ""]]);
 });
 
 test("#8045: er der kun én rytter mere, står der ikke 'og 1 andre'", async () => {

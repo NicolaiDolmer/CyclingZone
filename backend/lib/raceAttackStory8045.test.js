@@ -1039,6 +1039,7 @@ const measured = (km, time, gaps) => Object.entries(gaps).map(([group_id, gap]) 
   { type: "gap_update", km, params: { group_id, gap_seconds: gap, exact_km: km, exact_time: time + gap } }));
 const joined = (km, time, from, into, riders) => ({ type: "group_merged", km, params: {
   group_id: from, into_group_id: into, rider_ids: riders, exact_km: km, exact_time: time } });
+const joinedCrack = (km, time, rider) => ({ type: "all_out_cracked", km, params: { rider_id: rider, exact_km: km, exact_time: time } });
 const earlyTold = (entries) => entries.map((e) => [e.phase, e.km, e.gap_seconds ?? null, e.trend ?? null]);
 
 test("#8045: et tidligt angreb måles mod gruppen, han kørte fra, til han er hentet", () => {
@@ -1092,4 +1093,46 @@ test("#8045: deler angriberne sig, følger linjerne dem, der er længst fremme",
     joined(50, 5000, "group-2", "peloton-0", ["b"]), joined(55, 5500, "attack-1", "peloton-0", ["a"])]));
   assert.deepEqual(lines.map((l) => [l.phase, l.km, l.gap_seconds, l.rider_ids.join()]), [
     ["checkpoint", 40, 30, "a"], ["caught", 55, null, "a"]]);
+});
+
+test("#8045: udviklingen undervejs siges kun, når den passer med både hans forrige måling og den forrige linje", () => {
+  const lines = (gaps) => earlyAttackLines8045(early([descentAttack(30, 3000, ["a"]),
+    ...gaps.flatMap((gap, i) => measured(40 + i, 4000 + i * 100, { "attack-1": 0, "peloton-0": gap }))])).map((l) => [l.gap_seconds, l.trend]);
+  assert.deepEqual(lines([60, 108, 49, 86]), [[60, null], [108, "growing"], [86, null]], "hullet er lige vokset fra 49, men er mindre end det, filmen sidst viste");
+  assert.deepEqual(lines([60, 108, 90, 86]), [[60, null], [108, "growing"], [86, "shrinking"]]);
+  const apart = (time) => ({ type: "peloton_splits", km: 38, params: { source_group_id: "attack-1", group_id: "group-2", rider_ids: ["b"], gap_seconds: 5, exact_km: 38, exact_time: time } });
+  assert.deepEqual(earlyAttackLines8045(early([descentAttack(30, 3000, ["a", "b"]), apart(3800),
+    ...measured(40, 4000, { "attack-1": 0, "group-2": 10, "peloton-0": 30 }),
+    { type: "incident", km: 45, params: { rider_id: "a", outcome: "abandoned", exact_km: 45, exact_time: 4500 } },
+    ...measured(50, 5000, { "group-2": 0, "peloton-0": 25 })])).map((l) => [l.rider_ids.join(), l.gap_seconds, l.trend]),
+  [["a", 30, null], ["b", 25, null]], "b har vundet tid, og a's afstand siger intet om ham");
+});
+
+test("#8045: får gruppen bag et nyt navn, siges udviklingen ikke mod den gamle", () => {
+  const lines = earlyAttackLines8045(early([
+    { type: "breakaway_formed", km: 5, params: { group_id: "breakaway-1", rider_ids: ["a", "b", "c"], exact_km: 5, exact_time: 500 } },
+    descentAttack(30, 3000, ["a"]), ...measured(40, 4000, { "attack-1": 0, "breakaway-1": 20, "peloton-0": 50 }),
+    joined(45, 4500, "breakaway-1", "peloton-0", ["b", "c"]), ...measured(50, 5000, { "attack-1": 0, "peloton-0": 60 })]));
+  assert.deepEqual(lines.map((l) => [l.gap_seconds, l.group, l.trend]), [[20, "breakaway", null], [60, "peloton", null]]);
+});
+
+test("#8045: et sent ryk, som loggen kun viser som et split, afslutter også det tidlige forløb", () => {
+  const last = [{ name: "Top", crest_km: 100, length_km: 10 }];
+  const entries = early([descentAttack(30, 3000, ["a", "b"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 30 }),
+    { type: "peloton_splits", km: 92, params: { source_group_id: "attack-1", group_id: "solo-1", rider_ids: ["a"], cause: "climb_deficit", gap_seconds: -10, exact_km: 92, exact_time: 9200 } },
+    ...measured(95, 9500, { "solo-1": 0, "attack-1": 15, "peloton-0": 50 }), joined(98, 9800, "attack-1", "peloton-0", ["b"]), joined(99, 9900, "solo-1", "peloton-0", ["a"])], last);
+  assert.deepEqual(entries.filter((e) => e.km > 92).map((e) => [e.rider_id, e.phase]), [["b", "checkpoint"], ["b", "caught"]], "a har nu et sent angreb, som filmen fortæller for sig");
+});
+
+test("#8045: udfaldet gælder dem, der var længst fremme, og et knæk langt senere er ikke prisen for angrebet", () => {
+  const apart = { type: "peloton_splits", km: 38, params: { source_group_id: "attack-1", group_id: "group-2", rider_ids: ["b"], gap_seconds: 5, exact_km: 38, exact_time: 3800 } };
+  const finale = [{ type: "finish", km: 100, params: { top: [{ rider_id: "a", rank: 1 }], exact_km: 100, exact_time: 10000 } }];
+  const lines = earlyAttackLines8045(early([descentAttack(30, 3000, ["a", "b"]), apart,
+    ...measured(40, 4000, { "attack-1": 0, "group-2": 10, "peloton-0": 30 }),
+    ...measured(100, 10000, { "attack-1": 0, "group-2": 40, "peloton-0": 68 }), ...finale]));
+  assert.deepEqual(lines.map((l) => [l.phase, l.rider_ids.join(), l.gap_seconds]), [["checkpoint", "a", 30], ["held", "a", 68]]);
+
+  const cracked = early([descentAttack(30, 3000, ["a"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 30 }), joinedCrack(95, 9500, "a"),
+    ...measured(100, 10000, { "peloton-0": 0, "attack-1": 20 })], [{ name: "Top", crest_km: 100, length_km: 10 }]);
+  assert.deepEqual(cracked.filter((e) => e.phase === "dropped").map((e) => e.cause), ["out_of_strength"]);
 });

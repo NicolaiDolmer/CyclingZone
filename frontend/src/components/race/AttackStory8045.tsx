@@ -121,7 +121,7 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
 }
 
 /** Afstanden undervejs og udfaldet for de tidlige angreb, som filmen allerede har en linje om. Den siger, hvem der angreb,
- * så uden den er der intet at følge. Står indhentningen der også allerede, gentages den ikke. */
+ * så uden den er der intet at følge. Står indhentningen der også allerede, nævner linjen kun dem, den mangler. */
 export function earlyAttackFilmLines(events: readonly unknown[] | null | undefined, shown: readonly StoryLine[], opts: {
   timelineVersion?: number | null;
   climbs?: readonly ClimbLike[] | null;
@@ -135,8 +135,12 @@ export function earlyAttackFilmLines(events: readonly unknown[] | null | undefin
   });
   return (earlyAttackLines8045(entries) as Array<Omit<AttackStoryLine, "mineIds"> & { start_km: number }>)
     .filter((line) => attacks.some((a) => Math.abs(a.km - line.start_km) < 0.051 && line.rider_ids.every((id) => a.riderIds.includes(id))))
-    .filter((line) => line.phase !== "caught" || !shown.some((l) => (l.kind === "caught" || l.kind === "joined")
-      && line.km >= l.km - 0.051 && line.km <= (l.kmTo ?? l.km) + 0.051 && line.rider_ids.every((id) => l.riderIds.includes(id))))
+    .map((line) => {
+      if (line.phase !== "caught") return line;
+      const told = shown.filter((l) => (l.kind === "caught" || l.kind === "joined") && line.km >= l.km - 0.051 && line.km <= (l.kmTo ?? l.km) + 0.051);
+      return { ...line, rider_ids: line.rider_ids.filter((id) => !told.some((l) => l.riderIds.includes(id))) };
+    })
+    .filter((line) => line.rider_ids.length)
     .map((line) => ({ ...line, mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)) }));
 }
 
