@@ -2037,7 +2037,8 @@ function AuctionsContent(props) {
         )}
       </div>
       {showFeed && (
-        <div>
+        // #9329: siden ruller, ikke tabellen, så Live bud bliver stående ved siden af listen.
+        <div className={tableEngine.standard ? "lg:sticky lg:top-4 lg:self-start" : ""}>
           <AuctionsSidebarFeed
             events={feedEvents}
             auctionsById={auctionsById}

@@ -683,7 +683,7 @@ test("Status is sortable and hideable without changing Highest bid", async ({ pa
   const labels = () => cells.locator(`td:nth-child(${index + 1})`).allTextContents();
   expect(await labels()).toEqual(expect.arrayContaining(["Ingen bud endnu", "Du fører", "Alpine CC"]));
   for (const price of await cells.locator(`td:nth-child(${index})`).allTextContents()) expect(price).toMatch(/^[\d.,\s]+$/);
-  for (const direction of ["descending", "ascending"]) {
+  for (const direction of ["ascending", "descending"]) {
     await status.getByRole("button").click();
     await expect(status).toHaveAttribute("aria-sort", direction);
     const sorted = ["Alpine CC", "Du fører", "Ingen bud endnu"];
@@ -693,4 +693,20 @@ test("Status is sortable and hideable without changing Highest bid", async ({ pa
   await page.getByRole("button", { name: "Skjul Status", exact: true }).click();
   await expect(status).toHaveCount(0);
   expect(await headerTexts(page)).toContain("Højeste bud");
+});
+
+test("Live bud bliver stående ved siden af listen, når siden ruller (#9329)", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Live bud står kun ved siden af tabellen på computeren.");
+  await mockFlag(page, true);
+  await mockUiPrefs(page);
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await mockManyAuctions(page, 40, true);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator("[data-table-engine='standard']")).toHaveCount(1);
+  await page.getByRole("button", { name: "Live bud" }).click();
+  await page.mouse.move(700, 500);
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  await expect(page.getByTestId("auctions-sidebar-feed")).toBeInViewport({ ratio: 1 });
 });

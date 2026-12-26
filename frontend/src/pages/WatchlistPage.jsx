@@ -33,6 +33,8 @@ import { scoutSortValue } from "../lib/scouting";
 import WatchlistStar from "../components/WatchlistStar";
 import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSelection";
 import AbilityValue from "../components/ui/AbilityValue.tsx";
+import TwoLines from "../components/ui/TwoLines.tsx";
+import { NEVER_SPLIT } from "../lib/splitInTwo.ts";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { watchlistHiddenColumns } from "./watchlistColumns.ts";
 import { useEmptyStatesEnabled } from "../lib/emptyStatesFlag.ts";
@@ -415,13 +417,20 @@ export default function WatchlistPage() {
       ...sheet.best_role, header: tTypes("bestRole.label"), sortKey: "_bestRoleRank",
       render: (entry) => {
         const word = bestRoleWord(entry.rider);
-        return word ? <span className="whitespace-nowrap text-cz-2" title={tTypes("bestRole.title", { role: word })}>{word}</span> : <span className="text-cz-3">—</span>;
+        if (!word) return <span className="text-cz-3">—</span>;
+        // Lange roller (fr, es, nl) står på to linjer, så Værdi stadig kan ses uden at rulle ved 1440 px.
+        const long = word.length > NEVER_SPLIT;
+        return (
+          <span className={long ? "inline-block max-w-28 text-xs leading-tight text-cz-2" : "whitespace-nowrap text-cz-2"} title={tTypes("bestRole.title", { role: word })}>
+            {long ? <TwoLines text={word} /> : word}
+          </span>
+        );
       },
     }] : []),
     {
       ...sheet.team, header: t("thTeam"), sortKey: "team_id",
       render: (entry) => (standard
-        ? <span className="whitespace-nowrap"><TeamCell team={entry.rider.team} freeLabel={t("teamFree")} /></span>
+        ? <span className="inline-block w-max max-w-28 break-words leading-tight"><TeamCell team={entry.rider.team} freeLabel={t("teamFree")} /></span>
         : <TeamCell team={entry.rider.team} freeLabel={t("teamFree")} />),
     },
     {
@@ -472,7 +481,9 @@ export default function WatchlistPage() {
           secondaryType={entry.rider.secondary_type}
           // Ejer 23/12: to linjer, så Værdi kan ses uden at rulle ved 1440 px.
           appearance={standard ? "text" : "badge"}
-          className={standard ? "text-xs leading-tight" : ""}
+          // Franske og spanske roller er lange: hver rolle må stå på to linjer (#9329).
+          twoLines={standard}
+          className={standard ? "max-w-28 text-xs leading-tight" : ""}
         />
       ),
     },
@@ -695,8 +706,9 @@ export default function WatchlistPage() {
                 sort={sort}
                 sortDir={sortDir}
                 onSort={handleSort}
-                count={t("pagination", {
-                  from: total === 0 ? 0 : pageStart + 1,
+                /* Ingen ryttere: kun beskeden, som i dag, og ikke også "0-0 af 0". */
+                count={total === 0 ? undefined : t("pagination", {
+                  from: pageStart + 1,
                   to: Math.min(pageStart + PAGE_SIZE, total),
                   total: formatNumber(total),
                 })}

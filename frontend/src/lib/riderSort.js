@@ -35,8 +35,8 @@ export const RIDER_SORT_KEYS = Object.freeze({
 // faldende, så "bedst/dyrest øverst" er default-klik.
 // #3067: "seller" er AuctionsPage's auktions-niveau tekst-kolonne (sælgernavn/
 // "AI") — samme tekst-kategori som firstname/nationality_code/primary_type,
-// så første klik skal starte A→Å, ikke Å→A.
-const ASC_FIRST_KEYS = new Set(["firstname", "nationality_code", "primary_type", "seller", "best_role", "_bestRoleRank"]);
+// så første klik skal starte A→Å, ikke Å→A. "bidStatus" er den samme slags (#9329).
+const ASC_FIRST_KEYS = new Set(["firstname", "nationality_code", "primary_type", "seller", "best_role", "_bestRoleRank", "bidStatus"]);
 
 /**
  * Standard-retning ved FØRSTE klik på en ny sort-nøgle.

@@ -275,6 +275,31 @@ test.describe("computer", () => {
     }
   });
 
+  test("kontakten tændt: prisfeltet for flere opslag kan ses, når man markerer langt nede på siden", async ({ page }) => {
+    await setup(page, { flagOn: true, storedPrefs: { [PREF_KEY]: "" } });
+    await openMarket(page, 1440, 900);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.getByTestId("market-select-all").click();
+    await expect(page.getByTestId("bulk-price-editor")).toBeInViewport({ ratio: 1 });
+    // Svaret fra serveren skal også kunne ses der, hvor spilleren står.
+    await page.route("**/api/transfers/bulk-price", (route) => (route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
+      : json(route, { updated: [], failed: [{ id: "x" }] })));
+    await page.getByTestId("bulk-price-value").fill("5");
+    await page.getByTestId("bulk-price-apply").click();
+    const answer = page.locator("main").getByRole("status").filter({ hasText: /\S/ }).first();
+    await expect(answer).toBeInViewport({ ratio: 1 });
+  });
+
+  test("kontakten tændt: i et vindue under 768 px står tællelinjen og skinnen over bundmenuen", async ({ page }) => {
+    await setup(page, { flagOn: true, storedPrefs: { [PREF_KEY]: "" } });
+    await openMarket(page, 720, 900);
+    const count = (await page.locator("[data-market-count]").boundingBox())!;
+    expect(Math.round(count.y + count.height)).toBeLessThanOrEqual(900 - 56);
+    const m = await measure(page);
+    if (m.frame === "page") expect(m.railBottom).toBeLessThanOrEqual(Math.round(count.y) + 1);
+  });
+
   test("kontakten tændt: nation står separat, navn står fast til venstre og handlingen til højre", async ({ page }) => {
     await setup(page, { flagOn: true, storedPrefs: { [PREF_KEY]: "" } });
     await openMarket(page, 1024, 900);

@@ -2043,7 +2043,8 @@ export default function TransfersPage() {
       />
 
       {msg.text && (
-        <div className={`mb-4 px-4 py-3 rounded-cz text-sm border
+        // #9329: siden ruller, ikke tabellen, så svaret følger med ned til den række, spilleren står ved.
+        <div role={standardDesktop ? "status" : undefined} className={`${standardDesktop && tab === "market" ? "sticky top-2 z-sticky " : ""}mb-4 px-4 py-3 rounded-cz text-sm border
           ${msg.type === "error"
             ? "bg-cz-danger-bg text-cz-danger border-cz-danger/30"
             : "bg-cz-success-bg text-cz-success border-cz-success/30"}`}>
@@ -2261,12 +2262,14 @@ export default function TransfersPage() {
               {/* #4628: introteksten er flyttet til Hjaelp (help.json). */}
               {/* #2451: bulk-prisredigering — editoren vises kun når noget er markeret. */}
               {selectedListingIds.size > 0 && (
-                <BulkPriceEditor
-                  selectedListings={selectedListings}
-                  onApply={handleBulkApply}
-                  onClear={clearListingSelection}
-                  busy={bulkBusy}
-                />
+                <div className={standardDesktop ? "sticky top-2 z-dropdown" : "contents"}>
+                  <BulkPriceEditor
+                    selectedListings={selectedListings}
+                    onApply={handleBulkApply}
+                    onClear={clearListingSelection}
+                    busy={bulkBusy}
+                  />
+                </div>
               )}
               {/* #9011 (ejer 4/12, wireframe 02b): rytterdatabasens TASTE-tabel.
                   Titellinjen bærer listevalg, søg, filtre og kolonner; telefonen
@@ -2290,6 +2293,8 @@ export default function TransfersPage() {
                     // Tællelinjen med Markér alle skal kunne nås uden at rulle til sidste opslag.
                     "[&>div:has(>[data-market-count])]:sticky [&>div:has(>[data-market-count])]:bottom-0",
                     "[&>div:has(>[data-market-count])]:z-table-head [&_[data-table-frame]]:[--cz-mobile-nav-offset:2rem]",
+                    // Under 768 px har skærmen en fast bundmenu på 56 px: linjen og skinnen står over den.
+                    "max-md:[&>div:has(>[data-market-count])]:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:[&_[data-table-frame]]:[--cz-mobile-nav-offset:calc(5.5rem+env(safe-area-inset-bottom))]",
                     // Den lille tekst og de smalle felter kun, når kolonnerne ellers ikke kan være der (ejer 23/12).
                     "data-[table-text=small]:[&_th]:tracking-tight data-[table-text=small]:[&_td]:text-xs data-[table-text=small]:[&_:is(td,th)]:px-1",
                     // Evnernes navne må ikke røre hinanden, og matrixen skal stå fri af naboerne (ejer 23/12).
