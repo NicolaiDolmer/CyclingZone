@@ -261,7 +261,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
 
   // Er vinderen i mål, og står filmen på en melding bagfra, går Afspil videre fra melding til melding, til alt er fortalt.
   const nextBehind = (cursor: PassageCursor | null) => (report && km >= D && cursor?.km === km && cursor.known_time != null ? report.next(cursor.known_time) : null);
-  const upcoming = playing ? nextBehind(passageCursor) : null;
+  const upcoming = useMemo(() => (playing && report && passageCursor?.known_time != null ? report.next(passageCursor.known_time) : null), [playing, report, passageCursor]);
   useEffect(() => {
     if (!playing || !passageCursor) return undefined;
     const id = setTimeout(() => (upcoming ? setPassageCursor(upcoming) : setPlaying(false)), upcoming ? BEHIND_STEP_MS : 0);
