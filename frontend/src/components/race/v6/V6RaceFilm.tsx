@@ -261,7 +261,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     setPassageCursor(null);
     if (playing) { setPlaying(false); return; }
     // Er vinderen i mål, og mangler der stadig meldinger bagfra, viser Afspil dem i stedet for at starte forfra.
-    if (km >= D && ahead) return;
+    if (report && km >= D && ahead) return;
     // Reduceret bevægelse: Afspil hopper til næste kapitel i stedet for at rulle.
     if (prefersReducedMotion()) { setKm(v6NextChapter(chapters, km)?.km ?? D); return; }
     if (km >= D) { setKm(0); setOwnGapReadId(null); }

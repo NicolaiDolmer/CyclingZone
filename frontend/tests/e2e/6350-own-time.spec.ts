@@ -294,6 +294,19 @@ test("#6350: behind the winner, Play brings the messages that are still missing 
   await expect(first).toHaveCount(0);
 });
 
+test("#6350: with the switch off, Play at the finish starts over as today, also after a tap on a message there", async ({ page }) => {
+  // North bliver sat på målstregen, så hans melding og vinderens står samme sted. Et tryk på den første skjuler vinderens.
+  const line: Event = { km: 100, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "gruppetto-1000", rider_ids: ["r3"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 100, exact_time: 8990 } };
+  const { slider, rows } = await openFilm(page, mistvale(twoPlaces([line])), { own: false, attack: true });
+  const last = lineAt(rows, "km 100", "North");
+  await slider.fill("100");
+  const all = await rows.count();
+  await last.click();
+  await expect(rows).toHaveCount(all - 1);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(last).toHaveCount(0);
+});
+
 test("#6350: a tap shows the message's own time, also when the front's clock at that place is a little later", async ({ page }) => {
   // Loggen skriver indhentningen kl. 1:44:57, men fronten passerer først km 70 kl. 1:45:00. Imens bliver Sorel sat af North.
   const caught: Event[] = [
