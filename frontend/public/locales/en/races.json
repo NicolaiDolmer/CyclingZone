@@ -51,6 +51,18 @@
       "openStage": "See the stage"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "dropped": "The captain was dropped at km {km}. Rode their own race from there.",
+        "captainOut": "The captain abandoned. Rode their own race from km {km}.",
+        "captainBack": "The captain was back at km {km}. Followed the plan again.",
+        "helpedFrom": "Helped {name} from km {km}.",
+        "notDropped": "The captain was not dropped. Followed the plan.",
+        "helperDropped": "Was dropped too. Followed the plan.",
+        "tooLate": "The captain was dropped too close to the finish. Followed the plan.",
+        "helped": "The captain was dropped. Helped {name} instead.",
+        "captainChasing": "The captain was chasing back after a mishap. Followed the plan.",
+        "noCaptain": "The team had no captain. Followed the plan."
+      },
       "title": "Your plan against what happened",
       "metaStage": "Stage {number}",
       "metaRace": "The race",

@@ -51,6 +51,18 @@
       "openStage": "Voir l'étape"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "dropped": "Le leader a été lâché au km {km}. A fait sa propre course à partir de là.",
+        "captainOut": "Le leader a abandonné. A fait sa propre course à partir du km {km}.",
+        "captainBack": "Le leader est revenu au km {km}. A de nouveau suivi le plan.",
+        "helpedFrom": "A aidé {name} à partir du km {km}.",
+        "notDropped": "Le leader n'a pas été lâché. A suivi le plan.",
+        "helperDropped": "A été lâché aussi. A suivi le plan.",
+        "tooLate": "Le leader a été lâché trop près de l'arrivée. A suivi le plan.",
+        "helped": "Le leader a été lâché. A aidé {name} à la place.",
+        "captainChasing": "Le leader revenait après un incident. A suivi le plan.",
+        "noCaptain": "L'équipe n'avait pas de leader. A suivi le plan."
+      },
       "title": "Ton plan face à ce qui s'est passé",
       "metaStage": "Étape {number}",
       "metaRace": "La course",

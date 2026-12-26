@@ -193,6 +193,14 @@
     "close": "Luk",
     "blocked": "Passer ikke ind i rækkefølgen i hans plan på denne etape"
   },
+  "ifCaptain5574": {
+    "label": "Hvis kaptajnen er sat",
+    "follow": "Følg planen",
+    "own": "Kør dit eget løb",
+    "today": "Eget løb, hvis kaptajnen er sat",
+    "allAlone": "Alle hjælpere kører deres eget løb, hvis kaptajnen er sat. Så er kaptajnen alene.",
+    "off": "\"Hvis kaptajnen er sat\" gælder ikke i dette løb. Han følger planen."
+  },
   "when7417": {
     "button": "Vælg hvornår",
     "aria": "Vælg hvornår: {part}, {name}",

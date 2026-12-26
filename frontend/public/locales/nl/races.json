@@ -51,6 +51,18 @@
       "openStage": "Bekijk de etappe"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "dropped": "De kopman werd gelost op km {km}. Reed vanaf daar zijn eigen koers.",
+        "captainOut": "De kopman gaf op. Reed vanaf km {km} zijn eigen koers.",
+        "captainBack": "De kopman was terug op km {km}. Volgde het plan weer.",
+        "helpedFrom": "Hielp {name} vanaf km {km}.",
+        "notDropped": "De kopman werd niet gelost. Volgde het plan.",
+        "helperDropped": "Werd zelf ook gelost. Volgde het plan.",
+        "tooLate": "De kopman werd te dicht bij de finish gelost. Volgde het plan.",
+        "helped": "De kopman werd gelost. Hielp {name} in plaats daarvan.",
+        "captainChasing": "De kopman reed terug na pech. Volgde het plan.",
+        "noCaptain": "De ploeg had geen kopman. Volgde het plan."
+      },
       "title": "Jouw plan tegenover wat er gebeurde",
       "metaStage": "Etappe {number}",
       "metaRace": "De koers",

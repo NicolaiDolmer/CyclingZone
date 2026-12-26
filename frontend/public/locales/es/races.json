@@ -51,6 +51,18 @@
       "openStage": "Ver la etapa"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "dropped": "El jefe de filas se descolgó en el km {km}. Corrió su propia carrera desde ahí.",
+        "captainOut": "El jefe de filas abandonó. Corrió su propia carrera desde el km {km}.",
+        "captainBack": "El jefe de filas volvió en el km {km}. Siguió el plan otra vez.",
+        "helpedFrom": "Ayudó a {name} desde el km {km}.",
+        "notDropped": "El jefe de filas no se descolgó. Siguió el plan.",
+        "helperDropped": "También se descolgó. Siguió el plan.",
+        "tooLate": "El jefe de filas se descolgó demasiado cerca de meta. Siguió el plan.",
+        "helped": "El jefe de filas se descolgó. Ayudó a {name} en su lugar.",
+        "captainChasing": "El jefe de filas volvía al grupo tras un percance. Siguió el plan.",
+        "noCaptain": "El equipo no tenía jefe de filas. Siguió el plan."
+      },
       "title": "Tu plan frente a lo que pasó",
       "metaStage": "Etapa {number}",
       "metaRace": "La carrera",

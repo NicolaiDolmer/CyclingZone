@@ -51,6 +51,18 @@
       "openStage": "Se etapen"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "dropped": "Kaptajnen blev sat ved km {km}. Kørte sit eget løb derfra.",
+        "captainOut": "Kaptajnen udgik. Kørte sit eget løb fra km {km}.",
+        "captainBack": "Kaptajnen kom tilbage ved km {km}. Fulgte planen igen.",
+        "helpedFrom": "Hjalp {name} fra km {km}.",
+        "notDropped": "Kaptajnen blev ikke sat. Fulgte planen.",
+        "helperDropped": "Blev selv sat. Fulgte planen.",
+        "tooLate": "Kaptajnen blev sat for tæt på mål. Fulgte planen.",
+        "helped": "Kaptajnen blev sat. Hjalp {name} i stedet.",
+        "captainChasing": "Kaptajnen jagtede tilbage efter et uheld. Fulgte planen.",
+        "noCaptain": "Holdet havde ingen kaptajn. Fulgte planen."
+      },
       "title": "Din plan mod det der skete",
       "metaStage": "Etape {number}",
       "metaRace": "Løbet",
