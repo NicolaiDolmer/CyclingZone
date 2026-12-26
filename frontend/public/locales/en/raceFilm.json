@@ -43,7 +43,7 @@
     "lastClimb": "the final climb",
     "names": {
       "list": "{list} and {last}",
-      "more": "{list} and {count} others"
+      "more": "{list} and {count, plural, one {# other} other {# others}}"
     },
     "gap": {
       "second": "1 second",

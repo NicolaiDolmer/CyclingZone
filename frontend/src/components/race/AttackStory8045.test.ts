@@ -654,3 +654,11 @@ test("#8045: afstanden undervejs følger kun de tidlige angreb, som filmen selv 
   assert.deepEqual(mod.earlyAttackFilmLines(events, [], opts), [], "uden linjen om angrebet er der intet at følge");
   assert.deepEqual(mod.earlyAttackFilmLines(events, [shown(30, "a"), shown(59, "a", "caught", 61)] as never, opts).map((l) => l.phase), ["checkpoint"], "indhentningen står der allerede");
 });
+
+test("#8045: er der kun én rytter mere, står der ikke 'og 1 andre'", async () => {
+  const more: Record<string, [string, string]> = { en: ["A and 1 other", "A and 2 others"], da: ["A og 1 anden", "A og 2 andre"], es: ["A y 1 más", "A y 2 más"], fr: ["A et 1 autre", "A et 2 autres"], nl: ["A en 1 ander", "A en 2 anderen"] };
+  for (const [lng, want] of Object.entries(more)) {
+    const t = (await i18nFor(lng)).getFixedT(lng);
+    assert.deepEqual([1, 2].map((count) => t("raceFilm:attackStory.names.more", { list: "A", count })), want, lng);
+  }
+});

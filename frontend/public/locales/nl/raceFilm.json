@@ -43,7 +43,7 @@
     "lastClimb": "de laatste klim",
     "names": {
       "list": "{list} en {last}",
-      "more": "{list} en {count} anderen"
+      "more": "{list} en {count, plural, one {# ander} other {# anderen}}"
     },
     "gap": {
       "second": "1 seconde",
