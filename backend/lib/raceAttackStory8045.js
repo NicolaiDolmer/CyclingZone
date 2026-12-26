@@ -805,8 +805,9 @@ export function attackStoryLines8045(entries) {
 
 /**
  * De tidlige angrebs linjer, højst fire pr. angreb: den første, den største og den seneste målte afstand og ét udfald.
- * Deler angriberne sig, gælder afstanden og udfaldet dem, der er længst fremme. Udviklingen siges kun, når den både
- * er rytterens egen siden sidste måling mod samme gruppe og passer med den forrige linje, der vises.
+ * Deler angriberne sig, gælder afstanden dem, der er længst fremme, og udfaldet den største afstand, der holdt hjem.
+ * Udviklingen siges kun, når den både er rytterens egen siden sidste måling mod samme gruppe og passer med den
+ * forrige linje, der vises.
  *
  * @param {any[] | null | undefined} entries  attackStory8045 med `early`
  * @returns {any[]}
@@ -838,11 +839,10 @@ export function earlyAttackLines8045(entries) {
       const seen = before == null ? null : l.gap_seconds > before ? "growing" : l.gap_seconds < before ? "shrinking" : "steady";
       if (l.trend !== seen) l.trend = null;
     });
+    // Holdt nogen fra angrebet hjem, er udfaldet den største afstand. Ellers er det, hvad der skete med dem forrest.
+    const held = all.filter((l) => l.phase === "held").reduce((a, b) => (b.gap_seconds > (a?.gap_seconds ?? 0) ? b : a), null);
     const front = shown.at(-1)?.rider_ids;
-    const ends = all.filter((l) => ["caught", "dropped", "held"].includes(l.phase) && (!front || l.rider_ids.some((id) => front.includes(id))));
-    // Holder flere hjem hver for sig, er det den største afstand, der er forrest.
-    const held = ends.filter((l) => l.phase === "held").reduce((a, b) => (b.gap_seconds > (a?.gap_seconds ?? 0) ? b : a), null);
-    const end = held ?? ends.at(-1);
+    const end = held ?? all.filter((l) => ["caught", "dropped", "held"].includes(l.phase) && (!front || l.rider_ids.some((id) => front.includes(id)))).at(-1);
     return [...shown, ...(end ? [end] : [])].map((l) => ({ ...l, id: `early-${l.id}`, start_km: own[0].start_km, start_time: own[0].start_time }));
   });
   return lines.sort(chronology);
