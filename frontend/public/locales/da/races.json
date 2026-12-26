@@ -54,8 +54,7 @@
       "ownRace": {
         "label": "Hvis kaptajnen er sat",
         "own": "Kør dit eget løb",
-        "dropped": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} blev sat ved km {km}. Kørte sit eget løb derfra.",
-        "droppedEarlier": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} var sat. Kørte sit eget løb fra km {km}.",
+        "dropped": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} var sat. Kørte sit eget løb fra km {km}.",
         "captainOut": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} udgik. Kørte sit eget løb fra km {km}.",
         "captainOutLate": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} udgik for tæt på mål.{plan, select, yes { Fulgte planen.} other {}}",
         "captainBack": "{lead, select, sprinter {Sprinteren} other {Kaptajnen}} kom tilbage ved km {km}.{plan, select, yes { Fulgte planen igen.} other {}}",

@@ -30,7 +30,7 @@ import { STAGE_PLAN_DROPPED_7635_TUNING } from "../tuning.ts";
 import { LEADOUT_ORDER_KIND, isSprintTrainProfile } from "./leadout.ts";
 import { luxuryHelperCaptainId } from "./luxuryHelper5982.ts";
 
-/** Reglens knapper. Belaeg og maalinger er private. `holdKm` er ejerens valg (26/12). */
+/** Reglens knapper (AGENTS regel 17). Belaeg og maalinger er private; aendres kun med ejerens ja. */
 export const HELPER_OWN_RACE_5574_TUNING = Object.freeze({
   minGapSeconds: STAGE_PLAN_DROPPED_7635_TUNING.minGapSeconds,
   holdKm: 5,
@@ -64,7 +64,7 @@ type Helper = {
   leaderId: string | null;
   /** Regel 4 lige nu: han hjaelper en anden leder i sin gruppe. */
   helping: boolean;
-  /** Kaptajnen var allerede sat, da noget andet holdt ordren tilbage. */
+  /** Kaptajnen var sat, mens hjaelperen selv var foran i et udbrud eller et angreb. */
   waited: boolean;
 };
 
@@ -213,19 +213,17 @@ export function advanceOwnRace5574(rt: OwnRace5574, args: { state: EngineState; 
       helper.blocked = "other_leader";
       helper.leaderId = leaderId;
       helper.helping = true;
-      helper.waited = true;
       stop(helper, "other_leader", leaderId);
       continue;
     }
     if (helper.chase?.rest) {
       helper.blocked = "captain_chasing";
-      helper.waited = true;
       continue;
     }
     if (helper.active) continue;
     helper.active = true;
     helper.everActive = true;
-    events.push(ownRaceEvent(rt, helper, segment.from_km, "on", captainOut ? "captain_out" : helper.waited ? "dropped_earlier" : "dropped"));
+    events.push(ownRaceEvent(rt, helper, segment.from_km, "on", captainOut ? "captain_out" : "dropped"));
   }
   noteBeforeIncidents5574(rt, state);
   return events;
@@ -300,7 +298,7 @@ export function finishOwnRace5574(rt: OwnRace5574, state: EngineState, km: numbe
     const ahead = !!own && (own.kind === "breakaway" || isAttackGroup7635(own, rt.front.attackGroups));
     const real = HELPER_OWN_RACE_5574_TUNING.minGapSeconds;
     const reason = captainId === null ? "no_captain" : blocked
-      ?? (ahead && (behind > 0 || captainOut) ? "helper_away"
+      ?? (helper.waited || (ahead && (behind > 0 || captainOut)) ? "helper_away"
         : captainOut ? "captain_out_late"
         : behind >= real ? "too_late"
         : behind <= -real ? "helper_dropped" : "captain_not_dropped");

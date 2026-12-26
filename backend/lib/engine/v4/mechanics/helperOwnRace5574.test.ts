@@ -19,8 +19,8 @@ import type { EngineState, Entrant, RaceGroup, RouteV2, Segment, TeamOrder } fro
 
 const GAP = T.minGapSeconds + 10;
 const DISTANCE = 100;
-/** Stykker paa 5 km, saa proeven kan taelle graenser. */
-const STEP = 5;
+/** Stykket er lige saa langt som reglens laengde, saa proeven kan taelle graenser. */
+const STEP = T.holdKm;
 
 type Row = { id: string; role: Entrant["role"]; team?: string; luxury?: true };
 const TEAM: Row[] = [{ id: "cap", role: "captain" }, { id: "h1", role: "helper" }, { id: "h2", role: "helper" }];
@@ -88,7 +88,7 @@ test("#5574 regel 1: kaptajnen er sat, naar han er i en gruppe bag hjaelperens, 
 });
 
 test("#5574 regel 2: et kort hul udloeser den ikke, og et lille hul taeller ikke", () => {
-  assert.ok(T.holdKm > 0 && T.holdKm <= STEP);
+  assert.ok(T.holdKm > 0);
   const short = rig();
   short.at(together, 2);
   assert.deepEqual(short.at(dropped), [], "hullet er lige set");
@@ -125,7 +125,7 @@ test("#5574 regel 4: en delt kaptajn i gruppen hjaelpes foerst; Sprinteren kun p
   assert.deepEqual(co.at([[0, ["front", "h1", "co"]], [GAP, ["cap"]]], 4), []);
   assert.deepEqual(co.at([[0, ["front", "h1"]], [GAP, ["cap", "co"]]]), ["h1"], "ingen af dem er i gruppen: eget loeb med det samme");
   assert.deepEqual(co.at([[0, ["front", "h1", "co"]], [GAP, ["cap"]]]), [], "den delte kaptajn kom tilbage");
-  assert.deepEqual(co.events.map((e) => [e.phase, e.reason]), [["on", "dropped_earlier"], ["off", "other_leader"]]);
+  assert.deepEqual(co.events.map((e) => [e.phase, e.reason]), [["on", "dropped"], ["off", "other_leader"]]);
   for (const [profile, expected] of [["flat", []], ["mountain", ["h1"]]] as const) {
     const s = rig([...TEAM, { id: "spr", role: "sprint_captain" }], { profile });
     s.at([[0, ["front", "cap", "h1", "spr"]]], 2);
@@ -226,9 +226,18 @@ test("#5574 linjen efter etapen navngiver den leder, der blev hjulpet i stedet, 
   late.at(together, 4);
   late.out.push("cap");
   assert.deepEqual(late.finish([[0, ["front", "h1", "h2"]]]).map((e) => e.reason), ["captain_out_late"]);
+  // Udgik eller blev kaptajnen sat for laenge siden, mens hjaelperen var foran, var det ikke for taet paa maal.
+  for (const out of [true, false]) {
+    const early = rig();
+    const front: Array<[number, string[], Partial<RaceGroup>?]> = out ? [[0, ["h1"], { kind: "breakaway" }], [GAP, ["front", "h2"]]] : [[0, ["h1"], { kind: "breakaway" }], [GAP, ["front", "h2"]], [2 * GAP, ["cap"]]];
+    early.at(ahead, 2);
+    if (out) early.out.push("cap");
+    early.at(front, 4);
+    assert.deepEqual(raw(early, out ? [[0, ["front", "h1", "h2"]]] : dropped).map((p) => p.reason), ["helper_away"], out ? "udgaaet" : "sat");
+  }
 });
 
-test("#5574 linjen siger kun \"blev sat ved km\", naar hans eget loeb begyndte der", () => {
+test("#5574 grunden er den samme, uanset hvor laenge kaptajnen har vaeret sat: km er der, hvor hans eget loeb begyndte", () => {
   const reasons = (r: ReturnType<typeof rig>) => r.events.map((e) => [e.phase, e.reason]);
   const direct = rig();
   direct.at(together, 2);
@@ -238,7 +247,7 @@ test("#5574 linjen siger kun \"blev sat ved km\", naar hans eget loeb begyndte d
   const caught = rig();
   caught.at([[0, ["h1"], { kind: "breakaway" }], [GAP, ["front", "h2"]], [2 * GAP, ["cap"]]], 6);
   caught.at(dropped, 2);
-  assert.deepEqual(reasons(caught), [["on", "dropped_earlier"]]);
+  assert.deepEqual(reasons(caught), [["on", "dropped"]]);
   // Ordren hvilede, mens kaptajnen jagtede tilbage.
   const chased = rig();
   chased.at(together, 2);
@@ -246,7 +255,7 @@ test("#5574 linjen siger kun \"blev sat ved km\", naar hans eget loeb begyndte d
   chased.chase({ cap: "alone" });
   chased.at(dropped, 3);
   for (const more of [20, 40]) chased.at([[0, ["front", "h1", "h2"]], [GAP + more, ["cap"]]]);
-  assert.deepEqual(reasons(chased), [["on", "dropped_earlier"]]);
+  assert.deepEqual(reasons(chased), [["on", "dropped"]]);
   // Kom kaptajnen tilbage i mellemtiden, taeller et nyt hul forfra.
   caught.at(together);
   caught.at(dropped, 3);

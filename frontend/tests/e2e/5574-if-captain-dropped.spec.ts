@@ -150,9 +150,11 @@ test("#5574: lukker reglen, mens siden er åben, siger siden det, og planen er g
 
 test("#5574: lukker reglen, mens holdets plan kopieres til flere etaper, siger siden det, og intet står som ugemt", async ({ page }) => {
   const { panel, phone, saved } = await openTactics(page, true, { closesOnFill: true, plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
-  await page.getByTestId("team-plan-gc").click();
-  await page.getByTestId("team-plan-same-type").click();
-  await panel.getByRole("button", { name: "Gem taktik", exact: true }).click();
+  if (phone) await page.getByTestId("tactics-phone-plan-field").click(); // telefonen har holdvalget i et ark
+  await page.getByTestId("team-plan-gc").locator("visible=true").click();
+  if (phone) await page.getByTestId("tactics-phone-plan-field").click();
+  await page.getByTestId("team-plan-same-type").locator("visible=true").click();
+  await page.getByRole("button", { name: "Gem taktik", exact: true }).filter({ visible: true }).first().click();
   await expect(page.getByTestId("team-plan-multi-stage")).toHaveCount(0);
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r2")?.if_captain_dropped, "valget var med, da der blev gemt").toBe("own_race");
   const orders = await openRider(page, panel, phone, "r2");
@@ -205,7 +207,7 @@ test("#5574: efter etapen står der, hvor kaptajnen blev sat, og resten af plane
   await page.locator(`[data-race-strip] [data-stage="${STAGE}"]`).click(); // Taktik åbner på den næste etape; den kørte vælges i striben
   const after = page.locator('[data-race-section="tactics_after"]');
   const own = (id: string) => after.locator(`[data-plan-rider=${id}] [data-own-race]`);
-  await expect(own("r2")).toContainText("Kaptajnen blev sat ved km 128. Kørte sit eget løb derfra.", { timeout: 15_000 });
+  await expect(own("r2")).toContainText("Kaptajnen var sat. Kørte sit eget løb fra km 128.", { timeout: 15_000 });
   await expect(own("r2")).toContainText("14");
   await expect(own("r3")).toContainText("Blev selv sat.");
   await expect(own("r3"), "han havde ingen plan at følge").not.toContainText("planen");

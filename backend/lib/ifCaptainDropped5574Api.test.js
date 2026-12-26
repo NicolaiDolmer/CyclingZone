@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ifCaptainDropped5574Open, takeIfCaptainDropped5574 } from "./ifCaptainDropped5574Api.js";
+import { helperIfCaptainDropped5574Rule } from "./helperIfCaptainDropped5574Flag.js";
 import { normalizeTeamOrder, validateTeamOrder } from "./raceTeamOrdersApi.js";
 
 const row = (extra = {}) => ({ rider_id: "h1", effort: "normal", try_break: false, leadout: false, ...extra });
@@ -44,4 +45,11 @@ test("#5574 loebet spoerges kun, naar en rytter har valget, og kun under s5_prof
   assert.deepEqual(asked, []);
   assert.equal(await ifCaptainDropped5574Open({ supabase: null, race: v3, orders: [undefined, withChoice], openForRace }), true);
   assert.deepEqual(asked, ["a"]);
+});
+
+test("#5574 kan reglen ikke slaas op, naar der gemmes, fejler gemmet: valget udelades aldrig paa en gaetning", async () => {
+  const race = { id: "a", engine_rules_revision: "s5_profiles_v3", stages_completed: 1 };
+  const failing = { from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: null, error: { message: "timeout" } }) }; return q; } };
+  await assert.rejects(ifCaptainDropped5574Open({ supabase: failing, race, orders: [body(row({ if_captain_dropped: "own_race" }))] }));
+  assert.equal(await helperIfCaptainDropped5574Rule.openForRace({ supabase: failing, race }), false, "naar siden kun laeses: dagens side");
 });

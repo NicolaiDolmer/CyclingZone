@@ -54,8 +54,7 @@
       "ownRace": {
         "label": "Als de kopman gelost is",
         "own": "Rijd je eigen koers",
-        "dropped": "{lead, select, sprinter {De Sprinter} other {De kopman}} werd gelost op km {km}. Reed vanaf daar zijn eigen koers.",
-        "droppedEarlier": "{lead, select, sprinter {De Sprinter} other {De kopman}} was al gelost. Reed vanaf km {km} zijn eigen koers.",
+        "dropped": "{lead, select, sprinter {De Sprinter} other {De kopman}} was al gelost. Reed vanaf km {km} zijn eigen koers.",
         "captainOut": "{lead, select, sprinter {De Sprinter} other {De kopman}} gaf op. Reed vanaf km {km} zijn eigen koers.",
         "captainOutLate": "{lead, select, sprinter {De Sprinter} other {De kopman}} gaf te dicht bij de finish op.{plan, select, yes { Volgde het plan.} other {}}",
         "captainBack": "{lead, select, sprinter {De Sprinter} other {De kopman}} was terug op km {km}.{plan, select, yes { Volgde het plan weer.} other {}}",

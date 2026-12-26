@@ -54,8 +54,7 @@
       "ownRace": {
         "label": "Si el jefe de filas se descuelga",
         "own": "Correr su propia carrera",
-        "dropped": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} se descolgó en el km {km}. Corrió su propia carrera desde ahí.",
-        "droppedEarlier": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} ya se había descolgado. Corrió su propia carrera desde el km {km}.",
+        "dropped": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} ya se había descolgado. Corrió su propia carrera desde el km {km}.",
         "captainOut": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} abandonó. Corrió su propia carrera desde el km {km}.",
         "captainOutLate": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} abandonó demasiado cerca de meta.{plan, select, yes { Siguió el plan.} other {}}",
         "captainBack": "{lead, select, sprinter {El Sprinter} other {El jefe de filas}} volvió en el km {km}.{plan, select, yes { Siguió el plan otra vez.} other {}}",

@@ -54,8 +54,7 @@
       "ownRace": {
         "label": "If the captain is dropped",
         "own": "Ride your own race",
-        "dropped": "{lead, select, sprinter {The Sprinter} other {The captain}} was dropped at km {km}. Rode their own race from there.",
-        "droppedEarlier": "{lead, select, sprinter {The Sprinter} other {The captain}} had been dropped. Rode their own race from km {km}.",
+        "dropped": "{lead, select, sprinter {The Sprinter} other {The captain}} had been dropped. Rode their own race from km {km}.",
         "captainOut": "{lead, select, sprinter {The Sprinter} other {The captain}} abandoned. Rode their own race from km {km}.",
         "captainOutLate": "{lead, select, sprinter {The Sprinter} other {The captain}} abandoned too close to the finish.{plan, select, yes { Followed the plan.} other {}}",
         "captainBack": "{lead, select, sprinter {The Sprinter} other {The captain}} was back at km {km}.{plan, select, yes { Followed the plan again.} other {}}",

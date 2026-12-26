@@ -48,7 +48,7 @@ test('stage win uses the existing named decisive point rather than always waitin
   assert.deepEqual(flat.order.riders.find(r=>r.rider_id===flat.target?.rider_id)?.plan?.find(leg=>leg.task==='attack')?.from,{at:'final_km'});
 });
 test('#9895: with the captain rule open, the overall plan lets the rule decide the bunch sprint',()=>{
-  const flat={...route,profile_type:'flat',summit_finish:false,climbs:[]};
+  const flat:StagePlanRoute={...route,profile_type:'flat',summit_finish:false,climbs:[],bunch_finish:true};
   const captainLegs=(r:StagePlanRoute,captainBunchSprint?:boolean)=>{
     const plan=buildTeamPlan('gc',{riders,route:r,order,captainBunchSprint});assert.ok(plan);
     return (plan.order.riders.find(x=>x.rider_id==='a')!.plan as Array<{task:string}>).map(l=>l.task);
@@ -56,6 +56,7 @@ test('#9895: with the captain rule open, the overall plan lets the rule decide t
   assert.deepEqual(captainLegs(flat),['stay_sheltered','ride_for_result'],'as today');
   assert.deepEqual(captainLegs(flat,true),['stay_sheltered'],'no order to sprint: a captain riding for the overall rolls in');
   assert.deepEqual(captainLegs(route,true),captainLegs(route),'only bunch finishes');
+  const {bunch_finish:_bunch,...uphill}=flat;assert.deepEqual(captainLegs(uphill,true),['stay_sheltered','ride_for_result'],'a flat stage with an uphill sprint is as today');
 });
 test('captain assignment changes only the current stage and preserves effort',()=>{
   const matrix={1:{a:{race_role:'captain',effort:'protect'},c:{race_role:'helper',effort:'save'}},2:{a:{race_role:'captain',effort:'normal'},c:{race_role:'helper',effort:'normal'}}};

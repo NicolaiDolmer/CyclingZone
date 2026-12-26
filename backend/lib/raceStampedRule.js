@@ -36,12 +36,13 @@ export function raceStampedRule({ key, marker, appliesTo = () => true }) {
     /**
      * Koerer loebet med reglen? Samme svar, som `bind` giver motoren ved naeste etape, saa siden aldrig
      * lover noget, loebet ikke goer. Kalderen tjekker revisionen. Skriver aldrig; ved tvivl nej.
+     * `strict` (naar der gemmes): en opslagsfejl kaster, saa en databasefejl aldrig ligner en lukket regel.
      */
-    async openForRace({ supabase, race, readStage = readFlagStage }) {
+    async openForRace({ supabase, race, readStage = readFlagStage, strict = false }) {
       if (!appliesTo(race)) return false;
       const [value, stamp] = await Promise.all([
-        Promise.resolve().then(() => readStage(supabase, key)).catch(() => null), // catch-ok: som motoren, et stemplet loeb beholder reglen
-        readRaceStamp({ supabase, race, column: key }).catch(() => null), // catch-ok: fail closed, dagens side
+        Promise.resolve().then(() => (strict ? readStage(supabase, key, { strict: true }) : readStage(supabase, key))).catch((error) => { if (strict) throw error; return null; }), // catch-ok: som motoren, et stemplet loeb beholder reglen
+        readRaceStamp({ supabase, race, column: key }).catch((error) => { if (strict) throw error; return null; }), // catch-ok: fail closed, dagens side
       ]);
       if (!stamp || stamp.missingColumn) return false;
       if (stamp.stamped) return value !== RACE_STAMP_EMERGENCY_STOP;

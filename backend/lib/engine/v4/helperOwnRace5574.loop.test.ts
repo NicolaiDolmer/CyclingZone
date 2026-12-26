@@ -119,7 +119,7 @@ test("#5574 i loebet: ordren hviler, naar en hjaelper sad hos kaptajnen lige foe
   const { own } = ride(input({ rule: true }), { dropAt: -1, incidents: crash });
   const on = own.find((e) => e.params["phase"] === "on");
   assert.ok(own.length > 0);
-  assert.ok(!on || on.params["reason"] === "dropped_earlier", JSON.stringify(own.map((e) => [e.km, e.params])));
+  assert.ok(!on || on.params["reason"] === "dropped", JSON.stringify(own.map((e) => [e.km, e.params])));
 });
 
 test("#5574 i loebet: var han allerede alene, da uheldet kom, hviler ordren ikke", () => {

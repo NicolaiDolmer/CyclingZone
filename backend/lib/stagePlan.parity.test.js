@@ -42,13 +42,16 @@ test("#9895: ender en anden etape end en flad i en massespurt, er det også Spri
     // Med stigninger følger han med på den sidste, som i dag. Den opgave er ingen ordre om at spurte.
     assert.deepEqual(plan(finale, { raw: { climbs: CLIMB_SETS[2] } }), ["stay_sheltered", "follow_moves"]);
   }
-  for (const finale of ["punch", "reduced_sprint", null, undefined]) assert.deepEqual(plan(finale), today, String(finale));
+  for (const finale of ["punch", "reduced_sprint", "uphill_sprint", null, undefined]) assert.deepEqual(plan(finale), today, String(finale));
+  // En flad etape, der ender i en spurt opad, er ikke reglens dag.
+  for (const finale of ["uphill_sprint", null]) assert.deepEqual(plan(finale, { raw: { profile_type: "flat" } }), today, `flad, ${finale}`);
+  assert.deepEqual(plan("flat_sprint", { raw: { profile_type: "flat" } }), ["stay_sheltered"]);
 });
 
 test("#7003: samme rute, samme forslag og samme validering over gitteret", () => {
   for (const profile_type of PROFILES) {
     for (const climbs of CLIMB_SETS) {
-      const raw = { distance_km: 160, profile_type, climbs };
+      const raw = { distance_km: 160, profile_type, climbs, finale_type: profile_type === "flat" ? "flat_sprint" : null };
       const route = backend.stagePlanRouteFromRaw(raw);
       assert.deepEqual(frontend.stagePlanRouteFromRaw(raw), route);
       const triggers = [undefined, ...frontend.allTriggers(route), { at: "kom", kom_index: 99 }, { at: "soon" }];

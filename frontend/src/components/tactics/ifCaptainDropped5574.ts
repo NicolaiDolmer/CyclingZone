@@ -55,7 +55,7 @@ export function ownRaceClosedByFill5574(result: { receipt: unknown; readback: { 
 }
 
 const LINE: Readonly<Record<string, string>> = Object.freeze({
-  "on/dropped": "dropped", "on/dropped_earlier": "droppedEarlier", "on/captain_out": "captainOut",
+  "on/dropped": "dropped", "on/captain_out": "captainOut",
   "off/captain_back": "captainBack", "off/helper_dropped": "ownDropped", "off/other_leader": "helpedFrom",
   "none/helper_away": "helperAway", "none/captain_out_late": "captainOutLate",
   "none/captain_not_dropped": "notDropped", "none/helper_dropped": "helperDropped", "none/too_late": "tooLate",

@@ -95,7 +95,7 @@ test("#5574 advarslen kommer kun, når alle hjælpere, der er med, har ordren", 
 
 test("#5574 efter etapen: hver af motorens grunde har sin egen linje på alle sprog", () => {
   const src = readFileSync(new URL("../../../../backend/lib/engine/v4/mechanics/helperOwnRace5574.ts", import.meta.url), "utf8");
-  const cases: Array<[string, string]> = [["on", "dropped"], ["on", "dropped_earlier"], ["on", "captain_out"], ["off", "captain_back"], ["off", "helper_dropped"], ["off", "other_leader"], ["none", "helper_away"], ["none", "captain_out_late"], ["none", "captain_not_dropped"], ["none", "helper_dropped"], ["none", "too_late"], ["none", "other_leader"], ["none", "captain_chasing"], ["none", "no_captain"]];
+  const cases: Array<[string, string]> = [["on", "dropped"], ["on", "captain_out"], ["off", "captain_back"], ["off", "helper_dropped"], ["off", "other_leader"], ["none", "helper_away"], ["none", "captain_out_late"], ["none", "captain_not_dropped"], ["none", "helper_dropped"], ["none", "too_late"], ["none", "other_leader"], ["none", "captain_chasing"], ["none", "no_captain"]];
   for (const reason of new Set(cases.map(([, r]) => r))) assert.ok(src.includes(`"${reason}"`), reason);
   for (const lang of ["en", "da", "es", "fr", "nl"]) {
     const races = JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/races.json`, import.meta.url), "utf8"));
@@ -116,7 +116,7 @@ test("#5574 er Sprinteren holdets eneste leder, kalder linjen ham ikke kaptajn",
   assert.equal(lead("sprint_captain"), "sprinter");
   for (const lang of ["en", "da", "es", "fr", "nl"]) {
     const own = JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/races.json`, import.meta.url), "utf8")).racePageV6.tacticsAfter.ownRace;
-    for (const key of ["dropped", "droppedEarlier", "captainOut", "captainOutLate", "captainBack", "notDropped", "tooLate", "captainChasing"]) assert.match(own[key], /^\{lead, select, sprinter \{/, `${lang}.${key}`);
+    for (const key of ["dropped", "captainOut", "captainOutLate", "captainBack", "notDropped", "tooLate", "captainChasing"]) assert.match(own[key], /^\{lead, select, sprinter \{/, `${lang}.${key}`);
   }
 });
 

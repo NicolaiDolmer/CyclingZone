@@ -54,8 +54,7 @@
       "ownRace": {
         "label": "Si le leader est lâché",
         "own": "Faire sa propre course",
-        "dropped": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a été lâché au km {km}. A fait sa propre course à partir de là.",
-        "droppedEarlier": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} avait déjà été lâché. A fait sa propre course à partir du km {km}.",
+        "dropped": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} avait déjà été lâché. A fait sa propre course à partir du km {km}.",
         "captainOut": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a abandonné. A fait sa propre course à partir du km {km}.",
         "captainOutLate": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a abandonné trop près de l'arrivée.{plan, select, yes { A suivi le plan.} other {}}",
         "captainBack": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} est revenu au km {km}.{plan, select, yes { A de nouveau suivi le plan.} other {}}",

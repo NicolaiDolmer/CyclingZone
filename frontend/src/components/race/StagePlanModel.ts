@@ -336,7 +336,7 @@ function suggestionFor({ role, route, teamHasSprintCaptain, luxuryHelper = false
   switch (role) {
     case "captain":
       // #9895: er det Sprinterens dag, ruller kaptajnen sikkert i maal. Forslaget siger det samme som motoren.
-      if (captainBunchSprint && teamHasSprintCaptain && (flatFinale || (route.bunch_finish && !lastClimbFrom))) return [{ task: "stay_sheltered" }];
+      if (captainBunchSprint && teamHasSprintCaptain && route.bunch_finish && (flatFinale || !lastClimbFrom)) return [{ task: "stay_sheltered" }];
     // falls through
     case "co_captain": // #7239: samme plan som kaptajnen
       if (flatFinale) return [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
