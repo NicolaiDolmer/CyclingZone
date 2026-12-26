@@ -1179,11 +1179,10 @@ features:
     title_en: Injuries heal over the off-season
     title_da: Skader heler i sæsonpausen
     state: live
-    flag: season_injury_reset_mode
     ssot: docs/TRAINING_RULES.md
     epic: 5865
     verified: 2026-12-26
-    note: "clear i prod siden 25/11."
+    note: "Tændt siden 25/11, kontakt season_injury_reset_mode (clear, cap og light er alle tændt)."
 
   - id: training-programs
     area: training
