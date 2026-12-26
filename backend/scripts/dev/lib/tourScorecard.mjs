@@ -624,6 +624,8 @@ function simulate({ v4, data, stages, profile, entrants, revision, gcStandings, 
     ...(process.env.CZ_BREAKAWAY_CURVE_6912 === "1" ? { breakawayCurve6912: true } : {}),
     // #6912: reglerne om hvem der holder afstanden og jager er slukket i spillet; kun maalingen taender dem (CZ_BREAKAWAY_HOLD_6912=1).
     ...(process.env.CZ_BREAKAWAY_HOLD_6912 === "1" ? { breakawayHold6912: true } : {}),
+    // #9895: kaptajnen i massespurten er slukket i spillet; kun maalingen taender den (CZ_CAPTAIN_SPRINT_9895=1).
+    ...(process.env.CZ_CAPTAIN_SPRINT_9895 === "1" ? { captainBunchSprint9895: true } : {}),
     // #7730: jagten efter holdene er slukket i spillet; kun maalingen taender den (CZ_TEAM_CHASE_7730=1).
     ...(process.env.CZ_TEAM_CHASE_7730 === "1" ? { teamChase7730: true } : {}),
   });

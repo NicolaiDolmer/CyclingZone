@@ -79,6 +79,7 @@ import { isOfficialTimesV3OrLater, isOfficialTimesV5OrLater, isS5ProfilesV3OrLat
 import { CO_CAPTAIN_ROLE, aiCoCaptainId } from "../mechanics/sharedCaptain.ts";
 import { compareIds } from "../../../compareIds.ts";
 import { stagePlanOrderFromRow } from "../../../stagePlanEngine.ts"; // #7003
+import { captainFinishOrderFromRow9895 } from "../mechanics/captainSprint9895.ts"; // #9895
 import { OWN_STANCE_6912_PARAM, assessesChase6912, breakawayHold6912Profile } from "../mechanics/breakawayHold6912.ts"; // #6912
 
 export type { BreakawayStance, TeamTacticsOrder };
@@ -122,6 +123,8 @@ export type StageOrderContext = {
   kom_hunter_rider_ids?: readonly string[] | null;
   /** #6912 (VALGFRIT, KUN s5_profiles_v3 + kontakten breakaway_hold_6912): marker managerens eget valg paa bjerg. */
   breakaway_hold_6912?: true;
+  /** #9895 (VALGFRIT, KUN s5_profiles_v3 + kontakten captain_bunch_sprint_9895): spillerens gemte indsats som ordre for spurten. */
+  captain_bunch_sprint_9895?: true;
 };
 
 export type StageOrderPlan = {
@@ -392,6 +395,8 @@ export function buildStageOrderPlan(args: {
     // #7003 (KUN s5_profiles_v3): etapeplanen langs ruten som egen ordre-art.
     const stagePlanOrder = stagePlanOrderFromRow(teamId, row, context?.rules_revision, isS5ProfilesV3OrLater);
     if (stagePlanOrder) orders.push(stagePlanOrder);
+    const captainFinish9895 = context?.captain_bunch_sprint_9895 === true ? captainFinishOrderFromRow9895(teamId, row) : null; // #9895 (slukket)
+    if (captainFinish9895) orders.push(captainFinish9895);
     // #6434 (KUN official_times_v3): togets maal kan ogsaa vaere en kaptajn med
     // sprinterprofil paa en flad etape (sprintTrainLeadoutOrder, #6352), for
     // menneske- og AI-hold. Aeldre revisioner: den gamle regel, uaendret.
