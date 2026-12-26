@@ -177,6 +177,7 @@ export default function SeasonMatrixView({
     return isSeasonLens(asked) ? asked : readStoredLens(safeLocalStorage());
   });
   const [problemsOnly, setProblemsOnly] = useState(false);
+  const problemsButton = useRef<HTMLButtonElement>(null);
   const seasonParam = Number.parseInt(params.get("season") ?? "", 10);
   const seasonChoice = Number.isFinite(seasonParam) ? seasonParam : null;
   const [matrixDirty, setMatrixDirty] = useState(false);
@@ -298,6 +299,7 @@ export default function SeasonMatrixView({
         </Tooltip>
         {lensUsesProblemsFilter(lens) && (
           <button
+            ref={problemsButton}
             type="button"
             aria-pressed={problemsOnly}
             onClick={() => setProblemsOnly((v) => !v)}
@@ -363,6 +365,20 @@ export default function SeasonMatrixView({
           seasonNumber={seasonChoice ?? undefined}
           lens={matrixLensFor(lens)}
           problemsOnly={problemsOnly}
+          noProblemsNote={
+            <div data-testid="season-matrix-no-problems">
+              <EmptyState
+                variant="line"
+                title={t("planning:seasonMatrix.noProblems.title")}
+                description={t("planning:seasonMatrix.noProblems.description")}
+                action={
+                  <Button variant="secondary" size="sm" className="min-h-11 sm:min-h-0" onClick={() => { setProblemsOnly(false); problemsButton.current?.focus(); }}>
+                    {t("planning:seasonMatrix.noProblems.showAll")}
+                  </Button>
+                }
+              />
+            </div>
+          }
           embedded
           onOpenRace={openRace}
           onDirtyChange={setMatrixDirty}

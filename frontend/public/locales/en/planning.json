@@ -326,7 +326,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cells:",
-    "legendEmpty": "Not selected. Tap to select"
+    "legendEmpty": "Not selected. Tap to select",
+    "noProblems": {
+      "title": "No riders have problems.",
+      "description": "Nobody is picked for two races on the same days, and no squad is too big.",
+      "showAll": "Show all riders"
+    }
   },
   "climbList": {
     "title": "The climbs",

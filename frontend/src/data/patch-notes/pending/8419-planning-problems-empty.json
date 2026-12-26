@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Problems only explains an empty list",
+        "body": "When no rider is double-booked, Season on the new planning page now says so and takes you back to all riders."
+      },
+      "da": {
+        "title": "Kun problemer forklarer en tom liste",
+        "body": "Når ingen rytter er dobbeltbooket, siger Sæson på den nye planlægningsside det nu og fører dig tilbage til alle ryttere."
+      },
+      "refs": [8419]
+    }
+  ]
+}

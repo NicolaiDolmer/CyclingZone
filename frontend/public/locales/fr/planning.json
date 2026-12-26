@@ -326,7 +326,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cases :",
-    "legendEmpty": "Non sélectionné. Touche pour sélectionner"
+    "legendEmpty": "Non sélectionné. Touche pour sélectionner",
+    "noProblems": {
+      "title": "Aucun coureur n’a de problème.",
+      "description": "Personne n’est sélectionné pour deux courses les mêmes jours, et aucune équipe n’est trop grande.",
+      "showAll": "Voir tous les coureurs"
+    }
   },
   "climbList": {
     "title": "Les ascensions",

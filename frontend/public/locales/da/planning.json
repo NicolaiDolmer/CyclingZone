@@ -326,7 +326,12 @@
   },
   "seasonMatrix": {
     "legendLabel": "Cellerne:",
-    "legendEmpty": "Ikke udtaget. Tryk for at udtage"
+    "legendEmpty": "Ikke udtaget. Tryk for at udtage",
+    "noProblems": {
+      "title": "Ingen ryttere har problemer.",
+      "description": "Ingen er udtaget til to løb på samme dage, og ingen trup er for stor.",
+      "showAll": "Vis alle ryttere"
+    }
   },
   "climbList": {
     "title": "Stigningerne",
