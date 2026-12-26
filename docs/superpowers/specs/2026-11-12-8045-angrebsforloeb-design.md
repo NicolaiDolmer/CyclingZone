@@ -39,6 +39,15 @@ Private kalibreringstal (tuning, tærskler, knæk-risiko) står ikke her. Alle t
 * **Hentet på målstregen kræver samme tid.** Loggen samler grupper på målkilometeren, før den deler dem i målets tider. Linjen kommer kun, når de fleste fra gruppen fik samme tid som angriberen (`sharedFinish`). Ellers var han enten først i mål eller allerede kørt fra, og så blev han ikke hentet dér.
 * **»Det er slut for ham« er væk.** Målt på 785 etaper bliver 45 angribere hentet, og 9 af dem vandt etapen bagefter. 35 af de 44 linjer får en grund.
 
+### Tilføjet 24/12 (#8045): afstanden undervejs, også ved de tidlige angreb
+
+* **Ejerens ønske:** man skal løbende kunne se, om angriberne vinder eller taber tid. De sene angreb har det allerede. Nu får de tidlige (`finale_attack` på en nedkørsel) de samme linjer og de samme tekster.
+* **Kun målte afstande.** Linjen kommer kun, hvor løbsloggen har målt både angriberen og gruppen, han kørte fra, på samme sted. Filmen regner aldrig en afstand ud mellem to målinger.
+* **Målt mod gruppen, han kørte fra.** Kom angriberne fra flere grupper, eller sad ingen tilbage i den, står der ingen afstand.
+* **Højst fire linjer pr. angreb** (`earlyAttackLines8045`): den første, den største og den seneste afstand og ét udfald. Deler angriberne sig, gælder afstanden dem, der er længst fremme.
+* **Kun ved et angreb, filmen allerede viser** (`earlyAttackFilmLines`), og en indhentning, der allerede står der, gentages ikke.
+* **Målt på 785 etaper:** 412 får nye linjer, typisk tre. Ingen linje forsvinder. Med kontakten slukket er filmen ens på dem alle.
+
 ## Kort konklusion (oprindelig måling)
 
 1. Motoren afgør i dag den afgørende stigning **i ét stykke, ved toppen**. En delt stigning (#7383) får én selektion på halen for hele stigningen (`segmentLoop.ts:1174-1184`, `adapters/finalKmBoundary7383.ts:13-24`). Der findes derfor ingen motor-tilstand "midt på stigningen efter angrebet", og dermed intet sandt "15 s foran ... nu 45 s foran" at fortælle i dag.

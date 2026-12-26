@@ -187,10 +187,13 @@ function labelOf(road, groupId) {
  * den oprindelige betydning på sidste stigning.
  *
  * @param {any[] | null | undefined} events  race_stage_timelines.events
- * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null, onGroups?: (frame: any) => void }} [opts]
+ * `early` læser i stedet de tidlige angreb (`finale_attack` på en nedkørsel): kun hvad der sker efter afsættet,
+ * for filmen har allerede en linje om selve angrebet. `start_km` og `start_time` peger på den.
+ *
+ * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null, onGroups?: (frame: any) => void, early?: boolean }} [opts]
  * @returns {any[]}
  */
-export function attackStory8045(events, { timelineVersion = null, climbs = null, distanceKm = null, onGroups } = {}) {
+export function attackStory8045(events, { timelineVersion = null, climbs = null, distanceKm = null, onGroups, early = false } = {}) {
   if (!Array.isArray(events) || !events.length) return [];
   if (timelineVersion != null && num(timelineVersion) !== 2) return [];
   const start = events.find((e) => e?.type === "stage_start");
@@ -245,11 +248,30 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       km,
       time,
       climb_name: s.climb?.name ?? null,
+      ...(early && { start_km: s.startKm, start_time: s.startTime }),
       ...extra,
     });
   };
 
+  /** Et tidligt angreb: kun når alle kom fra samme gruppe, og der stadig sidder nogen i den at måle mod. */
+  function beginEarly(e, ids) {
+    const group = e.params.group_id;
+    const from = new Set(ids.map((id) => road.groupOf(id)));
+    const [ref] = from;
+    if (validId(group)) road.split(road.rest, group, ids);
+    if (from.size !== 1 || !ref || !validId(group) || ref === group || road.size(ref) < 1) return;
+    for (const id of ids) {
+      state.set(id, {
+        id, climb: null, ref, refSize: road.size(ref), startKm: placeKm(e), startTime: placeTime(e), logNr: logNr(e),
+        attackId: `${group}:${placeKm(e)}`, startGroup: group, time: placeTime(e),
+        phase: "racing", away: true, lastGap: null, cracked: false, namedRef: true,
+      });
+    }
+  }
+
   function begin(e, ids, source) {
+    // Et sent angreb har sit eget forløb og afslutter det tidlige.
+    if (early) { for (const id of ids) state.delete(id); return; }
     const linked = linkedSplits.get(e);
     const km = placeKm(e);
     const climb = route.find((c) => km >= c.foot && km <= c.crest);
@@ -493,7 +515,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
     } else if (e.type === "peloton_splits") onSplit(e);
     else if (e.type === "group_merged") onMerge(e);
-    else if (e.type === "finale_attack" && p.direction !== "descent" && (p.kind == null || p.kind === "late_attack")) {
+    else if (early && e.type === "finale_attack" && p.direction === "descent") {
+      const ids = [...new Set([...idsOf(p.rider_ids), ...idsOf([id])])].filter((r) => !outOfRace.has(r));
+      for (const r of ids) state.delete(r);
+      if (ids.length) beginEarly(e, ids);
+    } else if (e.type === "finale_attack" && p.direction !== "descent" && (p.kind == null || p.kind === "late_attack")) {
       const ids = [...new Set([...idsOf(p.rider_ids), ...idsOf([id])])];
       const src = validId(p.source_group_id) ? p.source_group_id : null;
       if (onLast(placeKm(e)) || (p.kind === "late_attack" && placeKm(e) > 0)) begin(e, ids, src);
@@ -771,6 +797,38 @@ export function attackStoryLines8045(entries) {
     byKey.set(key, line);
     lines.push(line);
   }
+  return lines.sort(chronology);
+}
+
+/**
+ * De tidlige angrebs linjer, højst fire pr. angreb: den første, den største og den seneste målte afstand og ét udfald.
+ * Deler angriberne sig, gælder afstanden dem, der er længst fremme. Udviklingen er mod den forrige linje, der vises.
+ *
+ * @param {any[] | null | undefined} entries  attackStory8045 med `early`
+ * @returns {any[]}
+ */
+export function earlyAttackLines8045(entries) {
+  const attacks = new Map();
+  for (const e of entries ?? []) {
+    if (!attacks.has(e.attack_id)) attacks.set(e.attack_id, []);
+    attacks.get(e.attack_id).push(e);
+  }
+  const lines = [...attacks.values()].flatMap((own) => {
+    const all = attackStoryLines8045(own);
+    const head = new Map();
+    for (const l of all) {
+      if (l.phase === "checkpoint" && !(l.gap_seconds <= (head.get(l.km)?.gap_seconds ?? 0))) head.set(l.km, l);
+    }
+    const gaps = [...head.values()];
+    const largest = gaps.reduce((a, b) => (b.gap_seconds > (a?.gap_seconds ?? 0) ? b : a), null);
+    const shown = gaps.filter((l, i) => i === 0 || l === largest || i === gaps.length - 1);
+    shown.forEach((l, i) => {
+      const before = shown[i - 1]?.gap_seconds;
+      l.trend = before == null ? null : l.gap_seconds > before ? "growing" : l.gap_seconds < before ? "shrinking" : "steady";
+    });
+    const end = all.filter((l) => l.phase === "caught" || l.phase === "dropped" || l.phase === "held").at(-1);
+    return [...shown, ...(end ? [end] : [])].map((l) => ({ ...l, id: `early-${l.id}`, start_km: own[0].start_km, start_time: own[0].start_time }));
+  });
   return lines.sort(chronology);
 }
 
