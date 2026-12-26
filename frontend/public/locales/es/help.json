@@ -2508,11 +2508,11 @@
     },
     "ifCaptainDroppedFaq": {
       "q": "¿Qué hace un gregario cuando el jefe de filas se descuelga?",
-      "a": "Sigue su plan, salvo que elijas otra cosa. Abre las órdenes del gregario en la pestaña Táctica y elige Correr su propia carrera en Si el jefe de filas se descuelga. Entonces deja de trabajar y corre por un resultado cuando el jefe de filas ha abandonado o lleva un rato por detrás. Si el jefe de filas vuelve, sigue el plan otra vez. Si un jefe de filas compartido está en su grupo, lo ayuda primero a él, y en una etapa llana también al Sprinter. Mientras el jefe de filas vuelve tras una caída o una avería, el gregario espera. Se aplica en las carreras que empiezan después de que la opción llegara al juego."
+      "a": "Sigue su plan, salvo que elijas otra cosa. Abre las órdenes del gregario en la pestaña Táctica y elige Correr su propia carrera en Si el jefe de filas se descuelga. Entonces deja de trabajar y corre por un resultado cuando el jefe de filas ha abandonado en la etapa o lleva un rato por detrás. Si el jefe de filas vuelve, sigue el plan otra vez. Si un jefe de filas compartido está en su grupo, lo ayuda primero a él, y en una etapa llana también al Sprinter. Mientras el jefe de filas vuelve tras una caída o una avería, el gregario espera. Si el equipo no tiene jefe de filas en la etapa, se trata del Sprinter. Un gregario de lujo ya deja de trabajar para un jefe de filas que se descuelga. Con la opción también deja el plan. Se aplica en las carreras que empiezan después de que la opción llegara al juego."
     },
     "captainBunchSprintFaq": {
       "q": "¿Cuándo disputa mi jefe de filas la victoria en un sprint masivo?",
-      "a": "Primero decide tu orden. Si le pides que corra por el resultado o que llegue tranquilo a meta, lo hace. Si el equipo tiene un Sprinter en el sprint, es el día del Sprinter, y el jefe de filas llega seguro a meta. Si no, el jefe de filas va a por la victoria cuando el sprint es su punto más fuerte, o cuando está entre los más rápidos y no lucha por la general. Se aplica a los sprints masivos en carreras por etapas."
+      "a": "Primero decide tu orden. Si le pides que corra por un resultado o que llegue tranquilo a meta, lo hace. Si el equipo tiene un Sprinter en el sprint, es el día del Sprinter, y el jefe de filas llega seguro a meta. Si no, el jefe de filas va a por la victoria cuando el sprint es su punto más fuerte, o cuando está entre los más rápidos y no lucha por la general. Se aplica a los sprints masivos en carreras por etapas que empiezan después de que la regla llegara al juego."
     },
     "attackStoryFaq": {
       "q": "¿Cómo cuenta la película de la carrera un ataque?",

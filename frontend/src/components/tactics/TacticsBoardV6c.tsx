@@ -58,7 +58,7 @@ export interface BoardRider {
   /** #8458: spilleren har selv givet kaptajnen/co-kaptajnen "Kør roligt i mål" (rideInWarning). */
   rideInWarning?: boolean;
   /** #5574: "Hvis kaptajnen er sat". Udeladt/null = intet felt (ikke en hjælper, eller løbet har ikke reglen). */
-  ifCaptain?: { own: boolean; editable: boolean } | null;
+  ifCaptain?: { own: boolean; editable: boolean; noLeader?: boolean } | null;
   /** #5574: han havde valget, men løbet har ikke reglen. */
   ownRaceOff?: boolean;
   steps: { steps: string[]; value: string; labelFor: (s: string) => string; blocked: (s: string) => string | null; editable: boolean } | null;
@@ -259,6 +259,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       routeMatch: r.routeMatch,
       timeLimitMark: r.timeLimitMark,
       today: [...r.today.map(todayText), ...(attackPlaceOf(r) ? [t("attack7884.today", { place: placeTitle(attackPlaceOf(r)!) })] : []), ...(r.ifCaptain?.own ? [t("ifCaptain5574.today")] : [])].join(" · "), // #8828, #5574
+      ownRace: r.ifCaptain?.own ? t("ifCaptain5574.today") : null,
       effort: level(false),
       effortMobile: level(true),
       effortPhone: r.abandoned ? <span className="text-xs text-cz-2">{r.today.map(todayText).join(" · ")}</span> : level(false, true), // #8386: telefonlisten viser kun Easy, Normal, Hard; opgaveteksten staar i arket
@@ -318,7 +319,7 @@ export default function TacticsBoardV6c({ riders, partLabels, allOrders, summary
       } : null,
       extra: extraFor(r, "desktop"),
       note: r.noPlanNote ?? (r.dropped ? t("orders.ifDropped", { task: taskLabel(r.dropped) }) : null),
-      warning: r.rideInWarning ? t("rideInCaptainWarning") : r.ownRaceOff ? t("ifCaptain5574.off") : null, // #8458, #5574
+      warning: r.rideInWarning ? t("rideInCaptainWarning") : r.ownRaceOff ? t("ifCaptain5574.off") : r.ifCaptain?.own && r.ifCaptain.noLeader ? t("ifCaptain5574.noLeader") : null, // #8458, #5574
       steps: r.steps ? (
         <EffortSegmented
           label={`${t("orders.steps")}: ${r.name || "—"}`}

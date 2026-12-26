@@ -18,7 +18,7 @@ const riders = [
 const HELPER = [{ task: "shelter_leader" }, { task: "tempo", from: { at: "kom", kom_index: 0 } }];
 const PLAN: Order = { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER }] };
 
-async function openTactics(page: Page, on: boolean, { language = "da", plan = PLAN, closesOnSave = false, events = null as object[] | null } = {}) {
+async function openTactics(page: Page, on: boolean, { language = "da", plan = PLAN, closesOnSave = false, closesOnFill = false, team = riders, events = null as object[] | null } = {}) {
   const done = events ? STAGE : 1; // med et løbsreferat er etapen kørt
   const race = {
     id: RACE_ID, name: "Tour des Alpes", race_type: "stage_race", race_class: "OtherWorldTourA", stages: 3, stages_completed: done,
@@ -26,6 +26,9 @@ async function openTactics(page: Page, on: boolean, { language = "da", plan = PL
   };
   const saved: Order[] = [];
   let order: Order = plan, open = on;
+  let overrides: Array<{ stage_number: number; rider_id: string }> = [];
+  const filled = new Map<number, Order>();
+  const without = (o: Order): Order => ({ ...o, riders: o.riders.map(({ if_captain_dropped: _gone, ...row }) => row) });
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(NOW);
@@ -41,7 +44,21 @@ async function openTactics(page: Page, on: boolean, { language = "da", plan = PL
     ], sprints: [], sectors: [], segments: [{ kind: "flat", from_km: 0, to_km: 150 }],
   }))));
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
-  await page.route(`**/api/races/${RACE_ID}/stage-roles`, (route) => json(route, { enabled: true, intention_enabled: true, stages_completed: done, stage_count: 3, riders, overrides: [] }));
+  await page.route(`**/api/races/${RACE_ID}/stage-roles`, (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { stages: number[]; overrides: typeof overrides };
+      overrides = [...overrides.filter((o) => !body.stages.includes(o.stage_number)), ...body.overrides.filter((o) => body.stages.includes(o.stage_number))];
+      return json(route, { ok: true });
+    }
+    return json(route, { enabled: true, intention_enabled: true, stages_completed: done, stage_count: 3, riders: team, overrides });
+  });
+  // "Brug på flere etaper": reglen lukker, netop når kopien gemmes.
+  await page.route(`**/api/races/${RACE_ID}/tactics-fill`, (route) => {
+    const body = route.request().postDataJSON() as { plans: Array<{ stage_number: number; overrides: typeof overrides; order: Order }> };
+    open = false;
+    for (const plan of body.plans) { overrides = [...overrides, ...plan.overrides]; filled.set(plan.stage_number, without(plan.order)); }
+    return json(route, { ok: true, applied: body.plans.map((x) => x.stage_number), preserved: [], locked: [], omitted_if_captain_dropped: [...new Set(body.plans.flatMap((x) => x.order.riders.filter((row) => row.if_captain_dropped).map((row) => row.rider_id)))] });
+  });
   await page.route(`**/api/races/${RACE_ID}/team-orders**`, (route) => {
     if (route.request().method() === "PUT") {
       const sent = route.request().postDataJSON() as Order;
@@ -49,13 +66,13 @@ async function openTactics(page: Page, on: boolean, { language = "da", plan = PL
       if (!closesOnSave) { order = sent; return json(route, { ok: true }); }
       const omitted = sent.riders.filter((r) => r.if_captain_dropped).map((r) => r.rider_id);
       open = false;
-      order = { ...sent, riders: sent.riders.map(({ if_captain_dropped: _gone, ...row }) => row) };
+      order = without(sent);
       return json(route, { ok: true, omitted_if_captain_dropped: omitted });
     }
     return json(route, {
-      stages_completed: done, stage_count: 3, riders, stage_plan_enabled: true, helper_if_captain_dropped_5574: open,
+      stages_completed: done, stage_count: 3, riders: team, stage_plan_enabled: true, atomic_stage_save: closesOnFill, helper_if_captain_dropped_5574: open,
       stages: [1, 2, 3].map((n) => ({ stage_number: n, locked: n <= done, scheduled_at: new Date(NOW.getTime() + (n - 1) * 86_400_000).toISOString() })),
-      orders: [{ stage_number: STAGE, ...order }],
+      orders: [{ stage_number: STAGE, ...order }, ...[...filled].map(([stage_number, o]) => ({ stage_number, ...o }))],
     });
   });
   const phone = (page.viewportSize()?.width ?? 1280) < 768;
@@ -126,9 +143,39 @@ test("#5574: lukker reglen, mens siden er åben, siger siden det, og planen er g
   await (phone ? orders : panel.locator("[data-tactics-rider=r2]")).getByRole("button", { name: /^(Let|Hård)/ }).filter({ visible: true }).first().click();
   await (phone ? orders : panel).getByRole("button", { name: /^Gem etape 2/ }).filter({ visible: true }).first().click();
   await expect.poll(() => saved.length).toBe(1);
-  await expect(page.getByText('"Hvis kaptajnen er sat" gælder ikke i dette løb. Han følger planen.').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('"Hvis kaptajnen er sat" gælder ikke i dette løb.', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(field(page.locator("body"))).toHaveCount(0);
   await shot(page, "lukket", phone);
+});
+
+test("#5574: lukker reglen, mens holdets plan kopieres til flere etaper, siger siden det, og intet står som ugemt", async ({ page }) => {
+  const { panel, phone, saved } = await openTactics(page, true, { closesOnFill: true, plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
+  await page.getByTestId("team-plan-gc").click();
+  await page.getByTestId("team-plan-same-type").click();
+  await panel.getByRole("button", { name: "Gem taktik", exact: true }).click();
+  await expect(page.getByTestId("team-plan-multi-stage")).toHaveCount(0);
+  expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r2")?.if_captain_dropped, "valget var med, da der blev gemt").toBe("own_race");
+  const orders = await openRider(page, panel, phone, "r2");
+  await expect(page.getByText('"Hvis kaptajnen er sat" gælder ikke i dette løb.', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(field(page.locator("body"))).toHaveCount(0);
+  await expect((phone ? orders : panel).getByRole("button", { name: /^Gem / }).filter({ visible: true, hasNot: page.locator(":disabled") }).and(page.locator(":enabled")), "intet at gemme").toHaveCount(0);
+});
+
+test("#5574: uden en kaptajn eller Sprinter siger siden, at valget ingen forskel gør", async ({ page }) => {
+  const team = riders.map((r) => (r.rider_id === "r1" ? { ...r, race_role: "free_role" } : r));
+  const { panel, phone } = await openTactics(page, true, { team, plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
+  await openRider(page, panel, phone, "r2");
+  await expect(page.getByText("Holdet har hverken en kaptajn eller en Sprinter på etapen, så valget gør ingen forskel.").filter({ visible: true }).first()).toBeVisible();
+  await shot(page, "uden-kaptajn", phone);
+});
+
+test("#5574: telefonens liste over alle ordrer viser valget ved siden af planens dele", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 1280) >= 768, "listen findes kun på telefonen");
+  const { panel, phone } = await openTactics(page, true, { plan: { breakaway_stance: "let_go", riders: [{ rider_id: "r2", plan: HELPER, if_captain_dropped: "own_race" }] } });
+  await panel.getByRole("button", { name: "Alle ordrer", exact: true }).click();
+  await expect(panel.locator("[data-own-race-order]")).toHaveText("Eget løb, hvis kaptajnen er sat");
+  await panel.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await shot(page, "alle-ordrer", phone);
 });
 
 test("#5574: feltet kan bruges fra tastaturet og gør ikke siden bredere", async ({ page }) => {

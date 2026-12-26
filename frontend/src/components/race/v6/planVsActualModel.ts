@@ -228,7 +228,7 @@ export function planVsActual(input: PlanVsActualInput): RiderPlanVsActual[] {
     const rank = rankOf(riderId);
     const own = ownRaceLines5574(events, riderId, nameOf, saved !== null);
     // Kørte han sit eget løb til mål, er placeringen resultatet af det, ikke af planens sidste opgave.
-    const ownRace: StepLine[] = own.ownFromKm !== null && rank != null && saved ? [...own.lines, { key: "stagePlan.recap.outcome.rank", params: { rank } }] : own.lines;
+    const ownRace: StepLine[] = own.ownFromKm !== null && !own.late && rank != null && saved ? [...own.lines, { key: "stagePlan.recap.outcome.rank", params: { rank } }] : own.lines;
 
     if (!saved) {
       const dayLines: StepLine[] = [];

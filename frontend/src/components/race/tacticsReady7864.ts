@@ -21,7 +21,7 @@ export function teamPlanRouteFromProfile(profile: Record<string,unknown> | null 
   for (const w of (waypointsFor(profile) as Array<Record<string,unknown>>).filter(p=>p.kind==='kom')) {
     climbs[w.index as number]={name:w.name,crest_km:w.km,category:w.category,summit_finish:w.summit_finish};
   }
-  return stagePlanRouteFromRaw({distance_km:profile.distance_km,profile_type:profile.profile_type,climbs,sprints:profile.sprints});
+  return stagePlanRouteFromRaw({distance_km:profile.distance_km,profile_type:profile.profile_type,climbs,sprints:profile.sprints,finale_type:profile.finale_type});
 }
 
 const leaders = new Set<StagePlanRole>(['captain', 'co_captain', 'sprint_captain']);
@@ -43,7 +43,7 @@ export function teamPlanTarget(kind: TeamPlanKind, riders: TeamPlanRider[]): Tea
 }
 
 /** Only existing role/task contracts. This chooses drafts, never writes them. */
-export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked = false, sourceRoles: priorRoles }: { riders: TeamPlanRider[]; route: StagePlanRoute; order: TeamPlanOrder; locked?: boolean; sourceRoles?: Record<string,unknown> }): TeamPlanResult | null {
+export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked = false, sourceRoles: priorRoles, captainBunchSprint = false }: { riders: TeamPlanRider[]; route: StagePlanRoute; order: TeamPlanOrder; locked?: boolean; sourceRoles?: Record<string,unknown>; captainBunchSprint?: boolean }): TeamPlanResult | null {
   if (locked || !TEAM_PLAN_KINDS.includes(kind) || !Number.isFinite(route.distance_km) || route.distance_km <= STAGE_PLAN_FINAL_KM || !route.profile_type || isTimeTrialProfile(route.profile_type)) return null;
   const available = riders.filter(r => !r.abandoned);
   if (!available.length || new Set(riders.map(r=>r.rider_id)).size !== riders.length) return null;
@@ -82,7 +82,10 @@ export function buildTeamPlan(kind: TeamPlanKind, { riders, route, order, locked
       else if (supports.has(role)) plan = final('sprint_train');
     } else if (kind === 'gc' || kind === 'stage') {
       if (rider.rider_id === target?.rider_id) {
-        const suggested = suggestStagePlan({role,route,teamHasSprintCaptain:false});
+        // #9895: with the captain rule open, "ride for the result" is an order to sprint. On an overall
+        // day the plan leaves a bunch finish to the rule, as when the team rides for a Sprinter.
+        const ruleDecides = kind === 'gc' && captainBunchSprint;
+        const suggested = suggestStagePlan({role,route,teamHasSprintCaptain:ruleDecides,captainBunchSprint:ruleDecides});
         const decisive = suggested?.find(leg => leg.from && ['follow_moves','ride_for_result'].includes(leg.task))?.from;
         plan = kind === 'stage'
           ? [{task:'stay_sheltered'},{task:'attack',from:decisive ?? {at:'final_km'}}]

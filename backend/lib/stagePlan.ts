@@ -139,6 +139,8 @@ export type StagePlanRoute = {
   summit_finish?: boolean;
   /** #7855: de indlagte spurter (km). Kun naar kilden har dem; udeladt = ingen kendt spurt. */
   sprints?: readonly StagePlanSprint[];
+  /** #9895: etapen ender i en massespurt. Udeladt = det goer den ikke, eller kilden ved det ikke. */
+  bunch_finish?: true;
   /** #7855: kontakten for troejejagten er taendt for dette loeb. Udeladt = opgaverne findes ikke. */
   jersey_hunt_7855?: true;
 };
@@ -198,7 +200,7 @@ export function stagePlanSprintsFromRaw(rawSprints: unknown, distanceKm: number)
 }
 
 /** Hele planens rute fra en etapes raa felter (race_stage_profiles-raekke eller frontendens profil). */
-export function stagePlanRouteFromRaw(raw: { distance_km?: unknown; profile_type?: unknown; climbs?: unknown; sprints?: unknown } | null | undefined): StagePlanRoute {
+export function stagePlanRouteFromRaw(raw: { distance_km?: unknown; profile_type?: unknown; climbs?: unknown; sprints?: unknown; finale_type?: unknown } | null | undefined): StagePlanRoute {
   const distance = Number(raw?.distance_km);
   const distanceKm = Number.isFinite(distance) && distance > 0 ? distance : 0;
   const rawClimbs = Array.isArray(raw?.climbs) ? (raw?.climbs as unknown[]) : [];
@@ -209,6 +211,7 @@ export function stagePlanRouteFromRaw(raw: { distance_km?: unknown; profile_type
     summit_finish: rawClimbs.some((c) => !!c && typeof c === "object" && (c as Record<string, unknown>)["summit_finish"] === true),
     // #7855: kun naar kilden har spurterne (ellers samme form som foer).
     ...(Array.isArray(raw?.sprints) ? { sprints: stagePlanSprintsFromRaw(raw?.sprints, distanceKm) } : {}),
+    ...(raw?.finale_type === "flat_sprint" || raw?.finale_type === "bunch_sprint" ? { bunch_finish: true } : {}),
   };
 }
 
@@ -445,7 +448,7 @@ function suggestionFor(args: {
   switch (role) {
     case "captain":
       // #9895: er det Sprinterens dag, ruller kaptajnen sikkert i maal. Forslaget siger det samme som motoren.
-      if (sprintStage && captainBunchSprint) return [{ task: "stay_sheltered" }];
+      if (captainBunchSprint && teamHasSprintCaptain && (flatFinale || (route.bunch_finish && !lastClimbFrom))) return [{ task: "stay_sheltered" }];
     // falls through
     case "co_captain": // #7239: samme plan som kaptajnen
       if (flatFinale) return [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];

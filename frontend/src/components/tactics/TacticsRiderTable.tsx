@@ -65,6 +65,8 @@ export interface TacticsRiderRow {
   routeMatch: number | null;
   timeLimitMark: ReactNode | null;
   today: string;
+  /** #5574: ordren "Hvis kaptajnen er sat" i ord. `today` har den med; telefonens liste viser den for sig. */
+  ownRace?: string | null;
   effort: ReactNode;
   effortMobile: ReactNode;
   /** #8386: indsatsen uden opgavetekst til telefonlistens linje (ellers effort). */

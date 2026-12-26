@@ -293,7 +293,7 @@ test("#7369: lederens grund siger at angrebet er spillerens valg", () => {
   const flat = stagePlanRouteFromRaw({ distance_km: 150, profile_type: "flat", climbs: [] });
   assert.equal(suggestionReasonKey(suggestStagePlan({ role: "captain", route: flat, teamHasSprintCaptain: false }), "captain"), "stagePlan.suggestionReason.leaderFinal");
   assert.equal(suggestionReasonKey(null, "captain"), null, "enkeltstart: intet forslag, ingen grund");
-  assert.equal(suggestionReasonKey(suggestStagePlan({ role: "captain", route: flat, teamHasSprintCaptain: true, captainBunchSprint: true }), "captain"), "stagePlan.suggestionReason.captainSafe", "#9895: Sprinterens dag");
+  assert.equal(suggestionReasonKey(suggestStagePlan({ role: "captain", route: flat, teamHasSprintCaptain: true, captainBunchSprint: true }), "captain"), null, "#9895: kun \"Bliv i læ\" har ingen grund");
   const en = JSON.parse(readFileSync(new URL("../../../public/locales/en/races.json", import.meta.url), "utf8"));
   assert.match(en.stagePlan.suggestionReason.followLastClimb, /your call/);
   assert.match(en.stagePlan.suggestionReason.leaderFinal, /your call/);

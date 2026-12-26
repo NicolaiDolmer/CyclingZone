@@ -110,6 +110,7 @@ function Meta({ row, dayLoad }: { row: TacticsRiderRow; dayLoad: (l: DayLoad) =>
 function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns: number; ownLabels: boolean }) {
   if (!row.parts?.length) return <p className="m-0 pb-2 text-xs text-cz-2">{row.today}</p>;
   return (
+    <>
     <div data-tactics-phone-orders={row.id} className="grid gap-x-2 pb-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
       {row.parts.map((part, index) => (
         <span key={index} className={`${ownLabels ? "flex min-w-0 flex-col justify-between" : "truncate"} border-t-2 border-current pt-1 text-xs font-semibold ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>
@@ -119,6 +120,8 @@ function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns
         </span>
       ))}
     </div>
+    {row.ownRace && <p data-own-race-order className="m-0 pb-2 text-xs text-cz-2">{row.ownRace}</p>}
+    </>
   );
 }
 

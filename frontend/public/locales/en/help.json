@@ -2508,11 +2508,11 @@
     },
     "ifCaptainDroppedFaq": {
       "q": "What does a domestique do when the captain is dropped?",
-      "a": "He follows his plan, unless you choose otherwise. Open the domestique's orders on the Tactics tab and pick Ride your own race under If the captain is dropped. He then stops working and rides for a result once the captain has abandoned or has been behind for a while. If the captain gets back up, he follows the plan again. If a shared captain is in his group, he helps him first, and on a flat stage the Sprinter too. While the captain chases back after a crash or a mechanical, the domestique waits with it. It applies in races that start after the choice came to the game."
+      "a": "He follows his plan, unless you choose otherwise. Open the domestique's orders on the Tactics tab and pick Ride your own race under If the captain is dropped. He then stops working and rides for a result once the captain has abandoned the stage or has been behind for a while. If the captain gets back up, he follows the plan again. If a shared captain is in his group, he helps him first, and on a flat stage the Sprinter too. While the captain chases back after a crash or a mechanical, the domestique waits with it. If the team has no captain on the stage, it is about the Sprinter. A luxury helper already stops working for a captain who is dropped. With the choice he also puts the plan aside. It applies in races that start after the choice came to the game."
     },
     "captainBunchSprintFaq": {
       "q": "When does my captain sprint for the win in a bunch finish?",
-      "a": "Your order decides first. If you ask the captain to ride for the result or ride in easy, he does. If the team has a Sprinter in the sprint, it is the Sprinter's day, and the captain rolls in safely. Otherwise the captain goes for the win when the sprint is his strongest side, or when he is among the fastest and is not riding for the overall. It applies to bunch finishes in stage races."
+      "a": "Your order decides first. If you ask the captain to ride for a result or ride in easy, he does. If the team has a Sprinter in the sprint, it is the Sprinter's day, and the captain rolls in safely. Otherwise the captain goes for the win when the sprint is his strongest side, or when he is among the fastest and is not riding for the overall. It applies to bunch finishes in stage races that start after the rule came to the game."
     },
     "attackStoryFaq": {
       "q": "How does the race film tell an attack?",

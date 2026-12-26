@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as engine from "../../../../backend/lib/engine/v4/mechanics/helperOwnRace5574.ts";
 import {
-  IF_CAPTAIN_DROPPED_FIELD, OWN_RACE, allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasOwnRace5574,
-  orderWithoutOwnRace5574, ownRaceLines5574, recapWithOwnRace5574, setOwnRace5574,
+  IF_CAPTAIN_DROPPED_FIELD, OWN_RACE, allHelpersOwnRace5574, canOwnRace5574, copyOwnRace5574, hasLeader5574, hasOwnRace5574,
+  orderWithoutOwnRace5574, ownRaceClosedByFill5574, ownRaceLines5574, recapWithOwnRace5574, setOwnRace5574,
 } from "./ifCaptainDropped5574.ts";
 import { sameStageOrder7864, tacticsOrderPayload7864 } from "../../lib/tacticsOrderPayload7864.ts";
 import { withoutRoadOrders } from "../../lib/tacticsProfileGate.ts";
@@ -95,7 +95,7 @@ test("#5574 advarslen kommer kun, når alle hjælpere, der er med, har ordren", 
 
 test("#5574 efter etapen: hver af motorens grunde har sin egen linje på alle sprog", () => {
   const src = readFileSync(new URL("../../../../backend/lib/engine/v4/mechanics/helperOwnRace5574.ts", import.meta.url), "utf8");
-  const cases: Array<[string, string]> = [["on", "dropped"], ["on", "captain_out"], ["off", "captain_back"], ["off", "other_leader"], ["none", "captain_not_dropped"], ["none", "helper_dropped"], ["none", "too_late"], ["none", "other_leader"], ["none", "captain_chasing"], ["none", "no_captain"]];
+  const cases: Array<[string, string]> = [["on", "dropped"], ["on", "dropped_earlier"], ["on", "captain_out"], ["off", "captain_back"], ["off", "helper_dropped"], ["off", "other_leader"], ["none", "helper_away"], ["none", "captain_out_late"], ["none", "captain_not_dropped"], ["none", "helper_dropped"], ["none", "too_late"], ["none", "other_leader"], ["none", "captain_chasing"], ["none", "no_captain"]];
   for (const reason of new Set(cases.map(([, r]) => r))) assert.ok(src.includes(`"${reason}"`), reason);
   for (const lang of ["en", "da", "es", "fr", "nl"]) {
     const races = JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/races.json`, import.meta.url), "utf8"));
@@ -110,9 +110,41 @@ test("#5574 efter etapen: hver af motorens grunde har sin egen linje på alle sp
   }
 });
 
+test("#5574 er Sprinteren holdets eneste leder, kalder linjen ham ikke kaptajn", () => {
+  const lead = (leader_role?: string) => ownRaceLines5574([ev(60, { rider_id: "h1", captain_id: "x", phase: "on", reason: "dropped", ...(leader_role ? { leader_role } : {}) })], "h1", () => null).lines[0].params?.lead;
+  assert.equal(lead(), "captain");
+  assert.equal(lead("sprint_captain"), "sprinter");
+  for (const lang of ["en", "da", "es", "fr", "nl"]) {
+    const own = JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/races.json`, import.meta.url), "utf8")).racePageV6.tacticsAfter.ownRace;
+    for (const key of ["dropped", "droppedEarlier", "captainOut", "captainOutLate", "captainBack", "notDropped", "tooLate", "captainChasing"]) assert.match(own[key], /^\{lead, select, sprinter \{/, `${lang}.${key}`);
+  }
+});
+
+test("#5574 kom han uden for tidsgrænsen på sit eget løb, siger siden det stadig", () => {
+  const on = ev(60, { rider_id: "h1", phase: "on", reason: "dropped" });
+  const late = { km: 170, type: "outside_time_limit", params: { rider_ids: ["h1"] } };
+  const keys = (events: unknown[]) => ownRaceLines5574(events as Parameters<typeof ownRaceLines5574>[0], "h1", () => null).lines.map((l) => l.key.split(".").pop());
+  assert.deepEqual(keys([on, late]), ["dropped", "outOfTime"]);
+  assert.deepEqual(keys([on, late, { km: 170, type: "jury_reinstated", params: { rider_ids: ["h1"] } }]), ["dropped"]);
+  assert.deepEqual(keys([on, ev(80, { rider_id: "h1", phase: "off", reason: "captain_back" }), late]), ["dropped", "captainBack"], "planen kørte videre og siger det selv");
+});
+
+test("#5574 uden en kaptajn eller Sprinter på etapen gør valget ingen forskel, og siden siger det", () => {
+  assert.equal(hasLeader5574([{ role: "captain" }, { role: "helper" }]), true);
+  assert.equal(hasLeader5574([{ role: "sprint_captain" }]), true);
+  assert.equal(hasLeader5574([{ role: "captain", abandoned: true }, { role: "co_captain" }]), false);
+});
+
+test("#5574 \"Brug på flere etaper\": siden opdager, at reglen lukkede undervejs", () => {
+  assert.equal(ownRaceClosedByFill5574({ receipt: { omitted_if_captain_dropped: ["h1"] }, readback: null }), true);
+  assert.equal(ownRaceClosedByFill5574({ receipt: null, readback: { orderCtx: { helperIfCaptainDropped5574: false } } }), true, "også når kun genlæsningen siger det");
+  assert.equal(ownRaceClosedByFill5574({ receipt: {}, readback: { orderCtx: { helperIfCaptainDropped5574: true } } }), false);
+  assert.equal(ownRaceClosedByFill5574({ receipt: {}, readback: null }), false);
+});
+
 test("#5574 en ukendt grund, en anden rytter eller ingen hændelse giver ingen linje", () => {
-  assert.deepEqual(ownRaceLines5574([ev(1, { rider_id: "h2", phase: "on", reason: "dropped" }), ev(2, { rider_id: "h1", phase: "on", reason: "ny grund" })], "h1", () => null), { lines: [], ownFromKm: null });
-  assert.deepEqual(ownRaceLines5574(null, "h1", () => null), { lines: [], ownFromKm: null });
+  assert.deepEqual(ownRaceLines5574([ev(1, { rider_id: "h2", phase: "on", reason: "dropped" }), ev(2, { rider_id: "h1", phase: "on", reason: "ny grund" })], "h1", () => null), { lines: [], ownFromKm: null, late: false });
+  assert.deepEqual(ownRaceLines5574(null, "h1", () => null), { lines: [], ownFromKm: null, late: false });
 });
 
 test("#5574 kørte han sit eget løb til mål, slutter planens opgave dér, og resten af planen dømmes ikke", () => {

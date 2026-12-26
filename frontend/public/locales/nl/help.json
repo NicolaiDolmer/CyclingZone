@@ -2508,11 +2508,11 @@
     },
     "ifCaptainDroppedFaq": {
       "q": "Wat doet een knecht als de kopman gelost is?",
-      "a": "Hij volgt zijn plan, tenzij je iets anders kiest. Open de orders van de knecht op het tabblad Tactiek en kies Rijd je eigen koers onder Als de kopman gelost is. Dan stopt hij met werken en rijdt hij voor een resultaat zodra de kopman heeft opgegeven of een tijdje achter ligt. Komt de kopman terug, dan volgt hij het plan weer. Zit een gedeelde kopman in zijn groep, dan helpt hij die eerst, en in een vlakke etappe ook de Sprinter. Terwijl de kopman terugrijdt na een val of pech, wacht de knecht ermee. Het geldt in koersen die beginnen nadat de keuze in het spel kwam."
+      "a": "Hij volgt zijn plan, tenzij je iets anders kiest. Open de orders van de knecht op het tabblad Tactiek en kies Rijd je eigen koers onder Als de kopman gelost is. Dan stopt hij met werken en rijdt hij voor een resultaat zodra de kopman in de etappe heeft opgegeven of een tijdje achter ligt. Komt de kopman terug, dan volgt hij het plan weer. Zit een gedeelde kopman in zijn groep, dan helpt hij die eerst, en in een vlakke etappe ook de Sprinter. Terwijl de kopman terugrijdt na een val of pech, wacht de knecht ermee. Heeft de ploeg geen kopman in de etappe, dan gaat het om de Sprinter. Een luxeknecht stopt al met werken voor een kopman die gelost is. Met de keuze legt hij ook het plan opzij. Het geldt in koersen die beginnen nadat de keuze in het spel kwam."
     },
     "captainBunchSprintFaq": {
       "q": "Wanneer sprint mijn kopman voor de zege in een massasprint?",
-      "a": "Jouw order beslist eerst. Vraag je de kopman om voor het resultaat te rijden of rustig uit te rijden, dan doet hij dat. Heeft de ploeg een Sprinter in de sprint, dan is het de dag van de Sprinter en rolt de kopman veilig binnen. Anders gaat de kopman voor de zege als de sprint zijn sterkste kant is, of als hij bij de snelsten hoort en niet voor het klassement rijdt. Het geldt voor massasprints in rittenkoersen."
+      "a": "Jouw order beslist eerst. Vraag je de kopman om voor een uitslag te rijden of rustig binnen te rijden, dan doet hij dat. Heeft de ploeg een Sprinter in de sprint, dan is het de dag van de Sprinter en rolt de kopman veilig binnen. Anders gaat de kopman voor de zege als de sprint zijn sterkste kant is, of als hij bij de snelsten hoort en niet voor het klassement rijdt. Het geldt voor massasprints in rittenkoersen die beginnen nadat de regel in het spel kwam."
     },
     "attackStoryFaq": {
       "q": "Hoe vertelt de koersfilm een aanval?",

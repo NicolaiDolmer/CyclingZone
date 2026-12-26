@@ -1,7 +1,7 @@
 // #5574 · "Hvis kaptajnen er sat: Kør dit eget løb" på taktiksiden og efter etapen. Ren logik.
 // Feltet følger rytterens række i etapens ordre, så det overlever planskift, kopi og hurtigvalg.
 // Reglen bor i backend/lib/engine/v4/mechanics/helperOwnRace5574.ts; ordet findes begge steder (prøven holder dem ens).
-import type { StagePlanRecapItem } from "../race/StagePlanModel.ts";
+import { outOfTime, type StagePlanRecapItem } from "../race/StagePlanModel.ts";
 
 export const IF_CAPTAIN_DROPPED_FIELD = "if_captain_dropped";
 export const OWN_RACE = "own_race";
@@ -44,9 +44,20 @@ export function allHelpersOwnRace5574(team: ReadonlyArray<{ id: string; role: un
   return active.some((r) => r.role === "captain") && helpers.length > 0 && helpers.every((r) => chosen.has(r.id));
 }
 
+/** Har holdet en leder på etapen? Uden kaptajn er det Sprinteren. Uden dem begge gør valget ingen forskel. */
+export const hasLeader5574 = (team: ReadonlyArray<{ role: unknown; abandoned?: boolean }>): boolean =>
+  team.some((r) => r.abandoned !== true && (r.role === "captain" || r.role === "sprint_captain"));
+
+/** "Brug på flere etaper": lukkede reglen for løbet, mens siden var åben? */
+export function ownRaceClosedByFill5574(result: { receipt: unknown; readback: { orderCtx?: { helperIfCaptainDropped5574?: boolean } | null } | null }): boolean {
+  const omitted = (result.receipt as { omitted_if_captain_dropped?: unknown } | null)?.omitted_if_captain_dropped;
+  return (Array.isArray(omitted) && omitted.length > 0) || result.readback?.orderCtx?.helperIfCaptainDropped5574 === false;
+}
+
 const LINE: Readonly<Record<string, string>> = Object.freeze({
-  "on/dropped": "dropped", "on/captain_out": "captainOut",
-  "off/captain_back": "captainBack", "off/other_leader": "helpedFrom",
+  "on/dropped": "dropped", "on/dropped_earlier": "droppedEarlier", "on/captain_out": "captainOut",
+  "off/captain_back": "captainBack", "off/helper_dropped": "ownDropped", "off/other_leader": "helpedFrom",
+  "none/helper_away": "helperAway", "none/captain_out_late": "captainOutLate",
   "none/captain_not_dropped": "notDropped", "none/helper_dropped": "helperDropped", "none/too_late": "tooLate",
   "none/other_leader": "helped", "none/captain_chasing": "captainChasing", "none/no_captain": "noCaptain",
 });
@@ -55,9 +66,9 @@ export interface OwnRaceLine5574 { key: string; params: Record<string, string | 
 
 /**
  * Linjerne under "Hvad han gjorde" (races-namespace), og hvor hans eget løb begyndte, når det varede til
- * mål. En grund, siden ikke kender, giver ingen linje.
+ * mål. En grund, siden ikke kender, giver ingen linje. `late`: han kom uden for tidsgrænsen på sit eget løb.
  */
-export function ownRaceLines5574(events: ReadonlyArray<{ type?: unknown; km?: unknown; params?: Record<string, unknown> | null }> | null | undefined, riderId: string, nameOf: (id: string) => string | null, hasPlan = true): { lines: OwnRaceLine5574[]; ownFromKm: number | null } {
+export function ownRaceLines5574(events: ReadonlyArray<{ type?: unknown; km?: unknown; params?: Record<string, unknown> | null }> | null | undefined, riderId: string, nameOf: (id: string) => string | null, hasPlan = true): { lines: OwnRaceLine5574[]; ownFromKm: number | null; late: boolean } {
   const lines: OwnRaceLine5574[] = [];
   let ownFromKm: number | null = null;
   for (const e of events ?? []) {
@@ -67,9 +78,11 @@ export function ownRaceLines5574(events: ReadonlyArray<{ type?: unknown; km?: un
     if (!key || !Number.isFinite(km)) continue;
     ownFromKm = e.params.phase === "on" ? km : null;
     const leader = typeof e.params.leader_id === "string" ? nameOf(e.params.leader_id) : null;
-    lines.push({ key: `racePageV6.tacticsAfter.ownRace.${key}`, params: { km: Math.round(km), name: leader ?? "—", plan: hasPlan ? "yes" : "no" } }); // uden en plan siger teksten intet om planen
+    lines.push({ key: `racePageV6.tacticsAfter.ownRace.${key}`, params: { km: Math.round(km), name: leader ?? "—", plan: hasPlan ? "yes" : "no", lead: e.params.leader_role === "sprint_captain" ? "sprinter" : "captain" } }); // uden en plan siger teksten intet om planen
   }
-  return { lines, ownFromKm };
+  const late = ownFromKm !== null && outOfTime((events ?? []) as Parameters<typeof outOfTime>[0], riderId);
+  if (late) lines.push({ key: "stagePlan.recap.outcome.outOfTime", params: {} });
+  return { lines, ownFromKm, late };
 }
 
 /** Kørte han sit eget løb til mål, stod planen stille fra dér: opgaven slutter, og resten dømmes ikke. */

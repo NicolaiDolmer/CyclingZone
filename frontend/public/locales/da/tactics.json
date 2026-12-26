@@ -199,7 +199,8 @@
     "own": "Kør dit eget løb",
     "today": "Eget løb, hvis kaptajnen er sat",
     "allAlone": "Alle hjælpere kører deres eget løb, hvis kaptajnen er sat. Så er kaptajnen alene.",
-    "off": "\"Hvis kaptajnen er sat\" gælder ikke i dette løb. Han følger planen."
+    "off": "\"Hvis kaptajnen er sat\" gælder ikke i dette løb.",
+    "noLeader": "Holdet har hverken en kaptajn eller en Sprinter på etapen, så valget gør ingen forskel."
   },
   "when7417": {
     "button": "Vælg hvornår",

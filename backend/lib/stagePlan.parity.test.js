@@ -24,6 +24,27 @@ test("#7003: samme ordforraad, indsats, roller og loft", () => {
   assert.equal(frontend.STAGE_PLAN_FINAL_KM, backend.STAGE_PLAN_FINAL_KM);
 });
 
+test("#9895: ender en anden etape end en flad i en massespurt, er det også Sprinterens dag", () => {
+  const plan = (finale_type, over = {}) => {
+    const raw = { distance_km: 160, profile_type: "rolling", climbs: [], finale_type, ...over.raw };
+    const route = backend.stagePlanRouteFromRaw(raw);
+    assert.deepEqual(frontend.stagePlanRouteFromRaw(raw), route);
+    const args = { role: "captain", route, teamHasSprintCaptain: true, captainBunchSprint: true, ...over.args };
+    assert.deepEqual(frontend.suggestStagePlan(args), backend.suggestStagePlan(args));
+    return backend.suggestStagePlan(args).map((leg) => leg.task);
+  };
+  const today = ["stay_sheltered", "ride_for_result"];
+  for (const finale of ["flat_sprint", "bunch_sprint"]) {
+    assert.deepEqual(plan(finale), ["stay_sheltered"], finale);
+    assert.deepEqual(plan(finale, { args: { captainBunchSprint: false } }), today, "uden reglen som i dag");
+    assert.deepEqual(plan(finale, { args: { teamHasSprintCaptain: false } }), today, "uden en Sprinter som i dag");
+    assert.deepEqual(plan(finale, { args: { role: "co_captain" } }), today);
+    // Med stigninger følger han med på den sidste, som i dag. Den opgave er ingen ordre om at spurte.
+    assert.deepEqual(plan(finale, { raw: { climbs: CLIMB_SETS[2] } }), ["stay_sheltered", "follow_moves"]);
+  }
+  for (const finale of ["punch", "reduced_sprint", null, undefined]) assert.deepEqual(plan(finale), today, String(finale));
+});
+
 test("#7003: samme rute, samme forslag og samme validering over gitteret", () => {
   for (const profile_type of PROFILES) {
     for (const climbs of CLIMB_SETS) {

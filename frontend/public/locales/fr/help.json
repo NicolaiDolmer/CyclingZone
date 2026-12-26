@@ -2508,11 +2508,11 @@
     },
     "ifCaptainDroppedFaq": {
       "q": "Que fait un équipier quand le leader est lâché ?",
-      "a": "Il suit son plan, sauf si tu choisis autre chose. Ouvre les consignes de l'équipier dans l'onglet Tactique et choisis Faire sa propre course sous Si le leader est lâché. Il arrête alors de travailler et court pour un résultat quand le leader a abandonné ou est derrière depuis un moment. Si le leader revient, il suit de nouveau le plan. Si un co-leader est dans son groupe, il l'aide d'abord, et sur une étape plate aussi le Sprinteur. Pendant que le leader revient après une chute ou un ennui mécanique, l'équipier attend. Cela vaut pour les courses qui commencent après l'arrivée de ce choix dans le jeu."
+      "a": "Il suit son plan, sauf si tu choisis autre chose. Ouvre les consignes de l'équipier dans l'onglet Tactique et choisis Faire sa propre course sous Si le leader est lâché. Il arrête alors de travailler et court pour un résultat quand le leader a abandonné pendant l'étape ou est derrière depuis un moment. Si le leader revient, il suit de nouveau le plan. Si un co-leader est dans son groupe, il l'aide d'abord, et sur une étape plate aussi le Sprinteur. Pendant que le leader revient après une chute ou un ennui mécanique, l'équipier attend. Si l'équipe n'a pas de leader sur l'étape, il s'agit du Sprinteur. Un équipier de luxe arrête déjà de travailler pour un leader lâché. Avec ce choix, il laisse aussi le plan de côté. Cela vaut pour les courses qui commencent après l'arrivée de ce choix dans le jeu."
     },
     "captainBunchSprintFaq": {
       "q": "Quand mon leader joue-t-il la victoire dans un sprint massif ?",
-      "a": "Ta consigne décide d'abord. Si tu demandes au leader de courir pour le résultat ou de rentrer tranquillement, il le fait. Si l'équipe a un Sprinteur dans le sprint, c'est le jour du Sprinteur, et le leader rentre en sécurité. Sinon, le leader joue la victoire quand le sprint est son point fort, ou quand il est parmi les plus rapides et ne joue pas le classement général. Cela vaut pour les sprints massifs dans les courses par étapes."
+      "a": "Ta consigne décide d'abord. Si tu demandes au leader de courir pour un résultat ou de rentrer tranquillement, il le fait. Si l'équipe a un Sprinteur dans le sprint, c'est le jour du Sprinteur, et le leader rentre en sécurité. Sinon, le leader joue la victoire quand le sprint est son point fort, ou quand il est parmi les plus rapides et ne joue pas le classement général. Cela vaut pour les sprints massifs dans les courses par étapes qui commencent après l'arrivée de la règle dans le jeu."
     },
     "attackStoryFaq": {
       "q": "Comment le film de la course raconte-t-il une attaque ?",

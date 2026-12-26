@@ -199,7 +199,8 @@
     "own": "Ride your own race",
     "today": "Own race if the captain is dropped",
     "allAlone": "Every domestique rides their own race if the captain is dropped. The captain will then be alone.",
-    "off": "\"If the captain is dropped\" does not apply in this race. He follows the plan."
+    "off": "\"If the captain is dropped\" does not apply in this race.",
+    "noLeader": "The team has neither a captain nor a Sprinter on this stage, so the choice makes no difference."
   },
   "when7417": {
     "button": "Choose when",

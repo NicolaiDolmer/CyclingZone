@@ -519,14 +519,14 @@ Samme fem står i `race_entries.race_role` og `race_stage_roles.race_role`, skre
 
 **Hvis kaptajnen er sat ([#5574](https://github.com/NicolaiDolmer/CyclingZone/issues/5574), ejer 25/12, bag `helper_if_captain_dropped_5574`, slukket).** Spilleren kan give en hjælper eller en luksushjælper ordren "Kør dit eget løb". Standarden er "Følg planen", og uden ordren er løbet uændret. Ordren gemmes på rytterens række i `race_team_orders.riders` (`if_captain_dropped`) og gælder også uden en etapeplan. Den gælder etapeløb og endagsløb, aldrig en tidskørsel. Reglerne, i rækkefølge (`mechanics/helperOwnRace5574.ts`):
 
-1. Kaptajnen er sat, når han er udgået, eller når hullet op til hjælperens gruppe har holdt et stykke. Et kort hul udløser intet.
+1. Kaptajnen er sat, når han er udgået, eller når hullet op til hjælperens gruppe har holdt et stykke. Et kort hul udløser intet. Har holdet ingen kaptajn på etapen, gælder det Sprinteren. Har det ingen af dem, sker der intet.
 2. Så stopper hjælperen holdarbejdet og kører sit eget løb. Etapeplanen er sat på pause, ikke ændret.
 3. Kommer kaptajnen op igen, følger hjælperen planen fra det sted, hvor ruten nu er.
 4. Er den delte kaptajn i hjælperens gruppe, hjælper han ham først. På en flad etape gælder det også Sprinteren.
 5. Jager kaptajnen tilbage efter et styrt eller en punktering, venter ordren.
 6. Er hjælperen selv sat, eller sidder kaptajnen bagved, fordi hjælperen er kørt med i et udbrud eller et angreb, udløses ordren ikke.
 
-Tidslinjen får hændelsen `helper_own_race` (trådt i kraft, ophørt eller ikke i kraft, med årsagen). Løbsfilmen skriver aldrig, at det var en ordre. Computerhold får ikke ordren i første udgave. Kontakten følger `raceStampedRule.js`: kun løb, der ikke er startet, og `stop` er nødstoppet.
+Tidslinjen får hændelsen `helper_own_race` (trådt i kraft, ophørt eller ikke i kraft, med årsagen). Kun rytterens egen manager får hændelsen fra serveren (`lib/dayFormVisibility7725.js`). Løbsfilmen skriver aldrig, at det var en ordre. Computerhold får ikke ordren i første udgave. Kontakten følger `raceStampedRule.js`: kun løb, der ikke er startet, og `stop` er nødstoppet.
 
 **Enhver flade der viser eller sætter en rolle bruger disse syv** (`co_captain` og `luxury_helper` kun i løb på `s5_profiles_v3`). Opfind aldrig et sjette ord, og oversæt aldrig til et andet sæt i en ny flade. `race_stage_roles` udfases efter v4-flippet; `race_entries.race_role` består.
 
