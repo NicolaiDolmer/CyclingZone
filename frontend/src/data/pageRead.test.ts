@@ -34,12 +34,16 @@ const { keepNewerPlans, rememberForLogin, trainingWrites } = await import("./tra
 const { apiFetch } = await import("../lib/apiFetch.ts");
 loader.deregister();
 
+// Faste tidspunkter: friskhed afgøres af løbenummeret, så det rigtige ur er ligegyldigt.
+const NOW = Date.UTC(2026, 11, 15, 12);
+const EARLIER = NOW - 60_000;
+
 const signedIn = (viewer = "viewer-a") => { const runtime = createDataRuntime({ gcTime: Infinity }); runtime.setViewer(viewer); return runtime; };
 
 test("et husket svar er ikke friskt ved et nyt besøg, og handlingen venter på det nye", async () => {
   const { client } = signedIn();
   const queryKey = ["x"];
-  client.setQueryData(queryKey, "gammel", { updatedAt: Date.now() - 60_000 });
+  client.setQueryData(queryKey, "gammel", { updatedAt: EARLIER });
   const start = visitStart(client, queryKey);
   assert.equal(isFresh(client, queryKey, start), false);
   let reads = 0;
@@ -143,10 +147,11 @@ test("alle gem melder sig, både før og efter kaldet; en læsning gør ikke", a
 });
 
 test("stilles enhedens ur tilbage eller står det stille under hentningen, tæller svaret stadig som frisk", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
   const { client } = signedIn();
   const options = { queryKey: ["x"], queryFn: async () => ({ same: true }) };
   await client.fetchQuery(options);
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() - 3_600_000 });
+  t.mock.timers.setTime(NOW - 3_600_000);
   const start = visitStart(client, ["x"]);
   assert.equal(isFresh(client, ["x"], start), false);
   const before = answeredAt(client, ["x"]);
@@ -157,7 +162,7 @@ test("stilles enhedens ur tilbage eller står det stille under hentningen, tæll
 test("en fejlet forudhentning tæller ikke, og uden forbindelse fejler den i stedet for at hænge", async () => {
   const runtime = signedIn();
   const key = queryKeys.training.me(runtime.scope());
-  runtime.client.setQueryData(key, { plans: {} }, { updatedAt: Date.now() - 60_000 });
+  runtime.client.setQueryData(key, { plans: {} }, { updatedAt: EARLIER });
   onlineManager.setOnline(false);
   try {
     assert.equal(createPrefetcher(() => runtime)({ page: "training" }), true);
