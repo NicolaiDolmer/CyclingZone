@@ -12,17 +12,22 @@
 //     selv, præcis som uden klienten, så en fejl aldrig kan blive til "slukket" af sig selv.
 //  3. warm() starter en læser tidligt og smider svaret væk. Spørger siden bagefter om det
 //     samme, ligger svaret klar. Spørger den om noget andet, sendes det som altid.
+//  4. Højst MAX_CONCURRENT_READS opslag er i gang ad gangen. Resten venter i den rækkefølge, de
+//     kom, så ét besøg aldrig rammer databasen med alt på én gang.
 //
 // Kun til læsende ruter. Skrivninger går altid direkte igennem, og det samme gør en
 // databasefunktion (rpc), medmindre siden har nævnt den i `rpcs`, fordi den kun læser.
 // Intet lever ud over kaldet, bortset fra navnene på de kontakter, siden plejer at spørge om.
 
 import { flagCacheClears } from "./featureStage.js";
+import { CACHE_OWNER_CLIENT } from "./privateConfig.ts";
 import { SUPABASE_PAGE_SIZE } from "./supabasePagination.js";
 
 const MUTATIONS = new Set(["insert", "update", "upsert", "delete"]);
 /** Loft over huskede kontaktnavne pr. side, så adressen til det samlede opslag forbliver kort. */
 export const MAX_BATCHED_KEYS = 80;
+/** Loft over opslag i gang på samme tid i ÉN sidevisning (ikke på tværs af spillere). */
+export const MAX_CONCURRENT_READS = 12;
 
 /** @type {Map<string, Set<string>>} side → kontakter, siden har spurgt om før (kun navne, aldrig værdier) */
 const knownKeysByPage = new Map();
@@ -43,6 +48,22 @@ const keyPart = (_key, value) => {
 function normalizeStep([method, args]) {
   if (method !== "in" || !Array.isArray(args[1])) return [method, args];
   return [method, [args[0], [...args[1]].sort()]];
+}
+
+/** Kører højst `max` opgaver ad gangen. En færdig opgave (også en fejlet) giver pladsen direkte videre. */
+function limitConcurrency(max) {
+  let active = 0;
+  const waiting = [];
+  return async (task) => {
+    if (active < max) active += 1;
+    else await new Promise((resolve) => { waiting.push(resolve); });
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next(); else active -= 1;
+    }
+  };
 }
 
 const copyAnswer = (res) => (!res || res.data == null ? res : { ...res, data: structuredClone(res.data) });
@@ -69,9 +90,10 @@ export function pageReadsClient(supabase, { page, rpcs = [] }) {
   let batchClears = -1;
 
   // `source` er en tabel eller { rpc, args } for en læsende databasefunktion.
-  const send = (source, steps) => new Promise((resolve) => {
+  const inTurn = limitConcurrency(MAX_CONCURRENT_READS);
+  const send = (source, steps) => inTurn(() => {
     const start = typeof source === "string" ? supabase.from(source) : supabase.rpc(source.rpc, ...source.args);
-    resolve(steps.reduce((query, [method, args]) => query[method](...args), start));
+    return steps.reduce((query, [method, args]) => query[method](...args), start);
   });
 
   /** Sidens kendte kontakter i ét opslag, eller null når der ikke er nogen endnu eller det fejler. */
@@ -129,6 +151,8 @@ export function pageReadsClient(supabase, { page, rpcs = [] }) {
   return new Proxy(supabase, {
     get(target, prop) {
       if (prop === "from") return from;
+      // De private indstillinger huskes hos den rigtige klient (60 s), ikke hos sidevisningen.
+      if (prop === CACHE_OWNER_CLIENT) return target[CACHE_OWNER_CLIENT] ?? target;
       if (prop === "rpc") return (name, ...args) => (readOnlyRpcs.has(name) ? from({ rpc: name, args }) : target.rpc(name, ...args));
       const value = Reflect.get(target, prop);
       return typeof value === "function" ? value.bind(target) : value;

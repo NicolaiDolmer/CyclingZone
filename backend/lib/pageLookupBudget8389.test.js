@@ -6,6 +6,7 @@ import test, { after, before, mock } from "node:test";
 import assert from "node:assert/strict";
 import { buildWorld, USER } from "./__fixtures__/pageReads8389World.js";
 import { startFakePostgrest } from "./__fixtures__/pageReads8389Server.js";
+import { MAX_CONCURRENT_READS } from "./pageReads8389.js";
 
 const BUDGET = {
   "/training/me": { chain: 10, lookups: 80 },
@@ -29,7 +30,7 @@ async function view(path, team, params) {
   clearFlags();
   server.reset();
   await handle({ team: { ...team }, user: { id: USER }, params, body: {}, query: {}, headers: {} }, res);
-  return { code: res.code, body: res.body, chain: server.rounds(), lookups: server.log.length };
+  return { code: res.code, body: res.body, chain: server.rounds(), lookups: server.log.length, peak: server.peak(), log: [...server.log] };
 }
 
 for (const [i, kind] of KINDS.entries()) {
@@ -46,6 +47,9 @@ for (const [i, kind] of KINDS.entries()) {
       for (let n = 0; n < 3; n += 1) {
         const seen = await view(path, world.team, params);
         assert.equal(seen.code, 200);
+        assert.ok(seen.peak <= MAX_CONCURRENT_READS, `${path} (${kind}): ${seen.peak} opslag i gang på én gang, loftet er ${MAX_CONCURRENT_READS}`);
+        const spent = seen.log.filter((e) => e.name === "rpc/find_spent_race_days").map((e) => e.args);
+        assert.equal(new Set(spent).size, spent.length, `${path} (${kind}): brugte løbsdage hentes to gange med samme spørgsmål`);
         if (path !== "/training/me") assert.equal(seen.body.enabled, true, "prøven skal måle den rigtige side, ikke en slukket");
         if (!best || seen.chain < best.chain) best = seen;
       }

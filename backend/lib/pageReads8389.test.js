@@ -1,7 +1,8 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { forgetKnownConfigKeys, MAX_BATCHED_KEYS, pageReadsClient, warm } from "./pageReads8389.js";
+import { forgetKnownConfigKeys, MAX_BATCHED_KEYS, MAX_CONCURRENT_READS, pageReadsClient, warm } from "./pageReads8389.js";
 import { clearFlagStageCache, readFlagStage } from "./featureStage.js";
+import { clearPrivateConfigCache, readPrivateConfigEntry } from "./privateConfig.ts";
 import { loadTrainingScoreRows, scoreWindows } from "./trainingPageReads8389.js";
 
 /** Lille klient, der husker hvert sendt opslag og svarer med `answer(kald)`. */
@@ -108,27 +109,78 @@ test("en opvarmning, der fejler, når aldrig siden", async () => {
   await new Promise((resolve) => setImmediate(resolve));
 });
 
-test("vinduerne dækker hver dato præcis én gang", () => {
-  const windows = scoreWindows({ since: "2026-11-15", today: "2026-12-15" });
-  for (let d = Date.parse("2026-11-14T12:00:00Z"); d <= Date.parse("2026-12-17T12:00:00Z"); d += 86_400_000) {
-    const date = new Date(d).toISOString().slice(0, 10);
-    const hits = windows.filter(({ from, before }) => date >= from && (!before || date < before)).length;
-    assert.equal(hits, date >= "2026-11-15" ? 1 : 0, date);
-  }
-  assert.deepEqual(scoreWindows({ since: "2026-12-15", today: "2026-12-15" }), [{ from: "2026-12-15", before: null }]);
+test("én sidevisning har aldrig flere opslag i gang end loftet, og en fejl giver pladsen videre", async () => {
+  let open = 0; let peak = 0;
+  const raw = recorder(async (_c, n) => {
+    open += 1; peak = Math.max(peak, open);
+    await new Promise((resolve) => setImmediate(resolve));
+    open -= 1;
+    if (n % 3 === 0) throw new Error("forbindelsen røg");
+    return n % 3 === 1 ? { data: null, error: { message: "nede" } } : { data: [], error: null };
+  });
+  const db = pageReadsClient(raw, { page: "p" });
+  const total = MAX_CONCURRENT_READS * 4;
+  // pagination-safe: falsk klient, ingen database.
+  const done = await Promise.allSettled(Array.from({ length: total }, (_, i) => db.from("riders").select("id").eq("id", i)));
+  assert.equal(done.length, total);
+  assert.equal(raw.sent.length, total);
+  assert.equal(peak, MAX_CONCURRENT_READS);
 });
 
-test("træningsscorer: samme rækker og rækkefølge som ét opslag, forklaringer kun for i dag", async () => {
+test("de private indstillinger huskes på tværs af sidevisninger, som uden sidens klient", async () => {
+  clearPrivateConfigCache();
+  const raw = recorder(() => ({ data: { value: { a: 1 } }, error: null }));
+  const schema = (value) => value;
+  const read = (db) => readPrivateConfigEntry(db, "proeve", { schema, log: {} });
+  await read(pageReadsClient(raw, { page: "p" }));
+  await read(pageReadsClient(raw, { page: "p" }));
+  await read(raw);
+  assert.equal(raw.sent.length, 1);
+  clearPrivateConfigCache();
+});
+
+test("vinduerne dækker hver dato før `before` præcis én gang", () => {
+  for (const days of [1, 2, 3, 7, 40]) {
+    const windows = scoreWindows({ since: "2026-11-15", before: "2026-12-15", days });
+    for (let d = Date.parse("2026-11-13T12:00:00Z"); d <= Date.parse("2026-12-17T12:00:00Z"); d += 86_400_000) {
+      const date = new Date(d).toISOString().slice(0, 10);
+      const hits = windows.filter((w) => date >= w.from && date < w.before).length;
+      assert.equal(hits, date >= "2026-11-15" && date < "2026-12-15" ? 1 : 0, `${days} ${date}`);
+    }
+  }
+  assert.deepEqual(scoreWindows({ since: "2026-12-15", before: "2026-12-15", days: 3 }), []);
+});
+
+/** `perDay(dag)` rækker pr. dato i december; svarer som PostgREST med højst 1000 rækker. */
+function scoreTable(perDay) {
   const all = [];
-  for (let day = 15; day >= 1; day -= 1) for (let i = 0; i < 400; i += 1) all.push({ id: `${day}-${String(i).padStart(4, "0")}`, tick_date: `2026-12-${String(day).padStart(2, "0")}` });
+  for (let day = 15; day >= 1; day -= 1) for (let i = 0; i < perDay(day); i += 1) all.push({ id: `${String(i).padStart(4, "0")}-${String(day).padStart(2, "0")}`, tick_date: `2026-12-${String(day).padStart(2, "0")}` });
   const raw = recorder(({ steps }) => {
     const arg = (m) => steps.find((s) => s[0] === m);
-    return { data: all.filter((r) => r.tick_date >= arg("gte")[2] && (!arg("lt") || r.tick_date < arg("lt")[2]) && (!arg("gt") || r.id > arg("gt")[2]))
-      .sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, arg("limit")[1]), error: null };
+    const byDate = steps.some((s) => s[0] === "order" && s[1] === "tick_date");
+    const rows = all.filter((r) => r.tick_date >= arg("gte")[2] && (!arg("lt") || r.tick_date < arg("lt")[2]) && (!arg("gt") || r.id > arg("gt")[2]));
+    if (!byDate) rows.sort((a, b) => (a.id < b.id ? -1 : 1));
+    return { data: rows.slice(0, arg("limit")[1]), error: null };
   });
-  const rows = await loadTrainingScoreRows({ supabase: raw, teamId: "t", since: "2026-12-02", today: "2026-12-15" });
-  assert.deepEqual(rows, all.filter((r) => r.tick_date >= "2026-12-02"));
-  for (const { steps } of raw.sent) assert.equal(steps[0][1].includes("contributions"), !steps.some((s) => s[0] === "lt"));
+  return { all, raw };
+}
+
+test("træningsscorer: samme rækker og rækkefølge som ét opslag, forklaringer kun for i dag", async () => {
+  const shapes = { lille: () => 20, praecis_en_side: (d) => (d === 14 ? 1000 : 0), stor: () => 270, taet: () => 400, over_en_side_paa_en_dag: () => 1300, ujaevn: (d) => (d > 12 ? 30 : 900), tom: () => 0 };
+  for (const [name, perDay] of Object.entries(shapes)) {
+    for (const since of ["2026-12-02", "2026-12-14", "2026-12-15"]) {
+      const { all, raw } = scoreTable(perDay);
+      const rows = await loadTrainingScoreRows({ supabase: raw, teamId: "t", since, today: "2026-12-15" });
+      assert.deepEqual(rows, all.filter((r) => r.tick_date >= since), `${name} ${since}`);
+      for (const { steps } of raw.sent) assert.equal(steps[0][1].includes("contributions"), !steps.some((s) => s[0] === "lt"));
+    }
+  }
+});
+
+test("træningsscorer: et hold under 1000 rækker koster to opslag, ikke ét pr. vindue", async () => {
+  const { raw } = scoreTable(() => 60);
+  await loadTrainingScoreRows({ supabase: raw, teamId: "t", since: "2026-11-15", today: "2026-12-15" });
+  assert.equal(raw.sent.length, 2);
 });
 
 test("opvarmningens stab-opslag melder aldrig selv en fejl: det gør rutens eget kald", async () => {

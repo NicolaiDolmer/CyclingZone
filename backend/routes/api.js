@@ -3411,9 +3411,9 @@ router.get("/training/me", requireAuth, async (req, res) => {
       // team_id-filteret matcher RLS-politikkens egen noegle og rammer
       // idx_rider_training_scores_team_date.
       // PAGINERET: et hold har op til ~270 raekker pr. dag, langt over PostgRESTs 1.000-raekkers-
-      // cap paa 30 dage. #8389: vinduer, der hentes samtidig (loadTrainingScoreRows).
+      // cap paa 30 dage. #8389: to opslag for de fleste hold, ellers sider side om side (loadTrainingScoreRows).
       trainingScoreOn && riderIds.length
-        ? loadTrainingScoreRows({ supabase, teamId, since: trainingScoreSince, today: todayDate }).then((data) => ({ data }))
+        ? loadTrainingScoreRows({ supabase: db, teamId, since: trainingScoreSince, today: todayDate }).then((data) => ({ data }))
         : Promise.resolve({ data: [] }),
       // #6110 S26: "Dage 70+" til holdtabellen, kun med flaget on (fail-safe, null ved fejl).
       decisionCard ? loadFatigueStreaks(db, { riderIds, seasonId: activeSeasonId, now }) : Promise.resolve(null),

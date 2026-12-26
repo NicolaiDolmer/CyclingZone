@@ -41,6 +41,8 @@ const base = URL.canParse(SUPABASE_URL) ? new URL(SUPABASE_URL) : null;
 if (!base) { print("databasens adresse kan ikke læses"); process.exit(2); }
 const isLocal = base.hostname === "127.0.0.1";
 const RealDate = Date;
+// --now: fast ur til prøverne mod en lokal database. Mod en rigtig database gælder altid det rigtige ur.
+const fixedNow = isLocal && value("--now", null) ? new RealDate(value("--now", null)) : null;
 
 /** Grunden til, at der ikke må køres nu, eller null. */
 function closedNow() {
@@ -132,7 +134,7 @@ async function call(router, path, team, params) {
 /** Samme frosne ur for begge svar. En forskel tæller kun, hvis den gamle kode svarer ens før og efter. */
 async function compare(name, path, team, params) {
   const p = page(name);
-  mock.timers.enable({ apis: ["Date"], now: new RealDate() });
+  mock.timers.enable({ apis: ["Date"], now: fixedNow ?? new RealDate() });
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const closed = closedNow();

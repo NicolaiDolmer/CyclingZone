@@ -13,7 +13,8 @@ import { loadRacingTodayByRider } from "./racingTodayLookup.js";
 import { RACE_DAY_DEVELOPMENT_FLAG_KEY } from "./raceDayDevelopmentFlag.js";
 import { readFlagStage } from "./featureStage.js";
 import { trainingDayOpensAtHour } from "./trainingMidnight.js";
-import { readAll } from "./readAll.ts";
+import { READ_PAGE_SIZE, readAll } from "./readAll.ts";
+import { withSupabaseRetry } from "./supabaseErrorNormalize.js";
 import { isTrainingHistoryFromTicksEnabled, TRAINING_HISTORY_RUNS_RPC } from "./trainingHistoryFromTicks6490.js";
 import { loadTodaysTrainingSeasonIds, loadTrainingCutoverState } from "./trainingCutoverState9704.ts";
 import { fatigueOutlookForTeam } from "./riderFatigueNow.js";
@@ -23,7 +24,7 @@ import { loadFatigueStreaks } from "./trainingFatigueStreak.js";
 import { resolveDayCloseStatus } from "./trainingDayCloseTrigger.js";
 
 /** Databasefunktioner på Træning, der kun læser (alle STABLE) og derfor må deles i sidevisningen. */
-export const TRAINING_PAGE_RPCS = [TRAINING_HISTORY_RUNS_RPC, "training_cutover_state"];
+export const TRAINING_PAGE_RPCS = [TRAINING_HISTORY_RUNS_RPC, "training_cutover_state", "find_spent_race_days"];
 
 export const readActiveSeason = (db) => db.from("seasons").select("id, number").eq("status", "active").maybeSingle();
 
@@ -52,42 +53,56 @@ export const todaysTrainingRunsQuery = (db, { teamId, today, seasonIds, fromTick
   .order("id", { ascending: true });
 
 const SCORE_COLUMNS = "id, rider_id, season_id, tick_date, game_day, score, session, was_race_day";
-/** Kalenderdage pr. opslag. Et stort hold skriver ~270 rækker på en dag; 1000 er loftet pr. svar. */
-export const SCORE_WINDOW_DAYS = 3;
+const DAY_MS = 86_400_000;
+const noon = (date) => Date.parse(`${date}T12:00:00Z`);
+const shiftDate = (date, days) => new Date(noon(date) + days * DAY_MS).toISOString().slice(0, 10);
 
-const shiftDate = (date, days) => {
-  const d = new Date(`${date}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-};
-
-/** Vinduer fra nyeste til ældste, der tilsammen dækker præcis `tick_date >= since`. */
-export function scoreWindows({ since, today }) {
-  const windows = [{ from: today > since ? today : since, before: null }];
-  while (windows.at(-1).from > since) {
-    const before = windows.at(-1).from;
-    const from = shiftDate(before, -SCORE_WINDOW_DAYS);
-    windows.push({ from: from > since ? from : since, before });
+/** Vinduer på `days` dage fra nyeste til ældste, der tilsammen dækker præcis `since <= tick_date < before`. */
+export function scoreWindows({ since, before, days }) {
+  const windows = [];
+  for (let end = before; end > since;) {
+    const start = shiftDate(end, -days);
+    windows.push({ from: start > since ? start : since, before: end });
+    end = windows.at(-1).from;
   }
   return windows;
 }
 
 /**
  * Holdets træningsscorer siden `since`, nyeste dato først og derefter id, som ét sidebladet
- * opslag ville give dem. Datoerne deles i vinduer, der hentes samtidig, i stedet for at hver
- * side på 1000 rækker venter på den forrige. Forklaringerne (`contributions`) vises kun for i
- * dag (buildTrainingScoreView), så de ældre dage hentes uden dem.
+ * opslag ville give dem. Forklaringerne (`contributions`) vises kun for i dag
+ * (buildTrainingScoreView), så de ældre dage hentes uden dem.
+ *
+ * De nyeste 1000 ældre rækker hentes sammen med dagens. Er der ikke flere, er det hele: to opslag.
+ * Er der flere, viser de, hvor mange dage 1000 rækker rækker til, og resten hentes i vinduer af
+ * den længde, så siderne ikke venter på hinanden.
  * @param {{ supabase: any, teamId: string, since: string, today: string }} args
  */
 export async function loadTrainingScoreRows({ supabase, teamId, since, today }) {
-  const parts = await Promise.all(scoreWindows({ since, today }).map(({ from, before }, i) => readAll(() => {
-    let query = supabase.from("rider_training_scores")
-      .select(i === 0 ? `${SCORE_COLUMNS}, contributions` : SCORE_COLUMNS)
-      .eq("team_id", teamId).gte("tick_date", from);
-    return before ? query.lt("tick_date", before) : query;
-  })));
-  // Hvert vindue kommer i id-orden; en stabil sortering på datoen giver dato faldende og derefter id.
-  return parts.flat().sort((a, b) => (a.tick_date < b.tick_date ? 1 : a.tick_date > b.tick_date ? -1 : 0));
+  // pagination-safe: kaldes kun gennem readAll eller som én side med .limit() (newestOlder).
+  const read = (columns, from) => supabase.from("rider_training_scores").select(columns).eq("team_id", teamId).gte("tick_date", from);
+  const between = ({ from, before }) => read(SCORE_COLUMNS, from).lt("tick_date", before);
+  const newestOlder = () => withSupabaseRetry(async () => {
+    // Én side; er den fuld, henter vinduerne nedenfor resten.
+    const { data, error } = await between({ from: since, before: today })
+      .order("tick_date", { ascending: false }).order("id", { ascending: true }).limit(READ_PAGE_SIZE);
+    if (error) throw error;
+    return data ?? [];
+  });
+  const [current, older] = await Promise.all([
+    readAll(() => read(`${SCORE_COLUMNS}, contributions`, today > since ? today : since)),
+    today > since ? newestOlder() : [],
+  ]);
+  const rows = [...current, ...older];
+  if (older.length >= READ_PAGE_SIZE) {
+    // Den ældste dato på en fuld side kan være skåret over, så den hentes forfra med resten.
+    const cut = older.at(-1).tick_date;
+    const days = Math.max(1, Math.round((noon(today) - noon(cut)) / DAY_MS) - 1);
+    const rest = await Promise.all(scoreWindows({ since, before: shiftDate(cut, 1), days }).map((window) => readAll(() => between(window))));
+    rows.splice(0, rows.length, ...current, ...older.filter((row) => row.tick_date > cut), ...rest.flat());
+  }
+  // Hver del kommer i id-orden pr. dato; en stabil sortering på datoen giver dato faldende og derefter id.
+  return rows.sort((a, b) => (a.tick_date < b.tick_date ? 1 : a.tick_date > b.tick_date ? -1 : 0));
 }
 
 /**

@@ -11,8 +11,10 @@ import { startPagePostgres } from "./__fixtures__/pageReads8389Pg.js";
 
 const backend = fileURLToPath(new URL("..", import.meta.url));
 const script = fileURLToPath(new URL("../scripts/dev/comparePagesLive8389.mjs", import.meta.url));
+/** Samme faste ur til den opdigtede verden og til scriptet, så prøven er ens på alle tider af døgnet. */
+const NOW = "2026-12-15T13:10:00+01:00";
 const run = (env, before = backend) => new Promise((done) => {
-  execFile(process.execPath, [script, "--before", before, "--teams", "2", "--races", "2", "--pause", "1"], { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env } },
+  execFile(process.execPath, [script, "--before", before, "--teams", "2", "--races", "2", "--pause", "1", "--now", NOW], { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env } },
     (error, stdout, stderr) => done({ code: error?.code ?? 0, stdout, stderr }));
 });
 
@@ -20,7 +22,7 @@ test("måle-scriptet læser kun, svarer kun med aggregater og stopper ved en dat
   const server = await startFakePostgrest({ tables: {} });
   const engine = await startPagePostgres();
   t.after(async () => { await server.close(); await engine.close(); });
-  const world = buildWorld({ seed: 4, now: new Date(), kind: "normal", riders: 8, switches: "on" });
+  const world = buildWorld({ seed: 4, now: new Date(NOW), kind: "normal", riders: 8, switches: "on" });
   await engine.load(world);
   server.setWorld({ ...world, engine, delayMs: 0 });
   server.reset();
@@ -45,7 +47,7 @@ test("måle-scriptet læser kun, svarer kun med aggregater og stopper ved en dat
 test("måle-scriptet finder en forskel uden at vise værdien og afviser alt, der skriver eller går andre steder hen", async (t) => {
   const server = await startFakePostgrest({ tables: {} });
   t.after(() => server.close());
-  server.setWorld({ ...buildWorld({ seed: 4, now: new Date(), kind: "normal", riders: 8, switches: "on" }), delayMs: 0 });
+  server.setWorld({ ...buildWorld({ seed: 4, now: new Date(NOW), kind: "normal", riders: 8, switches: "on" }), delayMs: 0 });
   server.reset();
   const { code, stdout } = await run({ SUPABASE_URL: server.url, SUPABASE_SERVICE_KEY: "x" }, fileURLToPath(new URL("./__fixtures__/live8389Before", import.meta.url)));
   const result = JSON.parse(stdout);
@@ -69,6 +71,11 @@ test("måle-scriptet stopper, når databasen ikke svarer, og viser aldrig adress
   const wrong = await run({ SUPABASE_URL: "hemmelig-vaert", SUPABASE_SERVICE_KEY: "x" });
   assert.equal(wrong.code, 2);
   assert.doesNotMatch(wrong.stdout + wrong.stderr, /hemmelig/);
+});
+
+test("det faste ur gælder kun mod en lokal database", () => {
+  const source = readFileSync(script, "utf8");
+  assert.match(source, /const fixedNow = isLocal && value\("--now", null\)/);
 });
 
 test("måle-scriptet tjekker de lukkede tidsrum før hvert kald, ikke kun før hvert hold", () => {

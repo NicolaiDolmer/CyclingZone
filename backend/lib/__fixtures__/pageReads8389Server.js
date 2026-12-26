@@ -60,7 +60,7 @@ function condition(row, text) {
  * @param {{ tables: Record<string, any[]>, rpcs?: Record<string, (args: any, tables: any) => any>, delayMs?: number }} world */
 export async function startFakePostgrest(world) {
   const log = [];
-  let doneLevel = 0;
+  let doneLevel = 0; let open = 0; let peak = 0;
   const state = { world, fail: null };
 
   function select(table, params) {
@@ -95,6 +95,7 @@ export async function startFakePostgrest(world) {
 
   const server = http.createServer(async (req, res) => {
     const level = doneLevel + 1;
+    open += 1; peak = Math.max(peak, open);
     const url = new URL(req.url, "http://localhost");
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -107,6 +108,7 @@ export async function startFakePostgrest(world) {
       if (state.fail?.(entry)) { status = 500; body = { code: "XX000", message: `boom ${name}` }; }
       else if (name.startsWith("rpc/")) {
         const args = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
+        entry.args = JSON.stringify(args);
         const fn = state.world.rpcs?.[name.slice(4)];
         if (state.world.engine) body = await state.world.engine.rpc(name.slice(4), args, url.searchParams);
         else if (!fn) { status = 404; body = { code: "PGRST202", message: `Could not find the function public.${name.slice(4)}`, details: name.slice(4) }; }
@@ -127,7 +129,7 @@ export async function startFakePostgrest(world) {
       status = 500; body = { code: "FAKE", message: error.message }; entry.error = error.message; }
     entry.rows = Array.isArray(body) ? body.length : 1; entry.status = status;
     setTimeout(() => {
-      doneLevel = Math.max(doneLevel, level);
+      doneLevel = Math.max(doneLevel, level); open -= 1;
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(body));
     }, state.world.delayMs ?? 0);
@@ -138,7 +140,9 @@ export async function startFakePostgrest(world) {
     log,
     /** Længste række opslag, der ventede på hinanden, siden reset(). */
     rounds: () => Math.max(0, ...log.map((e) => e.level)),
-    reset() { log.length = 0; doneLevel = 0; },
+    /** Flest opslag, der var i gang på samme tid, siden reset(). */
+    peak: () => peak,
+    reset() { log.length = 0; doneLevel = 0; peak = open; },
     setWorld(next) { state.world = next; },
     /** @param {((entry: any) => boolean) | null} fn */
     failWhen(fn) { state.fail = fn; },
