@@ -187,7 +187,7 @@ export function groupAhead(g: ReplayGroup, rows: readonly ReplayGroup[]): { grou
   if (g.front || g.unmeasured || g.km == null) return null;
   const group = rows.filter((x) => x !== g && (x.front || x.gapS < g.gapS)).sort((x, y) => Number(x.front) - Number(y.front) || y.gapS - x.gapS)[0];
   if (!group || group.unmeasured || (group.km == null && !group.front)) return null;
-  const gapS = group.front ? g.gapS : g.behind?.get(group.groupId);
+  const gapS = g.behind?.get(group.groupId);
   // Kører de lige op, er der ingen afstand at fortælle. Er der længere til gruppen lige foran end til fronten, modsiger målingerne hinanden.
   return gapS == null || gapS < 0.5 || gapS > g.gapS ? null : { group, gapS };
 }
@@ -560,7 +560,8 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       seen.add(t);
       if (isLoose(t, km)) return null;
       const there = gapAt(t, km);
-      if (there != null) return gap - there;
+      // Få tiendedele foran er afrunding: så kører de lige op.
+      if (there != null) return gap - there > -0.5 ? Math.max(0, gap - there) : null;
     }
     return null;
   };
@@ -604,12 +605,20 @@ export function v6FilmClock(story: RaceStory, events: readonly V6ClockEvent[] | 
       const first = known ? nearest : 0;
       const leader = !known ? null : [...soon].sort((x, y) => (Math.abs(x[1] - y[1]) < 0.05 ? 0 : x[1] - y[1]) || Number(y[0].track.attack) - Number(x[0].track.attack) || (y[0].size ?? 0) - (x[0].size ?? 0))[0][0];
       const main = mainGroupId(rows.map((row) => ({ group_id: row.track.id, size: row.size, includes_rest: row.track === rest, gap_s: row.gap - first })));
+      /**
+       * Afstanden til den, der fører nu. Uret måler til den, der førte, da fronten var på stedet, og føringen kan være
+       * skiftet siden. Kender loggen ikke afstanden til den nye, er det urets egen.
+       */
+      const toLeader = (row: (typeof rows)[number]): number => {
+        const now = leader ? behindOf(row.track, leader.track, row.km, row.gap) : null;
+        return now ?? Math.max(0, row.gap - first);
+      };
       return rows.map((row): ReplayGroup => ({
-        groupId: row.track.id, km: row.km, gapS: row === leader ? 0 : Math.max(0, row.gap - first), size: row.size, front: row === leader,
+        groupId: row.track.id, km: row.km, gapS: row === leader ? 0 : toLeader(row), size: row.size, front: row === leader,
         peloton: row.track.id === main, mine: row.mine, riderIds: row.ids, includesRest: row.track === rest,
         unmeasured: row !== leader && isLoose(row.track, row.km),
         behind: new Map(rows.flatMap((other) => {
-          const gap = other !== row && other.gap < row.gap ? behindOf(row.track, other.track, row.km, row.gap) : null;
+          const gap = other !== row ? behindOf(row.track, other.track, row.km, row.gap) : null;
           return gap == null ? [] : [[other.track.id, gap] as const];
         })),
       })).sort((x, y) => Number(y.front) - Number(x.front) || x.gapS - y.gapS || x.groupId.localeCompare(y.groupId));

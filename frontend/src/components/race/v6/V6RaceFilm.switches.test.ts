@@ -196,7 +196,8 @@ test("#6350: med begge kontakter får en angriber sin egen plads på listen, nå
     at(68, 6230, "gap_update", { group_id: "peloton-0", gap_seconds: 110 }),
   ];
   const log = logOf([...events.slice(0, 5), ...events68, ...events.slice(5)]);
-  assert.match(text(true, 69.5, true, log), /0, 1 2 riders Leads 5 1 rider \+1:00 behind 0, 1 7 riders You: 3, 11 /);
+  // Angrebsfilmen har rettet de to første tider efter loggen. Dem har uret ikke målt til den, der fører, så de siger det ikke.
+  assert.match(text(true, 69.5, true, log), /0, 1 2 riders Leads 5 1 rider \+1:00 7 riders You: 3, 11 \+1:50 7, 8 You: 7 \+2:30 behind 0, 1/);
   assert.match(text(false, 69.5, true, log), /0, 1 2 riders Leads 8 riders You: 3, 11 /);
   assert.match(text(true, 67.5, true, log), /0, 1 2 riders Leads 8 riders You: 3, 11 /, "før målingen er han ikke flyttet");
 });

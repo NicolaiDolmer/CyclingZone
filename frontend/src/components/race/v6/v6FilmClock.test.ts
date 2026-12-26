@@ -456,8 +456,8 @@ test("en angriber, hans gamle udbrud har passeret, fører ikke, når feltet hent
   const now = at(clock, caught.exact_time);
   assert.deepEqual([...now.keys()], ["breakaway-0", "peloton-0"]);
   assert.equal(now.get("breakaway-0")?.front, true);
-  // Udbruddet er på vej tilbage fra 16 sekunder ved km 42 til 0 ved km 60, så feltets 116 er 112 til det.
-  assert.deepEqual([Math.round((now.get("peloton-0")?.km ?? 0) * 100) / 100, Math.round(now.get("peloton-0")?.gapS ?? 0)], [54, 112]);
+  // Udbruddet er på vej tilbage fra 16 sekunder ved km 42 til 0 ved km 60. Ved km 54 var det 5,3 efter, så feltets 116 er 111 til det.
+  assert.deepEqual([Math.round((now.get("peloton-0")?.km ?? 0) * 100) / 100, Math.round(now.get("peloton-0")?.gapS ?? 0)], [54, 111]);
   // Henter hans eget udbrud ham, er det forrest, og så er tiden også frontens.
   assert.equal(clockOf(events("breakaway-0")).clock.timeAt(54), caught.exact_time);
 });
@@ -733,7 +733,10 @@ test("en samling i front er selve fronten, også når loggens tid er få sekunde
   // Fire sekunder retter ikke uret. Afstandene er stadig til fronten og ikke til et sted fire sekunder bag den.
   const { clock } = clockOf(caughtAt70(6304, gap(75, "peloton-0", 0), gap(75, "gruppetto-1000", 160)));
   assert.equal(clock.timeAt(70), 6300);
-  assert.ok(Math.abs((at(clock, 6305).get("gruppetto-1000")?.gapS ?? 0) - 160) < 0.5);
+  assert.ok(Math.abs((at(clock, 6470).get("gruppetto-1000")?.gapS ?? 0) - 160) < 0.5);
+  // Lige efter samlingen er gruppen endnu ikke ved km 70. Hvor den er, kom feltet, der nu fører, forbi efter udbruddet.
+  const { km, gapS } = at(clock, 6305).get("gruppetto-1000") as { km: number; gapS: number };
+  assert.ok(km < 70 && Math.abs(gapS - (160 - 120 * (70 - km) / 10)) < 1, `km ${km}: ${gapS}`);
 });
 
 test("samles en gruppe først med en anden på målstregen, nærmer dens afstand sig den, den kommer i mål med", () => {
@@ -852,6 +855,18 @@ test("er gruppen lige foran den, der fører, er tallet det samme som på listen"
   const field = rows.find((g) => g.groupId === "peloton-0") as (typeof rows)[number];
   assert.equal(groupAhead(field, rows)?.gapS, field.gapS);
   assert.equal(groupAhead(rows[0], rows), null, "den, der fører, har ingen foran sig");
+});
+
+test("skifter føringen, er tiden målt til den, der fører nu, og ikke til den, der førte, da fronten var på stedet", () => {
+  // Feltet henter udbruddet ved km 55 og fører. Den bageste gruppe er ved km 50. Dér kom feltet forbi 100 sekunder efter udbruddet.
+  const caught: V6ClockEvent = { km: 55, type: "group_merged", params: { group_id: "breakaway-0", into_group_id: "peloton-0", rider_ids: ["a", "b"], exact_km: 55, exact_time: 55 * 90 } };
+  const events = [...THREE.slice(0, 6), gap(50, "breakaway-0", 0), gap(50, "peloton-0", 100), gap(50, "chase-1", 600), caught, gap(60, "peloton-0", 0), gap(60, "chase-1", 500), END];
+  const time = 50 * 90 + 600;
+  const rows = clockOf(events).clock.groupsAt(time, cast());
+  assert.deepEqual(rows.map((g) => [g.groupId, g.front]), [["peloton-0", true], ["chase-1", false]]);
+  assert.equal(rows[1].km, 50);
+  assert.equal(Math.round(rows[1].gapS), 500);
+  assert.deepEqual(aheadOf(events, time, "chase-1"), ["peloton-0", 500]);
 });
 
 test("kender loggen ikke en af de to afstande, kommer tallet ikke", () => {

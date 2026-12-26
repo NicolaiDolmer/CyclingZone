@@ -355,8 +355,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const leading = clock ? groups.find((g) => g.front) : undefined;
   /** Inde i en sætning står feltet med lille. */
   const nameInText = (g: ReplayGroup) => (g.peloton ? t("raceFilm:gapPeloton") : groupName(g));
-  /** Hvem gruppens tid er målt til: altid den, der fører. */
-  const gapReference = (g: ReplayGroup) => (leading && !g.front && !g.unmeasured ? t("raceFilm:gapBehind", { group: nameInText(leading) }) : null);
+  /** Hvem gruppens tid er målt til: den, der fører nu. Kender uret ikke netop det tal, siger rækken det ikke. */
+  const gapReference = (g: ReplayGroup) => (leading && !g.front && !g.unmeasured && g.behind?.get(leading.groupId) === g.gapS ? t("raceFilm:gapBehind", { group: nameInText(leading) }) : null);
   /** Afstanden til din egen rytter kendes først, når han selv er fremme. Har man læst den, forsvinder den ikke af et klik på linjen. */
   const ownGapShown = (l: V6SplitLine) => time == null || ownGapReadId === l.id || ownPassageKnown(l, time);
   const filmTitle = t("raceFilm:title");
