@@ -275,7 +275,7 @@ export function finishOwnRace5574(rt: OwnRace5574, state: EngineState, km: numbe
     if (helper.everActive || !racing(state, helper.riderId)) continue;
     const { riderId, captainId, blocked } = helper;
     const own = groupOf(state, riderId), captain = captainId === null ? undefined : groupOf(state, captainId);
-    const behind = captainId !== null && !racing(state, captainId) ? Infinity : own && captain && own.id !== captain.id ? captain.gap_seconds - own.gap_seconds : 0;
+    const behind = own && captain && own.id !== captain.id ? captain.gap_seconds - own.gap_seconds : 0;
     // Foran i et udbrud eller et angreb er kaptajnen ikke sat, bare bagved.
     const ahead = !!own && (own.kind === "breakaway" || isAttackGroup7635(own, rt.front.attackGroups));
     const real = HELPER_OWN_RACE_5574_TUNING.minGapSeconds;

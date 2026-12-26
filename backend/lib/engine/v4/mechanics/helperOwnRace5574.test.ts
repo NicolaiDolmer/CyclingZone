@@ -221,6 +221,11 @@ test("#5574 linjen efter etapen navngiver den leder, der blev hjulpet i stedet, 
   const away = rig();
   away.at(ahead, 4);
   assert.deepEqual(raw(away, ahead).map((p) => p.reason), ["captain_not_dropped"]);
+  // Udgik kaptajnen paa det sidste stykke, blev han heller ikke sat.
+  const late = rig();
+  late.at(together, 4);
+  late.out.push("cap");
+  assert.deepEqual(late.finish([[0, ["front", "h1", "h2"]]]).map((e) => e.reason), ["captain_not_dropped"]);
 });
 
 test("#5574 virkning: fri rolle og Koer for resultatet overalt, ogsaa for en hjaelper uden plan; andre roeres ikke", () => {
