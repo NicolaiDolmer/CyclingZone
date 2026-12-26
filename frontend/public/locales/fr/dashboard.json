@@ -73,11 +73,11 @@
     "items": {
       "squad": {
         "title": "Constitue ton effectif",
-        "desc": "Deux courses peuvent avoir lieu le même jour, et un coureur ne peut en courir qu'une. Enchéris pour avoir assez de coureurs pour les deux."
+        "desc": "Un coureur ne peut pas disputer deux courses le même jour de course. Enchéris pour avoir assez de coureurs pour toutes."
       },
       "training": {
         "title": "Fixe le plan d'entraînement",
-        "desc": "Les plans d'entraînement appartiennent à une seule saison, celui de la saison dernière ne s'applique donc plus."
+        "desc": "Tes plans d'entraînement de la saison dernière t'ont suivi. Vérifie qu'ils conviennent toujours à tes coureurs."
       },
       "board": {
         "title": "Signe ton plan de la direction",
