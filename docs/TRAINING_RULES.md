@@ -1838,9 +1838,9 @@ Kontakt `training_day_override_8592` (off | beta | on), seedet off; tænding er 
 - **Prognoser:** `GET /forecast` og `GET /forecast/week` får datoens valg (`dateOverride` pr. rytter i dag, `dayOverrides` pr. dag i ugen) og regner med samme forrang.
 - **Kontakten off:** motoren er bit-identisk med en frossen kopi af merge-basen (`backend/lib/trainingDayOverride8592.golden.json`), og API'et afviser skrivning med 409 `feature_disabled`.
 
-### 13.13 Gradvis aldring: ét point ad gangen gennem sæsonen (#8531; bag slukket kontakt)
+### 13.13 Gradvis aldring: ét point ad gangen gennem sæsonen (#8531)
 
-Kontakt `gradual_aging_8531` (kun `on` tænder), seedet off; tænding er ejer-only og skal ske før sæsonskiftet. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
+Kontakt `gradual_aging_8531` (kun `on` tænder), tændt 26/12 før skiftet til sæson 7. En ændring er ejer-only. Ejerbeslutninger 16/12 og 22/12 på #8531. Kode: `backend/lib/gradualAging8531.ts`, `database/2026-12-22-8531-gradual-aging.sql`.
 
 - **Skiftet:** samme beregning som før. Faldet gemmes i `rider_aging_plan` (ét point pr. række) i samme transaktion som rytterens udviklingslog; evnerne røres ikke. Lofter, pension og varsler er uændrede. Det gælder alle ryttere ens, også på AI-hold og uden kontrakt (ejer 23/12). Kun ryttere, der går på pension i skiftet, får hele faldet straks.
 - **Fordelingen:** fast pr. rytter og sæson, jævnt over sæsonens løbsdatoer undtagen den sidste. Planen følger rytteren ved salg, frigivelse og kontrakt.

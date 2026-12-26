@@ -832,16 +832,14 @@ features:
     area: market
     title_en: Auctions across season change
     title_da: Auktioner kører hen over sæsonskiftet
-    state: building
+    state: live
     flag: auctions_cross_season_8875
     # Databasen afviser den sammen med auction_no_fall_9390: 9390 udskyder loennen for et hold, der foerer en
     # auktion, saa ens hold behandles forskelligt.
     ssot: docs/TRANSFER_MARKET_RULES.md
     epic: 8875
-    verified: 2026-12-22
-    decision: ejer-beslutning
-    decide_by: 2026-12-26
-    note: "Slukket."
+    verified: 2026-12-26
+    note: "On for alle før sæsonskiftet 26/12 (ejer-ja)."
 
   - id: settle-race-session-after-stage
     area: training
@@ -953,15 +951,13 @@ features:
     area: squad
     title_en: Page titles that match the menu
     title_da: Sidetitler som menuen
-    state: beta
+    state: live
     flag: titles_tabcounts_9447
     epic: 9447
-    verified: 2026-12-25
-    note: "Beta fra 25/12 (ejer-ja). Kun titler; fanetal, Dashboard, Mit Hold, U23 og Junior som i dag (ejer 25/12)."
+    verified: 2026-12-26
+    note: "On for alle (ejer-ja). Beta fra 25/12. Kun titler; fanetal, Dashboard, Mit Hold, U23 og Junior som før (ejer 25/12)."
     roadmap_en: "Page titles that match the menu: a page now has the same name at the top as in the menu, such as Watchlist."
     roadmap_da: "Sidetitler som i menuen: en side har nu samme navn øverst som i menuen, for eksempel Ønskeliste."
-    decision: ejer-beslutning
-    decide_by: 2027-01-31
 
   - id: keyboard-shortcuts-6915
     area: squad
@@ -979,15 +975,13 @@ features:
     area: squad
     title_en: Empty pages with real content
     title_da: Tomme sider med rigtigt indhold
-    state: beta
+    state: live
     flag: empty_states_9447
     epic: 9447
-    verified: 2026-12-25
-    note: "Beta fra 25/12 (ejer-ja). Ønskeliste, Transfers og rytterdatabasen."
+    verified: 2026-12-26
+    note: "On for alle (ejer-ja). Beta fra 25/12. Ønskeliste, Transfers og rytterdatabasen."
     roadmap_en: "Empty pages that help you: an empty watchlist shows riders on auction now, and Sent offers shows riders other teams have for sale."
     roadmap_da: "Tomme sider, der hjælper dig: en tom ønskeliste viser ryttere på auktion lige nu, og Sendte tilbud viser ryttere, som andre hold har til salg."
-    decision: ejer-beslutning
-    decide_by: 2027-01-31
 
   - id: contracts
     area: squad
@@ -1184,14 +1178,12 @@ features:
     area: training
     title_en: Injuries heal over the off-season
     title_da: Skader heler i sæsonpausen
-    state: building
+    state: live
     flag: season_injury_reset_mode
     ssot: docs/TRAINING_RULES.md
     epic: 5865
-    verified: 2026-11-25
+    verified: 2026-12-26
     note: "clear i prod siden 25/11."
-    decision: goer-faerdigt
-    decide_by: 2026-11-28
 
   - id: training-programs
     area: training
@@ -1753,13 +1745,12 @@ features:
     area: training
     title_en: Gradual aging
     title_da: Gradvis aldring
-    state: building
+    state: live
+    flag: gradual_aging_8531
     ssot: docs/TRAINING_RULES.md
     epic: 8531
-    verified: 2026-12-22
-    note: "Nøgle gradual_aging_8531, off. Tændes før skiftet 26/12 kl. 17 efter ejer-ja, ellers sker aldringen på én gang som før."
-    decision: taend
-    decide_by: 2026-12-26
+    verified: 2026-12-26
+    note: "On siden 26/12, før sæsonskiftet (ejer-ja)."
 
   - id: rider-history
     area: training
