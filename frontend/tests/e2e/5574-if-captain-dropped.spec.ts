@@ -154,7 +154,10 @@ test("#5574: lukker reglen, mens holdets plan kopieres til flere etaper, siger s
   await page.getByTestId("team-plan-gc").locator("visible=true").click();
   if (phone) await page.getByTestId("tactics-phone-plan-field").click();
   await page.getByTestId("team-plan-same-type").locator("visible=true").click();
-  await page.getByRole("button", { name: "Gem taktik", exact: true }).filter({ visible: true }).first().click();
+  // Linjen "Etape 3 har ændringer" kom ind over ordrerne, og WebKit retter først rulningen ved næste bevægelse: hen på knappen, så tryk.
+  const save = page.getByRole("button", { name: "Gem taktik", exact: true }).filter({ visible: true }).first();
+  await save.hover();
+  await save.click();
   await expect(page.getByTestId("team-plan-multi-stage")).toHaveCount(0);
   expect(saved.at(-1)?.riders.find((r) => r.rider_id === "r2")?.if_captain_dropped, "valget var med, da der blev gemt").toBe("own_race");
   const orders = await openRider(page, panel, phone, "r2");
