@@ -430,7 +430,7 @@ export default function WatchlistPage() {
     {
       ...sheet.team, header: t("thTeam"), sortKey: "team_id",
       render: (entry) => (standard
-        ? <span className="inline-block w-max max-w-28 break-words leading-tight"><TeamCell team={entry.rider.team} freeLabel={t("teamFree")} /></span>
+        ? <span className="inline-block w-max max-w-28 whitespace-normal break-words leading-tight"><TeamCell team={entry.rider.team} freeLabel={t("teamFree")} /></span>
         : <TeamCell team={entry.rider.team} freeLabel={t("teamFree")} />),
     },
     {

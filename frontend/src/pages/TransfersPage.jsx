@@ -2262,7 +2262,8 @@ export default function TransfersPage() {
               {/* #4628: introteksten er flyttet til Hjaelp (help.json). */}
               {/* #2451: bulk-prisredigering — editoren vises kun når noget er markeret. */}
               {selectedListingIds.size > 0 && (
-                <div className={standardDesktop ? "sticky top-2 z-dropdown" : "contents"}>
+                // I lave vinduer (telefon på tværs) er feltet højere end pladsen: dér ruller det med, så "Anvend" kan nås.
+                <div className={standardDesktop ? "[@media(min-height:640px)]:sticky top-2 z-dropdown" : "contents"}>
                   <BulkPriceEditor
                     selectedListings={selectedListings}
                     onApply={handleBulkApply}

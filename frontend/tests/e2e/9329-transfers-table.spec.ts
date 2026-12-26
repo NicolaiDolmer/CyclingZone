@@ -291,6 +291,15 @@ test.describe("computer", () => {
     await expect(answer).toBeInViewport({ ratio: 1 });
   });
 
+  test("kontakten tændt: i et lavt vindue kan Anvend i prisfeltet nås", async ({ page }) => {
+    await setup(page, { flagOn: true, storedPrefs: { [PREF_KEY]: "" } });
+    await openMarket(page, 740, 360);
+    await page.getByTestId("market-select-all").click();
+    await page.getByTestId("bulk-price-value").fill("5");
+    // Prøven ruller som en spiller og kræver, at intet (fx bundmenuen) dækker knappen.
+    await page.getByTestId("bulk-price-apply").click({ trial: true, timeout: 5_000 });
+  });
+
   test("kontakten tændt: i et vindue under 768 px står tællelinjen og skinnen over bundmenuen", async ({ page }) => {
     await setup(page, { flagOn: true, storedPrefs: { [PREF_KEY]: "" } });
     await openMarket(page, 720, 900);
