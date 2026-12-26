@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase.ts";
 import { ABILITY_SELECT, flattenAbilities } from "../lib/abilities.js";
 import { TrainingPlanWrites } from "../lib/instantFeedback.ts";
@@ -87,20 +87,34 @@ export function rosterQuery(runtime: DataRuntime, scope: DataScope) {
 const NO_RIDERS: DataRecord[] = [];
 export function useTrainingRoster() {
   const { runtime, scope } = useViewerScope();
-  const { data, loading, fresh, failed, refreshFailed, refresh } = usePageRead<DataRecord[]>({ runtime, scope, ...rosterQuery(runtime, scope) });
-  return { riders: data ?? NO_RIDERS, ridersLoading: loading, fresh, failed: failed || refreshFailed, refresh };
+  const { data, loading, fresh, failed, refreshFailed, reading, refresh } = usePageRead<DataRecord[]>({ runtime, scope, ...rosterQuery(runtime, scope) });
+  return { riders: data ?? NO_RIDERS, ridersLoading: loading, fresh, failed: failed || refreshFailed, reading, refresh };
 }
 
-/** "Træn nu"-knappens sidste svar, så et genbesøg ikke venter på det første tjek. Trykket tjekker selv igen. */
-export function useRememberedTrainNow<T>() {
+/** En lille ting på Træning, der huskes til næste besøg i samme login. */
+function useRemembered<T>(name: "trainNow" | "raceNote") {
   const { runtime, scope } = useViewerScope();
   const { generation, viewerId } = scope;
   const read = useCallback(() => (viewerId === null ? undefined
-    : runtime.client.getQueryData<T>(queryKeys.training.trainNow({ generation, viewerId, teamId: null, ready: true }))),
-  [runtime, generation, viewerId]);
+    : runtime.client.getQueryData<T>(queryKeys.training[name]({ generation, viewerId, teamId: null, ready: true }))),
+  [name, runtime, generation, viewerId]);
   const write = useCallback((status: T) => {
     if (viewerId === null || runtime.scope().generation !== generation) return;
-    runtime.client.setQueryData(queryKeys.training.trainNow({ generation, viewerId, teamId: null, ready: true }), status);
-  }, [runtime, generation, viewerId]);
+    runtime.client.setQueryData(queryKeys.training[name]({ generation, viewerId, teamId: null, ready: true }), status);
+  }, [name, runtime, generation, viewerId]);
   return useMemo(() => ({ read, write }), [read, write]);
+}
+
+/** "Træn nu"-knappens sidste svar, så et genbesøg ikke venter på det første tjek. Trykket tjekker selv igen. */
+export const useRememberedTrainNow = <T>() => useRemembered<T>("trainNow");
+
+/**
+ * Prognosen til linjen om løb over fanerne. Mens besøgets egen er undervejs, vises linjen fra sidst, så
+ * den ikke først kommer bagefter og skubber fanerne ned. Rytternes tal i fanerne bruger aldrig den gamle.
+ */
+export function useRaceNoteForecast<T>(forecast: T | null, waiting: boolean): T | null {
+  const { read, write } = useRemembered<T | null>("raceNote");
+  const [last] = useState(read);
+  useEffect(() => { if (!waiting) write(forecast); }, [waiting, forecast, write]);
+  return waiting ? forecast ?? last ?? null : forecast;
 }

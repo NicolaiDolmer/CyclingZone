@@ -16,7 +16,7 @@ import RiderLink from "../components/RiderLink.jsx";
 import RiderBadges from "../components/rider/RiderBadges.jsx";
 import { useTraining } from "../lib/useTraining.js";
 import RefreshStatus from "../components/ui/RefreshStatus.tsx";
-import { useRememberedTrainNow, useTrainingRoster } from "../data/trainingData.ts"; // #8389
+import { useRaceNoteForecast, useRememberedTrainNow, useTrainingRoster } from "../data/trainingData.ts"; // #8389
 import { useTrainingHistory } from "../lib/useTrainingHistory.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../lib/reloadGate.js";
 import { useScouting } from "../lib/useScouting.js";
@@ -378,6 +378,7 @@ export default function TrainingPage() {
   // #5933: "Fatigue tonight: approx. X". Hentes igen hver gang planen eller
   // dagsvalget ændrer sig, så tallet følger felterne live før dagen bekræftes.
   const fatigueForecast = useFatigueForecast({ enabled: programs.cellsEnabled });
+  const raceNoteForecast = useRaceNoteForecast(fatigueForecast.forecast, programs.status === "loading" || (programs.cellsEnabled && !fatigueForecast.answered));
   const reloadForecast = fatigueForecast.reload;
   const reloadDays = useCallback(() => { reloadWeek(); reloadForecast(); }, [reloadWeek, reloadForecast]);
   useEffect(() => { reloadForecast(); }, [reloadForecast, riderWeekPlans, weekPlan, training.plans, todayRun, training.readAt]);
@@ -1222,7 +1223,7 @@ export default function TrainingPage() {
         <ErrorState
           title={t("pageLoadError")}
           description={t("pageLoadErrorBody")}
-          action={<Button variant="secondary" size="sm" onClick={() => { training.refresh(); roster.refresh(); }}>{t("dailyReceipt.retry")}</Button>}
+          action={<Button variant="secondary" size="sm" loading={training.reading || roster.reading} onClick={() => { training.refresh(); roster.refresh(); }}>{t("dailyReceipt.retry")}</Button>}
         />
       </div>
     );
@@ -1253,7 +1254,7 @@ export default function TrainingPage() {
       {trainNowMomentOpen && <Suspense fallback={null}><TrainNowMoment open onClose={() => setTrainNowMomentOpen(false)}
         onOpenReport={() => { setTrainNowMomentOpen(false); setReportKey((k) => k + 1); setTab("report"); }} runs={receiptRuns} roster={riders}
         seasonYear={seasonYear} tickDate={trainNow.status.tickDate} result={trainNow.result} /></Suspense>}
-      <RaceSessionNote forecast={fatigueForecast.forecast} className="mb-3" />
+      <RaceSessionNote forecast={raceNoteForecast} className="mb-3" />
       {/* #6740: the press locks every rider for today, so a race below the start floor
           can no longer be topped up and the team will not start. Asked once, here. */}
       <Modal

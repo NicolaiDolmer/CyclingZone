@@ -16,7 +16,7 @@ const API = import.meta.env.VITE_API_URL;
 export function useTraining() {
   // #8389: svaret bor i datalaget. Det sidst sete vises straks, det friske hentes ved hvert besøg,
   // og et gem retter det huskede svar (`patch`), så siden aldrig viser en plan fra før gemmet.
-  const { data, fresh, loading, failed: loadError, refreshFailed, readAt, refresh, whenFresh, patch, writes: planWrites } = useTrainingData();
+  const { data, fresh, loading, failed: loadError, refreshFailed, reading, readAt, refresh, whenFresh, patch, writes: planWrites } = useTrainingData();
   const view = useMemo(() => trainingView(data), [data]);
   const { plans } = view;
   const [queuedIds, setSavingIds] = useState(() => new Set());
@@ -268,7 +268,7 @@ export function useTraining() {
   return {
     ...view,
     // `fresh`: svaret er hentet til dette besøg. `refreshFailed`: det viste er fra sidst, og det friske udeblev.
-    fresh, refreshFailed, readAt,
+    fresh, refreshFailed, reading, readAt,
     loading, loadError, savingIds, pendingChoices, running, bulkApplying, savingWeekPlan, savingRiderWeekPlanId,
     setPlan, setPlanBulk, clearPlan, planFor, runToday, refresh, setWeekPlan, clearWeekPlan,
     queuePlanWrite, writeWithDraft, // #9173: dagens valg gemmes i samme kø

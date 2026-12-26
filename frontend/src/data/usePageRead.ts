@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useQuery, type QueryFunction, type QueryKey } from "@tanstack/react-query";
-import { ensureFresh, isFresh, patchData, visitStart } from "./pageRead.ts";
+import { answeredAt, ensureFresh, failedAt, isFresh, patchData, visitStart } from "./pageRead.ts";
 import { queryOptions } from "./queryPolicy.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
 
@@ -41,18 +41,23 @@ export function usePageRead<T>({ runtime, scope, queryKey, queryFn }: {
   const patch = useCallback((change: (data: T) => T) => patchData(client, read.queryKey, change), [client, read]);
   const hasData = query.data !== undefined;
   const settled = query.isFetchedAfterMount;
+  // `isFetching` læses ved hver tegning: den skifter, når en læsning slutter, også når svaret er magen til.
+  const { isFetching } = query;
+  const answered = answeredAt(client, queryKey);
   return {
     data: query.data,
     /** Svaret er hentet til dette besøg. */
-    fresh: hasData && query.dataUpdatedAt >= start,
+    fresh: hasData && answered >= start,
     loading: !scope.ready || (signedIn && !hasData && !settled),
     /** Intet at vise, fordi læsningen fejlede. */
     failed: !hasData && settled,
     /** Det viste er fra sidst, og det friske kunne ikke hentes. */
     // Står, til et svar lykkes, så et nyt forsøg ikke skifter siden frem og tilbage.
-    refreshFailed: hasData && query.dataUpdatedAt < start && query.errorUpdatedAt >= start,
-    /** Hvornår det viste blev hentet. Skifter ved hver genindlæsning, også når indholdet er ens. */
-    readAt: query.dataUpdatedAt,
+    refreshFailed: hasData && answered < start && failedAt(client, queryKey) >= start,
+    /** Der hentes lige nu, også når spilleren selv prøver igen. */
+    reading: isFetching,
+    /** Løbenummeret på det viste svar. Skifter ved hver genindlæsning, også når indholdet er ens. */
+    readAt: answered,
     refresh,
     whenFresh,
     patch,

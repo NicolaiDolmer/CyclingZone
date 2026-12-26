@@ -1,9 +1,10 @@
-import { markPrefetched } from "./pageRead.ts";
+import { dropPrefetched, elapsed, markPrefetched, READ_NOW } from "./pageRead.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
 import { selectionQuery } from "./selectionData.ts";
 import { rosterQuery, trainingQuery } from "./trainingData.ts";
 import { appRuntime } from "./useDataScope.ts";
 import type { PageIntent } from "../lib/pageIntent.ts";
+import { onWrite } from "../lib/selectionChanged.ts";
 
 // #8009: hent den side, spilleren er på vej til. Hentes kun til et tydeligt tegn (musen hviler på
 // linket, eller fingeren rører det; se pageIntent.ts), og aldrig oftere end her:
@@ -20,7 +21,7 @@ export function readsFor(runtime: DataRuntime, scope: DataScope, intent: PageInt
     : [selectionQuery(runtime, scope, intent.raceId)];
 }
 
-export function createPrefetcher(runtime: () => DataRuntime, now: () => number = Date.now) {
+export function createPrefetcher(runtime: () => DataRuntime, now: () => number = elapsed) {
   let recent: Array<{ id: string; at: number }> = [];
   return (intent: PageIntent): boolean => {
     const active = runtime();
@@ -34,10 +35,13 @@ export function createPrefetcher(runtime: () => DataRuntime, now: () => number =
     for (const read of readsFor(active, scope, intent)) {
       markPrefetched(active.client, read.queryKey, at);
       // Uden forbindelse skal den fejle med det samme: siden slutter sig til den og ville ellers vente i stilhed.
-      void active.client.prefetchQuery({ ...read, staleTime: 0, retry: false, networkMode: "always" });
+      void active.client.prefetchQuery({ ...read, ...READ_NOW });
     }
     return true;
   };
 }
 
 export const prefetchPage = createPrefetcher(appRuntime);
+
+// Gemmer spilleren noget (også "Træn nu"), er en ubrugt forudhentning måske fra før gemmet.
+if (typeof window !== "undefined") onWrite(() => dropPrefetched(appRuntime().client));

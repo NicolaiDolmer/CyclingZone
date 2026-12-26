@@ -154,6 +154,7 @@ export default function RaceSelectionPanel({
   const [fresh, setFresh] = useState(false);
   // Det sidst sete blev vist, men det friske kunne ikke hentes: så siger panelet det og kan prøve igen.
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false); // et nyt forsøg er i gang
   const loginRef = useRef(0); // login'et bag det friske svar
   const showSelection = useCallback((body) => {
     setData(body);
@@ -208,6 +209,7 @@ export default function RaceSelectionPanel({
     const generation = generationRef.current;
     setFresh(false);
     setRefreshFailed(false);
+    setRetrying(false);
     setStatus("idle");
     // #5098 (CodeRabbit): autoStatus manglede her. Et forældet auto-udtag der
     // returnerede på stale-guarden efterlod "loading" stående, og `busy` låste
@@ -232,6 +234,12 @@ export default function RaceSelectionPanel({
     });
     return () => { generationRef.current += 1; };
   }, [raceId, loadSelection, showSelection]);
+  async function retryRefresh() {
+    const generation = generationRef.current;
+    setRetrying(true);
+    await loadSelection();
+    if (generation === generationRef.current) setRetrying(false);
+  }
   // Et gem eller en genindlæsning er nu det sidst sete, så næste besøg åbner på den.
   useEffect(() => {
     if (fresh && data && data.race?.id === raceId) rememberSelection(raceId, data, loginRef.current);
@@ -239,6 +247,17 @@ export default function RaceSelectionPanel({
 
   // Flag OFF eller løbet ikke længere åbent → intet panel.
   if (!data?.enabled || data.race?.status !== "scheduled") return null;
+
+  // #9392: det friske svar udeblev. Står før alle visninger nedenfor, så ingen af dem (forkert pulje,
+  // stillede ikke op, afmeldt) viser den gamle besked uden at sige, at den er gammel.
+  if (refreshFailed && !fresh) {
+    return (
+      <ErrorState
+        title={t("racePage.team.loadError")}
+        action={<Button variant="secondary" size="sm" loading={retrying} onClick={retryRefresh}>{t("selection.retry")}</Button>}
+      />
+    );
+  }
 
   // #1954: løbet hører til en anden pulje/division end spillerens egen. Backend
   // afviser alligevel et gem (409 selection_wrong_pool), så vis en tydelig read-only
@@ -600,15 +619,6 @@ export default function RaceSelectionPanel({
     const reloaded = await loadSelection();
     if (isStale(gen)) return;
     setAutoStatus(reloaded ? "idle" : "reloadFailed");
-  }
-
-  if (refreshFailed && !fresh) {
-    return (
-      <ErrorState
-        title={t("racePage.team.loadError")}
-        action={<Button variant="secondary" size="sm" onClick={() => { loadSelection(); }}>{t("selection.retry")}</Button>}
-      />
-    );
   }
 
   return (

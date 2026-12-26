@@ -75,6 +75,7 @@ export const queryKeys = Object.freeze({
     me: viewer("training:me"),
     roster: viewer("training:roster"),
     trainNow: viewer("training:train-now"),
+    raceNote: viewer("training:race-note"),
   }),
   raceCentre: Object.freeze({
     schedule: open("race-centre:schedule"),

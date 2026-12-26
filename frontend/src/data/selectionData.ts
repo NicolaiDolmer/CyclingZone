@@ -1,6 +1,6 @@
 import { onSelectionChanged } from "../lib/selectionChanged.ts";
 import { DataError, record, type DataRecord } from "./apiQuery.ts";
-import { visitStart, isFresh } from "./pageRead.ts";
+import { visitStart, isFresh, READ_NOW } from "./pageRead.ts";
 import { queryKeys } from "./queryKeys.ts";
 import type { DataRuntime, DataScope } from "./queryRuntime.ts";
 import { apiRead, appRuntime } from "./useDataScope.ts";
@@ -75,7 +75,7 @@ export async function readSelection(raceId: string, { visit = false } = {}, runt
     // En læsning fra før ændringen må ikke blive svaret.
     await client.cancelQueries({ queryKey: query.queryKey, exact: true });
   }
-  const read = () => client.fetchQuery({ ...query, staleTime: 0, retry: false, networkMode: "always" });
+  const read = () => client.fetchQuery({ ...query, ...READ_NOW });
   try {
     return await read();
   } catch (error) {

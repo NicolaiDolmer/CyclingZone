@@ -210,17 +210,17 @@ test("#4375 flag on: racingToday leveres uændret (badgen kommer tilbage når ud
 
 // ── Frontendens side af kontrakten ──────────────────────────────────────────
 // Feltet forsvinder helt fra responsen. Klienten må derfor ikke antage at det
-// findes: useTraining normaliserer med `?? {}`. R5-rækkernes badge og valg
+// findes: trainingView normaliserer med `?? {}`. R5-rækkernes badge og valg
 // testes gennem den aktive flade i training-race-day.spec.js.
 
-test("#4375 useTraining normaliserer et manglende racingToday-felt til et tomt opslag", () => {
-  const useTrainingSource = readFileSync(
-    resolve(__dirname, "../../frontend/src/lib/useTraining.js"),
+test("#4375 klienten normaliserer et manglende racingToday-felt til et tomt opslag", () => {
+  const viewSource = readFileSync(
+    resolve(__dirname, "../../frontend/src/lib/trainingView.ts"),
     "utf8",
   );
   assert.match(
-    useTrainingSource,
-    /setRacingToday\(data\.racingToday \?\? \{\}\)/,
+    viewSource,
+    /\bracingToday: data\.racingToday \?\? \{\}/,
     "manglende felt skal give samme tomme state som et tomt felt",
   );
 });

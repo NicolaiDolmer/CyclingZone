@@ -122,7 +122,8 @@ async function openPage() {
   const view = renderHook(usePage);
   await waitFor(() => {
     expect(view.result.current.choices.enabled).not.toBeNull();
-    expect(view.result.current.training.loading).toBe(false);
+    // #8389: det huskede svar vises med det samme; siden er først åben, når besøgets eget svar er her.
+    expect(view.result.current.training.fresh).toBe(true);
     expect(view.result.current.forecast.forecast).not.toBeNull();
   });
   world.log.length = 0;

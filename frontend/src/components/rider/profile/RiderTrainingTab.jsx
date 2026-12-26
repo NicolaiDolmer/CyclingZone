@@ -653,7 +653,7 @@ export default function RiderTrainingTab({ rider, training, trainingHistory, pro
     return (
       <ErrorState
         title={t("profile.training.actionErrors.network")}
-        action={<Button size="sm" variant="secondary" onClick={() => training.refresh()}>{t("page.retry")}</Button>}
+        action={<Button size="sm" variant="secondary" loading={training.reading} onClick={() => training.refresh()}>{t("page.retry")}</Button>}
       />
     );
   }

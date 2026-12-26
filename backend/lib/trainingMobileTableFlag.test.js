@@ -91,11 +91,11 @@ test("#3643 wiring: /api/training/me laeser flaget med readFlagStage + evaluateF
 });
 
 test("#3643 wiring: klienten normaliserer et manglende felt til false", () => {
-  const useTrainingSource = readFileSync(
-    resolve(__dirname, "../../frontend/src/lib/useTraining.js"),
+  const viewSource = readFileSync(
+    resolve(__dirname, "../../frontend/src/lib/trainingView.ts"),
     "utf8",
   );
-  assert.match(useTrainingSource, /setMobileTable\(data\.mobileTable === true\)/);
+  assert.match(viewSource, /\bmobileTable: data\.mobileTable === true\b/);
 });
 
 test("#3643 migration: raekken oprettes idempotent i stadie beta (ejer 19/9)", () => {

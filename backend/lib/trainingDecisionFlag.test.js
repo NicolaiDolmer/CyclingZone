@@ -59,8 +59,8 @@ test("wiring: /api/training/me laeser flaget server-side og sender en bar boolea
 });
 
 test("wiring: klienten normaliserer et manglende felt til false", () => {
-  const useTrainingSource = readFileSync(resolve(__dirname, "../../frontend/src/lib/useTraining.js"), "utf8");
-  assert.match(useTrainingSource, /setDecisionCard\([^\n]*\.decisionCard === true\)/);
+  const viewSource = readFileSync(resolve(__dirname, "../../frontend/src/lib/trainingView.ts"), "utf8");
+  assert.match(viewSource, /\bdecisionCard: data\.decisionCard === true\b/);
 });
 
 test("migration: raekken oprettes idempotent i stadie off", () => {

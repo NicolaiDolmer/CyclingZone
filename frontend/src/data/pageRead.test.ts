@@ -6,8 +6,9 @@ import { registerHooks } from "node:module";
 import { onlineManager } from "@tanstack/react-query";
 import { transformSync } from "rolldown/utils";
 import { createDataRuntime } from "./queryRuntime.ts";
-import { ensureFresh, isFresh, markPrefetched, patchData, PREFETCH_USABLE_MS, visitStart } from "./pageRead.ts";
+import { answeredAt, dropPrefetched, ensureFresh, isFresh, markPrefetched, patchData, PREFETCH_USABLE_MS, visitStart } from "./pageRead.ts";
 import { queryKeys } from "./queryKeys.ts";
+import { onWrite } from "../lib/selectionChanged.ts";
 
 // Vite sætter import.meta.env; node gør ikke. Intet kald når et netværk: der er intet login-token.
 const ENV = '({ DEV: false, VITE_API_URL: "", VITE_SUPABASE_URL: "http://localhost:54321", VITE_SUPABASE_ANON_KEY: "test" })';
@@ -30,6 +31,7 @@ const loader = registerHooks({
 const { createPrefetcher, MAX_PER_MINUTE, readsFor } = await import("./prefetchPages.ts");
 const { forgetSelections, readSelection, rememberSelection, rememberedSelection } = await import("./selectionData.ts");
 const { keepNewerPlans, trainingWrites } = await import("./trainingData.ts");
+const { apiFetch } = await import("../lib/apiFetch.ts");
 loader.deregister();
 
 const signedIn = (viewer = "viewer-a") => { const runtime = createDataRuntime({ gcTime: Infinity }); runtime.setViewer(viewer); return runtime; };
@@ -49,7 +51,7 @@ test("et husket svar er ikke friskt ved et nyt besøg, og handlingen venter på 
 test("kan det friske ikke hentes, må handlingen ikke sendes, og det gamle bliver stående", async () => {
   const { client } = signedIn();
   client.setQueryData(["x"], "gammel", { updatedAt: 1 });
-  assert.equal(await ensureFresh(client, { queryKey: ["x"], queryFn: async () => { throw new Error("nede"); } }, Date.now()), false);
+  assert.equal(await ensureFresh(client, { queryKey: ["x"], queryFn: async () => { throw new Error("nede"); } }, visitStart(client, ["x"])), false);
   assert.equal(client.getQueryData(["x"]), "gammel");
 });
 
@@ -57,18 +59,63 @@ test("uden forbindelse fejler ventetiden med det samme i stedet for at stå stil
   const { client } = signedIn();
   onlineManager.setOnline(false);
   try {
-    assert.equal(await ensureFresh(client, { queryKey: ["x"], queryFn: async () => { throw new Error("offline"); } }, Date.now()), false);
+    assert.equal(await ensureFresh(client, { queryKey: ["x"], queryFn: async () => { throw new Error("offline"); } }, visitStart(client, ["x"])), false);
   } finally { onlineManager.setOnline(true); }
   assert.match(readFileSync(new URL("./usePageRead.ts", import.meta.url), "utf8"), /networkMode: "always"/);
 });
 
-test("en forudhentning tæller som besøgets svar én gang og kun kort", () => {
+const prefetched = async (at: number) => {
   const { client } = signedIn();
-  markPrefetched(client, ["x"], 1_000);
-  assert.equal(visitStart(client, ["x"], 1_500), 1_000);
-  assert.equal(visitStart(client, ["x"], 1_600), 1_600, "næste besøg henter igen");
-  markPrefetched(client, ["x"], 1_000);
-  assert.equal(visitStart(client, ["x"], 1_001 + PREFETCH_USABLE_MS), 1_001 + PREFETCH_USABLE_MS);
+  markPrefetched(client, ["x"], at);
+  await client.prefetchQuery({ queryKey: ["x"], queryFn: async () => "forud" });
+  return client;
+};
+const freshAtVisit = (client: Awaited<ReturnType<typeof prefetched>>, now: number) => isFresh(client, ["x"], visitStart(client, ["x"], now));
+
+test("en forudhentning tæller som besøgets svar én gang og kun kort", async () => {
+  const client = await prefetched(1_000);
+  assert.equal(freshAtVisit(client, 1_500), true);
+  assert.equal(freshAtVisit(client, 1_600), false, "næste besøg henter igen");
+  assert.equal(freshAtVisit(await prefetched(1_000), 1_001 + PREFETCH_USABLE_MS), false);
+});
+
+test("har spilleren gemt noget siden, fx Træn nu, tæller en forudhentning ikke, heller ikke en undervejs", async () => {
+  const done = await prefetched(1_000);
+  dropPrefetched(done);
+  assert.equal(freshAtVisit(done, 1_100), false);
+
+  const { client } = signedIn();
+  markPrefetched(client, ["x"]);
+  let answer: (value: string) => void = () => {};
+  void client.prefetchQuery({ queryKey: ["x"], queryFn: () => new Promise<string>((resolve) => { answer = resolve; }) });
+  dropPrefetched(client);
+  const start = visitStart(client, ["x"]);
+  answer("fra før gemmet");
+  assert.equal(await ensureFresh(client, { queryKey: ["x"], queryFn: async () => "ny" }, start), true);
+  assert.equal(client.getQueryData(["x"]), "ny");
+});
+
+test("alle gem melder sig, både før og efter kaldet; en læsning gør ikke", async () => {
+  const seen: string[] = [];
+  const stop = onWrite(() => seen.push("gem"));
+  const fetchImpl = async () => { seen.push("kald"); return new Response("{}"); };
+  await apiFetch("/api/x", {}, { fetchImpl });
+  await apiFetch("/api/x", { method: "POST" }, { fetchImpl });
+  await apiFetch("/api/x", { method: "PUT" }, { fetchImpl: async () => { throw new TypeError("nede"); } });
+  stop();
+  assert.deepEqual(seen, ["kald", "gem", "kald", "gem", "gem", "gem"]);
+});
+
+test("stilles enhedens ur tilbage eller står det stille under hentningen, tæller svaret stadig som frisk", async (t) => {
+  const { client } = signedIn();
+  const options = { queryKey: ["x"], queryFn: async () => ({ same: true }) };
+  await client.fetchQuery(options);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() - 3_600_000 });
+  const start = visitStart(client, ["x"]);
+  assert.equal(isFresh(client, ["x"], start), false);
+  const before = answeredAt(client, ["x"]);
+  assert.equal(await ensureFresh(client, options, start), true);
+  assert.ok(answeredAt(client, ["x"]) > before, "siden ser et nyt svar, også når indhold og klokkeslæt er ens");
 });
 
 test("en fejlet forudhentning tæller ikke, og uden forbindelse fejler den i stedet for at hænge", async () => {
@@ -81,16 +128,17 @@ test("en fejlet forudhentning tæller ikke, og uden forbindelse fejler den i ste
     for (let i = 0; i < 100 && runtime.client.getQueryState(key)?.fetchStatus !== "idle"; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(runtime.client.getQueryState(key)?.fetchStatus, "idle", "ikke sat på pause");
   } finally { onlineManager.setOnline(true); }
-  const later = Date.now() + 5;
-  assert.equal(visitStart(runtime.client, key, later), later);
+  assert.equal(isFresh(runtime.client, key, visitStart(runtime.client, key)), false);
 });
 
 test("et gem retter det huskede svar uden at gøre det nyere", () => {
   const { client } = signedIn();
   client.setQueryData(["x"], { a: 1 }, { updatedAt: 123 });
+  const start = visitStart(client, ["x"]);
   patchData<{ a: number }>(client, ["x"], (d) => ({ a: d.a + 1 }));
   assert.deepEqual(client.getQueryData(["x"]), { a: 2 });
   assert.equal(client.getQueryState(["x"])?.dataUpdatedAt, 123);
+  assert.equal(isFresh(client, ["x"], start), false);
   patchData(client, ["findes ikke"], () => 1);
   assert.equal(client.getQueryData(["findes ikke"]), undefined);
 });
@@ -163,9 +211,8 @@ test("et besøg efter en frisk forudhentning sender ikke kaldet igen; ellers gø
   const runtime = signedIn();
   const key = queryKeys.race.teamEntry(runtime.scope(), "r1");
   markPrefetched(runtime.client, key);
-  runtime.client.setQueryData(key, { fra: "forud" });
+  await runtime.client.prefetchQuery({ queryKey: key, queryFn: async () => ({ fra: "forud" }) });
   assert.deepEqual(await readSelection("r1", { visit: true }, runtime), { fra: "forud" });
   // Uden en forudhentning går besøget til serveren; her uden login-token, så læsningen fejler.
-  await new Promise((resolve) => setTimeout(resolve, 2));
   await assert.rejects(readSelection("r1", { visit: true }, runtime));
 });
