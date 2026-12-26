@@ -115,7 +115,7 @@ test("#9895: samme svar i feltet bag et overlevende udbrud", () => {
 
 test("#9895: et endagsloeb er uaendret", () => {
   const gc = { status: "one_day" } as GcContext;
-  for (const captain of [FAST_CLIMBER, SLOW_SPRINTER]) for (const tasks of [{}, { cap: "ride_in" }]) {
+  for (const captain of [FAST_CLIMBER, SLOW_SPRINTER]) for (const tasks of [{}, { cap: "ride_in" }] as Array<Record<string, string>>) {
     assert.equal(captainPlace({ captain, gc, tasks }), captainPlace({ captain, gc, tasks, on: false }));
   }
 });
