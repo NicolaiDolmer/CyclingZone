@@ -4,7 +4,7 @@ import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { openPglite, source, transport } from "./__fixtures__/trainingRaceSlot9248Schema.js";
 import {
-  A, B, FLOOR, MID, NOW, RACE, S6, S7, addRiders, enter, finishRace, group, migrate, requests, rider, seed, setTrainOnly, startRace, team, trainOnly,
+  A, B, FLOOR, MID, NOW, RACE, S6, S7, addRiders, enter, finishRace, group, migrate, requests, rider, seed, setTrainOnly, startRace, startable, team, trainOnly,
 } from "./__fixtures__/youthSeats8931World.js";
 import { MIN_RACE_ENTRIES } from "./raceAutopick.js";
 import { raceAgeBirthdateFloor } from "./riderEligibility.js";
@@ -27,11 +27,12 @@ before(async () => {
   await migrate(db);
   await db.exec("CREATE TABLE IF NOT EXISTS public.app_config (key text PRIMARY KEY, value jsonb); ALTER TABLE public.app_config ADD COLUMN IF NOT EXISTS description text;");
   await db.exec(await source("2026-09-25-4620-youth-season-standings.sql"));
+  await db.exec("CREATE TABLE IF NOT EXISTS public.academy_intake(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid, rider_id uuid, season_id uuid, status text)");
   await db.exec(await source("2026-12-24-8931-youth-join-flag.sql"));
 });
 after(async () => { for (const close of closing) await close(); });
 beforeEach(async () => {
-  await db.exec("TRUNCATE public.youth_season_standings");
+  await db.exec("TRUNCATE public.youth_season_standings, public.academy_intake");
   await seed(db);
   supabase = transport(db); // ny klient pr. prøve, så kontaktens korte hukommelse ikke deles
   await setFlag("on");
@@ -79,17 +80,16 @@ test("SQL og JavaScript er enige om, hvem der er startklar", async () => {
   ]) {
     await seed(db);
     if (change) await db.query(...change);
-    const sql = (await db.query("SELECT public.request_youth_seat($1,'junior',$2,99,$3,3,'{}') AS r", [team(4), evening.toISOString(), FLOOR.junior])).rows[0].r;
-    assert.deepEqual([sql.startable, (await seat(4, { now: evening })).startable], [expected, expected], name);
+    assert.deepEqual([await startable(db, 4), (await seat(4, { now: evening })).startable], [expected, expected], name);
   }
 });
 
-test("siden: klar, med gruppe, rivaler og de næste løb", async () => {
+test("siden: klar, med gruppe og de næste løb", async () => {
   const s = await seat(4);
   assert.equal(s.status, "ready");
   assert.deepEqual([s.startable, s.required, s.trainOnly, s.startsNow], [6, MIN_RACE_ENTRIES, false, true]);
-  assert.deepEqual(s.group, { id: A, name: "A", managers: 1, computerTeams: 2, rivals: [{ id: team(1), name: "Hold 1" }] });
-  assert.deepEqual(s.nextRaces.map((r) => r.id), [RACE.a1, RACE.a2]);
+  assert.deepEqual(s.group, { id: A, name: "A", letter: "A" });
+  assert.deepEqual(s.nextRaces.map((r) => [r.id, r.stages]), [[RACE.a1, 3], [RACE.a2, 1]]);
   assert.equal(Date.parse(s.nextRaces[0].startsAt), Date.parse("2026-12-31T18:00:00Z"));
   assert.deepEqual(s.unavailable, []);
 });
@@ -115,28 +115,147 @@ test("siden: venter, med hvad der ventes på, og løbene derefter", async () => 
   assert.deepEqual(s.nextRaces.map((r) => r.id), [RACE.a2]);
 });
 
+test("siden: står et andet hold foran i køen, lover den ikke pladsen med det samme", async () => {
+  await underWay();
+  await join(4, { now: at(MID) });
+  await db.query("UPDATE public.races SET status='completed', stages_completed=stages WHERE id=$1", [RACE.b1]);
+  assert.deepEqual([(await seat(5, { now: at(MID) })).status, (await seat(5, { now: at(MID) })).startsNow], ["ready", false]);
+});
+
+test("siden: et frosset eller parkeret hold ser sin tilmelding og kan fortryde den, men kan ikke tilmelde sig", async () => {
+  await underWay();
+  for (const set of ["is_frozen=true", "parked_at=now()"]) {
+    await join(4, { now: at(MID) });
+    await db.query(`UPDATE public.teams SET ${set} WHERE id=$1`, [team(4)]);
+    const s = await seat(4, { now: at(MID) });
+    assert.deepEqual([s.status, s.waitingFor, s.group, s.wait], ["waiting", "team", null, null], set);
+    assert.deepEqual(await withdrawYouthSeat(supabase, { teamId: team(4), squad: "junior", now: at(MID) }), { status: "withdrawn" });
+    assert.equal((await seat(4, { now: at(MID) })).status, "closed");
+    await db.query("UPDATE public.teams SET is_frozen=false, parked_at=NULL WHERE id=$1", [team(4)]);
+  }
+});
+
+test("siden: under 6 ryttere kan man tilmelde sig og ser, hvad der mangler, og hvor de kan findes", async () => {
+  await db.query("UPDATE public.riders SET is_retired=true WHERE id=$1", [rider(4, 1)]);
+  assert.equal((await seat(4)).status, "short");
+  assert.deepEqual(await join(4), { status: "waiting", groupId: null });
+  const s = await seat(4);
+  assert.deepEqual([s.status, s.waitingFor, s.startable, s.group, s.find], ["waiting", "riders", 5, null, { junior: 0, u23: 0, senior: 0, offers: 0 }]);
+  await addRiders(db, 4, 1, { from: 7 });
+  await runYouthSeatQueue({ supabase, clock: () => at(NOW), rules: RULES, notify: async () => {} });
+  assert.equal((await seat(4)).status, "seated");
+});
+
+test("siden: alt fyldt, og hvor mange der er foran i truppens kø", async () => {
+  for (const t of [1, 2, 3].map((i) => i + 3)) await join(t);
+  await join(7, { now: at("2026-12-29T12:01:00Z") });
+  await join(8, { now: at("2026-12-29T12:02:00Z") });
+  const first = await seat(7), second = await seat(8);
+  assert.deepEqual([first.status, first.waitingFor, first.wait.ahead, first.group, first.find], ["waiting", "places", 0, null, null]);
+  assert.deepEqual([second.waitingFor, second.wait.ahead], ["places", 1]);
+});
+
+test("køen: er alt fyldt, går den næste ledige plads til den, der har ventet længst", async () => {
+  for (const t of [4, 5, 6]) await join(t);
+  await join(8, { now: at("2026-12-29T12:01:00Z") }); await join(7, { now: at("2026-12-29T12:02:00Z") });
+  await db.query("UPDATE public.teams SET junior_league_division_id=NULL WHERE id=$1", [team(2)]);
+  const result = await runYouthSeatQueue({ supabase, clock: () => at("2026-12-29T12:05:00Z"), rules: RULES, notify: async () => {} });
+  assert.deepEqual(result.accepted, [{ teamId: team(8), squad: "junior", groupId: B }]);
+});
+
 test("siden: venter stadig, selv om truppen er kommet under 6 efter tilmeldingen", async () => {
   await underWay();
   await join(4, { now: at(MID) });
   await db.query("UPDATE public.riders SET is_retired=true WHERE id=$1", [rider(4, 1)]);
   const s = await seat(4, { now: at(MID) });
-  assert.deepEqual([s.status, s.startable], ["waiting", 5]);
+  assert.deepEqual([s.status, s.waitingFor, s.startable, s.group], ["waiting", "riders", 5, null]);
 });
 
 test("siden: med, fuldt og fortrudt", async () => {
   await join(4);
   const s = await seat(4);
-  assert.deepEqual([s.status, s.group.id, s.group.managers, s.joinedThisSeason, s.hasRaced], ["seated", A, 2, true, false]);
-  assert.deepEqual(s.group.rivals.map((r) => r.name), ["Hold 1"], "eget hold er ikke en rival");
+  assert.deepEqual([s.status, s.group.id, s.joinedThisSeason, s.hasRaced], ["seated", A, true, false]);
   assert.deepEqual([(await seat(1)).status, (await seat(1)).joinedThisSeason], ["seated", false]);
   await join(5); await join(6);
   assert.deepEqual([(await seat(7)).status, (await seat(7)).group], ["full", null]);
   assert.deepEqual(await withdrawYouthSeat(supabase, { teamId: team(7), squad: "junior", now: at(NOW) }), { status: "none" });
 });
 
-test("siden: ingen aktiv sæson er lukket, ikke en fejl", async () => {
+test("siden: mangler ryttere, og vejene til flere tæller kun dem, der må køre truppens løb", async () => {
+  await db.query("DELETE FROM public.riders WHERE team_id=$1", [team(4)]);
+  await addRiders(db, 4, 4);                                                                    // juniorerne selv
+  await addRiders(db, 4, 2, { squad: "u23", from: 11 });                                        // U23, unge nok til junior
+  await addRiders(db, 4, 1, { squad: "u23", from: 21, birthdate: "2010-05-05" });               // U23, for gammel til junior
+  await addRiders(db, 4, 1, { squad: "senior", from: 31 });
+  await addRiders(db, 4, 1, { squad: "senior", from: 41, birthdate: "2000-05-05" });
+  await db.query("UPDATE public.riders SET pending_team_id=$2 WHERE id=$1", [rider(4, 11), team(5)]); // på vej væk
+  // Tilbud: to unge, og én der er sagt nej til.
+  await db.query("UPDATE public.riders SET team_id=NULL WHERE id = ANY($1)", [[1, 2, 3].map((i) => rider(8, i))]);
+  for (const [i, status] of [[1, "offered"], [2, "offered"], [3, "rejected"]]) {
+    await db.query("INSERT INTO public.academy_intake(team_id,rider_id,season_id,status) VALUES ($1,$2,$3,$4)", [team(4), rider(8, i), S7, status]);
+  }
+  const junior = await seat(4);
+  assert.deepEqual([junior.status, junior.startable, junior.find], ["short", 4, { junior: 0, u23: 1, senior: 1, offers: 2 }]);
+  const u23 = await seat(4, { squad: "u23" });
+  assert.deepEqual([u23.status, u23.startable, u23.find], ["short", 2, { junior: 4, u23: 0, senior: 1, offers: 0 }]);
+  await db.query("UPDATE public.riders SET birthdate='2010-05-05' WHERE id=$1", [rider(8, 1)]);
+  assert.deepEqual([(await seat(4)).find.offers, (await seat(4, { squad: "u23" })).find.offers], [1, 1], "et talent tæller for den trup, han skrives på");
+  assert.equal((await seat(5)).find, null, "et klart hold skal ikke lede");
+});
+
+test("køen skriver til holdet, når det har fået sin plads, og en fejl i beskeden tager ikke pladsen tilbage", async () => {
+  await underWay();
+  await join(4, { now: at(MID) }); await join(5, { now: at("2027-01-01T12:01:00Z") });
+  await finishRace(db, RACE.a1); await finishRace(db, RACE.b1);
+  const sent = [], errors = [];
+  const notify = async ({ supabase: _s, now: _n, ...payload }) => {
+    if (payload.teamId === team(5)) throw new Error("indbakken svarer ikke");
+    sent.push(payload);
+  };
+  const result = await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES, notify, captureExceptionFn: (e) => errors.push(e.message) });
+  assert.deepEqual([result.accepted.length, result.failed, errors], [2, 0, ["indbakken svarer ikke"]]);
+  assert.deepEqual(sent, [{
+    teamId: team(4), type: "admin_notice", title: "You're in junior group A", message: "The next race in your group is Løb 602 on Tue 5 Jan.",
+    metadata: { youthSquad: "junior", titleCode: "notif.youthSeat.title.junior", titleParams: { group: "A" },
+      messageCode: "notif.youthSeat.message", messageParams: { race: "Løb 602", raceDate: "2027-01-05" } },
+  }]);
+  await runYouthSeatQueue({ supabase, clock: () => LATER, rules: RULES, notify });
+  assert.equal(sent.length, 1, "næste gennemløb skriver ikke igen");
+});
+
+test("mellem to sæsoner kan man tilmelde sig og se sin tilmelding, og køen giver pladsen i den nye", async () => {
   await db.query("UPDATE public.seasons SET status='completed'");
-  assert.equal((await seat(4)).status, "closed");
+  const queue = () => runYouthSeatQueue({ supabase, clock: () => at(NOW), rules: RULES, notify: async () => {} });
+  assert.equal((await seat(4)).status, "preparing");
+  assert.equal((await join(4)).status, "waiting");
+  await queue();
+  assert.deepEqual([(await seat(4)).status, (await seat(4)).waitingFor], ["waiting", "groups"]);
+  await db.query("UPDATE public.seasons SET status='active' WHERE id=$1", [S7]);
+  await queue();
+  assert.deepEqual([(await seat(4)).status, (await seat(4)).joinedThisSeason], ["seated", true]);
+});
+
+test("helt uden sæsoner er siden lukket, ikke en fejl", async () => {
+  await db.exec("TRUNCATE public.seasons CASCADE");
+  assert.deepEqual([(await seat(4)).status, (await join(4)).status], ["closed", "closed"]);
+});
+
+test("en tilmelding fra sidste sæson vises og kan fortrydes i den nye", async () => {
+  await underWay();
+  await join(4, { now: at(MID) });
+  await db.query("UPDATE public.youth_seat_requests SET season_id=$1", [S6]);
+  assert.equal((await seat(4, { now: at(MID) })).status, "waiting");
+  assert.equal((await withdrawYouthSeat(supabase, { teamId: team(4), squad: "junior", now: at(MID) })).status, "withdrawn");
+  assert.equal((await seat(4, { now: at(MID) })).status, "ready");
+});
+
+test("fik holdet pladsen ved omlægningen, ser det, at det er kommet med", async () => {
+  await underWay();
+  await join(4, { now: at(MID) });
+  await db.query("UPDATE public.youth_seat_requests SET season_id=$1", [S6]);
+  await db.query("UPDATE public.teams SET junior_league_division_id=$1 WHERE id=$2", [B, team(4)]);
+  await runYouthSeatQueue({ supabase, clock: () => at(MID), rules: RULES, notify: async () => {} });
+  assert.deepEqual([(await seat(4)).status, (await seat(4)).joinedThisSeason], ["seated", true]);
 });
 
 test("køen giver pladser i rækkefølge, og én fejl stopper ikke resten", async () => {
@@ -168,11 +287,13 @@ test("køen læser uret for hver tilmelding, så et løb, der begynder imens, ik
   assert.deepEqual(times, ["2027-01-01T13:00:00.000Z", "2027-01-01T13:01:00.000Z"]);
 });
 
-test("siden er lukket, mens grupperne lægges om, men et ventende hold ser stadig sin ventetid", async () => {
+test("mens grupperne lægges om, kan man tilmelde sig, og ingen ser en gruppe, der kan ændre sig", async () => {
   await underWay();
   await join(4, { now: at(MID) });
   await db.query("INSERT INTO public.youth_season_runs(id,season_id,status,plan) VALUES (gen_random_uuid(),$1,'planned','{}')", [S7]);
-  assert.deepEqual([(await seat(4, { now: at(MID) })).status, (await seat(5)).status, (await seat(1)).status], ["waiting", "closed", "seated"]);
+  assert.deepEqual([(await seat(4, { now: at(MID) })).status, (await seat(5)).status, (await seat(1)).status], ["waiting", "preparing", "seated"]);
+  const s = await seat(4, { now: at(MID) });
+  assert.deepEqual([s.waitingFor, s.group], ["groups", null]);
   await db.query("UPDATE public.youth_season_runs SET status='applied'");
   assert.equal((await seat(5)).status, "ready");
 });
@@ -185,9 +306,11 @@ test("siden: et hold, databasen altid afviser, får ingen knap", async () => {
   }
 });
 
-test("siden er lukket, når hele kalenderen mangler", async () => {
+test("når hele kalenderen mangler, kan man tilmelde sig og vente på grupperne", async () => {
   await db.query("DELETE FROM public.races WHERE squad='junior'");
-  assert.equal((await seat(4)).status, "closed");
+  assert.equal((await seat(4)).status, "preparing");
+  await join(4);
+  assert.deepEqual([(await seat(4)).status, (await seat(4)).waitingFor], ["waiting", "groups"]);
 });
 
 test("hasWaitingSeat: kun en tilmelding, der venter, i den rigtige trup", async () => {
@@ -217,6 +340,7 @@ test("nyt hold og comeback bruger samme vej; Kun træning og for få ryttere spr
   assert.equal(await trainOnly(db, 4, "u23"), true);
   await db.query("UPDATE public.riders SET is_retired=true WHERE id=$1", [rider(5, 1)]);
   assert.deepEqual((await joinYouthGroupsForTeam({ supabase, team: { id: team(5) }, now: at(NOW), rules: RULES })).assigned.junior, { skipped: "not_startable", missing: 1 });
+  assert.equal((await requests(db)).some((r) => r.team === 5), false, "kun manageren selv tilmelder et hold, der mangler ryttere");
   assert.deepEqual((await joinYouthGroupsForTeam({ supabase, team: { id: team(1), junior_league_division_id: A }, now: at(NOW), rules: RULES })).assigned.junior, { skipped: "already_assigned" });
 });
 

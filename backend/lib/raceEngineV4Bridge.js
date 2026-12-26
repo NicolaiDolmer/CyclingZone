@@ -639,6 +639,7 @@ export function buildV4StageInput({
   descentRegroupCap7644 = false, // #7644 (slukket)
   hillySelection8799 = false, // #8799 (slukket): #7645-selektionen + #8189-afslutningen bag én kontakt
   letGoOrder7557 = false, // #7557 (slukket)
+  breakawayHold6912 = false, // #6912 (slukket)
   ittNoDayRoll7726 = false, // #7726 (slukket)
   teamChase7730 = false, // #7730 (slukket)
   jerseyHunt7855 = false, // #7855 (slukket)
@@ -687,6 +688,8 @@ export function buildV4StageInput({
       // #6097: kun orders_gc_v2 aendrer AI-holdenes udbrudsforsoeg (M14);
       // legacy/orders_gc_v1 faar et uaendret kontekst-objekt.
       ...(isOrdersGcV2OrLater(rulesRevision) ? { rules_revision: rulesRevision } : {}),
+      // #6912 (KUN s5_profiles_v3 + kontakten, SLUKKET): adapteren markerer managerens eget valg.
+      ...(breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision) ? { breakaway_hold_6912: true } : {}),
       // #6818 (KUN s5_profiles_v2): samme klassement som motoren faar, saa AI-holdene sender
       // en anden rytter i stedet for en klassementsrytter, motoren blokerer i morgenudbruddet.
       ...(isS5ProfilesV2OrLater(rulesRevision)
@@ -737,6 +740,8 @@ export function buildV4StageInput({
     if (descentRegroupCap7644 === true && isS5ProfilesV3OrLater(rulesRevision)) input.descent_regroup_cap_7644 = true;
     // #8799 (KUN s5_profiles_v3, SLUKKET): dalens selektion (#7645) og afslutningen efter dagens haardhed (#8189); kun for et loeb stemplet til app_config hilly_selection_8799 ved foerste etape.
     if (hillySelection8799 === true && isS5ProfilesV3OrLater(rulesRevision)) input.hilly_selection_8799 = true;
+    // #6912 (KUN s5_profiles_v3, SLUKKET): udbrudsreglerne paa bjerg; kun for et loeb stemplet til kontakten ved foerste etape.
+    if (breakawayHold6912 === true && isS5ProfilesV3OrLater(rulesRevision)) input.breakaway_hold_6912 = true;
     // #7726 (KUN s5_profiles_v3, SLUKKET): enkeltstart uden dagsudsving; kun for loeb bundet til kontakten ved foerste etape.
     if (ittNoDayRoll7726 === true && isS5ProfilesV3OrLater(rulesRevision)) input.itt_no_day_roll_7726 = true;
     // #7730 (KUN s5_profiles_v3, SLUKKET): jagt-gulvet afgoeres af de hold der jager; kun for et loeb der blev bundet til kontakten foer start.
@@ -835,7 +840,7 @@ export function createRaceEngineV4Adapter(modules) {
      *   omkring etapen. Udeladt = løbet er ukendt for M14.
      * @returns {{ranked: Array, incidents: Array, passages: object|null, timeline: object|null, v4Output: object}}
      */
-    simulateStage({ entrants, stageProfile, seedString, stageNumber, teamOrderRows = [], isStageRace = false, raceStages = null, squad = null, jerseyLeaders = null, rulesRevision = "legacy", gcStandings = null, formPeaks = true, dayForm6649 = false, breakawayCurve6912 = false, queenStageGap7236 = false, stagePlanDroppedFront7635 = false, splitAttackCause7640 = false, descentRegroupCap7644 = false, hillySelection8799 = false, letGoOrder7557 = false, dayWords7725 = false, ittNoDayRoll7726 = false, teamChase7730 = false, jerseyHunt7855 = false, longAttack7884 = false, timeLimitFatigue7715 = false }) {
+    simulateStage({ entrants, stageProfile, seedString, stageNumber, teamOrderRows = [], isStageRace = false, raceStages = null, squad = null, jerseyLeaders = null, rulesRevision = "legacy", gcStandings = null, formPeaks = true, dayForm6649 = false, breakawayCurve6912 = false, queenStageGap7236 = false, stagePlanDroppedFront7635 = false, splitAttackCause7640 = false, descentRegroupCap7644 = false, hillySelection8799 = false, letGoOrder7557 = false, breakawayHold6912 = false, dayWords7725 = false, ittNoDayRoll7726 = false, teamChase7730 = false, jerseyHunt7855 = false, longAttack7884 = false, timeLimitFatigue7715 = false }) {
       if (!Array.isArray(entrants) || entrants.length === 0) {
         throw new Error("raceEngineV4Bridge: entrants kraeves (tomt startfelt)");
       }
@@ -843,7 +848,7 @@ export function createRaceEngineV4Adapter(modules) {
         throw new Error("raceEngineV4Bridge: seedString (streng) kraeves");
       }
       const input = buildV4StageInput({
-        modules, entrants, stageProfile, seedString, stageNumber, teamOrderRows, isStageRace, raceStages, squad, jerseyLeaders, rulesRevision, gcStandings, formPeaks, dayForm6649, breakawayCurve6912, queenStageGap7236, stagePlanDroppedFront7635, splitAttackCause7640, descentRegroupCap7644, hillySelection8799, letGoOrder7557, ittNoDayRoll7726, teamChase7730, jerseyHunt7855, longAttack7884, timeLimitFatigue7715,
+        modules, entrants, stageProfile, seedString, stageNumber, teamOrderRows, isStageRace, raceStages, squad, jerseyLeaders, rulesRevision, gcStandings, formPeaks, dayForm6649, breakawayCurve6912, queenStageGap7236, stagePlanDroppedFront7635, splitAttackCause7640, descentRegroupCap7644, hillySelection8799, letGoOrder7557, breakawayHold6912, ittNoDayRoll7726, teamChase7730, jerseyHunt7855, longAttack7884, timeLimitFatigue7715,
       });
       // #5577: med trace, når kernen har den (#5578), så fortællingen får
       // motorens egen dom over udbruddet. `output` er byte-identisk med

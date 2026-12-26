@@ -1,12 +1,11 @@
-// #9447 · Kontakten titles_tabcounts_9447: menuens ord som sidetitel og tal i
-// faner kun for det, der venter. Seedet off.
+// #9447 · Kontakten titles_tabcounts_9447: menuens ord som sidetitel. Seedet off.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TITLES_TABCOUNTS_FLAG_KEY, menuEntryFor, stripTabCount } from "./titlesTabCounts.ts";
+import { TITLES_TABCOUNTS_FLAG_KEY, menuEntryFor } from "./titlesTabCounts.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..", "..");
@@ -24,7 +23,7 @@ test("kontakten er registreret i backend, seedet off og står i FEATURE_REGISTRY
 
 test("hver menurute har et menuord på dansk og engelsk", () => {
   const routes = [
-    "/dashboard", "/notifications", "/forum", "/team", "/squads/u23", "/squads/junior", "/training",
+    "/notifications", "/forum", "/training",
     "/academy", "/sponsors", "/klub", "/planning", "/planning/workbench", "/riders", "/auctions",
     "/transfers", "/watchlist", "/scouting", "/resultater", "/standings", "/seasons", "/profile",
     "/pro", "/help", "/rules", "/patch-notes", "/roadmap",
@@ -44,27 +43,31 @@ test("transferlisten har sit eget menuord, og gamle titler med oplysning gemmes"
   assert.equal(menuEntryFor("/transfers", "?tab=market")?.key, "transferList");
   assert.equal(menuEntryFor("/transfers", "?tab=sent")?.key, "transfers");
   assert.equal(menuEntryFor("/seasons/abc")?.key, "seasons");
-  for (const route of ["/dashboard", "/team", "/squads/u23", "/squads/junior", "/seasons"]) {
-    assert.equal(menuEntryFor(route)?.keepTitle, true, route);
-  }
+  assert.equal(menuEntryFor("/seasons")?.keepTitle, true);
   assert.equal(menuEntryFor("/riders/")?.keepTitle, false);
 });
 
 test("sider for én rytter, ét hold eller ét løb og de udeladte sider beholder deres navn", () => {
   for (const route of [
     "/riders/abc", "/teams/abc", "/managers/abc", "/races/abc", "/forum/abc", "/compare",
-    "/board", "/finance", "/race-centre",
+    "/dashboard", "/team", "/squads/u23", "/squads/junior", "/board", "/finance", "/race-centre",
   ]) {
     assert.equal(menuEntryFor(route), null, route);
   }
 });
 
-test("fanelabel uden tal i parentes; anden parentes røres ikke", () => {
-  assert.equal(stripTabCount("Alle (11)"), "Alle");
-  assert.equal(stripTabCount("Mine auktioner (0)"), "Mine auktioner");
-  assert.equal(stripTabCount("Historik (9.723)"), "Historik");
-  assert.equal(stripTabCount("Kalender"), "Kalender");
-  assert.equal(stripTabCount("Plan (beta)"), "Plan (beta)");
+test("Hjælp bruger menuens navne, ikke de gamle sidetitler", () => {
+  const old: Record<string, RegExp> = {
+    // "talentspejder" med lille er personalerollen, "Talentspejderen" en bestyrelsestype.
+    da: /Talentspejder(?!en)|[Rr]ytterdatabase|Min Profil|Profil, (?:Discord|Beta)/,
+    en: /rider database|My Profile|Profile, (?:Discord|Beta)/i,
+    es: /base de datos de ciclistas|Mi perfil|Perfil, (?:Integración|Grupo)/i,
+    fr: /base des coureurs|Mon profil|Profil, (?:Intégration|Groupe)/i,
+    nl: /rennersdatabase|Mijn profiel|Profiel, (?:Discord|Beta)/i,
+  };
+  for (const [lang, pattern] of Object.entries(old)) {
+    assert.equal(read("frontend", "public", "locales", lang, "help.json").match(pattern)?.[0] ?? null, null, lang);
+  }
 });
 
 test("faste tekster på faner og nøgletal begynder med stort på alle fem sprog", () => {

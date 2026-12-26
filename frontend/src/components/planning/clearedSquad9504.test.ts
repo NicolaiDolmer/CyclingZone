@@ -16,7 +16,7 @@ test("#9504: fladens gem bruger reglen, der tillader en ryddet trup, og Kassér 
 
 test("#9504: ligger løbet i Handlinger-kladden, siger fladen intet om den gamle trup ved siden af kladdens linje", () => {
   assert.match(read("./RaceWorkbench.tsx"), /const outlookText = draftKind\s*\? null/);
-  assert.match(read("../../pages/PlanningWorkbenchPage.tsx"), /draftKind=\{draft\.kinds\.get\(selected\.id\) \?\? null\}/);
+  assert.match(read("../../pages/PlanningWorkbenchPage.tsx"), /const draftKind = selected \? draft\.kinds\.get\(selected\.id\) \?\? null : null;[\s\S]*draftKind=\{draftKind\}/);
 });
 
 test("#9504: kan serveren ikke se, om løbet er ryddet, siger begge flader det, på alle sprog", () => {

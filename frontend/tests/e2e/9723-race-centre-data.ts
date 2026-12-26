@@ -32,8 +32,13 @@ type Race = ReturnType<typeof race>;
 interface Slot { race_id: string; stage_number: number; scheduled_at: string }
 const slot = (race_id: string, scheduled_at: string, stage_number = 1): Slot => ({ race_id, stage_number, scheduled_at });
 
+interface Placing { race_id: string; stage_number: number; result_type: "stage" | "gc"; rank: number; rider_id: string; rider_name: string; team_id: string }
+/** Placeringer i en kørt etape: [plads, navn, egen rytter]. */
+const placings = (race_id: string, result_type: "stage" | "gc", rows: Array<[number, string, string?]>): Placing[] =>
+  rows.map(([rank, rider_name, mine]) => ({ race_id, stage_number: 1, result_type, rank, rider_id: mine ?? `anden-${race_id}-${rank}`, rider_name, team_id: mine ? TEAM : "andet-hold" }));
+
 export interface Scene {
-  races: Race[]; slots: Slot[]; entries: Record<string, string[]>; withdrawn?: string[]; injured?: string[]; firstStage?: string[]; firstStageType?: "stage" | "gc"; abandoned?: Array<{ rider_id: string; stage_number: number; kind: string }>; timeline: boolean; prefs: string;
+  races: Race[]; slots: Slot[]; entries: Record<string, string[]>; results?: Placing[]; withdrawn?: string[]; injured?: string[]; firstStage?: string[]; firstStageType?: "stage" | "gc"; abandoned?: Array<{ rider_id: string; stage_number: number; kind: string }>; timeline: boolean; prefs: string;
 }
 const LIVE = race("race-live", "Tour de Zone", 2, "senior", 8, 5);
 const U23 = race("race-u23", "Coppa Giovani", 21, "u23");
@@ -50,6 +55,11 @@ const LIVE_SCENE: Scene = {
     slot("race-u23", "2026-08-17T17:00:00Z"), slot("race-other-u23", "2026-08-17T18:00:00Z"),
   ],
   entries: own("race-live", "race-junior", "race-u23"), timeline: true, prefs: "",
+  // Egen rytter er ikke i top 3. "gc" er løbets samlede stilling og må aldrig vises som etapens.
+  results: [
+    ...placings("race-junior", "stage", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"], [14, "Ruben Halvorsen", MINE[1]], [22, "Théo Journal", MINE[0]]]),
+    ...placings("race-junior", "gc", [[1, "Samlet Fører"]]),
+  ],
 };
 export const SCENES = {
   live: LIVE_SCENE,
@@ -84,6 +94,31 @@ export const SCENES = {
     slots: [slot("race-other", "2026-08-17T17:00:00Z", 8), slot("race-withdrawn", "2026-08-18T10:00:00Z"), slot("race-later", "2026-08-20T10:00:00Z")],
     entries: own("race-withdrawn", "race-later"), withdrawn: ["race-withdrawn"], timeline: false, prefs: "",
   },
+  /** Tre kørte løb, to live og et kommende i holdets divisioner; holdet har kun ryttere i det ene live-løb. */
+  "blandet-dag": {
+    races: [LIVE, race("race-early", "Omloop Vroeg", 2, "senior", 1, 1), race("race-noon", "GP Middag", 2, "senior", 1, 1), race("race-unridden", "Tour Sans Nous", 2, "senior", 1, 1), LATER, OTHER, OTHER_U23],
+    slots: [slot("race-early", "2026-08-17T08:00:00Z"), slot("race-noon", "2026-08-17T10:00:00Z"), slot("race-live", "2026-08-17T14:15:00Z", 5), slot("race-unridden", "2026-08-17T14:10:00Z"), slot("race-other", "2026-08-17T14:20:00Z", 7), slot("race-later", "2026-08-17T17:00:00Z"), slot("race-other-u23", "2026-08-17T18:00:00Z")],
+    entries: own("race-live", "race-early", "race-later"), timeline: true, prefs: "",
+    results: [
+      ...placings("race-early", "gc", [[1, "Sean Brady"], [2, "Ruben Halvorsen", MINE[1]], [3, "Félix Morel"], [31, "Théo Journal", MINE[0]]]),
+      ...placings("race-noon", "gc", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"], [4, "Nummer Fire"]]),
+    ],
+  },
+  /** Et løb i holdets division er kørt i dag, men holdet kørte ikke med; næste eget løb er om tre dage. */
+  "holdet-koerer-ikke-i-dag": {
+    races: [race("race-noon", "GP Middag", 2, "senior", 1, 1), LATER],
+    slots: [slot("race-noon", "2026-08-17T10:00:00Z"), slot("race-later", "2026-08-20T10:00:00Z")],
+    entries: own("race-later"), timeline: false, prefs: "",
+    results: placings("race-noon", "gc", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"]]),
+  },
+  /** Sæsonens sidste løb er kørt: intet næste løb. */
+  "ikke-flere-loeb": {
+    races: [race("race-noon", "GP Middag", 2, "senior", 1, 1)], slots: [slot("race-noon", "2026-08-17T10:00:00Z")],
+    entries: own("race-noon"), timeline: false, prefs: "",
+    results: placings("race-noon", "gc", [[1, "Marco Testa"], [2, "Sean Brady"], [3, "Louis Prøve"]]),
+  },
+  /** Den eneste gemte division er nu holdets egen (fx efter en oprykning). */
+  "fulgt-er-nu-egen": { ...LIVE_SCENE, prefs: "2" },
   "valgte-divisioner": { ...LIVE_SCENE, prefs: "3,22" },
 } satisfies Record<string, Scene>;
 export type SceneName = keyof typeof SCENES;
@@ -92,9 +127,12 @@ export type SceneName = keyof typeof SCENES;
 function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Record<string, unknown>> {
   let out = rows;
   let limit = Infinity;
+  let offset = 0;
   for (const [key, raw] of new URL(url).searchParams) {
     if (key === "select" || key === "order") continue;
     if (key === "limit") { limit = Number(raw); continue; }
+    if (key === "offset") { offset = Number(raw); continue; }
+    if (key === "or" && raw.includes("rank.lte.3")) { out = out.filter((r) => Number(r.rank) <= 3 || raw.includes(`team_id.eq.${r.team_id}`)); continue; }
     if (key === "or") { out = out.filter((r) => r.squad == null || r.squad === "senior"); continue; }
     const read = (r: Record<string, unknown>) => key.split(".").reduce<unknown>((v, k) => (v as Record<string, unknown>)?.[k], r);
     const [, op, value] = raw.match(/^(\w+)\.(.*)$/s) ?? [];
@@ -110,19 +148,28 @@ function filtered(rows: Array<Record<string, unknown>>, url: string): Array<Reco
       });
     } else throw new Error(`Ukendt filter i testdata: ${key}=${raw}`);
   }
-  return out.slice(0, limit);
+  return out.slice(offset, offset + limit);
 }
 
-export interface Installed { saved: string[]; setScene(name: SceneName): void; releaseTimeline(): void; allowSave(): void }
+export interface InstallOptions { on: boolean; failSave?: boolean; lateTimeline?: boolean; delayMs?: number; failTables?: string[]; failPrefs?: boolean; failSelection?: boolean }
+export interface Installed { saved: string[]; setScene(name: SceneName): void; allowPrefs(): void; releaseTimeline(): void; allowSave(): void }
 
-export async function installRaceCentre(page: Page, name: SceneName, { on, failSave = false, lateTimeline = false, delayMs = 0 }: { on: boolean; failSave?: boolean; lateTimeline?: boolean; delayMs?: number }): Promise<Installed> {
+export async function installRaceCentre(page: Page, name: SceneName, { on, failSave = false, lateTimeline = false, delayMs = 0, failTables = [], failPrefs = false, failSelection = false }: InstallOptions): Promise<Installed> {
   let scene: Scene = SCENES[name];
   let prefs: Record<string, unknown> = { race_centre_divisions: scene.prefs };
   const saved: string[] = [];
   let failing = failSave;
+  let prefsDown = failPrefs;
   const wait = () => (delayMs ? new Promise((done) => setTimeout(done, delayMs)) : null);
   const table = (table: string, rows: () => Array<Record<string, unknown>>) =>
-    page.route(`**/rest/v1/${table}?**`, async (route) => { await wait(); return json(route, filtered(rows(), route.request().url())); });
+    page.route(`**/rest/v1/${table}?**`, async (route) => { await wait();
+      // 400 og ikke 5xx: et svar, klienten ikke selv prøver igen.
+      if (failTables.includes(table)) return json(route, { message: "nede" }, 400);
+      const out = filtered(rows(), route.request().url());
+      // .single()/.maybeSingle() beder om ét objekt og ikke en liste (løbssiden).
+      const one = (route.request().headers().accept ?? "").includes("vnd.pgrst.object");
+      return json(route, one ? (out[0] ?? null) : out);
+    });
   const api = (glob: string, answer: (route: Route) => unknown) => page.route(glob, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
@@ -144,7 +191,7 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   }))));
   await table("race_incidents", () => (scene.abandoned ?? []).map((a) => ({ ...a, race_id: "race-live", outcome: "abandon" })));
   await table("race_withdrawals", () => (scene.withdrawn ?? []).map((race_id) => ({ race_id, team_id: TEAM, withdrawn_reason: null })));
-  await table("race_results", () => (scene.firstStage ?? []).map((rider_id) => ({ race_id: "race-live", rider_id, stage_number: 1, result_type: scene.firstStageType ?? "stage" })));
+  await table("race_results", () => [...(scene.results ?? []), ...(scene.firstStage ?? []).map((rider_id) => ({ race_id: "race-live", rider_id, stage_number: 1, result_type: scene.firstStageType ?? "stage" }))].map((r, i) => ({ id: `resultat-${i}`, ...r })));
   await table("race_stage_profiles", () => ["race-live", "race-later", "race-withdrawn"].flatMap((race_id) => [1, 5].map((stage_number) => ({
     race_id, stage_number, profile_type: "hilly", finale_type: "reduced_sprint", distance_km: 168, elevation_gain_m: 1980,
     climbs: [{ name: "Colle di Anteprima", category: "2", crest_km: 121, length_km: 6.4, avg_gradient: 6.1, summit_finish: false }],
@@ -158,6 +205,7 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
   await api("**/api/races/*/timeline**", (route) => (scene.timeline && timelineReady && route.request().url().includes("race-live")
     ? json(route, { ...TIMELINE, stage_number: 5 }) : json(route, {}, 404)));
   await api("**/api/races/*/selection", (route) => {
+    if (failSelection) return json(route, { error: "nede" }, 400);
     const chosen = scene.entries[route.request().url().match(/races\/([^/]+)\/selection/)?.[1] ?? ""] ?? [];
     return json(route, { enabled: true, size: { min: 3, max: 4 }, selection: { rider_ids: chosen } });
   });
@@ -168,7 +216,8 @@ export async function installRaceCentre(page: Page, name: SceneName, { on, failS
       prefs = { ...prefs, ...JSON.parse(route.request().postData() ?? "{}").prefs };
       saved.push(String(prefs.race_centre_divisions));
     }
+    if (prefsDown) return json(route, { error: "nede" }, 400);
     return json(route, { ok: true, prefs, available: true });
   });
-  return { saved, setScene: (next) => { scene = SCENES[next]; }, releaseTimeline: () => { timelineReady = true; }, allowSave: () => { failing = false; } };
+  return { saved, setScene: (next) => { scene = SCENES[next]; }, releaseTimeline: () => { timelineReady = true; }, allowPrefs: () => { prefsDown = false; }, allowSave: () => { failing = false; } };
 }

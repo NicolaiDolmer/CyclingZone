@@ -99,7 +99,7 @@ for (const scenario of ["native", "legacy-story-flag"] as const) {
     await expect(card).not.toContainText(/udbrud|forreste gruppe|holdt hjul/i);
     const recap = page.locator('[aria-label="' + RACES_DA.stageOrders.title + '"]');
     await expect(recap).toBeVisible();
-    await expect(recap).not.toContainText(/udbrud|sprinttog/i);
+    await expect(recap).not.toContainText(/udbrud|leadout/i);
     if (scenario === "native" && info.project.name !== "mobile-webkit") {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: info.outputPath("7275-itt-context-" + info.project.name + ".png"), fullPage: false });

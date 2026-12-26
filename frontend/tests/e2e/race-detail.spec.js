@@ -1,5 +1,5 @@
 import { test, expect } from "./e2e-base.js";
-import { installNetworkMocks, login, stabilizePage, json, evidenceShotPath, raceResultsRoute } from "./fixtures.js";
+import { installNetworkMocks, login, stabilizePage, json, evidenceShotPath, raceResultsRoute, openStandingsTab } from "./fixtures.js";
 
 // #959 Etape-resultater V1 — renderer-regression for /races/:raceId.
 // Mocker ét 2-etapers stage-race med etape-resultater, daglige trøjebærere og
@@ -113,7 +113,7 @@ test("race detail page renders stage tabs, jerseys and overall classifications",
 
   // #4613: løbssiden er T3 (hero + faner), og et kørt løb åbner på Overblik.
   // Klassementerne og etape-stribens knapper bor i Resultater-fanen.
-  await page.getByRole("tab", { name: "Stillinger" }).click();
+  await openStandingsTab(page);
   // v2 aabner Stillinger paa den valgte etape; Samlet er et eksplicit valg.
   await page.getByRole("button", { name: "Samlet", exact: true }).click();
   await expect(page.getByRole("button", { name: "Samlet" })).toBeVisible();
@@ -196,7 +196,7 @@ test("race detail page renders KOM and intermediate sprint passages under stage 
   await page.goto("/races/race-e2e-1");
 
   // #4613: passagerne hører til etape-resultatet, som bor i Resultater-fanen.
-  await page.getByRole("tab", { name: "Stillinger" }).click();
+  await openStandingsTab(page);
   await page.getByRole("button", { name: "Etape 1" }).click();
 
   await expect(page.getByText("Mellemresultater")).toBeVisible();
@@ -236,7 +236,7 @@ test("Final Kilometre playback follows the selected stage tab, not always the la
   await page.goto("/races/race-e2e-1");
 
   // #4613: Final Km hører til etape-resultatet i Resultater-fanen.
-  await page.getByRole("tab", { name: "Stillinger" }).click();
+  await openStandingsTab(page);
   // v2 aabner Stillinger paa den valgte etape; Samlet er et eksplicit valg.
   await page.getByRole("button", { name: "Samlet", exact: true }).click();
 
@@ -313,7 +313,7 @@ test("points and mountain classification show distinct jersey-point vs prize-poi
   await page.goto("/races/race-e2e-1");
 
   // #4613: klassementerne bor i Resultater-fanen.
-  await page.getByRole("tab", { name: "Stillinger" }).click();
+  await openStandingsTab(page);
   // v2 aabner Stillinger paa den valgte etape; Samlet er et eksplicit valg.
   await page.getByRole("button", { name: "Samlet", exact: true }).click();
 

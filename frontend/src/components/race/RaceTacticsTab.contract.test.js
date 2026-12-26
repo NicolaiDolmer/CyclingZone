@@ -70,7 +70,7 @@ test("rollen redigeres for resten af løbet, aldrig pr. etape og aldrig i et <se
   // #6095 (beta): "etape N og løbet ud" = ulåste etaper >= den åbne; "kun etape N"
   // = kun den åbne. Aldrig en etape FØR den åbne.
   assert.match(source, /applyRoleForRest\(\{ matrix: m, riderId, role, stages \}\)/);
-  assert.match(source, /roleScopeChoice === "stage" \? \[activeStage\] : editableStages\.filter\(\(sn\) => sn >= activeStage\)/);
+  assert.match(source, /scope === "stage" \? \[activeStage\] : editableStages\.filter\(\(sn\) => sn >= activeStage\)/);
   assert.match(source, /: editableStages;/);
   // Rollerne kommer fra den delte liste, ikke fra en lokal opremsning i fladen.
   assert.match(source, /SELECTABLE_ROLES\.map/);
@@ -116,11 +116,26 @@ test("ét gem rammer begge endpoints for den åbne etape", () => {
 });
 
 test("en låst etape kan åbnes, men aldrig gemmes", () => {
-  assert.match(source, /if \(stageLocked\) return;/);
+  assert.match(source, /if \(stageLocked \|\| !dirty\) return;/);
   assert.match(source, /const dirty = !stageLocked &&/);
   // Vælgerens knapper er IKKE disabled på låste etaper — man skal kunne se
   // tilbage på hvad man sendte dem ud med.
   assert.doesNotMatch(source, /disabled=\{locked \|\| saving\}/);
+});
+
+test("#8355: uden ændringer er Gem kun åben, når et svar om kaptajnen mangler, og så gemmes intet", () => {
+  // Samme regel på begge gem-knapper (klassisk kort og fælles panel).
+  assert.equal(source.split('!(dirty || roleQuestionOpen) || saving || status === "conflict"').length - 1, 2);
+  // Kun rollevælgeren kan åbne knappen, og kun mens dens spørgsmål er ubesvaret.
+  assert.match(source, /const \[roleQuestionOpen, setRoleQuestionOpen\] = useState\(false\);/);
+  assert.equal(source.split("setRoleQuestionOpen").length - 1, 1 + source.split("onAsking={setRoleQuestionOpen}").length - 1);
+  assert.match(source, /const unanswered = askRole != null && losingFor\(askRole\) != null;/);
+  assert.match(source, /if \(!unanswered\) return undefined;\s*onAsking\?\.\(true\);\s*return \(\) => onAsking\?\.\(false\);/);
+  // save(): først spørgsmålet, så låst eller uændret, og først derefter noget til serveren.
+  const save = source.slice(source.indexOf("async function save()"));
+  const at = ["if (question) {", "if (stageLocked || !dirty) return;", "await authHeaders()"].map((part) => save.indexOf(part));
+  assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2], "rækkefølgen i save()");
+  assert.match(save.slice(at[0], at[1]), /\.focus\(\); return; \}/);
 });
 
 // ── #4992: rute-match pr. etape ──────────────────────────────────────────────
@@ -302,7 +317,7 @@ test("#8297/#8298: panelet bruger samme gem, kopi, holdplaner og spærrede valg 
   assert.ok(panelV6c.length > 0, "renderPanelV6c findes");
   has(panelV6c, "onSave: save,");
   has(panelV6c, "onCopy: copyToNextStage,");
-  has(panelV6c, 'saveDisabled: !dirty || saving || status === "conflict",');
+  has(panelV6c, 'saveDisabled: !(dirty || roleQuestionOpen) || saving || status === "conflict",');
   has(panelV6c, "onApply={applyReadyPlan}");
   has(panelV6c, "onStep={(id, step) => pickIntention(id, step)}");
   has(panelV6c, "const key = effortBlockedKey(rider, step);");
@@ -311,7 +326,7 @@ test("#8297/#8298: panelet bruger samme gem, kopi, holdplaner og spærrede valg 
   has(panelV6c, "rolePicker: rolePickerFor(rider),");
   has(panelV6c, "teamPlan={ready7864 && stagePlanOn ? {");
   // Etapeplanen skrives som serverens kæde (setRiderPlan), valideret af modellen.
-  has(panelV6c, "options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown)");
+  has(panelV6c, "options: editable ? partTaskChoices(tasks, index, parts, role, planRoute, shown, { explain: whenOn })");
   const partPicker = panelV6c.slice(panelV6c.indexOf("onPart: (index, choiceKey)"), panelV6c.indexOf("// Uden etapeplan"));
   assert.match(partPicker, /const part = orderParts\[index\];\s*if \(!editable \|\| !part \|\| taskChoiceKey\(part.choice\) === choiceKey\) return;/);
   assert.match(partPicker, /const picked = part.options.find\(\(option\) => taskChoiceKey\(option.choice\) === choiceKey && !option.error\);\s*if \(!picked\) return;/);
@@ -346,9 +361,18 @@ test("#8298: låste ryttere beholder planen, og det valgte kort afledes af rytte
   has(panelV6c, "if (!tacticsTextReady) {");
 });
 
+test("#6912: computer og telefon viser den samme linje under holdets valg, og serveren afgør, om løbet har reglerne", () => {
+  const adapter = readFileSync(join(__dirname, "../../lib/tacticsOrdersAdapter.js"), "utf8");
+  has(adapter, "breakawayHold6912: body.breakaway_hold_6912 === true,");
+  has(panelV6c, "mountainStanceNote6912({ stance, profileType: stageProfileType, isOneDay, breakawayRules: orders?.breakawayHold6912 === true, leaderName: captainSurname })");
+  has(panelV6c, "BREAKAWAY_STANCES.some(mountainNote) ? (");
+  has(panelV6c, "note: stanceNote(stance)");
+  assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "dagens linje står ét sted");
+});
+
 test("#8355: computer og telefon viser den samme linje under holdets valg, og et endagsløb nævner intet klassement", () => {
   has(panelV6c, 'if (stance === "neutral") return isOneDay ? tt("team.reactsOneDay") : captainSurname ? tt("team.reacts", { name: captainSurname }) : tt("team.reactsNoLeader");');
-  has(panelV6c, "{stanceNote(order.breakaway_stance)}");
+  has(panelV6c, ") : stanceNote(order.breakaway_stance)}");
   has(panelV6c, "note: stanceNote(stance)");
   assert.equal(panelV6c.split('tt("team.reacts"').length, 2, "linjen står ét sted");
 });

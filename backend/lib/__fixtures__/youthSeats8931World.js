@@ -15,7 +15,7 @@ export const RACE = { a1: id(601), a2: id(602), b1: id(603), b2: id(604), d1: id
 export async function migrate(db) {
   await migrateSeason(db);
   await db.exec("ALTER TABLE public.teams ADD COLUMN IF NOT EXISTS retired_at timestamptz, ADD COLUMN IF NOT EXISTS pending_removal_at timestamptz;");
-  for (const file of ["2026-10-01-5944-youth-race-opt-out.sql", "2026-12-24-8931-youth-seat-requests.sql"]) await db.exec(await source(file));
+  for (const file of ["2026-10-01-5944-youth-race-opt-out.sql", "2026-12-24-8931-youth-seat-requests.sql", "2026-12-27-8931-youth-seat-standing.sql"]) await db.exec(await source(file));
 }
 
 export async function addRiders(db, t, count, { squad = "junior", from = 1, birthdate = "2014-05-05" } = {}) {
@@ -69,8 +69,11 @@ export const withdraw = async (db, t, { squad = "junior", now = NOW } = {}) =>
   (await db.query("SELECT public.withdraw_youth_seat($1,$2,$3) AS r", [team(t), squad, now])).rows[0].r;
 export const waiting = async (db) =>
   (await db.query("SELECT id FROM public.youth_seat_requests WHERE status='waiting' ORDER BY created_at,id")).rows.map((r) => r.id);
-export const settle = async (db, requestId, { now = NOW, order = [] } = {}) =>
-  (await db.query("SELECT public.settle_youth_seat($1,$2,$3,$4) AS r", [requestId, now, SIZE, order])).rows[0].r;
+export const SETTLE = "SELECT public.settle_youth_seat($1,$2,$3,$4,$5,$6) AS r";
+export const settleArgs = (requestId, { now = NOW, order = [], squad = "junior" } = {}) => [requestId, now, SIZE, order, MIN, FLOOR[squad]];
+export const settle = async (db, requestId, options) => (await db.query(SETTLE, settleArgs(requestId, options))).rows[0].r;
+export const startable = async (db, t, squad = "junior") =>
+  (await db.query("SELECT public.youth_squad_startable($1,$2,$3) AS n", [team(t), squad, FLOOR[squad]])).rows[0].n;
 
 export async function group(db, pool, column = "junior_league_division_id") {
   const { rows } = await db.query(`SELECT id FROM public.teams WHERE ${column === "junior_league_division_id" ? column : "u23_league_division_id"}=$1 ORDER BY id`, [pool]);
@@ -85,3 +88,13 @@ export const entered = async (db, raceId) => (await db.query("SELECT DISTINCT te
 export const trainOnly = async (db, t, squad = "junior") => (await db.query(
   "SELECT 1 FROM public.team_youth_race_opt_outs WHERE team_id=$1 AND squad=$2", [team(t), squad])).rows.length === 1;
 export const setTrainOnly = (db, t, squad = "junior") => db.query("INSERT INTO public.team_youth_race_opt_outs(team_id,squad) VALUES ($1,$2)", [team(t), squad]);
+
+/** Ungdomsstillingen, som driften har den. auth.role() er Supabases egen; her kalder serveren altid. */
+export async function migrateStandings(db) {
+  await db.exec("CREATE SCHEMA IF NOT EXISTS auth; CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT 'service_role' $$;");
+  await db.exec(await source("2026-09-25-4620-youth-season-standings.sql"));
+}
+export const result = (db, raceId, t, rank, points) => db.query(
+  "INSERT INTO public.race_results(race_id,team_id,rider_id,result_type,rank,points_earned) VALUES ($1,$2,$3,'gc',$4,$5)", [raceId, team(t), rider(t, 1), rank, points]);
+export const RECOMPUTE = "SELECT public.recompute_youth_season_standings($1,$2)";
+export const recompute = (db, squad = "junior") => db.query(RECOMPUTE, [S7, squad]);

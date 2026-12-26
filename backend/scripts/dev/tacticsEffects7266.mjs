@@ -197,14 +197,19 @@ export function effectStats(dOn, dCtrl, sign) {
  * (etapeplanen). Returnerer [{ id, path, expectReject, rejected, error }].
  */
 export function apiContradictionChecks() {
-  const ids = new Set(["h1", "h2", "s1", "c1"]);
-  const base = { raceCompleted: false, stageNumber: 1, stageCount: 3, stagesCompleted: 0, scheduledAt: null, teamRiderIds: ids, now: API_CHECK_NOW };
-  const classic = (id, rider) => {
-    const res = validateTeamOrder({ ...base, order: { breakaway_stance: "neutral", riders: [{ rider_id: "h1", effort: "normal", try_break: false, leadout: false, ...rider }] } });
-    return { id, path: "classic", expectReject: true, rejected: !res.ok, error: res.errors[0] ?? null };
+  // PUT og samlet gem validerer mod hele holdets effektive roller på etapen.
+  const roleByRider = new Map([["h1", "helper"], ["h2", "hunter"], ["s1", "sprint_captain"], ["c1", "captain"]]);
+  const withoutSprinter = new Map(roleByRider).set("s1", "helper");
+  const freeRider = new Map(roleByRider).set("h1", "free_role");
+  const classic = (id, rider, roles = roleByRider, expectReject = true) => {
+    const res = validateTeamOrder({
+      raceCompleted: false, stageNumber: 1, stageCount: 3, stagesCompleted: 0, scheduledAt: null, now: API_CHECK_NOW,
+      teamRiderIds: new Set(roles.keys()), roleByRider: roles, profileType: "flat",
+      order: { breakaway_stance: "neutral", riders: [{ rider_id: "h1", effort: "normal", try_break: false, leadout: false, ...rider }] },
+    });
+    return { id, path: "classic", expectReject, rejected: !res.ok, error: res.errors[0] ?? null };
   };
   const route = { distance_km: 180, profile_type: "mountain", climbs: [{ index: 0, km: 60, name: null, category: "2" }, { index: 1, km: 140, name: null, category: "1" }], summit_finish: true };
-  const roleByRider = new Map([["h1", "helper"], ["h2", "hunter"], ["s1", "sprint_captain"], ["c1", "captain"]]);
   const plan = (id, riderId, legs, expectReject = true) => {
     const err = validateRiderPlans([{ rider_id: riderId, plan: legs }], { route, roleByRider, hasRoute: true });
     return { id, path: "stage_plan", expectReject, rejected: err !== null, error: err };
@@ -214,14 +219,17 @@ export function apiContradictionChecks() {
     classic("grupetto_plus_sprint_train", { effort: "grupetto", leadout: true }),
     classic("work_plus_try_break", { effort: "protect", try_break: true }),
     classic("sprint_train_plus_try_break", { leadout: true, try_break: true }),
+    classic("grupetto_inactive_train", { effort: "grupetto", leadout: true }, withoutSprinter, false),
+    classic("try_break_inactive_train", { leadout: true, try_break: true }, withoutSprinter, false),
+    classic("work_plus_try_break_without_sprinter", { effort: "protect", try_break: true }, withoutSprinter),
+    classic("free_role_protect_plus_try_break", { effort: "protect", try_break: true }, freeRider, false),
     plan("plan_breakaway_not_first", "h1", [{ task: "shelter_leader" }, { task: "breakaway", from: { at: "final_km" } }]),
     plan("plan_grupetto_before_work", "h1", [{ task: "grupetto" }, { task: "tempo", from: { at: "final_km" } }]),
     plan("plan_train_after_dropped", "h1", [{ task: "shelter_leader" }, { task: "sprint_train", from: { at: "dropped" } }]),
     plan("plan_captain_grupetto", "c1", [{ task: "stay_sheltered" }, { task: "grupetto", from: { at: "dropped" } }]),
     plan("plan_backwards_in_time", "h1", [{ task: "shelter_leader" }, { task: "tempo", from: { at: "kom", kom_index: 1 } }, { task: "ride_in", from: { at: "kom", kom_index: 0 } }]),
-    plan("plan_dropped_not_last", "h1", [{ task: "shelter_leader" }, { task: "ride_in", from: { at: "dropped" } }, { task: "tempo", from: { at: "final_km" } }]),
-    // Par. 3: sprinttog + forsoeg udbrud er udelukket. I planen kan udbrud (foerste led) og
-    // sprinttog (sidste led) staa i samme kaede, og de afledte felter baerer saa begge flag.
+    // Brug en ikke-afsluttende opgave, så det er skiftet ved "sat" der afvises.
+    plan("plan_dropped_not_last", "h1", [{ task: "shelter_leader" }, { task: "tempo", from: { at: "dropped" } }, { task: "ride_in", from: { at: "final_km" } }]),
     plan("plan_breakaway_then_sprint_train", "h1", [{ task: "breakaway" }, { task: "sprint_train", from: { at: "final_km" } }]),
     // Kontrol: en gyldig plan skal ikke afvises.
     plan("plan_valid_helper_chain", "h1", [{ task: "shelter_leader" }, { task: "tempo", from: { at: "kom", kom_index: 0 } }, { task: "grupetto", from: { at: "dropped" } }], false),

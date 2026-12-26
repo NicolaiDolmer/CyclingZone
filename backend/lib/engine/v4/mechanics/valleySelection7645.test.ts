@@ -158,6 +158,32 @@ test("#7645: forgruppens hold holder dem ude og betaler; ingen der arbejder = hu
   assert.equal(quiet.tempo.get("B")?.dtSeconds, 1000);
 });
 
+test("#8824: flere jagtgrupper deler ét bogført forsvar, også når fronten allerede har føringer", () => {
+  const s = scene(FAR);
+  s.entrants.d1 = rider("D", "sprint_captain", 95);
+  s.entrants.d2 = rider("D", "helper", 40);
+  s.riders.d1 = { status: "racing" };
+  s.riders.d2 = { status: "racing" };
+  s.groups.push({ ...s.groups[1], id: "D", gap_seconds: FAR * 2, rider_ids: ["d1", "d2"] });
+  s.tempo.set("D", { dtSeconds: 1040, frontRiderIds: new Set(["d1"]) });
+  const input = {
+    groups: s.groups, tempoByGroup: s.tempo, segments: SEGMENTS, segmentIndex: 1, incidentChasers: undefined,
+    entrants: s.entrants, riders: s.riders, finaleType: "flat_sprint", profileType: "hilly", workKm: undefined,
+  } as const;
+  const observed = valleySelectionTempo7645({ ...input, collectEvidence: true });
+  const plain = valleySelectionTempo7645(input);
+  assert.deepEqual(observed.tempo, plain.tempo);
+  assert.deepEqual(observed.workKm, plain.workKm);
+  assert.ok(plain.chases.every(c => !("assignment" in c)));
+  assert.deepEqual(observed.chases.map(c => c.assignment), [
+    { aheadGroupId: "F", frontGroupId: "F", holderIds: ["a2", "a3"] },
+    { aheadGroupId: "B", frontGroupId: "F", holderIds: ["a2", "a3"] },
+  ]);
+  for (const id of ["a2", "a3", "b2", "b3", "d2"]) {
+    assert.equal(observed.workKm?.[id], SEGMENTS[1].to_km - SEGMENTS[1].from_km);
+  }
+});
+
 test("#7645: foer etapens foerste stigning og paa andet end fladt/rullende goer kontakten intet", () => {
   const s = scene(FAR);
   const before = valleySelectionTempo7645({ groups: s.groups, tempoByGroup: s.tempo, segments: [{ kind: "flat", from_km: 0, to_km: 20 }], segmentIndex: 0, incidentChasers: undefined, entrants: s.entrants, riders: s.riders, finaleType: "flat_sprint", profileType: "hilly", workKm: undefined });

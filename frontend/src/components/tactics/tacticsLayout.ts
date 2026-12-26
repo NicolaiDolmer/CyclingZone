@@ -22,6 +22,10 @@ export function useTacticsRoute(): ReactNode | undefined {
   return useContext(TacticsRouteContext);
 }
 
+// Ejer 25/12 (Refs #8355): telefonens ark "Dagens plan". Her står rytterlisten i selve arket (trin 2) i
+// stedet for i et rullepanel under kortet.
+export const TeamPlanSheetContext = createContext(false);
+
 // #8419: planlægningssidens gem-knap står i løbets hoved, langt fra panelets bund. Giver værten et element
 // her, står gem-status, fejl og konfliktens genveje dér, ved knappen, i stedet for i bunden.
 export const TacticsStatusSlotContext = createContext<HTMLElement | null>(null);

@@ -147,5 +147,92 @@
       "u23": "Tu equipo no está en un grupo sub-23 esta temporada, así que no hay carreras sub-23 para las que elegir.",
       "junior": "Tu equipo no está en un grupo júnior esta temporada, así que no hay carreras júnior para las que elegir."
     }
+  },
+  "join": {
+    "tab": "Participar",
+    "title": {
+      "ready": "Hay una plaza para ti en el grupo {group}",
+      "training": {
+        "junior": "Tu equipo júnior está en Solo entrenar",
+        "u23": "Tu equipo sub-23 está en Solo entrenar"
+      },
+      "short": "Te {count, plural, one {falta # ciclista} other {faltan # ciclistas}}",
+      "signedUp": "Tu inscripción está hecha",
+      "signedUpShort": "Tu inscripción está hecha, pero te {count, plural, one {falta # ciclista} other {faltan # ciclistas}}",
+      "withdrawn": "Ya no tienes la inscripción activa",
+      "full": "Ahora mismo todas las plazas están ocupadas",
+      "preparing": "Los grupos aún no están listos",
+      "in": "Estás en el grupo {group}"
+    },
+    "have": {
+      "junior": "Tienes {count, plural, one {# júnior} other {# júniors}} y empiezas con 0 puntos.",
+      "u23": "Tienes {count, plural, one {# ciclista sub-23} other {# ciclistas sub-23}} y empiezas con 0 puntos."
+    },
+    "nextRace": "La próxima carrera de tu grupo es {race}, {date}.",
+    "noRaces": "No quedan más carreras en tu grupo esta temporada.",
+    "needs": {
+      "junior": "Un equipo necesita {required} júniors, y los lesionados también cuentan. Tienes {count}.",
+      "u23": "Un equipo necesita {required} ciclistas sub-23, y los lesionados también cuentan. Tienes {count}."
+    },
+    "trainingPlace": "Los equipos en Solo entrenar empiezan la temporada sin plaza. Hay una para ti en el grupo {group}.",
+    "switch": "Cuando el equipo consigue su plaza, pasa a Participar en carreras y empieza con 0 puntos.",
+    "alsoTraining": "El equipo también está en Solo entrenar. Pasa a Participar en carreras cuando consigue su plaza.",
+    "waiting": {
+      "race": "{race} está en curso en el grupo {group}. Deberías entrar tras la última etapa, {date}, o antes si se libera otra plaza.",
+      "notFree": "Ahora mismo no hay ninguna plaza libre. Entras cuando llegue tu turno en la cola.",
+      "riders": "Podrás conseguir una plaza en cuanto tengas {required}, y mientras tanto conservas tu turno.",
+      "places": "Ahora mismo todas las plazas están ocupadas y {count, plural, =0 {tu equipo va primero en la cola} one {hay # equipo por delante de ti} other {hay # equipos por delante de ti}}. Entras cuando llegue tu turno, aunque no sea hasta la próxima temporada.",
+      "groups": "Los grupos aún no están listos. Mientras tanto conservas tu turno en la cola.",
+      "team": "Tu equipo está en pausa, así que por ahora se le salta en la cola. Conservas tu turno."
+    },
+    "withdrawn": "Puedes inscribirte de nuevo cuando quieras.",
+    "signUp": {
+      "short": "Inscríbete ahora para guardar tu turno en la cola. Podrás conseguir una plaza en cuanto tengas {required}.",
+      "full": "Inscríbete ahora para entrar en la cola. Quien lleva más tiempo esperando va primero.",
+      "preparing": "Inscríbete ahora para guardar tu turno en la cola."
+    },
+    "action": {
+      "join": "Participar en carreras",
+      "withdraw": "Cancelar inscripción",
+      "pick": "Elegir ciclistas"
+    },
+    "failed": {
+      "join": "No se pudo completar tu inscripción. Inténtalo de nuevo.",
+      "withdraw": "No se pudo cancelar tu inscripción. Inténtalo de nuevo."
+    },
+    "races": {
+      "next": "Próximas carreras",
+      "stages": "{count, plural, one {# etapa} other {# etapas}}"
+    },
+    "unavailable": {
+      "title": "No cuenta",
+      "leaving": "Se va a otro equipo",
+      "tooOld": {
+        "junior": "Demasiado mayor para las carreras júnior",
+        "u23": "Demasiado mayor para las carreras sub-23"
+      }
+    },
+    "find": {
+      "title": "Busca ciclistas",
+      "move": {
+        "junior": "Mueve a un ciclista de tu equipo júnior",
+        "u23": "Mueve a un ciclista de tu equipo sub-23",
+        "senior": "Mueve a un ciclista de tu equipo sénior"
+      },
+      "moveMeta": {
+        "junior": "{count, plural, one {# de ellos puede correr} other {# de ellos pueden correr}} como júnior",
+        "u23": "{count, plural, one {# de ellos puede correr} other {# de ellos pueden correr}} en sub-23"
+      },
+      "academy": "Ficha a un talento en tu academia",
+      "academyMeta": "{count, plural, one {# oferta en espera} other {# ofertas en espera}}",
+      "auctions": {
+        "junior": "Puja por un júnior",
+        "u23": "Puja por un ciclista sub-23"
+      },
+      "auctionsMeta": {
+        "junior": "Pásalo a tu equipo júnior cuando ganes la subasta",
+        "u23": "Pásalo a tu equipo sub-23 cuando ganes la subasta"
+      }
+    }
   }
 }

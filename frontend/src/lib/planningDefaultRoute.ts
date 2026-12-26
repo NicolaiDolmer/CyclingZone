@@ -4,10 +4,11 @@
 const WORKBENCH_PATH = "/planning/workbench";
 
 /**
- * Adressen paa den nye side for en fane, eller null, naar fanen bliver paa den gamle side (Formplan, Strategi).
+ * Adressen paa den nye side for en fane, eller null, naar fanen bliver paa den gamle side (Strategi).
  *   selection  Uge, eller Saeson for ?view=season
  *   calendar   Maaned. Forsiden, beskeder og kortet om foerste loeb linker til ?tab=calendar;
  *              kalenderens egen ?view=table foelger med.
+ *   form       Saeson med linsen Form (?lens=form); den gamle ?view=season er kurven (?form=season).
  */
 export function planningDefaultTarget(tab: string, params: URLSearchParams): string | null {
   const next = new URLSearchParams(params);
@@ -19,6 +20,11 @@ export function planningDefaultTarget(tab: string, params: URLSearchParams): str
     if (next.has("race")) next.delete("day");
   } else if (tab === "calendar") {
     next.set("mode", "month");
+  } else if (tab === "form") {
+    if (next.get("view") === "season") next.set("form", "season");
+    next.delete("view");
+    next.set("mode", "season");
+    next.set("lens", "form");
   } else {
     return null;
   }

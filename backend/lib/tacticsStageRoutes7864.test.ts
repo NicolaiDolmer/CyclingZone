@@ -82,6 +82,15 @@ test('GET team-orders keeps existing orders/defaults when optional capability me
  }
 });
 
+test('#6912 GET team-orders siger, om loebet koerer med udbrudsreglerne, og spoerger kun under s5_profiles_v3',async()=>{
+ const asked:string[]=[];
+ const get=async(revisionOk:boolean,open:boolean)=>(await fixture().invoke('get','/races/:raceId/team-orders',{
+  stagePlanRevisionOk:()=>revisionOk,isStagePlanEnabled:async()=>true,jerseyHunt7855OpenForRace:async()=>false,longAttack7884OpenForRaceApi:async()=>false,
+  breakawayHold6912OpenForRace:async({race}:{race:{id:string}})=>{asked.push(race.id);return open;}})).body.breakaway_hold_6912;
+ assert.equal(await get(true,true),true);assert.equal(await get(true,false),false);assert.deepEqual(asked,['race','race']);
+ assert.equal(await get(false,true),false);assert.equal(asked.length,2,'en aeldre revision koerer aldrig med reglerne');
+});
+
 test('#9667 stage two saves compare the stored selection, not the replacement on the road',async t=>{
  const db=new PGlite();
  t.after(()=>db.close());

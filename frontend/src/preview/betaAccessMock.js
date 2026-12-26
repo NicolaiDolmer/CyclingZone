@@ -82,6 +82,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_tick_per_race_day",
   "training_score_visible", // #5274
   "youth_squad_pages", // #5519
+  "youth_join", // #8931
   "training_fatigue_rules", // #4854
   "season_matrix_mobile", // #5124
   "training_groups", // #6000
@@ -121,7 +122,9 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_history_from_ticks_6490", // #6490 traeningssidens laesevej (binaert, on)
   "training_train_now_bonus", // #7741 bonusmaerket og teksterne (on; ?trainNowBonus=off skjuler dem)
   "patch_notes_v2_8049", // #8049 (off; ?patchNotesV2=on paa preview)
+  "choose_when_7417", // #7417 (off; ?chooseWhen=on paa preview)
   "attack_story_8045", // #8045 (off; ?attackStory=on paa preview)
+  "film_own_time_6350", // #6350 (off; ?filmOwnTime=on paa preview)
   "jersey_hunt_7855", // #7855 Hjaelp og patch-noten (binaert, off)
   "development_xp_model", // #6110 Hjaelp XP-tvillingerne (binaert, on; ?xp=0 slukker)
   "training_effort_levels", // #8570 Hjaelp Let/Mellem/Haard (binaert, on)
@@ -136,7 +139,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
   "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
-  "titles_tabcounts_9447", // #9447 sidetitler og fanetal (off; ?menuTitles=1 viser dem)
+  "titles_tabcounts_9447", // #9447 sidetitler (off; ?menuTitles=1 viser dem)
   "empty_states_9447", // #9447 tomme sider med rigtigt indhold (off; ?emptyStates=1 viser dem)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
   "team_class_per_stage_9357", // #9357 Hjaelp: holdklassementet pr. etape (binaert, off)
@@ -232,6 +235,19 @@ function previewPatchNotesV2Enabled() {
 }
 previewPatchNotesV2Enabled();
 
+// #7417: "Vælg hvornår" på taktiksiden er OFF på preview (som i prod); ?chooseWhen=on viser den.
+function previewChooseWhen7417Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("chooseWhen");
+    if (param === "on") localStorage.setItem("cz_mock_choose_when_7417", "1");
+    if (param === "off") localStorage.setItem("cz_mock_choose_when_7417", "0");
+    return localStorage.getItem("cz_mock_choose_when_7417") === "1";
+  } catch {
+    return false;
+  }
+}
+previewChooseWhen7417Enabled();
+
 // #8045: angrebets forløb i løbsfilmen er OFF på preview (som i prod); ?attackStory=on viser det.
 function previewAttackStory8045Enabled() {
   try {
@@ -244,6 +260,19 @@ function previewAttackStory8045Enabled() {
   }
 }
 previewAttackStory8045Enabled();
+
+// #6350: meldingen på gruppens eget tidspunkt er OFF på preview (som i prod); ?filmOwnTime=on viser det.
+function previewFilmOwnTime6350Enabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("filmOwnTime");
+    if (param === "on") localStorage.setItem("cz_mock_film_own_time_6350", "1");
+    if (param === "off") localStorage.setItem("cz_mock_film_own_time_6350", "0");
+    return localStorage.getItem("cz_mock_film_own_time_6350") === "1";
+  } catch {
+    return false;
+  }
+}
+previewFilmOwnTime6350Enabled();
 
 // #7741: Træn nu-bonussen er ON på preview (som i prod); ?trainNowBonus=off skjuler mærket og teksterne.
 export function previewTrainNowBonusEnabled() {
@@ -345,7 +374,7 @@ export function previewShortcutsEnabled() {
   }
 }
 
-// #9447: sidetitler som menuen og tal kun for det, der venter. Off som i prod; ?menuTitles=1 (huskes).
+// #9447: sidetitler som menuen. Off som i prod; ?menuTitles=1 (huskes).
 export function previewMenuTitlesEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("menuTitles");
@@ -455,7 +484,9 @@ function playerFlags() {
     if (key === "race_page_v6") return [key, previewRacePageV6Enabled()];
     if (key === "scouting_v2_9119") return [key, previewScoutV2Enabled()];
     if (key === "patch_notes_v2_8049") return [key, previewPatchNotesV2Enabled()];
+    if (key === "choose_when_7417") return [key, previewChooseWhen7417Enabled()];
     if (key === "attack_story_8045") return [key, previewAttackStory8045Enabled()];
+    if (key === "film_own_time_6350") return [key, previewFilmOwnTime6350Enabled()];
     // #8298: holdplanerne (Today's plan) foelger ?stagePlan=1 paa preview; i prod er kontakten taendt.
     if (key === "tactics_ready_7864" && stagePlanPreviewActive()) return [key, true];
     if (key === "training_catalog_v3") return [key, previewCatalogV3Enabled()];

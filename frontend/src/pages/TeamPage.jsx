@@ -981,7 +981,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       header: t("squad.headers.badges"),
       compact: true,
       render: (r) => (
-        <div className={`flex flex-wrap items-center gap-1 ${standard ? "group-data-[two-lines]/table:w-min group-data-[two-lines]/table:min-w-[4.25rem] group-data-[two-lines=tight]/table:min-w-[4.125rem] group-data-[two-lines=small]/table:min-w-[3.875rem] group-data-[two-lines]/table:gap-0.5" : ""}`}>
+        <div className={`flex flex-wrap items-center gap-1 ${standard ? "group-data-[two-lines]/table:w-min group-data-[two-lines]/table:min-w-[4.25rem] group-data-[two-lines=tight]/table:min-w-[4.125rem] group-data-[two-lines=small]/table:min-w-[3.875rem] group-data-[two-lines]/table:gap-0.5 group-data-[two-lines]/table:py-1" : ""}`}>
           <RiderBadges badges={[
             isRiderInjured(r.injured_until) && "injured",
             r.is_academy && "academy",
