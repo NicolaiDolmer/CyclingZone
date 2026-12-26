@@ -143,6 +143,14 @@ export async function startFakePostgrest(world) {
     /** Flest opslag, der var i gang på samme tid, siden reset(). */
     peak: () => peak,
     reset() { log.length = 0; doneLevel = 0; peak = open; },
+    /** Vent, til intet opslag er i gang, og intet nyt er kommet i mellemtiden. */
+    async idle() {
+      for (let quiet = 0, seen = log.length; quiet < 3;) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        quiet = open === 0 && log.length === seen ? quiet + 1 : 0;
+        seen = log.length;
+      }
+    },
     setWorld(next) { state.world = next; },
     /** @param {((entry: any) => boolean) | null} fn */
     failWhen(fn) { state.fail = fn; },

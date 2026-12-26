@@ -28,6 +28,8 @@ async function view(path, team, params) {
   const handle = router.stack.find((l) => l.route?.path === path && l.route.methods.get).route.stack.at(-1).handle;
   const res = { code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, set() { return this; } };
   clearFlags();
+  // En tidligere visnings opvarmning kan stadig være i gang. Den må ikke tælle med i denne.
+  await server.idle();
   server.reset();
   await handle({ team: { ...team }, user: { id: USER }, params, body: {}, query: {}, headers: {} }, res);
   return { code: res.code, body: res.body, chain: server.rounds(), lookups: server.log.length, peak: server.peak(), log: [...server.log] };
