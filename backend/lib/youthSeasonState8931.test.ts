@@ -64,6 +64,19 @@ function guarded(tables: Record<string, Row[]>, flagError = false) {
   } } };
 }
 
+test("er Kun træning valgt efter tilmeldingen, er det et nej, når næste sæsons grupper lægges", async () => {
+  const before = "2027-01-01T10:00:00+00:00", after = "2027-01-02T10:00:00+00:00";
+  const state = await loadYouthSeasonState({ supabase: fake({
+    seasons: [{ id: "s7", number: 7, status: "active" }],
+    team_youth_race_opt_outs: [{ team_id: "a", squad: "junior", created_at: before }, { team_id: "b", squad: "junior", created_at: after }, { team_id: "c", squad: "junior", created_at: after }],
+    youth_seat_requests: [
+      { id: "q1", team_id: "a", squad: "junior", status: "waiting", train_only_since: before },
+      { id: "q2", team_id: "b", squad: "junior", status: "waiting", train_only_since: before },
+      { id: "q3", team_id: "c", squad: "junior", status: "waiting", train_only_since: null }],
+  }), targetSeason: 8, now });
+  assert.deepEqual([...state.trainOnly].sort(), ["b|junior", "c|junior"]);
+});
+
 test("sæson 7 med Deltag slukket: køen læses slet ikke, heller ikke når kontakten mangler eller ikke kan læses", async () => {
   const base = { seasons, team_youth_race_opt_outs: trainOnlyRows, youth_seat_requests: waiting };
   for (const [name, db] of Object.entries({

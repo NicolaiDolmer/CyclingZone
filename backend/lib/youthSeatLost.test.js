@@ -91,6 +91,29 @@ test("Kun træning, der gemmes lige før tilmeldingen, vinder over den automatis
   assert.deepEqual([result.accepted, await seats(), await trainOnly(db, 4), sent, errors], [[], [], true, [], []]);
 });
 
+test("fortryder manageren, efter at listen er læst, tilmeldes holdet ikke igen", async () => {
+  await lost([4]);
+  const late = { ...supabase, rpc: async (name, args) => {
+    if (name === "auto_request_youth_seat") {
+      await db.query("INSERT INTO public.youth_seat_requests(team_id,squad,season_id,status,created_at,resolved_at) VALUES ($1,'junior',$2,'withdrawn',$3,$3)", [team(4), S7, NOW]);
+    }
+    return supabase.rpc(name, args);
+  } };
+  const result = await queue(NOW, late);
+  assert.deepEqual([result.accepted, await seats(), sent, errors], [[], [[4, "withdrawn"]], [], []]);
+});
+
+test("vælger et hold i køen Kun træning, får det ingen plads og tilmeldes ikke igen", async () => {
+  await lost([4]);
+  await enter(db, RACE.a1, 11); await enter(db, RACE.a1, 12); await enter(db, RACE.b1, 13);
+  await startRace(db, RACE.a1); await startRace(db, RACE.b1);
+  await queue(MID);
+  await setTrainOnly(db, 4);
+  await finishRace(db, RACE.a1);
+  await queue(LATER); await queue(LATER);
+  assert.deepEqual([await seats(), await trainOnly(db, 4), sent, errors], [[[4, "withdrawn"]], true, [], []]);
+});
+
 test("er alle computerhold optaget af et løb, venter holdet, og det kan fortryde uden at komme i køen igen", async () => {
   await lost([4]);
   await enter(db, RACE.a1, 11); await enter(db, RACE.a1, 12); await enter(db, RACE.b1, 13);

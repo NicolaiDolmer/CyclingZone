@@ -378,7 +378,23 @@ for (const [name, assign] of [["nyt hold", assignYouthGroupsForNewTeam], ["comeb
       if (table === "app_config") query.maybeSingle = () => Promise.resolve({ data: null, error: { message: "timeout" } });
       return query;
     } };
-    await assert.rejects(assign({ supabase: blind, team: { id: team(4) }, loadStartable: async () => ({ u23: 0, junior: 6 }), now: at(NOW) }), /youth_join/);
+    await assert.rejects(assign({ wait: async () => {}, supabase: blind, team: { id: team(4) }, loadStartable: async () => ({ u23: 0, junior: 6 }), now: at(NOW) }), /youth_join/);
     assert.deepEqual([await group(db, A), await group(db, B)], before);
+  });
+}
+
+for (const [name, assign] of [["nyt hold", assignYouthGroupsForNewTeam], ["comeback", assignYouthGroupsForComebackTeam]]) {
+  test(`${name}: en enkelt fejl, når kontakten læses, koster ikke holdet pladsen`, async () => {
+    await setFlag("off");
+    let reads = 0;
+    const waits = [];
+    const shaky = { ...supabase, from: (table) => {
+      const query = supabase.from(table);
+      if (table === "app_config" && (reads += 1) < 3) query.maybeSingle = () => Promise.resolve({ data: null, error: { message: "timeout" } });
+      return query;
+    } };
+    await assign({ supabase: shaky, team: { id: team(4) }, loadStartable: async () => ({ u23: 0, junior: 6 }), now: at(NOW), wait: async (ms) => { waits.push(ms); } });
+    assert.equal([...await group(db, A), ...await group(db, B)].includes(4), true);
+    assert.deepEqual(waits, [250, 1000]);
   });
 }

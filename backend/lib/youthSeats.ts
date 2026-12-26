@@ -25,6 +25,7 @@ export interface SeatRules { groupSize: number }
 const RULES: SeatRules = { groupSize: YOUTH_GROUP_SIZE };
 
 export interface SeatAnswer {
+  /** withdrawn: fortrudt, eller "Kun træning" valgt, mens holdet ventede. */
   status: "accepted" | "waiting" | "closed" | "withdrawn" | "none";
   /** null: holdet venter i truppens fælles kø på den næste ledige plads, uanset gruppe. */
   groupId?: number | null; replacedAiTeamId?: string | null; already?: boolean; reason?: string;
@@ -224,7 +225,7 @@ async function joinSquadIfReady(supabase: Supabase, { season, ...seat }: SeatCal
   // Et hold, der mangler ryttere, tilmeldes kun, når manageren selv beder om det.
   const missing = season ? MIN_RACE_ENTRIES - (await loadRiders(supabase, { teamId, squad, seasonNumber: season.number })).ids.length : 0;
   if (missing > 0) return { status: "skipped", reason: "not_startable", missing };
-  // Databasen ser efter "Kun træning" igen under holdets lås: valget kan være gemt siden kontrollen ovenfor.
+  // Databasen ser efter "Kun træning" og en fortrydelse igen under låsen: de kan være gemt siden kontrollen ovenfor.
   return askForSeat<SeatAnswer | Skipped>(supabase, "auto_request_youth_seat", seat);
 }
 
