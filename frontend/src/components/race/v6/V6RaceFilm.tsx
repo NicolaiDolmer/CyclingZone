@@ -417,8 +417,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               })}
               {rest && (
                 <li className="flex min-h-11 items-center border-t border-cz-border py-1.5 text-xs tabular-nums text-cz-2 @xl:col-span-2">
-                  {t(!rest.unmeasured ? "stagePageV2.story.group.rest" : rest.unmeasured === rest.groups ? "raceFilm:restNotTimed" : "raceFilm:restPartlyTimed", {
-                    groups: rest.groups, riders: rest.riders, unmeasured: rest.unmeasured, min: formatClock(rest.minGap), max: formatClock(rest.maxGap), same: formatClock(rest.minGap) === formatClock(rest.maxGap) ? "yes" : "no",
+                  {t(!clock ? "stagePageV2.story.group.rest" : rest.unmeasured === rest.groups ? "raceFilm:restNotTimed" : "raceFilm:restPartlyTimed", {
+                    groups: rest.groups, riders: rest.riders, unmeasured: rest.unmeasured ?? 0, min: formatClock(rest.minGap), max: formatClock(rest.maxGap), same: formatClock(rest.minGap) === formatClock(rest.maxGap) ? "yes" : "no",
                   })}
                 </li>
               )}

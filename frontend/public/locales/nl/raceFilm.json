@@ -4,7 +4,7 @@
   "play": "Afspelen",
   "notTimed": "Niet gemeten",
   "restNotTimed": "{groups, plural, one {# groep meer} other {# groepen meer}} · {riders, plural, one {# renner} other {# renners}} · Niet gemeten",
-  "restPartlyTimed": "{groups, plural, one {# groep meer} other {# groepen meer}} · {riders, plural, one {# renner} other {# renners}} · {same, select, yes {+{min}} other {+{min} tot +{max}}} · {unmeasured, plural, one {# groep niet gemeten} other {# groepen niet gemeten}}",
+  "restPartlyTimed": "{groups, plural, one {# groep meer} other {# groepen meer}} · {riders, plural, one {# renner} other {# renners}} · {same, select, yes {+{min}} other {+{min} tot +{max}}}{unmeasured, plural, =0 {} one { · # groep niet gemeten} other { · # groepen niet gemeten}}",
   "chaptersAria": "Hoofdstukken",
   "chapter": {
     "start": "Start",

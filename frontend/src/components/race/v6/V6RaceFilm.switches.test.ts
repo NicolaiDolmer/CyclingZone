@@ -235,6 +235,12 @@ test("#6350: linjen, der samler resten af grupperne, siger, hvor mange loggen ik
     ...close.map(([r, gap]) => at(60.8, 5472 + gap, "gap_update", { group_id: `solo-${r}`, gap_seconds: gap })),
     ...["r2", "r4", "r5"].map((r, i) => alone(r, 20 + i * 10)), ...[...loose, "r9"].map(back), ...events.slice(5)]);
   assert.match(text(false, 63, true, twice), /3 more groups · 3 riders · \+2:04 · 1 group not timed/);
+  // Er de alle målt, står en ens afstand også kun én gang. Slukket er linjen som i dag.
+  const all = logOf([...events.slice(0, 5),
+    ...["r2", "r4", "r5", "r6"].map((r) => at(60, 5520, "peloton_splits", { group_id: `solo-${r}`, rider_ids: [r], source_group_id: "peloton-0", gap_seconds: 5, cause: "climb_deficit" })),
+    ...["r2", "r4", "r5", "r6"].map((r) => at(60.8, 5597, "gap_update", { group_id: `solo-${r}`, gap_seconds: 125 })), ...events.slice(5)]);
+  assert.match(text(false, 64, true, all), /2 more groups · 2 riders · \+2:05 (?!to|·)/);
+  assert.match(text(false, 64, false, all), /2 more groups · 2 riders · \+2:05 to \+2:05/);
 });
 
 test("#6350: skærmlæserens svar på et tryk findes kun, når kontakten er tændt, og er tomt, til der er trykket", () => {
