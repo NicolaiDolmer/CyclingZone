@@ -46,18 +46,18 @@ function capturing(v4Engine) {
   return { outputs, engine: { ...v4Engine, simulateStage: (args) => { const out = v4Engine.simulateStage(args); outputs.push(out); return out; } } };
 }
 
-export function wholeRace6912(v4Engine, rulesRevision, teamOrderRows = teamOrderRows6912()) {
+export function wholeRace6912(v4Engine, rulesRevision, teamOrderRows = teamOrderRows6912(), entrants = entrants6912()) {
   const recorder = createEngineInputRecorder({ raceId: RACE_6912.id });
   const cap = capturing(v4Engine);
-  const result = buildRaceResults({ race: RACE_6912, stages: stages6912(), entrants: entrants6912(), pointsLookup: {}, v3: true, v4Engine: cap.engine, teamOrderRows, rulesRevision, engineInputRecorder: recorder });
+  const result = buildRaceResults({ race: RACE_6912, stages: stages6912(), entrants, pointsLookup: {}, v3: true, v4Engine: cap.engine, teamOrderRows, rulesRevision, engineInputRecorder: recorder });
   return { result, recorder, outputs: cap.outputs };
 }
 
-export function stageByStage6912(v4Engine, rulesRevision, stageIndex, teamOrderRows = teamOrderRows6912()) {
+export function stageByStage6912(v4Engine, rulesRevision, stageIndex, teamOrderRows = teamOrderRows6912(), entrants = entrants6912()) {
   const recorder = createEngineInputRecorder({ raceId: RACE_6912.id });
   const cap = capturing(v4Engine);
   const result = buildStageRowsAccumulated({
-    race: RACE_6912, stagesSorted: stages6912(), stageIndex, entrants: entrants6912(), pointsLookup: {},
+    race: RACE_6912, stagesSorted: stages6912(), stageIndex, entrants, pointsLookup: {},
     priorStageRows: [], v3: true, v4Engine: cap.engine, teamOrderRows, rulesRevision, engineInputRecorder: recorder,
   });
   return { result, recorder, outputs: cap.outputs };

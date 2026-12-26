@@ -258,6 +258,8 @@ export type StageInput = {
   breakaway_hold_6912?: true | import("./mechanics/breakawayHold6912.ts").HoldParts6912 | null;
   // #9895 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): kaptajnen maa spurte i etapeloebets massespurt (mechanics/captainSprint9895.ts). Udeladt = som foer.
   captain_bunch_sprint_9895?: true | null;
+  // #5574 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): "Hvis kaptajnen er sat" (mechanics/helperOwnRace5574.ts). Udeladt = som foer.
+  helper_if_captain_dropped_5574?: true | null;
   // #7730 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): jagt-gulvets maal afgoeres af de hold der jager (mechanics/chaseGroup.ts). Udeladt = som foer.
   team_chase_7730?: true | null;
   // #7855 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): troejejagten i etapeplanen (Hent point / Hent bjergpoint,

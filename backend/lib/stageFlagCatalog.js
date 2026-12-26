@@ -258,6 +258,9 @@ export const STAGE_FLAGS = Object.freeze([
   // #9895: kaptajnen spurter i et etapeløbs massespurt, når spilleren beder om det, eller etapen passer ham.
   // Kun s5_profiles_v3 og kun etapeløb der ikke er startet. Seedet off; kun "on" tænder; "stop" er nødstop (raceStampedRule.js). Ejer-only flip.
   { key: "captain_bunch_sprint_9895", area: "race-engine", label: "Massespurt — kaptajnen kører om sejren" },
+  // #5574: en hjælper kan køre sit eget løb, når kaptajnen er sat. Kun s5_profiles_v3 og kun løb der ikke er startet.
+  // Seedet off; kun "on" tænder; "stop" er nødstop (raceStampedRule.js). Ejer-only flip.
+  { key: "helper_if_captain_dropped_5574", area: "race-engine", label: "Taktik — hvis kaptajnen er sat" },
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },
