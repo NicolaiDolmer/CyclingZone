@@ -8,6 +8,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'scripts/check-feature-registry-prod*'
+      # Spillets egne læsere af de kontakter, prøven sammenligner med.
+      - 'backend/lib/boughtRiderKnowledge8024.js'
+      - 'backend/lib/seasonInjuryReset.js'
+      - 'backend/lib/stageFlagCatalog.js'
       - '.github/workflows/feature-registry-prod-check.yml'
 
 concurrency:
