@@ -576,10 +576,11 @@ export async function runNormalizedTrainingDateSweep({
         (!rider.created_at || new Date(rider.created_at) < createdBy) &&
         (!rider.acquired_at || new Date(rider.acquired_at) < dateEnd)).map(rider => rider.id);
       // #8606: a settled date is only reopened for a rider who joined after it was registered.
-      // Not on a season's final date (#6924) or a historical season, and not for bank, frozen
+      // #9935 (owner 26/12): also on a season's final date after its cutover has opened the next
+      // season, so a free rider signed that day still trains. Not in a historical season, and not for bank, frozen
       // or test teams (they keep the alarm path), and only until the date's deadline (the RPC
       // refuses later, so an old date never costs a call per restart).
-      const admissible = !final && !carried && !unsafeSeason && !team.is_bank && !team.is_frozen && !team.is_test_account
+      const admissible = (!final || Boolean(final.openedAt)) && !carried && !unsafeSeason && !team.is_bank && !team.is_frozen && !team.is_test_account
         && now < trainingDateDeadline(job.tickDate);
       // #6439: a rider in another team's roster for the date trains there, so he is never a candidate.
       const lateFor = work => (admissible ? lateRiderIds(work, currentIds).filter(id => (rosterOwner.get(id) ?? team.id) === team.id) : []);
