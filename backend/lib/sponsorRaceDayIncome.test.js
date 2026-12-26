@@ -192,7 +192,10 @@ test("computeResultBonusCredits: remainingCapByTeam muterer IKKE (caller-ansvar)
 //                     #5537: `.or(SENIOR_SQUAD_OR_FILTER)` anvendes som SQL ville gøre det
 //                     (squad IS NULL OR squad = 'senior'); racesSquadColumnMissing
 //                     simulerer skemaet fra før A2, hvor Postgres svarer 42703.
-//   sponsor_contracts:.select("id, team_id, per_race_day_rate, bonus_clauses, results_bonus_paid").eq("status","active") (thenable)
+//   seasons:          .select("number").eq("id", seasonId).maybeSingle()   (#3316: aftalens sæsoner måles mod løbets sæson)
+//   sponsor_contracts: læses med status- og sæsonfiltre, som mocken anvender på
+//                     rækkerne ligesom databasen. Fixtures uden status/sæsoner er en
+//                     aktiv aftale, der dækker sæsonen (kolonnerne er NOT NULL i drift).
 //   race_results:     .select("team_id, result_type, rank").eq("race_id", id) (thenable)
 //   finance_transactions:.select("idempotency_key").eq("season_id").in("type",[..]).range(from,to) (#3123 pre-filter)
 //   sponsor_contracts.update({results_bonus_paid}).eq("id", id)              (registreres i state.updates)
@@ -206,6 +209,8 @@ function makeSupabase({
   resultsByRaceId = {},     // { [raceId]: [{ team_id, result_type, rank }] }
   skipKeys = new Set(),     // idempotency_keys der skal returnere 23505 (skip)
   paidKeys = [],            // #3123: nøgler der allerede står i finance_transactions
+  paidBonuses = [],         // #3316: bogførte bonusser i sæsonen — { raceId, teamId, amount }
+  seasonNumber = 6,         // #3316: nummeret på den sæson, der udbetales for (null = ukendt)
   teamOwners = {},          // #3315: { [teamId]: userId } — sponsor_paid-notifikation
   failNotificationForUserIds = [], // #3315: simulerer en fejlende notifications-insert
 } = {}) {
@@ -214,6 +219,43 @@ function makeSupabase({
     raceQueries: [], // #5537: én post pr. races-læsning — { or, referencedTable }
   };
   const failNotify = new Set(failNotificationForUserIds);
+  const ledger = [
+    ...paidKeys.map((key) => ({ idempotency_key: key, type: "sponsor_race_day", team_id: null, amount: 0 })),
+    ...paidBonuses.map((b) => ({
+      idempotency_key: `sponsor_results:${b.raceId}:${b.teamId}`,
+      type: "sponsor_result_bonus", team_id: b.teamId, amount: b.amount,
+    })),
+  ];
+
+  // #3316: sponsor_contracts-læsningen. Filtrene anvendes, som SQL ville gøre det.
+  function contractsQuery() {
+    const field = (row, col) => row[col]
+      ?? { status: "active", start_season: seasonNumber, expires_after_season: seasonNumber }[col];
+    const filters = [];
+    const add = (fn) => { filters.push(fn); return b; };
+    // Kopier, som fra en rigtig database: koden må ikke dele objekt med rækken.
+    const rows = () => contracts.filter((row) => filters.every((fn) => fn(row))).map((row, i) => ({ id: `contract-${i}`, ...row }));
+    const b = {
+      select: () => b,
+      order: () => b,
+      eq: (col, val) => add((row) => field(row, col) === val),
+      in: (col, vals) => add((row) => vals.includes(field(row, col))),
+      lte: (col, val) => add((row) => field(row, col) <= val),
+      gte: (col, val) => add((row) => field(row, col) >= val),
+      gt: (col, val) => add((row) => field(row, col) > val),
+      limit: (n) => Promise.resolve({ data: rows().slice(0, n), error: null }),
+      then: (resolve) => resolve({ data: rows(), error: null }),
+      update: (payload) => ({
+        eq: (col, val) => {
+          const row = contracts.find((c) => c[col] === val);
+          if (row) Object.assign(row, payload);
+          state.updates.push({ payload, eq: { col, val } });
+          return Promise.resolve({ error: null });
+        },
+      }),
+    };
+    return b;
+  }
 
   // #5537: races-læsningen. Senior-scopet anvendes her som SQL'en ville gøre det,
   // skrevet ud bogstaveligt (ikke via squads.js), så testen ikke låner prædikatet
@@ -261,26 +303,12 @@ function makeSupabase({
     },
     from(table) {
       if (table === "races") return racesQuery();
-      if (table === "sponsor_contracts") {
-        const ctx = {};
+      if (table === "sponsor_contracts") return contractsQuery();
+      if (table === "seasons") {
         const b = {
           select: () => b,
-          eq: (col, val) => {
-            ctx[col] = val;
-            return b;
-          },
-          update: (payload) => {
-            const u = {
-              eq: (col, val) => {
-                const row = contracts.find((c) => c[col] === val);
-                if (row) Object.assign(row, payload);
-                state.updates.push({ payload, eq: { col, val } });
-                return Promise.resolve({ error: null });
-              },
-            };
-            return u;
-          },
-          then: (resolve) => resolve({ data: contracts, error: null }),
+          eq: () => b,
+          maybeSingle: () => Promise.resolve({ data: seasonNumber == null ? null : { number: seasonNumber }, error: null }),
         };
         return b;
       }
@@ -303,14 +331,14 @@ function makeSupabase({
           range(from, to) {
             let rows;
             if (ordered) {
-              rows = [...paidKeys].sort();
+              rows = [...ledger].sort((x, y) => (x.idempotency_key < y.idempotency_key ? -1 : 1));
               if (!ordered.ascending) rows.reverse();
             } else {
               // Ustabil plan-rækkefølge: roter én position pr. kald.
-              const shift = state.keyPages.length % Math.max(paidKeys.length, 1);
-              rows = [...paidKeys.slice(shift), ...paidKeys.slice(0, shift)];
+              const shift = state.keyPages.length % Math.max(ledger.length, 1);
+              rows = [...ledger.slice(shift), ...ledger.slice(0, shift)];
             }
-            const page = rows.slice(from, to + 1).map((k) => ({ idempotency_key: k }));
+            const page = rows.slice(from, to + 1);
             state.keyPages.push({ from, to, returned: page.length, ordered });
             return Promise.resolve({ data: page, error: null });
           },
@@ -1086,4 +1114,143 @@ test("#5537 bit-identisk i dag: løb uden squad-felt (DEFAULT 'senior') udbetale
 
   assert.deepEqual(result, { credited: 2, result_bonuses: 0 });
   assert.deepEqual(supabase.state.rpcCalls.map((c) => [c.payload.race_id, c.delta]), [["r1", 3000], ["r2", 1000]]);
+});
+
+// ─── #3316: en aftale udbetaler kun for løb i sine egne sæsoner ───────────────
+// Skiftet fra sæson 6 til 7: aftalerne fornyes, mens sæson 6 stadig er den aktive,
+// så sweepet når at køre med den NYE aftale som 'active'. Et sæson 6-løb skal
+// stadig gøres op efter den aftale, der gjaldt i sæson 6.
+
+const clauses = (cap = 100000) => [
+  { type: "stage_win", amount: 5000 }, { type: "podium", amount: 1000 }, { type: "results_cap", amount: cap },
+];
+const s6Win = [{ team_id: "t1", result_type: "stage", rank: 1 }];
+const oldSafe = (extra = {}) => ({
+  id: "c-old", team_id: "t1", sponsor_name: "Old", status: "expired", variant: "safe",
+  start_season: 6, expires_after_season: 6, per_race_day_rate: 0, bonus_clauses: [], results_bonus_paid: 0, ...extra,
+});
+const newResults = (extra = {}) => ({
+  id: "c-new", team_id: "t1", sponsor_name: "New", status: "active", variant: "results",
+  start_season: 7, expires_after_season: 7, per_race_day_rate: 3000, bonus_clauses: clauses(), results_bonus_paid: 0, ...extra,
+});
+
+test("#3316 skiftet: en ny resultataftale betaler ikke for gamle løb, når den gamle aftale var uden bonus", async () => {
+  // Præcis forløbet 26/12: valgt på sæsonens sidste dag, aktiveret midt i skiftet,
+  // sæson 6-løbet gjort op bagefter. activated_at er NULL efter et sæsonskifte.
+  const contracts = [oldSafe(), newResults({ activated_at: null })];
+  const supabase = makeSupabase({
+    seasonNumber: 6,
+    races: [{ id: "r6", name: "Race", stages: 2, status: "completed" }],
+    contracts,
+    resultsByRaceId: { r6: s6Win },
+    teamOwners: { t1: "user-a" },
+  });
+
+  const result = await payRaceDaySponsorsToDate("season-6", supabase);
+
+  assert.deepEqual(supabase.state.rpcCalls.map((c) => [c.payload.type, c.delta]), []);
+  assert.deepEqual(result, { credited: 0, result_bonuses: 0 });
+  assert.equal(contracts[1].results_bonus_paid, 0, "den nye aftales loft er urørt");
+  assert.equal(supabase.state.notificationInserts.length, 0);
+});
+
+test("#3316 skiftet: et gammelt løb følger den udløbne aftale, både løbspenge, bonus og sponsornavn", async () => {
+  const contracts = [
+    oldSafe({ per_race_day_rate: 700, bonus_clauses: [{ type: "stage_win", amount: 200 }] }),
+    newResults(),
+  ];
+  const supabase = makeSupabase({
+    seasonNumber: 6,
+    races: [{ id: "r6", name: "Race", stages: 2, status: "completed" }],
+    contracts,
+    resultsByRaceId: { r6: s6Win },
+    teamOwners: { t1: "user-a" },
+  });
+
+  await payRaceDaySponsorsToDate("season-6", supabase);
+
+  assert.deepEqual(
+    supabase.state.rpcCalls.map((c) => [c.payload.type, c.delta]),
+    [["sponsor_race_day", 1400], ["sponsor_result_bonus", 200]],
+  );
+  assert.equal(supabase.state.notificationInserts[0].metadata.messageParams.sponsor, "Old");
+  assert.equal(contracts[1].results_bonus_paid, 0);
+});
+
+test("#3316 den nye aftale udbetaler som normalt for løb i sin egen sæson, og kun den", async () => {
+  const contracts = [oldSafe({ per_race_day_rate: 700 }), newResults()];
+  const supabase = makeSupabase({
+    seasonNumber: 7,
+    races: [{ id: "r7", stages: 1, status: "completed" }],
+    contracts,
+    resultsByRaceId: { r7: s6Win },
+  });
+
+  await payRaceDaySponsorsToDate("season-7", supabase);
+
+  assert.deepEqual(
+    supabase.state.rpcCalls.map((c) => [c.payload.type, c.delta]),
+    [["sponsor_race_day", 3000], ["sponsor_result_bonus", 5000]],
+  );
+  assert.equal(contracts[1].results_bonus_paid, 5000);
+});
+
+test("#3316 afventende og erstattede aftaler udbetaler aldrig, heller ikke når sæsonen passer", async () => {
+  const supabase = makeSupabase({
+    seasonNumber: 7,
+    races: [{ id: "r7", stages: 1, status: "completed" }],
+    contracts: [newResults({ status: "pending" }), newResults({ id: "c-rep", status: "replaced" })],
+    resultsByRaceId: { r7: s6Win },
+  });
+
+  await payRaceDaySponsorsToDate("season-7", supabase);
+
+  assert.deepEqual(supabase.state.rpcCalls, []);
+});
+
+test("#3316 flerårig aftale midt i skiftet: gamle løb holder sig under den gamle sæsons loft og bruger ikke af det nye", async () => {
+  // Aftalen dækker sæson 6-7. Skiftet har nulstillet tælleren (#4515), men i sæson 6
+  // er 9.000 af loftet på 10.000 brugt. Et andet hold har allerede en sæson 7-aftale.
+  const locked = {
+    id: "c-lock", team_id: "t1", sponsor_name: "Lock", status: "active", variant: "results",
+    start_season: 6, expires_after_season: 7, per_race_day_rate: 0, bonus_clauses: clauses(10000), results_bonus_paid: 0,
+  };
+  const supabase = makeSupabase({
+    seasonNumber: 6,
+    races: [{ id: "r6a", stages: 1, status: "completed" }, { id: "r6b", stages: 1, status: "completed" }],
+    contracts: [locked, newResults({ id: "c-other", team_id: "t2" })],
+    resultsByRaceId: { r6a: s6Win, r6b: s6Win },
+    paidBonuses: [{ raceId: "r-early", teamId: "t1", amount: 9000 }],
+  });
+
+  await payRaceDaySponsorsToDate("season-6", supabase);
+
+  assert.deepEqual(supabase.state.rpcCalls.map((c) => c.delta), [1000], "kun resten af sæson 6-loftet");
+  assert.equal(locked.results_bonus_paid, 0, "sæson 7-loftet er urørt");
+  assert.deepEqual(supabase.state.updates, []);
+});
+
+test("#3316 loftet i en almindelig sæson læses stadig af aftalens tæller, også når den er højere end posteringerne", async () => {
+  const supabase = makeSupabase({
+    seasonNumber: 7,
+    races: [{ id: "r7", stages: 1, status: "completed" }],
+    contracts: [newResults({ per_race_day_rate: 0, bonus_clauses: clauses(10000), results_bonus_paid: 8000 })],
+    resultsByRaceId: { r7: s6Win },
+  });
+
+  await payRaceDaySponsorsToDate("season-7", supabase);
+
+  assert.deepEqual(supabase.state.rpcCalls.map((c) => c.delta), [2000]);
+});
+
+test("#3316 ukendt sæson udbetaler intet, men fejler tydeligt", async () => {
+  const supabase = makeSupabase({
+    seasonNumber: null,
+    races: [{ id: "r1", stages: 1, status: "completed" }],
+    contracts: [{ id: "c1", team_id: "t1", per_race_day_rate: 1000 }],
+    resultsByRaceId: { r1: s6Win },
+  });
+
+  await assert.rejects(payRaceDaySponsorsToDate("season-x", supabase), /season-x/);
+  assert.deepEqual(supabase.state.rpcCalls, []);
 });
