@@ -181,7 +181,7 @@ function roadAt(events, km, fieldCount) {
     if (num(e?.km) == null || e.km > km) continue;
     const riders = [...idsOf(p.rider_ids), ...idsOf([p.rider_id])];
     if (e.type === "outside_time_limit" || (e.type === "incident" && ["abandoned", "time_loss"].includes(p.outcome))) {
-      for (const r of riders) { road.forget(r); falls.push([r, placeKm(e)]); }
+      for (const r of riders) { road.forget(r); falls.push([r, placeKm(e), p.cause === "descent_attack"]); }
     } else if (!validId(grp) || isFinaleGroup(grp) || isFinaleGroup(into)) continue;
     else if (e.type === "group_merged" && validId(into) && into !== grp) {
       road.merge(grp, into, riders);
@@ -189,7 +189,11 @@ function roadAt(events, km, fieldCount) {
     } else if (GROUP_STARTS.has(e.type) || e.type === "attack_story") riders.forEach((r) => move(e, r, grp));
     else if (e.type === "gap_update" && num(p.gap_seconds) != null) road.gaps.set(grp, p.gap_seconds);
   }
-  for (const [r, at] of falls) if (at > (movedAt.get(r) ?? -1)) road.forget(r);
+  // Et uheld, som angrebet selv udløste, kommer efter afsættet, også når de to har samme sted.
+  for (const [r, at, byAttack] of falls) {
+    const moved = movedAt.get(r) ?? -1;
+    if (at > moved || (byAttack && at === moved)) road.forget(r);
+  }
   return road;
 }
 

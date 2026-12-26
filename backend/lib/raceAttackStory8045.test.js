@@ -1096,6 +1096,11 @@ test("#8045: afstanden står også, når loggen kun beviser den ved vejpunktet l
   assert.deepEqual(named(fall(35, "time_loss")), [["a"]]);
   assert.deepEqual(named(fall(35, "abandoned")), [["a"]]);
   assert.deepEqual(named(fall(28, "time_loss")), [["a", "b"]], "han var med igen, da de angreb");
+  // Et styrt, som angrebet selv udløste, hører til afsættet, også når de to har samme sted.
+  const start = descentAttack(30, 3000, ["a", "b"]).params.exact_km;
+  const own = fall(start, "time_loss");
+  own.params.cause = "descent_attack";
+  assert.deepEqual(named(own), [["a"]]);
   // Har angrebet allerede sit udfald i mål, står samme måling ikke en gang til.
   const home = early([before, { ...descentAttack(90, 9000, ["a", "b"]), km: 100 }, descentAttack(80, 8000, ["c"], "attack-2"),
     ...measured(100, 10000, { "breakaway-1": 0, "attack-1": 20, "peloton-0": 28, "attack-2": 5 })]).filter((e) => e.rider_id !== "c");
