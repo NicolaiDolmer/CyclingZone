@@ -53,6 +53,13 @@ test("#7725: alt andet i tidslinjen er uroert, og den gemte liste muteres ikke",
   assert.equal(JSON.stringify(EVENTS), before);
 });
 
+test("#5574: linjen om en hjaelpers eget loeb ses kun af hans egen manager", async () => {
+  const events = [ev(60, "helper_own_race", { rider_id: "rival", phase: "on" }), ev(60, "helper_own_race", { rider_id: "mine-a", phase: "on" }), ev(180, "finish", {})];
+  const ids = (out) => out.filter((e) => e.type === "helper_own_race").map((e) => e.params.rider_id);
+  assert.deepEqual(ids(await ownDayFormEvents(fakeSupabase(OWNED), { ...INPUT, events })), ["mine-a"]);
+  assert.deepEqual(ids(await ownDayFormEvents(fakeSupabase(OWNED), { ...INPUT, events, teamId: null })), []);
+});
+
 test("#7725: opslaget er afgraenset til dette loeb, denne etape og seerens hold", async () => {
   const supabase = fakeSupabase(OWNED);
   await ownDayFormEvents(supabase, INPUT);

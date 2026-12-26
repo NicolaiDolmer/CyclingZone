@@ -125,7 +125,7 @@ test("#5574 regel 4: en delt kaptajn i gruppen hjaelpes foerst; Sprinteren kun p
   assert.deepEqual(co.at([[0, ["front", "h1", "co"]], [GAP, ["cap"]]], 4), []);
   assert.deepEqual(co.at([[0, ["front", "h1"]], [GAP, ["cap", "co"]]]), ["h1"], "ingen af dem er i gruppen: eget loeb med det samme");
   assert.deepEqual(co.at([[0, ["front", "h1", "co"]], [GAP, ["cap"]]]), [], "den delte kaptajn kom tilbage");
-  assert.deepEqual(co.events.map((e) => [e.phase, e.reason]), [["on", "dropped"], ["off", "other_leader"]]);
+  assert.deepEqual(co.events.map((e) => [e.phase, e.reason]), [["on", "dropped_earlier"], ["off", "other_leader"]]);
   for (const [profile, expected] of [["flat", []], ["mountain", ["h1"]]] as const) {
     const s = rig([...TEAM, { id: "spr", role: "sprint_captain" }], { profile });
     s.at([[0, ["front", "cap", "h1", "spr"]]], 2);
@@ -216,16 +216,69 @@ test("#5574 linjen efter etapen navngiver den leder, der blev hjulpet i stedet, 
   stopped.at(dropped, 4);
   stopped.at(withCo);
   assert.deepEqual(stopped.events.map((e) => [e.phase, e.leader]), [["on", undefined], ["off", "co"]]);
-  // Han sad foran i udbruddet: kaptajnen blev aldrig sat.
+  // Han sad selv foran: linjen siger det, og paastaar hverken at kaptajnen blev sat eller ikke.
   const ahead: Array<[number, string[], Partial<RaceGroup>?]> = [[0, ["h1"], { kind: "breakaway" }], [GAP, ["front", "cap"]]];
   const away = rig();
   away.at(ahead, 4);
-  assert.deepEqual(raw(away, ahead).map((p) => p.reason), ["captain_not_dropped"]);
-  // Udgik kaptajnen paa det sidste stykke, blev han heller ikke sat.
+  assert.deepEqual(raw(away, ahead).map((p) => p.reason), ["helper_away"]);
+  // Udgik kaptajnen paa det sidste stykke, siger linjen det.
   const late = rig();
   late.at(together, 4);
   late.out.push("cap");
-  assert.deepEqual(late.finish([[0, ["front", "h1", "h2"]]]).map((e) => e.reason), ["captain_not_dropped"]);
+  assert.deepEqual(late.finish([[0, ["front", "h1", "h2"]]]).map((e) => e.reason), ["captain_out_late"]);
+});
+
+test("#5574 linjen siger kun \"blev sat ved km\", naar hans eget loeb begyndte der", () => {
+  const reasons = (r: ReturnType<typeof rig>) => r.events.map((e) => [e.phase, e.reason]);
+  const direct = rig();
+  direct.at(together, 2);
+  direct.at(dropped, 3);
+  assert.deepEqual(reasons(direct), [["on", "dropped"]]);
+  // Kaptajnen var sat laenge foer, hjaelperen blev hentet fra udbruddet.
+  const caught = rig();
+  caught.at([[0, ["h1"], { kind: "breakaway" }], [GAP, ["front", "h2"]], [2 * GAP, ["cap"]]], 6);
+  caught.at(dropped, 2);
+  assert.deepEqual(reasons(caught), [["on", "dropped_earlier"]]);
+  // Ordren hvilede, mens kaptajnen jagtede tilbage.
+  const chased = rig();
+  chased.at(together, 2);
+  chased.note(together);
+  chased.chase({ cap: "alone" });
+  chased.at(dropped, 3);
+  for (const more of [20, 40]) chased.at([[0, ["front", "h1", "h2"]], [GAP + more, ["cap"]]]);
+  assert.deepEqual(reasons(chased), [["on", "dropped_earlier"]]);
+  // Kom kaptajnen tilbage i mellemtiden, taeller et nyt hul forfra.
+  caught.at(together);
+  caught.at(dropped, 3);
+  assert.deepEqual(reasons(caught).slice(1), [["off", "captain_back"], ["on", "dropped"]]);
+});
+
+test("#5574 falder han selv bag kaptajnen, er det ikke kaptajnen, der kom tilbage", () => {
+  const r = rig();
+  r.at(together, 2);
+  r.at(dropped, 2);
+  assert.deepEqual(r.at([[0, ["front", "cap", "h2"]], [GAP, ["h1"]]]), []);
+  assert.deepEqual(r.events.map((e) => [e.phase, e.reason]), [["on", "dropped"], ["off", "helper_dropped"]]);
+});
+
+test("#5574 er Sprinteren holdets eneste leder, siger haendelsen det", () => {
+  const rows: Row[] = [{ id: "spr", role: "sprint_captain" }, { id: "h1", role: "helper" }];
+  const last = (r: ReturnType<typeof rig>, ids: string[]) => finishOwnRace5574(r.rt, r.state([[0, ["front", ...ids]]]), DISTANCE)[0].params;
+  assert.deepEqual(last(rig(rows), ["h1", "spr"]), { rider_id: "h1", captain_id: "spr", leader_role: "sprint_captain", phase: "none", reason: "captain_not_dropped" });
+  assert.equal("leader_role" in last(rig(), ["h1", "cap"]), false, "en kaptajn siges ikke saerskilt");
+});
+
+test("#5574 regel 4: luksushjaelperen arbejder for den delte kaptajn, mens han hjaelper ham", () => {
+  const rows: Row[] = [...TEAM, { id: "co", role: "co_captain" }, { id: "lux", role: "helper", luxury: true }];
+  const r = rig(rows, { orders: ["lux"] });
+  const isShortcut = () => ownRaceEntrants5574(r.rt, r.entrants)["lux"].luxury_helper === true;
+  r.at([[0, ["front", "lux", "co", "cap"]]], 2);
+  assert.equal(isShortcut(), true, "kaptajnen er med: hans genvej er som foer");
+  assert.deepEqual(r.at([[0, ["front", "lux", "co"]], [GAP, ["cap"]]], 3), []);
+  assert.equal(isShortcut(), false, "ellers ser holdspillet ham som en fri rolle, der ikke hjaelper nogen");
+  assert.equal(ownRaceEntrants5574(r.rt, r.entrants)["lux"].role, "helper");
+  r.at([[0, ["front", "lux", "co", "cap"]]]);
+  assert.equal(isShortcut(), true);
 });
 
 test("#5574 virkning: fri rolle og Koer for resultatet overalt, ogsaa for en hjaelper uden plan; andre roeres ikke", () => {

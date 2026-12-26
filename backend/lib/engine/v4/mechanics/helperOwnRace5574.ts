@@ -10,7 +10,7 @@
 //   2. Hullet er reelt og har holdt lidt, saa et kort hul efter et angreb ikke udloeser den.
 //   3. Er kaptajnen foran, eller er hjaelperen selv i udbrud eller angreb: intet.
 //   4. Sidder den delte kaptajn i hjaelperens gruppe, hjaelper han ham foerst. Paa en flad etape gaelder
-//      det ogsaa holdets Sprinter.
+//      det ogsaa holdets Sprinter. Luksushjaelperens genvej (#5982) viger imens, saa han reelt hjaelper.
 //   5. Efter et uheld hviler ordren, mens kaptajnen jager med hjaelp fra sit eget hold: til hullet vokser
 //      i traek, og aldrig ind i de sidste kilometer. Udgaar han, gaelder den straks.
 //   6. Er kaptajnen tilbage i gruppen, fortsaetter planen.
@@ -30,7 +30,7 @@ import { STAGE_PLAN_DROPPED_7635_TUNING } from "../tuning.ts";
 import { LEADOUT_ORDER_KIND, isSprintTrainProfile } from "./leadout.ts";
 import { luxuryHelperCaptainId } from "./luxuryHelper5982.ts";
 
-/** Reglens knapper. Belaeg og maalinger er private. `holdKm` afventer ejerens valg. */
+/** Reglens knapper. Belaeg og maalinger er private. `holdKm` er ejerens valg (26/12). */
 export const HELPER_OWN_RACE_5574_TUNING = Object.freeze({
   minGapSeconds: STAGE_PLAN_DROPPED_7635_TUNING.minGapSeconds,
   holdKm: 5,
@@ -62,6 +62,10 @@ type Helper = {
   blocked: Blocked | null;
   /** Lederen, han hjalp i stedet (regel 4). */
   leaderId: string | null;
+  /** Regel 4 lige nu: han hjaelper en anden leder i sin gruppe. */
+  helping: boolean;
+  /** Kaptajnen var allerede sat, da noget andet holdt ordren tilbage. */
+  waited: boolean;
 };
 
 export type OwnRace5574 = {
@@ -100,7 +104,7 @@ export function createOwnRace5574(orders: readonly TeamOrder[], route: RouteV2, 
   return {
     helpers: [...ids].sort(compareIds).map((riderId) => ({
       riderId, captainId: luxuryHelperCaptainId(String(entrants[riderId].team_id), entrants),
-      since: null, active: false, chase: null, everActive: false, blocked: null, leaderId: null,
+      since: null, active: false, chase: null, everActive: false, blocked: null, leaderId: null, helping: false, waited: false,
     })),
     entrants,
     distanceKm: route.distance_km,
@@ -153,8 +157,11 @@ function trackChase(rt: OwnRace5574, state: EngineState, helper: Helper, gap: nu
   if (rt.distanceKm - segment.to_km < STAGE_PLAN_FINAL_KM - KM_EPSILON) helper.chase.rest = false;
 }
 
-function switchEvent(helper: Helper, km: number, phase: "on" | "off", reason: string, leaderId?: string): TimelineEvent {
-  return { km: Math.round(km * 100) / 100, type: OWN_RACE_5574_EVENT, params: { rider_id: helper.riderId, captain_id: helper.captainId, phase, reason, ...(leaderId ? { leader_id: leaderId } : {}) } };
+function ownRaceEvent(rt: OwnRace5574, helper: Helper, km: number, phase: "on" | "off" | "none", reason: string, leaderId?: string | null): TimelineEvent {
+  const { riderId, captainId } = helper;
+  // Har holdet ingen kaptajn, er lederen dets Sprinter, og linjen skal sige det.
+  const leaderRole = captainId !== null && rt.entrants[captainId]?.role === "sprint_captain" ? { leader_role: "sprint_captain" } : {};
+  return { km: Math.round(km * 100) / 100, type: OWN_RACE_5574_EVENT, params: { rider_id: riderId, captain_id: captainId, ...leaderRole, phase, reason, ...(leaderId ? { leader_id: leaderId } : {}) } };
 }
 
 /** Skift ved stykkets start (tilstanden er udgangen af det forrige stykke). */
@@ -165,11 +172,12 @@ export function advanceOwnRace5574(rt: OwnRace5574, args: { state: EngineState; 
   const stop = (helper: Helper, reason: string, leaderId?: string) => {
     if (!helper.active) return;
     helper.active = false;
-    events.push(switchEvent(helper, segment.from_km, "off", reason, leaderId));
+    events.push(ownRaceEvent(rt, helper, segment.from_km, "off", reason, leaderId));
   };
   for (const helper of segmentIndex === 0 ? [] : rt.helpers) {
     const { riderId, captainId } = helper;
     const own = groupOf(state, riderId);
+    helper.helping = false;
     if (captainId === null || !own || !racing(state, riderId)) {
       helper.active = false;
       continue;
@@ -179,35 +187,45 @@ export function advanceOwnRace5574(rt: OwnRace5574, args: { state: EngineState; 
     const gap = captainOut ? Infinity : captainGroup && captainGroup.id !== own.id ? captainGroup.gap_seconds - own.gap_seconds : 0;
     if (!(gap > 0)) {
       helper.since = null;
+      helper.waited = false;
       helper.chase = null;
       if (helper.blocked === "captain_chasing") helper.blocked = null; // han naaede tilbage
-      stop(helper, "captain_back");
+      stop(helper, gap < 0 ? "helper_dropped" : "captain_back");
       continue;
     }
     if (gap >= HELPER_OWN_RACE_5574_TUNING.minGapSeconds) helper.since ??= segment.from_km;
-    else if (!helper.active) helper.since = null;
+    else if (!helper.active) {
+      helper.since = null;
+      helper.waited = false;
+    }
     if (captainOut) helper.chase = null;
     else trackChase(rt, state, helper, gap, segment);
 
     const held = captainOut || helper.active || (helper.since !== null && segment.from_km - helper.since >= HELPER_OWN_RACE_5574_TUNING.holdKm - KM_EPSILON);
     if (!held) continue;
     // Er han foerst i gang, maa han gerne selv angribe.
-    if (!helper.active && (own.kind === "breakaway" || isAttackGroup7635(own, rt.front.attackGroups))) continue;
+    if (!helper.active && (own.kind === "breakaway" || isAttackGroup7635(own, rt.front.attackGroups))) {
+      helper.waited = true;
+      continue;
+    }
     const leaderId = otherLeaderInGroup(rt, state, helper, own);
     if (leaderId) {
       helper.blocked = "other_leader";
       helper.leaderId = leaderId;
+      helper.helping = true;
+      helper.waited = true;
       stop(helper, "other_leader", leaderId);
       continue;
     }
     if (helper.chase?.rest) {
       helper.blocked = "captain_chasing";
+      helper.waited = true;
       continue;
     }
     if (helper.active) continue;
     helper.active = true;
     helper.everActive = true;
-    events.push(switchEvent(helper, segment.from_km, "on", captainOut ? "captain_out" : "dropped"));
+    events.push(ownRaceEvent(rt, helper, segment.from_km, "on", captainOut ? "captain_out" : helper.waited ? "dropped_earlier" : "dropped"));
   }
   noteBeforeIncidents5574(rt, state);
   return events;
@@ -218,14 +236,15 @@ export function ownRacePaused5574(rt: OwnRace5574): ReadonlySet<string> {
   return new Set(rt.helpers.filter((h) => h.active).map((h) => h.riderId));
 }
 
-/** Startlisten for stykket. Samme objekt, naar ingen koerer sit eget loeb. */
+/** Startlisten for stykket. Samme objekt, naar ordren intet aendrer. */
 export function ownRaceEntrants5574(rt: OwnRace5574, entrants: Record<string, Entrant>): Record<string, Entrant> {
-  const active = ownRacePaused5574(rt);
-  if (active.size === 0) return entrants;
+  const changed = rt.helpers.filter((h) => h.active || (h.helping && entrants[h.riderId].luxury_helper === true));
+  if (changed.length === 0) return entrants;
   const out = { ...entrants };
-  for (const id of active) {
-    const { luxury_helper: _shortcut, ...rest } = entrants[id];
-    out[id] = { ...rest, role: "free_role", effort: OWN_EFFORT };
+  for (const { riderId, active } of changed) {
+    // Genvejen goer ham til en fri rolle, naar kaptajnen ikke er i gruppen (luxuryHelperTeamPlayEntrants).
+    const { luxury_helper: _shortcut, ...rest } = entrants[riderId];
+    out[riderId] = active ? { ...rest, role: "free_role", effort: OWN_EFFORT } : rest;
   }
   return out;
 }
@@ -273,14 +292,19 @@ export function finishOwnRace5574(rt: OwnRace5574, state: EngineState, km: numbe
   const events: TimelineEvent[] = [];
   for (const helper of rt.helpers) {
     if (helper.everActive || !racing(state, helper.riderId)) continue;
-    const { riderId, captainId, blocked } = helper;
-    const own = groupOf(state, riderId), captain = captainId === null ? undefined : groupOf(state, captainId);
+    const { captainId, blocked } = helper;
+    const own = groupOf(state, helper.riderId), captain = captainId === null ? undefined : groupOf(state, captainId);
+    const captainOut = captainId !== null && !racing(state, captainId);
     const behind = own && captain && own.id !== captain.id ? captain.gap_seconds - own.gap_seconds : 0;
-    // Foran i et udbrud eller et angreb er kaptajnen ikke sat, bare bagved.
+    // Foran i et udbrud eller et angreb er kaptajnen ikke noedvendigvis sat, bare bagved.
     const ahead = !!own && (own.kind === "breakaway" || isAttackGroup7635(own, rt.front.attackGroups));
     const real = HELPER_OWN_RACE_5574_TUNING.minGapSeconds;
-    const reason = captainId === null ? "no_captain" : blocked ?? (behind >= real && !ahead ? "too_late" : behind <= -real ? "helper_dropped" : "captain_not_dropped");
-    events.push({ km: Math.round(km * 100) / 100, type: OWN_RACE_5574_EVENT, params: { rider_id: riderId, captain_id: captainId, phase: "none", reason, ...(reason === "other_leader" ? { leader_id: helper.leaderId } : {}) } });
+    const reason = captainId === null ? "no_captain" : blocked
+      ?? (ahead && (behind > 0 || captainOut) ? "helper_away"
+        : captainOut ? "captain_out_late"
+        : behind >= real ? "too_late"
+        : behind <= -real ? "helper_dropped" : "captain_not_dropped");
+    events.push(ownRaceEvent(rt, helper, km, "none", reason, reason === "other_leader" ? helper.leaderId : null));
   }
   return events;
 }
