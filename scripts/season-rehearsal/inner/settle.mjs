@@ -8,6 +8,7 @@
 //   --calendar=none   without the new season's races, also when production has them already (G5)
 import { MANAGER } from './controls.mjs';
 import { argument, openDatabase, result, run, S6, S7 } from './lib.mjs';
+import { saveBefore } from './raceday.mjs';
 
 const SETTLE = `
   DELETE FROM race_entries e USING races r WHERE r.id = e.race_id AND r.season_id = '${S6}' AND r.status <> 'completed'
@@ -61,8 +62,6 @@ const RECEIPTS = `
   ORDER BY r.id, w.tick_date, w.team_id
   ON CONFLICT DO NOTHING`;
 
-const BEFORE = ['teams', 'riders', 'rider_condition', 'rider_derived_abilities', 'league_divisions', 'transfer_listings', 'training_plans'];
-
 await run(async () => {
   const db = await openDatabase();
   // With #9720 the final date stays open, as it will on the day; without it the cutover needs it closed.
@@ -81,12 +80,7 @@ await run(async () => {
   await db.query(RECEIPTS, [lastDay]);
   await db.query('COMMIT');
 
-  for (const table of BEFORE) await db.query(`CREATE TABLE rehearsal.${table}_before AS TABLE public.${table}`);
-  await db.query(`CREATE TABLE rehearsal.finance_before AS SELECT id FROM public.finance_transactions;
-    ALTER TABLE rehearsal.finance_before ADD PRIMARY KEY (id);
-    CREATE TABLE rehearsal.notifications_before AS SELECT id FROM public.notifications;
-    ALTER TABLE rehearsal.notifications_before ADD PRIMARY KEY (id)`);
-  await db.query('VACUUM ANALYZE');
+  await saveBefore(db);
   result('K10', await db.count(`SELECT count(*) FROM races WHERE season_id = '${S6}' AND status <> 'completed'`));
   result('K11', await db.count(`SELECT (count(DISTINCT tick_date) FILTER (WHERE tick_date BETWEEN DATE '2026-12-22' AND DATE '2026-12-25') <> 4)::int
     + count(*) FILTER (WHERE status <> 'complete' AND tick_date < DATE '2026-12-26') FROM training_date_work WHERE season_id = '${S6}'`));

@@ -34,9 +34,13 @@ const BEFORE_CHANGE = '2026-12-26T15:40:00Z';
 const goOn = { goOn: true };
 const withAuctions = (n) => [...freshAt(n, BEFORE_CHANGE), flip(n, 'auctions_cross_season_8875', 'on'), flip(n, 'gradual_aging_8531', 'on'), auctions('O', n, 'seed'), clock(n, OPENING)];
 
+// The training from the day's races, run before the cutover (#9935).
+const raceDay = (n) => [node(check('O', n), 'raceday', ['--part=settle'], HOUR)];
+const raceProof = (letter, n, part) => node(check(letter, n), 'raceday', [`--part=${part}`], HOUR / 2, goOn);
+
 const prepare = [
   { op: 'migrate', check: 'O01' }, clock(2, AFTERNOON), { op: 'clock-proof', check: 'U01' }, snapshot(3, 'raw'),
-  ...calendar(4), node('O05', 'settle', [], HOUR), snapshot(6, 'base'),
+  ...calendar(4), node('O05', 'settle', [], HOUR), ...raceDay(7), snapshot(6, 'base'),
 ];
 
 // S3 alone. On, and the preparation ends here if the game does not see both as on. The proof ends each case, on what its last cutover left.
@@ -81,7 +85,7 @@ export const scenarios = {
       ...freshAt(13, OPENING), cutover(13), digest(13, 'compare', 'whole'),
     ],
     G5: [
-      fresh(10, 'raw'), node('O11', 'settle', ['--calendar=none'], HOUR), clock(12, OPENING), cutover(12, 'not-open'), ...calendar(13), wait(14, 1), cutover(14), controls(14),
+      fresh(10, 'raw'), node('O11', 'settle', ['--calendar=none'], HOUR), ...raceDay(11), clock(12, OPENING), cutover(12, 'not-open'), ...calendar(13), wait(14, 1), cutover(14), controls(14),
     ],
     G6: [clock(10, OPENING), cutover(10), digest(10, 'save', 'whole'), ...[...STOPS.slice(0, 6), 'middle:season_start'].flatMap((stop, index) => stopped(11 + index, stop))],
     // The other half, so that both fit in a job. The two can run at the same time.
@@ -91,18 +95,24 @@ export const scenarios = {
     G8: [
       node('O10', 'train', ['--part=supported'], 120), snapshot(10, 'base'),
       flip(11, 'training_train_now_bonus', 'off'), clock(11, OPENING), cutover(11), snapshot(11, 'opened'),
-      wait(12, 7 * 60 + 5), node('V11', 'train', ['--part=night'], HOUR, goOn), node('V12', 'train', ['--part=empty'], HOUR / 2, goOn), node('R12', 'train', ['--part=save'], HOUR / 2),
+      wait(12, 7 * 60 + 5), node('V11', 'train', ['--part=night'], HOUR, goOn), node('V12', 'train', ['--part=empty'], HOUR / 2, goOn), node('R12', 'train', ['--part=save'], HOUR / 2), raceProof('V', 13, 'proof'), raceProof('R', 13, 'save'),
       ...freshAt(17, NIGHT, 'opened'), node('V17', 'train', ['--part=waiting'], HOUR, goOn), wait(18, 120), node('V18', 'train', ['--part=late'], HOUR, goOn), node('V19', 'train', ['--part=review'], HOUR / 2, goOn),
       ...freshAt(13, '2026-12-26T15:40:00Z'), flip(13, 'training_train_now_bonus', 'off'), node('V13', 'train', ['--part=before'], HOUR / 2, goOn),
       clock(14, OPENING), cutover(14, 'published', ['--press=yes']), controls(14, [], goOn), node('V15', 'train', ['--part=after'], HOUR / 2, goOn),
-      wait(16, 7 * 60 + 5), node('V16', 'train', ['--part=night'], HOUR, goOn), node('V20', 'train', ['--part=empty'], HOUR / 2, goOn), node('R16', 'train', ['--part=compare'], HOUR / 2),
+      wait(16, 7 * 60 + 5), node('V16', 'train', ['--part=night'], HOUR, goOn), node('V20', 'train', ['--part=empty'], HOUR / 2, goOn), node('R16', 'train', ['--part=compare'], HOUR / 2, goOn), raceProof('V', 16, 'proof'),
+      // A rider sold and a free rider signed after the step. Then the same night without the step at all, and what differs.
+      ...freshAt(18, NIGHT, 'opened', goOn), raceProof('V', 21, 'late'),
+      ...freshAt(19, AFTERNOON, 'raw', goOn), ...calendar(19), node('O19', 'settle', [], HOUR), flip(19, 'training_train_now_bonus', 'off'), clock(20, OPENING), cutover(20),
+      wait(20, 7 * 60 + 5), node('V22', 'train', ['--part=night'], HOUR, goOn), raceProof('R', 20, 'same'),
     ],
     // Form, fatigue and injuries: stopped after each of the three, in one and the same cutover.
     G10: [
       clock(10, OPENING),
       ...['fatigue', 'injury', 'form'].flatMap((phase, index) => [
         node(check('L', 11 + index), 'cutover', ['--expect=stopped', `--kill=phase:${phase}`], 2 * HOUR, { exit: 137 }), wait(11 + index, 31)]),
-      cutover(14, 'resumed'), controls(14, [], goOn), cutover(15, 'again', [], goOn), controls(15),
+      cutover(14, 'resumed'), controls(14, [], goOn), cutover(15, 'again', [], goOn), controls(15, [], goOn),
+      // The night after a cutover that was stopped three times: nothing from the races is lost or used twice.
+      wait(16, 332), node('V16', 'train', ['--part=night'], HOUR, goOn), raceProof('V', 17, 'proof'),
     ],
     G11: [
       flip(10, 'gradual_aging_8531', 'off'), clock(10, OPENING), cutover(10), controls(10, [], goOn), node('V11', 'aging', ['--part=off'], HOUR / 2),

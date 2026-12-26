@@ -12,10 +12,12 @@
 // cutover.mjs --press=yes does the presses during the cutover, through pressDuring below.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argument, openDatabase, openGame, result, run, S6, S7 } from './lib.mjs';
+import { saveCondition } from './raceday.mjs';
 
 const DAY = '2026-12-26';
 const TEAMS = `SELECT t.* FROM teams t JOIN league_divisions d ON d.id = t.league_division_id
   WHERE NOT t.is_ai AND NOT COALESCE(t.is_bank, false) AND NOT COALESCE(t.is_frozen, false) AND NOT COALESCE(t.is_test_account, false) AND t.parked_at IS NULL
+    AND t.id NOT IN (SELECT team_id FROM rehearsal.pressed_today)
     AND EXISTS (SELECT 1 FROM rehearsal.riders_before r WHERE r.team_id = t.id AND NOT r.is_retired) ORDER BY t.id LIMIT 3 OFFSET $1`;
 
 /** What the button's route does (backend/routes/trainNow.js), with the same functions. */
@@ -152,12 +154,12 @@ if (process.argv[1]?.endsWith('train.mjs')) {
       const once = await outcome(db);
       await pressTeams(db, supabase, offset);
       // Nor may the first press have changed a rider of any other team.
-      const others = part === 'after' ? 0 : await db.count(`SELECT count(*) FROM rider_condition c JOIN rehearsal.rider_condition_before b USING (rider_id) JOIN riders r ON r.id = c.rider_id
+      const others = part === 'after' ? 0 : await db.count(`SELECT count(*) FROM rider_condition c JOIN rehearsal.rider_condition_now b USING (rider_id) JOIN riders r ON r.id = c.rider_id
         WHERE (c.form, c.fatigue, c.injured_until, c.injury_race_days_left) IS DISTINCT FROM (b.form, b.fatigue, b.injured_until, b.injury_race_days_left)
           AND NOT (r.team_id = ANY($1::uuid[]))`, [(await db.query(TEAMS, [offset])).map(({ id }) => id)]);
       result(part === 'before' ? 'K21' : 'K24', (await outcome(db) === once ? 0 : 1) + others);
       // The cutover resets the riders as they are now, not as they were before the presses (K02-K04).
-      if (part === 'before') await db.query('BEGIN; TRUNCATE rehearsal.rider_condition_before; INSERT INTO rehearsal.rider_condition_before SELECT * FROM public.rider_condition; COMMIT');
+      if (part === 'before') await saveCondition(db);
       return;
     }
     if (part === 'save' || part === 'compare') {
