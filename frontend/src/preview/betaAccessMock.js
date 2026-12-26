@@ -147,7 +147,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_midnight_settlement", // #9435 afledt: afregning kl. 24 (off; ?midnight=1 viser kl. 24-teksterne)
   "training_race_slot_guard_9248", // #9248 Hjaelp: Traen nu i loebsdagsraekkefoelge (binaert, off)
   "auctions_cross_season_8875", // #8875 Hjaelp, Regler og Finanser (binaert, off; ?crossSeason=1 viser de nye tekster)
-  "gradual_aging_8531", // #8531 Hjaelp: aldringen falder gennem sæsonen (binaert, off; ?gradualAging=1 viser de nye tekster)
+  "gradual_aging_8531", // #8531 Hjaelp: aldringen falder gennem sæsonen (binaert, on; ?gradualAging=0 viser de gamle tekster)
 ];
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
@@ -339,15 +339,15 @@ export function previewMidnightSettlementEnabled() {
 
 // #9074: rytterdatabasen og Trup paa den faelles TanStack-tabel. OFF paa preview (som i prod);
 // ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
-// #8531: hjaelpen om aldring som i prod (off); ?gradualAging=1 viser de nye tekster (huskes), ?gradualAging=0 slukker.
+// #8531: hjaelpen om aldring som i prod (on fra 26/12); ?gradualAging=0 viser de gamle tekster (huskes), ?gradualAging=1 taender igen.
 function previewGradualAgingEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("gradualAging");
     if (param === "1" || param === "on") localStorage.setItem("cz_mock_gradual_aging_8531", "1");
     if (param === "0" || param === "off") localStorage.setItem("cz_mock_gradual_aging_8531", "0");
-    return localStorage.getItem("cz_mock_gradual_aging_8531") === "1";
+    return localStorage.getItem("cz_mock_gradual_aging_8531") !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 // #8875: hjaelp, regler og rundvisning som i prod (off); ?crossSeason=1 viser de nye tekster (huskes), ?crossSeason=0 slukker.
