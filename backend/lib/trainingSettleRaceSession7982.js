@@ -169,9 +169,11 @@ export async function runRaceSessionSettlement({
   return summary;
 }
 
-// Overlap-vagt: et scheduler-tick starter aldrig en ny delkoersel oven i en der koerer.
+// Overlap-vagt: et scheduler-tick starter aldrig en ny delkoersel oven i en der koerer. Bliver etaper
+// faerdige imens, koeres der een gang til bagefter, saa ingen loeb venter til natten (#9935).
 let running = false;
-export function __resetRaceSessionSettlementForTests() { running = false; }
+let missed = false;
+export function __resetRaceSessionSettlementForTests() { running = false; missed = false; }
 
 /**
  * Fire-and-forget fra stage-scheduleren. Returnerer loeftet (til proever) eller null, naar intet
@@ -181,7 +183,8 @@ export function startRaceSessionSettlementAfterStages({
   supabase, stagesRan, clock = () => new Date(), loadDaySpans, logger = console,
   captureExceptionFn = null, run = runRaceSessionSettlement,
 }) {
-  if (!(stagesRan > 0) || !supabase?.from || running) return null;
+  if (!(stagesRan > 0) || !supabase?.from) return null;
+  if (running) { missed = true; return null; }
   running = true;
   return Promise.resolve()
     .then(() => run({ supabase, now: clock(), loadDaySpans, logger }))
@@ -199,5 +202,10 @@ export function startRaceSessionSettlementAfterStages({
       }
       return null;
     })
-    .finally(() => { running = false; });
+    .then((result) => {
+      running = false;
+      if (!missed) return result;
+      missed = false;
+      return startRaceSessionSettlementAfterStages({ supabase, stagesRan, clock, loadDaySpans, logger, captureExceptionFn, run });
+    });
 }

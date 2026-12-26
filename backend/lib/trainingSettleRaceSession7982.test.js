@@ -558,12 +558,15 @@ describe("krogen i lukningens start", () => {
   test("startes kun med afviklede etaper, aldrig oven i sig selv, og kaster aldrig", async () => {
     __resetRaceSessionSettlementForTests();
     assert.equal(startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 0, run: async () => ({}) }), null);
-    let release;
-    const p = startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 1, logger: { log() {}, error() {} }, run: () => new Promise((r) => { release = r; }) });
+    let release, runs = 0;
+    const p = startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 1, logger: { log() {}, error() {} },
+      run: () => (++runs > 1 ? Promise.resolve({ ran: true, settled: 2, failed: 0 }) : new Promise((r) => { release = r; })) });
     assert.ok(p);
     await new Promise((r) => setImmediate(r));
     assert.equal(startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 1, run: async () => ({}) }), null, "overlap-vagt");
-    release({ ran: true, settled: 1, failed: 0 }); await p;
+    release({ ran: true, settled: 1, failed: 0 });
+    assert.equal((await p).settled, 2, "#9935: etaper, der blev faerdige imens, afregnes bagefter");
+    assert.equal(runs, 2, "og kun een gang til");
     const errors = [];
     const failing = await startRaceSessionSettlementAfterStages({ supabase: { from() {} }, stagesRan: 1, logger: { log() {}, error: (...a) => errors.push(a) }, run: async () => { throw new Error("db down"); } });
     assert.equal(failing, null); assert.equal(errors.length, 1);

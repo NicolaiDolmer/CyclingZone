@@ -8,7 +8,7 @@ import {
 } from './__fixtures__/cutoverTraining9704Db.js';
 import { HALF, INSTANT, NONE, openWorld, PROMOTED, RIDERS, seedFinalDay } from './__fixtures__/cutoverTraining9704Scenario.js';
 import { __resetNormalizedTrainingDateCacheForTests } from './trainingDateClose.js';
-import { planRaceSessionSettlement } from './trainingSettleRaceSession7982.js';
+import { planRaceSessionSettlement, runRaceSessionSettlement } from './trainingSettleRaceSession7982.js';
 
 const ONE_DATE = 20 + 5 * LOAD_PER_DAY; // nulstillingen plus fem løbsdage
 const RACE_DAY = DAYS[FINAL][2];
@@ -92,6 +92,20 @@ test('#9935: en rytter uden hold ved træningen trænes ikke', async t => {
   assert.equal(night.failed, 0, JSON.stringify(night.failures));
   assert.deepEqual(await receipts(w.db, gone, FINAL), [RACE_DAY], 'han beholder løbets træning og får ikke mere');
   await w.settled(stays, FINAL, ONE_DATE);
+});
+
+test('#9935: den ægte afregning finder løbets ryttere på sæsonens sidste dato, og kun dem', async t => {
+  const w = await world(t);
+  for (const rider of RIDERS[NONE]) await w.db.exec(`INSERT INTO race_entries(race_id,rider_id,team_id) VALUES('${RACE[NONE]}','${rider}','${NONE}');
+    INSERT INTO training_race_loads(rider_id,race_id,stage_number,season_id,game_day,tick_date,load) VALUES('${rider}','${RACE[NONE]}',1,'${S6}',${RACE_DAY},'${FINAL}',2)`);
+  await w.db.exec(`UPDATE race_simulation_runs SET entrant_snapshot='${JSON.stringify(RIDERS[NONE].map(rider_id => ({ rider_id })))}' WHERE race_id='${RACE[NONE]}'`);
+  const calls = [];
+  const out = await runRaceSessionSettlement({ supabase: w.client, now: new Date('2026-12-26T14:20:00Z'), logger: { error() {} },
+    isDailyTraining: async () => true, isConditionPerDate: async () => true, loadDaySpans: async () => new Map([[1, { gameDays: DAYS[FINAL] }], [2, { gameDays: DAYS[FINAL] }]]),
+    runDay: async args => { calls.push(args); return { alreadyRan: false }; } });
+  assert.equal(out.skipped, undefined);
+  assert.equal(out.failed, 0, JSON.stringify(out.failures));
+  assert.deepEqual(calls.map(call => [call.teamId, call.gameDay, [...call.eligibleRiderIds].sort(), call.tickDateOverride]), [[NONE, RACE_DAY, [...RIDERS[NONE]].sort(), FINAL]]);
 });
 
 test('#9935: en løbssession, der allerede har kvittering, planlægges aldrig igen', () => {
