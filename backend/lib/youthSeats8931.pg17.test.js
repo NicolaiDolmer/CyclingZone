@@ -3,9 +3,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { openServer, transport } from "./__fixtures__/trainingRaceSlot9248Schema.js";
-import { showSeatInStandings } from "./youthSeatStanding.ts";
+import { repairSeatStandings, showSeatInStandings } from "./youthSeatStanding.ts";
 import {
-  A, B, MID, NOW, RACE, RECOMPUTE, REQUEST, S7, SETTLE, SIZE, addRiders, enter, entered, finishRace, group, migrate, migrateStandings, recompute, request, requestArgs, requests, result,
+  A, AUTO_REQUEST, B, MID, NOW, RACE, RECOMPUTE, REQUEST, S7, SETTLE, SIZE, addRiders, enter, entered, finishRace, group, migrate, migrateStandings, recompute, request, requestArgs, requests, result,
   seed, setTrainOnly, settleArgs, startRace, team, trainOnly, waiting, withdraw,
 } from "./__fixtures__/youthSeats8931World.js";
 
@@ -170,6 +170,27 @@ test("skift til Kun træning samtidig med pladsen venter på pladsen, og manager
   assert.equal(await trainOnly(db, 4), true);
 }));
 
+test("automatisk tilmelding, mens Kun træning gemmes: valget står, uanset hvem der er først", { skip }, (t) => withWorld(t, async ({ db, connect, blocked }) => {
+  const OPT_OUT = "INSERT INTO public.team_youth_race_opt_outs(team_id,squad) VALUES ($1,'junior') ON CONFLICT DO NOTHING";
+  const a = await connect(), b = await connect();
+  // Valget er ved at blive gemt: tilmeldingen venter på det og giver ingen plads.
+  await a.query("BEGIN");
+  await a.query(OPT_OUT, [team(4)]);
+  const joining = b.query(AUTO_REQUEST, requestArgs(4));
+  await blocked();
+  await a.query("COMMIT");
+  assert.deepEqual((await joining).rows[0].r, { status: "skipped", reason: "train_only" });
+  assert.deepEqual([await requests(db), await trainOnly(db, 4)], [[], true]);
+  // Tilmeldingen er først: valget venter på den og slettes ikke.
+  await b.query("BEGIN");
+  assert.equal((await b.query(AUTO_REQUEST, requestArgs(5))).rows[0].r.status, "accepted");
+  const choosing = a.query(OPT_OUT, [team(5)]);
+  await blocked();
+  await b.query("COMMIT");
+  await choosing;
+  assert.equal(await trainOnly(db, 5), true);
+}));
+
 test("en afbrydelse midt i skiftet efterlader intet halvt", { skip }, (t) => withWorld(t, async ({ db, connect }) => {
   await setTrainOnly(db, 4); await enter(db, RACE.a2, 12);
   const a = await connect();
@@ -243,8 +264,10 @@ test("stillingen: udregningen har skrevet computerholdet, da pladsen gives: plad
   }));
 
 test("stillingen: pladsen skrives, før udregningen når computerholdet: det nye hold bliver stående", { skip }, (t) =>
-  standingsWhileRecomputing(t, 1, async ({ shown, running, finish, table }) => {
+  standingsWhileRecomputing(t, 1, async ({ db, shown, running, finish, table }) => {
     await shown;
     await finish(); await running;
-    assert.deepEqual((await table())[4], [A, 0, null]);
+    assert.deepEqual([(await table())[4], (await table())[11].slice(0, 2)], [[A, 0, null], [A, 5]], "udregningen skrev computerholdets gamle gruppe tilbage");
+    assert.equal(await repairSeatStandings(transport(db), { seasonId: S7 }), 1);
+    assert.deepEqual((await table())[11], [null, 5, null], "køens næste gennemløb retter det");
   }));

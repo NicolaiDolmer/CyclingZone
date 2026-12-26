@@ -450,8 +450,8 @@ test("kun serveren må kalde funktionerne og skrive; manageren ser kun egne ræk
   const { rows } = await db.query(`SELECT p.proname, has_function_privilege('authenticated', p.oid, 'EXECUTE') a, has_function_privilege('anon', p.oid, 'EXECUTE') n,
       has_function_privilege('service_role', p.oid, 'EXECUTE') s FROM pg_proc p
      WHERE p.pronamespace='public'::regnamespace AND p.proname = ANY($1)`,
-  [["request_youth_seat", "withdraw_youth_seat", "settle_youth_seat", "take_youth_seat", "pick_youth_group", "youth_seat_blocked_until", "youth_races_under_way", "youth_seat_wait", "youth_squad_startable", "youth_team_ready", "youth_seats_ahead"]]);
-  assert.equal(rows.length, 11, "præcis én udgave af hver");
+  [["request_youth_seat", "withdraw_youth_seat", "settle_youth_seat", "take_youth_seat", "pick_youth_group", "youth_seat_blocked_until", "youth_races_under_way", "youth_seat_wait", "youth_squad_startable", "youth_team_ready", "youth_seats_ahead", "auto_request_youth_seat"]]);
+  assert.equal(rows.length, 12, "præcis én udgave af hver");
   for (const r of rows) assert.deepEqual([r.a, r.n, r.s], [false, false, true], r.proname);
   const [t] = (await db.query(`SELECT relrowsecurity rls, has_table_privilege('authenticated', oid, 'INSERT') i, has_table_privilege('authenticated', oid, 'UPDATE') u,
       has_table_privilege('authenticated', oid, 'DELETE') d, has_table_privilege('anon', oid, 'SELECT') s FROM pg_class WHERE oid='public.youth_seat_requests'::regclass`)).rows;

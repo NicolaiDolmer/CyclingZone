@@ -56,7 +56,7 @@ SELECT d.squad, d.id, d.retired_at IS NOT NULL AS lukket, count(t.id) AS hold
 
 ## "Deltag" tændes bagefter
 
-Kontakten tændes kun med ejerens ja, og først når kørslen står som `applied`, hver åben gruppe er talt op til 24, og siden, hjælpeteksten og patch noten er live. Fra den første plads er givet, kan grupperne ikke længere lægges tilbage.
+Kontakten tændes kun med ejerens ja, og først når kørslen står som `applied`, hver åben gruppe er talt op til 24, og siden, hjælpeteksten og patch noten er live. Fra den første plads er givet, kan grupperne ikke længere lægges tilbage. Regn med, at det sker inden for 5 minutter: hold, der mistede pladsen ved omlægningen og siden har fået ryttere nok, tilmeldes af køen, når kontakten står på `on` (ikke på `beta`).
 
 Slukkes den igen, står køen stille. Ventende tilmeldinger bliver liggende og fortsætter, når den tændes, også i en ny sæson. Mens den er slukket, kan managerne hverken tilmelde sig, se eller fortryde en tilmelding.
 
