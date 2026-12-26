@@ -50,6 +50,8 @@ export type StagePlanRoute = {
   summit_finish?: boolean;
   /** #7855: de indlagte spurter. Kun naar kilden har dem. */
   sprints?: readonly StagePlanSprint[];
+  /** #9895: etapen ender i en massespurt. */
+  bunch_finish?: true;
   /** #7855: troejejagten er slaaet til for loebet. */
   jersey_hunt_7855?: true;
 };
@@ -143,7 +145,7 @@ export function stagePlanSprintsFromRaw(rawSprints: unknown, distanceKm: number)
   return out.sort((a, b) => a.km - b.km || a.index - b.index);
 }
 
-export function stagePlanRouteFromRaw(raw: { distance_km?: unknown; profile_type?: unknown; climbs?: unknown; sprints?: unknown } | null | undefined): StagePlanRoute {
+export function stagePlanRouteFromRaw(raw: { distance_km?: unknown; profile_type?: unknown; climbs?: unknown; sprints?: unknown; finale_type?: unknown } | null | undefined): StagePlanRoute {
   const distance = Number(raw?.distance_km);
   const distanceKm = Number.isFinite(distance) && distance > 0 ? distance : 0;
   const rawClimbs: unknown[] = Array.isArray(raw?.climbs) ? (raw?.climbs as unknown[]) : [];
@@ -153,6 +155,7 @@ export function stagePlanRouteFromRaw(raw: { distance_km?: unknown; profile_type
     climbs: stagePlanClimbsFromRaw(rawClimbs, distanceKm),
     summit_finish: rawClimbs.some((c) => !!c && typeof c === "object" && (c as Rec).summit_finish === true),
     ...(Array.isArray(raw?.sprints) ? { sprints: stagePlanSprintsFromRaw(raw?.sprints, distanceKm) } : {}), // #7855
+    ...(raw?.finale_type === "flat_sprint" || raw?.finale_type === "bunch_sprint" ? { bunch_finish: true } : {}), // #9895
   };
 }
 
@@ -301,8 +304,9 @@ function bucketOf(profileType: string | null): "flat" | "hilly" | "mountain" | "
   }
 }
 
+// #9895: `captainBunchSprint` = loebet koerer med reglen for kaptajnen i massespurten.
 // #5982: `luxuryHelper` = rytteren er luksushjaelper (rollen er "helper"); forslaget er hans standardplan.
-type SuggestArgs = { role: StagePlanRole; route: StagePlanRoute; teamHasSprintCaptain: boolean; luxuryHelper?: boolean };
+type SuggestArgs = { role: StagePlanRole; route: StagePlanRoute; teamHasSprintCaptain: boolean; luxuryHelper?: boolean; captainBunchSprint?: boolean };
 
 export function suggestStagePlan(args: SuggestArgs): StagePlanLeg[] | null {
   if (isTimeTrialProfile(args.route.profile_type)) return null;
@@ -310,7 +314,7 @@ export function suggestStagePlan(args: SuggestArgs): StagePlanLeg[] | null {
   return validateStagePlanLegs(legs, args.role, args.route) === null ? legs : [legs[0]];
 }
 
-function suggestionFor({ role, route, teamHasSprintCaptain, luxuryHelper = false }: SuggestArgs): StagePlanLeg[] {
+function suggestionFor({ role, route, teamHasSprintCaptain, luxuryHelper = false, captainBunchSprint = false }: SuggestArgs): StagePlanLeg[] {
   const bucket = bucketOf(route.profile_type);
   const climbs = [...route.climbs].sort((a, b) => a.km - b.km);
   const lastClimbFrom: StagePlanTrigger | null = route.summit_finish
@@ -331,6 +335,9 @@ function suggestionFor({ role, route, teamHasSprintCaptain, luxuryHelper = false
 
   switch (role) {
     case "captain":
+      // #9895: er det Sprinterens dag, ruller kaptajnen sikkert i maal. Forslaget siger det samme som motoren.
+      if (captainBunchSprint && teamHasSprintCaptain && route.bunch_finish && (flatFinale || !lastClimbFrom)) return [{ task: "stay_sheltered" }];
+    // falls through
     case "co_captain": // #7239: samme plan som kaptajnen
       if (flatFinale) return [{ task: "stay_sheltered" }, { task: "ride_for_result", from: { at: "final_km" } }];
       return [{ task: "stay_sheltered" }, leaderFinale];
@@ -375,8 +382,7 @@ export function isLuxuryHelperRole(role: unknown): boolean {
 /**
  * #7369: den korte grund under assistentens forslag (i18n-noegle, races-namespace),
  * laest af selve kaeden, saa grunden altid passer til det forslaget siger. null naar
- * der ikke er noget forslag (enkeltstart) eller ingen grund passer (fx sikkerhedsnettets
- * "bliv i laeet" alene).
+ * der ikke er noget forslag (enkeltstart) eller ingen grund passer (fx "bliv i laeet" alene).
  */
 export function suggestionReasonKey(legs: readonly StagePlanLeg[] | null | undefined, role: StagePlanRole, luxuryHelper = false): string | null {
   if (!legs || !legs.length) return null;
@@ -855,7 +861,7 @@ function rankInFinish(list: readonly TimelineEventLike[], riderId: string): numb
 }
 
 /** Var han uden for tidsgraensen, uden at juryen tog ham ind igen? */
-function outOfTime(list: readonly TimelineEventLike[], riderId: string): boolean {
+export function outOfTime(list: readonly TimelineEventLike[], riderId: string): boolean {
   const named = (type: string) => list.some((e) => e?.type === type && eventRiderIds(e.params).includes(riderId));
   return named("outside_time_limit") && !named("jury_reinstated");
 }

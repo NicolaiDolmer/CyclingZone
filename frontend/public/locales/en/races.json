@@ -51,6 +51,23 @@
       "openStage": "See the stage"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "If the captain is dropped",
+        "own": "Ride your own race",
+        "dropped": "{lead, select, sprinter {The Sprinter} other {The captain}} had been dropped. Rode their own race from km {km}.",
+        "captainOut": "{lead, select, sprinter {The Sprinter} other {The captain}} abandoned. Rode their own race from km {km}.",
+        "captainOutLate": "{lead, select, sprinter {The Sprinter} other {The captain}} abandoned too close to the finish.{plan, select, yes { Followed the plan.} other {}}",
+        "captainBack": "{lead, select, sprinter {The Sprinter} other {The captain}} was back at km {km}.{plan, select, yes { Followed the plan again.} other {}}",
+        "ownDropped": "Was dropped at km {km}.{plan, select, yes { Followed the plan again.} other {}}",
+        "helpedFrom": "Helped {name} from km {km}.",
+        "notDropped": "{lead, select, sprinter {The Sprinter} other {The captain}} was not dropped.{plan, select, yes { Followed the plan.} other {}}",
+        "helperDropped": "Was dropped.{plan, select, yes { Followed the plan.} other {}}",
+        "helperAway": "Was up the road in a break or an attack.{plan, select, yes { Followed the plan.} other {}}",
+        "tooLate": "{lead, select, sprinter {The Sprinter} other {The captain}} was dropped too close to the finish.{plan, select, yes { Followed the plan.} other {}}",
+        "helped": "Helped {name} instead of the {lead, select, sprinter {Sprinter} other {captain}}.",
+        "captainChasing": "{lead, select, sprinter {The Sprinter} other {The captain}} was chasing back after a mishap.{plan, select, yes { Followed the plan.} other {}}",
+        "noCaptain": "The team had no captain.{plan, select, yes { Followed the plan.} other {}}"
+      },
       "title": "Your plan against what happened",
       "metaStage": "Stage {number}",
       "metaRace": "The race",

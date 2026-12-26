@@ -2506,6 +2506,14 @@
       "q": "Kan een renner op elke klim van taak wisselen?",
       "a": "Ja. Open de orders van de renner op het tabblad Tactiek en druk op Kies wanneer naast een deel van de route. Kies daarna de klim waar hij van taak wisselt, of de laatste 10 km. Hij wisselt op de top. Laat je het met rust, dan blijft zijn plan hetzelfde."
     },
+    "ifCaptainDroppedFaq": {
+      "q": "Wat doet een knecht als de kopman gelost is?",
+      "a": "Hij volgt zijn plan, tenzij je iets anders kiest. Open de orders van de knecht op het tabblad Tactiek en kies Rijd je eigen koers onder Als de kopman gelost is. Dan stopt hij met werken en rijdt hij voor een resultaat zodra de kopman in de etappe heeft opgegeven of een tijdje achter ligt. Komt de kopman terug, dan volgt hij het plan weer. Zit een gedeelde kopman in zijn groep, dan helpt hij die eerst, en in een vlakke etappe ook de Sprinter. Terwijl de kopman terugrijdt na een val of pech, wacht de knecht ermee. Heeft de ploeg geen kopman in de etappe, dan gaat het om de Sprinter. Een luxeknecht stopt al met werken voor een kopman die gelost is. Met de keuze legt hij ook het plan opzij. Het geldt in koersen die beginnen nadat de keuze in het spel kwam."
+    },
+    "captainBunchSprintFaq": {
+      "q": "Wanneer sprint mijn kopman voor de zege in een massasprint?",
+      "a": "Jouw order beslist eerst. Vraag je de kopman om voor een uitslag te rijden of rustig binnen te rijden, dan doet hij dat. Heeft de ploeg een Sprinter in de sprint, dan is het de dag van de Sprinter en rolt de kopman veilig binnen. Anders gaat de kopman voor de zege als de sprint zijn sterkste kant is, of als hij bij de snelsten hoort en niet voor het klassement rijdt. Het geldt voor massasprints in rittenkoersen die beginnen nadat de regel in het spel kwam."
+    },
     "attackStoryFaq": {
       "q": "Hoe vertelt de koersfilm een aanval?",
       "a": "De koersfilm volgt een aanval terwijl die gebeurt. Eerst komt de aanval zelf, op het punt waar het koerslogboek laat zien dat de renner gaat. Een opdracht alleen is geen aanval: toont het logboek geen versnelling, dan beweert de film dat ook niet. Neemt de koers een tijdmeting terwijl hij weg is, dan zie je het verschil met de groep waaruit hij aanviel, en later of dat groeit of slinkt. Als laatste zie je hoe het afliep, op het punt waar het gebeurde: hij wordt ingelopen, hij moet lossen, of hij is nog voorop op de top of aan de streep. Wordt hij buiten de beklimmingen ingelopen door een veel grotere groep, dan zegt de film ook met hoe weinig ze vooraan reden. Aan de streep is het verschil op de seconde gelijk aan de uitslag. Toont het logboek niet hoe het afliep, dan zegt de film dat niet."

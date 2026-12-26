@@ -62,6 +62,8 @@ import { isSplitAttackCause7640Enabled } from "./splitAttackCause7640Flag.js"; /
 import { bindLetGoOrder7557, isLetGoOrder7557Enabled } from "./letGoOrder7557Flag.js"; // #7557
 import { bindHillySelection8799, isHillySelection8799Enabled } from "./hillySelection8799Flag.js"; // #8799
 import { bindBreakawayHold6912, isBreakawayHold6912Enabled } from "./breakawayHold6912Flag.js"; // #6912
+import { captainBunchSprint9895Rule } from "./captainBunchSprint9895Flag.js"; // #9895
+import { helperIfCaptainDropped5574Rule } from "./helperIfCaptainDropped5574Flag.js"; // #5574
 import { bindLongAttack7884, isLongAttack7884Enabled } from "./longAttack7884Flag.js"; // #8828
 import { bindIttNoDayRoll7726, isIttNoDayRoll7726Enabled } from "./ittNoDayRoll7726Flag.js"; // #7726
 import { resolveTeamClassPerStage9357 } from "./teamClassPerStage9357Flag.js"; // #9357
@@ -348,6 +350,8 @@ export async function resolveRaceEngineV4({
   checkHillySelection8799Enabled = isHillySelection8799Enabled, // #8799
   checkLongAttack7884Enabled = isLongAttack7884Enabled, // #8828
   checkBreakawayHold6912Enabled = isBreakawayHold6912Enabled, // #6912
+  checkCaptainBunchSprint9895Enabled = captainBunchSprint9895Rule.isEnabled, // #9895
+  checkHelperIfCaptainDropped5574Enabled = helperIfCaptainDropped5574Rule.isEnabled, // #5574
 }) {
   const enabled = await checkV4Enabled(supabase);
   if (!enabled) return { v4Engine: null, teamOrderRows: [] };
@@ -417,7 +421,12 @@ export async function resolveRaceEngineV4({
     const longAttackEngine = longAttack7884 === true ? { ...selectionEngine, longAttack7884: true } : selectionEngine;
     // #6912: samme moenster (laest for sig, fail closed); bindBreakawayHold6912 afgoer om loebet er omfattet.
     const breakawayHold6912 = await Promise.resolve().then(() => checkBreakawayHold6912Enabled(supabase)).catch(() => false);
-    return { v4Engine: breakawayHold6912 === true ? { ...longAttackEngine, breakawayHold6912: true } : longAttackEngine, teamOrderRows };
+    const holdEngine = breakawayHold6912 === true ? { ...longAttackEngine, breakawayHold6912: true } : longAttackEngine;
+    // #9895: samme moenster (laest for sig, fail closed); captainBunchSprint9895Rule.bind afgoer om loebet er omfattet.
+    const captainSprint9895 = await Promise.resolve().then(() => checkCaptainBunchSprint9895Enabled(supabase)).catch(() => false);
+    const captainEngine = captainSprint9895 === true ? { ...holdEngine, captainBunchSprint9895: true } : holdEngine;
+    const ownRace5574 = await Promise.resolve().then(() => checkHelperIfCaptainDropped5574Enabled(supabase)).catch(() => false); // #5574, samme moenster
+    return { v4Engine: ownRace5574 === true ? { ...captainEngine, helperIfCaptainDropped5574: true } : captainEngine, teamOrderRows };
   } catch (err) {
     console.error(`  ⚠️  race ${race.id}: loebsmotor v4 kunne ikke indlaeses (${err?.message}) - koerer v3 for denne afvikling`);
     captureException(err, {
@@ -830,7 +839,7 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
     // #1857: runRecordedEngineCall = præcis call(args) når optageren er null (dryRun/tests).
     let v4StageResult = null; // #8737: kun til riderTrackOf, se nedenfor
     const { ranked, incidents, timeline: v4Timeline = null, passages: v4Passages = null, v4Output: v4StageOutput = null, efforts: v4StageEfforts = null } = runRecordedEngineCall(engineInputRecorder, { stageNumber, engine: v4Engine ? "v4" : "v3", engineVersion: v4Engine ? ENGINE_VERSION_V4 : (v3 ? ENGINE_VERSION_V3 : ENGINE_VERSION), rulesRevision, seedInput, formPeaksOff: v4Engine?.formPeaks === false }, v4Engine
-      ? { entrants: stageEntrants, stageProfile: stage, seedString: seedInput, stageNumber, teamOrderRows, isStageRace, raceStages: stagesSorted, squad: raceSquadOf(race), jerseyLeaders, ...v4RulesRevisionArg(rulesRevision), ...(gcStandings ? { gcStandings } : {}), ...v4DayForm6649Arg(v4Engine, rulesRevision), ...v4DayWords7725Arg(v4Engine, rulesRevision), ...v4IttNoDayRoll7726Arg(v4Engine, rulesRevision), ...v4TeamChase7730Arg(v4Engine, rulesRevision), ...v4JerseyHunt7855Arg(v4Engine, rulesRevision), ...v4QueenStageGap7236Arg(v4Engine, rulesRevision), ...v4StagePlanDroppedFront7635Arg(v4Engine, rulesRevision), ...v4DescentRegroupCap7644Arg(v4Engine, rulesRevision), ...v4SplitAttackCause7640Arg(v4Engine, rulesRevision), ...v4LetGoOrder7557Arg(v4Engine, rulesRevision), ...v4TimeLimitFatigue7715Arg(v4Engine, rulesRevision), ...v4HillySelection8799Arg(v4Engine, rulesRevision), ...v4BreakawayHold6912Arg(v4Engine, rulesRevision), ...v4LongAttack7884Arg(v4Engine, rulesRevision) }
+      ? { entrants: stageEntrants, stageProfile: stage, seedString: seedInput, stageNumber, teamOrderRows, isStageRace, raceStages: stagesSorted, squad: raceSquadOf(race), jerseyLeaders, ...v4RulesRevisionArg(rulesRevision), ...(gcStandings ? { gcStandings } : {}), ...v4DayForm6649Arg(v4Engine, rulesRevision), ...v4DayWords7725Arg(v4Engine, rulesRevision), ...v4IttNoDayRoll7726Arg(v4Engine, rulesRevision), ...v4TeamChase7730Arg(v4Engine, rulesRevision), ...v4JerseyHunt7855Arg(v4Engine, rulesRevision), ...v4QueenStageGap7236Arg(v4Engine, rulesRevision), ...v4StagePlanDroppedFront7635Arg(v4Engine, rulesRevision), ...v4DescentRegroupCap7644Arg(v4Engine, rulesRevision), ...v4SplitAttackCause7640Arg(v4Engine, rulesRevision), ...v4LetGoOrder7557Arg(v4Engine, rulesRevision), ...v4TimeLimitFatigue7715Arg(v4Engine, rulesRevision), ...v4HillySelection8799Arg(v4Engine, rulesRevision), ...v4BreakawayHold6912Arg(v4Engine, rulesRevision), ...captainBunchSprint9895Rule.engineArg(v4Engine, rulesRevision), ...helperIfCaptainDropped5574Rule.engineArg(v4Engine, rulesRevision), ...v4LongAttack7884Arg(v4Engine, rulesRevision) }
       : { entrants: stageEntrants, stageProfile: stage, seed, v3 }, v4Engine ? (a) => (v4StageResult = v4Engine.simulateStage(a)) : simulateStage);
     const v4RiderTrack = riderTrackOf(v4StageResult); // #8737: positionssporet, aldrig i resultatet
     for (const inc of incidents) {
@@ -911,6 +920,8 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
         ...v4LetGoOrder7557Arg(v4Engine, rulesRevision), // #7557 (slukket = uaendret checksum)
         ...v4HillySelection8799Arg(v4Engine, rulesRevision), // #8799 (slukket = uaendret checksum)
         ...v4BreakawayHold6912Arg(v4Engine, rulesRevision), // #6912 (slukket = uaendret checksum)
+        ...captainBunchSprint9895Rule.engineArg(v4Engine, rulesRevision), // #9895 (slukket = uaendret checksum)
+        ...helperIfCaptainDropped5574Rule.engineArg(v4Engine, rulesRevision), // #5574 (slukket = uaendret checksum)
         ...v4IttNoDayRoll7726Arg(v4Engine, rulesRevision), // #7726 (slukket = uaendret checksum)
         ...v4TeamChase7730Arg(v4Engine, rulesRevision), // #7730 (slukket = uaendret checksum)
         ...v4JerseyHunt7855Arg(v4Engine, rulesRevision), // #7855 (slukket = uaendret checksum)
@@ -2920,7 +2931,9 @@ export async function simulateRace({
   const selectionBoundEngine = await bindHillySelection8799({ supabase, race, v4Engine: letGoBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #8799
   const longAttackBoundEngine = await bindLongAttack7884({ supabase, race, v4Engine: selectionBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #8828 startstempel
   const holdBoundEngine = await bindBreakawayHold6912({ supabase, race, v4Engine: longAttackBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #6912 startstempel
-  const v4Engine = await withRaceTimeLimitFatigue7715({ supabase, race, v4Engine: holdBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #7715
+  const captainBoundEngine = await captainBunchSprint9895Rule.bind({ supabase, race, v4Engine: holdBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #9895 startstempel
+  const ownRaceBoundEngine = await helperIfCaptainDropped5574Rule.bind({ supabase, race, v4Engine: captainBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #5574 startstempel
+  const v4Engine = await withRaceTimeLimitFatigue7715({ supabase, race, v4Engine: ownRaceBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #7715
   // #9357: holdklassementets regel stemples samme sted, uanset motorversion. Kun etapeloeb.
   const teamClassPerStage = await resolveTeamClassPerStage({ supabase, race, firstStageClaim: true, dryRun });
   if (v4Engine) await applyRouteProfileHills({ supabase, raceId: race.id, stages, rulesRevision }); // #7290: kun s5_profiles_v3 + flaget
@@ -3348,7 +3361,7 @@ export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entr
   // #1857: se buildRaceResults' tilsvarende note.
   let v4StageResult = null; // #8737: kun til riderTrackOf, se nedenfor
   const { ranked, incidents, timeline: v4Timeline = null, passages: v4Passages = null, v4Output: v4StageOutput = null, efforts: v4StageEfforts = null } = runRecordedEngineCall(engineInputRecorder, { stageNumber, engine: v4Engine ? "v4" : "v3", engineVersion: v4Engine ? ENGINE_VERSION_V4 : (v3 ? ENGINE_VERSION_V3 : ENGINE_VERSION), rulesRevision, seedInput, formPeaksOff: v4Engine?.formPeaks === false }, v4Engine
-    ? { entrants: simEntrants, stageProfile: thisStage, seedString: seedInput, stageNumber, teamOrderRows, isStageRace: true, raceStages: stagesSorted, squad: raceSquadOf(race), jerseyLeaders, ...v4RulesRevisionArg(rulesRevision), ...(gcStandings !== undefined ? { gcStandings } : {}), ...v4DayForm6649Arg(v4Engine, rulesRevision), ...v4DayWords7725Arg(v4Engine, rulesRevision), ...v4IttNoDayRoll7726Arg(v4Engine, rulesRevision), ...v4TeamChase7730Arg(v4Engine, rulesRevision), ...v4JerseyHunt7855Arg(v4Engine, rulesRevision), ...v4QueenStageGap7236Arg(v4Engine, rulesRevision), ...v4StagePlanDroppedFront7635Arg(v4Engine, rulesRevision), ...v4DescentRegroupCap7644Arg(v4Engine, rulesRevision), ...v4SplitAttackCause7640Arg(v4Engine, rulesRevision), ...v4LetGoOrder7557Arg(v4Engine, rulesRevision), ...v4TimeLimitFatigue7715Arg(v4Engine, rulesRevision), ...v4HillySelection8799Arg(v4Engine, rulesRevision), ...v4BreakawayHold6912Arg(v4Engine, rulesRevision), ...v4LongAttack7884Arg(v4Engine, rulesRevision) }
+    ? { entrants: simEntrants, stageProfile: thisStage, seedString: seedInput, stageNumber, teamOrderRows, isStageRace: true, raceStages: stagesSorted, squad: raceSquadOf(race), jerseyLeaders, ...v4RulesRevisionArg(rulesRevision), ...(gcStandings !== undefined ? { gcStandings } : {}), ...v4DayForm6649Arg(v4Engine, rulesRevision), ...v4DayWords7725Arg(v4Engine, rulesRevision), ...v4IttNoDayRoll7726Arg(v4Engine, rulesRevision), ...v4TeamChase7730Arg(v4Engine, rulesRevision), ...v4JerseyHunt7855Arg(v4Engine, rulesRevision), ...v4QueenStageGap7236Arg(v4Engine, rulesRevision), ...v4StagePlanDroppedFront7635Arg(v4Engine, rulesRevision), ...v4DescentRegroupCap7644Arg(v4Engine, rulesRevision), ...v4SplitAttackCause7640Arg(v4Engine, rulesRevision), ...v4LetGoOrder7557Arg(v4Engine, rulesRevision), ...v4TimeLimitFatigue7715Arg(v4Engine, rulesRevision), ...v4HillySelection8799Arg(v4Engine, rulesRevision), ...v4BreakawayHold6912Arg(v4Engine, rulesRevision), ...captainBunchSprint9895Rule.engineArg(v4Engine, rulesRevision), ...helperIfCaptainDropped5574Rule.engineArg(v4Engine, rulesRevision), ...v4LongAttack7884Arg(v4Engine, rulesRevision) }
     : { entrants: simEntrants, stageProfile: thisStage, seed, v3 }, v4Engine ? (a) => (v4StageResult = v4Engine.simulateStage(a)) : simulateStage);
   const v4RiderTrack = riderTrackOf(v4StageResult); // #8737: positionssporet, aldrig i resultatet
   // S4 (#1176): stemplet med dagens stage_number — additiv, rører ikke resultRows/runs-formen.
@@ -3415,6 +3428,8 @@ export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entr
         ...v4LetGoOrder7557Arg(v4Engine, rulesRevision), // #7557 (slukket = uaendret checksum)
         ...v4HillySelection8799Arg(v4Engine, rulesRevision), // #8799 (slukket = uaendret checksum)
         ...v4BreakawayHold6912Arg(v4Engine, rulesRevision), // #6912 (slukket = uaendret checksum)
+        ...captainBunchSprint9895Rule.engineArg(v4Engine, rulesRevision), // #9895 (slukket = uaendret checksum)
+        ...helperIfCaptainDropped5574Rule.engineArg(v4Engine, rulesRevision), // #5574 (slukket = uaendret checksum)
         ...v4IttNoDayRoll7726Arg(v4Engine, rulesRevision), // #7726 (slukket = uaendret checksum)
         ...v4TeamChase7730Arg(v4Engine, rulesRevision), // #7730 (slukket = uaendret checksum)
         ...v4JerseyHunt7855Arg(v4Engine, rulesRevision), // #7855 (slukket = uaendret checksum)
@@ -3937,7 +3952,9 @@ export async function simulateStageByIndex({
     const selectionBoundEngine = await bindHillySelection8799({ supabase, race, v4Engine: letGoBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #8799
     const longAttackBoundEngine = await bindLongAttack7884({ supabase, race, v4Engine: selectionBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #8828 startstempel
     const holdBoundEngine = await bindBreakawayHold6912({ supabase, race, v4Engine: longAttackBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #6912 startstempel
-    const v4Engine = await withRaceTimeLimitFatigue7715({ supabase, race, v4Engine: holdBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #7715
+    const captainBoundEngine = await captainBunchSprint9895Rule.bind({ supabase, race, v4Engine: holdBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #9895 startstempel
+    const ownRaceBoundEngine = await helperIfCaptainDropped5574Rule.bind({ supabase, race, v4Engine: captainBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #5574 startstempel
+    const v4Engine = await withRaceTimeLimitFatigue7715({ supabase, race, v4Engine: ownRaceBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #7715
     // #9357: holdklassementets regel. Stemplet saettes ved foerste etape og laeses paa alle senere,
     // uanset motorversion; et loeb i gang skifter aldrig regel. Kun etapeloeb laeser noget.
     const teamClassPerStage = await resolveTeamClassPerStage({ supabase, race, firstStageClaim, dryRun });

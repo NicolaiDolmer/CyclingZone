@@ -256,6 +256,10 @@ export type StageInput = {
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): udbrudsreglerne paa bjerg (mechanics/breakawayHold6912.ts).
   // Broen saetter kun true; delene hver for sig er kun til proever og maalinger. Udeladt = som foer.
   breakaway_hold_6912?: true | import("./mechanics/breakawayHold6912.ts").HoldParts6912 | null;
+  // #9895 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): kaptajnen maa spurte i etapeloebets massespurt (mechanics/captainSprint9895.ts). Udeladt = som foer.
+  captain_bunch_sprint_9895?: true | null;
+  // #5574 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): "Hvis kaptajnen er sat" (mechanics/helperOwnRace5574.ts). Udeladt = som foer.
+  helper_if_captain_dropped_5574?: true | null;
   // #7730 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): jagt-gulvets maal afgoeres af de hold der jager (mechanics/chaseGroup.ts). Udeladt = som foer.
   team_chase_7730?: true | null;
   // #7855 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): troejejagten i etapeplanen (Hent point / Hent bjergpoint,
@@ -904,6 +908,8 @@ export type SegmentHookContext = {
   breakawayCurve6912?: true;
   // #6912 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.breakaway_hold_6912 paa bjerg): udbrudsreglerne. Udeladt = som foer.
   breakawayHold6912?: import("./mechanics/breakawayHold6912.ts").HoldParts6912;
+  // #9895 (ADDITIVT og VALGFRIT, KUN finalen + StageInput.captain_bunch_sprint_9895): etapeplanernes opgave ved maalstregen. Udeladt = som foer.
+  captainBunchSprint9895?: { tasks: Readonly<Record<string, import("../../stagePlan.ts").StagePlanTask>> };
   // #7730 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.team_chase_7730): jagten afgoeres af de hold der jager. Udeladt = som foer.
   teamChase7730?: true;
   // #8189 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + StageInput.hilly_selection_8799): flad spurt paa kuperet/boelget efter dagens haardhed. Udeladt = som foer.

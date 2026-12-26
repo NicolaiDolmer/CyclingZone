@@ -51,6 +51,23 @@
       "openStage": "Voir l'étape"
     },
     "tacticsAfter": {
+      "ownRace": {
+        "label": "Si le leader est lâché",
+        "own": "Faire sa propre course",
+        "dropped": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} avait déjà été lâché. A fait sa propre course à partir du km {km}.",
+        "captainOut": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a abandonné. A fait sa propre course à partir du km {km}.",
+        "captainOutLate": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a abandonné trop près de l'arrivée.{plan, select, yes { A suivi le plan.} other {}}",
+        "captainBack": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} est revenu au km {km}.{plan, select, yes { A de nouveau suivi le plan.} other {}}",
+        "ownDropped": "A été lâché au km {km}.{plan, select, yes { A de nouveau suivi le plan.} other {}}",
+        "helpedFrom": "A aidé {name} à partir du km {km}.",
+        "notDropped": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} n'a pas été lâché.{plan, select, yes { A suivi le plan.} other {}}",
+        "helperDropped": "A été lâché.{plan, select, yes { A suivi le plan.} other {}}",
+        "helperAway": "Était devant, dans une échappée ou une attaque.{plan, select, yes { A suivi le plan.} other {}}",
+        "tooLate": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} a été lâché trop près de l'arrivée.{plan, select, yes { A suivi le plan.} other {}}",
+        "helped": "A aidé {name} à la place du {lead, select, sprinter {Sprinteur} other {leader}}.",
+        "captainChasing": "{lead, select, sprinter {Le Sprinteur} other {Le leader}} revenait après un incident.{plan, select, yes { A suivi le plan.} other {}}",
+        "noCaptain": "L'équipe n'avait pas de leader.{plan, select, yes { A suivi le plan.} other {}}"
+      },
       "title": "Ton plan face à ce qui s'est passé",
       "metaStage": "Étape {number}",
       "metaRace": "La course",

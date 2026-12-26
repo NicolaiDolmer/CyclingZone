@@ -193,6 +193,15 @@
     "close": "Sluiten",
     "blocked": "Past niet in de volgorde van zijn plan in deze etappe"
   },
+  "ifCaptain5574": {
+    "label": "Als de kopman gelost is",
+    "follow": "Volg het plan",
+    "own": "Rijd je eigen koers",
+    "today": "Eigen koers als de kopman gelost is",
+    "allAlone": "Alle knechten rijden hun eigen koers als de kopman gelost is. Dan is de kopman alleen.",
+    "off": "\"Als de kopman gelost is\" geldt niet in deze koers.",
+    "noLeader": "De ploeg heeft in deze etappe geen kopman en geen Sprinter, dus de keuze maakt geen verschil."
+  },
   "when7417": {
     "button": "Kies wanneer",
     "aria": "Kies wanneer: {part}, {name}",

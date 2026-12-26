@@ -193,6 +193,15 @@
     "close": "Cerrar",
     "blocked": "No encaja en el orden de su plan en esta etapa"
   },
+  "ifCaptain5574": {
+    "label": "Si el jefe de filas se descuelga",
+    "follow": "Seguir el plan",
+    "own": "Correr su propia carrera",
+    "today": "Carrera propia si el jefe de filas se descuelga",
+    "allAlone": "Todos los gregarios corren su propia carrera si el jefe de filas se descuelga. Entonces el jefe de filas se queda solo.",
+    "off": "\"Si el jefe de filas se descuelga\" no se aplica en esta carrera.",
+    "noLeader": "El equipo no tiene ni jefe de filas ni Sprinter en esta etapa, así que la elección no cambia nada."
+  },
   "when7417": {
     "button": "Elegir cuándo",
     "aria": "Elegir cuándo: {part}, {name}",

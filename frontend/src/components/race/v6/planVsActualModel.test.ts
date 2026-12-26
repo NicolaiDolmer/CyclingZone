@@ -168,3 +168,26 @@ test("en kaede med en ukendt opgave er ingen plan", () => {
     { task: "attack", from: { at: "final_km" } },
   ]);
 });
+
+test("#5574: hjælperen kørte sit eget løb fra km 128; planens opgave slutter dér, og resten dømmes ikke", () => {
+  const events = [...input().events.filter((e) => e.params?.rider_id !== "d"),
+    { km: 60, type: "stage_plan_leg", params: { rider_id: "d", leg: 1, task: "tempo", reason: "final_km" } },
+    { km: 127.6, type: "helper_own_race", params: { rider_id: "d", captain_id: "b", phase: "on", reason: "dropped" } }];
+  const d = byId(planVsActual(input({ events, rankOf: (id) => (id === "d" ? 14 : null) }))).get("d")!;
+  assert.deepEqual(d.ownRace, [{ key: "racePageV6.tacticsAfter.ownRace.dropped", params: { km: 128, name: "—", plan: "yes", lead: "captain" } }, { key: "stagePlan.recap.outcome.rank", params: { rank: 14 } }]);
+  assert.equal(d.steps[1].end, null, "tempoet varede ikke til mål");
+  assert.equal(d.steps[2].mark, "not_reached");
+  // Uden for tidsgrænsen: det står på hans eget løb i stedet for en placering.
+  const late = byId(planVsActual(input({ events: [...events, { km: 170, type: "outside_time_limit", params: { rider_ids: ["d"] } }], rankOf: (id) => (id === "d" ? 114 : null) }))).get("d")!;
+  assert.deepEqual(late.ownRace.map((l) => l.key), ["racePageV6.tacticsAfter.ownRace.dropped", "stagePlan.recap.outcome.outOfTime"]);
+});
+
+test("#5574: en hjælper uden plan får også linjen, og uden hændelsen er der ingen", () => {
+  const orders = { ...input().orders!, orders: [{ stage_number: 2, riders: [{ rider_id: "d", effort: "normal", if_captain_dropped: "own_race" }] }] };
+  const none = { km: 150, type: "helper_own_race", params: { rider_id: "d", captain_id: "b", phase: "none", reason: "captain_not_dropped" } };
+  const d = byId(planVsActual(input({ orders, events: [...input().events, none] }))).get("d")!;
+  assert.equal(d.planned, false);
+  assert.deepEqual(d.ownRace.map((l) => l.key), ["racePageV6.tacticsAfter.ownRace.notDropped"]);
+  assert.equal(d.ownRace[0].params?.plan, "no", "uden en plan siger linjen intet om planen");
+  assert.ok(planVsActual(input()).every((r) => r.ownRace.length === 0));
+});

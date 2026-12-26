@@ -193,6 +193,15 @@
     "close": "Fermer",
     "blocked": "Ne rentre pas dans l'ordre de son plan sur cette étape"
   },
+  "ifCaptain5574": {
+    "label": "Si le leader est lâché",
+    "follow": "Suivre le plan",
+    "own": "Faire sa propre course",
+    "today": "Sa propre course si le leader est lâché",
+    "allAlone": "Tous les équipiers font leur propre course si le leader est lâché. Le leader sera alors seul.",
+    "off": "\"Si le leader est lâché\" ne s'applique pas dans cette course.",
+    "noLeader": "L'équipe n'a ni leader ni Sprinteur sur cette étape, donc ce choix ne change rien."
+  },
   "when7417": {
     "button": "Choisir quand",
     "aria": "Choisir quand : {part}, {name}",

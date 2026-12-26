@@ -110,6 +110,7 @@ function Meta({ row, dayLoad }: { row: TacticsRiderRow; dayLoad: (l: DayLoad) =>
 function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns: number; ownLabels: boolean }) {
   if (!row.parts?.length) return <p className="m-0 pb-2 text-xs text-cz-2">{row.today}</p>;
   return (
+    <>
     <div data-tactics-phone-orders={row.id} className="grid gap-x-2 pb-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))` }}>
       {row.parts.map((part, index) => (
         <span key={index} className={`${ownLabels ? "flex min-w-0 flex-col justify-between" : "truncate"} border-t-2 border-current pt-1 text-xs font-semibold ${part.cost ? COST_CLASS[part.cost] : "text-cz-2"}`}>
@@ -119,6 +120,8 @@ function OrdersLine({ row, columns, ownLabels }: { row: TacticsRiderRow; columns
         </span>
       ))}
     </div>
+    {row.ownRace && <p data-own-race-order className="m-0 pb-2 text-xs text-cz-2">{row.ownRace}</p>}
+    </>
   );
 }
 
@@ -181,6 +184,12 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
             <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{part.control}</div>
           </div>
         ))}
+        {row.ifCaptain && ( // #5574
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-cz-2">{row.ifCaptain.label}</span>
+            <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{row.ifCaptain.control}</div>
+          </div>
+        )}
         {row.steps && <div className="flex flex-col gap-1">{label("orders.steps")}{row.steps}</div>}
         {row.extra && <div className="flex flex-col gap-1.5">{label("orders.extra")}<div className="flex flex-wrap gap-1.5">{row.extra}</div></div>}
         {row.note && <p className="m-0 text-2xs text-cz-3">{row.note}</p>}

@@ -8,6 +8,7 @@ import {prepareTacticsDatabase7864,tacticsId7864 as id} from './__fixtures__/tac
 import {prepareFillStage7864} from './raceTacticsBulk7864.js';
 import * as ordersApi from './raceTeamOrdersApi.js';
 import * as rolesApi from './raceStageRolesApi.js';
+import {anyOwnRace5574,takeIfCaptainDropped5574} from './ifCaptainDropped5574Api.js';
 import {resolveWriteScope} from './stageRolesWriteScope.ts';
 
 const source=readFileSync(new URL('../routes/api.js',import.meta.url),'utf8');
@@ -15,13 +16,14 @@ const fixed='2026-11-11T10:00:00Z';
 class FixedDate extends Date {constructor(value:string|number=fixed){super(value);}static now(){return Date.parse(fixed);}}
 const routes=[['put','/races/:raceId/stage-roles'],['put','/races/:raceId/team-orders/:stageNumber'],['post','/races/:raceId/tactics-fill']] as const;
 
+const pickOrders={validateTeamOrder:ordersApi.validateTeamOrder};
 function fixture({stage='on',flagError=null,raceError=null,markerError=null,markerData=[],throwFlag=false,failure=null}:{stage?:unknown;flagError?:unknown;raceError?:unknown;markerError?:unknown;markerData?:unknown;throwFlag?:boolean;failure?:unknown}={}){
  const reads:string[]=[],captured:unknown[]=[],writes:string[]=[];
  const chain=(result:unknown,shouldThrow=false)=>({select(){return this;},eq(){return this;},async maybeSingle(){if(shouldThrow)throw new Error('read unavailable');return result;},then(resolve:(v:unknown)=>unknown,reject?:(e:unknown)=>unknown){return Promise.resolve(result).then(resolve,reject);}});
  const race={id:'race',status:'scheduled',stages:1,stages_completed:0};
  const supabase={from(table:string){reads.push(table);return chain(table==='races'?{data:race,error:raceError}:table==='app_config'?{data:stage===undefined?null:{value:stage},error:flagError}:{data:markerData,error:markerError},table==='app_config'&&throwFlag);},async rpc(){writes.push('rpc');return {data:{applied:[1],preserved:[],locked:[]},error:null};}};
  const ctx={rawRoleByRider:new Map([['rider','captain']]),rawOverrides:[],stage_count:1,stages_completed:0,race_completed:false,teamRiderIds:new Set(['rider']),baseRoleByRider:new Map([['rider','captain']]),abandonedRiderIds:new Set(),overrides:[],timeLockedStages:new Set(),stage_versions:{1:'empty'},scheduleByStage:new Map(),profileTypeByStage:new Map(),orders:[{stage_number:1,breakaway_stance:'neutral',riders:[]}],default_order:{breakaway_stance:'neutral',riders:[]}};
- const deps={...transport,supabase,Date:FixedDate,captureException:(e:unknown)=>captured.push(e),getStageRolesContext:async()=>ctx,getTeamOrdersContext:async()=>ctx,
+ const deps={...transport,takeIfCaptainDropped5574,anyOwnRace5574,ifCaptainDropped5574Open:async()=>false,helperIfCaptainDropped5574Rule:{openForRace:async()=>false},captainBunchSprint9895Rule:{openForRace:async()=>false},supabase,Date:FixedDate,captureException:(e:unknown)=>captured.push(e),getStageRolesContext:async()=>ctx,getTeamOrdersContext:async()=>ctx,
   resolveWriteScope:()=>({ok:true,stages:[1],overrides:[]}),validateStageRoleOverrides:()=>({ok:true}),raceAllowsCoCaptain:()=>false,
   saveStageRoleOverrides:async()=>{writes.push('legacy-roles');},saveTeamOrder:async()=>{writes.push('legacy-orders');return ctx.default_order;},
   loadStageRoleRows:async()=>[],loadStageRoleByRider:async()=>ctx.baseRoleByRider,orderHasStagePlan:()=>false,stagePlanRevisionOk:()=>false,validateTeamOrder:()=>({ok:true}),normalizeTeamOrder:()=>ctx.default_order,
@@ -89,6 +91,46 @@ test('#6912 GET team-orders siger, om loebet koerer med udbrudsreglerne, og spoe
   breakawayHold6912OpenForRace:async({race}:{race:{id:string}})=>{asked.push(race.id);return open;}})).body.breakaway_hold_6912;
  assert.equal(await get(true,true),true);assert.equal(await get(true,false),false);assert.deepEqual(asked,['race','race']);
  assert.equal(await get(false,true),false);assert.equal(asked.length,2,'en aeldre revision koerer aldrig med reglerne');
+});
+
+test('#5574 #9895 GET team-orders siger, om loebet koerer med de to regler, hver for sig og kun under s5_profiles_v3',async()=>{
+ const asked:string[]=[];
+ const rule=(name:string,open:boolean)=>({openForRace:async({race}:{race:{id:string}})=>{asked.push(name+race.id);return open;}});
+ const get=async(revisionOk:boolean,helper:boolean,captain:boolean)=>{
+  const {body}=await fixture().invoke('get','/races/:raceId/team-orders',{stagePlanRevisionOk:()=>revisionOk,isStagePlanEnabled:async()=>true,jerseyHunt7855OpenForRace:async()=>false,longAttack7884OpenForRaceApi:async()=>false,
+   breakawayHold6912OpenForRace:async()=>false,helperIfCaptainDropped5574Rule:rule('a-',helper),captainBunchSprint9895Rule:rule('c-',captain)});
+  return [body.helper_if_captain_dropped_5574,body.captain_bunch_sprint_9895];};
+ assert.deepEqual(await get(true,true,false),[true,false]);assert.deepEqual(await get(true,false,true),[false,true]);
+ assert.deepEqual([...new Set(asked)].sort(),['a-race','c-race']);asked.length=0;
+ assert.deepEqual(await get(false,true,true),[false,false]);assert.deepEqual(asked,[]);
+});
+
+test('#5574 GET team-orders: har holdet valget gemt, bliver en databasefejl aldrig til, at loebet ikke har reglen',async()=>{
+ const rule={openForRace:async({strict}:{strict?:boolean})=>{if(strict)throw new Error('offline');return false;}};
+ const get=async(choice:object)=>{
+  const f=fixture();
+  return f.invoke('get','/races/:raceId/team-orders',{stagePlanRevisionOk:()=>true,isStagePlanEnabled:async()=>true,jerseyHunt7855OpenForRace:async()=>false,longAttack7884OpenForRaceApi:async()=>false,
+   breakawayHold6912OpenForRace:async()=>false,helperIfCaptainDropped5574Rule:rule,getTeamOrdersContext:async()=>({...f.ctx,orders:[{stage_number:1,riders:[{rider_id:'rider',...choice}]}]})});};
+ assert.equal((await get({if_captain_dropped:'own_race'})).statusCode,500,'siden maa laese igen');
+ const without=await get({});
+ assert.equal(without.statusCode,200);assert.equal(without.body.helper_if_captain_dropped_5574,false,'uden valget er siden som foer');
+});
+
+test('#5574 PUT team-orders gemmer resten, naar loebet ikke har reglen, og naevner hvem valget mangler for',async()=>{
+ const rider={rider_id:'rider',effort:'normal',try_break:false,leadout:false};
+ const put=async(open:boolean)=>{
+  const saved:any[]=[];
+  const response=await fixture({stage:'off'}).invoke('put','/races/:raceId/team-orders/:stageNumber',{...pickOrders,ifCaptainDropped5574Open:async()=>open,takeIfCaptainDropped5574,
+   saveTeamOrder:async({order}:{order:unknown})=>{saved.push(ordersApi.normalizeTeamOrder(order as any));return saved[0];}},
+   {team:{id:'team'},params:{raceId:'race',stageNumber:'1'},body:{breakaway_stance:'chase',riders:[{...rider,if_captain_dropped:'own_race'}]}});
+  assert.equal(response.statusCode,200,JSON.stringify(response.body));
+  return {saved:saved[0],body:response.body};};
+ const closed=await put(false);
+ assert.deepEqual(closed.saved,{breakaway_stance:'chase',riders:[rider]});
+ assert.deepEqual(closed.body.omitted_if_captain_dropped,['rider']);
+ const open=await put(true);
+ assert.equal(open.saved.riders[0].if_captain_dropped,'own_race');
+ assert.equal('omitted_if_captain_dropped' in open.body,false);
 });
 
 test('#9667 stage two saves compare the stored selection, not the replacement on the road',async t=>{

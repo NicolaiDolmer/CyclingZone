@@ -2506,6 +2506,14 @@
       "q": "Kan en rytter skifte opgave på en hvilken som helst stigning?",
       "a": "Ja. Åbn rytterens ordrer på fanen Taktik, og tryk på Vælg hvornår ud for en del af ruten. Vælg så den stigning, hvor han skifter opgave, eller de sidste 10 km. Han skifter på toppen. Rører du den ikke, er hans plan den samme."
     },
+    "ifCaptainDroppedFaq": {
+      "q": "Hvad gør en hjælper, når kaptajnen er sat?",
+      "a": "Han følger sin plan, medmindre du vælger noget andet. Åbn hjælperens ordrer på fanen Taktik, og vælg Kør dit eget løb under Hvis kaptajnen er sat. Så stopper han arbejdet og kører for et resultat, når kaptajnen er udgået på etapen eller har været bagved et stykke tid. Kommer kaptajnen op igen, følger han planen igen. Er en delt kaptajn i hans gruppe, hjælper han ham først, og på en flad etape også Sprinteren. Mens kaptajnen jager tilbage efter et styrt eller en defekt, venter hjælperen med det. Har holdet ingen kaptajn på etapen, gælder det Sprinteren. En luksushjælper stopper i forvejen arbejdet for en kaptajn, der er sat. Med valget lægger han også planen fra sig. Det gælder løb, der starter, efter at valget kom i spillet."
+    },
+    "captainBunchSprintFaq": {
+      "q": "Hvornår kører min kaptajn om sejren i en massespurt?",
+      "a": "Din ordre afgør det først. Beder du kaptajnen køre for resultat eller køre roligt i mål, gør han det. Har holdet en Sprinter i spurten, er det Sprinterens dag, og kaptajnen ruller sikkert i mål. Ellers kører kaptajnen om sejren, når spurt er hans stærkeste side, eller når han er blandt de hurtigste og ikke kører om klassementet. Det gælder massespurter i etapeløb, der starter, efter at reglen kom i spillet."
+    },
     "attackStoryFaq": {
       "q": "Hvordan fortæller løbsfilmen et angreb?",
       "a": "Løbsfilmen følger et angreb, mens det sker. Først kommer selve angrebet, dér hvor løbsloggen viser, at rytteren kører. En ordre alene er ikke et angreb, så viser loggen intet ryk, påstår filmen det heller ikke. Tager løbet en tidsmåling, mens han er væk, ser du afstanden til gruppen, han angreb fra, og senere om den vokser eller skrumper. Til sidst ser du, hvordan det endte, dér hvor det skete: han bliver hentet, han bliver sat, eller han er stadig foran på toppen eller i mål. Bliver han hentet af en meget større gruppe uden for stigningerne, siger filmen også, hvor få de var foran. I mål er afstanden den samme på sekundet som i resultaterne. Viser loggen ikke, hvordan det endte, siger filmen det ikke."

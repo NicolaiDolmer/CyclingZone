@@ -2506,6 +2506,14 @@
       "q": "¿Puede un corredor cambiar de tarea en cualquier subida?",
       "a": "Sí. Abre las órdenes del corredor en la pestaña Táctica y pulsa Elegir cuándo junto a una parte del recorrido. Luego elige la subida donde cambia de tarea, o los últimos 10 km. Cambia en la cima. Si no lo tocas, su plan sigue igual."
     },
+    "ifCaptainDroppedFaq": {
+      "q": "¿Qué hace un gregario cuando el jefe de filas se descuelga?",
+      "a": "Sigue su plan, salvo que elijas otra cosa. Abre las órdenes del gregario en la pestaña Táctica y elige Correr su propia carrera en Si el jefe de filas se descuelga. Entonces deja de trabajar y corre por un resultado cuando el jefe de filas ha abandonado en la etapa o lleva un rato por detrás. Si el jefe de filas vuelve, sigue el plan otra vez. Si un jefe de filas compartido está en su grupo, lo ayuda primero a él, y en una etapa llana también al Sprinter. Mientras el jefe de filas vuelve tras una caída o una avería, el gregario espera. Si el equipo no tiene jefe de filas en la etapa, se trata del Sprinter. Un gregario de lujo ya deja de trabajar para un jefe de filas que se descuelga. Con la opción también deja el plan. Se aplica en las carreras que empiezan después de que la opción llegara al juego."
+    },
+    "captainBunchSprintFaq": {
+      "q": "¿Cuándo disputa mi jefe de filas la victoria en un sprint masivo?",
+      "a": "Primero decide tu orden. Si le pides que corra por un resultado o que llegue tranquilo a meta, lo hace. Si el equipo tiene un Sprinter en el sprint, es el día del Sprinter, y el jefe de filas llega seguro a meta. Si no, el jefe de filas va a por la victoria cuando el sprint es su punto más fuerte, o cuando está entre los más rápidos y no lucha por la general. Se aplica a los sprints masivos en carreras por etapas que empiezan después de que la regla llegara al juego."
+    },
     "attackStoryFaq": {
       "q": "¿Cómo cuenta la película de la carrera un ataque?",
       "a": "La película de la carrera sigue un ataque mientras ocurre. Primero llega el ataque en sí, donde el registro de carrera muestra que el corredor se va. Una orden por sí sola no es un ataque: si el registro no muestra ningún movimiento, la película tampoco lo afirma. Si la carrera toma un control de tiempo mientras va delante, ves la diferencia con el grupo desde el que atacó, y después si crece o se reduce. Al final ves cómo terminó, donde ocurrió: le alcanzan, se queda, o sigue por delante en la cima o en la meta. Si lo alcanza un grupo mucho más grande fuera de las subidas, la película también dice cuántos iban delante. En la meta la diferencia es la misma, al segundo, que en los resultados. Si el registro no muestra cómo terminó, la película no lo dice."

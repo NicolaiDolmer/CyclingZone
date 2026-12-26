@@ -9,14 +9,14 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## race-engine
 
-**live:** Team classification from the three best times on each stage (`race-team-class-per-stage-9357`) 2026-12-18
-
-**arkiv:** `form-and-fatigue` · `luxury-helper-role` · `race-all-out-7280` · `race-day-form-6649` · `race-day-words-7725` · `race-descent-task-7380` · `race-engine-profile-hills` · `race-engine-s5-profiles` · `race-engine-v3` · `race-engine-v3-scoring` · `race-engine-v4` · `race-final-km-boundary-7383` · `race-finalize-resumable` · `race-form-peaks` · `race-hilly-selection-8799` · `race-intention-choice` · `race-itt-no-day-roll-7726` · `race-itt-save-7332` · `race-itt-terrain-6595` · `race-jersey-hunt-7855` · `race-notify-outbox` · `race-peak-leadup-all-rows-8180` · `race-team-chase-7730` · `team-selection-and-roles` · `race-official-times-v1`
+**arkiv:** `form-and-fatigue` · `luxury-helper-role` · `race-all-out-7280` · `race-day-form-6649` · `race-day-words-7725` · `race-descent-task-7380` · `race-engine-profile-hills` · `race-engine-s5-profiles` · `race-engine-v3` · `race-engine-v3-scoring` · `race-engine-v4` · `race-final-km-boundary-7383` · `race-finalize-resumable` · `race-form-peaks` · `race-hilly-selection-8799` · `race-intention-choice` · `race-itt-no-day-roll-7726` · `race-itt-save-7332` · `race-itt-terrain-6595` · `race-jersey-hunt-7855` · `race-notify-outbox` · `race-peak-leadup-all-rows-8180` · `race-team-chase-7730` · `race-team-class-per-stage-9357` · `team-selection-and-roles` · `race-official-times-v1`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |Long descent chase cap (`race-descent-regroup-cap-7644`)|dormant|`descent_regroup_cap_7644`|[doc](RACE_ENGINE_RULES.md)|#7644|2026-11-04|Slukket; tændes af ejeren.|
 |One team holds a harmless mountain breakaway (`race-breakaway-hold-6912`)|building|`breakaway_hold_6912`|[doc](RACE_ENGINE_RULES.md)|#6912|2026-12-23|Slukket.|
+|The captain sprints when the stage suits him (`race-captain-bunch-sprint-9895`)|building|`captain_bunch_sprint_9895`|[doc](RACE_ENGINE_RULES.md)|#9895|2026-12-26|Slukket.|
+|If the captain is dropped (`race-if-captain-dropped-5574`)|building|`helper_if_captain_dropped_5574`|[doc](RACE_ENGINE_RULES.md)|#5574|2026-12-26|Slukket.|
 |Attack on a chosen climb (`race-long-attack-7884`)|building|-|[doc](RACE_ENGINE_RULES.md)|#7884|2026-11-26|Nøgle long_attack_7884 (off).|
 |Atomic stage write and resume checkpoint (`race-stage-atomic-resume`)|building|-|[doc](GAME_INVARIANTS.md)|#9615|2026-12-21|race_stage_atomic_resume_9615 (off). Kræver ejer-ja.|
 |Own claim for every attempt at a stage (`race-stage-claim-lease`)|building|-|[doc](GAME_INVARIANTS.md)|#9684|2026-12-24|Miljøvariabel CZ_STAGE_CLAIM_9684, off. Kræver migrationen og ejer-ja.|
@@ -89,9 +89,9 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## season
 
-**live:** Season change page (`season-change-page`) 2026-12-25 · Reminder before the season change (`season-transition-reminder`) 2026-12-18
+**live:** Season change page (`season-change-page`) 2026-12-25
 
-**arkiv:** `ai-pool-retirement-v2` · `ai-team-retire` · `development-v2-aging` · `planning-workbench` · `season-end-recap` · `season-matrix-mobile` · `season-signup` · `season-transition`
+**arkiv:** `ai-pool-retirement-v2` · `ai-team-retire` · `development-v2-aging` · `planning-workbench` · `season-end-recap` · `season-matrix-mobile` · `season-signup` · `season-transition` · `season-transition-reminder`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
@@ -132,9 +132,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## onboarding
 
-**live:** Smart signup league placement (`smart-signup-placement`) 2026-12-18
-
-**arkiv:** `first-race-card` · `onboarding-first-session` · `season-start-guide`
+**arkiv:** `first-race-card` · `onboarding-first-session` · `season-start-guide` · `smart-signup-placement`
 
 ## comms
 
