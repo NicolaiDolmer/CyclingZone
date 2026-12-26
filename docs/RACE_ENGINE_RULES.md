@@ -517,6 +517,17 @@ Samme fem står i `race_entries.race_role` og `race_stage_roles.race_role`, skre
 
 **Luksushjælper (`luxury_helper`, EN "Luxury helper", ejer 26/10 designbord S10 + 27/10).** En **genvej til etapeplanen**: en hjælper med standardplanen *Bliv i læ* (spar dig) → *Kør tempo* fra toppen af stigningen før den afgørende (dvs. på den afgørende stigning; ved en topankomst uden tidligere stigning: de sidste km) → *Kør i mål* når han er sat. Højst én pr. hold. Planen er den samme som etapeplanens flade foreslår (`stagePlan.suggestStagePlan` med `luxuryHelper`), og motoren kører den præcis som en gemt plan (`stagePlanEngine.ts`); spilleren kan flytte stigningen eller give ham en anden plan i etapeplanen, og en gemt plan vinder. Ingen afgørende stigning (flad etape, ingen stigning) = hjælperens forslag; enkeltstart = ingen plan. Rollens eneste egen regel er den en plan ikke kan udtrykke: sidder kaptajnen ikke i hans gruppe (sat, knækket, udgået), kører han **sit eget løb** — i holdspillet en fri rolle uden pris og uden støtte; den delte kaptajn dækker overtagelsen af de øvrige hjælpere. I motoren er han en `helper` med markøren `Entrant.luxury_helper` (`adapters/entrantAdapter.ts`), så morgenudbrud, uheld, AI og planens validering behandler ham som en hjælper (`mechanics/luxuryHelper5982.ts`). API'et afviser rollen i løb på ældre revisioner; i ældre revisioner og den gamle motor er han en almindelig hjælper.
 
+**Hvis kaptajnen er sat ([#5574](https://github.com/NicolaiDolmer/CyclingZone/issues/5574), ejer 25/12, bag `helper_if_captain_dropped_5574`, slukket).** Spilleren kan give en hjælper eller en luksushjælper ordren "Kør dit eget løb". Standarden er "Følg planen", og uden ordren er løbet uændret. Ordren gemmes på rytterens række i `race_team_orders.riders` (`if_captain_dropped`) og gælder også uden en etapeplan. Den gælder etapeløb og endagsløb, aldrig en tidskørsel. Reglerne, i rækkefølge (`mechanics/helperOwnRace5574.ts`):
+
+1. Kaptajnen er sat, når han er udgået, eller når hullet op til hjælperens gruppe har holdt et stykke. Et kort hul udløser intet.
+2. Så stopper hjælperen holdarbejdet og kører sit eget løb. Etapeplanen er sat på pause, ikke ændret.
+3. Kommer kaptajnen op igen, følger hjælperen planen fra det sted, hvor ruten nu er.
+4. Er den delte kaptajn i hjælperens gruppe, hjælper han ham først. På en flad etape gælder det også Sprinteren.
+5. Jager kaptajnen tilbage efter et styrt eller en punktering, venter ordren.
+6. Er hjælperen selv sat, eller sidder kaptajnen bagved, fordi hjælperen er kørt med i et udbrud eller et angreb, udløses ordren ikke.
+
+Tidslinjen får hændelsen `helper_own_race` (trådt i kraft, ophørt eller ikke i kraft, med årsagen). Løbsfilmen skriver aldrig, at det var en ordre. Computerhold får ikke ordren i første udgave. Kontakten følger `raceStampedRule.js`: kun løb, der ikke er startet, og `stop` er nødstoppet.
+
 **Enhver flade der viser eller sætter en rolle bruger disse syv** (`co_captain` og `luxury_helper` kun i løb på `s5_profiles_v3`). Opfind aldrig et sjette ord, og oversæt aldrig til et andet sæt i en ny flade. `race_stage_roles` udfases efter v4-flippet; `race_entries.race_role` består.
 
 ---
