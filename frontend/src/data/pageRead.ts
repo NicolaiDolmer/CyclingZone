@@ -58,8 +58,18 @@ export function dropPrefetched(client: QueryClient): void {
   const { prefetched } = readsOf(client);
   const unused = [...prefetched.values()];
   prefetched.clear();
-  // Er den stadig undervejs, afbrydes den, så besøget ikke slutter sig til den.
-  for (const { key } of unused) void client.cancelQueries({ queryKey: key, exact: true });
+  for (const { key } of unused) {
+    if (client.getQueryState(key)?.fetchStatus === "fetching") void restart(client, key);
+  }
+}
+
+/**
+ * Afbryd en hentning undervejs, så næste besøg ikke slutter sig til den. En åben side kan selv vente
+ * på den (forudhentningen slutter sig til sidens egen), så for den hentes der forfra med det samme.
+ */
+async function restart(client: QueryClient, key: QueryKey): Promise<void> {
+  await client.cancelQueries({ queryKey: key, exact: true });
+  await client.refetchQueries({ queryKey: key, exact: true, type: "active" }, { cancelRefetch: false });
 }
 
 /**

@@ -91,6 +91,15 @@ export function useTrainingRoster() {
   return { riders: data ?? NO_RIDERS, ridersLoading: loading, fresh, failed: failed || refreshFailed, reading, refresh };
 }
 
+/**
+ * Husk et lille svar, som ingen side abonnerer på. Uden abonnent rydder datalaget det efter 5 minutter,
+ * også mens Træning er åben, så levetiden er uden udløb. Konto- og holdskift rydder det stadig.
+ */
+export function rememberForLogin<T>(runtime: DataRuntime, queryKey: readonly unknown[], value: T): void {
+  runtime.client.getQueryCache().build(runtime.client, { queryKey, gcTime: Infinity });
+  runtime.client.setQueryData(queryKey, value);
+}
+
 /** En lille ting på Træning, der huskes til næste besøg i samme login. */
 function useRemembered<T>(name: "trainNow" | "raceNote") {
   const { runtime, scope } = useViewerScope();
@@ -100,7 +109,7 @@ function useRemembered<T>(name: "trainNow" | "raceNote") {
   [name, runtime, generation, viewerId]);
   const write = useCallback((status: T) => {
     if (viewerId === null || runtime.scope().generation !== generation) return;
-    runtime.client.setQueryData(queryKeys.training[name]({ generation, viewerId, teamId: null, ready: true }), status);
+    rememberForLogin(runtime, queryKeys.training[name]({ generation, viewerId, teamId: null, ready: true }), status);
   }, [name, runtime, generation, viewerId]);
   return useMemo(() => ({ read, write }), [read, write]);
 }

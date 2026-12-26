@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { onlineManager } from "@tanstack/react-query";
+import { onlineManager, QueryObserver } from "@tanstack/react-query";
 import { transformSync } from "rolldown/utils";
 import { createDataRuntime } from "./queryRuntime.ts";
 import { answeredAt, dropPrefetched, ensureFresh, isFresh, markPrefetched, patchData, PREFETCH_USABLE_MS, visitStart } from "./pageRead.ts";
@@ -30,7 +30,7 @@ const loader = registerHooks({
 });
 const { createPrefetcher, MAX_PER_MINUTE, readsFor } = await import("./prefetchPages.ts");
 const { forgetSelections, readSelection, rememberSelection, rememberedSelection } = await import("./selectionData.ts");
-const { keepNewerPlans, trainingWrites } = await import("./trainingData.ts");
+const { keepNewerPlans, rememberForLogin, trainingWrites } = await import("./trainingData.ts");
 const { apiFetch } = await import("../lib/apiFetch.ts");
 loader.deregister();
 
@@ -93,6 +93,42 @@ test("har spilleren gemt noget siden, fx Træn nu, tæller en forudhentning ikke
   answer("fra før gemmet");
   assert.equal(await ensureFresh(client, { queryKey: ["x"], queryFn: async () => "ny" }, start), true);
   assert.equal(client.getQueryData(["x"]), "ny");
+});
+
+test("et gem midt i en åben sides egen hentning lader den ikke stå uden svar", async () => {
+  const { client } = signedIn();
+  const answers: Array<(value: string) => void> = [];
+  // Rytterens side henter selv; musen på linket til Træning slutter forudhentningen til samme kald.
+  const page = new QueryObserver(client, { queryKey: ["x"], queryFn: () => new Promise<string>((resolve) => { answers.push(resolve); }) });
+  const leave = page.subscribe(() => {});
+  markPrefetched(client, ["x"]);
+  void client.prefetchQuery({ queryKey: ["x"], queryFn: async () => "forud" });
+  dropPrefetched(client); // før gemmet
+  dropPrefetched(client); // efter gemmet
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(answers.length, 2, "siden henter forfra, og kun én gang");
+  answers[0]("fra før gemmet");
+  answers[1]("ny");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(page.getCurrentResult().data, "ny");
+  leave();
+});
+
+test("linjen om løb og Træn nu-svaret huskes over 5 minutter, men aldrig over et konto- eller holdskift", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const change of ["konto", "hold"]) {
+    const runtime = createDataRuntime();
+    runtime.setViewer("viewer-a");
+    runtime.setTeam("team-a");
+    const keys = [queryKeys.training.raceNote(runtime.scope()), queryKeys.training.trainNow(runtime.scope())];
+    for (const key of keys) rememberForLogin(runtime, key, { a: 1 });
+    runtime.client.setQueryData(["andet"], 1);
+    t.mock.timers.tick(3_600_000);
+    assert.equal(runtime.client.getQueryData(["andet"]), undefined, "andre svar uden abonnent ryddes som før");
+    for (const key of keys) assert.deepEqual(runtime.client.getQueryData(key), { a: 1 });
+    if (change === "konto") runtime.setViewer("viewer-b"); else runtime.setTeam("team-b");
+    assert.equal(runtime.client.getQueryCache().getAll().length, 0, change);
+  }
 });
 
 test("alle gem melder sig, både før og efter kaldet; en læsning gør ikke", async () => {
