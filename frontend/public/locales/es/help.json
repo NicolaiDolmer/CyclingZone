@@ -568,7 +568,7 @@
       },
       "raceCentre": {
         "title": "Centro de carreras",
-        "text": "El Centro de carreras reúne en una página todas las carreras de hoy. Primero van tus propias carreras: las carreras en directo muestran lo último y una entrada para Ver en directo, las próximas muestran una cuenta atrás y si tu alineación está lista, y las terminadas muestran el podio y tu mejor ciclista. Una franja Por las divisiones debajo muestra los resultados de hoy en otras divisiones. Lo encontrarás en el menú, en Carreras."
+        "text": "El Centro de carreras reúne todas las carreras de hoy en una página. Tu carrera en directo aparece arriba con el perfil de la etapa. En las etapas en línea también ves la distancia al pelotón y dónde están tus ciclistas. Si no hay ninguna en directo, ves tu próxima carrera y si tu alineación está lista. Después viene el resto de tu día, y las carreras terminadas muestran los tres primeros y tu mejor ciclista. En También sigues eliges qué otras divisiones ver. Abre Por las divisiones para ver todas las demás carreras de hoy."
       },
       "finalKilometre": {
         "title": "El último kilómetro",
