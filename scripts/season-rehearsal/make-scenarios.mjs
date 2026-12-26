@@ -95,15 +95,13 @@ export const scenarios = {
     G8: [
       node('O10', 'train', ['--part=supported'], 120), snapshot(10, 'base'),
       flip(11, 'training_train_now_bonus', 'off'), clock(11, OPENING), cutover(11), snapshot(11, 'opened'),
-      wait(12, 7 * 60 + 5), node('V11', 'train', ['--part=night'], HOUR, goOn), node('V12', 'train', ['--part=empty'], HOUR / 2, goOn), node('R12', 'train', ['--part=save'], HOUR / 2), raceProof('V', 13, 'proof'), raceProof('R', 13, 'save'),
+      wait(12, 7 * 60 + 5), node('V11', 'train', ['--part=night'], HOUR, goOn), node('V12', 'train', ['--part=empty'], HOUR / 2, goOn), node('R12', 'train', ['--part=save'], HOUR / 2), raceProof('V', 13, 'proof'),
       ...freshAt(17, NIGHT, 'opened'), node('V17', 'train', ['--part=waiting'], HOUR, goOn), wait(18, 120), node('V18', 'train', ['--part=late'], HOUR, goOn), node('V19', 'train', ['--part=review'], HOUR / 2, goOn),
       ...freshAt(13, '2026-12-26T15:40:00Z'), flip(13, 'training_train_now_bonus', 'off'), node('V13', 'train', ['--part=before'], HOUR / 2, goOn),
       clock(14, OPENING), cutover(14, 'published', ['--press=yes']), controls(14, [], goOn), node('V15', 'train', ['--part=after'], HOUR / 2, goOn),
       wait(16, 7 * 60 + 5), node('V16', 'train', ['--part=night'], HOUR, goOn), node('V20', 'train', ['--part=empty'], HOUR / 2, goOn), node('R16', 'train', ['--part=compare'], HOUR / 2, goOn), raceProof('V', 16, 'proof'),
-      // A rider sold and a free rider signed after the step. Then the same night without the step at all, and what differs.
-      ...freshAt(18, NIGHT, 'opened', goOn), raceProof('V', 21, 'late'),
-      ...freshAt(19, AFTERNOON, 'raw', goOn), ...calendar(19), node('O19', 'settle', [], HOUR), flip(19, 'training_train_now_bonus', 'off'), clock(20, OPENING), cutover(20),
-      wait(20, 7 * 60 + 5), node('V22', 'train', ['--part=night'], HOUR, goOn), raceProof('R', 20, 'same'),
+      // A rider sold and a free rider signed after the step. The night trains both.
+      ...freshAt(18, NIGHT, 'opened'), raceProof('V', 21, 'late'),
     ],
     // Form, fatigue and injuries: stopped after each of the three, in one and the same cutover.
     G10: [

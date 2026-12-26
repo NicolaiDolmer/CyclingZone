@@ -1,13 +1,9 @@
-// #9935: on the season's last date the game skips the training from the day's races until the night. Here it is run once for
-// every team after the last S6 stage and before 17:00, with the game's own function (runRaceSessionSettlement), as it runs
-// after a stage on every other date. The only difference is that it is not told that this is the last date.
+// #9935: the training from the day's races is given before the cutover on the season's last date too. The races of the copy are closed by
+// settle.mjs and not by the game, so the settlement is run here once, with the command made for the day the fix came out.
 //   --part=settle   runs it, proves it, and saves what the controls compare with (schema rehearsal) as it is afterwards
-//   --part=proof    after the night: the receipts from before 17:00 are untouched, and nothing was used twice or lost
-//   --part=late     a rider sold and a free rider signed after the step; the night; then the free rider let in, and one more sweep
-//   --part=save     form and fatigue of each rider who raced, after a night with the step
-//   --part=same     the same riders after a night without the step
+//   --part=proof    after the night: the receipts from before the cutover are untouched, and nothing was used twice or lost
+//   --part=late     a rider sold and a free rider signed after the step: the night trains both, once
 // A number that would be green because there was nothing to look at is red instead.
-import { readFileSync, writeFileSync } from 'node:fs';
 import { MANAGER } from './controls.mjs';
 import { argument, openDatabase, openGame, result, run, S6 } from './lib.mjs';
 
@@ -59,12 +55,11 @@ const TOUCHED = `SELECT md5(string_agg(x, '|' ORDER BY x)) AS print FROM (SELECT
   UNION ALL SELECT (to_jsonb(a) - 'generated_at')::text FROM rider_derived_abilities a UNION ALL SELECT k.rider_id::text || k.game_day FROM training_rider_ticks k WHERE ${ON_DATE('k')}
   UNION ALL SELECT w.team_id::text || w.status || w.expected_rider_ids::text FROM training_date_work w WHERE ${ON_DATE('w')}) rows`;
 
-/** One run of the step, as it is to be run on the day. */
+/** One run of the step, with the very command that is to be run on the day, and its own refusals. */
 async function runStep(supabase) {
-  const { runRaceSessionSettlement } = await import('/app/backend/lib/trainingSettleRaceSession7982.js');
-  const { loadDayCloseSpans } = await import('/app/backend/lib/trainingDayCloseTrigger.js');
+  const { settleFinalDateRaceSessions } = await import('/app/backend/scripts/settleFinalDateRaceSessions9935.mjs');
   const started = performance.now();
-  const answer = await runRaceSessionSettlement({ supabase, now: new Date(), loadDaySpans: loadDayCloseSpans, loadFinalDate: async () => null });
+  const answer = await settleFinalDateRaceSessions({ supabase, now: new Date(), execute: true });
   console.log('step', answer);
   return { answer, seconds: (performance.now() - started) / 1000 };
 }
@@ -118,16 +113,14 @@ const trainedDays = (db, rider) => db.query(`SELECT k.team_id, k.game_day FROM t
 const fiveOnce = (rows, team) => rows.length === 5 && new Set(rows.map(({ game_day: day }) => day)).size === 5 && rows.every(({ team_id: id }) => id === team);
 
 /**
- * The game does not let a rider into the season's last date once his new team is registered for it (trainingDateClose.js, "!final"), and
- * the step registers every team that raced. A sold rider keeps his place at the seller. A free rider has none: first the hole is shown,
- * then the game's own admission (admitLateTrainingDateRiders) is used by hand, after midnight and before 02:00.
+ * A sold rider keeps his place at the seller, whose list for the date was made by the step. A free rider signed after it is on no list:
+ * the night must let him in by itself, and train him on every race day of the date. Nothing is done by hand.
  */
-async function gameParts(supabase) {
-  const { admitLateTrainingDateRiders } = await import('/app/backend/lib/trainingDateClose.js');
+async function gameSweep(supabase) {
   const { runTrainingDayCloseSweep } = await import('/app/backend/lib/trainingDayCloseTrigger.js');
-  return { admit: (options) => admitLateTrainingDateRiders({ supabase, ...options }), sweep: () => runTrainingDayCloseSweep({ supabase, now: new Date() }) };
+  return () => runTrainingDayCloseSweep({ supabase, now: new Date() });
 }
-export async function late(db, { admit, sweep: sweepOnce }, report = result) {
+export async function late(db, sweepOnce, report = result) {
   const [seller, buyer] = await db.query(`SELECT w.team_id AS id FROM training_date_work w JOIN teams t ON t.id = w.team_id WHERE ${ON_DATE('w')} AND w.status IN ('pending', 'partial') AND ${MANAGER} AND t.parked_at IS NULL
     AND EXISTS (SELECT 1 FROM riders r WHERE r.team_id = t.id AND NOT r.is_retired AND r.contract_end_season > 6 AND r.id = ANY(w.expected_rider_ids)) ORDER BY 1 LIMIT 2`);
   const [sold] = await db.query(`SELECT r.id FROM riders r JOIN training_date_work w ON w.team_id = r.team_id AND ${ON_DATE('w')} WHERE r.team_id = $1 AND NOT r.is_retired AND r.contract_end_season > 6
@@ -140,43 +133,22 @@ export async function late(db, { admit, sweep: sweepOnce }, report = result) {
   await db.query('COMMIT');
   const sweep = async () => { for (let round = 0; round < 4; round += 1) console.log('late sweep', await sweepOnce()); };
   await sweep();
-  // For information: 0 is no hole (he was trained), 1 is the hole.
-  const alone = await trainedDays(db, free.id);
-  report('K22', alone.length ? 0 : 1, 0, 'skip');
   report('K20', fiveOnce(await trainedDays(db, sold.id), seller.id) ? 0 : 1);
-
-  const others = TOUCHED.replace('FROM rider_condition c', `FROM rider_condition c WHERE c.rider_id <> '${free.id}'`).replace('FROM rider_derived_abilities a', `FROM rider_derived_abilities a WHERE a.rider_id <> '${free.id}'`)
-    .replace(ON_DATE('k'), `${ON_DATE('k')} AND k.rider_id <> '${free.id}'`).replace(ON_DATE('w'), `${ON_DATE('w')} AND w.team_id <> '${buyer.id}'`);
-  const [{ print }] = await db.query(others);
-  // Every manager's rider who is on no team's list for the date, not only the one made up here. The function itself refuses anyone it should.
-  const waiting = await db.query(`SELECT t.id, array_agg(r.id ORDER BY r.id) AS riders FROM riders r JOIN rehearsal.riders_before b ON b.id = r.id JOIN teams t ON t.id = r.team_id JOIN training_date_work w ON w.team_id = t.id AND ${ON_DATE('w')}
-    WHERE NOT r.is_retired AND ${MANAGER} AND r.acquired_at < TIMESTAMPTZ '2026-12-26T23:00:00Z' AND NOT EXISTS (SELECT 1 FROM training_date_work o WHERE ${ON_DATE('o')} AND r.id = ANY(o.expected_rider_ids) AND NOT r.id = ANY(o.quarantined_rider_ids)) GROUP BY t.id`);
-  for (const { id, riders } of waiting) console.log('let in', await admit({ teamId: id, seasonId: S6, tickDate: DAY, riderIds: riders, now: new Date() }));
+  report('K21', fiveOnce(await trainedDays(db, free.id), buyer.id) ? 0 : 1);
+  // Every manager's rider who was signed before midnight is on a team's list for the date, not only the one made up here.
+  report('K22', await db.count(`SELECT count(*) FROM riders r JOIN rehearsal.riders_before b ON b.id = r.id JOIN teams t ON t.id = r.team_id JOIN training_date_work w ON w.team_id = t.id AND ${ON_DATE('w')}
+    WHERE NOT r.is_retired AND ${MANAGER} AND r.acquired_at < TIMESTAMPTZ '2026-12-26T23:00:00Z' AND NOT EXISTS (SELECT 1 FROM training_date_work o WHERE ${ON_DATE('o')} AND r.id = ANY(o.expected_rider_ids) AND NOT r.id = ANY(o.quarantined_rider_ids))`));
+  // Asked once more nobody is let in or trained again.
+  const [{ print }] = await db.query(TOUCHED);
   await sweep();
-  report('K21', fiveOnce(await trainedDays(db, free.id), buyer.id) && fiveOnce(await trainedDays(db, sold.id), seller.id) ? 0 : 1);
-  const [{ print: after }] = await db.query(others);
-  // Nobody else was trained by it. Red also when others were waiting to be let in: then they are the hole, and not made up.
-  report('K24', (after === print ? 0 : 1) + waiting.filter(({ riders }) => riders.some((id) => id !== free.id)).length);
+  report('K24', (await db.query(TOUCHED))[0].print === print ? 0 : 1);
 }
-
-/** How many in a hundred of those who raced differ, rounded up: the log must not say how many riders there are. */
-export const inHundred = (riders, saved, key) => Math.ceil(100 * riders.filter((rider) => saved[rider.rider_id]?.[key] !== rider[key]).length / riders.length);
 
 if (process.argv[1]?.endsWith('raceday.mjs')) await run(async () => {
   const [db, supabase] = [await openDatabase(), await openGame()];
   const part = argument('part');
   if (part === 'settle') await settle(db, supabase);
   else if (part === 'proof') await proof(db);
-  else if (part === 'late') await late(db, await gameParts(supabase));
-  else if (part === 'save' || part === 'same') {
-    const riders = await db.query(`SELECT c.rider_id, c.form, c.fatigue FROM rider_condition c JOIN riders r ON r.id = c.rider_id AND r.team_id IS NOT NULL
-      ${part === 'save' ? 'WHERE c.rider_id IN (SELECT rider_id FROM rehearsal.early_receipts)' : ''}`);
-    if (!riders.length) throw new Error('nobody raced');
-    if (part === 'save') { writeFileSync('/out/with-step.json', JSON.stringify(riders)); return; }
-    const without = Object.fromEntries(riders.map((rider) => [rider.rider_id, rider]));
-    const saved = JSON.parse(readFileSync('/out/with-step.json', 'utf8'));
-    // For information, in hundredths: a load used twice or lost would move the fatigue of nearly everybody who raced.
-    result('M21', inHundred(saved, without, 'fatigue'), 0, 'skip');
-    result('M22', inHundred(saved, without, 'form'), 0, 'skip');
-  } else throw new Error('part');
+  else if (part === 'late') await late(db, await gameSweep(supabase));
+  else throw new Error('part');
 });

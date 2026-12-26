@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { inHundred, late, proof, settle } from './inner/raceday.mjs';
+import { late, proof, settle } from './inner/raceday.mjs';
 
 const { PGlite } = await import(pathToFileURL(createRequire(new URL('../../backend/package.json', import.meta.url)).resolve('@electric-sql/pglite')));
 const S6 = '00000000-0000-0000-0000-000000000006';
@@ -96,20 +96,25 @@ test('after the night: red when a receipt is changed, a load is left, a rider is
   assert.ok(none.K20 === 1 && none.K21 === 1 && none.K24 === 1);
 });
 
-test('a rider sold or signed after the step: the hole is shown, and letting him in closes it', async () => {
-  const run = async (letIn) => {
+test('a rider sold or signed after the step: both must be trained by the night, once', async () => {
+  /** letIn is the game's own rule; fault leaves it out, or trains somebody again on the next sweep. */
+  const run = async (fault) => {
     const db = await database();
     await reported((report) => settle(db, null, step(db), report));
-    const admit = ({ teamId, riderIds }) => letIn && db.query(`UPDATE training_date_work SET expected_rider_ids = expected_rider_ids || $2::uuid[], status = 'partial' WHERE team_id = $1`, [teamId, riderIds]);
-    return reported((report) => late(db, { admit, sweep: () => night(db) }, report));
+    let sweeps = 0;
+    const sweep = async () => {
+      sweeps += 1;
+      if (fault !== 'hole') await db.query(`UPDATE training_date_work w SET status = 'partial', expected_rider_ids = expected_rider_ids || x.ids FROM (SELECT r.team_id, array_agg(r.id) AS ids FROM riders r
+        WHERE r.team_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM training_date_work o WHERE r.id = ANY(o.expected_rider_ids)) GROUP BY 1) x WHERE x.team_id = w.team_id`);
+      await night(db);
+      if (fault === 'again' && sweeps === 5) await db.query(`UPDATE rider_condition SET form = form + 1 WHERE rider_id = '${id(31)}'`);
+      if (fault === 'sold' && sweeps === 1) await db.query(`DELETE FROM training_rider_ticks WHERE rider_id = '${id(11)}' AND game_day = 139`);
+    };
+    return reported((report) => late(db, sweep, report));
   };
-  assert.deepEqual(await run(true), { K22: 1, K20: 0, K21: 0, K24: 0 });
-  assert.equal((await run(false)).K21, 1);
-});
-
-test('the comparison is in hundredths, so the log does not say how many riders there are', () => {
-  const riders = Array.from({ length: 300 }, (_, n) => ({ rider_id: n, form: 50, fatigue: 10 }));
-  const without = Object.fromEntries(riders.map((rider) => [rider.rider_id, rider]));
-  assert.equal(inHundred(riders, without, 'form'), 0);
-  assert.equal(inHundred(riders, { ...without, 7: { ...without[7], form: 51 } }, 'form'), 1);
+  assert.deepEqual(await run(), { K20: 0, K21: 0, K22: 0, K24: 0 });
+  const hole = await run('hole');
+  assert.ok(hole.K21 === 1 && hole.K22 === 1);
+  assert.equal((await run('again')).K24, 1);
+  assert.equal((await run('sold')).K20, 1);
 });
