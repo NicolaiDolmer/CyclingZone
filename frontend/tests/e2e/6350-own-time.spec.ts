@@ -350,8 +350,8 @@ test("#6350: behind the winner, Play goes on from message to message instead of 
   await expect(film).toContainText("km 100 · 2:45:00");
   await expect(last).toHaveCount(1);
   await expect(slider).toHaveValue("100");
-  // Nu er alt fortalt, så filmen stopper, og Afspil begynder forfra som ellers.
-  await page.clock.runFor(100);
+  // Nu er alt fortalt, så filmen stopper, og Afspil begynder forfra som ellers. Uret går igen, for siden beder først om at stoppe, når den har tegnet.
+  await page.clock.resume();
   await page.getByRole("button", { name: /^Play/ }).click();
   await expect(first).toHaveCount(0);
 });
