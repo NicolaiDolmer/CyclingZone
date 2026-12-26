@@ -6,7 +6,8 @@
 //
 // Gruppen fyldes med computerhold uden plads, og de får de ryttere, de mangler. Managerne kommer ind
 // via "Deltag" som i alle andre grupper. Koden dækker gruppen, holdene og antallet af nye ryttere.
-// Afbrydes kørslen, er gruppen urørt: lav en ny prøvekørsel. De ryttere, der blev færdige, tæller med.
+// Afbrydes kørslen, er gruppen urørt: lav en ny prøvekørsel. De ryttere, der blev færdige,
+// tæller med, og de påbegyndte gøres færdige, så en afbrydelse aldrig fylder holdene op med ekstra ryttere.
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -17,7 +18,7 @@ import { YOUTH_GROUP_SIZE } from "../lib/youthPoolAssignment.js";
 import { selectYouthSeats, youthStrengths } from "../lib/youthSeasonGroups8931.ts";
 import { AI_FILL_TARGET, loadYouthSeasonState, YOUTH_PLAN_SQUADS, youthTeamsForSeason } from "../lib/youthSeasonState8931.ts";
 import { loadModels, planNewRiders } from "./applyYouthSeason8931.mjs";
-import { writeYouthSeasonRiders } from "./youthSeasonRiders8931.ts";
+import { planUnfinishedRider, writeYouthSeasonRiders } from "./youthSeasonRiders8931.ts";
 
 const INTERNALS = join(resolve(dirname(fileURLToPath(import.meta.url)), "..", ".."), "balance-internals");
 const SEAT = { u23: "u23_league_division_id", junior: "junior_league_division_id" };
@@ -47,6 +48,16 @@ export function countRaces(races, starts, now) {
   return { missed: open.filter((r) => begun.has(r.id)).length, left: open.filter((r) => !begun.has(r.id)).length };
 }
 
+const UNFINISHED_COLUMNS = "id, team_id, squad, birthdate, potentiale, valuation_type, height, weight, generation_tag, archetype_draw, is_retired";
+
+/** Computerholdenes nye ryttere fra en afbrudt kørsel: indsat til sæsonen, men uden kontrakt. */
+async function loadUnfinished(supabase, state, squad, targetSeason) {
+  const ai = new Set(state.teams.filter((t) => t.is_ai === true).map((t) => t.id));
+  const riders = await readAll(() => supabase.from("riders").select(UNFINISHED_COLUMNS).eq("squad", squad).eq("generation_tag", `s${targetSeason}`)
+    .eq("is_academy", true).is("contract_end_season", null).is("pending_team_id", null).not("team_id", "is", null));
+  return riders.filter((r) => ai.has(r.team_id) && r.is_retired !== true && r.archetype_draw?.birth);
+}
+
 /** Hele planen. Kun læsning. */
 export async function buildOpening({ supabase, squad, levelPolicy, now = new Date(), runId = randomUUID() }) {
   const { data: season, error } = await supabase.from("seasons").select("id, number").eq("status", "active").maybeSingle();
@@ -66,20 +77,29 @@ export async function buildOpening({ supabase, squad, levelPolicy, now = new Dat
   const own = races.filter((r) => r.league_division_id === group.id);
   const starts = await readAllIn(own.map((r) => r.id), "race_id",
     () => supabase.from("race_stage_schedule").select("race_id, scheduled_at").eq("stage_number", 1), { key: "race_id" });
+  // De påbegyndte regnes som færdige, for det bliver de, før gruppen åbnes.
+  const unfinished = await loadUnfinished(supabase, state, squad, targetSeason), unfinishedIds = new Set(unfinished.map((r) => r.id));
+  const expected = { ...state, riders: state.riders.map((r) => (unfinishedIds.has(r.id) ? { ...r, contract_end_season: targetSeason } : r)) };
   const seated = new Set(state.teams.filter((t) => t[SEAT[squad]] !== null).map((t) => t.id));
   const strengths = youthStrengths({ rows: state.standings, seasonNumberById: state.seasonNumberById, squad, latestSeason: targetSeason });
   const seats = selectYouthSeats({
-    teams: youthTeamsForSeason(state, squad).filter((t) => t.isAi && !seated.has(t.id)), strengths,
+    teams: youthTeamsForSeason(expected, squad).filter((t) => t.isAi && !seated.has(t.id)), strengths,
     seats: YOUTH_GROUP_SIZE, minStarters: MIN_RACE_ENTRIES, aiTarget: AI_FILL_TARGET[squad],
   });
   const needed = [...seats.ridersNeeded].map(([teamId, count]) => ({ teamId, count, squad })).sort((a, b) => (a.teamId < b.teamId ? -1 : 1));
-  const teamIds = [...seats.aiSeated].sort(), raceCount = countRaces(own, starts, now);
+  const teamIds = [...seats.aiSeated].sort();
+  const started = unfinished.filter((r) => teamIds.includes(r.team_id)), raceCount = countRaces(own, starts, now);
   const violations = [];
   if (teamIds.length !== YOUTH_GROUP_SIZE) violations.push(`kun ${teamIds.length} af ${YOUTH_GROUP_SIZE} computerhold er ledige`);
   if (raceCount.left === 0) violations.push("gruppen har ingen løb tilbage i sæsonen");
-  const code = createHash("sha256").update(JSON.stringify([targetSeason, squad, group.id, teamIds, needed.map((n) => [n.teamId, n.count])])).digest("hex").slice(0, 12);
-  const riders = violations.length ? { create: [] } : await planNewRiders({ supabase, runId, needed, targetSeason, levelPolicy });
-  return { squad, targetSeason, groupId: group.id, groupNumber: group.pool_index + 1, teamIds, needed, riders, races: raceCount, violations, code };
+  const code = createHash("sha256").update(JSON.stringify([targetSeason, squad, group.id, teamIds, needed.map((n) => [n.teamId, n.count]), started.map((r) => r.id).sort()])).digest("hex").slice(0, 12);
+  const riders = { create: [] };
+  if (!violations.length) {
+    const fresh = await planNewRiders({ supabase, runId, needed, targetSeason, levelPolicy });
+    const models = started.length ? await loadModels(supabase) : null;
+    riders.create.push(...started.map((r) => planUnfinishedRider(r, { targetSeason, ...models })), ...fresh.create);
+  }
+  return { squad, targetSeason, groupId: group.id, groupNumber: group.pool_index + 1, teamIds, needed, newRiders: needed.reduce((n, r) => n + r.count, 0), unfinished: started.length, riders, races: raceCount, violations, code };
 }
 
 /** Skriv den godkendte plan: rytterne først, så gruppen i én transaktion. Tiden tages igen, når rytterne er skrevet: et løb kan være startet imens. */
@@ -108,7 +128,8 @@ async function main() {
   const levelPolicy = JSON.parse(readFileSync(join(INTERNALS, "youth-level-policy.json"), "utf8"));
   const built = await buildOpening({ supabase, squad: opts.squad, levelPolicy });
   console.log(`${built.squad}, sæson ${built.targetSeason}: åbn gruppe nummer ${built.groupNumber}`);
-  console.log(`  ${built.teamIds.length} computerhold · ${built.needed.reduce((n, r) => n + r.count, 0)} nye ryttere (ingen ledige tages fra markedet)`);
+  console.log(`  ${built.teamIds.length} computerhold · ${built.newRiders} nye ryttere (ingen ledige tages fra markedet)`);
+  if (built.unfinished) console.log(`  ${built.unfinished} ryttere fra en afbrudt kørsel gøres færdige`);
   console.log(`  ${built.races.left} løb tilbage · ${built.races.missed} forpassede løb tages ud og vises ikke`);
   for (const v of built.violations) console.log(`  STOP: ${v}`);
   if (!opts.apply) {

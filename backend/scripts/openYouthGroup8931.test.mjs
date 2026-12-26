@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { openPglite, source } from "../lib/__fixtures__/trainingRaceSlot9248Schema.js";
 import { S6, S7, client, id, migrate, models, team } from "../lib/__fixtures__/youthSeasonRun8931World.js";
 import { VISIBLE_ABILITIES } from "../lib/abilityDerivation.js";
+import { deriveForRiderIds } from "../lib/backfillCores.js";
 import { buildOpening, countRaces, openGroup, parseArgs } from "./openYouthGroup8931.mjs";
 
 const NOW = "2027-01-05T19:00:00Z", now = new Date(NOW);
@@ -108,6 +109,59 @@ test("afbrydes kørslen efter rytterne, er gruppen urørt, og en ny prøvekørse
   assert.deepEqual([again.needed, again.teamIds.length, again.violations], [[], 24, []]);
   await assert.rejects(open(db, again, { approve: built.code }), /Tallene er ændret/);
   assert.equal((await open(db, again)).teams, 24);
+});
+
+const juniors = (db) => rows(db, "SELECT count(*)::int total, count(*) FILTER (WHERE contract_end_season IS NULL)::int unfinished FROM public.riders WHERE generation_tag='s7'").then(([r]) => r);
+
+test("afbrydes kørslen, mens rytterne laves, gør den næste dem færdige i stedet for at lave nye", async (t) => {
+  const db = await world(t), first = await build(db);
+  const broken = async () => { throw new Error("afbrudt"); };
+  await assert.rejects(open(db, first, { derive: broken }), /afbrudt/);
+  assert.deepEqual(await juniors(db), { total: 14, unfinished: 14 });
+
+  // Den ene halvdel nåede slet ikke ind, og næste kørsel afbrydes også.
+  const lost = first.riders.create.slice(0, 3).map((r) => r.id);
+  await db.query("DELETE FROM public.riders WHERE id = ANY($1)", [lost]);
+  const second = await build(db);
+  assert.deepEqual([second.teamIds, second.newRiders, second.unfinished, second.violations], [first.teamIds, 3, 11, []]);
+  assert.equal(second.riders.create.length, 14);
+  await assert.rejects(open(db, second, { derive: broken }), /afbrudt/);
+  assert.deepEqual(await juniors(db), { total: 14, unfinished: 14 }, "gentagne afbrydelser fylder ikke holdene op");
+
+  const third = await build(db);
+  assert.deepEqual([third.newRiders, third.unfinished], [0, 14]);
+  for (const r of third.riders.create) {
+    const planned = [...first.riders.create, ...second.riders.create].find((x) => x.id === r.id);
+    assert.deepEqual([r.teamId, r.expected.primary_type, r.expected.base_value], [planned.teamId, planned.expected.primary_type, planned.expected.base_value], "samme rytter som planlagt");
+  }
+  assert.equal((await open(db, third)).teams, 24);
+  assert.deepEqual(await juniors(db), { total: 14, unfinished: 0 });
+});
+
+test("med den ægte evneberegning: afbrudt efter nogle af rytterne, og næste kørsel giver dem alle evner, værdi og kontrakt", async (t) => {
+  const db = await world(t), first = await build(db), real = { models: undefined, derive: undefined };
+  const half = async (supabase, ids, opts) => { await deriveForRiderIds(supabase, ids.slice(0, 5), opts); throw new Error("afbrudt"); };
+  await assert.rejects(open(db, first, { ...real, derive: half }), /afbrudt/);
+
+  const again = await build(db);
+  assert.deepEqual([again.newRiders, again.unfinished], [0, 14]);
+  assert.equal((await open(db, again, real)).teams, 24);
+  const stored = await rows(db, `SELECT r.id, r.base_value, r.primary_type, r.salary > 0 paid, r.contract_end_season IS NOT NULL signed,
+      num_nonnulls(${VISIBLE_ABILITIES.map((k) => `a.${k}`).join(",")})::int abilities
+    FROM public.riders r LEFT JOIN public.rider_derived_abilities a ON a.rider_id=r.id WHERE r.generation_tag='s7' ORDER BY r.id`);
+  const planned = first.riders.create.map((r) => ({ id: r.id, ...r.expected, paid: true, signed: true, abilities: VISIBLE_ABILITIES.length }));
+  assert.deepEqual(stored, planned.sort((a, b) => (a.id < b.id ? -1 : 1)), "de samme 14 ryttere, som planen havde fra begyndelsen");
+});
+
+test("afbrydes kørslen midt i kontrakterne, tæller de færdige med, og resten gøres færdige", async (t) => {
+  const db = await world(t), first = await build(db);
+  await open(db, first, { supabase: { from: client(db).from, rpc: async () => ({ data: null, error: { message: "afbrudt" } }) } }).catch(() => {});
+  const undone = first.riders.create.slice(0, 5).map((r) => r.id);
+  await db.query("UPDATE public.riders SET contract_end_season=NULL, contract_length=NULL WHERE id = ANY($1)", [undone]);
+  const again = await build(db);
+  assert.deepEqual([again.newRiders, again.unfinished, again.riders.create.map((r) => r.id).sort()], [0, 5, undone.sort()]);
+  assert.equal((await open(db, again)).teams, 24);
+  assert.deepEqual(await juniors(db), { total: 14, unfinished: 0 });
 });
 
 test("ændrer noget sig efter prøvekørslen, åbner databasen ikke, og intet er rørt", async (t) => {
