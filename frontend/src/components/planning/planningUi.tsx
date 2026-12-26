@@ -67,8 +67,9 @@ export function StageStrip({
 export function useReadinessLabel(): (readiness: Readiness) => string {
   const { t } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
-  return ({ state, missing }) =>
-    state === "missing" ? t("status.missing", { count: missing }) : state === "didNotStart" ? tr("racehub.status.didNotStart") : t(`status.${state}`);
+  return ({ state, missing, injured = 0 }) =>
+    // Mangler der kun den skadedes plads, siger maerket hvorfor.
+    state === "missing" ? t(injured > 0 && injured === missing ? "status.injured" : "status.missing", { count: missing }) : state === "didNotStart" ? tr("racehub.status.didNotStart") : t(`status.${state}`);
 }
 
 /** Klar / N mangler / Laast / Afmeldt / Stillede ikke op, med spillets egen status-anatomi. */

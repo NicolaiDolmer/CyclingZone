@@ -47,9 +47,11 @@ const NEUTRAL = "bg-cz-subtle text-cz-2 border border-cz-border";
 const TYPES = new Set(RIDER_TYPE_KEYS);
 /** Kan rytteren ikke vaelges til eller fra, skal grunden kunne ses (#9504). */
 const lockedRow = (row: SquadRow) => !row.selectable || row.trainNowLocked;
+/** En optaget rytter, der kan flyttes hertil, siger ogsaa, hvor han staar. */
+const reasonRow = (row: SquadRow) => lockedRow(row) || row.movable === true;
 const Tooltip = TooltipBase as unknown as (props: Record<string, unknown>) => any;
 
-function HelpGlyph() {
+export function HelpGlyph() {
   return (
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="10" />
@@ -97,13 +99,15 @@ function FormMarkBadge({ mark }: { mark: FormMark }) {
   );
 }
 
-function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = false, reasonOnly = false, inline = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean; inline?: boolean }) {
+function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, picked = false, compact = false, reasonOnly = false, inline = false }: { row: SquadRow; picked?: boolean; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; mark?: FormMark; compact?: boolean; reasonOnly?: boolean; inline?: boolean }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
   const { t: tRaces } = useTranslation("races");
   // U23 som paa holdsiden (RiderBadges "u23", samme aldersregel); skadet med "Rask igen <dato>" som paa rytterprofilen.
   const u23 = !reasonOnly && detail ? isU23(detail.birthdate, seasonYear) : false;
   const fitAgain = row.injured && detail ? injuryFitAgainDate(detail.injuredUntil) : null;
+  // Valgt her, men i et andet loeb: serveren flytter ham ved gem.
+  const busyText = row.busyIn ? t(row.movable && picked ? "status.moves" : "status.busy", { race: row.busyIn }) : null;
   const approx = detail ? injuryTimeLeft({ injured_until: detail.injuredUntil, injury_race_days_left: detail.injuryRaceDaysLeft }).unit === "race_day" : false;
   return (
     // Paa pc staar maerker og "Rask igen <dato>" paa én linje (ejer 14/11); paa mobil maa de bryde under navnet.
@@ -133,13 +137,13 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, mark, compact = fa
         inline ? (
           // Telefonen: hele loebsnavnet, over flere linjer om noedvendigt.
           <span className="inline-block rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-tight text-cz-2">
-            {t("status.busy", { race: row.busyIn })}
+            {busyText}
           </span>
         ) : (
           // Paa pc afkortes et langt navn; hele navnet staar i boblen ved hover, tryk og tastatur.
-          <Tooltip label={t("status.busyTitle", { race: row.busyIn })}>
+          <Tooltip label={t(row.movable ? "status.movesTitle" : "status.busyTitle", { race: row.busyIn })}>
             <button type="button" className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}>
-              {t("status.busy", { race: row.busyIn })}
+              {busyText}
             </button>
           </Tooltip>
         )
@@ -284,7 +288,7 @@ export default function SquadTable({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   const fullWidth = useRef(0);
-  // Naeste trin: er der stadig ikke plads (ca. 640-1100 px), falder Type vaek, saa Rating, Form og Match kan ses uden at rulle.
+  // Naeste trin: er der stadig ikke plads (ca. 640-1100 px), flytter Type ind under navnet, saa Rating, Form og Match kan ses uden at rulle.
   const [tight, setTight] = useState(false);
   const compactWidth = useRef(0);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -293,7 +297,7 @@ export default function SquadTable({
   const shown = (key: OptionalColumn) => optional.includes(key);
   // #9504: er en rytter laast, vises Status-kolonnen med grunden, ogsaa naar spilleren har skjult den; saa
   // staar grunden paa raekkens ene linje. Alder og andre maerker kommer kun med, naar kolonnen er valgt til.
-  const showStatus = shown("status") || rows.some((row) => lockedRow(row) || formMarks?.has(row.id));
+  const showStatus = shown("status") || rows.some((row) => reasonRow(row) || formMarks?.has(row.id));
   const optionalKeys = OPTIONAL_COLUMNS.filter((c) => c !== "load" || showLoad);
   const shape = `${rows.length}|${showLoad ? 1 : 0}|${optional.join(",")}|${showStatus ? 1 : 0}|${formMarks?.size ?? 0}`;
   const lastShape = useRef(shape);
@@ -334,6 +338,8 @@ export default function SquadTable({
     if (typeof ResizeObserver === "undefined") return undefined;
     const ro = new ResizeObserver(check);
     ro.observe(box);
+    // Flag, skadesdato, loebsdage og formtop kommer efter tabellen: ogsaa et bredere indhold skal maales, ikke kun rammen.
+    ro.observe(table);
     return () => ro.disconnect();
   }, [compact, tight, shape]);
 
@@ -521,17 +527,23 @@ export default function SquadTable({
                     <div className="min-w-0 pt-2.5 wide-table:pt-0">
                       {/* Navnecellens faste raekkefoelge (TASTE P12): nation, navn, derefter status. */}
                       <span className={`inline-flex max-w-full flex-wrap items-center gap-x-1.5 ${compact ? "" : "wide-table:flex-nowrap"}`}>
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <span className={`inline-flex min-w-0 items-center gap-1.5 ${tight ? "wide-table:basis-full" : ""}`}>
                           {detail?.nationality && <Flag code={detail.nationality} className="shrink-0 text-2xs" />}
                           <RiderNameCell id={row.id} name={row.name} wrap className="text-[13.5px] font-medium text-cz-1 hover:text-cz-accent-t wide-table:whitespace-nowrap" />
                         </span>
                         {load != null && load.raceDays > 0 && (
                           <span
-                            className={`shrink-0 whitespace-nowrap font-mono text-3xs tabular-nums text-cz-3 ${compact ? "wide-table:basis-full wide-table:leading-none" : ""}`}
+                            className={`shrink-0 whitespace-nowrap font-mono text-3xs tabular-nums text-cz-3 ${compact ? `${tight ? "" : "wide-table:basis-full"} wide-table:leading-none` : ""}`}
                             data-testid="planning-season-load"
                             title={tRaces("racehub.pool.loadTitle", { races: load.races, days: load.raceDays })}
                           >
                             {t("squad.seasonLoad", { days: load.raceDays })}
+                          </span>
+                        )}
+                        {/* Trang tabel paa pc: Type-kolonnen er faldet vaek, saa typen staar under navnet i stedet for at forsvinde. */}
+                        {tight && type && (
+                          <span className="hidden whitespace-nowrap text-3xs leading-none text-cz-2 wide-table:inline" data-testid="planning-type-under-name">
+                            {type}
                           </span>
                         )}
                       </span>
@@ -547,16 +559,16 @@ export default function SquadTable({
                         ) : (
                           type && <span className="text-2xs text-cz-3">{type}</span>
                         )}
-                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} inline />
+                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} picked={checked} inline />
                         {peak && <PeakMark peak={peak} />}
                       </div>
                     </div>
                   </div>
                 </td>
                 <td className={`${showStatus ? "hidden wide-table:table-cell" : "hidden"} px-1.5 py-[3px] text-left`}>
-                  {(shown("status") || lockedRow(row) || mark) && (
+                  {(shown("status") || reasonRow(row) || mark) && (
                     <div data-testid={lockedRow(row) ? "planning-lock-reason" : undefined}>
-                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} compact={compact} reasonOnly={!shown("status")} />
+                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} mark={mark} picked={checked} compact={compact} reasonOnly={!shown("status")} />
                     </div>
                   )}
                 </td>

@@ -346,6 +346,23 @@ test("pickGroups: 25 grupper i finalen = front + hoejst 3 + din gruppe, resten s
   assert.deepEqual(pickGroups(spread).shown.map((g) => g.groupId), ["g0", "g1", "g2", "g3", "g12"]);
 });
 
+test("#6350: den valgte meldings gruppe staar altid paa listen, og listen bliver ikke laengere", () => {
+  const groups = Array.from({ length: 9 }, (_, i) => ({ groupId: `g${i}`, gapS: i * 10, size: 3, front: i === 0, mine: i === 5 ? ["m1"] : [] }));
+  const ids = (keep?: string | null) => pickGroups(groups, 2, keep).shown.map((g) => g.groupId);
+  assert.deepEqual(ids(), ["g0", "g1", "g2", "g5"]);
+  assert.deepEqual(ids("g7"), ["g0", "g1", "g5", "g7"]);
+  assert.deepEqual(pickGroups(groups, 2, "g7").rest, { groups: 5, riders: 15, minGap: 20, maxGap: 80 });
+  for (const same of ["g0", "g1", "g5", "ukendt", null]) assert.deepEqual(ids(same), ids(), `${same} aendrer intet`);
+});
+
+test("#6350: den, der foerer, staar oeverst, ogsaa naar en anden gruppe er lige saa langt fremme", () => {
+  const groups = ["a", "b", "c"].map((groupId, i) => ({ groupId, gapS: i === 2 ? 30 : 0, size: 3, front: groupId === "b", mine: [] }));
+  assert.deepEqual(pickGroups(groups, 2).shown.map((g) => g.groupId), ["b", "a", "c"]);
+  // En gruppe, loggen ikke har maalt (#6350), taeller med i de samlede, men giver dem ikke et tal.
+  const many = [0, 10, 20, 30, 40, 50, 60].map((gapS, i) => ({ groupId: `g${i}`, gapS, size: 1, front: i === 0, mine: [] as string[], unmeasured: i === 3 || i === 6 }));
+  assert.deepEqual(pickGroups(many, 2).rest, { groups: 4, riders: 4, minGap: 40, maxGap: 50 });
+});
+
 test("enkeltstart: ingen gruppehistorie, ingen replay, ingen Final 5 km", () => {
   const s = story([
     ev(0, "stage_start", { exact_km: 0, exact_time: 0, distance_km: 20, field_count: 10, profile_type: "itt" }),

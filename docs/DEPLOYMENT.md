@@ -164,7 +164,8 @@ manifestet findes allerede (no-op). Source maps (`.map`) bæres ikke.
 | Lokalt / CI uden nøgle | springer over med en tydelig linje | springer over med en tydelig linje |
 | `CZ_RELEASE_ASSETS_LOCAL_DIR=<mappe>` | lokal mappe som lager (CI-kontrakt, tests) | samme |
 
-Nøglen læses fra `SUPABASE_SERVICE_ROLE_KEY` (fallback `SUPABASE_SERVICE_KEY`),
+Nøglen læses fra `SUPABASE_SECRET_KEY`, som Supabase-koblingen hos Vercel holder
+opdateret (fallback `SUPABASE_SERVICE_ROLE_KEY`, derefter `SUPABASE_SERVICE_KEY`),
 URL'en fra `SUPABASE_URL` (fallback `VITE_SUPABASE_URL`). Begge findes i Vercels
 production-env (verificeret 7/10, kun nøgle-navne). En sha256-afvigelse på en
 båret fil, eller et manifest med ugyldige stier, stopper buildet i ALLE miljøer:

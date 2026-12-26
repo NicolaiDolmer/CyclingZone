@@ -121,6 +121,11 @@ const fitFor = (ab: Record<string, number>, type: string) => {
 const day = (offset: number) => addDays(TODAY, offset);
 const ISO_START = (offset: number) => `${day(offset)}T11:00:00Z`;
 
+/** race_stage_schedule: én etape pr. dag kl. 12 dansk tid, som løbets starttid i udtagelses-svaret. */
+export const PLANNING_STAGE_SCHEDULE = RACE_DEFS.flatMap(([race_id, , , types, start]) =>
+  types.map((_, i) => ({ race_id, stage_number: i + 1, scheduled_at: ISO_START(start + i) })),
+);
+
 // Gemte udtagelser: nogle loeb er klar, nogle mangler ryttere, nogle er tomme.
 const PICKS: Record<string, string[]> = {
   "wb-piceno": ["wb-r02", "wb-r03", "wb-r04", "wb-r06", "wb-r11", "wb-r13"],
@@ -361,6 +366,15 @@ for (const [raceId, ids] of Object.entries(PICKS)) {
   for (const id of ids) {
     const cur = PLANNING_SEASON_LOAD[id] ?? { races: 0, raceDays: 0 };
     PLANNING_SEASON_LOAD[id] = { races: cur.races + 1, raceDays: cur.raceDays + days };
+  }
+}
+
+/** Bindinger som dags-tavlens svar: spillerens egne valg er bundne; wb-r05 har assistenten sat i Omloop, saa han kan flyttes. */
+export const PLANNING_EXTERNAL_BINDINGS: Record<string, Array<{ id: string; name: string }>> = {};
+for (const [raceId, ids] of Object.entries(PICKS)) {
+  const race = RACES.find((r) => r.id === raceId);
+  for (const id of ids) {
+    if (id !== "wb-r05" && race) (PLANNING_EXTERNAL_BINDINGS[id] ??= []).push({ id: raceId, name: race.name });
   }
 }
 

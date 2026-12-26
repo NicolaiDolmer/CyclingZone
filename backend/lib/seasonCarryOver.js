@@ -109,8 +109,8 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
   },
   {
     table: "youth_seat_requests",
-    disposition: CARRY_OVER_DISPOSITION.RESET_BY_DESIGN,
-    why: "#8931: tilmeldinger til en ungdomsplads gælder kun den sæson, de er lavet i, for grupperne lægges om ved hvert skifte. En ventende tilmelding fra en gammel sæson lukkes af køen (settle_youth_seat, season_over) og spærrer ikke for en ny.",
+    disposition: CARRY_OVER_DISPOSITION.PERSISTS,
+    why: "#8931: en ventende tilmelding til en ungdomsplads bliver stående, til holdet får en plads eller selv fortryder (ejer 23/12). Rækken overlever skiftet af sig selv: køen (settle_youth_seat) flytter season_id til den aktive sæson, nulstiller den gamle gruppe og beholder created_at, altså pladsen i køen. Afgjorte rækker er historik og bliver i deres sæson.",
   },
   {
     table: "sponsor_contracts",

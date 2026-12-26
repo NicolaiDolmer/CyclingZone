@@ -136,8 +136,8 @@ export default function PlanningHubPage() {
     }, { replace: true });
   }
 
-  // #8419: med kontakten planning_v2_default_8419 er den nye side standard for Holdudtagelse og Kalender (Maaned).
-  // Formplan og Strategi bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
+  // #8419: med kontakten planning_v2_default_8419 er den nye side standard for Holdudtagelse, Kalender (Maaned)
+  // og Formplan (Saeson, Form). Strategi bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
   const defaultTarget = planningFlags?.v2Default && !flagsLate ? planningDefaultTarget(tab, searchParams) : null;
   if (defaultTarget) return <Navigate to={defaultTarget} replace />;
   if (!planningFlags && !flagsLate && waitForFlags && (tab === "strategy" || planningDefaultTarget(tab, searchParams))) return <PlanningSkeleton />;

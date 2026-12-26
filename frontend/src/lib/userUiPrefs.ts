@@ -17,7 +17,7 @@
 //   5. #9516: en tekst sendes med den vaerdi, aendringen bygger paa. Har en anden enhed gemt
 //      noget andet imens, afviser serveren den og sender kontoens aktuelle tekst; de
 //      ventende aendringer laegges saa oven paa den, og der gemmes igen.
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { TABLE_PREF_KEYS, type TablePrefKey } from "./tableRegistry.ts";
 
 /** Spejler backend/lib/userUiPrefs.js UI_PREF_SCHEMA. */
@@ -150,6 +150,8 @@ export interface UiPrefsStore {
   update(key: UiPrefTextKey, change: UiPrefChange): Promise<UiPrefSaveState>;
   /** Proev igen med alt, der ikke blev gemt. */
   retry(): Promise<void>;
+  /** Har serveren svaret for den indloggede bruger? */
+  isLoaded(): boolean;
 }
 
 export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly number[] = RETRY_AFTER_MS): UiPrefsStore {
@@ -208,7 +210,7 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
       if (state.userId !== userId || nowUser !== userId) return;
       if (!res || !res.ok) return; // proeves igen ved naeste visning
       loadedFor = userId;
-      if (!res.available) return;
+      if (!res.available) return setState({ ...state }); // hentet, men uden valg: sig det til dem, der venter
       const server = parseUiPrefs(res.prefs);
       for (const key of editedSinceLoad) delete server[key];
       serverText = new Map();
@@ -353,6 +355,7 @@ export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly
     set,
     update,
     retry,
+    isLoaded: () => loadedFor !== null && loadedFor === state.userId,
   };
 }
 
@@ -412,6 +415,20 @@ export function useUiPref<K extends UiPrefKey>(key: K, fallback: UiPrefValue<K>,
   const set = useCallback((value: UiPrefValue<K>) => { void appStore.set(key, value); }, [key]);
   const value = snapshot.prefs[key];
   return [typeof value === UI_PREF_SCHEMA[key] ? (value as UiPrefValue<K>) : fallback, set, snapshot.saveState[key] ?? "idle"];
+}
+
+/** Er kontoens valg hentet? "failed" = intet svar; `reload` proever igen. */
+export function useUiPrefsLoad(): { status: "loading" | "ready" | "failed"; reload: () => void } {
+  // Lageret kan ogsaa blive hentet ad en anden vej (et gem, eller naar nettet er tilbage).
+  const loaded = useSyncExternalStore(appStore.subscribe, appStore.isLoaded, appStore.isLoaded);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    void appStore.ensureLoaded().then(() => { if (!gone) setFailed(!appStore.isLoaded()); });
+    return () => { gone = true; };
+  }, [attempt]);
+  return { status: loaded ? "ready" : failed ? "failed" : "loading", reload: () => setAttempt((n) => n + 1) };
 }
 
 /** Er valget for nøglen endnu ikke kendt (hverken lokal kopi eller server)? */

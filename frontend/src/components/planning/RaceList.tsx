@@ -135,6 +135,9 @@ interface RaceListProps {
   dates: Map<number, string>;
   counts: Map<string, number>;
   withdrawn: Set<string>;
+  /** Udtagne pr. loeb, der er skadet ved start (kladdens visning og det gemte). */
+  injured?: Map<string, number>;
+  savedInjured?: Map<string, number>;
   /** Det gemte (uden Handlinger-kladden): ugens "x mangler" taeller det, raekkerne viser kladden. */
   savedCounts?: Map<string, number>;
   savedWithdrawn?: Set<string>;
@@ -159,6 +162,8 @@ export default function RaceList({
   dates,
   counts,
   withdrawn,
+  injured,
+  savedInjured = injured,
   savedCounts = counts,
   savedWithdrawn = withdrawn,
   terrain,
@@ -217,7 +222,7 @@ export default function RaceList({
       ) : (
         groups.map((group) => {
           const open = isOpen(group.monday);
-          const missing = group.races.filter((r) => raceReadiness(r, savedCounts.get(r.id) ?? 0, savedWithdrawn).state === "missing").length;
+          const missing = group.races.filter((r) => raceReadiness(r, savedCounts.get(r.id) ?? 0, savedWithdrawn, savedInjured?.get(r.id)).state === "missing").length;
           return (
             <section key={group.key} aria-label={t("raceList.weekLabel", { week: group.week })}>
               <button
@@ -239,7 +244,7 @@ export default function RaceList({
                     dates={dates}
                     types={terrain.get(race.id) ?? []}
                     selected={race.id === selectedId}
-                    readiness={raceReadiness(race, counts.get(race.id) ?? 0, withdrawn)}
+                    readiness={raceReadiness(race, counts.get(race.id) ?? 0, withdrawn, injured?.get(race.id))}
                     onSelect={onSelect}
                     check={checks ? { checked: checks.checked.has(race.id), onToggle: () => checks.onToggle(race.id) } : null}
                     mark={rowMark?.(race.id)}

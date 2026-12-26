@@ -4,7 +4,9 @@
     "season": "Season {number}",
     "needSquad": "{count, plural, one {# race needs a squad in the next 8 days} other {# races need a squad in the next 8 days}}",
     "allReady": "Every race in the next 8 days has a full squad",
+    "noRaces": "No races in the next 8 days",
     "needSquadShort": "{count, plural, one {# race needs a squad} other {# races need a squad}}",
+    "needSquadSeason": "{count, plural, one {# race this season needs a squad} other {# races this season need a squad}}",
     "nextDeadline": "next deadline {when}"
   },
   "mode": {
@@ -39,6 +41,11 @@
     "raceList": "Race list"
   },
   "monthCalendar": "Month calendar",
+  "today": {
+    "title": "Today · {count, plural, one {# race} other {# races}}",
+    "pick": "Pick riders",
+    "allReady": "All squads are ready"
+  },
   "weekBoard": {
     "title": "Week board",
     "prev": "Previous week",
@@ -72,10 +79,13 @@
   "status": {
     "ready": "Ready",
     "missing": "{count, plural, one {# missing} other {# missing}}",
+    "injured": "{count, plural, one {# injured} other {# injured}}",
     "locked": "Locked",
     "withdrawn": "Withdrawn",
     "busy": "In {race}",
     "busyTitle": "Picked for {race}, which shares race days",
+    "moves": "Moves from {race}",
+    "movesTitle": "The assistant picked this rider for {race}. Pick the rider here and save to move them.",
     "overAge": "Over age",
     "trainNow": "Trained today",
     "peakHere": "Peaking here",
@@ -229,9 +239,10 @@
       "save": "Save",
       "mark": "Draft",
       "open": {
-        "auto": "The assistant's squad for this race is in the draft. The squad below is the saved one until you save.",
-        "clear": "This race's squad is removed in the draft. The squad below is the saved one until you save.",
-        "withdraw": "This race is withdrawn in the draft. Nothing changes until you save."
+        "auto": "The assistant's squad for this race is a draft. Nothing changes until you save.",
+        "clear": "This race's squad is removed in the draft. Nothing changes until you save.",
+        "withdraw": "This race is withdrawn in the draft. Nothing changes until you save.",
+        "own": "This race is also in the draft. Below are your own changes, which aren't saved."
       },
       "error": "Nothing was saved. {error}",
       "errorIn": "Nothing was saved because of {race}: {error}",

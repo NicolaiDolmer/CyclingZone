@@ -518,6 +518,7 @@ const SECTION_DEFS = [
       { id: "graduationDayAt23", kind: "text" },
       { id: "youthRacesFromS4", kind: "text" },
       { id: "trainOnly", kind: "text" },
+      { id: "joinRaces", kind: "text", flag: "youth_join" }, // #8931
       { id: "startFloor", kind: "text" },
       { id: "noUpkeepAtSeasonChange", kind: "text" },
     ],
@@ -582,6 +583,7 @@ const SECTION_DEFS = [
       // #4066: wired in — read-only scouting of other divisions' start
       // lists already had translated copy but no reachable docs.
       { id: "scouting", kind: "text" },
+      { id: "scoutingNewPlanning", kind: "text" }, // #8419 (HELP_BLOCK_FLAGS)
       // #7859: spoiler-skjoldet; vises foerst for dem kontakten er taendt for.
       { id: "spoilerShield", kind: "text", flag: "spoiler_shield_7859" },
     ],
@@ -690,7 +692,9 @@ const FAQ_KEYS = [
   "raceRouteRealismFaq",
   "dayFormFaq",
   "dayWordsFaq",
+  "chooseWhenFaq", // #7417
   "attackStoryFaq", // #8045
+  "filmOwnTimeFaq", // #6350
   "whyButtonFaq", // #7717
   "crashesFaq",
   "newPlayerEconomyFaq",

@@ -22,6 +22,7 @@
 import i18n from "i18next";
 import { formatNumber } from "./intl.js";
 import { intlLocale } from "./intlLocale.ts";
+import { shortRaceDay } from "./shortRaceDay.ts";
 
 // Param-keys der formateres med 2 decimaler (modifier-faktorer 1.00 osv).
 const TWO_DECIMAL_KEYS = new Set(["modifier"]);
@@ -94,6 +95,9 @@ export function formatBackendParams(params, t = null) {
       out[k] = [{ weekday: "long" }, { day: "numeric", month: "long" }]
         .map((part) => new Intl.DateTimeFormat(intlLocale(i18n.language), /** @type {Intl.DateTimeFormatOptions} */ ({ ...part, timeZone: "UTC" })).format(day))
         .join(" ");
+    } else if (k === "raceDate") {
+      // #8931: løbsdag ("YYYY-MM-DD") sidst i sætningen, samme form som i18nServer.js.
+      out[k] = shortRaceDay(v, i18n.language, { endsSentence: true });
     } else if (v == null) {
       out[k] = v;
     } else if (k.endsWith("Key") && k.length > 3 && typeof v === "string") {

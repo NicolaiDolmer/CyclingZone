@@ -38,7 +38,7 @@ import { useStageTimeline } from "../hooks/useStageTimeline.js";
 import { useRiderNames } from "../hooks/useRiderNames.js";
 import { collectRiderIds, describeEvent } from "../lib/stageTimelineFilm.js";
 import { honestTimelineEvents } from "../lib/stageTimelineKmSpan.ts";
-import { RACE_TIMEZONE, formatCountdown } from "../lib/stageScheduleConfig.js";
+import { formatCountdown } from "../lib/stageScheduleConfig.js";
 import { applySeniorSquadFilter, withActiveSeniorPools } from "../lib/seniorScope.ts";
 import { isSquadSelectionMissing } from "../lib/raceSquadSelectionStatus.js";
 import { divisionLabel } from "../lib/divisionLabel.ts"; // #6514/#9447: "Division 2 A", ingen lang tankestreg
@@ -300,7 +300,6 @@ function RaceCentreClassic() {
     const common = {
       card,
       t,
-      timeZone: RACE_TIMEZONE,
       playbackPercent,
       countdownLabel: formatCountdown(card.scheduledMs, nowMs, t),
       selection,
@@ -367,7 +366,17 @@ function RaceCentreClassic() {
 }
 
 export default function RaceCentrePage() {
+  const { t } = useTranslation("races");
   const v2 = useRaceCentreV2Enabled();
   if (!v2) return <RaceCentreClassic />;
-  return <Suspense fallback={<PageLoader />}><RaceCentreV2 /></Suspense>;
+  return (
+    <Suspense fallback={(
+      <div className="mx-auto w-full max-w-[1600px] pb-16">
+        <PageHeader title={t("raceCentre.title")} subtitle={t("raceCentre.subtitle")} />
+        <PageLoader />
+      </div>
+    )}>
+      <RaceCentreV2 />
+    </Suspense>
+  );
 }

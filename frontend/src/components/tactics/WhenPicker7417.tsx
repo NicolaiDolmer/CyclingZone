@@ -1,0 +1,86 @@
+// #7417: navnet på en rutedel med knappen "Vælg hvornår". Knappen folder stederne ud under navnet:
+// alle stigninger og de sidste 10 km. Reglerne bor i chooseWhen7417.ts.
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
+
+type TFn = (key: string, opts?: Record<string, unknown>) => string;
+
+export interface WhenPlace {
+  key: string;
+  label: string;
+  category: string | null;
+  km: number;
+  /** Hvorfor stedet ikke kan vælges; null = det kan det. */
+  reason: string | null;
+}
+
+export default function WhenPicker7417({ label, name, places, value, onPick }: { label: string; name: string; places: readonly WhenPlace[]; value: string | null; onPick: (key: string) => void }) {
+  const { t } = useTranslation("tactics") as unknown as { t: TFn };
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const toggle = useRef<HTMLButtonElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  // Listen skubber resten ned, så den lukker først ved klikket. Lukkede den, når fingeren trykkes ned
+  // (som useDismiss gør for menuer oven på siden), hoppede siden, og trykket ramte noget andet.
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (event: MouseEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("click", outside, true);
+    return () => document.removeEventListener("click", outside, true);
+  }, [open]);
+  const close = () => { setOpen(false); toggle.current?.focus(); };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !open) return;
+    event.preventDefault();
+    close();
+  };
+  return (
+    <div ref={box} data-when-picker={open ? "open" : "closed"} className="flex min-w-0 flex-col gap-1" onKeyDown={onKey}>
+      <span className="flex min-w-0 items-center justify-between gap-3">
+        <span data-when-label="" className="min-w-0 text-2xs text-cz-3">{label}</span>
+        <button
+          ref={toggle}
+          type="button"
+          data-when-toggle=""
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-label={t("when7417.aria", { part: label, name })}
+          onClick={() => setOpen((v) => !v)}
+          className="-my-1 inline-flex shrink-0 items-center whitespace-nowrap rounded-cz px-1 py-1 text-2xs font-semibold text-cz-accent-t hover:underline [@media(max-width:640px),(pointer:coarse)]:min-h-11"
+        >
+          {t("when7417.button")}
+        </button>
+      </span>
+      {open && (
+        <ul id={listId} aria-label={t("when7417.list")} className="m-0 min-w-[15rem] list-none overflow-hidden rounded-cz border border-cz-border bg-cz-card p-0">
+          {places.map((place) => {
+            const on = place.key === value;
+            const hard = place.category === "HC" || place.category === "1";
+            return (
+              <li key={place.key} className="border-b border-cz-border last:border-b-0">
+                <button
+                  type="button"
+                  data-when-place={place.key}
+                  aria-pressed={on}
+                  aria-disabled={place.reason ? true : undefined}
+                  onClick={() => { if (place.reason) return; if (!on) onPick(place.key); close(); }}
+                  className={`flex w-full items-center gap-2.5 px-2.5 py-2 text-left text-sm [@media(max-width:640px),(pointer:coarse)]:min-h-11 ${on ? "bg-cz-accent/10 font-semibold text-cz-accent-t" : place.reason ? "cursor-not-allowed text-cz-3" : "text-cz-1 hover:bg-cz-subtle"}`}
+                >
+                  {/* Samme farver som profilens stigningsmærker. */}
+                  {place.category
+                    ? <span role="img" aria-label={t("when7417.category", { category: place.category })} className="inline-flex h-[18px] w-6 shrink-0 items-center justify-center rounded-cz font-data text-3xs font-bold text-white" style={{ background: hard ? "rgb(var(--climb-grad-4))" : "rgb(var(--climb-grad-3))" }}>{place.category}</span>
+                    : <span aria-hidden="true" className="inline-block h-0.5 w-6 shrink-0 bg-cz-2" />}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="break-words">{place.label}</span>
+                    {place.reason && <span className="text-2xs font-normal text-cz-3">{place.reason}</span>}
+                  </span>
+                  <span className="shrink-0 font-data text-xs font-normal tabular-nums text-cz-2">{t("when7417.km", { km: place.km })}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

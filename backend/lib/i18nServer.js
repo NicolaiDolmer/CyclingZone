@@ -172,6 +172,20 @@ export function formatMessage(template, params = {}, depthValue = null, language
   return out;
 }
 
+/**
+ * "Tue 5 Jan" / "tirs. 5. jan" ud fra "YYYY-MM-DD" (#8931). Datoen står sidst i sætningen, så sprogets
+ * eget forkortelsespunktum fjernes. Middag UTC, så dagen ikke kan flytte sig.
+ * @param {string} date
+ * @param {string} language
+ */
+export function shortRaceDate(date, language) {
+  const locale = language === "en" ? "en-GB" : language;
+  const day = new Date(`${date}T12:00:00Z`);
+  return [{ weekday: "short" }, { day: "numeric", month: "short" }]
+    .map((part) => new Intl.DateTimeFormat(locale, /** @type {Intl.DateTimeFormatOptions} */ ({ ...part, timeZone: "UTC" })).format(day))
+    .join(" ").replace(/\.$/, "");
+}
+
 // ── Opslag ───────────────────────────────────────────────────────────────────
 
 /**
@@ -193,6 +207,10 @@ export function translate(key, params = {}, { language = DEFAULT_LANGUAGE, fallb
   // Flertalsreglerne foelger det sprog, skabelonen faktisk kom fra (EN-fallback = en-regler).
   const usedLng = bundle?.[lng]?.[key] != null ? lng : DEFAULT_LANGUAGE;
   const resolved = { ...params };
+  // #8931: løbsdag ("Fri 8 Jan") sidst i sætningen; samme form som frontend/src/lib/shortRaceDay.ts.
+  if (key.startsWith("notif.youthSeat.") && /^\d{4}-\d{2}-\d{2}$/.test(resolved.raceDate ?? "")) {
+    resolved.raceDate = shortRaceDate(resolved.raceDate, usedLng);
+  }
   // Contract notices carry structured rows so both the inbox and existing push
   // renderer can use the recipient's language without serializing raw objects.
   if (key.startsWith("notif.contract") || key.startsWith("notif.seasonTransitionRisk.") || key.startsWith("push.deadline.contract_expiring.")) {

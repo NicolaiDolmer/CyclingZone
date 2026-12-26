@@ -1,3 +1,6 @@
+-- RÆKKEFØLGE: må ikke køres igen, når 2026-12-27-8931-youth-seat-standing.sql er kørt. Den giver ingen fejl,
+-- men lægger de gamle regler tilbage. Er det sket, så kør 2026-12-27-filen igen. Den retter det hele.
+--
 -- #8931 "Deltag": et managerhold uden ungdomsplads tilmelder sig og får en plads fra et computerhold.
 --
 -- ADDITIV: én ny tabel og ni nye funktioner. Migrationen flytter ingen hold og kalder ingen funktioner.

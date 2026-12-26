@@ -1,0 +1,25 @@
+{
+  "version": "7.729",
+  "date": "2026-12-25",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "replaces": "7.717#0",
+      "topic": "Season change",
+      "area": "interface",
+      "en": {
+        "title": "See what happens when the season changes",
+        "body": "A new page shows what your team should do before the season change on Saturday, and what happens when. You find it from the line at the top of your dashboard and in the Calendar."
+      },
+      "da": {
+        "title": "Se, hvad der sker ved sæsonskiftet",
+        "body": "En ny side viser, hvad dit hold skal nå inden sæsonskiftet på lørdag, og hvad der sker hvornår. Du finder den fra linjen øverst på forsiden og i Kalender."
+      },
+      "refs": [
+        9785
+      ]
+    }
+  ]
+}

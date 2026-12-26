@@ -77,12 +77,14 @@ export interface SquadOptions {
   shared?: boolean;
   lang?: string;
   leaving?: boolean;
+  /** Ryttere, hvis kontrakt også udløber i denne sæson. */
+  expiring?: string[];
   /** Kontoens gemte valg, fx { table_column_order_team: "value,rating" }. */
   prefs?: Record<string, string>;
 }
 
 /** Ruterne for truppen, med de kontakter og den visning, spillerne har i dag. */
-export async function installSquad(page: Page, { tableSwitch, shared = true, leaving = false, prefs = {} }: SquadOptions): Promise<{ saved: Record<string, string> }> {
+export async function installSquad(page: Page, { tableSwitch, shared = true, leaving = false, expiring = [], prefs = {} }: SquadOptions): Promise<{ saved: Record<string, string> }> {
   const saved: Record<string, string> = { ...prefs };
   const flags = { tanstack_table_9074: shared, sentence_case_8725: true, table_team_9329: tableSwitch };
   const on = (glob: string, answer: (route: Route) => unknown) => page.route(glob, (route) => (preflight(route) ? undefined : answer(route)));
@@ -107,7 +109,7 @@ export async function installSquad(page: Page, { tableSwitch, shared = true, lea
     : json(route, [{ id: "auction-1", rider_id: ON_AUCTION.id, current_price: CURRENT_BID, calculated_end: new Date(NOW + 5 * 3_600_000).toISOString(), status: "active", is_flash: false }])));
   await on("**/rest/v1/riders**", (route) => {
     const url = decodeURIComponent(route.request().url());
-    const rows = url.includes("pending_team_id=eq.") ? INCOMING : url.includes(`team_id=eq.${TEST_TEAM.id}`) ? (leaving ? SQUAD.map((r) => (r === EXPIRED ? { ...r, contract_end_season: 0 } : r)) : SQUAD) : RIDERS;
+    const rows = url.includes("pending_team_id=eq.") ? INCOMING : url.includes(`team_id=eq.${TEST_TEAM.id}`) ? SQUAD.map((r) => (leaving && r === EXPIRED ? { ...r, contract_end_season: 0 } : expiring.includes(r.id) ? { ...r, contract_end_season: 1 } : r)) : RIDERS;
     return json(route, wantsObject(route.request().headers().accept || "") ? (rows[0] || {}) : rows);
   });
   return { saved };

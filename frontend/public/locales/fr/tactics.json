@@ -17,7 +17,11 @@
     "let_go": "Laisser faire les autres",
     "reacts": "Réagit si l'échappée menace le classement de {name}.",
     "reactsNoLeader": "Réagit si l'échappée menace ton classement.",
-    "reactsOneDay": "L'équipe décide quand chasser pour la victoire."
+    "reactsOneDay": "L'équipe décide quand chasser pour la victoire.",
+    "mountainChase": "Tes équipiers roulent en tête et reprennent du temps à l'échappée. Cela leur coûte de l'énergie, demain aussi.",
+    "mountainNeutral": "L'équipe décide quand chasser, pour le classement de {name} et pour l'étape.",
+    "mountainNeutralNoLeader": "L'équipe décide quand chasser, pour ton classement et pour l'étape.",
+    "mountainLetGo": "L'équipe ne chasse jamais. Tes équipiers gardent leur énergie pour {name}."
   },
   "plan": {
     "gc": "Tout le monde roule pour ton leader au général et le tient à l'abri des ennuis.",
@@ -25,7 +29,21 @@
     "sprint": "L'équipe le garde pour l'arrivée, avec un train dans les 10 derniers km.",
     "break": "Deux coureurs tentent l'échappée. Les autres roulent tranquillement.",
     "save": "Tout le monde rentre. Fatigue la plus basse ce soir.",
-    "lockedConflict": "Déverrouille {name} pour utiliser ce plan. Il change son rôle."
+    "lockedConflict": "Déverrouille {name} pour utiliser ce plan. Il change son rôle.",
+    "needCaptain": "Ce plan a besoin d'un leader.",
+    "pickCaptain": "Choisir un leader",
+    "needSprinter": "Choisis pour qui l'équipe sprinte.",
+    "pickSprinter": "Choisir un sprinteur",
+    "gcPickTitle": "Pour qui roule l'équipe à l'étape {number} ?",
+    "gcPickTitleOneDay": "Pour qui roule l'équipe ?",
+    "gcPickNote": "Il devient leader à l'étape {number}. Il garde son rôle aux autres étapes.",
+    "gcPickNoteOneDay": "Il devient leader.",
+    "gcPickSprinter": "Si tu choisis un autre coureur que ton sprinteur, le sprinteur devient équipier à l'étape {number}.",
+    "gcPickSprinterOneDay": "Si tu choisis un autre coureur que ton sprinteur, le sprinteur devient équipier.",
+    "sprintPickTitle": "Pour qui sprinte l'équipe à l'étape {number} ?",
+    "sprintPickTitleOneDay": "Pour qui sprinte l'équipe ?",
+    "sprintPickNote": "Il devient Sprinteur à l'étape {number}. Il garde son rôle aux autres étapes.",
+    "sprintPickNoteOneDay": "Il devient Sprinteur."
   },
   "col": {
     "rider": "Coureur",
@@ -56,8 +74,12 @@
     "toClimbUnnamed": "Jusqu'à la catégorie {category} au km {km}",
     "toLastTen": "Jusqu'aux 10 derniers km",
     "lastTen": "10 derniers km",
+    "toFinish": "Jusqu'à l'arrivée",
+    "breakNotFirst": "L'échappée ne peut être que sa première tâche.",
+    "tooManyTasks": "Il peut avoir trois tâches au maximum.",
+    "nothingAfter": "Aucune autre tâche ne peut suivre celle-ci.",
     "tryBreak": "Tenter l'échappée",
-    "sprintTrain": "Train du sprint",
+    "sprintTrain": "Train de sprint",
     "notForRole": "Pas pour ce rôle.",
     "noSprintCaptain": "Aucun coureur n'a le rôle Sprinteur.",
     "trainAfterBreak": "Un coureur dans l'échappée ne peut pas lancer le sprint.",
@@ -170,5 +192,13 @@
     "remove": "Retirer l'attaque",
     "close": "Fermer",
     "blocked": "Ne rentre pas dans l'ordre de son plan sur cette étape"
+  },
+  "when7417": {
+    "button": "Choisir quand",
+    "aria": "Choisir quand : {part}, {name}",
+    "list": "Où change-t-il de tâche ?",
+    "category": "Catégorie {category}",
+    "km": "km {km}",
+    "noRoom": "La tâche entre les deux disparaîtrait."
   }
 }

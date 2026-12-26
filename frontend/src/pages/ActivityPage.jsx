@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase";
-import { useTitlesTabCounts } from "../lib/useTitlesTabCounts.ts"; // #9447
-import { TabCount } from "../components/ui/Tabs.jsx";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import RiderLink from "../components/RiderLink";
@@ -146,8 +144,6 @@ export default function ActivityPage() {
   const navigate = useNavigate();
   const { t } = useTranslation("activity");
   const { t: tCommon } = useTranslation("common");
-  const { t: tWatchlist } = useTranslation("watchlist");
-  const titlesTabCounts = useTitlesTabCounts();
   const [tab, setTab] = useState("action");
   const [myTeamId, setMyTeamId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -286,8 +282,6 @@ export default function ActivityPage() {
     { key: "watchlist", label: tCommon("nav.item.watchlist"), count: watchlist.length },
     { key: "history",   label: t("tabs.history"),             count: 0 },
   ];
-  // #9447: kun det, der venter på spilleren. Tilbud til besvarelse tælles kun på handlingsfanen.
-  const waitingByTab = { action: actionCount, auctions: activeAuctions.length };
 
   return (
     <div>
@@ -326,8 +320,7 @@ export default function ActivityPage() {
                 ? "bg-cz-accent/10 text-cz-accent-t border-cz-accent/30"
                 : "text-cz-2 hover:text-cz-1 bg-cz-card border-cz-border"}`}>
             {tabItem.label}
-            {titlesTabCounts && waitingByTab[tabItem.key] > 0 && <TabCount value={waitingByTab[tabItem.key]} />}
-            {!titlesTabCounts && tabItem.count > 0 && (
+            {tabItem.count > 0 && (
               <span className={`text-xs font-mono rounded-full px-1.5 min-w-[18px] text-center leading-5
                 ${tab === tabItem.key
                   ? (tabItem.key === "action" ? "bg-cz-accent-t text-white" : "bg-cz-accent/20 text-cz-accent-t")
@@ -519,9 +512,6 @@ export default function ActivityPage() {
             title={tCommon("nav.item.watchlist")}
             action={<SectionAction onClick={() => navigate("/watchlist")}>{t("watchlist.goToFull")}</SectionAction>}
           />
-          {titlesTabCounts && watchlist.length > 0 && (
-            <p className="mb-2 font-data text-xs tabular-nums text-cz-3">{tWatchlist("subtitle", { count: watchlist.length })}</p>
-          )}
           {watchlist.length === 0 ? (
             <EmptyState icon={<StarIcon size={26} aria-hidden="true" />} title={t("empty.watchlistTitle")}
               description={t("empty.watchlistSub")} />

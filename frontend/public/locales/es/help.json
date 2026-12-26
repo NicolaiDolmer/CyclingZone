@@ -37,7 +37,7 @@
       },
       "mobileTables": {
         "title": "Tablas en el móvil",
-        "text": "En el móvil, las tablas como tu plantilla, los rankings y la base de datos de ciclistas muestran la columna del nombre más tres estadísticas clave a la vez, en lugar de una tabla ancha por la que te desplazas de lado. Unas etiquetas encima de la tabla te permiten cambiar qué tres estadísticas se muestran, y tu elección se recuerda por separado para cada tabla. Toca “Tabla completa” para abrir todas las columnas a la vez, con la columna del nombre fija mientras recorres el resto."
+        "text": "En el móvil, las tablas como tu plantilla, los rankings y la página Ciclistas muestran la columna del nombre más tres estadísticas clave a la vez, en lugar de una tabla ancha por la que te desplazas de lado. Unas etiquetas encima de la tabla te permiten cambiar qué tres estadísticas se muestran, y tu elección se recuerda por separado para cada tabla. Toca “Tabla completa” para abrir todas las columnas a la vez, con la columna del nombre fija mientras recorres el resto."
       },
       "keyboardShortcuts": {
         "title": "Atajos de teclado",
@@ -299,11 +299,11 @@
       },
       "namesAndInit": {
         "title": "Nombre del equipo y nombre del mánager",
-        "text": "En Mi perfil puedes guardar o editar tanto el nombre del equipo como el del mánager. Si tu cuenta se creó antes sin un equipo real, también puedes inicializar el equipo desde aquí guardando la información del equipo."
+        "text": "En Ajustes puedes guardar o editar tanto el nombre del equipo como el del mánager. Si tu cuenta se creó antes sin un equipo real, también puedes inicializar el equipo desde aquí guardando la información del equipo."
       },
       "accountSettings": {
         "title": "Cambiar el nombre de usuario o el correo",
-        "text": "En Mi perfil, Cuenta puedes cambiar tu nombre de usuario y tu correo. Un nombre de usuario tiene de 3 a 20 caracteres (letras, números, guion bajo o guion) y debe ser único. Cambiar el correo envía un enlace de confirmación a la nueva dirección; el cambio solo se aplica cuando haces clic en ese enlace, así que tu inicio de sesión sigue funcionando hasta entonces."
+        "text": "En Ajustes, Cuenta puedes cambiar tu nombre de usuario y tu correo. Un nombre de usuario tiene de 3 a 20 caracteres (letras, números, guion bajo o guion) y debe ser único. Cambiar el correo envía un enlace de confirmación a la nueva dirección; el cambio solo se aplica cuando haces clic en ese enlace, así que tu inicio de sesión sigue funcionando hasta entonces."
       },
       "theme": {
         "title": "Tema (claro / oscuro)",
@@ -399,14 +399,14 @@
         "steps": [
           "En Discord: Ajustes de usuario, Avanzado, activa el Modo desarrollador.",
           "Haz clic derecho en tu propio nombre en cualquier lugar de Discord y elige “Copiar ID de usuario”.",
-          "En Cycling Zone: ve a Perfil, Integración con Discord y pega tu ID en el campo. Haz clic en “Guardar ID de Discord”.",
+          "En Cycling Zone: ve a Ajustes, Integración con Discord y pega tu ID en el campo. Haz clic en “Guardar ID de Discord”.",
           "Asegúrate de compartir un servidor con el bot de Cycling Zone y de que “Permitir mensajes directos de miembros del servidor” está activado en ese servidor.",
           "Haz clic en “Enviar MD de prueba” para comprobar que funciona."
         ]
       },
       "optOut": {
         "title": "Desactivar los MD (exclusión)",
-        "text": "Si no quieres mensajes privados del bot, puedes desactivar “Recibir MD de los eventos que te afectan” en Perfil, Integración con Discord. Las notificaciones dentro de la app siguen funcionando. La información personal (pujas superadas, subastas ganadas, ofertas de fichaje y respuestas) no se publica en el canal compartido; ese canal está reservado para anuncios generales."
+        "text": "Si no quieres mensajes privados del bot, puedes desactivar “Recibir MD de los eventos que te afectan” en Ajustes, Integración con Discord. Las notificaciones dentro de la app siguen funcionando. La información personal (pujas superadas, subastas ganadas, ofertas de fichaje y respuestas) no se publica en el canal compartido; ese canal está reservado para anuncios generales."
       },
       "whenDmsSent": {
         "title": "¿Cuándo se envían MD?",
@@ -507,7 +507,7 @@
       "howToAdd": {
         "title": "Cómo añadir a un ciclista",
         "steps": [
-          "Encuentra a un ciclista en la Base de datos de ciclistas o en la página de estadísticas de un ciclista.",
+          "Encuentra a un ciclista en la página Ciclistas o en la página de estadísticas de un ciclista.",
           "Haz clic en la estrella ☆ junto al nombre del ciclista.",
           "La estrella se pone amarilla (★) y el ciclista ya está en tu lista.",
           "Ve a Lista de seguimiento en el menú para ver tu lista completa."
@@ -556,7 +556,7 @@
       "seasonFlow": {
         "title": "Desarrollo de la temporada",
         "steps": [
-          "El administrador cierra el mercado de fichajes y empieza una nueva temporada.",
+          "En el cambio de temporada, la temporada termina y la siguiente se abre justo después.",
           "Al inicio de la temporada: se procesan los fichajes pendientes, primero se paga el dinero del patrocinio, luego se descuentan los intereses de los préstamos y los salarios (cada salario se fija al firmar y no cambia hasta que vuelvas a firmar o ampliar).",
           "Las carreras las ejecuta el motor de carreras de Cycling Zone, que simula cada etapa y escribe los resultados automáticamente.",
           "Al final de la temporada: se suman los puntos, se paga el bonus de división, se decide el ascenso/descenso (cada temporada) y se evalúan los planes de la directiva. Los salarios y los intereses ya no se descuentan al final de la temporada. Pasaron al inicio de la temporada siguiente (v3.78)."
@@ -564,7 +564,7 @@
       },
       "racesAndResults": {
         "title": "Carreras y resultados",
-        "text": "Las carreras las ejecuta el motor de carreras de Cycling Zone. Simula cada etapa a partir de las habilidades, la forma y las tácticas de los ciclistas, y luego escribe automáticamente la clasificación y los premios en metálico. Los premios llegan al saldo de tu equipo en cuanto se cierra una carrera. Puedes seguir cada resultado en Resultados, donde Últimos muestra las carreras terminadas en tu división. Mientras una carrera por etapas está en marcha, la página de la carrera también muestra la clasificación completa en curso tras cada etapa completada: general, puntos, montaña, jóvenes y equipos. La general final es siempre la suma de las diferencias publicadas de las etapas, así que puedes comprobarlo tú mismo. Recibes una notificación dentro de la app tras cada etapa en la que participas, no solo tras la última, así que una carrera de varios días nunca se queda en silencio."
+        "text": "Las carreras las ejecuta el motor de carreras de Cycling Zone. Simula cada etapa a partir de las habilidades, la forma y las tácticas de los ciclistas, y luego escribe automáticamente la clasificación y los premios en metálico. Los premios llegan al saldo de tu equipo en cuanto se cierra una carrera. Puedes seguir cada resultado en Resultados > Vista general, donde Últimos muestra las carreras terminadas en tu división. Mientras una carrera por etapas está en marcha, la página de la carrera también muestra la clasificación completa en curso tras cada etapa completada: general, puntos, montaña, jóvenes y equipos. La general final es siempre la suma de las diferencias publicadas de las etapas, así que puedes comprobarlo tú mismo. Recibes una notificación dentro de la app tras cada etapa en la que participas, no solo tras la última, así que una carrera de varios días nunca se queda en silencio."
       },
       "raceCentre": {
         "title": "Centro de carreras",
@@ -974,7 +974,7 @@
       },
       "prizeMoney": {
         "title": "Premios en metálico de las carreras",
-        "text": "Cada resultado de un ciclista de tu equipo genera premios en metálico: puntos por el puesto × {prizePerPoint} CZ$. Los premios se pagan automáticamente al saldo de tu equipo cuando el administrador finaliza los resultados y aparecen como una transacción de “premio” en tu registro de finanzas. Los puntos de la clasificación de la temporada y los premios en metálico se calculan por separado: los puntos deciden la clasificación, mientras que el premio en CZ$ solo afecta a tu saldo. Las carreras sin categoría de carrera no generan premios. Consulta la tabla de puntos completa en Resultados, Puntos y premios."
+        "text": "Cada resultado de un ciclista de tu equipo genera premios en metálico: puntos por el puesto × {prizePerPoint} CZ$. Los premios se pagan automáticamente al saldo de tu equipo cuando el administrador finaliza los resultados y aparecen como una transacción de “premio” en tu registro de finanzas. Los puntos de la clasificación de la temporada y los premios en metálico se calculan por separado: los puntos deciden la clasificación, mientras que el premio en CZ$ solo afecta a tu saldo. Las carreras sin categoría de carrera no generan premios. Consulta la tabla de puntos completa en Resultados > Vista general, Puntos y premios."
       },
       "divisionBonus": {
         "title": "Bonus de división al final de la temporada",
@@ -1106,7 +1106,7 @@
       },
       "fullTable": {
         "title": "La tabla de puntos completa",
-        "text": "En Resultados, Puntos y premios encontrarás la escala completa de puntos y premios de cada categoría de carrera con todos los puestos.",
+        "text": "En Resultados > Vista general, Puntos y premios encontrarás la escala completa de puntos y premios de cada categoría de carrera con todos los puestos.",
         "ctaLabel": "Abrir Puntos y premios",
         "ctaTo": "/resultater?tab=points",
         "disclaimer": "Los importes de los premios aún pueden ajustarse durante la beta abierta."
@@ -1192,7 +1192,7 @@
       },
       "salary": {
         "title": "Salario",
-        "text": "El salario anual de cada ciclista se fija al firmarlo según lo que se espera que produzca en la temporada actual, y luego queda fijado: no cambia automáticamente a medida que el ciclista se desarrolla. El valor y el salario responden a dos preguntas distintas: el valor es el precio del futuro del ciclista, el salario es el coste de lo que aporta ahora mismo. Por eso los jóvenes talentos son baratos de mantener en la plantilla, mientras que las estrellas consolidadas cobran sueldos acordes con su rendimiento. El salario se ve como una columna aparte en la Base de datos de ciclistas y en la lista de seguimiento. Los salarios se pagan automáticamente al inicio de la temporada siguiente, justo después de que llegue el dinero del patrocinio."
+        "text": "El salario anual de cada ciclista se fija al firmarlo según lo que se espera que produzca en la temporada actual, y luego queda fijado: no cambia automáticamente a medida que el ciclista se desarrolla. El valor y el salario responden a dos preguntas distintas: el valor es el precio del futuro del ciclista, el salario es el coste de lo que aporta ahora mismo. Por eso los jóvenes talentos son baratos de mantener en la plantilla, mientras que las estrellas consolidadas cobran sueldos acordes con su rendimiento. El salario se ve como una columna aparte en la página Ciclistas y en la lista de seguimiento. Los salarios se pagan automáticamente al inicio de la temporada siguiente, justo después de que llegue el dinero del patrocinio."
       },
       "reputation": {
         "title": "Reputación del ciclista",
@@ -1406,11 +1406,11 @@
       },
       "u25u23": {
         "title": "Ciclistas sub-25 y sub-23",
-        "text": "Los ciclistas sub-25 tienen 25 años o menos en el año de referencia de la temporada (la norma de la UCI), y los sub-23 tienen 22 años o menos. Puedes filtrar por sub-25/sub-23 en la base de datos de ciclistas y en la lista de seguimiento."
+        "text": "Los ciclistas sub-25 tienen 25 años o menos en el año de referencia de la temporada (la norma de la UCI), y los sub-23 tienen 22 años o menos. Puedes filtrar por sub-25/sub-23 en la página Ciclistas y en la lista de seguimiento."
       },
       "savedFilters": {
         "title": "Filtros guardados (Pro)",
-        "text": "Con Pro puedes guardar hasta 10 filtros en la base de datos de ciclistas. Se guardan en tu cuenta, así que la misma lista aparece en tu móvil, tu ordenador y en cualquier navegador. Los filtros que antes tenías guardados en el navegador pasan a tu cuenta solos. Tus filtros guardados aparecen como botones encima de la lista y en el panel de filtros; toca uno para usarlo."
+        "text": "Con Pro puedes guardar hasta 10 filtros en la página Ciclistas. Se guardan en tu cuenta, así que la misma lista aparece en tu móvil, tu ordenador y en cualquier navegador. Los filtros que antes tenías guardados en el navegador pasan a tu cuenta solos. Tus filtros guardados aparecen como botones encima de la lista y en el panel de filtros; toca uno para usarlo."
       },
       "championJerseys": {
         "title": "Maillots de campeón",
@@ -1677,7 +1677,7 @@
           ],
           [
             "Temporada iniciada",
-            "El administrador ha empezado una nueva temporada"
+            "Ha empezado una nueva temporada"
           ],
           [
             "Resultados aprobados",
@@ -1826,6 +1826,10 @@
       "noUpkeepAtSeasonChange": {
         "title": "¿Cuánto costaron mis plantillas juveniles en el cambio de esta temporada?",
         "text": "Nada. Los corredores sub-23 y júnior no tienen coste de mantenimiento, y desde la temporada 5 tampoco hay coste de academia."
+      },
+      "joinRaces": {
+        "title": "Mi equipo juvenil no tiene plaza en un grupo. ¿Cómo participo?",
+        "text": "Abre la página del equipo sub-23 o júnior y pulsa Participar en carreras en la pestaña Participar. Siempre puedes inscribirte, y tu inscripción sigue en pie hasta que consigas una plaza o la canceles. Para conseguir una plaza necesitas al menos 6 ciclistas en ese equipo con edad para sus carreras. Los lesionados cuentan; un ciclista que se va a otro equipo, no. Ocupas la plaza de un equipo IA y empiezas con 0 puntos. Si ahora mismo no hay ninguna plaza libre, entras en la cola, y quien lleva más tiempo esperando va primero. Un equipo IA en plena carrera conserva su plaza hasta que termine. Puedes cancelar mientras esperas. Un equipo en Solo entrenar pasa a Participar en carreras cuando consigue su plaza."
       }
     },
     "facilities": {
@@ -1934,7 +1938,7 @@
       },
       "oppositeOrders": {
         "title": "Órdenes que tiran en sentidos opuestos",
-        "text": "Un corredor no puede recibir dos órdenes que tiran en sentidos opuestos en la misma etapa. En un plan de etapa hace una tarea cada vez, y un plan que empieza con Meterse en la fuga no puede cambiar a Tren de sprint más tarde. En las carreras con reglas anteriores, donde no hay plan de etapa, hay cuatro combinaciones bloqueadas: Grupeto con Intentar la escapada, Grupeto con Tren de sprint, Trabajar con Intentar la escapada para un gregario o un cazador de escapadas, y Tren de sprint con Intentar la escapada. La opción que chocaría aparece en gris, con una línea corta que explica por qué. Una orden guardada antes de esta regla siempre se puede desactivar, así que tú eliges cuál se queda. Tren de sprint solo cuenta cuando un ciclista de tu equipo tiene el rol Sprinter en la etapa, y nunca para ese ciclista."
+        "text": "Un corredor no puede recibir dos órdenes que tiran en sentidos opuestos en la misma etapa. En un plan de etapa hace una tarea cada vez, y un plan que empieza con Meterse en la fuga no puede cambiar a Tren de sprint más tarde. En las carreras con reglas anteriores, donde no hay plan de etapa, hay cuatro combinaciones bloqueadas: Grupeto con Intentar la escapada, Grupeto con Tren de sprint, Trabajar con Intentar la escapada para un gregario o un cazador de escapadas, y Tren de sprint con Intentar la escapada. La opción que chocaría aparece en gris, con una línea corta que explica por qué. Una orden guardada antes de esta regla siempre se puede desactivar, así que tú eliges cuál se queda. Un tren de sprint es cuando tus gregarios van delante del sprinter y lo llevan hasta el sprint. Tren de sprint solo cuenta cuando un ciclista de tu equipo tiene el rol Sprinter en la etapa, y nunca para ese ciclista."
       },
       "effortSteps": {
         "title": "Escalones de esfuerzo",
@@ -1980,6 +1984,10 @@
         "title": "Ojear otras divisiones",
         "text": "Cambia el centro de carreras a “Mi división” u “Otras divisiones” para explorar las listas de salida próximas de cualquier grupo, en modo solo lectura. Las listas de salida se abren siete días antes de cada carrera y solo muestran plantillas en bruto (qué ciclistas ha inscrito un equipo), para que puedas calcular el pelotón esperado. Los roles, la forma y la fatiga siguen ocultos, y las carreras más lejanas siguen bloqueadas hasta que se abre su lista de salida."
       },
+      "scoutingNewPlanning": {
+        "title": "Ojear otras divisiones",
+        "text": "Abre una carrera en la página de planificación y elige Listas de salida para ver quién corre. Otras divisiones te lleva a las próximas listas de salida de cualquier grupo, en modo solo lectura. Las listas de salida se abren siete días antes de cada carrera y solo muestran plantillas en bruto (qué ciclistas ha inscrito un equipo), para que puedas calcular el pelotón esperado. Los roles, la forma y la fatiga siguen ocultos, y las carreras más lejanas siguen bloqueadas hasta que se abre su lista de salida."
+      },
       "spoilerShield": {
         "title": "Escudo anti-spoiler",
         "text": "El escudo anti-spoiler deja fuera de tus avisos a los ganadores y las clasificaciones hasta que tú decidas mirar. Actívalo en Ajustes, en Notificaciones, en la tarjeta Resultados y spoilers (Escudo anti-spoiler en todas las carreras). Viene desactivado de serie. Con el escudo activado, la bandeja, la campana y las notificaciones del navegador solo dicen que una etapa ha terminado. No nombran ni al ganador ni la posición. La nueva página de carrera añade un interruptor para cada carrera y oculta ahí el resultado hasta que pulses Mostrar resultados. Mientras la nueva página de carrera no esté activada para ti, la página de carrera muestra el resultado como antes."
@@ -2024,7 +2032,7 @@
     },
     "seasonPlannerNewPlanning": {
       "q": "¿Qué es el Planificador de temporada?",
-      "a": "El Planificador de temporada es donde planificas los picos de forma de toda tu plantilla. Lo encuentras como Forma en Temporada en la página de planificación: una fila por ciclista, con un desplegable donde eliges la carrera para la que alcanza su pico. En el ordenador, la curva sobre la lista muestra el mismo plan y puedes arrastrar en ella. La forma se gana entrenando en la preparación, así que un pico para el que te preparas rinde más que uno que dejas al azar. Cada ciclista puede alcanzar su pico para hasta dos carreras por temporada, y la carrera objetivo debe estar en el calendario de tu división."
+      "a": "El Planificador de temporada es donde planificas los picos de forma de toda tu plantilla. Lo encuentras como Forma en Temporada en la página de planificación: una fila por ciclista, con un desplegable donde eliges la carrera para la que alcanza su pico. En un ordenador, cambia de Plantilla a Temporada para ver el mismo plan como una curva en la que puedes arrastrar. La forma se gana entrenando en la preparación, así que un pico para el que te preparas rinde más que uno que dejas al azar. Cada ciclista puede alcanzar su pico para hasta dos carreras por temporada, y la carrera objetivo debe estar en el calendario de tu división."
     },
     "peakWhatItDoes": {
       "q": "¿Qué hace un pico?",
@@ -2164,7 +2172,7 @@
     },
     "riderSalaryView": {
       "q": "¿Cómo veo el salario de un ciclista?",
-      "a": "El salario es una columna visible en la Base de datos de ciclistas y en la lista de seguimiento, y se puede ordenar y filtrar. Puedes filtrar por un rango de salario en “Salario CZ$ (mín.-máx.)” en el panel de filtros. El salario de un ciclista es una proporción fija de su valor de producción actual, que es lo que el juego espera que rinda esta temporada con sus habilidades actuales. No se basa en su valor de mercado: el valor pone precio a toda su carrera restante, el salario solo a esta temporada. La proporción es la misma para todos los equipos de todas las divisiones, así que el mismo ciclista cuesta lo mismo juegue donde juegue. Un ciclista cuyas habilidades crecen se encarece en su siguiente contrato, y uno cuyas habilidades se apagan se abarata. Algo que conviene saber antes de renovar: su salario actual queda fijado desde el momento en que firma y nunca se mueve solo, así que si sus habilidades han crecido mucho desde entonces, la oferta de renovación puede parecer un salto enorme aunque nada de cómo se calcula haya cambiado."
+      "a": "El salario es una columna visible en la página Ciclistas y en la lista de seguimiento, y se puede ordenar y filtrar. Puedes filtrar por un rango de salario en “Salario CZ$ (mín.-máx.)” en el panel de filtros. El salario de un ciclista es una proporción fija de su valor de producción actual, que es lo que el juego espera que rinda esta temporada con sus habilidades actuales. No se basa en su valor de mercado: el valor pone precio a toda su carrera restante, el salario solo a esta temporada. La proporción es la misma para todos los equipos de todas las divisiones, así que el mismo ciclista cuesta lo mismo juegue donde juegue. Un ciclista cuyas habilidades crecen se encarece en su siguiente contrato, y uno cuyas habilidades se apagan se abarata. Algo que conviene saber antes de renovar: su salario actual queda fijado desde el momento en que firma y nunca se mueve solo, así que si sus habilidades han crecido mucho desde entonces, la oferta de renovación puede parecer un salto enorme aunque nada de cómo se calcula haya cambiado."
     },
     "riderDevelopment": {
       "q": "¿Dónde puedo ver si un ciclista se está desarrollando?",
@@ -2494,9 +2502,17 @@
       "q": "¿Qué significa la línea sobre la forma del día en el resumen de la carrera?",
       "a": "Después de una etapa, el resumen de la carrera puede decir cómo fue el día de tus propios ciclistas que terminaron. Un ciclista puede tener un día muy bueno, un buen día o un mal día, y un mal día viene con su motivo: cansancio, falta de forma, enfermedad o el tiempo. Las palabras solo describen la forma del día que la carrera ya le había dado, así que nunca cambian el resultado. Solo las ves para tus propios ciclistas, no para otros equipos. Una contrarreloj no tiene resumen, así que allí las frases van bajo el recorrido."
     },
+    "chooseWhenFaq": {
+      "q": "¿Puede un corredor cambiar de tarea en cualquier subida?",
+      "a": "Sí. Abre las órdenes del corredor en la pestaña Táctica y pulsa Elegir cuándo junto a una parte del recorrido. Luego elige la subida donde cambia de tarea, o los últimos 10 km. Cambia en la cima. Si no lo tocas, su plan sigue igual."
+    },
     "attackStoryFaq": {
       "q": "¿Cómo cuenta la película de la carrera un ataque?",
-      "a": "La película de la carrera sigue un ataque mientras ocurre. Primero llega el ataque en sí, donde el registro de carrera muestra que el corredor se va. Una orden por sí sola no es un ataque: si el registro no muestra ningún movimiento, la película tampoco lo afirma. Si la carrera toma un control de tiempo mientras va delante, ves la diferencia con el grupo desde el que atacó, y después si crece o se reduce. Al final ves cómo terminó, donde ocurrió: le alcanzan, se queda, o sigue por delante en la cima o en la meta. En la meta la diferencia es la misma, al segundo, que en los resultados. Si el registro no muestra cómo terminó, la película no lo dice."
+      "a": "La película de la carrera sigue un ataque mientras ocurre. Primero llega el ataque en sí, donde el registro de carrera muestra que el corredor se va. Una orden por sí sola no es un ataque: si el registro no muestra ningún movimiento, la película tampoco lo afirma. Si la carrera toma un control de tiempo mientras va delante, ves la diferencia con el grupo desde el que atacó, y después si crece o se reduce. Al final ves cómo terminó, donde ocurrió: le alcanzan, se queda, o sigue por delante en la cima o en la meta. Si lo alcanza un grupo mucho más grande fuera de las subidas, la película también dice cuántos iban delante. En la meta la diferencia es la misma, al segundo, que en los resultados. Si el registro no muestra cómo terminó, la película no lo dice."
+    },
+    "filmOwnTimeFaq": {
+      "q": "¿Cuándo aparece un mensaje en la película de la carrera?",
+      "a": "Un mensaje sobre un grupo aparece cuando ese grupo llega al lugar, no cuando la cabeza de la carrera pasa por el mismo punto. Si dos grupos se parten en el mismo lugar con varios minutos de diferencia, recibes dos mensajes, cada uno con su propio tiempo de carrera. Si uno de tus corredores está en el grupo y el registro de carrera sabe por qué el grupo perdió tiempo, el motivo aparece en el mismo mensaje. Habla del grupo, nunca de cómo se sentía un corredor concreto. Si le pediste a ese corredor que fuera en el grupetto y en el grupo hay corredores de otros equipos, no aparece ningún motivo, porque sus órdenes son privadas. Toca un mensaje que muestre un tiempo y la película se detiene en ese tiempo de carrera exacto. Si el grupo del que habla está en ese lugar, queda marcado en la lista y recibe un anillo dorado en el recorrido: así ves dónde estaba la cabeza de la carrera en ese mismo momento. Si el registro no tiene un tiempo exacto para algo, el mensaje sigue a la cabeza de la carrera y no muestra ningún tiempo. Si un grupo muestra “Sin medir”, el registro de carrera no lo midió mientras rodaba solo. Las carreras más antiguas sin tiempos exactos se ven como antes."
     },
     "whyButtonFaq": {
       "q": "¿Qué indica el botón “¿Por qué?” junto a mis corredores?",
@@ -2556,7 +2572,7 @@
     },
     "betaGroupFaq": {
       "q": "¿Qué es el grupo beta y cómo me uno?",
-      "a": "Abro la mayoría de las funciones nuevas primero a un grupo pequeño, para poder leer cada respuesta antes de que las tenga todo el mundo. Un beta tester ve esas funciones pronto, y algunas cambiarán o se romperán por el camino. Pide unirte en Perfil, Grupo beta: contesto cada solicitud a mano y recibes un mensaje en tu bandeja de entrada de cualquier manera. Cuéntame lo que te parezca raro en Discord o a través del formulario de comentarios. Puedes salir del grupo de nuevo desde el mismo sitio, y conservas todo lo que ya se ha activado para todos. En las patch notes, Beta marca un cambio que solo tiene el grupo beta, Ya disponible para todos marca el día en que llega a todos, Activado marca algo construido antes que ahora está en uso y Evento de temporada marca cosas como un cambio de temporada. Un cambio sin etiqueta está activo para todos."
+      "a": "Abro la mayoría de las funciones nuevas primero a un grupo pequeño, para poder leer cada respuesta antes de que las tenga todo el mundo. Un beta tester ve esas funciones pronto, y algunas cambiarán o se romperán por el camino. Pide unirte en Ajustes, Grupo beta: contesto cada solicitud a mano y recibes un mensaje en tu bandeja de entrada de cualquier manera. Cuéntame lo que te parezca raro en Discord o a través del formulario de comentarios. Puedes salir del grupo de nuevo desde el mismo sitio, y conservas todo lo que ya se ha activado para todos. En las patch notes, Beta marca un cambio que solo tiene el grupo beta, Ya disponible para todos marca el día en que llega a todos, Activado marca algo construido antes que ahora está en uso y Evento de temporada marca cosas como un cambio de temporada. Un cambio sin etiqueta está activo para todos."
     },
     "transferRumourFaq": {
       "q": "¿Qué significa \"Un manager tiene el ojo puesto en un ciclista\"?",

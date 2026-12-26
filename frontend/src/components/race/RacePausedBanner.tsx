@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { AlertTriangleIcon } from "../ui/icons";
 import { formatDateTime } from "../../lib/intl.js";
-import { RACE_TIMEZONE } from "../../lib/stageScheduleConfig.js";
 import { shouldAnnounceRacePause, type RacePause } from "../../lib/racePause.ts";
 
 // #6970 — "Pauset"-banner paa dashboardet (ejer-default: ingen ny loebsstatus).
@@ -17,7 +16,7 @@ export default function RacePausedBanner({ pause }: { pause: RacePause | null })
   if (!shouldAnnounceRacePause(pause)) return null;
 
   const newStart = pause.newStartMs != null
-    ? formatDateTime(pause.newStartMs, { timeZone: RACE_TIMEZONE })
+    ? formatDateTime(pause.newStartMs)
     : null;
 
   return (

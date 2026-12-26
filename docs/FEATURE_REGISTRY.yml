@@ -222,6 +222,20 @@ features:
     verified: 2026-11-06
     note: "on 6/11 på ejerens kør; kun løb der ikke er startet."
 
+  - id: race-breakaway-hold-6912
+    area: race-engine
+    title_en: One team holds a harmless mountain breakaway
+    title_da: Ét hold holder et ufarligt bjergudbrud
+    state: building
+    flag: breakaway_hold_6912
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 6912
+    verified: 2026-12-23
+    # Fuld note: Slukket. Mangler: film, hjælp og skjul af rytternavne.
+    note: "Slukket."
+    decision: goer-faerdigt
+    decide_by: 2027-01-05
+
   - id: race-time-limit-fatigue-7715
     area: race-engine
     title_en: Tired riders can miss the time limit, with a warning
@@ -231,21 +245,35 @@ features:
     epic: 7715
     verified: 2026-11-07
     # Fuld note: Nøgle time_limit_fatigue_7715 uden række (off).
-    note: "time_limit_fatigue_7715 (off)."
+    note: "Nøgle time_limit_fatigue_7715 (off)."
     decision: ejer-beslutning
     decide_by: 2026-11-20
 
   - id: race-long-attack-7884
     area: race-engine
-    title_en: Attack on a climb of your choice
+    title_en: Attack on a chosen climb
     title_da: Angrib på den stigning du vælger
     state: building
-    ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
+    # Design: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
+    ssot: docs/RACE_ENGINE_RULES.md
     epic: 7884
     verified: 2026-11-26
-    note: "Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler."
+    # Fuld note: Nøgle long_attack_7884 uden række (off). Motor og vælger bygget; jagten og kalibreringen mangler.
+    note: "Nøgle long_attack_7884 (off)."
     decision: goer-faerdigt
     decide_by: 2026-11-30
+
+  - id: tactics-choose-when-7417
+    area: race-day
+    title_en: Timed task changes
+    title_da: Vælg hvornår en rytter skifter opgave
+    state: building
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 7417
+    verified: 2026-12-24
+    # Fuld note: Slukket. Kun taktiksiden.
+    decision: ejer-beslutning
+    decide_by: 2026-12-30
 
   - id: race-team-class-per-stage-9357
     area: race-engine
@@ -310,6 +338,18 @@ features:
     verified: 2026-12-21
     # Fuld note: Nøgle race_stage_atomic_resume_9615, off. Kræver genoptagelig afslutning og ejer-ja.
     note: "race_stage_atomic_resume_9615 (off). Kræver ejer-ja."
+
+  - id: race-stage-claim-lease
+    area: race-engine
+    title_en: Own claim for every attempt at a stage
+    title_da: Egen lås til hvert forsøg på en etape
+    state: building
+    decision: ejer-beslutning
+    decide_by: 2027-01-04
+    ssot: docs/GAME_INVARIANTS.md
+    epic: 9684
+    verified: 2026-12-24
+    note: "Miljøvariabel CZ_STAGE_CLAIM_9684, off. Kræver migrationen og ejer-ja."
 
   - id: academy-drift-kill-switch
     area: economy
@@ -630,13 +670,25 @@ features:
 
   - id: race-film-attack-story-8045
     area: race-day
-    title_en: Race film tells the attack as it happens
+    title_en: Attacks in the race film
     title_da: Løbsfilmen fortæller angrebet, mens det sker
     state: building
     ssot: docs/superpowers/specs/2026-11-12-8045-angrebsforloeb-design.md
     epic: 8045
     verified: 2026-12-23
-    note: "Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren."
+    # Fuld note: Kun visning. Hvorfor et angreb blev hentet, kræver et stempel fra motoren.
+    decision: ejer-beslutning
+    decide_by: 2027-01-05
+
+  - id: race-film-own-time-6350
+    area: race-day
+    title_en: Race film on group time
+    title_da: Løbsfilmen fortæller en hændelse, når gruppen selv er fremme
+    state: building
+    ssot: docs/superpowers/specs/2026-12-23-6350-gruppens-eget-tidspunkt-design.md
+    epic: 6350
+    verified: 2026-12-23
+    # Fuld note: Kun visning.
     decision: ejer-beslutning
     decide_by: 2027-01-05
 
@@ -877,8 +929,8 @@ features:
     state: beta
     flag: table_rider_database_9329
     epic: 9329
-    verified: 2026-12-24
-    note: "Otte af ni tabeller er i beta; Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
+    verified: 2026-12-25
+    note: "Holdprofilen er tændt for alle 25/12 (ejer-ja); syv tabeller er i beta, Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
     roadmap_en: "Tables that are easier to read: on a computer, the big tables share one look, show more rows and let you choose your columns."
     roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
     decision: ejer-beslutning
@@ -899,13 +951,15 @@ features:
 
   - id: titles-tabcounts-9447
     area: squad
-    title_en: Menu titles and tab counts
-    title_da: Sidetitler og fanetal
-    state: building
+    title_en: Page titles that match the menu
+    title_da: Sidetitler som menuen
+    state: beta
     flag: titles_tabcounts_9447
     epic: 9447
-    verified: 2026-12-22
-    note: "Kun visning. Rest i PR."
+    verified: 2026-12-25
+    note: "Beta fra 25/12 (ejer-ja). Kun titler; fanetal, Dashboard, Mit Hold, U23 og Junior som i dag (ejer 25/12)."
+    roadmap_en: "Page titles that match the menu: a page now has the same name at the top as in the menu, such as Watchlist."
+    roadmap_da: "Sidetitler som i menuen: en side har nu samme navn øverst som i menuen, for eksempel Ønskeliste."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
@@ -925,11 +979,13 @@ features:
     area: squad
     title_en: Empty pages with real content
     title_da: Tomme sider med rigtigt indhold
-    state: building
+    state: beta
     flag: empty_states_9447
     epic: 9447
-    verified: 2026-12-22
-    note: "Slukket. Ønskeliste, Transfers og rytterdatabasen først."
+    verified: 2026-12-25
+    note: "Beta fra 25/12 (ejer-ja). Ønskeliste, Transfers og rytterdatabasen."
+    roadmap_en: "Empty pages that help you: an empty watchlist shows riders on auction now, and Sent offers shows riders other teams have for sale."
+    roadmap_da: "Tomme sider, der hjælper dig: en tom ønskeliste viser ryttere på auktion lige nu, og Sendte tilbud viser ryttere, som andre hold har til salg."
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
@@ -1012,8 +1068,8 @@ features:
     flag: youth_join
     ssot: docs/YOUTH_RULES.md
     epic: 8931
-    verified: 2026-12-22
-    note: 'Slukket; siden mangler.'
+    verified: 2026-12-23
+    note: 'Slukket. Siden er bygget; ejeren ser den før tænding.'
     decision: goer-faerdigt
     decide_by: 2027-01-04
 
@@ -1495,13 +1551,11 @@ features:
     area: season
     title_en: Season change page
     title_da: Siden Sæsonskiftet
-    state: beta
+    state: live
     ssot: docs/SEASON_TRANSITION_CHECKLIST.md
     epic: 9785
-    verified: 2026-12-24
-    decision: taend
-    decide_by: 2026-12-25
-    note: "Beta 24/12 kl. 12.29, kontakt season_change_page_9785 (ejer-ja), set i spillet på ejerens hold. Til alle fredag 25/12 inden kl. 12."
+    verified: 2026-12-25
+    note: "Tændt for alle 25/12, kontakt season_change_page_9785 (ejer-ja). Beta fra 24/12."
 
   - id: season-auto-transition
     area: season
@@ -1706,6 +1760,18 @@ features:
     note: "Nøgle gradual_aging_8531, off. Tændes før skiftet 26/12 kl. 17 efter ejer-ja, ellers sker aldringen på én gang som før."
     decision: taend
     decide_by: 2026-12-26
+
+  - id: rider-history
+    area: training
+    title_en: Rider history is kept
+    title_da: Rytterens historie gemmes
+    state: building
+    ssot: docs/TRAINING_RULES.md
+    epic: 2490
+    verified: 2026-12-23
+    note: "Nøgle rider_history_2490, off. Tidligst 28/12, efter ejer-ja."
+    decision: taend
+    decide_by: 2026-12-28
 
   - id: train-now-whole-day
     area: training

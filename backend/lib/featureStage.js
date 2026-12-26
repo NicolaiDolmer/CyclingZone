@@ -59,6 +59,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "team_chase_7730",
   "jersey_hunt_7855",
   "hilly_selection_8799",
+  "breakaway_hold_6912", // #6912: udbrudsreglerne paa bjerg (motorens input, startstempel)
   "long_attack_7884", // #8828: "Angrib paa"-stederne (motorens input, startstempel)
   "team_class_per_stage_9357", // #9357: holdklassementet pr. etape (aendrer resultater, startstempel)
   "time_limit_fatigue_7715",
