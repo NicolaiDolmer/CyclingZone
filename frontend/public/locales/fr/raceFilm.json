@@ -68,7 +68,8 @@
       "chasers": {
         "one": "les premiers poursuivants",
         "many": "les premiers poursuivants"
-      }
+      },
+      "named": "le groupe avec {names}"
     },
     "started": {
       "one": "{rider} attaque dans {climb} !",

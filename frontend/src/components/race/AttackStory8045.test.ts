@@ -140,6 +140,31 @@ test("#8045: gruppens navn passer ind i hver sætning på fransk, spansk og nede
   }
 });
 
+test("#8045: jager en gruppe uden eget navn, siger linjen, hvem der sidder i den", async () => {
+  const line = (group_rider_ids: string[] | null, group_size: number | null, over: Record<string, unknown> = {}) => ({ phase: "caught", rider_ids: ["a"],
+    climb_name: null, group: "group", group_rider_ids, group_size, cause: null, at: null, trend: null, gap_seconds: null, outnumbered: null, ...over }) as never as AttackStoryLine;
+  const da = (await i18nFor("da")).getFixedT("da");
+  const en = (await i18nFor("en")).getFixedT("en");
+  // De to bedst placerede, som i filmens gruppeliste, uanset loggens rækkefølge.
+  assert.equal(attackStoryText(line(["e", "c", "b"], 3), cast, da), "Whitfield er hentet af gruppen med Ramírez og Pereira.");
+  assert.equal(attackStoryText(line(["e", "c", "b"], 3), cast, en), "Whitfield has been caught by the group with Ramírez and Pereira.");
+  assert.equal(attackStoryText(line(["b", "c"], 2, { phase: "checkpoint", gap_seconds: 48, trend: "growing" }), cast, da),
+    "Whitfield er nu 48 sekunder foran gruppen med Ramírez og Pereira og vinder stadig tid.");
+  // Én rytter alene er ingen gruppe. Kender loggen kun ét navn ud af flere, er det stadig en gruppe.
+  assert.equal(attackStoryText(line(["b"], 1), cast, da), "Whitfield er hentet af Ramírez.");
+  assert.equal(attackStoryText(line(["b"], 7), cast, da), "Whitfield er hentet af gruppen med Ramírez.");
+  // Uden navne, eller når det kun er ham selv, er teksten som før.
+  for (const ids of [null, [], ["a"], ["ukendt"]]) assert.equal(attackStoryText(line(ids, 7), cast, da), "Whitfield er hentet af sin gruppe.");
+  for (const lng of LANGS) {
+    const t = (await i18nFor(lng)).getFixedT(lng);
+    for (const p of PHASES) {
+      const text = attackStoryText(line(["b", "c"], 2, { gap_seconds: 45, climb_name: "X", ...p }), cast, t);
+      assert.doesNotMatch(text, /attackStory|\{|\}/, `${lng}: ${text}`);
+      if (p.phase !== "started") assert.match(text, /Ramírez \S+ Pereira/, `${lng}: ${text}`);
+    }
+  }
+});
+
 test("#8045: navnelisten følger hændelsen uden at røbe slutstillingen", async () => {
   const da = (await i18nFor("da")).getFixedT("da");
   assert.equal(riderNames(["b", "a"], cast, da), "Ramírez og Whitfield");

@@ -68,7 +68,8 @@
       "chasers": {
         "one": "de nærmeste forfølgere",
         "many": "de nærmeste forfølgere"
-      }
+      },
+      "named": "gruppen med {names}"
     },
     "started": {
       "one": "{rider} angriber på {climb}!",

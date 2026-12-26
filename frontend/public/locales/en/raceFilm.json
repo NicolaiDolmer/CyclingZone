@@ -68,7 +68,8 @@
       "chasers": {
         "one": "the nearest chasers",
         "many": "the nearest chasers"
-      }
+      },
+      "named": "the group with {names}"
     },
     "started": {
       "one": "{rider} attacks on {climb}!",

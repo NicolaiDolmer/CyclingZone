@@ -9,7 +9,7 @@ import type { TFunction } from "i18next";
 import { attackStory8045, attackStoryLines8045, earlyAttackLines8045, gapParts8045, placeKm, provenClimbGains8045, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
-import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
+import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, knownByRank, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
@@ -31,6 +31,9 @@ export interface AttackStoryLine {
   mineIds: string[];
   climb_name: string | null;
   group: AttackStoryGroup | null;
+  /** Hvem loggen ved sidder i gruppen, når den ikke har et eget navn som feltet eller udbruddet. */
+  group_rider_ids?: string[] | null;
+  group_size?: number | null;
   cause: "cracked" | "out_of_strength" | "outpaced" | null;
   at: "top" | "finish" | null;
   gap_seconds: number | null;
@@ -336,7 +339,7 @@ export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T
 /** Mærket ved dine ryttere, ens på alle linjer i referatet med angrebets forløb (TASTE: ingen små versaler). */
 export const OWN_MARK_8045 = "rounded-cz bg-cz-1 px-1.5 py-0.5 text-xs font-semibold text-cz-body";
 
-type StoryCast = Pick<Cast, "nameOf" | "mine"> & { teamOf?: (id: string) => string | null };
+type StoryCast = Pick<Cast, "nameOf" | "mine"> & Partial<Pick<Cast, "rankOf">> & { teamOf?: (id: string) => string | null };
 
 type FilmResult = ResultRow & { team?: { id?: string; name?: string | null } | null };
 
@@ -394,6 +397,18 @@ export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause"
   }
 }
 
+/** "gruppen med Costa og Ruiz": de samme to navne som i filmens gruppeliste, så spilleren kan finde gruppen dér. */
+function groupText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string {
+  if (!line.group) return "";
+  const ids = line.group === "group" ? (line.group_rider_ids ?? []).filter((id) => !line.rider_ids.includes(id)) : [];
+  const names = knownByRank(ids, cast).slice(0, 2).map((id) => cast.nameOf(id) as string);
+  if (!names.length) return t(`raceFilm:attackStory.group.${line.group}.${line.rider_ids.length > 1 ? "many" : "one"}`);
+  if (ids.length === 1 && line.group_size === line.group_rider_ids?.length) return names[0];
+  return t("raceFilm:attackStory.group.named", {
+    names: names.length > 1 ? t("raceFilm:attackStory.names.list", { list: names[0], last: names[1] }) : names[0],
+  });
+}
+
 export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string {
   const many = line.rider_ids.length > 1;
   if (line.phase === "started" && !line.climb_name) {
@@ -401,7 +416,7 @@ export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunc
     const names = many ? t("stagePageV2.story.group.riders", { count }) : riderNames(line.rider_ids, cast, t);
     return t("stagePageV2.story.line.attack", { names, count });
   }
-  const group = line.group ? t(`raceFilm:attackStory.group.${line.group}.${many ? "many" : "one"}`) : "";
+  const group = groupText(line, cast, t);
   const text = t(attackStoryCopyKey(line), {
     rider: many ? "" : riderNames(line.rider_ids, cast, t),
     riders: t("stagePageV2.story.group.riders", { count: line.rider_ids.length }),

@@ -221,9 +221,9 @@ test("#8045: afstanden undervejs ved et tidligt angreb står i filmen, også nå
   const log = logOf([...events.slice(0, i),
     at(84, 7560, "gap_update", { group_id: "g-1", gap_seconds: 0 }), at(84, 7585, "gap_update", { group_id: "peloton-0", gap_seconds: 25 }),
     at(88, 7920, "group_merged", { group_id: "g-1", into_group_id: "peloton-0", rider_ids: ["r3"] }), ...events.slice(i)]);
-  assert.match(text(true, 100, false, log), /km 80 2:00:00 3 attacks You km 84 2:06:00 3 has 25 seconds on his group\. /);
+  assert.match(text(true, 100, false, log), /km 80 2:00:00 3 attacks You km 84 2:06:00 3 has 25 seconds on the group with 0 and 1\. /);
   // Afstanden kendes først, når gruppen bagved er målt, og så er det den tid, der står.
-  assert.match(text(true, 100, true, log), /km 80 2:00:00 3 attacks You km 84 2:06:25 3 has 25 seconds on his group\. /);
+  assert.match(text(true, 100, true, log), /km 80 2:00:00 3 attacks You km 84 2:06:25 3 has 25 seconds on the group with 0 and 1\. /);
   assert.doesNotMatch(text(true, 84, true, log), /has 25 seconds/, "fronten er ved km 84, men gruppen bagved er ikke");
   assert.doesNotMatch(text(false, 100, false, log), /has 25 seconds/, "slukket er filmen som i dag");
 });

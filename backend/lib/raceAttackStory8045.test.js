@@ -450,7 +450,9 @@ test("#8846: samlet over toppen afslutter forsøget, et senere knæk står for s
   assert.deepEqual(attackStory8045(together, route).map((e) => e.phase), ["started", "level"]);
   const crack = { type: "all_out_cracked", km: 92, params: { rider_id: "a", exact_time: 920 } };
   const caught = [launch, ...pair(85, "solo-1", "peloton-0"), reunion(88, 880)];
-  assert.deepEqual(read([...caught, loss, crack]).slice(-1), read([loss, crack]));
+  // Kun navnene i gruppen kan være forskellige: uden forløbet før kender loggen ingen af dem.
+  const told = (log) => read(log).slice(-1).map(({ group_rider_ids: _names, group_size: _size, ...line }) => line);
+  assert.deepEqual(told([...caught, loss, crack]), told([loss, crack]));
   assert.equal(read([...caught, loss, crack]).at(-1).cause, "out_of_strength");
 });
 
@@ -1186,4 +1188,28 @@ test("#8045: udfaldet gælder dem, der var længst fremme, og et knæk langt sen
   const cracked = early([descentAttack(30, 3000, ["a"]), ...measured(40, 4000, { "attack-1": 0, "peloton-0": 30 }), joinedCrack(95, 9500, "a"),
     ...measured(100, 10000, { "peloton-0": 0, "attack-1": 20 })], [{ name: "Top", crest_km: 100, length_km: 10 }]);
   assert.deepEqual(cracked.filter((e) => e.phase === "dropped").map((e) => e.cause), ["out_of_strength"]);
+});
+
+test("#8045: en gruppe uden eget navn har de ryttere med, som loggen ved sidder i den", () => {
+  const split = (km, group_id, source_group_id, rider_ids) => ({ type: "peloton_splits", km, params: {
+    group_id, source_group_id, rider_ids, cause: "mixed", gap_seconds: 30, exact_km: km, exact_time: km * 100 } });
+  const four = split(20, "chase-1", "peloton-0", ["a", "b", "c", "d"]);
+  const attack = descentAttack(30, 3000, ["a"]);
+  const gaps = measured(40, 4000, { "attack-1": 0, "chase-1": 20, "peloton-0": 90 });
+  const named = (...log) => attackStoryLines8045(early(log)).map((l) => [l.phase, l.group, l.group_rider_ids, l.group_size]);
+  const caught = joined(45, 4500, "attack-1", "chase-1", ["a"]);
+  assert.deepEqual(named(four, attack, ...gaps, caught), [
+    ["checkpoint", "group", ["b", "c", "d"], 3], ["caught", "group", ["b", "c", "d"], 3]]);
+  // Hentes han, efter at én er sat af gruppen, nævnes den satte ikke.
+  assert.deepEqual(named(four, attack, ...gaps, split(42, "solo-9", "chase-1", ["d"]), caught).at(-1), ["caught", "group", ["b", "c"], 2]);
+  // Er sted og loggens rækkefølge uenige om en rytter, nævnes han ikke, men gruppens størrelse er stadig kendt.
+  const late = split(42, "solo-9", "chase-1", ["d"]);
+  late.params.exact_km = 46;
+  assert.deepEqual(named(four, attack, ...gaps, late, caught).at(-1), ["caught", "group", ["b", "c"], 3]);
+  // Feltet og udbruddet har et navn i forvejen.
+  assert.deepEqual(named(attack, ...measured(40, 4000, { "attack-1": 0, "peloton-0": 20 })), [["checkpoint", "peloton", null, null]]);
+  // Følges to ad i samme linje, er gruppen de ryttere, begge linjer kender.
+  const base = { attack_id: "x", phase: "checkpoint", km: 40, time: 4000, gap_seconds: 20, group: "group", group_size: 3 };
+  const [both] = attackStoryLines8045([{ ...base, rider_id: "a", group_rider_ids: ["b", "c", "d"] }, { ...base, rider_id: "e", group_rider_ids: ["b", "d"] }]);
+  assert.deepEqual([both.rider_ids, both.group_rider_ids], [["a", "e"], ["b", "d"]]);
 });

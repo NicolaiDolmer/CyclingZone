@@ -68,7 +68,8 @@
       "chasers": {
         "one": "de eerste achtervolgers",
         "many": "de eerste achtervolgers"
-      }
+      },
+      "named": "de groep met {names}"
     },
     "started": {
       "one": "{rider} valt aan op {climb}!",

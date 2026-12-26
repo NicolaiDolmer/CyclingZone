@@ -166,9 +166,9 @@ export function castFrom(results: ResultRow[], roles: RoleRider[], stageNumber: 
 }
 
 /** Rytterne med et kendt navn, bedst placerede foerst. */
-function knownByRank(ids: readonly string[], cast: Cast): string[] {
+export function knownByRank(ids: readonly string[], cast: Pick<Cast, "nameOf"> & Partial<Pick<Cast, "rankOf">>): string[] {
   const known = [...new Set(ids)].filter((id) => cast.nameOf(id));
-  return known.sort((a, b) => (cast.rankOf(a) ?? 9999) - (cast.rankOf(b) ?? 9999) || String(cast.nameOf(a)).localeCompare(String(cast.nameOf(b))));
+  return known.sort((a, b) => (cast.rankOf?.(a) ?? 9999) - (cast.rankOf?.(b) ?? 9999) || String(cast.nameOf(a)).localeCompare(String(cast.nameOf(b))));
 }
 
 /**
