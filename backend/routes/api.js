@@ -342,7 +342,7 @@ import { isStagePlanEnabled, loadLongAttack7884Places, loadStagePlanContext, lon
 import { jerseyHunt7855OpenForRace } from "../lib/jerseyHunt7855Flag.js"; // #7855
 import { breakawayHold6912OpenForRace } from "../lib/breakawayHold6912Flag.js"; // #6912
 import { helperIfCaptainDropped5574Rule } from "../lib/helperIfCaptainDropped5574Flag.js"; // #5574
-import { ifCaptainDropped5574Open, takeIfCaptainDropped5574 } from "../lib/ifCaptainDropped5574Api.js"; // #5574
+import { anyOwnRace5574, ifCaptainDropped5574Open, takeIfCaptainDropped5574 } from "../lib/ifCaptainDropped5574Api.js"; // #5574
 import { captainBunchSprint9895Rule } from "../lib/captainBunchSprint9895Flag.js"; // #9895
 import { isRaceLineupLocked, isRaceLineupLockedNow, firstStageStartsFromSchedule, loadLockedRaceIds } from "../lib/raceStartLock.js";
 import { loadTeamBindingContext, findRiderBindingConflicts, mapRiderBindingDetails, resolveBindingConflictDetails, teamInRacePool, teamInRaceSquadPool, raceTimeWindow, raceBindingWindow, raceGameDaySpan, isRiderDayInvariantViolation } from "../lib/raceBinding.js";
@@ -6981,7 +6981,8 @@ router.get("/races/:raceId/team-orders", requireAuth, async (req, res) => {
       // #6912: loebet koerer med udbrudsreglerne, saa fladen forklarer holdets tre valg paa bjerg. Kun en boolean.
       breakaway_hold_6912: stagePlanRevisionOk(race) && await breakawayHold6912OpenForRace({ supabase, race }),
       // #5574, #9895: loebet koerer med reglen, saa fladen viser ordren og forklarer kaptajnens spurt. Kun booleans.
-      helper_if_captain_dropped_5574: stagePlanRevisionOk(race) && await helperIfCaptainDropped5574Rule.openForRace({ supabase, race }),
+      // Har holdet valget gemt, kaster en opslagsfejl: ellers ville siden slette det ved naeste gem.
+      helper_if_captain_dropped_5574: stagePlanRevisionOk(race) && await helperIfCaptainDropped5574Rule.openForRace({ supabase, race, strict: anyOwnRace5574(ctx.orders) }),
       captain_bunch_sprint_9895: stagePlanRevisionOk(race) && await captainBunchSprint9895Rule.openForRace({ supabase, race }),
     });
   } catch (err) {

@@ -13,9 +13,12 @@ const hasField = (rider) => rider !== null && typeof rider === "object" && IF_CA
 const choseOwnRace = (rider) => hasField(rider) && rider[IF_CAPTAIN_DROPPED_FIELD] === IF_CAPTAIN_DROPPED_OWN_RACE;
 const ridersOf = (order) => (Array.isArray(order?.riders) ? order.riders : []);
 
+/** Har en af ordrerne valget? */
+export const anyOwnRace5574 = (orders) => orders.some((order) => ridersOf(order).some(choseOwnRace));
+
 /** Tager loebet imod valget? Intet DB-kald, naar ingen af ordrerne baerer det. Kaster ved en opslagsfejl: saa fejler gemmet, og spillerens kladde staar. */
 export async function ifCaptainDropped5574Open({ supabase, race, orders, openForRace = helperIfCaptainDropped5574Rule.openForRace }) {
-  if (!orders.some((order) => ridersOf(order).some(choseOwnRace)) || !stagePlanRevisionOk(race)) return false;
+  if (!anyOwnRace5574(orders) || !stagePlanRevisionOk(race)) return false;
   return openForRace({ supabase, race, strict: true });
 }
 
