@@ -360,7 +360,11 @@ test("#6350: den, der foerer, staar oeverst, ogsaa naar en anden gruppe er lige 
   assert.deepEqual(pickGroups(groups, 2).shown.map((g) => g.groupId), ["b", "a", "c"]);
   // En gruppe, loggen ikke har maalt (#6350), taeller med i de samlede, men giver dem ikke et tal.
   const many = [0, 10, 20, 30, 40, 50, 60].map((gapS, i) => ({ groupId: `g${i}`, gapS, size: 1, front: i === 0, mine: [] as string[], unmeasured: i === 3 || i === 6 }));
-  assert.deepEqual(pickGroups(many, 2).rest, { groups: 4, riders: 4, minGap: 40, maxGap: 50 });
+  assert.deepEqual(pickGroups(many, 2).rest, { groups: 4, riders: 4, minGap: 40, maxGap: 50, unmeasured: 2 });
+  // Er ingen af de samlede maalt, siger linjen det i stedet for at vise filmens eget skoen.
+  const none = many.map((g, i) => ({ ...g, unmeasured: i > 2 }));
+  assert.equal(pickGroups(none, 2).rest?.unmeasured, pickGroups(none, 2).rest?.groups);
+  assert.equal(pickGroups(many.map((g) => ({ ...g, unmeasured: false })), 2).rest?.unmeasured, undefined, "som i dag, naar alle er maalt");
 });
 
 test("enkeltstart: ingen gruppehistorie, ingen replay, ingen Final 5 km", () => {

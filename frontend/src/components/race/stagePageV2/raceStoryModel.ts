@@ -1031,7 +1031,7 @@ export function replayGroupsAt(story: RaceStory, frames: ReplayFrame[], km: numb
  * hoejst `extra` andre i hul-orden. Resten samles (antal grupper, ryttere,
  * hul-spaend). Dine ryttere i senere grupper staar i den samlede linje.
  */
-export function pickGroups<T extends { groupId: string; gapS: number; size: number | null; front: boolean; mine: string[]; unmeasured?: boolean }>(groups: T[], extra = 3, keep: string | null = null): { shown: T[]; rest: { groups: number; riders: number; minGap: number; maxGap: number } | null } {
+export function pickGroups<T extends { groupId: string; gapS: number; size: number | null; front: boolean; mine: string[]; unmeasured?: boolean }>(groups: T[], extra = 3, keep: string | null = null): { shown: T[]; rest: { groups: number; riders: number; minGap: number; maxGap: number; unmeasured?: number } | null } {
   const sorted = [...groups].sort((a, b) => a.gapS - b.gapS || a.groupId.localeCompare(b.groupId));
   const shown: T[] = [];
   const front = sorted.find((g) => g.front) ?? sorted[0];
@@ -1053,7 +1053,9 @@ export function pickGroups<T extends { groupId: string; gapS: number; size: numb
   const left = sorted.filter((g) => !shown.includes(g));
   const measured = left.filter((g) => !g.unmeasured), ends = measured.length ? measured : left;
   const rest = left.length
-    ? { groups: left.length, riders: left.reduce((s, g) => s + (g.size ?? 0), 0), minGap: ends[0].gapS, maxGap: ends[ends.length - 1].gapS }
+    ? { groups: left.length, riders: left.reduce((s, g) => s + (g.size ?? 0), 0), minGap: ends[0].gapS, maxGap: ends[ends.length - 1].gapS,
+      // #6350: hvor mange af dem loggen ikke har maalt. Er det alle, er afstanden kun filmens skoen og maa ikke vises.
+      ...(measured.length < left.length ? { unmeasured: left.length - measured.length } : {}) }
     : null;
   return { shown, rest };
 }

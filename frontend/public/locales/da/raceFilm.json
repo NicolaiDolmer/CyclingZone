@@ -3,6 +3,8 @@
   "meta": "Én afspiller · ruten er tidslinjen",
   "play": "Afspil",
   "notTimed": "Ikke målt",
+  "restNotTimed": "{groups, plural, one {# gruppe mere} other {# grupper mere}} · {riders, plural, one {# rytter} other {# ryttere}} · Ikke målt",
+  "restPartlyTimed": "{groups, plural, one {# gruppe mere} other {# grupper mere}} · {riders, plural, one {# rytter} other {# ryttere}} · {same, select, yes {+{min}} other {+{min} til +{max}}} · {unmeasured, plural, one {# gruppe ikke målt} other {# grupper ikke målt}}",
   "chaptersAria": "Kapitler",
   "chapter": {
     "start": "Start",

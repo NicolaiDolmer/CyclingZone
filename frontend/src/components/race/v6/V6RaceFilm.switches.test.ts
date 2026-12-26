@@ -216,6 +216,20 @@ test("#6350: har loggen aldrig målt en gruppe, mens den kørte for sig selv, st
   }
 });
 
+test("#6350: linjen, der samler resten af grupperne, siger, hvor mange loggen ikke har målt", () => {
+  // Fire ryttere slipper hver for sig ved km 61 og er tilbage ved km 64, før loggen måler igen.
+  const alone = (rider: string, gap: number) => ({ ...at(61, 5490, "peloton_splits", { group_id: `solo-${rider}`, rider_ids: [rider], source_group_id: "peloton-0", gap_seconds: gap, cause: "climb_deficit" }), km: 66 });
+  const back = (rider: string) => at(64, 5880, "group_merged", { group_id: `solo-${rider}`, rider_ids: [rider], into_group_id: "peloton-0" });
+  const loose = ["r2", "r4", "r5", "r6"];
+  const none = logOf([...events.slice(0, 5), ...loose.map((r, i) => alone(r, 20 + i * 10)), ...loose.map(back), ...events.slice(5)]);
+  assert.match(text(false, 63, true, none), /2 more groups · 2 riders · Not timed/);
+  assert.doesNotMatch(text(false, 63, true, none), /more groups[^+]*\+/, "filmens eget skøn står der ikke");
+  // Er en af dem målt imens, står afstanden til den der, og de andre tælles for sig.
+  const measured = at(62.5, 5835, "gap_update", { group_id: "solo-r6", gap_seconds: 210 });
+  const some = logOf([...events.slice(0, 5), ...loose.map((r, i) => alone(r, 20 + i * 10)), measured, ...loose.map(back), ...events.slice(5)]);
+  assert.match(text(false, 63, true, some), /2 more groups · 2 riders · \+\d:\d\d · 1 group not timed/);
+});
+
 test("#6350: skærmlæserens svar på et tryk findes kun, når kontakten er tændt, og er tomt, til der er trykket", () => {
   for (const attack of [false, true]) {
     assert.doesNotMatch(markup(attack, 65), /role="status"/);

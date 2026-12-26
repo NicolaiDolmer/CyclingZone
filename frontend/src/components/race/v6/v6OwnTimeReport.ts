@@ -294,7 +294,9 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
   /** Linjen med de hændelser, der er sket. Sted og tid er den senestes. */
   const told = ({ id, base }: Entry, known: Part[]): V6OwnTimeLine => {
     const latest = known[known.length - 1];
-    const seen = { id, time: latest.time, known: latest.known, latest: ridersOf(latest.line), alone: known.length === 1 && latest.alone,
+    // Loggen kan stemple den seneste lidt før en af de andre. Linjens tid er den, hvor alle er sket, så et tryk viser dem alle.
+    const all = latest.known == null ? null : Math.max(...known.map((p) => p.known ?? -Infinity));
+    const seen = { id, time: latest.time == null ? null : all ?? latest.time, known: all, latest: ridersOf(latest.line), alone: known.length === 1 && latest.alone,
       reason: known.every((p) => p.reason === latest.reason) ? latest.reason : null };
     if (!("parts" in base) || !base.parts?.length) return { ...base, ...seen };
     const of = known.map((p) => p.line as StoryLine);

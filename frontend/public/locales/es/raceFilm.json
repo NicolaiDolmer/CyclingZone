@@ -3,6 +3,8 @@
   "meta": "Un reproductor · la ruta es la línea de tiempo",
   "play": "Reproducir",
   "notTimed": "Sin medir",
+  "restNotTimed": "{groups, plural, one {# grupo más} other {# grupos más}} · {riders, plural, one {# ciclista} other {# ciclistas}} · Sin medir",
+  "restPartlyTimed": "{groups, plural, one {# grupo más} other {# grupos más}} · {riders, plural, one {# ciclista} other {# ciclistas}} · {same, select, yes {+{min}} other {+{min} a +{max}}} · {unmeasured, plural, one {# grupo sin medir} other {# grupos sin medir}}",
   "chaptersAria": "Capítulos",
   "chapter": {
     "start": "Salida",

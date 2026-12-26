@@ -96,6 +96,31 @@ test("grupper med samme årsag inden for to minutter er én linje, der vokser", 
   assert.equal(splits(4622)[0].id, splits(4672)[0].id, "samme linje, så fokus bliver stående");
 });
 
+test("et tryk på en samlet linje viser alle de grupper, linjen fortalte om", () => {
+  // Fronten er på km 65 kl. 5850. Loggen har stemplet de to delinger lige før, den sidste først.
+  const split = (group: string, rider: string, exact_km: number, exact_time: number): V6ClockEvent => ({ km: 80, type: "peloton_splits", params: { group_id: group, source_group_id: "peloton-0", rider_ids: [rider], cause: "climb_deficit", gap_seconds: 10, exact_km, exact_time } });
+  const log = (first: V6ClockEvent, second: V6ClockEvent): V6ClockEvent[] => [
+    { km: 0, type: "stage_start", params: { field_count: 20, distance_km: 100, profile_type: "mountain", exact_km: 0, exact_time: 0 } },
+    { km: 65, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 65, exact_time: 5850 } },
+    first, second,
+    { km: 80, type: "gap_update", params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 80, exact_time: 7200 } },
+    { km: 100, type: "finish", params: { exact_km: 100, exact_time: 9000 } },
+  ];
+  for (const [name, events, time] of [
+    ["samme sted", log(split("g-1", "p1", 65, 5849), split("g-2", "p2", 65, 5846)), 5849],
+    // Er den senere delt før den tidligere, modsiger loggen sig selv, og så står der ingen tid.
+    ["loggen modsiger sig selv", log(split("g-1", "p1", 64.99, 5849.05), split("g-2", "p2", 65, 5846)), null],
+  ] as const) {
+    const film = reportOf(events);
+    const [line] = only(film.report.at(100, Infinity), "split").map(story);
+    assert.equal(line.count, 2, name);
+    const to = film.report.film(line as unknown as V6OwnTimeLine);
+    const [clicked] = only(film.report.at(to.km, to.known_time as number), "split").map(story);
+    assert.equal(clicked.count, 2, `${name}: et tryk må ikke gøre linjen mindre`);
+    assert.equal(clicked.time, time, `${name}: tiden på linjen er uret efter et tryk`);
+  }
+});
+
 test("dine rytteres grupper får hver årsag sin linje, og en gruppe uden dokumenteret årsag får ingen forklaring", () => {
   const near = { source_group_id: "peloton-0", rider_ids: ["p3"], exact_time: 4632 };
   const causes = (second: Record<string, unknown>) => only(shownAt(reportOf(twoPlaces({ second: { ...near, ...second } }), ["p1", "p3"]), 5000), "split")

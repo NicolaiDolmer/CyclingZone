@@ -260,6 +260,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   function togglePlay() {
     setPassageCursor(null);
     if (playing) { setPlaying(false); return; }
+    // Er vinderen i mål, og mangler der stadig meldinger bagfra, viser Afspil dem i stedet for at starte forfra.
+    if (km >= D && ahead) return;
     // Reduceret bevægelse: Afspil hopper til næste kapitel i stedet for at rulle.
     if (prefersReducedMotion()) { setKm(v6NextChapter(chapters, km)?.km ?? D); return; }
     if (km >= D) { setKm(0); setOwnGapReadId(null); }
@@ -415,7 +417,9 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               })}
               {rest && (
                 <li className="flex min-h-11 items-center border-t border-cz-border py-1.5 text-xs tabular-nums text-cz-2 @xl:col-span-2">
-                  {t("stagePageV2.story.group.rest", { groups: rest.groups, riders: rest.riders, min: formatClock(rest.minGap), max: formatClock(rest.maxGap) })}
+                  {t(!rest.unmeasured ? "stagePageV2.story.group.rest" : rest.unmeasured === rest.groups ? "raceFilm:restNotTimed" : "raceFilm:restPartlyTimed", {
+                    groups: rest.groups, riders: rest.riders, unmeasured: rest.unmeasured, min: formatClock(rest.minGap), max: formatClock(rest.maxGap), same: rest.minGap === rest.maxGap ? "yes" : "no",
+                  })}
                 </li>
               )}
             </ul>

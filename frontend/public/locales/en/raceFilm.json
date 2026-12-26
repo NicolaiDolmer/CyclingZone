@@ -3,6 +3,8 @@
   "meta": "One player · the route is the timeline",
   "play": "Play",
   "notTimed": "Not timed",
+  "restNotTimed": "{groups, plural, one {# more group} other {# more groups}} · {riders, plural, one {# rider} other {# riders}} · Not timed",
+  "restPartlyTimed": "{groups, plural, one {# more group} other {# more groups}} · {riders, plural, one {# rider} other {# riders}} · {same, select, yes {+{min}} other {+{min} to +{max}}} · {unmeasured, plural, one {# group not timed} other {# groups not timed}}",
   "chaptersAria": "Chapters",
   "chapter": {
     "start": "Start",

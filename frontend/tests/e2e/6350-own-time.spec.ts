@@ -240,11 +240,15 @@ test("#6350: a tapped split time keeps your own gap when you could already read 
 test("#6350: tapping a message while the film plays stops the film there", async ({ page }) => {
   const { slider, film, rows } = await openFilm(page, mistvale());
   await slider.fill("60");
+  // Prøven styrer selv uret, så den måler det samme på en langsom maskine.
+  await page.clock.pauseAt(NOW);
   await page.getByRole("button", { name: /^Play/ }).click();
-  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(62);
+  await expect(page.getByRole("button", { name: /^Pause/ })).toHaveCount(1);
+  await page.clock.runFor(300);
+  await expect(slider).toHaveValue("63");
   await lineAt(rows, "km 50", "North").click();
   await expect(film).toContainText("km 51.4 · 1:17:02");
-  await page.evaluate(() => new Promise((done) => { setTimeout(done, 400); })); // fire trin, hvis den kørte videre
+  await page.clock.runFor(400); // fire trin, hvis den kørte videre
   await expect(film).toContainText("km 51.4 · 1:17:02");
   await expect(page.getByRole("button", { name: /^Play/ })).toHaveCount(1);
 });
@@ -267,6 +271,27 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   await expect(film).toContainText("km 100 · 2:30:50");
   await expect(groups.filter({ hasText: "North" })).toHaveCount(1);
   await expect(ring).toHaveCount(1);
+});
+
+test("#6350: behind the winner, Play brings the messages that are still missing instead of starting over", async ({ page }) => {
+  // To bliver sat ved km 99, efter at vinderen er i mål: North 2:30:50 og Calder ti minutter senere.
+  const split = (group: string, source: string, rider: string, exact_time: number): Event => ({ km: 99, type: "peloton_splits", params: { group_id: group, source_group_id: source, rider_ids: [rider], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time } });
+  const { slider, film, rows } = await openFilm(page, mistvale(twoPlaces([split("gruppetto-1002", "gruppetto-1000", "r3", 9050), split("gruppetto-1003", "chase-900", "r6", 9630)])));
+  const first = lineAt(rows, "km 99", "North");
+  const more = page.getByText("The rest of the stage follows as the film plays.");
+  await slider.fill("100");
+  const all = await rows.count();
+  await first.click();
+  await expect(film).toContainText("km 100 · 2:30:50");
+  await expect(rows).toHaveCount(all - 1);
+  await expect(more).toHaveCount(1);
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(slider).toHaveValue("100");
+  await expect(rows).toHaveCount(all);
+  await expect(more).toHaveCount(0);
+  // Nu er alt fortalt, så Afspil begynder forfra som ellers.
+  await page.getByRole("button", { name: /^Play/ }).click();
+  await expect(first).toHaveCount(0);
 });
 
 test("#6350: a tap shows the message's own time, also when the front's clock at that place is a little later", async ({ page }) => {
