@@ -13,7 +13,7 @@ const AUCTION_ID = "auction-window-8737";
 
 /** Auktionssiden, hvor man fører. Svaret sender et højere bud fra en anden. */
 async function openLeadingAuction(page: Page): Promise<() => void> {
-  await page.clock.setFixedTime(new Date(NOW));
+  await page.clock.install({ time: new Date(NOW) });
   await installNetworkMocks(page);
   await stabilizePage(page);
   const auction = {
@@ -55,19 +55,26 @@ async function openLeadingAuction(page: Page): Promise<() => void> {
   return () => send!();
 }
 
-async function dismissOverbid(page: Page) {
+/**
+ * Overbudt, og beskeden lukkes med et tryk. Beskeden fjerner sig selv efter få sekunder, så sidens
+ * ur står stille imens (#8505): en langsom maskine når altid at trykke, og beskeden kan kun
+ * forsvinde, fordi "Luk" virker.
+ */
+async function getOutbidAndDismiss(page: Page, outbid: () => void) {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
+  outbid();
   const toast = page.getByTestId("overbid-toast-stack");
   await expect(toast).toBeVisible();
   await toast.getByRole("button", { name: "Luk" }).click();
   await expect(toast).toBeHidden();
+  await page.clock.resume();
 }
 
 test("overbudsbeskeden kan lukkes, mens auktionens ark er åbent", async ({ page }) => {
   const outbid = await openLeadingAuction(page);
   const sheet = await openAuctionSheet(page, AUCTION_ID);
   await expect(sheet).toBeVisible();
-  outbid();
-  await dismissOverbid(page);
+  await getOutbidAndDismiss(page, outbid);
   await expect(sheet).toBeVisible();
 });
 
@@ -77,10 +84,10 @@ test("overbudsbeskeden kan lukkes, mens det fælles vindue er åbent", async ({ 
   await page.getByRole("button", { name: "Kontakt", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Kontakt" });
   await expect(dialog).toBeVisible();
-  outbid();
-  await dismissOverbid(page);
+  await getOutbidAndDismiss(page, outbid);
   await expect(dialog).toBeVisible();
-  expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  // Vinduet henter fokus tilbage i næste billede, når beskedens knap er væk.
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
 });
 
 const RIDERS = Array.from({ length: 8 }, (_, i) => ({ id: `r${i}`, name: `Rider ${i}`, primaryType: null, secondaryType: null, form: 50, fatigue: 10, injured: false }));
