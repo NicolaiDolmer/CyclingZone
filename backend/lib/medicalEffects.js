@@ -125,9 +125,10 @@ export function doctorSeasonAdvice(rider, season) {
 // ── IO: holdets bonus ─────────────────────────────────────────────────────────
 // Samme loader og samme fejlregler som træningsfaciliteten (#6596: en forbigående
 // fejl kaster ved retryOnTransient, ellers neutral = ingen afdeling).
-export async function loadTeamMedicalBonus(supabase, teamId, { retryOnTransient = false } = {}) {
+// `captureExceptionFn: null` = opvarmning (#8389): det rigtige kald melder fejlen.
+export async function loadTeamMedicalBonus(supabase, teamId, { retryOnTransient = false, captureExceptionFn = undefined } = {}) {
   if (!teamId) return 0;
-  const { facilityTier, staff } = await loadTrainingStaffContext(supabase, teamId, { retryOnTransient, track: "medical" });
+  const { facilityTier, staff } = await loadTrainingStaffContext(supabase, teamId, { retryOnTransient, track: "medical", captureExceptionFn });
   return medicalBonus(facilityTier, staff);
 }
 

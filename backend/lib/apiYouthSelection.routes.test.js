@@ -29,7 +29,10 @@ const RACE_SELECT_WITH_SQUAD = /\.from\("races"\)[\s\S]{0,600}?\.select\("[^"]*\
 
 test("#5843: GET selection henter races.squad og matcher truppens pulje", () => {
   const block = routeBlock('router.get("/races/:raceId/selection"');
-  assert.match(block, RACE_SELECT_WITH_SQUAD, "uden squad er ethvert løb et seniorløb");
+  // #9392: løbets opslag bor i selectionPageReads8389.js, så sidens opvarmning stiller samme spørgsmål.
+  assert.match(block, /await readSelectionRace\(db, req\.params\.raceId\)/);
+  const pageReads = readFileSync(new URL("./selectionPageReads8389.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.match(pageReads, RACE_SELECT_WITH_SQUAD, "uden squad er ethvert løb et seniorløb");
   assert.match(block, /const eligible = teamInRaceSquadPool\(\{ team: req\.team, race \}\);/);
 });
 
