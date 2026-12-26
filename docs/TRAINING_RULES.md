@@ -5,6 +5,7 @@
 - Løbets træning afregnes efter etapen alle dage, også på sæsonens sidste dato.
 - Resten af dagens træning kører ved Træn nu, ellers kl. 24. Trænes den efter skiftet, regnes den fra den nulstillede form og følger med ind i den nye sæson (ejer 18/12, fastholdt 26/12).
 - Rækkefølgen følger uret: en rytter uden hold på træningstidspunktet trænes ikke. En fri rytter, der hentes senere samme dag, trænes stadig.
+- Alle divisioner har de samme fem løbsdage på en dato, også en division der åbner sent på sæsonen og kun har løb på den sidste dato.
 
 ## Sidste dato før sæsonafslutning (#6898, ejer-go 19/10/2026)
 

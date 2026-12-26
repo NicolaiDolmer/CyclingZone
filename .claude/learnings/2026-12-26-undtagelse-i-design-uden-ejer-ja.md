@@ -9,3 +9,9 @@
 **Lære:** En afgrænsning, som en spiller kan mærke, er et ejerspørgsmål før byg. Læs afgrænsningerne i designet igennem ved go. En spillervendt kørsel, der springer over, skal kunne ses i loggen.
 
 **Prøver:** `trainingFinalDate9935.pglite.test.js`, `trainingSettleRaceSession7982.test.js`.
+
+## Følgefejl fundet i generalprøven samme dag
+
+En division åbnet 25/12 havde kun ét løb, på løbsdag 138. Dato-loftet beholdt 134-138, og forlængelsen til 139 fik ikke plads. Holdet fik andre fem løbsdage end alle andre, og købte ryttere havde allerede en kvittering for 134, så hele holdets dato gik i stå. Rettet i `gameDaySpansByDivision`: dage fra før divisionen fandtes må ikke fortrænge datoens sidste dag.
+
+**Lære:** Prøv kalenderregler med en division, der åbner dagen før sæsonens sidste dato. En generalprøve på ægte data fandt fejlen, ikke enhedsprøverne.
