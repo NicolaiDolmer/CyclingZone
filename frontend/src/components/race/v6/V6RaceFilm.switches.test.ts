@@ -216,6 +216,18 @@ test("#6350: har loggen aldrig målt en gruppe, mens den kørte for sig selv, st
   }
 });
 
+test("#8045: afstanden undervejs ved et tidligt angreb står i filmen, også når meldingen følger gruppens egen tid", () => {
+  const i = events.findIndex((e) => e.km === 90);
+  const log = logOf([...events.slice(0, i),
+    at(84, 7560, "gap_update", { group_id: "g-1", gap_seconds: 0 }), at(84, 7585, "gap_update", { group_id: "peloton-0", gap_seconds: 25 }),
+    at(88, 7920, "group_merged", { group_id: "g-1", into_group_id: "peloton-0", rider_ids: ["r3"] }), ...events.slice(i)]);
+  assert.match(text(true, 100, false, log), /km 80 2:00:00 3 attacks You km 84 2:06:00 3 has 25 seconds on his group\. /);
+  // Afstanden kendes først, når gruppen bagved er målt, og så er det den tid, der står.
+  assert.match(text(true, 100, true, log), /km 80 2:00:00 3 attacks You km 84 2:06:25 3 has 25 seconds on his group\. /);
+  assert.doesNotMatch(text(true, 84, true, log), /has 25 seconds/, "fronten er ved km 84, men gruppen bagved er ikke");
+  assert.doesNotMatch(text(false, 100, false, log), /has 25 seconds/, "slukket er filmen som i dag");
+});
+
 test("#6350: skærmlæserens svar på et tryk findes kun, når kontakten er tændt, og er tomt, til der er trykket", () => {
   for (const attack of [false, true]) {
     assert.doesNotMatch(markup(attack, 65), /role="status"/);
