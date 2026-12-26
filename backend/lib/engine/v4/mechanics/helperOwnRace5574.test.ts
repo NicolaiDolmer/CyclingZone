@@ -34,7 +34,7 @@ function rig(rows: Row[] = TEAM, opts: { orders?: string[]; profile?: string } =
   const rt = createOwnRace5574(order ? [order] : [], route, entrants);
   let index = 0;
   const out: string[] = [];
-  const events: Array<{ km: number; phase: unknown; reason: unknown; rider: unknown }> = [];
+  const events: Array<{ km: number; phase: unknown; reason: unknown; rider: unknown; leader?: unknown }> = [];
   let chasers: Record<string, "alone" | "assisted"> | undefined;
   const state = (groups: Array<[number, string[], Partial<RaceGroup>?]>): EngineState => ({
     groups: groups.map(([gap, ids, over], i) => ({ id: ids.includes("front") ? "main" : `g-${ids.join("-")}-${i}`, kind: "peloton", rider_ids: ids, gap_seconds: gap, cohesion: 1, ...over })),
@@ -42,14 +42,14 @@ function rig(rows: Row[] = TEAM, opts: { orders?: string[]; profile?: string } =
     ...(chasers ? { incident_chasers: chasers } : {}),
   } as unknown as EngineState);
   return {
-    rt: rt!, entrants, out, events,
+    rt: rt!, entrants, out, events, state,
     chase: (c: typeof chasers) => { chasers = c; },
     note: (groups: Parameters<typeof state>[0]) => noteBeforeIncidents5574(rt!, state(groups)),
     /** Naeste graense med dette gruppebillede. Returnerer dem, der koerer eget loeb. */
     at(groups: Parameters<typeof state>[0], times = 1): string[] {
       for (let i = 0; i < times; i++) {
         const segment = { from_km: index * STEP, to_km: (index + 1) * STEP, kind: "climb" } as Segment;
-        events.push(...advanceOwnRace5574(rt!, { state: state(groups), segment, segmentIndex: index }).map((e) => ({ km: e.km, phase: e.params.phase, reason: e.params.reason, rider: e.params.rider_id })));
+        events.push(...advanceOwnRace5574(rt!, { state: state(groups), segment, segmentIndex: index }).map((e) => ({ km: e.km, phase: e.params.phase, reason: e.params.reason, rider: e.params.rider_id, ...(e.params.leader_id ? { leader: e.params.leader_id } : {}) })));
         index += 1;
       }
       return [...ownRacePaused5574(rt!)].sort();
@@ -202,6 +202,25 @@ test("#5574 regel 6: kommer kaptajnen tilbage i gruppen, fortsaetter planen, og 
   assert.deepEqual(r.events.map((e) => [e.km, e.phase, e.reason]), [[15, "on", "dropped"], [25, "off", "captain_back"]]);
   assert.deepEqual(r.at(dropped), []);
   assert.deepEqual(r.at(dropped), ["h1"]);
+});
+
+test("#5574 linjen efter etapen navngiver den leder, der blev hjulpet i stedet, og kalder aldrig et udbrud for sent", () => {
+  const rows: Row[] = [...TEAM, { id: "co", role: "co_captain" }];
+  const withCo: Array<[number, string[]]> = [[0, ["front", "h1", "co"]], [GAP, ["cap"]]];
+  const raw = (r: ReturnType<typeof rig>, groups: Array<[number, string[], Partial<RaceGroup>?]>) => finishOwnRace5574(r.rt, r.state(groups), DISTANCE).map((e) => e.params);
+  const never = rig(rows);
+  never.at(together);
+  never.at(withCo, 3);
+  assert.deepEqual(raw(never, withCo), [{ rider_id: "h1", captain_id: "cap", phase: "none", reason: "other_leader", leader_id: "co" }]);
+  const stopped = rig(rows);
+  stopped.at(dropped, 4);
+  stopped.at(withCo);
+  assert.deepEqual(stopped.events.map((e) => [e.phase, e.leader]), [["on", undefined], ["off", "co"]]);
+  // Han sad foran i udbruddet: kaptajnen blev aldrig sat.
+  const ahead: Array<[number, string[], Partial<RaceGroup>?]> = [[0, ["h1"], { kind: "breakaway" }], [GAP, ["front", "cap"]]];
+  const away = rig();
+  away.at(ahead, 4);
+  assert.deepEqual(raw(away, ahead).map((p) => p.reason), ["captain_not_dropped"]);
 });
 
 test("#5574 virkning: fri rolle og Koer for resultatet overalt, ogsaa for en hjaelper uden plan; andre roeres ikke", () => {
