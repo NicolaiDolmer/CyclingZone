@@ -147,6 +147,7 @@ Nye computerryttere får tilfældige id'er i skiftet, og id'et afgør, om de sto
 | `B14` | Afregningen en gang til ændrede noget |
 | `B15` | Mindst én rytter, der ikke var på auktion, skiftede hold, blev fri eller fik ny kontrakt, mens auktionerne blev gjort op, eller da 10-minutters-oprydningen kørte bagefter (ja eller nej, ikke hvor mange) |
 | `T14` | Hvor længe auktionerne var lukket |
+| `L11`-`L22` i forberedelsen (`S1`, `S2`, `S3`) | Hvor en holdsession fejlede, da træningen fra dagens løb blev givet. Rækkefølgen står i `PLACES` i `inner/raceday.mjs`; `L22` er et ukendt sted. `S01`-`S12` ved siden af er fejlens slags. Antallet er sessioner |
 
 ### Løb (`RT`)
 

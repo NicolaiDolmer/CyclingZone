@@ -5,7 +5,7 @@
 //   --part=late     a rider sold and a free rider signed after the step: the night trains both, once
 // A number that would be green because there was nothing to look at is red instead.
 import { MANAGER } from './controls.mjs';
-import { argument, openDatabase, openGame, result, run, S6 } from './lib.mjs';
+import { argument, errorClass, openDatabase, openGame, result, run, S6 } from './lib.mjs';
 
 const DAY = '2026-12-26';
 const ON_DATE = (row) => `${row}.season_id = '${S6}' AND ${row}.tick_date = DATE '${DAY}'`;
@@ -55,12 +55,33 @@ const TOUCHED = `SELECT md5(string_agg(x, '|' ORDER BY x)) AS print FROM (SELECT
   UNION ALL SELECT (to_jsonb(a) - 'generated_at')::text FROM rider_derived_abilities a UNION ALL SELECT k.rider_id::text || k.game_day FROM training_rider_ticks k WHERE ${ON_DATE('k')}
   UNION ALL SELECT w.team_id::text || w.status || w.expected_rider_ids::text FROM training_date_work w WHERE ${ON_DATE('w')}) rows`;
 
-/** One run of the step, with the very command that is to be run on the day, and its own refusals. */
-async function runStep(supabase) {
-  const { settleFinalDateRaceSessions } = await import('/app/backend/scripts/settleFinalDateRaceSessions9935.mjs');
+/** Where a team's session can fail, in the game's own words. The log shows only the number: L11 is the first, L22 is none of them. */
+export const PLACES = ['register training date', 'daily condition commit', 'depart released riders', 'training date quarantine', 'training_day_runs', 'abilities',
+  'race condition ledger', 'recorded race load', 'Daily condition', 'riders load', 'condition'];
+export const placeOf = (message) => `L${11 + (PLACES.findIndex((words) => String(message).includes(words)) + 12) % 12}`;
+
+/** One number for each kind of error and one for each place, with how many sessions it stopped. */
+export function reportFailures(failures, report = result, kind = errorClass) {
+  const counts = new Map();
+  for (const { message } of failures) for (const check of [kind(new Error(message)), placeOf(message)]) counts.set(check, (counts.get(check) ?? 0) + 1);
+  for (const [check, count] of counts) report(check, count);
+}
+
+/**
+ * One run of the step, with the very command that is to be run on the day, and its own refusals. The command stops with an error when a
+ * team's session failed. Here the failures are counted by kind, and the rest of the case is tried: K20 is red all the same.
+ */
+const gameStep = async () => ({ command: (await import('/app/backend/scripts/settleFinalDateRaceSessions9935.mjs')).settleFinalDateRaceSessions,
+  sessions: (await import('/app/backend/lib/trainingSettleRaceSession7982.js')).runRaceSessionSettlement });
+export async function runStep(supabase, parts = null, report = result) {
+  const { command, sessions } = parts ?? await gameStep();
+  let summary = null;
   const started = performance.now();
-  const answer = await settleFinalDateRaceSessions({ supabase, now: new Date(), execute: true });
+  const settleAll = async (options) => { summary = await sessions(options); return summary; };
+  const answer = await command({ supabase, now: new Date(), execute: true, settle: settleAll })
+    .catch((error) => { if (summary?.failed > 0) return summary; throw error; });
   console.log('step', answer);
+  if (answer.failed > 0) reportFailures(answer.failures, report);
   return { answer, seconds: (performance.now() - started) / 1000 };
 }
 
@@ -98,11 +119,12 @@ export async function proof(db, report = result) {
     + (SELECT (count(*) = 0)::int FROM rehearsal.early_receipts e JOIN training_condition_settlements s ON s.rider_id = e.rider_id AND ${ON_DATE('s')})`));
   report('K22', await db.count(`SELECT count(*) FROM training_date_work w JOIN teams t ON t.id = w.team_id WHERE ${ON_DATE('w')} AND ${MANAGER} AND w.team_id NOT IN (SELECT team_id FROM rehearsal.aside_today)
     AND (w.status = 'needs_reconciliation' OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(w.quarantine_evidence, '[]')) q WHERE q ->> 'kind' IS DISTINCT FROM 'departed'))`));
-  // Riders without a team now who raced for one: their abilities are what they were right after the step.
+  // Riders without a team now who raced for one: the night trains them no more. Their abilities cannot be compared with those from before
+  // the cutover: the change of season itself develops and ages every rider. What the night did is in its receipts.
   const left = `rehearsal.early_receipts e JOIN riders r ON r.id = e.rider_id AND r.team_id IS NULL AND NOT r.is_retired`;
   if (await db.count(`SELECT count(*) FROM ${left}`) === 0) report('K23', 0, 0, 'skip');
-  else report('K23', await db.count(`SELECT count(DISTINCT e.rider_id) FROM ${left} JOIN rehearsal.rider_derived_abilities_before b ON b.rider_id = r.id LEFT JOIN rider_derived_abilities a ON a.rider_id = r.id
-    WHERE (to_jsonb(a) - 'generated_at' - 'updated_at') IS DISTINCT FROM (to_jsonb(b) - 'generated_at' - 'updated_at')`));
+  else report('K23', await db.count(`SELECT count(DISTINCT e.rider_id) FROM ${left} JOIN training_rider_ticks k ON k.rider_id = r.id AND ${ON_DATE('k')}
+    JOIN season_cutover_readiness c ON c.from_season_id = k.season_id AND k.created_at >= c.opened_at`));
   // The teams that were moved to another division, and have riders who raced: each is settled. No such team is red.
   const moved = `teams t JOIN rehearsal.teams_before b ON b.id = t.id AND b.league_division_id IS DISTINCT FROM t.league_division_id JOIN (SELECT DISTINCT team_id FROM rehearsal.early_receipts) e ON e.team_id = t.id`;
   report('K24', await db.count(`SELECT count(*) FROM ${moved}`) === 0 ? 1
