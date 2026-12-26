@@ -1196,7 +1196,9 @@ function leavingState({ sold = false, released = null, entered = true, locked = 
   return {
     seasons: ACTIVE_SEASONS, race_stage_profiles: [], rider_derived_abilities: [],
     riders: [rider("locked", sold ? { pending_team_id: "buyer" } : {}), rider("mate"), rider("fresh")],
-    rider_condition: injured ? [{ rider_id: "locked", form: 50, fatigue: 0, injured_until: "2026-12-31" }] : [],
+    // prepareSelectionChange giver ikke sit `now` videre til skadestjekket, som derfor bruger dagens dato.
+    // En skade uden udløb gør prøven uafhængig af uret (hard rule 16, #8891).
+    rider_condition: injured ? [{ rider_id: "locked", form: 50, fatigue: 0, injured_until: "9999-12-31" }] : [],
     race_entries: [...(entered ? [entry("locked", "helper")] : []), entry("mate", "captain")],
     race_stage_schedule: [{ race_id: "race1", stage_number: 1, game_day: 3, scheduled_at: "2026-10-29T13:00:00Z" }],
     training_train_now_locks: locked ? [{ rider_id: "locked", team_id: "t1", tick_date: "2026-10-29", pressed_at: "2026-10-29T10:00:00Z", instant_entry_snapshot: { raceIds: knownRaces } }] : [],
