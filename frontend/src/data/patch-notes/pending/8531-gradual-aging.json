@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "flag": "gradual_aging_8531",
+      "topic": "Riders",
+      "area": "development",
+      "en": {
+        "title": "Older riders decline a little at a time",
+        "body": "Riders from around 30 no longer lose all their points at the season change. The points fall one at a time through the season, and you see each one in the rider's development log."
+      },
+      "da": {
+        "title": "Ældre ryttere falder lidt ad gangen",
+        "body": "Ryttere omkring 30 år og opefter mister ikke længere alle deres point ved sæsonskiftet. Pointene falder ét ad gangen gennem sæsonen, og du ser hvert fald i rytterens udviklingslog."
+      },
+      "refs": [
+        8531
+      ]
+    }
+  ]
+}
