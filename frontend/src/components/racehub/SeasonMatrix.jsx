@@ -67,7 +67,7 @@ const LOCK_HATCH_IMAGE = `url("data:image/svg+xml,${encodeURIComponent(
  *   onData?: (snapshot: any) => void, needSquadCount?: number | null, injuredIn?: (race: any, riderIds: string[]) => number, injuryNote?: (riderId: string) => string | null, readOnlyText?: string,
  *   renderGrid?: (cells: any) => any, noProblemsNote?: any }} props
  */
-export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuredIn, injuryNote, readOnlyText, renderGrid: renderGridProp, noProblemsNote }) {
+export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, onSaved, lens: lensProp, problemsOnly: problemsOnlyProp, embedded = false, onOpenRace, onData, needSquadCount, injuredIn, injuryNote, readOnlyText, renderGrid, noProblemsNote }) {
   const { t, i18n } = useTranslation("races");
   const [data, setData] = useState(/** @type {any} */ (null));
   const [loading, setLoading] = useState(true);
@@ -337,9 +337,9 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
   const mobileWindow = mobileRaceWindow(dayColumns, selectedMobileRace?.id, mobileStart);
   const visibleRiders = riders.filter((r) => !problemsOnly || problems.affectedRiderIds.has(r.id) || races.some((race) => problems.affectedRaceIds.has(race.id) && roleOf(draftByRace.get(race.id), r.id) != null));
 
-  // Uden noProblemsNote (den gamle side) staar det tomme gitter som foer.
-  const noProblemRiders = !!noProblemsNote && problemsOnly && riders.length > 0 && visibleRiders.length === 0;
-  const renderGrid = noProblemRiders ? undefined : renderGridProp;
+  // Uden noProblemsNote (den gamle side) staar det tomme gitter som foer. Efter en fejlet gemning bliver
+  // gitteret ogsaa, saa loebet med fejlen er markeret.
+  const noProblemRiders = !!noProblemsNote && problemsOnly && riders.length > 0 && problems.count === 0 && !saveError;
 
   function setRaceDraft(raceId, updater) {
     setDraftByRace((prev) => {
@@ -472,7 +472,8 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
       {/* #5124, ejerens A-go 28/9: mobil beholder rytter × løbsdag, men ét løb
           og tre løbsdage ad gangen. Dato og game_day vises hver for sig.
           Samme draft, popover og Save plan bruges på begge layouts. */}
-      {renderGrid?.({
+      {/* Skjult og ikke fjernet, saa Rutematch beholder sin plads og sit valgte loeb. */}
+      {renderGrid && <div hidden={noProblemRiders}>{renderGrid({
         roleOf: (raceId, riderId) => roleOf(draftByRace.get(raceId), riderId),
         roleLetter: (role) => ROLE_LETTER[role],
         roleLabel: (role) => t(`tacticsOrders.roleLabel.${role}`),
@@ -488,7 +489,7 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, o
         open: openCellPopover,
         // "Kun problemer": de samme ryttere som i matrixen.
         visibleRiderIds: new Set(visibleRiders.map((r) => r.id)),
-      })}
+      })}</div>}
       {noProblemRiders && noProblemsNote}
       {mobileView && !renderGrid && !noProblemRiders && (
       <div data-testid="season-matrix-mobile" className="sm:hidden rounded-cz border border-cz-border bg-cz-card min-w-0">

@@ -328,8 +328,8 @@
     "legendLabel": "Cellerne:",
     "legendEmpty": "Ikke udtaget. Tryk for at udtage",
     "noProblems": {
-      "title": "Ingen ryttere har problemer.",
-      "description": "Ingen er udtaget til to løb på samme dage, og ingen trup er for stor.",
+      "title": "Ingen ryttere at vise.",
+      "description": "“Kun problemer” viser ryttere, der er udtaget til to løb på samme dage, og trupper, der er for store.",
       "showAll": "Vis alle ryttere"
     }
   },

@@ -30,10 +30,17 @@ for (const lens of ["entries", "routeMatch", "load"]) {
     await open(page, lens);
     await expect(grid(page).first()).toBeVisible();
     await expect(note(page)).toHaveCount(0);
-    const scroller = page.getByTestId("season-matrix-desktop");
+    // Det gitter, spilleren ser: rul til en anden plads end startpladsen, og find den igen bagefter.
+    const scroller = page.getByTestId(lens === "routeMatch" ? "season-route-grid" : "season-matrix-desktop");
+    const scrolls = await scroller.evaluate((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 40);
+    if (scrolls) await scroller.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    await page.waitForTimeout(150);
     const at = await scroller.evaluate((el) => el.scrollLeft);
+    if (lens === "routeMatch" && scrolls) expect(at).toBeGreaterThan(0);
+    const menu = page.getByTestId("season-matrix-entries").locator("select").locator("visible=true");
+    const picked = await menu.evaluateAll((all) => all.map((el) => (el as HTMLSelectElement).value));
     await filter(page).click();
-    await expect(note(page)).toContainText("Ingen er udtaget til to løb på samme dage");
+    await expect(note(page)).toContainText("viser ryttere, der er udtaget til to løb på samme dage");
     await expect(grid(page)).toHaveCount(0);
     // Løb uden fuld trup står fortsat under matrixen, så forklaringen ikke lyder som "alt er klar".
     await expect(page.getByTestId("season-matrix-footer")).toContainText("mangler en trup");
@@ -44,6 +51,7 @@ for (const lens of ["entries", "routeMatch", "load"]) {
     await expect(filter(page)).toHaveAttribute("aria-pressed", "false");
     await expect(filter(page)).toBeFocused();
     expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(at);
+    expect(await menu.evaluateAll((all) => all.map((el) => (el as HTMLSelectElement).value))).toEqual(picked);
   });
 }
 

@@ -328,8 +328,8 @@
     "legendLabel": "Celdas:",
     "legendEmpty": "No seleccionado. Toca para seleccionar",
     "noProblems": {
-      "title": "Ningún corredor tiene problemas.",
-      "description": "Nadie está seleccionado en dos carreras los mismos días y ningún equipo es demasiado grande.",
+      "title": "No hay corredores que mostrar.",
+      "description": "“Solo problemas” muestra los corredores seleccionados en dos carreras los mismos días y los equipos demasiado grandes.",
       "showAll": "Ver todos los corredores"
     }
   },

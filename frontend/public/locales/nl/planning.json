@@ -328,8 +328,8 @@
     "legendLabel": "Cellen:",
     "legendEmpty": "Niet geselecteerd. Tik om te selecteren",
     "noProblems": {
-      "title": "Geen enkele renner heeft problemen.",
-      "description": "Niemand is geselecteerd voor twee koersen op dezelfde dagen en geen enkele selectie is te groot.",
+      "title": "Geen renners om te tonen.",
+      "description": "“Alleen problemen” toont renners die voor twee koersen op dezelfde dagen zijn geselecteerd en selecties die te groot zijn.",
       "showAll": "Alle renners tonen"
     }
   },

@@ -328,8 +328,8 @@
     "legendLabel": "Cases :",
     "legendEmpty": "Non sélectionné. Touche pour sélectionner",
     "noProblems": {
-      "title": "Aucun coureur n’a de problème.",
-      "description": "Personne n’est sélectionné pour deux courses les mêmes jours, et aucune équipe n’est trop grande.",
+      "title": "Aucun coureur à afficher.",
+      "description": "“Problèmes uniquement” affiche les coureurs sélectionnés pour deux courses les mêmes jours et les équipes trop grandes.",
       "showAll": "Voir tous les coureurs"
     }
   },
