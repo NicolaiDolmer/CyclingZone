@@ -381,7 +381,7 @@ export async function flushParkedRider(supabase, rider, { notifyTeamOwner, flush
   // #6801: noegle + parametre; arrival = { reason, raceName? } i stedet for en dansk sætning.
   const notice = buildKeyedNotification({
     titleCode: "notif.riderArrived.title",
-    messageCode: ARRIVED_MESSAGE_CODES.get(rider.squad) ?? "notif.riderArrived.message",
+    messageCode: ARRIVED_MESSAGE_CODES.get(rider.squad ?? "") ?? "notif.riderArrived.message",
     messageParams: { riderName, reason: arrival?.reason ?? "other", raceName: arrival?.raceName ?? "" },
     metadata: { riderId: rider.id },
   });
