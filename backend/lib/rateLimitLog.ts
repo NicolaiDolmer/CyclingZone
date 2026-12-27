@@ -4,7 +4,7 @@
  * Før loggede kun én af grænserne, så de fleste afvisninger var usynlige. Nu samles de pr. minut til én
  * linje pr. grænse, metode og rutemønster: `[rate-limit] 429 market-write POST /api/transfers count='7'`.
  * Citationstegnene er med vilje: railway-log-watch fjerner tekst i citationstegn, så samme rute giver
- * samme fejltype uanset antal.
+ * samme fejltype uanset antal. Vagten lægger tallene sammen, så tærsklen gælder afviste kald, ikke linjer.
  *
  * Linjen må aldrig indeholde token, IP, bruger-id eller et rigtigt id fra stien. Derfor skrives kun ord,
  * der findes i en registreret rute. Alt andet bliver til `:id`, og en helt ukendt sti til `unmatched`.
@@ -54,12 +54,12 @@ export function routePattern(req: LimitedRequest): string {
   return `/${segments.map((segment) => (words.has(segment) ? segment : ":id")).join("/")}`.slice(0, 80);
 }
 
-export function flushRateLimitLog(write: (line: string) => void = console.warn) {
+export function flushRateLimitLog() {
   if (timer) clearTimeout(timer);
   timer = null;
   const lines = [...counts];
   counts.clear();
-  for (const [key, count] of lines) write(`[rate-limit] 429 ${key} count='${count}'`);
+  for (const [key, count] of lines) console.warn(`[rate-limit] 429 ${key} count='${count}'`);
 }
 
 export function logRateLimited(limiter: string, req: LimitedRequest) {

@@ -3,12 +3,18 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import express from "express";
 import { MOUNT_WORDS, flushRateLimitLog, learnRouteWords, logRateLimited, routePattern } from "./rateLimitLog.ts";
-import { normalizeBucket } from "../../scripts/ops/railway-log-watch.mjs";
+import { aggregate, computeFindings } from "../../scripts/ops/railway-log-watch.mjs";
 
 const UUID = "0b0e7a52-1111-4222-8333-944455556666";
 const flush = () => {
   const lines: string[] = [];
-  flushRateLimitLog((line) => lines.push(line));
+  const original = console.warn;
+  console.warn = (line: string) => void lines.push(line);
+  try {
+    flushRateLimitLog();
+  } finally {
+    console.warn = original;
+  }
   return lines;
 };
 const router = express.Router();
@@ -41,9 +47,16 @@ test("et angreb med mange stier giver højst 51 linjer", () => {
   assert.equal(lines.at(-1), "[rate-limit] 429 other other other count='450'");
 });
 
-test("logvagten ser samme rute som samme fejltype, uanset antallet", () => {
-  const bucket = (n: number) => normalizeBucket(`429 page GET /api/riders/:id count='${n}'`);
-  assert.equal(bucket(3), bucket(4821));
+test("logvagten slår alarm ved et kort udfald: den tæller afviste kald, ikke linjer", () => {
+  flush();
+  for (let i = 0; i < 30; i += 1) logRateLimited("api-baseline", { method: "GET", originalUrl: "/api/riders/x" });
+  const first = flush();
+  logRateLimited("api-baseline", { method: "GET", originalUrl: "/api/riders/y" });
+  const rows = aggregate([...first, ...flush()].map((message) => ({ message, level: "info" })));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].cnt, 31);
+  const config = JSON.parse(readFileSync(new URL("../../scripts/ops/railway-log-thresholds.json", import.meta.url), "utf8"));
+  assert.equal(computeFindings(rows, rows, config).spikes.length, 1);
 });
 
 test("alle faste ord i router.use-stier er kendt af loggen", () => {

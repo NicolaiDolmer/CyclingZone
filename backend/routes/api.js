@@ -636,7 +636,7 @@ import {
   dmActionLimiter,
   userOrIpKey,
 } from "../lib/rateLimiters.js";
-import { API_BACKGROUND_PER_MINUTE, API_NON_ACTION_PER_MINUTE, API_TOTAL_PER_MINUTE, quotaClass } from "../lib/apiQuotaShares.ts";
+import { API_BACKGROUND_PER_MINUTE, API_NON_ACTION_PER_MINUTE, API_TOTAL_PER_MINUTE, MinuteStore, quotaClass } from "../lib/apiQuotaShares.ts";
 import { learnRouteWords, logRateLimited } from "../lib/rateLimitLog.ts";
 import {
   cached,
@@ -747,6 +747,7 @@ const quotaRejected = (name) => (req, res) => {
 const apiBackgroundLimiter = rateLimit({
   windowMs: 60_000,
   limit: API_BACKGROUND_PER_MINUTE,
+  store: new MinuteStore(), // samme ur i alle tre, se apiQuotaShares.ts
   standardHeaders: false,
   legacyHeaders: false,
   keyGenerator: userOrIpKey,
@@ -756,6 +757,7 @@ const apiBackgroundLimiter = rateLimit({
 const apiNonActionLimiter = rateLimit({
   windowMs: 60_000,
   limit: API_NON_ACTION_PER_MINUTE,
+  store: new MinuteStore(), // samme ur i alle tre, se apiQuotaShares.ts
   standardHeaders: false,
   legacyHeaders: false,
   keyGenerator: userOrIpKey,
@@ -765,6 +767,7 @@ const apiNonActionLimiter = rateLimit({
 const apiBaselineLimiter = rateLimit({
   windowMs: 60_000,
   limit: API_TOTAL_PER_MINUTE,
+  store: new MinuteStore(), // samme ur i alle tre, se apiQuotaShares.ts
   standardHeaders: "draft-7",
   legacyHeaders: false,
   keyGenerator: userOrIpKey,
@@ -14732,7 +14735,7 @@ router.get("/finance/loans", requireAuth, async (req, res) => {
 });
 
 // GET /api/me/locked-sales — #6181: saelgers laaste salgspenge for eget hold (menu, dashboard, Oekonomi)
-router.get("/me/locked-sales", requireAuth, presencePulseLimiter, async (req, res) => {
+router.get("/me/locked-sales", requireAuth, pageLimiter, async (req, res) => {
   try {
     if (!req.team) return res.json({ total: 0, sales: [] });
     res.json(await loadLockedSalesForTeam(supabase, req.team.id));
@@ -17441,7 +17444,7 @@ router.get("/messages/conversations", requireAuth, pageLimiter, async (req, res)
 });
 
 // GET /api/messages/unread-count — billig kilde til nav-badgen.
-router.get("/messages/unread-count", requireAuth, pageLimiter, async (req, res) => {
+router.get("/messages/unread-count", requireAuth, presencePulseLimiter, async (req, res) => {
   try {
     const { status, body } = await getUnreadSummary({ supabase, userId: req.user.id });
     res.status(status).json(body);

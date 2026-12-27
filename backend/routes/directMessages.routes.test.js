@@ -48,7 +48,7 @@ test("alle DM-ruter er rate-limitede, ogsaa laesningerne", () => {
   for (const signature of READ_ROUTES) {
     assert.match(
       routeBlock(signature, 200),
-      /pageLimiter/,
+      /(?:pageLimiter|presencePulseLimiter)/,
       `${signature} skal have en rate-limiter`,
     );
   }

@@ -8,10 +8,19 @@ import {
   boardWriteLimiter,
   marketWriteLimiter,
   presencePulseLimiter,
+  retryAfterSeconds,
   __testing__,
 } from "./rateLimiters.js";
 
 const { buildLimiter, userOrIpKey } = __testing__;
+
+test("retryAfterSeconds er den ventetid, der er tilbage, ikke hele vinduet (#9369)", () => {
+  const left = (ms) => retryAfterSeconds({ rateLimit: { resetTime: new Date(Date.now() + ms) } }, 60_000);
+  assert.equal(left(19_900), 20);
+  assert.equal(left(-5), 1);
+  assert.equal(left(90_000), 60);
+  assert.equal(retryAfterSeconds({}, 60_000), 60);
+});
 
 function startApp(app) {
   return new Promise((resolve) => {

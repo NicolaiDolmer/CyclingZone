@@ -1,5 +1,5 @@
 // #9369: mange åbne faner må aldrig få en spillers egen handling afvist.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { readFileSync } from "node:fs";
@@ -29,7 +29,9 @@ const routes = [...source.matchAll(/^router\.(get|post|put|patch|delete)\("([^"]
 }));
 
 /** Kører den rigtige kode fra api.js for de fælles grænser og de rigtige grænser pr. rute. */
-async function withApi(run: (send: (call: string, user?: string, ip?: string) => Promise<any>, seen: () => number) => Promise<void>, onlyTotal = false) {
+async function withApi(run: (send: (call: string, user?: string, ip?: string, retry?: boolean) => Promise<any>, seen: () => number) => Promise<void>, onlyTotal = false) {
+  // Uret styres, så et minutskift midt i en prøve ikke afgør udfaldet.
+  mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 27, 11, 43, 5) });
   const app = express();
   app.set("trust proxy", 1);
   const start = source.indexOf("const quotaRejected");
@@ -38,9 +40,9 @@ async function withApi(run: (send: (call: string, user?: string, ip?: string) =>
   let block = source.slice(start, end) + "router.use(apiBaselineLimiter);";
   if (onlyTotal) block = block.replace("router.use(apiBackgroundLimiter);", "").replace("router.use(apiNonActionLimiter);", "");
   new Function(
-    "router", "rateLimit", "userOrIpKey", "logRateLimited", "retryAfterSeconds", "quotaClass",
+    "router", "rateLimit", "userOrIpKey", "logRateLimited", "retryAfterSeconds", "quotaClass", "MinuteStore",
     "API_BACKGROUND_PER_MINUTE", "API_NON_ACTION_PER_MINUTE", "API_TOTAL_PER_MINUTE", block,
-  )(app, rateLimit, limiters.userOrIpKey, () => {}, limiters.retryAfterSeconds, shares.quotaClass,
+  )(app, rateLimit, limiters.userOrIpKey, () => {}, limiters.retryAfterSeconds, shares.quotaClass, shares.MinuteStore,
     shares.API_BACKGROUND_PER_MINUTE, shares.API_NON_ACTION_PER_MINUTE, shares.API_TOTAL_PER_MINUTE);
   let reachedAuth = 0;
   const users = new Set<string>();
@@ -59,13 +61,13 @@ async function withApi(run: (send: (call: string, user?: string, ip?: string) =>
   await new Promise((resolve) => server.once("listening", resolve));
   const port = (server.address() as { port: number }).port;
   const agent = new http.Agent({ keepAlive: true });
-  const send = (call: string, user = "", ip = "198.51.100.1") => new Promise<any>((resolve, reject) => {
+  const send = (call: string, user = "", ip = "198.51.100.1", retry = false) => new Promise<any>((resolve, reject) => {
     const [method, path] = call.split(" ");
     if (user) users.add(user);
     const req = http.request({ host: "127.0.0.1", port, method, path, agent, headers: { "x-forwarded-for": ip, ...(user && { "x-user": user }) } }, (res) => {
       let body = "";
       res.on("data", (chunk) => (body += chunk));
-      res.on("end", () => resolve({ status: res.statusCode, limiter: JSON.parse(body).limiter }));
+      res.on("end", () => resolve({ status: res.statusCode, limiter: JSON.parse(body).limiter, ...(retry && { retry: res.headers["retry-after"] }) }));
     });
     req.on("error", reject);
     req.end();
@@ -76,6 +78,7 @@ async function withApi(run: (send: (call: string, user?: string, ip?: string) =>
     for (const user of users) for (const limiter of Object.values(LIMITERS)) limiter?.resetKey?.(`u:${user}`);
     agent.destroy();
     server.close();
+    mock.timers.reset();
   }
 }
 
@@ -96,6 +99,30 @@ for (const tabs of [30, 60]) {
     });
   });
 }
+
+test("pladsen til handlinger holder også, når siden henter på begge sider af et skift", async () => {
+  // Fundet i den uafhængige kontrol: startede grænserne hver sit minut, kunne siden hente to kvoter i ét af dem.
+  await withApi(async (send) => {
+    const reads = async (n: number) => { for (let i = 0; i < n; i += 1) await send("GET /teams/x", "s"); };
+    await send("POST /training/r1", "s"); // 0 s: starter kun den samlede grænse
+    mock.timers.tick(3_000);
+    await reads(1); // 3 s: starter grænsen for hentninger
+    mock.timers.tick(58_000);
+    await send("POST /training/r1", "s"); // 61 s: nyt minut for den samlede grænse
+    await reads(600);
+    mock.timers.tick(3_000);
+    await reads(600); // 64 s: nyt minut for hentninger
+    for (let i = 0; i < 20; i += 1) assert.equal((await send(EXTEND, "s")).status, 200);
+  });
+});
+
+test("Retry-After er tiden til næste minut", async () => {
+  await withApi(async (send) => {
+    mock.timers.tick(35_000);
+    for (let i = 0; i < 540; i += 1) await send("GET /teams/x", "s");
+    assert.deepEqual(await send("GET /teams/x", "s", undefined, true), { status: 429, limiter: "api-read", retry: "20" });
+  });
+});
 
 test("14 rytterfaner på et minut giver ingen afvisning (før blev fane 14 ramt)", async () => {
   await withApi(async (send) => {

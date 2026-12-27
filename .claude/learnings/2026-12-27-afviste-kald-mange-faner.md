@@ -23,3 +23,5 @@ Kun én af grænserne skrev i loggen. De fleste afvisninger var usynlige, indtil
 ## Lærdom
 - En POST er ikke altid en handling. Hentninger sendt som POST fyldte først den plads, der var holdt fri. Prøven med 60 faner fangede det.
 - Afprøv kvoter med målte kald, ikke med skøn.
+- Grænser, der bygger på hinanden, skal skifte minut samtidig. Første udgave havde tre ure, og pladsen til handlinger kunne bruges op ved et skift. Den uafhængige kontrol fandt det.
+- Tjek, at en ny prøve fejler uden rettelsen. Første prøve af urene bestod også med fejlen.

@@ -9,6 +9,8 @@
  * Kontakter (feature-flags, display-flags) er bevidst IKKE background: uden dem kan en fane vise
  * noget andet, end spilleren skal se.
  */
+import type { Store } from "express-rate-limit";
+
 export type QuotaClass = "background" | "read" | "action";
 
 export const API_TOTAL_PER_MINUTE = 600;
@@ -29,6 +31,7 @@ const BACKGROUND = new Set([
 ]);
 
 const READS_SENT_AS_POST = new Set([
+  "POST /collect",
   "POST /login-streak",
   "POST /riders/names",
   "POST /riders/extend-contracts/quote",
@@ -48,4 +51,50 @@ export function quotaClass(method: string, path: string): QuotaClass {
   if (BACKGROUND.has(key)) return "background";
   if (method === "GET" || method === "HEAD" || READS_SENT_AS_POST.has(key)) return "read";
   return "action";
+}
+
+/**
+ * Tæller, der nulstilles, når klokken skifter minut. De tre fælles grænser skal bruge den, for så skifter
+ * de samtidig. Bibliotekets egen tæller starter ved det første kald, hver grænse ser. Vinduerne kan så være
+ * forskudt, og siden kan hente en hel kvote på hver side af et skift og bruge pladsen til handlinger.
+ */
+export class MinuteStore implements Store {
+  localKeys = true;
+  #windowMs = 60_000;
+  #window = -1;
+  #hits = new Map<string, number>();
+
+  init(options: { windowMs: number }) {
+    this.#windowMs = options.windowMs;
+  }
+
+  #roll() {
+    const current = Math.floor(Date.now() / this.#windowMs);
+    if (current !== this.#window) {
+      this.#window = current;
+      this.#hits.clear();
+    }
+    return new Date((current + 1) * this.#windowMs);
+  }
+
+  increment(key: string) {
+    const resetTime = this.#roll();
+    const totalHits = (this.#hits.get(key) ?? 0) + 1;
+    this.#hits.set(key, totalHits);
+    return { totalHits, resetTime };
+  }
+
+  decrement(key: string) {
+    this.#roll();
+    const hits = this.#hits.get(key) ?? 0;
+    if (hits > 0) this.#hits.set(key, hits - 1);
+  }
+
+  resetKey(key: string) {
+    this.#hits.delete(key);
+  }
+
+  resetAll() {
+    this.#hits.clear();
+  }
 }
