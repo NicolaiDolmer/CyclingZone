@@ -1001,11 +1001,13 @@ export async function run({
   }
   const blockPath = blockFile ?? join(repoRoot, BLOCK_RELATIVE);
   let block = readBlock(blockPath);
+  let deploy = null; // #8665: svaret om udlaegningen, mens toget er laast (til merge-vagten)
   if (block) {
     const verified = checkMain({ repo: opts.repo });
     if (!verified.ok) {
       log(`  LAAST: #${block.pr} sluttede med exit ${block.exit} (${block.at}); main er ikke verificeret (${verified.reason}). Ingen nye merges.`);
-      try { healDeploy({ repo: opts.repo, verified, dryRun: opts.dryRun, log }); } catch (err) { log(`  Genforespoergslen fejlede (${err?.message ?? err}); laasen staar.`); }
+      deploy = { action: 'none', headSha: verified.headSha, runId: verified.run?.id };
+      try { deploy.action = healDeploy({ repo: opts.repo, verified, dryRun: opts.dryRun, log }); } catch (err) { log(`  Genforespoergslen fejlede (${err?.message ?? err}); laasen staar.`); }
     } else {
       log(`  Laasen fra #${block.pr} haeves: ${verified.reason}.`);
       if (!opts.dryRun) { try { unlinkSync(blockPath); } catch { /* allerede vaek */ } }
@@ -1024,7 +1026,7 @@ export async function run({
   log(`  ${evaluations.length} aabne PR'er vurderet, ${evaluations.filter((x) => x.ready).length} klar.`);
   for (const e of evaluations.filter((x) => x.ready)) log(`  #${e.number} klar: ${e.reason}${e.classification ? ` [${e.classification}]` : ''}`);
   // Merge-vagten (#8331): PR'er med ejer-markoer der staar stille; fail-soft.
-  try { guard({ evaluations, repo: opts.repo, repoRoot, now, dryRun: opts.dryRun, log }); } catch (err) { log(`  MERGE-VAGT fejlede (${err?.message ?? err}).`); }
+  try { guard({ evaluations, repo: opts.repo, repoRoot, now, dryRun: opts.dryRun, deploy, log }); } catch (err) { log(`  MERGE-VAGT fejlede (${err?.message ?? err}).`); }
   try { notifyStalls({ evaluations, repo: opts.repo, repoRoot, now, dryRun: opts.dryRun, log }); }
   catch { log('  Stilstandsbeskeder kunne ikke afstemmes.'); }
   // Gen-bestilling af Codex-review paa et flyttet hoved (#7654); fail-soft, flytter aldrig en markoer.

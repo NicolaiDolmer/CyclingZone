@@ -26,6 +26,10 @@
 // Vagten er tavs, til det, den venter paa, er faerdigt; saa melder den "kan fortsaette
 // nu". Uden begrundelse melder den efter 24 timer. Den beder aldrig om at spoerge ejeren.
 //
+// Overset udlaegning (#8665, ejer 24/12 "Kun give besked"): har Railway ikke registreret det
+// merge, toget er laast paa, melder vagten det straks til merge-sessionen og een gang pr. merge
+// paa samlelisten #9056. Den udlaegger aldrig noget; det kraever ejerens ja.
+//
 // CLI (til Stop-hooken; exit altid 0):
 //   node scripts/merge-guard.mjs hook-lines [--file <sti>] [--now-epoch <sek>]
 //        [--session-id <id>] [--branch <gren>] [--seen-file <sti>]
@@ -63,6 +67,8 @@ export const HOLD_REASON_GRACE_MS = 24 * 60 * 60_000;
 // Opslaget lige foer visning maa ikke holde Stop-hooken; ved timeout vises linjen.
 export const LIVE_LOOKUP_TIMEOUT_MS = 5_000;
 export const HOLD_LABEL = 'hold';
+/** Samlelisten for advarsler, der ikke rammer spillerne (#9031, docs/OWNER_ALERT_ROUTING.md). */
+export const DIGEST_ISSUE = 9056;
 
 export const REASON = Object.freeze({
   DRAFT: 'kladde',
@@ -77,6 +83,7 @@ export const REASON = Object.freeze({
   HOLD_READY: 'hold-kan-fortsaette',
   HOLD_CLOSED: 'hold-grund-lukket',
   HOLD_NO_REASON: 'hold-uden-grund',
+  DEPLOY_MISSED: 'udlaegning-overset',
   OTHER: 'andet',
 });
 
@@ -281,6 +288,24 @@ export function nextGuardState(prev, findings, { now = new Date(), openNumbers =
   return withAlerts(state);
 }
 
+/**
+ * #8665: det merge, Railway har overset, eller null. `deploy` er togets svar
+ * ({ action, headSha, runId }), mens det er laast, og null naar main er verificeret.
+ * Beskeden bliver staaende, til laasen haeves, eller Railway har faaet netop det merge
+ * ('rerun' for samme SHA). `digest` = kommentaren paa samlelisten er skrevet.
+ */
+export function nextMissedDeploy(prev, deploy, now) {
+  if (!deploy) return null;
+  const same = Boolean(prev) && prev.headSha === deploy.headSha;
+  if (deploy.action === 'missed') return same ? prev : { headSha: deploy.headSha, runId: deploy.runId, since: now.toISOString(), digest: false };
+  return same && deploy.action === 'rerun' ? null : prev ?? null;
+}
+
+export function missedDeployDigest({ headSha, runId }, repo) {
+  return ['<!-- owner-alert-digest -->', `**merge-tog** · Railway overså ${sha7(headSha)} på main`, '',
+    `Ændringen er ikke lagt ud på serveren, og merge-toget står stille. Den lægges kun ud igen efter ejerens ja. Genkør derefter Deploy verify: https://github.com/${repo}/actions/runs/${runId}`].join('\n');
+}
+
 function isDue(entry, now) {
   if (SILENT.has(entry.reason)) return false;
   if (AT_ONCE.has(entry.reason)) return true;
@@ -294,7 +319,8 @@ export function withAlerts(state) {
   const stalled = Object.values(state.entries ?? {})
     .filter((e) => isDue(e, now))
     .map(alertFor);
-  state.alerts = [...Object.values(state.reopenFailed ?? {}), ...stalled].sort((a, b) => a.pr - b.pr);
+  const missed = state.deployMissed ? [{ ...state.deployMissed, reason: REASON.DEPLOY_MISSED }] : [];
+  state.alerts = [...missed, ...[...Object.values(state.reopenFailed ?? {}), ...stalled].sort((a, b) => a.pr - b.pr)];
   return state;
 }
 
@@ -303,6 +329,7 @@ const clean = (s, max = 80) => String(s ?? '').replace(/[\t\r\n]+/g, ' ').replac
 
 export function alertLine(a) {
   const since = Number.isFinite(Date.parse(a?.since)) ? COPENHAGEN.format(new Date(a.since)) : '?';
+  if (a?.reason === REASON.DEPLOY_MISSED) return `MERGE-VAGT: Railway har ikke registreret ${sha7(a.headSha)} paa main (set ${since}). Aendringen er ikke lagt ud, og merge-toget er laast. Forslag: laeg den ud igen, men kun efter ejerens ja, og genkoer derefter Deploy verify (run ${a.runId}).`;
   const detail = a?.detail ? `: ${clean(a.detail, 120)}` : '';
   if (HOLD_REASONS.has(a?.reason)) return `MERGE-VAGT: #${a?.pr} "${clean(a?.title)}" har staaet paa hold siden ${since}, ${a?.label}${detail}. Forslag: ${a?.suggestion ?? ''}.`;
   return `MERGE-VAGT: #${a?.pr} "${clean(a?.title)}" har ejerens markoer, men staar stille siden ${since} (${a?.label ?? a?.reason}${detail}; ${a?.runs ?? '?'} koersler i traek). Forslag: ${a?.suggestion ?? ''}.`;
@@ -334,10 +361,11 @@ export function hookLines(state, { now = new Date(), viewer = {}, seen = new Set
   const updated = Date.parse(String(state?.updatedAt ?? ''));
   if (!Number.isFinite(updated) || now.getTime() - updated > HOOK_MAX_AGE_MS) return [];
   const fresh = visibleAlerts(Array.isArray(state?.alerts) ? state.alerts : [], viewer)
-    .map((a) => ({ a, key: `merge-guard:${a?.pr}:${a?.reason}:${a?.since}`.replace(/\s+/g, '') }))
+    .map((a) => ({ a, key: `merge-guard:${a?.pr ?? sha7(a?.headSha)}:${a?.reason}:${a?.since}`.replace(/\s+/g, '') }))
     .filter(({ key }) => !seen.has(key));
   if (!fresh.length) return [];
-  const live = lookup(fresh.map(({ a }) => a.pr));
+  const numbers = fresh.map(({ a }) => a.pr).filter(Number.isSafeInteger);
+  const live = numbers.length ? lookup(numbers) : {};
   return fresh.map(({ a, key }) => {
     if (!stillCurrent(a, live[a.pr])) return `${key}\t`;
     return `${key}\t${alertLine(a)}${HOLD_REASONS.has(a.reason) ? '' : ' Spoerg ejeren nu.'}`;
@@ -440,7 +468,7 @@ export function restartPr(number, { repo, gh = defaultGh }) {
  * Een vagt-koersel efter auto-togets vurdering. Fail-soft: fejl logges, toget koerer videre.
  * Dry-run: klassificerer og logger, men genstarter intet og skriver ingen tilstand.
  */
-export function runMergeGuard({ evaluations, repo, repoRoot, now = new Date(), dryRun = false, gh = defaultGh, file = null, log = () => {} }) {
+export function runMergeGuard({ evaluations, repo, repoRoot, now = new Date(), dryRun = false, deploy = null, gh = defaultGh, file = null, log = () => {} }) {
   const stateFile = file ?? join(repoRoot, GUARD_RELATIVE);
   const prev = readGuardState(stateFile);
   const ciFacts = {};
@@ -460,6 +488,15 @@ export function runMergeGuard({ evaluations, repo, repoRoot, now = new Date(), d
   for (const f of findings) log(`  vagt: #${f.pr} har ejer-markoer, men er ikke klar: ${LABEL[f.reason] ?? f.reason}${f.detail ? ` (${f.detail})` : ''}.`);
   const state = nextGuardState(prev, findings, { now, openNumbers: (evaluations ?? []).map((e) => e?.number) });
   state.repo = repo;
+  const missed = nextMissedDeploy(prev?.deployMissed, deploy, now);
+  if (missed) {
+    state.deployMissed = missed;
+    withAlerts(state);
+    if (!dryRun && !missed.digest) {
+      missed.digest = gh(['issue', 'comment', String(DIGEST_ISSUE), '--repo', repo, '--body', missedDeployDigest(missed, repo)]).status === 0;
+      log(`  vagt: overset udlaegning ${missed.digest ? 'er skrevet' : 'kunne ikke skrives'} paa samlelisten #${DIGEST_ISSUE}.`);
+    }
+  }
   const restarted = [];
   for (const f of restartCandidates(findings, prev)) {
     if (dryRun) { log(`  DRY-RUN: MERGE-VAGT ville lukke+genaabne #${f.pr} (CI ikke startet paa ${sha7(f.headSha)}).`); continue; }
