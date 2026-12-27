@@ -183,6 +183,7 @@ test("quotaClass: store bogstaver og skråstreg til sidst ændrer intet, og en u
   assert.equal(shares.quotaClass("POST", "/riders/abc/view"), "background");
   assert.equal(shares.quotaClass("HEAD", "/teams/x"), "read");
   assert.equal(shares.quotaClass("GET", "/feature-flags"), "read");
+  assert.equal(shares.quotaClass("POST", "/collect"), "read"); // anonym måling må ikke bruge pladsen til handlinger
   assert.equal(shares.quotaClass("POST", "/noget-nyt"), "action");
 });
 
