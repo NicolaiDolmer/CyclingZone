@@ -2174,13 +2174,11 @@ features:
     area: race-day
     title_en: New Race Centre with your live race first
     title_da: Nyt Løbscenter med dit løb først
-    state: building
+    state: live
+    flag: race_centre_v2_9723
     epic: 9723
-    verified: 2026-12-22
-    # Fuld note: Bygget bag race_centre_v2_9723 (off). Divisionsvalget gemmes i user_ui_prefs.
-    note: "race_centre_v2_9723 (off)."
-    decision: ejer-beslutning
-    decide_by: 2026-12-29
+    verified: 2026-12-27
+    note: "On for alle 27/12 efter ejer-ja (#9942). Divisionsvalget gemmes i user_ui_prefs."
 
   - id: discord-player-dm-switch
     area: ops

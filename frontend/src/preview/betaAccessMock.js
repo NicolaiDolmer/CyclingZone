@@ -134,7 +134,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
   "season_digest_9514", // #9514 saesonskiftet i hoejst tre beskeder (off; ?seasonDigest=1 viser det)
   "calm_inbox_9514", // #9514 ens beskeder samles i Indbakken (off; ?calmInbox=1 viser det)
-  "race_centre_v2_9723", // #9723 det nye Løbscenter (off; ?raceCentreV2=1 viser det)
+  "race_centre_v2_9723", // #9723 det nye Løbscenter (off her, on i prod; ?raceCentreV2=1 viser det)
   "season_change_page_9785", // #9785 siden "Sæsonskiftet" (off; ?seasonChange=on viser den)
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
@@ -434,7 +434,7 @@ export function previewSeasonDigestEnabled() {
   }
 }
 
-// #9723: det nye Løbscenter. OFF paa preview (som i prod); ?raceCentreV2=1 taender, ?raceCentreV2=0 slukker.
+// #9723: det nye Løbscenter. OFF paa preview (on i prod siden 27/12); ?raceCentreV2=1 taender, ?raceCentreV2=0 slukker.
 export function previewRaceCentreV2Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("raceCentreV2");
