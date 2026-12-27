@@ -204,7 +204,10 @@ test("#3316 et frosset hold med kun udløbne aftaler røres ikke, før det er op
 });
 
 test("#3316 skiftet er mellem udløb og ny aftale: eftertjekket giver ikke en aftale for den gamle sæson", async () => {
-  const memory = world({ activeSeason: 6, contracts: [{ status: "expired" }] });
+  const memory = world({
+    activeSeason: 6,
+    contracts: [{ status: "expired", start_season: 5, expires_after_season: 5 }, { status: "expired" }],
+  });
   await sweep(memory);
   assert.equal(active(memory).length, 0);
 });

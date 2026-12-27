@@ -1100,10 +1100,11 @@ export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, no
   const withoutActive = uncovered.filter((id) => !activeByTeam.has(id));
   const ended = withoutActive.length ? await readAllIn(withoutActive, "team_id", () => supabase
     .from("sponsor_contracts")
-    .select("id, team_id")
-    .eq("status", "expired")
-    .lt("expires_after_season", seasonNumber)) : [];
+    .select("id, team_id, expires_after_season")
+    .eq("status", "expired")) : [];
   const hadContract = new Set(ended.map((c) => c.team_id));
+  // Er aftalen for DENNE sæson udløbet, er skiftet netop nået til holdet: det giver selv den nye.
+  for (const c of ended) if (contractCoversSeason(c, seasonNumber)) hadContract.delete(c.team_id);
 
   let renewed = 0;
   let failed = 0;
