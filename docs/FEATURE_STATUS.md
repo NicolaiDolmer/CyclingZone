@@ -45,7 +45,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## squad
 
-**live:** Empty pages with real content (`empty-states-9447`) 2026-12-26 · Keyboard shortcuts (`keyboard-shortcuts-6915`) 2026-12-23 · Shared table (`table-foundation-9329`) 2026-12-27 · Page titles that match the menu (`titles-tabcounts-9447`) 2026-12-26
+**live:** Empty pages with real content (`empty-states-9447`) 2026-12-26 · Keyboard shortcuts (`keyboard-shortcuts-6915`) 2026-12-23 · Shared table (`table-foundation-9329`) 2026-12-27 · Page titles that match the menu (`titles-tabcounts-9447`) 2026-12-26 · Join the youth races (`youth-join`) 2026-12-27
 
 **arkiv:** `champion-jerseys` · `contracts` · `rider-compare-and-watchlist` · `rider-hover-card` · `rider-rating-best-role-display` · `sentence-case-labels` · `squad-management` · `talent-marks` · `youth-squad-pages`
 
@@ -55,7 +55,6 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data. Mangler #5348 og #5349.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[doc](RIDER_GENERATION.md)|#8696|2026-11-25|Eksisterende ryttere ændres ikke.|
 |Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Off. Kun computer.|
-|Join the youth races (`youth-join`)|building|`youth_join`|[doc](YOUTH_RULES.md)|#8931|2026-12-23|Slukket. Siden er bygget; ejeren ser den før tænding.|
 
 ## training
 
