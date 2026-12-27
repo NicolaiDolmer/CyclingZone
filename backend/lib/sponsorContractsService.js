@@ -1115,7 +1115,7 @@ export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, no
       renewed += 1;
     } catch (/** @type {any} */ error) {
       failed += 1;
-      console.error(`[sponsor-catch-up] renewal failed for team ${teamId}:`, error?.message || error);
+      console.error("[sponsor-catch-up] renewal failed for team:", teamId, error?.message || error);
       captureException(error, { tags: { flow: "sponsor-catch-up", stage: "renew" }, teamId });
     }
   }
@@ -1137,7 +1137,7 @@ export async function ensureSponsorForReturningTeam({ supabase, teamId, now = ne
     await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
     return { renewed: true };
   } catch (/** @type {any} */ error) {
-    console.error(`[sponsor-catch-up] sponsor contract for returning team ${teamId} failed (non-fatal):`, error?.message || error);
+    console.error("[sponsor-catch-up] sponsor contract for returning team failed (non-fatal):", teamId, error?.message || error);
     captureException(error, { tags: { flow: "sponsor-catch-up", stage: "unfreeze" }, teamId });
     return { error: error?.message || String(error) };
   }
