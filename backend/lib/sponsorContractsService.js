@@ -675,7 +675,7 @@ export async function acceptOffer({ supabase, teamId, upcomingSeasonNumber, vari
 //   - per_race_day_rate genberegnes mod holdets EGEN etape-divisor for
 //     INDEVÆRENDE sæson (samme #2913-mønster som expireAndRenewContracts'
 //     default-fornyelse) — ikke pick-tidens FULL_CALENDAR_DAYS-fallback.
-export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, variant }) {
+export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, variant, now = new Date() }) {
   const offers = await getOffers({ supabase, teamId, seasonNumber });
   const chosen = offers.find((o) => o.variant === variant);
   if (!chosen) throw new Error(`Ukendt variant: ${variant}`);
@@ -724,7 +724,7 @@ export async function acceptOfferImmediately({ supabase, teamId, seasonNumber, v
     // #4376: den division tilbuddet blev prissat mod. loadRenownTargetValue laeste
     // netop denne vaerdi da tilbuddet blev genereret ovenfor.
     signed_division: teamRow?.division ?? null,
-    activated_at: new Date().toISOString(),
+    activated_at: now.toISOString(),
   };
   const { data, error } = await supabase
     .from("sponsor_contracts")

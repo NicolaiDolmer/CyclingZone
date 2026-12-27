@@ -999,14 +999,14 @@ test("acceptOfferImmediately skriver en AKTIV kontrakt (ikke pending) for INDEV�
     pendingContractByTeam: { t1: null },
   });
 
-  const before = Date.now();
+  const now = new Date("2026-08-04T12:00:00Z");
   const contract = await acceptOfferImmediately({
     supabase,
     teamId: "t1",
     seasonNumber: 2,
     variant: "safe",
+    now,
   });
-  const after = Date.now();
 
   const safeOffer = generateOffers({ teamId: "t1", seasonNumber: 2, renownTargetValue: 400000 })
     .find((o) => o.variant === "safe");
@@ -1022,12 +1022,7 @@ test("acceptOfferImmediately skriver en AKTIV kontrakt (ikke pending) for INDEV�
   // sæson-starts udbetaling) — men INGEN rpc-kald sker her for den (se nedenfor).
   assert.equal(inserted.guaranteed_base, safeOffer.guaranteedBase);
 
-  assert.ok(inserted.activated_at, "activated_at skal være sat");
-  const activatedAtMs = new Date(inserted.activated_at).getTime();
-  assert.ok(
-    activatedAtMs >= before && activatedAtMs <= after,
-    "activated_at skal være 'nu' på aktiveringstidspunktet",
-  );
+  assert.equal(inserted.activated_at, now.toISOString(), "activated_at skal være 'nu' på aktiveringstidspunktet");
 
   assert.deepEqual(contract, inserted);
 

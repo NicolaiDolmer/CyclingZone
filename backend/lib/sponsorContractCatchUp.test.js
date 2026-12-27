@@ -13,6 +13,10 @@ const { acceptOfferImmediately, expireAndRenewContracts } = contractsService;
 beforeEach(() => clearRaceResultsSnapshots());
 
 const TEAM = "team-a";
+// Fast ur (AGENTS regel 16): aftaler begynder NOW, løb køres før eller efter.
+const NOW = new Date("2026-12-26T17:30:00Z");
+const BEFORE = "2026-12-26T17:29:00.000Z";
+const AFTER = "2026-12-26T17:31:00.000Z";
 const flags = { is_ai: false, is_bank: false, is_frozen: false, is_test_account: false };
 
 function world({ activeSeason = 7, teams = [{}], contracts = [] } = {}) {
@@ -42,19 +46,19 @@ function openSeason(memory, number) {
 }
 
 let clock = 0;
-function rideRace(memory, { season = 7, teamId = TEAM, stages = 1, importedAt } = {}) {
+function rideRace(memory, { season = 7, teamId = TEAM, stages = 1, importedAt = AFTER } = {}) {
   clock += 1;
   const id = `race-${clock}`;
   memory.db.races.push({ id, name: id, stages, status: "completed", squad: "senior", season_id: `season-${season}`, league_division_id: 30 });
   memory.db.race_results.push({
     id: `result-${clock}`, race_id: id, team_id: teamId, rank: 9, result_type: "stage",
-    imported_at: importedAt ?? new Date(Date.now() + 60_000).toISOString(),
+    imported_at: importedAt,
   });
   return id;
 }
 
 const sweep = (supabase, extra = {}) => runAutoPrizeSweep({
-  supabase, isEnabled: async () => true, payFn: async () => ({}), travelStaffFn: async () => ({}), ...extra,
+  supabase, isEnabled: async () => true, now: NOW, payFn: async () => ({}), travelStaffFn: async () => ({}), ...extra,
 });
 
 const active = (memory, teamId = TEAM) => memory.db.sponsor_contracts.filter((c) => c.team_id === teamId && c.status === "active");
@@ -67,7 +71,7 @@ test("#3316 et hold uden sponsor, der vælger en etårig aftale midt i skiftet, 
   const memory = world({ activeSeason: 6 });
   // Skiftet har hentet sin holdliste, før holdet kom til, og fornyer derfor ikke dette hold.
   await expireAndRenewContracts({ supabase: memory, newSeasonNumber: 7, teamIds: [] });
-  await acceptOfferImmediately({ supabase: memory, teamId: TEAM, seasonNumber: 6, variant: "racing" });
+  await acceptOfferImmediately({ supabase: memory, teamId: TEAM, seasonNumber: 6, variant: "racing", now: NOW });
   openSeason(memory, 7);
 
   await sweep(memory);
@@ -79,6 +83,7 @@ test("#3316 et hold uden sponsor, der vælger en etårig aftale midt i skiftet, 
   assert.equal(more.length, 0, "højst én aktiv aftale");
   assert.equal(contract.start_season, 7);
   assert.equal(contract.expires_after_season, 7);
+  assert.equal(contract.activated_at, NOW.toISOString(), "gælder fra kørslens eget ur");
   assert.equal(contract.variant, "safe", "samme standardaftale som ethvert hold uden nyt valg");
   assert.ok(contract.per_race_day_rate > 0);
   assert.deepEqual(raceMoney(memory).map((t) => t.amount), [3 * contract.per_race_day_rate], "betalt præcis én gang");
@@ -88,7 +93,7 @@ test("#3316 et hold uden sponsor, der vælger en etårig aftale midt i skiftet, 
 
 test("#3316 en flerårig aftale valgt midt i skiftet gælder stadig og bliver ikke skiftet ud", async () => {
   const memory = world({ activeSeason: 6 });
-  const chosen = await acceptOfferImmediately({ supabase: memory, teamId: TEAM, seasonNumber: 6, variant: "loyal" });
+  const chosen = await acceptOfferImmediately({ supabase: memory, teamId: TEAM, seasonNumber: 6, variant: "loyal", now: NOW });
   openSeason(memory, 7);
   await sweep(memory);
   assert.deepEqual(active(memory).map((c) => c.id), [chosen.id]);
@@ -98,7 +103,7 @@ test("#3316 en flerårig aftale valgt midt i skiftet gælder stadig og bliver ik
 
 test("#3316 et frosset hold med en gammel aftale får løbspenge, når det er vendt tilbage, men ikke bagud", async () => {
   const memory = world({ teams: [{ is_frozen: true }], contracts: [{ start_season: 3, expires_after_season: 5 }] });
-  rideRace(memory, { importedAt: new Date(Date.now() - 60_000).toISOString() });
+  rideRace(memory, { importedAt: BEFORE });
   await sweep(memory);
   assert.equal(active(memory)[0].id, "old-0", "et frosset hold røres ikke");
   assert.deepEqual(raceMoney(memory), []);
@@ -115,7 +120,7 @@ test("#3316 et frosset hold med en gammel aftale får løbspenge, når det er ve
 
 test("#3316 et frosset hold helt uden aftale får en, når det tøs op", async () => {
   const memory = world();
-  await contractsService.ensureSponsorForReturningTeam({ supabase: memory, teamId: TEAM });
+  await contractsService.ensureSponsorForReturningTeam({ supabase: memory, teamId: TEAM, now: NOW });
   rideRace(memory);
   await sweep(memory);
   assert.equal(active(memory).length, 1);
@@ -125,13 +130,13 @@ test("#3316 et frosset hold helt uden aftale får en, når det tøs op", async (
 
 test("#3316 et optøet hold beholder en aftale, der stadig gælder, og dens brugte loft", async () => {
   const memory = world({ contracts: [{ expires_after_season: 7, results_bonus_paid: 4_000 }] });
-  await contractsService.ensureSponsorForReturningTeam({ supabase: memory, teamId: TEAM });
+  await contractsService.ensureSponsorForReturningTeam({ supabase: memory, teamId: TEAM, now: NOW });
   assert.deepEqual(active(memory).map((c) => [c.id, c.results_bonus_paid]), [["old-0", 4_000]]);
 });
 
 test("#3316 optøning uden åben sæson gør intet og vælter ikke", async () => {
   const memory = world({ activeSeason: 99, contracts: [{}] });
-  await contractsService.ensureSponsorForReturningTeam({ supabase: memory, teamId: TEAM });
+  await contractsService.ensureSponsorForReturningTeam({ supabase: memory, teamId: TEAM, now: NOW });
   assert.equal(active(memory)[0].id, "old-0");
 });
 

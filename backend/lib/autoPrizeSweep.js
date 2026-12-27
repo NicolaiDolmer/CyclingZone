@@ -21,6 +21,7 @@ export async function runAutoPrizeSweep({
   sponsorFn = payRaceDaySponsorsToDate,
   travelStaffFn = chargeRaceDayTravelStaffToDate,
   renewSponsorsFn = renewOutdatedSponsorContracts,
+  now = new Date(),
 } = {}) {
   if (!(await isEnabled(supabase))) return { paid: 0, skipped: "flag_off" };
 
@@ -32,7 +33,7 @@ export async function runAutoPrizeSweep({
   // #3316: hold, som skiftets fornyelse ikke nåede, får deres aftale, FØR løbene gøres op.
   // En fejl her må ikke holde de andre holds penge tilbage; næste kørsel prøver igen.
   try {
-    await renewSponsorsFn({ supabase, seasonNumber: season.number });
+    await renewSponsorsFn({ supabase, seasonNumber: season.number, now });
   } catch (renewError) {
     console.error("[auto-prize] sponsor catch-up failed (non-fatal):", renewError?.message || renewError);
     captureException(renewError, { tags: { flow: "sponsor-catch-up", stage: "sweep" } });
