@@ -602,6 +602,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         s.phase = "done";
       } else if (mine === from && !proven.has(s.id) && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
         emit(s, "bridged", placeKm(e), placeTime(e), contact);
+      } else if (mine === from && !proven.has(s.id) && s.away && s.phase === "racing" && into === road.rest && refBefore?.startsWith("breakaway-") && placeKm(e) < finishKm && afterStart(s, placeKm(e), placeTime(e))) {
+        // Han angreb fra udbruddet, og feltet henter ham først. Forsøget slutter her, ikke når resten af udbruddet også er hentet.
+        // Kom han fra en gruppe bag feltet, er han ikke hentet: så er han kørt op til det.
+        emit(s, "caught", placeKm(e), placeTime(e), { ...contact, outnumbered: unknown ? null : outnumbered(placeKm(e), sizeBefore.get(from), sizeBefore.get(into)) });
+        s.phase = "done";
       }
     }
   }
