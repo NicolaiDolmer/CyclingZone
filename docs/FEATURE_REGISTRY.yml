@@ -926,15 +926,13 @@ features:
     area: squad
     title_en: "Shared table"
     title_da: "Fælles tabel"
-    state: beta
+    state: live
     flag: table_rider_database_9329
     epic: 9329
-    verified: 2026-12-25
-    note: "Holdprofilen er tændt for alle 25/12 (ejer-ja); syv tabeller er i beta, Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
+    verified: 2026-12-27
+    note: "On for alle: holdprofilen 25/12, syv tabeller mere 27/12 (ejer-ja). Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js)."
     roadmap_en: "Tables that are easier to read: on a computer, the big tables share one look, show more rows and let you choose your columns."
     roadmap_da: "Tabeller, der er nemmere at læse: på en computer ligner de store tabeller hinanden, viser flere rækker og lader dig selv vælge kolonner."
-    decision: ejer-beslutning
-    decide_by: 2027-01-31
 
   - id: phone-navigation-9465
     area: squad

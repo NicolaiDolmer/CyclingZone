@@ -9,9 +9,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## race-engine
 
-**live:** Team classification from the three best times on each stage (`race-team-class-per-stage-9357`) 2026-12-18
-
-**arkiv:** `form-and-fatigue` · `luxury-helper-role` · `race-all-out-7280` · `race-day-form-6649` · `race-day-words-7725` · `race-descent-task-7380` · `race-engine-profile-hills` · `race-engine-s5-profiles` · `race-engine-v3` · `race-engine-v3-scoring` · `race-engine-v4` · `race-final-km-boundary-7383` · `race-finalize-resumable` · `race-form-peaks` · `race-hilly-selection-8799` · `race-intention-choice` · `race-itt-no-day-roll-7726` · `race-itt-save-7332` · `race-itt-terrain-6595` · `race-jersey-hunt-7855` · `race-notify-outbox` · `race-peak-leadup-all-rows-8180` · `race-team-chase-7730` · `team-selection-and-roles` · `race-official-times-v1`
+**arkiv:** `form-and-fatigue` · `luxury-helper-role` · `race-all-out-7280` · `race-day-form-6649` · `race-day-words-7725` · `race-descent-task-7380` · `race-engine-profile-hills` · `race-engine-s5-profiles` · `race-engine-v3` · `race-engine-v3-scoring` · `race-engine-v4` · `race-final-km-boundary-7383` · `race-finalize-resumable` · `race-form-peaks` · `race-hilly-selection-8799` · `race-intention-choice` · `race-itt-no-day-roll-7726` · `race-itt-save-7332` · `race-itt-terrain-6595` · `race-jersey-hunt-7855` · `race-notify-outbox` · `race-peak-leadup-all-rows-8180` · `race-team-chase-7730` · `race-team-class-per-stage-9357` · `team-selection-and-roles` · `race-official-times-v1`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
@@ -45,14 +43,13 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## squad
 
-**live:** Keyboard shortcuts (`keyboard-shortcuts-6915`) 2026-12-23
+**live:** Keyboard shortcuts (`keyboard-shortcuts-6915`) 2026-12-23 · Shared table (`table-foundation-9329`) 2026-12-27
 
 **arkiv:** `champion-jerseys` · `contracts` · `rider-compare-and-watchlist` · `rider-hover-card` · `rider-rating-best-role-display` · `sentence-case-labels` · `squad-management` · `talent-marks` · `youth-squad-pages`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
 |Empty pages with real content (`empty-states-9447`)|beta|`empty_states_9447`|-|#9447|2026-12-25|Beta fra 25/12 (ejer-ja). Ønskeliste, Transfers og rytterdatabasen.|
-|Shared table (`table-foundation-9329`)|beta|`table_rider_database_9329`|-|#9329|2026-12-25|Holdprofilen er tændt for alle 25/12 (ejer-ja); syv tabeller er i beta, Rytterranglisten er slukket. Kontakter table_<id>_9329 (tableRegistry.js).|
 |Page titles that match the menu (`titles-tabcounts-9447`)|beta|`titles_tabcounts_9447`|-|#9447|2026-12-25|Beta fra 25/12 (ejer-ja). Kun titler; fanetal, Dashboard, Mit Hold, U23 og Junior som i dag (ejer 25/12).|
 |Phone navigation (`phone-navigation-9465`)|dormant|`phone_nav_9465`|[doc](design/TASTE.md)|#9465|2026-12-22|Trin 1. Slukket; ejeren tænder den: først admin (kun ham), så beta, så on.|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[doc](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data. Mangler #5348 og #5349.|
@@ -76,9 +73,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## academy
 
-**live:** A bought rider keeps your knowledge, own riders cannot be scouted (`bought-rider-knowledge-8024`) 2026-12-19
-
-**arkiv:** `academy` · `academy-intake-pull` · `academy-page-v2-8081` · `academy-pull-reminder` · `academy-sunday-drip` · `intake-offer-expiry` · `scout-per-staff-capacity` · `scout-queue` · `scout-system` · `scouting-v2` · `promotion-pending`
+**arkiv:** `academy` · `academy-intake-pull` · `academy-page-v2-8081` · `academy-pull-reminder` · `academy-sunday-drip` · `bought-rider-knowledge-8024` · `intake-offer-expiry` · `scout-per-staff-capacity` · `scout-queue` · `scout-system` · `scouting-v2` · `promotion-pending`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
@@ -89,9 +84,9 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## season
 
-**live:** Season change page (`season-change-page`) 2026-12-25 · Reminder before the season change (`season-transition-reminder`) 2026-12-18
+**live:** Season change page (`season-change-page`) 2026-12-25
 
-**arkiv:** `ai-pool-retirement-v2` · `ai-team-retire` · `development-v2-aging` · `planning-workbench` · `season-end-recap` · `season-matrix-mobile` · `season-signup` · `season-transition`
+**arkiv:** `ai-pool-retirement-v2` · `ai-team-retire` · `development-v2-aging` · `planning-workbench` · `season-end-recap` · `season-matrix-mobile` · `season-signup` · `season-transition` · `season-transition-reminder`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
@@ -132,9 +127,7 @@ Live: navn + dato (#5430). Arkiv: live verificeret over 7 dage foer registrets n
 
 ## onboarding
 
-**live:** Smart signup league placement (`smart-signup-placement`) 2026-12-18
-
-**arkiv:** `first-race-card` · `onboarding-first-session` · `season-start-guide`
+**arkiv:** `first-race-card` · `onboarding-first-session` · `season-start-guide` · `smart-signup-placement`
 
 ## comms
 
