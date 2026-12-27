@@ -4,7 +4,7 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { asStory, castFrom } from "../stagePageV2/raceStoryModel.ts";
 import { sortedClimbs, type DnfRowInput, type ResultRow, type RoleRider, type StageProfile } from "../stagePageV2/stagePageV2Model.ts";
-import { RiderWhyButton, RiderWhyLine } from "../RiderWhy.tsx";
+import { RiderWhyButton, RiderWhyLine, type RiderWhyPlace } from "../RiderWhy.tsx";
 import { useStageTimeline } from "../../../hooks/useStageTimeline.js";
 import { stageRouteMatch } from "../../../lib/lineupInsight.js";
 import { withTimeLimitFatigue } from "../../../lib/raceRecap.js";
@@ -14,8 +14,8 @@ import { buildV6RowWhy, v6RouteFits } from "./v6RowWhy.ts";
 export interface V6WhyRow { key: string; riderId: string | null; name: string; rank: number | null; status?: "dnf" | "dns"; reasonKey?: string }
 
 export interface V6RowWhyApi {
-  /** Knappen under navnet og, når den er åben, sætningen under rækken. null = ingen knap. */
-  forRow: (row: V6WhyRow) => { button: ReactNode; line: ReactNode } | null;
+  /** Knappen på sin plads i rækken og, når den er åben, sætningen under rækken. null = ingen knap. */
+  forRow: (row: V6WhyRow) => { button: (place: RiderWhyPlace) => ReactNode; line: ReactNode } | null;
   /** Årsagen til en udgåelse, med "træt" når løbets hændelse siger det. */
   withReasons: (rows: DnfRowInput[]) => DnfRowInput[];
 }
@@ -58,7 +58,7 @@ export default function V6RowWhy({ results, stageNumber, myTeamId, raceId, profi
       const panelId = `${panelBase}-${row.key}`;
       const open = openKey === row.key;
       return {
-        button: <RiderWhyButton inList open={open} panelId={panelId} name={row.name} onToggle={() => setOpenKey(open ? null : row.key)} />,
+        button: (place) => <RiderWhyButton place={place} open={open} panelId={panelId} name={row.name} onToggle={() => setOpenKey(open ? null : row.key)} />,
         line: open ? <RiderWhyLine inList id={panelId} why={why?.loading ? null : rowWhy} /> : null,
       };
     },

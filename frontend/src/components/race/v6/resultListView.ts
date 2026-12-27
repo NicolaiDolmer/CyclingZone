@@ -40,6 +40,22 @@ export function resultListView<R extends ResultsControlsRow, D extends ResultsCo
   return { rows: rows.slice(0, limit), dnfRows: [], ownRows, ownDnfRows, collapsed: true, collapsible };
 }
 
+/**
+ * Står egne ryttere samlet på skærmen i etapens liste? Ellers viser siden kortet "Din dag",
+ * så egne placeringer aldrig er sværere at finde, når hele listen, et filter eller et hold er valgt.
+ */
+export function ownRidersAtHand<R extends ResultsControlsRow, D>(
+  { view, allRows, ownTeamId, filtering, chosenTeamId, limit = RESULT_TOP_COUNT }:
+  { view: ResultListView<R, D>; allRows: readonly R[]; ownTeamId: string | number | null | undefined; filtering: boolean; chosenTeamId: string | number | null | undefined; limit?: number },
+): boolean {
+  if (ownTeamId == null) return true;
+  if (filtering) return false;
+  if (chosenTeamId != null) return String(chosenTeamId) === String(ownTeamId);
+  if (view.collapsed || !view.collapsible) return true;
+  const own = (row: ResultsControlsRow) => rowTeamId(row) === String(ownTeamId);
+  return allRows.some(own) && !allRows.slice(limit).some(own) && !(view.dnfRows as readonly ResultsControlsRow[]).some(own);
+}
+
 /** Navnet i to dele, så flaget følger første ord og DIG-mærket sidste ord, når et langt navn bryder. */
 export function splitNameForWrap(name: string): { first: string; middle: string; last: string } {
   const parts = name.match(/[^\s-]+[\s-]*/g) ?? [name];

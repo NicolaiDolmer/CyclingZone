@@ -30,6 +30,20 @@ for (const oneDay of [false, true]) {
     // Hvorfor? ved egne i mål og udgåede: 3, 17, 102 og DNF.
     await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(4);
     await noOverflow(page);
+    // Årsagen står på én linje, og egne rækker har lige meget luft over og under navnet.
+    for (const text of ["Uden for tidsgrænsen, træt", "Skadet, startede ikke"]) {
+      const lines = await list(page).locator("[data-own-rows]").getByText(text, { exact: true }).filter({ visible: true }).evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      });
+      expect(lines, text).toBe(1);
+    }
+    for (const gap of await list(page).locator("[data-own-rows] tr:has(td)").evaluateAll((trs) => trs.map((tr) => {
+      const row = tr.getBoundingClientRect();
+      const boxes = [...tr.children[1].querySelectorAll("a, span")].map((el) => el.getBoundingClientRect()).filter((b) => b.height > 0);
+      return Math.abs((Math.min(...boxes.map((b) => b.top)) - row.top) - (row.bottom - Math.max(...boxes.map((b) => b.bottom))));
+    }))) expect(gap).toBeLessThanOrEqual(5);
 
     await expect(showAll(page)).toContainText("2 ryttere udgik · 1 rytter startede ikke");
     await showAll(page).click();
@@ -109,12 +123,60 @@ test("telefon: hele listen kan også skjules fra toppen", async ({ page }) => {
   await expect(list(page).locator(TOP)).toHaveCount(10);
 });
 
+test("telefon: Hvorfor? er mindst 44 px og gør ikke listen højere", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openStageResults(page, { mine: [17, 34], mineOut: true });
+  await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(3);
+  for (const button of await list(page).getByRole("button", { name: /^Hvorfor/ }).all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(43.5);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  expect(await list(page).evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+const yourDay = (page: Page) => page.getByRole("heading", { name: "Din dag", exact: true });
+
+test("Vis alle huskes til næste gang, og egne placeringer står så i Din dag", async ({ page }) => {
+  await openStageResults(page, { mine: [3, 17], mineOut: true });
+  await expect(yourDay(page)).toHaveCount(0);
+  const saved = page.waitForRequest((r) => r.url().includes("/api/me/ui-prefs") && r.method() === "PUT");
+  await showAll(page).click();
+  expect((await saved).postDataJSON()).toMatchObject({ prefs: { race_results_all: true } });
+  await expect(yourDay(page)).toBeVisible();
+  await page.reload();
+  await expect(list(page).locator(TOP)).toHaveCount(FINISHERS + 3);
+  await expect(yourDay(page)).toBeVisible();
+  await page.getByRole("button", { name: "Skjul", exact: true }).last().click();
+  await expect(list(page).locator(OWN)).toHaveCount(3);
+  await expect(yourDay(page)).toHaveCount(0);
+});
+
+for (const oneDay of [false, true]) {
+  test(`${oneDay ? "endagsløb" : "etapeløb"}: med et andet hold eller en søgning står egne placeringer i Din dag`, async ({ page }) => {
+    await openStageResults(page, { oneDay, mine: [3, 17] });
+    await expect(list(page).locator(OWN)).toHaveCount(1);
+    const day = page.locator('[data-race-section="your_day"]');
+    await page.getByRole("searchbox").fill("Ricci");
+    await expect(yourDay(page)).toBeVisible();
+    await expect(day.getByRole("listitem")).toHaveCount(2);
+    await page.getByRole("searchbox").fill("");
+    await expect(yourDay(page)).toHaveCount(0);
+    await page.locator("select").filter({ hasText: "Alle hold" }).selectOption({ label: "Hold 1" });
+    await expect(yourDay(page)).toBeVisible();
+    await page.getByRole("button", { name: "Mit hold", exact: true }).click();
+    await expect(yourDay(page)).toHaveCount(0);
+  });
+}
+
 test("Samlet har også top 10 og dine ryttere, men Hvorfor? hører til etapen", async ({ page }) => {
   await openStageResults(page, { mine: [3, 17] });
   await page.locator("[data-v6-class-switch]").getByText("Samlet", { exact: true }).click();
   await expect(page.getByRole("heading", { name: /Samlet/ })).toBeVisible();
   expect(await ranks(page, OWN)).toEqual(["17"]);
   await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(0);
+  // Etapens egne placeringer og Hvorfor? står ved siden af, som før.
+  await expect(yourDay(page)).toBeVisible();
 });
 
 test("endagsløb med klassementsrækker alene har stadig Hvorfor?", async ({ page }) => {

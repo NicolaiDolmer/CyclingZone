@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react";
+import { Fragment, useState, useEffect, useCallback, useMemo, useLayoutEffect, useRef, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { Link, useParams, useSearchParams, useLocation } from "react-router";
@@ -86,11 +86,12 @@ import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { planningPath } from "../lib/planningBackLink.ts";
 import { defaultStage, resolveV2Tab, todaysStages } from "../components/race/stagePageV2/stagePageV2Model.ts"; // #6570
 import { fetchStageProfiles } from "../components/race/stagePageV2/stageProfilesQuery.ts"; // #6570
+import { useUiPref } from "../lib/userUiPrefs.ts"; // #8501
 import { useRacePageV6Enabled } from "../components/race/v6/racePageV6Flag.ts"; // #7778
 import { resolveV6Tab, tacticsCta, v6Overall, v6WhenLabel } from "../components/race/v6/racePageV6Model.ts"; // #7778
 import V6RaceHeroCard, { V6_STRIP_RESERVED_CLASS } from "../components/race/v6/V6RaceHeroCard.tsx"; // #7778 udgave E
 import { EMPTY_RESULTS_CONTROLS, effectiveNation, filterResultRows, isFiltering, mineOnlyFromTeamFilter, resultNations, sharedMineControls, teamFilterAfterMineToggle } from "../components/race/v6/resultsControlsModel.ts"; // #7860 #7865 #7862
-import { resultListView, splitNameForWrap } from "../components/race/v6/resultListView.ts"; // #8501
+import { ownRidersAtHand, resultListView, splitNameForWrap } from "../components/race/v6/resultListView.ts"; // #8501
 import { getCountryName } from "../lib/countryUtils.js"; // #7862: nationsfilter og søgning på nation
 import RaceLevelBadge from "../components/race/RaceLevelBadge.tsx"; // #8853
 
@@ -413,6 +414,7 @@ export default function RaceDetailPage() {
   // hvilket skjulte en ægte netværks-/query-fejl bag en misvisende besked
   // (audit-fund: silent degradation on fetch error).
   const [loadError, setLoadError] = useState(false);
+  const [oneDayOwnAtHand, setOneDayOwnAtHand] = useState(true); // #8501: endagsløbets liste viser selv egne ryttere
   const [teamFilter, setTeamFilter] = useState("all"); // "all" | "mine" | teamId
   const [myTeamId, setMyTeamId] = useState(null);
   // #4581: hvilke stage_number'e er der allerede hentet race_results for (initial
@@ -1240,7 +1242,7 @@ export default function RaceDetailPage() {
   // #7865: v6Stage = v6's etapestribe styrer editoren (ingen egen vælger, ingen genstart
   // pr. etape, så kladden overlever et etapeskift); hideOrdersRecap = ordre-oversigten
   // står i v6's Taktik, ikke under Stillinger. #7861: hideFilm = filmen og referatet står i v6's Historie.
-  const renderTabContent = (tab, { tacticsStage = null, v6Stage = null, hideOrdersRecap = false, hideFilm = false, v6OneDay = /** @type {{ withRowWhy: Function } | null} */ (null) } = {}) => (
+  const renderTabContent = (tab, { tacticsStage = null, v6Stage = null, hideOrdersRecap = false, hideFilm = false, v6OneDay = /** @type {{ withRowWhy: Function, yourDay: any } | null} */ (null) } = {}) => (
     <>
           {tab === "team" && (
             <RaceTeamTab
@@ -1359,14 +1361,12 @@ export default function RaceDetailPage() {
 
           {/* Enkeltdagsløb — ingen etape-stribe, bare måltavlen (+ holdklassement) */}
           {/* #8501: i v6 har et kørt endagsløb samme liste som en etape: top 10, egne ryttere
-              (også udgåede), søgning og filtre. Ruten står øverst til højre, på telefon øverst. */}
+              (også udgåede), søgning og filtre. Ruten står øverst i samme bredde som før. */}
           {tab === "results" && hasAnyResults && !isStageRace && v6OneDay && (
             <div id="race-results-anchor" className="@container scroll-mt-4">
-              <div className="grid grid-cols-1 gap-[14px] items-start @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] @4xl:grid-rows-[auto_1fr]">
-                <div className="min-w-0 @4xl:col-start-2 @4xl:row-start-1">
+              <div className="grid grid-cols-1 gap-[14px] items-start @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+                <div className="min-w-0 flex flex-col gap-[14px]">
                   <StageProfileSlot profile={profileByStage[1]} passages={passages} tier="compact" hasClassifications={false} />
-                </div>
-                <div className="min-w-0 flex flex-col gap-[14px] @4xl:col-start-1 @4xl:row-start-1 @4xl:row-span-2">
                   {v6OneDay.withRowWhy((rowWhy) => (
                     <ResultTable
                       title={t("detail.tableResult")}
@@ -1382,13 +1382,15 @@ export default function RaceDetailPage() {
                       searchable
                       sharedMine={v6SharedMine}
                       rowWhy={rowWhy}
+                      onOwnAtHand={setOneDayOwnAtHand}
                     />
                   ))}
                   {finalByType.team?.length > 0 && (
                     <ResultTable title={t("detail.classification.team")} rows={filterRowsByTeam(finalByType.team)} highlightWinner highlightTeamId={resolvedTeamFilter} myOwnTeamId={myTeamId} />
                   )}
                 </div>
-                <div className="min-w-0 flex flex-col gap-[14px] @4xl:col-start-2 @4xl:row-start-2">
+                <div className="min-w-0 flex flex-col gap-[14px]">
+                  {!oneDayOwnAtHand && v6OneDay.yourDay}
                   <WhyPanel moments={moments} stageNumber={1} mode="full" riderNameById={riderNameById} t={t} />
                   <DnfSection incidents={incidents} scopeType="overall" raceType={race.race_type} t={t} />
                 </div>
@@ -1497,7 +1499,7 @@ export default function RaceDetailPage() {
   // #7778: v6-rammen. En kørt etape åbner på Resultater (valg 5); ?tab= vinder, når den er gyldig.
   const v6Tab = resolveV6Tab(searchParams.get("tab"), { ridden: v2SelectedStage <= ridden, isStageRace: v2IsStageRace });
   // Resultatlisten for en kørt etape: den eksisterende tabel (StageTab) i v6-layoutet.
-  const renderV6Results = (n, { profileSlot, withRowWhy }) => (
+  const renderV6Results = (n, { profileSlot, withRowWhy, yourDay }) => (
     stageFetchState(n, { loaded: loadedStages, failed: failedStages }) === "failed"
       ? stageLoadErrorFor(n)
       : <StageTab key={n} stage={n} results={results} stagePointsRows={stagePointsRows} profile={profileByStage[n]} profileByStage={profileByStage}
@@ -1507,6 +1509,7 @@ export default function RaceDetailPage() {
           v6Layout={{
             profileSlot,
             withRowWhy,
+            yourDay,
             loaded: loadedStages.has(n),
             teamFilter: v6TeamFilterSelect,
             mine: v6SharedMine,
@@ -2126,12 +2129,13 @@ function LiveOverallTab({ byType, stage, filterRows, myTeamId, myOwnTeamId, mome
 
 /**
  * #7778: v6-layoutet (layout B) for Resultater på en kørt etape. null = etapefanen som i dag.
- * @typedef {{ profileSlot: any, withRowWhy: Function, loaded: boolean, teamFilter: any, mine?: { on: boolean, set: (on: boolean) => void } | null }} StageTabV6Layout
+ * @typedef {{ profileSlot: any, withRowWhy: Function, yourDay: any, loaded: boolean, teamFilter: any, mine?: { on: boolean, set: (on: boolean) => void } | null }} StageTabV6Layout
  */
 function StageTab({ stage, results, stagePointsRows, profile, profileByStage, filterRows, myTeamId, myOwnTeamId, incidents, moments, riderNameById, teamNameById, raceId, raceName, raceSquad = /** @type {string | undefined} */ (undefined), passages, stageRoles = null, teamClassPerStage = false, rulesRevision = /** @type {string | null} */ (null), t, v6Layout = /** @type {StageTabV6Layout | null} */ (null), hideOrdersRecap = false, hideFilm = false }) {
   // #7031: U23-/juniorløb har ingen Ungdom-fane.
   const classTabs = raceHasYouthClassification(raceSquad) ? STAGE_CLASS_TABS : STAGE_CLASS_TABS.filter((k) => k !== "young");
   const [classTab, setClassTab] = useState("stage");
+  const [ownAtHand, setOwnAtHand] = useState(true); // #8501: listen viser selv egne ryttere
   // #6080: egne ryttere + egne indsats-ordrer til mellemtider/tidstab.
   const ownRiderIds = useMemo(() => ownRiderIdsForStage(results, stage, myOwnTeamId), [results, stage, myOwnTeamId]);
   const [finalKmOpen, setFinalKmOpen] = useState(false);
@@ -2270,11 +2274,13 @@ function StageTab({ stage, results, stagePointsRows, profile, profileByStage, fi
               : v6Layout.loaded
               ? v6Layout.withRowWhy((rowWhy) => (
                 // Hvorfor? handler om etapen, så knappen står kun i etapens målrækkefølge.
-                <ResultTable title={title} rows={rows} highlightWinner={classTab === "team"} highlightTeamId={myTeamId} myOwnTeamId={myOwnTeamId} moments={moments} stageNumber={stage} pointsTotalByRider={pointsTotalMapForKey(stagePointsTotals, classTab)} raceId={raceId} participationHistory={participationHistory} dnfRows={dnfRows} headerControl={v6Layout.teamFilter} searchable sharedMine={v6Layout.mine ?? null} rowWhy={classTab === "stage" ? rowWhy : null} />
+                <ResultTable title={title} rows={rows} highlightWinner={classTab === "team"} highlightTeamId={myTeamId} myOwnTeamId={myOwnTeamId} moments={moments} stageNumber={stage} pointsTotalByRider={pointsTotalMapForKey(stagePointsTotals, classTab)} raceId={raceId} participationHistory={participationHistory} dnfRows={dnfRows} headerControl={v6Layout.teamFilter} searchable sharedMine={v6Layout.mine ?? null} rowWhy={classTab === "stage" ? rowWhy : null} onOwnAtHand={setOwnAtHand} />
               ))
               : <Section><SkeletonLines lines={10} /></Section>}
           </div>
           <div className={`min-w-0 flex flex-col gap-[14px] @4xl:col-start-2 ${v6Layout.profileSlot ? "@4xl:row-start-2" : "@4xl:row-start-1"}`}>
+            {/* #8501: Samlet, Point, et andet hold eller hele feltet: egne etapeplaceringer står her. */}
+            {v6Layout.loaded && (classTab !== "stage" || !ownAtHand) && v6Layout.yourDay}
             {/* #7862: trøjerne efter etapen i højre kolonne (wireframe v6c), som dagens side har dem. */}
             {v6Layout.loaded && <V6JerseysCard jerseys={jerseys} teamLeader={classificationRowsForStage(results, stage, "team")[0] ?? null} t={t} />}
           </div>
@@ -2552,13 +2558,20 @@ function ResultEntityCell({ row, highlightWinner, isMine, t, moments, stageNumbe
 // UDEN scroller. Audit-fund: tabellen manglede en horizontal-scroll-wrapper, så
 // et bredt felt (5 kolonner: rank/rytter/hold/tid/point) kunne klippes af på
 // mobil i stedet for at scrolle — body må ALDRIG scrolle horisontalt ved 375px.
-// #8501: linjen under navnet i v6: holdet på telefon og "Hvorfor?" ved egne ryttere. Holdnavnet
-// bryder i stedet for at blive skåret af, så hverken det eller knappen gør tabellen for bred.
-function NameSubline({ teamId, teamName, button }) {
-  if (!teamName && !button) return null;
+// #8501: linjen under navnet på telefon i v6: holdet, ved en udgået årsagen på én linje. Holdnavnet
+// bryder i stedet for at blive skåret af. Årsagen fylder ikke i navnekolonnen (w-0), men løber ind over
+// de tomme celler for tid og point, så den hverken bryder eller gør tabellen bredere.
+/** #8501: "Hvorfor?" lige efter navnet på computer, uden for navnets link, så rækken forbliver én linje. */
+function BesideName({ after = null, children }) {
+  return after ? <div className="sm:flex sm:items-center sm:gap-x-1"><div className="min-w-0">{children}</div>{after}</div> : children;
+}
+
+function NameSubline({ teamId = null, teamName = null, reason = null, button = null }) {
+  if (!teamName && !reason && !button) return null;
   return (
-    <span className={`mt-0.5 flex flex-wrap items-start gap-x-2 text-xs text-cz-3${button ? "" : " sm:hidden"}`}>
-      {teamName && <TeamLink id={teamId} className="min-w-0 hover:text-cz-accent-t transition-colors sm:hidden">{teamName}</TeamLink>}
+    <span className="mt-0.5 block text-xs text-cz-3 sm:hidden">
+      {teamName && <TeamLink id={teamId} className="block hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>}
+      {reason && <span className="block w-0 whitespace-nowrap">{reason}</span>}
       {button}
     </span>
   );
@@ -2574,12 +2587,17 @@ function NameSubline({ teamId, teamName, button }) {
  *   headerControl?: any,
  *   searchable?: boolean,
  *   sharedMine?: { on: boolean, set: (on: boolean) => void } | null,
+ *   onOwnAtHand?: ((atHand: boolean) => void) | null,
  *   rowWhy?: import("../components/race/v6/V6RowWhy.tsx").V6RowWhyApi | null,
  * }} props
  */
-function ResultTable({ title, rows: allRows, highlightWinner = false, highlightTeamId = null, myOwnTeamId = null, defaultLimit = 10, moments = [], stageNumber = null, pointsTotalByRider = undefined, raceId = undefined, participationHistory = null, dnfRows: allDnfRows = [], headerControl = null, searchable = false, sharedMine = null, rowWhy = null }) {
+function ResultTable({ title, rows: allRows, highlightWinner = false, highlightTeamId = null, myOwnTeamId = null, defaultLimit = 10, moments = [], stageNumber = null, pointsTotalByRider = undefined, raceId = undefined, participationHistory = null, dnfRows: allDnfRows = [], headerControl = null, searchable = false, sharedMine = null, rowWhy = null, onOwnAtHand = null }) {
   const { t, i18n } = useTranslation("races");
-  const [expanded, setExpanded] = useState(false);
+  const [openHere, setOpenHere] = useState(false);
+  // #8501: i v6 huskes "Vis alle" på kontoen, så hele feltet står åbent på næste etape og enhed.
+  const [openAlways, setOpenAlways] = useUiPref("race_results_all", false, searchable);
+  const expanded = searchable ? openAlways : openHere;
+  const setExpanded = searchable ? setOpenAlways : setOpenHere;
   const listToggleRef = useRef(null);
   // #7860: søgning og "Mit hold" kun i v6 (searchable). Uden filter er listen uændret;
   // kolonnerne afgøres af hele listen, så de ikke hopper mens man søger.
@@ -2632,6 +2650,8 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
   const view = searchable
     ? resultListView({ rows, dnfRows: dnfRows ?? [], ownTeamId: myOwnTeamId, expanded, filtering: filtering || teamChosen, limit: defaultLimit })
     : null;
+  const ownAtHand = view == null || ownRidersAtHand({ view, allRows, ownTeamId: myOwnTeamId, filtering, chosenTeamId: highlightTeamId, limit: defaultLimit });
+  useLayoutEffect(() => { onOwnAtHand?.(ownAtHand); }, [onOwnAtHand, ownAtHand]);
   const collapsible = !searchable && totalCount > defaultLimit;
   const collapsed = collapsible && !expanded;
   const visibleRows = view ? view.rows : collapsed ? rows.slice(0, defaultLimit) : rows;
@@ -2643,7 +2663,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
   const allCols = leadCols + trailingCols;
   const isRiderList = showTeamCol;
   // Linjen, når ingen af dine ryttere er med: kun i hele feltets liste (intet filter valgt).
-  const noOwnRiders = view != null && isRiderList && myOwnTeamId != null && !filtering && !teamChosen && !allRows.some(isOwn) && !(allDnfRows ?? []).some(isOwn);
+  const noOwnRiders = view != null && (view.collapsed || !view.collapsible) && isRiderList && myOwnTeamId != null && !filtering && !teamChosen && !allRows.some(isOwn) && !(allDnfRows ?? []).some(isOwn);
   const ownCount = view ? view.ownRows.length + view.ownDnfRows.length : 0;
   const toggleList = () => {
     // Foldes en lang liste sammen, bliver knappen på skærmen i stedet for at ryge ud foroven.
@@ -2682,8 +2702,8 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
     >
       <td className={`ps-3 pe-1 sm:px-4 py-2 w-8 sm:w-10 font-mono ${searchable && isMine ? "text-sm font-semibold" : "text-xs"} ${isWinner ? "text-cz-accent-t" : searchable && isMine ? "text-cz-1" : "text-cz-3"}`}>{r.rank ?? "—"}</td>
       <td className="ps-1 pe-2 sm:px-2 py-2">
-        <ResultEntityCell row={r} highlightWinner={highlightWinner} isMine={isMine} t={t} moments={moments} stageNumber={stageNumber} raceId={raceId}  participationHistory={participationHistory} wrapName={searchable} />
-        {searchable ? <NameSubline teamId={showTeamCol && rider ? rowTeamId : null} teamName={showTeamCol && rider ? rowTeamName ?? "—" : null} button={why?.button} /> : showTeamCol && resultEntity(r).kind === "rider" && (
+        <BesideName after={why?.button("name")}><ResultEntityCell row={r} highlightWinner={highlightWinner} isMine={isMine} t={t} moments={moments} stageNumber={stageNumber} raceId={raceId} participationHistory={participationHistory} wrapName={searchable} /></BesideName>
+        {searchable ? <NameSubline teamId={showTeamCol && rider ? rowTeamId : null} teamName={showTeamCol && rider ? rowTeamName ?? "—" : null} button={showTime ? null : why?.button("under")} /> : showTeamCol && resultEntity(r).kind === "rider" && (
           // #6684 (D-047, ejer-go 15/10): på mobil står holdet under rytteren i
           // stedet for i egen kolonne, så tid og point kan stå uden vandret scroll.
           <span className="mt-0.5 block max-w-[11rem] truncate text-xs text-cz-3 sm:hidden" title={rowTeamName ?? undefined}>
@@ -2708,7 +2728,8 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
       )}
       {showTime && (
         <td className="ps-1 pe-1.5 sm:px-3 py-2 text-right text-cz-2 font-mono text-xs whitespace-nowrap tabular-nums">
-          {r.finish_time || ""}
+          {searchable ? <span className="block min-h-4">{r.finish_time || ""}</span> : r.finish_time || ""}
+          {why?.button("time")}
         </td>
       )}
       {showPointsTotal && (
@@ -2743,14 +2764,15 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
           {isDns ? t("detail.incidents.dns") : t("detail.incidents.dnf")}
         </td>
         <td className="ps-1 pe-2 sm:px-2 py-2">
-          <RiderLink id={d.rider_id} className="cursor-pointer hover:text-cz-accent-t transition-colors block">
+          {/* På telefon er tiden tom ved en udgået, så navnet må bruge dens plads, før det bryder. */}
+          <BesideName after={why?.button("name")}><RiderLink id={d.rider_id} className={`cursor-pointer hover:text-cz-accent-t transition-colors block${searchable && trailingCols > 1 ? " max-sm:w-[calc(100%+3rem)]" : ""}`}>
             {searchable ? <span className={isMine ? "font-semibold text-cz-1" : "text-cz-2"}><WrappingName name={d.name || "—"} nation={d.rider?.nationality_code} isMine={isMine} t={t} /></span> : <span className="whitespace-nowrap text-cz-2">
               {d.rider?.nationality_code && (<Flag code={d.rider.nationality_code} className="me-1" />)}
               {d.name || "—"}
               {isMine && <YouBadge t={t} />}
             </span>}
-          </RiderLink>
-          {searchable ? <NameSubline teamId={d.team_id} teamName={showTeamCol ? teamName : null} button={why?.button} /> : showTeamCol && teamName && (
+          </RiderLink></BesideName>
+          {searchable ? <NameSubline teamId={d.team_id} teamName={showTeamCol && !isMine ? teamName : null} reason={trailingCols > 0 ? reason : null} /> : showTeamCol && teamName && (
             <span className="mt-0.5 block max-w-[11rem] truncate text-xs text-cz-3 sm:hidden" title={teamName}>
               <TeamLink id={d.team_id} className="hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>
             </span>
@@ -2768,7 +2790,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
         )}
         {trailingCols > 0 && (
           // Aarsagen maa bryde paa telefon, saa den ikke goer tabellen bredere end tidskolonnen (#6684).
-          <td colSpan={trailingCols} className="ps-1 pe-1.5 sm:px-3 py-2 text-right text-cz-3 text-xs sm:whitespace-nowrap">{searchable ? <span className="block max-sm:w-0 max-sm:min-w-full">{reason}</span> : reason}</td>
+          <td colSpan={trailingCols} className="ps-1 pe-1.5 sm:px-3 py-2 text-right text-cz-3 text-xs sm:whitespace-nowrap">{searchable ? <><span className="max-sm:hidden">{reason}</span>{why?.button("out")}</> : reason}</td>
         )}
       </tr>
       {why?.line && whyRow(why.line, false)}
@@ -2784,7 +2806,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
     </button>
   );
   const showAllButton = collapsible && (
-    <button type="button" onClick={() => setExpanded(e => !e)}
+    <button type="button" onClick={() => setExpanded(!expanded)}
       aria-pressed={expanded}
       // #7778: i v6 (headerControl) får knappen samme 44 px-trykflade på touch som holdfilteret.
       className={`inline-flex items-center gap-0.5 text-xs font-medium text-cz-accent-t hover:underline shrink-0${headerControl ? " [@media(max-width:640px),(pointer:coarse)]:min-h-11" : ""}`}>

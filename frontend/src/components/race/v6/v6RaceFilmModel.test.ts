@@ -280,7 +280,7 @@ test("filmen bruger v6's fælles rute (V6Route) med positionen som overlay, og r
 
 test("et kørt endagsløbs Resultater har Hvorfor? ved egne ryttere i listen (Codex P2, #8501)", () => {
   const page = read("./RacePageV6.tsx");
-  assert.match(page, /\} else if \(!isStageRace\) \{[\s\S]{0,700}data-race-section="standings"[\s\S]{0,100}phase === "after" && renderOneDayResults \? renderOneDayResults\(\{ withRowWhy \}\)/);
+  assert.match(page, /\} else if \(!isStageRace\) \{[\s\S]{0,700}data-race-section="standings"[\s\S]{0,100}phase === "after" && renderOneDayResults \? renderOneDayResults\(\{ withRowWhy, yourDay \}\)/);
 });
 
 // ── #8343 · mellemtiderne som linjer i referatet ──

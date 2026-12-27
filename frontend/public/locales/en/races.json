@@ -42,6 +42,9 @@
       "notSaved": "Not saved",
       "profileTitle": "The route"
     },
+    "yourDay": {
+      "title": "Your day"
+    },
     "results": {
       "notRiddenTitle": "Get ready for stage {number}",
       "notRiddenHint": "Results show here once the stage has been ridden.",

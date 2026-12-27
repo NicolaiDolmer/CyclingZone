@@ -19,8 +19,22 @@ function usePlaceText() {
   };
 }
 
-/** `inList` (#8501): knappen står som ord under navnet i resultatlisten; på touch er fladen stadig 44 px høj. */
-export function RiderWhyButton({ open, panelId, name, onToggle, inList = false }: { open: boolean; panelId: string; name: string; onToggle: () => void; inList?: boolean }) {
+/**
+ * #8501: knappens plads i resultatlisten. "name" = efter navnet på computer; "time" = under tiden på
+ * telefon, hvor fladen går op over tiden og ned til rækkens kant (44 px, uden at gøre rækken højere);
+ * "out" = til højre i en udgåets række på telefon; "under" = under navnet på telefon, når listen ingen tider har.
+ */
+export type RiderWhyPlace = "name" | "time" | "out" | "under";
+const IN_LIST = "relative flex-none rounded-cz px-1.5 text-xs font-semibold text-cz-accent-t hover:underline";
+const IN_LIST_PLACE: Record<RiderWhyPlace, string> = {
+  name: "hidden items-center py-0.5 sm:inline-flex pointer-coarse:-my-3 pointer-coarse:min-h-11",
+  time: "-mt-4 -mb-2.5 -me-1.5 ms-auto flex min-w-11 justify-end pt-[18px] pb-2.5 font-sans sm:hidden",
+  out: "-my-2 -me-1.5 ms-auto flex min-h-11 min-w-11 items-center justify-end sm:hidden",
+  under: "-my-2.5 -ms-1.5 flex min-h-11 min-w-11 items-center sm:hidden",
+};
+
+/** Knappen "Hvorfor?"; `place` = den står i resultatlisten. */
+export function RiderWhyButton({ open, panelId, name, onToggle, place }: { open: boolean; panelId: string; name: string; onToggle: () => void; place?: RiderWhyPlace }) {
   const { t } = useTranslation("races");
   return (
     <button
@@ -29,11 +43,9 @@ export function RiderWhyButton({ open, panelId, name, onToggle, inList = false }
       aria-controls={panelId}
       aria-label={t("stagePageV2.why.buttonAria", { name })}
       onClick={onToggle}
-      className={inList
-        ? "relative -my-1.5 -ms-1.5 flex-none rounded-cz px-1.5 py-1.5 text-xs font-semibold text-cz-accent-t hover:underline [@media(max-width:640px),(pointer:coarse)]:-mt-1.5 [@media(max-width:640px),(pointer:coarse)]:-mb-2 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11 [@media(max-width:640px),(pointer:coarse)]:pb-0 [@media(max-width:640px),(pointer:coarse)]:text-start [@media(max-width:640px),(pointer:coarse)]:inline-flex [@media(max-width:640px),(pointer:coarse)]:items-start"
-        : "min-h-11 min-w-11 flex-none rounded-cz px-1.5 font-data sm:min-w-0 text-xs font-semibold text-cz-accent-t hover:underline"}
+      className={place ? `${IN_LIST} ${IN_LIST_PLACE[place]}` : "min-h-11 min-w-11 flex-none rounded-cz px-1.5 font-data sm:min-w-0 text-xs font-semibold text-cz-accent-t hover:underline"}
     >
-      {inList ? t("stagePageV2.why.button") : (
+      {place ? t("stagePageV2.why.button") : (
         <>
           <span aria-hidden="true" className="sm:hidden">?</span>
           <span className="hidden sm:inline">{t("stagePageV2.why.button")}</span>

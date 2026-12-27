@@ -42,6 +42,9 @@
       "notSaved": "Ikke gemt",
       "profileTitle": "Ruten"
     },
+    "yourDay": {
+      "title": "Din dag"
+    },
     "results": {
       "notRiddenTitle": "Gør klar til etape {number}",
       "notRiddenHint": "Resultaterne står her, når etapen er kørt.",

@@ -1,7 +1,7 @@
 // #8501 · Top 10, egne ryttere uden for top 10 og "Vis alle" i v6's resultatliste.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resultListView, splitNameForWrap } from "./resultListView.ts";
+import { ownRidersAtHand, resultListView, splitNameForWrap } from "./resultListView.ts";
 
 const row = (rank: number, team = "x") => ({ rank, team_id: team });
 const field = (n: number, own: number[] = []) => Array.from({ length: n }, (_, i) => row(i + 1, own.includes(i + 1) ? "me" : "x"));
@@ -40,6 +40,21 @@ test("ingen knap, når den ikke ville vise noget nyt", () => {
 
 test("uden eget hold er der ingen blok", () => {
   assert.deepEqual(resultListView({ ...base, ownTeamId: null, rows: field(30, [20]) }).ownRows, []);
+});
+
+test("Din dag vises kun, når listen ikke selv har egne ryttere samlet", () => {
+  const at = (allRows: ReturnType<typeof field>, over: { expanded?: boolean; filtering?: boolean; chosenTeamId?: string | null } = {}) => {
+    const { expanded = false, filtering = false, chosenTeamId = null } = over;
+    return ownRidersAtHand({ view: resultListView({ ...base, rows: allRows, expanded, filtering: filtering || chosenTeamId != null }), allRows, ownTeamId: "me", filtering, chosenTeamId });
+  };
+  const rows = field(40, [3, 30]);
+  assert.equal(at(rows), true);
+  assert.equal(at(rows, { expanded: true }), false);
+  assert.equal(at(field(40, [3]), { expanded: true }), true, "alle egne er i top 10");
+  assert.equal(at(field(40), { expanded: true }), false, "linjen om ingen egne ryttere står i kortet");
+  assert.equal(at(rows, { filtering: true }), false);
+  assert.equal(at(rows, { chosenTeamId: "me" }), true);
+  assert.equal(at(rows, { chosenTeamId: "x" }), false);
 });
 
 test("et langt navn kan bryde ved mellemrum og bindestreg, og intet tegn forsvinder", () => {

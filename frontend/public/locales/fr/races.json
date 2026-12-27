@@ -42,6 +42,9 @@
       "notSaved": "Non enregistré",
       "profileTitle": "Le parcours"
     },
+    "yourDay": {
+      "title": "Ta journée"
+    },
     "results": {
       "notRiddenTitle": "Prépare l'étape {number}",
       "notRiddenHint": "Les résultats s'affichent ici une fois l'étape courue.",

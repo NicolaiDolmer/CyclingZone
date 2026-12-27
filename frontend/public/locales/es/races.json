@@ -42,6 +42,9 @@
       "notSaved": "No guardado",
       "profileTitle": "El recorrido"
     },
+    "yourDay": {
+      "title": "Tu día"
+    },
     "results": {
       "notRiddenTitle": "Prepárate para la etapa {number}",
       "notRiddenHint": "Los resultados aparecen aquí cuando se haya corrido la etapa.",

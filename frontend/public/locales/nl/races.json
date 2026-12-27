@@ -42,6 +42,9 @@
       "notSaved": "Niet opgeslagen",
       "profileTitle": "Het parcours"
     },
+    "yourDay": {
+      "title": "Jouw dag"
+    },
     "results": {
       "notRiddenTitle": "Maak je klaar voor etappe {number}",
       "notRiddenHint": "De uitslag staat hier zodra de etappe is gereden.",

@@ -10,7 +10,7 @@ const row = (status?: "dnf" | "dns") => ({ key: "k", rank: 12, riderId: "a", nam
 
 test("v6-listen bruger den eksisterende Hvorfor?-komponent og kontakten, ikke en kopi", () => {
   const src = read("./V6RowWhy.tsx");
-  assert.match(src, /import \{ RiderWhyButton, RiderWhyLine \} from "\.\.\/RiderWhy\.tsx"/);
+  assert.match(src, /import \{ RiderWhyButton, RiderWhyLine, type RiderWhyPlace \} from "\.\.\/RiderWhy\.tsx"/);
   assert.match(src, /useRiderWhyEnabled\(/);
   assert.match(src, /<RiderWhyButton /);
   assert.match(src, /<RiderWhyLine /);

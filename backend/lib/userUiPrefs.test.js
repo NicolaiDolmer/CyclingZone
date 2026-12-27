@@ -29,7 +29,7 @@ function fakeSupabase({ row = null, readError = null, writeError = null, rpc = {
 }
 
 test("allowlisten har ruten, Løbscenterets divisioner og tabellernes kolonnevalg og intet andet", () => {
-  assert.deepEqual([...UI_PREF_KEYS], ["race_route_hidden", "race_centre_divisions", ...TABLE_PREF_KEYS]);
+  assert.deepEqual([...UI_PREF_KEYS], ["race_route_hidden", "race_results_all", "race_centre_divisions", ...TABLE_PREF_KEYS]);
 });
 
 test("#9466: skjulte kolonner og rækkefølge kan gemmes for alle tabeller", () => {
