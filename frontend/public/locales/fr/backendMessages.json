@@ -378,7 +378,7 @@
     },
     "boardMandateOpened": {
       "title": "La direction a convoqué l'assemblée annuelle",
-      "message": "Ta direction a proposé le plan de la direction pour la saison prochaine. Prends le temps qu'il te faut. Tu recevras un rappel avant que la direction signe d'elle-même.",
+      "message": "Ta direction a proposé un nouveau plan de la direction. Prends le temps qu'il te faut. Tu recevras un rappel avant que la direction signe d'elle-même.",
       "messageWithChairman": "{chairman} a proposé ton plan de la direction pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même.",
       "messageNoChairman": "Ta direction a proposé ton plan de la direction pour la saison {season}. Tu as {days} jours avant que la direction signe d'elle-même."
     },

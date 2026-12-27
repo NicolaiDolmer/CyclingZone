@@ -313,9 +313,16 @@
       "budgetMultiplier": "Multiplicateur de budget",
       "exceeds": "Dépassé",
       "exceedsTitle": "Cette catégorie a dépassé 100 %. Tu as dépassé les attentes de la direction ici.",
+      "awaiting": {
+        "title": "Le plan de la saison {season} attend ta signature",
+        "open": "L'assemblée annuelle est ouverte.",
+        "days": "L'assemblée annuelle est ouverte. Tu as {days, plural, one {# jour} other {# jours}} pour répondre.",
+        "underOneDay": "L'assemblée annuelle est ouverte. Tu as moins de 1 jour pour répondre."
+      },
       "meetingNudge": {
         "title": "L'assemblée annuelle est ouverte",
-        "subtitle": "Ta direction a proposé le plan de la direction pour la saison prochaine. Ajuste, demande et signe.",
+        "subtitle": "Ta direction a proposé le plan de la saison {season}. Ajuste, demande et signe.",
+        "subtitleNoSeason": "Ta direction a proposé un nouveau plan de la direction. Ajuste, demande et signe.",
         "daysLeft": "{count, plural, one {# jour restant avant la signature automatique} other {# jours restants avant la signature automatique}}",
         "cta": "Aller à l'assemblée annuelle"
       }

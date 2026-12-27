@@ -81,6 +81,7 @@ import {
 import DashboardCustomizeMenu from "../components/DashboardCustomizeMenu";
 import AnnualMeetingNudgeCard from "../components/AnnualMeetingNudgeCard"; // #4557 S-M2d
 import { daysUntil } from "./annualMeeting/meetingFormat";
+import { resolveBoardAwaitingSignature } from "../lib/boardAwaitingSignature.js"; // #9959
 import GlobalRankWidget from "../components/GlobalRankWidget";
 import SeasonStartGuideCard from "../components/SeasonStartGuideCard";
 import {
@@ -222,7 +223,7 @@ export default function DashboardPage() {
   useDashboardCardEvents(cardTrackingRoot, dashboard.scope.viewerId);
   const {
     team, loading, error, allAuctions, activeOffers, cardReady, teamRaceIds, teamRaceIdsLoaded,
-    forecast, onboardingProgress, seasonSignupStatus, dashboardComeback, optionalModulesSettled, annualMeeting,
+    forecast, onboardingProgress, seasonSignupStatus, dashboardComeback, optionalModulesSettled, annualMeeting, annualMeetingSettled,
     nextStageByRace, squadSelectionMissingRace, selectionReady, notTrainedToday,
     seasonStartCounts, completedSeasonRecap, recentResults, riderRanking, myLatestResult,
   } = dashboard;
@@ -684,6 +685,7 @@ export default function DashboardPage() {
     : null;
   // #7507: backend saetter feedback.expired kun for en plan der har vaeret i kraft.
   const boardPlanExpired = /** @type {any} */ (boardOutlook)?.feedback?.headline_key === "feedback.expired.headline";
+  const boardAwaitingSignature = resolveBoardAwaitingSignature({ annualMeeting, boardPlanMissing, boardPlanExpired, nowMs }); // #9959
   // The standalone selection card yields to the first-race and comeback guides.
   const showTeamSelectionCta = Boolean(squadSelectionMissingRace) && !firstRaceCardModel && !dashboardComeback;
   // #9181: kontrollen kom efter visning og skubbede alt under sig ned. Manglede
@@ -1140,7 +1142,10 @@ export default function DashboardPage() {
           automatisk skjult for alle uden for beta. */}
       {annualMeeting?.mandate && (
         <div data-dashboard-card="annualMeeting" className="mb-4">
-          <AnnualMeetingNudgeCard daysLeft={daysUntil(annualMeeting.mandate.deadlineAt)} />
+          <AnnualMeetingNudgeCard
+            daysLeft={daysUntil(annualMeeting.mandate.deadlineAt)}
+            seasonNumber={annualMeeting.mandate.seasonNumber}
+          />
         </div>
       )}
 
@@ -1610,7 +1615,21 @@ export default function DashboardPage() {
                   <p className="text-cz-2 text-xs">{t("dashboard:nextActions.boardPlanMissing")}</p>
                 </div>
               )}
-              {(!boardPlanMissing || boardPlanExpired) && boardOutlook?.feedback && boardCopyReady && (
+              {/* #9959: mens årsmødet er åbent, venter planen på underskrift; den gamle plans
+                  dom og de fire kategorier vises igen, når der er skrevet under. */}
+              {boardAwaitingSignature && (
+                <div className="mt-4 pt-4 border-t border-cz-border" data-board-awaiting-signature>
+                  <p className="text-cz-1 text-sm font-medium">{t("dashboard:cards.board.awaiting.title", { season: boardAwaitingSignature.season })}</p>
+                  <p className="text-cz-2 text-xs mt-1">
+                    {boardAwaitingSignature.underOneDay
+                      ? t("dashboard:cards.board.awaiting.underOneDay")
+                      : boardAwaitingSignature.days != null
+                        ? t("dashboard:cards.board.awaiting.days", { days: boardAwaitingSignature.days })
+                        : t("dashboard:cards.board.awaiting.open")}
+                  </p>
+                </div>
+              )}
+              {annualMeetingSettled && !boardAwaitingSignature && (!boardPlanMissing || boardPlanExpired) && boardOutlook?.feedback && boardCopyReady && (
                 <div className="mt-4 pt-4 border-t border-cz-border">
                   <p className="text-cz-1 text-sm font-medium">{resolveBoardFeedbackHeadline(t, boardOutlook.feedback)}</p>
                   <p className="text-cz-2 text-xs mt-1">{resolveBoardFeedbackSummary(t, boardOutlook.feedback)}</p>
