@@ -817,7 +817,6 @@
     "layer": {
       "salaryCap": "Tope salarial",
       "signingRestriction": "Restricción de fichajes",
-      "forcedListing": "Venta forzosa",
       "sponsorPullout": "Retirada del patrocinador",
       "bonusOffer": "Oferta de bonus"
     },

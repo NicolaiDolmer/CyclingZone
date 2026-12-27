@@ -817,7 +817,6 @@
     "layer": {
       "salaryCap": "Plafond salarial",
       "signingRestriction": "Restriction de signature",
-      "forcedListing": "Mise en vente forcée",
       "sponsorPullout": "Retrait du sponsor",
       "bonusOffer": "Offre de prime"
     },

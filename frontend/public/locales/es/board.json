@@ -13,7 +13,7 @@
     },
     "satisfaction": {
       "title": "La satisfacción mueve el patrocinio y las consecuencias",
-      "body": "Una satisfacción alta (por encima del 70 %) aumenta los ingresos de patrocinio. Una satisfacción baja (por debajo del 40 %) puede activar topes salariales, restricciones de fichajes y, al final, ventas forzosas de ciclistas. La progresión es gradual y predecible."
+      "body": "Una satisfacción alta (por encima del 70 %) aumenta los ingresos de patrocinio. Una satisfacción baja (por debajo del 40 %) puede activar topes salariales, restricciones de fichajes y, al final, la retirada de un patrocinador. La progresión es gradual y predecible."
     },
     "kpis": {
       "title": "En qué se basa su evaluación",
@@ -347,11 +347,6 @@
       "label": "Restricción de fichajes",
       "describe": "La directiva bloquea todos los fichajes por encima de {cash} hasta que la satisfacción se recupere."
     },
-    "layer4": {
-      "label": "Venta forzosa",
-      "describe": "La directiva ha puesto a {rider} en venta a la fuerza por {cash}. Contacta con un comprador para cerrar el trato rápido."
-    },
-    "layer4DefaultRider": "un ciclista",
     "layer5": {
       "label": "Retirada del patrocinador",
       "describe": "Un patrocinador principal se ha retirado. Los ingresos de patrocinio se reducen un 10 % la próxima temporada."

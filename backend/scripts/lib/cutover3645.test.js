@@ -171,11 +171,9 @@ test("mandateConfidence: klamper til 0-100", () => {
 });
 
 test("consequenceTier rammer de uændrede tærskler", () => {
-  const t = { SALARY_CAP: 40, SIGNING_RESTRICTION: 30, FORCED_LISTING: 15, SPONSOR_PULLOUT: 10, BONUS_OFFER: 75 };
+  const t = { SALARY_CAP: 40, SIGNING_RESTRICTION: 30, SPONSOR_PULLOUT: 10, BONUS_OFFER: 75 };
   assert.equal(consequenceTier(9, t), "sponsor_pullout");
-  assert.equal(consequenceTier(10, t), "forced_listing");
-  assert.equal(consequenceTier(14, t), "forced_listing");
-  assert.equal(consequenceTier(15, t), "signing_restriction");
+  assert.equal(consequenceTier(10, t), "signing_restriction");
   assert.equal(consequenceTier(29, t), "signing_restriction");
   assert.equal(consequenceTier(30, t), "salary_cap");
   assert.equal(consequenceTier(39, t), "salary_cap");
