@@ -1073,6 +1073,16 @@ test("#8045: kører rytteren fra en gruppe bag feltet op til feltet, er han ikke
   assert.deepEqual(earlyTold(early([behind, descentAttack(30, 3000, ["a"]), joined(48, 4800, "attack-1", "peloton-0", ["a"])])), []);
 });
 
+test("#8045: henter en anden gruppe end feltet angriberen, slutter forsøget dér, hvis loggen selv siger hentet", () => {
+  const split = { type: "peloton_splits", km: 25, params: { group_id: "chase-1", source_group_id: "peloton-0", rider_ids: ["m", "n"], gap_seconds: 40, exact_km: 25, exact_time: 2500 } };
+  const caught = (riders, km = 48) => ({ type: "breakaway_caught", km, params: { group_id: "attack-1", rider_ids: riders, exact_km: km, exact_time: km * 100 } });
+  const told = (...log) => earlyAttackLines8045(early([split, descentAttack(30, 3000, ["a"]), ...log, joined(48, 4800, "attack-1", "chase-1", ["a"]),
+    joined(60, 6000, "chase-1", "peloton-0", ["m", "n", "a"])])).map((l) => [l.phase, l.km, l.group]);
+  assert.deepEqual(told(caught(["a"])), [["caught", 48, "group"]]);
+  // To grupper foran feltet, der samles, er ingen indhentning: så er han først hentet, når feltet er med.
+  for (const log of [[], [caught(["m"])], [caught(["a"], 47)]]) assert.deepEqual(told(...log), [["caught", 60, "peloton"]]);
+});
+
 test("#8045: uden måling af begge grupper står der ingen afstand", () => {
   assert.deepEqual(earlyTold(early([descentAttack(30, 3000, ["a"]), ...measured(40, 4000, { "peloton-0": 20 }),
     joined(65, 6500, "attack-1", "peloton-0", ["a"])])), [["caught", 65, null, null]]);
