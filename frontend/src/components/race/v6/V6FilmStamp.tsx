@@ -21,10 +21,13 @@ export function FilmStamp({ line, label, time }: { line: object; label: string; 
   );
 }
 
-/** Skete det mere end en kilometer bag de forreste, siger linjen hvor langt. */
-export function FilmBehind({ line }: { line: object }) {
+/** Skete det et andet sted end linjens kilometer, siger den hvor. Var det mere end en kilometer bag de forreste, også hvor langt. */
+export function FilmPlace({ line }: { line: object }) {
   const { t } = useTranslation("raceFilm");
   const race = stampOf(line);
-  if (race?.behindKm == null) return null;
-  return <span data-film-behind className="mt-0.5 block text-xs tabular-nums text-cz-2">{t(race.home ? "raceFilm:report.beforeFinish" : "raceFilm:report.behindFront", { km: oneDecimal(race.behindKm) })}</span>;
+  if (race?.atKm == null) return null;
+  const at = oneDecimal(race.atKm), km = race.behindKm == null ? null : oneDecimal(race.behindKm);
+  const text = race.measured ? t("raceFilm:report.measuredAt", { at }) : km === null ? t("raceFilm:report.happenedAt", { at })
+    : race.home ? t("raceFilm:report.beforeFinish", { at, km }) : t("raceFilm:report.behindFront", { at, km });
+  return <span data-film-place className="mt-0.5 block text-xs tabular-nums text-cz-2">{text}</span>;
 }

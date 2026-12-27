@@ -44,7 +44,7 @@ import {
 } from "./v6RaceFilmModel.ts";
 import { groupAhead, v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts"; // #6350
 import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
-import { FilmBehind, FilmStamp, filmLineBorder } from "./V6FilmStamp.tsx"; // #6350
+import { FilmPlace, FilmStamp, filmLineBorder } from "./V6FilmStamp.tsx"; // #6350
 import V6OwnTimeDetails, { aloneText, useFilmOwnTime6350Enabled } from "./V6OwnTimeDetails.tsx"; // #6350
 
 export interface V6RaceFilmProps {
@@ -581,12 +581,12 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
         <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: text.km(line.km) })} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
           {t(v6ClimbAttackCopyKey(line), { rider, climb: line.climbName ?? "" })}
-          <FilmBehind line={line} />
           {line.mineIds.length > 0 && (
             <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
               <span className={ownMark}>{t("stagePageV2.story.you")}</span>
             </span>
           )}
+          <FilmPlace line={line} />
         </span>
       </button>
     </li>
@@ -666,7 +666,6 @@ function ReportLine({ line, current, cast, text, onJump, attackStoryOn, ownTime 
         <FilmStamp line={line} label={text.kmLabel(line)} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
           {(ownTime && aloneText(line as V6OwnTimeLine<StoryLine>, cast, t)) || text.lineText(line)}
-          <FilmBehind line={line} />
           {ownTime ? <V6OwnTimeDetails line={line as V6OwnTimeLine<StoryLine>} note={note} ownMark={ownMark} /> : <>
             {note !== null && (
               <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">

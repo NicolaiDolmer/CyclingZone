@@ -152,14 +152,14 @@ test("#6350: two groups split at the same place, and each is told at its own tim
   await expect(rows.filter({ hasText: "Calder" })).toHaveCount(1); // kun da Calders gruppe delte sig ved km 20
   await slider.fill("52");
   await expect(first).toContainText("1:17:02");
-  await expect(first.locator("[data-film-behind]")).toHaveText("1.4 km behind the front of the race");
+  await expect(first.locator("[data-film-place]")).toHaveText("at km 50 · 1.4 km behind the front of the race");
   await expect(first).toContainText("The pace on the climb was too high.");
   await expect(second).toHaveCount(0);
   await slider.fill("58");
   await expect(second).toHaveCount(0);
   await slider.fill("58.5");
   await expect(second).toContainText("1:27:02");
-  await expect(second.locator("[data-film-behind]")).toHaveText("8 km behind the front of the race");
+  await expect(second.locator("[data-film-place]")).toHaveText("at km 50 · 8 km behind the front of the race");
   await expect(second).not.toContainText("The pace on the climb");
   // Den bageste gruppe: fronten er samtidig længere fremme, og filmen står ved den præcise tid.
   await expect(status).toBeEmpty();

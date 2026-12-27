@@ -63,8 +63,12 @@ export interface V6RaceStamp {
   joined: boolean;
   /** Linjen før i sættet har samme tid. */
   sameTime: boolean;
-  /** Så mange kilometer bag de forreste skete det. null = hos dem, eller en måling mellem grupper to steder på vejen. */
+  /** Hvor på vejen det skete, når det er et andet sted end km. null = samme sted, eller ingen målt tid. */
+  atKm: number | null;
+  /** Så langt bag de forreste skete det: km minus atKm, som de vises. null = under en kilometer, eller en afstand mellem to grupper. */
   behindKm: number | null;
+  /** atKm er stedet, hvor en afstand mellem to grupper er målt. */
+  measured: boolean;
   /** Vinderen er i mål, så behindKm er vejen, gruppen havde tilbage. */
   home: boolean;
 }
@@ -101,7 +105,7 @@ const MARK_KM = 1;
 const SAME_LINE_S = 120;
 /** Det fronten selv passerer: linjens tid er frontens. */
 const FRONT_KINDS = new Set(["formed", "climb", "gcLead", "finish", "splitTime"]);
-/** Det, der sker ét sted på vejen, og som kan ske længere tilbage end de forreste. En afstand er målt mellem to grupper. */
+/** Det, der sker ét sted på vejen, og som kan ske længere tilbage end de forreste. Resten er målt mellem grupper. */
 const PLACED_KINDS = new Set(["attack", "split", "dropped", "caught", "joined", "crack", "incident", "climbAttack"]);
 const PLACED_PHASES = new Set(["started", "dropped", "caught"]);
 
@@ -355,9 +359,11 @@ export function v6OwnTimeReport(lines: readonly ReportLine[], clock: V6FilmClock
     .sort((a, b) => a.shown - b.shown || (a.line.time ?? a.when) - (b.line.time ?? b.when) || Number(b.line.kind === "finish") - Number(a.line.kind === "finish")
       || a.when - b.when || Number(a.late) - Number(b.late) || a.order - b.order)
     .map(({ line, place, shown }, i, all) => {
-      const before = all[i - 1], joined = before?.shown === shown, behind = place - placeOf(line);
+      const before = all[i - 1], joined = before?.shown === shown, placed = isPlaced(line), own = tenth(placeOf(line)), behind = tenth(shown - own);
+      // Uden tid ville forskellen være filmens eget skøn.
+      const elsewhere = line.time != null && !FRONT_KINDS.has(line.kind) && behind > 0;
       const sameTime = joined && line.time != null && before.line.time != null && Math.round(line.time) === Math.round(before.line.time);
-      return { ...line, race: { km: shown, joined, sameTime, behindKm: line.time != null && isPlaced(line) && behind > MARK_KM ? tenth(behind) : null, home: place >= distanceKm - SAME_PLACE_KM } };
+      return { ...line, race: { km: shown, joined, sameTime, atKm: elsewhere ? own : null, behindKm: elsewhere && placed && behind > MARK_KM ? behind : null, measured: !placed, home: place >= distanceKm - SAME_PLACE_KM } };
     });
 
   return {

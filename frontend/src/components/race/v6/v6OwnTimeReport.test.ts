@@ -436,8 +436,8 @@ test("et tryk på vinderen viser løbet i mål, også det, der skete efter vinde
   assert.deepEqual(report.film(finish), { km: 100, known_time: null }, "målets tid skjuler ikke det, der kom efter den");
   // Vinderen er først i mål. Gruppen delte sig efter vinderens tid, og linjen siger, hvor langt den havde hjem.
   assert.deepEqual(home.slice(-2).map((l) => [l.kind, l.race]), [
-    ["finish", { km: 100, joined: false, sameTime: false, behindKm: null, home: true }],
-    ["split", { km: 100, joined: true, sameTime: false, behindKm: 3, home: true }],
+    ["finish", { km: 100, joined: false, sameTime: false, atKm: null, behindKm: null, measured: true, home: true }],
+    ["split", { km: 100, joined: true, sameTime: false, atKm: 97, behindKm: 3, measured: false, home: true }],
   ]);
   assert.equal(report.at(100, 9000).some((l) => l.km === 97), false, "gruppen er der først mere end elleve minutter efter vinderen");
   assert.equal(report.at(100, Infinity).some((l) => l.km === 97), true);
@@ -757,20 +757,28 @@ test("sted og tid på en linje er løbets: de forreste er længere fremme, når 
   assert.deepEqual(lines.map((l) => l.time), [4622, 5222], "to grupper på samme sted, ti minutter fra hinanden");
   for (const line of lines) {
     assert.equal(line.race.km, Math.round(film.clock.kmAt(line.time as number) * 10) / 10, "det samme sted, som filmen står ved efter et tryk");
-    assert.equal(line.race.behindKm, Math.round((film.report.film(line).km - 50) * 10) / 10);
+    assert.equal(line.race.atKm, 50, "linjen siger, hvor det skete");
+    assert.equal(line.race.behindKm, Math.round((line.race.km - 50) * 10) / 10, "de tre tal på linjen passer sammen");
   }
   assert.ok(lines[0].race.km > 50 && lines[1].race.km > lines[0].race.km);
 });
 
-test("kun det, der sker ét sted på vejen, siger, hvor langt bagude det var: en afstand mellem to grupper gør ikke", () => {
+test("en afstand mellem to grupper siger, hvor den er målt, men aldrig, at den er bag de forreste", () => {
   const { clock } = reportOf(twoPlaces());
   const at = (phase: AttackStoryLine["phase"]) => ({ id: phase, kind: "attackStory", phase, km: 50, kmTo: null, time: 5222, rider_ids: ["p5"], mineIds: [] }) as unknown as AttackStoryLine;
   const lines = v6OwnTimeReport([at("started"), at("caught"), at("held"), at("checkpoint")], clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
-  const behind = new Map(lines.map((l) => [(l as unknown as AttackStoryLine).phase, l.race.behindKm]));
-  assert.ok((behind.get("started") ?? 0) > 1 && behind.get("caught") === behind.get("started"));
-  assert.deepEqual([behind.get("held"), behind.get("checkpoint")], [null, null]);
-  // Hos de forreste, og op til en kilometer efter dem, står der intet.
-  assert.equal(only(reportOf(twoPlaces()).report.at(100, Infinity), "formed")[0].race.behindKm, null);
+  const race = new Map(lines.map((l) => [(l as unknown as AttackStoryLine).phase, l.race]));
+  for (const phase of ["started", "caught"] as const) assert.deepEqual([race.get(phase)?.atKm, race.get(phase)?.behindKm, race.get(phase)?.measured], [50, 8, false]);
+  for (const phase of ["held", "checkpoint"] as const) assert.deepEqual([race.get(phase)?.atKm, race.get(phase)?.behindKm, race.get(phase)?.measured], [50, null, true]);
+  // Hos de forreste er linjens kilometer stedet, og der står intet ekstra.
+  const [formed] = only(reportOf(twoPlaces()).report.at(100, Infinity), "formed");
+  assert.deepEqual([formed.race.atKm, formed.race.behindKm], [null, null]);
+});
+
+test("under en kilometer bag de forreste siger linjen stadig, hvor det skete", () => {
+  const [near] = attacksAt({ phase: "caught", km: 50, time: 4545 }), [level] = attacksAt({ phase: "caught", km: 50, time: 4500 });
+  assert.deepEqual([near.race.km, near.race.atKm, near.race.behindKm], [50.5, 50, null]);
+  assert.deepEqual([level.race.km, level.race.atKm], [50, null]);
 });
 
 /** Løsthængende angrebslinjer på det samme løb: kun sted og tid betyder noget. */
@@ -780,13 +788,13 @@ const attacksAt = (...told: { phase: AttackStoryLine["phase"]; km: number; time:
   return v6OwnTimeReport(lines, clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
 };
 
-test("en linje uden tid siger ikke, hvor langt bagude det var: afstanden ville være filmens eget skøn", () => {
+test("en linje uden tid siger hverken, hvor eller hvor langt bagude det var: afstanden ville være filmens eget skøn", () => {
   // Gruppens egne målinger modsiger loggens tid. Filmen skønner, at den er der ti minutter efter fronten.
   const film = reportOf(twoPlaces({ second: { exact_time: 4550 } }), ["p5"]);
   const [line] = only(film.report.at(100, Infinity), "split").filter((l) => l.km === 50 && l.mineIds.length);
   assert.equal(line.time, null);
   assert.ok(film.report.film(line).km - 50 > 1, "prøven har en front, der er langt fremme");
-  assert.equal(line.race.behindKm, null);
+  assert.deepEqual([line.race.atKm, line.race.behindKm], [null, null]);
 });
 
 test("tiden går heller ikke tilbage, når loggen er et par sekunder foran fronten: den er tidligst, når fronten er der", () => {

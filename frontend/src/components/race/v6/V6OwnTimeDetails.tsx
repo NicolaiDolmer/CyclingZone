@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fetchPlayerFeatureFlags } from "../../../lib/playerFeatureFlags.js";
 import type { Cast, StoryLine } from "../stagePageV2/raceStoryModel.ts";
+import { FilmPlace } from "./V6FilmStamp.tsx";
 import type { V6OwnTimeLine } from "./v6OwnTimeReport.ts";
 
 export const FILM_OWN_TIME_6350_FLAG_KEY = "film_own_time_6350";
@@ -48,6 +49,7 @@ export default function V6OwnTimeDetails({ line, note: names, ownMark }: { line:
   return (
     <>
       {note === "" && <span className="ms-1.5 inline-flex align-middle">{mark}</span>}
+      <FilmPlace line={line} />
       {[...new Set(told)].map((message) => message && <span key={message} className="mt-1 block text-sm text-cz-2">{message}</span>)}
       {note && (
         <span data-own-riders className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">

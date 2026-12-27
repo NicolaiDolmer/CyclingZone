@@ -128,7 +128,7 @@ test("#8045: tændt beholder filmen kun linjen om vundet tid, når loggen viser 
 // Feltet deles ved km 65, to minutter efter at udbruddet kørte forbi stedet (1:37:30).
 const SPLIT = /km 65 1:39:30 A group splits off You 7/;
 // Tændt er både sted og tid løbets: kl. 1:39:30 er udbruddet ved km 66,3, og feltet deles 1,3 km bag det.
-const SPLIT_OWN = /km 66\.3 1:39:30 A group splits off 1\.3 km behind the front of the race You 7/;
+const SPLIT_OWN = /km 66\.3 1:39:30 A group splits off at km 65 · 1\.3 km behind the front of the race You 7/;
 
 test("#6350: slukket kommer meldingen, når fronten passerer stedet, som i dag", () => {
   for (const attack of [false, true]) {
@@ -209,8 +209,8 @@ test("#6350: så længe dine ordrer ikke er hentet, står årsagen kun, når all
   // Ordrerne svarer aldrig her. Rytter 7 kører sammen med rytter 8 fra et andet hold; rytter 11 er alene.
   const log = logOf(events.map((e) => (e.type === "peloton_splits" ? { ...e, params: { ...e.params, cause: "climb_deficit" } } : e)));
   const end = text(false, 100, true, log);
-  assert.match(end, /km 66\.3 1:39:30 A group splits off 1\.3 km behind the front of the race You 7 /);
-  assert.match(end, /km 100 2:30:15 11 is dropped You The pace on the climb was too high\. /);
+  assert.match(end, /km 66\.3 1:39:30 A group splits off at km 65 · 1\.3 km behind the front of the race You 7 /);
+  assert.match(end, /km 100 2:30:15 11 is dropped You at km 99 The pace on the climb was too high\. /);
 });
 
 test("#6350: loggen sætter en udbryder af feltet, før det har hentet ham; på skærmen kører han i udbruddet så længe", () => {
@@ -285,7 +285,7 @@ function reportRows(html: string) {
 
 test("#6350: referatet går kun fremad: aldrig en kilometer eller en tid tilbage, og aldrig samme kilometer igen", () => {
   const field = frozenField().map((rider) => rider.rider_id);
-  const seen = { stages: 0, rows: 0, joined: 0, behind: 0, backToday: 0 };
+  const seen = { stages: 0, rows: 0, joined: 0, behind: 0, near: 0, backToday: 0 };
   for (const row of frozenStages()) for (const seed of ["fremad-a", "fremad-b"]) {
     const D = Number(row.distance_km), engine = frozenStageOutput(row, seed, "s5_profiles_v3").timeline.events;
     const results = field.map((id, i) => ({ rider_id: id, rider_name: id, team_id: `team-${id[1]}`, team_name: `Team ${id[1]}`, stage_number: 1, result_type: "stage", rank: i + 1, finish_time: "+0:00" }));
@@ -308,10 +308,20 @@ test("#6350: referatet går kun fremad: aldrig en kilometer eller en tid tilbage
         if (line.time != null) { assert.ok(line.time >= time, `${where}: ${time} s og så ${line.time} s`); time = line.time; }
       });
     }
-    seen.behind += [...markup(true, D, true, log as never, (row.climbs ?? []) as unknown[], { distance_km: D, profile_type: row.profile_type, results }).matchAll(/data-film-behind/g)].length;
+    for (const [li] of markup(true, D, true, log as never, (row.climbs ?? []) as unknown[], { distance_km: D, profile_type: row.profile_type, results }).matchAll(/<li\b.*?<\/li>/gs)) {
+      const place = li.match(/data-film-place[^>]*>([^<]*)</)?.[1];
+      if (!place) continue;
+      const [stamp] = reportRows(li), [own, behind] = [...place.matchAll(/[\d.]+/g)].map(([n]) => Number(n));
+      assert.ok(own < stamp.km, `km ${stamp.km}: "${place}" er et andet sted, og længere tilbage`);
+      if (behind !== undefined) {
+        assert.equal(Math.round((own + behind) * 10), Math.round(stamp.km * 10), `km ${stamp.km}: tallene i "${place}" passer sammen`);
+        assert.ok(/behind the front|from the finish/.test(place) && behind > 1, place);
+        seen.behind++;
+      } else seen.near++;
+    }
     const today = rowsAt(false, D, false).flatMap((line) => line.time ?? []);
     if (today.some((time, i) => i > 0 && time < today[i - 1])) seen.backToday++;
   }
   // Prøven er kun noget værd, hvis løbene har det, reglen handler om.
-  assert.ok(seen.joined > 0 && seen.behind > 0 && seen.backToday > 0, JSON.stringify(seen));
+  assert.ok(seen.joined > 0 && seen.behind > 0 && seen.near > 0 && seen.backToday > 0, JSON.stringify(seen));
 });

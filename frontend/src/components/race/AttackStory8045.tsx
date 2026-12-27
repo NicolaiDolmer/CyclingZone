@@ -3,7 +3,7 @@
 // holder. Hver linje står på det sted (og med den løbstid), hvor motoren skrev den.
 // Kilde: backend/lib/raceAttackStory8045.js (ren læser af løbsloggen, intet opfundet).
 // Bag kontakten attack_story_8045 (seedet off): slukket viser filmen dagens angrebslinjer.
-import { FilmBehind, FilmStamp, filmLineBorder } from "./v6/V6FilmStamp.tsx"; // #6350
+import { FilmPlace, FilmStamp, filmLineBorder } from "./v6/V6FilmStamp.tsx"; // #6350
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -425,7 +425,7 @@ export default function AttackStoryReportLine({ line, current, cast, kmLabel, on
         <FilmStamp line={line} label={kmLabel} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1 [overflow-wrap:anywhere]">
           {attackStoryText(line, cast, t)}
-          <FilmBehind line={line} />
+          <FilmPlace line={line} />
           {shown.map(rider)}
         </span>
       </button>

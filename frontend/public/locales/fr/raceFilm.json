@@ -35,8 +35,10 @@
     "empty": "Appuie sur Lecture ou choisis un chapitre. Le récit suit le film, donc rien n'est dévoilé avant que tu y arrives.",
     "ahead": "La suite de l'étape arrive au fil du film.",
     "climbPace": "Le rythme dans la montée était trop élevé.",
-    "behindFront": "à {km} km de la tête de course",
-    "beforeFinish": "à {km} km de l'arrivée",
+    "happenedAt": "au km {at}",
+    "measuredAt": "mesuré au km {at}",
+    "behindFront": "au km {at} · à {km} km de la tête de course",
+    "beforeFinish": "au km {at} · à {km} km de l'arrivée",
     "riderDropped": "{name} est lâché"
   },
   "climb": {
