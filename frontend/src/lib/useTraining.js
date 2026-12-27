@@ -7,6 +7,7 @@
 import { useState, useCallback, useMemo, useSyncExternalStore } from "react";
 import { authHeaders } from "./supabase"; // #4348: kanonisk kopi
 import { apiFetch } from "./apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
+import { planSaveFetch } from "./planSaveFetch.ts";
 import { logEvent } from "./logEvent";
 import { trainingView, without } from "./trainingView.ts";
 import { useTrainingData } from "../data/trainingData.ts";
@@ -65,7 +66,7 @@ export function useTraining() {
   const setPlan = useCallback((riderId, dayType, session = null, effort = null) => writeWithDraft(riderId, session ?? dayType, async () => {
     const headers = await authHeaders();
     if (!headers) return { ok: false, error: "auth" };
-    const res = await apiFetch(`${API}/api/training/${riderId}`, {
+    const res = await planSaveFetch(`${API}/api/training/${riderId}`, {
       method: "POST", headers, body: JSON.stringify(effort ? { dayType, session, effort } : { dayType, session }),
     });
     const data = res.data || {};
@@ -85,7 +86,7 @@ export function useTraining() {
     try {
       const headers = await authHeaders();
       if (!headers) return { ok: false, error: "auth" };
-      const res = await apiFetch(`${API}/api/training/${riderId}`, { method: "DELETE", headers });
+      const res = await planSaveFetch(`${API}/api/training/${riderId}`, { method: "DELETE", headers });
       const data = res.data || {};
       if (!res.ok) return { ok: false, error: data.error || "failed" };
       patch((d) => ({ ...d, slots: data.slots ?? d.slots, plans: without(d.plans, riderId) }));
@@ -114,7 +115,7 @@ export function useTraining() {
       const answer = await queuePlanWrite(ids, async () => {
         const headers = await authHeaders();
         if (!headers) return { ok: false, applied: 0, failed: [], error: "auth" };
-        const res = await apiFetch(`${API}/api/training/bulk`, {
+        const res = await planSaveFetch(`${API}/api/training/bulk`, {
           method: "POST", headers, body: JSON.stringify(effort ? { riderIds: ids, dayType, session, effort } : { riderIds: ids, dayType, session }),
         });
         const data = res.data || {};

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authHeaders } from "../lib/supabase.ts";
 import { apiFetch } from "../lib/apiFetch.ts";
+import { planSaveFetch } from "../lib/planSaveFetch.ts";
 import { saveResultOf } from "../lib/previousDateSettling.ts";
 import type { RecentOverride } from "../components/training/r5/dayOverrideModel.ts";
 import {
@@ -75,7 +76,7 @@ export function useTodayChoices({ forecastDate }: { forecastDate: string | null 
     version.current += 1;
     const headers = await authHeaders();
     if (!headers) return { ok: false, error: "auth" };
-    const res = await apiFetch(API, {
+    const res = await planSaveFetch(API, {
       method: write ? "PUT" : "DELETE", headers, body: JSON.stringify({ riderIds, date, ...(write ?? {}) }),
     }, SOURCE);
     const result = saveResultOf(res);
