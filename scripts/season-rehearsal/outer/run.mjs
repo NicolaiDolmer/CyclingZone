@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { formatLine, GROUPS, isValidResult, MAX_COUNT, SWITCHED_ON, SWITCHES_ON } from './report.mjs';
 import { judge } from './network-proof.mjs';
 import { HELPER_SCHEMAS } from './dump.mjs';
+import { isMigrationName } from '../../lib/migration-files.mjs';
 
 const OUTER = path.dirname(fileURLToPath(import.meta.url));
 const INNER = 'scripts/season-rehearsal/inner';
@@ -60,7 +61,7 @@ export function authUserColumns(ddl) {
 /** Same list and order as .github/workflows/auto-migrate.yml. */
 export function pendingMigrations(files, applied) {
   const done = new Set(applied);
-  return files.filter((name) => /^2026-.*\.sql$/.test(name)).map((name) => `database/${name}`)
+  return files.filter(isMigrationName).map((name) => `database/${name}`)
     .filter((name) => !done.has(name)).sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
 }
 

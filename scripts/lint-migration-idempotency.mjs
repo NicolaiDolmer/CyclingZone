@@ -6,7 +6,7 @@
 // WHY (owner decision, #401):
 //   `database/schema.sql` + `database/supabase_setup.sql` are kept as
 //   bootstrap / disaster-recovery snapshots. The forward-state of prod is
-//   built by replaying `database/2026-*.sql` migrations (auto-migrate.yml,
+//   built by replaying `database/YYYY-*.sql` migrations (auto-migrate.yml,
 //   tracked in schema_migrations). A migration that is NOT idempotent crashes
 //   on any re-run — manual recovery replay, a partial-failure re-apply, or a
 //   fresh DB rebuilt from the migration log. The 2026-05-22 RLS lockdown
@@ -15,7 +15,7 @@
 //   never landed, drift sat for days (docs/MIGRATIONS_AUDIT_2026-05.md §1).
 //
 // RULE (single source of truth — also documented in docs/MIGRATIONS.md):
-//   Every new `database/2026-*.sql` migration must use idempotent DDL so a
+//   Every new `database/YYYY-*.sql` migration must use idempotent DDL so a
 //   re-run is a no-op rather than an error. Concretely:
 //     CREATE TABLE            → CREATE TABLE IF NOT EXISTS
 //     CREATE INDEX            → CREATE INDEX IF NOT EXISTS
@@ -67,6 +67,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { isMigrationName } from './lib/migration-files.mjs';
 
 // ---------------------------------------------------------------------------
 // Whitelist: historical migrations that are legitimately non-idempotent.
@@ -76,7 +77,7 @@ import { createHash } from 'node:crypto';
 // shipped history (#401 owner decision).
 // ---------------------------------------------------------------------------
 export const WHITELIST = {
-  // Calibrated 2026-06-20 against the full database/2026-*.sql corpus (#401).
+  // Calibrated 2026-06-20 against the full database/YYYY-*.sql corpus (#401).
   // Each was shipped + applied before this guard existed; the owner decision
   // is to NOT rewrite shipped history, so they're parked here with a reason.
   // Re-runnability today is moot for these: they already live in
@@ -385,7 +386,7 @@ export function scanMigration(source, filename = '<source>', { autoMigrateInput 
   // Match auto-migrate.yml's raw, case-insensitive grep, including comments.
   const findings = source.split('\n').flatMap((line, index) =>
     autoMigrateInput && !historicalMarker && /K(Ø|OE)RES IKKE AUTOMATISK|MANUAL[- ]ONLY/i.test(line)
-      ? [{ file: filename, line: index + 1, kind: 'MANUAL-ONLY', fix: 'Move manual-only SQL outside database/2026-*.sql.', snippet: 'Manual-only marker in auto-migrate input' }]
+      ? [{ file: filename, line: index + 1, kind: 'MANUAL-ONLY', fix: 'Move manual-only SQL outside database/YYYY-*.sql.', snippet: 'Manual-only marker in auto-migrate input' }]
       : []);
 
   for (const stmt of statements) {
@@ -429,7 +430,7 @@ function makeFinding(filename, stmt, rule) {
 // File discovery + CLI
 // ---------------------------------------------------------------------------
 function expandGlob(pattern) {
-  // Minimal glob: support `database/2026-*.sql` literal pattern. Zero-dep
+  // Minimal glob: support one `*`, as in `database/*.sql`. Zero-dep
   // (same approach as scripts/lint-sql-strings.mjs).
   const m = pattern.match(/^(.*?)([/\\])([^/\\*]*)\*([^*]*)$/);
   if (!m) return [pattern];
@@ -464,7 +465,7 @@ function isMain() {
 function main() {
   let files = process.argv.slice(2).filter((a) => !a.startsWith('-'));
   if (files.length === 0) {
-    files = expandGlob('database/2026-*.sql');
+    files = expandGlob('database/*.sql');
   } else {
     files = files.flatMap((p) => (p.includes('*') ? expandGlob(p) : [p]));
   }
@@ -474,7 +475,7 @@ function main() {
   for (const f of files) {
     const base = basename(f);
     // Only ever guard timestamped migrations; never schema.sql / setup snapshots.
-    if (!/^2026-.*\.sql$/.test(base)) continue;
+    if (!isMigrationName(base)) continue;
 
     let src;
     try {
@@ -484,7 +485,7 @@ function main() {
     }
     scanned++;
     const migrationPath = relative(fileURLToPath(new URL('../database/', import.meta.url)), resolve(f)).replaceAll('\\', '/');
-    const findings = scanMigration(src, base, { autoMigrateInput: /^2026-[^/]*\.sql$/.test(migrationPath) }).filter(finding =>
+    const findings = scanMigration(src, base, { autoMigrateInput: isMigrationName(migrationPath) }).filter(finding =>
       !WHITELIST[base] || finding.kind === 'MANUAL-ONLY');
     for (const fnd of findings) {
       total++;
@@ -499,7 +500,7 @@ function main() {
     process.stderr.write(`
 🔴 Migration idempotency guard blocked: ${total} non-idempotent DDL statement(s).
 
-Background (#401): prod's forward-state is replayed from database/2026-*.sql
+Background (#401): prod's forward-state is replayed from database/YYYY-*.sql
 (auto-migrate.yml). A migration that is not idempotent crashes on any re-run —
 recovery replay, partial-failure re-apply, or a fresh DB rebuilt from the log.
 The 2026-05-22 RLS lockdown migration already hit this (a CREATE POLICY without
