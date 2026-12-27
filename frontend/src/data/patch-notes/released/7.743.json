@@ -1,4 +1,6 @@
 {
+  "version": "7.743",
+  "date": "2026-12-27",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Se flere ryttere og hold ad gangen",
         "body": "På computer er der nu plads til flere rækker på skærmen på Mit Hold, Auktioner, Ryttere, Transfers, Stillingen, Ønskelisten og Global Rank. Tabeller med ryttere viser bedste rolle nu i sin egen kolonne. Du kan vælge, hvilke kolonner du vil se, og flytte rundt på dem. På en mindre skærm er Live bud på Auktioner lukket fra start, og du åbner det med knappen Live bud. På telefonen er alt, som det plejer."
       },
-      "refs": [9329]
+      "refs": [
+        9329
+      ]
     }
   ]
 }
