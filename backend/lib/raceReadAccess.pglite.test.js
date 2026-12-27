@@ -32,6 +32,8 @@ async function freshDb(t, { migrated = true } = {}) {
   await db.exec(pick(entries, /CREATE TABLE IF NOT EXISTS public\.race_entries[\s\S]*?WITH CHECK \(public\.is_admin\(\)\);/));
   const roles = sql("2026-07-12-race-v3-s1-work-cost.sql");
   await db.exec(pick(roles, /CREATE TABLE IF NOT EXISTS public\.race_stage_roles[\s\S]*?WITH CHECK \(public\.is_admin\(\)\);/));
+  // Reglen, som gaelder i dag: omskrevet 19/8 efter oprettelsen ovenfor.
+  await db.exec(pick(sql("2026-08-19-2677-rls-initplan-permissive-split.sql"), /DROP POLICY IF EXISTS race_stage_roles_owner_select[\s\S]*?\n {2}\);/));
   await db.exec(pick(sql("2026-08-17-2410-race-stage-timelines.sql"), /CREATE TABLE IF NOT EXISTS public\.race_stage_timelines[\s\S]*?WITH CHECK \(public\.is_admin\(\)\);/));
   await db.exec(`
     ALTER TABLE public.race_entries ADD COLUMN race_role text, ADD COLUMN start_rescue_role text, ADD COLUMN auto_filled_at timestamptz,
@@ -90,6 +92,13 @@ test("egne etaperoller kan stadig laeses, og kun af holdets ejer", async (t) => 
   assert.deepEqual(await riders(ME), [MINE]);
   assert.deepEqual(await riders(RIVAL), [THEIRS]);
   assert.deepEqual(await riders(id(99)), []);
+  // Reglen slaar op i race_entries med laeserens egen adgang: hver af de tre felter skal vaere aaben.
+  for (const column of ["race_id", "rider_id", "team_id"]) {
+    await db.exec(`REVOKE SELECT (${column}) ON public.race_entries FROM authenticated`);
+    await assert.rejects(riders(ME), DENIED, column);
+    await db.exec(`GRANT SELECT (${column}) ON public.race_entries TO authenticated`);
+  }
+  assert.deepEqual(await riders(ME), [MINE]);
 });
 
 test("tidslinjen kan ikke laeses direkte af klienten, heller ikke et enkelt felt", async (t) => {
