@@ -60,7 +60,7 @@ export default function SeasonRecapHero({
   teamName,
   division,
   divisionSize,
-  groupName,
+  groupName = undefined,
   rank,
   movement = null,
   points = 0,

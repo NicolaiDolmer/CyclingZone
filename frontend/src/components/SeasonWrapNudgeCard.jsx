@@ -69,7 +69,7 @@ export default function SeasonWrapNudgeCard({
   nextSeasonNumber,
   division,
   divisionSize,
-  groupName,
+  groupName = undefined,
   rank,
   movement = null,
   points = 0,
