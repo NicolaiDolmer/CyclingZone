@@ -1,4 +1,6 @@
 {
+  "version": "7.752",
+  "date": "2026-12-27",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Taktikknappen siger, hvad der mangler",
         "body": "Knappen på løbssiden tæller ikke længere 2 af 3. Er din taktik gemt, står der det, og du kan rette den. Mangler der noget, siger knappen hvad: vælg ryttere, vælg en kaptajn eller sæt taktik."
       },
-      "refs": [9951]
+      "refs": [
+        9951
+      ]
     }
   ]
 }
