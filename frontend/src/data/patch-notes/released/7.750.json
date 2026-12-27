@@ -1,4 +1,6 @@
 {
+  "version": "7.750",
+  "date": "2026-12-27",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Dashboardet siger, at din bestyrelsesplan venter",
         "body": "Mens årsmødet er åbent, siger bestyrelseskortet på dit dashboard nu, hvilken sæsons plan der venter på din underskrift, og hvor længe du har til at svare. De fire tal for resultater, økonomi, identitet og rangering vises igen, når du har skrevet under."
       },
-      "refs": [9959]
+      "refs": [
+        9959
+      ]
     }
   ]
 }
