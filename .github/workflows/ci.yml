@@ -1415,7 +1415,8 @@ jobs:
         run: node --test scripts/ops/retirement-notice-freeze-5073.test.mjs
 
       # #6548 "Hvad brænder"-vagten: klassifikationerne (rød/gul/grøn) og rapport-
-      # tilstanden. Scriptet importerer kun node-indbyggede moduler (ingen npm ci).
+      # tilstanden. Kun node-indbyggede moduler og backend/lib/trainingMidnight.js,
+      # som ingen afhaengigheder har (ingen npm ci).
       - name: Test hvad-braender classification
         if: ${{ !cancelled() }}
         run: node --test scripts/ops/hvad-braender.test.mjs
