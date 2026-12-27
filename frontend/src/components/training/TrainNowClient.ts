@@ -85,7 +85,16 @@ export function useTrainNow({ onSettled, now = trainNowClock, remembered }: {
   const [confirmed, setConfirmed] = useState(false);
   useEffect(() => {
     let live = true;
-    const reveal = () => { if (live) { setChecked(true); setConfirmed(true); } };
+    let revealed = false;
+    const reveal = () => {
+      if (!live || revealed) return;
+      revealed = true;
+      // #8389: no answer from this visit's own check (failed or slow): yesterday's remembered lock must
+      // not stand as today's. Fall back to off, as without a memory; a late answer still sets it.
+      if (latest.current === null) setStatus(TRAIN_NOW_OFF);
+      setChecked(true);
+      setConfirmed(true);
+    };
     const cap = setTimeout(reveal, TRAIN_NOW_FIRST_CHECK_WAIT_MS);
     load().catch(() => null).finally(() => { clearTimeout(cap); reveal(); });
     return () => { live = false; clearTimeout(cap); };
