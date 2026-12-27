@@ -6,7 +6,9 @@ import { installNetworkMocks, login, stabilizePage, json, ACTIVE_SEASON, TEST_TE
 // afsluttede sæson, og de to felter, der kun kunne se eget hold, er fjernet.
 // Alle hold og tal er opdigtede.
 
-const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+// Browserens ur står stille, og sæsonstarten regnes ud fra samme tidspunkt (AGENTS 16).
+const NOW = new Date("2026-12-27T12:00:00Z");
+const day = (offset: number) => new Date(NOW.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
 const DONE = { ...ACTIVE_SEASON, id: "season-e2e-done", status: "completed", number: 1, season_number: 1 };
 const NEXT = { ...ACTIVE_SEASON, id: "season-e2e-next", status: "active", number: 2, season_number: 2, start_date: day(-1) };
 
@@ -49,6 +51,7 @@ function serve(page: Page, table: string, rows: Row[]) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
   await installNetworkMocks(page);
   await stabilizePage(page);
   await serve(page, "seasons", [NEXT, DONE]);
