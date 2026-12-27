@@ -181,12 +181,48 @@ test("computer: Hvorfor? kan rammes i 44 px højde i hver af dine rækker", asyn
   }
 });
 
-test("endagsløb uden udgåede: ingen tom spalte ved siden af listen", async ({ page }) => {
+test("endagsløb uden udgåede: holdkonkurrencen fylder spalten, og intet springer ved søgning og Vis alle", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openStageResults(page, { oneDay: true, mine: [17], noOut: true });
   await expect(list(page).locator(OWN)).toHaveCount(1);
-  const share = await list(page).evaluate((el) => el.getBoundingClientRect().width / document.querySelector("#race-results-anchor")!.getBoundingClientRect().width);
-  expect(share).toBeGreaterThan(0.9);
+  const box = async () => { const b = (await list(page).boundingBox())!; return { x: b.x, width: b.width }; };
+  const before = await box();
+  const team = (await page.getByRole("heading", { name: "Holdkonkurrence" }).boundingBox())!;
+  expect(team.x).toBeGreaterThan(before.x + before.width);
+  await page.getByRole("searchbox").fill("Ricci");
+  await expect(yourDay(page)).toBeVisible();
+  expect(await box()).toEqual(before);
+  await page.getByRole("searchbox").fill("");
+  await showAll(page).click();
+  await expect(yourDay(page)).toBeVisible();
+  expect(Math.abs((await box()).width - before.width)).toBeLessThanOrEqual(20);
+});
+
+for (const width of [1280, 1366]) {
+  test(`bærbar ${width} px: holdet har sin egen kolonne, og andres rækker er én linje`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openStageResults(page, { mine: [17], mineOut: true });
+    await expect(list(page).getByRole("columnheader", { name: "Hold", exact: true })).toBeVisible();
+    const heights = await list(page).locator(TOP).evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height));
+    expect(Math.max(...heights)).toBeLessThan(42);
+    await noOverflow(page);
+  });
+}
+
+test("telefon på tværs: Skjul står også øverst", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openStageResults(page, { mine: [17] });
+  await showAll(page).click();
+  await expect(page.getByRole("button", { name: "Skjul", exact: true })).toHaveCount(2);
+});
+
+test("telefon: under en søgning står Din dag før trøjerne, som før", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openStageResults(page, { mine: [17] });
+  await page.getByRole("searchbox").fill("Ricci");
+  const day = (await yourDay(page).boundingBox())!;
+  const jerseys = (await page.getByRole("heading", { name: "Trøjer efter etapen" }).boundingBox())!;
+  expect(day.y).toBeLessThan(jerseys.y);
 });
 
 const yourDay = (page: Page) => page.getByRole("heading", { name: "Din dag", exact: true });
