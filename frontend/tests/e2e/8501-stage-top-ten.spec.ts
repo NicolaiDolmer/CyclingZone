@@ -363,3 +363,18 @@ test("kan historien ikke hentes, står listen uden Hvorfor?", async ({ page }) =
   await expect(list(page).locator(OWN)).toHaveCount(1);
   await expect(list(page).getByRole("button", { name: /^Hvorfor/ })).toHaveCount(0);
 });
+
+for (const width of [1024, 1100, 1168, 1208, 1280]) {
+  test(`endagsløb ${width} px: et langt holdnavn bryder aldrig rytternavnet, og Præmiepoint står helt ud`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openStageResults(page, { oneDay: true, mine: [12], longName: true });
+    await expect(list(page).locator(TOP)).toHaveCount(10);
+    await noOverflow(page);
+    const names = await list(page).locator(`${TOP} td:nth-child(2) a:first-of-type`).evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height));
+    expect(Math.max(...names)).toBeLessThan(32);
+    const team = list(page).getByText("Konfederationen af Cykelvenner Nordvest").first();
+    expect(await team.evaluate((el) => { const box = el.closest("span")!; return box.scrollWidth - box.clientWidth; })).toBeLessThanOrEqual(1);
+    await expect(list(page).getByText("Præmiepoint", { exact: true })).toBeVisible();
+    if (width < 1280) expect(await page.locator('[data-race-section="your_day"] li a').first().evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}

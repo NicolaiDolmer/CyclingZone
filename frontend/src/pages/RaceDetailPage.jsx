@@ -1370,7 +1370,7 @@ export default function RaceDetailPage() {
               (også udgåede), søgning og filtre. Ruten står øverst i samme bredde som før. */}
           {tab === "results" && hasAnyResults && !isStageRace && v6OneDay && (
             <div id="race-results-anchor" className="@container scroll-mt-4">
-              <div className="grid grid-cols-1 gap-[14px] items-start lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] @4xl:grid-rows-[auto_1fr]">
+              <div className="grid grid-cols-1 gap-[14px] items-start lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] @4xl:grid-cols-[minmax(0,1fr)_clamp(320px,36cqw,400px)] @4xl:grid-rows-[auto_1fr]">
                 <div className="min-w-0 lg:col-span-full @4xl:col-span-1">
                   <StageProfileSlot profile={profileByStage[1]} passages={passages} tier="compact" hasClassifications={false} />
                 </div>
@@ -2522,7 +2522,7 @@ function WrappingName({ name, nation, isMine, t }) {
     : <span className="whitespace-nowrap">{flag}{first}{badge}</span>;
 }
 
-function ResultEntityCell({ row, highlightWinner, isMine, t, moments, stageNumber, raceId, participationHistory = null, wrapName = false }) {
+function ResultEntityCell({ row, highlightWinner, isMine, t, moments, stageNumber, raceId, participationHistory = null, wrapName = false, keepName = false }) {
   const entity = resultEntity(row);
   const isWinner = highlightWinner && row.rank === 1;
   if (entity.kind === "team") {
@@ -2547,7 +2547,7 @@ function ResultEntityCell({ row, highlightWinner, isMine, t, moments, stageNumbe
       <span className="text-cz-1">
         {/* #6384: navn + DIG-mærke i én nowrap-gruppe, så mærket aldrig står alene på
             mobil; historie-mærkerne efter må stadig bryde. */}
-        {wrapName ? <span className={isMine ? "font-semibold" : undefined}><WrappingName name={entity.name || "—"} nation={entity.nationality} isMine={isMine} t={t} /></span> : <span className="whitespace-nowrap">
+        {wrapName ? <span className={`${isMine ? "font-semibold" : ""} ${keepName ? "whitespace-nowrap" : ""}`}><WrappingName name={entity.name || "—"} nation={entity.nationality} isMine={isMine} t={t} /></span> : <span className="whitespace-nowrap">
           {entity.nationality && (<Flag code={entity.nationality} className="me-1" />)}
           {entity.name || "—"}
           {isMine && <YouBadge t={t} />}
@@ -2709,8 +2709,11 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
   const wideCell = narrowable ? "@min-[32rem]/results:table-cell" : "sm:table-cell";
   // I den smalleste højre spalte-opstilling (ca. 1024-1150 px) får cellerne telefonens luft, så navnene bliver på én linje.
   const tight = searchable && !ownBelow ? "@max-[30rem]/results:[&_:is(td,th)]:px-1 @max-[30rem]/results:[&_tr>*:first-child]:w-7 @max-[30rem]/results:[&_tr>*:first-child]:ps-3 @max-[30rem]/results:[&_tr>*:last-child]:pe-3" : "";
-  const shortHead = !searchable ? "sm:hidden" : ownBelow ? "@min-[32rem]/results:hidden" : "@min-[30rem]/results:hidden";
-  const fullHead = !searchable ? "sm:inline" : ownBelow ? "@min-[32rem]/results:inline" : "@min-[30rem]/results:inline";
+  const shortHead = narrowable ? "@min-[32rem]/results:hidden" : "sm:hidden";
+  const fullHead = narrowable ? "@min-[32rem]/results:inline" : "sm:inline";
+  // Ved siden af højre spalte holder rytterens navn linjen som i dag; et langt holdnavn bryder i stedet.
+  const keepsLine = (name) => searchable && !ownBelow && (name ?? "").length <= 20;
+  const teamText = searchable && !ownBelow ? "@max-2xl/results:whitespace-normal @max-2xl/results:[overflow-wrap:anywhere]" : "";
   const resultRow = (r) => {
     const isWinner = highlightWinner && r.rank === 1;
     const rowTeamId = r.team_id;
@@ -2733,7 +2736,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
     >
       <td className={`ps-3 pe-1 sm:px-4 py-2 w-8 sm:w-10 font-mono ${searchable && isMine ? "text-sm font-semibold" : "text-xs"} ${isWinner ? "text-cz-accent-t" : searchable && isMine ? "text-cz-1" : "text-cz-3"}`}>{r.rank ?? "—"}</td>
       <td className="ps-1 pe-2 sm:px-2 py-2">
-        <BesideName after={why?.button("name")}><ResultEntityCell row={r} highlightWinner={highlightWinner} isMine={isMine} t={t} moments={moments} stageNumber={stageNumber} raceId={raceId} participationHistory={participationHistory} wrapName={searchable} /></BesideName>
+        <BesideName after={why?.button("name")}><ResultEntityCell row={r} highlightWinner={highlightWinner} isMine={isMine} t={t} moments={moments} stageNumber={stageNumber} raceId={raceId} participationHistory={participationHistory} wrapName={searchable} keepName={keepsLine(riderName(r))} /></BesideName>
         {narrowable ? <NameSubline teamId={showTeamCol && rider ? rowTeamId : null} teamName={showTeamCol && rider ? rowTeamName ?? "—" : null} button={showTime ? null : why?.button("under")} /> : showTeamCol && resultEntity(r).kind === "rider" && (
           // #6684 (D-047, ejer-go 15/10): på mobil står holdet under rytteren i
           // stedet for i egen kolonne, så tid og point kan stå uden vandret scroll.
@@ -2745,11 +2748,11 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
         )}
       </td>
       {showTeamCol && (
-        <td className={`hidden ${wideCell} ps-1 pe-2 sm:px-2 py-2 text-cz-3 text-xs whitespace-nowrap`}>
+        <td className={`hidden ${wideCell} ps-1 pe-2 sm:px-2 py-2 text-cz-3 text-xs whitespace-nowrap ${teamText}`}>
           {resultEntity(r).kind === "rider" && (
             // #6384: loft over holdnavnet på mobil, så tid-kolonnen kan stå uden at
             // tabellen scroller; fuldt navn i title.
-            <span className="block max-w-[6.5rem] truncate sm:max-w-none" title={rowTeamName ?? undefined}>
+            <span className={`block max-w-[6.5rem] truncate sm:max-w-none ${teamText}`} title={rowTeamName ?? undefined}>
               <TeamLink id={rowTeamId} className="hover:text-cz-accent-t transition-colors">
                 {rowTeamName ?? "—"}
               </TeamLink>
@@ -2798,7 +2801,7 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
           {/* I den smalle tabel er tiden tom ved en udgået, så navn og årsag må bruge dens plads, før de bryder. */}
           <div className={narrowable && trailingCols > 1 ? "@max-[32rem]/results:w-[calc(100%+3rem)]" : undefined}>
           <BesideName after={why?.button("name")}><RiderLink id={d.rider_id} className="cursor-pointer hover:text-cz-accent-t transition-colors block">
-            {searchable ? <span className={isMine ? "font-semibold text-cz-1" : "text-cz-2"}><WrappingName name={d.name || "—"} nation={d.rider?.nationality_code} isMine={isMine} t={t} /></span> : <span className="whitespace-nowrap text-cz-2">
+            {searchable ? <span className={`${isMine ? "font-semibold text-cz-1" : "text-cz-2"} ${keepsLine(d.name) ? "whitespace-nowrap" : ""}`}><WrappingName name={d.name || "—"} nation={d.rider?.nationality_code} isMine={isMine} t={t} /></span> : <span className="whitespace-nowrap text-cz-2">
               {d.rider?.nationality_code && (<Flag code={d.rider.nationality_code} className="me-1" />)}
               {d.name || "—"}
               {isMine && <YouBadge t={t} />}
@@ -2813,9 +2816,9 @@ function ResultTable({ title, rows: allRows, highlightWinner = false, highlightT
           {trailingCols === 0 && <span className="mt-0.5 block text-xs text-cz-3">{reason}</span>}
         </td>
         {showTeamCol && (
-          <td className={`hidden ${wideCell} ps-1 pe-2 sm:px-2 py-2 text-cz-3 text-xs whitespace-nowrap`}>
+          <td className={`hidden ${wideCell} ps-1 pe-2 sm:px-2 py-2 text-cz-3 text-xs whitespace-nowrap ${teamText}`}>
             {teamName && (
-              <span className="block max-w-[6.5rem] truncate sm:max-w-none" title={teamName}>
+              <span className={`block max-w-[6.5rem] truncate sm:max-w-none ${teamText}`} title={teamName}>
                 <TeamLink id={d.team_id} className="hover:text-cz-accent-t transition-colors">{teamName}</TeamLink>
               </span>
             )}
