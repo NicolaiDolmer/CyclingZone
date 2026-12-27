@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, json, login, raceResultsRoute, stabilizePage, TEST_TEAM } from "./fixtures.js";
 import { OWN_TEAM_ID, SPLIT_RIDERS, SPLIT_TIMELINE } from "./6080-split-stage.fixture.js";
-import { ownDayFormEvents } from "../../../backend/lib/dayFormVisibility7725.js";
+import { eventsForViewer } from "../../../backend/lib/ownEventVisibility7725.js";
 import { buildRaceStory } from "../../../backend/lib/raceStory.js";
 import { withEventPlaces } from "../../../backend/lib/raceTimeline.js";
 
@@ -27,10 +27,7 @@ const PANEL = '[data-race-page-version="v6"] [role="tabpanel"]';
 
 /** `stored` = det gemte, som siden viste det foer. Ellers praecis det, serveren sender manageren. */
 async function open(page: Page, tab: string, stored = false, again = false) {
-  const rows = { data: own.map((r) => ({ rider_id: r.id })), error: null };
-  const chain: Record<string, unknown> = { then: (done: (v: unknown) => void) => done(rows) };
-  for (const step of ["select", "eq", "limit"]) chain[step] = () => chain;
-  const sent = await ownDayFormEvents({ from: () => chain }, { events: STORED, raceId: RACE.id, stageNumber: 1, teamId: TEST_TEAM.id });
+  const sent = eventsForViewer(STORED, { teamId: TEST_TEAM.id, ownRiderIds: own.map((r) => r.id) });
   expect(JSON.stringify(sent)).not.toMatch(/missed_break|chase_order/);
   const events = withEventPlaces(stored ? STORED : sent);
   const story = buildRaceStory({ events, timelineVersion: 2, results: SPLIT_RIDERS.map((r) => ({ rider_id: r.id, rank: r.rank, finish_time: r.finishTime })), startlist: SPLIT_RIDERS.map((r) => r.id) });

@@ -9,33 +9,9 @@
 // bag en linje i filmen (grunden og reaktionens art) sendes kun til holdet selv.
 
 import { captureException } from "./sentry.js";
+import { eventsForViewer, isOwnRiderOnly } from "./ownEventVisibility7725.js";
 
-const OWN_RIDER_TYPES = new Set(["day_word", "bad_day", "stage_plan_leg", "stage_plan_hunt_fallback", "long_attack_7884_caught"]);
 const MAX_TEAM_RIDERS_IN_RACE = 100;
-
-const isOwnRiderOnly = (event) => OWN_RIDER_TYPES.has(event?.type);
-
-/** Fjerner haendelser, der kun er for rytterens eget hold (`ownRiderIds`). Alt andet er uroert. */
-export function withOwnDayFormOnly(events, ownRiderIds) {
-  if (!Array.isArray(events)) return events;
-  return events.filter((event) => !isOwnRiderOnly(event) || ownRiderIds.has(event.params?.rider_id));
-}
-
-/** Det i en holdhaendelse, der kun er for holdet selv. "contained" viser filmen til alle. */
-function ownTeamFields(event) {
-  if (event?.type === "own_riders_ahead") return ["reason"];
-  if (event?.type === "gc_reaction") return event.params?.reason === "contained" ? ["mode"] : ["mode", "reason"];
-  return [];
-}
-
-/** Fjerner holdets valg bag en linje for andre hold end `teamId`. Linjen selv bliver. */
-function withOwnTeamFieldsOnly(events, teamId) {
-  return events.map((event) => {
-    const hidden = ownTeamFields(event).filter((field) => event.params?.[field] !== undefined);
-    if (!hidden.length || (teamId && event.params.team_id === teamId)) return event;
-    return { ...event, params: Object.fromEntries(Object.entries(event.params).filter(([field]) => !hidden.includes(field))) };
-  });
-}
 
 /** Holdets ryttere i dette loeb: startlisten plus etapens resultat, som referatets "dine egne". */
 async function loadOwnRiderIds(supabase, { raceId, stageNumber, teamId }) {
@@ -54,16 +30,16 @@ async function loadOwnRiderIds(supabase, { raceId, stageNumber, teamId }) {
  * Tidslinjens haendelser som denne seer maa faa dem. Ingen hold = intet af det private.
  * Fejler opslaget, sendes intet af det: filmen virker stadig, og intet slipper ud.
  */
-export async function ownDayFormEvents(supabase, { events: stored, raceId, stageNumber, teamId }) {
-  if (!Array.isArray(stored)) return stored;
-  const events = stored.some((event) => ownTeamFields(event).length) ? withOwnTeamFieldsOnly(stored, teamId) : stored;
+export async function ownDayFormEvents(supabase, { events, raceId, stageNumber, teamId }) {
+  if (!Array.isArray(events)) return events;
+  let ownRiderIds = new Set();
   // Etaper uden haendelser for egne ryttere koster intet opslag.
-  if (!events.some(isOwnRiderOnly)) return events;
-  if (!teamId) return withOwnDayFormOnly(events, new Set());
-  try {
-    return withOwnDayFormOnly(events, await loadOwnRiderIds(supabase, { raceId, stageNumber, teamId }));
-  } catch (err) {
-    captureException(err);
-    return withOwnDayFormOnly(events, new Set());
+  if (teamId && events.some(isOwnRiderOnly)) {
+    try {
+      ownRiderIds = await loadOwnRiderIds(supabase, { raceId, stageNumber, teamId });
+    } catch (err) {
+      captureException(err);
+    }
   }
+  return eventsForViewer(events, { teamId, ownRiderIds });
 }

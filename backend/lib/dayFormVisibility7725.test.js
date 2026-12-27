@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ownDayFormEvents, withOwnDayFormOnly } from "./dayFormVisibility7725.js";
+import { ownDayFormEvents } from "./dayFormVisibility7725.js";
+import { withOwnDayFormOnly } from "./ownEventVisibility7725.js";
 import { buildRaceStory } from "./raceStory.js";
 import { withEventPlaces } from "./raceTimeline.js";
 import * as stagePlanEngine from "./stagePlanEngine.ts";
@@ -164,7 +165,7 @@ test("grunden skjules ogsaa paa en etape uden andre private haendelser, og uden 
   assert.equal(supabase.calls.length, 0);
 });
 
-test("den udsendte historie og de placerede haendelser baerer intet af andres taktik", async () => {
+test("historien og de placerede haendelser bygges af det filtrerede svar", async () => {
   const events = withEventPlaces(await ownDayFormEvents(fakeSupabase(OWNED), { ...INPUT, events: TACTICS.map((e) => ({ ...e, params: { ...e.params, exact_km: e.km } })) }));
   const sent = JSON.stringify({ events, story: buildRaceStory({ events, timelineVersion: 2 }) });
   for (const secret of ["missed_break", "chase_order"]) assert.ok(!sent.includes(secret), secret);
