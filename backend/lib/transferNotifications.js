@@ -354,7 +354,7 @@ export function buildSwapCompletedNotification({ offeredName, requestedName, def
     title: "Swap completed!",
     message: deferred
       ? `${offeredName} ⇄ ${requestedName} swapped. The riders change teams once their ongoing stage race finishes.`
-      : `${offeredName} ⇄ ${requestedName} have now switched`,
+      : `${offeredName} ⇄ ${requestedName} have now switched. Both are on their new senior teams`,
     metadata: {
       titleCode: "notif.transfer.swapCompleted.title",
       titleParams: {},

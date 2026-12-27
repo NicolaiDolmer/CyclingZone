@@ -40,12 +40,12 @@ export default function YouthStandingsTab({ squad, myTeamId, seat = null }: { sq
       />
     );
   }
-  if (status !== "ready" || !hasYouthResults(pools)) return <YouthRacesEmptyState squad={squad} tab="standings" />;
+  const needs = riderShortage(seat)?.needs; // #9955
+  if (status !== "ready" || !hasYouthResults(pools)) return <YouthRacesEmptyState squad={squad} tab="standings" noPool={needs != null} seat={seat} />;
 
   const own = poolForTeam(pools, myTeamId);
   const allGroups = youthRacesHref(squad);
   if (!own) {
-    const needs = riderShortage(seat)?.needs; // #9955
     return (
       <EmptyState
         icon={<PodiumIcon size={26} aria-hidden="true" />}

@@ -218,12 +218,19 @@ test("#9955 Kalender: et hold, der mangler ryttere, kan se hvor mange, og knappe
   await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "short");
 });
 
+test("#9955 Stilling før sæsonens første løb: manglen vises også dér, og knappen fører til Deltag", async ({ page }) => {
+  await openSquad(page, "junior", { state: "short", calls: [] });
+  await tabs(page).filter({ hasText: /^(Standings|Stilling)$/ }).click();
+  await expect(page.getByText(/You need 2 more riders|Du mangler 2 ryttere/)).toBeVisible();
+  await page.getByRole("link", { name: /^(Join|Deltag)$/ }).click();
+  await expect(page.getByTestId("youth-join")).toHaveAttribute("data-state", "short");
+});
+
 test("#9955 siden Ungdomsløb siger det samme og fører til Deltag, og et hold, der ikke mangler nogen, ser intet nyt", async ({ page }) => {
   const mock: SeatMock = { state: "short", calls: [] };
   await openSquad(page, "junior", mock);
   await page.goto("/youth-races?squad=junior");
-  const line = page.getByTestId("youth-races-short");
-  await expect(line).toContainText(/Du har 4\.|You have 4\./);
+  await expect(page.getByTestId("youth-races-junior")).toContainText(/Du har 4\.|You have 4\./);
   await tabs(page).nth(1).click();
   const empty = page.getByTestId("youth-races-no-pool");
   await expect(empty).toContainText(/You need 2 more riders|Du mangler 2 ryttere/);
@@ -235,7 +242,7 @@ test("#9955 siden Ungdomsløb siger det samme og fører til Deltag, og et hold, 
   await tabs(page).nth(1).click();
   await expect(page.getByTestId("youth-races-no-pool")).toContainText(/No youth group for your team yet|Dit hold har ingen ungdomsgruppe endnu/);
   await tabs(page).first().click();
-  await expect(line).toHaveCount(0);
+  await expect(page.getByTestId("youth-races-junior")).not.toContainText(/Du har \d+\.|You have \d+\./);
 });
 
 test("#8931 telefon: løbene kan rammes med en finger", async ({ page }) => {

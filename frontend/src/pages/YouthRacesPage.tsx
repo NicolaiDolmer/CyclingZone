@@ -29,7 +29,7 @@ import { YouthRacesEmptyState } from "../components/squad/SquadEmptyStates.tsx";
 import YouthStandingsTable from "../components/squad/YouthStandingsTable.tsx";
 import YouthRacesTab from "../components/squad/YouthRacesTab.tsx";
 import { useOwnTeamId, useYouthStandings } from "../components/squad/useYouthStandings.ts";
-import { riderShortage } from "../components/squad/youthJoinModel.ts";
+import { riderShortage, type YouthSeat } from "../components/squad/youthJoinModel.ts";
 import { useYouthSeat } from "../data/useYouthSeat.ts";
 import { youthJoinHref, youthRacesHref, youthRacesPoolFromSearch, youthRacesSquadFromSearch } from "../components/squad/youthRoutes.ts";
 import { groupLetter, hasYouthResults, poolForTeam, type YouthStandingsPool } from "../lib/youthRankingsClient.ts";
@@ -51,7 +51,6 @@ function YouthRacesView({ squad, initialPool }: { squad: YouthSquad; initialPool
   const myTeamId = useOwnTeamId();
   const { status, pools, reload } = useYouthStandings(squad);
   const { seat, holdPage } = useYouthSeat(squad);
-  const needs = riderShortage(seat)?.needs;
   const [tab, setTab] = useState<RacesTabKey>("standings");
   const [pickedPool, setPickedPool] = useState<number | null>(initialPool);
 
@@ -87,17 +86,11 @@ function YouthRacesView({ squad, initialPool }: { squad: YouthSquad; initialPool
         </TabList>
       </Tabs>
 
-      {/* #9955: holdet er uden gruppe, fordi det mangler ryttere. Kalender og Resultater siger det selv. */}
-      {tab === "standings" && needs && (
-        <p data-testid="youth-races-short" className="mb-3 text-[13px] text-cz-2">
-          {t(needs.key, needs.params ?? {})}{" "}
-          <Link to={youthJoinHref(squad)} className="inline-flex items-center text-cz-2 underline hover:text-cz-1 max-sm:min-h-11">{t("join.tab")}</Link>
-        </p>
-      )}
       {tab === "standings" && (
         <StandingsBody
           squad={squad}
-          status={status}
+          status={holdPage ? "loading" : status}
+          seat={seat}
           pools={pools}
           myTeamId={myTeamId}
           pickedPool={pickedPool}
@@ -121,8 +114,9 @@ function poolName(pool: YouthStandingsPool, t: { (key: string): string; (key: st
   return pool.label ?? t("standings.ownGroup");
 }
 
-function StandingsBody({ squad, status, pools, myTeamId, pickedPool, onPickPool, onRetry }: {
+function StandingsBody({ squad, seat, status, pools, myTeamId, pickedPool, onPickPool, onRetry }: {
   squad: YouthSquad;
+  seat: YouthSeat | null;
   status: string;
   pools: YouthStandingsPool[];
   myTeamId: string | null;
@@ -146,7 +140,10 @@ function StandingsBody({ squad, status, pools, myTeamId, pickedPool, onPickPool,
       />
     );
   }
-  if (status !== "ready" || !hasYouthResults(pools)) return <YouthRacesEmptyState squad={squad} tab="standings" />;
+  // #9955: er holdet uden gruppe, fordi det mangler ryttere, siger siden det.
+  const needs = riderShortage(seat)?.needs;
+  const empty = <YouthRacesEmptyState squad={squad} tab="standings" noPool={needs != null} seat={seat} />;
+  if (status !== "ready" || !hasYouthResults(pools)) return empty;
 
   // Kun rigtige grupper i vælgeren; hold uden gruppe (serverens egen
   // partition) er ikke en gruppe man kan vælge.
@@ -155,28 +152,36 @@ function StandingsBody({ squad, status, pools, myTeamId, pickedPool, onPickPool,
     ?? poolForTeam(groups, myTeamId)
     ?? groups[0]
     ?? null;
-  if (!selected || selected.id == null) return <YouthRacesEmptyState squad={squad} tab="standings" />;
+  if (!selected || selected.id == null) return empty;
 
   const name = poolName(selected, t);
   return (
-    <YouthStandingsTable
-      squad={squad}
-      rows={selected.rows}
-      myTeamId={myTeamId}
-      label={name}
-      toolbar={
-        <div className="flex items-center gap-2">
-          <label htmlFor="youth-group" className="text-xs text-cz-3 select-none">{t("standings.groupLabel")}</label>
-          <Select
-            id="youth-group"
-            size="sm"
-            value={String(selected.id)}
-            onChange={(e) => onPickPool(Number(e.target.value))}
-          >
-            {groups.map((p) => <option key={String(p.id)} value={String(p.id)}>{poolName(p, t)}</option>)}
-          </Select>
-        </div>
-      }
-    />
+    <>
+      {needs && (
+        <p data-testid="youth-races-short" className="mb-3 text-[13px] text-cz-2">
+          {t(needs.key, needs.params ?? {})}{" "}
+          <Link to={youthJoinHref(squad)} className="inline-flex items-center text-cz-2 underline hover:text-cz-1 max-sm:min-h-11">{t("join.tab")}</Link>
+        </p>
+      )}
+      <YouthStandingsTable
+        squad={squad}
+        rows={selected.rows}
+        myTeamId={myTeamId}
+        label={name}
+        toolbar={
+          <div className="flex items-center gap-2">
+            <label htmlFor="youth-group" className="text-xs text-cz-3 select-none">{t("standings.groupLabel")}</label>
+            <Select
+              id="youth-group"
+              size="sm"
+              value={String(selected.id)}
+              onChange={(e) => onPickPool(Number(e.target.value))}
+            >
+              {groups.map((p) => <option key={String(p.id)} value={String(p.id)}>{poolName(p, t)}</option>)}
+            </Select>
+          </div>
+        }
+      />
+    </>
   );
 }
