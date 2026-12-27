@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Right race day in Season on phones",
+        "body": "Season on phones now shows the same race day number as the rest of planning. It was one too low."
+      },
+      "da": {
+        "title": "Rigtig løbsdag i Sæson på telefon",
+        "body": "Sæson på telefon viser nu samme løbsdag som resten af planlægningen. Tallet var én for lavt."
+      },
+      "refs": [8419]
+    }
+  ]
+}

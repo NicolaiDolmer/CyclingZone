@@ -602,8 +602,7 @@
       "riderLabel": "Coureur",
       "earlier": "Plus tôt",
       "later": "Plus tard",
-      "windowStatus": "Jours {first}-{last} sur {total}",
-      "gameDay": "Jour {day}"
+      "windowStatus": "Jours {first}-{last} sur {total}"
     },
     "lens": {
       "entries": "Engagements",

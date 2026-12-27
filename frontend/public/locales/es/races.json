@@ -602,8 +602,7 @@
       "riderLabel": "Ciclista",
       "earlier": "Antes",
       "later": "Después",
-      "windowStatus": "Días {first}-{last} de {total}",
-      "gameDay": "Día {day}"
+      "windowStatus": "Días {first}-{last} de {total}"
     },
     "lens": {
       "entries": "Inscripciones",

@@ -583,8 +583,7 @@
       "riderLabel": "Rider",
       "earlier": "Earlier",
       "later": "Later",
-      "windowStatus": "Days {first}-{last} of {total}",
-      "gameDay": "Day {day}"
+      "windowStatus": "Days {first}-{last} of {total}"
     },
     "lens": {
       "entries": "Entries",
