@@ -85,6 +85,7 @@
       "classicWins": "Klassikersejre"
     },
     "rankLine": "#{rank} af {size} i Division {division}",
+    "rankLineNoSize": "#{rank} i Division {division}",
     "movement": {
       "promoted": "Rykket op",
       "relegated": "Rykket ned",
@@ -119,7 +120,8 @@
     "downloadCard": "Download delekort",
     "downloading": "Forbereder…",
     "downloadError": "Kunne ikke lave billedet. Prøv igen.",
-    "shareCardMeta": "Division {division} · #{rank} af {size}"
+    "shareCardMeta": "Division {division} · #{rank} af {size}",
+    "shareCardMetaNoSize": "Division {division} · #{rank}"
   },
   "documentary": {
     "heading": "Dokumentaren",

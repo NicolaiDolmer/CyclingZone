@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { finishedGroupName, finishedGroupRows } from "./seasonRecapData.js";
+import { finishedGroupName, finishedGroupRows, finishedGroupSize } from "./seasonRecapData.js";
 
 // #9957 · Placeringen er holdets rang i sin egen gruppe, så antallet skal være
 // gruppens hold i den afsluttede sæson, ikke alle managere i divisionen.
@@ -21,6 +21,18 @@ test("#9957 kun holdene i egen gruppe tælles, AI-hold med", () => {
 
 test("#9957 uden gruppe falder optællingen tilbage til divisionen", () => {
   assert.deepEqual(finishedGroupRows(rows, rows[3]).map((r) => (r as Row).team_id), ["no-group"]);
+});
+
+test("#9957 antallet er gruppens hold, når alle rækker er der", () => {
+  const full = [1, 2, 3].map((rank_in_division) => ({ division: 4, league_division_id: 9, rank_in_division }));
+  assert.equal(finishedGroupSize(full, full[1]), 3);
+});
+
+test("#9957 antallet er ukendt, når rækker mangler: aldrig nr. 20 af 3", () => {
+  const partial = [2, 7, 20].map((rank_in_division) => ({ division: 4, league_division_id: 9, rank_in_division }));
+  assert.equal(finishedGroupSize(partial, partial[2]), null);
+  // Også holdet, hvis egen placering ligger under antallet, ville få et for lavt antal.
+  assert.equal(finishedGroupSize(partial, partial[0]), null);
 });
 
 test("#9957 gruppens navn skrives uden lang tankestreg og uden gentaget Division", () => {

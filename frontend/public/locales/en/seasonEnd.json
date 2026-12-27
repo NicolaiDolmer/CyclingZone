@@ -85,6 +85,7 @@
       "classicWins": "Classic wins"
     },
     "rankLine": "#{rank} of {size} in Division {division}",
+    "rankLineNoSize": "#{rank} in Division {division}",
     "movement": {
       "promoted": "Promoted",
       "relegated": "Relegated",
@@ -119,7 +120,8 @@
     "downloadCard": "Download share card",
     "downloading": "Preparing…",
     "downloadError": "Couldn't create the image. Please try again.",
-    "shareCardMeta": "Division {division} · #{rank} of {size}"
+    "shareCardMeta": "Division {division} · #{rank} of {size}",
+    "shareCardMetaNoSize": "Division {division} · #{rank}"
   },
   "documentary": {
     "heading": "The documentary",

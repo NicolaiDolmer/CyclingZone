@@ -19,7 +19,7 @@ import { fetchAllRows } from "../lib/supabasePagination";
 import { divColor } from "../lib/divisionColors.js";
 import { normalizeHonours, isMissingFunctionError } from "../lib/seasonHonours";
 import { pickDefaultSeason } from "../lib/seasonEndDefault.js";
-import { buildTeamPointSeries, resolveSeasonMovement, pickRecapHighlights, pickMyClassicKing, finishedGroupName, finishedGroupRows } from "../lib/seasonRecapData.js";
+import { buildTeamPointSeries, resolveSeasonMovement, pickRecapHighlights, pickMyClassicKing, finishedGroupName, finishedGroupSize } from "../lib/seasonRecapData.js";
 import { isMissingTableError, buildDocumentaryCardStats } from "../lib/seasonDocumentaryData.js";
 import { exportSeasonDocumentaryPng, downloadBlob } from "../lib/seasonDocumentaryExport.js";
 import SeasonRecapHero from "../components/SeasonRecapHero.jsx";
@@ -353,7 +353,8 @@ export default function SeasonEndPage() {
           // rækkens EGEN division (season_standings.division = tieren holdet
           // faktisk kørte i under den afsluttede sæson), ikke holdets nuværende
           // division (team.division), som "Afslut sæson" allerede har flyttet.
-          .select("*, team:team_id(id, name, is_ai)")
+          // #9957: pool = gruppen i DEN sæson, til placeringslinjen.
+          .select("*, team:team_id(id, name, is_ai), pool:league_division_id(label)")
           .eq("season_id", season.id)
           .order("division").order("total_points", { ascending: false }),
         supabase.from("races")
@@ -530,16 +531,10 @@ export default function SeasonEndPage() {
         // eller (typisk) LIDT EFTER denne blok — se teamRecapHighlights-
         // useMemo'en nedenfor, som kombinerer disse inputs med
         // documentary.data?.facts hver gang ét af dem ændrer sig.
-        // #9957: gruppen holdet kørte i DEN sæson; navnet er pynt, så en fejl
-        // giver blot divisionsnummeret.
-        const poolId = myStandingsRow.league_division_id;
-        const { data: pool } = poolId != null
-          ? await supabase.from("league_divisions").select("label").eq("id", poolId).maybeSingle()
-          : { data: null };
         setTeamRecap({
           standingsRow: myStandingsRow,
-          divisionSize: finishedGroupRows(allStandings, myStandingsRow).length,
-          groupName: finishedGroupName(pool?.label, myStandingsRow.division),
+          divisionSize: finishedGroupSize(allStandings, myStandingsRow),
+          groupName: finishedGroupName(myStandingsRow.pool?.label, myStandingsRow.division),
           movement,
           prizeWon: prizeByTeam[myTeamId] || 0,
           // #5390 · mit holds klassikersejre denne sæson — recap-heroens 5.
@@ -646,7 +641,7 @@ export default function SeasonEndPage() {
     const blob = await exportSeasonDocumentaryPng({
       eyebrow: t("documentary.card.eyebrow", { number: selectedSeason?.number }),
       teamName: myTeamName || "—",
-      meta: t("recap.shareCardMeta", {
+      meta: t(teamRecap.divisionSize == null ? "recap.shareCardMetaNoSize" : "recap.shareCardMeta", {
         division: teamRecap.groupName,
         rank: teamRecap.standingsRow.rank_in_division,
         size: teamRecap.divisionSize,

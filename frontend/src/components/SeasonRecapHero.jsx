@@ -37,7 +37,8 @@ function formatCZ(amount) {
  * @param {number} p.seasonNumber
  * @param {string} p.teamName
  * @param {number} p.division        division HOLDET SLUTTEDE sæsonen i
- * @param {number} p.divisionSize    antal hold i holdets egen gruppe den sæson (#9957)
+ * @param {number|null} p.divisionSize    antal hold i holdets egen gruppe den sæson; null = ukendt,
+ *   så vises placeringen uden antal (#9957)
  * @param {string} [p.groupName]     gruppens navn, fx "2 A" (kun i placeringslinjen)
  * @param {number} p.rank            rank_in_division
  * @param {"promoted"|"relegated"|"maintained"|null} [p.movement]
@@ -139,9 +140,9 @@ export default function SeasonRecapHero({
           {movement === "relegated" && <ArrowDownIcon size={10} className="inline -mt-px me-0.5" aria-hidden="true" />}
           {t(`recap.movement.${movementLabelKey(movement)}`, { division })}
         </ZonePill>
-        {rank != null && divisionSize != null && (
+        {rank != null && (
           <span className="text-[13px] text-cz-2">
-            {t("recap.rankLine", { rank, size: divisionSize, division: groupName ?? division })}
+            {t(divisionSize == null ? "recap.rankLineNoSize" : "recap.rankLine", { rank, size: divisionSize, division: groupName ?? division })}
           </span>
         )}
       </div>

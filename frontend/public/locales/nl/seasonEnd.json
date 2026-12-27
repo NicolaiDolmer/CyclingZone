@@ -96,6 +96,7 @@
       "classicWins": "Klassiekerzeges"
     },
     "rankLine": "#{rank} van {size} in Divisie {division}",
+    "rankLineNoSize": "#{rank} in Divisie {division}",
     "movement": {
       "promoted": "Gepromoveerd",
       "relegated": "Gedegradeerd",
@@ -130,7 +131,8 @@
     "downloadCard": "Deelkaart downloaden",
     "downloading": "Voorbereiden…",
     "downloadError": "De afbeelding kon niet worden gemaakt. Probeer het opnieuw.",
-    "shareCardMeta": "Divisie {division} · #{rank} van {size}"
+    "shareCardMeta": "Divisie {division} · #{rank} van {size}",
+    "shareCardMetaNoSize": "Divisie {division} · #{rank}"
   },
   "documentary": {
     "heading": "De documentaire",

@@ -17,6 +17,7 @@ const standing = (i: number, group: number) => ({
   team_id: i === 6 && group === 2 ? TEST_TEAM.id : `team-${group}-${i}`,
   division: 2,
   league_division_id: group,
+  pool: { label: `Division 2 — ${group === 2 ? "A" : "B"}` },
   rank_in_division: i,
   total_points: 1000 - i,
   stage_wins: 1,
@@ -82,6 +83,19 @@ test("#9957 opsummeringen: nr. 6 af 24 i egen gruppe, uden de to felter", async 
 
   await expect(page.getByText("#6 af 24 i Division 2 A")).toBeVisible();
   await expect(page.getByText(/Mest aktive|Største transfer/)).toHaveCount(0);
+});
+
+test("#9957 manglende rækker i gruppen: placeringen står uden antal", async ({ page }, testInfo) => {
+  // Som de ældste sæsoner: kun 9 af gruppens 24 rækker findes endnu.
+  await serve(page, "season_standings", STANDINGS.filter((s) => s.league_division_id === 2 && (s.rank_in_division === 6 || s.rank_in_division > 16)));
+  await login(page);
+  await page.goto(`/seasons/${DONE.id}`);
+  await expect(page.getByRole("button", { name: /delekort|share card/i })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await shoot(page, testInfo, "opsummering-uden-antal");
+
+  await expect(page.getByText("#6 i Division 2 A", { exact: true })).toBeVisible();
+  await expect(page.getByText(/#6 af/)).toHaveCount(0);
 });
 
 test("#9957 dashboardkortet viser samme gruppe", async ({ page }, testInfo) => {

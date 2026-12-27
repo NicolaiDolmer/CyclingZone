@@ -96,6 +96,7 @@
       "classicWins": "Victorias en clásicas"
     },
     "rankLine": "n.º {rank} de {size} en la División {division}",
+    "rankLineNoSize": "n.º {rank} en la División {division}",
     "movement": {
       "promoted": "Ascenso",
       "relegated": "Descenso",
@@ -130,7 +131,8 @@
     "downloadCard": "Descargar tarjeta para compartir",
     "downloading": "Preparando…",
     "downloadError": "No se pudo crear la imagen. Inténtalo de nuevo.",
-    "shareCardMeta": "División {division} · n.º {rank} de {size}"
+    "shareCardMeta": "División {division} · n.º {rank} de {size}",
+    "shareCardMetaNoSize": "División {division} · n.º {rank}"
   },
   "documentary": {
     "heading": "El documental",

@@ -23,6 +23,22 @@ export function finishedGroupRows(rows, own) {
 }
 
 /**
+ * #9957 · Antal hold i gruppen, eller null når det ikke kendes. I de ældste sæsoner
+ * er mange AI-holds rækker slettet, mens rangen stadig er fra den fulde gruppe.
+ * Rangene i en gruppe er 1..N uden huller, så en rang over antallet af rækker
+ * betyder, at der mangler rækker, og at antallet ville være forkert.
+ *
+ * @param {Array<{division?:number|null, league_division_id?:number|null, rank_in_division?:number|null}>} rows
+ * @param {{division?:number|null, league_division_id?:number|null}} own
+ * @returns {number|null}
+ */
+export function finishedGroupSize(rows, own) {
+  const group = finishedGroupRows(rows, own);
+  const lowestRank = group.reduce((max, row) => Math.max(max, row.rank_in_division ?? 0), 0);
+  return group.length > 0 && lowestRank <= group.length ? group.length : null;
+}
+
+/**
  * #9957 · Gruppens navn til "i Division {division}": "2 A" ud fra puljens label.
  * Uden label bruges divisionsnummeret.
  *

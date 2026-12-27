@@ -29175,6 +29175,10 @@
           "srcHash": "2dc25ed8a4c2fe82",
           "status": "reviewed"
         },
+        "recap.rankLineNoSize": {
+          "srcHash": "8a52c688c748d475",
+          "status": "reviewed"
+        },
         "recap.movement.promoted": {
           "srcHash": "5305b93be88eee20",
           "status": "reviewed"
@@ -29253,6 +29257,10 @@
         },
         "recap.shareCardMeta": {
           "srcHash": "8e6bfe88edc483e3",
+          "status": "reviewed"
+        },
+        "recap.shareCardMetaNoSize": {
+          "srcHash": "e38e38f461f1bb55",
           "status": "reviewed"
         },
         "documentary.heading": {
