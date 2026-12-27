@@ -1088,7 +1088,7 @@ export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, no
     .select("id, team_id, start_season, expires_after_season")
     .eq("status", "active"));
   // Er skiftet til næste sæson begyndt at forny, er det skiftets opgave.
-  if (active.some((c) => c.start_season > seasonNumber)) {
+  if (active.some((c) => Number(c.start_season) > seasonNumber)) {
     return { renewed: 0, failed: 0, skipped: "season_switch_running" };
   }
 
@@ -1113,7 +1113,7 @@ export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, no
     try {
       await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
       renewed += 1;
-    } catch (error) {
+    } catch (/** @type {any} */ error) {
       failed += 1;
       console.error(`[sponsor-catch-up] renewal failed for team ${teamId}:`, error?.message || error);
       captureException(error, { tags: { flow: "sponsor-catch-up", stage: "renew" }, teamId });
@@ -1130,12 +1130,13 @@ export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, no
 export async function ensureSponsorForReturningTeam({ supabase, teamId, now = new Date() }) {
   try {
     const season = await loadSingleActiveSeason(supabase, { select: "id, number", tag: "sponsor-returning-team" });
-    if (!Number.isInteger(season?.number)) return { skipped: "no_active_season" };
+    const seasonNumber = season?.number;
+    if (!Number.isInteger(seasonNumber)) return { skipped: "no_active_season" };
     const active = await getActiveContract({ supabase, teamId });
-    if (contractCoversSeason(active, season.number)) return { skipped: "already_covered" };
-    await renewContractAfterSwitch({ supabase, teamId, seasonNumber: season.number, now });
+    if (contractCoversSeason(active, seasonNumber)) return { skipped: "already_covered" };
+    await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
     return { renewed: true };
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     console.error(`[sponsor-catch-up] sponsor contract for returning team ${teamId} failed (non-fatal):`, error?.message || error);
     captureException(error, { tags: { flow: "sponsor-catch-up", stage: "unfreeze" }, teamId });
     return { error: error?.message || String(error) };
