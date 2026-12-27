@@ -4,7 +4,7 @@
 // kørsel + condition + progress) fra backend, og eksponerer setPlan/clearPlan/runToday.
 // Spejler useScouting (#1138). Effekten lander ved sæson-skift (gated bag #1137).
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useSyncExternalStore } from "react";
 import { authHeaders } from "./supabase"; // #4348: kanonisk kopi
 import { apiFetch } from "./apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 import { logEvent } from "./logEvent";
@@ -19,23 +19,18 @@ export function useTraining() {
   const { data, fresh, loading, failed: loadError, refreshFailed, reading, readAt, refresh, whenFresh, patch, writes: planWrites } = useTrainingData();
   const view = useMemo(() => trainingView(data), [data]);
   const { plans } = view;
-  const [queuedIds, setSavingIds] = useState(() => new Set());
-  const [waitingIds, setWaitingIds] = useState(/** @type {string[]} */ ([]));
-  const savingIds = useMemo(() => (waitingIds.length ? new Set([...queuedIds, ...waitingIds]) : queuedIds), [queuedIds, waitingIds]);
+  // Køen er fælles: et gem fra Træning ses også som "gemmer" på rytterens side, til det er færdigt.
+  const savingIds = useSyncExternalStore(planWrites.subscribe, () => planWrites.savingIds);
   const [pendingChoices, setPendingChoices] = useState(() => new Map());
   // #8389: intet gemmes oven på et gammelt svar. Alle gem venter på besøgets friske svar først.
   // Er det allerede friskt, lægges gemmet i køen med det samme, præcis som før.
   const queuePlanWrite = useCallback((ids, action) => {
-    const enqueue = () => planWrites.enqueue(ids, action, () => setSavingIds(planWrites.savingIds));
+    const enqueue = () => planWrites.enqueue(ids, action);
     const ready = whenFresh();
     if (ready === true) return enqueue();
     // Rytteren står som "gemmer" fra trykket, også mens der ventes.
-    setWaitingIds((previous) => [...previous, ...ids]);
-    return ready.then((ok) => (ok ? enqueue() : { ok: false, error: "network" })).finally(() => setWaitingIds((previous) => {
-      const next = [...previous];
-      for (const id of ids) next.splice(next.indexOf(id), 1);
-      return next;
-    }));
+    const release = planWrites.hold(ids);
+    return ready.then((ok) => (ok ? enqueue() : { ok: false, error: "network" })).finally(release);
   }, [planWrites, whenFresh]);
   // Vælgeren viser det trykkede, til svaret er her (#8714). Delt af det faste valg og dagens valg (#9173).
   // `choice` udeladt = trykket skifter ikke træningen, så vælgeren står, som den er.

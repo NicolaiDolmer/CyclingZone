@@ -659,8 +659,11 @@ export default function TrainingPage() {
   const isLoading = loading || !trainNow.checked;
   // #8389: det sidst sete vises straks. Faner virker med det samme, men fanernes indhold og guld-knappen
   // venter på besøgets friske svar. Udebliver det, siger siden det som ved enhver fejlet første læsning.
-  const waitsForFresh = !training.fresh || !roster.fresh || !trainNow.confirmed;
-  const readFailed = training.loadError || training.refreshFailed || roster.failed;
+  const dayWaits = !training.fresh || !trainNow.confirmed;
+  // Rytterlisten holder kun de faner, der viser den. "Træn nu" og Rapport venter aldrig på den.
+  const rosterMatters = activeTab !== "report";
+  const waitsForFresh = dayWaits || (rosterMatters && !ridersLoading && !roster.fresh && !roster.failed);
+  const readFailed = training.loadError || training.refreshFailed;
 
   // Dagligt udviklings-moment (#2484, H3): ÉN kurateret historie i stedet for
   // kun rå tal. latestRun = dagens kørsel hvis den allerede er kørt, ellers
@@ -1223,7 +1226,7 @@ export default function TrainingPage() {
         <ErrorState
           title={t("pageLoadError")}
           description={t("pageLoadErrorBody")}
-          action={<Button variant="secondary" size="sm" loading={training.reading || roster.reading} onClick={() => { training.refresh(); roster.refresh(); }}>{t("dailyReceipt.retry")}</Button>}
+          action={<Button variant="secondary" size="sm" loading={training.reading} onClick={() => training.refresh()}>{t("dailyReceipt.retry")}</Button>}
         />
       </div>
     );
@@ -1245,7 +1248,7 @@ export default function TrainingPage() {
         // stand still.
         // W1's Program shows the same button as a secondary one (see the variant above).
         actions={showHeaderTrainingActions || trainingW1
-          ? primaryButton && <span className="contents" inert={waitsForFresh}>{primaryButton}</span>
+          ? primaryButton && <span className="contents" inert={dayWaits}>{primaryButton}</span>
           : <span ref={setProgramR5Actions} inert={waitsForFresh} />}
         actionsInTitleRow={isMobile}
       />
@@ -1310,6 +1313,15 @@ export default function TrainingPage() {
         </TabList>
 
       <div inert={waitsForFresh} aria-busy={waitsForFresh}>
+      {rosterMatters && roster.failed ? (
+        <TabPanel value={activeTab}>
+          <ErrorState
+            title={t("pageLoadError")}
+            description={t("pageLoadErrorBody")}
+            action={<Button variant="secondary" size="sm" loading={roster.reading} onClick={() => roster.refresh()}>{t("dailyReceipt.retry")}</Button>}
+          />
+        </TabPanel>
+      ) : <>
       <TabPanel value="today">
         <I18nReadyGate ns="trainingR5" fallback={<TabFallback />}><Suspense fallback={<TabFallback />}><TodayR5Lazy r5={r5Today} /></Suspense></I18nReadyGate>
       </TabPanel>
@@ -1486,6 +1498,7 @@ export default function TrainingPage() {
         <TrainingMoment latestRun={latestRun} isToday={latestIsToday} progressByRider={progress} pastRuns={pastRuns} xp={developmentXp} />
         </Suspense>
       </TabPanel>
+      </>}
       </div>
       </Tabs>
 

@@ -114,6 +114,59 @@ for (const width of [1440, 390]) {
     await expect(note).toHaveCount(0);
   });
 
+  test(`Træning: Træn nu venter ikke på rytterlisten ${width}px`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-chromium', 'egne bredder');
+    await page.setViewportSize({ width, height: 900 });
+    await installNetworkMocks(page);
+    await stabilizePage(page);
+    await page.route('**/api/training/me', (route) => json(route, { ...SEED_TRAINING, todayRun: null, todayRuns: [] }));
+    let presses = 0;
+    await page.route('**/api/training/train-now**', (route) => {
+      if (route.request().method() === 'POST') { presses += 1; return json(route, { error: 'training_in_progress' }, 409); }
+      return json(route, { enabled: true, available: true, locked: false, settled: false, reason: null, tickDate: '2026-12-27', todayRaces: [], shortRaces: [] });
+    });
+    const roster = gate((route) => json(route, RIDERS.filter((rider: { team_id?: string }) => rider.team_id === TEST_TEAM.id)));
+    await page.route((url) => url.pathname.endsWith('/rest/v1/riders') && (url.searchParams.get('select') ?? '').includes('contract_end_season')
+      && url.searchParams.get('order') === 'lastname.asc', roster.handle);
+    await login(page);
+
+    // Første besøg med langsom liste: som i dag er siden åben, og knappen kan trykkes.
+    roster.state.mode = 'hold';
+    await page.goto('/training');
+    const button = page.getByTestId('training-primary');
+    await expect(button).toBeEnabled();
+    await expect.poll(() => roster.state.reads).toBeGreaterThan(0);
+    await expect(page.locator('[inert] [data-testid=training-primary]')).toHaveCount(0);
+    roster.state.release();
+
+    // Genbesøg: fanen med ryttere venter på den friske liste, knappen og Rapport gør ikke.
+    roster.state.mode = 'ok';
+    await expect(page.locator('[inert] [role=tabpanel]')).toHaveCount(0);
+    await expect(page.locator('[role=tabpanel]').getByText(RIDERS.find((rider: { team_id?: string }) => rider.team_id === TEST_TEAM.id)!.lastname).first()).toBeVisible();
+    roster.state.mode = 'hold';
+    const before = roster.state.reads;
+    await leaveAndReturn(page, page.getByRole('tab', { name: /^(Report|Rapport)$/ }));
+    await expect.poll(() => roster.state.reads).toBe(before + 1);
+    await expect(page.locator('[inert] [role=tabpanel]')).toHaveCount(1);
+    await expect(page.locator('[inert] [data-testid=training-primary]')).toHaveCount(0);
+    await page.getByRole('tab', { name: /^(Report|Rapport)$/ }).click();
+    await expect(page.locator('[inert] [role=tabpanel]')).toHaveCount(0);
+    await page.getByRole('tab').first().click();
+    roster.state.release();
+    await expect(page.locator('[inert] [role=tabpanel]')).toHaveCount(0);
+
+    // Fejler listen, siger fanen det selv. Knappen står der stadig og virker.
+    roster.state.mode = 'fail';
+    await leaveAndReturn(page, page.getByRole('tab', { name: /^(Report|Rapport)$/ }));
+    await expect(page.getByRole('tabpanel').getByRole('alert')).toBeVisible();
+    await page.screenshot({ path: evidenceShotPath(`pr-screens/8389/training-roster-failed-${width}.png`) });
+    await button.click();
+    await expect.poll(() => presses).toBe(1);
+    roster.state.mode = 'ok';
+    await page.getByRole('tabpanel').getByRole('alert').getByRole('button').click();
+    await expect(page.getByRole('tabpanel').getByRole('alert')).toHaveCount(0);
+  });
+
   test(`Udtagelse: genbesøg ${width}px`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-chromium', 'egne bredder');
     await page.setViewportSize({ width, height: 900 });

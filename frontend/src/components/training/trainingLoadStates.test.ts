@@ -19,7 +19,10 @@ test("the training page shows ErrorState before any content when the first read 
   const src = read("../../pages/TrainingPage.jsx");
   const gate = src.indexOf("if (readFailed)");
   assert.ok(gate > 0, "the page needs a loadError gate");
-  assert.match(src, /const readFailed = training\.loadError \|\| training\.refreshFailed \|\| roster\.failed;/);
+  assert.match(src, /const readFailed = training\.loadError \|\| training\.refreshFailed;/);
+  // #8389: a rider list that is slow or failed never holds Train now, only the tabs that show it.
+  assert.match(src, /const dayWaits = !training\.fresh \|\| !trainNow\.confirmed;/);
+  assert.match(src, /inert=\{dayWaits\}>\{primaryButton\}/);
   assert.ok(gate < src.indexOf("<OnboardingTour pageKey=\"training\""), "the gate comes before the page content");
   assert.match(src.slice(gate, gate + 600), /<ErrorState[\s\S]*t\("pageLoadError"\)[\s\S]*training\.refresh\(\)/);
 });
