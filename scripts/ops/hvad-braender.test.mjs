@@ -69,6 +69,10 @@ test("Training duration: dates before the switch, or with the switch off, run fr
   const unknown = trainingSettlementSeconds({ ...evening, midnightFrom: "i morgen" });
   assert.equal(unknown, null);
   assert.equal(classifyTraining({ tickDate: "d", total: 20, complete: 10, durationSeconds: unknown }).level, "RØD");
+  // Ukendt varighed er aldrig grøn, heller ikke når alle hold er færdige.
+  assert.equal(classifyTraining({ tickDate: "d", total: 20, complete: 20, durationSeconds: unknown }).level, "GUL");
+  // SQL'en sender en tom eller null-kontakt som "ugyldig"; kun en manglende række betyder slukket (Codex, PR #9966).
+  assert.equal(trainingSettlementSeconds({ ...evening, midnightFrom: "ugyldig" }), null);
 });
 
 test("Deploy verify: latest completed main run decides", () => {

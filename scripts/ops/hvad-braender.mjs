@@ -94,7 +94,7 @@ export function classifyDb({ dbBytes, walBytes }, history, today) {
 }
 
 /**
- * Aftentræning: rød = afregning >2 min eller >3 hold uafsluttet; gul = 1-3 uafsluttet.
+ * Aftentræning: rød = afregning >2 min eller >3 hold uafsluttet; gul = 1-3 uafsluttet eller ukendt varighed.
  * Varighed: se trainingSettlementSeconds.
  */
 export function classifyTraining({ tickDate, total, complete, durationSeconds }) {
@@ -103,7 +103,7 @@ export function classifyTraining({ tickDate, total, complete, durationSeconds })
   const dur = durationSeconds == null ? "?" : `${Math.round(durationSeconds)} s`;
   const summary = `${tickDate}: ${complete}/${total} hold afsluttet, varighed ${dur}${open ? `, ${open} uafsluttet (karantæne/afstemning)` : ""}`;
   if ((durationSeconds != null && durationSeconds > 120) || open > 3) return { level: RED, summary };
-  if (open > 0) return { level: AMBER, summary };
+  if (open > 0 || durationSeconds == null) return { level: AMBER, summary };
   return { level: GREEN, summary };
 }
 
@@ -290,9 +290,10 @@ export async function main(argv = process.argv.slice(2)) {
     }),
     safe("Aftentræning", async () => {
       if (!process.env.SUPABASE_DB_URL) throw new Error("SUPABASE_DB_URL mangler");
+      // Kun en manglende række betyder slukket, som i readTrainingMidnightFrom. En tom værdi eller null er ugyldig.
       const [total, complete, midnightFrom, lastStageAt, eveningAt, midnightAt, lastRunAt] = await psqlScalarRow(
         `select count(*), count(*) filter (where w.status='complete'),
-           (select value #>> '{}' from app_config where key='training_midnight_from'),
+           (select coalesce(nullif(value #>> '{}', ''), 'ugyldig') from app_config where key='training_midnight_from'),
            (select extract(epoch from max(scheduled_at)) from race_stage_schedule where (scheduled_at at time zone 'Europe/Copenhagen')::date = '${yesterday}'),
            extract(epoch from '${yesterday} 20:00'::timestamp at time zone 'Europe/Copenhagen'),
            extract(epoch from ('${yesterday}'::date + 1)::timestamp at time zone 'Europe/Copenhagen'),
