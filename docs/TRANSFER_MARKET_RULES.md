@@ -195,7 +195,7 @@ klokkeslæt der ikke er sandt bryder doktrinen om at spilleren kan stole på det
 `seasonTransitionBoundary.js` - **ikke** `transfer_windows.closes_at`, som blev målt til at
 være død data 21/8 og derfor aldrig ville have fyret.
 
-**Auktioner hen over sæsonskiftet (#8875, kontakt `auctions_cross_season_8875`, tændt 26/12):**
+**Auktioner hen over sæsonskiftet (#8875, kontakt `auctions_cross_season_8875`, tændt 25/12):**
 når kontakten er tændt, må en auktion slutte efter skiftet. Undtaget er kun ryttere, der stopper
 karrieren ved skiftet (40+ og ryttere med karrierestop meldt ud). Deres auktion skal være færdig før
 skiftet, og et sent bud forlænger den ikke forbi det (`auctionSeasonChange8875.ts`).
