@@ -69,13 +69,22 @@ test("efter en koert etape peger knappen paa naeste etape med dens laasetid", ()
   const cta = tacticsCta(base);
   assert.equal(cta?.stage, 2);
   assert.equal(cta?.locksAt?.toISOString(), "2026-11-13T10:00:00.000Z");
-  assert.ok(cta && cta.total > 0);
+  assert.equal(cta?.needsRiders, false);
 });
 
 test("ingen knap naar loebet er slut, holdet er udgaaet eller alle etaper er koert", () => {
   assert.equal(tacticsCta({ ...base, raceFinished: true }), null);
   assert.equal(tacticsCta({ ...base, riders: riders.map((r) => ({ ...r, abandoned: true })) }), null);
   assert.equal(tacticsCta({ ...base, stagesCompleted: 3 }), null);
+});
+
+test("#9951: uden ryttere staar knappen kun, naar holdet stadig kan vaelge dem", () => {
+  const empty = { ...base, riders: [] };
+  assert.equal(tacticsCta(empty), null);
+  assert.equal(tacticsCta({ ...empty, canPickRiders: true })?.needsRiders, true);
+  assert.equal(tacticsCta({ ...empty, canPickRiders: true, raceFinished: true }), null);
+  assert.equal(tacticsCta({ ...empty, canPickRiders: true, stagesCompleted: 3 }), null, "alle etaper laast");
+  assert.equal(tacticsCta({ ...base, notStarting: true }), null, "holdet stiller ikke op: intet at goere paa Taktik");
 });
 
 test("#7865: en etape paa vejen er laast; knappen peger saa paa den naeste aabne etape", () => {
@@ -103,13 +112,14 @@ test("udgave E: talraekken, fristen og den ene guld-knap staar i samme raekke af
   const start = detail.indexOf("const v6Hero = v6 ? {");
   const v6Hero = detail.slice(start, detail.indexOf("} : null;\n", detail.indexOf("} : null,", start) + 1));
   assert.match(v6Hero, /stats: statBlocks/, "talraekken er sidens egne tal");
-  assert.match(v6Hero, /onClick: \(\) => openV2Tactics\(v6Cta\.stage\)/);
+  assert.match(v6Hero, /onClick: \(\) => \(v6Cta\.needsRiders \? changeV2Tab\("team"\) : openV2Tactics\(v6Cta\.stage\)\)/);
   assert.doesNotMatch(v6Hero, /statusChip/, "ingen statuschip i v6-hovedet (valg 22)");
   assert.match(detail, /\.\.\.\(nextStart && !v6Cta \? \[/, "fristen staar ikke to gange");
   const card = read("./V6RaceHeroCard.tsx");
   const row2 = card.slice(card.indexOf("<HeroStats flush"), card.indexOf("{strip}"));
   assert.match(row2, /data-race-hero-action/);
-  assert.equal(card.match(/variant="primary"/g)?.length, 1, "een guld-knap");
+  assert.equal(card.match(/<TacticsButton /g)?.length, 1, "een taktikknap");
+  assert.doesNotMatch(card, /variant="primary"/, "guld kommer kun fra taktikknappen");
   assert.match(card, /border-t-2 border-t-cz-accent/, "T3-heroens guld-streg");
   assert.doesNotMatch(card, /shadow|bg-cz-danger|text-cz-danger/, "ingen skygge og ingen roed status-pille");
 });

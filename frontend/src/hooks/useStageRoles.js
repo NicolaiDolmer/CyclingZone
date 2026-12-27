@@ -12,7 +12,7 @@
 // Fanerne er monteret én ad gangen, så det er ét kald pr. fane-skift, ikke to
 // samtidige.
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { authHeaders } from "../lib/supabase";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 
@@ -33,11 +33,24 @@ export function useStageRoles(raceId, { skip = false } = {}) {
     }
   }, [raceId]);
 
+  // #9951: stille genhentning efter et gem (roller eller udtagelse). Det kendte svar står,
+  // indtil der kommer et nyt; en fejl rører intet. Et svar til et andet løb kasseres.
+  const raceRef = useRef(raceId);
+  useEffect(() => { raceRef.current = raceId; }, [raceId]);
+  const refresh = useCallback(async () => {
+    try {
+      const headers = await authHeaders({ json: false });
+      if (!headers) return;
+      const res = await apiFetch(`${API}/api/races/${raceId}/stage-roles`, { headers });
+      if (res.ok && res.data && raceRef.current === raceId) setData(res.data);
+    } catch { /* catch-ok: det kendte svar står */ }
+  }, [raceId]);
+
   useEffect(() => {
     if (skip) return;
     setData(null);
     load();
   }, [skip, load]);
 
-  return { data, reload: load };
+  return { data, reload: load, refresh };
 }

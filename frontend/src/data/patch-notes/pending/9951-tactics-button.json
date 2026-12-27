@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Tactics",
+      "area": "tactics",
+      "en": {
+        "title": "The tactics button tells you what is left",
+        "body": "The button on the race page no longer counts 2 of 3. When your tactics are saved it says so, with a link to edit them. If something is missing, it names it: pick riders, pick a captain or set tactics."
+      },
+      "da": {
+        "title": "Taktikknappen siger, hvad der mangler",
+        "body": "Knappen på løbssiden tæller ikke længere 2 af 3. Er din taktik gemt, står der det, og du kan rette den. Mangler der noget, siger knappen hvad: vælg ryttere, vælg en kaptajn eller sæt taktik."
+      },
+      "refs": [9951]
+    }
+  ]
+}

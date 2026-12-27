@@ -5,7 +5,7 @@
 //   valg 8: ingen bannere; låse-fristen og den ene guld-knap står i hovedets handlingsrække.
 // #7865: hovedet er løbets og står stille, når man klikker i etapestriben; tal-rækken,
 // statuschippen, låse-fristen og guld-knappen står sammen (tacticsCta nedenfor).
-import { activeRiders, lineupFor, scheduleFor, tacticsProgress, type RoleOverride, type RoleRider, type ScheduleRow } from "../stagePageV2/stagePageV2Model.ts";
+import { activeRiders, lineupFor, scheduleFor, type RoleOverride, type RoleRider, type ScheduleRow } from "../stagePageV2/stagePageV2Model.ts";
 import { classificationRowsForStage } from "../../../lib/raceStageClassifications.js";
 // Udgave E (#7778 valg 20-22, ejer 15/11): hoved og etapestribe er ét kort; striben
 // er kortets bund og står over fanerne (v6Strip, v6StripCells, v6Overall nedenfor).
@@ -51,8 +51,8 @@ export interface TacticsCta {
   stage: number;
   /** Etapens start (= låsetid); null når skemaet ikke kender den. */
   locksAt: Date | null;
-  done: number;
-  total: number;
+  /** #9951: holdet har ingen ryttere i løbet og kan stadig vælge dem (knappen fører til Hold). */
+  needsRiders: boolean;
 }
 
 /**
@@ -60,20 +60,22 @@ export interface TacticsCta {
  * #7865: hovedet er løbets, ikke den valgte etapes, så det står stille, når man
  * klikker i etapestriben. Den åbne etape er den første ukørte etape, der ikke er
  * startet (en etape på vejen er låst; så er den næste åben). Kun mens løbet ikke
- * er slut og holdet har ryttere i løbet.
+ * er slut og holdet har ryttere i løbet, eller (#9951) stadig kan vælge dem.
+ * Et hold der ikke stiller op (serverens start_outlook) får ingen knap: Taktik
+ * viser dér kun beskeden, så der er intet at gøre.
  */
 export function tacticsCta({
-  stagesCompleted, totalStages, raceFinished, schedule, riders, overrides, nowMs,
+  stagesCompleted, totalStages, raceFinished, schedule, riders, nowMs, canPickRiders = false, notStarting = false,
 }: {
   stagesCompleted: number; totalStages: number; raceFinished: boolean;
-  schedule: ScheduleRow[]; riders: RoleRider[]; overrides: RoleOverride[]; nowMs: number;
+  schedule: ScheduleRow[]; riders: RoleRider[]; nowMs: number; canPickRiders?: boolean; notStarting?: boolean;
 }): TacticsCta | null {
-  if (raceFinished || activeRiders(riders).length === 0) return null;
+  const needsRiders = activeRiders(riders).length === 0;
+  if (raceFinished || (needsRiders ? !canPickRiders : notStarting)) return null;
   for (let stage = stagesCompleted + 1; stage <= totalStages; stage++) {
     const locksAt = scheduleFor(schedule, stage);
     if (locksAt !== null && locksAt.getTime() <= nowMs) continue;
-    const progress = tacticsProgress(riders, overrides, stage);
-    return { stage, locksAt, done: progress.done, total: progress.total };
+    return { stage, locksAt, needsRiders };
   }
   return null;
 }
@@ -263,6 +265,37 @@ export function v6PlanState({ stage, savedStages, riders, overrides }: {
   if ((overrides || []).some((o) => o.stage_number === stage) || savedStages?.has(stage)) return "saved";
   if (savedStages == null) return null;
   return lineupFor(riders, overrides, stage).some((r) => r.role === "captain") ? "default" : "not_saved";
+}
+
+/**
+ * #9951: hvad taktikknappen skal sige for etape n. Det der mangler vinder over
+ * "gemt"; "loading" = gemte planer er ikke hentet (eller fejlede), så knappen
+ * står neutralt og gætter aldrig.
+ */
+export type TacticsButtonState = "riders" | "captain" | "saved" | "set" | "loading";
+
+export function tacticsButtonState({ stage, savedStages, riders, overrides }: {
+  stage: number; savedStages: ReadonlySet<number> | null; riders: RoleRider[]; overrides: RoleOverride[];
+}): TacticsButtonState {
+  const lineup = lineupFor(riders, overrides, stage);
+  if (lineup.length === 0) return "riders";
+  if (!lineup.some((r) => r.role === "captain")) return "captain";
+  const plan = v6PlanState({ stage, savedStages, riders, overrides });
+  if (plan === null) return "loading";
+  return plan === "saved" ? "saved" : "set";
+}
+
+/**
+ * #9951: kan holdet udtage ryttere på fanen Hold? Samme gates som panelet dér
+ * (GET /selection), så "Pick riders" aldrig fører hen til et låst eller tomt panel.
+ */
+export function canPickRidersFrom(body: unknown): boolean {
+  const b = body as {
+    enabled?: boolean; eligible?: boolean; withdrawn?: boolean; did_not_start?: boolean; lineup_locked?: boolean;
+    race?: { status?: string } | null; riders?: unknown[];
+  } | null | undefined;
+  return b?.enabled === true && b.eligible !== false && !b.withdrawn && !b.did_not_start && !b.lineup_locked
+    && b.race?.status === "scheduled" && (b.riders?.length ?? 0) > 0;
 }
 
 /** Cellens fodlinje: kørt (vinder og egen plads), på vejen, eller planens tilstand. */

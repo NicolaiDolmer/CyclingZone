@@ -5,12 +5,15 @@
 // (heroen + "Your day"). Standings, Team og Tactics genbruger det nuvaerende
 // indhold, som RaceDetailPage sender ind som slots, saa intet tal regnes to
 // steder. Fanerne og etapestriben er sticky; striben aabner paa dagens etape.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  activeRiders, myBestByStage, resolveV2Tab, scheduleFor, STAGE_PAGE_V2_TABS, stagePhase, tacticsProgress,
+  activeRiders, myBestByStage, resolveV2Tab, scheduleFor, STAGE_PAGE_V2_TABS, stagePhase,
   type DnfRowInput, type ResultRow, type RoleOverride, type RoleRider, type ScheduleRow, type StagePageV2Tab, type StageProfile,
 } from "./stagePageV2Model.ts";
+import { useSavedStages } from "../../../hooks/useTacticsButton9951.ts";
+import { tacticsButtonState } from "../v6/racePageV6Model.ts";
+import { V6TacticsSavedContext } from "../v6/v6TacticsSaved.ts";
 import StageStripV2, { type StripStage } from "./StageStripV2.tsx";
 import StageTabV2 from "./StageTabV2.tsx";
 import type { CareerEvent } from "./YourDayCard.tsx";
@@ -45,13 +48,17 @@ export interface StagePageV2Props {
   /** Fejl + "Try again" naar etapens resultater ikke kunne hentes; null ellers. */
   stageErrorSlot: ReactNode;
   myTeamId: string | null;
-  stageRoles: null | false | { riders?: RoleRider[]; overrides?: RoleOverride[] };
+  stageRoles: null | false | { riders?: RoleRider[]; overrides?: RoleOverride[]; enabled?: boolean; start_outlook?: { starts?: boolean } | null };
   careerEvents: CareerEvent[];
   /** #7330: etapens udgaaede (dnfRowsForStage) til "Your riders". */
   dnfRows?: DnfRowInput[];
   standingsSlot: ReactNode;
   teamSlot: ReactNode;
   tacticsSlot: ReactNode;
+  /** #9951: ingen ryttere i løbet, men de kan stadig udtages på Hold. */
+  canPickRiders?: boolean;
+  /** #9951: roller eller udtagelse er gemt; siden henter dem igen. */
+  onRolesChanged?: () => void;
   emptyStageSlot: ReactNode;
   /** Sidens 30 s-ur (RaceDetailPage), saa en startet etape ikke tilbyder taktik. */
   nowMs: number;
@@ -69,7 +76,7 @@ export default function StagePageV2(props: StagePageV2Props) {
   const {
     isStageRace, totalStages, stagesCompleted, raceFinished, selectedStage, todayStage, onSelectStage,
     activeTab, onChangeTab, onOpenTactics, profileByStage, schedule, timeLabelFor, results, stagePointRows, stageLoaded, stageErrorSlot,
-    myTeamId, stageRoles, careerEvents, dnfRows = [], standingsSlot, teamSlot, tacticsSlot, emptyStageSlot, nowMs, raceId = null,
+    myTeamId, stageRoles, careerEvents, dnfRows = [], standingsSlot, teamSlot, tacticsSlot, emptyStageSlot, nowMs, raceId = null, canPickRiders = false, onRolesChanged,
     hideNav = false, hideTacticsAction = false, hideOrdersRecap = false,
   } = props;
   const { t } = useTranslation("races");
@@ -139,18 +146,21 @@ export default function StagePageV2(props: StagePageV2Props) {
   const tacticsAt = scheduleFor(schedule, tacticsStage);
   const started = tacticsAt !== null && tacticsAt.getTime() <= nowMs;
   // Kun ryttere der stadig er i loebet: er hele holdet udgaaet, er der ingen taktik at saette.
-  const hasOpenTactics = !raceFinished && !started && tacticsStage <= totalStages && tacticsStage > stagesCompleted && activeRiders(riders).length > 0;
-  let tacticsAction: { label: string; onClick: () => void } | null = null;
-  if (hasOpenTactics && !hideTacticsAction) {
-    const progress = tacticsProgress(riders, overrides, tacticsStage);
-    const at = tacticsAt;
-    const label = !isStageRace
-      ? t("stagePageV2.cta.setTacticsOneDay", { done: progress.done, total: progress.total })
-      : at
-        ? t("stagePageV2.cta.setTacticsLocks", { number: tacticsStage, done: progress.done, total: progress.total, time: timeLabelFor(at) })
-        : t("stagePageV2.cta.setTactics", { number: tacticsStage, done: progress.done, total: progress.total });
-    tacticsAction = { label, onClick: () => onOpenTactics(tacticsStage) };
-  }
+  // #9951: uden ryttere staar knappen kun, naar de stadig kan udtages; et hold der ikke stiller op faar ingen.
+  const hasRiders = activeRiders(riders).length > 0;
+  const notStarting = stageRoles ? stageRoles.enabled === false || stageRoles.start_outlook?.starts === false : false;
+  const hasOpenTactics = !raceFinished && !started && tacticsStage <= totalStages && tacticsStage > stagesCompleted
+    && (hasRiders ? !notStarting : canPickRiders);
+  const [tacticsSaves, setTacticsSaves] = useState(0);
+  const onTacticsSaved = useCallback(() => { setTacticsSaves((n) => n + 1); onRolesChanged?.(); }, [onRolesChanged]);
+  // I v6-rammen ejer hovedet knappen (hideTacticsAction), saa her hentes intet.
+  const savedStages = useSavedStages(raceId, hasOpenTactics && hasRiders && !hideTacticsAction, `${activeTab}-${tacticsSaves}`);
+  const tacticsAction = hasOpenTactics && !hideTacticsAction ? {
+    state: tacticsButtonState({ stage: tacticsStage, savedStages, riders, overrides }),
+    stage: isStageRace ? tacticsStage : null,
+    locksAt: isStageRace && tacticsAt ? timeLabelFor(tacticsAt) : null,
+    onClick: () => (hasRiders ? onOpenTactics(tacticsStage) : onChangeTab("team")),
+  } : null;
 
   return (
     <div data-race-page={hideNav ? undefined : true} className="flex flex-col gap-[14px]">
@@ -199,7 +209,7 @@ export default function StagePageV2(props: StagePageV2Props) {
       )}
       {activeTab === "standings" && <div data-race-section="standings">{standingsSlot}</div>}
       {activeTab === "team" && <div data-race-section="team">{teamSlot}</div>}
-      {activeTab === "tactics" && <div data-race-section="tactics">{tacticsSlot}</div>}
+      {activeTab === "tactics" && <div data-race-section="tactics">{hideNav ? tacticsSlot : <V6TacticsSavedContext.Provider value={onTacticsSaved}>{tacticsSlot}</V6TacticsSavedContext.Provider>}</div>}
     </div>
   );
 }
