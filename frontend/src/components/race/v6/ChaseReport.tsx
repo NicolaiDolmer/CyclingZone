@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { formatNumber } from "../../../lib/intl.js";
 import { ChevronDownIcon } from "./v6Ui.ts";
 import type { ChaseLine } from "./chaseFilmModel.ts";
+import { FilmStamp, filmLineBorder } from "./V6FilmStamp.tsx";
 
 export function chaseClock(seconds: number): string {
   const whole = Math.floor(seconds);
@@ -40,10 +41,8 @@ export function ChaseReportLine({ line, current, onJump }: { line: ChaseLine; cu
   return (
     <li data-film-line={"turn-" + line.role}>
       <button type="button" onClick={onJump} aria-current={current ? "step" : undefined}
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}>
-        <span className="font-data text-xs font-semibold tabular-nums text-cz-1">
-          {t("stagePageV2.story.kmAt", { km: formatNumber(line.km, { maximumFractionDigits: 2 }) })}
-        </span>
+        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t ${filmLineBorder(line)} px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}>
+        <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: formatNumber(line.km, { maximumFractionDigits: 2 }) })} time={null} />
         <span className="break-words text-sm text-cz-1"><ChaseText line={line} /></span>
       </button>
     </li>

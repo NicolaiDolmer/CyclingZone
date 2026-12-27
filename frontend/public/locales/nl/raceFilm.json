@@ -35,6 +35,8 @@
     "empty": "Druk op Afspelen of kies een hoofdstuk. Het verslag volgt de film, dus niets wordt verklapt voor je er bent.",
     "ahead": "De rest van de etappe volgt terwijl de film loopt.",
     "climbPace": "Het tempo op de klim was te hoog.",
+    "behindFront": "{km} km achter de kop van de koers",
+    "beforeFinish": "{km} km voor de finish",
     "riderDropped": "{name} moet lossen"
   },
   "climb": {

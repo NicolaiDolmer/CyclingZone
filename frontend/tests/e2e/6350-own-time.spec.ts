@@ -143,19 +143,22 @@ for (const theme of ["light", "dark"] as const) {
 
 test("#6350: two groups split at the same place, and each is told at its own time", async ({ page }, info) => {
   const { slider, film, rows, groups, ring, status } = await openFilm(page, mistvale());
-  const first = lineAt(rows, "km 50", "North");
-  const second = lineAt(rows, "km 50", "Calder");
+  // Linjen siger, hvor løbet er, når det sker, og hvor langt bagude det er. Begge grupper deler sig ved km 50.
+  const first = lineAt(rows, "km 51.4", "North");
+  const second = lineAt(rows, "km 58", "Calder");
   const marked = groups.and(page.locator('[aria-current="true"]'));
   await slider.fill("50"); // udbruddet er på km 50, feltet er to minutter efter
-  await expect(rows.filter({ hasText: "km 50" })).toHaveCount(0);
+  await expect(rows.filter({ hasText: /North|Calder/ })).toHaveCount(0);
   await slider.fill("52");
   await expect(first).toContainText("1:17:02");
+  await expect(first.locator("[data-film-behind]")).toHaveText("1.4 km behind the front of the race");
   await expect(first).toContainText("The pace on the climb was too high.");
   await expect(second).toHaveCount(0);
   await slider.fill("58");
   await expect(second).toHaveCount(0);
   await slider.fill("58.5");
   await expect(second).toContainText("1:27:02");
+  await expect(second.locator("[data-film-behind]")).toHaveText("8 km behind the front of the race");
   await expect(second).not.toContainText("The pace on the climb");
   // Den bageste gruppe: fronten er samtidig længere fremme, og filmen står ved den præcise tid.
   await expect(status).toBeEmpty();
@@ -233,16 +236,16 @@ test("#6350: opening a group stops the film, and with the switch off the groups 
 test("#6350: play goes on from a chosen message, and the film can start over", async ({ page }) => {
   const { slider, rows, ring } = await openFilm(page, mistvale());
   await slider.fill("100");
-  const first = lineAt(rows, "km 50", "North");
+  const first = lineAt(rows, "km 51.4", "North");
   await first.click();
-  await expect(lineAt(rows, "km 50", "Calder")).toHaveCount(0);
+  await expect(lineAt(rows, "km 58", "Calder")).toHaveCount(0);
   await page.getByRole("button", { name: /^Play/ }).click();
   await expect(ring).toHaveCount(0);
-  await expect(lineAt(rows, "km 50", "Calder")).toHaveCount(1);
+  await expect(lineAt(rows, "km 58", "Calder")).toHaveCount(1);
   await expect(first).toHaveCount(1);
   await expect(rows.last()).toContainText("km 100");
   await page.getByRole("button", { name: /^Play/ }).click(); // forfra
-  await expect(lineAt(rows, "km 50", "North")).toHaveCount(0);
+  await expect(lineAt(rows, "km 51.4", "North")).toHaveCount(0);
 });
 
 for (const attack of [false, true]) {
@@ -294,7 +297,7 @@ test("#6350: tapping a message while the film plays stops the film there", async
   await expect(page.getByRole("button", { name: /^Pause/ })).toHaveCount(1);
   await page.clock.runFor(300);
   await expect(slider).toHaveValue("63");
-  await lineAt(rows, "km 50", "North").click();
+  await lineAt(rows, "km 51.4", "North").click();
   await expect(film).toContainText("km 51.4 · 1:17:02");
   await page.clock.runFor(400); // fire trin, hvis den kørte videre
   await expect(film).toContainText("km 51.4 · 1:17:02");
@@ -305,13 +308,19 @@ test("#6350: tapping the winner keeps the messages from behind the winner", asyn
   // Vinderen er i mål 2:30:00. Et halvt minut senere bliver North sat ved km 99.
   const late: Event = { km: 99, type: "peloton_splits", params: { group_id: "gruppetto-1002", source_group_id: "gruppetto-1000", rider_ids: ["r3"], cause: "wprime_depleted", gap_seconds: 20, exact_km: 99, exact_time: 9050 } };
   const { slider, film, rows, ring, groups } = await openFilm(page, mistvale(twoPlaces([late])));
-  const behind = lineAt(rows, "km 99", "North");
+  const behind = lineAt(rows, "km 100", "North");
   await slider.fill("99.5");
   await expect(behind).toHaveCount(0);
   await slider.fill("100");
   await expect(behind).toContainText("2:30:50");
-  await rows.last().click();
-  await expect(rows.last()).toHaveAttribute("aria-current", "step");
+  // Vinderen står først i mål og er filmens linje dér. Den næste i sættet gentager ikke kilometeren på skærmen, kun for skærmlæseren.
+  const winner = lineAt(rows, "km 100", "wins");
+  await expect(winner).toHaveAttribute("aria-current", "step");
+  await expect(rows.last()).toContainText("North");
+  await expect(winner.getByText("km 100", { exact: true })).not.toHaveClass(/sr-only/);
+  await expect(behind.getByText("km 100", { exact: true })).toHaveClass(/sr-only/);
+  await winner.click();
+  await expect(winner).toHaveAttribute("aria-current", "step");
   await expect(behind).toHaveCount(1);
   // Et tryk på den viser gruppen, hvor den var, også når vinderen er i mål.
   await expect(groups).toHaveCount(0);
@@ -328,9 +337,9 @@ test("#6350: behind the winner, Play goes on from message to message instead of 
   const together = twoPlaces([split("gruppetto-1002", "gruppetto-1000", "r3", 9050), split("gruppetto-1003", "chase-900", "r7", 9640), crash])
     .filter((e) => (e.params as { group_id?: string }).group_id !== "gruppetto-1001"); // Calder sidder i sin gruppe til km 99
   const { slider, film, rows, groups } = await openFilm(page, mistvale(together));
-  const first = lineAt(rows, "km 99", "North");
-  const later = lineAt(rows, "km 99", "Calder");
-  const last = lineAt(rows, "km 99", "Pike");
+  const first = lineAt(rows, "km 100", "North");
+  const later = lineAt(rows, "km 100", "Calder");
+  const last = lineAt(rows, "km 100", "Pike");
   await slider.fill("100");
   await expect(first).toHaveCount(1);
   await expect(later).toHaveCount(1);
@@ -461,7 +470,7 @@ test("#6350: long Danish text at 320 px and double text size stays inside the sc
   await page.setViewportSize({ width: 320, height: 720 });
   const { slider, rows } = await openFilm(page, mistvale(), { lang: "da" });
   await slider.fill("100");
-  const second = lineAt(rows, "km 50", "Calder");
+  const second = lineAt(rows, "km 58", "Calder");
   await expect(second).toBeVisible();
   expect(await noSideScroll(page)).toBe(true);
   await shot(page, info.project.name, "320");

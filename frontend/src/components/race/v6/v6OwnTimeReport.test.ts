@@ -431,9 +431,14 @@ test("et tryk på vinderen viser løbet i mål, også det, der skete efter vinde
   const events = twoPlaces({ second: { rider_ids: ["p5", "p6"] } });
   events.splice(-1, 0, late);
   const { report } = reportOf(events, ["p5"]);
-  const finish = report.at(100, Infinity).at(-1) as V6OwnTimeLine;
+  const home = report.at(100, Infinity), finish = home.find((l) => l.kind === "finish") as V6OwnTimeLine;
   assert.deepEqual([finish.kind, finish.time], ["finish", 9000]);
-  assert.deepEqual(report.film(finish), { km: 100, known_time: null }, "målets tid skjuler ikke de linjer, der står over den");
+  assert.deepEqual(report.film(finish), { km: 100, known_time: null }, "målets tid skjuler ikke det, der kom efter den");
+  // Vinderen er først i mål. Gruppen delte sig efter vinderens tid, og linjen siger, hvor langt den havde hjem.
+  assert.deepEqual(home.slice(-2).map((l) => [l.kind, l.race]), [
+    ["finish", { km: 100, joined: false, sameTime: false, behindKm: null, home: true }],
+    ["split", { km: 100, joined: true, sameTime: false, behindKm: 3, home: true }],
+  ]);
   assert.equal(report.at(100, 9000).some((l) => l.km === 97), false, "gruppen er der først mere end elleve minutter efter vinderen");
   assert.equal(report.at(100, Infinity).some((l) => l.km === 97), true);
 });
@@ -744,4 +749,26 @@ test("#8824: en føring i jagten står i filmen, når hjælperne selv er forbi, 
   assert.deepEqual(told(5401), [["defend", null, null]], "ingen opdigtet tid");
   assert.deepEqual(told(6119), [["defend", null, null]], "fronten er forbi, men jagtgruppen er ikke fremme");
   assert.deepEqual(told(6121), [["defend", null, null], ["chase", 6120, 6120]]);
+});
+
+test("sted og tid på en linje er løbets: de forreste er længere fremme, når gruppen bagved deler sig", () => {
+  const film = reportOf(twoPlaces(), ["p1", "p5"]);
+  const lines = only(film.report.at(100, Infinity), "split").filter((l) => l.km === 50);
+  assert.deepEqual(lines.map((l) => l.time), [4622, 5222], "to grupper på samme sted, ti minutter fra hinanden");
+  for (const line of lines) {
+    assert.equal(line.race.km, Math.round(film.clock.kmAt(line.time as number) * 10) / 10, "det samme sted, som filmen står ved efter et tryk");
+    assert.equal(line.race.behindKm, Math.round((film.report.film(line).km - 50) * 10) / 10);
+  }
+  assert.ok(lines[0].race.km > 50 && lines[1].race.km > lines[0].race.km);
+});
+
+test("kun det, der sker ét sted på vejen, siger, hvor langt bagude det var: en afstand mellem to grupper gør ikke", () => {
+  const { clock } = reportOf(twoPlaces());
+  const at = (phase: AttackStoryLine["phase"]) => ({ id: phase, kind: "attackStory", phase, km: 50, kmTo: null, time: 5222, rider_ids: ["p5"], mineIds: [] }) as unknown as AttackStoryLine;
+  const lines = v6OwnTimeReport([at("started"), at("caught"), at("held"), at("checkpoint")], clock, twoPlaces(), 100, NO_ORDERS).at(100, Infinity);
+  const behind = new Map(lines.map((l) => [(l as unknown as AttackStoryLine).phase, l.race.behindKm]));
+  assert.ok((behind.get("started") ?? 0) > 1 && behind.get("caught") === behind.get("started"));
+  assert.deepEqual([behind.get("held"), behind.get("checkpoint")], [null, null]);
+  // Hos de forreste, og op til en kilometer efter dem, står der intet.
+  assert.equal(only(reportOf(twoPlaces()).report.at(100, Infinity), "formed")[0].race.behindKm, null);
 });

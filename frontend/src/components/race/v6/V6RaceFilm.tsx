@@ -44,6 +44,7 @@ import {
 } from "./v6RaceFilmModel.ts";
 import { groupAhead, v6FilmClock, type V6ClockEvent } from "./v6FilmClock.ts"; // #6350
 import { v6MarkedGroup, v6OwnTimeReport, v6OwnTimeStory, type V6OwnTimeLine } from "./v6OwnTimeReport.ts"; // #6350
+import { FilmBehind, FilmStamp, filmLineBorder } from "./V6FilmStamp.tsx"; // #6350
 import V6OwnTimeDetails, { aloneText, useFilmOwnTime6350Enabled } from "./V6OwnTimeDetails.tsx"; // #6350
 
 export interface V6RaceFilmProps {
@@ -318,7 +319,8 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   const reached: FilmReportLine[] = report && time != null ? report.at(km, time) : v6VisibleLines(lines, km);
   const visible = report ? reached : atAttackCursor(reached, selected);
   const visibleTurns = visible.filter(isChaseLine);
-  const current = selected ?? (report ? visible.at(-1) : v6CurrentLine(lines, km));
+  // I mål er det vinderens linje, også når andre kommer ind efter ham.
+  const current = selected ?? (report ? (km >= D && visible.find((l) => l.kind === "finish")) || visible.at(-1) : v6CurrentLine(lines, km));
   const ahead = report && time != null ? report.more(km, time) : visible.length < reached.length || v6MoreAhead(lines, km);
   // Grupperne på vejen ved positionen; i mål er alle grupper "fremme", så dér står kun positionen (resultatet er i Resultater).
   const groups = useMemo(() => {
@@ -574,14 +576,12 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump, ownMark }: {
         onClick={onJump}
         aria-current={current ? "step" : undefined}
         data-film-line={`climb-attack-${line.phase}`}
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t ${filmLineBorder(line)} px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
       >
-        <span className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
-          <span>{t("stagePageV2.story.kmAt", { km: text.km(line.km) })}</span>
-          {line.time != null && <span className="font-normal text-cz-3">{formatClock(line.time)}</span>}
-        </span>
+        <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: text.km(line.km) })} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
           {t(v6ClimbAttackCopyKey(line), { rider, climb: line.climbName ?? "" })}
+          <FilmBehind line={line} />
           {line.mineIds.length > 0 && (
             <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
               <span className={ownMark}>{t("stagePageV2.story.you")}</span>
@@ -638,12 +638,9 @@ function SplitTimeReportLine({ line, showOwnGap, current, cast, text, onJump }: 
         onClick={onJump}
         aria-current={current ? "step" : undefined}
         data-film-line="split-time"
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t ${filmLineBorder(line)} px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
       >
-        <span className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
-          <span>{t("stagePageV2.story.kmAt", { km: text.km(line.km) })}</span>
-          {line.time != null && <span className="font-normal text-cz-3">{formatClock(line.time)}</span>}
-        </span>
+        <FilmStamp line={line} label={t("stagePageV2.story.kmAt", { km: text.km(line.km) })} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
           <span className="block font-semibold">{pointLabel}</span>
           {sentence && <span className="block">{sentence}{firstOver && <> {firstOver}</>}</span>}
@@ -664,14 +661,12 @@ function ReportLine({ line, current, cast, text, onJump, attackStoryOn, ownTime 
         type="button"
         onClick={onJump}
         aria-current={current ? "step" : undefined}
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t ${filmLineBorder(line)} px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
       >
-        <span className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
-          <span>{text.kmLabel(line)}</span>
-          {line.time != null && <span className="font-normal text-cz-3">{formatClock(line.time)}</span>}
-        </span>
+        <FilmStamp line={line} label={text.kmLabel(line)} time={line.time != null ? formatClock(line.time) : null} />
         <span className="text-sm text-cz-1">
           {(ownTime && aloneText(line as V6OwnTimeLine<StoryLine>, cast, t)) || text.lineText(line)}
+          <FilmBehind line={line} />
           {ownTime ? <V6OwnTimeDetails line={line as V6OwnTimeLine<StoryLine>} note={note} ownMark={ownMark} /> : <>
             {note !== null && (
               <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">

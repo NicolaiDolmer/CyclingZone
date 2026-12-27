@@ -35,6 +35,8 @@
     "empty": "Tryk Afspil eller vælg et kapitel. Referatet følger filmen, så intet afsløres, før du når dertil.",
     "ahead": "Resten af etapen kommer, mens filmen kører.",
     "climbPace": "Tempoet på stigningen var for højt.",
+    "behindFront": "{km} km bag de forreste",
+    "beforeFinish": "{km} km før mål",
     "riderDropped": "{name} bliver sat"
   },
   "climb": {

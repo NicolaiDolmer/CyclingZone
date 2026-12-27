@@ -1,0 +1,30 @@
+// #6350 · Linjens sted og tid i referatet. Med gruppens egen tid (film_own_time_6350) er begge løbets: hvor de
+// forreste er, når det sker, som filmen selv viser efter et tryk. Uden kontakten står linjen som før.
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "../../../lib/intl.js";
+import type { V6RaceStamp } from "./v6OwnTimeReport.ts";
+
+const oneDecimal = (km: number) => formatNumber(km, { maximumFractionDigits: 1 });
+const stampOf = (line: object): V6RaceStamp | null => (line as { race?: V6RaceStamp }).race ?? null;
+
+/** Linjer fra samme sted i løbet er ét sæt: stregen står over sættet, ikke inde i det. */
+export const filmLineBorder = (line: object) => (stampOf(line)?.joined ? "border-transparent" : "border-cz-border");
+
+export function FilmStamp({ line, label, time }: { line: object; label: string; time: string | null }) {
+  const { t } = useTranslation("races");
+  const race = stampOf(line);
+  return (
+    <span data-film-stamp className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
+      <span className={race?.joined ? "sr-only" : undefined}>{race ? t("stagePageV2.story.kmAt", { km: oneDecimal(race.km) }) : label}</span>
+      {time !== null && <span className={race?.sameTime ? "sr-only" : "font-normal text-cz-3"}>{time}</span>}
+    </span>
+  );
+}
+
+/** Skete det mere end en kilometer bag de forreste, siger linjen hvor langt. */
+export function FilmBehind({ line }: { line: object }) {
+  const { t } = useTranslation("raceFilm");
+  const race = stampOf(line);
+  if (race?.behindKm == null) return null;
+  return <span data-film-behind className="mt-0.5 block text-xs tabular-nums text-cz-2">{t(race.home ? "raceFilm:report.beforeFinish" : "raceFilm:report.behindFront", { km: oneDecimal(race.behindKm) })}</span>;
+}

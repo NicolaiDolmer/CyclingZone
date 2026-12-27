@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createInstance } from "i18next";
 import ICU from "i18next-icu";
 import { I18nextProvider } from "react-i18next";
+import { frozenField, frozenStageOutput, frozenStages } from "../../../../../backend/lib/engine/v4/testUtils/oldRevisionDigests6199.ts";
 import { buildRaceStory } from "../../../../../backend/lib/raceStory.js";
 
 type Film = { h: typeof createElement; log: unknown; km: number; attack: boolean; ownTime: boolean };
@@ -82,11 +83,11 @@ const i18n = createInstance();
 await i18n.use(ICU).init({ lng: "en", initAsync: false, fallbackLng: false, interpolation: { escapeValue: false }, resources: { en: { races: locale("races"), raceFilm: locale("raceFilm") } } });
 
 /** Filmen tegnet, stillet på `km`. */
-function markup(attack: boolean, km: number, ownTime = false, log = stage, climbs: unknown[] = []) {
+function markup(attack: boolean, km: number, ownTime = false, log = stage, climbs: unknown[] = [], race: { distance_km?: number; profile_type?: string; results?: unknown[] } = {}) {
   Object.assign(film, { log, km, attack, ownTime });
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(V6RaceFilm as never, {
-    raceId: "race-8045", stageNumber: 1, isStageRace: true, results: rows, myTeamId: "t-3", stageRoles: null, onShowResults() {},
-    profile: { profile_type: "hilly", distance_km: 100, climbs, sprints: [], sectors: [] },
+    raceId: "race-8045", stageNumber: 1, isStageRace: true, results: race.results ?? rows, myTeamId: race.results ? "team-3" : "t-3", stageRoles: null, onShowResults() {},
+    profile: { profile_type: race.profile_type ?? "hilly", distance_km: race.distance_km ?? 100, climbs, sprints: [], sectors: [] },
   })));
 }
 const text = (...at: Parameters<typeof markup>) => markup(...at).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -126,6 +127,8 @@ test("#8045: tændt beholder filmen kun linjen om vundet tid, når loggen viser 
 
 // Feltet deles ved km 65, to minutter efter at udbruddet kørte forbi stedet (1:37:30).
 const SPLIT = /km 65 1:39:30 A group splits off You 7/;
+// Tændt er både sted og tid løbets: kl. 1:39:30 er udbruddet ved km 66,3, og feltet deles 1,3 km bag det.
+const SPLIT_OWN = /km 66\.3 1:39:30 A group splits off 1\.3 km behind the front of the race You 7/;
 
 test("#6350: slukket kommer meldingen, når fronten passerer stedet, som i dag", () => {
   for (const attack of [false, true]) {
@@ -139,7 +142,7 @@ test("#6350: tændt kommer den, når gruppen selv er fremme, og grupperne står 
   for (const attack of [false, true]) {
     assert.doesNotMatch(text(attack, 65, true), /splits off/);
     assert.match(text(attack, 65, true), /0, 1 2 riders Leads Peloton You: 3, 7 \+1 \+2:00/);
-    assert.match(text(attack, 67, true), SPLIT);
+    assert.match(text(attack, 67, true), SPLIT_OWN);
     assert.match(text(attack, 67, true), /km 67 · 1:40:30/);
     assert.match(text(attack, 67, true), /8 riders You: 3, 11 \+2:00 behind 0, 1 7, 8 You: 7 \+2:15 behind 0, 1/);
   }
@@ -148,8 +151,8 @@ test("#6350: tændt kommer den, når gruppen selv er fremme, og grupperne står 
 test("#6350: i mål er hele løbet fortalt, også det, der skete efter vinderens tid (2:30:00)", () => {
   for (const attack of [false, true]) {
     assert.match(text(attack, 99.9), /km 99 2:30:15 A group splits off You 11/);
-    assert.doesNotMatch(text(attack, 99.9, true), /km 99 2:30:15/);
-    assert.match(text(attack, 100, true), /km 99 2:30:15 11 is dropped You km 100/, "han er alene, så sætningen nævner ham");
+    assert.doesNotMatch(text(attack, 99.9, true), /2:30:15/);
+    assert.match(text(attack, 100, true), /km 100 2:30:00 0 wins km 100 2:30:15 11 is dropped You/, "vinderen er først i mål, og rytteren er alene, så sætningen nævner ham");
   }
 });
 
@@ -206,8 +209,8 @@ test("#6350: så længe dine ordrer ikke er hentet, står årsagen kun, når all
   // Ordrerne svarer aldrig her. Rytter 7 kører sammen med rytter 8 fra et andet hold; rytter 11 er alene.
   const log = logOf(events.map((e) => (e.type === "peloton_splits" ? { ...e, params: { ...e.params, cause: "climb_deficit" } } : e)));
   const end = text(false, 100, true, log);
-  assert.match(end, /km 65 1:39:30 A group splits off You 7 /);
-  assert.match(end, /km 99 2:30:15 11 is dropped You The pace on the climb was too high\. /);
+  assert.match(end, /km 66\.3 1:39:30 A group splits off 1\.3 km behind the front of the race You 7 /);
+  assert.match(end, /km 100 2:30:15 11 is dropped You The pace on the climb was too high\. /);
 });
 
 test("#6350: loggen sætter en udbryder af feltet, før det har hentet ham; på skærmen kører han i udbruddet så længe", () => {
@@ -264,6 +267,51 @@ test("#6350: skærmlæserens svar på et tryk findes kun, når kontakten er tæn
 });
 
 test("#6350: sammen med angrebsfilmen fortæller hver kontakt kun sit eget", () => {
-  assert.match(text(false, 100, true), /km 80 2:00:00 3 attacks and gains 0:10 You km 90 2:15:00 6 attacks and gains 0:14 km 99/);
-  assert.match(text(true, 100, true), /km 80 2:00:00 3 attacks You km 90 2:15:00 6 attacks Team C km 99/);
+  assert.match(text(false, 100, true), /km 80 2:00:00 3 attacks and gains 0:10 You km 90 2:15:00 6 attacks and gains 0:14 km 100/);
+  assert.match(text(true, 100, true), /km 80 2:00:00 3 attacks You km 90 2:15:00 6 attacks Team C km 100/);
+});
+
+// Ejeren 27/12: kilometertallet skal passe, og samme kilometer må ikke komme igen med en ny situation. Motoren kører
+// rigtige ruter af alle slags med flere frø, og reglen læses af det, der står på skærmen, i mål og undervejs.
+const seconds = (clock: string) => clock.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
+/** Referatets linjer: det viste sted og den viste tid. `km` og `time` er null, hvor linjen hører til sættet over den. */
+function reportRows(html: string) {
+  return [...html.matchAll(/<span data-film-stamp[^>]*>(.*?)<\/span><\/span>|<span data-film-stamp[^>]*>(<span[^>]*>[^<]*<\/span>)<\/span>/gs)].map((m) => {
+    const cells = [...(m[1] !== undefined ? `${m[1]}</span>` : m[2]).matchAll(/<span([^>]*)>([^<]*)<\/span>/g)];
+    const [place, clock] = cells.map(([, attrs, value]) => ({ hidden: attrs.includes("sr-only"), value }));
+    return { km: Number(place.value.replace(/^km /, "")), kmShown: !place.hidden, time: clock ? seconds(clock.value) : null };
+  });
+}
+
+test("#6350: referatet går kun fremad: aldrig en kilometer eller en tid tilbage, og aldrig samme kilometer igen", () => {
+  const field = frozenField().map((rider) => rider.rider_id);
+  const seen = { stages: 0, rows: 0, joined: 0, behind: 0, backToday: 0 };
+  for (const row of frozenStages()) for (const seed of ["fremad-a", "fremad-b"]) {
+    const D = Number(row.distance_km), engine = frozenStageOutput(row, seed, "s5_profiles_v3").timeline.events;
+    const results = field.map((id, i) => ({ rider_id: id, rider_name: id, team_id: `team-${id[1]}`, team_name: `Team ${id[1]}`, stage_number: 1, result_type: "stage", rank: i + 1, finish_time: "+0:00" }));
+    const log = { timeline_version: 2, events: engine, created_at: "2026-12-01T12:00:00Z", story: buildRaceStory({ events: engine, timelineVersion: 2, results, startlist: field } as never) };
+    const rowsAt = (attack: boolean, km: number, ownTime: boolean) => reportRows(markup(attack, km, ownTime, log as never, (row.climbs ?? []) as unknown[], { distance_km: D, profile_type: row.profile_type, results }));
+    seen.stages++;
+    for (const attack of [false, true]) for (const km of [D * 0.6, D * 0.9, D]) {
+      const rows = rowsAt(attack, km, true), where = `${row.profile_type}#${row.stage_number} ${seed}, angreb ${attack}, km ${km}`;
+      assert.ok(rows.length > 0, where);
+      seen.rows += rows.length;
+      let time = 0;
+      rows.forEach((line, i) => {
+        const before = rows[i - 1];
+        assert.ok(line.km <= km + 0.05, `${where}: km ${line.km} er længere fremme end filmen`);
+        if (before) {
+          assert.ok(line.km >= before.km, `${where}: km ${before.km} og så km ${line.km}`);
+          assert.equal(line.kmShown, line.km !== before.km, `${where}: km ${line.km} står kun på den første linje i sættet`);
+          if (!line.kmShown) seen.joined++;
+        }
+        if (line.time != null) { assert.ok(line.time >= time, `${where}: ${time} s og så ${line.time} s`); time = line.time; }
+      });
+    }
+    seen.behind += [...markup(true, D, true, log as never, (row.climbs ?? []) as unknown[], { distance_km: D, profile_type: row.profile_type, results }).matchAll(/data-film-behind/g)].length;
+    const today = rowsAt(false, D, false).flatMap((line) => line.time ?? []);
+    if (today.some((time, i) => i > 0 && time < today[i - 1])) seen.backToday++;
+  }
+  // Prøven er kun noget værd, hvis løbene har det, reglen handler om.
+  assert.ok(seen.joined > 0 && seen.behind > 0 && seen.backToday > 0, JSON.stringify(seen));
 });

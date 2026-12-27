@@ -35,6 +35,8 @@
     "empty": "Press Play or pick a chapter. The report follows the film, so nothing is given away before you get there.",
     "ahead": "The rest of the stage follows as the film plays.",
     "climbPace": "The pace on the climb was too high.",
+    "behindFront": "{km} km behind the front of the race",
+    "beforeFinish": "{km} km from the finish",
     "riderDropped": "{name} is dropped"
   },
   "climb": {
