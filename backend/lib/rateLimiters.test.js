@@ -242,20 +242,17 @@ test("#4446: apiBaselineLimiter is mounted before the first route in api.js", as
   const __dirname = dirname(fileURLToPath(import.meta.url));
   const apiSource = readFileSync(join(__dirname, "../routes/api.js"), "utf8");
 
-  const mountIndex = apiSource.indexOf("router.use(apiBaselineLimiter)");
-  assert.notEqual(mountIndex, -1, "apiBaselineLimiter must be mounted in api.js");
-
-  const firstRoute = /^router\.(get|post|put|patch|delete|use)\(/m.exec(apiSource);
-  assert.ok(firstRoute, "expected at least one route registration in api.js");
-  assert.equal(
-    firstRoute.index,
-    mountIndex,
-    "apiBaselineLimiter must be the FIRST router registration in api.js",
+  // #9369: fordelingen af kvoten står først, så et afvist baggrundskald ikke
+  // bruger af den samlede grænse. Alle tre står før enhver rute.
+  const registrations = [...apiSource.matchAll(/^router\.(?:get|post|put|patch|delete|use)\(([^\n]*)/gm)];
+  assert.deepEqual(
+    registrations.slice(0, 3).map((m) => m[1].trim()),
+    ["apiBackgroundLimiter);", "apiNonActionLimiter);", "apiBaselineLimiter);"],
   );
 
   // Keyed by IP at this position (req.user is only set later, by requireAuth),
   // which is the point: it dampens hammering against the auth layer itself.
-  assert.match(apiSource, /const apiBaselineLimiter = rateLimit\(\{[\s\S]*?limit: 600,/);
+  assert.match(apiSource, /const apiBaselineLimiter = rateLimit\(\{[\s\S]*?limit: API_TOTAL_PER_MINUTE,/);
 });
 
 test("#4446: the twelve previously unlimited write routes carry a limiter", async () => {
@@ -268,10 +265,10 @@ test("#4446: the twelve previously unlimited write routes carry a limiter", asyn
   const expected = [
     ["/billing/checkout", "billingLimiter"],
     ["/billing/portal", "billingLimiter"],
-    ["/riders/names", "presencePulseLimiter"],
-    ["/scouting/estimates", "presencePulseLimiter"],
-    ["/me/onboarding-progress/dismiss", "presencePulseLimiter"],
-    ["/dashboard/my-latest-result/seen", "presencePulseLimiter"],
+    ["/riders/names", "pageLimiter"],
+    ["/scouting/estimates", "pageLimiter"],
+    ["/me/onboarding-progress/dismiss", "pageLimiter"],
+    ["/dashboard/my-latest-result/seen", "pageLimiter"],
     ["/sponsor/offers/accept", "boardWriteLimiter"],
     ["/club/facilities/upgrade", "boardWriteLimiter"],
     ["/club/staff/hire", "boardWriteLimiter"],
@@ -309,7 +306,7 @@ test("#4446: billingLimiter is 10 per 10 minutes and resolves via i18n", async (
     assert.equal(responses.filter((r) => r.status === 429).length, 1);
     const limited = JSON.parse(responses[10].body);
     assert.equal(limited.errorCode, "rate_billing");
-    assert.equal(limited.retry_after_seconds, 600);
+    assert.ok(limited.retry_after_seconds > 590 && limited.retry_after_seconds <= 600);
   } finally {
     await close(server);
   }

@@ -345,11 +345,17 @@ Season flow notes:
   | Limiter | Limit | Routes |
   |---------|-------|--------|
   | `bidLimiter` | 60/min | `POST /api/auctions/:id/bid`, `PATCH /api/auctions/:id/proxy` |
+  | `apiBackgroundLimiter` / `apiNonActionLimiter` / `apiBaselineLimiter` | se `backend/lib/apiQuotaShares.ts` | hele `/api`, pr. IP, før login. Baggrundskald og hentninger har hvert sit loft inden for den samlede grænse, så der altid er plads til handlinger (#9369) |
+  | `trainingWriteLimiter` | se koden | træningsvalg: celler, programmer, grupper, træthedsregler, ugeplaner |
+  | `pageLimiter` | se koden | det, den viste side selv skal bruge |
+  | `forumActionLimiter` | se koden | private forumkontakter: kategori til/fra, markér alt læst |
   | `marketWriteLimiter` | 30/min | auctions create, transfers (create/cancel/offer/swaps), loans, finance/loans, team profile, discord-DM-toggle |
   | `boardWriteLimiter` | 15/min | board proposal/sign/request/renew/dna-choose, bonus accept/decline |
   | `adminWriteLimiter` | 120/min | alle `/api/admin/*` writes inkl. season-start/end, beta-reset |
-  | `presencePulseLimiter` | 120/min | presence, login-streak, achievements/check, rider/:id/view, notifications read/read-all |
+  | `presencePulseLimiter` | 120/min | kald, siden selv laver: presence, login-streak, achievements/check, rider/:id/view, seen-markers, påmindelser |
 
+- **Ny rute, der kun henter, men er POST, eller som siden kalder af sig selv:** skriv den ind i `apiQuotaShares.ts`. Ellers tæller den som handling og bruger den plads, der er holdt fri til spilleren.
+- **Log:** alle grænser logger via `backend/lib/rateLimitLog.ts`, én linje pr. minut pr. grænse, metode og rutemønster. Aldrig token, IP, bruger-id eller rigtige id'er.
 - 429-response: JSON `{ error, code:"rate_limited", limiter, retry_after_seconds }` + `Retry-After` header. Frontend skal vise `error`-strengen som toast.
 - Cron/internal flows kalder lib-funktioner direkte (`auctionFinalization.js`, `prizePayoutEngine.js`, etc.) — de rammer IKKE HTTP-routes og blokeres derfor IKKE af limiters.
 - Proxy auto-bidding resolveres in-process via `resolveProxyBids` — også uden for limiter-pathen.

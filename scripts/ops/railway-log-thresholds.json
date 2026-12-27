@@ -1,5 +1,5 @@
 {
-  "_comment": "Taerskler for scripts/ops/railway-log-watch.mjs (#4453). Samme rolle som supabase-advisor-allowlist.json for #3978. VIGTIGT om semantikken (praeciseret efter review af PR #4469): 'tags' bider pr. (tag, fejlklasse-spand), IKKE pr. tag. Spanden er den normaliserede linje, og den indeholder request-stien - 'auth: 300' betyder derfor 300 linjer for EN rute+metode, ikke 300 auth-linjer i doegnet. Et bredt udfald der spreder sig over mange endpoints fanges i stedet af 'growth' nedenfor, som ser paa tag-TOTALEN. Rationale i #4453: 'en vagt der raaber ved hver 401 bliver slaaet fra i loebet af en uge' - derfor per-tag og ikke én global. Tilfoej ALDRIG et tag uden at have laest kaldstedet: er linjen en FEJL (lav taerskel) eller en TILSTANDSBESKED (ignore)? Inventar over runtime-tags: node scripts/ops/railway-log-tags.mjs. Guard: railway-log-watch.test.mjs fejler hvis et runtime-tag hverken har en taerskel her eller staar i 'ignore'.",
+  "_comment": "Taerskler for scripts/ops/railway-log-watch.mjs (#4453). Samme rolle som supabase-advisor-allowlist.json for #3978. VIGTIGT om semantikken (praeciseret efter review af PR #4469): 'tags' bider pr. (tag, fejlklasse-spand), IKKE pr. tag. Spanden er den normaliserede linje, og den indeholder request-stien - 'auth: 300' betyder derfor 300 linjer for EN rute+metode, ikke 300 auth-linjer i doegnet. Et bredt udfald der spreder sig over mange endpoints fanges i stedet af 'growth' nedenfor, som ser paa tag-TOTALEN. Rationale i #4453: 'en vagt der raaber ved hver 401 bliver slaaet fra i loebet af en uge' - derfor per-tag og ikke én global. Tilfoej ALDRIG et tag uden at have laest kaldstedet: er linjen en FEJL (lav taerskel) eller en TILSTANDSBESKED (ignore)? 'rate-limit' (#9369): én linje dækker et helt minut for en grænse+rute, så 5 betyder 5 minutter med afviste kald på samme rute. Inventar over runtime-tags: node scripts/ops/railway-log-tags.mjs. Guard: railway-log-watch.test.mjs fejler hvis et runtime-tag hverken har en taerskel her eller staar i 'ignore'.",
   "default": 25,
   "newClassThreshold": 5,
   "growthMultiplier": 3,
@@ -19,7 +19,7 @@
     "dealValueSnapshot": 3,
     "counterOfferWithdraw": 5,
     "auth": 300,
-    "rate-limit": 25,
+    "rate-limit": 5,
     "academyHealSweep": 10,
     "aiTeamTrimHealSweep": 10,
     "applyLeaderShiftExtension": 10,

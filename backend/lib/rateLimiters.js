@@ -13,6 +13,7 @@
  */
 
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { logRateLimited } from "./rateLimitLog.ts";
 
 const DISABLE_FLAG = process.env.RATE_LIMIT_DISABLED === "1";
 
@@ -24,6 +25,12 @@ export function userOrIpKey(req) {
   return `ip:${ipKeyGenerator(req.ip)}`;
 }
 
+/** Sekunder til kvoten nulstilles. Hele vinduet er for langt: spilleren skal kun vente det, der er tilbage. */
+export function retryAfterSeconds(req, windowMs) {
+  const left = req.rateLimit?.resetTime instanceof Date ? req.rateLimit.resetTime.getTime() - Date.now() : windowMs;
+  return Math.min(Math.ceil(windowMs / 1000), Math.max(1, Math.ceil(left / 1000)));
+}
+
 function buildLimiter({ name, windowMs, max, message, errorCode }) {
   return rateLimit({
     windowMs,
@@ -33,7 +40,8 @@ function buildLimiter({ name, windowMs, max, message, errorCode }) {
     keyGenerator: userOrIpKey,
     skip: () => DISABLE_FLAG,
     handler: (req, res) => {
-      const retryAfter = Math.ceil(windowMs / 1000);
+      logRateLimited(name, req);
+      const retryAfter = retryAfterSeconds(req, windowMs);
       res.set("Retry-After", String(retryAfter));
       res.status(429).json({
         // `error` kept as legacy DA fallback; `errorCode` resolves via the
@@ -96,9 +104,41 @@ export const adminWriteLimiter = buildLimiter({
   message: "For mange admin-handlinger på kort tid. Vent et øjeblik.",
 });
 
-// Presence pulse, login-streak, achievements/check, rider-view, notifications
-// read. Frontend polls these on tab focus / route change — generous ceiling
-// avoids breaking the UI but caps a runaway tab.
+// Training choices (#9369): cells, programs, groups, fatigue rules, week plans.
+// They shared marketWriteLimiter's 30/min, so a manager adjusting a whole squad
+// was stopped mid-way, and the clicks ate the room for buying and selling.
+// Highest real pace measured was 41/min; 90 is about twice that.
+export const trainingWriteLimiter = buildLimiter({
+  name: "training-write",
+  windowMs: 60_000,
+  max: 90,
+  message: "Too many requests in a short time. Wait a moment.",
+  errorCode: "rate_request",
+});
+
+// What the page the player is looking at needs (#9369): reads and small clicks
+// such as marking a notification read. Kept apart from presencePulseLimiter so
+// calls the app makes by itself in many open tabs cannot empty the page.
+export const pageLimiter = buildLimiter({
+  name: "page",
+  windowMs: 60_000,
+  max: 120,
+  message: "Too many requests in a short time. Wait a moment.",
+  errorCode: "rate_request",
+});
+
+// Private forum switches (#9936): category on/off and mark all read. Only the
+// player sees them, so they must not use up forumWriteLimiter's room for posts.
+export const forumActionLimiter = buildLimiter({
+  name: "forum-action",
+  windowMs: 600_000,
+  max: 60,
+  message: "Too many forum actions in a short time. Try again shortly.",
+  errorCode: "rate_forum",
+});
+
+// Calls the app makes by itself: presence, login-streak, achievements/check,
+// rider-view, seen markers, reminders. Generous ceiling, but it caps a runaway tab.
 export const presencePulseLimiter = buildLimiter({
   name: "presence-pulse",
   windowMs: 60_000,
