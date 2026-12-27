@@ -34,8 +34,8 @@ const slot = (race_id: string, scheduled_at: string, stage_number = 1): Slot => 
 
 interface Placing { race_id: string; stage_number: number; result_type: "stage" | "gc"; rank: number; rider_id: string; rider_name: string; team_id: string }
 /** Placeringer i en kørt etape: [plads, navn, egen rytter]. */
-const placings = (race_id: string, result_type: "stage" | "gc", rows: Array<[number, string, string?]>): Placing[] =>
-  rows.map(([rank, rider_name, mine]) => ({ race_id, stage_number: 1, result_type, rank, rider_id: mine ?? `anden-${race_id}-${rank}`, rider_name, team_id: mine ? TEAM : "andet-hold" }));
+const placings = (race_id: string, result_type: "stage" | "gc", rows: Array<[number, string, string?]>, stage_number = 1): Placing[] =>
+  rows.map(([rank, rider_name, mine]) => ({ race_id, stage_number, result_type, rank, rider_id: mine ?? `anden-${race_id}-${stage_number}-${rank}`, rider_name, team_id: mine ? TEAM : "andet-hold" }));
 
 export interface Scene {
   races: Race[]; slots: Slot[]; entries: Record<string, string[]>; results?: Placing[]; withdrawn?: string[]; injured?: string[]; firstStage?: string[]; firstStageType?: "stage" | "gc"; abandoned?: Array<{ rider_id: string; stage_number: number; kind: string }>; timeline: boolean; prefs: string;
@@ -61,7 +61,23 @@ const LIVE_SCENE: Scene = {
     ...placings("race-junior", "gc", [[1, "Samlet Fører"]]),
   ],
 };
+/** To etapeløb à to etaper. Kun den sidste etape kører endnu, og dens resultat er ikke skrevet. */
+const TWO_TOURS: Scene = {
+  races: [race("race-tour-a", "Tour Alfa", 2, "senior", 2, 2), race("race-tour-b", "Tour Beta", 2, "senior", 2, 1)],
+  slots: [slot("race-tour-a", "2026-08-17T07:00:00Z", 1), slot("race-tour-b", "2026-08-17T08:00:00Z", 1), slot("race-tour-a", "2026-08-17T10:00:00Z", 2), slot("race-tour-b", "2026-08-17T14:10:00Z", 2)],
+  entries: {}, timeline: false, prefs: "",
+  results: [
+    ...placings("race-tour-a", "stage", [[1, "Alfa Første"]]), ...placings("race-tour-b", "stage", [[1, "Beta Første"]]),
+    ...placings("race-tour-a", "stage", [[1, "Alfa Anden"]], 2),
+  ],
+};
 export const SCENES = {
+  "to-etapeloeb": TWO_TOURS,
+  /** Samme dag, efter motoren har skrevet den sidste etape. */
+  "to-etapeloeb-faerdige": {
+    ...TWO_TOURS, races: TWO_TOURS.races.map((r) => ({ ...r, stages_completed: 2 })),
+    results: [...TWO_TOURS.results ?? [], ...placings("race-tour-b", "stage", [[1, "Beta Anden"]], 2)],
+  },
   live: LIVE_SCENE,
   /** Etapen er i gang, men motoren har ikke skrevet den endnu. */
   "live-uden-historie": { ...LIVE_SCENE, races: [{ ...LIVE, stages_completed: 4 }, U23, JUNIOR, OTHER, OTHER_U23], timeline: false },

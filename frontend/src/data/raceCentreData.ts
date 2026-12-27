@@ -13,7 +13,7 @@ import { readAll } from "../lib/readAll.ts";
 import { isMissingRetiredAtColumnError } from "../lib/seniorScope.ts";
 import { STAGE_PROFILE_COLUMNS } from "../components/race/stagePageV2/stageProfilesQuery.ts";
 import type { StageProfile } from "../components/race/stagePageV2/stagePageV2Model.ts";
-import { canRide, squadOf, stageResult, waitingRaceIds, type CentreRace, type CentreSlot, type ResultAnswer, type ResultRow, type SelectionStatus, type SquadKey, type StageResult } from "../components/race/centre/raceCentreModel.ts";
+import { canRide, raceKey, squadOf, stageResult, waitingRaceIds, type CentreRace, type CentreSlot, type ResultAnswer, type ResultRow, type SelectionStatus, type SquadKey, type StageResult } from "../components/race/centre/raceCentreModel.ts";
 import { joinSlots, NO_ROWS, parseSelection, nonStarters, ridingDivisions, toSlot, type EntryRow, type IncidentRow, type OwnRows, type RaceRow, type SlotRow, type TeamRow } from "./raceCentreRows.ts";
 import { sameScopePlaceholder } from "./dashboardQueryPolicy.ts";
 import { queryKeys } from "./queryKeys.ts";
@@ -272,10 +272,14 @@ interface GroupResults { rows: readonly ResultRow[]; answer: ResultAnswer; reloa
 /** Resultaterne for enten etapeløb eller endagsløb. Hver har sit eget svar, så en fejl i det ene ikke skjuler det andet. */
 function useGroupResults(finished: readonly CentreRace[], resultType: RaceResultType, teamId: string | null): GroupResults {
   const { runtime, scope } = useDataScope();
-  const group = planRaceResultQueries(finished).find((g) => g.resultType === resultType);
+  const own = finished.filter((r) => isStageRaceType(r.raceType) === (resultType === "stage"));
+  const group = planRaceResultQueries(own)[0];
+  // Nøglen er parrene løb:etape. Løb og etapenumre hver for sig er de samme, når et løbs næste etape slutter
+  // med et nummer, et andet løb allerede har kørt, og så blev resultatet aldrig hentet.
+  const stageKey = own.map(raceKey).sort().join(",");
   const query = useQuery({
     ...queryOptions("live"),
-    queryKey: queryKeys.raceCentre.results(scope, group ? `${resultType}:${[...group.raceIds].sort().join(",")}:${group.stageNumbers.join(",")}` : `${resultType}:`),
+    queryKey: queryKeys.raceCentre.results(scope, `${resultType}:${stageKey}`),
     enabled: scope.ready && scope.viewerId !== null && group !== undefined,
     placeholderData: sameScopePlaceholder(scope),
     queryFn: fenced(runtime, scope, async (signal): Promise<ResultRow[]> => {

@@ -370,6 +370,20 @@ test("et nyt løb slutter, og svaret fejler: de viste resultater bliver stående
   await expect(main.getByText(/ikke offentliggjort/)).toHaveCount(0);
 });
 
+test("to etapeløb: den sidste etape slutter, mens siden er åben, og resultatet hentes selv", async ({ page }) => {
+  const { main, setScene } = await open(page, "to-etapeloeb");
+  await expect(main.locator("[data-row-result]")).toHaveCount(3);
+  await expect(main.getByText("Beta Anden")).toHaveCount(0);
+  // Både løbet og etapenummeret er allerede hentet via de andre etaper; kun parret er nyt.
+  setScene("to-etapeloeb-faerdige");
+  await page.clock.setFixedTime(new Date("2026-08-17T14:41:00Z"));
+  await page.clock.fastForward(61_000);
+  await expect(main.locator("[data-race-row=finished]")).toHaveCount(4);
+  await expect(main.getByText("Beta Anden")).toBeVisible();
+  await expect(main.locator("[data-row-result]")).toHaveCount(4);
+  await expect(main.getByText(/ikke offentliggjort/)).toHaveCount(0);
+});
+
 test("live-løbet har fremdrift, starttid og navn som link, også uden historie", async ({ page }) => {
   const { main } = await open(page, "live-uden-historie");
   const lead = main.getByRole("region", { name: "Tour de Zone" });

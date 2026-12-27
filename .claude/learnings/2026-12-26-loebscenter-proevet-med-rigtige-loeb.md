@@ -7,6 +7,8 @@ fastlåst ur. Ingen spiller har set fejlene. De vigtigste:
 - Manglede løbsloggen et øjeblik gruppen for nogle ryttere, blev de udeladt uden besked.
 - Udgik alle holdets ryttere på en etape, røbede løbets næste etape det, mens etapen stadig blev afspillet.
 - "Udtag ryttere" stod på en trup, der var låst.
+- Fundet i gennemgangen af rettelserne: hentenøglen for resultater samlede løb og etapenumre hver for sig. Sluttede en etape,
+  hvis løb og nummer begge allerede var hentet via andre etaper, blev resultatet ikke hentet. Nøglen er nu parrene løb:etape.
 
 ## Root cause
 Prøvedata havde altid en gruppe med hul 0, alle ryttere i en gruppe og højst én etape pr. løb pr. dag.
