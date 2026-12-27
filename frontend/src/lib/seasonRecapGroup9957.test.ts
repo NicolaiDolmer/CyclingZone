@@ -36,9 +36,9 @@ test("#9957 antallet er ukendt, når rækker mangler: aldrig nr. 20 af 3", () =>
 });
 
 test("#9957 gruppens navn skrives uden lang tankestreg og uden gentaget Division", () => {
-  assert.equal(finishedGroupName("Division 2 — A", 2), "2 A");
-  assert.equal(finishedGroupName("Division 1", 1), "1");
-  assert.equal(finishedGroupName(null, 3), "3");
+  assert.equal(finishedGroupName({ pool: { label: "Division 2 — A" }, division: 2 }), "2 A");
+  assert.equal(finishedGroupName({ pool: { label: "Division 1" }, division: 1 }), "1");
+  assert.equal(finishedGroupName({ pool: null, division: 3 }), "3");
 });
 
 test("#9957 opsummeringen regner ikke sæson-brede transfer-tal i browseren", () => {

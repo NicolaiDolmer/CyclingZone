@@ -534,7 +534,7 @@ export default function SeasonEndPage() {
         setTeamRecap({
           standingsRow: myStandingsRow,
           divisionSize: finishedGroupSize(allStandings, myStandingsRow),
-          groupName: finishedGroupName(myStandingsRow.pool?.label, myStandingsRow.division),
+          groupName: finishedGroupName(myStandingsRow),
           movement,
           prizeWon: prizeByTeam[myTeamId] || 0,
           // #5390 · mit holds klassikersejre denne sæson — recap-heroens 5.
@@ -638,13 +638,14 @@ export default function SeasonEndPage() {
     const stats = buildDocumentaryCardStats(facts, teamRecap.standingsRow, formatNumber, t, {
       turningPointDateLabel,
     });
+    const size = teamRecap.divisionSize;
     const blob = await exportSeasonDocumentaryPng({
       eyebrow: t("documentary.card.eyebrow", { number: selectedSeason?.number }),
       teamName: myTeamName || "—",
-      meta: t(teamRecap.divisionSize == null ? "recap.shareCardMetaNoSize" : "recap.shareCardMeta", {
+      meta: t(size == null ? "recap.shareCardMetaNoSize" : "recap.shareCardMeta", {
         division: teamRecap.groupName,
         rank: teamRecap.standingsRow.rank_in_division,
-        size: teamRecap.divisionSize,
+        size,
       }),
       stats,
     });

@@ -12,7 +12,7 @@ import { divisionLabel } from "./divisionLabel.ts";
  * Samme nøgle som rangen beregnes på: puljen, ellers divisionen. AI-hold tæller
  * med, for de indgår også i rank_in_division.
  *
- * @param {Array<{division?:number|null, league_division_id?:number|null}>} rows
+ * @param {Array<{division?:number|null, league_division_id?:number|null, rank_in_division?:number|null}>} rows
  * @param {{division?:number|null, league_division_id?:number|null}} own
  */
 export function finishedGroupRows(rows, own) {
@@ -42,12 +42,12 @@ export function finishedGroupSize(rows, own) {
  * #9957 · Gruppens navn til "i Division {division}": "2 A" ud fra puljens label.
  * Uden label bruges divisionsnummeret.
  *
- * @param {string|null|undefined} label  league_divisions.label
- * @param {number|null|undefined} division
+ * @param {{division?:number|null, pool?:{label?:string|null}|null}} row  stillingsrækken
+ *   med puljens label (league_divisions.label)
  * @returns {string}
  */
-export function finishedGroupName(label, division) {
-  return divisionLabel(label)?.replace(/^Division\s+/, "") || String(division);
+export function finishedGroupName(row) {
+  return divisionLabel(row.pool?.label)?.replace(/^Division\s+/, "") || String(row.division);
 }
 
 /**

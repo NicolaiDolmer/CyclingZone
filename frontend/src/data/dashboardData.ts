@@ -408,7 +408,7 @@ export function useDashboardData(options: DashboardOptions) {
         seasonNumber: completedSeason.number,
         division: standingsRow.division,
         divisionSize,
-        groupName: finishedGroupName(pool?.label, standingsRow.division),
+        groupName: finishedGroupName({ pool, division: standingsRow.division }),
         rank: standingsRow.rank_in_division,
         movement: resolveSeasonMovement({
           finishedDivision: standingsRow.division,
