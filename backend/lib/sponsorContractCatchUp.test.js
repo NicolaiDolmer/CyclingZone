@@ -165,7 +165,7 @@ test("#3316 testkonti får ingen aftale af eftertjekket", async () => {
   assert.equal(active(memory)[0].id, "old-0");
 });
 
-test("#3316 fejler fornyelsen for ét hold, står det ikke uden aftale, og de andre får deres penge", async () => {
+test("#3316 fejler fornyelsen flere gange for ét hold, får det sin aftale bagefter, og de andre får deres penge", async () => {
   const memory = world({
     teams: [{}, { id: "team-b" }],
     contracts: [{}, { team_id: "team-b", start_season: 7, expires_after_season: 7 }],
@@ -186,10 +186,25 @@ test("#3316 fejler fornyelsen for ét hold, står det ikke uden aftale, og de an
     },
   };
   await sweep(flaky);
-  assert.deepEqual(active(memory).map((c) => c.id), ["old-0"], "den gamle aftale er sat tilbage, så næste kørsel prøver igen");
   assert.equal(raceMoney(memory, "team-b").length, 1);
+  await sweep(flaky);
 
   broken = false;
   await sweep(flaky);
   assert.equal(active(memory)[0].start_season, 7);
+});
+
+test("#3316 et frosset hold med kun udløbne aftaler røres ikke, før det er optøet", async () => {
+  const memory = world({ teams: [{ is_frozen: true }], contracts: [{ status: "expired", start_season: 5, expires_after_season: 5 }] });
+  await sweep(memory);
+  assert.equal(active(memory).length, 0);
+  memory.db.teams[0].is_frozen = false;
+  await sweep(memory);
+  assert.equal(active(memory)[0].start_season, 7);
+});
+
+test("#3316 skiftet er mellem udløb og ny aftale: eftertjekket giver ikke en aftale for den gamle sæson", async () => {
+  const memory = world({ activeSeason: 6, contracts: [{ status: "expired" }] });
+  await sweep(memory);
+  assert.equal(active(memory).length, 0);
 });

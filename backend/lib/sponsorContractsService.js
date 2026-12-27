@@ -1068,67 +1068,54 @@ export async function expireAndRenewContracts({ supabase, newSeasonNumber, teamI
 // Holdet får her, hvad skiftet ville have givet: sit eget valg for sæsonen, ellers
 // standardaftalen. Garantibeløbet udbetales ikke her; kun løbspenge fra nu af.
 
-// Fejler fornyelsen, efter at den gamle aftale er udløbet, sættes den tilbage. Ellers
-// ville næste kørsel ikke kunne se holdet, og det ville stå helt uden aftale.
-async function renewContractAfterSwitch({ supabase, teamId, seasonNumber, previousId, now }) {
-  try {
-    await expireAndRenewContracts({
-      supabase, newSeasonNumber: seasonNumber, teamIds: [teamId], activatedAt: now.toISOString(),
-    });
-  } catch (error) {
-    if (previousId && !(await getActiveContract({ supabase, teamId }))) {
-      const { error: restoreError } = await supabase
-        .from("sponsor_contracts")
-        .update({ status: "active" })
-        .eq("id", previousId)
-        .eq("status", "expired");
-      if (restoreError) captureException(restoreError, { tags: { flow: "sponsor-catch-up", stage: "restore" }, teamId });
-    }
-    throw error;
-  }
+async function renewContractAfterSwitch({ supabase, teamId, seasonNumber, now }) {
+  await expireAndRenewContracts({
+    supabase, newSeasonNumber: seasonNumber, teamIds: [teamId], activatedAt: now.toISOString(),
+  });
 }
 
 /**
- * Kører sammen med den faste udbetaling i den aktive sæson. Rører kun hold, der HAR en
- * aktiv aftale, som er løbet ud; et hold helt uden aftale vælger stadig selv
- * (getNegotiationState, immediate). Frosne hold og testkonti er ikke med.
+ * Kører sammen med den faste udbetaling i den aktive sæson. Finder hold, hvis aftale er
+ * løbet ud, uden at en ny har afløst den. Det gælder også, når en tidligere kørsel nåede at
+ * udløbe den gamle aftale, men fejlede før den nye: så prøver næste kørsel igen.
+ * Et hold, der aldrig har haft en aftale, vælger stadig selv (getNegotiationState,
+ * immediate). Frosne hold og testkonti er ikke med.
  */
 export async function renewOutdatedSponsorContracts({ supabase, seasonNumber, now = new Date() }) {
   if (!Number.isInteger(seasonNumber)) throw new Error("sponsor catch-up: season has no number");
-  const outdated = await readAll(() => supabase
+  const active = await readAll(() => supabase
+    .from("sponsor_contracts")
+    .select("id, team_id, start_season, expires_after_season")
+    .eq("status", "active"));
+  // Er skiftet til næste sæson begyndt at forny, er det skiftets opgave.
+  if (active.some((c) => c.start_season > seasonNumber)) {
+    return { renewed: 0, failed: 0, skipped: "season_switch_running" };
+  }
+
+  const activeByTeam = new Map(active.map((c) => [c.team_id, c]));
+  const teams = await readAll(() => applyHumanTeamFilter(supabase.from("teams").select("id")));
+  const uncovered = teams.map((t) => t.id).filter((id) => !contractCoversSeason(activeByTeam.get(id), seasonNumber));
+  if (!uncovered.length) return { renewed: 0, failed: 0 };
+
+  const withoutActive = uncovered.filter((id) => !activeByTeam.has(id));
+  const ended = withoutActive.length ? await readAllIn(withoutActive, "team_id", () => supabase
     .from("sponsor_contracts")
     .select("id, team_id")
-    .eq("status", "active")
-    .lt("expires_after_season", seasonNumber));
-  if (!outdated.length) return { renewed: 0, failed: 0 };
-
-  // Er skiftet til næste sæson begyndt at forny, er det skiftets opgave.
-  const { data: later, error: laterError } = await supabase
-    .from("sponsor_contracts")
-    .select("id")
-    .eq("status", "active")
-    .gt("start_season", seasonNumber)
-    .limit(1);
-  if (laterError) throw laterError;
-  if (later?.length) return { renewed: 0, failed: 0, skipped: "season_switch_running" };
-
-  const teams = await readAllIn(outdated.map((c) => c.team_id), "id",
-    () => applyHumanTeamFilter(supabase.from("teams").select("id")));
-  const human = new Set(teams.map((t) => t.id));
+    .eq("status", "expired")
+    .lt("expires_after_season", seasonNumber)) : [];
+  const hadContract = new Set(ended.map((c) => c.team_id));
 
   let renewed = 0;
   let failed = 0;
-  for (const contract of outdated) {
-    if (!human.has(contract.team_id)) continue;
+  for (const teamId of uncovered) {
+    if (!activeByTeam.has(teamId) && !hadContract.has(teamId)) continue;
     try {
-      await renewContractAfterSwitch({
-        supabase, teamId: contract.team_id, seasonNumber, previousId: contract.id, now,
-      });
+      await renewContractAfterSwitch({ supabase, teamId, seasonNumber, now });
       renewed += 1;
     } catch (error) {
       failed += 1;
-      console.error(`[sponsor-catch-up] renewal failed for team ${contract.team_id}:`, error?.message || error);
-      captureException(error, { tags: { flow: "sponsor-catch-up", stage: "renew" }, teamId: contract.team_id });
+      console.error(`[sponsor-catch-up] renewal failed for team ${teamId}:`, error?.message || error);
+      captureException(error, { tags: { flow: "sponsor-catch-up", stage: "renew" }, teamId });
     }
   }
   return { renewed, failed };
@@ -1145,9 +1132,7 @@ export async function ensureSponsorForReturningTeam({ supabase, teamId, now = ne
     if (!Number.isInteger(season?.number)) return { skipped: "no_active_season" };
     const active = await getActiveContract({ supabase, teamId });
     if (contractCoversSeason(active, season.number)) return { skipped: "already_covered" };
-    await renewContractAfterSwitch({
-      supabase, teamId, seasonNumber: season.number, previousId: active?.id ?? null, now,
-    });
+    await renewContractAfterSwitch({ supabase, teamId, seasonNumber: season.number, now });
     return { renewed: true };
   } catch (error) {
     console.error(`[sponsor-catch-up] sponsor contract for returning team ${teamId} failed (non-fatal):`, error?.message || error);
